@@ -686,6 +686,7 @@ export const en = {
       size: { kb: '{size} KB', mb: '{size} MB' },
       tooLarge: 'A file can be up to 20 MB.',
       tooMany: 'One comment can carry up to {max} files.',
+      notAttached: 'It isn’t attached to the comment. Attach it again.',
       fileGone: 'That file is no longer there.',
       placeholder: 'Write a comment. Type @ to name someone.',
       changeLine: '{name} {changes}',

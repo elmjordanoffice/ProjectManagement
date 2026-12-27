@@ -40,6 +40,7 @@ export function ReturnPanel({ w, item, onClose }: ReviewPage & { item: DoneItem;
       open
       onClose={onClose}
       title={w.waiting.returnIt}
+      about={item.name}
       sub={
         <Words as="note" weight="600" record="whole">
           {item.name}

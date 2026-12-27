@@ -249,6 +249,7 @@ export function RenamePanel({ page, option, onClose }: { page: WhatIf; option: O
       fills
       onClose={onClose}
       title={w.menu.renameTitle}
+      about={option.name}
       foot={
         <>
           {failed ? <NotSaved /> : null}

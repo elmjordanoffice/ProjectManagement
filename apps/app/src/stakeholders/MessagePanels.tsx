@@ -130,6 +130,7 @@ export function MessageForm({ of, to, read, w, acts, onClose, onDone }: Base & {
       fills
       onClose={onClose}
       title={of ? f.correct : f.add}
+      about={of?.what}
       foot={
         <View style={{ gap: 10 }}>
           <Refused error={error} w={w} changed={stands.why} />

@@ -46,13 +46,12 @@ export function EpicsView({ page, w, area, onOpen, onAdd }: { page: BacklogPage;
       <View>
         {epics.map((e) => {
           const shown = open[e.id] ?? false;
-          const strip = <StripOf items={e.items} counted={counted} share={e.scope ? e.done / e.scope : 0} most={320} />;
+          const strip = <StripOf items={e.items} counted={counted} share={e.scope ? e.done / e.scope : 0} most={beside ? 320 : 560} />;
           const unsized = e.unit === 'items' && e.unestimated > 0 && page.estimates === 'points';
           const note = [e.scope ? w.doneOf(w.tally, e.unit, e.done, e.scope) : null, e.release ? w.fill(b.most, { release: releaseLabel(locale, e.release) }) : null].filter(Boolean).join(' · ') || b.empty;
           return (
             <View key={e.id} role="group" aria-label={e.name}>
-              <GroupHead id={e.id} name={e.name} record note={note} folded={!shown} onFold={() => setOpen({ ...open, [e.id]: !shown })} end={beside && e.scope ? <View style={{ width: layout === 'desktop' ? 320 : 220 }}>{strip}</View> : null} />
-              {beside || !e.scope ? null : <View style={{ paddingVertical: 8 }}>{strip}</View>}
+              <GroupHead id={e.id} name={e.name} record note={note} folded={!shown} onFold={() => setOpen({ ...open, [e.id]: !shown })} {...(!e.scope ? {} : beside ? { end: <View style={{ width: layout === 'desktop' ? 320 : 220 }}>{strip}</View> } : { under: strip })} />
               <Unfolds open={shown} style={{ paddingBottom: 18 }}>
                 {unsized ? (
                   <Words as="note" tone="mute" style={{ paddingVertical: 8 }}>

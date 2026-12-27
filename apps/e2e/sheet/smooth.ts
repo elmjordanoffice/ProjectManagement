@@ -446,6 +446,41 @@ const slowAfter: Check[] = over.flatMap(([name, story, opener, inside, says]) =>
   })),
 );
 
+/** Until its size is known it has no place, and is kept from sight in a corner of the window. */
+const nowhere: Check = {
+  name: 'a menu that has no place yet takes no press',
+  story: 'parts/comes',
+  width: 1440,
+  run: async (page, lang) => {
+    await page.getByRole('button', { name: pick(lang, 'Open the guide', 'فتح الدليل'), exact: true }).click();
+    await page.evaluate(() => window.dispatchEvent(new Event('it-comes')));
+    const more = page.locator('[role="dialog"] [aria-haspopup="menu"]').first();
+    await more.waitFor();
+    await atRest(page);
+    await page.evaluate(() => {
+      const all: { at: string; takes: boolean }[] = [];
+      Object.assign(window, { all });
+      new MutationObserver(() => {
+        const menu = document.querySelector<HTMLElement>('[role="menu"]');
+        if (!menu) return;
+        const { left, top, width, height } = menu.getBoundingClientRect();
+        // Where it is laid out, however far its movement has come.
+        const at = { x: 0, y: 0 };
+        for (let node: HTMLElement | null = menu; node; node = node.offsetParent as HTMLElement | null) [at.x, at.y] = [at.x + node.offsetLeft, at.y + node.offsetTop];
+        all.push({ at: `${at.x} ${at.y}`, takes: menu.contains(document.elementFromPoint(left + width / 2, top + height / 2)) });
+      }).observe(document.body, { childList: true, subtree: true, attributes: true });
+    });
+    await more.click();
+    await page.getByRole('menuitem').first().waitFor();
+    await atRest(page);
+    const all = await page.evaluate(() => (window as unknown as { all: { at: string; takes: boolean }[] }).all);
+    const nowhereYet = all.filter(({ at }) => at !== all.at(-1)!.at);
+    if (!nowhereYet.length) return 'it was never without a place, so nothing was tried';
+    if (nowhereYet.some(({ takes }) => takes)) return 'a press would have met it before anybody saw it';
+    return all.at(-1)!.takes ? null : 'it takes no press where it stands';
+  },
+};
+
 const another: Check = {
   name: 'a panel takes the place of another',
   story: 'p2-task/open',
@@ -779,7 +814,7 @@ const waits = ([900, 390] as const).map((width): Check => ({
   },
 }));
 
-const checks: Check[] = [...opensAndGoes, drawnBefore, ...turnedRound, ...calm, ...twice, ...slow, ...atOnce, ...slowInside, ...slowAfter, another, thrown, whole, ...foldChecks, beside, ...held, ...waits, ...told, ...moments, ...deputy, ...rulers, ...tabBar, ...morning, ...cards];
+const checks: Check[] = [...opensAndGoes, drawnBefore, ...turnedRound, ...calm, ...twice, ...slow, ...atOnce, ...slowInside, ...slowAfter, nowhere, another, thrown, whole, ...foldChecks, beside, ...held, ...waits, ...told, ...moments, ...deputy, ...rulers, ...tabBar, ...morning, ...cards];
 
 async function main() {
   const asked = process.argv.slice(2);

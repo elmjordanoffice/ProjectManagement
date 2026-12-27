@@ -12,6 +12,8 @@ import { Words } from '../kit/Words';
 import { openFileLink, pickDocument } from '../lib/files';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { fileSize, MAX_COMMENT_FILES, uploadAttachment } from '../plan/attachments';
+import { useGoOn } from '../state/goOn';
+import { saidOf } from '../state/useLost';
 import { Icon } from '../ui/Icon';
 import { ArrowUpIcon, FileIcon, PaperclipIcon, XIcon } from '../ui/icons';
 import { MentionInput } from './MentionInput';
@@ -66,7 +68,7 @@ const NOTHING: { words: string; files: Sent[] } = { words: '', files: [] };
 
 /** Where a comment is written, at the panel's foot. Sending it opens what was said. */
 export function CommentFoot() {
-  const { c, m, scale } = useLook();
+  const { c, locale, m, scale } = useLook();
   const { w, task, projectId, mine, toggle } = useTaskPage();
   const trpc = useTRPC();
   const client = useTRPCClient();
@@ -75,6 +77,7 @@ export function CommentFoot() {
   const { words, files } = form.written;
   const [attaching, setAttaching] = useState(false);
   const [why, setWhy] = useState<string | null>(null);
+  const atPress = useGoOn();
   const a = m.task.activity;
   const send = useMutation({
     // It lets go of what it sent: what is typed while that is on its way stays.
@@ -101,16 +104,29 @@ export function CommentFoot() {
     if (files.length >= MAX_COMMENT_FILES) return setWhy(interpolate(a.tooMany, { max: String(MAX_COMMENT_FILES) }));
     const picked = await pickDocument(['*/*']);
     if (!picked) return;
+    const goOn = atPress();
     setAttaching(true);
     const sent = await uploadAttachment(task.id, picked);
     setAttaching(false);
     if (sent.ok) form.change((now) => ({ ...now, files: [...now.files, { id: sent.id, fileName: sent.fileName, fileSize: sent.fileSize }] }));
-    else setWhy(sent.error === 'tooLarge' ? a.tooLarge : m.plan.errors.generic);
+    else {
+      // Also where no answer came: a file that the server has kept is with no comment, so nobody is shown it, and it goes after a week.
+      const said = saidOf(locale, picked.name, sent.error === 'tooLarge' ? a.tooLarge : a.notAttached);
+      goOn(() => setWhy(said), said, 'error');
+    }
   };
   const across = 44 * Math.min(scale, 1.2);
   return (
     <View style={{ gap: 6 }}>
-      {send.error ? <NotSaved error={send.error} /> : why ? <NotSaved why={why} /> : null}
+      {send.error ? (
+        <NotSaved error={send.error} />
+      ) : why ? (
+        <View role="alert">
+          <Words as="note" tone="lateInk">
+            {why}
+          </Words>
+        </View>
+      ) : null}
       <Brought of={form} sends />
       {files.length ? (
         <View role="list" aria-label={a.attached}>

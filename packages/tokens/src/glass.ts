@@ -19,7 +19,7 @@ interface Recipe {
   panes: Record<
     GlassKind,
     {
-      /** The colour laid over what is behind, once it is blurred and evened out. A phone's bars stand over the tiles themselves, so theirs is nearly whole. */
+      /** The colour laid over what is behind, once it is blurred and evened out. A phone's bars stand over the tiles themselves, so theirs is nearly whole; a panel is read, so what is behind it leaves no stain among its words. */
       tint: string;
       /** How far what is behind is blurred, in points. */
       blur: number;
@@ -55,7 +55,7 @@ const one = (solid: string, tints: Record<GlassKind, string>): Recipe['panes'] =
 
 export const liquidGlass: Record<Appearance, Recipe> = {
   light: {
-    panes: one('rgba(250,250,252,0.9)', { side: 'rgba(255,255,255,0.7)', tabs: 'rgba(255,255,255,0.86)', top: 'rgba(255,255,255,0.86)', panel: 'rgba(255,255,255,0.7)' }),
+    panes: one('rgba(250,250,252,0.9)', { side: 'rgba(255,255,255,0.7)', tabs: 'rgba(255,255,255,0.86)', top: 'rgba(255,255,255,0.86)', panel: 'rgba(255,255,255,0.95)' }),
     saturate: 2.9,
     contrast: 0.5,
     brightness: 1.32,
@@ -68,7 +68,7 @@ export const liquidGlass: Record<Appearance, Recipe> = {
     veil: 0.72,
   },
   dark: {
-    panes: one('rgba(32,32,36,0.92)', { side: 'rgba(25,25,28,0.94)', tabs: 'rgba(32,32,36,0.9)', top: 'rgba(32,32,36,0.9)', panel: 'rgba(30,30,34,0.66)' }),
+    panes: one('rgba(32,32,36,0.92)', { side: 'rgba(25,25,28,0.94)', tabs: 'rgba(32,32,36,0.9)', top: 'rgba(32,32,36,0.9)', panel: 'rgba(30,30,34,0.95)' }),
     saturate: 2.6,
     contrast: 0.5,
     brightness: 0.5,

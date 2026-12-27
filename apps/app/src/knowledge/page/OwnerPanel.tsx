@@ -29,6 +29,7 @@ export function OwnerPanel({ of, today, onClose }: { of: Touch; today: string; o
       fills
       onClose={onClose}
       title={words.give[of.kind]}
+      about={of.title}
       foot={
         <>
           <Acts>

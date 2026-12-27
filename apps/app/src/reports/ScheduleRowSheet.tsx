@@ -158,6 +158,7 @@ function Days({ of, onClose, rules, parties }: { of: SchedulableRow; onClose: ()
       fills
       onClose={onClose}
       title={w.title}
+      about={of.what}
       sub={
         <Words as="note" tone="mute" record="whole">
           {of.what}

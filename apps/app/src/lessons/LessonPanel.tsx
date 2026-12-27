@@ -241,6 +241,7 @@ export function ConfirmLesson({ of, w, acts, onClose }: Base & { of: Entry }) {
       open
       onClose={onClose}
       title={m.knowledge.scope.confirm}
+      about={of.title}
       foot={
         <View style={{ gap: 10 }}>
           <Refused error={error} w={w} />
@@ -275,6 +276,7 @@ export function LessonAside({ of, w, acts, onClose, onDone }: Base & { of: Entry
       open
       onClose={onClose}
       title={w.aside.title}
+      about={of.title}
       foot={
         <View style={{ gap: 10 }}>
           <Refused error={error} w={w} />
@@ -379,6 +381,7 @@ export function LessonForm({ of, w, acts, onClose, onDone }: Base & { of?: Entry
       fills
       onClose={onClose}
       title={of ? p.correct : p.title}
+      about={of?.title}
       foot={
         <View style={{ gap: 10 }}>
           {error ? httpStatus(error) === 409 && of ? <NotSaved error={error} why={stands.why} /> : <Refused error={error} w={w} /> : null}
