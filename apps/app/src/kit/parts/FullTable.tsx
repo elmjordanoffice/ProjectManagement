@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { FlatList, Pressable, ScrollView, View, type ViewStyle } from 'react-native';
-import Animated, { useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import Animated, { useAnimatedReaction, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { Icon } from '../../ui/Icon';
 import { ArrowDownIcon, ArrowUpIcon, CaretDownIcon, CaretRightIcon, CheckIcon } from '../../ui/icons';
 import { domProps, isWeb, rowMark, web } from '../../ui/web';
@@ -12,7 +13,7 @@ import { useFootRoom } from '../Workbench';
 import { formatNumber, partsWords } from '@almodeer/i18n';
 import { ChangeCell, NotKept, Typed, type Leaving } from './Cells';
 import type { CellChange, Column, FullTableProps, TableGroup } from './contract';
-import { columnWidths, EDGE, movedOn } from './columns';
+import { columnWidths, EDGE, movedOn, nextOn, pastEdge } from './columns';
 import { useFold } from './Fold';
 import { Row, Rows } from './Rows';
 import { nextSort, sorted, type Sort } from './sort';
@@ -111,8 +112,8 @@ function GroupHead<R>({ group: { name, rows, fold }, level, folds }: { group: Ta
 /** What rolls, as the browser has it. */
 const nodeOf = (roller: ComponentRef<typeof ScrollView> | null) => (isWeb && roller ? (roller.getScrollableNode() as unknown as HTMLElement) : null);
 
-function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, groups, ticks, span, foot: under, hold }: FullTableProps<R>) {
-  const { c, dir, layout, locale, rtl, scale } = useLook();
+function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, groups, ticks, span, foot: under, beyond: called, hold }: FullTableProps<R>) {
+  const { c, dir, layout, locale, rtl, scale, still } = useLook();
   const foot = useFootRoom();
   const [room, setRoom] = useState<number | null>(null);
   // Come back to from a row's own page, it is in the order it was left in, with the same rows in sight.
@@ -207,10 +208,11 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, 
   const touch = layout !== 'desktop';
   const wide = room ?? page.width;
   const ticked = !!ticks;
-  const { least, slides, cells } = useMemo(() => {
+  const { least, slides, cells, wides } = useMemo(() => {
     const { widths, slides, under } = columnWidths(columns.map((column, i) => (ticked && i === 0 && column.width !== 'rest' ? column.width + TICK : column.width)), wide, scale);
     return {
       slides,
+      wides: widths,
       least: widths.reduce((sum, width) => sum + width, MARK),
       cells: columns.map((column, i): ViewStyle => ({
         width: widths[i]! + (i ? 0 : MARK),
@@ -230,6 +232,23 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, 
     moved.set(movedOn(e.contentOffset.x, e.contentSize.width - e.layoutMeasurement.width, rtl));
   });
   const beyond = useAnimatedStyle(() => ({ opacity: moved.get() < far - 1 ? 1 : 0 }));
+  const [past, setPast] = useState(0);
+  const says = !!called && slides;
+  /** The line over the head that says it. */
+  const strip = says ? (touch ? 44 : 32) : 0;
+  useAnimatedReaction(
+    () => (says ? pastEdge(wides, moved.get(), wide) : 0),
+    (now, was) => {
+      if (now !== was) scheduleOnRN(setPast, now);
+    },
+    [says, wides, wide],
+  );
+  const slider = useAnimatedRef<Animated.ScrollView>();
+  const goOn = () => {
+    const next = nextOn(wides, past, far);
+    if (isWeb) nodeOf(roller.current)?.scrollTo({ left: rtl ? -next : next, behavior: still ? 'auto' : 'smooth' });
+    else slider.current?.scrollTo({ x: rtl ? far - next : next, animated: !still });
+  };
 
   const order = (next: Sort | null) => {
     setSort(next);
@@ -303,6 +322,24 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, 
           {w.keys({ changes: columns.some((column) => column.change), chooses: ticked })}
         </Words>
       ) : null}
+      {says ? (
+        <View style={{ minHeight: strip, alignItems: 'flex-end', justifyContent: 'center' }}>
+          {past ? (
+            <Target to={{ onPress: goOn }} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: strip }}>
+              {({ hovered }) => (
+                <>
+                  <Words as="note" weight="600" balance={false} style={hovered ? { textDecorationLine: 'underline' } : undefined}>
+                    {called(past)}
+                  </Words>
+                  <View style={rtl ? { transform: [{ scaleX: -1 }] } : undefined}>
+                    <Icon icon={CaretRightIcon} weight="bold" size={12} color={c.ink} />
+                  </View>
+                </>
+              )}
+            </Target>
+          ) : null}
+        </View>
+      ) : null}
       {isWeb ? (
         // Every row stands in the page, so a browser finds a word in any of them.
         <ScrollView
@@ -331,11 +368,11 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, 
           {last}
         </ScrollView>
       ) : (
-        <Animated.ScrollView horizontal scrollEnabled={slides} bounces={false} overScrollMode="never" showsHorizontalScrollIndicator={slides} onScroll={along} scrollEventThrottle={16} style={{ flex: 1, marginStart: -MARK }}>
+        <Animated.ScrollView ref={slider} horizontal scrollEnabled={slides} bounces={false} overScrollMode="never" showsHorizontalScrollIndicator={slides} onScroll={along} scrollEventThrottle={16} style={{ flex: 1, marginStart: -MARK }}>
           <FlatList {...table} style={{ width: slides ? least : wide + MARK }} contentContainerStyle={{ paddingBottom: foot }} data={(heads ? heads.flatMap(({ group, rows: all }) => [{ group }, ...all.map((row) => ({ row }))]) : shown.map((row) => ({ row }))) as Listed<R>[]} keyExtractor={(item) => ('group' in item ? `head:${item.group.id}` : idOf(item.row))} renderItem={({ item }) => ('group' in item ? headOf(item.group) : drawn(item.row))} ListHeaderComponent={head} ListFooterComponent={last ?? undefined} stickyHeaderIndices={[0]} />
         </Animated.ScrollView>
       )}
-      {slides ? <Animated.View aria-hidden pointerEvents="none" style={[{ position: 'absolute', top: 0, bottom: 0, end: 0, width: EDGE, zIndex: 6, backgroundImage: `linear-gradient(${rtl ? 270 : 90}deg, ${c.paper}00, ${c.paper})` }, beyond]} /> : null}
+      {slides ? <Animated.View aria-hidden pointerEvents="none" style={[{ position: 'absolute', top: strip, bottom: 0, end: 0, width: EDGE, zIndex: 6, backgroundImage: `linear-gradient(${rtl ? 270 : 90}deg, ${c.paper}00, ${c.paper})` }, beyond]} /> : null}
     </View>
   );
 }

@@ -588,6 +588,8 @@ export interface FullTableProps<R> {
   span?: (row: R) => ReactNode;
   /** Under the last row: which columns have nothing in them yet, and so aren't drawn. */
   foot?: ReactNode;
+  /** What to call the columns that wait past the window's edge, where missing one would mislead: "2 more people". Pressed, the rows go on to them. */
+  beyond?: (count: number) => string;
   /** For what stands outside it and took the keyboard: gives it back. */
   hold?: Ref<TableHold>;
 }

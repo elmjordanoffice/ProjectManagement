@@ -7,6 +7,7 @@
 import { ARABIC, secondCount } from './counts';
 import { formatDate, formatNumber, interpolate, isolate, pluralise, type Locale, type Plural } from './format';
 import { isolateName, joinList, personName } from './names';
+import { slipDue, slipLateness, type SlipBit } from './slipWords';
 
 const plural = (p: Plural): Plural => p;
 
@@ -52,8 +53,10 @@ const words = {
     duties: {
       deliverable: 'Deliverable',
       parts: { A: 'Answers for it', R: 'Does the work', C: 'Is asked', I: 'Is told' },
-      due: 'due {date}',
+      due: 'Due {date}',
       dueColumn: 'Due',
+      /** At the table's edge, where some of the people wait past it. */
+      morePeople: plural({ one: '1 more person', other: '{count} more people' }),
       noPart: 'No part in it',
       letter: '{letter}, {part}',
       choose: 'Choose',
@@ -255,6 +258,7 @@ const words = {
       parts: { A: 'المسؤول عنه', R: 'المنفّذ', C: 'يُستشار', I: 'يُبلَّغ' },
       due: 'الموعد {date}',
       dueColumn: 'الموعد',
+      morePeople: plural({ one: 'شخص آخر', two: 'شخصان آخران', few: '{count} أشخاص آخرين', many: '{count} شخصًا آخر', other: '{count} شخص آخر' }),
       noPart: 'بلا دور فيه',
       letter: '{letter}، {part}',
       choose: 'اختيار',
@@ -414,6 +418,13 @@ export type TeamStays = keyof (typeof words)['en']['adding']['stays'];
 type SeesOf = keyof (typeof words)['en']['asking']['sees'];
 const FEW_DAYS = (n: number) => `${ARABIC.masculine[n]} أيام`;
 
+/** When a piece of work is owed: its day, the second while the contract gives two, and how many days ago that was. */
+export interface TeamOwed {
+  on: string;
+  or: string | null;
+  lateBy: number;
+}
+
 /** The words of Team and roles, `today` being the project's day: a date in its year leaves the year out. */
 export function teamPageWords(locale: Locale, today: string) {
   const w = words[locale];
@@ -453,6 +464,13 @@ export function teamPageWords(locale: Locale, today: string) {
     changeOfOf: (name: string) => interpolate(w.duties.changeOf, { name: isolateName(locale, name) }),
     partOf: (letter: Letter) => w.duties.parts[letter],
     letterOf: (letter: Letter) => interpolate(w.duties.letter, { letter, part: w.duties.parts[letter] }),
+    /** The day a piece of work is owed on, how late it is once that has passed, and the two as a line. */
+    owedOf: ({ on, or, lateBy }: TeamOwed): { day: string; late: string | null; line: SlipBit[] } => {
+      const day = slipDue({ locale, today }, { on, or });
+      const late = lateBy > 0 ? slipLateness(locale, lateBy) : null;
+      return { day, late, line: [{ words: interpolate(w.duties.due, { date: day }) + (late ? (locale === 'ar' ? '، ' : ', ') : '') }, ...(late ? [{ words: late, strong: true, late: true }] : [])] };
+    },
+    morePeopleOf: (n: number) => pluralise(locale, w.duties.morePeople, n),
     confirmAllOf: (n: number) => pluralise(locale, w.drafts.confirmAll, n),
     addFromOf: (side: string) => interpolate(w.adding.from, { side: isolateName(locale, side) }),
     addedOf: (person: string, company: string | null) => interpolate(w.adding.added, { names: joinList(locale, [personName(locale, person), ...(company ? [isolateName(locale, company)] : [])]) }),
