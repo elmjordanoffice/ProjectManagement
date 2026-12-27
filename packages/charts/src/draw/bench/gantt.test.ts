@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { dayNumber } from '../../time';
 import { dayScale } from '../shapes';
-import { ganttAxis, ganttLink, ganttMarks, ganttRange, ganttTie, ganttWords, type GanttWork } from './gantt';
+import { ganttAxis, ganttLink, ganttMarks, ganttRange, ganttTie, ganttUntil, ganttWords, type GanttWork } from './gantt';
 
 const day = dayNumber;
 const from = day('2027-01-03');
@@ -170,4 +170,43 @@ it('leaves room at both ends of the drawing', () => {
   const [a, b] = ganttRange([day('2027-01-10'), day('2027-08-31')], today);
   expect(a).toBe(day('2027-01-03'));
   expect(b).toBeGreaterThan(day('2027-09-25'));
+});
+
+describe('ganttUntil', () => {
+  const [ROOM, WIDTH] = [800, 116];
+  // A contract date that was missed in the project's first week, with a red line to today, and nothing planned after it.
+  const missed = day('2026-12-14');
+  const range = ganttRange([missed], today);
+  const row = { from: missed, to: today, width: WIDTH };
+  const words = (until: number, from: number, per = 0) => {
+    const scale = dayScale(from, until, 0, Math.max(ROOM, per * (until - from)));
+    const marks = ganttMarks(work({ kind: 'milestone', from: missed, to: missed, dues: [missed], late: true }), scale, 18, look);
+    return { marks, put: ganttWords([{ width: WIDTH, narrow: WIDTH, state: true }], marks, { width: scale.at(until), keep: [scale.at(today)], tall: false })! };
+  };
+
+  it('goes on until what must be said of a row stands beside its marks, and not over them', () => {
+    const over = words(range[1], range[0]);
+    expect(over.put.at === 'end' && over.put.x > over.marks.from).toBe(true);
+    const until = ganttUntil(range, [row], ROOM);
+    const beside = words(until, range[0]);
+    expect(beside.put.at).toBe('start');
+    expect(beside.put.x).toBeGreaterThan(beside.marks.to);
+  });
+
+  it('is no longer than it has to be where a day has a width of its own', () => {
+    const until = ganttUntil(range, [row], ROOM, 5.2);
+    expect(words(until, range[0], 5.2).put.at).toBe('start');
+    expect(until).toBeLessThanOrEqual(ganttUntil(range, [row], ROOM));
+  });
+
+  it('stays as it is where there is room before a row, or after it', () => {
+    expect(ganttUntil(range, [{ ...row, from: today - 1 }], ROOM)).toBe(range[1]);
+    expect(ganttUntil(range, [{ ...row, to: missed + 1 }], ROOM)).toBe(range[1]);
+    expect(ganttUntil(range, [], ROOM)).toBe(range[1]);
+  });
+
+  it('never gives the words more than a third of a narrow window', () => {
+    const until = ganttUntil(range, [{ ...row, width: 2000 }], 300);
+    expect((until - range[0]) / (today - range[0])).toBeLessThanOrEqual(1.52);
+  });
 });

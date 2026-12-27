@@ -44,6 +44,12 @@ export function scheduleWords(locale: Locale, today: string) {
     past: (days: number, or?: number, milestone = false) => (or !== undefined && or !== days ? slipLateness(locale, days, or) : milestone ? slipLateness(locale, days) : chain.workLate(days)),
     names: (list: readonly string[], short = false) => nameList(locale, short ? list.map(firstName) : list),
     list: (items: readonly string[]) => joinList(locale, items),
+    /** How the contract's dates have been kept so far, the missed ones first. Nothing where none of it is known, or a project that is done has nothing to add. */
+    keptDates: ({ missed, late, none }: { missed: number; late: number; none: boolean }): SayPart[] => {
+      const { contractDates: d } = w;
+      if (!missed) return late ? [{ words: count(d.late, late), tone: 'mute' }] : none ? [{ words: d.none, tone: 'mute' }] : [];
+      return [{ words: count(d.missed, missed), tone: 'lateInk', weight: '600' }, ...(late ? [{ words: `${chain.comma}${count(d.lateToo, late)}`, tone: 'mute' } as const] : [])];
+    },
     /** What keeps it from starting, the one piece by name or how many: after how late it is, or as the whole of what is said. `counted`: a name takes too much room. */
     because: (waits: readonly string[], alone = false, counted = false) => {
       const by = alone ? w.waitsFor : w.because;

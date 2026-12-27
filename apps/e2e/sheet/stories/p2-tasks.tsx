@@ -78,6 +78,8 @@ const START = ['Build appointment booking', 'Build test results and prescription
 const toStart = changed((t) => (START.includes(t.id) ? { waiting: false, ready: true, waitingOn: [], start: '2027-03-07' } : null));
 /** Two pieces that ended in the last seven days stand on the board. */
 const lately = changed((t) => (t.row === 6 ? { doneOn: '2027-03-09' } : t.row === 7 ? { status: 'done', late: false, percentComplete: 100, doneOn: '2027-03-05' } : null));
+/** Nothing of the project has begun, so all but one of the board's columns are empty. */
+const unbegun = changed((t) => (t.summary ? null : { status: 'not_started', percentComplete: 0, doneOn: null }));
 const nobody = changed((t) => (t.id === START[0] ? { assignees: [] } : null));
 const all = changed((t) => (t.assignees.some((a) => a.personId === LAYLA.id) ? { status: 'done', late: false, percentComplete: 100, doneOn: '2027-03-09' } : null));
 /** A plan of several hundred tasks, with names of every length. */
@@ -174,6 +176,7 @@ const stories: Stories = {
   board: page('board'),
   stack: page('board', { press: [its((w) => w.count(w.board.more, 16))] }),
   olddone: page('board', { press: [its((w) => w.count(w.board.show, 4))] }),
+  unbegun: page('board', { over: { 'plan.get': unbegun } }),
   recent: page('board', { over: { 'plan.get': lately } }),
   toStart: page('board', { over: { 'plan.get': toStart } }),
   move: page('board', { press: [its((w) => w.named(w.move, 'Write the solution design document'))] }),

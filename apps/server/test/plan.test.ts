@@ -358,11 +358,11 @@ describe('editing the plan', () => {
     expect(p.tasks).toHaveLength(34);
     expect(p.tasks.find((t) => t.id === planId('ux'))!.wbs).toBe('2.3');
 
-    // A link to it says what it was, and its way back to the one who deleted it; to the client there never was one.
+    // A link to it says what it was, and its way back to the one who deleted it; to a guest and the sponsor there never was one.
     const told = { projectId: DEMO.project, name: added.name, deletedBy: 'Layla Haddad' };
     expect(await api.plan.deletedTask.query({ taskId: id })).toEqual({ ...told, deletedAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT/), trashId });
     expect(await (await as('yousef')).plan.deletedTask.query({ taskId: id })).toMatchObject({ ...told, trashId: null });
-    for (const who of ['salma', 'rami'] as const) expect(await (await as(who)).plan.deletedTask.query({ taskId: id })).toBeNull();
+    for (const who of ['salma', 'rami', 'omar'] as const) expect(await (await as(who)).plan.deletedTask.query({ taskId: id })).toBeNull();
     expect(await api.plan.deletedTask.query({ taskId: planId('ux') })).toBeNull();
   });
 

@@ -157,6 +157,18 @@ const idle = { ...current, sprint: null, burndown: null, items: [], next: { ...c
 /** The columns as the server keeps them. A colleague lets the second hold four while the person names it. */
 const columns = board.columns.map((column, i) => keeping({ ...column }, i === 1 ? { limit: 4 } : undefined));
 
+/** Eight weeks of it, in which what is in progress grows from one item to five. */
+const eightWeeks: Answers = (() => {
+  const charts = flowing['flow.charts'];
+  const { days, columns } = charts.overTime;
+  return {
+    'flow.charts': {
+      ...charts,
+      overTime: { ...charts.overTime, since: days[0]!.day, moveDays: days.length, growth: { columnId: columns[1]!.id, from: 3, to: 5 }, days: days.map(({ day }, i) => ({ day, counts: [9 - Math.floor(i / 8), 1 + Math.floor(i / 9), 1 + (i % 3 ? 0 : 1), Math.floor(i / 5)] })) },
+    },
+  };
+})();
+
 const stories: Stories = {
   board: page(),
   left: page({}, { view: 'sprint' }),
@@ -223,6 +235,7 @@ const stories: Stories = {
   flowTeam: flow(undefined, { ...aged, 'projects.list': flowing['projects.list'].filter((p) => p.code === 'JSB').map((p) => ({ ...p, myRole: 'team' as const })) }),
   flowNoAge: flow('age', { 'flow.charts': { ...flowing['flow.charts'], age: { finished: 0, line: null, usual: null, items: [] } } }),
   flowOver: flow('over-time'),
+  flowEightWeeks: flow('over-time', eightWeeks),
   flowAge: flow('age'),
   flowStandup: flow('standup'),
 };

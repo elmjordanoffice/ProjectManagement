@@ -3,7 +3,7 @@ export function RowStyle({ hover }: { hover: string }) {
   return (
     <style>
       {`[data-line]:hover{background-color:${hover}}
-[data-line]:hover [data-names]{background-image:linear-gradient(${hover},${hover})}
+[data-line]:hover :is([data-names],[data-patch]){background-image:linear-gradient(${hover},${hover})}
 [data-ring=off]:not(:focus-visible){opacity:0}
 [data-line]:hover [data-ring]{opacity:1}`}
     </style>
