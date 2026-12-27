@@ -466,9 +466,10 @@ export function contractDatesOf(t: DatedTask, key = false): GivenDate[] {
 
 /**
  * The dates the contract sets (`isContractDate`), each with its second date while two are open as an
- * issue. The earlier one counts, as the reminder does.
+ * issue. The earlier one counts, as the reminder does. `forecast` names the key date, and by its case whether the plan
+ * says anything of it: whoever leaves the case out reads no `expected`.
  */
-export function contractDates(evidence: Pick<StatusEvidence, 'schedule' | 'accepted'>, forecast: Pick<FinishForecast, 'key' | 'case'>, moved: { before: { tasks: readonly { id: string; percentComplete: number }[] }; after: { tasks: readonly { id: string; finish: string }[] } }): ContractDate[] {
+export function contractDates(evidence: Pick<StatusEvidence, 'schedule' | 'accepted'>, forecast: Pick<FinishForecast, 'key'> & Partial<Pick<FinishForecast, 'case'>>, moved: { before: { tasks: readonly { id: string; percentComplete: number }[] }; after: { tasks: readonly { id: string; finish: string }[] } }): ContractDate[] {
   const accepted = new Set(evidence.accepted);
   const percent = new Map(moved.before.tasks.map((t) => [t.id, t.percentComplete]));
   const expected = new Map(moved.after.tasks.map((t) => [t.id, t.finish]));

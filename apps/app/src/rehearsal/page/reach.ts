@@ -134,7 +134,8 @@ export function soonest(at: AsIs, from: string): Sooner | null {
     for (const t of beside) {
       const change: TryExactly = { kind: 'overlap', linkId: l.id, fromTaskId: t.id, percent: HALF };
       const got = workOutScenario(plan, [change], 'plan', of, { chances: false });
-      if (got.skipped.length || got.key.dates.earliest >= (best?.goLive.plan ?? got.key.asIs.earliest)) continue;
+      // Nothing brings a go-live forward that no work leads to.
+      if (got.key.unlinked || got.skipped.length || got.key.dates.earliest >= (best?.goLive.plan ?? got.key.asIs.earliest)) continue;
       best = { change, starts: l.successorId, goLive: { plan: got.key.dates.earliest, pace: got.key.dates.likely }, lands: new Map(got.tasks.map((x) => [x.taskId, [x.start, x.finish]])) };
     }
   return best;

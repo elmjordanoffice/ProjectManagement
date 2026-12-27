@@ -1,4 +1,5 @@
 import type { Plural } from '../format';
+import { finishAr } from './finishAr';
 import type { portfolioPageEn } from './portfolioPageEn';
 
 const plural = (p: Plural): Plural => p;
@@ -26,6 +27,8 @@ export const portfolioPageAr: typeof portfolioPageEn = {
     past: plural({ zero: 'يوم مضى على موعد العقد', one: 'يوم مضى على موعد العقد', two: 'يومان مضيا على موعد العقد', few: 'أيام مضت على موعد العقد', many: 'يومًا مضت على موعد العقد', other: 'يوم مضى على موعد العقد' }),
     noPlan: 'لا خطة بعد',
     noPlanWhy: 'لا خطة لهذا المشروع بعد، فلا يمكن تحديد موعد لانتهائه.',
+    unlinked: finishAr.unlinked.title,
+    unlinkedWhy: 'لا عمل يوصل إلى تشغيله بعد، فلا يمكن تحديد موعد لانتهائه.',
     see: 'عرض هذا المشروع',
     seeSaid: 'عرض هذا المشروع: {project}',
     noManager: 'بانتظار مدير مشروع',

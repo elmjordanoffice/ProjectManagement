@@ -102,6 +102,8 @@ export interface PortfolioRow {
   since: string | null;
   /** Whether its Schedule has any work: without it, no date can be given for its finish. */
   planned: boolean;
+  /** Its Schedule has a go-live that no work leads to (domain `isUnlinked`), which says as little of its finish. */
+  unlinked: boolean;
   /** "Last changed": the project's day the status was worked out for, and the moment it was recorded. */
   updated: { on: string; at: string } | null;
   /** The project's own first day, where someone has set it. */
@@ -214,6 +216,7 @@ async function rowOf(reader: Reader, p: ProjectRow, benefits: ReadonlyMap<string
     const status = p.managed ? await composeStatus(tx, p.id, run, reader.pinned) : null;
     const stands = status?.shown ? status : null;
     const likely = p.managed ? ((await tx.execute<{ likely_on: string | null }>(sql`select likely_on::text from app.project_status(${p.id})`)).rows[0]?.likely_on ?? null) : null;
+    const unlinked = run?.result.forecast.case === 'unlinked';
     const delivered = p.managed && !failed ? await keyDateDelivered(tx, p.id) : null;
     // Figures that could not be worked out this time are not shown as if current.
     const figures = p.managed && !failed ? await figuresOf(tx, p.id) : null;
@@ -230,10 +233,11 @@ async function rowOf(reader: Reader, p: ProjectRow, benefits: ReadonlyMap<string
         status: stands?.status ?? null,
         since: stands?.since ?? null,
         planned: run?.result.forecast.case !== 'no_schedule',
+        unlinked,
         updated: status?.updated ?? null,
         startsOn: p.starts_on,
         contract: p.finishes_on,
-        likely,
+        likely: unlinked ? null : likely,
         doneOn: figures?.key_done_on ?? null,
         ...(delivered ?? {}),
         needsManager: !p.managed,

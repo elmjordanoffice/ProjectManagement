@@ -61,10 +61,10 @@ export interface Stays {
   tasks: number;
 }
 
-/** Null where the key date moves, where some work goes later and some comes sooner, and where the dates don't show why it stays. */
+/** Null where the key date moves or no work leads to it, where some work goes later and some comes sooner, and where the dates don't show why it stays. */
 export function whyStays(plan: Pick<WhatIfPlan, 'schedule'>, { key, tasks }: Pick<WhatIfResult, 'key' | 'tasks'>): Stays | null {
   const stays = key.asIs.earliest;
-  if (key.dates.earliest !== stays) return null;
+  if (key.unlinked || key.dates.earliest !== stays) return null;
   const moved = tasks.filter((t) => t.start !== t.asIsStart || t.finish !== t.asIsFinish);
   if (!moved.length) return { why: 'still', tasks: 0 };
   // What comes after the key date never held it.

@@ -249,7 +249,10 @@ export function scheduleChecks(r: RingRecords): RingCheck[] {
   const dateItem = (d: ContractDate): RingItem => ({ kind: 'task', id: d.taskId, name: d.name, date: d.due, source: d.source, other: d.other, expected: d.expected });
   const open = r.contractDates.filter((d) => !d.met && !d.delivered);
   const missed = open.filter((d) => d.due < r.today).map(dateItem).sort(byDate);
-  const expected = open.filter((d) => d.due >= r.today && d.expected > d.due).map(dateItem).sort(byDate);
+  const ahead = open.filter((d) => d.due >= r.today);
+  const expected = ahead.filter((d) => d.expected !== null && d.expected > d.due).map(dateItem).sort(byDate);
+  // A date the plan says nothing of (go-live while no work leads to it) isn't one that is kept.
+  const untold = !expected.length && ahead.some((d) => d.expected === null);
   const critical = new Set(r.criticalPath);
   const onPath = r.commitments.filter((c) => critical.has(c.taskId) && !c.done);
   const lowest = (owners: (typeof onPath)[number]['owners']) => owners.reduce<Confidence | null>((low, o) => lowerConfidence(low, o.confidence), null);
@@ -275,7 +278,7 @@ export function scheduleChecks(r: RingRecords): RingCheck[] {
   const lateDuties = r.duties && r.duties.filter((d) => d.on < r.today).map((d): RingItem => ({ kind: 'duty', id: d.id, name: d.label, date: d.on, source: d.clause })).sort(byDate);
   return [
     check('dates_missed', dated ? missed : null, 'late'),
-    check('dates_expected_missed', dated ? expected : null, 'attention'),
+    check('dates_expected_missed', dated && !untold ? expected : null, 'attention'),
     troubleCheck('critical_at_risk', anyCheckin || inTrouble.length > 0 ? inTrouble : null),
     check('finish_after_contract', measured ? after : null, 'late'),
     check('dependencies_late', r.dependencies && r.dependencies.length > 0 ? lateDependencies : null, 'late'),
