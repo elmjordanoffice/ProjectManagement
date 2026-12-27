@@ -56,8 +56,13 @@ export const portfolioPageEn = {
         some: plural({ one: '1 of them only waits for earlier work', other: '{count} of them only wait for earlier work' }),
         none: plural({ one: 'It doesn’t wait for earlier work', other: 'None of them waits for earlier work' }),
       },
-      /** What the stones that aren't late stand for. */
-      key: { risk: plural({ one: '1 at risk', other: '{count} at risk' }), done: plural({ one: '1 done', other: '{count} done' }) },
+      /** What each colour of the stones stands for. */
+      key: {
+        late: plural({ one: '1 late', other: '{count} late' }),
+        risk: plural({ one: '1 at risk', other: '{count} at risk' }),
+        done: plural({ one: '1 done', other: '{count} done' }),
+        due: plural({ one: '1 not due yet', other: '{count} not due yet' }),
+      },
     },
     decisions: {
       name: 'Decisions that wait',

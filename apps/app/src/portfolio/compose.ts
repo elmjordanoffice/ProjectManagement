@@ -6,7 +6,6 @@ import { calendarDaysBetween, datedCommitments, deliveredOf, portfolioStatus } f
 import { headlines, landsWords, portfolioPageWords, projectStatusWord, type HeadlineAt, type HeadlineSaid, type Locale } from '@almodeer/i18n';
 import type { ProjectEnd } from '../drawings/chain/contract';
 import type { Press } from '../kit/hand';
-import type { PartState } from '../kit/tiles/contract';
 import { stateStone } from '../shell/frameFacts';
 import type { PortfolioRow } from './data';
 
@@ -87,7 +86,7 @@ export function lateWork(rows: readonly Pick<Row, 'counts'>[]): Late {
 }
 
 /** A stone for each commitment, the worst first. */
-export const stonesOf = ({ late, risk, done, onTime }: Late): { is: PartState; count: number }[] => [
+export const stonesOf = ({ late, risk, done, onTime }: Late): { is: 'late' | 'risk' | 'done' | 'due'; count: number }[] => [
   { is: 'late', count: late },
   { is: 'risk', count: risk },
   { is: 'done', count: done },

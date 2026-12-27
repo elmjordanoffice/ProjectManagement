@@ -42,7 +42,7 @@ export const portfolioPageAr: typeof portfolioPageEn = {
     title: 'ما زال مفتوحًا',
     see: 'التفصيل حسب المشروع',
     late: {
-      name: 'العمل المتأخر',
+      name: 'تأخر العمل',
       words: plural({ zero: 'التزام فات موعده', one: 'التزام فات موعده', two: 'التزامان فات موعدهما', few: 'التزامات فات موعدها', many: 'التزامًا فات موعدها', other: 'التزام فات موعدها' }),
       of: plural({ zero: 'التزام فات موعده، من أصل {open}', one: 'التزام فات موعده، من أصل {open}', two: 'التزامان فات موعدهما، من أصل {open}', few: 'التزامات فات موعدها، من أصل {open}', many: 'التزامًا فات موعدها، من أصل {open}', other: 'التزام فات موعدها، من أصل {open}' }),
       none: 'لا التزام فات موعده',
@@ -54,8 +54,10 @@ export const portfolioPageAr: typeof portfolioPageEn = {
         none: plural({ one: 'لا ينتظر عملًا سابقًا', two: 'لا ينتظر أيٌّ منهما عملًا سابقًا', other: 'لا ينتظر أيٌّ منها عملًا سابقًا' }),
       },
       key: {
+        late: plural({ one: '1 فات موعده', two: '2 فات موعدهما', other: '{count} فات موعدها' }),
         risk: plural({ one: '1 في خطر', two: '2 في خطر', few: '{count} في خطر', many: '{count} في خطر', other: '{count} في خطر' }),
         done: plural({ one: '1 منجز', two: '2 منجزان', other: '{count} منجزة' }),
+        due: plural({ one: '1 لم يحن موعده', two: '2 لم يحن موعدهما', other: '{count} لم يحن موعدها' }),
       },
     },
     decisions: {
