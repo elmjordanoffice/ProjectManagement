@@ -115,8 +115,8 @@ test('H19: Ask refuses to compare or rate people, and to draft, in the words cod
   await expectAccessible(page);
   await page.keyboard.press('Escape');
   const draft = await ask(page, Q7, 'This project', 'outcome');
-  await expect(draft.getByText('Ask answers questions about the records')).toBeVisible();
-  await expect(draft.getByText('Drafts are made where they are sent from.')).toBeVisible();
+  await expect(draft.getByText('Deputy answers questions about the records')).toBeVisible();
+  await expect(draft.getByText('A draft is made on the page it is sent from.')).toBeVisible();
   await page.context().close();
 });
 

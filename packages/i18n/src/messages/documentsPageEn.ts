@@ -7,7 +7,7 @@ export const documentsPageEn = {
   /** Under the large thing. */
   line: {
     missing: plural({ one: 'The contract names {file}, and nobody has added it here.', other: 'The contract names {count} files that nobody has added here: {files}.' }),
-    unsigned: '{name} is signed, and only our own copy is kept here.',
+    unsigned: '{name} is signed, and only the unsigned copy is kept here.',
     here: 'Every file that a record asks for is here.',
     arrived: 'Deputy is reading {file}. What it finds waits for you to check it.',
     arrivedKept: '{file} is kept here.',
@@ -155,7 +155,7 @@ export const documentsPageEn = {
     earlier: 'Earlier copies',
     none: 'None yet. Each one stays here for 7 days.',
     go: 'Prepare it',
-    ready: plural({ one: '1 file, until {until}', other: '{count} files, until {until}' }),
+    ready: plural({ one: '1 file, kept until {until}', other: '{count} files, kept until {until}' }),
     download: 'Download',
     downloads: 'Download the copy of {date}',
     states: { queued: 'Being prepared', ready: 'Ready', failed: 'It couldn’t be prepared', expired: 'No longer here' },

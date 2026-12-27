@@ -112,7 +112,7 @@ export const closurePaperEn = {
     late: { title: 'The pack doesn’t say why it was late', body: 'If a letter or a change request explains it, it can go with the pack.', go: 'Add a file' },
     files: { some: '{n} of the project’s {all} files', press: 'Press a page to leave it out.', tick: 'Press a tick to leave a file out.', none: 'Nothing goes with the pack yet' },
     new: { title: plural({ one: '{party} hasn’t had this one before', other: '{party} hasn’t had {count} of these before' }), body: 'Giving them the pack shares what is in it. That needs your word.', send: 'Give it anyway', out: 'Leave it out' },
-    copy: { title: 'The signed copy of {name} isn’t here', body: 'Both signed it on {date}, and only our own copy is kept.', add: 'Add the signed copy', without: 'Go without it' },
+    copy: { title: 'The signed copy of {name} isn’t here', body: 'Both signed it on {date}, and only the unsigned copy is kept.', add: 'Add the signed copy', without: 'Go without it' },
     newer: { title: 'There is a newer version of {name}', go: 'Use the newer version' },
     changed: { title: '{name} changed after it was put in', body: 'Put the pack together again to take it as it is now.' },
     payments: { title: 'No payment is recorded', some: 'No payment is recorded for {what}', body: 'So the pack says requested, not paid.', go: 'Record a payment' },
