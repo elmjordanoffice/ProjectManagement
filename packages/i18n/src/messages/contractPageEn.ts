@@ -82,8 +82,8 @@ export const contractPageEn = {
     done: 'done',
     /** Delivered, and waiting for whom it is owed to. */
     delivered: 'delivered',
-    notRequested: 'fee not requested yet',
-    requested: 'requested',
+    notRequested: 'payment not requested yet',
+    requested: 'payment requested',
     paid: 'paid',
     noDate: 'no date in the contract',
     /** For someone who can't see the line. */
@@ -121,6 +121,7 @@ export const contractPageEn = {
     toChoose: plural({ one: '1 found, to choose', other: '{count} found, to choose' }),
     notFound: 'not found in the contract',
     confirm: 'Confirm these four',
+    save: 'Save',
     choose: 'Choose what isn’t clear',
     needsAll: 'Choose one of each.',
     /** Where the project has no contract yet to look in. */
@@ -172,6 +173,7 @@ export const contractPageEn = {
   undated: {
     title: plural({ one: '1 promise has no date yet', other: '{count} promises have no date yet' }),
     none: 'Every promise in the contract has its date',
+    twice: plural({ one: 'One promise has two dates, every other has its date', other: '{count} promises have two dates, every other has its date' }),
     list: 'Promises with no date',
     fromClause: 'Add a date from a clause',
     facts: plural({ one: 'Open the one fact', other: 'Open the {count} facts' }),

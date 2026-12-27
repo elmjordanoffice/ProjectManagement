@@ -383,6 +383,7 @@ function ReadContract({ name, data, clauses, checked, days, adding, onThrough }:
   const rhythm = asked.some((q) => q.by === 'rhythm');
   const check = dates.groups.needs_a_date.filter((r) => r.rule);
   const undatedCount = view.undated.length + check.length;
+  const twice = rows.filter(({ occurrence: o }) => (o?.candidates?.length ?? 0) > 1 && !o!.mark && !o!.delivered).length;
   // Only a reading that looked for what the contract contradicts or leaves out can say that nothing is open in it.
   const unlooked = !contractId ? w.noFile : !state.stands ? w.byHand : state.stopped ? w.partly[state.stopped === 'questions' ? 'questions' : 'issues'] : null;
   const facts = (state.counts?.confirmed ?? 0) + (state.counts?.corrected ?? 0);
@@ -525,7 +526,7 @@ function ReadContract({ name, data, clauses, checked, days, adding, onThrough }:
             )
           }
         >
-          {undatedCount ? pluralise(locale, w.undated.title, undatedCount) : w.undated.none}
+          {undatedCount ? pluralise(locale, w.undated.title, undatedCount) : twice ? pluralise(locale, w.undated.twice, twice) : w.undated.none}
         </Heading>
         <View style={{ marginTop: phone ? 14 : 22 }}>
           <UndatedSection

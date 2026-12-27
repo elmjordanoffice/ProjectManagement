@@ -207,7 +207,8 @@ function TermsWords({ piece, of }: { piece: Piece; of: TermsProps }) {
         </>
       ) : date.met || date.delivered ? (
         <>
-          {' '}
+          {/* What became of the share is a word of its own, and not the end of the name. */}
+          {date.met && date.after ? (locale === 'ar' ? '، ' : ', ') : ' '}
           <Words weight="400" tone="mute">
             {date.met ? (date.after ?? w.done) : w.delivered}
           </Words>

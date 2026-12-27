@@ -353,7 +353,7 @@ function Choosing({ setup, proposal, noFile, onClose }: { setup: ContractSetup; 
       foot={
         <>
           <Go waiting={isPending} notYet={waitsFor} onPress={send}>
-            {w.confirm}
+            {s ? w.save : w.confirm}
           </Go>
           {error ? <NotSaved error={error} why={form.why ?? refusal(error)} /> : null}
         </>
