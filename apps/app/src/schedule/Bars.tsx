@@ -26,6 +26,8 @@ export interface Landing {
   /** The plan's own day for it, while that is another. */
   planned: string | null;
   missed: number;
+  /** Some of the contract's dates are missed already, and these come to them. */
+  more: boolean;
 }
 
 /** What the move would do. Only those who can make it are asked. */
@@ -62,7 +64,7 @@ function Lands({ landing, w }: { landing: Landing; w: ScheduleWords }) {
 function under(landing: Landing | null, move: Move | null, w: ScheduleWords, short: boolean): string {
   const said = [
     !short && landing?.planned ? w.fill(w.foot.until, { date: w.long(landing.planned) }) : null,
-    landing?.missed ? w.count(w.foot.wouldMiss, landing.missed) : null,
+    landing?.missed ? w.count(landing.more ? w.foot.wouldMissToo : w.foot.wouldMiss, landing.missed) : null,
     ...(move?.closeFirst ?? []).map((name) => w.named(w.foot.closeFirst, name)),
     move?.kept ? w.count(w.foot.kept, move.kept) : null,
     move && move.count === 0 ? w.foot.nothingToMove : null,

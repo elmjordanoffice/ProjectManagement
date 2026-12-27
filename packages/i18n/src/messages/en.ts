@@ -442,8 +442,6 @@ export const en = {
     updated: 'The plan was updated.',
     addTask: 'Add task',
     addMilestone: 'Add milestone',
-    newTask: 'New task',
-    newMilestone: 'New milestone',
     indent: 'Indent',
     outdent: 'Outdent',
     moveUp: 'Move up',
@@ -564,6 +562,8 @@ export const en = {
       other: 'The {count} tasks under it go too, with all their links, assignments and comments.',
     }),
     deleted: '{name} deleted.',
+    broughtBack: '{name} is back in the plan.',
+    broughtBackMany: plural({ one: '1 task is back in the plan.', other: '{count} tasks are back in the plan.' }),
     deletedMany: plural({ one: '1 task deleted.', other: '{count} tasks deleted.' }),
     bulk: {
       chosen: plural({ one: '1 task chosen', other: '{count} tasks chosen' }),
@@ -2085,6 +2085,15 @@ export const en = {
       dueHelp: 'The date it is agreed for. Leave it empty if there is none.',
       add: 'Add task',
       added: 'Added “{name}”',
+      milestone: {
+        title: 'Add a milestone',
+        planned: 'Planned for {date}. Open it afterwards to link it to other work.',
+        name: 'Milestone name',
+        namePlaceholder: 'What is reached',
+        nameNeeded: 'Give the milestone a name.',
+        add: 'Add milestone',
+        added: 'Added “{name}”',
+      },
     },
     effect: {
       moves: plural({ one: 'Moves 1 later task', other: 'Moves {count} later tasks' }),

@@ -22,6 +22,8 @@ export interface WorkbenchProps {
   /** How many and how they stand, quieter: "28 tasks, 5 late". */
   count?: string;
   back?: ReactNode;
+  /** What is to be read before the rest, after the count. A phone keeps it by the name where one control has the count's place. */
+  news?: ReactNode;
   /** The ways to look at the same things. Beside the name; on a phone under it. */
   views?: ReactNode;
   /** The line's other end: the few tools, and the one action. */
@@ -48,13 +50,13 @@ export function useFootRoom(): number {
 }
 
 /** The one line over a tool: its name, what is said beside it, its views, and at the line's other end the few tools. */
-export function BenchLine({ name, back, beside, views, end }: Pick<WorkbenchProps, 'name' | 'back' | 'views' | 'end'> & { beside?: ReactNode }) {
+export function BenchLine({ name, back, beside, views, end, whole = false }: Pick<WorkbenchProps, 'name' | 'back' | 'views' | 'end'> & { beside?: ReactNode; /** The name keeps its one line, and what is said beside it takes a second. */ whole?: boolean }) {
   const { layout, scale } = useLook();
   const phone = layout === 'phone';
   // With larger text the line's parts take lines of their own rather than push one another out of the window.
   const loose = scale >= 1.25;
   const title = (
-    <Words as={phone ? 'title' : 'name'} heading={1} landing style={loose ? { flexShrink: 1 } : undefined}>
+    <Words as={phone ? 'title' : 'name'} heading={1} landing style={loose ? { flexShrink: 1 } : whole ? { flexShrink: 0 } : undefined}>
       {name}
     </Words>
   );
@@ -85,7 +87,7 @@ export function BenchLine({ name, back, beside, views, end }: Pick<WorkbenchProp
 }
 
 /** A page whose tool owns the window: one compact line, one line of filters, and the rest is the tool's. */
-export function Workbench({ name, count, back, views, end, row, one, foot, flow = false, children }: WorkbenchProps) {
+export function Workbench({ name, count, news, back, views, end, row, one, foot, flow = false, children }: WorkbenchProps) {
   const { c, columns, dir, layout, scale, still } = useLook();
   const { page, measure } = usePageWidth();
   const scroller = useScroller();
@@ -108,14 +110,18 @@ export function Workbench({ name, count, back, views, end, row, one, foot, flow 
         name={name}
         back={back}
         beside={
-          count && !alone ? (
-            <Words as="note" tone="mute">
-              {count}
-            </Words>
-          ) : null
+          <>
+            {count && !alone ? (
+              <Words as="note" tone="mute">
+                {count}
+              </Words>
+            ) : null}
+            {news}
+          </>
         }
         views={phone ? null : views}
         end={end}
+        whole={!phone && !!news}
       />
     </View>
   );

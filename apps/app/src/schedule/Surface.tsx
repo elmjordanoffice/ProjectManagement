@@ -43,6 +43,8 @@ export interface SurfaceProps {
   opensAt: number | null;
   placeKey: string;
   place: { current: Place | null };
+  /** The row that is written in: it stays in sight wherever the surface opens, and as rows come before it. */
+  inSight?: string | null;
   /** There is more of it past the window's edge, towards which its rows fade. */
   more?: boolean;
   ref?: Ref<SurfaceHandle>;
@@ -53,7 +55,7 @@ export interface SurfaceProps {
  * ways, so a wheel, a drag and a finger do what they do on any page. In a browser every row stands in the page, where a
  * search finds it, and the browser draws the ones in sight; the apps draw them as they come.
  */
-export function Surface({ label, role = 'list', width, pane, head, ids, line, before, under, after, area, opensAt, placeKey, place, more = false, ref }: SurfaceProps) {
+export function Surface({ label, role = 'list', width, pane, head, ids, line, before, under, after, area, opensAt, placeKey, place, inSight = null, more = false, ref }: SurfaceProps) {
   const { c, dir, rtl, still } = useLook();
   const foot = useFootRoom();
   const box = useRef<ComponentRef<typeof View>>(null);
@@ -80,21 +82,28 @@ export function Surface({ label, role = 'list', width, pane, head, ids, line, be
     return () => at.removeEventListener('scroll', seen);
   }, [place]);
 
+  const show = (id: string) => {
+    const at = node();
+    if (!at) {
+      const i = ids.indexOf(id);
+      if (i >= 0) list.current?.scrollToIndex({ index: i, viewPosition: 0.3, animated: !still });
+      return;
+    }
+    const row = at.querySelector(`[data-line="${CSS.escape(id)}"]`)?.getBoundingClientRect();
+    if (!row) return;
+    const seen = at.getBoundingClientRect();
+    const [top, bottom] = [seen.top + head.height, seen.bottom - foot];
+    if (row.top < top) at.scrollTop -= top - row.top + row.height;
+    else if (row.bottom > bottom) at.scrollTop += row.bottom - bottom + row.height;
+  };
+  const showsAt = inSight === null ? -1 : ids.indexOf(inSight);
+  // After the surface has gone to where it opens, which would take the row out of sight again.
+  useLayoutEffect(() => {
+    if (showsAt >= 0) show(ids[showsAt]!);
+  }, [showsAt, opensAt, placeKey]);
+
   useImperativeHandle(ref, () => ({
-    show: (id) => {
-      const at = node();
-      if (!at) {
-        const i = ids.indexOf(id);
-        if (i >= 0) list.current?.scrollToIndex({ index: i, viewPosition: 0.3, animated: !still });
-        return;
-      }
-      const row = at.querySelector(`[data-line="${CSS.escape(id)}"]`)?.getBoundingClientRect();
-      if (!row) return;
-      const seen = at.getBoundingClientRect();
-      const [top, bottom] = [seen.top + head.height, seen.bottom - foot];
-      if (row.top < top) at.scrollTop -= top - row.top + row.height;
-      else if (row.bottom > bottom) at.scrollTop += row.bottom - bottom + row.height;
-    },
+    show,
     slideTo: (x) => {
       const at = node();
       if (at) {

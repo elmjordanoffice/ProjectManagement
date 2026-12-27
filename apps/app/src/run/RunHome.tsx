@@ -67,7 +67,7 @@ function Loaded({ data, plan, readAt, pages }: { data: CommitmentsData; plan: Pl
   const [looking, setLooking] = useState(false);
   const soon = later(data.today, SOON);
   const unheard = (heard.data?.lines ?? []).flatMap((l) => (l.kind === 'commitment' && l.neededOn <= soon && !l.asked ? (pieces.byId.get(l.recordId) ?? []) : [])).filter((c) => c.state !== 'late' && c.state !== 'done');
-  const page = usePageOf(data, pieces);
+  const page = usePageOf(data, plan.tasks, pieces);
   const lead = leadOf(pieces, unheard.length);
   return (
     <RunView
@@ -93,7 +93,7 @@ function Loaded({ data, plan, readAt, pages }: { data: CommitmentsData; plan: Pl
 }
 
 /** Each page of the space with what is live on it, or what it is for where nothing of it is counted here. */
-function usePageOf(data: CommitmentsData, pieces: ReturnType<typeof piecesOf>): (page: PageItem) => RunPage {
+function usePageOf(data: CommitmentsData, tasks: PlanSnapshot['tasks'], pieces: ReturnType<typeof piecesOf>): (page: PageItem) => RunPage {
   const { locale, m } = useLook();
   const { projectRole } = useSession();
   const w = runWords(locale, data.today);
@@ -101,7 +101,7 @@ function usePageOf(data: CommitmentsData, pieces: ReturnType<typeof piecesOf>): 
   const { query: heard } = useNotHeard();
   return (page) => {
     const at: RunPage = { key: page.key, name: page.label(m), href: page.href, line: page.line?.(m, locale, { approves: projectRole === 'manager' }) ?? null };
-    if (page.key === 'tasks') return { ...at, holds: { is: 'tasks', counts: startedCounts(data.commitments, pieces) } };
+    if (page.key === 'tasks') return { ...at, holds: { is: 'tasks', counts: startedCounts(tasks, data.commitments, pieces) } };
     if (page.key === 'runDecisions' && decisions) {
       const c = decisionCounts(decisions.decisions, decisions.today);
       const line = w.decisionsOf({ lookBack: c.toLookBack, open: c.toMake, decides: decisions.canDecide, withSponsor: c.withSponsor, sponsor: sponsorAsked(decisions.decisions) });
