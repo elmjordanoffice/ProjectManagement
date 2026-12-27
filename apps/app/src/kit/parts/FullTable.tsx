@@ -239,7 +239,7 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, 
       {columns.map((column, i) => {
         const on = sort?.id === column.id;
         const title = (hovered: boolean) => (
-          <Words as="small" weight={on ? '600' : '500'} tone={on || hovered ? 'ink' : 'mute'}>
+          <Words as="small" weight={on ? '600' : '500'} tone={on || hovered ? 'ink' : 'mute'} align={column.end ? 'end' : 'start'}>
             {column.title}
           </Words>
         );

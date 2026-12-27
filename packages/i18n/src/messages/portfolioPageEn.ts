@@ -76,7 +76,7 @@ export const portfolioPageEn = {
     },
     /** The table behind them. */
     columns: { project: 'Project', open: 'Open commitments', late: 'Past their dates', waits: 'Only wait', risks: 'Risks that need attention', decisions: 'Open decisions', past: 'Past their day', stage: 'Management stage' },
-    note: { late: '{late} of {open} past their dates', open: plural({ one: '1 open commitment', other: '{count} open commitments' }) },
+    note: { late: '{late} of {open} past their dates', open: plural({ one: '1 open commitment', other: '{count} open commitments' }), risks: plural({ one: '1 risk needs attention', other: '{count} risks need attention' }) },
     moves: 'A stage changes when the project manager moves the project on, whatever its work has reached.',
   },
   /** The archived ones. */

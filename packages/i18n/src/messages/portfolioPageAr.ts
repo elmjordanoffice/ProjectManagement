@@ -73,7 +73,7 @@ export const portfolioPageAr: typeof portfolioPageEn = {
       in: 'في {projects}',
     },
     columns: { project: 'المشروع', open: 'التزامات مفتوحة', late: 'فات موعدها', waits: 'تنتظر فقط', risks: 'مخاطر تحتاج إلى انتباه', decisions: 'قرارات مفتوحة', past: 'فات يومها', stage: 'مرحلة الإدارة' },
-    note: { late: 'فات موعد {late} من أصل {open}', open: plural({ one: 'التزام واحد مفتوح', two: 'التزامان مفتوحان', few: '{count} التزامات مفتوحة', many: '{count} التزامًا مفتوحًا', other: '{count} التزام مفتوح' }) },
+    note: { late: 'فات موعد {late} من أصل {open}', open: plural({ one: 'التزام واحد مفتوح', two: 'التزامان مفتوحان', few: '{count} التزامات مفتوحة', many: '{count} التزامًا مفتوحًا', other: '{count} التزام مفتوح' }), risks: plural({ one: 'خطر واحد يحتاج إلى انتباه', two: 'خطران يحتاجان إلى انتباه', few: '{count} مخاطر تحتاج إلى انتباه', many: '{count} خطرًا تحتاج إلى انتباه', other: '{count} خطر تحتاج إلى انتباه' }) },
     moves: 'تتغير المرحلة حين ينقل مدير المشروع المشروعَ إلى التالية، مهما بلغ العمل.',
   },
   archived: {
