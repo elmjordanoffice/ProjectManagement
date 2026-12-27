@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createTRPCClient, httpLink } from '@trpc/client';
 import superjson from 'superjson';
@@ -97,6 +97,7 @@ function Served({ at, params, outside = false, answers, children }: Place & { ch
   const [client] = useState(() => {
     standAt(at, params);
     Object.assign(globalThis, { EventSource: Silent });
+    document.documentElement.dataset.coming = 'yes';
     queryClient.setDefaultOptions({ queries: { retry: false, staleTime: Infinity } });
     return createTRPCClient<AppRouter>({ links: [heard(), answered(answers)] });
   });
@@ -120,10 +121,17 @@ function Served({ at, params, outside = false, answers, children }: Place & { ch
   );
 }
 
+/** The frame stands before the page in it does. Once this is there, the page has said what it is about to press (`pressed.tsx`). */
+function Here() {
+  useEffect(() => void delete document.documentElement.dataset.coming, []);
+  return null;
+}
+
 export const served = (place: Place, Page: () => ReactNode): Story => ({
   page: () => (
     <Served {...place}>
       <Page />
+      <Here />
     </Served>
   ),
 });
