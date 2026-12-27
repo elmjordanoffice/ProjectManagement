@@ -81,6 +81,7 @@ function Open({ of, today, tags, onTag, onClose }: Omit<ItemPanelProps, 'id'> & 
         fills
         onClose={onClose}
         title={w.change}
+        about={name}
         sub={name}
         step={step}
         back={back}
@@ -108,6 +109,7 @@ function Open({ of, today, tags, onTag, onClose }: Omit<ItemPanelProps, 'id'> & 
         fills
         onClose={onClose}
         title={words.hand.title}
+        about={name}
         sub={name}
         step={step}
         back={back}
@@ -143,6 +145,7 @@ function Open({ of, today, tags, onTag, onClose }: Omit<ItemPanelProps, 'id'> & 
         open
         onClose={onClose}
         title={words.leave.title}
+        about={name}
         sub={name}
         step={step}
         back={back}
@@ -258,7 +261,7 @@ function Open({ of, today, tags, onTag, onClose }: Omit<ItemPanelProps, 'id'> & 
                 {w.download}
               </Second>
             </Acts>
-            {steps.download.error ? <NotSaved error={steps.download.error} why={w.fileFailed} /> : null}
+            {steps.download.error ? <NotSaved asked="file" error={steps.download.error} /> : null}
           </View>
         ) : null}
         {item.tags.length ? (

@@ -466,6 +466,41 @@ test('when the line goes as the app is opened, the same person gets the pages th
   await opened();
 });
 
+test('an account takes the language of the first browser it is opened in, and after that only a choice changes it, on every computer', async ({ browser }) => {
+  const email = 'hadeel.nasser@example.test';
+  const computers = await Promise.all(['ar-JO', 'en-GB', 'en-GB'].map(async (locale) => (await browser.newContext({ locale })).newPage()));
+  const [arabic, english, other] = computers as [Page, Page, Page];
+  const inArabic = (page: Page) => expect(page.locator('html')).toHaveAttribute('lang', 'ar');
+  const inEnglish = (page: Page) => expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  const onAccount = async () => (await trpc<{ user: { locale: string | null } }>(arabic.request, 'me.get', undefined, 'query')).user.locale;
+
+  await signInAs(arabic, email);
+  await expect(arabic.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
+  await inArabic(arabic);
+  await expect.poll(onAccount).toBe('ar');
+
+  // Signing in on a computer in English, by the page itself, opens in Arabic there and leaves the account as it is.
+  await english.goto('/sign-in');
+  await inEnglish(english);
+  await signInAs(english, email);
+  await expect(english.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
+  await inArabic(english);
+  expect(await onAccount()).toBe('ar');
+
+  // Whoever presses the other language at sign-in chooses it, and it goes with them to where they work already.
+  await other.goto('/sign-in');
+  await other.getByRole('button', { name: 'العربية', exact: true }).click();
+  await other.getByRole('button', { name: 'English', exact: true }).click();
+  await signInAs(other, email);
+  await expect(other.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
+  await inEnglish(other);
+  await expect.poll(onAccount).toBe('en');
+  await arabic.reload();
+  await expect(arabic.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
+  await inEnglish(arabic);
+  await Promise.all(computers.map((page) => page.context().close()));
+});
+
 test('someone with only an invitation waiting can change the language or sign out instead of accepting', async ({ page, browser }) => {
   const email = 'wrong.account@example.test';
   await invite(browser, email);

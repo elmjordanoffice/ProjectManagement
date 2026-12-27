@@ -74,12 +74,16 @@ export const queryClient: QueryClient = new QueryClient({
 queryClient.getMutationCache().subscribe((news) => {
   if (news.type === 'added') {
     const press = sentBy();
-    if (press && !news.mutation.meta?.savesNothing) presses.set(news.mutation, press);
+    if (!press || news.mutation.meta?.savesNothing) return;
+    press.going += 1;
+    presses.set(news.mutation, press);
   }
   if (news.type !== 'updated') return;
-  const press = presses.get(news.mutation) ?? null;
+  const press = presses.get(news.mutation);
+  if (!press || (news.action.type !== 'error' && news.action.type !== 'success')) return;
+  press.going -= 1;
   if (news.action.type === 'error') failed(press, news.action.error);
-  if (news.action.type === 'success') kept(press);
+  else kept(press);
 });
 
 /**
@@ -267,7 +271,8 @@ export async function keepFor(userId: string): Promise<{ after: boolean }> {
   }
   // Whoever was signed in here before and never signed out, and what an earlier version kept without a name.
   forgetOthers(userId);
-  tab.forget((key) => isKeptFor(userId, key));
+  // What they chose at sign-in, before they were known, is on its way to their account.
+  tab.forget((key) => key === 'chosen' || isKeptFor(userId, key));
   holder = userId;
   setCacheOwner(userId);
   setSessionEnded(false);

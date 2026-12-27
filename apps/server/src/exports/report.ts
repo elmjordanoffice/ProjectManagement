@@ -16,7 +16,7 @@
  */
 import { type PptxBlock, type PptxDeck, type PptxParagraph, type PptxSlide, writePptx } from '@almodeer/documents';
 import { interpolate, messages, type Locale } from '@almodeer/i18n';
-import { directionOf, isolatedParts, renderDocx, renderDocxPair, renderHtml, renderHtmlPair, withPngs, type ExportBlock, type ExportBranding, type ExportDoc, type PdfRenderer } from './render';
+import { directionOf, isolatedParts, officeSvg, renderDocx, renderDocxPair, renderHtml, renderHtmlPair, withPngs, type ExportBlock, type ExportBranding, type ExportDoc, type PdfRenderer } from './render';
 import { CHART_FIELD, CHART_WIDTH, drawReportChart, type ReportChart } from './reportCharts';
 import { audienceMayCarry, type BlockField, type ReportAudience, type TextField } from './reportFields';
 
@@ -204,7 +204,7 @@ function slideBlocks(blocks: readonly ReportBlock[], v: ReportVersion, chartWidt
         break;
       case 'chart': {
         const drawn = drawReportChart(b.chart, chartWidth, v.language);
-        out.push({ type: 'image', svg: drawn.svg, png: pngs.get(drawn.svg)!, width: drawn.width, height: drawn.height, alt: b.chart.alt, rtl: base === 'rtl' });
+        out.push({ type: 'image', svg: officeSvg(drawn.svg), png: pngs.get(drawn.svg)!, width: drawn.width, height: drawn.height, alt: b.chart.alt, rtl: base === 'rtl' });
         break;
       }
     }
@@ -303,8 +303,8 @@ export async function renderReport(report: ReportDocument, format: ReportFormat,
   const own = format === 'docx' ? brandingOf(report, null) : branding;
   const docs = report.versions.map((v) => exportDocOf(v, { chartWidth: pair ? CHART_WIDTH.pageColumn : CHART_WIDTH.page, landscape: pair, branding: own }));
   if (format === 'docx') {
-    const withFallbacks = await Promise.all(docs.map((d) => withPngs(d, pdf)));
-    const bytes = pair ? await renderDocxPair(withFallbacks[0]!, withFallbacks[1]!) : await renderDocx(withFallbacks[0]!);
+    const drawn = await Promise.all(docs.map((d) => withPngs(d, pdf)));
+    const bytes = pair ? await renderDocxPair(drawn[0]!, drawn[1]!) : await renderDocx(drawn[0]!);
     return { bytes: new Uint8Array(bytes), html: null };
   }
   const html = pair ? renderHtmlPair(docs[0]!, docs[1]!) : renderHtml(docs[0]!);

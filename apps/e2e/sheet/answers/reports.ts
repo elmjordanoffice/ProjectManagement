@@ -32,13 +32,18 @@ const all = captured as unknown as {
 };
 export const { lists, pages, live, open, links, rules, rulesNone, questions } = all;
 
+/** A report of a list, whose first page is drawn beside it, holds what the one captured of its kind does. */
+const CAPTURED: Record<ListedReport['kind'], Both<Managed>> = { client_progress: pages.sent, monthly: pages.monthly, weekly_status: pages.weekly, steering_pack: pages.steering, sponsor_summary: pages.sponsor, milestone_closure: pages.closure };
+const firstPage = ({ id, locale }: { id: string; locale: 'en' | 'ar' }) => ({ ...CAPTURED[lists.waiting.drafts.reports.find((r) => r.id === id)?.kind ?? 'client_progress'][locale], id });
+
 export const project: Answers = {
   ...around,
+  'reports.get': firstPage,
   'reports.reach': { offered: true, manages: true },
   'reports.offer': all.offer,
   'communication.items': all.items,
   'matters.questions': questions,
-  'customReports.saved': { canManage: true, reports: [] },
+  'customReports.saved': { canManage: true, deputy: true, reports: [] },
   'reportDelivery.sendOptions': all.send,
   'reportDelivery.exportOptions': all.export,
   'reportDelivery.links': links.none,

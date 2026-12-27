@@ -9,7 +9,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { clauseLabel, contractPageWords, contractPaperWords, documentsPageWords, firstName, formatNumber, headlines, interpolate, isolate, isolateName, missingLine, paperWords, pluralise, questionLetter, questionWords } from '@almodeer/i18n';
 import { Clause, ClauseSources } from '../contract/clauses';
 import { useStartReading } from '../contract/useContract';
-import { Act, Acts, Band, Brief, Done, Filter, Go, LargeThing, Loading, Menu, NotLoaded, NotSaved, Showing, Stuck, Tool, Words, useInFrame, useLanding, useLook, type Headline, type Press } from '../kit';
+import { Act, Acts, Band, Brief, Done, Filter, Go, LargeThing, Loading, Menu, NotLoaded, NotSaved, Showing, Tool, Words, useInFrame, useLanding, useLook, type Headline, type Press } from '../kit';
 import { DropPlace, FindBox, useSpots } from '../kit/sheet';
 import type { PickedFile } from '../lib/files';
 import { useKept } from '../lib/useKept';
@@ -364,10 +364,8 @@ function Rest({ data, small, sees, gaps, list, open, files, beside, onAdd, onExp
       ) : (
         <>
           {small || (only !== null && phone) ? null : phone ? (
-            <View style={{ marginTop: 6 }}>
-              <Stuck>
-                <Showing groups={[{ ...orders, onChoose: (id) => sort(id as Order) }]} more={{ words: w.filter.open, on: Object.values(narrow).filter(Boolean).length, onPress: () => setNarrowing(true) }} />
-              </Stuck>
+            <View style={{ marginTop: 14, marginBottom: 6 }}>
+              <Showing groups={[{ ...orders, onChoose: (id) => sort(id as Order) }]} more={{ words: w.filter.open, on: Object.values(narrow).filter(Boolean).length, onPress: () => setNarrowing(true) }} />
             </View>
           ) : (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', columnGap: 24, rowGap: 4, marginTop: 22 }}>

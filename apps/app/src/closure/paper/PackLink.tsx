@@ -17,7 +17,7 @@ import { Note } from '../../links/giving';
 import { useOpenOnce } from '../../links/useOpenOnce';
 import { Launch } from '../../shell/Launch';
 import { useDocumentTitle } from '../../ui';
-import { downloadProblem } from './fileProblem';
+import { downloadProblem, whyNoFile } from './fileProblem';
 import { packHref } from './Given';
 import { PackSheet } from './PackSheet';
 
@@ -42,7 +42,7 @@ function Handed({ token, shown }: { token: string; shown: Shown }) {
   const { locale, layout } = useLook();
   const w = closurePaperWords(locale).open;
   const language = (shown.documents.find((d) => d.language === locale) ?? shown.documents[0]!).language as Locale;
-  const [failed, setFailed] = useState<Record<string, string>>({});
+  const [failed, setFailed] = useState<Record<string, unknown>>({});
   // An address holds for five minutes and the page stays open longer, so each press asks for a new one.
   const take = useMutation({
     meta: asksForFile,
@@ -53,7 +53,7 @@ function Handed({ token, shown }: { token: string; shown: Shown }) {
       return true;
     },
     onMutate: (item) => setFailed(({ [item]: _again, ...rest }) => rest),
-    onError: (error, item) => setFailed((was) => ({ ...was, [item]: downloadProblem(locale, error, shown.organisation) })),
+    onError: (error, item) => setFailed((was) => ({ ...was, [item]: error })),
   });
   // The link stopped opening while its page was open.
   if (take.data === false) return <Gone organisation={shown.organisation} failed={false} onAgain={() => undefined} />;
@@ -67,7 +67,7 @@ function Handed({ token, shown }: { token: string; shown: Shown }) {
     </Go>
   );
   const sender = shown.sheet.manager?.name ?? shown.approvedBy;
-  const problem = failed[WHOLE] ? <NotSaved error={take.error} why={failed[WHOLE]} /> : null;
+  const problem = WHOLE in failed ? <NotSaved asked="file" error={failed[WHOLE]} why={whyNoFile(locale, failed[WHOLE], shown.organisation)} /> : null;
   return (
     <Paper
       alone
@@ -106,7 +106,7 @@ function Handed({ token, shown }: { token: string; shown: Shown }) {
         approval={{ by: shown.approvedBy, on: shown.approvedOn }}
         file={(item) => {
           const held = shown.items.find((i) => i.record === item.id);
-          return held ? { to: { onPress: () => take.mutate(held.id) }, waits: failed[held.id] ?? null } : { to: null, waits: interpolate(w.gone, { organisation: isolateName(locale, shown.organisation) }) };
+          return held ? { to: { onPress: () => take.mutate(held.id) }, waits: held.id in failed ? downloadProblem(locale, failed[held.id], shown.organisation) : null } : { to: null, waits: interpolate(w.gone, { organisation: isolateName(locale, shown.organisation) }) };
         }}
       />
     </Paper>

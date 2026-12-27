@@ -123,6 +123,8 @@ describe('the tiles of what needs the manager', () => {
     // A drawing keeps the tile, and the pile starts with the decision.
     expect(kinds(firstGroup([willMiss('a'), willMiss('b'), decision('2027-03-15'), aside('late'), matter('replan')], 2, TODAY))).toEqual([['replan'], ['decision', 'a', 'b', 'late']]);
     expect(kinds(firstGroup([willMiss('a'), matter('request', { on: '2027-03-16' }), decision('2027-03-11')], 3, TODAY))).toEqual([[], ['decision', 'request', 'a']]);
+    // A piece someone says will miss its date isn't put behind a milestone that waits to be marked: where both share the pile, it is in front.
+    expect(kinds(firstGroup([willMiss('a'), matter('accepted')], 3, TODAY))).toEqual([[], ['a', 'accepted']]);
     // One that has the time waits its turn.
     expect(kinds(firstGroup([willMiss('a'), willMiss('b'), decision('2027-04-20')], 2, TODAY))).toEqual([['a'], ['b', 'decision']]);
   });

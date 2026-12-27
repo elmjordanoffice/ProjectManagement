@@ -21,6 +21,8 @@ export const rehearsalEn = {
   waiting: 'Deputy is joining the signs into ways…',
   failed: 'Deputy couldn’t join the signs into ways this time. Rehearse again in a moment.',
   deputyOff: 'Deputy is off, so the signs are listed as Almodeer found them, each with what could be changed.',
+  /** Before the first one, on a copy that has no Deputy. */
+  alone: 'Deputy isn’t set up here, so it lists the signs that Almodeer finds in the records, for you to answer one by one.',
   meanwhile: 'The signs below are listed as they were found, each with what could be changed, and can be answered now.',
   /** One muted line under the answer: how many of Deputy's ways were kept, said only when one was dropped. */
   keptOf: 'Kept {kept} of {total}',

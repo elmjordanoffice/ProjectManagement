@@ -86,6 +86,7 @@ export function AsidePanel({ of, name, w, acts, onClose, onDone }: { of: Kept; n
       open
       onClose={onClose}
       title={w.aside.title}
+      about={name}
       foot={
         <View style={{ gap: 10 }}>
           <Refused error={error} w={w} />

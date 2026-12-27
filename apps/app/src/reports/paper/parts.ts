@@ -4,7 +4,7 @@
  * No word is written here, only put in its place.
  */
 import type { ReportChartData } from '@almodeer/domain';
-import { ar, en, type Locale } from '@almodeer/i18n';
+import { ar, en, type Locale, type Messages } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import type { Marked } from '../../kit/sheet';
 import type { LaidFigure, LaidReport, ReportWords } from '../data';
@@ -174,6 +174,12 @@ export function sheetOfLink(version: LinkVersion): SheetOf {
   });
   return { language: version.language, title: version.title, period: version.period, opening, parts, nothing };
 }
+
+/** A part's name as the reader's language calls it. */
+export const partName = (m: Messages, key: string): string => {
+  const agile = m.agile.reports.blocks as Record<string, string>;
+  return agile[key] ?? (m.reports.blocks as Record<string, string>)[key] ?? key;
+};
 
 /** What each side owes, beside each other where a client reads it; then the rest in the report's own order. */
 export function arranged({ parts }: Pick<SheetOf, 'parts'>): { owed: SheetPart[]; rest: SheetPart[] } {

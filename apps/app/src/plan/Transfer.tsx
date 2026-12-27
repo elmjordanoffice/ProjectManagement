@@ -104,7 +104,7 @@ function Export({ snapshot, zoom, critical, baseline, onClose }: ExportProps) {
       title={w.exportTitle}
       foot={
         <>
-          {link.error ? <NotSaved error={link.error} why={w.failed} /> : null}
+          {link.error ? <NotSaved asked="file" error={link.error} /> : null}
           <Go wide waiting={link.isPending} onPress={download}>
             {link.isPending ? w.preparing : w.download}
           </Go>

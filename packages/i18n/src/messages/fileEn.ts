@@ -38,7 +38,7 @@ export const fileEn = {
   },
   what: {
     title: 'What it is',
-    none: 'Nobody has said what it is yet.',
+    none: 'Nobody has described it yet.',
     /** Its kind, the stage it belongs to and the date it carries, on one line. */
     stage: '{stage} stage',
     dated: 'dated {date}',

@@ -85,7 +85,7 @@ export const readinessRouter = router({
           sql`select v.summary from plan_document d join plan_version v on v.id = d.current_version_id where d.project_id = ${input.projectId} and d.kind = 'scope' and v.status = 'draft'`,
         )
       ).rows[0]?.summary;
-      const evidence: ReadinessEvidence = { ...row.evidence, dateConflicts: row.conflicts ?? 0, draftScope, reports: today ? await reportReadiness(tx, input.projectId, today) : undefined };
+      const evidence: ReadinessEvidence = { ...row.evidence, deputy: ctx.ai().available, dateConflicts: row.conflicts ?? 0, draftScope, reports: today ? await reportReadiness(tx, input.projectId, today) : undefined };
       const marks = (
         await tx.execute<{ key: string; status: ReadinessMarkStatus; note: string; marked_at: Date; marker: string | null }>(
           sql`select m.key, m.status, m.note, m.marked_at, u.name as marker from readiness_mark m left join app_user u on u.id = m.marked_by where m.project_id = ${input.projectId}`,
@@ -110,7 +110,7 @@ export const readinessRouter = router({
     }),
   ),
 
-  /** Marks an item ready (when Almodeer cannot see it) or not applying here, with a note. */
+  /** Marks an item ready (when Almodeer cannot see it, or the contract's facts were added by hand) or not applying here, with a note. */
   mark: orgProcedure
     .input(projectInput.extend({ key: keyInput, status: z.enum(READINESS_MARKS), note: z.string().trim().min(1).max(600) }))
     .mutation(({ ctx, input }) =>

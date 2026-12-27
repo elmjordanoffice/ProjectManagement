@@ -67,6 +67,8 @@ function Checked({ of, today, back }: { of: ArchiveCheck; today: string; back: R
   const num = (n: number) => formatNumber(locale, n);
   const manager = projectRole === 'manager';
   const { open, settled } = sorted(of.lines.map((l) => namedLine(m, l)));
+  // A reason settles a check without what it asks for, so that one is never said to be kept or in place.
+  const answered = settled.filter((l) => l.state === 'answered');
   const hrefOf = (id: string) => {
     const item = files.data?.items.find((i) => i.id === id);
     return (item && heldOf(locale, m, item).href) ?? `/plan/documents/outgoing/${id}`;
@@ -88,7 +90,7 @@ function Checked({ of, today, back }: { of: ArchiveCheck; today: string; back: R
   const answer = (line: CheckLine) => setPanel({ is: 'answer', line });
   const archive = () => setPanel({ is: 'archive' });
 
-  const says = of.archived ? [interpolate(w.archived, { date: date(project?.archivedOn ?? today) })] : first ? [pluralise(locale, w.open[0], open.length), w.open[1]] : of.stage === 'closing' ? [...w.kept] : [...w.soFar];
+  const says = of.archived ? [interpolate(w.archived, { date: date(project?.archivedOn ?? today) })] : first ? [pluralise(locale, w.open[0], open.length), w.open[1]] : of.stage === 'closing' ? [...(answered.length ? w.clear : w.kept)] : [...(answered.length ? w.clearSoFar : w.soFar)];
   const about = of.archived ? w.onlyRead : first ? archiveCheckLine(locale, first) : of.canArchive ? null : of.stage === 'closing' ? m.archive.archiving.onlyPm : w.notYet;
   const acts = of.archived ? (
     manager ? (
@@ -116,9 +118,9 @@ function Checked({ of, today, back }: { of: ArchiveCheck; today: string; back: R
       {first ? lost(first) : null}
       {acts ? <Acts>{acts}</Acts> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 6, marginTop: 4 }}>
-        <Stones of={[...Array.from({ length: of.summary.met }, () => 'done' as const), ...Array.from({ length: of.summary.total - of.summary.met }, () => 'open' as const)]} size={1.2} fixed />
+        <Stones of={[...Array.from({ length: of.summary.met }, () => 'done' as const), ...Array.from({ length: of.summary.total - of.summary.met }, () => 'open' as const)]} size={1.2} fixed level />
         <Words as="note" tone="mute">
-          {interpolate(w.counted, { met: num(of.summary.met), total: num(of.summary.total) })}
+          {[interpolate(w.counted, { met: num(of.summary.met - answered.length), total: num(of.summary.total) }), ...(answered.length ? [pluralise(locale, w.countedAnswered, answered.length)] : [])].join(locale === 'ar' ? '، ' : ', ')}
         </Words>
       </View>
     </View>
@@ -171,20 +173,30 @@ function Checked({ of, today, back }: { of: ArchiveCheck; today: string; back: R
     </View>
   );
   // A check that had nothing of its kind to look at is neither in place nor counted.
-  const had = settled.filter((l) => l.state !== 'nothing');
+  const had = settled.filter((l) => l.state === 'in_place');
   const none = settled.filter((l) => l.state === 'nothing');
-  const inPlace = had.length ? (
-    <View key="inPlace">
-      <Heading>{w.inPlace}</Heading>
-      <Rows label={w.inPlace}>
-        {had.map((l) => (
+  const reasons = answered.length ? (
+    <View key="reasons">
+      <Heading>{w.withReason}</Heading>
+      <Rows label={w.withReason}>
+        {answered.map((l) => (
           <Row
             key={l.check}
             plain
             mark={<Stone state="done" />}
             name={<>{archiveCheckLine(locale, l)}</>}
-            note={l.state === 'answered' && l.answer ? interpolate(w.answered, { name: isolate(l.answer.by), reason: isolate(l.answer.reason) }) : undefined}
+            note={l.answer ? interpolate(w.answered, { name: isolate(l.answer.by), reason: isolate(l.answer.reason) }) : undefined}
           />
+        ))}
+      </Rows>
+    </View>
+  ) : null;
+  const inPlace = had.length ? (
+    <View key="inPlace">
+      <Heading>{w.inPlace}</Heading>
+      <Rows label={w.inPlace}>
+        {had.map((l) => (
+          <Row key={l.check} plain mark={<Stone state="done" />} name={<>{archiveCheckLine(locale, l)}</>} />
         ))}
       </Rows>
     </View>
@@ -218,7 +230,7 @@ function Checked({ of, today, back }: { of: ArchiveCheck; today: string; back: R
     ) : null;
   const past = <Past key="past" date={date} />;
   // What is asked leads. With nothing to ask, what is in place takes the room.
-  const [lead, beside] = asks.length ? [[...asks, all, anyway], [left, inPlace, nothing, past]] : [[left, inPlace, nothing], [all, anyway, past]];
+  const [lead, beside] = asks.length ? [[...asks, all, anyway], [left, reasons, inPlace, nothing, past]] : [[left, reasons, inPlace, nothing], [all, anyway, past]];
 
   return (
     <Brief name={w.name} back={back} top={top}>

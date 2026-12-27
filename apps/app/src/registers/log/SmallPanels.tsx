@@ -64,7 +64,7 @@ function Give({ e, page, w, changes, onClose, onAgain }: GiveProps) {
     );
   };
   return (
-    <Panel open onClose={onClose} title={checks ? w.whoChecks : w.whoOwns}>
+    <Panel open onClose={onClose} title={checks ? w.whoChecks : w.whoOwns} about={e.title}>
       <Rows label={checks ? w.whoChecks : w.whoOwns}>
         {people.map((p) => (
           <Row key={p.id} face={<Face size="small" initials={p.initials} side={p.side} />} name={p.name} plain open={{ onPress: () => give(p.id, p.name) }} />
@@ -81,7 +81,7 @@ export function AsidePanel({ e, ...rest }: Omit<AsideProps, 'e'> & { e: AsidePro
 }
 
 interface AsideProps extends Omit<Small, 'page'> {
-  e: Pick<Entry, 'id' | 'version'>;
+  e: Pick<Entry, 'id' | 'version' | 'title'>;
   changes: EntryChanges;
   onDone: (id: string) => void;
 }
@@ -113,6 +113,7 @@ function Aside({ e, w, changes, onClose, onDone }: AsideProps) {
       fills
       onClose={onClose}
       title={w.asidePanel.title}
+      about={e.title}
       foot={
         <View style={{ gap: 10 }}>
           <Failed error={error} w={w} />
@@ -136,10 +137,10 @@ const MOST = 2000;
 /** What the people who read an entry have said about it. The panel says exactly who they are. */
 export function CommentsPanel({ e, w, onClose }: { e: Entry | null; w: RiskPageWords; onClose: () => void }) {
   const { project } = useSession();
-  return e && project ? <Thread key={e.id} of={{ projectId: project.id, subjectType: 'register_entry', subjectId: e.id }} w={w} onClose={onClose} /> : null;
+  return e && project ? <Thread key={e.id} name={e.title} of={{ projectId: project.id, subjectType: 'register_entry', subjectId: e.id }} w={w} onClose={onClose} /> : null;
 }
 
-function Thread({ of, w, onClose }: { w: RiskPageWords; of: { projectId: string; subjectType: 'register_entry'; subjectId: string }; onClose: () => void }) {
+function Thread({ of, name, w, onClose }: { name: string; w: RiskPageWords; of: { projectId: string; subjectType: 'register_entry'; subjectId: string }; onClose: () => void }) {
   const { m, locale } = useLook();
   const c = m.sponsor.comments;
   const thread = useComments(of);
@@ -173,6 +174,7 @@ function Thread({ of, w, onClose }: { w: RiskPageWords; of: { projectId: string;
       fills
       onClose={onClose}
       title={c.heading}
+      about={name}
       foot={
         thread.data?.canWrite ? (
           <View style={{ gap: 10 }}>

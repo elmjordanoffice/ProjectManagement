@@ -29,7 +29,7 @@ export function KindBoard({ kinds, onOpen }: { kinds: readonly OfKind[]; onOpen:
       {kinds.map(({ kind, open, kept }, i) => {
         const at = { open: open.length, kept: kept.length };
         // Its words say what waits. What is confirmed beside that stands in the stones alone, so they say it.
-        const stones = !at.kept || at.open + at.kept > MOST ? null : <Stones fixed size={size} said={at.open && at.kept ? kindState(locale, { open: 0, kept: at.kept }) : undefined} of={[...kept.map(() => 'done' as const), ...open.map(() => 'open' as const)]} />;
+        const stones = !at.kept || at.open + at.kept > MOST ? null : <Stones fixed level={!stacked} size={size} said={at.open && at.kept ? kindState(locale, { open: 0, kept: at.kept }) : undefined} of={[...kept.map(() => 'done' as const), ...open.map(() => 'open' as const)]} />;
         return (
           <View key={kind} role="listitem">
             {i ? <View style={{ height: 1, marginHorizontal: 10, backgroundColor: c.hair }} /> : null}

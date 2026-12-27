@@ -210,9 +210,12 @@ describe('readiness', () => {
     const nothing = { finished: false, proposed: 0, confirmed: 0 };
     // Nothing there: there is nothing to vouch for, and a mark says nothing.
     expect(said({ reading: nothing }, marks)).toEqual([['missing', 'reading_not_done', null, true], ['missing', 'reading_not_done', null, true]]);
+    // Where no Deputy is there to read it, that is what is said, and what to do instead.
+    expect(said({ reading: nothing, deputy: false }, marks)).toEqual([['missing', 'contract_by_hand', null, true], ['missing', 'contract_by_hand', null, true]]);
     const byHand = { ...nothing, confirmed: 4 };
     expect(said({ reading: byHand })).toEqual([['missing', 'facts_by_hand', 4, false], ['missing', 'needs_your_mark', null, false]]);
-    expect(said({ reading: byHand }, marks)).toEqual([['ready', 'marked_ready', null, false], ['ready', 'marked_ready', null, false]]);
+    // Their word is the same with Deputy or without, and for whoever only counts.
+    for (const deputy of [{}, { deputy: false }, { deputy: true }]) expect(said({ reading: byHand, ...deputy }, marks)).toEqual([['ready', 'marked_ready', null, false], ['ready', 'marked_ready', null, false]]);
     const read = { reading: { finished: true, proposed: 3, confirmed: 4 }, findings: { open: 2, total: 2 } };
     expect(said(read, marks)).toEqual([['missing', 'facts_waiting', 3, true], ['missing', 'issues_open', 2, true]]);
     expect([isAutoReadiness('gapsRaised'), isAutoReadiness('gapsRaised', { reading: byHand }), isAutoReadiness('sponsorNamed', { reading: byHand })]).toEqual([true, false, true]);
