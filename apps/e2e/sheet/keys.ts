@@ -1948,7 +1948,7 @@ const checks: Check[] = [
     },
   },
   {
-    name: 'facts: a change that is refused once its panel was closed is told by its name alone, and not where the fact stands as well',
+    name: 'facts: a change that is refused once its panel was closed is told by the fact’s own name, and not where the fact stands as well',
     story: 'p4-facts/checkedLate',
     width: 1440,
     run: async (page, lang) => {
@@ -1963,8 +1963,10 @@ const checks: Check[] = [
       const wrong = pick(lang, 'It wasn’t saved.', 'لم يُحفظ.');
       const refused = await answered(page, wrong);
       if (refused) return refused;
-      const told = asWritten(await page.locator('body').innerText()).split(wrong).length - 1;
+      const said = asWritten(await page.locator('body').innerText());
+      const told = said.split(wrong).length - 1;
       if (told !== 1) return `it is said ${told} times that it wasn’t saved`;
+      if (said.includes(`${pick(lang, 'Change the fact', 'تعديل المعلومة')}: ${wrong}`)) return 'it is told by what was done, not by which fact it was done to';
       await page.getByRole('button', { name: pick(lang, 'Try again', 'إعادة المحاولة'), exact: true }).click();
       return answered(page, pick(lang, 'It’s saved now.', 'حُفظ الآن.'));
     },

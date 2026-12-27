@@ -2,11 +2,10 @@
  * What the portfolio's pages say, worked out of the counts and dates the server gives the organisation's leaders
  * (docs/ui/pages/roles.md sections 5 and 6). Nothing here is a person's: the counts are of projects and their work.
  */
-import { calendarDaysBetween, datedCommitments, deliveredOf, portfolioStatus, type ShownStatus } from '@almodeer/domain';
+import { calendarDaysBetween, datedCommitments, deliveredOf, portfolioStatus } from '@almodeer/domain';
 import { headlines, landsWords, portfolioPageWords, projectStatusWord, type HeadlineAt, type HeadlineSaid, type Locale } from '@almodeer/i18n';
 import type { ProjectEnd } from '../drawings/chain/contract';
 import type { Press } from '../kit/hand';
-import type { PartState } from '../kit/tiles/contract';
 import { stateStone } from '../shell/frameFacts';
 import type { PortfolioRow } from './data';
 
@@ -33,14 +32,17 @@ export function daysLate({ contract, likely, doneOn, deliveredOn }: Pick<Row, 'c
   return days > 0 ? days : null;
 }
 
-/** The page's one line, of the projects that are shown. */
-export function portfolioHeadline(at: HeadlineAt, rows: readonly Row[]): HeadlineSaid {
-  const n = rows.filter((row) => needsAttention(row, at.today)).length;
-  if (n) return headlines.portfolio.risk(at, { n });
+/** The page's one line, of the projects that are shown. Where a filter hides some of all `total`, it says nothing of those. */
+export function portfolioHeadline(at: HeadlineAt, rows: readonly Row[], total: number): HeadlineSaid {
+  const { portfolio } = headlines;
+  const needs = rows.filter((row) => needsAttention(row, at.today)).length;
+  if (needs) return portfolio.risk(at, { n: needs });
+  const n = rows.length;
+  const every = n === total && n > 1;
   const shown = rows.map(portfolioStatus);
-  const all = (is: ShownStatus) => shown.every((status) => status === is);
-  if (all('finished')) return headlines.portfolio.done(at);
-  return shown.every((status) => status === 'on_track' || status === 'finished') ? headlines.portfolio.all(at) : headlines.portfolio.calm(at);
+  if (shown.every((status) => status === 'finished')) return every ? portfolio.done(at) : portfolio.shownDone(at, { n });
+  if (shown.every((status) => status === 'on_track' || status === 'finished')) return every ? portfolio.all(at) : portfolio.shownOn(at, { n });
+  return every ? portfolio.calm(at) : portfolio.shownCalm(at);
 }
 
 /** One project's one line: how it stands, and since when. */
@@ -50,6 +52,13 @@ export function projectHeadline(at: HeadlineAt, row: Row): HeadlineSaid {
   if (row.doneOn) return project.live(at, { on: row.doneOn });
   if (row.deliveredOn) return project.delivered(at, { on: row.deliveredOn });
   return row.status && row.since ? project.track(at, { on: row.since }) : project.none(at);
+}
+
+/** What the drawing of when the projects shown finish is called: of one that has finished, when it did. */
+export function endsTitle(locale: Locale, rows: readonly Row[]): string {
+  const { ends } = portfolioPageWords(locale);
+  if (rows.length !== 1) return ends.title;
+  return rows[0]!.doneOn ? ends.finished : ends.one;
 }
 
 export interface Late {
@@ -77,7 +86,7 @@ export function lateWork(rows: readonly Pick<Row, 'counts'>[]): Late {
 }
 
 /** A stone for each commitment, the worst first. */
-export const stonesOf = ({ late, risk, done, onTime }: Late): { is: PartState; count: number }[] => [
+export const stonesOf = ({ late, risk, done, onTime }: Late): { is: 'late' | 'risk' | 'done' | 'due'; count: number }[] => [
   { is: 'late', count: late },
   { is: 'risk', count: risk },
   { is: 'done', count: done },
@@ -114,4 +123,9 @@ export function endOf(locale: Locale, today: string, row: Row, more: { open: Pre
     open: more.open,
     ...(row.figuresFailed ? { lost: { onAgain: more.onAgain } } : {}),
   };
+}
+
+/** How much of an archived project's keeping period has gone by, from the day it was archived; null where it is kept until someone deletes it. */
+export function keptShare({ archivedOn, keepUntil }: { archivedOn: string; keepUntil: string | null }, today: string): number | null {
+  return keepUntil ? Math.min(1, Math.max(0, calendarDaysBetween(archivedOn, today)) / Math.max(1, calendarDaysBetween(archivedOn, keepUntil))) : null;
 }

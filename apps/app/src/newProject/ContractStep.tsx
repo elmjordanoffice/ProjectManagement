@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { approachName, formatDate, headlines, interpolate, type Locale } from '@almodeer/i18n';
+import { approachName, formatDate, headlines, interpolate, isolateName, joinList, type Locale } from '@almodeer/i18n';
 import { WayPicture } from '../approach/WayPicture';
 import { Act, Acts, Go, Heading, LargeThing, Panel, Row, Rows, useLook, Words } from '../kit';
 import { Warning } from '../kit/parts/Warning';
@@ -29,6 +29,7 @@ export function ContractStep({ held }: { /** Files are held over the page. */ he
       <>
         <LargeThing says={(draft.reading === 'busy' ? headlines.newProject.reading : headlines.newProject.start)(at)} landing="step" />
         <Files />
+        <Away />
         <Reading />
         <Acts>
           {unread ? (
@@ -56,6 +57,7 @@ export function ContractStep({ held }: { /** Files are held over the page. */ he
           <Act onPress={() => set({ template: null })}>{w.contract.noTemplate}</Act>
         </View>
       ) : null}
+      <Away />
       <View style={{ marginTop: phone ? 24 : 28, ...(phone ? null : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 24, rowGap: 8 }) }}>
         <Go wide={phone} onPress={() => choose()}>
           {w.contract.choose}
@@ -149,6 +151,18 @@ function Files() {
           );
         })}
       </Rows>
+    </View>
+  );
+}
+
+/** The files that were here when the app was closed. */
+function Away() {
+  const { locale } = useLook();
+  const { w, draft } = useStart();
+  if (!draft.away.length) return null;
+  return (
+    <View style={{ marginTop: 20 }}>
+      <Words>{interpolate(w.file.away, { list: joinList(locale, draft.away.map(({ name }) => isolateName(locale, name))) })}</Words>
     </View>
   );
 }
