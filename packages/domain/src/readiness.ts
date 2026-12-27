@@ -32,6 +32,8 @@ export function readyToMove(lists: readonly { stage: string; items: readonly { s
 /** Counts and approved plans only: never the contract's words, so anyone who sees the project may see it. */
 export interface ReadinessEvidence {
   reading: { finished: boolean; proposed: number; confirmed: number };
+  /** False where this copy has no Deputy to read the contract, which changes only what is said. Left out by whoever only counts what is ready. */
+  deputy?: boolean;
   findings: { open: number; total: number };
   questions: { open: number; total: number };
   sponsorNamed: boolean;
@@ -123,6 +125,8 @@ export type ReadinessReason =
   | 'facts_by_hand'
   | 'facts_waiting'
   | 'facts_reviewed'
+  // Nothing of the contract is here, and nothing will read it, as this copy has no Deputy.
+  | 'contract_by_hand'
   | 'plan_not_approved'
   | 'purpose_missing'
   | 'purpose_stated'
@@ -223,12 +227,14 @@ export const REHEARSAL_KEY = 'rehearsalHeld';
 /** The contract's facts were added by hand and Deputy has read nothing: whether they are all, only a person who read it can say. */
 const byHand = ({ reading }: Pick<ReadinessEvidence, 'reading'>): boolean => !reading.finished && reading.confirmed > 0;
 const THEIRS_BY_HAND = new Set(['contractUnderstood', 'gapsRaised']);
+/** Nobody has read it yet: Deputy hasn't, or isn't there to. */
+const unread = ({ deputy, reading }: ReadinessEvidence): Outcome => missing(deputy === false && !reading.finished ? 'contract_by_hand' : 'reading_not_done');
 
 /** Each item Almodeer can check, and how. */
 const CHECKS: Record<string, (e: ReadinessEvidence) => Outcome> = {
   contractUnderstood: (e) => {
     if (byHand(e)) return missing('facts_by_hand', e.reading.confirmed);
-    if (!e.reading.finished || e.reading.confirmed + e.reading.proposed === 0) return missing('reading_not_done');
+    if (!e.reading.finished || e.reading.confirmed + e.reading.proposed === 0) return unread(e);
     if (e.reading.proposed > 0) return missing('facts_waiting', e.reading.proposed);
     return ready('facts_reviewed', e.reading.confirmed);
   },
@@ -246,7 +252,7 @@ const CHECKS: Record<string, (e: ReadinessEvidence) => Outcome> = {
   },
   gapsRaised: (e) => {
     if (byHand(e)) return missing('needs_your_mark');
-    if (!e.reading.finished) return missing('reading_not_done');
+    if (!e.reading.finished) return unread(e);
     const issues = Math.max(e.findings.open, e.dateConflicts ?? 0);
     if (issues + e.questions.open === 0) return ready('issues_settled');
     if (e.clientEmailSent) return ready('email_sent');

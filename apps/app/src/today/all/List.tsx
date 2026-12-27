@@ -180,6 +180,8 @@ function Laid({ of: { matter, project, at }, name, notes, acts, under }: { of: M
       <Row
         landing={rowKey({ matter, project })}
         name={name}
+        // A decision they have to make is asked in its own words, all of them.
+        whole={matter.kind === 'decide'}
         note={isValidElement(notes) ? <Lines of={[notes, notesOf([whose], rtl)]} /> : notesOf([...(notes as readonly RowNote[]), whose], rtl)}
         end={
           roomy ? (

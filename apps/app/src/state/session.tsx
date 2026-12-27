@@ -1,5 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useQuery, useMutation } from '@tanstack/react-query';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
 import type { OrgRole, ProjectRole } from '@almodeer/domain/roles';
 import { heldProjects } from '@almodeer/domain/today';
@@ -10,10 +10,10 @@ import { here, lastChosen, lastProject, lastScope, theirOrg, type Choice } from 
 import { kept } from '../lib/kept';
 import { actIn, clearLocalData } from '../lib/query';
 import { openOrg, setRequestOrg, useTRPC } from '../lib/trpc';
-import { justSignedIn } from '../lib/wayIn';
+import { arrived } from '../lib/wayIn';
 import { Launch } from '../shell/Launch';
 import { landingFor, todayHref, type TodayFacts, type TodayScope } from '../shell/navOrder';
-import { useTheme } from '../theme/ThemeProvider';
+import { useTheirLook } from './theirLook';
 import { useLost } from './useLost';
 
 export type Me = NonNullable<Outputs['me']['get']>;
@@ -75,8 +75,6 @@ function pickOrg(me: Me, chosen: string | null): Organisation {
 }
 
 export function SessionProvider({ me, children }: { me: Me; children: ReactNode }) {
-  const trpc = useTRPC();
-  const theme = useTheme();
   // The choice is held in state as well as on the device, so choosing re-renders at once. A
   // refetched account that has not changed keeps the same object, so nothing derived from it
   // alone would ever see a new choice.
@@ -107,27 +105,8 @@ export function SessionProvider({ me, children }: { me: Me; children: ReactNode 
   useEffect(() => here.setOrg(userId, org.id), [userId, org.id]);
   useEffect(() => allowVibration(me.user.vibration), [me.user.vibration]);
 
-  const savePrefs = useMutation(trpc.me.updatePreferences.mutationOptions());
-  const synced = useRef(false);
-  useEffect(() => {
-    if (synced.current || !me.user) return;
-    synced.current = true;
-    if (justSignedIn()) {
-      savePrefs.mutate({ locale: theme.locale, appearance: theme.appearancePref });
-    } else {
-      if (me.user.locale !== theme.locale) theme.setLocale(me.user.locale);
-      if (me.user.appearance !== theme.appearancePref) theme.setAppearancePref(me.user.appearance);
-    }
-  }, [me.user, savePrefs, theme]);
-
-  // Later changes are saved to the account so they follow the person to other devices.
-  const last = useRef({ locale: theme.locale, appearance: theme.appearancePref });
-  useEffect(() => {
-    if (!synced.current) return;
-    if (last.current.locale === theme.locale && last.current.appearance === theme.appearancePref) return;
-    last.current = { locale: theme.locale, appearance: theme.appearancePref };
-    savePrefs.mutate({ locale: theme.locale, appearance: theme.appearancePref });
-  }, [theme.locale, theme.appearancePref, savePrefs]);
+  useEffect(arrived, []);
+  useTheirLook(me.user);
 
   if (actingFor !== org.id) return <Launch />;
   return (

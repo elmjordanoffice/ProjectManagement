@@ -50,6 +50,8 @@ export const knowledgeEn = {
     how: 'How it was worked out',
     howHint: 'Up to 200 characters.',
     line: { cost: 'Cost: {amount}', saving: 'Saving: {amount}' },
+    /** Over the sum, where it stands under a heading of its own. */
+    over: { cost: 'Cost', saving: 'Saving' },
     withHow: '{line}, {how}',
     typedOnly: 'Typed by a manager. Deputy never fills it.',
     invalid: 'Type an amount above nought.',

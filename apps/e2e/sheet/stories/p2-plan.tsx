@@ -117,7 +117,7 @@ const day1: Answers = {
   'decisions.list': { ...(those.manager['decisions.list'] as object), decisions: [] },
 };
 const refused = new Refused('INTERNAL_SERVER_ERROR');
-const proposal = (over: object) => ({ id: 'p1', subjectTable: 'register_entry', subjectId: 'e1', action: 'update', origin: 'deputy', subject: '', reason: null, now: null, changes: null, refs: [], outOfDate: false, ...over });
+const proposal = (over: object) => ({ id: 'p1', subjectTable: 'register_entry', subjectId: 'e1', action: 'update', origin: 'deputy', subject: '', ofReader: false, reason: null, now: null, changes: null, refs: [], outOfDate: false, ...over });
 const entry = (those.manager['registers.entries'] as Out['registers']['entries']).entries.find((e) => e.kind === 'risk')!;
 const proposals = {
   'registers.proposals': {
@@ -128,6 +128,12 @@ const proposals = {
     ],
   },
   'registers.entry': { entry, links: [], history: [], comments: [] },
+};
+/** A change to the reader's own line among the stakeholders, whose name is written in another way than on their account. */
+const ofReader = {
+  'registers.proposals': {
+    proposals: [proposal({ id: 'p4', subjectTable: 'stakeholder', subjectId: 's1', action: 'change', subject: 'Layla M. Haddad', ofReader: true, now: { role: 'Project manager', relationship_owner_id: null }, changes: { role: 'Project manager, until the warranty ends' } })],
+  },
 };
 const lines = [
   { id: 'l1', kind: 'task_done', subject: 'Write the solution design document', at: '2027-03-09T08:00:00.000Z', day: '2027-03-09', by: 'Lina Barakat', detail: null, opens: { kind: 'task', id: goLive } },
@@ -150,6 +156,7 @@ const stories: Stories = {
   bare: page(first),
   drafts: page({ ...those.drafts, ...proposals }, undefined, { focus: 'drafts-to-confirm' }),
   proposed: page({ ...those.drafts, ...proposals }, [/^Solution design · Yousef Karim/], { focus: 'drafts-to-confirm' }),
+  proposedOfReader: page({ ...those.drafts, ...ofReader }, [/^Layla M\. Haddad/], { focus: 'drafts-to-confirm' }),
   drafting: page({ 'drafting.state': { ...(those.drafts['drafting.state'] as object), deputy: { available: true, running: true, failed: false, handWritten: false } } }, undefined, { focus: 'drafts-to-confirm' }),
   day1: page(day1),
   noContract: page({ ...day1, ...calendarOf({ coming_up: [], needs_a_date: [] }), ...tasks(() => null, { counts: NO_TASKS, keyDate: null, links: [] }), ...status({ case: 'no_schedule', ...none, key: null, contract: null } as Partial<FinishForecast>), 'projects.documents': [], 'contractPage.missing': [], 'reading.state': { ...(those.first['reading.state'] as object), counts: null, stands: false } }),

@@ -33,6 +33,7 @@ export function Portfolio() {
 /** The projects in progress, as tiles or as the table behind them. */
 function Current({ table }: { table: boolean }) {
   const { m } = useLook();
+  const { org, orgRole } = useSession();
   const trpc = useTRPC();
   const router = useRouter();
   const creates = useCreateAccess().data?.canCreate === true;
@@ -43,6 +44,7 @@ function Current({ table }: { table: boolean }) {
   const again = () => void refetch();
   const acts: PortfolioActs = {
     creates,
+    unnamed: org.kind === 'personal' && orgRole === 'owner',
     onExport: () => setExporting(true),
     onAgain: again,
     onView: (view) => router.setParams({ view: view === 'archived' ? view : undefined }),

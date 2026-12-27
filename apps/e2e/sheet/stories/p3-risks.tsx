@@ -43,6 +43,8 @@ export default {
   list: page({ show: 'relied' }),
   dependency: at('D1'),
   late: at('A2'),
+  /** The work that rests on it is done, so it is asked whether it held. */
+  held: at('A1', { 'registers.entries': with_((e) => (e.label === 'A1' ? { asksIfHeld: true, needsAttention: true } : {})) }),
   noDate: at('A3'),
   issue: at('I1'),
   /** Nothing has been said about how likely it is. */
@@ -65,6 +67,8 @@ export default {
   noDeputy: page(undefined, { ...nothing, 'drafting.state': { ...visible, started: false, deputy: { ...visible.deputy, available: false } } }),
   many: page({ entry: many.entries[1]!.id }, { 'registers.entries': many }),
   finished: at('R3', finished),
+  /** An archived project where nothing was ever recorded. */
+  noneFinished: page(undefined, { ...nothing, ...finished }),
   /** The risk's owner, the sponsor, and the client, who reads none of it. */
   owner: page(undefined, as('yousef')),
   sponsor: at('R3', as('omar')),

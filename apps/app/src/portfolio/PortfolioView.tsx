@@ -22,6 +22,8 @@ import { workedOutOn } from './workedOut';
 export interface PortfolioActs extends WhichActs {
   /** Starts a new project; none for someone who may not. */
   creates: boolean;
+  /** Theirs to name: nobody has said yet which company it is. */
+  unnamed: boolean;
   onExport: () => void;
   onAgain: () => void;
 }

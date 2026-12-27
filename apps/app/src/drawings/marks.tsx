@@ -87,17 +87,21 @@ export interface StonesProps {
   fixed?: boolean;
   /** What the row says, where no words beside it do. */
   said?: string;
+  /** They all lie, beside words that they are in the middle of. A row keeps the room of a standing stone over it otherwise. */
+  level?: boolean;
 }
 
 /** Stones for things that can be counted, up to twenty, on one ground line. */
-export function Stones({ of, size = 1, fixed = false, said }: StonesProps) {
+export function Stones({ of, size = 1, fixed = false, said, level = false }: StonesProps) {
   const { scale } = useLook();
-  const row = stoneRow(of, fixed ? size : size * scale);
-  return (
+  const drawn = fixed ? size : size * scale;
+  const row = stoneRow(of, drawn);
+  const picture = (
     <Picture width={row.width} height={row.height} said={said}>
       <Shapes of={row.shapes} />
     </Picture>
   );
+  return level ? <View style={{ marginTop: (marks.stone.flat[1] - marks.stone.upright[1]) * drawn }}>{picture}</View> : picture;
 }
 
 /** One stone: how a thing stands. Its word is always beside it. */

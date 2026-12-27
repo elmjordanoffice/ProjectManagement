@@ -118,6 +118,16 @@ describe('configuration and sign-in', () => {
     expect(me?.organisations).toEqual([expect.objectContaining({ kind: 'personal', role: 'owner' })]);
   });
 
+  it('gives a new account no language, until the app says which they read', async () => {
+    const me = client(await signIn('no.language.yet@example.test'), null).me;
+    expect((await me.get.query())?.user.locale).toBeNull();
+    // What else they change says nothing about it.
+    await me.updatePreferences.mutate({ appearance: 'dark' });
+    expect((await me.get.query())?.user).toMatchObject({ locale: null, appearance: 'dark' });
+    await me.updatePreferences.mutate({ locale: 'ar' });
+    expect((await me.get.query())?.user).toMatchObject({ locale: 'ar', appearance: 'dark' });
+  });
+
   it('names a new person from their address', () => {
     expect(nameFromEmail('nadia.karam@example.com')).toBe('Nadia Karam');
     expect(nameFromEmail('omar_o-saleh@example.com')).toBe('Omar O Saleh');

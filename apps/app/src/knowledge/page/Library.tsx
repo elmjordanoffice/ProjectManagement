@@ -6,7 +6,7 @@ import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { View, type TextInput } from 'react-native';
 import type { KnowledgeKind } from '@almodeer/domain';
 import { foundAbout, joinList, knowledgePageWords, pluralise } from '@almodeer/i18n';
-import { Act, Acts, Col, Cols, Filter, Heading, Showing, Stuck, useFound, useLanding, useLook, usePage, Words } from '../../kit';
+import { Act, Acts, Col, Cols, Filter, Heading, Showing, useFound, useLanding, useLook, usePage, Words } from '../../kit';
 import { FindBox, NoCover } from '../../kit/sheet';
 import { Target } from '../../kit/Target';
 import type { OrgLesson } from '../data';
@@ -94,10 +94,8 @@ export function Library({ lessons, items, above, today, address, onOpen, onAdd }
     body = (
       <>
         {phone ? (
-          <View style={{ marginTop: 8 }}>
-            <Stuck>
-              <Showing groups={[{ ...showing, onChoose: (k) => pick(k as Shown) }]} more={canNarrow ? { words: words.filter.open, on: Object.values(at.narrow).filter(Boolean).length, onPress: () => setFiltering(true) } : undefined} />
-            </Stuck>
+          <View style={{ marginTop: 16, marginBottom: 6 }}>
+            <Showing groups={[{ ...showing, onChoose: (k) => pick(k as Shown) }]} more={canNarrow ? { words: words.filter.open, on: Object.values(at.narrow).filter(Boolean).length, onPress: () => setFiltering(true) } : undefined} />
           </View>
         ) : (
           <View style={{ marginTop: 28 }}>

@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { AppRegistry, View, type RootTag } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { LookProvider, useLook } from '@/kit';
+import { chosen } from '@/lib/chosen';
 import { local } from '@/lib/local';
 import { useLetters } from '@/theme/faces';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
@@ -24,8 +25,8 @@ export function open(tracks: Record<string, Stories>): void {
   // The app's own providers read these as they start, exactly as they read what a person chose.
   local.set('locale', view.lang);
   local.set('appearance', view.look);
-  // A story of a whole page has a session, and one that has just begun keeps the language and the look it was opened in.
-  local.set('justSignedIn', 'yes');
+  // A story of a whole page has an account too, and what was chosen here goes before what that says.
+  chosen.add({ locale: view.lang, appearance: view.look });
   document.documentElement.style.fontSize = `${view.text}%`;
   document.documentElement.dataset.covers = JSON.stringify(Object.keys(story.covers ?? {}));
   addEventListener('hashchange', () => location.reload());
