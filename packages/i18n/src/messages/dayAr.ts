@@ -84,6 +84,7 @@ export const dayAr = {
     nothing: 'لا مهمة ستُنقل.',
   },
   notNow: { act: 'ليس هذا الأسبوع', done: 'ليس هذا الأسبوع' },
+  notToday: { act: 'ليس اليوم', done: 'ليس اليوم' },
   look: {
     because: 'تقرّر في {date}، والسبب',
     decided: 'تقرّر في {date}',
@@ -191,6 +192,8 @@ export const dayAr = {
     met: plural({ one: 'مَعلَم في العقد تحقّق قبل موعده بيوم واحد', two: 'مَعلَم في العقد تحقّق قبل موعده بيومين', few: 'أيام قبل الموعد، وتحقّق مَعلَم في العقد', many: 'يومًا قبل الموعد، وتحقّق مَعلَم في العقد', other: 'يوم قبل الموعد، وتحقّق مَعلَم في العقد' }),
     metOnDay: 'مَعلَم في العقد تحقّق في يومه',
     behind: plural({ one: 'بانتظارها: {what}.', two: 'بانتظارهما: {what}.', other: 'بانتظارها: {what}.' }),
+    behindUnder: plural({ one: 'بانتظارها', two: 'بانتظارهما', other: 'بانتظارها' }),
+    behindMore: 'و{more} {waiting}',
     more: plural({ one: 'التزام آخر', two: 'التزامان آخران', few: '{count} التزامات أخرى', many: '{count} التزامًا آخر', other: '{count} التزام آخر' }),
     seeBehind: 'عرض ما ينتظر',
     worked: 'بعمل {names}.',

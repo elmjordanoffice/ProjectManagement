@@ -85,6 +85,8 @@ export const dayEn = {
     nothing: 'Nothing would move.',
   },
   notNow: { act: 'Not this week', done: 'Not this week' },
+  /** Of what is asked for afresh every day. */
+  notToday: { act: 'Not today', done: 'Not today' },
   look: {
     because: 'Decided {date}, because',
     decided: 'Decided {date}',
@@ -198,6 +200,9 @@ export const dayEn = {
     met: plural({ one: 'day early, a contract date is met', other: 'days early, a contract date is met' }),
     metOnDay: 'A contract date is met, on its day',
     behind: plural({ one: 'Waiting on it: {what}.', other: 'Waiting on them: {what}.' }),
+    /** The same with each name on a line of its own over it, where the names run the other way than the sentence would. */
+    behindUnder: plural({ one: 'Waiting on it', other: 'Waiting on them' }),
+    behindMore: 'and {more}. {waiting}',
     more: plural({ one: '1 more', other: '{count} more' }),
     seeBehind: 'See what waits',
     worked: 'Done by {names}.',

@@ -961,7 +961,7 @@ They stand in the order they are read, and a row that isn't full is filled by th
 
 | Part | What it is |
 |---|---|
-| `TilePage`, `PageHead`, `GroupHeading` | The page, the line at its head (on Today with the day in a round), and the heading that starts a group. The question field at the head opens Deputy; on a phone Deputy's own button is beside the tab bar, so the field isn't there |
+| `TilePage`, `PageHead`, `GroupHeading` | The page, the line at its head (on Today with the day and its month in a round, and the weekday in the line under the title on every size), and the heading that starts a group. The question field at the head opens Deputy; on a phone Deputy's own button is beside the tab bar, so the field isn't there |
 | `Tile` | A name, one quieter line, a face where it is somebody's, and the round arrow that opens its page |
 | `LeadLine`, `LateRows`, `LeadFoot` | The lead tile: a figure and the sentence it begins (under it where the figure is a sum, with its currency small at its start), one or two late things in plain rows, one line of faces or of words, the orange action and a quiet one. What the action did (`done`) has a line of its own over the buttons that are left, and so has whoever it doesn't reach (`apart`), so the buttons stay in their row |
 | `CardStack` | Several of the same thing. The front card is answered in place; an answer brings the next one forward, with the keyboard on it and *Undo* beside what was recorded. A press on a card behind brings it to the front, and so does a thumb that takes the front card aside. The answer that was pressed is lit while it is on its way (`chosen`). Three show, however many there are |

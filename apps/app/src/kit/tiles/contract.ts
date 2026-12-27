@@ -117,8 +117,8 @@ export interface LateRow {
 export interface LeadFootProps {
   /** A `Go` with its `arrow`, and a `Second`. */
   children: ReactNode;
-  /** One line of faces with the sentence that says who they are, or a sentence alone. */
-  behind?: { people?: readonly Person[]; more?: number; words: string };
+  /** One line of faces with the sentence that says who they are, or a sentence alone. Several: the names a line each, and last what is said of them. */
+  behind?: { people?: readonly Person[]; more?: number; words: string | readonly string[] };
   /** What the action did, on a line of its own over what else there is to press, so that its words can grow and move nothing. */
   done?: DoneProps | null;
   /** Whoever the action doesn't reach, in a line of its own after what it did, and what can still be done about them. */
