@@ -1299,7 +1299,7 @@ test('a payment request that was cancelled is made again where the project manag
   await switchTo(page, 'layla', '/today');
   expect(await waitsForSum()).toBe(1);
   // It opens the milestone from the list of what can wait, or from the whole of it where the tile hasn't room for every kind.
-  const waits = page.getByRole('button', { name: new RegExp(`sum to choose for a payment request: ${GO_LIVE}$`) });
+  const waits = page.getByRole('button', { name: drawn(`1 sum to choose for a payment request: ${GO_LIVE}`) });
   const every = tile(page, 'When you have time').getByRole('button', { name: /^See all \d+/ });
   await expect(waits.or(every).first()).toBeVisible();
   if (!(await waits.isVisible())) await every.click();
