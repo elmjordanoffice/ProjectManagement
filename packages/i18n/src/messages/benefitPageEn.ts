@@ -7,6 +7,8 @@ const plural = (p: Plural): Plural => p;
  * benefit's values show is said in `benefits`, the same in the reports; what a server refuses keeps its words there too.
  */
 export const benefitPageEn = {
+  /** The page's head before go-live. */
+  liveBy: 'Benefits are measured after go-live, planned for {date}',
   asList: 'Show as a list',
   /** The list's own name. */
   all: plural({ one: 'One benefit', other: '{count} benefits' }),
@@ -49,8 +51,8 @@ export const benefitPageEn = {
     confirmed: plural({ one: '1 benefit confirmed', other: '{count} benefits confirmed' }),
   },
   add: 'Add a benefit',
-  /** Before go-live: when values can be recorded. */
-  first: 'From go-live on, each value is recorded once its month or quarter has ended.',
+  /** Over the benefits, for whoever sets it: how many wait for that. */
+  unset: plural({ one: 'How it is measured isn’t set yet', other: 'How {count} benefits are measured isn’t set yet' }),
   none: 'What the project is for goes here: what gets better, by how much and by when. It is measured after go-live.',
   noneRead: 'A benefit appears here once a manager adds or confirms one.',
   next: {
@@ -63,14 +65,9 @@ export const benefitPageEn = {
     several: plural({ one: '1 benefit', other: '{count} benefits' }),
     record: 'Record it',
     recordSaid: 'Record it: {benefit}, {period}',
-    none: 'No value and no target is coming up.',
     more: plural({ one: '1 more in the full table', other: '{count} more in the full table' }),
   },
   values: {
-    title: 'Values',
-    last: plural({ one: 'The last import brought 1 value, on {date}, from {file}.', other: 'The last import brought {count} values, on {date}, from {file}.' }),
-    none: 'Values are recorded one at a time on each benefit, or brought in from a file.',
-    readers: 'The benefit’s owner and the project’s managers record its values.',
     import: 'Import values',
     table: 'Full table',
     export: 'Export',
@@ -108,6 +105,7 @@ export const benefitPageEn = {
   /** One benefit. */
   page: {
     name: 'Benefit {label}',
+    liveBy: 'Measured after go-live, planned for {date}',
     markedToday: 'Marked today by {name}',
     record: 'Record {period}’s value',
     recordOne: 'Record a value',
@@ -141,7 +139,6 @@ export const benefitPageEn = {
   },
   history: {
     title: 'Where each value came from',
-    none: 'No value is recorded yet.',
     before: '{period}, from before',
     recorded: 'Recorded on {date}',
     imported: 'Imported on {date}',

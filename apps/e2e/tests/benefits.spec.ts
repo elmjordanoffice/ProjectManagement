@@ -191,12 +191,15 @@ test('M3: B3 too early, one value of three; B2 met; a verdict without a reason r
   await startRegisters(layla.request);
   await confirmRegisters(layla.request, ['benefits']);
   await layla.goto('/plan/scope?view=benefits');
-  await expect(layla.getByRole('heading', { level: 1, name: drawn('Benefits are measured after go-live') })).toBeVisible();
+  await expect(layla.getByRole('heading', { level: 1, name: words('Benefits are measured after go-live, planned for 31 August') })).toBeVisible();
   const qpp = (await trpc<{ benefits: { id: string; state: string }[] }>(layla.request, 'benefits.list', { projectId: DEMO.project }, 'query')).benefits;
   expect(qpp.map((b) => b.state)).toEqual(['not_started', 'not_started']);
   await layla.goto(`/plan/scope/benefits/${qpp[0]!.id}`);
+  await expect(stands(layla, words('Measured after go-live, planned for 31 August'))).toBeVisible();
+  // What it needs is said once, with its one action. There is no value and nothing to judge yet, so neither has a tile.
   await expect(stands(layla, 'How it is measured isn’t set yet')).toBeVisible();
-  await expect(layla.getByText('No value is recorded yet.')).toBeVisible();
+  await expect(layla.getByRole('button', { name: 'Set how it is measured' })).toBeVisible();
+  for (const tile of ['Where each value came from', 'Verdict']) await expect(layla.getByRole('heading', { level: 2, name: tile })).toHaveCount(0);
   await expect(layla.getByRole('button', { name: /^Record / })).toHaveCount(0);
   await expectAccessible(layla);
 });

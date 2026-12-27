@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, type APIRequestContext, type FileChooser, type Locator, type Page } from '@playwright/test';
-import { benefitPageWords, headlines, interpolate, pluralise } from '@almodeer/i18n';
+import { benefitPageWords, headlines, interpolate, pluralise, slipDay } from '@almodeer/i18n';
 import { DEMO, USERS, confirmFacts, confirmRegisters, ensureReading, startRegisters, tile, trpc, whole } from './helpers';
 import { ensureBenefits, restored, VALUES_FILE } from './benefits-fixture';
 import { ensureKnowledge } from './knowledge-fixture';
@@ -118,6 +118,8 @@ const noBenefits = async (request: APIRequestContext) => {
 const words = (ar: boolean) => benefitPageWords(localeOf(ar));
 const main = (p: Page) => p.getByRole('main');
 /** What a benefits page leads with, as its heading. */
+/** The day the Qamar patient portal's go-live is due. */
+const GO_LIVE_DUE = '2027-08-31';
 const saidOver = (p: Page, says: { lines: readonly string[] }) => main(p).getByRole('heading', { level: 1, name: like(says.lines.join(' ')) });
 
 /** The benefits of a project, whole: how each stands, with what its shot asks of the page. */
@@ -179,18 +181,6 @@ export function benefitShots(): BenefitShot[] {
   const on = (view: string) => `/plan/scope?view=benefits${view}`;
   return [
     { name: 'benefits-progress', signedIn: true, as: 'hana', path: on(''), project: qlr, ready: benefits() },
-    {
-      name: 'benefits-as-list',
-      signedIn: true,
-      as: 'hana',
-      path: on(''),
-      project: qlr,
-      ready: async (p, ar) => {
-        await benefits()(p, ar);
-        const list = await opened(p, words(ar).asList, pluralise(localeOf(ar), words(ar).all, 3));
-        await expect(list.getByRole('listitem')).toHaveCount(3);
-      },
-    },
     { name: 'benefits-sponsor', signedIn: true, as: 'omar', path: on(''), project: qlr, ready: benefits() },
     { name: 'benefits-loading', signedIn: true, as: 'hana', path: on(''), project: qlr, before: hold('benefits.list'), ready: (p) => loads(main(p)) },
     { name: 'benefits-error', signedIn: true, as: 'hana', path: on(''), project: qlr, before: fail('benefits.list'), ready: (p, ar) => notLoaded(main(p), ar) },
@@ -490,7 +480,7 @@ export function benefitEndShots(): BenefitShot[] {
       as: 'layla',
       path: list,
       project: qppBenefits,
-      ready: benefits((p, ar) => saidOver(p, headlines.benefits.early({ locale: localeOf(ar), today: '' }))),
+      ready: benefits((p, ar) => saidOver(p, { lines: [interpolate(words(ar).liveBy, { date: slipDay({ locale: localeOf(ar), today: '2027-03-10' }, GO_LIVE_DUE) })] })),
     },
     {
       name: 'benefit-before-go-live',
@@ -500,7 +490,7 @@ export function benefitEndShots(): BenefitShot[] {
       project: qppBenefits,
       ready: async (p, ar) => {
         await benefitPage('B1')(p, ar);
-        await expect(main(p).getByText(words(ar).history.none)).toBeVisible();
+        await expect(main(p).getByRole('button', { name: words(ar).page.setMeasure, exact: true })).toBeVisible();
       },
     },
   ];

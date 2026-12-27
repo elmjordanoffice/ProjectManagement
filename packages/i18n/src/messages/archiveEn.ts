@@ -246,6 +246,9 @@ export const archiveEn = {
     banner: 'Archived on {date} · {name}.',
     /** For a reader who isn't told by whom. */
     bannerAlone: 'Archived on {date}.',
+    /** The same line over the project's benefits. */
+    bannerArchived: 'Archived.',
+    bannerBenefits: 'Values can still be recorded.',
     /** A quiet link on an archived project's Today, to its Documents. */
     readArchive: 'Read the archive',
     today: 'This project was archived on {date}. Nothing here needs you.',

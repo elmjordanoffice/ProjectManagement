@@ -196,9 +196,6 @@ export const benefitsAr = {
       changed: 'تغيّرت قيمة منذ المعاينة. يُرجى اختيار الملف من جديد.',
     },
   },
-  view: {
-    archived: 'مؤرشف: لا تزال القيم والأحكام تُسجَّل هنا.',
-  },
   since: {
     realised: 'منفعة تحققت: {benefit}',
     not_realised: 'منفعة لم تتحقق: {benefit}',

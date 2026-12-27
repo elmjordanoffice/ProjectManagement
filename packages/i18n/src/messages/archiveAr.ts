@@ -268,6 +268,8 @@ export const archiveAr: typeof archiveEn = {
     bannerReadOnly: 'للقراءة فقط.',
     banner: 'أُرشف في {date} · {name}.',
     bannerAlone: 'أُرشف في {date}.',
+    bannerArchived: 'مؤرشف.',
+    bannerBenefits: 'لا يزال تسجيل القيم متاحًا.',
     readArchive: 'قراءة الأرشيف',
     today: 'أُرشف هذا المشروع في {date}. لا شيء هنا يحتاج إليك.',
     readOnly: 'هذا المشروع مؤرشف، وهو للقراءة فقط.',

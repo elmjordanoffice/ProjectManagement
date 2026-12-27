@@ -5,6 +5,7 @@ const plural = (p: Plural): Plural => p;
 
 /** The words of Benefits, of one benefit and of importing their values, in Arabic. */
 export const benefitPageAr: typeof benefitPageEn = {
+  liveBy: 'تُقاس المنافع بعد التشغيل المقرر في {date}',
   asList: 'عرضها كقائمة',
   all: plural({ one: 'منفعة واحدة', two: 'منفعتان', few: '{count} منافع', many: '{count} منفعةً', other: '{count} منفعة' }),
   more: plural({ one: 'منفعة أخرى', two: 'منفعتان أخريان', few: '{count} منافع أخرى', many: '{count} منفعةً أخرى', other: '{count} منفعة أخرى' }),
@@ -60,7 +61,13 @@ export const benefitPageAr: typeof benefitPageEn = {
     }),
   },
   add: 'إضافة منفعة',
-  first: 'تُسجَّل كل قيمة بعد انتهاء شهرها أو ربعها، ابتداءً من التشغيل.',
+  unset: plural({
+    one: 'لم تُحدَّد طريقة قياسها بعد',
+    two: 'لم تُحدَّد بعد طريقة قياس منفعتين',
+    few: 'لم تُحدَّد بعد طريقة قياس {count} منافع',
+    many: 'لم تُحدَّد بعد طريقة قياس {count} منفعةً',
+    other: 'لم تُحدَّد بعد طريقة قياس {count} منفعة',
+  }),
   none: 'هنا ما أُقيم المشروع من أجله: ما الذي يتحسن، وبأي قدر، ومتى. ويُقاس بعد التشغيل.',
   noneRead: 'تظهر المنفعة هنا متى أضافها مدير المشروع أو اعتمدها.',
   next: {
@@ -79,20 +86,9 @@ export const benefitPageAr: typeof benefitPageEn = {
     several: plural({ one: 'منفعة واحدة', two: 'منفعتان', few: '{count} منافع', many: '{count} منفعةً', other: '{count} منفعة' }),
     record: 'تسجيلها',
     recordSaid: 'تسجيلها: {benefit}، {period}',
-    none: 'لا قيمة ولا مستهدف يحلّ موعده قريبًا.',
     more: plural({ one: 'موعد آخر في الجدول الكامل', two: 'موعدان آخران في الجدول الكامل', few: '{count} مواعيد أخرى في الجدول الكامل', many: '{count} موعدًا آخر في الجدول الكامل', other: '{count} موعد آخر في الجدول الكامل' }),
   },
   values: {
-    title: 'القيم',
-    last: plural({
-      one: 'آخر استيراد أضاف قيمة واحدة في {date} من {file}.',
-      two: 'آخر استيراد أضاف قيمتين في {date} من {file}.',
-      few: 'آخر استيراد أضاف {count} قيم في {date} من {file}.',
-      many: 'آخر استيراد أضاف {count} قيمةً في {date} من {file}.',
-      other: 'آخر استيراد أضاف {count} قيمة في {date} من {file}.',
-    }),
-    none: 'تُسجَّل القيم واحدةً واحدةً في صفحة كل منفعة، أو تُستورد من ملف.',
-    readers: 'يسجّل قيمَ المنفعة المسؤولُ عنها ومديرا المشروع.',
     import: 'استيراد القيم',
     table: 'الجدول الكامل',
     export: 'تصدير',
@@ -128,6 +124,7 @@ export const benefitPageAr: typeof benefitPageEn = {
 
   page: {
     name: 'المنفعة {label}',
+    liveBy: 'تُقاس بعد التشغيل المقرر في {date}',
     markedToday: 'سُجّلت اليوم · {name}',
     record: 'تسجيل قيمة {period}',
     recordOne: 'تسجيل قيمة',
@@ -168,7 +165,6 @@ export const benefitPageAr: typeof benefitPageEn = {
   },
   history: {
     title: 'مصدر كل قيمة',
-    none: 'لم تُسجَّل أي قيمة بعد.',
     before: '{period}، قبل بدء القياس',
     recorded: 'سُجّلت في {date}',
     imported: 'استُوردت في {date}',

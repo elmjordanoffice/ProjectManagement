@@ -1,10 +1,10 @@
 /**
  * Benefits (docs/ui/pages/roles.md section 13) as a page of tiles: what needs the reader first, then each benefit with how much
- * of the way to its target it has come, then the days that come. How the values come in stands beside what waits, or beside the days. Managers add and confirm them;
+ * of the way to its target it has come, then the days that come. Managers add and confirm them;
  * whoever answers for one records its values; everyone else reads those that are shared with them.
  */
 import { useState } from 'react';
-import { benefitName, benefitPageWords, benefitsHeadline, interpolate, isolateName, pluralise, type SlipReader } from '@almodeer/i18n';
+import { benefitName, benefitPageWords, benefitsHead, interpolate, isolateName, pluralise, type SlipReader } from '@almodeer/i18n';
 import type { TileSize } from '@almodeer/tokens';
 import { Tracks } from '../drawings/benefit';
 import { Act, Acts, Facts, FootLinks, GroupHeading, ListPanel, PageHead, Row, Rows, Tile, TilePage, useLook, useTilesInFrame, Words } from '../kit';
@@ -16,14 +16,14 @@ import { useSaid } from '../registers/useSaid';
 import { useTurn } from '../state/goOn';
 import { BenefitsLead } from './BenefitsLead';
 import { BenefitTile } from './BenefitTile';
-import { composeNext, leadOf, standingCounts, stoneOf } from './compose';
+import { closed, composeNext, leadOf, standingCounts, stoneOf } from './compose';
 import type { BenefitsActs, BenefitsSeen } from './contract';
 import { DraftsPanel } from './DraftsPanel';
 import { FormPanel } from './FormPanel';
-import { NextDays, ValuesIn } from './Next';
+import { NextDays } from './Next';
 import { Told } from './Told';
 import { RecordPanel } from './RecordPanel';
-import { benefitHref, factsOf, standsOf, trackOf, tracksSaid } from './say';
+import { benefitHref, factsOf, IMPORT_HREF, standsOf, trackOf, tracksSaid } from './say';
 import { WhyPanel } from './WhyPanel';
 
 export type BenefitsOpen = { is: 'list' | 'add' | 'export' } | { is: 'drafts'; only?: string | null } | { is: 'record'; id: string; for: string } | { is: 'change'; entry: Entry } | { is: 'excuse'; gap: OpenGap };
@@ -44,7 +44,7 @@ const sizeFor = (n: number): TileSize => (n === 1 ? 'full' : n === 2 || n === 4 
 
 export function BenefitsView({ seen, acts, views, tableHref, opens = null }: BenefitsViewProps) {
   const { locale, m } = useLook();
-  const { today, manages, archivedOn, benefits, gaps, answerers } = seen;
+  const { today, manages, archivedOn, benefits, gaps, answerers, liveBy } = seen;
   const w = benefitPageWords(locale);
   const at: SlipReader = { locale, today };
   useTilesInFrame({ name: m.registerPages.pages.scope, back: { words: m.nav.spaces.plan, href: '/plan' } });
@@ -61,7 +61,11 @@ export function BenefitsView({ seen, acts, views, tableHref, opens = null }: Ben
   const lead = leadOf({ benefits, drafts: drafts.length, gaps: lacking.map(({ gap }) => gap), changes, today });
   const others = lacking.filter(({ gap }) => !(lead?.is === 'gap' && lead.key === gap.key));
   const next = composeNext(benefits, today).filter((one) => !(lead?.is === 'due' && one.is === 'due' && one.benefit.id === lead.next.benefit.id));
-  const waits = benefits.some(({ state, start }) => state === 'not_started' && start?.kind === 'go_live' && !start.undated);
+  // Before how one is measured is set there is no value to bring.
+  const imports = manages && benefits.some((b) => b.measureReady && !closed(b));
+  const many = benefits.length > TILES;
+  // How they stand is said once over them all, so each says what it is for.
+  const told = lead?.is === 'unset' && lead.count === benefits.length;
   const turn = useTurn(open, setOpen);
   const close = () => turn(null);
   const done = (words: string, back?: () => Promise<unknown>) => tell(words, back, !close());
@@ -74,28 +78,30 @@ export function BenefitsView({ seen, acts, views, tableHref, opens = null }: Ben
       <TilePage
         head={
           <>
-            <PageHead title={benefitsHeadline(at, counts, untold).lines.join(' ')} line={m.registerPages.pages.scope} />
+            <PageHead title={benefitsHead(at, counts, untold, liveBy)} line={m.registerPages.pages.scope} />
             <ViewsBar {...views} />
           </>
         }
       >
-        {lead ? <BenefitsLead {...{ is: lead, at, drafts: drafts.length }} gap={lacking.find(({ gap }) => lead.is === 'gap' && gap.key === lead.key) ?? null} onRead={() => setOpen({ is: 'drafts' })} onAll={() => acts.confirm(drafts)} onRecord={record} onExcuse={(gap) => setOpen({ is: 'excuse', gap })} onAdd={() => setOpen({ is: 'add' })} size={benefits.length ? 'lead' : 'full'} /> : null}
-        {lead && benefits.length ? <ValuesIn seen={seen} /> : null}
+        {lead ? <BenefitsLead {...{ is: lead, at, drafts: drafts.length }} gap={lacking.find(({ gap }) => lead.is === 'gap' && gap.key === lead.key) ?? null} onRead={() => setOpen({ is: 'drafts' })} onAll={() => acts.confirm(drafts)} onRecord={record} onExcuse={(gap) => setOpen({ is: 'excuse', gap })} onAdd={() => setOpen({ is: 'add' })} size="full" /> : null}
         {said ? <Told>{said}</Told> : null}
         {benefits.length ? (
           <>
-            {lead ? <GroupHeading>{w.tiles.stands}</GroupHeading> : null}
-            {benefits.length > TILES ? (
+            {lead ? <GroupHeading>{told ? w.form.title : w.tiles.stands}</GroupHeading> : null}
+            {many ? (
               <Tile size="full">
                 <Tracks rows={benefits.map((b) => trackOf(at, b))} said={tracksSaid(at, benefits)} onRest={() => setOpen({ is: 'list' })} />
               </Tile>
             ) : (
-              benefits.map((b) => <BenefitTile key={b.id} benefit={b} at={at} size={sizeFor(benefits.length)} />)
+              benefits.map((b) => <BenefitTile key={b.id} benefit={b} at={at} size={sizeFor(benefits.length)} told={told} />)
             )}
-            <GroupHeading>{w.tiles.next}</GroupHeading>
-            {others.length ? <Lacking of={others} onExcuse={(gap) => setOpen({ is: 'excuse', gap })} /> : null}
-            {next.length || lead ? <NextDays {...{ at, next, waits, tableHref }} size={lead ? 'full' : 'lead'} onRecord={record} /> : null}
-            {lead ? null : <ValuesIn seen={seen} first={next.length ? undefined : waits ? w.first : w.next.none} />}
+            {others.length ? (
+              <>
+                <GroupHeading>{w.tiles.next}</GroupHeading>
+                <Lacking of={others} onExcuse={(gap) => setOpen({ is: 'excuse', gap })} />
+              </>
+            ) : null}
+            {next.length ? <NextDays {...{ at, next, tableHref }} name={others.length ? w.tiles.dates : w.tiles.next} onRecord={record} /> : null}
           </>
         ) : lead ? null : (
           <Tile size="full">
@@ -105,7 +111,9 @@ export function BenefitsView({ seen, acts, views, tableHref, opens = null }: Ben
         <FootLinks
           ways={[
             ...(changes && lead?.is !== 'begin' ? [{ words: w.add, onPress: () => setOpen({ is: 'add' }) }] : []),
-            ...(benefits.length ? [{ words: w.asList, onPress: () => setOpen({ is: 'list' }) }, { words: w.values.table, href: tableHref }, { words: w.values.export, onPress: () => setOpen({ is: 'export' }) }] : []),
+            ...(imports ? [{ words: w.values.import, href: IMPORT_HREF }] : []),
+            ...(many ? [{ words: w.asList, onPress: () => setOpen({ is: 'list' }) }] : []),
+            ...(benefits.length ? [{ words: w.values.table, href: tableHref }, { words: w.values.export, onPress: () => setOpen({ is: 'export' }) }] : []),
           ]}
         />
       </TilePage>

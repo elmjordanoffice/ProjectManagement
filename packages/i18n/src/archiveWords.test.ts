@@ -29,6 +29,9 @@ describe('the archive’s words', () => {
     // Someone who isn't told by whom reads the day alone.
     expect(archivedBanner('en', { on: '2027-03-10', by: null }).rest).toBe('Archived on 10 March 2027.');
     expect(archivedBanner('ar', { on: '2027-03-10', by: null }).rest).toBe('أُرشف في 10 مارس 2027.');
+    // Over its benefits, whose values are recorded after it was archived.
+    expect(archivedBanner('en', { on: '2027-03-10', by: 'Hana Aziz' }, true)).toEqual({ readOnly: 'Archived.', rest: 'Values can still be recorded.' });
+    expect(archivedBanner('ar', { on: '2027-03-10', by: 'Hana Aziz' }, true)).toEqual({ readOnly: 'مؤرشف.', rest: 'لا يزال تسجيل القيم متاحًا.' });
     expect(archivedOnLine('en', { on: '2027-03-03', by: 'Hana Aziz' })).toBe('Archived on 3 March 2027 by Hana Aziz');
     expect(['en', 'ar'].map((l) => archivedOnLine(l as 'en' | 'ar', { on: '2027-03-03', by: null }))).toEqual(['Archived on 3 March 2027', 'أُرشف في 3 مارس 2027']);
     // Whoever asked for a project to be deleted may have left the organisation, which then no longer knows them.
