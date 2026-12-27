@@ -55,7 +55,7 @@ function Deliverables({ views, table }: GivenProps) {
   // That no deliverable is listed has to do with how far the contract is.
   const none = !seen.deliverables.length;
   if (none && !(documents.data && state.data)) return <Waiting views={views} failed={documents.error ?? state.error} onRetry={() => void Promise.all([documents.refetch(), state.refetch()])} />;
-  if (table && !none) return <ScopeTable seen={seen} acts={acts} back={HOME} />;
+  if (table && !none) return <ScopeTable seen={seen} acts={acts} find={find} back={HOME} />;
   const contract = !none ? null : documents.data!.some(({ kind }) => kind === 'contract') ? stageOf(state.data!, true) : 'none';
   // The list and the page before it are one, so what was just added or taken off stays said, with its Undo.
   return <ScopeView seen={seen} acts={acts} views={views} contract={contract} alone={none && !state.data!.ai.available} find={find} tableHref={`${HOME}?table=1`} />;
