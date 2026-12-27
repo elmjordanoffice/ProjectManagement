@@ -230,6 +230,9 @@ const WRITES = new Set([
   'add_company', 'correct_company', 'correct_person', 'address_person', 'take_back_person', 'take_back_company',
   // The worker's own row of a run that ended without words, for a job that is running and its attempt alone (reading.test.ts, migration 0191).
   'log_unwritten_words',
+  // Migration 0195: a manager's own file is written down before it is imported, nothing comes back, and the sponsor is refused; and
+  // which stored files nothing here names, for an operator outside any request: it refuses anyone signed in (kept-files.test.ts).
+  'expect_import', 'unheld_file_keys',
 ]);
 
 /** How each reading function is called: with every project, task, entry, decision, person or document it takes. */
@@ -591,6 +594,15 @@ describe('the sponsor reads no one else’s confidence', () => {
     for (const s of results.shared_stakeholders as { our_side: boolean; influence: string | null; interest: string | null }[]) {
       if (s.our_side) expect([s.influence, s.interest]).toEqual([null, null]);
     }
+  });
+
+  it('Omar neither writes down a file for an import nor asks which stored files nothing names, and Layla does only the first', async () => {
+    const writeDown = (who: string, project: string) => app.as(who, DEMO.org, (q: Query) => q('select app.expect_import($1, $2)', [project, `${DEMO.org}/${'a'.repeat(64)}`]));
+    const ask = (who: string) => app.as(who, DEMO.org, (q: Query) => q('select * from app.unheld_file_keys($1)', [[`${DEMO.org}/${'a'.repeat(64)}`]]));
+    await expect(writeDown(U.omar.id, DEMO.project)).rejects.toThrow('only the project\'s managers import into it');
+    await expect(ask(U.omar.id)).rejects.toThrow('only an operator looks over the stored files');
+    await expect(ask(U.layla.id)).rejects.toThrow('only an operator looks over the stored files');
+    await expect(writeDown(U.layla.id, DEMO.project)).resolves.toHaveLength(1);
   });
 
   it('app.project_status gives Omar exactly what it gives Layla Haddad, apart from the reasons still building up, and its confidence reason is a count', async () => {
