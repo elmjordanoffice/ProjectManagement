@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { ar, en } from './index';
+import { ar, en, releaseLeftText, releaseMethod, releaseSoFar, releaseUnderLine, sprintPageWords, workPhrase } from './index';
+import { backlogPageAr } from './messages/backlogPageAr';
+import { healthPageAr } from './messages/healthPageAr';
 import { allFiles, ARABIC, strings } from './test/allStrings';
 
 /**
@@ -313,6 +315,58 @@ describe('how late a thing is', () => {
     const wrong = ["who: '{who}، متأخر {days}'", "late: '{owner}, {late}'", "<>{personName(locale, who.name)}{locale === 'ar' ? '، ' : ', '}{late}</>", 'interpolate(w.lateBy, { name: personName(locale, name), late: slipLateness(locale, days) })'];
     expect(wrong.filter((text) => !saysSomebodyIsLate(text))).toEqual([]);
     expect(["late: '{date}، {late}'", "row: '{name} · {late}'", "names: '{who}، {role}'"].filter(saysSomebodyIsLate)).toEqual([]);
+  });
+});
+
+/**
+ * «البند» is a clause of the contract. An item of the backlog is «بند عمل» wherever a clause can stand on the page: a release and
+ * its forecast, project health, and the sprints and releases of a report. On the backlog, the board and in a sprint, where no
+ * clause stands, it is «بند» (decision of 27 December 2026). It is never «عنصر».
+ */
+const BESIDE_A_CLAUSE: Record<string, unknown> = {
+  'foresight.releases': ar.foresight.releases,
+  'flow.forecast': ar.flow.forecast,
+  'agile.phrases': [ar.agile.phrases.workItems, ar.agile.phrases.workItemsOf],
+  'agile.release.left': ar.agile.release.left,
+  'agile.release.method': ar.agile.release.method,
+  'rituals.reports': ar.rituals.reports,
+  'backlogPage.one': backlogPageAr.one,
+  'healthPage.checks': [healthPageAr.checks.items_unanswered, healthPageAr.checks.items_without_criteria],
+};
+const SHORT_ITEM = /(?<![\u0621-\u064A])[وفبكل]?(?:ال|لل)?(?:بند|بندان|بندين|بندا|بنود|بنودا|عنصر|عنصران|عنصرين|عنصرا|عناصر)(?![\u0621-\u064A])(?! (?:ال)?عمل(?![\u0621-\u064A]))/;
+const saysItemShort = (said: string) => SHORT_ITEM.test(said.replace(/[\u064B-\u0652]/g, ''));
+
+describe('an item of the backlog where a clause can stand', () => {
+  it('has its full name, «بند عمل»', () => {
+    expect(leaves(BESIDE_A_CLAUSE).filter(([, said]) => saysItemShort(said)).map(([key, said]) => `${key}: ${said}`)).toEqual([]);
+  });
+
+  it('is counted so, in each number', () => {
+    expect([1, 2, 5, 11, 100].map((n) => workPhrase('ar', 'items', n))).toEqual(['بند عمل واحد', 'بندا عمل', '5 بنود عمل', '11 بند عمل', '100 بند عمل']);
+    expect(workPhrase('ar', 'items', 2, 'of')).toBe('بندَي عمل');
+    expect([workPhrase('ar', 'points', 5), workPhrase('en', 'items', 5)]).toEqual(['5 نقاط', '5 items']);
+  });
+
+  it('in the lines of a release', () => {
+    const release = { name: null, number: 1, case: 'forecast' as const, unit: 'items' as const, scope: 12, done: 3, leftWithBefore: 9, perSprint: 3, lastThree: [2, 3, 4], sprintsNeeded: 3, likely: '2027-04-22', plannedOn: '2027-04-08', deliveredOn: null };
+    const w = sprintPageWords('ar', '2027-03-10');
+    const how = releaseMethod('ar', release)!;
+    const said = [
+      releaseUnderLine('ar', release),
+      releaseLeftText('ar', { notDone: 9, waiting: 4 })!,
+      ...releaseSoFar({ locale: 'ar', today: '2027-03-10' }, release, '2027-04-30'),
+      ...how.lines.flatMap(({ lead, body }) => [lead, body]),
+      how.closing,
+      w.workDone('items', 3, 12),
+      w.workSize('items', 5),
+    ];
+    expect(said.filter(saysItemShort)).toEqual([]);
+    expect(said.join(' ')).toContain('12 بند عمل');
+  });
+
+  it('and a short name there is found', () => {
+    expect(['5 بنود', 'بند واحد لم يكتمل', 'بندًا منجزًا', 'من فترات العناصر المنجزة', 'البنود المتبقية'].filter((said) => !saysItemShort(said))).toEqual([]);
+    expect(['5 بنود عمل', 'بندا عمل', 'بندَي عمل', 'بنود العمل المتبقية', 'في بند العمل نفسه'].filter(saysItemShort)).toEqual([]);
   });
 });
 

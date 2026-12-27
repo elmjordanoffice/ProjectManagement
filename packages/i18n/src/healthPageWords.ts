@@ -3,7 +3,7 @@
  * same way wherever it stands: as an area's one reason, in the list of the area's measures, and over what is wrong. Which area
  * and which check come first is the domain's (`ringOrder.ts`).
  */
-import { amountPhrase, defaultColumnName, releaseNameOf, sprintName, type ReleaseForWords } from './agileWords';
+import { defaultColumnName, releaseNameOf, sprintName, workPhrase, type ReleaseForWords } from './agileWords';
 import { budgetAmounts } from './budgetPageWords';
 import { secondCount } from './counts';
 import { asHeading, formatDate, formatNumber, interpolate, intlTag, pluralise, type Locale, type Plural } from './format';
@@ -389,7 +389,7 @@ export function finishRelease(at: SlipReader, release: ReleaseForWords & { flow?
   const { flow } = release;
   const average = flow ? flow.perWeek : release.perSprint;
   if (release.case !== 'forecast' || !release.likely || average === null) return null;
-  return interpolate(flow ? w.releaseFlow : w.release, { release: own(at.locale, releaseNameOf(at.locale, release)), date: slipDay(at, release.likely), average: amountPhrase(at.locale, flow ? 'items' : release.unit, average, 'of') });
+  return interpolate(flow ? w.releaseFlow : w.release, { release: own(at.locale, releaseNameOf(at.locale, release)), date: slipDay(at, release.likely), average: workPhrase(at.locale, flow ? 'items' : release.unit, average, 'of') });
 }
 
 /** What the days left beside the releases are counted at: the pace of the work done step by step, with what it comes from, and what stays as planned while it is too early to measure. */
@@ -414,7 +414,7 @@ export function releaseStands(at: SlipReader, release: Pick<ReleaseForWords, 'ca
 /** How much of a release is done, and the day it was planned for where that is not the day it is due. */
 export function releaseSoFar(at: SlipReader, { done, scope, unit, plannedOn }: Pick<ReleaseForWords, 'done' | 'scope' | 'unit' | 'plannedOn'>, due: string): string[] {
   const w = healthPageWords(at.locale).releases;
-  return [interpolate(w.done, { done: formatNumber(at.locale, done), scope: amountPhrase(at.locale, unit, scope, 'of') }), ...(plannedOn && plannedOn !== due ? [interpolate(w.planned, { date: slipDay(at, plannedOn) })] : [])];
+  return [interpolate(w.done, { done: formatNumber(at.locale, done), scope: workPhrase(at.locale, unit, scope, 'of') }), ...(plannedOn && plannedOn !== due ? [interpolate(w.planned, { date: slipDay(at, plannedOn) })] : [])];
 }
 
 /** What a view still needs before it says anything: "Needs 8 stretches of four weeks; five have passed". */
