@@ -44,7 +44,12 @@ const twice: Answers = {
 /** Hana, the co-manager, reads everybody's place and standing but her own, which nothing on the page says anything of. */
 const hana = rows.rows.find((r) => r.person?.name === 'Hana Aziz')!;
 const toHana: Answers = { 'stakeholders.list': { ...rows, me: [hana.person!.id] } };
-const others: Answers = { 'stakeholders.list': { ...rows, me: [hana.person!.id], rows: rows.rows.filter((r) => r.id !== hana.id) } };
+/** She isn't on the list, and the project writes her name in another way than her account does. */
+const people = reads('hana', 'started')['projects.people'] as AppRouterOutputs['projects']['people'];
+const others: Answers = {
+  'stakeholders.list': { ...rows, me: [hana.person!.id], rows: rows.rows.filter((r) => r.id !== hana.id) },
+  'projects.people': { ...people, parties: people.parties.map((p) => ({ ...p, people: p.people.map((one) => (one.id === hana.person!.id ? { ...one, name: 'Hana M. Aziz' } : one)) })) },
+};
 
 /** Bayan is told nothing, and somebody has said that nothing is needed. */
 const gap = gaps.open.find((g) => g.target.kind === 'party' && g.target.id === BAYAN)!;
@@ -121,7 +126,7 @@ export default {
   placing: page({ press: [/^Yousef\sKarim, give them a place$|^\u2068?Yousef\sKarim\u2069?، تحديد الموقع$/] }),
   placingBoth: page({ params: { entry: yousef.id }, over: meanwhile() }),
   placingMe: page({ who: 'hana', over: toHana, params: { entry: hana.id }, press: [/^Correct it$|^تصحيح$/] }),
-  addingMe: page({ who: 'hana', over: others, press: [/^Add a person or group$|^إضافة شخص أو جهة$/, /^Hana$|^Hana Aziz$/] }),
+  addingMe: page({ who: 'hana', over: others, press: [/^Add a person or group$|^إضافة شخص أو جهة$/, /Hana M\. Aziz$/] }),
   adding: page({ press: [/^Add a person or group$|^إضافة شخص أو جهة$/] }),
   assessing: page({ params: { entry: salma.id }, press: [/^Write it again$|^كتابته من جديد$/] }),
   aside: page({ params: { entry: REPORT }, press: [/^Set it aside$|^استبعاد$/] }),
