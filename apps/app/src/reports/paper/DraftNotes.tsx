@@ -85,7 +85,8 @@ export function useDraftNotes(props: DraftNotesProps): (keys: readonly string[])
     const asks = keys.filter((key) => settling.waits.includes(key));
     const held = keys.filter((key) => laid.blocks.find((b) => b.key === key)?.leftOut);
     const gone = keys.some((key) => laid.blocks.find((b) => b.key === key) === undefined) ? page.removed : [];
-    const share = held.length > 0 && page.entryChoices.length > 0;
+    // A budget that nobody entered isn't one of the things marked as ours.
+    const share = held.some((key) => key !== 'budget') && page.entryChoices.length > 0;
     // Left out from the part's own menu. A card says it itself.
     const failed = stays(steps.set, ...keys.filter((key) => !asks.includes(key)).map((key) => ({ of: 'block' as const, key: key as BlockKey })));
     if (!asks.length && !lines.length && !gone.length && !share && !failed) return undefined;

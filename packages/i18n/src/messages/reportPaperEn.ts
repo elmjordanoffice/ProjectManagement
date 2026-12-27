@@ -15,6 +15,8 @@ export const reportPaperEn = {
     todays: 'Figures of today, not the copy that was given.',
     opens: '{words}, open where it comes from',
     points: 'The main points',
+    /** On a draft, under what is ours alone until a manager says that it goes. */
+    held: 'Not in the report yet',
     said: 'Milestones on one line of days, done and still to come',
   },
   go: {

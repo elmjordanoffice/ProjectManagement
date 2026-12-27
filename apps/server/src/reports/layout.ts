@@ -102,8 +102,8 @@ export interface LaidBlock {
   empty: string | null;
   /**
    * The block is not in the copy its readers get, heading and all: it would list only what is marked safe
-   * for them, and nothing is. To say so would tell them that something is held back, so only the managers'
-   * draft does (`draftNotes`).
+   * for them, and nothing is, or compare a budget that nobody entered. To say the first would tell them that
+   * something is held back, so only the managers' draft does (`draftNotes`).
    */
   leftOut?: true;
   figures: LaidFigure[];
@@ -353,8 +353,9 @@ function rowLines(locale: Locale, block: ListBlock, shown: Shown, content: Repor
         const head = like && impact ? interpolate(l.risk, { name: alone(r), likelihood: l.ratings[like], impact: l.ratings[impact] }) : interpolate(l.riskUnrated, { name: alone(r) });
         return line(r, sentences(head, r.figures.review && interpolate(l.reviewBy, { date: shown.text(r.figures.review) })), { measure: 'register_entry', entryId: r.id });
       });
-    case 'issues':
     case 'lessons':
+      return block.rows.map((r) => line(r, sentences(interpolate(l.entry, { name: alone(r) }), r.nextTime && asSentence(own(locale, r.nextTime))), { measure: 'register_entry', entryId: r.id }));
+    case 'issues':
       return block.rows.map((r) => line(r, sentences(interpolate(l.entry, { name: alone(r) }), r.figures.review && interpolate(l.reviewBy, { date: shown.text(r.figures.review) })), { measure: 'register_entry', entryId: r.id }));
     case 'benefits':
       // Each benefit with its latest value and what its values show, in the Benefits page's words (docs/closure-and-portfolio.md section 5.10).
@@ -379,6 +380,8 @@ function rowLines(locale: Locale, block: ListBlock, shown: Shown, content: Repor
     case 'we_owe':
     case 'you_owe':
       return block.rows.map((r) => {
+        // Nothing is needed from them until ours has come, whatever the day first agreed was.
+        if (r.tags.includes('after_ours')) return line(r, interpolate(r.tags.includes('agreed') ? l.afterOursAgreed : l.afterOurs, { name: name(r), date: shown.text(r.figures.due) }), null);
         // Work that waits for earlier work: a client reads their own pieces by name and anything else as the project team's.
         const waits = r.tags.includes('waits') ? waitsForText(locale, (r.waitsFor ?? []).map((n) => own(locale, n)), r.tags.includes('waits_for_team')) : null;
         const due = r.tags.includes('agreed') ? interpolate(messages(locale).commitments.dueAgreed, { date: shown.text(r.figures.due) }) : dueText(locale, r, shown);
@@ -411,7 +414,7 @@ function rowLines(locale: Locale, block: ListBlock, shown: Shown, content: Repor
     case 'coming_up':
       return block.rows.map((r) => {
         const on = dueText(locale, r, shown) ?? expectedOf(locale, r, shown) ?? withSource(locale, shown.text(r.figures.on), shown.clause(r.figures.on, r.source));
-        return line(r, interpolate(l.comingUp, { name: name(r), on }), null);
+        return line(r, interpolate(l.comingUp, { name: r.tags.includes('next_report') ? l.nextReport : name(r), on }), null);
       });
     case 'needs_from_sponsor':
       return block.rows.map((r) => {
@@ -772,6 +775,8 @@ export function layoutReport(content: ReportContent, ctx: LayoutContext): LaidRe
         return { ...base, lines, chart, fields };
       }
       case 'budget': {
+        // Nothing is entered to compare: its readers get no part that says only so.
+        if (block.case === 'no_lines') return { ...base, lines: [], leftOut: true };
         const { lines, chart } = budgetLines(locale, block, shown);
         return { ...base, lines, chart };
       }

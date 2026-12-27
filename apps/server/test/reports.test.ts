@@ -134,11 +134,10 @@ describe('the six reports, for each audience they allow (section 12.2)', { timeo
     const { id } = await create({ kind: 'client_progress', language: 'both' });
     const [en, ar] = (await get(id)).laid.map((laid) => laid.blocks.find((b) => b.key === 'you_owe')!.lines.map((x) => x.text).find((x) => x.includes('Client review of the design'))!);
     // The contract sets no date for it, so it is never "due" to the client: the date is the one first agreed, as on their page.
-    expect(en).toBe('Client review of the design: 28 February 2027, as first agreed. Waits for the project team.');
-    expect(ar).toContain('28 فبراير 2027، بحسب المتفق عليه أولًا');
+    expect(en).toBe('Client review of the design: nothing to do yet, our part comes first. First agreed for 28 February 2027.');
+    expect(ar!.replace(/[\u2066-\u2069]/g, '')).toBe('Client review of the design: لا يلزم شيء بعد، فما علينا يأتي أولًا. الموعد المتفق عليه أولًا 28 فبراير 2027.');
     const figures = (await get(id)).laid[0]!.blocks.find((b) => b.key === 'you_owe')!.figures.map((f) => f.label);
     expect(figures).toContain('Client review of the design: first agreed for');
-    expect(ar).toContain('ينتظر فريق المشروع.');
   });
 
   it('says where the lists of what each side owes stop, and how many of the client’s open commitments come after', async () => {
@@ -756,11 +755,57 @@ describe('what a client report says we owe (section 12.3)', { timeout: 60_000 },
     const { id } = await l.api('layla').reports.create.mutate({ projectId: P, kind: 'client_progress', language: 'both', milestoneTaskId: null });
     const page = await l.api('layla').reports.get.query({ projectId: P, id, locale: 'en' });
     if (page.view !== 'manager') throw new Error('Expected the managers’ page');
-    const owed = page.laid.map((laid) => laid.blocks.find((b) => b.key === 'we_owe')!.lines.map((x) => x.text.replace(/[\u2066-\u2069]/g, '')).filter((x) => /progress/.test(x)));
-    expect(owed).toEqual([
-      ['Send the Client a written progress report: due 11 March 2027 (Clause 6.2).', 'Report progress to the steering committee: due 31 March 2027 (Annex B, B.3).'],
-      ['Send the Client a written progress report: الاستحقاق 11 مارس 2027 (البند 6.2).', 'Report progress to the steering committee: الاستحقاق 31 مارس 2027 (الملحق ب، B.3).'],
+    const lines = (laid: (typeof page.laid)[number], key: string) => (laid.blocks.find((b) => b.key === key)?.lines ?? []).map((x) => x.text.replace(/[\u2066-\u2069]/g, ''));
+    const about = page.laid.map((laid) => [...lines(laid, 'we_owe'), ...lines(laid, 'coming_up')].filter((x) => /progress|تقرير/.test(x)));
+    // The report due on 11 March is the one they are reading, so what is said of it is when the next one comes. Each duty stands once.
+    expect(about).toEqual([
+      ['Report progress to the steering committee: due 31 March 2027 (Annex B, B.3).', 'Next progress report: 25 March 2027 (Clause 6.2).'],
+      ['Report progress to the steering committee: الاستحقاق 31 مارس 2027 (الملحق ب، B.3).', 'تقرير التقدّم التالي: 25 مارس 2027 (البند 6.2).'],
     ]);
+  });
+
+  it('gives our own side each duty of the contract once, by its own name and at its next date', async () => {
+    const { id } = await l.api('layla').reports.create.mutate({ projectId: P, kind: 'weekly_status', language: 'en', milestoneTaskId: null });
+    const page = await l.api('layla').reports.get.query({ projectId: P, id, locale: 'en' });
+    if (page.view !== 'manager') throw new Error('Expected the managers’ page');
+    const next = page.laid[0]!.blocks.find((b) => b.key === 'coming_up')!.lines.map((x) => x.text);
+    expect(next.filter((x) => x.startsWith('Send the Client a written progress report'))).toEqual(['Send the Client a written progress report: 11 March 2027 (Clause 6.2).']);
+  });
+
+  it('asks the managers whether a risk is still unlikely when the day its own clause sets is now expected to pass', async () => {
+    const noted = async (locale: 'en' | 'ar') => {
+      const { id } = await l.api('layla').reports.create.mutate({ projectId: P, kind: 'monthly', language: 'en', milestoneTaskId: null });
+      const page = await l.api('layla').reports.get.query({ projectId: P, id, locale });
+      if (page.view !== 'manager') throw new Error('Expected the managers’ page');
+      return (page.notes.blocks.find((n) => n.block === 'risks')?.notes ?? []).map((x) => x.replace(/[\u2066-\u2069]/g, ''));
+    };
+    // The risk quotes no clause: nothing says which day it is about.
+    expect(await noted('en')).toEqual([]);
+    await l.owner.query('begin');
+    await l.owner.query("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)", [DEMO.users.layla.id, DEMO.org]);
+    await l.owner.query(
+      `insert into citation (id, org_id, project_id, subject_type, subject_id, passage_id, quote, start_offset, end_offset)
+       select app.uuidv7(), c.org_id, c.project_id, 'register_entry', $2, c.passage_id, c.quote, c.start_offset, c.end_offset
+       from citation c join passage p on p.id = c.passage_id where c.project_id = $1 and c.subject_type = 'contract_item' and p.clause_ref = '4.4' limit 1`,
+      [P, FIXTURE.risk('penalty')],
+    );
+    await l.owner.query('commit');
+    expect(await noted('en')).toEqual(['“A late go-live triggers the delay penalty” is rated as unlikely. Go-live is due 31 August 2027 and is now expected 26 September 2027 if the rest goes to plan. Does the rating still hold?']);
+    expect((await noted('ar'))[0]).toMatch(/^احتمال “A late go-live triggers the delay penalty” مقدَّر بأنه منخفض، واستحقاق Go-live في 31 أغسطس 2027،/);
+  });
+
+  it('still owes a progress report that never came, besides the one in the client’s hand', async () => {
+    l.setToday('2027-03-27');
+    try {
+      const { id } = await l.api('layla').reports.create.mutate({ projectId: P, kind: 'client_progress', language: 'en', milestoneTaskId: null });
+      const page = await l.api('layla').reports.get.query({ projectId: P, id, locale: 'en' });
+      if (page.view !== 'manager') throw new Error('Expected the managers’ page');
+      const lines = (key: string) => (page.laid[0]!.blocks.find((b) => b.key === key)?.lines ?? []).map((x) => x.text).filter((x) => /written progress report|Next progress report/.test(x));
+      expect(lines('we_owe')).toEqual(['Send the Client a written progress report: due 11 March 2027 (Clause 6.2). Not done yet.']);
+      expect(lines('coming_up')).toEqual(['Next progress report: 8 April 2027 (Clause 6.2).']);
+    } finally {
+      l.setToday('2027-03-10');
+    }
   });
 });
 

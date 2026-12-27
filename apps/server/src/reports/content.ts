@@ -115,12 +115,14 @@ export interface ContentRow {
   id: string;
   name: string;
   figures: Record<string, string>;
-  /** Words code chose for it: `done`, `late`, `passed` (work of ours past its day, in a client's report), `delivered` with `for_client` or `for_party` (delivered on `figures.delivered`, and whom it waits for), `expected_after`, `accepted`, `deemed`, `waits_for_team`, `agreed` (its date is the one first agreed, not the contract's) and the like. */
+  /** Words code chose for it: `done`, `late`, `passed` (work of ours past its day, in a client's report), `delivered` with `for_client` or `for_party` (delivered on `figures.delivered`, and whom it waits for), `expected_after`, `accepted`, `deemed`, `waits_for_team`, `after_ours` (it isn't theirs to do until ours is done), `next_report`, `agreed` (its date is the one first agreed, not the contract's) and the like. */
   tags: string[];
   /** A clause, a number or a rating, as the record holds it. */
   source?: string | null;
   /** Where the contract gives the second date of a milestone it dates twice (`figures.other`), while the two are not settled. */
   otherSource?: string | null;
+  /** What a lesson says to do next time. */
+  nextTime?: string | null;
   /** Work of the report's party that waits for earlier work: the earlier pieces that are also theirs, by name. */
   waitsFor?: string[];
   /** A register entry not marked safe to share outside: flagged for a client or the team unless included on purpose. */

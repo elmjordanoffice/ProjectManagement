@@ -12,6 +12,7 @@ export const reportPaperAr: typeof reportPaperEn = {
     todays: 'أرقام اليوم، لا النسخة المسلَّمة.',
     opens: '{words}، فتح مصدرها',
     points: 'أهم النقاط',
+    held: 'ليس في التقرير بعد',
     said: 'المراحل على خط من الأيام، ما أُنجز منها وما لم يُنجز',
   },
   go: {

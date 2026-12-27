@@ -40,7 +40,7 @@ import { blocksOffered, composeReport, flaggedItems, flagOf } from '../reports/c
 import { worksInSprints } from '../sprintRecords/load';
 import { composedDay, CONTENT_BLOCKS, parseContent, type ContentBlockKey, type FigureValue, type ReportContent, type Word, type Words } from '../reports/content';
 import { draftEnded, draftingNow, holdsSummary, queueDraftWords } from '../reports/jobs';
-import { draftNotes, unsaidInOpening, type PassedWork } from '../reports/draftNotes';
+import { clausesOfRisks, draftNotes, unsaidInOpening, type PassedWork } from '../reports/draftNotes';
 import { titleIn } from '../reports/frozen';
 import { deputyLines, layoutReport, outsideCopy, withoutLeftOut, type LaidReport } from '../reports/layout';
 import { loadSources } from '../reports/sources';
@@ -440,7 +440,7 @@ export const reportsRouter = router({
       const changes = draft && !isArchived;
       const laid = languages.map((locale) => layoutReport(c, { locale, title: titleIn(c, report.title, locale) })).map((l) => (draft ? l : withoutLeftOut(l)));
       // What the managers read beside a draft and its readers never do, from the Schedule as it stands now.
-      const notes = { language: input.locale, blocks: draft ? draftNotes(c, laid[0]!, (await loadDue(tx, report.project_id, ctx.userId, ctx.config.ALMODEER_TODAY)).snapshot, input.locale) : [], unsaid: Object.fromEntries(languages.map((l) => [l, draft ? unsaidInOpening(c, l) : []])) as Partial<Record<'en' | 'ar', PassedWork[]>> };
+      const notes = { language: input.locale, blocks: draft ? draftNotes(c, laid[0]!, (await loadDue(tx, report.project_id, ctx.userId, ctx.config.ALMODEER_TODAY)).snapshot, input.locale, await clausesOfRisks(tx, c)) : [], unsaid: Object.fromEntries(languages.map((l) => [l, draft ? unsaidInOpening(c, l) : []])) as Partial<Record<'en' | 'ar', PassedWork[]>> };
       const linesKeys: Partial<Record<'en' | 'ar', string>> = Object.fromEntries(laid.map((l) => [l.language, deputyLines(c, l).key]));
       const pm = await isProjectManager(tx, report.project_id);
       const flagged = flaggedItems(c.audience, c.blocks);

@@ -52,20 +52,22 @@ const reports = (language: Locale) => (language === 'ar' ? ar : en).reports;
 export const OWED = ['you_owe', 'we_owe'] as const;
 /** A block whose figures stand on their own beside its sentences, as they do in its files. */
 const WITH_FIGURES: readonly string[] = ['status', 'budget'];
+/** Registers, whose entries are named by a sentence of their own. */
+const SENTENCES: readonly string[] = ['risks', 'issues', 'lessons', 'benefits', 'decisions'];
 /** Lists that name no record. */
 const NO_NAMES: readonly string[] = ['handover', 'still_open'];
 
 /**
- * Where a line's own name ends: before its first ": ", or, for one that is a sentence of its own, after its full stop. An
- * Arabic line sets the name apart with two unseen letters, which stay together.
+ * Where a line's own name ends: before its first ": ", or, for one that is a sentence of its own, after its full stop, which
+ * in a register comes first. An Arabic line sets the name apart with two unseen letters, which stay together.
  */
 export function leadOf(line: string, key: string): string {
   const alone = /^\u2068[^\u2069]*\u2069/.exec(line)?.[0] ?? null;
   if (alone) return alone;
   const colon = line.indexOf(': ');
-  if (colon > 0) return line.slice(0, colon);
-  if ((OWED as readonly string[]).includes(key)) return '';
   const stop = line.search(/[.؟?!] /);
+  if (colon > 0 && !(SENTENCES.includes(key) && stop > 0 && stop < colon)) return line.slice(0, colon);
+  if ((OWED as readonly string[]).includes(key)) return '';
   return stop > 0 ? line.slice(0, stop + 1) : line;
 }
 
