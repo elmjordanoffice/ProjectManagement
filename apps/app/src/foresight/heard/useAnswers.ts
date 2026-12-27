@@ -66,13 +66,13 @@ export function useAnswers(projectId: string, w: HeardWords): Answers {
       async () => {
         await client.notHeard.takeBack.mutate({ projectId, answerIds: ids! });
         await fresh();
-        hide();
       },
       async () => {
         ids = await answer();
         show({ words, undo });
         await fresh();
       },
+      hide,
     );
     show({ words, undo });
     tell(words);

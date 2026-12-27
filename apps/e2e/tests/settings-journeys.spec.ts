@@ -105,6 +105,47 @@ test('the project manager opens Project settings from the project’s name, chan
   }
 });
 
+test('Undo pressed twice in Project settings takes both changes back though no page has been read again since: each goes by what the server answered to the one before', async ({ page }) => {
+  await signInAs(page, USERS.layla.email, '/settings/project');
+  const calendar = await calendarOf(page.request);
+  try {
+    const name = page.getByRole('region', { name: 'Details' }).getByRole('textbox', { name: 'Name' });
+    const days = page.getByRole('region', { name: 'Working days' });
+    await name.fill('Qamar patient portal, phase one');
+    await name.press('Tab');
+    await expect(projectButton(page, 'Qamar patient portal, phase one')).toBeVisible();
+    await days.getByRole('button', { name: 'Add a holiday' }).click();
+    const holiday = days.getByRole('group', { name: 'Add a holiday' });
+    await holiday.getByRole('textbox', { name: 'First day off' }).fill('23 March 2027');
+    await holiday.getByRole('button', { name: 'Add the holiday' }).click();
+    await expect(days.getByText('The holiday is added')).toBeVisible();
+
+    // From here on the server answers what is changed, and nothing that is read arrives.
+    let arrive = () => {};
+    const arrives = new Promise<void>((resolve) => (arrive = resolve));
+    await page.route(
+      (url) => url.pathname.startsWith('/trpc/'),
+      async (route) => {
+        if (route.request().method() === 'GET') await arrives;
+        await route.continue();
+      },
+    );
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect.poll(async () => (await calendarOf(page.request)).holidays).toEqual(calendar.holidays);
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect.poll(async () => (await trpc<{ name: string }>(page.request, 'projects.get', { projectId: DEMO.project }, 'query')).name).toBe(SEEDED.name);
+    await expect(name).toHaveValue(SEEDED.name);
+    // What the page said of both goes once it has been read again.
+    arrive();
+    await expect(days.getByText('The holiday is added')).toBeHidden();
+    await expect(page.getByText('Saved', { exact: true })).toBeHidden();
+    await expect(name).toHaveValue(SEEDED.name);
+    await page.unrouteAll({ behavior: 'wait' });
+  } finally {
+    await restore(page.request, calendar);
+  }
+});
+
 test('search finds Project settings and Settings, the one way to language and appearance there', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/today');
   await expectPage(page, 'Today');

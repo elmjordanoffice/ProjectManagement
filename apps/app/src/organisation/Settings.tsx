@@ -58,9 +58,12 @@ function useGeneral() {
   const refresh = useAreaRefresh();
   const kept = useKeeping<'name' | 'creating'>({ changedElsewhere: m.projects.organisation.settingsForm.changedElsewhere });
   const change = async (what: Partial<General>) => {
-    const now = qc.getQueryData(trpc.organisation.general.queryKey())!;
+    const general = trpc.organisation.general.queryKey();
+    const now = { ...qc.getQueryData(general)!, ...what };
     try {
-      await client.organisation.updateGeneral.mutate({ ...now, ...what });
+      const { version } = await client.organisation.updateGeneral.mutate(now);
+      // The next change, or its undo, is made against this and waits for no page to be read.
+      qc.setQueryData(general, (was) => was && { ...was, ...now, version });
     } finally {
       // The organisation's name stands across the app.
       await Promise.all([refresh(), qc.invalidateQueries(trpc.me.pathFilter())]);

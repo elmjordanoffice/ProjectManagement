@@ -94,7 +94,6 @@ function Lesson({ of, told, onTold, at: { all }, folded = false }: { of: Offered
           all.lesson.told[said],
           async () => {
             await client.lessons.takeBack.mutate(at);
-            onTold(null);
             await refresh();
           },
           async () => {
@@ -102,6 +101,7 @@ function Lesson({ of, told, onTold, at: { all }, folded = false }: { of: Offered
             onTold(kept);
             await refresh();
           },
+          () => onTold(null),
         ),
       };
       return kept;

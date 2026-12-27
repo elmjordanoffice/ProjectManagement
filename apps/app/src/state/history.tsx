@@ -10,6 +10,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useQueryClient } from '@tanstack/react-query';
 import { usePathname } from 'expo-router';
 import { interpolate, type Messages } from '@almodeer/i18n';
+import { readBeside } from '../lib/beside';
 import { undoing } from '../lib/instant/naming';
 import { useChanges } from '../lib/instant/Provider';
 import type { DrawnPath, Kind, Outcome } from '../lib/instant/types';
@@ -83,8 +84,8 @@ export function UndoProvider({ keys = false, children }: { keys?: boolean; child
     /** Why a step couldn't be taken back or made again: `gone` where the record isn't as it was left. */
     const why = (error: unknown, gone: string) => (error instanceof UndoRefused ? error.message || gone : REFUSED.has(errorCode(error) ?? '') ? gone : saveErrorText({ m }, error));
 
-    /** The pages read again beside the turns: the next one waits for what the server answers to this change, and for no reading. */
-    const reread = () => void freshenFromPlan(qc, trpc);
+    /** The pages read again beside the turns: the next one waits for what the server answers to this change, and for no reading, the step's own neither. */
+    const reread = () => freshenFromPlan(qc, trpc);
 
     const back = async (step: KeptStep) => {
       try {
@@ -96,32 +97,34 @@ export function UndoProvider({ keys = false, children }: { keys?: boolean; child
           if (now) history.landedAgain(step.id, 'before', now);
           return;
         }
-        history.reverted(scope, step, await step.revert(step.after));
+        const { given, read } = await readBeside(() => step.revert(step.after));
+        history.reverted(scope, step, given);
         say.success(words(step, m.feel.undone, m.plan.undone));
+        void Promise.all([read, reread()]).then(step.shown);
       } catch (error) {
         history.drop(step.id);
         say.error(why(error, m.plan.cannotUndo));
+        void reread();
       }
-      reread();
     };
 
     const forth = async (step: KeptStep) => {
       try {
-        const landing = step.reapply!(step.before);
         if (step.drawn) {
+          const landing = step.reapply!(step.before);
           history.reapplied(scope, step, null);
           say.success(words(step, m.feel.redone, m.plan.redone));
           const again = await landing;
           if (again) history.landedAgain(step.id, 'after', again);
           return;
         }
-        history.reapplied(scope, step, await landing);
+        history.reapplied(scope, step, (await readBeside(() => step.reapply!(step.before))).given);
         say.success(words(step, m.feel.redone, m.plan.redone));
       } catch (error) {
         history.drop(step.id);
         say.error(why(error, m.plan.cannotRedo));
       }
-      reread();
+      void reread();
     };
 
     /** Runs at once when it is drawn and nothing before it has still to land; otherwise in its turn. */
@@ -198,14 +201,22 @@ export const useSteps = (): Steps => useKept().steps;
 
 /**
  * For a change a page saves itself: once the server has it, `did(words, undo, redo)` keeps its step and gives the press for the
- * Undo beside those words. `undo` and `redo` call the server and throw when it refuses. Never for what was approved, sent or signed.
+ * Undo beside those words. `undo` and `redo` call the server and throw when it refuses. What they ask for again is read beside
+ * them, so what the page says of the change goes in `shown`: it is told once the change is undone and the pages have been read.
+ * Never for what was approved, sent or signed.
  */
-export function useDid(): (words: string, undo: () => Promise<unknown>, redo?: () => Promise<unknown>) => () => void {
+export function useDid(): (words: string, undo: () => Promise<unknown>, redo?: () => Promise<unknown>, shown?: () => void) => () => void {
   const { keep, undoOf } = useSteps();
   return useCallback(
-    (words, undo, redo) => {
-      const none = (run: () => Promise<unknown>) => () => run().then(() => null);
-      return undoOf(keep({ before: null, after: null, words, revert: none(undo), ...(redo ? { reapply: none(redo) } : {}) }));
+    (words, undo, redo, shown) => {
+      // Made again before the pages were read, it stands.
+      let stands = true;
+      const turn = (run: () => Promise<unknown>, to: boolean) => () =>
+        run().then(() => {
+          stands = to;
+          return null;
+        });
+      return undoOf(keep({ before: null, after: null, words, revert: turn(undo, false), shown: () => stands || shown?.(), ...(redo ? { reapply: turn(redo, true) } : {}) }));
     },
     [keep, undoOf],
   );
