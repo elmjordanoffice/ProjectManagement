@@ -8,7 +8,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readPdf, readXlsx } from '@almodeer/documents';
-import { datedCommitments, portfolioStatus, stateCounts } from '@almodeer/domain';
+import { datedCommitments, portfolioStatus, SHOWN_STATUSES, stateCounts } from '@almodeer/domain';
 import { closureLines, portfolioBenefitsLine } from '@almodeer/i18n';
 import { DEMO } from '@almodeer/db';
 import { refusal } from './new-project-setup';
@@ -257,7 +257,9 @@ describe('a project with no plan', () => {
     expect(row).toMatchObject({ status: null, since: null, planned: false, contract: '2026-12-16', likely: null, doneOn: null, needsManager: false, figuresFailed: false });
     expect(row.counts).toMatchObject({ commitmentsOpen: 0, commitmentsDone: 0 });
     const { rows, options } = await p.api('noura').portfolio.list.query({ status: 'none' });
-    expect([rows.map((r) => r.code), options.statuses]).toEqual([['CLS'], ['on_track', 'at_risk', 'none']]);
+    // The filter offers the words that the projects have, and after them that there is none yet.
+    const words = (await p.api('noura').portfolio.list.query()).rows.map((r) => r.status && portfolioStatus(r));
+    expect([rows.map((r) => r.code), options.statuses]).toEqual([['CLS'], [...SHOWN_STATUSES.filter((s) => words.includes(s)), 'none']]);
     expect((await p.api('noura').portfolio.list.query({ status: 'on_track' })).rows.map((r) => [r.code, r.planned])).toEqual([['WGR', true]]);
     // Nothing is recorded, so no area of its health is in order: each says that too little is known.
     const { rings } = await p.api('layla').status.health.query({ projectId });
