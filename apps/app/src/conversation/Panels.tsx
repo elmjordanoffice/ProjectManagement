@@ -374,7 +374,7 @@ export function Find({ onClose, to }: { onClose: () => void; to: (messageId: str
 /** A photo as large as the panel is, with the ways to see it whole and to keep it. */
 export function Photo({ file, onClose }: { file: Said['files'][number]; onClose: () => void }) {
   const { c } = useLook();
-  const { w, acts } = useTalk();
+  const { w, keeps, acts, open } = useTalk();
   const client = useTRPCClient();
   // Its link is this person's alone, and ends in five minutes.
   const link = useQuery({ queryKey: ['conversation photo', file.id], queryFn: () => client.conversation.fileLink.mutate({ fileId: file.id }), staleTime: 240_000, gcTime: 0 });
@@ -403,6 +403,11 @@ export function Photo({ file, onClose }: { file: Said['files'][number]; onClose:
             <Act small onPress={() => void acts.save(file.id)}>
               {w.files.save}
             </Act>
+            {keeps ? (
+              <Act small onPress={() => open({ is: 'keep', files: [file] })}>
+                {w.conversation.files.keep}
+              </Act>
+            ) : null}
           </Acts>
         </View>
       )}

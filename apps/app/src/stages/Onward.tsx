@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
-import type { Stage } from '@almodeer/domain';
+import { readyToMove, type Stage } from '@almodeer/domain';
 import { formatNumber, interpolate, pluralise, stagesPageWords, startWithOpen } from '@almodeer/i18n';
 import { FigureLine, NotSaved, Second, Tile, TileActs, useLook, Words, type Press } from '../kit';
 import { useSaving } from '../lib/useSaving';
@@ -47,7 +47,7 @@ export function useOnward({ seen, shown, acts, said, onMoved }: { seen: StagesSe
   if (on.is === 'other') return checks.canMove ? { ...nothing, move: { ...move, words: interpolate(w.move, { stage }) } } : nothing;
   const next = { name: interpolate(w.next, { stage }), aim: w.aims[on.to] };
   if (!checks.canMove) return { ...nothing, begun, next: checks.canMark ? { ...next, act: null } : null };
-  if (open) return { ...nothing, begun, next: { ...next, act: { ...move, words: startWithOpen(locale, on.to, open) } } };
+  if (!readyToMove(checks.lists, seen.stage)) return { ...nothing, begun, next: { ...next, act: { ...move, words: startWithOpen(locale, on.to, open) } } };
   return { ...nothing, begun, main: { ...move, title: interpolate(w.canStart, { stage }), aim: next.aim, words: interpolate(w.start, { stage }) } };
 }
 

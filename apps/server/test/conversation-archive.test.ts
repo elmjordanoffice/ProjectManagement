@@ -172,21 +172,21 @@ describe('on Qamar lab results app, closing', () => {
   it('a file kept in the archive names its message to the people who read the conversation, and shared with the sponsor says nothing of it', async () => {
     const file = (await documents('hana')).conversationFiles[0]!.id;
     const { id } = await p.api('hana').conversation.keepFile.mutate({
-      fileId: file, kind: 'deliverable', title: 'The lab desk notice', lifecycle: 'approved', description: 'The notice as the clinics printed it for their desks.', tags: ['clinics'], roles: ['sponsor'],
+      fileId: file, kind: 'deliverable', title: 'The lab desk notice', lifecycle: 'approved', datedOn: '2027-03-05', description: 'The notice as the clinics printed it for their desks.', tags: ['clinics'], roles: ['sponsor'],
     });
     await p.built.worker.drain();
     // Kept once, listed once, for whoever finds it in the archive. Yousef Karim, whom it is not shared with, still finds it in the conversation.
     expect((await documents('hana')).conversationFiles).toEqual([]);
     expect((await documents('hana')).items.map((i) => i.id)).toContain(id);
     expect((await documents('yousef')).conversationFiles.map((f) => f.id)).toEqual([file]);
-    expect((await p.api('hana').archive.file.query({ id })).fromConversation).toEqual({ messageId: talk.messages[1], channelId: talk.channel });
+    expect((await p.api('hana').archive.file.query({ id })).fromConversation).toEqual({ messageId: talk.messages[1], channelId: talk.channel, on: '2027-03-08' });
     const shared = await p.api('omar').archive.file.query({ id });
-    expect(shared).toMatchObject({ title: 'The lab desk notice', fromConversation: null });
+    expect(shared).toMatchObject({ title: 'The lab desk notice', datedOn: '2027-03-05', fromConversation: null });
     for (const theirs of [talk.channel, file, ...talk.messages]) expect(JSON.stringify([shared, await documents('omar')])).not.toContain(theirs);
     // Shared with the team, its page takes Yousef Karim to the message too.
     const version = (await p.api('hana').archive.file.query({ id })).version;
     await p.api('hana').archive.setSharing.mutate({ id, version, roles: ['team'], parties: [] });
-    expect((await p.api('yousef').archive.file.query({ id })).fromConversation).toEqual({ messageId: talk.messages[1], channelId: talk.channel });
+    expect((await p.api('yousef').archive.file.query({ id })).fromConversation).toEqual({ messageId: talk.messages[1], channelId: talk.channel, on: '2027-03-08' });
     expect((await documents('yousef')).conversationFiles).toEqual([]);
   });
 

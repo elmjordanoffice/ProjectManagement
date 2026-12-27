@@ -9,8 +9,10 @@ import {
   GAP_CELLS,
   isGapCheck,
   parsePlanContent,
+  readyToMove,
   PLAN_KINDS,
   sectionsOf,
+  STAGES,
   summarisePlan,
   type BriefFact,
   type ComposeWords,
@@ -178,6 +180,16 @@ const evidence = (over: Partial<ReadinessEvidence> = {}): ReadinessEvidence => (
 });
 
 describe('readiness', () => {
+  it('names the stage that can start once nothing in the list of this one is missing', () => {
+    const lists = (...statuses: ('ready' | 'missing' | 'not_applicable')[]) => STAGES.map((stage) => ({ stage, items: stage === 'initiating' || stage === 'closing' ? statuses.map((status) => ({ status })) : [{ status: 'missing' as const }] }));
+    expect(readyToMove(lists('ready', 'not_applicable'), 'initiating')).toBe('planning');
+    expect(readyToMove(lists('ready', 'missing'), 'initiating')).toBeNull();
+    expect(readyToMove(lists('ready'), 'planning')).toBeNull();
+    // Nothing follows the last one, and a list that isn't there says nothing.
+    expect(readyToMove(lists('ready'), 'closing')).toBeNull();
+    expect(readyToMove([], 'initiating')).toBeNull();
+  });
+
   it('checks starting up against the project’s own evidence', () => {
     const items = assessReadiness('initiating', evidence({ reading: { finished: true, proposed: 3, confirmed: 30 }, findings: { open: 2, total: 4 } }), []);
     expect(items.map((i) => [i.key, i.status, i.reason, i.count])).toEqual([

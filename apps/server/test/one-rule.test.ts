@@ -94,13 +94,22 @@ describe('a milestone its party has accepted', () => {
     expect(met.counts).toEqual({ late: open.counts.late - 1, missed: open.counts.missed - 1 });
     // The plan itself still says what was recorded, which marking it done changes, and Today still asks for that.
     expect(met.task.recorded).toEqual({ status: 'not_started', percent: 0 });
-    expect((await layla.acceptance.forProject.query({ projectId: p.ids.qpp })).acceptedStillOpen.map((t) => t.name)).toEqual([name]);
+    const asked = async (who: 'layla' | 'hana') => (await p.api(who).matters.list.query({ projectId: p.ids.qpp })).matters.flatMap((m) => (m.kind === 'accepted' ? [m.milestone] : []));
+    const waits = { taskId: met.task.id, name, acceptedOn: '2027-03-09', deemed: false, version: met.task.version, recorded: { status: 'not_started', percent: 0 } };
+    expect(await asked('layla')).toEqual([waits]);
+    expect(await asked('hana')).toEqual([waits]);
     const said = (await clientReport()).filter((l) => l.startsWith(name));
     // Its milestone line and its delivery agree, and it is no longer under what we owe.
     expect(said).toEqual(['Solution design accepted: done on 8 March 2027. Accepted.', 'Solution design accepted: delivered 8 March 2027. Accepted on 9 March 2027.']);
     // Marked done, nothing is left to record.
-    await layla.tasks.updateProgress.mutate({ taskId: met.task.id, version: met.task.version, status: 'done' });
+    const marked = await layla.tasks.updateProgress.mutate({ taskId: met.task.id, version: met.task.version, status: 'done' });
     expect((await everyPage(name)).task.recorded).toBeNull();
+    expect(await asked('layla')).toEqual([]);
+    // Taken back, it stands as the Schedule had it, still accepted, and is asked for again.
+    const { version: back } = await layla.tasks.updateProgress.mutate({ taskId: met.task.id, version: marked.version, ...waits.recorded, status: 'not_started' });
+    expect((await everyPage(name)).task.recorded).toEqual({ status: 'not_started', percent: 0 });
+    expect(await asked('layla')).toEqual([{ ...waits, version: back }]);
+    await layla.tasks.updateProgress.mutate({ taskId: met.task.id, version: back, status: 'done' });
   });
 });
 

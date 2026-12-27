@@ -8,7 +8,6 @@ import type { sprintsEn } from './sprintsEn';
 export const sprintsAr: typeof sprintsEn = {
 
   item: {
-    name: 'الاسم',
     answer: {
       acceptedBy: 'قُبل · {name}',
     },

@@ -205,8 +205,8 @@ describe('forty more messages by one person and none by another', () => {
     // Every field there is. A new one has to be read against section 10 before it is added here.
     expect([...paths].sort()).toEqual(
       [
-        // The channel, who reads it (the list "@" is made from) and what this reader may do.
-        'channel', 'channelId', 'channels', 'id', 'kind', 'deputyReads', 'teamsUrl', 'may', 'read', 'write', 'run', 'readers', 'userId', 'personId', 'name', 'archived', 'today', 'timeZone',
+        // The channel, who reads it (the list "@" is made from), what this reader may do, and whether this copy of the app has Deputy at all.
+        'channel', 'channelId', 'channels', 'id', 'kind', 'deputyReads', 'deputy', 'teamsUrl', 'may', 'read', 'write', 'run', 'readers', 'userId', 'personId', 'name', 'archived', 'today', 'timeZone',
         // A message.
         'message', 'messages', 'number', 'replyTo', 'authorId', 'authorPersonId', 'author', 'words', 'origin', 'said', 'saidBy', 'onDay', 'at', 'edited', 'removed', 'pinned', 'announcement', 'until', 'ended', 'people', 'records', 'files', 'edit', 'remove',
         // The page and where to read on from; `replies.count` and `replyCounts` count one message's replies.

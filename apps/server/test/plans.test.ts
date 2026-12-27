@@ -593,7 +593,14 @@ describe('readiness', () => {
     expect(cleared.visible && cleared.lists.find((l) => l.stage === 'executing')!.items[0]!.status).toBe('missing');
   });
 
-  it('the project manager moves the project to the next stage', async () => {
+  it('the project manager moves the project to the next stage, which Today says can start once nothing is missing', async () => {
+    const ready = async (who: Parameters<typeof api>[0]) => (await api(who).matters.list.query({ projectId: P })).later?.filter((row) => row.kind === 'stage');
+    expect(await ready('layla')).toEqual([{ key: 'stage', kind: 'stage', count: 1, stage: 'planning' }]);
+    // Hana manages the project too, and can't move it.
+    expect(await ready('hana')).toEqual([]);
+    await api('hana').readiness.clear.mutate({ projectId: P, key: 'partiesKnown' });
+    expect(await ready('layla')).toEqual([]);
+    await api('hana').readiness.mark.mutate({ projectId: P, key: 'partiesKnown', status: 'not_applicable', note: 'One client contact only.' });
     const r = await api('layla').readiness.get.query({ projectId: P });
     if (!r.visible) throw new Error('hidden');
     await expect(api('hana').readiness.moveStage.mutate({ projectId: P, stage: 'planning', rowVersion: r.rowVersion })).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
@@ -601,5 +608,6 @@ describe('readiness', () => {
     await api('layla').readiness.moveStage.mutate({ projectId: P, stage: 'planning', rowVersion: r.rowVersion });
     const after = await api('layla').readiness.get.query({ projectId: P });
     expect(after.visible && after).toMatchObject({ stage: 'planning', monitoring: true });
+    expect(await ready('layla')).toEqual([]);
   });
 });

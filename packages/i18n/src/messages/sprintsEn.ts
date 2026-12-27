@@ -8,7 +8,6 @@
 export const sprintsEn = {
 
   item: {
-    name: 'Name',
     answer: {
       acceptedBy: 'Accepted by {name}',
     },

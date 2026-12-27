@@ -67,11 +67,11 @@ export function PinGrid({ today, pins, late = null, said }: PinGridProps) {
                     <Line key={x} x1={x} x2={x} y1={0} y2={height} stroke={c.hair} strokeWidth={1} />
                   ))}
                   {laid.hatch.map(({ x, opacity }) => (
-                    <Line key={x} x1={x} x2={x} y1={laid.hatchTop} y2={height} stroke={c.late} strokeWidth={1.75} opacity={opacity} />
+                    <Line key={x} x1={x} x2={x} y1={laid.hatchTop} y2={laid.foot} stroke={c.late} strokeWidth={1.75} opacity={opacity} />
                   ))}
                   <Line x1={laid.today.x} x2={laid.today.x} y1={0} y2={height} stroke={c.today} strokeWidth={2} />
                   {laid.pins.map(({ id, x, from }) => (
-                    <Line key={id} x1={x} x2={x} y1={from} y2={height} stroke={words[id]!.late ? c.late : c.ink} strokeWidth={2} />
+                    <Line key={id} x1={x} x2={x} y1={from} y2={laid.foot} stroke={words[id]!.late ? c.late : c.ink} strokeWidth={2} />
                   ))}
                 </>
               ),

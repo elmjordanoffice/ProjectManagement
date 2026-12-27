@@ -279,6 +279,8 @@ export const sprintPageAr: typeof sprintPageEn = {
   },
 
   item: {
+    loading: 'فتح البند',
+    failed: 'تعذّر تحميل البند',
     estimate: 'التقدير',
     estimateOther: 'رقم آخر',
     estimateError: 'من 0 إلى 100، بمنزلة عشرية واحدة على الأكثر.',

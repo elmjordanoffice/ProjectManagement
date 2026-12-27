@@ -11,6 +11,7 @@ import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-route
 import { formatDate, interpolate, pluralise, type DecisionPageWords } from '@almodeer/i18n';
 import { BackTo, Band, Brief, Col, Cols, Heading, Loading, Menu, NotLoaded, NotShared, Row, Rows, Tool, useInFrame, useLook, usePage, usePlace, useTell, Words } from '../kit';
 import { httpStatus } from '../lib/trpc';
+import { SaidOf, useSaidOf } from '../conversation/SaidOf';
 import { useRefreshMoney, type DecisionPage as Page } from '../money/data';
 import { optionConsequence } from '../money/decisionWords';
 import { Countdown, Stone } from '../drawings';
@@ -157,13 +158,19 @@ function Body({ read, acts, w, stage, onPanel, onSelf, offered }: BodyProps) {
   const after = stage === 'back' || stage === 'decided' || stage === 'turned';
   const left = decision.decideBy && decision.decideBy > today && (stage === 'waits' || stage === 'reads') ? <Countdown today={today} until={decision.decideBy} calendar={read.calendar} notes={[{ on: decision.decideBy, words: w.isDue }]} /> : null;
   const written = decision.context || decision.involved.length ? <Background of={of} w={w} /> : null;
+  const said = useSaidOf({ type: 'decision', id: decision.id });
   const behind =
-    of.slip || of.issue || (rests && !after) ? (
+    of.slip || of.issue || (rests && !after) || said ? (
       // Each of its parts brings the space over it.
       <View style={{ marginTop: phone ? -28 : -36 }}>
         {of.slip ? <Slip of={of} w={w} /> : null}
         {of.issue ? <Issue of={of.issue} w={w} /> : null}
         {rests && !after ? <RestsOn of={rests} today={today} w={w} /> : null}
+        {said ? (
+          <Part title={said.w.title}>
+            <SaidOf of={said} />
+          </Part>
+        ) : null}
       </View>
     ) : null;
   const does: ReactNode =
