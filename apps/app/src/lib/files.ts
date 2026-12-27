@@ -38,7 +38,8 @@ export async function pickDocument(types: string[] = ACCEPT): Promise<PickedFile
 
 export type UploadResult =
   | { ok: true; id: string }
-  | { ok: false; error: 'no_file' | 'too_large' | 'unsupported' | 'duplicate' | 'not_allowed' | 'failed'; documentId?: string };
+  /** `unanswered`: the line broke before an answer came, so it may have been kept. */
+  | { ok: false; error: 'no_file' | 'too_large' | 'unsupported' | 'duplicate' | 'not_allowed' | 'failed'; documentId?: string; unanswered?: unknown };
 
 /**
  * Sends a file to the project. The server checks the role, the size and the format again. `read`
@@ -59,8 +60,8 @@ export async function uploadDocument(projectId: string, picked: PickedFile, kind
     const known = ['no_file', 'too_large', 'unsupported', 'duplicate', 'not_allowed'] as const;
     const error = known.find((k) => k === body.error) ?? 'failed';
     return { ok: false, error, documentId: body.documentId };
-  } catch {
-    return { ok: false, error: 'failed' };
+  } catch (unanswered) {
+    return { ok: false, error: 'failed', unanswered };
   }
 }
 

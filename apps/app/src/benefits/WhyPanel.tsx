@@ -34,6 +34,7 @@ export function WhyPanel({ of, title, name, body, label, missing, action, onSave
       fills={layout === 'phone'}
       onClose={onClose}
       title={title}
+      about={name}
       foot={
         <>
           {error ? <NotDone error={error} /> : null}
