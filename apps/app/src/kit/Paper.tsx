@@ -430,12 +430,13 @@ export function Beside({ note, part, as }: { note: PartNote; part: number; /** W
               <View style={[line, { top: first - 0.75, start: -16, width: 16 - clear, height: 1.5 }]} />
             </>
           )}
+          {/* Each has a key of its own: once a card is answered, what stands in its place is measured anew. */}
           {note.asks ? (
-            <Ground of="raised" style={{ paddingTop: CARD.above, paddingHorizontal: 16, paddingBottom: CARD.below, borderRadius: corners.choice, boxShadow: lift }}>
+            <Ground key="card" of="raised" style={{ paddingTop: CARD.above, paddingHorizontal: 16, paddingBottom: CARD.below, borderRadius: corners.choice, boxShadow: lift }}>
               <View onLayout={(e) => setHeight(Math.ceil(e.nativeEvent.layout.height))}>{note.words}</View>
             </Ground>
           ) : (
-            <Ground of="quiet" onLayout={(e) => setHeight(Math.ceil(e.nativeEvent.layout.height))} style={open ? [{ opacity: 0 }, web({ visibility: 'hidden' })] : null}>
+            <Ground key="note" of="quiet" onLayout={(e) => setHeight(Math.ceil(e.nativeEvent.layout.height))} style={open ? [{ opacity: 0 }, web({ visibility: 'hidden' })] : null}>
               {note.words}
             </Ground>
           )}

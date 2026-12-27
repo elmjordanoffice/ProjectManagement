@@ -909,6 +909,27 @@ const checks: Check[] = [
       return now === pick(lang, 'Undone.', 'تم التراجع.') ? null : `the keyboard is on "${now}" after Undo`;
     },
   },
+  {
+    name: 'a card beside a paper that is answered leaves no room behind: what stands under it follows what is there now',
+    story: 'p4-pack/settle',
+    width: 1440,
+    run: async (page, lang) => {
+      const notes = page.getByRole('note');
+      const [opening, late] = [notes.filter({ hasText: pick(lang, 'Write it again', 'إعادة كتابتها') }), notes.filter({ hasText: pick(lang, 'The pack doesn’t say why it was late', 'لا تذكر الحزمة سبب التأخر') })];
+      await late.waitFor();
+      const between = async () => {
+        const [over, under] = [(await opening.boundingBox())!, (await late.boundingBox())!];
+        return Math.round(under.y - over.y - over.height);
+      };
+      await page.waitForTimeout(700);
+      const before = await between();
+      await opening.getByRole('button', { name: pick(lang, 'Keep the words', 'الإبقاء على الكلمات') }).press('Enter');
+      await opening.getByRole('button', { name: pick(lang, 'Keep the words', 'الإبقاء على الكلمات') }).waitFor({ state: 'detached' });
+      await page.waitForTimeout(700);
+      const after = await between();
+      return after > before + 12 ? `${after} pixels stand between them, and ${before} did while it was a card` : null;
+    },
+  },
   ...(['leave', 'change'] as const).map(
     (does): Check => ({
       name: `one panel after another: a fact that is ${does === 'leave' ? 'left out' : 'changed'} is the one on the screen, also where another was open before it`,
