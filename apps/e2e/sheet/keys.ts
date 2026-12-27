@@ -1534,6 +1534,29 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'panel: what is refused once it was closed is told by its name, takes the keyboard from nothing, and is sent again from there',
+    story: 'p3-stakeholders/asideLate',
+    width: 1440,
+    run: async (page, lang) => {
+      const aside = page.getByRole('dialog').getByRole('button', { name: pick(lang, 'Set it aside', 'استبعاد'), exact: true });
+      const panel = page.getByRole('dialog', { name: pick(lang, 'Set it aside', 'استبعاد') });
+      // Once in the message's panel, which opens the other, and once in that one.
+      await aside.click();
+      await panel.waitFor();
+      await aside.click();
+      await panel.getByRole('button', { name: pick(lang, 'Close', 'إغلاق'), exact: true }).click();
+      await panel.waitFor({ state: 'detached' });
+      await page.getByRole('main').getByRole('button').first().focus();
+      const on = (await focused(page)).name;
+      await listen(page);
+      const refused = await answered(page, pick(lang, 'It wasn’t saved.', 'لم يُحفظ.'));
+      if (refused) return refused;
+      if ((await focused(page)).name !== on) return `the keyboard went from "${on}" to "${(await focused(page)).name}"`;
+      await page.getByRole('button', { name: pick(lang, 'Try again', 'إعادة المحاولة'), exact: true }).click();
+      return answered(page, pick(lang, 'It’s saved now.', 'حُفظ الآن.'));
+    },
+  },
+  {
     name: 'contract: what one promise failed with goes once another one’s date is taken back',
     story: 'p4-contract/undating',
     width: 1440,
