@@ -50,6 +50,8 @@ const words = {
     /** The week from Sunday, as a column of days is headed: whole where it fits, then shorter. */
     week: { long: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], short: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], letter: ['S', 'M', 'T', 'W', 'T', 'F', 'S'] },
     notSaved: 'It wasn’t saved.',
+    /** Of what was asked for, where nothing was to be kept. */
+    notCome: { file: 'The file couldn’t be prepared.', link: 'The link couldn’t be made.' },
     tryAgain: 'Try again.',
     /** Of a change that was sent from a panel, once that is closed. */
     lost: { of: '{name}: {words}', changed: 'Someone changed this meanwhile, so your change wasn’t saved.', kept: 'It’s saved now.' },
@@ -114,6 +116,7 @@ const words = {
       letter: ['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'],
     },
     notSaved: 'لم يُحفظ.',
+    notCome: { file: 'تعذّر تجهيز الملف.', link: 'تعذّر إنشاء الرابط.' },
     tryAgain: 'يُرجى المحاولة مرة أخرى.',
     lost: { of: '{name}: {words}', changed: 'غيّر شخص آخر هذا في الأثناء، فلم يُحفظ تغييرك.', kept: 'حُفظ الآن.' },
     table: {

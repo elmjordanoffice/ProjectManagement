@@ -7,7 +7,7 @@ const plural = (p: Plural): Plural => p;
 export const documentsPageAr: typeof documentsPageEn = {
   line: {
     missing: plural({ one: 'يذكر العقد {file}، ولم يُضَف إلى هنا بعد.', two: 'يذكر العقد ملفين لم يُضافا إلى هنا بعد: {files}.', few: 'يذكر العقد {count} ملفات لم تُضَف إلى هنا بعد: {files}.', many: 'يذكر العقد {count} ملفًا لم تُضَف إلى هنا بعد: {files}.', other: 'يذكر العقد {count} ملف لم تُضَف إلى هنا بعد: {files}.' }),
-    unsigned: 'بعد توقيع {name}، ما زال المحفوظ هنا نسختنا فقط.',
+    unsigned: 'بعد توقيع {name}، لا توجد هنا إلا النسخة غير الموقَّعة.',
     here: 'كل ملف يطلبه سجلٌّ موجود هنا.',
     arrived: 'يقرأ النائب {file} الآن، وما يجده فيه ينتظر مراجعتك.',
     arrivedKept: 'حُفظ {file} هنا.',
@@ -146,7 +146,7 @@ export const documentsPageAr: typeof documentsPageEn = {
     earlier: 'نسخ سابقة',
     none: 'لا نسخ بعد. تبقى كل نسخة هنا 7 أيام.',
     go: 'إعداده',
-    ready: plural({ one: 'ملف واحد، حتى {until}', two: 'ملفان، حتى {until}', few: '{count} ملفات، حتى {until}', many: '{count} ملفًا، حتى {until}', other: '{count} ملف، حتى {until}' }),
+    ready: plural({ one: 'ملف واحد، محفوظ حتى {until}', two: 'ملفان، محفوظان حتى {until}', few: '{count} ملفات، محفوظة حتى {until}', many: '{count} ملفًا، محفوظة حتى {until}', other: '{count} ملف، محفوظة حتى {until}' }),
     download: 'تنزيل',
     downloads: 'تنزيل نسخة {date}',
     states: { queued: 'قيد الإعداد', ready: 'جاهز', failed: 'تعذّر إعداده', expired: 'لم يعد هنا' },

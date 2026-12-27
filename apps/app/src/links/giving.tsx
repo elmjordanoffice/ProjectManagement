@@ -56,8 +56,8 @@ export function People({ of, client }: { of: readonly { name: string; party: str
   );
 }
 
-/** "Opened 2 times, the last on 10 March." */
-export function opened(locale: Locale, date: (day: string) => string, link: { opens: number; lastOpenedOn: string | null }): string {
+/** "Opened 2 times, the last on 10 March." A link that no longer opens is not said to be waiting for its first reader. */
+export function opened(locale: Locale, date: (day: string) => string, link: { opens: number; lastOpenedOn: string | null; state: string }): string {
   const w = reportPaperWords(locale).links;
-  return `${link.opens && link.lastOpenedOn ? pluralise(locale, w.opened, link.opens, { date: date(link.lastOpenedOn) }) : w.notOpened}.`;
+  return `${link.opens && link.lastOpenedOn ? pluralise(locale, w.opened, link.opens, { date: date(link.lastOpenedOn) }) : link.state === 'live' ? w.notOpened : w.neverOpened}.`;
 }

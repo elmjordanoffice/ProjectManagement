@@ -56,6 +56,8 @@ export default {
   slow: page(several, { 'archive.dismissCheck': onceAsked(() => ({})) }),
   signed: page(summary(six.lines.map((l) => (l.check === 'acceptance_missing' ? line(l.check, 'in_place') : l)))),
   kept: page({ ...kept, packLinks: [] }),
+  /** Nothing is open any more, and a reason stands in the place of one signed copy. */
+  reasons: page({ ...summary(replaced(line('signed_copy_missing', 'answered', [['outgoing', 'o1', 'CR-2']], long))), packLinks: [] }),
   /** What ends with it is said before it is archived: the guests' access, the invitations nobody has answered, and the taking away of what was said in the conversation. */
   archiving: page({ ...kept, packLinks: [], invitations: 2, talked: true }, {}, [/^Archive the project$|^أرشفة المشروع$/]),
   /** The co-manager looks through it, and the project manager archives it. */

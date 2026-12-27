@@ -46,9 +46,9 @@ export type ExportBlock =
   | { type: 'signatures'; parties: { heading: string; lines: string[] }[] }
   /**
    * A visual drawn by packages/charts as SVG, the same drawing the app shows (docs/design-system.md
-   * section 14.6), with its text equivalent as alternative text. Word embeds the SVG with a PNG
-   * fallback made from it (`withPngs`), scaled to the page's width; a visual without one is left out
-   * of the Word file.
+   * section 14.6), with its text equivalent as alternative text. Word embeds the SVG with a PNG made
+   * from it (`withPngs`), or the PNG alone (`officeSvg`), scaled to the page's width; a visual without
+   * a PNG is left out of the Word file.
    */
   | { type: 'visual'; svg: string; alt: string; width: number; height: number; png?: Uint8Array }
   /**
@@ -232,19 +232,27 @@ function docxSignatures(block: Extract<ExportBlock, { type: 'signatures' }>, bas
 const IMAGE_WIDTH_UPRIGHT = 600;
 const IMAGE_WIDTH_ACROSS = 880;
 
-/** A visual as SVG with its PNG fallback, scaled down to the page's width when wider, with its text equivalent as alternative text. */
+/**
+ * The SVG an Office file carries of a drawing, beside its PNG. Whatever opens the file sets the SVG's letters by itself, and
+ * not every program joins Arabic ones and runs them from the right (LibreOffice doesn't). So a drawing with Arabic in it goes
+ * in as its PNG alone, which our own browser drew, finely enough to print.
+ */
+export const officeSvg = (svg: string): string | null => (ARABIC_LETTER.test(svg) ? null : svg);
+
+/** A visual's picture, scaled down to the page's width when wider, with its text equivalent as alternative text. */
 function docxImage(block: Extract<ExportBlock, { type: 'visual' }> & { png: Uint8Array }, room: number) {
   const scale = Math.min(1, room / block.width);
+  const svg = officeSvg(block.svg);
+  const placed = {
+    transformation: { width: Math.round(block.width * scale), height: Math.round(block.height * scale) },
+    altText: { name: block.alt.slice(0, 120), description: block.alt, title: block.alt.slice(0, 120) },
+  };
   return new Paragraph({
     spacing: { after: 160 },
     children: [
-      new ImageRun({
-        type: 'svg',
-        data: Buffer.from(block.svg, 'utf8'),
-        fallback: { type: 'png', data: block.png },
-        transformation: { width: Math.round(block.width * scale), height: Math.round(block.height * scale) },
-        altText: { name: block.alt.slice(0, 120), description: block.alt, title: block.alt.slice(0, 120) },
-      }),
+      svg === null
+        ? new ImageRun({ type: 'png', data: block.png, ...placed })
+        : new ImageRun({ type: 'svg', data: Buffer.from(svg, 'utf8'), fallback: { type: 'png', data: block.png }, ...placed }),
     ],
   });
 }
@@ -672,7 +680,8 @@ export class PdfRenderer {
   }
 
   /**
-   * A PNG of an SVG drawing at twice the size it is placed at, for Word's fallback (docs/design-system.md section 14.6).
+   * A PNG of an SVG drawing for Word and PowerPoint (docs/design-system.md section 14.6): twice the size it is placed at beside
+   * its SVG, and three times where it stands alone, which prints at 288 dots to the inch.
    * One is drawn at a time: on a busy machine Chromium refuses pictures that are asked of it side by side.
    */
   png(svg: string, width: number, height: number): Promise<Buffer> {
@@ -683,7 +692,7 @@ export class PdfRenderer {
 
   private async draw(svg: string, width: number, height: number): Promise<Buffer> {
     const browser = await this.connected();
-    const context = await browser.newContext({ javaScriptEnabled: false, offline: true, deviceScaleFactor: 2, viewport: { width: Math.ceil(width), height: Math.ceil(height) } });
+    const context = await browser.newContext({ javaScriptEnabled: false, offline: true, deviceScaleFactor: officeSvg(svg) === null ? 3 : 2, viewport: { width: Math.ceil(width), height: Math.ceil(height) } });
     try {
       const page = await context.newPage();
       await page.route('**/*', (route) => route.abort());
@@ -703,7 +712,7 @@ export class PdfRenderer {
   }
 }
 
-/** Fills each visual's PNG fallback, so Word embeds it beside its SVG. */
+/** Fills in each visual's PNG, which Word embeds. */
 export async function withPngs(doc: ExportDoc, pdf: PdfRenderer): Promise<ExportDoc> {
   const sections = await Promise.all(
     doc.sections.map(async (section) => ({

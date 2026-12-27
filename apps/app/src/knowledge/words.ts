@@ -4,7 +4,7 @@
  * kind. Nothing here decides what fits or what is due.
  */
 import { currencyDigits, type CostOrSaving, type FitReason } from '@almodeer/domain';
-import { approachName, costOrSavingAmount, fitReasonLine, isolate, type Locale } from '@almodeer/i18n';
+import { approachName, costOrSavingAmount, fitReasonLine, isolate, lessonSum, type Locale } from '@almodeer/i18n';
 
 /** Each reason a lesson fits, as a sentence. */
 export function whyLines(locale: Locale, why: readonly FitReason[]): string[] {
@@ -15,8 +15,8 @@ export function whyLines(locale: Locale, why: readonly FitReason[]): string[] {
  * A lesson's cost or saving as two lines: the amount, then how it was worked out, which is a person's
  * own words, often in the other language, so it stands on a line of its own in its own direction.
  */
-export function costLines(locale: Locale, cost: CostOrSaving | null | undefined): { amount: string; how: string | null } | null {
-  return cost ? { amount: costOrSavingAmount(locale, cost, currencyDigits(cost.currency)), how: cost.how?.trim() || null } : null;
+export function costLines(locale: Locale, cost: CostOrSaving | null | undefined): { kind: CostOrSaving['kind']; amount: string; /** The amount alone, under a word that says which it is. */ sum: string; how: string | null } | null {
+  return cost ? { kind: cost.kind, amount: costOrSavingAmount(locale, cost, currencyDigits(cost.currency)), sum: lessonSum(locale, cost, currencyDigits(cost.currency)), how: cost.how?.trim() || null } : null;
 }
 
 /** Tags typed as one line, separated by commas in either language, as the server keeps them. */

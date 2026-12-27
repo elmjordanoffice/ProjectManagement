@@ -19,7 +19,7 @@ import { usePeople, useProject } from '../../screens/hooks';
 import { PAGE_HREF } from '../../shell/nav';
 import { useShut } from '../../state/goOn';
 import { InProject, useSession } from '../../state/session';
-import { ArrowsOutSimpleIcon, DownloadSimpleIcon, PencilSimpleIcon } from '../../ui/icons';
+import { ArrowsOutSimpleIcon, CheckCircleIcon, DownloadSimpleIcon, PencilSimpleIcon } from '../../ui/icons';
 import { untilHere, type Asked } from '../../ui/untilHere';
 import { isWeb } from '../../ui/web';
 import { About, formatOf, type Changing } from './About';
@@ -115,7 +115,7 @@ function Kept({ f, today, elsewhere, back }: { f: ArchiveFile; today: string; el
           ? [
               { words: w.menu.rename, icon: PencilSimpleIcon, onPress: () => setOpen('details') },
               // What another version replaced stays replaced.
-              ...(f.lifecycle === 'replaced' ? [] : [{ words: w.menu.state, onPress: () => setOpen('state') }]),
+              ...(f.lifecycle === 'replaced' ? [] : [{ words: w.menu.state, icon: CheckCircleIcon, onPress: () => setOpen('state') }]),
             ]
           : [],
       ]}

@@ -545,9 +545,9 @@ function Register({ many = false }: { many?: boolean }) {
         {say('If it takes seven weeks again, the environment lands on 13 June, not 30 May. Go-live doesn’t move.', 'إذا استغرق سبعة أسابيع مجددًا، تجهز البيئة في 13 يونيو بدلًا من 30 مايو، ولا يتغيّر موعد التشغيل.')}
       </Words>
       <View style={{ marginTop: 28 }}>
-        <Heading size="name">{say('Where it stands today', 'وضعه اليوم')}</Heading>
+        <Heading size="name">{say('Where it stands today', 'الوضع اليوم')}</Heading>
         <View style={{ height: 12 }} />
-        <Answers label={say('Where it stands today', 'وضعه اليوم')} answers={[{ id: 'still', words: say('Still likely', 'ما زال مرجّحًا') }, { id: 'happened', words: say('Happened', 'وقع') }, { id: 'closed', words: say('Closed', 'أُغلق') }]} chosen={null} onAnswer={nothing} />
+        <Answers label={say('Where it stands today', 'الوضع اليوم')} answers={[{ id: 'still', words: say('Still likely', 'ما زال مرجّحًا') }, { id: 'happened', words: say('Happened', 'وقع') }, { id: 'closed', words: say('Closed', 'أُغلق') }]} chosen={null} onAnswer={nothing} />
       </View>
     </OpenList>
   );

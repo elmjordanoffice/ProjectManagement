@@ -23,6 +23,8 @@ export const portfolioPageEn = {
   newProject: 'New project',
   export: 'Export',
   empty: { says: 'Every project of the organisation shows here, with how it stands and when it is likely to finish.', noCreate: 'It shows here once someone starts it.' },
+  /** Before the space that someone signed up with is a company's: invitations and reports carry their own name until it is named. */
+  unnamed: { name: 'Your company’s name', says: 'Until your company has its name here, invitations and reports carry your own.', give: 'Name the company' },
   /** The projects that need attention. */
   needs: {
     days: plural({ one: 'day late at the pace so far', other: 'days late at the pace so far' }),

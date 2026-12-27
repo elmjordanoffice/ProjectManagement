@@ -524,13 +524,13 @@ function email(brief: string, lang: Lang) {
   const b = lookup(brief);
   const words: Record<Lang, { subject: string; body: string }> = {
     en: {
-      subject: 'Qamar patient portal: introductions and our kickoff',
+      subject: 'Qamar patient portal: introductions and our kick-off',
       body: [
         'Dear Salma,',
         '',
         'I am Layla Haddad, and I will manage the patient portal project for Sarab Systems. Yousef Karim leads the technical work, and Hana Aziz will send you our progress reports.',
         '',
-        'We would like to hold the kickoff meeting soon. Could you suggest two or three times that suit you and your team?',
+        'We would like to hold the kick-off meeting soon. Could you suggest two or three times that suit you and your team?',
         '',
         'Before then, a few points only your side can settle:',
         '1. Clause 4.3 and Annex B give different dates for the testing release. Which date has Qamar Health agreed to?',

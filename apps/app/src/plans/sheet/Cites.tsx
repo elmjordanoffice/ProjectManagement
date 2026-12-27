@@ -23,7 +23,7 @@ export interface Cite {
   source: Source | null;
 }
 
-/** Each clause once, in the order the line's sources name them. */
+/** Each clause once, in the contract's own order. */
 export function useCites(): (refs: readonly PlanRef[]) => Cite[] {
   const { locale } = useLook();
   const clausesOf = useContext(Clauses);
@@ -39,7 +39,7 @@ export function useCites(): (refs: readonly PlanRef[]) => Cite[] {
       const label = said && clausePlace(locale, said.clause, said.title);
       if (said && label && !by.has(label)) by.set(label, { label, short: said.clause, source: null });
     }
-    return [...by.values()];
+    return [...by.values()].sort((a, b) => a.short.localeCompare(b.short, 'en', { numeric: true }));
   };
 }
 

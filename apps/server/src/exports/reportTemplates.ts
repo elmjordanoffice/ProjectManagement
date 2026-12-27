@@ -9,7 +9,7 @@
  */
 import { fillPlainText, fillTemplate, imageInfo, readTemplate, type FieldPlace, type FillText, type FillValue, type TemplateInfo } from '@almodeer/documents';
 import { interpolate, messages, type Locale } from '@almodeer/i18n';
-import { directionOf, type PdfRenderer } from './render';
+import { directionOf, officeSvg, type PdfRenderer } from './render';
 import { assertAudience, brandingOf, type ReportBlock, type ReportDocument, type ReportVersion } from './report';
 import { CHART_FIELD, drawReportChart } from './reportCharts';
 import { audienceMayCarry, fieldKind, splitField, type TextField } from './reportFields';
@@ -154,7 +154,7 @@ export async function templateValues(info: TemplateInfo, report: ReportDocument,
     switch (block.type) {
       case 'chart': {
         const drawn = drawReportChart(block.chart, field.room, v.language);
-        values[field.name] = { kind: 'image', png: new Uint8Array(await pdf.png(drawn.svg, drawn.width, drawn.height)), svg: drawn.svg, width: drawn.width, height: drawn.height, alt: block.chart.alt };
+        values[field.name] = { kind: 'image', png: new Uint8Array(await pdf.png(drawn.svg, drawn.width, drawn.height)), svg: officeSvg(drawn.svg), width: drawn.width, height: drawn.height, alt: block.chart.alt };
         break;
       }
       case 'list':

@@ -118,10 +118,11 @@ function Groups({ groups, log, space, w }: { groups: Group[]; log: DecisionLog; 
 }
 
 function Decided({ group, log, space, w }: { group: Group; log: DecisionLog; space: DecisionsSpace; w: DecisionPageWords }) {
-  const { locale } = useLook();
+  const { layout, locale } = useLook();
+  const phone = layout === 'phone';
   const dated = group.decisions.filter((d) => dayOf(d) !== null);
   const rest = group.decisions.filter((d) => dayOf(d) === null);
-  const row = (d: DecisionItem) => ({ name: questionOf(locale, d), note: noteOf(d, log, w, locale), end: <EndOf d={d} log={log} w={w} />, open: { href: decisionHref(space, d) as string }, caret: true });
+  const row = (d: DecisionItem) => ({ name: questionOf(locale, d), whole: true, note: noteOf(d, log, w, locale), end: d.status === 'open' && (d.late || !phone) ? <EndOf d={d} log={log} w={w} /> : null, open: { href: decisionHref(space, d) as string }, caret: true });
   return (
     <View>
       <Heading size="title">{w.groups[group.id]}</Heading>
@@ -162,8 +163,9 @@ function noteOf(d: DecisionItem, log: DecisionLog, w: DecisionPageWords, locale:
 /** Who holds it, or that its date has passed. */
 function EndOf({ d, log, w }: { d: DecisionItem; log: DecisionLog; w: DecisionPageWords }) {
   const { me } = useSession();
-  if (d.status !== 'open') return null;
-  const name = d.askedOf ? d.askedOf.name : log.canDecide ? (me?.user.name ?? null) : null;
+  const { layout } = useLook();
+  // On a phone the line under the question says who, and the question has their room.
+  const name = layout === 'phone' ? null : d.askedOf ? d.askedOf.name : log.canDecide ? (me?.user.name ?? null) : null;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
       {d.late ? (
