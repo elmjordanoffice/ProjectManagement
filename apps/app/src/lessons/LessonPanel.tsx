@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { DEFAULT_LESSON_SCOPE, type CostKind, type LessonScope } from '@almodeer/domain';
-import type { LessonPageWords } from '@almodeer/i18n';
+import { interpolate, type LessonPageWords } from '@almodeer/i18n';
 import { SaidOf, useSaidOf } from '../conversation/SaidOf';
 import { Brought } from '../drafts/Brought';
 import { Act, Acts, Answers, AwaitedPanel, Facts, Field, Go, NotSaved, Panel, Second, useLook, useTell, Words } from '../kit';
@@ -58,9 +58,9 @@ function Told({ e }: { e: Entry }) {
     <View style={{ gap: 18 }}>
       {(['whatHappened', 'learned', 'nextTime'] as const).map((k) => (written(e, k) ? <Said key={k} label={f[k]}>{written(e, k)}</Said> : null))}
       {cost ? (
-        <Said label={m.knowledge.costOrSaving.label}>
+        <Said label={m.knowledge.costOrSaving.over[cost.kind]}>
           <Words weight="600" figures>
-            {cost.amount}
+            {cost.sum}
           </Words>
           {cost.how ? <Words record="whole">{cost.how}</Words> : null}
         </Said>
@@ -89,7 +89,7 @@ function Opened({ id, read, w, acts, onClose, onAsk }: Omit<Parameters<typeof Op
       onClose={onClose}
       title={e.title}
       named
-      sub={draft ? w.toConfirm : (e.label ?? undefined)}
+      sub={draft ? w.toConfirm : e.label ? interpolate(w.labelled, { label: e.label }) : undefined}
       foot={
         read.edits ? (
           draft ? (
