@@ -88,7 +88,7 @@ export const documentsPageEn = {
   what: {
     contract: 'Contract', rfp: 'Request for proposal', proposal: 'Proposal', annex: 'Annex', minutes: 'Minutes', message: 'Message', answer: 'Answer', document: 'Document',
     payment_request: 'Payment request', change_request: 'Change request', report: 'Report', word_request: 'Request for word', closure_pack: 'Closure pack', plan: 'Plan',
-    deliverable: 'Deliverable', correspondence: 'Letter', approval: 'Approval', signed_copy: 'Signed copy', drawing: 'Drawing', photo: 'Photo', other: 'Other file', task_file: 'Task file', conversation_file: 'Conversation file',
+    deliverable: 'Deliverable', correspondence: 'Correspondence', approval: 'Approval', signed_copy: 'Signed copy', drawing: 'Drawing', photo: 'Photo', other: 'Other file', task_file: 'Task file', conversation_file: 'Conversation file',
   },
   /** One word for one state, on every paper: a list, a filter and a file's own page say the same. Reports and packs are given, as their own buttons say; letters and requests are sent. */
   state: { received: 'Received', draft: 'Draft', approved: 'Approved', sent: 'Sent', given: 'Given', signed: 'Signed', replaced: 'Replaced', on_task: 'On a task', in_conversation: 'In the conversation', cancelled: 'Cancelled', toSend: 'Approved, not sent yet', toGive: 'Approved, not given yet' },

@@ -47,6 +47,15 @@ const past = [
 ];
 const restore = { guests: [{ userId: 'u1', name: 'Salma Rahman', party: 'Qamar Health Cluster' }], namesManager: false, managers: [] };
 
+const COPIES = {
+  allowed: true,
+  exports: [
+    { id: 'x3', language: 'ar', state: 'queued', items: null, tooLarge: false, madeOn: null, until: null, download: null },
+    { id: 'x2', language: 'en', state: 'ready', items: 19, tooLarge: false, madeOn: '2027-03-10', until: '2027-03-17', download: '#' },
+    { id: 'x1', language: 'both', state: 'expired', items: 18, tooLarge: false, madeOn: '2027-02-20', until: '2027-02-27', download: null },
+  ],
+};
+
 export default {
   /** One thing is open, and a link of the pack still opens. */
   one: page({}),
@@ -62,6 +71,8 @@ export default {
   archiving: page({ ...kept, packLinks: [], invitations: 2, talked: true }, {}, [/^Archive the project$|^أرشفة المشروع$/]),
   /** The co-manager looks through it, and the project manager archives it. */
   coManager: page({ ...kept, canArchive: false, packs }, { 'archive.items': { ...(project['archive.items'] as object), isProjectManager: false } }),
+  /** One copy of every file is ready, one is being prepared and one has gone. */
+  copyReady: page({ ...kept, packLinks: [] }, { 'archive.exports': COPIES }, [/^Download every file$|^تنزيل كل الملفات$/]),
   /** Long before the project closes. */
   early: page({ ...several, stage: 'executing', canArchive: false, packLinks: [] }),
   earlyKept: page({ ...kept, stage: 'executing', canArchive: false, packLinks: [] }),

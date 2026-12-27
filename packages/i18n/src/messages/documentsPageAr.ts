@@ -83,7 +83,7 @@ export const documentsPageAr: typeof documentsPageEn = {
   what: {
     contract: 'عقد', rfp: 'طلب عروض', proposal: 'عرض', annex: 'ملحق', minutes: 'محضر', message: 'رسالة', answer: 'إجابة', document: 'مستند',
     payment_request: 'طلب دفعة', change_request: 'طلب تغيير', report: 'تقرير', word_request: 'طلب إفادة', closure_pack: 'حزمة الإغلاق', plan: 'خطة',
-    deliverable: 'مُخرَج', correspondence: 'خطاب', approval: 'موافقة', signed_copy: 'نسخة موقَّعة', drawing: 'مخطط', photo: 'صورة', other: 'ملف آخر', task_file: 'ملف مهمة', conversation_file: 'ملف محادثة',
+    deliverable: 'مُخرَج', correspondence: 'مراسلات', approval: 'موافقة', signed_copy: 'نسخة موقَّعة', drawing: 'مخطط', photo: 'صورة', other: 'ملف آخر', task_file: 'ملف مهمة', conversation_file: 'ملف محادثة',
   },
   state: { received: 'مستلَم', draft: 'مسودة', approved: 'معتمد', sent: 'مرسَل', given: 'مسلَّم', signed: 'موقَّع', replaced: 'مستبدَل', on_task: 'في مهمة', in_conversation: 'في المحادثة', cancelled: 'ملغى', toSend: 'معتمد، ولم يُرسل بعد', toGive: 'معتمد، ولم يُسلَّم بعد' },
   on: { received: 'مستلَم في {date}', draft: 'مسودة {date}', approved: 'معتمد في {date}', sent: 'مرسَل في {date}', given: 'مسلَّم في {date}', signed: 'موقَّع في {date}', replaced: 'مستبدَل في {date}', in_conversation: 'في المحادثة، {date}', cancelled: 'ملغى في {date}' },
