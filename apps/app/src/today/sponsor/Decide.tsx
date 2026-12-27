@@ -222,11 +222,9 @@ function Deciding({ matter, managerName, onSent }: { matter: DecideMatter; manag
         <View ref={opened} style={{ gap: 14 }}>
           <Brought of={form} sends />
           <Field label={guides ? say.guidance : say.reason} value={reason} onChange={(typed) => form.set({ why: typed.replace(ONE_LINE, ' ').slice(0, MAX) })} onSubmit={send} error={oneLine ? (guides ? say.notYet.guidance : say.notYet.reason) : null} />
-          <Acts>
-            <Go onPress={send} waiting={busy && pressed !== LEFT} wide={layout === 'phone'} landing={matter.key} notYet={reason.trim() ? undefined : guides ? say.notYet.guidance : say.notYet.reason} said={say.about(say.send(managerName), ask.question)}>
-              {say.send(managerName)}
-            </Go>
-          </Acts>
+          <Go onPress={send} waiting={busy && pressed !== LEFT} wide={layout === 'phone'} landing={matter.key} notYet={reason.trim() ? undefined : guides ? say.notYet.guidance : say.notYet.reason} said={say.about(say.send(managerName), ask.question)}>
+            {say.send(managerName)}
+          </Go>
         </View>
       </Unfolds>
       {error && !oneLine ? <NotSaved error={error} /> : null}

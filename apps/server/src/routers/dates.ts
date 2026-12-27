@@ -173,7 +173,7 @@ export const datesRouter = router({
       const requests = (
         await tx.execute<{ id: string; trigger_fact_key: string; sequence: number; status: string; acceptance_id: string | null }>(
           sql`select id, trigger_fact_key, sequence, status, acceptance_id from outgoing
-              where project_id = ${input.projectId} and kind = 'payment_request' and status <> 'cancelled' order by sequence`,
+              where project_id = ${input.projectId} and kind = 'payment_request' order by sequence`,
         )
       ).rows;
       const setup = (await tx.execute<{ id: string }>(sql`select id from contract_setup where project_id = ${input.projectId}`)).rows[0];
@@ -196,7 +196,8 @@ export const datesRouter = router({
             return read ? [[u.fact.id, read] as const] : [];
           }),
         ) as Record<string, Occurrence>,
-        // The payment terms that are a share or an amount, with their triggers, and the payment requests already composed for them.
+        // The payment terms that are a share or an amount, with their triggers, and every payment request composed
+        // for them: where none stands, the one that was cancelled is what became of the share.
         instalments: due.facts
           .filter((f) => f.kind === 'payment_term' && !isPaymentPeriod(f))
           .map((f) => ({

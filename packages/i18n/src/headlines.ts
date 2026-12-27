@@ -384,6 +384,8 @@ export const headlines = {
     clear: fixed(['No risk needs', 'you now'], ['لا خطر بحاجة', 'إليك الآن']),
     /** Nothing recorded. */
     none: fixed(['No risks', 'recorded yet'], ['لم يُسجَّل', 'أي خطر بعد']),
+    /** The same of a project that is archived: nothing is to come. */
+    noneEver: fixed(['No risks', 'were recorded'], ['لم يُسجَّل', 'أي خطر']),
   },
   contract: {
     facts,

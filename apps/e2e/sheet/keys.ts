@@ -1238,6 +1238,27 @@ const checks: Check[] = [
       return now === pick(lang, 'Undone.', 'تم التراجع.') ? null : `the keyboard is on "${now}" after Undo`;
     },
   },
+  {
+    name: 'a card beside a paper that is answered leaves no room behind: what stands under it follows what is there now',
+    story: 'p4-pack/settle',
+    width: 1440,
+    run: async (page, lang) => {
+      const notes = page.getByRole('note');
+      const [opening, late] = [notes.filter({ hasText: pick(lang, 'Write it again', 'إعادة كتابتها') }), notes.filter({ hasText: pick(lang, 'The pack doesn’t say why it was late', 'لا تذكر الحزمة سبب التأخر') })];
+      await late.waitFor();
+      const between = async () => {
+        const [over, under] = [(await opening.boundingBox())!, (await late.boundingBox())!];
+        return Math.round(under.y - over.y - over.height);
+      };
+      await page.waitForTimeout(700);
+      const before = await between();
+      await opening.getByRole('button', { name: pick(lang, 'Keep the words', 'الإبقاء على الكلمات') }).press('Enter');
+      await opening.getByRole('button', { name: pick(lang, 'Keep the words', 'الإبقاء على الكلمات') }).waitFor({ state: 'detached' });
+      await page.waitForTimeout(700);
+      const after = await between();
+      return after > before + 12 ? `${after} pixels stand between them, and ${before} did while it was a card` : null;
+    },
+  },
   ...(['leave', 'change'] as const).map(
     (does): Check => ({
       name: `one panel after another: a fact that is ${does === 'leave' ? 'left out' : 'changed'} is the one on the screen, also where another was open before it`,
@@ -1784,6 +1805,28 @@ const checks: Check[] = [
       if ((await line.inputValue()) || (await help.count())) return 'cleared, it still holds something';
       await panel.getByRole('button', { name: pick(lang, 'Undo', 'تراجع') }).click();
       return (await both()) === 'The branch hours | Drawing the opening hours' ? null : `had back, it holds "${await both()}"`;
+    },
+  },
+  {
+    name: 'before the first project, on a phone: the page leads to the company’s name, and Knowledge is in the menu and in search',
+    story: 'first-days/projects',
+    width: 390,
+    run: async (page, lang) => {
+      const name = page.getByRole('link', { name: pick(lang, 'Name the company', 'تسمية الشركة') });
+      const to = await name.getAttribute('href');
+      if (to !== '/organisation/settings') return `the company is named at ${to}`;
+      const knowledge = pick(lang, 'Knowledge', 'المعرفة');
+      await page.locator('[aria-haspopup=menu]').first().focus();
+      await page.keyboard.press('Enter');
+      await menuOnScreen(page);
+      if (!(await page.getByRole('menuitem', { name: knowledge, exact: true }).count())) return 'the menu doesn’t have Knowledge';
+      await page.keyboard.press('Escape');
+      await page.locator('[role=menu]').waitFor({ state: 'hidden' });
+      await page.locator('[aria-haspopup=dialog]').first().click();
+      await page.getByRole('combobox').fill(knowledge);
+      const found = page.getByRole('option', { name: knowledge }).first();
+      await found.waitFor();
+      return (await found.getAttribute('id'))?.endsWith('knowledge') ? null : `search finds “${await found.innerText()}” first`;
     },
   },
   {

@@ -11,7 +11,7 @@ export function packLine(locale: Locale, p: Pack): string {
     case 'approved':
       return packSentence(locale, { state: 'approved', approvedOn: p.approvedOn ?? p.answerBy });
     case 'sent':
-      return packSentence(locale, { state: 'sent', party: p.party, sentOn: p.sentOn ?? '', answerBy: p.answerBy });
+      return packSentence(locale, { state: 'sent', sentOn: p.sentOn ?? '', answerBy: p.answerBy });
     case 'accepted':
       return packSentence(locale, { state: 'accepted', on: p.outcomeOn ?? '', name: p.outcomeBy ?? '' });
     case 'signed':

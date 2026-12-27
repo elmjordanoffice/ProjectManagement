@@ -56,7 +56,7 @@ export const ASK_FIXTURES: Record<string, AskFixture> = {
     answer: {
       sentences: [
         {
-          text: 'تمنح المادة 6.2 قمر عشرة أيام عمل من كل تسليم لإعادة شهادة القبول الموقَّعة.',
+          text: 'يمنح البند 6.2 قمر عشرة أيام عمل من كل تسليم لإعادة شهادة القبول الموقَّعة.',
           sources: [{ phrase: 'return the signed acceptance certificate', quote: 'return the signed acceptance certificate within ten working days of each delivery' }],
         },
       ],
@@ -69,7 +69,7 @@ export const ASK_FIXTURES: Record<string, AskFixture> = {
     answer: {
       sentences: [
         {
-          text: 'تمنح المادة 4.1 من الاتفاقية Qamar عشرة أيام عمل لاعتماد بيئة الاستضافة.',
+          text: 'يمنح البند 4.1 من الاتفاقية Qamar عشرة أيام عمل لاعتماد بيئة الاستضافة.',
           sources: [{ phrase: 'The Customer shall approve the hosting environment', quote: 'approve the hosting environment within ten working days' }],
         },
         {

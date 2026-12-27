@@ -194,6 +194,20 @@ describe('templates', () => {
   });
 });
 
+describe('a project whose contract nobody has read', () => {
+  it('says so where Deputy will read it, and what to do instead where there is no Deputy', async () => {
+    h.setAi(DEPUTY_OFF);
+    const { projectId } = await h.api('layla').newProject.create.mutate(small('RBH'));
+    const contract = async () => {
+      const r = await h.api('layla').readiness.get.query({ projectId });
+      return r.visible ? r.lists[0]!.items.flatMap((i) => (['contractUnderstood', 'gapsRaised'].includes(i.key) ? [i.reason] : [])) : null;
+    };
+    expect(await contract()).toEqual(['contract_by_hand', 'contract_by_hand']);
+    h.setAi(deputyOn());
+    expect(await contract()).toEqual(['reading_not_done', 'reading_not_done']);
+  });
+});
+
 describe('the contract’s milestones', () => {
   it('offers only confirmed milestones with a date, adds them owed to the client with their clauses, and takes them back out with one undo', async () => {
     h.setAi(deputyOn());
@@ -229,7 +243,10 @@ describe('the contract’s milestones', () => {
     ]);
     expect((await h.api('layla').newProject.contractMilestones.query({ projectId: p })).offered.every((m) => m.added)).toBe(true);
     // Rollout complete's deadline is the contract date, so it is the key date.
-    expect((await h.api('layla').plan.get.query({ projectId: p })).keyDate).toMatchObject({ name: 'Rollout complete' });
+    const plan = await h.api('layla').plan.get.query({ projectId: p });
+    expect(plan.keyDate).toMatchObject({ name: 'Rollout complete' });
+    // Nothing leads to them yet, so each stands on the date the contract gives it.
+    expect(plan.tasks.map((t) => [t.name, t.start, t.finish])).toEqual(rows.rows.map((r) => [r.name, r.deadline, r.deadline]));
     // Adding them again while they are there is refused: the screen was out of date.
     expect((await refusal(h.api('layla').newProject.addContractMilestones.mutate({ projectId: p, factIds: [offer.offered[0]!.factId] }))).code).toBe('CONFLICT');
     await h.api('layla').transfer.undoImport.mutate({ projectId: p, tasks: added.tasks });

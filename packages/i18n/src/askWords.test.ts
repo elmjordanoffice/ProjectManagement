@@ -35,7 +35,7 @@ describe('Ask’s words', () => {
     expect(en.ask.notFound).toBe('Nothing in the records you can read supports an answer.');
     const [arabic, english] = [frameWords('ar').search.refused, frameWords('en').search.refused];
     expect(english.person).toEqual({ words: 'Almodeer doesn’t compare people', why: 'It can say what is late and what waits on it, for everyone alike.' });
-    expect(english.not_a_question).toEqual({ words: 'Ask answers questions about the records', why: 'Drafts are made where they are sent from.' });
+    expect(english.not_a_question).toEqual({ words: 'Deputy answers questions about the records', why: 'A draft is made on the page it is sent from.' });
     expect(arabic.person.words).toBe('لا يقارن التطبيق بين الأشخاص');
     expect(ar.ask.archived).toBe('مؤرشف');
   });

@@ -1,32 +1,29 @@
-import { ar, en, type Locale } from '@almodeer/i18n';
 import { useLook } from '../../kit';
 import { Cover, type CoverLine } from '../../kit/sheet';
 import { useSession } from '../../state/session';
-import type { ReportListRow } from '../data';
+import { useReport, type ReportListRow } from '../data';
+import { arranged, partName, sheetOfLaid } from '../paper/parts';
 import { forWhom, reportNamed, reportSpan } from './words';
 
-/** The parts that a report of each kind opens with, as its page heads them. */
-const PARTS = {
-  weekly_status: ['status', 'milestones', 'work', 'risks'],
-  monthly: ['status', 'milestones', 'budget', 'risks'],
-  steering_pack: ['status', 'milestones', 'decisions', 'budget'],
-  sponsor_summary: ['status', 'milestones', 'budget', 'decisions'],
-  client_progress: ['you_owe', 'we_owe', 'milestones', 'deliveries'],
-  milestone_closure: ['milestone', 'deliveries', 'final_payments'],
-} as const satisfies Record<ReportListRow['kind'], readonly (keyof typeof en.reports.blocks)[]>;
+/** How many of a report's parts its first page has room for. */
+const PARTS = 4;
 
-/** A report as its own first page: whose it is, its title, for whom, and the parts it holds. Its page has the words. */
+/**
+ * A report as its own first page: whose it is, its title, for whom, and the first parts that it holds. Which they are is read
+ * from the report itself, since two of a kind can hold different ones; until it is read, no part is named.
+ */
 export function ReportCover({ of, today, width }: { of: ReportListRow; today: string; width: number }) {
-  const { locale } = useLook();
+  const { locale, m } = useLook();
   const { project } = useSession();
-  const language: Locale = locale;
-  const { blocks } = (language === 'ar' ? ar : en).reports;
-  const { name } = reportNamed(language, of);
+  const { data } = useReport(of.id, locale);
+  const laid = data?.id === of.id ? data.laid[0] : undefined;
+  const parts = laid ? Object.values(arranged(sheetOfLaid(laid, null))).flat() : [];
+  const own: Record<string, string> = of.audience === 'client' ? {} : m.reports.ownSide;
   const lines: CoverLine[] = [
-    { as: 'title', text: name },
-    { as: 'note', text: reportSpan({ locale: language, today }, of.period) },
-    { as: 'note', text: forWhom(language, of) ?? '' },
-    ...PARTS[of.kind].flatMap((part): CoverLine[] => [{ as: 'lead', text: blocks[part] }]),
+    { as: 'title', text: reportNamed(locale, of).name },
+    { as: 'note', text: reportSpan({ locale, today }, of.period) },
+    { as: 'note', text: forWhom(locale, of) ?? '' },
+    ...parts.slice(0, PARTS).map(({ key }): CoverLine => ({ as: 'lead', text: own[key] ?? partName(m, key) })),
   ];
-  return <Cover width={width} of={{ language, head: project ? { from: project.name, kind: '' } : null, lines }} />;
+  return <Cover width={width} of={{ language: locale, head: project ? { from: project.name, kind: '' } : null, lines }} />;
 }

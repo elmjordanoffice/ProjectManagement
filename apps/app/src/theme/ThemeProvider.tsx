@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Platform, useColorScheme, useWindowDimensions } from 'react-native';
 import { getLocales } from 'expo-localization';
 import { direction, messages, type Locale, type Messages } from '@almodeer/i18n';
@@ -14,6 +14,7 @@ import {
   type TextStyle,
   type TextStyleName,
 } from '@almodeer/tokens';
+import { chosen, type Look } from '../lib/chosen';
 import { local } from '../lib/local';
 import { Direction } from './Direction';
 import { useAccessibilityPrefs, useCoarsePointer, useKeyboardModality, type AccessibilityPrefs } from './prefs';
@@ -37,8 +38,11 @@ export interface Theme {
   keyboard: boolean;
   /** Text metrics for a style in a script (defaults to the interface language). */
   text: (style: TextStyleName, script?: Locale) => TextStyle & { fontFamily?: string };
+  /** The person chooses it: it goes to their account, and with it to every device of theirs. */
   setLocale: (locale: Locale) => void;
   setAppearancePref: (pref: AppearancePref) => void;
+  /** Their account says so. */
+  follow: (account: Partial<Look>) => void;
 }
 
 const ThemeContext = createContext<Theme | null>(null);
@@ -90,6 +94,24 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     document.body.style.backgroundColor = colors(appearance).canvas;
   }, [locale, dir, appearance]);
 
+  const follow = useCallback(({ locale: spoken, appearance: look }: Partial<Look>) => {
+    if (spoken) {
+      local.set('locale', spoken);
+      setLocaleState(spoken);
+    }
+    if (look) {
+      local.set('appearance', look === 'system' ? null : look);
+      setAppearanceState(look);
+    }
+  }, []);
+  const choose = useCallback(
+    (look: Partial<Look>) => {
+      chosen.add(look);
+      follow(look);
+    },
+    [follow],
+  );
+
   const value = useMemo<Theme>(() => {
     const c = colors(appearance, prefs.moreContrast);
     return {
@@ -112,16 +134,11 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
         const base = reading ? phoneBody[script === 'ar' ? 'arabic' : 'latin'] : (script === 'ar' ? arabic : latin)[style];
         return { ...base, fontFamily: familyFor(script, base.fontWeight) };
       },
-      setLocale: (next) => {
-        local.set('locale', next);
-        setLocaleState(next);
-      },
-      setAppearancePref: (next) => {
-        local.set('appearance', next === 'system' ? null : next);
-        setAppearanceState(next);
-      },
+      setLocale: (next) => choose({ locale: next }),
+      setAppearancePref: (next) => choose({ appearance: next }),
+      follow,
     };
-  }, [locale, dir, appearance, appearancePref, width, height, coarse, prefs, keyboard]);
+  }, [locale, dir, appearance, appearancePref, width, height, coarse, prefs, keyboard, choose, follow]);
 
   return (
     <ThemeContext.Provider value={value}>

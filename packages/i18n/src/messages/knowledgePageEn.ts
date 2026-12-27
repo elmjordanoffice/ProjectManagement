@@ -112,7 +112,6 @@ export const knowledgePageEn = {
     retire: 'Retire it',
     retired: 'It has left the Library.',
     notFound: 'It isn’t in the Library any more',
-    fileFailed: 'The file couldn’t be downloaded.',
   },
   hand: { title: 'Hand it on', who: 'Who keeps it up to date from now on?', go: 'Hand it on', needs: 'Choose who keeps it', done: '{name} keeps it now' },
   leave: { title: 'Retire it', body: 'It leaves the Library for everyone, and nothing brings it back.', go: 'Retire it', keep: 'Keep it', done: '{name} has left the Library' },

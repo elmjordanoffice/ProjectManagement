@@ -137,7 +137,7 @@ export function TagsPanel({ f, tags, steps, onClose }: Of & { tags: { project: s
   const form = useWrittenOver('file', `${f.id} tags`, f.version, { tags: f.tags, tag: '' }, { tag: { label: w.tags, said: null }, tags: { label: w.tags, said: f.tags.length ? joinList(locale, f.tags.map((tag) => isolate(tag))) : null } });
   const waits = tagWaits(form.draft);
   return (
-    <ChangePanel f={f} title={w.tags} steps={steps} form={form} as={(all) => ({ is: 'tags', tags: tagsOf(all) })} needs={waits && m.archive.add.errors[waits]} go={w.saveTags} said={w.savedTags} onClose={onClose}>
+    <ChangePanel f={f} title={f.tags.length ? w.changeTags : w.addTag} steps={steps} form={form} as={(all) => ({ is: 'tags', tags: tagsOf(all) })} needs={waits && m.archive.add.errors[waits]} go={w.saveTags} said={w.savedTags} onClose={onClose}>
       <View>
         {/* The same tags in another order are no change. */}
         <TagsField form={{ of: form.draft, put: ({ tags: next, ...some }) => form.set({ ...some, ...(next ? { tags: alike(next, f.tags) ? f.tags : next } : {}) }) }} tags={tags} />

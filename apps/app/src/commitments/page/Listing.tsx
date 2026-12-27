@@ -74,11 +74,11 @@ export function Listing({ w, kept, show, onOpen, fromToday, onClear }: ListingPr
             <Stone state={c.state} />
           </View>
           <View style={{ flexShrink: 1 }}>
-            <Words as="note">
+            <Words as="note" balance>
               <Say of={[first]} />
             </Words>
             {under ? (
-              <Words as="note" tone="mute">
+              <Words as="note" tone="mute" balance>
                 {under}
               </Words>
             ) : null}
