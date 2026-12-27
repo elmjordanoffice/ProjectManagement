@@ -234,7 +234,7 @@ test('CV6: Hana adds what Sami said by phone, finds a message by a word, and rea
 test('what the conversation says of a record stands on the record’s own page for who reads both, and its words lead back to the message', async ({ browser }) => {
   const layla = await open(browser, 'layla', '/run/commitments?view=list');
   // The promise CV3 put into the plan names the day it was said, and shows the words it was made from to the managers.
-  await layla.getByRole('main').getByRole('listitem').filter({ hasText: 'Send the interface list' }).getByRole('button').first().click();
+  await layla.getByRole('main').getByRole('button', { name: 'Send the interface list', exact: true }).click();
   const made = layla.getByRole('dialog', { name: 'Send the interface list' });
   await made.getByRole('button', { name: 'In the conversation. From the team channel · 8 March' }).click();
   await expect(made).toContainText('The words it was made from');
@@ -275,7 +275,7 @@ test('Layla takes the words a commitment was made from off it, once she is asked
   const layla = await open(browser, 'layla', '/run/commitments?view=list');
   const made = layla.getByRole('dialog', { name: 'Send the interface list' });
   const read = async () => {
-    await layla.getByRole('main').getByRole('listitem').filter({ hasText: 'Send the interface list' }).getByRole('button').first().click();
+    await layla.getByRole('main').getByRole('button', { name: 'Send the interface list', exact: true }).click();
     await made.getByRole('button', { name: /^In the conversation/ }).click();
     await expect(made.getByRole('link', { name: 'From the team channel · 8 March 2027' })).toBeVisible();
   };

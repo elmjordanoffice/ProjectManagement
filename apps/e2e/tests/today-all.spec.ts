@@ -25,7 +25,7 @@ test.describe.configure({ mode: 'serial' });
 
 const PHONE = { width: 390, height: 844 };
 
-async function open(browser: Browser, who: keyof typeof USERS, path: string, opts: { phone?: boolean; locale?: 'en' | 'ar'; look?: 'light' | 'dark' } = {}): Promise<Page> {
+async function open(browser: Browser, who: keyof typeof USERS, path: string | null, opts: { phone?: boolean; locale?: 'en' | 'ar'; look?: 'light' | 'dark' } = {}): Promise<Page> {
   const ctx = await browser.newContext(opts.phone ? { viewport: PHONE, hasTouch: true } : { viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
   await presetLook(page, opts.locale ?? 'en', opts.look ?? 'light');
@@ -349,8 +349,7 @@ test('T1: on a project’s own Today what has no tile of its own stands in one p
 });
 
 test('T1: an accepted milestone nobody marked met is asked for on Today, is marked there, and Undo puts back what the Schedule held', async ({ browser }) => {
-  const page = await open(browser, 'layla', '/today/all');
-  await allReady(page);
+  const page = await open(browser, 'layla', null);
   const inPlan = async () => (await trpc<{ tasks: { id: string; name: string; status: string; percentComplete: number; recorded: { status: string; percent: number } | null }[] }>(page.request, 'plan.get', { projectId: DEMO.project }, 'query')).tasks.find((t) => t.name === DESIGN_ACCEPTED)!;
   const { id: taskId } = await inPlan();
   const { id, version } = await trpc<{ id: string; version: number }>(page.request, 'acceptance.deliver', { taskId, deliveredOn: '2027-03-08', reviewRuleId: null, payFactId: null }, 'mutation');
@@ -358,6 +357,8 @@ test('T1: an accepted milestone nobody marked met is asked for on Today, is mark
   // It counts as done already, and the Schedule still holds what was last recorded.
   expect(await inPlan()).toMatchObject({ status: 'done', recorded: { status: 'not_started', percent: 0 } });
 
+  await page.goto('/today/all');
+  await allReady(page);
   await projectButton(page, 'All my projects').click();
   await page.getByRole('menu', { name: 'Projects' }).getByRole('menuitemradio', { name: /^Qamar patient portal/ }).click();
   await expect(page).toHaveURL(/\/today$/);
