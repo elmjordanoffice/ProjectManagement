@@ -29,7 +29,7 @@ export const plansPageEn = {
       empty: 'Deputy read the contract and found none in it.',
       check: 'None of them is confirmed yet.',
       dates: 'Deputy isn’t set up here, so you confirm the contract’s own dates yourself.',
-      nothing: 'Deputy isn’t set up here to read them, and the contract has no date left to confirm by hand.',
+      byHand: 'Deputy isn’t set up here to read them, and the contract has no date left to confirm, so you write down what it says.',
     },
     writing: 'Deputy is writing {plan}. You can leave this page.',
     writingMany: plural({ one: 'Deputy is writing one plan. You can leave this page.', other: 'Deputy is writing {count} plans. You can leave this page.' }),
@@ -50,7 +50,7 @@ export const plansPageEn = {
     writeAlone: 'Start them from the contract',
     /** Beside the orange action, while some aren't written. */
     rest: plural({ one: 'Write the other one', other: 'Write the other {count}' }),
-    first: { contract: 'Add the contract', read: 'Have Deputy read the contract', failed: 'Have the contract read again', empty: 'Have the contract read again', check: 'Check what was read', dates: 'Go to the contract’s dates' },
+    first: { contract: 'Add the contract', read: 'Have Deputy read the contract', failed: 'Have the contract read again', empty: 'Have the contract read again', check: 'Check what was read', dates: 'Go to the contract’s dates', byHand: 'Go to the contract’s facts' },
   },
   /** Under a plan's name, what it waits for. */
   needs: {

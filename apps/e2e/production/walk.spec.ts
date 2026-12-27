@@ -405,7 +405,7 @@ for (const { name, managed } of [
       await date.getByRole('button', { name: 'Keep this date' }).click();
       await expect(date).toBeHidden();
       await page.keyboard.press('Escape');
-      await says(page, 'One date kept from the contract');
+      await says(page, 'One fact kept so far');
       await shot(page, '7-dates');
       await page.goto(`${origin}/plan/plans`);
       await page.getByRole('button', { name: 'Start them from the contract' }).click();

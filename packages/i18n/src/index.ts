@@ -93,6 +93,7 @@ export * from './questionWords';
 export * from './paperWords';
 export * from './contractPaperWords';
 export * from './documentsPageWords';
+export * from './byHandWords';
 export * from './factsPageWords';
 export * from './outgoingPageWords';
 export * from './plansPageWords';
