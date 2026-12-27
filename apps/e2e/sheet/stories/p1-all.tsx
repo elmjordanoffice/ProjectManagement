@@ -143,7 +143,8 @@ const handedOver = there['status.finishes'].map((one) => (one.projectId === WADI
 /** Nothing has been finished yet, so nothing is forecast. */
 const tooSoon = there['status.finishes'].map((one) => ({ ...one, status: 'on_track' as const, finish: { ...one.finish!, restToPlan: null, atPace: null } }));
 
-const LESSON_RISK: readonly Name[] = [['Make it a risk', 'تحويله إلى خطر']];
+/** The first one is something that worked, so what may happen here is asked of one of the others. */
+const LESSON_RISK: readonly Name[] = [/^(Two more|درسان آخران)/, ['Make it a risk', 'تحويله إلى خطر']];
 
 export default {
   day: manager(),

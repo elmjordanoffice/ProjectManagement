@@ -36,7 +36,7 @@ const [golive] = draft.sheet.milestones;
 
 /** Pack 2, made from pack 1 that came back for `reason`, which held `before`. */
 const madeFrom = (reason: string, before = draft.sheet.items): Answers => ({
-  'closurePack.get': ({ id }: { id: string }) => (id === 'c1' ? { ...draft, number: 2, preparedFrom: 1 } : { ...draft, sheet: { ...draft.sheet, items: before } }),
+  'closurePack.get': ({ id }: { id: string }) => (id === 'c1' ? { ...draft, number: 2, preparedFrom: 1, sheet: { ...draft.sheet, number: 2 } } : { ...draft, sheet: { ...draft.sheet, items: before } }),
   'closurePack.list': { ...pack.list, packs: [{ ...packed(2, 'draft'), id: 'c1' }, { ...packed(1, 'returned'), id: 'c0', reason }] },
 });
 
