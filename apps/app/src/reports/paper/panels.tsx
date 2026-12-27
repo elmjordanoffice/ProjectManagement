@@ -8,7 +8,7 @@ import { Brought } from '../../drafts/Brought';
 import { Act, Acts, Answers, Choices, DayField, Field, Go, Loading, NotLoaded, NotSaved, Panel, Row, Rows, Second, useLook, useTell, Words } from '../../kit';
 import { openFileLink } from '../../lib/files';
 import { asksForFile } from '../../lib/query';
-import { errorCode, useTRPC, useTRPCClient } from '../../lib/trpc';
+import { useTRPC, useTRPCClient } from '../../lib/trpc';
 import { useTaskSheet } from '../../plan/TaskSheet';
 import { useSaid } from '../../plan/said';
 import { useWrittenOver } from '../../registers/Stands';
@@ -315,7 +315,7 @@ export function DownloadPanel({ id, language: first, onClose, onTaken }: { id: s
                 {go.isPending ? w.preparing : w.go}
               </Go>
             </Acts>
-            {go.error ? <NotSaved error={go.error} why={errorCode(go.error) ? refused(go.error) : w.failed} /> : null}
+            {go.error ? <NotSaved asked="file" error={go.error} why={refused(go.error)} /> : null}
           </>
         ) : undefined
       }

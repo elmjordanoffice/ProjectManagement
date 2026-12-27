@@ -2101,7 +2101,6 @@ export const ar: Messages = {
       externalHint: 'يستبعد كل البنود الداخلية، ويُوسَم الملف بذلك.',
       download: 'تنزيل',
       preparing: 'جارٍ التحضير',
-      failed: 'تعذّر تحضير الملف. حاول مرة أخرى.',
       live: 'السجل الحي في {date}',
       internal: 'داخلي',
       managersOnly: 'داخلي: لمديري المشروع فقط',

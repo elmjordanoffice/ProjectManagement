@@ -729,6 +729,8 @@ export interface NotSavedProps {
   error?: unknown;
   /** When the server says why in words a person can use. */
   why?: string;
+  /** A file or a link was asked for. Nothing was to be kept, so it says that this didn't come, and never that it wasn't saved. */
+  asked?: 'file' | 'link';
 }
 /** `Nothing`: one line on what belongs here, and the one way to start. */
 export interface NothingProps {

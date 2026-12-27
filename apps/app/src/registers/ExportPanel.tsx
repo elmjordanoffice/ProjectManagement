@@ -60,7 +60,7 @@ export function ExportPanel({ open, onClose, title, holds, external = false, for
       title={title}
       foot={
         <>
-          {failed ? <NotSaved error={failed} why={e.failed} /> : null}
+          {failed ? <NotSaved asked="file" error={failed} /> : null}
           <Go wide waiting={busy} onPress={() => void download()}>
             {busy ? e.preparing : e.download}
           </Go>

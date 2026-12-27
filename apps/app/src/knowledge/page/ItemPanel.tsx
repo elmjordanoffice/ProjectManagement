@@ -258,7 +258,7 @@ function Open({ of, today, tags, onTag, onClose }: Omit<ItemPanelProps, 'id'> & 
                 {w.download}
               </Second>
             </Acts>
-            {steps.download.error ? <NotSaved error={steps.download.error} why={w.fileFailed} /> : null}
+            {steps.download.error ? <NotSaved asked="file" error={steps.download.error} /> : null}
           </View>
         ) : null}
         {item.tags.length ? (

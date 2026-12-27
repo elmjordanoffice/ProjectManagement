@@ -117,7 +117,7 @@ function Take({ go, pack, steps, made, onLink, onDownload }: GivenProps & { go: 
       </Acts>
       {made ? <Note>{files ? pluralise(locale, w.opens, files, { date: made.until }) : interpolate(w.opensNone, { date: made.until })}</Note> : null}
       {made && shown ? <ShownLink url={made.url} words={w.copyFailed} /> : null}
-      {steps.link.error ? <NotSaved error={steps.link.error} why={refused(steps.link.error)} /> : null}
+      {steps.link.error ? <NotSaved asked="link" error={steps.link.error} why={refused(steps.link.error)} /> : null}
     </View>
   );
 }

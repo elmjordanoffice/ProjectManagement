@@ -193,7 +193,6 @@ export const reportPaperEn = {
     client: 'A client’s file holds no notes and no sources.',
     go: 'Download',
     preparing: 'Preparing the file',
-    failed: 'The file couldn’t be made. Try again.',
   },
   talk: 'Comments on this report',
   cancel: { title: 'Cancel this report?', body: 'It stays in the project’s history as cancelled, and it can’t be brought back.', go: 'Cancel the report', keep: 'Keep it' },

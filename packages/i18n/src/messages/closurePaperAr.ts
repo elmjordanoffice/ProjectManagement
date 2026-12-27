@@ -93,7 +93,7 @@ export const closurePaperAr: typeof closurePaperEn = {
   },
   note: {
     yours: 'ما بجانب الورقة لمديري المشروع وحدهم، ولا يصل إلى {party}.',
-    from: { title: 'سبب إعادة الحزمة {k}', body: '«{what}»', plain: 'أُعدّت من الحزمة {k}.' },
+    from: { title: 'سبب إعادة الحزمة {k}', plain: 'أُعدّت من الحزمة {k}.' },
     deputy: 'كتبه النائب من السجلات.',
     deputyPart: 'كتبه النائب، والتعديل: {name}.',
     own: 'الكتابة: {name}.',
@@ -217,10 +217,10 @@ export const closurePaperAr: typeof closurePaperEn = {
     ready: 'متاح حتى {date}',
     old: { stale: 'تغيّرت الحزمة بعد إعداده.', itemChanged: 'تغيّر ملف بعد اعتماد الحزمة.', itemUnprintable: 'تعذّرت طباعة نسخة أحد الملفات.', tooLarge: 'تتجاوز الملفات 1 غيغابايت.', failed: 'تعذّر جمعها.', approvalStale: 'تغيّرت الحزمة بعد إعداده.' },
     made: 'ما أُعدّ من قبل',
-    failed: 'تعذّر إعداد الملف. يمكن المحاولة مجددًا.',
   },
   record: {
     title: 'ما الذي عاد على الورق؟',
+    first: 'توقيع أم إعادة؟',
     signed: 'توقيع',
     returned: 'إعادة',
     on: 'في أي يوم',
@@ -293,7 +293,7 @@ export const closurePaperAr: typeof closurePaperEn = {
     prepare: 'إعداد حزمة',
     prepareSaid: 'إعداد حزمة إلى {party}',
   },
-  notHere: 'قد لا تكون متاحة لك، أو قد يكون مشروعها مؤرشفًا. ويبقى رابط الحزمة يفتحها ما دام ساريًا.',
+  notHere: 'قد يكون مشروعها مؤرشفًا أيضًا. ويبقى رابط الحزمة يفتحها ما دام ساريًا.',
   language: 'لغة الحزمة',
   languages: { en: 'English', ar: 'العربية' },
 };
