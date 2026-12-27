@@ -191,11 +191,6 @@ export const en = {
     due: 'Due {date}',
     /** On a client's or vendor's page: the date first agreed in our plan, not the contract's. "Due" there is the contract's alone, and "planned" is the plan's present date everywhere. */
     dueAgreed: '{date}, as first agreed',
-    planned: 'planned {date}',
-    plannedOnly: 'Planned {date}',
-    /** Not done, and the day it was planned for has passed. */
-    wasPlanned: 'was planned for {date}',
-    wasPlannedOnly: 'Was planned for {date}',
     dueSource: { deadline: 'the date in the contract', baseline: 'the date first agreed', plan: 'the date in the plan' },
     dueLine: 'Due {date}, {source}',
     /** A task's own finish with unfinished work moved to after today; when no such day can be given, the day it was planned for. */
@@ -311,16 +306,12 @@ export const en = {
     prepareMeeting: 'Prepare for a meeting',
   },
   brief: {
-    eyebrow: 'Meeting brief · {date}',
     titleWith: 'Meeting with {who}',
     titleTeam: 'Team meeting',
     with: { client: 'The client', sponsor: 'The sponsor', team: 'The team', vendor: 'A vendor' },
     withLower: { client: 'the client', sponsor: 'the sponsor', team: 'the team', vendor: 'a vendor' },
     noParty: 'There is no organisation of that kind on this project yet.',
-    sections: { waiting: 'What {who} is waiting for', owe: 'What you owe {who}', theyOwe: 'What {who} owes you', decisions: 'Open decisions' },
-    nothing: 'Nothing at the moment.',
     more: plural({ one: 'And 1 more', other: 'And {count} more' }),
-    composed: 'Put together from the project as it is today, {date}.',
     topicTitle: 'The one difficult topic',
     topicWorking: 'Deputy is choosing the difficult topic…',
     topicByDeputy: 'Chosen by Deputy. This is coaching for you and is never sent to anyone.',
@@ -338,11 +329,6 @@ export const en = {
       open_issue: 'It is the most serious open issue.',
     },
     noTopic: 'Nothing in this brief stands out as difficult.',
-    dueRule: 'When: {rule}',
-    clause: 'Clause {clause}',
-    owedBy: 'Owed by: {side}',
-    /** The client named as a party, with its role, so it is never read as a vendor (UX-07). */
-    clientParty: '{name} (client)',
     delete: 'Delete brief',
     deleteTitle: 'Delete this brief?',
   },

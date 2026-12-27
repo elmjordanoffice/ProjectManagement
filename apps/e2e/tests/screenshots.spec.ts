@@ -1327,11 +1327,24 @@ const SHOTS: Shot[] = [
     signedIn: true,
     path: briefPath,
     ready: async (p, ar) => {
-      const { m } = wordsOf(ar);
       await whole(p, ar ? 'اجتماع مع Qamar Health Cluster' : 'Meeting with Qamar Health Cluster');
-      // It opens with the one hard topic: what it is about, once Deputy has chosen it.
-      await expect(p.getByRole('heading', { level: 1, name: new RegExp(`^${m.callDay.meeting.topic.one}`) })).toBeVisible();
-      await expect(p.getByRole('main').getByRole('heading', { level: 2, name: REVIEW })).toBeVisible();
+      // What may lie on the table: what each side owes, and the rest closed.
+      await expect(p.getByRole('heading', { level: 1, name: ar ? /علينا .+ لنا$/ : /we owe .+ owed to us$/ })).toBeVisible();
+      await expect(p.getByRole('main').getByRole('button', { name: partsWords(localeOf(ar)).private, exact: true })).toBeVisible();
+    },
+  },
+  {
+    // The same with the manager's own part open: the hard topic by its name, once Deputy has chosen it, then where each thing stands.
+    name: 'brief-private',
+    signedIn: true,
+    path: briefPath,
+    ready: async (p, ar) => {
+      const main = p.getByRole('main');
+      const closed = main.getByRole('button', { name: partsWords(localeOf(ar)).private, exact: true });
+      await closed.click();
+      await expect(main.getByRole('heading', { level: 2, name: REVIEW })).toBeVisible();
+      await expect(main.getByRole('region', { name: wordsOf(ar).m.callDay.meeting.stands.ours })).toBeVisible();
+      await toTop(closed);
     },
   },
   {
