@@ -1321,7 +1321,7 @@ test('a payment request that was cancelled is made again where the project manag
   await expect(way(panel, 'Invoiced')).toContainText('Payment request 4, cancelled');
   await page.goto('/plan/contract?view=dates');
   await expectPage(page, 'Contract');
-  await dateRow(await datesList(page), 'The fee, share by share', GO_LIVE).getByRole('button').first().click();
+  await dateRow(await datesList(page), 'The fee, share by share', drawn(GO_LIVE)).getByRole('button').first().click();
   const share = page.getByRole('dialog', { name: GO_LIVE, exact: true });
   await expect(share.getByText('Payment request 4: Cancelled')).toBeVisible();
   await expect(share.getByRole('button', { name: 'Prepare the payment request' })).toHaveCount(0);
