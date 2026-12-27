@@ -80,7 +80,7 @@ describe('what was checked', () => {
   it('counts what is late and what is at risk apart', () => {
     const items = [{ name: 'a', late: true as const }, { name: 'b' }, { name: 'c' }];
     expect(said(healthCheckSaid(at('en'), check('owed_to_client_at_risk', 'late', items)))).toBe('One thing owed to the client is late, and two more are at risk');
-    expect(said(healthCheckSaid(at('ar'), check('critical_at_risk', 'late', items)))).toBe('مهمة واحدة تحدد موعد الانتهاء فات موعدها، ومهمتان أخريان قيل إنهما في خطر');
+    expect(said(healthCheckSaid(at('ar'), check('critical_at_risk', 'late', items)))).toBe('مهمة واحدة تحدد موعد الانتهاء فات موعدها، ومهمتان أخريان قيل إنهما معرّضتان للخطر');
     expect(said(healthCheckSaid(at('en'), check('critical_at_risk', 'attention', names('a'))))).toBe('One task that decides the end is said to be at risk');
   });
 

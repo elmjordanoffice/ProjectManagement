@@ -44,6 +44,7 @@ const shelf: Archived = {
     old({ id: 'past', name: 'Clinic queue screens', code: 'CQS', archivedOn: '2021-11-04', keepUntil: '2026-11-04', past: true, benefits: [] }),
     kept,
     old({ id: 'half', name: 'منصة المواعيد', code: 'MWD', archivedOn: '2024-08-19', keepUntil: '2029-08-19' }),
+    old({ id: 'on', name: 'Najd clinics rota', code: 'NCR', archivedOn: '2026-12-01', keepUntil: null }),
   ],
   tombstones: [{ name: 'Ward tablets pilot', code: 'WTP', deletedOn: '2026-07-30', by: 'Faris Nasser', files: 48, records: 391 }] as Archived['tombstones'],
 };

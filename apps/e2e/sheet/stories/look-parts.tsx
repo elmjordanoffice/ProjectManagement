@@ -90,7 +90,7 @@ function Tones() {
       <Tile size="third" tone="time" name={say('Time', 'الوقت')} open={open}>
         {words('A day that comes.', 'يوم قادم.')}
       </Tile>
-      <Tile size="third" tone="risk" name={say('At risk', 'في خطر')} open={open}>
+      <Tile size="third" tone="risk" name={say('At risk', 'معرّضة للخطر')} open={open}>
         {words('Or waiting for a decision.', 'أو بانتظار قرار.')}
       </Tile>
       <Tile size="third" tone="agreed" name={say('Agreed', 'متفق عليه')} open={open}>
@@ -100,7 +100,7 @@ function Tones() {
         {words('Or over its budget.', 'أو فوق ميزانيته.')}
       </Tile>
       <GroupHeading>{say('Small ones, two to a row on a phone', 'مربّعات صغيرة، اثنان في كل صف على الهاتف')}</GroupHeading>
-      {([['All', 'الكل', '28'], ['Late', 'متأخرة', '5'], ['At risk', 'في خطر', '3'], ['Done', 'مكتملة', '4']] as const).map(([en, ar, count]) => (
+      {([['All', 'الكل', '28'], ['Late', 'متأخرة', '5'], ['At risk', 'معرّضة للخطر', '3'], ['Done', 'مكتملة', '4']] as const).map(([en, ar, count]) => (
         <Tile key={en} size="small" name={say(en, ar)}>
           <Figure value={count} />
         </Tile>
@@ -233,7 +233,7 @@ function Stacks() {
 function Counts() {
   const say = useSay();
   const none = say('No commitment is recorded yet.', 'لا التزام مسجّل بعد.');
-  const key = { done: say('done', 'مكتملة'), late: say('late', 'متأخرة'), risk: say('at risk', 'في خطر') };
+  const key = { done: say('done', 'مكتملة'), late: say('late', 'متأخرة'), risk: say('at risk', 'معرّضة للخطر') };
   const stones = (done: number, late: number, risk: number, due: number) => (
     <CountStones
       parts={[
@@ -242,7 +242,7 @@ function Counts() {
         { is: 'risk', count: risk, words: `${risk} ${key.risk}` },
         { is: 'due', count: due },
       ]}
-      said={say(`${done + late + risk + due} commitments: ${done} done, ${late} late, ${risk} at risk, ${due} not due yet`, `${done + late + risk + due} التزامًا: ${done} مكتملة، ${late} متأخرة، ${risk} في خطر، ${due} لم يحن موعدها`)}
+      said={say(`${done + late + risk + due} commitments: ${done} done, ${late} late, ${risk} at risk, ${due} not due yet`, `${done + late + risk + due} التزامًا: ${done} مكتملة، ${late} متأخرة، ${risk} معرّضة للخطر، ${due} لم يحن موعدها`)}
       none={none}
     />
   );
@@ -262,7 +262,7 @@ function Counts() {
         {stones(0, 0, 0, 0)}
       </Tile>
       <Tile size="third" name={say('Final cost', 'الكلفة النهائية')} open={{ ...press, words: say('Open Budget', 'فتح الميزانية') }}>
-        <Figure size="sum" value="3,908,654" unit={say('SAR', 'ر.س')} />
+        <Figure size="sum" value="3,908,654" unit={say('SAR', 'ريالًا')} />
         <Words as="note" weight="600" tone="lateInk" style={{ marginTop: 6 }}>
           {say('308,654 over the budget', '308,654 فوق الميزانية')}
         </Words>
@@ -278,7 +278,7 @@ function Counts() {
         />
       </Tile>
       <Tile size="third" name={say('Nothing spent yet', 'لم يُصرف شيء بعد')}>
-        <Figure size="sum" value="0" unit={say('SAR', 'ر.س')} />
+        <Figure size="sum" value="0" unit={say('SAR', 'ريال')} />
         <SumBar parts={[]} said={say('Nothing is spent, and no budget is set', 'لم يُصرف شيء، ولا ميزانية محددة')} />
       </Tile>
       <Tile name={say('By line of the budget', 'بحسب بنود الميزانية')}>

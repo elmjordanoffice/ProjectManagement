@@ -90,6 +90,6 @@ export const contractPaperAr: typeof contractPaperEn = {
   told: { confirmed: 'أُكدت', changed: 'عُدّلت وأُكدت', leftOut: 'استُبعدت' },
   elsewhere: 'تغيّر هذا من مكان آخر، ويظهر الآن كما هو.',
 
-  notShared: { title: 'نصه غير مُشارَك معك', ask: 'يقرر {name} من يمكنه قراءته.', askAnyone: 'يقرر مدير المشروع من يمكنه قراءته.' },
+  notShared: { title: 'نصه غير مُشارَك معك', ask: 'يقرر {name} من يمكنه قراءته.', askAnyone: 'تقرر إدارة المشروع من يمكنه قراءته.' },
   refused: { title: 'تتعذر قراءة نصه', failed: 'تعذّر فتحه', other: 'إضافة نسخة أخرى', needs: 'يلزم وصفه أولًا.' },
 };

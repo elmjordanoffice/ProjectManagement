@@ -7,7 +7,8 @@ import ReleaseScreen from '@/sprints/ReleaseScreen';
 import more from '../answers/backlog.json';
 import schedule from '../answers/schedule.json';
 import captured from '../answers/sprint.json';
-import { bare, Pressed, type Name } from '../pressed';
+import { people } from '../answers/wadi';
+import { bare, form, Pressed, type Name } from '../pressed';
 import { keeping, Refused, served, type Answers } from '../served';
 import { covering, FOLDED, type Stories, type Story } from '../story';
 
@@ -31,7 +32,7 @@ const { today, groups } = page;
 const one = base['releases.get'];
 const kept = { 'jira.latest': { importId: 'none', imported: 24, kinds: { epics: 3, stories: 15, bugs: 4, tasks: 0, subtasks: 2, others: 0 }, toDo: 14 } };
 /** The plan has a row of each item in a sprint, which then opens as a task too. */
-const inPlan = { tasks: groups.current!.items as unknown } as Out['plan']['get'];
+const inPlan = { people, tasks: groups.current!.items as unknown } as Out['plan']['get'];
 const manager: Answers = { ...base, 'plan.get': inPlan, 'projects.list': [wadi], 'backlog.page': page, 'backlog.item': ({ taskId }: { taskId: string }) => base['backlog.item'][taskId], 'releases.deliverSheet': other['releases.deliverSheet'], 'jira.latest': null };
 
 const shown = (Screen: FC, at: string) => (over: Answers = {}, { press, params = {} }: { press?: readonly Name[]; params?: Record<string, string> } = {}): Story =>
@@ -148,7 +149,8 @@ const stories: Stories = {
   many: list({ 'backlog.page': { ...page, groups: { ...groups, notInSprint: [...groups.notInSprint, ...many] } } }),
   menu: list({}, { press: [MORE] }),
   rowMenu: list({}, { press: [its((w) => w.named(w.backlog.row.more, card.name))] }),
-  give: list({}, { press: [its((w) => `${w.give.go}: ${card.name}`)] }),
+  // A phone's row has no room for whose it is, so there it is in the row's own menu.
+  give: list({}, { press: form === 'phone' ? [its((w) => w.named(w.backlog.row.more, card.name)), its((w) => w.give.go)] : [its((w) => `${w.give.go}: ${card.name}`)] }),
   item: list({}, { params: { item: groups.current!.items[0]!.id } }),
   add: list({}, { press: [MORE, its((w) => w.backlog.menu.whole)] }),
   typingRefused: covering(list({ 'backlog.add': () => (gone > 0 ? ((gone -= 1), new Refused('INTERNAL_SERVER_ERROR')) : {}) }, { press: [ADD] }), FOLDED),

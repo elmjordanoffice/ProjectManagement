@@ -7,7 +7,8 @@ import SprintScreen from '@/sprints/SprintScreen';
 import { StandupPanel } from '@/sprints/StandupView';
 import inFlow from '../answers/flow.json';
 import captured from '../answers/sprint.json';
-import { bare, Pressed, type Name } from '../pressed';
+import { people } from '../answers/wadi';
+import { bare, inColumn, Pressed, type Name } from '../pressed';
 import { keeping, Refused, served, type Answers } from '../served';
 import type { Stories, Story } from '../story';
 
@@ -46,7 +47,7 @@ const PHARMACIST = itemOf('Pharmacist approves or queries a refill');
 
 const [wadi] = base['projects.list'].filter((p) => p.code === 'WGR');
 /** The plan has a row of each item in the sprint, which then opens as a task too. */
-const plan = { tasks: items as unknown } as Out['plan']['get'];
+const plan = { people, tasks: items as unknown } as Out['plan']['get'];
 const manager: Answers = { ...base, 'plan.get': plan, 'projects.list': [wadi], 'backlog.item': ({ taskId }: { taskId: string }) => base['backlog.item'][taskId] };
 
 const none = { plan: false, start: false, close: false, cancel: false, moveAny: false, columns: false, phases: false };
@@ -158,6 +159,7 @@ const naming = {
 const [en, ar] = [sprintPageWords('en', today), sprintPageWords('ar', today)];
 const its = (of: (w: SprintPageWords) => string): Name => [bare(of(en)), bare(of(ar))];
 const MORE = its((w) => w.more);
+const DONE = inColumn([en, ar].map((w) => bare(w.column({ name: null, preset: 'done' }))) as [string, string]);
 const LAST = '2027-03-11';
 const LONG = 'Let a patient who has moved to another city keep every prescription and choose a new branch without calling';
 const lastDay = at(LAST, { closeOffered: true, burndown: { ...burndown, daysToGo: 1, now: 4 } }, { 'sprints.closeSheet': { ...base['sprints.closeSheet'], today: LAST, sheet: { ...base['sprints.closeSheet'].sheet, canClose: true } } });
@@ -219,8 +221,8 @@ const stories: Stories = {
   item: page({}, { item: BRANCH.id }),
   itemRead: page({}, { item: BRANCH.id, who: omar }),
   move: page({}, { press: [its((w) => w.named(w.board.move, BRANCH.name))] }),
-  answers: page({}, { press: [its((w) => w.first(w.waiting.record, 'Reem Khatib'))] }),
-  means: page({}, { press: [its((w) => w.board.means)] }),
+  answers: page({}, { press: [...DONE, its((w) => w.first(w.waiting.record, 'Reem Khatib'))] }),
+  means: page({}, { press: [...DONE, its((w) => w.board.means)] }),
   columns: page({}, { press: [MORE, its((w) => w.menu.columns)] }),
   columnsElsewhere: page(
     {
@@ -258,7 +260,7 @@ const stories: Stories = {
   flowOld: flow(undefined, aged),
   flowOldAge: flow('age', aged),
   flowGive: flow(undefined, {}, [its((w) => `${w.give.go}: ${flowing['flow.board'].columns[1]!.items[0]!.name}`)]),
-  flowOwner: flow(undefined, { ...aged, 'approach.get': naming }, [its((w) => w.waiting.name)]),
+  flowOwner: flow(undefined, { ...aged, 'approach.get': naming }, [...DONE, its((w) => w.waiting.name)]),
   flowTeam: flow(undefined, { ...aged, 'projects.list': flowing['projects.list'].filter((p) => p.code === 'JSB').map((p) => ({ ...p, myRole: 'team' as const })) }),
   flowNoAge: flow('age', { 'flow.charts': { ...flowing['flow.charts'], age: { finished: 0, line: null, usual: null, items: [] } } }),
   flowOver: flow('over-time'),

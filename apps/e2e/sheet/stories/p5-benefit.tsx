@@ -64,6 +64,8 @@ const stories: Stories = {
   met: show({ ...SOONER, verdict: null }, { offered: ['realised', 'not_realised', 'stopped'] }),
   ready: show({ ...SOONER, verdict: null, values: [...SOONER.values!, ['2027-02-28', '1.70']] }, { offered: ['realised', 'not_realised', 'stopped'] }),
   missed: show({ ...CALLS, targetDate: '2027-02-28' }),
+  /** Its target's date came and nobody recorded that month: the last value says no more than its own month. */
+  awaited: show(CALLS, {}, null, '2027-05-03'),
   before: show({ ...CALLS, ...later }),
   undated: show({ ...CALLS, ...later, start: { kind: 'go_live', undated: true } }),
   unset: show(unset, { gap }),

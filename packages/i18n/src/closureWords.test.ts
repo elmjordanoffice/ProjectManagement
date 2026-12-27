@@ -146,11 +146,11 @@ describe('the pack’s lines, numbered for the letter', () => {
     const shown = packLetterLines('ar', pack, { shown: true });
     expect(shown[1]!.text).toContain(`(${clauseLabel('ar', 'Clause 4.3')})`);
     expect(shown[1]!.text).toContain('(البند 4.3)');
-    expect(shown[5]!.text).toContain('840,000.00 ريال');
+    expect(shown[5]!.text).toContain('840,000\u00a0ريال');
     const read = packLetterLines('ar', pack);
     expect(read[1]!.text).toContain(`(${isolate('Clause 4.3')})`);
     expect(read[5]!.text).toContain('SAR');
-    expect(packLetterLines('en', pack, { shown: true })[5]!.text).toBe(packLetterLines('en', pack)[5]!.text);
+    expect(packLetterLines('en', pack, { shown: true })[5]!.text).toBe(packLetterLines('en', pack)[5]!.text.replace('840,000.00', '840,000'));
   });
 });
 

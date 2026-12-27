@@ -4,11 +4,10 @@
  * nought has a sentence of its own. Names written in English keep their own direction in an Arabic
  * line, and no line guesses anyone's gender.
  */
-import { budgetAmount } from './moneyWords';
-import { slipSum } from './slipWords';
 import { formatDate, formatNumber, interpolate, isolate, type Locale } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
+import { formatMoneyMinor } from './moneyFormat';
 
 const words = (locale: Locale) => (locale === 'ar' ? ar : en).knowledge;
 // The stages' own words, as the archive names them: «التنفيذ» for Delivering, the word of the Run space.
@@ -26,7 +25,7 @@ export function recordedLine(locale: Locale, on: string, stage: KnowledgeStage |
 
 /** What a lesson cost or saved, as it was typed: "SAR 64,000", and its halalas only where it has some. */
 export function lessonSum(locale: Locale, c: { amountMinor: number; currency: string }, digits: number): string {
-  return (c.amountMinor % 10 ** digits ? budgetAmount : slipSum)(locale, String(c.amountMinor), digits, c.currency);
+  return formatMoneyMinor(locale, String(c.amountMinor), digits, c.currency);
 }
 
 /**

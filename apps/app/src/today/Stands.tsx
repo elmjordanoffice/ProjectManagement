@@ -105,7 +105,7 @@ export function CostTile({ size, of: { ends, budget, spent, over, inside, begun 
   const against = over > 0n ? interpolate(t.costOver, { amount: say.amount(over, digits) }) : ends === null ? (begun ? t.costEarly : t.costNone) : inside > 0n ? interpolate(t.costInside, { amount: say.amount(inside, digits) }) : t.costOn;
   return (
     <Tile size={size} name={ends === null ? t.budget : t.cost} open={open}>
-      <Figure size="sum" value={say.amount(ends ?? budget, digits)} unit={say.currency(currency)} />
+      <Figure size="sum" value={say.amount(ends ?? budget, digits)} unit={say.currency(currency, say.amount(ends ?? budget, digits))} />
       <Words as="note" weight={over > 0n ? '600' : undefined} tone={over > 0n ? 'lateInk' : 'mute'} style={{ marginTop: 6 }}>
         {against}
       </Words>

@@ -15,7 +15,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { budgetForecastSvg } from '@almodeer/charts';
 import { DEMO } from '@almodeer/db';
 import { readDocxLayout, readXlsx } from '@almodeer/documents';
-import { budgetAmount, interpolate, messages } from '@almodeer/i18n';
+import { formatMoneyMinor, interpolate, messages } from '@almodeer/i18n';
 import { budgetSentence, changeSentence, decisionSentence } from '../src/money/exports';
 import { decisionCounts, sponsorAsked } from '@almodeer/domain';
 import { ORG_HEADER } from '../src/app';
@@ -67,7 +67,7 @@ afterAll(async () => {
 });
 
 describe('the budget', () => {
-  it('reads "SAR 406,500.00 spent of SAR 3,600,000.00, for work worth SAR 374,400.00 by the budget." on the seed, by the Schedule’s progress', async () => {
+  it('reads "SAR 406,500 spent of SAR 3,600,000, for work worth SAR 374,400 by the budget." on the seed, by the Schedule’s progress', async () => {
     const page = await l.api('layla').budget.page.query({ projectId: P });
     expect([page.plannedMinor, page.spentMinor, page.earnedMinor, page.overLines]).toEqual(['360000000', '40650000', '37440000', 0]);
     expect(page.lines.map((x) => [x.name, x.percent, x.earnedMinor])).toEqual([
@@ -79,12 +79,12 @@ describe('the budget', () => {
       ['Training and go-live', 0, '0'],
       ['Warranty and handover', 0, '0'],
     ]);
-    expect(budgetSentence('en', page).replace(/ /g, ' ')).toBe('SAR 406,500.00 spent of SAR 3,600,000.00, for work worth SAR 374,400.00 by the budget.');
-    expect(budgetSentence('ar', page)).toBe('أُنفق 406,500.00 ريال من أصل 3,600,000.00 ريال، مقابل عمل قيمته 374,400.00 ريال وفق الميزانية.');
+    expect(budgetSentence('en', page).replace(/ /g, ' ')).toBe('SAR 406,500 spent of SAR 3,600,000, for work worth SAR 374,400 by the budget.');
+    expect(budgetSentence('ar', page)).toBe('أُنفق 406,500\u00a0ريال من أصل 3,600,000\u00a0ريال، مقابل عمل قيمته 374,400\u00a0ريال وفق الميزانية.');
     expect(page.costs.every((c) => c.typedBy === 'Hana Aziz')).toBe(true);
   });
 
-  it('imports finance’s file: the Travel row matches no line and is left out, spent becomes SAR 470,500.00, and undoing it returns SAR 406,500.00', async () => {
+  it('imports finance’s file: the Travel row matches no line and is left out, spent becomes SAR 470,500, and undoing it returns SAR 406,500', async () => {
     const read = await upload('hana', FINANCE);
     expect(read.status).toBe(200);
     expect(read.body.headings).toEqual(['Date', 'Cost line', 'Description', 'Amount (SAR)']);
@@ -102,7 +102,7 @@ describe('the budget', () => {
     expect([applied.rowsRead, applied.rowsKept]).toEqual([2, 1]);
     const after = await l.api('layla').budget.page.query({ projectId: P });
     expect([after.spentMinor, after.earnedMinor]).toEqual(['47050000', '37440000']);
-    expect(budgetSentence('en', after).replace(/ /g, ' ')).toContain('SAR 470,500.00 spent');
+    expect(budgetSentence('en', after).replace(/ /g, ' ')).toContain('SAR 470,500 spent');
     expect(after.imports).toMatchObject([{ fileName: 'finance-costs.xlsx', rowsRead: 2, rowsKept: 1, importedBy: 'Hana Aziz', totalMinor: '6400000' }]);
     const imported = after.costs.find((c) => c.source === 'import')!;
     expect(imported).toMatchObject({ description: 'Developer tools and licences', incurredOn: '2027-03-07', typedBy: null, importName: 'finance-costs.xlsx' });
@@ -149,7 +149,7 @@ describe('the budget', () => {
     expect([page.plannedMinor, page.spentMinor, page.earnedMinor]).toEqual(['360000000', '40650000', '37440000']);
     for (const language of ['en', 'ar'] as const) {
       const b = messages(language).money.budget;
-      const money = (minor: string) => budgetAmount(language, minor, page.digits, page.currency);
+      const money = (minor: string) => formatMoneyMinor(language, minor, page.digits, page.currency);
       const sentence = budgetSentence(language, page);
       // Drawn straight by packages/charts, as Plan → Budget draws it, at an A4 page's width.
       const drawn = budgetForecastSvg({

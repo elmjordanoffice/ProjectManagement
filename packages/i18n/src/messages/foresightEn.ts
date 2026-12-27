@@ -58,20 +58,20 @@ export const foresightEn = {
   method: {
     title: 'How the chances are worked out',
     stretchesTitle: '{stretches}.',
-    stretchesBody: 'Since the baseline\'s first task started on {date}, a four-week stretch of work has ended every week. In each, the work free to go ahead got a share of the work it owed done: its pace. It ran from {lowest} to {highest} days done in every 100 owed; in the last four weeks, {last} in every 100.',
+    stretchesBody: 'Since the baseline’s first task started on {date}, a four-week stretch of work has ended every week. In each, the work free to go ahead got a share of the work it owed done: its pace. It ran from {lowest} to {highest} days done in every 100 owed; in the last four weeks, {last} in every 100.',
     replayTitle: 'Each stretch, replayed.',
-    replayBody: 'For each stretch, Almodeer plays the rest of the Schedule at that stretch\'s pace, keeping the links and the project\'s working days, and reads when {key} would finish. {m} of the {k} finish by the contract date.',
-    replayBodyNone: 'For each stretch, Almodeer plays the rest of the Schedule at that stretch\'s pace, keeping the links and the project\'s working days, and reads when {key} would finish. None of the {k} finishes by the contract date.',
-    replayBodyAll: 'For each stretch, Almodeer plays the rest of the Schedule at that stretch\'s pace, keeping the links and the project\'s working days, and reads when {key} would finish. All {k} finish by the contract date.',
+    replayBody: 'For each stretch, Almodeer plays the rest of the Schedule at that stretch’s pace, keeping the links and the project’s working days, and reads when {key} would finish. {m} of the {k} finish by the contract date.',
+    replayBodyNone: 'For each stretch, Almodeer plays the rest of the Schedule at that stretch’s pace, keeping the links and the project’s working days, and reads when {key} would finish. None of the {k} finishes by the contract date.',
+    replayBodyAll: 'For each stretch, Almodeer plays the rest of the Schedule at that stretch’s pace, keeping the links and the project’s working days, and reads when {key} would finish. All {k} finish by the contract date.',
     /** While it is too early (section 5.4): how many stretches there are and how many are needed, and no date from any of them. */
-    replayBodyTooEarly: 'Once the project has eight stretches, Almodeer plays the rest of the Schedule at each one\'s pace, keeping the links and the project\'s working days, and reads when {key} would finish. It has {k} so far, so no date is worked out from them yet.',
-    replayBodyNoContract: 'For each stretch, Almodeer plays the rest of the Schedule at that stretch\'s pace, keeping the links and the project\'s working days, and reads when {key} would finish.',
+    replayBodyTooEarly: 'Once the project has eight stretches, Almodeer plays the rest of the Schedule at each one’s pace, keeping the links and the project’s working days, and reads when {key} would finish. It has {k} so far, so no date is worked out from them yet.',
+    replayBodyNoContract: 'For each stretch, Almodeer plays the rest of the Schedule at that stretch’s pace, keeping the links and the project’s working days, and reads when {key} would finish.',
     theFinish: 'the work',
     /** For those who read the owners' check-ins; the sponsor's copy says nothing of them. */
-    checkIns: 'Owners\' check-ins are not used, so saying "at risk" never moves these dates.',
+    checkIns: 'Owners’ check-ins are not used, so saying “at risk” never moves these dates.',
     limits:
       'A stretch in which less than 5 days of work were owed is left out. The chances say how the rest goes if it goes like the weeks so far; they cannot see what has not happened yet, such as a change request, holidays missing from the calendar, or someone leaving the team.',
-    criticalTitle: 'The critical path\'s own pace',
+    criticalTitle: 'The critical path’s own pace',
     critical: 'since the baseline: {cp} days done in every 100 planned, against {pace} for all work free to go ahead.',
     criticalTooLittle: 'The critical path has had too little planned work to measure yet.',
   },
@@ -95,9 +95,9 @@ export const foresightEn = {
     dot: 'A stretch from {from} to {to}: {date}',
   },
   outside: {
-    line: 'Of our {projects}, {late} finished after their first baseline\'s date, by {min} to {days}.',
-    lineOne: 'Of our {projects}, {late} finished after their first baseline\'s date, by {days}.',
-    noneLate: 'Of our {projects}, none finished after their first baseline\'s date.',
+    line: 'Of our {projects}, {late} finished after their first baseline’s date, by {min} to {days}.',
+    lineOne: 'Of our {projects}, {late} finished after their first baseline’s date, by {days}.',
+    noneLate: 'Of our {projects}, none finished after their first baseline’s date.',
     title: 'The outside view',
     /** The card's title states its answer (docs/design-system.md section 14.5); its sentence says what is missing. */
     tooFewTitle: 'Too few finished projects to compare with',

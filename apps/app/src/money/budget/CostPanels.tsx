@@ -1,5 +1,5 @@
 import { View } from 'react-native';
-import { budgetPageWords, formatDate, interpolate, isolate } from '@almodeer/i18n';
+import { budgetPageWords, currencyName, formatDate, interpolate, isolate } from '@almodeer/i18n';
 import { Brought } from '../../drafts/Brought';
 import { Act, Acts, DayField, Field, Go, NotSaved, Panel, PickField, Second, useLook, Words } from '../../kit';
 import { parseDay } from '../../lib/dates';
@@ -169,7 +169,7 @@ export function CostForm({ seen: { page }, cost, onLine, acts, onClose, onDone }
           {stands.under('on', true)}
         </View>
         <View>
-          <Field label={b.amount} kind="number" help={stands.help('amount') ?? w.cost.credit} end={page.currency} value={amount} onChange={(text) => set({ amount: text })} />
+          <Field label={b.amount} kind="number" help={stands.help('amount') ?? w.cost.credit} end={currencyName(locale, page.currency)} value={amount} onChange={(text) => set({ amount: text })} />
           {stands.under('amount', true)}
         </View>
         <View>

@@ -160,18 +160,20 @@ export function TrackBars({ rows, none }: TrackBarsProps) {
   if (!rows.length) return <None>{none}</None>;
   const two = width / scale >= TWO_BARS && rows.length > 1;
   const opens = rows.some(({ open }) => open);
+  // Beside bars, a line without one keeps the place of its own, so the names stand on one line.
+  const bars = rows.some(({ share }) => share !== null);
   return (
     <View role="list" style={{ flexDirection: two ? 'row' : 'column', flexWrap: two ? 'wrap' : 'nowrap', columnGap: BARS_APART, rowGap: opens ? 4 : 14, marginTop: opens ? 5 : 10 }}>
       {rows.map(({ open, ...row }) => (
         <View key={row.id} role="listitem" style={two ? { width: Math.floor((width - BARS_APART) / 2) } : null}>
           {open ? (
             <Target to={open} style={PRESSED}>
-              {({ hovered }) => <Bar {...row} hovered={hovered} />}
+              {({ hovered }) => <Bar {...row} place={bars} hovered={hovered} />}
             </Target>
           ) : (
             // Among bars that are pressed, one that isn't stands as far from them as they do from each other.
             <View style={opens ? PRESSED : null}>
-              <Bar {...row} />
+              <Bar {...row} place={bars} />
             </View>
           )}
         </View>
@@ -180,7 +182,7 @@ export function TrackBars({ rows, none }: TrackBarsProps) {
   );
 }
 
-function Bar({ name, amount, share, is = 'done', hovered = false }: Omit<TrackBarsProps['rows'][number], 'id' | 'open'> & { hovered?: boolean }) {
+function Bar({ name, amount, share, is = 'done', place, hovered = false }: Omit<TrackBarsProps['rows'][number], 'id' | 'open'> & { place: boolean; hovered?: boolean }) {
   const states = useStates();
   const { track } = useTiled();
   return (
@@ -193,7 +195,7 @@ function Bar({ name, amount, share, is = 'done', hovered = false }: Omit<TrackBa
           {amount}
         </Words>
       </View>
-      <Track share={share} colour={states[is].colour} ground={track} />
+      {share !== null ? <Track share={share} colour={states[is].colour} ground={track} /> : place ? <View style={{ height: TRACK }} /> : null}
     </View>
   );
 }

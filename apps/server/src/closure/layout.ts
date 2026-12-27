@@ -187,7 +187,8 @@ export function layoutPack(content: ClosurePackContent, locale: Locale, opts: { 
       kept: opts.outside ? 0 : letter.kept,
       dropped: opts.outside ? 0 : letter.dropped,
       handWritten: !opts.outside && letter.handWritten,
-      stale: !opts.outside && letter.linesKey !== null && letter.linesKey !== linesKey(content, locale),
+      // Of a draft alone: a pack that was approved or sent keeps its letter, and nobody is told that anything changed.
+      stale: opts.draft && !opts.outside && letter.linesKey !== null && letter.linesKey !== linesKey(content, locale),
     },
     certificate: {
       text: interpolate(w.certificate, { party: apart(party) }),
