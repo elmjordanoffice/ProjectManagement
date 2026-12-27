@@ -307,7 +307,7 @@ describe('what Deputy reads later of what was typed', () => {
     await h.api('layla').reading.review.mutate({ action: 'confirm', itemId: handbook.id, version: handbook.version });
     expect(await refusal(h.api('layla').reading.add.mutate({ projectId: P, kind: 'deliverable', fields: deliverable('Operations handbook') }))).toEqual({ code: 'CONFLICT', message: 'factThere' });
     // One that Deputy found and nobody has looked at yet is typed all the same: the waiting one then says what it is.
-    const [{ id }] = (await h.api('layla').reading.add.mutate({ projectId: P, kind: 'deliverable', fields: deliverable('Production release') })).facts;
+    const { id } = (await h.api('layla').reading.add.mutate({ projectId: P, kind: 'deliverable', fields: deliverable('Production release') })).facts[0]!;
     expect((await titled('Production release')).find((i) => i.origin !== 'manual')).toMatchObject({ reviewStatus: 'proposed', sameAs: id });
   });
 });

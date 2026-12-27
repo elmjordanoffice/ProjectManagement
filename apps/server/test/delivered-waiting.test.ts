@@ -231,6 +231,8 @@ describe('the contract’s finish date itself', () => {
   it('gives the day it was delivered wherever the project’s finish is said, and no date still to come', async () => {
     const plan = await p.api('layla').plan.get.query({ projectId: P });
     const key = plan.keyDate!.taskId;
+    const moving = async () => (await p.api('layla').plan.moveUnfinishedPreview.query({ projectId: P })).keyDate;
+    expect(await moving()).toMatchObject({ name: plan.keyDate!.name, before: plan.keyDate!.planned });
     await p.api('layla').acceptance.deliver.mutate({ taskId: key, deliveredOn: '2027-03-10', reviewRuleId: null, payFactId: null });
     try {
       const delivered = { on: '2027-03-10', daysAfter: 0, to: 'client' };
@@ -238,6 +240,8 @@ describe('the contract’s finish date itself', () => {
       expect(status.forecast).toMatchObject({ delivered });
       expect(status.shown).not.toBe('finished');
       expect((await p.api('layla').plan.get.query({ projectId: P })).keyDate).toMatchObject({ late: false, doneOn: null, delivered });
+      // Work still planned before today can be moved, and the finish doesn't move with it.
+      expect(await moving()).toBeNull();
       expect(await portfolioRow()).toMatchObject({ doneOn: null, deliveredOn: '2027-03-10', deliveredTo: 'client' });
       expect((await p.api('noura').projects.get.query({ projectId: P })).keyDate).toEqual({ done: false, doneOn: null, deliveredOn: '2027-03-10', deliveredTo: 'client' });
       const mine = (await p.api('omar').status.finishes.query()).find((f) => f.projectId === P)!;
@@ -249,5 +253,6 @@ describe('the contract’s finish date itself', () => {
       await p.api('layla').acceptance.remove.mutate({ id: d!.id, version: d!.version });
     }
     expect((await p.api('noura').projects.get.query({ projectId: P })).keyDate).toEqual({ done: false, doneOn: null });
+    expect(await moving()).not.toBeNull();
   });
 });

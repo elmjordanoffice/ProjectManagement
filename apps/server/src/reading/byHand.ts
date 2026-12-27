@@ -220,7 +220,7 @@ export async function sayOnce(tx: Tx, projectId: string, runId: string): Promise
   });
 }
 
-interface Stood {
+export interface Stood {
   fields: unknown;
   extracted: unknown;
   status: 'confirmed' | 'corrected';

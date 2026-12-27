@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { RECORDED_EVIDENCE, type RecordedEvidence, type TakenBack } from '@almodeer/domain';
 import { isolate } from '@almodeer/i18n';
+import { rereadCommitments } from '../commitments/reread';
 import { Brought } from '../drafts/Brought';
 import { useForm } from '../drafts/useDraft';
 import { Answers, Choices, DayField, Field, Go, NotSaved, useTell } from '../kit/parts';
@@ -103,7 +104,7 @@ export function usePathForm(at: Form | null): { title: string; body: ReactNode; 
     meta: { saysWhy: true },
     onSuccess: async (payment) => {
       // The panel says how it stands from the plan, and its way from the delivery: both are read again first, so that the two never say different things.
-      await Promise.all([refresh(), qc.invalidateQueries(trpc.plan.pathFilter()), qc.invalidateQueries(trpc.commitments.pathFilter())]);
+      await Promise.all([refresh(), qc.invalidateQueries(trpc.plan.pathFilter()), rereadCommitments(qc, trpc)]);
       // What was said of it as it was recorded goes with it.
       if (at === 'undeliver') hush();
       // An answer on a delivery that no payment rests on drafts no request, and says nothing of one. Why none could be drafted stands on the way itself.
