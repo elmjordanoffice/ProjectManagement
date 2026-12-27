@@ -15,6 +15,7 @@ import { Loading, NotLoaded, PageHead, Tile, TilePage, useLook, useTilesInFrame,
 import { useDatesView } from '../living/data';
 import { guestPlanSentence, ownedPlanSentence, teamPlanSentence } from '../overview/answers';
 import { usePlan, usePlanLive, useSeesPlan, type PlanSnapshot } from '../plan/data';
+import { useTaskSheet } from '../plan/TaskSheet';
 import { useDraftingState, useGaps, usePrepareRegisters, useProposals } from '../registers/data';
 import { DRAFTS_PART } from '../registers/registerHref';
 import { usePeople, useProject } from '../screens/hooks';
@@ -27,7 +28,7 @@ import { useWhatIfDates, useWhatIfPlan } from '../whatIf/data';
 import { landsIn } from '../whatIf/landings';
 import { DraftsPanel, waitingIn } from './DraftsPanel';
 import { GapsPanel } from './GapsPanel';
-import { contractLine, landsFrom } from './line';
+import { contractLine, landsFrom, phaseBefore } from './line';
 import { triesFrom, type Tries } from './tries';
 import { PlanView, Reader, type PlanViewProps } from './PlanView';
 import { useRests } from './useRests';
@@ -73,11 +74,13 @@ function Planned({ pages }: { pages: readonly PageItem[] }) {
   const kept = useWhatIfDates();
   const over = !!project?.archivedOn || !!kept.data?.finished;
   // What to try first is worked out on the plan What if… reads, and only where nothing has been tried.
-  const asks = !!kept.data && !kept.data.kept.length && !over && !!plan.data?.counts.tasks;
+  // While no work leads to go-live no change moves it, so none is offered.
+  const unlinked = status.data?.forecast?.unlinked ?? null;
+  const asks = !!kept.data && !kept.data.kept.length && !over && !!plan.data?.counts.tasks && !status.isLoading && !unlinked;
   const first = useWhatIfPlan(null, asks);
   const [drafting, proposals, moved] = [useDraftingState(), useProposals(), useMoved('plan')];
   const w = useMemo(() => planHomeWords(locale, plan.data?.today ?? '2027-01-01'), [locale, plan.data?.today]);
-  const tries = useMemo(() => (kept.data ? triesFrom(locale, w, kept.data, asks ? (first.data?.plan ?? null) : null) : null), [locale, w, kept.data, asks, first.data]);
+  const tries = useMemo(() => (kept.data && !unlinked ? triesFrom(locale, w, kept.data, asks ? (first.data?.plan ?? null) : null) : null), [locale, w, kept.data, unlinked, asks, first.data]);
   // Once it stands it stays: a part that couldn't come is asked for again by the page itself, and that may not take the page away.
   const [stands, setStands] = useState(false);
   const ready = !!plan.data && !(status.isLoading || coming || drafting.isLoading || proposals.isLoading || (asks && first.isLoading));
@@ -103,6 +106,7 @@ function Loaded({ w, plan, status, reads, pages, tries, failed, over, moved }: L
   const { locale, m } = useLook();
   const manages = useManages();
   const router = useRouter();
+  const sheet = useTaskSheet();
   const { focus } = useLocalSearchParams<{ focus?: string }>();
   const people = usePeople();
   const [open, setOpen] = useState<'gaps' | 'drafts' | 'moved' | 'method' | null>(null);
@@ -114,7 +118,8 @@ function Loaded({ w, plan, status, reads, pages, tries, failed, over, moved }: L
   const contract = useMemo(() => contractLine(plan, !plan.counts.tasks ? {} : tries ? landsIn(tries.asIs) : landsFrom(plan, finish, forecast)), [plan, tries, finish, forecast]);
   const method = manages && forecast ? methodOf({ locale }, { forecast }) : { finish: null, chances: null };
   const client = people.data?.parties.find(({ kind }) => kind === 'client') ?? null;
-  const act = firstAct({ manages, over, tasks: plan.counts.tasks, contract: reads.documents ? reads.documents.some(({ kind }) => kind === 'contract') : null, toCheck: reads.reading?.counts?.proposed ?? 0 });
+  const unlinked = finish?.unlinked ?? null;
+  const act = firstAct({ manages, over, tasks: plan.counts.tasks, unlinked, contract: reads.documents ? reads.documents.some(({ kind }) => kind === 'contract') : null, toCheck: reads.reading?.counts?.proposed ?? 0 });
 
   // Today's "drafts to confirm" and Deputy's panel open the page at them.
   const atDrafts = focus === DRAFTS_PART && !!state?.started;
@@ -143,7 +148,8 @@ function Loaded({ w, plan, status, reads, pages, tries, failed, over, moved }: L
     stands: standsOf(finish),
     finish,
     owed: ownedPlanSentence(m, locale, { client, tasks: plan.tasks }),
-    act,
+    act: act && { is: act, ...(act === 'order' && finish?.key ? { onPress: () => sheet.open(finish.key!.taskId, undefined, 'order') } : {}) },
+    phaseBefore: act === 'order' && phaseBefore(plan, finish?.key?.taskId),
     tries,
     failed,
     dates: manages ? { view: dates.data, error: dates.isError ? dates.error : null, retry: () => void dates.refetch() } : null,

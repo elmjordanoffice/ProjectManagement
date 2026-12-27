@@ -67,6 +67,19 @@ export function finishOf(f: Pick<FinishForecast, 'case' | 'today' | 'key' | 'con
   return { ...base, restToPlan, atPace: dated(f.likely), oneDate: f.likely !== null && f.likely === f.earliest };
 }
 
+/** The two days go-live lands on, as every drawing of it takes them. `unlinked`: no work leads to it yet, which is why neither is there. */
+export interface GoLiveLands {
+  plan: string | null;
+  pace: string | null;
+  unlinked?: true;
+}
+
+export const goLiveLands = (finish: Pick<Finish, 'restToPlan' | 'atPace' | 'noDate'>): GoLiveLands => ({
+  plan: finish.restToPlan?.on ?? null,
+  pace: finish.atPace?.on ?? null,
+  ...(finish.noDate === 'unlinked' ? { unlinked: true as const } : {}),
+});
+
 /** What is known of a milestone, from which its dates are taken. */
 export interface MilestoneFacts {
   done: boolean;

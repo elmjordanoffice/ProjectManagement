@@ -44,6 +44,8 @@ export type Step =
 
 /** What is said in the panel, with when it was asked for: null where that wasn't noted, and nothing where it is the plan's word on the last change. */
 export type TaskSaid = PlanSaid & { askedAt?: number | null };
+/** Where a task can be opened at from elsewhere: `order`, to choose what comes before it. */
+export type TaskPart = 'order';
 export type FoldId = 'waits' | 'order' | 'dates' | 'sprints' | 'said' | 'conversation' | 'notes';
 
 export interface TaskPage {
@@ -113,12 +115,14 @@ export function useTaskPage(): TaskPage {
 }
 
 const NONE: ReadonlySet<FoldId> = new Set();
+/** What stands open at each part: the way back from choosing leads to the order it is part of. */
+const AT: Record<TaskPart, { step: Step; open: ReadonlySet<FoldId> }> = { order: { step: { at: 'addLink' }, open: new Set(['order']) } };
 /** What was said by the panel itself, and in which part of it. */
 type Own = TaskSaid & { at: string };
 const QUIET: readonly Own[] = [];
 
 /** The task on its page, or null while the plan at hand doesn't have it, with how it is `looked` for. */
-export function useTask(taskId: string, { see, close, hears = true }: { see: (taskId: string) => void; close: () => void; /** What the plan says of a change is said in it, and not by the page it stands on. */ hears?: boolean }) {
+export function useTask(taskId: string, { see, close, part, hears = true }: { see: (taskId: string) => void; close: () => void; part?: TaskPart; /** What the plan says of a change is said in it, and not by the page it stands on. */ hears?: boolean }) {
   const { locale, m } = useLook();
   const trpc = useTRPC();
   const qc = useQueryClient();
@@ -128,8 +132,8 @@ export function useTask(taskId: string, { see, close, hears = true }: { see: (ta
   const manages = useManages();
   const readOnly = useContext(ReadOnlyContext);
   const actions = usePlanActions();
-  const [step, setStep] = useState<Step>({ at: 'task' });
-  const [open, setOpen] = useState(NONE);
+  const [step, setStep] = useState<Step>(part ? AT[part].step : { at: 'task' });
+  const [open, setOpen] = useState(part ? AT[part].open : NONE);
   const [heard, letGo] = useHeard(hears);
   const [own, setOwn] = useState(QUIET);
   const [saidAt, setSaidAt] = useState<string | null>(null);

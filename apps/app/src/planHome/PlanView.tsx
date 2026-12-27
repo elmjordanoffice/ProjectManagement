@@ -51,7 +51,10 @@ export interface PlanViewProps {
   finish: Finish | null;
   /** How many of the commitments owed to the client are still open. */
   owed: string | null;
-  act: FirstAct | null;
+  /** `onPress`: it opens over the page. The others are pages. */
+  act: { is: FirstAct; onPress?: () => void } | null;
+  /** A phase is linked to go-live, which no work leads to: such a link is ignored. */
+  phaseBefore: boolean;
   /** The managers' alone, and nothing while there is no plan to change. */
   tries: Tries | null;
   /** The changes tried couldn't come. */
@@ -70,7 +73,9 @@ export interface PlanViewProps {
   children?: ReactNode;
 }
 
-const ACT_HREF: Record<FirstAct, string> = { contract: '/plan/documents', facts: '/plan/documents/review', schedule: '/plan/schedule', try: '/plan/what-if' };
+const ACT_HREF: Record<Exclude<FirstAct, 'order'>, string> = { contract: '/plan/documents', facts: '/plan/documents/review', schedule: '/plan/schedule', task: '/plan/schedule?add=task', try: '/plan/what-if' };
+/** What a plan that hasn't begun waits for, by its action. */
+const FIRST = { contract: 'firstNone', facts: 'firstFacts', schedule: 'firstTasks' } as const satisfies Partial<Record<FirstAct, keyof PlanHomeWords['lead']>>;
 const DATES_HREF = '/plan/contract?view=dates';
 /** The most dates a tile holds before the rest are behind its arrow. */
 const MOST = 5;
@@ -122,13 +127,13 @@ const Waits = ({ ways }: { ways: readonly Way[] }) => (
 );
 
 /** When go-live lands against the contract, the page's one action, and the line the contract draws. */
-function Lead({ w, contract: { line, others }, stands: { head, days, met, why }, finish, plan, owed, act, onMethod, tried }: PlanViewProps & { tried: Tried | null }) {
+function Lead({ w, contract: { line, others }, stands: { head, days, met, why }, finish, plan, owed, act, phaseBefore, onMethod, tried }: PlanViewProps & { tried: Tried | null }) {
   const { locale, layout } = useLook();
   const manages = useManages();
   const [listed, setListed] = useState(false);
   const phone = layout === 'phone';
   // A plan without work, or without a go-live, says what it waits for in the place of a number.
-  const begins = act && act !== 'try' ? { contract: w.lead.firstNone, facts: w.lead.firstFacts, schedule: w.lead.firstTasks }[act] : null;
+  const begins = head.is === 'unlinked' ? (finish?.unlinked?.work ? w.lead.unlinked : w.lead.firstTasks) : act && act.is in FIRST ? w.lead[FIRST[act.is as keyof typeof FIRST]] : null;
   const says = days
     ? w.against(days.n, days.basis)
     : head.is === 'done'
@@ -140,11 +145,11 @@ function Lead({ w, contract: { line, others }, stands: { head, days, met, why },
           : !finish?.key && (head.is === 'end' || head.is === 'none')
             ? { words: manages ? w.line.noKey : w.line.noKeyReader }
             : null;
-  const more = [why && (days || !says) ? noDateText(locale, why) : null, owed].filter((said) => said !== null);
+  const more = [why && (days || !says) ? noDateText(locale, why) : null, phaseBefore ? w.lead.phase : null, owed].filter((said) => said !== null);
   const list = line || others.length > 0;
   const go = act ? (
-    <Go arrow href={ACT_HREF[act]}>
-      {w.act[act]}
+    <Go arrow {...(act.is === 'order' ? { onPress: act.onPress } : { href: ACT_HREF[act.is] })}>
+      {w.act[act.is]}
     </Go>
   ) : null;
   const ways =

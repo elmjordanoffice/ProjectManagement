@@ -610,7 +610,7 @@ function statusLines(
   const lines: LaidLine[] = [];
   const statusSource: FigureSource = { measure: 'status', snapshotId: block.snapshotId };
   // With no status yet, that: the forecast under it says why. A client's report says nothing of a status that isn't there.
-  if (!status && reader !== 'client') lines.push({ text: noStatusSaid(locale, null, { drawn: false }), recordId: null, source: statusSource, flagged: false });
+  if (!status && reader !== 'client') lines.push({ text: noStatusSaid(locale, null), recordId: null, source: statusSource, flagged: false });
   if (status && since) lines.push({ text: interpolate(l.statusLine, { status: projectStatusWord(locale, status), since: day(locale, since) }), recordId: null, source: statusSource, flagged: false });
   for (const r of block.reasons) {
     const { reason, reader } = reasonForWords(r, content.audience, block.money);

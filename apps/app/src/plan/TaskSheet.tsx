@@ -1,6 +1,6 @@
 /**
  * How any page opens a task: `useTaskSheet().open(id)`. What opens is src/task/TaskPanel.tsx. A link opens one too, with
- * `?task=` and its id on any page of a project.
+ * `?task=` and its id on any page of a project, and `&part=order` at what comes before it.
  */
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useGlobalSearchParams, usePathname, useRouter } from 'expo-router';
@@ -8,6 +8,7 @@ import { PersonSheetHost, PersonSheetProvider } from '../people/PersonSheet';
 import { TaskPanel } from '../shell/parts';
 import { UndoProvider } from '../state/history';
 import { projectIn } from '../state/address';
+import type { TaskPart } from '../task/useTask';
 import { InProject, useSession } from '../state/session';
 import { ReadOnlyContext } from '../ui';
 import { PlanActionsProvider } from './actions';
@@ -18,9 +19,9 @@ interface TaskSheetControls {
   /**
    * Opens a task. `projectId` names its project when it is not the one open: a line of All my projects opens the task
    * over the page, read in that project and the role held there, without changing the project open
-   * (docs/one-today.md section 4.3).
+   * (docs/one-today.md section 4.3). `part`: where in it, such as what comes before it.
    */
-  open: (taskId: string, projectId?: string) => void;
+  open: (taskId: string, projectId?: string, part?: TaskPart) => void;
   close: () => void;
   openId: string | null;
 }
@@ -28,15 +29,15 @@ interface TaskSheetControls {
 const Ctx = createContext<TaskSheetControls | null>(null);
 
 export function TaskSheetProvider({ children }: { children: ReactNode }) {
-  const [opened, setOpened] = useState<{ taskId: string; projectId: string | null } | null>(null);
+  const [opened, setOpened] = useState<{ taskId: string; projectId: string | null; part?: TaskPart } | null>(null);
   const controls = useMemo<TaskSheetControls>(
-    () => ({ open: (taskId, projectId) => setOpened({ taskId, projectId: projectId ?? null }), close: () => setOpened(null), openId: opened?.taskId ?? null }),
+    () => ({ open: (taskId, projectId, part) => setOpened({ taskId, projectId: projectId ?? null, part }), close: () => setOpened(null), openId: opened?.taskId ?? null }),
     [opened],
   );
   useAddressed(controls.open);
   // A task of another project is left out: an address opens one in the project that is open.
   useEffect(() => setOverPage(opened && !opened.projectId ? opened.taskId : null), [opened]);
-  const panel = opened ? <TaskPanel taskId={opened.taskId} onSee={(taskId) => setOpened({ ...opened, taskId })} onClose={controls.close} /> : null;
+  const panel = opened ? <TaskPanel taskId={opened.taskId} part={opened.part} onSee={(taskId) => setOpened({ taskId, projectId: opened.projectId })} onClose={controls.close} /> : null;
   return (
     <Ctx.Provider value={controls}>
       {children}
@@ -53,8 +54,9 @@ export function TaskSheetProvider({ children }: { children: ReactNode }) {
 
 /** Opens the task an address names, for whoever reads the plan, once the project it names is the one open. The name then leaves the address, so that closing it closes it. */
 function useAddressed(open: TaskSheetControls['open']) {
-  const asked = useGlobalSearchParams<{ task?: string; in?: string }>();
+  const asked = useGlobalSearchParams<{ task?: string; part?: string; in?: string }>();
   const { task } = asked;
+  const part = asked.part === 'order' ? asked.part : undefined;
   const settling = projectIn(asked) !== null;
   const path = usePathname();
   const router = useRouter();
@@ -63,9 +65,9 @@ function useAddressed(open: TaskSheetControls['open']) {
   const id = typeof task === 'string' && !path.startsWith('/plan/what-if') ? task : null;
   useEffect(() => {
     if (!id || !sees || settling) return;
-    router.setParams({ task: undefined });
-    open(id);
-  }, [id, sees, settling, router, open]);
+    router.setParams({ task: undefined, ...(part ? { part: undefined } : {}) });
+    open(id, undefined, part);
+  }, [id, part, sees, settling, router, open]);
 }
 
 /**
@@ -76,7 +78,7 @@ function useAddressed(open: TaskSheetControls['open']) {
  */
 function ElsewhereTask({ projectId, controls, children }: { projectId: string; controls: TaskSheetControls; children: ReactNode }) {
   const { projects } = useSession();
-  const inner = useMemo<TaskSheetControls>(() => ({ ...controls, open: (taskId, other) => controls.open(taskId, other ?? projectId) }), [controls, projectId]);
+  const inner = useMemo<TaskSheetControls>(() => ({ ...controls, open: (taskId, other, part) => controls.open(taskId, other ?? projectId, part) }), [controls, projectId]);
   return (
     <InProject projectId={projectId}>
       <ReadOnlyContext.Provider value={!!projects.find((p) => p.id === projectId)?.archivedOn}>

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Stage } from '@almodeer/domain';
-import { aheadSaid, noStatusSaid, reportHomeWords, seenSaid, type HeadlineAt, type ReasonContext } from '@almodeer/i18n';
+import { aheadSaid, noStatusSaid, noStatusWhy, reportHomeWords, seenSaid, type HeadlineAt, type ReasonContext } from '@almodeer/i18n';
 import { Coming, FootLinks, Go, GroupHeading, PageHead, Second, Tile, TilePage, useLook } from '../kit';
 import { healthAt } from '../health/compose';
 import { healthSeen } from '../health/useHealthPage';
@@ -59,7 +59,7 @@ export function Managers({ stage }: { stage: Stage }) {
     );
   return (
     <>
-      <TilePage head={<PageHead title={sees.says.lines.join(' ')} line={sees.under === 'none' ? noStatusSaid(locale, view.sponsorName, { drawn: lanes.length > 0 }) : lineOf(at, sees.under, view, warning.data ?? null)} />}>
+      <TilePage head={<PageHead title={sees.says.lines.join(' ')} line={sees.under === 'none' ? noStatusSaid(locale, view.sponsorName, { drawn: lanes.length > 0, why: view.noStatus === 'unlinked' ? noStatusWhy(locale, view.noStatus, view.forecast) : null }) : lineOf(at, sees.under, view, warning.data ?? null)} />}>
         <Against status={view} lanes={lanes} budget={budget} sums={areas && <Sums at={areas} seen={seen} />}>
           {archived ? null : (
             <Go arrow landing="new-report" onPress={() => setWriting(true)}>
@@ -101,7 +101,7 @@ export function Managers({ stage }: { stage: Stage }) {
 
 /** Under the page's own line: since when the sponsor has seen it, and the change that is coming. */
 function lineOf(at: HeadlineAt, under: 'since' | 'status', { shown, since, sponsorName }: StatusView, change: Warning | null): string | undefined {
-  const seen = sponsorName ? seenSaid(at, { sponsor: sponsorName, status: shown, since }, { names: under === 'status' }) : null;
+  const seen = sponsorName && shown ? seenSaid(at, { sponsor: sponsorName, status: shown, since }, { names: under === 'status' }) : null;
   const context: ReasonContext = change ?? { money: { currency: '', digits: 0 } };
   const ahead = aheadSaid(at, change && { worse: change.worse && { ...change.worse, reasons: change.worse.reasons.map(forWords) }, better: change.better }, context);
   return [seen, ahead].filter(Boolean).join(' ') || undefined;

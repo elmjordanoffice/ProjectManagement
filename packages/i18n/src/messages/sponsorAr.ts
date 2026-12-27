@@ -50,6 +50,7 @@ export const sponsorAr: typeof sponsorEn = {
   },
   note: {
     meta: '{name}، {date}، كُتبت والحالة «{status}».',
+    metaAlone: '{name}، {date}.',
     changed: 'تغيّرت الحالة منذ كُتبت هذه الملاحظة.',
     earlier: 'الملاحظات السابقة',
     label: 'ملاحظة بجانب الحالة',

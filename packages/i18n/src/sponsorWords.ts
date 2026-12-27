@@ -22,9 +22,9 @@ const longDate = (locale: Locale, date: string) => formatDate(locale, date, 'lon
 /** Block 1's sentence: the status word, then the forecast's sentence as everyone but the managers reads it; a finished project's finish alone. */
 export function sponsorStatusSentence(locale: Locale, status: ProjectStatusWord | null, forecast: ForecastForWords | null, reader: Exclude<ForecastReader, 'manager'> = 'other'): string {
   const word = status && projectStatusWord(locale, status);
-  if (!forecast) return word ? `${word}.` : noStatusSaid(locale, null, { drawn: false });
+  if (!forecast) return word ? `${word}.` : noStatusSaid(locale, null);
   // With no status yet, that and why. A client's report says nothing of a status that isn't there.
-  if (!word) return [reader === 'client' ? null : noStatusSaid(locale, null, { drawn: false }), forecastSentence(locale, forecast, reader)].filter(Boolean).join(' ');
+  if (!word) return [reader === 'client' ? null : noStatusSaid(locale, null), forecastSentence(locale, forecast, reader)].filter(Boolean).join(' ');
   // "Finished on 28 October 2026, 28 days after its contract date, 30 September 2026.", never "Finished. Finished on…".
   if (status === 'finished') return forecastSentence(locale, forecast, reader);
   return interpolate(words(locale).home.statusSentence, { status: word, forecast: forecastSentence(locale, forecast, reader) });
@@ -34,9 +34,11 @@ export function sponsorStatusSentence(locale: Locale, status: ProjectStatusWord 
 // The note and comments
 // ---------------------------------------------------------------------------------------------
 
-/** "Layla Haddad, 10 March 2027, written when the status was At risk." */
-export function noteMeta(locale: Locale, note: { byName: string; on: string; under: ProjectStatusWord }): string {
-  return interpolate(words(locale).note.meta, { name: own(locale, note.byName), date: longDate(locale, note.on), status: projectStatusWord(locale, note.under) });
+/** "Layla Haddad, 10 March 2027, written when the status was At risk.", or without its end where there was no status then. */
+export function noteMeta(locale: Locale, note: { byName: string; on: string; under: ProjectStatusWord | null }): string {
+  const { meta, metaAlone } = words(locale).note;
+  const by = { name: own(locale, note.byName), date: longDate(locale, note.on) };
+  return note.under ? interpolate(meta, { ...by, status: projectStatusWord(locale, note.under) }) : interpolate(metaAlone, by);
 }
 
 /** A comment's author and the project's day it was written. */

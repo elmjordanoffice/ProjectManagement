@@ -40,7 +40,7 @@ export function StatusTile({ home, leads, preview = false, size }: { home: Stood
   const { updated, timeZone, note, reasons, shown } = home.status;
   const why = reasonsOf(locale, home.status, say).slice(0, REASONS);
   return (
-    <Tile size={size} name={leads && reasons.length ? say.why(projectStatusWord(locale, shown)) : say.status.title}>
+    <Tile size={size} name={!leads ? say.status.title : !shown ? say.know.whyNone : reasons.length ? say.why(projectStatusWord(locale, shown)) : say.status.title}>
       {leads ? null : (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 6 }}>
           {says.stone ? <Stone state={says.stone} size={1.25} /> : null}
