@@ -75,7 +75,7 @@ export const headlineExamples: Examples = {
   benefit: { short: [{ left: '850', by: '2027-04-30' }, { left: isolate('12.5%'), by: '2027-04-30' }], no: [{ left: '850' }, { left: isolate('12.5%') }], met: [{ on: '2026-12-31' }], early: [{ n: 2 }, { n: 1 }, { n: 3 }], open: [{ left: '850' }], missed: [{ left: '850', by: '2027-04-30' }], realised: [{ on: '2027-02-08' }], stopped: [{ on: '2027-02-08' }], starts: [{ on: '2027-05-01' }] },
   knowledge: { fit: [{ n: 3 }], used: [{ n: 2 }], clear: [{ n: 42 }], toConfirm: [{ n: 1 }, { n: 3 }], kept: [{ n: 1 }, { n: 4 }], own: [{ n: 3 }] },
   lesson: { cost: [{ sum: sar(64_000) }], saved: [{ sum: sar(18_000) }], took: [{ weeks: 7 }] },
-  portfolio: { risk: [{ n: 1 }] },
+  portfolio: { risk: [{ n: 1 }], shownOn: [{ n: 1 }], shownDone: [{ n: 1 }] },
   all: { needs: [{ n: 6, on: 2 }], partial: [{ n: 4 }], first: [{ n: 2 }] },
   archived: { some: [{ n: 2 }] },
   project: { status: [{ status: 'risk', on: '2027-03-08' }, { status: 'off', on: '2027-03-08' }], track: [{ on: '2027-01-10' }], live: [{ on: '2026-10-28' }], goLive: [{ on: '2027-08-31' }], archived: [{ on: '2027-10-14' }], delivered: [{ on: '2027-08-20' }] },

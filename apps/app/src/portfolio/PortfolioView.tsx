@@ -59,7 +59,7 @@ export function PortfolioView({ list, filters, reading = false, acts, opens = {}
     <TilePage
       head={
         <>
-          <PageHead title={rows.length ? portfolioHeadline(at, rows).lines.join(' ') : w.filter.none} line={w.counted} end={acts.creates && !phone ? <Act href={NEW_PROJECT}>{w.newProject}</Act> : undefined} />
+          <PageHead title={rows.length ? portfolioHeadline(at, rows, total).lines.join(' ') : w.filter.none} line={w.counted} end={acts.creates && !phone ? <Act href={NEW_PROJECT}>{w.newProject}</Act> : undefined} />
           {views}
         </>
       }

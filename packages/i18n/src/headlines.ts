@@ -1088,6 +1088,16 @@ export const headlines = {
     calm: fixed(['No project', 'needs attention'], ['لا مشروع', 'بحاجة إلى انتباه']),
     /** Every one of them has finished. */
     done: fixed(['Every project', 'has finished'], ['انتهت', 'المشاريع كلها']),
+    /** The same three of the projects a filter leaves, or of the only one: nothing is said of the others. */
+    shownOn: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'project', 'projects'), n === 1 ? 'is on track' : 'are on track'],
+      ({ n }) => [counted(n, PROJECT), 'في المسار الصحيح'],
+    ),
+    shownCalm: fixed(['Nothing here', 'needs attention'], ['لا شيء هنا', 'بحاجة إلى انتباه']),
+    shownDone: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'project', 'projects'), n === 1 ? 'has finished' : 'have finished'],
+      ({ n }) => [pick(n, ['انتهى', 'انتهى', 'انتهت', 'انتهى']), counted(n, PROJECT)],
+    ),
     /** The first project began this week. */
     began: fixed(['The first project', 'began this week'], ['بدأ أول مشروع', 'هذا الأسبوع']),
     /** No projects. */
