@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { DEFAULT_LESSON_SCOPE, type CostKind, type LessonScope } from '@almodeer/domain';
 import type { LessonPageWords } from '@almodeer/i18n';
+import { SaidOf, useSaidOf } from '../conversation/SaidOf';
 import { Brought } from '../drafts/Brought';
 import { Act, Acts, Answers, AwaitedPanel, Facts, Field, Go, NotSaved, Panel, Second, useLook, useTell, Words } from '../kit';
 import { useProjectCurrency } from '../knowledge/cost';
@@ -78,6 +79,7 @@ function Opened({ id, read, w, acts, onClose, onAsk }: Omit<Parameters<typeof Op
   const e = [...read.drafts, ...read.lessons].find((x) => x.id === id);
   const lessons = useEntries('lessons');
   const looked = useLooked(id, !!e, lessons);
+  const talk = useSaidOf({ type: 'register_entry', id });
   if (!e) return <AwaitedPanel looked={looked} reading={lessons} title={m.registerPages.names.lessons} gone={m.registerPages.sheet.notFound} blocks={[{ kind: 'title' }, { kind: 'rows', count: 3 }]} onClose={onClose} />;
   const draft = e.state === 'draft';
   const tags = both(e.tags, locale === 'ar');
@@ -103,6 +105,11 @@ function Opened({ id, read, w, acts, onClose, onAsk }: Omit<Parameters<typeof Op
         <Told e={e} />
         {draft ? null : <Shared e={e} edits={read.edits} w={w} acts={acts} />}
         <Origins e={e} w={w} />
+        {talk ? (
+          <Said label={talk.w.title}>
+            <SaidOf of={talk} />
+          </Said>
+        ) : null}
         <Facts
           of={[w.writtenOn(e.raisedOn, e.owner?.name ?? null), ...(tags ? [`${m.knowledge.tags.label}: ${tags}`] : [])]}
         />

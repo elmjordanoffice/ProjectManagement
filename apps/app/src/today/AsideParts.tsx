@@ -2,7 +2,7 @@ import { View } from 'react-native';
 import { calendarDaysBetween } from '@almodeer/domain';
 import type { TileSize } from '@almodeer/tokens';
 import { Tick } from '../drawings';
-import { Done, Facts, Go, LeadFoot, LeadLine, NotSaved, Second, Sides, Third, Tile, TileActs, useLook, Words } from '../kit';
+import { Done, Facts, Go, LeadFoot, LeadLine, NotSaved, Second, Sides, Third, Tile, TileActs, useLook, Words, type SecondProps } from '../kit';
 import { asideOf, type AsideMatter, type AsideOpens } from './aside';
 import { useDayPage, useSays } from './day';
 import { spoken } from './says';
@@ -63,7 +63,10 @@ function AsideActs({ matter, lead }: { matter: AsideMatter; lead: boolean }) {
       </Foot>
     );
   }
-  const [first, ...more] = aside.acts;
+  const met = aside.mark && acts.markMet(aside.mark);
+  const ways = aside.acts.map(({ words, opens: to }): SecondProps => ({ ...opens(to), children: words }));
+  // What is done here comes before what only opens.
+  const [first, ...more]: SecondProps[] = met ? [{ onPress: () => void visit.act(matter.key, async () => ({ words: say.matter.marked, undo: await met() })), waiting: busy, landing: matter.key, children: say.matter.markMet }, ...ways] : ways;
   return (
     <>
       {reminded.did ? (
@@ -73,17 +76,9 @@ function AsideActs({ matter, lead }: { matter: AsideMatter; lead: boolean }) {
       ) : null}
       {error || reminded.error ? <NotSaved error={error ?? reminded.error} /> : null}
       <Foot>
-        {first && lead ? (
-          <Go arrow {...opens(first.opens)} wide={wide}>
-            {first.words}
-          </Go>
-        ) : first ? (
-          <Second {...opens(first.opens)}>{first.words}</Second>
-        ) : null}
+        {first ? lead ? <Go arrow wide={wide} {...first} /> : <Second {...first} /> : null}
         {more.map((act) => (
-          <Third key={act.words} {...opens(act.opens)}>
-            {act.words}
-          </Third>
+          <Third key={act.children} {...act} />
         ))}
         {aside.remind && !reminded.did ? (
           <Third landing={reminding} onPress={() => void visit.act(reminding, async () => ({ words: say.matter.reminded, still: true, undo: await acts.remind(aside.remind!) }))}>

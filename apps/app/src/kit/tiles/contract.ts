@@ -266,9 +266,19 @@ export interface ChosenChipProps {
   children: string;
 }
 
+/** One kind of undated work. A row that can be put away has the press for it at its end (an `Act`), where the others have their arrow, and what that did (a `Done`) stands in the row's place. */
+export interface CountedRow {
+  id: string;
+  count: number;
+  words: string;
+  open: Press;
+  end?: ReactNode;
+  did?: ReactNode;
+}
+
 /** `CountList`: undated work, each kind with its number and the way in. */
 export interface CountListProps {
-  rows: readonly { id: string; count: number; words: string; open: Press }[];
+  rows: readonly CountedRow[];
   none: string;
 }
 

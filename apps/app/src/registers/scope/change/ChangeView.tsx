@@ -7,6 +7,7 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { changeStands, interpolate, isolateName, scopePageWords, slipDay, weighTold } from '@almodeer/i18n';
+import { SaidOf, useSaidOf } from '../../../conversation/SaidOf';
 import { Act, Acts, Band, Brief, Go, Heading, useInFrame, useLook, Words } from '../../../kit';
 import { useSaving } from '../../../lib/useSaving';
 import { useShut } from '../../../state/goOn';
@@ -54,6 +55,7 @@ export function ChangeView({ seen, acts, opens = null, attach }: ChangeViewProps
   // What Deputy makes of it helps the answer, so it comes before one; until it has read it, the answer comes first.
   const readFirst = assessing && !!page.reading;
   const phone = layout === 'phone';
+  const talk = useSaidOf({ type: 'change_request', id: request.id });
   const deputy = <Reading page={page} readOnly={readOnly} folds={assessing} onAsk={acts.askDeputy} />;
   const stands = changeStands({ locale, today }, standingOf(page));
   // It came with no day from the contract, and nobody has set one.
@@ -106,6 +108,12 @@ export function ChangeView({ seen, acts, opens = null, attach }: ChangeViewProps
                   {seen.backlog ? <Backlog of={seen.backlog} readOnly={readOnly} onAdd={async () => (await acts.toBacklog(), tell(m.sprints.request.addedToast))} /> : null}
                   {readFirst ? null : deputy}
                   <Earlier page={page} />
+                  {talk ? (
+                    <View style={{ gap: 12 }}>
+                      <Heading size="name">{talk.w.title}</Heading>
+                      <SaidOf of={talk} />
+                    </View>
+                  ) : null}
                 </View>
                 <ContractSays page={page} missing={edge?.missing ?? null} asks={assessing && !readOnly} />
               </Two>

@@ -281,7 +281,7 @@ test('H16: Hana adds one Library item of each kind; Lina reads them and changes 
   await hana.getByRole('main').getByRole('link', { name: asked }).click();
   const answer = hana.getByRole('dialog', { name: GUIDE });
   await expect(answer.getByText('Is it still right?')).toBeVisible();
-  await expect(answer).toContainText(/Lina.* asked on 10 March/);
+  await expect(answer).toContainText(/Lina.*\sasked\son\s10\sMarch/);
   await answer.getByRole('button', { name: 'Still right' }).click();
   await expect(answer.getByText('Is it still right?')).toHaveCount(0);
   await hana.goto('/today');

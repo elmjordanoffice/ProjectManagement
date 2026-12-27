@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
+import { taskPanelWords } from '@almodeer/i18n';
 import { resetDatabase } from '../global-setup';
-import { DEMO, drawn, expectAccessible, heading, mainNav, openFromSidebar, openSpace, presetLook, searchField, signInAs, trpc, USERS, expectPage, plansPageNames, plansPages } from './helpers';
+import { DEMO, drawn, expectAccessible, heading, mainNav, openFromSidebar, openSpace, presetLook, searchField, signInAs, trpc, USERS, expectPage, plansPageNames, plansPages, said as told } from './helpers';
 import { onProject } from './new-projects';
 import { doTo, listed, more, moveTo, opens, pull, rowsIn, said, spaced } from './agile-pages';
 import { moveDay, playWadiGhaim, wadiGhaimId } from './wadi-ghaim';
@@ -574,4 +575,32 @@ test('F11: closing Sprint 4 on Thursday 11 March 2027: closing comes prepared, a
     await moveDay(ctx.request, '2027-03-10');
     await ctx.close();
   }
+});
+
+test('work in no sprint, which the plan has no row of, opens as the backlog has it wherever it is named, stays so once it is given a sprint there, and opens as a task from then on', async ({ browser }) => {
+  const page = await open(browser, 'layla', '/plan/backlog');
+  const { groups } = await trpc<{ groups: { notInSprint: { id: string; name: string }[] } }>(page.request, 'backlog.page', { projectId: project }, 'query');
+  const item = groups.notInSprint.at(-1)!;
+  const gone = taskPanelWords('en', '2027-03-10').gone;
+  const panel = page.getByRole('dialog', { name: item.name });
+
+  // A message, a search and an address all open it this way.
+  await page.goto(`/run/tasks?task=${item.id}`);
+  const sprint = panel.getByRole('button', { name: /^Sprint: / });
+  await expect(sprint).toHaveAccessibleName('Sprint: Not in a sprint');
+  await expect(panel.getByRole('button', { name: 'Open the task', exact: true })).toHaveCount(0);
+  await expect(told(page, gone)).toHaveCount(0);
+
+  await sprint.click();
+  await page.getByRole('menuitemradio', { name: /^Sprint 5/ }).click();
+  await expect(sprint).toHaveAccessibleName(/^Sprint: Sprint 5/);
+  await panel.getByRole('button', { name: 'Open the task', exact: true }).click();
+  await expect(panel.getByRole('combobox', { name: 'Write a comment' })).toBeVisible();
+  await expect(sprint).toHaveCount(0);
+
+  // One that is nowhere says so.
+  await page.goto('/run/tasks?task=01a2309e-0000-7000-8000-000000000001');
+  await expect(told(page, gone).first()).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.context().close();
 });

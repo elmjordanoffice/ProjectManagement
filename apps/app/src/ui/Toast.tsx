@@ -6,6 +6,7 @@ import { corner, radius, shadow, space } from '@almodeer/tokens';
 import { Grown } from '../kit/frame/Grown';
 import { useStack } from '../kit/frame/useStack';
 import type { TargetNode } from '../kit/Target';
+import { spoke } from '../lib/fromPanel';
 import { onSaveUnanswered } from '../lib/query';
 import { saveErrorText } from '../lib/readErrorText';
 import { useTheme } from '../theme/ThemeProvider';
@@ -23,7 +24,10 @@ interface ToastItem {
   action?: { label: string; run: () => void };
 }
 
-const ToastContext = createContext<(t: Omit<ToastItem, 'id'>) => void>(() => undefined);
+/** Shows one, and gives what takes it away again. `named`: it says which change it is about, so the notice that no answer came can't have said it already. */
+type Show = (t: Omit<ToastItem, 'id'>, named?: boolean) => () => void;
+const nothing = () => undefined;
+const ToastContext = createContext<Show>(() => nothing);
 
 /** What is on show, and the open sheets that can show it: a sheet covers the page, so the one on top shows it in the page's place. */
 interface Shown {
@@ -46,10 +50,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
   const [sheets, setSheets] = useState<readonly string[]>([]);
   const next = useRef(1);
-  const add = useCallback((item: Omit<ToastItem, 'id'>) => {
-    const id = next.current++;
-    setItems((list) => standing(list, { ...item, id }));
-  }, []);
+  const dismiss = useCallback((id: number) => setItems((list) => list.filter((i) => i.id !== id)), []);
+  const add = useCallback<Show>(
+    (item) => {
+      const id = next.current++;
+      spoke();
+      setItems((list) => standing(list, { ...item, id }));
+      return () => dismiss(id);
+    },
+    [dismiss],
+  );
   const words = useRef(t);
   words.current = t;
   const noAnswerAt = useRef(0);
@@ -61,14 +71,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       }),
     [add],
   );
-  const show = useCallback(
-    (item: Omit<ToastItem, 'id'>) => {
-      if (item.tone === 'error' && Date.now() - noAnswerAt.current < SAME_SAVE_MS) return;
-      add(item);
-    },
-    [add],
-  );
-  const dismiss = useCallback((id: number) => setItems((list) => list.filter((i) => i.id !== id)), []);
+  const show = useCallback<Show>((item, named) => (item.tone === 'error' && !named && Date.now() - noAnswerAt.current < SAME_SAVE_MS ? nothing : add(item)), [add]);
   const enter = useCallback((sheet: string) => {
     setSheets((list) => [...list, sheet]);
     return () => setSheets((list) => list.filter((s) => s !== sheet));
@@ -181,6 +184,8 @@ export function useToast() {
     () => ({
       success: (message: string, action?: ToastItem['action']) => show({ tone: 'success', message, action }),
       error: (message: string, action?: ToastItem['action']) => show({ tone: 'error', message, action }),
+      /** A change that failed, by the name of what it was made to. */
+      failed: (message: string, action?: ToastItem['action']) => show({ tone: 'error', message, action }, true),
       /** Neither: something to answer, such as whether to undo a change made on another page. */
       asked: (message: string, action?: ToastItem['action']) => show({ tone: 'asked', message, action }),
     }),

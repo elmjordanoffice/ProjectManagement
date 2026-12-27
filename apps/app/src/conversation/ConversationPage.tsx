@@ -9,6 +9,7 @@ import { Act, Acts, Filter, Ground, Loading, Menu, NotLoaded, NotSaved, NotShare
 import { PageArea, usePageWidth } from '../kit/Brief';
 import { Fade } from '../kit/Fade';
 import type { Follow } from '../kit/frame/room';
+import { slides } from '../kit/frame/useAside';
 import { useFolding } from '../kit/frame/useFolding';
 import { useKeysRoom } from '../kit/frame/useKeysRoom';
 import { BenchLine } from '../kit/Workbench';
@@ -20,6 +21,7 @@ import { ArrowUpRightIcon, CaretDownIcon, CaretRightIcon, ChatCircleTextIcon, Do
 import { useChannel, useKept, type RecordedView } from './data';
 import { announcements, everyMessage, type Held, type Said } from './hold';
 import { outbox, useOutboxPlace } from './outbox';
+import { Keep } from './Keep';
 import { Announce, FilesAndPins, Find, Photo, Remove, SaidElsewhere } from './Panels';
 import { lineOf } from './record';
 import { Recorded } from './Recorded';
@@ -177,7 +179,7 @@ function Channel({ project, held, channel, around, at }: { project: ProjectSumma
   const empty = !held.messages.length && !held.hasOlder && !unsent;
   // The cards keep their column while none waits, so nothing moves across the page as the last is dealt with.
   const beside = wide && !empty && shows === 'messages';
-  const talk: Talk = { w, projectId: project.id, held, waiting: waiting.data ?? null, became, beside, manages, acts, lit, to, open, answer: setAnswering };
+  const talk: Talk = { w, projectId: project.id, held, waiting: waiting.data ?? null, became, beside, manages, keeps: manages && held.channel.may.write, acts, lit, to, open, answer: setAnswering };
 
   // Each press goes on to the next of them, in the order of the messages.
   const next = useRef(0);
@@ -247,7 +249,7 @@ function Channel({ project, held, channel, around, at }: { project: ProjectSumma
       <PageArea page={page}>
         <Ground of="paper" style={{ flex: 1, direction: dir }}>
           <UnderTheBar held={phone}>
-            <View style={[{ flex: 1, minHeight: 0, paddingTop: phone ? 4 : 12, paddingBottom: phone ? (keys.open ? 8 + keys.behind : tabs + (archived || !streams ? 14 : 2)) : 18 }, side]}>
+            <View {...slides} style={[{ flex: 1, minHeight: 0, paddingTop: phone ? 4 : 12, paddingBottom: phone ? (keys.open ? 8 + keys.behind : tabs + (archived || !streams ? 14 : 2)) : 18 }, side]}>
               <View onLayout={measure} style={{ flex: 1, minHeight: 0 }}>
                 {goes || folds ? null : top}
                 {!streams ? (
@@ -341,6 +343,8 @@ function Over({ opened: { what, kind }, onClose }: { opened: { what: Opened; kin
       return <Find onClose={onClose} to={to} />;
     case 'photo':
       return <Photo key={what.file.id} file={what.file} onClose={onClose} />;
+    case 'keep':
+      return <Keep key={what.files[0]!.id} files={what.files} onClose={onClose} />;
     case 'remove':
       return <Remove key={what.said.id} said={what.said} onClose={onClose} />;
   }

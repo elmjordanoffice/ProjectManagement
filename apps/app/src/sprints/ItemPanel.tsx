@@ -4,14 +4,15 @@
  * Its name, kind, epic and conditions are written with one Save. Who sees it outside the team is the project manager's
  * alone to change. Each part is changed only by those the server lets change it.
  */
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
-import { jiraHistoryLines } from '@almodeer/i18n';
+import { jiraHistoryLines, sprintPageWords } from '@almodeer/i18n';
 import { Brought } from '../drafts/Brought';
 import { useLook } from '../kit/look';
 import { Act, Acts, Answers, Field, Go, Loading, NotLoaded, NotSaved, Panel, PickField } from '../kit/parts';
 import { Words } from '../kit/Words';
 import { useTRPCClient } from '../lib/trpc';
+import { usePlan } from '../plan/data';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { useStands } from '../registers/Stands';
 import { useCorrection } from '../registers/useCorrection';
@@ -19,7 +20,7 @@ import { useSession } from '../state/session';
 import { useBacklog, useItem, type BacklogPage, type ItemPage } from './data';
 import { EstimatePick } from './EstimatePick';
 import { AnswerActs, homeOf, Lines } from './Panels';
-import { OwnersOf, SizeRow } from './pieces';
+import { OwnersOf, Section, SizeRow } from './pieces';
 import { useSave, useSprintWords, useVoices, type Work } from './useWork';
 import { answerText, criteriaLines, releaseLabel } from './words';
 
@@ -32,24 +33,23 @@ interface Typed {
   criteria: string;
 }
 
-export function ItemPanel({ itemId, onClose }: { itemId: string | null; onClose: () => void }) {
+export function ItemPanel({ itemId, onClose, onTask }: { itemId: string; onClose: () => void; /** Opens it as a task, where this stands in that one's place. */ onTask?: () => void }) {
   const loaded = useItem(itemId);
   const backlog = useBacklog();
-  if (!itemId) return null;
-  if (loaded.data && backlog.data) return <Opened key={loaded.data.item.id} data={loaded.data} backlog={backlog.data} onClose={onClose} />;
+  if (loaded.data && backlog.data) return <Opened key={loaded.data.item.id} data={loaded.data} backlog={backlog.data} onClose={onClose} onTask={onTask} />;
   return <Waiting failed={loaded.isError ? loaded : backlog.isError ? backlog : null} onClose={onClose} />;
 }
 
 function Waiting({ failed, onClose }: { failed: { error: unknown; refetch: () => unknown } | null; onClose: () => void }) {
-  const { m } = useLook();
+  const { locale } = useLook();
   return (
-    <Panel open onClose={onClose} title={failed ? m.sprints.item.name : m.common.loading}>
+    <Panel open onClose={onClose} title={sprintPageWords(locale, '').item[failed ? 'failed' : 'loading']}>
       {failed ? <NotLoaded error={failed.error} onRetry={() => void failed.refetch()} /> : <Loading blocks={[{ kind: 'title' }, { kind: 'button' }, { kind: 'rows', count: 4 }]} />}
     </Panel>
   );
 }
 
-function Opened({ data, backlog, onClose }: { data: ItemPage; backlog: BacklogPage; onClose: () => void }) {
+function Opened({ data, backlog, onClose, onTask }: { data: ItemPage; backlog: BacklogPage; onClose: () => void; onTask?: () => void }) {
   const { item, can } = data;
   const { locale, m } = useLook();
   const w = useSprintWords(backlog.today);
@@ -60,6 +60,8 @@ function Opened({ data, backlog, onClose }: { data: ItemPage; backlog: BacklogPa
   const quick = useSave();
   const typing = useSave();
   const { open: openTask } = useTaskSheet();
+  // One in no sprint has no days, so the plan holds no task of it to open.
+  const planned = !!usePlan().data?.tasks.some((t) => t.id === item.id);
   const parent = data.parentId && backlog.epics.some((e) => e.id === data.parentId) ? data.parentId : 'none';
   const kept: Typed = { name: item.name, kind: item.kind, epic: parent, criteria: item.criteria.join('\n') };
   // What somebody else changes meanwhile stays, and stands under what the person wrote over it.
@@ -155,15 +157,18 @@ function Opened({ data, backlog, onClose }: { data: ItemPage; backlog: BacklogPa
         <Section title={w.item.who}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 14 }}>
             <OwnersOf names={item.owners} page={page} />
-            <Act
-              small
-              onPress={() => {
-                onClose();
-                openTask(item.id);
-              }}
-            >
-              {w.item.openTask}
-            </Act>
+            {planned ? (
+              <Act
+                small
+                onPress={() => {
+                  if (onTask) return onTask();
+                  onClose();
+                  openTask(item.id);
+                }}
+              >
+                {w.item.openTask}
+              </Act>
+            ) : null}
           </View>
         </Section>
         {writing ? (
@@ -247,19 +252,5 @@ function Opened({ data, backlog, onClose }: { data: ItemPage; backlog: BacklogPa
         ) : null}
       </View>
     </Panel>
-  );
-}
-
-export function Section({ title, end, children }: { title: string; end?: ReactNode; children: ReactNode }) {
-  return (
-    <View style={{ gap: 6 }}>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 14 }}>
-        <Words as="note" weight="600" heading={3}>
-          {title}
-        </Words>
-        {end}
-      </View>
-      {children}
-    </View>
   );
 }
