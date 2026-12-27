@@ -77,7 +77,8 @@ export default {
   linkGone: link({ 'liveLink.open': { available: false, organisation: 'Sarab Systems' } }),
   linkUnknown: link({ 'liveLink.open': { available: false, organisation: null } }),
   linkFailed: link({ 'liveLink.open': new Refused('INTERNAL_SERVER_ERROR') }),
-  loading: page({}),
+  /** The project's answers hold a report for the lists to draw its first page from, so here it is left out. */
+  loading: page({ 'reports.get': undefined }),
   notShared: page({ 'reports.get': new Refused('notFound', 404) }),
   failed: page({ 'reports.get': new Refused('INTERNAL_SERVER_ERROR') }),
 };

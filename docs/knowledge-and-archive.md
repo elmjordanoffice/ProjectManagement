@@ -218,7 +218,7 @@ So the archive adds no reader to any record. A file added to the archive is shar
 ### 5.1 Adding a file
 
 "Add a file" «إضافة ملف», for the managers, on Files and in the command palette. One sheet:
-1. **The file.** PDF, Word, Excel, PowerPoint, PNG, JPEG or HEIC, up to 50 MB, as the document pipeline allows. The same file added twice is stored once, and the project refuses it as already there, as for sources.
+1. **The file.** PDF, Word, Excel, PowerPoint, PNG, JPEG or HEIC, up to 50 MB, as the document pipeline allows. The same file added twice is stored once, and the project refuses it as already there, as for sources. A version or a signed copy whose answer was lost on the way is not refused at the second press: the same file with the same words gets the one that is there, and one upload of a file is taken at a time, so it never stands twice. The same holds for a contract and the other documents Deputy reads: a second press after a lost answer gets the one that is there, and starts no second reading.
 2. **What it is:** its kind (Deliverable «مُخرَج», Correspondence «مراسلات», Approval «موافقة», Signed copy «نسخة موقَّعة», Drawing «مخطط», Photo «صورة», Other «أخرى»), its title, filled from the file's name, and its date, if it carries one.
 3. **Its lifecycle,** chosen by the manager, Received by default for correspondence and Draft for a deliverable.
 4. **A description** «وصف», up to 500 characters, required for a scan or an image (section 5.2).
