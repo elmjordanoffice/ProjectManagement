@@ -21,6 +21,8 @@ const PHONE = { width: 390, height: 844 };
 /** Where a message names a record, its words hold this and the record's title is read in its place. */
 const RECORD_MARK = '\uFFFC';
 const PROMISE = 'Section 5 is half written. I will send the interface list by Thursday.';
+/** The sentence of it that holds the promise, which is all that the commitment made from it quotes. */
+const QUOTED = 'I will send the interface list by Thursday.';
 const ANNOUNCED = 'The design review has not started. Until the solution design document is complete, please send no draft of it to Qamar.';
 
 /** A new browser signed in as someone, opened at a path. */
@@ -238,7 +240,7 @@ test('what the conversation says of a record stands on the record’s own page f
   const made = layla.getByRole('dialog', { name: 'Send the interface list' });
   await made.getByRole('button', { name: 'In the conversation. From the team channel · 8 March' }).click();
   await expect(made).toContainText('The words it was made from');
-  await expect(made).toContainText(PROMISE);
+  await expect(made).toContainText(QUOTED);
   await expectAccessible(layla);
   await made.getByRole('link', { name: 'From the team channel · 8 March 2027' }).click();
   await expect(layla).toHaveURL(/\/run\/conversation\?message=/);
@@ -285,14 +287,14 @@ test('Layla takes the words a commitment was made from off it, once she is asked
   await expect(made).toContainText('The record and its link to the message stay. The words can’t be brought back.');
   await made.getByRole('button', { name: 'Keep them' }).click();
   await expect(takeOff).toBeFocused();
-  await expect(made).toContainText(PROMISE);
+  await expect(made).toContainText(QUOTED);
   await takeOff.click();
   await made.getByRole('button', { name: 'Take them off' }).click();
   await expect(made.getByText('The words are off this record')).toBeFocused();
-  await expect(made).not.toContainText(PROMISE);
+  await expect(made).not.toContainText(QUOTED);
   await layla.reload();
   await read();
-  await expect(made).not.toContainText(PROMISE);
+  await expect(made).not.toContainText(QUOTED);
   await expect(takeOff).toHaveCount(0);
   // The message keeps its own words, and still shows what it became.
   await made.getByRole('link', { name: 'From the team channel · 8 March 2027' }).click();
@@ -439,9 +441,12 @@ test('Layla keeps the whiteboard’s photo with the project from its message, on
 
 test('of a message with several files, Layla says which one she keeps', async ({ browser }) => {
   const layla = await open(browser, 'layla', '/run/conversation');
-  const chooser = layla.waitForEvent('filechooser');
-  await layla.getByRole('button', { name: 'Attach a file or a photo' }).click();
-  await (await chooser).setFiles(['clinics', 'wards'].map((name) => ({ name: `${name}.txt`, mimeType: 'text/plain', buffer: Buffer.from(`The ${name} of the pilot`) })));
+  for (const name of ['clinics', 'wards']) {
+    const chooser = layla.waitForEvent('filechooser');
+    await layla.getByRole('button', { name: 'Attach a file or a photo' }).click();
+    await (await chooser).setFiles({ name: `${name}.txt`, mimeType: 'text/plain', buffer: Buffer.from(`The ${name} of the pilot`) });
+    await expect(layla.getByRole('button', { name: new RegExp(`^Take .?${name}\\.txt.? out$`) })).toBeVisible();
+  }
   await box(layla).fill('The two lists for the pilot.');
   await layla.getByRole('button', { name: 'Send', exact: true }).click();
   const lists = message(layla, 'The two lists for the pilot.');
