@@ -11,6 +11,7 @@ import { formatDate, formatNumber, interpolate, intlTag, pluralise, type Locale 
 import type { HeadlineSaid } from './headlines';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
+import { currencyName } from './moneyFormat';
 import { firstName, isolateName, joinList, names, personName } from './names';
 
 const NB = '\u00a0';
@@ -143,7 +144,7 @@ function tiled(locale: Locale, t: typeof en.day.tiles, date: (on: string) => str
     orOn: (on: string) => interpolate(t.or, { date: date(on) }),
     /** A sum in whole units, and its currency small before it. */
     amount: (minor: bigint, digits: number) => formatNumber(locale, Math.round(Number(minor) / 10 ** digits)),
-    currency: (code: string) => (locale === 'ar' ? ((ar.money.budget.currency as Record<string, string>)[code] ?? code) : code),
+    currency: (code: string, figure?: string) => currencyName(locale, code, figure),
     pinContract: (on: string) => interpolate(t.pinContract, { date: formatDate(locale, on, 'short').replaceAll(' ', NB) }),
     /** The commitments by how each stands: the one that leads, the key's words, and all of it in a sentence. */
     commitmentsAre: ({ done, late, risk, due }: { done: number; late: number; risk: number; due: number }) => {

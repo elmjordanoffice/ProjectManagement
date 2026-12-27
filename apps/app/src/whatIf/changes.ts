@@ -4,7 +4,7 @@
  */
 import type { WhatIfChange, WhatIfChangeKind, WhatIfNames, WhatIfPlan } from '@almodeer/domain';
 import { calendarDaysBetween, WHAT_IF_LIMITS } from '@almodeer/domain';
-import { budgetAmount, changeShortName, type WhatIfPageWords } from '@almodeer/i18n';
+import { changeShortName, formatMoneyMinor, type WhatIfPageWords } from '@almodeer/i18n';
 import type { Locale } from '@almodeer/i18n';
 import { createCalendar, type Calendar } from '@almodeer/schedule';
 
@@ -161,7 +161,7 @@ export interface Said {
 type Named = WhatIfNames & Pick<WhatIfPlan, 'money'>;
 
 /** An amount of the project's money, or the bare figure while no currency is confirmed. */
-export const amountOf = (locale: Locale, plan: Pick<WhatIfPlan, 'money'>, minor: string): string => (plan.money ? budgetAmount(locale, minor, plan.money.digits, plan.money.currency) : minor);
+export const amountOf = (locale: Locale, plan: Pick<WhatIfPlan, 'money'>, minor: string): string => (plan.money ? formatMoneyMinor(locale, minor, plan.money.digits, plan.money.currency) : minor);
 
 /** A record's own words inside a sentence, which has the only full stop. An abbreviation keeps its own. */
 const inside = (title: string): string => title.replace(/(\p{L}{4})\.\s*$/u, '$1');

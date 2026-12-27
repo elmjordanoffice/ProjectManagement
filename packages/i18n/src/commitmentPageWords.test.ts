@@ -11,7 +11,7 @@ describe('the words of the Commitments page', () => {
     expect(en.counted({ open: 24, late: 5, risk: 0 })).toBe('24 open: 5 late');
     expect(en.counted({ open: 18, late: 0, risk: 0 })).toBe('18 open, none late');
     expect(en.counted({ open: 0, late: 0, risk: 0 })).toBe('Nothing open');
-    expect(ar.counted({ open: 24, late: 5, risk: 3 })).toBe('24 التزامًا مفتوحًا: 5 متأخرة، و3 في خطر');
+    expect(ar.counted({ open: 24, late: 5, risk: 3 })).toBe('24 التزامًا مفتوحًا: 5 متأخرة، و3 معرّضة للخطر');
     expect(ar.counted({ open: 2, late: 0, risk: 0 })).toBe('التزامان مفتوحان، غير متأخرين');
   });
 

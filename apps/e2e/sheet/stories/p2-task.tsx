@@ -7,6 +7,7 @@ import { lists } from '../answers/plans';
 import project from '../answers/schedule.json';
 import { people } from '../answers/p3Team';
 import captured from '../answers/task.json';
+import { bare, called, usePresses } from '../pressed';
 import { Refused, served, type Answers } from '../served';
 import type { Stories, Story } from '../story';
 
@@ -160,35 +161,23 @@ const draft = { id: 'draft', taskId: DESIGN, state: 'ready', percent: 70, note: 
 
 /* ---- the stories ---- */
 
-/** What a control is called. Its words keep some of their spaces from breaking, and hold their bolder width unseen. */
-const bare = (words: string) => words.replace(/[\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim();
-const called = (el: HTMLElement) => {
-  const whole = el.cloneNode(true) as HTMLElement;
-  for (const unheard of whole.querySelectorAll('[aria-hidden="true"]')) unheard.remove();
-  return bare(el.getAttribute('aria-label') ?? whole.textContent ?? '');
-};
 type Press = readonly [en: string, ar: string];
 const [en, ar] = [taskPanelWords('en', TODAY), taskPanelWords('ar', TODAY)];
 const its = (of: (w: TaskPanelWords) => string): Press => [bare(of(en)), bare(of(ar))];
+
+/** What is pressed in a task's panel, by its words or by how they begin, or in a menu that it opened. */
+const inPanel = (each: Press) => (el: HTMLElement): boolean => {
+  if (!el.closest('[role="dialog"], [role="complementary"], [role="menu"]')) return false;
+  const words = called(el);
+  const chosen = el.role === 'radio' || el.hasAttribute('aria-pressed');
+  return each.some((name) => words === name || ['.', ' ', ':'].some((end) => words.startsWith(`${name}${end}`)) || (chosen && words.startsWith(name)));
+};
 
 /** Opens the task as a page does, then presses in its panel what a person would, one after the other. */
 function Opened({ id, each, children }: { id: string; each: readonly Press[]; children: ReactNode }) {
   const sheet = useTaskSheet();
   useEffect(() => sheet.open(id), []);
-  useEffect(() => {
-    let left = [...each];
-    let tries = 0;
-    const wait = setInterval(() => {
-      const next = left[0];
-      const at = next && [...document.querySelectorAll<HTMLElement>('[role="dialog"] :is(button, a, [role="button"], [role="radio"]), [role="complementary"] :is(button, a, [role="button"], [role="radio"]), [role^="menuitem"]')].find((el) => next.some((name) => called(el) === name || called(el).startsWith(`${name}.`) || called(el).startsWith(`${name} `) || called(el).startsWith(`${name}:`) || ((el.role === 'radio' || el.hasAttribute('aria-pressed')) && called(el).startsWith(name))));
-      if (at) {
-        at.click();
-        left = left.slice(1);
-      }
-      if (!left.length || ++tries > 60) clearInterval(wait);
-    }, 80);
-    return () => clearInterval(wait);
-  }, [each]);
+  usePresses(each.map((names) => ({ name: names.join(' / '), is: inPanel(names) })));
   return children;
 }
 

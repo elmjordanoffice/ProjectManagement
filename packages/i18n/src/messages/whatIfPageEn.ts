@@ -9,13 +9,13 @@ const plural = (p: Plural): Plural => p;
  */
 export const whatIfPageEn = {
   name: 'What if…',
-  kept: plural({ one: '1 change kept', other: '{count} changes kept' }),
+  kept: plural({ one: '1 change saved', other: '{count} changes saved' }),
   views: { label: 'How to see it', one: 'One change', side: 'Side by side' },
   more: 'More',
   try: 'Try a change',
 
   list: {
-    label: 'Changes kept',
+    label: 'Changes saved',
     plan: '{key} if the rest goes to plan',
     pace: '{key} at the pace so far',
     end: 'The plan’s end',
@@ -23,8 +23,8 @@ export const whatIfPageEn = {
     later: '{days} later',
     same: '{key} doesn’t move',
     noPace: 'No date at this pace yet',
-    fresh: 'Not kept yet',
-    edited: 'Changed, not kept yet',
+    fresh: 'Not saved yet',
+    edited: 'Changed, not saved yet',
     inPlan: 'In the Schedule',
     moved: 'Moved on {date}',
     waiting: 'Working it out',
@@ -226,12 +226,12 @@ export const whatIfPageEn = {
     stays: 'The baseline and the contract’s dates stay.',
     move: plural({ one: 'Move 1 task', other: 'Move {count} tasks' }),
     put: 'Put it in the plan',
-    keep: 'Keep it',
-    fresh: 'Not kept yet.',
-    edited: 'Changed since it was kept.',
-    kept: 'Kept',
-    back: 'Put it back as it was kept',
-    drop: 'Don’t keep it',
+    keep: 'Save it',
+    fresh: 'Not saved yet.',
+    edited: 'Changed since it was saved.',
+    kept: 'Saved',
+    back: 'Put it back as it was saved',
+    drop: 'Don’t save it',
     moved: plural({ one: '1 task moved in the Schedule', other: '{count} tasks moved in the Schedule' }),
     movedShort: plural({ one: '1 task moved', other: '{count} tasks moved' }),
     placed: 'It is in the Schedule now',
@@ -280,7 +280,7 @@ export const whatIfPageEn = {
     open: 'Open',
     openNamed: 'Open {name}',
     pick: 'The bar at the foot moves {name}',
-    hidden: 'Kept but not shown',
+    hidden: 'Saved but not shown',
     swap: 'Change what is shown',
     table: 'Where the contract’s dates land',
     due: 'Due',
@@ -296,7 +296,7 @@ export const whatIfPageEn = {
     costs: 'Extra costs',
     none: 'None',
     noDelay: 'No delay',
-    empty: 'Keep a change and it stands here beside the plan as it is.',
+    empty: 'Save a change and it stands here beside the plan as it is.',
   },
 
   trying: {
@@ -306,7 +306,7 @@ export const whatIfPageEn = {
     waits: 'What it waits for',
     money: 'Money',
     foot: 'Nothing in the plan changes until you move it there.',
-    tooMany: 'Ten changes are kept, which is the most. Delete one to keep another: the oldest is {name}.',
+    tooMany: 'Ten changes are saved, which is the most. Delete one to save another: the oldest is {name}.',
     deleteOldest: 'Delete {name}',
     missing: {
       dependency: 'The dependency log holds none that a task waits for.',
@@ -319,7 +319,7 @@ export const whatIfPageEn = {
   },
 
   start: {
-    title: 'Nothing kept yet',
+    title: 'Nothing saved yet',
     body: 'Change one thing and see the dates, the money and the commitments move. Nothing in the plan changes until you move it there.',
     dependency: 'What if {name} arrives two weeks late?',
     overlap: 'What if {task} starts before {from} is done?',
@@ -330,5 +330,5 @@ export const whatIfPageEn = {
   },
   noPlan: { title: 'Nothing to try yet', body: 'A change here moves the tasks in the Schedule, and it has none yet.', schedule: 'Open the Schedule' },
   finished: { title: 'The project has finished', body: 'A change moves work that is still to come, and none is left.' },
-  gone: 'This change is no longer kept.',
+  gone: 'This change is no longer saved.',
 };

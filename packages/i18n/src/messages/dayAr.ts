@@ -217,7 +217,7 @@ export const dayAr = {
     commitments: 'الالتزامات',
     openCommitments: 'فتح الالتزامات',
     lateOf: plural({ one: 'فات موعده', two: 'فات موعدهما', other: 'فات موعدها' }),
-    riskOf: plural({ one: 'في خطر', other: 'في خطر' }),
+    riskOf: plural({ one: 'معرّض للخطر', two: 'معرّضان للخطر', other: 'معرّضة للخطر' }),
     doneOf: plural({ one: 'منجز', two: 'منجزان', few: 'منجزة', many: 'منجزًا', other: 'منجز' }),
     of: plural({ one: 'من أصل التزام واحد', two: 'من أصل التزامين', few: 'من أصل {count} التزامات', many: 'من أصل {count} التزامًا', other: 'من أصل {count} التزام' }),
     key: '{count} {is}',

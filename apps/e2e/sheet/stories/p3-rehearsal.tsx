@@ -1,24 +1,13 @@
-import { useEffect } from 'react';
 import { RehearsalPage } from '@/rehearsal/page/RehearsalPage';
 import { answered, as, base, finished, heldInArabic, nothing, opening, project, rehearsal, room, roomWith, signsOnly } from '../answers/p3Rehearsal';
+import { usePressed } from '../pressed';
 import { Refused, served, type Answers } from '../served';
 
 const page = (over: Answers = {}, Page = () => <RehearsalPage rehearsalId={null} />) => served({ at: '/plan/rehearsal', answers: { ...base, ...over } }, Page);
 /** The page after a press or two on what it offers, by its words in either language. */
 const pressed = (words: readonly RegExp[], over: Answers = {}) =>
   page(over, function Pressed() {
-    useEffect(() => {
-      let at = 0;
-      const tick = setInterval(() => {
-        const found = Array.from(document.querySelectorAll<HTMLElement>('main button, main a, main [role="button"], button')).find((x) => words[at]?.test(x.textContent ?? ''));
-        if (found) {
-          found.click();
-          at += 1;
-        }
-        if (at === words.length) clearInterval(tick);
-      }, 120);
-      return () => clearInterval(tick);
-    }, []);
+    usePressed(words);
     return <RehearsalPage rehearsalId={null} />;
   });
 

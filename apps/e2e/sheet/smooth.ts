@@ -183,7 +183,10 @@ const turnedRound: Check[] = Object.entries(boxes).map(([name, of]) => ({
     await there(page);
     const again = await watched(page, most, 'opens', before);
     if (again) return again;
-    return (await nothingLeft(page)) ? null : 'what it took over from is still there';
+    // Deputy's stone may still be on its way to the panel by then, and is gone when it has arrived.
+    if (await page.locator('[data-leaving]').locator('[data-glass], [data-solid]').count()) return 'what it took over from is still there';
+    await settle(page);
+    return (await nothingLeft(page)) ? null : 'something is still on its way out';
   },
 }));
 

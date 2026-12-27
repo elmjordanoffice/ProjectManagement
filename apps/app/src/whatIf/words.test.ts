@@ -38,10 +38,10 @@ describe('a scenario’s first sentence (section 3.2)', () => {
 });
 
 describe('money in one form', () => {
-  it('writes an amount as the budget does: "SAR 24,000.00", «24,000.00 ريال»', () => {
+  it('writes an amount as the budget does: "SAR 24,000", «24,000 ريال»', () => {
     const money = { money: { currency: 'SAR', digits: 2, forecastMinor: null } };
-    expect(amount('en', money, '2400000')).toBe('SAR 24,000.00');
-    expect(amount('ar', money, '2400000')).toBe('24,000.00 ريال');
+    expect(amount('en', money, '2400000')).toBe('SAR\u00a024,000');
+    expect(amount('ar', money, '2400000')).toBe('24,000\u00a0ريال');
   });
 });
 

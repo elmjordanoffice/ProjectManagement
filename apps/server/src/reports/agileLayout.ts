@@ -6,7 +6,6 @@
  * sentences are the chart's own words, from packages/i18n.
  */
 import {
-  amountPhrase,
   burndownMarkWords,
   burndownTextEquivalent,
   burndownTitle,
@@ -23,6 +22,7 @@ import {
   sprintName,
   velocityMarkWords,
   velocityTitle,
+  workPhrase,
   type Locale,
 } from '@almodeer/i18n';
 import type { BurnupInput } from '@almodeer/charts';
@@ -61,7 +61,8 @@ export function sprintsLines(locale: Locale, block: SprintsBlock, shown: ShownFi
     from: formatDate(locale, block.sprint.startsOn, 'short'),
     to: formatDate(locale, block.sprint.endsOn, 'medium'),
     done: shown.text(block.figures.done),
-    scope: amountPhrase(locale, block.unit, scope, 'of'),
+    // A report names clauses, so an item of the backlog has its full name in it.
+    scope: workPhrase(locale, block.unit, scope, 'of'),
   });
   const lines: Line[] = [line(head)];
   if (block.sprint.goal) lines.push(line(interpolate(w.goal, { goal: own(locale, block.sprint.goal) })));
@@ -69,7 +70,7 @@ export function sprintsLines(locale: Locale, block: SprintsBlock, shown: ShownFi
   if (carried > 0) lines.push(line(pluralise(locale, block.sprint.state === 'closed' ? w.carriedOn : w.carriedIn, carried)));
   const accepted = num(shown.raw(block.figures.accepted));
   const returned = num(shown.raw(block.figures.returned));
-  lines.push(line(reviewSentenceText(locale, { number: block.sprint.number, unit: block.unit, done, scope, accepted, returned, case: accepted + returned === 0 ? 'none_answered' : 'answered' })));
+  lines.push(line(reviewSentenceText(locale, { number: block.sprint.number, unit: block.unit, done, scope, accepted, returned, case: accepted + returned === 0 ? 'none_answered' : 'answered' }, workPhrase)));
   for (const r of block.rows) {
     const states = [r.tags.includes('done') ? 'done' : 'not_done', ...r.tags.filter((t) => t !== 'done')] as (keyof typeof w.states)[];
     lines.push(line(interpolate(w.item, { name: own(locale, r.name), states: states.map((s) => w.states[s]).join(w.statesJoin) }), r.id));
@@ -81,8 +82,8 @@ export function sprintsLines(locale: Locale, block: SprintsBlock, shown: ShownFi
     lines,
     chart: {
       kind: 'burndown',
-      title: burndownTitle(locale, forWords, block.sprint.endsOn),
-      alt: burndownTextEquivalent(locale, forWords, b.today),
+      title: burndownTitle(locale, forWords, block.sprint.endsOn, workPhrase),
+      alt: burndownTextEquivalent(locale, forWords, b.today, workPhrase),
       days: [...b.chart.days],
       after: [...(b.chart.after ?? [])],
       start: b.chart.start,
@@ -105,7 +106,7 @@ export function releasesLines(locale: Locale, block: ReleasesBlock, shown: Shown
   for (const r of block.rows) {
     const source: FigureSource = { measure: 'release', releaseId: r.id };
     const name = own(locale, releaseNameOf(locale, r));
-    const parts = [interpolate(w.release, { release: name, done: shown.text(r.figures.done), scope: amountPhrase(locale, r.unit, num(shown.raw(r.figures.scope)), 'of') })];
+    const parts = [interpolate(w.release, { release: name, done: shown.text(r.figures.done), scope: workPhrase(locale, r.unit, num(shown.raw(r.figures.scope)), 'of') })];
     if (r.figures.planned) parts.push(interpolate(w.planned, { date: shown.text(r.figures.planned) }));
     if (r.figures.due) parts.push(interpolate(w.due, { due: shown.text(r.figures.due) }));
     if (r.figures.likely) parts.push(interpolate(w.likely, { date: shown.text(r.figures.likely) }));
@@ -159,7 +160,7 @@ function periodWords<W extends { sprints: readonly { number: number; name: strin
 /** Done per sprint's line and its chart, the team's and never a person's. */
 export function velocityLines(locale: Locale, block: VelocityBlock): { lines: Line[]; chart: ReportChart | null } {
   const forWords = { case: block.closed === 0 ? ('none' as const) : block.closed < 3 ? ('too_few' as const) : ('measured' as const), unit: block.unit, closed: block.closed, lastThree: block.sprints.slice(-3).map((s) => s.done), average: block.average };
-  const title = velocityTitle(locale, forWords);
+  const title = velocityTitle(locale, forWords, workPhrase);
   const lines: Line[] = [{ text: title, recordId: null, source: { measure: 'velocity' }, flagged: false }];
   if (block.sprints.length === 0) return { lines, chart: null };
   return {

@@ -20,7 +20,7 @@ import {
 } from '@almodeer/charts';
 import { changeParts, decisionCounts, decisionMarks, sponsorAsked, minorToDecimal, type ChangeStatus } from '@almodeer/domain';
 import type { WriteSheet, WriteValue } from '@almodeer/documents';
-import { budgetSentence as budgetWords, changeSentence as changeWords, decisionSentence, budgetAmount, codeOptionText, decisionQuestion, formatDate, interpolate, messages, type Locale } from '@almodeer/i18n';
+import { budgetSentence as budgetWords, changeSentence as changeWords, codeOptionText, decisionQuestion, decisionSentence, formatDate, formatMoneyMinor, interpolate, messages, type Locale } from '@almodeer/i18n';
 import type { ExportDoc } from '../exports/render';
 import type { BudgetPage } from '../budget/load';
 import type { ChangeLogItem } from '../decisions/changes';
@@ -74,7 +74,9 @@ export function budgetFile(page: BudgetPage, h: ExportHeader, language: Locale):
   const b = m.money.budget;
   const e = m.money.exports;
   const head = header(h, 'budget', language);
-  const money = (minor: string) => budgetAmount(language, minor, page.digits, page.currency);
+  const money = (minor: string, column: readonly string[] = []) => formatMoneyMinor(language, minor, page.digits, page.currency, column);
+  // Every sum of a table shows its minor digits where one of them has some, so that its columns read alike and add up.
+  const [inLines, inCosts] = [page.lines.flatMap((l) => [l.plannedMinor, l.spentMinor, l.earnedMinor]), page.costs.map((c) => c.amountMinor)];
   const amount = (minor: string): WriteValue => ({ amount: minorToDecimal(BigInt(minor), page.digits), digits: page.digits });
   const lineName = new Map(page.lines.map((l) => [l.id, l.name]));
   const sentence = budgetSentence(language, page);
@@ -116,14 +118,14 @@ export function budgetFile(page: BudgetPage, h: ExportHeader, language: Locale):
     l.name,
     l.category ?? '',
     l.role ?? '',
-    money(l.plannedMinor),
-    money(l.spentMinor),
-    money((BigInt(l.plannedMinor) - BigInt(l.spentMinor)).toString()),
-    money(l.earnedMinor),
+    money(l.plannedMinor, inLines),
+    money(l.spentMinor, inLines),
+    money((BigInt(l.plannedMinor) - BigInt(l.spentMinor)).toString(), inLines),
+    money(l.earnedMinor, inLines),
     l.countsRest ? b.countsRest : (l.taskName ?? ''),
   ]);
   const costSource = (c: BudgetPage['costs'][number]) => (c.source === 'import' ? interpolate(b.fromImport, { file: c.importName ?? '' }) : interpolate(b.typedBy, { name: c.typedBy ?? '' }));
-  const costRows = page.costs.map((c) => [formatDate(language, c.incurredOn, 'medium'), lineName.get(c.lineId) ?? '', c.description, money(c.amountMinor), c.reference ?? '', costSource(c)]);
+  const costRows = page.costs.map((c) => [formatDate(language, c.incurredOn, 'medium'), lineName.get(c.lineId) ?? '', c.description, money(c.amountMinor, inCosts), c.reference ?? '', costSource(c)]);
   const lineHeader = [b.columns.name, b.columns.category, b.columns.role, b.columns.budget, b.columns.spent, b.columns.left, b.columns.earned, b.columns.counts];
   const costHeader = [b.columns.incurredOn, b.columns.line, b.columns.description, b.columns.amount, b.columns.reference, b.columns.source];
   const doc: ExportDoc = {

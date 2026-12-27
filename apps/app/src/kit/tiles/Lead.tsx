@@ -15,7 +15,7 @@ import { Facts } from '../parts/Rows';
 import { Target } from '../Target';
 import { Words } from '../Words';
 import type { LateRow, LeadFootProps, LeadLineProps } from './contract';
-import { Digits } from './Figure';
+import { Beside, Digits } from './Figure';
 import { Settles, settles } from './Settles';
 import { useTileRoom } from './Tile';
 
@@ -41,14 +41,19 @@ export function LeadLine({ figure, unit, words }: LeadLineProps) {
   );
 }
 
-/** The currency stands small at the sum's start. Both are in the heading's one sentence, so neither is heard apart. */
+/** The currency stands small beside the sum, where the language says it. Both are in the heading's one sentence, so neither is heard apart. */
 function LeadSum({ value, unit }: { value: string; unit: string }) {
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', columnGap: 10, maxWidth: '100%' }}>
-      <Words weight="500" tone="mute" style={{ marginTop: 6 }}>
-        {unit}
-      </Words>
-      <Digits size="lead">{value}</Digits>
+      <Beside
+        unit={
+          <Words weight="500" tone="mute" style={{ marginTop: 6 }}>
+            {unit}
+          </Words>
+        }
+      >
+        <Digits size="lead">{value}</Digits>
+      </Beside>
     </View>
   );
 }

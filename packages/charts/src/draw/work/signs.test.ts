@@ -18,12 +18,14 @@ const words =
   (key: string): Said => {
     const [kind, id = ''] = key.split(':');
     if (kind === 'name') return [{ text: NAMES[id]!, size: 16, line: 24 }];
+    if (kind === 'sign' && id !== 'ux') return script === 'en' ? 'No sign, 24 days late by 10 March' : 'دون إشارة، متأخرة 24 يومًا حتى 10 مارس';
     if (kind === 'sign') return script === 'en' ? 'At risk, 4 March, 22 days after its date' : 'معرّض للخطر، 4 مارس، بعد موعده بـ22 يومًا';
     if (key === 'today') return small(script === 'en' ? 'Today' : 'اليوم');
     return small(script === 'en' ? 'February' : 'فبراير');
   };
-const row = (id: string, due: string, over: Partial<SignsRow> = {}): SignsRow => ({ id, due: d(due), sign: null, milestone: false, open: false, ...over });
-const rows = [row('ux', '2027-02-10', { sign: d('2027-03-04') }), row('doc', '2027-02-14'), row('env', '2027-02-21'), row('review', '2027-02-28'), row('m', '2027-03-07', { milestone: true, open: true })];
+const row = (id: string, due: string, over: Partial<SignsRow> = {}): SignsRow => ({ id, due: d(due), sign: null, late: null, milestone: false, open: false, ...over });
+const late = d('2027-03-10');
+const rows = [row('ux', '2027-02-10', { sign: d('2027-03-04') }), row('doc', '2027-02-14', { late }), row('env', '2027-02-21', { late }), row('review', '2027-02-28', { late }), row('m', '2027-03-07', { late, milestone: true, open: true })];
 const data: SignsData = { rows, from: d('2027-01-21'), to: d('2027-03-10'), today: d('2027-03-10'), monthName: () => 'February' };
 const lay = (over: Partial<SignsData> = {}, width = 1060, scale = 1, script: 'en' | 'ar' = 'en') => settle(width, scale, words(script), (r) => laySigns(r, { ...data, ...over }), script);
 const red = (shapes: readonly Shape[]) => shapes.filter((s) => s.line === 'late');
@@ -36,6 +38,8 @@ const cases: [string, Partial<SignsData>][] = [
   ['a sign the day before today', { rows: [row('ux', '2027-02-10', { sign: d('2027-03-09') })] }],
   ['a sign today', { rows: [row('ux', '2027-02-10', { sign: d('2027-03-10') })] }],
   ['a long way back, without today', { from: d('2026-05-01'), today: null }],
+  ['late up to a day before today', { rows: [row('doc', '2027-02-14', { late: d('2027-03-08') }), row('env', '2027-02-21', { late: d('2027-02-22') })] }],
+  ['something that came without a sign, today and before', { rows: [row('env', '2027-02-21'), row('review', '2027-03-10')] }],
 ];
 
 describe('when the first sign came', () => {
@@ -51,9 +55,13 @@ describe('when the first sign came', () => {
       }
   });
 
-  it('draws a red tick a day from the date to a sign that came after it, and to today for what is still not done', () => {
+  it('draws a red tick a day from the date to a sign that came after it, and to the last day known to be late where none came', () => {
     const drawn = red(lay().laid.over).map((s) => pieces(s.d).length);
-    expect(drawn).toEqual([22, 3]);
+    expect(drawn).toEqual([22, 24, 17, 10, 3]);
+  });
+
+  it('has words for every row, whether a sign came or not', () => {
+    for (const width of [1060, 350]) expect(lay({}, width).laid.places.flatMap(({ key }) => (key.startsWith('sign:') ? [key.slice(5)] : []))).toEqual(rows.map((r) => r.id));
   });
 
   it('draws nothing late where the sign came before the date', () => {
@@ -77,7 +85,7 @@ describe('when the first sign came', () => {
     const { laid } = lay({ today: null });
     expect(laid.places.some((p) => p.key === 'today')).toBe(false);
     expect(laid.over.some((s) => s.line === 'today')).toBe(false);
-    expect(red(laid.over)).toHaveLength(1);
+    expect(red(laid.over)).toHaveLength(5);
   });
 });
 

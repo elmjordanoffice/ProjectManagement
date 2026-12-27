@@ -10,6 +10,8 @@ export interface SignRow {
   /** It is set against the day it came, as a risk or an issue is, and not against a due date. */
   came: boolean;
   sign: { on: string; kind: SignKind; /** After its day, or before it where less than nothing. */ days: number } | null;
+  /** Due, and without a sign: how late it was on the day the review was prepared, the last day the review knows of. */
+  late: { on: string; days: number } | null;
   milestone: boolean;
   open: boolean;
 }
@@ -20,14 +22,17 @@ const KINDS: Record<ReviewFact['kind'], SignKind> = { risk_before: 'risk', low_c
 const MOST = { rows: 8, days: 14, away: 31 } as const;
 
 /** Everything the review caught, early and late, in the order of its dates. */
-export function signRows({ facts, milestoneOpen }: Pick<PrivateReview, 'facts' | 'milestoneOpen'>): SignRow[] {
+export function signRows({ facts, milestoneOpen, preparedOn }: Pick<PrivateReview, 'facts' | 'milestoneOpen' | 'preparedOn'>): SignRow[] {
   return [...facts.early, ...facts.late]
     .sort((a, b) => a.eventOn.localeCompare(b.eventOn))
     .map((fact) => {
       const milestone = fact.record.kind === 'task' && fact.record.id === facts.milestone.taskId;
+      const came = fact.record.kind === 'risk' || fact.record.kind === 'issue';
+      const days = calendarDaysBetween(fact.eventOn, preparedOn);
       return {
         fact,
-        came: fact.record.kind === 'risk' || fact.record.kind === 'issue',
+        came,
+        late: came || fact.signOn || days <= 0 ? null : { on: preparedOn, days },
         sign: fact.signOn ? { on: fact.signOn, kind: fact.confidence ?? KINDS[fact.kind], days: calendarDaysBetween(fact.eventOn, fact.signOn) } : null,
         milestone,
         open: milestone && milestoneOpen,
@@ -46,7 +51,7 @@ const dayBefore = (day: string, days: number) => new Date(Date.parse(`${day}T00:
 
 /** The days the picture runs over: from the first date's two weeks to the last thing on it, and to today where that is no further than a month on. */
 export function spanOf(rows: readonly SignRow[], today: string): { from: string; to: string; now: boolean } {
-  const days = rows.flatMap(({ fact, sign }) => [dayBefore(fact.eventOn, MOST.days), fact.eventOn, ...(sign ? [sign.on] : [])]).sort();
+  const days = rows.flatMap(({ fact, sign, late }) => [dayBefore(fact.eventOn, MOST.days), fact.eventOn, ...(sign ? [sign.on] : []), ...(late ? [late.on] : [])]).sort();
   const last = days.at(-1)!;
   const now = calendarDaysBetween(last, today) <= MOST.away;
   return { from: days[0]!, to: now && today > last ? today : last, now };
