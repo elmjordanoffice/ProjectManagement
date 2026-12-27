@@ -309,7 +309,7 @@ export const ar: Messages = {
     ownerSays: '{level}، قيل ذلك في {date}',
     outOfDate: 'تقدير قديم',
     expected: 'متوقع في {date}',
-    youSaid: 'تقديرك: {level} في {date}',
+    youSaid: 'ما قلته في {date}: {level}',
     whenLand: 'متى يُتوقع إنجازه؟',
     whenLandFor: 'متى يُتوقع إنجازه بحسب {name}؟',
     whenLandHelp: 'كان مستحقًا في {date}. اختر اليوم المتوقع لإنجازه الآن، وأضف ملاحظة إن كانت تفيد.',

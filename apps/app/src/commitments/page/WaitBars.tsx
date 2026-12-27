@@ -1,6 +1,6 @@
 import { useMemo, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { dayNumber, estimateTextWidth, isoOfDay, layWaiting, type WaitingData } from '@almodeer/charts';
+import { dayNumber, estimateTextWidth, isoOfDay, layWaiting } from '@almodeer/charts';
 import { formatDate, interpolate, type CommitmentPageWords } from '@almodeer/i18n';
 import { Drawing, Shapes } from '../../drawings';
 import { Target, useLook, usePage, Words, type Day } from '../../kit';
@@ -16,8 +16,6 @@ export interface WaitBarsProps {
   /** The day the contract gives the project. */
   contract: Day | null;
   rows: readonly Piece[];
-  /** What comes from outside the rows: a line enters from the top for each. */
-  from: readonly string[];
   links: readonly { from: string; to: string; ends: 'FS' | 'SS' | 'FF' | 'SF' }[];
   onOpen: (id: string) => void;
 }
@@ -27,8 +25,8 @@ interface Drawn extends WaitBarsProps {
   list: ReactNode;
 }
 
-/** What waits behind a late piece, a row for each on one line of days, with an elbow from each to what can't start without it. */
-export function WaitBars({ w, label, today, contract, rows, from, links, onOpen, list }: Drawn) {
+/** A late piece and what waits behind it, a row for each on one line of days, with an elbow from each to what can't start without it. */
+export function WaitBars({ w, label, today, contract, rows, links, onOpen, list }: Drawn) {
   const { c, layout, locale, scale } = useLook();
   const page = usePage();
   const tablet = layout === 'tablet';
@@ -47,7 +45,6 @@ export function WaitBars({ w, label, today, contract, rows, from, links, onOpen,
       }),
     [rows, w, tablet],
   );
-  const inside = new Set(rows.map((r) => r.id));
   const wide = (bits: readonly Bit[]) => Math.ceil(estimateTextWidth(bits.map((b) => b.words).join(''), 13.2 * scale)) + 4;
   const data = {
     today: dayNumber(today),
@@ -62,7 +59,7 @@ export function WaitBars({ w, label, today, contract, rows, from, links, onOpen,
       due: r.owesNoDay ? [] : [r.due, r.otherDue].filter((d): d is string => !!d).map(dayNumber),
       says: told[i]!.says.map(wide),
     })),
-    links: links.flatMap((l): WaitingData['links'][number][] => (!inside.has(l.to) ? [] : inside.has(l.from) ? [l] : from.includes(l.from) ? [{ ...l, from: null }] : [])),
+    links,
     monthWidth: (day: number) => estimateTextWidth(formatDate(locale, isoOfDay(day), 'month'), 13 * scale),
   };
   if (layWaiting({ width: page.width - pane, head, row }, data).crowded) return list;

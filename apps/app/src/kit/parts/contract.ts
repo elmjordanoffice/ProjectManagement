@@ -246,8 +246,8 @@ export interface ShowingProps {
     /** The kind that goes without saying: the control doesn't name it. */
     usual?: string;
   }[];
-  /** The way to everything else the list can be narrowed by, and how many of those are on. */
-  more?: { words: string; on: number; onPress: () => void };
+  /** The way to everything else the list can be narrowed by, and how many of those are on where nothing beside the control names them. */
+  more?: { words: string; on?: number; onPress: () => void };
 }
 
 /** `Pills`: in a panel, what a list can be narrowed by, one kind of it together under its name. Any number of `Pill`s may be on. */

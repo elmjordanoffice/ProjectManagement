@@ -60,7 +60,7 @@ const words = {
     list: { label: 'Commitments, by cause', name: 'Commitment', owner: 'Owner', due: 'Due', lands: 'Lands', state: 'State', word: 'Owner’s word', owed: 'Owed to', noOwner: 'No one yet' },
     groups: { own: 'Late on their own', behind: 'Held up by earlier work', risk: 'At risk', delivered: 'Delivered, waiting to be accepted', open: 'Not due yet', kept: 'Kept' },
     filters: { label: 'Show', all: 'All', late: 'Late', risk: 'At risk', delivered: 'Delivered', open: 'Not due yet', kept: 'Kept' },
-    filter: { button: 'Filter', on: 'Filter, {count} on', none: 'No commitment is left with these filters.', remove: 'Remove', unnamed: 'Give it a name first' },
+    filter: { button: 'Filter', on: 'Filter, {count} on', left: '{shown} of {all}', none: 'No commitment is left with these filters.', remove: 'Remove', unnamed: 'Give it a name first' },
     landAfter: { all: plural({ one: 'It lands after its date if the rest goes to plan', two: 'Both land after their dates if the rest goes to plan', other: 'All {count} land after their dates if the rest goes to plan' }), some: plural({ one: '{count} of {total} lands after its date if the rest goes to plan', other: '{count} of {total} land after their dates if the rest goes to plan' }) },
     fromToday: 'See them from today',
     theyOwe: 'They owe',
@@ -121,7 +121,7 @@ const words = {
     list: { label: 'الالتزامات حسب السبب', name: 'الالتزام', owner: 'المسؤول', due: 'الاستحقاق', lands: 'المتوقع', state: 'الحالة', word: 'تقدير المسؤول', owed: 'لصالح', noOwner: 'بلا مسؤول بعد' },
     groups: { own: 'متأخرة لا بسبب غيرها', behind: 'معطّلة بعمل قبلها', risk: 'في خطر', delivered: 'سُلِّمت وتنتظر القبول', open: 'لم يحن موعدها', kept: 'أُوفي بها' },
     filters: { label: 'العرض', all: 'الكل', late: 'متأخرة', risk: 'في خطر', delivered: 'سُلِّمت', open: 'لم يحن موعدها', kept: 'أُوفي بها' },
-    filter: { button: 'تصفية', on: 'التصفية، عددها {count}', none: 'لا يبقى أي التزام مع هذه التصفية.', remove: 'إزالة', unnamed: 'يلزم اسم أولًا' },
+    filter: { button: 'تصفية', on: 'التصفية، عددها {count}', left: '{shown} من {all}', none: 'لا يبقى أي التزام مع هذه التصفية.', remove: 'إزالة', unnamed: 'يلزم اسم أولًا' },
     landAfter: { all: plural({ one: 'يقع بعد موعده إن سار الباقي حسب الخطة', two: 'يقعان بعد موعديهما إن سار الباقي حسب الخطة', few: 'تقع الـ{count} كلها بعد مواعيدها إن سار الباقي حسب الخطة', many: 'تقع الـ{count} كلها بعد مواعيدها إن سار الباقي حسب الخطة', other: 'تقع الـ{count} كلها بعد مواعيدها إن سار الباقي حسب الخطة' }), some: plural({ one: 'واحد من {total} يقع بعد موعده إن سار الباقي حسب الخطة', two: 'اثنان من {total} يقعان بعد موعديهما إن سار الباقي حسب الخطة', few: '{count} من {total} تقع بعد مواعيدها إن سار الباقي حسب الخطة', many: '{count} من {total} تقع بعد مواعيدها إن سار الباقي حسب الخطة', other: '{count} من {total} تقع بعد مواعيدها إن سار الباقي حسب الخطة' }) },
     fromToday: 'عرضها من اليوم',
     theyOwe: 'ما عليهم',
@@ -210,6 +210,8 @@ export function commitmentPageWords(locale: Locale, today: string) {
       if (late && risk) return interpolate(w.counts.both, of);
       return late || risk ? interpolate(w.counts.one, { ...of, some: late ? of.late : of.risk }) : pluralise(locale, w.counts.none, open, of);
     },
+    /** "8 of 24: late or at risk": how many a filter leaves, and what it is. */
+    left: (shown: number, all: number, by: readonly string[]) => [interpolate(w.filter.left, { shown: count(shown), all: count(all) }), by.join(locale === 'ar' ? '، ' : ', ')].filter(Boolean).join(': '),
     more: (n: number, last: string) => pluralise(locale, w.more, n, { date: day(last) }),
     behindIt: (n: number) => pluralise(locale, w.behind, n),
     /** Over what waits, by how many late pieces it waits on. */
