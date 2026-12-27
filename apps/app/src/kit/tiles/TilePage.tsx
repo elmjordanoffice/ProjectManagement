@@ -52,7 +52,7 @@ function Whole({ head, children, scrollRef }: TilePageProps) {
   return (
     <PageArea page={page}>
       <View style={{ flex: 1, backgroundColor: under, direction: dir }}>
-        {light ? <View aria-hidden pointerEvents="none" style={{ position: 'absolute', top: 0, start: 0, width: window.width, height: window.height, backgroundImage: light }} /> : null}
+        {light ? <View aria-hidden pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, start: 0, end: 0, backgroundImage: light }} /> : null}
         <ScrollView ref={scroller} style={[{ flex: 1 }, kept]} contentContainerStyle={{ flexGrow: 1, paddingStart: start, paddingEnd: end, paddingBottom: phone ? 128 : 48 }}>
           {phone ? <FrameTop inset={6} /> : null}
           <View {...measured} {...slides} style={{ width: '100%', maxWidth: TILES_MOST, alignSelf: 'center' }}>
