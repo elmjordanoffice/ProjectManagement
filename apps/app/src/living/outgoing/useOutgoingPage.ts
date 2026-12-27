@@ -5,6 +5,7 @@ import type { Locale } from '@almodeer/i18n';
 import { useRefusal } from '../../contract/RulePanel';
 import { useArchiveItems } from '../../archive/data';
 import { useLook } from '../../kit';
+import { useChangeOf } from '../../lib/changeOf';
 import { useTRPC, useTRPCClient } from '../../lib/trpc';
 import { usePeople } from '../../screens/hooks';
 import { useSession } from '../../state/session';
@@ -40,6 +41,8 @@ export function useProjectManager(): string | null {
 
 type Client = ReturnType<typeof useTRPCClient>;
 type Edit = Parameters<Client['outgoing']['edit']['mutate']>[0]['patch'];
+/** What is changed of a paper by hand, each in a place of its own: its name, the note as it is written, the note as it is taken out, and which of two sums it asks for. */
+type Part = 'name' | 'note' | 'noteOut' | 'method';
 export type Shared = Parameters<Client['outgoing']['markSent']['mutate']>[0]['share'][number];
 
 /** The contract doesn't give such a request any more. The message is the name of why. */
@@ -71,8 +74,8 @@ export function useSteps(page: ManagerPage) {
     reopen: useMutation({ mutationFn: () => client.outgoing.reopen.mutate(at), onSuccess: refresh, meta: { saysWhy: true } }),
     cancel: useMutation({ mutationFn: () => client.outgoing.cancel.mutate(at), onSuccess: refresh, meta: { saysWhy: true } }),
     again: useMutation({ mutationFn: async () => composed(await client.outgoing.composeAgain.mutate(at)), meta: { saysWhy: true } }),
-    /** `version` is the one its words were written over; without it, the one on the page. */
-    edit: useMutation({ mutationFn: async ({ version = page.version, ...patch }: Edit & { version?: number }) => composed(await client.outgoing.edit.mutate({ id: page.id, version, patch })), meta: { saysWhy: true } }),
+    /** `version` is the one its words were written over; without it, the one on the page. What became of it is kept by its part. */
+    edit: useChangeOf({ mutationFn: async ({ version = page.version, set }: { part: Part; set: Edit; version?: number }) => composed(await client.outgoing.edit.mutate({ id: page.id, version, patch: set })), meta: { saysWhy: true } }, ({ part }) => part),
     markSent: useMutation({ mutationFn: (of: { sentOn: string; share: Shared[] }) => client.outgoing.markSent.mutate({ ...at, ...of }), onSuccess: refresh, meta: { saysWhy: true } }),
     invoice: useMutation({ mutationFn: (on: string) => client.outgoing.invoiceReceived.mutate({ ...at, on }), onSuccess: refresh, meta: { saysWhy: true } }),
     paid: useMutation({ mutationFn: (on: string) => client.outgoing.outcome.mutate({ ...at, outcome: 'paid', on }), onSuccess: refresh, meta: { saysWhy: true } }),

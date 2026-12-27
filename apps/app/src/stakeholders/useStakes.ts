@@ -110,6 +110,9 @@ type Who = AppRouterInputs['stakeholders']['add']['who'];
 type Assessed = Omit<AppRouterInputs['stakeholders']['assess'], 'stakeholderId'>;
 type Of = { id: string; version: number };
 export type Kept = Of & { table: 'stakeholder' | 'communication_item' };
+/** What became of a message, or of somebody's place, is kept by these. */
+export const planOf = (of: Pick<Of, 'id'> | null, to: string | null) => of?.id ?? `new ${to ?? ''}`;
+export const placeOf = (of: Pick<Of, 'id'> | null) => of?.id ?? 'new';
 
 /** Everything a manager changes on the page. Each says beside its own button why it wasn't kept. */
 export function useStakeActs() {
@@ -118,9 +121,16 @@ export function useStakeActs() {
   const { project } = useSession();
   const projectId = project?.id ?? '';
   return {
-    plan: useMutation(change(({ of, item }: { of: Of | null; item: MessageWords }) => (of ? client.communication.update.mutate({ id: of.id, version: of.version, item }) : client.communication.add.mutate({ projectId, item })))),
-    place: useMutation(change(({ of, who, ratings }: { of: Of | null; who: Who | null; ratings: Ratings }) => (of ? client.stakeholders.update.mutate({ id: of.id, version: of.version, ratings }) : client.stakeholders.add.mutate({ projectId, who: who!, ratings })))),
-    assess: useMutation(change(({ of, ...said }: Assessed & { of: StakeholderRow }) => client.stakeholders.assess.mutate({ stakeholderId: of.id, ...said }))),
+    /** By the message, and a new one by whom it was opened for. */
+    plan: useChangeOf(
+      change(({ of, item }: { of: Of | null; to: string | null; item: MessageWords }) => (of ? client.communication.update.mutate({ id: of.id, version: of.version, item }) : client.communication.add.mutate({ projectId, item }))),
+      ({ of, to }) => planOf(of, to),
+    ),
+    place: useChangeOf(
+      change(({ of, who, ratings }: { of: Of | null; who: Who | null; ratings: Ratings }) => (of ? client.stakeholders.update.mutate({ id: of.id, version: of.version, ratings }) : client.stakeholders.add.mutate({ projectId, who: who!, ratings }))),
+      ({ of }) => placeOf(of),
+    ),
+    assess: useChangeOf(change(({ of, ...said }: Assessed & { of: StakeholderRow }) => client.stakeholders.assess.mutate({ stakeholderId: of.id, ...said })), ({ of }) => of.id),
     confirm: useChangeOf(change((of: Kept) => client.registers.confirm.mutate(of)), ({ id }) => id),
     all: useMutation(
       change(async ({ people, messages }: StakesRead['drafts']) => {
@@ -129,7 +139,7 @@ export function useStakeActs() {
         if (people.length) await client.registers.confirmAll.mutate({ table: 'stakeholder', rows: rows(people) });
       }),
     ),
-    aside: useMutation(change((of: Kept & { reason: string | null }) => client.registers.setAside.mutate(of))),
+    aside: useChangeOf(change((of: Kept & { reason: string | null }) => client.registers.setAside.mutate(of)), ({ id }) => id),
     /** That a side needs no message, with why; with null for a reason, that it needs one after all. */
     unneeded: useChangeOf(
       change(async ({ key, reason }: { key: string; reason: string | null }) => {

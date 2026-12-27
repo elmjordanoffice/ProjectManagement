@@ -1,6 +1,7 @@
 /** What a manager does with one report. Each step is read back from the server before the page shows it, and says itself why it failed. */
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ShareRole } from '@almodeer/domain';
+import { useChangeOf } from '../../lib/changeOf';
 import { useTRPC, useTRPCClient } from '../../lib/trpc';
 import { useRefreshReports, type LaidBlock, type ManagedReport } from '../data';
 import { useRefreshDelivery } from '../delivery/data';
@@ -15,6 +16,9 @@ export type Recipient = Parameters<Client['reportDelivery']['markSent']['mutate'
 
 /** Something added to the report, or taken out of it. */
 export type Change = { of: 'block'; key: BlockKey } | { of: 'entry'; ids: string[] } | { of: 'custom'; id: string } | { of: 'part'; key: SprintPart };
+
+/** What became of putting it in the report, or of taking it out, is kept by this. */
+export const putOf = (change: Change, adds: boolean) => `${adds ? 'in' : 'out'} ${JSON.stringify(change)}`;
 
 export function useReportSteps(page: ManagedReport) {
   const client = useTRPCClient();
@@ -47,8 +51,8 @@ export function useReportSteps(page: ManagedReport) {
     /** `version`: the one it was written over. */
     words: useMutation({ mutationFn: (words: Words & { version: number }) => client.reports.editWords.mutate({ id: page.id, ...words }), ...said }),
     /** Nothing takes the records' own value back. */
-    figure: useMutation({ mutationFn: (of: { key: string; value: FigureValue; version: number }) => client.reports.editFigure.mutate({ id: page.id, ...of }), ...said }),
-    set: useMutation({ mutationFn: ({ change, adds }: { change: Change; adds: boolean }) => set(at, change, adds), ...said }),
+    figure: useChangeOf({ mutationFn: (of: { key: string; value: FigureValue; version: number }) => client.reports.editFigure.mutate({ id: page.id, ...of }), ...said }, ({ key }) => key),
+    set: useChangeOf({ mutationFn: ({ change, adds }: { change: Change; adds: boolean }) => set(at, change, adds), ...said }, ({ change, adds }) => putOf(change, adds)),
     markSent: useMutation({ mutationFn: (how: { sentOn: string; share: ShareRole[]; recipients: Recipient[] }) => client.reportDelivery.markSent.mutate({ ...at, ...how }), ...said }),
     link: useMutation({ mutationFn: (days: number) => client.reportDelivery.makeLink.mutate({ id: page.id, days }), ...said }),
     stop: useMutation({ mutationFn: (linkId: string) => client.reportDelivery.revokeLink.mutate({ linkId }), ...said }),

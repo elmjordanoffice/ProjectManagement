@@ -9,6 +9,7 @@ import { lessonPageWords } from '@almodeer/i18n';
 import type { AppRouterInputs } from '@almodeer/server/router';
 import { useLook } from '../kit';
 import { useRefreshKnowledge } from '../knowledge/data';
+import { useChangeOf } from '../lib/changeOf';
 import { useTRPCClient } from '../lib/trpc';
 import { useClauses, useEntries, useLinks, useManagesRegisters, useRecordChange, type Entry } from '../registers/data';
 import { linksOf } from '../registers/compute';
@@ -65,6 +66,7 @@ export function useOrigins(): { of: (e: Entry) => { id: string; label: string; h
 }
 
 type Of = Pick<Entry, 'id' | 'version'>;
+const idOf = ({ e }: { e: Of }) => e.id;
 export type LessonWords = Pick<AppRouterInputs['registers']['create'], 'entry' | 'fields'> & { tags: string[] };
 type Changed = Omit<AppRouterInputs['registers']['change'], 'entryId' | 'version'>;
 
@@ -78,11 +80,11 @@ export function useLessonActs() {
   return {
     write: useMutation(act(({ scope, ...of }: LessonWords & { scope: LessonScope }) => client.registers.create.mutate({ projectId: project!.id, kind: 'lesson', ...of, scope }))),
     /** What a person changed of it, and that alone. */
-    correct: useMutation(act(({ e, ...set }: Changed & { e: Of }) => client.registers.change.mutate({ entryId: e.id, version: e.version, ...set }))),
-    confirm: useMutation(act(({ e, scope }: { e: Of; scope: LessonScope }) => client.registers.confirm.mutate({ table: 'register_entry', id: e.id, version: e.version, scope }))),
-    share: useMutation(act(({ id, version, scope }: Of & { scope: LessonScope }) => client.lessons.setScope.mutate({ entryId: id, version, scope }))),
-    status: useMutation(act(({ id, version, status }: Of & { status: string }) => client.registers.setStatus.mutate({ entryId: id, version, status, reviewed: false, reviewOn: null, note: null }))),
-    aside: useMutation(act(({ e, reason }: { e: Of; reason: string | null }) => client.registers.setAside.mutate({ table: 'register_entry', id: e.id, version: e.version, reason }))),
+    correct: useChangeOf(act(({ e, ...set }: Changed & { e: Of }) => client.registers.change.mutate({ entryId: e.id, version: e.version, ...set })), idOf),
+    confirm: useChangeOf(act(({ e, scope }: { e: Of; scope: LessonScope }) => client.registers.confirm.mutate({ table: 'register_entry', id: e.id, version: e.version, scope })), idOf),
+    share: useChangeOf(act(({ e, scope }: { e: Of; scope: LessonScope }) => client.lessons.setScope.mutate({ entryId: e.id, version: e.version, scope })), idOf),
+    status: useChangeOf(act(({ e, status }: { e: Of; status: string }) => client.registers.setStatus.mutate({ entryId: e.id, version: e.version, status, reviewed: false, reviewOn: null, note: null })), idOf),
+    aside: useChangeOf(act(({ e, reason }: { e: Of; reason: string | null }) => client.registers.setAside.mutate({ table: 'register_entry', id: e.id, version: e.version, reason })), idOf),
   };
 }
 export type LessonActs = ReturnType<typeof useLessonActs>;
