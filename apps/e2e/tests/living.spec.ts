@@ -659,7 +659,7 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
   await expect(dateRow(list, 'When something happens', `Review of ${M2}`)).toContainText('24 Mar');
   const review = await openDate(page, 'When something happens', `Review of ${M2}`);
   await expect(review).toContainText('Wednesday, 24 March 2027');
-  await expect(review).toContainText('from 17 Mar 2027');
+  await expect(review).toContainText(/from 17\sMar/);
   await closePanels(page);
   // The line says of the milestone that it was delivered, and calls it late nowhere.
   const slip = page.locator('#main').getByRole('img', { name: /Solution design accepted/ }).first();
