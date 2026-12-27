@@ -1,7 +1,10 @@
-/** Whether a closure pack's letter says that its lines have changed since it was drafted: of a draft alone, never of a pack that was approved or sent. */
+/**
+ * What a closure pack says beyond its records: that its lines have changed since its letter was drafted, of a draft alone and never of
+ * a pack that was approved or sent, and what our own archive lacks, to its managers alone.
+ */
 import { describe, expect, it } from 'vitest';
 import type { ClosurePackContent } from '@almodeer/domain';
-import { layoutPack } from './layout';
+import { layoutPack, packSheet } from './layout';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
@@ -37,5 +40,15 @@ describe('a closure pack’s letter', () => {
     const { letter } = layoutPack(pack('earlier'), 'en', { outside: false, draft: false });
     expect(letter.stale).toBe(false);
     expect(letter.sentences[0]!.text).toBe('SAR 840,000.00 was requested.');
+  });
+});
+
+describe('a closure pack’s files', () => {
+  const change = { type: 'outgoing' as const, id: id(3), identity: 'a'.repeat(64), title: 'Add a results history screen.', description: null, kind: 'change_request', label: '2', version: null, versions: null, lifecycle: 'signed', datedOn: '2026-10-22', file: 'CR-2.pdf', flagged: true, copyHeld: false };
+
+  it('say to its managers that a signed copy isn’t held, and nothing of it to whoever gets the pack', () => {
+    const held = (outside: boolean) => packSheet({ ...pack(null), items: [change] }, { outside }).items.map((i) => [i.copyHeld, i.flagged]);
+    expect(held(false)).toEqual([[false, true]]);
+    expect(held(true)).toEqual([[null, false]]);
   });
 });

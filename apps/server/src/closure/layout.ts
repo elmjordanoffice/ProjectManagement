@@ -64,7 +64,8 @@ export interface PackAnswered {
 
 /**
  * The pack as the page draws it: the same records that `PackDocView` says in lines, whole. Whoever is outside gets no more than
- * those lines say: nothing that was taken out, nor by whom, and not which of the files they had not seen before.
+ * those lines say: nothing that was taken out, nor by whom, and neither which of the files they had not seen before nor what our
+ * own archive lacks.
  */
 export interface PackSheetOf {
   number: number;
@@ -102,7 +103,7 @@ export function packSheet(content: ClosurePackContent, { outside }: { outside: b
     manager: content.manager === null ? null : { name: content.manager, role: content.managerRole ?? null },
     answerBy: content.answerBy,
     milestones: content.milestones,
-    items: content.items.map(({ type, id, title, description, kind, label, version, versions, lifecycle, datedOn, flagged, copyHeld }) => ({ type, id, title, description, kind, label, version, versions, lifecycle, datedOn, flagged: !outside && flagged, copyHeld: copyHeld ?? null })),
+    items: content.items.map(({ type, id, title, description, kind, label, version, versions, lifecycle, datedOn, flagged, copyHeld }) => ({ type, id, title, description, kind, label, version, versions, lifecycle, datedOn, flagged: !outside && flagged, copyHeld: outside ? null : (copyHeld ?? null) })),
     payments: kept(content.payments.map((x) => ({ ...x, percentage: x.percentage ?? null, clause: x.clause ?? null }))),
     open: kept(content.open)?.map((l) => ({ ...l, flagged: !outside && l.flagged })) ?? null,
   };
