@@ -7,7 +7,7 @@ import type { ContentFigure, ReportContent, Words } from './content';
 import { deputyLines, layoutReport, withoutLeftOut } from './layout';
 import { wordsView } from './wordsView';
 
-const amount = (minor: string): ContentFigure => ({ value: minor, edited: false, unit: 'amount', from: { measure: 'budget_summary' }, computedValue: minor, editedBy: null });
+const amount = (minor: string): ContentFigure => ({ value: minor, edited: false, unit: 'minor', from: { measure: 'budget_summary' }, computedValue: minor, editedBy: null });
 
 /** Deputy's words as it drafted them, with the sums as the app wrote them that day. */
 const drafted = (linesKey: string | null): Words => ({
