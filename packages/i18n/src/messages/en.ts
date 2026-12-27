@@ -1469,7 +1469,7 @@ export const en = {
       stillLikely: 'Still likely',
       happened: 'Happened',
       closed: 'Closed',
-      resolved: 'It’s resolved',
+      resolved: 'Mark it resolved',
       verified: 'Verified',
       provedWrong: 'Proved wrong',
       met: 'Met',

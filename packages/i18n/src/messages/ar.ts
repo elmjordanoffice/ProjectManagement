@@ -1610,7 +1610,7 @@ export const ar: Messages = {
       stillLikely: 'ما زال مرجّحًا',
       happened: 'وقع',
       closed: 'أُغلق',
-      resolved: 'حُلّت',
+      resolved: 'تسجيل حلّها',
       verified: 'تم التحقق منه',
       provedWrong: 'ثبت خطؤه',
       met: 'تحققت',

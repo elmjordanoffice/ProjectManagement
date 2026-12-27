@@ -167,7 +167,9 @@ export function Stands({ page, e, w, changes, said, onSaid }: Changing & { said:
         {answers.length > 1 ? (
           <Answers label={w.stands} answers={answers} chosen={asking ? 'still' : null} onAnswer={answer} />
         ) : (
-          <View style={{ alignItems: 'flex-start' }}>
+          <View style={{ alignItems: 'flex-start', gap: 12 }}>
+            {/* One thing to press is no list of answers, so how it stands is said beside what changes it. */}
+            <Words>{word}</Words>
             <Second onPress={() => answer(answers[0]!.id)} waiting={status.isPending} landing={`stands:${e.id}`}>
               {answers[0]!.words}
             </Second>
