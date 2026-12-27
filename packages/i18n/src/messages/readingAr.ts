@@ -63,7 +63,7 @@ export const readingAr: typeof readingEn = {
     issuesOpen: { zero: 'لا مسائل مفتوحة', one: 'مسألة مفتوحة واحدة', two: 'مسألتان مفتوحتان', few: '{count} مسائل مفتوحة', many: '{count} مسألة مفتوحة', other: '{count} مسألة مفتوحة' },
     questionsOpen: { zero: 'لا أسئلة لك', one: 'سؤال واحد لك', two: 'سؤالان لك', few: '{count} أسئلة لك', many: '{count} سؤالًا لك', other: '{count} سؤال لك' },
     review: 'مراجعة',
-    managersOnly: 'لا يرى قراءة النائب إلا مدير المشروع ونائبه.',
+    managersOnly: 'لا يرى قراءة النائب إلا إدارة المشروع.',
   },
   review: {
     title: 'المراجعة',

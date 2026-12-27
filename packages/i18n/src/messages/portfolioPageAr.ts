@@ -3,7 +3,7 @@ import type { portfolioPageEn } from './portfolioPageEn';
 
 const plural = (p: Plural): Plural => p;
 
-/** The same words in Arabic. A person is never given a gender: whoever manages a project is «مدير المشروع: {name}», as everywhere. */
+/** The same words in Arabic. A person is never given a gender: whoever manages a project is «إدارة المشروع: {name}», as everywhere. */
 export const portfolioPageAr: typeof portfolioPageEn = {
   title: 'المشاريع',
   counted: 'الأعداد من التواريخ والسجلات، لا من تحديثات التقدم.',
@@ -28,8 +28,8 @@ export const portfolioPageAr: typeof portfolioPageEn = {
     noPlanWhy: 'لا خطة لهذا المشروع بعد، فلا يمكن تحديد موعد لانتهائه.',
     see: 'عرض هذا المشروع',
     seeSaid: 'عرض هذا المشروع: {project}',
-    noManager: 'بانتظار مدير مشروع',
-    noManagerWhy: 'لا تُحسب أرقام هذا المشروع قبل أن يكون له مدير.',
+    noManager: 'بانتظار من يدير المشروع',
+    noManagerWhy: 'لا تُحسب أرقام هذا المشروع قبل أن يكون له من يديره.',
     late: plural({ one: 'التزام واحد فات موعده', two: 'التزامان فات موعدهما', few: '{count} التزامات فات موعدها', many: '{count} التزامًا فات موعدها', other: '{count} التزام فات موعدها' }),
     waits: {
       all: '{late}، والسبب تأخر عمل سابق فقط.',
@@ -56,7 +56,7 @@ export const portfolioPageAr: typeof portfolioPageEn = {
       },
       key: {
         late: plural({ one: '1 فات موعده', two: '2 فات موعدهما', other: '{count} فات موعدها' }),
-        risk: plural({ one: '1 في خطر', two: '2 في خطر', few: '{count} في خطر', many: '{count} في خطر', other: '{count} في خطر' }),
+        risk: plural({ one: '1 معرّض للخطر', two: '2 معرّضان للخطر', other: '{count} معرّضة للخطر' }),
         done: plural({ one: '1 منجز', two: '2 منجزان', other: '{count} منجزة' }),
         due: plural({ one: '1 لم يحن موعده', two: '2 لم يحن موعدهما', other: '{count} لم يحن موعدها' }),
       },
@@ -77,21 +77,21 @@ export const portfolioPageAr: typeof portfolioPageEn = {
     },
     columns: { project: 'المشروع', open: 'التزامات مفتوحة', late: 'فات موعدها', waits: 'تنتظر فقط', risks: 'مخاطر تحتاج إلى انتباه', decisions: 'قرارات مفتوحة', past: 'فات يومها', stage: 'مرحلة الإدارة' },
     note: { late: 'فات موعد {late} من أصل {open}', open: plural({ one: 'التزام واحد مفتوح', two: 'التزامان مفتوحان', few: '{count} التزامات مفتوحة', many: '{count} التزامًا مفتوحًا', other: '{count} التزام مفتوح' }), risks: plural({ one: 'خطر واحد يحتاج إلى انتباه', two: 'خطران يحتاجان إلى انتباه', few: '{count} مخاطر تحتاج إلى انتباه', many: '{count} خطرًا يحتاج إلى انتباه', other: '{count} خطر يحتاج إلى انتباه' }) },
-    moves: 'تتغير المرحلة حين ينقل مدير المشروع المشروعَ إلى التالية، مهما بلغ العمل.',
+    moves: 'تتغير المرحلة حين تنقل إدارة المشروع المشروعَ إلى التالية، مهما بلغ العمل.',
   },
   archived: {
     kept: 'محفوظ في الأرشيف',
     none: 'يأتي المشروع إلى هنا عند إغلاقه وأرشفته، ويبقى كل ما فيه متاحًا للقراءة.',
     goes: 'يُحذف في {date}',
     restore: 'استعادة هذا المشروع',
-    why: { reason: 'يُذكر السبب أولًا', manager: 'يُختار مدير المشروع أولًا', code: 'يُكتب رمز المشروع أولًا' },
+    why: { reason: 'يُذكر السبب أولًا', manager: 'يُختار من يدير المشروع أولًا', code: 'يُكتب رمز المشروع أولًا' },
     deleted: 'مشاريع محذوفة',
   },
   one: {
     for: 'لصالح {client}',
     stands: 'حال المشروع',
     rest: 'ما هو مسجّل أيضًا',
-    ask: { name: 'لمن السؤال', manager: 'مدير المشروع: {name}', none: 'لا مدير لهذا المشروع', open: 'فتح المشروع' },
+    ask: { name: 'لمن السؤال', manager: 'إدارة المشروع: {name}', none: 'لا أحد يدير هذا المشروع بعد', open: 'فتح المشروع' },
     registers: { name: 'في السجلات', none: 'لا شيء مؤكدًا في السجلات بعد' },
     money: {
       name: 'المال',
@@ -99,7 +99,7 @@ export const portfolioPageAr: typeof portfolioPageEn = {
       worth: 'قيمة العمل المنجز {sum}.',
       forecast: 'تبلغ التكلفة في النهاية {sum} إذا استمرت التكاليف على معدلها الحالي.',
       early: 'من السابق لأوانه توقّع التكلفة النهائية.',
-      without: 'الميزانية نفسها لمديري المشروع، ولذلك لا يُذكر هنا موقع التوقع منها.',
+      without: 'الميزانية نفسها لإدارة المشروع، ولذلك لا يُذكر هنا موقع التوقع منها.',
       none: 'لم تُدخل ميزانية بعد',
     },
     stage: { name: 'مرحلة الإدارة', ready: plural({ one: 'الجاهز {ready} من بند واحد', two: 'الجاهز {ready} من بندين', few: 'الجاهز {ready} من {count} بنود', many: 'الجاهز {ready} من {count} بندًا', other: 'الجاهز {ready} من {count} بند' }) },

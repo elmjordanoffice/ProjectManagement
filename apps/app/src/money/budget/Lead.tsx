@@ -1,4 +1,4 @@
-import { budgetAmounts, budgetDay, budgetExtraFrom, budgetPageWords, headlines, interpolate, isolate, moneyUnit } from '@almodeer/i18n';
+import { budgetAmounts, budgetDay, budgetExtraFrom, budgetPageWords, currencyName, headlines, interpolate, isolate } from '@almodeer/i18n';
 import { Go, LeadFoot, LeadLine, Second, Tile, useLook } from '../../kit';
 import type { BudgetLine, BudgetOpen, BudgetPages, BudgetSeen } from './contract';
 import type { LeadIs } from './leads';
@@ -65,9 +65,10 @@ function Over({ seen: { page, forecast }, pages, open }: Pick<LeadProps, 'seen' 
   const { tiles: w } = budgetPageWords(locale);
   const from = page.lines.filter(beyond);
   const one = from.length === 1 ? from[0]! : null;
+  const over = budgetAmounts(locale, page.digits, [forecast.plannedMinor])(forecast.overMinor!);
   return (
     <Tile tone="lead" size="lead">
-      <LeadLine figure={budgetAmounts(locale, page.digits, [forecast.plannedMinor])(forecast.overMinor!)} unit={moneyUnit(locale, page.currency)} words={w.over} />
+      <LeadLine figure={over} unit={currencyName(locale, page.currency, over)} words={w.over} />
       <LeadFoot behind={{ words: budgetExtraFrom(locale, page.lines, page) }}>
         {one ? (
           <Go arrow onPress={() => open({ is: 'line', id: one.id })}>

@@ -8,7 +8,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { askKeptDropped, frameWords, interpolate, isolate, pluralise, termName } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import type { RegisterKind } from '@almodeer/domain';
-import { SearchAnswer, useLook, type Press, type SearchAnswerProps } from '../kit';
+import { AnswerActs, SearchAnswer, useLook, type Press, type SearchAnswerProps } from '../kit';
 import { useTRPC } from '../lib/trpc';
 import { day } from '../plan/format';
 import { PAGE_HREF, useNav } from './nav';
@@ -24,8 +24,11 @@ export function useQuestion(id: string | undefined) {
   return useQuery(trpc.ask.question.queryOptions({ id: id ?? '' }, { enabled: !!id, refetchInterval: (q) => (q.state.data?.state === 'waiting' ? 1000 : false) }));
 }
 
-/** Why a question has no answer, and where to look or what to do instead. */
-function useNone(again: () => void): (q: Question) => SearchAnswerProps['none'] {
+/** What the search that Ask ran found: how many lines, or that they are still looked for or couldn't be read. */
+export type Lines = number | 'looking' | 'unread';
+
+/** Why a question has no answer, and where to look or what to do instead. Where lines were found all the same, it never says that there are none. */
+function useNone(again: () => void, lines: Lines): (q: Question) => SearchAnswerProps['none'] {
   const { locale, m } = useLook();
   const { pages } = useNav();
   const w = frameWords(locale).search;
@@ -33,7 +36,7 @@ function useNone(again: () => void): (q: Question) => SearchAnswerProps['none'] 
   return ({ state, answer }) => {
     if (state === 'waiting') return null;
     if (state === 'failed') return { words: m.ask.failed, way: { onPress: again, words: m.common.retry } };
-    if (!answer || answer.outcome === 'not_found') return { words: m.ask.notFound };
+    if (!answer || answer.outcome === 'not_found') return lines === 0 ? { words: m.ask.notFound } : typeof lines === 'number' ? { words: pluralise(locale, m.ask.matching, lines), over: true } : { words: m.ask.unanswered };
     if (answer.outcome !== 'refused') return null;
     const refusal = answer.refusal ?? 'outside_records';
     const { words, why } = w.refused[refusal];
@@ -66,23 +69,12 @@ function useWhere(everywhere: boolean): (source: Source) => string {
   };
 }
 
-export function Answer({ id, lost, everywhere, open, onAgain, onRemoved }: {
-  /** Absent until the question is kept. */
-  id: string | undefined;
-  /** It couldn't be sent. */
-  lost: boolean;
-  everywhere: boolean;
-  open: Open;
-  onAgain: () => void;
-  onRemoved: () => void;
-}) {
-  const { locale, m } = useLook();
+/** What can be done with a question that was answered or wasn't: saying whether it helped, and removing it. That either wasn't kept is said beside them. */
+function useActsOf(q: Question | undefined, onRemoved: () => void): Omit<SearchAnswerProps, 'sentences' | 'language' | 'sources'> {
+  const { m } = useLook();
   const trpc = useTRPC();
   const queries = useQueryClient();
-  const w = frameWords(locale).search;
-  const { data: q, isError: unread, refetch } = useQuestion(id);
-  // That either wasn't kept is said under the answer.
-  const judge = useMutation(trpc.ask.feedback.mutationOptions({ meta: { saysWhy: true }, onSuccess: () => queries.invalidateQueries({ queryKey: trpc.ask.question.queryKey({ id: id ?? '' }) }) }));
+  const judge = useMutation(trpc.ask.feedback.mutationOptions({ meta: { saysWhy: true }, onSuccess: () => queries.invalidateQueries({ queryKey: trpc.ask.question.queryKey({ id: q?.id ?? '' }) }) }));
   const remove = useMutation(
     trpc.ask.remove.mutationOptions({
       meta: { saysWhy: true },
@@ -92,26 +84,55 @@ export function Answer({ id, lost, everywhere, open, onAgain, onRemoved }: {
       },
     }),
   );
-  const none = useNone(onAgain);
+  if (!q) return { judged: null };
+  return {
+    judged: q.feedback === 'helpful' ? 'helped' : q.feedback,
+    onJudge: q.answer?.outcome === 'answer' ? (how) => judge.mutate({ id: q.id, event: how === 'helped' ? 'helpful' : 'wrong' }) : undefined,
+    onRemove: () => remove.mutate({ id: q.id }),
+    unsaved: [judge, remove].some((sent) => sent.isError && sent.variables.id === q.id),
+    notice: q.handWritten ? m.ask.handWritten : null,
+  };
+}
+
+export function Answer({ id, lost, lines, everywhere, open, onAgain, onRemoved }: {
+  /** Absent until the question is kept. */
+  id: string | undefined;
+  /** It couldn't be sent. */
+  lost: boolean;
+  /** What stands beneath a question that Deputy didn't answer. */
+  lines: Lines;
+  everywhere: boolean;
+  open: Open;
+  onAgain: () => void;
+  onRemoved: () => void;
+}) {
+  const { locale, m } = useLook();
+  const w = frameWords(locale).search;
+  const { data: q, isError: unread, refetch } = useQuestion(id);
+  const acts = useActsOf(q, onRemoved);
+  const none = useNone(onAgain, lines);
   const where = useWhere(everywhere);
   const unanswered = { sentences: [], language: locale, sources: [], judged: null } as const;
   if (lost) return <SearchAnswer {...unanswered} none={{ words: w.unsent, way: { onPress: onAgain, words: m.common.retry } }} />;
   if (!q && unread) return <SearchAnswer {...unanswered} none={{ words: w.unread, way: { onPress: () => void refetch(), words: m.common.retry } }} />;
-  if (!q || q.state === 'waiting') return <SearchAnswer {...unanswered} reading={w.reading} />;
+  if (!q || q.state === 'waiting' || (q.state === 'not_found' && lines === 'looking')) return <SearchAnswer {...unanswered} reading={w.reading} />;
+  const why = none(q);
+  if (why?.over) return <SearchAnswer {...unanswered} none={why} />;
   const answered = q.answer?.outcome === 'answer' ? sourcesOf(q.answer.sentences) : { sentences: [], sources: [] };
   return (
     <SearchAnswer
-      none={none(q)}
+      none={why}
       sentences={answered.sentences}
       language={q.language}
       sources={answered.sources.map(({ source, quote, href }) => ({ quote, where: where(source), open: open(source.kind === 'org_lesson' || source.kind === 'library' ? null : source.projectId, href) }))}
-      judged={q.feedback === 'helpful' ? 'helped' : q.feedback}
-      onJudge={q.answer?.outcome === 'answer' ? (how) => judge.mutate({ id: q.id, event: how === 'helped' ? 'helpful' : 'wrong' }) : undefined}
-      onRemove={() => remove.mutate({ id: q.id })}
-      unsaved={judge.isError || remove.isError}
-      notice={q.handWritten ? m.ask.handWritten : null}
+      {...acts}
     />
   );
+}
+
+/** What can be done with a question that only lines were found for, after them. */
+export function AfterLines({ id, onRemoved }: { id: string | undefined; onRemoved: () => void }) {
+  return <AnswerActs {...useActsOf(useQuestion(id).data, onRemoved)} />;
 }
 
 /** What stands at an answer's foot: how many records it rests on, and what was kept of it where some was dropped; and where a question got none, what an answer comes from. */

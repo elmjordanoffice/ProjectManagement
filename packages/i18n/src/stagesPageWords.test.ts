@@ -23,7 +23,7 @@ describe('why a check stands where it does', () => {
 
   it('says whose word it waits for where only a person can tell', () => {
     expect(both((l) => readinessReason(l, item('needs_your_mark'), true))).toEqual(['Yours to confirm', 'التأكيد عليك']);
-    expect(both((l) => readinessReason(l, item('needs_your_mark'), false))).toEqual(['The project manager confirms it', 'يؤكده مدير المشروع']);
+    expect(both((l) => readinessReason(l, item('needs_your_mark'), false))).toEqual(['The project manager confirms it', 'تؤكده إدارة المشروع']);
   });
 
   it('finds the names of work in sprints beside the others', () => {

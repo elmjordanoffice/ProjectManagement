@@ -79,7 +79,19 @@ export const budgetPageEn = {
     saidInside: '{spent} is spent of a budget of {budget}, and the forecast leaves {rest} of it.',
   },
   /** The unit of a column of amounts, by its currency's code; any other says its code. */
-  unit: { SAR: 'in riyals' },
+  unit: {
+    SAR: 'in riyals',
+    AED: 'in UAE dirhams',
+    USD: 'in US dollars',
+    EUR: 'in euros',
+    GBP: 'in pounds sterling',
+    KWD: 'in Kuwaiti dinars',
+    QAR: 'in Qatari riyals',
+    BHD: 'in Bahraini dinars',
+    OMR: 'in Omani rials',
+    EGP: 'in Egyptian pounds',
+    JOD: 'in Jordanian dinars',
+  } as Readonly<Record<string, string>>,
   unitOther: 'in {currency}',
   lines: {
     title: plural({ one: 'one line', other: '{word} lines' }),

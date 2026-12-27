@@ -2,7 +2,7 @@
  * What Sprint, Flow, planning and the backlog say (docs/ui/pages/workbench.md sections 3 and 4). Points and items are counted in the app's one way, a
  * column and a sprint keep the name their team gave them, and everything somebody typed stands apart in an Arabic line.
  */
-import { countPhrase, sprintName, type CountUnitWord } from './agileWords';
+import { countPhrase, sprintName, workPhrase, type CountUnitWord } from './agileWords';
 import { formatNumber, interpolate, intlTag, pluralise, type Locale, type Plural } from './format';
 import { flowAr } from './messages/flowAr';
 import { flowEn } from './messages/flowEn';
@@ -62,6 +62,9 @@ export function sprintPageWords(locale: Locale, today: string) {
     /** The same phrase after a preposition: «بنقطتين». */
     whole: (unit: CountUnitWord, value: number) => countPhrase(locale, unit, value, 'of'),
     doneOf: done,
+    /** The same two on a release's pages, where a clause of the contract can stand beside them: an item is «بند عمل» there. */
+    workSize: (unit: CountUnitWord, value: number) => workPhrase(locale, unit, value),
+    workDone: (unit: CountUnitWord, part: number, whole: number) => interpolate(w.tally[unit], { done: n(part), total: workPhrase(locale, unit, whole, 'of') }),
     /** A number of points or items and its counted phrase, for a sentence that takes one or the other. */
     amount: (text: { points: string; items: string }, unit: CountUnitWord, value: number, params: Record<string, string | number> = {}) => interpolate(text[unit], { ...params, n: n(value), count: countPhrase(locale, unit, value) }),
     /** The reader's own clock: when somebody answered. */

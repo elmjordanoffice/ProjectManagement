@@ -23,7 +23,7 @@ describe('Knowledge → Lessons (section 3.2)', () => {
     // Without its note, which stands on a line of its own where it may be in the other language.
     expect(both((l) => costOrSavingAmount(l, { kind: 'cost', amountMinor: 6_400_000, currency: 'SAR' }, 2))).toEqual(['Cost: SAR\u00a064,000', 'التكلفة: 64,000\u00a0ريال']);
     // Halalas are said where there are some.
-    expect(costOrSavingAmount('en', { kind: 'saving', amountMinor: 6_400_050, currency: 'SAR' }, 2)).toBe('Saving: SAR 64,000.50');
+    expect(costOrSavingAmount('en', { kind: 'saving', amountMinor: 6_400_050, currency: 'SAR' }, 2)).toBe('Saving: SAR\u00a064,000.50');
   });
 });
 

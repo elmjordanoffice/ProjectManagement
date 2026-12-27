@@ -4,7 +4,7 @@ import type { reportsEn } from './reportsEn';
 export const reportsAr: typeof reportsEn = {
   page: {
     title: 'تقارير المشروع',
-    line: 'تقارير تُعَدّ من بيانات المشروع ويعتمدها مدير المشروع، وسجلّ ما أُرسل.',
+    line: 'تقارير تُعَدّ من بيانات المشروع وتعتمدها إدارة المشروع، وسجلّ ما أُرسل.',
     statuses: { draft: 'مسودة', approved: 'معتمد', sent: 'مسلَّم', cancelled: 'ملغى' },
   },
   report: {
@@ -57,7 +57,7 @@ export const reportsAr: typeof reportsEn = {
     payments: 'الدفعات',
     final_payments: 'الدفعات الختامية',
     coming_up: 'القادم',
-    needs_from_sponsor: 'ما يحتاجه مدير المشروع',
+    needs_from_sponsor: 'ما تحتاج إليه إدارة المشروع',
     changed_since: 'ما تغيّر',
     follow_ups: 'المتابعات المفتوحة',
     handover: 'التسليم النهائي',

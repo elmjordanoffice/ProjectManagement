@@ -22,6 +22,9 @@ export const askEn = {
   dropped: plural({ one: 'dropped 1', other: 'dropped {count}' }),
   keptDropped: '{kept}, {dropped}',
   notFound: 'Nothing in the records you can read supports an answer.',
+  /** Deputy gave no answer, over the lines that its search found all the same; and where those couldn't be read. */
+  matching: plural({ one: 'Deputy didn’t answer, but this line matches', other: 'Deputy didn’t answer, but these lines match' }),
+  unanswered: 'Deputy found no answer',
   /** For a refusal outside the records, the page that holds such an answer. */
   where: { forecast: 'The likely finish is on {page}.' },
   failed: 'Deputy couldn’t answer this time. Ask again in a moment.',

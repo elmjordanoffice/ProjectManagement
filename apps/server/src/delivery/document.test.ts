@@ -60,6 +60,11 @@ describe('points drafted in each language on its own', () => {
     expect(listsOf(doc)).toEqual([[['Section 5 waits for the interface specification.']], []]);
   });
 
+  it('writes the sums of a report as they stood when it was approved, however the app writes them now', () => {
+    const doc = reportDocument(content([{ en: 'SAR 406,500.00 is spent.', ar: 'صُرف 406,500.00 ريال.' }]), facts, 'both', null);
+    expect(listsOf(doc)).toEqual([[['SAR 406,500.00 is spent.']], [['صُرف 406,500.00 ريال.']]]);
+  });
+
   it('still refuses a language the report is not in', () => {
     expect(() => reportDocument(content([]), { ...facts, language: 'en' }, 'ar', null)).toThrow(ReportWordsMissing);
   });
