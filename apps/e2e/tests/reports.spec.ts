@@ -89,7 +89,7 @@ test('C1: each figure on the sheet says where it comes from: a milestone its tas
   // Why the status is what it is stands on the sheet itself, and the date it names with where that is written stands once, under Milestones.
   await expect(sheet.getByText('Solution design accepted is past its date in the contract and is not done or accepted.')).toBeVisible();
   await expect(sheet.getByText(/^Due 7\sMarch\s2027 \(Annex\sB,\sM2\)\. Late\./)).toHaveCount(1);
-  await sheet.getByRole('button', { name: 'SAR 3,600,000.00, open where it comes from' }).click();
+  await sheet.getByRole('button', { name: 'SAR 3,600,000, open where it comes from' }).click();
   await page.getByRole('dialog', { name: 'Budget' }).getByRole('link', { name: 'Open where it comes from' }).click();
   await expect(page).toHaveURL(/\/plan\/budget$/);
 });

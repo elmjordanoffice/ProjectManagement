@@ -12,6 +12,7 @@ import { ARABIC, secondCount } from './counts';
 import { formatDate, formatNumber, type Locale } from './format';
 import { ar as arabic } from './messages/ar';
 import { en as english } from './messages/en';
+import { arabicMillions } from './moneyFormat';
 import { slipSum } from './slipWords';
 
 /** Who reads it, and the project's own today (YYYY-MM-DD): a date says its year only when it isn't this one. */
@@ -105,7 +106,6 @@ const inside = (at: HeadlineAt): On => (iso) => formatDate(at.locale, iso, sameY
 /** A date that is the whole form. */
 const alone = (at: HeadlineAt, iso: string) => formatDate(at.locale, iso, sameYear(at, iso) ? 'dayMonth' : 'long').replaceAll(' ', NB);
 
-const currencyWord = (code: string) => (arabic.money.budget.currency as Record<string, string>)[code] ?? code;
 const whole = ({ minor, digits }: HeadlineSum) => Math.round(Number(BigInt(minor)) / 10 ** digits);
 const amount = (locale: Locale, { minor, digits, currency }: HeadlineSum) => slipSum(locale, minor, digits, currency);
 /** A sum as the large thing: in millions from one million on, whole below it. */
@@ -113,7 +113,7 @@ const large = (locale: Locale, sum: HeadlineSum) => {
   const units = whole(sum);
   if (Math.abs(units) < 1e6) return amount(locale, sum);
   const figure = formatNumber(locale, Math.round(units / 1e4) / 100);
-  return (locale === 'ar' ? [figure, 'مليون', currencyWord(sum.currency)] : [sum.currency, figure, 'million']).join(NB);
+  return locale === 'ar' ? arabicMillions(figure, sum.currency) : [sum.currency, figure, 'million'].join(NB);
 };
 
 /* ---------------------------------------------------------------- how a form is made */

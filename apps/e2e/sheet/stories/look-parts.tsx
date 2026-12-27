@@ -262,7 +262,7 @@ function Counts() {
         {stones(0, 0, 0, 0)}
       </Tile>
       <Tile size="third" name={say('Final cost', 'الكلفة النهائية')} open={{ ...press, words: say('Open Budget', 'فتح الميزانية') }}>
-        <Figure size="sum" value="3,908,654" unit={say('SAR', 'ر.س')} />
+        <Figure size="sum" value="3,908,654" unit={say('SAR', 'ريالًا')} />
         <Words as="note" weight="600" tone="lateInk" style={{ marginTop: 6 }}>
           {say('308,654 over the budget', '308,654 فوق الميزانية')}
         </Words>
@@ -278,7 +278,7 @@ function Counts() {
         />
       </Tile>
       <Tile size="third" name={say('Nothing spent yet', 'لم يُصرف شيء بعد')}>
-        <Figure size="sum" value="0" unit={say('SAR', 'ر.س')} />
+        <Figure size="sum" value="0" unit={say('SAR', 'ريال')} />
         <SumBar parts={[]} said={say('Nothing is spent, and no budget is set', 'لم يُصرف شيء، ولا ميزانية محددة')} />
       </Tile>
       <Tile name={say('By line of the budget', 'بحسب بنود الميزانية')}>

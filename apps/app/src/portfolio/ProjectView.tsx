@@ -7,17 +7,17 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import {
   budgetAmounts,
-  budgetIn,
   closureLines,
+  currencyName,
   formatNumber,
   interpolate,
   isolateName,
-  moneyUnit,
   pluralise,
   portfolioBenefitsLine,
   portfolioPageWords,
   registerLines,
   updatedLine,
+  withCurrency,
   type BenefitStateForWords,
 } from '@almodeer/i18n';
 import { Finishes } from '../drawings';
@@ -161,10 +161,10 @@ function Money({ budget }: Pick<PortfolioProject, 'budget'>) {
   }
   const { spentMinor, workDoneMinor, forecastMinor, currency, digits } = budget;
   const sum = budgetAmounts(locale, digits, [spentMinor, workDoneMinor]);
-  const inFull = (minor: bigint) => budgetIn(locale, sum(minor), currency);
+  const inFull = (minor: bigint) => withCurrency(locale, sum(minor), currency);
   return (
     <Tile name={w.name}>
-      <Figure size="sum" value={sum(spentMinor)} unit={moneyUnit(locale, currency)} />
+      <Figure size="sum" value={sum(spentMinor)} unit={currencyName(locale, currency, sum(spentMinor))} />
       <Words as="note" weight="600" style={{ marginTop: 6 }}>
         {w.spent}
       </Words>

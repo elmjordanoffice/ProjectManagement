@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { asHeading, detailLine, direction, formatAmountMinor, formatDate, formatMoney, formatMoneyMinor, interpolate, isolate, pluralise, splitIsolates, textDirection } from './format';
-import { budgetAmount, budgetSentence, changeSentence, codeOptionText, decisionQuestion, decisionSentence } from './moneyWords';
+import { asHeading, detailLine, direction, formatAmountMinor, formatDate, interpolate, isolate, pluralise, splitIsolates, textDirection } from './format';
+import { arabicMillions, formatMoney, formatMoneyMinor } from './moneyFormat';
+import { budgetSentence, changeSentence, codeOptionText, decisionQuestion, decisionSentence } from './moneyWords';
 
 describe('formatting', () => {
   it('sets direction by language', () => {
@@ -20,20 +21,43 @@ describe('formatting', () => {
     expect(ar).toMatch(/31/);
     expect(ar).toMatch(/2027/);
     expect(ar).toMatch(/أغسطس|اغسطس/);
-    expect(formatMoney('ar', 4_800_000, 'SAR')).toMatch(/4,800,000|4٬800٬000/);
   });
 
-  it('writes amounts held in minor units exactly, with every minor digit', () => {
-    // Intl puts a no-break space between the currency code and the figure.
-    const money = (...args: Parameters<typeof formatMoneyMinor>) => formatMoneyMinor(...args).replace(/\u00a0/g, ' ');
-    expect(money('en', 96_000_000n, 2, 'SAR')).toBe('SAR 960,000.00');
-    expect(money('en', '480000000', 2, 'SAR')).toBe('SAR 4,800,000.00');
+  it('writes a sum exactly, with its minor digits only where they say something', () => {
+    // A no-break space holds the currency beside the figure.
+    const money = (...args: Parameters<typeof formatMoneyMinor>) => formatMoneyMinor(...args).replace(/[\u00a0\u200e]/g, (c) => (c === '\u00a0' ? ' ' : ''));
+    expect(money('en', 96_000_000n, 2, 'SAR')).toBe('SAR 960,000');
+    expect(money('en', '480000050', 2, 'SAR')).toBe('SAR 4,800,000.50');
     // Beyond what a floating-point number holds exactly.
     expect(money('en', 1_234_567_890_123_456_789n, 2, 'SAR')).toBe('SAR 12,345,678,901,234,567.89');
     expect(money('en', 1005n, 3, 'KWD')).toBe('KWD 1.005');
     expect(money('en', 7n, 2, 'SAR')).toBe('SAR 0.07');
     expect(money('en', 500n, 0, 'JPY')).toBe('JPY 500');
-    expect(money('ar', 96_000_000n, 2, 'SAR')).toContain('960,000.00');
+    expect(money('en', '-150000', 2, 'SAR')).toBe('SAR -1,500');
+    // In a column every sum shows its minor digits where one of them has some.
+    expect(['120000', '118550'].map((sum) => money('en', sum, 2, 'SAR', ['120000', '118550']))).toEqual(['SAR 1,200.00', 'SAR 1,185.50']);
+  });
+
+  it('writes a sum in Arabic with the currency’s name after it, as Arabic counts it', () => {
+    const money = (minor: string, currency = 'SAR', digits = 2) => formatMoneyMinor('ar', minor, digits, currency).replace(/\u00a0/g, ' ');
+    expect(['96000000', '30865400', '500', '100', '200', '10300', '2400050', '0'].map((minor) => money(minor))).toEqual([
+      '960,000 ريال',
+      '308,654 ريالًا',
+      '5 ريالات',
+      '1 ريال',
+      '2 ريال',
+      '103 ريالات',
+      '24,000.50 ريال',
+      '0 ريال',
+    ]);
+    expect(money('6000000', 'AED')).toBe('60,000 درهم إماراتي');
+    expect(money('5000', 'KWD', 3)).toBe('5 دنانير كويتية');
+    expect(money('1005', 'KWD', 3)).toBe('1.005 دينار كويتي');
+    // One without an Arabic name keeps its code, set apart, or the two would change places in the line.
+    expect(money('50000', 'CHF')).toBe(`500 ${isolate('CHF')}`);
+    expect(formatMoney('ar', 4_800_000, 'SAR').replace(/\u00a0/g, ' ')).toBe('4,800,000 ريال');
+    expect(formatMoney('en', 150_000.5, 'USD').replace(/\u00a0/g, ' ')).toBe('USD 150,000.50');
+    expect(['3.57', '5', '12'].map((figure) => arabicMillions(figure, 'SAR').replace(/\u00a0/g, ' '))).toEqual(['3.57 مليون ريال', '5 ملايين ريال', '12 مليون ريال']);
   });
 
   it('chooses Arabic plural forms', () => {
@@ -99,14 +123,9 @@ describe('amounts without their currency', () => {
 describe('the money sentences', () => {
   it('word the budget, the decision log and the change log from their figures, in both languages', () => {
     const budget = { currency: 'SAR', digits: 2, plannedMinor: '360000000', spentMinor: '40650000', earnedMinor: '37440000', lines: 7 };
-    expect(budgetSentence('en', budget)).toBe('SAR 406,500.00 spent of SAR 3,600,000.00, for work worth SAR 374,400.00 by the budget.');
-    expect(budgetSentence('ar', budget)).toBe('أُنفق 406,500.00 ريال من أصل 3,600,000.00 ريال، مقابل عمل قيمته 374,400.00 ريال وفق الميزانية.');
+    expect(budgetSentence('en', budget).replace(/\u00a0/g, ' ')).toBe('SAR 406,500 spent of SAR 3,600,000, for work worth SAR 374,400 by the budget.');
+    expect(budgetSentence('ar', budget).replace(/\u00a0/g, ' ')).toBe('أُنفق 406,500 ريال من أصل 3,600,000 ريال، مقابل عمل قيمته 374,400 ريال وفق الميزانية.');
     expect(budgetSentence('en', { ...budget, lines: 0 })).toBe('Add budget lines to track spending.');
-    // Each amount on the budget's page is written as its sentence writes it, a credit with its sign.
-    expect(budgetAmount('en', '6400000', 2, 'SAR')).toBe('SAR 64,000.00');
-    expect(budgetAmount('ar', '6400000', 2, 'SAR')).toBe('64,000.00 ريال');
-    expect(budgetAmount('en', '-150000', 2, 'SAR')).toBe('SAR -1,500.00');
-    expect(budgetAmount('en', '1200', 0, 'JPY')).toBe('JPY 1,200');
     // Options worded by code are filled in from what they were worded from, dates in the reader's language.
     const rhythms = { twoWeekly: '6.2', monthly: 'B.3', client: 'Qamar Health Cluster' };
     expect(codeOptionText('en', 'keep_both', rhythms)!.label).toBe(

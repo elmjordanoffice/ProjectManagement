@@ -711,7 +711,7 @@ for (const locale of ['en', 'ar'] as const) {
       test('a payment request shown in Arabic, with its English quotes', async ({ page }) => {
         await signInAs(page, USERS.layla.email, `/plan/documents/outgoing/${work.sent}`);
         await page.getByRole('group', { name: out.read }).getByRole('button', { name: out.languages.ar, exact: true }).click();
-        await expect(page.locator('[lang="ar"][dir="rtl"]').filter({ hasText: '960,000.00 SAR' }).last()).toBeVisible();
+        await expect(page.locator('[lang="ar"][dir="rtl"]').filter({ hasText: '960,000 ريال' }).last()).toBeVisible();
         await check(page);
       });
 

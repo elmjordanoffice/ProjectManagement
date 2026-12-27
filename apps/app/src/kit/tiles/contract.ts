@@ -72,7 +72,7 @@ export interface TileProps {
 export interface FigureProps {
   /** Written out in the reader's language: "99", "3,908,654". */
   value: string;
-  /** The currency, small before a sum. */
+  /** The currency, small beside a sum: before it in English, after it in Arabic. */
   unit?: string;
   size?: 'lead' | 'tile' | 'sum';
 }

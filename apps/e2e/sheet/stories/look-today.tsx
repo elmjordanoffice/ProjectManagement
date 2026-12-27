@@ -192,7 +192,7 @@ function Today({ long = false, done = false }: { long?: boolean; done?: boolean 
         />
       </Tile>
       <Tile size="third" name={say('Final cost', 'الكلفة النهائية')} open={{ ...press, words: say('Open Budget', 'فتح الميزانية') }}>
-        <Figure size="sum" value="3,908,654" unit={say('SAR', 'ر.س')} />
+        <Figure size="sum" value="3,908,654" unit={say('SAR', 'ريالًا')} />
         <Words as="note" weight="600" tone="lateInk" style={{ marginTop: 6 }}>
           {say('308,654 over the budget', '308,654 فوق الميزانية')}
         </Words>

@@ -193,7 +193,7 @@ test('F4b: two more changes, and the penalty read both ways once its date is nam
   await act(page, 'See the money').click();
   const payments = panel(page, 'Money').getByRole('list').first().locator(':scope > *');
   await expect(payments).toHaveCount(2);
-  await expect(payments.last()).toContainText(words('Go-live (Clause 8.2): SAR 1,440,000.00'));
+  await expect(payments.last()).toContainText(words('Go-live (Clause 8.2): SAR 1,440,000'));
   await expect(payments.last()).toContainText(/Invoiced when .*live.* is done: 31\sAug\s2027 · due by 15\sOct\s2027/);
   await expect(payments.last()).toContainText(/Due 45\s(calendar\s)?days after the invoice arrives \(Clause\s8\.3\)\./);
   await page.keyboard.press('Escape');
@@ -212,12 +212,12 @@ test('F4b: two more changes, and the penalty read both ways once its date is nam
   await money.getByRole('radio', { name: words('Go-live') }).click();
   await money.getByRole('button', { name: 'Count from this date' }).click();
   // The terms once, then each date read both ways.
-  await expect(money.getByText(/^If the delay is ours: SAR\s24,000\.00 for each full week \(Clause\s9\.1\), at most SAR\s480,000\.00 \(Clause\s9\.2\), counted from .*live.*, due 31\sAug\s2027\./)).toBeVisible();
+  await expect(money.getByText(/^If the delay is ours: SAR\s24,000 for each full week \(Clause\s9\.1\), at most SAR\s480,000 \(Clause\s9\.2\), counted from .*live.*, due 31\sAug\s2027\./)).toBeVisible();
   await expect(money).toContainText('Whether a delay is ours is for the contract and the parties to settle.');
   // At the plan as it is, likely 8 December 2027: 14 weeks and 1 day after 31 August 2027; and 26 September 2027, 26 days after.
   const row = (text: RegExp) => money.getByRole('row').filter({ hasText: text });
-  await expect(row(/As it is: 8\sDec\s2027/)).toContainText(/SAR\s336,000\.00.*SAR\s360,000\.00/);
-  await expect(row(/As it is: 26\sSep\s2027/)).toContainText(/SAR\s72,000\.00.*SAR\s96,000\.00/);
+  await expect(row(/As it is: 8\sDec\s2027/)).toContainText(/SAR\s336,000.*SAR\s360,000/);
+  await expect(row(/As it is: 26\sSep\s2027/)).toContainText(/SAR\s72,000.*SAR\s96,000/);
   await page.keyboard.press('Escape');
   await expect(main(page).getByText(/the penalty needs the date it counts from/)).toHaveCount(0);
   await keep(page, 'holidays');

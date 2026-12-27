@@ -4,13 +4,14 @@
  * and which check come first is the domain's (`ringOrder.ts`).
  */
 import { amountPhrase, defaultColumnName, releaseNameOf, sprintName, type ReleaseForWords } from './agileWords';
-import { budgetAmounts, moneyUnit } from './budgetPageWords';
+import { budgetAmounts } from './budgetPageWords';
 import { secondCount } from './counts';
 import { asHeading, formatDate, formatNumber, interpolate, intlTag, pluralise, type Locale, type Plural } from './format';
 import type { OutsideView } from './foresightWords';
 import { headlines, type HeadlineAt, type HeadlineSaid } from './headlines';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
+import { currencyName } from './moneyFormat';
 import { isolateName, joinList, personName } from './names';
 import { earlyReasons, paceText, type AgileForWords, type RingDomainWord } from './reportingWords';
 import { daysLate, landedLateness, slipDay, slipSum, slipText, type SlipBit, type SlipReader } from './slipWords';
@@ -150,7 +151,8 @@ export function healthWhyFigure(at: HealthAt, lead: HealthCheckSaid | null): Hea
     const { currency, digits } = at.money;
     // Without its small change, as every sentence of the page has it.
     const over = first?.amountMinor ?? 0n;
-    return { figure: budgetAmounts(at.locale, digits, [])(over), unit: moneyUnit(at.locale, currency), words: w.over, note: w.costs, late: true };
+    const figure = budgetAmounts(at.locale, digits, [])(over);
+    return { figure, unit: currencyName(at.locale, currency, figure), words: w.over, note: w.costs, late: true };
   }
   if (lead.key === 'finish_after_contract' && first?.expected && first.date) {
     const days = daysLate(first.date, first.expected);

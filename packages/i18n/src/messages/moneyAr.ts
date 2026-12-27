@@ -46,9 +46,7 @@ export const moneyAr: typeof moneyEn = {
   budget: {
     title: 'الميزانية',
     views: { lines: 'البنود', costs: 'التكاليف' },
-    sentence: 'أُنفق {spent} {currency} من أصل {budget} {currency}، مقابل عمل قيمته {earned} {currency} وفق الميزانية.',
-    currency: { SAR: 'ريال' },
-    figure: '{amount} {currency}',
+    sentence: 'أُنفق {spent} من أصل {budget}، مقابل عمل قيمته {earned} وفق الميزانية.',
     noLines: 'أضف بنود الميزانية لتتابع الإنفاق.',
     workDoneRule: 'قيمة العمل المنجز هي ما خصصته الميزانية له: البند المنجز نصفه قيمته نصف ميزانيته.',
     noPerson: 'التكاليف مسجّلة حسب البند، لا حسب الأشخاص.',
