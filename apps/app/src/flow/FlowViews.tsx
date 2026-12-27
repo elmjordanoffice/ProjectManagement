@@ -1,6 +1,6 @@
 /** Work in flow, seen two more ways: whether it is piling up anywhere, and what has been in progress too long. Items, never people. */
 import { View } from 'react-native';
-import { layPiles } from '@almodeer/charts';
+import { drawingFor, FLOW_WEEKS, layPiles } from '@almodeer/charts';
 import { countPhrase, flowOverTimeRows, flowOverTimeSoFar, flowOverTimeText, flowOverTimeTitle, itemAgeLine, itemAgeLineLabel, itemAgeRows, itemAgeTitle } from '@almodeer/i18n';
 import { Drawing } from '../drawings/Drawing';
 import { placed, useWorkRoom } from '../drawings/chain/shared';
@@ -67,7 +67,7 @@ export function OverTime({ page, data }: { page: Page; data: FlowChartsPage }) {
   return (
     <Drawn name={w.board.perDay} rows={flowOverTimeRows(locale, o.days.map((d) => ({ day: d.day, parts: parts(d.counts) })))}>
       <Drawing
-        said={last ? flowOverTimeText(locale, o.weeks, parts(last.counts)) : w.board.perDay}
+        said={(width) => (last ? flowOverTimeText(locale, Math.min(o.weeks, FLOW_WEEKS[drawingFor(width)]), parts(last.counts)) : w.board.perDay)}
         draw={(room) => {
           const laid = layPiles(roomOf(room), { columns: o.columns, days: o.days, emphasis: o.growth?.columnId ?? null, since: o.since, today: data.today }, tall);
           return { height: laid.height, under: <Shapes of={laid.shapes} />, labels: placed(laid.places, words, (key) => !key.startsWith('pile:')) };

@@ -80,7 +80,7 @@ export function useScheduleKeys(page: SchedulePage, area: RefObject<ComponentRef
     if (e.altKey || mod) return;
     if (canEdit && e.key === 'Insert') {
       take();
-      void page.add();
+      page.add();
       return;
     }
     if (!onRows(target)) return;

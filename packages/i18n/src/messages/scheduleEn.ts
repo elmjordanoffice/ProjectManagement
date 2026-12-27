@@ -6,6 +6,13 @@ const p = (one: string, other: string): Plural => ({ one, other });
 export const scheduleEn = {
   name: 'Schedule',
   tasks: p('{count} task', '{count} tasks'),
+  /** How the contract's dates have been kept so far. `lateToo` comes after those that are missed. */
+  contractDates: {
+    missed: p('{count}\u00A0contract date missed', '{count}\u00A0contract dates missed'),
+    late: p('{count}\u00A0contract date met late', '{count}\u00A0contract dates met late'),
+    lateToo: p('{count}\u00A0met late', '{count}\u00A0met late'),
+    none: 'No contract date missed',
+  },
   views: 'How to see it',
   timeline: 'Timeline',
   table: 'Table',
@@ -56,6 +63,15 @@ export const scheduleEn = {
   alsoOpen: 'Also open for {names}',
   add: 'Add a task',
   addMilestone: 'Add a milestone',
+  adding: {
+    task: 'Name of the new task',
+    milestone: 'Name of the new milestone',
+    how: 'Its name, then Enter',
+    stop: 'Stop adding',
+    added: '{name} is added',
+    addedMilestone: '{name} is added',
+    notAdded: 'It isn’t added.',
+  },
   task: 'Task',
   axis: { today: 'Today', contract: '{date} in the contract' },
   drawing: {
@@ -82,6 +98,8 @@ export const scheduleEn = {
   notStarted: 'Not started',
   startsToday: 'Starts today',
   dueToday: 'Due today',
+  /** Work that has begun and is planned over today: its row has a light blue wash. */
+  underway: 'Under way today',
   pastPlanned: 'Planned to end {date}',
   behind: 'Behind plan',
   goLiveName: 'Go-live',
@@ -122,6 +140,8 @@ export const scheduleEn = {
     until: '{date} in the Schedule until the work is moved.',
     nothingToMove: 'No work has fallen behind today, so there is nothing to move.',
     wouldMiss: p('{count}\u00A0contract date would be missed.', '{count}\u00A0contract dates would be missed.'),
+    /** Beside those that are missed already. */
+    wouldMissToo: p('{count}\u00A0more contract date would be missed.', '{count}\u00A0more contract dates would be missed.'),
     kept: p('{count} task is held by a date of its own and stays.', '{count} tasks are held by dates of their own and stay.'),
     closeFirst: 'Close {name} first: its days have passed.',
     move: p('Move {count} task', 'Move {count} tasks'),
