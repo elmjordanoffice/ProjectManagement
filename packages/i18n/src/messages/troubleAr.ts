@@ -4,12 +4,12 @@ import type { troubleEn } from './troubleEn';
 const plural = (p: Plural): Plural => p;
 
 /**
- * The same words in Arabic: «فات موعده» for late, «في خطر» for a commitment at risk («معرّض للخطر» is a
- * project's status), «ينتظر» for work that cannot start, «معطّل» for held up, and «متعثّر» only when a
+ * The same words in Arabic: «فات موعده» for late, «معرّض للخطر» for at risk, as a project's
+ * status says it, «ينتظر» for work that cannot start, «معطّل» for held up, and «متعثّر» only when a
  * person said that something blocks them.
  */
 export const troubleAr: typeof troubleEn = {
-  places: { done: 'أُنجز', late: 'فات موعده', at_risk: 'في خطر', on_track: 'في موعده', later: 'يبدأ لاحقًا' },
+  places: { done: 'أُنجز', late: 'فات موعده', at_risk: 'معرّض للخطر', on_track: 'في موعده', later: 'يبدأ لاحقًا' },
   open: 'مفتوح',
   waiting: 'ينتظر',
   stuck: 'متعثّر',
@@ -20,7 +20,7 @@ export const troubleAr: typeof troubleEn = {
     overdue: 'فات موعده',
     will_miss: 'المسؤول عنه يتوقع أن يفوته الموعد',
     lands_late: 'ينتهي في الخطة بعد موعد استحقاقه',
-    at_risk: 'المسؤول عنه يراه في خطر',
+    at_risk: 'المسؤول عنه يراه معرّضًا للخطر',
     stuck_today: 'المسؤول عنه ذكر في الوقفة اليومية أن شيئًا يعيقه',
     held_up: 'لا يمكن أن يبدأ حتى يُنجز عمل قبله',
     behind: 'المنجز أقل مما تتوقعه الخطة حتى الآن',

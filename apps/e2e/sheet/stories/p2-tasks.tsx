@@ -4,7 +4,7 @@ import TasksScreen from '@/tasks/TasksScreen';
 import project from '../answers/schedule.json';
 import task from '../answers/task.json';
 import captured from '../answers/tasks.json';
-import { bare, Pressed, type Name } from '../pressed';
+import { bare, form, inColumn, Pressed, type Name } from '../pressed';
 import { Refused, served, type Answers } from '../served';
 import type { Stories, Story } from '../story';
 
@@ -148,12 +148,14 @@ const its = (of: (w: TasksWords) => string): Name => [bare(of(en)), bare(of(ar))
 const MORE = its((w) => w.more);
 /** On a phone everything the list can be narrowed by is a step further in, in the sheet of its one control. */
 const FILTER: readonly Name[] =
-  window.innerWidth < 744
+  form === 'phone'
     ? [
         ['What is shown: List, All 28', 'ما يظهر: القائمة، الكل 28'],
         ['By person, phase or due date', 'حسب الشخص أو المرحلة أو الموعد'],
       ]
     : [its((w) => w.filter)];
+
+const column = (id: 'not_started' | 'done') => inColumn([bare(en.schedule.statuses[id]), bare(ar.schedule.statuses[id])]);
 
 interface With {
   who?: Answers;
@@ -174,8 +176,9 @@ const page = (view: string, { who = manager, over = {}, press, params }: With = 
 
 const stories: Stories = {
   board: page('board'),
-  stack: page('board', { press: [its((w) => w.count(w.board.more, 16))] }),
-  olddone: page('board', { press: [its((w) => w.count(w.board.show, 4))] }),
+  stack: page('board', { press: [...column('not_started'), its((w) => w.count(w.board.more, 16))] }),
+  // Where a phone shows what is done it shows all of it.
+  olddone: page('board', { press: form === 'phone' ? column('done') : [its((w) => w.count(w.board.show, 4))] }),
   unbegun: page('board', { over: { 'plan.get': unbegun } }),
   recent: page('board', { over: { 'plan.get': lately } }),
   toStart: page('board', { over: { 'plan.get': toStart } }),
@@ -191,7 +194,8 @@ const stories: Stories = {
   can: page('list', { params: { start: 'can' } }),
   listToStart: page('list', { over: { 'plan.get': toStart }, params: { start: 'should' } }),
   several: page('list', { press: [MORE, its((w) => w.schedule.chooseSeveral), its((w) => w.named(w.schedule.choose, 'Write the solution design document')), its((w) => w.named(w.schedule.choose, 'UX design and clickable prototype'))] }),
-  adding: page('list', { press: [its((w) => w.named(w.list.addTo, 'Design'))] }),
+  // On a phone a task is added by the page's own button alone.
+  adding: page('list', { press: form === 'phone' ? [] : [its((w) => w.named(w.list.addTo, 'Design'))] }),
   add: page('list', { press: [its((w) => w.schedule.add)] }),
   filter: page('list', { press: FILTER }),
   none: page('list', { params: { people: LAYLA.id, status: 'in_progress' } }),

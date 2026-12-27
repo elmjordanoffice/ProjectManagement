@@ -58,7 +58,7 @@ export default {
   own: page('mine'),
   discussed: page('mine', { over: { 'comments.list': thread } }),
   hosting: page('hosting'),
-  chosen: page('hosting', { press: [/^Ask Qamar|^Take/] }),
+  chosen: page('hosting', { press: [/^Wait for Qamar/] }),
   noOptions: page('noOptions'),
   deputyWrites: page('asking'),
   issue: page('issue-0'),

@@ -19,8 +19,9 @@ import { ensureWadiGhaim, moveDay } from './wadi-ghaim';
  * value withdrawn in its history, B3 with no value since measuring started, and what the first import
  * would bring; and, the import applied again, a file that corrects two values with one reason.
  * `benefitEndShots` comes after the archive's shots, on the archived project: its Today, the sponsor's
- * home and the Benefits page with the values due, and a value recorded there; on 3 May 2027, B1 missed its
- * target date, then marked as not met and B3 stopped, and B2 measured again to be marked as met; and a
+ * home and the Benefits page with the values due, and a value recorded there; on 3 May 2027, B1's target date
+ * passed while April waits for its value, then missed once April's is brought in, then marked as not met and B3
+ * stopped, and B2 measured again to be marked as met; and a
  * benefit of the Qamar patient portal before go-live. `benefitReportShots` comes last of all, after the
  * closure pack's shots, since the report it prepares is an outgoing document every archive and pack shot
  * would list: the closure report's benefits on QLR live again, B2 met again. Panels are shot open, never
@@ -37,11 +38,24 @@ export interface BenefitShot {
   ready: (page: Page, ar: boolean) => Promise<void>;
 }
 
-/** QLR with its benefits on a day, as Hana reads the project list. */
-const on = (day: string) => async (request: APIRequestContext) => {
+/** B1's values for March and April 2027, short of its target of 1,500: only the shots of a target missed hold them. */
+const APRIL = {
+  name: 'qlr-benefit-values-april.csv',
+  mimeType: 'text/csv',
+  buffer: Buffer.from(['Benefit,For,Value,From,Note', 'B1,2027-03,2050,Qamar’s call centre report for March 2027,', 'B1,2027-04,1760,Qamar’s call centre report for April 2027,'].join('\n')),
+};
+
+/** QLR with its benefits on a day, as Hana reads the project list, with B1's values for March and April brought in or without them. */
+const on = (day: string, april = false) => async (request: APIRequestContext) => {
   const played = await ensureBenefits(request);
   await moveDay(request, day);
   await request.post('/api/auth/dev/sign-in', { data: { email: USERS.hana.email } });
+  const held = (await importsOf(request, played.project)).find((x) => !x.undone && x.fileName === APRIL.name);
+  if (held && !april) await trpc(request, 'benefits.undoImport', { id: held.id }, 'mutation');
+  if (!held && april) {
+    const file = await sendValues(request, played.project, APRIL.name, APRIL.buffer, APRIL.mimeType);
+    await trpc(request, 'benefits.importApply', { projectId: played.project, file, correct: false, reason: null }, 'mutation');
+  }
   return played.project;
 };
 const qlr = on('2027-03-10');
@@ -59,7 +73,7 @@ const benefit = (label: 'B1' | 'B2' | 'B3') => async (request: APIRequestContext
   return `/plan/scope/benefits/${list.benefits.find((b) => b.label === label)!.id}`;
 };
 
-type Imports = { id: string; undone: unknown }[];
+type Imports = { id: string; fileName: string; undone: unknown }[];
 const importsOf = (request: APIRequestContext, project: string) => trpc<Imports>(request, 'benefits.imports', { projectId: project }, 'query');
 
 /** QLR on 10 March with every import undone, as Hana undoes the fixture's from the import page: its values withdrawn, kept in each history. */
@@ -195,21 +209,26 @@ export function benefitShots(): BenefitShot[] {
       },
     },
     // Go-live done with no day recorded, as on a project that went live before the progress history (the review of Phase 5,
-    // finding 4): the benefit says so and offers a manager to set the day, never a day made up.
+    // finding 4): the benefit says so and offers a manager to set the day, never a day made up. The project's own line has none either.
     {
       name: 'benefit-no-done-day',
       signedIn: true,
       as: 'hana',
       path: benefit('B1'),
       project: qlr,
-      before: (p) =>
-        rewriteAnswer(p, 'benefits.get', (data) => {
+      before: async (p) => {
+        type Finishes = { finish: { finished: { on: string | null } | null } | null; live: { on: string | null } | null }[];
+        await rewriteAnswer(p, 'status.finishes', (data) =>
+          (data as Finishes).map((x) => ({ ...x, live: x.live && { ...x.live, on: null }, finish: x.finish?.finished ? { ...x.finish, finished: { ...x.finish.finished, on: null } } : x.finish })),
+        );
+        await rewriteAnswer(p, 'benefits.get', (data) => {
           const d = data as { benefit: Record<string, unknown> };
           return {
             ...d,
             benefit: { ...d.benefit, startedOn: null, state: 'not_started', reading: { key: 'not_started' }, start: { kind: 'go_live', undated: true }, measured: [], latest: null, due: [] },
           };
-        }),
+        });
+      },
       ready: async (p, ar) => {
         await benefitPage('B1')(p, ar);
         await expect(main(p).getByRole('button', { name: words(ar).page.setDay, exact: true })).toBeVisible();
@@ -371,20 +390,19 @@ async function recordOpen(p: Page, ar: boolean) {
   await expect(panel.getByRole('textbox', { name: record.value })).toBeVisible();
 }
 
-/** QLR archived (by the archive's shots), on 2 April 2027, when B3's March value is due to Hana. */
-const archivedDue = async (request: APIRequestContext) => {
-  const project = await due(request);
+/** QLR archived (by the archive's shots), on a day: on 2 April 2027 B3's March value is due to Hana. */
+const archivedOn = (played: typeof due) => async (request: APIRequestContext) => {
+  const project = await played(request);
   const p = await trpc<{ archived: unknown }>(request, 'projects.get', { projectId: project }, 'query');
   if (!p.archived) await trpc(request, 'archive.archive', { projectId: project, note: 'CR-2’s signed copy is on its way from Qamar.' }, 'mutation');
   return project;
 };
+const archivedDue = archivedOn(due);
 
-/** The archived QLR on 3 May 2027, the day after B1's target date of 30 April passed with 2,350 calls a month against 1,500. */
-const pastTarget = async (request: APIRequestContext) => {
-  const project = await archivedDue(request);
-  await moveDay(request, '2027-05-03');
-  return project;
-};
+/** The archived QLR on 3 May 2027: B1's target date of 30 April has passed, and February's 2,350 calls a month is its last value. */
+const pastTarget = archivedOn(on('2027-05-03'));
+/** The same day with March's and April's values brought in: 1,760 calls a month in April against 1,500, so B1 missed its target. */
+const missedTarget = archivedOn(on('2027-05-03', true));
 
 /** Records a verdict once, as Hana does on the benefit's page: a benefit whose newest verdict is already this one is left as it is. */
 const verdictOn = async (request: APIRequestContext, project: string, label: 'B1' | 'B2' | 'B3', key: 'realised' | 'not_realised' | 'stopped' | 'measuring', reason: string | null) => {
@@ -392,11 +410,11 @@ const verdictOn = async (request: APIRequestContext, project: string, label: 'B1
   if (b.verdict?.verdict !== key) await trpc(request, 'benefits.verdict', { id: b.id, verdict: key, reason }, 'mutation');
 };
 const verdict = (label: 'B1' | 'B2' | 'B3', key: 'not_realised' | 'stopped' | 'measuring', reason: string | null) => async (request: APIRequestContext) => {
-  const project = await pastTarget(request);
+  const project = await missedTarget(request);
   await verdictOn(request, project, label, key, reason);
   return project;
 };
-const notRealised = verdict('B1', 'not_realised', 'Calls fell to 2,350 a month but stayed well above 1,500 by 30 April 2027; Qamar’s clinics still phone patients with results.');
+const notRealised = verdict('B1', 'not_realised', 'Calls fell to 1,760 a month but stayed well above 1,500 by 30 April 2027; Qamar’s clinics still phone patients with results.');
 const stopped = async (request: APIRequestContext) => {
   await notRealised(request);
   return verdict('B3', 'stopped', 'The clinics now print only on a patient’s request, so the count no longer shows what the app changed.')(request);
@@ -433,9 +451,22 @@ export function benefitEndShots(): BenefitShot[] {
     // Benefits are measured after a project closes: the archived project's Benefits page still asks for the values due.
     { name: 'benefits-archived', signedIn: true, as: 'hana', path: list, project: archivedDue, ready: benefits(aValueIsDue) },
     { name: 'benefit-record-archived', signedIn: true, as: 'omar', path: benefit('B1'), project: archivedDue, ready: recordOpen },
-    // 3 May 2027: B1's target date has passed short of its target, the only red in benefits.
-    { name: 'benefits-missed', signedIn: true, as: 'hana', path: list, project: pastTarget, ready: benefits((p, ar) => main(p).getByText(like(words(ar).figure.was)).or(main(p).getByText(wordsOf(ar).m.benefits.stateWords.missed))) },
-    { name: 'benefit-missed', signedIn: true, as: 'hana', path: benefit('B1'), project: pastTarget, ready: benefitPage('B1') },
+    // 3 May 2027: B1's target date has passed, and nobody has recorded April. It waits for its value, neither met nor missed.
+    { name: 'benefits-waiting', signedIn: true, as: 'hana', path: list, project: pastTarget, ready: benefits((p, ar) => saidOver(p, headlines.benefits.awaited({ locale: localeOf(ar), today: '' }, { n: 1 }))) },
+    {
+      name: 'benefit-waiting',
+      signedIn: true,
+      as: 'hana',
+      path: benefit('B1'),
+      project: pastTarget,
+      ready: async (p, ar) => {
+        await benefitPage('B1')(p, ar);
+        await expect(main(p).getByText(within(words(ar).page.awaited))).toBeVisible();
+      },
+    },
+    // April's value brought in, short of the target: its date is missed, the only red in benefits.
+    { name: 'benefits-missed', signedIn: true, as: 'hana', path: list, project: missedTarget, ready: benefits((p, ar) => saidOver(p, headlines.benefits.missed({ locale: localeOf(ar), today: '' }, { n: 1 }))) },
+    { name: 'benefit-missed', signedIn: true, as: 'hana', path: benefit('B1'), project: missedTarget, ready: benefitPage('B1') },
     { name: 'benefit-not-realised', signedIn: true, as: 'hana', path: benefit('B1'), project: notRealised, ready: marked('B1', 'not_realised') },
     { name: 'benefit-stopped', signedIn: true, as: 'hana', path: benefit('B3'), project: stopped, ready: marked('B3', 'stopped') },
     { name: 'benefits-closed', signedIn: true, as: 'hana', path: list, project: stopped, ready: benefits() },

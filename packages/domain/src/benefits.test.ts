@@ -117,9 +117,29 @@ describe('what the values show (section 5.4)', () => {
     expect(readValues({ ...B1, values: [] }, TODAY)).toEqual({ key: 'no_value', startedOn: GO_LIVE, firstFor: '2026-11-30' });
   });
 
-  it('says missed once the target date has passed with the target not met, whatever the count', () => {
-    expect(readValues(B1, '2027-05-02')).toMatchObject({ key: 'missed', targetDate: '2027-04-30' });
-    expect(readValues({ ...B3, targetDate: '2027-03-01' }, TODAY)).toMatchObject({ key: 'missed' });
+  it('says missed once the target date has passed and its own month is recorded short of the target, whatever the count', () => {
+    const april = [...B1.values, value('value', '2027-04-30', '1700')];
+    expect(readValues({ ...B1, values: april }, '2027-05-02')).toMatchObject({ key: 'missed', targetDate: '2027-04-30', latest: { value: '1700' } });
+    // One value is enough where it is that month's, or a later one.
+    expect(readValues({ ...B3, targetDate: '2027-02-10' }, TODAY)).toMatchObject({ key: 'missed' });
+    expect(readValues({ ...B3, targetDate: '2027-01-31' }, TODAY)).toMatchObject({ key: 'missed' });
+  });
+
+  it('waits for the value of its target’s own month once that date has passed: an earlier month’s value gives no verdict', () => {
+    // On its day the target still stands before it; the day after, February's value says nothing about April.
+    expect(readValues(B1, '2027-04-30').key).toBe('short');
+    expect(readValues(B1, '2027-05-01')).toMatchObject({ key: 'awaited', latest: { value: '2350', for: '2027-02-28' }, target: 1500, targetDate: '2027-04-30', awaits: '2027-04-30' });
+    expect(duePeriods(B1, '2027-05-01')).toEqual(['2027-03-31', '2027-04-30']);
+    // Whatever the count, and by the month or the quarter that holds the date.
+    expect(readValues({ ...B3, targetDate: '2027-03-01' }, TODAY)).toMatchObject({ key: 'awaited', awaits: '2027-03-31' });
+    expect(readValues({ ...B1, measure: { ...B1.measure, every: 'quarter' }, values: [value('value', '2026-12-31', '2900')], targetDate: '2027-04-30' }, '2027-07-02')).toMatchObject({ key: 'awaited', awaits: '2027-06-30' });
+    // Where values are recorded as they come, one from that day or after it tells.
+    const recorded: BenefitFacts = { ...B1, measure: { ...B1.measure, every: 'recorded' }, targetDate: '2027-02-15', values: [value('value', '2027-01-20', '2400')] };
+    expect(readValues(recorded, TODAY)).toMatchObject({ key: 'awaited', awaits: '2027-02-15' });
+    expect(readValues({ ...recorded, values: [...recorded.values, value('value', '2027-02-20', '2350')] }, TODAY)).toMatchObject({ key: 'missed' });
+    // Reached before its date, it is reached; with no value at all it has no value yet.
+    expect(readValues({ ...B1, values: [value('value', '2027-02-28', '1400')] }, '2027-05-01').key).toBe('met');
+    expect(readValues({ ...B1, values: [] }, '2027-05-01').key).toBe('no_value');
   });
 
   it('counts a correction in place of the value it corrects, and the corrected value again once the correction is withdrawn', () => {

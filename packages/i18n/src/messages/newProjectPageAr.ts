@@ -6,8 +6,8 @@ export const newProjectPageAr: typeof newProjectPageEn = {
   steps: 'الخطوات',
   step: { contract: 'العقد', none: 'بلا عقد حتى الآن', details: 'التفاصيل', people: 'الأشخاص' },
   stepOf: 'الخطوة {step} من 3',
-  kept: 'محفوظ ما دام التطبيق مفتوحًا',
-  keptStep: 'الخطوة {step} من 3، محفوظة عند المغادرة',
+  kept: 'محفوظة كمسودة',
+  keptStep: 'الخطوة {step} من 3، محفوظة كمسودة',
   back: 'رجوع إلى {step}',
   close: 'إغلاق مع الاحتفاظ بما كُتب',
   shut: 'إغلاق',
@@ -20,7 +20,7 @@ export const newProjectPageAr: typeof newProjectPageEn = {
   start: 'البداية',
   finish: 'موعد العقد',
   way: 'طريقة العمل',
-  manager: 'مدير المشروع',
+  manager: 'إدارة المشروع',
   contract: {
     choose: 'اختيار ملف العقد',
     drop: 'أو إفلاته في أي مكان من هذه الصفحة',
@@ -39,6 +39,7 @@ export const newProjectPageAr: typeof newProjectPageEn = {
   },
   file: {
     list: 'العقد وملاحقه',
+    away: 'لا تحفظ المسودة الملفات، فيلزم اختيار {list} من جديد.',
     reading: 'يجري البحث عن العميل والموعدين',
     keeps: 'تمكن المتابعة أو مغادرة الصفحة. تستمر القراءة ولا تغيّر ما كتبته.',
     stop: 'إيقاف',
@@ -81,7 +82,7 @@ export const newProjectPageAr: typeof newProjectPageEn = {
   },
   people: {
     role: 'دور {name}',
-    managerIs: 'مدير المشروع',
+    managerIs: 'إدارة المشروع',
     someoneElse: 'اختيار شخص آخر',
     me: 'إدارته بنفسك',
     choose: 'من يدير المشروع؟',
@@ -165,7 +166,7 @@ export const newProjectPageAr: typeof newProjectPageEn = {
     back: 'العودة إليه',
   },
   refused: {
-    notAllowed: 'تحدد مؤسستك من يبدأ المشاريع، ولست ضمن قائمتها. يمكن لمالك المؤسسة أو أحد مسؤوليها إضافتك.',
+    notAllowed: 'تحدد مؤسستك من يبدأ المشاريع، ولست ضمن قائمتها. يمكن لمالك المؤسسة أو لإدارة النظام إضافتك.',
     guest: 'لا يبدأ الضيوف مشاريع. يمكن لأحد أعضاء المؤسسة بدء المشروع وإضافتك إليه.',
     clientNeeded: 'يلزم كتابة اسم العميل ليكون لأشخاصه جهة.',
     duplicate: 'لشخصين هنا العنوان نفسه.',

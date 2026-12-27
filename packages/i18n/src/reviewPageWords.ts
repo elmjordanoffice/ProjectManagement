@@ -2,7 +2,7 @@
  * What a private review's page says (docs/ui/pages/sheets-states.md section 6), filled by code from messages/reviewEn.ts and
  * reviewAr.ts. It names work and days, never a person, and it neither scores nor compares.
  */
-import { ARABIC, secondCount } from './counts';
+import { chainWords } from './chainWords';
 import { dayWords } from './dayWords';
 import { formatNumber, interpolate, pluralise, type Locale, type Plural } from './format';
 import { ar } from './messages/ar';
@@ -30,8 +30,7 @@ export function reviewPageWords(locale: Locale, today: string) {
   const { comma, date } = dayWords(locale, today);
   const plural = (forms: Plural, n: number, more?: Record<string, string>) => pluralise(locale, forms, n, more);
   const stands = (turn: Turn, days: number) => (days === 0 ? turn.on : plural(days > 0 ? turn.after : turn.before, Math.abs(days)));
-  /** A small count in words, as it stands after "the other": «الأربعة». */
-  const rest = (n: number) => (locale === 'en' ? secondCount(locale, n) : n <= 10 ? `ال${ARABIC.masculine[n]}` : formatNumber(locale, n));
+  const { workLate, stands: dateStands } = chainWords(locale, today);
   return {
     ...w,
     date,
@@ -46,8 +45,14 @@ export function reviewPageWords(locale: Locale, today: string) {
     }),
     /** A row as a screen reader hears it. */
     row: (name: string, on: string, came: boolean) => interpolate(came ? w.signs.rowCame : w.signs.row, { name, date: date(on) }),
-    /** What is said once of the rows without a sign. */
-    without: (none: number, of: number) => (none === 0 ? null : none < of ? plural(w.signs.rest, none, { count: rest(none) }) : of === 1 ? w.signs.one : w.signs.none),
+    /**
+     * A row without a sign: how late the work was on the last day that is known of it, which is named where it isn't today.
+     * `late` is null for an issue, which came rather than was due.
+     */
+    noSign: (late: { on: string; days: number } | null, milestone: boolean): { before: string; late?: string; after?: string } =>
+      late
+        ? { before: `${w.signs.noSign.said}${comma}`, late: milestone ? dateStands(late.days).words : workLate(late.days), ...(late.on === today ? {} : { after: interpolate(w.signs.noSign.by, { date: date(late.on) }) }) }
+        : { before: w.signs.noSign.came },
     allOf: (n: number) => interpolate(w.signs.all, { count: formatNumber(locale, n) }),
     heldDue: (on: string) => interpolate(w.held.due, { date: date(on) }),
     heldOn: (on: string) => interpolate(w.held.on, { date: date(on) }),

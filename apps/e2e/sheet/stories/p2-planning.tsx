@@ -3,7 +3,8 @@ import type { AppRouterOutputs } from '@almodeer/server/router';
 import { giveSaid } from '@/sprints/HoldBox';
 import PlanningScreen from '@/sprints/PlanningScreen';
 import captured from '../answers/sprint.json';
-import { bare, Pressed, type Name } from '../pressed';
+import { people } from '../answers/wadi';
+import { bare, form, Pressed, text, type Name } from '../pressed';
 import { keeping, Refused, served, type Answers } from '../served';
 import type { Stories, Story } from '../story';
 
@@ -28,8 +29,7 @@ const opened = (id: string): Out['backlog']['item'] => {
   const item = planning.backlog.find((i) => i.id === id);
   return kept[id] ?? { ...Object.values(kept)[0]!, item: item!, column: null, parentId: item!.epic?.id ?? null };
 };
-/** The plan: its people, for giving an item to one of them, and no row of what is in no sprint yet. */
-const people = ['Sami Oweis', 'Tariq Haddad', 'Reem Al Khateeb'].map((name, i) => ({ id: `person-${i}`, name, roleTitle: ['Developer', 'Tester', 'Product owner'][i]!, partyName: i === 2 ? 'Wadi Ghaim Pharmacies' : 'Bayan Digital' }));
+/** The plan has no row of what is in no sprint yet. */
 const manager: Answers = { ...base, 'plan.get': { people, tasks: [] as unknown } as Out['plan']['get'], 'projects.list': [wadi], 'sprints.planning': planning, 'backlog.item': ({ taskId }: { taskId: string }) => opened(taskId) };
 
 const five = planning.sprint!;
@@ -88,6 +88,12 @@ const written = (goal: (typeof goals)['own']) =>
     'sprints.setGoal': (to: { version: number; goal: string | null }) => goal.change(to.version, { goal: to.goal }),
   });
 
+/** Where there is room beside the list, the box and who does what stand open there. Else they are in the panel of the one line that says how full it is. */
+const INSIDE =
+  form === 'phone' || (form === 'tablet' && text >= 150)
+    ? [its((w) => [w.of(w.planning.inside, five), w.fill(w.planning.room, { amount: w.whole('points', 1) }), w.fill(w.planning.chosen, { n: w.n(6) })].join(w.comma))]
+    : [];
+
 const stories: Stories = {
   open: page(),
   chosen: page(chosen),
@@ -102,8 +108,8 @@ const stories: Stories = {
   goal: written(goals.own),
   goalElsewhere: written(goals.elsewhere),
   estimate: page({}, { press: [[`${bare(en.named(en.planning.estimate, PIPELINE.name))}: ${bare(en.board.noEstimate)}`, `${bare(ar.named(ar.planning.estimate, PIPELINE.name))}: ${bare(ar.board.noEstimate)}`]] }),
-  inside: page(chosen, { press: [its((w) => [w.of(w.planning.inside, five), w.fill(w.planning.room, { amount: w.whole('points', 1) }), w.fill(w.planning.chosen, { n: w.n(6) })].join(w.comma))] }),
-  give: page(chosen, { press: [its((w) => giveSaid(w, held))] }),
+  inside: page(chosen, { press: INSIDE }),
+  give: page(chosen, { press: [...INSIDE, its((w) => giveSaid(w, held))] }),
   item: page({}, { item: CARD.id }),
   empty: page({ 'sprints.planning': { ...planning, backlog: [], chosen: [] } }),
   none: page({ 'sprints.planning': { ...planning, sprint: null, backlog: [], chosen: [], addSprints: { weeks: 2, lastEndsOn: '2027-03-11', weekStart: 0 } } }),

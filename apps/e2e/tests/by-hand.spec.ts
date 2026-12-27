@@ -1,7 +1,7 @@
 import { byHandWords, contractPaperWords, headlines, messages, partsWords, scopePageWords, taskPanelWords, type Locale } from '@almodeer/i18n';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { USERS, expectAccessible, presetLook, said, signInAs, trpc } from './helpers';
+import { DEMO, USERS, expectAccessible, presetLook, said, signInAs, trpc } from './helpers';
 import { like, within } from './shot-page';
 
 /**
@@ -13,9 +13,8 @@ import { like, within } from './shot-page';
  *   is accepted.
  * - A promise and an acceptance test are added where the contract's facts are, and every fact of the project is confirmed and has the
  *   name of who added it.
+ * And where the contract is there to be read, a deliverable that was added without its clause is given it from the full table.
  */
-
-test.describe.configure({ mode: 'serial' });
 
 test.beforeAll(() => {
   test.setTimeout(180_000);
@@ -136,7 +135,7 @@ for (const { where, locale, phone, project, deliverable, renamed, accepted, duty
 
     // It has no milestone, so one is made for it in the Schedule, on its day.
     await list.getByRole('button', { name: within(scope.board.linkSaid) }).click();
-    await expect(panel(renamed)).toContainText(like(scope.link.help));
+    await expect(panel(renamed).getByText(like(scope.link.help))).toBeVisible();
     await press(panel(renamed), scope.link.make);
     await expect(main.getByText(like(scope.link.made))).toBeVisible();
     const { tasks } = await trpc<{ tasks: { name: string; milestone: boolean; deadlines: { date: string }[] }[] }>(page.request, 'plan.get', { projectId }, 'query');
@@ -208,3 +207,30 @@ for (const { where, locale, phone, project, deliverable, renamed, accepted, duty
     await context.close();
   });
 }
+
+test('a deliverable that was added without its clause is given it from the full table, in the words of the contract', async ({ page }) => {
+  const name = 'Training materials';
+  await signInAs(page, USERS.layla.email, null);
+  const added = { projectId: DEMO.project, kind: 'deliverable', fields: { title: name, description: null, dueDate: null, dueRule: null }, clause: null, acceptedWhen: null };
+  await trpc(page.request, 'reading.add', added, 'mutation');
+  await page.goto('/plan/scope?table=1');
+  const row = page.getByRole('table').locator('[data-row]').filter({ hasText: name });
+  await expect(row).not.toContainText('4.1');
+  await row.click();
+  await page.getByRole('dialog', { name, exact: true }).getByRole('button', { name: 'Change it', exact: true }).click();
+  await page.getByRole('dialog', { name, exact: true }).getByRole('button', { name: 'Choose the clause', exact: true }).click();
+  const clauses = page.getByRole('dialog', { name: 'Which clause says it?' });
+  await clauses.getByRole('textbox').fill(name);
+  await clauses.getByRole('button', { name: within('Clause 4.1') }).click();
+  const words = page.getByRole('dialog', { name: 'Which words say it?' });
+  await words.getByRole('radio', { name: within('the training materials') }).click();
+  await words.getByRole('button', { name: 'Use these words', exact: true }).click();
+  const form = page.getByRole('dialog', { name, exact: true });
+  await expect(form.getByText(within('the training materials'))).toBeVisible();
+  await expectAccessible(page);
+  await form.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(form).toHaveCount(0);
+  await expect(row).toContainText('4.1');
+  const [fact] = await trpc<{ reviewStatus: string; added: { by: string | null } | null; citations: { clauseRef: string | null; quote: string }[] }[]>(page.request, 'reading.items', { projectId: DEMO.project }, 'query');
+  expect(fact).toMatchObject({ reviewStatus: 'corrected', added: { by: 'Layla Haddad' }, citations: [{ clauseRef: '4.1', quote: expect.stringContaining('the training materials') }] });
+});

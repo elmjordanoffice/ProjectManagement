@@ -138,11 +138,11 @@ export function finishForecastSvg(o: FinishForecastInput & { width: number; word
 // Budget against work done, with the forecast to completion.
 
 export interface BudgetForecastWords {
-  /** "SAR 406,500.00 spent". */
+  /** "SAR 406,500 spent". */
   spent: string;
-  /** "SAR 374,400.00 of work done". */
+  /** "SAR 374,400 of work done". */
   earned: string;
-  /** "Budget SAR 3,600,000.00". */
+  /** "Budget SAR 3,600,000". */
   budget: string;
   /** "If costs carry on: SAR 3,908,653.85"; null without a forecast. */
   forecast: string | null;
