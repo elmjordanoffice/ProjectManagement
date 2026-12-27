@@ -10,6 +10,7 @@
 import { TRPCError } from '@trpc/server';
 import type { ReportAudience, ReportKind } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
+import { organisationLogo } from '../delivery/letterhead';
 import { composeReport, defaultBlocks, periodFor, type ComposeRequest, type Composition } from './compose';
 import { computedOnly, parseContent, type ContentBlockKey, type FigureSource, type FigureSpec, type FigureUnit, type FigureValue, type ReportContent } from './content';
 import { freezeContent } from './frozen';
@@ -319,11 +320,6 @@ export async function writeWords(tx: Tx, report: ReportRow, version: number, wor
  * the fingerprint covers each of them.
  */
 export async function readyForApproval(tx: Tx, report: ReportRow, version: number, included: string[]): Promise<number> {
-  const org = (
-    await tx.execute<{ logo_key: string | null; logo_sha256: string | null; logo_type: 'image/png' | 'image/jpeg' | null }>(
-      sql`select logo_key, logo_sha256, logo_type from organisation where id = app.org_id()`,
-    )
-  ).rows[0];
-  const logo = org?.logo_key && org.logo_sha256 && org.logo_type ? { key: org.logo_key, sha256: org.logo_sha256, type: org.logo_type } : null;
+  const logo = await organisationLogo(tx);
   return writeContent(tx, report.id, version, { ...report.content, includedOnPurpose: included, logo }, await readFigures(tx, report.id));
 }

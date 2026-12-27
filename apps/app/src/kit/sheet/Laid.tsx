@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Image, View } from 'react-native';
 import { brand, corners } from '@almodeer/tokens';
+import { API_URL } from '../../lib/config';
 import { useLook } from '../look';
 import { useSheet } from '../Paper';
 import { useGrowth } from '../useGrowth';
@@ -20,7 +21,10 @@ export type LaidBlock =
 /** What a person wrote or a contract says, in its own letters and direction whatever the document's language is. */
 const Said = (props: Omit<WordsProps, 'record' | 'balance'>) => <Words record="whole" balance={false} {...props} />;
 
-/** Whose document it is and which project it is about, over its title. */
+/**
+ * Whose document it is and which project it is about, over its title: with the organisation's logo on every paper that leaves,
+ * and on the sheet that is approved before it does. The server gives the logo with the paper (`delivery/letterhead.ts`).
+ */
 export function Letterhead({ from, project, logo }: { from: string; project: string; logo?: { uri: string; width: number; height: number } | null | undefined }) {
   const { layout } = useLook();
   // A logo at least twice as wide as it is tall is written out, and says the name itself.
@@ -31,7 +35,7 @@ export function Letterhead({ from, project, logo }: { from: string; project: str
       <View style={{ flexShrink: 1, flexDirection: 'row', alignItems: 'center', columnGap: 10 }}>
         {logo ? (
           <View style={{ padding: 4, margin: -4, borderRadius: corners.field, backgroundColor: brand.white }}>
-            <Image source={{ uri: logo.uri }} accessibilityLabel={written ? from : ''} style={{ width: Math.round(logo.width * size), height: Math.round(logo.height * size) }} />
+            <Image source={{ uri: logo.uri.startsWith('/') ? `${API_URL}${logo.uri}` : logo.uri }} accessibilityLabel={written ? from : ''} style={{ width: Math.round(logo.width * size), height: Math.round(logo.height * size) }} />
           </View>
         ) : null}
         {written ? null : (

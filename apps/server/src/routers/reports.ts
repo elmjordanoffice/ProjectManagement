@@ -32,6 +32,7 @@ import {
 import { sql, type Db, type Tx } from '@almodeer/db';
 import { z } from 'zod';
 import { requireManager, requireProjectManager } from '../access';
+import { logoFor, organisationLogo } from '../delivery/letterhead';
 import { orgProcedure, router } from '../trpc';
 import { recordEvent } from '../living/actions';
 import { loadDue, todayOf } from '../living/load';
@@ -419,6 +420,7 @@ export const reportsRouter = router({
           status: 'sent' as const,
           sentOn: shared.sent_on,
           laid,
+          logo: await logoFor(ctx, content.logo),
           words: wordsView(content, laid, {}, outside),
           // Observers and guests read the frozen copy; members of our organisation who read it may open the live view.
           live: who?.org !== 'guest' && (who?.role === 'team' || who?.role === 'sponsor'),
@@ -488,6 +490,8 @@ export const reportsRouter = router({
         commentReaders: { team: report.shared_with_roles.includes('team'), sponsor: report.shared_with_roles.includes('sponsor') },
         recipients: report.recipients ?? [],
         laid,
+        // A draft is approved with the logo that the organisation has now, and keeps it from then on.
+        logo: await logoFor(ctx, draft ? await organisationLogo(tx) : c.logo),
         notes,
         words: wordsView(c, laid, linesKeys),
         // Approved or archived while Deputy was at work, it stays as it is: nothing is on its way to it any more.

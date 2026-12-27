@@ -49,6 +49,6 @@ const stories: Stories = {
   reports: templatesPage({ 'organisation.settings': { ...files, templates: uploaded } }, 'reports'),
   'reports-none': templatesPage({}, 'reports'),
   settings: settings(),
-  'settings-logo': settings({ 'organisation.settings': { ...files, logo: { url: LOGO, width: 480, height: 120 } }, 'retention.settings': { years: 5, canSet: true }, 'organisation.general': { name: 'Sarab Systems', projectCreation: 'listed', version: 3 } }),
+  'settings-logo': settings({ 'organisation.settings': { ...files, logo: { uri: LOGO, width: 480, height: 120 } }, 'retention.settings': { years: 5, canSet: true }, 'organisation.general': { name: 'Sarab Systems', projectCreation: 'listed', version: 3 } }),
 };
 export default stories;

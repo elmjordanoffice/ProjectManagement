@@ -249,7 +249,9 @@ describe('organisation templates and the logo (C4)', { timeout: 180_000 }, () =>
     ]);
     expect(settings.templates[1]).toMatchObject({ uploadedBy: 'Maha Qasim', uploadedOn: TODAY });
     expect(settings.logo).toMatchObject({ width: 600, height: 200 });
-    const image = await download(settings.logo!.url);
+    // Whoever approves a draft sees the logo it will be sent with.
+    expect((await api('layla').reports.get.query({ projectId: DEMO.project, id: REPORT_FILES.draft, locale: 'en' })).logo).toMatchObject({ width: 600, height: 200 });
+    const image = await download(settings.logo!.uri);
     expect(image).toMatchObject({ status: 200, type: 'image/png' });
   });
 
@@ -501,6 +503,13 @@ describe('a report’s logo', () => {
     const pdf = await download((await linkFor(REPORT_FILES.client, 'pdf', 'en')).url);
     expect([pdf.status, pdf.type]).toEqual([200, 'application/pdf']);
     expect((await documentOf(REPORT_FILES.client, 'en')).logo!.data).toEqual(fixture('sarab-logo.png'));
+    // The sheet its manager reads has it too, as its files do; a draft has the logo as it is now, and there is none.
+    const sheet = async (id: string) => (await api('layla').reports.get.query({ projectId: DEMO.project, id, locale: 'en' })).logo;
+    const approved = await sheet(REPORT_FILES.client);
+    expect(approved).toMatchObject({ width: 600, height: 200 });
+    expect(await download(approved!.uri)).toMatchObject({ status: 200, type: 'image/png' });
+    expect((await download(approved!.uri.replace(/k=[^&]+/, 'k=another'))).status).toBe(403);
+    expect(await sheet(REPORT_FILES.draft)).toBeNull();
     // And no other place names a stored file that the database doesn’t know of.
     expect(await namedUnknown(owner)).toEqual([]);
   });
