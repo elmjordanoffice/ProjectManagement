@@ -18,7 +18,6 @@ import {
   approachOf,
   BENEFIT_STATES,
   currencyDigits,
-  hasStanding,
   PORTFOLIO_BUDGET_KEYS,
   portfolioStatus,
   SHOWN_STATUSES,
@@ -213,7 +212,7 @@ async function rowOf(reader: Reader, p: ProjectRow, benefits: ReadonlyMap<string
   }
   return withContext(reader.db, { userId: reader.userId, orgId: reader.orgId }, async (tx) => {
     const status = p.managed ? await composeStatus(tx, p.id, run, reader.pinned) : null;
-    const stands = status && (!run || hasStanding(status.status, run.result.forecast.case)) ? status : null;
+    const stands = status?.shown ? status : null;
     const likely = p.managed ? ((await tx.execute<{ likely_on: string | null }>(sql`select likely_on::text from app.project_status(${p.id})`)).rows[0]?.likely_on ?? null) : null;
     const delivered = p.managed && !failed ? await keyDateDelivered(tx, p.id) : null;
     // Figures that could not be worked out this time are not shown as if current.

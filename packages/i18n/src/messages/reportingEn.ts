@@ -48,6 +48,9 @@ export const reportingEn = {
     /** A commitment and its owners, in the list above. */
     named: '{task} ({owners})',
     /** A reason that had to hold, still counting on days it no longer holds (section 9.4). */
+    /** The likely finish while no work leads to go-live any more: that it was late, then that none is given now. */
+    likelyWas: 'The likely finish was after the contract date, {contract}, from {date}.',
+    likelyUnlinked: 'No work leads to go-live now, so none is given, and this stops counting from {clears} if that lasts.',
     likelyBack: 'The likely finish was after the contract date, {contract}, from {date}. It has been on or before it since {back}, and this stops counting from {clears} if that lasts.',
     costBack: 'From {date}, the work would have cost more than the budget if costs had carried on as they were. It has been within the budget since {back}, and this stops counting from {clears} if that lasts.',
     owedBack: 'Commitments owed to another party or carrying a contract date were reported at risk from {date}. None has been since {back}, and this stops counting from {clears} if that lasts.',
@@ -81,6 +84,7 @@ export const reportingEn = {
       confidence: 'after 5 working days in a row in which a commitment owed to another party, or carrying a date the contract sets, has its owner’s latest answer at risk or will miss.',
     },
     onTrack: '{status} when none of these applies.',
+    noneYet: 'While the project has no Schedule, or no work in it leads to go-live yet, and none of these applies, there is no status yet.',
     closing:
       'The worst status that applies is shown. A milestone delivered and waiting to be accepted counts for none of these reasons unless it is sent back. A reason that comes from a date counts from the day after it. A reason that must hold for some days stops counting once it has not held for 5 working days in a row. Days are working days on the project’s calendar, in {zone}.',
     version: 'Rule version {version}, in use since {date}.',
@@ -145,6 +149,8 @@ export const reportingEn = {
     tooEarly: 'The pace is measured only after four weeks of work, once the baseline has planned 5% of the work by today.',
     tooSlow: 'At the pace so far the work would take more than five times as long as planned, so no date is given.',
     noContract: 'There is no contract date to measure against.',
+    /** For a client, while no work leads to go-live: the contract's date alone. Their report never says how our plan stands. */
+    contractAlone: 'The contract date is {contract}.',
     noScheduleManagers: 'Add the Schedule to see when the project will finish.',
     noScheduleOthers: 'The project has no Schedule yet, so no finish can be forecast.',
     method: {

@@ -15,9 +15,10 @@ import { calendarDaysBetween } from './workCalendar';
  * Why a date is missing:
  * - no_baseline, too_early, too_slow: the pace cannot be measured, or gives no date (`FinishForecast.case`);
  * - no_schedule: there is no plan to read a date from;
+ * - unlinked: no work leads to go-live yet, so the plan says nothing of when it will be (`isUnlinked`);
  * - held_before_today: the plan fixes the finish on a day that has passed, so it says nothing of when.
  */
-export type NoDateReason = 'no_baseline' | 'too_early' | 'too_slow' | 'no_schedule' | 'held_before_today';
+export type NoDateReason = 'no_baseline' | 'too_early' | 'too_slow' | 'no_schedule' | 'unlinked' | 'held_before_today';
 
 /** A finish date, and how many calendar days it falls after the contract date: negative before it, null with no contract date. */
 export interface FinishDate {
@@ -50,12 +51,15 @@ export interface Finish {
   oneDate: boolean;
   /** Why `atPace` is missing, or both are; null when nothing is. */
   noDate: NoDateReason | null;
+  /** There only while `noDate` is `unlinked`: what the plan knows instead, the day the open work ends. No page gives it as this finish. */
+  unlinked?: NonNullable<FinishForecast['unlinked']>;
 }
 
 /** The project's finish from its forecast, the one source of every go-live date. */
-export function finishOf(f: Pick<FinishForecast, 'case' | 'today' | 'key' | 'contract' | 'earliest' | 'likely' | 'done' | 'delivered'>): Finish {
+export function finishOf(f: Pick<FinishForecast, 'case' | 'today' | 'key' | 'contract' | 'earliest' | 'likely' | 'done' | 'delivered' | 'unlinked'>): Finish {
   const base: Finish = { today: f.today, key: f.key, contract: f.contract, finished: null, ...(f.delivered ? { delivered: f.delivered } : {}), restToPlan: null, atPace: null, oneDate: false, noDate: null };
   if (f.case === 'finished') return { ...base, finished: f.done ?? { on: null, days: null } };
+  if (f.case === 'unlinked') return { ...base, noDate: 'unlinked', ...(f.unlinked ? { unlinked: f.unlinked } : {}) };
   if (f.earliest !== null && f.earliest < f.today) return { ...base, noDate: 'held_before_today' };
   const dated = (on: string | null): FinishDate | null => (on === null ? null : { on, days: f.contract ? calendarDaysBetween(f.contract.date, on) : null });
   const restToPlan = dated(f.earliest);

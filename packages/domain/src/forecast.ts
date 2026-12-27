@@ -13,7 +13,8 @@
  * 4. The latest date is the likely date in this first version: nothing yet measures how much the
  *    pace varies.
  *
- * With too little data the forecast says why and gives the earliest date alone (section 6.3).
+ * With too little data the forecast says why and gives the earliest date alone (section 6.3). While no
+ * work leads to the key date's milestone it gives no date at all (`unlinked`, section 6.3).
  */
 import {
   createCalendar,
@@ -25,10 +26,11 @@ import {
   type LinkType,
   type MoveInput,
   type MoveResult,
+  type ScheduleResult,
   type TaskStatus,
 } from '@almodeer/schedule';
 import { countedDeadline, deadlinesOf } from './deadlines';
-import { deliveredOf, type Delivered, type DeliveredTo } from './trouble';
+import { deliveredOf, isDelivered, type Delivered, type DeliveredTo } from './trouble';
 import { calendarDaysBetween } from './workCalendar';
 
 /** The thresholds of the forecast, rule version 1 (decision E25). */
@@ -118,10 +120,13 @@ export interface ScheduleEvidence {
  *   planned less than 5% of its work by today;
  * - too_slow: a pace below 0.2, so no likely date is given;
  * - no_schedule: the Schedule has no task;
+ * - unlinked: no work leads to the key date's milestone (`isUnlinked`). The plan then puts the milestone on
+ *   the date it was given, whatever happens to the rest, so that date is no forecast: no date is given for it,
+ *   and `unlinked` says when the open work ends;
  * - finished: the key date's milestone is done, so nothing is forecast: the day it was done stands against
  *   the contract date (E144 and E164, docs/prd.md section 2.2).
  */
-export type ForecastCase = 'range' | 'no_baseline' | 'too_early' | 'too_slow' | 'no_schedule' | 'finished';
+export type ForecastCase = 'range' | 'no_baseline' | 'too_early' | 'too_slow' | 'no_schedule' | 'unlinked' | 'finished';
 
 export interface FinishForecast {
   case: ForecastCase;
@@ -130,7 +135,7 @@ export interface FinishForecast {
   key: { taskId: string; name: string } | null;
   /** The contract date it is measured against, and where the contract sets it; null with no key date and no finish date. */
   contract: { date: string; source: string | null } | null;
-  /** If the rest goes to plan; null only with no Schedule. */
+  /** If the rest goes to plan; null with no Schedule, and while no work leads to the key date's milestone. */
   earliest: string | null;
   /** At the pace so far; null unless the case is a range. */
   likely: string | null;
@@ -169,6 +174,12 @@ export interface FinishForecast {
    * is done; no page says them as when it will land, and no reason counts them.
    */
   delivered?: Delivered;
+  /**
+   * There only in the case `unlinked`. `workEnds`: the day the open work ends if the rest goes to plan, which is said
+   * beside the contract date and never as the key date's own; null where nothing dates that work, or there is none.
+   * `work`: whether the plan holds any, so whether there is something to put before the milestone.
+   */
+  unlinked?: { workEnds: string | null; work: boolean };
 }
 
 /** The engine's calendar for the project's working week and holidays. */
@@ -207,6 +218,63 @@ export function keyTaskOf(evidence: Pick<ScheduleEvidence, 'tasks' | 'finishesOn
     .sort((a, b) => b.finish.localeCompare(a.finish))[0];
   return key ? byId.get(key.id)! : null;
 }
+
+/** The parts of a plan that say what leads to a milestone. */
+export interface LeadingPlan {
+  /** The rows the engine schedules, and the links it follows: it ignores one to or from a phase, so nothing is led by it. */
+  tasks: readonly Pick<ScheduleTaskEvidence, 'id' | 'parentId' | 'duration'>[];
+  links: readonly Pick<ScheduleLinkEvidence, 'predecessorId' | 'successorId'>[];
+  /** The rows whose work is done in sprints or in a flow, which no link or length tells of: a phase that runs in them, the backlog, and a milestone that a release delivers. */
+  inSprints?: ReadonlySet<string>;
+}
+
+/** Whether any work leads to a milestone, straight to it or through other milestones: a milestone is no work of its own, so a chain of them alone leads nowhere. */
+export function workLeadsTo(milestone: string, { tasks, links, inSprints }: LeadingPlan): boolean {
+  const phases = new Set(tasks.map((t) => t.parentId));
+  const rows = new Map(tasks.filter((t) => !phases.has(t.id)).map((t) => [t.id, t]));
+  const before = new Map<string, string[]>();
+  for (const { predecessorId, successorId } of links) if (rows.has(predecessorId) && rows.has(successorId)) before.set(successorId, [...(before.get(successorId) ?? []), predecessorId]);
+  const seen = new Set<string>();
+  const reach = [milestone];
+  while (reach.length > 0) {
+    const id = reach.pop()!;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    if (inSprints?.has(id) || rows.get(id)!.duration > 0) return true;
+    reach.push(...(before.get(id) ?? []));
+  }
+  return false;
+}
+
+const isDone = (t: Pick<ScheduleTaskEvidence, 'status' | 'percentComplete'>) => t.status === 'done' || t.percentComplete >= 100;
+
+/**
+ * Whether the key date's milestone stands where no work leads to it: whatever the rest of the plan does, it stays on
+ * the date it was given, so its place in the plan says nothing of when it will be done. A plan that holds milestones
+ * alone, as one does before its work is planned, is the same. Not so once it is done or delivered, or once all the
+ * work there was is done. Work that ends after it although some work does lead to it, as a warranty does, is another matter.
+ */
+export function isUnlinked(key: string, evidence: Pick<ScheduleEvidence, 'tasks'>, plan: LeadingPlan): boolean {
+  const own = evidence.tasks.find((t) => t.id === key);
+  if (!own || isDone(own) || isDelivered(own)) return false;
+  const work = workOf(evidence, plan.inSprints);
+  return !(work.length > 0 && work.every(isDone)) && !workLeadsTo(key, plan);
+}
+
+/** The work of a plan: its rows that are neither phases nor milestones, and those of a backlog, which has no length of its own. */
+const workOf = (evidence: Pick<ScheduleEvidence, 'tasks'>, inSprints?: ReadonlySet<string>) => {
+  const phases = new Set(evidence.tasks.map((t) => t.parentId));
+  return evidence.tasks.filter((t) => (t.duration > 0 || inSprints?.has(t.id)) && !phases.has(t.id));
+};
+
+/** What stands in the place of a forecast while no work leads to go-live (case `unlinked`). */
+export function unlinkedOf(evidence: Pick<ScheduleEvidence, 'tasks'>, workEnds: string | null, inSprints?: ReadonlySet<string>): NonNullable<FinishForecast['unlinked']> {
+  return { workEnds, work: workOf(evidence, inSprints).length > 0 };
+}
+
+/** The last day of the open work on a Schedule, its milestones apart; null with none. */
+export const openWorkEnds = (scheduled: Pick<ScheduleResult, 'tasks'>): string | null =>
+  scheduled.tasks.reduce<string | null>((last, t) => (!t.summary && !t.milestone && t.percentComplete < 100 && (last === null || t.finish > last) ? t.finish : last), null);
 
 /**
  * The working days a task has been free to go ahead by the start of today (E180, docs/reports-and-sponsor.md section 6.1): those since
@@ -364,6 +432,7 @@ function forecastOn(evidence: ScheduleEvidence, today: string, calendar: Calenda
   const key = keyTaskOf(evidence, moved);
   const earliest = key ? moved.after.tasks.find((t) => t.id === key.id)!.finish : moved.after.projectFinish;
   const contract = key ? { date: key.deadline!, source: key.deadlineSource } : evidence.finishesOn ? { date: evidence.finishesOn, source: null } : null;
+  if (key && isUnlinked(key.id, evidence, evidence)) return { ...empty, case: 'unlinked', key: { taskId: key.id, name: key.name }, contract, unlinked: unlinkedOf(evidence, openWorkEnds(moved.after)) };
   const base = { ...empty, key: key ? { taskId: key.id, name: key.name } : null, contract, earliest };
   const remaining = Math.max(0, calendar.workdaysBetween(today, earliest));
   const standIn = (c: 'no_baseline' | 'too_early'): FinishForecast => ({

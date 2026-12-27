@@ -1,0 +1,179 @@
+import { moveUnfinishedWork, SAUDI_WEEK } from '@almodeer/schedule';
+import { describe, expect, it } from 'vitest';
+import { likelySchedule, type AgileEvidence } from './agile/likelySchedule';
+import { finishOf, milestoneDates } from './finish';
+import { finishForecast, moveInputOf, type ScheduleEvidence, type ScheduleTaskEvidence } from './forecast';
+import { contractDates, foreseeStatus, hadNoStatus, noStatusYet, projectStatus, type StatusEvidence, type StoredStatus } from './status';
+import { wadiGhaim, WG_FINISH, WG_TODAY } from './test/wadiGhaim';
+
+const TODAY = '2027-03-10';
+const DUE = '2027-09-30';
+
+const task = (id: string, duration: number, extra: Partial<ScheduleTaskEvidence> = {}): ScheduleTaskEvidence => ({
+  id,
+  parentId: null,
+  position: 0,
+  name: id,
+  duration,
+  mode: 'auto',
+  manualStart: null,
+  constraintType: 'ASAP',
+  constraintDate: null,
+  deadline: null,
+  deadlineSource: null,
+  altDeadline: null,
+  altDeadlineSource: null,
+  percentComplete: 0,
+  status: 'not_started',
+  owedToParty: false,
+  ...extra,
+});
+const fs = (predecessorId: string, successorId: string) => ({ id: `${predecessorId}>${successorId}`, predecessorId, successorId, type: 'FS' as const, lag: 0, lagUnit: 'd' as const });
+
+const SERVICE = task('service', 0, { name: 'Service in use', deadline: DUE, deadlineSource: 'Clause 4' });
+const LONG = [60, 70, 60];
+
+/** The design, the search and the training, one after another from 1 March, and the service in use, due in the contract on 30 September. */
+function plan(long: readonly number[] = LONG, over: { more?: ScheduleTaskEvidence[]; links?: [string, string][]; done?: string[]; service?: Partial<ScheduleTaskEvidence> } = {}): ScheduleEvidence {
+  const work = ['design', 'search', 'training'].slice(0, long.length).map((id, i) => task(id, long[i]!, over.done?.includes(id) ? { status: 'done', percentComplete: 100 } : {}));
+  const links = long.length === 3 ? [fs('design', 'search'), fs('search', 'training')] : [];
+  return {
+    startsOn: '2027-03-01',
+    finishesOn: DUE,
+    calendar: { workingWeekdays: SAUDI_WEEK, holidays: [] },
+    tasks: [{ ...SERVICE, ...over.service }, ...work, ...(over.more ?? [])],
+    links: [...links, ...(over.links ?? []).map(([a, b]) => fs(a, b))],
+    baseline: null,
+  };
+}
+
+const evidence = (schedule: ScheduleEvidence, over: Partial<StatusEvidence> = {}): StatusEvidence => ({ schedule, accepted: [], duties: [], payments: [], budget: null, confidence: [], ...over });
+const caseOf = (schedule: ScheduleEvidence) => finishForecast(schedule, TODAY).case;
+
+describe('a go-live that no work leads to', () => {
+  it('has no day of its own, whether the work ends before the contract’s date or after it', () => {
+    for (const [long, ends] of [
+      [[10, 15, 20], '2027-05-11'],
+      [LONG, '2027-11-30'],
+    ] as const) {
+      const f = finishForecast(plan(long), TODAY);
+      expect(f).toMatchObject({ case: 'unlinked', key: { taskId: 'service' }, contract: { date: DUE }, earliest: null, likely: null, latest: null, finish: null, against: null, pace: null, remaining: null, needed: null, oneDate: false });
+      expect(f.unlinked).toEqual({ workEnds: ends, work: true });
+      const finish = finishOf(f);
+      expect(finish).toMatchObject({ contract: { date: DUE }, restToPlan: null, atPace: null, noDate: 'unlinked', unlinked: { workEnds: ends, work: true } });
+      const dates = milestoneDates({ done: false, doneOn: null, due: DUE, source: 'Clause 4', other: null, moved: DUE, release: null, finish }, TODAY);
+      expect([dates.restToPlan, dates.atPace, dates.late, dates.after]).toEqual([null, null, false, false]);
+    }
+  });
+
+  it('is forecast again once the last of the work leads to it', () => {
+    expect(finishForecast(plan([10, 15, 20], { links: [['training', 'service']] }), TODAY)).toMatchObject({ case: 'no_baseline', earliest: '2027-05-11', against: { side: 'before' } });
+    const late = finishForecast(plan(LONG, { links: [['training', 'service']] }), TODAY);
+    expect(late).toMatchObject({ case: 'no_baseline', earliest: '2027-11-30', against: { side: 'after', days: 61 } });
+    expect(late).not.toHaveProperty('unlinked');
+  });
+
+  it('is the same while the plan holds milestones alone, with no work to end', () => {
+    const alone = finishForecast(plan([], { more: [task('kickoff', 0, { deadline: '2027-04-01', deadlineSource: 'Clause 2' })], links: [['kickoff', 'service']] }), TODAY);
+    expect(alone).toMatchObject({ case: 'unlinked', earliest: null, unlinked: { workEnds: null, work: false } });
+    expect(noStatusYet('on_track', alone.case)).toBe('unlinked');
+  });
+
+  it('counts the work that comes through another milestone, and no chain of milestones alone', () => {
+    const through = { more: [task('ready', 0)] };
+    expect(caseOf(plan(LONG, { ...through, links: [['ready', 'service']] }))).toBe('unlinked');
+    expect(caseOf(plan(LONG, { ...through, links: [['training', 'ready'], ['ready', 'service']] }))).toBe('no_baseline');
+  });
+
+  it('is not led to by a link to or from a phase, which the Schedule leaves out', () => {
+    const phases = { more: [task('build', 0), task('page', 5, { parentId: 'build' }), task('launch', 0)], service: { parentId: 'launch' } };
+    expect(caseOf(plan(LONG, { ...phases, links: [['build', 'service']] }))).toBe('unlinked');
+    expect(caseOf(plan(LONG, { ...phases, links: [['training', 'launch']] }))).toBe('unlinked');
+    expect(caseOf(plan(LONG, { ...phases, links: [['page', 'service']] }))).toBe('no_baseline');
+  });
+
+  it('is left alone where some work leads to it and other work ends later, as a warranty does', () => {
+    const f = finishForecast(plan([10, 15, 20], { more: [task('warranty', 200)], links: [['search', 'service'], ['service', 'warranty']] }), TODAY);
+    expect(f).toMatchObject({ case: 'no_baseline', key: { taskId: 'service' } });
+    expect(f.earliest! < DUE).toBe(true);
+  });
+
+  it('says nothing once it is done or delivered, or once all the work there was is done', () => {
+    const all = ['design', 'search', 'training'];
+    expect(caseOf(plan(LONG, { service: { status: 'done', percentComplete: 100, finishedOn: '2027-03-08' } }))).toBe('finished');
+    expect(finishForecast(plan(LONG, { service: { deliveredOn: '2027-03-08', deliveredTo: 'client' } }), TODAY).delivered).toMatchObject({ on: '2027-03-08' });
+    expect(caseOf(plan([1, 1, 1], { done: all }))).not.toBe('unlinked');
+    expect(caseOf(plan([1, 1, 1], { done: ['design', 'search'] }))).toBe('unlinked');
+  });
+});
+
+describe('the status while no work leads to go-live', () => {
+  const read = (schedule: ScheduleEvidence, previous: StoredStatus | null = null, over: Partial<StatusEvidence> = {}, day = TODAY) => {
+    const r = projectStatus({ day, evidence: evidence(schedule, over), previous });
+    return { ...r, none: noStatusYet(r.status, r.forecast.case) };
+  };
+
+  it('is none yet, and "On track" or worse once the work leads to it', () => {
+    expect(read(plan())).toMatchObject({ status: 'on_track', none: 'unlinked', reasons: [], building: [] });
+    expect(read(plan([10, 15, 20], { links: [['training', 'service']] }))).toMatchObject({ status: 'on_track', none: null });
+    // Linked, the likely finish after the contract date begins to hold, and counts after ten working days.
+    expect(read(plan(LONG, { links: [['training', 'service']] })).building).toEqual([expect.objectContaining({ key: 'likely_after_contract', likely: '2027-11-30' })]);
+  });
+
+  it('keeps a reason that stands without go-live’s date, and its word', () => {
+    const owed = { payments: [{ id: 'p1', label: 'Payment request 1', amountMinor: '100', dueOn: '2027-03-02', paid: false }] };
+    expect(read(plan(), null, owed)).toMatchObject({ status: 'at_risk', none: null, reasons: [{ key: 'payment_overdue' }] });
+    expect(read(plan(), null, {}, '2027-10-03')).toMatchObject({ status: 'off_track', none: null, reasons: [{ key: 'key_date_missed' }] });
+  });
+
+  it('leaves the contract’s date without a day it is expected on', () => {
+    const r = projectStatus({ day: TODAY, evidence: evidence(plan()), previous: null });
+    expect(contractDates(evidence(plan()), r.forecast, moveUnfinishedWork(moveInputOf(plan(), TODAY)))).toEqual([expect.objectContaining({ id: 'service', due: DUE, expected: null })]);
+  });
+
+  /** A snapshot stored before a go-live that no work leads to was told apart: on track, with the date the plan put it on. */
+  const stored: StoredStatus = { ruleVersion: 1, status: 'on_track', since: '2027-03-01', finish: { earliest: DUE, likely: null, latest: null }, reasons: [] };
+
+  it('is read on a snapshot from before as no status yet, and no day of the past changes', () => {
+    const next = read(plan(), stored);
+    expect(next).toMatchObject({ status: 'on_track', since: '2027-03-01', none: 'unlinked' });
+    expect(next.stored).toEqual({ ...stored, finish: { earliest: null, likely: null, latest: null } });
+    expect([hadNoStatus(stored), hadNoStatus(next.stored)]).toEqual([false, true]);
+  });
+
+  it('keeps a likely finish after the contract that was counting, without a date, until it clears in its own time', () => {
+    const counting: StoredStatus = { ...stored, status: 'off_track', since: '2027-03-08', finish: { earliest: '2027-11-30', likely: null, latest: null }, reasons: [{ key: 'likely_after_contract', counting: true, count: 1, since: '2027-03-08', firstOn: '2027-02-22', absentSince: null }] };
+    const first = read(plan(), counting);
+    expect(first).toMatchObject({ status: 'off_track', none: null, reasons: [{ key: 'likely_after_contract', likely: null, unlinked: true, back: { since: TODAY } }] });
+    const clears = first.reasons[0]!.key === 'likely_after_contract' ? first.reasons[0]!.back!.clearsOn : '';
+    expect(read(plan(), first.stored, {}, clears)).toMatchObject({ status: 'on_track', none: 'unlinked' });
+    // The warning of the days ahead calls no status none "better".
+    expect(foreseeStatus({ day: TODAY, evidence: evidence(plan()), previous: counting }).better).toBeNull();
+  });
+});
+
+describe('in Sprints', () => {
+  const e = wadiGhaim('demo').evidenceOn(WG_TODAY);
+  const backlog = (delivers: string | null) => {
+    const schedule: ScheduleEvidence = {
+      ...e.schedule,
+      tasks: e.schedule.tasks
+        .filter((t) => ['m1', 'm2'].includes(t.id) || e.agile!.items.some((i) => i.id === t.id))
+        .map((t) => (t.id === 'm2' ? { ...t, deadline: WG_FINISH, deadlineSource: 'Clause 3.4' } : t.parentId === 'build' ? { ...t, parentId: null } : t)),
+      links: [],
+      baseline: null,
+    };
+    const agile: AgileEvidence = { ...e.agile!, approach: 'agile', phases: [], sprints: e.agile!.sprints.map((s) => ({ ...s, phaseId: null })), releases: e.agile!.releases.map((r) => (r.milestoneId === 'm2' ? { ...r, milestoneId: delivers } : r)) };
+    return likelySchedule(schedule, agile, WG_TODAY).forecast;
+  };
+
+  it('is led to by the release that delivers it', () => {
+    expect(backlog('m2')).toMatchObject({ case: 'range', key: { taskId: 'm2' } });
+  });
+
+  it('has no day while no release delivers it, and the work ends with the last release', () => {
+    const f = backlog(null);
+    expect(f).toMatchObject({ case: 'unlinked', earliest: null, likely: null, unlinked: { work: true } });
+    expect(f.unlinked!.workEnds! >= WG_TODAY).toBe(true);
+  });
+});

@@ -51,6 +51,25 @@ export const finishBasis = (locale: Locale, basis: keyof typeof finishEn.basis):
 /** Why there is no date, or none at the pace so far. */
 export const noDateText = (locale: Locale, reason: keyof typeof finishEn.noDate): string => words(locale).noDate[reason];
 
+/** What is known of go-live while no work leads to it: the contract's date, and the day the open work ends, where each is known. */
+export interface UnlinkedForWords {
+  contract: { date: string; source?: string | null; other?: string | null } | null;
+  unlinked?: { workEnds: string | null };
+}
+
+/** "No work leads to go-live yet", and the way on: "Choose what comes before it", or "Add a task" where there is nothing to choose from. */
+export const unlinkedWords = (locale: Locale): { title: string; act: string; add: string } => words(locale).unlinked;
+
+/** Under that: "The contract asks for 30 September 2027. The work ends on 30 November 2027 if the rest goes to plan." */
+export function unlinkedDates(locale: Locale, { contract, unlinked }: UnlinkedForWords, length: DateLength = 'long'): string {
+  const w = words(locale).unlinked;
+  const day = contract && (contract.other ? dueDayText(locale, contract.date, contract.other, length) : contractDay(locale, contract, length));
+  return [day ? interpolate(w.contract, { date: day }) : null, unlinked?.workEnds ? interpolate(w.ends, { date: dateOf(locale, unlinked.workEnds, length) }) : null].filter(Boolean).join(' ');
+}
+
+const contractDay = (locale: Locale, { date, source }: { date: string; source?: string | null }, length: DateLength): string =>
+  source ? interpolate(words(locale).withSource, { date: dateOf(locale, date, length), source: contractSource(locale, source) }) : dateOf(locale, date, length);
+
 /** ", 26 days after its contract date", with the contract date itself when `contract` is given; nothing with no contract date. */
 function distance(locale: Locale, days: number | null, contract?: string): string {
   if (days === null) return '';

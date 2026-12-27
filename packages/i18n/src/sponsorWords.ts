@@ -8,7 +8,8 @@ import { formatDate, interpolate, isolate, pluralise, type Locale } from './form
 import { ar } from './messages/ar';
 import { en } from './messages/en';
 import { joinList } from './names';
-import { forecastSentence, projectStatusWord, type ForecastForWords, type ProjectStatusWord } from './reportingWords';
+import { noStatusSaid } from './reportHomeWords';
+import { forecastSentence, projectStatusWord, type ForecastForWords, type ForecastReader, type ProjectStatusWord } from './reportingWords';
 
 const words = (locale: Locale) => (locale === 'ar' ? ar : en).sponsor;
 const own = (locale: Locale, text: string) => (locale === 'ar' ? isolate(text) : text);
@@ -19,12 +20,14 @@ const longDate = (locale: Locale, date: string) => formatDate(locale, date, 'lon
 // ---------------------------------------------------------------------------------------------
 
 /** Block 1's sentence: the status word, then the forecast's sentence as everyone but the managers reads it; a finished project's finish alone. */
-export function sponsorStatusSentence(locale: Locale, status: ProjectStatusWord, forecast: ForecastForWords | null): string {
-  const word = projectStatusWord(locale, status);
-  if (!forecast) return `${word}.`;
+export function sponsorStatusSentence(locale: Locale, status: ProjectStatusWord | null, forecast: ForecastForWords | null, reader: Exclude<ForecastReader, 'manager'> = 'other'): string {
+  const word = status && projectStatusWord(locale, status);
+  if (!forecast) return word ? `${word}.` : noStatusSaid(locale, null, { drawn: false });
+  // With no status yet, that and why. A client's report says nothing of a status that isn't there.
+  if (!word) return [reader === 'client' ? null : noStatusSaid(locale, null, { drawn: false }), forecastSentence(locale, forecast, reader)].filter(Boolean).join(' ');
   // "Finished on 28 October 2026, 28 days after its contract date, 30 September 2026.", never "Finished. Finished on…".
-  if (status === 'finished') return forecastSentence(locale, forecast, 'other');
-  return interpolate(words(locale).home.statusSentence, { status: word, forecast: forecastSentence(locale, forecast, 'other') });
+  if (status === 'finished') return forecastSentence(locale, forecast, reader);
+  return interpolate(words(locale).home.statusSentence, { status: word, forecast: forecastSentence(locale, forecast, reader) });
 }
 
 // ---------------------------------------------------------------------------------------------

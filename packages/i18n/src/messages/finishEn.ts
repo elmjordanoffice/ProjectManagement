@@ -47,7 +47,21 @@ export const finishEn = {
     too_early: 'It is too early to say when at the pace so far.',
     too_slow: 'At the pace so far the work would take more than five times as long as planned, so no date is given for it.',
     no_schedule: 'The Schedule has no task yet, so no date can be given.',
+    unlinked: 'No work leads to go-live yet, so the plan gives no date for it.',
     held_before_today: 'The Schedule holds it to a day that has passed, so no date can be given.',
+  },
+  /**
+   * Go-live while no work leads to it (`isUnlinked` in packages/domain/src/forecast.ts): the
+   * contract's date and the day the work ends are said side by side, and neither is given as when go-live will be.
+   */
+  unlinked: {
+    title: 'No work leads to go-live yet',
+    contract: 'The contract asks for {date}.',
+    ends: 'The work ends on {date} if the rest goes to plan.',
+    /** The way on, for whoever plans the work: the milestone's own Order. */
+    act: 'Choose what comes before it',
+    /** The same while the plan holds no work at all. */
+    add: 'Add a task',
   },
   due: 'due {date}',
   dueTwo: 'due {first} or {second}; the contract gives two dates',
