@@ -10,7 +10,7 @@ import { useRouter, type Href } from 'expo-router';
 import { headlines, isolate, rehearsalPageWords, type RehearsalPageWords } from '@almodeer/i18n';
 import { ClauseSources } from '../../contract/clauses';
 import { Stones } from '../../drawings';
-import { Act, Acts, Brief, Heading, LargeThing, Loading, NotLoaded, NotSaved, NotShared, Row, Rows, useInFrame, useLook, useTell, Words } from '../../kit';
+import { Act, Acts, Brief, Demo, Heading, LargeThing, Loading, NotLoaded, NotSaved, NotShared, Row, Rows, useInFrame, useLook, useTell, Words } from '../../kit';
 import { useFold } from '../../kit/parts/Fold';
 import { Warning } from '../../kit/parts/Warning';
 import { Alone } from '../../registers/log/RisksPage';
@@ -118,11 +118,10 @@ function Held({ rehearsal, page, acts, w, onRehearse, onBeside }: { rehearsal: R
       {strip}
     </View>
   ) : null;
-  const byHand = byWays && rehearsal.handWritten ? w.byHand : null;
   const held = w.heldBy(rehearsal.heldOn, rehearsal.heldBy);
   const quiet = (words: string) => (
     <Words as="note" tone="mute" style={{ maxWidth: 640 }}>
-      {words}
+      {words} {byWays && rehearsal.handWritten ? <Demo /> : null}
     </Words>
   );
   return (
@@ -134,13 +133,13 @@ function Held({ rehearsal, page, acts, w, onRehearse, onBeside }: { rehearsal: R
           <LargeThing says={large} />
           <View style={{ marginTop: phone ? 4 : 8, gap: 10 }}>
             {phone && left < items.length ? state : null}
-            {rehearsal.readOnly ? quiet(w.keptAs(rehearsal.heldBy)) : phone || !items.length ? null : quiet([byHand, held].filter(Boolean).join(' '))}
+            {rehearsal.readOnly ? quiet(w.keptAs(rehearsal.heldBy)) : phone || !items.length ? null : quiet(held)}
             {page.live ? <Deputy of={rehearsal} w={w} /> : null}
             {items.length ? null : quiet(`${held} ${w.checks}`)}
           </View>
           {/* Once Deputy has written its ways, they are asked about in the signs' place. */}
           <Asked key={byWays ? 'ways' : 'signs'} items={items} page={page} acts={acts} w={w} first={page.live} />
-          {phone && items.length && !rehearsal.readOnly ? <View style={{ marginTop: 20 }}>{quiet([byHand, held].filter(Boolean).join(' '))}</View> : null}
+          {phone && items.length && !rehearsal.readOnly ? <View style={{ marginTop: 20 }}>{quiet(held)}</View> : null}
           <View style={{ marginTop: phone ? 4 : 20 }}>
             <Acts>
               {rehearsal.readOnly ? <Act small href={HERE}>{w.ways.latest}</Act> : null}

@@ -8,7 +8,7 @@ import { useRouter } from 'expo-router';
 import { PLAN_KINDS, PLAN_REGISTER, isRegisterPlan, type PlanKind } from '@almodeer/domain';
 import { deputyDoneWords, interpolate, messages, personName, planPageWords, plansPageWords, planVersion, pluralise } from '@almodeer/i18n';
 import { ClauseSources } from '../contract/clauses';
-import { Act, Acts, BackTo, Brief, Loading, NotLoaded, NotSaved, NotShared, Paper, Second, Tool, useEnded, useInFrame, useLanding, useLook, useTell, Words, type LineNote, type MenuWay } from '../kit';
+import { Act, Acts, BackTo, Brief, Demo, Loading, NotLoaded, NotSaved, NotShared, Paper, Second, Tool, useEnded, useInFrame, useLanding, useLook, useTell, Words, type LineNote, type MenuWay } from '../kit';
 import { Outline, OutlineChip, PaperMore, useSpots } from '../kit/sheet';
 import { errorCode, useTRPCClient } from '../lib/trpc';
 import { useProjectManager } from '../living/outgoing/useOutgoingPage';
@@ -304,7 +304,7 @@ function Written({ desk, name, named, refresh, why, focus }: { desk: Desk; name:
             below={
               version.handWritten ? (
                 <Words as="note" tone="mute">
-                  {m.plans.handWritten}
+                  {m.plans.withDeputy} <Demo />
                 </Words>
               ) : undefined
             }

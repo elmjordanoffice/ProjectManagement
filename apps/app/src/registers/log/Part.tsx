@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import type { RiskPageWords } from '@almodeer/i18n';
-import { Facts, Heading, HEARD, NotSaved, useLook, Words } from '../../kit';
+import { Demo, Facts, Heading, HEARD, NotSaved, useLook, Words } from '../../kit';
 import { DeputyStone } from '../../ui';
 import { httpStatus } from '../../lib/trpc';
 import { useDraftingState } from '../data';
@@ -56,7 +56,9 @@ export function InWordsOf({ who, byHand, drafts }: { who: 'deputy' | 'code' | 'p
   const words = deputy ? (drafts ? d.byDeputy : p.fromDeputy) : drafts ? d.byCode : who === 'plan' ? p.fromPlan : p.fromCode;
   return (
     <View style={[{ marginTop: 4 }, deputy && !byHand ? HEARD : null]}>
-      <Facts of={deputy && byHand ? [words, m.drafting.handWritten] : [words]} />
+      <Words as="note" tone="mute">
+        {words} {deputy && byHand ? <Demo /> : null}
+      </Words>
     </View>
   );
 }

@@ -47,6 +47,8 @@ const words = {
     higher: '{label}: higher',
     either: '{a} or {b}',
     waiting: 'One moment',
+    /** On words that stand where Deputy's would, in the demo and in tests: a mark, and what it says when it is pressed. Never on what Deputy wrote. */
+    demo: { mark: 'Demo', heard: 'Demo, written by hand', said: 'Written by hand for this demo, not by Deputy’s AI.' },
     /** The week from Sunday, as a column of days is headed: whole where it fits, then shorter. */
     week: { long: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], short: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], letter: ['S', 'M', 'T', 'W', 'T', 'F', 'S'] },
     notSaved: 'It wasn’t saved.',
@@ -108,6 +110,7 @@ const words = {
     higher: '{label}: رفع',
     either: '{a} أو {b}',
     waiting: 'لحظة واحدة',
+    demo: { mark: 'تجريبي', heard: 'تجريبي، مكتوب يدويًا', said: 'كُتب هذا يدويًا لهذا العرض التجريبي، ولم يكتبه ذكاء النائب الاصطناعي.' },
     week: {
       long: ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'],
       short: ['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'],

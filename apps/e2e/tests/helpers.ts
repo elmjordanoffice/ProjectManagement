@@ -48,6 +48,16 @@ export async function expectAccessible(page: Page): Promise<void> {
   expect(serious.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).slice(0, 3).join(' | ')}`)).toEqual([]);
 }
 
+/** An answer written by hand for the demo is marked, and the mark says so when it is pressed. Closed again, it leaves the page as it was. */
+export async function expectDemo(where: Page | Locator): Promise<void> {
+  const page = 'page' in where ? where.page() : where;
+  await where.getByRole('button', { name: 'Demo, written by hand', exact: true }).first().click();
+  const said = page.getByRole('dialog', { name: 'Demo', exact: true });
+  await expect(said).toContainText('Written by hand for this demo, not by Deputy’s AI.');
+  await page.keyboard.press('Escape');
+  await expect(said).toHaveCount(0);
+}
+
 /** Sets the language and appearance before the app starts, as a returning person would have them. */
 export async function presetLook(page: Page, locale: 'en' | 'ar', appearance: 'light' | 'dark'): Promise<void> {
   await page.addInitScript(

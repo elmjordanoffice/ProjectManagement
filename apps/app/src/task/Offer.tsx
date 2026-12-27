@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useDrafts } from '../commitments/data';
 import { useForm } from '../drafts/useDraft';
 import { useLook } from '../kit/look';
-import { Act, Field, NotSaved } from '../kit/parts';
+import { Act, Demo, Field, NotSaved } from '../kit/parts';
 import { Words } from '../kit/Words';
 import { useTRPC } from '../lib/trpc';
 import { DeputyStone } from '../ui';
@@ -77,7 +77,7 @@ export function OfferLine({ why }: { why: Why }) {
           <DeputyStone size={DEPUTY} />
         </View>
         <Words as="note" tone="mute" style={{ flex: 1, paddingTop: 12 }}>
-          {offer.state === 'working' ? g.writing : used ? g.taken : g.write}
+          {offer.state === 'working' ? g.writing : used ? g.taken : g.write} {offer.state === 'ready' && offer.handWritten ? <Demo /> : null}
         </Words>
         {offer.state === 'ready' ? (
           <Act small onPress={used ? why.leave : why.use}>
@@ -95,11 +95,6 @@ export function OfferLine({ why }: { why: Why }) {
           {share ? (
             <Words as="note" tone="mute">
               {share}
-            </Words>
-          ) : null}
-          {offer.handWritten ? (
-            <Words as="small" tone="mute">
-              {m.plans.handWritten}
             </Words>
           ) : null}
           <Act small onPress={why.leave}>

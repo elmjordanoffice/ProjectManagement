@@ -1,6 +1,6 @@
 import { View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Act, Acts, Col, Cols, NotSaved, useLook, Words } from '../../kit';
+import { Act, Acts, Col, Cols, Demo, NotSaved, useLook, Words } from '../../kit';
 import { WORKING_POLL_MS, type Brief } from '../../commitments/data';
 import { itemName } from '../../commitments/briefText';
 import { useTRPC, useTRPCClient } from '../../lib/trpc';
@@ -32,7 +32,7 @@ export function TopicBody({ brief, size = 'name' }: { brief: Brief; size?: 'titl
   if (topic === null) return size === 'name' ? <Words tone="mute">{w.noTopic}</Words> : null;
   if (topic.by === 'deputy' && topic.state === 'working') return size === 'name' ? <Words tone="mute">{w.topicWorking}</Words> : null;
   const item = 'ref' in topic ? Object.values(brief.sections).flat().find((i) => i.ref === topic.ref) : undefined;
-  const notes = (topic.by === 'deputy' ? [w.topicByDeputy, topic.handWritten ? m.plans.handWritten : null, topic.outOfDate ? w.outOfDate : null] : [topic.deputyFailed ? w.byRuleFailed : brief.canChoose ? null : w.byRule]).filter((words) => words !== null);
+  const notes = (topic.by === 'deputy' ? [w.topicByDeputy, topic.outOfDate ? w.outOfDate : null] : [topic.deputyFailed ? w.byRuleFailed : brief.canChoose ? null : w.byRule]).filter((words) => words !== null);
   const again = brief.canChoose && (topic.by === 'rule' || topic.outOfDate);
   return (
     <View style={{ marginTop: size === 'title' ? 0 : 4 }}>
@@ -61,7 +61,7 @@ export function TopicBody({ brief, size = 'name' }: { brief: Brief; size?: 'titl
       )}
       {notes.length ? (
         <Words as="note" tone="mute" style={{ marginTop: 14 }}>
-          {notes.join(' ')}
+          {notes[0]} {topic.by === 'deputy' && topic.handWritten ? <Demo /> : null} {notes.slice(1).join(' ')}
         </Words>
       ) : null}
       {again ? (

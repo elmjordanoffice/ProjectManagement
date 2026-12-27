@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { en as messages } from './messages/en';
 import { reviewPageWords } from './reviewPageWords';
 
 const en = reviewPageWords('en', '2027-03-10');
@@ -41,8 +42,9 @@ describe('the words of a private review', () => {
     expect(en.noSign(null, false)).toEqual({ before: 'No risk raised before it' });
   });
 
-  it('offers a habit without the stop of a sentence, and a record by its own name', () => {
-    expect(en.habit('ask_before_review_ends')).toBe('Ask for word a week before a review period ends');
+  it('offers each habit of the fixed list as what is done and when, and a record by its own name', () => {
+    expect(en.habit('ask_before_review_ends')).toBe('A week before a review period ends, ask how the review is going');
+    for (const key of Object.keys(messages.privateReview.habits)) for (const page of [en, ar]) expect(page.habit(key), key).not.toBe('');
     expect(bare(en.drawnFrom(['Client review of the design'])!)).toBe('From Client review of the design');
   });
 

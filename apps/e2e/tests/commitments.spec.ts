@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { DEMO, USERS, drawn, heading, signInAs, trpc, expectPage, tile, leads, openPrivate } from './helpers';
+import { DEMO, USERS, drawn, heading, signInAs, trpc, expectPage, tile, leads, openPrivate, expectDemo } from './helpers';
 import { closePanel, exactly, fact, mine, openTask, panelOf, typeTheDay, unfold } from './plan-pages';
 
 /**
@@ -18,7 +18,6 @@ const UX = 'UX design and clickable prototype';
 const REVIEW = 'Client review of the design';
 /** What Salma's side reads of their review while our two late designs stand before it: nothing is asked of them. */
 const ROW_WAITS = 'Waits for two deliveries from the project team. Nothing is needed from you yet.';
-const HAND_WRITTEN = 'Test text: what Deputy would suggest here was written by hand for the demo.';
 
 type Prompts = { visible: boolean; prompts: { id: string; personId: string; kind: string }[] };
 type Commitments = {
@@ -121,7 +120,7 @@ test('the project manager runs the week from Today: the late work others wait on
   await expect(main.getByRole('heading', { level: 2, name: REVIEW })).toBeVisible({ timeout: 30_000 });
   await expect(main.getByText('Why it is hard')).toBeVisible();
   await expect(main.getByText('A way to open it')).toBeVisible();
-  await expect(main.getByText(HAND_WRITTEN)).toBeVisible();
+  await expectDemo(main);
   await expect(main.getByRole('region', { name: 'What Qamar Health Cluster is waiting for' })).toBeVisible();
   await expect(main.getByRole('region', { name: 'What Qamar Health Cluster owes you' })).toBeVisible();
 
@@ -216,7 +215,7 @@ test('a team member updates every commitment they own in under a minute, confirm
   await expect(later.getByRole('group')).toHaveCount(0);
   await expect(later.getByRole('slider')).toHaveCount(0);
   await expect(main.getByText('Deputy can write it from what you wrote here')).toBeVisible({ timeout: 30_000 });
-  await expect(main.getByText(HAND_WRITTEN)).toBeVisible();
+  await expectDemo(main);
 
   const started = Date.now();
   // The design document is past its due date, so the question is when it will land, not how sure they
@@ -766,7 +765,7 @@ test('a meeting brief prints and copies as text with Deputy’s coaching line, a
     expect(text.startsWith('Meeting with Qamar Health Cluster\nMeeting brief · 15 Mar 2027\n')).toBe(true);
     expect(text).toContain(`The one difficult topic\n${REVIEW}\nWhy it is hard: `);
     expect(text).toContain('Chosen by Deputy. This is coaching for you and is never sent to anyone.');
-    expect(text).toContain(HAND_WRITTEN);
+    expect(text).toContain('Written by hand for this demo, not by Deputy’s AI.');
     expect(text).toContain('What Qamar Health Cluster is waiting for\n• ');
     expect(text).not.toContain('Only you can see these');
     expect(text).not.toContain('lowered to');

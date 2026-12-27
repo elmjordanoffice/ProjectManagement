@@ -7,7 +7,7 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { REPORT_KINDS, type Measure, type ReportItem, type ReportQueryDraft } from '@almodeer/domain';
 import { customReportWords, interpolate, refusalLines, type RefusalForWords } from '@almodeer/i18n';
-import { Act, Lines, Panel, Row, Rows, Second, Target, Tile, TileActs, useLook, Words } from '../kit';
+import { Act, Demo, Lines, Panel, Row, Rows, Second, Target, Tile, TileActs, useLook, Words } from '../kit';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { registerHref } from '../registers/registerHref';
 import { answerSentence, cellText, describeQuery, documentGroups, measureName, rowLabel, type DocumentLine, type RunOutcome, type RunResult } from './words';
@@ -37,12 +37,12 @@ export function Refusal({ refusals, outdated, onChange }: { refusals: RefusalFor
   );
 }
 
-export function ResultView({ outcome, query, notes = [], acts, onChange }: { outcome: RunOutcome; query: ReportQueryDraft; /** What is said of the way it was asked for. */ notes?: readonly (string | null)[]; acts?: ReactNode; onChange?: () => void }) {
+export function ResultView({ outcome, query, notes = [], demo = false, acts, onChange }: { outcome: RunOutcome; query: ReportQueryDraft; /** What is said of the way it was asked for. */ notes?: readonly (string | null)[]; /** Deputy's part of it was written by hand. */ demo?: boolean; acts?: ReactNode; onChange?: () => void }) {
   if (!outcome.ok) return <Refusal refusals={outcome.refusals as RefusalForWords[]} outdated={outcome.outdated} onChange={onChange} />;
-  return <Shown run={outcome} query={query} notes={notes} acts={acts} />;
+  return <Shown run={outcome} query={query} notes={notes} demo={demo} acts={acts} />;
 }
 
-function Shown({ run, query, notes, acts }: { run: RunResult; query: ReportQueryDraft; notes: readonly (string | null)[]; acts: ReactNode }) {
+function Shown({ run, query, notes, demo, acts }: { run: RunResult; query: ReportQueryDraft; notes: readonly (string | null)[]; demo: boolean; acts: ReactNode }) {
   const { locale, m } = useLook();
   const r = m.customReports.result;
   const w = { m, locale };
@@ -63,7 +63,7 @@ function Shown({ run, query, notes, acts }: { run: RunResult; query: ReportQuery
         </Words>
       </View>
       <Words as="note" tone="mute" style={{ marginTop: 4 }}>
-        {describeQuery(w, query, run.names, run.result.period)}
+        {describeQuery(w, query, run.names, run.result.period)} {demo ? <Demo /> : null}
       </Words>
       {nothing ? null : (
         <>

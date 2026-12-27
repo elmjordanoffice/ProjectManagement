@@ -128,7 +128,8 @@ function Builder({ catalogue }: { catalogue: Catalogue }) {
           <ResultView
             outcome={run.data}
             query={draft}
-            notes={answered ? [answered.handWritten ? c.ask.handWritten : null, answered.dropped ? keptDroppedText(locale, answered.kept, answered.dropped) : null] : []}
+            notes={answered?.dropped ? [keptDroppedText(locale, answered.kept, answered.dropped)] : []}
+            demo={answered?.handWritten}
             acts={
               <>
                 {run.data.ok ? <Second onPress={() => setOpen('keep')}>{c.save.button}</Second> : null}

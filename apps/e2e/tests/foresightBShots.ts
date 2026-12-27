@@ -208,11 +208,13 @@ export function foresightBShots(): ForesightShot[] {
       signedIn: true,
       path: suggested,
       ready: async (page, ar) => {
-        const { locale, m } = wordsOf(ar);
+        const { locale } = wordsOf(ar);
+        const { by, rests } = reviewPageWords(locale, DAY).next;
         await review(page, ar, DESIGN_ACCEPTED);
-        await expect(page.getByRole('radio', { name: within(reviewPageWords(locale, DAY).next.by) })).toBeVisible();
-        const part = await toSuggestion(page);
-        await expect(part.getByText(m.privateReview.suggest.handWritten, { exact: true })).toBeVisible();
+        await expect(page.getByRole('radio', { name: within(by) })).toBeVisible();
+        // What it rests on stands open.
+        await page.getByRole('main').getByRole('button', { name: rests, exact: true }).click();
+        await toSuggestion(page);
       },
     },
     {

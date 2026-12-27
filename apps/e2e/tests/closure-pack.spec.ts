@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { USERS, drawn, expectAccessible, expectPage, presetLook, signInAs, trpc, trpcStatus } from './helpers';
+import { USERS, drawn, expectAccessible, expectDemo, expectPage, presetLook, signInAs, trpc, trpcStatus } from './helpers';
 import { onProject } from './new-projects';
 import { ensureKnowledge } from './knowledge-fixture';
 import { copyLink, fromMore } from './report-delivery';
@@ -152,7 +152,8 @@ test('C2: Deputy’s letter keeps its sentence on Go-live and drops the two rest
   await page.getByRole('button', { name: 'Write it again' }).click();
   await expect(page.getByText('2 lines that no record bears out were left out.')).toBeVisible({ timeout: 60_000 });
   await expect(sheet.getByText(drawn('Go-live was accepted in Almodeer on 3 November 2026.'))).toBeVisible();
-  await expect(page.getByText(drawn('A hand-written test answer, not from Deputy.'))).toBeVisible();
+  await expect(page.getByText('Deputy wrote this from the records.')).toBeVisible();
+  await expectDemo(page);
   // The heading licenses no state since the review of Phase 5 (finding 3): neither "hands over" nor the figure is kept.
   await expect(page.getByText('This pack hands over the lab results app delivered to Qamar Health Cluster under the agreement.')).toHaveCount(0);
   await expect(page.getByText('The app now serves 14 clinics.')).toHaveCount(0);
@@ -161,7 +162,7 @@ test('C2: Deputy’s letter keeps its sentence on Go-live and drops the two rest
   await letter.getByRole('textbox', { name: 'Sentence 1' }).fill('Go-live was accepted in Almodeer on 3 November 2026 by Qamar Health Cluster.');
   await letter.getByRole('button', { name: 'Keep the words' }).click();
   await expect(sheet.getByText(drawn('Go-live was accepted in Almodeer on 3 November 2026 by Qamar Health Cluster.'))).toBeVisible();
-  await expect(page.getByText(drawn('A hand-written test answer, not from Deputy. Hana Aziz changed it.'))).toBeVisible();
+  await expect(page.getByText('Deputy wrote this, and Hana Aziz changed it.')).toBeVisible();
   // What asks stands beside the sheet, one card for each, and the page's action leads to the first of them.
   const approve = page.getByRole('button', { name: 'Approve the pack' });
   await expect(approve).toHaveCount(0);

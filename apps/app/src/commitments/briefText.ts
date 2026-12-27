@@ -6,7 +6,7 @@
  * to anyone goes with it, so the suggested opening is not mistaken for words to send.
  */
 import { BRIEF_SECTIONS } from '@almodeer/domain';
-import { interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
+import { interpolate, partsWords, pluralise, type Locale, type Messages } from '@almodeer/i18n';
 import { fontFamily } from '@almodeer/tokens';
 import { day } from '../plan/format';
 import { briefTitle, briefWho } from './briefWords';
@@ -53,7 +53,7 @@ export function briefDocument(locale: Locale, m: Messages, brief: Brief, details
       { label: m.brief.opening, text: topic.opening },
     ];
     notes.push(m.brief.topicByDeputy);
-    if (topic.handWritten) notes.push(m.plans.handWritten);
+    if (topic.handWritten) notes.push(partsWords(locale).demo.said);
     if (topic.outOfDate) notes.push(m.brief.outOfDate);
   } else {
     parts = [{ label: null, text: m.brief.rules[topic.rule] }];

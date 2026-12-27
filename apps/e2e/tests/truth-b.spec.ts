@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Browser, type Locator, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { confirmFacts, DEMO, drawn, ensureReading, expectPage, heading, preparePlanSet, presetLook, signInAs, startRegisters, trpc, USERS } from './helpers';
+import { confirmFacts, DEMO, drawn, ensureReading, expectPage, heading, preparePlanSet, presetLook, signInAs, startRegisters, trpc, USERS, expectDemo } from './helpers';
 import { ensureKnowledge } from './knowledge-fixture';
 import { onProject } from './new-projects';
 import { approveOnPage, createReport, fromMore, markSentOnPage, reportsSetUp, worded } from './report-delivery';
@@ -119,7 +119,7 @@ test('the plans: what the scope statement lacks is named before anyone approves 
   await expect(page.getByRole('dialog', { name: 'Approve version 1' })).toContainText('5 deliverables have no acceptance criteria.');
   await page.goto('/plan/plans/charter');
   await expect(heading(page, 'Charter')).toBeVisible();
-  await expect(page.getByText(/written by hand for the demo/)).toBeVisible();
+  await expectDemo(page);
   await expect(page.getByText(/Suggested by Deputy/)).toHaveCount(0);
   await page.context().close();
 });

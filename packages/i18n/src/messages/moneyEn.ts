@@ -181,7 +181,6 @@ export const moneyEn = {
       replaces: 'Replaces',
     },
     deputyNever: 'Deputy never recommends an option.',
-    handWritten: 'Hand-written test answer',
     cites: 'Cites: {list}',
     decide: 'Decide',
     choose: 'The option chosen',

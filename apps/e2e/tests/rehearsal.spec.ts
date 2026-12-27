@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { DEMO, drawn, expectAccessible, expectPage, mainNav, presetLook, signInAs, spareOnToday, trpc, trpcStatus, USERS } from './helpers';
+import { DEMO, drawn, expectAccessible, expectDemo, expectPage, mainNav, presetLook, signInAs, spareOnToday, trpc, trpcStatus, USERS } from './helpers';
 import { onProject } from './new-projects';
 import { DEPENDENCY, ensureRehearsalRecords } from './rehearsal-fixture';
 
@@ -63,7 +63,8 @@ test('F6: Layla rehearses QPP: the signs Almodeer finds, four ways the closest f
   await expect(large(page, '4 ways this could still fail')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText('None answered yet', { exact: true })).toBeVisible();
   // One quiet line: that the demo's ways are written by hand, when it was held and by whom; how they are chosen, and that one was dropped, one tap away.
-  await expect(page.getByText('Sample ways written by hand until Deputy is connected. Held on 10 March by Layla Haddad.', { exact: true })).toBeVisible();
+  await expect(page.getByText(/^Held on 10 March by Layla Haddad\./)).toBeVisible();
+  await expectDemo(page);
   await page.getByRole('button', { name: 'How they are chosen', exact: true }).click();
   const chosen = page.getByRole('dialog', { name: 'How they are chosen' });
   await expect(chosen).toContainText('Almodeer orders the ways by how close each is');

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ar, en } from '@almodeer/i18n';
+import { ar, en, partsWords } from '@almodeer/i18n';
 import { briefDocument, briefHtml, briefText, type ItemDetails } from './briefText';
 import type { Brief, BriefItem } from './data';
 
@@ -89,7 +89,7 @@ describe('a meeting brief printed or copied as text', () => {
 
   it('marks text written by hand for the demo, and a choice made before the brief changed', () => {
     const text = briefText(briefDocument('en', en, brief({ ...deputyTopic, handWritten: true, outOfDate: true } as Brief['topic']), details));
-    expect(text).toContain(en.plans.handWritten);
+    expect(text).toContain(partsWords('en').demo.said);
     expect(text).toContain(en.brief.outOfDate);
   });
 

@@ -1,6 +1,6 @@
 import { en } from '@almodeer/i18n';
 import { expect, test, type Page } from '@playwright/test';
-import { DEMO, USERS, drawn, expectAccessible, presetLook, setLanguage, signInAs, trpc, trpcStatus, openPrivate } from './helpers';
+import { DEMO, USERS, drawn, expectAccessible, expectDemo, presetLook, setLanguage, signInAs, trpc, trpcStatus, openPrivate } from './helpers';
 import { moveDay } from './wadi-ghaim';
 
 /**
@@ -84,7 +84,7 @@ test('F8: Layla keeps their own words and a habit they write, each at once, and 
   await expect(main.getByText('Your words are saved', { exact: true })).toBeVisible();
   expect(await kept(page, id)).toEqual({ habitKey: null, habitOwn: null, ownWords: words });
   // A habit of the list is kept as it is chosen, and leaves the words alone.
-  await main.getByRole('radio', { name: /^Raise a client’s duty as a risk/ }).click();
+  await main.getByRole('radio', { name: /^When the client owes us something, record it as a risk/ }).click();
   await expect(main.getByText('Kept. It will stand at the top of your next review.', { exact: true })).toBeVisible();
   await expect.poll(() => kept(page, id)).toEqual({ habitKey: 'raise_duty_as_risk', habitOwn: null, ownWords: words });
   // One of their own takes its place.
@@ -110,11 +110,15 @@ test('F8: Deputy suggests one habit when asked, hand-written, with why and what 
   const offer = page.getByTestId('habit-suggestion');
   await offer.getByRole('button', { name: 'Suggest one more', exact: true }).click();
   const habit = 'Ask the client for word a week before each of their reviews ends.';
-  const choice = page.getByRole('radio', { name: new RegExp(`^${habit.replace(/[.?]/g, '\\$&')}\\s*Suggested by Deputy`) });
+  const choice = page.getByRole('radio', { name: new RegExp(`^Suggested by Deputy\\s*${habit.replace(/[.?]/g, '\\$&')}`) });
   await expect(choice).toBeVisible({ timeout: 30_000 });
-  await expect(choice).toContainText('Client review of the design');
-  await expect(choice).toContainText(DESIGN);
-  await expect(offer.getByText('A demo suggestion, written by hand until Deputy is connected.')).toBeVisible();
+  // What it rests on stands behind a press.
+  const main = page.getByRole('main');
+  await main.getByRole('button', { name: 'What it rests on', exact: true }).click();
+  const rests = main.locator('#habit-rests');
+  await expect(rests).toContainText('Client review of the design');
+  await expect(rests).toContainText(DESIGN);
+  await expectDemo(main);
   await choice.click();
   await expect(choice).toBeChecked();
   await expect.poll(async () => (await kept(page, id)).habitOwn).toBe(habit);

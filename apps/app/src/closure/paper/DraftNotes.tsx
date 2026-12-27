@@ -6,7 +6,7 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { dayNumber } from '@almodeer/charts';
 import { closurePaperWords, deputyDoneWords, formatDate, formatNumber, interpolate, isolateName, personName, pluralise, type Locale } from '@almodeer/i18n';
-import { Act, Acts, NotSaved, Second, useEnded, useLanding, useLook, useTell, Words, type LineNote, type PartNote } from '../../kit';
+import { Act, Acts, Demo, NotSaved, Second, useEnded, useLanding, useLook, useTell, Words, type LineNote, type PartNote } from '../../kit';
 import { NoteCard } from '../../kit/sheet';
 import { useSaid } from '../../plan/said';
 import { useDid } from '../../state/history';
@@ -384,10 +384,13 @@ function Opening({ pack, language, steps: { write }, settling, onWords }: DraftN
   const hand = sentences.filter((s) => s.origin === 'edited' || s.origin === 'added');
   const by = hand.find((s) => s.by)?.by ?? null;
   const code = sentences.every((s) => s.origin === 'code');
-  const wrote = letter.handWritten ? [w.byHand, by ? interpolate(w.changedBy, { name: personName(locale, by) }) : null].filter(Boolean).join(' ') : code ? w.code : by ? interpolate(sentences.some((s) => s.origin === 'deputy' || s.origin === 'edited') ? w.deputyPart : w.own, { name: personName(locale, by) }) : w.deputy;
+  const deputys = sentences.some((s) => s.origin === 'deputy' || s.origin === 'edited');
+  const wrote = code ? w.code : by ? interpolate(deputys ? w.deputyPart : w.own, { name: personName(locale, by) }) : w.deputy;
   return (
     <View>
-      <Quiet>{wrote}</Quiet>
+      <Quiet>
+        {wrote} {letter.handWritten && deputys ? <Demo /> : null}
+      </Quiet>
       {letter.dropped > 0 ? <Quiet>{pluralise(locale, w.dropped, letter.dropped)}</Quiet> : null}
       {unwritten}
       <Acts>

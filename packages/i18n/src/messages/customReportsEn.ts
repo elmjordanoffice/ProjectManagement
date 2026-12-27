@@ -20,7 +20,6 @@ export const customReportsEn = {
     placeholder: 'Show delays by vendor this quarter',
     button: 'Ask',
     needsWords: 'Write what you want to know.',
-    handWritten: 'Test answer, written by hand until Deputy is connected.',
     hint: 'Deputy finds what to count. The figures are counted without it.',
     working: 'Deputy is reading your question…',
     failed: 'Deputy couldn’t turn this question into a report. Choose what it counts instead.',

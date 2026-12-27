@@ -1,7 +1,7 @@
 import { APPROACH_CHOICES, type ApproachChoice } from '@almodeer/domain';
 import { View } from 'react-native';
 import { approachLine, approachName, interpolate, keptDroppedText, quotesMatched, settingsPageWords, suggestionWords } from '@almodeer/i18n';
-import { Act, NotSaved, SourceLink, useLook, Words } from '../kit';
+import { Act, Demo, NotSaved, SourceLink, useLook, Words } from '../kit';
 import { DeputyStone } from '../ui';
 import { web } from '../ui/web';
 import { useSaving } from '../lib/useSaving';
@@ -95,16 +95,16 @@ function Suggested({ data: { suggestion, passages, deputy } }: { data: ApproachV
   const latest = suggestion?.latest ?? null;
   if (latest?.state === 'suggested') {
     const { head } = suggestionWords(locale, { approach: latest.choice, kept: latest.kept, dropped: latest.dropped });
-    const under = [quotesMatched(locale, latest.kept, latest.dropped), latest.handWritten ? m.money.decisions.handWritten : null].filter(Boolean).join(' · ');
+    const under = quotesMatched(locale, latest.kept, latest.dropped);
     return (
       <View style={{ gap: 10 }} testID="approach-suggestion">
         <Words>{head}</Words>
         {latest.sentences.map((sentence, i) => (
           <Sentence key={i} words={sentence.texts?.[locale] ?? sentence.text} quotes={sentence.quotes} />
         ))}
-        {under ? (
+        {under || latest.handWritten ? (
           <Words as="note" tone="mute">
-            {under}
+            {under} {latest.handWritten ? <Demo /> : null}
           </Words>
         ) : null}
       </View>
