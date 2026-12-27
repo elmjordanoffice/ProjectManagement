@@ -1005,7 +1005,7 @@ export const headlines = {
     /** Fewer than three values. */
     early: form<{ n: 1 | 2 | 3 }>(
       ({ n }) => ['Too early to say:', `${word(n)} more ${n === 1 ? 'value' : 'values'}`],
-      ({ n }) => ['من المبكر الحكم', `بقيت ${pick(n, ['قيمة واحدة', 'قيمتان', 'ثلاث قيم', ''])}`],
+      ({ n }) => ['من المبكر الحكم،', `بقيت ${pick(n, ['قيمة واحدة', 'قيمتان', 'ثلاث قيم', ''])}`],
     ),
     /** Measuring has started, and it has no value. */
     empty: fixed(['No value', 'recorded yet'], ['لم تُسجَّل', 'أي قيمة بعد']),
