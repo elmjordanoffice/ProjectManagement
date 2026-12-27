@@ -36,7 +36,9 @@ export function RiskPanel({ of, projectId, onClose, onMade, onAdded }: RiskPanel
   const { panel, record } = riskPageWords(locale, '');
   const { lessons } = useTRPCClient();
   const refresh = useRefreshKnowledge();
-  const form = useForm('lessonRisk', `${projectId} ${of.lessonId}`, { title: interpolate(w.starts, { title: of.title }).slice(0, ENTRY_WORDS.title), response: of.nextTime ?? '' });
+  // What is written into a field is only what somebody could have typed there, without the marks that turn a sentence's parts.
+  const starts = w.starts.replace('{title}', () => of.title);
+  const form = useForm('lessonRisk', `${projectId} ${of.lessonId}`, { title: starts.slice(0, ENTRY_WORDS.title), response: of.nextTime ?? '' });
   const { title, response } = form.written;
   const make = useMutation({
     meta: { saysWhy: true },

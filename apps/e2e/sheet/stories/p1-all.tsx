@@ -6,7 +6,7 @@ import all from '../answers/p1-all.json';
 import mine from '../answers/p1-mine.json';
 import sponsors from '../answers/p1-sponsor.json';
 import today from '../answers/p1-today.json';
-import { Pressed } from '../pressed';
+import { Pressed, type Name } from '../pressed';
 import { Refused, served, type Answers } from '../served';
 import { sprintsNear } from '../answers/sprintDays';
 import { toCheck } from '../answers/toCheck';
@@ -108,8 +108,8 @@ function living(start: Record<string, List>): Answers {
   };
 }
 
-const manager = (over: Answers = {}, start = lists) =>
-  served({ at: '/today/all', answers: { ...there, ...living(start), 'projects.list': layla['projects.list'], 'status.finishes': there['status.finishes'], 'today.project': by(digests), 'today.archivedDue': [], 'today.prepare': { recorded: [] }, 'since.list': news, ...over } }, AllRoute);
+const manager = (over: Answers = {}, start = lists, Page: () => React.ReactNode = AllRoute) =>
+  served({ at: '/today/all', answers: { ...there, ...living(start), 'projects.list': layla['projects.list'], 'status.finishes': there['status.finishes'], 'today.project': by(digests), 'today.archivedDue': [], 'today.prepare': { recorded: [] }, 'since.list': news, ...over } }, Page);
 const emptied = (said: Record<string, List>) => Object.fromEntries(Object.entries(said).map(([id, list]) => [id, { ...list, matters: [] }]));
 const quiet = { [QAMAR]: digest(layla, QAMAR), [WADI]: digest(layla, WADI) };
 
@@ -143,19 +143,18 @@ const handedOver = there['status.finishes'].map((one) => (one.projectId === WADI
 /** Nothing has been finished yet, so nothing is forecast. */
 const tooSoon = there['status.finishes'].map((one) => ({ ...one, status: 'on_track' as const, finish: { ...one.finish!, restToPlan: null, atPace: null } }));
 
-/** Today over all of a person's projects. */
-const Day = manager();
+const LESSON_RISK: readonly Name[] = [['Make it a risk', 'تحويله إلى خطر']];
 
 export default {
-  day: Day,
+  day: manager(),
   /** The reader's own words for some of it, longer and more of it. */
   longer: manager({}, asked),
   /** A lesson of another project, asked what may happen in this one. */
-  lessonRisk: () => (
-    <Pressed each={[['Make it a risk', 'تحويله إلى خطر']]}>
-      <Day />
+  lessonRisk: manager({}, lists, () => (
+    <Pressed each={LESSON_RISK}>
+      <AllRoute />
     </Pressed>
-  ),
+  )),
   failed: manager({ 'matters.list': by({ [QAMAR]: qamar }), 'today.project': by({ [QAMAR]: digests[QAMAR]! }) }),
   lost: manager({ 'matters.list': unread }),
   clear: manager({ 'today.project': by({ ...digests, [QAMAR]: { ...digests[QAMAR]!, own: [] } }) }, emptied(lists)),
