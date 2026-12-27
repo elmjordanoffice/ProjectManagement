@@ -13,6 +13,7 @@ import {
   projectDayOf,
   READINESS_KEYS,
   READINESS_MARKS,
+  restsOnReading,
   STAGES,
   type AgileReadinessEvidence,
   type PlanSummary,
@@ -85,7 +86,7 @@ export const readinessRouter = router({
           sql`select v.summary from plan_document d join plan_version v on v.id = d.current_version_id where d.project_id = ${input.projectId} and d.kind = 'scope' and v.status = 'draft'`,
         )
       ).rows[0]?.summary;
-      const evidence: ReadinessEvidence = { ...row.evidence, dateConflicts: row.conflicts ?? 0, draftScope, reports: today ? await reportReadiness(tx, input.projectId, today) : undefined };
+      const evidence: ReadinessEvidence = { ...row.evidence, deputy: ctx.ai().available, dateConflicts: row.conflicts ?? 0, draftScope, reports: today ? await reportReadiness(tx, input.projectId, today) : undefined };
       const marks = (
         await tx.execute<{ key: string; status: ReadinessMarkStatus; note: string; marked_at: Date; marker: string | null }>(
           sql`select m.key, m.status, m.note, m.marked_at, u.name as marker from readiness_mark m left join app_user u on u.id = m.marked_by where m.project_id = ${input.projectId}`,
@@ -110,13 +111,16 @@ export const readinessRouter = router({
     }),
   ),
 
-  /** Marks an item ready (when Almodeer cannot see it) or not applying here, with a note. */
+  /** Marks an item ready (when Almodeer cannot see it, or has no Deputy to read the contract it would see it in) or not applying here, with a note. */
   mark: orgProcedure
     .input(projectInput.extend({ key: keyInput, status: z.enum(READINESS_MARKS), note: z.string().trim().min(1).max(600) }))
     .mutation(({ ctx, input }) =>
       ctx.run(async (tx) => {
         await requireManager(tx, input.projectId);
-        if (input.status === 'ready' && isAutoReadiness(input.key)) throw new TRPCError({ code: 'BAD_REQUEST', message: 'checkedAutomatically' });
+        if (input.status === 'ready' && isAutoReadiness(input.key)) {
+          const byHand = restsOnReading(input.key) && !ctx.ai().available && !(await tx.execute<{ read: boolean }>(sql`select (app.readiness_evidence(${input.projectId}) -> 'reading' ->> 'finished')::boolean as read`)).rows[0]?.read;
+          if (!byHand) throw new TRPCError({ code: 'BAD_REQUEST', message: 'checkedAutomatically' });
+        }
         await tx.execute(sql`insert into readiness_mark (id, org_id, project_id, key, status, note, marked_by)
                              values (app.uuidv7(), ${ctx.orgId}, ${input.projectId}, ${input.key}, ${input.status}, ${input.note}, app.user_id())
                              on conflict (project_id, key) do update set status = excluded.status, note = excluded.note, marked_by = excluded.marked_by,

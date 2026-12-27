@@ -281,7 +281,7 @@ export function rehearsalPageWords(locale: Locale, today: string) {
     droppedWhy: m.droppedWhy,
     restsOn: m.restsOn,
     reason: { covered: m.reasonCovered, not_likely: m.reasonLabel, help: m.reasonHint },
-    deputy: { waiting: m.waiting, failed: m.failed, off: m.deputyOff, meanwhile: m.meanwhile },
+    deputy: { waiting: m.waiting, failed: m.failed, off: m.deputyOff, alone: m.alone, meanwhile: m.meanwhile },
     needs: m.needs,
     earlierNote: m.earlierNote,
     keptAs: (by: string | null) => (by ? interpolate(w.keptBy, { name: personName(locale, by) }) : w.readOnly),

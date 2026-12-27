@@ -32,6 +32,8 @@ export function readyToMove(lists: readonly { stage: string; items: readonly { s
 /** Counts and approved plans only: never the contract's words, so anyone who sees the project may see it. */
 export interface ReadinessEvidence {
   reading: { finished: boolean; proposed: number; confirmed: number };
+  /** False where this copy has no Deputy to read the contract. Left out by whoever only counts what is ready. */
+  deputy?: boolean;
   findings: { open: number; total: number };
   questions: { open: number; total: number };
   sponsorNamed: boolean;
@@ -122,6 +124,9 @@ export type ReadinessReason =
   | 'reading_not_done'
   | 'facts_waiting'
   | 'facts_reviewed'
+  // No reading has finished and none will, as this copy has no Deputy: a person reads the contract, and says so.
+  | 'contract_by_hand'
+  | 'gaps_by_hand'
   | 'plan_not_approved'
   | 'purpose_missing'
   | 'purpose_stated'
@@ -330,6 +335,13 @@ const CHECKS: Record<string, (e: ReadinessEvidence) => Outcome> = {
   },
 };
 
+/**
+ * What is checked from Deputy's reading of the contract. Until one has finished there is nothing to check it from, so a person's
+ * word stands for it. They are asked for it only where this copy has no Deputy, so that no reading is on its way.
+ */
+const FROM_READING: Readonly<Record<string, ReadinessReason>> = { contractUnderstood: 'contract_by_hand', gapsRaised: 'gaps_by_hand' };
+export const restsOnReading = (key: string): boolean => key in FROM_READING;
+
 /** Whether Almodeer checks a key itself: step 3c's checked keys, and every key of work in sprints (agile/readiness.ts). */
 export function isAutoReadiness(key: string): boolean {
   return key in CHECKS || Object.values(READINESS_AGILE).some((keys) => keys?.includes(key));
@@ -350,6 +362,10 @@ export function assessReadiness(stage: Stage | 'monitoring', evidence: Readiness
     const check = CHECKS[key];
     const auto = Boolean(check);
     if (mark?.status === 'not_applicable') return { key, status: 'not_applicable', auto, reason: 'marked_not_applicable', count: null, plan: null, note: mark.note };
+    if (restsOnReading(key) && !evidence.reading.finished) {
+      if (mark?.status === 'ready') return { key, status: 'ready', auto: false, reason: 'marked_ready', count: null, plan: null, note: mark.note };
+      if (evidence.deputy === false) return { key, status: 'missing', auto: false, reason: FROM_READING[key]!, count: null, plan: null, note: null };
+    }
     // Handover is met from evidence once every party owed a milestone accepted or signed a pack (E115);
     // on a project with no party owed a milestone it stays the project manager's mark, below. Their own
     // "ready" still counts for a party no pack was ever prepared for, as one handed over on paper before

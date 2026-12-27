@@ -9,7 +9,7 @@ const one = waiting.drafts.reports.filter((r) => r.kind === 'client_progress');
 const settled: Answers = { 'matters.questions': { ...questions, questions: questions.questions.filter((q) => !q.options?.some((o) => o.id === 'two_weekly')) } };
 const [every, committee] = scheduled.drafts.rules as [Rule, Rule];
 const gone = sent.sent.reports;
-const kept = { canManage: true, reports: [{ id: 'k1', name: 'Overdue work by person', request: 'Which tasks are late, by person?', owner: 'Layla Haddad', mine: true, version: 1 }, { id: 'k2', name: 'المهام المتأخرة حسب المرحلة', request: null, owner: 'Hana Aziz', mine: false, version: 1 }] };
+const kept = { canManage: true, deputy: true, reports: [{ id: 'k1', name: 'Overdue work by person', request: 'Which tasks are late, by person?', owner: 'Layla Haddad', mine: true, version: 1 }, { id: 'k2', name: 'المهام المتأخرة حسب المرحلة', request: null, owner: 'Hana Aziz', mine: false, version: 1 }] };
 const papers = [{ id: 'o1', kind: 'payment_request', title: 'Solution design accepted', party: 'Qamar Health Cluster', sentOn: '2027-03-10', sentBy: 'Layla Haddad', changeRequestId: null }];
 const earlier: ListedReport[] = ['2027-02-24', '2027-02-10', '2027-01-27', '2027-01-20', '2027-01-13', '2027-01-06'].map((on, i) => ({ ...gone[0]!, id: `s${i}`, title: `Client progress report, ${Number(on.slice(8))} ${on.slice(5, 7) === '02' ? 'February' : 'January'} 2027`, period: { from: '2027-01-01', to: on }, sentOn: on }));
 const missed: Rule = { ...every, late: ['2027-02-24'] };

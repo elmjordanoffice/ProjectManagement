@@ -38,7 +38,7 @@ export const project: Answers = {
   'reports.offer': all.offer,
   'communication.items': all.items,
   'matters.questions': questions,
-  'customReports.saved': { canManage: true, reports: [] },
+  'customReports.saved': { canManage: true, deputy: true, reports: [] },
   'reportDelivery.sendOptions': all.send,
   'reportDelivery.exportOptions': all.export,
   'reportDelivery.links': links.none,

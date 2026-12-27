@@ -202,6 +202,28 @@ describe('readiness', () => {
     expect(items.every((i) => i.auto)).toBe(true);
   });
 
+  it('asks a person about the contract where no Deputy is there to read it, and takes their word until a reading has finished', () => {
+    const unread = evidence({ reading: { finished: false, proposed: 0, confirmed: 3 }, findings: { open: 0, total: 0 }, questions: { open: 0, total: 0 } });
+    const of = (e: ReadinessEvidence, marks: Parameters<typeof assessReadiness>[2] = []) =>
+      assessReadiness('initiating', e, marks).filter((i) => i.key === 'contractUnderstood' || i.key === 'gapsRaised').map((i) => [i.status, i.reason, i.auto]);
+    expect(of({ ...unread, deputy: false })).toEqual([
+      ['missing', 'contract_by_hand', false],
+      ['missing', 'gaps_by_hand', false],
+    ]);
+    // Where Deputy can read it, that is what is waited for.
+    expect(of({ ...unread, deputy: true })).toEqual([
+      ['missing', 'reading_not_done', true],
+      ['missing', 'reading_not_done', true],
+    ]);
+    const said = [{ key: 'contractUnderstood', status: 'ready' as const, note: 'Read with the lawyer.' }, { key: 'gapsRaised', status: 'ready' as const, note: 'Asked at the kickoff.' }];
+    // Their word stands when Deputy comes later, and for whoever only counts; a reading that has finished is checked itself.
+    for (const deputy of [false, true, undefined]) expect(of({ ...unread, ...(deputy === undefined ? {} : { deputy }) }, said)).toEqual([['ready', 'marked_ready', false], ['ready', 'marked_ready', false]]);
+    expect(of(evidence({ deputy: false, reading: { finished: true, proposed: 3, confirmed: 30 }, findings: { open: 2, total: 4 } }), said)).toEqual([
+      ['missing', 'facts_waiting', true],
+      ['missing', 'issues_open', true],
+    ]);
+  });
+
   it('counts an approved plan, and only what it actually says', () => {
     const charter = composePlan('charter', brief, words, newId);
     const withoutPurpose = assessReadiness('initiating', evidence({ approved: { charter: summarisePlan('charter', charter) } }), []);
