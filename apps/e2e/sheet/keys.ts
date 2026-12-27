@@ -1638,6 +1638,7 @@ const checks: Check[] = [
       const chooser = page.waitForEvent('filechooser');
       await panel.getByRole('button', { name: pick(lang, 'Choose the file, or drop it here', 'اختيار الملف أو إفلاته هنا') }).click();
       await (await chooser).setFiles({ name: 'floor_2.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: Buffer.from('A file') });
+      await panel.getByRole('radio', { name: pick(lang, 'Read it', 'قراءته'), exact: true }).click();
       const add = panel.getByRole('button', { name: pick(lang, 'Add it', 'إضافته'), exact: true });
       await add.click();
       await answers(page);
