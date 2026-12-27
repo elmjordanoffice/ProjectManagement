@@ -19,6 +19,7 @@ import { usePlanLive } from '../plan/data';
 import { useHeard } from '../plan/said';
 import { SaidBar } from '../schedule/Bars';
 import { useAgileNav } from '../shell/nav';
+import { ItemPanel } from '../shell/parts';
 import { ArrowsClockwiseIcon, CheckCircleIcon, ClockCounterClockwiseIcon, DotsThreeIcon, KanbanIcon, PlusIcon, XIcon } from '../ui/icons';
 import { BoardView } from './BoardView';
 import { Strip } from './Bricks';
@@ -26,7 +27,6 @@ import { ClosePanel } from './ClosePanel';
 import { ColumnsPanel } from './ColumnsPanel';
 import { useBacklog, useBoard, useSprint, type BoardPage, type SprintPage } from './data';
 import { GivePanel } from './GivePanel';
-import { ItemPanel } from './ItemPanel';
 import { barsOf, LeftView, Records } from './LeftView';
 import { OwnerPanel } from './OwnerPanel';
 import { AddItemPanel, AnswersPanel, CancelPanel, FullPanel, MeansPanel, PastPanel, PastRows } from './Panels';
@@ -193,7 +193,7 @@ function Desk({ data, board, offer }: { data: Running; board: BoardPage; offer: 
           {view === 'standup' ? <StandupView page={page} sprintId={sprint.id} /> : <LeftView page={page} data={{ ...data, ...rituals }} />}
         </>
       )}
-      <ItemPanel itemId={page.itemOpen} onClose={() => page.openItem(null)} />
+      {page.itemOpen ? <ItemPanel key={page.itemOpen} itemId={page.itemOpen} onClose={() => page.openItem(null)} /> : null}
       <WorkPanels page={page} />
       {open?.kind === 'close' ? <ClosePanel page={page} sprint={sprint} retrospective={offer.retrospective} /> : null}
       {open?.kind === 'cancel' ? <CancelPanel page={page} sprint={sprint} /> : null}

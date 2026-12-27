@@ -3,7 +3,7 @@
  * own evidence (Phase 1b). Items Almodeer can see for itself are checked automatically; the rest
  * are confirmed by the project manager with a note, until later phases give them evidence.
  */
-import { READINESS, READINESS_AGILE, type Stage } from './path';
+import { READINESS, READINESS_AGILE, STAGES, type Stage } from './path';
 import type { PlanKind, PlanSummary } from './plans';
 import type { ReportScheduleEvidence } from './reportSchedule';
 
@@ -18,6 +18,15 @@ export interface ReadinessMark {
   key: string;
   status: ReadinessMarkStatus;
   note: string;
+}
+
+/**
+ * The stage a project can move to now: nothing in the list of the one it is in is missing, and a stage follows it. Null
+ * otherwise. Stages offers the move by it and Today says it, so the two always agree (docs/plan-set.md section 6).
+ */
+export function readyToMove(lists: readonly { stage: string; items: readonly { status: ReadinessStatus }[] }[], now: Stage): Stage | null {
+  const items = lists.find((list) => list.stage === now)?.items;
+  return !items || items.some(({ status }) => status === 'missing') ? null : (STAGES[STAGES.indexOf(now) + 1] ?? null);
 }
 
 /** Counts and approved plans only: never the contract's words, so anyone who sees the project may see it. */

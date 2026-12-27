@@ -490,6 +490,9 @@ export interface CountRowProps {
   count: number;
   words: string;
   open: Press;
+  /** A press of its own at the row's end: what puts the thing away. What that did stands in the row's place. */
+  end?: ReactNode;
+  did?: ReactNode;
 }
 
 /** `StonesKey`: what the stones of a list mean, said once under it. */

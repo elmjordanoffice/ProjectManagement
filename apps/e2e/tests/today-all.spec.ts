@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { drawn, expectAccessible, expectPage, heading, mainNav, presetLook, projectButton, signInAs, trpc, USERS, tile, darkTile, leads, projectsTile, openPrivate } from './helpers';
+import { DEMO, DESIGN_ACCEPTED, drawn, expectAccessible, expectPage, heading, mainNav, presetLook, projectButton, signInAs, trpc, USERS, tile, darkTile, leads, projectsTile, openPrivate } from './helpers';
 import { ensureBenefits } from './benefits-fixture';
 import { ensureWadiGhaim, wadiGhaimId } from './wadi-ghaim';
 
@@ -345,5 +345,37 @@ test('T1: on a project’s own Today what has no tile of its own stands in one p
   await expect(pile.getByText(LAST, { exact: true })).toBeVisible();
   await pile.getByRole('button', { name: 'Open the issue', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`entry=${id}`));
+  await page.context().close();
+});
+
+test('T1: an accepted milestone nobody marked met is asked for on Today, is marked there, and Undo puts back what the Schedule held', async ({ browser }) => {
+  const page = await open(browser, 'layla', '/today/all');
+  await allReady(page);
+  const inPlan = async () => (await trpc<{ tasks: { id: string; name: string; status: string; percentComplete: number; recorded: { status: string; percent: number } | null }[] }>(page.request, 'plan.get', { projectId: DEMO.project }, 'query')).tasks.find((t) => t.name === DESIGN_ACCEPTED)!;
+  const { id: taskId } = await inPlan();
+  const { id, version } = await trpc<{ id: string; version: number }>(page.request, 'acceptance.deliver', { taskId, deliveredOn: '2027-03-08', reviewRuleId: null, payFactId: null }, 'mutation');
+  await trpc(page.request, 'acceptance.record', { id, version, answer: { kind: 'accepted', on: '2027-03-09', evidence: 'signed_form', note: null } }, 'mutation');
+  // It counts as done already, and the Schedule still holds what was last recorded.
+  expect(await inPlan()).toMatchObject({ status: 'done', recorded: { status: 'not_started', percent: 0 } });
+
+  await projectButton(page, 'All my projects').click();
+  await page.getByRole('menu', { name: 'Projects' }).getByRole('menuitemradio', { name: /^Qamar patient portal/ }).click();
+  await expect(page).toHaveURL(/\/today$/);
+  const needs = (await trpc<{ matters: unknown[] }>(page.request, 'matters.list', { projectId: DEMO.project }, 'query')).matters.length;
+  const things = (n: number) => heading(page, n === 1 ? '1 thing needs you' : `${n} things need you`);
+  await expect(things(needs)).toBeVisible();
+  // It has a tile of its own, or stands in front of what has none.
+  const asked = tile(page, 'An accepted milestone still open in the Schedule').or(tile(page, /^\d+ more things? needs? you$/));
+  await expect(asked.getByText(DESIGN_ACCEPTED, { exact: true })).toBeVisible();
+  await expect(asked.getByText(/Accepted 9\sMarch/)).toBeVisible();
+  await asked.getByRole('button', { name: 'Mark it met', exact: true }).click();
+  await expect(asked.getByText('Marked met', { exact: true })).toBeVisible();
+  await expect(things(needs - 1)).toBeVisible();
+  expect(await inPlan()).toMatchObject({ status: 'done', recorded: null });
+  await asked.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(things(needs)).toBeVisible();
+  expect(await inPlan()).toMatchObject({ recorded: { status: 'not_started', percent: 0 } });
+  await asked.getByRole('button', { name: 'Mark it met', exact: true }).click();
+  await expect(asked.getByText('Marked met', { exact: true })).toBeVisible();
   await page.context().close();
 });

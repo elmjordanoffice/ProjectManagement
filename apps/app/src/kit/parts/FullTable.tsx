@@ -16,7 +16,7 @@ import { columnWidths, EDGE, movedOn } from './columns';
 import { useFold } from './Fold';
 import { Row, Rows } from './Rows';
 import { nextSort, sorted, type Sort } from './sort';
-import { AT_LAST, COMES, onHand, useStays } from './stays';
+import { AT_LAST, COMES, FRAMES, onHand, useStays } from './stays';
 import type { At } from './tableKeys';
 import { useTell } from './tell';
 import { cellKey, useRefused, type Refusal } from './useRefused';
@@ -108,6 +108,9 @@ function GroupHead<R>({ group: { name, rows, fold }, level }: { group: TableGrou
   );
 }
 
+/** What rolls, as the browser has it. */
+const nodeOf = (roller: ComponentRef<typeof ScrollView> | null) => (isWeb && roller ? (roller.getScrollableNode() as unknown as HTMLElement) : null);
+
 function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, groups, ticks, span, foot: under, hold }: FullTableProps<R>) {
   const { c, dir, layout, locale, rtl, scale } = useLook();
   const foot = useFootRoom();
@@ -120,27 +123,43 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, 
   const leaves = (now: Partial<Left>) => void own.set(place, Object.assign(left.current, now));
   const roller = useRef<ComponentRef<typeof ScrollView>>(null);
   // Its rows and the room it has get their true heights only as the page is laid out, so for a moment each new height puts it where it was again, unless a hand is on the page.
-  const coming = useRef(true);
-  const stands = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const standsIn = useCallback((after: number) => {
-    if (stands.current) clearTimeout(stands.current);
-    stands.current = setTimeout(() => (coming.current = false), after);
-  }, []);
+  const coming = useRef(isWeb && (left.current.x !== 0 || left.current.y !== 0));
   const comes = useCallback(() => {
-    const node = isWeb ? (roller.current?.getScrollableNode() as unknown as HTMLElement | undefined) : undefined;
-    if (!node || !coming.current) return;
+    const node = nodeOf(roller.current);
+    if (!node || !coming.current) return true;
     const { x, y } = left.current;
+    if (Math.abs(node.scrollLeft - x) < 1 && Math.abs(node.scrollTop - y) < 1) return true;
     [node.scrollLeft, node.scrollTop] = [x, y];
-    // The moment counts from when it stands there: a slow device may take longer than that to give the rows their heights.
-    if (Math.abs(node.scrollTop - y) < 1) standsIn(COMES);
-  }, [standsIn]);
-  useLayoutEffect(comes, [comes, room]);
+    return false;
+  }, []);
+  useLayoutEffect(() => void comes(), [comes, room]);
   useEffect(() => onHand(() => (coming.current = false)), []);
-  // It may never stand there again, with fewer rows than it had.
+  // The moment is over once it has stood there for as many frames as a fast device draws in it: a slow one may take seconds to give the rows their heights.
   useEffect(() => {
-    if (room !== null && !stands.current) standsIn(AT_LAST);
-  }, [room, standsIn]);
-  useEffect(() => () => void (stands.current && clearTimeout(stands.current)), []);
+    const began = performance.now();
+    let frame = 0;
+    let drawn = 0;
+    let stood = 0;
+    const step = () => {
+      if (!coming.current) return;
+      drawn++;
+      stood = comes() ? stood + 1 : 0;
+      const took = performance.now() - began;
+      // It may never stand there again, with fewer rows than it had.
+      if (took >= COMES && (stood >= FRAMES || (drawn >= FRAMES && took >= AT_LAST))) coming.current = false;
+      else frame = requestAnimationFrame(step);
+    };
+    if (coming.current) frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [comes]);
+  // Its place is read as it goes: the last of a scroll is told a moment after it, when the table may be gone.
+  useLayoutEffect(
+    () => () => {
+      const node = nodeOf(roller.current);
+      if (node && !coming.current) own.set(place, Object.assign(left.current, { x: node.scrollLeft, y: node.scrollTop }));
+    },
+    [own, place],
+  );
   const by = columns.find((column) => column.id === sort?.id)?.sort;
   const { shown, heads } = useMemo(() => {
     const inOrder = (all: readonly R[]) => (sort && by ? sorted(all, by, sort.down, locale) : all);
@@ -294,7 +313,8 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, 
           onContentSizeChange={comes}
           onScroll={({ nativeEvent: { contentOffset: { x, y } } }) => {
             moved.set(Math.abs(x));
-            if (!coming.current) leaves({ x, y });
+            // The last of a scroll is told a moment after it, and reads nought once a row was pressed meanwhile and the table is gone.
+            if (!coming.current && roller.current) leaves({ x, y });
           }}
           scrollEventThrottle={16}
         >

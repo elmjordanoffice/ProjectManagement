@@ -7,6 +7,7 @@ import { Fragment, useEffect, useMemo, useRef, useState, type ComponentRef, type
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import { contractPageWords, contractPaperWords, interpolate, isolate, pluralise } from '@almodeer/i18n';
+import { useSaidPanel } from '../../conversation/SaidOf';
 import { FilePage } from '../../documents/file/FilePage';
 import { OnlyItsName } from '../../documents/file/OnlyItsName';
 import { Act, Acts, BackTo, Brief, Done, Go, Loading, NotLoaded, NotShared, Panel, Paper, Part, Quote, Tool, useInFrame, useLanding, useLook, useTell, Words, type Way } from '../../kit';
@@ -194,6 +195,7 @@ function Read({ document, passage, quote }: { document: PaperDocument; passage: 
   const facts = useFacts();
   const original = useOriginal(document);
   const finding = useFinding(document, goTo);
+  const talk = useSaidPanel({ type: 'source_document', id: document.id });
   const { parts } = finding;
   const [open, setOpen] = useState<{ passage: string; by: 'words' | 'step' } | null>(null);
   const turn = useTurn(open, setOpen);
@@ -331,7 +333,7 @@ function Read({ document, passage, quote }: { document: PaperDocument; passage: 
     />
   );
   const toggles = manages && isRead ? [{ words: w.menu.facts, href: `${PAGE_HREF.documents}/review` }, { words: hidden ? w.menu.show : w.menu.hide, onPress: () => (setOpen(null), setHidden(!hidden)) }] : [];
-  const menu = <PaperMore groups={[original.ways, toggles]} />;
+  const menu = <PaperMore groups={[original.ways, talk.ways, toggles]} />;
   const settled = manages && ready && isRead && !go && !readOnly ? <Done words={w.done} /> : null;
   const action = go ? (
     <Go wide={phone} onPress={() => step(go.waits)}>
@@ -444,6 +446,7 @@ function Read({ document, passage, quote }: { document: PaperDocument; passage: 
       </Paper>
       {sheet?.is === 'change' ? <ChangeFact key={sheet.fact.id} fact={factNow(sheet.fact)} of={facts} onClose={shutSheet} onDone={() => done(w.told.changed)} /> : null}
       {sheet?.is === 'leave' ? <LeaveOut key={sheet.fact.id} fact={factNow(sheet.fact)} of={facts} onClose={shutSheet} onDone={() => done(w.told.leftOut)} /> : null}
+      {talk.panel}
     </ClauseSources>
   );
 

@@ -31,6 +31,7 @@ export const dayEn = {
       items_to_accept: { one: 'Finished work', two: 'to accept' },
     },
     value: { one: 'A benefit’s value', two: 'to record' },
+    accepted: { one: 'An accepted milestone', two: 'still open in the Schedule' },
   },
   ask: {
     question: 'The question is: when will it be done?',
@@ -110,6 +111,10 @@ export const dayEn = {
     askedFor: 'Its answer was needed by {date}',
     assessBy: 'Check by {date}',
     was: 'Its date was {date}',
+    accepted: 'Accepted {date}',
+    deemed: 'Counted as accepted on {date}',
+    markMet: 'Mark it met',
+    marked: 'Marked met',
   },
   facts: {
     first: 'Check the first fact',
@@ -145,6 +150,7 @@ export const dayEn = {
     payment: plural({ one: 'payment request to prepare: {milestone}', other: 'payment requests to prepare: {milestone}' }),
     sum: plural({ one: 'sum to choose for a payment request: {milestone}', other: 'sums to choose for a payment request: {milestone}' }),
     drafts: plural({ one: 'draft to confirm', other: 'drafts to confirm' }),
+    stage: plural({ one: 'stage ready, so {stage} can start', other: 'stages ready, so {stage} can start' }),
     gaps: plural({ one: 'gap in the registers', other: 'gaps in the registers' }),
     lessons: plural({ one: 'lesson from an earlier project', other: 'lessons from an earlier project' }),
     rehearse: plural({ one: 'rehearsal of how this could fail', other: 'rehearsals of how this could fail' }),
@@ -152,6 +158,8 @@ export const dayEn = {
     issues: plural({ one: 'issue to settle in the contract', other: 'issues to settle in the contract' }),
     questions: plural({ one: 'question only the client can answer', other: 'questions only the client can answer' }),
   },
+  /** Putting the rehearsal's offer away for as long as the stage lasts. */
+  offer: { act: 'Not now', done: 'Put away. It stays in Plan.' },
   coming: {
     contract: 'In the contract',
     scheduled: 'In the contract. The Schedule has it on {date}.',

@@ -5,7 +5,7 @@
  * "Stuck"). An estimate is the team's, so no person is named beside it.
  */
 import { sql, type Tx } from '@almodeer/db';
-import { pointsOf, type ColumnCategory, type ItemKind } from '@almodeer/domain';
+import { activeSprint, pointsOf, type ColumnCategory, type ItemKind } from '@almodeer/domain';
 import { addedOn, currentSprint, sharedWith, type AgileData, type AnswerView, type ItemView, type SprintView } from './load';
 
 export interface SprintRef {
@@ -56,10 +56,15 @@ export interface ItemOut {
 
 export const sprintRef = (s: SprintView): SprintRef => ({ id: s.id, number: s.number, name: s.name, state: s.state, startsOn: s.startsOn, endsOn: s.endsOn });
 
+/** What a day's stand-up belongs to: the sprint that runs, or the project itself in continuous flow. */
+interface StandupOf extends Pick<AgileData, 'projectId' | 'cadence' | 'today'> {
+  sprints: readonly Pick<SprintView, 'id' | 'state'>[];
+}
+
 /** The items said to be stuck in today's stand-up of the active sprint, as those who read the team's records read them. */
-export async function stuckToday(tx: Tx, data: AgileData): Promise<Set<string>> {
+export async function stuckToday(tx: Tx, data: StandupOf): Promise<Set<string>> {
   // In continuous flow, today's stand-up belongs to no sprint (section 14.1).
-  const sprint = data.cadence === 'flow' ? null : currentSprint(data);
+  const sprint = data.cadence === 'flow' ? null : activeSprint(data.sprints);
   if (!sprint && data.cadence !== 'flow') return new Set();
   const rows = (
     await tx.execute<{ task_id: string }>(
@@ -68,6 +73,15 @@ export async function stuckToday(tx: Tx, data: AgileData): Promise<Set<string>> 
     )
   ).rows;
   return new Set(rows.map((r) => r.task_id));
+}
+
+/**
+ * The same, as the reason a commitment is at risk (section 17.2): for whoever reads the team's own records, and none for
+ * anyone else, a client's or a vendor's people on the team included. Which items, never what was said about them.
+ */
+export async function stuckCommitments(tx: Tx, projectId: string, agile: { cadence: StandupOf['cadence']; sprints: StandupOf['sprints'] } | null, today: string): Promise<Set<string>> {
+  if (!agile || !(await tx.execute<{ reads: boolean }>(sql`select app.reads_team_records(${projectId}) as reads`)).rows[0]!.reads) return new Set();
+  return stuckToday(tx, { projectId, cadence: agile.cadence, sprints: agile.sprints, today });
 }
 
 /** Each item as the screens show it, with what its card says. */

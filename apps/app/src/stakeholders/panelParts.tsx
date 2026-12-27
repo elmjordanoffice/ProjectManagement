@@ -79,6 +79,7 @@ export function Ways({ draft, w, correct, children, onCorrect, onAside }: { draf
 export function AsidePanel({ of, name, w, acts, onClose, onDone }: { of: Kept; name: string; w: StakeholderPageWords; acts: StakeActs; onClose: () => void; onDone: () => void }) {
   const [why, setWhy] = useState('');
   const { aside } = acts;
+  const { isPending, error } = aside.of(of.id);
   const press = () => aside.mutate({ ...of, reason: why.trim() || null }, { onSuccess: onDone });
   return (
     <Panel
@@ -87,8 +88,8 @@ export function AsidePanel({ of, name, w, acts, onClose, onDone }: { of: Kept; n
       title={w.aside.title}
       foot={
         <View style={{ gap: 10 }}>
-          <Refused error={aside.error} w={w} />
-          <Second wide waiting={aside.isPending} onPress={press}>
+          <Refused error={error} w={w} />
+          <Second wide waiting={isPending} onPress={press}>
             {w.aside.act}
           </Second>
         </View>

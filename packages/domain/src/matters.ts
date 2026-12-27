@@ -12,6 +12,7 @@
 import { blockedChains, canBeAsked, mergeChains, type Commitment, type Confidence, type MeetingWith } from './commitments';
 import { calendarDaysBetween } from './workCalendar';
 import type { DecisionOption, RaidKind } from './registers';
+import type { Stage } from './path';
 import type { SprintCard, SprintDay } from './sprintMoments';
 import {
   sprintMomentKey,
@@ -34,7 +35,7 @@ export const MATTER_KINDS = [
   'own', 'asked', 'decide', 'answer',
   'chain', 'late', 'will_miss',
   'questions', 'delivery', 'sponsor',
-  'facts', 'request', 'decision', 'entry', 'replan', 'sprint', 'value',
+  'facts', 'request', 'decision', 'entry', 'replan', 'sprint', 'value', 'accepted',
   'look_back',
 ] as const;
 export type MatterKind = (typeof MATTER_KINDS)[number];
@@ -145,6 +146,8 @@ export type Matter =
   | (MatterBase<'replan'> & { replan: Replan })
   | (MatterBase<'sprint'> & { card: SprintCard; sprint: number | null })
   | (MatterBase<'value'> & { value: TodayValueDue })
+  /** A milestone its party has accepted, which nobody has marked met in the Schedule yet: that stays the managers' own to edit. */
+  | (MatterBase<'accepted'> & { milestone: AcceptedMilestone })
   | (MatterBase<'look_back'> & { decision: DecisionToLookBackOn })
   /** One's own commitment, late and able to move; `askedBy` when the project manager has asked about it. */
   | (MatterBase<'own'> & { commitment: TodayCommitment; askedBy: string | null; askedOn: string | null })
@@ -159,6 +162,16 @@ export interface UnansweredDelivery { id: string; taskId: string; taskName: stri
 export interface DecisionToMake { decisionId: string; question: string; decideBy: string | null }
 export interface RequestToCheck { changeId: string; title: string; assessBy: string | null }
 export interface EntryPastItsDay { entryId: string; kind: 'dependency' | 'risk' | 'issue'; label: string | null; title: string; dueOn: string }
+export interface AcceptedMilestone {
+  taskId: string;
+  name: string;
+  /** The day it was accepted, or counts as accepted from under the contract (`deemed`). */
+  acceptedOn: string;
+  deemed: boolean;
+  version: number;
+  /** What the Schedule still says of it, which is there again once the mark is taken back. */
+  recorded: { status: 'not_started' | 'in_progress'; percent: number };
+}
 export interface DecisionToLookBackOn { decisionId: string; question: string; lookBackOn: string; decidedOn: string | null }
 /** Moving unfinished work to after today, with the first day of the week it is offered in, so "not this week" is over with the week. */
 export interface Replan extends TodayMoveUnfinished { week: string }
@@ -186,6 +199,7 @@ export interface ManagerSources {
   replan: Replan | null;
   sprint: TodayMoments | null;
   due: readonly TodayValueDue[];
+  accepted: readonly AcceptedMilestone[];
   lookBacks: readonly DecisionToLookBackOn[];
 }
 
@@ -270,6 +284,7 @@ export function managerMatters(s: ManagerSources): Matter[] {
   for (const e of s.entries) if (!held.has(e.entryId)) out.push({ kind: 'entry', ...oneOf(`entry:${e.entryId}`, 'late'), on: e.dueOn, entry: e });
   if (s.replan) out.push({ kind: 'replan', ...oneOf(`replan:${s.replan.week}`, 'open'), on: null, replan: s.replan });
   for (const m of [...momentMatters(s.sprint), ...valueMatters(s.due)]) out.push(m);
+  for (const milestone of s.accepted) out.push({ kind: 'accepted', ...oneOf(`accepted:${milestone.taskId}`, 'open'), on: null, milestone });
 
   for (const d of s.lookBacks) out.push({ kind: 'look_back', ...oneOf(`look_back:${d.decisionId}`, 'open'), on: d.lookBackOn, decision: d });
   return out;
@@ -335,7 +350,11 @@ export function acrossMatters(projects: readonly { projectId: string; matters: r
 // ---------------------------------------------------------------------------------------------
 
 /** Undated work: shown with its number, and never one of the things that need the person. */
-export type LaterRow = Omit<WaitingRow, 'kind'> & { kind: WaitingRowKind | 'gaps' | 'lessons' | 'rehearse' | 'approach' };
+export type LaterRow = Omit<WaitingRow, 'kind'> & {
+  kind: WaitingRowKind | 'stage' | 'gaps' | 'lessons' | 'rehearse' | 'approach';
+  /** The stage that can start, now that nothing in the one before it is missing. */
+  stage?: Stage;
+};
 
 /** The rows of "Waiting for your decision" with no day on them. The rest are matters. */
 const LATER: readonly WaitingRowKind[] = ['secondOpinion', 'review', 'approve', 'dates', 'documents', 'payment', 'sum', 'drafts'];
@@ -344,12 +363,13 @@ const LATER: readonly WaitingRowKind[] = ['secondOpinion', 'review', 'approve', 
  * "When you have time", for the managers. While facts wait to be checked, the reading's issues and
  * questions wait here too: they are asked once the facts they rest on are checked.
  */
-export function laterRows(counts: TodayCounts, more: { gaps: number; lessons: number; rehearse: boolean; approach: boolean }): LaterRow[] {
+export function laterRows(counts: TodayCounts, more: { gaps: number; lessons: number; rehearse: boolean; approach: boolean; stage: Stage | null }): LaterRow[] {
   const facts = (counts.reading?.proposed ?? 0) > 0;
   const rows: LaterRow[] = waitingRows(counts).filter((r) => LATER.includes(r.kind) || (facts && (r.kind === 'issues' || r.kind === 'questions')));
   const add = (kind: 'gaps' | 'lessons' | 'rehearse' | 'approach', count: number) => {
     if (count > 0) rows.push({ key: kind, kind, count });
   };
+  if (more.stage) rows.push({ key: 'stage', kind: 'stage', count: 1, stage: more.stage });
   add('approach', more.approach ? 1 : 0);
   add('gaps', more.gaps);
   add('lessons', more.lessons);

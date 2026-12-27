@@ -11,6 +11,7 @@ import { daysLate, deputyDoneWords, formatDate, interpolate, personName, plurali
 import { Act, Acts, BackTo, Brief, Loading, NotLoaded, NotSaved, NotShared, Panel, Paper, Tool, useInFrame, useLanding, useLook, useTell, Words } from '../../kit';
 import { PaperMore, PaperSteps, useSpots, type PaperStep } from '../../kit/sheet';
 import { Menu } from '../../kit/parts/Menu';
+import { useSaidPanel } from '../../conversation/SaidOf';
 import { useShut } from '../../state/goOn';
 import { DotsThreeIcon } from '../../ui/icons';
 import { errorCode } from '../../lib/trpc';
@@ -82,6 +83,7 @@ function ToRead({ page, name, laid, languages, onLanguage }: { page: Extract<Ser
   const { org, project, projectRole } = useSession();
   const tasks = useTaskSheet();
   const [talk, setTalk] = useState(false);
+  const conversation = useSaidPanel({ type: 'outgoing', id: page.id });
   const date = slipDay({ locale, today: page.today }, page.sentOn);
   const figures = figuresOf(laid);
   const taskOf = (key: string) => {
@@ -101,7 +103,7 @@ function ToRead({ page, name, laid, languages, onLanguage }: { page: Extract<Ser
         end={
           <>
             <InLanguage label={words.language} language={laid.language} languages={languages} onLanguage={onLanguage} />
-            <PaperMore groups={[speaks && opens ? [{ words: words.menu.talk, onPress: () => setTalk(true) }] : []]} />
+            <PaperMore groups={[[...(speaks && opens ? [{ words: words.menu.talk, onPress: () => setTalk(true) }] : []), ...conversation.ways]]} />
           </>
         }
         aside={
@@ -127,6 +129,7 @@ function ToRead({ page, name, laid, languages, onLanguage }: { page: Extract<Ser
           <Talk target={{ projectId: project.id, subjectType: 'report', subjectId: page.id, readers: { kind: 'report', ...page.commentReaders } }} />
         </Panel>
       ) : null}
+      {conversation.panel}
     </>
   );
 }
@@ -205,6 +208,7 @@ function Managed({ page, name, laid, languages, onLanguage }: { page: ManagedRep
   const land = useLanding();
   const tell = useTell();
   const inOrOut = useInOrOut(steps);
+  const conversation = useSaidPanel({ type: 'outgoing', id: page.id });
   const [open, setOpen] = useState<Open | null>(null);
   const [made, setMade] = useState<Made | null>(null);
   const links = useReportLinks(page.id, !!made).data?.links;
@@ -266,6 +270,7 @@ function Managed({ page, name, laid, languages, onLanguage }: { page: ManagedRep
           ...(edits ? [{ words: words.menu.add, onPress: () => setOpen({ is: 'add' }) }, { words: words.menu.fresh, onPress: () => steps.fresh.mutate(undefined, { onSuccess: () => tell(words.told.fresh) }) }] : []),
           ...(page.actions.deliver ? [{ words: words.menu.links, onPress: () => setOpen({ is: 'links' }) }] : []),
           { words: words.menu.talk, onPress: () => setOpen({ is: 'talk' }) },
+          ...conversation.ways,
           ...(page.actions.reopen && !readOnly ? [{ words: words.menu.reopen, onPress: () => steps.reopen.mutate(undefined, { onSuccess: () => tell(words.told.reopened) }) }] : []),
         ],
         page.actions.cancel && !readOnly ? [{ words: words.menu.cancel, onPress: () => setOpen({ is: 'cancel' }) }] : [],
@@ -344,6 +349,7 @@ function Managed({ page, name, laid, languages, onLanguage }: { page: ManagedRep
       ) : null}
       {figure ? <FigurePanel key={figure.key} page={page} steps={steps} figure={figure} onClose={shut} /> : null}
       {block ? <FiguresPanel key={block.key} page={page} steps={steps} name={block.heading} figures={block.figures} onClose={shut} /> : null}
+      {conversation.panel}
     </>
   );
 }

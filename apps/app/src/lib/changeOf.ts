@@ -15,6 +15,7 @@ export const sent = (each: Each, id: string, press: number): Each => ({ ...each,
 /** An answer to an earlier press says nothing of what was sent since. */
 export const ended = (each: Each, id: string, press: number, error: unknown = null): Each => (each[id]?.press === press ? { ...each, [id]: { press, isPending: false, error } } : each);
 export const becameOf = (each: Each, id: string): Became => each[id] ?? NOTHING;
+export const anySent = (each: Each): boolean => Object.values(each).some((one) => one.isPending);
 
 interface Ends<T> {
   onSuccess?: (done: T) => void;
@@ -25,6 +26,8 @@ export interface ChangeOf<V, T> {
   mutate: (given: V, ends?: Ends<T>) => void;
   mutateAsync: (given: V, ends?: Ends<T>) => Promise<T>;
   of: (id: string) => Became;
+  /** One of them is on its way: for parts that are kept at one version, such as the figures of a report, where the next waits for it. */
+  isPending: boolean;
 }
 
 /**
@@ -54,5 +57,5 @@ export function useChangeOf<V, T>(change: UseMutationOptions<T, Error, V>, idOf:
       },
     );
   };
-  return { mutateAsync, mutate: (given, ends) => void mutateAsync(given, ends).catch(() => undefined), of: (id) => becameOf(each, id) };
+  return { mutateAsync, mutate: (given, ends) => void mutateAsync(given, ends).catch(() => undefined), of: (id) => becameOf(each, id), isPending: anySent(each) };
 }

@@ -26,6 +26,7 @@ import { SaidBar } from '../schedule/Bars';
 import { mark } from '../schedule/mark';
 import { RowStyle } from '../schedule/RowStyle';
 import { useAgileNav } from '../shell/nav';
+import { ItemPanel } from '../shell/parts';
 import { useShut, useTurn } from '../state/goOn';
 import { useInstant } from '../state/history';
 import { useSession } from '../state/session';
@@ -38,7 +39,6 @@ import { useBacklog, usePlanning, type BacklogItem, type BacklogPage, type Plann
 import { GoalLine } from './GoalLine';
 import { Bold, HoldBox, InsideRow, LyingBox, WhoDoesWhat, type HeldIn } from './HoldBox';
 import { GivePanel } from './GivePanel';
-import { ItemPanel } from './ItemPanel';
 import { Chooses, GroupHead, ItemLine, Some } from './ItemRows';
 import { AddItemPanel } from './Panels';
 import { useLineKeys } from './useLineKeys';
@@ -372,7 +372,7 @@ function Desk({ data }: { data: Planned }) {
         </View>
       )}
 
-      <ItemPanel itemId={itemOpen} onClose={() => openItem(null)} />
+      {itemOpen ? <ItemPanel key={itemOpen} itemId={itemOpen} onClose={() => openItem(null)} /> : null}
       {giving ? <GivePanel key={giving.map((item) => item.id).join()} items={giving} projectId={projectId} w={w} onClose={shutGiving} /> : null}
       {open === 'add' && lists.data ? <AddItemPanel w={w} projectId={projectId} backlog={lists.data} onClose={shut} /> : null}
       {open === 'sprints' && data.addSprints ? <AddSprintsSheet weeks={data.addSprints.weeks} lastEndsOn={data.addSprints.lastEndsOn} today={data.today} weekStart={data.addSprints.weekStart} onClose={shut} /> : null}

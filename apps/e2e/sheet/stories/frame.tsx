@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { frameWords, interpolate, isolate, keptDroppedText, messages } from '@almodeer/i18n';
 import {
@@ -422,8 +422,19 @@ const answered = (say: Say, judged: 'helped' | null) => (
   />
 );
 
+function Coming({ say }: { say: Say }) {
+  const [came, setCame] = useState(false);
+  useEffect(() => {
+    const comes = () => setCame(true);
+    window.addEventListener('answer', comes);
+    return () => window.removeEventListener('answer', comes);
+  }, []);
+  return came ? answered(say, null) : reading(say);
+}
+
 const question = (say: Say) => say('How long did Qamar take to approve hosting?', 'كم استغرق اعتماد Qamar لبيئة الاستضافة؟');
 const none = { sentences: [], sources: [], judged: null } as const;
+const reading = (say: Say) => <SearchAnswer {...none} language="en" reading={say('Reading what was found…', 'جارٍ قراءة ما عُثر عليه…')} />;
 
 export default {
   /** Today, open and folded; every space opens its own pages. */
@@ -489,8 +500,10 @@ export default {
   search: whole({ facts: manager(), open: 'search', search: (say) => ({ groups: lately(say) }) }),
   'search-name': whole({ facts: manager(), open: 'search', search: (say) => ({ words: 'hosting', groups: hosting(say) }) }),
   'search-question': whole({ facts: manager(), open: 'search', search: (say) => ({ words: question(say), groups: [] }) }),
-  'search-reading': whole({ facts: manager(), open: 'search', search: (say) => ({ words: question(say), answer: <SearchAnswer {...none} language="en" reading={say('Reading what was found…', 'جارٍ قراءة ما عُثر عليه…')} /> }) }),
+  'search-reading': whole({ facts: manager(), open: 'search', search: (say) => ({ words: question(say), answer: reading(say) }) }),
   'search-answer': whole({ facts: manager(), open: 'search', search: (say) => ({ words: question(say), answer: answered(say, null), foot: say('2 sources you can read. Deputy can be wrong.', 'من مصدرين يمكنك قراءتهما. وقد يخطئ النائب.') }) }),
+  /** The answer comes while the panel is open, once the page is told. */
+  'search-comes': whole({ facts: manager(), open: 'search', search: (say) => ({ words: question(say), answer: <Coming say={say} />, foot: say('2 sources you can read. Deputy can be wrong.', 'من مصدرين يمكنك قراءتهما. وقد يخطئ النائب.') }) }),
   'search-judged': whole({ facts: manager(), open: 'search', search: (say) => ({ words: question(say), answer: answered(say, 'helped'), foot: say('2 sources you can read. Deputy can be wrong.', 'من مصدرين يمكنك قراءتهما. وقد يخطئ النائب.') }) }),
   'search-refused': whole({
     facts: manager(),

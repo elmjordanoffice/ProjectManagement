@@ -73,6 +73,26 @@ const MORE = [
   ['Show older messages', 'عرض رسائل أقدم'],
 ] as const;
 
+const KEEP = [/^(Photo: |صورة: )/, /^(Keep in the archive|حفظه في الأرشيف)$/];
+/** The whiteboard's photo, kept with the project from here. */
+const keeping = (keptAs: string | null) =>
+  served(
+    {
+      at: '/run/conversation',
+      answers: living(layla, manager, {
+        'conversation.fileLink': { url: `/${String(whiteboard).replace(/^\.?\//, '')}` },
+        'conversation.fileText': { textState: 'image', keptAs },
+        'conversation.keepFile': { id: 'f1' },
+        'archive.items': { items: [{ tags: ['booking'] }], orgTags: ['Design'] },
+      }),
+    },
+    () => (
+      <Pressed each={KEEP}>
+        <Conversation />
+      </Pressed>
+    ),
+  );
+
 /** The project conversation: the manager's, a developer's own, what was recorded from it, and before anything was said. */
 export default {
   team: at(living(layla, manager)),
@@ -94,4 +114,7 @@ export default {
       <Conversation />
     </Pressed>
   )),
+  keep: keeping(null),
+  /** It is among the project's files already, so the form isn't shown. */
+  kept: keeping('f1'),
 };

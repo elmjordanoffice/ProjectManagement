@@ -8,7 +8,7 @@ import { useSaid } from '../plan/said';
 import { linkTo } from '../state/address';
 import { FaceOf } from '../task/parts';
 import { Icon } from '../ui/Icon';
-import { ArrowBendUpLeftIcon, DotsThreeIcon, LinkSimpleIcon, ListChecksIcon, MegaphoneIcon, PencilSimpleIcon, PushPinIcon, PushPinSlashIcon, QuotesIcon, TrashIcon, WarningCircleIcon } from '../ui/icons';
+import { ArchiveIcon, ArrowBendUpLeftIcon, DotsThreeIcon, LinkSimpleIcon, ListChecksIcon, MegaphoneIcon, PencilSimpleIcon, PushPinIcon, PushPinSlashIcon, QuotesIcon, TrashIcon, WarningCircleIcon } from '../ui/icons';
 import { isWeb } from '../ui/web';
 import { Card } from './Card';
 import type { Said } from './hold';
@@ -22,7 +22,7 @@ const GAP = 14;
 
 /** Everything that can be done with a message, in groups. */
 function useWays(said: Said, onCopy: () => void): MenuWay[][] {
-  const { w, held, waiting, manages, acts, open, answer } = useTalk();
+  const { w, held, waiting, manages, keeps, acts, open, answer } = useTalk();
   const { touch } = useLook();
   const a = w.conversation.actions;
   const { write, run } = held.channel.may;
@@ -36,6 +36,7 @@ function useWays(said: Said, onCopy: () => void): MenuWay[][] {
     [
       ...(said.may.edit ? [{ words: a.edit, icon: PencilSimpleIcon, onPress: () => answer({ how: 'edit', said }) }] : []),
       ...(write ? [{ words: said.pinned ? a.unpin : a.pin, icon: said.pinned ? PushPinSlashIcon : PushPinIcon, onPress: () => void acts.pin(said) }] : []),
+      ...(keeps && said.files.length ? [{ words: said.files.length > 1 ? w.files.keepOne : w.conversation.files.keep, icon: ArchiveIcon, onPress: () => open({ is: 'keep', files: said.files }) }] : []),
       ...(isWeb ? [{ words: w.menu.copy, icon: LinkSimpleIcon, onPress: onCopy }] : []),
       ...(run && manages && announcementStands(said, held.today) ? [{ words: w.conversation.announcement.end, icon: MegaphoneIcon, onPress: () => void acts.endAnnouncement(said) }] : []),
     ],
@@ -125,7 +126,7 @@ export function Message({ said, answers, fresh, day, place }: { said: Said; answ
           <Words tone="mute">{removedMessageLine(locale, said.removed)}</Words>
         ) : (
           <>
-            <SaidWords said={said} />
+            <SaidWords said={said} cards />
             <RecordCards records={said.records} />
             <Files files={said.files} />
             <Became said={said} />

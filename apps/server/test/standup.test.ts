@@ -66,6 +66,36 @@ describe('the stand-up of 10 March 2027', () => {
     expect(standupSummaryText('ar', (await api('yousef').standup.summary.query(P())).summary)).toBe('وصلت 3 من أصل 4 إجابات. لم تصل بعد: إجابة واحدة. متعثّر: بند واحد.');
   });
 
+  it('is why the commitment on the same work is at risk that day, for whoever reads the stand-up: never what was said, and nothing to the sponsor, the client or a vendor', async () => {
+    const hours = 'Show each branch’s opening hours';
+    const reasons = async (who: Who) => (await api(who).commitments.list.query(P())).commitments.filter((c) => c.reasons.some((r) => r === 'stuck_today')).map((c) => [c.name, c.reasons]);
+    for (const who of ['yousef', 'layla', 'hana', 'lina'] as const) expect([who, await reasons(who)]).toEqual([who, [[hours, ['at_risk', 'stuck_today']]]]);
+    expect(await reasons('omar')).toEqual([]);
+    for (const who of ['layla', 'omar'] as const) expect(JSON.stringify(await api(who).commitments.list.query(P()))).not.toContain('Waiting for the branch hours');
+    for (const who of ['reem', 'salma', 'observer'] as const) await expect(api(who).commitments.list.query(P()), who).rejects.toThrow();
+    expect(JSON.stringify(await api('reem').commitments.party.query(P()))).not.toMatch(/stuck/i);
+    // Somebody of the client's on the team reads the plan and how sure an owner is, and none of the stand-up.
+    const makeReem = async (role: 'team' | 'client_rep') => {
+      await t.owner.query('begin');
+      await t.owner.query("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)", [DEMO.users.layla.id, DEMO.org]);
+      await t.owner.query('update project_member set role = $1 where project_id = $2 and user_id = $3', [role, wg.project, DEMO.users.reem.id]);
+      await t.owner.query('commit');
+    };
+    await makeReem('team');
+    try {
+      expect((await api('reem').commitments.list.query(P())).commitments.find((c) => c.name === hours)!.reasons).toEqual(['at_risk']);
+    } finally {
+      await makeReem('client_rep');
+    }
+    // It is today's: the next morning nobody has said so yet.
+    t.day('2027-03-11');
+    try {
+      expect(await reasons('layla')).toEqual([]);
+    } finally {
+      t.day('2027-03-10');
+    }
+  });
+
   it('counts only the people asked: once Lina’s item is Tariq’s, her answer no longer counts, and the summary and Today agree', async () => {
     const bug = (await t.owner.query('select id from plan_task where project_id = $1 and name = $2', [wg.project, 'The refill list shows expired prescriptions'])).rows[0].id as string;
     const reassign = async (from: string, to: string) => {
