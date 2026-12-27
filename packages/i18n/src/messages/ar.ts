@@ -2250,6 +2250,7 @@ export const ar: Messages = {
     pasteHint: 'يمكنك أيضًا نسخ صفوف من Excel أو Google Sheets ولصقها في الخطة بالضغط على Ctrl+V.',
     planFinish: 'ستنتهي الخطة عندئذٍ في {after}، وهي تنتهي الآن في {before}.',
     planFinishSame: 'ستبقى نهاية الخطة في {date}.',
+    planFinishFirst: 'سينتهي العمل عندئذٍ في {after}.',
     keptStarts: {
       zero: 'لا مهام تحتفظ ببدايتها من الملف.',
       one: 'مهمة واحدة لا تنتظر شيئًا تحتفظ ببدايتها من الملف، بقيد «تبدأ في موعد لا يسبق».',

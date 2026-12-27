@@ -482,7 +482,7 @@ export interface PlanSnapshot {
    * so `planned` is only the date it was given and it is expected on no day; it says when the open work ends instead.
    */
   keyDate: { taskId: string; name: string; deadline: string; source: string | null; planned: string; late: boolean; expected: string | null; doneOn: string | null; delivered?: Delivered; unlinked?: NonNullable<FinishForecast['unlinked']> } | null;
-  /** Where the plan's own work ends, and the top-level phase that ends last there; `expected`: where it ends if the rest goes to plan, null once nothing is left. */
+  /** Where the plan's own work ends, whatever day a go-live that no work leads to was given, and the top-level phase that ends last there; `expected`: where it ends if the rest goes to plan, null once nothing is left. */
   planEnd: { finish: string; phase: string | null; expected: string | null };
   /**
    * `late`: past the due date, as `isLate` tells it. `behind`: less done than planned on work that is
@@ -958,7 +958,8 @@ function computePlanNow(data: PlanData, today: string): ComputedPlan {
   const dated = leaves.filter((t) => t.contractDate).map((t) => ({ task: t, due: datesFor(t)[0]!, state: contractDateState({ done: t.status === 'done', doneOn: t.doneOn, deliveredOn: t.delivered?.on, dates: datesFor(t) }, today) }));
   const standing = (state: ContractDateState) => dated.filter((d) => d.state === state);
   const expectedMissed = standing('ahead').filter((d) => d.task.expected !== null && d.task.expected > d.due);
-  const lastPhase = tasks.filter((t) => t.parentId === null && t.finish === result.projectFinish).at(-1);
+  const planned = (unlinked && leaves.flatMap((t) => (t.id === key!.id ? [] : [t.finish])).sort().at(-1)) || result.projectFinish;
+  const lastPhase = tasks.filter((t) => t.parentId === null && t.finish === planned && !(unlinked && t.id === key!.id)).at(-1);
   const snapshot: PlanSnapshot = {
     projectId: data.projectId,
     today,
@@ -1005,7 +1006,7 @@ function computePlanNow(data: PlanData, today: string): ComputedPlan {
     keyDate: key
       ? { taskId: key.id, name: key.name, deadline: key.deadline!, source: key.deadlineSource, planned: key.finish, late: key.finish > key.deadline! && !key.delivered, expected: key.expected, doneOn: key.doneOn, ...(key.delivered ? { delivered: key.delivered } : {}), ...(unlinked ? { unlinked } : {}) }
       : null,
-    planEnd: { finish: result.projectFinish, phase: lastPhase?.name ?? null, expected: expectedEnd },
+    planEnd: { finish: planned, phase: lastPhase?.name ?? null, expected: expectedEnd },
     counts: {
       tasks: leaves.length,
       late: leaves.filter((t) => t.late).length,

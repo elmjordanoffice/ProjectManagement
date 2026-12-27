@@ -1914,6 +1914,8 @@ export const en = {
     pasteHint: 'You can also copy rows in Excel or Google Sheets and paste them into the plan with Ctrl+V.',
     planFinish: 'The plan would then finish on {after}. It finishes on {before} now.',
     planFinishSame: 'The plan would still finish on {date}.',
+    /** The plan holds no work yet. */
+    planFinishFirst: 'The work would then end on {after}.',
     keptStarts: plural({
       one: '1 task that waits for nothing keeps its start from the file, as “start no earlier than”.',
       other: '{count} tasks that wait for nothing keep their start from the file, as “start no earlier than”.',
