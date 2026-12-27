@@ -108,7 +108,6 @@ function Kept({ lessons: org, library, offers, at }: { lessons: OrgLessons; libr
   return (
     <Brief
       name={m.knowledge.title}
-      starts={looking ? 'quiet' : 'paper'}
       end={ways.length ? <Menu label={w.more.label} button={({ opens, onPress }) => <Tool icon={DotsThreeIcon} label={w.more.label} opens={opens} onPress={onPress} />} groups={[ways]} /> : undefined}
       top={
         looking ? null : (
@@ -129,28 +128,30 @@ function Kept({ lessons: org, library, offers, at }: { lessons: OrgLessons; libr
               </View>
             ) : null}
             {rows.length ? (
-              <View role="list" aria-label={says.lines.join(' ')} style={{ marginTop: phone ? 20 : 36 }}>
-                {rows.map((offer, i) => (
-                  <OfferRow
-                    key={offer.lessonId}
-                    offer={offer}
-                    lesson={lessonOf.get(offer.lessonId) ?? null}
-                    all={rows.map(costOf)}
-                    today={today}
-                    first={!i}
-                    leads={offer === lead}
-                    onOwner={(of) => setOpen({ is: 'owner', of })}
-                    onAnswered={() => setAnswered((was) => new Set([...was, offer.lessonId]))}
-                  />
-                ))}
-              </View>
+              <Band>
+                <View role="list" aria-label={says.lines.join(' ')}>
+                  {rows.map((offer, i) => (
+                    <OfferRow
+                      key={offer.lessonId}
+                      offer={offer}
+                      lesson={lessonOf.get(offer.lessonId) ?? null}
+                      all={rows.map(costOf)}
+                      today={today}
+                      first={!i}
+                      leads={offer === lead}
+                      onOwner={(of) => setOpen({ is: 'owner', of })}
+                      onAnswered={() => setAnswered((was) => new Set([...was, offer.lessonId]))}
+                    />
+                  ))}
+                </View>
+                {below ? <Words tone="mute">{line}</Words> : null}
+              </Band>
             ) : null}
-            {below ? <Words tone="mute">{line}</Words> : null}
           </>
         )
       }
     >
-      <Band ground="quiet" close={looking}>
+      <Band>
         <View ref={spot('library')}>
           <Library lessons={org.lessons} items={library.items} above={new Set(rows.map((o) => o.lessonId))} today={today} address={address} onOpen={show} onAdd={(kind) => setOpen({ is: 'add', kind })} />
         </View>
