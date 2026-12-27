@@ -9,17 +9,20 @@ import { LIMITS } from '@almodeer/domain';
 import { interpolate, kickoffPageWords, pluralise } from '@almodeer/i18n';
 import { Act, Acts, Ground, useLanding, useLook, Words, type TargetNode } from '../../kit';
 import { afterPress } from '../../kit/afterPress';
+import { useLettersCame } from '../../kit/lettersCame';
 import { Speaks } from '../../kit/look';
 import { useSheet } from '../../kit/Paper';
 import { useTurns } from '../../kit/parts/Unfolds';
 import { OnInk, Typed } from '../../kit/sheet';
+import { wideIn } from '../../kit/wide';
+import { held, scriptOf } from '../../kit/Words';
 import { domProps, web } from '../../ui/web';
 import { newId } from '../data';
 import { MOST, slidesOf, withSlides, type Slide } from '../kickoffContent';
 import type { KickoffDesk } from '../useKickoffPaper';
 import { CitesList, useCites } from './Cites';
 import { Pencil } from './Pencil';
-import { saidOn, slideSet, type SlideSet, type Step } from './slideSet';
+import { CLOSER, saidOn, slideSet, type SlideSet, type Step } from './slideSet';
 
 const GAP = 28;
 /** With letters larger than this a slide is as tall as its words, however many. */
@@ -92,16 +95,28 @@ interface Measured {
   height: number;
 }
 
+/** What the pencil takes beside a title, with the room before it: it stands a little past the words' own edge. */
+const PENCIL = 44;
+
+/** How wide the longest word of a title is, in sizes of its letters. */
+function useLongest(title: string): number {
+  const look = useLook();
+  const came = useLettersCame();
+  const size = 100;
+  return Math.max(...held(look, title).split(' ').map((word) => wideIn(word, { ...look.letters('lead', { weight: '600', script: scriptOf(word, look) }), fontSize: size, letterSpacing: look.locale === 'ar' ? 0 : size * CLOSER }, came))) / size;
+}
+
 /** Whether the words fit, in which letters, and how tall each of them is. */
-function useFit(slide: Slide, width: number) {
+function useFit(slide: Slide, width: number, beside: number) {
   const { locale, scale } = useLook();
+  const word = useLongest(slide.title);
   const said = saidOn(slide);
   /** What was on the slide, this wide, when it had to be set smaller. */
   const [over, setOver] = useState<{ width: number; said: number } | null>(null);
   const [title, setTitle] = useState<Measured>({ of: 0, height: 0 });
   const [lines, setLines] = useState<Measured>({ of: 0, height: 0 });
   const step: Step = over?.width === width && said >= over.said ? 1 : 0;
-  const set = slideSet(width, scale, step, locale);
+  const set = slideSet(width, scale, step, locale, { word, beside });
   const measured = title.of === set.title.fontSize && (!slide.points.length || lines.of === set.line.fontSize);
   const tall = title.height + (slide.points.length ? set.gap + lines.height : 0);
   const fits = !measured || tall * set.own <= set.room + 1;
@@ -124,7 +139,7 @@ function OneSlide({ slide, number, width, from, project, inPlace, onOpen, marked
   const turn = useTurns(box, whole, setWhole);
   /** How far down each point ends. */
   const [ends, setEnds] = useState<readonly number[]>([]);
-  const { set, title: titled, setTitle, setLines, full } = useFit(slide, width);
+  const { set, title: titled, setTitle, setLines, full } = useFit(slide, width, onOpen ? PENCIL : 0);
   const w = kickoffPageWords(locale).outline;
   const at = String(number);
   const { id, title, points } = slide;

@@ -1,10 +1,11 @@
-import { useContext, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
-import { movement } from '@almodeer/tokens';
+import { BAR_GROWS, movement } from '@almodeer/tokens';
 import { web } from '../../ui/web';
 import { useGround } from '../Ground';
 import { useLook } from '../look';
+import { useGrowth, type Said } from '../useGrowth';
 import { Glass, GlassRow, Veil } from './Glass';
 import { PageInFrameContext } from './room';
 
@@ -14,6 +15,19 @@ export const TOP_BAR = 64;
 export const VEIL = 24;
 /** Each piece is as round as it is tall while it holds two lines or fewer. */
 export const PIECE = 52;
+/** Between the two pieces. */
+const APART = 8;
+
+/** How wide the piece for what is open may be, beside the other. Null until the bar has been drawn. */
+const HeadRoom = createContext<number | null>(null);
+
+/** How much the words of a head grow with the reader's text size. `air` is what stands at both sides of them together. */
+export function useHeadGrowth(said: readonly Said[], air: number): number {
+  const { scale } = useLook();
+  const room = useContext(HeadRoom);
+  const grows = useGrowth((room ?? 0) - air, said);
+  return room === null ? Math.min(scale, BAR_GROWS) : grows;
+}
 
 /**
  * The bar at the head of a phone: the way back, and two pieces of glass, one for what is open and one for what can be done.
@@ -26,6 +40,9 @@ export function TopBar({ back, head, end, height, onHeight, small = false, withi
   // It goes with the finger; with less motion asked for, it fades where it is.
   const gone = useAnimatedStyle(() => (still ? {} : { transform: [{ translateY: -(away?.get() ?? 0) }] }));
   const faded = still && small;
+  const [row, setRow] = useState<number | null>(null);
+  const [beside, setBeside] = useState<number | null>(null);
+  const room = row === null || (end && beside === null) ? null : row - (end ? beside! + APART : 0);
   return (
     <Animated.View
       role={within ? undefined : 'banner'}
@@ -36,12 +53,12 @@ export function TopBar({ back, head, end, height, onHeight, small = false, withi
       <Veil ground={ground} height={height} />
       <View pointerEvents="box-none" style={{ flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: TOP_BAR, paddingVertical: 6, paddingHorizontal: 12 }}>
         {back}
-        <GlassRow apart={8} pointerEvents="box-none" style={{ flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'space-between' }}>
+        <GlassRow apart={APART} pointerEvents="box-none" onLayout={(e) => setRow(e.nativeEvent.layout.width)} style={{ flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'space-between' }}>
           <Glass kind="top" radius={PIECE / 2} style={{ flexShrink: 1, minWidth: 0, minHeight: PIECE }} inner={{ justifyContent: 'center' }}>
-            {head}
+            <HeadRoom.Provider value={room}>{head}</HeadRoom.Provider>
           </Glass>
           {end ? (
-            <Glass kind="top" radius={PIECE / 2} style={{ height: PIECE }} inner={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4 }}>
+            <Glass kind="top" radius={PIECE / 2} onLayout={(e) => setBeside(e.nativeEvent.layout.width)} style={{ height: PIECE }} inner={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4 }}>
               {end}
             </Glass>
           ) : null}

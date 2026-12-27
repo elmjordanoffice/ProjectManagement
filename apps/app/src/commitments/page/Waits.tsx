@@ -2,7 +2,7 @@ import { firstName, interpolate, type CommitmentPageWords } from '@almodeer/i18n
 import { useMemo } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Face, WaitsRuns, WaitsWeb, type WebPiece } from '../../drawings';
-import { Act, Target, useLook, useTell, Words } from '../../kit';
+import { Act, Target, useLook, usePage, useTell, Words } from '../../kit';
 import { heardAs } from '../../kit/Heard';
 import { pressedIn } from '../../kit/parts/Buttons';
 import { AskForDate, type Asks, type SayFor } from './asks';
@@ -83,10 +83,15 @@ export function Cause({ w, pieces, who, asks, sayFor, onSay, onOpen }: Pick<Wait
   );
 }
 
+/** Three columns and the lines between them take this much, in points of ordinary text: with less, "information" has no room at a side. */
+const THREE = 440;
+
 /** One person's promises with what each waits for and what waits for it. */
 export function Waits({ w, pieces, who, all, onAll, onWho, onPerson, onOpen, cause }: WaitsProps & { /** On a phone it stands under the name. */ cause: React.ReactNode }) {
-  const { layout } = useLook();
+  const { layout, scale } = useLook();
   const phone = layout === 'phone';
+  // In large letters a tablet has no more room than a phone, and its promises stand one under the other as well.
+  const down = phone || usePage().width / scale < THREE;
   const person = pieces.people.get(who);
   const { now, later } = useMemo(() => pieces.promises(who), [pieces, who]);
   const shown = all ? [...now, ...later] : now;
@@ -99,7 +104,7 @@ export function Waits({ w, pieces, who, all, onAll, onWho, onPerson, onOpen, cau
   if (!person) return null;
   const first = w.first(person.name);
   const head = (
-    <Target to={{ onPress: () => onPerson(who) }} style={{ flexDirection: 'row', alignItems: 'center', gap: 16, alignSelf: 'flex-start', maxWidth: '100%', ...(phone ? { paddingTop: 18, paddingBottom: 4 } : null) }}>
+    <Target to={{ onPress: () => onPerson(who) }} style={{ flexDirection: 'row', alignItems: 'center', gap: 16, alignSelf: 'flex-start', maxWidth: '100%', ...(down ? { paddingTop: 18, paddingBottom: 4 } : null) }}>
       <Face initials={person.initials} side={person.side} size={phone ? 'medium' : 'large'} />
       <View style={{ flexShrink: 1 }}>
         <Words as="name" heading={2} record>
@@ -125,11 +130,11 @@ export function Waits({ w, pieces, who, all, onAll, onWho, onPerson, onOpen, cau
       {interpolate(w.nothingOpen, { name: first })}
     </Words>
   );
-  if (phone)
+  if (down)
     return (
       <>
         {head}
-        {cause}
+        {phone ? cause : null}
         {none || <WaitsRuns promises={promises} pieces={sides} words={{ afterOf: (name) => interpolate(w.afterAlone, { name: w.name(name) }), neededFirst: w.neededFirst, waitsForThis: w.waitsForThis }} />}
         {rest}
         <Basis w={w} />
