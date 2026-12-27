@@ -1,6 +1,7 @@
 import { LessonPage } from '@/knowledge/page/LessonPage';
 import { knowledge, lessons, offers, type Lesson, type Offer } from '../answers/knowledge';
 import { as } from '../answers/reports';
+import { Pressed } from '../pressed';
 import { Refused, served, type Answers } from '../served';
 
 const by = (tag: string) => lessons.lessons.find((l) => l.tags.includes(tag))!;
@@ -8,14 +9,34 @@ const page = (lesson: Lesson, over: Answers = {}, readsInProject = false) => ser
 const RISK = { entryId: 'r1', kind: 'risk', label: 'R-3', title: 'The production environment is late because hosting is not approved', owner: { personId: 'p1', name: 'Hana Aziz' }, dueOn: '2027-03-15', version: 1 } as const;
 const DEPENDENCY = { entryId: 'd1', kind: 'dependency', label: 'D-1', title: 'The client’s written approval of the hosting company.', owner: null, dueOn: '2027-03-15', version: 1 } as const;
 const given = (over: Partial<Offer> = {}): Answers => ({ 'lessons.offers': { canManage: true, offers: offers.offers.map((o) => (o.tags.includes('hosting') ? { ...o, touches: [RISK, DEPENDENCY], ...over } : o)) } });
+/** A server that makes the risk it is asked for, and says of the lesson that it became one. */
+const makes = (): Answers => {
+  let made: string | null = null;
+  return {
+    'lessons.offers': () => ({ canManage: true, offers: offers.offers.map((o) => (made && o.tags.includes('hosting') ? { ...o, answer: 'made_risk', riskId: 'r1' } : o)) }),
+    'lessons.makeRisk': ({ title }: { title: string }) => {
+      made = title;
+      document.documentElement.dataset.made = title;
+      return { riskId: 'r1' };
+    },
+  };
+};
 const [hosting, training] = [by('hosting'), by('training')];
+
+const Apart = page(hosting, makes());
 
 export default {
   /** It cost, and the open project has a dependency about it that nobody owns. */
   cost: page(hosting, given()),
   owned: page(hosting, given({ touches: [RISK, { ...DEPENDENCY, owner: { personId: 'p2', name: 'Layla Haddad' } }] })),
   /** Nothing in the open project is about it yet. */
-  apart: page(hosting),
+  apart: Apart,
+  /** What may happen here is asked for, with what the lesson advises under it. */
+  asRisk: () => (
+    <Pressed each={[['Make it a risk', 'تحويله إلى خطر']]}>
+      <Apart />
+    </Pressed>
+  ),
   useful: page(hosting, given({ answer: 'useful' })),
   madeRisk: page(hosting, given({ answer: 'made_risk', riskId: 'r1' })),
   saving: page(training),

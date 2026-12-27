@@ -5,6 +5,7 @@ import type { TodayDigest, TodayProject } from '@almodeer/domain';
 import type { TileSize } from '@almodeer/tokens';
 import { Act, Acts, Answers, Done, Loading, NotLoaded, NotSaved, Panel, Tile, useLanding, useLook, Words } from '../../kit';
 import { useRefreshKnowledge } from '../../knowledge/data';
+import { RiskPanel } from '../../knowledge/page/RiskPanel';
 import { useTRPC, useTRPCClient } from '../../lib/trpc';
 import { useDid } from '../../state/history';
 import type { RowAt } from './across';
@@ -14,7 +15,10 @@ interface Offered {
   project: Pick<TodayProject, 'id' | 'name'>;
   lessonId: string;
   title: string;
+  nextTime: string | null;
   from: string;
+  /** It is something that worked, so it isn't offered as a risk. */
+  saved: boolean;
 }
 type Said = 'useful' | 'risk' | 'not_relevant';
 type Told = Record<string, { said: Said; riskId: string | null; undo?: () => void }>;
@@ -25,7 +29,7 @@ const idOf = (of: Offered) => `${of.project.id} ${of.lessonId}`;
 export function LessonTile({ digests, at, size }: { digests: readonly TodayDigest[]; at: RowAt; size: TileSize }) {
   const { layout } = useLook();
   const { all } = at;
-  const offers = digests.flatMap(({ project, offers: of }) => (of?.lesson ? [{ project, lessonId: of.lesson.lessonId, title: of.lesson.title, from: of.lesson.projectName, score: of.lesson.score, more: of.moreLessons }] : [])).sort((a, b) => b.score - a.score);
+  const offers = digests.flatMap(({ project, offers: of }) => (of?.lesson ? [{ project, lessonId: of.lesson.lessonId, title: of.lesson.title, nextTime: of.lesson.nextTime, saved: of.lesson.saved, from: of.lesson.projectName, score: of.lesson.score, more: of.moreLessons }] : [])).sort((a, b) => b.score - a.score);
   const [told, setTold] = useState<Told>({});
   // The one that was shown first keeps its place, answered or not.
   const [first, setFirst] = useState<Offered | null>(null);
@@ -57,7 +61,7 @@ function EveryLesson({ of, told, onTold, at }: { of: readonly Offered['project']
   const lost = reads.find((read) => read.isError && !read.data);
   if (lost) return <NotLoaded error={lost.error} onRetry={() => void lost.refetch()} />;
   if (reads.some((read) => !read.data)) return <Loading blocks={[{ kind: 'rows', count: 3 }]} />;
-  const lessons = projects.flatMap((project, i) => reads[i]!.data!.offers.map((o) => ({ answered: o.answer !== null, project, lessonId: o.lessonId, title: o.title, from: o.projectName }))).filter((one) => !one.answered || told[idOf(one)]);
+  const lessons = projects.flatMap((project, i) => reads[i]!.data!.offers.map((o) => ({ answered: o.answer !== null, project, lessonId: o.lessonId, title: o.title, nextTime: o.nextTime, saved: o.saved, from: o.projectName }))).filter((one) => !one.answered || told[idOf(one)]);
   return (
     <View role="list">
       {lessons.map((one, i) => (
@@ -76,13 +80,13 @@ function Lesson({ of, told, onTold, at: { all }, folded = false }: { of: Offered
   const did = useDid();
   const opens = useOpens()(of.project.id);
   const [asked, setAsked] = useState(!folded);
+  const [words, setWords] = useState(false);
   const at = { projectId: of.project.id, lessonId: of.lessonId };
   const key = `lesson ${idOf(of)}`;
   const land = useLanding();
   const answer = useMutation({
     mutationKey: [['lessons', 'answer']],
-    mutationFn: async (said: Said): Promise<Told[string]> => {
-      if (said === 'risk') return { said, riskId: (await client.lessons.makeRisk.mutate(at)).riskId };
+    mutationFn: async (said: Exclude<Said, 'risk'>): Promise<Told[string]> => {
       const send = async () => {
         await client.lessons.answer.mutate({ ...at, answer: said });
       };
@@ -130,7 +134,7 @@ function Lesson({ of, told, onTold, at: { all }, folded = false }: { of: Offered
             ) : null}
           </Acts>
         ) : asked ? (
-          <Answers label={all.lesson.label} answers={(['useful', 'risk', 'not_relevant'] as const).map((id) => ({ id, words: all.lesson.answers[id] }))} chosen={answer.isPending ? answer.variables : null} onAnswer={(said) => (answer.isPending ? undefined : answer.mutate(said))} />
+          <Answers label={all.lesson.label} answers={(['useful', 'risk', 'not_relevant'] as const).filter((id) => id !== 'risk' || !of.saved).map((id) => ({ id, words: all.lesson.answers[id] }))} chosen={answer.isPending ? answer.variables : null} onAnswer={(said) => (answer.isPending ? undefined : said === 'risk' ? setWords(true) : answer.mutate(said))} />
         ) : (
           <Act small onPress={() => setAsked(true)}>
             {all.lesson.fits}
@@ -138,6 +142,18 @@ function Lesson({ of, told, onTold, at: { all }, folded = false }: { of: Offered
         )}
       </View>
       {answer.error ? <NotSaved error={answer.error} /> : null}
+      {words ? (
+        <RiskPanel
+          of={{ lessonId: of.lessonId, title: of.title, nextTime: of.nextTime, projectName: of.from }}
+          projectId={of.project.id}
+          onClose={() => setWords(false)}
+          onMade={(riskId) => {
+            setWords(false);
+            onTold({ said: 'risk', riskId });
+            land(key);
+          }}
+        />
+      ) : null}
     </View>
   );
 }

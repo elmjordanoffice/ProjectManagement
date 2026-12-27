@@ -17,8 +17,8 @@ const long = 'The lead of the second building left, and the hospital’s legal t
 const every = check.lines.map((l) => line(l.check, 'in_place'));
 const replaced = (...of: Line[]) => every.map((l) => of.find((x) => x.check === l.check) ?? l);
 const summary = (lines: Line[]) => {
-  const [gaps, total] = [lines.filter((l) => l.state === 'gap').length, lines.filter((l) => l.state !== 'nothing').length];
-  return { lines, summary: { met: total - gaps, total, gaps } };
+  const [gaps, total, met] = [lines.filter((l) => l.state === 'gap').length, lines.filter((l) => l.state !== 'nothing').length, lines.filter((l) => l.state === 'in_place').length];
+  return { lines, summary: { met, total, gaps } };
 };
 const several = summary(
   replaced(
@@ -56,6 +56,8 @@ export default {
   slow: page(several, { 'archive.dismissCheck': onceAsked(() => ({})) }),
   signed: page(summary(six.lines.map((l) => (l.check === 'acceptance_missing' ? line(l.check, 'in_place') : l)))),
   kept: page({ ...kept, packLinks: [] }),
+  /** Nothing holds it back, and one signed copy is still to come. */
+  toCome: page({ ...summary(replaced(line('signed_copy_missing', 'answered', [['outgoing', 'o1', 'CR-2']], 'Qamar is posting the signed copy; it is filed on arrival.'))), packLinks: [] }),
   /** What ends with it is said before it is archived: the guests' access, the invitations nobody has answered, and the taking away of what was said in the conversation. */
   archiving: page({ ...kept, packLinks: [], invitations: 2, talked: true }, {}, [/^Archive the project$|^أرشفة المشروع$/]),
   /** The co-manager looks through it, and the project manager archives it. */

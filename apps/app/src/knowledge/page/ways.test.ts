@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LibraryItem, OrgLesson } from '../data';
-import { EMPTY, fieldsOf, found, lacks, lengthOf, linesOf, narrowed, near, newest, stepOf, tagsOf, thingsOf, waysToNarrow, WHOLE, worstFirst, type Touch } from './ways';
+import { EMPTY, fieldsOf, found, lacks, lengthOf, linesOf, narrowed, near, newest, sameTitle, stepOf, tagsOf, thingsOf, waysToNarrow, WHOLE, worstFirst, type Touch } from './ways';
 
 const touch = (of: Partial<Touch>): Touch => ({ entryId: 'e', kind: 'risk', label: 'R-1', title: 'A risk', owner: null, dueOn: null, version: 1, ...of });
 const HANA = { personId: 'h', name: 'Hana Aziz' };
@@ -13,6 +13,15 @@ const lesson = (of: Partial<OrgLesson>): OrgLesson => ({
 const item = (of: Partial<LibraryItem>): LibraryItem => ({
   id: '9', kind: 'guide', title: 'Getting a hosting environment approved', body: 'Send the form.', answer: 'Send the form.', fields: {}, tags: ['hosting', 'approvals'], keeper: { id: 'h', name: 'Hana Aziz' }, keeperLeft: false,
   reviewOn: null, lastCheckedOn: null, status: 'published', due: false, asked: null, canEdit: false, version: 1, ...of,
+});
+
+describe('a risk made of a lesson', () => {
+  it('isn’t called what happened in the other project, however that is written again', () => {
+    const lesson = 'Hosting approval took seven weeks, not ten working days.';
+    expect(sameTitle(' hosting approval took seven weeks,  not ten working days', lesson)).toBe(true);
+    expect(sameTitle('استغرقت الموافقة سبعة أسابيع', 'استغرقت الموافقه سبعه اسابيع.')).toBe(true);
+    expect(sameTitle(`It could happen here too: ${lesson}`, lesson)).toBe(false);
+  });
 });
 
 describe('what a lesson that fits asks for', () => {

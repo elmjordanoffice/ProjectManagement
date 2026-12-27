@@ -20,6 +20,8 @@ export const knowledgePageEn = {
   },
   give: { risk: 'Give the risk an owner', dependency: 'Give the dependency an owner' },
   makeRisk: 'Make it a risk',
+  /** What the risk is called until the manager words it: it holds for whatever a lesson says. */
+  risk: { starts: 'It could happen here too: {title}', needs: 'Say what could happen on this project' },
   useful: 'Useful',
   notHere: 'Not for this project',
   did: { risk: '{name} owns the risk', dependency: '{name} owns the dependency', made: 'A draft of the risk waits in Risks and issues', useful: 'Useful here', notHere: 'Not for this project' },

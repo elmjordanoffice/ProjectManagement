@@ -1,7 +1,7 @@
 import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { dayWords, headlines, interpolate, knowledgePageWords, lessonPageWords, pluralise, riskPageWords, type HeadlineSaid } from '@almodeer/i18n';
 import { confirmRegisters, DEMO, startRegisters, tile, trpc, USERS, whole } from './helpers';
-import { ensureKnowledge, GUIDE, L1, L2, orgLessonIds } from './knowledge-fixture';
+import { ensureKnowledge, GUIDE, L1, L1_RISK, L2, orgLessonIds } from './knowledge-fixture';
 import { anyCount, DAY, like, localeOf, todayReady, toTop, within, wordsOf } from './shot-page';
 
 /**
@@ -76,7 +76,7 @@ async function answered(request: APIRequestContext): Promise<void> {
   const now = await trpc<Offers>(request, 'lessons.offers', { projectId: DEMO.project }, 'query');
   const l1 = now.offers.find((o) => o.title === L1);
   const l2 = now.offers.find((o) => o.title === L2);
-  if (l1 && !l1.answer) await trpc(request, 'lessons.makeRisk', { projectId: DEMO.project, lessonId: l1.lessonId }, 'mutation');
+  if (l1 && !l1.answer) await trpc(request, 'lessons.makeRisk', { projectId: DEMO.project, lessonId: l1.lessonId, title: L1_RISK }, 'mutation');
   if (l2 && !l2.answer) await trpc(request, 'lessons.answer', { projectId: DEMO.project, lessonId: l2.lessonId, answer: 'not_relevant' }, 'mutation');
 }
 
@@ -334,7 +334,7 @@ export function answeredOfferShots(): KnowledgeShot[] {
       project: async () => DEMO.project,
       ready: async (p, ar) => {
         const { record } = riskPageWords(localeOf(ar), DAY);
-        await expect(main(p).getByRole('heading', { name: L1 }).first()).toBeVisible();
+        await expect(main(p).getByRole('heading', { name: L1_RISK }).first()).toBeVisible();
         await expect(main(p).getByText(like(record.lesson))).toBeVisible();
         await expect(main(p).getByRole('link', { name: L1, exact: true })).toBeVisible();
       },

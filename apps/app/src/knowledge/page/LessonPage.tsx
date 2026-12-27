@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { headlines, interpolate, isolateName, joinList, knowledgePageWords, opening, recordedLine, slipDay, type HeadlineSum } from '@almodeer/i18n';
-import { Act, Acts, BackTo, Band, Brief, Col, Cols, Facts, Heading, LargeThing, Loading, Menu, NotLoaded, NotSaved, NotShared, Row, Rows, Tool, useCopy, useInFrame, useLook, Words, type MenuProps } from '../../kit';
+import { Act, Acts, BackTo, Band, Brief, Col, Cols, Facts, Heading, LargeThing, Loading, Menu, NotLoaded, NotShared, Row, Rows, Tool, useCopy, useInFrame, useLanding, useLook, useTell, Words, type MenuProps } from '../../kit';
 import { errorCode } from '../../lib/trpc';
 import { useShut } from '../../state/goOn';
 import { useSession } from '../../state/session';
@@ -17,11 +17,11 @@ import { lostOf } from '../../ui/untilHere';
 import { useLibrary, useOffers, useOrgLesson, useOrgLessons, useReadsKnowledge, type Offer, type OrgLesson } from '../data';
 import { KNOWLEDGE_HOME } from '../place';
 import { whyLines } from '../words';
-import { Answers, ThisTime, whyFits } from './Offered';
+import { Answers, answeredPlace, ThisTime, whyFits } from './Offered';
 import { ItemPanel } from './ItemPanel';
 import { OwnerPanel } from './OwnerPanel';
+import { RiskPanel } from './RiskPanel';
 import { ThingRow } from './Things';
-import { useAnswer } from './useOfferSteps';
 import { near, stepOf, tagsOf, thingsOf, type Touch } from './ways';
 
 /** How much else is shown about the same thing before the rest is asked for. */
@@ -60,14 +60,15 @@ export function LessonPage() {
 function Read({ lesson: l, readsInProject, offer }: { lesson: OrgLesson; readsInProject: boolean; offer: Offer | null }) {
   const { c, locale, m, layout } = useLook();
   const w = knowledgePageWords(locale);
-  const { setProject } = useSession();
+  const { project: here, setProject } = useSession();
   const phone = layout === 'phone';
   const { copy, byHand } = useCopy(true);
   const library = useLibrary();
   const org = useOrgLessons();
-  const [open, setOpen] = useState<{ is: 'owner'; of: Touch } | { is: 'item'; id: string } | null>(null);
+  const [open, setOpen] = useState<{ is: 'owner'; of: Touch } | { is: 'item'; id: string } | { is: 'risk' } | null>(null);
   const shut = useShut(open, setOpen);
-  const again = useAnswer(l.id);
+  const land = useLanding();
+  const say = useTell();
   const today = library.data?.today ?? l.recordedOn;
   const at = { locale, today };
   const project = isolateName(locale, l.projectName);
@@ -81,7 +82,7 @@ function Read({ lesson: l, readsInProject, offer }: { lesson: OrgLesson; readsIn
   const more: MenuProps['groups'] = [
     [
       // Where the page already offers it, or it worked, or it has its answer, there is no risk to make of it.
-      ...(offer && !offer.answer && cost?.kind !== 'saving' && stepOf(offer.touches, cost).is !== 'risk' ? [{ words: w.more.risk, onPress: () => again.mutate('made_risk') }] : []),
+      ...(offer && !offer.answer && cost?.kind !== 'saving' && stepOf(offer.touches, cost).is !== 'risk' ? [{ words: w.more.risk, onPress: () => setOpen({ is: 'risk' }) }] : []),
       { words: w.more.copy, onPress: () => void copy(globalThis.location?.href ?? '', w.lesson.copied) },
     ],
     l.tags.map((tag) => ({ words: interpolate(w.more.about, { tag }), href: `${KNOWLEDGE_HOME}?tag=${encodeURIComponent(tag)}` })),
@@ -102,12 +103,7 @@ function Read({ lesson: l, readsInProject, offer }: { lesson: OrgLesson; readsIn
       end={<Menu label={w.more.label} button={({ opens, onPress }) => <Tool icon={DotsThreeIcon} label={w.more.label} opens={opens} onPress={onPress} />} groups={more} />}
       top={
         <>
-          {byHand || again.error ? (
-            <View style={{ marginBottom: 20, maxWidth: 560, gap: 12 }}>
-              {byHand}
-              {again.error ? <NotSaved error={again.error} /> : null}
-            </View>
-          ) : null}
+          {byHand ? <View style={{ marginBottom: 20, maxWidth: 560 }}>{byHand}</View> : null}
           <LargeThing says={says} />
           {cost?.how ? (
             <Words tone="mute" record="whole" style={{ marginTop: 8, maxWidth: 640 }}>
@@ -126,7 +122,7 @@ function Read({ lesson: l, readsInProject, offer }: { lesson: OrgLesson; readsIn
                     {whyFits(at, offer)}
                   </Words>
                 )}
-                <Answers offer={offer} cost={cost} leads onOwner={(of) => setOpen({ is: 'owner', of })} />
+                <Answers offer={offer} cost={cost} leads onOwner={(of) => setOpen({ is: 'owner', of })} onRisk={() => setOpen({ is: 'risk' })} />
               </View>
             ) : null}
             {phone ? (
@@ -204,6 +200,17 @@ function Read({ lesson: l, readsInProject, offer }: { lesson: OrgLesson; readsIn
       ) : null}
       {lost ? <Band>{lost}</Band> : null}
       {open?.is === 'owner' ? <OwnerPanel key={open.of.entryId} of={open.of} today={today} onClose={shut} /> : null}
+      {open?.is === 'risk' && here ? (
+        <RiskPanel
+          of={{ lessonId: l.id, title: l.title, nextTime: l.nextTime, projectName: l.projectName }}
+          projectId={here.id}
+          onClose={shut}
+          onMade={() => {
+            if (shut()) land(answeredPlace(l.id));
+            say(w.did.made);
+          }}
+        />
+      ) : null}
       {open?.is === 'item' ? <ItemPanel key={open.id} id={open.id} today={today} tags={tagsOf(things, 40)} onTag={shut} onClose={shut} /> : null}
     </Brief>
   );

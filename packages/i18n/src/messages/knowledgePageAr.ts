@@ -20,6 +20,7 @@ export const knowledgePageAr: typeof knowledgePageEn = {
   },
   give: { risk: 'تعيين مسؤول عن الخطر', dependency: 'تعيين مسؤول عن الاعتمادية' },
   makeRisk: 'تحويله إلى خطر',
+  risk: { starts: 'قد يتكرر هنا: {title}', needs: 'اكتب ما قد يحدث في هذا المشروع' },
   useful: 'مفيد',
   notHere: 'لا يناسب هذا المشروع',
   did: { risk: 'المسؤول عن الخطر: {name}', dependency: 'المسؤول عن الاعتمادية: {name}', made: 'مسودة الخطر في المخاطر والمشكلات', useful: 'مفيد هنا', notHere: 'لا يناسب هذا المشروع' },

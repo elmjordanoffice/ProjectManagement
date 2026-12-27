@@ -2663,6 +2663,61 @@ const checks: Check[] = [
     }),
   ),
   {
+    name: 'archive: one signed copy still to come isn’t counted as kept, and stands over what is in place with the way to add it',
+    story: 'p4-archive/toCome',
+    width: 390,
+    run: async (page, lang) => {
+      const title = asWritten(await page.getByRole('heading', { level: 1 }).innerText()).replace(/\s+/g, ' ');
+      if (title !== pick(lang, 'Ready to archive, one signed copy still to come', 'المشروع جاهز للأرشفة، وبقيت نسخة موقَّعة واحدة')) return `the page says "${title}"`;
+      if (!(await page.getByText(pick(lang, '9 of 10 checks are in place', 'اكتمل 9 من 10 فحوص')).count())) return 'it isn’t 9 of 10';
+      const rows = page.getByRole('list', { name: pick(lang, 'Left open, with a reason', 'بقي مفتوحًا لسبب'), exact: true }).getByRole('listitem');
+      if ((await rows.count()) !== 1 || !(await rows.getByRole('button', { name: pick(lang, 'Add the signed copy', 'إضافة النسخة الموقَّعة') }).count())) return `${await rows.count()} stand over what is in place`;
+      const kept = await page.getByRole('list', { name: pick(lang, 'In place', 'مكتمل'), exact: true }).getByRole('listitem').count();
+      return kept === 9 ? null : `${kept} are in place`;
+    },
+  },
+  {
+    name: 'file: a scan opens on a phone where its writing begins, in an Arabic page too',
+    story: 'p4-file/scan',
+    width: 390,
+    run: async (page) => {
+      const picture = page.getByRole('main').getByRole('img').first();
+      await picture.waitFor();
+      // Its writing begins at 53 of 720 across, and it is made wider until that writing fills the phone.
+      await page.waitForFunction((el) => el!.getBoundingClientRect().width > 400, await picture.elementHandle(), { timeout: 4000 });
+      const { x, width } = (await picture.boundingBox())!;
+      const begins = x + (53 / 720) * width;
+      return begins > 8 && begins < 60 ? null : `its writing begins at ${Math.round(begins)}`;
+    },
+  },
+  {
+    name: 'lesson: made a risk in the words of whoever makes it, never in the lesson’s own, and the page keeps the keyboard at its answer',
+    story: 'p4-lesson/apart',
+    width: 1440,
+    run: async (page, lang) => {
+      const lesson = 'Hosting approval took seven weeks, not ten working days.';
+      const main = page.getByRole('main');
+      await main.getByRole('button', { name: pick(lang, 'Make it a risk', 'تحويله إلى خطر'), exact: true }).click();
+      const panel = page.getByRole('dialog');
+      const title = panel.getByRole('textbox').first();
+      const starts = await title.inputValue();
+      if (starts !== pick(lang, `It could happen here too: ${lesson}`, `قد يتكرر هنا: ${lesson}`)) return `it starts as "${starts}"`;
+      if (!(await panel.getByRole('textbox').nth(1).inputValue()).startsWith('Send the hosting form')) return 'the lesson’s advice isn’t what is done about it';
+      const add = panel.getByRole('button', { name: pick(lang, 'Add the risk', 'إضافة الخطر'), exact: true });
+      await title.fill(lesson.toUpperCase().slice(0, -1));
+      await add.click();
+      const made = () => page.evaluate(() => document.documentElement.dataset.made ?? '');
+      if (await made()) return `it was made a risk called "${await made()}"`;
+      await title.fill('Hosting approval may take weeks longer than clause 4.1 gives');
+      await add.click();
+      await panel.waitFor({ state: 'detached', timeout: 3000 });
+      if ((await made()) !== 'Hosting approval may take weeks longer than clause 4.1 gives') return `it was made a risk called "${await made()}"`;
+      await page.waitForFunction(() => document.activeElement !== document.body, null, { timeout: 3000 });
+      const says = asWritten(await main.innerText());
+      return says.includes(pick(lang, 'A draft of the risk waits in Risks and issues', 'مسودة الخطر في المخاطر والمشكلات')) ? null : 'the page doesn’t say what became of it';
+    },
+  },
+  {
     name: 'file: who may see it isn’t written over unseen when a colleague changed it while the panel was open, and what stands can be taken',
     story: 'p4-file/readersMeanwhile',
     width: 1440,

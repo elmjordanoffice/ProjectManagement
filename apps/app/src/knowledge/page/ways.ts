@@ -22,6 +22,12 @@ export function stepOf(touches: readonly Touch[], cost: Cost): Step {
   return !touches.length && cost?.kind !== 'saving' ? { is: 'risk' } : { is: 'useful' };
 }
 
+/** Whether a title is only the lesson's own said again: that is what happened in another project, and no risk of this one. */
+export const sameTitle = (a: string, b: string): boolean => {
+  const bare = (words: string) => fold(words).replace(/[.\s]+$/, '');
+  return bare(a) === bare(b);
+};
+
 const weight = (cost: Cost) => (cost ? (cost.kind === 'cost' ? 2 : 1) : 0);
 
 /** What cost the most first, then what saved the most, then those that kept no amount, which stay as they came. */

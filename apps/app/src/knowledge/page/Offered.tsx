@@ -82,23 +82,28 @@ export function ThisTime({ large = false, children }: { large?: boolean; childre
   );
 }
 
+/** Where the page goes once a lesson has its answer. */
+export const answeredPlace = (lessonId: string) => `answered:${lessonId}`;
+
 export interface AnswersOf {
   offer: Pick<Offer, 'lessonId' | 'answer' | 'riskId' | 'touches'>;
   cost: CostOrSaving | null;
   /** It holds the page's one orange action. */
   leads: boolean;
   onOwner: (of: Touch) => void;
+  /** Opens what words it as a risk of the open project. */
+  onRisk: () => void;
   /** It has its answer, and stays where it is until the page is left. */
   onAnswered?: () => void;
 }
 
 /** What a manager makes of it: the one thing it asks for here, and whether it is useful. An answer that was given is said in their place. */
-export function Answers({ offer, cost, leads, onOwner, onAnswered }: AnswersOf) {
+export function Answers({ offer, cost, leads, onOwner, onRisk, onAnswered }: AnswersOf) {
   const { layout, locale } = useLook();
   const w = knowledgePageWords(locale);
   const phone = layout === 'phone';
   const land = useLanding();
-  const place = `answered:${offer.lessonId}`;
+  const place = answeredPlace(offer.lessonId);
   const give = useAnswer(offer.lessonId, () => {
     onAnswered?.();
     land(place);
@@ -116,8 +121,8 @@ export function Answers({ offer, cost, leads, onOwner, onAnswered }: AnswersOf) 
     );
   const step = stepOf(offer.touches, cost);
   const busy = (answer: string) => give.isPending && give.variables === answer;
-  const press = (answer: 'useful' | 'not_relevant' | 'made_risk') => () => !give.isPending && give.mutate(answer);
-  const first = step.is === 'owner' ? { words: w.give[step.of.kind], onPress: () => onOwner(step.of), waiting: false } : step.is === 'risk' ? { words: w.makeRisk, onPress: press('made_risk'), waiting: busy('made_risk') } : { words: w.useful, onPress: press('useful'), waiting: busy('useful') };
+  const press = (answer: 'useful' | 'not_relevant') => () => !give.isPending && give.mutate(answer);
+  const first = step.is === 'owner' ? { words: w.give[step.of.kind], onPress: () => onOwner(step.of), waiting: false } : step.is === 'risk' ? { words: w.makeRisk, onPress: onRisk, waiting: false } : { words: w.useful, onPress: press('useful'), waiting: busy('useful') };
   const useful = (
     <Act key="useful" small waiting={busy('useful')} onPress={press('useful')}>
       {w.useful}
@@ -145,7 +150,7 @@ export function Answers({ offer, cost, leads, onOwner, onAnswered }: AnswersOf) 
         )}
         {(leads && step.is !== 'useful') || (!leads && step.is === 'owner') ? useful : null}
         {!leads && step.is === 'risk' ? (
-          <Act small waiting={first.waiting} onPress={first.onPress}>
+          <Act small onPress={first.onPress}>
             {first.words}
           </Act>
         ) : null}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { archiveCheckLine, archivePageWords, messages } from '@almodeer/i18n';
-import { namedLine, sorted, waysOf, type CheckLine } from './ways';
+import { leftWith, namedLine, sorted, waysOf, type CheckLine } from './ways';
 
 const line = (check: CheckLine['check'], items: [kind: string, id: string, label: string][], state: CheckLine['state'] = 'gap') => ({ check, state, answer: null, items: items.map(([kind, id, label]) => ({ kind, id, label })) }) as CheckLine;
 const ways = (l: CheckLine) => waysOf({ locale: 'en', m: messages('en'), hrefOf: (id) => `/held/${id}` }, l);
@@ -46,8 +46,13 @@ describe('where a check of the archive is settled', () => {
 
 describe('the order of the checks', () => {
   it('has what is open first, and what there was nothing of at the end', () => {
-    const { open, settled } = sorted([line('plan_not_approved', [], 'nothing'), line('contract_missing', [], 'in_place'), line('items_open', [], 'gap'), line('outgoing_unsent', [], 'answered')]);
-    expect(open.map((l) => l.check)).toEqual(['items_open']);
-    expect(settled.map((l) => l.state)).toEqual(['answered', 'in_place', 'nothing']);
+    const by = sorted([line('plan_not_approved', [], 'nothing'), line('contract_missing', [], 'in_place'), line('items_open', [], 'gap'), line('outgoing_unsent', [], 'answered')]);
+    expect(Object.fromEntries(Object.entries(by).map(([state, lines]) => [state, lines.map((l) => l.check)]))).toEqual({ open: ['items_open'], answered: ['outgoing_unsent'], inPlace: ['contract_missing'], none: ['plan_not_approved'] });
+  });
+  it('says what is still to come though a reason was given: signed copies by their number, anything else by how many', () => {
+    const copy = (n: number) => line('signed_copy_missing', Array.from({ length: n }, (_, i) => ['outgoing', `${i}`, `CR-${i}`]), 'answered');
+    expect([leftWith('en', [copy(1)]), leftWith('en', [copy(2)])]).toEqual(['one signed copy still to come', '2 signed copies still to come']);
+    expect(leftWith('en', [copy(1), line('outgoing_unsent', [['outgoing', 'a', 'Letter']], 'answered')])).toBe('2 things left open with a reason');
+    expect(leftWith('ar', [copy(1)])).toBe('وبقيت نسخة موقَّعة واحدة');
   });
 });

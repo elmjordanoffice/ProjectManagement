@@ -287,6 +287,8 @@ export interface TodayLessonOffer {
   why: FitReason[];
   answer: OfferAnswer | null;
   riskId: string | null;
+  /** It is something that worked, so it isn't offered as a risk. */
+  saved: boolean;
   /** The open risks and dependencies of this project it is about. */
   touches: TouchedRecord[];
 }

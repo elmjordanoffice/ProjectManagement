@@ -24,7 +24,7 @@ import { useSession } from '../../state/session';
 import { lostOf } from '../../ui/untilHere';
 import { useArchiveCheck, useArchiveItems, useArchiveRefresh, type ArchiveCheck } from '../data';
 import { AnswerPanel, ArchivePanel, RestorePanel } from './panels';
-import { namedLine, sorted, waysOf, type CheckLine, type WayTo } from './ways';
+import { leftWith, namedLine, sorted, waysOf, type CheckLine, type WayTo } from './ways';
 
 const STAGES = PAGE_HREF.stages;
 /** Where a project is moved to its last stage, the one it is archived from. */
@@ -66,7 +66,7 @@ function Checked({ of, today, back }: { of: ArchiveCheck; today: string; back: R
   const date = (on: string) => slipDay({ locale, today }, on);
   const num = (n: number) => formatNumber(locale, n);
   const manager = projectRole === 'manager';
-  const { open, settled } = sorted(of.lines.map((l) => namedLine(m, l)));
+  const { open, answered, inPlace: had, none } = sorted(of.lines.map((l) => namedLine(m, l)));
   const hrefOf = (id: string) => {
     const item = files.data?.items.find((i) => i.id === id);
     return (item && heldOf(locale, m, item).href) ?? `/plan/documents/outgoing/${id}`;
@@ -88,7 +88,7 @@ function Checked({ of, today, back }: { of: ArchiveCheck; today: string; back: R
   const answer = (line: CheckLine) => setPanel({ is: 'answer', line });
   const archive = () => setPanel({ is: 'archive' });
 
-  const says = of.archived ? [interpolate(w.archived, { date: date(project?.archivedOn ?? today) })] : first ? [pluralise(locale, w.open[0], open.length), w.open[1]] : of.stage === 'closing' ? [...w.kept] : [...w.soFar];
+  const says = of.archived ? [interpolate(w.archived, { date: date(project?.archivedOn ?? today) })] : first ? [pluralise(locale, w.open[0], open.length), w.open[1]] : answered.length ? [of.stage === 'closing' ? w.readyBut : w.soFarBut, leftWith(locale, answered)] : of.stage === 'closing' ? [...w.kept] : [...w.soFar];
   const about = of.archived ? w.onlyRead : first ? archiveCheckLine(locale, first) : of.canArchive ? null : of.stage === 'closing' ? m.archive.archiving.onlyPm : w.notYet;
   const acts = of.archived ? (
     manager ? (
@@ -116,7 +116,7 @@ function Checked({ of, today, back }: { of: ArchiveCheck; today: string; back: R
       {first ? lost(first) : null}
       {acts ? <Acts>{acts}</Acts> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 6, marginTop: 4 }}>
-        <Stones of={[...Array.from({ length: of.summary.met }, () => 'done' as const), ...Array.from({ length: of.summary.total - of.summary.met }, () => 'open' as const)]} size={1.2} fixed />
+        <Stones of={[...Array.from({ length: of.summary.met }, () => 'done' as const), ...answered.map(() => 'forecast' as const), ...open.map(() => 'open' as const)]} size={1.2} fixed />
         <Words as="note" tone="mute">
           {interpolate(w.counted, { met: num(of.summary.met), total: num(of.summary.total) })}
         </Words>
@@ -170,21 +170,40 @@ function Checked({ of, today, back }: { of: ArchiveCheck; today: string; back: R
       </Acts>
     </View>
   );
+  // What was answered with a reason still isn't kept: it stands over what is, with the way to settle it once it comes.
+  const withReason = answered.length ? (
+    <View key="withReason">
+      <Heading>{w.withReason}</Heading>
+      <Rows label={w.withReason}>
+        {answered.map((l) => {
+          const to = of.archived ? [] : ways(l);
+          return (
+            <Row
+              key={l.check}
+              plain
+              mark={<Stone state="forecast" />}
+              name={<>{archiveCheckLine(locale, l)}</>}
+              note={l.answer ? interpolate(w.answered, { name: isolate(l.answer.by), reason: isolate(l.answer.reason) }) : undefined}
+              acts={
+                to.length === 1 ? (
+                  <Act small {...press(to[0]!)}>
+                    {to[0]!.words}
+                  </Act>
+                ) : undefined
+              }
+            />
+          );
+        })}
+      </Rows>
+    </View>
+  ) : null;
   // A check that had nothing of its kind to look at is neither in place nor counted.
-  const had = settled.filter((l) => l.state !== 'nothing');
-  const none = settled.filter((l) => l.state === 'nothing');
   const inPlace = had.length ? (
     <View key="inPlace">
       <Heading>{w.inPlace}</Heading>
       <Rows label={w.inPlace}>
         {had.map((l) => (
-          <Row
-            key={l.check}
-            plain
-            mark={<Stone state="done" />}
-            name={<>{archiveCheckLine(locale, l)}</>}
-            note={l.state === 'answered' && l.answer ? interpolate(w.answered, { name: isolate(l.answer.by), reason: isolate(l.answer.reason) }) : undefined}
-          />
+          <Row key={l.check} plain mark={<Stone state="done" />} name={<>{archiveCheckLine(locale, l)}</>} />
         ))}
       </Rows>
     </View>
@@ -218,7 +237,7 @@ function Checked({ of, today, back }: { of: ArchiveCheck; today: string; back: R
     ) : null;
   const past = <Past key="past" date={date} />;
   // What is asked leads. With nothing to ask, what is in place takes the room.
-  const [lead, beside] = asks.length ? [[...asks, all, anyway], [left, inPlace, nothing, past]] : [[left, inPlace, nothing], [all, anyway, past]];
+  const [lead, beside] = asks.length ? [[...asks, all, anyway], [left, withReason, inPlace, nothing, past]] : [[left, withReason, inPlace, nothing], [all, anyway, past]];
 
   return (
     <Brief name={w.name} back={back} top={top}>

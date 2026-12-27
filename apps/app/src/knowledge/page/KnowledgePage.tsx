@@ -8,7 +8,7 @@ import { View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { KNOWLEDGE_KINDS, type KnowledgeKind } from '@almodeer/domain';
 import { headlines, knowledgePageWords, lessonsFrom } from '@almodeer/i18n';
-import { Acts, Band, Brief, Go, LargeThing, Loading, Menu, NotLoaded, Tool, useInFrame, useLook, Words, type Headline } from '../../kit';
+import { Acts, Band, Brief, Go, LargeThing, Loading, Menu, NotLoaded, Tool, useInFrame, useLanding, useLook, useTell, Words, type Headline } from '../../kit';
 import { useSpots } from '../../kit/sheet';
 import { useShut } from '../../state/goOn';
 import { useSession } from '../../state/session';
@@ -18,8 +18,9 @@ import { itemHref, KNOWLEDGE_HOME } from '../place';
 import { AddPanel } from './AddPanel';
 import { ItemPanel } from './ItemPanel';
 import { Library } from './Library';
-import { OfferRow } from './Offered';
+import { answeredPlace, OfferRow } from './Offered';
 import { OwnerPanel } from './OwnerPanel';
+import { RiskPanel } from './RiskPanel';
 import { ByPanel } from './panels';
 import { useAddress } from './useAddress';
 import { tagsOf, thingsOf, worstFirst, type Narrowing, type Touch } from './ways';
@@ -44,7 +45,7 @@ export function KnowledgePage({ at }: { at?: 'item' | 'new' }) {
   return <Kept key={project?.id} lessons={lessons.data} library={library.data} offers={offers.data?.canManage ? offers.data.offers : null} at={at} />;
 }
 
-type Beside = { is: 'item'; id: string } | { is: 'add'; kind: KnowledgeKind | null } | { is: 'by' } | { is: 'owner'; of: Touch };
+type Beside = { is: 'item'; id: string } | { is: 'add'; kind: KnowledgeKind | null } | { is: 'by' } | { is: 'owner'; of: Touch } | { is: 'risk'; of: Offer };
 
 function Kept({ lessons: org, library, offers, at }: { lessons: OrgLessons; library: Kept; offers: readonly Offer[] | null; at: 'item' | 'new' | undefined }) {
   const { locale, layout, m } = useLook();
@@ -64,6 +65,9 @@ function Kept({ lessons: org, library, offers, at }: { lessons: OrgLessons; libr
 
   // What is answered here stays where it stood until the page is left.
   const [answered, setAnswered] = useState<ReadonlySet<string>>(new Set());
+  const stays = (lessonId: string) => setAnswered((was) => new Set([...was, lessonId]));
+  const land = useLanding();
+  const tell = useTell();
   const lessonOf = useMemo(() => new Map(org.lessons.map((l) => [l.id, l])), [org.lessons]);
   const costOf = (o: Offer) => lessonOf.get(o.lessonId)?.costOrSaving ?? null;
   const all = offers ?? NO_OFFERS;
@@ -140,7 +144,8 @@ function Kept({ lessons: org, library, offers, at }: { lessons: OrgLessons; libr
                     first={!i}
                     leads={offer === lead}
                     onOwner={(of) => setOpen({ is: 'owner', of })}
-                    onAnswered={() => setAnswered((was) => new Set([...was, offer.lessonId]))}
+                    onRisk={() => setOpen({ is: 'risk', of: offer })}
+                    onAnswered={() => stays(offer.lessonId)}
                   />
                 ))}
               </View>
@@ -159,6 +164,19 @@ function Kept({ lessons: org, library, offers, at }: { lessons: OrgLessons; libr
       {open?.is === 'add' ? <AddPanel key={open.kind ?? 'any'} kind={open.kind} tags={tags} onAdded={show} onClose={shut} /> : null}
       {open?.is === 'by' ? <ByPanel lessons={org.lessons} onNarrow={narrow} onClose={shut} /> : null}
       {open?.is === 'owner' ? <OwnerPanel key={open.of.entryId} of={open.of} today={today} onClose={shut} /> : null}
+      {open?.is === 'risk' && project ? (
+        <RiskPanel
+          key={open.of.lessonId}
+          of={open.of}
+          projectId={project.id}
+          onClose={shut}
+          onMade={() => {
+            stays(open.of.lessonId);
+            if (shut()) land(answeredPlace(open.of.lessonId));
+            tell(w.did.made);
+          }}
+        />
+      ) : null}
     </Brief>
   );
 }

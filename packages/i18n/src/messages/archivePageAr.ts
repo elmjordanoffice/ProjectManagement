@@ -8,6 +8,12 @@ export const archivePageAr: typeof archivePageEn = {
   open: [plural({ one: 'بند واحد ما زال مفتوحًا', two: 'بندان ما زالا مفتوحين', few: '{count} بنود ما زالت مفتوحة', many: '{count} بندًا ما زالت مفتوحة', other: '{count} بند ما زالت مفتوحة' }), 'قبل الأرشفة'],
   kept: ['كل شيء محفوظ', 'والمشروع جاهز للأرشفة'],
   soFar: ['كل شيء محفوظ', 'حتى الآن'],
+  readyBut: 'المشروع جاهز للأرشفة،',
+  soFarBut: 'حُفظ كل شيء تقريبًا،',
+  but: {
+    signed_copy_missing: plural({ one: 'وبقيت نسخة موقَّعة واحدة', two: 'وبقيت نسختان موقَّعتان', few: 'وبقيت {count} نسخ موقَّعة', many: 'وبقيت {count} نسخة موقَّعة', other: 'وبقيت {count} نسخة موقَّعة' }),
+    other: plural({ one: 'وبقي أمر واحد مفتوحًا لسبب', two: 'وبقي أمران مفتوحين لسبب', few: 'وبقيت {count} أمور مفتوحة لأسباب', many: 'وبقي {count} أمرًا مفتوحًا لأسباب', other: 'وبقي {count} أمر مفتوحًا لأسباب' }),
+  },
   archived: 'أُرشف في {date}',
   counted: 'اكتمل {met} من {total} فحوص',
   onlyRead: 'كل ما هنا متاح للقراءة، ولا يمكن تعديل شيء منه.',
@@ -17,6 +23,7 @@ export const archivePageAr: typeof archivePageEn = {
   inPlace: 'مكتمل',
   nothing: 'لا شيء للفحص',
   left: 'بقي مفتوحًا',
+  withReason: 'بقي مفتوحًا لسبب',
   ways: {
     contract: 'إضافة العقد',
     signed: 'إضافة النسخة الموقَّعة',

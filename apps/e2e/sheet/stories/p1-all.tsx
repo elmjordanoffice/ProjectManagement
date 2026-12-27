@@ -6,6 +6,7 @@ import all from '../answers/p1-all.json';
 import mine from '../answers/p1-mine.json';
 import sponsors from '../answers/p1-sponsor.json';
 import today from '../answers/p1-today.json';
+import { Pressed } from '../pressed';
 import { Refused, served, type Answers } from '../served';
 import { sprintsNear } from '../answers/sprintDays';
 import { toCheck } from '../answers/toCheck';
@@ -37,7 +38,7 @@ const there = today as unknown as Answers & { 'matters.list': List; 'status.fini
 const qamar: List = { ...there['matters.list'], people: 1 };
 const lists = { ...layla['matters.list'], [QAMAR]: qamar };
 
-const lesson = (projectId: string, title: string, score: number): TodayLessonOffer => ({ lessonId: `${projectId} ${score}`, projectName: 'Qamar lab results app', projectCode: 'QLR', title, whatHappened: null, nextTime: null, tags: [], recordedOn: '2026-09-20', score, why: [], answer: null, riskId: null, touches: [] });
+const lesson = (projectId: string, title: string, score: number): TodayLessonOffer => ({ lessonId: `${projectId} ${score}`, projectName: 'Qamar lab results app', projectCode: 'QLR', title, whatHappened: null, nextTime: null, tags: [], recordedOn: '2026-09-20', score, why: [], answer: null, riskId: null, touches: [], saved: title.startsWith('Training') });
 const LESSONS = [lesson(QAMAR, 'Training clinic staff in groups of eight worked.', 9), lesson(QAMAR, 'Ask for the anonymised test data before the design is signed: it took the client five weeks.', 7), lesson(QAMAR, 'The hospital’s firewall rules needed their own request and three approvals.', 5)];
 const silence = (over: Partial<NotHeardLine>): NotHeardLine => ({ key: 'k', kind: 'commitment', recordId: 'r', taskId: null, name: '', neededOn: '2027-03-21', lastWordOn: null, parentKey: null, party: null, due: null, sentOn: null, clause: null, silenceAccepts: false, documentKind: null, sequence: null, asked: null, messageId: null, ask: null, ...over });
 const CLIENT = { id: 'p', name: 'Qamar Health Cluster' };
@@ -143,10 +144,18 @@ const handedOver = there['status.finishes'].map((one) => (one.projectId === WADI
 const tooSoon = there['status.finishes'].map((one) => ({ ...one, status: 'on_track' as const, finish: { ...one.finish!, restToPlan: null, atPace: null } }));
 
 /** Today over all of a person's projects. */
+const Day = manager();
+
 export default {
-  day: manager(),
+  day: Day,
   /** The reader's own words for some of it, longer and more of it. */
   longer: manager({}, asked),
+  /** A lesson of another project, asked what may happen in this one. */
+  lessonRisk: () => (
+    <Pressed each={[['Make it a risk', 'تحويله إلى خطر']]}>
+      <Day />
+    </Pressed>
+  ),
   failed: manager({ 'matters.list': by({ [QAMAR]: qamar }), 'today.project': by({ [QAMAR]: digests[QAMAR]! }) }),
   lost: manager({ 'matters.list': unread }),
   clear: manager({ 'today.project': by({ ...digests, [QAMAR]: { ...digests[QAMAR]!, own: [] } }) }, emptied(lists)),

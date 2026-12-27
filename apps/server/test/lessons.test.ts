@@ -192,6 +192,8 @@ describe('lessons offered to the Qamar patient portal (section 14)', () => {
       [of(APPROVAL_DEPENDENCY), of(HOSTING_RISK)].map((e) => ({ entryId: e.id, kind: e.kind, label: e.label, title: e.title, owner: null, dueOn: e.dueOn, version: e.version })),
     );
     expect(page.offers.slice(1).map((o) => o.touches)).toEqual([[], []]);
+    // L3 is something that worked, so no page offers it as a risk.
+    expect(page.offers.map((o) => o.saved)).toEqual([false, true, false]);
     expect(l1.why.map((w) => (w.kind === 'approach' ? '' : fitReasonLine('en', w))).join(' ')).toBe(
       `Same client, Qamar Health Cluster. Mentions hosting, like the risk “${HOSTING_RISK.replace(/\.$/, '')}”. Mentions approvals, like the dependency “${APPROVAL_DEPENDENCY.replace(/\.$/, '')}”.`,
     );
@@ -210,11 +212,14 @@ describe('lessons offered to the Qamar patient portal (section 14)', () => {
     expect(await api('yousef').lessons.forRisk.query({ projectId: DEMO.project, title: 'The hosting approval may come late.' })).toEqual([]);
   });
 
-  it('"Make it a risk" makes a draft risk linked to L1, and "Not for this project" keeps L2 from being offered again', async () => {
-    const { riskId } = await api('layla').lessons.makeRisk.mutate({ projectId: DEMO.project, lessonId: k.lessons.L1 });
+  it('"Make it a risk" makes a draft risk of this project linked to L1, in the manager’s words with the lesson’s advice, and "Not for this project" keeps L2 from being offered again', async () => {
+    const past = (await api('layla').lessons.offers.query({ projectId: DEMO.project })).offers.find((o) => o.lessonId === k.lessons.L1)!;
+    // The lesson's title says what happened on Qamar lab results app, so it is no risk of this project.
+    await expect(api('layla').lessons.makeRisk.mutate({ projectId: DEMO.project, lessonId: k.lessons.L1, title: past.title })).rejects.toSatisfy((e) => code(e) === 'BAD_REQUEST');
+    const { riskId } = await api('layla').lessons.makeRisk.mutate({ projectId: DEMO.project, lessonId: k.lessons.L1, title: 'Hosting approval may take weeks longer than clause 4.1 gives' });
     const risk = (await api('layla').registers.entry.query({ entryId: riskId })).entry;
-    expect(risk).toMatchObject({ kind: 'risk', state: 'draft', title: 'Hosting approval took seven weeks, not ten working days.' });
-    expect(await api('layla').lessons.riskOrigin.query({ riskId })).toEqual({ lessonId: k.lessons.L1, title: risk.title, projectName: 'Qamar lab results app', readsInProject: false });
+    expect(risk).toMatchObject({ kind: 'risk', state: 'draft', title: 'Hosting approval may take weeks longer than clause 4.1 gives', fields: { response: past.nextTime, earlySign: null, cause: null, effect: null } });
+    expect(await api('layla').lessons.riskOrigin.query({ riskId })).toEqual({ lessonId: k.lessons.L1, title: past.title, projectName: 'Qamar lab results app', readsInProject: false });
     await api('layla').lessons.answer.mutate({ projectId: DEMO.project, lessonId: k.lessons.L2, answer: 'not_relevant' });
     await expect(api('hana').lessons.answer.mutate({ projectId: DEMO.project, lessonId: k.lessons.L2, answer: 'useful' })).rejects.toSatisfy((e) => code(e) === 'BAD_REQUEST');
     const page = await api('hana').lessons.offers.query({ projectId: DEMO.project });

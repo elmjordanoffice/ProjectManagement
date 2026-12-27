@@ -3,9 +3,10 @@ import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import { headlines, interpolate, type HeadlineAt, type LessonPageWords } from '@almodeer/i18n';
 import { Framed } from '../decisions/LogPage';
-import { Act, Acts, Band, Done, Heading, LargeThing, Loading, NotLoaded, NotSaved, Second, useLook, useTell, Words } from '../kit';
+import { Act, Acts, Band, Done, Heading, LargeThing, Loading, NotLoaded, NotSaved, Second, useLanding, useLook, useTell, Words } from '../kit';
 import { useOffers, useRefreshKnowledge, type Offer } from '../knowledge/data';
 import { KNOWLEDGE_HOME } from '../knowledge/place';
+import { RiskPanel } from '../knowledge/page/RiskPanel';
 import { own, whyLines } from '../knowledge/words';
 import { useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
@@ -74,18 +75,18 @@ function One({ offer, first, w, onAnswered }: { offer: Offer; first: boolean; w:
   const { project } = useSession();
   // An archived project is read-only, answers to its lessons included.
   const live = !project?.archivedOn;
+  const [words, setWords] = useState(false);
+  const land = useLanding();
   const give = useMutation({
     meta: { saysWhy: true },
-    mutationFn: async (answer: 'useful' | 'not_relevant' | 'made_risk') => {
-      const of = { projectId: project!.id, lessonId: offer.lessonId };
-      if (answer === 'made_risk') await client.lessons.makeRisk.mutate(of);
-      else await client.lessons.answer.mutate({ ...of, answer });
+    mutationFn: async (answer: 'useful' | 'not_relevant') => {
+      await client.lessons.answer.mutate({ projectId: project!.id, lessonId: offer.lessonId, answer });
       onAnswered();
       await refresh();
     },
-    onSuccess: (_, answer) => tell(answer === 'made_risk' ? o.madeRisk : o.answered[answer]),
+    onSuccess: (_, answer) => tell(o.answered[answer]),
   });
-  const press = (answer: 'useful' | 'not_relevant' | 'made_risk') => () => !give.isPending && give.mutate(answer);
+  const press = (answer: 'useful' | 'not_relevant') => () => !give.isPending && give.mutate(answer);
   const landing = `offer:${offer.lessonId}`;
   return (
     <View role="listitem" style={{ paddingVertical: 24, gap: 10, borderTopWidth: first ? 0 : 1, borderColor: c.hair }}>
@@ -130,9 +131,11 @@ function One({ offer, first, w, onAnswered }: { offer: Offer; first: boolean; w:
               <Second onPress={press('useful')} waiting={give.isPending && give.variables === 'useful'} landing={landing}>
                 {o.answers.useful}
               </Second>
-              <Act onPress={press('made_risk')} waiting={give.isPending && give.variables === 'made_risk'} landing={landing}>
-                {o.answers.made_risk}
-              </Act>
+              {offer.saved ? null : (
+                <Act onPress={() => setWords(true)} landing={landing}>
+                  {o.answers.made_risk}
+                </Act>
+              )}
               <Act onPress={press('not_relevant')} waiting={give.isPending && give.variables === 'not_relevant'} landing={landing}>
                 {o.answers.not_relevant}
               </Act>
@@ -144,6 +147,19 @@ function One({ offer, first, w, onAnswered }: { offer: Offer; first: boolean; w:
         </Acts>
       )}
       {give.error ? <NotSaved error={give.error} why={o.answerError} /> : null}
+      {words && project ? (
+        <RiskPanel
+          of={offer}
+          projectId={project.id}
+          onClose={() => setWords(false)}
+          onMade={() => {
+            onAnswered();
+            setWords(false);
+            land(landing);
+            tell(o.madeRisk);
+          }}
+        />
+      ) : null}
     </View>
   );
 }

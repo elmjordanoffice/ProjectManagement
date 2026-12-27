@@ -9,6 +9,13 @@ export const archivePageEn = {
   open: [plural({ one: '1 thing still open', other: '{count} things still open' }), 'before archiving'] as [Plural, string],
   kept: ['Everything is kept', 'and ready to archive'] as string[],
   soFar: ['Everything is kept', 'so far'] as string[],
+  /** Where nothing is open but what somebody answered with a reason: what that is stands on the second line. */
+  readyBut: 'Ready to archive,',
+  soFarBut: 'Nearly everything is kept,',
+  but: {
+    signed_copy_missing: plural({ one: 'one signed copy still to come', other: '{count} signed copies still to come' }),
+    other: plural({ one: 'one thing left open with a reason', other: '{count} things left open with a reason' }),
+  },
   archived: 'Archived on {date}',
   counted: '{met} of {total} checks are in place',
   onlyRead: 'Everything here can still be read, and nothing can be changed.',
@@ -19,6 +26,8 @@ export const archivePageEn = {
   /** Over the checks that had nothing of their kind to look at. */
   nothing: 'Nothing to check',
   left: 'Left open',
+  /** Over what is still not kept, and somebody said why. */
+  withReason: 'Left open, with a reason',
   /** Ways to what settles a check. */
   ways: {
     contract: 'Add the contract',

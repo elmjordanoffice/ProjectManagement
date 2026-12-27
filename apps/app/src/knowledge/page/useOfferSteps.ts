@@ -12,7 +12,7 @@ import { useSession } from '../../state/session';
 import { useRefreshKnowledge } from '../data';
 import type { Touch } from './ways';
 
-export type Answered = 'useful' | 'not_relevant' | 'made_risk';
+export type Answered = 'useful' | 'not_relevant';
 
 /** `onAnswered`: the lesson has its answer, so the page that shows it keeps it where it stands. */
 export function useAnswer(lessonId: string, onAnswered?: () => void) {
@@ -24,13 +24,12 @@ export function useAnswer(lessonId: string, onAnswered?: () => void) {
   const { project } = useSession();
   return useMutation({
     mutationFn: async (answer: Answered) => {
-      const of = { projectId: project!.id, lessonId };
-      await (answer === 'made_risk' ? lessons.makeRisk.mutate(of) : lessons.answer.mutate({ ...of, answer }));
+      await lessons.answer.mutate({ projectId: project!.id, lessonId, answer });
     },
     onSuccess: async (_, answer) => {
       onAnswered?.();
       await refresh();
-      say.success({ made_risk: w.did.made, useful: w.told.useful, not_relevant: w.told.notHere }[answer]);
+      say.success({ useful: w.told.useful, not_relevant: w.told.notHere }[answer]);
     },
     meta: { saysWhy: true },
   });
