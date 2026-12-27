@@ -78,6 +78,15 @@ describe('what the values show (section 5.4)', () => {
       'Short of its target at its date, 30 April 2027: 1,700 calls a month against 1,500.',
     );
   });
+
+  it('a target whose date has passed waits for that month’s value: the last one is said as what it is', () => {
+    const r = { key: 'awaited', latest: { for: '2027-02-28', value: '2350' }, target: 1500, targetDate: '2027-04-30', awaits: '2027-04-30' } as const;
+    expect(benefitStateLine('en', r, B1, GO_LIVE)).toBe('2,350 calls a month for February 2027, the last value recorded. The target was 1,500 by 30 April 2027, and April 2027 is not recorded yet.');
+    expect(benefitStateLine('ar', r, B1, GO_LIVE)).toBe('آخر قيمة مسجَّلة 2,350 \u2068calls a month\u2069 عن فبراير 2027. وكان المستهدف 1,500 بحلول 30 أبريل 2027، ولم تُسجَّل قيمة أبريل 2027 بعد.');
+    expect(benefitStateLine('en', { ...r, target: null }, { ...B1, every: 'recorded' }, GO_LIVE)).toBe('2,350 calls a month for 28 February 2027, the last value recorded. Its target date, 30 April 2027, has passed, and nothing has been recorded since.');
+    expect(benefitsStatesSentence('en', [{ key: 'short', count: 1 }, { key: 'awaited', count: 2 }])).toBe('3 benefits: 1 short of its target, 2 waiting for their values.');
+    expect(benefitsStatesSentence('ar', [{ key: 'awaited', count: 1 }])).toBe('منفعة واحدة: منفعة واحدة بانتظار قيمتها.');
+  });
 });
 
 describe('sentences', () => {

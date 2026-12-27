@@ -194,7 +194,7 @@ test('F4b: two more changes, and the penalty read both ways once its date is nam
   const payments = panel(page, 'Money').getByRole('list').first().locator(':scope > *');
   await expect(payments).toHaveCount(2);
   await expect(payments.last()).toContainText(words('Go-live (Clause 8.2): SAR 1,440,000'));
-  await expect(payments.last()).toContainText(/Invoiced when .*live.* is done: 31\sAug\s2027 · due by 15\sOct\s2027/);
+  await expect(payments.last()).toContainText(/Invoiced when .*live.* is done: 31\sAug\s2027\s· due by 15\sOct\s2027/);
   await expect(payments.last()).toContainText(/Due 45\s(calendar\s)?days after the invoice arrives \(Clause\s8\.3\)\./);
   await page.keyboard.press('Escape');
   await keep(page, 'overlap');

@@ -31,6 +31,8 @@ export interface FinishesRow {
 export interface FinishesData {
   today: number;
   rows: readonly FinishesRow[];
+  /** One project whose name stands over the drawing: it has the name's place as well. */
+  alone?: boolean;
   /** A quarter's name as the axis writes it, with its year where one begins or the drawing does. */
   quarterName: (day: number, year: boolean) => string;
 }
@@ -53,7 +55,7 @@ export const finishesForm = ({ width, scale }: Pick<WorkRoom, 'width' | 'scale'>
 /** The key of a quarter's name, by its first day; with its year where it says it. */
 export const quarterKey = (day: number, year: boolean): string => `quarter:${isoOfDay(day)}:${year ? 'year' : ''}`;
 
-export function layFinishes(room: WorkRoom, { today, rows: all, quarterName }: FinishesData): FinishesLaid {
+export function layFinishes(room: WorkRoom, { today, rows: all, alone = false, quarterName }: FinishesData): FinishesLaid {
   const { width, scale: k, small, note } = room;
   const size = sizeIn(room);
   const form = finishesForm(room);
@@ -63,8 +65,8 @@ export function layFinishes(room: WorkRoom, { today, rows: all, quarterName }: F
   const endOf = (r: FinishesRow) => Math.max(r.start ?? today, r.due ?? today, r.met ?? r.delivered ?? r.lands ?? r.due ?? today);
   const first = known.length ? Math.min(today, ...known.map((r) => Math.min(r.start ?? today, r.due ?? today, r.met ?? today))) : today - 1;
   const last = known.length ? Math.max(today, ...known.map(endOf)) + 12 : today + 1;
-  const nameW = form === 0 ? 0 : (form === 2 ? 250 : 200) * k;
-  const endW = nameW;
+  const endW = form === 0 ? 0 : (form === 2 ? 250 : 200) * k;
+  const nameW = alone ? 0 : endW;
   const days = dayScale(first, last, nameW + (form === 0 ? 2 : 8), width - endW - (form === 0 ? 8 : 20));
   const now = days.at(today);
   const top = small + 14;
@@ -95,14 +97,16 @@ export function layFinishes(room: WorkRoom, { today, rows: all, quarterName }: F
     const from = y;
     let middle: number;
     if (form === 0) {
-      middle = y + size(name).height + 16;
-      places.push({ key: name, s: 0, y, w: width }, { key: `end:${row.id}`, s: 0, y: middle + 15 + (due === null ? 0 : small), w: width });
+      middle = y + (alone ? 0 : size(name).height) + 16;
+      if (!alone) places.push({ key: name, s: 0, y, w: width });
+      places.push({ key: `end:${row.id}`, s: 0, y: middle + 15 + (due === null ? 0 : small), w: width });
       y = middle + 15 + (due === null ? 0 : small) + size(`end:${row.id}`).height + 24;
     } else {
       const head = y + 8 * k;
       middle = head + 26 * k;
-      places.push({ key: name, s: 0, y: head, w: nameW - 16 }, { key: `end:${row.id}`, s: width - endW + 4, y: head, w: endW - 4 });
-      y = head + Math.max(size(name).height, size(`end:${row.id}`).height, 26 * k + 11 + small) + 14 * k;
+      if (!alone) places.push({ key: name, s: 0, y: head, w: nameW - 16 });
+      places.push({ key: `end:${row.id}`, s: width - endW + 4, y: head, w: endW - 4 });
+      y = head + Math.max(alone ? 0 : size(name).height, size(`end:${row.id}`).height, 26 * k + 11 + small) + 14 * k;
     }
     if (due !== null) places.push({ key: dueKey, s: dueS, y: middle + (form === 0 ? 13 : 11), w: 150 * k, a: 'mid' });
     pressed.push({ id: row.id, y: from, h: y - from - (form === 0 ? 14 : 6) });

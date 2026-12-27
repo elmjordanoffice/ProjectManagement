@@ -122,6 +122,7 @@ export const portfolioAr: typeof portfolioEn = {
       met: 'بلغت المستهدف',
       short: 'دون المستهدف',
       missed: 'لم تبلغ المستهدف في موعده',
+      awaited: 'بانتظار قيمتها',
       too_early: 'من السابق لأوانه الحكم عليها',
       no_value: 'لم تُسجَّل لها قيمة بعد',
       not_realised: 'لم تتحقق',

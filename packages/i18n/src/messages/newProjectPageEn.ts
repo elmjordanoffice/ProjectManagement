@@ -6,8 +6,8 @@ export const newProjectPageEn = {
   steps: 'Steps',
   step: { contract: 'Contract', none: 'No contract yet', details: 'Details', people: 'People' },
   stepOf: 'Step {step} of 3',
-  kept: 'Kept while the app is open',
-  keptStep: 'Step {step} of 3, kept if you leave',
+  kept: 'Kept as a draft',
+  keptStep: 'Step {step} of 3, kept as a draft',
   back: 'Back to {step}',
   close: 'Close, and keep what is here',
   shut: 'Close',
@@ -39,6 +39,7 @@ export const newProjectPageEn = {
   },
   file: {
     list: 'The contract and its annexes',
+    away: 'A draft doesn’t keep files. Choose {list} again.',
     reading: 'Looking for the client and the dates',
     keeps: 'You can go on, or leave this page. It keeps reading, and never changes what you typed.',
     stop: 'Stop',

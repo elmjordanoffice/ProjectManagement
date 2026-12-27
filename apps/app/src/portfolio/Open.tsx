@@ -36,7 +36,7 @@ export function LateTile({ of, size, name, one = false, open }: LateTileProps) {
         <CountStones
           none=""
           said={commitmentsSummary(locale, { done: of.done, onTime: of.onTime, atRisk: of.risk, late: of.late })}
-          parts={stonesOf(of).map((part) => ({ ...part, ...(part.count && (part.is === 'risk' || part.is === 'done') ? { words: pluralise(locale, w.key[part.is], part.count) } : {}) }))}
+          parts={stonesOf(of).map((part) => ({ ...part, ...(part.count ? { words: pluralise(locale, w.key[part.is], part.count) } : {}) }))}
         />
       ) : null}
     </Tile>

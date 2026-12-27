@@ -7,17 +7,11 @@ import { Coming, PageHead, Tile, TilePage, TrackBars, useLook, useTilesInFrame, 
 import { useTRPC } from '../lib/trpc';
 import { useShut } from '../state/goOn';
 import { ArchivedPanel } from './ArchivedPanel';
+import { keptShare } from './compose';
 import { Which } from './Which';
 
 export type ArchivedList = AppRouterOutputs['retention']['archived'];
 export type ArchivedRow = ArchivedList['projects'][number];
-
-const days = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / 86_400_000;
-
-/** How much of its keeping period has gone by, from the day it was archived; none where it is kept until someone deletes it. */
-export function keptShare({ archivedOn, keepUntil }: Pick<ArchivedRow, 'archivedOn' | 'keepUntil'>, today: string): number {
-  return keepUntil ? Math.min(1, Math.max(0, days(archivedOn, today)) / Math.max(1, days(archivedOn, keepUntil))) : 0;
-}
 
 /** The archived projects, each on the time it is kept for. A press on one opens what can be done with it. */
 export function Archived() {

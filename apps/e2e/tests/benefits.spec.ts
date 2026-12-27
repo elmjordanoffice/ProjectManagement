@@ -163,11 +163,13 @@ test('M3: B3 too early, one value of three; B2 met; a verdict without a reason r
   const page = await open(browser, 'hana', `/plan/scope/benefits/${ids.B3}`);
   await expect(stands(page, /^Too\s+early\s+to\s+say/)).toBeVisible();
   await expect(page.getByText('1 value since measuring started on 1 February. 3 are needed.')).toBeVisible();
+  // The head says it whole, so the page doesn't say it again.
+  await expect(page.getByRole('main').getByText(/Too early to say/)).toHaveCount(1);
   await expect(page.getByRole('img', { name: /February: 7,400/ })).toBeVisible();
   await page.goto(`/plan/scope/benefits/${ids.B2}`);
   await expect(titled(page, B2)).toBeVisible();
   await expect(stands(page, 'Met on 8 February')).toBeVisible();
-  await expect(page.getByText('8 February, Hana Aziz')).toBeVisible();
+  await expect(page.getByText('8 February · Hana Aziz')).toBeVisible();
   await expect(page.getByText('Met its target in December and held in January.')).toBeVisible();
   // Met, it asks for no value until it is measured again.
   await expect(page.getByRole('button', { name: /value$/ })).toHaveCount(0);

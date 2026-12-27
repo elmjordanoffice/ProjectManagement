@@ -931,6 +931,11 @@ export const headlines = {
       ({ n }) => [atStart(n, 'benefit missed', 'benefits missed'), n === 1 ? 'its target date' : 'their target dates'],
       ({ n }) => [counted(n, BENEFIT), 'دون المستهدف في موعده'],
     ),
+    /** A benefit's target date came, and the value that says whether it was reached isn't recorded. */
+    awaited: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'benefit waits', 'benefits wait'), n === 1 ? 'for its value' : 'for their values'],
+      ({ n }) => [counted(n, BENEFIT), n === 1 ? 'بانتظار قيمتها' : n === 2 ? 'بانتظار قيمتيهما' : 'بانتظار قيمها'],
+    ),
     /** The only ones with an answer were marked as not met. */
     notRealised: form<{ n: number }>(
       ({ n }) => [atStart(n, 'benefit', 'benefits'), 'not met'],
@@ -978,6 +983,11 @@ export const headlines = {
       ({ left, by }, on) => [`${left} short`, `on ${on(by)}`],
       ({ left, by }, on) => [`ينقصها ${left}`, `في موعدها ${on(by)}`],
     ),
+    /** Its target date came, and the last value is from before it: `when` is that value's own month or day, "in February". */
+    awaited: form<{ left: string; when: string }>(
+      ({ left, when }) => [`${left} short`, when],
+      ({ left, when }) => [`ينقصها ${left}`, when],
+    ),
     /** The same where its target has no figure to be short of. */
     passed: fixed(['Its target date', 'has passed'], ['مضى الموعد', 'المحدد للمستهدف']),
     /** It is measured, and nothing says what it should reach. */
@@ -1007,7 +1017,7 @@ export const headlines = {
     /** Fewer than three values. */
     early: form<{ n: 1 | 2 | 3 }>(
       ({ n }) => ['Too early to say:', `${word(n)} more ${n === 1 ? 'value' : 'values'}`],
-      ({ n }) => ['من المبكر الحكم', `بقيت ${pick(n, ['قيمة واحدة', 'قيمتان', 'ثلاث قيم', ''])}`],
+      ({ n }) => ['من المبكر الحكم،', `بقيت ${pick(n, ['قيمة واحدة', 'قيمتان', 'ثلاث قيم', ''])}`],
     ),
     /** Measuring has started, and it has no value. */
     empty: fixed(['No value', 'recorded yet'], ['لم تُسجَّل', 'أي قيمة بعد']),
@@ -1090,6 +1100,16 @@ export const headlines = {
     calm: fixed(['No project', 'needs attention'], ['لا مشروع', 'بحاجة إلى انتباه']),
     /** Every one of them has finished. */
     done: fixed(['Every project', 'has finished'], ['انتهت', 'المشاريع كلها']),
+    /** The same three of the projects a filter leaves, or of the only one: nothing is said of the others. */
+    shownOn: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'project', 'projects'), n === 1 ? 'is on track' : 'are on track'],
+      ({ n }) => [counted(n, PROJECT), 'في المسار الصحيح'],
+    ),
+    shownCalm: fixed(['Nothing here', 'needs attention'], ['لا شيء هنا', 'بحاجة إلى انتباه']),
+    shownDone: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'project', 'projects'), n === 1 ? 'has finished' : 'have finished'],
+      ({ n }) => [pick(n, ['انتهى', 'انتهى', 'انتهت', 'انتهى']), counted(n, PROJECT)],
+    ),
     /** The first project began this week. */
     began: fixed(['The first project', 'began this week'], ['بدأ أول مشروع', 'هذا الأسبوع']),
     /** No projects. */

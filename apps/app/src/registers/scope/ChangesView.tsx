@@ -6,7 +6,7 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { changeParts, type ChangeStatus } from '@almodeer/domain';
-import { changesHeadline, clauseLabel, inMarks, interpolate, isolateName, pluralise, scopePageWords, slipDay, slipLateness, daysPast, weighBy, weighTold } from '@almodeer/i18n';
+import { changesHeadline, clauseLabel, inMarks, interpolate, isolateName, pluralise, requestName, scopePageWords, slipDay, slipLateness, daysPast, weighBy, weighTold } from '@almodeer/i18n';
 import { Brought } from '../../drafts/Brought';
 import { Stones } from '../../drawings';
 import { Act, Acts, Band, Done, Facts, Field, Filter, Go, Heading, Row, Rows, useLanding, useLook, Words } from '../../kit';
@@ -113,6 +113,7 @@ export function ChangesView({ seen, acts, views, tableHref, opens = null, record
         <DayPanel
           key={now.id}
           title={w.weigh.setTitle}
+          about={requestName(locale, now.label)}
           action={w.weigh.keep}
           from={now.receivedOn}
           onSave={async (day) => {

@@ -6,8 +6,8 @@ export const newProjectPageAr: typeof newProjectPageEn = {
   steps: 'الخطوات',
   step: { contract: 'العقد', none: 'بلا عقد حتى الآن', details: 'التفاصيل', people: 'الأشخاص' },
   stepOf: 'الخطوة {step} من 3',
-  kept: 'محفوظ ما دام التطبيق مفتوحًا',
-  keptStep: 'الخطوة {step} من 3، محفوظة عند المغادرة',
+  kept: 'محفوظة كمسودة',
+  keptStep: 'الخطوة {step} من 3، محفوظة كمسودة',
   back: 'رجوع إلى {step}',
   close: 'إغلاق مع الاحتفاظ بما كُتب',
   shut: 'إغلاق',
@@ -39,6 +39,7 @@ export const newProjectPageAr: typeof newProjectPageEn = {
   },
   file: {
     list: 'العقد وملاحقه',
+    away: 'لا تحفظ المسودة الملفات، فيلزم اختيار {list} من جديد.',
     reading: 'يجري البحث عن العميل والموعدين',
     keeps: 'تمكن المتابعة أو مغادرة الصفحة. تستمر القراءة ولا تغيّر ما كتبته.',
     stop: 'إيقاف',

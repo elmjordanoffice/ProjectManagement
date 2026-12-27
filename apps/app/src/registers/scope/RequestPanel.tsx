@@ -1,5 +1,5 @@
 import { View } from 'react-native';
-import { formatDate, interpolate, isolateName, scopePageWords } from '@almodeer/i18n';
+import { formatDate, interpolate, isolateName, requestName, scopePageWords } from '@almodeer/i18n';
 import { Brought } from '../../drafts/Brought';
 import { Answers, Field, Go, NotSaved, Panel, useLook, Words } from '../../kit';
 import { DayField } from '../../kit/parts/DayField';
@@ -75,6 +75,7 @@ export function RequestPanel({ request, today, askers, onSave, onClose }: Reques
       fills
       onClose={onClose}
       title={request ? w.words : origin === 'client' ? w.title : w.ours}
+      about={request ? requestName(locale, request.label) : undefined}
       foot={
         <>
           {error ? <NotSaved error={error} why={stands.why ?? whyNot(m, error)} /> : null}

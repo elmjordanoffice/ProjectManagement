@@ -15,7 +15,7 @@ export const closed = ({ state }: Pick<BenefitItem, 'state'>) => CLOSED.has(stat
 /** It has a figure to reach, and which way is better. */
 export const aimed = ({ measure }: Pick<BenefitItem, 'measure'>) => measure.better !== undefined && measure.targetValue !== undefined;
 
-const STONES: Record<BenefitStateKey, StoneState> = { realised: 'done', met: 'done', short: 'risk', missed: 'late', not_realised: 'open', too_early: 'none', no_value: 'none', not_started: 'none', stopped: 'none' };
+const STONES: Record<BenefitStateKey, StoneState> = { realised: 'done', met: 'done', short: 'risk', missed: 'late', awaited: 'risk', not_realised: 'open', too_early: 'none', no_value: 'none', not_started: 'none', stopped: 'none' };
 export const stoneOf = (b: Pick<BenefitItem, 'state' | 'measure'>): StoneState => (b.state === 'short' && !aimed(b) ? 'none' : STONES[b.state]);
 
 /** The day its target was met, which a verdict keeps. */
@@ -34,6 +34,8 @@ export function standingOf(b: Pick<BenefitItem, 'state' | 'reading' | 'measure' 
       return { is: 'met', on: metOn(b)! };
     case 'missed':
       return { is: 'missed', still, by: b.targetDate! };
+    case 'awaited':
+      return { is: 'awaited', still, for: b.latest!.for };
     case 'short':
       return still === null ? { is: 'noTarget' } : { is: 'short', still, by: b.targetDate };
     case 'too_early':
@@ -111,7 +113,7 @@ export function leadOf(of: { benefits: readonly BenefitItem[]; drafts: number; g
 
 /** One benefit's drawing: its places, with the day of its target's figure left out where it has none. */
 export const timelineOf = (b: BenefitItem, today: string): BenefitTimeline =>
-  benefitTimeline({ every: b.measure.every, baseline: b.baseline, measured: b.measured, startedOn: b.startedOn, targetDate: b.measure.targetValue === undefined ? null : b.targetDate, closed: closed(b) }, today);
+  benefitTimeline({ every: b.measure.every, baseline: b.baseline, measured: b.measured, startedOn: b.startedOn, liveOn: b.start?.kind === 'go_live' ? (b.start.on ?? null) : null, targetDate: b.measure.targetValue === undefined ? null : b.targetDate, closed: closed(b) }, today);
 
 type ValueRow = Extract<BenefitHistory, { type: 'value' }>;
 export type VerdictRow = Extract<BenefitHistory, { type: 'verdict' }>;
