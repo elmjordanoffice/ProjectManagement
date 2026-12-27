@@ -304,56 +304,6 @@ test('Layla takes the words a commitment was made from off it, once she is asked
   await layla.context().close();
 });
 
-test('older messages that can’t be read say so where they were asked for, and the same button then reads them without a word of them read out', async ({ browser }) => {
-  // One person sends at most twenty in a minute, and a page holds fifty.
-  for (const who of ['yousef', 'hana', 'layla'] as const) {
-    const ctx = await browser.newContext();
-    const request = await signedIn(ctx.request, USERS[who].email);
-    for (let n = 1; n <= 16; n += 1) {
-      await trpc(request, 'conversation.post', { projectId: DEMO.project, channelId: null, id: randomUUID(), words: `Test environment check ${n}.` }, 'mutation');
-    }
-    await ctx.close();
-  }
-  const layla = await open(browser, 'layla', '/run/conversation');
-  const log = layla.getByRole('log');
-  const line = log.getByText('New', { exact: true });
-  // It opens where they left off, at the first message of somebody else that this page hasn't shown them, whatever they wrote from elsewhere since.
-  await expect(message(layla, 'Test environment check 1.').first()).toBeInViewport();
-  await expect(line).toBeInViewport();
-  await expect(message(layla, 'Test environment check 16.').last()).not.toBeInViewport();
-  // Writing here goes to the newest, so everything over it has been shown to them, and the next visit opens there with nothing new.
-  const shown = layla.waitForResponse((r) => r.url().includes('conversation.keepPlace') && r.ok());
-  await box(layla).fill('That is all of them.');
-  await box(layla).press('Enter');
-  await expect(message(layla, 'That is all of them.')).toBeInViewport();
-  await shown;
-  await layla.reload();
-  await expect(message(layla, 'That is all of them.')).toBeInViewport();
-  await expect(message(layla, 'Test environment check 16.').last()).toBeInViewport();
-  await expect(line).toHaveCount(0);
-  await expect(promised(layla)).toHaveCount(0);
-
-  const pages = await answerTo(layla, 'conversation.page');
-  pages.fail();
-  const more = log.getByRole('button', { name: 'Show older messages' });
-  await more.focus();
-  const why = log.getByRole('alert');
-  await expect(why).toContainText('This didn’t load');
-  await expect(log).not.toHaveAttribute('aria-busy');
-  const again = log.getByRole('button', { name: 'Try again' });
-  await expect(again).toBeFocused();
-
-  pages.hold();
-  await again.press('Enter');
-  // Nobody hears the messages that come in above what they read.
-  await expect(log).toHaveAttribute('aria-busy', 'true');
-  pages.serve();
-  await expect(promised(layla)).toBeAttached();
-  await expect(why).toHaveCount(0);
-  await expect(log).not.toHaveAttribute('aria-busy');
-  await layla.context().close();
-});
-
 test('a file that goes up is told as it starts and once it is there, and one that couldn’t go up says so', async ({ browser }) => {
   const hana = await open(browser, 'hana', '/run/conversation');
   const told = (words: RegExp) => hana.getByRole('status').filter({ hasText: words });
@@ -482,4 +432,54 @@ test('an announcement that ends with a record and holds an address is read whole
   await expect(announced).toContainText(`Everything waits for this: ${name}`);
   await expect(announced.getByRole('link', { name: /^https:\/\/qamar\.example\/environments/ })).toHaveAttribute('href', 'https://qamar.example/environments');
   await yousef.context().close();
+});
+
+test('older messages that can’t be read say so where they were asked for, and the same button then reads them without a word of them read out', async ({ browser }) => {
+  // One person sends at most twenty in a minute, and a page holds fifty, so what the other journeys read is further back after this one.
+  for (const who of ['yousef', 'hana', 'layla'] as const) {
+    const ctx = await browser.newContext();
+    const request = await signedIn(ctx.request, USERS[who].email);
+    for (let n = 1; n <= 16; n += 1) {
+      await trpc(request, 'conversation.post', { projectId: DEMO.project, channelId: null, id: randomUUID(), words: `Test environment check ${n}.` }, 'mutation');
+    }
+    await ctx.close();
+  }
+  const layla = await open(browser, 'layla', '/run/conversation');
+  const log = layla.getByRole('log');
+  const line = log.getByText('New', { exact: true });
+  // It opens where they left off, at the first message of somebody else that this page hasn't shown them, whatever they wrote from elsewhere since.
+  await expect(message(layla, 'Test environment check 1.').first()).toBeInViewport();
+  await expect(line).toBeInViewport();
+  await expect(message(layla, 'Test environment check 16.').last()).not.toBeInViewport();
+  // Writing here goes to the newest, so everything over it has been shown to them, and the next visit opens there with nothing new.
+  const shown = layla.waitForResponse((r) => r.url().includes('conversation.keepPlace') && r.ok());
+  await box(layla).fill('That is all of them.');
+  await box(layla).press('Enter');
+  await expect(message(layla, 'That is all of them.')).toBeInViewport();
+  await shown;
+  await layla.reload();
+  await expect(message(layla, 'That is all of them.')).toBeInViewport();
+  await expect(message(layla, 'Test environment check 16.').last()).toBeInViewport();
+  await expect(line).toHaveCount(0);
+  await expect(promised(layla)).toHaveCount(0);
+
+  const pages = await answerTo(layla, 'conversation.page');
+  pages.fail();
+  const more = log.getByRole('button', { name: 'Show older messages' });
+  await more.focus();
+  const why = log.getByRole('alert');
+  await expect(why).toContainText('This didn’t load');
+  await expect(log).not.toHaveAttribute('aria-busy');
+  const again = log.getByRole('button', { name: 'Try again' });
+  await expect(again).toBeFocused();
+
+  pages.hold();
+  await again.press('Enter');
+  // Nobody hears the messages that come in above what they read.
+  await expect(log).toHaveAttribute('aria-busy', 'true');
+  pages.serve();
+  await expect(promised(layla)).toBeAttached();
+  await expect(why).toHaveCount(0);
+  await expect(log).not.toHaveAttribute('aria-busy');
+  await layla.context().close();
 });
