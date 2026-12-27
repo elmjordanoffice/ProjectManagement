@@ -38,7 +38,8 @@ export const holdHyphens = (text: string): string =>
  * A line with what belongs together held together: a number and its unit, a day, its month and its year, a currency and
  * its amount, a clause and its number, two numbers that are one doubt, and a word with a hyphen in it. Every line a
  * person reads goes through it, so a date never ends one line and starts the next. `yearApart`: with very large letters on
- * a phone "5 September 2027" is wider than the line, so there its year may start the next.
+ * a phone "5 September 2027" is wider than the line, so there its year may start the next. The dot between two things ends
+ * the first one's line and never starts the next.
  */
 export function keepTogether(text: string, yearApart = false): string {
   return holdHyphens(text)
@@ -48,7 +49,8 @@ export function keepTogether(text: string, yearApart = false): string {
     .replace(EITHER, `$1${NBSP}$2${NBSP}`)
     .replace(AMOUNT, (_, figure: string, unit: string) => `${figure}${NBSP}${unit.replaceAll(' ', NBSP)}`)
     .replace(REFERENCE, `$1${NBSP}`)
-    .replace(PART_OF_ANNEX, `$1${NBSP}`);
+    .replace(PART_OF_ANNEX, `$1${NBSP}`)
+    .replace(/ (?=· )/g, NBSP);
 }
 
 /** An email address or a web address, as far as it goes without a space or a mark around it. */

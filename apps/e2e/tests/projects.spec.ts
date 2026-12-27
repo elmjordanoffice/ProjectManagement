@@ -58,7 +58,7 @@ async function addPerson(page: Page, side: string, person: { name: string; email
 }
 
 /** The first line of a clause's passage: the clause, and the document it stands in. */
-const standsIn = (clause: string) => new RegExp(`^Clause\\s${clause.replace('.', '\\.')} · \u2068?wadi-\u2060?ghaim-\u2060?contract`);
+const standsIn = (clause: string) => new RegExp(`^Clause\\s${clause.replace('.', '\\.')}\\s· \u2068?wadi-\u2060?ghaim-\u2060?contract`);
 
 const step = (page: Page, says: string) => page.getByRole('heading', { level: 1, name: says });
 
