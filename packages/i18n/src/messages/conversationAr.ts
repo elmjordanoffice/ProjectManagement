@@ -30,7 +30,7 @@ export const conversationAr: typeof conversationEn = {
   message: {
     edited: 'عُدّلت',
     removed: 'أُزيلت الرسالة',
-    removedByManager: 'أزالها مدير المشروع',
+    removedByManager: 'أزالتها إدارة المشروع',
     pinned: 'مثبَّتة',
     formerPerson: 'شخص لم يعد معنا',
     outsideLink: 'يفتح موقعًا آخر في علامة تبويب جديدة',
@@ -128,7 +128,7 @@ export const conversationAr: typeof conversationEn = {
   details: {
     title: 'تفاصيل القناة',
     readers: 'مَن يقرؤها',
-    readersHelp: 'مدير المشروع والمدير المشارك وأعضاء الفريق من مؤسستنا، ولا أحد غيرهم مهما كان دوره.',
+    readersHelp: 'إدارة المشروع وأعضاء الفريق من مؤسستنا، ولا أحد غيرهم مهما كان دوره.',
     deputy: 'قراءة النائب لهذه القناة',
     deputyHelp: 'يقترح النائب التزامات وقرارات مما يقال، ولا يكتب شيئًا هنا.',
     pins: 'الرسائل المثبَّتة',
@@ -139,7 +139,7 @@ export const conversationAr: typeof conversationEn = {
     teamsLink: 'رابط Teams',
     addTeamsLink: 'إضافة رابط Teams',
     openInTeams: 'فتح في Teams',
-    teamsHelp: 'للمكالمات والفيديو وقناة الفريق هناك. لا يقرأ المدير منها شيئًا ولا يرسل إليها شيئًا.',
+    teamsHelp: 'للمكالمات والفيديو وقناة الفريق هناك. لا يقرأ «المدير» منها شيئًا ولا يرسل إليها شيئًا.',
   },
   search: {
     group: 'المحادثة',

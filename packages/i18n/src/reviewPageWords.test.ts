@@ -20,9 +20,9 @@ describe('the words of a private review', () => {
     expect(at(en, 22)).toBe('At risk, 4 March, 22 days after its date');
     expect(at(en, -1)).toBe('At risk, 4 March, 1 day before its date');
     expect(at(en, 0)).toBe('At risk, 4 March, on its date');
-    expect(at(ar, 22)).toBe('في خطر، 4 مارس، بعد الموعد بـ22 يومًا');
-    expect(at(ar, 2)).toBe('في خطر، 4 مارس، بعد الموعد بيومين');
-    expect(at(ar, -5)).toBe('في خطر، 4 مارس، قبل الموعد بـ5 أيام');
+    expect(at(ar, 22)).toBe('معرّض للخطر، 4 مارس، بعد الموعد بـ22 يومًا');
+    expect(at(ar, 2)).toBe('معرّض للخطر، 4 مارس، بعد الموعد بيومين');
+    expect(at(ar, -5)).toBe('معرّض للخطر، 4 مارس، قبل الموعد بـ5 أيام');
     expect(bare(en.sign({ kind: 'risk', on: '2027-02-01', days: -12, came: true }).rest)).toBe(', 1 February, 12 days before it came');
   });
 

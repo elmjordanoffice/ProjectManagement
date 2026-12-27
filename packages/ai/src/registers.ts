@@ -429,7 +429,7 @@ const JUDGING = /\b(lazy|incompetent|careless|sloppy|useless|unreliable|negligen
 /** The first person: Deputy speaks of the project, never as itself or as the team. */
 const FIRST_PERSON = /\b(I|I'm|I've|me|my|mine|we|we're|we've|us|our|ours)\b|(^|\s)(أنا|نحن|لدينا|لنا)(\s|$)/;
 /** Confidence levels in either language, which an issue drafted from a check-in never names. */
-const CONFIDENCE = /\b(sure|likely|at risk|will miss)\b|مؤكد|مرجّح|مرجح|في خطر|سيتأخر/gi;
+const CONFIDENCE = /\b(sure|likely|at risk|will miss)\b|مؤكد|مرجّح|مرجح|في خطر|معرّ?ض(?:ة|ًا)? للخطر|سيتأخر/gi;
 
 const sentences = (s: string) => s.split(/(?<=[.!?؟])\s+/).filter((x) => x.trim() !== '').length;
 

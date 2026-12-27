@@ -73,7 +73,7 @@ const MORE = [
   ['Show older messages', 'عرض رسائل أقدم'],
 ] as const;
 
-const KEEP = [/^(Photo: |صورة: )/, /^(Keep in the archive|حفظه في الأرشيف)$/];
+const KEEP = [/^(Photo: |صورة: )/, /^(Save in the archive|حفظه في الأرشيف)$/];
 /** The whiteboard's photo, kept with the project from here. */
 const keeping = (keptAs: string | null) =>
   served(

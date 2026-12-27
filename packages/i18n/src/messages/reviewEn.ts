@@ -46,7 +46,7 @@ export const reviewEn = {
   held: { due: 'Its date, {date}', on: 'Reached, {date}' },
   next: {
     title: 'Next time',
-    lead: 'One habit, if you want one. It is kept as you choose it.',
+    lead: 'One habit, if you want one. It is saved as you choose it.',
     kept: 'Kept. It will stand at the top of your next review.',
     choices: 'One habit for next time',
     last: 'Last time you chose',
@@ -58,7 +58,7 @@ export const reviewEn = {
     own: 'One of your own',
     label: 'Your own habit',
     hint: 'What you will do next time',
-    keep: 'Keep this habit',
+    keep: 'Save this habit',
     chose: 'Habit kept',
     none: 'Choose none',
     noneChosen: 'No habit chosen',

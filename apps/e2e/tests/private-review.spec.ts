@@ -87,7 +87,7 @@ test('F8: Layla keeps their own words and a habit they write, each at once, and 
   // One of their own takes its place.
   await main.getByRole('radio', { name: 'One of your own', exact: true }).click();
   await main.getByRole('textbox', { name: 'Your own habit' }).fill('Ask the client for its review dates in writing.');
-  await main.getByRole('button', { name: 'Keep this habit', exact: true }).click();
+  await main.getByRole('button', { name: 'Save this habit', exact: true }).click();
   await expect.poll(() => kept(page, id)).toEqual({ habitKey: null, habitOwn: 'Ask the client for its review dates in writing.', ownWords: words });
   await main.getByRole('button', { name: 'Choose none', exact: true }).click();
   await expect.poll(() => kept(page, id)).toEqual({ habitKey: null, habitOwn: null, ownWords: words });

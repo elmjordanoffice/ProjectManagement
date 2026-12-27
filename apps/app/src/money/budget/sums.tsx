@@ -1,6 +1,6 @@
 import { useCallback, useMemo, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { budgetAmounts, budgetIn, isolate } from '@almodeer/i18n';
+import { budgetAmounts, formatMoneyMinor, isolate } from '@almodeer/i18n';
 import { useLook, Words } from '../../kit';
 import type { BudgetPage } from './contract';
 
@@ -11,7 +11,7 @@ export function useSums(page: Pick<BudgetPage, 'digits' | 'currency' | 'lines' |
   const { locale } = useLook();
   const { digits, currency, lines, costs } = page;
   const table = useMemo(() => budgetAmounts(locale, digits, [...lines.flatMap((line) => [line.plannedMinor, line.spentMinor]), ...costs.map((cost) => cost.amountMinor)]), [locale, digits, lines, costs]);
-  const exact = useCallback<Write>((minor) => budgetIn(locale, budgetAmounts(locale, digits, [minor])(minor), currency), [locale, digits, currency]);
+  const exact = useCallback<Write>((minor) => formatMoneyMinor(locale, minor, digits, currency), [locale, digits, currency]);
   return { table, exact };
 }
 
