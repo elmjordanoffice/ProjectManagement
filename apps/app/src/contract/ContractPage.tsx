@@ -9,6 +9,7 @@ import type { DueRule } from '@almodeer/domain';
 import { contractPageWords, factsPageWords, firstName, formatDate, headlines, interpolate, isolateName, partsWords, penaltyWords, pluralise, questionLetter, questionWords, slipDue } from '@almodeer/i18n';
 import { Terms, type OnDate } from '../drawings';
 import { Act, Acts, Band, Brief, Col, Cols, Go, Heading, LargeThing, Loading, NotLoaded, NotSaved, NotShared, SourceSpot, Target, useInFrame, useLook, usePage, useTell, Words, type Headline } from '../kit';
+import type { Press } from '../kit/hand';
 import { useTRPC } from '../lib/trpc';
 import { usePrepareOnOpen } from '../living/data';
 import { useLetter } from '../matters/letter';
@@ -19,6 +20,7 @@ import { useTurn } from '../state/goOn';
 import { useSession } from '../state/session';
 import { initialsOf } from '../ui';
 import { lostOf } from '../ui/untilHere';
+import { useAddByHand, type AddingByHand } from './byHand/useAddByHand';
 import { Clause, ClauseSources, clauseSource } from './clauses';
 import { DatePanel, DatesList, rowKey, rowsOf, SharePanel } from './Dates';
 import { EventPanel } from './EventPanel';
@@ -54,6 +56,7 @@ export default function ContractPage() {
   const [through, setThrough] = useState(false);
   const turn = useTurn(through, setThrough);
   const written = useWritten(!!data?.contractId);
+  const adding = useAddByHand(data?.deliverables ?? []);
   if (!manages) return <Brief name={name} top={<NotShared back={{ words: m.nav.spaces.plan, href: '/plan' }} />} />;
   if (failed) return <Brief name={name} top={<NotLoaded error={failed.error} onRetry={failed.retry} />} />;
   // They lead the page until facts do, so it waits for them. Where they don't come it does without.
@@ -63,10 +66,11 @@ export default function ContractPage() {
   return (
     <ClauseSources>
       {data.stage !== 'read' ? (
-        <NotReadYet name={name} stage={data.stage} data={data} clauses={clauses} written={written.data ?? null} lost={lostOf(written)} onThrough={() => setThrough(true)} />
+        <NotReadYet name={name} stage={data.stage} data={data} clauses={clauses} written={written.data ?? null} lost={lostOf(written)} adding={adding} onThrough={() => setThrough(true)} />
       ) : (
-        <ReadContract name={name} data={data} clauses={clauses} checked={pluralise(locale, w.checked, (data.state.counts?.confirmed ?? 0) + (data.state.counts?.corrected ?? 0))} days={days} onThrough={() => setThrough(true)} />
+        <ReadContract name={name} data={data} clauses={clauses} checked={pluralise(locale, w.checked, (data.state.counts?.confirmed ?? 0) + (data.state.counts?.corrected ?? 0))} days={days} adding={adding} onThrough={() => setThrough(true)} />
       )}
+      {adding.panel}
       {/* It stands over either page: the first date that is kept already turns one into the other. */}
       {through && days.length ? <KeepDates days={days} today={data.dates.today} onClose={() => turn(false)} /> : null}
     </ClauseSources>
@@ -105,7 +109,7 @@ function Beside({ says, fills, children }: { says: ReactNode; /** Whether there 
  * Before the facts are checked nothing rests on the contract, so the page says what comes first. From the moment its words
  * are out of the file it speaks with the contract's own dates, and what Deputy has found is there with each of its steps.
  */
-function NotReadYet({ name, stage, data, clauses, written, lost, onThrough }: { name: string; stage: Exclude<ContractStage, 'read'>; data: ContractData; clauses: FactClauses; written: Written | null; lost: ReactNode; onThrough: () => void }) {
+function NotReadYet({ name, stage, data, clauses, written, lost, adding, onThrough }: { name: string; stage: Exclude<ContractStage, 'read'>; data: ContractData; clauses: FactClauses; written: Written | null; lost: ReactNode; adding: AddingByHand; onThrough: () => void }) {
   const { m, locale, layout } = useLook();
   const w = contractPageWords(locale);
   const { project } = useSession();
@@ -157,6 +161,8 @@ function NotReadYet({ name, stage, data, clauses, written, lost, onThrough }: { 
     : left ? <Go wide={layout === 'phone'} onPress={onThrough}>{w.written.through}</Go>
     : null;
   const read = data.contractId ? <Act href={`${PAGE_HREF.documents}/${data.contractId}`}>{w.read}</Act> : null;
+  // Nobody has to wait for the file, or for Deputy, to write down what they know of it.
+  const byHand = stage === 'none' || stage === 'unread' || stage === 'failed' ? adding.way : null;
   return (
     <Brief
       name={name}
@@ -191,6 +197,7 @@ function NotReadYet({ name, stage, data, clauses, written, lost, onThrough }: { 
                 {first}
                 <Acts>
                   {stage === 'partly' && !alone && waits ? <Act href={check}>{w.check}</Act> : null}
+                  {byHand}
                   {read}
                 </Acts>
               </View>
@@ -198,10 +205,12 @@ function NotReadYet({ name, stage, data, clauses, written, lost, onThrough }: { 
               <Acts>
                 {first}
                 {stage === 'partly' && !alone && waits ? <Act href={check}>{w.check}</Act> : null}
+                {byHand}
                 {read}
               </Acts>
             )}
             {reading.error ? <NotSaved error={reading.error} /> : null}
+            {adding.said}
           </View>
         </Beside>
       }
@@ -317,7 +326,17 @@ function IfLate({ data, clauses }: { data: ContractData; clauses: FactClauses })
   );
 }
 
-function ReadContract({ name, data, clauses, checked, days, onThrough }: { name: string; data: ContractData; clauses: FactClauses; checked: string; /** The dates that the contract itself writes. */ days: readonly WrittenDay[]; onThrough: () => void }) {
+/** What comes next, as the page's one orange action where nothing else is. */
+const goesOn = ({ words, ...way }: Press & { words: string; waiting?: boolean }, leads: boolean, wide: boolean) =>
+  leads ? (
+    <Go wide={wide} {...way}>
+      {words}
+    </Go>
+  ) : (
+    <Act {...way}>{words}</Act>
+  );
+
+function ReadContract({ name, data, clauses, checked, days, adding, onThrough }: { name: string; data: ContractData; clauses: FactClauses; checked: string; /** The dates that the contract itself writes. */ days: readonly WrittenDay[]; adding: AddingByHand; onThrough: () => void }) {
   const { locale, layout, scale } = useLook();
   const w = contractPageWords(locale);
   const phone = layout === 'phone';
@@ -365,12 +384,12 @@ function ReadContract({ name, data, clauses, checked, days, onThrough }: { name:
   const check = dates.groups.needs_a_date.filter((r) => r.rule);
   const undatedCount = view.undated.length + check.length;
   // Only a reading that looked for what the contract contradicts or leaves out can say that nothing is open in it.
-  const unlooked = !state.stands ? w.byHand : state.stopped ? w.partly[state.stopped === 'questions' ? 'questions' : 'issues'] : null;
+  const unlooked = !contractId ? w.noFile : !state.stands ? w.byHand : state.stopped ? w.partly[state.stopped === 'questions' ? 'questions' : 'issues'] : null;
   const facts = (state.counts?.confirmed ?? 0) + (state.counts?.corrected ?? 0);
   const says = asked.length
     ? headlines.contract.settle(at, { n: asked.length })
-    : !state.stands
-      ? headlines.contract.byHand(at, { n: facts })
+    : !state.stands || !contractId
+      ? headlines.contract.kept(at, { n: facts })
       : state.stopped
         ? headlines.contract.partly(at, { n: facts })
         : answered.points.length
@@ -382,25 +401,31 @@ function ReadContract({ name, data, clauses, checked, days, onThrough }: { name:
   const ask = asked.length && !readOnly ? <AskClient asked={asked} data={data} /> : null;
   const reading = useStartReading();
   const rest = state.stands ? 0 : days.filter((d) => !d.said).length;
-  const onward = readOnly || isReading(state) || !unlooked ? null : state.ai.available ? { words: state.stopped ? w.partly.goOn : w.startReading, onPress: reading.start, waiting: reading.waiting } : rest ? { words: pluralise(locale, w.written.rest, rest), onPress: onThrough, waiting: false } : null;
+  const onward: (Press & { words: string; waiting?: boolean }) | null = readOnly || isReading(state) || !unlooked ? null : !contractId ? { words: w.add, href: `${PAGE_HREF.documents}?add=contract` } : state.ai.available ? { words: state.stopped ? w.partly.goOn : w.startReading, onPress: reading.start, waiting: reading.waiting } : rest ? { words: pluralise(locale, w.written.rest, rest), onPress: onThrough } : null;
   // What the page asks for first is the one orange action; the rest of the reading leads only where nothing waits for an answer.
-  const goOn = onward ? ask ? <Act waiting={onward.waiting} onPress={onward.onPress}>{onward.words}</Act> : <Go wide={phone} waiting={onward.waiting} onPress={onward.onPress}>{onward.words}</Go> : null;
+  const goOn = onward ? goesOn(onward, !ask, phone) : null;
+  const byHand = readOnly ? null : adding.way;
   const actions = (
     <View style={{ marginTop: phone ? 20 : 24 }}>
       {phone ? (
         <View style={{ gap: 8 }}>
           {ask}
           {goOn}
-          {read}
+          <Acts>
+            {byHand}
+            {read}
+          </Acts>
         </View>
       ) : (
         <Acts>
           {ask}
           {goOn}
+          {byHand}
           {read}
         </Acts>
       )}
       {reading.error ? <NotSaved error={reading.error} /> : null}
+      {adding.said ? <View style={{ marginTop: 14 }}>{adding.said}</View> : null}
     </View>
   );
   const points = answered.points.length ? (
@@ -428,8 +453,9 @@ function ReadContract({ name, data, clauses, checked, days, onThrough }: { name:
     <Brief
       name={name}
       end={
-        // On a phone with large letters its line has room for the page's name alone. The same count is at the page's foot.
-        phone && scale > 1.3 ? undefined : (
+        // On a phone with large letters its line has room for the page's name alone. The same count is at the page's foot. What
+        // was kept by hand was not read, and the largest words count it already.
+        (phone && scale > 1.3) || !state.stands || !contractId ? undefined : (
           <Words as="note" tone="mute">
             {checked}
           </Words>
@@ -472,7 +498,7 @@ function ReadContract({ name, data, clauses, checked, days, onThrough }: { name:
             <Col of={7}>
               <Heading size="name">{setup.setup ? w.before.titleOnce : w.before.title}</Heading>
               {!proposing ? (
-                <BeforePayment setup={setup} readOnly={readOnly} proposal={proposal} documentIdOf={documentIdOf} onChoose={() => setOpen({ is: 'setup' })} />
+                <BeforePayment setup={setup} noFile={!contractId} readOnly={readOnly} proposal={proposal} documentIdOf={documentIdOf} onChoose={() => setOpen({ is: 'setup' })} />
               ) : proposing.error ? (
                 <NotLoaded error={proposing.error} onRetry={proposing.retry} />
               ) : (
@@ -555,7 +581,7 @@ function ReadContract({ name, data, clauses, checked, days, onThrough }: { name:
       ) : null}
       {open?.is === 'rule' ? <FactRulePanel key={open.ruleId ?? open.factId} factId={open.factId} label={open.label} ruleId={open.ruleId} version={open.version} {...(open.ruleId ? ruleNow(open.ruleId) : {})} onClose={shut} /> : null}
       {open?.is === 'edit' ? <EditRulePanel key={open.rule.id} rule={ruleNow(open.rule.id).existing ?? open.rule} version={ruleNow(open.rule.id).version ?? open.version} onClose={shut} /> : null}
-      {open?.is === 'setup' ? <SetupPanel setup={setup} onClose={shut} /> : null}
+      {open?.is === 'setup' ? <SetupPanel setup={setup} noFile={!contractId} onClose={shut} /> : null}
       {open?.is === 'clause' ? <FromClausePanel onClose={shut} /> : null}
     </Brief>
   );

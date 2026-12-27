@@ -3,16 +3,14 @@
  * is known before it is drawn, so its words are measured once, aside, and set plainly.
  */
 import { memo, useMemo } from 'react';
-import { Platform, Text, type TextStyle } from 'react-native';
-import { estimateTextWidth } from '@almodeer/charts';
+import { Text } from 'react-native';
 import { isolate, keepTogether, scriptRuns, textDirection, type Locale, type SayPart } from '@almodeer/i18n';
 import type { StyleWeight } from '@almodeer/tokens';
 import { longestThatFits } from '../kit/cut';
 import { useLettersCame } from '../kit/lettersCame';
 import { useLook, type Look } from '../kit/look';
+import { wideIn, type Face } from '../kit/wide';
 import { domProps, isWeb, web } from '../ui/web';
-
-type Face = Pick<TextStyle, 'fontFamily' | 'fontSize' | 'letterSpacing'>;
 
 export interface Faces {
   locale: Locale;
@@ -20,28 +18,6 @@ export interface Faces {
   of: (style: 'body' | 'note' | 'small', weight: StyleWeight, script: Locale) => Face & { lineHeight: number };
   /** How wide words come out in a style. */
   wide: (text: string, style: 'body' | 'note' | 'small', weight: StyleWeight) => number;
-}
-
-let pen: CanvasRenderingContext2D | null = null;
-const known = new Map<string, number>();
-
-/**
- * A browser says how wide words are in a face; the apps reckon it, a little wide. `came` is how many times letters have come
- * in: a face that wasn't here yet was measured as another.
- */
-function measured(text: string, face: Face, came: number): number {
-  if (Platform.OS !== 'web' || typeof document === 'undefined') return estimateTextWidth(text, face.fontSize as number);
-  const font = `${face.fontSize as number}px ${face.fontFamily}`;
-  const key = `${came}|${font}|${text}`;
-  const before = known.get(key);
-  if (before !== undefined) return before;
-  pen ??= document.createElement('canvas').getContext('2d');
-  if (!pen) return estimateTextWidth(text, face.fontSize as number);
-  pen.font = font;
-  const width = pen.measureText(text).width + text.length * ((face.letterSpacing as number) ?? 0);
-  if (known.size > 20_000) known.clear();
-  known.set(key, width);
-  return width;
 }
 
 export function facesOf(look: Pick<Look, 'locale' | 'dir' | 'letters'>, came = 0): Faces {
@@ -58,7 +34,7 @@ export function facesOf(look: Pick<Look, 'locale' | 'dir' | 'letters'>, came = 0
     locale: look.locale,
     dir: look.dir,
     of,
-    wide: (text, style, weight) => scriptRuns(look.locale, keepTogether(text)).reduce((sum, run) => sum + measured(run.text, of(style, weight, run.script), came), 0),
+    wide: (text, style, weight) => scriptRuns(look.locale, keepTogether(text)).reduce((sum, run) => sum + wideIn(run.text, of(style, weight, run.script), came), 0),
   };
 }
 

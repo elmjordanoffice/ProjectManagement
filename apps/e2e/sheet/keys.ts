@@ -1875,6 +1875,28 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'facts: a change that is refused once its panel was closed is told by its name alone, and not where the fact stands as well',
+    story: 'p4-facts/checkedLate',
+    width: 1440,
+    run: async (page, lang) => {
+      await page.getByRole('button', { name: pick(lang, 'More for this fact', 'المزيد لهذه المعلومة') }).first().click();
+      await page.getByRole('menuitem', { name: pick(lang, 'Change it', 'تعديلها') }).click();
+      const panel = page.getByRole('dialog', { name: pick(lang, 'Change the fact', 'تعديل المعلومة') });
+      await panel.getByRole('textbox').first().fill(pick(lang, 'Kick-off meeting', 'اجتماع الانطلاق'));
+      await panel.getByRole('button', { name: pick(lang, 'Save', 'حفظ') }).click();
+      await panel.getByRole('button', { name: pick(lang, 'Close', 'إغلاق'), exact: true }).click();
+      await panel.waitFor({ state: 'detached' });
+      await listen(page);
+      const wrong = pick(lang, 'It wasn’t saved.', 'لم يُحفظ.');
+      const refused = await answered(page, wrong);
+      if (refused) return refused;
+      const told = asWritten(await page.locator('body').innerText()).split(wrong).length - 1;
+      if (told !== 1) return `it is said ${told} times that it wasn’t saved`;
+      await page.getByRole('button', { name: pick(lang, 'Try again', 'إعادة المحاولة'), exact: true }).click();
+      return answered(page, pick(lang, 'It’s saved now.', 'حُفظ الآن.'));
+    },
+  },
+  {
     name: 'contract: what one promise failed with goes once another one’s date is taken back',
     story: 'p4-contract/undating',
     width: 1440,

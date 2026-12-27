@@ -403,6 +403,9 @@ export const contractItem = pgTable('contract_item', {
   reviewNote: text('review_note'),
   reviewedBy: uuid('reviewed_by'),
   reviewedAt: ts('reviewed_at'),
+  addedBy: uuid('added_by'),
+  sameAs: uuid('same_as'),
+  stood: jsonb('stood'),
   ...versioned,
 });
 
@@ -836,6 +839,9 @@ export const contractSetup = pgTable('contract_setup', {
   feeCitationId: uuid('fee_citation_id'),
   vatCitationId: uuid('vat_citation_id'),
   ...factLink('pay'),
+  payUnit: text('pay_unit').$type<'calendar_days' | 'working_days'>(),
+  feeByHand: boolean('fee_by_hand').notNull().default(false),
+  vatByHand: boolean('vat_by_hand').notNull().default(false),
   confirmedBy: uuid('confirmed_by').notNull(),
   confirmedAt: ts('confirmed_at').notNull().defaultNow(),
   ...versioned,

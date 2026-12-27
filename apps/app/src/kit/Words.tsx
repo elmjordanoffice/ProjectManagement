@@ -93,7 +93,8 @@ const textOf = (children: ReactNode): string =>
 /** From this size of letters on, a date with its year is wider than a phone's narrow columns. */
 const VERY_LARGE = 1.6;
 
-const held = ({ layout, scale }: Pick<Look, 'layout' | 'scale'>, text: string) => keepTogether(text, layout === 'phone' && scale >= VERY_LARGE);
+/** Words with whatever belongs together held on one line. */
+export const held = ({ layout, scale }: Pick<Look, 'layout' | 'scale'>, text: string) => keepTogether(text, layout === 'phone' && scale >= VERY_LARGE);
 
 /** With the places where a line may end inside an address. A page would break it anywhere; what is copied from it stays whole. */
 function withBreaks(text: string): ReactNode {

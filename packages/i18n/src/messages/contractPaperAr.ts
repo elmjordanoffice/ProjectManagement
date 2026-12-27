@@ -75,7 +75,6 @@ export const contractPaperAr: typeof contractPaperEn = {
     changed: 'عُدّلت وأُكدت في {date}',
     was: 'قرأ النائب: {values}',
     answer: 'مصدرها إجابة عن سؤال.',
-    added: 'أُضيفت يدويًا.',
     owes: { client: 'على العميل', supplier: 'علينا', both: 'على الطرفين', other: 'على طرف آخر' },
     look: { date_not_in_quote: 'لا يرد تاريخها في هذا النص. تلزم المقارنة بينهما قبل التأكيد.', number_not_in_quote: 'لا يرد رقمها في هذا النص. تلزم المقارنة بينهما قبل التأكيد.' },
     confirm: 'تأكيد',

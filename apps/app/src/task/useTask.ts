@@ -28,6 +28,10 @@ export type Step =
   | { at: 'task' }
   | { at: 'name' }
   | { at: 'who' }
+  /** Somebody who isn't on the project yet, by the name they were looked for. */
+  | { at: 'newPerson'; named: string }
+  /** The invitation of whoever was added so. */
+  | { at: 'invited'; id: string }
   /** Everything that waits on it. */
   | { at: 'list' }
   /** The day it lands, for one of its owners. */

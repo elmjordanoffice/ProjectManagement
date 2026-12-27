@@ -8,6 +8,7 @@ import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import {
+  byHandWords,
   clauseLine,
   contractPageWords,
   contractPaperWords,
@@ -15,6 +16,7 @@ import {
   feeLine,
   firstName,
   formatDate,
+  handSaid,
   interpolate,
   isolate,
   isolateName,
@@ -501,7 +503,7 @@ function OneFact({ of, here, onKeep }: { of: CardOf; here: FactHere; onKeep: () 
   // Only what its line hasn't said already.
   const title = fieldRows(m, locale, asItem(fact)).filter((r) => r.text && r.value && !own.value.includes(r.value) && !(own.rest ?? '').includes(r.value) && r.key !== 'rateBase' && r.key !== 'dueRule');
   const about = fact.kind === 'obligation' || fact.kind === 'scope' || fact.kind === 'acceptance_criterion' ? ((fact.fields as Record<string, string | null>)[fact.kind === 'scope' ? 'statement' : fact.kind === 'obligation' ? 'description' : 'criterion'] ?? null) : null;
-  const by = isOpen(fact) ? null : fact.reviewedOn ? interpolate(fact.reviewStatus === 'corrected' ? w.changed : w.confirmed, { date: formatDate(locale, fact.reviewedOn, 'medium') }) : null;
+  const by = isOpen(fact) || (fact.added && fact.reviewStatus === 'confirmed') ? null : fact.reviewedOn ? interpolate(fact.reviewStatus === 'corrected' ? w.changed : w.confirmed, { date: formatDate(locale, fact.reviewedOn, 'medium') }) : null;
   const was = wasRead(m, locale, fact);
   return (
     <View style={{ gap: 6 }}>
@@ -535,9 +537,19 @@ function OneFact({ of, here, onKeep }: { of: CardOf; here: FactHere; onKeep: () 
           <Row plain caret name={<Words as="note">{interpolate(w.used, { page })}</Words>} open={{ href: PAGE_HREF[used] }} />
         </Rows>
       ) : null}
-      {fact.origin !== 'extracted' || by ? (
+      {fact.added ? (
         <Words as="note" tone="mute">
-          {[fact.origin === 'answered' ? w.answer : fact.origin === 'manual' ? w.added : null, by].filter(Boolean).join(' ')}
+          {handSaid(locale, fact.added)}
+        </Words>
+      ) : null}
+      {fact.origin === 'answered' || by ? (
+        <Words as="note" tone="mute">
+          {[fact.origin === 'answered' ? w.answer : null, by].filter(Boolean).join(' ')}
+        </Words>
+      ) : null}
+      {isOpen(fact) && fact.sameAs ? (
+        <Words as="note" weight="500">
+          {byHandWords(locale).again}
         </Words>
       ) : null}
       {was ? (

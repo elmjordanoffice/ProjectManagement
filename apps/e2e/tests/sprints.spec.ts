@@ -592,8 +592,8 @@ test('work in no sprint, which the plan has no row of, opens as the backlog has 
   await expect(told(page, gone)).toHaveCount(0);
 
   await sprint.click();
-  await page.getByRole('menuitemradio', { name: /^Sprint 5/ }).click();
-  await expect(sprint).toHaveAccessibleName(/^Sprint: Sprint 5/);
+  await page.getByRole('menuitemradio', { name: /^Sprint\s5/ }).click();
+  await expect(sprint).toHaveAccessibleName(/^Sprint: Sprint\s5/);
   await panel.getByRole('button', { name: 'Open the task', exact: true }).click();
   await expect(panel.getByRole('combobox', { name: 'Write a comment' })).toBeVisible();
   await expect(sprint).toHaveCount(0);

@@ -167,6 +167,7 @@ Rules:
 - Numbers use tabular figures wherever they align (IDs such as MDR-142, dates in lists, amounts, durations).
 - Digits: Western digits (0–9) by default in both languages, which is the norm in Gulf business documents; a per-user setting for Eastern Arabic digits arrives with the settings screen. Contract quotes always show the digits the contract used.
 - Text scales with the system setting up to 200%. Layouts reflow rather than truncate; only fixed chrome (tab labels, badges) caps its scale at 1.3× and moves full labels into accessible names.
+- No word is broken in the middle. Where the longest word of a paper's name in a phone's bar, of a title or a heading on its sheet, or of a slide's title has no room at the size the reader asks for, all of that line is set smaller, and never under its usual size (`useGrowth`).
 
 ## 5. Space, layout and shape
 

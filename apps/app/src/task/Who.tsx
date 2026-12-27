@@ -26,7 +26,7 @@ const plain = (words: string) => words.toLocaleLowerCase().normalize('NFKD').rep
 
 /** Who does it, how much of their time it takes, and, for who keeps the plan, everyone else with how full their weeks are. */
 export function Who() {
-  const { w, snapshot, task, owners, canEdit, change } = useTaskPage();
+  const { w, snapshot, task, owners, canEdit, change, go } = useTaskPage();
   const trpc = useTRPC();
   const actions = usePlanActions();
   const [all, setAll] = useState(false);
@@ -42,7 +42,18 @@ export function Who() {
   const shown = all ? found : others.slice(0, FACES);
   useFound(asked, found.length);
   const s = w.who;
-  if (!snapshot.people.length) return <Words tone="mute">{s.none}</Words>;
+  const fresh = can ? (
+    <Act small onPress={() => go({ at: 'newPerson', named: all && !found.length ? query.trim() : '' })}>
+      {s.fresh}
+    </Act>
+  ) : null;
+  if (!snapshot.people.length)
+    return (
+      <View>
+        <Words tone="mute">{s.none}</Words>
+        {fresh ? <Acts>{fresh}</Acts> : null}
+      </View>
+    );
   return (
     <View>
       {owners.length ? (
@@ -72,14 +83,17 @@ export function Who() {
             ))}
           </View>
           {all && !found.length ? <Words tone="mute">{w.fill(w.order.unfound, { query: query.trim() })}</Words> : null}
-          {!all && others.length > FACES ? (
-            <Acts>
+          <Acts>
+            {!all && others.length > FACES ? (
               <Act small onPress={() => grows(() => setAll(true))}>
                 {s.add}
               </Act>
-            </Acts>
-          ) : null}
+            ) : null}
+            {fresh}
+          </Acts>
         </Block>
+      ) : fresh ? (
+        <Acts>{fresh}</Acts>
       ) : null}
     </View>
   );

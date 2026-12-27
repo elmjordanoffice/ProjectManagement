@@ -17,6 +17,9 @@
  *
  * And migration 0193, on a database that has everything before it: the guests who stood on our own side of a project lose
  * that access, but for the last who runs one, and whoever deploys is told how many.
+ *
+ * And migration 0200, on a database whose managers have written how a co-manager stands: all of it is left, and she reads
+ * none of it any more.
  */
 import { mkdtemp, readFile, readdir, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -41,6 +44,8 @@ const PHASE_5 = `${TEST_DB}_p5`;
 const atPhase5 = (file: string) => file < '0112';
 /** A database that has everything before migration 0193. */
 const BEFORE_0193 = `${TEST_DB}_0192`;
+/** A database that has everything before migration 0200. */
+const BEFORE_0200 = `${TEST_DB}_0199`;
 /** The migrations of step 3f-a as deployed: everything up to 0079, without step 3f-b's 0055 and 0060. */
 const deployed = (file: string) => file <= '0079' && !file.startsWith('0055_') && !file.startsWith('0060_');
 
@@ -99,6 +104,7 @@ afterAll(async () => {
     await c.query(`drop database if exists ${STEP_3H} with (force)`);
     await c.query(`drop database if exists ${PHASE_5} with (force)`);
     await c.query(`drop database if exists ${BEFORE_0193} with (force)`);
+    await c.query(`drop database if exists ${BEFORE_0200} with (force)`);
   });
 });
 
@@ -523,5 +529,62 @@ describe('upgrading a database that has guests on our own side of a project (mig
     await migrate(roleUrl('owner', FRESH), MIGRATIONS, (note) => said.push(note));
     expect(said).toEqual([]);
     expect(await admin(async (c) => (await c.query('select count(*)::int as n from audit_event')).rows, FRESH)).toEqual([{ n: 0 }]);
+  }, 180_000);
+});
+
+describe('what a project’s managers wrote of how a co-manager stands, before migration 0200', () => {
+  const id = (n: number) => `01a2309f-0000-7000-8000-0000000007${String(n).padStart(2, '0')}`;
+  const [org, project, ours, theirs, runs, helps] = [id(1), id(2), id(3), id(4), id(5), id(6)];
+  /** The rows of the register: the co-manager under both of their names, and the client. */
+  const rows = { helps: id(11), again: id(12), client: id(13) } as const;
+  type Row = keyof typeof rows;
+
+  beforeAll(async () => {
+    await remake(BEFORE_0200);
+    const files = (await readdir(MIGRATIONS)).filter((f) => f.endsWith('.sql'));
+    const before = await mkdtemp(path.join(tmpdir(), 'almodeer-0199-'));
+    for (const f of files.filter((name) => name < '0200')) await symlink(path.join(MIGRATIONS, f), path.join(before, f));
+    await migrate(roleUrl('owner', BEFORE_0200), before);
+    await admin(async (c) => {
+      await c.query("set session_replication_role = 'replica'");
+      await c.query("insert into organisation (id, name, kind) values ($1, 'Managers Co', 'company')", [org]);
+      await c.query("insert into project (id, org_id, name, code, starts_on, finishes_on, progress_kept_from) values ($1, $2, 'Stands', 'STA', '2027-01-03', '2027-12-30', '2027-01-03')", [project, org]);
+      await c.query("insert into party (id, org_id, project_id, name, kind) values ($1, $3, $4, 'Managers Co', 'internal'), ($2, $3, $4, 'The client', 'client')", [ours, theirs, org, project]);
+      for (const [who, name, role] of [[runs, 'runs', 'manager'], [helps, 'helps', 'co_manager']] as const) {
+        await c.query('insert into app_user (id, email, name) values ($1, $2, $3)', [who, `${name}@managers.example`, name]);
+        await c.query("insert into membership (id, org_id, user_id, role) values (gen_random_uuid(), $1, $2, 'member')", [org, who]);
+        await c.query('insert into project_member (id, org_id, project_id, user_id, role, party_id) values (gen_random_uuid(), $1, $2, $3, $4::project_role, $5)', [org, project, who, role, ours]);
+      }
+      for (const [name, row] of Object.entries(rows)) {
+        const [person, client] = [crypto.randomUUID(), name === 'client'];
+        await c.query('insert into person (id, org_id, project_id, party_id, name, user_id) values ($1, $2, $3, $4, $5, $6)', [person, org, project, client ? theirs : ours, name, client ? null : helps]);
+        await c.query("insert into stakeholder (id, org_id, project_id, person_id, party_id, state, origin, confirmed_by, confirmed_at, created_by) values ($1, $2, $3, $4, $5, 'confirmed', 'team', $6, now(), $6)", [row, org, project, person, client ? theirs : ours, runs]);
+      }
+      // The manager wrote of each, and the co-manager of the client and of themself.
+      for (const [row, by] of [['helps', runs], ['again', runs], ['client', runs], ['client', helps], ['helps', helps]] as const) {
+        await c.query("insert into stakeholder_assessment (id, org_id, project_id, stakeholder_id, attitude, assessed_by) values (gen_random_uuid(), $1, $2, $3, 'neutral', $4)", [org, project, rows[row], by]);
+      }
+    }, BEFORE_0200);
+  }, 180_000);
+
+  /** The rows whose assessments somebody reads, one for each. */
+  const read = async (who: string): Promise<Row[]> => {
+    const c = new pg.Client({ connectionString: roleUrl('app', BEFORE_0200) });
+    await c.connect();
+    try {
+      await c.query("select set_config('app.user_id', $1, false), set_config('app.org_id', $2, false)", [who, org]);
+      const found = (await c.query<{ stakeholder_id: string }>('select stakeholder_id from stakeholder_assessment')).rows;
+      return found.map((r) => (Object.keys(rows) as Row[]).find((name) => rows[name] === r.stakeholder_id)!).sort();
+    } finally {
+      await c.end();
+    }
+  };
+
+  it('all stays, and the co-manager, who read it all before, reads nothing of themself after it', async () => {
+    const all = ['again', 'client', 'client', 'helps', 'helps'];
+    expect([await read(runs), await read(helps)]).toEqual([all, all]);
+    await migrate(roleUrl('owner', BEFORE_0200));
+    expect([await read(runs), await read(helps)]).toEqual([all, ['client', 'client']]);
+    expect(await admin(async (c) => (await c.query('select count(*)::int as n from stakeholder_assessment')).rows, BEFORE_0200)).toEqual([{ n: 5 }]);
   }, 180_000);
 });

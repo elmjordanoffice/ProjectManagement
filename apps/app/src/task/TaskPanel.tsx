@@ -31,6 +31,7 @@ import { Fills, Follows } from './Fills';
 import { useGiveDate } from './GiveDate';
 import { useInBacklog } from './inBacklog';
 import { LeadPart, PersonRow, Stands, Time } from './Lead';
+import { Invited, NewPerson } from './NewPerson';
 import { NotesFold } from './Notes';
 import { AddLink, OrderFold, useLinkForm } from './Order';
 import { Block, Said } from './parts';
@@ -113,6 +114,9 @@ function Opened({ page }: { page: TaskPage }) {
         <Who />
       </Panel>
     );
+  const toWho = { words: w.who.title, onPress: () => go({ at: 'who' }) };
+  if (step.at === 'newPerson') return <NewPerson named={step.named} within={{ back: toWho, sub: inside.sub }} />;
+  if (step.at === 'invited') return <Invited id={step.id} back={toWho} />;
   if (step.at === 'list')
     return (
       <Panel {...inside} title={w.waits.fold}>

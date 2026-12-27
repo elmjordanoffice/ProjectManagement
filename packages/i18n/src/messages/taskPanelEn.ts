@@ -42,6 +42,7 @@ export const taskPanelEn = {
     noAccount: 'Has no account here',
     add: 'Someone else',
     adding: 'Add someone',
+    fresh: 'Someone who isn’t on the project yet',
     find: 'Find a name',
     none: 'Nobody is on the project yet. People are added on Team and roles.',
     on: 'Does it now',

@@ -364,6 +364,7 @@ export const plansEn = {
     handover_met: 'Closure pack {how} on {date} · {party}',
     handover_waiting: plural({ one: 'Waiting for 1 party to accept a closure pack.', other: 'Waiting for {count} parties to accept a closure pack.' }),
     reading_not_done: 'The documents haven’t been read yet.',
+    facts_by_hand: plural({ one: '1 fact added by hand. The project manager confirms it once everything the contract says is here.', other: '{count} facts added by hand. The project manager confirms it once everything the contract says is here.' }),
     facts_waiting: plural({ one: '1 fact is waiting for your review.', other: '{count} facts are waiting for your review.' }),
     facts_reviewed: plural({ one: '1 fact reviewed.', other: '{count} facts reviewed.' }),
     plan_not_approved: '{plan} isn’t approved yet.',

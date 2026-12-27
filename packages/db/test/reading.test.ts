@@ -264,6 +264,96 @@ describe('citations', () => {
   });
 });
 
+describe('a fact added by hand (migration 0199)', () => {
+  const add = async (q: Query, addedBy: string | null = null) =>
+    (
+      await q(
+        `insert into contract_item (id, org_id, project_id, kind, fields, origin, review_status, reviewed_by, reviewed_at, added_by)
+         values (app.uuidv7(), $1, $2, 'deliverable', '{"title": "Search guide"}', 'manual', 'confirmed', app.user_id(), now(), $3) returning id, added_by`,
+        [DEMO.org, DEMO.project, addedBy],
+      )
+    )[0]! as { id: string; added_by: string | null };
+  const cite = async (q: Query, item: string, quote: string) =>
+    (
+      await q(
+        `insert into citation (id, org_id, project_id, subject_type, subject_id, passage_id, quote, start_offset, end_offset)
+         values (app.uuidv7(), $1, $2, 'contract_item', $3, $4, $5, 0, $6) returning id`,
+        [DEMO.org, DEMO.project, item, READING.passage, quote, quote.length],
+      )
+    )[0]!.id as string;
+  const quotes = async (q: Query, item: string) => (await q("select id from citation where subject_type = 'contract_item' and subject_id = $1", [item])).map((c) => c.id);
+
+  it('is in the name of whoever adds it, whoever they say, and stays so', async () => {
+    await app.as(U.layla.id, DEMO.org, async (q) => {
+      expect((await add(q, U.hana.id)).added_by).toBe(U.layla.id);
+      expect((await add(q)).added_by).toBe(U.layla.id);
+      const read = await q("insert into contract_item (id, org_id, project_id, run_id, kind, fields, origin, added_by) values (app.uuidv7(), $1, $2, $3, 'scope', '{}', 'extracted', $4) returning added_by", [DEMO.org, DEMO.project, READING.run, U.layla.id]);
+      expect(read[0]!.added_by).toBeNull();
+    });
+    await expectDenied(app.as(U.layla.id, DEMO.org, async (q) => q('update contract_item set added_by = $1 where id = $2', [U.hana.id, (await add(q)).id])));
+  });
+
+  it('keeps its changes while it is taken back, and what was read goes back to what was read', async () => {
+    const changed = `fields = '{"title": "Guide"}', extracted_fields = '{"title": "Search guide"}', review_status = 'rejected', rejection_reason = 'not_relevant'`;
+    await app.as(U.layla.id, DEMO.org, async (q) => q(`update contract_item set ${changed} where id = $1`, [(await add(q)).id]));
+    await expect(app.as(U.layla.id, DEMO.org, (q) => q(`update contract_item set ${changed}, reviewed_by = $1, reviewed_at = now() where id = $2`, [U.layla.id, READING.item]))).rejects.toThrow(/contract_item_was_check/);
+  });
+
+  it('is said again only by a fact of its own project that was read, which keeps what it took the place of', async () => {
+    await app.as(U.layla.id, DEMO.org, async (q) => {
+      const { id } = await add(q);
+      expect(await q(`update contract_item set same_as = $1, stood = '{"fields": {}}' where id = $2 returning id`, [id, READING.item])).toHaveLength(1);
+    });
+    const refused = async (sql: string, params: (id: string) => unknown[], why: RegExp) => expect(app.as(U.layla.id, DEMO.org, async (q) => q(sql, params((await add(q)).id)))).rejects.toThrow(why);
+    await refused('update contract_item set same_as = $1 where id = $2', (id) => [READING.item, id], /contract_item_same_as_check/);
+    await refused(`update contract_item set stood = '{}' where id = $1`, () => [READING.item], /contract_item_stood_with_same_as/);
+    await expect(
+      owner.as(null, null, async (q) => {
+        const other = (await q("insert into contract_item (id, org_id, project_id, kind, fields, origin) values (app.uuidv7(), $1, $2, 'scope', '{}', 'manual') returning id", [OTHER.org, OTHER.project]))[0]!.id;
+        await q('update contract_item set same_as = $1 where id = $2', [other, READING.item]);
+        await q('set constraints all immediate');
+      }),
+    ).rejects.toThrow(/contract_item_same_as_fkey/);
+  });
+
+  it('gives up its quotes to a manager alone, all but those that are kept, and what was read gives up none', async () => {
+    await app.as(U.hana.id, DEMO.org, async (q) => {
+      const { id } = await add(q);
+      const [first, second] = [await cite(q, id, READING.quote.slice(0, 20)), await cite(q, id, READING.quote.slice(5, 30))];
+      expect(await count(q, 'select app.take_off_quotes($1, $2) as n', [id, [second]])).toBe(1);
+      expect(await quotes(q, id)).toEqual([second]);
+      expect(first).not.toBe(second);
+      expect(await count(q, 'select app.take_off_quotes($1) as n', [id])).toBe(1);
+      expect(await quotes(q, id)).toEqual([]);
+    });
+    await expect(app.as(U.layla.id, DEMO.org, (q) => q('select app.take_off_quotes($1)', [READING.item]))).rejects.toThrow(/only a manager changes the clause of a fact added by hand/);
+    for (const [user, org, why] of [[U.yousef.id, DEMO.org, /only a manager/], [U.salma.id, DEMO.org, /only a manager/], [OTHER.pm.id, OTHER.org, /fact not found/]] as const) {
+      await expect(
+        owner.as(null, null, async (q) => {
+          await q("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)", [U.layla.id, DEMO.org]);
+          const { id } = await add(q);
+          await q("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)", [user, org]);
+          await q('select app.take_off_quotes($1)', [id]);
+        }),
+      ).rejects.toThrow(why);
+    }
+  });
+
+  it('is cited by nothing while it has no quote, and by its quote once it has one', async () => {
+    // Only the guards of the database ask this, as its owner.
+    await owner.as(null, null, async (q) => {
+      await q("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)", [U.layla.id, DEMO.org]);
+      const { id } = await add(q);
+      const cites = async (ids: string[], fact = id) => (await q('select app.cites_fact($1::jsonb, $2, $3) as is', [JSON.stringify(ids), DEMO.project, fact]))[0]!.is;
+      expect(await cites([])).toBe(true);
+      const quote = await cite(q, id, READING.quote.slice(0, 20));
+      expect([await cites([]), await cites([quote])]).toEqual([false, true]);
+      // What was read is never cited by an empty list.
+      expect(await cites([], READING.item)).toBe(false);
+    });
+  });
+});
+
 describe('the job queue', () => {
   it('a job is claimed by one worker at a time, retried after a delay, and finished', async () => {
     await owner.as(null, null, async (q) => {

@@ -1,4 +1,5 @@
 import type { PartyKind, QualityStatus } from '@almodeer/domain';
+import type { HandActs } from '../../contract/byHand/useByHand';
 import type { ChangeItem } from '../../money/data';
 import type { Check } from '../data';
 import type { ExportAsked } from '../ExportPanel';
@@ -13,6 +14,13 @@ export type { Back };
 /** What the deliverables' buttons do. Each is done when it resolves, with the page read again; one that can be taken back gives the way. */
 export interface ScopeActs {
   did: Keep;
+  /** Writes down a deliverable by hand. */
+  add: HandActs['add'];
+  /** Changes one that was added by hand, or takes it off the list. */
+  change: HandActs['change'];
+  takeOff: HandActs['takeOff'];
+  /** Makes a milestone in the plan for a deliverable that has none, and links the two. */
+  makeMilestone: (deliverable: ScopeDeliverable) => Promise<Back>;
   /** Sets the contract's own test on the deliverables that it is about. */
   useTest: (test: ContractTest) => Promise<Back>;
   /** Links each to the milestone suggested for it. */

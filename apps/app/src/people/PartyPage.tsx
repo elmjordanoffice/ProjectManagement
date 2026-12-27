@@ -182,7 +182,7 @@ function Shown({ party, read, missing, w, from, heard, call, owed: { data, tasks
       </Framed>
       <ListPanel open={beside?.what === 'list'} onClose={close} title={party.name} groups={listed(pieces, w, (due) => slipDue({ locale, today }, due, true), task.open)} />
       {beside?.what === 'invite' ? <InvitePanel key={beside.of?.id ?? 'new'} parties={read.parties} start={beside.of} adds={read.edits} w={tw} onClose={close} onMade={(id) => setBeside({ what: 'invitation', id })} /> : null}
-      {beside?.what === 'add' ? <AddPanel key={party.id} parties={read.parties} from={party} w={tw} onClose={close} onInvited={(id) => setBeside({ what: 'invitation', id })} /> : null}
+      {beside?.what === 'add' ? <AddPanel key={party.id} parties={read.parties} from={party} w={tw} onClose={close} onAdded={({ invitationId: id }) => (id ? setBeside({ what: 'invitation', id }) : close())} /> : null}
       {beside?.what === 'rename' ? <RenamePanel key={party.id} party={party} w={tw} onClose={close} /> : null}
       {beside?.what === 'invitation' ? <InvitationPanel key={beside.id} id={beside.id} read={read} w={tw} onClose={close} /> : null}
     </>

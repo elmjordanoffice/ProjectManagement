@@ -44,7 +44,9 @@ const HOURS = itemOf('Show each branch’s opening hours');
 const PHARMACIST = itemOf('Pharmacist approves or queries a refill');
 
 const [wadi] = base['projects.list'].filter((p) => p.code === 'WGR');
-const manager: Answers = { ...base, 'projects.list': [wadi], 'backlog.item': ({ taskId }: { taskId: string }) => base['backlog.item'][taskId] };
+/** The plan has a row of each item in the sprint, which then opens as a task too. */
+const plan = { tasks: items as unknown } as Out['plan']['get'];
+const manager: Answers = { ...base, 'plan.get': plan, 'projects.list': [wadi], 'backlog.item': ({ taskId }: { taskId: string }) => base['backlog.item'][taskId] };
 
 const none = { plan: false, start: false, close: false, cancel: false, moveAny: false, columns: false, phases: false };
 const as = (role: 'team' | 'sponsor', over: Answers): Answers => ({
