@@ -55,7 +55,7 @@ function Give({ owner, on, onDay, share, onShare, why, spot }: { owner: Owner; o
   const dates = w.due(c?.otherDue ? [due, c.otherDue] : [due]);
   const late = pastDates(today, c?.otherDue ? [due, c.otherDue] : [due], w.schedule, task.milestone);
   const last = isoOf(dayNumber(today) + YEAR);
-  const notes = useMemo(() => [due, c?.otherDue].filter((d): d is string => !!d && d > today).map((d) => ({ on: d, words: w.fill(w.schedule.dueStart, { date: w.day(d) }) })), [due, c?.otherDue, today, w]);
+  const notes = useMemo(() => [due, c?.otherDue].filter((d): d is string => !!d && d > today).map((d) => ({ on: d, words: w.fill(w.schedule.dueStart, { date: '' }).trim() })), [due, c?.otherDue, today, w]);
   const before = !owner.checkedOn
     ? null
     : owner.expectedOn

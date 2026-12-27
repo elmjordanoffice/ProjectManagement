@@ -408,8 +408,10 @@ const TableRow = memo(function TableRow(p: TableRowProps) {
           </View>
         );
       case 'due': {
+        // The day late counts from, as every list of tasks has it: in grey where it is the plan's own finish and no contract date.
         const dates = done ? [] : owes(task);
-        return dates.length ? said(w.dueDays(dates)) : null;
+        if (dates.length) return said(w.dueDays(dates));
+        return !done && !task.summary && task.due ? said(w.day(task.due), 'mute') : null;
       }
       case 'who':
         return row.owners.length ? (

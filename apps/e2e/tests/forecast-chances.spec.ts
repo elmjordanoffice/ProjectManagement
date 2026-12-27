@@ -94,10 +94,10 @@ test('F1: the task sheet shows Requirements workshops\' actual dates, kept from 
   await expect(heading(yousef, 'Schedule')).toBeVisible();
   const panel = await openTask(yousef, 'Requirements workshops');
   await unfold(panel, 'Dates');
-  // Each day under its own name, apart from the plan's own start and finish, and kept on one line.
+  // What was planned and what was done, a line each.
   const lines = (await panel.innerText()).split('\n').map((l) => l.trim());
-  expect(lines[lines.indexOf('Started') + 1]).toMatch(/^24\sJanuary$/);
-  expect(lines[lines.indexOf('Ended') + 1]).toMatch(/^4\sFebruary$/);
+  expect(lines[lines.indexOf('Planned') + 1]).toMatch(/^18\sto\s31\sJanuary$/);
+  expect(lines[lines.indexOf('Actual') + 1]).toMatch(/^24\sJanuary\sto\s4\sFebruary$/);
   await yousef.context().close();
 });
 

@@ -177,8 +177,13 @@ function Parts() {
   const page = useTaskPage();
   const { task, lead, mine, snapshot, readOnly } = page;
   const path = lead === 'path';
-  // A milestone's way to its acceptance says how it stands; that it was just marked met here is said under it.
+  // A milestone's way to its acceptance says how it stands. Once it is accepted, marking it met is what is left, so that stands over the way, and what was just marked too.
   const done = lead === 'done' || task.recorded !== null || (path && page.notDone !== null);
+  const marks = done ? (
+    <Block gap={18}>
+      <DonePart />
+    </Block>
+  ) : null;
   // One's own name isn't said to oneself, unless the client's milestone has a way of its own to show.
   const person = !task.summary && (path || !mine);
   return (
@@ -192,15 +197,10 @@ function Parts() {
           <Stands />
         </View>
       )}
+      {path ? marks : null}
       <Path />
       {lead === 'question' && !done ? null : <UnsentAnswers />}
-      {done ? (
-        <Block gap={18}>
-          <DonePart />
-        </Block>
-      ) : (
-        <LeadPart />
-      )}
+      {done ? (path ? null : marks) : <LeadPart />}
       {task.milestone ? null : (
         <Block gap={26}>
           <Share can={canUpdateProgress(snapshot, task) && !readOnly} />

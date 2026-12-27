@@ -389,11 +389,12 @@ export function ByPhase(p: PhoneProps & { every: readonly ScheduleRow[]; contrac
   }
   return (
     <View onLayout={(e) => setWide(e.nativeEvent.layout.width)}>
+      {/* The sprints are a list of days in words, so the days drawn begin after them. */}
+      {lane?.sprints.length ? <SprintRows lane={lane} w={w} /> : null}
       <View style={{ paddingTop: 4, paddingBottom: 6 }}>
         <MarksKey of={keyOf(rows, reading, false)} />
       </View>
       {head}
-      {lane?.sprints.length ? <SprintRows lane={lane} w={w} /> : null}
       {wide
         ? groups.map(({ phase, rows: under }) => (
             <View key={phase?.task.id ?? 'none'} role="group" aria-label={phase?.task.name}>
