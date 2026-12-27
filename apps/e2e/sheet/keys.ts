@@ -988,7 +988,8 @@ const checks: Check[] = [
         const now = await rows();
         if (now.slice(at, at + 4).join() !== [under, first, second, 'new'].join()) return `the rows stand as ${now.slice(at, at + 5).join(', ')}`;
         await page.waitForTimeout(300);
-        if (!asWritten(await heard(page)).includes(pick(lang, 'Agree the colours is added', 'أُضيفت «Agree the colours»'))) return `it told "${asWritten(await heard(page))}"`;
+        const told = asWritten(await heard(page)).replace(/[\u2066-\u2069]/g, '');
+        if (!told.includes(pick(lang, 'Agree the colours is added', 'أُضيفت «Agree the colours»'))) return `it told "${told}"`;
         await page.keyboard.press('Escape');
         await field.waitFor({ state: 'detached', timeout: 5000 });
         await page.waitForTimeout(400);
