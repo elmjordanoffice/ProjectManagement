@@ -3,7 +3,7 @@
  * words, so that a late task, a day and a piece that waits read the same in both. In Arabic a task is feminine
  * throughout, a milestone and a date of the contract masculine, and nothing guesses a person's gender.
  */
-import { formatNumber, formatPercent, interpolate, isolate, pluralise, type Locale, type Plural } from './format';
+import { formatNumber, formatPercent, interpolate, intlTag, isolate, pluralise, type Locale, type Plural } from './format';
 import { taskPanelAr } from './messages/taskPanelAr';
 import { taskPanelEn } from './messages/taskPanelEn';
 import { isolateName, names as nameList, personName } from './names';
@@ -38,6 +38,13 @@ export function taskPanelWords(locale: Locale, today: string) {
     /** A person's, which also stays on one line in Arabic. */
     person: (text: string, name: string, params: Record<string, string | number> = {}) => fill(text, { ...params, name: personName(locale, name) }),
     names: (list: readonly string[]) => nameList(locale, list),
+    /** Who deleted a task and when, by the reader's own clock, and until when it can come back: that is a day, so it was today or yesterday. */
+    deletedBy: ({ by, mine, at, today }: { by: string | null; mine: boolean; at: string; today: boolean }): string => {
+      const time = new Intl.DateTimeFormat(intlTag(locale), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(at));
+      const { mine: own, by: other, nobody } = w.deleted;
+      const text = (mine ? own : by === null ? nobody : other)[today ? 'today' : 'yesterday'];
+      return fill(text, { time, name: personName(locale, by ?? '') });
+    },
     /** Where a task belongs and what rests on it. */
     belongs: ({ milestone, phase, party, holds }: { milestone: boolean; phase: string | null; party: string | null; holds: boolean }): string => {
       const inside = phase === null ? null : isolateName(locale, phase);

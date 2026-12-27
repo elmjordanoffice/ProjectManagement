@@ -8,6 +8,8 @@ import { decisionCounts, inDecisionFilter, shouldHaveStarted, sponsorAsked, type
 import type { RunCounts } from '@almodeer/i18n';
 import type { Day } from '../kit/hand';
 import type { Piece, Pieces } from '../commitments/page/view';
+import type { PlanTask } from '../plan/data';
+import { rowState } from '../plan/todayState';
 
 /** What was finished in the last seven days is this week's. */
 const WEEK = 7;
@@ -97,17 +99,35 @@ export function byMonth({ all }: Pick<Pieces, 'all'>): { stones: { on: Day; stat
   };
 }
 
-/** How the commitments planned to have started by now stand. What waits for earlier work is told apart from what is at risk by itself. */
-export function startedCounts(commitments: readonly Commitment[], { byId, today }: Pick<Pieces, 'byId' | 'today'>): RunCounts {
+/** What the plan alone says of a task that nobody has yet, by the rule its row on the Schedule and on Tasks goes by. */
+function unownedStands(task: PlanTask, today: Day): keyof RunCounts | null {
+  if (task.status === 'done') return 'done';
+  if (task.late) return 'late';
+  if (task.start > today && task.percentComplete === 0) return null;
+  const how = rowState(task, today);
+  if (how === 'waiting') return 'held';
+  return how === 'shouldHaveStarted' || how === 'behind' || how === 'pastPlannedDay' ? 'risk' : 'onTrack';
+}
+
+function owedStands(c: Commitment, piece: Piece, today: Day): keyof RunCounts | null {
+  if (piece.state === 'done' || piece.state === 'late') return piece.state;
+  if (c.start > today && c.percentComplete === 0) return null;
+  if (piece.group === 'behind') return 'held';
+  return piece.state === 'risk' || shouldHaveStarted(c, piece.underway, today) ? 'risk' : 'onTrack';
+}
+
+/**
+ * How the tasks planned to have started by now stand: all that Tasks holds, whether somebody has them or nobody yet. What
+ * waits for earlier work is told apart from what is at risk by itself.
+ */
+export function startedCounts(tasks: readonly PlanTask[], commitments: readonly Commitment[], { byId, today }: Pick<Pieces, 'byId' | 'today'>): RunCounts {
   const counts: RunCounts = { done: 0, onTrack: 0, late: 0, risk: 0, held: 0 };
-  for (const c of commitments) {
-    const piece = byId.get(c.taskId);
-    if (!piece || (piece.state !== 'done' && piece.state !== 'late' && c.start > today && c.percentComplete === 0)) continue;
-    if (piece.state === 'done') counts.done += 1;
-    else if (piece.state === 'late') counts.late += 1;
-    else if (piece.group === 'behind') counts.held += 1;
-    else if (piece.state === 'risk' || shouldHaveStarted(c, piece.underway, today)) counts.risk += 1;
-    else counts.onTrack += 1;
+  const owed = new Map(commitments.map((c) => [c.taskId, c]));
+  for (const task of tasks) {
+    if (task.summary) continue;
+    const [c, piece] = [owed.get(task.id), byId.get(task.id)];
+    const stands = c && piece ? owedStands(c, piece, today) : unownedStands(task, today);
+    if (stands) counts[stands] += 1;
   }
   return counts;
 }

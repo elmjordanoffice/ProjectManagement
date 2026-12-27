@@ -1,6 +1,6 @@
 /** The checks of what moves as the app is used, beside those of its boxes and folds (`smooth.ts`). */
 import type { Page } from '@playwright/test';
-import { hold, nothingLeft, pick, settle, step, STEP, type Check, type Lang } from './held.ts';
+import { hold, nothingLeft, pick, settle, step, STEP, washesOf, type Check, type Lang } from './held.ts';
 
 interface Place {
   x: number;
@@ -434,6 +434,35 @@ const moving: Check[] = [
       // It is sent once the presses rest, and the server says what moved with it.
       await page.getByText(pick(lang, 'moved with it', 'انتقلت معها')).first().waitFor();
       return allDown(page);
+    },
+  },
+  {
+    story: 'p2-schedule/kinds',
+    width: 1440,
+    name: 'moment: a row keeps its wash with its bar in the hand, and loses it on the day that asks nothing of it',
+    run: async (page, lang) => {
+      const [name, beside] = ['Build appointment booking', 'Build test results and prescription renewals'] as const;
+      const grip = await gripOf(page, lang, name);
+      const is = async () => {
+        const rows = await washesOf(page);
+        return `${rows[name]?.wash} beside ${rows[beside]?.wash}`;
+      };
+      const [due, met] = ['amber beside blue', 'null beside blue'];
+      await takes(page, grip);
+      // Two days later it should still have started, and three weeks later it is to come.
+      const near = await is();
+      if (near !== due) return `just taken up it is ${near}`;
+      await brings(page, grip, 50);
+      const far = await is();
+      if (far !== met) return `on a day to come it is ${far}`;
+      await brings(page, grip, 8);
+      const back = await is();
+      if (back !== due) return `brought back it is ${back}`;
+      await page.keyboard.press('Escape');
+      await page.mouse.up();
+      await drawn(page);
+      const last = await is();
+      return last === due ? null : `let go it is ${last}`;
     },
   },
   {

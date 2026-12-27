@@ -2,16 +2,17 @@ import { useMemo } from 'react';
 import { feeShare, formatNumber, isolateName, scopePageWords, slipDay, slipDue } from '@almodeer/i18n';
 import { Act, Facts, FullTable, useInFrame, useLook, Workbench, Words, type Column } from '../../kit';
 import { BackTo } from '../../kit/parts/BackTo';
+import type { FindClause } from '../../contract/byHand/useClause';
 import { Clause, ClauseSources } from '../clauses';
 import { Stands } from './Board';
 import type { ScopeActs, ScopeDeliverable, ScopeSeen } from './contract';
 import { usePanels } from './usePanels';
 
-/** Every deliverable with everything it has, a row each. A name opens its sheet, as it does on the page. */
-export function ScopeTable({ seen, acts, back }: { seen: ScopeSeen; acts: ScopeActs; back: string }) {
+/** Every deliverable with everything it has, a row each. A name opens its sheet, as it does on the page; `find` finds a clause for what is changed by hand there. */
+export function ScopeTable({ seen, acts, find, back }: { seen: ScopeSeen; acts: ScopeActs; find: FindClause; back: string }) {
   const { locale, m, layout } = useLook();
   const { today } = seen;
-  const { open, said, panels } = usePanels(seen, acts);
+  const { open, said, panels } = usePanels(seen, acts, find);
   const w = scopePageWords(locale);
   const name = w.board.label;
   const home = { words: w.table.back, href: back };

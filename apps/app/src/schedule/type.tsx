@@ -15,9 +15,9 @@ import { domProps, isWeb, web } from '../ui/web';
 export interface Faces {
   locale: Locale;
   dir: 'ltr' | 'rtl';
-  of: (style: 'note' | 'small', weight: StyleWeight, script: Locale) => Face & { lineHeight: number };
+  of: (style: 'body' | 'note' | 'small', weight: StyleWeight, script: Locale) => Face & { lineHeight: number };
   /** How wide words come out in a style. */
-  wide: (text: string, style: 'note' | 'small', weight: StyleWeight) => number;
+  wide: (text: string, style: 'body' | 'note' | 'small', weight: StyleWeight) => number;
 }
 
 export function facesOf(look: Pick<Look, 'locale' | 'dir' | 'letters'>, came = 0): Faces {
