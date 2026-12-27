@@ -28,7 +28,7 @@ import { RecordPanel, type Recording } from './RecordPanel';
 import { kindsOffered } from './recording';
 import { BENEFITS_HREF, nothingOf, valuesOf } from './say';
 import { StandsAt } from './StandsAt';
-import { Told } from './Told';
+import { Told } from '../registers/Told';
 import { Verdict, VERDICT } from './Verdict';
 import { WhyPanel } from './WhyPanel';
 

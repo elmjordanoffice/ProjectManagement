@@ -7,11 +7,10 @@ import { useState } from 'react';
 import { benefitName, benefitPageWords, benefitsHead, interpolate, isolateName, pluralise, type SlipReader } from '@almodeer/i18n';
 import type { TileSize } from '@almodeer/tokens';
 import { Tracks } from '../drawings/benefit';
-import { Act, Acts, Facts, FootLinks, GroupHeading, ListPanel, PageHead, Row, Rows, Tile, TilePage, useLook, useTilesInFrame, Words } from '../kit';
+import { Act, Acts, Facts, FootLinks, GroupHeading, ListPanel, Row, Rows, Tile, useLook, Words } from '../kit';
 import type { Entry, OpenGap } from '../registers/data';
 import { ExportPanel } from '../registers/ExportPanel';
-import type { ScopeViews } from '../registers/scope/ScopeFrame';
-import { ViewsBar } from '../registers/scope/ViewsBar';
+import { ScopeFrame, type ScopeViews } from '../registers/scope/ScopeFrame';
 import { useSaid } from '../registers/useSaid';
 import { useTurn } from '../state/goOn';
 import { BenefitsLead } from './BenefitsLead';
@@ -21,7 +20,7 @@ import type { BenefitsActs, BenefitsSeen } from './contract';
 import { DraftsPanel } from './DraftsPanel';
 import { FormPanel } from './FormPanel';
 import { NextDays } from './Next';
-import { Told } from './Told';
+import { Told } from '../registers/Told';
 import { RecordPanel } from './RecordPanel';
 import { benefitHref, factsOf, IMPORT_HREF, standsOf, trackOf, tracksSaid } from './say';
 import { WhyPanel } from './WhyPanel';
@@ -43,11 +42,10 @@ const TILES = 6;
 const sizeFor = (n: number): TileSize => (n === 1 ? 'full' : n === 2 || n === 4 ? 'half' : 'third');
 
 export function BenefitsView({ seen, acts, views, tableHref, opens = null }: BenefitsViewProps) {
-  const { locale, m } = useLook();
+  const { locale } = useLook();
   const { today, manages, archivedOn, benefits, gaps, answerers, liveBy } = seen;
   const w = benefitPageWords(locale);
   const at: SlipReader = { locale, today };
-  useTilesInFrame({ name: m.registerPages.pages.scope, back: { words: m.nav.spaces.plan, href: '/plan' } });
   const [open, setOpen] = useState<BenefitsOpen | null>(opens);
   const { tell, said } = useSaid('benefits-said', acts.did);
   const { counts, untold } = standingCounts(benefits);
@@ -75,14 +73,7 @@ export function BenefitsView({ seen, acts, views, tableHref, opens = null }: Ben
   const recorded = open?.is === 'record' ? benefits.find(({ id }) => id === open.id) : undefined;
   return (
     <>
-      <TilePage
-        head={
-          <>
-            <PageHead title={benefitsHead(at, counts, untold, liveBy)} line={m.registerPages.pages.scope} />
-            <ViewsBar {...views} />
-          </>
-        }
-      >
+      <ScopeFrame views={views} says={benefitsHead(at, counts, untold, liveBy)}>
         {lead ? <BenefitsLead {...{ is: lead, at, drafts: drafts.length }} gap={lacking.find(({ gap }) => lead.is === 'gap' && gap.key === lead.key) ?? null} onRead={() => setOpen({ is: 'drafts' })} onAll={() => acts.confirm(drafts)} onRecord={record} onExcuse={(gap) => setOpen({ is: 'excuse', gap })} onAdd={() => setOpen({ is: 'add' })} size="full" /> : null}
         {said ? <Told>{said}</Told> : null}
         {benefits.length ? (
@@ -116,7 +107,7 @@ export function BenefitsView({ seen, acts, views, tableHref, opens = null }: Ben
             ...(benefits.length ? [{ words: w.values.table, href: tableHref }, { words: w.values.export, onPress: () => setOpen({ is: 'export' }) }] : []),
           ]}
         />
-      </TilePage>
+      </ScopeFrame>
       <ListPanel
         open={open?.is === 'list'}
         onClose={close}

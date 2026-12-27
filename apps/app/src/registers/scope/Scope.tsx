@@ -1,13 +1,12 @@
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { BenefitsTable } from '../../benefits/BenefitsTable';
 import { BenefitsView } from '../../benefits/BenefitsView';
-import { BenefitsWaiting } from '../../benefits/BenefitsWaiting';
 import { useBenefits } from '../../benefits/data';
 import { benefitHref, BENEFITS_HREF } from '../../benefits/say';
 import { useBenefitsActs, useBenefitsSeen } from '../../benefits/usePages';
 import { useFindClause } from '../../contract/byHand/useFindClause';
 import { stageOf } from '../../contract/reading';
-import { AwaitedPanel, Loading, NotLoaded, useLook } from '../../kit';
+import { AwaitedPanel, useLook } from '../../kit';
 import { together, useLooked } from '../../lib/looked';
 import { useDocuments, useProject, useReadingState } from '../../screens/hooks';
 import { useSession } from '../../state/session';
@@ -16,7 +15,7 @@ import { managesRegisters, viewFrom, viewHref, viewsOffered } from '../views';
 import { ChangesTable } from './ChangesTable';
 import { ChangesView } from './ChangesView';
 import { ReaderChecks } from './ReaderChecks';
-import { ScopeFrame, type ScopeViews } from './ScopeFrame';
+import { ScopeWaiting as Waiting, type ScopeViews } from './ScopeFrame';
 import { ScopeTable } from './ScopeTable';
 import { ScopeView } from './ScopeView';
 import { useChangesActs, useChangesSeen, useScopeActs, useScopeSeen } from './useScope';
@@ -76,7 +75,7 @@ function Benefits({ views, table, manages, entry }: GivenProps & { manages: bool
   const { m } = useLook();
   const reading = together(useBenefits(), useEntries('benefits'));
   const looked = useLooked(entry, seen && [...seen.benefits, ...seen.drafts].some(({ id }) => id === entry), reading, true);
-  if (!seen) return <BenefitsWaiting views={views} failed={failed} onRetry={retry} />;
+  if (!seen) return <Waiting views={views} failed={failed} onRetry={retry} />;
   if (entry && seen.benefits.some(({ id }) => id === entry)) return <Redirect href={benefitHref(entry) as Href} />;
   if (table && seen.benefits.length) return <BenefitsTable seen={seen} acts={acts} back={BENEFITS_HREF} onOpen={(id) => router.push(benefitHref(id) as Href)} />;
   // It opens what the address names as it is drawn, so it is drawn anew once that has come, and not again when it is let go.
@@ -99,8 +98,4 @@ function Checks({ views }: GivenProps) {
   const failed = [checks, project].find(({ isError }) => isError);
   if (!checks.data || !project.data) return <Waiting views={views} failed={failed?.error} onRetry={() => void failed?.refetch()} />;
   return <ReaderChecks checks={checks.data.checks} views={views} exportLink={exportLink} today={project.data.today} />;
-}
-
-function Waiting({ views, failed, onRetry }: { views: ScopeViews; failed: unknown; onRetry: () => void }) {
-  return <ScopeFrame views={views} top={failed ? <NotLoaded error={failed} onRetry={onRetry} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'button' }, { kind: 'rows', count: 5 }]} />} />;
 }

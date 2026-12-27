@@ -1,14 +1,14 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { RACI, type RaciLetter } from '@almodeer/domain';
 import { formatNumber, interpolate, isolateName, type TeamPageWords } from '@almodeer/i18n';
-import { BackTo, FullTable, Lines, Loading, Menu, NotLoaded, Nothing, NotShared, Tool, useInFrame, useLook, Words, Workbench } from '../kit';
+import { BackTo, Facts, FullTable, Lines, Loading, Menu, NotLoaded, Nothing, NotShared, Tool, useInFrame, useLook, Words, Workbench } from '../kit';
 import type { Column } from '../kit/parts/contract';
 import { ExportOf } from '../registers/log/ExportOf';
 import { useTableSaid } from '../registers/useTableSaid';
 import { useShut } from '../state/goOn';
 import { DotsThreeIcon } from '../ui/icons';
 import { DutyPanel } from './DutyPanel';
-import { useDuties, type DutiesRead } from './Duties';
+import { Late, useDuties, type DutiesRead } from './Duties';
 import { useTeamViews } from './TeamPage';
 import { useGiving } from './useGiving';
 import { useLetters } from './useLetters';
@@ -79,7 +79,7 @@ function Shown({ read, of }: { read: TeamRead; of: DutiesRead }) {
   const parts = (duty: Duty) => {
     const said = AS_READ.filter((l) => duty.parts[l].length).map((l) => interpolate('{part}: {who}', { part: w.partOf(l), who: duty.parts[l].map((p) => isolateName(locale, p.name)).join(locale === 'ar' ? '، ' : ', ') }));
     const due = of.dueOf(duty);
-    return <Lines of={[due ? interpolate(w.duties.due, { date: due }) : null, ...(said.length ? said : [w.duties.nobody])]} />;
+    return <Lines of={[due ? <Facts key="due" of={[interpolate(w.duties.due, { date: due }), of.lateOf(duty) ? <Late key="late" days={of.lateOf(duty)} /> : null]} /> : null, ...(said.length ? said : [w.duties.nobody])]} />;
   };
   return (
     <>
@@ -120,7 +120,7 @@ function useColumns(read: TeamRead, of: DutiesRead, w: TeamPageWords, { partsOf,
     const dues = of.duties.some((d) => of.dueOf(d));
     return [
       { id: 'work', title: w.duties.deliverable, width: 'rest', cell: (d) => d.name, sort: (d) => d.name },
-      ...(dues ? ([{ id: 'due', title: w.duties.dueColumn, width: 128, cell: (d) => of.dueOf(d) ?? '' }] satisfies Column<Duty>[]) : []),
+      ...(dues ? ([{ id: 'due', title: w.duties.dueColumn, width: 128, cell: (d) => (of.lateOf(d) ? <Lines of={[of.dueOf(d), <Late key="late" days={of.lateOf(d)} />]} /> : (of.dueOf(d) ?? '')) }] satisfies Column<Duty>[]) : []),
       ...people.map(
         ({ id, name }): Column<Duty> => ({
           id,

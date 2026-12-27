@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { RACI } from '@almodeer/domain';
-import { dueDayText, interpolate, type TeamPageWords } from '@almodeer/i18n';
+import { dueDayText, interpolate, slipLateness, type TeamPageWords } from '@almodeer/i18n';
 import { Face } from '../drawings';
 import { Act, Acts, AtEnd, Band, Done, Facts, Field, Go, Heading, LargeThing, Lines, Loading, Nothing, NotLoaded, NotSaved, Panel, Row, Rows, Second, Target, Unfolds, useLanding, useLook, usePage, useTell, Words } from '../kit';
 import { useCommitments } from '../commitments/data';
@@ -29,6 +29,8 @@ export interface DutiesRead {
   /** Somebody the page names, with the side they stand on. */
   who: (id: string) => { person: Member; party: Party } | null;
   dueOf: (duty: Duty) => string | null;
+  /** How many days late it is; 0 where it isn't. */
+  lateOf: (duty: Duty) => number;
 }
 
 /** Who does what, as the reader may see it, and the days the work is owed on where they see the plan. */
@@ -47,16 +49,22 @@ export function useDuties(read: Pick<TeamRead, 'parties' | 'today'>): { of: Duti
     const named = new Map(parties.flatMap((party) => party.people.map((person) => [person.id, { person, party }] as const)));
     const onProject = new Set([...parties.flatMap((party) => toChoose(party.people)).map((p) => p.id), ...letters.data.letters.filter((l) => l.person.onProject).map((l) => l.person.id)]);
     const due = new Map((owed.data?.commitments ?? []).map((c) => [c.taskId, c]));
-    const near = new Map((deliverables.data?.deliverables ?? []).map((d) => [`deliverable:${d.key}`, d.suggested?.due ?? null]));
+    // One that no milestone is linked to yet is owed when the milestone it is suggested to hang on is, as Scope and quality says.
+    const near = new Map((deliverables.data?.deliverables ?? []).map((d) => [`deliverable:${d.key}`, d.suggested]));
+    const owedOf = ({ key, taskId }: Duty) => due.get(taskId ?? near.get(key)?.taskId ?? '');
     return {
       duties: dutiesOf({ deliverables: manages ? deliverables.data!.deliverables : null, letters: letters.data.letters, onProject, gaps: gaps.data ?? null }),
       drafts: letters.data.drafts,
       manages,
       edits,
       who: (id) => named.get(id) ?? null,
-      dueOf: ({ key, taskId }) => {
-        const c = taskId ? due.get(taskId) : undefined;
-        const on = c?.due ?? near.get(key);
+      lateOf: (duty) => {
+        const c = owedOf(duty);
+        return c?.overdue ? c.lateBy : 0;
+      },
+      dueOf: (duty) => {
+        const c = owedOf(duty);
+        const on = c?.due ?? near.get(duty.key)?.due;
         if (!on) return null;
         const sameYear = [on, c?.otherDue].every((d) => !d || d.slice(0, 4) === today.slice(0, 4));
         return dueDayText(locale, on, c?.otherDue, sameYear ? 'dayMonth' : 'long');
@@ -221,6 +229,16 @@ function DutyList({ label, headed, duties, ...rest }: ListProps) {
   );
 }
 
+/** How late a piece of work is, after the day it was due. */
+export function Late({ days }: { days: number }) {
+  const { locale } = useLook();
+  return (
+    <Words weight="600" tone="lateInk" piece>
+      {slipLateness(locale, days)}
+    </Words>
+  );
+}
+
 function DutyRow({ duty, columns, open, onFold, asked, read, of, w, onChange, onUnneeded, onNeeded, failed }: Omit<ListProps, 'label' | 'headed' | 'duties'> & { duty: Duty; columns: boolean; open: boolean; onFold: () => void }) {
   const { c } = useLook();
   const due = of.dueOf(duty);
@@ -236,9 +254,7 @@ function DutyRow({ duty, columns, open, onFold, asked, read, of, w, onChange, on
             <Icon icon={open ? CaretUpIcon : CaretDownIcon} weight="bold" size={12} color={c.mute} />
           </View>
           {due ? (
-            <Words as="note" tone="mute">
-              {interpolate(w.duties.due, { date: due })}
-            </Words>
+            <Facts of={[interpolate(w.duties.due, { date: due }), of.lateOf(duty) ? <Late key="late" days={of.lateOf(duty)} /> : null]} />
           ) : null}
         </>
       )}

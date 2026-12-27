@@ -305,7 +305,7 @@ test('R6: a client request read as a change, decided, approved, sent and signed;
   // The request stands open in its own words, with the day to weigh it by from clause 10.1: ten working days from 10 March 2027.
   await expect(page.getByText('Recorded as CR1', { exact: true })).toBeVisible();
   await expect(page.getByText(/^To be weighed by 24\s+March,\s+10\s+working\s+days\s+from\s+today/)).toBeVisible();
-  await page.getByRole('link', { name: 'Compare with the clauses we have', exact: true }).click();
+  await page.getByRole('link', { name: 'Answer it', exact: true }).click();
   await expect(requested(page, TRAINING)).toBeVisible();
   await expect(page.getByText(/^Your\s+answer\s+by\s+24\s+March,\s+10\s+working\s+days\s+left/)).toBeVisible();
   // Deputy's hand-written reading: a change, relying on clauses 2.3 and 2.4, labelled as a test answer.
