@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dayNumber } from '../../time';
-import { crossed, outside, overlapping, setWords, settle, type Said } from '../test/laws';
+import { crossed, isContractDay, outside, overlapping, settle, setWords, type Said } from '../test/laws';
 import { laySlips, type SlipsRow } from './slips';
 
 const d = dayNumber;
@@ -41,7 +41,8 @@ describe('several dates of the contract', () => {
     const { laid } = lay(611, 1, [row('a', '2027-02-01', '2027-04-10', { delivered: '2027-03-01' })]);
     expect(laid.over.some((s) => s.line === 'late')).toBe(false);
     expect(laid.over.filter((s) => s.fill === 'ink')).toEqual([]);
-    expect(laid.over.filter((s) => s.fill === 'ground')).toHaveLength(2);
+    expect(laid.over.filter((s) => s.fill === 'ground')).toHaveLength(1);
+    expect(laid.over.filter(isContractDay)).toHaveLength(1);
     // By its date, there is nothing to draw between the two.
     expect(lay(611, 1, [row('a', '2027-04-01', null, { delivered: '2027-03-01' })]).laid.over.some((s) => s.width === 3)).toBe(false);
   });

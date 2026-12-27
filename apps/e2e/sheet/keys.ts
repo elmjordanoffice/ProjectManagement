@@ -2314,7 +2314,7 @@ const checks: Check[] = [
       if (wrong) return wrong;
       const mute = rows.find((said) => said.split('. ').length < 3 || !/\d/.test(said.split('. ').slice(1).join()));
       if (!rows.length || mute !== undefined) return `of ${rows.length} rows one is heard as "${mute}"`;
-      const never = pick(lang, 'Done/Waiting/late', 'مكتملة/بانتظار غيرها/متأخر').split('/').find((state) => !rows.some((said) => said.includes(state)));
+      const never = pick(lang, 'Done/Waits for/late', 'مكتملة/بانتظار/متأخر').split('/').find((state) => !rows.some((said) => said.includes(state)));
       return never ? `no row is heard as "${never}"` : null;
     },
   },

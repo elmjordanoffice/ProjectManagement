@@ -219,10 +219,10 @@ test('a team member updates every commitment they own in under a minute, confirm
   await expect(later.getByRole('heading', { name: 'Later', exact: true })).toBeVisible();
   for (const name of names.filter((n) => n !== SDD)) await expect(later.getByRole('button', { name: new RegExp(`^${exactly(name)}$`) }).first()).toBeVisible();
   // Their integration work waits for the late designs, so it stands there too with what it waits for, and nothing is asked about it.
-  await expect(later.getByText(/^Due 18\sApr, lands \d+\s\w+ if the rest goes to plan$/)).toBeVisible();
+  await expect(later.getByText(/^Due 18\sApr, lands \d+\s\w+, \d+\sdays\slate if the rest goes to plan$/)).toBeVisible();
   await expect(later.getByRole('group')).toHaveCount(0);
   await expect(later.getByRole('slider')).toHaveCount(0);
-  await expect(main.getByText('Deputy can write it from what you wrote here')).toBeVisible({ timeout: 30_000 });
+  await expect(main.getByText('Deputy’s words to send with your answer, from what you wrote here')).toBeVisible({ timeout: 30_000 });
   await expect(main.getByText(HAND_WRITTEN)).toBeVisible();
 
   const started = Date.now();
@@ -232,7 +232,7 @@ test('a team member updates every commitment they own in under a minute, confirm
   await main.getByRole('button', { name: 'Use this', exact: true }).click();
   await typeTheDay(page, '2027-03-21');
   await main.getByRole('button', { name: 'Give 21 March', exact: true }).click();
-  await expect(main.getByText('Deputy can write it from what you wrote here')).toHaveCount(0);
+  await expect(main.getByText('Deputy’s words to send with your answer, from what you wrote here')).toHaveCount(0);
   await expect(main.getByText(/^You expect it on 21\sMarch$/)).toBeVisible();
   for (const name of names.filter((n) => n !== SDD)) {
     await later.getByRole('button', { name: new RegExp(`^${exactly(name)}$`) }).first().click();

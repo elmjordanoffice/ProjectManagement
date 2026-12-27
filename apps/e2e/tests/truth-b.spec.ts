@@ -115,7 +115,7 @@ test('the plans: what the scope statement lacks is named before anyone approves 
   await page.getByRole('list', { name: 'The plans' }).getByRole('link', { name: /^Scope statement/ }).click();
   await expect(page.getByText('5 deliverables have no acceptance criteria.', { exact: true })).toBeVisible();
   await expect(page.getByRole('article').getByText('Not written yet', { exact: true })).toHaveCount(5);
-  await page.getByRole('button', { name: 'Approve without it' }).click();
+  await page.getByRole('button', { name: 'Approve without a second opinion' }).click();
   await expect(page.getByRole('dialog', { name: 'Approve version 1' })).toContainText('5 deliverables have no acceptance criteria.');
   await page.goto('/plan/plans/charter');
   await expect(heading(page, 'Charter')).toBeVisible();

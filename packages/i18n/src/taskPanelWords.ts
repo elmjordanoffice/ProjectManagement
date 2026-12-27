@@ -27,6 +27,8 @@ export function taskPanelWords(locale: Locale, today: string) {
     long: s.long,
     /** The day it is due, or both while the contract gives two. */
     due: (dates: readonly string[]) => (dates.length === 1 ? s.long(dates[0]!) : s.dueDays(dates)),
+    /** From one day to another, with their month once where they share it: "18 to 31 January". */
+    span: (from: string, to: string) => (from === to ? s.long(to) : fill(w.dates.span, { from: from.slice(0, 7) === to.slice(0, 7) ? formatNumber(locale, Number(from.slice(8))) : s.long(from), to: s.long(to) })),
     late: (days: number, or?: number, milestone = false) => s.past(days, or, milestone),
     fill,
     count,

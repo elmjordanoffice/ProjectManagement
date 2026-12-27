@@ -48,7 +48,7 @@ export function KeptList({ page }: { page: WhatIf }) {
       {kept!.of.length ? (
         <View style={{ marginBottom: 4 }}>
           <Words as="small" tone="mute">
-            {w.keyed(base === 'pace' ? w.list.pace : w.list.plan, dates.planAsIs.key.name)}
+            {w.keyed(base === 'pace' ? w.list.eachPace : w.list.eachPlan, dates.planAsIs.key.name)}
           </Words>
         </View>
       ) : null}

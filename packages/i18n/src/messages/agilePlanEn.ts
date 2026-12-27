@@ -13,7 +13,7 @@ export const agilePlanEn = {
   /** A phase that runs in sprints, on its task sheet (section 5.3). */
   phase: {
     title: 'Runs in sprints',
-    help: 'On the Schedule it is one block of its planned sprints, and its stories and bugs are planned on the backlog.',
+    help: 'It lasts as long as its planned sprints, and its stories and bugs are planned on the backlog.',
     planned: 'Planned sprints',
     fewer: 'One sprint fewer',
     more: 'One sprint more',
