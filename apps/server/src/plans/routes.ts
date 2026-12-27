@@ -14,6 +14,7 @@ import { lateWorkIn } from '../plan/catchUp';
 import { clockIn, keptDay } from '../plan/clock';
 import { planMarks } from './brief';
 import { layoutPlan, planTitle, verifyExportLink } from './export';
+import { withoutOwn } from './fromRegisters';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -45,7 +46,7 @@ export function exportRoutes({ env, db, pdf }: Deps) {
       if (!found) return undefined;
       // The exported Schedule carries the same warning as its page while late work sits before today.
       const lateWork = found.kind === 'schedule' ? await lateWorkIn(tx, found.project_id, grant.userId, env.ALMODEER_TODAY) : 0;
-      const content = parsePlanContent(found.kind, found.content);
+      const content = await withoutOwn(tx, found.project_id, found.kind, parsePlanContent(found.kind, found.content));
       // A draft's file says what its page says of a date the contract gives twice; an approved version's file is what was approved.
       const marks = found.status === 'draft' ? await planMarks(tx, found.project_id, grant.userId, found.kind, content, env.ALMODEER_TODAY) : [];
       return { ...found, content, lateWork, marks };

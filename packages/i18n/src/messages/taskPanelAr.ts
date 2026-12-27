@@ -43,6 +43,7 @@ export const taskPanelAr: typeof taskPanelEn = {
     noAccount: 'بلا حساب هنا',
     add: 'شخص آخر',
     adding: 'إضافة شخص',
+    fresh: 'شخص ليس في المشروع بعد',
     find: 'البحث عن اسم',
     none: 'لا أحد في المشروع بعد. يُضاف الأشخاص من صفحة الفريق والأدوار.',
     on: 'تتولاها الآن',

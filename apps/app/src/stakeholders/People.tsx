@@ -9,7 +9,7 @@ import { sideOf } from '../registers/log/who';
 import { initialsOf } from '../ui';
 import { own } from '../knowledge/words';
 import type { StakesRead } from './useStakes';
-import { lessEngaged, placedOf, unplacedOf } from './view';
+import { isReader, lessEngaged, placedOf, unplacedOf } from './view';
 import { nameOf } from './words';
 
 interface Of {
@@ -38,7 +38,9 @@ export const noteOf = (read: StakesRead, w: StakeholderPageWords, row: Stakehold
 export function People({ read, w, open, onPlace, onAdd, onExport }: Of & { onPlace: (row: StakeholderRow) => void; onAdd: () => void; onExport: () => void }) {
   const { wide } = usePage();
   const placed = placedOf(read.people);
-  const waiting = unplacedOf(read.people);
+  const waiting = unplacedOf(read.people, read);
+  // The reader stands last, whether they have a place or not: that isn't theirs to know.
+  const reader = read.people.filter((r) => isReader(read, r));
   const ways = (
     <Acts>
       {read.edits ? (
@@ -62,15 +64,15 @@ export function People({ read, w, open, onPlace, onAdd, onExport }: Of & { onPla
   if (!read.edits || !waiting.length)
     return (
       <View style={{ gap: 20, maxWidth: 820 }}>
-        {read.people.length ? <Dealt read={read} w={w} open={open} rows={[...placed, ...waiting]} title={read.edits ? w.deal : w.people} /> : <NoPlaces w={w} />}
+        {read.people.length ? <Dealt read={read} w={w} open={open} rows={[...placed, ...waiting, ...reader]} title={read.edits ? w.deal : w.people} /> : <NoPlaces w={w} />}
         {ways}
       </View>
     );
   return (
     <Cols>
       <Col of={7}>
-        {placed.length ? (
-          <Dealt read={read} w={w} open={open} rows={placed} title={w.deal} />
+        {placed.length || reader.length ? (
+          <Dealt read={read} w={w} open={open} rows={[...placed, ...reader]} title={w.deal} {...(placed.length ? null : { under: w.dealNone })} />
         ) : (
           <NoPlaces w={w} />
         )}
@@ -93,7 +95,7 @@ const NoPlaces = ({ w }: { w: StakeholderPageWords }) => (
   </View>
 );
 
-function Dealt({ read, w, open, rows, title }: Of & { rows: readonly StakeholderRow[]; title: string }) {
+function Dealt({ read, w, open, rows, title, under }: Of & { rows: readonly StakeholderRow[]; title: string; /** Said while nobody has a place. */ under?: string }) {
   const { locale } = useLook();
   const [map, setMap] = useState(false);
   const placed = rows.filter((r) => r.influence && r.interest);
@@ -111,6 +113,11 @@ function Dealt({ read, w, open, rows, title }: Of & { rows: readonly Stakeholder
       >
         {title}
       </Heading>
+      {under ? (
+        <Words tone="mute" style={{ marginTop: 8 }}>
+          {under}
+        </Words>
+      ) : null}
       {map ? (
         <View style={{ marginTop: 16, maxWidth: 520 }}>
           <Standing
@@ -134,6 +141,10 @@ function Dealt({ read, w, open, rows, title }: Of & { rows: readonly Stakeholder
                     wayOf(r) ? (
                       <Words as="note" weight="600" align="end">
                         {wayOf(r)}
+                      </Words>
+                    ) : isReader(read, r) ? (
+                      <Words as="note" tone="mute" align="end">
+                        {w.you}
                       </Words>
                     ) : null
                   }

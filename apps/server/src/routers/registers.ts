@@ -78,14 +78,15 @@ async function rewritten(tx: Tx, row: EntryRow, { version, entry: e, fields, sta
 
 type Subject = Pick<ProposalView, 'now'> & { label: string; version: number };
 
-/** How a proposal's row reads now, for the managers' list: its name and, but for an entry, the columns a change can be to (app.proposable_columns). */
+/** How a proposal's row reads now, for the managers' list: its name and, but for an entry, the columns a change can be to (app.proposable_columns). Nobody is told where they themself are placed. */
 async function subjectsOf(tx: Tx, proposals: { subject_table: RegisterTable; subject_id: string }[]): Promise<Map<string, Subject>> {
   const out = new Map<string, Subject>();
   const ids = (table: RegisterTable) => proposals.filter((p) => p.subject_table === table).map((p) => p.subject_id);
   const queries: Record<RegisterTable, ReturnType<typeof sql>> = {
     register_entry: sql`select id, title as label, version, null as now from register_entry where id = any(${sql.param(ids('register_entry'))}::uuid[])`,
     stakeholder: sql`select s.id, coalesce(pe.name, s.group_name) as label, s.version,
-                       jsonb_build_object('role', s.role, 'influence', s.influence, 'interest', s.interest, 'relationship_owner_id', s.relationship_owner_id) as now
+                       jsonb_build_object('role', s.role, 'relationship_owner_id', s.relationship_owner_id)
+                         || case when app.is_me(s.person_id) then '{}' else jsonb_build_object('influence', s.influence, 'interest', s.interest) end as now
                      from stakeholder s left join person pe on pe.id = s.person_id
                      where s.id = any(${sql.param(ids('stakeholder'))}::uuid[])`,
     raci_assignment: sql`select r.id, coalesce(r.deliverable_fact_label, t.name, r.activity) || ' · ' || pe.name as label, r.version, jsonb_build_object('letter', r.letter) as now
@@ -106,6 +107,9 @@ async function subjectsOf(tx: Tx, proposals: { subject_table: RegisterTable; sub
   }
   return out;
 }
+
+/** What a proposal would change, but for the columns that the reader isn't told of. */
+const told = (changes: ProposalView['changes'], now: Subject['now'] | undefined) => (changes && now ? Object.fromEntries(Object.entries(changes).filter(([column]) => column in now)) : changes);
 
 const linkEnd = z.discriminatedUnion('type', [
   z.object({ type: z.enum(['register_entry', 'stakeholder', 'decision', 'change_request', 'plan_task']), id: z.uuid() }),
@@ -420,7 +424,7 @@ export const registersRouter = router({
         )
       ).rows;
       const subjects = await subjectsOf(tx, rows);
-      const proposals: ProposalView[] = rows.map((r) => {
+      const all = rows.map((r): ProposalView => {
         const subject = subjects.get(r.subject_id);
         return {
           id: r.id,
@@ -431,14 +435,15 @@ export const registersRouter = router({
           outOfDate: subject?.version !== r.read_version,
           action: r.action,
           now: subject?.now ?? null,
-          changes: r.changes,
+          changes: told(r.changes, subject?.now),
           reason: r.reason,
           refs: r.refs,
           origin: r.origin,
           createdAt: new Date(r.created_at).toISOString(),
         };
       });
-      return { proposals };
+      // One that would only move the reader themself isn't theirs to be told of.
+      return { proposals: all.filter(({ changes }) => !changes || Object.keys(changes).length > 0) };
     }),
   ),
 
