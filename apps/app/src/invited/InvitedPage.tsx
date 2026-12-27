@@ -16,6 +16,7 @@ import { Words } from '../kit/Words';
 import { openJoined } from '../lib/choice';
 import { errorCode, useTRPC } from '../lib/trpc';
 import { endSession, type Me } from '../state/session';
+import { useTheirLook } from '../state/theirLook';
 import { useDocumentTitle } from '../ui/web';
 import { initialsOf } from '../ui/initials';
 import { Alone, Card, Pair, Ways } from './Alone';
@@ -121,6 +122,7 @@ function Offer({ me, of, only, heading, leave }: { me: Me; of: Pending; only: bo
 
 /** An invitation opened by its link, for the account it was sent to. */
 export function Received({ me, invitation }: { me: Me; invitation: Pending }) {
+  useTheirLook(me.user);
   const w = useInvitedWords();
   const says = useSays(invitation.projectName ? 'open' : 'organisation');
   return (
@@ -132,6 +134,7 @@ export function Received({ me, invitation }: { me: Me; invitation: Pending }) {
 
 /** Somebody who belongs nowhere yet: whatever waits for them, or signing out where this isn't the account they meant to use. */
 export function Waiting({ me }: { me: Me }) {
+  useTheirLook(me.user);
   const one = me.pending.length === 1 ? me.pending[0] : undefined;
   const says = useSays(!one ? 'several' : one.projectName ? 'open' : 'organisation', me.pending.length);
   return (
@@ -167,6 +170,7 @@ function SignOut() {
  * address that the sign-in didn't confirm is the reader's own matter.
  */
 export function Shut({ me, back, withdrawn = false }: { me: Me; /** Where another account comes back to. */ back: string; withdrawn?: boolean }) {
+  useTheirLook(me.user);
   const { layout } = useLook();
   const w = useInvitedWords();
   const router = useRouter();

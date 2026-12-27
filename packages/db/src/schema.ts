@@ -168,7 +168,8 @@ export const appUser = pgTable('app_user', {
   id: uuid('id').primaryKey(),
   email: text('email').notNull(),
   name: text('name').notNull(),
-  locale: locale('locale').notNull().default('en'),
+  /** Null until the app has given it the language of the browser the account was first opened in (0198). */
+  locale: locale('locale'),
   appearance: appearance('appearance').notNull().default('system'),
   /** Whether their phone vibrates at the few moments the app has for it. */
   vibration: boolean('vibration').notNull().default(true),
