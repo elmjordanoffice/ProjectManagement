@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ar, en, jiraLeftOutText, sprintPageWords, type Messages } from '@almodeer/i18n';
 import { resetDatabase } from '../global-setup';
-import { drawn, expectAccessible, presetLook, signInAs, trpc, USERS } from './helpers';
+import { drawn, expectAccessible, fromMenu, presetLook, signInAs, trpc, USERS } from './helpers';
 import { onProject } from './new-projects';
 import { moveDay, playWadiGhaim, wadiGhaimId } from './wadi-ghaim';
 import { E2E_DB } from '../server-env';
@@ -124,7 +124,7 @@ async function chooseFile(page: Page, file: string, m: Messages = en): Promise<L
   await expect(page.getByTestId('backlog-list')).toBeVisible();
   const w = sprintPageWords(m === ar ? 'ar' : 'en', '2027-03-10');
   await page.getByRole('main').getByRole('button', { name: w.more, exact: true }).click();
-  await page.getByRole('menuitem', { name: w.backlog.menu.jira }).click();
+  await fromMenu(page.getByRole('menuitem', { name: w.backlog.menu.jira }));
   const sheet = page.getByRole('dialog', { name: m.jira.title });
   await expect(sheet.getByText(m.jira.body)).toBeVisible();
   const chooser = page.waitForEvent('filechooser');
@@ -137,7 +137,7 @@ async function chooseFile(page: Page, file: string, m: Messages = en): Promise<L
 /** Chooses from one of the preview's rows, as a menu on a desktop and an action sheet on a phone. */
 async function choose(page: Page, sheet: Locator, row: string, option: string): Promise<void> {
   await sheet.getByRole('button', { name: row }).click();
-  await page.getByRole('menuitemradio', { name: option }).click();
+  await fromMenu(page.getByRole('menuitemradio', { name: option }));
 }
 
 /** F14's choices: Waiting for client into In progress, and 2.1 left without a release. */

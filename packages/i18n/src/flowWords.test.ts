@@ -55,7 +55,7 @@ describe('the words of continuous flow (sections 5.1, 4.3 and 24.2)', () => {
 
   it('give a count that can be nought a sentence of its own in both languages', () => {
     expect(both((l) => countOrNone(l, (l === 'ar' ? ar : en).flow.convert.summary, 0))).toEqual(['No row of the plan changes.', 'لا يتغيّر أي صف في الخطة.']);
-    expect(both((l) => flowOverTimeSoFar(l, 0))).toEqual(['No working day holds a move yet.', 'لا يوم عمل فيه نقل بند بعد.']);
+    expect(both((l) => flowOverTimeSoFar(l, 0))).toEqual(['This chart starts after five working days on which an item moved. None so far.', 'يبدأ هذا الرسم بعد خمسة أيام عمل انتقل فيها بند. ولم يمضِ منها يوم بعد.']);
     expect(both((l) => flowWeeksSoFar(l, [0, 0, 0, 0, 0, 0]))).toEqual(['None of the last six weeks holds a finished item yet.', 'لا أسبوع من آخر ستة فيه بند منجز بعد.']);
   });
 });
@@ -68,10 +68,10 @@ describe('Run → Flow (section 14)', () => {
     ]);
     expect(both((l) => flowOverTimeTitle(l, { drawn: true, growth: null }))).toEqual(['No column has grown in two weeks.', 'لم يزد ما في أي عمود خلال أسبوعين.']);
     expect(both((l) => flowOverTimeTitle(l, { drawn: false, growth: null }))).toEqual([
-      'Flow over time shows once five working days hold a move.',
-      'يظهر التدفّق عبر الزمن بعد خمسة أيام عمل فيها نقل بند.',
+      'Too few days to draw yet',
+      'الأيام أقل من أن تُرسم بعد',
     ]);
-    expect(both((l) => flowOverTimeSoFar(l, 2))).toEqual(['So far, 2 working days hold a move.', 'أيام العمل التي فيها نقل بند حتى الآن: يوما عمل.']);
+    expect(both((l) => flowOverTimeSoFar(l, 2))).toEqual(['This chart starts after five working days on which an item moved. 2 so far.', 'يبدأ هذا الرسم بعد خمسة أيام عمل انتقل فيها بند. ومضى منها يومان.']);
     expect(flowPart('en', 'Done', 4)).toBe('Done 4');
     expect(flowOverTimeRows('en', [{ day: '2027-03-09', parts: [{ column: 'To do', count: 2 }] }, { day: '2027-03-10', parts: [{ column: 'To do', count: 1 }, { column: 'Done', count: 1 }] }])).toEqual([
       '10 Mar 2027: To do 1, Done 1',
@@ -89,11 +89,11 @@ describe('Run → Flow (section 14)', () => {
       // The quotation marks inside the name's own direction, so an English name that wraps keeps them at its ends.
       `البند ${iso('«Load the clinic list»')} قيد التنفيذ منذ يومَي عمل، وهو الأطول.`,
     ]);
-    expect(both((l) => itemAgeTitle(l, null))).toEqual(['Nothing is in progress.', 'لا شيء قيد التنفيذ.']);
-    expect(both((l) => itemAgeLine(l, 6, 12))).toEqual(['85 of 100 finished items took 6 working days or less.', 'استغرق إنجاز 85 من كل 100 بند 6 أيام عمل أو أقل.']);
+    expect(both((l) => itemAgeTitle(l, null))).toEqual(['Nothing is in progress', 'لا شيء قيد التنفيذ']);
+    expect(both((l) => itemAgeLine(l, 6, 12))).toEqual(['Most finished items, 85 of every 100, took 6 working days or less.', 'أُنجز أغلب البنود، 85 من كل 100، في 6 أيام عمل أو أقل.']);
     expect(both((l) => itemAgeLine(l, null, 3))).toEqual([
-      'The line for 85 of every 100 finished items shows once ten items have finished. 3 have so far.',
-      'يظهر خط 85 من كل 100 بند منجز بعد إنجاز عشرة بنود. والمنجز حتى الآن: 3 بنود.',
+      'Once ten items have finished, a line here shows how long most of them took. 3 so far.',
+      'بعد إنجاز عشرة بنود يظهر هنا خط يبيّن المدة التي استغرقها أغلبها. والمنجز حتى الآن 3 بنود.',
     ]);
     expect(itemAgeRows('en', [{ name: 'A', days: 9, column: 'In review', olderThanMost: true }])).toEqual(['A: 9 working days, In review · Older than most']);
   });

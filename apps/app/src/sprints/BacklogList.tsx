@@ -6,7 +6,7 @@ import type { BacklogMove } from '@almodeer/domain';
 import type { SprintPageWords } from '@almodeer/i18n';
 import { Face, type Side } from '../drawings/marks';
 import { useLook } from '../kit/look';
-import { Act, Acts, Menu, Second, Tool, Unfolds } from '../kit/parts';
+import { Act, Acts, Empty, Menu, Tool, Unfolds } from '../kit/parts';
 import type { MenuWay } from '../kit/parts/contract';
 import { Words } from '../kit/Words';
 import { placeOf, sizeOf, sprintOf } from '../lib/instant/kinds/backlog';
@@ -107,21 +107,7 @@ export function BacklogList({ page, w, onOpen, onGive, typing, onTyping, onWhole
   useLineKeys(list, { onMove: can.order ? (id, how) => move(byId(id)!, how) : undefined, onInsert: adds ? () => onTyping(true) : undefined });
 
   if (sentence.case === 'empty' && !typing && !lines.refused.length)
-    return (
-      <View style={{ gap: 14, paddingTop: 12, maxWidth: 480 }}>
-        <View style={{ gap: 4 }}>
-          <Words as="title" heading={2}>
-            {b.empty.title}
-          </Words>
-          <Words tone="mute">{b.empty.words}</Words>
-        </View>
-        {adds ? (
-          <View style={{ flexDirection: 'row' }}>
-            <Second onPress={() => onTyping(true)}>{b.empty.add}</Second>
-          </View>
-        ) : null}
-      </View>
-    );
+    return <Empty title={b.empty.title} words={b.empty.words} start={adds ? { words: bug ? b.addBug : b.empty.add, onPress: () => onTyping(true) } : undefined} />;
 
   const open = releases.filter((r) => r.forecast.case !== 'delivered');
 

@@ -3,7 +3,7 @@ import { useState, type ComponentRef } from 'react';
 import { View } from 'react-native';
 import { countedInItemsText, type SprintPageWords } from '@almodeer/i18n';
 import { useLook } from '../kit/look';
-import { Field, Go, NotSaved, Panel, Second, Unfolds } from '../kit/parts';
+import { Empty, Field, Go, NotSaved, Panel, Unfolds } from '../kit/parts';
 import { Words } from '../kit/Words';
 import { useTRPCClient } from '../lib/trpc';
 import { RowStyle } from '../schedule/RowStyle';
@@ -22,22 +22,7 @@ export function EpicsView({ page, w, area, onOpen, onAdd }: { page: BacklogPage;
   const b = w.backlog.epics;
   const [open, setOpen] = useState<Record<string, boolean>>({});
   useLineKeys(area);
-  if (!epics.length)
-    return (
-      <View style={{ gap: 14, paddingTop: 12, maxWidth: 480 }}>
-        <View style={{ gap: 4 }}>
-          <Words as="title" heading={2}>
-            {b.none.title}
-          </Words>
-          <Words tone="mute">{b.none.words}</Words>
-        </View>
-        {onAdd ? (
-          <View style={{ flexDirection: 'row' }}>
-            <Second onPress={onAdd}>{w.backlog.addEpic}</Second>
-          </View>
-        ) : null}
-      </View>
-    );
+  if (!epics.length) return <Empty title={b.none.title} words={b.none.words} start={onAdd ? { words: w.backlog.addEpic, onPress: onAdd } : undefined} />;
   const counted = allCounted(epics);
   const beside = layout !== 'phone' && scale < 1.5;
   return (

@@ -355,7 +355,7 @@ export function agileStateShots(): AgileStateShot[] {
       as: 'layla',
       path: '/run/sprint?view=sprint',
       project: on('2027-03-10', firstSprint),
-      ready: (p, ar) => page(p, words(ar).sprint({ number: 1, name: null }), (all) => all.getByText(words(ar).left.noItems, { exact: true })),
+      ready: (p, ar) => page(p, words(ar).sprint({ number: 1, name: null }), (all) => all.getByText(words(ar).left.noItems.title, { exact: true })),
     },
     // A planned sprint: it says that it has not started.
     {

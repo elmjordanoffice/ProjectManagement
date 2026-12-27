@@ -10,7 +10,8 @@ export const sprintPageEn = {
   page: 'Sprint',
   more: 'More',
   toBacklog: 'Go to the backlog',
-  views: { label: 'How to see it', sprint: 'Burndown', board: 'Board', standup: 'Stand-up', 'over-time': 'Over time', age: 'Age' },
+  goal: 'Sprint goal',
+  views: { label: 'How to see it', sprint: 'Burndown', board: 'Board', standup: 'Stand-up', 'over-time': 'Day by day', age: 'Time in progress' },
   dates: '{from} to {to}',
   toGo: plural({ one: '1 working day to go', other: '{count} working days to go' }),
   lastDay: 'its last day',
@@ -27,7 +28,7 @@ export const sprintPageEn = {
     openRetrospective: 'Retrospective',
     held: 'Held on {date}. Recorded by {name}.',
     notYet: 'It isn’t recorded yet.',
-    day: 'Change the day',
+    day: 'Change the date',
     enter: 'Enter adds it, and the next can be typed.',
     put: 'Add',
     added: 'Added',
@@ -84,6 +85,11 @@ export const sprintPageEn = {
     added: 'added {date}',
     moved: 'Moved to {column}: {name}',
     stuck: 'Stuck',
+    /** Beside a column's name on a phone, where its cards aren't in sight. */
+    stuckIn: plural({ one: '1 stuck', other: '{count} stuck' }),
+    /** What somebody last said of an item, and whose word it is. */
+    said: { sure: 'Sure to be on time', likely: 'Likely on time', at_risk: 'At risk', will_miss: 'Will miss its day' },
+    word: '{said}, {name}’s word',
     returned: 'Returned: {reason}',
     accepted: 'Accepted',
     noEstimate: 'No estimate',
@@ -116,7 +122,7 @@ export const sprintPageEn = {
   },
 
   waiting: {
-    title: plural({ one: '1 waits to be accepted', other: '{count} wait to be accepted' }),
+    title: plural({ one: '1 done, not accepted yet', other: '{count} done, not accepted yet' }),
     who: '{name}, product owner',
     you: 'You are the product owner',
     nobody: 'No product owner is named yet',
@@ -145,10 +151,11 @@ export const sprintPageEn = {
     /** `n` is the number, `count` the counted phrase, "2 points". */
     added: { points: '{n} added', items: '{n} added' },
     steady: 'Steady pace',
-    planned: '{n} planned',
     average: '{n} on average',
     outline: 'The outline is what was planned.',
-    noItems: 'Nothing is in this sprint yet.',
+    /** The same where a bar is of the sprint that runs, which the average leaves out. */
+    outlineRunning: 'The outline is what was planned. The average is of the closed sprints.',
+    noItems: { title: 'Nothing is in this sprint yet', words: 'Its items show here once they are taken into it from the backlog.' },
     noPast: 'What each sprint finishes stands here once one has closed.',
     open: 'Still open',
     allDone: 'Everything in the sprint is done.',
@@ -248,6 +255,7 @@ export const sprintPageEn = {
     open: 'Not finished',
     back: 'Sprint',
     empty: 'Nothing was in it.',
+    emptyYet: { title: 'Nothing is in it yet', words: 'It is planned and hasn’t started. What is chosen for it shows here.' },
   },
 
   columns: {

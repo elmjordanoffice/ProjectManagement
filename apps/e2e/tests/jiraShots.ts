@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
 import { sprintPageWords } from '@almodeer/i18n';
 import { opens } from './agile-pages';
-import { DEMO, trpc, USERS, whole } from './helpers';
+import { DEMO, fromMenu, trpc, USERS, whole } from './helpers';
 import { DAY, localeOf, toTop, wordsOf } from './shot-page';
 import { ensureWadiGhaim } from './wadi-ghaim';
 
@@ -43,7 +43,7 @@ async function openPreview(page: Page, isAr: boolean) {
   const w = sprintPageWords(localeOf(isAr), DAY);
   await backlog(page, isAr);
   await page.getByRole('main').getByRole('button', { name: w.more, exact: true }).click();
-  await page.getByRole('menuitem', { name: w.backlog.menu.jira }).click();
+  await fromMenu(page.getByRole('menuitem', { name: w.backlog.menu.jira }));
   const sheet = page.getByRole('dialog', { name: m.jira.title });
   const chooser = page.waitForEvent('filechooser');
   await sheet.getByRole('button', { name: m.jira.choose }).click();
@@ -120,9 +120,9 @@ export function jiraShots(): JiraShot[] {
         const m = words(isAr);
         const sheet = await openPreview(p, isAr);
         await sheet.getByRole('button', { name: `${m.jira.chooseColumn}: Waiting for client` }).click();
-        await p.getByRole('menuitemradio', { name: m.agile.board.columns.in_progress }).click();
+        await fromMenu(p.getByRole('menuitemradio', { name: m.agile.board.columns.in_progress }));
         await sheet.getByRole('button', { name: `${m.jira.chooseRelease}: 2.1` }).click();
-        await p.getByRole('menuitemradio', { name: m.jira.leaveWithout }).click();
+        await fromMenu(p.getByRole('menuitemradio', { name: m.jira.leaveWithout }));
         const left = sheet.getByTestId('jira-left-out');
         await left.scrollIntoViewIfNeeded();
         await expect(sheet.getByRole('button', { name: isAr ? 'استيراد 24 بندًا' : 'Import 24 items' })).toBeVisible();

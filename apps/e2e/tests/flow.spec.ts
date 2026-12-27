@@ -3,7 +3,6 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
 import { drawn, expectAccessible, presetLook, signInAs, trpc, USERS } from './helpers';
 import { DEMO_DAY, FLOW_ITEMS, FLOW_MOVES, JABAL_SAHR, makeJabalSahr, moveItem } from './jabal-sahr';
-import { spaced } from './agile-pages';
 import { onProject } from './new-projects';
 import { moveDay } from './wadi-ghaim';
 
@@ -13,7 +12,7 @@ import { moveDay } from './wadi-ghaim';
  *
  * - F16: Layla converts Jabal Sahr to Continuous flow from the project's Settings → Way of working. The
  *   preview lists its two tasks becoming items and its two milestones staying; Run → Flow shows the
- *   board, and Flow over time says it shows once five working days hold a move.
+ *   board, and Day by day says it starts after five working days on which an item moved.
  * - F17: with the database clock moved over six working days while Layla moves items, Flow over time
  *   draws, its title naming the column that grew; Item age lists each item in progress, by item; and
  *   the forecast on Report → Health reads "Too early to forecast".
@@ -67,7 +66,7 @@ test('F16: Layla converts Jabal Sahr to Continuous flow, and Run → Flow shows 
   await expectAccessible(page);
 
   await page.goto('/run/flow?view=over-time');
-  await expect(page.getByRole('heading', { level: 2, name: spaced('Flow over time shows once five working days hold a move.') })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Too few days to draw yet' })).toBeVisible();
   await page.context().close();
 });
 
@@ -95,7 +94,7 @@ test('F17: over six working days of moves, Flow over time draws, Item age lists 
 
   // What is finished waits for a product owner: where the board says there is none, the project manager names one, and can take it back.
   const main = page.getByRole('main');
-  await expect(main.getByText('1 waits to be accepted')).toBeVisible();
+  await expect(main.getByText('1 done, not accepted yet')).toBeVisible();
   await expect(main.getByRole('button', { name: 'Accept or return', exact: true })).toBeVisible();
   await main.getByRole('button', { name: 'Name the product owner', exact: true }).click();
   const naming = page.getByRole('dialog', { name: 'Name the product owner' });
@@ -136,7 +135,7 @@ test('Run → Flow on a phone, in Arabic and dark, and what the sponsor is offer
   // The sponsor reads the board and the charts, with no stand-up and no retrospective (section 3.4).
   const omar = await open(browser, 'omar', '/run/flow');
   const views = omar.getByRole('group', { name: 'How to see it' });
-  await expect(views.getByRole('button', { name: 'Over time', exact: true })).toBeVisible();
+  await expect(views.getByRole('button', { name: 'Day by day', exact: true })).toBeVisible();
   await expect(views.getByRole('button', { name: drawn('Stand-up') })).toHaveCount(0);
   const more = omar.getByRole('main').getByRole('button', { name: 'More', exact: true });
   if (await more.count()) await more.click();

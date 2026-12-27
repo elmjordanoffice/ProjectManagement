@@ -258,7 +258,7 @@ export function flowShots(): FlowShot[] {
       as: 'layla',
       path: '/run/flow',
       project: empty,
-      ready: (p, ar) => flow(p, ar, (main) => main.getByText(wordsOf(ar).m.flow.board.empty, { exact: true })),
+      ready: (p, ar) => flow(p, ar, (main) => main.getByText(wordsOf(ar).m.flow.board.empty.title, { exact: true })),
     },
     { name: 'flow-over-time-empty', signedIn: true, as: 'layla', path: '/run/flow?view=over-time', project: empty, ready: (p, ar) => notDrawn(p, ar, 0) },
     {

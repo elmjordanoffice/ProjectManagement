@@ -97,10 +97,14 @@ function Desk({ page }: { page: BacklogPage }) {
       ...(page.can.importJira ? [{ words: b.menu.jira, icon: UploadSimpleIcon, onPress: () => setOpen({ kind: 'jira' }) }] : []),
     ],
   ].filter((group) => group.length);
-  const main =
-    view === 'epics' ? (page.can.addEpic ? { words: b.addEpic, go: () => setOpen({ kind: 'epic' }) } : null) : view === 'releases' ? (page.can.setRelease ? { words: b.addRelease, go: () => setOpen({ kind: 'release' }) } : null) : adds && !nothing ? { words: onlyBugs ? b.addBug : b.add, go: () => setTyping(true) } : null;
-  // While names are typed the button that opened the line has done its work.
-  const go = main && !(view === 'backlog' && typing) ? main : null;
+  const add = {
+    epics: page.can.addEpic ? { words: b.addEpic, go: () => setOpen({ kind: 'epic' }) } : null,
+    releases: page.can.setRelease ? { words: b.addRelease, go: () => setOpen({ kind: 'release' }) } : null,
+    backlog: adds ? { words: onlyBugs ? b.addBug : b.add, go: () => setTyping(true) } : null,
+  }[view];
+  const empty = view === 'epics' ? !page.epics.length : view === 'releases' ? !page.releases.length : nothing;
+  // A view that holds nothing begins from its own middle, and while names are typed the button that opened the line has done its work.
+  const go = empty || (view === 'backlog' && typing) ? null : add;
   return (
     <Workbench
       name={b.title}
@@ -137,9 +141,9 @@ function Desk({ page }: { page: BacklogPage }) {
       {page.can.importJira && project ? <JiraBanner projectId={project.id} /> : null}
       <View ref={setArea}>
         {view === 'epics' ? (
-          <EpicsView page={page} w={w} area={area} onOpen={openItem} onAdd={page.can.addEpic ? () => setOpen({ kind: 'epic' }) : undefined} />
+          <EpicsView page={page} w={w} area={area} onOpen={openItem} onAdd={add?.go} />
         ) : view === 'releases' ? (
-          <ReleasesView page={page} w={w} />
+          <ReleasesView page={page} w={w} onAdd={add?.go} />
         ) : (
           <BacklogList page={page} w={w} onOpen={openItem} onGive={manages ? (item) => setOpen({ kind: 'give', item }) : undefined} typing={typing} onTyping={setTyping} onWhole={(name) => setOpen({ kind: 'item', name })} />
         )}

@@ -198,6 +198,26 @@ export function AcceptBox({ page, column = false }: { page: Work; /** It stands 
   );
 }
 
+/** That work in a column is stuck, beside its name on a phone, where one column is seen at a time. */
+export function stuckIn(w: Work['w'], column: { items: readonly Pick<Item, 'stuck' | 'status'>[] }): string | undefined {
+  const count = column.items.filter((i) => i.stuck && i.status !== 'done').length;
+  return count ? w.count(w.board.stuckIn, count) : undefined;
+}
+
+/** What a sprint is for, under its own name: a sentence alone at the head of a page would say nothing of what it is. */
+export function Goal({ children, w, small = false }: { children: string; w: Work['w']; /** In a workbench's own line. */ small?: boolean }) {
+  return (
+    <View style={{ flexShrink: 1, minWidth: 0 }}>
+      <Words as={small ? 'small' : 'note'} tone="mute">
+        {w.goal}
+      </Words>
+      <Words as={small ? 'note' : 'body'} record="whole" weight="400" balance={false}>
+        {children}
+      </Words>
+    </View>
+  );
+}
+
 /** A part of a panel under its own small heading, with what can be done about all of it at its end. */
 export function Section({ title, end, children }: { title: string; end?: ReactNode; children: ReactNode }) {
   return (

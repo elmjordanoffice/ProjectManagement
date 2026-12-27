@@ -23,14 +23,18 @@ export const flowEn = {
   question: 'Is work piling up anywhere?',
 
   board: {
-    empty: 'Nothing is on the board yet. Items added to the backlog show here.',
+    empty: { title: 'Nothing is on the board yet', words: 'Items added to the backlog show here.' },
   },
 
   overTime: {
     grown: '“{column}” has grown from {a} to {bItems} in two weeks.',
     none: 'No column has grown in two weeks.',
-    tooLittle: 'Flow over time shows once five working days hold a move.',
-    soFar: plural({ zero: 'No working day holds a move yet.', one: 'So far, 1 working day holds a move.', other: 'So far, {count} working days hold a move.' }),
+    tooLittle: 'Too few days to draw yet',
+    soFar: plural({
+      zero: 'This chart starts after five working days on which an item moved. None so far.',
+      one: 'This chart starts after five working days on which an item moved. 1 so far.',
+      other: 'This chart starts after five working days on which an item moved. {count} so far.',
+    }),
     help: 'Each bar is a working day: how many items each column held at its end, done at the base. A part that widens is work piling up in that column.',
     part: '{column} {count}',
     listRow: '{day}: {parts}',
@@ -41,13 +45,17 @@ export const flowEn = {
 
   age: {
     title: '{name} has been in progress for {days}, the longest.',
-    none: 'Nothing is in progress.',
+    none: 'Nothing is in progress',
     noneBody: 'Items show here, oldest first, once they move into a column of work in progress.',
     older: 'Older than most',
-    line: '85 of 100 finished items took {days} or less.',
+    line: 'Most finished items, 85 of every 100, took {days} or less.',
     /** At the line itself, short. */
-    lineLabel: '85 of 100: {days} or less',
-    noLine: plural({ zero: 'The line for 85 of every 100 finished items shows once ten items have finished. None has yet.', one: 'The line for 85 of every 100 finished items shows once ten items have finished. 1 has so far.', other: 'The line for 85 of every 100 finished items shows once ten items have finished. {count} have so far.' }),
+    lineLabel: 'Most took {days} or less',
+    noLine: plural({
+      zero: 'Once ten items have finished, a line here shows how long most of them took. None so far.',
+      one: 'Once ten items have finished, a line here shows how long most of them took. 1 so far.',
+      other: 'Once ten items have finished, a line here shows how long most of them took. {count} so far.',
+    }),
     help: 'Each bar is an item in progress: the working days since it first entered progress. Bars are items, never people.',
     listRow: '{name}: {days}, {column}',
   },

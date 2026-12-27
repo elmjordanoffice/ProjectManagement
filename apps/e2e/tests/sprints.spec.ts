@@ -1,7 +1,7 @@
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { taskPanelWords } from '@almodeer/i18n';
 import { resetDatabase } from '../global-setup';
-import { DEMO, drawn, expectAccessible, heading, mainNav, openFromSidebar, openSpace, presetLook, searchField, signInAs, trpc, USERS, expectPage, plansPageNames, plansPages, said as told } from './helpers';
+import { DEMO, drawn, expectAccessible, fromMenu, heading, mainNav, openFromSidebar, openSpace, presetLook, searchField, signInAs, trpc, USERS, expectPage, plansPageNames, plansPages, said as told } from './helpers';
 import { onProject } from './new-projects';
 import { doTo, listed, more, moveTo, opens, pull, rowsIn, said, spaced } from './agile-pages';
 import { moveDay, playWadiGhaim, wadiGhaimId } from './wadi-ghaim';
@@ -592,7 +592,7 @@ test('work in no sprint, which the plan has no row of, opens as the backlog has 
   await expect(told(page, gone)).toHaveCount(0);
 
   await sprint.click();
-  await page.getByRole('menuitemradio', { name: /^Sprint\s5/ }).click();
+  await fromMenu(page.getByRole('menuitemradio', { name: /^Sprint\s5/ }));
   await expect(sprint).toHaveAccessibleName(/^Sprint: Sprint\s5/);
   await panel.getByRole('button', { name: 'Open the task', exact: true }).click();
   await expect(panel.getByRole('combobox', { name: 'Write a comment' })).toBeVisible();

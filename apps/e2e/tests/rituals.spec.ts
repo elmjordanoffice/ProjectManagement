@@ -1,7 +1,7 @@
 import { ar, en, sprintPageWords } from '@almodeer/i18n';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { USERS, drawn, expectAccessible, heading, leads, mainNav, presetLook, projectButton, projectsTile, signInAs, tile, trpc, trpcStatus } from './helpers';
+import { USERS, drawn, expectAccessible, fromMenu, heading, leads, mainNav, presetLook, projectButton, projectsTile, signInAs, tile, trpc, trpcStatus } from './helpers';
 import { listed, spaced } from './agile-pages';
 import { within } from './shot-page';
 import { onProject } from './new-projects';
@@ -63,7 +63,7 @@ test('F12: the sprint, the releases and done per sprint read their answers, and 
   await yousef.getByRole('button', { name: 'Show as a list: Points left' }).click();
   await expect(listed(yousef, 'Points left').filter({ hasText: 'left' }).first()).toBeVisible();
   // The four done items wait for the product owner, and on the board the bug says that it came in after the start.
-  await expect(main.getByRole('heading', { name: '4 wait to be accepted' })).toBeVisible();
+  await expect(main.getByRole('heading', { name: '4 done, not accepted yet' })).toBeVisible();
   await yousef.getByRole('button', { name: 'Board', exact: true }).click();
   await expect(main.getByRole('listitem').filter({ hasText: /added\s3\sMar/ })).toHaveCount(1);
   await yousef.context().close();
@@ -257,7 +257,7 @@ test('F11: Reem accepts two of Sprint 4’s four done items and returns one; a r
   await expect(details).toBeHidden();
   const line = yousef.getByRole('listitem').filter({ hasText: 'Pharmacists would like a list of reasons when they query a refill.' });
   await line.getByRole('button', { name: /^What to do with / }).click();
-  await yousef.getByRole('menuitem', { name: 'Add to the backlog' }).click();
+  await fromMenu(yousef.getByRole('menuitem', { name: 'Add to the backlog' }));
   await expect(yousef.getByText('It is at the foot of the backlog.')).toBeVisible();
   await expect(line).toContainText('Added to the backlog');
 
@@ -274,14 +274,14 @@ test('F11: Reem accepts two of Sprint 4’s four done items and returns one; a r
   for (const name of ['Lina Farouk', 'Yousef Karim']) await expect(yousef.getByTestId('retro-held_back').getByText(name)).toHaveCount(0);
   // A "What we will try" note becomes a task in the next sprint, and a "What held us back" note a draft lesson.
   await tryNote.getByRole('button').last().click();
-  await yousef.getByRole('menuitem', { name: 'Make it a task in Sprint 4' }).click();
+  await fromMenu(yousef.getByRole('menuitem', { name: 'Make it a task in Sprint 4' }));
   const task = yousef.getByRole('dialog', { name: 'Make it a task in Sprint 4' });
   await task.getByRole('radio', { name: 'Lina Farouk' }).click();
   await task.getByRole('button', { name: 'Make it a task in Sprint 4' }).click();
   await expect(yousef.getByText('The task is in Sprint 4.')).toBeVisible();
   await expect(tryNote).toContainText('A task in Sprint 4');
   await heldBack.getByRole('button').last().click();
-  await yousef.getByRole('menuitem', { name: 'Make it a lesson' }).click();
+  await fromMenu(yousef.getByRole('menuitem', { name: 'Make it a lesson' }));
   await expect(yousef.getByText('The lesson is a draft until a manager confirms it.')).toBeVisible();
   await expect(heldBack).toContainText('A draft lesson');
   // A note is one line that opens when it is pressed; Enter adds it, the next can be typed, and Escape puts the line back.

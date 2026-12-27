@@ -12,7 +12,7 @@ import { useLook } from '../look';
 import { Target } from '../Target';
 import { Words } from '../Words';
 import { Act, Acts, Go, WayOut } from './Buttons';
-import type { ChangedMeanwhileProps, LoadingProps, NothingProps, NotLoadedProps, NotSavedProps, NotSharedProps } from './contract';
+import type { ChangedMeanwhileProps, EmptyProps, LoadingProps, NothingProps, NotLoadedProps, NotSavedProps, NotSharedProps } from './contract';
 import { useTell } from './tell';
 import { Warning } from './Warning';
 
@@ -151,14 +151,36 @@ export function NotSaved({ error, why }: NotSavedProps) {
   );
 }
 
-/** A list with nothing in it: what belongs here, and the one way to start. */
+const Start = ({ way }: { way: Way }) => <Go {...(way.href === undefined ? { onPress: way.onPress } : { href: way.href, before: way.before })}>{way.words}</Go>;
+
+/** A page or a view with nothing in it yet: what is missing, as its headline, one line on what belongs there, and the one way to begin. */
+export function Empty({ title, words, start }: EmptyProps) {
+  const { layout } = useLook();
+  return (
+    <View testID="empty" style={{ alignSelf: 'stretch', maxWidth: 520, gap: 18, paddingTop: layout === 'phone' ? 16 : 24, paddingBottom: 8 }}>
+      <View style={{ gap: 6 }}>
+        <Words as="title" heading={2}>
+          {title}
+        </Words>
+        <Words tone="mute">{words}</Words>
+      </View>
+      {start ? (
+        <View style={{ flexDirection: 'row' }}>
+          <Start way={start} />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** A list with nothing in it, on a page that holds more: what belongs here, and the one way to start. A page that holds nothing is `Empty`. */
 export function Nothing({ words, start }: NothingProps) {
   return (
     <View style={{ alignSelf: 'stretch', paddingVertical: 8 }}>
       <Words tone="mute">{words}</Words>
       {start ? (
         <View style={{ marginTop: 14 }}>
-          <Go {...(start.href === undefined ? { onPress: start.onPress } : { href: start.href, before: start.before })}>{start.words}</Go>
+          <Start way={start} />
         </View>
       ) : null}
     </View>
