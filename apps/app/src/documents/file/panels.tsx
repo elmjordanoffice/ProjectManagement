@@ -10,8 +10,10 @@ import { Acts, Choices, DayField, Field, Go, NotSaved, Panel, PickField, useLand
 import { Chosen, DropPlace } from '../../kit/sheet';
 import { changedDay, dayOrNone } from '../../lib/dates';
 import { pickDocument, type PickedFile } from '../../lib/files';
+import { saveErrorText } from '../../lib/readErrorText';
 import { useWrittenOver, type WrittenOver } from '../../registers/Stands';
 import { useGoOn } from '../../state/goOn';
+import { saidOf } from '../../state/useLost';
 import { dropped } from '../AddPanel';
 import { ROLES, StateChoice, TagsField, Ticks, useKeptFields, WordsField, type Role } from '../FileFields';
 import { isWriting } from '../picked';
@@ -256,10 +258,10 @@ export function VersionPanel({ f, onAdded, onClose }: { f: ArchiveFile; onAdded:
         form.letGo();
         return r.id;
       }
-      const words = m.archive.add.errors[r.error];
-      goOn(() => setRefused({ words, needsWords: r.error === 'description_needed', again: r.error === 'failed' }), words, 'error');
-      // The page behind it then shows the newer version, and the way to it.
-      if (r.error === 'already_replaced') await refresh();
+      const words = r.unanswered ? saveErrorText({ m }, r.unanswered) : m.archive.add.errors[r.error];
+      goOn(() => setRefused({ words, needsWords: r.error === 'description_needed', again: r.error === 'failed' }), saidOf(locale, file!.name, words), 'error');
+      // The page behind it then shows the newer version, and the way to it; or whether this one is there after all.
+      if (r.error === 'already_replaced' || r.unanswered) await refresh();
       return null;
     },
     onMutate: atPress,

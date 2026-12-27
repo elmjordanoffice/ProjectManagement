@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { usePathname, useRouter, type Href } from 'expo-router';
-import { interpolate, isolateName, partsWords } from '@almodeer/i18n';
+import { interpolate, isolateName, partsWords, type Locale } from '@almodeer/i18n';
 import { useLook } from '../kit/look';
 import { tellLost, type Lost, type Standing } from '../lib/fromPanel';
 import { queryClient } from '../lib/query';
@@ -9,6 +9,9 @@ import { httpStatus } from '../lib/trpc';
 import { useToast } from '../ui/Toast';
 import { isWeb } from '../ui/web';
 import type { Session } from './session';
+
+/** What is said somewhere else than where it was pressed, by the name of what it is about. A panel that asks something is named without its question mark. */
+export const saidOf = (locale: Locale, about: string, words: string): string => interpolate(partsWords(locale).lost.of, { name: isolateName(locale, about.replace(/[?؟…:.]+$/, '')), words });
 
 /** What became of it and what to do, in a sentence of the app's own. */
 export function lostWords({ m, locale }: Pick<ReturnType<typeof useLook>, 'm' | 'locale'>, { error, saved }: Pick<Lost, 'error' | 'saved'>): string {
@@ -36,8 +39,7 @@ export function useLost({ me, org, project, setProject }: Pick<Session, 'me' | '
   const whose = `${me.user.id} ${org.id}`;
   useEffect(() => {
     const here = (): Standing => ({ address: isWeb ? window.location.pathname + window.location.search : now.current.pathname, project: now.current.project?.id ?? null });
-    // A panel that asks something is named without its question mark.
-    const named = (about: string, words: string) => interpolate(partsWords(now.current.locale).lost.of, { name: isolateName(now.current.locale, about.replace(/[?؟…:.]+$/, '')), words });
+    const named = (about: string, words: string) => saidOf(now.current.locale, about, words);
     const shown: (() => void)[] = [];
     /** To where it was pressed, as it stands on the server by now. */
     const look = (at: Standing) => () => {

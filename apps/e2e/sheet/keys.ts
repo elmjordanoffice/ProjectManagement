@@ -123,6 +123,17 @@ async function answered(page: Page, words: string): Promise<string | null> {
   return (await said()).includes(words) ? null : `"${words}" isn’t said. What is said: ${await said()}`;
 }
 
+/** What is uploaded waits on its way until the check lets it through, and then the line breaks. */
+const uploadsBreak = (page: Page) =>
+  page.evaluate(() => {
+    window.fetch = () =>
+      new Promise((_, broken) => {
+        document.documentElement.toggleAttribute('data-held', true);
+        window.addEventListener('answer', () => broken(new TypeError('Failed to fetch')), { once: true });
+      });
+  });
+const noAnswer = (lang: Lang) => pick(lang, 'No answer came back.', 'لم يصل أي رد.');
+
 /** The orange action of the page, as far as it can be seen: under the bar at the head, and over the one at the foot. */
 async function firstAction(page: Page): Promise<string | null> {
   const found = await page.evaluate(() => {
@@ -1573,6 +1584,50 @@ const checks: Check[] = [
       if (refused) return refused;
       await page.getByRole('button', { name: pick(lang, 'Try again', 'إعادة المحاولة'), exact: true }).click();
       return answered(page, pick(lang, 'It’s saved now.', 'حُفظ الآن.'));
+    },
+  },
+  {
+    name: 'an upload with no answer: a template whose panel was closed is told by the file’s name, and nobody hears that it wasn’t added',
+    story: 'p5-organisation/reports',
+    width: 1440,
+    run: async (page, lang) => {
+      const panel = page.getByRole('dialog', { name: pick(lang, 'Add a template', 'إضافة قالب') });
+      await uploadsBreak(page);
+      await page.getByRole('button', { name: pick(lang, 'Add a template', 'إضافة قالب'), exact: true }).first().click();
+      await panel.waitFor();
+      const chooser = page.waitForEvent('filechooser');
+      await panel.getByRole('button', { name: pick(lang, 'Choose the file', 'اختيار الملف'), exact: true }).click();
+      await (await chooser).setFiles({ name: 'weekly.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: Buffer.from('A file') });
+      await page.locator('html[data-held]').waitFor({ state: 'attached' });
+      await panel.getByRole('button', { name: pick(lang, 'Close', 'إغلاق'), exact: true }).click();
+      await panel.waitFor({ state: 'detached' });
+      await listen(page);
+      return answered(page, `weekly.docx: ${noAnswer(lang)}`);
+    },
+  },
+  {
+    name: 'an upload with no answer: the panel for a document says that nobody knows, and the file can be sent again',
+    story: 'p4-documents/here',
+    width: 1440,
+    run: async (page, lang) => {
+      const panel = page.getByRole('dialog', { name: pick(lang, 'Add a file', 'إضافة ملف') });
+      await uploadsBreak(page);
+      await page.getByRole('button', { name: pick(lang, 'Add a file', 'إضافة ملف'), exact: true }).first().click();
+      const chooser = page.waitForEvent('filechooser');
+      await panel.getByRole('button', { name: pick(lang, 'Choose the file, or drop it here', 'اختيار الملف أو إفلاته هنا') }).click();
+      await (await chooser).setFiles({ name: 'floor_2.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: Buffer.from('A file') });
+      const add = panel.getByRole('button', { name: pick(lang, 'Add it', 'إضافته'), exact: true });
+      await add.click();
+      await answers(page);
+      await panel.getByRole('alert').waitFor({ timeout: 4000 });
+      const said = await panel.getByRole('alert').first().innerText();
+      if (!said.includes(noAnswer(lang))) return `the panel says "${said}"`;
+      await add.click();
+      return page
+        .locator('html[data-held]')
+        .waitFor({ state: 'attached', timeout: 4000 })
+        .then(() => null)
+        .catch(() => 'pressed again, it isn’t sent');
     },
   },
   {
