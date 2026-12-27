@@ -19,9 +19,9 @@ import { useHeard } from '../plan/said';
 import { SaidBar } from '../schedule/Bars';
 import { useAgileNav } from '../shell/nav';
 import { PAGE_HREF } from '../shell/navOrder';
+import { ItemPanel } from '../shell/parts';
 import { BoardView } from '../sprints/BoardView';
 import { useBacklog } from '../sprints/data';
-import { ItemPanel } from '../sprints/ItemPanel';
 import { AddItemPanel } from '../sprints/Panels';
 import { WorkPanels } from '../sprints/SprintScreen';
 import { StandupView } from '../sprints/StandupView';
@@ -98,7 +98,7 @@ function Desk({ board, offer }: { board: FlowBoardPage; offer: NonNullable<Agile
           <FlowView page={page} view={view} />
         </View>
       )}
-      <ItemPanel itemId={page.itemOpen} onClose={() => page.openItem(null)} />
+      {page.itemOpen ? <ItemPanel key={page.itemOpen} itemId={page.itemOpen} onClose={() => page.openItem(null)} /> : null}
       <WorkPanels page={page} />
       {open?.kind === 'retrospectives' ? <Retrospectives page={page} /> : null}
       {open?.kind === 'add' && backlog.data ? <AddItemPanel w={w} projectId={page.projectId} backlog={backlog.data} onClose={close} /> : null}

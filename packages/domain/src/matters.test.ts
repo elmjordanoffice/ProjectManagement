@@ -36,7 +36,7 @@ const salma = { partyId: 'qamar', partyName: 'Qamar Health Cluster', side: 'clie
 function sources(over: Partial<ManagerSources> = {}): ManagerSources {
   return {
     pm: true, today: TODAY, factsToCheck: 0, reading: 'first', commitments: [], people: new Map([['yousef', { name: 'Yousef', side: 'internal', account: true }], ['dana', { name: 'Dana', side: 'internal', account: false }], ['faris', { name: 'Faris', side: 'vendor', account: true }]]), asked: new Map(), slips: [],
-    questions: [], questionsFor: salma, deliveries: [], sponsorAsks: [], requests: [], decisions: [], entries: [], replan: null, sprint: null, due: [], lookBacks: [], ...over,
+    questions: [], questionsFor: salma, deliveries: [], sponsorAsks: [], requests: [], decisions: [], entries: [], replan: null, sprint: null, due: [], accepted: [], lookBacks: [], ...over,
   };
 }
 
@@ -141,6 +141,16 @@ describe('managerMatters', () => {
     expect(managerMatters({ ...all, pm: false }).map((m) => m.kind)).toEqual(['sponsor', 'request']);
   });
 
+  it('asks either manager to mark an accepted milestone met, any day, and never leads with it', () => {
+    const milestone = { taskId: 'accepted', name: 'Solution design accepted', acceptedOn: '2027-03-05', deemed: false, version: 3, recorded: { status: 'not_started' as const, percent: 0 } };
+    const all = sources({ accepted: [milestone], lookBacks: [{ decisionId: 'x', question: 'q', lookBackOn: TODAY, decidedOn: null }] });
+    expect(managerMatters(all).map((m) => [m.kind, m.key, m.state, m.on])).toEqual([
+      ['accepted', 'accepted:accepted', 'open', null],
+      ['look_back', 'look_back:x', 'open', TODAY],
+    ]);
+    expect(managerMatters({ ...all, pm: false })[0]).toMatchObject({ kind: 'accepted', milestone });
+  });
+
   it('counts what waits with the sponsor only once its day has passed', () => {
     expect(managerMatters(sources({ sponsorAsks: [{ decisionId: 's', question: 'q', decideBy: TODAY }, { decisionId: 'n', question: 'q', decideBy: null }] }))).toEqual([]);
   });
@@ -243,12 +253,13 @@ describe('laterRows', () => {
   });
 
   it('holds what has no day, and leaves out what is a matter and the people to talk to', () => {
-    const rows = laterRows(counts(0), { gaps: 12, lessons: 3, rehearse: true, approach: false });
-    expect(rows.map((r) => [r.kind, r.count])).toEqual([['secondOpinion', 3], ['review', 1], ['dates', 13], ['sum', 1], ['drafts', 3], ['gaps', 12], ['lessons', 3], ['rehearse', 1]]);
+    const rows = laterRows(counts(0), { gaps: 12, lessons: 3, rehearse: true, approach: false, stage: 'planning' });
+    expect(rows.map((r) => [r.kind, r.count])).toEqual([['secondOpinion', 3], ['review', 1], ['dates', 13], ['sum', 1], ['drafts', 3], ['stage', 1], ['gaps', 12], ['lessons', 3], ['rehearse', 1]]);
+    expect(rows.find((r) => r.kind === 'stage')).toMatchObject({ stage: 'planning' });
   });
 
   it('holds the reading’s issues and questions while the facts they rest on are not checked', () => {
-    expect(laterRows(counts(33), { gaps: 0, lessons: 0, rehearse: false, approach: false }).slice(0, 2).map((r) => r.kind)).toEqual(['issues', 'questions']);
+    expect(laterRows(counts(33), { gaps: 0, lessons: 0, rehearse: false, approach: false, stage: null }).slice(0, 2).map((r) => r.kind)).toEqual(['issues', 'questions']);
   });
 });
 

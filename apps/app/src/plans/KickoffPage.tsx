@@ -129,7 +129,8 @@ function Unwritten({ of, one: { kind, run }, changes: { have, why }, which, read
   const both = others.length > 0 && !failed;
   const go = both ? w.none.both : failed ? w.failed.go : w.none.go;
   const askAll = () => ask(both ? ['kickoff_outline', 'client_email'] : [kind]);
-  const problem = have.error ? <NotSaved error={have.error} why={why(have.error)} /> : null;
+  // Asked for on the page of the other one, for that one alone, it is said there.
+  const problem = have.error && have.variables.includes(kind) ? <NotSaved error={have.error} why={why(have.error)} /> : null;
   // After the kick-off it may still be wanted among the project's papers, but nothing asks for it.
   const late: MenuWay[] = held && of.ai.available && !readOnly && !running ? [{ words: go, onPress: askAll }, ...(both ? [{ words: w.none.only[at], onPress: () => ask([kind]) }] : [])] : [];
   const says = (): ReactNode => {
@@ -553,7 +554,7 @@ function Again({ desk, changes: { have, why }, onClose }: { desk: KickoffDesk; c
             </Go>
             <Act onPress={onClose}>{w.goBack}</Act>
           </Acts>
-          {have.error ? <NotSaved error={have.error} why={why(have.error)} /> : null}
+          {have.error && have.variables.includes(desk.kind) ? <NotSaved error={have.error} why={why(have.error)} /> : null}
         </>
       }
     >

@@ -38,18 +38,18 @@ export function GivePanel({ e, ...rest }: Omit<GiveProps, 'e'> & { e: Entry | nu
   return e ? <Give key={e.id} e={e} {...rest} /> : null;
 }
 
-function Give({ e, page, w, changes: { correct }, onClose, onAgain }: GiveProps) {
+function Give({ e, page, w, changes, onClose, onAgain }: GiveProps) {
   const { locale, m } = useLook();
   const tell = useTell();
   const atPress = useGoOn();
   const checks = lacksWho(e) === 'verifier';
   const people = toChoose(checks ? peopleOf(page.parties) : ownersOf(page.parties));
-  const { isPending, error } = correct.of(e.id);
+  const { isPending, error } = changes.give.of(e.id);
   const give = (id: string, name: string) => {
     // One of this entry's is on its way. Another entry's holds nobody up, and what became of each is said.
     if (isPending) return;
     const goOn = atPress();
-    void correct.mutateAsync(checks ? { of: e, fields: { whoCanConfirm: id } } : { of: e, entry: { ownerPersonId: id } }).then(
+    void changes.give.mutateAsync(checks ? { of: e, fields: { whoCanConfirm: id } } : { of: e, entry: { ownerPersonId: id } }).then(
       () => {
         onClose();
         tell(interpolate(checks ? w.checkerGiven : w.ownerGiven, { name: w.person(name) }));
@@ -91,8 +91,9 @@ function Aside({ e, w, changes, onClose, onDone }: AsideProps) {
   const why = reason.written;
   const tell = useTell();
   const { aside } = changes;
+  const { isPending, error } = aside.of(e.id);
   const press = () => {
-    if (aside.isPending) return;
+    if (isPending) return;
     void aside
       .mutateAsync(
         { of: e, reason: why.trim() || null },
@@ -114,8 +115,8 @@ function Aside({ e, w, changes, onClose, onDone }: AsideProps) {
       title={w.asidePanel.title}
       foot={
         <View style={{ gap: 10 }}>
-          <Failed error={aside.variables?.of.id === e.id ? aside.error : null} w={w} />
-          <Go wide onPress={press} waiting={aside.isPending}>
+          <Failed error={error} w={w} />
+          <Go wide onPress={press} waiting={isPending}>
             {w.asidePanel.save}
           </Go>
         </View>

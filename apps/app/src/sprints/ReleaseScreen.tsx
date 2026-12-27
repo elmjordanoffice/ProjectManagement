@@ -18,10 +18,10 @@ import { useHeard } from '../plan/said';
 import { SaidBar } from '../schedule/Bars';
 import { RowStyle } from '../schedule/RowStyle';
 import { useAgileNav } from '../shell/nav';
+import { ItemPanel } from '../shell/parts';
 import { useShut } from '../state/goOn';
 import { PencilSimpleIcon } from '../ui/icons';
 import { useBacklog, useRelease, type ReleasePage } from './data';
-import { ItemPanel } from './ItemPanel';
 import { GroupHead, ItemLine, Some } from './ItemRows';
 import { useTall } from './Points';
 import { DeliverPanel, ReleasePanel } from './ReleasePanels';
@@ -187,7 +187,7 @@ function Opened({ page, w, name }: { page: ReleasePage; w: SprintPageWords; name
         </View>
       </View>
 
-      <ItemPanel itemId={itemOpen} onClose={() => openItem(null)} />
+      {itemOpen ? <ItemPanel key={itemOpen} itemId={itemOpen} onClose={() => openItem(null)} /> : null}
       {open === 'change' ? (
         <ReleasePanel
           w={w}

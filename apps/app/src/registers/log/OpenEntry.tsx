@@ -4,6 +4,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
 import { interpolate, madeWords, type RiskPageWords } from '@almodeer/i18n';
 import { ClauseSources } from '../../contract/clauses';
+import { SaidOf, useSaidOf } from '../../conversation/SaidOf';
 import { Act, Acts, Done, useLook } from '../../kit';
 import { useTRPCClient } from '../../lib/trpc';
 import { useGoOn } from '../../state/goOn';
@@ -11,7 +12,7 @@ import { useSession } from '../../state/session';
 import { useEntry, useGaps, useRefreshRegisters, type Entry } from '../data';
 import { Dated, Does, Rated, Record, Stands, Tied, type SaidNow } from './EntryBody';
 import { askedOf, EntryTop } from './EntryTop';
-import { Failed } from './Part';
+import { Failed, Part } from './Part';
 import { Proposed } from './Proposed';
 import { gapsIn } from './SmallPanels';
 import type { EntryChanges, LogPage } from './useLog';
@@ -62,6 +63,7 @@ export function OpenEntry({ page, e, w, changes, justAdded, undoFailed, onUndoAd
   const detail = useEntry(e.id);
   const decide = useDecide(e);
   const gaps = useGaps();
+  const talk = useSaidOf({ type: 'register_entry', id: e.id });
   const date = dateOf(e, page.log);
   const draft = e.state === 'draft';
   const lacks = page.edits ? gapsIn(gaps.data, e.id).length : 0;
@@ -102,6 +104,11 @@ export function OpenEntry({ page, e, w, changes, justAdded, undoFailed, onUndoAd
       <Dated key={`dated:${e.id}`} {...changing} date={date} />
       <Tied {...of} onOpen={onOpen} onTask={onTask} />
       <Record {...of} detail={detail.data} />
+      {talk ? (
+        <Part title={talk.w.title}>
+          <SaidOf key={e.id} of={talk} />
+        </Part>
+      ) : null}
       {acts.length ? (
         <View style={{ marginTop: 40 }}>
           <Acts>

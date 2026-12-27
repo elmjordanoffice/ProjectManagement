@@ -197,3 +197,18 @@ export function AcceptBox({ page, column = false }: { page: Work; /** It stands 
     </Ground>
   );
 }
+
+/** A part of a panel under its own small heading, with what can be done about all of it at its end. */
+export function Section({ title, end, children }: { title: string; end?: ReactNode; children: ReactNode }) {
+  return (
+    <View style={{ gap: 6 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 14 }}>
+        <Words as="note" weight="600" heading={3}>
+          {title}
+        </Words>
+        {end}
+      </View>
+      {children}
+    </View>
+  );
+}
