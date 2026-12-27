@@ -7,7 +7,7 @@ import { askDateWords } from './askDateWords';
 import { formatDate, formatNumber, formatPercent, interpolate, pluralise, textDirection, type Locale, type Plural } from './format';
 import { deliveredText, type DeliveredForWords } from './finishWords';
 import { firstName, isolateName, joinList, names, personName } from './names';
-import { slipLateness } from './slipWords';
+import { landedLateness, slipLateness } from './slipWords';
 
 const plural = (p: Plural): Plural => p;
 
@@ -28,12 +28,11 @@ const words = {
     say: 'Say when it will land',
     started: 'Should have started {date}',
     dueLine: 'Due {due}',
-    dueAndLands: 'Due {due}, lands {lands}',
     lands: 'lands {date}',
-    ifPlan: 'if the rest goes to plan',
+    plannedOn: 'planned {date}',
     waitsOn: 'waits for {what}',
     waitsOnAlone: 'Waits for {what}',
-    late: { before: plural({ one: 'planned {count} day after its date', other: 'planned {count} days after its date' }), miss: 'Its owner says it will miss its date', risk: 'Its owner says it is at risk', stuck: 'Its owner is stuck, as of today’s stand-up', behind: 'Less is done than planned by now' },
+    late: { miss: 'Its owner says it will miss its date', risk: 'Its owner says it is at risk', theirs: 'Its owner says so', stuck: 'Its owner is stuck, as of today’s stand-up', behind: 'Less is done than planned by now' },
     /** What waits for a piece that was delivered waits for the answer to it. */
     answer: { client: 'the client’s answer on {name}', party: '{party}’s answer on {name}', any: 'an answer on {name}' },
     kept: 'Kept {date}',
@@ -44,6 +43,8 @@ const words = {
     afterAlone: 'After {name}',
     more: plural({ one: '1 more, due {date}', other: '{count} more, the last due {date}' }),
     basis: 'Links come from the Schedule. Where each lands is worked out from today, if the rest goes to plan.',
+    /** The same, where no links are drawn. */
+    basisOfDays: 'Where each lands is worked out from today, if the rest goes to plan.',
     nothingOpen: '{name} has nothing open.',
     done: '{percent} done',
     behind: plural({ one: '{count} waits on it', other: '{count} wait on it' }),
@@ -90,12 +91,11 @@ const words = {
     say: 'تسجيل موعد الإنجاز',
     started: 'كان بدؤه مقررًا في {date}',
     dueLine: 'الاستحقاق {due}',
-    dueAndLands: 'الاستحقاق {due}، والمتوقع {lands}',
     lands: 'المتوقع {date}',
-    ifPlan: 'إن سار الباقي حسب الخطة',
+    plannedOn: 'المخطط {date}',
     waitsOn: 'بانتظار {what}',
     waitsOnAlone: 'بانتظار {what}',
-    late: { before: plural({ one: 'خُطط له بعد موعده بيوم واحد', two: 'خُطط له بعد موعده بيومين', few: 'خُطط له بعد موعده بـ{count} أيام', many: 'خُطط له بعد موعده بـ{count} يومًا', other: 'خُطط له بعد موعده بـ{count} يوم' }), miss: 'بتقدير المسؤول، لن يُنجز في موعده', risk: 'بتقدير المسؤول، هو في خطر', stuck: 'متعثّر بحسب الوقفة اليومية', behind: 'المنجز أقل من المخطط له حتى الآن' },
+    late: { miss: 'بتقدير المسؤول، لن يُنجز في موعده', risk: 'بتقدير المسؤول، هو معرّض للخطر', theirs: 'بتقدير المسؤول', stuck: 'متعثّر بحسب الوقفة اليومية', behind: 'المنجز أقل من المخطط له حتى الآن' },
     answer: { client: 'رد العميل على {name}', party: 'رد {party} على {name}', any: 'الرد على {name}' },
     kept: 'أُوفي به {date}',
     keptAlone: 'أُوفي به',
@@ -104,7 +104,8 @@ const words = {
     after: '، بعد {name}',
     afterAlone: 'بعد {name}',
     more: plural({ one: 'التزام آخر، استحقاقه {date}', two: 'التزامان آخران، آخرهما {date}', few: '{count} أخرى، آخرها {date}', many: '{count} أخرى، آخرها {date}', other: '{count} أخرى، آخرها {date}' }),
-    basis: 'الروابط من الجدول الزمني، والمتوقع محسوب من اليوم إن سار الباقي حسب الخطة.',
+    basis: 'الروابط من الجدول الزمني، والمتوقع محسوب على أن يسير الباقي من اليوم حسب الخطة.',
+    basisOfDays: 'المتوقع محسوب على أن يسير الباقي من اليوم حسب الخطة.',
     nothingOpen: 'لا التزامات مفتوحة باسم {name}.',
     done: 'اكتمل {percent}',
     behind: plural({ zero: 'لا التزام بانتظاره', one: 'التزام واحد بانتظاره', two: 'التزامان بانتظاره', few: '{count} التزامات بانتظاره', many: '{count} التزامًا بانتظاره', other: '{count} التزام بانتظاره' }),
@@ -214,7 +215,8 @@ export function commitmentPageWords(locale: Locale, today: string) {
     /** Over what waits, by how many late pieces it waits on. */
     behindThem: (pieces: number) => pluralise(locale, w.behindThem, pieces),
     alsoLate: (n: number) => pluralise(locale, w.alsoLate, n),
-    planned: (days: number) => pluralise(locale, w.late.before, days),
+    /** How far a day is past the date it is owed on, against each while the contract gives two; null where it isn't. */
+    pastDate: (on: string, dueOn: string, or: string | null) => (on > dueOn || (or !== null && on > or) ? landedLateness(locale, on, { on: dueOn, or }) : null),
     /** What the owner last said, and how long ago. */
     word: (confidence: keyof typeof w.confidence, on: string) => interpolate(w.said, { word: w.confidence[confidence], ago: ago(on) }),
     landAfter: (after: number, all: number) => (after === 0 ? null : after === all ? ((all === 2 && w.landAfter.all.two) || pluralise(locale, w.landAfter.all, all)) : pluralise(locale, w.landAfter.some, after, { total: count(all) })),

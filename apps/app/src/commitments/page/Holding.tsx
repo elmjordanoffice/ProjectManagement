@@ -71,7 +71,7 @@ export function Holding({ w, pieces, contract, links, asks, sayFor, onSay, onOpe
         </View>
       ) : null}
       <Behind w={w} title={w.behindThem(roots.length)} rows={behind} today={pieces.today} from={roots.map((c) => c.id)} contract={contract} links={links} onOpen={onOpen} />
-      {phone ? <Basis w={w} /> : null}
+      <Basis w={w} />
     </>
   );
 }

@@ -7,7 +7,7 @@ import { Target, useLook, usePage, Words, type Day } from '../../kit';
 import { heardAs } from '../../kit/Heard';
 import { web } from '../../ui/web';
 import { Say } from './Say';
-import { standing, type Bit, type Piece } from './view';
+import { landsLate, standing, type Bit, type Piece } from './view';
 
 export interface WaitBarsProps {
   w: CommitmentPageWords;
@@ -36,10 +36,12 @@ export function WaitBars({ w, label, today, contract, rows, from, links, onOpen,
   const told = useMemo(
     () =>
       rows.map((r) => {
-        const state = r.state === 'open' && !r.delivered ? [{ words: interpolate(w.dueLine, { due: w.due(r.due, r.otherDue) }), tone: 'mute' as const }] : standing(w, r, { brief: true });
+        const past = landsLate(w, r);
+        // Where it is planned is drawn, so a piece that keeps its date says only that.
+        const state = r.state === 'open' && !r.delivered && !past ? [{ words: interpolate(w.dueLine, { due: w.due(r.due, r.otherDue) }), tone: 'mute' as const }] : standing(w, r, { brief: true });
         const who = r.owners.length ? w.names(r.owners.map((p) => p.name)) : '';
         const whole: Bit[] = who ? [...state, { words: ` · ${who}`, tone: 'mute' }] : [...state];
-        const least = r.state === 'late' ? state.slice(0, 1) : state;
+        const least = r.state === 'late' ? state.slice(0, 1) : past ? state.slice(-1) : state;
         // How it stands is drawn beside its bar, as far as it has room, and heard whole with its name.
         return { says: tablet ? [state, least] : [whole, state, least], heard: [r.name, state.map((bit) => bit.words).join(''), who].filter(Boolean).join('. ') };
       }),
