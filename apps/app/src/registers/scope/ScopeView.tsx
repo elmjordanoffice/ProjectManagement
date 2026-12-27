@@ -176,26 +176,25 @@ function Begin({ found, contract, alone, readOnly, onAdd }: { found: number; con
           : w.read;
   const add = byHandWords(locale).titles.deliverable;
   const [words, href] = found ? [w.foundGo, REVIEW] : missing ? [contractPageWords(locale).add, `${PAGE_HREF.documents}?add=contract`] : [w.noneGo, PAGE_HREF.contract];
+  const phone = layout === 'phone';
+  const ways =
+    alone && !found ? (
+      <Go wide={phone} onPress={onAdd}>
+        {add}
+      </Go>
+    ) : (
+      <>
+        <Go href={href} wide={phone}>
+          {words}
+        </Go>
+        {readOnly ? null : <Act onPress={onAdd}>{add}</Act>}
+      </>
+    );
   return (
     // The page ends under it, and what ends the page would lie over the light under its button.
     <View style={{ marginTop: 26, gap: 24, maxWidth: 620, paddingBottom: 32 }}>
       <Words tone="mute">{says}</Words>
-      {found || !readOnly ? (
-        <Acts>
-          {alone && !found ? (
-            <Go wide={layout === 'phone'} onPress={onAdd}>
-              {add}
-            </Go>
-          ) : (
-            <>
-              <Go href={href} wide={layout === 'phone'}>
-                {words}
-              </Go>
-              {readOnly ? null : <Act onPress={onAdd}>{add}</Act>}
-            </>
-          )}
-        </Acts>
-      ) : null}
+      {found || !readOnly ? phone ? <View style={{ gap: 10 }}>{ways}</View> : <Acts>{ways}</Acts> : null}
     </View>
   );
 }
