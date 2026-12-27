@@ -57,9 +57,14 @@ test('H8: Hana archives QLR: every space says so, offers no main action, and Sal
   const banner = drawn('Read-only. Archived on 10 March 2027 · Hana Aziz.');
   await expect(page.getByText(banner)).toBeVisible();
   await expect(page.getByRole('heading', { level: 1, name: 'Archived on 10 March' })).toBeVisible();
-  for (const at of ['/today', '/plan/documents', '/run/tasks', '/report']) {
+  for (const at of ['/today', '/plan/documents', '/run/tasks', '/report', '/plan/scope?view=benefits']) {
     await page.goto(at);
-    await expect(page.getByText(banner)).toBeVisible();
+    const line = page.getByText(banner);
+    await expect(line).toBeVisible();
+    // The last part of the page, brought into sight as the keyboard does it, moves what scrolls under the line and never the line.
+    const stood = await line.boundingBox();
+    await page.locator('#main').locator('a[href], button, [role=button]').last().evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    expect(await line.boundingBox(), at).toEqual(stood);
   }
   await page.goto('/plan/documents');
   await expect(page.getByRole('button', { name: 'Add a file' })).toHaveCount(0);

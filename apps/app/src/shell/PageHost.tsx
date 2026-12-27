@@ -110,7 +110,9 @@ export function PageHost({ scroller, beside, children }: {
     <Ground of={ground} style={whole}>
       <ScrollView
         ref={host}
-        style={told || fills ? web({ overflow: 'hidden' }) : kept}
+        // `hidden` could still be scrolled by whatever brings a part of the page into sight, and nobody could scroll it back: the
+        // archive's line was gone over the top, and as much of the ground stood empty at the foot.
+        style={told || fills ? web({ overflow: 'clip' }) : kept}
         contentContainerStyle={told ? whole : fills ? [whole, room] : room}
       >
         <View style={told || fills ? whole : { width: '100%', maxWidth: PAGE_WIDTH }}>

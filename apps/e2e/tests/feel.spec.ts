@@ -502,6 +502,50 @@ async function pull(page: Page, grip: Locator, by: number) {
   return was;
 }
 
+/** Notes in every frame, from the moment the hand lets go, how many points each bar is from where it was put. What it gives stops that, and says what was wrong and when. */
+async function letGo(page: Page, put: readonly { name: string; part: '[data-hand="bar"]' | '[data-grip^="bar:"]'; at: number }[]) {
+  await page.evaluate((put) => {
+    const frames: { ms: number; off: number[] }[] = [];
+    const own = window as unknown as { frames: typeof frames };
+    own.frames = frames;
+    let from = 0;
+    window.addEventListener('pointerup', (e) => (from = e.timeStamp), { capture: true, once: true });
+    const look = () => {
+      if (own.frames !== frames) return;
+      if (from) {
+        const lines = [...document.querySelectorAll('[data-line]')];
+        frames.push({ ms: performance.now() - from, off: put.map(({ name, part, at }) => (lines.find((line) => line.textContent!.includes(name))?.querySelector(part)?.getBoundingClientRect().x ?? Infinity) - at) });
+      }
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  }, put);
+  await page.mouse.up();
+  return async () => {
+    const frames = await page.evaluate(() => {
+      const own = window as unknown as { frames: { ms: number; off: number[] }[] };
+      const noted = own.frames;
+      own.frames = [];
+      return noted;
+    });
+    const wrong = put.flatMap(({ name }, i) => {
+      const way = frames.map(({ ms, off }) => ({ ms, off: off[i]! }));
+      // The nearest it has been to its day: nothing takes it away from there again, however long its way takes on a slow machine.
+      let nearest = Infinity;
+      const back = way.find(({ off }) => {
+        if (Math.abs(off) > nearest + 1) return true;
+        nearest = Math.min(nearest, Math.abs(off));
+        return false;
+      });
+      const last = way.at(-1);
+      const said = (one: { ms: number; off: number }) => `${one.off.toFixed(1)} points from its day ${Math.round(one.ms)} ms after it was let go`;
+      if (back) return [`${name} had been ${nearest.toFixed(1)} points from its day and was ${said(back)}`];
+      return last && Math.abs(last.off) <= 1 ? [] : [last ? `${name} was still ${said(last)}` : `${name} wasn’t seen after it was let go`];
+    });
+    return { wrong, frames: frames.length };
+  };
+}
+
 test.describe('a bar on the Schedule', () => {
   // The language is the account's own, so whoever comes next would find Arabic.
   test.afterEach(({ page }) => setLanguage(page.request, 'en'));
@@ -512,12 +556,12 @@ test.describe('a bar on the Schedule', () => {
     // Seven days and a little over: it lands on the day itself.
     const was = await pull(page, grip, 7 * DAY + 5);
     await expect.poll(async () => near(await daysAt(page, HANDOVER), { x: handover.x + 7 * DAY })).toBe(true);
-    await page.mouse.up();
-    for (const wait of [120, 200, 500]) {
-      await page.waitForTimeout(wait);
-      expect(near(await barAt(page, HYPERCARE), { x: was.x + 7 * DAY })).toBe(true);
-      expect(near(await daysAt(page, HANDOVER), { x: handover.x + 7 * DAY })).toBe(true);
-    }
+    const stood = await letGo(page, [
+      { name: HYPERCARE, part: '[data-hand="bar"]', at: was.x + 7 * DAY },
+      { name: HANDOVER, part: '[data-grip^="bar:"]', at: handover.x + 7 * DAY },
+    ]);
+    await page.waitForTimeout(820);
+    await expect.poll(async () => near(await barAt(page, HYPERCARE), { x: was.x + 7 * DAY })).toBe(true);
     // Nothing says that it is done until the server has it.
     expect(save.answered).toBe(0);
     await expect(page.getByText(/now starts no earlier than/)).toHaveCount(0);
@@ -525,7 +569,10 @@ test.describe('a bar on the Schedule', () => {
     save.open();
     await expect(page.getByText(`${HYPERCARE} now starts no earlier than`).first()).toBeVisible();
     await expect(page.getByText('Working out the plan')).toHaveCount(0);
-    expect(near(await barAt(page, HYPERCARE), { x: was.x + 7 * DAY })).toBe(true);
+    // From the release to the server's answer, in every frame.
+    const { wrong, frames } = await stood();
+    expect(wrong).toEqual([]);
+    expect(frames).toBeGreaterThan(5);
     await page.getByRole('button', { name: 'Undo', exact: true }).last().click();
     await expect.poll(async () => near(await barAt(page, HYPERCARE), was)).toBe(true);
     await expect.poll(async () => near(await daysAt(page, HANDOVER), handover)).toBe(true);
