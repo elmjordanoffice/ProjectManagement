@@ -7,7 +7,7 @@ import { useState, type ComponentRef } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { calendarDaysBetween } from '@almodeer/domain';
-import { flowWeeksSoFar, markDeliveredText, releaseLeftText, releaseMethod, releaseTitle, slipLateness, type SprintPageWords } from '@almodeer/i18n';
+import { flowWeeksSoFar, markDeliveredText, releaseLeftText, releaseMethod, releaseTitle, slipDone, type SprintPageWords } from '@almodeer/i18n';
 import { useInFrame } from '../kit/frame/FrameTop';
 import { useLook } from '../kit/look';
 import { Act, BackTo, Go, Loading, NotLoaded, NotShared, Panel, Row, Rows, Second, Tool, Unfolds } from '../kit/parts';
@@ -94,7 +94,7 @@ function Opened({ page, w, name }: { page: ReleasePage; w: SprintPageWords; name
   const how = releaseMethod(locale, forecast);
   const due = { forecast, milestone };
   const stands = useStands()(due);
-  const against = deliveredOn && milestone?.due ? slipLateness(locale, calendarDaysBetween(milestone.due, deliveredOn)) : null;
+  const against = deliveredOn && milestone?.due ? slipDone(locale, calendarDaysBetween(milestone.due, deliveredOn)) : null;
   const facts: [string, string][] = [
     [one.facts.milestone, milestone ? w.own(milestone.name) : w.backlog.releases.noMilestone],
     ...(milestone?.due ? [[one.facts.due, clause ? `${w.long(milestone.due)}${w.comma}${clause}` : w.long(milestone.due)] as [string, string]] : []),

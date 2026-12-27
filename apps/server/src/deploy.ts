@@ -33,7 +33,7 @@ export interface LoginRole {
 }
 
 /** What start.ts can be asked to do. `start` prepares the database when it has the owner's address, then serves. */
-export const COMMANDS = ['start', 'prepare', 'serve', 'worker', 'copy-files'] as const;
+export const COMMANDS = ['start', 'prepare', 'serve', 'worker', 'copy-files', 'unused-files'] as const;
 export type Command = (typeof COMMANDS)[number];
 
 export interface StartPlan {

@@ -142,6 +142,7 @@ A failure in any of these fails the build.
 2. **Waiting for your decision.** The Phase 2 rows stay. New rows appear only when there is something:
    - "{n} dates to set";
    - "{n} documents to approve" (manager only);
+   - "payment request to prepare: {milestone}", or "sum to choose for a payment request: {milestone}" where the clause gives two, for each accepted milestone whose request code can't draft (manager only, section 6.4). It opens the milestone, where they choose or read what is missing;
    - "{n} deliveries the client did not answer in time" (manager only);
    - from 3b: "{n} client requests to check", "{n} decisions to make", "{n} decisions to look back on".
 
@@ -375,7 +376,7 @@ The signature, Go-live and end-of-warranty instalments have no acceptance. The p
 
 Draft → approved → sent (with the invoice receipt date, now or later) → paid on a date. Or cancelled.
 
-**An accepted delivery whose payment nothing asks for** (`unrequested` in `apps/server/src/living/payments.ts`) says why where a manager meets it: on the milestone's way to its acceptance, on its share in Contract, and on the page of a request that was cancelled. The request couldn't be drafted, the clause gives two sums, or the project manager cancelled the last one. The project manager chooses the sum or drafts a new one there, and it is a draft like any other. A term that was corrected since the delivery counts as it stands now, since they ask for it by hand and read it before they approve it; for the co-manager it waits.
+**An accepted delivery whose payment nothing asks for** (`unrequested` in `apps/server/src/living/payments.ts`) says why where a manager meets it: on the milestone's way to its acceptance, on its share in Contract, and on the page of a request that was cancelled. The request couldn't be drafted, the clause gives two sums, or the project manager cancelled the last one. The project manager chooses the sum or drafts a new one there, and it is a draft like any other. A term that was corrected since the delivery counts as it stands now, since they ask for it by hand and read it before they approve it; for the co-manager it waits. Today names the milestone for the project manager when code can't draft its request (`requestsToPrepare`), and opens it: in the list of what can wait, or in the dark tile when the milestone was just met. A request they cancelled isn't named there.
 
 **A cancelled request for a day given by hand** is made again from its own page, with the day and the note as they were given, or from its share in Contract. Once another request stands for the same share, the cancelled one says so and leads to it. A share that a recorded delivery releases is no longer asked for by hand.
 

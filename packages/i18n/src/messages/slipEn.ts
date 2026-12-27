@@ -35,6 +35,8 @@ export const slipEn = {
   onDate: 'on its date',
   late: plural({ one: '1 day late', other: '{count} days late' }),
   early: plural({ one: '1 day early', other: '{count} days early' }),
+  /** `late`, after a verb: "Delivered 9 March, 3 days late". */
+  doneLate: plural({ one: '1 day late', other: '{count} days late' }),
   /** Against two dates: both counts, the smaller first; or the most it can be, when it is past the first alone. */
   lateEither: plural({ one: '{first} or 1 day late', other: '{first} or {count} days late' }),
   lateUpTo: plural({ one: 'up to 1 day late', other: 'up to {count} days late' }),

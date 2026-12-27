@@ -1355,6 +1355,22 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'a new task: a date that was typed goes with the task when the form’s own button is pressed straight after it',
+    story: 'typed/taskDay',
+    width: 390,
+    run: async (page, lang) => {
+      const panel = page.getByRole('dialog');
+      await page.getByRole('button', { name: pick(lang, 'Add a task', 'إضافة مهمة'), exact: true }).first().click();
+      await panel.getByRole('textbox', { name: pick(lang, 'Task name', 'اسم المهمة') }).fill('Agree the icons');
+      await panel.getByRole('button', { name: /Type a date|كتابة موعد/ }).click();
+      await panel.getByRole('group').filter({ has: page.getByRole('slider') }).last().getByRole('textbox').fill('2027-03-30');
+      await panel.getByRole('button', { name: pick(lang, 'Add task', 'إضافة المهمة'), exact: true }).click();
+      const refused = page.getByText(pick(lang, 'That did not save. Try again.', 'لم يُحفظ ذلك. حاول مرة أخرى.')).first();
+      const said = await Promise.race([panel.waitFor({ state: 'hidden' }).then(() => null), refused.waitFor().then(() => 'the task went without the day that was typed')]);
+      return said;
+    },
+  },
+  {
     name: 'my stand-up: what was typed is back when the panel is opened again, says so, and can be cleared and had back',
     story: 'typed/standup',
     width: 1440,
@@ -1438,6 +1454,42 @@ const checks: Check[] = [
       await why.waitFor({ timeout: 3000 }).catch(() => undefined);
       if (!(await why.count())) return 'nothing says that it was refused';
       return (await focused(page)).name === asWritten((await all.textContent()) ?? '') ? null : `the keyboard is on "${(await focused(page)).name}"`;
+    },
+  },
+  {
+    name: 'who does what: a way back that fails is said under its row while the row is folded, and goes once it went through',
+    story: 'p3-team/dutiesWaived',
+    width: 1440,
+    run: async (page, lang) => {
+      const row = page.getByRole('listitem').filter({ hasText: 'Training materials' });
+      const undo = row.getByRole('button', { name: pick(lang, 'Undo', 'تراجع'), exact: true });
+      const failed = page.getByRole('alert');
+      const seen = async (what: Locator) => what.waitFor().then(() => true, () => false);
+      await undo.click();
+      if (!(await seen(row.getByRole('alert')))) return 'nothing at the row says that it failed';
+      if ((await failed.count()) !== 1) return `it is said ${await failed.count()} times`;
+      await undo.click();
+      if (!(await seen(row.getByRole('button', { name: pick(lang, 'Choose who answers for', 'اختيار المسؤول عن') })))) return 'nobody is asked for again';
+      return (await failed.count()) ? 'the failure still stands' : null;
+    },
+  },
+  {
+    name: 'contract: what one promise failed with goes once another one’s date is taken back',
+    story: 'p4-contract/undating',
+    width: 1440,
+    run: async (page, lang) => {
+      const use = page.getByRole('button', { name: new RegExp(pick(lang, '^Use this day: ', '^اعتماد هذا الموعد: ')) });
+      const undo = page.getByRole('button', { name: pick(lang, 'Undo', 'تراجع'), exact: true });
+      const failed = page.getByRole('main').getByRole('alert');
+      const before = await use.count();
+      await use.first().click();
+      await undo.waitFor();
+      await use.first().click();
+      await failed.waitFor();
+      await undo.click();
+      await undo.waitFor({ state: 'detached' });
+      if ((await use.count()) !== before) return `${await use.count()} of ${before} can be used again`;
+      return (await failed.count()) ? 'the failure still stands' : null;
     },
   },
   {
@@ -1866,6 +1918,143 @@ const checks: Check[] = [
       return null;
     },
   },
+  {
+    name: 'an owner who wasn’t saved: with another entry’s panel open since, a message names the entry, and Try again leads to it as it stands now',
+    story: 'p3-risks/ownerRefused',
+    width: 1440,
+    run: async (page, lang) => {
+      const who = page.getByRole('dialog', { name: pick(lang, 'Who watches it?', 'من يتابعه؟') });
+      const people = who.getByRole('listitem').getByRole('button');
+      const [main, message] = [page.getByRole('main'), page.getByText(pick(lang, /was to watch it\. Someone else changed it first/, /إسناد متابعته إلى .*غيّر شخص آخر/))];
+      const [title, first] = ['The production environment is late because hosting is not approved.', pick(lang, 'Someone changed this entry a moment ago', 'غيّر شخص آخر هذا البند قبل لحظات')];
+      await listen(page);
+      await main.getByRole('button', { name: pick(lang, 'Give it an owner', 'تعيين مسؤول'), exact: true }).first().click();
+      await people.first().click();
+      await page.keyboard.press('Escape');
+      await main.getByRole('button', { name: 'Integration slips while test environments are unavailable' }).first().click();
+      await main.getByRole('button', { name: pick(lang, 'Give it an owner', 'تعيين مسؤول'), exact: true }).first().click();
+      await who.waitFor();
+      await answers(page);
+      await message.waitFor({ timeout: 4000 });
+      if (!asWritten(await message.innerText()).includes(title)) return `the message names another entry than "${title}": ${await message.innerText()}`;
+      if (await who.getByRole('alert').count()) return 'the panel of the other entry says that it wasn’t saved';
+      await page.getByRole('button', { name: pick(lang, 'Try again', 'إعادة المحاولة'), exact: true }).click();
+      await who.getByRole('alert').filter({ hasText: first }).waitFor({ timeout: 4000 });
+      await people.first().click();
+      return answered(page, pick(lang, 'watches it now', 'المتابعة الآن لدى'));
+    },
+  },
+  {
+    name: 'one record after another: a lesson that couldn’t be set aside says so in its own panel, and the next one’s says nothing of it',
+    story: 'p3-decisions/lessonsLost',
+    width: 1440,
+    run: async (page, lang) => {
+      const panel = page.getByRole('dialog', { name: pick(lang, 'Set the lesson aside?', 'استبعاد الدرس؟') });
+      const [first, second] = ['The client’s reviewers were on leave', 'The test data came a week'];
+      const open = async (lesson: string) => {
+        await page.getByRole('main').getByRole('button', { name: `${pick(lang, 'Not this one', 'ليس هذا')}: ${lesson}` }).click();
+        await panel.getByText(lesson).waitFor();
+      };
+      await open(first!);
+      await panel.getByRole('button', { name: pick(lang, 'Set it aside', 'استبعاده'), exact: true }).click();
+      await panel.getByRole('alert').waitFor({ timeout: 4000 });
+      await page.keyboard.press('Escape');
+      await open(second!);
+      return (await panel.getByRole('alert').count()) ? `the panel of the second says: ${await panel.getByRole('alert').first().innerText()}` : null;
+    },
+  },
+  {
+    name: 'one part after another: the line of a request that couldn’t be saved says so at the line, and the note that is written next says nothing of it',
+    story: 'p4-outgoing/lost',
+    width: 1440,
+    run: async (page, lang) => {
+      const line = page.getByRole('dialog', { name: pick(lang, 'Change its line in Documents', 'تغيير سطره في المستندات') });
+      await page.getByRole('button', { name: pick(lang, 'More', 'المزيد'), exact: true }).click();
+      await page.getByRole('menuitem', { name: pick(lang, 'Change its line in Documents', 'تغيير سطره في المستندات') }).click();
+      await line.getByRole('textbox').fill('The design, accepted in February');
+      await line.getByRole('button', { name: pick(lang, 'Save the line', 'حفظ السطر'), exact: true }).click();
+      await line.getByRole('alert').waitFor({ timeout: 4000 });
+      await page.keyboard.press('Escape');
+      await line.waitFor({ state: 'detached' });
+      await page.getByRole('button', { name: pick(lang, 'Add a note', 'إضافة ملاحظة'), exact: true }).click();
+      await page.getByRole('textbox', { name: pick(lang, 'A note to the client', 'ملاحظة إلى العميل') }).waitFor();
+      return (await page.getByRole('alert').count()) ? `beside the note stands: ${await page.getByRole('alert').first().innerText()}` : null;
+    },
+  },
+  {
+    name: 'one paper after another: the slides that couldn’t be asked for say so on their own page, and the first email’s says nothing of it',
+    story: 'p4-kickoff/lost',
+    width: 1440,
+    run: async (page, lang) => {
+      const main = page.getByRole('main');
+      await main.getByRole('button', { name: pick(lang, 'Only the slides', 'الشرائح فقط'), exact: true }).click();
+      await main.getByRole('alert').waitFor({ timeout: 4000 });
+      await main.getByRole('group', { name: pick(lang, 'Which paper', 'أي الورقتين') }).getByRole('button', { name: pick(lang, 'First email', 'أول رسالة'), exact: true }).click();
+      await main.getByRole('button', { name: pick(lang, 'Only the email', 'الرسالة فقط'), exact: true }).waitFor();
+      return (await main.getByRole('alert').count()) ? `the page of the email says: ${await main.getByRole('alert').first().innerText()}` : null;
+    },
+  },
+  {
+    name: 'an owner who wasn’t saved: from another page, the message names the entry, and Try again leads back to it',
+    story: 'p3-risks/ownerAway',
+    width: 1440,
+    run: async (page, lang) => {
+      const main = page.getByRole('main');
+      const give = main.getByRole('button', { name: pick(lang, 'Give it an owner', 'تعيين مسؤول'), exact: true }).first();
+      const who = page.getByRole('dialog', { name: pick(lang, 'Who watches it?', 'من يتابعه؟') });
+      await listen(page);
+      await give.click();
+      await who.getByRole('listitem').getByRole('button').first().click();
+      await page.keyboard.press('Escape');
+      await main.getByRole('link', { name: pick(lang, 'Full table', 'الجدول الكامل'), exact: true }).click();
+      await main.getByRole('table').first().waitFor();
+      await answers(page);
+      await page.getByText(pick(lang, /hosting is not approved.*was to watch it\. Someone else changed it first/, /hosting is not approved.*إسناد متابعته إلى .*غيّر شخص آخر/)).waitFor({ timeout: 4000 });
+      await page.getByRole('button', { name: pick(lang, 'Try again', 'إعادة المحاولة'), exact: true }).click();
+      await give.click();
+      await who.getByRole('listitem').getByRole('button').first().click();
+      return answered(page, pick(lang, 'watches it now', 'المتابعة الآن لدى'));
+    },
+  },
+  {
+    name: 'an owner who wasn’t saved: on a phone the message stands on the screen, and Try again opens the panel as the entry stands now',
+    story: 'p3-risks/ownerRefused',
+    width: 390,
+    run: async (page, lang) => {
+      const who = page.getByRole('dialog', { name: pick(lang, 'Who watches it?', 'من يتابعه؟') });
+      const again = page.getByRole('button', { name: pick(lang, 'Try again', 'إعادة المحاولة'), exact: true });
+      await listen(page);
+      await page.getByRole('main').getByRole('button', { name: pick(lang, 'Give it an owner', 'تعيين مسؤول'), exact: true }).first().click();
+      await who.getByRole('listitem').getByRole('button').first().click();
+      await page.keyboard.press('Escape');
+      await who.waitFor({ state: 'detached' });
+      await answers(page);
+      await page.getByText(pick(lang, 'was to watch it', 'كان المطلوب إسناد متابعته')).waitFor({ timeout: 4000 });
+      const at = await again.boundingBox();
+      if (!at || at.x < 0 || at.x + at.width > 390) return `"Try again" stands at ${JSON.stringify(at)}`;
+      await again.click();
+      await who.getByRole('alert').filter({ hasText: pick(lang, 'Someone changed this entry a moment ago', 'غيّر شخص آخر هذا البند قبل لحظات') }).waitFor({ timeout: 4000 });
+      await who.getByRole('listitem').getByRole('button').first().click();
+      return answered(page, pick(lang, 'watches it now', 'المتابعة الآن لدى'));
+    },
+  },
+  {
+    name: 'an owner who wasn’t saved: with its panel shut since, a message says so, and Try again sends it again',
+    story: 'p3-risks/ownerLost',
+    width: 1440,
+    run: async (page, lang) => {
+      const who = page.getByRole('dialog', { name: pick(lang, 'Who watches it?', 'من يتابعه؟') });
+      await listen(page);
+      await page.getByRole('main').getByRole('button', { name: pick(lang, 'Give it an owner', 'تعيين مسؤول'), exact: true }).first().click();
+      await who.getByRole('listitem').getByRole('button').first().click();
+      await page.keyboard.press('Escape');
+      await who.waitFor({ state: 'detached' });
+      await answers(page);
+      await page.getByText(pick(lang, 'was to watch it', 'كان المطلوب إسناد متابعته')).waitFor({ timeout: 4000 });
+      await page.getByRole('button', { name: pick(lang, 'Try again', 'إعادة المحاولة'), exact: true }).click();
+      return answered(page, pick(lang, 'watches it now', 'المتابعة الآن لدى'));
+    },
+  },
   ...(['name', 'kind'] as const).map(
     (what): Check => ({
       name: `a late file: the ${what} that somebody gives it while it is still being read stays, with the keyboard, and is what is sent`,
@@ -1954,6 +2143,50 @@ const checks: Check[] = [
       await way.click();
       const went = await page.evaluate(() => document.documentElement.dataset.went ?? '');
       return /^\/knowledge\/library\/.+/.test(went) ? null : `the way led to "${went}"`;
+    },
+  },
+  // Whoever is asked to check what they keep in Knowledge finds it on the page they start the day on, whichever that is.
+  ...['p1-today/check', 'p1-mine/check', 'p1-all/check', 'p1-sponsor/check', 'p1-observer/check', 'p1-observer/startsCheck'].map((story) => ({
+    name: `asked to check it: ${story} says so and opens the item asked about longest`,
+    story,
+    width: 390,
+    run: async (page: Page, lang: Lang) => {
+      const line = page.getByRole('link', { name: pick(lang, /to check in Knowledge|^Getting a hosting environment/, /بانتظار مراجعتك في المعرفة|^Getting a hosting environment/) });
+      if ((await line.count()) !== 1) return `${await line.count()} lines say so`;
+      await line.click();
+      const went = await page.evaluate(() => document.documentElement.dataset.went ?? '');
+      return went === '/knowledge/library/k1' ? null : `it led to "${went}"`;
+    },
+  })),
+  {
+    name: 'the days of a report: what was typed is back when the panel is opened again, and where a colleague stopped them and set others, those stand under it and a second press saves',
+    story: 'p4-reports/daysSetAgain',
+    width: 1440,
+    run: async (page, lang) => {
+      const panel = page.getByRole('dialog');
+      const change = page.getByRole('button', { name: lang === 'ar' ? /^تغيير مواعيد:/ : /^Change the days of:/ }).first();
+      const first = panel.getByRole('textbox', { name: pick(lang, 'The first one', 'أول موعد') });
+      const save = panel.getByRole('button', { name: pick(lang, 'Set these days', 'اعتماد هذه المواعيد'), exact: true });
+      const mine = pick(lang, '26 March 2027', '26 مارس 2027');
+      await change.click();
+      await first.fill(mine);
+      await page.keyboard.press('Escape');
+      await panel.waitFor({ state: 'detached' });
+      await page.waitForTimeout(400);
+      if (!(await change.evaluate((el) => el === document.activeElement))) return `closed, the keyboard is on ${(await focused(page)).tag} "${(await focused(page)).name}"`;
+      await change.click();
+      await panel.getByText(pick(lang, 'You wrote this earlier. It isn’t saved yet.', 'هذا ما كتبته من قبل، ولم يُحفظ بعد.')).waitFor();
+      if ((await first.inputValue()) !== mine) return `opened again, it holds "${await first.inputValue()}"`;
+      await save.click();
+      await panel.getByRole('alert').filter({ hasText: pick(lang, 'while you were writing', 'أثناء الكتابة') }).waitFor({ timeout: 3000 });
+      if ((await first.inputValue()) !== mine) return 'what was typed is gone';
+      const stands = asWritten((await panel.textContent()) ?? '');
+      if (!stands.includes(pick(lang, 'Every 3 weeks', 'كل 3 أسابيع')) || !/7[\s\S]{0,3}(April|أبريل)/.test(stands)) return `it doesn’t show the colleague’s days: ${stands.slice(0, 300)}`;
+      await save.click();
+      return panel.waitFor({ state: 'detached', timeout: 3000 }).then(
+        () => null,
+        () => 'the second press didn’t save',
+      );
     },
   },
   {

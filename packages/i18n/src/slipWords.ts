@@ -81,6 +81,9 @@ export function slipLateness(locale: Locale, count: number, second?: number): st
   return count === 0 ? w.onDate : pluralise(locale, count > 0 ? w.late : w.early, Math.abs(count));
 }
 
+/** How the day that something was done stands to its date, after the verb and its day: "Delivered 9 March, 3 days late". */
+export const slipDone = (locale: Locale, count: number): string => (count > 0 ? pluralise(locale, slipWords(locale).doneLate, count) : slipLateness(locale, count));
+
 /** The same as a number, for a page that sets it in large digits. */
 export const daysLate = (due: string, on: string): number => days(due, on);
 

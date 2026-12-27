@@ -292,8 +292,9 @@ export const tasksRouter = router({
   /** Takes back a file uploaded for a comment not yet sent; only its uploader can. */
   removeAttachment: orgProcedure.input(z.object({ attachmentId: z.uuid() })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
-      const rows = (await tx.execute(sql`delete from task_attachment where id = ${input.attachmentId} and comment_id is null returning id`)).rows;
-      if (!rows[0]) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+      const taken = (await tx.execute<{ file_key: string }>(sql`delete from task_attachment where id = ${input.attachmentId} and comment_id is null returning file_key`)).rows[0];
+      if (!taken) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+      await tx.execute(sql`select app.let_file_go(${taken.file_key})`);
       return { ok: true as const };
     }),
   ),

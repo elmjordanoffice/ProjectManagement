@@ -52,6 +52,8 @@ export default {
   /** Pressing goes all the way: approve it, take it, mark it as sent, the invoice, the payment. */
   course: page(course()),
   noted: page(inBoth(withNote(draft, NOTE))),
+  /** Nothing that is written by hand is kept. */
+  lost: page({ ...inBoth(draft), 'outgoing.edit': new Refused('INTERNAL_SERVER_ERROR') }),
   /** The co-manager prepares it. Approving it is the project manager's. */
   coManager: page({ ...as({ myRole: 'co_manager' }), ...inBoth(draft, { actions: actions(draft.en, { approve: false, cancel: false }) }) }),
   coManagerSums: page({ ...as({ myRole: 'co_manager' }), ...inBoth(draft, { ...twoSums, actions: actions(draft.en, { approve: false, cancel: false }) }) }),

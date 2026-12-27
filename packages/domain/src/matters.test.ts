@@ -238,13 +238,13 @@ describe('acrossMatters', () => {
 describe('laterRows', () => {
   const counts = (proposed: number): TodayCounts => ({
     pm: true, reading: { proposed, findingsOpen: 4, questionsOpen: 3 }, secondOpinion: [{ kind: 'charter', open: 3 }], toReview: ['schedule'], toApprove: 0,
-    contract: { datesToSet: 13, draftDocuments: 0, unanswered: 1, unansweredTask: 't' }, money: { requestsToCheck: 2, toDecide: 1, toLookBack: 1, slips: [] },
+    contract: { datesToSet: 13, draftDocuments: 0, unanswered: 1, unansweredTask: 't', toPrepare: [{ taskId: 'g', name: 'Go-live', sum: true }] }, money: { requestsToCheck: 2, toDecide: 1, toLookBack: 1, slips: [] },
     registers: { drafts: 3, draftsIn: null, pastDate: 1, pastDateIn: 'risk' }, willMiss: 1, people: 2,
   });
 
   it('holds what has no day, and leaves out what is a matter and the people to talk to', () => {
     const rows = laterRows(counts(0), { gaps: 12, lessons: 3, rehearse: true, approach: false });
-    expect(rows.map((r) => [r.kind, r.count])).toEqual([['secondOpinion', 3], ['review', 1], ['dates', 13], ['drafts', 3], ['gaps', 12], ['lessons', 3], ['rehearse', 1]]);
+    expect(rows.map((r) => [r.kind, r.count])).toEqual([['secondOpinion', 3], ['review', 1], ['dates', 13], ['sum', 1], ['drafts', 3], ['gaps', 12], ['lessons', 3], ['rehearse', 1]]);
   });
 
   it('holds the reading’s issues and questions while the facts they rest on are not checked', () => {
@@ -270,6 +270,25 @@ describe('comingUpDays', () => {
     const held = question('a', { entries: [{ id: 'd1', kind: 'dependency', label: 'D1', title: 'Approval', version: 1, dueOn: '2027-03-15', owner: null, hasOwner: false }], neededBy: '2027-03-15' });
     const matters = managerMatters(sources({ questions: [held] }));
     expect(comingUpDays([dependency('d1', '2027-03-15'), dependency('d2', '2027-03-15')], matters, TODAY)).toEqual([dependency('d2', '2027-03-15')]);
+  });
+
+  it('says a sprint’s review and the next one’s start until they are matters, and again once those are put off', () => {
+    const review: ComingUp = { kind: 'sprint', on: '2027-03-11', moment: 'review', number: 4 };
+    const start: ComingUp = { kind: 'sprint', on: '2027-03-14', moment: 'start', number: 5 };
+    const matters = managerMatters(sources({ sprint: { sprint: 4, cards: [{ kind: 'plan_sprint', number: 5, on: '2027-03-14' }, { kind: 'review_and_retrospective', number: 4, on: '2027-03-11' }] } }));
+    expect(comingUpDays([start, review], [], TODAY)).toEqual([review, start]);
+    expect(comingUpDays([start, review], matters, TODAY)).toEqual([]);
+    expect(comingUpDays([start, review], matters.filter((m) => m.on !== '2027-03-14'), TODAY)).toEqual([start]);
+  });
+
+  it('says a release’s planned date, and once where its milestone falls on that day', () => {
+    const release: ComingUp = { kind: 'release', on: '2027-03-18', number: 1, name: '', milestoneId: 'm' };
+    const milestone = (on: string): ComingUp => ({ kind: 'commitment', on, other: null, taskId: 'm', name: 'First release accepted', milestone: true, owners: [], confidence: null, waits: false });
+    expect(comingUpDays([milestone('2027-03-22'), release], [], TODAY)).toEqual([release, milestone('2027-03-22')]);
+    expect(comingUpDays([milestone('2027-03-18'), release], [], TODAY)).toEqual([milestone('2027-03-18')]);
+    // What isn't done of it is said nowhere else.
+    const near: ComingUp = { ...release, undone: { amount: 36, unit: 'points' } };
+    expect(comingUpDays([milestone('2027-03-18'), near], [], TODAY)).toEqual([milestone('2027-03-18'), near]);
   });
 });
 

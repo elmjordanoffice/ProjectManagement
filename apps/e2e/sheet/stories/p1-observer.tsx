@@ -2,6 +2,7 @@ import type { AppRouterOutputs } from '@almodeer/server/router';
 import Today from '../../../app/app/(app)/today/index';
 import captured from '../answers/p1-observer.json';
 import { Refused, served, type Answers } from '../served';
+import { toCheck } from '../answers/toCheck';
 
 type Status = AppRouterOutputs['status']['read'];
 type Project = AppRouterOutputs['projects']['get'];
@@ -33,6 +34,7 @@ const VALUE = { benefitId: 'b1', label: 'B1', title: 'Fewer calls to the appoint
 export default {
   ours: day(dalia, { ...status({ note: NOTE }), 'projects.documents': PAPERS }),
   bare: day(dalia),
+  check: day(dalia, toCheck(2)),
   outside: day(karim),
   leader: day(maha),
   track: day(dalia, status({ status: 'on_track', shown: 'on_track', since: '2026-12-31', reasons: [], forecast: HOLDS })),
@@ -44,6 +46,7 @@ export default {
   value: day(maha, archived(maha, [VALUE])),
   none: day(dalia, { 'projects.list': [], 'newProject.access': { ...(dalia['newProject.access'] as object), canCreate: false } }),
   starts: day(dalia, { 'projects.list': [] }),
+  startsCheck: day(dalia, { 'projects.list': [], ...toCheck(1) }),
   parts: day(dalia, { 'status.read': unread, 'projects.documents': unread, 'projects.people': unread }),
   failed: day(karim, { 'projects.get': unread }),
   loading: day(dalia, { 'status.read': undefined }),

@@ -14,6 +14,23 @@ const papers = [{ id: 'o1', kind: 'payment_request', title: 'Solution design acc
 const earlier: ListedReport[] = ['2027-02-24', '2027-02-10', '2027-01-27', '2027-01-20', '2027-01-13', '2027-01-06'].map((on, i) => ({ ...gone[0]!, id: `s${i}`, title: `Client progress report, ${Number(on.slice(8))} ${on.slice(5, 7) === '02' ? 'February' : 'January'} 2027`, period: { from: '2027-01-01', to: on }, sentOn: on }));
 const missed: Rule = { ...every, late: ['2027-02-24'] };
 
+type Days = { version: number | null; every: { n: number; unit: 'weeks' | 'months' }; firstOn: string; remindDays: number };
+/** The server on the day a colleague stops the days of the client's report, and sets others, just before the person's own arrive. The new ones count on from the ones before. */
+const setAgain = (): Answers => {
+  let now = rules;
+  const put = (id: string, over: Partial<(typeof rules.rules)[number]>) => (now = { ...now, rules: now.rules.map((r) => (r.id === id ? { ...r, ...over } : r)) });
+  return {
+    'reports.rules': () => now,
+    'reports.schedule': ({ version, every: days, firstOn, remindDays }: Days) => {
+      if (now === rules) put(every.id, { id: 'again', version: 3, every: { n: 3, unit: 'weeks' }, firstOn: '2027-04-07', next: '2027-04-07' });
+      const stands = now.rules.find((r) => r.id === 'again')!;
+      if (version !== stands.version) return new Refused('changedElsewhere', 409);
+      put('again', { version: version + 1, every: days, firstOn, next: firstOn, remindDays });
+      return { ruleId: 'again', queued: 0 };
+    },
+  };
+};
+
 export default {
   /** Nothing written yet, and the contract gives two rhythms. */
   first: page(listed(waiting, { waiting: [], sent: [] })),
@@ -26,6 +43,7 @@ export default {
   oneDated: page({ ...settled, 'reports.rules': { ...rules, rules: rules.rules.slice(0, 1) }, ...listed(scheduled, { waiting: [] }) }),
   /** The rhythm is settled, both have their days, and one report has gone. */
   next: page({ ...settled, 'reports.rules': rules, ...listed(scheduled, { waiting: [], others: papers }), 'customReports.saved': kept }),
+  daysSetAgain: page({ ...settled, ...listed(scheduled, { waiting: [], others: papers }), ...setAgain() }),
   /** A day went by with nothing prepared. */
   late: page({ ...settled, 'reports.rules': rules, ...listed(scheduled, { waiting: one, rules: [missed, committee], others: papers }) }),
   lateDraft: page({ ...settled, 'reports.rules': rules, ...listed(scheduled, { waiting: one.map((r) => ({ ...r, ruleId: every.id, occursOn: '2027-03-08', late: true })), rules: [{ ...every, late: ['2027-03-08'] }, committee] }) }),

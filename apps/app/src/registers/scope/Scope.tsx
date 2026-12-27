@@ -60,7 +60,7 @@ function Unlisted({ seen, acts, views }: { seen: ScopeSeen; acts: ScopeActs; vie
   const state = useReadingState();
   if (!documents.data || !state.data) return <Waiting views={views} failed={documents.error ?? state.error} onRetry={() => void Promise.all([documents.refetch(), state.refetch()])} />;
   const contract = stageOf(state.data, documents.data.some(({ kind }) => kind === 'contract'));
-  return <ScopeView seen={seen} acts={acts} views={views} contract={contract} tableHref={HOME} />;
+  return <ScopeView seen={seen} acts={acts} views={views} contract={contract} alone={!state.data.ai.available} tableHref={HOME} />;
 }
 
 function Changes({ views, table }: GivenProps) {

@@ -319,24 +319,15 @@ export const agileAr: typeof agileEn = {
     },
     warnings: {
       planning: plural({
-        one: 'تبدأ الدورة {number} في {date}، وبند واحد من البنود الأولى بلا تقدير.',
-        two: 'تبدأ الدورة {number} في {date}، وبندان من البنود الأولى بلا تقدير.',
-        few: 'تبدأ الدورة {number} في {date}، و{count} بنود من البنود الأولى بلا تقدير.',
-        many: 'تبدأ الدورة {number} في {date}، و{count} بندًا من البنود الأولى بلا تقدير.',
-        other: 'تبدأ الدورة {number} في {date}، و{count} بند من البنود الأولى بلا تقدير.',
+        one: 'بند واحد من البنود الأولى بلا تقدير',
+        two: 'بندان من البنود الأولى بلا تقدير',
+        few: '{count} بنود من البنود الأولى بلا تقدير',
+        many: '{count} بندًا من البنود الأولى بلا تقدير',
+        other: '{count} بند من البنود الأولى بلا تقدير',
       }),
-      review: 'تنتهي الدورة {number} في {date}، والمتبقي {left}.',
-      close: 'انتهت الدورة {number} في {date} ولم تُغلَق بعد.',
-      release: plural({
-        one: 'موعد «{release}» المخطَّط {date}، ولم يُنجز بعد {left}.',
-        two: 'موعد «{release}» المخطَّط {date}، ولم يُنجز بعد {left}.',
-        few: 'موعد «{release}» المخطَّط {date}، ولم يُنجز بعد {left}.',
-        many: 'موعد «{release}» المخطَّط {date}، ولم يُنجز بعد {left}.',
-        other: 'موعد «{release}» المخطَّط {date}، ولم يُنجز بعد {left}.',
-      }),
+      review: 'المتبقي {left}',
+      release: 'لم يُنجز بعد {left}',
     },
-    options: { estimate: 'تقديرها', plan_without: 'التخطيط دونها', move_now: 'نقل ما لن يكتمل الآن', at_close: 'عند الإغلاق', close: 'إغلاق الدورة', deliver_sheet: 'فتح صفحة التسليم' },
-    comingUp: { review: 'مراجعة الدورة {number} · {date}', planning: 'بدء الدورة {number} · {date}', release: 'موعد «{release}» المخطَّط · {date}' },
   },
 
   status: {

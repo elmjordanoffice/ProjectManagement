@@ -8,7 +8,7 @@ import { Hono, type Context as HonoContext } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { sql, withContext, type Db } from '@almodeer/db';
 import type { Env } from '../env';
-import type { FileStore } from '../files';
+import { sha256, type FileStore } from '../files';
 import { log } from '../logger';
 import { MAX_BENEFIT_BYTES, readBenefitSheet } from './import';
 
@@ -53,6 +53,8 @@ export function benefitRoutes({ env, db, files, session, orgHeader }: Deps) {
       const bytes = new Uint8Array(await file.arrayBuffer());
       const sheet = readBenefitSheet(bytes);
       if (!sheet.ok) return refuse(c, sheet.error === 'unreadable' ? 415 : 422, sheet.error);
+      // Written down first, so that a file nobody then imports is found again and goes (app.expect_import).
+      await withContext(db, { userId: who.userId, orgId }, (tx) => tx.execute(sql`select app.expect_import(${projectId}, ${`${orgId}/${sha256(bytes)}`})`));
       const stored = await files.put(orgId, bytes);
       log('info', 'benefits.import_read', { rows: sheet.rows.length });
       return c.json({ file: { key: stored.key, sha256: stored.sha256, name: (file.name || 'values.xlsx').split(/[\\/]/).pop()!.slice(0, 255) } });

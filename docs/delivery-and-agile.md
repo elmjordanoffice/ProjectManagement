@@ -654,12 +654,15 @@ The rhythm engine of `docs/second-additions.md` section 2 is not built (see the 
 
 | Moment | When | Reminder from | Ready when | Warning, with options | Prepared | Closed by |
 |---|---|---|---|---|---|---|
-| Planning «تخطيط الدورة» | The next sprint's first day | 2 working days before | The backlog's first items fill the last three sprints' average and are estimated | "Sprint {n} starts on {date} and {u} of the first items have no estimate." «تبدأ الدورة {n} في {date}، و{u بند} من البنود الأولى بلا تقدير.» Options: estimate them, or plan without them | The planning page, with the backlog's first items up to the average chosen | Starting the sprint |
+| Planning «تخطيط الدورة» | The next sprint's first day | 2 working days before | The backlog's first items fill the last three sprints' average and are estimated | "{u} of the first items have no estimate" «{u بند} من البنود الأولى بلا تقدير». Options: estimate them, or plan without them | The planning page, with the backlog's first items up to the average chosen | Starting the sprint |
 | Stand-up «الوقفة اليومية» | Each working day of an active sprint | That day | – | – | Each person's card | Each answer |
-| Review «مراجعة الدورة» | The sprint's last day | 1 working day before | – | "Sprint {n} ends on {date} with {left} points left." «تنتهي الدورة {n} في {date}، والمتبقي {left نقطة}.» Options: move what will not land to the next sprint now, or at the close | The review record, with what was done | The review recorded |
+| Review «مراجعة الدورة» | The sprint's last day | 1 working day before | – | "{left} points left" «المتبقي {left نقطة}». Options: move what will not land to the next sprint now, or at the close | The review record, with what was done | The review recorded |
 | Retrospective «وقفة التحسين» | The sprint's last day | 1 working day before | – | – | The retrospective, with last time's tries | The retrospective recorded |
-| Close «إغلاق الدورة» | From the sprint's last day | That day | – | Past its last day: "Sprint {n} ended on {date} and is not closed." «انتهت الدورة {n} في {date} ولم تُغلَق بعد.» | The close sheet, each unfinished item set for the next sprint; the work goes to the sprint the sheet named, and when that one was cancelled or started meanwhile the close is refused and the sheet reads it again | Closing |
-| Release «الإصدار» | Its planned date | 5 working days before, as step 3a's reminders | Its items done | "{release} is planned for {date} and {left} points are not done." «موعد «{release}» المخطَّط {date}، ولم يُنجز بعد {left نقطة}.» | The delivery sheet (section 8.3) | Delivered |
+| Close «إغلاق الدورة» | From the sprint's last day | That day | – | – | The close sheet, each unfinished item set for the next sprint; the work goes to the sprint the sheet named, and when that one was cancelled or started meanwhile the close is refused and the sheet reads it again | Closing |
+| Release «الإصدار» | Its planned date | 5 working days before, as step 3a's reminders | Its items done | "{left} points not done" «لم يُنجز بعد {left نقطة}» | The delivery sheet (section 8.3) | Delivered |
+
+**A warning is a line beside the thing it is about,** never one of its own, and it doesn't say the day again (`sprintCardWarning`, `releaseNotDoneText`). Planning's and the review's stand under their cards, for whoever runs the sprints, on the project's Today and on All my projects; a release's stands beside its planned date in "Coming up", for the managers and the team. The options are what the card's own page offers: the planning page has a dash where an item has no estimate, and pressing it gives one; the sprint's page says how much of it is done and the days it has left; the release's page what is left of it.
+- **None for a sprint past its last day.** There was to be one, "Sprint {n} ended on {date} and is not closed." Today says it by its card, "A sprint to close" «دورة بانتظار الإغلاق», and the sprint's page in red with the closing as its main action, so a warning would say it a second time.
 
 ### 11.2 Where they show
 
@@ -677,7 +680,9 @@ The rhythm engine of `docs/second-additions.md` section 2 is not built (see the 
 
 "Items to accept" opens the list of them on Today, from its card, from the Next step and from All my projects alike (`/today?accept=open`): a client's product owner is not shown the sprint.
 
-**In "Coming up"** (step 3a), for the managers and the team: "Sprint {n} review · {date}" «مراجعة الدورة {n} · {date}», "Sprint {n} starts · {date}" «بدء الدورة {n} · {date}», and a release's planned date.
+**In "Coming up"** (step 3a), for the managers and the team: "Sprint {n} review" «مراجعة الدورة {n}», "Sprint {n} starts" «بدء الدورة {n}», and each release not yet delivered, by its name, with "Planned delivery" «موعد التسليم المخطَّط», each beside its day (`comingUpMoments`, `SprintDay`).
+- **From two weeks before,** as everything there, and not from the moment's reminder: by then the managers and the team lead have its card. A day that a card of the reader's says isn't said again, and comes back if they put the card off. A release planned for the day its milestone falls on is said once, as the milestone, unless its warning has to be said (section 11.1).
+- **For the team** they stand under "Next for you" «التالي لك», below the dates of the reader's own work, or by themselves as "Coming up" where nothing is theirs. Nobody else is given them: the sponsor's page asks for no moment, and a client's product owner reads only the items that wait for their acceptance.
 
 **On the Schedule,** the sprint lane (section 17.1).
 
@@ -967,10 +972,10 @@ Agile work lives with the Schedule, the commitments, the status rule and the rep
 
 - **An item is a commitment** when it has an owner, is not an epic or a summary, and is in a sprint, or, in continuous flow, is in progress or has a deadline. An item in the backlog, in no sprint, is not yet a commitment: nobody has agreed a date for it.
 - **Due:** its deadline when it has one; otherwise its sprint's last day, because planning the sprint is the agreement. When an item is carried over to the next sprint, it is due on that sprint's last day, and the row says "Carried over from Sprint {n}" «مُرحَّل من الدورة {n}», so the move is never silent.
-- **Waiting on it:** the owners of the unfinished items linked after it, as now; with none, the product owner, who accepts it; with no product owner, the project manager.
+- **Waiting on it:** the owners of the unfinished items linked after it, as now; with none, the product owner, who accepts it; with no product owner, the project manager. Where the product owner is one of the client's own people, they wait only on what is shared with their party, by the item, its epic or its release, because they can neither read nor accept anything else; the project manager waits on the rest.
 - **At risk** for the reasons of `docs/commitments.md` section 4, with two changes for items in sprints:
   - an item in a sprint is never "behind": a sprint's work does not move evenly from 0% to 100%, so a share expected by today would call most items behind halfway through a sprint. The burndown answers that question for the sprint as a whole;
-  - **Stuck today** «متعثّر اليوم», a new reason: its owner said in today's stand-up that something holds it up. It is amber, as "at risk: an owner said so" is, and like that reason it comes from the owner and never reaches the sponsor (E32).
+  - **Stuck today** «متعثّر اليوم», a new reason: its owner said in today's stand-up that something holds it up. It is amber, as "at risk: an owner said so" is, and like that reason it comes from the owner and never reaches the sponsor (E32). Whoever does not read the stand-up is not told either: a client's or a vendor's people never are. It says that the item is stuck, and never what its owner said of it.
 - **Check-ins** are unchanged: the stand-up's confidence buttons save the same check-ins, which every page that reads check-ins reads.
 - **Today, Run's work bar and the chains** count items as they count tasks. On a Mixed project, both kinds are in them.
 - **The status rule's confidence reason** (`owed_work_at_risk`) counts only commitments owed to a party or carrying a contract date, as now. An item is owed to a party only when a manager marks it so; a release's milestone is owed to the client. So one person's honest answer on a story never moves the sponsor's status (principle 5).

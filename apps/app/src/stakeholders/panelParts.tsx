@@ -53,10 +53,11 @@ export function Asks({ label, help, error, under, children }: { label: string; h
 export function Confirms({ of, w, acts }: { of: Kept; w: StakeholderPageWords; acts: StakeActs }) {
   const tell = useTell();
   const { confirm } = acts;
+  const { isPending, error } = confirm.of(of.id);
   return (
     <View style={{ gap: 10 }}>
-      <Refused error={confirm.error} w={w} />
-      <Go wide waiting={confirm.isPending} onPress={() => confirm.mutate(of, { onSuccess: () => tell(w.confirmed) })}>
+      <Refused error={error} w={w} />
+      <Go wide waiting={isPending} onPress={() => confirm.mutate(of, { onSuccess: () => tell(w.confirmed) })}>
         {w.confirm}
       </Go>
     </View>
@@ -78,6 +79,7 @@ export function Ways({ draft, w, correct, children, onCorrect, onAside }: { draf
 export function AsidePanel({ of, name, w, acts, onClose, onDone }: { of: Kept; name: string; w: StakeholderPageWords; acts: StakeActs; onClose: () => void; onDone: () => void }) {
   const [why, setWhy] = useState('');
   const { aside } = acts;
+  const { isPending, error } = aside.of(of.id);
   const press = () => aside.mutate({ ...of, reason: why.trim() || null }, { onSuccess: onDone });
   return (
     <Panel
@@ -86,8 +88,8 @@ export function AsidePanel({ of, name, w, acts, onClose, onDone }: { of: Kept; n
       title={w.aside.title}
       foot={
         <View style={{ gap: 10 }}>
-          <Refused error={aside.error} w={w} />
-          <Second wide waiting={aside.isPending} onPress={press}>
+          <Refused error={error} w={w} />
+          <Second wide waiting={isPending} onPress={press}>
             {w.aside.act}
           </Second>
         </View>

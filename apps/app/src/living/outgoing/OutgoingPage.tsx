@@ -228,9 +228,10 @@ function Rename({ page, steps: { edit, why }, onClose }: { page: ManagerPage; st
   const tell = useTell();
   const form = useWrittenOver('paper', `${page.id} name`, page.version, { title: page.title }, { title: { label: w.name.label, said: page.title } });
   const name = form.draft.title;
+  const { error } = edit.of('name');
   const save = () =>
     edit.mutate(
-      { title: name.trim(), version: form.version },
+      { part: 'name', set: { title: name.trim() }, version: form.version },
       {
         onSuccess: () => {
           form.done();
@@ -252,7 +253,7 @@ function Rename({ page, steps: { edit, why }, onClose }: { page: ManagerPage; st
               {w.name.save}
             </Go>
           </Acts>
-          {edit.error ? <NotSaved error={edit.error} why={form.why ?? why(edit.error)} /> : null}
+          {error ? <NotSaved error={error} why={form.why ?? why(error)} /> : null}
         </>
       }
     >

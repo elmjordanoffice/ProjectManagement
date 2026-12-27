@@ -14,7 +14,7 @@ import type { ManagerPack, PackOffer } from '../data';
 import { usePackRefusal } from '../refusals';
 import { itemName, lateBy, partOf, shortName, type OpenLine, type SheetItem } from './facts';
 import type { PartKey } from './PackSheet';
-import type { PackSteps } from './usePackSteps';
+import { together, type PackSteps } from './usePackSteps';
 
 export const OPENING = 'opening';
 const NEW = 'new';
@@ -101,8 +101,6 @@ export function useDraftNotes(props: DraftNotesProps): { parts: Partial<Record<P
   const asked = partOf(sheet.payments).shown;
   const unpaid = asked.find((p) => !p.paidOn);
   const left = dayNumber(sheet.answerBy) - dayNumber(pack.today);
-  const failed = [steps.files, steps.newer].find((s) => s.error)?.error;
-  const problem = failed ? <NotSaved error={failed} why={refused(failed)} /> : null;
   const { line: put } = steps;
   // A line left out from its part's own menu. One that has a card is said there.
   const stays = (lines: readonly { id: string }[]) => (put.error && !put.variables.back && lines.some((l) => l.id === put.variables.id) && !settling.lines.some((l) => l.id === put.variables.id) ? <NotSaved error={put.error} why={refused(put.error)} /> : null);
@@ -124,22 +122,12 @@ export function useDraftNotes(props: DraftNotesProps): { parts: Partial<Record<P
                 ) : (
                   <Plain title={words.empty.title} body={words.empty.body} />
                 )}
-                {problem}
               </View>
             ),
           },
         }
-      : offersLost || problem
-        ? {
-            handed: {
-              words: (
-                <View style={{ rowGap: 14 }}>
-                  {problem}
-                  {offersLost}
-                </View>
-              ),
-            },
-          }
+      : offersLost
+        ? { handed: { words: offersLost } }
         : {}),
     ...(unpaid || payment || out('payments').length
       ? {
@@ -171,7 +159,9 @@ export function useDraftNotes(props: DraftNotesProps): { parts: Partial<Record<P
   const file = (item: SheetItem): LineNote | null => {
     const asks = settling.news[0]?.id === item.id || settling.copies.some((x) => x.id === item.id);
     const newest = offers?.find((o) => o.picked && o.id === item.id)?.newestId ?? null;
-    if (!asks && !newest) return null;
+    // Said beside the file it is of, until the next press there.
+    const failed = steps.files.of(item.id).error ?? steps.newer.of(item.id).error;
+    if (!asks && !newest && !failed) return null;
     return {
       key: item.id,
       asks,
@@ -180,6 +170,7 @@ export function useDraftNotes(props: DraftNotesProps): { parts: Partial<Record<P
           {settling.news[0]?.id === item.id ? <News {...props} /> : null}
           {settling.copies.some((x) => x.id === item.id) ? <Copy item={item} {...props} /> : null}
           {newest ? <Newer item={item} newest={newest} {...props} /> : null}
+          {failed ? <NotSaved error={failed} why={refused(failed)} /> : null}
         </View>
       ),
     };
@@ -249,6 +240,8 @@ function News({ pack, language, settling, steps }: DraftNotesProps) {
   const inOrOut = useInOrOut(steps);
   const { news } = settling;
   const names = news.map((i) => itemName(language, i, pack.covers[i.id]));
+  const { isPending, error } = steps.files.of(together(news));
+  const refused = usePackRefusal(pack.party);
   return (
     <NoteCard id={NEW} title={pluralise(locale, w.new.title, news.length, { party: isolateName(locale, pack.party) })} body={w.new.body}>
       {(news.length > 1 ? names : []).map((name) => (
@@ -266,10 +259,12 @@ function News({ pack, language, settling, steps }: DraftNotesProps) {
         >
           {w.new.send}
         </Second>
-        <Act small waiting={steps.files.isPending} onPress={() => inOrOut.files(news.map(({ type, id }) => ({ type, id })), names.join(locale === 'ar' ? '، ' : ', '), false)}>
+        <Act small waiting={isPending} onPress={() => inOrOut.files(news.map(({ type, id }) => ({ type, id })), names.join(locale === 'ar' ? '، ' : ', '), false)}>
           {w.new.out}
         </Act>
       </Acts>
+      {/* Of one file alone it is said with what else there is about that file. */}
+      {error && news.length > 1 ? <NotSaved error={error} why={refused(error)} /> : null}
     </NoteCard>
   );
 }

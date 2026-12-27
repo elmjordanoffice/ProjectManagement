@@ -19,6 +19,7 @@ import { REMOVAL_GRACE_MS, type FileStore } from '../files';
 import { deputyAtWork, recordAction, type Sent } from '../living/actions';
 import { logUnwritten, runEnds, type Came, type RunEnd, type Standing } from '../living/wording';
 import { log } from '../logger';
+import { takeOut } from '../takeOut';
 import { backoff, MAX_ATTEMPTS, type ClaimedJob, type JobOutcome } from '../pipeline';
 import type { ArchiveTools } from '../worker';
 import { renderHtml, renderHtmlPair, type PdfRenderer } from '../exports/render';
@@ -399,7 +400,7 @@ export async function runPackExport(db: Db, files: FileStore, tools: ArchiveTool
 export async function expirePackages(db: Db, files: FileStore): Promise<number> {
   const since = new Date(Date.now() - REMOVAL_GRACE_MS);
   const gone = await db.transaction(async (tx) => (await tx.execute<{ export_id: string; file_key: string | null }>(sql`select export_id, file_key from app.expire_pack_exports(now())`)).rows);
-  for (const g of gone) if (g.file_key) await files.remove(g.file_key, since);
+  await takeOut(db, files, gone.flatMap((g) => g.file_key ?? []), since);
   if (gone.length) log('info', 'closure.packages_expired', { packages: gone.length });
   return gone.length;
 }
