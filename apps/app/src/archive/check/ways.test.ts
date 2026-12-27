@@ -53,6 +53,6 @@ describe('the order of the checks', () => {
     const copy = (n: number) => line('signed_copy_missing', Array.from({ length: n }, (_, i) => ['outgoing', `${i}`, `CR-${i}`]), 'answered');
     expect([leftWith('en', [copy(1)]), leftWith('en', [copy(2)])]).toEqual(['one signed copy still to come', '2 signed copies still to come']);
     expect(leftWith('en', [copy(1), line('outgoing_unsent', [['outgoing', 'a', 'Letter']], 'answered')])).toBe('2 things left open with a reason');
-    expect(leftWith('ar', [copy(1)])).toBe('وبقيت نسخة موقَّعة واحدة');
+    expect(leftWith('ar', [copy(1)])).toBe('ولم تصل بعد نسخة موقَّعة واحدة');
   });
 });

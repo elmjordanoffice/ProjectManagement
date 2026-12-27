@@ -2801,7 +2801,7 @@ const checks: Check[] = [
     width: 390,
     run: async (page, lang) => {
       const title = asWritten(await page.getByRole('heading', { level: 1 }).innerText()).replace(/\s+/g, ' ');
-      if (title !== pick(lang, 'Ready to archive, one signed copy still to come', 'المشروع جاهز للأرشفة، وبقيت نسخة موقَّعة واحدة')) return `the page says "${title}"`;
+      if (title !== pick(lang, 'Ready to archive, one signed copy still to come', 'المشروع جاهز للأرشفة، ولم تصل بعد نسخة موقَّعة واحدة')) return `the page says "${title}"`;
       if (!(await page.getByText(pick(lang, '9 of 10 checks are in place', 'اكتمل 9 من 10 فحوص')).count())) return 'it isn’t 9 of 10';
       const rows = page.getByRole('list', { name: pick(lang, 'Left open, with a reason', 'بقي مفتوحًا لسبب'), exact: true }).getByRole('listitem');
       if ((await rows.count()) !== 1 || !(await rows.getByRole('button', { name: pick(lang, 'Add the signed copy', 'إضافة النسخة الموقَّعة') }).count())) return `${await rows.count()} stand over what is in place`;

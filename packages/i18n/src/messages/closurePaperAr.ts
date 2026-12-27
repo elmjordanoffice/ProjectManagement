@@ -132,7 +132,7 @@ export const closurePaperAr: typeof closurePaperEn = {
   files: {
     title: 'ليست في الحزمة',
     body: 'إضافة أي منها تتيحه لهم.',
-    new: 'لم تُتَح هنا بعد لدى {party}',
+    new: 'لم تُشارَك هنا بعد مع {party}',
     had: 'سبق أن وصلت هذه إلى {party}',
     kept: 'محفوظة على المهام',
     keptNote: 'يُرفق ملف المهمة بالحزمة بعد إضافته إلى المستندات.',

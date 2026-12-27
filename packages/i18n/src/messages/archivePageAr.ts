@@ -11,7 +11,7 @@ export const archivePageAr: typeof archivePageEn = {
   readyBut: 'المشروع جاهز للأرشفة،',
   soFarBut: 'حُفظ كل شيء تقريبًا،',
   but: {
-    signed_copy_missing: plural({ one: 'وبقيت نسخة موقَّعة واحدة', two: 'وبقيت نسختان موقَّعتان', few: 'وبقيت {count} نسخ موقَّعة', many: 'وبقيت {count} نسخة موقَّعة', other: 'وبقيت {count} نسخة موقَّعة' }),
+    signed_copy_missing: plural({ one: 'ولم تصل بعد نسخة موقَّعة واحدة', two: 'ولم تصل بعد نسختان موقَّعتان', few: 'ولم تصل بعد {count} نسخ موقَّعة', many: 'ولم تصل بعد {count} نسخة موقَّعة', other: 'ولم تصل بعد {count} نسخة موقَّعة' }),
     other: plural({ one: 'وبقي أمر واحد مفتوحًا لسبب', two: 'وبقي أمران مفتوحين لسبب', few: 'وبقيت {count} أمور مفتوحة لأسباب', many: 'وبقي {count} أمرًا مفتوحًا لأسباب', other: 'وبقي {count} أمر مفتوحًا لأسباب' }),
   },
   archived: 'أُرشف في {date}',
@@ -19,8 +19,8 @@ export const archivePageAr: typeof archivePageEn = {
   onlyRead: 'كل ما هنا متاح للقراءة، ولا يمكن تعديل شيء منه.',
   notYet: 'يُؤرشف المشروع من مرحلته الأخيرة، وهي الإغلاق.',
   tell: {
-    by: 'الأرشفة لدى {name}.',
-    go: 'إبلاغ {name} بأنه جاهز',
+    by: 'الأرشفة بيد {name}.',
+    go: 'إبلاغ {name} بأن المشروع جاهز',
     subject: '{project}: جاهز للأرشفة',
     body: 'مرحبًا {name}،\n\nراجعتُ ما سيضمه الأرشيف. اكتمل {met} من {total} فحوص ولم يبقَ شيء مفتوحًا، ويمكن الآن أرشفة {project} من صفحة «{page}».\n\n{me}',
   },
@@ -70,7 +70,7 @@ export const archivePageAr: typeof archivePageEn = {
   why: {
     title: 'لماذا يمكن أن يبقى هذا مفتوحًا',
     label: 'السبب',
-    help: 'يُحفظ مع الأرشيف، ويعود هذا إن تغيّر ما يراه الفحص.',
+    help: 'يُحفظ مع الأرشيف، ويعود مفتوحًا إن تغيّر ما يراه الفحص.',
     needs: 'يلزم السبب أولًا',
     go: 'حفظ السبب',
     kept: 'حُفظ السبب',
