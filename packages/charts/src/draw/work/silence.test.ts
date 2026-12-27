@@ -53,6 +53,17 @@ describe('the days without a word', () => {
     expect(count(over, 'late')).toBe(0);
   });
 
+  it('keeps the day it was needed as far from the first day after it as the days are from each other', () => {
+    for (const width of [520, 350]) {
+      const { over } = lay({ since: null }, width).laid;
+      const [ticked, pin] = over.filter((s) => s.line === 'ink' && !s.fill);
+      const across = pieces(ticked!.d).map(([x]) => x);
+      expect(across).toHaveLength(10);
+      expect(across[0]! - pieces(pin!.d)[0]![0]).toBeGreaterThanOrEqual(8);
+      expect(across.at(-1)!).toBeLessThan(width);
+    }
+  });
+
   it('draws the days that are left as planned ones, the days off lowest', () => {
     const { over } = lay({ ...none, off: (day) => [d('2027-03-12'), d('2027-03-13'), d('2027-03-19'), d('2027-03-20')].includes(day) }).laid;
     expect(count(open(over), 'ink')).toBe(0);
