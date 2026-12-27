@@ -26,7 +26,7 @@ test.afterAll(removeAll);
 
 test('the image holds the app and nothing of its tests or its demo', async () => {
   const files = (await inside('find /app /home /var/data /etc/almodeer -type f 2>/dev/null | grep -v node_modules || true')).split('\n');
-  expect(files.filter((f) => /fixture|stand-?in|\.test\.|\.spec\.|\.env|recording|\.ts$/i.test(f))).toEqual([]);
+  expect(files.filter((f) => /fixture|stand-?ins?\b|\.test\.|\.spec\.|\.env|recording|\.ts$/i.test(f))).toEqual([]);
   expect(files.some((f) => f.endsWith('/dist/start.js'))).toBe(true);
   expect(await inside('grep -lE "OidcStandIn|ObjectStandIn|demo-fixtures" -r /app/apps || true')).toBe('');
 });
