@@ -7,8 +7,8 @@ export interface Lead {
   size: number;
 }
 
-/** Two lines of this many characters or fewer stand on one, off a phone. */
-const ONE = 23;
+/** Two lines of this many characters or fewer stand on one, off a phone: at a page's largest, and over tiles, where they are a good deal smaller. */
+export const ONE = { large: 23, tiles: 60 } as const;
 /** Past this the words may take a third line rather than stay small. */
 const GROWN = 1.3;
 /** A phone narrower than this may make them smaller than their style. */
@@ -22,11 +22,12 @@ const SPARE = 0.98;
  * Larger text makes it larger only as far as its longest line still fits; past that its set breaks go and it wraps as
  * one heading, so no word is left alone. Never cut, never past the edge.
  */
-export function fitLead({ lines, word, characters, space, room, phone, window, scale }: {
+export function fitLead({ lines, word, characters, one = ONE.large, space, room, phone, window, scale }: {
   lines: readonly number[];
   /** Its longest word, which never breaks: where even that doesn't fit, all of them are smaller. */
   word: number;
   characters: number;
+  one?: number;
   space: number;
   room: number;
   phone: boolean;
@@ -34,7 +35,7 @@ export function fitLead({ lines, word, characters, space, room, phone, window, s
   scale: number;
 }): Lead {
   const longest = Math.max(...lines);
-  if (!phone && lines.length > 1 && characters <= ONE && lines.reduce((sum, w) => sum + w, 0) + space * (lines.length - 1) <= room) return { stands: 'one', size: 1 };
+  if (!phone && lines.length > 1 && characters <= one && lines.reduce((sum, w) => sum + w, 0) + space * (lines.length - 1) <= room) return { stands: 'one', size: 1 };
   if (longest <= room) return { stands: 'set', size: 1 };
   const whole = word <= room ? 1 : (room / word) * SPARE;
   if (!phone || scale > GROWN) return { stands: 'flow', size: whole };

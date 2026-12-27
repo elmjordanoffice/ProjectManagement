@@ -5,7 +5,7 @@ import { corners } from '@almodeer/tokens';
 import { Stone } from '../../drawings/marks';
 import { CaretLeftIcon } from '../../ui/icons';
 import { domProps, isWeb, rowMark } from '../../ui/web';
-import { PageArea, usePageWidth } from '../Brief';
+import { PageArea, usePageWidth } from '../Page';
 import { slides } from '../frame/useAside';
 import { FrameTop, useScroller } from '../frame/FrameTop';
 import { useKeptClear } from '../frame/room';

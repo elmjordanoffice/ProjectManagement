@@ -5,7 +5,7 @@ import { BAR_GROWS, corners, type StyleName } from '@almodeer/tokens';
 import { Icon } from '../ui/Icon';
 import { CaretLeftIcon } from '../ui/icons';
 import { domProps, web } from '../ui/web';
-import { PageArea, usePageWidth } from './Brief';
+import { PageArea, usePageWidth } from './Page';
 import { slides } from './frame/useAside';
 import { useScroller } from './frame/FrameTop';
 import { PIECE, TOP_BAR, TopBar, useHeadGrowth } from './frame/TopBar';

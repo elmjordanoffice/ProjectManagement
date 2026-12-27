@@ -1,10 +1,11 @@
 import { useMemo } from 'react';
 import { ScrollView, View } from 'react-native';
-import { corner, pageLight, tilePlace, TILES_MOST, WIDE } from '@almodeer/tokens';
+import { corner, tilePlace, TILES_MOST, WIDE } from '@almodeer/tokens';
 import { formatNumber, tileWords } from '@almodeer/i18n';
 import { DeputyStone } from '../../ui/DeputyStone';
 import { domProps } from '../../ui/web';
-import { PageArea, usePage, type Page } from '../Brief';
+import { PageArea, usePage, type Page } from '../Page';
+import { PageGround } from '../PageGround';
 import { edge } from '../edge';
 import { DEPUTY_KEYS } from '../frame/DeputyButton';
 import { slides } from '../frame/useAside';
@@ -18,49 +19,41 @@ import { Target } from '../Target';
 import { Words } from '../Words';
 import type { PageHeadProps, TilePageProps } from './contract';
 import { Digits } from './Figure';
-import { OnTile, TileLetters, useTiled } from './look';
+import { useTiled } from './look';
 import { TileGrid } from './Tile';
 import { useRealWidth } from './useRealWidth';
 
 /** For a page of tiles, in the place of `useInFrame`: a phone's bar then stands on the same ground as the page does. */
 export function useTilesInFrame(page: InFrame): void {
-  const { appearance } = useLook();
-  useInFrame({ ...page, quiet: appearance === 'light', lit: true });
+  useInFrame(page);
 }
 
 /** A page of tiles. It fills the window under the bars, holds its light in the corners while it scrolls, and is never wider than its tiles can be read across. */
 export function TilePage(props: TilePageProps) {
   return (
-    <TileLetters>
-      <OnTile tone="plain">
-        <Whole {...props} />
-      </OnTile>
-    </TileLetters>
+    <PageGround>
+      <Whole {...props} />
+    </PageGround>
   );
 }
 
 function Whole({ head, children, scrollRef }: TilePageProps) {
-  const { appearance, dir, frame, layout, plain, rtl, scale, window } = useLook();
-  const { under } = useTiled();
+  const { frame, layout, scale, window } = useLook();
   const { start, end } = tilePlace[frame];
   const scroller = useScroller(scrollRef);
   const kept = useKeptClear();
   const phone = layout === 'phone';
   const { width, ...measured } = useRealWidth(Math.min(TILES_MOST, window.width - start - end));
   const page = useMemo<Page>(() => ({ width, wide: width / scale >= WIDE, pad: 24 }), [width, scale]);
-  const light = plain ? undefined : pageLight(appearance, window, rtl);
   return (
     <PageArea page={page}>
-      <View style={{ flex: 1, backgroundColor: under, direction: dir }}>
-        {light ? <View aria-hidden pointerEvents="none" style={{ position: 'absolute', top: 0, start: 0, width: window.width, height: window.height, backgroundImage: light }} /> : null}
-        <ScrollView ref={scroller} style={[{ flex: 1 }, kept]} contentContainerStyle={{ flexGrow: 1, paddingStart: start, paddingEnd: end, paddingBottom: phone ? 128 : 48 }}>
-          {phone ? <FrameTop inset={6} /> : null}
-          <View {...measured} {...slides} style={{ width: '100%', maxWidth: TILES_MOST, alignSelf: 'center' }}>
-            {head}
-            <TileGrid>{children}</TileGrid>
-          </View>
-        </ScrollView>
-      </View>
+      <ScrollView ref={scroller} style={[{ flex: 1 }, kept]} contentContainerStyle={{ flexGrow: 1, paddingStart: start, paddingEnd: end, paddingBottom: phone ? 128 : 48 }}>
+        {phone ? <FrameTop inset={6} /> : null}
+        <View {...measured} {...slides} style={{ width: '100%', maxWidth: TILES_MOST, alignSelf: 'center' }}>
+          {head}
+          <TileGrid>{children}</TileGrid>
+        </View>
+      </ScrollView>
     </PageArea>
   );
 }

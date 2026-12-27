@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { movement } from '@almodeer/tokens';
 import { Measured } from '../ui/Measured';
 import { web } from '../ui/web';
-import { PageArea, usePageWidth } from './Brief';
+import { PageArea, usePageWidth } from './Page';
 import { Fade } from './Fade';
 import { slides } from './frame/useAside';
 import { FrameTop, useScroller } from './frame/FrameTop';

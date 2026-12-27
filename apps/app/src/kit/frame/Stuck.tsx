@@ -4,6 +4,8 @@ import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { web } from '../../ui/web';
 import { useGround } from '../Ground';
 import { useLook } from '../look';
+import { useInTile } from '../tiles/look';
+import { useTileRoom } from '../tiles/Tile';
 import { PageInFrameContext } from './room';
 
 /** Over it and under it, so what passes behind is cut clear of it. */
@@ -18,12 +20,16 @@ export const STUCK = 44 + OVER + UNDER;
  */
 export function Stuck({ children }: { children: ReactNode }) {
   const { columns } = useLook();
+  const tile = useInTile();
+  const { pad } = useTileRoom();
+  // As wide as what it stands in: its tile, or the window.
+  const [start, end] = tile ? [pad, pad] : [columns.start, columns.end];
   const ground = useGround();
   const { covered, inset, away } = useContext(PageInFrameContext);
   const up = Math.max(0, covered - inset);
   const goes = useAnimatedStyle(() => ({ transform: [{ translateY: -Math.min(away?.get() ?? 0, up) }] }));
   return (
-    <Animated.View style={[styles.over, { paddingTop: OVER, paddingBottom: UNDER, marginStart: -columns.start, marginEnd: -columns.end, paddingStart: columns.start, paddingEnd: columns.end, backgroundColor: ground }, web({ position: 'sticky', top: covered }), goes]}>
+    <Animated.View style={[styles.over, { paddingTop: OVER, paddingBottom: UNDER, marginStart: -start, marginEnd: -end, paddingStart: start, paddingEnd: end, backgroundColor: ground }, web({ position: 'sticky', top: covered }), goes]}>
       {children}
     </Animated.View>
   );

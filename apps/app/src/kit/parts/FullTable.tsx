@@ -4,7 +4,7 @@ import Animated, { useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, t
 import { Icon } from '../../ui/Icon';
 import { ArrowDownIcon, ArrowUpIcon, CaretDownIcon, CaretRightIcon, CheckIcon } from '../../ui/icons';
 import { domProps, isWeb, rowMark, web } from '../../ui/web';
-import { usePageWidth } from '../Brief';
+import { usePageWidth } from '../Page';
 import { useLook } from '../look';
 import { ByArrows, Target, type TargetNode } from '../Target';
 import { HEARD, Words } from '../Words';

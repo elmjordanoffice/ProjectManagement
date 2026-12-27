@@ -1,6 +1,6 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { Platform } from 'react-native';
-import { rolesOnTile, spaceOf, tileColours, tileStyleOf, type TileColours, type TileSpace, type TileTone } from '@almodeer/tokens';
+import { headlineOf, rolesOnTile, spaceOf, tileColours, tileStyleOf, type TileColours, type TileSpace, type TileTone } from '@almodeer/tokens';
 import { lookFamily } from '../../theme/fonts';
 import { LookAs, useLook, type Look } from '../look';
 
@@ -23,12 +23,12 @@ export function useTiled(): Tiled {
   return tile;
 }
 
-/** Gives the parts inside it the colours that are read on a tile of this tone, or on a card in one, without their being told. */
-export function OnTile({ tone, within = 'tile', children }: { tone: TileTone; within?: 'tile' | 'card'; children: ReactNode }) {
+/** Gives the parts inside it the colours that are read on a tile of this tone, on a card in one, or on the page's ground between them, without their being told. */
+export function OnTile({ tone, within = 'tile', children }: { tone: TileTone; within?: 'tile' | 'card' | 'ground'; children: ReactNode }) {
   const look = useLook();
   const { appearance, firm, layout } = look;
-  const inside = useMemo<Look>(() => ({ ...look, c: rolesOnTile(appearance, tone, firm, within) }), [look, appearance, tone, firm, within]);
-  const tile = useMemo<Tiled>(() => ({ tone, space: spaceOf(layout), ...tileColours(appearance, tone, firm) }), [tone, layout, appearance, firm]);
+  const inside = useMemo<Look>(() => ({ ...look, c: rolesOnTile(appearance, tone, firm, within === 'card' ? 'card' : 'tile') }), [look, appearance, tone, firm, within]);
+  const tile = useMemo<Tiled>(() => ({ tone, space: spaceOf(layout), ...tileColours(appearance, tone, firm, within === 'ground' ? 'ground' : 'tile') }), [tone, layout, appearance, firm, within]);
   return (
     <LookAs look={inside}>
       <TileContext.Provider value={tile}>{children}</TileContext.Provider>
@@ -36,24 +36,25 @@ export function OnTile({ tone, within = 'tile', children }: { tone: TileTone; wi
   );
 }
 
-/** A page of tiles sets the six styles a step calmer: what is large on it is a figure. */
-export function TileLetters({ children }: { children: ReactNode }) {
+/** A page of tiles sets the six styles a step calmer: what is large on it is a figure. `headline`: the one true thing a page says over them stands a step larger. */
+export function TileLetters({ headline = false, children }: { headline?: boolean; children: ReactNode }) {
   const look = useLook();
   const { locale, layout, scale } = look;
   const inside = useMemo<Look>(
     () => ({
       ...look,
       letters: (name, { weight, script = locale, grows = Infinity } = {}) => {
-        const s = tileStyleOf(name, script, layout);
+        const s = headline && name === 'lead' ? headlineOf(script, layout) : tileStyleOf(name, script, layout);
         const k = Platform.OS === 'web' ? Math.min(scale, s.grows ?? scale, grows) : 1;
         // In an Arabic line an English name isn't tracked either, so the two sit alike.
         return { fontFamily: lookFamily(script, weight ?? s.weight), fontSize: s.size * k, lineHeight: s.line * k, letterSpacing: locale === 'ar' ? 0 : s.size * k * s.tracking };
       },
     }),
-    [look, locale, layout, scale],
+    [look, headline, locale, layout, scale],
   );
+  const outside = useContext(LettersContext) ?? look.letters;
   return (
-    <LettersContext.Provider value={look.letters}>
+    <LettersContext.Provider value={outside}>
       <LookAs look={inside}>{children}</LookAs>
     </LettersContext.Provider>
   );

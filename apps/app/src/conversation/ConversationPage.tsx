@@ -6,7 +6,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { readsTeamChannel, type RecordKind } from '@almodeer/domain';
 import { talkWords } from '@almodeer/i18n';
 import { Act, Acts, Filter, Ground, Loading, Menu, NotLoaded, NotSaved, NotShared, Target, Tool, UnderTheBar, useInFrame, useLook, useScroller, useTabBarTop, useTell, Workbench, Words, type MenuWay, type Press } from '../kit';
-import { PageArea, usePageWidth } from '../kit/Brief';
+import { PageArea, usePageWidth } from '../kit/Page';
 import { Fade } from '../kit/Fade';
 import type { Follow } from '../kit/frame/room';
 import { slides } from '../kit/frame/useAside';

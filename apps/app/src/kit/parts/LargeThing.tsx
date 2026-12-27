@@ -8,13 +8,14 @@ import type { Headline, HeadingProps, LargeThingProps } from './contract';
 import { Acts } from './Buttons';
 import { Gauge, useWidths } from './Gauge';
 import { usePlace } from './landing';
-import { fitLead } from './lead';
+import { useInTile } from '../tiles/look';
+import { fitLead, ONE } from './lead';
 
 /** Large things that stand as one, such as those over a deck's cards: each tells what it needs, and all of them take the smallest. */
 export const Together = createContext<{ size: number; /** Never larger than this, times their style's size. */ most: number; needs: (id: string, size: number | null) => void } | null>(null);
 
 /** Times a stone's usual size, beside words this large. It stands on their line. */
-const STONE = { phone: 1.7, other: 2.7 };
+const STONE = { phone: 1.7, other: 2.7, tiles: 1.8 };
 
 const plain = (line: string) => line.replaceAll('\u00a0', ' ');
 /** The form's words in one string, for a name or a screen reader. */
@@ -23,8 +24,10 @@ export const spoken = ({ lines }: Headline) => plain(lines.join(' '));
 /** The words of a form as they stand, a status's stone before its line. */
 function useLines({ lines, stone, stoneLine = lines.length - 1 }: Headline): ReactNode[] {
   const { layout } = useLook();
+  const tiled = !!useInTile();
+  const size = STONE[layout === 'phone' ? 'phone' : tiled ? 'tiles' : 'other'];
   return lines.map((line, i) =>
-    stone && i === stoneLine ? [<Stone key="stone" state={stone} size={layout === 'phone' ? STONE.phone : STONE.other} fixed />, `\u00a0${line}`] : line,
+    stone && i === stoneLine ? [<Stone key="stone" state={stone} size={size} fixed />, `\u00a0${line}`] : line,
   );
 }
 
@@ -32,6 +35,7 @@ function useLines({ lines, stone, stoneLine = lines.length - 1 }: Headline): Rea
 export function useFit(says: Headline, room: number | null, record = false) {
   const look = useLook();
   const { layout, window, scale } = look;
+  const tiled = !!useInTile();
   const most = useContext(Together)?.most ?? 1;
   const lines = useLines(says);
   const letters = look.letters('lead', { script: record ? scriptOf(spoken(says), look) : look.locale });
@@ -43,6 +47,7 @@ export function useFit(says: Headline, room: number | null, record = false) {
     lines: wide.slice(0, -1),
     word: wide.at(-1)!,
     characters: plain(says.lines.join(' ')).length,
+    one: tiled ? ONE.tiles : ONE.large,
     space: letters.fontSize * 0.25 * most,
     room: room ?? Infinity,
     phone: layout === 'phone',
@@ -73,6 +78,8 @@ export function LargeThing({ says, level = 1, record = false, end, landing }: La
   const size = all?.size ?? fit.size;
   const script = record ? scriptOf(spoken(says), look) : look.locale;
   const letters = look.letters('lead', { script });
+  // Over tiles the letters are small enough to keep the air of their line.
+  const air = useInTile() ? 0 : leadAir(script, look.layout);
   return (
     <View onLayout={(e: LayoutChangeEvent) => setRoom(e.nativeEvent.layout.width)} style={{ alignSelf: 'stretch' }}>
       {gauge}
@@ -83,7 +90,7 @@ export function LargeThing({ says, level = 1, record = false, end, landing }: La
         ref={node}
         balance={fit.stands === 'flow'}
         {...(record ? { record: 'whole' as const } : null)}
-        style={{ marginVertical: -leadAir(script, look.layout), fontSize: letters.fontSize * size, lineHeight: letters.lineHeight * size, letterSpacing: letters.letterSpacing * size }}
+        style={{ marginVertical: -air, fontSize: letters.fontSize * size, lineHeight: letters.lineHeight * size, letterSpacing: letters.letterSpacing * size }}
       >
         {lines.flatMap((line, i) => (i ? [fit.stands === 'set' ? '\n' : ' ', line] : [line]))}
       </Words>
@@ -117,8 +124,11 @@ export function Heading({ children, size = 'title', end, id, landing }: HeadingP
   const { layout } = useLook();
   const node = usePlace<TextNode>(landing);
   const phone = layout === 'phone';
+  // A tile starts with its name, so there the line's own room goes into the tile's.
+  const tiled = !!useInTile();
+  const line = size !== 'title' ? null : tiled ? { minHeight: 44, marginTop: -8, marginBottom: -2 } : { minHeight: 48 };
   return (
-    <View style={phone ? { alignItems: 'flex-start' } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', justifyContent: 'space-between', columnGap: 24, minHeight: size === 'title' ? 48 : undefined }}>
+    <View style={phone ? { alignItems: 'flex-start' } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', justifyContent: 'space-between', columnGap: 24, ...line }}>
       <Words ref={node} as={size} heading={2} landing id={id} style={{ flexShrink: 1 }}>
         {children}
       </Words>

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, type ComponentRef, type ReactNode } from 'r
 import { KeyboardAvoidingView, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { domProps, isWeb, web } from '../ui/web';
-import { Across, PageArea, usePageWidth, type Page } from './Brief';
+import { Across, PageArea, usePageWidth, type Page } from './Page';
 import { VERY_LARGE } from './frame/fold';
 import { useScroller } from './frame/FrameTop';
 import { useOwnHead } from './frame/room';
