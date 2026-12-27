@@ -235,6 +235,7 @@ export function Table(p: TableProps) {
           more={wide}
           placeKey="table"
           place={p.place}
+          inSight={p.naming ? NEW_ROW : null}
         />
       ) : null}
     </View>

@@ -114,10 +114,12 @@ export function Timeline(p: TimelineProps) {
   const rings: TimelineRowProps['rings'] = !p.canEdit ? 'none' : finger ? (p.several ? 'always' : 'none') : 'hover';
   const before = beforeName(rings !== 'none');
 
+  const naming = p.naming !== null;
   const pane = useMemo(() => {
     if (tablet) return Math.round(272 * Math.min(k, 1.4));
-    return paneOf(every, faces, { most: Math.min(room * 0.4 || 420, 420 * k), before, indent: indentOf });
-  }, [every, faces, tablet, room, k, before]);
+    // A name that is still to be written needs room whatever the others are.
+    return paneOf(every, faces, { least: naming ? 300 * k : 160, most: Math.min(room * 0.4 || 420, 420 * k), before, indent: indentOf });
+  }, [every, faces, tablet, room, k, before, naming]);
   // Where the pane can't hold the longest name, every row has room for two lines of one.
   const cut = useMemo(() => !tablet && every.some((row) => !row.phase && faces.wide(row.task.name, 'note', '500') + indentOf(row) + before + (row.task.commentCount ? 38 : 0) + 12 > pane), [every, faces, tablet, before, pane]);
   const height = Math.round((finger ? 48 : cut ? 44 : 36) * k);
@@ -394,6 +396,7 @@ export function Timeline(p: TimelineProps) {
         opensAt={room ? opensAt(ground, zoom) : null}
         placeKey={zoom}
         place={p.place}
+        inSight={naming ? NEW_ROW : null}
       />
       <HandStyle raised={c.raised} still={still} />
       {isWeb && pulling?.told ? <DateBubble key={pulling.told.id} told={pulling.told} faces={faces} bubble={hand.bubble} /> : null}

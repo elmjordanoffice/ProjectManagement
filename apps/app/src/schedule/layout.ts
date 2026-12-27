@@ -92,10 +92,10 @@ export function drawRow(row: ScheduleRow, { ground, height, reading, path, basel
   return { marks, stays, words: put ? { ...put, parts: says[put.say]!.parts } : null };
 }
 
-/** The pane of names is as wide as the longest of them, so that none is cut where there is room; past `most` they take two lines. */
-export function paneOf(rows: readonly ScheduleRow[], faces: Faces, { most, before, indent }: { most: number; before: number; indent: (row: ScheduleRow) => number }): number {
+/** The pane of names is as wide as the longest of them and no narrower than `least`, so that none is cut where there is room; past `most` they take two lines. */
+export function paneOf(rows: readonly ScheduleRow[], faces: Faces, { least, most, before, indent }: { least: number; most: number; before: number; indent: (row: ScheduleRow) => number }): number {
   const longest = Math.max(
-    160,
+    least,
     ...rows.map((row) => faces.wide(row.task.name, 'note', row.phase ? '600' : '500') + indent(row) + (row.phase ? 20 + 96 : before + (row.task.commentCount ? 38 : 0))),
   );
   return Math.min(Math.round(most), Math.ceil(longest) + 18);

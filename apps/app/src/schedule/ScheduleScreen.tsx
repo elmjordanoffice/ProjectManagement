@@ -28,7 +28,6 @@ import { MovesPanel } from './MovesPanel';
 import { AssignPanel, KeysPanel, RemovePanel, ShiftPanel } from './Panels';
 import { useSession } from '../state/session';
 import { NameBack, NewName } from './NewName';
-import { NEW_ROW } from './newRow';
 import { ByDate, ByPhase } from './Phone';
 import { StartPanel } from './StartPanel';
 import type { Place } from './Surface';
@@ -83,11 +82,6 @@ function Desk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: string[]
   useEffect(() => {
     if (atToday) timeline.current?.toToday();
   }, [atToday]);
-  // The field goes on under each name that was added in it, and stays in sight.
-  const newAt = naming ? drawn.findIndex((row) => row.task.id === NEW_ROW) : -1;
-  useEffect(() => {
-    if (newAt >= 0) show(NEW_ROW);
-  }, [newAt, show]);
   useEffect(() => {
     if (!atRow || !rows.some((row) => row.task.id === atRow)) return;
     timeline.current?.toRow(atRow);
