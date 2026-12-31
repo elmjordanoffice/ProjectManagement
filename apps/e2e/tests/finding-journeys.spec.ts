@@ -309,7 +309,9 @@ test('a client representative sees a party’s people on Team but no party page,
   await page.keyboard.press('Escape');
   const parties = await trpc<{ parties: { id: string; kind: string }[] }>(page.request, 'projects.people', { projectId: DEMO.project }, 'query');
   await page.goto(`/plan/team/${parties.parties.find((p) => p.kind === 'client')!.id}`);
-  await expect(heading(page, 'This isn’t here, or it isn’t shared with you.')).toBeVisible();
+  // The page keeps the head of the one it belongs to, and says it under that.
+  await expectPage(page, 'Team and roles');
+  await expect(page.getByRole('heading', { level: 2, name: 'This isn’t here, or it isn’t shared with you.', exact: true })).toBeVisible();
 });
 
 test('what an outside party owes us and what we owe them is one filter of All commitments, and stands on the party’s own page', async ({ page }) => {
