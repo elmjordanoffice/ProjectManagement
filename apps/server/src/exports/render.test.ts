@@ -72,3 +72,39 @@ describe('a line of an Arabic document', () => {
     expect(directionOf('يلتزم المورّد بمعيار HL7', 'ltr')).toBe('rtl');
   });
 });
+
+describe('a table whose rows stand in groups', () => {
+  const header = ['Name', 'Kind'];
+  const rows = [['User guide', 'File'], ['Acceptance certificate', 'Signed copy'], ['Payment request 1', 'Letter']];
+  const table = (over?: { at: number; words: string }[]): ExportDoc => ({ ...doc, language: 'en', title: 'Files', sections: [{ heading: 'What was handed over', blocks: [{ type: 'table', header, rows, ...(over ? { over } : {}) }] }] });
+  const grouped = table([{ at: 0, words: 'To use' }, { at: 2, words: 'Bills & payments' }]);
+  const heads = [
+    { words: 'To use', before: 'User guide' },
+    { words: 'Bills &amp; payments', before: 'Payment request 1' },
+  ];
+
+  it('says each group across the whole table, over the first of its rows, in the page that is printed', () => {
+    const html = renderHtml(grouped);
+    for (const { words, before } of heads) expect(html).toContain(`<tr class="over"><th scope="colgroup" colspan="2" dir="ltr">${words}</th></tr><tr><td dir="ltr">${before}</td>`);
+    expect(html.match(/class="over"/g)).toHaveLength(2);
+    expect(renderHtml(table())).not.toContain('class="over"');
+  });
+
+  it('says the same in Word', async () => {
+    const rowsOf = async (d: ExportDoc) => {
+      const xml = strFromU8(unzipSync(new Uint8Array(await renderDocx(d)))['word/document.xml']!);
+      return [...xml.matchAll(/<w:tr>(.*?)<\/w:tr>/g)].map(([, row]) => ({ words: [...row!.matchAll(/<w:t[^>]*>([^<]*)<\/w:t>/g)].map((t) => t[1]), across: /<w:gridSpan w:val="2"\/>/.test(row!) }));
+    };
+    const plain = await rowsOf(table());
+    expect(plain.map((r) => r.words)).toEqual([header, ...rows]);
+    expect(plain.some((r) => r.across)).toBe(false);
+    expect((await rowsOf(grouped)).filter((r) => r.words.length)).toEqual([
+      { words: header, across: false },
+      { words: ['To use'], across: true },
+      { words: rows[0], across: false },
+      { words: rows[1], across: false },
+      { words: ['Bills &amp; payments'], across: true },
+      { words: rows[2], across: false },
+    ]);
+  });
+});
