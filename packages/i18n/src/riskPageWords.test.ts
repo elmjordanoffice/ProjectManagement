@@ -7,7 +7,7 @@ const en = riskPageWords('en', TODAY);
 const ar = riskPageWords('ar', TODAY);
 const bare = (text: string) => text.replace(/[\u2066-\u2069]/g, '').replaceAll('\u00a0', ' ');
 
-describe('the words of Risks and issues', () => {
+describe('the words of Risks', () => {
   it('count the entries and the ones that need attention', () => {
     expect([en.inHand(6, 5), en.inHand(1, 1), en.inHand(4, 0)]).toEqual(['6 entries, 5 need attention', '1 entry, 1 needs attention', '4 entries, none needs attention']);
     expect([ar.inHand(6, 5), ar.inHand(2, 1), ar.inHand(12, 0)]).toEqual(['6 بنود، منها 5 بحاجة إلى انتباه', 'بندان، واحد منها بحاجة إلى انتباه', '12 بندًا، لا شيء منها بحاجة إلى انتباه']);

@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { DEMO, drawn, expectAccessible, expectPage, mainNav, presetLook, signInAs, spareOnToday, trpc, trpcStatus, USERS } from './helpers';
+import { DEMO, drawn, expectAccessible, expectPage, mainNav, pageIn, plansPages, presetLook, signInAs, spareOnToday, trpc, trpcStatus, USERS } from './helpers';
 import { onProject } from './new-projects';
 import { DEPENDENCY, ensureRehearsalRecords } from './rehearsal-fixture';
 
@@ -52,11 +52,13 @@ test.beforeAll(async ({ browser }) => {
 test('F6: Layla rehearses QPP: the signs Almodeer finds, four ways the closest first with one dropped, and every answer', async ({ browser }) => {
   test.setTimeout(240_000);
   const page = await open(browser, 'layla', '/plan');
-  await page.getByRole('main').getByRole('link', { name: /^Rehearsal room/ }).click();
+  // It is opened from Risks, by the question it answers.
+  await pageIn(plansPages(page), 'Risks').click();
+  await page.getByRole('main').getByRole('link', { name: 'How could it fail?', exact: true }).click();
   // Nothing is rehearsed yet: the page says so, what a rehearsal asks and what it reads, and holds the one next step.
   await expect(large(page, 'Not rehearsed yet')).toBeVisible();
-  // The room is the current place, among Plan's pages in the sidebar.
-  await expect(mainNav(page).getByRole('link', { name: 'Rehearsal room', exact: true })).toHaveAttribute('aria-current', 'page');
+  // Risks, which it stands in, is the current place among Plan's pages in the sidebar.
+  await expect(mainNav(page).getByRole('link', { name: 'Risks', exact: true })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByText('A rehearsal asks how the project could still fail, and what we would change now.')).toBeVisible();
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Rehearse the project', exact: true }).click();
@@ -114,7 +116,7 @@ test('F6: Layla rehearses QPP: the signs Almodeer finds, four ways the closest f
   // Make it a risk: a draft risk, its title from the way.
   await openWay(page, 'Design acceptance slips');
   await design.getByRole('button', { name: /^Make it a risk/ }).click();
-  await expect(design.getByText('Now a draft risk, in Risks and issues', { exact: true })).toBeVisible();
+  await expect(design.getByText('Now a draft risk, in Risks', { exact: true })).toBeVisible();
   await expect(page.getByText('3 to answer', { exact: true })).toBeVisible();
   // We have this covered, with a reason that is kept: nothing is kept without it.
   const testing = await openWay(page, 'Testing starts on the wrong one');
@@ -189,7 +191,7 @@ test('F6: Rehearse again keeps the earlier rehearsal, read-only, with its answer
   await expect(page.getByText('Rehearsal room. Held by Layla Haddad. It stays as it was that day, with how each was answered.', { exact: true })).toBeVisible();
   // Each stands with its answer, and none can be answered or changed.
   for (const [title, answer] of [
-    ['Design acceptance slips', 'Now a draft risk, in Risks and issues'],
+    ['Design acceptance slips', 'Now a draft risk, in Risks'],
     ['Hosting approval takes weeks', 'Opened in What if…'],
     ['Testing starts on the wrong one', 'R1 already asks the client which date governs.'],
     ['Public holidays', 'No public holiday falls before go-live this year.'],
@@ -243,7 +245,7 @@ test('F6: a new project in Starting up lists the rehearsal in its readiness and 
   await expect(page.getByText(/This project has no contract and no Schedule yet/)).toBeVisible();
   await expect(page.getByRole('link', { name: 'Add the contract', exact: true })).toHaveAttribute('href', '/plan/contract');
   const reads = page.getByRole('list', { name: 'What it reads' }).getByRole('listitem');
-  await expect(reads).toHaveText([/^The contract\s*None yet$/, /^The Schedule\s*None yet$/, /^Risks and issues\s*Nothing recorded yet$/]);
+  await expect(reads).toHaveText([/^The contract\s*None yet$/, /^The Schedule\s*None yet$/, /^Risks\s*Nothing recorded yet$/]);
   // A page this short stands on one ground, from its head to the foot of the window, and nothing is cut across it (docs/design-system.md 15.7).
   const groundAt = (y: number) =>
     page.evaluate((at) => {
@@ -269,6 +271,11 @@ test('F6: nobody but the managers is offered the room, and a direct call is refu
   for (const who of ['yousef', 'omar'] as const) {
     const page = await open(browser, who, '/plan');
     await expect(page.getByRole('link', { name: /^Rehearsal room/ })).toHaveCount(0);
+    // Nor does Risks, whatever it holds for them, lead to it.
+    await page.goto('/plan/risks');
+    await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+    await expect(page.getByRole('main').getByTestId('loading')).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'How could it fail?' })).toHaveCount(0);
     await page.goto('/plan/rehearsal');
     // The room says only that it isn't shared, with the way back to Plan, and nothing of what it holds.
     const main = page.getByRole('main');

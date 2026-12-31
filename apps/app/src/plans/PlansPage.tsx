@@ -87,11 +87,19 @@ const written = (data: Plans) => data.plans.length - data.missing.length;
 
 function headlineOf(data: Plans, at: { locale: 'en' | 'ar'; today: string }): Headline {
   const says = headlines.plans;
-  const n = data.plans.length;
-  if (!data.canManage) return data.approved ? says.open(at, { n }) : says.none(at);
-  if (!written(data)) return data.facts ? says.unwritten(at, { n }) : says.wait(at);
-  if (data.approved < n) return says.unapproved(at, { n: n - data.approved });
-  return data.newer ? says.newer(at, { n: data.newer }) : says.approved(at);
+  const { stand } = data;
+  switch (stand.is) {
+    case 'readable':
+      return says.open(at, stand);
+    case 'unwritten':
+    case 'unapproved':
+    case 'newer':
+      return says[stand.is](at, stand);
+    case 'waits':
+      return says.wait(at);
+    default:
+      return says[stand.is](at);
+  }
 }
 
 /** Whose turn it is and why, in a sentence. */

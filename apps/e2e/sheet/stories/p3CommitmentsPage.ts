@@ -35,6 +35,13 @@ export interface Of extends Omit<PlanAs, 'reader'> {
 
 const TO = '2027-03-10T10:00:00Z';
 const lands = (taskId: string, personId: string, expectedOn: string, confidence: Confidence = 'will_miss'): CheckinInput => ({ id: `lands-${taskId}`, taskId, personId, confidence, percent: null, note: null, noteSource: null, checkedOn: TODAY, createdAt: TO, recordedBy: null, expectedOn });
+/** What no word has come on, for the managers: their page has a view of it. */
+const SILENT: AppRouterOutputs['notHeard']['list'] = {
+  today: TODAY,
+  clientId: 'qamar',
+  lines: ['Build secure messaging', 'Build appointment booking'].map((name, i) => ({ key: `commitment:${i}`, kind: 'commitment', recordId: `${i}`, taskId: `${i}`, name, neededOn: '2027-03-21', lastWordOn: null, parentKey: null, party: null, due: '2027-03-21', sentOn: null, clause: null, silenceAccepts: false, documentKind: null, sequence: null, asked: null, messageId: null, ask: 'owner' })),
+  next: [],
+};
 type Asked = AppRouterOutputs['notHeard']['askedForDate'];
 
 /** The server as far as the page asks it: what is said or asked on the page is in the next answer. */
@@ -45,6 +52,7 @@ function keeps({ reader = 'layla', plan, asked = [], given = [], checkins = CHEC
   let asks: Asked = asked.map((taskId) => ({ taskId, askedOn: TODAY, answerId: `ask-${taskId}` }));
   return {
     ...base,
+    'notHeard.list': SILENT,
     'plan.get': { ...(base['plan.get'] as PlanSnapshot), myPersonId: reader, tasks, links: links.map((l) => ({ id: `${l.from}-${l.to}`, predecessorId: l.from, successorId: l.to, type: l.ends, lag: 0, lagUnit: 'day', version: 1 })) },
     'commitments.list': () => {
       const list = commitmentsFrom(tasks, links, reader, said, given.flatMap((g) => (g.told ? [g.row] : [])));

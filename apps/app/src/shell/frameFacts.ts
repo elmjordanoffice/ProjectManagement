@@ -8,7 +8,7 @@ import type { GoLiveProps } from '../drawings/slip/contract';
 import type { Around, FrameFacts } from '../kit/frame/contract';
 import { inKnowledge, KNOWLEDGE_HOME } from '../knowledge/place';
 import { orgPageOf } from '../organisation/pages';
-import { inOrganisation, isLanding, PAGE_HREF, PORTFOLIO, rowlessPlace, sectionFor, spaceHomeOf, spaceOf } from './navOrder';
+import { heldIn, inOrganisation, isLanding, PAGE_HREF, PORTFOLIO, sectionFor, spaceHomeOf, spaceOf } from './navOrder';
 
 type Here = FrameFacts['here'];
 
@@ -21,8 +21,6 @@ function placeOf(pathname: string): Here {
     const page = orgPageOf(pathname);
     return page ? { space: 'organisation', page } : { space: 'organisation' };
   }
-  const rowless = rowlessPlace(pathname);
-  if (rowless) return within({ space: rowless.space, page: rowless.name }, pathname !== rowless.href);
   const home = spaceHomeOf(pathname);
   if (home) return { space: home };
   const section = sectionFor(pathname);
@@ -33,12 +31,18 @@ function placeOf(pathname: string): Here {
 
 const within = (here: Here, inside: boolean): Here => (inside ? { ...here, inside } : here);
 
-/** Where a person is in the frame. What has no row of its own is inside its space, so that something always says where they are. */
-export function hereOf(pathname: string, spaces: readonly { id: string; groups: readonly (readonly { id: string }[])[] }[]): Here {
+/**
+ * Where a person is in the frame. A page without a line of its own is at the line of the page it stands in: a view of it is that
+ * page, and what its head opens is inside it. What stands nowhere is inside its space, so that something always says where they are.
+ */
+export function hereOf(pathname: string, spaces: readonly { id: string; pages: readonly { id: string }[] }[]): Here {
   const here = placeOf(pathname);
   if (here.page === undefined) return here;
-  const rows = spaces.find((s) => s.id === here.space)?.groups.flat() ?? [];
-  return rows.some((row) => row.id === here.page) ? here : { space: here.space, inside: true };
+  const lines = (spaces.find((s) => s.id === here.space)?.pages ?? []).map(({ id }) => id);
+  if (lines.includes(here.page)) return here;
+  const section = sectionFor(pathname);
+  const held = section && heldIn(section, lines);
+  return held ? within({ space: here.space, page: held.in }, !!here.inside || held.as === 'opens') : { space: here.space, inside: true };
 }
 
 /**

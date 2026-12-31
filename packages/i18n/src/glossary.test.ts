@@ -111,8 +111,8 @@ const RULES: Rule[] = [
     rejects: /(?<!باقي العمل )وفق الخطة/,
     allowed: (key) => key.endsWith('.slipDue'),
   },
-  // Only what a person said blocks them, from a stand-up.
-  { idea: 'stuck', use: 'متعثّر', rejects: /تعثّ?ر/, allowed: (key) => /^(?:trouble\.stuck|agile\.(?:board|standup|since)\.|rituals\.|sprints\.sprint\.(?:things\.|nothingListed$))/.test(key) },
+  // Only what a person said blocks them, from a stand-up; and the question of the rehearsal room, as its own page asks it: how could it fail?
+  { idea: 'stuck', use: 'متعثّر', rejects: /تعثّ?ر/, allowed: (key) => /^(?:nav\.known\.rehearsal$|trouble\.stuck|agile\.(?:board|standup|since)\.|rituals\.|sprints\.sprint\.(?:things\.|nothingListed$))/.test(key) },
 ];
 
 /**

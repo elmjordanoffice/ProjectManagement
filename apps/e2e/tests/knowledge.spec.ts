@@ -53,7 +53,7 @@ test.beforeAll(async ({ browser }) => {
 });
 
 test('H12: Hana writes a lesson down with a cost, tags and "This project only", and QLR’s Lessons shows who may learn from each', async ({ browser }) => {
-  const page = await open(browser, 'hana', '/plan/decisions?view=lessons', qlr);
+  const page = await open(browser, 'hana', '/run/lessons', qlr);
   await page.getByRole('main').getByRole('button', { name: 'Write a lesson', exact: true }).click();
   const sheet = page.getByRole('dialog', { name: 'Write a lesson' });
   await sheet.getByRole('textbox', { name: 'What should the next project know?' }).fill('Ask for history screens before the design is approved.');
@@ -138,8 +138,8 @@ test('H14: Layla’s Today counts the lessons offered and opens them in Knowledg
   await expect(offers).toHaveCount(offered);
   await expectAccessible(page);
 
-  // Plan names the same ones, and leads there for the answer.
-  await page.goto('/plan/decisions?view=from-others');
+  // Decisions names the same ones, and leads there for the answer.
+  await page.goto('/run/lessons?view=from-others');
   await expect(heading(page, new RegExp(`^${offered} lessons wait\\s+for an answer$`))).toBeVisible();
   const waits = main.getByRole('list', { name: 'To answer', exact: true }).getByRole('listitem');
   await expect(waits).toHaveCount(offered);
@@ -165,7 +165,7 @@ test('H14: Layla’s Today counts the lessons offered and opens them in Knowledg
   await expectAccessible(page);
   await goesWrong.fill(L1_RISK);
   await panel.getByRole('button', { name: 'Add the risk', exact: true }).click();
-  await expect(main.getByText('A draft of the risk waits in Risks and issues', { exact: true })).toBeVisible();
+  await expect(main.getByText('A draft of the risk waits in Risks', { exact: true })).toBeVisible();
   await page.goto('/knowledge');
   const l2 = offers.filter({ hasText: L2 });
   await l2.getByRole('button', { name: 'Not for this project' }).click();
@@ -179,8 +179,8 @@ test('H14: Layla’s Today counts the lessons offered and opens them in Knowledg
   await expect(lessons).toHaveCount(offered > 2 ? 1 : 0);
   if (offered > 2) await expect(lessons).toHaveText(new RegExp(`^${offered - 2}\\D`));
 
-  // Plan keeps every answer.
-  await page.goto('/plan/decisions?view=from-others');
+  // Decisions keeps every answer.
+  await page.goto('/run/lessons?view=from-others');
   await expect(heading(page, offered > 2 ? /for an answer$/ : /^1 lesson used\s+on this project$/)).toBeVisible();
   const used = main.getByRole('list', { name: 'Used on this project', exact: true }).getByRole('listitem').filter({ hasText: L1 });
   await expect(used).toContainText('Made a draft risk');
@@ -203,7 +203,7 @@ test('H14: Layla’s Today counts the lessons offered and opens them in Knowledg
 });
 
 test('H15: a slip decided drafts a lesson, confirmed with who may learn from it', async ({ browser }) => {
-  const page = await open(browser, 'layla', '/plan/decisions?view=lessons', DEMO.project);
+  const page = await open(browser, 'layla', '/run/lessons', DEMO.project);
   const slip = await openSlip(page.request);
   const got = await trpc<{ decision: { version: number } }>(page.request, 'decisions.get', { projectId: DEMO.project, id: slip }, 'query');
   await trpc(

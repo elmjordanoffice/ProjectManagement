@@ -29,6 +29,8 @@ export interface PageHeadProps {
   line?: string;
   /** The line is on its way: its room is kept, so nothing under it moves once it has come. */
   awaits?: boolean;
+  /** What stands in the line's place where that holds more than words: what was done last, and the way back. */
+  below?: ReactNode;
   /** The way back, before the title. */
   back?: ReactNode;
   /** The question field. It opens Deputy; on a phone Deputy's own button stands beside the tab bar, so it isn't there. */
@@ -196,6 +198,24 @@ export interface FrontPlaceProps {
   /** It can be taken along by a thumb. */
   lifts: boolean;
   children: ReactNode;
+}
+
+/** One page of a space, with the one thing to know about it. */
+export interface PageTile {
+  key: string;
+  name: string;
+  href: string;
+  /** What the page itself says at its head, in a few words, or what it holds. */
+  fact: string | null;
+  /** Something of it waits for the reader. */
+  needs?: boolean;
+}
+
+/** `PageTiles`: the pages of a space, first on its home on a phone. */
+export interface PageTilesProps {
+  /** What they are together, heard and not seen. */
+  label: string;
+  pages: readonly PageTile[];
 }
 
 /** `Sides`: what a tile says, and its `TileActs` or `AnswerPills`, which stand beside it in a tile that has a row to itself. */

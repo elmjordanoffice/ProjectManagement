@@ -18,29 +18,28 @@ import { PlusIcon } from '../ui/icons';
 import { initialsOf } from '../ui/initials';
 import { Framed } from './LogPage';
 import { useDecisionWords } from './parts';
-import { decisionHref, type DecisionsSpace } from './place';
+import { decisionHref } from './place';
 import { aheadOf, dayOf, groupOf, groupsOf, logHeadline, replacedOf, SHOWS, showFrom, type Shown } from './view';
 
 /** How many decisions one list holds before the ways to see part of it are offered. */
 const MANY = 8;
 
 /** The decisions in the order of their dates: what is still to decide, what to look back on, and what was decided. */
-export function Log({ log, space, views }: { log: DecisionLog; space: DecisionsSpace; views: Parameters<typeof Framed>[0]['views'] }) {
+export function Log({ log, views }: { log: DecisionLog; views: Parameters<typeof Framed>[0]['views'] }) {
   const { layout, locale } = useLook();
   const router = useRouter();
   const client = useTRPCClient();
   const { project } = useSession();
   const w = useDecisionWords(log.today);
-  const params = useLocalSearchParams<{ filter?: string; view?: string }>();
+  const params = useLocalSearchParams<{ view?: string }>();
   const [panel, setPanel] = useState<'add' | 'export' | null>(null);
   const phone = layout === 'phone';
-  // Run holds what still waits for someone; the whole log is Plan's.
-  const all = space === 'run' ? log.decisions.filter((d) => groupOf(d) !== 'decided') : log.decisions;
-  const show: Shown = showFrom(space === 'run' ? params.view : params.filter);
+  const all = log.decisions;
+  const show: Shown = showFrom(params.view);
   const groups = groupsOf(all, show);
   const at: HeadlineAt = { locale, today: log.today };
   const add = log.canManage ? phone ? <Tool icon={PlusIcon} label={w.add} onPress={() => setPanel('add')} /> : <Go onPress={() => setPanel('add')}>{w.add}</Go> : null;
-  const choose = (id: Shown) => router.setParams({ [space === 'run' ? 'view' : 'filter']: id === 'all' ? undefined : id });
+  const choose = (id: Shown) => router.setParams({ view: id === 'all' ? undefined : id });
   const kinds = SHOWS.map((id) => ({ id, words: w.show[id], count: id === 'all' ? all.length : all.filter((d) => groupOf(d) === id).length })).filter((k) => k.id === show || k.count > 0);
   const filters = all.length > 0 && (all.length > MANY || show !== 'all') ? <Filter label={w.show.label} kinds={kinds} chosen={show} onChoose={choose} small /> : null;
   const close = useShut(panel, setPanel);
@@ -48,7 +47,6 @@ export function Log({ log, space, views }: { log: DecisionLog; space: DecisionsS
   return (
     <>
       <Framed
-        space={space}
         view="log"
         views={views}
         end={all.length ? add : null}
@@ -57,12 +55,12 @@ export function Log({ log, space, views }: { log: DecisionLog; space: DecisionsS
             <Ahead log={log} decisions={all} w={w} />
             <Band>
               {filters ? <View style={{ marginBottom: 20 }}>{filters}</View> : null}
-              {groups.length ? <Groups groups={groups} log={log} space={space} w={w} /> : all.length ? <Words tone="mute">{w.noneIn[show]}</Words> : null}
+              {groups.length ? <Groups groups={groups} log={log} w={w} /> : all.length ? <Words tone="mute">{w.noneIn[show]}</Words> : null}
               {!all.length ? <Nothing words={log.canManage ? w.empty : w.noneIn.all} {...(log.canManage ? { start: { words: w.add, onPress: () => setPanel('add') } } : null)} /> : null}
               {log.decisions.length ? (
                 <View style={{ marginTop: 28 }}>
                   <Acts>
-                    <Act href="/plan/decisions/table">{w.table}</Act>
+                    <Act href="/run/decisions/table">{w.table}</Act>
                     <Act onPress={() => setPanel('export')}>{w.export}</Act>
                   </Acts>
                 </View>
@@ -73,7 +71,7 @@ export function Log({ log, space, views }: { log: DecisionLog; space: DecisionsS
       >
         <LargeThing says={logHeadline(at, all)} level={1} />
       </Framed>
-      {panel === 'add' ? <AddDecision space={space} onClose={close} /> : null}
+      {panel === 'add' ? <AddDecision onClose={close} /> : null}
       <ExportPanel open={panel === 'export'} onClose={close} title={w.export} link={({ format, language }) => client.decisions.exportLink.mutate({ projectId: project!.id, format, language })} />
     </>
   );
@@ -87,7 +85,7 @@ function Ahead({ log, decisions, w }: { log: DecisionLog; decisions: readonly De
   const calendar = plan.data ? calendarOf(plan.data.calendar.workingWeekdays, plan.data.calendar.holidays) : { isWorkday: () => true };
   return (
     <Band near>
-      <Countdown today={log.today} until={days[days.length - 1]!.on} calendar={calendar} notes={days.map(({ on, decisions: due }) => ({ on, words: [...new Set(due.map((d) => holderOf(d, log, w)))].join('\n') }))} />
+      <Countdown named today={log.today} until={days[days.length - 1]!.on} calendar={calendar} notes={days.map(({ on, decisions: due }) => ({ on, words: [...new Set(due.map((d) => holderOf(d, log, w)))].join('\n') }))} />
     </Band>
   );
 }
@@ -98,12 +96,12 @@ const holderOf = (d: DecisionItem, log: DecisionLog, w: DecisionPageWords) => (d
 type Group = ReturnType<typeof groupsOf<DecisionItem>>[number];
 
 /** What waits stands first and has the wider half; what is behind us stands beside it where there is room. */
-function Groups({ groups, log, space, w }: { groups: Group[]; log: DecisionLog; space: DecisionsSpace; w: DecisionPageWords }) {
+function Groups({ groups, log, w }: { groups: Group[]; log: DecisionLog; w: DecisionPageWords }) {
   const { wide } = usePage();
   const list = (of: Group[]) => (
     <View style={{ gap: 36 }}>
       {of.map((g) => (
-        <Decided key={g.id} group={g} log={log} space={space} w={w} />
+        <Decided key={g.id} group={g} log={log} w={w} />
       ))}
     </View>
   );
@@ -117,13 +115,13 @@ function Groups({ groups, log, space, w }: { groups: Group[]; log: DecisionLog; 
   );
 }
 
-function Decided({ group, log, space, w }: { group: Group; log: DecisionLog; space: DecisionsSpace; w: DecisionPageWords }) {
+function Decided({ group, log, w }: { group: Group; log: DecisionLog; w: DecisionPageWords }) {
   const { layout, locale } = useLook();
   const { me } = useSession();
   const phone = layout === 'phone';
   const dated = group.decisions.filter((d) => dayOf(d) !== null);
   const rest = group.decisions.filter((d) => dayOf(d) === null);
-  const row = (d: DecisionItem) => ({ name: questionOf(locale, d), whole: true, note: noteOf(d, log, w, locale), open: { href: decisionHref(space, d) as string }, caret: true });
+  const row = (d: DecisionItem) => ({ name: questionOf(locale, d), whole: true, note: noteOf(d, log, w, locale), open: { href: decisionHref(d) as string }, caret: true });
   /** Who holds it. On a phone the line under the question says who, and the question has their room. */
   const holder = (d: DecisionItem) => {
     if (d.status !== 'open' || phone) return null;

@@ -2925,7 +2925,7 @@ const checks: Check[] = [
       if ((await made()) !== 'Hosting approval may take weeks longer than clause 4.1 gives') return `it was made a risk called "${await made()}"`;
       await page.waitForFunction(() => document.activeElement !== document.body, null, { timeout: 3000 });
       const says = asWritten(await main.innerText());
-      return says.includes(pick(lang, 'A draft of the risk waits in Risks and issues', 'مسودة الخطر في المخاطر والمشكلات')) ? null : 'the page doesn’t say what became of it';
+      return says.includes(pick(lang, 'A draft of the risk waits in Risks', 'مسودة الخطر في «المخاطر»')) ? null : 'the page doesn’t say what became of it';
     },
   },
   {

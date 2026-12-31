@@ -1,5 +1,5 @@
 /**
- * What Decisions and lessons says of a project's own lessons, and of those offered to it from other projects
+ * What the lessons beside Decisions say of a project's own lessons, and of those offered to it from other projects
  * (docs/ui/house-style.md 5 and 6.4; docs/knowledge-and-archive.md sections 13 and 14). A lesson stays as it was written;
  * what the app already calls its parts is in `messages`. In Arabic a lesson is masculine.
  */

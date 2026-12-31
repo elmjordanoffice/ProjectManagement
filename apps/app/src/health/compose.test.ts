@@ -125,7 +125,7 @@ describe('what is wrong in an area', () => {
   it('asks nothing of an archived project, and a closing one for no date to set', () => {
     const risks = { assumptions: null, risks: RECORDS.risks!.map((one) => ({ ...one, hasResponse: true })) };
     const closing = seenOf(risks, { running: false });
-    expect(askOf(at(closing), area(closing, 'risk'), closing)).toEqual({ words: 'Open Risks and issues', opens: { href: '/plan/risks' } });
+    expect(askOf(at(closing), area(closing, 'risk'), closing)).toEqual({ words: 'Open Risks', opens: { href: '/plan/risks' } });
     const running = seenOf(risks);
     expect(askOf(at(running), area(running, 'risk'), running)?.words).toBe('Complete the first one');
     const archived = seenOf(risks, { running: false, archived: true });

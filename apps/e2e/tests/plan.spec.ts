@@ -1041,7 +1041,7 @@ test('a client representative is not shown the plan, and is pointed to Today', a
   await expectPage(page, 'Today');
   // Their Plan lists the Team and the documents shared with them, never the Schedule.
   await openSpace(page, 'Plan');
-  await expect(mainNav(page).getByRole('link', { name: 'Team and roles', exact: true })).toBeVisible();
+  await expect(mainNav(page).getByRole('link', { name: 'People', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Schedule' })).toHaveCount(0);
   await page.goto('/plan/schedule');
   await expect(page.getByRole('heading', { name: 'This isn’t here, or it isn’t shared with you.' })).toBeVisible();

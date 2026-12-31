@@ -23,11 +23,12 @@ import { ArrowUUpLeftIcon, ArrowUUpRightIcon, PlusIcon } from '../ui/icons';
 import { isWeb } from '../ui/web';
 import { HeldBar, MoveBar, MovedBar, PhoneAnswer, PickBar, PlanningBar, SaidBar } from './Bars';
 import { EmptySchedule } from './EmptySchedule';
-import { filtersOf, LayersMenu, MoreMenu, ZoomMenu } from './Menus';
+import { filtersOf, LayersMenu, MoreMenu, WHAT_IF, ZoomMenu } from './Menus';
 import { MovesPanel } from './MovesPanel';
 import { NewDaysPanel, Stays } from './NewDaysBar';
 import { AssignPanel, KeysPanel, RemovePanel, ShiftPanel } from './Panels';
 import { useSession } from '../state/session';
+import { useManages } from '../status/data';
 import { NameBack, NewName } from './NewName';
 import { ByDate, ByPhase } from './Phone';
 import { Slide } from './Slide';
@@ -38,8 +39,6 @@ import { Table, type TableHandle } from './Table';
 import { Timeline, type TimelineHandle } from './Timeline';
 import { sentenceOf, useSchedule, type SchedulePage } from './useSchedule';
 import { useScheduleKeys } from './useScheduleKeys';
-
-const WHAT_IF = '/plan/what-if';
 
 /** The Schedule: every task on its days, as planned or from today, and everything that is done to them. */
 export function ScheduleScreen() {
@@ -67,7 +66,8 @@ export function ScheduleScreen() {
 function Desk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: string[] }) {
   const page = useSchedule(snapshot);
   const { w, phone, reading, chosen, canEdit, rows, drawn, naming } = page;
-  const { layout } = useLook();
+  const { layout, m } = useLook();
+  const manages = useManages();
   const desktop = layout === 'desktop';
   const [said, hush] = useHeard(!page.taskOpen);
   const slow = useSlow();
@@ -162,6 +162,13 @@ function Desk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: string[]
       views={empty || phone ? undefined : <Filter label={w.views} kinds={[{ id: 'timeline', words: w.timeline }, { id: 'table', words: w.table }]} chosen={page.view} onChoose={page.setView} />}
       end={
         <>
+          {desktop && manages ? (
+            <View style={{ marginEnd: 10 }}>
+              <Act small href={WHAT_IF}>
+                {m.whatIf.title}
+              </Act>
+            </View>
+          ) : null}
           {desktop && canEdit ? <UndoTools page={page} /> : null}
           {empty && !canEdit ? null : (
             <View>
