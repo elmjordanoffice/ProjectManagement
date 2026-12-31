@@ -80,8 +80,6 @@ export interface RunViewProps {
 const COMMITMENTS = '/run/commitments';
 /** The most rows a tile holds before the rest go behind it. */
 const MOST = 3;
-/** The pages that two rows of tiles hold on a phone. */
-const TWO_ROWS = 4;
 
 /**
  * Run's home as a page of tiles: the late work and the one action that would move it, what else waits for the reader, and
@@ -100,20 +98,17 @@ export function RunView(props: RunViewProps) {
         : headlines.run[lead.kind](at);
   const waits = (page: RunPage) => page.holds?.is === 'heard' || (page.holds?.is === 'decisions' && page.holds.asks);
   const needs = pages.filter(waits);
-  // On a phone the space's pages stand first, so one that has nothing more to show isn't there twice.
+  // On a phone each of the space's pages has a tile right after the lead, so one that has nothing more to show isn't there twice.
   const rest = pages.filter((page) => !waits(page) && !(phone && !holdsMore(page)));
   const next = nextDates(pieces);
   const first = lead.kind === 'late' || lead.kind === 'unheard' || lead.kind === 'none' || needs.length > 0;
   const spacePages = phone ? <PageTiles label={m.nav.spaces.run} pages={lines.map(({ key, name, href, fact }) => ({ key, name, href, fact: fact?.words ?? null, needs: fact?.needs }))} /> : null;
-  // Two rows of pages leave the action whole over a phone's tab bar. With a third, which work in sprints or a flow adds, they stand under it.
-  const under = lines.length > TWO_ROWS ? spacePages : null;
   const tileOf = (page: RunPage) => <PageTile key={page.key} {...props} page={page} />;
   return (
     <>
       <TilePage head={<PageHead title={says.lines.join(' ')} {...(phone ? {} : { line: updated })} />}>
-        {under ? null : spacePages}
-        {lead.kind === 'late' ? <Late {...props} under={under} /> : lead.kind === 'unheard' ? <Unheard {...props} /> : lead.kind === 'none' ? <NoneYet {...props} /> : null}
-        {lead.kind === 'late' ? null : under}
+        {lead.kind === 'late' ? <Late {...props} under={spacePages} /> : lead.kind === 'unheard' ? <Unheard {...props} /> : lead.kind === 'none' ? <NoneYet {...props} /> : null}
+        {lead.kind === 'late' ? null : spacePages}
         {needs.map(tileOf)}
         {first && (pieces.all.length > 0 || rest.length > 0) ? <GroupHeading>{w.itStands}</GroupHeading> : null}
         {lead.kind === 'kept' ? <Kept {...props} of={lead.pieces} /> : null}
