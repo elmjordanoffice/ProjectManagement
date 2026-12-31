@@ -1,5 +1,5 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
-import { View, type ViewStyle } from 'react-native';
+import { View, type StyleProp, type ViewStyle } from 'react-native';
 import { bandBetween, corner, leadLight, tileColumns, tileLift, tileWidth, WIDE, type TileColumns, type TileSize } from '@almodeer/tokens';
 import { Face } from '../../drawings/marks';
 import { Icon } from '../../ui/Icon';
@@ -75,6 +75,33 @@ export function TileStack({ size, children }: { size: TileSize; children: ReactN
         {children}
       </View>
     </GridContext.Provider>
+  );
+}
+
+/**
+ * The one large tile that a tool stands on, `width` across inside. A page whose tool owns the window has nothing else on its
+ * ground but the line at its head. A phone's is a sheet from edge to edge, so the tool keeps the whole of its width.
+ */
+export function ToolTile({ width, pad, style, children }: { width: number; pad: number; style?: StyleProp<ViewStyle>; children: ReactNode }) {
+  return (
+    <OnTile tone="plain">
+      <Holds width={width} pad={pad} style={style}>
+        {children}
+      </Holds>
+    </OnTile>
+  );
+}
+
+function Holds({ width, pad, style, children }: { width: number; pad: number; style?: StyleProp<ViewStyle>; children: ReactNode }) {
+  const { appearance, scale } = useLook();
+  const { line } = useTiled();
+  const room = useMemo(() => ({ width, columns: tileColumns(width, scale), pad }), [width, scale, pad]);
+  return (
+    <RoomContext.Provider value={room}>
+      <Ground of="paper" style={[{ paddingHorizontal: pad }, corner, line ? edge(line) : { boxShadow: tileLift[appearance].tile }, style]}>
+        {children}
+      </Ground>
+    </RoomContext.Provider>
   );
 }
 

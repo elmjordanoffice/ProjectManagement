@@ -2,6 +2,7 @@ import { useContext, useLayoutEffect, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { pageLight } from '@almodeer/tokens';
 import { ToFrameContext } from './frame/room';
+import { PageItself } from './Ground';
 import { useLook } from './look';
 import { OnTile, TileLetters, useTiled } from './tiles/look';
 
@@ -28,7 +29,7 @@ function Lit({ children }: { children: ReactNode }) {
   return (
     <View style={{ flex: 1, backgroundColor: under, direction: dir }}>
       {light ? <View aria-hidden pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, start: 0, end: 0, backgroundImage: light }} /> : null}
-      {children}
+      <PageItself>{children}</PageItself>
     </View>
   );
 }
