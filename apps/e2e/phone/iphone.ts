@@ -8,7 +8,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSyn
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { APP, bare, wait, type Phone, type Spot } from './phone';
+import { APP, bare, PAGES, wait, type Phone, type Spot } from './phone';
 
 const simctl = (...args: string[]): string => execFileSync('xcrun', ['simctl', ...args], { maxBuffer: 64_000_000, timeout: 180_000, stdio: ['ignore', 'pipe', 'pipe'] }).toString();
 const quietly = (...args: string[]): void => {
@@ -21,21 +21,25 @@ const quietly = (...args: string[]): void => {
 /** The simulated phone that runs now. */
 const running = (): string | undefined => (Object.values((JSON.parse(simctl('list', 'devices', 'booted', '-j')) as { devices: Record<string, { udid: string }[]> }).devices).flat())[0]?.udid;
 
-const folder = mkdtempSync(path.join(tmpdir(), 'hand-'));
+const own = mkdtempSync(path.join(tmpdir(), 'hand-'));
 let hand: ChildProcess | null = null;
+/** The folder of the hand that works now, and how many wishes lie there. */
+let folder = own;
 let wishes = 0;
 
 /** The runner says a lot, and only what it said last is of use, where it ends by itself. */
 const HAND_LOG = 'hand.log';
 
 function start(): void {
+  folder = mkdtempSync(path.join(own, 'wishes-'));
+  wishes = 0;
   const project = path.join(path.dirname(fileURLToPath(import.meta.url)), 'hand/Hand.xcodeproj');
   const log = openSync(HAND_LOG, 'w');
-  hand = spawn('xcodebuild', ['test', '-project', project, '-scheme', 'Hand', '-destination', `id=${running()}`, '-derivedDataPath', path.join(folder, 'built')], { env: { ...process.env, TEST_RUNNER_HAND: folder }, stdio: ['ignore', log, log] });
+  hand = spawn('xcodebuild', ['test', '-project', project, '-scheme', 'Hand', '-destination', `id=${running()}`, '-derivedDataPath', path.join(own, 'built')], { env: { ...process.env, TEST_RUNNER_HAND: folder }, stdio: ['ignore', log, log] });
 }
 
 interface Wish {
-  does: 'look' | 'tap' | 'draw' | 'type' | 'front' | 'end';
+  does: 'look' | 'tap' | 'draw' | 'type' | 'open' | 'front' | 'end';
   x?: number;
   y?: number;
   to?: number;
@@ -56,7 +60,11 @@ async function ask<T>(wish: Wish, within = 120_000): Promise<T> {
   // The first wish waits until the hand itself is built.
   const until = Date.now() + (number === 1 ? 900_000 : within);
   while (!existsSync(answered)) {
-    if (hand!.exitCode !== null || Date.now() > until) throw new Error(`The hand doesn't answer. The last it said:\n${readFileSync(HAND_LOG, 'utf8').split('\n').slice(-60).join('\n')}`);
+    if (hand!.exitCode !== null || Date.now() > until) {
+      // The next wish gets another one.
+      if (hand!.exitCode !== null) hand = null;
+      throw new Error(`The hand doesn't answer. The last it said:\n${readFileSync(HAND_LOG, 'utf8').split('\n').slice(-60).join('\n')}`);
+    }
     await wait(30);
   }
   const { gives, wrong } = JSON.parse(readFileSync(answered, 'utf8')) as { gives: T; wrong: string[] };
@@ -101,10 +109,12 @@ export const iphone: Phone = {
     simctl('install', 'booted', file);
     since = new Date();
   },
-  openApp: () => {
+  openApp: async (address) => {
     quietly('terminate', 'booted', APP);
     const from = Date.now();
-    simctl('launch', 'booted', APP);
+    // The simulator's own tool would only ask the person whether the app may be opened.
+    if (address) await ask<void>({ does: 'open', words: PAGES + address });
+    else simctl('launch', 'booted', APP);
     return `The system had started the app after ${Date.now() - from} ms.`;
   },
   there: () => {
@@ -116,7 +126,7 @@ export const iphone: Phone = {
   },
   onScreen,
   picture: () => {
-    const file = path.join(folder, 'picture.png');
+    const file = path.join(own, 'picture.png');
     simctl('io', 'booted', 'screenshot', '--type=png', file);
     return readFileSync(file);
   },

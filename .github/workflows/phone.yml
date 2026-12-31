@@ -163,7 +163,7 @@ jobs:
       - name: Walk
         run: |
           (while sleep 5; do echo "$(date +%T) $(awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo) MB free"; done > memory.log 2>&1) &
-          for graphics in swiftshader lavapipe; do
+          for graphics in lavapipe swiftshader; do
             bash apps/e2e/phone/emulator.sh "$graphics" ${{ matrix.look.phone }}
             code=0
             pnpm exec tsx apps/e2e/phone/walk.ts app/almodeer.apk --lang ${{ matrix.look.lang }} --look ${{ matrix.look.look }} --to pictures || code=$?

@@ -8,6 +8,8 @@
  * emulator, http://localhost:8788 for the simulator; .github/workflows/phone.yml). It signs in by the list for development, which
  * only a server that was started for it has. What happens is said in words: each step, how long it took, and all that a screen
  * reader finds. The pictures are for the eye.
+ *
+ * A step that fails ends nothing: the next one begins at the address of its own page, so that one walk shows all that is wrong.
  */
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -56,11 +58,27 @@ async function serve(): Promise<() => void> {
 }
 
 let pictures = 0;
-/** One step, told as it is taken: what it is, how long it took, and what is on the screen then. `letters`: its picture is also looked at larger, for the letters. */
-async function step(name: string, does: () => Promise<unknown>, { letters = false } = {}): Promise<void> {
+const fails: string[] = [];
+/** The step before this one failed, so the phone may stand anywhere: this one began at its own page. */
+let lost = false;
+interface How {
+  /** The page it begins on, where the steps before it don't lead there. */
+  at?: string | (() => Promise<string>);
+  /** Its picture is also looked at larger, for the letters. */
+  letters?: boolean;
+}
+/** One step, told as it is taken: what it is, how long it took, and what is on the screen then. */
+async function step(name: string, does: () => Promise<unknown>, { at, letters = false }: How = {}): Promise<void> {
   const from = Date.now();
   let failed: unknown = null;
-  await does().catch((error: unknown) => (failed = error));
+  const begin = async () => {
+    if (!lost || !at) return;
+    const address = typeof at === 'string' ? at : await at();
+    console.log(`\nThe next step begins at ${address}. ${await phone.openApp(address)}`);
+  };
+  await begin()
+    .then(does)
+    .catch((error: unknown) => (failed = error));
   const took = ((Date.now() - from) / 1000).toFixed(1);
   if (failed && !phone.there()) throw new Error(`The phone is gone, at “${name}” after ${took} s.`);
   // What was coming has come.
@@ -72,8 +90,13 @@ async function step(name: string, does: () => Promise<unknown>, { letters = fals
     writeFileSync(path.join(values.to, folder, named), shot);
   }
   console.log(`\n${failed ? 'FAILED' : 'ok'}  ${name}  ${took} s  (${named})`);
+  lost = failed !== null;
+  if (failed) {
+    const why = failed instanceof Error ? failed.message : String(failed);
+    fails.push(`${name}: ${why.split('\n')[0]}`);
+    console.log(`      ${why}`);
+  }
   for (const { says, holds, kind } of await phone.onScreen().catch(() => [])) console.log(`      ${kind.padEnd(12)} ${says}${holds && holds !== says ? `: ${holds}` : ''}`);
-  if (failed) throw failed;
 }
 
 /** Asks our server as somebody else, from another computer. */
@@ -99,6 +122,16 @@ const m = messages(lang);
 const headline = headlines.signIn.always({ locale: lang }).lines[0]!;
 const task = taskPanelWords(lang, SERVER_ENV.ALMODEER_TODAY!);
 
+/** Where the tasks are, and the same with the task open. */
+const SCHEDULE = '/plan/schedule';
+const atTask = async () => `${SCHEDULE}?task=${(await theTask()).id}`;
+/** The task as it is now, and the one who asks for it. */
+async function theTask() {
+  const hana = await other(OTHER);
+  const { tasks } = await hana<{ tasks: { id: string; version: number; name: string }[] }>('plan.get', { projectId: DEMO.project });
+  return { hana, ...tasks.find(({ name }) => name.startsWith(TASK))! };
+}
+
 /** From Today to the task, as a person goes. */
 async function toTask(): Promise<void> {
   await press(m.nav.spaces.plan, { whole: true });
@@ -109,12 +142,11 @@ async function toTask(): Promise<void> {
 }
 
 const stop = await serve();
-let well = false;
 try {
   phone.install(file, { dark });
 
   await step('sign in', async () => {
-    console.log(phone.openApp());
+    console.log(await phone.openApp());
     // The app begins in the phone's own language, and the way to the other one stands on the first screen, with nothing moved.
     await find(lang === 'ar' ? 'English' : 'العربية', { within: 60_000 });
     await find(headline);
@@ -126,26 +158,26 @@ try {
     await find(headline);
     await find(HERE, { further: true });
     await find(w.another, { further: true });
-  }, { letters: true });
+  }, { at: '/sign-in', letters: true });
 
   await step('which server', async () => {
     await press(w.another);
     await find(w.address);
-  }, { letters: true });
+  }, { at: '/sign-in', letters: true });
 
   await step('today', async () => {
-    await press(w.stayAt(HERE).replace(/[\u2066-\u2069]/g, ''));
+    if (!lost) await press(w.stayAt(HERE).replace(/[\u2066-\u2069]/g, ''));
     const people = ((await (await fetch(`http://localhost:${PORT}/api/config`)).json()) as { devUsers: { email: string; name: string }[] }).devUsers;
     await press(people.find(({ email }) => email === WHO)!.name);
     await find(m.nav.overview, { within: 60_000 });
     // The words of the page itself, and not the shapes that hold their place.
     await wait(4_000);
-  }, { letters: true });
+  }, { at: '/sign-in', letters: true });
 
   await step('a task', async () => {
     await toTask();
     await wait(1_500);
-  }, { letters: true });
+  }, { at: '/today', letters: true });
 
   await step('the way back', async () => {
     if (phone.back) phone.back();
@@ -155,25 +187,23 @@ try {
     await find(TASK);
     const front = await phone.inFront();
     if (front !== APP) throw new Error(`${front} is in front`);
-  });
+  }, { at: atTask });
 
   await step('a change somebody else makes', async () => {
-    const hana = await other(OTHER);
-    const { tasks } = await hana<{ tasks: { id: string; version: number; name: string }[] }>('plan.get', { projectId: DEMO.project });
-    const { id, version, name } = tasks.find(({ name }) => name === TASK)!;
+    const { hana, id, version, name } = await theTask();
     await hana('plan.updateTask', { taskId: id, version, name: `${name}, second round` }, true);
     // Nothing is pressed or moved here.
     await find(`${TASK}, second round`, { within: 15_000 });
-  });
+  }, { at: SCHEDULE });
 
   await step('a draft', async () => {
     await press(TASK);
     await write(task.said.write, DRAFT);
     await wait(2_000);
-  }, { letters: true });
+  }, { at: SCHEDULE, letters: true });
 
   await step('the app is stopped and opened again', async () => {
-    console.log(phone.openApp());
+    console.log(await phone.openApp());
     await find(m.nav.overview, { within: 60_000 });
   });
 
@@ -181,7 +211,7 @@ try {
     await toTask();
     const { holds } = await find(task.said.write);
     if (!holds.includes(DRAFT)) throw new Error(`the field holds “${holds}”`);
-  });
+  }, { at: '/today' });
 
   await step('a file is chosen', async () => {
     phone.download(path.join(root, 'apps/app/assets/brand/logo.png'), FILE);
@@ -193,42 +223,46 @@ try {
     await press(FILE);
     await find(task.said.write);
     await find(FILE);
-  });
+  }, { at: atTask });
 
   await step('the comment is sent with it', async () => {
     await press(task.said.send);
     await find(DRAFT, { further: true });
     await find(FILE, { further: true });
-  }, { letters: true });
+  }, { at: atTask, letters: true });
 
   await step('the file is opened', async () => {
     await press(interpolate(m.task.activity.download, { name: FILE, size: '' }).trim());
     await wait(4_000);
     console.log(`In front now: ${await phone.inFront()}`);
-  });
+  }, { at: atTask });
 
   await step('signed out', async () => {
-    // Whatever shows the file goes first.
-    if (phone.done) await press(phone.done(lang), { whole: true });
-    else if ((await phone.inFront()) !== APP) phone.back!();
-    if (phone.back) phone.back();
-    else await press(partsWords(lang).close, { whole: true });
+    if (!lost) {
+      // Whatever shows the file goes first, then the task.
+      if (phone.done) await press(phone.done(lang), { whole: true });
+      else if ((await phone.inFront()) !== APP) phone.back!();
+      if (phone.back) phone.back();
+      else await press(partsWords(lang).close, { whole: true });
+    }
     // The button at the head of the page, and not a task of hers.
     await press(lang === 'ar' ? 'LH، Layla Haddad' : 'LH, Layla Haddad');
     await press(m.account.signOut);
     await find(w.another, { further: true });
-  });
+  }, { at: '/today' });
 
   await step('and opened again', async () => {
-    phone.openApp();
+    await phone.openApp();
     await find(w.another, { within: 60_000, further: true });
   });
-  well = true;
 } catch (error) {
+  // Only the phone itself, or what this walk needs from outside, ends it.
+  fails.push('the walk itself');
   console.error(`\n${error instanceof Error ? error.message : String(error)}`);
 } finally {
   if (phone.there()) console.log(`\nWhat the app itself said:\n${phone.said() || '(nothing)'}`);
   phone.end?.();
   stop();
 }
-process.exit(well ? 0 : phone.there() ? 1 : 3);
+if (fails.length) console.error(`\n${fails.length} of ${pictures} steps failed:\n${fails.map((one) => `  ${one}`).join('\n')}`);
+process.exit(!fails.length ? 0 : phone.there() ? 1 : 3);

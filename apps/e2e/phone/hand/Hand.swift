@@ -58,6 +58,8 @@ final class Hand: XCTestCase {
       at(x, y).press(forDuration: 0.05, thenDragTo: at(x, wish.to ?? y), withVelocity: .default, thenHoldForDuration: 0.1)
     case "type":
       app.typeText(wish.words ?? "")
+    case "open":
+      app.open(try XCTUnwrap(URL(string: wish.words ?? "")))
     case "front":
       return app.state == .runningForeground
     default:

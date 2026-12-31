@@ -3,6 +3,8 @@
  * has its words in the place where they are read out. The two kinds of phone are in android.ts and iphone.ts.
  */
 export const APP = 'app.almodeer';
+/** What the system knows the app's own pages by. The page's address, as in the browser, comes right after it. */
+export const PAGES = 'almodeer://';
 
 /** One thing on the screen: its words, what it is, and where. `holds`: what is written in it, where it is a field. */
 export interface Spot {
@@ -18,8 +20,8 @@ export interface Phone {
   host: string;
   /** Puts the app on it, as new, and forgets what it said before. */
   install(file: string, look: { dark: boolean }): void;
-  /** Opens the app from nothing, and says how long the system took. */
-  openApp(): string;
+  /** Opens the app from nothing, at the address of a page where there is one, and says how long the system took. */
+  openApp(address?: string): string | Promise<string>;
   /** Whether the phone itself still answers. One that isn't real can end by itself, which says nothing of the app. */
   there(): boolean;
   /** What can be read on the screen now, in the order of the page. */
@@ -57,16 +59,17 @@ const same = (one: Spot[], other: Spot[]) => one.map(({ says, y }) => says + y).
 /** What a person does with a phone. */
 export function hands(phone: Phone) {
   /** Moves the page by a part of the screen: up, to read on, or down again. */
-  const move = (down: boolean, part = 0.3) => {
-    const [low, high] = [0.62, 0.62 - part].map((y) => Math.round(phone.height() * y)) as [number, number];
+  const move = (down: boolean, part = 0.5) => {
+    const [low, high] = [0.68, 0.68 - part].map((y) => Math.round(phone.height() * y)) as [number, number];
     return down ? phone.draw(high, low) : phone.draw(low, high);
   };
 
   /**
    * Waits for words to be on the screen, and gives them. `further`: they may stand anywhere on the page, which is read on to its
-   * end meanwhile, and then back to its head. `whole`: they stand there alone, and not in a longer line.
+   * end meanwhile, and then back to its head, for which a long page needs its time. `whole`: they stand there alone, and not in a
+   * longer line.
    */
-  async function find(words: string, { within = 30_000, further = false, whole = false } = {}): Promise<Spot> {
+  async function find(words: string, { further = false, within = further ? 90_000 : 30_000, whole = false } = {}): Promise<Spot> {
     const until = Date.now() + within;
     let down = false;
     let before: Spot[] = [];
@@ -75,7 +78,8 @@ export function hands(phone: Phone) {
       const spot = all.find(({ says }) => says === words) ?? (whole ? undefined : all.find(({ says }) => says.includes(words)));
       if (spot) return spot;
       if (Date.now() > until) throw new Error(`“${words}” didn't come within ${within / 1000} seconds`);
-      if (further && i % 2 === 0) {
+      // After the first look it isn't just on its way.
+      if (further && i > 1) {
         if (before.length && same(before, all)) down = !down;
         before = all;
         await move(down);

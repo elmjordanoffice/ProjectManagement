@@ -1,6 +1,6 @@
 /** An Android phone on a line (`adb`), a real one or the emulator. */
 import { execFileSync } from 'node:child_process';
-import { APP, bare, wait, type Phone, type Spot } from './phone';
+import { APP, bare, PAGES, wait, type Phone, type Spot } from './phone';
 
 const adb = (...args: string[]): Buffer => execFileSync('adb', args, { maxBuffer: 64_000_000, timeout: 120_000, stdio: ['ignore', 'pipe', 'pipe'] });
 const shell = (command: string): string => adb('shell', command).toString();
@@ -46,9 +46,10 @@ export const android: Phone = {
     shell(`cmd uimode night ${dark ? 'yes' : 'no'}`);
     adb('logcat', '-c');
   },
-  openApp: () => {
+  openApp: (address) => {
     shell(`am force-stop ${APP}`);
-    return `The system had the app’s first picture after ${/TotalTime: (\d+)/.exec(shell(`am start -W -n ${APP}/.MainActivity`))?.[1] ?? '?'} ms.`;
+    const at = address ? `-a android.intent.action.VIEW -d '${PAGES}${address}' ` : '';
+    return `The system had the app’s first picture after ${/TotalTime: (\d+)/.exec(shell(`am start -W ${at}-n ${APP}/.MainActivity`))?.[1] ?? '?'} ms.`;
   },
   there: () => {
     try {
@@ -61,7 +62,8 @@ export const android: Phone = {
   picture: () => adb('exec-out', 'screencap', '-p'),
   height: () => (tall ||= Number(/(?:Override|Physical) size: \d+x(\d+)\s*$/.exec(shell('wm size').trim())?.[1] ?? 2400)),
   tap: (x, y) => void shell(`input tap ${x} ${y}`),
-  draw: (from, to) => void shell(`input swipe 300 ${from} 300 ${to} 300`),
+  // Slowly, so that the page doesn't run on by itself for long and pass what is looked for.
+  draw: (from, to) => void shell(`input swipe 300 ${from} 300 ${to} 800`),
   type: (words) => void shell(`input text '${words.replaceAll(' ', '%s')}'`),
   back: () => void shell('input keyevent KEYCODE_BACK'),
   inFront: () => /topResumedActivity=.*? ([\w.]+)\//.exec(shell('dumpsys activity activities'))?.[1] ?? '(none)',
