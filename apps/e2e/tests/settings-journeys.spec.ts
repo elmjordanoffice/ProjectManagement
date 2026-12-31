@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
-import { DEMO, USERS, drawn, heading, projectButton, searchField, signInAs, trpc, expectPage } from './helpers';
+import { DEMO, USERS, drawn, heading, holdReads, projectButton, searchField, signInAs, trpc, expectPage } from './helpers';
 
 /**
  * Project settings and the person's own Settings (UX-59). Project settings opens from the project's
@@ -100,6 +100,40 @@ test('the project manager opens Project settings from the project’s name, chan
     await expect(deputy.getByText('Suggest only', { exact: true })).toBeVisible();
     await expect(deputy.getByRole('radio')).toHaveCount(0);
     await noSeriousViolations(page);
+  } finally {
+    await restore(page.request, calendar);
+  }
+});
+
+test('Undo pressed twice in Project settings takes both changes back though no page has been read again since: each goes by what the server answered to the one before', async ({ page }) => {
+  await signInAs(page, USERS.layla.email, '/settings/project');
+  const calendar = await calendarOf(page.request);
+  try {
+    const name = page.getByRole('region', { name: 'Details' }).getByRole('textbox', { name: 'Name' });
+    const days = page.getByRole('region', { name: 'Working days' });
+    await name.fill('Qamar patient portal, phase one');
+    await name.press('Tab');
+    await expect(projectButton(page, 'Qamar patient portal, phase one')).toBeVisible();
+    await days.getByRole('button', { name: 'Add a holiday' }).click();
+    const holiday = days.getByRole('group', { name: 'Add a holiday' });
+    await holiday.getByRole('textbox', { name: 'First day off' }).fill('23 March 2027');
+    await holiday.getByRole('button', { name: 'Add the holiday' }).click();
+    await expect(days.getByText('The holiday is added')).toBeVisible();
+
+    const arrive = await holdReads(page);
+    await page.keyboard.press('ControlOrMeta+z');
+    // What the page says of a change goes as soon as the server has taken it back.
+    await expect(days.getByText('The holiday is added')).toBeHidden();
+    expect((await calendarOf(page.request)).holidays).toEqual(calendar.holidays);
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect.poll(async () => (await trpc<{ name: string }>(page.request, 'projects.get', { projectId: DEMO.project }, 'query')).name).toBe(SEEDED.name);
+    await expect(name).toHaveValue(SEEDED.name);
+    await expect(page.getByText('Saved', { exact: true })).toBeHidden();
+    // And nothing that was read before it brings either of them back.
+    arrive();
+    await expect(projectButton(page, 'Qamar patient portal')).toBeVisible();
+    await expect(name).toHaveValue(SEEDED.name);
+    await expect(days.getByText('The holiday is added')).toBeHidden();
   } finally {
     await restore(page.request, calendar);
   }

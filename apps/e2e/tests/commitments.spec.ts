@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { DEMO, USERS, darkTile, drawn, expectDemo, heading, signInAs, trpc, expectPage, tile, leads, openPrivate } from './helpers';
+import { DEMO, USERS, darkTile, drawn, expectDemo, heading, holdReads, signInAs, trpc, expectPage, tile, leads, openPrivate } from './helpers';
 import { closePanel, exactly, fact, mine, openTask, panelOf, typeTheDay, unfold } from './plan-pages';
 
 /**
@@ -197,9 +197,12 @@ test('two owners asked in one press are both unasked by one step back, though on
     const card = (name: string) => main.getByTestId('tile-lead').or(main.getByRole('listitem')).filter({ has: page.getByRole('button', { name, exact: true }) });
     const asked = main.getByText('Asked today', { exact: true });
     await expect(card(SDD).getByText('Asked today', { exact: true })).toBeVisible();
+    // Its words go as soon as the server has said yes, though the page has read nothing since.
+    const arrive = await holdReads(page);
     await card(UX).getByRole('button', { name: 'Undo', exact: true }).click();
     await expect(card(UX).getByRole('button', { name: `Ask Hana for a date: ${UX}`, exact: true })).toBeVisible();
     await expect(asked).toHaveCount(1);
+    arrive();
 
     // The press on Run was the last step. It is taken back from here once the page has said where it was made, and takes back what is left of it.
     await page.keyboard.press('Control+z');

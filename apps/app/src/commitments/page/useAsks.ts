@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { CommitmentPageWords } from '@almodeer/i18n';
 import { useLook, useTell } from '../../kit';
 import { kept } from '../../lib/kept';
@@ -21,10 +21,22 @@ export function useAskedForDate() {
   return useQuery(trpc.notHeard.askedForDate.queryOptions({ projectId: project?.id ?? '' }, { enabled: manages && !!project }));
 }
 
+/** Takes asks back. Those that the server let go stand on no page any more, and what is asked is read again beside that. */
+export function useAsksBack() {
+  const trpc = useTRPC();
+  const client = useTRPCClient();
+  const qc = useQueryClient();
+  return async (projectId: string, answerIds: string[]) => {
+    const { takenBack } = await client.notHeard.takeBack.mutate({ projectId, answerIds });
+    qc.setQueryData(trpc.notHeard.askedForDate.queryKey({ projectId }), (was) => was?.filter(({ answerId }) => !answerId || !takenBack.includes(answerId)));
+  };
+}
+
 /** Asking the owners of late work for a day, for the project manager and the co-manager. Null for anyone else, and on an archived project. */
 export function useAsks(w: CommitmentPageWords, pieces: Pieces): Asks | null {
   const trpc = useTRPC();
-  const client = useTRPCClient();
+  const qc = useQueryClient();
+  const back = useAsksBack();
   const tell = useTell();
   const did = useDid();
   const { m } = useLook();
@@ -36,11 +48,11 @@ export function useAsks(w: CommitmentPageWords, pieces: Pieces): Asks | null {
   const letterOf = (id: string) => wroteKey(me.user.id, projectId, id);
   const askedFor = useAskedForDate();
   // What it failed with is said beside the button that was pressed, and what was asked is read again before the press ends.
-  const says = { meta: { saysWhy: true }, onSuccess: () => askedFor.refetch() };
+  const says = { meta: { saysWhy: true }, onSuccess: () => qc.invalidateQueries(trpc.notHeard.askedForDate.pathFilter()) };
   const ask = useMutation(trpc.notHeard.askForDate.mutationOptions(says));
   const takeBack = useMutation({
     ...says,
-    mutationFn: ({ answerIds }: { taskIds: string[]; answerIds: string[] }) => client.notHeard.takeBack.mutate({ projectId, answerIds }),
+    mutationFn: ({ answerIds }: { taskIds: string[]; answerIds: string[] }) => back(projectId, answerIds),
   });
   if (!manages || project?.archivedOn) return null;
   const busy = ask.isPending || takeBack.isPending;

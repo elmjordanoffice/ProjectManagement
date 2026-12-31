@@ -13,12 +13,18 @@ export interface One {
   said: (at: string) => ReactNode;
 }
 
+interface Last {
+  at: string;
+  words: string;
+  undo?: () => void;
+}
+
 /** The changes of a project's settings that are looked at before they are made. */
 export function useOne(): One {
   const did = useDid();
   const land = useLanding();
   const [at, setAt] = useState<string | null>(null);
-  const [last, setLast] = useState<{ at: string; words: string; undo?: () => void } | null>(null);
+  const [last, setLast] = useState<Last | null>(null);
   return {
     at,
     open: (to) => {
@@ -27,12 +33,15 @@ export function useOne(): One {
     },
     leave: () => setAt(null),
     made: (where, words, again) => {
+      const it: Last = { at: where, words };
       const undone = async () => {
-        await again?.undo();
-        setLast(null);
+        await again!.undo();
+        // What was changed since says so still.
+        setLast((now) => (now === it ? null : now));
       };
+      if (again) it.undo = did(words, undone, again.redo);
       setAt(null);
-      setLast({ at: where, words, ...(again ? { undo: did(words, undone, again.redo) } : null) });
+      setLast(it);
       land(`${where} said`);
     },
     said: (where) => (last?.at === where ? <Done words={last.words} undo={last.undo} landing={`${where} said`} /> : null),
