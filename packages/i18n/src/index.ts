@@ -55,6 +55,7 @@ export * from './finishWords';
 export * from './deliveryWords';
 export * from './slipWords';
 export * from './landsWords';
+export * from './newDaysWords';
 export * from './budgetPageWords';
 export * from './chainWords';
 export * from './askDateWords';

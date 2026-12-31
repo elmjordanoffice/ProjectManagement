@@ -47,9 +47,10 @@ import { todayIn, type PlanTaskView } from '../plan/snapshot';
 import type { StatusRun } from '../status/pipeline';
 import { agileLines } from './agile';
 
-/** What a line opens: its task, the status, a risk, a decision, a report, a closure pack, another document, the budget, the Schedule or the deliveries waiting for an answer. */
+/** What a line opens: its task, the reader's own tasks, the status, a risk, a decision, a report, a closure pack, another document, the budget, the Schedule or the deliveries waiting for an answer. */
 export type SinceTarget =
   | { task: string }
+  | { mine: true }
   | { status: true }
   | { entry: string }
   | { decision: string }
@@ -324,6 +325,49 @@ async function auditLines(r: Reading, userId: string): Promise<SinceLine[]> {
     }
   }
   return out;
+}
+
+/** Under way or not, a change of these alone is a change of days. */
+const DAY_FIELDS: readonly string[] = ['dates', 'duration', 'constraint'];
+
+/**
+ * The reader's own work that has other days because someone else's was given new ones (decision E183): the day it starts now, or
+ * ends where it is under way, and the task that moved it, where one alone did. All of it is one line, however many tasks there are.
+ * Read from the plan as it is, so work whose days were put back isn't in it, nor is a day that has gone. Who moved it isn't said.
+ */
+async function movedLine(r: Reading): Promise<{ line: SinceLine | null; causes: Set<string> }> {
+  const rows = (
+    await r.tx.execute<{ task_id: string; start_was: string; finish_was: string; cause_id: string | null; at: Date }>(
+      sql`select task_id, start_was::text, finish_was::text, cause_id, at from app.my_moves(${r.projectId}, ${r.seenAt})`,
+    )
+  ).rows;
+  const moved = rows
+    .flatMap(({ task_id, start_was, finish_was, cause_id, at }) => {
+      const task = r.plan?.tasks.get(task_id);
+      if (!task || task.summary || task.status === 'done' || task.delivered) return [];
+      const begun = task.status === 'in_progress';
+      const [day, was] = begun || task.milestone ? [task.finish, finish_was] : [task.start, start_was];
+      return day === was || day < r.clock.today ? [] : [{ task, says: task.milestone ? ('is' as const) : begun ? ('ends' as const) : ('starts' as const), to: day, cause_id, at }];
+    })
+    .sort((x, y) => x.to.localeCompare(y.to) || x.task.name.localeCompare(y.task.name));
+  const causes = new Set(moved.flatMap(({ cause_id }) => cause_id ?? []));
+  const [first] = moved;
+  if (!first) return { line: null, causes };
+  const cause = moved.every(({ cause_id }) => cause_id === first.cause_id) && first.cause_id ? r.plan!.tasks.get(first.cause_id) : undefined;
+  return {
+    line: {
+      kind: 'task_moved',
+      moved: moved.map(({ task, says, to }) => ({ task: task.name, says, to })),
+      cause: cause?.name ?? null,
+      today: r.clock.today,
+      // Another day for any of it is something new to read.
+      id: lineId(`task_moved:${moved.map(({ task, to }) => `${task.id}:${to}`).join()}`),
+      at: iso(moved.reduce((last, { at }) => (at > last ? at : last), first.at)),
+      who: null,
+      opens: moved.length === 1 ? { task: first.task.id } : { mine: true },
+    },
+    causes,
+  };
 }
 
 /** Items newly overdue: the managers every commitment, a team member their own, the sponsor milestones only. */
@@ -625,6 +669,13 @@ export async function composeSince(
   if (kinds.has('checkin')) lines.push(...(await checkins(r)));
   if (kinds.has('task_changed') || kinds.has('milestone_done') || kinds.has('risk') || kinds.has('budget') || kinds.has('benefit') || kinds.has('pack_answer'))
     lines.push(...(await auditLines(r, input.userId)));
+  if (kinds.has('task_moved')) {
+    const { line, causes } = await movedLine(r);
+    // Said once: a team member who waits for the task that moved theirs isn't told of its days as well.
+    const own = reader === 'team' ? teamTasks(r).own : null;
+    const said = (l: SinceLine) => own !== null && l.kind === 'task_changed' && 'task' in l.opens && causes.has(l.opens.task) && !own.has(l.opens.task) && l.fields.every((f) => DAY_FIELDS.includes(f));
+    lines.splice(0, lines.length, ...lines.filter((l) => !said(l)), ...(line ? [line] : []));
+  }
   if (kinds.has('overdue')) lines.push(...overdue(r));
   if (kinds.has('baseline')) lines.push(...(await baselines(r)));
   if (kinds.has('status') && head.status_reader) lines.push(...(await statusLines(r)));

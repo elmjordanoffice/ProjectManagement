@@ -117,11 +117,11 @@ export async function openMore(page: Page): Promise<Locator> {
 /** On a phone, the one control over the Schedule's or the tasks' list: it says how the list is shown and which of it. */
 export const shownBy = (page: Page): Locator => page.getByRole('main').getByRole('button', { name: /^(What is shown|ما يظهر): / });
 
-/** On a phone, chooses a way to look at the list, or which of it, in the sheet of that control. */
+/** On a phone, chooses a way to look at the list, or which of it, in the sheet of that control. How many there are follows the name where they are counted. */
 export async function show(page: Page, name: string): Promise<void> {
   await shownBy(page).click();
   const sheet = page.getByRole('dialog', { name: /^(What is shown|ما يظهر)$/ });
-  await sheet.getByRole('radio', { name, exact: true }).click();
+  await sheet.getByRole('radio', { name: new RegExp(`^${exactly(name)}( [\\d٠-٩]+)?$`) }).click();
   await sheet.getByRole('button', { name: /^(Done|تم)$/ }).click();
   await expect(sheet).toHaveCount(0);
 }
