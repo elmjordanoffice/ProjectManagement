@@ -120,7 +120,14 @@ function find(page: Page): Promise<Seen[]> {
         range.selectNodeContents(node);
         word(el, range.getBoundingClientRect(), node.textContent.trim(), getComputedStyle(el).color);
       }
-      for (const field of pane.querySelectorAll<HTMLInputElement>('input, textarea')) if (field.placeholder && !field.value && shown(field)) word(field, field.getBoundingClientRect(), field.placeholder, getComputedStyle(field, '::placeholder').color);
+      for (const field of pane.querySelectorAll<HTMLInputElement>('input, textarea')) {
+        if (!field.placeholder || field.value || !shown(field)) continue;
+        // Its words stand on one line, in the middle of a field for one line and at the head of a longer one. The field's own edge is around them, not behind them.
+        const [all, { lineHeight, paddingTop }] = [field.getBoundingClientRect(), getComputedStyle(field)];
+        const line = Math.min(all.height, parseFloat(lineHeight) || all.height);
+        const top = field instanceof HTMLTextAreaElement ? all.y + parseFloat(paddingTop) : all.y + (all.height - line) / 2;
+        word(field, new DOMRect(all.x, top, all.width, line), field.placeholder, getComputedStyle(field, '::placeholder').color);
+      }
       for (const mark of pane.querySelectorAll<SVGGraphicsElement>('svg :is(path, rect, circle, ellipse, line)')) {
         const { fill, stroke, strokeWidth } = getComputedStyle(mark);
         // A line as thin as a hair parts things and says nothing.

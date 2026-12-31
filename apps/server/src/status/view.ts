@@ -8,9 +8,10 @@
  * it was updated. Guests read no status. The reasons' words are composed in the app from these parts
  * by packages/i18n, the same for every reader of the same kind.
  */
-import { countsForConfidence, currencyDigits, firstStatusAhead, projectDayOf, shownStatus, STATUS_RULE, statusRuleFor, type AgileFinishForecast, type ShownStatus, type FinishChances, type FinishForecast, type NoStatusReason, type ReleaseChances, type ProjectStatus, type StatusResult, type StatusReason, type StatusReasonView } from '@almodeer/domain';
+import { calendarFor, countsForConfidence, currencyDigits, firstStatusAhead, projectDayOf, shownStatus, STATUS_RULE, statusRuleFor, type AgileFinishForecast, type DayOff, type ShownStatus, type FinishChances, type FinishForecast, type NoStatusReason, type ReleaseChances, type ProjectStatus, type StatusResult, type StatusReason, type StatusReasonView } from '@almodeer/domain';
 
 import { sql, type Db, type Tx } from '@almodeer/db';
+import { daysOff } from '../living/daysOff';
 import { clockIn } from '../plan/clock';
 import { runAs } from '../today/shared';
 import { changedWhen, refreshStatus, type StatusRun } from './pipeline';
@@ -97,14 +98,14 @@ export interface StatusView {
   sponsorName: string | null;
 }
 
-/** A reason in the parts this reader may read. */
-export function reasonView(r: StatusReason, reader: Exclude<StatusReaderKind, 'leader'>): ReasonView {
+/** A reason in the parts this reader may read. `off`: the contract's own day behind a due date, by its task. */
+export function reasonView(r: StatusReason, reader: Exclude<StatusReaderKind, 'leader'>, off: ReadonlyMap<string, DayOff> = new Map()): ReasonView {
   const base = { since: r.since, counting: r.counting, countsFrom: r.countsFrom, held: r.held, count: r.count };
   const amounts = reader === 'manager' || reader === 'sponsor';
   switch (r.key) {
     case 'key_date_missed':
     case 'contract_date_missed':
-      return { ...base, key: r.key, items: r.items.map(({ name, due, source, other, owedToParty }) => ({ name, due, source, other, owedToParty })) };
+      return { ...base, key: r.key, items: r.items.map(({ taskId, name, due, source, other, owedToParty }) => ({ name, due, source, other, ...(off.has(taskId) ? { off: off.get(taskId)! } : {}), owedToParty })) };
     case 'duty_missed':
       return { ...base, key: r.key, items: r.items.map(({ label, due, clause }) => ({ label, due, clause })) };
     case 'payment_overdue':
@@ -246,12 +247,15 @@ export async function composeStatus(tx: Tx, projectId: string, run: StatusRun | 
   }
   const result: StatusResult = run.result;
   const f = result.forecast;
+  const missed = new Set(result.reasons.flatMap((r) => (r.key === 'key_date_missed' || r.key === 'contract_date_missed' ? r.items.map((i) => i.taskId) : [])));
+  const { schedule } = run.read.evidence;
+  const off = await daysOff(tx, projectId, schedule.tasks.filter((t) => missed.has(t.id)), calendarFor(schedule), reader === 'sponsor' && own === 'manager' ? 'sponsor' : undefined);
   const keyName = f.key && f.contract ? { name: f.key.name, due: f.contract.date, source: f.contract.source } : null;
   const under = await noteUnder(tx, row, run);
   return {
     ...base,
     snapshotId: row.snapshot_id,
-    reasons: result.reasons.map((r) => reasonView(r, reader)),
+    reasons: result.reasons.map((r) => reasonView(r, reader, off)),
     building: reader === 'manager' && noStatus !== 'building' ? result.building.map((r) => reasonView(r, reader)) : [],
     first: noStatus === 'building' && reader !== 'other' ? firstStatusAhead(result.building).map(({ on: from, status, reasons }) => ({ on: from, status, reasons: reasons.map((r) => firstReason(r, reader)) })) : [],
     owedNames: reader === 'manager' && result.reasons.concat(result.building).some((r) => r.key === 'owed_work_at_risk') ? await owedNamesOf(tx, projectId, run) : [],

@@ -9,7 +9,7 @@ import captured from '../answers/p2-plan.json';
 import project from '../answers/schedule.json';
 import weeks from '../answers/tasks.json';
 import scenarios from '../answers/whatif.json';
-import { bare, Pressed, type Name } from '../pressed';
+import { bare, form, Pressed, type Name } from '../pressed';
 import { Refused, served, type Answers } from '../served';
 import type { Stories, Story } from '../story';
 
@@ -156,7 +156,7 @@ const stories: Stories = {
   stale: page(whatIf([keptOf('overlap', { stale: true, workedOutOn: '2027-03-02' }), keptOf('holidays')]), [pick('overlap')]),
   list: page({}, [its((w) => w.asList)]),
   sums: page({}, [its((w) => w.sums)]),
-  gaps: page({}, [its((w) => w.gaps((those.manager['gaps.list'] as Out['gaps']['list']).open.length))]),
+  gaps: page({}, [its((w) => w.gaps((those.manager['gaps.list'] as Out['gaps']['list']).open.length, form === 'phone'))]),
   ideas: page(whatIf([])),
   bare: page(first),
   drafts: page({ ...those.drafts, ...proposals }, undefined, { focus: 'drafts-to-confirm' }),

@@ -933,6 +933,8 @@ test('on a phone, the tab bar holds each role’s spaces with Deputy beside it, 
   await expect(bar.getByRole('link', { name: 'Plan', exact: true })).toHaveAttribute('aria-current', 'true');
   // The page's one action stands in the page under what it is about, not floating over it, and adding a file after the files.
   const [says, reads, adds] = [heading(page, /files? to read$/), page.getByRole('button', { name: 'Have Deputy read them', exact: true }), page.getByRole('button', { name: 'Add a file', exact: true })];
+  // The page has its name while what is on it is still being read, so each is measured once it stands there.
+  for (const part of [says, reads, adds]) await expect(part).toBeVisible();
   const at = { says: await box(says), reads: await box(reads), adds: await box(adds) };
   expect(at.reads.y).toBeGreaterThanOrEqual(at.says.y + at.says.height);
   expect(at.adds.y).toBeGreaterThan(at.reads.y + at.reads.height);

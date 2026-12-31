@@ -337,8 +337,8 @@
     "id": "01a2a6d2-11ea-73a3-952c-7400dd0ced2a",
     "kind": "term",
     "title": "Go-live",
-    "body": "The day the app is released to patients, after the client accepts the delivery.",
-    "answer": "The day the app is released to patients, after the client accepts the delivery.",
+    "body": "The day the app is delivered and patients start to use it. The client accepts the delivery after that.",
+    "answer": "The day the app is delivered and patients start to use it. The client accepts the delivery after that.",
     "fields": {
      "arabic": "التشغيل",
      "english": "Go-live"

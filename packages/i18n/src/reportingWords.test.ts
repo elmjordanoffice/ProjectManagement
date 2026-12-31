@@ -263,6 +263,14 @@ describe("Today's warning on Jabal Sahr clinics booking (section 1, item 11)", (
     expect(ahead('ar', '2027-03-01', { worse })).toContain('ما لم يُنجَزْ Integration complete أو يُقبَلْ (وفي العقد موعدان له: 5 مارس أو 30 أبريل 2027).');
   });
 
+  it('says a missed date on a day off as the contract gives it, with the working day its work was due by', () => {
+    const ready = { name: 'Production environment ready', due: '2027-05-13', source: 'Annex B, B.5', other: null, off: { on: '2027-05-15', by: '2027-05-13', holiday: false }, owedToParty: false };
+    const missed = { key: 'contract_date_missed' as const, items: [ready] };
+    expect(reasonLines('en', missed, 'other', { money: SAR })).toEqual(['Production environment ready was due on 15 May 2027 (a Saturday, so by 13 May; Annex B, B.5) and is not done.']);
+    expect(plain(reasonLines('ar', missed, 'other', { money: SAR })[0]!)).toBe('كان موعد Production environment ready في 15 مايو 2027 (يوم السبت، أي بحلول 13 مايو؛ الملحق ب، B.5)، ولم يُنجَز بعد.');
+    expect(reasonLines('en', { ...missed, items: [{ ...ready, source: null }] }, 'other', { money: SAR })).toEqual(['Production environment ready was due on 15 May 2027 (a Saturday, so by 13 May) and is not done.']);
+  });
+
   it('joins several conditions with "and", and words a change for the better as a plain line', () => {
     const reasons = [
       { key: 'contract_date_missed' as const, items: [{ name: 'A', due: '2027-03-14', source: 'Clause 1', owedToParty: true }, { name: 'B', due: '2027-03-14', source: 'Clause 2', owedToParty: false }] },

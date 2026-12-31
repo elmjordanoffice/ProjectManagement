@@ -5,6 +5,7 @@ import { postLaneSaid, postLaneWords, postSaid, slipWords, type PostLaneWords, t
 import { formOf, movement } from '@almodeer/tokens';
 import { useLook } from '../../kit/look';
 import { Words } from '../../kit/Words';
+import { Measured } from '../../ui/Measured';
 import { Drawing } from '../Drawing';
 import { Shapes } from '../Shapes';
 import type { PostProps } from './contract';
@@ -55,11 +56,11 @@ export function Post({ lanes, before = lanes }: PostProps) {
     [to, words],
   );
   const write = useCallback((piece: Piece) => <LaneWords piece={piece} words={words} />, [words]);
-  const { onLayout, laid, unseen } = useLaid(lay, write, key);
+  const { onSize, laid, unseen } = useLaid(lay, write, key);
   const shares = useTravel(from, to, laid !== null);
   const shapes = laid && laid.bars.length === shares.length ? postShapes(laid, shares) : null;
   return (
-    <View onLayout={onLayout}>
+    <Measured onSize={onSize}>
       <Drawing
         said={postSaid(locale, lanes)}
         draw={() => ({
@@ -84,7 +85,7 @@ export function Post({ lanes, before = lanes }: PostProps) {
         })}
       />
       {unseen}
-    </View>
+    </Measured>
   );
 }
 

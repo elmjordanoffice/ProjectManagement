@@ -150,6 +150,12 @@ async function candidates(tx: Tx, projectId: string): Promise<Candidate[]> {
 
 const asMatch = (c: Candidate): MatchLesson => ({ id: c.id, title: c.title, tags: c.tags, clients: c.clients, confirmedOn: c.recorded_on });
 
+/** The lessons of the organisation that say they cost the project something, or saved it something. One that names no sum says neither. */
+export async function lessonsThat(tx: Tx, kind: CostOrSaving['kind']): Promise<ReadonlySet<string>> {
+  const found = await tx.execute<{ id: string }>(sql`select id from app.org_lessons(null, '{}'::jsonb) where cost_or_saving->>'kind' = ${kind}`);
+  return new Set(found.rows.map((r) => r.id));
+}
+
 /** Each lesson offered to a project, scored now, with the answer kept for those answered. */
 export async function offersOf(tx: Tx, projectId: string) {
   const [all, project, answers] = await Promise.all([
@@ -284,12 +290,11 @@ export const lessonsRouter = router({
     ctx.run(async (tx) => {
       const manages = (await tx.execute<{ m: boolean }>(sql`select app.manages_project(${input.projectId}) as m`)).rows[0]?.m ?? false;
       if (!manages || ctx.orgRole === 'guest') return { canManage: false, offers: [] };
-      const [offers, open, worked] = await Promise.all([
+      const [offers, open, saved] = await Promise.all([
         offersOf(tx, input.projectId),
         todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY).then((today) => openEntries(tx, input.projectId, today)),
-        tx.execute<{ id: string }>(sql`select id from app.org_lessons(null, '{}'::jsonb) where cost_or_saving->>'kind' = 'saving'`),
+        lessonsThat(tx, 'saving'),
       ]);
-      const saved = new Set(worked.rows.map((r) => r.id));
       return { canManage: true, offers: offers.map((o) => ({ ...o, touches: lessonTouches(o, open), saved: saved.has(o.lessonId) })) };
     }),
   ),
