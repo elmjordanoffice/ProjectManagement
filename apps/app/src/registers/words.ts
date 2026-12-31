@@ -4,7 +4,7 @@
  * Kept apart from the components so they can be tested without a renderer.
  */
 import { impactWord, likelihoodWord, type RaciLetter, type RegisterKind, type RiskPoint, type RiskRating } from '@almodeer/domain';
-import { formatDate, interpolate, sourceLabel, teamPageWords, type Locale, type Messages } from '@almodeer/i18n';
+import { clauseLabel, formatDate, sourceLabel, teamPageWords, type Locale, type Messages } from '@almodeer/i18n';
 import type { Entry, Proposal } from './data';
 
 export interface Words {
@@ -30,7 +30,7 @@ export function ratingWord(w: Words, scale: 'likelihood' | 'impact', r: RiskRati
 
 /** A row's sources as the full table names them: clause numbers, which only the managers read, then its other sources by label; never a quote. */
 export function sourcesText(w: Words, e: Pick<Entry, 'id' | 'refs'>, clauses: Record<string, string[]> | undefined): string {
-  const named = (clauses?.[e.id] ?? []).map((clause) => interpolate(w.m.outgoingDoc.clause, { clause }));
+  const named = (clauses?.[e.id] ?? []).map((clause) => clauseLabel(w.locale, clause));
   return [...named, ...e.refs.map((r) => sourceLabel(w.locale, r))].join(w.locale === 'ar' ? '، ' : ', ');
 }
 
