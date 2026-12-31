@@ -944,7 +944,7 @@ The second line of a tile is #5D5D66 on every tone, 5.0:1 or more.
 
 ### 15.4 The grid
 
-A page is as wide as its window allows, to 1120. A window wider than 1680 gives it more, point for point, to 1280: at 1360 what a row says at its two ends no longer read as one. It stands in the middle of its room there, and from 1840 on it starts where the pages start that fill their window, so that going from Plan to the Schedule moves nothing. A paper, a text and a tool that fills its window keep their own widths. Its tiles stand by the width they really get, not by the window's: twelve columns from 900, six from 560, a phone's two below. The reader's text size counts as width taken away, so at 200% a desktop's page stands as a tablet's does.
+A page is as wide as its window allows, to 1120. A window wider than 1680 gives it more, point for point, to 1280: at 1360 what a row says at its two ends no longer read as one. It stands in the middle of its room there, and from 1840 on it starts where the pages start that fill their window, so that going from Plan to the Schedule moves nothing. A paper, a text and a tool that fills its window keep their own widths. A paper starts at the edge its page's name starts at, and stands in the middle of its row, with its outline and its notes, once 200 or more would be left empty beside them. Its tiles stand by the width they really get, not by the window's: twelve columns from 900, six from 560, a phone's two below. The reader's text size counts as width taken away, so at 200% a desktop's page stands as a tablet's does.
 
 | Size | Of twelve | Of six | On a phone |
 |---|---|---|---|
