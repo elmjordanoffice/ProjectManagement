@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { StoneState } from '@almodeer/charts';
 import type { Delivered, WorkCalendar } from '@almodeer/domain';
+import type { OffDay } from '@almodeer/i18n';
 import type { Day, Due, Landing, Person, Press, Span } from '../../kit/hand';
 import type { ListPanelProps } from '../../kit/parts/contract';
 
@@ -133,10 +134,10 @@ export interface WaitRow {
 /** `Wait`: what an answer does to a promised date, if it comes in time and if it takes as long as last time. */
 export interface WaitProps {
   today: Day;
-  /** The name of the thing that lands, the day the Schedule holds for it, and the clause's own date with its source. */
+  /** The name of the thing that lands, the day the Schedule holds for it, and the contract's own day where that is a day off. */
   what: string;
   due: Day;
-  clause?: { on: Day; source: ReactNode } | null;
+  off?: OffDay | null;
   rows: readonly WaitRow[];
 }
 

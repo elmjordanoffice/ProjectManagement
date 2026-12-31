@@ -65,7 +65,7 @@ test('F6: Layla rehearses QPP: the signs Almodeer finds, four ways the closest f
   await expect(large(page, '4 ways this could still fail')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText('None answered yet', { exact: true })).toBeVisible();
   // One quiet line, after the page's name: when it was held and by whom, with the mark of ways written by hand for the demo; how they are chosen, and that one was dropped, one tap away.
-  await expect(page.getByText(/^Rehearsal room\. Held on 10 March by Layla Haddad\./)).toBeVisible();
+  await expect(page.getByText(/^Rehearsal room\.\s+Held on 10\s+March by\s+Layla\s+Haddad\./)).toBeVisible();
   await expectDemo(page);
   await page.getByRole('button', { name: 'How they are chosen', exact: true }).click();
   const chosen = page.getByRole('dialog', { name: 'How they are chosen' });
@@ -189,7 +189,8 @@ test('F6: Rehearse again keeps the earlier rehearsal, read-only, with its answer
   await page.getByRole('button', { name: 'Earlier rehearsals', exact: true }).click();
   await page.getByRole('dialog', { name: 'Earlier rehearsals' }).getByRole('link', { name: /^10 March/ }).click();
   await expect(large(page, 'The rehearsal of 10 March')).toBeVisible();
-  await expect(page.getByText('Rehearsal room. Held by Layla Haddad. It stays as it was that day, with how each was answered.', { exact: true })).toBeVisible();
+  await expect(page.getByText(/^Rehearsal room\.\s+Held by\s+Layla\s+Haddad\.\s+It stays as it was that day, with how each was answered\./)).toBeVisible();
+  await expectDemo(page);
   // Each stands with its answer, and none can be answered or changed.
   for (const [title, answer] of [
     ['Design acceptance slips', 'Now a draft risk, in Risks'],
