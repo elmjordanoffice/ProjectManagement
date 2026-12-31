@@ -31,7 +31,7 @@ import {
   TextRun,
   WidthType,
 } from 'docx';
-import { chromium, type Browser } from 'playwright-core';
+import { chromium, type Browser, type Page } from 'playwright-core';
 import { ARABIC_LETTER, ISOLATE_END, ISOLATE_START, lineDirection, messages, type Locale } from '@almodeer/i18n';
 import { contrastRatio } from '@almodeer/tokens';
 
@@ -658,23 +658,32 @@ export class PdfRenderer {
     return this.launch();
   }
 
-  async render(html: string): Promise<Buffer> {
+  /** A page whose own styles say its sheet, its margins and what stands in them (paper/html.ts), with its headings, lists and tables told apart for whoever hears it. */
+  paper(html: string, scale = 1): Promise<Buffer> {
+    return this.print(html, { scale, preferCSSPageSize: true, printBackground: true, tagged: true, outline: true });
+  }
+
+  render(html: string): Promise<Buffer> {
+    return this.print(html, {
+      format: 'A4',
+      // The page's own @page rule decides between upright and across (renderHtml).
+      preferCSSPageSize: true,
+      printBackground: true,
+      displayHeaderFooter: true,
+      headerTemplate: '<span></span>',
+      footerTemplate: '<div style="width:100%;font-size:8px;color:#5b5b66;text-align:center"><span class="pageNumber"></span> / <span class="totalPages"></span></div>',
+      margin: { top: '18mm', bottom: '20mm', left: '17mm', right: '17mm' },
+    });
+  }
+
+  private async print(html: string, how: NonNullable<Parameters<Page['pdf']>[0]>): Promise<Buffer> {
     const browser = await this.connected();
     const context = await browser.newContext({ javaScriptEnabled: false, offline: true });
     try {
       const page = await context.newPage();
       await page.route('**/*', (route) => route.abort());
       await page.setContent(html, { waitUntil: 'load' });
-      return await page.pdf({
-        format: 'A4',
-        // The page's own @page rule decides between upright and across (renderHtml).
-        preferCSSPageSize: true,
-        printBackground: true,
-        displayHeaderFooter: true,
-        headerTemplate: '<span></span>',
-        footerTemplate: '<div style="width:100%;font-size:8px;color:#5b5b66;text-align:center"><span class="pageNumber"></span> / <span class="totalPages"></span></div>',
-        margin: { top: '18mm', bottom: '20mm', left: '17mm', right: '17mm' },
-      });
+      return await page.pdf(how);
     } finally {
       await context.close();
     }

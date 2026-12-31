@@ -4,9 +4,10 @@
  * charts) in one language, or in English and Arabic block by block for "both side by side". Report
  * composition maps a report's content onto this; this module turns it into files:
  *
- * - PDF and Word in Almodeer's own layout, through the same ExportDoc pipeline as every other export
- *   (`exportDocOf`), side by side on A4 across for both languages; a PDF carries a chosen template's
- *   branding;
+ * - PDF from the report's paper (exports/paper), the sheet its page in the app and its live link show;
+ *   it carries a chosen template's branding;
+ * - Word in Almodeer's own layout, through the same ExportDoc pipeline as every other export
+ *   (`exportDocOf`), side by side on A4 across for both languages;
  * - PowerPoint, one slide per heading, two columns for both languages (`reportDeck`);
  * - an organisation's Word or PowerPoint template, filled (reportTemplates.ts).
  *
@@ -16,7 +17,9 @@
  */
 import { type PptxBlock, type PptxDeck, type PptxParagraph, type PptxSlide, writePptx } from '@almodeer/documents';
 import { interpolate, lineDirection, messages, type Locale } from '@almodeer/i18n';
-import { directedRuns, officeSvg, renderDocx, renderDocxPair, renderHtml, renderHtmlPair, withPngs, type ExportBlock, type ExportBranding, type ExportDoc, type PdfRenderer } from './render';
+import { paperPdf } from './paper/pdf';
+import { namesOn, paperVersions, type PaperVersion } from './paper/versions';
+import { directedRuns, officeSvg, renderDocx, renderDocxPair, withPngs, type ExportBlock, type ExportBranding, type ExportDoc, type PdfRenderer } from './render';
 import { CHART_FIELD, CHART_WIDTH, drawReportChart, type ReportChart } from './reportCharts';
 import { audienceMayCarry, type BlockField, type ReportAudience, type TextField } from './reportFields';
 
@@ -62,6 +65,10 @@ export interface ReportDocument {
   audience: ReportAudience;
   /** One version, or the English then the Arabic for both side by side, with the same blocks in the same order. */
   versions: [ReportVersion] | [ReportVersion, ReportVersion];
+  /** The papers its approval covers, one for each version; none for a report approved before there were any, whose blocks are set on the sheet instead. */
+  papers?: PaperVersion[];
+  /** The paper must be one page, as the sponsor's is. */
+  onePage?: boolean;
   /** The organisation's logo, when one is uploaded: it heads Almodeer's layouts and fills {{org.logo}}. */
   logo: ReportLogo | null;
 }
@@ -95,6 +102,9 @@ export function assertAudience(report: ReportDocument): void {
     for (const [field, value] of Object.entries(v.fields)) {
       if (value && !audienceMayCarry(report.audience, field)) throw new Error(`A ${report.audience} report cannot carry ${field}`);
     }
+  }
+  for (const { paper } of report.papers ?? []) {
+    for (const key of paper.parts.flatMap((p) => p.blocks)) if (!audienceMayCarry(report.audience, key)) throw new Error(`A ${report.audience} report's paper cannot carry ${key}`);
   }
   const [en, ar] = report.versions;
   if (ar) {
@@ -295,13 +305,13 @@ export async function renderReport(report: ReportDocument, format: ReportFormat,
     for (const c of charts) if (!pngs.has(c.svg)) pngs.set(c.svg, new Uint8Array(await pdf.png(c.svg, c.width, c.height)));
     return { bytes: writePptx(reportDeck(report, pngs)), html: null };
   }
-  const own = format === 'docx' ? brandingOf(report, null) : branding;
-  const docs = report.versions.map((v) => exportDocOf(v, { chartWidth: pair ? CHART_WIDTH.pageColumn : CHART_WIDTH.page, landscape: pair, branding: own }));
   if (format === 'docx') {
+    const docs = report.versions.map((v) => exportDocOf(v, { chartWidth: pair ? CHART_WIDTH.pageColumn : CHART_WIDTH.page, landscape: pair, branding: brandingOf(report, null) }));
     const drawn = await Promise.all(docs.map((d) => withPngs(d, pdf)));
     const bytes = pair ? await renderDocxPair(drawn[0]!, drawn[1]!) : await renderDocx(drawn[0]!);
     return { bytes: new Uint8Array(bytes), html: null };
   }
-  const html = pair ? renderHtmlPair(docs[0]!, docs[1]!) : renderHtml(docs[0]!);
-  return { bytes: new Uint8Array(await pdf.render(html)), html };
+  const dress = { ...namesOn(report), logo: report.logo, accent: branding?.accent ?? null, header: branding?.header ?? null, footer: branding?.footer ?? null };
+  const { bytes, html } = await paperPdf(paperVersions(report), dress, report.onePage ?? false, pdf);
+  return { bytes: new Uint8Array(bytes), html };
 }

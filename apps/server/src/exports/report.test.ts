@@ -11,7 +11,7 @@ import { budgetForecastSvg, finishForecastSvg, isoOfDay, milestoneTrackSvg } fro
 import { countPdfImages, readDocxLayout, readPdf, readPptx } from '@almodeer/documents';
 import { formatDate, formatMoneyMinor } from '@almodeer/i18n';
 import { sampleReport, sampleVersion } from '../../test/fixtures/sample-report';
-import { readBackDocx, readBackReport, expectedCharts, expectedTexts } from './readBack';
+import { readBackDocx, readBackReport, expectedCharts, expectedTexts, timesSaid } from './readBack';
 import { PdfRenderer, renderHtml } from './render';
 import { assertAudience, exportDocOf, renderReport, type ReportDocument, type ReportFormat } from './report';
 import { CHART_WIDTH, type ReportChart } from './reportCharts';
@@ -123,7 +123,7 @@ describe('the read-back check', { timeout: 120_000 }, () => {
     const other: ReportDocument = sampleReport('en');
     const forecast = other.versions[0].blocks.find((b) => b.type === 'chart' && b.chart.kind === 'forecast')!;
     if (forecast.type === 'chart' && forecast.chart.kind === 'forecast') forecast.chart.likely = '2027-12-09';
-    const problems = readBackDocx(changed, expectedTexts(report), await expectedCharts(other, 'docx', pdf));
+    const problems = readBackDocx(changed, expectedTexts(report, 'docx'), await expectedCharts(other, 'docx', pdf));
     expect(problems).toContainEqual({ kind: 'braces', language: null, text: expect.stringContaining('{{summary}}') });
     expect(problems).toContainEqual({ kind: 'missing', language: 'en', text: 'Scope disputes because Annex A is missing.' });
     expect(problems).toContainEqual({ kind: 'chart', language: 'en', text: forecast.type === 'chart' ? forecast.chart.alt : '' });
@@ -143,7 +143,7 @@ describe('the read-back check', { timeout: 120_000 }, () => {
     const files = unzipSync(file.bytes);
     // Every paragraph's own direction taken out, as a writer that ignored direction would leave it.
     files['word/document.xml'] = strToU8(strFromU8(files['word/document.xml']!).replace(/<w:bidi\/>/g, '').replace(/<w:rtl\/>/g, ''));
-    const problems = readBackDocx(zipSync(files), expectedTexts(report), []);
+    const problems = readBackDocx(zipSync(files), expectedTexts(report, 'docx'), []);
     expect(problems.some((p) => p.kind === 'direction' && p.text === sampleVersion('ar', 'sponsor').title)).toBe(true);
   });
 });
@@ -185,25 +185,24 @@ describe('figures, notes and the audience', () => {
 describe('branding on the PDF', { timeout: 120_000 }, () => {
   const logo = { data: new Uint8Array(0), type: 'png' as const, width: 600, height: 200, alt: 'Sarab Systems' };
 
-  it('runs the header and footer text on every page, sets headings in a dark accent and prints the logo', async () => {
+  it('runs the header and footer text on every page, sets its lines in the accent and prints the logo', async () => {
     const png = await pdf.png('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="200"><rect width="600" height="200" fill="#0F6E6E"/></svg>', 300, 100);
     const report = sampleReport('ar', 'sponsor', { ...logo, data: new Uint8Array(png) });
     const file = await renderReport(report, 'pdf', pdf, { logo: report.logo, accent: '0F6E6E', header: 'Sarab Systems: التقرير الشهري', footer: 'Fictional template made by hand for Almodeer’s tests.' });
-    expect(file.html).toContain('h1,h2{color:#0F6E6E}');
+    expect(file.html).toContain('.foot div{border-top:.5mm solid #0F6E6E!important}');
     const read = await readPdf(file.bytes, { runningLines: true });
     if ('refused' in read) throw new Error('refused');
     expect(read.pageCount).toBeGreaterThan(1);
-    const headers = read.paragraphs.filter((p) => p.text.includes('Sarab Systems')).map((p) => p.pageStart);
-    expect(new Set(headers).size).toBe(read.pageCount);
-    expect(read.paragraphs.filter((p) => p.text.includes('Fictional template made by hand')).length).toBe(read.pageCount);
+    expect(timesSaid(read.paragraphs, 'Sarab Systems: التقرير الشهري')).toBe(read.pageCount);
+    expect(timesSaid(read.paragraphs, 'Fictional template made by hand for Almodeer’s tests')).toBe(read.pageCount);
     expect(await countPdfImages(file.bytes)).toBeGreaterThanOrEqual(1);
     expect(await readBackReport({ format: 'pdf', ...file }, report, pdf)).toEqual([]);
   });
 
-  it('keeps a light accent off the headings, on the rules only', async () => {
+  it('keeps a light accent off the words, on the lines only', async () => {
     const report = sampleReport('en');
     const html = (await renderReport(report, 'pdf', pdf, { logo: null, accent: 'F2C94C', header: null, footer: null })).html!;
-    expect(html).not.toContain('h1,h2{color:#F2C94C}');
-    expect(html).toContain('h2{border-bottom-color:#F2C94C}');
+    expect(html).toContain('.foot div{border-top:.5mm solid #F2C94C!important}');
+    expect(html).not.toMatch(/[{;]color:#F2C94C/);
   });
 });

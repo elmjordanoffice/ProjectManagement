@@ -12,6 +12,7 @@
  */
 import { readDocxLayout, readPdf, readPptx, type FillValue, type ReadParagraph } from '@almodeer/documents';
 import { lineDirection, type Locale } from '@almodeer/i18n';
+import { paperCharts, paperTexts, paperVersions } from './paper/versions';
 import { officeSvg, type PdfRenderer } from './render';
 import { editedNote, periodLine, type ReportDocument, type ReportFormat, type ReportVersion } from './report';
 import { CHART_WIDTH, drawReportChart } from './reportCharts';
@@ -52,8 +53,9 @@ function expect(text: string, v: ReportVersion): ExpectedText {
   return { text, language: v.language, rtl: lineDirection(text, v.language === 'ar' ? 'rtl' : 'ltr') === 'rtl' };
 }
 
-/** Every text a file in Almodeer's own layout must hold, for each version. */
-export function expectedTexts(report: ReportDocument): ExpectedText[] {
+/** Every text a file in Almodeer's own layout must hold, for each version: a PDF its paper's, Word and PowerPoint their blocks'. */
+export function expectedTexts(report: ReportDocument, format: ReportFormat): ExpectedText[] {
+  if (format === 'pdf') return paperVersions(report).flatMap((p, i) => paperTexts(p).map((text) => expect(text, report.versions[i]!)));
   return report.versions.flatMap((v) => {
     const out = [expect(v.title, v), expect(periodLine(v), v), ...v.meta.map((m) => expect(m, v))];
     for (const b of v.blocks) {
@@ -84,12 +86,12 @@ export async function expectedCharts(report: ReportDocument, format: ReportForma
   const pair = report.versions.length > 1;
   const width = format === 'pptx' ? (pair ? CHART_WIDTH.slideColumn : CHART_WIDTH.slide) : pair ? CHART_WIDTH.pageColumn : CHART_WIDTH.page;
   const charts: ExpectedChart[] = [];
-  for (const v of report.versions) {
-    for (const b of v.blocks) {
-      if (b.type !== 'chart') continue;
-      const drawn = drawReportChart(b.chart, width, v.language);
+  const papers = format === 'pdf' ? paperVersions(report) : null;
+  for (const [i, v] of report.versions.entries()) {
+    for (const chart of papers ? paperCharts(papers[i]!.paper) : v.blocks.flatMap((b) => (b.type === 'chart' ? [b.chart] : []))) {
+      const drawn = drawReportChart(chart, width, v.language);
       const own: Drawing = format === 'pdf' || officeSvg(drawn.svg) !== null ? { svg: drawn.svg } : { svg: null, png: new Uint8Array(await pdf.png(drawn.svg, drawn.width, drawn.height)) };
-      charts.push({ ...own, alt: b.chart.alt, language: v.language });
+      charts.push({ ...own, alt: chart.alt, language: v.language });
     }
   }
   return charts;
@@ -123,10 +125,6 @@ function checkPictures(pictures: readonly { svg: string | null; png: Uint8Array 
 
 const braces = (texts: readonly string[]): ReadBackProblem[] => texts.filter((t) => BRACES.test(t)).map((text) => ({ kind: 'braces' as const, language: null, text }));
 
-function escapeHtml(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
-
 /** Reads a Word file back against what it must hold. */
 export function readBackDocx(bytes: Uint8Array, texts: readonly ExpectedText[], charts: readonly ExpectedChart[]): ReadBackProblem[] {
   const layout = readDocxLayout(bytes);
@@ -143,7 +141,8 @@ export function readBackPptx(bytes: Uint8Array, texts: readonly ExpectedText[], 
 
 /** Arabic vowel marks, which a PDF's text cannot always give back: a font draws shadda and fatha as one glyph with no character. */
 const MARKS = /[\u064b-\u065f\u0670\u06d6-\u06ed]/g;
-const forPdf = (text: string) => comparable(text).replace(MARKS, '');
+// Two characters that one shape stands for come back as one of them: the apostrophe of a word as the letter that looks like it.
+const forPdf = (text: string) => comparable(text).replace(MARKS, '').replace(/ʼ/g, '’');
 
 const ARABIC = /[\u0600-\u06ff]/;
 const LATIN_OR_DIGIT = /[A-Za-z0-9]/;
@@ -186,7 +185,27 @@ function holds(read: string, text: string): boolean {
   return false;
 }
 
-const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const ENTITIES: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"' };
+
+/** How many times a PDF says something, such as a header that must be on every page: read together with the line before it or not. */
+export const timesSaid = (paragraphs: readonly { text: string }[], text: string): number => paragraphs.reduce((n, p) => n + forPdf(p.text).split(forPdf(text)).length - 1, 0);
+
+/** Each element of a page with the words inside it and the direction they run in: its own, or its nearest parent's that has one. */
+function elementsOf(html: string): { text: string; rtl: boolean }[] {
+  const open: { tag: string; text: string; rtl: boolean }[] = [];
+  const found: { text: string; rtl: boolean }[] = [];
+  for (const [, close, tag, attributes, words] of html.slice(html.indexOf('<body')).replace(/<svg[\s\S]*?<\/svg>/g, '').matchAll(/<(\/?)([a-z]\w*)([^>]*)>|([^<]+)/g)) {
+    if (words !== undefined) {
+      for (const e of open) e.text += words.replace(/&(?:amp|lt|gt|quot);/g, (x) => ENTITIES[x]!);
+    } else if (close) {
+      const at = open.findLastIndex((e) => e.tag === tag);
+      if (at >= 0) found.push(...open.splice(at).map((e) => ({ text: comparable(e.text), rtl: e.rtl })));
+    } else if (!/^(?:img|br|col|meta)$/.test(tag!)) {
+      open.push({ tag: tag!, text: '', rtl: /\bdir="rtl"/.test(attributes!) || (!/\bdir="ltr"/.test(attributes!) && (open.at(-1)?.rtl ?? /^<!doctype html><html[^>]*dir="rtl"/.test(html))) });
+    }
+  }
+  return found;
+}
 
 /**
  * Reads a PDF back: every text in the PDF, in its language's column when side by side; each text in
@@ -205,15 +224,16 @@ export async function readBackPdf(bytes: Uint8Array, html: string, texts: readon
     if (!options.pair || p.column === 1) columns.ar.push(text);
   }
   const whole = read.paragraphs.map((p) => forPdf(p.text)).join(' ');
+  const elements = elementsOf(html);
   for (const e of texts) {
     const where = options.pair ? columns[e.language].join(' ') : whole;
     const paragraphs = options.pair ? columns[e.language] : read.paragraphs.map((p) => forPdf(p.text));
     if (!holds(where, forPdf(e.text)) && !holdsMixed(paragraphs, forPdf(e.text))) problems.push({ kind: 'missing', language: e.language, text: e.text });
-    // In the page printed: the element whose whole text it is, else the first that holds it.
-    const escaped = escapeRegExp(escapeHtml(e.text));
-    const found = new RegExp(`dir="(ltr|rtl)"[^>]*>${escaped}<`).exec(html) ?? new RegExp(`dir="(ltr|rtl)"[^>]*>[^<]*?${escaped}`).exec(html);
-    if (!found) problems.push({ kind: 'missing', language: e.language, text: `${e.text} (in the page printed)` });
-    else if ((found[1] === 'rtl') !== e.rtl) problems.push({ kind: 'direction', language: e.language, text: e.text });
+    // In the page printed: an element whose whole text it is, the innermost first, else one that holds it.
+    const want = comparable(e.text);
+    const element = elements.find((x) => x.text === want) ?? elements.find((x) => x.text.includes(want));
+    if (!element) problems.push({ kind: 'missing', language: e.language, text: `${e.text} (in the page printed)` });
+    else if (element.rtl !== e.rtl) problems.push({ kind: 'direction', language: e.language, text: e.text });
   }
   problems.push(...braces(read.paragraphs.map((p) => p.text)));
   problems.push(...charts.filter((c) => c.svg === null || !html.includes(c.svg)).map((c) => ({ kind: 'chart' as const, language: c.language, text: c.alt })));
@@ -222,7 +242,7 @@ export async function readBackPdf(bytes: Uint8Array, html: string, texts: readon
 
 /** Reads a report in Almodeer's own layout back, whatever its format. */
 export async function readBackReport(file: { format: ReportFormat; bytes: Uint8Array; html: string | null }, report: ReportDocument, pdf: PdfRenderer): Promise<ReadBackProblem[]> {
-  const texts = expectedTexts(report);
+  const texts = expectedTexts(report, file.format);
   const charts = await expectedCharts(report, file.format, pdf);
   if (file.format === 'docx') return readBackDocx(file.bytes, texts, charts);
   if (file.format === 'pptx') return readBackPptx(file.bytes, texts, charts);
