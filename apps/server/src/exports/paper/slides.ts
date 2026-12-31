@@ -201,7 +201,7 @@ class Half {
       const cells = [
         [this.words(r.day.text, size.text, { bold: true, ...(r.dayIs === 'passed' ? { color: LATE } : r.dayIs === 'none' ? { color: MUTE } : {}) })],
         [{ ...name, runs: [...name.runs, ...state] }, ...(r.note ? [this.words(r.note.text, size.quiet, { color: MUTE, indent: inset, before: 2 })] : [])],
-        ...(end ? [[this.words(r.end?.text ?? '', size.text, { color: MUTE, align: 'end' })]] : []),
+        ...(end ? [(r.end?.text ?? '').split('\n').map((line) => this.words(line, size.text, { color: MUTE, align: 'end' }))] : []),
       ];
       const row = this.row(cells, widths, { ...(dates?.now.before === i ? {} : { top: hair }), pad });
       push(r.mark && dates ? { ...row, mark: { is: r.mark, at: size.row + (size.text * LEAD * PX_PER_POINT) / 2 } } : row);

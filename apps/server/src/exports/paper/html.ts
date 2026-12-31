@@ -57,7 +57,7 @@ function said(text: string, language: Locale): string {
     .join('');
 }
 
-const words = (w: PaperWords | null, language: Locale) => (w ? said(w.text, language) : '');
+const words = (w: PaperWords | null, language: Locale) => (w ? said(w.text, language).replaceAll('\n', '<br>') : '');
 
 /** A line of a part that is no table: its words stand under the names. */
 const under = (cls: string, html: string, tag = 'p') => `<${tag} class="at ${cls}">${html}</${tag}>`;

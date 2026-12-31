@@ -2,8 +2,9 @@
  * The papers a report's files are drawn from (docs/reports-and-sponsor.md section 12.4): the ones its approval covers, or, for a
  * report approved before it had one, its own parts set on the same sheet, with every word it was approved with and in its order.
  */
-import { openingOf, type PaperPart, type PaperPiece, type PaperRow, type PaperWords, type ReportPaper } from '@almodeer/domain';
-import { interpolate, onPaperWords } from '@almodeer/i18n';
+import { FrozenReportContent, openingOf, type PaperPart, type PaperPiece, type PaperRow, type PaperWords, type ReportPaper } from '@almodeer/domain';
+import { interpolate, onPaperWords, type Locale } from '@almodeer/i18n';
+import { reportDocument, type ReportFacts } from '../../delivery/document';
 import { joinParts } from '../../reports/onPaper';
 import { editedNote, type ReportDocument, type ReportVersion } from '../report';
 import type { ReportChart } from '../reportCharts';
@@ -71,6 +72,19 @@ function fromParts(v: ReportVersion): ReportPaper {
 }
 
 export const paperVersions = (report: ReportDocument): PaperVersion[] => report.papers ?? report.versions.map((v) => ({ paper: fromParts(v), approved: v.meta.join(' · ') || null }));
+
+/**
+ * A frozen report's paper in one of its languages, for a page that shows one at a time: the paper its approval covers, or the
+ * same as its files make of one that was approved before it had any.
+ */
+export function frozenPaper(raw: unknown, facts: Pick<ReportFacts, 'kind' | 'audience' | 'title'>, language: Locale): ReportPaper {
+  const content = FrozenReportContent.parse(raw);
+  const kept = content.paper?.[language];
+  if (kept) return kept;
+  const { period } = content as { period?: { from: string; to: string } };
+  const names = { organisation: '', project: '', code: '', client: null, manager: null, sponsor: null };
+  return fromParts(reportDocument(content, { ...facts, language, periodFrom: period?.from ?? null, periodTo: period?.to ?? null, dated: null, preparedBy: null, approvedBy: null, approvedOn: null, names }, language, null).versions[0]);
+}
 
 const rowTexts = (r: PaperRow): (PaperWords | string | null)[] => [r.day, r.name, r.state, r.note, r.end];
 const pieceTexts = (p: PaperPiece): (PaperWords | string | null)[] => {
