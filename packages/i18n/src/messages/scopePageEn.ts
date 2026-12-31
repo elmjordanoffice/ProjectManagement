@@ -278,6 +278,8 @@ export const scopePageEn = {
     name: 'Request {label}',
     anyOne: 'Request for a change',
     where: 'The way of this request',
+    /** The button of what else can be done with it. */
+    menu: 'More',
     asked: 'What they asked for',
     ours: 'What we want to change',
     from: 'From {name}, {day}',

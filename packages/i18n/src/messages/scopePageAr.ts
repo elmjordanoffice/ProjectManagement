@@ -295,6 +295,7 @@ export const scopePageAr: typeof scopePageEn = {
     name: 'الطلب {label}',
     anyOne: 'طلب تغيير من العميل',
     where: 'مسار هذا الطلب',
+    menu: 'المزيد',
     asked: 'ما طلبه العميل',
     ours: 'ما نريد تغييره',
     from: 'من {name}، {day}',
