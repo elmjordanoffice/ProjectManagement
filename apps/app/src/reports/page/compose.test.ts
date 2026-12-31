@@ -56,16 +56,15 @@ describe('the days of reports', () => {
 describe('what a tile of the reports lists', () => {
   it('is every report that waits, the one that leads first', () => {
     const [ready, due] = [row('c', { status: 'approved' }), row('b', { occursOn: '2027-03-12' })];
-    expect(toShow(of({ waiting: [ready, due] }), 3)).toMatchObject({ lead: { is: 'approve' }, waiting: [due, ready], days: [] });
+    expect(toShow(of({ waiting: [ready, due] }), 3)).toEqual({ waiting: [due, ready], days: [] });
   });
 
   it('is the days where none waits, and where one went by with nothing prepared', () => {
     expect(toShow(of({ rules: [rule('r', { next: '2027-03-24' })] }), 3)).toMatchObject({ waiting: [], days: [{ on: '2027-03-24', is: 'next' }] });
-    const missed = toShow(of({ waiting: [row('d')], rules: [rule('r', { late: ['2027-02-24'] })] }), 3);
-    expect(missed).toMatchObject({ lead: { is: 'late', report: null }, waiting: [], days: [{ on: '2027-02-24', is: 'late' }] });
+    expect(toShow(of({ waiting: [row('d')], rules: [rule('r', { late: ['2027-02-24'] })] }), 3)).toMatchObject({ waiting: [], days: [{ on: '2027-02-24', is: 'late' }] });
   });
 
-  it('is nothing at all where none waits and none has its day, so there is no tile', () => {
+  it('is nothing at all where none waits and none has its day', () => {
     expect(toShow(of(), 3)).toBeNull();
     expect(toShow(of({ rules: [rule('undated'), rule('left', { next: '2027-03-11', skipped: true })] }), 3)).toBeNull();
   });

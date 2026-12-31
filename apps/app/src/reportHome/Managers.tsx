@@ -23,7 +23,7 @@ import { Areas, Asks, FEW, ManagedReports, PagesOnPhone, StagesTile, type PageFa
 
 /** What the sponsor sees and what is owed to them, for the project manager and the co-manager. */
 export function Managers({ stage }: { stage: Stage }) {
-  const { locale, m } = useLook();
+  const { layout, locale, m } = useLook();
   const { project, projectRole } = useSession();
   const [writing, setWriting] = useState(false);
   const turn = useTurn(writing, setWriting);
@@ -57,10 +57,12 @@ export function Managers({ stage }: { stage: Stage }) {
   const second = !!unasked || asks.length > 0;
   const first = owed.nothing ? 'full' : 'lead';
   const shows = reports && toShow(reports, FEW);
+  // On a phone the page's own tile says that there is no report to show, and a second one would hold nothing. On a wider screen this one says it, and is the way to the page.
+  const said = layout === 'phone' && !!reports && !shows;
   const theirs = (size: 'lead' | 'full') =>
-    shows ? (
+    said ? null : reports ? (
       <ManagedReports of={reports} shows={shows} approves={projectRole === 'manager'} size={size} />
-    ) : reports ? null : (
+    ) : (
       <Tile size={size} name={m.reports.page.title}>
         {untilHere([drafts, sent], 2)}
       </Tile>
@@ -84,7 +86,7 @@ export function Managers({ stage }: { stage: Stage }) {
           </Tile>
         ) : null}
         {second ? null : theirs(first)}
-        {owed.nothing ? <NothingOwed /> : <Owed size={second || shows || !reports ? 'beside' : 'full'} of={owed} today={today} rules={reports?.rules ?? null} readOnly={archived} />}
+        {owed.nothing ? <NothingOwed /> : <Owed size={said && !second ? 'full' : 'beside'} of={owed} today={today} rules={reports?.rules ?? null} readOnly={archived} />}
         {second ? theirs('full') : null}
         <GroupHeading>{w.stands}</GroupHeading>
         {areas ? (

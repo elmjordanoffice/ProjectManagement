@@ -79,17 +79,16 @@ export function daysOf(of: Reports, most: number): ReportDay[] {
 
 /** What a tile of the managers' reports lists: every report that waits, or else the days they lie on. */
 export interface ToShow {
-  lead: Lead;
   waiting: readonly ReportListRow[];
   days: readonly ReportDay[];
 }
 
-/** Null while no report waits and none has its day, so that no tile stands with only its name. At the most `most` days. */
+/** Null while no report waits and none has its day. At the most `most` days. */
 export function toShow(of: Reports, most: number): ToShow | null {
   const lead = leadOf(of);
   const waiting = [...('report' in lead && lead.report ? [lead.report] : []), ...othersWaiting(of, lead)];
   // A day that went by with nothing prepared has no report to open, so the days themselves are shown.
-  if (waiting.length > 0 && !(lead.is === 'late' && !lead.report)) return { lead, waiting, days: [] };
+  if (waiting.length > 0 && !(lead.is === 'late' && !lead.report)) return { waiting, days: [] };
   const days = daysOf(of, most);
-  return days.length > 0 ? { lead, waiting: [], days } : null;
+  return days.length > 0 ? { waiting: [], days } : null;
 }
