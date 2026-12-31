@@ -37,7 +37,7 @@ const status: Home['status'] = {
   noStatus: 'building',
   since: TODAY,
   reasons: [],
-  first: [{ on: '2027-03-24', status: 'at_risk', reasons: [{ key: 'likely_after_contract', since: TODAY, counting: false, countsFrom: '2027-03-24', held: null, count: 1, firstOn: TODAY, likely, contract: contract!.date, back: null }] }],
+  first: [{ on: '2027-03-24', status: 'off_track', reasons: [{ key: 'likely_after_contract', since: TODAY, counting: false, countsFrom: '2027-03-24', held: null, count: 1, firstOn: TODAY, likely, contract: contract!.date, back: null }] }],
 };
 /** The design is on time, so that what keeps the status back is go-live alone. */
 const milestones = (apart: readonly string[]): Home['milestones'] =>
