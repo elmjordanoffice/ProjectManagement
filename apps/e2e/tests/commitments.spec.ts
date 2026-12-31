@@ -120,8 +120,8 @@ test('the project manager runs the week from Today: the late work others wait on
   await expectPage(page, 'Meeting with Qamar Health Cluster');
   // What stands open may lie on the table: what each side owes, by which day, and nobody's name, lateness or share done.
   await expect(heading(page, /^\d+ things we owe (one|two|three) owed to us$/)).toBeVisible();
-  await expect(main.getByRole('region', { name: 'What we owe Qamar Health Cluster' }).getByRole('button', { name: /^7 Mar Solution design accepted/ })).toBeVisible();
-  await expect(main.getByRole('region', { name: 'What Qamar Health Cluster owes us' }).getByRole('button', { name: /^23 May Anonymised test data from the client/ })).toBeVisible();
+  await expect(main.getByRole('region', { name: 'What we owe Qamar Health Cluster' }).getByRole('button', { name: /^Solution design accepted, 7\sMar$/ })).toBeVisible();
+  await expect(main.getByRole('region', { name: 'What Qamar Health Cluster owes us' }).getByRole('button', { name: /^Anonymised test data from the client, 23\sMay$/ })).toBeVisible();
   for (const ours of [/days late/, /% done/, 'Yousef Karim', 'Dana Yassin', 'Why it is hard']) await expect(main.getByText(ours)).toHaveCount(0);
   // The rest is theirs alone, closed until they open it: the topic, why it is hard and words to open it with, then whose each piece is and how late.
   await main.getByRole('button', { name: 'Private to you', exact: true }).click();
