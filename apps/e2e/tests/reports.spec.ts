@@ -50,6 +50,10 @@ test('C1: Layla prepares each of the six reports, each opening with the fixture�
   await expect(sheet.getByRole('heading', { name: 'Where the work stands' })).toBeVisible();
   await expect(sheet.getByRole('table', { name: 'Where the work stands' }).getByRole('row', { name: /Integration complete/ })).toContainText(/^30\sApril.*Annex\sB,\sM3$/);
   const moved = page.getByText(/Integration complete is due 30\sApril\s2027 and now comes \d+\s\w+\s2027 if the rest goes to plan/);
+  // The nearest of them is said at once, the others one press away.
+  await expect(page.getByText(/They aren’t told a new day\. Client review of the design is due 28\sFebruary\s2027 and now comes \d+\s\w+\s2027 if the rest goes to plan\. The paper gives the contract’s dates alone\./)).toBeVisible();
+  await expect(moved).toBeHidden();
+  await page.getByRole('button', { name: /^Show \d+ more$/ }).click();
   await expect(moved).toBeVisible();
   const read = await sheet.evaluate((paper) => {
     const copy = paper.cloneNode(true) as HTMLElement;
