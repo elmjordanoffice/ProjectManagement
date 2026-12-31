@@ -380,9 +380,9 @@ test('F12, the releases: done per sprint, and Release 1 likely done by 22 April 
   await releases.getByRole('link', { name: /^Release\s1\. 60 of 96\spoints done\. likely\s22\sApr, 7\sdays early\. due\s29\sApr/ }).click();
   await expect(heading(page, 'Release 1')).toBeVisible();
   await expect(page.getByTestId('release-days').getByText(spaced('likely 22 Apr, 7 days early'))).toBeVisible();
-  const facts = page.getByRole('main');
-  await expect(facts.getByText(spaced('60 of 96 points done')).first()).toBeVisible();
-  await expect(facts.getByText(spaced('8 April')).first()).toBeVisible();
+  const facts = page.getByRole('list', { name: 'Release 1', exact: true }).getByRole('listitem');
+  await expect(facts.filter({ hasText: /^Done/ })).toContainText(spaced('60 of 96 points'));
+  await expect(facts.filter({ hasText: /^Planned for/ })).toContainText(spaced('8 April, and likely 14 days after it'));
   // How it rises to what is planned, with its values one press away, and how the likely day is worked out.
   await expect(page.getByRole('img', { name: /^Release 1 is likely done by 22 April 2027/ })).toBeVisible();
   await page.getByRole('button', { name: 'How this is worked out', exact: true }).click();

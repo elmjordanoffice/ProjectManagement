@@ -73,10 +73,10 @@ test('F12: the sprint, the releases and done per sprint read their answers, and 
   await layla.getByRole('link', { name: 'Open Schedule', exact: true }).click();
   const releases = layla.getByRole('list', { name: 'Each release' }).getByRole('listitem');
   await expect(releases).toHaveCount(2);
-  await expect(releases.nth(0)).toContainText(/22\s+April,\s+in\s+time/);
+  await expect(releases.nth(0)).toContainText(/Likely\s+22\s+April,\s+7\s+days\s+before\s+it\s+is\s+due/);
   await expect(releases.nth(0)).toContainText(/60\s+of\s+96\s+points\s+done/);
-  await expect(releases.nth(0)).toContainText(/Planned\s+for\s+8\s+April/);
-  await expect(releases.nth(1)).toContainText(/3\s+June,\s+in\s+time/);
+  await expect(releases.nth(0)).toContainText(/14\s+days\s+after\s+the\s+plan,\s+8\s+April/);
+  await expect(releases.nth(1)).toContainText(/Likely\s+3\s+June,\s+28\s+days\s+before\s+it\s+is\s+due/);
   const finish = layla.getByTestId('health-finish');
   await expect(finish).toContainText(/Release\s+1\s+is\s+likely\s+done\s+by\s+22\s+April,\s+at\s+the\s+average\s+of\s+the\s+last\s+three\s+sprints:\s+16\s+points/);
   await expect(finish).toContainText(/15\s+July/);
@@ -93,7 +93,7 @@ test('F12: the sprint, the releases and done per sprint read their answers, and 
   await expect(rise.getByRole('img', { name: spaced('Release 1 is likely done by 22 April 2027 at the pace so far, before its due date, 29 April 2027.') })).toBeVisible();
   const facts = layla.getByRole('list', { name: 'Release 1' }).getByRole('listitem');
   await expect(facts.filter({ hasText: /^Done/ })).toContainText(spaced('60 of 96 points'));
-  await expect(facts.filter({ hasText: /^Planned for/ })).toContainText(/8\sApril/);
+  await expect(facts.filter({ hasText: /^Planned for/ })).toContainText(/8\sApril, and likely 14\sdays after it/);
   await rise.getByRole('button', { name: 'How this is worked out', exact: true }).click();
   await expect(layla.getByRole('dialog').getByText('Done per sprint: 16 points.')).toBeVisible();
   await layla.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
