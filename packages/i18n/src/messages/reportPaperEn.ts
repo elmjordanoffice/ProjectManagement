@@ -8,16 +8,16 @@ export const reportPaperEn = {
   /** On the sheet, in the report's own language. */
   sheet: {
     for: { party: 'For {name}', sponsor: 'For the sponsor', team: 'For the project team' },
-    nothing: 'Nothing to report this period: {parts}.',
     draft: 'A draft. Nobody has approved it yet.',
     approved: 'Approved by {name}, {date}',
     copy: 'This copy never changes.',
     todays: 'Figures of today, not the copy that was given.',
     opens: '{words}, open where it comes from',
     points: 'The main points',
+    /** A phone says once that it is the earliest if the rest goes to plan, and then this alone. */
+    earliest: 'Earliest',
     /** On a draft, under what is ours alone until a manager says that it goes. */
     held: 'Not in the report yet',
-    said: 'Milestones on one line of days, done and still to come',
   },
   go: {
     settle: plural({ one: 'Settle 1 part', other: 'Settle {count} parts' }),
@@ -52,6 +52,8 @@ export const reportPaperEn = {
     cancel: 'Cancel the report',
     figures: 'Change a figure',
     out: 'Leave this part out',
+    /** Where the part of the sheet holds several of the report's. */
+    outOf: 'Leave out: {part}',
   },
   /** Beside a draft. */
   note: {
@@ -66,6 +68,7 @@ export const reportPaperEn = {
     changedBy: '{name} changed it.',
     kept: plural({ one: 'One line that no record bears out was left out.', other: '{count} lines that no record bears out were left out.' }),
     none: 'The report has no opening words yet.',
+    noneButSaid: 'The report has no opening words yet. Until it has, it opens with what the records say.',
     change: 'Change it',
     write: 'Write them',
     again: 'Write it again',

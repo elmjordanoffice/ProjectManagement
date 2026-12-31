@@ -1,3 +1,4 @@
+import { openingOf } from '@almodeer/domain';
 import { LivePage } from '@/reports/paper/LivePage';
 import { ReportPage } from '@/reports/paper/ReportPage';
 import { LOGO } from '../answers/logo';
@@ -6,11 +7,15 @@ import { Refused, served, type Answers } from '../served';
 
 const { draft, flagged, edited, hana, approved, sent, monthly, weekly, steering, sponsor, closure, salma, omar } = pages;
 const page = (answers: Answers, params: Record<string, string> = {}) => served({ at: '/report/reports/r1', params: { id: 'r1', ...params }, answers: { ...project, 'reports.rules': rules, 'reports.list': ({ view }: { view: 'drafts' | 'sent' }) => lists.scheduled[view], ...answers } }, () => <ReportPage id="r1" />);
+/** The sheet opens with the words of the report. Without them it keeps what the rule says. */
+const opened = (was: Served, { words }: { words?: Managed['words'] }): Pick<Served, 'papers'> => ({
+  papers: words ? was.papers.map((paper) => ({ ...paper, ...(words[paper.language]?.summary ? openingOf(words[paper.language]!.summary!.text) : null), points: words[paper.language]?.points.map((p) => p.text) ?? [] })) : was.papers,
+});
 /** The notes are in the reader's language, so each has its own answer. An opening given here says the day that has passed, unless it is `silent` on it. */
 const got = <P extends Served>(of: Both<P>, over: Partial<P> = {}, silent = !('words' in over)): Answers => ({
   'reports.get': ({ locale }: { locale: 'en' | 'ar' }) => {
     const was: Served = of[locale];
-    return { ...was, ended: {}, ...(was.view === 'manager' && !silent ? { notes: { ...was.notes, unsaid: {} } } : null), ...over };
+    return { ...was, ended: {}, ...(was.view === 'manager' && !silent ? { notes: { ...was.notes, unsaid: {} } } : null), ...opened(was, over as Partial<Managed>), ...over };
   },
 });
 const words = (of: Both<Managed>, over: Partial<NonNullable<Managed['words']['en']>> | null) => ({ words: Object.fromEntries((['en', 'ar'] as const).map((l) => [l, over && of.en.words[l] ? { ...of.en.words[l], ...over } : null])) as Managed['words'] });
@@ -37,7 +42,7 @@ const course = (): Answers => {
     return { version: next.en.version, title: next.en.title };
   };
   return {
-    'reports.get': ({ locale }: { locale: 'en' | 'ar' }) => ({ ...at[locale], ended: {}, notes: { ...at[locale].notes, unsaid: {} }, ...written(at) }),
+    'reports.get': ({ locale }: { locale: 'en' | 'ar' }) => ({ ...at[locale], ended: {}, notes: { ...at[locale].notes, unsaid: {} }, ...opened(at[locale], written(at)), ...written(at) }),
     'reports.approve': () => to(approved),
     'reports.setEntries': () => to(draft),
     'reports.setBlocks': () => to(edited),

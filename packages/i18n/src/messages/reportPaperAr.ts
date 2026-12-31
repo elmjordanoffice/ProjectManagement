@@ -5,15 +5,14 @@ export const reportPaperAr: typeof reportPaperEn = {
   steps: { label: 'مراحل التقرير', prepared: 'الإعداد', approve: 'الاعتماد', approved: 'الاعتماد', give: { client: 'التسليم إلى العميل', sponsor: 'التسليم إلى الراعي', team: 'التسليم إلى الفريق' }, given: 'التسليم' },
   sheet: {
     for: { party: 'إلى {name}', sponsor: 'إلى الراعي', team: 'إلى فريق المشروع' },
-    nothing: 'لا جديد في هذه الفترة: {parts}.',
     draft: 'مسودة لم تُعتمد بعد.',
     approved: 'اعتمده {name} في {date}',
     copy: 'لا تتغيّر هذه النسخة.',
     todays: 'أرقام اليوم، لا النسخة المسلَّمة.',
     opens: '{words}، فتح مصدرها',
     points: 'أهم النقاط',
+    earliest: 'أقرب موعد',
     held: 'ليس في التقرير بعد',
-    said: 'المراحل على خط من الأيام، ما أُنجز منها وما لم يُنجز',
   },
   go: {
     settle: { zero: 'لا شيء بانتظار القرار', one: 'حسم جزء واحد', two: 'حسم جزأين', few: 'حسم {count} أجزاء', many: 'حسم {count} جزءًا', other: 'حسم {count} جزء' },
@@ -47,6 +46,7 @@ export const reportPaperAr: typeof reportPaperEn = {
     cancel: 'إلغاء التقرير',
     figures: 'تغيير رقم أو تاريخ',
     out: 'استبعاد هذا الجزء',
+    outOf: 'استبعاد: {part}',
   },
   note: {
     yours: 'ما بجانب الورقة لإدارة المشروع وحدها، ولا يصل إلى القارئ.',
@@ -60,6 +60,7 @@ export const reportPaperAr: typeof reportPaperEn = {
     changedBy: 'التعديل: {name}.',
     kept: { zero: 'لم يُحذف منها شيء.', one: 'حُذف منها سطر واحد لا تؤيده السجلات.', two: 'حُذف منها سطران لا تؤيدهما السجلات.', few: 'حُذفت منها {count} أسطر لا تؤيدها السجلات.', many: 'حُذف منها {count} سطرًا لا تؤيدها السجلات.', other: 'حُذف منها {count} سطر لا تؤيدها السجلات.' },
     none: 'لا افتتاحية للتقرير بعد.',
+    noneButSaid: 'لا افتتاحية للتقرير بعد. وحتى تُكتب يبدأ بما في السجلات.',
     change: 'تعديلها',
     write: 'كتابتها',
     again: 'إعادة كتابتها',

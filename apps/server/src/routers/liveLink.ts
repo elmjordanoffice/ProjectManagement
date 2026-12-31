@@ -10,14 +10,15 @@
  * Opening counts, so it is a mutation, asked once by the page: a read a browser could repeat or keep
  * would count opens nobody made. The token is never logged.
  */
-import { dayOnCalendar, FrozenReportContent, type ReportKind, type ReportLanguage } from '@almodeer/domain';
+import { dayOnCalendar, FrozenReportContent, outsidePaper, type ReportKind, type ReportLanguage } from '@almodeer/domain';
 import { sql } from '@almodeer/db';
 import { z } from 'zod';
 import type { ReportAudience } from '../exports/reportFields';
-import { reportDocument } from '../delivery/document';
 import { logoIn } from '../delivery/letterhead';
 import { frozenLogo } from '../delivery/load';
 import { linkedReport, signReportFile } from '../delivery/routes';
+import { frozenPaper } from '../exports/paper/versions';
+import { languagesOf } from '../reports/content';
 import { todayIn } from '../plan/snapshot';
 import { publicProcedure, router } from '../trpc';
 
@@ -30,8 +31,6 @@ type LinkRow = {
   report_kind: ReportKind | null;
   audience: ReportAudience | null;
   language: ReportLanguage | null;
-  period_from: string | null;
-  period_to: string | null;
   content: unknown;
   approved_by_name: string | null;
   /** The day of its latest approval in UTC: a link holder's page knows no project, and so no project's time zone. */
@@ -48,7 +47,7 @@ export const liveLinkRouter = router({
       return (
         await tx.execute<LinkRow>(
           sql`select available, org_name, project_name, party_name, title, report_kind, audience, language::text as language,
-                     period_from::text, period_to::text, content, approved_by_name, (approved_at at time zone 'UTC')::date::text as approved_on
+                     content, approved_by_name, (approved_at at time zone 'UTC')::date::text as approved_on
               from app.report_by_link(${input.token})`,
         )
       ).rows[0];
@@ -57,21 +56,7 @@ export const liveLinkRouter = router({
     if (!row.available || !row.report_kind || !row.audience || !row.language || !row.approved_on) return unavailable(row.org_name);
     const organisation = row.org_name ?? '';
     const content = FrozenReportContent.parse(row.content);
-    const facts = {
-      kind: row.report_kind,
-      audience: row.audience,
-      language: row.language,
-      title: row.title ?? '',
-      periodFrom: row.period_from,
-      periodTo: row.period_to,
-      dated: null,
-      preparedBy: null,
-      // The page says who approved it in its own sentence, so its lines under the title name no one.
-      approvedBy: null,
-      approvedOn: null,
-      names: { organisation, project: row.project_name ?? '', code: '', client: row.party_name, manager: null, sponsor: null },
-    };
-    const doc = reportDocument(content, facts, row.language, null);
+    const about = { kind: row.report_kind, audience: row.audience, title: row.title ?? '' };
     const logo = await frozenLogo(ctx.files, content.logo, organisation);
     return {
       available: true as const,
@@ -84,7 +69,11 @@ export const liveLinkRouter = router({
       approvedBy: row.approved_by_name ?? '',
       // On a clock pinned for development and tests, the approval reads as given on the pinned calendar.
       approvedOn: dayOnCalendar(row.approved_on, todayIn('UTC'), todayIn('UTC', ctx.config.ALMODEER_TODAY)),
-      versions: doc.versions.map((v) => ({ language: v.language, title: v.title, period: v.period, blocks: v.blocks })),
+      // Whoever holds a link has no way to a record, whomever its report is for; our own side's keeps its notes, as its files do.
+      versions: languagesOf(row.language).map((language) => {
+        const paper = frozenPaper(row.content, about, language);
+        return { language, paper: { ...outsidePaper(paper), notes: about.audience === 'client' ? [] : paper.notes } };
+      }),
       logo: logoIn(logo),
     };
   }),
