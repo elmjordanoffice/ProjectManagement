@@ -13,17 +13,19 @@ export interface StepSaid {
 
 const HERE = 5;
 const LINE = 2;
+/** The least a column needs for words like "10 working days", which stay on one line, before letters are larger. */
+const COLUMN = 170;
 
 /**
  * What happens in order: the rules a delivery follows, the way of a request. They are numbered; the line over one is heavy
- * only where a request stands now, and what it has behind it has a tick in the place of its number. On a phone they go
- * down a line instead.
+ * only where a request stands now, and what it has behind it has a tick in the place of its number. On a phone, and where the
+ * letters are too large for columns, they go down a line instead.
  */
 export function Steps({ of, done = 0, now = -1, label }: { of: readonly StepSaid[]; done?: number; now?: number; label: string }) {
   const { c, letters, locale, layout, m, scale } = useLook();
   const { width } = usePage();
-  const down = layout === 'phone';
   const across = width / scale >= 700 || of.length < 4 ? of.length : 2;
+  const down = layout === 'phone' || width / scale / across < COLUMN;
   const gap = 24;
   return (
     <View role="list" aria-label={label} style={down ? null : { flexDirection: 'row', flexWrap: 'wrap', columnGap: gap, rowGap: gap }}>
