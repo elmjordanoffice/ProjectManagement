@@ -171,6 +171,9 @@ test('C5: Salma returns Pack 1 with comments, Hana prepares Pack 2 from it, and 
   await expect(hana.getByRole('heading', { name: 'Qamar Health Cluster accepted the handover' })).toBeVisible();
   await expect(hana.getByText('With exceptions: “The Arabic user guide follows in April.”')).toBeVisible();
   await hana.goto('/report/stages');
-  await expect(hana.getByText(/^Closure\s+pack\s+accepted\s+on\s+15\s+March\s+2027\s*·\s*Qamar\s+Health\s+Cluster$/)).toBeVisible();
+  // Closing tells of the handover once, by its closure pack: which one, for whom, that they accepted it, and when.
+  const handover = hana.getByRole('list', { name: 'Closure pack', exact: true });
+  await expect(handover.getByText(/^Closure\s+pack\s+2\s+to\s+Qamar\s+Health\s+Cluster$/)).toBeVisible();
+  await expect(handover.getByText(/^Accepted\s+in\s+Almodeer\s+on\s+15\s+March\s+2027\s*·\s*Salma\s+Rahman$/)).toBeVisible();
   await expectAccessible(hana);
 });

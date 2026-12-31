@@ -1,7 +1,8 @@
 /**
  * An approved report as its files and its live link page show it (docs/reports-and-sponsor.md
  * sections 12.4, 12.6 and 12.7): its frozen content, with the names read now, laid out as the export
- * library's ReportDocument in one language or in English and Arabic side by side.
+ * library's ReportDocument in one language or in English and Arabic side by side, with the papers its
+ * approval covers.
  *
  * Only the frozen content gives what the report says: its words in each language, every figure as
  * shown, its charts' data and the logo it was approved with. Names (the organisation, the project, the
@@ -10,10 +11,12 @@
  * hand and the sources as end notes; a client's carry neither, because the client cannot open our
  * sources (section 12.4).
  */
-import { exportLanguages, type FrozenReportContent, type ReportContentPart, type ReportKind, type ReportLanguage, type ReportWords } from '@almodeer/domain';
+import { exportLanguages, outsidePaper, type FrozenReportContent, type ReportContentPart, type ReportKind, type ReportLanguage, type ReportWords } from '@almodeer/domain';
 import { audienceName, formatDate, interpolate, intlTag, messages, reportKindName, type Locale } from '@almodeer/i18n';
+import type { PaperVersion } from '../exports/paper/versions';
 import type { ReportBlock, ReportDocument, ReportFigure, ReportLogo, ReportVersion } from '../exports/report';
 import { BLOCK_FIELDS, TEXT_FIELDS, type BlockField, type ReportAudience, type TextField } from '../exports/reportFields';
+import { own } from '../reports/layout';
 
 /** What a report is shown with besides its content: its document's columns and the names read now. */
 export interface ReportFacts {
@@ -133,6 +136,25 @@ function versionOf(content: FrozenReportContent, facts: ReportFacts, language: L
   return { language, title, period, meta, blocks, footer: m.exports.preparedWith, fields: { ...names, ...shown } };
 }
 
+/** Who approved it and when; on our own side's papers also who prepared it, where that was somebody else. */
+function approvedLine(facts: ReportFacts, language: Locale): string | null {
+  const m = messages(language).reportFiles;
+  const approved = facts.approvedBy && facts.approvedOn ? interpolate(m.approvedBy, { name: own(language, facts.approvedBy), date: formatDate(language, facts.approvedOn, 'long') }) : null;
+  const prepared = facts.audience !== 'client' && facts.preparedBy && facts.preparedBy !== facts.approvedBy ? interpolate(m.preparedBy, { name: own(language, facts.preparedBy) }) : null;
+  return [approved, prepared].filter((x) => x !== null).join(' · ') || null;
+}
+
+/** The papers its approval covers. Side by side, the two that share a sheet, where that sheet had less room. */
+function papersOf(content: FrozenReportContent, facts: ReportFacts, languages: readonly Locale[]): PaperVersion[] | undefined {
+  const { paper } = content;
+  if (!paper) return undefined;
+  return languages.map((language) => {
+    const kept = (languages.length > 1 ? paper.both?.[language] : undefined) ?? paper[language];
+    if (!kept) throw new ReportWordsMissing(language);
+    return { paper: facts.audience === 'client' ? outsidePaper(kept) : kept, approved: approvedLine(facts, language) };
+  });
+}
+
 /**
  * The report in one language or both side by side, from its frozen content. A language the report is
  * not in is refused: a report in English alone has no Arabic words to show.
@@ -140,5 +162,6 @@ function versionOf(content: FrozenReportContent, facts: ReportFacts, language: L
 export function reportDocument(content: FrozenReportContent, facts: ReportFacts, language: ReportLanguage, logo: ReportLogo | null): ReportDocument {
   if (!exportLanguages(facts.language).includes(language)) throw new ReportWordsMissing(language === 'both' ? 'ar' : language);
   const versions: ReportDocument['versions'] = language === 'both' ? [versionOf(content, facts, 'en'), versionOf(content, facts, 'ar')] : [versionOf(content, facts, language)];
-  return { audience: facts.audience, versions, logo };
+  const papers = papersOf(content, facts, versions.map((v) => v.language));
+  return { audience: facts.audience, versions, logo, ...(papers ? { papers, onePage: facts.kind === 'sponsor_summary' } : {}) };
 }

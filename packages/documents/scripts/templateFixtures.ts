@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { crc32 } from 'node:zlib';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { chromium } from 'playwright-core';
-import { writePptx, type PptxParagraph } from '../src/pptx';
+import { writePptx, type PptxParagraph, type PptxSlide } from '../src/pptx';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const out = path.join(here, '..', '..', '..', 'apps', 'e2e', 'fixtures', 'templates');
@@ -164,26 +164,30 @@ const FOOTER = para(run(LABEL), 'Header');
 // PowerPoint.
 
 const text = (words: string, extra: Partial<PptxParagraph> = {}): PptxParagraph => ({ runs: [{ text: words, rtl: false }], rtl: false, ...extra });
+/** A slide with its title, and text boxes under each other, each a line high but the last, which goes as far down as the slide. */
+const slide = (title: string, ...boxes: PptxParagraph[]): PptxSlide => ({
+  title: { paragraph: text(title), box: { x: 48, y: 32, width: 1184, height: 72 } },
+  shapes: boxes.map((p, i) => ({ kind: 'text', box: { x: 48, y: 124 + 56 * i, width: 1184, height: i === boxes.length - 1 ? 548 - 56 * i : 40 }, paragraphs: [p] })),
+});
 
 function steeringDeck(): Uint8Array {
   const deck = writePptx({
     title: 'Sarab Systems steering committee template',
     creator: 'Almodeer test fixtures',
     accent: SARAB,
-    continued: (t) => t,
     slides: [
-      { title: text('{{project.name}}'), columns: [[{ type: 'text', paragraphs: [text('Steering committee, {{report.date}}', { size: 20 })] }, { type: 'text', paragraphs: [text(LABEL, { size: 10, color: '3A4A4A' })] }]] },
-      { title: text('Milestones'), columns: [[{ type: 'text', paragraphs: [text('{{chart.milestones}}')] }]] },
-      { title: text('Top risks'), columns: [[{ type: 'text', paragraphs: [text('{{risks.top}}')] }]] },
-      { title: text('Decisions for the committee'), columns: [[{ type: 'text', paragraphs: [text('{{decisions}}')] }]] },
-      { title: text('Budget forecast'), columns: [[{ type: 'text', paragraphs: [text('{{budget.forecast}}')] }]] },
+      slide('{{project.name}}', text('Steering committee, {{report.date}}', { size: 20 }), text(LABEL, { size: 10, color: '3A4A4A' })),
+      slide('Milestones', text('{{chart.milestones}}')),
+      slide('Top risks', text('{{risks.top}}')),
+      slide('Decisions for the committee', text('{{decisions}}')),
+      slide('Budget forecast', text('{{budget.forecast}}')),
     ],
   });
   // As PowerPoint stores a field typed in two formats: {{report.date}} split over two runs, its second half bold.
   const files = unzipSync(deck);
-  const slide = strFromU8(files['ppt/slides/slide1.xml']!);
-  const split = slide.replace(/<a:r>(<a:rPr [^>]*?) b="0"([^>]*>.*?<\/a:rPr>)<a:t>Steering committee, \{\{report\.date\}\}<\/a:t><\/a:r>/, (_, open: string, rest: string) => `<a:r>${open} b="0"${rest}<a:t>Steering committee, {{report.</a:t></a:r><a:r>${open} b="1"${rest}<a:t>date}}</a:t></a:r>`);
-  if (split === slide) throw new Error('The date field was not split');
+  const first = strFromU8(files['ppt/slides/slide1.xml']!);
+  const split = first.replace(/<a:r>(<a:rPr [^>]*?) b="0"([^>]*>.*?<\/a:rPr>)<a:t>Steering committee, \{\{report\.date\}\}<\/a:t><\/a:r>/, (_, open: string, rest: string) => `<a:r>${open} b="0"${rest}<a:t>Steering committee, {{report.</a:t></a:r><a:r>${open} b="1"${rest}<a:t>date}}</a:t></a:r>`);
+  if (split === first) throw new Error('The date field was not split');
   files['ppt/slides/slide1.xml'] = strToU8(split);
   return zipSync(files, { level: 6, mtime: new Date('2027-03-01T09:00:00Z') });
 }

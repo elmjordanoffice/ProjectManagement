@@ -137,7 +137,7 @@ describe('each line of "Since you last looked", in both languages', () => {
     ]);
     expect(both((l) => sinceLineText(l, { kind: 'question', asks: 'escalate', question: 'Ask Qamar for the interface specification.' }))).toEqual([
       'Escalated to you: Ask Qamar for the interface specification.',
-      'مُصعَّد إليك: Ask Qamar for the interface specification.',
+      'مطلوب منك تولّي الأمر: Ask Qamar for the interface specification.',
     ]);
     expect(both((l) => sinceLineText(l, { kind: 'answer', choice: null, option: 'Wait for the specification', question: 'How do we start the integration?' }))).toEqual([
       'Decided, choosing Wait for the specification: How do we start the integration?',

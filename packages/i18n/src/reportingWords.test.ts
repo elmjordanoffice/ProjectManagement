@@ -12,6 +12,7 @@ import {
   contractSource,
   behindUpdatedLine,
   countsFromLine,
+  datesWhole,
   forecastMethod,
   forecastSentence,
   forecastTitle,
@@ -375,5 +376,13 @@ describe('the confidence trend and the custom reports', () => {
     const line = reasonLines('ar', r.reasons[0]!, 'manager', { money: SAR })[0]!;
     expect(line).toContain(`${ISOLATE_START}Solution design accepted${ISOLATE_END}`);
     expect(r.reasons[0]).toMatchObject({ items: [{ taskId: planId('m2') }] });
+  });
+});
+
+describe('people’s own words on a paper', () => {
+  it('keep a day with its month in both languages, and are otherwise as they were written', () => {
+    expect(datesWhole('en', 'It was due on 7 March and 3 marches took 12 May out.')).toBe('It was due on 7\u00a0March and 3 marches took 12\u00a0May out.');
+    expect(datesWhole('en', 'We signed 2 Marchetti forms.')).toBe('We signed 2 Marchetti forms.');
+    expect(datesWhole('ar', 'كان موعد تصميم الحل 7 مارس، وموعد التكامل 30 أبريل.')).toBe('كان موعد تصميم الحل 7\u00a0مارس، وموعد التكامل 30\u00a0أبريل.');
   });
 });

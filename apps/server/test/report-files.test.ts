@@ -26,7 +26,7 @@ import { loadEnv } from '../src/env';
 import { reportDocument } from '../src/delivery/document';
 import { frozenLogo, readReport, reportFacts } from '../src/delivery/load';
 import { LocalEncryptedStore } from '../src/files';
-import { expectedCharts, expectedTexts, isDrawing, readBackDocx, readBackPdf, readBackPptx, readBackTemplate } from '../src/exports/readBack';
+import { expectedCharts, expectedTexts, isDrawing, readBackDocx, readBackPdf, readBackPptx, readBackTemplate, timesSaid } from '../src/exports/readBack';
 import { renderReport, type ReportDocument } from '../src/exports/report';
 import { fillReportTemplate, templateBranding } from '../src/exports/reportTemplates';
 import { baseEnv, client as clientFor, code, message, signIn } from './helpers';
@@ -125,7 +125,7 @@ describe('the nine files of the approved client progress report (C2)', { timeout
         const file = await download(url);
         expect(file.status).toBe(200);
         const doc = await documentOf(REPORT_FILES.client, language);
-        const texts = expectedTexts(doc);
+        const texts = expectedTexts(doc, format);
         const charts = await expectedCharts(doc, format, built.pdf);
         // The client's file carries what a client report may: no internal risk, no sources, no hand-edit notes.
         expect(texts.map((t) => t.text)).toContain(language === 'ar' ? 'خلافات على النطاق لأن الملحق أ مفقود.' : 'Scope disputes because Annex A is missing.');
@@ -160,7 +160,11 @@ describe('the nine files of the approved client progress report (C2)', { timeout
     const layout = readDocxLayout((await download(url)).bytes);
     const text = layout.paragraphs.map((p) => p.text).join('\n');
     expect(text).toContain('Edited by hand by Hana Aziz. Almodeer computed SAR\u00a0374,400.');
-    expect(text).toContain('Sources');
+    // Every source once, in one sentence at the foot of the paper.
+    expect(text.match(/The figures come from: /g)).toHaveLength(1);
+    expect(text).toContain(
+      'The figures come from: the status snapshot of 10 March 2027, the Schedule and its contract dates, budget lines, costs entered up to 28 February 2027, budget lines and the Schedule’s progress, spent and work done.',
+    );
     // The logo heads it; its drawings are the forecast, the milestone track and the budget: no ring.
     expect(layout.pictures.map((p) => p.alt)).toEqual([
       'Sarab Systems',
@@ -295,7 +299,7 @@ describe('organisation templates and the logo (C4)', { timeout: 180_000 }, () =>
     expect(file.status).toBe(200);
     const read = await readPdf(file.bytes, { runningLines: true });
     if ('refused' in read) throw new Error('refused');
-    expect(read.paragraphs.filter((p) => p.text === 'Sarab Systems: Monthly report, March 2027').length).toBe(read.pageCount);
+    expect(timesSaid(read.paragraphs, 'Sarab Systems: Monthly report, March 2027')).toBe(read.pageCount);
     const doc = await documentOf(REPORT_FILES.monthly, 'en');
     const branding = await templateBranding(fixture('sarab-report.docx'), doc, built.pdf);
     expect(branding).toMatchObject({ accent: '0F6E6E', header: 'Sarab Systems: Monthly report, March 2027' });
