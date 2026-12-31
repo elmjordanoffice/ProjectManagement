@@ -258,7 +258,7 @@ export function Dated({ page, e, date, w, changes }: Changing & { date: EntryDat
       <DayRuler
         today={today}
         value={past ? null : kept.value}
-        {...(past ? { was: { on: kept.value!, words: kept.value === today ? w.when.today : w.date.passed } } : null)}
+        {...(past ? { was: { on: kept.value!, words: kept.value === today ? w.when(today) : w.date.passed } } : null)}
         onChange={kept.set}
         {...(kept.value ? { onClear: () => kept.set(null) } : null)}
         label={title}
