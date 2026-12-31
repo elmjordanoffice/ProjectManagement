@@ -115,7 +115,8 @@ export function agilePlanShots(): AgilePlanShot[] {
           await show(p, w.byPhase);
           return toMiddle(p, p.getByRole('main').getByRole('link', { name: ar ? /^الدورة\s4 / : /^Sprint\s4 / }).first());
         }
-        await expect(p.getByRole('list', { name: w.sprints.lane, exact: true }).getByRole('link')).toHaveCount(10);
+        // Where they are too narrow to press, as on a tablet, the lane's name opens the list of them.
+        await expect(p.getByRole('list', { name: w.sprints.lane, exact: true }).getByRole('link').or(p.getByRole('button', { name: w.sprints.lane, exact: true }))).toHaveCount((p.viewportSize()?.width ?? 0) < 1100 ? 1 : 10);
       },
     },
     {
