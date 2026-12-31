@@ -860,7 +860,7 @@ test('one number stands in the navigation, beside Today: what needs you on the p
     for (const link of await nav.getByRole('link', { name: /^(?!Today)/ }).all()) await expect(link).not.toContainText(/\d/);
   }
   await openSpace(page, 'Run');
-  await expect(page.getByRole('main').getByText(/^1 to look back on today/)).toBeVisible();
+  await expect(page.getByRole('main').getByRole('link', { name: /^10\sMarch\s+One\sreview\sworkshop\swith\sthe\sclient\s+How\sdid\sit\sturn\sout\?$/ })).toBeVisible();
   // Layla's one commitment past its date waits for others' late work, so it stands with what is late behind them.
   const hers = page.getByRole('list', { name: 'Three more are late behind them' }).getByRole('listitem').filter({ hasText: 'Solution design accepted' });
   await expect(hers).toContainText(/You.*Waits\sfor\s.*3\s+days\s+late/s);
@@ -955,7 +955,7 @@ test('on a phone, the tab bar holds each role’s spaces with Deputy beside it, 
   await expectPage(page, 'Run');
   await homeOffers(page, 'layla', 'Run');
   // Its tiles carry what waits in them.
-  await expect(page.getByRole('main').getByText(/^1 to look back on today/)).toBeVisible();
+  await expect(page.getByRole('main').getByRole('link', { name: /^10\sMarch\s+One\sreview\sworkshop\swith\sthe\sclient\s+How\sdid\sit\sturn\sout\?$/ })).toBeVisible();
   // Report opens on its home, which leads to its pages, Reports and Health among them (docs/reports-and-sponsor.md section 3).
   await bar.getByRole('link', { name: 'Report', exact: true }).click();
   await expectPage(page, 'Report');
