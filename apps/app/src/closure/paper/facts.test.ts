@@ -22,6 +22,8 @@ describe('its days, its parts and its sums', () => {
     expect(lateBy({ dueOn: '2026-09-30', doneOn: '2026-10-28' })).toBe(28);
     expect(lateBy({ dueOn: '2026-10-28', doneOn: '2026-10-26' })).toBe(-2);
     expect(lateBy({ dueOn: null, doneOn: '2026-10-28' })).toBeNull();
+    // Two dates and no word on which holds: it is late against neither.
+    expect(lateBy({ dueOn: '2027-06-15', dueOr: { on: '2027-06-22', clause: 'Annex B, M4' }, doneOn: '2027-06-18' })).toBeNull();
   });
 
   it('leaves out a part whose every line was taken out, and says which were', () => {

@@ -10,7 +10,7 @@ export function InLanguage({ label, language, languages, onLanguage }: { label: 
   const other: Locale = language === 'en' ? 'ar' : 'en';
   if (layout === 'phone')
     return (
-      <View style={{ paddingHorizontal: 10 }}>
+      <View style={{ paddingHorizontal: 16 }}>
         <Act small onPress={() => onLanguage(other)}>
           {names[other]}
         </Act>

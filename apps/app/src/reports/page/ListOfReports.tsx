@@ -5,7 +5,7 @@ import type { ReportListRow, ReportsList } from '../data';
 import type { Reports } from './compose';
 import { paperPage, reportPage } from './hrefs';
 import { WaitingRow } from './ReportsView';
-import { forWhom, reportNamed, reportSpan } from './words';
+import { answerDay, forWhom, reportNamed, reportSpan } from './words';
 
 export function ListOfReports({ open, of, others, onClose }: { open: 'drafts' | 'sent' | 'others' | null; of: Reports; others: ReportsList['others']; onClose: () => void }) {
   const { locale } = useLook();
@@ -44,6 +44,6 @@ export function SentRow({ of, today, brief = false }: { of: ReportListRow; today
 export function OtherRow({ of, today, brief = false }: { of: ReportsList['others'][number]; today: string; brief?: boolean }) {
   const { locale } = useLook();
   const { sent: w } = reportsPageWords(locale);
-  const notes = [of.party && !brief ? forWhom(locale, { party: of.party, audience: null }) : null, of.sentOn ? interpolate(w.on, { date: slipDay({ locale, today }, of.sentOn) }) : null, of.sentBy && !brief ? interpolate(w.by, { name: personName(locale, of.sentBy) }) : null].filter((line) => line !== null);
+  const notes = [answerDay({ locale, today }, of), of.party && !brief ? forWhom(locale, { party: of.party, audience: null }) : null, of.sentOn ? interpolate(w.on, { date: slipDay({ locale, today }, of.sentOn) }) : null, of.sentBy && !brief ? interpolate(w.by, { name: personName(locale, of.sentBy) }) : null].filter((line) => line !== null);
   return <Row name={of.title} note={<Lines of={notes} />} open={{ href: paperPage(of) }} caret />;
 }

@@ -7,7 +7,8 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { dayNumber } from '@almodeer/charts';
-import { alsoReads, interpolate, outgoingPageWords, personName, pluralise, slipDay, type Locale } from '@almodeer/i18n';
+import { addCalendarDays } from '@almodeer/domain';
+import { interpolate, outgoingPageWords, personName, pluralise, slipDay, whoReads, type Locale } from '@almodeer/i18n';
 import { Act, Acts, Go, NotSaved, Second, useCopy, useLanding, useLook, useTell, Words, type TextNode } from '../../kit';
 import { EventPanel } from '../../contract/EventPanel';
 import { PayTerm } from '../../drawings';
@@ -156,7 +157,7 @@ function Instead({ page, manager, readOnly }: Pick<GivenProps, 'page' | 'manager
           </Acts>
         ) : null}
       </View>
-      {event ? <EventPanel key={event.factId} factId={event.factId} label={event.trigger} was={{ on: event.on, note: event.note }} today={page.today} onClose={() => setEvent(null)} /> : null}
+      {event ? <EventPanel key={event.factId} factId={event.factId} label={event.trigger} was={{ on: event.on, note: event.note }} signed={event.signed} today={page.today} onClose={() => setEvent(null)} /> : null}
     </>
   );
 }
@@ -196,7 +197,7 @@ function ToGive({ page, steps, manager, readOnly, taken, ...take }: GivenProps) 
           </Acts>
           {steps.markSent.error ? <NotSaved error={steps.markSent.error} why={steps.why(steps.markSent.error)} /> : null}
           <View>
-            <Note>{how.share.length ? `${w.give.reads} ${alsoReads(locale, how.share)}` : w.give.reads}</Note>
+            <Note>{whoReads(locale, how.share, false)}</Note>
             <Acts>
               <Act small landing="how" onPress={() => setOpen(true)}>
                 {from === today ? w.give.more : w.give.how}
@@ -235,7 +236,7 @@ function Has({ page, steps, signed, readOnly, taken: _taken, manager: _manager, 
         <Note>{sentOn === page.today ? w.has.sentToday : interpolate(w.has.sent, { date: slipDay({ locale, today: page.today }, sentOn) })}</Note>
         <ForClient />
         <View style={{ marginTop: 12 }}>
-          <Note>{page.readers.length ? `${w.give.readNow} ${alsoReads(locale, page.readers)}` : w.give.readNow}</Note>
+          <Note>{whoReads(locale, page.readers, true)}</Note>
         </View>
         {page.actions.export ? <Take go={false} steps={steps} {...take} /> : null}
         {signed.id ? (
@@ -303,7 +304,7 @@ function Payment({ page, steps, readOnly }: Pick<GivenProps, 'page' | 'steps' | 
       ) : null}
       {!paid && !late && dueOn && page.dueNonWorking ? (
         <View style={{ marginTop: 10 }}>
-          <Note>{interpolate(w.due.dayOff, { date: date(dueOn) })}</Note>
+          <Note>{interpolate(w.due.dayOff, { date: date(dueOn), after: date(addCalendarDays(dueOn, 1)) })}</Note>
         </View>
       ) : null}
       {page.actions.outcome && !readOnly ? (

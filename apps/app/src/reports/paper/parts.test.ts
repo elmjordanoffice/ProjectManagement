@@ -62,6 +62,8 @@ describe('a report as its sheet shows it', () => {
     expect(leadOf('\u2068Solution design accepted\u2069: الموعد 7 مارس 2027.', 'milestones')).toBe('\u2068Solution design accepted\u2069');
     expect(leadOf('Annex A is missing. It names the scope.', 'issues')).toBe('Annex A is missing.');
     expect(leadOf('This is what is due by 11 May 2027.', 'we_owe')).toBe('');
+    // In a register the name is a sentence, whatever is said with a colon after it.
+    expect(leadOf('Patients see their results sooner. Met. Reached its target on 31 December 2026: 2.0 days against 2.0.', 'benefits')).toBe('Patients see their results sooner.');
   });
 
   it('leaves out what its reader does not get, and gathers the parts with nothing to say', () => {

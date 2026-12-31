@@ -4,6 +4,7 @@
  * never said as a date alone: the page gives what it rests on once, under the view that uses it.
  */
 import { askDateWords } from './askDateWords';
+import { bothDays } from './bothDays';
 import { formatDate, formatNumber, formatPercent, interpolate, pluralise, textDirection, type Locale, type Plural } from './format';
 import { deliveredText, type DeliveredForWords } from './finishWords';
 import { firstName, isolateName, joinList, names, personName } from './names';
@@ -170,7 +171,7 @@ export function commitmentPageWords(locale: Locale, today: string) {
     return since <= 0 ? w.ago.today : since === 1 ? w.ago.yesterday : pluralise(locale, w.ago.days, since);
   };
   /** The day it is due; both while the contract gives two. */
-  const due = (on: string, or: string | null) => (or ? (on.slice(0, 7) === or.slice(0, 7) ? interpolate(locale === 'ar' ? '{a} أو {b}' : '{a} or {b}', { a: count(Number(on.slice(8))), b: day(or) }) : interpolate(locale === 'ar' ? '{a} أو {b}' : '{a} or {b}', { a: day(on), b: day(or) })) : day(on));
+  const due = (on: string, or: string | null) => bothDays(locale, on, or, { day });
   const works = (all: readonly string[]) => joinList(locale, all.map((text) => isolateName(locale, atWordsEnd(text))));
   return {
     ...w,

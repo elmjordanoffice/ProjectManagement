@@ -1,13 +1,16 @@
-/** Reports for whoever they are sent to: the latest first, then the ones before it. Nothing here says what is still being written. */
-import { interpolate, reportsPageWords, slipDay } from '@almodeer/i18n';
+/**
+ * Reports for whoever they are sent to: a closure pack that they answer first, then the latest report, then the ones before
+ * it. Nothing here says what is still being written.
+ */
+import { interpolate, pluralise, reportsPageWords, slipDay } from '@almodeer/i18n';
 import { Go, LeadFoot, LeadLine, PageHead, Rows, Tile, TilePage, useLook, WithDrawing, Words } from '../../kit';
 import type { ReportsList } from '../data';
 import type { Reports } from './compose';
-import { reportPage, REPORTS_PAGE } from './hrefs';
+import { paperPage, reportPage, REPORTS_PAGE } from './hrefs';
 import { OtherRow, SentRow } from './ListOfReports';
 import { OwnReports } from './OwnReports';
 import { ReportCover } from './ReportCover';
-import { reportNamed, reportSpan, sentToYou } from './words';
+import { answerDay, reportNamed, reportSpan, sentToYou, toAnswer, type Paper } from './words';
 
 /** The earlier ones that stand on the page itself. */
 const FEW = 4;
@@ -15,13 +18,15 @@ const FEW = 4;
 export function ToYou({ of, others }: { of: Reports; others: ReportsList['others'] }) {
   const { locale } = useLook();
   const w = reportsPageWords(locale);
+  const asked = toAnswer(others);
+  const rest = others.filter((o) => !asked.includes(o));
   return (
-    <TilePage head={<PageHead title={sentToYou(locale, of)} line={w.lineReader} />}>
-      {of.sent.length ? <SentTiles of={of} /> : null}
-      {others.length ? (
+    <TilePage head={<PageHead title={sentToYou(locale, of, asked)} line={w.lineReader} />}>
+      {asked.length ? <ToAnswer of={of} asked={asked} /> : of.sent.length ? <SentTiles of={of} /> : null}
+      {rest.length ? (
         <Tile size="full" name={w.others.name}>
           <Rows label={w.others.name}>
-            {others.slice(0, FEW).map((o) => (
+            {rest.slice(0, FEW).map((o) => (
               <OtherRow key={o.id} of={o} today={of.today} brief />
             ))}
           </Rows>
@@ -29,6 +34,49 @@ export function ToYou({ of, others }: { of: Reports; others: ReportsList['others
       ) : null}
       <OwnReports manages={false} />
     </TilePage>
+  );
+}
+
+/** The pack that whoever reads this answers, with the day it is asked for by, and the reports beside it. Another pack stands under the first. */
+export function ToAnswer({ of, asked }: { of: Reports; asked: readonly Paper[] }) {
+  const { locale } = useLook();
+  const w = reportsPageWords(locale);
+  const at = { locale, today: of.today };
+  const [first, ...more] = asked;
+  if (!first) return null;
+  return (
+    <>
+      <Tile tone="lead" size={of.sent.length ? 'lead' : 'full'}>
+        <LeadLine words={first.title} />
+        <Words weight="600" style={{ marginTop: 10 }}>
+          {answerDay(at, first)}
+        </Words>
+        {first.sentOn ? <Words tone="mute">{interpolate(w.sent.on, { date: slipDay(at, first.sentOn) })}</Words> : null}
+        <LeadFoot>
+          <Go arrow href={paperPage(first)}>
+            {w.answer.go}
+          </Go>
+        </LeadFoot>
+      </Tile>
+      {of.sent.length ? (
+        <Tile size="beside" name={w.answer.reports} open={of.sent.length > FEW ? { href: `${REPORTS_PAGE}?view=sent`, words: w.sent.all } : undefined}>
+          <Rows label={w.answer.reports}>
+            {of.sent.slice(0, FEW).map((r) => (
+              <SentRow key={r.id} of={r} today={of.today} brief />
+            ))}
+          </Rows>
+        </Tile>
+      ) : null}
+      {more.length ? (
+        <Tile size="full" name={pluralise(locale, w.title.answer, more.length)}>
+          <Rows label={pluralise(locale, w.title.answer, more.length)}>
+            {more.map((o) => (
+              <OtherRow key={o.id} of={o} today={of.today} brief />
+            ))}
+          </Rows>
+        </Tile>
+      ) : null}
+    </>
   );
 }
 

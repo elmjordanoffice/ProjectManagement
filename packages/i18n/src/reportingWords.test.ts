@@ -91,7 +91,7 @@ describe('the seeded patient portal on 10 March 2027', () => {
     const seed = await seedProject();
     const r = projectStatus({ day: '2027-03-10', evidence: seedEvidence(seed), previous: null });
     expect(reasonLines('en', r.reasons[0]!, 'sponsor', { money: SAR })).toEqual(['Solution design accepted was due on 7 March 2027 (Annex B, M2) and is not done or accepted.']);
-    expect(plain(reasonLines('ar', r.reasons[0]!, 'sponsor', { money: SAR })[0]!)).toBe('كان موعد Solution design accepted في 7 مارس 2027 (Annex B, M2)، ولم يُنجَز ولم يُقبَل بعد.');
+    expect(plain(reasonLines('ar', r.reasons[0]!, 'sponsor', { money: SAR })[0]!)).toBe('كان موعد Solution design accepted في 7 مارس 2027 (الملحق ب، M2)، ولم يُنجَز ولم يُقبَل بعد.');
     expect(r.building.flatMap((b) => reasonLines('en', b, 'manager', { money: SAR }))).toEqual([
       'The likely finish at the pace so far, 8 December 2027, has been after the contract date, 31 August 2027, since 10 March 2027.',
       'Since 10 March 2027, the work would cost SAR\u00a03,908,653.85 if costs carry on as they have so far, above the budget of SAR\u00a03,600,000.',
@@ -181,9 +181,9 @@ describe('the seeded patient portal on 10 March 2027', () => {
     for (const s of [en.reporting, en.foresight, en.customReports].flatMap(strings)) expect(s).not.toMatch(/working days? (late|early|earlier|later|before|after)\b|\blate by [^.]*working day/i);
     for (const s of [ar.reporting, ar.foresight, ar.customReports].flatMap(strings)) expect(s).not.toMatch(/(تأخّر|التأخّر)[^.،]*(أيام|يوم|يوما|يومَي) عمل/);
     expect([en.reporting.custom.measures.working_days_late, ar.reporting.custom.measures.working_days_late]).toEqual(['Days late at the finish', 'أيام التأخّر عند الإنجاز']);
-    // Late alone is past due and not done; what counts more says so in its name.
+    // Late alone is past due and not done; what counts more says that it finishes late, and the report says what that holds.
     expect([en.reporting.custom.measures.tasks_overdue, en.reporting.custom.measures.milestones_overdue, en.reporting.custom.measures.commitments_overdue]).toEqual(['Late tasks', 'Late milestones', 'Late commitments']);
-    for (const m of ['tasks_late', 'milestones_missed'] as const) expect([en.reporting.custom.measures[m], ar.reporting.custom.measures[m]]).toEqual([expect.stringMatching(/finished late or expected to$/), expect.stringMatching(/أو المتوقَّع إنجازها بعده$/)]);
+    for (const m of ['tasks_late', 'milestones_missed'] as const) expect([en.reporting.custom.measures[m], ar.reporting.custom.measures[m]]).toEqual([expect.stringMatching(/ that finish late$/), expect.stringMatching(/ التي تنتهي بعد موعدها$/)]);
   });
 
   it('reads the budget of section 7.5', async () => {
@@ -243,7 +243,7 @@ describe("Today's warning on Jabal Sahr clinics booking (section 1, item 11)", (
       'Integration complete was due on 5 March 2027 (Clause 4.2) or 30 April 2027 (Annex B, M3) and is not done or accepted. The contract gives two dates for it, and the earlier counts until one is kept.',
     ]);
     expect(plain(reasonLines('ar', missed, 'sponsor', { money: SAR })[0]!)).toBe(
-      'كان موعد Integration complete في 5 مارس 2027 (البند 4.2) أو 30 أبريل 2027 (Annex B, M3)، ولم يُنجَز ولم يُقبَل بعد. وفي العقد موعدان له، ويُحتسب الأسبق منهما إلى أن يُعتمد أحدهما.',
+      'كان موعد Integration complete في 5 مارس 2027 (البند 4.2) أو 30 أبريل 2027 (الملحق ب، M3)، ولم يُنجَز ولم يُقبَل بعد. وفي العقد موعدان له، ويُحتسب الأسبق منهما إلى أن يُعتمد أحدهما.',
     );
     expect(reasonLines('en', { key: 'key_date_missed', items: [two] }, 'manager', { money: SAR })[0]).toContain('5 March 2027 (Clause 4.2) or 30 April 2027 (Annex B, M3) and is not done. The contract gives two dates');
     // One date, or two that were settled, reads as before.
@@ -329,12 +329,12 @@ describe('"How this status is set" (section 9.3)', () => {
 });
 
 describe('what stands on a drawing (section 5)', () => {
-  it('names where the contract sets a date in the reader’s words: a clause as their language says it, any other source as the contract has it', () => {
+  it('names where the contract sets a date in the reader’s words: a clause and an annex as their language says them, and a milestone’s code as the contract has it', () => {
     expect(contractSource('en', 'Clause 4.4')).toBe('Clause 4.4');
     expect(contractSource('ar', 'Clause 4.4')).toBe('البند 4.4');
     expect(contractSource('en', 'البند 2.1')).toBe('Clause 2.1');
     expect(contractSource('en', 'Annex B, M2')).toBe('Annex B, M2');
-    expect(contractSource('ar', 'Annex B, M2')).toBe(`${ISOLATE_START}Annex B, M2${ISOLATE_END}`);
+    expect(contractSource('ar', 'Annex B, M2')).toBe(`الملحق ب، ${ISOLATE_START}M2${ISOLATE_END}`);
     // On a visual a date or a clause is one unit, never split across lines.
     expect(noBreak('31 Aug 2027')).toBe('31\u00a0Aug\u00a02027');
   });

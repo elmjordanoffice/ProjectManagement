@@ -471,7 +471,7 @@ describe('exporting commitments', () => {
     // The release's contract date is not settled: the list holds both days, and the sheet says so beside the earlier one.
     const release = list.commitments.find((x) => x.name === 'Release for user acceptance testing')!;
     expect([release.due, release.otherDue]).toEqual(['2027-06-15', '2027-06-22']);
-    expect(rows.find((r) => r[1] === release.name)![5]).toBe('Due 15 June or 22 June 2027; the contract gives two dates');
+    expect(rows.find((r) => r[1] === release.name)![5]).toBe('Due 15 or 22 June 2027; the contract gives two dates');
     const review = rows.find((r) => r[1] === 'Client review of the design')!;
     expect(review[13]).toMatch(/^Held up by two late pieces: Write the solution design document \(Yousef Karim, \d+ days\) and UX design and clickable prototype \(Dana Yassin, \d+ days\)$/);
     const ar = await rowsOf('yousef', 'ar');
@@ -500,7 +500,7 @@ describe('exporting commitments', () => {
     // The testing release has two dates in the contract, and the client's page and file hold both.
     const release = (await api('salma').commitments.party.query({ projectId: P })).commitments.find((x) => x.name === 'Release for user acceptance testing')!;
     expect([release.due, release.otherDue]).toEqual(['2027-06-15', '2027-06-22']);
-    expect((await rowsOf('salma')).find((r) => r[0] === release.name)![3]).toBe('Due 15 June or 22 June 2027; the contract gives two dates');
+    expect((await rowsOf('salma')).find((r) => r[0] === release.name)![3]).toBe('Due 15 or 22 June 2027; the contract gives two dates');
     const review = (await rowsOf('salma')).find((r) => r[0] === 'Client review of the design')!;
     // Who waits on it is the project team, and not which of our people (E165).
     expect(review.slice(6, 7).concat(review.slice(11, 13))).toEqual(['Waiting', 'Waits for the project team', 'The project team']);

@@ -11,7 +11,7 @@ import { TRPCError } from '@trpc/server';
 import type { ReportAudience, ReportKind } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
 import { composeReport, defaultBlocks, periodFor, type ComposeRequest, type Composition } from './compose';
-import { computedOnly, parseContent, type ContentBlockKey, type FigureSource, type FigureSpec, type FigureUnit, type FigureValue, type ReportContent } from './content';
+import { computedOnly, contractDates, parseContent, sameFact, type ContentBlockKey, type FigureSource, type FigureSpec, type FigureUnit, type FigureValue, type ReportContent } from './content';
 import { freezeContent } from './frozen';
 import { reportTitle, type FigureRow } from './layout';
 import { loadSources, type ReportSources } from './sources';
@@ -99,9 +99,9 @@ export function composedFigures(specs: readonly FigureSpec[]): ReportContent['fi
 }
 
 /**
- * Writes a composition's figures: a new figure is added, a figure still composed takes its new
- * computed value and keeps any hand edit, and a figure no longer composed is removed. Returns the rows
- * as they now stand.
+ * Writes a composition's figures: a new figure is added, with the hand edit of the same fact where the
+ * report already gave it elsewhere, a figure still composed takes its new computed value and keeps any
+ * hand edit, and a figure no longer composed is removed. Returns the rows as they now stand.
  */
 async function writeFigures(tx: Tx, report: { id: string; projectId: string }, specs: readonly FigureSpec[]): Promise<(FigureRow & { id: string })[]> {
   const existing = await readFigures(tx, report.id);
@@ -114,9 +114,10 @@ async function writeFigures(tx: Tx, report: { id: string; projectId: string }, s
       await tx.execute(sql`update report_figure set label = ${spec.label}, unit = ${spec.unit}, source = ${JSON.stringify(spec.source)}::jsonb,
                              computed = ${JSON.stringify(spec.computed)}::jsonb, updated_at = now() where id = ${found.id}`);
     } else {
-      await tx.execute(sql`insert into report_figure (id, org_id, project_id, report_id, key, label, unit, source, computed)
+      const edited = existing.find((e) => e.edited !== null && sameFact(e, spec))?.edited ?? null;
+      await tx.execute(sql`insert into report_figure (id, org_id, project_id, report_id, key, label, unit, source, computed, edited)
                            values (app.uuidv7(), app.org_id(), ${report.projectId}, ${report.id}, ${spec.key}, ${spec.label}, ${spec.unit},
-                                   ${JSON.stringify(spec.source)}::jsonb, ${JSON.stringify(spec.computed)}::jsonb)`);
+                                   ${JSON.stringify(spec.source)}::jsonb, ${JSON.stringify(spec.computed)}::jsonb, ${edited === null ? null : JSON.stringify(edited)}::jsonb)`);
     }
   }
   return readFigures(tx, report.id);
@@ -277,16 +278,19 @@ export async function recompose(
 }
 
 /**
- * A manager changes one figure by hand, or takes the computed value back (null). The status, its
- * "since" day and the forecast's dates are never edited by hand (`computedOnly`).
+ * A manager changes one figure by hand, or takes the computed value back (null), wherever the report
+ * gives that fact. The status, its "since" day and the forecast's dates are never edited by hand
+ * (`computedOnly`), and neither is a date the contract gives (`contractDates`).
  */
 export async function editFigure(tx: Tx, report: ReportRow, version: number, key: string, value: FigureValue | null): Promise<number> {
-  const figure = (await readFigures(tx, report.id)).find((f) => f.key === key);
+  const figures = await readFigures(tx, report.id);
+  const figure = figures.find((f) => f.key === key);
   if (!figure) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
-  if (value !== null && computedOnly(figure.source)) throw new TRPCError({ code: 'BAD_REQUEST', message: 'notEditable' });
+  if (value !== null && (computedOnly(figure.source) || contractDates(report.content.blocks).has(key))) throw new TRPCError({ code: 'BAD_REQUEST', message: 'notEditable' });
   if (value !== null && !fitsUnit(figure.unit, value)) throw new TRPCError({ code: 'BAD_REQUEST', message: 'badValue' });
   const edited = value === null || JSON.stringify(value) === JSON.stringify(figure.computed) ? null : value;
-  await tx.execute(sql`update report_figure set edited = ${edited === null ? null : JSON.stringify(edited)}::jsonb, updated_at = now() where id = ${figure.id}`);
+  for (const place of figures.filter((f) => sameFact(f, figure)))
+    await tx.execute(sql`update report_figure set edited = ${edited === null ? null : JSON.stringify(edited)}::jsonb, updated_at = now() where id = ${place.id}`);
   return writeContent(tx, report.id, version, report.content, await readFigures(tx, report.id));
 }
 
