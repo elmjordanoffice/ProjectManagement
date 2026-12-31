@@ -144,7 +144,7 @@ test('H19: Ask refuses to compare or rate people, to draft, and to say what the 
   await page.context().close();
   // A finished project has no likely finish left, so the same question is told the day it was done.
   const hana = await open(browser, 'hana', qlr);
-  await expect((await ask(hana, Q10, 'This project', 'outcome')).getByText(/^Finished on \d+ \w+ 202\d/)).toBeVisible();
+  await expect((await ask(hana, Q10, 'This project', 'outcome')).getByText(/^Finished on \d+\s\w+\s202\d/)).toBeVisible();
   await hana.context().close();
 });
 
