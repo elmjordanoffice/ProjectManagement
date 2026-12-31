@@ -1,6 +1,6 @@
 import type { Stage } from '@almodeer/domain';
 import { givenSaid, reportsPageWords } from '@almodeer/i18n';
-import { Coming, PageHead, Tile, TilePage, useLook, Words } from '../kit';
+import { Coming, PageHead, TilePage, useLook } from '../kit';
 import { unanswered } from '../lib/waiting';
 import { useReportsList } from '../reports/data';
 import { SentTiles, ToAnswer } from '../reports/page/ToYou';
@@ -20,18 +20,12 @@ export function ToThem({ stage }: { stage: Stage }) {
   const asked = toAnswer(sent.data.others);
   const given = latest?.sentOn ? givenSaid({ locale, today: of.today }, { count: of.sent.length, party: facts.data?.kind === 'party' ? facts.data.party : null, on: latest.sentOn }) : undefined;
   return (
-    <TilePage head={<PageHead title={sentToYou(locale, of, asked)} line={asked.length ? undefined : given} />}>
+    <TilePage head={<PageHead title={sentToYou(locale, of, asked)} line={asked.length ? undefined : (given ?? (latest ? undefined : w.reader.empty))} />}>
       {asked.length ? (
         <ToAnswer of={of} asked={asked} />
       ) : of.sent.length ? (
         <SentTiles of={of} dated={!given} />
-      ) : (
-        <Tile size="full" name={m.reports.page.title}>
-          <Words tone="mute" style={{ marginTop: 6 }}>
-            {w.reader.empty}
-          </Words>
-        </Tile>
-      )}
+      ) : null}
       <StagesTile stage={stage} today={of.today} size="full" />
     </TilePage>
   );

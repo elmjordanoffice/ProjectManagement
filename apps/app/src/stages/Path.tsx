@@ -39,9 +39,10 @@ function Lying({ now, today, checks, pageOf, here = true }: PathProps) {
   const { c, locale, scale } = useLook();
   const { path } = stagesPageWords(locale);
   const [width, setWidth] = useState(0);
-  const stages = pathOf(now, checks);
-  const stones = stonesIn(stages.map((stage) => stage.checks?.total ?? 0), (width - GAP * (stages.length - 2)) / (stages.length - 1), scale);
-  const along = stages.pop()!;
+  const all = pathOf(now, checks);
+  const stages = all.filter(({ is }) => is !== 'along');
+  const along = all.find(({ is }) => is === 'along');
+  const stones = stonesIn(all.map((stage) => stage.checks?.total ?? 0), (width - GAP * (stages.length - 1)) / stages.length, scale);
   const bracket = { height: 7, borderColor: c.planned, borderBottomWidth: 1.5 };
   const at = { locale, today };
   const words = (stage: PathStage) => <Stage stage={stage} today={today} href={hrefOf(stage, checks, pageOf, here)} />;
@@ -68,22 +69,24 @@ function Lying({ now, today, checks, pageOf, here = true }: PathProps) {
         ))}
       </View>
       {/* Alongside the middle two, from the start of the second to the end of the third: the same four columns again. */}
-      <View style={{ flexDirection: 'row', gap: GAP, marginTop: 28 }}>
-        <View style={{ flex: 1 }} />
-        <View style={{ flex: 1, minWidth: 0, gap: 8 }}>
-          <View aria-hidden style={[bracket, { borderStartWidth: 1.5, marginEnd: -GAP }]} />
-          {words(along)}
+      {along ? (
+        <View style={{ flexDirection: 'row', gap: GAP, marginTop: 28 }}>
+          <View style={{ flex: 1 }} />
+          <View style={{ flex: 1, minWidth: 0, gap: 8 }}>
+            <View aria-hidden style={[bracket, { borderStartWidth: 1.5, marginEnd: -GAP }]} />
+            {words(along)}
+          </View>
+          <View style={{ flex: 1, minWidth: 0, gap: 8 }}>
+            <View aria-hidden style={[bracket, { borderEndWidth: 1.5 }]} />
+            {along.checks ? (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', alignContent: 'center', columnGap: 10, minHeight: 44 }}>
+                <Count of={along.checks} says={stageNote(at, along)!} {...stones} />
+              </View>
+            ) : null}
+          </View>
+          <View style={{ flex: 1 }} />
         </View>
-        <View style={{ flex: 1, minWidth: 0, gap: 8 }}>
-          <View aria-hidden style={[bracket, { borderEndWidth: 1.5 }]} />
-          {along.checks ? (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', alignContent: 'center', columnGap: 10, minHeight: 44 }}>
-              <Count of={along.checks} says={stageNote(at, along)!} {...stones} />
-            </View>
-          ) : null}
-        </View>
-        <View style={{ flex: 1 }} />
-      </View>
+      ) : null}
     </View>
   );
 }

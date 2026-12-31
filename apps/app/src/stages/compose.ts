@@ -27,11 +27,12 @@ export interface PathStage {
   /** The day the project moved on from it, for one that is behind it. */
   leftOn: string | null;
 }
-/** The path, stage by stage, and what is kept up alongside it last. */
+/** The path, stage by stage, and what is kept up alongside it last. That is no stage, only checks: whoever isn't given them has the stages alone. */
 export function pathOf(now: Stage, checks: Checks | null): PathStage[] {
   const counted = (stage: Shown) => (checks ? countOf(itemsOf(checks, stage)) : null);
   const is = { current: 'now', done: 'passed', upcoming: 'ahead' } as const;
-  return [...STAGES.map((id): PathStage => ({ id, is: is[stageState(id, now)], checks: counted(id), leftOn: checks?.left.find(({ stage }) => stage === id)?.on ?? null })), { id: 'monitoring', is: 'along', checks: counted('monitoring'), leftOn: null }];
+  const stages = STAGES.map((id): PathStage => ({ id, is: is[stageState(id, now)], checks: counted(id), leftOn: checks?.left.find(({ stage }) => stage === id)?.on ?? null }));
+  return checks ? [...stages, { id: 'monitoring', is: 'along', checks: counted('monitoring'), leftOn: null }] : stages;
 }
 
 /** A stone and the room after it, at their own size. */

@@ -15,7 +15,7 @@ describe('how much of a stage is ready', () => {
 
 describe('the path', () => {
   it('marks the stage the project is in, what is behind it and what is ahead, and ends in what runs alongside', () => {
-    expect(pathOf('planning', null).map(({ id, is }) => [id, is])).toEqual([
+    expect(pathOf('planning', checks([])).map(({ id, is }) => [id, is])).toEqual([
       ['initiating', 'passed'],
       ['planning', 'now'],
       ['executing', 'ahead'],
@@ -24,15 +24,17 @@ describe('the path', () => {
     ]);
   });
 
-  it('counts nothing for whoever is given the path alone', () => {
-    expect(pathOf('planning', null).every(({ checks: counted }) => counted === null)).toBe(true);
+  it('counts nothing for whoever is given the path alone, who has the four stages and not what is only checks', () => {
+    const alone = pathOf('planning', null);
+    expect(alone.map(({ id }) => id)).toEqual(['initiating', 'planning', 'executing', 'closing']);
+    expect(alone.every(({ checks: counted }) => counted === null)).toBe(true);
     expect(pathOf('planning', checks([item('a', 'ready')]))[0]!.checks).toEqual({ open: 0, ready: 1, total: 1 });
   });
 
   it('has the day of a stage the project moved on from, and none for one that was skipped or for whoever is given the path alone', () => {
     const days = (of: Checks | null) => pathOf('executing', of).map(({ leftOn }) => leftOn);
     expect(days(checks([]))).toEqual(['2027-02-03', null, null, null, null]);
-    expect(days(null)).toEqual([null, null, null, null, null]);
+    expect(days(null)).toEqual([null, null, null, null]);
   });
 });
 
