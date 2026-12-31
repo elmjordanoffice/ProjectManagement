@@ -1,10 +1,11 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { Redirect, useRouter, type Href } from 'expo-router';
 import { formatNumber, type DecisionPageWords, type LessonPageWords } from '@almodeer/i18n';
 import { Stone } from '../drawings';
 import { BackTo, FullTable, Loading, Menu, NotLoaded, Nothing, NotShared, Tool, useInFrame, useLook, Views, Words, Workbench } from '../kit';
 import type { Column } from '../kit/parts/contract';
 import { costLines, own } from '../knowledge/words';
+import { useToView } from '../lib/toView';
 import { useTRPCClient } from '../lib/trpc';
 import { costOf, written } from '../lessons/read';
 import { useLessons, useLessonWords, useOrigins } from '../lessons/useLessons';
@@ -20,21 +21,19 @@ import { decisionHref } from './place';
 import { dayOf, groupsOf, replacedOf } from './view';
 
 type Register = 'log' | 'lessons';
-const LOG = '/plan/decisions';
+const HOME: Record<Register, string> = { log: '/run/decisions', lessons: '/run/lessons' };
 
 /** Every decision, or every lesson, in one table: for reading across and for taking it out as a file. */
-export default function TablePage() {
+export function TablePage({ of }: { of: Register }) {
   const { m } = useLook();
-  const { view } = useLocalSearchParams<{ view?: string }>();
   const { offered, waits, failed } = useDecisionsViews();
   const w = useDecisionWords('');
   const shown = (['log', 'lessons'] as const).filter((id) => offered.includes(id));
-  const at = shown.find((id) => id === view) ?? shown[0];
-  if (!at) {
-    const back = waits || failed ? { words: w.title, href: LOG } : { words: m.nav.spaces.plan, href: '/plan' };
-    return <Framed back={back}>{failed ? <NotLoaded error={failed.error} onRetry={failed.retry} /> : waits ? <Loading blocks={[{ kind: 'rows', count: 8 }]} /> : <NotShared back={back} />}</Framed>;
-  }
-  return at === 'log' ? <Decisions offered={shown} /> : <Lessons offered={shown} />;
+  if (shown.includes(of)) return of === 'log' ? <Decisions offered={shown} /> : <Lessons offered={shown} />;
+  // The other of the two is shown to whoever may read that one alone.
+  if (shown[0]) return <Redirect href={`${HOME[shown[0]]}/table` as Href} />;
+  const back = waits || failed ? { words: w.views[of], href: HOME[of] } : { words: m.nav.spaces.run, href: '/run' };
+  return <Framed back={back}>{failed ? <NotLoaded error={failed.error} onRetry={failed.retry} /> : waits ? <Loading blocks={[{ kind: 'rows', count: 8 }]} /> : <NotShared back={back} />}</Framed>;
 }
 
 interface FramedProps {
@@ -47,17 +46,17 @@ interface FramedProps {
 }
 
 function Framed({ back, at = 'log', offered = [], count, onExport, children }: FramedProps) {
-  const router = useRouter();
+  const show = useToView();
   const w = useDecisionWords('');
-  const to = back ?? { words: w.title, href: at === 'lessons' ? `${LOG}?view=lessons` : LOG };
-  useInFrame({ name: w.title, back: to });
-  const choose = (id: Register) => router.setParams({ view: id === 'log' ? undefined : id });
+  const to = back ?? { words: w.views[at], href: HOME[at] };
+  const name = at === 'log' || offered.includes('log') ? w.title : w.views.lessons;
+  useInFrame({ name, back: to });
   return (
     <Workbench
-      name={w.title}
+      name={name}
       {...(count ? { count } : null)}
       back={<BackTo {...to} />}
-      views={offered.length > 1 ? <Views at="line" label={w.views.label} of={offered.map((id) => ({ id, words: w.views[id] }))} shown={at} onShow={choose} /> : undefined}
+      views={offered.length > 1 ? <Views at="line" label={w.views.label} of={offered.map((id) => ({ id, words: w.views[id] }))} shown={at} onShow={(id) => show(`${HOME[id]}/table`)} /> : undefined}
       end={onExport ? <Menu label={w.more} groups={[[{ words: w.export, onPress: onExport }]]} button={(way) => <Tool icon={DotsThreeIcon} label={w.more} {...way} />} /> : null}
       flow={!count}
     >
@@ -103,7 +102,7 @@ function DecisionTable({ log, offered }: { log: DecisionLog; offered: readonly R
             rows={rows}
             idOf={(d) => d.id}
             groups={groups.map((g) => ({ id: g.id, name: w.groups[g.id], rows: g.decisions }))}
-            onOpen={(d) => router.push(decisionHref('plan', d))}
+            onOpen={(d) => router.push(decisionHref(d))}
             entry={(d) => ({
               mark: <Stone state={stoneOf(d)} />,
               note: (
@@ -195,7 +194,7 @@ function Lessons({ offered }: { offered: readonly Register[] }) {
             columns={columns}
             rows={lessons}
             idOf={(e) => e.id}
-            onOpen={(e) => router.push(`${LOG}?view=lessons&entry=${e.id}` as Href)}
+            onOpen={(e) => router.push(`${HOME.lessons}?entry=${e.id}` as Href)}
             entry={(e) => ({
               note: (
                 <Words as="note" tone="mute">

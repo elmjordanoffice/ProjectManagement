@@ -71,7 +71,7 @@ export const en = {
     team: 'People',
     stages: 'Stages',
     /** Other names that search finds a page by: the one it had, or the one on the button that opens it. */
-    known: { team: 'Team and roles', risks: 'Risks and issues', rehearsal: 'How could it fail?', sponsorView: 'See it as the sponsor' },
+    known: { team: 'Team and roles', risks: 'Risks and issues', decisions: 'Decisions and lessons', rehearsal: 'How could it fail?', sponsorView: 'See it as the sponsor' },
     /** The four spaces (docs/design-system.md section 8): the tabs, the rail and the sidebar. */
     spaces: {
       today: 'Today',
@@ -1323,12 +1323,11 @@ export const en = {
    * table, the entry's sheet, drafts and proposed changes, and the exports.
    */
   registerPages: {
-    pages: { scope: 'Scope and quality', risks: 'Risks', stakeholders: 'Stakeholders', decisions: 'Decisions and lessons' },
+    pages: { scope: 'Scope and quality', risks: 'Risks', stakeholders: 'Stakeholders' },
     pageLines: {
       scope: 'Each deliverable on its way to acceptance, and the benefits they bring.',
       risks: 'Risks, assumptions, issues and dependencies, with what needs attention first.',
       stakeholders: 'Who has a stake in the project, and how each hears from us.',
-      decisions: 'What the project learned, written down while it is fresh.',
     },
     views: {
       deliverables: 'Deliverables',
@@ -1666,7 +1665,7 @@ export const en = {
       /** Beside the assumption log's date line: the open assumptions with no date to verify them by. */
       undated: 'No verify-by date',
     },
-    /** Decisions and lessons → Lessons (section 6.7). */
+    /** Decisions → Lessons (section 6.7). */
     lessons: {
       sentence: plural({ one: '1 lesson recorded; the latest on {date}.', other: '{count} lessons recorded; the latest on {date}.' }),
       empty: 'No lesson recorded yet.',

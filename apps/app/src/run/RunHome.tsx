@@ -129,7 +129,7 @@ function usePageOf(data: CommitmentsData, tasks: PlanSnapshot['tasks'], pieces: 
       const said = mentions.count ? talk.lineOf('mentions', mentions.count) : waiting ? talk.lineOf(runsProject(projectRole) ? 'waits' : 'yours', waiting) : null;
       return { ...at, fact: { words: said ?? talk.nothing, needs: !!said } };
     }
-    if (page.key === 'runDecisions' && decisions) {
+    if (page.key === 'decisions' && decisions) {
       const c = decisionCounts(decisions.decisions, decisions.today);
       const line = w.decisionsOf({ lookBack: c.toLookBack, open: c.toMake, decides: decisions.canDecide, withSponsor: c.withSponsor, sponsor: sponsorAsked(decisions.decisions) });
       const waiting = decisions.decisions.filter((d) => groupOf(d) !== 'decided');

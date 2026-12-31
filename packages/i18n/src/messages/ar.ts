@@ -72,7 +72,7 @@ export const ar: Messages = {
     commitments: 'الالتزامات',
     team: 'الأشخاص',
     stages: 'المراحل',
-    known: { team: 'الفريق والأدوار', risks: 'المخاطر والمشكلات', rehearsal: 'كيف قد يتعثّر المشروع؟', sponsorView: 'عرضه كما يراه الراعي' },
+    known: { team: 'الفريق والأدوار', risks: 'المخاطر والمشكلات', decisions: 'القرارات والدروس', rehearsal: 'كيف قد يتعثّر المشروع؟', sponsorView: 'عرضه كما يراه الراعي' },
     spaces: {
       today: 'اليوم',
       plan: 'الخطة',
@@ -1471,12 +1471,11 @@ export const ar: Messages = {
     loadFailed: 'تعذّر تحميل السجل.',
   },
   registerPages: {
-    pages: { scope: 'النطاق والجودة', risks: 'المخاطر', stakeholders: 'أصحاب المصلحة', decisions: 'القرارات والدروس' },
+    pages: { scope: 'النطاق والجودة', risks: 'المخاطر', stakeholders: 'أصحاب المصلحة' },
     pageLines: {
       scope: 'مسار كل مُخرَج نحو القبول، والمنافع التي يحققها.',
       risks: 'المخاطر والافتراضات والمشكلات والاعتماديات، وما يحتاج إلى انتباه أولًا.',
       stakeholders: 'مَن لهم مصلحة في المشروع، وكيف يصل إليهم التواصل.',
-      decisions: 'ما تعلّمه المشروع، مدوَّنًا ما دام حاضرًا في الذهن.',
     },
     views: {
       deliverables: 'المُخرَجات',

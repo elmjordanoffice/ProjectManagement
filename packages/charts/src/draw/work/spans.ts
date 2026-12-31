@@ -46,7 +46,12 @@ export interface CountdownData {
   isOff: (day: number) => boolean;
   /** The days that matter, in their order. One day may have two. */
   notes: readonly number[];
+  /** What stands under the days are names, which are never broken: where one doesn't fit whole under its own day, none of them is there. */
+  named?: boolean;
 }
+
+/** How far a name may move from under its day to make room for the one beside it, as a part of its own width. */
+const UNDER = 1 / 4;
 
 /**
  * Days to a date: a tick a day from today, days off lowest, over the whole width. The keys of its words: `today`,
@@ -97,7 +102,12 @@ export function layCountdown(room: WorkRoom, data: CountdownData): SpansLaid & {
   while (first > 0 && takes(first) > w) first -= 1;
   const dated = noted.map((_, i) => i).filter((i) => i < first || i === noted.length - 1);
   const [, ...dates] = apart([today / 2, ...dated.map((i) => xs[own[i]!]!)], [today, ...dated.map((i) => dateW[i]!)], w);
-  const words = apart(xs, data.notes.map((_, i) => size(`note:${i}`).width), w);
+  const widths = data.notes.map((_, i) => size(`note:${i}`).width);
+  // Two names that meet each give way by half of what they need; other words keep the first where it is.
+  const mirrored = (of: readonly number[]) => [...of].reverse().map((x) => w - x);
+  const after = apart(xs, widths, w);
+  const words = data.named ? mirrored(apart(mirrored(xs), [...widths].reverse(), w)).map((x, i) => (x + after[i]!) / 2) : after;
+  const hidden = data.named && (widths.reduce((sum, width) => sum + width + 8, -8) > w || words.some((x, i) => Math.abs(x - xs[i]!) > widths[i]! * UNDER + 0.5));
   // Diamonds that would touch are drawn smaller, and two that would still lie on each other are one.
   const closest = Math.min(Infinity, ...noted.slice(1).map((day, i) => (day - noted[i]!) * pitch));
   const r = closest < 16 ? 5 : 7.5;
@@ -106,8 +116,10 @@ export function layCountdown(room: WorkRoom, data: CountdownData): SpansLaid & {
     if (i === noted.length - 1 || !touching(at(day), at(noted[i + 1]!), r)) shapes.push(...diamond('promised', at(day), y - 33, { r }));
   });
   dated.forEach((i, at) => places.push({ key: `on:${own[i]!}`, s: dates[at]!, y: 0, w: 130 * k, a: 'mid' }));
-  data.notes.forEach((_, i) => places.push({ key: `note:${i}`, s: words[i]!, y: y + 9 + s, w: Math.max(wide, least), a: 'mid' }));
-  return { height: y + 11 + s + Math.max(0, ...data.notes.map((_, i) => size(`note:${i}`).height)), shapes, places, numbers };
+  const notes = hidden ? [] : data.notes.map((_, i) => i);
+  // A name has the drawing's whole width to be measured in, so that it is never broken to find out whether it fits.
+  notes.forEach((i) => places.push({ key: `note:${i}`, s: words[i]!, y: y + 9 + s, w: data.named ? w : Math.max(wide, least), a: 'mid' }));
+  return { height: y + 11 + s + Math.max(0, ...notes.map((i) => size(`note:${i}`).height)), shapes, places, numbers };
 }
 
 export interface HowFarData {

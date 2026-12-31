@@ -12,7 +12,6 @@ const person = (id: string, of: { hasAccount?: boolean; onProject?: boolean } = 
 const party = (people: ReturnType<typeof person>[]) => ({ id: people[0]?.id ?? 'none', kind: 'internal', people }) as unknown as Party;
 const entry = (of: { open?: boolean; pastItsDate?: boolean; owner?: boolean }) =>
   ({ id: 'e', kind: 'issue', state: 'confirmed', open: of.open ?? true, pastItsDate: of.pastItsDate ?? false, owner: of.owner === false ? null : { name: 'Yousef' }, ownerId: 'y', reviewOn: '2027-04-01', fields: { severity: 'low' }, title: 'x' }) as unknown as Entry;
-const decision = (of: { decideBy?: string | null; status?: 'open' | 'decided'; lookBackOn?: string | null }) => ({ id: 'd', status: of.status ?? 'open', askedOfSponsor: false, decideBy: of.decideBy ?? null, lookBackOn: of.lookBackOn ?? null, outcome: null }) as never;
 
 describe('what each page of Plan has to say', () => {
   it('says of the contract what its page says first: what to settle, what to check, then the dates to set', () => {
@@ -95,15 +94,6 @@ describe('what each page of Plan has to say', () => {
     expect(factOf('rehearsal', managers({ rehearsal: { waiting: true, ways: [] } }))).toBeNull();
     expect(factOf('rehearsal', managers({ rehearsal: { waiting: false, ways: [{ answer: null }, { answer: {} }] } }))).toEqual({ fact: { is: 'ways', n: 2, open: 1 }, needs: true });
     expect(factOf('rehearsal', managers({}))).toBeNull();
-  });
-
-  it('puts a decision past its day first, then the days to come, then what to look back on', () => {
-    const back = decision({ status: 'decided', lookBackOn: TODAY });
-    const [soon, later] = [decision({ decideBy: '2027-03-15' }), decision({ decideBy: '2027-03-24' })];
-    expect(factOf('decisions', managers({ decisions: [later, back, decision({ decideBy: '2027-03-01' })] }))?.fact).toEqual({ is: 'pastDay', n: 1 });
-    expect(factOf('decisions', managers({ decisions: [later, back, soon] }))?.fact).toEqual({ is: 'due', on: ['2027-03-15', '2027-03-24'] });
-    expect(factOf('decisions', managers({ decisions: [back] }))?.fact).toEqual({ is: 'lookBack', n: 1 });
-    expect(factOf('decisions', reader({ decisions: [back] }))).toBeNull();
   });
 
   it('says on one line what needs somebody on its page and on those that stand in it, and leads to where it is said', () => {

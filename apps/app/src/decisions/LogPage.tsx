@@ -1,81 +1,84 @@
 /**
- * Plan → Decisions and lessons, and Run → Decisions (docs/spaces-and-registers.md sections 3.3, 6.6 and 12): one record,
- * two pages. Plan holds every decision the reader may read, in the order of their dates, with the project's lessons and,
- * for the managers, the lessons of other projects that fit this one. Run holds what is still to decide and to look back
- * on. Someone who reads none of it is sent to the space's home.
+ * Run → Decisions (docs/spaces-and-registers.md sections 3.3, 6.6 and 12): every decision the reader may read, in the order of
+ * their dates, what waits before what was decided. Beside it stand the project's lessons and, for the managers, the lessons of
+ * other projects that fit this one, at an address of their own. Whoever reads lessons and no decision has a page of lessons,
+ * and someone who reads none of it is sent to the space's home.
  */
 import type { ReactNode } from 'react';
-import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { Redirect, useLocalSearchParams, type Href } from 'expo-router';
 import { BackTo, Brief, Loading, NotLoaded, useInFrame, useLook, Views } from '../kit';
+import { useToView } from '../lib/toView';
 import { Lessons } from '../lessons/Lessons';
 import { Offered } from '../lessons/Offered';
 import { useDecisionLog } from '../money/data';
 import { useDecisionsViews } from '../registers/data';
-import { viewFrom, viewHref, type RegisterView } from '../registers/views';
+import { viewHref } from '../registers/views';
 import { Log } from './Log';
 import { useDecisionWords } from './parts';
 
 type LogView = 'log' | 'lessons' | 'from-others';
 
-export function PlanDecisions() {
-  const { view: asked } = useLocalSearchParams<{ view?: string }>();
+export const DecisionsPage = () => <Page view="log" />;
+
+export function LessonsPage() {
+  const { view } = useLocalSearchParams<{ view?: string }>();
+  return <Page view={view === 'from-others' ? view : 'lessons'} />;
+}
+
+function Page({ view }: { view: LogView }) {
   const { offered, waits, failed } = useDecisionsViews();
-  const view = viewFrom('decisions', asked, offered) as LogView | null;
+  const views = offered as readonly LogView[];
+  if (waits) return <Coming view={view} />;
+  // Which lessons there are to read couldn't be heard. The decisions are asked for by themselves, and say so where they couldn't be either.
+  if (failed && view === 'log') return <Decisions views={['log']} />;
   if (failed)
     return (
-      <Framed space="plan" view="log" views={[]}>
+      <Framed view={view} views={[]}>
         <NotLoaded error={failed.error} onRetry={failed.retry} />
       </Framed>
     );
-  if (waits) return <Coming space="plan" />;
-  if (!view) return <Redirect href={'/plan' as Href} />;
-  const views = offered as readonly LogView[];
+  if (!views.includes(view)) return <Redirect href={(views[0] ? viewHref('decisions', views[0], views) : '/run') as Href} />;
   if (view === 'lessons') return <Lessons views={views} />;
   if (view === 'from-others') return <Offered views={views} />;
-  return <Decisions space="plan" views={views} />;
+  return <Decisions views={views} />;
 }
 
-export function RunDecisions() {
-  return <Decisions space="run" views={[]} />;
-}
-
-function Decisions({ space, views }: { space: 'plan' | 'run'; views: readonly LogView[] }) {
+function Decisions({ views }: { views: readonly LogView[] }) {
   const log = useDecisionLog();
-  if (log.isPending) return <Coming space={space} />;
+  if (log.isPending) return <Coming view="log" />;
   if (!log.data)
     return (
-      <Framed waiting space={space} view="log" views={views}>
+      <Framed waiting view="log" views={views}>
         <NotLoaded error={log.error} onRetry={() => void log.refetch()} />
       </Framed>
     );
-  if (space === 'run' && !log.data.canManage && !log.data.decisions.length) return <Redirect href={'/run' as Href} />;
-  return <Log log={log.data} space={space} views={views} />;
+  if (!log.data.canManage && !log.data.decisions.length) return <Redirect href={'/run' as Href} />;
+  return <Log log={log.data} views={views} />;
 }
 
-function Coming({ space }: { space: 'plan' | 'run' }) {
+function Coming({ view }: { view: LogView }) {
   return (
-    <Framed waiting space={space} view="log" views={[]}>
+    <Framed waiting view={view} views={[]}>
       <Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 5 }]} />
     </Framed>
   );
 }
 
 /** The page's own line, what it says, and its views under that. */
-export function Framed({ space, view, views, end, waiting = false, children, bands }: { space: 'plan' | 'run'; view: LogView; views: readonly LogView[]; end?: ReactNode; /** Nothing of it is here yet, and `children` stand in its place. */ waiting?: boolean; children: ReactNode; bands?: ReactNode }) {
+export function Framed({ view, views, end, waiting = false, children, bands }: { view: LogView; views: readonly LogView[]; end?: ReactNode; /** Nothing of it is here yet, and `children` stand in its place. */ waiting?: boolean; children: ReactNode; bands?: ReactNode }) {
   const { m } = useLook();
-  const router = useRouter();
+  const show = useToView();
   const w = useDecisionWords('');
-  const name = space === 'plan' ? w.title : w.runTitle;
-  const back = { words: m.nav.spaces[space], href: `/${space}` };
+  const name = view === 'log' || views.includes('log') ? w.title : w.views.lessons;
+  const back = { words: m.nav.spaces.run, href: '/run' };
   useInFrame({ name, back });
-  const choose = (id: LogView) => router.push(viewHref('decisions', id as RegisterView, views as readonly RegisterView[]) as Href);
   return (
     <Brief
       name={name}
       back={<BackTo {...back} />}
       end={end}
       top={waiting ? null : children}
-      views={<Views label={w.views.label} of={views.map((id) => ({ id, words: w.views[id] }))} shown={view} onShow={choose} />}
+      views={<Views of={views.map((id) => ({ id, words: w.views[id] }))} shown={view} onShow={(id) => show(viewHref('decisions', id, views))} />}
       first={waiting ? children : null}
     >
       {bands}

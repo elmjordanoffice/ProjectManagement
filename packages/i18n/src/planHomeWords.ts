@@ -124,9 +124,6 @@ const words = {
       toConfirm: plural({ one: '1 draft to confirm', other: '{count} drafts to confirm' }),
       ways: { all: plural({ one: '1 way to fail', other: '{count} ways to fail' }), asked: plural({ one: '1 way', other: '{count} ways' }), none: 'none answered', open: '{n} not answered yet', done: 'all answered', one: 'not answered yet', oneDone: 'answered', two: { none: 'none answered', open: '1 not answered yet', done: 'both answered' } },
       notRehearsed: 'Not rehearsed yet',
-      pastDay: plural({ one: '1 decision past its day', other: '{count} decisions past their day' }),
-      due: { one: '1 decision due on {date}', two: '2 decisions due, {dates}', many: '{n} decisions due, the next on {date}' },
-      lookBack: plural({ one: '1 decision to look back on', other: '{count} decisions to look back on' }),
     },
   },
   ar: {
@@ -252,9 +249,6 @@ const words = {
       toConfirm: plural({ one: 'مسودة للتأكيد', two: 'مسودتان للتأكيد', few: '{count} مسودات للتأكيد', many: '{count} مسودة للتأكيد', other: '{count} مسودة للتأكيد' }),
       ways: { all: plural({ one: 'طريقة واحدة للتعثّر', two: 'طريقتان للتعثّر', few: '{count} طرق للتعثّر', many: '{count} طريقة للتعثّر', other: '{count} طريقة للتعثّر' }), asked: plural({ one: 'طريقة واحدة', two: 'طريقتان', few: '{count} طرق', many: '{count} طريقة', other: '{count} طريقة' }), none: 'لم يُجب عن أي منها', open: 'بقي منها {n} بلا إجابة', done: 'أُجيب عنها كلها', one: 'لم يُجب عنها بعد', oneDone: 'أُجيب عنها', two: { none: 'لم يُجب عنهما', open: 'بقيت إحداهما بلا إجابة', done: 'أُجيب عنهما' } },
       notRehearsed: 'لم يُجرَ تمرين بعد',
-      pastDay: plural({ one: 'قرار واحد فات موعده', two: 'قراران فات موعدهما', few: '{count} قرارات فات موعدها', many: '{count} قرارًا فات موعدها', other: '{count} قرار فات موعدها' }),
-      due: { one: 'قرار مطلوب في {date}', two: 'قراران مطلوبان في {dates}', many: '{n} قرارات مطلوبة، أقربها في {date}' },
-      lookBack: plural({ one: 'قرار واحد حان النظر في نتيجته', two: 'قراران حان النظر في نتيجتيهما', few: '{count} قرارات حان النظر في نتائجها', many: '{count} قرارًا حان النظر في نتائجها', other: '{count} قرار حان النظر في نتائجها' }),
     },
   },
 } as const satisfies Record<Locale, unknown>;
@@ -269,15 +263,14 @@ export type PlanHead =
 
 /** What a page of Plan has to say for itself (apps/app/src/planHome/facts.ts). */
 export type PlanFactForWords =
-  | { is: 'toCheck' | 'toDate' | 'toSettle' | 'requests' | 'criteria' | 'backlog' | 'unreached' | 'shut' | 'tooMuch' | 'open' | 'toConfirm' | 'lookBack' | 'pastDay' | 'files' | 'toRead' | 'readable' | 'unwritten' | 'unapproved' | 'newer'; n: number }
+  | { is: 'toCheck' | 'toDate' | 'toSettle' | 'requests' | 'criteria' | 'backlog' | 'unreached' | 'shut' | 'tooMuch' | 'open' | 'toConfirm' | 'files' | 'toRead' | 'readable' | 'unwritten' | 'unapproved' | 'newer'; n: number }
   | { is: 'missing'; names: readonly string[] }
   | { is: 'noContract' | 'read' | 'noTasks' | 'noBudget' | 'noCosts' | 'notRehearsed' | 'alone' | 'noPlans' | 'plansWait' | 'plansApproved' }
   | { is: 'tasks'; all: number; done: number; late: number }
   | { is: 'over' | 'spent'; minor: string; digits: number; currency: string }
   | { is: 'team'; people: number; parties: number }
   | { is: 'attention'; n: number; of: number }
-  | { is: 'ways'; n: number; open: number }
-  | { is: 'due'; on: readonly string[] };
+  | { is: 'ways'; n: number; open: number };
 
 export function planHomeWords(locale: Locale, today: string) {
   const w = words[locale];
@@ -287,14 +280,6 @@ export function planHomeWords(locale: Locale, today: string) {
   const plenty = (p: Plural, n: number, params: Record<string, string> = {}) => pluralise(locale, p, n, params);
   const comma = locale === 'ar' ? '، ' : ', ';
   const then = locale === 'ar' ? '، و' : ', ';
-
-  /** "15 and 24 March": two days of one month name it once. */
-  const pairOfDays = (a: string, b: string): string => {
-    const [first, second] = [day(a), day(b)];
-    if (a.slice(0, 7) !== b.slice(0, 7)) return joinList(locale, [first, second]);
-    const number = first.split('\u00a0')[0]!;
-    return locale === 'ar' ? `${number} و${second}` : `${number} and ${second}`;
-  };
 
   /** `asked`: it stands beside the question it answers, "How could it fail?", and doesn't say that again. */
   const fact = (f: PlanFactForWords, asked = false): string => {
@@ -324,10 +309,6 @@ export function planHomeWords(locale: Locale, today: string) {
         const answered = f.n === 1 ? (f.open ? of.ways.one : of.ways.oneDone) : f.n === 2 ? of.ways.two[f.open === 2 ? 'none' : f.open ? 'open' : 'done'] : f.open === f.n ? of.ways.none : f.open ? interpolate(of.ways.open, { n: count(f.open) }) : of.ways.done;
         return locale === 'ar' && f.open === f.n ? `${all} ${answered}` : `${all}${comma}${answered}`;
       }
-      case 'due':
-        if (f.on.length === 1) return interpolate(of.due.one, { date: day(f.on[0]!) });
-        if (f.on.length === 2 && f.on[0] !== f.on[1]) return interpolate(of.due.two, { dates: pairOfDays(f.on[0]!, f.on[1]!) });
-        return interpolate(of.due.many, { n: count(f.on.length), date: day(f.on[0]!) });
       case 'noContract':
       case 'read':
       case 'noTasks':

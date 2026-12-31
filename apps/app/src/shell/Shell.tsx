@@ -134,7 +134,7 @@ export function Shell({ children }: { children: ReactNode }) {
                 <AboutPanel open={sheet === 'about' || sheet === 'how'} back={sheet === 'how' ? { words: m.deputy.title, onPress: toDeputy } : undefined} onClose={shut} />
                 {sheet === 'shortcuts' ? <ShortcutsPanel open onClose={shut} /> : null}
                 {sheet === 'risk' ? <AddRisk onClose={shut} /> : null}
-                {sheet === 'decision' ? <AddDecision space="plan" onClose={shut} /> : null}
+                {sheet === 'decision' ? <AddDecision onClose={shut} /> : null}
                 <PersonSheetHost />
                 <SendsWaiting />
               </TaskSheetProvider>

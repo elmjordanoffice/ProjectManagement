@@ -502,7 +502,7 @@ test('R7: looking back on the seeded decision, the hosting decision with Deputyâ
   await expect(main.getByText(HOSTING_TASK, { exact: true })).toBeVisible();
 
   // Yousef, who is involved, reads it; Rami, of the hosting company, reads no decision.
-  await switchTo(page, 'yousef', '/plan/decisions');
+  await switchTo(page, 'yousef', '/run/decisions');
   await main.getByRole('list', { name: 'Decided', exact: true }).getByRole('link', { name: HOSTING }).click();
   await expect(asked(page, HOSTING)).toBeVisible();
   await expect(main.getByRole('button', { name: 'Record the decision', exact: true })).toHaveCount(0);
