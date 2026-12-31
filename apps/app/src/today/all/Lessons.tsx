@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { useMutation, useQueries } from '@tanstack/react-query';
+import { useMutation, useQueries, useQueryClient } from '@tanstack/react-query';
 import type { TodayDigest, TodayProject } from '@almodeer/domain';
 import type { TileSize } from '@almodeer/tokens';
 import { Act, Acts, Answers, Done, Loading, NotLoaded, NotSaved, Panel, Tile, useLanding, useLook, Words } from '../../kit';
@@ -99,6 +99,8 @@ function EveryLesson({ of, told, onTold, onRisk, at }: { of: readonly Offered['p
 /** What was learned, where, for whom, and whether it fits. */
 function Lesson({ of, told, onTold, onRisk, at: { all }, folded = false }: { of: Offered; told: Told[string] | null; onTold: (said: Told[string] | null) => void; /** What may happen here is asked in a panel of its own. */ onRisk: () => void; at: RowAt; /** Its answers wait behind a press, where the page is long. */ folded?: boolean }) {
   const client = useTRPCClient();
+  const trpc = useTRPC();
+  const qc = useQueryClient();
   const refresh = useRefreshKnowledge();
   const did = useDid();
   const opens = useOpens()(of.project.id);
@@ -120,6 +122,8 @@ function Lesson({ of, told, onTold, onRisk, at: { all }, folded = false }: { of:
           all.lesson.told[said],
           async () => {
             await client.lessons.takeBack.mutate(at);
+            // In the list of all of them it waits for an answer again before that is read.
+            qc.setQueryData(trpc.lessons.offers.queryKey({ projectId: at.projectId }), (was) => was && { ...was, offers: was.offers.map((o) => (o.lessonId === at.lessonId ? { ...o, answer: null } : o)) });
             onTold(null);
             await refresh();
           },

@@ -6,6 +6,7 @@ import { createContext, useCallback, useContext, useEffect, useState, useSyncExt
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { vibrate } from '../../kit/vibrate';
 import { isWeb } from '../../ui/web';
+import { waitedFor } from '../beside';
 import { goes } from '../heard';
 import { httpStatus, useTRPC, useTRPCClient } from '../trpc';
 import { Changes, type Around } from './changes';
@@ -29,7 +30,8 @@ function around(qc: QueryClient, trpc: ReturnType<typeof useTRPC>, client: Retur
     },
     changed: (error) => httpStatus(error) === 409,
     lost: () => vibrate('refused'),
-    reread: (kinds) => Promise.all([...new Set([...kinds].map((kind) => kind.reread))].map((reread) => reread(qc, trpc))),
+    // What was changed here is drawn over the pages until they have it, so this waits for them also while an Undo is on its way.
+    reread: (kinds) => waitedFor(() => Promise.all([...new Set([...kinds].map((kind) => kind.reread))].map((reread) => reread(qc, trpc)))),
     goes,
   };
 }

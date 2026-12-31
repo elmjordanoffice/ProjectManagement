@@ -50,7 +50,7 @@ const T = {
 
 type People = Record<string, string>;
 type Fact = { id: string; kind: string; reviewStatus: string; fields: Record<string, unknown> };
-type Entry = { id: string; title: string; version: number; label: string | null; reviewOn: string | null };
+type Entry = { id: string; title: string; version: number; label: string | null; reviewOn: string | null; fields: { response?: string | null } };
 
 const entriesOf = async (request: APIRequestContext, view: string) =>
   (await trpc<{ entries: Entry[] }>(request, 'registers.entries', { projectId: DEMO.project, view }, 'query')).entries;
@@ -403,9 +403,8 @@ test('One thing of an entry is changed where it stands in the full table, from t
   // The cell shows its words, shortened where its column is narrow with the whole behind them, and is heard with the column's name before them.
   const shown = cell.locator('> [aria-hidden=true]');
   const heard = (words: string) => new RegExp(`^What we do: ${escape(words)}$`);
-  await expect(cell).toHaveAccessibleName(/^What we do: ./);
-  const before = ((await cell.getAttribute('aria-label')) ?? '').replace(/^What we do: /, '').trim();
-  expect(before).not.toBe('');
+  const before = (await entriesOf(page.request, 'risks')).find((e) => e.title === T.hosting)?.fields.response ?? '';
+  await expect(cell).toHaveAccessibleName(heard(before));
   const holds = async (words: string) => {
     await expect(cell).toHaveAccessibleName(heard(words));
     await expect(shown).toContainText(words);
@@ -601,7 +600,7 @@ test('an open issue is decided from its page: the decision opens on its page bes
   await decide.click();
   const main = page.getByRole('main');
   await expect(asked(page, T.booking)).toBeVisible();
-  await expect(page).toHaveURL(/\/plan\/decisions\/[0-9a-f-]{36}$/);
+  await expect(page).toHaveURL(/\/run\/decisions\/[0-9a-f-]{36}$/);
   const id = page.url().split('/').pop()!;
   // The issue sits beside the question, as the issue log holds it; its options come from the managers or Deputy, never from code.
   const settles = main.getByRole('list', { name: 'The issue it settles' });
@@ -770,7 +769,7 @@ test('S2 and R11: each role is offered only the register pages and views that ho
   // No assessment and no rating of our side reaches the sponsor: Hana is listed without a place, and nobody's silence is counted.
   const people = page.getByRole('list', { name: 'Who has a stake in it' });
   await expect(people.getByRole('listitem').filter({ hasText: 'Salma Rahman' })).toContainText('Manage closely');
-  await expect(people.getByRole('listitem').filter({ hasText: 'Hana Aziz' })).toHaveText(/^HA\s*Hana\sAziz\s*PMO analyst$/);
+  await expect(people.getByRole('listitem').filter({ hasText: 'Hana Aziz' })).toHaveText(/^HA\s*Hana\sAziz\s*·\s*PMO analyst$/);
   for (const words of ['Managers only', 'Since their last word']) await expect(page.getByText(words), words).toHaveCount(0);
   await page.goto('/plan/risks?show=risks');
   await expect(inHand(page, '6 entries, 4 need attention')).toBeVisible();

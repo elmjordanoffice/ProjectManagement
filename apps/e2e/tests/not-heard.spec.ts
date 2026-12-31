@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
-import { DEMO, USERS, confirmDates, confirmFacts, confirmRegisters, ensureReading, expectAccessible, expectPage, finishDesigns, mainNav, presetLook, setLanguage, signInAs, startRegisters, trpc, trpcStatus, viewOf } from './helpers';
+import { DEMO, USERS, confirmDates, confirmFacts, confirmRegisters, ensureReading, expectAccessible, expectPage, finishDesigns, holdReads, mainNav, presetLook, setLanguage, signInAs, startRegisters, trpc, trpcStatus, viewOf } from './helpers';
 import { moveDay } from './wadi-ghaim';
 import { resetDatabase } from '../global-setup';
 
@@ -113,9 +113,12 @@ test('F7: "We heard" keeps the day and what was said, "Not needed" can say why; 
   await expect(dependency).toContainText('Heard today, by phone');
   await expect(dependency.getByRole('button', { name: /^We heard/ })).toHaveCount(0);
   await counts(/^Two\sanswers\s*are due to you$/, 2);
+  // Taken back, it stands there again as soon as the server has said yes, though the page has read nothing since.
+  const arrive = await holdReads(page);
   await dependency.getByRole('button', { name: /^Undo/ }).click();
   await expect(dependency.getByRole('button', { name: /^We heard, about / })).toBeVisible();
   await counts(/^Two\sanswers\sare\sdue\s*and one more later$/, 3);
+  arrive();
   await dependency.getByRole('button', { name: /^We heard, about / }).click();
   // Not a day that hasn't come, nor one before it was raised: what was written stays.
   await came.fill('24 March 2027');
