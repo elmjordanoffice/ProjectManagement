@@ -38,7 +38,10 @@ export function ScopeFrame({ views, says, children }: { views: ScopeViews; says:
   );
 }
 
+/** Benefits stand three to a row over the days that come. */
+const BENEFITS = [...Array.from({ length: 3 }, () => ({ size: 'third', height: 170 }) as const), { size: 'full', height: 100 } as const];
+
 /** The page before the view asked for has come, or when it couldn't, with the way to the others. */
 export function ScopeWaiting({ views, failed, onRetry }: { views: ScopeViews; failed: unknown; onRetry: () => void }) {
-  return <Coming title={useScopeName()} views={<ViewsBar {...views} />} failed={failed} onRetry={onRetry} />;
+  return <Coming title={useScopeName()} views={<ViewsBar {...views} />} tiles={views.view === 'benefits' ? BENEFITS : undefined} failed={failed} onRetry={onRetry} />;
 }

@@ -27,6 +27,8 @@ export interface PageHeadProps {
   stands?: string;
   /** Quieter, under it: the greeting and the date, or what a forecast rests on. */
   line?: string;
+  /** The line is on its way: its room is kept, so nothing under it moves once it has come. */
+  awaits?: boolean;
   /** The way back, before the title. */
   back?: ReactNode;
   /** The question field. It opens Deputy; on a phone Deputy's own button stands beside the tab bar, so it isn't there. */
@@ -41,6 +43,8 @@ export interface ComingProps {
   back?: ReactNode;
   /** Under the title: the way to the page's other views, which is there whether this one comes or not. */
   views?: ReactNode;
+  /** The tiles it will have, where they aren't one large with one beside it and two under them. */
+  tiles?: readonly { size: TileSize; height: number }[];
   /** What went wrong. */
   failed: unknown;
   onRetry: () => void;
