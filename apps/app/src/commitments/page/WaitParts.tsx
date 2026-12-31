@@ -95,8 +95,13 @@ export function Behind({ w, of, open, id, onOpen }: { w: WaitWords; of: readonly
   );
 }
 
-/** How far one face lies over the next, where they stand on a line, and how many of them do before the rest is a number. */
-const OVER = 6;
+/** The gap that a face cuts around itself out of the one it lies over. */
+const CUT = 2;
+/** How far one face lies over the next, where they stand on a line. With its cut it stops short of the widest two letters, a W and an M. */
+const OVER = 3;
+/** How much taller than wide two faces stand together, so that the lower one leaves the letters of the other whole. */
+const STAGGER = 4;
+/** How many stand on a line before the rest is a number. */
 const FACES = 3;
 
 interface FacesProps extends Pick<Wait, 'people' | 'parties'> {
@@ -109,9 +114,9 @@ export function Faces({ people, parties, across = false }: FacesProps) {
   const ground = useGround();
   const all = [...people.map((p) => ({ key: p.id, ...p })), ...parties.map((p) => ({ key: p.name, name: p.name, initials: initialsOf(p.name), side: SIDE[p.kind] ?? ('none' as const), photo: undefined }))];
   if (all.length < 2) return <Face initials={all[0]?.initials} side={all[0]?.side} photo={all[0]?.photo} size={across ? 'medium' : 'tile'} />;
-  const size = marks.face[across ? 'small' : 'pair'];
-  const apart = { borderRadius: size / 2, boxShadow: `0px 0px 0px 2px ${ground}` } as const;
-  const face = ({ initials, side, photo }: (typeof all)[number]) => <Face initials={initials} side={side} photo={photo} size={across ? 'small' : 'pair'} />;
+  const size = marks.face[across ? 'close' : 'pair'];
+  const apart = { borderRadius: size / 2, boxShadow: `0px 0px 0px ${CUT}px ${ground}` } as const;
+  const face = ({ initials, side, photo }: (typeof all)[number]) => <Face initials={initials} side={side} photo={photo} size={across ? 'close' : 'pair'} />;
   if (across)
     return (
       <View aria-hidden style={{ flexDirection: 'row' }}>
@@ -126,7 +131,7 @@ export function Faces({ people, parties, across = false }: FacesProps) {
   const place = marks.face.tile;
   return (
     <View aria-hidden style={{ width: place, alignItems: 'center', gap: 2 }}>
-      <View style={{ width: place, height: place }}>
+      <View style={{ width: place, height: place + STAGGER }}>
         {face(all[0]!)}
         <View style={[apart, { position: 'absolute', end: 0, bottom: 0 }]}>{face(all[1]!)}</View>
       </View>
