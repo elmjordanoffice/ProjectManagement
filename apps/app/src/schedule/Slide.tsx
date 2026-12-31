@@ -8,14 +8,16 @@ import { web } from '../ui/web';
 import { Bubble } from './bubble';
 import { stepsFrom } from './carry';
 import { DateBubble } from './DateBubble';
+import { LARGE } from './layout';
 import { byItsEnd, canPull } from './pull';
 import { SlideStyle } from './SlideStyle';
 import { useFaces } from './type';
 import type { SchedulePage } from './useSchedule';
 import { useSlide } from './useSlide';
 
-/** What the bar that answers takes over the tabs. */
-const ANSWER = 176;
+/** What the bar that answers takes over the tabs, with the paper that fades over it and another line of the row's own: all it says is in it once the row is let go. With large text it says less while a row is held. */
+const ANSWER = 288;
+const BRIEF = 150;
 
 /** On a phone's list a row is held, slid to its new day and let go: its day over the thumb, and the row off the paper. */
 export function Slide({ page, area }: { page: SchedulePage; area: RefObject<ComponentRef<typeof View> | null> }) {
@@ -34,7 +36,7 @@ export function Slide({ page, area }: { page: SchedulePage; area: RefObject<Comp
     bubble,
     bubbleHeight: 56 * scale,
     head: covered + STUCK,
-    foot: tabs + ANSWER * scale,
+    foot: tabs + (scale < LARGE ? ANSWER : BRIEF) * scale,
     hangs: (id) => new Set(stepsFrom(id, snapshot.links).keys()),
     takes: (id) => {
       const row = every.find(({ task }) => task.id === id);

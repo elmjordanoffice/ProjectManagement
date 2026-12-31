@@ -22,6 +22,8 @@ const EDGE = 26;
 const EACH = 140;
 /** How far the bubble's middle is from the row's edge that its neck holds. */
 const HOLDS = 14;
+/** The neck holds the row at least this far from the window's side, where the bubble still stands over it. */
+const SIDE = 52;
 /** How long a row that was let go is kept where the thumb left it, while the list takes its new order. */
 const LANDS = 1000;
 
@@ -101,7 +103,7 @@ export function useSlide(area: RefObject<ComponentRef<typeof View> | null>, of: 
         const { bubble, bubbleHeight, head } = now.current;
         const { top, bottom } = lifted.getBoundingClientRect();
         const under = top - bubbleHeight - 24 < head;
-        bubble.aims({ x, y: under ? bottom - HOLDS : top + HOLDS, under });
+        bubble.aims({ x: Math.max(SIDE, Math.min(x, window.innerWidth - SIDE)), y: under ? bottom - HOLDS : top + HOLDS, under });
       };
       const goesTo = (goal: number) => {
         const { on, onPull } = now.current;

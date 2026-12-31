@@ -29,7 +29,7 @@ import { isWeb } from '../ui/web';
 import type { Landing, Move } from './Bars';
 import { changeOfCell, savedOver } from './cells';
 import type { Told } from './DateBubble';
-import type { Zoom } from './layout';
+import { LARGE, type Zoom } from './layout';
 import { canPull, changeOf, fixedBy, type Pull, type PulledOn } from './pull';
 import type { Lane } from './SprintLane';
 import { sprintDetail } from './sprintDetail';
@@ -74,7 +74,7 @@ export type SchedulePage = ReturnType<typeof useSchedule>;
 
 /** All that the Schedule holds and does, for whichever way it is drawn. */
 export function useSchedule(snapshot: PlanSnapshot) {
-  const { locale, m, layout } = useLook();
+  const { locale, m, layout, scale } = useLook();
   const { today, canEdit } = snapshot;
   const w = useMemo(() => scheduleWords(locale, today), [locale, today]);
   const tell = useTell();
@@ -225,8 +225,10 @@ export function useSchedule(snapshot: PlanSnapshot) {
   }, [held, tried, does, snapshot, today, folded, locale, m, w]);
   const answer = useMemo<Answer | null>(() => {
     const of = pulling ? pulling.of : made?.of;
-    return of ? { of, said: said(of), made: pulling ? null : made } : null;
-  }, [pulling, made, said]);
+    // A phone has room for one of the contract's dates while a row is held, and with large text.
+    const most = phone && (pulling || scale >= LARGE) ? 1 : undefined;
+    return of ? { of, said: said(of, most), made: pulling ? null : made } : null;
+  }, [pulling, made, said, phone, scale]);
   /** The bar that was just put down says the days it was put on, before anything else it has to say. */
   const [put, setPut] = useState<{ id: string } | null>(null);
   const daysSaid = useCallback((row: ScheduleRow): Saying[] => [{ parts: [{ words: w.between(...daysOf(row, reading)), tone: 'ink', weight: '600' }], state: true }], [w, reading]);

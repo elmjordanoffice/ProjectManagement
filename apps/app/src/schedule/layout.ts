@@ -6,6 +6,9 @@ import { linesIn, type Faces } from './type';
 import type { Saying, ScheduleRow } from './work';
 
 export type Zoom = 'fit' | 'months' | 'weeks';
+
+/** Text from this size on leaves a phone's bar room for less. */
+export const LARGE = 1.4;
 /** Points to a day. */
 const PER: Record<Exclude<Zoom, 'fit'>, number> = { months: 5.2, weeks: 13 };
 /** Before the first day of what is seen, once the drawing opens at today. */

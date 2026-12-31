@@ -121,8 +121,9 @@ export interface NewDaysSaid {
   /** "40 days late", and what both rest on. Null beside a line without go-live. */
   against: SlipBit | null;
   basis: string | null;
-  /** The contract's other dates that it misses, or meets again: two by name, and how many more there are. */
+  /** The contract's other dates that it misses, or meets again: one or two by name, and how many more there are. */
   dates: SlipBit[][];
+  more: string | null;
   /** By the plan alone, where today says another day. */
   fromToday: string | null;
   /** "New days for 6 people", or for the one by name. Null where nobody has to be told. */
@@ -163,8 +164,8 @@ export function newDaysWords(locale: Locale, today: string) {
     person: (person: NewDaysPerson) => called(person, true),
     /** A piece of work's new days, and the days it had: "26 July to 22 August", "was 12 July to 8 August". */
     days: (one: Pick<NewDay, 'was' | 'now'>) => ({ now: span(one.now), was: interpolate(w.was, { days: span(one.was) }) }),
-    /** The lines of a change, the same in the bar under a pulled bar, in a panel that gives a day, and wherever else a day is given. */
-    said: (of: NewDaysOf): NewDaysSaid => {
+    /** The lines of a change, the same in the bar under a pulled bar, in a panel that gives a day, and wherever else a day is given. `most`: how many of the contract's dates there is room to name. */
+    said: (of: NewDaysOf, most = DATES): NewDaysSaid => {
       const { live, people, reading } = of;
       // What nothing hangs on moves alone, and go-live needn't be named to say so.
       const alone = of.others === 0 && (!live || live.was === live.now);
@@ -173,8 +174,9 @@ export function newDaysWords(locale: Locale, today: string) {
       const against = goes?.due ? { words: landedLateness(locale, goes.now, goes.due), ...(goes.now > goes.due.on ? { late: true } : {}) } : null;
       const basis = goes ? w.basis[reading] : null;
       const fromToday = goes && of.fromToday ? interpolate(FROM_TODAY[locale], { said: fill(goes.milestone ? 'liveFromToday' : 'endFromToday', of.fromToday) }) : null;
-      const [all, most] = [of.missed.length ? of.missed : of.met, fromToday ? DATES - 1 : DATES];
-      const dates = [...all.slice(0, most).map(dated), ...(all.length > most ? [[{ words: slipMore(locale, all.length - most).words }]] : [])];
+      const all = of.missed.length ? of.missed : of.met;
+      const dates = all.slice(0, Math.max(1, fromToday ? most - 1 : most)).map(dated);
+      const more = all.length > dates.length ? slipMore(locale, all.length - dates.length).words : null;
       const [first] = people;
       const one = people.length === 1 ? first : undefined;
       const named = people.length <= NAMED ? people : people.slice(0, NAMED - 1);
@@ -185,13 +187,14 @@ export function newDaysWords(locale: Locale, today: string) {
         against,
         basis,
         dates,
+        more,
         fromToday,
         people: one ? interpolate(w.person, { name: called(one, true) }) : first ? pluralise(locale, w.people, people.length) : null,
         names: who,
         firstNames: some(true),
       };
       const head = [change, against?.words, basis].filter(Boolean).join(w.comma);
-      return { ...said, heard: slipSentences([head, ...dates.map(slipText), fromToday, said.people && (who ? `${said.people}${locale === 'ar' ? ': ' : ', '}${who}` : said.people)].filter((line): line is string => !!line)) };
+      return { ...said, heard: slipSentences([head, ...dates.map(slipText), more, fromToday, said.people && (who ? `${said.people}${locale === 'ar' ? ': ' : ', '}${who}` : said.people)].filter((line): line is string => !!line)) };
     },
   };
 }

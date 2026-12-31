@@ -71,10 +71,14 @@ describe('what new days do, said', () => {
   const date = (name: string, now: string, due: string) => ({ taskId: name, name, was: due, now, due: { on: due } });
   it('names two dates of the contract and counts the rest, one where today says another day', () => {
     const missed = [date('Tests accepted', '2027-09-12', '2027-08-03'), date('Handover', '2027-10-15', '2027-10-10'), date('Warranty ends', '2027-12-01', '2027-11-30')];
-    expect(text(en.said(of({ missed })).dates)).toEqual(['Tests accepted 12 September, 40 days late', 'Handover 15 October, 5 days late', '1 more contract date']);
+    expect(text(en.said(of({ missed })).dates)).toEqual(['Tests accepted 12 September, 40 days late', 'Handover 15 October, 5 days late']);
+    expect(en.said(of({ missed })).more).toBe('1 more contract date');
     expect(en.said(of({ missed })).dates[0]!.at(-1)).toEqual({ words: '40 days late', late: true });
     const plan = of({ reading: 'plan', missed, fromToday: { was: '2027-09-26', now: '2027-09-26' } });
-    expect(text(en.said(plan).dates)).toEqual(['Tests accepted 12 September, 40 days late', '2 more contract dates']);
+    expect(text(en.said(plan).dates)).toEqual(['Tests accepted 12 September, 40 days late']);
+    expect(en.said(plan).more).toBe('2 more contract dates');
+    // Where there is room for one, one is named beside what today says too.
+    for (const said of [en.said(of({ missed }), 1), en.said(plan, 1)]) expect([said.dates.length, said.more]).toEqual([1, '2 more contract dates']);
     expect(plain(en.said(plan).fromToday)).toBe('From today go-live stays 26 September');
     expect(plain(ar.said(plan).fromToday)).toBe('ومن اليوم يبقى موعد التشغيل 26 سبتمبر');
   });

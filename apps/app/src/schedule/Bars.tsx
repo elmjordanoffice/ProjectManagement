@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentProps } from 'react';
-import { View, type ViewStyle } from 'react-native';
+import { View, type LayoutChangeEvent, type ViewStyle } from 'react-native';
 import type { ScheduleWords } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
 import { Grown } from '../kit/frame/Grown';
@@ -106,14 +106,17 @@ function under(landing: Landing | null, waits: GoLiveWaits | null, move: Move | 
 export function MoveBar({ landing, waits, move, w, whatIf, answer, place, ...on }: Answers & { move: Move | null; answer: Answer | null; place?: 'said' } & Omit<ComponentProps<typeof NewDaysEnd>, 'answer' | 'w'>) {
   const { layout } = useLook();
   const note = under(landing, waits, move, w, layout === 'tablet');
-  // In the hand the words change with each day, and the bar never shrinks under them.
+  // In the hand the words change with each day. The bar keeps the most room that they took, and its first line its place.
   const [tall, setTall] = useState(0);
-  const inHand = !!answer && !answer.made;
-  if (!inHand && tall) setTall(0);
+  if (!answer && tall) setTall(0);
+  const keeps = { flex: 1, minWidth: 0, minHeight: tall };
+  const grows = answer && !answer.made ? ({ nativeEvent: { layout: now } }: LayoutChangeEvent) => setTall((was) => Math.max(was, Math.ceil(now.height))) : undefined;
   if (answer && layout === 'phone')
     return (
       <FootBar {...(place ? { place } : {})}>
-        <NewDaysOnPhone answer={answer} w={w} {...on} />
+        <View style={keeps} onLayout={grows}>
+          <NewDaysOnPhone answer={answer} w={w} {...on} />
+        </View>
       </FootBar>
     );
   return (
@@ -139,7 +142,7 @@ export function MoveBar({ landing, waits, move, w, whatIf, answer, place, ...on 
         ) : undefined
       }
     >
-      <View style={{ flex: 1, minWidth: 0, minHeight: tall, justifyContent: 'center' }} onLayout={inHand ? ({ nativeEvent: { layout: now } }) => setTall((was) => Math.max(was, now.height)) : undefined}>
+      <View style={keeps} onLayout={grows}>
         {answer ? <NewDaysLines said={answer.said} /> : <Lands landing={landing} waits={waits} w={w} />}
         {note && !answer ? (
           <Words as="note" tone="mute">

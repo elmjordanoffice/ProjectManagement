@@ -20,6 +20,7 @@ import type { PlanSnapshot, Preview } from '../plan/data';
 import { initialsOf } from '../ui';
 import { Icon } from '../ui/Icon';
 import { CheckIcon, XIcon } from '../ui/icons';
+import { LARGE } from './layout';
 import { newDays } from './newDays';
 
 /** What a change does, while it is in the hand and after it was made. */
@@ -30,36 +31,41 @@ export interface Answer {
   made: { undo: () => void; saved: boolean } | null;
 }
 
-/** What the hand does first, then how that stands to the contract and what it rests on; under it the contract's other dates, and what today says where that is another day. */
-export function NewDaysLines({ said }: { said: NewDaysSaid }) {
+/** What the hand does first, then how that stands to the contract and what it rests on; under it the contract's other dates, and what today says where that is another day. `brief`: only the first of these, where there is no room for more. */
+export function NewDaysLines({ said, brief = false }: { said: NewDaysSaid; brief?: boolean }) {
   const { locale, layout } = useLook();
   const { comma } = newDaysWords(locale, '');
-  // On a phone each stands on a line of its own.
+  // On a phone what the hand does has a line of its own, and so has each date.
   const phone = layout === 'phone';
-  const facts = [...said.dates, ...(said.fromToday ? [[{ words: said.fromToday }]] : [])];
-  const under = phone ? facts : facts.length ? [facts.flatMap((bits, i) => (i ? [{ words: ' · ' }, ...bits] : bits))] : [];
+  const against = said.against ? (
+    <Words weight="600" tone={said.against.late ? 'lateInk' : 'ink'} piece>
+      {said.against.words}
+    </Words>
+  ) : null;
+  const dot = { words: ' · ' };
+  const [more, today] = [said.more, said.fromToday].map((words) => (words ? [{ words }] : []));
+  const dates = said.dates.flatMap((bits, i) => (i ? [dot, ...bits] : bits));
+  const facts = phone ? [...said.dates.map((bits, i) => (more!.length && i === said.dates.length - 1 ? [...bits, dot, ...more!] : bits)), today!] : [[dates, more!, today!].filter((bits) => bits.length).flatMap((bits, i) => (i ? [dot, ...bits] : bits))];
   return (
     <View>
       <Words weight="600">
         {said.change}
-        {said.against ? (
+        {against && !phone ? (
           <>
             {comma}
-            <Words weight="600" tone={said.against.late ? 'lateInk' : 'ink'} piece>
-              {said.against.words}
-            </Words>
+            {against}
           </>
         ) : null}
         {said.basis && !phone ? `${comma}${said.basis}` : null}
       </Words>
-      {said.basis && phone ? (
+      {phone && (against || said.basis) ? (
         <Words as="note" tone="mute">
+          {against}
+          {against && said.basis ? comma : null}
           {said.basis}
         </Words>
       ) : null}
-      {under.map((bits, i) => (
-        <Bits key={i} as="note" of={bits} />
-      ))}
+      {brief ? null : facts.map((bits, i) => (bits.length ? <Bits key={i} as="note" of={bits} /> : null))}
     </View>
   );
 }
@@ -163,11 +169,14 @@ export function NewDaysEnd({ answer, onPeople, ...on }: EndProps) {
 
 /** All of it in one column, over a phone's tabs. */
 export function NewDaysOnPhone({ answer, onPeople, ...on }: EndProps) {
+  const { scale } = useLook();
   const { made } = answer;
+  // While a row is held the bar leaves it in sight: with large text it says what the hand does, and the rest once it lets go.
+  const brief = !made && scale >= LARGE;
   return (
     <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-      <NewDaysLines said={answer.said} />
-      <NewDaysPeople answer={answer} under={null} onPress={made?.saved ? onPeople : undefined} />
+      <NewDaysLines said={answer.said} brief={brief} />
+      {brief ? null : <NewDaysPeople answer={answer} under={null} onPress={made?.saved ? onPeople : undefined} />}
       {made ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
           <Kept saved={made.saved} />
