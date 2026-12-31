@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { boxOf, over, slideBy, type Ends } from './hand';
+import { over } from './carry';
+import { boxOf, slideBy, type Ends } from './hand';
 
 /** Where a point of the drawing comes to stand with what `over` gives, the box growing about its middle as a browser does it. */
 const seen = (x: number, drawn: Ends, eye: Ends) => {

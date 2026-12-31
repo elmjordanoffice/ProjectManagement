@@ -175,16 +175,15 @@ export const spareOnToday = (page: Page, name: string | RegExp) => page.getByRol
 
 /**
  * The manager's Today on the demo leads with the two late designs, each with who has it and how late it is, and what waits for them.
- * Between the two stands the day its owner expects, once an earlier journey has given one, and beside Dana, who isn't in the
- * app, that she is asked in person while the button asks Yousef alone.
+ * Between the two stands the day its owner expects, once an earlier journey has given one.
  */
 export async function twoLateLead(page: Page): Promise<void> {
   await expect(leads(page, /^\d+ commitments wait on two late tasks$/)).toBeVisible();
-  for (const [task, owner, note] of [
-    ['Write the solution design document', 'Yousef Karim', 'Expected\\s\\d+\\s\\w+'],
-    ['UX design and clickable prototype', 'Dana Yassin', 'Expected\\s\\d+\\s\\w+|Ask in person'],
+  for (const [task, owner] of [
+    ['Write the solution design document', 'Yousef Karim'],
+    ['UX design and clickable prototype', 'Dana Yassin'],
   ]) {
-    await expect(darkTile(page).getByRole('button', { name: new RegExp(`^${task} ${owner}( (${note}))? \\d+ days late$`) })).toBeVisible();
+    await expect(darkTile(page).getByRole('button', { name: new RegExp(`^${task} ${owner}( Expected\\s\\d+\\s\\w+)? \\d+ days late$`) })).toBeVisible();
   }
 }
 

@@ -1,10 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { TextInput, View } from 'react-native';
+import { ScrollView, TextInput, View } from 'react-native';
 import { down, across, spanBar } from '@almodeer/charts';
 import { formatPercent, isolate } from '@almodeer/i18n';
 import { corners, marks, roles, typeStyles, type Role, type StyleName } from '@almodeer/tokens';
 import { Diamond, Drawing, Face, Shapes, Stone, Stones, Tick, type Label } from '@/drawings';
-import { Band, Brief, Col, Cols, edge, Ground, Paper, Part, Target, useLook, Words, Workbench } from '@/kit';
+import { Band, Brief, Col, Cols, edge, Ground, Paper, Part, Target, useFootRoom, useLook, Words, Workbench } from '@/kit';
 import { Icon } from '@/ui/Icon';
 import { CaretRightIcon } from '@/ui/icons';
 import { Press } from '@/ui/Press';
@@ -347,15 +347,35 @@ function Main({ children }: { children: ReactNode }) {
   );
 }
 
-function Bench() {
+/** The tool scrolls by itself, as each one does that has the window to itself: with larger text its last rows would be past the foot of its tile, and out of reach. */
+function BenchRows() {
   const say = useSay();
-  const { c } = useLook();
+  const { c, layout } = useLook();
+  const foot = useFootRoom();
   const names = [
     say('Design the patient journeys', 'تصميم رحلات المريض'),
     say('Integrate the hospital system', 'الربط مع نظام المستشفى'),
     say('Build secure messaging', 'بناء الرسائل الآمنة'),
     say('Prepare the test data', 'تجهيز بيانات الاختبار'),
   ];
+  const rows = (
+    <View style={{ borderTopWidth: 1, borderColor: c.hair }}>
+      {Array.from({ length: 14 }, (_, i) => (
+        <View key={i} style={{ minHeight: 52, justifyContent: 'center', paddingVertical: 4, borderBottomWidth: 1, borderColor: c.hair }}>
+          <Words>{names[i % names.length]}</Words>
+        </View>
+      ))}
+    </View>
+  );
+  return layout === 'phone' ? rows : (
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: foot }}>
+      {rows}
+    </ScrollView>
+  );
+}
+
+function Bench() {
+  const say = useSay();
   return (
     <Workbench
       name={say('Schedule', 'الجدول الزمني')}
@@ -368,13 +388,7 @@ function Bench() {
         </Ground>
       }
     >
-      <View style={{ borderTopWidth: 1, borderColor: c.hair }}>
-        {Array.from({ length: 14 }, (_, i) => (
-          <View key={i} style={{ minHeight: 52, justifyContent: 'center', paddingVertical: 4, borderBottomWidth: 1, borderColor: c.hair }}>
-            <Words>{names[i % names.length]}</Words>
-          </View>
-        ))}
-      </View>
+      <BenchRows />
     </Workbench>
   );
 }

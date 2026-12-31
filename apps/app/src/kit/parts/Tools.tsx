@@ -42,8 +42,8 @@ export function Tool({ icon, label, onPress, directional = false, off = false, o
   );
 }
 
-/** Words that open a menu under themselves. Where the largest text has no room for them on one line, they take the lines they need. */
-export function Drop({ children, icon, label, said, opens, onPress }: DropProps) {
+/** Words that open a menu under themselves. Where the largest text has no room for them on one line, they take the lines they need. A name takes two and is cut then, and what says that there are more stands beside it all the same. */
+export function Drop({ children, record, icon, label, said, opens, onPress }: DropProps) {
   const { c, touch, scale } = useLook();
   const tall = scale >= TALL;
   return (
@@ -64,7 +64,7 @@ export function Drop({ children, icon, label, said, opens, onPress }: DropProps)
       })}
     >
       {icon ? <Icon icon={icon} size={16} color={c.mute} /> : null}
-      <Words as="note" weight="500" piece={!tall} style={{ flexShrink: 1 }}>
+      <Words as="note" weight="500" record={record} piece={!record && !tall} style={{ flexShrink: 1 }}>
         {children}
       </Words>
       <Icon icon={CaretDownIcon} weight="bold" size={12} color={c.mute} />

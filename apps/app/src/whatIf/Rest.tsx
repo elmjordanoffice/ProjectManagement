@@ -129,8 +129,9 @@ function MoneyRow({ page, onMoney }: { page: WhatIf; onMoney: () => void }) {
     const penalty = money.penalties.find((p) => p.anchor);
     const reading = penalty?.readings.earliest;
     return [
-      ask ? w.money.fee : money.payments.length ? w.count(w.money.payments, money.payments.length) : money.unread?.payments === 'terms' ? w.money.terms : w.money.paymentsNone,
+      ask ? w.money.fee : money.payments.length ? w.count(w.money.payments, money.payments.length) : money.unread?.payments === 'terms' ? w.money.terms : money.unread?.instalments.length ? w.money.paymentsNoneCompared : w.money.paymentsNone,
       ask || !penalty ? null : reading ? w.fill(w.money.penalty, { amount: amountOf(locale, plan, reading.fullMinor) }) : w.money.noPenalty,
+      money.unread?.penalties === 'unlinked' ? w.money.penaltyUnlinked : null,
       money.penalties.some((p) => p.ask && !p.anchor) ? w.money.ask : null,
       money.costs.length ? w.fill(w.money.costs, { amount: amountOf(locale, plan, String(money.costs.reduce((sum, c) => sum + BigInt(c.amountMinor), 0n))) }) : null,
     ].filter((x) => x !== null);

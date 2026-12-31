@@ -2,12 +2,13 @@ import { useRef } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { CommitmentPageWords } from '@almodeer/i18n';
 import { useLook, useTell } from '../../kit';
-import { kept, keptKey } from '../../lib/kept';
+import { kept } from '../../lib/kept';
 import { useTRPC, useTRPCClient } from '../../lib/trpc';
 import { useDid } from '../../state/history';
 import { useSession } from '../../state/session';
 import { useManages } from '../../status/data';
 import type { Asks } from './asks';
+import { wroteKey } from './dateLetter';
 import type { Pieces } from './view';
 
 const together = (ids: readonly string[]) => [...ids].sort().join(' ');
@@ -32,8 +33,7 @@ export function useAsks(w: CommitmentPageWords, pieces: Pieces): Asks | null {
   const { me, project } = useSession();
   const manages = useManages();
   const projectId = project?.id ?? '';
-  /** The server keeps that they were asked, and on which day; that it was by a letter is kept here, with that day. */
-  const letterOf = (id: string) => keptKey(me.user.id, projectId, `wrote.${id}`);
+  const letterOf = (id: string) => wroteKey(me.user.id, projectId, id);
   const askedFor = useAskedForDate();
   // What it failed with is said beside the button that was pressed, and what was asked is read again before the press ends.
   const says = { meta: { saysWhy: true }, onSuccess: () => askedFor.refetch() };

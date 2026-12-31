@@ -1,10 +1,10 @@
 /**
- * The work that takes other days because other work was given some. Its days follow from the plan each time it is read, so what
- * moved is worked out from the plan before and the plan after, and kept for whoever does that work: "Since you last looked"
- * tells them (docs/reports-and-sponsor.md section 13, decision E183).
+ * The work that takes other days because other work was given some, or because what it waits for was changed. Its days follow
+ * from the plan each time it is read, so what moved is worked out from the plan before and the plan after, and kept for whoever
+ * does that work: "Since you last looked" tells them (docs/reports-and-sponsor.md section 13, decision E183).
  */
 import { sql, type Tx } from '@almodeer/db';
-import { computePlan, todayIn, type PlanData, type TaskRow } from './snapshot';
+import { computePlan, readPlan, todayIn, type PlanData, type TaskRow } from './snapshot';
 
 /** What a task's own days come from, as stored. */
 export type DateFields = Pick<TaskRow, 'mode' | 'manual_start' | 'constraint_type' | 'constraint_date' | 'duration'>;
@@ -31,4 +31,19 @@ export function movedWith(was: PlanData, now: PlanData, given: readonly string[]
 export async function keepMoves(tx: Tx, was: PlanData, now: PlanData | null, given: readonly string[], pinnedToday: string | undefined): Promise<void> {
   const moved = now ? movedWith(was, now, given, pinnedToday) : [];
   if (moved.length) await tx.execute(sql`select app.keep_moves(${was.projectId}, ${given.length === 1 ? given[0]! : null}, ${JSON.stringify(moved)}::jsonb)`);
+}
+
+/** Who changes the plan, on the day the server says it is. */
+export interface Changing {
+  orgId: string;
+  userId: string;
+  pinned: string | undefined;
+}
+
+/** Changes what the plan's work waits for, and keeps what has other days by it. No task was given them, so none is named as what moved them. */
+export async function relinking<T>(tx: Tx, who: Changing, projectId: string, change: () => Promise<T>): Promise<T> {
+  const was = await readPlan(tx, projectId, who.userId);
+  const done = await change();
+  if (was) await keepMoves(tx, was, await readPlan(tx, projectId, who.userId), [], who.pinned);
+  return done;
 }

@@ -35,7 +35,7 @@ export const MATTER_KINDS = [
   'own', 'asked', 'decide', 'answer',
   'chain', 'late', 'will_miss',
   'questions', 'delivery', 'sponsor',
-  'facts', 'request', 'decision', 'entry', 'replan', 'sprint', 'value', 'accepted',
+  'facts', 'request', 'decision', 'entry', 'unlinked', 'replan', 'sprint', 'value', 'accepted',
   'look_back',
 ] as const;
 export type MatterKind = (typeof MATTER_KINDS)[number];
@@ -144,6 +144,8 @@ export type Matter =
   | (MatterBase<'decision'> & { decision: DecisionToMake })
   /** A risk, an issue or a dependency past its day. */
   | (MatterBase<'entry'> & { entry: EntryPastItsDay })
+  /** Milestones of the contract that no work in the plan leads to yet, all of them together (docs/reports-and-sponsor.md section 6.3). */
+  | (MatterBase<'unlinked'> & { milestones: MilestoneWithoutWork[] })
   /** Unfinished work still planned before today. */
   | (MatterBase<'replan'> & { replan: Replan })
   | (MatterBase<'sprint'> & { card: SprintCard; sprint: number | null })
@@ -164,6 +166,8 @@ export interface UnansweredDelivery { id: string; taskId: string; taskName: stri
 export interface DecisionToMake { decisionId: string; question: string; decideBy: string | null }
 export interface RequestToCheck { changeId: string; title: string; assessBy: string | null }
 export interface EntryPastItsDay { entryId: string; kind: 'dependency' | 'risk' | 'issue'; label: string | null; title: string; dueOn: string }
+/** What the contract says of a milestone that nothing leads to: its date, and the second while two are open. */
+export interface MilestoneWithoutWork { taskId: string; name: string; due: string; otherDue: string | null; source: string | null; goLive: boolean }
 export interface AcceptedMilestone {
   taskId: string;
   name: string;
@@ -198,6 +202,8 @@ export interface ManagerSources {
   requests: readonly RequestToCheck[];
   decisions: readonly DecisionToMake[];
   entries: readonly EntryPastItsDay[];
+  /** The contract's milestones that no work leads to, in the order they are due. */
+  unlinked: readonly MilestoneWithoutWork[];
   replan: Replan | null;
   sprint: TodayMoments | null;
   due: readonly TodayValueDue[];
@@ -289,6 +295,9 @@ export function managerMatters(s: ManagerSources): Matter[] {
     for (const d of s.decisions) if (!held.has(d.decisionId)) out.push({ kind: 'decision', ...oneOf(`decision:${d.decisionId}`, stateOn(d.decideBy, s.today)), on: d.decideBy, decision: d });
   }
   for (const e of s.entries) if (!held.has(e.entryId)) out.push({ kind: 'entry', ...oneOf(`entry:${e.entryId}`, 'late'), on: e.dueOn, entry: e });
+  // One whose date has passed is late work already, and is counted once.
+  const milestones = s.unlinked.filter((m) => m.due >= s.today);
+  if (milestones.length > 0) out.push({ kind: 'unlinked', key: 'unlinked', state: 'open', on: null, parts: milestones.map((m) => part(`unlinked:${m.taskId}`)), milestones });
   if (s.replan) out.push({ kind: 'replan', ...oneOf(`replan:${s.replan.week}`, 'open'), on: null, replan: s.replan });
   for (const m of [...momentMatters(s.sprint), ...valueMatters(s.due)]) out.push(m);
   for (const milestone of s.accepted) out.push({ kind: 'accepted', ...oneOf(`accepted:${milestone.taskId}`, 'open'), on: null, milestone });

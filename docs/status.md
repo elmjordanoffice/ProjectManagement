@@ -1016,7 +1016,7 @@ So the recommended answers became decisions made by engineering under that deleg
 | E17's note, corrected | Recording consent | The first note said voice recordings are personal data under Saudi and Jordanian law; the research does not cover what the law asks, so the note names no law and a lawyer reads it before the first real recording outside the test group. |
 | E22 | The Phase 1b plan called "Schedule" | Renamed "Schedule baseline" «خط الأساس للجدول الزمني», so that "Schedule" names only the page in Plan. |
 | E23 | The Delivering stage in Arabic | «التسليم», because «التنفيذ» now names the Run space. |
-| E24 | How long a reason must hold before the status changes | 5 working days for confidence, and 10 working days for the finish and cost forecasts. |
+| E24 | How long a reason must hold before the status changes | 5 working days for confidence, and 10 working days for the finish and cost forecasts. Until a project has had a status, it says "No status yet" while such a reason builds up (E185). |
 | E25 | When the finish forecast gives a date | Only once work has run for 20 working days and the plan expects 5% of the work done by today, and never below a pace of 0.2. |
 | E26 | When the cost forecast gives a figure | Only once work done reaches 5% of the budget. |
 | E27 | How reports are prepared on schedule | A sweep every 15 minutes that prepares only what is due today in each project's own time. |

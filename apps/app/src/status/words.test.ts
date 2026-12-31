@@ -23,7 +23,7 @@ const cost = (amounts: boolean): ReasonView => ({
   back: null,
 });
 
-const view = (reader: StatusView['reader'], reasons: ReasonView[], building: ReasonView[] = []) => ({ reader, reasons, building, money: MONEY, owedNames: [], noStatus: null, forecast: null });
+const view = (reader: StatusView['reader'], reasons: ReasonView[], building: ReasonView[] = []) => ({ reader, reasons, building, first: [] as StatusView['first'], money: MONEY, owedNames: [], noStatus: null, forecast: null });
 
 describe('the status in each reader’s words', () => {
   it('reads the managers’ reasons and what is not counting yet, with the day each counts from', () => {
@@ -47,9 +47,20 @@ describe('the status in each reader’s words', () => {
   });
 
   it('says why there is no status in the place of reasons, while no work leads to go-live', () => {
-    const forecast = { contract: { date: '2027-08-31', source: 'Clause 4.4' }, unlinked: { workEnds: '2027-10-31', work: true } } as StatusView['forecast'];
+    const forecast = { today: '2027-03-10', contract: { date: '2027-08-31', source: 'Clause 4.4' }, unlinked: { workEnds: '2027-10-31', work: true } } as StatusView['forecast'];
     for (const reader of ['manager', 'sponsor'] as const)
-      expect(whyLines('en', { ...view(reader, []), noStatus: 'unlinked', forecast })).toEqual([{ key: 'unlinked', text: 'No work leads to go-live yet. The contract asks for 31 August 2027 (Clause 4.4). The work ends on 31 October 2027 if the rest goes to plan.' }]);
+      expect(whyLines('en', { ...view(reader, []), noStatus: 'unlinked', forecast })).toEqual([{ key: 'unlinked', text: 'No work leads to go-live yet. The contract asks for 31 August (Clause 4.4). The work ends on 31 October if the rest goes to plan.' }]);
+  });
+
+  it('says what builds up and what becomes of the status, while that keeps the first one back, and to whoever isn’t told, that there is something', () => {
+    const forecast = { today: '2027-03-10', case: 'no_baseline', key: { name: 'Go-live' }, against: { side: 'after', days: 99, workingDays: 70 } } as StatusView['forecast'];
+    const none = (reader: StatusView['reader'], first: StatusView['first']) => whyLines('en', { ...view(reader, []), noStatus: 'building', first, forecast }).map((l) => l.text);
+    const first: StatusView['first'] = [{ on: '2027-03-24', status: 'off_track', reasons: [{ ...likely, held: null }] }];
+    for (const reader of ['manager', 'sponsor'] as const) expect(none(reader, first)).toEqual(['Go-live lands 99 days after its contract date. If that stays so, the status is Off track from 24 March.']);
+    // Before the turn of the year, a day of the next one has its year.
+    const december = whyLines('en', { ...view('sponsor', []), noStatus: 'building', first, forecast: { ...forecast!, today: '2026-12-28' } });
+    expect(december[0]!.text).toContain('Off track from 24 March 2027.');
+    for (const reader of ['other', 'leader'] as const) expect(none(reader, [])).toEqual(['Something may count against it, but it hasn’t lasted long enough yet. If it lasts, it sets the project’s first status.']);
   });
 
   it('reads a payment overdue by its day alone outside the managers', () => {

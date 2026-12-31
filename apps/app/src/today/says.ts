@@ -1,5 +1,5 @@
 import type { Matter } from '@almodeer/domain';
-import { firstName, headlines, mineDayWords, type DayWords, type Locale, type Messages } from '@almodeer/i18n';
+import { firstName, headlines, mineDayWords, unlinkedOfThem, type DayWords, type Locale, type Messages } from '@almodeer/i18n';
 import type { Headline } from '../kit';
 import { asideOf, isAside } from './aside';
 
@@ -28,6 +28,8 @@ export function matterSays(matter: Matter, { locale, m, say, today }: SaidAt, op
       return open ? headlines.matters.questions(at, { n: open, who: matter.for?.person ? firstName(matter.for.person.name) : null }) : headlines.matters.answered(at);
     case 'facts':
       return headlines.today.facts(at, { n: matter.count });
+    case 'unlinked':
+      return { lines: [unlinkedOfThem(locale, matter.milestones).title] };
     case 'replan':
       return headlines.matters.moves(at, { n: matter.replan.plannedBeforeToday });
     case 'look_back':

@@ -32,7 +32,7 @@ export function seenSaid(at: SlipReader, of: { sponsor: string; status: ProjectS
 }
 
 /**
- * That nobody sees a status yet, and what comes after it: `why`, where no work leads to go-live (`noStatusWhy`), or before there is
+ * That nobody sees a status yet, and what comes after it: `why`, where no work leads to go-live or something builds up against it, or before there is
  * a plan, where the line of time is drawn already, what still joins it.
  */
 export function noStatusSaid(locale: Locale, sponsor: string | null, { drawn = false, why = null }: { drawn?: boolean; why?: string | null } = {}): string {

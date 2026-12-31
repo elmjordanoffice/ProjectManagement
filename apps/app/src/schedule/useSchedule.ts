@@ -12,7 +12,7 @@ import { useTRPC } from '../lib/trpc';
 import { useKept } from '../lib/useKept';
 import { incomingLinks, usePlanActions, type PredecessorsEdit } from '../plan/actions';
 import { useCalendar, usePlan, type PlanSnapshot, type PlanTask, type Preview } from '../plan/data';
-import { useGoLiveWaits } from '../plan/goLiveWaits';
+import { useGoLiveWaits } from '../plan/waits';
 import { visibleRows, type PlanFilter } from '../plan/visibleRows';
 import { useSaid } from '../plan/said';
 import { tasksIn, toggled } from '../plan/selection';

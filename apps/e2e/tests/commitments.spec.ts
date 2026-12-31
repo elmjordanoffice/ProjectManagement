@@ -94,8 +94,8 @@ test('the project manager runs the week from Today: the late work others wait on
   await expect(main.getByRole('button', { name: new RegExp(`^${SDD} Yousef Karim \\d+ days late$`) })).toBeVisible();
 
   // A commitment opens in the task panel with who owns it, what waits on it and what was said of it. Nothing
-  // holds it up, so the panel names nothing that does (UX-56). Dana isn't in the app, so the row says to ask her in person.
-  await main.getByRole('button', { name: new RegExp(`^${UX} Dana Yassin Ask in person \\d+ days late$`) }).click();
+  // holds it up, so the panel names nothing that does (UX-56).
+  await main.getByRole('button', { name: new RegExp(`^${UX} Dana Yassin \\d+ days late$`) }).click();
   const panel = panelOf(page, UX);
   await expect(panel.getByRole('button', { name: 'Dana Yassin. Press to change who does it' })).toBeVisible();
   await expect(panel.getByRole('list', { name: /^\d+ commitments wait on it$/ }).getByRole('button', { name: REVIEW, exact: true })).toBeVisible();
@@ -244,10 +244,13 @@ test('on Run whoever the app reaches is asked with one press and whoever it canâ
     await page.reload();
     await expect(main.getByText('Wrote to Dana today', { exact: true })).toBeVisible();
     await expect(main.getByText('Asked Yousef today', { exact: true })).toBeVisible();
-    await main.getByRole('button', { name: 'Undo', exact: true }).first().click();
+    const undo = main.getByRole('button', { name: 'Undo', exact: true });
+    await expect(undo.first()).toHaveAccessibleDescription('Asked Yousef today');
+    await expect(undo.last()).toHaveAccessibleDescription('Wrote to Dana today');
+    await undo.first().click();
     await expect(ask).toBeVisible();
     await expect(main.getByText('Wrote to Dana today', { exact: true })).toBeVisible();
-    await main.getByRole('button', { name: 'Undo', exact: true }).click();
+    await undo.click();
     await expect(write).toBeVisible();
     expect(await asksOf(page)).toEqual([]);
   } finally {

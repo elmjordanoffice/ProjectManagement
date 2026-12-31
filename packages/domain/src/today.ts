@@ -44,7 +44,7 @@ export interface TodayProject {
 export interface TodayStatus {
   /** The rule's own status, which orders the projects and is not shown (E144). */
   status: ProjectStatus;
-  /** The status as shown: "Finished" once the key date's milestone is done with nothing counting against the project; null while there is none yet (`noStatusYet`). */
+  /** The status as shown: "Finished" once the key date's milestone is done with nothing counting against the project; null while there is none yet (`NoStatusReason`). */
   shown: ShownStatus | null;
   since: string;
   /** The project's day the rule ran for, and the moment it was recorded. */

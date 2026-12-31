@@ -75,8 +75,9 @@ const SCREENS: ({ path: string } & ({ title: { en: string | RegExp; ar: string |
   { path: '/plan/stakeholders', page: { en: 'Stakeholders', ar: 'أصحاب المصلحة' } },
   { path: '/plan/stakeholders/table', title: { en: 'Stakeholders', ar: 'أصحاب المصلحة' } },
   { path: '/plan/stakeholders/table?view=messages', title: { en: 'Communication plan', ar: 'خطة التواصل' } },
-  { path: '/run/lessons', page: { en: 'Decisions', ar: 'القرارات' } },
-  { path: '/run/lessons?view=from-others', page: { en: 'Decisions', ar: 'القرارات' } },
+  // The lessons stand beside the decisions, in one page, at an address of their own: the window is named by what it shows, so that the two are told apart.
+  { path: '/run/lessons', page: { en: 'Lessons', ar: 'الدروس' } },
+  { path: '/run/lessons?view=from-others', page: { en: 'Lessons', ar: 'الدروس' } },
   { path: '/run/lessons/table', title: { en: 'Decisions', ar: 'القرارات' } },
   { path: '/run/decisions/table', title: { en: 'Decisions', ar: 'القرارات' } },
   { path: '/plan/documents', page: { en: 'Documents', ar: 'المستندات' } },

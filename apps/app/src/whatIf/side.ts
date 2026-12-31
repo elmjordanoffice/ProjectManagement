@@ -3,7 +3,7 @@
  * agree on, a cell for each, and what is alike in all of them as sentences. Facts alone: none is called the best.
  */
 import { calendarDaysBetween, type WhatIfBase, type WhatIfMilestone, type WhatIfPlan, type WhatIfResult } from '@almodeer/domain';
-import { slipDue, type Locale, type Messages, type WhatIfPageWords } from '@almodeer/i18n';
+import { slipDue, unlinkedItsWords, unlinkedLine, type Locale, type Messages, type WhatIfPageWords } from '@almodeer/i18n';
 import { amountOf } from './changes';
 
 export interface SideCell {
@@ -28,6 +28,8 @@ export interface SideRow {
 
 export interface SideOption {
   milestones: readonly WhatIfMilestone[];
+  /** Those that no work leads to with this one, which land on no day (`ChangeDates.unlinked`). */
+  unlinked?: readonly WhatIfMilestone[];
   money: WhatIfResult['money'];
 }
 
@@ -57,7 +59,7 @@ export function setApart(at: At, [asIs, ...others]: readonly SideOption[]): { ro
       name: of.name,
       record: true,
       due: slipDue({ locale, today }, { on: of.deadline, or: of.other?.date }, true),
-      cells: [{ ...cell(of, was, was), same: false }, ...others.map((o) => cell(of, on(o.milestones.find((x) => x.taskId === of.taskId)?.dates ?? of.dates, base), was))],
+      cells: [{ ...cell(of, was, was), same: false }, ...others.map((o): SideCell => (o.unlinked?.some((x) => x.taskId === of.taskId) ? { words: unlinkedItsWords(locale).title, same: false } : cell(of, on(o.milestones.find((x) => x.taskId === of.taskId)?.dates ?? of.dates, base), was)))],
     };
   });
   const c = m.whatIf.compare;
@@ -90,5 +92,7 @@ export function setApart(at: At, [asIs, ...others]: readonly SideOption[]): { ro
     unread?.payments && agree(payments) ? why(payments.name, payments.cells[0]!.words, unread.payments === 'terms') : null,
     !asIs.money.penalties.some((p) => p.anchor) && agree(full) ? why(m.whatIf.results.penalty, full.cells[0]!.words, unread?.penalties === 'none') : null,
   ].filter((x) => x !== null);
-  return { rows: [...dates, payments, costs, full, part].filter((row) => !agree(row)), alike: [...(same.length ? [w.fill(w.side.same, { list: same.join(w.comma) })] : []), ...missing] };
+  // Of a milestone that no work leads to, no change says a day.
+  const apart = asIs.unlinked?.length ? [`${unlinkedLine(locale, asIs.unlinked.map(({ name }) => name))}.`] : [];
+  return { rows: [...dates, payments, costs, full, part].filter((row) => !agree(row)), alike: [...apart, ...(same.length ? [w.fill(w.side.same, { list: same.join(w.comma) })] : []), ...missing] };
 }

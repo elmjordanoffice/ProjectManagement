@@ -18,8 +18,8 @@ import { Words } from '../kit/Words';
 import { Workbench } from '../kit/Workbench';
 import { useManagesProject } from '../money/data';
 import { usePlan, usePlanLive } from '../plan/data';
-import { GoLiveAct } from '../plan/GoLiveAct';
-import { useGoLiveWaits, type GoLiveWaits } from '../plan/goLiveWaits';
+import { WaitsAct } from '../plan/WaitsAct';
+import { useGoLiveWaits, type Waits } from '../plan/waits';
 import { useShut } from '../state/goOn';
 import { ArrowUUpLeftIcon, CopyIcon, DotsThreeIcon, PencilSimpleIcon, PlusIcon, TrashIcon } from '../ui/icons';
 import { web } from '../ui/web';
@@ -229,18 +229,18 @@ function Desk({ dates, plan, view }: { dates: WhatIfDates; plan: WhatIfPlan; vie
   );
 }
 
-/** "The contract asks for 30 September 2027.", or the two days it gives. When the work ends is what each change answers. */
+/** "The contract asks for 30 September.", or the two days it gives. When the work ends is what each change answers. */
 const contractAsks = (locale: Locale, plan: WhatIfPlan, { taskId, contract, source }: WhatIfUnlinked): string =>
-  unlinkedDates(locale, { contract: { date: contract, source, other: plan.schedule.tasks.find(({ id }) => id === taskId)?.altDeadline } });
+  unlinkedDates(locale, { contract: { date: contract, source, other: plan.schedule.tasks.find(({ id }) => id === taskId)?.altDeadline } }, plan.today);
 
 /** While no work leads to go-live: why nothing here gives it a day, once, over all that is tried. */
-function Unlinked({ words, waits }: { words: string; /** Null where only the change leaves go-live with no work before it. */ waits: GoLiveWaits | null }) {
+function Unlinked({ words, waits }: { words: string; /** Null where only the change leaves go-live with no work before it. */ waits: Waits | null }) {
   const { locale } = useLook();
   return (
     <View style={{ gap: 4, maxWidth: 600, paddingTop: 8, marginBottom: 18 }}>
       <Words weight="600">{unlinkedWords(locale).title}</Words>
       <Words tone="mute">{words}</Words>
-      {waits ? <GoLiveAct waits={waits} /> : null}
+      {waits ? <WaitsAct waits={waits} /> : null}
     </View>
   );
 }
@@ -297,18 +297,20 @@ function One({ page, option, setOpen, replace }: OneProps) {
         {frozen || recordPending ? w.bar.record : w.bar.noRecord}
       </Words>
     </View>
-  ) : (
+  ) : result ? (
     <Trying
       key={option.key}
       page={page}
       changes={changes}
+      result={result}
+      onFollow={(index, next) => page.follow(option, changes.map((c, i) => (i === index ? next : c)))}
       onChange={(index, next) => replace(index)(next)}
       onPart={(index, part) => setOpen({ kind: 'part', index, part })}
       {...(changes.length > 1 ? { onTakeOut: (index: number) => page.change(option, changes.filter((_, j) => j !== index)) } : {})}
       answer={<Headline page={page} />}
       end={add}
     />
-  );
+  ) : null;
   const skipped = result?.skipped.length ?? 0;
   const rule = <View style={{ height: 1, backgroundColor: c.hair }} />;
   return (

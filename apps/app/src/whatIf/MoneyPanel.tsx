@@ -69,6 +69,13 @@ export function MoneyPanel({ page, onClose }: { page: WhatIf; onClose: () => voi
             ) : null}
           </Part>
         ) : null}
+        {money.unread?.penalties === 'unlinked' ? (
+          <Part title={r.penalty}>
+            <Words as="note" tone="mute">
+              {`${m.whatIf.compare.penaltyUnread.unlinked}.`}
+            </Words>
+          </Part>
+        ) : null}
         {money.penalties.map((p) =>
           p.anchor || (p.ask && !readOnly) ? (
             <Part key={p.penaltyId} title={r.penalty}>

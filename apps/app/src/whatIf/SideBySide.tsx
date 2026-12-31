@@ -235,7 +235,7 @@ function Lanes({ page, lanes, picked, onPick, stacked, lateIn, all }: { page: Wh
                 <Through axis={axis} />
                 {lane(of, i === 0)}
               </View>
-              {strong(of.dates.missed[base], lanes[0]!.dates.missed[base], (n) => missedWords(w, n))}
+              {strong(of.dates.missed[base], lanes[0]!.dates.missed[base], (n) => missedWords(w, n, { others: of.dates.unlinked.length > 0 }))}
               {strong(lateIn(of), lateIn(lanes[0]!), (n) => lateWords(w, n, all.late))}
               <View style={{ width: open, paddingStart: 20 }}>
                 {option ? (
@@ -366,7 +366,7 @@ function WhereTheyLand({ page, lanes, stacked }: { page: WhatIf; lanes: readonly
   const { c, locale, m, scale } = useLook();
   /** Letters this large leave a cell no room beside its option's name, so it goes under it. */
   const big = scale >= 1.4;
-  const { rows: kept, alike } = setApart({ w, m, locale, base, today: page.dates.today, plan }, lanes.map(({ dates, result }) => ({ milestones: dates.milestones, money: result.money })));
+  const { rows: kept, alike } = setApart({ w, m, locale, base, today: page.dates.today, plan }, lanes.map(({ dates, result }) => ({ milestones: dates.milestones, unlinked: dates.unlinked, money: result.money })));
   const basis = (
     <Either
       label={w.answer.basis}

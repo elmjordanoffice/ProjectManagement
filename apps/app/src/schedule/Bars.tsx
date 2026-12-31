@@ -10,7 +10,7 @@ import { Target } from '../kit/Target';
 import { Words } from '../kit/Words';
 import { usePlanActions } from '../plan/actions';
 import type { PlanSnapshot, PlanTask } from '../plan/data';
-import type { GoLiveWaits } from '../plan/goLiveWaits';
+import type { Waits } from '../plan/waits';
 import type { PlanSaid } from '../plan/said';
 import { canIndent, canMove, canOutdent, sequenceLinks, tasksIn, topMost } from '../plan/selection';
 import { LastElsewhere, Saving } from '../state/historyParts';
@@ -22,7 +22,7 @@ import { NewDaysEnd, NewDaysLines, NewDaysOnPhone, NewDaysStacked, type Answer }
 
 /** Where the project's own milestone lands if everything unfinished starts today, and what the plan would lose by it. */
 export interface Landing {
-  /** If the rest goes to plan. Null while no work leads to it, which is said in its place (`GoLiveWaits`). */
+  /** If the rest goes to plan. Null while no work leads to it, which is said in its place (`Waits`). */
   on: string | null;
   late: boolean;
   /** The plan's own day for it, while that is another. */
@@ -49,7 +49,7 @@ const LAND = 'schedule-move';
 const STAYS = 6000;
 
 /** When it lands, or that no work leads to it yet. */
-function Lands({ landing, waits, w }: { landing: Landing | null; waits: GoLiveWaits | null; w: ScheduleWords }) {
+function Lands({ landing, waits, w }: { landing: Landing | null; waits: Waits | null; w: ScheduleWords }) {
   if (!landing?.on) return waits ? <Words weight="600">{waits.title}</Words> : null;
   return (
     <Words weight="600">
@@ -65,7 +65,7 @@ function Lands({ landing, waits, w }: { landing: Landing | null; waits: GoLiveWa
 }
 
 /** Trying a change; or, while no work leads to go-live and no change can move it, choosing what comes before it. */
-function Try({ small, waits, whatIf, w }: { small?: boolean; waits: GoLiveWaits | null; whatIf: string | null; w: ScheduleWords }) {
+function Try({ small, waits, whatIf, w }: { small?: boolean; waits: Waits | null; whatIf: string | null; w: ScheduleWords }) {
   if (waits?.way) {
     const { words, ...way } = waits.way;
     return (
@@ -84,13 +84,13 @@ function Try({ small, waits, whatIf, w }: { small?: boolean; waits: GoLiveWaits 
 interface Answers {
   landing: Landing | null;
   /** What stands in the place of the day while no work leads to go-live. */
-  waits: GoLiveWaits | null;
+  waits: Waits | null;
   w: ScheduleWords;
   whatIf: string | null;
 }
 
 /** What the plan says until it is moved, and what would be missed. */
-function under(landing: Landing | null, waits: GoLiveWaits | null, move: Move | null, w: ScheduleWords, short: boolean): string {
+function under(landing: Landing | null, waits: Waits | null, move: Move | null, w: ScheduleWords, short: boolean): string {
   const said = [
     waits?.dates,
     !short && landing?.planned ? w.fill(w.foot.until, { date: w.long(landing.planned) }) : null,
@@ -104,17 +104,19 @@ function under(landing: Landing | null, waits: GoLiveWaits | null, move: Move | 
 
 /** In a window narrower than this for its text what a change does has no room beside who has new days. */
 const STACKS = 900;
+/** A line that holds a name in other letters is up to a point higher, and the bar has two such lines. */
+const SPARE = 2;
 
 /** The dates from today, and the one action that makes them the plan's. What a bar in the hand does to the plan is said in the same bar, by either reading, and stands still there while the paper moves. */
 export function MoveBar({ landing, waits, move, w, whatIf, answer, place, ...on }: Answers & { move: Move | null; answer: Answer | null; place?: 'said' } & Omit<ComponentProps<typeof NewDaysEnd>, 'answer' | 'w' | 'named'>) {
   const { layout, scale, window } = useLook();
   const note = under(landing, waits, move, w, layout === 'tablet');
-  // In the hand the words change with each day. The bar keeps the most room that they took, and its first line its place.
+  // In the hand the words change with each day. The bar keeps the most room that they took, and its first line its place. It has
+  // what they may still need from the start, because its height is heard only after it was drawn.
   const [tall, setTall] = useState(0);
   if (!answer && tall) setTall(0);
-  const keeps = { flex: 1, minWidth: 0, minHeight: tall };
-  // Its height is told in whole points, and the lines may be a part of one higher.
-  const grows = answer && !answer.made ? ({ nativeEvent: { layout: now } }: LayoutChangeEvent) => setTall((was) => (now.height > was ? now.height + 1 : was)) : undefined;
+  const keeps = { flex: 1, minWidth: 0, minHeight: tall, paddingBottom: answer && !tall ? SPARE : 0 };
+  const grows = answer && !answer.made ? ({ nativeEvent: { layout: now } }: LayoutChangeEvent) => setTall((was) => Math.max(was, now.height)) : undefined;
   if (answer && (layout === 'phone' || window.width < STACKS * scale)) {
     const All = layout === 'phone' ? NewDaysOnPhone : NewDaysStacked;
     return (

@@ -6,7 +6,6 @@ import {
   contractDatesOf,
   evidenceText,
   foreseeStatus,
-  noStatusYet,
   projectStatus,
   shownStatus,
   snapshotChanged,
@@ -17,7 +16,6 @@ import {
   type StatusEvidence,
   type StatusInput,
   type StatusResult,
-  type StoredStatus,
 } from './status';
 import { planId, SEED_IDS, seedEvidence, seedProject } from './test/seedProject';
 
@@ -97,11 +95,11 @@ function costHold(spent: string): StatusEvidence {
 }
 
 /** Reads the status on each working day from `from` to `to`, recording a snapshot whenever it changes, as the server does. */
-function readDaily(evidenceOn: (day: string) => StatusEvidence, from: string, to: string, previous: StoredStatus | null = null): { day: string; result: StatusResult }[] {
+function readDaily(evidenceOn: (day: string) => StatusEvidence, from: string, to: string, previous: StatusInput['previous'] = null): { day: string; result: StatusResult }[] {
   const out: { day: string; result: StatusResult }[] = [];
   for (let day = from; day <= to; day = saudi.nextWorkday(day)) {
     const result = projectStatus({ day, evidence: evidenceOn(day), previous });
-    if (snapshotChanged(previous, result.stored)) previous = result.stored;
+    if (snapshotChanged(previous?.stored ?? null, result.stored)) previous = result;
     out.push({ day, result });
   }
   return out;
@@ -133,7 +131,7 @@ describe('a contract date', () => {
       task('load', 5, { parentId: 'phase', name: 'Load the clinic list', deadline: '2027-03-14', deadlineSource: 'Clause 3.2', altDeadline: '2027-03-10', altDeadlineSource: 'Annex A' }),
     ]);
     const moved = moveUnfinishedWork(moveInputOf(evidence.schedule, '2027-03-08'));
-    expect(contractDates(evidence, { key: null, case: 'no_baseline' }, moved)).toEqual([
+    expect(contractDates(evidence, { key: null }, moved)).toEqual([
       expect.objectContaining({ taskId: 'load', due: '2027-03-10', source: 'Annex A', other: { date: '2027-03-14', source: 'Clause 3.2' } }),
     ]);
   });
@@ -141,7 +139,7 @@ describe('a contract date', () => {
 
 describe('the rule as written', () => {
   it('has three statuses and eight reasons, each with what it counts and how long it must hold (section 9.2)', () => {
-    expect(STATUS_RULE).toEqual({ version: 1, since: '2026-12-07' });
+    expect(STATUS_RULE).toEqual({ version: 3, since: '2026-12-31' });
     expect(STATUS_REASON_KEYS).toEqual(['key_date_missed', 'spent_over_budget', 'likely_after_contract', 'contract_date_missed', 'duty_missed', 'payment_overdue', 'cost_forecast_over', 'owed_work_at_risk']);
     expect(STATUS_REASON_RULES).toEqual({
       key_date_missed: { status: 'off_track', counts: 'date', holdDays: 0 },
@@ -161,7 +159,7 @@ describe('reasons from a dated record count at once, from the day after the date
   it('a date the contract sets, until its work is done', () => {
     const on14 = projectStatus({ day: '2027-03-14', evidence: jabalSahr(), previous: null });
     expect(on14.status).toBe('on_track');
-    const on15 = projectStatus({ day: '2027-03-15', evidence: jabalSahr(), previous: on14.stored });
+    const on15 = projectStatus({ day: '2027-03-15', evidence: jabalSahr(), previous: on14 });
     expect(on15).toMatchObject({ status: 'at_risk', since: '2027-03-15' });
     expect(on15.reasons).toEqual([
       expect.objectContaining({ key: 'contract_date_missed', status: 'at_risk', since: '2027-03-15', counting: true, count: 1, items: [{ taskId: 'loaded', name: 'Clinic list loaded', due: '2027-03-14', source: 'Clause 3.2', other: null, owedToParty: false }] }),
@@ -173,7 +171,7 @@ describe('reasons from a dated record count at once, from the day after the date
       task('booking', 20, { name: 'Open booking to patients' }),
       task('live', 0, { name: 'Booking live', deadline: '2027-06-30', deadlineSource: 'Clause 3.4' }),
     ]);
-    expect(projectStatus({ day: '2027-03-16', evidence: done, previous: on15.stored })).toMatchObject({ status: 'on_track', since: '2027-03-16', reasons: [] });
+    expect(projectStatus({ day: '2027-03-16', evidence: done, previous: on15 })).toMatchObject({ status: 'on_track', since: '2027-03-16', reasons: [] });
   });
 
   it('a milestone owed to a party is met once its acceptance is recorded, even before it is marked done', () => {
@@ -240,10 +238,10 @@ describe('reasons from a dated record count at once, from the day after the date
   it('a project with no plan has no status to give, until a reason counts: it is on no track', () => {
     const none = (over: Partial<StatusEvidence> = {}) => projectStatus({ day: '2027-09-22', evidence: jabalSahr(over, []), previous: null });
     const empty = none();
-    expect([empty.status, empty.forecast.case, noStatusYet(empty.status, empty.forecast.case)]).toEqual(['on_track', 'no_schedule', 'no_schedule']);
+    expect([empty.status, empty.forecast.case, empty.noStatus]).toEqual(['on_track', 'no_schedule', 'no_schedule']);
     const owed = none({ payments: [{ id: 'p1', label: 'Payment request 1', amountMinor: '100', dueOn: '2027-08-10', paid: false }] });
-    expect([owed.status, noStatusYet(owed.status, owed.forecast.case)]).toEqual(['at_risk', null]);
-    expect(noStatusYet('on_track', projectStatus({ day: '2027-03-10', evidence: jabalSahr(), previous: null }).forecast.case)).toBeNull();
+    expect([owed.status, owed.noStatus]).toEqual(['at_risk', null]);
+    expect(projectStatus({ day: '2027-03-10', evidence: jabalSahr(), previous: null }).noStatus).toBeNull();
   });
 
   it('a duty of ours, until it is marked done', () => {
@@ -253,7 +251,7 @@ describe('reasons from a dated record count at once, from the day after the date
     expect(r.reasons).toEqual([expect.objectContaining({ key: 'duty_missed', since: '2027-03-12', items: [{ id: 'rule-1:2027-03-11', label: 'Written progress report', due: '2027-03-11', clause: '6.2' }] })]);
     expect(r.stored.reasons).toEqual([{ key: 'duty_missed', counting: true, count: 1, since: '2027-03-12', ids: ['rule-1:2027-03-11'] }]);
     // Marked done, it leaves the evidence and the reason clears at once.
-    expect(projectStatus({ day: '2027-03-13', evidence: jabalSahr(), previous: r.stored })).toMatchObject({ status: 'on_track', reasons: [] });
+    expect(projectStatus({ day: '2027-03-13', evidence: jabalSahr(), previous: r })).toMatchObject({ status: 'on_track', reasons: [] });
   });
 
   it('a payment the client owes, until it is marked paid', () => {
@@ -269,7 +267,7 @@ describe('reasons from a dated record count at once, from the day after the date
     expect(r.reasons[0]).toMatchObject({ key: 'spent_over_budget', since: '2027-03-03', spentMinor: 11000000n, plannedMinor: 10000000n, currency: 'SAR', digits: 2 });
     // A larger budget brings the costs back within it: the reason clears at once.
     const larger = { ...evidence, budget: { ...evidence.budget, plannedMinor: '12000000', earnedMinor: '2400000' } };
-    expect(keys(projectStatus({ day: '2027-03-11', evidence: larger, previous: r.stored }))).not.toContain('spent_over_budget');
+    expect(keys(projectStatus({ day: '2027-03-11', evidence: larger, previous: r }))).not.toContain('spent_over_budget');
   });
 });
 
@@ -282,7 +280,7 @@ describe('the cost forecast holds 10 working days in a row (section 1, item 15)'
     const first = days[0]!.result;
     expect(first.building).toEqual([expect.objectContaining({ key: 'cost_forecast_over', since: '2027-03-10', countsFrom: '2027-03-24', held: { days: 1, of: 10 }, forecastMinor: 15000000n, plannedMinor: 10000000n })]);
     // Friday and Saturday are no days of it.
-    const held = (day: string) => projectStatus({ day, evidence: costHold('3000000'), previous: first.stored }).building[0]!.held;
+    const held = (day: string) => projectStatus({ day, evidence: costHold('3000000'), previous: first }).building[0]!.held;
     expect(['2027-03-11', '2027-03-12', '2027-03-13', '2027-03-14', '2027-03-23'].map(held)).toEqual([2, 2, 2, 3, 10].map((n) => ({ days: n, of: 10 })));
     expect(days.find((d) => d.day === '2027-03-24')!.result).toMatchObject({ since: '2027-03-24', reasons: [expect.objectContaining({ key: 'cost_forecast_over', counting: true, since: '2027-03-24', firstOn: '2027-03-10' })] });
   });
@@ -296,7 +294,7 @@ describe('the cost forecast holds 10 working days in a row (section 1, item 15)'
 
   it('is taken to have held on the days between two reads, so a status read late is dated correctly', () => {
     const first = projectStatus({ day: '2027-03-10', evidence: costHold('3000000'), previous: null });
-    const late = projectStatus({ day: '2027-03-29', evidence: costHold('3000000'), previous: first.stored });
+    const late = projectStatus({ day: '2027-03-29', evidence: costHold('3000000'), previous: first });
     expect(late).toMatchObject({ status: 'at_risk', since: '2027-03-24' });
   });
 
@@ -350,7 +348,7 @@ describe('the confidence reason holds 5 working days, counted per day, and names
     const before = projectStatus({ day: '2027-03-11', evidence, previous: null });
     expect(before.status).toBe('on_track');
     expect(before.building).toEqual([expect.objectContaining({ key: 'owed_work_at_risk', since: '2027-03-07', countsFrom: '2027-03-14', count: 2 })]);
-    const after = projectStatus({ day: '2027-03-14', evidence, previous: before.stored });
+    const after = projectStatus({ day: '2027-03-14', evidence, previous: before });
     expect(after).toMatchObject({ status: 'at_risk', since: '2027-03-14' });
     expect(after.reasons[0]).toMatchObject({ key: 'owed_work_at_risk', counting: true, since: '2027-03-14', count: 2 });
   });
@@ -378,21 +376,21 @@ describe('the status and its "since"', () => {
     const atRisk = projectStatus({ day: '2027-03-10', evidence, previous: null });
     expect(atRisk).toMatchObject({ status: 'at_risk', since: '2027-03-02' });
     // A later reason at the same level keeps the day the level began.
-    expect(projectStatus({ day: '2027-03-16', evidence, previous: atRisk.stored }).since).toBe('2027-03-02');
+    expect(projectStatus({ day: '2027-03-16', evidence, previous: atRisk }).since).toBe('2027-03-02');
     // Off track from 1 July; once the key date is done the status is back at risk, from that day.
-    const offTrack = projectStatus({ day: '2027-07-04', evidence, previous: atRisk.stored });
+    const offTrack = projectStatus({ day: '2027-07-04', evidence, previous: atRisk });
     expect(offTrack).toMatchObject({ status: 'off_track', since: '2027-07-01' });
     const doneTasks = evidence.schedule.tasks.map((t) => (t.id === 'live' ? { ...t, percentComplete: 100, status: 'done' as const } : t));
-    const back = projectStatus({ day: '2027-07-06', evidence: { ...evidence, schedule: { ...evidence.schedule, tasks: doneTasks } }, previous: offTrack.stored });
+    const back = projectStatus({ day: '2027-07-06', evidence: { ...evidence, schedule: { ...evidence.schedule, tasks: doneTasks } }, previous: offTrack });
     expect(back).toMatchObject({ status: 'at_risk', since: '2027-07-06' });
   });
 
   it('records the finish and the reasons, and a new snapshot only when they change', () => {
     const a = projectStatus({ day: '2027-03-10', evidence: jabalSahr(), previous: null });
-    expect(a.stored).toMatchObject({ ruleVersion: 1, status: 'on_track', since: '2027-03-10', finish: { earliest: a.forecast.earliest, likely: null, latest: null }, reasons: [] });
+    expect(a.stored).toMatchObject({ ruleVersion: STATUS_RULE.version, status: 'on_track', since: '2027-03-10', finish: { earliest: a.forecast.earliest, likely: null, latest: null }, reasons: [] });
     expect(snapshotChanged(null, a.stored)).toBe(true);
-    expect(snapshotChanged(a.stored, projectStatus({ day: '2027-03-11', evidence: jabalSahr(), previous: a.stored }).stored)).toBe(false);
-    expect(snapshotChanged(a.stored, projectStatus({ day: '2027-03-15', evidence: jabalSahr(), previous: a.stored }).stored)).toBe(true);
+    expect(snapshotChanged(a.stored, projectStatus({ day: '2027-03-11', evidence: jabalSahr(), previous: a }).stored)).toBe(false);
+    expect(snapshotChanged(a.stored, projectStatus({ day: '2027-03-15', evidence: jabalSahr(), previous: a }).stored)).toBe(true);
   });
 });
 
@@ -420,7 +418,7 @@ describe("Today's warning looks five working days ahead (section 10)", () => {
     expect(ahead.worse!.reasons.map((r) => r.key)).toEqual(['contract_date_missed']);
     expect(ahead.better).toBeNull();
     // On 15 March the status is At risk since that day, and the warning is gone.
-    const on15 = foreseeStatus({ day: '2027-03-15', evidence: jabalSahr(), previous: ahead.today.stored });
+    const on15 = foreseeStatus({ day: '2027-03-15', evidence: jabalSahr(), previous: ahead.today });
     expect(on15.today).toMatchObject({ status: 'at_risk', since: '2027-03-15' });
     expect(on15.worse).toBeNull();
   });
@@ -428,7 +426,7 @@ describe("Today's warning looks five working days ahead (section 10)", () => {
   it('shows a change for the better as a plain line', () => {
     // Counting from 24 March and corrected on 29 March: back on track from 5 April.
     const days = readDaily((day) => costHold(day < '2027-03-29' ? '3000000' : '2000000'), '2027-03-10', '2027-03-31');
-    const ahead = foreseeStatus({ day: '2027-03-31', evidence: costHold('2000000'), previous: days.at(-1)!.result.stored });
+    const ahead = foreseeStatus({ day: '2027-03-31', evidence: costHold('2000000'), previous: days.at(-1)!.result });
     expect(ahead.today.status).toBe('at_risk');
     expect(ahead.better).toEqual({ on: '2027-04-05', status: 'on_track', reasons: [] });
     expect(ahead.worse).toBeNull();
@@ -455,7 +453,7 @@ describe('the seeded patient portal (sections 9.8 and 10; section 1, items 11 an
     // dated, only Production environment ready has a check-in: Rami Aoun's "sure" on 3 March.
     expect(seedEvidence(seed).confidence).toEqual([{ from: '2027-03-03', count: 0 }]);
     expect(r.stored).toEqual({
-      ruleVersion: 1,
+      ruleVersion: STATUS_RULE.version,
       status: 'at_risk',
       since: '2027-03-08',
       finish: { earliest: '2027-09-26', likely: '2027-12-08', latest: '2027-12-08' },
@@ -480,7 +478,7 @@ describe('the seeded patient portal (sections 9.8 and 10; section 1, items 11 an
     expect(on24).toMatchObject({ status: 'off_track', since: '2027-03-24' });
     expect(keys(on24)).toEqual(['likely_after_contract', 'contract_date_missed', 'cost_forecast_over']);
     // Read once on 10 March and again on 24 March, with nobody opening the project in between: the same.
-    const late = projectStatus({ day: '2027-03-24', evidence, previous: days[0]!.result.stored });
+    const late = projectStatus({ day: '2027-03-24', evidence, previous: days[0]!.result });
     expect(late).toMatchObject({ status: 'off_track', since: '2027-03-24' });
   });
 
@@ -488,7 +486,7 @@ describe('the seeded patient portal (sections 9.8 and 10; section 1, items 11 an
     const seed = await seedProject();
     const evidence = seedEvidence(seed);
     const days = readDaily(() => evidence, '2027-03-10', '2027-03-17');
-    const warningOn = (day: string) => foreseeStatus({ day, evidence, previous: days.find((d) => d.day < day)?.result.stored ?? null }).worse;
+    const warningOn = (day: string) => foreseeStatus({ day, evidence, previous: days.find((d) => d.day < day)?.result ?? null }).worse;
     for (const day of ['2027-03-10', '2027-03-11', '2027-03-14', '2027-03-15', '2027-03-16']) expect([day, warningOn(day)]).toEqual([day, null]);
     const warning = warningOn('2027-03-17')!;
     expect(warning).toMatchObject({ on: '2027-03-24', status: 'off_track' });
@@ -509,11 +507,11 @@ describe('the seeded patient portal (sections 9.8 and 10; section 1, items 11 an
       expect(keys(first)).toEqual(['contract_date_missed']);
       for (const [on, daysAfter] of [['2027-03-07', 0], ['2027-03-09', 2]] as const) {
         const evidence = withDelivery(seed, m2, on);
-        const waiting = projectStatus({ day: '2027-03-10', evidence, previous: first.stored });
+        const waiting = projectStatus({ day: '2027-03-10', evidence, previous: first });
         expect(waiting).toMatchObject({ status: 'on_track', since: '2027-03-10', reasons: [] });
         expect(contractDates(evidence, waiting.forecast, moveUnfinishedWork(moveInputOf(evidence.schedule, '2027-03-10'))).find((d) => d.taskId === m2)).toMatchObject({ met: false, done: false, delivered: { on, daysAfter } });
         // Sent back a month later: its delivery does not stand, and the reason is there again from the day after its date.
-        const back = projectStatus({ day: '2027-04-11', evidence: withDelivery(seed, m2, null), previous: waiting.stored });
+        const back = projectStatus({ day: '2027-04-11', evidence: withDelivery(seed, m2, null), previous: waiting });
         expect(back.reasons.find((r) => r.key === 'contract_date_missed')).toMatchObject({ since: '2027-03-08', items: [{ taskId: m2, due: '2027-03-07' }] });
       }
     });
@@ -538,7 +536,7 @@ describe('the seeded patient portal (sections 9.8 and 10; section 1, items 11 an
   it("clears Solution design accepted's reason at once when Salma Rahman's acceptance is recorded", async () => {
     const seed = await seedProject();
     const first = projectStatus({ day: '2027-03-10', evidence: seedEvidence(seed), previous: null });
-    const accepted = projectStatus({ day: '2027-03-10', evidence: { ...seedEvidence(seed), accepted: [planId('m2')] }, previous: first.stored });
+    const accepted = projectStatus({ day: '2027-03-10', evidence: { ...seedEvidence(seed), accepted: [planId('m2')] }, previous: first });
     expect(accepted).toMatchObject({ status: 'on_track', since: '2027-03-10', reasons: [] });
     expect(keys(accepted, 'building')).toEqual(['likely_after_contract', 'cost_forecast_over']);
   });

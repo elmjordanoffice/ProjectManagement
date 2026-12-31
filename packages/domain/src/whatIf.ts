@@ -27,7 +27,7 @@ import { createCalendar, moveUnfinishedWork, wouldCreateCycle, type Calendar, ty
 import { likelySchedule, type AgileEvidence } from './agile/likelySchedule';
 import { countedDeadline, deadlinesOf } from './deadlines';
 import type { Finish } from './finish';
-import { isUnlinked, keyTaskOf, moveInputOf, openWorkEnds, unlinkedOf, type FinishForecast, type ScheduleEvidence, type ScheduleTaskEvidence } from './forecast';
+import { keyTaskOf, leadingPlanOf, moveInputOf, openWorkEnds, unlinkedAmong, unlinkedOf, type FinishForecast, type ScheduleEvidence, type ScheduleTaskEvidence } from './forecast';
 import { chancesReplayed, replayFinish, type FinishChances } from './replay';
 import { contractDatesOf } from './status';
 import { isDelivered } from './trouble';
@@ -154,8 +154,8 @@ export interface WhatIfUnread {
   payments: 'fee' | 'terms' | null;
   /** The instalments the records give no milestone or no share of the fee for, or whose milestone no work leads to, by the contract's own words. */
   instalments: readonly string[];
-  /** `fee`: the contract's fee is not confirmed; `none`: no delay penalty is confirmed that can be read by the week; null when one was worked out. */
-  penalties: 'fee' | 'none' | null;
+  /** `fee`: the contract's fee is not confirmed; `none`: no delay penalty is confirmed that can be read by the week; `unlinked`: no work leads to the milestone it counts from; null when one was worked out. */
+  penalties: 'fee' | 'none' | 'unlinked' | null;
 }
 
 /** The key date that no work leads to: its milestone, the contract's date for it, and what the plan has instead (`FinishForecast.unlinked`). */
@@ -182,6 +182,8 @@ export interface WhatIfMilestone {
   doneOn?: string | null;
   /** The day it was delivered, while it waits for its party (`isDelivered` in trouble.ts): no change makes it late. Its dates below are when it would be done. */
   deliveredOn?: string | null;
+  /** No work leads to it, in the plan or once the change is made (`unlinkedAmong` in forecast.ts): it stands on the date it was given, so its dates below say nothing of when it will be met, and nothing is counted by them. */
+  unlinked?: true;
   dates: TwoDates;
   asIs: TwoDates;
 }
@@ -537,6 +539,8 @@ interface Worked {
   keyEarliest: string;
   /** There while no work leads to the key date's milestone. */
   unlinked: FinishForecast['unlinked'] | null;
+  /** The milestones of the contract that no work leads to, go-live among them. */
+  apart: ReadonlySet<string>;
   removed: Set<string>;
   /** Changes that name a record the plan no longer holds. */
   skipped: number[];
@@ -577,13 +581,16 @@ function workSchedule(plan: WhatIfPlan, changes: readonly WhatIfChange[]): Worke
   const moved = moveUnfinishedWork(input);
   const kept = plan.schedule.tasks.filter((t) => !removed.has(t.id));
   const key = keyTaskOf({ tasks: kept, finishesOn: plan.schedule.finishesOn }, moved);
+  const phases = new Set(kept.map((t) => t.parentId));
+  const dated = kept.filter((t) => contractDatesOf({ ...t, summary: phases.has(t.id) }, t.id === key?.id).length > 0).map((t) => t.id);
+  const apart = unlinkedAmong(dated, { tasks: kept }, leadingPlanOf({ tasks: kept, links: input.links }, plan.agile ? { ...plan.agile, items: plan.agile.items.filter((i) => !removed.has(i.id)) } : undefined));
   const laid = plan.agile
     ? workInSprints(plan, plan.agile, input, days, removed)
     : {
         dates: new Map(moved.after.tasks.map((t) => [t.id, { start: t.start, finish: t.finish }])),
         likely: null,
         critical: moved.after.criticalPath,
-        unlinked: key && isUnlinked(key.id, { tasks: kept }, { tasks: kept, links: input.links }) ? unlinkedOf({ tasks: kept }, openWorkEnds(moved.after)) : null,
+        unlinked: key && apart.has(key.id) ? unlinkedOf({ tasks: kept }, openWorkEnds(moved.after)) : null,
       };
   const last = [...laid.dates.values()].map((d) => d.finish).sort().at(-1);
   return {
@@ -591,6 +598,7 @@ function workSchedule(plan: WhatIfPlan, changes: readonly WhatIfChange[]): Worke
     input,
     calendar,
     ...laid,
+    apart,
     keyId: key?.id ?? null,
     keyEarliest: key ? laid.dates.get(key.id)!.finish : (last ?? moved.after.projectFinish),
     removed,
@@ -629,6 +637,8 @@ export function workOutScenario(
   const own = now.keyId ? plan.schedule.tasks.find((t) => t.id === now.keyId)! : null;
   // Nothing says when a go-live that no work leads to will be: what a change does to the plan is then read at the end of its open work.
   const alone = own && (now.unlinked || asIs.unlinked) ? own : null;
+  // The same of every other milestone of the contract, whose place in the plan is then no day of its own.
+  const apart = (taskId: string | null) => taskId !== null && (now.apart.has(taskId) || asIs.apart.has(taskId));
   const workEnd = (w: Worked) => two(w, w.unlinked?.workEnds ?? openWorkEnds(w.moved.after) ?? w.keyEarliest, null);
   const keyDates = alone ? workEnd(now) : two(now, now.keyEarliest, now.keyId);
   const asIsKeyEarliest = now.keyId && asIs.dates.has(now.keyId) ? asIs.dates.get(now.keyId)!.finish : asIs.keyEarliest;
@@ -659,6 +669,7 @@ export function workOutScenario(
           done: t.status === 'done',
           doneOn: t.status === 'done' ? (t.finishedOn ?? null) : null,
           ...(isDelivered(t) ? { deliveredOn: t.deliveredOn! } : {}),
+          ...(apart(t.id) ? { unlinked: true as const } : {}),
           dates: two(now, finishIn(now, t.id)!, t.id),
           asIs: two(asIs, finishIn(asIs, t.id)!, t.id),
         },
@@ -672,7 +683,7 @@ export function workOutScenario(
   const inFlow = new Set(plan.agile?.cadence === 'flow' ? plan.agile.items.map((i) => i.id) : []);
   const inSprint = new Set(plan.agile?.items.flatMap((i) => (i.sprintId ? [i.id] : [])));
   const commitments = plan.schedule.tasks
-    .filter((t) => !parents.has(t.id) && t.id !== alone?.id && t.status !== 'done' && !isDelivered(t) && (plan.people[t.id]?.owners.length ?? 0) > 0 && asIs.dates.has(t.id))
+    .filter((t) => !parents.has(t.id) && !apart(t.id) && t.status !== 'done' && !isDelivered(t) && (plan.people[t.id]?.owners.length ?? 0) > 0 && asIs.dates.has(t.id))
     .flatMap((t): (WhatIfCommitment & { removed: boolean })[] => {
       const asIsFinish = finishIn(asIs, t.id)!;
       const { due } = dueDateOf({
@@ -712,7 +723,7 @@ export function workOutScenario(
     return { earliest: at(d.earliest), likely: d.likely ? at(d.likely) : null };
   };
   const payments = plan.payments
-    .filter((p) => p.taskId !== alone?.id && now.dates.has(p.taskId) && asIs.dates.has(p.taskId))
+    .filter((p) => !apart(p.taskId) && now.dates.has(p.taskId) && asIs.dates.has(p.taskId))
     .map((p) => {
       const on = two(now, finishIn(now, p.taskId)!, p.taskId);
       const was = two(asIs, finishIn(asIs, p.taskId)!, p.taskId);
@@ -727,11 +738,16 @@ export function workOutScenario(
   const extra = costs.reduce((n, c) => n + BigInt(c.amountMinor), 0n);
   const withCostsMinor = forecastMinor === null ? null : (BigInt(forecastMinor) + extra).toString();
 
-  // A payment on that milestone, and a penalty counted from it, are left out: neither its day nor any delay is known.
-  const waits = alone ? plan.payments.filter((p) => p.taskId === alone.id).map((p) => p.label) : [];
-  const unread = waits.length && plan.unread ? { ...plan.unread, instalments: [...plan.unread.instalments, ...waits] } : plan.unread;
+  // A payment on a milestone that no work leads to, and a penalty counted from it, are left out: neither its day nor any delay is known.
+  const waits = plan.payments.filter((p) => apart(p.taskId)).map((p) => p.label);
+  const counted = plan.penalties.filter((p) => !apart(p.anchorTaskId));
+  const unread = plan.unread && {
+    ...plan.unread,
+    instalments: [...plan.unread.instalments, ...waits],
+    penalties: plan.penalties.length > 0 && counted.length === 0 ? ('unlinked' as const) : plan.unread.penalties,
+  };
 
-  const penalties: WhatIfPenaltyResult[] = plan.penalties.filter((p) => !alone || p.anchorTaskId !== alone.id).map((p) => {
+  const penalties: WhatIfPenaltyResult[] = counted.map((p) => {
     const anchor = p.anchorTaskId ? plan.schedule.tasks.find((t) => t.id === p.anchorTaskId && t.deadline) : undefined;
     const movesOne = p.milestoneIds.some((m) => finishIn(now, m) !== finishIn(asIs, m));
     const read = (w: Worked) => {
@@ -774,6 +790,7 @@ export function workOutScenario(
     return d.unit === 'calendar_days' ? addCalendarDays(at, n) : w.calendar.addWorkdays(at, n);
   };
   const duties = plan.duties
+    .filter((d) => !apart(d.taskId))
     .map((d) => ({ id: d.id, label: d.label, clause: d.clause, on: dutyOn(now, d), asIsOn: dutyOn(asIs, d) }))
     .filter((d): d is { id: string; label: string; clause: string | null; on: string; asIsOn: string } => !!d.on && !!d.asIsOn && d.on !== d.asIsOn);
 

@@ -93,6 +93,7 @@ export function withNew(rows: readonly ScheduleRow[], naming: Naming, plan: Pick
     dueSource: null,
     deadlines: [],
     late: false,
+    unlinked: false,
     waiting: false,
     behind: false,
     ready: true,

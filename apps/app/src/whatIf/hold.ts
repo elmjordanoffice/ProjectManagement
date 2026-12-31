@@ -48,10 +48,41 @@ export function reaches({ today, start, finish }: { today: string; start: string
   return share <= done ? from : cal.addWorkdays(from, Math.ceil((left * (share - done)) / (100 - done)));
 }
 
+/**
+ * Where a task ends for each length it is given, from the day the result has it end on for `days`. Under way, what is left of
+ * its length goes on from today, so it ends where its bar does and not where its length alone would put it.
+ */
+function endsBy({ percentComplete: done }: { percentComplete: number }, { start, finish }: { start: string; finish: string }, days: number, today: string, cal: Calendar): (days: number) => number {
+  const end = (length: number): string => {
+    const all = cal.addWorkdays(start, length - 1);
+    if (done <= 0 || done >= 100 || start >= today) return all;
+    const left = cal.addWorkdays(cal.addWorkdays(today, 0), Math.max(1, Math.ceil((length * (100 - done)) / 100)) - 1);
+    return left > all ? left : all;
+  };
+  const held = cal.workdaysBetween(end(days), finish);
+  return (length) => dayNumber(cal.addWorkdays(end(Math.max(1, length)), held)) + 1;
+}
+
+/** The length that ends nearest a place: the one it has where that ends there, for a day more or less may end on the same day. */
+function nearest(placeOf: (days: number) => number, has: number, max: number, place: number): number {
+  if (placeOf(has) === place) return has;
+  let [low, high] = [1, max];
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    if (placeOf(middle) < place) low = middle + 1;
+    else high = middle;
+  }
+  return low > 1 && place - placeOf(low - 1) < placeOf(low) - place ? low - 1 : low;
+}
+
 const bar = (kind: 'now' | 'was', from: string, finish: string, done?: number) => ({ kind, from: dayNumber(from), to: dayNumber(finish) + 1, ...(done === undefined ? {} : { done }) });
 
-/** The change as a drawing with handles; null where it has none: the days of a week are pressed one by one. A phone gives what is past less room. */
-export function tryOf(change: WhatIfChange, plan: WhatIfPlan, result: Pick<WhatIfResult, 'tasks' | 'key'>, phone = false): Tried | null {
+/**
+ * The change as a drawing with handles; null where it has none: the days of a week are pressed one by one. A phone gives what
+ * is past less room. `worked`: what the result was worked out for, where the hand has gone on from it. The work under the
+ * handle goes along with it then, as far from it as it was.
+ */
+export function tryOf(change: WhatIfChange, plan: WhatIfPlan, result: Pick<WhatIfResult, 'tasks' | 'key'>, { phone = false, worked = change }: { phone?: boolean; worked?: WhatIfChange } = {}): Tried | null {
   const cal = calendarOf(plan);
   const today = dayNumber(plan.today);
   const rowOf = (taskId: string | null | undefined) => result.tasks.find((t) => t.taskId === taskId);
@@ -70,6 +101,8 @@ export function tryOf(change: WhatIfChange, plan: WhatIfPlan, result: Pick<WhatI
     return { id, bars: [...(same ? [] : [bar('was', t.asIsStart, t.asIsFinish)]), bar('now', t.start, t.finish, began ? today : undefined)], said: 'under' };
   };
   const daysOf = (rows: readonly TryRow[]) => rows.flatMap((row) => row.bars.flatMap((b) => [b.from, b.to]));
+  const along = (row: TryRow, go: (bar: TryRow['bars'][number]) => { from: number; to: number }): TryRow =>
+    worked === change ? row : { ...row, bars: row.bars.map((b) => (b.kind === 'now' ? { ...b, ...go(b) } : b)) };
   /** A handle on a day of the calendar. */
   const dayHold = (id: Hold['id'], row: string, on: string, first: number, last: number, set: (on: string) => WhatIfChange, aside?: -1 | 1): Tried['holds'][number] => {
     const value = Math.max(first, dayNumber(on));
@@ -115,38 +148,48 @@ export function tryOf(change: WhatIfChange, plan: WhatIfPlan, result: Pick<WhatI
       };
     }
     case 'duration': {
-      const row = moved('task', change.taskId);
+      const has = moved('task', change.taskId);
       const task = plan.schedule.tasks.find((t) => t.id === change.taskId);
       const t = rowOf(change.taskId);
-      if (!row || !task || !t) return null;
+      if (!has || !task || !t) return null;
       const max = Math.max(task.duration * 3, task.duration + 20, change.days);
-      const placeOf = (days: number) => dayNumber(days < 1 ? t.start : cal.addWorkdays(t.start, days - 1)) + 1;
+      const placeOf = endsBy(task, t, worked.kind === 'duration' ? worked.days : change.days, plan.today, cal);
+      const by = worked.kind === 'duration' ? placeOf(change.days) - placeOf(worked.days) : 0;
+      const row = along(has, ({ from, to }) => ({ from, to: Math.max(from + 1, to + by) }));
       const far = placeOf(Math.max(task.duration + 20, Math.round(change.days * 1.4)));
       return {
         ...frame([...daysOf([row]), far]),
         rows: [row],
-        holds: [{ id: 'days', row: 'task', value: change.days, min: 1, max, step: 1, fine: 1, placeOf, valueAt: (place) => cal.workdaysBetween(t.start, isoOfDay(Math.round(place))), set: (days) => ({ ...change, days }), from: placeOf(1), to: far, at: placeOf(change.days) }],
+        holds: [{ id: 'days', row: 'task', value: change.days, min: 1, max, step: 1, fine: 1, placeOf, valueAt: (place) => nearest(placeOf, change.days, max, Math.round(place)), set: (days) => ({ ...change, days }), from: placeOf(1), to: far, at: placeOf(change.days) }],
         tie: null,
         line: null,
       };
     }
     case 'start': {
-      const row = moved('task', change.taskId);
-      if (!row) return null;
+      const has = moved('task', change.taskId);
+      if (!has) return null;
       const last = window(change.on);
+      const [on, was] = [change.on, worked.kind === 'start' ? worked.on : change.on].map((day) => dayNumber(cal.addWorkdays(day, 0)));
+      // Where the work before it holds it longer than the day asked for, it goes along only once the hand is past that.
+      const row = along(has, ({ from, to }) => {
+        const at = from > was! ? Math.max(from, on!) : on!;
+        return { from: at, to: at + to - from };
+      });
       return { ...frame([...daysOf([row]), last]), rows: [row], holds: [dayHold('on', 'task', change.on, today, last, (on) => ({ ...change, on }))], tie: null, line: null };
     }
     case 'assumption': {
       const entry = plan.assumptions.find((x) => x.id === change.entryId);
-      const row = moved('task', entry?.taskId);
+      const has = moved('task', entry?.taskId);
       const t = rowOf(entry?.taskId);
-      if (!row || !t) return null;
-      const placeOf = (days: number) => dayNumber(cal.addWorkdays(t.asIsStart, days));
+      if (!has || !t) return null;
+      const placeOf = (days: number) => dayNumber(cal.addWorkdays(t.asIsFinish, days)) + 1;
+      const by = worked.kind === 'assumption' ? placeOf(change.days) - placeOf(worked.days) : 0;
+      const row = along(has, ({ from, to }) => ({ from, to: Math.max(from + 1, to + by) }));
       const far = placeOf(Math.max(30, Math.round(change.days * 1.4)));
       return {
         ...frame([...daysOf([row]), far]),
         rows: [row],
-        holds: [{ id: 'days', row: 'task', value: change.days, min: 1, max: 365, step: 1, fine: 1, placeOf, valueAt: (place) => cal.workdaysBetween(t.asIsStart, isoOfDay(Math.round(place))), set: (days) => ({ ...change, days }), from: placeOf(1), to: far, at: placeOf(change.days) }],
+        holds: [{ id: 'days', row: 'task', value: change.days, min: 1, max: 365, step: 1, fine: 1, placeOf, valueAt: (place) => cal.workdaysBetween(t.asIsFinish, isoOfDay(Math.round(place) - 1)), set: (days) => ({ ...change, days }), from: placeOf(1), to: far, at: placeOf(change.days) }],
         tie: null,
         line: null,
       };
