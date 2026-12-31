@@ -157,8 +157,11 @@ const overdue = (date: string): Status => landing('2027-03-10', { contract: { ..
 /** The two late tasks, with what is known of the first of them. */
 const first = (known: Partial<MatterTask>): Matters => ({ ...matters, matters: matters.matters.map((m) => (m.kind === 'chain' ? { ...m, tasks: m.tasks.map((t, i) => (i ? t : { ...t, ...known })) } : m)) });
 
-/** Both of them can be asked in the app, with one press. */
-const reachable: Matters = { ...matters, matters: matters.matters.map((m) => (m.kind === 'chain' ? { ...m, tasks: m.tasks.map((t) => ({ ...t, reached: t.owners.map(({ name }) => name) })) } : m)) };
+/** Both of them can be asked in the app, with one press, and a third, whom the app can't ask, is left to be asked in person. */
+const reachable: Matters = {
+  ...matters,
+  matters: matters.matters.map((m) => (m.kind === 'chain' ? { ...m, tasks: [...m.tasks.map((t) => ({ ...t, reached: t.owners.map(({ name }) => name) })), { ...m.tasks[0]!, taskId: 'consent', name: 'Agree the wording of the consent form', daysLate: 2, owners: [{ name: 'Sami Odeh', side: 'internal' as const }], reached: [] }] } : m)),
+};
 
 export default {
   trouble: page(living(matters)),
@@ -206,6 +209,8 @@ export default {
   due: page({ 'matters.list': { ...matters, matters: only('questions', 'look_back') } }),
   /** An answer that the server refuses. */
   refused: page({ 'matters.list': { ...matters, matters: only('questions', 'look_back') }, 'matters.answer': new Refused('INTERNAL_SERVER_ERROR') }),
+  /** The same while the questions wait behind something else, in a tile of their own. */
+  refusedBeside: page({ 'matters.list': { ...matters, matters: only('chain', 'questions') }, 'matters.answer': new Refused('INTERNAL_SERVER_ERROR') }),
   asides: page(living({ ...matters, matters: asides })),
   /** A matter that has a row to itself: how a decision turned out, the late dates to move, one with its record alone, and several in one tile. */
   alone: page(living({ ...matters, matters: only('chain', 'replan', 'look_back') })),
