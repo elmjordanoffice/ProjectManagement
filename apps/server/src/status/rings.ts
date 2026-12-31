@@ -21,7 +21,9 @@ import {
   LOAD_WEEKS,
   overCapacity,
   statesBefore,
+  withOff,
   type AgileRingRecords,
+  type DayOff,
   type RingRecords,
   type RiskRating,
 } from '@almodeer/domain';
@@ -31,7 +33,6 @@ import { sql, type Tx } from '@almodeer/db';
 import { loadCommitments } from '../commitments/load';
 import { changeItem, readChangeDocs, readChanges } from '../decisions/changes';
 import { readDecisions } from '../decisions/load';
-import { daysOff } from '../living/daysOff';
 import { loadDue } from '../living/load';
 import { computePlan, readPlan } from '../plan/snapshot';
 import { workload } from '../plan/workload';
@@ -44,10 +45,11 @@ import { forecastsOf } from '../sprintRecords/charts';
 const LEVEL = { low: 0, medium: 1, high: 2 } as const;
 type Level = keyof typeof LEVEL;
 
-/** The records of every ring, for a manager of the project, from the status run made for the same day. */
-export async function ringRecords(tx: Tx, projectId: string, userId: string, pinned: string | undefined, run: StatusRun): Promise<RingRecords> {
+/** The records of every ring, for a manager of the project, from the status run made for the same day. `off`: the contract's own day behind each due date that stands for one, by its task (`daysOff`). */
+export async function ringRecords(tx: Tx, projectId: string, userId: string, pinned: string | undefined, run: StatusRun, off: ReadonlyMap<string, DayOff>): Promise<RingRecords> {
   const today = run.day;
   const evidence = run.read.evidence;
+  const { forecast } = run.result;
   const people = await peopleOf(tx, projectId);
   const nameOf = (id: string) => people.get(id)?.name ?? '';
 
@@ -82,8 +84,7 @@ export async function ringRecords(tx: Tx, projectId: string, userId: string, pin
   // Schedule: the dates the contract sets and the critical path, on the Schedule with unfinished work moved after today.
   const calendar = calendarFor(evidence.schedule);
   const moved = moveUnfinishedWork(moveInputOf(evidence.schedule, today, calendar));
-  const off = await daysOff(tx, projectId, evidence.schedule.tasks, calendar);
-  const dates = contractDates(evidence, run.result.forecast, moved).map((d) => (off.has(d.taskId) ? { ...d, off: off.get(d.taskId)! } : d));
+  const dates = contractDates(evidence, forecast, moved).map((d) => ({ ...d, ...withOff({ off: off.get(d.taskId) }) }));
   const commitmentsData = await loadCommitments(tx, projectId, userId, pinned);
   const commitments = commitmentsData?.commitments ?? [];
   const clients = new Set(
@@ -97,7 +98,7 @@ export async function ringRecords(tx: Tx, projectId: string, userId: string, pin
   if (reportRules > 0) {
     const due = await loadDue(tx, projectId, userId, pinned);
     for (const rule of due.rules.filter((r) => r.kind === 'report')) {
-      for (const o of occurrences(rule, due.ctx, ALL_DATES)) if (o.state === 'passed' && o.on) lateReports.push({ id: rule.id, name: rule.label, due: o.on });
+      for (const o of occurrences(rule, due.ctx, ALL_DATES)) if (o.state === 'passed' && o.on) lateReports.push({ id: rule.id, name: rule.label, due: o.on, ...withOff(o) });
     }
   }
 
@@ -159,9 +160,10 @@ export async function ringRecords(tx: Tx, projectId: string, userId: string, pin
       late: c.overdue,
       due: c.due,
       otherDue: c.otherDue,
+      ...withOff(c),
       owners: c.owners.map((o) => ({ name: nameOf(o.personId), confidence: o.confidence, on: o.checkedOn })),
     })),
-    forecast: run.result.forecast,
+    forecast: forecast.contract ? { ...forecast, contract: { ...forecast.contract, ...withOff({ off: off.get(forecast.key?.taskId ?? '') }) } } : forecast,
     dependencies: nullWhenNone(kindOf('dependency').map((e) => ({ id: e.id, title: e.title, open: isOpenEntry({ kind: 'dependency', status: e.status }), neededBy: field(e, 'neededBy') }))),
     duties: ruleCount.length === 0 ? null : evidence.duties,
     lines: gaps.lines.map((l) => ({ id: l.id, name: l.name, plannedMinor: BigInt(l.plannedMinor), spentMinor: BigInt(l.spentMinor) })),
@@ -169,7 +171,7 @@ export async function ringRecords(tx: Tx, projectId: string, userId: string, pin
     acceptances: acceptances.map((a) => ({ id: a.id, name: a.name, acceptedOn: a.accepted_on, paymentRequestSent: a.sent })),
     payments: evidence.payments.map((p) => ({ id: p.id, label: p.label, amountMinor: BigInt(p.amountMinor), dueOn: p.dueOn, paid: p.paid })),
     reports: { rules: reportRules, late: lateReports },
-    owedToClient: commitments.filter((c) => c.owedToPartyId !== null && clients.has(c.owedToPartyId)).map((c) => ({ taskId: c.taskId, name: c.name, late: c.overdue, due: c.due, otherDue: c.otherDue, reasons: c.reasons })),
+    owedToClient: commitments.filter((c) => c.owedToPartyId !== null && clients.has(c.owedToPartyId)).map((c) => ({ taskId: c.taskId, name: c.name, late: c.overdue, due: c.due, otherDue: c.otherDue, ...withOff(c), reasons: c.reasons })),
     communication: { items: communicationItems, unreached: gaps.parties.filter((p) => !p.ourSide && !gaps.reached.has(p.id)).map((p) => ({ id: p.id, name: p.name })) },
     engagement: { set: stakeholders.length, gaps: stakeholders.filter((s) => LEVEL[s.now!] < LEVEL[s.wanted!]).length },
     partiesQuiet: await partiesQuiet(tx, projectId, userId, pinned),
@@ -210,7 +212,7 @@ export async function ringRecords(tx: Tx, projectId: string, userId: string, pin
  * the board's columns over their limit, counting the active sprint's items as the board shows them;
  * and closed sprints with no review or no retrospective recorded.
  */
-export function agileRingRecords(records: AgileRecords): AgileRingRecords {
+export function agileRingRecords(records: AgileRecords, off: ReadonlyMap<string, DayOff>): AgileRingRecords {
   const forecasts = forecastsOf(records);
   const closed = records.sprints.filter((s) => s.state === 'closed' && s.closedAt);
   const active = records.sprints.find((s) => s.state === 'active') ?? null;
@@ -233,7 +235,7 @@ export function agileRingRecords(records: AgileRecords): AgileRingRecords {
   return {
     releases: records.releases
       .filter((r) => r.deliveredOn === null)
-      .map((r) => ({ forecast: forecasts.find((f) => f.releaseId === r.id)!, due: r.milestone?.due ?? null, source: r.milestone?.source ?? null })),
+      .map((r) => ({ forecast: forecasts.find((f) => f.releaseId === r.id)!, due: r.milestone?.due ?? null, source: r.milestone?.source ?? null, ...withOff({ off: off.get(r.milestoneId ?? '') }) })),
     closedSprints: closed.length,
     unanswered: unanswered.map((i) => ({ id: i.id, name: i.name })),
     activeSprint: active !== null,

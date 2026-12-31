@@ -17,6 +17,12 @@ describe('time, money and work against what was promised', () => {
     expect(work).toMatchObject({ kind: 'work', whole: '360000000', done: '37440000' });
   });
 
+  it('keep the contract’s own day where go-live falls on a day off', () => {
+    const off = { on: '2027-05-15', by: '2027-05-13', holiday: false };
+    const [time] = lanesOf({ ...at, forecast: { ...PACE, contract: { ...PACE.contract!, date: '2027-05-13', off } } as ForecastView });
+    expect(time).toMatchObject({ kind: 'time', due: { on: '2027-05-13', off } });
+  });
+
   it('leave out what isn’t known, and whatever the reader isn’t given', () => {
     expect(kinds({ start: null })).toEqual(['money', 'work']);
     expect(kinds({ forecast: null, budget: null })).toEqual([]);

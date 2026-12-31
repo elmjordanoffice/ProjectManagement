@@ -4,7 +4,7 @@
  * it; the contract's own tests, offered to what they are about; and the rules that a delivery and a request follow.
  */
 import type { StoneState } from '@almodeer/charts';
-import { answerWithin, deliverablesTested, feeShareWith, missingFiles, type ChangeStatus, type Delivered, type ItemFields } from '@almodeer/domain';
+import { answerWithin, deliverablesTested, feeShareWith, missingFiles, withOff, type ChangeStatus, type DayOff, type Delivered, type ItemFields } from '@almodeer/domain';
 import { daysPast } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import type { DatesView } from '../../living/data';
@@ -35,6 +35,8 @@ export interface DeliverableWork {
   /** The day the contract or the plan gives it, and the second while the contract gives two. */
   on: string | null;
   or: string | null;
+  /** The contract's own day, where that is a day off and `on` the working day before it. */
+  off?: DayOff;
   /** Days past it, while the plan calls it late. */
   late: number;
   /** Its delivery, while it waits for its party: neither late nor done. */
@@ -191,7 +193,7 @@ export function composeScope({ readOnly, deliverables: read, checks, gaps, items
       openWhenAccepted: open?.params.count ?? 0,
       openFine: excuse('accepted_with_open_checks', key),
       returned: delivery === 'defects',
-      work: workId && (task || deliverable.suggested) ? { id: workId, name: task?.name ?? deliverable.suggested!.name, linked: deliverable.taskId !== null, linkId: linkOf(label, workId), on, or, late: task?.late && last && last < today ? daysPast(last, today) : 0, delivered: task?.delivered ?? null } : null,
+      work: workId && (task || deliverable.suggested) ? { id: workId, name: task?.name ?? deliverable.suggested!.name, linked: deliverable.taskId !== null, linkId: linkOf(label, workId), on, or, ...withOff(task ?? {}), late: task?.late && last && last < today ? daysPast(last, today) : 0, delivered: task?.delivered ?? null } : null,
       fee: feeShareWith({ title: label, workId }, terms, milestones),
     };
   });

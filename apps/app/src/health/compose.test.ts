@@ -95,6 +95,14 @@ describe('what is wrong in an area', () => {
     expect(plain(lines[3]!.notes.join())).toBe('A risk with no response and no review date');
   });
 
+  it('gives a row the contract’s own day where that is a day off, and leaves it as late as it was', () => {
+    const off = { on: '2027-03-06', by: '2027-03-04', holiday: false };
+    const owed = (more: { off?: typeof off }) => seenOf({ owedToClient: [{ taskId: 'design', name: 'Solution design accepted', late: true, due: '2027-03-04', otherDue: null, reasons: ['overdue'], ...more }] });
+    const row = (seen: HealthSeen) => linesOf(at(seen), area(seen, 'stakeholders')).find(({ id }) => id === 'task design')!;
+    expect(row(owed({ off }))).toEqual({ ...row(owed({})), off });
+    expect(row(owed({ off })).late).toBe('6 days late');
+  });
+
   it('says one party once, with everything that is said of it', () => {
     const seen = seenOf();
     const parties = linesOf(at(seen), area(seen, 'stakeholders')).filter(({ id }) => id.startsWith('party'));
@@ -231,6 +239,17 @@ describe('the finish', () => {
     expect(plain(first!.chances!.said)).toMatch(/^2 of 6 make 15 June\. Slowest: /);
     expect(first!.chances!.stones).toEqual(['done', 'done', 'open', 'open', 'open', 'open']);
     expect(first!.basis).toBe('Counted as if every sprint from now went like each of the last 6.');
+  });
+
+  it('gives the contract’s own day where a release’s or go-live’s is a day off, and counts from the working day', () => {
+    const off = { on: '2027-06-19', by: '2027-06-17', holiday: false };
+    const due = { ...RELEASES[0]!, milestone: { ...RELEASES[0]!.milestone!, due: '2027-06-17', off } };
+    const forecast = { ...SPRINT_FORECAST, releaseChances: SPRINT_FORECAST.releaseChances!.map((one) => (one.releaseId === due.id ? { ...one, due: '2027-06-17' } : one)) };
+    const seen = seenOf({}, { agile: SPRINTS, forecast, releases: [due] });
+    const [first] = releasesOf(at(seen), seen);
+    expect(first).toMatchObject({ due: '2027-06-17', off });
+    expect(said(first!.stands)).toBe('Likely 4 July, 17 days late');
+    expect(plain(first!.chances!.said)).toMatch(/^2 of 6 make 19 June \(a Saturday, so by 17 June\)\. Slowest: /);
   });
 });
 

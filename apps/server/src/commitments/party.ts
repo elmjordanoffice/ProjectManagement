@@ -144,11 +144,17 @@ async function readInContract(reader: Reader, projectId: string, dates: SQL): Pr
 /** The rows whose date is said to be the contract's: those whose clause the reader can read. */
 export const inContract = (reader: Reader, projectId: string, rows: readonly PartyRow[]): Promise<Set<string>> => readInContract(reader, projectId, theseTasks(rows));
 
-/** Whether the project's own date is: it is the one its go-live milestone was entered with, as `app.benefit_key_milestone` picks it. */
-export async function goLiveInContract(reader: Reader, projectId: string): Promise<boolean> {
+/**
+ * Whether the project's own date is, which is the one its go-live milestone was entered with, as `app.benefit_key_milestone` picks
+ * it. Whoever reads no forecast has that date alone, so where the clause gives a day off, the working day held in its place isn't the contract's.
+ */
+export async function goLiveInContract(reader: Reader, projectId: string, due: string): Promise<boolean> {
   const goLive = sql`t.id = (select k.id from plan_task k join project p on p.id = k.project_id
     where p.id = ${projectId} and k.kind = 'task' and k.duration = 0 and k.deadline = p.finishes_on order by k.position desc, k.id desc limit 1)`;
-  return (await readInContract(reader, projectId, goLive)).size > 0;
+  const [taskId] = await readInContract(reader, projectId, goLive);
+  if (!taskId) return false;
+  const [read] = await withDaysOff(reader, projectId, { rows: [{ taskId, due, agreed: false, otherDue: null }], calendar: await reader.run((tx) => workingDays(tx, projectId)) });
+  return !read!.off;
 }
 
 /**

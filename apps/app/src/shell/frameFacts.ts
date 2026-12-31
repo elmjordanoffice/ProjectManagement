@@ -3,7 +3,7 @@
  * hold. Kept free of icons and components so it can be checked on its own; `useFrameFacts` reads what goes in.
  */
 import type { StoneState } from '@almodeer/charts';
-import { goLiveLands, type Finish, type ProjectStatus } from '@almodeer/domain';
+import { goLiveLands, withOff, type Finish, type ProjectStatus } from '@almodeer/domain';
 import type { GoLiveProps } from '../drawings/slip/contract';
 import type { Around, FrameFacts } from '../kit/frame/contract';
 import { inKnowledge, KNOWLEDGE_HOME } from '../knowledge/place';
@@ -91,13 +91,13 @@ export type WentLive = { done: boolean; on: string | null; deliveredOn?: string 
  * live and nothing after it. Whoever reads no forecast has the contract's date and that day, where they may know it; where they
  * may not, or nobody gave the day, nothing is said past the contract's date, because the project may be over. Nor while its
  * milestone is delivered and waits for its party (E168): it isn't live, and no day after the delivery makes it late.
- * `inContract`: whoever reads no forecast can read the clause that gives the date (`status.finishes`); the forecast itself says it.
+ * `inContract`: whoever reads no forecast can read this day in the contract (`status.finishes`); the forecast itself says it.
  */
 export function goLiveOf(finish: Finish | null, live: WentLive, project: { today: string; startsOn: string | null; finishesOn: string | null }, inContract: boolean): GoLiveProps | null {
   const due = finish?.contract?.date ?? project.finishesOn;
   if (!due) return null;
   const went: WentLive = finish ? { done: finish.finished !== null, on: finish.finished?.on ?? null } : live;
-  const dates = { today: finish?.today ?? project.today, start: project.startsOn, due: { on: due }, ...(finish || inContract ? {} : { unread: true }) };
+  const dates = { today: finish?.today ?? project.today, start: project.startsOn, due: { on: due, ...withOff(finish?.contract ?? {}) }, ...(finish || inContract ? {} : { unread: true }) };
   if (went?.done && went.on) return { ...dates, lands: null, metOn: went.on };
   const waits = finish ? !!finish.delivered : !!live?.deliveredOn;
   if (!went || went.done || waits) return { ...dates, lands: null, metOn: null, untold: true };

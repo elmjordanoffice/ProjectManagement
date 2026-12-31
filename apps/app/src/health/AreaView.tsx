@@ -193,7 +193,7 @@ function Records({ lines, today, press, label }: { lines: readonly HealthLine[];
             open: line.opens && !(line.act && whereOf(line.act.opens) === whereOf(line.opens)) ? press(line.opens) : undefined,
             landing: `record:${line.id}`,
           };
-          return isDated(line) ? <DatedRow key={line.id} {...said} when={line.on ? { on: line.on } : null} today={today} two={far} /> : <Row key={line.id} {...said} plain />;
+          return isDated(line) ? <DatedRow key={line.id} {...said} when={line.on ? { on: line.on, off: line.off } : null} today={today} two={far} /> : <Row key={line.id} {...said} plain />;
         })}
       </Rows>
       {more ? (

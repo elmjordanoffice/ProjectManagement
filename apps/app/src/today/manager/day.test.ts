@@ -150,6 +150,13 @@ describe('how the project stands', () => {
     expect(goLiveOf(null)).toBeNull();
   });
 
+  it('keeps the contract’s own day beside the working day where go-live falls on a day off', () => {
+    const off = { on: '2027-05-15', by: '2027-05-13', holiday: false };
+    const contract = { date: '2027-05-13', source: 'Annex B, B.5', off };
+    expect(goLiveOf(finish({ contract, atPace: { on: '2027-06-01', days: 19 } } as Partial<Finish>))).toMatchObject({ is: 'lands', days: 19, contract: '2027-05-13', off });
+    expect(goLiveOf(finish({ contract } as Partial<Finish>))).toEqual({ is: 'asked', contract: '2027-05-13', off });
+  });
+
   it('says that it is live, or with the client, before any forecast', () => {
     const lands = { atPace: { on: '2027-12-08', days: 99 } } as Partial<Finish>;
     expect(goLiveOf(finish({ ...lands, finished: { on: '2027-08-30', days: -1 } } as Partial<Finish>))).toEqual({ is: 'live', on: '2027-08-30', days: -1 });

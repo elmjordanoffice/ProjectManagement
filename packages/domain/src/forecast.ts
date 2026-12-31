@@ -30,6 +30,7 @@ import {
   type ScheduleResult,
   type TaskStatus,
 } from '@almodeer/schedule';
+import type { DayOff } from './dayOff';
 import { countedDeadline, deadlinesOf } from './deadlines';
 import { deliveredOf, isDelivered, type Delivered, type DeliveredTo } from './trouble';
 import { calendarDaysBetween } from './workCalendar';
@@ -134,8 +135,8 @@ export interface FinishForecast {
   today: string;
   /** The key date it measures: the milestone due on the project's finish date. Null: it measures the Schedule's finish. */
   key: { taskId: string; name: string } | null;
-  /** The contract date it is measured against, and where the contract sets it; null with no key date and no finish date. */
-  contract: { date: string; source: string | null } | null;
+  /** The contract date it is measured against, and where the contract sets it; null with no key date and no finish date. `off`: the contract's own day, where that is a day off and `date` the working day before it. There only for whoever may read the clause. */
+  contract: { date: string; source: string | null; off?: DayOff } | null;
   /** If the rest goes to plan; null with no Schedule, and while no work leads to the key date's milestone. */
   earliest: string | null;
   /** At the pace so far; null unless the case is a range. */

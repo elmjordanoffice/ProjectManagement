@@ -4,7 +4,7 @@
  */
 import { Platform } from 'react-native';
 import { useEffect, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { answerOf, inItsList, saysOf, useAnswered, type SaysDate } from '../contract/OpenDates';
 import { ways } from '../kit/ways';
@@ -12,16 +12,24 @@ import { sendForm } from '../lib/send';
 import { errorCode, openOrg, useTRPC } from '../lib/trpc';
 import { NEW_PROJECT } from '../shell/navOrder';
 import { useSession } from '../state/session';
+import { dayNow } from './dayNow';
 import type { KeptContract } from './kept';
 import { startIn, type Made } from './project';
 import type { Sends } from './rising';
 
 export type NewProjectSetup = AppRouterOutputs['newProject']['setup'];
 
+/** An answer about starting a project with the day it is for the person, which is the one that all of its pages say. */
+function useWithItsDay(): <T extends { today: string }>(said: T, key: QueryKey) => T {
+  const qc = useQueryClient();
+  return (said, key) => ({ ...said, today: dayNow(said.today, qc.getQueryState(key)?.dataUpdatedAt ?? Date.now()) });
+}
+
 /** Whether the person may create a project here, for the places that offer "New project" (section 4.1). */
 export function useCreateAccess() {
   const trpc = useTRPC();
-  return useQuery(trpc.newProject.access.queryOptions(undefined, { staleTime: 60_000 }));
+  const withItsDay = useWithItsDay();
+  return useQuery(trpc.newProject.access.queryOptions(undefined, { staleTime: 60_000, select: (said) => withItsDay(said, trpc.newProject.access.queryKey()) }));
 }
 
 /** The page that starts a project, and what it offers, are there before anybody goes on to it from a page whose one action leads there. */
@@ -37,7 +45,8 @@ export function useNewProjectAhead(): void {
 /** What the page offers: the templates, our side's name, the members an owner or administrator may name, whether Deputy is on. */
 export function useNewProjectSetup() {
   const trpc = useTRPC();
-  return useQuery(trpc.newProject.setup.queryOptions());
+  const withItsDay = useWithItsDay();
+  return useQuery(trpc.newProject.setup.queryOptions(undefined, { select: (said) => withItsDay(said, trpc.newProject.setup.queryKey()) }));
 }
 
 /** Why a file can't be read, as the server names it. */
@@ -73,7 +82,9 @@ export function useKeeps(): (kept: KeptContract | null) => void {
   return (kept) => {
     if (openOrg() !== org) return;
     qc.setQueryData(trpc.newProject.kept.queryKey(), kept);
-    qc.setQueryData(trpc.newProject.access.queryKey(), (was) => was && { ...was, contractWaits: !!kept });
+    // What else it says, its day among it, is as old as it was.
+    const access = trpc.newProject.access.queryKey();
+    qc.setQueryData(access, (was) => was && { ...was, contractWaits: !!kept }, { updatedAt: qc.getQueryState(access)?.dataUpdatedAt });
   };
 }
 

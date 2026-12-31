@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SponsorHome } from '../../status/data';
-import { calmDates, dueOf, everyDate, nextDates, nextOf, otherDates, reasonsOf, standsSaid, statusSaid, stoodOf, valueDue } from './sponsor';
+import { calmDates, dueOf, everyDate, nextDates, nextOf, otherDates, reasonsOf, standsSaid, statusSaid, statusStands, stoodOf, valueDue } from './sponsor';
 
 type Milestone = SponsorHome['milestones'][number];
 const milestone = (over: Partial<Milestone> & Pick<Milestone, 'id'>): Milestone => ({ name: over.id, key: false, done: false, doneOn: null, due: null, source: null, other: null, restToPlan: null, atPace: null, late: false, after: false, ...over });
@@ -20,6 +20,13 @@ describe('how it stands, for someone who only follows the project', () => {
   it('says the day it went live, and the day its status was set only while that is all there is', () => {
     const live = (on?: string) => statusSaid(stoodOf(status({ shown: 'finished', since: '2027-08-27' }), on), null);
     expect([live('2027-08-25'), live()]).toEqual([{ kind: 'live', on: '2027-08-25' }, { kind: 'live', on: '2027-08-27' }]);
+  });
+});
+
+describe('the tile of the status', () => {
+  it('stands on a project’s page with or without a status yet, and in the archive only where it had one', () => {
+    const [some, none] = [status(), status({ shown: null, noStatus: 'building' })];
+    expect([statusStands(some, false), statusStands(none, false), statusStands(some, true), statusStands(none, true)]).toEqual([true, true, true, false]);
   });
 });
 

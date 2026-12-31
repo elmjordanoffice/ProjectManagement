@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { contractPageWords, contractPaperWords, firstContractWords, formatDate, interpolate, newProjectPageWords, pluralise, slipDay, type Locale } from '@almodeer/i18n';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { expectAccessible, presetLook, signInAs, trpc, USERS } from './helpers';
+import { drawn, expectAccessible, presetLook, signInAs, trpc, USERS } from './helpers';
 
 /**
  * The first five minutes with a contract (docs/delivery-and-agile.md section 4.2), in both languages, for somebody who is on no project
@@ -54,7 +54,7 @@ for (const look of LOOKS) {
     const tile = page.getByTestId('tile-lead');
     await expect(tile.getByRole('img', { name: firstContractWords(locale).empty })).toBeVisible();
     await expect(tile.getByText(formatDate(locale, '2027-04-01', 'month'), { exact: true })).toBeVisible();
-    await expect(tile.getByText(formatDate(locale, '2027-03-01', 'month'), { exact: true })).toHaveCount(0);
+    await expect(tile.getByText(drawn(formatDate(locale, '2027-03-01', 'month')), { exact: true })).toHaveCount(0);
     const chooser = page.waitForEvent('filechooser');
     await choose.click();
     await (await chooser).setFiles(path.resolve(here, '../fixtures/contracts', look.file));

@@ -63,8 +63,9 @@ function useLiveBy(): (today: string) => LiveBy | null {
   const { project } = useSession();
   // Whoever reads no forecast has the contract's date as the project keeps it.
   const contract = finish?.contract?.date ?? project?.finishesOn ?? null;
+  const off = finish?.contract?.off;
   const plan = finish?.restToPlan?.on ?? null;
-  return useCallback((today) => liveByOf(contract, plan, today), [contract, plan]);
+  return useCallback((today) => liveByOf(contract, plan, today, off), [contract, plan, off]);
 }
 
 function useImports(enabled: boolean) {

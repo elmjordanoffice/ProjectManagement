@@ -11,24 +11,6 @@ export const sponsorEn = {
   home: {
     /** Block 1: the status word, then the forecast's sentence. */
     statusSentence: '{status}. {forecast}',
-    milestones: {
-      /** {expected}: each date with what it rests on; {dates}: the contract's two dates while neither is settled (finishWords). */
-      late: '{milestone} is late, now expected on {expected}.',
-      lateNoDate: '{milestone} is late.',
-      lateTwo: '{milestone} is late, now expected on {expected}. It was {dates}.',
-      lateTwoNoDate: '{milestone} is late. It was {dates}.',
-      two: '{milestone} is expected on {expected}. It is {dates}.',
-      twoNoDate: '{milestone} is {dates}.',
-      expectedAfter: '{milestone} is expected on {expected}, after its due date, {due}.',
-      next: '{milestone} is next, expected on {expected}, by its due date, {due}.',
-      nextNoDue: '{milestone} is next, expected on {expected}.',
-      nextDue: '{milestone} is next, due {due}.',
-      nextNoDate: '{milestone} is next.',
-      /** {delivered}: `deliveredText`, for the last one open while it waits for its party. */
-      delivered: '{milestone}. {delivered}.',
-      allDone: 'Every milestone is done.',
-      none: 'The Schedule has no milestones yet. Milestones show here once the project manager adds them.',
-    },
     risks: {
       rating: 'Likelihood: {likelihood}; impact: {impact}.',
       unrated: 'Not rated yet.',
@@ -43,14 +25,6 @@ export const sponsorEn = {
     },
     /** Said by the screenshot matrix's picture of an answer. */
     asks: { buttons: { approve: 'Approve' }, sheetTitle: { approve: 'Approve' } },
-    /** A sponsor of several projects: the short list, worst first. */
-    projects: {
-      likely: 'Likely {date}, at the pace so far',
-      /** With no pace measured: a date that is not called likely. */
-      restToPlan: 'If the rest goes to plan, {date}',
-      tooEarly: 'Too early to say when it will finish',
-      contract: 'contract {date}',
-    },
   },
   /** The project manager's note beside the status (section 9.7). */
   note: {

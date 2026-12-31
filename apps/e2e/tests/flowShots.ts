@@ -1,7 +1,7 @@
 import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { approachName, dayWords, flowOverTimeSoFar, flowOverTimeTitle, flowRetrospectiveName, healthPageWords, itemAgeTitle, settingsPageWords, sprintPageWords } from '@almodeer/i18n';
 import { lastLookedAgo } from './database-clock';
-import { trpc, USERS, whole } from './helpers';
+import { startProject, trpc, USERS, whole } from './helpers';
 import { DEMO_DAY, ensureJabalFlow, FLOW_MOVES, JABAL_SAHR, moveItem } from './jabal-sahr';
 import { DAY, fromFoot, like, localeOf, toTop, wordsOf } from './shot-page';
 import { moveDay } from './wadi-ghaim';
@@ -70,15 +70,10 @@ async function flowProject(request: APIRequestContext, name: string, code: strin
     return found.id;
   }
   await moveDay(request, DEMO_DAY);
-  const { projectId } = await trpc<{ projectId: string }>(
-    request,
-    'newProject.create',
-    {
-      name, code, client: JABAL_SAHR.client, ourParty: null, startsOn: '2027-03-07', finishesOn: '2027-06-24', template: 'flow', approach: 'flow',
-      managerId: null, clientPart: 'our_side', people: [], language: 'en',
-    },
-    'mutation',
-  );
+  const { projectId } = await startProject(request, {
+    name, code, client: JABAL_SAHR.client, ourParty: null, startsOn: '2027-03-07', finishesOn: '2027-06-24', template: 'flow', approach: 'flow',
+    managerId: null, clientPart: 'our_side', people: [], language: 'en',
+  });
   if (moves) {
     for (const item of EARLY_ITEMS) await trpc(request, 'backlog.add', { projectId, kind: 'task', name: item, parentId: null, criteria: [] }, 'mutation');
     for (const [on, item] of [['2027-03-16', EARLY_ITEMS[0]], ['2027-03-17', EARLY_ITEMS[1]]] as const) {
@@ -127,15 +122,10 @@ async function historyProject(request: APIRequestContext): Promise<string> {
     return found.id;
   }
   await moveDay(request, DEMO_DAY);
-  const { projectId } = await trpc<{ projectId: string }>(
-    request,
-    'newProject.create',
-    {
-      name, code: 'JSP', client: JABAL_SAHR.client, ourParty: null, startsOn: '2027-01-24', finishesOn: '2027-06-24', template: 'flow', approach: 'flow',
-      managerId: null, clientPart: 'our_side', people: [], language: 'en',
-    },
-    'mutation',
-  );
+  const { projectId } = await startProject(request, {
+    name, code: 'JSP', client: JABAL_SAHR.client, ourParty: null, startsOn: '2027-01-24', finishesOn: '2027-06-24', template: 'flow', approach: 'flow',
+    managerId: null, clientPart: 'our_side', people: [], language: 'en',
+  });
   await moveDay(request, '2027-02-01');
   // Release 1 delivers the milestone "Reservations live", which the forecast by the week is read against.
   const live = await trpc<{ id: string }>(request, 'plan.addTask', { projectId, name: 'Reservations live', milestone: true, start: '2027-04-29', deadline: '2027-04-29' }, 'mutation');

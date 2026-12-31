@@ -2,7 +2,7 @@
  * What Plan's own page opens with, as plain data: what its title says of go-live, how that stands to the contract, and the one
  * thing to do first. A date is never said without what it rests on.
  */
-import type { Finish, NoDateReason } from '@almodeer/domain';
+import { withOff, type Finish, type NoDateReason } from '@almodeer/domain';
 import type { PlanHead } from '@almodeer/i18n';
 
 export interface Stands {
@@ -27,7 +27,7 @@ export function standsOf(finish: Finish | null): Stands {
   const at = (basis: 'pace' | 'plan', { on, days }: { on: string; days: number | null }): Stands => ({ ...NOTHING, head: { is: basis, on }, days: days === null ? null : { n: days, basis }, why });
   if (pace) return at('pace', pace);
   if (plan) return at('plan', plan);
-  return { ...NOTHING, head: contract ? { is: 'asked', on: contract.date } : { is: 'none' }, why };
+  return { ...NOTHING, head: contract ? { is: 'asked', on: contract.date, ...withOff(contract) } : { is: 'none' }, why };
 }
 
 export type FirstAct = 'contract' | 'facts' | 'schedule' | 'order' | 'task' | 'try';

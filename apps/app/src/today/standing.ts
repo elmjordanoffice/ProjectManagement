@@ -1,26 +1,27 @@
-import { isAtRisk, type Delivered, type Finish } from '@almodeer/domain';
+import { isAtRisk, withOff, type DayOff, type Delivered, type Finish } from '@almodeer/domain';
 import type { Commitment } from '../commitments/data';
 import type { BudgetSummary } from '../status/data';
 
-/** Go-live as its tile says it: one day, what it rests on, and how it stands to the contract's. */
+/** Go-live as its tile says it: one day, what it rests on, and how it stands to the contract's. `off`: the contract's own day, where that is a day off and `contract` the working day before it. */
 export type GoLive =
   /** It went live; the day is null when none is recorded. */
   | { is: 'live'; on: string | null; days: number | null }
   | { is: 'delivered'; delivered: Delivered }
-  | { is: 'lands'; on: string; days: number | null; basis: 'pace' | 'plan'; contract: string | null; plan: string | null; pace: string | null }
+  | { is: 'lands'; on: string; days: number | null; basis: 'pace' | 'plan'; contract: string | null; off?: DayOff; plan: string | null; pace: string | null }
   /** Nothing says when: too little is done, or no work leads to it yet (`unlinked`). The contract's own day is all there is. */
-  | { is: 'asked'; contract: string; unlinked?: true };
+  | { is: 'asked'; contract: string; off?: DayOff; unlinked?: true };
 
 /** The pace so far says more than the plan does, so it is the day that is said wherever there is one. */
 export function goLiveOf(finish: Finish | null): GoLive | null {
   if (!finish) return null;
   const { finished, delivered, atPace, restToPlan } = finish;
   const contract = finish.contract?.date ?? null;
+  const own = withOff(finish.contract ?? {});
   if (finished) return { is: 'live', on: finished.on, days: finished.days };
   if (delivered) return { is: 'delivered', delivered };
   const lands = atPace ?? restToPlan;
-  if (lands) return { is: 'lands', ...lands, basis: atPace ? 'pace' : 'plan', contract, plan: restToPlan?.on ?? null, pace: atPace?.on ?? null };
-  return contract ? { is: 'asked', contract, ...(finish.noDate === 'unlinked' ? { unlinked: true as const } : {}) } : null;
+  if (lands) return { is: 'lands', ...lands, basis: atPace ? 'pace' : 'plan', contract, ...own, plan: restToPlan?.on ?? null, pace: atPace?.on ?? null };
+  return contract ? { is: 'asked', contract, ...own, ...(finish.noDate === 'unlinked' ? { unlinked: true as const } : {}) } : null;
 }
 
 export interface Counted {

@@ -4,13 +4,14 @@
  * rings stay the managers' (E30), explain and never decide: no ring feeds the status. A column over
  * its limit counts in the resources ring as the board's, never against a person.
  */
+import { withOff, type DayOff } from '../dayOff';
 import { AGILE_RING_CHECKS, healthRings, type Ring, type RingCheck, type RingCheckKey, type RingDomain, type RingItem, type RingRecords } from '../rings';
 import { likelyAfterDue, type ReleaseForecast } from './releaseForecast';
 
 /** The records the five checks read, for the managers. */
 export interface AgileRingRecords {
-  /** Each release not delivered, with its forecast and its milestone's name, due date and clause (null for a release no milestone names). */
-  releases: readonly { forecast: Pick<ReleaseForecast, 'releaseId' | 'name' | 'case' | 'likely' | 'milestoneId'>; due: string | null; source: string | null }[];
+  /** Each release not delivered, with its forecast and its milestone's name, due date, the day off that stands behind it, and clause (null for a release no milestone names). */
+  releases: readonly { forecast: Pick<ReleaseForecast, 'releaseId' | 'name' | 'case' | 'likely' | 'milestoneId'>; due: string | null; source: string | null; off?: DayOff }[];
   /** How many sprints have closed; none in continuous flow. */
   closedSprints: number;
   /** Done items of closed sprints the product owner has neither accepted nor returned. */
@@ -32,7 +33,7 @@ export function agileRingChecks(r: AgileRingRecords): Record<keyof typeof AGILE_
   const tied = r.releases.filter((x) => x.forecast.milestoneId !== null);
   const late = tied
     .filter((x) => likelyAfterDue(x.forecast, x.due))
-    .map((x): RingItem => ({ kind: 'release', id: x.forecast.releaseId, name: x.forecast.name, likely: x.forecast.likely, due: x.due, source: x.source }));
+    .map((x): RingItem => ({ kind: 'release', id: x.forecast.releaseId, name: x.forecast.name, likely: x.forecast.likely, due: x.due, source: x.source, ...withOff(x) }));
   // Whether anything can be said is the forecast's own answer: in continuous flow no sprint ever closes.
   const unknown = tied.every((x) => x.forecast.case === 'too_early');
   return {

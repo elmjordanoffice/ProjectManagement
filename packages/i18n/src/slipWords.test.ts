@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { slipAr } from './messages/slipAr';
 import { slipEn } from './messages/slipEn';
+import { partsWords } from './partsWords';
 import { goLiveDays, goLiveSaid, landedLateness, postLaneSaid, postLaneWords, postSaid, slipBasis, slipByDay, slipChanged, slipDay, slipDone, slipDue, slipFixed, slipLanded, slipLargeSum, slipLateness, slipMore, slipMoved, slipMoves, slipNoDay, slipResult, slipRoom, slipRoomSaid, slipSentences, slipShare, slipSum, slipText, slipTold, type PostLane, type SlipReader } from './slipWords';
 
 /** What a reader sees: hard spaces read as spaces. */
@@ -245,5 +246,15 @@ describe('the post, said', () => {
     const heard = (locale: 'en' | 'ar', lane: PostLane) => seen(postLaneSaid(locale, postLaneWords(locale, lane)));
     expect(heard('en', time)).toBe('Time. What we promised: 31 August. 25% used. 8 December, 99 days late at the pace so far. 26 September, 26 days late if the rest goes to plan.');
     expect(heard('ar', work)).toBe('العمل. ما التزمنا به: كله. بقيمة 374,400 ريال. اكتمل 10%، محسوبًا بميزانيته.');
+  });
+});
+
+describe('a day the app worked out, on a drawing and in its list', () => {
+  it('is the earliest where it rests on the plan, stands at the pace so far where it rests on that, and is never called expected', () => {
+    const [english, arabic] = [slipEn.list, slipAr.list];
+    expect([english.plan, arabic.plan]).toEqual(['The earliest day of each, if the rest goes to plan.', 'أقرب موعد لكل منها إذا سار باقي العمل وفق الخطة.']);
+    expect([english.pace, arabic.pace]).toEqual(['Where each one lands at the pace so far.', 'موعد كل منها بالوتيرة الحالية.']);
+    expect([partsWords('en').key.lands, partsWords('ar').key.lands]).toEqual(['Earliest', 'أقرب موعد']);
+    for (const words of [english, arabic, partsWords('en').key, partsWords('ar').key]) expect(JSON.stringify(words)).not.toMatch(/expected|متوق/i);
   });
 });
