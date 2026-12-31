@@ -1186,12 +1186,12 @@ test.describe('on a wide screen', () => {
     await expect(row).toBeVisible();
     expect(await tileOf(row)).toEqual(working);
 
-    // A page headed by its large thing: from the same edge, in letters larger than a title's.
+    // A page headed by what it says of its files, and not by its name: from the same edge, in the letters every title has.
     await page.goto('/plan/documents');
     const files = heading(page, /files? to read$/);
     await expect(files).toBeVisible();
     expect(Math.abs((await column(files))!.left - working.left)).toBeLessThan(1);
-    expect(await files.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThan(compact);
+    expect(await files.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBe(compact);
 
     // A paper: narrower, and in the middle of the room beside the sidebar, which folds for it.
     await page.goto(`/plan/documents/${DEMO.contract}`);
