@@ -152,7 +152,7 @@ const DOCUMENTS_EXPECTED: readonly NavRole[] = ['team', 'sponsor', 'client_rep',
 
 export interface NavFacts {
   /**
-   * Whether the person can read the text of at least one document; null while the documents load.
+   * Whether the person can open at least one thing Documents holds: a source, a plan, a paper or a file; null while they load.
    * Documents is offered only then, because a page of locked cards or no cards is a dead end.
    */
   readsDocuments: boolean | null;

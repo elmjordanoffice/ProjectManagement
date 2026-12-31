@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { commitmentPageWords } from '@almodeer/i18n';
 import type { PlanTask } from '../../plan/data';
 import type { Commitment, CommitmentsData } from '../data';
-import { counted, countOf, isShown, landsLate, listLines, listState, piecesOf, standing, type Bit } from './view';
+import { countOf, isShown, landsLate, listLines, listState, piecesOf, standing, type Bit } from './view';
 
 const TODAY = '2027-03-10';
 const owner = (personId: string, said: Partial<Commitment['owners'][number]> = {}) => ({ personId, confidence: null, checkedOn: null, note: null, expectedOn: null, stale: false, recordedBy: null, ...said }) as Commitment['owners'][number];
@@ -34,15 +34,16 @@ const commitment = (taskId: string, facts: Partial<Commitment> = {}) =>
   }) as unknown as Commitment;
 const task = (id: string, facts: Partial<PlanTask> = {}) => ({ id, row: 1, name: id, summary: false, milestone: false, status: 'not_started', expected: null, due: null, deadlines: [], owedToPartyId: null, late: false, start: '2027-03-15', finish: '2027-04-25', doneOn: null, percentComplete: 0, assignees: [], ...facts }) as unknown as PlanTask;
 
-const data = (commitments: Commitment[], me = 'layla') =>
+const data = (commitments: Commitment[], me = 'layla', told: CommitmentsData['told'] = []) =>
   ({
     today: TODAY,
     myPersonId: me,
     commitments,
+    told,
     people: [
-      { id: 'layla', name: 'Layla Haddad', partyId: 'us', partyName: 'Sarab Systems', partyKind: 'internal', roleTitle: 'Project manager', hasAccount: true, onProject: true },
-      { id: 'tariq', name: 'Tariq Habib', partyId: 'us', partyName: 'Sarab Systems', partyKind: 'internal', roleTitle: 'Software engineer', hasAccount: false, onProject: true },
-      { id: 'salma', name: 'Salma Rahman', partyId: 'qamar', partyName: 'Qamar Health Cluster', partyKind: 'client', roleTitle: null, hasAccount: true, onProject: true },
+      { id: 'layla', name: 'Layla Haddad', partyId: 'us', partyName: 'Sarab Systems', partyKind: 'internal', roleTitle: 'Project manager', hasAccount: true, onProject: true, told: true },
+      { id: 'tariq', name: 'Tariq Habib', partyId: 'us', partyName: 'Sarab Systems', partyKind: 'internal', roleTitle: 'Software engineer', hasAccount: false, onProject: true, told: false },
+      { id: 'salma', name: 'Salma Rahman', partyId: 'qamar', partyName: 'Qamar Health Cluster', partyKind: 'client', roleTitle: null, hasAccount: true, onProject: true, told: false },
     ],
     parties: [
       { id: 'us', name: 'Sarab Systems', kind: 'internal' },
@@ -65,6 +66,14 @@ describe('what the page reads of the record', () => {
     expect(one(worried, {}, { manages: false, dated: false }, 'salma').word).toBeNull();
   });
 
+  it('reads the day it is expected from its owner’s word, and from the day that was given to the reader, while that is still to come', () => {
+    const word = (expectedOn: string) => ({ owners: [owner('tariq', { confidence: 'will_miss', checkedOn: '2027-03-09', expectedOn })] });
+    expect([one(word('2027-04-30')).expected, one(word('2027-03-09')).expected, one({ ...word('2027-04-30'), kept: true }).expected]).toEqual(['2027-04-30', null, null]);
+    // Yousef is given the day of what he waits for, and not how sure Tariq is.
+    const given = piecesOf(data([commitment('build')], 'yousef', [{ taskId: 'build', expectedOn: '2027-04-30' }]), [task('build')], { manages: false, dated: false }).byId.get('build')!;
+    expect(given).toMatchObject({ expected: '2027-04-30', word: null });
+  });
+
   it('tells a sponsor why a piece is at risk by its dates alone', () => {
     const sponsor = { manages: false, dated: true };
     expect(one(worried, {}, sponsor)).toMatchObject({ state: 'open', reason: null, word: null });
@@ -72,7 +81,8 @@ describe('what the page reads of the record', () => {
   });
 
   it('shows what a party is owed that nobody has yet, and leaves our own company out', () => {
-    const { parties } = piecesOf(data([commitment('review', { owners: [owner('salma')] })]), [task('review'), task('handover', { owedToPartyId: 'qamar', due: '2027-03-01', late: true })], manager);
+    const { parties, unowned } = piecesOf(data([commitment('review', { owners: [owner('salma')] })]), [task('review'), task('handover', { owedToPartyId: 'qamar', due: '2027-03-01', late: true })], manager);
+    expect(unowned.map((p) => p.id)).toEqual(['handover']);
     expect(parties.map((p) => p.id)).toEqual(['qamar']);
     expect(parties[0]!.they.map((p) => p.id)).toEqual(['review']);
     expect(parties[0]!.we[0]).toMatchObject({ id: 'handover', owners: [], state: 'late', lateBy: 9 });
@@ -141,6 +151,12 @@ describe('how a piece stands, in words', () => {
     expect(listState(en, c)).toMatchObject({ first: { words: '17 days late', tone: 'late' }, under: [[{ words: 'Waits for Write the design' }]] });
   });
 
+  it('says in the table what else is known of late work: the day its owner gave, how far it is, and their words', () => {
+    const said = { owners: [owner('tariq', { confidence: 'will_miss' as const, checkedOn: '2027-03-09', expectedOn: '2027-04-30', note: 'We need the hardware.' })], percentComplete: 60 };
+    expect(listState(en, one({ ...held, ...said })).under.map(read)).toEqual(['Waits for Write the design', 'Expected on 30 Apr', '60% done', '“We need the hardware.”']);
+    expect(listLines(en, one({ ...held, ...said })).map(read)).toEqual(['17 days late', 'Waits for Write the design', 'Expected on 30 Apr', '60% done', '“We need the hardware.”']);
+  });
+
   it('says in red how far past its date it lands, and against each date while the contract gives two', () => {
     const c = one({}, { expected: '2027-05-30' });
     expect(read(standing(en, c))).toBe('Due 25 Apr, lands 30 May, 35 days late');
@@ -156,11 +172,5 @@ describe('how a piece stands, in words', () => {
   it('says a day it keeps once, and no day for work that owes none', () => {
     expect(read(standing(en, one({}, { expected: '2027-04-25' })))).toBe('Due 25 Apr');
     expect(read(standing(en, one({ inProgressSince: '2027-03-01' }, { status: 'in_progress' })))).toBe('Under way');
-  });
-
-  it('gives the number in a count its weight, in both languages', () => {
-    expect(counted(en.behindIt(19))).toEqual([{ words: '19', strong: true }, { words: ' wait on it' }]);
-    expect(counted(ar.behindIt(19)).find((bit) => bit.strong)?.words).toBe('19');
-    expect(counted('Nothing waits')).toEqual([{ words: 'Nothing waits' }]);
   });
 });

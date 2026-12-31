@@ -14,6 +14,7 @@ import { requireManager, requireProjectManager } from '../access';
 import { loadNotHeard } from '../foresight/notHeard';
 import { myPerson } from '../commitments/load';
 import { askForDate, standingAsks } from '../foresight/askForDate';
+import { contractLanguage } from '../reading/language';
 
 const projectInput = z.object({ projectId: z.uuid() });
 const messageInput = z.object({ id: z.uuid(), version: z.number().int() });
@@ -94,9 +95,7 @@ export const notHeardRouter = router({
       }
       const party = line.party;
       if (!party) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
-      const language = ((await tx.execute<{ language: Locale }>(
-        sql`select language from source_document where project_id = ${input.projectId} and kind = 'contract' and language in ('en', 'ar') order by created_at, id limit 1`,
-      )).rows[0]?.language ?? 'en') as Locale;
+      const language = await contractLanguage(tx, input.projectId);
       const records = notHeardMessageRecords(data.result, input.key).map((l) => ({ kind: l.kind, id: l.recordId, name: l.name, on: l.neededOn, lastWordOn: l.lastWordOn, clause: l.clause }));
       const title = interpolate(messages(language).notHeard.messageTitle, { party: party.name }).slice(0, 300);
       const content = { party, records };

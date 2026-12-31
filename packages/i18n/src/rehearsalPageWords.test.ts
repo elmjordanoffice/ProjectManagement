@@ -48,7 +48,9 @@ describe('when a way to fail bites', () => {
   it('says so where there is no date', () => {
     expect(both((w) => w.whenOf({ key: 'holidays_missing', facts: {} }))).toEqual(['No date. The Schedule holds no holidays.', 'بلا موعد، فالجدول الزمني لا يتضمن أي عطلة.']);
     expect(bare(en.whenOf({ key: 'assumption_under_critical_task', facts: { number: 'A2' } }))).toBe('No date. Assumption A2 is still open.');
-    expect(bare(en.whenOf({ key: 'party_task_on_critical_path', facts: { workingDays: 3 } }))).toBe('3 working days from the critical path.');
+    expect(bare(en.whenOf({ key: 'party_task_on_critical_path', facts: { workingDays: 3 } }))).toBe('3 working days from holding go-live.');
+    // What decides the end has one name on every page; Almodeer's own sentence for the sign keeps the word behind it.
+    expect(bare(en.whenOf({ key: 'party_task_on_critical_path', facts: {} }))).toBe('Holds go-live.');
   });
 
   it('names the clause its date stands on where it stands open', () => {

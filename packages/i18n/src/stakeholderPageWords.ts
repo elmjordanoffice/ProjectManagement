@@ -122,6 +122,7 @@ const words = {
       ratings: { low: 'A little', medium: 'Some', high: 'A lot' },
     },
     views: { label: 'What to show', people: 'People', messages: 'Messages', more: 'More' },
+    beyond: { one: '1 more column', other: '{count} more columns' },
     columns: { way: 'How to deal with them' },
     noMessages: 'No message is planned yet.',
   },
@@ -234,6 +235,7 @@ const words = {
       ratings: { low: 'قليل', medium: 'متوسط', high: 'كبير' },
     },
     views: { label: 'ما يظهر', people: 'الأشخاص', messages: 'الرسائل', more: 'المزيد' },
+    beyond: { one: 'عمود آخر', two: 'عمودان آخران', few: '{count} أعمدة أخرى', many: '{count} عمودًا آخر', other: '{count} عمود آخر' },
     columns: { way: 'كيفية التعامل' },
     noMessages: 'لا رسالة مخططة بعد.',
   },
@@ -255,6 +257,7 @@ export function stakeholderPageWords(locale: Locale, today: string) {
     placeName: (name: string) => interpolate(w.placeOf, { name: personName(locale, name) }),
     confirmAllOf: (n: number) => pluralise(locale, w.confirmAll, n),
     allConfirmedOf: (n: number) => pluralise(locale, w.allConfirmed, n),
+    beyondOf: (n: number) => pluralise(locale, w.beyond, n),
     wayOf: (way: keyof typeof w.ways) => interpolate(w.person.way, { way: w.ways[way] }),
     writtenOf: (name: string, on: string) => interpolate(w.person.written, { name: personName(locale, name), date: day(on) }),
   };

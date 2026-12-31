@@ -52,11 +52,14 @@ describe('how a benefit stands', () => {
 
   it('waits for go-live, for another milestone, for a day, or for somebody to set it', () => {
     const waits = (over: Partial<typeof CALLS>) => standingOf(calls_({ startedOn: null, values: [], ...over }));
-    expect(waits({})).toEqual({ is: 'live' });
+    expect(waits({})).toEqual({ is: 'live', by: null });
+    expect(standingOf(calls_({ startedOn: null, values: [], start: { kind: 'go_live' }, measure: {} }), '2027-08-31')).toEqual({ is: 'live', by: '2027-08-31' });
     expect(waits({ start: { kind: 'milestone', name: 'Training done' } })).toEqual({ is: 'after' });
     expect(waits({ start: { kind: 'go_live', undated: true } })).toEqual({ is: 'undated' });
     expect(waits({ start: { kind: 'date', date: '2027-05-01' } })).toEqual({ is: 'starts', on: '2027-05-01' });
-    expect(waits({ measure: {} })).toEqual({ is: 'unset' });
+    // Before go-live how it is measured can wait; after that, or without go-live, it is what is missing.
+    expect(waits({ measure: {}, start: { kind: 'date', date: '2027-05-01' } })).toEqual({ is: 'unset' });
+    expect(waits({ measure: {}, start: { kind: 'go_live', on: '2026-10-28' } })).toEqual({ is: 'unset' });
     expect(standingOf(calls_({ values: [] }))).toEqual({ is: 'empty' });
   });
 

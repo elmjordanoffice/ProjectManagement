@@ -1,14 +1,14 @@
 import { View } from 'react-native';
 import { asLine, interpolate, packTitle, setApart, stagesPageWords, type Locale, type Messages } from '@almodeer/i18n';
 import { packLine } from '../closure/packLine';
-import { Act, Acts, NotLoaded, NotSaved, Rows, useLook, Words } from '../kit';
+import { Act, Acts, NotSaved, Rows, useLook, Words } from '../kit';
 import { useSaving } from '../lib/useSaving';
 import type { Settles } from './CheckRow';
+import { latestOf } from './compose';
 import type { Pack, Packs, StagesActs, StagesSeen } from './contract';
 import { whyNotDone } from './why';
 
 type Party = Packs['parties'][number];
-const latestOf = ({ packs }: Packs, party: Party) => packs.find(({ partyId }) => partyId === party.id);
 
 /** The way to a party's closure pack: its latest one, or the first, made on the press. */
 function wayTo(m: Messages, packs: Packs, party: Party, acts: StagesActs, words: string): Settles | null {
@@ -17,9 +17,10 @@ function wayTo(m: Messages, packs: Packs, party: Party, acts: StagesActs, words:
   return packs.canPrepare ? { words, makes: async () => void (await acts.prepare(party.id)), why: (error) => whyNotDone(m, error, party.name) } : null;
 }
 
-/** Where only one party is handed to, its pack is what settles the check, so its way stands at the row's end. */
+/** Where only one party is handed to, its pack is what settles the check, so its way stands at the row's end. While the packs couldn't be read, the way is to read them again. */
 export function handoverWay(m: Messages, packs: StagesSeen['packs'], acts: StagesActs): Settles | null {
-  if (!packs || packs === 'unread' || packs.parties.length !== 1) return null;
+  if (packs === 'unread') return { words: m.common.retry, makes: async () => acts.retry(), why: () => undefined };
+  if (!packs || packs.parties.length !== 1) return null;
   return wayTo(m, packs, packs.parties[0]!, acts, m.closure.card.prepare);
 }
 
@@ -30,11 +31,10 @@ const lineOf = (locale: Locale, { closure }: Messages, party: Party, latest: Pac
 export function Handover({ packs, acts }: { packs: Exclude<StagesSeen['packs'], null>; acts: StagesActs }) {
   const { locale, m } = useLook();
   const { card, list } = m.closure;
-  if (packs === 'unread') return <NotLoaded error={null} onRetry={acts.retry} />;
-  if (!packs.parties.length)
+  if (packs === 'unread' || !packs.parties.length)
     return (
       <Words as="note" tone="mute">
-        {asLine(card.noParty)}
+        {asLine(packs === 'unread' ? card.failed : card.noParty)}
       </Words>
     );
   const alone = packs.parties.length === 1;
@@ -60,11 +60,6 @@ export function Handover({ packs, acts }: { packs: Exclude<StagesSeen['packs'], 
           );
         })}
       </Rows>
-      {packs.packs.length > 1 || !alone ? (
-        <Act small href="/report/stages/closure">
-          {card.openAll}
-        </Act>
-      ) : null}
     </View>
   );
 }

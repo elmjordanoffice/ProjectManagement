@@ -51,17 +51,9 @@ describe('the words of the Commitments page', () => {
     expect(ar.word('likely', '2027-03-08')).toBe('في موعده على الأرجح، قبل يومين');
   });
 
-  it('says what waits on one late piece, on two and on more, and how many others are late', () => {
+  it('says what waits on one late piece, on two and on more', () => {
     expect([1, 2, 3].map(en.behindThem)).toEqual(['What waits on it', 'What waits on them', 'What waits on them']);
     expect([1, 2, 3].map(ar.behindThem)).toEqual(['التزامات بانتظاره', 'التزامات بانتظارهما', 'التزامات بانتظارها']);
-    expect([1, 2].map(en.alsoLate)).toEqual(['1 more is late, and nothing waits on it', '2 more are late, and nothing waits on them']);
-    expect([1, 2, 3, 11, 100].map(ar.alsoLate)).toEqual([
-      'التزام آخر متأخر، ولا شيء بانتظاره',
-      'التزامان آخران متأخران، ولا شيء بانتظارهما',
-      '3 التزامات أخرى متأخرة، ولا شيء بانتظارها',
-      '11 التزامًا آخر متأخرًا، ولا شيء بانتظارها',
-      '100 التزام آخر متأخر، ولا شيء بانتظارها',
-    ]);
   });
 
   it('says how many land after their dates, all of them or some', () => {
@@ -76,7 +68,7 @@ describe('the words of the Commitments page', () => {
 
   it('keeps a long name in a sentence short, cut where a word ends', () => {
     const long = 'Write the solution design document with the interface specification of the national exchange';
-    expect(en.works([long])).toBe('Write the solution design document with the interface…');
-    expect(en.works(['Go-live', 'Hypercare support'])).toBe('Go-live and Hypercare support');
+    expect(en.awaited([{ name: long, delivered: null }])).toBe('Write the solution design document with the interface…');
+    expect(en.awaited(['Go-live', 'Hypercare support'].map((name) => ({ name, delivered: null })))).toBe('Go-live and Hypercare support');
   });
 });

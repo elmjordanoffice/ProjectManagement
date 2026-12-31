@@ -31,6 +31,7 @@ import { sql, type Tx } from '@almodeer/db';
 import { loadCommitments } from '../commitments/load';
 import { changeItem, readChangeDocs, readChanges } from '../decisions/changes';
 import { readDecisions } from '../decisions/load';
+import { daysOff } from '../living/daysOff';
 import { loadDue } from '../living/load';
 import { computePlan, readPlan } from '../plan/snapshot';
 import { workload } from '../plan/workload';
@@ -81,7 +82,8 @@ export async function ringRecords(tx: Tx, projectId: string, userId: string, pin
   // Schedule: the dates the contract sets and the critical path, on the Schedule with unfinished work moved after today.
   const calendar = calendarFor(evidence.schedule);
   const moved = moveUnfinishedWork(moveInputOf(evidence.schedule, today, calendar));
-  const dates = contractDates(evidence, run.result.forecast, moved);
+  const off = await daysOff(tx, projectId, evidence.schedule.tasks, calendar);
+  const dates = contractDates(evidence, run.result.forecast, moved).map((d) => (off.has(d.taskId) ? { ...d, off: off.get(d.taskId)! } : d));
   const commitmentsData = await loadCommitments(tx, projectId, userId, pinned);
   const commitments = commitmentsData?.commitments ?? [];
   const clients = new Set(

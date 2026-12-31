@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { DEMO, PLAN_KINDS, USERS, confirmFacts, confirmRegisters, drawn, ensureReading, expectPage, heading, listedEntry, openFromSidebar, searchField, setLanguage, settleDocuments, signInAs, spareOnToday, trpc, twoLateLead, tile } from './helpers';
+import { DEMO, PLAN_KINDS, USERS, confirmFacts, confirmRegisters, drawn, ensureReading, expectPage, heading, listedEntry, openFromSidebar, searchField, setLanguage, settleDocuments, signInAs, spareOnToday, trpc, twoLateLead, tile, notShared } from './helpers';
 
 /**
  * Phase 1b journeys: the demo contract becomes an approved plan set. The project manager drafts the
@@ -513,14 +513,13 @@ test('readiness follows the approved plans, the manager marks what Almodeer cann
   await path.getByRole('link', { name: /^Delivering, / }).click();
   await expect(page.getByText('1 decision recorded with its reason, and none is past its date', { exact: true })).toBeVisible();
   const CHECK = 'Commitments tracked with honest confidence';
-  await page.getByRole('button', { name: `Mark as ready or not needed: ${CHECK}` }).click();
-  await page.getByRole('button', { name: 'Ready', exact: true }).click();
+  await page.getByRole('button', { name: `Mark it ready: ${CHECK}`, exact: true }).click();
   const shows = page.getByRole('textbox', { name: 'What shows that it is ready?' });
-  await page.getByRole('button', { name: 'Mark it ready' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('A few words first')).toBeVisible();
   await expect(shows).toBeFocused();
   await shows.fill('Owners check in on their commitments every week.');
-  await page.getByRole('button', { name: 'Mark it ready' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   // On its row; whoever can't see the row hears the same words once more.
   await expect(page.getByRole('list', { name: 'Delivering' }).getByText('Marked ready by you today', { exact: true })).toBeVisible();
   // Its form folds away, and the words stay on the row.
@@ -531,7 +530,7 @@ test('readiness follows the approved plans, the manager marks what Almodeer cann
   await expect(undo).toBeFocused();
   await undo.press('Enter');
   await expect(page.getByText('Owners check in on their commitments every week.')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: `Mark as ready or not needed: ${CHECK}` })).toBeFocused();
+  await expect(page.getByRole('button', { name: `Mark it ready: ${CHECK}`, exact: true })).toBeFocused();
   await expect(shows).toHaveCount(0);
 
   // The project manager moves the project on to planning, takes it back, and moves it on again.
@@ -661,13 +660,13 @@ test('a client representative is not shown the plans, and is sent nothing of the
   page.on('request', (request) => void (request.url().includes('/trpc/') && (asked += 1)));
   page.on('response', (response) => void (response.url().includes('/trpc/') && answers.push(response.text())));
   // Neither on the list of the plans, nor on a plan's own page, nor among the documents, which have a shelf for them.
-  for (const [path, says] of [
-    ['/plan/plans', 'This isn’t here, or it isn’t shared with you.'],
-    ['/plan/plans/charter', 'This isn’t here, or it isn’t shared with you.'],
-    ['/plan/documents', null],
+  for (const [path, theirs] of [
+    ['/plan/plans', false],
+    ['/plan/plans/charter', false],
+    ['/plan/documents', true],
   ] as const) {
     await page.goto(path);
-    if (says) await expect(heading(page, says)).toBeVisible();
+    if (!theirs) await expect(notShared(page)).toBeVisible();
     else await expectPage(page, 'Documents');
     await expect(page.getByText(/Charter Approved|Scope statement/)).toHaveCount(0);
     // Everything the page asked for is answered, and read before the next page is opened.

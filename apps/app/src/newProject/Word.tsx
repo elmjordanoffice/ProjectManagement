@@ -5,8 +5,10 @@ import { domProps, web } from '../ui/web';
 import { Menu, Target, Tool, useLook, Words } from '../kit';
 import type { MenuProps } from '../kit/parts/contract';
 
-/** What a finger gets over and under the word. */
-const ROOM = 10;
+/** What a finger gets over and under the word. The name above it is pressed too, so what a word has over it is what it stands apart from the name, and the rest is under it. */
+const ROOM = { top: 6, bottom: 10 };
+/** How far a note that starts with such a word stands from its row's name. */
+export const APART = ROOM.top;
 
 /** A word of a row's note that can be changed there: a person's role, what a file is. */
 export function Word({ children, said, groups }: { children: string; /** What a screen reader hears before what is chosen. */ said: string; groups: MenuProps['groups'] }) {
@@ -16,11 +18,11 @@ export function Word({ children, said, groups }: { children: string; /** What a 
       label={said}
       groups={groups}
       button={({ opens, onPress }) => (
-        <Target to={{ onPress }} aria-label={`${said}: ${children}`} aria-expanded={opens.open} {...domProps({ 'aria-haspopup': 'menu' })} hitSlop={{ top: ROOM, bottom: ROOM }} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 24, zIndex: 2 }}>
+        <Target to={{ onPress }} aria-label={`${said}: ${children}`} aria-expanded={opens.open} {...domProps({ 'aria-haspopup': 'menu' })} hitSlop={ROOM} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 24, zIndex: 2 }}>
           {({ hovered }) => (
             <>
               {/* A browser takes no `hitSlop`, so the room round the words is laid out. */}
-              <View style={{ position: 'absolute', top: -ROOM, bottom: -ROOM, start: -4, end: -8 }} />
+              <View style={{ position: 'absolute', top: -ROOM.top, bottom: -ROOM.bottom, start: -4, end: -8 }} />
               <Words as="note" tone={hovered || opens.open ? 'ink' : 'mute'} style={[{ flexShrink: 1 }, web({ textAlign: 'start' })]}>
                 {children}
               </Words>

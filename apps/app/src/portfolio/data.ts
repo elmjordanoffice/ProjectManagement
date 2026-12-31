@@ -4,7 +4,7 @@
  * both read from `portfolio.*`, which only the organisation's owners, admins and portfolio leads may.
  */
 import { useLocalSearchParams } from 'expo-router';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { APPROACH_CHOICES, SHOWN_STATUSES, STAGES, type ApproachChoice, type ShownStatus, type Stage } from '@almodeer/domain';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { useTRPC } from '../lib/trpc';
@@ -46,6 +46,12 @@ export function usePortfolioFilters(): PortfolioFilters {
 export function usePortfolio(filters: PortfolioFilters) {
   const trpc = useTRPC();
   return useQuery(trpc.portfolio.list.queryOptions(Object.keys(filters).length > 0 ? filters : undefined, { placeholderData: keepPreviousData }));
+}
+
+/** What a project is called, as the list it was opened from had it; null where the page's address was the way here. */
+export function usePortfolioName(projectId: string): string | null {
+  const lists = useQueryClient().getQueriesData<PortfolioList>(useTRPC().portfolio.list.queryFilter());
+  return lists.flatMap(([, list]) => list?.rows ?? []).find(({ id }) => id === projectId)?.name ?? null;
 }
 
 export function usePortfolioProject(projectId: string) {

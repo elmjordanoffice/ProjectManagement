@@ -1,3 +1,4 @@
+import { costMonths } from '@almodeer/domain';
 import { budgetCostsTo, budgetDay, budgetPageWords, budgetUnit, interpolate, pluralise } from '@almodeer/i18n';
 import { Done, PageHead, Second, Third, Tile, TileActs, TilePage, TrackBars, useLook, useTilesInFrame, Words } from '../../kit';
 import { BackTo } from '../../kit/parts/BackTo';
@@ -15,7 +16,7 @@ const LOW = 6;
 /** Every cost, month by month: the page behind Budget's costs. What each line has taken stands beside them, over what the last import brought and the ways more come in. */
 export function CostsView({ seen, acts, back }: { seen: BudgetSeen; acts: BudgetActs; back: string }) {
   const { locale, m } = useLook();
-  const { page, forecast, today, readOnly } = seen;
+  const { page, forecast, today, finished, readOnly } = seen;
   const { open, did, panels } = usePanels(seen, acts, null);
   const { costs: w, lines: l, tiles } = budgetPageWords(locale);
   const { exact, table } = useSums(page);
@@ -29,6 +30,8 @@ export function CostsView({ seen, acts, back }: { seen: BudgetSeen; acts: Budget
   const restMinor = rest.reduce((sum, line) => sum + BigInt(line.spentMinor), 0n);
   // Of all that is spent.
   const share = (minor: string | bigint) => Math.max(0, Number(minor)) / Math.max(1, Number(page.spentMinor));
+  // A month that hasn't come has its own way to import on its row.
+  const { awaited } = costMonths(page.costs, { today, finished: finished || readOnly });
   const said = last ? interpolate(tiles.lastImport, { kept: String(last.rowsKept), read: String(last.rowsRead), total: exact(last.totalMinor), date: budgetDay(locale, last.importedOn, today) }) : spent.length ? null : tiles.fromFinance;
   return (
     <>
@@ -37,7 +40,7 @@ export function CostsView({ seen, acts, back }: { seen: BudgetSeen; acts: Budget
           <Months seen={seen} onCost={(id) => open({ is: 'cost', id })} onImport={() => open({ is: 'import' })} />
         </Tile>
         {readOnly && !spent.length ? null : (
-          <Tile size="beside" fits={page.costs.length > LOW} name={spent.length ? tiles.costsByLine : tiles.entering} under={spent.length ? budgetUnit(locale, page.currency) : undefined}>
+          <Tile size="beside" fits={page.costs.length > LOW} name={spent.length ? tiles.costsByLine : tiles.entering} under={spent.length ? interpolate(tiles.ofAll, { total: table(page.spentMinor), unit: budgetUnit(locale, page.currency) }) : undefined}>
             {spent.length ? (
               <TrackBars
                 none=""
@@ -55,8 +58,14 @@ export function CostsView({ seen, acts, back }: { seen: BudgetSeen; acts: Budget
                   </Words>
                 ) : null}
                 <TileActs>
-                  <Second onPress={() => open({ is: 'import' })}>{m.money.budget.importCosts}</Second>
-                  <Third onPress={() => open({ is: 'newCost' })}>{m.money.budget.addCost}</Third>
+                  {awaited ? (
+                    <Second onPress={() => open({ is: 'newCost' })}>{m.money.budget.addCost}</Second>
+                  ) : (
+                    <>
+                      <Second onPress={() => open({ is: 'import' })}>{m.money.budget.importCosts}</Second>
+                      <Third onPress={() => open({ is: 'newCost' })}>{m.money.budget.addCost}</Third>
+                    </>
+                  )}
                 </TileActs>
               </>
             )}

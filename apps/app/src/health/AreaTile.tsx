@@ -14,7 +14,7 @@ export interface AreaTileProps {
   size: TileSize;
 }
 
-const IS = { late: 'late', attention: 'risk', fine: 'done', no_data: 'due' } as const satisfies Record<string, PartState>;
+export const IS = { late: 'late', attention: 'risk', fine: 'done', no_data: 'due' } as const satisfies Record<string, PartState>;
 
 /** A mark for each of an area's measures, the worst first, and one line for how they stand. What is fine is on the area's own page. */
 const Checks = ({ area }: { area: Area }) => <CountStones none="" tells said={area.said} parts={tallyOf(area.checks).map(({ state, n }) => ({ is: IS[state], count: n }))} />;

@@ -274,14 +274,14 @@ Contract is built first with step 3a's contract dates, which were a view of Comm
 
 A view's label is short, so it fits a segmented control on a phone. The register's full name is the page title, the export's title and what search and the command palette show: the RAID log's view is labelled «السجل الشامل», and its page and files are titled «سجل المخاطر والافتراضات والمشكلات والاعتماديات (RAID)».
 
-A view is offered only when the person may read at least one of its entries, as Documents is offered only when a document is shared with the person (`readsDocuments` in `apps/app/src/shell/navOrder.ts` on the UX branch). A sub-page with no view left is not offered. The managers see every view, empty or not.
+A view is offered only when the person may read at least one of its entries, as Documents is offered only when the person can open something it holds (`readsDocuments` in `apps/app/src/shell/navOrder.ts` on the UX branch). A sub-page with no view left is not offered. The managers see every view, empty or not.
 
 **Run** «التنفيذ», `/run`
 
 | Sub-page | Arabic | Views | Route |
 |---|---|---|---|
 | Tasks | المهام | All tasks «كل المهام»; Board «اللوحة»; Workload «عبء العمل». "Mine" «مهامي» is a filter on All tasks and Board, and a team member's own tasks are their Today. As built by the redesign, Mine is the first view, My tasks «مهامي», the person's own tasks as cards (`docs/redesign.md` section 3), so its address is `?view=mine` | `/run/tasks`; `?view=list`, `board`, `workload` or `mine`, as now |
-| Commitments | الالتزامات | Blocked chains «السلاسل المتعثّرة»; All «الكل»; Who waits on whom «من ينتظر من» | `/run/commitments`, with the views and filters of now |
+| Commitments | الالتزامات | Whom you wait for and who waits for you; All commitments «كل الالتزامات» (E182) | `/run/commitments`, and `?view=list` for the table |
 | Decisions | القرارات | Open «المفتوحة»; To look back on «للمراجعة» | `/run/decisions`; `?view=lookback`. A decision's page is `/run/decisions/[id]` |
 | Meetings | الاجتماعات | From step 3d, and not offered before then: Coming up «القادمة»; Being arranged «قيد الترتيب»; Past «السابقة»; from step 3e, Glossary «مسرد المصطلحات», for the managers (`docs/meetings-and-minutes.md` section 3). Offered to everyone who may propose a meeting, empty or not, because "Propose a meeting" is there; to an observer, who cannot propose, only once they are invited to one (section 3.6) | `/run/meetings` |
 
@@ -320,7 +320,7 @@ Report's sub-pages follow the rule for views above: a sub-page is offered only w
 | Project plan | Plan → Schedule | `/plan/schedule` |
 | Tasks: All tasks, Board, Workload | Run → Tasks | `/run/tasks` |
 | Tasks: My tasks ("What matters now") | The team member's Today. For the managers, their own tasks are the "Mine" filter on Run → Tasks | `/today`; `/run/tasks?filter=mine` |
-| Commitments: chains, list, who waits on whom | Run → Commitments | `/run/commitments` |
+| Commitments: the two lists, and all of them in a table | Run → Commitments | `/run/commitments` |
 | Commitments → Contract dates, with About the contract (3a) | Plan → Contract → Dates, and About the contract as a view of its own | `/plan/contract?view=dates`, `?view=about` |
 | Documents, the contract reading, and step 3a's Outgoing and Sent | Plan → Documents | `/plan/documents` and below |
 | Charter and plans | Plan → Charter and plans | `/plan/plans` and below |
@@ -696,7 +696,7 @@ Plan → Scope and quality → Deliverables.
 - **Purpose.** For each deliverable: what must be true for it to be accepted, the checks that it is, and where its acceptance stands. It sums up step 3a's delivery and acceptance, which stay on the milestone's task sheet.
 - **Plain view.** "{accepted} of {n} deliverables accepted; {noCriteria} have no criteria of their own." «قُبل {accepted} من أصل {n مُخرَج}، و{noCriteria} منها بلا معايير قبول خاصة بها.» With none accepted, Arabic puts no past verb after zero. A deliverable has criteria of its own when the contract ties one to it by name or a check exists.
 - **Added by hand.** The managers can always add a deliverable here, with its day, how it is accepted and its clause where they know them, and with no Deputy and nothing found that is what the page leads with. How it is accepted becomes its first check. For one with no milestone, a milestone is made in the Schedule with its day, promised to the client, and linked (`docs/living-plans.md` section 4.5).
-- **What is not known is said.** Delivery and acceptance are read through the deliverable's task. One that is not linked to the plan says "Not linked to the plan yet, so its delivery isn't known here." on its row, in its sheet, on its steps and in the table and the export, never "not yet"; while none is linked, the sentence leaves acceptance out.
+- **What is not known is said.** Delivery and acceptance are read through the deliverable's task. That is the one a manager linked it to, or, where nobody did, the one whose end its own date is; one due some days after a task has a day of its own, so it isn't linked by that. One function says it (`app.deliverable_tasks`, migration 0207), for this page, for the checks between the registers, and for what a client's representative is asked about. One that is not linked to the plan says "Not linked to the plan yet, so its delivery isn't known here." on its row, in its sheet, on its steps and in the table and the export, never "not yet"; while none is linked, the sentence leaves acceptance out.
 - **Criteria tied to no deliverable.** The contract's confirmed criteria that name no deliverable of the project (`unattachedCriteria`) are counted in the sentence with their clauses, "The contract has 2 not tied to one: clauses 7.2 and 7.3.", and listed under the deliverables for the managers; each opens "Add a check" with its words, and saving ties it to the deliverable chosen.
 - **Full table.** Deliverable; acceptance criteria (confirmed facts); checks passed of total; delivered on, review ends, and accepted on, by whom or by silence under 7.3 (all from step 3a); payment request (3a).
 - **Who sees step 3a's columns.** Delivery, acceptance and payment requests stay the managers', as in step 3a (`docs/architecture.md` section 4.1). Anyone else who reads the checklist sees its criteria and checks only, and the sentence and step track leave out what they may not read (section 3.2).
@@ -710,6 +710,7 @@ Plan → Scope and quality → Deliverables.
 Plan → Scope and quality → Benefits.
 
 - **Purpose.** What the client should gain from the deliverables, how it will be measured, and who owns it. Measuring after go-live stays in Phase 5.
+- **Before go-live** (27 December 2026) the page says what can be done before then: how each is measured, whose it is and what it rests on. "Import values" and "Show as a list" come once there is something to import into or to list, and "Mark as not met" and "Stop measuring" once measuring has started; until then a benefit no longer wanted is set aside with its reason.
 - **Plain view.** "{n} benefits recorded, resting on {m} deliverables; measuring starts after go-live." «سُجّلت {n منفعة} تستند إلى {m مُخرَج}، ويبدأ قياسها بعد التشغيل.»
 - **Full table.** Number; Benefit; Measure; Starting value; Target and target date; Owner; Deliverables it rests on (`depends_on` links); Status (planned; realised and not realised arrive with measuring in Phase 5); Sources.
 - **Drafted from:** the scope facts and the charter's objectives. A measure is words. A starting value or target is filled only when a source gives one. **Kept current from:** decisions, signed change requests and acceptances that touch a deliverable a benefit rests on, each a proposed change (section 8).
@@ -901,7 +902,7 @@ Every Plan and Run page in the table below, Today and Report → Stages follow t
 - Documents for anyone but the managers: the list of what is shared with them.
 - Budget → Costs: a ledger. Its picture is the budget lines above it.
 - Tasks → Board: the board is itself the picture of the work.
-- Run → Commitments → Who waits on whom: the list form of the chains, which are one tap away.
+- Run → Commitments: two short lists of people, each row with how many tasks wait for it drawn as dots.
 - An entry's sheet, a decision's page, a client request's page and the document reader: each holds one record.
 
 **On the demo,** computed with the seed and the Schedule's own engine at 10 March 2027:

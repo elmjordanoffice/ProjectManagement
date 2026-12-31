@@ -17,7 +17,7 @@ export const reportFilesEn = {
   /** The title of a slide that carries on a list or table too long for the one before it. */
   continued: '{title} (continued)',
   templates: {
-    pdf: 'PDF templates cannot be filled reliably. Upload the Word or PowerPoint file the PDF was made from. PDFs are then printed in Almodeer’s own layout, with your logo, your template’s colours and its header and footer.',
+    pdf: 'A PDF can’t be filled in. Upload the Word or PowerPoint file it was made from.',
     macros: 'This file holds macros, which Almodeer does not accept. Save it without macros and upload it again.',
     encrypted: 'This file is protected with a password. Remove the password, then upload it again.',
     tooLarge: 'This file is over 10 MB. Upload a smaller file.',
@@ -51,7 +51,7 @@ export const reportFilesAr: typeof reportFilesEn = {
   sources: 'المصادر',
   continued: '{title} (تتمة)',
   templates: {
-    pdf: 'لا يمكن تعبئة قوالب PDF بصورة موثوقة. ارفع ملف Word أو PowerPoint الذي صُنع منه. وتُطبع ملفات PDF عندئذٍ بالتنسيق المعتمد في التطبيق، مع شعار مؤسستك وألوان قالبك وترويسته وتذييله.',
+    pdf: 'لا يمكن ملء حقول ملف PDF. ارفع ملف Word أو PowerPoint الذي صُنع منه.',
     macros: 'يتضمن هذا الملف وحدات ماكرو، ولا يقبلها التطبيق. احفظه دونها ثم ارفعه مجددًا.',
     encrypted: 'هذا الملف محميّ بكلمة مرور. أزِل كلمة المرور ثم ارفعه مجددًا.',
     tooLarge: 'يزيد حجم هذا الملف على 10 ميغابايت. ارفع ملفًا أصغر.',

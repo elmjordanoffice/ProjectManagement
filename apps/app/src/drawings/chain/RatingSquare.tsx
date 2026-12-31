@@ -129,15 +129,15 @@ export function RatingSquare({ value, onChange }: RatingSquareProps) {
   );
 }
 
-/** Rating something for the first time: nothing is chosen until a place is pressed, or a word in each list. */
+/** Rating something for the first time: nothing is chosen until a place is pressed, or a word in each list. A phone has the words alone. */
 export function RatingPick({ value, onChange, error }: RatingPickProps) {
-  const { scale } = useLook();
+  const { layout, scale } = useLook();
   const { say, words, said } = useRatingWords();
   const { likelihood, impact } = value;
   const rated = likelihood && impact ? { likelihood, impact } : null;
   return (
     <View style={{ maxWidth: 400, gap: 14 }}>
-      <Square named={scale < 1.3} value={rated} heard={rated ? said(rated) : say.rating.none} onChange={onChange} />
+      {layout === 'phone' ? null : <Square named={scale < 1.3} value={rated} heard={rated ? said(rated) : say.rating.none} onChange={onChange} />}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>
         {OF.map((of) => (
           <View key={of} style={{ flexGrow: 1, flexBasis: 150 * scale }}>

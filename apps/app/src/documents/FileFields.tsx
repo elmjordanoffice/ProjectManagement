@@ -126,16 +126,17 @@ export function ReaderFields({ form: { of, put }, parties }: { form: KeptForm; p
   );
 }
 
-/** Things that can each be on, a line between them. `off`: no more can be chosen now. */
+/** Things that can each be on, a line between them, each box beside the first line of its words. `off`: it can't be chosen, and is as grey as a button that can't be pressed. */
 export function Ticks({ label, of, onFlip }: { label: string; of: readonly { id: string; words: string; record?: boolean; /** Whose it is, where it is somebody: their face, 32 across. */ face?: ReactNode; on: boolean; off?: boolean; /** Why it is off, or whose it is. */ note?: string | undefined }[]; onFlip: (id: string) => void }) {
-  const { c, scale } = useLook();
+  const { c, letters, scale } = useLook();
   const size = 22 * Math.min(scale, 1.3);
+  const first = (letters('body').lineHeight - size) / 2;
   return (
     <View role="group" aria-label={label}>
       {of.map(({ id, words, record = false, face, on, off = false, note }, i) => (
         <Lands key={id} at={`tick:${id}`} style={i ? { borderTopWidth: 1, borderTopColor: c.hair } : null}>
-          <Target to={{ onPress: () => onFlip(id) }} off={off} role="checkbox" aria-checked={on} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingVertical: 8 }}>
-            <View style={[{ width: size, height: size, borderRadius: 6, alignItems: 'center', justifyContent: 'center' }, on ? { backgroundColor: c.ink } : edge(c.control)]}>{on ? <Icon icon={CheckIcon} weight="bold" size={14} color={c.paper} /> : null}</View>
+          <Target to={{ onPress: () => onFlip(id) }} off={off} role="checkbox" aria-checked={on} style={{ flexDirection: 'row', alignItems: note && !face ? 'flex-start' : 'center', gap: 12, minHeight: 48, paddingVertical: note && !face ? 11 : 8 }}>
+            <View style={[{ width: size, height: size, borderRadius: 6, alignItems: 'center', justifyContent: 'center', marginTop: note && !face ? first : 0 }, on ? { backgroundColor: c.ink } : off ? { backgroundColor: c.fill } : edge(c.control)]}>{on ? <Icon icon={CheckIcon} weight="bold" size={14} color={c.paper} /> : null}</View>
             {face}
             <View style={{ flex: 1, minWidth: 0 }}>
               <Words weight="500" record={record} tone={off ? 'mute' : 'ink'}>

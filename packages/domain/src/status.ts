@@ -22,6 +22,7 @@ import { likelySchedule, type AgileEvidence } from './agile/likelySchedule';
 import { isMet } from './acceptance';
 import { currencyDigits } from './budget';
 import { budgetForecast, type BudgetForecast } from './budgetForecast';
+import type { DayOff } from './dayOff';
 import { deadlinesOf, type GivenDate } from './deadlines';
 import { calendarFor, finishedOf, finishForecast, moveInputOf, type FinishForecast, type ScheduleEvidence, type ScheduleTaskEvidence } from './forecast';
 import { deliveredOf, type Delivered } from './trouble';
@@ -251,6 +252,8 @@ interface ReasonTiming {
   counting: boolean;
   /** For a reason still building up: the day it counts from if it still holds. */
   countsFrom: string | null;
+  /** For one still building up: the working days in a row it has held, today among them, of the days it takes. */
+  held: { days: number; of: number } | null;
   count: number;
 }
 
@@ -283,7 +286,7 @@ export type StatusReason = ReasonTiming &
  * payment request's title and amount go to the managers only, and the budget's amounts to the readers
  * of `app.budget_summary` only. One Today's warning carries it as the project's Today does.
  */
-export type StatusReasonView = { since: string; counting: boolean; countsFrom: string | null; count: number } & (
+export type StatusReasonView = { since: string; counting: boolean; countsFrom: string | null; held: { days: number; of: number } | null; count: number } & (
   | { key: 'key_date_missed' | 'contract_date_missed'; items: Omit<MissedDate, 'taskId'>[] }
   | { key: 'duty_missed'; items: { label: string; due: string; clause: string | null }[] }
   | { key: 'payment_overdue'; items: { label: string | null; due: string; amountMinor: bigint | null }[] }
@@ -426,6 +429,8 @@ export interface ContractDate {
   /** The earlier of the two dates while both are open with the client: the one that counts. */
   due: string;
   source: string | null;
+  /** The contract's own day, where that is a day off and `due` the working day before it. There only where whoever gathers the dates has read the clauses for it. */
+  off?: DayOff;
   /** The second date the contract gives for it, and where, until the two are settled; null otherwise. */
   other: { date: string; source: string | null } | null;
   owedToParty: boolean;
@@ -557,7 +562,7 @@ function statusOn(input: StatusInput, cal: Calendar, scheduled?: ScheduleResult)
   const dates = contractDates(evidence, forecast, expected);
   const dayAfter = (d: string) => addCalendarDays(d, 1);
   const all: StatusReason[] = [];
-  const timing = (key: StatusReasonKey, since: string, count: number): ReasonTiming => ({ status: STATUS_REASON_RULES[key].status, since, counting: true, countsFrom: null, count });
+  const timing = (key: StatusReasonKey, since: string, count: number): ReasonTiming => ({ status: STATUS_REASON_RULES[key].status, since, counting: true, countsFrom: null, held: null, count });
 
   // At once, from the day after the date. A milestone delivered and waiting for its party met its date, or did not, on the day it was delivered.
   const missedDate = ({ taskId, name, due, source, other, owedToParty }: ContractDate): MissedDate => ({ taskId, name, due, source, other, owedToParty });
@@ -579,9 +584,11 @@ function statusOn(input: StatusInput, cal: Calendar, scheduled?: ScheduleResult)
   const timed = (key: StatusReasonKey, h: Held, count: number): ReasonTiming | null => {
     held.set(key, h);
     const status = STATUS_REASON_RULES[key].status;
-    if (h.counting) return { status, since: h.since!, counting: true, countsFrom: null, count };
+    if (h.counting) return { status, since: h.since!, counting: true, countsFrom: null, held: null, count };
     if (!h.firstOn) return null;
-    return { status, since: h.firstOn, counting: false, countsFrom: countsFrom(cal, h.firstOn, STATUS_REASON_RULES[key].holdDays), count };
+    const of = STATUS_REASON_RULES[key].holdDays;
+    const days = cal.index(day) - cal.index(h.firstOn) + (cal.isWorkday(day) ? 1 : 0);
+    return { status, since: h.firstOn, counting: false, countsFrom: countsFrom(cal, h.firstOn, of), held: { days, of }, count };
   };
   if (forecast.contract) {
     // A finished project's finish is a fact, not a likely date: the key date's own reason has already counted it. So is the day a key date still waiting for its party was delivered.

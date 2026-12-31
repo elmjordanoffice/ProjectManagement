@@ -93,7 +93,13 @@ test('F1: Layla starts Wadi Ghaim refill app in three steps, its contract fillin
   await expect(page.getByRole('textbox', { name: 'Contract date' })).toHaveValue('29 July 2027');
   await expect(page.getByRole('textbox', { name: 'Short code' })).toHaveValue('WGR');
   await expect(page.getByRole('radio', { checked: true })).toHaveCount(0);
-  await expect(page.getByText('You choose once the contract is read. Deputy then says what it suggests, and why.')).toBeVisible();
+  await expect(page.getByText('Once the project starts, Deputy suggests a way from the contract and says why. You choose then.')).toBeVisible();
+  // It can be chosen now all the same, and put off again.
+  await expect(page.getByRole('radio')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Choose it now' }).click();
+  await expect(page.getByRole('radio')).toHaveCount(4);
+  await page.getByRole('button', { name: 'Decide later' }).click();
+  await expect(page.getByRole('radio')).toHaveCount(0);
   await page.getByRole('button', { name: 'Go on to people' }).click();
 
   // Step 3: Layla manages it; Hana, Reem for the client, and Bilal, who has no email.
@@ -198,6 +204,9 @@ test('F1 on a 390-wide phone: a page of its own with its main action at its foot
   await expect(page.getByRole('radio', { name: /^Sprints\b/ })).toHaveAttribute('aria-checked', 'true');
   await next.click();
   await expect(step(page, 'Who is on it?')).toBeVisible();
+  // Without the contract's date it says what that means, with the way back to it.
+  await expect(page.getByText('There is no contract date yet. Until there is, nobody can tell whether the project will finish late.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Set the contract date' })).toBeVisible();
   await expect(page.getByRole('switch', { name: 'Takes part in the sprints' })).toHaveAttribute('aria-checked', 'false');
   await page.getByRole('button', { name: 'Start the project' }).click();
   await expect(step(page, 'Your project is ready')).toBeVisible();

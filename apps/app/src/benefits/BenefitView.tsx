@@ -7,7 +7,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import type { BenefitStateKey, BenefitVerdictKey } from '@almodeer/domain';
-import { benefitAmount, benefitHeadline, benefitName, benefitPageWords, benefitStateWord, benefitWhen, interpolate, isolate, isolateName, notStartedLine, personName, pluralise, slipDay, type SlipReader } from '@almodeer/i18n';
+import { benefitAmount, benefitHead, benefitName, benefitPageWords, benefitStateWord, benefitWhen, interpolate, isolate, isolateName, notStartedLine, personName, pluralise, slipDay, type SlipReader } from '@almodeer/i18n';
 import { Values } from '../drawings/benefit';
 import { Act, Acts, FootLinks, Go, GroupHeading, LeadFoot, LeadLine, PageHead, Panel, Second, Tile, TileActs, TilePage, useLanding, useLook, useTilesInFrame, Words } from '../kit';
 import { BackTo } from '../kit/parts/BackTo';
@@ -17,7 +17,7 @@ import { useSaid } from '../registers/useSaid';
 import { useShut } from '../state/goOn';
 import { lostOf } from '../ui/untilHere';
 import { Came } from './Came';
-import { closed, standingOf } from './compose';
+import { closed, standingOf, verdictsOf } from './compose';
 import type { BenefitActs, BenefitSeen } from './contract';
 import { FormPanel } from './FormPanel';
 import { Measured, Written } from './Measured';
@@ -28,7 +28,7 @@ import { RecordPanel, type Recording } from './RecordPanel';
 import { kindsOffered } from './recording';
 import { BENEFITS_HREF, nothingOf, valuesOf } from './say';
 import { StandsAt } from './StandsAt';
-import { Told } from './Told';
+import { Told } from '../registers/Told';
 import { Verdict, VERDICT } from './Verdict';
 import { WhyPanel } from './WhyPanel';
 
@@ -42,7 +42,7 @@ export interface BenefitViewProps {
 
 export function BenefitView({ seen, acts, opens = null }: BenefitViewProps) {
   const { locale, m } = useLook();
-  const { today, manages, archivedOn, benefit, entry, entryLost, gap, excused, verdictBy } = seen;
+  const { today, manages, archivedOn, benefit, entry, entryLost, gap, excused, verdictBy, history, liveBy } = seen;
   const w = benefitPageWords(locale);
   const at: SlipReader = { locale, today };
   const name = interpolate(w.page.name, { label: benefit.label ?? '' }).trim();
@@ -65,9 +65,9 @@ export function BenefitView({ seen, acts, opens = null }: BenefitViewProps) {
   const under = underOf(at, benefit);
   /** Whether the page has more to say of how it stands than its head does. */
   const stands = !!markedBy || !told || !!under || !!values || others.length > 0;
-  const standing = standingOf(benefit);
+  const standing = standingOf(benefit, liveBy);
   // Where the page asks for what is missing, its head says how the benefit stands without it.
-  const headed = lead && (standing.is === 'undated' || standing.is === 'unset') ? benefitStateWord(locale, benefit.state) : benefitHeadline(at, standing, benefit.measure).lines.join(' ');
+  const headed = lead && (standing.is === 'undated' || standing.is === 'unset') ? benefitStateWord(locale, benefit.state) : benefitHead(at, standing, benefit.measure);
   const excuse = () => setOpen({ is: 'excuse' });
   const fine = (
     <Act small onPress={excuse}>
@@ -95,11 +95,13 @@ export function BenefitView({ seen, acts, opens = null }: BenefitViewProps) {
       {changes && excused?.variant === 'owner' ? <Excused excused={excused} onAsk={() => acts.ask(excused)} /> : null}
     </Owner>
   );
-  const verdictTile = (
+  // Before it is measured there is nothing to judge.
+  const judged = benefit.state !== 'not_started' || !!benefit.verdict || verdictsOf(history).length > 0;
+  const verdictTile = judged ? (
     <Verdict seen={seen} at={at} main={verdictFirst(seen)} onJudge={(next) => setOpen({ is: 'judge', verdict: next })} onUndo={() => undoing.save(() => acts.judge(benefit, 'measuring', null))}>
       {undoing.error ? <NotDone error={undoing.error} /> : null}
     </Verdict>
-  );
+  ) : null;
   return (
     <ClauseSources>
       <TilePage head={<PageHead back={<BackTo {...back} />} title={benefitName(benefit.title)} record stands={headed} line={name} />}>
@@ -149,10 +151,10 @@ export function BenefitView({ seen, acts, opens = null }: BenefitViewProps) {
         <GroupHeading>{w.tiles.details}</GroupHeading>
         {lead ? null : owner}
         {lead ? null : verdictTile}
-        <Came seen={seen} at={at} onCorrect={corrects ? () => setOpen({ is: 'record', of: { correcting: true } }) : undefined} />
-        <Measured seen={seen} at={at} onChange={changes && benefit.measureReady ? () => setOpen({ is: 'measure' }) : undefined} />
+        {history.some(({ type }) => type === 'value') ? <Came seen={seen} at={at} onCorrect={corrects ? () => setOpen({ is: 'record', of: { correcting: true } }) : undefined} /> : null}
+        <Measured seen={seen} at={at} asked={lead?.opens.is === 'measure'} onChange={changes && benefit.measureReady ? () => setOpen({ is: 'measure' }) : undefined} />
         {lead ? verdictTile : null}
-        <Written seen={seen} at={at}>
+        <Written seen={seen} at={at} alone={!stands}>
           {changes && gap?.variant === 'measure' ? (
             <View style={{ gap: 6 }}>
               <Words weight="600">{w.gaps.measure}</Words>

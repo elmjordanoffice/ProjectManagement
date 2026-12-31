@@ -15,6 +15,7 @@ import { sql } from '@almodeer/db';
 import { z } from 'zod';
 import type { ReportAudience } from '../exports/reportFields';
 import { reportDocument } from '../delivery/document';
+import { logoIn } from '../delivery/letterhead';
 import { frozenLogo } from '../delivery/load';
 import { linkedReport, signReportFile } from '../delivery/routes';
 import { todayIn } from '../plan/snapshot';
@@ -84,7 +85,7 @@ export const liveLinkRouter = router({
       // On a clock pinned for development and tests, the approval reads as given on the pinned calendar.
       approvedOn: dayOnCalendar(row.approved_on, todayIn('UTC'), todayIn('UTC', ctx.config.ALMODEER_TODAY)),
       versions: doc.versions.map((v) => ({ language: v.language, title: v.title, period: v.period, blocks: v.blocks })),
-      logo: logo ? { uri: `data:image/${logo.type};base64,${Buffer.from(logo.data).toString('base64')}`, width: logo.width, height: logo.height } : null,
+      logo: logoIn(logo),
     };
   }),
 

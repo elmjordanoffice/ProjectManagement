@@ -3,7 +3,7 @@ import { corners } from '@almodeer/tokens';
 import { Icon } from '../../ui/Icon';
 import { CaretDownIcon } from '../../ui/icons';
 import { Tooltip } from '../../ui/Tooltip';
-import { domProps } from '../../ui/web';
+import { domProps, web } from '../../ui/web';
 import { edge } from '../edge';
 import { Grown } from '../frame/Grown';
 import { useLook } from '../look';
@@ -77,7 +77,7 @@ export function Either<Id extends string>({ label, ways, chosen, onChoose }: Eit
   const { c, touch, focusRing, scale } = useLook();
   const tall = scale >= TALL;
   return (
-    <View role="group" aria-label={label} style={[{ flexDirection: 'row', borderRadius: corners.field, overflow: 'hidden', flexShrink: tall ? 1 : 0 }, edge(c.control)]}>
+    <View role="group" aria-label={label} style={[{ flexDirection: 'row', flexWrap: tall ? 'wrap' : 'nowrap', borderRadius: corners.field, overflow: 'hidden', flexShrink: tall ? 1 : 0 }, edge(c.control)]}>
       {ways.map(({ id, words }, i) => {
         const on = id === chosen;
         return (
@@ -88,6 +88,8 @@ export function Either<Id extends string>({ label, ways, chosen, onChoose }: Eit
             {...pressedIn(on)}
             style={({ hovered, focused }) => [
               { minHeight: touch ? 44 : 36, justifyContent: 'center', paddingHorizontal: 14, flexShrink: tall ? 1 : 0 },
+              // Large words that don't fit beside each other stand under each other, and none is broken inside itself.
+              tall ? [{ flexGrow: 1 }, web({ minWidth: 'min-content' })] : null,
               i ? null : { borderTopStartRadius: corners.field, borderBottomStartRadius: corners.field },
               i === ways.length - 1 ? { borderTopEndRadius: corners.field, borderBottomEndRadius: corners.field } : null,
               on ? { backgroundColor: c.ink } : hovered ? { backgroundColor: c.hover } : null,
