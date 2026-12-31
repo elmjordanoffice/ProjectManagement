@@ -19,7 +19,7 @@ import { HandStyle } from './HandStyle';
 import { drawRow, groundOf, opensAt, paneOf, rangeOf, toldOf, type Drawn, type Zoom } from './layout';
 import { chooses, mark, useFinger, useRowPresses } from './mark';
 import { NEW_ROW } from './newRow';
-import { canPull, fixedBy, type Pull } from './pull';
+import { byItsEnd, canPull, fixedBy, type Pull } from './pull';
 import { SprintLane, type Lane } from './SprintLane';
 import { Surface, type Place, type Still, type SurfaceHandle } from './Surface';
 import { Ties, type Tie } from './Ties';
@@ -83,6 +83,8 @@ export interface TimelineProps {
 }
 
 const HEAD = 48;
+/** What the bar that says what a pull does takes of the foot. */
+const ANSWER = 104;
 
 /** Rows out of sight are drawn this long after those that are seen, so many at a time. */
 const LATER = 400;
@@ -242,11 +244,13 @@ export function Timeline(p: TimelineProps) {
     rtl,
     rowHeight: height,
     pane,
+    foot: ANSWER * k,
+    still,
     rowAt: (id, down) => rows[(at.get(id) ?? 0) + down]?.task.id ?? null,
     takes: (id, touch) => {
       const row = rows[at.get(id) ?? -1];
-      if (!p.canEdit || reading !== 'plan' || !row || (touch && !p.chosen.has(id))) return null;
-      return canPull(row.task) ? 'moves' : fixedBy(row.task) ? 'fixed' : null;
+      if (!p.canEdit || !row || (touch && !p.chosen.has(id))) return null;
+      return canPull(row.task) ? (byItsEnd(row.task, reading) ? 'ends' : 'moves') : fixedBy(row.task) ? 'fixed' : null;
     },
     onPull: p.onPull,
     onDrop: p.onDrop,
@@ -299,7 +303,7 @@ export function Timeline(p: TimelineProps) {
         current={p.current === row.task.id || (p.current === null && i === 0) || (i === 0 && p.current !== null && !at.has(p.current))}
         rings={rings}
         faint={layers.path && !row.task.critical && !row.phase}
-        pulls={p.canEdit && reading === 'plan' && canPull(row.task)}
+        pulls={p.canEdit && canPull(row.task)}
         onOpen={p.onOpen}
         onFold={p.onFold}
         onChoose={p.onChoose}
@@ -399,6 +403,7 @@ export function Timeline(p: TimelineProps) {
         placeKey={zoom}
         place={p.place}
         inSight={naming ? NEW_ROW : null}
+        least={p.canEdit ? ANSWER * k : 0}
       />
       <HandStyle raised={c.raised} still={still} />
       {isWeb && pulling?.told ? <DateBubble key={pulling.told.id} told={pulling.told} faces={faces} bubble={hand.bubble} /> : null}

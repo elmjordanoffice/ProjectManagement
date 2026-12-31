@@ -40,12 +40,13 @@ export function useNudge(of: NudgeOf): { nudge: (id: string, kind: Shifted['kind
         const same = was?.id === id && was.kind === kind;
         if (was && !same) save();
         const { on, onPull, onRest } = now.current;
-        const pull = stepped(on, id, kind, same ? was.days : 0, by);
-        if (!pull) return;
+        const next = stepped(on, id, kind, same ? was.days : 0, by);
+        if (!next) return;
+        const pull: Shifted = { ...next, keys: true };
         end();
         // Brought back to where it was, there is nothing to save.
         if (!changeOf(on, pull)) return onPull(null);
-        onPull({ ...pull, keys: true });
+        onPull(pull);
         going.current = { pull, waits: [setTimeout(() => onRest(pull), SAYS), setTimeout(save, RESTS)] };
       },
       giveUp: () => {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import { View, type ViewStyle } from 'react-native';
 import type { ScheduleWords } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
@@ -17,6 +17,7 @@ import { Icon, type IconComponent } from '../ui/Icon';
 import { ArrowDownIcon, ArrowUpIcon, CalendarDotsIcon, CheckCircleIcon, LinkSimpleIcon, TextIndentIcon, TextOutdentIcon, TrashIcon, UserPlusIcon, XIcon } from '../ui/icons';
 import { domProps } from '../ui/web';
 import { outlineKeys } from './keys';
+import { NewDaysEnd, NewDaysLines, NewDaysOnPhone, type Answer } from './NewDaysBar';
 
 /** Where the project's own milestone lands if everything unfinished starts today, and what the plan would lose by it. */
 export interface Landing {
@@ -72,14 +73,23 @@ function under(landing: Landing | null, move: Move | null, w: ScheduleWords, sho
   return said.filter(Boolean).join(' ');
 }
 
-/** The dates from today, and the one action that makes them the plan's. */
-export function MoveBar({ landing, move, w, whatIf }: { landing: Landing | null; move: Move | null; w: ScheduleWords; whatIf: string | null }) {
+/** The dates from today, and the one action that makes them the plan's. What a bar in the hand does to the plan is said in the same bar, by either reading, and stands still there while the paper moves. */
+export function MoveBar({ landing, move, w, whatIf, answer, place, ...on }: { landing: Landing | null; move: Move | null; w: ScheduleWords; whatIf: string | null; answer: Answer | null; place?: 'said' } & Omit<ComponentProps<typeof NewDaysEnd>, 'answer' | 'w'>) {
   const { layout } = useLook();
   const note = under(landing, move, w, layout === 'tablet');
+  if (answer && layout === 'phone')
+    return (
+      <FootBar {...(place ? { place } : {})}>
+        <NewDaysOnPhone answer={answer} w={w} {...on} />
+      </FootBar>
+    );
   return (
     <FootBar
+      {...(place ? { place } : {})}
       acts={
-        move ? (
+        answer ? (
+          <NewDaysEnd answer={answer} w={w} {...on} />
+        ) : move ? (
           <>
             {move.see ? (
               <Act onPress={move.see} landing="schedule-moves">
@@ -97,8 +107,8 @@ export function MoveBar({ landing, move, w, whatIf }: { landing: Landing | null;
       }
     >
       <View style={{ flex: 1, minWidth: 0 }}>
-        {landing ? <Lands landing={landing} w={w} /> : null}
-        {note ? (
+        {answer ? <NewDaysLines said={answer.said} /> : landing ? <Lands landing={landing} w={w} /> : null}
+        {note && !answer ? (
           <Words as="note" tone="mute">
             {note}
           </Words>

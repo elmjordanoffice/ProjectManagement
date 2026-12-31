@@ -270,7 +270,57 @@ const allDown = async (page: Page): Promise<string | null> => {
   return faint ? `${faint[0]} doesn’t stand as it did` : null;
 };
 
+/** The bar at the foot: where it stands, and what it says of the new days. */
+const footOf = (page: Page) =>
+  page.evaluate(() => {
+    const node = document.querySelector('[data-testid="schedule-foot"]');
+    const bar = [...(node?.querySelectorAll('*') ?? [])].map((x) => x.getBoundingClientRect()).find(({ height }) => height >= 60);
+    if (!node || !bar) return null;
+    return { y: Math.round(bar.top), end: Math.round(bar.bottom), says: (node.textContent ?? '').replace(/[\u2060\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim() };
+  });
+
 const plan = { story: 'moments/moving', width: 1440 };
+/** Pulled day after day, brought back and let go, the bar at the foot keeps its place, and answers what the hand does. */
+const answers = (reading: 'plan' | 'today', width: number): Check => ({
+  ...plan,
+  width,
+  name: `moment: what a bar in the hand does to the plan is said in one bar that keeps its place, ${reading === 'plan' ? 'by the plan' : 'from today'}, ${width} wide`,
+  run: async (page, lang) => {
+    const read = (days: string) => page.getByText(days, { exact: true }).click();
+    if (reading === 'today') await read(pick(lang, 'From today', 'من اليوم'));
+    await page.waitForTimeout(600);
+    const grip = await gripOf(page, lang);
+    await takes(page, grip);
+    if (reading === 'plan' && (await footOf(page))) return 'it answers before the bar has come to another day';
+    await brings(page, grip, 44);
+    await page.waitForTimeout(600);
+    const near = await footOf(page);
+    await brings(page, grip, 132);
+    const far = await footOf(page);
+    await brings(page, grip, 0);
+    const back = await footOf(page);
+    await brings(page, grip, 132);
+    if (!near || !far || !back) return 'it isn’t there';
+    if (near.says === far.says) return `a week on it says the same: “${near.says}”`;
+    if (!back.says.startsWith(pick(lang, 'Nothing else moves', 'لا ينتقل شيء آخر'))) return `brought back it says “${back.says}”`;
+    if ([far, back].some(({ y, end }) => y !== near.y || end !== near.end)) return `it stands from ${[near, far, back].map(({ y, end }) => `${y} to ${end}`).join(', then ')}`;
+    await page.mouse.up();
+    await page.getByText(pick(lang, 'Saved', 'حُفظ'), { exact: true }).first().waitFor();
+    const kept = (await footOf(page))!;
+    if (kept.y !== near.y || kept.end !== near.end) return `let go it stands from ${kept.y} to ${kept.end}, and in the hand from ${near.y} to ${near.end}`;
+    if (!kept.says.startsWith(far.says.slice(0, 40))) return `let go it says “${kept.says}”, and in the hand “${far.says}”`;
+    const foot = page.getByTestId('schedule-foot');
+    await foot.getByRole('button', { name: new RegExp(pick(lang, '^New days for', '^مواعيد جديدة')) }).click();
+    const list = page.getByRole('dialog', { name: pick(lang, 'New days', 'مواعيد جديدة') });
+    await list.waitFor();
+    await page.keyboard.press('Escape');
+    await list.waitFor({ state: 'detached' });
+    await foot.getByRole('button', { name: pick(lang, 'Undo', 'تراجع'), exact: true }).click();
+    await page.waitForTimeout(600);
+    const after = await footOf(page);
+    return after?.says.includes(kept.says.slice(0, 40)) ? 'it still answers once that was undone' : null;
+  },
+});
 const moving: Check[] = [
   {
     ...plan,
@@ -431,8 +481,10 @@ const moving: Check[] = [
       if (now.left.length || now.bubble || now.ties.length) return 'it is lifted off the paper';
       if (row(now, HELD).words !== 1 || row(now, HELD).says === row(before, HELD).says) return 'it doesn’t say its new days at once';
       if (Math.abs(row(now, HELD).x - row(before, HELD).x) > 0.5) return 'it jumps';
-      // It is sent once the presses rest, and the server says what moved with it.
-      await page.getByText(pick(lang, 'moved with it', 'انتقلت معها')).first().waitFor();
+      const says = (await footOf(page))?.says ?? '';
+      if (!/\d/.test(says)) return `the bar at the foot says “${says}”`;
+      // It is sent once the presses rest, and the bar says so once the server has it.
+      await page.getByText(pick(lang, 'Saved', 'حُفظ'), { exact: true }).first().waitFor();
       return allDown(page);
     },
   },
@@ -513,6 +565,9 @@ const moving: Check[] = [
       return nothingHeld(page);
     },
   },
+  answers('plan', 1440),
+  answers('today', 1440),
+  answers('plan', 1024),
 ];
 
 /** Where the contract's mark stands in the project's line, and where the days past it begin and end. */

@@ -25,6 +25,7 @@ import { HeldBar, MoveBar, MovedBar, PhoneAnswer, PickBar, PlanningBar, SaidBar 
 import { EmptySchedule } from './EmptySchedule';
 import { filtersOf, LayersMenu, MoreMenu, ZoomMenu } from './Menus';
 import { MovesPanel } from './MovesPanel';
+import { NewDaysPanel, Stays } from './NewDaysBar';
 import { AssignPanel, KeysPanel, RemovePanel, ShiftPanel } from './Panels';
 import { useSession } from '../state/session';
 import { NameBack, NewName } from './NewName';
@@ -89,10 +90,10 @@ function Desk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: string[]
   }, [atRow, rows, seenRow]);
   // On a phone the answer is read at the top of the list; its action says it again once that has gone.
   const [gone, setGone] = useState(false);
-  const answer = useRef<ComponentRef<typeof View>>(null);
+  const top = useRef<ComponentRef<typeof View>>(null);
   const answering = phone && reading === 'today';
   useEffect(() => {
-    const node = answer.current as unknown as Element | null;
+    const node = top.current as unknown as Element | null;
     if (!isWeb || !answering || !node) return;
     const seen = new IntersectionObserver(([entry]) => setGone(!entry!.isIntersecting));
     seen.observe(node);
@@ -108,8 +109,29 @@ function Desk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: string[]
     page.setReturnTo(page.current);
     page.chooseNone();
   };
+  const { answer, forgetMade, open } = page;
+  // Whatever is said after it takes its place: that it was undone, say.
+  useEffect(() => {
+    if (said) forgetMade();
+  }, [said, forgetMade]);
+  const answers = {
+    answer,
+    w,
+    whatIf,
+    onPeople: () => page.setOpen('newDays'),
+    onUndo: () => {
+      answer?.made?.undo();
+      forgetMade();
+      page.setReturnTo(page.current);
+    },
+    onGone: () => {
+      forgetMade();
+      page.setReturnTo(page.current);
+    },
+  };
+  const picks = chosen.size > 0 && canEdit;
   const bar =
-    chosen.size && canEdit ? (
+    picks ? (
       <PickBar snapshot={snapshot} chosen={chosen} w={w} outline onAssign={() => page.setOpen('assign')} onShift={() => page.setOpen('shift')} onDelete={() => page.setOpen('remove')} onClear={letGo} />
     ) : page.moved ? (
       <MovedBar
@@ -120,10 +142,10 @@ function Desk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: string[]
         }}
         w={w}
       />
+    ) : answer || (!phone && reading === 'today') ? (
+      <MoveBar {...answers} landing={page.landing} move={page.move} />
     ) : reading === 'today' ? (
-      !phone ? (
-        <MoveBar landing={page.landing} move={page.move} w={w} whatIf={whatIf} />
-      ) : page.move?.count ? (
+      page.move?.count ? (
         <HeldBar landing={page.landing} move={page.move} w={w} gone={gone} />
       ) : null
     ) : null;
@@ -167,11 +189,14 @@ function Desk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: string[]
         )
       }
       foot={
-        said || slow || bar ? (
-          <View style={{ gap: 8 }}>
-            {said ? <SaidBar said={said} w={w} onGone={hush} onBack={() => page.setReturnTo(page.current)} /> : slow ? <PlanningBar /> : null}
-            {bar}
-          </View>
+        said || slow || bar || answer ? (
+          <Stays asked={!!answer?.made?.saved} held={open !== null || page.taskOpen} onGone={forgetMade}>
+            <View style={{ gap: 8 }}>
+              {/* One of them at a time. Over the tools of what is chosen, which stay for the next press. */}
+              {answer ? picks || page.moved ? <MoveBar {...answers} place="said" landing={null} move={null} /> : null : said ? <SaidBar said={said} w={w} onGone={hush} onBack={() => page.setReturnTo(page.current)} /> : slow ? <PlanningBar /> : null}
+              {bar}
+            </View>
+          </Stays>
         ) : undefined
       }
     >
@@ -185,7 +210,7 @@ function Desk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: string[]
           <Aside page={page} viewers={viewers} />
           <View ref={area} style={phone ? null : { flex: 1, minHeight: 0 }}>
             {answering ? (
-              <View ref={answer}>
+              <View ref={top}>
                 <PhoneAnswer landing={page.landing} move={page.move} w={w} whatIf={whatIf} />
               </View>
             ) : null}
@@ -405,6 +430,7 @@ function Panels({ page }: { page: SchedulePage }) {
         />
       ) : null}
       {open === 'moves' && page.preview ? <MovesPanel preview={page.preview} snapshot={snapshot} w={w} onOpen={page.openTask} onClose={close} /> : null}
+      {open === 'newDays' && page.answer ? <NewDaysPanel of={page.answer.of} today={snapshot.today} onOpen={page.openTask} onClose={close} /> : null}
       {open === 'keys' ? <KeysPanel canEdit={canEdit} w={w} onClose={close} /> : null}
       {open === 'export' ? <PlanExportSheet open snapshot={snapshot} zoom={zoom === 'fit' ? 'months' : zoom} critical={layers.path} baseline={layers.baseline} onClose={close} /> : null}
       {canEdit ? (
@@ -413,7 +439,7 @@ function Panels({ page }: { page: SchedulePage }) {
           <PlanImportSheet open={open === 'import'} onClose={close} />
           <QuickAddSheet open={open === 'quickAdd' || open === 'quickMilestone'} milestone={open === 'quickMilestone'} snapshot={snapshot} onClose={close} onAdded={page.setReturnTo} />
           {paste ? <PasteSheet snapshot={snapshot} text={paste.text} afterTaskId={paste.afterTaskId} onClose={() => page.setPaste(null)} /> : null}
-          {starting ? <StartPanel key={starting.task.id} row={starting} snapshot={snapshot} w={w} onClose={page.stopStarting} /> : null}
+          {starting ? <StartPanel key={starting.task.id} row={starting} snapshot={snapshot} reading={page.reading} w={w} onStart={(day) => page.startOn(starting.task, day)} onClose={page.stopStarting} /> : null}
         </>
       ) : null}
       {open === 'sprints' && agile ? <AddSprintsSheet weeks={agile.sprintWeeks} lastEndsOn={page.lane?.sprints.map((s) => s.endsOn).sort().at(-1) ?? null} today={snapshot.today} weekStart={snapshot.calendar.workingWeekdays.includes(0) ? 0 : 1} onClose={close} /> : null}
