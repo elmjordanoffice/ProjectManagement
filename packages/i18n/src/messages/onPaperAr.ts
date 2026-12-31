@@ -108,6 +108,7 @@ export const onPaperAr: typeof onPaperEn = {
   facts: {
     status: 'الحالة',
     finish: 'الانتهاء',
+    contractDate: 'موعد العقد',
     cost: 'التكلفة',
     budget: 'الميزانية',
     range: 'من {from} إلى {to}',

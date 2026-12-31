@@ -57,6 +57,8 @@ type LinkedReport = {
   period_to: string | null;
   content: unknown;
   time_zone: string;
+  /** The approval that the link shows. */
+  approval_id: string;
   approved_by_name: string | null;
   approved_on: string;
   replaces_on: string | null;
@@ -80,7 +82,7 @@ export async function linkedReport(db: Db, token: string, language: Locale): Pro
       (
         await tx.execute<LinkedReport>(
           sql`select org_id, org_name, project_name, project_code, party_name, title, report_kind, audience, language::text as language, period_from::text, period_to::text, content,
-                     time_zone, approved_by_name, (approved_at at time zone time_zone)::date::text as approved_on, (replaces_at at time zone time_zone)::date::text as replaces_on, file_key
+                     time_zone, approval_id, approved_by_name, (approved_at at time zone time_zone)::date::text as approved_on, (replaces_at at time zone time_zone)::date::text as replaces_on, file_key
               from app.report_file_by_link(${token}, ${language}::document_language)`,
         )
       ).rows[0],
@@ -231,7 +233,7 @@ export function deliveryRoutes({ env, db, pdf, files, session, orgHeader }: Deps
       row.file_key,
       async () => (await renderReport(reportDocument(content, facts, language, await frozenLogo(files, content.logo, row.org_name)), 'pdf', pdf)).bytes,
       ({ key, sha256 }) =>
-        asNoOne(db, async (tx) => (await tx.execute<{ kept: string | null }>(sql`select app.keep_linked_file(${token}, ${language}::document_language, ${key}, ${sha256}) as kept`)).rows[0]!.kept),
+        asNoOne(db, async (tx) => (await tx.execute<{ kept: string | null }>(sql`select app.keep_linked_file(${token}, ${row.approval_id}::uuid, ${language}::document_language, ${key}, ${sha256}) as kept`)).rows[0]!.kept),
     );
     log('info', 'report.link_file', { language });
     return c.body(new Uint8Array(bytes), 200, {

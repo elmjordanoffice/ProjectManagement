@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { outsidePaper, ReportPapers, samePage, type PaperPart, type PaperPiece, type PaperRow, type PaperWords, type ReportPaper } from '@almodeer/domain';
-import type { Locale } from '@almodeer/i18n';
+import { unlinkedWords, type Locale } from '@almodeer/i18n';
 import type { ContentBlock, ListBlock, ReportContent } from './content';
 import { titleIn } from './frozen';
 import { layoutReport, reportTitle } from './layout';
@@ -166,6 +166,28 @@ describe('the sponsor’s one page', () => {
     );
     const its = (p: ReportPaper) => rows(p, 'milestones').find((r) => r.includes('Integration complete'));
     expect([its(apart.en!), its(apart.ar!)]).toEqual(['30 April | Integration complete | No work leads to it yet.', '30 أبريل | Integration complete | لا عمل يوصل إليه بعد.']);
+  });
+
+  it('never tells a client that no work leads to go-live: a status put in on purpose gives the contract’s date alone (E181)', () => {
+    const unlinked = (audience: ReportContent['audience'], contractDate = true) => {
+      const { figures, blocks } = sponsorSample();
+      const status = blocks.find((b): b is Extract<ContentBlock, { key: 'status' }> => b.key === 'status')!;
+      const { word, since, contractDate: date } = status.figures;
+      const held = { ...status, figures: contractDate ? { word, since, contractDate: date } : { word, since }, forecast: { ...status.forecast, case: 'unlinked', pace: null, remaining: null, against: null } } as ContentBlock;
+      return (['en', 'ar'] as const).map((locale) => paper({ ...clientSample(), audience, figures: { ...clientSample().figures, ...figures }, blocks: [...clientSample().blocks, held], includedOnPurpose: ['status'] } as ReportContent, locale));
+    };
+    const last = (p: ReportPaper) => (part(p, 'status') as Extract<PaperPart, { kind: 'facts' }>).facts.at(-1)!;
+    const said = (p: ReportPaper) => [last(p).label, plain(last(p).value.text), last(p).note && plain(last(p).note!.text)];
+    const client = unlinked('client');
+    expect(client.map(said)).toEqual([
+      ['Contract date', '31 August', 'In the contract: Clause 4.4.'],
+      ['موعد العقد', '31 أغسطس', 'في العقد: البند 4.4.'],
+    ]);
+    client.forEach((p, i) => expect(plain(JSON.stringify(p))).not.toContain(unlinkedWords(i ? 'ar' : 'en').title));
+    // Where the contract gives no day either, nothing is said of a finish.
+    for (const p of unlinked('client', false)) expect((part(p, 'status') as Extract<PaperPart, { kind: 'facts' }>).facts).toHaveLength(1);
+    // Our own side's readers are told.
+    expect(plain(JSON.stringify(unlinked('sponsor')[0]))).toContain('No work leads to go-live yet');
   });
 
   it('ends a line with what somebody wrote in the other language by that sentence’s own stop, on its own side', () => {
