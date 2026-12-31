@@ -359,6 +359,7 @@ async function movedLine(r: Reading): Promise<{ line: SinceLine | null; causes: 
       kind: 'task_moved',
       moved: moved.map(({ task, says, to }) => ({ task: task.name, says, to })),
       cause: cause?.name ?? null,
+      today: r.clock.today,
       // Another day for any of it is something new to read.
       id: lineId(`task_moved:${moved.map(({ task, to }) => `${task.id}:${to}`).join()}`),
       at: iso(moved.reduce((last, { at }) => (at > last ? at : last), first.at)),

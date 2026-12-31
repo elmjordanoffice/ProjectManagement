@@ -44,7 +44,7 @@ export const sinceAr: typeof sinceEn = {
     taskChanged: 'ما تغيّر في «{task}»: {fields}.',
     taskMoved: {
       starts: 'أصبح موعد بدء «{task}» {date}',
-      ends: 'أصبح موعد انتهاء «{task}» {date}',
+      ends: 'أصبح موعد إنجاز «{task}» {date}',
       is: 'أصبح موعد «{task}» {date}',
       because: '، لأن موعد «{cause}» تغيّر',
       several: plural({
@@ -54,8 +54,7 @@ export const sinceAr: typeof sinceEn = {
         many: 'مواعيد جديدة لـ{count} مهمة من مهامك',
         other: 'مواعيد جديدة لـ{count} مهمة من مهامك',
       }),
-      each: { starts: '«{task}» من {date}', ends: '«{task}» حتى {date}', is: '«{task}» في {date}' },
-      more: plural({ one: 'مهمة أخرى', two: 'مهمتان أخريان', few: '{count} مهام أخرى', many: '{count} مهمة أخرى', other: '{count} مهمة أخرى' }),
+      more: plural({ one: 'ومهمة أخرى', two: 'ومهمتان أخريان', few: 'و{count} مهام أخرى', many: 'و{count} مهمة أخرى', other: 'و{count} مهمة أخرى' }),
     },
     fields: { dates: 'التواريخ', duration: 'المدة', constraint: 'قاعدة التاريخ', deadline: 'الموعد النهائي', links: 'الروابط' },
     fieldsJoin: ' و',

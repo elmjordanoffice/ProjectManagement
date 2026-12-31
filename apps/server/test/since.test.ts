@@ -547,7 +547,7 @@ describe('work that moved because other work was given new days (E183)', () => {
     // Whoever does several things reads one line for all of them, the soonest first, and opens their own tasks from it.
     expect(theirs.moved.length).toBeGreaterThan(1);
     expect(theirs.moved).toEqual(tasks.filter((t) => theirs.moved.some((m) => m.task === t.name)).map((t) => ({ task: t.name, says: 'starts', to: t.start })).sort((x, y) => x.to.localeCompare(y.to)));
-    expect(theirs).toMatchObject({ cause: 'User acceptance testing', who: null, opens: { mine: true } });
+    expect(theirs).toMatchObject({ cause: 'User acceptance testing', who: null, today: TODAY, opens: { mine: true } });
     expect(await told('hana')).toMatchObject({ moved: [{ task: 'Keep the phone booking line running', says: 'starts' }], cause: 'User acceptance testing', who: null, opens: { task: expect.any(String) } });
     // Layla moved it. The sponsor, the client, the vendor, an observer and the leaders are told by us, not by the list.
     for (const who of WHO.filter((w) => w !== 'yousef' && w !== 'hana')) expect([who, await told(who)]).toEqual([who, null]);
