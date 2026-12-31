@@ -146,6 +146,20 @@ describe('what an open area is headed by', () => {
     expect(healthDatesTitle(at('ar'), 6)).toBe('ستة مواعيد في العقد تتأخر');
   });
 
+  it('is not that it is in order while a measure has nothing recorded, but what isn’t recorded', () => {
+    const requests = check('changes_unsent', 'no_data');
+    const more = [requests, check('dependencies_late', 'no_data'), check('duties_late', 'no_data')];
+    expect(plain(healthTitle(at('en'), 'governance', null, { silent: [requests] }))).toBe('No change is recorded yet');
+    expect(plain(healthTitle(at('ar'), 'governance', null, { silent: [requests] }))).toBe('لم يُسجَّل أي تغيير بعد');
+    expect(plain(healthTitle(at('en'), 'schedule', null, { silent: more }))).toBe('Three measures have nothing recorded yet');
+    expect(plain(healthTitle(at('ar'), 'schedule', null, { silent: more }))).toBe('ثلاثة مقاييس لم يُسجَّل لها شيء بعد');
+    expect(plain(healthTitle(at('ar'), 'schedule', null, { silent: more.slice(1) }))).toBe('مقياسان لم يُسجَّل لهما شيء بعد');
+    // Nothing more is expected of a project that is closing, and what is wrong is still said first.
+    expect(plain(healthTitle(at('en', { running: false }), 'governance', null, { silent: more }))).toBe('Three measures have nothing recorded');
+    expect(plain(healthTitle(at('en'), 'governance', check('decisions_late', 'late', names('a')), { silent: [requests] }))).toBe('One decision is past its date');
+    expect(healthTitle(at('en', { finish: 'unlinked' }), 'schedule', null, { silent: more })).toBe('No work leads to go-live yet');
+  });
+
   it('asks for the one thing that helps', () => {
     expect(plain(healthAsk('en', check('parties_unreached', 'attention', names('Qamar Health Cluster', 'Bayan Hosting'))))).toBe('Plan a message to Qamar Health Cluster');
     expect(healthAsk('en', check('assumptions_unverified', 'late', names('a', 'b')))).toBe('Check the first one');
@@ -257,12 +271,14 @@ describe('a release', () => {
 
 describe('the page', () => {
   it('counts the areas that need attention, and claims no more than is recorded', () => {
-    const lines = (of: { of: number; troubled: number; judged: number }) => plain(healthHeadline({ locale: 'en', today: '2027-03-10' }, of).lines.join(' '));
-    expect(lines({ of: 7, troubled: 6, judged: 7 })).toBe('6 of 7 areas need attention');
-    expect(lines({ of: 7, troubled: 1, judged: 2 })).toBe('One of 7 areas needs attention');
-    expect(lines({ of: 7, troubled: 0, judged: 7 })).toBe('Every area is on track');
-    expect(lines({ of: 7, troubled: 0, judged: 5 })).toBe('5 of 7 areas are on track');
-    expect(lines({ of: 7, troubled: 0, judged: 1 })).toBe('Too little recorded to judge yet');
+    const lines = (of: Parameters<typeof healthHeadline>[1]) => plain(healthHeadline({ locale: 'en', today: '2027-03-10' }, of).lines.join(' '));
+    expect(lines({ of: 7, troubled: 6, judged: 7, whole: 0 })).toBe('6 of 7 areas need attention');
+    expect(lines({ of: 7, troubled: 1, judged: 2, whole: 1 })).toBe('One of 7 areas needs attention');
+    expect(lines({ of: 7, troubled: 0, judged: 7, whole: 7 })).toBe('Every area is on track');
+    // An area with something recorded for part of its measures isn't known to be on track.
+    expect(lines({ of: 7, troubled: 0, judged: 7, whole: 5 })).toBe('5 of 7 areas are on track');
+    expect(lines({ of: 7, troubled: 0, judged: 7, whole: 2 })).toBe('What is recorded is on track');
+    expect(lines({ of: 7, troubled: 0, judged: 1, whole: 1 })).toBe('Too little recorded to judge yet');
   });
 
   it('says how an area’s measures stand in one line, and what is fine only where nothing is wrong', () => {
