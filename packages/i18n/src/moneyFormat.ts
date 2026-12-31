@@ -93,6 +93,17 @@ export function formatForecastRange(locale: Locale, [low, high]: readonly [bigin
   return `${withCurrency(locale, across(figure(low), figure(high), (f) => f), currency)}${NBSP}million`;
 }
 
+/**
+ * An amount that is held to a forecast in millions, in the forecast's own unit and exact in it: "SAR 3.6 million" beside "SAR 3.598 to
+ * 3.604 million". Null where three decimals don't hold it, and the two are then both written in full.
+ */
+export function formatExactMillions(locale: Locale, minor: bigint, { digits, currency }: { digits: number; currency: string }): string | null {
+  const thousand = 10n ** BigInt(digits) * 1000n;
+  if (minor % thousand !== 0n) return null;
+  const figure = new Intl.NumberFormat(intlTag(locale), { maximumFractionDigits: 3 }).format(Number(minor / thousand) / 1000);
+  return locale === 'ar' ? arabicMillions(figure, currency) : `${withCurrency(locale, figure, currency)}${NBSP}million`;
+}
+
 const figureOf = (locale: Locale, minor: bigint, column: readonly bigint[], digits: number): string => {
   const unit = 10n ** BigInt(digits);
   return column.every((one) => one % unit === 0n) ? formatAmountMinor(locale, minor / unit, 0) : formatAmountMinor(locale, minor, digits);

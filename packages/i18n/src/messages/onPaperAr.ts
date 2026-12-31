@@ -82,7 +82,7 @@ export const onPaperAr: typeof onPaperEn = {
   },
   ratings: { low: 'منخفض', medium: 'متوسط', high: 'مرتفع' },
   rating: { said: 'الاحتمال {likelihood}، والأثر {impact}.', column: '{likelihood}، {impact}' },
-  asks: { decide: 'قرارك', approve: 'موافقتك', escalate: 'مُصعَّد إليك' },
+  asks: { decide: 'قرارك', approve: 'موافقتك', escalate: 'تولّي الأمر' },
   more: {
     later: { one: 'التزام واحد آخر بعد {date}.', two: 'التزامان آخران بعد {date}.', few: '{count} التزامات أخرى بعد {date}.', many: '{count} التزامًا آخر بعد {date}.', other: '{count} التزام آخر بعد {date}.' },
     undated: { one: 'التزام واحد آخر بلا موعد بعد.', two: 'التزامان آخران بلا موعد بعد.', few: '{count} التزامات أخرى بلا موعد بعد.', many: '{count} التزامًا آخر بلا موعد بعد.', other: '{count} التزام آخر بلا موعد بعد.' },

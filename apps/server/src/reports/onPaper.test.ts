@@ -111,10 +111,12 @@ describe('the sponsor’s one page', () => {
     const cost = (p: ReportPaper) => (part(p, 'budget') as Extract<PaperPart, { kind: 'facts' }>).facts[1]!;
     expect(plain(cost(en).value.text)).toBe('SAR 3.63 to 3.91 million');
     expect(plain(cost(ar).value.text)).toBe('من 3.63 إلى 3.91 مليون ريال');
-    expect(plain(cost(en).note!.text)).toBe('The budget is SAR 3,600,000. By 28 February SAR 406,500 was spent for work worth SAR 374,400.');
-    // One riyal over the budget is told apart from it as well.
-    const justOver = sponsorSample((s, blocks) => (s.fig('budget.as_budgeted', 'minor', '360000100', { measure: 'budget_summary' }), blocks));
-    expect(plain(cost(paper(justOver)).value.text)).toMatch(/^SAR 3,600,001 to /);
+    expect(plain(cost(en).note!.text)).toBe('The budget is SAR 3.6 million. By 28 February SAR 406,500 was spent for work worth SAR 374,400.');
+    expect(plain(cost(ar).note!.text)).toMatch(/^الميزانية 3\.6 مليون ريال\. /);
+    // One riyal over the budget is told apart from it as well, and the two are said in one unit there too.
+    const justOver = cost(paper(sponsorSample((s, blocks) => (s.fig('budget.as_budgeted', 'minor', '360000100', { measure: 'budget_summary' }), blocks))));
+    expect(plain(justOver.value.text)).toMatch(/^SAR 3,600,001 to /);
+    expect(plain(justOver.note!.text)).toMatch(/^The budget is SAR 3,600,000\. /);
   });
 
   it('is one page in each language with everything on it, and says what the sheet of both leaves out', () => {

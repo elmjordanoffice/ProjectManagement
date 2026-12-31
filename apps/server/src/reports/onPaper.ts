@@ -19,6 +19,7 @@ import {
   eitherOf,
   forecastSentence,
   formatDate,
+  formatExactMillions,
   formatForecastRange,
   formatNumber,
   interpolate,
@@ -388,7 +389,7 @@ class Paper {
     const full = (minor: bigint) => moneyText(this.locale, minor, money);
     const f = block.figures;
     const planned = amount(f.total) ?? 0n;
-    const budget = this.said(interpolate(t.facts.budgetIs, { budget: full(planned) }), f.total);
+    const budgetIs = (budget: string) => this.said(interpolate(t.facts.budgetIs, { budget }), f.total);
     if (block.case === 'no_costs') return { label: t.facts.budget, value: this.said(full(planned), f.total), note: { text: t.facts.none }, from: 'budget' };
     const spent = amount(f.spent) ?? 0n;
     const work = amount(f.workDone) ?? 0n;
@@ -403,10 +404,13 @@ class Paper {
     const one = this.content.reportKind === 'sponsor_summary';
     const rate = !one && work > 0n && spent > 0n ? interpolate(t.facts.rate, { unit: full(unit), cost: full((spent * unit * 2n + work) / (work * 2n)) }) : null;
     const ends = [amount(f.asBudgeted), amount(f.forecast)].filter((a): a is bigint => a !== null).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
-    if (block.case === 'too_early' || ends.length === 0) return { label: t.facts.cost, value: { text: t.facts.unknown }, note: this.notes(t.facts.tooEarly, budget, spentFor, rate), from: 'budget' };
+    if (block.case === 'too_early' || ends.length === 0) return { label: t.facts.cost, value: { text: t.facts.unknown }, note: this.notes(t.facts.tooEarly, budgetIs(full(planned)), spentFor, rate), from: 'budget' };
     const rounding = roundingApart([...ends, planned], block.digits);
     const range = [roundTo(ends[0]!, rounding), roundTo(ends.at(-1)!, rounding)] as const;
-    return { label: t.facts.cost, value: { text: formatForecastRange(this.locale, range, { millions: rounding.millions, ...money }) }, note: this.notes(budget, spentFor, rate), from: 'budget' };
+    // The cost and the budget it is held to are said in one unit, so that a budget passed by a little is seen to be passed.
+    const beside = rounding.millions === null ? null : formatExactMillions(this.locale, planned, money);
+    const value = formatForecastRange(this.locale, range, { millions: beside ? rounding.millions : null, ...money });
+    return { label: t.facts.cost, value: { text: value }, note: this.notes(budgetIs(beside ?? full(planned)), spentFor, rate), from: 'budget' };
   }
 
   // -------------------------------------------------------------------------------------------
