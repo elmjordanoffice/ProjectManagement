@@ -7,8 +7,8 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { Redirect } from 'expo-router';
-import { WHAT_IF_LIMITS, type WhatIfChange, type WhatIfPlan } from '@almodeer/domain';
-import { planHomeWords, whatIfPageWords } from '@almodeer/i18n';
+import { WHAT_IF_LIMITS, type WhatIfChange, type WhatIfPlan, type WhatIfUnlinked } from '@almodeer/domain';
+import { planHomeWords, unlinkedDates, unlinkedWords, whatIfPageWords, type Locale } from '@almodeer/i18n';
 import { Offers } from '../drawings/slip';
 import { useInFrame } from '../kit/frame/FrameTop';
 import { useLook } from '../kit/look';
@@ -17,7 +17,9 @@ import type { LoadingProps, MenuWay } from '../kit/parts/contract';
 import { Words } from '../kit/Words';
 import { Workbench } from '../kit/Workbench';
 import { useManagesProject } from '../money/data';
-import { usePlanLive } from '../plan/data';
+import { usePlan, usePlanLive } from '../plan/data';
+import { GoLiveAct } from '../plan/GoLiveAct';
+import { useGoLiveWaits, type GoLiveWaits } from '../plan/goLiveWaits';
 import { useShut } from '../state/goOn';
 import { ArrowUUpLeftIcon, CopyIcon, DotsThreeIcon, PencilSimpleIcon, PlusIcon, TrashIcon } from '../ui/icons';
 import { web } from '../ui/web';
@@ -77,8 +79,9 @@ export default function WhatIfScreen({ view = 'one' }: { view?: Shown }) {
 function Desk({ dates, plan, view }: { dates: WhatIfDates; plan: WhatIfPlan; view: Shown }) {
   const page = useWhatIf(dates, plan, view);
   const { w, chosen, options, go, begin, change } = page;
-  const { layout } = useLook();
+  const { layout, locale } = useLook();
   const phone = layout === 'phone';
+  const waits = useGoLiveWaits(usePlan().data);
   const [open, setOpen] = useState<Open>(null);
   const close = useShut(open, setOpen);
   // Side by side, the bar moves the one that is ticked: the first shown until another is.
@@ -89,8 +92,12 @@ function Desk({ dates, plan, view }: { dates: WhatIfDates; plan: WhatIfPlan; vie
   const some = options.length > 0;
   // Without a task there is no date to move, and the contract's own would be read as the plan's.
   const nothing = !plan.schedule.tasks.length && !plan.agile;
+  // While no work leads to go-live, no change moves it: that is said in the place of its day. With milestones alone nothing can be changed at all.
+  const asIs = dates.planAsIs?.key.unlinked ?? null;
+  const unlinked = (view === 'one' && page.answer ? page.answer.key.unlinked : asIs) ?? null;
+  const bare = asIs?.work === false && chosen?.state !== 'moved';
   // With nothing in it, the group of tools would stand in the phone's bar as an empty capsule.
-  const tries = !dates.finished && !nothing;
+  const tries = !dates.finished && !nothing && !bare;
   const tryOut = () => setOpen({ kind: 'try', adding: false });
   const listed = layout === 'desktop' && view === 'one' && some;
   const editable = chosen && chosen.state !== 'moved' ? chosen : null;
@@ -99,7 +106,11 @@ function Desk({ dates, plan, view }: { dates: WhatIfDates; plan: WhatIfPlan; vie
   const onDelete = (option: Option) => setOpen({ kind: 'delete', option });
 
   const body =
-    view === 'side' ? (
+    bare && asIs ? (
+      <Said title={unlinkedWords(locale).title} body={contractAsks(locale, plan, asIs)}>
+        <Go href="/plan/schedule?add=task">{unlinkedWords(locale).add}</Go>
+      </Said>
+    ) : view === 'side' ? (
       <SideBySide page={page} picked={picked} onPick={(option) => setTicked(option.key)} />
     ) : dates.finished && !chosen ? (
       <Said title={w.finished.title} body={w.finished.body} />
@@ -130,6 +141,13 @@ function Desk({ dates, plan, view }: { dates: WhatIfDates; plan: WhatIfPlan; vie
     ) : (
       <One page={page} option={chosen} setOpen={setOpen} replace={replace} />
     );
+
+  const answered = (
+    <>
+      {unlinked && !bare ? <Unlinked words={contractAsks(locale, plan, unlinked)} waits={waits} /> : null}
+      {body}
+    </>
+  );
 
   return (
     <Workbench
@@ -176,7 +194,7 @@ function Desk({ dates, plan, view }: { dates: WhatIfDates; plan: WhatIfPlan; vie
           <View style={[{ width: LIST, paddingStart: 14, marginStart: -14 }, web({ position: 'sticky', top: 12, maxHeight: 'calc(100vh - 90px)', overflowY: 'auto', boxSizing: 'content-box' })]}>
             <KeptList page={page} />
           </View>
-          <View style={{ flex: 1, minWidth: 0 }}>{body}</View>
+          <View style={{ flex: 1, minWidth: 0 }}>{answered}</View>
         </View>
       ) : (
         <View style={{ paddingTop: 4 }}>
@@ -185,7 +203,7 @@ function Desk({ dates, plan, view }: { dates: WhatIfDates; plan: WhatIfPlan; vie
               <KeptMenu page={page} />
             </View>
           ) : null}
-          {body}
+          {answered}
         </View>
       )}
       {open?.kind === 'try' ? (
@@ -208,6 +226,22 @@ function Desk({ dates, plan, view }: { dates: WhatIfDates; plan: WhatIfPlan; vie
       {open?.kind === 'rename' ? <RenamePanel key={open.option.id} page={page} option={open.option} onClose={close} /> : null}
       {open?.kind === 'delete' ? <DeletePanel key={open.option.id} page={page} option={open.option} onClose={close} /> : null}
     </Workbench>
+  );
+}
+
+/** "The contract asks for 30 September 2027.", or the two days it gives. When the work ends is what each change answers. */
+const contractAsks = (locale: Locale, plan: WhatIfPlan, { taskId, contract, source }: WhatIfUnlinked): string =>
+  unlinkedDates(locale, { contract: { date: contract, source, other: plan.schedule.tasks.find(({ id }) => id === taskId)?.altDeadline } });
+
+/** While no work leads to go-live: why nothing here gives it a day, once, over all that is tried. */
+function Unlinked({ words, waits }: { words: string; /** Null where only the change leaves go-live with no work before it. */ waits: GoLiveWaits | null }) {
+  const { locale } = useLook();
+  return (
+    <View style={{ gap: 4, maxWidth: 600, paddingTop: 8, marginBottom: 18 }}>
+      <Words weight="600">{unlinkedWords(locale).title}</Words>
+      <Words tone="mute">{words}</Words>
+      {waits ? <GoLiveAct waits={waits} /> : null}
+    </View>
   );
 }
 

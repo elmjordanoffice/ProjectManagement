@@ -1,5 +1,5 @@
 import { calendarDaysBetween, type CallOwed } from '@almodeer/domain';
-import { callDayWords, clauseLabel, dayWords, deliveryWords, type Locale } from '@almodeer/i18n';
+import { callDayWords, clauseLabel, dayWords, deliveryWords, partsWords, type Locale } from '@almodeer/i18n';
 
 /** A list this long stands whole. A longer one keeps this many less one, and the rest are a press away. */
 const WHOLE = 5;
@@ -17,8 +17,8 @@ export function shortOf(owed: readonly CallOwed[]): CallOwed[] {
   return owed.filter((o) => kept.has(o));
 }
 
-/** The day a thing owed stands on, or the two the contract holds: what was delivered stands on the day it was. */
-export const dayOf = (o: CallOwed): { on: string; or: string | null } => (o.delivered ? { on: o.delivered.on, or: null } : { on: o.on, or: o.other?.on ?? null });
+/** The day a thing owed stands on, or the two the contract holds, or none: among ourselves, what was delivered stands on the day it was. */
+export const dayOf = (o: CallOwed): { on: string | null; or: string | null } => (o.delivered ? { on: o.delivered.on, or: null } : { on: o.on, or: o.other?.on ?? null });
 
 /**
  * What is said under one thing owed: where its date comes from, and nothing about how late it is, since whoever owes it may
@@ -27,7 +27,10 @@ export const dayOf = (o: CallOwed): { on: string; or: string | null } => (o.deli
 export function owedNote(locale: Locale, today: string, o: CallOwed): { words: string; source: string | null } {
   const say = callDayWords(locale, today);
   if (o.delivered) return { words: deliveryWords(locale, today, { ...o.delivered, daysAfter: 0 }).line, source: null };
-  if (o.from.kind === 'schedule') return { words: say.schedule, source: null };
+  if (o.asked) return { words: say.deliveredOf(o.asked), source: null };
+  // The column of days says already that it has none.
+  if (o.on === null) return { words: '', source: null };
+  if (o.from.kind === 'schedule' || o.from.kind === 'agreed') return { words: say[o.from.kind], source: null };
   if (o.from.kind === 'contract') return o.other ? { words: say.both, source: null } : { words: say.contract, source: o.from.source && clauseLabel(locale, o.from.source) };
   const { needed, source } = dayWords(locale, today);
   // Past its day it says the day, not how long it has been waited for.
@@ -40,12 +43,12 @@ export function owedNote(locale: Locale, today: string, o: CallOwed): { words: s
  * date would be wrong by then, and the date stands beside it.
  */
 export function sheetNote(locale: Locale, today: string, o: CallOwed): { words: string; source: string | null } {
-  if (o.delivered || o.from.kind !== 'register') return owedNote(locale, today, o);
+  if (o.on === null || o.from.kind !== 'register') return owedNote(locale, today, o);
   return { words: owedNote(locale, today, o).source ?? callDayWords(locale, today).neededOn(o.on), source: null };
 }
 
 /** One thing owed as a line on paper. */
-export function owedOnPaper(locale: Locale, today: string, { o, on, or, words, source, who }: { o: Pick<CallOwed, 'name'>; on: string; or: string | null; words: string; source: string | null; who?: string | null }): { day: string; name: string; note: string } {
+export function owedOnPaper(locale: Locale, today: string, { o, on, or, words, source, who }: { o: Pick<CallOwed, 'name'>; on: string | null; or: string | null; words: string; source: string | null; who?: string | null }): { day: string; name: string; note: string } {
   const note = source ? `${words} (${source})` : words;
-  return { day: callDayWords(locale, today).dayOf(on, or), name: o.name, note: who ? `${who}. ${note}` : note };
+  return { day: on === null ? partsWords(locale).noDate : callDayWords(locale, today).dayOf(on, or), name: o.name, note: [who, note].filter(Boolean).join('. ') };
 }

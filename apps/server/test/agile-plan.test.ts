@@ -412,7 +412,7 @@ describe('"Add sprints until {date}" on a project in Sprints (section 7.1)', () 
       language: 'en',
     });
     const planning = await t.api('layla').sprints.planning.query({ projectId: made.projectId });
-    expect(planning.addSprints).toEqual({ weeks: 2, lastEndsOn: null, weekStart: 0 });
+    expect(planning.addSprints).toEqual({ weeks: 2, next: { number: 1, startsOn: '2027-03-14' } });
     // The sheet says what the button would add before it is pressed, and nothing is written meanwhile.
     expect((await t.api('layla').sprints.addPreview.query({ projectId: made.projectId, until: '2027-04-30' })).sprints).toEqual([
       { number: 1, startsOn: '2027-03-14', endsOn: '2027-03-25' },
@@ -422,7 +422,8 @@ describe('"Add sprints until {date}" on a project in Sprints (section 7.1)', () 
     ]);
     expect((await t.api('layla').sprints.addPreview.query({ projectId: made.projectId, until: '2027-03-10' })).sprints).toEqual([]);
     await expect(t.api('omar').sprints.addPreview.query({ projectId: made.projectId, until: '2027-04-30' })).rejects.toSatisfy(refused);
-    expect((await t.api('layla').sprints.planning.query({ projectId: made.projectId })).addSprints?.lastEndsOn).toBeNull();
+    // While no day is chosen it says which sprint comes next, and when it starts.
+    expect(await t.api('layla').sprints.addPreview.query({ projectId: made.projectId, until: null })).toEqual({ next: { number: 1, startsOn: '2027-03-14' }, sprints: [] });
     const first = await t.api('layla').sprints.addUntil.mutate({ projectId: made.projectId, until: '2027-04-30' });
     expect(first.added).toBe(4);
     const p = await plan('layla', made.projectId);
@@ -435,7 +436,11 @@ describe('"Add sprints until {date}" on a project in Sprints (section 7.1)', () 
     // A second call goes on from the week after the last.
     expect((await t.api('layla').sprints.addPreview.query({ projectId: made.projectId, until: '2027-05-09' })).sprints).toEqual([{ number: 5, startsOn: '2027-05-09', endsOn: '2027-05-20' }]);
     expect((await t.api('layla').sprints.addUntil.mutate({ projectId: made.projectId, until: '2027-05-09' })).added).toBe(1);
-    expect((await t.api('layla').sprints.planning.query({ projectId: made.projectId })).addSprints?.lastEndsOn).toBe('2027-05-20');
+    expect((await t.api('layla').sprints.planning.query({ projectId: made.projectId })).addSprints?.next).toEqual({ number: 6, startsOn: '2027-05-23' });
+    // Once the last one laid out has ended, the next starts with the first week that begins on or after today.
+    t.day('2027-06-02');
+    expect((await t.api('layla').sprints.planning.query({ projectId: made.projectId })).addSprints?.next).toEqual({ number: 6, startsOn: '2027-06-06' });
+    t.day('2027-03-10');
     // A Mixed project lays its sprints by its phases, not by a date.
     await expect(t.api('layla').sprints.addUntil.mutate({ projectId: t.wg.project, until: '2027-12-31' })).rejects.toSatisfy((e) => code(e) === 'BAD_REQUEST');
     expect((await t.api('yousef').sprints.planning.query({ projectId: t.wg.project })).addSprints).toBeNull();

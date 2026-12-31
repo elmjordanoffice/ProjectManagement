@@ -136,6 +136,8 @@ describe('what an open area is headed by', () => {
     expect(healthTitle(at('en'), 'governance', null)).toBe('Decisions and changes are in order');
     // A finished project's dates may have been late: nothing asks for anything any more, and that is all it says.
     expect(healthTitle(at('en'), 'schedule', null)).toBe('No date needs attention');
+    expect(healthTitle({ ...at('en'), finish: 'unlinked' }, 'schedule', null)).toBe('No work leads to go-live yet');
+    expect(healthTitle({ ...at('ar'), finish: 'unlinked' }, 'schedule', null)).toBe('لا عمل يوصل إلى التشغيل بعد');
     expect(healthDatesTitle(at('en'), 6)).toBe('Six contract dates land late');
     expect(healthDatesTitle(at('ar'), 6)).toBe('ستة مواعيد في العقد تتأخر');
   });
@@ -208,15 +210,20 @@ describe('a release', () => {
   const stands = (of: Partial<ReleaseForWords>, due = '2027-04-29') => said(releaseStands(at('en'), { ...release, ...of }, due));
 
   it('stands against the day it is due, or says why it has no likely day', () => {
-    expect(stands({})).toBe('22 April, in time');
-    expect(stands({}, '2027-04-15')).toBe('22 April, 7 days late');
+    expect(stands({})).toBe('Likely 22 April, 7 days before it is due');
+    expect(stands({}, '2027-04-22')).toBe('Likely 22 April, the day it is due');
+    expect(stands({}, '2027-04-15')).toBe('Likely 22 April, 7 days late');
     expect(stands({ case: 'too_early', likely: null })).toBe('Too early for a likely date');
     expect(stands({ case: 'nothing_done', likely: null })).toBe('Nothing was finished lately, so it has no likely date');
     expect(stands({ case: 'delivered', likely: null, deliveredOn: '2027-04-20' })).toBe('Delivered on 20 April');
   });
 
-  it('says how much of it is done, and the day it was planned for where that is another', () => {
-    expect(releaseSoFar(at('en'), release, '2027-04-29').map(plain)).toEqual(['60 of 96 points done', 'Planned for 8 April']);
+  it('says how its likely day stands to the plan where that is another day than the one it is due, and how much of it is done', () => {
+    expect(releaseSoFar(at('en'), release, '2027-04-29').map(plain)).toEqual(['14 days after the plan, 8 April', '60 of 96 points done']);
+    expect(releaseSoFar(at('ar'), release, '2027-04-29').map(plain)[0]).toBe('بعد المخطط، 8 أبريل، بـ14 يومًا');
+    expect(releaseSoFar(at('en'), { ...release, likely: '2027-04-07' }, '2027-04-29').map(plain)[0]).toBe('1 day before the plan, 8 April');
+    expect(releaseSoFar(at('en'), { ...release, likely: null }, '2027-04-29').map(plain)[0]).toBe('Planned for 8 April');
+    expect(releaseSoFar(at('en'), { ...release, done: 0, scope: 0 }, '2027-04-08').map(plain)).toEqual(['Nothing is in it yet']);
     expect(releaseSoFar(at('en'), release, '2027-04-08').map(plain)).toEqual(['60 of 96 points done']);
   });
 

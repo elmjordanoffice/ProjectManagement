@@ -33,7 +33,15 @@ export interface SlipDue {
 export interface SlipLands {
   plan: string | null;
   pace: string | null;
+  /** No work leads to go-live yet, so neither day is there (packages/domain `goLiveLands`). */
+  unlinked?: boolean;
 }
+
+/** Why there is no day for go-live: no work leads to it yet, or it is too early to say. */
+export const slipNoDay = (locale: Locale, lands: Pick<SlipLands, 'unlinked'> | null): string => slipWords(locale)[lands?.unlinked ? 'unlinked' : 'tooEarly'];
+
+/** What is said of go-live beside a change that leaves it where it is: that it doesn’t move, or that no work leads to it yet. */
+export const slipFixed = (locale: Locale, lands: Pick<SlipLands, 'unlinked'>): string => slipWords(locale)[lands.unlinked ? 'fixedUnlinked' : 'fixed'];
 
 export type SlipBasis = 'due' | 'plan' | 'pace';
 
@@ -134,7 +142,7 @@ export function goLiveDays(at: SlipReader, due: SlipDue, lands: SlipLands | null
   const contract: SlipBit[] = [{ words: slipDue(at, due, true) }, { words: ` ${slipBasis(at.locale, ['due'], true)}` }];
   if (metOn) return [contract, slipLive(at, metOn, true)];
   if (!lands) return [contract];
-  if (!lands.pace) return [contract, [{ words: slipWords(at.locale).tooEarly }]];
+  if (!lands.pace) return [contract, [{ words: slipNoDay(at.locale, lands) }]];
   if (!due.or && lands.pace === due.on) return slipByDay(due.on, { plan: null, pace: lands.pace }).map((day) => slipDated(at, day.on, day.of, { brief: true }));
   return [contract, slipDated(at, lands.pace, ['pace'], { brief: true, late: lands.pace > due.on })];
 }
@@ -157,7 +165,7 @@ export function goLiveSaid(at: SlipReader, due: SlipDue, lands: SlipLands, metOn
   // A date the contract gives twice is said with both, so no landing is joined to one of them.
   const entries = due.or ? [contract, ...slipByDay('', lands).filter((e) => e.on).map((e) => slipText(slipDated(at, e.on, e.of)))] : slipByDay(due.on, lands).map((e) => slipText(slipDated(at, e.on, e.of)));
   const said = interpolate(w.said.goLive, { dates: entries.join(w.then) });
-  return lands.pace ? said : `${said} ${w.tooEarly}.`;
+  return lands.pace ? said : `${said} ${slipNoDay(at.locale, lands)}.`;
 }
 
 /** The result of a change, as the drawing's caption gives it. A narrow drawing gives one of its two dates, because its own words give the other. */
@@ -269,11 +277,12 @@ export function postLaneWords(locale: Locale, lane: PostLane): PostLaneWords {
   if (lane.kind === 'time') {
     const at: SlipReader = { locale, today: lane.today };
     const [whole, used] = [days(lane.start, lane.due.on), days(lane.start, lane.today)];
-    const { plan, pace } = lane.lands;
+    const { plan, pace, unlinked } = lane.lands;
     const counted = pluralise(locale, w.usedDays, Math.max(0, used), { whole: formatNumber(locale, whole) });
     const first = pace ?? plan;
     const time = { ...base, promise: slipDue(at, lane.due) };
-    if (!first) return { ...time, used: counted, usedBrief: counted, large: { words: w.noForecast }, says: [{ words: w.starts }], saysBrief: [{ words: w.starts }] };
+    const none = [{ words: unlinked ? w.unlinked : w.starts }];
+    if (!first) return { ...time, used: counted, usedBrief: counted, large: { words: w.noForecast }, says: none, saysBrief: none };
     const share = interpolate(w.used, { percent: slipShare(locale, whole > 0 ? used / whole : 1) });
     const late = (on: string) => on > lane.due.on;
     const says = (on: string, of: SlipBasis[]): SlipBit[] => [{ words: landedLateness(locale, on, lane.due), strong: true, ...(late(on) ? { late: true } : {}) }, { words: ` ${slipBasis(locale, of)}` }];

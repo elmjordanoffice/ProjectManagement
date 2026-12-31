@@ -5,7 +5,7 @@
  * through the routes the pages read, called as the person, as `composeMatters` is. A meeting brief's
  * sheet is read the same way (`composeSheet`), so both say the same of what is owed.
  */
-import { callOwed, callQuestion, callTopics, contractDatesOf, meetingSheet, type CallAnswer, type CallBrief, type CallOwed, type CallTopics, type RegisterEntryView, type BriefObligation } from '@almodeer/domain';
+import { type AskedDelivery, callOwed, callQuestion, callTopics, contractDatesOf, meetingSheet, type CallAnswer, type CallBrief, type CallOwed, type CallTopics, type RegisterEntryView, type BriefObligation } from '@almodeer/domain';
 import { TRPCError } from '@trpc/server';
 import type { ComposedBrief } from '../commitments/brief';
 import { loadNotHeard } from '../foresight/notHeard';
@@ -35,6 +35,11 @@ async function owedFrom(call: Caller, projectId: string, keys: ReadonlySet<strin
     dependencies: raid.map(waitedFor).filter((d) => d !== null),
   };
 }
+/** The deliveries the client was asked in the app to answer, by task, as their own page gives them. */
+async function askedOf(call: Caller, projectId: string): Promise<ReadonlyMap<string, AskedDelivery>> {
+  const { deliveries } = await call.acceptance.forProject({ projectId });
+  return new Map(deliveries.flatMap((d) => (d.shared && d.status === 'delivered' ? [[d.task.id, { on: d.deliveredOn, answerBy: d.reviewDue }] as const] : [])));
+}
 const keysOf = (commitments: readonly { key: boolean; taskId: string }[]): ReadonlySet<string> => new Set(commitments.filter((c) => c.key).map((c) => c.taskId));
 
 /** What of a meeting's brief may lie on the table. It names whose each piece is only where the meeting is the team's own. */
@@ -42,7 +47,7 @@ export function composeSheet(ctx: DigestContext, { row, input, data }: ComposedB
   return withSharedLoads(ctx, async () => {
     const call = await callerFor(ctx);
     const raid = (await call.registers.entries({ projectId: row.project_id, view: 'raid' })).entries;
-    const sheet = meetingSheet({ ...input, ...(await owedFrom(call, row.project_id, keysOf(data.commitments), raid)) });
+    const sheet = meetingSheet({ ...input, ...(await owedFrom(call, row.project_id, keysOf(data.commitments), raid)), asked: await askedOf(call, row.project_id) });
     const owners = new Map(row.with_kind === 'team' ? data.commitments.map((c) => [c.taskId, c.owners.map((o) => o.personId)]) : []);
     const nameOf = new Map(data.snapshot.people.map((p) => [p.id, p.name]));
     const named = (o: CallOwed) => ({ ...o, owners: (owners.get(o.id) ?? []).flatMap((id) => nameOf.get(id) ?? []) });
@@ -66,7 +71,7 @@ export function composeCall(ctx: DigestContext, projectId: string): Promise<Call
     const lastHeardOn = client ? await asPerson(ctx, async (tx) => (await loadNotHeard(tx, projectId, ctx.userId, ctx.config.ALMODEER_TODAY)).lastWords.get(client.partyId) ?? null) : null;
     const theirs = new Set(client ? [client.partyId] : []);
     const owed = client
-      ? callOwed({ owedTo: theirs, parties: theirs, people: peopleOf(list, client.partyId), commitments: list.commitments, ...(await owedFrom(call, projectId, keysOf(list.commitments), raid)) })
+      ? callOwed({ owedTo: theirs, parties: theirs, people: peopleOf(list, client.partyId), commitments: list.commitments, ...(await owedFrom(call, projectId, keysOf(list.commitments), raid)), asked: await askedOf(call, projectId) })
       : { weOwe: [], theyOwe: [] };
     return { today: list.today, for: client, lastHeardOn, questions: questions.map(callQuestion), answered, ...owed };
   });
@@ -87,7 +92,9 @@ export function composeTopics(ctx: DigestContext, projectId: string): Promise<Ca
     return callTopics({
       clientName: client.partyName,
       clientPeople: peopleOf(list, client.partyId),
+      clientPartyId: client.partyId,
       commitments: list.commitments,
+      asked: await askedOf(call, projectId),
       planned: new Map(result.tasks.map((t) => [t.taskId, { start: t.start, finish: t.finish, workingDays: days.get(t.taskId) ?? 0 }])),
       reviewPeriods: facts.flatMap((f) => {
         if (f.item.kind !== 'obligation' || f.item.fields.kind !== 'approval' || f.item.fields.owedBy === 'supplier') return [];

@@ -261,9 +261,9 @@ function PersonName({ page: { w, go }, page, person, children }: { page: TasksPa
 /** What could give where there is more than days for, and the work that no week counts. */
 function Notes({ page: { w, snapshot, every, today }, person, load }: { page: TasksPage; person: LoadPerson; load?: Load }) {
   const gives = useMemo(() => {
-    const what = load ? whatGives(load, new Map([...every].map(([id, row]) => [id, row.task])), today) : null;
+    const what = load ? whatGives(load, new Map([...every].map(([id, row]) => [id, row.task])), today, snapshot.keyDate?.unlinked === undefined) : null;
     return what && w.gives(what);
-  }, [load, every, today, w]);
+  }, [load, every, today, w, snapshot.keyDate]);
   const out = uncounted(snapshot.tasks, person.personId, today).map((task) => task.name);
   const line = (name: string) => (
     <Words key={name} as="small" record="whole" balance={false}>

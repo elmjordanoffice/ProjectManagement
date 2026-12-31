@@ -15,8 +15,11 @@ import { MinusIcon, PlusIcon } from '../ui/icons';
 import { Said } from './parts';
 import { useTaskPage } from './useTask';
 
+/** What a percent counts, where the page counts the same work another way beside it. */
+type By = 'points' | 'days';
+
 /** The figure with its bar. With no `onChange` it is only read. */
-export function Percent({ value, onChange }: { value: number; onChange?: ((value: number) => void) | undefined }) {
+export function Percent({ value, by = null, onChange }: { value: number; by?: By | null; onChange?: ((value: number) => void) | undefined }) {
   const { c, m } = useLook();
   const { w } = useTaskPage();
   const tell = useTell();
@@ -45,7 +48,7 @@ export function Percent({ value, onChange }: { value: number; onChange?: ((value
       <Words as="name" piece>
         {w.percent(value)}
       </Words>
-      {said(after)}
+      {said(by ? `${after}${s.by[by]}` : after)}
     </Words>
   );
   return (
@@ -142,11 +145,13 @@ function usePercent(task: PlanTask, save: (task: PlanTask, percent: number) => v
 
 /** The task's own percent, for whoever may change it. */
 export function Share({ can }: { can: boolean }) {
-  const { task, progress } = useTaskPage();
+  const { task, snapshot, progress } = useTaskPage();
+  // A phase says how many of its tasks are done over this, so its percent says what it counts: 8 of 10 done are seldom 80% of the work.
+  const by = task.holds ? (task.holds.by === 'points' ? 'points' : null) : task.summary && snapshot.tasks.some((x) => x.parentId === task.id && !x.milestone) ? 'days' : null;
   const [percent, setPercent] = usePercent(task, (from, to) => progress('share', from, { percent: to }));
   return (
     <View>
-      <Percent value={can ? percent : task.percentComplete} onChange={can ? setPercent : undefined} />
+      <Percent value={can ? percent : task.percentComplete} by={by} onChange={can ? setPercent : undefined} />
       <Said at="share" />
     </View>
   );

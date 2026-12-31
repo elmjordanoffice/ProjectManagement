@@ -251,11 +251,12 @@ export function managerMatters(s: ManagerSources): Matter[] {
     const late = chain.roots.map((r) => byId.get(r.taskId)!).filter((c) => c.overdue);
     if (late.length === 0) continue;
     for (const c of late) inChain.add(c.taskId);
-    const tasks = late.map(taskOf).sort((a, b) => a.daysLate - b.daysLate || a.name.localeCompare(b.name));
+    // The latest first, since how late each is stands beside it.
+    const tasks = late.map(taskOf).sort((a, b) => b.daysLate - a.daysLate || a.name.localeCompare(b.name));
     if (!tasks.some((t) => t.needsDay)) continue;
     out.push({
       // Named for the work that has been late longest, which is on no other path.
-      kind: 'chain', key: `chain:${tasks.at(-1)!.taskId}`, state: 'late', on: earliest(tasks.map((t) => t.due)), parts: tasks.map((t) => part(`chain:${t.taskId}`)),
+      kind: 'chain', key: `chain:${tasks.findLast((t) => t.daysLate === tasks[0]!.daysLate)!.taskId}`, state: 'late', on: earliest(tasks.map((t) => t.due)), parts: tasks.map((t) => part(`chain:${t.taskId}`)),
       tasks, holds: chain.downstream, next: chain.steps.map((id) => ({ taskId: id, name: byId.get(id)!.name })),
     });
   }

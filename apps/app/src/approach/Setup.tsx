@@ -107,7 +107,7 @@ export function SetupOf({ data, setup }: { data: ApproachView; setup: Setup }) {
         {under('productOwnerId')}
       </View>
       <View>
-        <PickField label={w.teamLead} help={a.teamLeadLine} groups={people(teamLead)} chosen={was.teamLeadId ?? ''} onChoose={(id) => set('teamLeadId', w.teamLead, id || null)} />
+        <PickField label={w.teamLead} help={sprints ? a.teamLeadLine : a.teamLeadLineFlow} groups={people(teamLead)} chosen={was.teamLeadId ?? ''} onChoose={(id) => set('teamLeadId', w.teamLead, id || null)} />
         {under('teamLeadId')}
       </View>
     </View>
@@ -118,7 +118,7 @@ export function SetupOf({ data, setup }: { data: ApproachView; setup: Setup }) {
 const MOST = 12;
 const LONGEST = 200;
 
-/** When work counts as done, a condition a line. The managers and the team lead change it as they leave a line; the others read it. */
+/** What done means, a condition a line. The managers and the team lead change it as they leave a line; the others read it. */
 export function DefinitionOfDone({ data, setup }: { data: ApproachView; setup: Setup }) {
   const { locale, m } = useLook();
   const { way: w } = settingsPageWords(locale);

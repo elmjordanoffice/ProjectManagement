@@ -36,6 +36,8 @@ export function useAsk({ matter, acts, visit, say, today, me }: { matter: LateMa
   return {
     yours,
     isAsked,
+    /** What is known of a piece beside whoever has it: the day they gave, that they were asked, or why the button leaves them out. */
+    noteOf: (t: MatterTask) => say.known(t) ?? (here.length && away.includes(t) ? say.aside : undefined),
     /** What was said of asking, with the way back where it was done on this visit. */
     said,
     /** How many pieces of work that is. */

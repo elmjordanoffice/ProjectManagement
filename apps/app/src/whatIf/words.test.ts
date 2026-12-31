@@ -115,7 +115,7 @@ describe('payments that do not move (section 6.4)', () => {
     expect(say('en', { payments: 'terms', instalments: [], penalties: 'none' })).toEqual(['No payment term is confirmed, so there is no payment to compare.']);
     expect(say('en', { payments: null, instalments: ['Contract signature'], penalties: null })).toEqual([
       'No payment that could be compared moves.',
-      '1 instalment could not be compared, because the plan has no milestone for it or the contract gives no share of the fee: Contract signature.',
+      '1 instalment could not be compared, because the plan has no milestone for it, no work leads to its milestone, or the contract gives no share of the fee: Contract signature.',
     ]);
     // An applied scenario kept before this was recorded does not know what was compared.
     expect(say('en', undefined)).toEqual(['No payment that could be compared moves.']);

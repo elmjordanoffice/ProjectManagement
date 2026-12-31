@@ -1,6 +1,6 @@
 import { Children, createContext, createElement, Fragment, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref, type RefObject } from 'react';
 import { Platform, Text, type TextLayoutEvent, type TextProps } from 'react-native';
-import { addressParts, isolate, keepTogether, scriptRuns, textDirection, type Locale } from '@almodeer/i18n';
+import { addressParts, isolate, keepTogether, lineDirection, scriptRuns, type Locale } from '@almodeer/i18n';
 import { recordLines, typeStyles, type Role, type StyleName, type StyleWeight } from '@almodeer/tokens';
 import { domProps, web } from '../ui/web';
 import { cutAsTold, cutOnPage, hear, roomOf, UNTOLD, type Cut } from './cut';
@@ -72,7 +72,7 @@ const KAF = 0.14;
 const inOnePiece = (text: string) => text.replaceAll(' ', '\u00A0').replace(/-(?!\u2060)/g, '-\u2060');
 
 /** The letters a name of a person's own is set in: those of its language, whichever the page is in. */
-export const scriptOf = (name: string, { dir, locale }: Pick<ReturnType<typeof useLook>, 'dir' | 'locale'>): Locale => (textDirection(name, dir) === dir ? locale : locale === 'ar' ? 'en' : 'ar');
+export const scriptOf = (name: string, { dir, locale }: Pick<ReturnType<typeof useLook>, 'dir' | 'locale'>): Locale => (lineDirection(name, dir) === dir ? locale : locale === 'ar' ? 'en' : 'ar');
 
 /**
  * Every word of the new look goes through here. It sets them in their style, keeps a number with its unit and a date

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { slipAr } from './messages/slipAr';
 import { slipEn } from './messages/slipEn';
-import { goLiveDays, goLiveSaid, landedLateness, postLaneSaid, postLaneWords, postSaid, slipBasis, slipByDay, slipChanged, slipDay, slipDone, slipDue, slipLanded, slipLargeSum, slipLateness, slipMore, slipMoved, slipMoves, slipResult, slipRoom, slipRoomSaid, slipSentences, slipShare, slipSum, slipText, slipTold, type PostLane, type SlipReader } from './slipWords';
+import { goLiveDays, goLiveSaid, landedLateness, postLaneSaid, postLaneWords, postSaid, slipBasis, slipByDay, slipChanged, slipDay, slipDone, slipDue, slipFixed, slipLanded, slipLargeSum, slipLateness, slipMore, slipMoved, slipMoves, slipNoDay, slipResult, slipRoom, slipRoomSaid, slipSentences, slipShare, slipSum, slipText, slipTold, type PostLane, type SlipReader } from './slipWords';
 
 /** What a reader sees: hard spaces read as spaces. */
 const seen = (text: string) => text.replaceAll('\u00A0', ' ').replace(/[\u2066\u2068\u2069]/g, '');
@@ -214,6 +214,13 @@ describe('the post, said', () => {
   it('has no forecast on the first day, and says when it starts', () => {
     const first = postLaneWords('en', { ...time, today: '2027-01-11', lands: { plan: null, pace: null } });
     expect([first.large.words, slipText(first.says), first.used].map(seen)).toEqual(['No forecast yet', 'it starts after four weeks of work', '1 day used of 233']);
+  });
+
+  it('gives go-live no day while no work leads to it, and says that in place of its being too early', () => {
+    const none = { plan: null, pace: null, unlinked: true };
+    const [, , says, also] = read('en', { ...time, lands: none });
+    expect([says, also, read('ar', { ...time, lands: none })[2]]).toEqual(['no work leads to go-live yet', '', 'لا عمل يوصل إلى التشغيل بعد']);
+    expect([slipNoDay('en', none), slipNoDay('en', { unlinked: false }), slipFixed('en', none), slipFixed('en', {})]).toEqual([slipEn.unlinked, slipEn.tooEarly, slipEn.fixedUnlinked, slipEn.fixed]);
   });
 
   it('counts riyals as Arabic does, and keeps the percent sign on the figure’s right', () => {

@@ -231,7 +231,7 @@ export interface TriesProps {
 /** `Filter`: views of one list. A kind that holds nothing isn't offered. */
 export interface FilterProps<Id extends string = string> {
   label: string;
-  kinds: readonly { id: Id; words: string; count?: number; /** What it counts is past its date. */ late?: boolean }[];
+  kinds: readonly { id: Id; words: string; count?: number; /** What it counts is past its date. */ late?: boolean; /** What in it calls for a look, in a few words, since it may not be the one that is shown: "1 stuck". */ calls?: string | undefined }[];
   chosen: Id;
   onChoose: (id: Id) => void;
   /** In a workbench's own line of filters, a size down. */
@@ -725,7 +725,7 @@ export interface Copying {
 
 /** `Loading`: after 300 ms, blocks the size of what is coming. */
 export interface LoadingProps {
-  blocks: readonly ({ kind: 'large' | 'title' | 'button' } | { kind: 'rows'; count: number } | /** Paragraphs of a paper, of three lines each. */ { kind: 'words'; count: number } | { kind: 'drawing'; height: number })[];
+  blocks: readonly ({ kind: 'large' | 'title' | 'button' } | { kind: 'rows'; count: number; /** Rows that begin with a figure in a box, not with a face or a sign. */ boxed?: true } | /** Paragraphs of a paper, of three lines each. */ { kind: 'words'; count: number } | { kind: 'drawing'; height: number; /** The width of a second one that stands beside it. */ beside?: number })[];
 }
 /** `NotLoaded`: in the place of that part only. It says why, and offers to try again only where that could help. */
 export interface NotLoadedProps {
@@ -746,6 +746,13 @@ export interface NotSavedProps {
 export interface NothingProps {
   words: string;
   start?: Way;
+}
+/** `Empty`: a page or a view with nothing in it: what is missing, one line on what belongs there, and the one orange button that begins it. */
+export interface EmptyProps {
+  title: string;
+  words: string;
+  /** Left out for whoever only reads. No other button of the page is orange beside it. */
+  start?: Way | undefined;
 }
 /** `NotShared`: the same words whether it doesn't exist or isn't theirs. */
 export interface NotSharedProps {

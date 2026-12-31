@@ -1,6 +1,12 @@
 /** How far an address has come on its way to the project it is about (`InItsProject.tsx`). */
 import { lookedFor, type Look, type Looked, type Reading } from '../lib/looked';
 
+/**
+ * The project a link still asks for. A name that has done its work, `done`, says nothing more while it stands in the address, so
+ * that a project chosen meanwhile stays chosen.
+ */
+export const stillNamed = (name: string | null, done: string | null): string | null => (name === done ? null : name);
+
 type Answer<T> = Pick<Reading, 'dataUpdatedAt' | 'isError' | 'isFetching' | 'isPaused'> & { data: T | undefined };
 
 /**
@@ -35,6 +41,6 @@ export function wayTo({ named, target, open, said, looked }: { /** The project t
   if (said === 'coming' || looked === 'coming') return 'coming';
   if (target === null) return 'page';
   if (looked === 'gone') return named === null ? 'page' : 'notTheirs';
-  // The name leaves the address before the page is drawn.
-  return named === null && open === target ? 'page' : 'opens';
+  // Its project is all that a page waits for: the name leaves the address after that, and nothing hangs on it.
+  return open === target ? 'page' : 'opens';
 }

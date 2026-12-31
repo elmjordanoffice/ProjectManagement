@@ -40,6 +40,8 @@ export function ideasOf(locale: Locale, w: WhatIfPageWords, plan: WhatIfPlan): {
   const datesOf = (changes: readonly WhatIfChange[]) => changeDates(plan, changes, workOutScenario(plan, changes, 'plan', base, { chances: false }));
   const critical = new Set(base.critical);
   const asked = ASKED.flatMap((kind) => {
+    // A go-live that no work leads to has no day that anything could come after.
+    if (kind === 'defer' && base.unlinked) return [];
     const change = closest(newChange(kind, plan), plan, critical);
     const parts = change && partsOf(locale, w, change, plan);
     if (!change || !parts) return [];

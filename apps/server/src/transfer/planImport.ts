@@ -704,7 +704,8 @@ export function importPositions(rows: readonly ImportRow[], lastTopPosition: num
 export interface ImportPreview {
   counts: { tasks: number; summaries: number; milestones: number; links: number; people: number };
   fileDates: { start: string; finish: string } | null;
-  finish: { before: string; after: string };
+  /** Where the plan's own work ends now, and with these rows (`PlanSnapshot.planEnd`); `before` is null while it holds no work, only the contract's milestones. */
+  finish: { before: string | null; after: string };
   keptStarts: number;
   progress: number;
   people: { inTeam: string[]; notInTeam: string[] };
@@ -780,7 +781,7 @@ export function previewImport(plan: ImportPlan, data: PlanData, today: string, a
       people: named.size,
     },
     fileDates: starts.length > 0 && finishes.length > 0 ? { start: starts[0]!, finish: finishes[finishes.length - 1]! } : null,
-    finish: { before: before.projectFinish, after: after.projectFinish },
+    finish: { before: before.tasks.some((t) => !t.summary && !t.milestone) ? before.planEnd.finish : null, after: after.planEnd.finish },
     keptStarts: resolved.keptStarts,
     progress: resolved.rows.filter((r) => !r.summary && r.percent > 0).length,
     people: resolved.people,
