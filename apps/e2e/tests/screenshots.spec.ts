@@ -514,7 +514,7 @@ function registerShots(): Shot[] {
       ready: async (p, ar) => {
         await at(p, ar, risks);
         await main(p).getByRole('button', { name: riskWords(ar).export, exact: true }).click();
-        await expect(p.getByRole('dialog').getByText(wordsOf(ar).m.registerPages.exports.excel)).toBeVisible();
+        await expect(p.getByRole('dialog').getByRole('button', { name: wordsOf(ar).m.registerPages.exports.excel, exact: true })).toBeVisible();
       },
     },
     page('responsibilities', '/plan/team?view=responsibilities', (m) => m.nav.team, (p, ar) => main(p).getByRole('list', { name: teamPageWords(localeOf(ar), DAY).views.duties }).getByRole('listitem')),
