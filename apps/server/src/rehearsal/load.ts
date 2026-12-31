@@ -110,6 +110,7 @@ export async function rehearsalInput(tx: Tx, projectId: string, userId: string, 
   return {
     today,
     schedule,
+    agile: run.read.evidence.agile,
     forecast: run.result.forecast,
     assignees,
     penalties,

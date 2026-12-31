@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import type { MilestoneDates } from '@almodeer/domain';
-import { clauseLabel, formatDate, isolate, type TaskPanelWords } from '@almodeer/i18n';
+import { clauseLabel, formatDate, isolate, unlinkedItsWords, type TaskPanelWords } from '@almodeer/i18n';
 import { Brought } from '../drafts/Brought';
 import { DayRuler } from '../drawings/chain';
 import { Act, Acts, Answers, Choices, DayField, Field, PickField, Second } from '../kit/parts';
@@ -357,12 +357,13 @@ const EDIT: Record<Which, (props: { onDone: () => void; at: string }) => ReactNo
 export function DatesFold({ first = false }: { first?: boolean }) {
   const { w, task, snapshot } = useTaskPage();
   const d = w.dates;
+  const { locale } = useLook();
   const { finish } = useFinish(snapshot.projectId);
   const dates = datesOf(task, snapshot, finish);
-  // When a milestone is expected stands with what that rests on; the plan's own day alone would answer another question.
+  // When a milestone is expected stands with what that rests on; the plan's own day alone would answer another question, and is no answer while no work leads to it.
   const expected = dates.restToPlan ? w.fill(d.ifPlan, { date: w.day(dates.restToPlan) }) : dates.atPace ? w.fill(d.ifPace, { date: w.day(dates.atPace) }) : null;
   const note = task.milestone
-    ? (varianceOf(task, w) ?? expected ?? w.long(dates.doneOn ?? dates.delivered?.on ?? task.finish))
+    ? (varianceOf(task, w) ?? (dates.unlinked ? unlinkedItsWords(locale).title : null) ?? expected ?? w.long(dates.doneOn ?? dates.delivered?.on ?? task.finish))
     : task.summary
       ? `${w.long(task.start)} ${w.fill(w.give.to, { date: w.long(task.finish) })}`
       : w.count(d.days, task.duration);

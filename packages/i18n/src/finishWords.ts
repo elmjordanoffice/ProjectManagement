@@ -70,6 +70,19 @@ export const unlinkedWords = (locale: Locale): { title: string; act: string; add
 /** "Make go-live wait for: Train the staff", the last of the open work linked to it in one press. */
 export const waitForText = (locale: Locale, name: string): string => interpolate(words(locale).unlinked.wait, { name: isolateName(locale, name) });
 
+/** The same words of any other milestone of the contract, whose name stands beside them: "No work leads to it yet", "Choose what it waits for". */
+export const unlinkedItsWords = (locale: Locale): { title: string; act: string } => ({ title: words(locale).unlinked.it, act: words(locale).unlinked.actIt });
+
+/** "Make it wait for: Test the forms", the one task that fits a milestone by its name or its phase. */
+export const itWaitsForText = (locale: Locale, name: string): string => interpolate(words(locale).unlinked.waitIt, { name: isolateName(locale, name) });
+
+/** All the milestones of the contract that no work leads to, on one line: by its name where it is one, else how many there are. */
+export const unlinkedLine = (locale: Locale, names: readonly string[]): string =>
+  names.length === 1 ? interpolate(words(locale).unlinked.named, { name: isolateName(locale, names[0]!) }) : pluralise(locale, words(locale).unlinked.several, names.length);
+
+/** The way on from that line to all of them, and what the plan can't say until some work comes before each. */
+export const unlinkedAllWords = (locale: Locale): { act: string; until: string } => ({ act: words(locale).unlinked.actSeveral, until: words(locale).unlinked.untilSeveral });
+
 /** Under that: "The contract asks for 30 September 2027. The work ends on 30 November 2027 if the rest goes to plan." */
 export function unlinkedDates(locale: Locale, { contract, unlinked }: UnlinkedForWords, length: DateLength = 'long'): string {
   const w = words(locale).unlinked;

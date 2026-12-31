@@ -74,12 +74,12 @@ export function reasonsOf(locale: Locale, status: SponsorHome['status'], say: Pi
 
 const due = (m: SponsorHome['milestones'][number]) => ({ on: m.due!, ...(m.other ? { or: m.other.date } : {}) });
 
-/** Each date of the contract but go-live, soonest first, with where it lands. One that rests on the pace alone says so, since the others rest on the plan. */
-export function otherDates(milestones: SponsorHome['milestones'], paceWords: string): ContractDay[] {
+/** Each date of the contract but go-live, soonest first, with where it lands, or that no work leads to it yet. One that rests on the pace alone says so, since the others rest on the plan. */
+export function otherDates(milestones: SponsorHome['milestones'], paceWords: string, noWork: string): ContractDay[] {
   return milestones
     .filter((m) => !m.key && m.due)
     .sort((a, b) => a.due!.localeCompare(b.due!) || a.name.localeCompare(b.name))
-    .map((m) => ({ id: m.id, name: m.name, due: due(m), lands: m.restToPlan ?? m.atPace, met: m.done, metOn: m.doneOn, delivered: m.delivered ?? null, note: !m.done && !m.delivered && !m.restToPlan && m.atPace ? paceWords : null }));
+    .map((m) => ({ id: m.id, name: m.name, due: due(m), lands: m.restToPlan ?? m.atPace, met: m.done, metOn: m.doneOn, delivered: m.delivered ?? null, note: m.unlinked ? noWork : !m.done && !m.delivered && !m.restToPlan && m.atPace ? paceWords : null }));
 }
 
 /** The dates that stand on the page: the next ones that aren't met, and beside them the last that were while there is room. */
@@ -95,6 +95,6 @@ export function everyDate(milestones: SponsorHome['milestones']): { milestones: 
   if (!dated.length) return null;
   return {
     milestones: dated.map((m) => ({ id: m.id, name: m.name, due: { ...due(m), on: (m.due ?? m.doneOn)! }, metOn: m.done ? (m.doneOn ?? m.due) : null, delivered: m.delivered ?? null })),
-    lands: Object.fromEntries(dated.map((m) => [m.id, { plan: m.restToPlan, pace: m.atPace }])),
+    lands: Object.fromEntries(dated.map((m) => [m.id, { plan: m.restToPlan, pace: m.atPace, ...(m.unlinked ? { unlinked: m.unlinked } : {}) }])),
   };
 }

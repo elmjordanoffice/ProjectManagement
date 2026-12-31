@@ -10,6 +10,7 @@ import { useSlow } from '../lib/instant/Provider';
 import { useCanUndo } from '../plan/actions';
 import { CalendarSheet } from '../plan/CalendarSheet';
 import { ContractMilestonesOffer } from '../plan/ContractMilestones';
+import { WaitsLine } from '../plan/WaitsList';
 import { usePlan, usePlanLive, useSeesPlan, type PlanSnapshot } from '../plan/data';
 import { PasteSheet } from '../plan/PasteSheet';
 import { QuickAddSheet } from '../plan/QuickAdd';
@@ -226,11 +227,11 @@ function Desk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: string[]
   );
 }
 
-/** The contract's dates that were missed, or that none was. What would still be missed is a forecast: "From today" says it, with what it rests on. */
+/** The contract's dates that were missed, or that none was. What would still be missed is a forecast: "From today" says it, with what it rests on. While no work leads to one, nothing says that all of them are kept. */
 function keptOf({ w, snapshot }: SchedulePage) {
-  const { datesMissed: missed, datesMetLate: late, noDatePassed, datesExpectedMissed, done, tasks } = snapshot.counts;
+  const { datesMissed: missed, datesMetLate: late, noDatePassed, datesExpectedMissed, datesUnlinked, done, tasks } = snapshot.counts;
   // Nothing more is said of a project whose work is all done.
-  return w.keptDates({ missed, late, none: noDatePassed && datesExpectedMissed === 0 && done < tasks });
+  return w.keptDates({ missed, late, none: noDatePassed && datesExpectedMissed === 0 && !datesUnlinked && done < tasks });
 }
 
 function KeptDates({ parts }: { parts: ReturnType<typeof keptOf> }) {
@@ -286,6 +287,7 @@ function Aside({ page, viewers }: { page: SchedulePage; viewers: string[] }) {
   return (
     <>
       {canEdit ? <ContractMilestonesOffer w={w} /> : null}
+      <WaitsLine plan={snapshot} said={page.goLiveWaits !== null} />
       {out ? (
         <View testID="schedule-not-in-sprint" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14 }}>
           <Words as="note">{w.count(w.sprints.out, out)}</Words>

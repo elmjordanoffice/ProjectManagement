@@ -163,7 +163,7 @@ function TheDay({ home, preview }: { home: Home; /** What the managers' view of 
         </Inert>
         <Stands of={stands} beside={null} first={!decisions && !value} />
         {note}
-        {data && otherDates(data.milestones, '').length ? <DatesTile home={data} /> : null}
+        {data && otherDates(data.milestones, '', '').length ? <DatesTile home={data} /> : null}
         {risks.length ? <RisksTile of={risks} size={half} /> : null}
         {news.length ? <NewsTile of={news} size={half} /> : null}
         {others.length ? (

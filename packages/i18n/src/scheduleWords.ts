@@ -4,7 +4,7 @@
  * them. In Arabic a task is feminine throughout, a date of the contract and a milestone masculine.
  */
 import { chainWords } from './chainWords';
-import { deliveredDayText, deliveredText, type DeliveredForWords } from './finishWords';
+import { deliveredDayText, deliveredText, unlinkedItsWords, type DeliveredForWords } from './finishWords';
 import { formatDate, formatPercent, intlTag, interpolate, isolate, pluralise, type Locale, type Plural } from './format';
 import { scheduleAr } from './messages/scheduleAr';
 import { scheduleEn } from './messages/scheduleEn';
@@ -36,6 +36,8 @@ export function scheduleWords(locale: Locale, today: string) {
     day,
     long,
     dueDays: due,
+    /** Of a milestone of the contract, in the place of a day in the plan. */
+    unlinked: unlinkedItsWords(locale).title,
     /** A month on an axis, or over the days of a list. */
     month: (on: string, whole = false) => (whole ? new Intl.DateTimeFormat(intlTag(locale), { month: 'long', timeZone: 'UTC' }).format(new Date(on)) : formatDate(locale, on, 'month')),
     percent: (share: number) => isolate(formatPercent(locale, share / 100)),

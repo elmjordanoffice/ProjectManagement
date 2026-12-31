@@ -4,8 +4,8 @@ import type { TileSize } from '@almodeer/tokens';
 import type { Matter } from '@almodeer/domain';
 import { useMovingWorkList } from '../../drawings';
 import { Done, ListPanel, Loading, MoveBars, NotLoaded, NotSaved, Second, Third, Tile, TileActs, useLook, Words } from '../../kit';
-import { GoLiveAct } from '../../plan/GoLiveAct';
-import { useGoLiveWaits } from '../../plan/goLiveWaits';
+import { WaitsAct } from '../../plan/WaitsAct';
+import { useGoLiveWaits } from '../../plan/waits';
 import { moveGroups } from '../../plan/moveGroups';
 import { PAGE_HREF } from '../../shell/navOrder';
 import { sprintLabel } from '../../sprints/words';
@@ -46,7 +46,7 @@ export function ReplanTile({ matter, size }: { matter: ReplanMatter; size?: Tile
           {after}
         </Words>
       )}
-      {moves.of.unlinked && waits ? <GoLiveAct waits={waits} /> : null}
+      {moves.of.unlinked && waits ? <WaitsAct waits={waits} /> : null}
       <First closing={moves.of.closeFirst} />
       <View style={{ flexGrow: 1, marginTop: 18 }}>
         <MoveBars today={drawn.today} rows={rows.map((r) => ({ id: r.id, was: r.planned, now: r.moves }))} said={say.movingSaid(rows.length)} />

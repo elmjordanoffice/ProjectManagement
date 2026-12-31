@@ -15,7 +15,7 @@ import { Loading, NotLoaded, PageHead, Tile, TilePage, useLook, useTilesInFrame,
 import { useDatesView } from '../living/data';
 import { guestPlanSentence, ownedPlanSentence, teamPlanSentence } from '../overview/answers';
 import { usePlan, usePlanLive, useSeesPlan, type PlanSnapshot } from '../plan/data';
-import { useGoLiveWaits } from '../plan/goLiveWaits';
+import { useGoLiveWaits } from '../plan/waits';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { useDraftingState, useGaps, usePrepareRegisters, useProposals } from '../registers/data';
 import { DRAFTS_PART } from '../registers/registerHref';
