@@ -20,6 +20,15 @@ describe('the words of Risks', () => {
     expect([0, 1, 2, 3, 12].map((n) => ar.shownOf(n, 40))).toEqual(['لا يظهر أي بند من 40', 'يظهر بند واحد من 40', 'يظهر بندان من 40', 'تظهر 3 بنود من 40', 'يظهر 12 بندًا من 40']);
   });
 
+  it('say when a tied task is due: the contract’s own day where that is a day off, and both while it gives two', () => {
+    const [due, off] = ['2027-05-13', { on: '2027-05-15', by: '2027-05-13', holiday: false }];
+    expect(bare(en.taskDue({ due, off }, null)!)).toBe('Due 15 May (a Saturday, so by 13 May)');
+    expect(bare(ar.taskDue({ due, off }, null)!)).toBe('الموعد 15 مايو (يوم السبت، أي بحلول 13 مايو)');
+    expect(bare(en.taskDue({ due }, null)!)).toBe('Due 13 May');
+    expect(bare(en.taskDue({ due: '2027-06-15', off }, '2027-06-22')!)).toBe('Due 15 or 22 June, not settled');
+    expect(en.taskDue({ due: null }, null)).toBeNull();
+  });
+
   it('say what an entry lacks before its date, and start with a capital whichever comes first', () => {
     const note = (w: typeof en, of: Partial<Parameters<typeof en.entryNote>[0]>) => w.entryNote({ lacks: null, on: null, for: 'check', past: 0, asks: false, ...of });
     expect(note(en, { lacks: 'owner', on: '2027-03-15', for: 'need' }).map(slipText)).toEqual(['Needed by 15 March', 'No owner']);
