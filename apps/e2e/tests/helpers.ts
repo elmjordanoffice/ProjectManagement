@@ -270,6 +270,15 @@ export async function trpc<T>(request: APIRequestContext, procedure: string, inp
 }
 
 /**
+ * Starts a project as the person signed in on this request context, without a contract. One they chose in the app and left waiting goes
+ * first, since a project starts with every file that waits for it or not at all.
+ */
+export async function startProject<T = { projectId: string }>(request: APIRequestContext, about: object): Promise<T> {
+  await trpc(request, 'newProject.forget', { file: null }, 'mutation');
+  return trpc<T>(request, 'newProject.create', about, 'mutation');
+}
+
+/**
  * What this page is told when it asks for one thing: the server's own answer, a failure, or nothing until it is let go. What
  * is asked for in the same request is answered as usual, and comes with it.
  */

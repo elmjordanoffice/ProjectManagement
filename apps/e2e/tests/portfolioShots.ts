@@ -1,5 +1,5 @@
 import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
-import { portfolioPageWords, slipWords } from '@almodeer/i18n';
+import { newProjectPageWords, portfolioPageWords, slipWords } from '@almodeer/i18n';
 import { drawn, tile, trpc, USERS, whole } from './helpers';
 import { ensureBenefits } from './benefits-fixture';
 import { like, loads, localeOf, notLoaded, tableOf, toTop, wordsOf } from './shot-page';
@@ -204,7 +204,8 @@ export function portfolioShots(): PortfolioShot[] {
       before: (page) => rewriteAnswer(page, 'portfolio.list', (data) => ({ ...(data as List), rows: [], total: 0, options: { stages: [], clients: [], approaches: [] } })),
       ready: async (p, ar) => {
         await whole(p, words(ar).title);
-        await expect(main(p).getByText(words(ar).empty.says)).toBeVisible();
+        // Whoever may start a project is asked for its contract there.
+        await expect(main(p).getByRole('button', { name: newProjectPageWords(localeOf(ar)).contract.choose })).toBeVisible();
       },
     },
     {
