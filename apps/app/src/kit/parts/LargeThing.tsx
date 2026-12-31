@@ -70,15 +70,17 @@ export function LargeThing(props: LargeThingProps) {
   return head && props.level !== 2 ? <Title head={head} {...props} /> : <Large {...props} />;
 }
 
-function Title({ head: { name, beside, back, end, heads }, says, record, line, landing }: LargeThingProps & { head: Head }) {
+function Title({ head: { name, beside, back, end, heads }, says, record, line, live, landing }: LargeThingProps & { head: Head }) {
   useLayoutEffect(heads, [heads]);
   const lines = useLines(says);
-  const under = [name ? <Words>{name}</Words> : null, beside, says.basis ? restsOn(says.basis) : null, line].filter(Boolean);
+  // A title that is the name itself doesn't say it twice.
+  const under = [name && name !== says.lines[0] ? <Words>{name}</Words> : null, beside, says.basis ? restsOn(says.basis) : null, line].filter(Boolean);
   return (
     <HeadRow
       title={says.stone ? lines.flatMap((one, i) => (i ? [' ', one] : [one])) : says.lines.join(' ')}
       record={record}
       landing={landing}
+      live={live}
       line={
         under.length
           ? under.map((part, i) => (

@@ -64,6 +64,8 @@ const NARROW = 170;
 
 /** The widest a line of words is read with ease. */
 const LINE = 720;
+/** Words somebody wrote that are more than this take more than about four lines of a title, and have the next size. */
+const MOST = { phone: 90, other: 190 };
 
 /** What a page leaves over its head, beside it, and between it and the first tile. */
 export function useHeadRoom(): { over: number; sides: number; under: number } {
@@ -83,13 +85,14 @@ export function PageHead(props: PageHeadProps) {
 }
 
 /** The head itself, without its room: a page that says one thing fills it with its large thing. */
-export function HeadRow({ on, title, record = false, stands, line, back, onAsk, end, landing }: Omit<PageHeadProps, 'title' | 'line'> & { title: ReactNode; line?: ReactNode; /** The key `useLanding` finds the title by. */ landing?: string }) {
+export function HeadRow({ on, title, record = false, stands, line, back, onAsk, end, landing, live = false }: Omit<PageHeadProps, 'title' | 'line'> & { title: ReactNode; line?: ReactNode; /** The key `useLanding` finds the title by. */ landing?: string; /** What it says changes while it is read, and is told. */ live?: boolean }) {
   const { layout, scale, window } = useLook();
   const { width } = usePage();
   const node = usePlace<TextNode>(landing);
   const phone = layout === 'phone';
   // With larger text a phone has no room for a long word beside the date or the way back: the title has a line of its own.
   const own = phone && scale >= 1.25;
+  const long = record && typeof title === 'string' && title.length > MOST[phone ? 'phone' : 'other'];
   // The field needs its own words and the title's beside it.
   const asks = !!onAsk && !phone && width / scale >= 640;
   return (
@@ -97,8 +100,8 @@ export function HeadRow({ on, title, record = false, stands, line, back, onAsk, 
       {back}
       {on ? <RoundDate on={on} /> : null}
       {/* A long name takes more lines beside the way back, and never a place under it. */}
-      <View style={{ flexShrink: 1, flexGrow: 1, minWidth: 0, ...(own ? { flexBasis: '100%' } : record ? { flexBasis: 0 } : null) }}>
-        <Words ref={node} as="lead" heading={1} landing={!!landing} grows={window.width / scale < NARROW ? 1.25 : undefined} {...(record ? { record: 'whole' as const } : null)}>
+      <View aria-live={live ? 'polite' : undefined} style={{ flexShrink: 1, flexGrow: 1, minWidth: 0, ...(own ? { flexBasis: '100%' } : record ? { flexBasis: 0 } : typeof title === 'string' && title.length > 60 ? { flexBasis: 320 * scale } : null) }}>
+        <Words ref={node} as={long ? 'title' : 'lead'} heading={1} landing={!!landing} grows={window.width / scale < NARROW ? 1.25 : undefined} {...(record ? { record: 'whole' as const } : null)}>
           {title}
         </Words>
         {stands || line ? (
