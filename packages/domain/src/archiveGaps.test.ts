@@ -57,7 +57,10 @@ describe('the archive check', () => {
     const first = runArchiveChecks({ ...complete, ...gapOf.signed_copy_missing });
     const seen = first.find((r) => r.check === 'signed_copy_missing')!.seen;
     const answer = { check: 'signed_copy_missing' as const, seen, reason: 'Qamar is sending the paper copy.', by: 'Hana Aziz', on: '2027-03-10' };
-    expect(archiveCheckLines(first, [answer]).find((l) => l.check === 'signed_copy_missing')!.state).toBe('answered');
+    const answered = archiveCheckLines(first, [answer]);
+    expect(answered.find((l) => l.check === 'signed_copy_missing')!.state).toBe('answered');
+    // A reason holds nothing back, and the copy still isn't kept: it is 9 of 10, never 10 of 10.
+    expect(archiveCheckSummary(answered)).toEqual({ met: 9, total: 10, gaps: 0 });
     const changed = runArchiveChecks({ ...complete, outgoing: [...gapOf.signed_copy_missing.outgoing!, { id: 'cr3', label: 'CR-3', status: 'sent', signed: true, signedCopy: false }] });
     const line = archiveCheckLines(changed, [answer]).find((l) => l.check === 'signed_copy_missing')!;
     expect([line.state, line.answer?.reason]).toEqual(['gap', 'Qamar is sending the paper copy.']);

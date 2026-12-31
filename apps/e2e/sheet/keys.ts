@@ -1244,7 +1244,7 @@ const checks: Check[] = [
     width: 1440,
     run: async (page, lang) => {
       const notes = page.getByRole('note');
-      const [opening, late] = [notes.filter({ hasText: pick(lang, 'Write it again', 'إعادة كتابتها') }), notes.filter({ hasText: pick(lang, 'The pack doesn’t say why it was late', 'لا تذكر الحزمة سبب التأخر') })];
+      const [opening, late] = [notes.filter({ hasText: pick(lang, 'Write it again', 'إعادة كتابتها') }), notes.filter({ hasText: pick(lang, 'The pack doesn’t say why', 'لا تذكر الحزمة سبب') })];
       await late.waitFor();
       const between = async () => {
         const [over, under] = [(await opening.boundingBox())!, (await late.boundingBox())!];
@@ -2826,6 +2826,102 @@ const checks: Check[] = [
       },
     }),
   ),
+  {
+    name: 'archive: one signed copy still to come isn’t counted as kept, and stands over what is in place with the way to add it',
+    story: 'p4-archive/toCome',
+    width: 390,
+    run: async (page, lang) => {
+      const title = asWritten(await page.getByRole('heading', { level: 1 }).innerText()).replace(/\s+/g, ' ');
+      if (title !== pick(lang, 'Ready to archive, one signed copy still to come', 'المشروع جاهز للأرشفة، ولم تصل بعد نسخة موقَّعة واحدة')) return `the page says "${title}"`;
+      if (!(await page.getByText(pick(lang, '9 of 10 checks are in place', 'اكتمل 9 من 10 فحوص')).count())) return 'it isn’t 9 of 10';
+      const rows = page.getByRole('list', { name: pick(lang, 'Left open, with a reason', 'بقي مفتوحًا لسبب'), exact: true }).getByRole('listitem');
+      if ((await rows.count()) !== 1 || !(await rows.getByRole('button', { name: pick(lang, 'Add the signed copy', 'إضافة النسخة الموقَّعة') }).count())) return `${await rows.count()} stand over what is in place`;
+      const kept = await page.getByRole('list', { name: pick(lang, 'In place', 'مكتمل'), exact: true }).getByRole('listitem').count();
+      return kept === 9 ? null : `${kept} are in place`;
+    },
+  },
+  {
+    name: 'file: a scan opens on a phone where its writing begins, in an Arabic page too',
+    story: 'p4-file/scan',
+    width: 390,
+    run: async (page) => {
+      const picture = page.getByRole('main').getByRole('img').first();
+      await picture.waitFor();
+      // Its writing begins at 53 of 720 across, and it is made wider until that writing fills the phone.
+      await page.waitForFunction((el) => el!.getBoundingClientRect().width > 400, await picture.elementHandle(), { timeout: 4000 });
+      const { x, width } = (await picture.boundingBox())!;
+      const begins = x + (53 / 720) * width;
+      return begins > 8 && begins < 60 ? null : `its writing begins at ${Math.round(begins)}`;
+    },
+  },
+  {
+    name: 'lesson: made a risk in the words of whoever makes it, never in the lesson’s own, and the page keeps the keyboard at its answer',
+    story: 'p4-lesson/apart',
+    width: 1440,
+    run: async (page, lang) => {
+      const lesson = 'Hosting approval took seven weeks, not ten working days.';
+      const main = page.getByRole('main');
+      await main.getByRole('button', { name: pick(lang, 'Make it a risk', 'تحويله إلى خطر'), exact: true }).click();
+      const panel = page.getByRole('dialog');
+      const title = panel.getByRole('textbox').first();
+      const starts = await title.inputValue();
+      if (starts !== pick(lang, `It could happen here too: ${lesson}`, `قد يتكرر هنا: ${lesson}`)) return `it starts as "${starts}"`;
+      if (!(await panel.getByRole('textbox').nth(1).inputValue()).startsWith('Send the hosting form')) return 'the lesson’s advice isn’t what is done about it';
+      const add = panel.getByRole('button', { name: pick(lang, 'Add the risk', 'إضافة الخطر'), exact: true });
+      // The button says that it waits, and a press on it makes nothing.
+      await title.fill(lesson.toUpperCase().slice(0, -1));
+      await add.press('Enter');
+      const made = () => page.evaluate(() => document.documentElement.dataset.made ?? '');
+      if (await made()) return `it was made a risk called "${await made()}"`;
+      await title.fill('Hosting approval may take weeks longer than clause 4.1 gives');
+      await add.click();
+      await panel.waitFor({ state: 'detached', timeout: 3000 });
+      if ((await made()) !== 'Hosting approval may take weeks longer than clause 4.1 gives') return `it was made a risk called "${await made()}"`;
+      await page.waitForFunction(() => document.activeElement !== document.body, null, { timeout: 3000 });
+      const says = asWritten(await main.innerText());
+      return says.includes(pick(lang, 'A draft of the risk waits in Risks and issues', 'مسودة الخطر في المخاطر والمشكلات')) ? null : 'the page doesn’t say what became of it';
+    },
+  },
+  {
+    name: 'lesson: pressed in the list of them on All my projects, it is made a risk in a panel that leads back there, and the list is there again at its answer',
+    story: 'p1-all/day',
+    width: 1440,
+    run: async (page, lang) => {
+      const all = pick(lang, 'From earlier projects', 'من مشاريع سابقة');
+      const risk = pick(lang, 'Make it a risk', 'تحويله إلى خطر');
+      const list = page.getByRole('dialog', { name: all, exact: true });
+      const panel = page.getByRole('dialog', { name: risk, exact: true });
+      await page.getByRole('main').getByRole('button', { name: lang === 'ar' ? /^درسان آخران/ : /^Two more/ }).click();
+      await list.getByRole('button', { name: risk, exact: true }).first().click();
+      await panel.getByRole('textbox').first().waitFor({ timeout: 3000 });
+      await panel.getByRole('button', { name: all, exact: true }).click();
+      await list.getByRole('button', { name: risk, exact: true }).first().click();
+      await panel.getByRole('textbox').first().fill('The test data may come later than the design needs it');
+      await panel.getByRole('button', { name: pick(lang, 'Add the risk', 'إضافة الخطر'), exact: true }).click();
+      const told = pick(lang, 'Now a risk', 'أصبح خطرًا مسجّلًا');
+      await list.getByText(told, { exact: true }).waitFor({ timeout: 3000 });
+      await page.waitForFunction((words) => document.activeElement?.textContent === words, told, { timeout: 3000 }).catch(() => null);
+      const on = await focused(page);
+      return on.name === told ? null : `the keyboard is at "${on.name.slice(0, 60)}"`;
+    },
+  },
+  {
+    name: 'lesson: its advice goes into the risk that is here already, after what that says, and one Undo takes both back',
+    story: 'p4-lesson/riskHere',
+    width: 1440,
+    run: async (page, lang) => {
+      const [before, advice] = ['Layla asks the client’s IT office for a date.', 'Send the hosting form'];
+      const panel = page.getByRole('dialog');
+      await panel.getByRole('button', { name: lang === 'ar' ? /^إضافة النصيحة إلى/ : /^Add the advice to/ }).click();
+      await panel.waitFor({ state: 'detached', timeout: 3000 });
+      const response = () => page.evaluate(() => document.documentElement.dataset.response ?? '');
+      if (!(await response()).startsWith(`${before}\n${advice}`)) return `the risk says "${await response()}"`;
+      if (!asWritten(await page.getByRole('main').innerText()).includes(pick(lang, 'Kept for this project', 'محفوظ لهذا المشروع'))) return 'the lesson isn’t kept for this project';
+      await page.getByRole('button', { name: pick(lang, 'Undo', 'تراجع') }).first().click();
+      await page.waitForFunction((was) => document.documentElement.dataset.response === was, before, { timeout: 3000 }).catch(() => null);
+      return (await response()) === before ? null : `after Undo the risk says "${await response()}"`;
+    },
+  },
   {
     name: 'file: who may see it isn’t written over unseen when a colleague changed it while the panel was open, and what stands can be taken',
     story: 'p4-file/readersMeanwhile',

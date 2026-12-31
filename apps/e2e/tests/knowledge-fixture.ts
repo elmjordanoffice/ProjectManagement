@@ -42,5 +42,7 @@ export async function orgLessonIds(request: APIRequestContext): Promise<Map<stri
 }
 
 export const L1 = 'Hosting approval took seven weeks, not ten working days.';
+/** What a manager of the Qamar patient portal calls the risk they make of L1: what may happen there. */
+export const L1_RISK = 'Hosting approval may take weeks longer than the contract gives';
 export const L2 = 'Arabic test scripts came late.';
 export const GUIDE = 'Getting a hosting environment approved at Qamar Health Cluster';

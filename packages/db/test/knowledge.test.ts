@@ -322,14 +322,48 @@ describe('lessons offered (app.lesson_offers, app.answer_lesson_offer, app.lesso
     }
   });
 
-  it('"Make it a risk" makes a draft risk from the lesson’s words, which only the managers read until confirmed', async () => {
+  it('"Make it a risk" makes a draft risk of what may happen here: never the other project’s past, in the lesson’s words or as an early sign', async () => {
     const why = JSON.stringify([{ kind: 'client', client: 'Qamar Health Cluster' }, { kind: 'term', term: 'hosting', record: { kind: 'risk', title: 'Hosting' } }]);
+    const L1_TITLE = 'Hosting approval took seven weeks, not ten working days.';
+    const L2_TITLE = 'Arabic test scripts came late.';
+    const read = async (q: Query, id: string) => (await q('select kind, title, state, origin, created_by, fields, project_id from register_entry where id = $1', [id]))[0];
+    const make = async (q: Query, lesson: string, ...words: (string | null)[]) => {
+      const more = words.map((_, i) => `, $${i + 4}`).join('');
+      return ((await q(`select app.lesson_to_risk($1, $2, 3, $3, '2027-03-10'${more}) as risk`, [DEMO.project, lesson, why, ...words])) as [{ risk: string }])[0].risk;
+    };
+    const empty = { likelihood: null, impact: null, cause: null, effect: null, earlySign: null };
     await app.as(U.layla.id, DEMO.org, async (q) => {
-      const [{ risk }] = (await q("select app.lesson_to_risk($1, $2, 3, $3, '2027-03-10') as risk", [DEMO.project, QLR.l1, why])) as [{ risk: string }];
-      const [row] = await q('select kind, title, state, origin, created_by, fields->>$2 as early, project_id from register_entry where id = $1', [risk, 'earlySign']);
-      expect(row).toEqual({ kind: 'risk', title: 'Hosting approval took seven weeks, not ten working days.', state: 'draft', origin: 'entry', created_by: U.layla.id, early: L1_FIELDS.whatHappened, project_id: DEMO.project });
-      expect(await q('select answer, risk_id from lesson_offer where lesson_id = $1', [QLR.l1])).toEqual([{ answer: 'made_risk', risk_id: risk }]);
-      expect(await count(q, 'select count(*) as n from app.lesson_offers($1) where answer is null', [DEMO.project])).toBe(2);
+      // The lesson's own title is what happened in the other project, however it is typed again.
+      for (const past of [L1_TITLE, ` ${L1_TITLE.toUpperCase().slice(0, -1)} `]) {
+        expect(await refusal(q, "select app.lesson_to_risk($1, $2, 3, $3, '2027-03-10', $4)", [DEMO.project, QLR.l1, why, past])).toBe('22023');
+      }
+      // In the manager's words, with the lesson's advice as what is done about it.
+      const worded = await make(q, QLR.l1, 'Hosting approval may take weeks longer than clause 4.1 gives');
+      expect(await read(q, worded)).toEqual({
+        kind: 'risk', title: 'Hosting approval may take weeks longer than clause 4.1 gives', state: 'draft', origin: 'entry', created_by: U.layla.id, project_id: DEMO.project,
+        fields: { ...empty, response: L1_FIELDS.nextTime },
+      });
+      expect(await q('select answer, risk_id from lesson_offer where lesson_id = $1', [QLR.l1])).toEqual([{ answer: 'made_risk', risk_id: worded }]);
+      // A server of the version before gives no words: the title holds for whatever a lesson says.
+      expect(await read(q, await make(q, QLR.l2))).toMatchObject({ title: `It could happen here too: ${L2_TITLE}`, fields: { ...empty, response: 'Write both together.' } });
+      // A response that was cleared stays empty.
+      expect(await read(q, await make(q, QLR.l3, 'Large training groups may need sessions again', ''))).toMatchObject({ fields: { ...empty, response: null } });
+      expect(await count(q, 'select count(*) as n from app.lesson_offers($1) where answer is null', [DEMO.project])).toBe(0);
+    });
+    // Nobody but its managers makes one, with words or without.
+    for (const u of [U.yousef, U.omar, U.faris, U.salma, OBSERVER]) {
+      await app.as(u.id, DEMO.org, async (q) => {
+        for (const more of ['', ", 'It may take weeks'"]) expect([u.name, await refusal(q, `select app.lesson_to_risk($1, $2, 3, $3, '2027-03-10'${more})`, [DEMO.project, QLR.l1, why])]).toEqual([u.name, '42501']);
+      });
+    }
+  });
+
+  it('a risk made of an Arabic lesson with no words of the manager’s says in Arabic that it may happen here', async () => {
+    const why = JSON.stringify([{ kind: 'client', client: 'Qamar Health Cluster' }]);
+    await auditor.as(U.layla.id, DEMO.org, async (q) => {
+      await q("update register_entry set title = 'تأخرت الموافقة على الاستضافة سبعة أسابيع' where id = $1", [QLR.l1]);
+      const [{ risk }] = (await q("select app.lesson_to_risk($1, $2, 2, $3, '2027-03-10') as risk", [DEMO.project, QLR.l1, why])) as [{ risk: string }];
+      expect(await q('select title from register_entry where id = $1', [risk])).toEqual([{ title: 'قد يتكرر هنا: تأخرت الموافقة على الاستضافة سبعة أسابيع' }]);
     });
   });
 });

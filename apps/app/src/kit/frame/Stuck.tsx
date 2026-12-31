@@ -16,7 +16,8 @@ export const STUCK = 44 + OVER + UNDER;
 
 /**
  * One thing that stays under a phone's bar while the page goes on behind it, and goes up to the window's head when the bar
- * does. It stands straight in whatever scrolls the page.
+ * does. Until the page has brought it there it keeps its own place: moved up with the bar from where it stands, it would
+ * cover what is over it and leave a hole under it. It stands straight in whatever scrolls the page.
  */
 export function Stuck({ children }: { children: ReactNode }) {
   const { columns } = useLook();

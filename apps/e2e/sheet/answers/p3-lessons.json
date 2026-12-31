@@ -231,7 +231,8 @@
     ],
     "answer": null,
     "riskId": null,
-    "touches": []
+    "touches": [],
+    "saved": true
    },
    {
     "lessonId": "01a2a6e6-34d0-776f-bb53-4e9e18ed01a5",
@@ -262,7 +263,8 @@
     ],
     "answer": null,
     "riskId": null,
-    "touches": []
+    "touches": [],
+    "saved": false
    },
    {
     "lessonId": "01a2a6e6-344e-719e-9b1a-ed4582904a8b",
@@ -285,7 +287,8 @@
     ],
     "answer": null,
     "riskId": null,
-    "touches": []
+    "touches": [],
+    "saved": false
    }
   ]
  }

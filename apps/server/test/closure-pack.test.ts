@@ -8,11 +8,12 @@
  * and her acceptance meeting closing's handover.
  */
 import { createHash } from 'node:crypto';
-import { readdir, utimes } from 'node:fs/promises';
+import { readdir, readFile, utimes } from 'node:fs/promises';
 import path from 'node:path';
 import { unzipSync } from 'fflate';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { DEMO } from '@almodeer/db';
 import { readXlsx } from '@almodeer/documents';
 import { ClosurePackContent } from '@almodeer/domain';
 import { env } from '../../../packages/db/scripts/env';
@@ -89,10 +90,10 @@ describe('the document, from records (gate item 3)', () => {
   it('lists Go-live with its due date, clause, done day and acceptance, the two payment requests, nothing open, and the answer-by date', async () => {
     const v = await managerView();
     // Done the day it was delivered (E164); Salma's acceptance is its own, later day, said beside it.
-    expect(lines(v, 'delivered').lines.map((l) => l.text)).toEqual(['Go-live: due 30 September 2026 (Clause 4.3); done on 28 October 2026; accepted in Almodeer on 3 November 2026 · Salma Rahman.']);
+    expect(lines(v, 'delivered').lines.map((l) => l.text)).toEqual(['Go-live: due 30 September 2026 (Clause 4.3); delivered on 28 October 2026, 28 days after its contract date; accepted on 3 November 2026 by Salma Rahman.']);
     expect(lines(v, 'payments').lines.map((l) => l.text.replace(/\u00a0/g, ' '))).toEqual([
-      'Payment request 1 (Signing): SAR 360,000, sent on 15 March 2026; no payment recorded.',
-      'Payment request 2 (Acceptance of the delivery under clause 4.3): SAR 840,000, sent on 10 November 2026; no payment recorded.',
+      'Payment request 1 (Signing): SAR 360,000, sent on 15 March 2026.',
+      'Payment request 2 (Acceptance of the delivery under clause 4.3): SAR 840,000, sent on 10 November 2026.',
     ]);
     expect(lines(v, 'open')).toMatchObject({ lines: [], empty: 'Nothing is still open between Qamar Health Cluster and us.' });
     expect(v.documents[0]!.certificate.answerBy).toBe('Please answer by 24 March 2027.');
@@ -111,6 +112,46 @@ describe('the document, from records (gate item 3)', () => {
     expect(sheet.items.flatMap((i) => (i.copyHeld === null ? [] : [[i.label, i.copyHeld]]))).toEqual([['1', true], ['2', false]]);
     // Hana has no role of their own on this project, so the certificate calls them what they are to it: the project manager.
     expect(sheet.manager).toEqual({ name: 'Hana Aziz', role: null });
+  });
+
+  it('says why Go-live was late in a manager’s words, keeps them when the pack is composed again, and takes them out with none', async () => {
+    const goLive = async () => (await managerView()).sheet.milestones[0]!;
+    const say = async (who: 'hana' | 'yousef', milestoneId: string, why: string) => p.api(who).closurePack.sayWhyLate.mutate({ id: pack, version: (await managerView()).version, reasons: [{ milestoneId, why }] }).catch((e: unknown) => e);
+    const { id } = await goLive();
+    await say('hana', id, '  The hosting approval came on 14 October.  ');
+    expect((await goLive()).lateWhy).toBe('The hosting approval came on 14 October.');
+    await p.api('hana').closurePack.composeAgain.mutate({ id: pack, version: (await managerView()).version });
+    expect((await goLive()).lateWhy).toBe('The hosting approval came on 14 October.');
+    expect(lines(await managerView(), 'delivered').lines[0]!.text).toMatch(/ by Salma Rahman\. The hosting approval came on 14 October\.$/);
+    expect(code(await say('yousef', id, 'Not theirs to say.'))).toBe('NOT_FOUND');
+    expect(message(await say('hana', p.qlr.files.photo, 'No such milestone.'))).toBe('unknownItem');
+    await say('hana', id, '');
+    expect(await goLive()).not.toHaveProperty('lateWhy');
+  });
+
+  it('tells its managers of a payment recorded since the pack was put together, until it is put together again', async () => {
+    const paid = async (on: string | null) => {
+      const root = new pg.Client({ connectionString: env.superuserUrl.replace(/\/[^/]*$/, `/${TEST_DB}`) });
+      await root.connect();
+      try {
+        await root.query("set session_replication_role = 'replica'");
+        await root.query("update outgoing set outcome = $2::text::outgoing_outcome, outcome_on = $3, outcome_by = case when $3::date is not null then created_by end where project_id = $1 and kind = 'payment_request' and sequence = 1", [p.qlr.project, on && 'paid', on]);
+      } finally {
+        await root.end();
+      }
+    };
+    const requests = async () => {
+      const { sheet, paidSince } = await managerView();
+      return sheet.payments!.map((r) => [r.number, r.paidOn, paidSince.includes(r.id)]);
+    };
+    const again = async () => p.api('hana').closurePack.composeAgain.mutate({ id: pack, version: (await managerView()).version });
+    await paid('2026-04-02');
+    expect(await requests()).toEqual([[1, null, true], [2, null, false]]);
+    await again();
+    expect(await requests()).toEqual([[1, '2026-04-02', false], [2, null, false]]);
+    await paid(null);
+    await again();
+    expect(await requests()).toEqual([[1, null, false], [2, null, false]]);
   });
 
   it('names a paper by the number it carries now when it is composed again, though it was picked while it went by another', async () => {
@@ -209,7 +250,7 @@ describe('the letter (gate item 4)', () => {
     const ar = v.documents.find((d) => d.language === 'ar')!.letter;
     // The heading names the document; since the review of Phase 5 (finding 3) it licenses no state, so "This pack hands
     // over the lab results app…", citing it alone, is dropped as the figure is.
-    expect([en.kept, en.dropped, en.handWritten, en.sentences.map((s) => s.text)]).toEqual([1, 2, true, ['Go-live was accepted in Almodeer on 3 November 2026.']]);
+    expect([en.kept, en.dropped, en.handWritten, en.sentences.map((s) => s.text)]).toEqual([1, 2, true, ['Go-live was accepted on 3 November 2026.']]);
     expect([ar.kept, ar.dropped, ar.sentences.every((s) => s.origin === 'deputy')]).toEqual([1, 1, true]);
     expect(v.letterFrom).toBe('deputy');
     const action = (await p.owner.query("select status, kept, dropped from assistant_action where task = 'draft_handover_letter' and subject_id = $1", [pack])).rows;
@@ -223,7 +264,7 @@ describe('the letter (gate item 4)', () => {
       id: pack,
       version: v.version,
       language: 'en',
-      sentences: [{ text: 'Go-live was accepted in Almodeer on 3 November 2026 by Qamar Health Cluster.', from: 0 }],
+      sentences: [{ text: 'Go-live was accepted on 3 November 2026 by Qamar Health Cluster.', from: 0 }],
     });
     expect(en.sentences.map((s) => s.origin)).toEqual(['deputy']);
     const after = (await managerView()).documents.find((d) => d.language === 'en')!.letter.sentences;
@@ -233,12 +274,37 @@ describe('the letter (gate item 4)', () => {
 
 describe('approval, export and the package (gate items 5 and 6)', () => {
   it('refuses approval until the go-live photo is included on purpose, then approves it; the co-manager never approves', async () => {
+    // A draft is shown with the organisation's logo as it is now, and approved with it.
+    expect((await managerView()).logo).toBeNull();
+    const logo = new Uint8Array(await readFile(new URL('../../e2e/fixtures/templates/sarab-logo.png', import.meta.url)));
+    const stored = await new LocalEncryptedStore(p.env.FILE_STORAGE_DIR, p.env.FILE_ENCRYPTION_KEY).put(DEMO.org, logo);
+    await p.owner.query("update organisation set logo_key = $2, logo_sha256 = $3, logo_type = 'image/png' where id = $1", [DEMO.org, stored.key, stored.sha256]);
     const v = await managerView();
+    expect(v.logo).toMatchObject({ width: 600, height: 200 });
     expect(await p.api('hana').closurePack.approve.mutate({ id: pack, version: v.version, includeOnPurpose: false })).toEqual({ ok: false, problem: 'flaggedNotIncluded', item: null });
     const approved = await p.api('hana').closurePack.approve.mutate({ id: pack, version: v.version, includeOnPurpose: true });
     expect(approved.ok).toBe(true);
     const after = await managerView();
     expect([after.state, after.approvedOn, after.approvedBy, after.actions.markSent, after.actions.edit]).toEqual(['approved', '2027-03-10', 'Hana Aziz', true, false]);
+  });
+
+  it('heads its own files with the logo it was approved with, though the organisation has another since', async () => {
+    const stored = (await p.owner.query('select logo_key, logo_sha256, logo_type from organisation where id = $1', [DEMO.org])).rows[0];
+    await p.owner.query('update organisation set logo_key = null, logo_sha256 = null, logo_type = null where id = $1', [DEMO.org]);
+    try {
+      expect((await managerView()).logo).toMatchObject({ width: 600, height: 200 });
+      const link = await p.api('hana').closurePack.exportLink.mutate({ id: pack, format: 'docx', language: 'en' });
+      if (!link.ok) throw new Error('every item holds');
+      const word = unzipSync(new Uint8Array(await (await fetchPath(link.url)).arrayBuffer()));
+      const pictures = Object.entries(word).flatMap(([name, bytes]) => (name.startsWith('word/media/') ? [createHash('sha256').update(bytes).digest('hex')] : []));
+      expect(pictures).toContain(stored.logo_sha256);
+      // What its party reads in it is what the page says.
+      const text = Buffer.from(word['word/document.xml']!).toString('utf8').replace(/<[^>]+>/g, '');
+      expect(text).toContain('28 days after its contract date');
+      expect(text).not.toMatch(/no payment recorded|accepted in Almodeer/);
+    } finally {
+      await p.owner.query('update organisation set logo_key = $2, logo_sha256 = $3, logo_type = $4 where id = $1', [DEMO.org, stored.logo_key, stored.logo_sha256, stored.logo_type]);
+    }
   });
 
   it('composes a pack approved while a paper went by another number again as it is reopened, and keeps what a manager wrote and included', async () => {
@@ -368,6 +434,7 @@ describe('sending and reading (gate item 8)', () => {
     expect([v.me, v.answer]).toEqual([{ name: 'Salma Rahman', role: 'Director of digital health' }, null]);
     expect([v.sheet.items.length, v.sheet.items.some((i) => i.flagged)]).toEqual([9, false]);
     expect([v.items.length, v.canAnswer, v.isParty]).toEqual([9, true, true]);
+    expect(v.logo).toMatchObject({ width: 600, height: 200 });
     // The foot of her sheet says who approved it, as the managers' does, and each file on it has its own copy to take.
     expect([v.approvedBy, v.approvedOn]).toEqual(['Hana Aziz', '2027-03-10']);
     expect(v.items.map((i) => i.record).sort()).toEqual(v.sheet.items.map((i) => i.id).sort());
@@ -397,8 +464,8 @@ describe('the answer (gate item 9, first run)', () => {
     expect([v.state, v.answer]).toEqual(['accepted', answer]);
     // The file that is taken from now on says so on its certificate.
     const content = ClosurePackContent.parse((await p.owner.query('select content from outgoing where id = $1', [pack])).rows[0].content);
-    const certificate = JSON.stringify(packExportDoc(content, 'en', v.answer).sections.at(-1));
-    for (const said of ['Exceptions: The Arabic user guide follows in April.', 'Name: Salma Rahman', 'Role: Director of digital health', 'Accepted: in Almodeer, 15 March 2027', 'Role: Project manager']) expect(certificate).toContain(said);
+    const certificate = JSON.stringify(packExportDoc(content, 'en', { answered: v.answer }).sections.at(-1));
+    for (const said of ['Exceptions: The Arabic user guide follows in April.', 'Name: Salma Rahman', 'Role: Director of digital health', 'Accepted: 15 March 2027', 'Role: Project manager']) expect(certificate).toContain(said);
     expect(certificate).not.toMatch(/Please answer/);
     // The photo's page says how far the pack got.
     expect((await p.api('hana').archive.file.query({ id: p.qlr.files.photo })).packs).toEqual([

@@ -97,7 +97,7 @@ export const closureAr: typeof closureEn = {
     agreement: 'بموجب {agreement}',
     /** يقرؤه النائب في السطر H1 كما سُجِّل في تقييمه، فلا يُغيَّر حتى تسجيل تشغيل حيّ (docs/closure-and-portfolio.md القسم 11.2)؛ ويُعرض `packNumbered`. */
     numbered: 'الملف {k} · {date}',
-    packNumbered: 'الحزمة {k} · {date}',
+    packNumbered: 'حزمة الإغلاق {k} · {date}',
     preparedBy: 'الإعداد: {name}',
     sections: {
       summary: 'الموجز',
@@ -119,6 +119,22 @@ export const closureAr: typeof closureEn = {
       delivered: 'سُلِّم في {date}، ولم يُسجَّل قبول.',
       none: 'لم يُسجَّل قبول.',
     },
+    shown: {
+      delivered: 'سُلِّم في {date}',
+      deliveredNoDate: 'سُلِّم',
+      notDelivered: 'لم يُسلَّم بعد',
+      accepted: 'قُبل في {date}',
+      acceptedBy: 'قُبل في {date} · {name}',
+      request: 'طلب دفعة رقم {n}',
+    },
+    gap: {
+      after: plural({ one: 'بعد {of} بيوم واحد', two: 'بعد {of} بيومين', few: 'بعد {of} بـ{count} أيام', many: 'بعد {of} بـ{count} يومًا', other: 'بعد {of} بـ{count} يوم' }),
+      before: plural({ one: 'قبل {of} بيوم واحد', two: 'قبل {of} بيومين', few: 'قبل {of} بـ{count} أيام', many: 'قبل {of} بـ{count} يومًا', other: 'قبل {of} بـ{count} يوم' }),
+      on: 'في {of}',
+      contract: 'موعد العقد',
+      own: 'موعده',
+    },
+    groups: { use: 'للاستخدام', signed: 'ما اتُّفق عليه ووُقِّع', billed: 'طلبات الدفع', sent: 'التقارير والمراسلات' },
     itemLine: '{name} ({kind})، {lifecycle} في {date}',
     itemVersion: 'النسخة {k} من {n}',
     payment: '{instalment}: {amount}، أُرسلت في {date}',
@@ -137,7 +153,7 @@ export const closureAr: typeof closureEn = {
     signature: 'التوقيع',
     date: 'التاريخ',
     accepted: 'القبول',
-    signedOff: { app: 'في التطبيق، {date}', paper: 'على الورق، {date}' },
+    signedOff: { app: '{date}', paper: 'على الورق، {date}' },
     noExceptions: 'لا يوجد',
     handedFor: 'سُلِّم عن {org}',
   },
@@ -155,17 +171,10 @@ export const closureAr: typeof closureEn = {
     history: 'أُنشئ الرابط في {date} · {name}، وتنتهي صلاحيته في {expires}؛ {opens}، آخرها في {last}.',
     historyUnopened: 'أُنشئ الرابط في {date} · {name}، وتنتهي صلاحيته في {expires}؛ ولم يُفتح بعد.',
   },
-  send: {
-    unread: {
-      team: 'تتضمن {items}، ولا يقرؤها الفريق خارج هذه الحزمة.',
-      observer: 'تتضمن {items}، ولا يقرؤها المراقبون خارج هذه الحزمة.',
-    },
-  },
   answer: {
     archived: 'هذا المشروع مؤرشف. ويمكن تسجيل الرد بعد استعادته.',
   },
   errors: {
-    itemChanged: 'تغيّر عنصر منذ اعتماد الحزمة: {item}. يلزم إعادة فتح الحزمة ومراجعتها.',
     packLive: 'ما زالت حزمة إغلاق إلى {party} مفتوحة. تُستكمل قبل إعداد حزمة أخرى.',
     notOwed: 'لا مَعلَم مستحق لـ{party}، فلا شيء يُسلَّم إليه.',
     reasonNeeded: 'يلزم ذكر ما يجب تغييره.',

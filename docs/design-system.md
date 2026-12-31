@@ -246,7 +246,7 @@ Whatever floats over a page is liquid glass. One part makes it, `apps/app/src/ki
 
 **What opens and goes** is stepped frame by frame by `pnpm smooth` in `apps/e2e` (section 7).
 
-**By keyboard** the first stop on a page goes past the frame to what the page says, Space does what Enter does on every button, choice and menu row, and what a press takes away leaves the keyboard on what took its place. `pnpm keys` in `apps/e2e` presses the real keys in the sheet's stories, in both languages, and hears what is told when a record opens or an answer comes. It also finds the first action of every page of tiles on a phone whose browser takes the most of its window (section 15.1, rule 7).
+**By keyboard** the first stop on a page goes past the frame to what the page says, Space does what Enter does on every button, choice and menu row, and what a press takes away leaves the keyboard on what took its place: where "Try again" reads a part again and it is lost once more, that is the words that say so, and the heading over them meanwhile. `pnpm keys` in `apps/e2e` presses the real keys in the sheet's stories, in both languages, and hears what is told when a record opens or an answer comes. It also finds the first action of every page of tiles on a phone whose browser takes the most of its window (section 15.1, rule 7).
 
 **Nothing lies in a pane but plain patches:** the place you are in, a field, and what is under a pointer.
 

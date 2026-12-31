@@ -140,7 +140,7 @@ function LogoOf({ logo, organisation }: { logo: Logo; organisation: string }) {
     <View style={{ gap: 14 }}>
       {logo ? (
         <View style={[{ alignSelf: 'flex-start', padding: 16, borderRadius: corners.field, backgroundColor: brand.white }, edge(c.hair)]}>
-          <Image source={{ uri: `${API_URL}${logo.url}` }} accessibilityLabel={interpolate(old.alt, { organisation: isolateName(locale, organisation) })} style={{ width: Math.round(logo.width * share), height: Math.round(logo.height * share) }} />
+          <Image source={{ uri: `${API_URL}${logo.uri}` }} accessibilityLabel={interpolate(old.alt, { organisation: isolateName(locale, organisation) })} style={{ width: Math.round(logo.width * share), height: Math.round(logo.height * share) }} />
         </View>
       ) : (
         <Words weight="500">{old.none}</Words>
