@@ -2,17 +2,20 @@ import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import type { TileSize } from '@almodeer/tokens';
 import { calendarDaysBetween } from '@almodeer/domain';
-import { headlines, isolateName, slipDay } from '@almodeer/i18n';
-import { Stone, Steps } from '../../drawings';
-import { Done, Facts, FigureLine, LateRows, LeadFoot, LeadLine, PinGrid, Row, Second, Sides, Tile, TileActs, useLook, Words } from '../../kit';
+import { headlines, isolateName } from '@almodeer/i18n';
+import { Steps, Stone, Tick } from '../../drawings';
+import { Done, Facts, LeadFoot, LeadLine, Second, Sides, Third, Tile, TileActs, useLook, Words } from '../../kit';
 import { PAGE_HREF } from '../../shell/navOrder';
 import { useDayPage } from '../day';
 import { faceOf } from '../faces';
+import { DRAWN } from '../AsideParts';
 import { AskAct, AskPanel, useMineWords, type Asker } from '../mine/Ask';
-import { lastWord } from '../mine/mine';
+import { HandEnds, HandSays, NextTile } from '../hand/Parts';
+import { leaving } from '../leave';
+import { lastWord, ownMatter } from '../mine/mine';
 import { spoken } from '../says';
 import { AskThem } from './Letters';
-import { afterOf, dayOf, ownPiece, type Owe } from './party';
+import { afterOf, dayOf, ownPiece, SAID, type Owe } from './party';
 import { usePartySides, usePartyWords } from './usePartyDay';
 
 /** Somebody on the client's or the vendor's side, asked about their own work. What waits for it on our side isn't said. */
@@ -23,17 +26,18 @@ export function useAsker(): Asker {
   return { myPersonId: between.myPersonId, manager: between.managerName, after: () => null, sees: say.seen(between.managerName), dated: (c) => c.due < today };
 }
 
-/** As many late pieces as the dark tile shows; the rest are among their commitments. */
-const SHOWN = 2;
-
-/** Their own side's late work, and on a phone the way to say when it will be done. */
-export function PastTile({ late, asks }: { late: readonly Owe[]; /** Those the reader can answer for. */ asks: readonly Owe[] }) {
+/** Work of their own side that is late, or that the reader was asked about: by when, whose it is, and the way to say when it will be done. */
+export function PieceTile({ name, piece, mine: answers }: { name: string; /** Null where it is on none of the reader's lists any more. */ piece: Owe | null; /** The reader can answer for it. */ mine: boolean }) {
   const { layout } = useLook();
-  const { go, me, today } = useDayPage();
+  const { acts, go, say: words, today, visit } = useDayPage();
   const say = usePartyWords();
   const mine = useMineWords();
   const by = useAsker();
   const phone = layout === 'phone';
+  const days = piece ? calendarDaysBetween(piece.due, today) : 0;
+  const { value, words: late } = words.daysOff(days);
+  const matter = piece && ownMatter(visit.shown, piece.taskId);
+  const leave = matter ? leaving(matter, { acts, say: words }) : null;
   const seeing = (
     <Second {...go({ href: PAGE_HREF.commitments })} wide={phone}>
       {say.owed.open}
@@ -41,25 +45,53 @@ export function PastTile({ late, asks }: { late: readonly Owe[]; /** Those the r
   );
   return (
     <Tile tone="lead" size="lead">
-      <LeadLine {...mine.pastDate(late.length)} />
-      <LateRows
-        rows={late.slice(0, SHOWN).map((p) => {
-          const days = calendarDaysBetween(p.due, today);
-          // Whoever of their side answers for it, or the reader, whose side it is.
-          return { id: p.taskId, who: you(p.owners[0]?.name ?? me, me), name: p.name, days, late: say.late(days), note: say.mine(p.due, p.agreed) };
-        })}
-      />
+      <HandSays high={SAID}>
+        <LeadLine {...(piece?.overdue ? { figure: value, words: late } : mine.left(Math.max(0, -days), true))} />
+        <View style={{ marginTop: phone ? 12 : 18, gap: 4 }}>
+          <Words as="name" record="whole" heading={3} balance>
+            {name}
+          </Words>
+          {/* Whoever of their side answers for it, where that isn't the reader. */}
+          {answers || !piece?.owners[0] ? null : (
+            <Words as="note" tone="mute" record>
+              {piece.owners[0].name}
+            </Words>
+          )}
+          {piece ? (
+            <Words as="note" weight="600" tone={piece.overdue ? 'lateInk' : 'ink'}>
+              {say.mine(piece.due, piece.agreed)}
+            </Words>
+          ) : null}
+        </View>
+        {piece?.overdue && days >= DRAWN ? (
+          <View style={{ marginTop: phone ? 14 : 24 }}>
+            <Tick days={days} tone="late" />
+          </View>
+        ) : null}
+      </HandSays>
       <LeadFoot>
-        {phone && asks.length ? (
-          <AskAct of={asks.map(ownPiece)} by={by}>
+        {piece && answers ? (
+          <AskAct of={[ownPiece(piece)]} by={by}>
             {seeing}
           </AskAct>
         ) : (
-          seeing
+          <>
+            {seeing}
+            {leave && matter ? <Third onPress={() => void visit.act(matter.key, leave.does)}>{leave.words}</Third> : null}
+          </>
         )}
       </LeadFoot>
+      <HandEnds />
     </Tile>
   );
+}
+
+/** The same behind it. */
+export function PieceNext({ of, name, piece, mine: answers, size }: { of: string; name: string; piece: Owe | null; mine: boolean; size: TileSize }) {
+  const { hand, today } = useDayPage();
+  const say = usePartyWords();
+  const mine = useMineWords();
+  return <NextTile of={of} size={size} name={say.owed.you} what={name} on={piece && dayOf(piece, today)} by={piece && say.mine(piece.due, piece.agreed)} does={!piece || !answers ? hand.bring : piece.overdue ? mine.row.sayWhen : mine.row.asIs} />;
 }
 
 /** Someone of the reader's own side: ink for the reader. */
@@ -164,48 +196,12 @@ function useLastSaid(c: Owe) {
 export function SaidTile({ next, size }: { next: Owe; size: TileSize }) {
   const { locale } = useLook();
   const say = usePartyWords();
+  const mine = useMineWords();
   const said = useLastSaid(next);
   const piece = isolateName(locale, next.name);
   return (
     <Tile size={size} name={said ? say.time.last : piece} under={said ? piece : undefined}>
-      <Sides acts={<Give c={next} words={said ? say.time.change : say.time.say} />}>{said ? <Facts of={said} /> : <Words tone="mute">{say.mine(next.due, next.agreed)}</Words>}</Sides>
-    </Tile>
-  );
-}
-
-/** The next thing they owe: the days until it, what they last said of it, and the way to say it again. */
-export function NextTile({ next, size }: { next: Owe; size: TileSize }) {
-  const { locale } = useLook();
-  const { say: words, today } = useDayPage();
-  const say = usePartyWords();
-  const mine = useMineWords();
-  const on = dayOf(next, today);
-  const days = calendarDaysBetween(today, on);
-  const said = useLastSaid(next);
-  return (
-    <Tile size={size} name={mine.parts.nextDate}>
-      {days > 0 ? (
-        <FigureLine {...words.daysLeft(days)} note={next.name} />
-      ) : (
-        <>
-          <Words as="title" style={{ marginTop: 6 }}>
-            {days ? say.mine(next.due, next.agreed) : words.tiles.isToday}
-          </Words>
-          <Words as="note" tone="mute">
-            {next.name}
-          </Words>
-        </>
-      )}
-      {said ? (
-        <View style={{ marginTop: 14 }}>
-          <Words as="note" weight="600">
-            {say.time.last}
-          </Words>
-          <Facts of={said} />
-        </View>
-      ) : null}
-      <Give c={next} words={said ? say.time.change : say.time.say} />
-      {days > 0 ? <PinGrid today={today} pins={[{ id: 'due', on, words: slipDay({ locale, today }, on, true) }]} said={`${next.name}: ${words.date(on)}.`} /> : null}
+      <Sides acts={<Give c={next} words={said ? say.time.change : say.time.say} />}>{said ? <Facts of={said} /> : <Words tone="mute">{mine.holds(next.due, next.otherDue)}</Words>}</Sides>
     </Tile>
   );
 }
@@ -230,34 +226,6 @@ export function Give({ c, words }: { c: Owe; words: string }) {
           {did ? say.time.change : words}
         </Second>
       </TileActs>
-      <AskPanel c={open ? piece : null} by={by} onClose={() => setOpen(false)} />
-    </>
-  );
-}
-
-/** Their own late work where a delivery leads the page: a row each, answered over the page. */
-export function LateRow({ c }: { c: Owe }) {
-  const { today } = useDayPage();
-  const say = usePartyWords();
-  const by = useAsker();
-  const [open, setOpen] = useState(false);
-  const piece = useMemo(() => ownPiece(c), [c]);
-  return (
-    <>
-      <Row
-        name={c.name}
-        note={
-          c.overdue ? (
-            <Words as="note" weight="600" tone="lateInk">
-              {say.late(calendarDaysBetween(c.due, today))}
-            </Words>
-          ) : (
-            say.mine(c.due, c.agreed)
-          )
-        }
-        open={{ onPress: () => setOpen(true) }}
-        caret
-      />
       <AskPanel c={open ? piece : null} by={by} onClose={() => setOpen(false)} />
     </>
   );
