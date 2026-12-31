@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { DEMO, PLAN_KINDS, USERS, confirmFacts, confirmRegisters, drawn, ensureReading, expectPage, heading, listedEntry, openFromSidebar, searchField, setLanguage, settleDocuments, signInAs, spareOnToday, trpc, twoLateLead, tile } from './helpers';
+import { DEMO, PLAN_KINDS, USERS, confirmFacts, confirmRegisters, drawn, ensureReading, expectPage, heading, listedEntry, openFromSidebar, searchField, setLanguage, settleDocuments, signInAs, spareOnToday, trpc, twoLateLead, tile, notShared } from './helpers';
 
 /**
  * Phase 1b journeys: the demo contract becomes an approved plan set. The project manager drafts the
@@ -661,13 +661,13 @@ test('a client representative is not shown the plans, and is sent nothing of the
   page.on('request', (request) => void (request.url().includes('/trpc/') && (asked += 1)));
   page.on('response', (response) => void (response.url().includes('/trpc/') && answers.push(response.text())));
   // Neither on the list of the plans, nor on a plan's own page, nor among the documents, which have a shelf for them.
-  for (const [path, says] of [
-    ['/plan/plans', 'This isn’t here, or it isn’t shared with you.'],
-    ['/plan/plans/charter', 'This isn’t here, or it isn’t shared with you.'],
-    ['/plan/documents', null],
+  for (const [path, theirs] of [
+    ['/plan/plans', false],
+    ['/plan/plans/charter', false],
+    ['/plan/documents', true],
   ] as const) {
     await page.goto(path);
-    if (says) await expect(heading(page, says)).toBeVisible();
+    if (!theirs) await expect(notShared(page)).toBeVisible();
     else await expectPage(page, 'Documents');
     await expect(page.getByText(/Charter Approved|Scope statement/)).toHaveCount(0);
     // Everything the page asked for is answered, and read before the next page is opened.
