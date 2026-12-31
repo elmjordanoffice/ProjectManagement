@@ -277,12 +277,10 @@ export const en = {
     topicTitle: 'The one difficult topic',
     topicWorking: 'Deputy is choosing the difficult topic…',
     topicByDeputy: 'Chosen by Deputy. This is coaching for you and is never sent to anyone.',
-    why: 'Why it is hard',
-    opening: 'A way to open it',
     outOfDate: 'The brief has changed since Deputy chose.',
     chooseAgain: 'Choose again',
     askDeputy: 'Ask Deputy to choose',
-    byRule: 'Deputy is not set up, so a simple rule chose this. There is no suggested opening.',
+    byRule: 'Deputy is not set up, so a simple rule chose this.',
     byRuleFailed: 'Deputy could not choose this time, so a simple rule chose this.',
     rules: {
       owed_late: 'Of what they are waiting for, it is the longest past its due date.',

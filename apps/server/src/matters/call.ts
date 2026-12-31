@@ -26,6 +26,17 @@ async function earliestOf(call: Caller, projectId: string, { content, data }: Co
   return result.tasks.find((t) => t.taskId === c.taskId)?.finish ?? null;
 }
 
+/** One that a side owes, with whose it is where the meeting is the team's own. */
+type OnTheTable = CallOwed & { owners: string[] };
+type AskedByContract = Pick<BriefObligation, 'id' | 'description' | 'dueRule' | 'clause'>;
+
+/** What a meeting's brief is made of beside its lists. Its type is said, since the routes it reads are read through its own router. */
+export interface MeetingParts {
+  sheet: { weOwe: OnTheTable[]; theyOwe: OnTheTable[]; asks: { ours: AskedByContract[]; theirs: AskedByContract[] }; until: string | null };
+  bringBack: BringBack;
+  earliest: string | null;
+}
+
 /** The answers to bring back from a meeting: what the contract leaves open, from the client, and what waits for the sponsor's decision, from them. */
 export interface BringBack {
   questions: CallQuestion[];
@@ -68,7 +79,7 @@ const keysOf = (commitments: readonly { key: boolean; taskId: string }[]): Reado
  * What of a meeting's brief may lie on the table, and the rest of what is the manager's own: the answers to bring back, and
  * the day the difficult topic ends at the earliest. The sheet names whose each piece is only where the meeting is the team's own.
  */
-export function composeMeeting(ctx: DigestContext, composed: ComposedBrief, topic: BriefTopic) {
+export function composeMeeting(ctx: DigestContext, composed: ComposedBrief, topic: BriefTopic): Promise<MeetingParts> {
   const { row, input, data } = composed;
   return withSharedLoads(ctx, async () => {
     const call = await callerFor(ctx);
@@ -76,8 +87,8 @@ export function composeMeeting(ctx: DigestContext, composed: ComposedBrief, topi
     const sheet = meetingSheet({ ...input, ...(await owedFrom(call, row.project_id, keysOf(data.commitments), raid)), asked: await askedOf(call, row.project_id) });
     const owners = new Map(row.with_kind === 'team' ? data.commitments.map((c) => [c.taskId, c.owners.map((o) => o.personId)]) : []);
     const nameOf = new Map(data.snapshot.people.map((p) => [p.id, p.name]));
-    const named = (o: CallOwed) => ({ ...o, owners: (owners.get(o.id) ?? []).flatMap((id) => nameOf.get(id) ?? []) });
-    const asked = ({ id, description, dueRule, clause }: BriefObligation) => ({ id, description, dueRule, clause });
+    const named = (o: CallOwed): OnTheTable => ({ ...o, owners: (owners.get(o.id) ?? []).flatMap((id) => nameOf.get(id) ?? []) });
+    const asked = ({ id, description, dueRule, clause }: BriefObligation): AskedByContract => ({ id, description, dueRule, clause });
     return {
       sheet: { weOwe: sheet.weOwe.map(named), theyOwe: sheet.theyOwe.map(named), asks: { ours: sheet.asks.ours.map(asked), theirs: sheet.asks.theirs.map(asked) }, until: sheet.until },
       bringBack: await toBringBack(ctx, call, composed, raid),

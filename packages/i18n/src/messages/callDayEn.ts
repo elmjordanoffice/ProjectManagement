@@ -54,12 +54,20 @@ export const callDayEn = {
     whole: 'Everything for this meeting',
   },
   /**
-   * The brief for any other meeting. What stands open is the sheet: what each side owes, and nothing that is ours alone.
-   * `stands` and what follows it are the manager's, behind the closed row.
+   * The brief for any other meeting, in its two halves: the manager's own, which it opens on, and the sheet for the table,
+   * which says what each side owes and nothing that is ours alone.
    */
   meeting: {
     /** While the brief is on its way, and when it isn't there. */
     name: 'Meeting brief',
+    halves: { own: 'For you', table: 'For the table' },
+    /** Under its name: the day of the meeting, and how near it is. */
+    when: {
+      today: '{day}, today',
+      tomorrow: '{day}, tomorrow',
+      in: plural({ one: '{day}, in 1 day', other: '{day}, in {count} days' }),
+      ago: plural({ one: '{day}, 1 day ago', other: '{day}, {count} days ago' }),
+    },
     asOf: 'As it stands on {date}',
     /** With the sponsor, who answers to the client: what is owed to either. */
     deliver: 'Still to deliver',
@@ -69,10 +77,37 @@ export const callDayEn = {
     /** What the contract asks of one side with no day of its own. */
     asksUs: 'The contract also asks of us',
     asksThem: 'The contract also asks of {party}',
+    /** What is to be answered at it: the questions the contract leaves open, or what waits for the sponsor's decision. */
+    bringBack: 'Bring back',
     stands: { ours: 'Where our work stands', theirs: 'Where their work stands', team: 'Where the team’s work stands' },
     open: 'Still open',
     delete: 'Delete this brief',
     sure: 'Nothing else goes with it.',
     keep: 'Keep it',
+  },
+  /**
+   * The one difficult topic, for the manager alone: what is hard about it, a sentence to say aloud, and what isn't for
+   * them. The sentence promises nothing that nobody decided, and says a day only where their own page gives it.
+   */
+  hard: {
+    say: 'Say',
+    late: 'It is past its date, and they will ask for a new one.',
+    /** The day is our plan's alone, so it isn't in the sentence. */
+    lateOurs: 'It was due on {date} by our plan, and they will ask for a day.',
+    risk: 'It may miss its date, and they may ask if it holds.',
+    riskOurs: 'It is due on {date} by our plan and may be late.',
+    aloud: {
+      late: 'It was due on {date} and isn’t finished. I don’t have a new day to give you yet.',
+      noDay: 'It isn’t finished, and I don’t have a day to give you yet.',
+      risk: 'It is due on {date}. I can’t confirm that day yet.',
+      theirsLate: 'It was due on {date}, and the work after it waits for it. Which day can you give us?',
+      theirsDue: 'It is due on {date}, and the work after it waits for it. Does that day hold?',
+      theirs: 'The work after it waits for it. Which day can you give us?',
+      issue: 'This isn’t clear to us in the contract. How do you read it?',
+    },
+    apart: 'Not for them: {what}',
+    expected: 'its owner expects it on {date}.',
+    /** A day the app worked out is the earliest there is. */
+    earliest: 'the earliest it can be done is {date}, if the rest goes to plan.',
   },
 };

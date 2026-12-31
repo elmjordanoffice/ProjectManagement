@@ -1508,14 +1508,14 @@ const SHOTS: Shot[] = [
     ready: (p, ar) => notLoaded(p.getByRole('main'), ar),
   },
   {
+    // What may lie on the table: what each side owes, and none of the rest.
     name: 'brief',
     signedIn: true,
-    path: briefPath,
+    path: async (request, ar) => `${await briefPath(request, ar)}?half=table`,
     ready: async (p, ar) => {
       await whole(p, ar ? 'اجتماع مع Qamar Health Cluster' : 'Meeting with Qamar Health Cluster');
-      // What may lie on the table: what each side owes, and the rest closed.
-      await expect(p.getByRole('heading', { level: 1, name: ar ? /علينا .+ لنا$/ : /we owe .+ owed to us$/ })).toBeVisible();
-      await expect(p.getByRole('main').getByRole('button', { name: partsWords(localeOf(ar)).private, exact: true })).toBeVisible();
+      await expect(p.getByRole('heading', { level: 2, name: ar ? /علينا .+ لنا$/ : /we owe, .+ owed to us$/ })).toBeVisible();
+      await expect(p.getByRole('main').getByText(wordsOf(ar).m.brief.topicTitle, { exact: true })).toHaveCount(0);
     },
   },
   { name: 'brief-call', signedIn: true, path: '/today/brief/call', ready: callReady },
@@ -1535,17 +1535,14 @@ const SHOTS: Shot[] = [
     },
   },
   {
-    // The same with the manager's own part open: the hard topic by its name, once Deputy has chosen it, then where each thing stands.
+    // The manager's own half, which it opens on: the hard topic by its name, once Deputy has chosen it, then where each thing stands.
     name: 'brief-private',
     signedIn: true,
     path: briefPath,
     ready: async (p, ar) => {
       const main = p.getByRole('main');
-      const closed = main.getByRole('button', { name: partsWords(localeOf(ar)).private, exact: true });
-      await closed.click();
       await expect(main.getByRole('heading', { level: 2, name: REVIEW })).toBeVisible();
       await expect(main.getByRole('region', { name: wordsOf(ar).m.callDay.meeting.stands.ours })).toBeVisible();
-      await toTop(closed);
     },
   },
   {

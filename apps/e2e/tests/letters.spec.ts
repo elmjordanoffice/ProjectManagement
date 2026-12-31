@@ -117,7 +117,7 @@ test('a page that is printed has its letters before the dialog opens', async ({ 
   await setLanguage(page.request, 'ar');
   const { id: briefId } = await trpc<{ id: string }>(page.request, 'briefs.create', { projectId: DEMO.project, with: 'team', meetsOn: '2027-03-16', title: 'مراجعة الواجهات', language: 'ar' }, 'mutation');
   try {
-    await page.goto(`/today/brief/${briefId}`);
+    await page.goto(`/today/brief/${briefId}?half=table`);
     await page.getByRole('main').getByRole('button', { name: 'طباعة', exact: true }).click();
     type Printed = { has: string[]; coming: number; high: number };
     const printed = () => page.evaluate(() => (window as Window & { printed?: Printed }).printed);
