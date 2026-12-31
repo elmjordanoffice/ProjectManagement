@@ -30,6 +30,7 @@ import {
   darkTile,
   leads,
   tile,
+  notShared,
 } from './helpers';
 import { asShown, line, openPhase, openTask as pressTask, panelOf, setState } from './plan-pages';
 
@@ -501,7 +502,7 @@ test('J1: the project manager confirms About the contract and every date the con
   await expect(rhythm.getByRole('button', { name: /^Monthly/ })).toContainText('Annex B, B.3');
   // The steering committee's April report falls on the last day of the month, a Friday: flagged, never moved.
   day = await openDate(page, 'April 2027', STEERING);
-  await expect(day).toContainText('Friday, 30 April 2027 (a Friday, not a working day)');
+  await expect(day).toContainText('30 April 2027 (a Friday, so by 29 April)');
   await closePanels(page);
 
   // The dates of 5.1 and 5.2 passed before their rules were confirmed: the managers mark them, and the mark is the record.
@@ -1207,7 +1208,7 @@ test('J3: only the managers see the contract’s dates', async ({ page }) => {
     // Asked for the contract's dates, by their address or by the old one, they read that it isn't theirs, and Plan offers no Contract.
     for (const path of ['/plan/contract?view=dates', '/commitments?view=dates']) {
       await switchTo(page, who, path);
-      await expect(heading(page, 'This isn’t here, or it isn’t shared with you.')).toBeVisible();
+      await expect(notShared(page)).toBeVisible();
       await expect(page.getByRole('list', { name: 'Pages in Plan' }).getByRole('link', { name: 'Contract', exact: true })).toHaveCount(0);
       await expect(page.getByText(M2)).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Show as a list' })).toHaveCount(0);
