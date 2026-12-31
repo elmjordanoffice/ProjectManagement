@@ -5,7 +5,7 @@ import captured from '../answers/p1-today.json';
 import { Refused, served, type Answers } from '../served';
 import { sprintDays, sprintsNear } from '../answers/sprintDays';
 import { toCheck } from '../answers/toCheck';
-import { afterAsking } from './p1Asks';
+import { living } from './p1Living';
 
 type Matters = AppRouterOutputs['matters']['list'];
 type Status = NonNullable<AppRouterOutputs['status']['read']>;
@@ -20,45 +20,6 @@ const work = said['commitments.list'];
 const page = (over: Answers = {}) => served({ at: '/today', answers: { ...said, 'budget.forecast': BUDGET, 'ask.offered': { offered: true }, ...over } }, Today);
 /** When the project lands, as it was known on that day. */
 const landing = (today: string, over: Partial<NonNullable<Status['forecast']>>): Status => ({ ...said['status.read'], forecast: { ...said['status.read'].forecast!, today, ...over } });
-
-/** The day as it goes: what is asked, answered or put off leaves the list the next time it is read. */
-function living(start: Matters): Answers {
-  let open = start.matters;
-  let asked: readonly string[] = [];
-  const settle = (gone: (m: Matter) => boolean) => {
-    open = open.filter((m) => !gone(m));
-  };
-  return {
-    'matters.list': () => ({ ...start, matters: open }),
-    'notHeard.askForDate': ({ taskIds }: { taskIds: string[] }) => {
-      asked = [...asked, ...taskIds];
-      open = afterAsking(open, asked, start.today);
-      return { asked: taskIds, answerIds: taskIds, notReached: [], yours: [] };
-    },
-    'notHeard.takeBack': ({ answerIds }: { answerIds: string[] }) => {
-      asked = asked.filter((id) => !answerIds.includes(id));
-      open = afterAsking(start.matters, asked, start.today);
-      return { takenBack: answerIds };
-    },
-    'matters.putOff': ({ parts, until }: { parts: string[]; until: string | null }) => {
-      open = until ? open.filter((m) => !m.parts.every((p) => parts.includes(p))) : start.matters.filter((m) => open.includes(m) || m.parts.some((p) => parts.includes(p)));
-      return { ok: true };
-    },
-    'matters.answer': ({ key }: { key: string }) => {
-      open = open.flatMap((m): Matter[] => (m.kind !== 'questions' ? [m] : m.questions.length > 1 ? [{ ...m, questions: m.questions.filter((q) => q.key !== key) }] : []));
-      return { sourceId: 's', documentId: 'd', findingsSettled: 1, dependenciesMet: 0, dated: null };
-    },
-    'tasks.updateProgress': ({ status, version }: { status: string; version: number }) => {
-      if (status === 'done') settle((m) => m.kind === 'accepted');
-      else open = start.matters.filter((m) => open.includes(m) || m.kind === 'accepted').map((m) => (m.kind === 'accepted' ? { ...m, milestone: { ...m.milestone, version: version + 1 } } : m));
-      return { version: version + 1 };
-    },
-    'decisions.recordOutcome': () => {
-      settle((m) => m.kind === 'look_back');
-      return { ok: true };
-    },
-  };
-}
 
 const only = (...kinds: Matter['kind'][]) => matters.matters.filter((m) => kinds.includes(m.kind));
 const named = (name: string) => work.commitments.find((c) => c.name === name)!;
