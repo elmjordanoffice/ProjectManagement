@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { CalendarRow } from '@almodeer/domain';
 import { planId } from '../../../packages/db/seed/plan';
 import { message } from './helpers';
-import { confirmContract, confirmJ1Rules, fact, instalment, P, readAndConfirm, startLiving, stopLiving, type J1, type Living } from './living-setup';
+import { confirmContract, confirmJ1Rules, fact, instalment, P, readAndConfirm, startLiving, stopLiving, type J1, type Living, type Who } from './living-setup';
 
 let l: Living;
 let rules: J1;
@@ -216,6 +216,29 @@ describe('a duty past its date drafts a lesson (docs/knowledge-and-archive.md se
     const before = (await drafts()).length;
     await l.api('layla').drafting.prepare.mutate({ projectId: P, language: 'en' });
     expect((await drafts()).length).toBe(before);
+  });
+});
+
+describe('a missed date on a day off, in the reasons of the status', () => {
+  it('20 May: gives the contract’s own Saturday to those who read the contract, and the working day alone to the others', async () => {
+    l.setToday('2027-05-20');
+    const ready = async (who: Who, as: 'read' | 'preview' = 'read') => {
+      const status = as === 'read' ? await l.api(who).status.read.query({ projectId: P }) : (await l.api(who).sponsor.home.query({ projectId: P })).status;
+      const missed = status!.reasons.flatMap((r) => (r.key === 'contract_date_missed' ? r.items : []));
+      return missed.find((i) => i.name === 'Production environment ready');
+    };
+    const known = { due: '2027-05-13', source: 'Annex B, B.5', other: null };
+    const off = { on: '2027-05-15', by: '2027-05-13', holiday: false };
+    expect(await ready('layla')).toMatchObject({ ...known, off });
+    expect(await ready('omar')).toMatchObject({ ...known, off });
+    expect(await ready('layla', 'preview')).toMatchObject({ ...known, off });
+    expect(await ready('yousef')).toMatchObject({ ...known, off });
+    // The contract kept from the sponsor and the team. The date and its clause stand on the Schedule, which they read; the managers’ preview of the sponsor’s page gives no more than he reads.
+    const sharedWith = (roles: string) => l.owner.query(`update source_document set shared_with_roles = $2::project_role[] where project_id = $1 and kind in ('contract', 'annex')`, [P, roles]);
+    await sharedWith('{}');
+    for (const [who, as] of [['omar', 'read'], ['yousef', 'read'], ['layla', 'preview']] as const) expect(await ready(who, as)).toEqual({ name: 'Production environment ready', ...known, owedToParty: false });
+    expect(await ready('layla')).toMatchObject({ off });
+    await sharedWith('{team,sponsor}');
   });
 });
 
