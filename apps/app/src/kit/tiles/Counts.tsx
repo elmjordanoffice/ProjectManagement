@@ -76,11 +76,12 @@ export function CountKey({ parts }: { parts: readonly { is: PartState; words: st
   const states = useStates();
   const dot = 8 * Math.min(scale, 1.5);
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 4 }}>
+    // At the end of a heading it keeps to the heading's width, and with larger text it takes more lines.
+    <View style={{ flexShrink: 1, maxWidth: '100%', flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 4 }}>
       {parts.map(({ is, words }) => (
-        <View key={is} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <View key={is} style={{ maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <View aria-hidden style={[{ width: dot, height: dot, borderRadius: dot / 2, backgroundColor: states[is].colour }, is === 'due' ? edge(c.planned, 1) : states[is].line ? edge(states[is].line, 1) : null]} />
-          <Words as="small" weight="400" tone="mute">
+          <Words as="small" weight="400" tone="mute" style={{ flexShrink: 1 }}>
             {words}
           </Words>
         </View>
@@ -208,7 +209,8 @@ function Bar({ name, amount, share, is = 'done', ends, place, hovered = false }:
       {ends && share !== null ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 12 }}>
           {ends.map((words, i) => (
-            <Words key={i} as="small" tone="mute" piece>
+            // One that doesn't fit beside the other has a line of its own, and with larger text as many as it needs.
+            <Words key={i} as="small" tone="mute" style={{ flexShrink: 1, maxWidth: '100%' }}>
               {words}
             </Words>
           ))}

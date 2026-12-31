@@ -78,7 +78,7 @@ export function checkOpens(key: HealthCheckKey, first: HealthItem | undefined): 
 
 /** Where what would feed an area with nothing recorded is recorded. */
 export const FEEDS: Record<RingFeed, string> = {
-  decision_log: '/plan/decisions',
+  decision_log: '/run/decisions',
   quality_checklist: '/plan/scope',
   contract_dates: '/plan/contract?view=dates',
   budget: '/plan/budget?view=costs',

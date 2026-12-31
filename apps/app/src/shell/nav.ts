@@ -30,6 +30,7 @@ import {
   NotepadIcon,
   PathIcon,
   PresentationChartIcon,
+  QuestionIcon,
   RisksIcon,
   SealCheckIcon,
   SignatureIcon,
@@ -47,10 +48,12 @@ export interface PageItem {
   key: Section;
   href: string;
   label: (m: Messages) => string;
-  /** On a phone, the page's row on its space's home and in search; the sidebar names pages by text alone. */
+  /** The page's row in search; everywhere else a page is named by its words alone. */
   icon: IconComponent;
   /** The page's line under its name on its space's home; Today is no space's sub-page, so it has none. */
   line?: (m: Messages, locale: Locale, facts: { approves: boolean }) => string;
+  /** What search finds it by besides its name: the name it had before, or the words of the button that opens it. */
+  known?: (m: Messages) => readonly string[];
 }
 
 /**
@@ -67,7 +70,8 @@ export const PAGES: Record<Section, PageItem> = {
   flow: { key: 'flow', href: PAGE_HREF.flow, label: (m) => m.agile.pages.flow, icon: KanbanIcon, line: (m) => m.flow.question },
   contract: { key: 'contract', href: PAGE_HREF.contract, label: (m) => m.nav.contract, icon: SignatureIcon, line: (m) => m.nav.pageLines.contract },
   scope: { key: 'scope', href: PAGE_HREF.scope, label: (m) => m.registerPages.pages.scope, icon: SealCheckIcon, line: (m) => m.registerPages.pageLines.scope },
-  risks: { key: 'risks', href: PAGE_HREF.risks, label: (m) => m.registerPages.pages.risks, icon: RisksIcon, line: (m) => m.registerPages.pageLines.risks },
+  risks: { key: 'risks', href: PAGE_HREF.risks, label: (m) => m.registerPages.pages.risks, icon: RisksIcon, line: (m) => m.registerPages.pageLines.risks, known: (m) => [m.nav.known.risks] },
+  rehearsal: { key: 'rehearsal', href: PAGE_HREF.rehearsal, label: (m) => m.rehearsal.title, icon: QuestionIcon, known: (m) => [m.nav.known.rehearsal] },
   stakeholders: {
     key: 'stakeholders',
     href: PAGE_HREF.stakeholders,
@@ -76,8 +80,7 @@ export const PAGES: Record<Section, PageItem> = {
     line: (m) => m.registerPages.pageLines.stakeholders,
   },
   budget: { key: 'budget', href: PAGE_HREF.budget, label: (m) => m.money.nav.budget, icon: WalletIcon, line: (m) => m.money.nav.lines.budget },
-  decisions: { key: 'decisions', href: PAGE_HREF.decisions, label: (m) => m.registerPages.pages.decisions, icon: LightbulbIcon, line: (m) => m.registerPages.pageLines.decisions },
-  team: { key: 'team', href: PAGE_HREF.team, label: (m) => m.nav.team, icon: UsersThreeIcon, line: (m) => m.team.intro },
+  team: { key: 'team', href: PAGE_HREF.team, label: (m) => m.nav.team, icon: UsersThreeIcon, line: (m) => m.team.intro, known: (m) => [m.nav.known.team] },
   plans: {
     key: 'plans',
     href: PAGE_HREF.plans,
@@ -90,12 +93,13 @@ export const PAGES: Record<Section, PageItem> = {
   tasks: { key: 'tasks', href: PAGE_HREF.tasks, label: (m) => m.nav.tasks, icon: CheckSquareOffsetIcon, line: (m) => m.nav.pageLines.tasks },
   commitments: { key: 'commitments', href: PAGE_HREF.commitments, label: (m) => m.nav.commitments, icon: HandshakeIcon, line: (m) => m.nav.pageLines.commitments },
   conversation: { key: 'conversation', href: PAGE_HREF.conversation, label: (m) => m.conversation.title, icon: ChatCircleTextIcon, line: (m) => m.conversation.pageLine },
-  runDecisions: { key: 'runDecisions', href: PAGE_HREF.runDecisions, label: (m) => m.money.nav.decisions, icon: SignpostIcon, line: (m) => m.money.nav.lines.decisions },
+  decisions: { key: 'decisions', href: PAGE_HREF.decisions, label: (m) => m.money.nav.decisions, icon: SignpostIcon, line: (m) => m.money.nav.lines.decisions, known: (m) => [m.nav.known.decisions, m.registerPages.views.log] },
+  lessons: { key: 'lessons', href: PAGE_HREF.lessons, label: (m) => m.money.nav.lessons, icon: LightbulbIcon, line: (m) => m.money.nav.lines.lessons, known: (m) => [m.nav.known.decisions, m.registerPages.names.lessons] },
   notHeard: { key: 'notHeard', href: PAGE_HREF.notHeard, label: (m) => m.notHeard.title, icon: HourglassIcon, line: (m) => m.notHeard.question },
   stages: { key: 'stages', href: PAGE_HREF.stages, label: (m) => m.nav.stages, icon: PathIcon, line: (m) => m.stagesPage.intro },
   reports: { key: 'reports', href: PAGE_HREF.reports, label: (m) => m.reports.page.title, icon: NotepadIcon, line: (m) => m.reports.page.line },
   health: { key: 'health', href: PAGE_HREF.health, label: (m) => m.sponsor.report.pages.health, icon: TargetIcon, line: (m) => m.sponsor.report.pageLines.health },
-  sponsorView: { key: 'sponsorView', href: PAGE_HREF.sponsorView, label: (m) => m.sponsor.report.pages.sponsorView, icon: EyeIcon, line: (m) => m.sponsor.report.pageLines.sponsorView },
+  sponsorView: { key: 'sponsorView', href: PAGE_HREF.sponsorView, label: (m) => m.sponsor.report.pages.sponsorView, icon: EyeIcon, line: (m) => m.sponsor.report.pageLines.sponsorView, known: (m) => [m.nav.known.sponsorView] },
   // The sponsor's own home takes the place of their Today, and keeps Today's name (docs/reports-and-sponsor.md section 3).
   sponsorHome: { key: 'sponsorHome', href: PAGE_HREF.sponsorHome, label: (m) => m.nav.spaces.today, icon: SunHorizonIcon },
 };
@@ -118,6 +122,8 @@ export interface SpaceItem {
   home: boolean;
   /** Its sub-pages, in order; none for Today. */
   pages: PageItem[];
+  /** Those with a line of their own: the rest stand in one of them (navOrder's heldIn). */
+  lines: PageItem[];
 }
 
 /**
@@ -148,7 +154,7 @@ function useNavFacts(): NavFacts {
   const reports = useReportsReach();
   const readsDecisions = runsProject(projectRole) ? true : decisions.data ? decisions.data.decisions.length > 0 : null;
   const readsReports = reports.data ? reports.data.offered : null;
-  // The decision log is a view of Decisions and lessons, held while a decision involves the person.
+  // The decision log is held while a decision involves the person.
   const registers = reach.data ? { ...reach.data.views, log: readsDecisions === true } : null;
   const readsChannel = readsTeamChannel({ orgRole, projectRole });
   if (runsProject(projectRole)) return { readsDocuments: true, registers, readsDecisions, readsReports, agile, readsChannel };
@@ -171,6 +177,7 @@ export function useNav(): { spaces: SpaceItem[]; pages: PageItem[] } {
       href: s.key === 'today' ? todayHref : s.href,
       home: s.home,
       pages: s.pages.map((p) => PAGES[p]),
+      lines: s.lines.map((p) => PAGES[p]),
     }));
     const pages = offered.flatMap((s) => (s.pages.length ? s.pages.map((p) => PAGES[p]) : [s.href === PAGE_HREF.sponsorHome ? PAGES.sponsorHome : PAGES.today]));
     return { spaces, pages };

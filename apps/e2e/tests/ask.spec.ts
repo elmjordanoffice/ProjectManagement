@@ -121,7 +121,7 @@ test('H19: Ask refuses to compare or rate people, and to draft, in the words cod
   await page.context().close();
 });
 
-test('H20: never more than the asker: Layla’s answer cites the organisation’s copy of the lesson alone, Yousef finds nothing on scope disputes, Salma is offered no Ask, and Hana’s recent questions are hers alone', async ({ browser }) => {
+test('H20: never more than the asker: Layla’s answer cites the organisation’s copy of the lesson alone, Yousef’s question on scope disputes finds clauses of the agreement and nothing else, Salma is offered no Ask, and Hana’s recent questions are hers alone', async ({ browser }) => {
   const layla = await open(browser, 'layla', DEMO.project);
   const q2 = await ask(layla, Q1, 'All my projects');
   await expect(q2.getByText('The lesson recorded on that project says the approval came seven weeks after the request.')).toBeVisible();
@@ -136,7 +136,15 @@ test('H20: never more than the asker: Layla’s answer cites the organisation’
 
   const yousef = await open(browser, 'yousef', DEMO.project);
   const q8 = await ask(yousef, Q8, 'This project', 'outcome');
-  await expect(q8.getByText('Nothing in the records you can read supports an answer.')).toBeVisible();
+  // Deputy has no answer from what he may read, so the lines that match lead (H18), and each is of a document. The managers' risk that
+  // would answer it stands nowhere in his search; that Layla's holds it is proved on the server (ask.test.ts, "never more than the asker").
+  await expect(q8.getByText('Deputy didn’t answer, but these lines match')).toBeVisible();
+  const found = yousef.getByRole('listbox', { name: 'Results' });
+  await found.getByRole('option', { name: /^\d+ more passages$/ }).click();
+  const [all, ofDocuments] = [found.getByRole('option'), found.getByRole('group', { name: 'In the documents' }).getByRole('option')];
+  await expect(ofDocuments.filter({ hasText: 'Services agreement: Qamar patient portal' })).not.toHaveCount(0);
+  expect(await all.count()).toBe(await ofDocuments.count());
+  await expect(yousef.getByRole('dialog', { name: 'Search' })).not.toContainText(/because Annex A is missing/);
   await yousef.context().close();
 
   const salma = await open(browser, 'salma', DEMO.project);

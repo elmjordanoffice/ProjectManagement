@@ -25,8 +25,8 @@ export interface Space {
   icon: IconComponent;
   /** Where the person was in it last, for its tab on a phone. */
   last?: Press;
-  /** Its pages in their groups, only those this person is offered. */
-  groups: readonly (readonly PageLink[])[];
+  /** Its pages, only those this person is offered. */
+  pages: readonly PageLink[];
 }
 
 /**
@@ -44,7 +44,7 @@ export interface FrameFacts {
   around: Around | null;
   spaces: readonly Space[];
   /** Places that belong to no space: Knowledge. */
-  others: readonly Omit<Space, 'groups'>[];
+  others: readonly Omit<Space, 'pages'>[];
   /** The space or place that is open, and its page, or one `inside` it, such as a document's. No space is open in Settings. */
   here: { space: string | null; page?: string; inside?: boolean };
   /** Matters that need this person: the same number as on the page. Nothing at none. */

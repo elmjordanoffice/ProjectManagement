@@ -162,6 +162,8 @@ export function commitmentPageWords(locale: Locale, today: string) {
     ...asks,
     askedOn: (on: string) => asks.askedOn(on === today ? null : day(on)),
     percentDone: (percent: number) => interpolate(w.done, { percent: formatPercent(locale, percent / 100) }),
+    /** "24 open": what `counted` begins with. */
+    openOf: (n: number) => (n ? pluralise(locale, w.open, n) : w.counts.nothing),
     /** "24 open: 5 late, 3 at risk". */
     counted: ({ open, late, risk }: { open: number; late: number; risk: number }) => {
       if (open === 0) return w.counts.nothing;

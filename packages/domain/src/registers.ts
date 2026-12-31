@@ -583,7 +583,7 @@ export function changeLabel(number: number): string {
 
 // What the server returns for the registers: the shapes the screens and exports read.
 
-/** The entry lists of Plan → Risks and issues, Decisions and lessons, and Scope and quality, each a query over the one table. */
+/** The entry lists of Plan → Risks and Scope and quality, and of Run → Decisions, each a query over the one table. */
 export const ENTRY_VIEWS = {
   risks: ['risk'],
   raid: RAID_KINDS,
