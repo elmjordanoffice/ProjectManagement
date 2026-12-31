@@ -21,7 +21,8 @@ import { faceOf, sideOf } from './faces';
 import { useDayPage, type Over } from './day';
 import type { Letter } from './letter';
 import { DecidePanel } from './manager/Decision';
-import { ChainPanel } from './manager/Late';
+import { isLate } from './manager/ask';
+import { ChainPanel, LateLetters } from './manager/Late';
 import { promptWords } from './manager/prompts';
 import { WritePanel } from './manager/Questions';
 import { MovesPanel } from './manager/Replan';
@@ -44,12 +45,14 @@ export function Forms({ over, onClose }: { over: Over | null; onClose: () => voi
 export function Panels() {
   const { letter, over, pm, shut, visit } = useDayPage();
   const chain = visit.shown.find((matter) => matter.kind === 'chain');
+  const late = visit.shown.find(isLate);
   const writes = over !== null && typeof over === 'object' && 'write' in over ? visit.questions.find((q) => q.key === over.write) : undefined;
   return (
     <>
       <LetterPanel letter={letter} open={over === 'message'} onClose={shut} />
       <MovesPanel />
       {over === 'chain' && chain?.kind === 'chain' ? <ChainPanel matter={chain} /> : null}
+      {late ? <LateLetters matter={late} /> : null}
       {writes ? <WritePanel key={writes.key} question={writes} /> : null}
       {over !== null && typeof over === 'object' && 'decide' in over ? <DecidePanel key={over.decide} id={over.decide} /> : null}
       {over === 'coming' ? <ComingPanel /> : null}

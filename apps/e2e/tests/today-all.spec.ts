@@ -181,25 +181,34 @@ test('T1: choosing QPP opens its own Today, where Layla lands next time, and All
   await page.context().close();
 });
 
-test('T1: on QPP’s own Today the two who are late are asked for a date, Yousef in the app and Dana in person, and each ask is taken back by itself', async ({ browser }) => {
+test('T1: on QPP’s own Today the two who are late are asked for a date, Yousef in the app and Dana by a letter, and each is taken back by itself', async ({ browser }) => {
   const page = await open(browser, 'layla', '/today');
   await expect(leads(page, /^\d+ commitments wait on two late tasks$/)).toBeVisible();
   const main = page.getByRole('main');
   await expect(main.getByRole('button', { name: 'Write the solution design document Yousef Karim 24 days late', exact: true })).toBeVisible();
-  await expect(main.getByRole('button', { name: 'UX design and clickable prototype Dana Yassin Ask in person 28 days late', exact: true })).toBeVisible();
-  // It asks Yousef, and names nobody the app can't ask: Dana has no account, so once he is asked she is left to ask in person.
+  await expect(main.getByRole('button', { name: 'UX design and clickable prototype Dana Yassin 28 days late', exact: true })).toBeVisible();
+  // It asks Yousef, and names nobody the app can't ask: Dana has no account, so there is a letter to her beside it.
   const ask = main.getByRole('button', { name: 'Ask Yousef for a date', exact: true });
+  const write = main.getByRole('button', { name: 'Write to Dana', exact: true });
+  await expect(write).toBeVisible();
   await ask.click();
   await expect(main.getByText('Asked Yousef today', { exact: true })).toBeVisible();
-  await expect(main.getByText('Dana can’t be reached in the app, so ask in person.', { exact: true })).toBeVisible();
-  await main.getByRole('button', { name: 'I’ve asked in person', exact: true }).click();
-  await expect(main.getByText('Asked Dana and Yousef today', { exact: true })).toBeVisible();
-  await expect(main.getByRole('button', { name: 'I’ve asked in person', exact: true })).toHaveCount(0);
+  await expect(ask).toHaveCount(0);
+  await write.click();
+  const letter = page.getByRole('dialog', { name: 'Message' });
+  await expect(letter.getByText('Dana can’t be reached in the app, so ask in person.', { exact: true })).toBeVisible();
+  await expect(letter.getByRole('textbox', { name: 'Subject' })).toHaveValue(/UX design and clickable prototype/);
+  // The app sends nothing, so she was written to once Layla says that it went.
+  await letter.getByRole('button', { name: 'Open in your email', exact: true }).click();
+  await expect(main.getByText('Asked Yousef today', { exact: true })).toBeVisible();
+  await letter.getByRole('button', { name: 'Mark as sent', exact: true }).click({ delay: 700 });
+  await expect(main.getByText('Asked Yousef and wrote to Dana today', { exact: true })).toBeVisible();
+  await expect(write).toHaveCount(0);
   // Each is taken back by itself, the last first, and the question is there again.
   const undo = main.getByRole('button', { name: 'Undo', exact: true });
   await undo.click();
   await expect(main.getByText('Asked Yousef today', { exact: true })).toBeVisible();
-  await expect(main.getByRole('button', { name: 'I’ve asked in person', exact: true })).toBeVisible();
+  await expect(write).toBeVisible();
   await undo.click();
   await expect(ask).toBeVisible();
   await page.context().close();
@@ -423,11 +432,16 @@ test('T1: a whole morning on one project: each thing leaves as it is dealt with 
   // Asking both of them is one thing done: with Yousef asked and Dana left to ask, it is still in hand.
   await expect(leads(page, /commitments wait on two late tasks$/)).toBeVisible();
   const ask = main.getByRole('button', { name: 'Ask Yousef for a date', exact: true });
-  const inPerson = main.getByRole('button', { name: 'I’ve asked in person', exact: true });
-  await expect(ask.or(inPerson).first()).toBeVisible();
+  const write = main.getByRole('button', { name: 'Write to Dana', exact: true });
+  /** The letter to her says that she can be asked in person too, and that is said there. */
+  const inPerson = async () => {
+    await write.click();
+    await page.getByRole('dialog', { name: 'Message' }).getByRole('button', { name: 'I’ve asked in person', exact: true }).click();
+  };
+  await expect(write).toBeVisible();
   if (await ask.count()) await ask.click();
   await expect(things(needs)).toBeVisible();
-  await inPerson.click();
+  await inPerson();
   const asked = /^Asked Dana( and Yousef)? today$/;
   await expect(main.getByText(asked)).toBeVisible();
   await expect(things(needs - 1)).toBeVisible();
@@ -470,7 +484,7 @@ test('T1: a whole morning on one project: each thing leaves as it is dealt with 
 
   // And on to the end of it.
   if (await ask.count()) await ask.click();
-  await inPerson.click();
+  await inPerson();
   await expect(main.getByText(asked)).toBeVisible();
   for (let left = needs - 3; left > 0; left -= 1) {
     await expect(things(left)).toBeVisible();

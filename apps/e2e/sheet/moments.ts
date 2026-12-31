@@ -985,7 +985,7 @@ interface Asking {
   ticks: (Place & { strong: number })[];
   /** What was done, in words, and how strong that is; none before there is anything to say. */
   said: number | null;
-  /** The button, and how strong it is; none while the question is out. */
+  /** The button that asks, and how strong it is; none while the question is out, whatever else stands in its place. */
   button: (Place & { strong: number }) | null;
 }
 const asking = (page: Page): Promise<Asking> =>
@@ -999,7 +999,7 @@ const asking = (page: Page): Promise<Asking> =>
     const drops = Array.from({ length: all.length / 3 }, (_, i) => all.slice(i * 3, i * 3 + 3)).map((three) => ({ x: Math.min(...three.map(({ x }) => x)), y: Math.min(...three.map(({ y }) => y)), end: Math.max(...three.map(({ end }) => end)), foot: Math.max(...three.map(({ foot }) => foot)) }));
     // What was done stands with the way back.
     const done = [...document.querySelectorAll('#main [data-settles="part"]')].find((node) => /Undo|تراجع/.test(node.textContent ?? ''));
-    const button = [...document.querySelectorAll('#main [data-settles="each"] [data-go]')][0];
+    const button = [...document.querySelectorAll('#main [data-settles="each"] [data-go]')].find((node) => /^(Ask|سؤال)/.test(node.textContent ?? ''));
     return {
       drops,
       ticks: [...document.querySelectorAll('#main [data-tick]')].map((node) => ({ ...placeOf(node), strong: strong(node) })),
@@ -1077,7 +1077,7 @@ const questions: Check[] = [
       for (let i = 0; i < 24; i += 1) await step(page);
       const before = await asking(page);
       await page.locator('#main').getByRole('button', { name: pick(lang, 'Undo', 'تراجع'), exact: true }).first().click();
-      await page.waitForSelector('#main [data-go]');
+      await page.locator('#main [data-go]', { hasText: /^(Ask|سؤال)/ }).waitFor();
       let last = await asking(page);
       if (last.drops.length !== before.drops.length || furthest(last.drops, before.drops) > 1.5) return 'the drops don’t turn round where they are';
       for (let frame = 1; frame < 120; frame += 1) {

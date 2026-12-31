@@ -154,10 +154,10 @@ const flowing: Answers = {
 /** The contract's date for go-live, and where the pace lands it ten weeks from today. */
 const overdue = (date: string): Status => landing('2027-03-10', { contract: { ...said['status.read'].forecast!.contract!, date }, earliest: '2027-05-06', likely: '2027-05-20', latest: '2027-05-20' });
 
-/** The two late tasks, with what is known of the first of them. */
-const first = (known: Partial<MatterTask>): Matters => ({ ...matters, matters: matters.matters.map((m) => (m.kind === 'chain' ? { ...m, tasks: m.tasks.map((t, i) => (i ? t : { ...t, ...known })) } : m)) });
+/** The two late tasks, with what is known of Yousef's. */
+const yousefs = (known: Partial<MatterTask>): Matters => ({ ...matters, matters: matters.matters.map((m) => (m.kind === 'chain' ? { ...m, tasks: m.tasks.map((t) => (t.owners[0]?.name === 'Yousef Karim' ? { ...t, ...known } : t)) } : m)) });
 
-/** Both of them can be asked in the app, with one press, and a third, whom the app can't ask, is left to be asked in person. */
+/** Both of them can be asked in the app, with one press, and a third, whom the app can't ask, is written to. */
 const reachable: Matters = {
   ...matters,
   matters: matters.matters.map((m) => (m.kind === 'chain' ? { ...m, tasks: [...m.tasks.map((t) => ({ ...t, reached: t.owners.map(({ name }) => name) })), { ...m.tasks[0]!, taskId: 'consent', name: 'Agree the wording of the consent form', daysLate: 2, owners: [{ name: 'Sami Odeh', side: 'internal' as const }], reached: [] }] } : m)),
@@ -166,9 +166,9 @@ const reachable: Matters = {
 export default {
   trouble: page(living(matters)),
   ask: page(living(reachable)),
-  /** Yousef gave a day two days ago, or was asked for one and hasn't answered: it stands beside his name, and Dana is left, whom the app can't ask. */
-  given: page(living(first({ expectedOn: '2027-03-24', needsDay: false }))),
-  waiting: page(living(first({ askedOn: '2027-03-08', needsDay: false }))),
+  /** Yousef gave a day two days ago, or was asked for one and hasn't answered: it stands beside his name, and Dana is left, whom the app can't ask: the letter to Dana leads. */
+  given: page(living(yousefs({ expectedOn: '2027-03-24', needsDay: false }))),
+  waiting: page(living(yousefs({ askedOn: '2027-03-08', needsDay: false }))),
   good: page(good),
   /** Go-live's date in the contract is over, last week and today: the word for today stands clear of the late days it is among. */
   past: page({ ...living(matters), 'status.read': overdue('2027-03-04') }),
