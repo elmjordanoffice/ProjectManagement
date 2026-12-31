@@ -136,6 +136,8 @@ describe('what an open area is headed by', () => {
     expect(healthTitle(at('en'), 'governance', null)).toBe('Decisions and changes are in order');
     // A finished project's dates may have been late: nothing asks for anything any more, and that is all it says.
     expect(healthTitle(at('en'), 'schedule', null)).toBe('No date needs attention');
+    expect(healthTitle({ ...at('en'), finish: 'unlinked' }, 'schedule', null)).toBe('No work leads to go-live yet');
+    expect(healthTitle({ ...at('ar'), finish: 'unlinked' }, 'schedule', null)).toBe('لا عمل يوصل إلى التشغيل بعد');
     expect(healthDatesTitle(at('en'), 6)).toBe('Six contract dates land late');
     expect(healthDatesTitle(at('ar'), 6)).toBe('ستة مواعيد في العقد تتأخر');
   });

@@ -4,6 +4,8 @@
  * Schedule; this only says them, each with its basis.
  */
 import { formatNumber, interpolate, pluralise, type Locale, type Plural } from './format';
+import { finishAr } from './messages/finishAr';
+import { finishEn } from './messages/finishEn';
 import { isolateName, joinList } from './names';
 import { landedLateness, slipDay, slipDue, slipMoved, slipSum, type SlipDue, type SlipReader } from './slipWords';
 
@@ -21,11 +23,14 @@ const words = {
       none: 'No go-live date yet',
       end: 'If the rest goes to plan, the work ends on {date}',
       plain: 'Plan',
+      unlinked: finishEn.unlinked.title,
       tried: 'In the plan as it is, go-live lands on {date} at the pace so far',
     },
     line: {
       contract: 'The contract asks for {date}.',
       plan: 'If the rest goes to plan, it is {date}.',
+      /** Beside the contract's date while no work leads to go-live: never go-live's own day. */
+      workEnds: finishEn.unlinked.ends,
       onPlan: 'It is the same day if the rest goes to plan.',
       noKey: 'No milestone carries a go-live date yet. It is set on the Schedule, on the milestone it belongs to.',
       noKeyReader: 'No milestone carries a go-live date yet.',
@@ -39,10 +44,16 @@ const words = {
       met: 'On its contract date',
       firstFacts: 'The dates become a plan once you confirm them. The pace is measured after four weeks of work.',
       firstTasks: 'The dates of the contract are here. The work that reaches them is not on the Schedule yet.',
+      /** No work leads to go-live, though there is some. */
+      unlinked: finishEn.unlinked.until,
+      /** The same, where a phase was linked to it. */
+      phase: 'A phase is linked to it, and a link on a phase is ignored. Link a task in the phase instead.',
       firstNone: 'The plan starts from the contract. Add it, and its dates stand here.',
     },
     act: {
       try: 'Try a change',
+      order: finishEn.unlinked.act,
+      task: finishEn.unlinked.add,
       facts: 'Check the contract’s facts',
       schedule: 'Open the Schedule',
       contract: 'Add the contract',
@@ -124,11 +135,13 @@ const words = {
       none: 'لا موعد للتشغيل بعد',
       end: 'إذا سار باقي العمل وفق الخطة، ينتهي العمل في {date}',
       plain: 'الخطة',
+      unlinked: finishAr.unlinked.title,
       tried: 'في الخطة كما هي، موعد التشغيل بالوتيرة الحالية {date}',
     },
     line: {
       contract: 'موعده في العقد {date}.',
       plan: 'وإذا سار باقي العمل وفق الخطة، فموعده {date}.',
+      workEnds: finishAr.unlinked.ends,
       onPlan: 'وهو اليوم نفسه إذا سار باقي العمل وفق الخطة.',
       noKey: 'لا يحمل أي مَعلَم موعد التشغيل بعد. يُحدَّد في الجدول الزمني، على المَعلَم الخاص به.',
       noKeyReader: 'لا يحمل أي مَعلَم موعد التشغيل بعد.',
@@ -148,10 +161,14 @@ const words = {
       met: 'في موعده المحدد في العقد',
       firstFacts: 'تصبح هذه المواعيد خطة بعد تأكيدها. ولا تُقاس الوتيرة قبل مضيّ أربعة أسابيع عمل.',
       firstTasks: 'هذه مواعيد العقد، أما العمل الذي يوصل إليها فليس في الجدول الزمني بعد.',
+      unlinked: finishAr.unlinked.until,
+      phase: 'رُبطت به مرحلة، والربط بالمراحل لا يُحتسب. اربط به مهمة من المرحلة بدلًا منها.',
       firstNone: 'تبدأ الخطة من العقد. أضفه فتظهر مواعيده هنا.',
     },
     act: {
       try: 'تجربة تغيير',
+      order: finishAr.unlinked.act,
+      task: finishAr.unlinked.add,
       facts: 'مراجعة معلومات العقد',
       schedule: 'فتح الجدول الزمني',
       contract: 'إضافة العقد',
@@ -237,6 +254,8 @@ const words = {
 export type PlanHead =
   | { is: 'pace' | 'plan'; on: string; /** A change is being tried, and this is the plan as it is. */ tried?: boolean }
   | { is: 'asked' | 'done' | 'end'; on: string }
+  /** No work leads to go-live yet: the contract's date stands under it, and the day the open work ends, if there is any. */
+  | { is: 'unlinked'; workEnds: string | null }
   | { is: 'doneNoDay' | 'delivered' | 'none' | 'plain' };
 
 /** What a page of Plan has to say for itself (apps/app/src/planHome/facts.ts). */
@@ -324,7 +343,7 @@ export function planHomeWords(locale: Locale, today: string) {
     /** Under the title: the contract's date, then what go-live is if the rest goes to plan, where the title says the pace. `days`: how late that is as well, where nothing else on the page says it. */
     under: ({ due, plan, title, days = false }: { due: SlipDue | null; plan: string | null; title: PlanHead; days?: boolean }): string => {
       const said = 'on' in title ? title.on : null;
-      return [due && title.is !== 'asked' ? interpolate(w.line.contract, { date: slipDue(at, due) }) : null, title.is === 'pace' && plan ? (plan === said ? w.line.onPlan : interpolate(w.line.plan, { date: [day(plan), days && due ? landedLateness(locale, plan, due) : null].filter(Boolean).join(comma) })) : null].filter(Boolean).join(' ');
+      return [due && title.is !== 'asked' ? interpolate(w.line.contract, { date: slipDue(at, due) }) : null, title.is === 'unlinked' && title.workEnds ? interpolate(w.line.workEnds, { date: day(title.workEnds) }) : null, title.is === 'pace' && plan ? (plan === said ? w.line.onPlan : interpolate(w.line.plan, { date: [day(plan), days && due ? landedLateness(locale, plan, due) : null].filter(Boolean).join(comma) })) : null].filter(Boolean).join(' ');
     },
     /** How go-live stands to the contract: how many days, and the words they begin. On its very day there is no number. */
     against: (days: number, basis: 'pace' | 'plan'): { figure?: string; words: string } => (days === 0 ? { words: w.lead.on[basis] } : { figure: count(Math.abs(days)), words: plenty(w.lead[days > 0 ? 'late' : 'early'][basis], Math.abs(days)) }),

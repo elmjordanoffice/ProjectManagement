@@ -1,4 +1,5 @@
 import type { Plural } from '../format';
+import { finishEn } from './finishEn';
 
 const plural = (p: Plural): Plural => p;
 
@@ -150,6 +151,7 @@ export const healthPageEn = {
         no_baseline: 'The pace isn’t measured{yet}, as no baseline is saved',
         too_early: 'It is too early to measure the pace',
         no_schedule: 'There is no Schedule{yet}',
+        unlinked: finishEn.unlinked.title,
         no_contract: 'The contract gives no date to measure the finish against',
         finished: 'It has finished, so its finish is no longer forecast',
         delivered: 'It was delivered and waits for an answer, so its finish is no longer forecast',

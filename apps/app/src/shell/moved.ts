@@ -41,19 +41,21 @@ const first = (value: string | string[] | undefined) => (Array.isArray(value) ? 
  */
 export function movedTo(pathname: string, query: Query, role: ProjectRole | null): string {
   if (pathname === '/') return PAGE_HREF.today;
+  // The project a link names is open by the time its page is drawn (state/InItsProject.tsx), so it isn't handed on.
+  const asks = queryString(query, ['in']);
   // Plan's own address once opened the Schedule, and the status strip's links to it carry a filter.
   // With a parameter it is still such a link; without one it is now Plan's home.
-  if (pathname === '/plan') return Object.keys(query).length > 0 ? `${PAGE_HREF.schedule}${queryString(query)}` : '/plan';
+  if (pathname === '/plan') return asks ? `${PAGE_HREF.schedule}${asks}` : '/plan';
   const space = /^\/space\/([^/]+)$/.exec(pathname);
-  if (space) return `${OLD_SPACE_HOMES[space[1]!] ?? PAGE_HREF.today}${queryString(query)}`;
+  if (space) return `${OLD_SPACE_HOMES[space[1]!] ?? PAGE_HREF.today}${asks}`;
   if (pathname === '/tasks' && first(query.view) === 'mine') {
     const runs = role === 'manager' || role === 'co_manager';
-    return runs ? `${PAGE_HREF.tasks}${queryString(query)}` : PAGE_HREF.today;
+    return runs ? `${PAGE_HREF.tasks}${asks}` : PAGE_HREF.today;
   }
   // The contract's dates were a view of Commitments, and are now the Dates view of Plan → Contract.
-  if (pathname === '/commitments' && first(query.view) === 'dates') return `${PAGE_HREF.contract}${queryString(query)}`;
+  if (pathname === '/commitments' && first(query.view) === 'dates') return `${PAGE_HREF.contract}${asks}`;
   for (const [from, to] of MOVED) {
-    if (pathname === from || pathname.startsWith(`${from}/`)) return `${to}${pathname.slice(from.length)}${queryString(query)}`;
+    if (pathname === from || pathname.startsWith(`${from}/`)) return `${to}${pathname.slice(from.length)}${asks}`;
   }
-  return `${pathname}${queryString(query)}`;
+  return `${pathname}${asks}`;
 }

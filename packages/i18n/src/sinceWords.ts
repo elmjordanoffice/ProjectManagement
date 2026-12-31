@@ -32,7 +32,8 @@ export type SinceLineForWords =
   | { kind: 'milestone_done'; task: string }
   | { kind: 'overdue'; task: string; due: string }
   | { kind: 'baseline'; again: boolean }
-  | { kind: 'status'; status: ProjectStatusWord; since: string; likely: string | null; finished?: { on: string | null; days: number | null } | null; before: { status: ProjectStatusWord; likely: string | null } | null }
+  /** `status` is null where what counted against the project no longer does and it has no status yet (packages/domain `noStatusYet`). */
+  | { kind: 'status'; status: ProjectStatusWord | null; since: string; likely: string | null; finished?: { on: string | null; days: number | null } | null; before: { status: ProjectStatusWord; likely: string | null } | null }
   | { kind: 'note'; body: string }
   | { kind: 'risk'; risk: string; change: 'added' | 'closed' | 'changed' }
   | { kind: 'question'; asks: SinceAsksWord; question: string }
@@ -56,6 +57,7 @@ function fieldList(locale: Locale, fields: readonly SinceTaskFieldWord[]): strin
 /** The status line: the status the snapshot holds and, where the finish at the pace so far moved, where it moved from and to; for a project that finished, the day it did. */
 function statusText(locale: Locale, line: Extract<SinceLineForWords, { kind: 'status' }>): string {
   const l = words(locale).lines;
+  if (!line.status) return l.statusNone;
   const status = interpolate(l.status, { status: projectStatusWord(locale, line.status), date: longDate(locale, line.since) });
   if (line.finished) {
     const said = line.finished.on ? `${finishedText(locale, line.finished.on, line.finished.days)}.` : l.finishedNoDate;

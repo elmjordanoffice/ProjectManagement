@@ -169,6 +169,9 @@ describe('what a row says', () => {
     expect(says(m, 'today')[0]).toBe('30 May, 30 days late');
     expect(says(m)[0]).toBe('25 Apr, due 30 Apr');
     expect(says(m, 'today', 'ar')[0]).toMatch(/^30 مايو، متأخر /);
+    // A go-live that no work leads to lands on no day: only the contract's is said, as it is planned and from today alike.
+    const apart = { ...m, start: '2027-04-30', finish: '2027-04-30', expected: null };
+    expect([says(apart), says(apart, 'today'), says(apart, 'today', 'ar')]).toEqual([['Due 30 Apr'], ['Due 30 Apr'], ['الاستحقاق 30 أبريل']]);
     const own = { start: '2027-03-01', finish: '2027-04-25', expected: '2027-05-30', due: '2027-04-18', dueSource: 'baseline' } as Partial<PlanTask>;
     expect(says(own, 'today')).toEqual(['30 May, 42 days late']);
     expect(says(own, 'today', 'ar')[0]).toMatch(/^30 مايو، متأخرة /);
@@ -216,6 +219,9 @@ it('counts what each filter leaves, and names each row the plan can’t keep', (
   const conflicts = conflictsOf(p);
   expect(conflicts.get('b')).toEqual({ why: 'link', linkId: null });
   expect(countsOf(p, new Set(conflicts.keys()))).toEqual({ all: 3, mine: 1, late: 1, behind: 1, critical: 0, dates: 1, conflicts: 1 });
+  // What the end of the plan rests on holds go-live only where work leads there.
+  const held = (unlinked?: object) => countsOf(plan([task({ critical: true })], { keyDate: { taskId: 'live', ...(unlinked ? { unlinked } : {}) } as PlanSnapshot['keyDate'] }), new Set()).critical;
+  expect([held(), held({ workEnds: '2027-04-30', work: true })]).toEqual([1, 0]);
   expect(onlyToStart(p)).toBe(true);
 });
 

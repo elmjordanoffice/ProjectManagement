@@ -58,6 +58,32 @@ export const finishBasis = (locale: Locale, basis: keyof typeof finishEn.basis):
 /** Why there is no date, or none at the pace so far. */
 export const noDateText = (locale: Locale, reason: keyof typeof finishEn.noDate): string => words(locale).noDate[reason];
 
+/** What is known of go-live while no work leads to it: the contract's date, and the day the open work ends, where each is known. */
+export interface UnlinkedForWords {
+  contract: { date: string; source?: string | null; other?: string | null } | null;
+  unlinked?: { workEnds: string | null };
+}
+
+/** "No work leads to go-live yet", and the way on: "Choose what go-live waits for", or "Add a task" where there is nothing to choose from. */
+export const unlinkedWords = (locale: Locale): { title: string; act: string; add: string; until: string } => words(locale).unlinked;
+
+/** "Make go-live wait for: Train the staff", the last of the open work linked to it in one press. */
+export const waitForText = (locale: Locale, name: string): string => interpolate(words(locale).unlinked.wait, { name: isolateName(locale, name) });
+
+/** Under that: "The contract asks for 30 September 2027. The work ends on 30 November 2027 if the rest goes to plan." */
+export function unlinkedDates(locale: Locale, { contract, unlinked }: UnlinkedForWords, length: DateLength = 'long'): string {
+  const w = words(locale).unlinked;
+  const day = contract && (contract.other ? dueDayText(locale, contract.date, contract.other, length) : contractDay(locale, contract, length));
+  return [day ? interpolate(w.contract, { date: day }) : null, unlinked?.workEnds ? interpolate(w.ends, { date: dateOf(locale, unlinked.workEnds, length) }) : null].filter(Boolean).join(' ');
+}
+
+/** Why a project has no status yet (packages/domain `NoStatusReason`): its Schedule has no task, or no work in it leads to go-live. */
+export const noStatusWhy = (locale: Locale, reason: 'no_schedule' | 'unlinked', forecast: UnlinkedForWords | null): string =>
+  reason === 'unlinked' && forecast ? [`${unlinkedWords(locale).title}.`, unlinkedDates(locale, forecast)].filter(Boolean).join(' ') : noDateText(locale, reason);
+
+const contractDay = (locale: Locale, { date, source }: { date: string; source?: string | null }, length: DateLength): string =>
+  source ? interpolate(words(locale).withSource, { date: dateOf(locale, date, length), source: contractSource(locale, source) }) : dateOf(locale, date, length);
+
 /** ", 26 days after its contract date", with the contract date itself when `contract` is given; nothing with no contract date. */
 function distance(locale: Locale, days: number | null, contract?: string): string {
   if (days === null) return '';

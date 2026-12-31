@@ -1,4 +1,5 @@
 import type { Plural } from '../format';
+import { finishAr } from './finishAr';
 import type { healthPageEn } from './healthPageEn';
 
 const plural = (p: Plural): Plural => p;
@@ -135,6 +136,7 @@ export const healthPageAr: typeof healthPageEn = {
         no_baseline: 'لم تُقَس الوتيرة{yet}، فلا خط أساس محفوظ',
         too_early: 'من المبكر قياس الوتيرة',
         no_schedule: 'لا جدول زمني{yet}',
+        unlinked: finishAr.unlinked.title,
         no_contract: 'لا موعد في العقد يُقاس عليه موعد الانتهاء',
         finished: 'انتهى المشروع، فلا توقّع لموعد انتهائه',
         delivered: 'سُلِّم وهو بانتظار الرد، فلا توقّع لموعد انتهائه',

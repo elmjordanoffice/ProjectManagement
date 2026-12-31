@@ -234,7 +234,7 @@ export function ByDate(p: PhoneProps) {
                         note={[...noteOf(row, section.id, p), ...lineOf(p.detailOf?.(row))]}
                         first={n === 0}
                         late={section.id === 'late'}
-                        day={past ? 'met' : over ? 'late' : reading === 'today' && !row.task.delivered ? 'forecast' : 'promised'}
+                        day={past ? 'met' : over ? 'late' : reading === 'today' && !row.task.delivered && row.task.expected !== null ? 'forecast' : 'promised'}
                         column={column}
                         wide={wide}
                         w={w}

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { chancesSaid, slipText, type SlipBit } from '@almodeer/i18n';
 import { areasOf, askOf, checkedOf, countAreas, datesOf, finishOf, healthAt, heldOver, isDated, linesOf, methodOf, releasesOf, standsFirst, viewsOf } from './compose';
 import type { HealthSeen } from './contract';
-import { budgetOf, CHANCES, empty, LOAD, MIXED_EARLY, MIXED_FORECAST, OUTSIDE, PACE, PAST, RECORDS, seenOf, SPRINT_FORECAST, SPRINTS, RELEASES, TOO_EARLY } from './test/portal';
+import { budgetOf, CHANCES, empty, LOAD, MIXED_EARLY, MIXED_FORECAST, OUTSIDE, PACE, PAST, RECORDS, seenOf, SPRINT_FORECAST, SPRINTS, RELEASES, TOO_EARLY, UNLINKED } from './test/portal';
 
 /** The words alone: spaces that hold a pair together and the marks that isolate a name are not read. */
 const plain = (words: string) => words.replaceAll('\u00a0', ' ').replace(/[\u2060\u2066-\u2069]/g, '');
@@ -164,6 +164,20 @@ describe('the finish', () => {
   it('says what is missing before the pace can be measured', () => {
     expect(of(seenOf({}, { forecast: TOO_EARLY })).said).toBeTruthy();
     expect(of(empty()).said).toBeTruthy();
+  });
+
+  it('gives no day while no work leads to go-live, and offers the way to put that right', () => {
+    const seen = seenOf({ contractDates: RECORDS.contractDates.map((d) => (d.key ? { ...d, expected: null } : { ...d, expected: d.due })) }, { forecast: UNLINKED });
+    expect(of(seen)).toMatchObject({ pace: null, plan: null, follows: [], act: { words: 'Choose what go-live waits for', opens: { task: 'golive', part: 'order' } } });
+    expect(plain(of(seen).said!)).toBe('No work leads to go-live yet. The contract asks for 31 August 2027 (Clause 4.1). The work ends on 30 November 2027 if the rest goes to plan.');
+    expect(methodOf(at(seen), seen)).toEqual({ finish: null, chances: null });
+    // The dates ahead aren't said to be kept while nothing says when go-live is.
+    const checked = checkedOf(at(seen), area(seen, 'schedule'), seen);
+    expect(checked.find(({ key }) => key === 'finish_after_contract')).toMatchObject({ state: 'none', words: [{ words: 'No work leads to go-live yet' }] });
+    expect(checked.find(({ key }) => key === 'dates_expected_missed')!.state).toBe('none');
+    const bare = seenOf({}, { forecast: { ...UNLINKED, unlinked: { workEnds: null, work: false } } });
+    expect(of(bare).act).toEqual({ words: 'Add a task', opens: { href: '/plan/schedule?add=task' } });
+    expect(of({ ...bare, running: false }).act).toBeNull();
   });
 
   it('waits for eight stretches and three finished projects, and says how many there are', () => {

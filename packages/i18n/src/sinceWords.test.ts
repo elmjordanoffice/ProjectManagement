@@ -44,6 +44,12 @@ describe('each line of "Since you last looked", in both languages', () => {
     }
   });
 
+  it('says that a reason ended, with no status, day or finish, while the project has no status yet', () => {
+    const [enSaid, arSaid] = both((l) => sinceLineText(l, { kind: 'status', status: null, since: '2027-03-08', likely: null, before: { status: 'off_track', likely: '2027-12-08' } }));
+    expect([enSaid, arSaid]).toEqual([en.since.lines.statusNone, ar.since.lines.statusNone]);
+    for (const said of [enSaid, arSaid]) expect(said).not.toMatch(/\d|On track|Off track|في المسار الصحيح|خارج المسار/);
+  });
+
   it('says what changed in a task and which fields', () => {
     expect(both((l) => sinceLineText(l, LINES[6]!))).toEqual([
       'Changed in Build appointment booking: the dates, the length and the links.',

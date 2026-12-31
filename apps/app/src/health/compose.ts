@@ -30,6 +30,7 @@ import {
   slipBasis,
   slipText,
   stretchRows,
+  unlinkedWords,
   type ChancesForWords,
   type HealthAt,
   type HealthCheckKey,
@@ -40,7 +41,7 @@ import {
 } from '@almodeer/i18n';
 import type { ContractDay } from '../drawings/chain/contract';
 import type { HealthCheck, HealthRing, HealthSeen, Load } from './contract';
-import { checkOpens, FEEDS, itemOpens, type Opens } from './targets';
+import { ADD_TASK, checkOpens, FEEDS, itemOpens, type Opens } from './targets';
 
 export const STONE = { late: 'late', attention: 'risk', fine: 'done', no_data: 'none' } as const satisfies Record<CheckState, StoneState>;
 const STATES = ['late', 'attention', 'fine', 'no_data'] as const satisfies readonly CheckState[];
@@ -49,7 +50,7 @@ const STATES = ['late', 'attention', 'fine', 'no_data'] as const satisfies reado
 function finishIs({ forecast: f }: HealthSeen): HealthAt['finish'] {
   if (f.delivered) return 'delivered';
   if (f.case === 'finished') return 'finished';
-  if (f.case === 'no_schedule' || f.case === 'no_baseline' || f.case === 'too_early') return f.case;
+  if (f.case === 'no_schedule' || f.case === 'unlinked' || f.case === 'no_baseline' || f.case === 'too_early') return f.case;
   return 'no_contract';
 }
 
@@ -177,6 +178,8 @@ export interface FinishPart {
   said: string | null;
   pace: { name: string; sum: { terms: string; comes: string } | null; told: SlipBit[] } | null;
   plan: { name: string; told: SlipBit[] } | null;
+  /** The way to put it right, where no work leads to go-live yet. */
+  act: { words: string; opens: Opens } | null;
   /** Where the finish follows the releases: how each one's likely date comes about, and what the work beside them is counted at. */
   follows: string[];
 }
@@ -184,10 +187,14 @@ export interface FinishPart {
 /** How the finish is worked out: the sums a person can redo, or why there are none. */
 export function finishOf(at: HealthAt, { forecast: f, running }: Pick<HealthSeen, 'forecast' | 'running'>): FinishPart {
   const w = healthPageWords(at.locale).finish;
-  const none = { pace: null, plan: null, follows: [] };
+  const none = { pace: null, plan: null, act: null, follows: [] };
   const said = forecastSentence(at.locale, f, running ? 'manager' : 'other');
   if (f.delivered) return { ...none, title: w.delivered, said };
   if (f.case === 'finished') return { ...none, title: w.finished, said };
+  if (f.unlinked && f.key && running) {
+    const { act, add } = unlinkedWords(at.locale);
+    return { ...none, title: w.title, said, act: f.unlinked.work ? { words: act, opens: { task: f.key.taskId, part: 'order' } } : { words: add, opens: { href: ADD_TASK } } };
+  }
   if (f.case !== 'range' || !f.likely || !f.earliest) return { ...none, title: w.title, said };
   const due = f.contract?.date ?? null;
   const [plan, pace] = [slipBasis(at.locale, ['plan']), slipBasis(at.locale, ['pace'])].map((basis) => basis.charAt(0).toUpperCase() + basis.slice(1)) as [string, string];
@@ -197,6 +204,7 @@ export function finishOf(at: HealthAt, { forecast: f, running }: Pick<HealthSeen
   return {
     title: w.title,
     said: null,
+    act: null,
     pace: { name: pace, sum: counted && finishSum(at.locale, counted), told: counted ? finishTold(at, counted) : finishDay(at, f.likely, due) },
     plan: { name: plan, told: finishDay(at, f.earliest, due) },
     follows,

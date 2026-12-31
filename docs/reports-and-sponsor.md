@@ -328,8 +328,17 @@ The forecast never draws a band it cannot support. In each case the sentence say
 | Fewer than 20 working days since the baseline's first task started, or the baseline planned less than 5% of its work by today | The earliest date alone: "The pace is measured only after four weeks of work, once the baseline has planned 5% of the work by today." | «لا تُقاس الوتيرة قبل مضيّ أربعة أسابيع عمل، وقبل أن يبلغ ما خطّط له خط الأساس حتى اليوم 5% من العمل.» |
 | A pace below 0.2 | The earliest date, and "At the pace so far the work would take more than five times as long as planned, so no date is given." No likely dot. The status rule counts this as a likely finish after the contract date (section 9.2) | «بالوتيرة الحالية يستغرق العمل أكثر من خمسة أضعاف المدة المخطط لها، لذا لا يُعطى موعد.» |
 | No key date and no project finish date | "There is no contract date to measure against." The dates show without a reference line | «لا يوجد موعد في العقد للمقارنة به.» |
+| No work leads to go-live yet (E181), with work on the Schedule | "No work leads to go-live yet", "The contract asks for {contract}. The work ends on {day} if the rest goes to plan." No day is given for go-live, no band and no likely dot. The managers are offered "Choose what go-live waits for" | «لا عمل يوصل إلى التشغيل بعد»، «موعده في العقد {contract}. ينتهي العمل في {day} إذا سار باقيه وفق الخطة.» |
+| The same on a plan of milestones alone | The same without the day the work ends, and "Add a task" for the managers | The same |
 | No Schedule, for the managers | The empty state: "Add the Schedule to see when the project will finish." | «أضف الجدول الزمني لترى متى ينتهي المشروع.» |
 | No Schedule, for everyone else | "The project has no Schedule yet, so no finish can be forecast." | «لم يُعَدّ للمشروع جدول زمني بعد، فلا يمكن توقّع موعد انتهائه.» |
+
+**A go-live that no work leads to (E181, 31 December 2026).** The Schedule puts a milestone with a deadline and nothing before it on its contract date, whatever happens to the rest. Read as a forecast, that day promised a go-live on time while the work ended two months later, and the project was "On track". So the forecast answers `unlinked` (`isUnlinked` in `packages/domain/src/forecast.ts`), with no date for go-live and, beside it and never in its place, the day the open work ends (`unlinked.workEnds`) and whether there is any work at all (`unlinked.work`).
+- **What leads to it** is what the Schedule itself follows: a link to the milestone, straight or through other pieces, from a task with a length or an item in a sprint, and a release or a phase in sprints that delivers it. A link to or from a phase is ignored there, so it doesn't count here, and the page says so where a phase was linked. A chain of milestones alone doesn't count either.
+- **It is silent** once go-live is done, or delivered and waiting, and when all the work there was is done. Work that ends after go-live although some work does lead to it, such as training or a warranty, is not this case.
+- **Every page says the same**, from `unlinkedWords` and `unlinkedDates` in `packages/i18n/src/finishWords.ts`: Plan, Today's tile for work that fell behind, the Schedule read from today, What if, Project health, the portfolio, the sponsor's page and a report. "Make go-live wait for: {the last of the open work}" links it in one press (`useGoLiveWaits` in `apps/app/src/plan/goLiveWaits.ts`), on Plan, on Today, in What if, and in the panel that has just added the contract's milestones. It is never linked by itself.
+- **No work is said to hold go-live** while none leads to it: the Schedule's and the tasks' filter, a task's own panel, who could give in a busy week and What if's list of what else moves leave it out. The Schedule still draws the path to the end of the work, and go-live's own row gives the contract's date alone.
+- **A client is never told that our plan isn't linked.** They read the contract's date alone, and the draft of their report tells the manager why the likely day is missing.
 
 ### 6.4 The demo
 
@@ -552,6 +561,10 @@ Arabic:
 > النسخة {n} من القاعدة، المعمول بها منذ {date}.
 
 The time zone is the project's, the one `todayIn` already uses.
+
+**No status yet.** The rule starts at "On track" and looks for what counts against it, so where the plan can't say when the project finishes, finding nothing is no ground for that word. `noStatusYet` in `packages/domain/src/status.ts` keeps it back for every reader alike, with the reason: the Schedule has no task (`no_schedule`), or no work leads to go-live (`unlinked`, section 6.3, E181). A reason that counts without go-live's date, such as a date missed or a payment overdue, keeps its status and shows. A likely finish after the contract that had begun to count clears as any reason does, after 5 working days.
+- **It is no new version of the rule.** What counts, and after how long, is as it was; the snapshot goes on holding the rule's own status, as it does for a finished project, and only what is shown is kept back.
+- **It is no event.** A project whose stored "On track" reads "no status yet" from now on gets no line in "Since you last looked", no entry in what changed and no message to anyone, and none once the work is linked. The days already stored keep the word and the dates they had (`hadNoStatus`).
 
 ### 9.4 How long a reason holds
 

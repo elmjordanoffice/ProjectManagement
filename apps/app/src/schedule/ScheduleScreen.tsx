@@ -122,7 +122,7 @@ function Desk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: string[]
       />
     ) : reading === 'today' ? (
       !phone ? (
-        <MoveBar landing={page.landing} move={page.move} w={w} whatIf={whatIf} />
+        <MoveBar landing={page.landing} waits={page.goLiveWaits} move={page.move} w={w} whatIf={whatIf} />
       ) : page.move?.count ? (
         <HeldBar landing={page.landing} move={page.move} w={w} gone={gone} />
       ) : null
@@ -186,7 +186,7 @@ function Desk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: string[]
           <View ref={area} style={phone ? null : { flex: 1, minHeight: 0 }}>
             {answering ? (
               <View ref={answer}>
-                <PhoneAnswer landing={page.landing} move={page.move} w={w} whatIf={whatIf} />
+                <PhoneAnswer landing={page.landing} waits={page.goLiveWaits} move={page.move} w={w} whatIf={whatIf} />
               </View>
             ) : null}
             {drawn.length ? <Rows page={page} timeline={timeline} table={table} /> : <NoneShown page={page} />}
