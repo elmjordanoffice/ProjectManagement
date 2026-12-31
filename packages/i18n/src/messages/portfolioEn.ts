@@ -11,7 +11,6 @@ const plural = (p: Plural): Plural => p;
 export const portfolioEn = {
   /** The desktop's columns beside each row (section 6.2). */
   columns: {
-    none: 'None',
     /** No risk is confirmed, so none can be said to need attention or not to. */
     noRegister: 'No register yet',
     /** Read out where a project's figures could not be worked out and the cell shows a dash. */

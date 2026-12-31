@@ -93,18 +93,29 @@ export function stageStands(at: HeadlineAt, stage: StageKey, checks: { open: num
 /** "2 of 5 ready". */
 export const readyOf = (locale: Locale, { ready, total }: { ready: number; total: number }): string => interpolate(stagesPageWords(locale).path.ready, { ready: formatNumber(locale, ready), total: formatNumber(locale, total) });
 
-/** A stage on the path as it is heard: "Starting up, 2 of 5 ready, the management stage now". */
-export function stageSaid(locale: Locale, stage: { name: string; is: 'now' | 'passed' | 'ahead' | 'along'; checks: { ready: number; total: number } | null }): string {
-  const { path } = stagesPageWords(locale);
-  const stands = stage.is === 'now' ? path.now : stage.is === 'passed' ? path.passed : null;
-  return [stage.name, stage.checks ? readyOf(locale, stage.checks) : null, stands].filter(Boolean).join(locale === 'ar' ? '، ' : ', ');
+/** A stage on the path: where it stands to the project, its checks, and for one behind it the last day the project moved on from it, where the trail tells. */
+export interface StageSaid {
+  is: 'now' | 'passed' | 'ahead' | 'along';
+  checks: { open: number; ready: number; total: number } | null;
+  leftOn: string | null;
 }
 
-/** Under a stage's name where they stand in a column: "5 of 5 ready, passed". The one the project is in shows that itself. */
-export function stageNote(locale: Locale, { is, checks }: { is: 'now' | 'passed' | 'ahead' | 'along'; checks: { ready: number; total: number } | null }): string | null {
-  if (!checks) return null;
-  const ready = readyOf(locale, checks);
-  return is === 'passed' ? `${ready}${locale === 'ar' ? '،' : ','} ${stagesPageWords(locale).path.passed}` : ready;
+/** What is behind the project was passed on a day, with so much still open; how much of it was ready says nothing any more. */
+function standsOf(at: SlipReader, { is, checks, leftOn }: StageSaid): string[] {
+  const { path } = stagesPageWords(at.locale);
+  if (is !== 'passed') return checks ? [readyOf(at.locale, checks)] : [];
+  return [leftOn ? interpolate(path.passedOn, { date: slipDay(at, leftOn) }) : path.passed, checks?.open ? pluralise(at.locale, path.stillOpen, checks.open) : ''].filter(Boolean);
+}
+
+const listed = (locale: Locale, parts: readonly string[]) => parts.join(locale === 'ar' ? '، ' : ', ');
+
+/** The stage as it is heard: "Starting up, 2 of 5 ready, the management stage now", "Planning, passed on 15 March, 5 still open". */
+export const stageSaid = (at: SlipReader, stage: StageSaid & { name: string }): string => listed(at.locale, [stage.name, ...standsOf(at, stage), ...(stage.is === 'now' ? [stagesPageWords(at.locale).path.now] : [])]);
+
+/** Under a stage's name or its stones: "Passed on 15 March, 5 still open". The one the project is in shows that itself. */
+export function stageNote(at: SlipReader, stage: StageSaid): string | null {
+  const said = listed(at.locale, standsOf(at, stage));
+  return stage.checks ? said.charAt(0).toUpperCase() + said.slice(1) : null;
 }
 
 /** The way on from a list with checks still open: "Start Planning with these open". */

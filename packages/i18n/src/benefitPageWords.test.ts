@@ -4,7 +4,9 @@ import {
   benefitBefore,
   benefitFigure,
   benefitGoal,
+  benefitHead,
   benefitHeadline,
+  benefitsHead,
   benefitName,
   benefitNothing,
   benefitOften,
@@ -98,6 +100,17 @@ describe('the large things', () => {
   it('says go-live only where all of them wait for it', () => {
     expect(lines(benefitsHeadline(en, { not_started: 3 }, none))).toBe('Benefits are measured / after go-live');
     expect(lines(benefitsHeadline(en, { not_started: 3 }, { noTarget: 0, notByLive: 1 }))).toBe('No benefit is / measured yet');
+  });
+
+  it('gives the day go-live is due before it, in the page’s head', () => {
+    expect(plain(benefitsHead(en, { not_started: 3 }, none, '2027-08-31'))).toBe('Benefits are measured after go-live, planned for 31 August');
+    expect(plain(benefitsHead(ar, { not_started: 3 }, none, '2027-08-31'))).toBe('تُقاس المنافع بعد التشغيل المقرر في 31 أغسطس');
+    // Without the day, and where one waits for something else or is measured already, it is what it was.
+    expect(plain(benefitsHead(en, { not_started: 3 }, none, null))).toBe('Benefits are measured after go-live');
+    expect(plain(benefitsHead(en, { not_started: 3 }, { ...none, notByLive: 1 }, '2027-08-31'))).toBe('No benefit is measured yet');
+    expect(plain(benefitsHead(en, { not_started: 1, short: 1 }, none, '2027-08-31'))).toBe('One benefit is short of its target');
+    expect(plain(benefitHead(en, { is: 'live', by: '2027-08-31' }, calls))).toBe('Measured after go-live, planned for 31 August');
+    expect(plain(benefitHead(ar, { is: 'live', by: null }, calls))).toBe('تُقاس بعد التشغيل');
   });
 
   it('says one benefit’s own standing', () => {

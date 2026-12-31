@@ -1,11 +1,11 @@
 /**
  * The line every space of an archived project carries (docs/knowledge-and-archive.md section 10.2):
- * "Read-only. Archived on 10 March 2027 · Hana Aziz." In words, with the archive's icon and no colour
+ * "Read-only. Archived on 10 March 2027 · Hana Aziz.", and on the pages of its benefits "Archived. Values can still be recorded." In words, with the archive's icon and no colour
  * to read. It stands still over the page, on the quiet ground from the window's edge.
  */
 import { View } from 'react-native';
 import { archivedBanner } from '@almodeer/i18n';
-import { usePathname } from 'expo-router';
+import { useGlobalSearchParams, usePathname } from 'expo-router';
 import { useLook, Words } from '../kit';
 import { PAGE_HREF, useInKnowledge, useInOrganisation } from '../shell/nav';
 import { useSponsorChoice } from '../status/data';
@@ -20,12 +20,14 @@ export function useArchivedLine(): { readOnly: string; rest: string } | null {
   const inOrganisation = useInOrganisation();
   const inKnowledge = useInKnowledge();
   const pathname = usePathname();
+  const { view } = useGlobalSearchParams<{ view?: string }>();
   const sponsorChoice = useSponsorChoice();
   // Only the archived project's own pages carry it: not the organisation's, not Knowledge, and not the sponsor's
   // short list across their projects, which marks the archived one "Archived" on its own row.
   const acrossProjects = pathname === PAGE_HREF.sponsorHome && sponsorChoice.chosen !== project?.id;
   if (!project?.archivedOn || inOrganisation || inKnowledge || acrossProjects) return null;
-  return archivedBanner(locale, { on: project.archivedOn, by: project.archivedBy });
+  const inBenefits = pathname.startsWith(`${PAGE_HREF.scope}/benefits/`) || (pathname === PAGE_HREF.scope && view === 'benefits');
+  return archivedBanner(locale, { on: project.archivedOn, by: project.archivedBy }, inBenefits);
 }
 
 export function ArchivedBanner() {

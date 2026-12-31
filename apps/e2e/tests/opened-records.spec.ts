@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
-import { commitmentPageWords, en as m, teamPageWords, whatIfPageWords } from '@almodeer/i18n';
+import { commitmentPageWords, en as m, teamPageWords, waitWords, whatIfPageWords } from '@almodeer/i18n';
 import { resetDatabase } from '../global-setup';
 import { newColleague } from './database-clock';
 import { DEMO, USERS, presetLook, said, signInAs, trpc } from './helpers';
@@ -30,7 +30,7 @@ async function before(browser: Browser, size: { width: number; height: number },
 }
 
 const onItsWay = (page: Page) => page.getByRole('main').getByTestId('loading').first();
-const name = (page: Page, words: string) => page.getByRole('main').getByRole('heading', { level: 2, name: words });
+const heads = (page: Page, words: string) => page.getByRole('main').getByRole('heading', { level: 2, name: words });
 
 const addEntry = async (request: APIRequestContext, title: string) =>
   (
@@ -62,11 +62,12 @@ for (const [i, { on, size }] of VIEWS.entries()) {
       const { person } = teamPageWords('en', TODAY);
       const [joined, never] = i ? ['Tala Odeh', 'Samer Issa'] : ['Dina Saab', 'Karim Nader'];
       const panel = (title: string) => page.getByRole('dialog', { name: title });
+      const about = (somebody: string) => page.getByRole('main').getByRole('button', { name: waitWords('en', TODAY).about(somebody), exact: true });
 
       reading.older();
       await page.goto(`/run/commitments?who=${await newColleague(joined)}`);
       reading.hold();
-      await name(page, joined).click();
+      await about(joined).click();
       await expect(panel(m.team.title)).toBeVisible();
       await reading.waits();
       await expect(said(page, person.gone)).toHaveCount(0);
@@ -77,7 +78,7 @@ for (const [i, { on, size }] of VIEWS.entries()) {
       // The next one never comes into what the page reads.
       reading.older();
       await page.goto(`/run/commitments?who=${await newColleague(never)}`);
-      await name(page, never).click();
+      await about(never).click();
       await expect(said(page, person.gone)).toBeVisible();
       await expect(page.getByRole('dialog')).toHaveCount(0);
       await leave(page);
@@ -139,12 +140,12 @@ for (const [i, { on, size }] of VIEWS.entries()) {
       await page.goto(`/run/commitments?who=${id}`);
       await reading.waits();
       // The page has what it read earlier, and the person isn't in it.
-      await expect(page.getByRole('group', { name: w.whose })).toBeVisible();
+      await expect(page.getByRole('main').getByRole('heading', { level: 1, name: w.title })).toBeVisible();
       await expect(onItsWay(page)).toBeVisible();
       await expect(somebody).toHaveCount(0);
       await expect(said(page, gone)).toHaveCount(0);
       reading.now();
-      await expect(name(page, joined)).toBeVisible();
+      await expect(heads(page, waitWords('en', TODAY).heads(joined).waitsFor)).toBeVisible();
 
       for (const locale of ['en', 'ar'] as const) {
         await trpc(page.request, 'me.updatePreferences', { locale }, 'mutation');
@@ -153,7 +154,7 @@ for (const [i, { on, size }] of VIEWS.entries()) {
         await expect(said(page, teamPageWords(locale, TODAY).person.gone)).toBeVisible();
         // Under it stands the list, by why each commitment stands where it does.
         await expect(page.getByRole('main').getByText(commitmentPageWords(locale, TODAY).groups.open).first()).toBeVisible();
-        await expect(name(page, USERS.layla.name)).toHaveCount(0);
+        await expect(heads(page, waitWords(locale, TODAY).heads(null).waitsFor)).toHaveCount(0);
       }
       await trpc(page.request, 'me.updatePreferences', { locale: 'en' }, 'mutation');
       await leave(page);

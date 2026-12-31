@@ -30,12 +30,11 @@ import { todayOf } from '../living/load';
 import { todayIn } from '../plan/snapshot';
 import { signLink, verifyLink } from '../transfer/links';
 import { reportDocument } from './document';
+import { LOGO_PATH } from './letterhead';
 import { frozenContent, frozenLogo, readReport, readTemplates, reportApproved, reportFacts, templateServesAudience } from './load';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-/** Where the organisation's logo is read from, with a link signed for one member (organisation.settings). */
-export const LOGO_PATH = '/api/organisation/logo';
 
 const LINK_TOKEN = /^[A-Za-z0-9_-]{43}$/;
 /** Signed for no one: the live link's own token is the key. */
@@ -229,7 +228,7 @@ export function deliveryRoutes({ env, db, pdf, files, session, orgHeader }: Deps
     return c.json({ id, name, fields: check.fields }, 201);
   });
 
-  routes.post('/api/organisation/logo', sameSite, bodyLimit({ maxSize: MAX_LOGO_BYTES + 256 * 1024, onError: (c) => refuse(c, 413, 'too_large') }), async (c) => {
+  routes.post(LOGO_PATH, sameSite, bodyLimit({ maxSize: MAX_LOGO_BYTES + 256 * 1024, onError: (c) => refuse(c, 413, 'too_large') }), async (c) => {
     const who = await session(c.req.raw.headers);
     if (!who) return refuse(c, 401, 'sign_in_required');
     const orgId = c.req.header(orgHeader);
@@ -249,15 +248,16 @@ export function deliveryRoutes({ env, db, pdf, files, session, orgHeader }: Deps
   });
 
   routes.get(LOGO_PATH, async (c) => {
-    const link = verifyLink(env.FILE_SIGNING_SECRET, LOGO_PATH, c.req.query(), ['h']);
+    const link = verifyLink(env.FILE_SIGNING_SECRET, LOGO_PATH, c.req.query(), ['k']);
     if (!link) return refuse(c, 403, 'link_expired');
     // Read again as the member the link names: someone who has left the organisation since cannot use it.
-    const logo = await withContext(db, link.grant, async (tx) => {
-      const rows = await tx.execute<{ logo_key: string | null; logo_type: string | null }>(sql`select logo_key, logo_type from organisation where id = app.org_id()`);
-      return rows.rows[0];
-    });
-    if (!logo?.logo_key || !logo.logo_type) return refuse(c, 404, 'not_found');
-    return c.body(Buffer.from(await files.get(logo.logo_key)), 200, { 'content-type': logo.logo_type, 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' });
+    const theirs = await withContext(db, link.grant, async (tx) => (await tx.execute(sql`select 1 from organisation where id = app.org_id()`)).rows.length > 0);
+    if (!theirs) return refuse(c, 404, 'not_found');
+    // Which logo it is was signed with the link: an approved paper keeps the one it was approved with.
+    const bytes = await files.get(link.params.k!);
+    const check = checkLogo(bytes);
+    if (!check.ok) return refuse(c, 404, 'not_found');
+    return c.body(Buffer.from(bytes), 200, { 'content-type': `image/${check.type}`, 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' });
   });
 
   return routes;

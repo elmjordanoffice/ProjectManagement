@@ -10,7 +10,7 @@
  */
 import { TRPCError } from '@trpc/server';
 import { sql, type Tx } from '@almodeer/db';
-import { ClosurePackContent, occurrences, packItemType, packOffer, type PackItem, type PackLetter, type PackOffer, type PackOpenLine, type PackState, packState } from '@almodeer/domain';
+import { ClosurePackContent, occurrences, packItemType, packLateBy, packOffer, type PackItem, type PackLetter, type PackOffer, type PackOpenLine, type PackState, packState } from '@almodeer/domain';
 import { codeLetter, packItemName, packLetterLines, type Locale } from '@almodeer/i18n';
 import { createHash } from 'node:crypto';
 import { loadDue } from '../living/load';
@@ -453,7 +453,7 @@ export function linesKey(content: ClosurePackContent, locale: Locale): string {
 /** The pack's content as the line composer reads it: removed lines left out. */
 export function linesInput(content: ClosurePackContent) {
   const gone = new Set(content.removed.map((r) => r.id));
-  return { ...content, payments: content.payments.filter((p) => !gone.has(p.id)), open: content.open.filter((l) => !gone.has(l.id)) };
+  return { ...content, milestones: content.milestones.map((m) => ({ ...m, late: packLateBy(m) })), payments: content.payments.filter((p) => !gone.has(p.id)), open: content.open.filter((l) => !gone.has(l.id)) };
 }
 
 /** Code's own letter in each language of the pack. */
@@ -486,8 +486,8 @@ async function underNumbersNow(tx: Tx, projectId: string, keep: ClosurePackConte
 
 /**
  * Composes the pack's content from the records as they stand now (section 4.3), keeping what the managers
- * chose: the lines they removed, the entries they added and included, and a letter Deputy drafted or a
- * manager edited. Code's own letter is written again, so its date to answer by is always the pack's.
+ * chose: the lines they removed, the entries they added and included, why a milestone was late, and a letter
+ * Deputy drafted or a manager edited. Code's own letter is written again, so its date to answer by is always the pack's.
  */
 export async function composeContent(
   tx: Tx,
@@ -497,7 +497,9 @@ export async function composeContent(
 ): Promise<ClosurePackContent> {
   const head = await headOf(tx, pack.project_id);
   const items = await withCopies(tx, contentItems(await packItemRows(tx, pack.id)));
-  const milestones = await milestonesOf(tx, pack.project_id, pack.party_id);
+  // A reason stays with its milestone for as long as that is late.
+  const why = new Map(keep?.milestones.map((m) => [m.id, m.lateWhy]));
+  const milestones = (await milestonesOf(tx, pack.project_id, pack.party_id)).map((m) => ({ ...m, ...((packLateBy(m) ?? 0) > 0 && why.get(m.id) ? { lateWhy: why.get(m.id) } : {}) }));
   const payments = await paymentsOf(tx, pack.project_id, pack.party_id);
   const kept = keep?.open.filter((l) => l.type === 'entry') ?? [];
   const open = [...(await openOf(tx, pack.project_id, pack.party_id, ctx.userId, ctx.pinned, ctx.today)), ...kept];

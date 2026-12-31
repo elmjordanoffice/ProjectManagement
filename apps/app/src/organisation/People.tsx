@@ -62,7 +62,7 @@ function Everyone({ people }: { people: Those }) {
           <Section list name={w.invited} note={w.invitedNote}>
             <Rows label={w.invited}>
               {waiting.map(({ id, email, role, worksUntil }) => (
-                <Row key={id} face={<Face size="small" />} name={email} note={<Facts of={[m.orgRoles[role], interpolate(w.linkUntil, { date: formatDate(locale, worksUntil, 'long') })]} />} open={{ onPress: () => setOpen(id) }} />
+                <Row key={id} face={<Face size="small" />} name={email} note={<Facts of={[m.orgRoles[role], interpolate(w.linkUntil, { date: formatDate(locale, worksUntil, 'long') })]} />} open={{ onPress: () => setOpen(id) }} caret />
               ))}
             </Rows>
           </Section>
@@ -111,6 +111,7 @@ function PersonRow({ one, onOpen }: { one: Someone; onOpen: () => void }) {
         </Words>
       }
       open={{ onPress: onOpen }}
+      caret
     />
   );
 }

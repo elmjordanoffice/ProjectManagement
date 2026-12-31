@@ -1,5 +1,6 @@
 import { LivePage } from '@/reports/paper/LivePage';
 import { ReportPage } from '@/reports/paper/ReportPage';
+import { LOGO } from '../answers/logo';
 import { as, links, live, lists, open, pages, project, rules, type Both, type Managed, type ReportPage as Served } from '../answers/reports';
 import { Refused, served, type Answers } from '../served';
 
@@ -70,6 +71,8 @@ export default {
   noWords: page(got(draft, words(draft, null))),
   coManager: page({ ...as({ myRole: 'co_manager' }), ...got(hana, written(hana)) }),
   late: page(got(draft, { ...written(draft), late: true, occursOn: '2027-03-08' })),
+  /** With the organisation's logo, as it will be sent. */
+  logo: page(got(draft, { ...written(draft), logo: LOGO })),
   approved: page(got(approved, written(approved))),
   approvedCo: page({ ...as({ myRole: 'co_manager' }), ...got(approved, { ...written(approved), actions: { ...approved.en.actions, deliver: false, reopen: false, cancel: false } }) }),
   stale: page(got(approved, { ...written(approved), approvalMatches: false })),

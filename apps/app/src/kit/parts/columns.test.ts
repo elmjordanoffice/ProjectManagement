@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { columnWidths, movedOn, nextOn, pastEdge } from './columns';
+import { columnWidths, movedOn, nextOn, partsOver, pastEdge } from './columns';
 
 describe('movedOn', () => {
   it('counts from where the line starts', () => {
@@ -50,6 +50,22 @@ describe('columnWidths', () => {
     expect(columnWidths(['rest', 140, 160], 350, 2).widths[0]).toBe(200);
     // Giving way may be all it takes.
     expect(columnWidths(['rest', 100], 590, 2)).toEqual({ widths: [390, 200], slides: false, under: null });
+  });
+});
+
+describe('partsOver', () => {
+  it('names once what columns beside each other are parts of, and leaves the first one, which stays, by itself', () => {
+    const [work, decided] = [{ over: 'Commitments' }, { over: 'Decisions' }];
+    expect(partsOver([{}, work, work, work, decided, decided, {}, {}])).toEqual([
+      { over: undefined, from: 0, to: 1 },
+      { over: 'Commitments', from: 1, to: 4 },
+      { over: 'Decisions', from: 4, to: 6 },
+      { over: undefined, from: 6, to: 8 },
+    ]);
+    expect(partsOver([work, work])).toEqual([
+      { over: 'Commitments', from: 0, to: 1 },
+      { over: 'Commitments', from: 1, to: 2 },
+    ]);
   });
 });
 

@@ -532,8 +532,7 @@ export const registersRouter = router({
       const fact = factById(await currentFacts(tx, projectId), factId, ['deliverable']);
       // Two presses at once take turns, and the second finds the first one's.
       await tx.execute(sql`select 1 from project where id = ${projectId} for no key update`);
-      const has = await tx.execute(sql`select 1 from record_link where project_id = ${projectId} and ((from_type = 'deliverable' and from_fact_key = ${fact.key} and to_type = 'plan_task')
-                                                                                                   or (to_type = 'deliverable' and to_fact_key = ${fact.key} and from_type = 'plan_task')) limit 1`);
+      const has = await tx.execute(sql`select 1 from app.deliverable_tasks(${projectId}) where fact_key = ${fact.key}`);
       if (has.rows[0]) throw new TRPCError({ code: 'CONFLICT', message: 'changedElsewhere' });
       const client = (await tx.execute<{ id: string }>(sql`select id from party where project_id = ${projectId} and kind = 'client' order by created_at limit 1`)).rows[0];
       const clause = fact.date ? clauseOf(fact) : null;

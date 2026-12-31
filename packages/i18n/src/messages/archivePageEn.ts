@@ -9,22 +9,34 @@ export const archivePageEn = {
   open: [plural({ one: '1 thing still open', other: '{count} things still open' }), 'before archiving'] as [Plural, string],
   kept: ['Everything is kept', 'and ready to archive'] as string[],
   soFar: ['Everything is kept', 'so far'] as string[],
-  /** Where a reason stands in the place of something that isn't kept. */
-  clear: ['Nothing still open', 'before archiving'] as string[],
-  clearSoFar: ['Nothing still open', 'so far'] as string[],
+  /** Where nothing is open but what somebody answered with a reason: what that is stands on the second line. */
+  readyBut: 'Ready to archive,',
+  soFarBut: 'Nearly everything is kept,',
+  but: {
+    signed_copy_missing: plural({ one: 'one signed copy still to come', other: '{count} signed copies still to come' }),
+    other: plural({ one: 'one thing left open with a reason', other: '{count} things left open with a reason' }),
+  },
   archived: 'Archived on {date}',
   counted: '{met} of {total} checks are in place',
-  /** After the count: those that a reason settles. */
-  countedAnswered: plural({ one: '1 is answered with a reason', other: '{count} are answered with a reason' }),
   onlyRead: 'Everything here can still be read, and nothing can be changed.',
   notYet: 'A project is archived from its last stage, Closing.',
+  /** For a manager who can't archive it, once nothing holds it back: who does, and a message to say that it is ready. */
+  tell: {
+    by: '{name} archives it.',
+    go: 'Tell {name} it’s ready',
+    subject: '{project} is ready to archive',
+    body: 'Hello {name},\n\nI have gone through what the archive will hold. {met} of {total} checks are in place and nothing is open, so you can archive {project} on the page “{page}”.\n\n{me}',
+  },
   stages: 'Open Stages',
   others: 'Also open',
   inPlace: 'In place',
-  withReason: 'Answered with a reason',
+  /** The line they fold into while another check is still open. */
+  allInPlace: '{count} in place',
   /** Over the checks that had nothing of their kind to look at. */
   nothing: 'Nothing to check',
   left: 'Left open',
+  /** Over what is still not kept, and somebody said why. */
+  withReason: 'Left open, with a reason',
   /** Ways to what settles a check. */
   ways: {
     contract: 'Add the contract',
@@ -57,7 +69,7 @@ export const archivePageEn = {
   linksStay: 'Archiving doesn’t stop them: a client may be reading through one.',
   stop: plural({ one: 'Stop this link', other: 'Stop all of them' }),
   stopped: 'No link opens any more',
-  takeAll: 'Take it with you',
+  takeAll: 'A full copy',
   takeAllNote: 'Every file of the project in one, with a list of what is in it.',
   archive: 'Archive the project',
   archiveOpen: plural({ one: 'Archive with this one open', other: 'Archive with these open' }),

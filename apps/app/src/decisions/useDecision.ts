@@ -71,8 +71,11 @@ export function useDecisionActs({ id, version }: { id: string; version: number }
     mutationKey: [['decisions', kind]],
     mutationFn: run,
     meta: { saysWhy: true },
-    // Refused, it may have changed meanwhile: the page then says what it is now.
-    onSettled: () => reread(),
+    // Refused, it may have changed meanwhile: that is said at once, and the page says what it is now as soon as it has read it.
+    onSettled: (_kept: O | undefined, refused: unknown) => {
+      const read = reread();
+      return refused ? undefined : read;
+    },
   });
   const answered = () => Promise.all([refresh(), ...[trpc.sponsor, trpc.status, trpc.comments].map((part) => qc.invalidateQueries(part.pathFilter()))]);
   return {

@@ -131,7 +131,7 @@ export function AddPanel({ parties, from = null, named = '', within, w, onClose,
               <Choices
                 whole
                 label={w.asking.company}
-                choices={[...parties.map((p) => ({ id: p.id, words: p.name, note: sideWords(w, p, parties, false) })), { id: ANOTHER, words: a.another, note: a.anotherNote }]}
+                choices={[...parties.map((p) => ({ id: p.id, words: p.name, note: sideWords(w, p, parties, false) })), { id: ANOTHER, words: a.another }]}
                 chosen={now.side}
                 onChoose={(side) => set({ side, role: null })}
               />

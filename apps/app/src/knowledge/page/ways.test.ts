@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LibraryItem, OrgLesson } from '../data';
-import { EMPTY, fieldsOf, found, lacks, lengthOf, linesOf, narrowed, near, newest, stepOf, tagsOf, thingsOf, waysToNarrow, WHOLE, worstFirst, type Touch } from './ways';
+import { EMPTY, fieldsOf, found, lacks, lengthOf, linesOf, narrowed, near, newest, sameTitle, saysMore, stepOf, tagsOf, thingsOf, waysToNarrow, WHOLE, withAdvice, withoutAdvice, worstFirst, type Touch } from './ways';
 
 const touch = (of: Partial<Touch>): Touch => ({ entryId: 'e', kind: 'risk', label: 'R-1', title: 'A risk', owner: null, dueOn: null, version: 1, ...of });
 const HANA = { personId: 'h', name: 'Hana Aziz' };
@@ -13,6 +13,35 @@ const lesson = (of: Partial<OrgLesson>): OrgLesson => ({
 const item = (of: Partial<LibraryItem>): LibraryItem => ({
   id: '9', kind: 'guide', title: 'Getting a hosting environment approved', body: 'Send the form.', answer: 'Send the form.', fields: {}, tags: ['hosting', 'approvals'], keeper: { id: 'h', name: 'Hana Aziz' }, keeperLeft: false,
   reviewOn: null, lastCheckedOn: null, status: 'published', due: false, asked: null, canEdit: false, version: 1, ...of,
+});
+
+describe('a risk made of a lesson', () => {
+  it('isn’t called what happened in the other project, however that is written again', () => {
+    const lesson = 'Hosting approval took seven weeks, not ten working days.';
+    expect(sameTitle(' hosting approval took seven weeks,  not ten working days', lesson)).toBe(true);
+    expect(sameTitle('استغرقت الموافقة سبعة أسابيع', 'استغرقت الموافقه سبعه اسابيع.')).toBe(true);
+    expect(sameTitle(`It could happen here too: ${lesson}`, lesson)).toBe(false);
+  });
+});
+
+describe('what happened, on a lesson’s own page', () => {
+  it('stands there only where it adds to what the page has said', () => {
+    const title = 'Hosting approval took seven weeks.';
+    expect(saysMore('hosting approval took seven weeks', title, null)).toBe(false);
+    expect(saysMore('Qamar approved the environment seven weeks after our request.', title)).toBe(true);
+    expect([saysMore(null, title), saysMore('  ', title)]).toEqual([false, false]);
+  });
+});
+
+describe('a lesson’s advice in a risk that is here already', () => {
+  const [ours, advice] = ['Ask the client’s IT office for a date.', 'Send the hosting form in week one.'];
+  it('stands after what the risk says, once, and leaves with nothing else', () => {
+    const both = withAdvice(ours, advice);
+    expect(both).toBe(`${ours}\n${advice}`);
+    expect(withAdvice(both, advice)).toBe(both);
+    expect([withAdvice('', advice), withoutAdvice(advice, advice)]).toEqual([advice, '']);
+    expect(withoutAdvice(`${both}\nHana calls on Sunday.`, advice)).toBe(`${ours}\nHana calls on Sunday.`);
+  });
 });
 
 describe('what a lesson that fits asks for', () => {

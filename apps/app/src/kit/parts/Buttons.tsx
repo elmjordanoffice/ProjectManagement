@@ -12,6 +12,7 @@ import { moves } from '../frame/smooth';
 import type { Press, Way } from '../hand';
 import { InPanel } from '../inPanel';
 import { useLook } from '../look';
+import { useFaded } from '../pictured';
 import { Target, type TargetNode } from '../Target';
 import { useInTile, type Tiled } from '../tiles/look';
 import { ways } from '../ways';
@@ -93,9 +94,11 @@ const BETWEEN = 8;
  */
 const TURNS = { small: { size: 11, apart: 4, gives: 6 }, other: { size: 14, apart: 6, gives: 7 } } as const;
 
-function Button({ look, children, wide = false, small = false, on, waiting = false, notYet, whyAt, missing, said, landing, arrow = false, ...to }: GoProps & { look: 'go' | 'line' | 'off' }) {
+function Button({ look: asked, children, wide = false, small = false, on, waiting = false, notYet, whyAt, missing, said, landing, arrow = false, ...to }: GoProps & { look: 'go' | 'line' | 'off' }) {
   const { appearance, c, layout, rtl, still } = useLook();
   const spins = useSpins(waiting);
+  const faded = useFaded();
+  const look = faded ? 'line' : asked;
   const tile = useInTile();
   const led = tile?.tone === 'lead';
   // On a phone the lead tile's buttons are as wide as it is, under each other.
@@ -137,6 +140,7 @@ function Button({ look, children, wide = false, small = false, on, waiting = fal
           zIndex: 2,
         },
         look === 'go' ? { backgroundColor: hovered ? c.accentHover : c.accent, backgroundImage: hovered ? litAction[appearance].held : litAction[appearance].ground, boxShadow: litAction[appearance].edges } : on ? { backgroundColor: c.ink } : look === 'line' ? (tile ? patch(tile, hovered) : edge(hovered ? c.ink : c.control)) : { backgroundColor: c.fill },
+        faded,
       ]}
     >
       {turns ? (
@@ -185,7 +189,7 @@ function RunningLine() {
 }
 
 /** A plain action: ink words with a line under them. */
-export function Act({ children, small = false, opens, on, said, landing, leaves, waiting = false, ends = false, ...to }: ActProps & {
+export function Act({ children, small = false, icon, opens, on, said, landing, leaves, waiting = false, ends = false, ...to }: ActProps & {
   /** It only hands its place on: "Undo". */
   leaves?: boolean;
   /** The first press is still being answered. */
@@ -209,12 +213,15 @@ export function Act({ children, small = false, opens, on, said, landing, leaves,
       style={{ flexDirection: 'row', alignItems: 'center', justifyContent: ends || beside === 'end' ? 'flex-end' : beside === 'centred' ? 'center' : 'flex-start', gap: 8, minHeight: 44, minWidth: 44, maxWidth: '100%', alignSelf: beside === 'end' ? 'flex-end' : beside ? 'auto' : 'flex-start', zIndex: 2 }}
     >
       {({ hovered }) => (
-        <View style={{ flexShrink: 1 }}>
-          <Words as={small ? 'note' : 'body'} weight="600" tight={!small} style={spins ? null : [{ textDecorationLine: 'underline', textDecorationColor: hovered ? c.ink : c.control }, web({ textDecorationThickness: '1.5px', textUnderlineOffset: rtl ? '7px' : '5px' })]}>
-            {children}
-          </Words>
-          {spins ? <RunningLine /> : null}
-        </View>
+        <>
+          {icon ? <Icon icon={icon} weight="bold" size={small ? 14 : 16} color={c.ink} /> : null}
+          <View style={{ flexShrink: 1 }}>
+            <Words as={small ? 'note' : 'body'} weight="600" tight={!small} style={spins ? null : [{ textDecorationLine: 'underline', textDecorationColor: hovered ? c.ink : c.control }, web({ textDecorationThickness: '1.5px', textUnderlineOffset: rtl ? '7px' : '5px' })]}>
+              {children}
+            </Words>
+            {spins ? <RunningLine /> : null}
+          </View>
+        </>
       )}
     </Target>
   );

@@ -208,9 +208,9 @@ test('a client or vendor representative sees the stage strip alone, never the pr
 test('shows the parties and people on the project', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/plan/team');
   await expectPage(page, 'Team and roles');
-  // The page opens with what waits for her: who can't sign in yet. How many are on it, and for how many parties, stands beside it.
+  // The page opens with what waits for her: who can't sign in yet. How many are on it, and for how many parties, stands in the line under it, after the page's name.
   await expect(heading(page, /people\s*can’t sign in yet$/)).toBeVisible();
-  await expect(page.getByText(/^\d+ people, 3 parties$/)).toBeVisible();
+  await expect(page.getByText(/^Team and roles\. \d+ people, 3 parties$/)).toBeVisible();
   for (const party of ['Sarab Systems', 'Qamar Health Cluster', 'Bayan Hosting']) {
     await expect(page.getByRole('heading', { name: party })).toBeVisible();
   }
@@ -669,7 +669,7 @@ test('every old address opens its page’s new home and keeps its parameters', a
     ['/tasks?view=board', '/run/tasks?view=board', 'Tasks'],
     ['/tasks?view=list&filter=late', '/run/tasks?view=list&filter=late', 'Tasks'],
     ['/tasks?view=mine', '/run/tasks?view=mine', 'Tasks'],
-    ['/commitments?view=list&filter=risk', '/run/commitments?view=list&filter=risk', 'Commitments'],
+    ['/commitments?view=list&filter=risk', '/run/commitments?view=list&filter=risk', 'All commitments'],
     ['/commitments?view=people', '/run/commitments?view=people', 'Commitments'],
     ['/commitments?view=dates', '/plan/contract?view=dates', 'Contract'],
     ['/documents?view=outgoing', '/plan/documents?view=outgoing', 'Documents'],
@@ -918,10 +918,10 @@ test('on a phone, a deeper page has one back button, in the bar, keeps the facts
   await expectPage(page, 'Team and roles');
   await expect(page.getByRole('list', { name: 'Sarab Systems' }).getByRole('listitem').filter({ hasText: USERS.layla.name })).toContainText('You');
   await expect(page.getByRole('list', { name: 'Qamar Health Cluster' }).getByRole('listitem').filter({ hasText: 'Khalid Mansour' }).getByText('Can’t sign in yet')).toHaveCount(1);
-  // A party: which side it is beside its name, and the bar's back button to Team as its only one.
+  // A party: which side it is after its name, in the line under what the page says first, and the bar's back button to Team as its only one.
   await page.getByRole('link', { name: 'Open their page: Qamar Health Cluster', exact: true }).click();
   await expectPage(page, 'Qamar Health Cluster');
-  await expect(page.getByText('The client', { exact: true })).toBeVisible();
+  await expect(page.getByText(/^Qamar Health Cluster\. The client\. /)).toBeVisible();
   await expect(backs).toHaveCount(1);
   await expect(page.getByRole('link', { name: 'Back to Team and roles', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Team and roles', exact: true })).toHaveCount(0);
@@ -1033,8 +1033,8 @@ test.describe('on a wide screen', () => {
     expect(working.right).toBeGreaterThanOrEqual(1920 - 24);
     const compact = await tasks.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
 
-    await page.goto('/run/commitments');
-    await expect(heading(page, 'Commitments')).toBeVisible();
+    await page.goto('/run/commitments?view=list');
+    await expect(heading(page, 'All commitments')).toBeVisible();
     await expect(page.getByText(/^\d+ open: \d+ late, \d+ at risk$/)).toBeVisible();
 
     // A page headed by its large thing: from the same edge, in letters larger than a title's.
