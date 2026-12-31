@@ -3,6 +3,7 @@
  * from messages/allDayEn.ts and allDayAr.ts. Who waits is a number here and never a name: nothing on this page joins one
  * person's records on two projects (docs/one-today.md section 7).
  */
+import { bothDays } from './bothDays';
 import { secondCount } from './counts';
 import { dayWords } from './dayWords';
 import { formatDate, interpolate, intlTag, pluralise, type Locale, type Plural } from './format';
@@ -41,7 +42,7 @@ export function allDayWords(locale: Locale, today: string) {
     lostOf: (list: readonly string[]): string[] => plural(w.lost, list.length, { names: names(locale, list) }).split('\n'),
     projectsOf: (n: number) => plural(w.projects, n, { count: secondCount(locale, n) }),
     askedOf: (tasks: number) => plural(w.asked, tasks),
-    dueOf: (on: string, or: string | null) => interpolate(or ? w.due.or : w.due.on, { date: date(on), other: or ? date(or) : '' }),
+    dueOf: (on: string, or: string | null) => interpolate(w.due, { date: bothDays(locale, on, or, { day: date }) }),
     moreOf: (n: number) => plural(w.more, n),
     askedByOf: (name: string, on: string) => interpolate(on >= today ? w.askedBy.today : w.askedBy.on, { name: personName(locale, name), date: date(on) }),
     /** Where moving the unfinished work puts the date the contract turns on. */

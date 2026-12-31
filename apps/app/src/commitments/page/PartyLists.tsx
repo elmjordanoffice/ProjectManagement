@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react';
+import { Fragment, useId, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { calendarDaysBetween } from '@almodeer/domain';
 import { deliveredToYouText, doneText, interpolate, isolateName, type CommitmentPageWords, type WaitWords } from '@almodeer/i18n';
@@ -136,11 +136,18 @@ function Row({ w, t, c, led, top, rule, me, links, today, said, ask, onSay }: Ro
   const delivered = c.delivered ? deliveredToYouText(locale, c.delivered, today) : null;
   const last = said ?? (mine?.expectedOn ? interpolate(w.expects, { date: w.longDay(mine.expectedOn) }) : mine?.confidence && mine.checkedOn ? interpolate(words.youSaid, { level: m.confidence[mine.confidence], date: w.day(mine.checkedOn) }) : null);
   const date = c.due ? partyDate(m, locale, { due: c.due, agreed: c.agreed, otherDue: c.otherDue }) : '';
-  const facts = [late ? '' : date, own && !(mine && own.owners.length === 1) ? w.names(own.owners.map((o) => o.name)) : '', !own?.percentComplete || c.kept || delivered ? '' : w.percentDone(own.percentComplete)].filter(Boolean);
+  const facts = [own && !(mine && own.owners.length === 1) ? w.names(own.owners.map((o) => o.name)) : '', !own?.percentComplete || c.kept || delivered ? '' : w.percentDone(own.percentComplete)].filter(Boolean);
   // Their own part that comes first stands on a line of its own. Where all of it waits for the project team itself, that is said once and not after each name.
   const before = c.kept || c.delivered ? [] : (links?.after ?? []);
   const aheadOfOurs = before.every((r) => r.waitsForTeam && !r.overdue && !r.deliveredOn);
   const ahead = before.length > 0 ? joinList(locale, before.map((r) => (aheadOfOurs ? isolateName(locale, r.name) : linkItem(m, locale, r)))) : null;
+  // Its date first, then how late theirs is, as everywhere.
+  const stands = [
+    { words: c.kept ? doneText(locale, c.doneOn, 'medium') : '', tone: 'ink' as const },
+    { words: date, tone: 'mute' as const },
+    { words: late ? w.lateBy(calendarDaysBetween(late, today)) : '', tone: 'lateInk' as const },
+    ...facts.map((words) => ({ words, tone: 'mute' as const })),
+  ].filter((part) => part.words);
   const about = [
     delivered,
     last,
@@ -158,16 +165,14 @@ function Row({ w, t, c, led, top, rule, me, links, today, said, ask, onSay }: Ro
       <Words as={led ? 'lead' : 'body'} weight={led ? '500' : '600'} record="whole" heading={3} tight={!led} balance={led}>
         {c.name}
       </Words>
-      <Words as="note" style={{ marginTop: 2 }}>
-        {late || c.kept ? (
-          <Words weight={late ? '600' : undefined} tone={late ? 'lateInk' : 'ink'}>
-            {late ? w.lateBy(calendarDaysBetween(late, today)) : doneText(locale, c.doneOn, 'medium')}
-          </Words>
-        ) : null}
-        {facts.map((part, i) => (
-          <Words key={part} tone="mute">
-            {i || late || c.kept ? ` · ${part}` : part}
-          </Words>
+      <Words as="note" tone="mute" style={{ marginTop: 2 }}>
+        {stands.map((part, i) => (
+          <Fragment key={part.words}>
+            {i ? ' · ' : null}
+            <Words tone={part.tone} weight={part.tone === 'lateInk' ? '600' : undefined}>
+              {part.words}
+            </Words>
+          </Fragment>
         ))}
       </Words>
       {about.map((line) => (

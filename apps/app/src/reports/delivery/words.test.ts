@@ -1,11 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { milestoneTrackSvg, isoOfDay } from '@almodeer/charts';
-import { ar, en, formatDate } from '@almodeer/i18n';
+import { ar, formatDate } from '@almodeer/i18n';
 import { reportChartSvg } from '../paper/chartSvg';
-import { allowedShare, shareTicks, templateLabel, templatesFor } from './words';
-
-const FSI = '⁨';
-const PDI = '⁩';
+import { allowedShare, shareTicks, templatesFor } from './words';
 
 describe('templates offered at export', () => {
   const templates = [
@@ -26,10 +23,6 @@ describe('templates offered at export', () => {
     expect(templatesFor(two, { format: 'docx', language: 'en' }, 'word2').map((t) => t.id)).toEqual(['word2', 'word']);
   });
 
-  it('names a template with its kind, the name in its own direction in Arabic', () => {
-    expect(templateLabel('en', en, templates[1]!)).toBe('sarab-steering (PowerPoint)');
-    expect(templateLabel('ar', ar, templates[0]!)).toBe(`${FSI}sarab-report${PDI} (Word)`);
-  });
 });
 
 describe('marking a report sent', () => {

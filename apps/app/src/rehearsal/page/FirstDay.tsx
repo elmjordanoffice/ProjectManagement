@@ -22,11 +22,8 @@ export function FirstDay({ page, w, starting, error, onStart, onChosen }: { page
       name={w.title}
       top={
         <>
-          <LargeThing says={(none ? headlines.rehearsal.plan : headlines.rehearsal.none)({ locale, today: page.today })} />
-          <Words tone="mute" style={{ marginTop: 8, maxWidth: 640 }}>
-            {[w.asks, deputyOn ? null : w.deputy.alone, lacks].filter(Boolean).join(' ')}
-          </Words>
-          <View style={{ marginTop: phone ? 24 : 28 }}>
+          <LargeThing says={(none ? headlines.rehearsal.plan : headlines.rehearsal.none)({ locale, today: page.today })} line={[w.asks, deputyOn ? null : w.deputy.alone, lacks].filter(Boolean).join(' ')} />
+          <View style={{ marginTop: phone ? 18 : 20 }}>
             <Acts>
               {!onStart ? null : none ? (
                 <>

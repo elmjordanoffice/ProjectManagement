@@ -1,13 +1,15 @@
 /**
  * The payment request for a share of the fee that no delivery releases, such as the one on signature (docs/living-plans.md
- * 6.3). The project manager says on which day it happened and what happened; code never works that day out. The request is
- * composed as a draft, for their approval.
+ * 6.3). The project manager says on which day it happened and what happened. The day of the signature is the one the contract
+ * says it was made on, where it says so, and never the day the work starts. The request is composed as a draft, for their
+ * approval.
  */
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
-import { formatMoneyMinor, interpolate, isolate, ofHundred } from '@almodeer/i18n';
+import type { AgreementDays } from '@almodeer/domain';
+import { formatDate, formatMoneyMinor, interpolate, isolate, ofHundred } from '@almodeer/i18n';
 import { Brought } from '../drafts/Brought';
 import { useForm } from '../drafts/useDraft';
 import { Act, Acts, DayField, Done, Field, Go, NotSaved, Panel, useLook, useTell, Words } from '../kit';
@@ -27,28 +29,36 @@ interface EventPanelProps {
   label: string;
   /** What was given for the request that was cancelled, where a new one takes its place. */
   was?: { on: string; note: string };
+  /** Of the share paid on signature: the days the contract's own words give. */
+  signed?: AgreementDays | null;
   today: string;
   onClose: () => void;
 }
 
-export function EventPanel({ factId, label, was, today, onClose }: EventPanelProps) {
+export function EventPanel({ factId, label, was, signed = null, today, onClose }: EventPanelProps) {
   const { m, locale } = useLook();
   const p = m.payment;
+  const w = p.signed;
+  const { made: madeOn, starts } = signed ?? { made: null, starts: null };
   const client = useTRPCClient();
   const router = useRouter();
   const refresh = useRefreshContract();
   const refusal = useRefusal();
   const tell = useTell();
   const { project } = useSession();
-  const form = useForm('contractEvent', factId, was ?? { on: '', note: '' });
+  const form = useForm('contractEvent', factId, was ?? { on: madeOn && madeOn.on <= today ? madeOn.on : '', note: signed ? w.note : '' });
   const { on, note } = form.written;
   const [method, setMethod] = useState<Method | null>(null);
   const [problem, setProblem] = useState<PaymentProblem | null>(null);
   const [choice, setChoice] = useState<MethodChoice | null>(null);
   const [made, setMade] = useState<string | null>(null);
+  // Where the contract doesn't say when it was made, only a person can say that it was signed on the day it starts.
+  const [onStart, setOnStart] = useState<'same' | 'other' | null>(null);
   const day = enteredDay(on, { today });
+  const isStart = day.ok && starts !== null && day.day === starts.on && madeOn?.on !== day.day;
+  const long = (iso: string) => formatDate(locale, iso, 'long');
   const prepare = useMutation({
-    mutationFn: () => client.payments.fromEvent.mutate({ projectId: project!.id, payFactId: factId, on: day.ok ? day.day : '', note: note.trim(), method: method ?? undefined }),
+    mutationFn: () => client.payments.fromEvent.mutate({ projectId: project!.id, payFactId: factId, on: day.ok ? day.day : '', note: note.trim(), method: method ?? undefined, signedAtStart: isStart && onStart === 'same' }),
     onSuccess: async (outcome) => {
       if (!outcome.ok) {
         setProblem(outcome.problem);
@@ -80,7 +90,7 @@ export function EventPanel({ factId, label, was, today, onClose }: EventPanelPro
         ) : (
           <>
             <Acts>
-              <Go waiting={prepare.isPending} notYet={!day.ok ? p.happenedOn : !note.trim() ? p.noteNeeded : problem === 'choose_method' && !method ? m.outgoing.method : null} onPress={() => prepare.mutate()}>
+              <Go waiting={prepare.isPending} notYet={!day.ok || (isStart && onStart !== 'same') ? (signed ? w.on : p.happenedOn) : !note.trim() ? p.noteNeeded : problem === 'choose_method' && !method ? m.outgoing.method : null} onPress={() => prepare.mutate()}>
                 {p.prepare}
               </Go>
               <Act onPress={onClose}>{m.common.cancel}</Act>
@@ -94,9 +104,18 @@ export function EventPanel({ factId, label, was, today, onClose }: EventPanelPro
         <Done words={p.prepared} />
       ) : (
         <View style={{ gap: 20 }}>
-          <Words tone="mute">{p.prepareBody}</Words>
+          <Words tone="mute">{!signed ? p.prepareBody : madeOn ? interpolate(w.made, { date: long(madeOn.on) }) : w.ask}</Words>
           <Brought of={form} />
-          <DayField label={p.happenedOn} value={on} onChange={(typed) => form.set({ on: typed })} error={!day.ok && day.problem === 'future' ? m.contractErrors.dateInFuture : null} />
+          <DayField
+            label={signed ? w.on : p.happenedOn}
+            value={on}
+            onChange={(typed) => {
+              setOnStart(null);
+              form.set({ on: typed });
+            }}
+            error={!day.ok && day.problem === 'future' ? m.contractErrors.dateInFuture : isStart && madeOn ? interpolate(w.starts, { date: long(starts.on), made: long(madeOn.on) }) : null}
+          />
+          {isStart && !madeOn ? <Ask label={interpolate(w.startsToo, { date: long(starts.on) })} answers={(['same', 'other'] as const).map((id) => ({ id, words: w[id] }))} chosen={onStart} onAnswer={setOnStart} error={onStart === 'other' ? m.contractErrors.dayItStarts : null} /> : null}
           <Field label={p.note} kind="lines" value={note} onChange={(words) => form.set({ note: words.slice(0, 500) })} />
           {problem ? (
             <View role="alert">

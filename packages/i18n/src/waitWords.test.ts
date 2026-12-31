@@ -64,10 +64,11 @@ describe('who reads the day that is given', () => {
   });
 });
 
-describe('whom a commitment is owed to', () => {
-  it('names an outside party, and says nothing where there is none', () => {
+describe('under and beside a list', () => {
+  it('an outside party it is owed to is named, or nothing is said, and whose lists they are leads to their own panel', () => {
     expect([en.owedTo('Qamar Health Cluster'), ar.owedTo('Qamar Health Cluster')].map((words) => plain(words!))).toEqual(['Owed to Qamar Health Cluster', 'لصالح Qamar Health Cluster']);
     expect(en.owedTo(null)).toBeNull();
+    expect(both((w) => w.about('Tariq Habib'))).toEqual(['About Tariq', 'عن Tariq']);
   });
 });
 
@@ -80,7 +81,7 @@ describe('the letters', () => {
       body: 'Hello Tariq,\n\nWhen will this be done?\n\nSet up development and test environments\n\nIt was due on 21 February 2027. Other work waits for it.\n\nThank you,',
     });
     expect(plain(askLetter('ar', TODAY, 'Tariq Habib', work).body)).toBe('مرحبًا Tariq،\n\nمتى يُنجز هذا العمل؟\n\nSet up development and test environments\n\nكان موعده 21 فبراير 2027. وهناك عمل آخر بانتظاره.\n\nشكرًا،');
-    expect(askLetter('en', TODAY, null, { ...work, due: '2027-06-15', or: '2027-06-22', held: false }).body).toBe('Hello,\n\nWhen will this be done?\n\nSet up development and test environments\n\nIt is due on 15 June 2027 or 22 June 2027.\n\nThank you,');
+    expect(askLetter('en', TODAY, null, { ...work, due: '2027-06-15', or: '2027-06-22', held: false }).body).toBe('Hello,\n\nWhen will this be done?\n\nSet up development and test environments\n\nIt is due on 15 or 22 June 2027.\n\nThank you,');
     // Between its two days the second still stands.
     expect(askLetter('en', '2027-06-18', null, { ...work, due: '2027-06-15', or: '2027-06-22' }).body).toContain('It is due on 22 June 2027.');
   });

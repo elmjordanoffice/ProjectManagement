@@ -447,19 +447,46 @@ function challenge(brief: string, kind: Kind, lang: Lang) {
       ],
     };
   }
-  return {
-    points: [
-      point(
-        SECTIONS[kind],
-        { en: 'It does not say which of the two testing dates the plan follows.', ar: 'لا يحدد أي الموعدين لنسخة الاختبار تتبعه الخطة.' },
-        { en: 'The client and the team may prepare for different weeks.', ar: 'قد يستعد العميل والفريق لأسبوعين مختلفين.' },
-        { en: 'Testing starts late, and the dispute surfaces when the instalment is due.', ar: 'يبدأ الاختبار متأخرًا، ويظهر الخلاف عند استحقاق الدفعة.' },
-        { en: 'Name the date the client confirms, and refer to it here.', ar: 'تسمية الموعد الذي يؤكده العميل والإشارة إليه هنا.' },
-        null,
-        [b.issue('Two dates')],
-      ),
+  // A plan with dates is asked about them. One that comes from a register is asked about what that register is for.
+  const asked: Partial<Record<Kind, Parameters<typeof point>>> = {
+    stakeholders: [
+      SECTIONS.stakeholders,
+      { en: 'It does not say who reviews a deliverable for the client.', ar: 'لا يذكر من يراجع المُخرَجات لدى العميل.' },
+      { en: 'The contract gives the client’s review a number of days, and nobody is named for it.', ar: 'يحدد العقد أيام مراجعة العميل، ولم يُذكر من يتولاها.' },
+      { en: 'A finished deliverable waits while the client looks for a reviewer.', ar: 'ينتظر المُخرَج المكتمل حتى يجد العميل من يراجعه.' },
+      { en: 'Name the reviewer, and how they are reached.', ar: 'ذكر من يراجع، وكيف يمكن الوصول إليه.' },
+      null,
+      [b.fact('obligation', 'Review each deliverable')],
+    ],
+    responsibilities: [
+      SECTIONS.responsibilities,
+      { en: 'It does not say who accepts each deliverable for the client.', ar: 'لا يذكر من يقبل كل مُخرَج لدى العميل.' },
+      { en: 'An instalment follows acceptance, and no row names the person who gives it.', ar: 'تتبع الدفعةُ القبولَ، ولا يذكر أي صف من يمنحه.' },
+      { en: 'Finished work waits for a signature, and the payment waits with it.', ar: 'ينتظر العمل المكتمل توقيعًا، وتنتظر معه الدفعة.' },
+      { en: 'Name the client’s person on each row.', ar: 'ذكر من يمثل العميل في كل صف.' },
+      null,
+      [b.fact('obligation', 'Review each deliverable')],
+    ],
+    communication: [
+      SECTIONS.communication,
+      { en: 'It does not say who tells the client when a date moves.', ar: 'لا يذكر من يُبلغ العميل حين يتغير موعد.' },
+      { en: 'The written report comes every two weeks, and a date can move the day after it.', ar: 'يصدر التقرير المكتوب كل أسبوعين، وقد يتغير موعد في اليوم التالي لصدوره.' },
+      { en: 'The client hears of it from a colleague first.', ar: 'يعلم العميل بذلك من زميل أولًا.' },
+      { en: 'Name the person who tells them, and within how many days.', ar: 'ذكر من يُبلغه، وخلال كم يوم.' },
+      null,
+      [b.fact('obligation', 'written progress report')],
     ],
   };
+  const dates: Parameters<typeof point> = [
+    SECTIONS[kind],
+    { en: 'It does not say which of the two testing dates the plan follows.', ar: 'لا يحدد أي الموعدين لنسخة الاختبار تتبعه الخطة.' },
+    { en: 'The client and the team may prepare for different weeks.', ar: 'قد يستعد العميل والفريق لأسبوعين مختلفين.' },
+    { en: 'Testing starts late, and the dispute surfaces when the instalment is due.', ar: 'يبدأ الاختبار متأخرًا، ويظهر الخلاف عند استحقاق الدفعة.' },
+    { en: 'Name the date the client confirms, and refer to it here.', ar: 'تسمية الموعد الذي يؤكده العميل والإشارة إليه هنا.' },
+    null,
+    [b.issue('Two dates')],
+  ];
+  return { points: [point(...(asked[kind] ?? dates))] };
 }
 
 function outline(brief: string, lang: Lang) {

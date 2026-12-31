@@ -5,7 +5,7 @@
  * words as a note beside it.
  */
 import { contractDateText } from './finishWords';
-import { interpolate, isolate, type Locale } from './format';
+import { formatDate, interpolate, isolate, type Locale } from './format';
 import { plansAr } from './messages/plansAr';
 import { plansEn } from './messages/plansEn';
 import { joinList } from './names';
@@ -41,11 +41,11 @@ export function planCellText(locale: Locale, text: string, marks: readonly MarkF
 /** The note beside an approved version: "Solution design accepted: due 7 March 2027, 3 days late". */
 export function planMarkNote(locale: Locale, name: string, mark: MarkForWords): string {
   const w = words(locale);
-  const says =
-    mark.kind === 'two_dates'
-      ? contractDateText(locale, mark, { sources: true })
-      : mark.kind === 'open_rhythm'
-        ? rhythmText(locale, mark.rhythms)
-        : interpolate(w.late, { date: contractDateText(locale, { due: mark.due, other: null }), late: lateByText(locale, mark.days) });
-  return interpolate(w.note, { name: locale === 'ar' ? isolate(name) : name, says });
+  const named = locale === 'ar' ? isolate(name) : name;
+  if (mark.kind === 'two_dates') {
+    const alike = mark.due.slice(0, 4) === mark.other.date.slice(0, 4);
+    return interpolate(w.twoDates, { name: named, first: formatDate(locale, mark.due, alike ? 'dayMonth' : 'long'), second: formatDate(locale, mark.other.date, 'long') });
+  }
+  const says = mark.kind === 'open_rhythm' ? rhythmText(locale, mark.rhythms) : interpolate(w.late, { date: contractDateText(locale, { due: mark.due, other: null }), late: lateByText(locale, mark.days) });
+  return interpolate(w.note, { name: named, says });
 }

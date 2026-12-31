@@ -8,6 +8,7 @@ import { openFileLink } from '../../lib/files';
 import { useLooked } from '../../lib/looked';
 import { asksForFile } from '../../lib/query';
 import { useTRPC } from '../../lib/trpc';
+import { usePersonSheet } from '../../people/PersonSheet';
 import { usePlan, usePlanLive, useSeesPlan, type PlanSnapshot } from '../../plan/data';
 import { useTaskSheet } from '../../plan/TaskSheet';
 import { useSession } from '../../state/session';
@@ -191,6 +192,7 @@ function Lists({ data, plan, pieces, asked }: LoadedProps & { pieces: Pieces; as
   const w = commitmentPageWords(locale, data.today);
   const t = waitWords(locale, data.today);
   const task = useTaskSheet();
+  const person = usePersonSheet();
   const { move, panels } = useMoves({ w, t, data, pieces, plan });
   const { me, cast } = pieces;
   // A sponsor owes nothing and waits for the whole of it, so theirs are the project manager's lists.
@@ -209,6 +211,7 @@ function Lists({ data, plan, pieces, asked }: LoadedProps & { pieces: Pieces; as
       onWhose={(id) => router.push((id === own ? HERE : `${HERE}?who=${id}`) as Href)}
       move={move}
       onOpen={task.open}
+      onAbout={person.open}
       all={{ href: ALL }}
     >
       {panels}

@@ -122,8 +122,11 @@ test('the sponsor’s commitments at risk show their dated reasons only, never a
   await openAs(page, 'omar', 'en', '/today');
   await expect(page).toHaveURL(/\/sponsor$/);
   await page.goto('/run/commitments');
-  await expect(heading(page, 'Commitments')).toBeVisible();
-  await page.getByRole('group', { name: 'How to see it' }).getByRole('button', { name: 'List', exact: true }).click();
+  // Their two lists are the project manager's, and nothing in them is theirs to ask or to answer.
+  await expect(leads(page, 'Who is Layla waiting for?')).toBeVisible();
+  await expect(page.getByRole('main').getByRole('button', { name: /^(Ask|Give|Tell|Change) / })).toHaveCount(0);
+  await page.getByRole('link', { name: 'All commitments', exact: true }).click();
+  await expect(heading(page, 'All commitments')).toBeVisible();
   // Dana Yassin's check-in marks UX design and clickable prototype at risk, and it is overdue: Omar sees it as overdue only.
   const ux = page.getByRole('main').getByRole('row').filter({ hasText: 'UX design and clickable prototype' });
   await expect(ux).toContainText('28 days late');

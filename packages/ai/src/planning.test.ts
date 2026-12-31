@@ -375,6 +375,17 @@ describe('kickoff drafts', () => {
     expect(result).toMatchObject({ kept: 1, dropped: 0 });
   });
 
+  it('drafts both in the client’s language where that isn’t the charter’s', async () => {
+    const asked: string[] = [];
+    const answers = provider({
+      draft_client_email: (r) => (asked.push(r.instruction), { subject: 'بوابة المرضى', body: 'السلام عليكم', refs: [] }),
+      draft_kickoff_outline: (r) => (asked.push(r.instruction), { slides: [{ title: 'لماذا نجتمع', points: [], refs: [] }] }),
+    });
+    expect((await draftClientEmail(answers, rendered, charter, settings, 'ar')).output.language).toBe('ar');
+    expect((await draftKickoffOutline(answers, rendered, charter, settings, newId, 'ar')).output.language).toBe('ar');
+    expect(asked).toEqual([expect.stringMatching(/ in Arabic\. Sign it/), expect.stringMatching(/Write in Arabic\.$/)]);
+  });
+
   it('drafts the outline slide by slide', async () => {
     const result = await draftKickoffOutline(
       provider({

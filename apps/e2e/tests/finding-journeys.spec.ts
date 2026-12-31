@@ -63,7 +63,7 @@ test('search finds risks, briefs, plan sections, people and parties; a person op
   await expect(page).toHaveURL(/\/plan\/plans\/charter\?focus=section-objectives|\/plan\/plans\/charter$/);
   // It isn't written yet in this journey: its page is headed by saying so, and keeps its name in the window's title.
   await expectPage(page, 'Charter');
-  await expect(page.getByRole('heading', { level: 1, name: /^It isn’t written yet\. / })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'It isn’t written yet', exact: true })).toBeVisible();
 
   // Typing the word for a kind lists that kind.
   await page.keyboard.press('Control+k');
@@ -261,7 +261,7 @@ test('while who was invited is on its way or didn’t load, nobody is said to ha
     await expect(row).toBeVisible();
     await expect(page.getByText('Can’t sign in yet', { exact: true })).toHaveCount(0);
     // How many have no account is known from the people themselves, whoever was invited.
-    await expect(page.getByText(/^\d+\scan’t\ssign\sin\syet$/)).toBeVisible();
+    await expect(page.getByText(/^\d+\speople\scan’t\ssign\sin\syet$/)).toBeVisible();
     await expect(page.getByRole('main').getByRole('button', { name: /^Invite (?!someone)/ })).toHaveCount(0);
     invitations.serve();
     await again();
@@ -312,14 +312,22 @@ test('a client representative sees a party’s people on Team but no party page,
   await expect(heading(page, 'This isn’t here, or it isn’t shared with you.')).toBeVisible();
 });
 
-test('Commitments by party lists what each outside party owes us and what we owe them, and opens its page', async ({ page }) => {
+test('what an outside party owes us and what we owe them is one filter of All commitments, and stands on the party’s own page', async ({ page }) => {
+  // An address of the view by party there was leads to the table of all of it.
   await signInAs(page, USERS.layla.email, '/run/commitments?view=parties');
-  await expect(page.getByRole('button', { name: 'By party', pressed: true })).toBeVisible();
-  const client = page.getByRole('region', { name: 'Qamar Health Cluster' });
-  await expect(client.getByRole('columnheader', { name: 'They owe' })).toBeVisible();
-  await expect(client.getByRole('button', { name: /^Anonymised test data from the client/ })).toBeVisible();
-  await client.getByRole('link', { name: 'Open the party: Qamar Health Cluster' }).click();
+  await expect(heading(page, 'All commitments')).toBeVisible();
+  const row = (name: string) => page.getByRole('table', { name: 'Commitments, by cause' }).getByRole('row').filter({ has: page.getByRole('rowheader', { name, exact: true }) });
+  await page.getByRole('button', { name: 'Filter', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Filters' }).getByRole('group', { name: 'Party' }).getByRole('checkbox', { name: 'Qamar Health Cluster' }).click();
+  await page.keyboard.press('Escape');
+  await expect(row('Anonymised test data from the client')).toContainText('Salma Rahman');
+  await expect(row('Solution design accepted')).toContainText('Owed to Qamar Health Cluster');
+  // The party's own page has the two sides beside each other, and is reached from Team and roles.
+  await page.goto('/plan/team');
+  await page.getByRole('main').getByRole('link', { name: /Qamar Health Cluster/ }).click();
   await expectPage(page, 'Qamar Health Cluster');
+  await expect(page.getByRole('main')).toContainText('Anonymised test data from the client');
+  await expect(page.getByRole('main')).toContainText('Solution design accepted');
 });
 
 test('the List’s filters combine, live in the address, come back on the next visit and can be saved as a view', async ({ page }) => {
@@ -335,7 +343,7 @@ test('the List’s filters combine, live in the address, come back on the next v
   const panel = page.getByRole('dialog', { name: 'Which tasks' });
   const group = (name: string) => panel.getByRole('group', { name, exact: true });
   await expect(group('Only those that').getByRole('checkbox')).toHaveCount(3);
-  for (const words of ['hold go-live', 'wait for other work', 'are late or at risk']) await expect(group('Only those that').getByRole('checkbox', { name: words, exact: true })).toBeVisible();
+  for (const words of [/^hold go-\u2060?live$/, /^wait for other work$/, /^are late or at risk$/]) await expect(group('Only those that').getByRole('checkbox', { name: words })).toBeVisible();
 
   // Person (several may be chosen) and a word together.
   const his = group('Whose work').getByRole('checkbox', { name: USERS.yousef.name });

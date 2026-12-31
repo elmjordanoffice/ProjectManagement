@@ -13,6 +13,7 @@ import { formatDate, formatNumber, type Locale } from './format';
 import { ar as arabic } from './messages/ar';
 import { en as english } from './messages/en';
 import { arabicMillions } from './moneyFormat';
+import { isolateName } from './names';
 import { slipSum } from './slipWords';
 
 /** Who reads it, and the project's own today (YYYY-MM-DD): a date says its year only when it isn't this one. */
@@ -152,6 +153,13 @@ const stoneAt = (line: number) => ({ status }: Trouble) => ({ stone: STATUS[stat
 const facts = form<{ n: number }>(
   ({ n }) => [atStart(n, 'fact to check', 'facts to check'), 'in the contract'],
   ({ n }) => [`${counted(n, ['معلومة واحدة', 'معلومتان', 'معلومات', 'معلومة'])} من العقد`, 'بانتظار المراجعة'],
+);
+/** Whether a file's name fits a line of the large thing. */
+export const inHeadline = (file: string): boolean => file.length <= 16;
+/** The same facts on the page that checks them, which goes through them by what they are. */
+const factsByKind = form<{ n: number }>(
+  ({ n }) => (n === 1 ? ['One fact', 'to check'] : [atStart(n, 'fact to check', 'facts to check'), 'kind by kind']),
+  ({ n }) => (n === 1 ? ['معلومة واحدة', 'بانتظار المراجعة'] : [`${counted(n, ['معلومة واحدة', 'معلومتان', 'معلومات', 'معلومة'])} للمراجعة`, 'نوعًا بعد نوع']),
 );
 /** No contract, no plan. */
 const noContract = fixed(['No contract', 'added yet'], ['لم يُضَف', 'العقد بعد']);
@@ -407,6 +415,7 @@ export const headlines = {
   },
   contract: {
     facts,
+    factsByKind,
     /** Questions the documents can't answer. */
     ask: form<{ n: number }>(
       ({ n }) => (n < 100 ? [`${atStart(n, 'question', 'questions')} only the`, 'client can answer'] : [`${atStart(n, 'question', 'questions')} only`, 'the client can answer']),
@@ -767,7 +776,13 @@ export const headlines = {
   },
   documents: {
     /** The contract names a file the project doesn't hold. */
-    missing: fixed(['A file the contract', 'names is missing'], ['ملف يذكره العقد', 'غير موجود هنا']),
+    missing: form<{ n: number; /** Its name, where it is the only one. */ file: string | null }>(
+      ({ n, file }) => (n > 99 ? [atStart(n, 'file', 'files'), 'are missing here'] : n > 1 ? [`${atStart(n, 'file', 'files')} the contract`, 'names are missing'] : file && inHeadline(file) ? [file, 'is missing'] : ['A file the contract', 'names is missing']),
+      ({ n, file }) =>
+        n > 1
+          ? [`${counted(n, ['ملف', 'ملفان', 'ملفات', 'ملفًا', 'ملف'])} ${n === 2 ? 'يذكرهما' : 'يذكرها'} العقد`, `${n === 2 ? 'غير موجودين' : 'غير موجودة'} هنا`]
+          : [file && inHeadline(file) ? isolateName('ar', file) : 'ملف يذكره العقد', 'غير موجود هنا'],
+    ),
     /** A finished project where a signed paper's signed copy isn't here. */
     unsigned: fixed(['A signed copy', 'is missing'], ['نسخة موقّعة', 'غير موجودة هنا']),
     /** A finished project that holds every file it should. */

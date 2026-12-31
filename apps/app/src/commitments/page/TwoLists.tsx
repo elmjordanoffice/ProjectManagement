@@ -27,6 +27,8 @@ export interface TwoListsProps extends OfRows {
   cast: readonly PagePerson[];
   me: string | null;
   onWhose: (id: string) => void;
+  /** The panel of whoever's lists they are, where that isn't the reader. */
+  onAbout: (id: string) => void;
   /** The whole of it, in one table. */
   all: Press;
   children?: ReactNode;
@@ -43,12 +45,12 @@ export type Reads = keyof typeof ORDER;
 const isNeeded = (move: Move | null) => !!move && 'words' in move && !move.settled;
 
 /** Whom do I wait for, and who waits for me: two lists, and in each row a name, what it is about, by when, and one button. */
-export function TwoLists({ w, waits, reads, whose, cast, me, onWhose, move, onOpen, all, children }: TwoListsProps) {
+export function TwoLists({ w, waits, reads, whose, cast, me, onWhose, move, onOpen, onAbout, all, children }: TwoListsProps) {
   return (
     <>
       <TilePage head={<PageHead title={w.title} end={cast.length > 1 ? <Whose w={w} whose={whose} cast={cast} me={me} onWhose={onWhose} /> : undefined} />}>
         <Both key={whose?.id ?? 'me'} w={w} waits={waits} reads={reads} name={whose?.name ?? null} move={move} onOpen={onOpen} />
-        <FootLinks ways={[{ words: w.all, ...all }]} />
+        <FootLinks ways={[{ words: w.all, ...all }, ...(whose ? [{ words: w.about(whose.name), onPress: () => onAbout(whose.id) }] : [])]} />
       </TilePage>
       {children}
     </>

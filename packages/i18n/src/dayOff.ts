@@ -1,0 +1,31 @@
+/**
+ * A contract date on a day off is said with the working day its work is due by: "15 May (a Saturday, so by 13 May)". This is
+ * the one place that words it. A page takes `slipDue` with the day's `off`, or its two parts where the second stands apart,
+ * and a file or a sentence for one takes `contractDateText`.
+ */
+import { interpolate, intlTag, type Locale } from './format';
+
+/** As the domain gives it: the contract's day, the last working day before it, and whether it is a holiday and not a weekend. */
+export interface OffDay {
+  on: string;
+  by: string;
+  holiday: boolean;
+}
+
+const WORDS = {
+  en: { weekend: 'a {weekday}, so by {by}', holiday: 'a holiday, so by {by}', whole: '{on} ({so})', cited: '{on} ({so}; {source})' },
+  ar: { weekend: 'يوم {weekday}، أي بحلول {by}', holiday: 'يوم عطلة، أي بحلول {by}', whole: '{on} ({so})', cited: '{on} ({so}؛ {source})' },
+} as const;
+
+const weekdayOf = (locale: Locale, on: string): string => new Intl.DateTimeFormat(intlTag(locale), { weekday: 'long', timeZone: 'UTC' }).format(new Date(`${on}T00:00:00Z`));
+
+/** What follows the contract's day: "a Saturday, so by 13 May". `day` writes the working day. */
+export const soBy = (locale: Locale, off: OffDay, day: (on: string) => string): string =>
+  interpolate(WORDS[locale][off.holiday ? 'holiday' : 'weekend'], { weekday: weekdayOf(locale, off.on), by: day(off.by) });
+
+/** Both: "15 May (a Saturday, so by 13 May)", and with where the contract gives it: "15 May (a Saturday, so by 13 May; Annex B, B.5)". */
+export function dayOffText(locale: Locale, off: OffDay, { day, near = day, source }: { day: (on: string) => string; /** The second of them, without the year they share. */ near?: (on: string) => string; source?: string | null }): string {
+  const w = WORDS[locale];
+  const parts = { on: day(off.on), so: soBy(locale, off, off.on.slice(0, 4) === off.by.slice(0, 4) ? near : day) };
+  return source ? interpolate(w.cited, { ...parts, source }) : interpolate(w.whole, parts);
+}

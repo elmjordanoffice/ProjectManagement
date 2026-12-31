@@ -50,8 +50,6 @@ export const finishEn = {
     held_before_today: 'The Schedule holds it to a day that has passed, so no date can be given.',
   },
   due: 'due {date}',
-  dueTwo: 'due {first} or {second}; the contract gives two dates',
-  /** The two days alone, where a sentence has its own words around a due day. */
-  twoDays: '{first} or {second}',
+  dueTwo: 'due {dates}; the contract gives two dates',
   withSource: '{date} ({source})',
 };

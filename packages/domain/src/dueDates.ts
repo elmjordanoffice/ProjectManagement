@@ -5,6 +5,7 @@
  * non-working day is flagged and never moved, and a disputed date shows every candidate without
  * picking one.
  */
+import { dayOffOf, type DayOff } from './dayOff';
 import { SIDES, isIsoDate, type Side } from './contract';
 import { resolveFactLink, worstState, type CurrentFact, type FactLink, type FactLinkState } from './factLink';
 import { foldText } from './textFold';
@@ -153,6 +154,8 @@ export interface ExtraDate {
   candidates?: readonly DateCandidate[] | null;
   /** The open issues that hold them. */
   issueIds?: readonly string[];
+  /** The day off its clause gives, where the plan carries the working day before it. */
+  off?: DayOff | null;
   label: string;
   /** Null when the plan names no one who owes it. */
   owedBy: Side | null;
@@ -196,6 +199,8 @@ export interface Occurrence {
   /** Every date the open issue's quotes give, with its clause, when the date is disputed. */
   candidates: readonly CandidateDate[] | null;
   nonWorking: boolean;
+  /** The contract's day and the working day our work is due by, where that day is off. Whether another's is due earlier too the contract would have to say. */
+  off: DayOff | null;
   remindFrom: string | null;
   state: OccurrenceState;
   /** `on`: the day it was done, where the plan or the payment records one; never the day it was due. */
@@ -404,6 +409,9 @@ function dated(
     confirmedOn: string | null;
     mark: Occurrence['mark'];
     delivered?: Delivered;
+    owedBy: Side | null;
+    /** As the plan's clause gives it, before the day itself is asked. */
+    off?: DayOff | null;
     linkState: FactLinkState;
     issueIds: readonly string[];
   },
@@ -417,6 +425,7 @@ function dated(
     on,
     candidates: input.candidates && input.candidates.map((c) => ({ ...c, nonWorking: !ctx.calendar.isWorkday(c.date) })),
     nonWorking: !ctx.calendar.isWorkday(on),
+    off: input.candidates ? null : (input.off ?? (input.owedBy === 'supplier' || input.owedBy === 'both' ? dayOffOf(on, ctx.calendar) : null)),
     remindFrom: earlier ? null : reminder,
     state: stateOf(on, confirmedOn, input.mark !== null || input.delivered !== undefined, reminder, ctx.today),
     mark: input.mark,
@@ -427,7 +436,7 @@ function dated(
 }
 
 function undated(rule: DueRule, linkState: FactLinkState, issueIds: readonly string[]): Occurrence {
-  return { ruleId: rule.id, subject: null, on: null, candidates: null, nonWorking: false, remindFrom: null, state: 'upcoming', mark: null, linkState, issueIds };
+  return { ruleId: rule.id, subject: null, on: null, candidates: null, nonWorking: false, off: null, remindFrom: null, state: 'upcoming', mark: null, linkState, issueIds };
 }
 
 function markFor(ctx: DueContext, ruleId: string, on: string): Occurrence['mark'] {
@@ -446,7 +455,7 @@ export function occurrences(rule: DueRule, ctx: DueContext, window: { from: stri
   const issueIds = ruleIssueIds(rule, ctx);
   if (linkState === 'gone') return [undated(rule, linkState, issueIds)];
   const inWindow = (on: string) => on >= window.from && on <= window.to;
-  const base = { ruleId: rule.id, remindDays: rule.remindDays, confirmedOn: rule.confirmedOn, linkState, issueIds };
+  const base = { ruleId: rule.id, remindDays: rule.remindDays, confirmedOn: rule.confirmedOn, linkState, issueIds, owedBy: rule.kind === 'meeting' ? null : rule.owedBy };
 
   switch (rule.mode) {
     case 'once': {
@@ -604,7 +613,7 @@ export function calendarView(rules: readonly DueRule[], unplaced: readonly Unpla
     x,
     occurrence: dated(ctx, {
       ruleId: null, subject: { kind: x.source === 'plan' ? 'task' : 'payment', id: x.id, label: x.label }, on: x.on, candidates: x.candidates ?? null,
-      remindDays: x.remindDays, confirmedOn: null, mark: x.done ? { status: 'done', note: null, on: x.doneOn } : null, linkState: 'current', issueIds: x.issueIds ?? [],
+      remindDays: x.remindDays, confirmedOn: null, mark: x.done ? { status: 'done', note: null, on: x.doneOn } : null, linkState: 'current', issueIds: x.issueIds ?? [], owedBy: x.owedBy, off: x.off,
       ...(!x.done && x.delivered ? { delivered: x.delivered } : {}),
     }),
   }));

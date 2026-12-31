@@ -10,7 +10,6 @@ import { errorCode, httpStatus } from '../lib/trpc';
 import type { DecisionOptionView, DecisionPage } from '../money/data';
 import { citeList, optionConsequence, optionLabel, questionOf } from '../money/decisionWords';
 import type { DecisionRead } from './useDecision';
-import { titleSize } from './view';
 
 export function useDecisionWords(today: string): DecisionPageWords {
   const { locale } = useLook();
@@ -40,24 +39,15 @@ export function Refused({ error, changed }: { error: unknown; changed?: string |
 }
 
 /** The page's title: the question as it was asked, in its own language; a slip's is the app's own words. */
-export function Question({ of }: { of: DecisionPage['decision'] }) {
-  const { locale, layout } = useLook();
-  const words = questionOf(locale, of);
-  const own = of.kind !== 'slip';
-  if (titleSize(words, layout === 'phone') === 'lead') return <LargeThing says={{ lines: [words] }} record={own} />;
-  return (
-    <View style={{ maxWidth: 760 }}>
-      <Words as="title" heading={1} landing balance {...(own ? { record: 'whole' as const } : null)}>
-        {words}
-      </Words>
-    </View>
-  );
+export function Question({ of, line }: { of: DecisionPage['decision']; line: ReactNode }) {
+  const { locale } = useLook();
+  return <LargeThing says={{ lines: [questionOf(locale, of)] }} record={of.kind !== 'slip'} line={line} />;
 }
 
-/** Under the question: how long is left for it, whose answer it is, or what became of it. Red once its day has passed. */
+/** In the line under the question: how long is left for it, whose answer it is, or what became of it. Red once its day has passed. */
 export function HowItStands({ says, late }: { says: HeadlineSaid; late: boolean }) {
   return (
-    <Words as="name" tone={late ? 'lateInk' : 'ink'} style={{ marginTop: 12 }}>
+    <Words tone={late ? 'lateInk' : 'ink'} weight="500">
       {says.lines.join(' ')}
     </Words>
   );

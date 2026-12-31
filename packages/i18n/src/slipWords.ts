@@ -4,6 +4,8 @@
  * dates that fall on one day are said once with every basis they have, and a date the contract gives twice is always
  * said as two. The dates come from the project's records; this only says them.
  */
+import { bothDays } from './bothDays';
+import { dayOffText, soBy, type OffDay } from './dayOff';
 import { formatDate, formatNumber, interpolate, pluralise, type Locale } from './format';
 import { slipAr } from './messages/slipAr';
 import { slipEn } from './messages/slipEn';
@@ -23,6 +25,8 @@ export interface SlipReader {
 export interface SlipDue {
   on: string;
   or?: string | null;
+  /** The contract's own day, where that is a day off and `on` the working day before it. */
+  off?: OffDay | null;
 }
 
 /** When something lands: if the rest goes to plan, and at the pace so far. */
@@ -57,15 +61,15 @@ export function slipDay({ locale, today }: SlipReader, on: string, brief = false
   return formatDate(locale, on, near ? (brief ? 'short' : 'dayMonth') : brief ? 'medium' : 'long').replaceAll(' ', NBSP);
 }
 
-/** The contract's date: "30 April", or both while it gives two, "15 or 22 June". */
+/** What follows a contract's day that is off, on a line of its own: "a Saturday, so by 13 May". */
+export const slipSoBy = (at: SlipReader, off: OffDay, brief = false): string => soBy(at.locale, off, (on) => slipDay(at, on, brief));
+
+/** The contract's date: "30 April", both while it gives two, "15 or 22 June", or "15 May (a Saturday, so by 13 May)" on a day off. */
 export function slipDue(at: SlipReader, due: SlipDue, brief = false): string {
-  const first = slipDay(at, due.on, brief);
-  if (!due.or || due.or === due.on) return first;
-  const second = slipDay(at, due.or, brief);
-  const { either } = slipWords(at.locale);
-  // Two days of one month name it once, and stay in one piece.
-  if (due.on.slice(0, 7) === due.or.slice(0, 7)) return interpolate(either, { first: first.split(NBSP)[0]!, second }).replaceAll(' ', NBSP);
-  return interpolate(either, { first, second });
+  if (due.off && !due.or) return dayOffText(at.locale, due.off, { day: (on) => slipDay(at, on, brief) });
+  const said = bothDays(at.locale, due.on, due.or, { day: (on) => slipDay(at, on, brief) });
+  // Two days of one month stay in one piece.
+  return due.or && due.on.slice(0, 7) === due.or.slice(0, 7) ? said.replaceAll(' ', NBSP) : said;
 }
 
 /** How many days a landing is past its date: "37 days late", "7 days early", "on its date". Against two dates it gives both counts, because neither is settled. */

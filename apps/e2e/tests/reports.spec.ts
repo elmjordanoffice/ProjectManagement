@@ -119,7 +119,7 @@ test('C3: an internal risk Hana adds to a client progress report is ours alone b
   await expect(sheet.getByText(ANNEX)).toBeVisible();
   await expect(page.getByText('It is in this report only if you say so.')).toHaveCount(0);
   await page.getByRole('button', { name: 'Add a part' }).click();
-  await page.getByRole('dialog', { name: 'Add a part' }).getByRole('button', { name: drawn(PENALTY) }).click();
+  await page.getByRole('dialog', { name: 'Add a part' }).getByRole('listitem').filter({ hasText: drawn(PENALTY) }).getByRole('button', { name: /^Add: / }).click();
   // On the sheet among the risks, and named again by the note that asks.
   await expect(sheet.getByRole('listitem').filter({ hasText: drawn(PENALTY) })).toBeVisible();
   await expect(page.getByText('It is in this report only if you say so.')).toBeVisible();
@@ -132,8 +132,10 @@ test('C3: an internal risk Hana adds to a client progress report is ours alone b
   await signInAs(pm, USERS.layla.email, `/report/reports/${id}`);
   await expect(pm.getByRole('button', { name: /^Settle \d+ parts?$/ })).toBeVisible();
   await expect(pm.getByRole('button', { name: 'Approve the report', exact: true })).toHaveCount(0);
-  const keep = pm.getByRole('button', { name: 'Keep the words', exact: true });
-  if ((await keep.count()) > 0) await keep.click();
+  // The opening lost the paragraph that named the design, whose day in the contract has passed, and the note beside it says so, by itself or with what else the opening waits for.
+  await expect(pm.getByText(/Solution design accepted.? was due on 7\sMarch\s2027 and isn’t done\./)).toBeVisible();
+  await expect(pm.getByRole('button', { name: 'Settle 2 parts', exact: true })).toBeVisible();
+  await pm.getByRole('button', { name: /^(Keep the words|Leave it as it is)$/ }).click();
   await expect(pm.getByRole('button', { name: 'Settle 1 part', exact: true })).toBeVisible();
   await pm.getByRole('button', { name: 'Give it anyway', exact: true }).click();
   await pm.getByRole('button', { name: 'Approve the report', exact: true }).click();

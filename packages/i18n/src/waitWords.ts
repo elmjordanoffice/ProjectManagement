@@ -3,6 +3,7 @@
  * for them. As few words as it can do with: each row answers its list's question with a name, and says what and by when.
  */
 import { askDateWords } from './askDateWords';
+import { bothDays } from './bothDays';
 import { deliveredText } from './finishWords';
 import { formatDate, formatNumber, interpolate, pluralise, type Locale, type Plural } from './format';
 import type { DeliveredHere } from './commitmentPageWords';
@@ -27,7 +28,6 @@ const WORDS = {
     yours: { first: 'Your part comes first:', afterOurs: 'Your part comes first, once the project team has delivered:' },
     others: plural({ one: '{count} more', other: '{count} more' }),
     due: 'Due {due}',
-    either: '{a} or {b}',
     risk: 'at risk',
     lands: 'expected {date}',
     held: plural({ one: '{count} task waits for this', other: '{count} tasks wait for this' }),
@@ -43,7 +43,7 @@ const WORDS = {
     /** For an owner who can't write it here. */
     gaveDay: 'Enter the day they gave',
     letters: {
-      ask: { subject: 'When will this be done? {title}', opens: 'When will this be done?', was: 'It was due on {date}.', is: 'It is due on {date}.', either: 'It is due on {date} or {or}.', held: 'Other work waits for it.' },
+      ask: { subject: 'When will this be done? {title}', opens: 'When will this be done?', was: 'It was due on {date}.', is: 'It is due on {date}.', held: 'Other work waits for it.' },
       tell: { subject: '{title}: {date}', opens: 'This will be done on {date}:', ends: 'If that day doesn’t work for you, please let me know.' },
       hello: { someone: 'Hello {name},', anyone: 'Hello,' },
       thanks: 'Thank you,',
@@ -56,6 +56,7 @@ const WORDS = {
     all: 'All commitments',
     owedTo: 'Owed to {name}',
     whose: 'Whose lists',
+    about: 'About {name}',
     comma: ', ',
   },
   ar: {
@@ -70,7 +71,6 @@ const WORDS = {
     yours: { first: 'يسبقه الجزء المطلوب منكم:', afterOurs: 'يسبقه الجزء المطلوب منكم، بعد تسليم فريق المشروع:' },
     others: plural({ one: 'آخر', two: 'اثنان آخران', few: '{count} آخرون', many: '{count} آخرون', other: '{count} آخرون' }),
     due: 'الاستحقاق {due}',
-    either: '{a} أو {b}',
     risk: 'معرّض للخطر',
     lands: 'المتوقع {date}',
     held: plural({ one: 'مهمة واحدة بانتظار هذا', two: 'مهمتان بانتظار هذا', few: '{count} مهام بانتظار هذا', many: '{count} مهمة بانتظار هذا', other: '{count} مهمة بانتظار هذا' }),
@@ -83,7 +83,7 @@ const WORDS = {
     messageTo: 'رسالة إلى {name}',
     gaveDay: 'تسجيل الموعد كما حدده المسؤول',
     letters: {
-      ask: { subject: 'متى يُنجز هذا العمل؟ {title}', opens: 'متى يُنجز هذا العمل؟', was: 'كان موعده {date}.', is: 'موعده {date}.', either: 'موعده {date} أو {or}.', held: 'وهناك عمل آخر بانتظاره.' },
+      ask: { subject: 'متى يُنجز هذا العمل؟ {title}', opens: 'متى يُنجز هذا العمل؟', was: 'كان موعده {date}.', is: 'موعده {date}.', held: 'وهناك عمل آخر بانتظاره.' },
       tell: { subject: '{title}: {date}', opens: 'سيُنجز هذا العمل في {date}:', ends: 'إن لم يكن هذا الموعد مناسبًا، فيُرجى إخباري.' },
       hello: { someone: 'مرحبًا {name}،', anyone: 'مرحبًا،' },
       thanks: 'شكرًا،',
@@ -96,6 +96,7 @@ const WORDS = {
     all: 'كل الالتزامات',
     owedTo: 'لصالح {name}',
     whose: 'قائمتا مَن',
+    about: 'عن {name}',
     comma: '، ',
   },
 } as const satisfies Record<Locale, unknown>;
@@ -108,7 +109,7 @@ export function waitWords(locale: Locale, today: string) {
   const near = (on: string) => on.slice(0, 4) === today.slice(0, 4);
   const day = (on: string) => formatDate(locale, on, near(on) ? 'short' : 'medium');
   const first = (full: string) => personName(locale, firstName(full));
-  const due = (on: string, or: string | null) => (or === null ? day(on) : interpolate(w.either, { a: on.slice(0, 7) === or.slice(0, 7) ? formatNumber(locale, Number(on.slice(8))) : day(on), b: day(or) }));
+  const due = (on: string, or: string | null) => bothDays(locale, on, or, { day });
   const asks = askDateWords(locale);
   const good = (of: Record<'waitsFor' | 'waitedOn', { me: string; other: string }>) => (list: 'waitsFor' | 'waitedOn', name: string | null) => (name === null ? of[list].me : interpolate(of[list].other, { name: first(name) }));
   return {
@@ -149,6 +150,8 @@ export function waitWords(locale: Locale, today: string) {
       const line = (words: string, called: readonly string[]) => (called.length > 0 ? [interpolate(words, { names: joinList(locale, called) })] : []);
       return [...line(w.reads, reads.map(first)), ...line(w.unseen, unseen.map(first)), ...line(w.written, written.map((name) => isolateName(locale, name)))].join(' ');
     },
+    /** The way to somebody's own panel, from their lists. */
+    about: (name: string) => interpolate(w.about, { name: first(name) }),
     owedTo: (party: string | null) => (party ? interpolate(w.owedTo, { name: isolateName(locale, party) }) : null),
     messageTo: (name: string) => interpolate(w.messageTo, { name: isolateName(locale, name) }),
     onTime: good(w.onTime),
@@ -173,7 +176,7 @@ export function askLetter(language: Locale, today: string, to: string | null, ab
   const { ask, thanks } = WORDS[language].letters;
   const date = (on: string) => formatDate(language, on, 'long');
   const last = about.or ?? about.due;
-  const due = last < today ? interpolate(ask.was, { date: date(last) }) : about.or && about.due >= today ? interpolate(ask.either, { date: date(about.due), or: date(about.or) }) : interpolate(ask.is, { date: date(last) });
+  const due = last < today ? interpolate(ask.was, { date: date(last) }) : interpolate(ask.is, { date: about.due >= today ? bothDays(language, about.due, about.or, { day: date }) : date(last) });
   return { subject: interpolate(ask.subject, { title: about.title }), body: [greeted(language, to), ask.opens, about.title, [due, about.held ? ask.held : null].filter(Boolean).join(' '), thanks].join('\n\n') };
 }
 

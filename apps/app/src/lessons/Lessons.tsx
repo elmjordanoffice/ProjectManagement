@@ -21,7 +21,7 @@ export function Lessons({ views }: { views: Views }) {
   const { read, error, retry } = useLessons();
   if (read) return <Loaded read={read} views={views} />;
   return (
-    <Framed space="plan" view="lessons" views={views}>
+    <Framed waiting space="plan" view="lessons" views={views}>
       {error ? <NotLoaded error={error} onRetry={retry} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 4 }]} />}
     </Framed>
   );

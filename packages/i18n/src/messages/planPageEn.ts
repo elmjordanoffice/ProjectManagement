@@ -65,6 +65,8 @@ export const planPageEn = {
     took: 'Line {number} of “{section}” was taken out',
     add: 'Add a line',
     done: 'Done',
+    /** Under a day the contract gives twice: what is typed over it doesn't settle which holds. */
+    twoDays: 'The contract gives {first} and {second}. Both stand here until one is settled.',
     /** Someone else saved the same section. */
     meanwhile: 'Someone else changed “{section}” while you were writing in it.',
   },
@@ -82,6 +84,8 @@ export const planPageEn = {
     change: 'Change it',
     fill: plural({ one: 'Fill it in', other: 'Fill them in' }),
     register: 'Open the register',
+    /** One entry of it, which opens there. */
+    entry: 'Open it there',
     schedule: 'Open the Schedule',
     usually: 'What usually follows: {words}',
     unverified: '{values} isn’t in the plan or in what it rests on, so check it first.',
@@ -159,11 +163,12 @@ export const planPageEn = {
   told: { approved: 'Approved. The team and the sponsor can read it', started: 'Version {number} is ready to change', asked: 'Deputy is checking it', checked: 'Checked' },
   none: {
     go: 'Have Deputy write it',
-    write: 'It isn’t written yet. {plan} starts from the facts you confirmed, and you approve it.',
+    is: 'It isn’t written yet',
+    write: '{plan} starts from the facts you confirmed, and you approve it.',
     /** While no fact is confirmed, before what comes first (`plansPageEn.line.first`). */
-    from: 'It isn’t written yet. {plan} is written from the contract’s facts.',
+    from: '{plan} is written from the contract’s facts.',
     /** One of the four that are kept in a register. */
-    empty: 'It isn’t written yet. It is written from its register, where nothing is confirmed so far.',
+    empty: 'It is written from its register, where nothing is confirmed so far.',
     wait: 'You read it here once {name} approves it.',
     waitAnyone: 'You read it here once the project manager approves it.',
     register: 'It is kept live in its register, where you see the entries you own or are named in.',

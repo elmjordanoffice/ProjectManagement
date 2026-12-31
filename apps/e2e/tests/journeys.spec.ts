@@ -669,7 +669,7 @@ test('every old address opens its page’s new home and keeps its parameters', a
     ['/tasks?view=board', '/run/tasks?view=board', 'Tasks'],
     ['/tasks?view=list&filter=late', '/run/tasks?view=list&filter=late', 'Tasks'],
     ['/tasks?view=mine', '/run/tasks?view=mine', 'Tasks'],
-    ['/commitments?view=list&filter=risk', '/run/commitments?view=list&filter=risk', 'Commitments'],
+    ['/commitments?view=list&filter=risk', '/run/commitments?view=list&filter=risk', 'All commitments'],
     ['/commitments?view=people', '/run/commitments?view=people', 'Commitments'],
     ['/commitments?view=dates', '/plan/contract?view=dates', 'Contract'],
     ['/documents?view=outgoing', '/plan/documents?view=outgoing', 'Documents'],
@@ -1023,8 +1023,8 @@ test.describe('on a wide screen', () => {
     expect(list.x + list.width).toBeGreaterThanOrEqual(1920 - 24);
     const compact = await tasks.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
 
-    await page.goto('/run/commitments');
-    await expect(heading(page, 'Commitments')).toBeVisible();
+    await page.goto('/run/commitments?view=list');
+    await expect(heading(page, 'All commitments')).toBeVisible();
     await expect(page.getByText(/^\d+ open: \d+ late, \d+ at risk$/)).toBeVisible();
 
     // A page headed by its large thing: from the same edge, in letters larger than a title's.

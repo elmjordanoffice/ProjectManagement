@@ -28,8 +28,6 @@ export const slipEn = {
   tooEarly: 'Too early to forecast',
   /** What stands before the day it went live. */
   live: 'Live since',
-  /** A date the contract gives twice, which nobody has settled. */
-  either: '{first} or {second}',
   due: 'due {date}',
   dueRow: 'Due {date}',
   onDate: 'on its date',

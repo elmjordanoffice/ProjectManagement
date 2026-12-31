@@ -51,6 +51,12 @@ export function pointCards(kind: PlanKind, content: PlanContent, points: readonl
   }).sort((a, b) => order.indexOf(a.section) - order.indexOf(b.section) || placeOf(content.sections[a.section], a.entryId) - placeOf(content.sections[b.section], b.entryId));
 }
 
+/** Whether what a note of a register's plan is about opens there by itself: a risk or a person has a place of its own. */
+export const hasEntry = (kind: PlanKind, card: PointCard): boolean => (kind === 'risks' || kind === 'stakeholders') && !!card.entryId;
+
+/** The one note that leads to the register as a whole, so the page doesn't say it on each of them. */
+export const toRegister = (kind: PlanKind, cards: readonly PointCard[]): string | null => cards.find((c) => c.asks === 'register' && c.open > 0 && !hasEntry(kind, c))?.id ?? null;
+
 /** Numbers as a sentence writes them, with the sign that belongs to them. A clause's own number isn't one of them. */
 const NUMBER = /(?<![\d.])[\d٠-٩]+(?:[.,٫٬][\d٠-٩]+)*[%٪]?(?![\d.]*\d)/g;
 

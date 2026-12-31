@@ -133,7 +133,7 @@ describe('Plan’s sentence for those who read no Schedule', () => {
     expect(guestPlanSentence(en, 'en', two)).toContain('2 are past their dates and not done. The earliest, Provide the test data, was first agreed for 28 February 2027.');
     // While the contract gives two dates for the next one, both are said.
     const release = { ...late, commitments: late.commitments.map((c) => (c.name === 'Go-live' ? { ...c, due: '2027-06-15', otherDue: '2027-06-22' } : c)) } as PartyData;
-    expect(guestPlanSentence(en, 'en', release)).toContain('The next, Go-live, is due 15 June or 22 June 2027.');
+    expect(guestPlanSentence(en, 'en', release)).toContain('The next, Go-live, is due 15 or 22 June 2027.');
   });
 
   it('gives an observer the contract’s date and the team', () => {

@@ -5,7 +5,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { Icon } from '../../ui/Icon';
 import { ArrowDownIcon, ArrowUpIcon, CaretDownIcon, CaretRightIcon, CheckIcon } from '../../ui/icons';
 import { domProps, isWeb, rowMark, web } from '../../ui/web';
-import { usePageWidth } from '../Brief';
+import { usePageWidth } from '../Page';
 import { useLook } from '../look';
 import { ByArrows, Target, type TargetNode } from '../Target';
 import { HEARD, Words } from '../Words';
@@ -84,8 +84,8 @@ function ListRows<R>({ label, columns, rows, idOf, entry, onOpen, opens, chosen 
 }
 
 /** A group's name and how many it holds, on the same line down the page whether it folds or not. One that folds is pressed anywhere on them. */
-function GroupHead<R>({ group: { name, rows, fold }, level }: { group: TableGroup<R>; level: 2 | 3 }) {
-  const { c, layout, locale, rtl } = useLook();
+function GroupHead<R>({ group: { name, rows, fold, end }, level }: { group: TableGroup<R>; level: 2 | 3 }) {
+  const { c, layout, locale, rtl, scale } = useLook();
   const phone = layout === 'phone';
   const words = (
     <>
@@ -97,7 +97,8 @@ function GroupHead<R>({ group: { name, rows, fold }, level }: { group: TableGrou
       </Words>
     </>
   );
-  const line = { flexDirection: 'row', alignItems: 'center', gap: phone ? 10 : 14, minHeight: phone ? 44 : GROUP, flexShrink: 1 } as const;
+  // Beside what stands at the line's other end, the name keeps its one line and the other gives way.
+  const line = { flexDirection: 'row', alignItems: 'center', gap: phone ? 10 : 14, minHeight: phone ? 44 : GROUP, flexShrink: end && !phone && scale < 1.3 ? 0 : 1 } as const;
   if (!fold) return <View style={line}>{words}</View>;
   return (
     <Target to={{ onPress: fold.onFold }} aria-expanded={fold.open} ring="inside" style={line}>
