@@ -120,14 +120,14 @@ test('the project manager runs the week from Today: the late work others wait on
   await meeting.getByRole('button', { name: 'Prepare it', exact: true }).click();
   await expect(page).toHaveURL(/\/today\/brief\/[0-9a-f-]+$/);
   await expectPage(page, 'Meeting with Qamar Health Cluster');
-  // It opens on what is theirs alone: the hard thing, what is hard about it and a sentence to say, then what to come back with, then whose each piece is and how late.
+  // It opens on what is theirs alone: the hard thing, what is hard about it and a sentence to say, then whose each piece is and how late.
   await expect(main.getByRole('heading', { level: 2, name: REVIEW })).toBeVisible({ timeout: 30_000 });
   await expect(main.getByText('The one difficult topic', { exact: true })).toBeVisible();
   await expect(main.getByText('Say', { exact: true })).toBeVisible();
   await expect(main.getByText(/^“.+”$/)).toBeVisible();
   await expectDemo(main);
-  await expect(main.getByRole('heading', { level: 2, name: 'Bring back', exact: true })).toBeVisible();
-  await expect(main.getByText('Has the Client already approved Bayan Hosting in writing?')).toBeVisible();
+  // Nothing is to be brought back from this client: their questions come from the contract, which nobody has had read here.
+  await expect(main.getByRole('heading', { level: 2, name: 'Bring back', exact: true })).toHaveCount(0);
   const ourWork = main.getByRole('region', { name: 'Where our work stands' }).getByRole('listitem');
   await expect(ourWork.filter({ has: page.getByRole('button', { name: new RegExp(`^${SDD}, 14\\sFeb$`) }) })).toContainText(/Yousef Karim.*days late/);
   await expect(main.getByRole('region', { name: 'Where their work stands' }).getByRole('button', { name: new RegExp(REVIEW) })).toBeVisible();
@@ -151,6 +151,19 @@ test('the project manager runs the week from Today: the late work others wait on
   await expect(meeting.getByRole('button', { name: 'Prepare it', exact: true })).toBeVisible();
   await expect(meeting.getByRole('link', { name: 'Meeting with Qamar Health Cluster', exact: true })).toHaveCount(0);
   await page.keyboard.press('Escape');
+
+  // From a meeting with the sponsor there are decisions to come back with, and each opens.
+  const { id: briefId } = await trpc<{ id: string }>(page.request, 'briefs.create', { projectId: DEMO.project, with: 'sponsor', meetsOn: '2027-03-15', language: 'en' }, 'mutation');
+  try {
+    await page.goto(`/today/brief/${briefId}`);
+    await expect(main.getByRole('heading', { level: 2, name: 'Bring back', exact: true })).toBeVisible();
+    await expect(main.getByRole('link', { name: /^Ask Qamar for the interface specification.*, 24\sMar$/ })).toBeVisible();
+    await main.getByRole('link', { name: /^Add a second developer to the integration.*, 15\sMar$/ }).click();
+    await expect(page).toHaveURL(/\/run\/decisions\/[0-9a-f-]+$/);
+  } finally {
+    await trpc(page.request, 'briefs.delete', { briefId }, 'mutation');
+  }
+  await page.goto('/today');
 
   // People prompts are for the project manager alone, and answering one puts it away for that reason.
   let people = await openPrompts(page);
