@@ -22,7 +22,7 @@ export function HealthView({ seen, acts }: { seen: HealthSeen; acts: HealthActs 
   const { key } = reportHomeWords(locale);
   const marks = tallyOf(areas.flatMap(({ checks }) => checks)).map(({ state }) => ({ is: IS[state], words: key[IS[state] === 'due' ? 'none' : IS[state]] }));
   return (
-    <TilePage head={<PageHead title={healthHeadline(at, countAreas(seen.rings)).lines.join(' ')} line={`${name}. ${w.only}`} />}>
+    <TilePage head={<PageHead title={healthHeadline(at, countAreas(areas)).lines.join(' ')} line={`${name}. ${w.only}`} />}>
       {lead ? <LeadArea {...each} area={lead} size={next ? 'lead' : 'full'} /> : null}
       {next ? <AreaTile {...each} area={next} size="beside" asks /> : null}
       {lead ? <GroupHeading end={<CountKey parts={marks} />}>{w.others}</GroupHeading> : null}

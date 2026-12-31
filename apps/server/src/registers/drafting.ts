@@ -36,7 +36,7 @@ import {
 } from '@almodeer/domain';
 import type { Locale } from '@almodeer/i18n';
 import { recordAction, type Sent } from '../living/actions';
-import { currentFacts, type LiveFact } from '../living/load';
+import { currentFacts, namedNow, type LiveFact } from '../living/load';
 import { backoff, MAX_ATTEMPTS, type ClaimedJob, type JobOutcome } from '../pipeline';
 import { loadBrief } from '../plans/brief';
 import { loadSnapshot } from '../routers/plan';
@@ -133,6 +133,15 @@ export async function startRegisters(
   return { ...composed, deputy };
 }
 
+/** The communication plan's rows that answer a duty of the contract, each with its link to it. */
+const messagesOfDuties = async (tx: Tx, projectId: string) =>
+  (
+    await tx.execute<{ id: string }>(
+      sql`select id, obligation_fact_id, obligation_fact_key, obligation_fact_hash, obligation_fact_label from communication_item
+          where project_id = ${projectId} and obligation_fact_id is not null and state <> 'set_aside' order by created_at, id`,
+    )
+  ).rows;
+
 /** What code composes straight from sources (docs/spaces-and-registers.md section 8, step 1). */
 async function composeByCode(tx: Tx, orgId: string, projectId: string) {
   const everyone = await people(tx, projectId);
@@ -149,11 +158,7 @@ async function composeByCode(tx: Tx, orgId: string, projectId: string) {
   }
 
   const facts = await currentFacts(tx, projectId);
-  const answered = new Set(
-    (await tx.execute<{ id: string }>(sql`select obligation_fact_id as id from communication_item where project_id = ${projectId} and obligation_fact_id is not null and state <> 'set_aside'`)).rows.map(
-      (r) => r.id,
-    ),
-  );
+  const answered = new Set(namedNow(await messagesOfDuties(tx, projectId), 'obligation', facts).values());
   const obligations = facts.filter((f) => f.kind === 'obligation');
   const messages = obligationMessages(
     obligations.map((f) => ({ id: f.id, fields: f.item.fields as ItemFields<'obligation'> })),
@@ -167,11 +172,11 @@ async function composeByCode(tx: Tx, orgId: string, projectId: string) {
                            'draft', 'contract', app.user_id())`);
   }
 
-  const checked = new Set(
-    (await tx.execute<{ id: string }>(sql`select criterion_fact_id as id from quality_check where project_id = ${projectId} and criterion_fact_id is not null and state <> 'set_aside'`)).rows.map(
-      (r) => r.id,
-    ),
+  const { rows: checkRows } = await tx.execute<{ id: string }>(
+    sql`select id, criterion_fact_id, criterion_fact_key, criterion_fact_hash, criterion_fact_label from quality_check
+        where project_id = ${projectId} and criterion_fact_id is not null and state <> 'set_aside'`,
   );
+  const checked = new Set(namedNow(checkRows, 'criterion', facts).values());
   const deliverables = facts.filter((f) => f.kind === 'deliverable');
   const checks = qualityDrafts(
     deliverables.map((f) => ({ id: f.id, fields: f.item.fields as ItemFields<'deliverable'> })),
@@ -539,19 +544,20 @@ async function saveDrafts(tx: Tx, orgId: string, projectId: string, today: strin
     // A message for an obligation code already composed fills that draft's empty fields, and the draft
     // becomes Deputy's, with Deputy's reason.
     if (m.obligationFactId) {
+      const own = [...namedNow(await messagesOfDuties(tx, projectId), 'obligation', facts)].flatMap(([id, fact]) => (fact === m.obligationFactId ? [id] : []));
       const filled = (
         await tx.execute(sql`update communication_item
                              set audience_party_id = coalesce(audience_party_id, case when audience_group is null then ${m.audiencePartyId}::uuid end),
                                  audience_group = coalesce(audience_group, case when audience_party_id is null and ${m.audiencePartyId}::uuid is null then ${m.audienceGroup} end),
                                  purpose = coalesce(purpose, ${m.purpose}), channel = coalesce(channel, ${m.channel}), frequency = coalesce(frequency, ${m.frequency}),
                                  owner_person_id = coalesce(owner_person_id, ${m.ownerPersonId}::uuid), origin = 'deputy', why = ${m.why}
-                             where project_id = ${projectId} and obligation_fact_id = ${m.obligationFactId} and state = 'draft' and origin = 'contract' returning id`)
+                             where id = any(${sql.param(own)}::uuid[]) and state = 'draft' and origin = 'contract' returning id`)
       ).rows;
       if (filled.length > 0) {
         rows++;
         continue;
       }
-      if ((await tx.execute(sql`select 1 from communication_item where project_id = ${projectId} and obligation_fact_id = ${m.obligationFactId} and state <> 'set_aside'`)).rows.length > 0) continue;
+      if (own.length) continue;
     }
     if ((await tx.execute(sql`select 1 from communication_item where project_id = ${projectId} and lower(what) = lower(${m.what}) and state <> 'set_aside'`)).rows.length > 0) continue;
     const fact = m.obligationFactId ? factLink(m.obligationFactId) : null;

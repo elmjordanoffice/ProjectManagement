@@ -148,8 +148,8 @@ export interface LayoutContext {
 const words = (locale: Locale) => messages(locale).reports;
 export const own = (locale: Locale, text: string) => (locale === 'ar' ? isolate(text) : text);
 
-/** A record's name that stands as a sentence of its own before what is said of it, so it ends as one. */
-export const asSentence = (name: string) => (/[.!?؟…]\u2069?$/.test(name) ? name : `${name}.`);
+/** A record's name that stands as a sentence of its own before what is said of it, so it ends as one, with its stop on its own side of the words. */
+export const asSentence = (name: string) => (/[.!?؟…]\u2069?$/.test(name) ? name : name.replace(/\u2069?$/, '.$&'));
 const day = (locale: Locale, iso: string) => formatDate(locale, iso, 'long');
 
 /** A figure's value in words. */
@@ -189,7 +189,7 @@ export function reportTitle(locale: Locale, kind: ReportContent['reportKind'], d
  * none. A report is never in the managers' words, so a payment's title and amount are never stored;
  * a part the words never read is filled here only so the shared words can be called with one shape.
  */
-function reasonForWords(r: StoredReasonWords, audience: ReportContent['audience'], money: { currency: string; digits: number }): { reason: ReasonForWords; reader: StatusReader } {
+export function reasonForWords(r: StoredReasonWords, audience: ReportContent['audience'], money: { currency: string; digits: number }): { reason: ReasonForWords; reader: StatusReader } {
   const reader: StatusReader = audience === 'sponsor' ? 'sponsor' : 'other';
   switch (r.key) {
     case 'payment_overdue':
@@ -212,7 +212,7 @@ function reasonForWords(r: StoredReasonWords, audience: ReportContent['audience'
 }
 
 /** The figures as the content shows them, in words. */
-class Shown {
+export class Shown {
   private readonly contracts: ReadonlySet<string>;
 
   constructor(
@@ -598,7 +598,7 @@ function blockFigures(locale: Locale, block: ContentBlock, shown: Shown): LaidFi
   return out;
 }
 
-function forecastOf(block: Extract<ContentBlock, { key: 'status' }>, shown: Shown): ForecastForWords {
+export function forecastOf(block: Extract<ContentBlock, { key: 'status' }>, shown: Shown): ForecastForWords {
   const f = block.forecast;
   const contract = shown.date(block.figures.contractDate);
   const likely = shown.date(block.figures.likely);
@@ -621,6 +621,18 @@ function forecastOf(block: Extract<ContentBlock, { key: 'status' }>, shown: Show
   };
 }
 
+/**
+ * Why a project has no status yet, for its report: what builds up against the first one with the day it starts to count, or, for
+ * whoever isn't told what that is, that something does. Nothing where the project has no plan, or no work leads to its go-live, since
+ * the forecast says that; and null for a client, who is told nothing of a status that isn't there.
+ */
+export function withoutStatus(locale: Locale, block: Extract<ContentBlock, { key: 'status' }>, forecast: ForecastForWords, audience: ReportContent['audience']): string[] | null {
+  if (audience === 'client') return null;
+  if (forecast.case === 'no_schedule' || forecast.case === 'unlinked') return [];
+  const ahead = (block.first ?? []).map((of) => ({ ...of, reasons: of.reasons.map((r) => reasonForWords(r, audience, block.money).reason) }));
+  return firstStatusLines(locale, ahead, forecast, audience === 'sponsor' ? 'sponsor' : 'other', { money: block.money });
+}
+
 function statusLines(
   locale: Locale,
   block: Extract<ContentBlock, { key: 'status' }>,
@@ -636,15 +648,8 @@ function statusLines(
   const reader = content.audience === 'client' ? ('client' as const) : ('other' as const);
   const lines: LaidLine[] = [];
   const statusSource: FigureSource = { measure: 'status', snapshotId: block.snapshotId };
-  // With no status yet, that, and what builds up against it; else the forecast under it says why. A client's report says nothing of a status that isn't there.
-  if (!status && reader !== 'client') {
-    const said = [noStatusSaid(locale, null)];
-    if (forecast.case !== 'no_schedule' && forecast.case !== 'unlinked') {
-      const ahead = (block.first ?? []).map((of) => ({ ...of, reasons: of.reasons.map((r) => reasonForWords(r, content.audience, block.money).reason) }));
-      said.push(...firstStatusLines(locale, ahead, forecast, content.audience === 'sponsor' ? 'sponsor' : 'other', { money: block.money }));
-    }
-    for (const text of said) lines.push({ text, recordId: null, source: statusSource, flagged: false });
-  }
+  const none = status ? null : withoutStatus(locale, block, forecast, content.audience);
+  if (none) for (const text of [noStatusSaid(locale, null), ...none]) lines.push({ text, recordId: null, source: statusSource, flagged: false });
   if (status && since) lines.push({ text: interpolate(l.statusLine, { status: projectStatusWord(locale, status), since: day(locale, since) }), recordId: null, source: statusSource, flagged: false });
   for (const r of block.reasons) {
     const { reason, reader } = reasonForWords(r, content.audience, block.money);

@@ -21,6 +21,7 @@ export { openCountsText, openIssuesText } from './readinessWords';
 export { budgetSentence, codeOptionText, decisionQuestion, changeSentence, decisionSentence, type ChangeStatusKey, type DecisionReader } from './moneyWords';
 export * from './reportingWords';
 export * from './reportPaperWords';
+export * from './onPaperWords';
 export * from './closurePaperWords';
 export * from './filePageWords';
 export * from './archivePageWords';

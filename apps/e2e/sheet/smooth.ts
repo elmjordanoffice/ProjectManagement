@@ -323,7 +323,7 @@ const slow: Check[] = Object.entries(boxes).flatMap(([name, of]) =>
 /** What opens each of these stands where something in it can be pressed. */
 const over: [string, Pick<Check, 'story' | 'width' | 'height'>, (lang: Lang) => string, (page: Page, lang: Lang) => Locator, string][] = [
   ['a sheet on a phone', { story: 'p1-sponsor/decide', width: 390, height: 844 }, (lang) => pick(lang, 'How we know', 'كيف عرفنا ذلك'), (page, lang) => page.getByRole('button', { name: pick(lang, 'How this status is set', 'كيف تُحدَّد هذه الحالة') }), 'aria-expanded'],
-  ['a panel over the page', { story: 'p4-pack/approved', width: 1440 }, (lang) => pick(lang, 'Download', 'تنزيل'), (page) => page.getByRole('radio').last(), 'aria-checked'],
+  ['a panel over the page', { story: 'parts/underchoice', width: 1440 }, (lang) => pick(lang, 'Choose the words', 'اختيار النص'), (page) => page.getByRole('radio').last(), 'aria-checked'],
 ];
 /** How far from there it is pressed, in points, what the browser counts it as, and whether that is a press of its own or the second half of a double one. */
 const counted = [

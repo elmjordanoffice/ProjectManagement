@@ -422,6 +422,35 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
     ]);
   });
 
+  it('says when its milestone has another name in the plan, takes it when it is composed again, and leaves a line that somebody typed', async () => {
+    const called = async (name: string) => {
+      const task = (await l.api('hana').plan.get.query({ projectId: P })).tasks.find((t) => t.id === M2)!;
+      await l.api('hana').plan.updateTask.mutate({ taskId: task.id, version: task.version, name });
+    };
+    const again = async () => {
+      const { version } = await managerDoc('hana', requestId);
+      expect(await l.api('hana').outgoing.composeAgain.mutate({ id: requestId, version })).toMatchObject({ ok: true });
+      return managerDoc('layla', requestId);
+    };
+    const was = 'Solution design accepted';
+    expect(await managerDoc('layla', requestId)).toMatchObject({ title: was, renamed: null });
+    await called('Design approved');
+    // It still says what was approved to be read, and the page says that the plan has another name for it.
+    let doc = await managerDoc('layla', requestId);
+    expect(doc).toMatchObject({ title: was, renamed: 'Design approved' });
+    expect(docText(doc.doc)).toContain(was);
+    doc = await again();
+    expect(doc).toMatchObject({ title: 'Design approved', renamed: null });
+    expect(docText(doc.doc)).toContain('Design approved');
+    expect(docText(doc.doc)).not.toContain(was);
+    await l.api('hana').outgoing.edit.mutate({ id: requestId, version: doc.version, patch: { title: 'The first share' } });
+    await called(was);
+    doc = await again();
+    expect(doc).toMatchObject({ title: 'The first share', renamed: null });
+    expect(docText(doc.doc)).toContain(was);
+    await l.api('hana').outgoing.edit.mutate({ id: requestId, version: doc.version, patch: { title: was } });
+  });
+
   it('follows the facts after a new reading, and stops when one changes or goes', async () => {
     const oldPay = (await instalment(l, 'Acceptance of the solution design document')).id;
     await l.api('layla').reading.start.mutate({ projectId: P });

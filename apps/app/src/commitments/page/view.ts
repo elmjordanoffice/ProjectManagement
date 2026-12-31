@@ -265,7 +265,7 @@ const endOf = (c: Piece): { on: Day; planned: boolean } | null => (c.lands ? { o
 /** How far past its date a piece lands that isn't late yet: "42 days late". Null while it keeps it, and where it is late already, which is said as that. */
 export function landsLate(w: CommitmentPageWords, c: Piece): string | null {
   const end = c.state === 'open' || c.state === 'risk' ? endOf(c) : null;
-  return end && !c.delivered && !c.owesNoDay ? w.pastDate(end.on, c.due, c.otherDue) : null;
+  return end && !c.delivered && !c.owesNoDay ? w.pastDate(end.on, c) : null;
 }
 
 /** Where a piece ends, with how far past its date that is: "lands 30 May, 42 days late". What the day rests on is said once, beside the whole. */
@@ -298,7 +298,7 @@ export function standing(w: CommitmentPageWords, c: Piece, { brief = false, tied
   if (c.group === 'kept') return [mute(c.doneOn ? fill(w.kept, { date: w.day(c.doneOn) }) : w.keptAlone)];
   if (c.delivered) return [{ words: w.delivered(c.delivered) }];
   if (c.state === 'late') {
-    const late: Bit = { words: w.lateBy(c.lateBy), tone: 'late', strong: true };
+    const late: Bit = { words: w.lateBy(c.lateBy, c.milestone), tone: 'late', strong: true };
     return c.group === 'behind' && c.waitsFor.length > 0 ? [late, mute(comma(w) + fill(w.waitsOn, { what: w.awaited(c.waitsFor.slice(0, brief ? 1 : 2)) }))] : [late];
   }
   const ends = landing(w, c);
@@ -315,7 +315,7 @@ export function listState(w: CommitmentPageWords, c: Piece): { first: Bit; under
   if (c.state === 'late') {
     const waits = c.group === 'behind' && c.waitsFor.length > 0 ? startOf(fill(w.waitsOn, { what: w.awaited(c.waitsFor.slice(0, 1)) })) : null;
     const under = [waits, c.expected ? fill(w.land.expected, { date: w.day(c.expected) }) : null, c.percent > 0 ? w.percentDone(c.percent) : null, c.word?.note ? w.quoted(c.word.note) : null];
-    return { first: { words: w.lateBy(c.lateBy), tone: 'late', strong: true }, under: under.flatMap((line) => (line ? [[mute(line)]] : [])) };
+    return { first: { words: w.lateBy(c.lateBy, c.milestone), tone: 'late', strong: true }, under: under.flatMap((line) => (line ? [[mute(line)]] : [])) };
   }
   if (c.state === 'risk') {
     // Where its owner's word is the reason, what they wrote with it says the most.

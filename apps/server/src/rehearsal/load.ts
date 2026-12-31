@@ -45,7 +45,7 @@ export async function contractFor(tx: Tx, projectId: string): Promise<'none' | '
     sql`select 1 from source_document where project_id = ${projectId} and purpose = 'source' and kind = 'contract' and status not in ('refused', 'failed') limit 1`,
   );
   if (!rows.length) return 'none';
-  return (await latestRun(tx, projectId, true)) ? 'unconfirmed' : 'unread';
+  return (await latestRun(tx, projectId)) ? 'unconfirmed' : 'unread';
 }
 
 /** The records the signs rest on, for the project's today, as the manager reads them; null when the project has no status to read. */

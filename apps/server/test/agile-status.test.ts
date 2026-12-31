@@ -3,8 +3,8 @@
  * 16 to 20): Wadi Ghaim refill app and its slow fixture, played day by day through the server's routes,
  * which run the status rule after each change on the day played, and Wadi Ghaim's ceremonies played
  * through the routes. The status is read as Layla Haddad and as Omar Saleh with the pinned date moved
- * one working day at a time, always the same; the rule's version 2 applies to a project whose work
- * runs in sprints, and the Qamar patient portal keeps version 1. Then the five ring checks, the three
+ * one working day at a time, always the same; the rule for work in sprints applies to a project whose work
+ * runs in sprints, and the Qamar patient portal keeps the other. Then the five ring checks, the three
  * report blocks, "Since you last looked", the four readiness keys and the custom reports' version 2.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

@@ -148,6 +148,8 @@ export interface ReportSources {
   project: { id: string; name: string; code: string; organisation: string; timeZone: string; currency: string; digits: number; finishesOn: string | null };
   /** Who composes it, by name: "Prepared by". */
   preparedBy: string;
+  /** The project's sponsor by name, for a paper to them. */
+  sponsor: string | null;
   parties: { id: string; name: string; kind: string }[];
   /** The Schedule, each task with the day it was done (`doneOn`), its due date, and when it is expected if the rest goes to plan. */
   plan: PlanSnapshot;
@@ -337,6 +339,7 @@ export async function loadSources(
     )
   ).rows[0]!;
   const preparedBy = (await tx.execute<{ name: string }>(sql`select name from app_user where id = app.user_id()`)).rows[0]?.name ?? '';
+  const sponsor = (await tx.execute<{ name: string }>(sql`select u.name from project_member pm join app_user u on u.id = pm.user_id where pm.project_id = ${projectId} and pm.role = 'sponsor' order by pm.created_at limit 1`)).rows[0]?.name ?? null;
   const schedule = scheduleEvidenceOf(data, today);
   const moved = moveUnfinishedWork(moveInputOf(schedule, today, calendarOf(data.project)));
 
@@ -479,6 +482,7 @@ export async function loadSources(
     today,
     project: { id: projectId, name: project.name, code: project.code, organisation: project.organisation, timeZone: project.time_zone, currency: project.currency, digits, finishesOn: project.finishes_on },
     preparedBy,
+    sponsor,
     parties: data.parties.map((p) => ({ id: p.id, name: p.name, kind: p.kind })),
     plan: due.snapshot,
     schedule,

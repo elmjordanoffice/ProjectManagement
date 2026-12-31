@@ -106,7 +106,7 @@ async function request(db: Db, ai: Ready, job: ClaimedJob, sent: Sent): Promise<
     const decision = await mustReadDecision(tx, job.subject_id).catch(() => null);
     if (!decision || decision.kind !== 'request' || decision.status !== 'open' || !decision.change_request_id) return null;
     const change = (await readChanges(tx, decision.project_id, decision.change_request_id))[0];
-    const run = await latestRun(tx, decision.project_id, true);
+    const run = await latestRun(tx, decision.project_id);
     if (!change || !run) return null;
     const ids = (await tx.execute<{ document_ids: string[] }>(sql`select document_ids::text[] from extraction_run where id = ${run}`)).rows[0]?.document_ids ?? [];
     const { documents } = await loadDocuments(tx, ids);
@@ -194,7 +194,7 @@ async function options(db: Db, ai: Ready, job: ClaimedJob, today: string | undef
       refs.push({ ref: `${prefix}${n}`, text, cite: { kind, id, label: label.slice(0, 120) } });
     };
     for (const f of await currentFacts(tx, projectId)) add('F', 'fact', f.id, f.link.label, `${f.link.label}${f.spans[0]?.clause ? ` (clause ${f.spans[0].clause})` : ''}`);
-    const run = await latestRun(tx, projectId, true);
+    const run = await latestRun(tx, projectId);
     if (run) {
       for (const g of (await tx.execute<{ id: string; title: string }>(sql`select id, title from finding where run_id = ${run} and status = 'open' order by ordinal, id`)).rows) {
         add('G', 'finding', g.id, g.title, `Open issue: ${g.title}`);

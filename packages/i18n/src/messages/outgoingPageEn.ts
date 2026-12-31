@@ -21,6 +21,7 @@ export const outgoingPageEn = {
     from: 'Worked out from the facts you confirmed',
     changed: { title: 'The contract’s facts changed', body: 'This part was written before that.', go: 'Work it out again' },
     gone: { title: 'This is no longer a confirmed fact', body: 'Confirm it again before you approve the request.', go: 'See the facts' },
+    renamed: { title: 'The milestone has another name now', body: 'The plan calls it “{name}”.', go: 'Use that name' },
     two: { title: 'The contract gives two sums', body: 'Which one does the request ask for?', percentage: '{percent} of the fee', amount: 'The sum in the clause', waits: '{name} chooses', waitsAnyone: 'The project manager chooses', uses: 'Asks for {sum}' },
     add: 'Add a note',
     own: { change: 'Change it', out: 'Take it out' },
