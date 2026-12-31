@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FSI, PDI } from './format';
-import { acceptedOn, contractDateText, deliveredText, deliveredToYouText, doneText, dueDayText, expectedText, finishBasis, finishedInFull, finishLine, noDateText, type FinishForWords } from './finishWords';
+import { acceptedOn, contractDateText, deliveredText, deliveredToYouText, doneText, dueDayText, expectedText, finishBasis, finishedInFull, finishLine, itWaitsForText, noDateText, unlinkedAllWords, unlinkedDates, unlinkedItsWords, unlinkedLine, unlinkedOfThem, type FinishForWords } from './finishWords';
 
 const plain = (s: string | null) => s?.replaceAll(FSI, '').replaceAll(PDI, '').replaceAll('\u00A0', ' ') ?? null;
 
@@ -136,5 +136,33 @@ describe('a milestone delivered and waiting for its party (E168)', () => {
     expect(deliveredToYouText('en', { ...d, answerBy: null }, on)).toBe('Delivered on 10 March 2027. It waits for your answer.');
     expect(deliveredToYouText('ar', d, on)).toBe('سُلِّم في 10 مارس 2027. وموعد ردّك أقصاه 24 مارس.');
     expect(deliveredToYouText('en', { on: null, daysAfter: null, answerBy: null }, on)).toBeNull();
+  });
+});
+
+describe('the milestones of the contract that no work leads to', () => {
+  it('one is said by its name, several by how many they are', () => {
+    expect(plain(unlinkedLine('en', ['Design accepted']))).toBe('No work leads to Design accepted yet');
+    expect(plain(unlinkedLine('ar', ['اعتماد التصميم']))).toBe('لا عمل يوصل إلى اعتماد التصميم بعد');
+    expect(unlinkedLine('en', ['A', 'B', 'C'])).toBe('3 contract milestones have no work before them yet');
+    const several = (n: number) => plain(unlinkedLine('ar', Array(n).fill('أ')));
+    expect([several(2), several(3), several(11)]).toEqual(['مَعلَمان في العقد لا عمل قبلهما بعد', '3 معالم في العقد لا عمل قبلها بعد', '11 مَعلَمًا في العقد لا عمل قبلها بعد']);
+  });
+
+  it('beside its name, one says what it lacks and what can be done about it', () => {
+    expect(unlinkedItsWords('en')).toEqual({ title: 'No work leads to it yet', act: 'Choose what it waits for' });
+    expect(plain(itWaitsForText('en', 'Test the forms'))).toBe('Make it wait for: Test the forms');
+    expect(plain(itWaitsForText('ar', 'اختبار النماذج'))).toBe('جعله ينتظر: اختبار النماذج');
+    expect(unlinkedAllWords('en').act).toBe('Choose what they wait for');
+    // A page leaves out the year that today has, and a report, which is kept, never does.
+    const asked = { contract: { date: '2027-06-15', other: '2027-06-22' }, unlinked: { workEnds: '2028-01-31' } };
+    expect(unlinkedDates('en', asked, '2027-03-10')).toBe('The contract asks for 15 or 22 June. The work ends on 31 January 2028 if the rest goes to plan.');
+    expect(unlinkedDates('en', asked)).toBe('The contract asks for 15 or 22 June 2027. The work ends on 31 January 2028 if the rest goes to plan.');
+    expect(plain(unlinkedDates('ar', { contract: { date: '2027-06-28', other: '2027-07-05' } }, '2027-03-10'))).toBe('موعده في العقد 28 يونيو أو 5 يوليو.');
+    // As one thing on Today: go-live alone has words of its own, and is counted with the others where there are some.
+    const [goLive, design] = [{ name: 'Service in use', goLive: true }, { name: 'Design accepted', goLive: false }];
+    const saidOf = (...them: { name: string; goLive: boolean }[]) => [unlinkedOfThem('en', them)].flatMap(({ title, act }) => [plain(title), act]);
+    expect(saidOf(goLive)).toEqual(['No work leads to go-live yet', 'Choose what go-live waits for']);
+    expect(saidOf(design)).toEqual(['No work leads to Design accepted yet', 'Choose what it waits for']);
+    expect(saidOf(design, goLive)).toEqual(['2 contract milestones have no work before them yet', 'Choose what they wait for']);
   });
 });

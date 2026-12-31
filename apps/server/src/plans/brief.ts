@@ -10,6 +10,8 @@ import type { DeputyBrief } from '@almodeer/ai';
 import {
   amountOf,
   CONTRACT_ITEM_KINDS,
+  contractDatesOf,
+  contractDays,
   countUnit,
   parseItem,
   planDateMarks,
@@ -31,7 +33,9 @@ import {
   type Severity,
 } from '@almodeer/domain';
 import { amountPhrase, formatMoney, formatPercent, interpolate, messages, pluralise, type Locale } from '@almodeer/i18n';
+import { createCalendar } from '@almodeer/schedule';
 import { backlogItems, loadAgile } from '../agile/load';
+import { daysOff } from '../living/daysOff';
 import { currentFacts, namedNow } from '../living/load';
 import { confirmedNow, latestRun } from '../reading/shared';
 import { loadSnapshot } from '../routers/plan';
@@ -101,16 +105,32 @@ export async function acceptanceFacts(tx: Tx, projectId: string, language: Local
   });
 }
 
-/** The milestones in a reading of the Project plan: the contract's date or dates for each, and the date it is planned for. */
-export function milestonesOf(snapshot: PlanSnapshot): BriefMilestone[] {
-  return snapshot.tasks
-    .filter((t) => t.milestone)
-    .map((t) => ({ name: t.name, deadline: t.deadline, source: t.deadlineSource, other: t.altDeadline, planned: t.finish, done: t.status === 'done', deliveredOn: t.delivered?.on ?? null }));
+/** A milestone of the Project plan by its task, so that what else names it can say the same day. */
+type PlannedMilestone = BriefMilestone & { id: string };
+
+const calendarIn = (snapshot: PlanSnapshot) => createCalendar({ workingWeekdays: snapshot.calendar.workingWeekdays, holidays: snapshot.calendar.holidays });
+
+/** The milestones in a reading of the Project plan: the day it is due, the contract's day or days for it, and the date it is planned for. */
+export async function milestonesOf(tx: Tx, projectId: string, snapshot: PlanSnapshot): Promise<PlannedMilestone[]> {
+  const tasks = snapshot.tasks.filter((t) => t.milestone);
+  const off = await daysOff(tx, projectId, tasks, calendarIn(snapshot));
+  const confirmed = (
+    await tx.execute<{ title: string; date: string | null }>(
+      sql`select ci.fields->>'title' as title, ci.fields->>'date' as date from contract_item ci where ci.project_id = ${projectId} and ci.kind = 'milestone' and ${confirmedNow(projectId, sql`ci`)}`,
+    )
+  ).rows;
+  // The same test as the reports' and the Schedule's: a due date is the contract's where it names its clause, and the key date always is.
+  const given = tasks.map((t) => {
+    const its = contractDatesOf({ summary: t.summary, deadline: t.deadline, deadlineSource: t.deadlineSource, altDeadline: t.altDeadline?.date ?? null, altDeadlineSource: t.altDeadline?.source ?? null }, snapshot.keyDate?.taskId === t.id);
+    return { name: t.name, given: its.length ? (off.get(t.id)?.on ?? t.deadline) : null };
+  });
+  const days = contractDays(given, confirmed);
+  return tasks.map((t, i) => ({ id: t.id, name: t.name, deadline: t.deadline, contract: days[i]!, source: t.deadlineSource, other: t.altDeadline, planned: t.finish, done: t.status === 'done', deliveredOn: t.delivered?.on ?? null }));
 }
 
 /** The Project plan's milestones as it schedules them now. */
-export async function loadMilestones(tx: Tx, projectId: string, userId: string, pinnedToday: string | undefined): Promise<BriefMilestone[]> {
-  return milestonesOf(await loadSnapshot(tx, projectId, userId, pinnedToday));
+export async function loadMilestones(tx: Tx, projectId: string, userId: string, pinnedToday: string | undefined): Promise<PlannedMilestone[]> {
+  return milestonesOf(tx, projectId, await loadSnapshot(tx, projectId, userId, pinnedToday));
 }
 
 /** The plans whose dates the Project plan's milestones carry too (`planDateMarks`). */
@@ -124,7 +144,7 @@ export async function planMarks(tx: Tx, projectId: string, userId: string, kind:
   if (kind === 'communication') return openRhythms(tx, projectId, content);
   if (!DATED_KINDS.includes(kind)) return [];
   const snapshot = await loadSnapshot(tx, projectId, userId, pinnedToday);
-  return planDateMarks(kind, content, milestonesOf(snapshot), snapshot.today);
+  return planDateMarks(kind, content, await milestonesOf(tx, projectId, snapshot), snapshot.today, calendarIn(snapshot));
 }
 
 /**
@@ -225,7 +245,7 @@ export async function loadBrief(tx: Tx, projectId: string, userId: string, langu
     : [];
 
   const milestones = await loadMilestones(tx, projectId, userId, pinnedToday);
-  const releases = await loadReleases(tx, projectId, language, pinnedToday);
+  const releases = await loadReleases(tx, projectId, language, pinnedToday, milestones);
 
   return {
     language,
@@ -241,12 +261,12 @@ export async function loadBrief(tx: Tx, projectId: string, userId: string, langu
 
 /**
  * The plan set's releases on a project whose work runs in sprints (docs/delivery-and-agile.md section
- * 17.8), in order, in the plan's language: each with the milestone it delivers and that milestone's
- * due date, its planned date, the sprints it is planned across (from the sprint after the release
+ * 17.8), in order, in the plan's language: each with the milestone it delivers and the contract's day
+ * for it, its planned date, the sprints it is planned across (from the sprint after the release
  * before it to the sprint that ends on its planned date) and its scope in points, or in items when one
  * has no estimate. Null on every other project, whose Schedule has no such section.
  */
-async function loadReleases(tx: Tx, projectId: string, language: Locale, pinnedToday: string | undefined): Promise<BriefRelease[] | null> {
+async function loadReleases(tx: Tx, projectId: string, language: Locale, pinnedToday: string | undefined, milestones: readonly PlannedMilestone[]): Promise<BriefRelease[] | null> {
   const works = (
     await tx.execute<{ works: boolean }>(sql`select app.works_in_sprints(p.id) and p.approach in ('agile', 'hybrid') as works from project p where p.id = ${projectId}`)
   ).rows[0]?.works;
@@ -275,7 +295,7 @@ async function loadReleases(tx: Tx, projectId: string, language: Locale, pinnedT
       return {
         name: named(m.agile.release.name, r),
         milestone: r.milestone?.name ?? '',
-        due: r.milestone?.due ?? '',
+        due: milestones.find((x) => x.id === r.milestone?.id)?.contract ?? '',
         planned: r.plannedOn ?? '',
         sprints: span,
         scope: own.length === 0 ? '' : amountPhrase(language, unit, amountOf(wholeOf(own, unit), unit)),

@@ -3,7 +3,7 @@
  * rehearses, under row-level security: the Schedule and step 3c's forecast as the status rule reads
  * them, who each task is assigned to and their side, the confirmed penalties, review periods and the
  * rule for silence, the open assumptions and dependencies with the tasks they rest on, a contract
- * passage that leaves public holidays out of working days, the lessons offered here, and the outside
+ * passage that leaves public holidays out of working days, the lessons offered here of what went wrong, and the outside
  * view of the organisation's finished projects. Never a check-in's level, a people prompt or a
  * stakeholder's assessment.
  */
@@ -12,7 +12,7 @@ import { entryLabel, findSigns, type RehearsalInput, type RehearsalSign } from '
 import { runStatus } from '../status/pipeline';
 import { clauseOf, currentFacts } from '../living/load';
 import { latestRun } from '../reading/shared';
-import { offersOf } from '../routers/lessons';
+import { lessonsThat, offersOf } from '../routers/lessons';
 
 const OUR_SIDE = new Set(['internal', 'sponsor']);
 
@@ -105,11 +105,14 @@ export async function rehearsalInput(tx: Tx, projectId: string, userId: string, 
     .filter((e) => e.kind === 'dependency')
     .map((e) => ({ id: e.id, label: entryLabel('dependency', e.number) ?? '', title: e.title, neededBy: date(e.fields.neededBy), updated: e.updated, taskIds: e.tasks ?? [] }));
 
-  const lessons = (await offersOf(tx, projectId)).filter((o) => o.answer !== 'not_relevant').map((o) => ({ id: o.lessonId, title: o.title, project: o.projectName }));
+  // A way to fail rests on what went wrong elsewhere. A lesson that saved something went well, and one that says neither isn't guessed at.
+  const wentWrong = await lessonsThat(tx, 'cost');
+  const lessons = (await offersOf(tx, projectId)).filter((o) => o.answer !== 'not_relevant' && wentWrong.has(o.lessonId)).map((o) => ({ id: o.lessonId, title: o.title, project: o.projectName }));
 
   return {
     today,
     schedule,
+    agile: run.read.evidence.agile,
     forecast: run.result.forecast,
     assignees,
     penalties,

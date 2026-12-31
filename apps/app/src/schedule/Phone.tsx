@@ -76,6 +76,7 @@ function noteOf(row: ScheduleRow, section: DateSection['id'], { reading, today, 
   if (section === 'progress') return [[...(past ? [bad(past), DOT] : []), ...(reading === 'plan' && rowState(task, today) === 'behind' ? [ink(w.behind), DOT] : []), ink(w.share(task.percentComplete)), DOT, who]];
   if (task.milestone) {
     if (past) return [[bad(past), ...(due ? [quiet(`${w.comma}${w.fill(w.due, { date: due })}`)] : [])]];
+    if (task.unlinked) return [[ink(w.unlinked), ...(due ? [quiet(`${w.comma}${w.fill(w.due, { date: due })}`)] : [])]];
     return [[reading === 'plan' && dueToday(task, today) ? ink(w.dueToday) : due ? quiet(w.fill(w.dueStart, { date: due })) : who]];
   }
   if (past || due) return [[end, ink(w.comma), past ? bad(past) : ink(w.fill(w.due, { date: due! }))], [who]];

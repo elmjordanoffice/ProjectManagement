@@ -45,7 +45,7 @@ const Para = ({ children }: { children: ReactNode }) => <Words tone="mute">{chil
 /** Why the status is what it is, what still builds up, when it was worked out, and the rule itself. */
 function Why({ view }: { view: StatusView }) {
   const { locale, m } = useLook();
-  const say = sponsorDayWords(locale, view.updated.on);
+  const say = sponsorDayWords(locale, view.today);
   const why = whyLines(locale, view);
   const building = buildingLines(locale, view);
   const rule = ruleOf(locale, view);
@@ -97,6 +97,7 @@ function Rule({ view }: { view: StatusView }) {
       ))}
       <Para>{rule.onTrack}</Para>
       <Para>{rule.noneYet}</Para>
+      <Para>{rule.first}</Para>
       {agile ? (
         <Told title={agile.heading} part={false}>
           <Para>{agile.body}</Para>
@@ -210,7 +211,7 @@ function Money({ budget }: { budget: NonNullable<SponsorHome['budget']> }) {
 /** `How we know`: the working behind the status, its dates and its money, and what was said about it. For the organisation's leaders the rule alone. */
 export function HowWeKnow({ open, onClose, view, budget, first, talk = true }: { open: boolean; onClose: () => void; view: StatusView; budget: SponsorHome['budget']; /** What stands over the rest: the sums behind a page's own drawing. */ first?: ReactNode; /** What was said about it is between the managers, the team and the sponsor. */ talk?: boolean }) {
   const { locale, m } = useLook();
-  const say = sponsorDayWords(locale, view.updated.on);
+  const say = sponsorDayWords(locale, view.today);
   if (view.reader === 'leader')
     return (
       <Panel open={open} onClose={onClose} title={workingSaid(locale, view)}>

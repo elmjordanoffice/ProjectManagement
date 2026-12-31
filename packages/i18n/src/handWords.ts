@@ -14,7 +14,7 @@ import { daysPast } from './scopePageWords';
 /** A record that waits as a line, by the kind it is of. */
 export type LineKind = keyof typeof en.hand.kind;
 /** What is put off under a short name of its own. */
-export type PutOff = { of: 'questions'; who: string | null } | { of: 'replan' | 'late' } | { of: 'named'; name: string };
+export type PutOff = { of: 'questions'; who: string | null } | { of: 'unlinked' | 'replan' | 'late' } | { of: 'named'; name: string };
 
 const ARABIC_LETTER = /[\u0600-\u06FF]/;
 /** As many people as a line names before it counts the rest. */
@@ -32,11 +32,12 @@ export function handWords(locale: Locale, today: string) {
     ...w,
     date,
     more: (n: number) => interpolate(w.more, { count: count(n) }),
-    kindOf: (kind: LineKind, label = '') => interpolate(w.kind[kind], { label }),
-    /** The day something is due by, at the end of its line. `past`: it is told by how long ago that was. */
-    byDay: (on: string): { words: string; late: boolean } => {
+    /** `label`: as its register numbers it; one that has no number yet goes without. */
+    kindOf: (kind: LineKind, label: string | null = null) => interpolate(w.kind[kind], { label: label ?? '' }).replace(/\s+(?=[,،]|$)/, ''),
+    /** The day something is due by, at the end of its line, and once that has passed, how late it is. `work`: it is a task, or anything else Arabic says "late" of as it does of one. */
+    byDay: (on: string, work = false): { words: string; late: boolean } => {
       const days = daysTo(on);
-      return { words: days < 0 ? late(-days, true) : days === 0 ? w.today : interpolate(w.by, { date: date(on) }), late: days < 0 };
+      return { words: days < 0 ? late(-days, !work) : days === 0 ? w.today : interpolate(w.by, { date: date(on) }), late: days < 0 };
     },
     doneMore: (n: number) => plural(w.done.more, n),
     /** Put off, a thing is said by its name: the words of the press alone would name nothing. */
@@ -75,9 +76,10 @@ export function handWords(locale: Locale, today: string) {
       const at = { date: bothDays(locale, on, or, { day: date }) };
       return days === 0 ? { words: interpolate(w.next.today, at) } : figured(locale, days, plural(w.next.left, days, at));
     },
-    calmUntil: (on: string): Figured => {
+    /** `agreed`: the date was first agreed, and is none of the contract's. */
+    calmUntil: (on: string, agreed = false): Figured => {
       const days = daysTo(on);
-      return days === 0 ? { words: w.calm.today } : figured(locale, days, plural(w.calm.until, days));
+      return days === 0 ? { words: agreed ? w.calm.todayAgreed : w.calm.today } : figured(locale, days, plural(agreed ? w.calm.untilAgreed : w.calm.until, days));
     },
     calmContract: (day: string) => interpolate(w.calm.contract, { date: day }),
     /** The whole of the line that is drawn, for whoever hears the page. */

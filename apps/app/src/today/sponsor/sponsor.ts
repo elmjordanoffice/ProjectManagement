@@ -4,29 +4,13 @@ import type { ContractDay } from '../../drawings/chain/contract';
 import type { Landings, Milestone } from '../../drawings/slip/contract';
 import type { SponsorHome } from '../../status/data';
 import { whyLines } from '../../status/words';
+import type { CalmDate } from '../hand/horizon';
 
 export type DecideMatter = Extract<Matter, { kind: 'decide' }>;
 export type ValueMatter = Extract<Matter, { kind: 'value' }>;
 
 /** A value due that didn't come among the matters: an archived project has none, and a manager's own aren't the sponsor's. It has nothing that could be put off. */
 export const valueDue = (value: ValueMatter['value']): ValueMatter => ({ kind: 'value', key: `value:${value.benefitId}`, parts: [], state: 'open', on: value.since, value });
-
-/** Questions asked one at a time: which one that is, which others wait, and what was answered on this visit. */
-export interface InTurn<T> {
-  /** The one that is asked about, or the last that was answered. */
-  one: T;
-  waits: boolean;
-  others: T[];
-  told: T[];
-}
-
-export function inTurn<T extends { key: string }>(of: readonly T[], answered: (key: string) => boolean, picked: string | null): InTurn<T> | null {
-  const waiting = of.filter((q) => !answered(q.key));
-  const told = of.filter((q) => answered(q.key));
-  const current = waiting.find((q) => q.key === picked) ?? waiting[0];
-  const one = current ?? told.at(-1);
-  return one ? { one, waits: current !== undefined, others: waiting.filter((q) => q !== current), told } : null;
-}
 
 /** What the page knows of how the project stands. The sponsor's own read holds all of it; whoever only follows the project reads the status. */
 export interface Stood extends Pick<SponsorHome, 'status' | 'milestones'> {
@@ -62,11 +46,11 @@ export function standsSaid(at: HeadlineAt, home: Stood, start: string | null): H
   }
 }
 
-/** Why it stands so, a line for each cause, or why there is no status yet. A date of the contract that was missed is said shortly, with where the contract sets it. */
+/** Why it stands so, a line for each cause, or why there is no status yet. A date of the contract that was missed is said shortly, with where the contract sets it, unless it gave two days or a day off. */
 export function reasonsOf(locale: Locale, status: SponsorHome['status'], say: Pick<SponsorDayWords, 'missed'>): { key: string; text: string; source?: string | null }[] {
   if (status.noStatus) return whyLines(locale, status);
   return status.reasons.flatMap((reason) =>
-    reason.key === 'contract_date_missed' && reason.items.every((item) => item.due && !item.other)
+    reason.key === 'contract_date_missed' && reason.items.every((item) => item.due && !item.other && !item.off)
       ? reason.items.map(({ name, due, source }) => ({ key: `${reason.key}:${name}`, text: say.missed(name, due!), source }))
       : whyLines(locale, { ...status, reasons: [reason] }),
   );
@@ -74,12 +58,12 @@ export function reasonsOf(locale: Locale, status: SponsorHome['status'], say: Pi
 
 const due = (m: SponsorHome['milestones'][number]) => ({ on: m.due!, ...(m.other ? { or: m.other.date } : {}) });
 
-/** Each date of the contract but go-live, soonest first, with where it lands. One that rests on the pace alone says so, since the others rest on the plan. */
-export function otherDates(milestones: SponsorHome['milestones'], paceWords: string): ContractDay[] {
+/** Each date of the contract but go-live, soonest first, with where it lands, or that no work leads to it yet. One that rests on the pace alone says so, since the others rest on the plan. */
+export function otherDates(milestones: SponsorHome['milestones'], paceWords: string, noWork: string): ContractDay[] {
   return milestones
     .filter((m) => !m.key && m.due)
     .sort((a, b) => a.due!.localeCompare(b.due!) || a.name.localeCompare(b.name))
-    .map((m) => ({ id: m.id, name: m.name, due: due(m), lands: m.restToPlan ?? m.atPace, met: m.done, metOn: m.doneOn, delivered: m.delivered ?? null, note: !m.done && !m.delivered && !m.restToPlan && m.atPace ? paceWords : null }));
+    .map((m) => ({ id: m.id, name: m.name, due: due(m), lands: m.restToPlan ?? m.atPace, met: m.done, metOn: m.doneOn, delivered: m.delivered ?? null, note: m.unlinked ? noWork : !m.done && !m.delivered && !m.restToPlan && m.atPace ? paceWords : null }));
 }
 
 /** The dates that stand on the page: the next ones that aren't met, and beside them the last that were while there is room. */
@@ -95,6 +79,17 @@ export function everyDate(milestones: SponsorHome['milestones']): { milestones: 
   if (!dated.length) return null;
   return {
     milestones: dated.map((m) => ({ id: m.id, name: m.name, due: { ...due(m), on: (m.due ?? m.doneOn)! }, metOn: m.done ? (m.doneOn ?? m.due) : null, delivered: m.delivered ?? null })),
-    lands: Object.fromEntries(dated.map((m) => [m.id, { plan: m.restToPlan, pace: m.atPace }])),
+    lands: Object.fromEntries(dated.map((m) => [m.id, { plan: m.restToPlan, pace: m.atPace, ...(m.unlinked ? { unlinked: m.unlinked } : {}) }])),
   };
 }
+
+/** The next of the contract's dates, go-live among them: neither met nor delivered, and still ahead. */
+export const nextOf = (milestones: SponsorHome['milestones'], today: string): SponsorHome['milestones'][number] | null =>
+  milestones.filter((m) => !m.done && !m.delivered && m.due && m.due >= today).sort((a, b) => a.due!.localeCompare(b.due!) || a.name.localeCompare(b.name))[0] ?? null;
+
+/** Every milestone as a day on the project's line. What was met without a date in the contract stands by the day it was met. */
+export const calmDates = (milestones: SponsorHome['milestones']): CalmDate[] =>
+  milestones.flatMap((m) => {
+    const on = m.due ?? m.doneOn;
+    return on ? [{ id: m.id, on, or: m.other?.date ?? null, name: m.name, done: m.done }] : [];
+  });

@@ -21,6 +21,7 @@ export const onPaperEn = {
     allDone: 'Every milestone in this report is done.',
   },
   status: {
+    none: 'No status yet',
     since: '{status} since {date}',
     sinceWhy: '{status} since {date}: {why}.',
     /** The reason, inside a sentence. */
@@ -92,11 +93,19 @@ export const onPaperEn = {
   ratings: { low: 'low', medium: 'medium', high: 'high' },
   rating: { said: '{likelihood} likelihood, {impact} impact.', column: '{likelihood}, {impact}' },
   asks: { decide: 'Your decision', approve: 'Your approval', escalate: 'Escalated to you' },
+  /** Under what is asked, on a line of its own. */
+  askedOn: 'asked {date}',
   /** Under a list that stops: how much is left out, and why. */
   more: {
     later: plural({ one: '1 more after {date}.', other: '{count} more after {date}.' }),
     undated: plural({ one: '1 more has no day yet.', other: '{count} more have no day yet.' }),
     cut: plural({ one: '1 more by {date}.', other: '{count} more by {date}.' }),
+    /** Among the dates, where they are the smaller things that we owe. */
+    ours: {
+      later: plural({ one: '1 more commitment of ours is due after {date}.', other: '{count} more commitments of ours are due after {date}.' }),
+      undated: plural({ one: '1 more commitment of ours has no day yet.', other: '{count} more commitments of ours have no day yet.' }),
+      cut: plural({ one: '1 more commitment of ours is due by {date}.', other: '{count} more commitments of ours are due by {date}.' }),
+    },
     risks: plural({ one: '1 more risk, rated no higher, isn’t listed here.', other: '{count} more risks, rated no higher, aren’t listed here.' }),
     dates: plural({ one: '1 more date between', other: '{count} more dates between' }),
     milestones: plural({ one: '1 more milestone after {date}.', other: '{count} more milestones after {date}.' }),

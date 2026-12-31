@@ -6,8 +6,8 @@ import { quotedIn } from '../quoted';
 import { asideOf, isAside, type AsideMatter } from '../aside';
 import { askedAs, fileOf, forLetter, givenAnswers, neededOf, questionTitle, sourcesOf } from './asking';
 import { dateJustMet, pathOfWork, type PathFrom } from '../chain';
-import { firstGroup, kindsShown, quietRoom } from './layout';
-import { leadOf, paymentOf } from './leading';
+import { kindsShown } from './layout';
+import { acceptanceOf, openingOf, paymentOf, pushing } from './leading';
 import { movesOf, type MovePreview } from './moves';
 import { canStart, factsByKind, nextInContract, underWay } from './ready';
 import { cardOf, comingBeside, comingRow, laterThing, withPutAway, type ComingUp, type LaterRow } from './rows';
@@ -90,85 +90,44 @@ describe('the payment a met milestone releases', () => {
 
 const matter = (kind: Matter['kind'], over: Partial<Matter> = {}) => ({ kind, key: kind, state: 'open', on: null, parts: [kind], count: 5, ...over }) as Matter;
 
-describe('what Today leads with', () => {
-  const lead = (matters: Matter[], hasContract: boolean | 'unread' | null = true, hasPlan: boolean | null = true) => leadOf({ matters, today: TODAY, met: null, hasContract, hasPlan });
+describe('what Today opens with', () => {
+  const none = { matters: [] as Matter[], today: TODAY, met: null, hasContract: true, hasPlan: true } as const;
   const met = { taskId: 'accepted', name: 'accepted', early: 7, late: [], then: [], waiting: 0 };
+  const opens = (matters: Matter[], hasContract: boolean | 'unread' | null = true, hasPlan: boolean | null = true) => openingOf({ matters, today: TODAY, met: null, hasContract, hasPlan });
 
-  it('takes the first that is true', () => {
-    expect(lead([matter('late'), matter('chain')])).toEqual({ kind: 'chain', key: 'chain' });
-    expect(lead([matter('late'), matter('questions')])).toEqual({ kind: 'late', key: 'late' });
-    expect(lead([matter('delivery', { state: 'late', on: '2027-03-08' }), matter('questions', { on: '2027-03-15' })])).toEqual({ kind: 'aside', key: 'delivery' });
-    // The client's questions have the tile beside the dark one, however near their day is.
-    expect(lead([matter('questions', { on: '2027-03-15' })])).toBeNull();
-    expect(lead([matter('look_back', { on: '2027-03-12' }), matter('request', { key: 'later', on: '2027-03-16' }), matter('decision', { key: 'sooner', on: '2027-03-11' })])).toEqual({ kind: 'aside', key: 'sooner' });
-    expect(lead([matter('decision', { on: '2027-03-25' })])).toBeNull();
-    expect(lead([matter('facts')])).toEqual({ kind: 'facts', key: 'facts', count: 5 });
-    expect(leadOf({ matters: [matter('look_back')], today: TODAY, met, hasContract: true, hasPlan: true })).toEqual({ kind: 'met', met });
-    expect(lead([])).toBeNull();
+  it('is what can’t wait, in its order, before anything else', () => {
+    const first = (matters: Matter[]) => pushing(matters, TODAY).map((m) => m.key)[0] ?? null;
+    expect(first([matter('late'), matter('chain')])).toBe('chain');
+    expect(first([matter('late'), matter('questions')])).toBe('late');
+    expect(first([matter('delivery', { state: 'late', on: '2027-03-08' }), matter('questions', { on: '2027-03-15' })])).toBe('delivery');
+    // The client's questions wait for their own turn, however near their day is.
+    expect(first([matter('questions', { on: '2027-03-15' })])).toBeNull();
+    expect(first([matter('look_back', { on: '2027-03-12' }), matter('request', { key: 'later', on: '2027-03-16' }), matter('decision', { key: 'sooner', on: '2027-03-11' })])).toBe('sooner');
+    expect(first([matter('decision', { on: '2027-03-25' })])).toBeNull();
+    expect(first([matter('facts')])).toBe('facts');
+    expect(first([])).toBeNull();
+  });
+
+  it('is a contract date just met, unless something can’t wait', () => {
+    expect(openingOf({ ...none, matters: [matter('look_back')], met })).toEqual({ kind: 'met', met });
+    expect(openingOf({ ...none, met })).toEqual({ kind: 'met', met });
+    expect(openingOf({ ...none, matters: [matter('late')], met })).toBeNull();
+    expect(opens([])).toBeNull();
   });
 
   it('never takes a contract it has not read yet for none', () => {
-    expect(lead([], null)).toBeNull();
-    expect(lead([], 'unread')).toBeNull();
-    expect(lead([], false)).toEqual({ kind: 'contract' });
+    expect(opens([], null)).toBeNull();
+    expect(opens([], 'unread')).toBeNull();
+    expect(opens([], false)).toEqual({ kind: 'contract' });
   });
 
   it('leads to the Schedule while nothing is planned, once the contract is here or can’t be read', () => {
-    expect(lead([], true, false)).toEqual({ kind: 'plan' });
-    expect(lead([], 'unread', false)).toEqual({ kind: 'plan' });
-    expect(lead([], true, null)).toBeNull();
-    expect(lead([], null, false)).toBeNull();
-    expect(lead([], false, false)).toEqual({ kind: 'contract' });
-    expect(lead([matter('facts')], true, false)).toMatchObject({ kind: 'facts' });
-  });
-});
-
-describe('the tiles of what needs the manager', () => {
-  const kinds = ({ own, stacked }: ReturnType<typeof firstGroup>) => [own.map((m) => m.key), stacked.map((m) => m.key)];
-  const aside = (key: string) => matter('entry', { key });
-
-  it('are one each while there is room, and the rest stand together in the last', () => {
-    expect(kinds(firstGroup([matter('replan'), matter('look_back')], 2, TODAY))).toEqual([['replan', 'look_back'], []]);
-    expect(kinds(firstGroup([aside('a'), aside('b'), aside('c')], 2, TODAY))).toEqual([['a'], ['b', 'c']]);
-    expect(kinds(firstGroup([aside('a'), aside('b'), aside('c'), aside('d')], 0, TODAY))).toEqual([['a', 'b', 'c', 'd'], []]);
-  });
-
-  it('are kept for what has a drawing of its own before what one press answers, in the list’s order', () => {
-    expect(kinds(firstGroup([aside('a'), aside('b'), matter('replan')], 2, TODAY))).toEqual([['replan'], ['a', 'b']]);
-    expect(kinds(firstGroup([aside('a'), aside('b'), aside('c'), matter('replan')], 1, TODAY))).toEqual([['a', 'replan'], ['b', 'c']]);
-  });
-
-  it('are first what has to be decided or answered within the week, and in the pile that is in front', () => {
-    const willMiss = (key: string) => matter('will_miss', { key, on: '2027-04-01' });
-    const decision = (on: string) => matter('decision', { on, ...(on < TODAY ? { state: 'late' } : {}) });
-    for (const on of ['2027-03-08', '2027-03-15']) expect(kinds(firstGroup([willMiss('a'), willMiss('b'), decision(on)], 2, TODAY))).toEqual([['decision'], ['a', 'b']]);
-    // A drawing keeps the tile, and the pile starts with the decision.
-    expect(kinds(firstGroup([willMiss('a'), willMiss('b'), decision('2027-03-15'), aside('late'), matter('replan')], 2, TODAY))).toEqual([['replan'], ['decision', 'a', 'b', 'late']]);
-    expect(kinds(firstGroup([willMiss('a'), matter('request', { on: '2027-03-16' }), decision('2027-03-11')], 3, TODAY))).toEqual([[], ['decision', 'request', 'a']]);
-    // A piece someone says will miss its date isn't put behind a milestone that waits to be marked: where both share the pile, it is in front.
-    expect(kinds(firstGroup([willMiss('a'), matter('accepted')], 3, TODAY))).toEqual([[], ['a', 'accepted']]);
-    // One that has the time waits its turn.
-    expect(kinds(firstGroup([willMiss('a'), willMiss('b'), decision('2027-04-20')], 2, TODAY))).toEqual([['a'], ['b', 'decision']]);
-  });
-
-  it('never lose a matter, and are never more than four, however many there are', () => {
-    for (let n = 0; n <= 12; n++)
-      for (let taken = 0; taken <= 3; taken++) {
-        const all = Array.from({ length: n }, (_, i) => (i === 7 ? matter('replan') : aside(`${i}`)));
-        const { own, stacked } = firstGroup(all, taken, TODAY);
-        expect([...own, ...stacked].map((m) => m.key).sort()).toEqual(all.map((m) => m.key).sort());
-        expect(taken + own.length + Number(stacked.length > 0)).toBeLessThanOrEqual(4);
-      }
-    // Where four stand there already, the rest are one tile.
-    expect(kinds(firstGroup([aside('a'), aside('b'), matter('replan'), matter('late')], 4, TODAY))).toEqual([[], ['a', 'b', 'replan', 'late']]);
-  });
-
-  it('leave a page of nine tiles at most, the next date before what goes on', () => {
-    const both = { date: true, goesOn: true };
-    expect(quietRoom(7, both)).toEqual({ date: true, goesOn: true });
-    expect(quietRoom(8, both)).toEqual({ date: true, goesOn: false });
-    expect(quietRoom(8, { date: false, goesOn: true })).toEqual({ date: false, goesOn: true });
-    expect(quietRoom(9, both)).toEqual({ date: false, goesOn: false });
+    expect(opens([], true, false)).toEqual({ kind: 'plan' });
+    expect(opens([], 'unread', false)).toEqual({ kind: 'plan' });
+    expect(opens([], true, null)).toBeNull();
+    expect(opens([], null, false)).toBeNull();
+    expect(opens([], false, false)).toEqual({ kind: 'contract' });
+    expect(opens([matter('facts')], true, false)).toBeNull();
   });
 });
 
@@ -436,5 +395,23 @@ describe('a source’s own words', () => {
     expect(long.before.length).toBeLessThan(230);
     expect([long.before[0], long.after.at(-1)]).toEqual(['…', '…']);
     expect(quotedIn('Another text', 'KEY', 'en')).toMatchObject({ before: 'Another text', key: '' });
+  });
+});
+
+describe('the acceptance of a met milestone', () => {
+  const delivery = (taskId: string, day: { acceptedOn?: string; deemedOn?: string } = {}) => ({ task: { id: taskId }, acceptedOn: null, deemedOn: null, ...day });
+  const of = (...deliveries: ReturnType<typeof delivery>[]) => ({ deliveries }) as unknown as Parameters<typeof acceptanceOf>[1];
+
+  it('is offered to read where the client gave it, or where it counts as given under the contract, in whichever round', () => {
+    expect(acceptanceOf('design', of(delivery('design', { acceptedOn: '2027-03-09' })))).toBe(true);
+    expect(acceptanceOf('design', of(delivery('design', { deemedOn: '2027-03-09' })))).toBe(true);
+    expect(acceptanceOf('design', of(delivery('design'), delivery('design', { acceptedOn: '2027-03-09' })))).toBe(true);
+  });
+
+  it('isn’t offered where none is kept: nothing was delivered, the delivery waits for its answer, or it was another milestone’s', () => {
+    expect(acceptanceOf('design', of())).toBe(false);
+    expect(acceptanceOf('design', of(delivery('design')))).toBe(false);
+    expect(acceptanceOf('design', of(delivery('kickoff', { acceptedOn: '2027-03-09' })))).toBe(false);
+    expect(acceptanceOf('design', undefined)).toBe(false);
   });
 });

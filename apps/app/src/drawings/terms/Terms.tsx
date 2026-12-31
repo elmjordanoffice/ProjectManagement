@@ -6,6 +6,7 @@ import type { Day, Due } from '../../kit/hand';
 import { useLook } from '../../kit/look';
 import { useSourceLine } from '../../kit/parts/Source';
 import { Words } from '../../kit/Words';
+import { Measured } from '../../ui/Measured';
 import { Drawing, type Label } from '../Drawing';
 import { Shapes } from '../Shapes';
 import { useLaid, type Pen, type PenRoom } from '../slip/pen';
@@ -113,17 +114,17 @@ export function Terms({ onDate, ...props }: TermsProps & { onDate?: OnDate }) {
     [facts],
   );
   const write = useCallback((piece: Piece) => <TermsWords piece={piece} of={facts} />, [facts]);
-  const { onLayout, laid, unseen } = useLaid(lay, write, key);
+  const { onSize, laid, unseen } = useLaid(lay, write, key);
   const said = termsSaid(locale, facts);
   return (
-    <View onLayout={onLayout}>
+    <Measured onSize={onSize}>
       {laid === null ? null : laid.narrow ? (
         <Standing of={facts} said={said} onDate={onDate} />
       ) : (
         <Drawing said={said} draw={() => ({ height: laid.height, under: <Shapes of={laid.under} />, over: <Shapes of={laid.over} />, labels: labelsOf(laid, laid.of, scale), press: onDate ? laid.names.map((name) => <Spot key={laid.of.dates[name.i]!.id} at={name} date={laid.of.dates[name.i]!} onDate={onDate} />) : null })} />
       )}
       {unseen}
-    </View>
+    </Measured>
   );
 }
 

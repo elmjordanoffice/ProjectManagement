@@ -190,12 +190,13 @@ export interface HealthFinish {
   on: string | null;
 }
 
-/** What was checked and how it stands, as a line of its own. `missed` is how many contract dates are missed already, so that the others are said as "more". */
-export function healthCheckSaid(at: HealthAt, check: HealthCheckSaid, { missed = 0, finish = null }: { missed?: number; finish?: HealthFinish | null } = {}): SlipBit[] {
+/** What was checked and how it stands, as a line of its own. `missed` is how many contract dates are missed already, so that the others are said as "more"; `unlinked`, that some have no work before them, which is why nothing is said of those that would land late. */
+export function healthCheckSaid(at: HealthAt, check: HealthCheckSaid, { missed = 0, unlinked = false, finish = null }: { missed?: number; unlinked?: boolean; finish?: HealthFinish | null } = {}): SlipBit[] {
   const c = healthPageWords(at.locale).checks;
   const w = c[check.key];
   const [first] = check.items;
   if (check.key === 'finish_after_contract') return finishSaid(at, check.state, first, finish);
+  if (check.state === 'no_data' && check.key === 'dates_expected_missed' && unlinked) return [{ words: c.dates_expected_missed.untold }];
   if (check.state === 'no_data') return [{ words: yet(at, w.none as string, heldBy(at)) }];
   if (check.state === 'fine') return [{ words: interpolate(w.fine, heldBy(at)) }];
   const say = (plural: Plural, n = check.count, params = {}) => counted(at, check.key, plural, n, { ...heldBy(at), ...params });
@@ -290,6 +291,7 @@ export function healthRow(at: HealthAt, check: HealthCheckSaid, item: Item): Hea
     case 'dates_missed':
       return past(item.source ? isolateName(locale, item.source) : w.due);
     case 'dates_expected_missed':
+    case 'dates_unlinked':
     case 'finish_after_contract':
       return row(item.source ? isolateName(locale, item.source) : null, item.date ?? null);
     case 'reports_late':

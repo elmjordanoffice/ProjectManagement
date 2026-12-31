@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { quotesMatched, scopePageWords } from '@almodeer/i18n';
-import { Act, Quote, Unfolds, useEnded, useLook, Words } from '../../../kit';
+import { Act, Demo, Quote, Unfolds, useEnded, useLook, Words } from '../../../kit';
 import { useSaving } from '../../../lib/useSaving';
 import type { ChangePage } from '../../../money/data';
 import { DeputyStone } from '../../../ui/DeputyStone';
@@ -63,7 +63,7 @@ export function Reading({ page: { reading, deputy, decisions, currentDecisionId 
             <Clauses name={w.relies} of={reading.relied} />
             <Clauses name={w.agreed} of={reading.procedure} />
             <Words as="note" tone="mute">
-              {[quotesMatched(locale, reading.kept, reading.dropped), reading.handWritten ? m.money.decisions.handWritten : null].filter(Boolean).join(' · ')}
+              {quotesMatched(locale, reading.kept, reading.dropped)} {reading.handWritten ? <Demo /> : null}
             </Words>
           </Unfolds>
         </>

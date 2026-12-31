@@ -5,7 +5,7 @@ import captured from '../answers/p1-today.json';
 import { Refused, served, type Answers } from '../served';
 import { sprintDays, sprintsNear } from '../answers/sprintDays';
 import { toCheck } from '../answers/toCheck';
-import { afterAsking } from './p1Asks';
+import { living } from './p1Living';
 
 type Matters = AppRouterOutputs['matters']['list'];
 type Status = NonNullable<AppRouterOutputs['status']['read']>;
@@ -20,45 +20,6 @@ const work = said['commitments.list'];
 const page = (over: Answers = {}) => served({ at: '/today', answers: { ...said, 'budget.forecast': BUDGET, 'ask.offered': { offered: true }, ...over } }, Today);
 /** When the project lands, as it was known on that day. */
 const landing = (today: string, over: Partial<NonNullable<Status['forecast']>>): Status => ({ ...said['status.read'], forecast: { ...said['status.read'].forecast!, today, ...over } });
-
-/** The day as it goes: what is asked, answered or put off leaves the list the next time it is read. */
-function living(start: Matters): Answers {
-  let open = start.matters;
-  let asked: readonly string[] = [];
-  const settle = (gone: (m: Matter) => boolean) => {
-    open = open.filter((m) => !gone(m));
-  };
-  return {
-    'matters.list': () => ({ ...start, matters: open }),
-    'notHeard.askForDate': ({ taskIds }: { taskIds: string[] }) => {
-      asked = [...asked, ...taskIds];
-      open = afterAsking(open, asked, start.today);
-      return { asked: taskIds, answerIds: taskIds, notReached: [], yours: [] };
-    },
-    'notHeard.takeBack': ({ answerIds }: { answerIds: string[] }) => {
-      asked = asked.filter((id) => !answerIds.includes(id));
-      open = afterAsking(start.matters, asked, start.today);
-      return { takenBack: answerIds };
-    },
-    'matters.putOff': ({ parts, until }: { parts: string[]; until: string | null }) => {
-      open = until ? open.filter((m) => !m.parts.every((p) => parts.includes(p))) : start.matters.filter((m) => open.includes(m) || m.parts.some((p) => parts.includes(p)));
-      return { ok: true };
-    },
-    'matters.answer': ({ key }: { key: string }) => {
-      open = open.flatMap((m): Matter[] => (m.kind !== 'questions' ? [m] : m.questions.length > 1 ? [{ ...m, questions: m.questions.filter((q) => q.key !== key) }] : []));
-      return { sourceId: 's', documentId: 'd', findingsSettled: 1, dependenciesMet: 0, dated: null };
-    },
-    'tasks.updateProgress': ({ status, version }: { status: string; version: number }) => {
-      if (status === 'done') settle((m) => m.kind === 'accepted');
-      else open = start.matters.filter((m) => open.includes(m) || m.kind === 'accepted').map((m) => (m.kind === 'accepted' ? { ...m, milestone: { ...m.milestone, version: version + 1 } } : m));
-      return { version: version + 1 };
-    },
-    'decisions.recordOutcome': () => {
-      settle((m) => m.kind === 'look_back');
-      return { ok: true };
-    },
-  };
-}
 
 const only = (...kinds: Matter['kind'][]) => matters.matters.filter((m) => kinds.includes(m.kind));
 const named = (name: string) => work.commitments.find((c) => c.name === name)!;
@@ -193,18 +154,22 @@ const flowing: Answers = {
 /** The contract's date for go-live, and where the pace lands it ten weeks from today. */
 const overdue = (date: string): Status => landing('2027-03-10', { contract: { ...said['status.read'].forecast!.contract!, date }, earliest: '2027-05-06', likely: '2027-05-20', latest: '2027-05-20' });
 
-/** The two late tasks, with what is known of the first of them. */
-const first = (known: Partial<MatterTask>): Matters => ({ ...matters, matters: matters.matters.map((m) => (m.kind === 'chain' ? { ...m, tasks: m.tasks.map((t, i) => (i ? t : { ...t, ...known })) } : m)) });
+/** The two late tasks, with what is known of Yousef's. */
+const yousefs = (known: Partial<MatterTask>): Matters => ({ ...matters, matters: matters.matters.map((m) => (m.kind === 'chain' ? { ...m, tasks: m.tasks.map((t) => (t.owners[0]?.name === 'Yousef Karim' ? { ...t, ...known } : t)) } : m)) });
 
-/** Both of them can be asked in the app, with one press. */
-const reachable: Matters = { ...matters, matters: matters.matters.map((m) => (m.kind === 'chain' ? { ...m, tasks: m.tasks.map((t) => ({ ...t, reached: t.owners.map(({ name }) => name) })) } : m)) };
+/** Both of them can be asked in the app, with one press, and a third, whom the app can't ask, is written to. */
+const reachable: Matters = {
+  ...matters,
+  matters: matters.matters.map((m) => (m.kind === 'chain' ? { ...m, tasks: [...m.tasks.map((t) => ({ ...t, reached: t.owners.map(({ name }) => name) })), { ...m.tasks[0]!, taskId: 'consent', name: 'Agree the wording of the consent form', daysLate: 2, owners: [{ name: 'Sami Odeh', side: 'internal' as const }], reached: [] }] } : m)),
+};
 
 export default {
   trouble: page(living(matters)),
   ask: page(living(reachable)),
-  /** Yousef gave a day two days ago, or was asked for one and hasn't answered: it stands beside his name, and Dana is left, whom the app can't ask. */
-  given: page(living(first({ expectedOn: '2027-03-24', needsDay: false }))),
-  waiting: page(living(first({ askedOn: '2027-03-08', needsDay: false }))),
+  /** Yousef gave a day two days ago, or was asked for one and hasn't answered: it stands beside his name, and Dana is left, whom the app can't ask: the letter to Dana leads. */
+  given: page(living(yousefs({ expectedOn: '2027-03-24', needsDay: false }))),
+  waiting: page(living(yousefs({ askedOn: '2027-03-08', needsDay: false }))),
+  /** A contract date was met and nothing was delivered for it: the tile opens the milestone, since there is no acceptance to read. */
   good: page(good),
   /** Go-live's date in the contract is over, last week and today: the word for today stands clear of the late days it is among. */
   past: page({ ...living(matters), 'status.read': overdue('2027-03-04') }),
@@ -230,6 +195,8 @@ export default {
   offered: page(offering(SPARE.slice(0, 2))),
   offeredMany: page(offering([...SPARE, { key: 'gaps', kind: 'gaps', count: 2 }, { key: 'drafts', kind: 'drafts', count: 7 }])),
   new: page(fresh),
+  /** The same before anything of the contract is confirmed: nothing else is known of the project, so nothing stands beside it. */
+  first: page({ ...fresh, 'commitments.list': { ...work, commitments: [] }, 'budget.forecast': { ...BUDGET, forecast: { ...BUDGET.forecast, case: 'no_lines' } }, 'status.read': { ...said['status.read'], forecast: null } }),
   /** The contract read while two pieces of work are late: the facts to check stand among the other matters. */
   facts: page({ ...living({ ...matters, matters: [...matters.matters.filter((m) => m.kind !== 'questions'), ...(fresh['matters.list'] as Matters).matters] }), 'reading.items': fresh['reading.items'] }),
   /** What was said in the conversation and isn't recorded is among what can wait. */
@@ -243,6 +210,8 @@ export default {
   due: page({ 'matters.list': { ...matters, matters: only('questions', 'look_back') } }),
   /** An answer that the server refuses. */
   refused: page({ 'matters.list': { ...matters, matters: only('questions', 'look_back') }, 'matters.answer': new Refused('INTERNAL_SERVER_ERROR') }),
+  /** The same while the questions wait behind something else, in a tile of their own. */
+  refusedBeside: page({ 'matters.list': { ...matters, matters: only('chain', 'questions') }, 'matters.answer': new Refused('INTERNAL_SERVER_ERROR') }),
   asides: page(living({ ...matters, matters: asides })),
   /** A matter that has a row to itself: how a decision turned out, the late dates to move, one with its record alone, and several in one tile. */
   alone: page(living({ ...matters, matters: only('chain', 'replan', 'look_back') })),

@@ -1,8 +1,8 @@
 import { useCallback } from 'react';
-import { View } from 'react-native';
 import { benefitValues, type ValuePiece, type ValuePlace } from '@almodeer/charts';
 import { useLook } from '../../kit/look';
 import { Words } from '../../kit/Words';
+import { Measured } from '../../ui/Measured';
 import { Drawing } from '../Drawing';
 import { Shapes } from '../Shapes';
 import { useLaid, type Pen, type PenRoom } from '../slip/pen';
@@ -35,9 +35,9 @@ const placeOf = ({ value, before, target, note }: PlaceSaid): ValuePlace => ({ v
 export function Values({ places, target, event, said }: ValuesProps) {
   const lay = useCallback((room: PenRoom, pen: Pen<ValuePiece>) => benefitValues({ places: places.map(placeOf), target: target?.value ?? null, event: event?.after ?? null }, room, pen), [places, target, event]);
   const write = useCallback((piece: ValuePiece) => <PieceWords piece={piece} places={places} target={target?.words ?? ''} event={event?.words ?? ''} />, [places, target, event]);
-  const { onLayout, laid, unseen } = useLaid(lay, write, JSON.stringify([places, target, event]));
+  const { onSize, laid, unseen } = useLaid(lay, write, JSON.stringify([places, target, event]));
   return (
-    <View onLayout={onLayout}>
+    <Measured onSize={onSize}>
       <Drawing
         said={said}
         draw={() => ({
@@ -48,7 +48,7 @@ export function Values({ places, target, event, said }: ValuesProps) {
         })}
       />
       {unseen}
-    </View>
+    </Measured>
   );
 }
 

@@ -14,15 +14,15 @@ export interface DatedBy {
   deadlineSource: string | null;
 }
 
-/** The day off behind each due date that stands for one, by its task. */
-export async function daysOff(tx: Tx, projectId: string, tasks: readonly DatedBy[], cal: WorkCalendar): Promise<Map<string, DayOff>> {
+/** The day off behind each due date that stands for one, by its task, from the clauses this reader may read; `as`, from those a sponsor may. */
+export async function daysOff(tx: Tx, projectId: string, tasks: readonly DatedBy[], cal: WorkCalendar, as?: 'sponsor'): Promise<Map<string, DayOff>> {
   // Only a day with a day off after it can stand for one, and only a clause that is named can be read.
   const asked = tasks.flatMap((t) => (t.deadline && t.deadlineSource && !cal.isWorkday(addCalendarDays(t.deadline, 1)) ? [{ id: t.id, due: t.deadline, source: t.deadlineSource }] : []));
   if (!asked.length) return new Map();
   const clauses = (
     await tx.execute<{ clause: string; text: string }>(
       sql`select p.clause_ref as clause, p.text from passage p join source_document d on d.id = p.document_id
-          where d.project_id = ${projectId} and d.kind in ('contract', 'annex') and p.clause_ref = any(${sql.param(asked.map((a) => a.source.trim().split(/\s+/).at(-1)!))}::text[])`,
+          where d.project_id = ${projectId} and d.kind in ('contract', 'annex')${as ? sql` and ${as}::project_role = any (d.shared_with_roles)` : sql``} and p.clause_ref = any(${sql.param(asked.map((a) => a.source.trim().split(/\s+/).at(-1)!))}::text[])`,
     )
   ).rows;
   return new Map(

@@ -25,6 +25,8 @@ export interface ReportRow {
   to_party_id: string | null;
   status: 'draft' | 'approved' | 'sent' | 'cancelled';
   content: ReportContent;
+  /** The same as it is stored, with the words it was last frozen in. */
+  stored: unknown;
   content_hash: string;
   approved_hash: string | null;
   approved_by_name: string | null;
@@ -49,7 +51,7 @@ export interface ReportRow {
 /** A report the caller manages, with its content parsed; undefined when it is not theirs to read. */
 export async function readReport(tx: Tx, id: string): Promise<ReportRow | undefined> {
   const row = (
-    await tx.execute<Omit<ReportRow, 'content'> & { content: unknown }>(
+    await tx.execute<Omit<ReportRow, 'content' | 'stored'> & { content: unknown }>(
       sql`select o.id, o.project_id, o.title, o.language::text as language, o.to_party_id, o.status::text as status, o.content, o.content_hash,
                  (select ap.content_hash from outgoing_approval ap where ap.outgoing_id = o.id order by ap.approved_at desc, ap.id desc limit 1) as approved_hash,
                  ua.name as approved_by_name, (o.approved_at at time zone pr.time_zone)::date::text as approved_on, o.sent_on::text,
@@ -60,7 +62,7 @@ export async function readReport(tx: Tx, id: string): Promise<ReportRow | undefi
           where o.id = ${id} and o.kind = 'report'`,
     )
   ).rows[0];
-  return row ? { ...row, content: parseContent(row.content) } : undefined;
+  return row ? { ...row, content: parseContent(row.content), stored: row.content } : undefined;
 }
 
 export async function mustReadReport(tx: Tx, id: string): Promise<ReportRow> {

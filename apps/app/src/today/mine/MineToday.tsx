@@ -7,8 +7,6 @@ import { AsideTile } from '../AsideParts';
 import { isAside } from '../aside';
 import { DayProvider, useDayPage } from '../day';
 import { useDay } from '../dayData';
-import { firstGroup } from '../manager/layout';
-import { OthersTile } from '../manager/Others';
 import { Morning } from '../morning/Morning';
 import { Panels } from '../Panels';
 import { FootWays, NoDay, useOutWays, useSinceWay, useStandupWay } from '../Parts';
@@ -19,7 +17,8 @@ import { AnnouncedTile, TalkTile, useMarks, useTalkRows } from '../Talk';
 import { useToCheck } from '../toCheck';
 import { AskTile, askerOf, useMineWords } from './Ask';
 import { PastTile, WordTile } from './Lead';
-import { askedAbout, dateOf, isMine, mineLead, ownMatter, shownNext, waitedFor, type MineLead } from './mine';
+import { askedAbout, dateOf, isMine, mineLead, ownMatter, shownNext, tilesOf, waitedFor, type MineLead } from './mine';
+import { OthersTile } from './Others';
 import { NextForYou, WaitsFor } from './Rest';
 
 /**
@@ -86,7 +85,7 @@ function TheDay() {
   const announced = marks?.announcements ?? [];
   const said = useTalkRows(marks);
   const toCheck = useToCheck();
-  const { own, stacked } = firstGroup(visit.shown.filter((matter) => isAside(matter) && matter !== leading), taken + Number(retrospective !== null) + Number(announced.length > 0), today);
+  const { own, stacked } = tilesOf(visit.shown.filter(isAside).filter((matter) => matter !== leading), taken + Number(retrospective !== null) + Number(announced.length > 0));
   const first = taken + own.length + Number(stacked.length > 0);
   const comes = shownNext(work, asks).length > 0 || !!day.list!.comingUp?.length;
   const waits = waitedFor(work).length > 0;
@@ -100,9 +99,11 @@ function TheDay() {
       {lead.kind === 'word' ? <WordTile about={lead.about} asked={lead.asked} asks={asks} /> : null}
       {leading && isAside(leading) ? <AsideTile matter={leading} lead /> : null}
       {asking ? <AskTile of={asks} by={askerOf(work)} size={dark ? 'beside' : 'full'} named={!dark} /> : null}
-      {own.map((matter, i) => (isAside(matter) ? <AsideTile key={matter.key} matter={matter} size={second(i)} /> : null))}
+      {own.map((matter, i) => (
+        <AsideTile key={matter.key} matter={matter} size={second(i)} />
+      ))}
       {stacked.length ? <OthersTile matters={stacked} size={own.length ? undefined : second(0)} /> : null}
-      <Stands of={stands} name={say.parts.stands} beside={null} first={first === 0} />
+      <Stands of={stands} name={say.parts.stands} first={first === 0} />
       {comes ? <NextForYou but={asks} size={waits ? 'lead' : 'full'} /> : null}
       {waits ? <WaitsFor size={comes ? 'beside' : 'full'} /> : null}
       {said.length || toCheck ? <TalkTile of={toCheck ? [...said, toCheck] : said} name={toCheck ? words.parts.spare : undefined} /> : null}

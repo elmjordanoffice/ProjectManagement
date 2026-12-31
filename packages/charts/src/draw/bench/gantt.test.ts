@@ -155,7 +155,8 @@ describe('ganttWords', () => {
     expect(ganttWords([whole, { width: 60, narrow: 40, state: true }], { from: 150, to: 340 }, { ...room, tall: true })).toMatchObject({ say: 0, two: true });
   });
   it('never leaves out how a row stands, and leaves a name out', () => {
-    expect(ganttWords([{ ...whole, width: 660 }], { from: 200, to: 420 }, room)).toMatchObject({ say: 0 });
+    expect(ganttWords([{ ...whole, width: 660 }], { from: 200, to: 420 }, room)).toMatchObject({ say: 0, crosses: true });
+    expect(ganttWords([whole], { from: 140, to: 190 }, room)).toMatchObject({ crosses: false });
     expect(ganttWords([{ width: 660, narrow: 660, state: false }], { from: 200, to: 420 }, room)).toBeNull();
   });
 });

@@ -1,9 +1,9 @@
 import { View } from 'react-native';
 import { Act } from '../kit/parts';
-import type { GoLiveWaits } from './goLiveWaits';
+import type { Waits } from './waits';
 
-/** While no work leads to go-live: the last of the work put before it in one press; or, with none to offer, the way to choose it or to add the first. */
-export function GoLiveAct({ waits: { wait, way } }: { waits: GoLiveWaits }) {
+/** While no work leads to a milestone of the contract: the work that fits it put before it in one press; or, with none to offer, the way to choose it or to add the first. */
+export function WaitsAct({ waits: { wait, way } }: { waits: Waits }) {
   const act = () => {
     if (wait)
       return (

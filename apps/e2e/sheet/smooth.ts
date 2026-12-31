@@ -14,11 +14,13 @@ import { chromium, type Browser, type Locator, type Page } from '@playwright/tes
 import { buildSheet } from './build.ts';
 import { cards } from './cards.ts';
 import { deputy } from './deputy.ts';
+import { hands } from './hands.ts';
 import { hold, nothingLeft, pick, settle, step, STEP, type Check, type Lang } from './held.ts';
 import { moments } from './moments.ts';
 import { morning } from './morning.ts';
 import { rulers } from './ruler.ts';
 import { tabBar } from './tabBar.ts';
+import { trying } from './trying.ts';
 import { atRest, openStory, steady } from './picture.ts';
 
 interface Box {
@@ -818,7 +820,7 @@ const waits = ([900, 390] as const).map((width): Check => ({
   },
 }));
 
-const checks: Check[] = [...opensAndGoes, drawnBefore, ...turnedRound, ...calm, ...twice, ...slow, ...atOnce, ...slowInside, ...slowAfter, nowhere, another, thrown, whole, ...foldChecks, beside, ...held, ...waits, ...told, ...moments, ...deputy, ...rulers, ...tabBar, ...morning, ...cards];
+const checks: Check[] = [...opensAndGoes, drawnBefore, ...turnedRound, ...calm, ...twice, ...slow, ...atOnce, ...slowInside, ...slowAfter, nowhere, another, thrown, whole, ...foldChecks, beside, ...held, ...waits, ...told, ...moments, ...deputy, ...rulers, ...tabBar, ...trying, ...morning, ...cards, ...hands];
 
 async function main() {
   const asked = process.argv.slice(2);

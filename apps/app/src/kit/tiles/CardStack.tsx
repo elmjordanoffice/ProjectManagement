@@ -160,17 +160,17 @@ function Nothing({ landing, children }: { landing: string; children: string }) {
 }
 
 /** A question's answers, on the tile itself. A press answers. */
-export function AnswerPills(props: AnswerPillsProps) {
+export function AnswerPills({ close = false, ...props }: AnswerPillsProps) {
   const { soft, softHover } = useTiled();
   const beside = useBeside();
   return (
-    <View style={{ marginTop: 'auto', paddingTop: beside ? 0 : 20 }}>
+    <View style={{ marginTop: 'auto', paddingTop: beside || close ? 0 : 20 }}>
       <Pills {...props} ground={soft} held={softHover} />
     </View>
   );
 }
 
-function Pills({ answers, chosen, onAnswer, landing, ground, held }: AnswerPillsProps & Pick<StackCard, 'chosen'> & { ground: string; held: string }) {
+function Pills({ answers, chosen, onAnswer, landing, ground, held }: Omit<AnswerPillsProps, 'close'> & { ground: string; held: string }) {
   const { scale } = useLook();
   const room = useTileRoom();
   // Two long answers side by side in a narrow tile would each break over three lines.

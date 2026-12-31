@@ -156,8 +156,8 @@ async function reviewLonger(request: APIRequestContext): Promise<string> {
   return `/plan/what-if/new?name=${encodeURIComponent('Client review takes longer')}&change=duration&task=${review}`;
 }
 
-/** Drags the handle from its value to another and holds it there, not let go: the answer has followed the finger. */
-async function holdSlider(p: Page): Promise<void> {
+/** Drags the handle from its value to another and holds it there, not let go: the question names those days, and what answers it is worked out for them. */
+async function holdSlider(p: Page, ar: boolean): Promise<void> {
   const slider = p.getByRole('slider');
   const before = (await answer(p).textContent()) ?? '';
   await expect(slider).toHaveAttribute('aria-valuenow', String(REVIEW_LONGER.from));
@@ -172,7 +172,10 @@ async function holdSlider(p: Page): Promise<void> {
   await p.mouse.down();
   while (Number(await slider.getAttribute('aria-valuenow')) !== REVIEW_LONGER.to && along < box.width) await p.mouse.move(x((along += 3)), y);
   await expect(slider).toHaveAttribute('aria-valuenow', String(REVIEW_LONGER.to));
+  const { count, workdays } = words(ar);
+  await expect(main(p).getByRole('group').filter({ has: slider }).last()).toHaveAttribute('aria-label', new RegExp(count(workdays, REVIEW_LONGER.to)));
   await expect(answer(p)).not.toHaveText(before);
+  await answered(p, ar);
 }
 
 /** One kind of change tried from the list of them, worked out with what it starts from. */
@@ -261,13 +264,13 @@ export function whatIfShots(): WhatIfShot[] {
       },
     },
     {
-      // The phone's live handle (gate item 9), held mid-drag: the answer has already moved, worked out in the app.
+      // The phone's live handle (gate item 9), held mid-drag: the answer has already moved, and is the server's.
       name: 'what-if-slider-drag',
       signedIn: true,
       path: reviewLonger,
       ready: async (p, ar) => {
         await answered(p, ar);
-        await holdSlider(p);
+        await holdSlider(p, ar);
       },
     },
     {

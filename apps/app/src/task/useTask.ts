@@ -17,6 +17,7 @@ import { rowsOf, standingOf, type ScheduleRow } from '../schedule/work';
 import { ReadOnlyContext } from '../ui';
 import { withRoom } from '../ui/standing';
 import type { AppRouterOutputs } from '@almodeer/server/router';
+import { useAsking, type Asking } from './asking';
 import { useHand } from './hand';
 import { leadOf, ownersOf, stoneOf, waiterOf, type Lead, type Owner } from './view';
 
@@ -38,6 +39,8 @@ export type Step =
   | { at: 'give'; owner: string }
   /** How sure one of its owners is, written down for them. */
   | { at: 'answer'; owner: string }
+  /** The letter to whoever has a piece of late work and can't be asked here, by the piece's id. */
+  | { at: 'letter'; id: string }
   | { at: 'link'; id: string }
   | { at: 'addLink' }
   | { at: 'deliver' | 'again' | 'record' | 'count' | 'undeliver' };
@@ -74,8 +77,8 @@ export interface TaskPage {
   stoneFor: (taskId: string) => StoneState;
   /** How its delivery and acceptance stand, for the managers of what a party is owed. */
   acceptance: { data: ForTask | null; error: unknown; retry: () => void } | null;
-  /** The day a date was last asked for of a piece of work, by its id. */
-  asked: ReadonlyMap<string, string>;
+  /** Asking the owners of late work for a date. */
+  asking: Asking;
   activity: { data: Activity | null; error: unknown; retry: () => void };
   step: Step;
   go: (step: Step) => void;
@@ -168,7 +171,8 @@ export function useTask(taskId: string, { see, close, part, hears = true }: { se
   const rows = useMemo(() => (snapshot ? rowsOf(snapshot) : null), [snapshot]);
   const calendar = useMemo(() => (snapshot ? calendarOf(snapshot) : null), [snapshot]);
   const byId = useMemo(() => new Map(snapshot?.tasks.map((t) => [t.id, t])), [snapshot]);
-  const asked = useMemo(() => new Map(asks.data?.map((a) => [a.taskId, a.askedOn])), [asks.data]);
+  const refresh = () => refreshFromPlan(qc, trpc);
+  const asking = useAsking({ projectId: snapshot?.projectId ?? '', today, locale, w, standing: asks.data, refresh });
 
   const looked = useLooked(taskId, rows && rows.has(taskId), plan);
 
@@ -186,7 +190,6 @@ export function useTask(taskId: string, { see, close, part, hears = true }: { se
   const owners = ownersOf(task, snapshot, c);
   const mine = owners.find((o) => o.me) ?? null;
   const canEdit = snapshot.canEdit && !readOnly;
-  const refresh = () => refreshFromPlan(qc, trpc);
   const saids = own.length ? own : heard ? [heard] : QUIET;
   const page: TaskPage = {
     w,
@@ -214,7 +217,7 @@ export function useTask(taskId: string, { see, close, part, hears = true }: { se
       return its === 'late' && given && commitments && !waiterOf(given, commitments, w, snapshot.myPersonId).late ? 'open' : its;
     },
     acceptance: owed ? { data: acceptance.data ?? null, error: acceptance.error, retry: () => void acceptance.refetch() } : null,
-    asked,
+    asking,
     activity: { data: activity.data ?? null, error: activity.error, retry: () => void activity.refetch() },
     step,
     go: setStep,

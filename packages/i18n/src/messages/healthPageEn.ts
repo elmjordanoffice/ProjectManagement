@@ -130,7 +130,16 @@ export const healthPageEn = {
       why: plural({ one: '1 contract date lands late if the rest goes to plan', other: '{count} contract dates land late if the rest goes to plan' }),
       fine: 'Every date ahead is kept if the rest goes to plan',
       none: 'Nothing says{yet} which dates would land late',
+      /** While no work leads to a milestone, and none of the others lands late. */
+      untold: 'The plan can say which dates land late once every contract milestone has work before it',
       ask: plural({ one: 'See what moves the date', other: 'See what moves the dates' }),
+    },
+    dates_unlinked: {
+      bad: plural({ one: 'One contract milestone has no work before it yet', other: '{word} contract milestones have no work before them yet' }),
+      why: plural({ one: '1 contract milestone has no work before it yet', other: '{count} contract milestones have no work before them yet' }),
+      fine: 'Work leads to every contract milestone ahead',
+      none: 'Nothing says{yet} which milestones have work before them',
+      ask: plural({ one: 'Choose what it waits for', other: 'Open the first one' }),
     },
     /** `{end}`: what they hold, go-live or, while no work leads to it, the end of the work. */
     critical_at_risk: {

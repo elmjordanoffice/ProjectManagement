@@ -48,6 +48,16 @@ export async function expectAccessible(page: Page): Promise<void> {
   expect(serious.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).slice(0, 3).join(' | ')}`)).toEqual([]);
 }
 
+/** An answer written by hand for the demo is marked, and the mark says so when it is pressed. Closed again, it leaves the page as it was. */
+export async function expectDemo(where: Page | Locator): Promise<void> {
+  const page = 'page' in where ? where.page() : where;
+  await where.getByRole('button', { name: 'Demo, written by hand', exact: true }).first().click();
+  const said = page.getByRole('dialog', { name: 'Demo', exact: true });
+  await expect(said).toContainText('Written by hand for this demo, not by Deputy’s AI.');
+  await page.keyboard.press('Escape');
+  await expect(said).toHaveCount(0);
+}
+
 /** Sets the language and appearance before the app starts, as somebody who chose them in this tab a moment ago has them. */
 export async function presetLook(page: Page, locale: 'en' | 'ar', appearance: 'light' | 'dark'): Promise<void> {
   await page.addInitScript(
@@ -118,6 +128,31 @@ export const darkTile = (page: Page): Locator => page.getByRole('main').getByTes
 /** What the dark tile says, as its heading. */
 export const leads = (page: Page, name: string | RegExp): Locator => darkTile(page).getByRole('heading', { level: 2, name });
 
+/** Those that wait on a person's own Today behind what has a tile of its own, a line each. */
+const BEHIND = /^\d+ more things? needs? you$/;
+
+/**
+ * The tile in which one thing that needs the reader is dealt with, on their own Today: `title` is what it is headed by, in hand and
+ * on a tile of its own, and `record` what it is about: a name as it was written, or the words its line has where the thing has no
+ * name of its own. One that waits as a line is brought to the dark tile as a person does it, by its line, which is in the panel of
+ * all that wait where the page has no room for it.
+ */
+export async function needing(page: Page, title: string | RegExp, record: string | RegExp): Promise<Locator> {
+  const own = typeof record === 'string' ? tile(page, title).filter({ hasText: drawn(record) }) : tile(page, title);
+  const list = tile(page, BEHIND);
+  const line = (at: Locator) => at.getByRole('button', { name: typeof record === 'string' ? drawn(record) : record, exact: true });
+  const more = list.getByRole('button', { name: /^and \d+ more$/ });
+  await expect(own.or(line(list)).or(more).first()).toBeVisible();
+  if (await own.count()) return own;
+  if (await line(list).count()) await line(list).click();
+  else {
+    await more.click();
+    await line(page.getByRole('dialog', { name: BEHIND })).click();
+  }
+  await expect(darkTile(page).and(own)).toBeVisible();
+  return own;
+}
+
 /** What only the reader may see, closed each time Today opens, in the panel that the button at the page's foot opens. */
 export async function openPrivate(page: Page): Promise<Locator> {
   await page.getByRole('main').getByRole('button', { name: 'Private to you', exact: true }).click();
@@ -138,16 +173,15 @@ export const spareOnToday = (page: Page, name: string | RegExp) => page.getByRol
 
 /**
  * The manager's Today on the demo leads with the two late designs, each with who has it and how late it is, and what waits for them.
- * Between the two stands the day its owner expects, once an earlier journey has given one, and beside Dana, who isn't in the
- * app, that she is asked in person while the button asks Yousef alone.
+ * Between the two stands the day its owner expects, once an earlier journey has given one.
  */
 export async function twoLateLead(page: Page): Promise<void> {
   await expect(leads(page, /^\d+ commitments wait on two late tasks$/)).toBeVisible();
-  for (const [task, owner, note] of [
-    ['Write the solution design document', 'Yousef Karim', 'Expected\\s\\d+\\s\\w+'],
-    ['UX design and clickable prototype', 'Dana Yassin', 'Expected\\s\\d+\\s\\w+|Ask in person'],
+  for (const [task, owner] of [
+    ['Write the solution design document', 'Yousef Karim'],
+    ['UX design and clickable prototype', 'Dana Yassin'],
   ]) {
-    await expect(darkTile(page).getByRole('button', { name: new RegExp(`^${task} ${owner}( (${note}))? \\d+ days late$`) })).toBeVisible();
+    await expect(darkTile(page).getByRole('button', { name: new RegExp(`^${task} ${owner}( Expected\\s\\d+\\s\\w+)? \\d+ days late$`) })).toBeVisible();
   }
 }
 

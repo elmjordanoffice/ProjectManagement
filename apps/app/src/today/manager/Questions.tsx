@@ -1,16 +1,19 @@
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
+import type { TileSize } from '@almodeer/tokens';
 import type { Matter, OpenQuestion } from '@almodeer/domain';
 import { isolate, slipDue } from '@almodeer/i18n';
 import { Brought } from '../../drafts/Brought';
 import { useForm } from '../../drafts/useDraft';
 import { TwoWaits } from '../../drawings';
 import { NO_WORDS } from '../../matters/questions';
-import { Act, Acts, Answers, CardStack, Choices, Field, MessageButton, NotSaved, Panel, Question, Quote, Second, SourceLink, Tile, useLook, Words, type Source, type StackCard } from '../../kit';
+import { Act, Acts, AnswerPills, Answers, CardStack, Choices, Field, LeadFoot, LeadLine, MessageButton, NotSaved, Panel, Question, Quote, Second, SourceLink, Third, Tile, useLook, Words, type Source, type StackCard } from '../../kit';
 import { faceOf } from '../faces';
 import type { Answered } from '../dayData';
 import { useDayPage, useSays } from '../day';
+import { HandEnds, scope } from '../hand/Parts';
+import { leaving } from '../leave';
 import { spoken } from '../says';
 import { askedAs, daysUntil, givenAnswers, neededOf, questionTitle, questionText, sourcesOf, type GivenAnswer } from './asking';
 
@@ -76,7 +79,7 @@ function useGive(): (q: OpenQuestion, id: string, answer: Answered, sent?: () =>
 }
 
 /** One question to the client, with the fact that makes it matter and its answers as the contract gives them. */
-export function Asked({ q, level, writing = false }: { q: OpenQuestion; /** Its heading's, where nothing stands over the questions but the page's own. */ level?: 2; /** Its field is open already. */ writing?: boolean }) {
+export function Asked({ q, level, writing = false, inHand = false }: { q: OpenQuestion; /** Its heading's, where nothing stands over the questions but the page's own. */ level?: 2; /** Its field is open already. */ writing?: boolean; /** In the dark tile, where its answers look as they do on the card it grew from. */ inHand?: boolean }) {
   const { locale } = useLook();
   const { day, shared, visit, say, today } = useDayPage();
   const answer = useAnswers();
@@ -93,17 +96,17 @@ export function Asked({ q, level, writing = false }: { q: OpenQuestion; /** Its 
     if (!settled) does(id);
   };
   const answered = press((id) => answer(q, id));
+  const either = (two: { id: string; words: string }[]) => (inHand ? <AnswerPills close answers={two} chosen={chosen} onAnswer={answered} /> : <Answers label={title} answers={two} chosen={chosen} onAnswer={answered} />);
   let answers: ReactNode;
   if (as === 'dates') {
     answers = <Choices label={title} across chosen={chosen} onChoose={answered} choices={given.map((g) => ({ id: g.id, words: g.words, date: true, note: g.source?.label }))} />;
   } else if (as === 'rhythm') {
-    answers = <Answers label={title} answers={given.map(({ id, words }) => ({ id, words }))} chosen={chosen} onAnswer={answered} />;
+    answers = either(given.map(({ id, words }) => ({ id, words })));
   } else if (as === 'approval') {
-    const two = [
+    answers = either([
       { id: 'yes', words: say.questions.yes },
       { id: 'not_yet', words: say.questions.notYet },
-    ];
-    answers = <Answers label={title} answers={two} chosen={chosen} onAnswer={answered} />;
+    ]);
   } else {
     answers = <InWords q={q} file={as === 'file'} begun={writing} />;
   }
@@ -185,26 +188,86 @@ function InWords({ q, file, begun }: { q: OpenQuestion; file: boolean; begun: bo
   );
 }
 
+/** Those that still wait for an answer, the next to ask first: what was answered "Not yet" waits behind what nobody has asked about. */
+export function useWaiting(): OpenQuestion[] {
+  const { visit } = useDayPage();
+  return visit.questions.filter((q) => !visit.settled(q.key)).sort((a, b) => Number(visit.of(a.key).still) - Number(visit.of(b.key).still));
+}
+
+/** When the client was last heard from: today, once an answer was kept. */
+function useHeard(): string | null | undefined {
+  const { day, today, visit } = useDayPage();
+  return visit.questions.some((q) => visit.of(q.key).did) ? today : day.call.data?.lastHeardOn;
+}
+
+/** The questions that are left, as a message to whoever answers them. */
+function Letter({ to, as }: { to: string | null; as: 'act' | 'second' }) {
+  const { letter, open, say } = useDayPage();
+  return (
+    <MessageButton
+      name={say.messageTo(to)}
+      step={letter.step}
+      as={as}
+      onDraft={() => {
+        letter.draft();
+        open('message');
+      }}
+      onRead={() => open('message')}
+      onUndo={letter.back}
+    />
+  );
+}
+
+/** The same as the thing in hand: how many there are, the one that is asked now, and the answers the contract gives. */
+export function QuestionsLead({ matter }: { matter: QuestionsMatter }) {
+  const { layout } = useLook();
+  const { acts, hand, me, say, visit } = useDayPage();
+  const waiting = useWaiting();
+  const heard = useHeard();
+  const [question] = waiting;
+  const phone = layout === 'phone';
+  const { busy, error } = visit.of(matter.key);
+  const who = matter.for;
+  const leave = leaving(matter, { acts, say });
+  if (!question) return null;
+  return (
+    <Tile tone="lead" size="lead">
+      <LeadLine {...hand.questionsFor(waiting.length, who?.person?.name ?? null)} />
+      <View {...scope(question.key)} style={{ marginTop: phone ? 14 : 22, maxWidth: 520, minHeight: phone ? ASKED : 0 }}>
+        <Asked key={question.key} q={question} inHand />
+      </View>
+      {error ? <NotSaved error={error} /> : null}
+      <LeadFoot behind={who && heard !== undefined ? { people: [faceOf({ name: who.person?.name ?? who.partyName, side: who.side }, me)], more: 0, words: say.lastHeard(heard) } : undefined}>
+        <Letter to={who?.person?.name ?? null} as="second" />
+        {leave ? <Third onPress={() => (busy ? undefined : void visit.act(matter.key, leave.does))}>{leave.words}</Third> : null}
+      </LeadFoot>
+      <HandEnds />
+    </Tile>
+  );
+}
+
+/** A question has this height on a phone, whatever it asks, so that the next one moves nothing under it. */
+const ASKED = 218;
+
 /** The questions to the client: who answers them, what was last heard, and one at a time with the answers the contract gives. */
-export function QuestionsTile({ matter, first }: { matter: QuestionsMatter; /** It opens the page, with nothing before it. */ first: boolean }) {
-  const { day, go, letter, me, open, visit, say, today } = useDayPage();
+export function QuestionsTile({ matter, size }: { matter: QuestionsMatter; size: TileSize }) {
+  const { go, leaves, me, visit, say } = useDayPage();
   const answer = useAnswers();
   const says = useSays();
   const card = useCards();
   const [last, setLast] = useState<string | null>(null);
-  const waiting = visit.questions.filter((q) => !visit.settled(q.key));
+  const waiting = useWaiting();
   // One that is on its way to the server gives its place to the next, unless it is the last.
   const others = waiting.filter((q) => !visit.of(q.key).busy);
-  // What was answered "Not yet" waits behind what nobody has asked about.
-  const cards = [...(others.length ? others : waiting)].sort((a, b) => Number(visit.of(a.key).still) - Number(visit.of(b.key).still));
+  const cards = others.length ? others : waiting;
   const { did, kept } = last ? visit.of(last) : { did: null, kept: null };
   const failed = visit.questions.map((q) => visit.of(q.key).error).find(Boolean);
-  const heard = visit.questions.some((q) => visit.of(q.key).did) ? today : day.call.data?.lastHeardOn;
+  const heard = useHeard();
   const who = matter.for;
   return (
     <Tile
       tone="client"
-      size={first ? 'lead' : 'beside'}
+      size={size}
       who={who ? faceOf({ name: who.person?.name ?? who.partyName, side: who.side }, me) : undefined}
       name={spoken(says(matter))}
       under={heard !== undefined ? say.lastHeard(heard) : undefined}
@@ -213,7 +276,7 @@ export function QuestionsTile({ matter, first }: { matter: QuestionsMatter; /** 
       <CardStack
         cards={cards.map(card)}
         none={say.tiles.questionsDone}
-        did={did ? { ...did, words: kept ? say.recordedAs(kept) : did.words } : null}
+        did={did && !leaves ? { ...did, words: kept ? say.recordedAs(kept) : did.words } : null}
         onAnswer={(key, id) => {
           setLast(key);
           answer(visit.questions.find((q) => q.key === key)!, id);
@@ -221,17 +284,7 @@ export function QuestionsTile({ matter, first }: { matter: QuestionsMatter; /** 
       />
       {failed ? <NotSaved error={failed} /> : null}
       <View style={{ marginTop: 10 }}>
-        <MessageButton
-          name={say.messageTo(who?.person?.name ?? null)}
-          step={letter.step}
-          as="act"
-          onDraft={() => {
-            letter.draft();
-            open('message');
-          }}
-          onRead={() => open('message')}
-          onUndo={letter.back}
-        />
+        <Letter to={who?.person?.name ?? null} as="act" />
       </View>
     </Tile>
   );

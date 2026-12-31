@@ -45,9 +45,18 @@ export const reviewEn = {
   held: { due: 'Its date, {date}', on: 'Reached, {date}' },
   next: {
     title: 'Next time',
-    lead: 'One habit, if you want one. It is saved as you choose it.',
-    kept: 'Kept. It will stand at the top of your next review.',
+    lead: 'Pick one habit to try, if you want one. Your next review opens with it.',
+    kept: 'Saved. It will stand at the top of your next review.',
     choices: 'One habit for next time',
+    /** What the reader chooses from. Deputy reads the same six in the words its evaluation recorded (`habitWords`). */
+    habits: {
+      raise_duty_as_risk: 'When the client owes us something, record it as a risk the same day',
+      ask_before_review_ends: 'A week before a review period ends, ask how the review is going',
+      checkin_two_weeks_before: 'Two weeks before a due date, ask the owner whether it will be met',
+      risk_behind_issue: 'When an issue comes up, look for the risk that should have warned of it',
+      decide_slips_early: 'Decide to move a date at least two weeks before it comes',
+      record_outcomes: 'On the day set to look back on a decision, write down how it turned out',
+    },
     last: 'Last time you chose',
     since: 'What came since that bears on it',
     nothing: 'Nothing since then bears on it.',
@@ -66,6 +75,7 @@ export const reviewEn = {
     again: 'Suggest another',
     working: 'Deputy is reading what this review holds. It never reads your own words.',
     by: 'Suggested by Deputy',
+    rests: 'What it rests on',
   },
   decisions: {
     title: 'How your decisions turned out',

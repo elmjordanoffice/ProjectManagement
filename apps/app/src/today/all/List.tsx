@@ -8,7 +8,7 @@ import { PAGE_HREF } from '../../shell/navOrder';
 import type { Over } from '../day';
 import { useDayActs } from '../dayData';
 import { faceOf } from '../faces';
-import { useAsk, type LateMatter } from '../manager/ask';
+import { isLate, useAsk, type LateMatter } from '../manager/ask';
 import { questionTitle, sourcesOf } from '../manager/asking';
 import { leaving } from '../leave';
 import { matterSays, spoken } from '../says';
@@ -29,7 +29,6 @@ export interface MatterOf {
   open: (over: OverList) => void;
 }
 
-const isLate = (matter: Matter): matter is LateMatter => matter.kind === 'chain' || matter.kind === 'late';
 
 /** How many late tasks the dark tile shows; the others are behind its second button. */
 const PROVED = 2;
@@ -320,10 +319,11 @@ function useLate({ matter, project, visit, at, me }: Pick<MatterOf, 'project' | 
   const { say } = at;
   const acts = useDayActs(project.id, at.today);
   const opens = useOpens()(project.id);
-  const { ask, error, ...asked } = useAsk({ matter, acts, visit, say, today: at.today, me });
-  const task = asked.yours[0] ?? matter.tasks[0]!;
-  const act: SecondProps = ask ?? { children: asked.yours.length ? say.ask.yours : say.openTasks(1), landing: matter.key, ...opens.task(task.taskId) };
-  return { ...asked, act, failed: error ? <NotSaved error={error} /> : null };
+  const { ask, inPerson, yours, said, error, ...asked } = useAsk({ matter, projectId: project.id, acts, visit, say, today: at.today, me });
+  const task = yours[0] ?? matter.tasks[0]!;
+  const act: SecondProps = ask ?? (yours.length ? null : inPerson) ?? { children: yours.length ? say.ask.yours : say.openTasks(1), landing: matter.key, ...opens.task(task.taskId) };
+  // What is left to ask, or to say, comes before what was done.
+  return { ...asked, said: ask || yours.length ? null : said, act, failed: error ? <NotSaved error={error} /> : null };
 }
 
 /** What is said of a matter, as its row takes it: facts beside each other. */

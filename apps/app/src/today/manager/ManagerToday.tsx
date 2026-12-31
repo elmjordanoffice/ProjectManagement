@@ -1,41 +1,44 @@
+import type { ReactNode } from 'react';
 import { useLocalSearchParams } from 'expo-router';
-import type { TileSize } from '@almodeer/tokens';
-import { partsWords } from '@almodeer/i18n';
 import type { Matter } from '@almodeer/domain';
-import { PageHead, TilePage, useLook, useTilesInFrame } from '../../kit';
+import { useLook, useTilesInFrame } from '../../kit';
 import { usePrepareReviews } from '../../foresight/data';
 import { usePrepareOnOpen } from '../../living/data';
+import { useFinish } from '../../plan/finish';
 import { usePrepareRegisters } from '../../registers/data';
 import { useDocuments, useReadableContract } from '../../screens/hooks';
-import { useAsk } from '../../shell/useAsk';
 import { useSession } from '../../state/session';
 import { Morning } from '../morning/Morning';
 import { TodaySources } from '../TodaySources';
-import { AsideTile } from '../AsideParts';
 import { dateJustMet } from '../chain';
 import { useDay } from '../dayData';
 import { DayProvider, useDayPage, type Over } from '../day';
-import { LateTile } from './Late';
-import { FactsTile, LeadTile } from './Lead';
-import { firstGroup, quietRoom } from './layout';
-import { leadOf, leads, type Lead } from './leading';
-import { LookBackTile } from './LookBack';
-import { OthersTile } from './Others';
+import { Calm, CalmComes, type CalmOf } from '../hand/Calm';
+import { horizonOf } from '../hand/horizon';
+import { useDone } from '../hand/done';
+import { HandPage, type Quiet } from '../hand/HandPage';
+import { ContractNext } from '../hand/Parts';
+import { Kept } from '../hand/Passes';
 import { Panels } from '../Panels';
 import { NoDay } from '../Parts';
-import { QuestionsTile } from './Questions';
-import { nextInContract } from './ready';
-import { ReplanTile } from './Replan';
+import { goLiveOf } from '../standing';
+import { useStands } from '../Stands';
 import { useRetrospective } from '../Retrospective';
+import { AnnouncedTile, useMarks } from '../Talk';
+import { useWaits } from './Hand';
+import { OpeningTile } from './Lead';
+import { openingOf, type Opening } from './leading';
+import { nextInContract } from './ready';
 import { ComingTile, Foot, GoesOnTile, SpareTile, useComing, useGoesOn, useSpareBeside } from './Rest';
 import { comingBeside } from './rows';
-import { Stands, useStands } from '../Stands';
-import { AnnouncedTile, useMarks } from '../Talk';
+
+/** How high the thing in hand is, whatever it is: as high as the highest of them, which says what waits on late work in a line more in Arabic. */
+const HIGH = { en: { phone: 531, wide: 470 }, ar: { phone: 547, wide: 470 } } as const;
 
 /**
- * Today for the people who run a project (docs/design-system.md section 15): what needs them, the one thing that matters
- * most on the dark tile; then how the project stands; then what can wait. What was done stays in its place until the
- * page is left, and the page never has more than nine tiles.
+ * Today for the people who run a project (docs/design-system.md section 15): what needs them, one thing in hand on the dark
+ * tile and the others behind it; then how the project stands; then what can wait. What was dealt with leaves the page, and is
+ * said under its title (docs/one-today.md section 5.3).
  */
 export function ManagerToday({ projectId }: { projectId: string }) {
   const { m } = useLook();
@@ -44,11 +47,11 @@ export function ManagerToday({ projectId }: { projectId: string }) {
   usePrepareOnOpen();
   usePrepareReviews();
   const day = useDay(projectId);
-  const { people, accept, brief, moves } = useLocalSearchParams<{ people?: string; accept?: string; brief?: string; moves?: string }>();
-  const asked: Over | null = people === 'open' ? 'people' : accept === 'open' ? 'accept' : brief === 'new' ? 'meeting' : moves === 'open' ? 'moves' : null;
+  const { people, accept, brief, moves, waits } = useLocalSearchParams<{ people?: string; accept?: string; brief?: string; moves?: string; waits?: string }>();
+  const asked: Over | null = people === 'open' ? 'people' : accept === 'open' ? 'accept' : brief === 'new' ? 'meeting' : moves === 'open' ? 'moves' : waits === 'open' ? 'waits' : null;
   if (!day.list) return <NoDay name={m.nav.spaces.today} read={day.read} />;
   return (
-    <DayProvider key={projectId} day={day} asked={asked}>
+    <DayProvider key={projectId} day={day} asked={asked} leaves>
       <Morning opens={asked !== null} />
       <TheDay />
       <Panels />
@@ -56,107 +59,109 @@ export function ManagerToday({ projectId }: { projectId: string }) {
   );
 }
 
-function useLead(): Lead | null {
-  const { day, from, today, visit } = useDayPage();
+function useOpening(matters: readonly Matter[]): Opening | null {
+  const { day, from, today } = useDayPage();
   const { project } = useSession();
   const contract = useReadableContract();
   const { isError: unread } = useDocuments();
   const plan = day.plan.data;
   const met = from && plan ? dateJustMet(from, plan.links) : null;
-  // From the matters the visit began with, so the page doesn't change under the hand that settled one of them.
-  return leadOf({ matters: visit.shown, today, met, hasContract: contract !== undefined ? contract !== null : unread ? 'unread' : null, hasPlan: plan && !project?.archivedOn ? plan.tasks.length > 0 || plan.agile !== null : null });
+  return openingOf({ matters, today, met, hasContract: contract !== undefined ? contract !== null : unread ? 'unread' : null, hasPlan: plan && !project?.archivedOn ? plan.tasks.length > 0 || plan.agile !== null : null });
+}
+
+/** The project's own line with today on it, for a day on which nothing waits. Null where there is none to draw. */
+function useCalm(): CalmOf | null {
+  const { day, projectId, today } = useDayPage();
+  const { finish } = useFinish(projectId);
+  const work = day.work.data?.commitments;
+  if (!work) return null;
+  const goLive = goLiveOf(finish);
+  const next = nextInContract(work, today);
+  const dates = work.filter((c) => c.milestone && (c.dueSource === 'deadline' || c.kept)).map((c) => ({ id: c.taskId, on: c.due, or: c.otherDue, name: c.name, done: c.kept }));
+  const line = horizonOf(dates, goLive, today);
+  return line && { line, dates, goLive, next: next && { on: next.due, or: next.otherDue, name: next.name }, ours: true };
 }
 
 function TheDay() {
   const { layout, locale, m } = useLook();
   const { day, me, say, today, visit } = useDayPage();
-  const lead = useLead();
-  const goesOn = useGoesOn(lead);
-  const stands = useStands();
-  const retrospective = useRetrospective();
-  const ask = useAsk();
   useTilesInFrame({ name: m.nav.spaces.today });
-  const leading = visit.shown.find((matter) => leads(lead, matter));
-  const questions = visit.shown.find((matter) => matter.kind === 'questions');
-  const taken = Number(lead !== null) + Number(questions !== undefined);
+  const { matters, waits } = useWaits();
+  const done = useDone();
+  const opening = useOpening(matters);
+  const goesOn = useGoesOn(opening);
+  const stands = useStands();
+  const calm = useCalm();
+  const retrospective = useRetrospective();
   const announced = useMarks()?.announcements ?? [];
-  const besides = Number(retrospective !== null) + Number(announced.length > 0);
-  const { own, stacked } = firstGroup(visit.shown.filter((matter) => matter !== leading && matter !== questions), taken + besides, today);
-  const first = taken + own.length + Number(stacked.length > 0);
-  // A project's first days have nothing that comes or waits yet, and say nothing of it.
-  const unplanned = lead?.kind === 'contract' || lead?.kind === 'plan';
-  const begun = lead?.kind !== 'facts' && !unplanned;
   const comes = useComing();
-  const spares = useSpareBeside(lead);
+  const spares = useSpareBeside(opening);
+  const phone = layout === 'phone';
+  const n = waits.length;
+  const quiet = n === 0;
+  // A project's first days have nothing that comes or waits yet, and say nothing of it.
+  const unplanned = opening?.kind === 'contract' || opening?.kind === 'plan';
+  const facts = matters.some((matter) => matter.kind === 'facts');
+  const begun = !unplanned && !facts;
   const waiting = spares.length > 0;
-  const ahead = begun || comes.length > 0;
-  // A day with nothing late has the time for what is next, where the page has the room. What goes on has the place of an empty list.
-  const calm = begun && (!lead || lead.kind === 'met');
-  const instead = calm && goesOn && !waiting;
-  const spare = !instead && (begun || waiting);
-  const next = calm && day.work.data ? nextInContract(day.work.data.commitments, today) : null;
-  const room = quietRoom(first + stands.length + Number(ahead) + 1 + besides, { date: next !== null, goesOn: calm && goesOn && !instead });
-  const nextDate = room.date ? next : null;
-  const coming = ahead ? comingBeside(comes, nextDate && `task:${nextDate.taskId}`) : null;
+  const next = day.work.data ? nextInContract(day.work.data.commitments, today) : null;
+  const awaits = stands.some((one) => one.waits);
+  // What waits to be marked met says itself that its milestone was accepted, and its date that was met is said once it is marked.
+  const beside = opening && !(opening.kind === 'met' && matters.some((matter) => matter.kind === 'accepted' && matter.milestone.taskId === opening.met.taskId)) ? opening : null;
+
+  let instead: Quiet | null = null;
+  if (quiet && opening) instead = { id: opening.kind, alone: unplanned, tile: <OpeningTile of={opening} dark /> };
+  else if (quiet && awaits) instead = { id: 'calm', alone: true, tile: <CalmComes /> };
+  else if (quiet && calm) instead = { id: 'calm', alone: true, tile: <Calm of={calm} /> };
+  const drawn = quiet && !opening && !awaits ? calm : null;
+  // The calm tile says when it goes live, and what comes next.
+  const group = drawn?.goLive ? stands.filter((one) => one.key !== 'goLive') : stands;
+  const dated = next && (quiet ? drawn !== null || opening?.kind === 'met' : !phone && n <= 2) ? next : null;
+
+  // A quiet day has the time for what is next. What goes on has the place of an empty list.
+  const free = quiet && begun;
+  const goes = free && goesOn && !waiting;
+  const spare = !goes && (begun || waiting);
+  const coming = begun || comes.length > 0 ? comingBeside(comes, dated && `task:${dated.taskId}`) : null;
   // One thing to come needs less room than the list beside it.
   const one = coming?.length === 1;
   const after = !coming ? 'full' : one ? 'lead' : 'beside';
   const date = say.day(today);
   const greeting = say.greet(new Date().getHours(), me);
-  const n = visit.open.length;
-  // The first two tiles share their row as seven and five, whatever they are.
-  const second = taken === 1 ? 'beside' : undefined;
+  const rest: [string, ReactNode][] = [
+    ['coming', coming && <ComingTile size={spare || goes ? (one ? 'beside' : 'lead') : 'full'} of={coming} every={comes.length} />],
+    ['goesOn', goes ? <GoesOnTile opening={opening} size={after} /> : null],
+    ['spare', spare ? <SpareTile size={after} name={begun ? say.parts.spare : say.parts.after} of={spares} /> : null],
+    ['goesOnToo', free && goesOn && !goes ? <GoesOnTile opening={opening} size="full" /> : null],
+    ['retrospective', retrospective],
+  ];
   return (
     <TodaySources questions={visit.questions} today={today}>
-      <TilePage
-        head={
-          unplanned && !n ? (
-            // Its one tile says what is needed, so the head doesn't say that nothing is.
-            <PageHead on={today} title={greeting} line={date} onAsk={ask} />
-          ) : (
-            <PageHead on={today} title={n ? partsWords(locale).needs(n) : say.tiles.clear} line={layout === 'phone' ? date : say.under(greeting, date)} onAsk={ask} />
-          )
-        }
+      <HandPage
+        waits={waits}
+        done={done}
+        quiet={instead}
+        // The one tile of a project that hasn't begun says what is needed, so the head doesn't say that nothing is.
+        title={unplanned && quiet ? greeting : undefined}
+        line={phone || (unplanned && quiet) ? date : say.under(greeting, date)}
+        height={HIGH[locale]}
+        first={announced.length ? <AnnouncedTile of={announced} /> : null}
+        beside={stands.find((one) => one.key === 'goLive') ?? null}
+        next={dated && !drawn ? <ContractNext name={dated.name} on={dated.due} or={dated.otherDue} /> : null}
+        also={!quiet && beside ? [{ key: 'opening', tile: () => <OpeningTile of={beside} dark={false} /> }] : []}
+        stands={{ name: awaits ? null : say.tiles.stands, of: group }}
       >
-        {announced.length ? <AnnouncedTile of={announced} /> : null}
-        {lead ? <LeadTile lead={lead} matter={leading} /> : null}
-        {questions?.kind === 'questions' ? <QuestionsTile matter={questions} first={!lead} /> : null}
-        {own.map((matter, i) => (
-          <OwnTile key={matter.key} matter={matter} size={i === 0 ? second : undefined} />
-        ))}
-        {stacked.length ? <OthersTile matters={stacked} size={own.length ? undefined : second} /> : null}
-        <Stands of={stands} beside={nextDate && { of: nextDate, name: say.tiles.nextDate }} first={first === 0} />
-        {coming ? <ComingTile size={spare || instead ? (one ? 'beside' : 'lead') : 'full'} of={coming} every={comes.length} /> : null}
-        {instead ? <GoesOnTile lead={lead} size={after} /> : null}
-        {spare ? <SpareTile size={after} name={begun ? say.parts.spare : say.parts.after} of={spares} /> : null}
-        {room.goesOn ? <GoesOnTile lead={lead} size="half" /> : null}
-        {retrospective}
-        <Foot />
-      </TilePage>
+        {rest.map(([id, tile]) =>
+          tile ? (
+            <Kept key={id} id={id}>
+              {tile}
+            </Kept>
+          ) : null,
+        )}
+        <Kept key="foot" id="foot" as="plain">
+          <Foot />
+        </Kept>
+      </HandPage>
     </TodaySources>
   );
-}
-
-/** A matter in a tile of its own, by the form its kind has. */
-function OwnTile({ matter, size }: { matter: Matter; size: TileSize | undefined }) {
-  switch (matter.kind) {
-    case 'chain':
-    case 'late':
-      return <LateTile matter={matter} lead={false} size={size} />;
-    case 'replan':
-      return <ReplanTile matter={matter} size={size} />;
-    case 'facts':
-      return <FactsTile matter={matter} size={size} />;
-    case 'look_back':
-      return <LookBackTile matter={matter} size={size} />;
-    // The questions for a call have their tile beside the lead, and the rest is never a manager's.
-    case 'questions':
-    case 'own':
-    case 'asked':
-    case 'decide':
-    case 'answer':
-      return null;
-    default:
-      return <AsideTile matter={matter} size={size} />;
-  }
 }

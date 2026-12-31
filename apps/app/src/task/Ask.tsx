@@ -1,74 +1,58 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useMemo, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { useMutation } from '@tanstack/react-query';
 import { canBeAsked } from '@almodeer/domain';
+import { commitmentPageWords } from '@almodeer/i18n';
+import { dateLetter } from '../commitments/page/dateLetter';
+import { piecesOf } from '../commitments/page/view';
 import { Act, Acts, Done, Go, NotSaved } from '../kit/parts';
 import { Words } from '../kit/Words';
-import { useTRPCClient } from '../lib/trpc';
-import { useDid } from '../state/history';
+import { Letters } from '../run/Letters';
+import type { Asked } from './asking';
 import { useTaskPage } from './useTask';
 import type { Owner } from './view';
-
-/** A piece of late work and whoever has it. */
-export interface Asked {
-  id: string;
-  owners: readonly Owner[];
-}
 
 const here = (o: Owner) => canBeAsked({ ours: o.side === 'us', account: o.hasAccount });
 const reached = (owners: readonly Owner[]) => owners.some(here);
 
-/** Asking the owners of late work for the day it lands. Whoever can't be asked here is asked in person, and the manager says so. */
+/** Asking the owners of late work for the day it lands. Whoever can't be asked here is written to, or asked in person, and the manager says so. */
 export function AskForDate({ about, record, beside }: { about: readonly Asked[]; /** Whose answer the manager can write down here. */ record: readonly Owner[]; /** Another way, after these. */ beside?: ReactNode }) {
-  const { w, asked, projectId, today, refresh, go } = useTaskPage();
-  const client = useTRPCClient();
-  const did = useDid();
+  const { w, asking, today, data, go } = useTaskPage();
   const a = w.ask;
-  const open = about.filter((x) => !asked.has(x.id));
+  const { failed, sending, onOf, send } = asking;
+  const done = about.filter((x) => onOf(x.id));
+  const open = about.filter((x) => !onOf(x.id));
   const can = open.filter((x) => reached(x.owners));
   const cannot = open.filter((x) => !reached(x.owners));
-  const done = about.filter((x) => asked.has(x.id));
-  const saidOf = (n: number) => (n === 2 ? a.askedBoth : w.count(a.askedAll, n));
-  /** The way back from what was asked here, until it is taken. */
-  const [undo, setUndo] = useState<(() => void) | null>(null);
-  const ask = useMutation({
-    meta: { saysWhy: true },
-    mutationFn: async ({ list, inPerson }: { list: readonly Asked[]; inPerson: boolean }) => {
-      const sends = () => client.notHeard.askForDate.mutate({ projectId, taskIds: list.map((x) => x.id), inPerson });
-      let { answerIds } = await sends();
-      if (!answerIds.length) return;
-      const press = did(
-        saidOf(answerIds.length),
-        async () => {
-          await client.notHeard.takeBack.mutate({ projectId, answerIds });
-          setUndo(null);
-        },
-        async () => {
-          ({ answerIds } = await sends());
-          setUndo(() => press);
-        },
-      );
-      setUndo(() => press);
-    },
-    onSuccess: () => refresh(),
-  });
-  const send = (list: readonly Asked[], inPerson: boolean) => ask.mutate({ list, inPerson });
   const n = can.length;
   // One of several is asked by name; the others can't be asked here, or have been.
   const [one] = n === 1 && about.length > 1 ? can[0]!.owners.filter(here) : [];
-  const on = done.map((x) => asked.get(x.id)!).sort()[0];
+  const on = done.map((x) => onOf(x.id)!).sort()[0];
   const everyone = about.flatMap((x) => x.owners);
-  const names = [...new Set(done.flatMap((x) => x.owners.map((o) => o.name)))];
+  const names = asking.namesOf(done);
+  // Whoever can't be asked here gives the answer to the manager, so whose it is is said.
+  const whose = everyone.length > 1 || cannot.length > 0;
   const records = record.map((o) => (
     <Act key={o.id} onPress={() => go({ at: 'give', owner: o.id })}>
-      {everyone.length > 1 ? w.person(a.recordOf, o.name) : a.record}
+      {whose ? w.person(a.recordOf, o.name) : a.record}
     </Act>
   ));
+  // The letter is written from the commitments, so it waits until they are here.
+  const [to] = data ? cannot : [];
+  const write = to && {
+    children: asking.writeTo(to.owners[0]!.name),
+    waiting: sending === 'letter',
+    landing: 'write',
+    onPress: () => {
+      asking.write(cannot);
+      go({ at: 'letter', id: to.id });
+    },
+  };
+  const inPerson = { children: asking.inPerson, onPress: () => send(cannot, 'person'), waiting: sending === 'person', landing: 'ask' };
   return (
     <View style={{ gap: 10 }}>
       {done.length ? (
         <View>
-          <Done words={on === today ? saidOf(done.length) : w.fill(a.askedOn, { date: w.long(on!) })} undo={undo ?? undefined} landing="ask" />
+          <Done words={on === today ? asking.saidOf(done) : asking.earlierOf(done, on!)} undo={asking.undo} landing="ask" />
           {done.some((x) => reached(x.owners)) ? (
             <Words as="note" tone="mute">
               {names.length === 1 ? w.person(a.shows, names[0]!) : a.showsAll}
@@ -76,32 +60,27 @@ export function AskForDate({ about, record, beside }: { about: readonly Asked[];
           ) : null}
         </View>
       ) : null}
-      {ask.error ? <NotSaved error={ask.error} /> : null}
+      {failed ? <NotSaved error={failed.error} /> : null}
       {n ? (
         <Acts>
-          <Go onPress={() => send(can, false)} waiting={ask.isPending} landing="ask">
-            {ask.error ? w.question.again : n === 2 ? a.goBoth : one ? w.person(a.goOne, one.name) : w.count(a.goAll, n)}
+          <Go onPress={() => send(can, 'here')} waiting={sending === 'here'} landing="ask">
+            {failed?.how === 'here' ? w.question.again : n === 2 ? a.goBoth : one ? w.person(a.goOne, one.name) : w.count(a.goAll, n)}
           </Go>
+          {write ? <Act {...write} /> : null}
           {records}
-          {beside}
-        </Acts>
-      ) : record.length && cannot.length ? (
-        <Acts>
-          <Go onPress={() => go({ at: 'give', owner: record[0]!.id })}>{w.person(a.recordOf, record[0]!.name)}</Go>
-          <Act onPress={() => send(cannot, true)} waiting={ask.isPending} landing="ask">
-            {a.inPerson}
-          </Act>
           {beside}
         </Acts>
       ) : cannot.length ? (
         <>
-          <Words as="note" tone="mute">
-            {w.fill(a.outside, { name: w.names([...new Set(cannot.flatMap((x) => x.owners.map((o) => o.name)))]) })}
-          </Words>
+          {record.length ? null : (
+            <Words as="note" tone="mute">
+              {w.fill(a.outside, { name: w.names(asking.namesOf(cannot)) })}
+            </Words>
+          )}
           <Acts>
-            <Go onPress={() => send(cannot, true)} waiting={ask.isPending} landing="ask">
-              {a.inPerson}
-            </Go>
+            {write ? <Go {...write} /> : null}
+            {records}
+            {write ? <Act {...inPerson} /> : <Go {...inPerson} />}
             {beside}
           </Acts>
         </>
@@ -112,5 +91,30 @@ export function AskForDate({ about, record, beside }: { about: readonly Asked[];
         </Acts>
       ) : null}
     </View>
+  );
+}
+
+/** The letters to whoever the app can't reach, each in the panel's place while it is read. They stay as they were changed until the panel is closed. */
+export function AskLetters() {
+  const { asking, snapshot, data, locale, today, step, go } = useTaskPage();
+  const { letters, onOf, send } = asking;
+  const pieces = useMemo(() => (data && letters.length > 0 ? piecesOf(data, snapshot.tasks, { manages: true, dated: false }).byId : null), [data, letters.length, snapshot.tasks]);
+  const away = letters.flatMap((x) => (onOf(x.id) ? [] : (pieces?.get(x.id) ?? [])));
+  const reading = step.at === 'letter' ? step.id : null;
+  // Somebody else may have asked about it meanwhile, or finished it: then the task itself says so.
+  const gone = reading !== null && !away.some((piece) => piece.id === reading);
+  useEffect(() => {
+    if (gone) go({ at: 'task' });
+  }, [gone, go]);
+  if (!data) return null;
+  return (
+    <Letters
+      cw={commitmentPageWords(locale, today)}
+      onAsked={(id, how) => send(letters.filter((x) => x.id === id), how)}
+      away={away}
+      letterTo={(piece) => dateLetter(piece, { locale, language: data.letterLanguage, today })}
+      reading={reading}
+      onReading={(id) => go(id ? { at: 'letter', id } : { at: 'task' })}
+    />
   );
 }

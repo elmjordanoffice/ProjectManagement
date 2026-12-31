@@ -65,6 +65,11 @@ export default {
   unsaid: day(salma, living(salma, [], { terms: [], youOwe: [{ ...review, owners: review.owners.map((o) => ({ ...o, checkedOn: null, confidence: null })) }, data] })),
   delivery: day(later(salma), living(later(salma), [answer('d1', 'Solution design accepted')], DELIVERED)),
   deliveries: day(later(salma), living(later(salma), [answer('d1', 'Solution design accepted', { silenceAccepts: false, round: 2, reviewDue: '2027-03-18', deliveredOn: '2027-03-04' }), answer('d2', 'UX design and clickable prototype for the patient and the clinic’s own staff', { reviewDue: null, things: [], reviewDays: null })], DELIVERED)),
+  /** A morning with all three: a delivery whose review has ended, one to answer, and late work of her own. */
+  morning: day(
+    later(salma),
+    living(later(salma), [answer('d1', 'Solution design accepted', { silenceAccepts: false, round: 2, reviewDue: '2027-03-18', deliveredOn: '2027-03-04' }), answer('d2', 'UX design and clickable prototype', { reviewDue: '2027-04-01', things: ['Clickable prototype'] }), OWN], { ...DELIVERED, youOwe: [LATE, data] }),
+  ),
   /** Asked for an answer that is due in two weeks: the line of what each owes says the day it was delivered, and her review waits for nothing any more. */
   delivered: day(salma, living(salma, [answer('d1', 'Solution design accepted', { deliveredOn: '2027-03-10', reviewDue: '2027-03-24' })], { youOwe: [{ ...review, waitsToStart: false, needs: 0, freed: 'delivered' }, data], youAreOwed: both.youAreOwed.map((p) => (p.name === 'Solution design accepted' ? { ...p, needsYou: false, delivered: { on: '2027-03-10', daysAfter: 3, answerBy: '2027-03-24' } } : p)) })),
   /** No manager tied the milestone to a deliverable: the page says so in its own words, and never that it is accepted. */

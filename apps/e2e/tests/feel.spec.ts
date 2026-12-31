@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 import { en, interpolate, isolate, scheduleWords } from '@almodeer/i18n';
-import { DEMO, USERS, drawn, expectAccessible, heading, openFromSidebar, projectButton, setLanguage, signInAs, trpc } from './helpers';
+import { DEMO, USERS, drawn, expectAccessible, heading, openFromSidebar, plansPages, projectButton, setLanguage, signInAs, trpc } from './helpers';
 
 /** How the app feels in the hand (docs/architecture.md section 7), on the demo as seeded. */
 
@@ -1435,8 +1435,13 @@ test.describe('a page that is there before it is asked for', () => {
       await new Promise((then) => setTimeout(then, 150));
       await route.continue().catch(() => undefined);
     });
+    test.setTimeout(120_000);
     const blank: Record<string, number> = {};
-    for (const href of ['/plan/budget', '/plan/stakeholders', '/plan/plans', '/plan/documents', '/plan/risks', '/plan/what-if']) {
+    const pages = ['/plan/schedule', '/plan/contract', '/plan/scope', '/plan/plans', '/plan/budget', '/plan/team', '/plan/risks'];
+    await signInAs(page, USERS.layla.email, '/plan');
+    await expect(plansPages(page).getByRole('link')).toHaveCount(pages.length);
+    expect(await plansPages(page).getByRole('link').evaluateAll((links) => links.map((link) => link.getAttribute('href')))).toEqual(pages);
+    for (const href of pages) {
       await signInAs(page, USERS.layla.email, '/plan');
       const row = page.locator(`#main a[href="${href}"]`).first();
       await expect(row).toBeVisible();
@@ -1492,6 +1497,31 @@ test.describe('a page that is there before it is asked for', () => {
     await expect(page.getByRole('main').getByRole('link', { name: 'Open Commitments', exact: true })).toBeVisible();
     await expect(shape).toHaveCount(0);
   });
+});
+
+test('a drawing comes with its page: none stands without a height for a moment, and pushes down what is under it', async ({ page }) => {
+  await page.addInitScript(() => {
+    const drawings = new Map<string, number[]>();
+    const look = () => {
+      for (const picture of document.querySelectorAll<HTMLElement>('#main [role="img"][aria-label]')) {
+        const { height } = picture.parentElement!.getBoundingClientRect();
+        const name = picture.getAttribute('aria-label')!;
+        drawings.set(name, [...(drawings.get(name) ?? []), height]);
+      }
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+    Object.assign(window, { drawings });
+  });
+  await signInAs(page, USERS.layla.email, '/today');
+  // Each draws from the real size of its words: the line of the slip, what we promised, and the bar of the budget.
+  for (const [address, says] of [['/plan', /go-live/i], ['/report', /what we promised/i], ['/plan/budget', /budget/i]] as const) {
+    await page.goto(address);
+    await expect(page.locator('#main').getByRole('img', { name: says }).first()).toBeVisible();
+    const heights = await page.evaluate(() => [...(window as unknown as { drawings: Map<string, number[]> }).drawings]);
+    expect(heights.some(([name]) => says.test(name)), address).toBe(true);
+    for (const [name, seen] of heights) expect(Math.min(...seen), `${address}: ${name}`).toBeGreaterThan(0);
+  }
 });
 
 test.describe('the way between Today and the Schedule', () => {

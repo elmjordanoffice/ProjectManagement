@@ -27,14 +27,14 @@ export const handEn = {
   done: {
     title: 'What you did today',
     more: plural({ one: 'and 1 more', other: 'and {count} more' }),
-    notNow: '{what}: not this week',
-    notToday: '{what}: not today',
+    notNow: 'Not this week: {what}',
+    notToday: 'Not today: {what}',
     marked: 'Marked met: {name}',
     /** An answer the contract had left open is a paper of the project's now. */
     kept: 'Kept with the contract',
     answered: plural({ one: '{names} has answered', other: '{names} have answered' }),
-    /** What was put off, by a short name of its own. */
-    short: { questions: 'Questions for {name}', questionsClient: 'Questions for the client', replan: 'Tasks planned before today', late: 'The late tasks' },
+    /** What was put off, by a short name of its own that goes on the sentence. */
+    short: { questions: 'questions for {name}', questionsClient: 'questions for the client', unlinked: 'milestones with no work before them', replan: 'tasks planned before today', late: 'the late tasks' },
   },
   /** Under or beside the figure, in one sentence with it. */
   questions: { of: plural({ one: 'One question\n{for}', other: 'questions\n{for}' }), named: 'for {name}', client: 'for the client' },
@@ -67,6 +67,9 @@ export const handEn = {
   calm: {
     until: plural({ one: 'day to the next date in the contract', other: 'days to the next date in the contract' }),
     today: 'The next date in the contract is today',
+    /** The same for a date that was first agreed, and that the contract doesn't have. */
+    untilAgreed: plural({ one: 'day to the next date', other: 'days to the next date' }),
+    todayAgreed: 'The next date is today',
     basis: 'in the contract',
     /** Under the line, where the contract's day isn't the one it goes live on. */
     contract: '{date}, contract',

@@ -195,7 +195,10 @@ describe('the finish', () => {
     // The dates ahead aren't said to be kept while nothing says when go-live is.
     const checked = checkedOf(at(seen), area(seen, 'schedule'), seen);
     expect(checked.find(({ key }) => key === 'finish_after_contract')).toMatchObject({ state: 'none', words: [{ words: 'No work leads to go-live yet' }] });
-    expect(checked.find(({ key }) => key === 'dates_expected_missed')!.state).toBe('none');
+    expect(checked.find(({ key }) => key === 'dates_expected_missed')).toMatchObject({ state: 'none', words: [{ words: 'The plan can say which dates land late once every contract milestone has work before it' }] });
+    // It is counted with the milestones that have no work before them, and a press on it opens what it waits for.
+    expect(checked.find(({ key }) => key === 'dates_unlinked')!.words).toEqual([{ words: 'One contract milestone has no work before it yet' }]);
+    expect(linesOf(at(seen), area(seen, 'schedule')).filter(({ opens }) => opens && 'part' in opens).map(({ name, opens }) => [name, opens])).toEqual([['Go-live', { task: 'golive', part: 'order' }]]);
     const bare = seenOf({}, { forecast: { ...UNLINKED, unlinked: { workEnds: null, work: false } } });
     expect(of(bare).act).toEqual({ words: 'Add a task', opens: { href: '/plan/schedule?add=task' } });
     expect(of({ ...bare, running: false }).act).toBeNull();

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Linking, View } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { partsWords, wordRequest, type HeardWords } from '@almodeer/i18n';
+import { partsWords, wordRequest, wordRequestText, type HeardWords } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
 import { Act, Acts, edge, Go, Loading, NotLoaded, NotSaved, Panel, useCopy, useLook, useTell, Words } from '../../kit';
 import { freshen } from '../../lib/freshen';
@@ -11,8 +11,8 @@ import { useTRPC, useTRPCClient } from '../../lib/trpc';
 const TWICE = 600;
 
 /**
- * The message that asks another company for word (docs/foresight.md section 8.3): the records it names and their dates, in
- * the contract's language. It is kept as it was prepared, so it is read here and not changed. The project manager sends it
+ * The message that asks another company for word (docs/foresight.md section 8.3): the project it is about, the records it
+ * names and their dates, in the contract's language and signed by the project manager. It is kept as it was prepared, so it is read here and not changed. The project manager sends it
  * from their own email, which approves it, and then says so; a co-manager reads it and is told whose it is to send.
  */
 export function Letter({ id, party, today, w, onClose }: { id: string; party: string; today: string; w: HeardWords; onClose: () => void }) {
@@ -28,7 +28,7 @@ export function Letter({ id, party, today, w, onClose }: { id: string; party: st
   const [refused, setRefused] = useState<unknown>(null);
   const mailed = useRef(0);
   const d = read.data;
-  const body = d && wordRequest(d.language, d.records);
+  const body = d && wordRequestText(wordRequest(d.language, d, d.from));
   // A letter stands as it is read by whom it goes to, whatever language the page is in.
   const side = d?.language === locale ? 'start' : 'end';
 

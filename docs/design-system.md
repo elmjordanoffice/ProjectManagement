@@ -911,10 +911,13 @@ These bind every page, in both appearances, before anything about its looks:
 
 1. **One order:** what needs the person, then how things stand, then what can wait. A plain heading starts each group.
 2. **One thing a tile.** One name, one number or one sentence, one drawing. If a tile needs a second explanation, that belongs on its own page behind the round arrow.
-3. **At most nine tiles on a page,** fewer when fewer will do. Pace is on Health and the fee is on Contract, not on Today.
+3. **At most nine tiles on a page,** fewer when fewer will do. Pace is on Health and the fee is on Contract, not on Today. On a manager's Today where more than four things wait, those that have no tile are one line each in a tenth: more to do never means more tiles.
 4. **A drawing explains itself** in the words beside it or in a short key under it. If a person has to work it out, use a simpler drawing.
 5. **Words:** 15 points for text, 17 for a tile's name, never under 13 (12 only for tab names, key hints and initials). No light weight under 40 points.
-6. **One dark tile and one orange action a page.**
+6. **One dark tile and one orange action a page.** On Today it holds the one thing in hand, in a place whose height never changes, so that the orange button lies under the thumb each time. What is answered leaves it, and the next thing grows into it (`docs/one-today.md` section 5.3).
+   - No tile is ever drawn empty, and what stays never fades: only what was answered goes. What stays travels to its new place with its words, and what is new comes in where it will stand.
+   - All of it is over within 350 ms and can be interrupted. The next thing can be read at once and takes a press as soon as that can't be the second half of the last one. With less motion the page is at once what it is.
+   - `apps/app/src/today/hand/passing.ts` draws it, and `sheet/hands.ts` in `apps/e2e` holds it.
 7. **On the phone** the page's first action is whole and above the tab bar in Safari's own window (390 by 664, and 375 by 553), in both languages. `pnpm keys` in `apps/e2e` measures it on every page named in `TILE_PAGES` (`sheet/keys.ts`), and a finger's five points on the action must meet nothing else.
 
 ### 15.2 Light
@@ -941,7 +944,7 @@ The second line of a tile is #5D5D66 on every tone, 5.0:1 or more.
 
 ### 15.4 The grid
 
-A page is as wide as its window allows, to 1120, and its tiles stand by the width they really get, not by the window's: twelve columns from 900, six from 560, a phone's two below. The reader's text size counts as width taken away, so at 200% a desktop's page stands as a tablet's does.
+A page is as wide as its window allows, to 1120. A window wider than 1680 gives it more, point for point, to 1280: at 1360 what a row says at its two ends no longer read as one. It stands in the middle of its room there, and from 1840 on it starts where the pages start that fill their window, so that going from Plan to the Schedule moves nothing and Deputy's panel opens beside it. A paper, a text and a tool that fills its window keep their own widths. Its tiles stand by the width they really get, not by the window's: twelve columns from 900, six from 560, a phone's two below. The reader's text size counts as width taken away, so at 200% a desktop's page stands as a tablet's does.
 
 | Size | Of twelve | Of six | On a phone |
 |---|---|---|---|
@@ -1002,6 +1005,7 @@ One place works out where a page starts and ends across its window (`kit/tiles/u
 - **A fact is said once.** What the large thing says isn't said again in the line under it, nor at the head of the first tile.
 - **While a page is on its way, or can't be had,** it already stands on its ground with its name in the head, and the tile holds the shape of what comes, or what went wrong and the way to try again (`waiting` on a `Brief`).
 - **What is held at the head while a page scrolls** hides what passes under it. On a paper it is the page's own ground, drawn once more in its place (`GroundBehind`), so it has no edge. A veil that lets letters through is only for a phone's bars, whose words stand on glass.
+- **What is held inside a tile** has the tile's own ground. A tile and a pane of glass give the parts in them their colours (`OnTile`, `OnGlass`), and a page reads its look outside the tile it opens, so what it painted in there itself had the page's colour: a black patch on a tile, in dark. It lays a `Ground` instead, or a part of its own that reads the look where it stands. `kit/ownGround.test.ts` finds the colours that are read outside, and `sheet/covered.ts` the patches on the pages as they are drawn.
 - **On a phone** a tool, a list and what is done alone are a sheet from edge to edge under the head, so they keep the whole width. The first action stands no lower than it did before the page was dressed.
 - **In dark** all of this is the same three greys as section 15.3: ground, tile and card.
 

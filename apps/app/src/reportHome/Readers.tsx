@@ -29,8 +29,8 @@ export function Readers({ stage }: { stage: Stage }) {
   const all = [status, sent, readiness, home];
   if (!status.data || unanswered(all)) return <Coming title={m.nav.spaces.report} failed={status.error} onRetry={() => void status.refetch()} />;
 
-  const view = status.data;
-  const today = view.updated.on;
+  const { data: view } = status;
+  const { today } = view;
   const start = project?.startsOn ?? null;
   const budget = home.data?.budget ?? null;
   const [latest] = sent.data?.reports ?? [];

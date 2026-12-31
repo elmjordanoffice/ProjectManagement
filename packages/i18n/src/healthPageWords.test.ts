@@ -94,6 +94,16 @@ describe('what was checked', () => {
     expect(said(healthCheckSaid(at('en'), check('assumptions_unverified', 'attention', [{ name: 'a', date: null }])))).toBe('One assumption has no date to check it');
   });
 
+  it('says how many milestones of the contract have no work before them', () => {
+    const some = (...of: string[]) => check('dates_unlinked', 'attention', names(...of));
+    expect([some('a'), some('a', 'b')].flatMap((of) => (['en', 'ar'] as const).map((locale) => said(healthCheckSaid(at(locale), of))))).toEqual([
+      'One contract milestone has no work before it yet',
+      'مَعلَم واحد في العقد لا عمل قبله بعد',
+      'Two contract milestones have no work before them yet',
+      'مَعلَمان في العقد لا عمل قبلهما بعد',
+    ]);
+  });
+
   it('leaves “yet” out of a project with nothing more to set', () => {
     expect(said(healthCheckSaid(at('en'), check('duties_late', 'no_data')))).toBe('Our other duties have no dates yet');
     expect(said(healthCheckSaid(at('en', { running: false }), check('duties_late', 'no_data')))).toBe('Our other duties have no dates');

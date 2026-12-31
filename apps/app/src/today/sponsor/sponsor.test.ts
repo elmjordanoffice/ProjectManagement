@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SponsorHome } from '../../status/data';
-import { everyDate, inTurn, nextDates, otherDates, reasonsOf, standsSaid, statusSaid, stoodOf, valueDue } from './sponsor';
+import { calmDates, everyDate, nextDates, nextOf, otherDates, reasonsOf, standsSaid, statusSaid, stoodOf, valueDue } from './sponsor';
 
 type Milestone = SponsorHome['milestones'][number];
 const milestone = (over: Partial<Milestone> & Pick<Milestone, 'id'>): Milestone => ({ name: over.id, key: false, done: false, doneOn: null, due: null, source: null, other: null, restToPlan: null, atPace: null, late: false, after: false, ...over });
@@ -15,7 +15,7 @@ const status = (over: Partial<SponsorHome['status']> = {}) => ({ shown: 'at_risk
 describe('how it stands, for someone who only follows the project', () => {
   const read = (over: object) => statusSaid(stoodOf(status({ shown: 'on_track', ...over })), '2027-01-10').kind;
   it('says the status they were given, though no milestone was given with it', () => {
-    expect([read({}), read({ forecast: null }), read({ shown: 'at_risk' }), read({ shown: null, noStatus: 'no_schedule' }), read({ shown: null, noStatus: 'unlinked' })]).toEqual(['track', 'track', 'trouble', 'began', 'none']);
+    expect([read({}), read({ forecast: null }), read({ shown: 'at_risk' }), read({ shown: null, noStatus: 'no_schedule' }), read({ shown: null, noStatus: 'unlinked' }), read({ shown: null, noStatus: 'building' })]).toEqual(['track', 'track', 'trouble', 'began', 'none', 'none']);
   });
   it('says the day it went live, and the day its status was set only while that is all there is', () => {
     const live = (on?: string) => statusSaid(stoodOf(status({ shown: 'finished', since: '2027-08-27' }), on), null);
@@ -24,20 +24,25 @@ describe('how it stands, for someone who only follows the project', () => {
 });
 
 describe('what is asked of the sponsor', () => {
-  const [a, b, c] = ['a', 'b', 'c'].map((key) => ({ key })) as [{ key: string }, { key: string }, { key: string }];
-  const answered = (...keys: string[]) => (key: string) => keys.includes(key);
-  it('is one question at a time, the first that waits, or the one they picked', () => {
-    expect(inTurn([a, b, c], answered(), null)).toEqual({ one: a, waits: true, others: [b, c], told: [] });
-    expect(inTurn([a, b, c], answered(), 'c')).toEqual({ one: c, waits: true, others: [a, b], told: [] });
-    expect(inTurn([], answered(), null)).toBeNull();
-  });
-  it('goes on to the next once one is answered, and keeps what was sent on the page', () => {
-    expect(inTurn([a, b, c], answered('a'), 'a')).toEqual({ one: b, waits: true, others: [c], told: [a] });
-    expect(inTurn([a, b], answered('a', 'b'), 'a')).toEqual({ one: b, waits: false, others: [], told: [a, b] });
-  });
   it('can be a value due on an archived project, which there is nothing to put off of', () => {
     const due = valueDue({ benefitId: 'b', label: 'B3', title: 'Fewer calls', every: 'month', period: '2027-02-28', since: '2027-03-01', periods: 1 });
     expect(due).toMatchObject({ parts: [], state: 'open', on: '2027-03-01' });
+  });
+});
+
+describe('the project’s line on a day with nothing to decide', () => {
+  it('comes to the next date that is still ahead, neither met nor delivered', () => {
+    expect(nextOf(all, '2027-03-10')).toEqual(release);
+    expect(nextOf([live, { ...release, delivered: { on: '2027-03-09' } } as unknown as Milestone], '2027-03-10')).toEqual(live);
+    expect(nextOf([kickOff, design], '2027-03-10')).toBeNull();
+  });
+  it('has every milestone on it, one that is met without a date by the day it was met', () => {
+    expect(calmDates(all)).toEqual([
+      { id: 'live', on: '2027-08-31', or: null, name: 'live', done: false },
+      { id: 'release', on: '2027-06-15', or: '2027-06-22', name: 'release', done: false },
+      { id: 'kick-off', on: '2027-01-21', or: null, name: 'kick-off', done: true },
+      { id: 'design', on: '2027-03-07', or: null, name: 'design', done: false },
+    ]);
   });
 });
 
@@ -51,6 +56,14 @@ describe('how it stands, in the page’s words', () => {
     expect(said('ar')[0]).toMatch(/^لا عمل يوصل إلى التشغيل بعد\. /);
   });
 
+  it('says a missed date shortly, and one the contract sets on a day off with that day and the working day before it', () => {
+    const ready = { name: 'Production environment ready', due: '2027-05-13', source: 'Annex B, B.5', other: null, owedToParty: false };
+    const why = (off: object | null) => reasonsOf('en', status({ reasons: [{ key: 'contract_date_missed', count: 1, items: [{ ...ready, off }] }] as unknown as SponsorHome['status']['reasons'] }), { missed: (name, due) => `${name}: ${due}` });
+    expect(why(null).map(({ text, source }) => ({ text, source }))).toEqual([{ text: 'Production environment ready: 2027-05-13', source: 'Annex B, B.5' }]);
+    const [both] = why({ on: '2027-05-15', by: '2027-05-13', holiday: false });
+    expect(both!.text.replace(/[\u00a0\u2066-\u2069]/g, (c) => (c === '\u00a0' ? ' ' : ''))).toMatch(/15 May 2027 \(a Saturday, so by 13 May; Annex B, B\.5\)/);
+  });
+
   it('says a project with no plan yet has only begun, and never that it is on track', () => {
     expect(statusSaid({ status: status({ shown: null, noStatus: 'no_schedule' }), milestones: [] }, '2027-01-10')).toEqual({ kind: 'began', on: '2027-01-10' });
     expect(statusSaid({ status: status({ shown: 'on_track' }), milestones: all }, '2027-01-10')).toEqual({ kind: 'track', on: '2027-03-08' });
@@ -61,18 +74,24 @@ describe('how it stands, in the page’s words', () => {
 
 describe('the contract’s other dates', () => {
   it('leave go-live out, stand soonest first and say which rest on the pace', () => {
-    expect(otherDates(all, 'at the pace so far')).toEqual([
+    expect(otherDates(all, 'at the pace so far', 'no work leads to it yet')).toEqual([
       { id: 'design', name: 'design', due: { on: '2027-03-07' }, lands: '2027-04-04', met: false, metOn: null, delivered: null, note: null },
       { id: 'release', name: 'release', due: { on: '2027-06-15', or: '2027-06-22' }, lands: '2027-07-30', met: false, metOn: null, delivered: null, note: 'at the pace so far' },
     ]);
   });
   it('keep one that waits on the day it was delivered, with nothing said to land', () => {
     const delivered = { on: '2027-03-10', daysAfter: 3, to: 'client' as const };
-    expect(otherDates([{ ...design, restToPlan: null, atPace: null, delivered }], 'at the pace so far')).toMatchObject([{ lands: null, met: false, delivered, note: null }]);
+    expect(otherDates([{ ...design, restToPlan: null, atPace: null, delivered }], 'at the pace so far', 'no work leads to it yet')).toMatchObject([{ lands: null, met: false, delivered, note: null }]);
     expect(everyDate([{ ...design, restToPlan: null, atPace: null, delivered }])!.milestones).toMatchObject([{ metOn: null, delivered }]);
   });
+  it('say of one that no work leads to that there is none, and no day for it', () => {
+    expect(otherDates([{ ...design, restToPlan: null, atPace: null, unlinked: true }, release], 'at the pace so far', 'no work leads to it yet')).toMatchObject([
+      { id: 'design', due: { on: '2027-03-07' }, lands: null, met: false, note: 'no work leads to it yet' },
+      { id: 'release', lands: '2027-07-30', note: 'at the pace so far' },
+    ]);
+  });
   it('show the next that are not met, and the last that were while there is room', () => {
-    const dates = otherDates([milestone({ id: 'a', due: '2027-01-30', done: true, doneOn: '2027-01-30' }), milestone({ id: 'b', due: '2027-02-20', done: true, doneOn: '2027-02-19' }), design, release], '');
+    const dates = otherDates([milestone({ id: 'a', due: '2027-01-30', done: true, doneOn: '2027-01-30' }), milestone({ id: 'b', due: '2027-02-20', done: true, doneOn: '2027-02-19' }), design, release], '', '');
     const shown = (room: number) => nextDates(dates, room).map((d) => d.id);
     expect([shown(3), shown(2), shown(1), shown(9)]).toEqual([['b', 'design', 'release'], ['design', 'release'], ['design'], ['a', 'b', 'design', 'release']]);
     expect(nextDates(dates.slice(0, 2), 1).map((d) => d.id)).toEqual(['b']);

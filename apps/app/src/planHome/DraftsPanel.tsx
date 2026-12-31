@@ -7,7 +7,7 @@ import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import { formatNumber, keptDroppedText, pluralise, sourceLabel, type Messages } from '@almodeer/i18n';
-import { Facts, Field, Go, Heading, Lines, Loading, NotLoaded, NotSaved, Panel, Row, Rows, Second, useLook, useTell, Words } from '../kit';
+import { Demo, Field, Go, Heading, Lines, Loading, NotLoaded, NotSaved, Panel, Row, Rows, Second, useLook, useTell, Words } from '../kit';
 import { httpStatus, useTRPC } from '../lib/trpc';
 import { useEntry, useRefreshRegisters, type DraftKind, type Proposal, type VisibleDraftingState } from '../registers/data';
 import { DRAFT_HREF, DRAFT_PLACES, type DraftPlace } from '../registers/registerHref';
@@ -20,6 +20,9 @@ import { DeputyStone } from '../ui';
 const COUNTED: Partial<Record<DraftPlace, DraftKind>> = { risk: 'risk', assumption: 'assumption', issue: 'issue', dependency: 'dependency', benefit: 'benefit', stakeholder: 'stakeholder', letter: 'matrix', message: 'message' };
 
 const kindsIn = ({ drafts }: VisibleDraftingState) => DRAFT_PLACES.map((kind) => ({ kind, n: drafts[kind] })).filter(({ n }) => n > 0);
+
+/** What code kept of Deputy's drafts of that kind; nothing where Deputy drafts none. */
+const keptOf = ({ counts }: VisibleDraftingState, kind: DraftPlace) => COUNTED[kind] && counts[COUNTED[kind]];
 
 /** How many drafts wait to be confirmed, of every kind. */
 export const waitingIn = (state: VisibleDraftingState): number => kindsIn(state).reduce((all, { n }) => all + n, 0);
@@ -40,8 +43,16 @@ export function DraftsPanel({ open, state, proposals, onClose }: Props) {
   const close = () => (setAt(null), onClose());
   const back = useShut(at, setAt);
   if (reading) return <One key={reading.id} open={open} proposal={reading} byHand={state.deputy.handWritten} onClose={close} onBack={back} />;
+  // Said once for all that Deputy drafted here.
+  const deputys = kindsIn(state).some(({ kind }) => keptOf(state, kind)) || proposals.some(({ origin }) => origin === 'deputy');
+  const demo =
+    state.deputy.handWritten && deputys ? (
+      <Words as="note" tone="mute">
+        {m.registerPages.drafts.byDeputy} <Demo />
+      </Words>
+    ) : undefined;
   return (
-    <Panel open={open} onClose={close} title={m.drafting.waitingTitle} step="all">
+    <Panel open={open} onClose={close} title={m.drafting.waitingTitle} sub={demo} step="all">
       <All state={state} proposals={proposals} onOpen={setAt} />
     </Panel>
   );
@@ -52,10 +63,9 @@ function All({ state, proposals, onOpen }: Pick<Props, 'state' | 'proposals'> & 
   const d = m.drafting;
   const p = m.registerPages.proposals;
   const rows = kindsIn(state);
-  const { deputy, counts } = state;
-  const keptOf = (kind: DraftPlace) => COUNTED[kind] && counts[COUNTED[kind]];
+  const { deputy } = state;
   // Deputy's mark stands before what it drafted, and the names keep one edge.
-  const marks = rows.some(({ kind }) => keptOf(kind));
+  const marks = rows.some(({ kind }) => keptOf(state, kind));
   return (
     <View testID="plan-drafts">
       {deputy.running || deputy.failed ? (
@@ -66,13 +76,13 @@ function All({ state, proposals, onOpen }: Pick<Props, 'state' | 'proposals'> & 
       {rows.length ? (
         <Rows label={pluralise(locale, d.drafts, waitingIn(state))}>
           {rows.map(({ kind, n }) => {
-            const of = keptOf(kind);
+            const of = keptOf(state, kind);
             return (
               <View key={kind} testID={COUNTED[kind] && `kept-dropped-${COUNTED[kind]}`}>
                 <Row
                   mark={marks ? of ? <DeputyStone size={14} /> : <View style={{ width: 14 }} /> : undefined}
                   name={<Words weight="600">{d.kinds[kind]}</Words>}
-                  note={of ? <Facts of={[keptDroppedText(locale, of.kept, of.dropped), deputy.handWritten ? d.handWritten : null]} /> : undefined}
+                  note={of ? keptDroppedText(locale, of.kept, of.dropped) : undefined}
                   end={formatNumber(locale, n)}
                   caret
                   open={{ href: DRAFT_HREF[kind] }}
@@ -92,7 +102,7 @@ function All({ state, proposals, onOpen }: Pick<Props, 'state' | 'proposals'> & 
               <Row
                 key={one.id}
                 name={one.subject}
-                note={<Lines of={[<Facts key="origin" of={[originOf(m, one.origin), one.origin === 'deputy' && deputy.handWritten ? d.handWritten : null]} />, one.outOfDate ? p.outOfDate : one.reason && <Words key="reason" record={3}>{one.reason}</Words>]} />}
+                note={<Lines of={[originOf(m, one.origin), one.outOfDate ? p.outOfDate : one.reason && <Words key="reason" record={3}>{one.reason}</Words>]} />}
                 caret
                 open={{ onPress: () => onOpen(one.id) }}
               />
@@ -150,7 +160,7 @@ function One({ open, proposal, byHand, onClose, onBack }: { open: boolean; propo
       onClose={onClose}
       title={proposal.subject}
       named
-      sub={<Facts of={[originOf(m, proposal.origin), proposal.origin === 'deputy' && byHand ? m.drafting.handWritten : null]} />}
+      sub={<Words as="note" tone="mute">{originOf(m, proposal.origin)} {proposal.origin === 'deputy' && byHand ? <Demo /> : null}</Words>}
       back={{ words: m.drafting.waitingTitle, onPress: onBack }}
       step={proposal.id}
       foot={

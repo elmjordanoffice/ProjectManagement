@@ -611,7 +611,7 @@ export const plansRouter = router({
           // One reading of the Project plan serves both the check and the baseline, so a task edit
           // committed between two readings cannot leave a baseline that differs from this schedule.
           const snapshot = await loadSnapshot(tx, v.project_id, ctx.userId, ctx.config.ALMODEER_TODAY);
-          if (!scheduleMatchesPlan(parsePlanContent('schedule', approved.content), milestonesOf(snapshot))) throw bad('scheduleOutOfDate');
+          if (!scheduleMatchesPlan(parsePlanContent('schedule', approved.content), await milestonesOf(tx, v.project_id, snapshot))) throw bad('scheduleOutOfDate');
           await saveBaseline(tx, ctx.orgId, v.project_id, ctx.userId, ctx.config.ALMODEER_TODAY, snapshot);
         }
         return { documentRowVersion };

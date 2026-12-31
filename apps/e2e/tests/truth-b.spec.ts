@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Browser, type Locator, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { confirmFacts, DEMO, drawn, ensureReading, expectPage, heading, preparePlanSet, presetLook, signInAs, startRegisters, trpc, USERS } from './helpers';
+import { confirmFacts, DEMO, drawn, ensureReading, expectPage, heading, preparePlanSet, presetLook, signInAs, startRegisters, trpc, USERS, expectDemo } from './helpers';
 import { ensureKnowledge } from './knowledge-fixture';
 import { onProject } from './new-projects';
 import { approveOnPage, createReport, fromMore, markSentOnPage, reportsSetUp, worded } from './report-delivery';
@@ -15,7 +15,6 @@ import { ensureWadiGhaim, moveDay } from './wadi-ghaim';
 
 const PHONE = { width: 390, height: 844 };
 const ANSWER = 'Deputy’s answer';
-const LINE = 'Milestones on one line of days, done and still to come';
 let QLR = '';
 let WGR = '';
 
@@ -120,7 +119,7 @@ test('the plans: what the scope statement lacks is named before anyone approves 
   await expect(page.getByRole('dialog', { name: 'Approve version 1' })).toContainText('5 deliverables have no acceptance criteria.');
   await page.goto('/plan/plans/charter');
   await expect(heading(page, 'Charter')).toBeVisible();
-  await expect(page.getByText(/written by hand for the demo/)).toBeVisible();
+  await expectDemo(page);
   await expect(page.getByText(/Suggested by Deputy/)).toHaveCount(0);
   await page.context().close();
 });
@@ -150,9 +149,9 @@ test('a report: the approval page draws the charts its readers get, and a reader
   const steering = await createReport(page.request, 'steering_pack', { audience: 'client' });
   await worded(page.request, steering.id);
   await page.goto(`/report/reports/${steering.id}`);
-  // Its milestones stand on one line of days, or down the page where there is no room for that; what else is drawn is a chart.
+  // Its milestones stand down one line of dates, which the report's own day crosses; what else is drawn is a chart.
   const paper = (p: Page) => p.getByRole('article').first();
-  const drawings = (p: Page) => paper(p).getByRole('img', { name: LINE }).or(paper(p).getByRole('list', { name: LINE })).or(paper(p).getByTestId('report-chart'));
+  const drawings = (p: Page) => paper(p).getByRole('table', { name: 'Where the work stands' }).filter({ hasText: 'This report' }).or(paper(p).getByTestId('report-chart'));
   const milestones = (await trpc<{ tasks: { name: string; milestone: boolean }[] }>(page.request, 'plan.get', { projectId: DEMO.project }, 'query')).tasks.filter((t) => t.milestone).map((t) => t.name);
   const named = async (p: Page) => {
     const words = (await paper(p).innerText()).replaceAll('\u2060', '').replace(/\s+/g, ' ');
@@ -182,7 +181,7 @@ test('a report: the approval page draws the charts its readers get, and a reader
   const draft = await trpc<{ title: string; version: number }>(page.request, 'reports.get', { projectId: DEMO.project, id: monthly.id, locale: 'en' }, 'query');
   await trpc(page.request, 'reports.editWords', { id: monthly.id, version: draft.version, language: 'en', summary: null, points: [] }, 'mutation');
   await page.goto(`/report/reports/${monthly.id}`);
-  await expect(page.getByText('The report has no opening words yet.')).toBeVisible();
+  await expect(page.getByText('The report has no opening words yet. Until it has, it opens with what the records say.')).toBeVisible();
   await approveOnPage(page, monthly.id);
   await markSentOnPage(page, [{ name: USERS.omar.name, party: 'Sarab Systems' }], ['The sponsor']);
   await page.context().close();

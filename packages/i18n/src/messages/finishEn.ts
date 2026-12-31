@@ -66,6 +66,16 @@ export const finishEn = {
     /** The last of the open work, linked to go-live in one press. */
     wait: 'Make go-live wait for: {name}',
     until: 'Until some of the work comes before it, the plan can’t say when go-live will be.',
+    /** Any other milestone of the contract in the same case (`unlinkedAmong`), where its name stands beside the words. */
+    it: 'No work leads to it yet',
+    actIt: 'Choose what it waits for',
+    waitIt: 'Make it wait for: {name}',
+    /** By its name, on a line of its own. */
+    named: 'No work leads to {name} yet',
+    /** Several of them on one line, go-live among them. */
+    several: plural({ one: '1 contract milestone has no work before it yet', other: '{count} contract milestones have no work before them yet' }),
+    actSeveral: 'Choose what they wait for',
+    untilSeveral: 'Until some of the work comes before a milestone, the plan can’t say when it will be met.',
   },
   due: 'due {date}',
   dueTwo: 'due {dates}; the contract gives two dates',

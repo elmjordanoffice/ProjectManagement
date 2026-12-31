@@ -1,5 +1,5 @@
 import { acrossMatters, calendarDaysBetween, type Matter, type NotHeardLine, type ProjectRole, type TodayCommitment, type TodayDigest, type TodayProject } from '@almodeer/domain';
-import { partyDayWords, sponsorDayWords, sprintCardText, sprintCardWarning, type AllDayWords } from '@almodeer/i18n';
+import { joinList, partyDayWords, sponsorDayWords, sprintCardText, sprintCardWarning, unlinkedOfThem, type AllDayWords } from '@almodeer/i18n';
 import { PAGE_HREF } from '../../shell/navOrder';
 import { asideOf, isAside, type AsideOpens } from '../aside';
 import { matterSays, spoken, type SaidAt } from '../says';
@@ -34,6 +34,8 @@ export function visitOf(visit: Visit, projectId: string): Visit {
     of: (key) => visit.of(at(projectId, key)),
     stands: (key) => visit.stands(at(projectId, key)),
     act: (key, doing, chosen) => visit.act(at(projectId, key), doing, chosen),
+    gone: (key) => visit.gone(at(projectId, key)),
+    done: its(visit.done).map((one) => ({ ...one, key: own(one.key) })),
   };
 }
 
@@ -91,6 +93,10 @@ export function rowSaid(matter: Matter, row: RowAt, open?: number): RowSaid {
         [{ words: matter.decision.question, record: true }, ...(matter.decision.decidedOn ? [{ words: say.decidedOn(matter.decision.decidedOn, false) }] : [])],
         all.look,
       );
+    case 'unlinked': {
+      const [one, ...others] = matter.milestones;
+      return said([others.length ? { words: joinList(locale, matter.milestones.map(({ name }) => name)), record: true } : { words: all.dueOf(one!.due, one!.otherDue) }]);
+    }
     case 'replan':
       return said(matter.replan.keyDate ? [{ words: all.movesOf(matter.replan.keyDate) }] : []);
     default:
@@ -132,6 +138,8 @@ export function rowActs(matter: Matter, { locale, m, say, today, all }: RowAt, r
       return [project(w.answer)];
     case 'questions':
       return [project(w.questions), { words: say.questions.call, opens: { href: '/today/brief/call' } }];
+    case 'unlinked':
+      return [project(unlinkedOfThem(locale, matter.milestones).act, '?waits=open')];
     case 'replan':
       return [project(w.moves, '?moves=open')];
     case 'facts':
