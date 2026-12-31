@@ -109,6 +109,18 @@ describe('each line of "Since you last looked", in both languages', () => {
     ]);
   });
 
+  it('says of a decision what was chosen and why, in the reader’s own words where code worded the option or the question', () => {
+    expect(both((l) => sinceLineText(l, { kind: 'answer', choice: null, option: 'Build against stubs.', question: 'How do we start the integration?', reason: 'It keeps the team working.' }))).toEqual([
+      'Decided, choosing Build against stubs: How do we start the integration? Why: It keeps the team working.',
+      'اتُّخذ القرار باختيار «Build against stubs»: How do we start the integration? السبب: It keeps the team working.',
+    ]);
+    const [enSlip, arSlip] = both((l) => sinceLineText(l, { kind: 'answer', choice: null, option: 'approve', coded: { id: 'approve' }, slip: true, question: 'Go-live', reason: 'Agreed by phone.' }));
+    expect(enSlip).toBe(`Decided, choosing ${en.money.options.approve.label}: Go-live will miss its date. What now? Why: Agreed by phone.`);
+    expect(arSlip).toBe(`اتُّخذ القرار باختيار «${ar.money.options.approve.label}»: «Go-live» لن يُنجَز في موعده. فما العمل؟ السبب: Agreed by phone.`);
+    // An approval may come with no reason.
+    expect(sinceLineText('en', { kind: 'answer', choice: 'approve', option: null, question: 'Add a second developer.', reason: null })).toBe('Approved: Add a second developer.');
+  });
+
   it('gives the budget as totals, with the count in the form Arabic needs', () => {
     const costs = (count: number) => sinceLineText('ar', { kind: 'budget', part: 'costs', count, amount: { minor: '40650000', ...SAR } });
     expect([1, 2, 3, 11, 100].map(costs)).toEqual([

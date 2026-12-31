@@ -63,6 +63,7 @@ export const sinceAr: typeof sinceEn = {
       take_on: 'يتولّاه الراعي: {question}',
       back_to_project: 'يعود إلى المشروع مع توجيه الراعي: {question}',
       decide: 'اتُّخذ القرار باختيار «{option}»: {question}',
+      why: 'السبب: {reason}',
     },
     reportPrepared: 'أُعدّ التقرير «{title}».',
     reportScheduled: 'أُعدّ التقرير «{title}» في موعده المجدول.',

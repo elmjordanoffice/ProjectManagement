@@ -43,6 +43,7 @@ const STEP_SINCE_KINDS = [
   'note',
   'risk',
   'question',
+  /** A decision someone made: what was decided, by whom and why, for everyone who may read it. */
   'answer',
   'report_prepared',
   'shared',
@@ -97,13 +98,15 @@ export function sinceReader(projectRole: ProjectRole | null): SinceReader {
  * - Changes to tasks: the managers every task; a team member their tasks and those they wait on; the
  *   sponsor milestones done and contract deadlines changed; a client or vendor representative their
  *   side's commitments whose date changed.
+ * - Decisions made: the managers every one; a team member and the sponsor those that name them, as the decision log's own
+ *   read rule has it. No one else reads a decision.
  * - Items newly overdue: the managers every commitment; a team member their own; the sponsor
  *   milestones only.
  */
 export const SINCE_KINDS_FOR: Record<SinceReader, readonly (typeof STEP_SINCE_KINDS)[number][]> = {
   manager: ['task_comment', 'comment', 'checkin', 'task_changed', 'milestone_done', 'overdue', 'baseline', 'status', 'note', 'risk', 'answer', 'report_prepared', 'budget', 'benefit', 'pack_answer'],
-  team: ['task_comment', 'comment', 'checkin', 'task_changed', 'milestone_done', 'overdue', 'status', 'note', 'risk', 'shared', 'benefit'],
-  sponsor: ['comment', 'task_changed', 'milestone_done', 'overdue', 'baseline', 'status', 'note', 'risk', 'question', 'shared', 'budget', 'benefit', 'pack_answer'],
+  team: ['task_comment', 'comment', 'checkin', 'task_changed', 'milestone_done', 'overdue', 'status', 'note', 'risk', 'answer', 'shared', 'benefit'],
+  sponsor: ['comment', 'task_changed', 'milestone_done', 'overdue', 'baseline', 'status', 'note', 'risk', 'question', 'answer', 'shared', 'budget', 'benefit', 'pack_answer'],
   client_rep: ['task_changed', 'shared', 'delivery'],
   vendor_rep: ['task_changed', 'shared'],
   observer: ['status', 'note', 'shared'],

@@ -45,7 +45,8 @@ describe('who gets which line (section 13)', () => {
     expect(readersOf('report_prepared')).toEqual(['manager']);
     expect(readersOf('checkin')).toEqual(['manager', 'team']);
     expect(readersOf('question')).toEqual(['sponsor']);
-    expect(readersOf('answer')).toEqual(['manager']);
+    // A decision made, to whoever may read one: a guest, an observer and a leader read none.
+    expect(readersOf('answer')).toEqual(['manager', 'team', 'sponsor']);
     expect(readersOf('delivery')).toEqual(['client_rep']);
     expect(readersOf('baseline')).toEqual(['manager', 'sponsor']);
     // A benefit's verdict, to those who read the benefit: never a guest, an observer or a leader.

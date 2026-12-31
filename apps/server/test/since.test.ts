@@ -156,6 +156,8 @@ describe('the first visit', () => {
 describe('each kind of line, for each role who gets it and for those who must not', () => {
   const lists = {} as Record<Who, SinceViewLine[]>;
   let checkinId = '';
+  /** Whom Layla was told of before she decided, besides the project's managers. */
+  let told: string[] = [];
   /** The status that stood before it moved: saving the baseline again ran the rule, which recorded the later likely finish. */
   let before = { status: '', likely: '' };
 
@@ -192,6 +194,11 @@ describe('each kind of line, for each role who gets it and for those who must no
       const [{ version }] = (await q('select version from register_entry where id = $1', [FIXTURE.risk('annex')])).rows as [{ version: number }];
       await q("select app.set_entry_status($1, $2, 'closed', null, null, null, $3)", [FIXTURE.risk('annex'), version, TODAY]);
     });
+    // A decision Layla makes, which names Yousef and Omar and nobody else.
+    await as('layla', (q) => q('update decision set involved_person_ids = $2, version = version + 1 where id = $1', [FIXTURE.sponsorDecision, [DEMO.people.yousef, DEMO.people.omar]]));
+    const open = await api('layla').decisions.get.query({ projectId: P, id: FIXTURE.sponsorDecision });
+    told = open.readers;
+    await as('layla', (q) => q("select app.decide_decision($1, $2, 'o1', 'He knows their board.', '{}', null, null, '{}'::jsonb, $3)", [FIXTURE.sponsorDecision, open.decision.version, TODAY]));
     // A question to Omar, and Omar's answer to one asked before.
     await as('layla', (q) =>
       q(
@@ -250,8 +257,8 @@ describe('each kind of line, for each role who gets it and for those who must no
   const EXPECTED: Record<Who, SinceKind[]> = {
     layla: ['task_comment', 'checkin', 'task_changed', 'milestone_done', 'baseline', 'status', 'risk', 'answer', 'report_prepared', 'budget', 'comment'],
     hana: ['task_changed', 'status', 'note', 'risk', 'answer', 'report_prepared', 'budget', 'comment'],
-    yousef: ['task_comment', 'checkin', 'task_changed', 'milestone_done', 'status', 'note', 'risk', 'shared'],
-    omar: ['task_changed', 'milestone_done', 'baseline', 'status', 'note', 'risk', 'question', 'shared', 'budget', 'comment'],
+    yousef: ['task_comment', 'checkin', 'task_changed', 'milestone_done', 'status', 'note', 'risk', 'answer', 'shared'],
+    omar: ['task_changed', 'milestone_done', 'baseline', 'status', 'note', 'risk', 'question', 'answer', 'shared', 'budget', 'comment'],
     salma: ['task_changed', 'delivery'],
     rami: ['task_changed'],
     observer: ['status', 'note', 'shared'],
@@ -336,6 +343,36 @@ describe('each kind of line, for each role who gets it and for those who must no
     expect(answer.kind === 'answer' && [answer.choice, answer.who]).toEqual(['approve', 'Omar Saleh']);
     const reply = lists.omar.find((l) => l.kind === 'comment')!;
     expect(reply.kind === 'comment' && [reply.on, reply.reply]).toEqual(['status', true]);
+  });
+
+  it('tells everyone who may read a decision what was decided, by whom and why, and nobody else that there was one', async () => {
+    const decided = (who: Who) => lists[who].flatMap((l) => (l.kind === 'answer' && 'decision' in l.opens && l.opens.decision === FIXTURE.sponsorDecision ? [[l.question, l.option, l.reason, l.who]] : []));
+    const line = ['Who asks Qamar for the hosting approval?', 'The sponsor', 'He knows their board.', 'Layla Haddad'];
+    for (const who of ['hana', 'yousef', 'omar'] as const) expect(decided(who), who).toEqual([line]);
+    // Her own decision is never listed back to her, and whoever reads no decision learns of none, by a line or by its words.
+    for (const who of ['layla', 'salma', 'rami', 'observer', 'faris', 'maha'] as const) {
+      expect(decided(who), who).toEqual([]);
+      if (who !== 'layla') expect(JSON.stringify(lists[who]), who).not.toMatch(/hosting approval|He knows their board/);
+    }
+    // One that names nobody else is the managers' alone.
+    for (const who of ['yousef', 'omar'] as const) expect(lists[who].filter((l) => l.kind === 'answer'), who).toHaveLength(1);
+  });
+
+  it('names, before it is decided, exactly those who read a decision besides the managers', async () => {
+    const reads = async (id: string) => {
+      const can = await Promise.all(WHO.map((who) => api(who).decisions.get.query({ projectId: P, id }).then(() => who, () => null)));
+      return can.filter((who) => who !== null && who !== 'layla' && who !== 'hana');
+    };
+    expect(told).toEqual(['Omar Saleh', 'Yousef Karim']);
+    expect(await reads(FIXTURE.sponsorDecision)).toEqual(['yousef', 'omar']);
+    // One on a client's request names both too, and is the managers' all the same.
+    expect((await api('layla').decisions.get.query({ projectId: P, id: FIXTURE.requestDecision })).readers).toEqual([]);
+    expect(await reads(FIXTURE.requestDecision)).toEqual([]);
+    // A question asked of the sponsor is read by the sponsor, though it names nobody.
+    expect((await api('layla').decisions.get.query({ projectId: P, id: QUESTION })).readers).toEqual(['Omar Saleh']);
+    expect(await reads(QUESTION)).toEqual(['omar']);
+    // Nobody who isn't a manager is told who else reads it.
+    expect((await api('omar').decisions.get.query({ projectId: P, id: QUESTION })).readers).toEqual([]);
   });
 
   it('lists a report shared with the person, opening the report, and only for the roles it was shared with', () => {

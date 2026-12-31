@@ -64,6 +64,7 @@ export const sinceEn = {
       take_on: 'Taken on by the sponsor: {question}',
       back_to_project: 'Back to the project, with the sponsor’s guidance: {question}',
       decide: 'Decided, choosing {option}: {question}',
+      why: 'Why: {reason}',
     },
     reportPrepared: 'Report prepared: {title}.',
     reportScheduled: 'Report prepared on schedule: {title}.',

@@ -1087,7 +1087,8 @@ UX-39 merges here: what changed since each person's last visit, for the sponsor 
 | The status changed, or the likely finish moved | `status_snapshot` | Everyone who reads the status; the organisation's leaders without a project role read the status word only |
 | The project manager's note | `status_note` | Those who read the note (section 9.7) |
 | A risk added or closed, or its likelihood or impact changed | The register's audit rows, through `app.changes_since` | Managers; the sponsor; team members, for risks they own or are named in |
-| A question addressed to them; an answer to a question | `decision` (addressed to, raised on, decided by and on) | The sponsor, for questions to them; the managers, for the sponsor's answers |
+| A question addressed to them | `decision` (addressed to, raised on) | The sponsor, for questions to them |
+| A decision made, the sponsor's answers among them: what was decided, by whom and why | `decision` (chosen option, reason, decided by and at) | Whoever may read the decision, by the table's own rule: the managers every one; team members and the sponsor those that name them; no one else |
 | A report prepared | `outgoing` drafts | Managers |
 | A document or report sent or shared to them | `outgoing`, through `app.shared_outgoing` | Each reader, as it is shared with them |
 | Costs entered or budget lines changed, as totals | The budget's audit rows, summed through `app.changes_since` | Managers; the sponsor |
