@@ -607,7 +607,7 @@ function statusShots(): Shot[] {
       },
     },
     {
-      // The answer chosen, and the line that says why still to be written: in its place on a page, in a panel on a phone.
+      // An answer that needs a reason, chosen, and the line that says why still to be written: in its place on a page, in a panel on a phone.
       name: 'sponsor-answer',
       signedIn: true,
       as: 'omar',
@@ -617,7 +617,7 @@ function statusShots(): Shot[] {
         await sponsorReady(p, ar, today);
         if (phoneSized(p)) await darkTile(p).getByRole('button', { name: new RegExp(`^${w.decide}`) }).click();
         const where = phoneSized(p) ? p.getByRole('dialog') : p.getByRole('main');
-        await where.getByRole('group', { name: w.answer }).first().getByRole('button', { name: w.options.approve, exact: true }).click();
+        await where.getByRole('group', { name: w.answer }).first().getByRole('button', { name: w.options.decline, exact: true }).click();
         await expect(where.getByRole('textbox', { name: w.reason })).toBeVisible();
       },
     },

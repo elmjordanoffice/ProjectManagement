@@ -288,7 +288,7 @@ test('T3: on a phone, the bar’s All my projects opens the project’s menu, an
   const rows = await allReady(page);
   // What needs her and the first row fit the first screen.
   await expect(heading(page, /^\d+ things need you$/)).toBeInViewport();
-  await expect(page.getByRole('main').getByText('on two projects', { exact: true })).toBeInViewport();
+  await expect(page.getByRole('main').getByText('on two projects · Wednesday', { exact: true })).toBeInViewport();
   await expect(rows.first().getByRole('heading')).toBeInViewport();
   await expect(rows.first().getByRole('button', { name: /^Ask Yousef for a date/ })).toBeInViewport({ ratio: 1 });
   const button = projectButton(page, 'All my projects');
@@ -310,7 +310,7 @@ test('T3: in Arabic the page counts and names each row’s project, whose Englis
   const page = await open(browser, 'layla', '/today/all', { phone: true, locale: 'ar' });
   const rows = await allReady(page, 'ar');
   await expect(heading(page, /^\d+ أمور بحاجة إليك$/)).toBeVisible();
-  await expect(page.getByRole('main').getByText('في مشروعين', { exact: true })).toBeVisible();
+  await expect(page.getByRole('main').getByText('في مشروعين · الأربعاء', { exact: true })).toBeVisible();
   await expect(rows.first()).toContainText('Qamar patient portal');
   await expectAccessible(page);
   await page.context().close();
