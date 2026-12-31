@@ -129,13 +129,14 @@ test('T2: “Not this week” lets Yousef’s late work go from what needs him u
   const his = omar.getByRole('main');
   await expect(heading(omar, '2 things need you')).toBeVisible();
   // One question is asked at a time: this one waits beside it with why and by when, and a press brings it up.
-  const waits = tile(omar, '1 more thing needs you');
+  const waits = tile(omar, 'A decision to make');
   await expect(waits).toContainText('By 24 March');
   await waits.getByRole('button', { name: /^Give your decision: Ask Qamar for the interface specification/ }).click();
   await darkTile(omar)
     .getByRole('button', { name: /^Not this week: Ask Qamar for the interface specification/ })
     .click();
   await expect(heading(omar, '1 thing needs you')).toBeVisible();
+  await expect(his.getByText(/^Not this week: Ask Qamar for the interface specification/)).toBeVisible();
   await omar.reload();
   await expect(heading(omar, '1 thing needs you')).toBeVisible();
   await expect(darkTile(omar).getByRole('heading', { name: /^Add a second developer/ })).toBeVisible();
@@ -238,13 +239,20 @@ test('T2: what needs Salma is her side’s, on QPP and QLR, and nothing is asked
   await row.getByRole('button').first().click();
   await expect(page).toHaveURL(/\/today$/);
   await expect(projectButton(page, 'Qamar patient portal')).toBeVisible();
-  await expect(leads(page, '1 of your tasks is past its date')).toBeVisible();
-  await expect(page.getByRole('radiogroup', { name: 'The day it will be done' })).toBeVisible();
+  await expect(leads(page, '10 days late')).toBeVisible();
+  await expect(darkTile(page).getByRole('heading', { name: 'Client review of the design', exact: true })).toBeVisible();
+  await darkTile(page).getByRole('button', { name: 'Say when it will be done', exact: true }).click();
+  const asked = page.getByRole('dialog');
+  await expect(asked.getByRole('radiogroup', { name: 'The day it will be done' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(asked).toHaveCount(0);
   // Put off, it no longer leads there or needs her, and what comes next does.
-  await page.getByRole('main').getByRole('button', { name: 'Not this week', exact: true }).click();
+  await darkTile(page).getByRole('button', { name: 'Not this week', exact: true }).click();
+  await expect(page.getByRole('main').getByText('Not this week: Client review of the design', { exact: true })).toBeVisible();
   await expect(mainNav(page).getByRole('link', { name: 'Today', exact: true })).toBeVisible();
   await page.reload();
-  await expect(heading(page, /^Your (first|next) date is 23 May$/)).toBeVisible();
+  await expect(heading(page, 'Nothing needs you today')).toBeVisible();
+  await expect(tile(page, /^74 days to the next date/)).toContainText(/23\sMay/);
   await expect(mainNav(page).getByRole('link', { name: 'Today', exact: true })).toBeVisible();
   await page.context().close();
 });

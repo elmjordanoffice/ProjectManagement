@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, G, Line, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
-import { estimateTextWidth } from '@almodeer/charts';
+import { estimateTextWidth } from '@almodeer/charts/geometry';
 import { bothDays, deliveryWords, finishedText, formatDate, slipNoDay, slipWords } from '@almodeer/i18n';
 import { LeadLine, Loading, Tile, useLook, Words } from '../../kit';
 import { useTiled } from '../../kit/tiles/look';

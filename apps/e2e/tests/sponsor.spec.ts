@@ -250,7 +250,7 @@ test('C8: the sponsor’s Today, on a phone: the two decisions first, the status
   await panel.getByRole('button', { name: 'Close', exact: true }).click();
 
   // Omar approves the second developer, and takes the escalation on, each with a line of why, where the question stands.
-  // One is asked at a time, the first by its day; the other waits in a row with its own.
+  // One is asked at a time, the first by its day; the other waits as a line with its own.
   await expect(darkTile(omar).getByRole('heading', { name: /^Add a second developer/ })).toBeVisible();
   await expect(darkTile(omar)).toContainText('By 15 March');
   await expect(tile(omar, '1 more thing needs you').getByRole('listitem').filter({ hasText: 'Ask Qamar for the interface specification' })).toContainText('By 24 March');
@@ -271,9 +271,11 @@ test('C8: the sponsor’s Today, on a phone: the two decisions first, the status
   await answer.getByRole('textbox', { name: 'Your reason, in one line' }).fill('I will ask Qamar’s sponsor for the specification this week.');
   await answer.getByRole('button', { name: /^Send to Layla/ }).click();
   await expect(home.getByText('You take this on. Sent to Layla', { exact: true })).toBeVisible();
-  // With nothing left to answer, how the project stands is what the page says first, and nothing is counted.
-  await expect(heading(omar, 'At risk since 8 March')).toBeVisible();
-  await expect(home.getByText(/things? needs? you/)).toHaveCount(0);
+  // With nothing left to answer, the page says so over the project's own line and its next date, then how the project stands, and nothing is counted.
+  await expect(heading(omar, 'Nothing needs you today')).toBeVisible();
+  await expect(home.getByText(/\d+ things? needs? you/)).toHaveCount(0);
+  await expect(home.getByRole('img', { name: /today on 10\sMarch/ })).toBeVisible();
+  await expect(home.getByRole('heading', { name: 'At risk since 8 March', exact: true })).toBeVisible();
   // Both are recorded as decided, with the choice and the reason Omar gave.
   type Listed = { question: string; status: string };
   const log = await trpc<{ decisions: Listed[] }>(layla.request, 'decisions.list', { projectId: DEMO.project }, 'query');
