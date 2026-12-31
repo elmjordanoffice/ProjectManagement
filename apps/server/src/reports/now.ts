@@ -45,9 +45,9 @@ export async function companiesOffered(tx: Tx, report: Pick<ReportRow, 'id' | 'p
 
 /**
  * Makes the report, or opens the one that waits: a draft of the same kind for the same readers is brought up to today, with
- * everything that its managers changed in it kept, and one approved today is that report already. Returns its id.
+ * everything that its managers changed in it kept, and one approved today is that report already, which is said to whoever asked again.
  */
-export async function reportNow(tx: Tx, userId: string, pinnedToday: string | undefined, ai: AiSetup, asked: AskedNow): Promise<string> {
+export async function reportNow(tx: Tx, userId: string, pinnedToday: string | undefined, ai: AiSetup, asked: AskedNow): Promise<{ id: string; approved: boolean }> {
   const { projectId, kind } = asked;
   const audience = REPORT_KIND_INFO[kind].defaultAudience;
   let partyId: string | null = null;
@@ -69,14 +69,14 @@ export async function reportNow(tx: Tx, userId: string, pinnedToday: string | un
     const report = await mustReadReport(tx, draft.id);
     await composeAgain(tx, userId, pinnedToday, report, report.version, daysUpTo(report, today));
     await wordsAfresh(tx, ai, draft.id);
-    return draft.id;
+    return { id: draft.id, approved: false };
   }
   const approved = rows.find((r) => r.status === 'approved' && r.approved_on !== null && dayOnCalendar(r.approved_on, todayIn(r.zone), today) === today);
-  if (approved) return approved.id;
+  if (approved) return { id: approved.id, approved: true };
   const created = await createReport(tx, userId, pinnedToday, { projectId, kind, audience, language: rows[0]?.language ?? asked.language, partyId, milestoneTaskId: null, rule: null });
   if (!created) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
   if (ai.available) await queueDraftWords(tx, created.id);
-  return created.id;
+  return { id: created.id, approved: false };
 }
 
 /**

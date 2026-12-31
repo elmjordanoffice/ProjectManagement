@@ -832,7 +832,7 @@ It follows step 3a's lifecycle: draft, approved, sent, or cancelled (`docs/livin
 
 **One press makes the client's report.** "Report to Qamar Health Cluster" «تقرير إلى Qamar Health Cluster», on Reports, makes the client progress report from today's facts and opens it as its reader will see it. Nothing is asked first:
 - its days run from the last one to that client, its language is that of the last one, or the reader's for the first, and its parts are the kind's own;
-- a draft that already waits for that client is brought up to today and opened, with every change that its managers made kept, and one that was approved today is opened as it is;
+- a draft that already waits for that client is brought up to today and opened, with every change that its managers made kept, and one that was approved today is opened as it is, saying so to whoever pressed, with the way to reopen it beside it: "It was approved today. Something changed since?" «اعتُمد هذا التقرير اليوم. هل تغيّر شيء بعد ذلك؟»;
 - with several clients the press asks which one, and with none it isn't offered;
 - "Prepare it now" on a report that the communication plan owes makes that report the same way. A milestone report asks first which milestone it is about.
 

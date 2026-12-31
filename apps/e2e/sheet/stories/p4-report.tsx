@@ -102,6 +102,8 @@ export default {
   reopened: page({ ...again(draft, { meanwhile: MEANWHILE }), 'reports.approve': { version: 4, title: draft.en.title } }),
   reopenedTwo: page(again(draft, { meanwhile: { ...MEANWHILE, links: [LINK, { id: 'l2', madeOn: '2027-03-05' }] } })),
   approvedAgain: page({ ...again(approved), ...both }),
+  /** The press for today's report found it approved already. */
+  again: page(got(approved, { ...written(approved), approvedOn: '2027-03-10' }), { asked: 'again' }),
   since: page({ ...got(approved, written(approved)), ...changed({ en: [integration.en], ar: [integration.ar] }) }),
   sinceMany: page({ ...got(approved, written(approved)), ...changed({ en: [integration.en, payment.en, { id: 'dates:m5', how: 'gone', name: 'User acceptance testing complete', was: '3 August', now: null }], ar: [integration.ar, payment.ar, { id: 'dates:m5', how: 'gone', name: 'User acceptance testing complete', was: '3 أغسطس', now: null }] }) }),
   /** The project has two clients, so whom it is for can be changed too. */

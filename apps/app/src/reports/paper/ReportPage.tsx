@@ -23,7 +23,7 @@ import { Talk } from '../../status/Talk';
 import { useReport, useReportLive, type LaidFigure, type LaidReport, type ManagedReport, type ReportPage as Served } from '../data';
 import { useReportLinks } from '../delivery/data';
 import { sourceTarget } from '../figures';
-import { REPORTS_PAGE, reportPage } from '../page/hrefs';
+import { AGAIN, REPORTS_PAGE, reportPage } from '../page/hrefs';
 import { useReportRefusal } from '../page/refusals';
 import { reportNamed } from '../page/words';
 import { useDraftNotes, useInOrOut, useToSettle, type DraftNotesProps } from './DraftNotes';
@@ -50,7 +50,8 @@ export function ReportPage({ id }: { id: string }) {
   const read = useReport(id, locale);
   const page = read.data;
   const [chosen, setChosen] = useState<Locale | null>(null);
-  const today = useLocalSearchParams<{ view?: string }>().view === TODAY;
+  const params = useLocalSearchParams<{ view?: string; asked?: string }>();
+  const today = params.view === TODAY;
   const name = page ? reportNamed(locale, { title: page.title, kind: page.kind, occursOn: page.view === 'manager' ? page.occursOn : null, period: { to: page.view === 'manager' ? page.period.to : page.sentOn } }).name : m.reports.page.title;
   useInFrame({ name, back, wide: true, quiet: true, alone: true });
   if (!page) return <PaperComing name={name} back={back} read={read} />;
@@ -58,7 +59,7 @@ export function ReportPage({ id }: { id: string }) {
   if (today && page.status === 'sent' && (page.view === 'manager' || page.live))
     return <Todays id={page.id} name={name} sentOn={page.sentOn ? slipDay({ locale, today: page.today }, page.sentOn) : null} language={laid.language} languages={page.laid.map((l) => l.language)} onLanguage={setChosen} />;
   const shown = { name, laid, paper: page.papers.find((p) => p.language === laid.language)!, languages: page.laid.map((l) => l.language), onLanguage: setChosen };
-  return page.view === 'manager' ? <Managed key={page.id} page={page} {...shown} /> : <ToRead page={page} {...shown} />;
+  return page.view === 'manager' ? <Managed key={page.id} page={page} again={params.asked === AGAIN} {...shown} /> : <ToRead page={page} {...shown} />;
 }
 
 interface Shown {
@@ -195,7 +196,7 @@ function stateOf(locale: Locale, page: ManagedReport): string {
 
 type Open = { is: 'words' | 'add' | 'parts' | 'download' | 'links' | 'talk' | 'cancel' | 'approve' } | { is: 'figure'; key: string } | { is: 'figures'; of: readonly string[]; name: string };
 
-function Managed({ page, name, laid, paper, languages, onLanguage }: { page: ManagedReport } & Shown) {
+function Managed({ page, again, name, laid, paper, languages, onLanguage }: { page: ManagedReport; again: boolean } & Shown) {
   const { locale, layout, scale } = useLook();
   const words = reportPaperWords(locale);
   const { org, project, projectRole } = useSession();
@@ -322,6 +323,7 @@ function Managed({ page, name, laid, paper, languages, onLanguage }: { page: Man
           ) : (
             <Given
               page={page}
+              again={again}
               width={width}
               onTaken={() => setTaken(page.version)}
               steps={steps}

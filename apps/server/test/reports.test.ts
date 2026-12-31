@@ -1094,11 +1094,11 @@ describe('one press makes the report from today’s facts (section 12.3), and wh
     expect(made).toMatchObject({ kind: 'client_progress', audience: 'client', party: 'Qamar Health Cluster', status: 'draft', period: { to: '2027-03-10' } });
     // The same press again opens it, by either manager, with what was changed in it.
     await l.api('hana').reports.setUp.mutate({ id, version: made.version, language: 'both' });
-    expect(await l.api('hana').reports.now.mutate({ projectId: P, kind: 'client_progress', language: 'en' })).toEqual({ id });
+    expect(await l.api('hana').reports.now.mutate({ projectId: P, kind: 'client_progress', language: 'en' })).toEqual({ id, approved: false });
     expect((await get(id)).papers.map((p) => p.language)).toEqual(['en', 'ar']);
-    // Approved today, it is today's report.
+    // Approved today, it is today's report, and whoever asks again is told so.
     await approve(id);
-    expect(await now()).toEqual({ id });
+    expect(await now()).toEqual({ id, approved: true });
     // Given, it is done with, and the next press makes the next one, for the days after it.
     await l.api('layla').reportDelivery.markSent.mutate({ id, version: (await get(id)).version, sentOn: '2027-03-10', share: [], recipients: [(await l.api('layla').reportDelivery.sendOptions.query({ id })).recipients[0]!.pick] });
     l.setToday('2027-03-11');

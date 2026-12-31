@@ -202,6 +202,8 @@ export const reportPaperEn = {
       language: 'The language of the files',
       other: 'Slides, or another layout',
     },
+    /** For whoever asked for today's report again. The way to reopen it stands after it. */
+    already: 'It was approved today. Something changed since?',
     fixed: 'All of them say the same, and that can’t change unless the report is reopened.',
     sends: 'Almodeer sends nothing: it goes from your own mail.',
     link: 'Copy a link',

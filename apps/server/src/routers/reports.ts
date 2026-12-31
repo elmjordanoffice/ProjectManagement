@@ -397,7 +397,7 @@ export const reportsRouter = router({
     return ctx.run(async (tx) => {
       await requireManager(tx, input.projectId);
       if (await archived(tx, input.projectId)) throw bad('projectArchived');
-      return { id: await reportNow(tx, ctx.userId, ctx.config.ALMODEER_TODAY, ctx.ai(), input) };
+      return reportNow(tx, ctx.userId, ctx.config.ALMODEER_TODAY, ctx.ai(), input);
     });
   }),
 

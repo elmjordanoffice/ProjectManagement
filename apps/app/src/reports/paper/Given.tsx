@@ -40,6 +40,8 @@ interface GivenProps {
   made: Made | null;
   /** A link to it that opens was made here, or the file was downloaded, so the next thing is to say it went. */
   taken: boolean;
+  /** Opened by the press that makes today's report, which this is already. */
+  again: boolean;
   /** How wide what stands beside the sheet is. */
   width: number;
   onLink: (days?: number) => Promise<boolean>;
@@ -170,12 +172,22 @@ function Take({ page, go, steps, made, isManager, readOnly, width, onLink, onTak
 }
 
 function ToGive(props: GivenProps) {
-  const { page, readOnly, taken, made } = props;
+  const { page, steps: { reopen }, readOnly, taken, made, again } = props;
   const { locale } = useLook();
-  const w = reportPaperWords(locale).give;
+  const words = reportPaperWords(locale);
+  const w = words.give;
+  const tell = useTell();
   const before = useReportLinks(page.id, !made).data?.links.filter((l) => l.state === 'live') ?? [];
   return (
     <BesideCard leads title={toWhom(w.title, page, locale)}>
+      {again && page.approvedOn === page.today && page.actions.reopen && !readOnly ? (
+        <View style={{ marginTop: 4, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14 }}>
+          <Note>{w.already}</Note>
+          <Act small waiting={reopen.isPending} onPress={() => reopen.mutate(undefined, { onSuccess: () => tell(words.told.reopened) })}>
+            {words.menu.reopen}
+          </Act>
+        </View>
+      ) : null}
       <Take go={!taken && !readOnly} {...props} />
       {made ? null : <ShownAlready links={before} today={page.today} />}
       <View style={{ marginTop: 10 }}>

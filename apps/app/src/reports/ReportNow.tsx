@@ -1,7 +1,7 @@
 /**
  * "Report to Qamar Health Cluster": one press makes the report from today's facts and opens it as its reader will see it
  * (docs/reports-and-sponsor.md section 12.2). Nothing is asked first: its days, its language and its parts are the last one's, and
- * each is changed on the paper. A draft that waits is brought up to today and opened. Between several clients the press opens a menu.
+ * each is changed on the paper. A draft that waits is brought up to today and opened, and one approved today opens and says so. Between several clients the press opens a menu.
  */
 import { useRouter } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -11,7 +11,7 @@ import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { useGoOn } from '../state/goOn';
 import { useSession } from '../state/session';
 import { useRefreshReports, type ReportListRow } from './data';
-import { reportPage } from './page/hrefs';
+import { reportPage, todaysPage } from './page/hrefs';
 import { useReportRefusal } from './page/refusals';
 
 /** The kinds that one press makes. A milestone report asks first which milestone it is about. */
@@ -53,9 +53,9 @@ export function ReportNow({ kind = 'client_progress', partyId = null, words, loo
   const make = useMutation({
     mutationFn: (to: string | null) => client.reports.now.mutate({ projectId, kind, language: locale, ...(to ? { partyId: to } : null) }),
     onMutate: atPress,
-    onSuccess: async ({ id }, _to, goOn) => {
+    onSuccess: async ({ id, approved }, _to, goOn) => {
       await refresh();
-      goOn(() => router.push(reportPage(id)), madeWords(locale).report);
+      goOn(() => router.push(approved ? todaysPage(id) : reportPage(id)), madeWords(locale).report);
     },
     meta: { saysWhy: true },
   });

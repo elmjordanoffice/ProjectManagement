@@ -553,8 +553,14 @@ test('one press on Reports makes the client’s report, which is set up on its o
   expect(again.id).toBe(id);
   expect((await get(id)).period).toEqual({ from: '2027-02-01', to: '2027-03-10' });
 
-  // Approved, and then Integration is met.
+  // Approved, and asked for again on the same day: it is that report, which says so, with the way to reopen it.
   await approveOnPage(page, id);
+  expect(await trpc(page.request, 'reports.now', { projectId: DEMO.project, kind: 'client_progress', language: 'en' }, 'mutation')).toEqual({ id, approved: true });
+  await page.goto(`/report/reports/${id}?asked=again`);
+  await expect(page.getByText('It was approved today. Something changed since?', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Reopen it', exact: true })).toBeVisible();
+
+  // And then Integration is met.
   const since = page.getByRole('heading', { name: /changed since$/ });
   await expect(since).toHaveCount(0);
   const task = (await trpc<{ tasks: { id: string; name: string; version: number }[] }>(page.request, 'plan.get', { projectId: DEMO.project }, 'query')).tasks.find((t) => t.name === 'Integration complete')!;
