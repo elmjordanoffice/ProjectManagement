@@ -66,8 +66,8 @@ const STEERING = 'Report progress to the steering committee';
 const TEST_DATA = 'Provide anonymised test data for user acceptance testing';
 /** What nothing dates yet, and what is said once nothing is left there. */
 const UNDATED = /^\d+ promises? (has|have) no date yet$/;
-/** The release for testing has two dates until somebody settles them, and what counts from it has them too. */
-const ALL_DATED = /^(One promise has|\d+ promises have) two dates, every other has its date$/;
+/** The release for testing has two dates until somebody settles them, and what counts from it has them too. A journey before this one may have. */
+const ALL_DATED = /^(Every promise in the contract has its date|(One promise has|\d+ promises have) two dates, every other has its date)$/;
 const HANDBOOK = 'Operations handbook';
 const WARRANTY_SHARE = 'End of the warranty period';
 const CHANGE_RULE = 'Assess a requested change';

@@ -308,7 +308,7 @@ test('R6: a client request read as a change, decided, approved, sent and signed;
   await expect(page.getByText(/^To be weighed by 24\s+March,\s+10\s+working\s+days\s+from\s+today/)).toBeVisible();
   await page.getByRole('link', { name: 'Answer it', exact: true }).click();
   await expect(requested(page, TRAINING)).toBeVisible();
-  await expect(page.getByText(/^Your\s+answer\s+by\s+24\s+March,\s+10\s+working\s+days\s+left/)).toBeVisible();
+  await expect(page.getByText(/^Request\s+CR1\.\s+Your\s+answer\s+by\s+24\s+March,\s+10\s+working\s+days\s+left/)).toBeVisible();
   // Deputy's hand-written reading: a change, relying on clauses 2.3 and 2.4, labelled as a test answer.
   await expect(page.getByText('Deputy reads this as a change')).toBeVisible({ timeout: 60_000 });
   await page.getByRole('button', { name: 'The clauses behind it', exact: true }).click();
