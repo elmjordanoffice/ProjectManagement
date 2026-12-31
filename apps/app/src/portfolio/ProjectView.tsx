@@ -59,7 +59,7 @@ export function ProjectView({ data, onOpen, onEnter, onAgain }: ProjectViewProps
     counts && attention && !beside ? late : null,
     counts && !attention ? <Money key="money" budget={budget} /> : null,
     counts ? <Registers key="registers" counts={counts} open={into('/plan/risks', w.one.registers.open)} /> : null,
-    counts ? <DecisionsTile key="decisions" of={{ ...openThings([row]).decisions, in: [] }} size="half" open={into('/plan/decisions', w.one.decisions)} /> : null,
+    counts ? <DecisionsTile key="decisions" of={{ ...openThings([row]).decisions, in: [] }} size="half" open={into('/run/decisions', w.one.decisions)} /> : null,
     <Benefits key="benefits" of={row.benefits} />,
     closing ? <Closure key="closure" counts={counts} /> : null,
     attention ? null : <Ask key="ask" {...{ manager, onOpen }} />,
