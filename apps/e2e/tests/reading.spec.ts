@@ -38,7 +38,9 @@ test('before anybody has read the contract, its page answers with the dates it w
   await goLive.getByRole('button', { name: 'Clause 4.4', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Clause 4.4' }).getByRole('link', { name: 'Read it in the document' })).toBeVisible();
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Show all 10' }).click();
+  // All ten stand there at once: two more rows are no reason for a button.
+  await expect(page.getByRole('main').getByRole('listitem').filter({ hasText: /“.*\s202[67]/ })).toHaveCount(10);
+  await expect(page.getByRole('button', { name: /^Show all/ })).toHaveCount(0);
   await expect(page.getByRole('listitem').filter({ hasText: /This Services Agreement is made on 1\sDecember\s2026/ })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Have Deputy read it' })).toBeVisible();
 });
@@ -103,7 +105,7 @@ test('the project manager asks Deputy to read the documents and reviews what it 
   await expect(release).toContainText('Its date isn’t in these words. Look at both before you confirm it.');
   await expect(dated.getByRole('listitem')).toHaveCount(8);
   await expect(dated.getByRole('listitem').first()).toContainText('Start Date');
-  await expect(dated.getByRole('listitem').last()).toContainText('Go-live');
+  await expect(dated.getByRole('listitem').last()).toContainText(drawn('Go-live'));
 
   // Correct it: the date as read is kept beside the correction.
   await release.getByRole('button', { name: /^More for this fact/ }).click();

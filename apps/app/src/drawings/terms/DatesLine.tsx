@@ -40,9 +40,11 @@ interface Facts {
   years: boolean;
 }
 const YEAR = 330;
+/** A day of each month: they are set as far apart as the longest of their names needs. */
+const MONTHS = Array.from({ length: 12 }, (_, i) => dayNumber(`2027-${String(i + 1).padStart(2, '0')}-01`));
 /** `bare`: the day alone, where there is no room for what it is. */
 type Piece = { is: 'name'; i: number; bare: boolean } | { is: 'month' | 'year'; on: number };
-type Laid = WrittenDrawn & { of: Facts; bare: boolean };
+type Laid = WrittenDrawn & { of: Facts; bare: boolean; scale: number };
 
 /** Longer than this, a name ends at a word. The list under the line has the whole of it. */
 const FLAG = 32;
@@ -74,9 +76,10 @@ export function DatesLine({ today, days, said, onDay }: DatesLineProps) {
       return {
         of: facts,
         bare,
+        scale: room.scale,
         ...writtenLine(
           { today: now, days: facts.days.map((d) => dayNumber(d.on)) },
-          { width: room.width, scale: room.scale, name: (i) => pen.width({ is: 'name', i, bare }), month: pen.width({ is: 'month', on: now }), year: pen.width({ is: 'year', on: now }), steps: stepsFor(facts.days.length, bare) },
+          { width: room.width, scale: room.scale, name: (i) => pen.width({ is: 'name', i, bare }), month: Math.max(...MONTHS.map((on) => pen.width({ is: 'month', on }))), year: pen.width({ is: 'year', on: now }), steps: stepsFor(facts.days.length, bare) },
         ),
       };
     },
@@ -153,14 +156,14 @@ function Spot({ at, on }: { at: { s: number; y: number; w: number }; on: (place:
   return on({ position: 'absolute', start: at.s, top: at.y - 2, width: at.w, height: 24 * scale });
 }
 
-function labelsOf({ of, bare, names, months, today }: Laid, come: SharedValue<number>, pressed: boolean): Label[] {
+function labelsOf({ of, bare, scale, names, months, today }: Laid, come: SharedValue<number>, pressed: boolean): Label[] {
   // With no days yet nothing is drawn behind these words, and they need no ground of their own.
   const empty = !of.days.length;
   const words = (piece: Piece) => <LineWords piece={piece} of={of} pressed={pressed} />;
   return [
     ...names.map(({ i, s, y, w, end }): Label => ({ key: `name:${of.days[i]!.on}`, s, y, w, a: end ? 'end' : 'start', silent: true, words: <Lit come={come}>{words({ is: 'name', i, bare })}</Lit> })),
-    ...months.map(({ on, s, y, year }): Label => ({ key: `month:${on}`, s, y, w: 90, bare: empty, silent: true, words: words({ is: year ? 'year' : 'month', on }) })),
-    { key: 'today', ...today, w: 120, bare: empty, silent: true, words: <Today /> },
+    ...months.map(({ on, s, y, year }): Label => ({ key: `month:${on}`, s, y, w: 90 * scale, bare: empty, silent: true, words: words({ is: year ? 'year' : 'month', on }) })),
+    { key: 'today', ...today, w: 120 * scale, bare: empty, silent: true, words: <Today /> },
   ];
 }
 
