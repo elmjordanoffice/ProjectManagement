@@ -358,6 +358,8 @@ const answers = (reading: 'plan' | 'today', width: number): Check => ({
 /** The plan's last work but one, on which its go-live waits, and the row that is named so and no more. */
 const TESTING = 'User acceptance testing';
 const ITS_ROW = new RegExp(`^[^a-z]*${TESTING}$`);
+/** Work before it, which keeps its days and stands in sight beside it: only rows in sight travel. */
+const STAYS = 'System testing';
 interface Laid {
   /** What lies over words of its own row, or is read through the bubble as it goes. */
   over: string | null;
@@ -370,7 +372,7 @@ interface Laid {
 }
 /** The paper as it lies in this frame. Words that have no room beside a line stand on it, on a ground of their own, which is over the line. */
 const laid = (page: Page): Promise<Laid> =>
-  page.evaluate((beside) => {
+  page.evaluate((stays) => {
     const whole = (node: Element | null): number => (node ? Number(getComputedStyle(node).opacity) * whole(node.parentElement) : 1);
     const said = (node: Element | null | undefined) => (node?.textContent ?? '').replace(/[\u2060\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim();
     const lines = [...document.querySelectorAll<HTMLElement>('[data-line]')];
@@ -388,11 +390,11 @@ const laid = (page: Page): Promise<Laid> =>
     const goes = document.querySelector<HTMLElement>('[data-leaving]');
     const small = Number(goes?.querySelector<HTMLElement>('[data-bubble="words"]')?.style.scale || 1);
     const through = goes && whole(goes) < 1 && small > 0.5 ? `the bubble is ${whole(goes)} strong at ${small} of its size, so what is under it is read through it` : null;
-    const row = lines.find((line) => said(line.querySelector('[data-row]')) === beside)!;
+    const row = lines.find((line) => said(line.querySelector('[data-row]')).endsWith(stays))!;
     const [contract, today] = uprights(row).map((one) => (one.getBoundingClientRect().left + one.getBoundingClientRect().right) / 2);
     const runs = document.getAnimations().filter((one) => !(one instanceof CSSTransition) && one.playState !== 'finished' && one.effect?.getComputedTiming().iterations !== Infinity);
     return { over: over.find(Boolean) ?? through, contract: contract!, today: today!, bar: row.querySelector('[data-marks] path')!.getBoundingClientRect().left, runs: runs.length };
-  }, BESIDE!);
+  }, STAYS);
 /** The plan's last work is put so far on that the paper takes another scale once it is let go. Gives the paper as it stood before. */
 const past = async (page: Page, lang: Lang): Promise<Laid> => {
   const line = lineOf(page, ITS_ROW);
