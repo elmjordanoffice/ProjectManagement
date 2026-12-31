@@ -73,7 +73,7 @@ const SCREENS: ({ path: string } & ({ title: { en: string | RegExp; ar: string |
   { path: '/plan/scope?view=benefits', title: { en: /^(Benefits are measured after go-\u2060?live|No benefits yet)$/, ar: /^(تُقاس المنافع بعد التشغيل|لا منافع بعد)$/ } },
   { path: '/plan/stakeholders', page: { en: 'Stakeholders', ar: 'أصحاب المصلحة' } },
   { path: '/plan/stakeholders/table', title: { en: 'Stakeholders', ar: 'أصحاب المصلحة' } },
-  { path: '/plan/stakeholders/table?view=messages', title: { en: 'Stakeholders', ar: 'أصحاب المصلحة' } },
+  { path: '/plan/stakeholders/table?view=messages', title: { en: 'Communication plan', ar: 'خطة التواصل' } },
   { path: '/plan/decisions?view=lessons', page: { en: 'Decisions and lessons', ar: 'القرارات والدروس' } },
   { path: '/plan/decisions?view=from-others', page: { en: 'Decisions and lessons', ar: 'القرارات والدروس' } },
   { path: '/plan/decisions/table', title: { en: 'Decisions and lessons', ar: 'القرارات والدروس' } },
