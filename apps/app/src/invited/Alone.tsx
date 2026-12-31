@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { invitedPageWords, type Locale } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
 import { Face } from '../drawings/marks';
@@ -31,12 +32,13 @@ const sideOf = (phone: boolean) => (phone ? 12 : 48);
 export function Alone({ who, children }: { who: string | null; children: ReactNode }) {
   const { layout, dir, locale } = useLook();
   const { setLocale } = useTurns();
+  const { top, bottom } = useSafeAreaInsets();
   const phone = layout === 'phone';
   const side = sideOf(phone);
   const other: Locale = locale === 'ar' ? 'en' : 'ar';
   return (
     <PageGround>
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, paddingTop: top, paddingBottom: bottom }}>
         <View style={{ direction: dir, flexGrow: 1 }}>
           <View role="banner" style={{ paddingVertical: phone ? 12 : 16, paddingHorizontal: phone ? 20 : side, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
             <Logo width={(locale === 'ar' ? 104 : 168) * (phone ? 0.85 : 1)} />

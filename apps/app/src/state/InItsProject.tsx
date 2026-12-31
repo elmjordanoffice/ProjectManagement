@@ -1,11 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useGlobalSearchParams, usePathname, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
+import { useGlobalSearchParams, usePathname } from '../lib/here';
 import { Awaited, BackTo, Brief, NotShared, useInFrame, useLook } from '../kit';
 import { useLooked, type Reading } from '../lib/looked';
 import { useOnline } from '../lib/query';
 import { useTRPC } from '../lib/trpc';
 import { Launch } from '../shell/Launch';
+import { NoPageOfItsOwn } from '../shell/Pages';
 import { projectIn, recordIn } from './address';
 import { asksWhere, stillNamed, told, wayTo } from './itsProject';
 import { useSession } from './session';
@@ -72,7 +74,7 @@ export function InItsProject({ page, children }: { page: ReactNode; children: (p
   if (way === 'page') return children(page);
   if (named === null && !framed) return <Launch />;
   if (way === 'opens') return children(null);
-  return children(way === 'notTheirs' ? <NotTheirs /> : <OnItsWay looked={way} reading={said === 'unread' ? where : list} />);
+  return children(<NoPageOfItsOwn>{way === 'notTheirs' ? <NotTheirs /> : <OnItsWay looked={way} reading={said === 'unread' ? where : list} />}</NoPageOfItsOwn>);
 }
 
 const useAtItsPlace = () => {

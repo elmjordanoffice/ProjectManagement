@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
-import { useGlobalSearchParams, usePathname } from 'expo-router';
 import { agileNav, PLAN_KINDS, readsTeamChannel, runsProject, type AgileNav } from '@almodeer/domain';
 import { pluralise, type Locale, type Messages } from '@almodeer/i18n';
+import { useGlobalSearchParams, usePathname } from '../lib/here';
 import { useArchiveItems } from '../archive/data';
 import { useRegisterReach } from '../registers/data';
 import { useDocuments } from '../screens/hooks';

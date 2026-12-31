@@ -3,6 +3,7 @@ import { Text } from 'react-native';
 import { isolate, keepTogether, lineDirection, type Locale } from '@almodeer/i18n';
 import { domProps, isWeb } from '../../ui/web';
 import { useLook } from '../look';
+import { begins } from '../side';
 import { Words } from '../Words';
 import { parted } from './match';
 
@@ -25,7 +26,7 @@ export function Marked({ text, words, quote }: { text: string; words: string; qu
   const lineHeight = letters('body').fontSize * LINE[script];
   const [open, close] = quote ? QUOTES[quote] : ['', ''];
   return (
-    <Words weight={quiet ? '400' : '500'} tone={quiet ? 'mute' : 'ink'} style={{ lineHeight, writingDirection: direction, textAlign: rtl ? 'right' : 'left' }}>
+    <Words weight={quiet ? '400' : '500'} tone={quiet ? 'mute' : 'ink'} style={{ lineHeight, writingDirection: direction, textAlign: begins(rtl) }}>
       {/* The apps have no element with a direction of its own, so there the marks hold it together. */}
       <Text {...domProps({ dir: direction, lang: script })} style={{ fontFamily: face(quiet ? '400' : '500') }}>
         {isWeb || quiet ? (

@@ -8,8 +8,8 @@
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { usePathname } from 'expo-router';
 import { interpolate, type Messages } from '@almodeer/i18n';
+import { usePathname } from '../lib/here';
 import { undoing } from '../lib/instant/naming';
 import { useChanges } from '../lib/instant/Provider';
 import type { DrawnPath, Kind, Outcome } from '../lib/instant/types';

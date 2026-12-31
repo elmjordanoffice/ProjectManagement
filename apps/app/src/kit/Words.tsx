@@ -6,6 +6,7 @@ import { domProps, web } from '../ui/web';
 import { cutAsTold, cutOnPage, hear, roomOf, UNTOLD, type Cut } from './cut';
 import { useLettersCame } from './lettersCame';
 import { useLook, type Look } from './look';
+import { begins, ends } from './side';
 import { ByArrows } from './Target';
 
 const onWeb = Platform.OS === 'web';
@@ -160,8 +161,8 @@ function Line({ children, as = 'body', weight, tone = 'ink', heading, record, on
 
   const even = balance ?? (!!heading || !!record || as === 'title' || as === 'name');
   const startsWithKaf = script === 'ar' && (!!heading || as === 'lead' || as === 'title' || as === 'name') && typeof children === 'string' && children.startsWith('ك');
-  // The two sides are physical here, because a name's own direction can differ from the page's and it still starts at the reading side.
-  const side = align === 'center' ? 'center' : (align === 'start') === look.rtl ? 'right' : 'left';
+  // The page's own sides, because a name's direction can differ from the page's and it still starts at the reading side.
+  const side = align === 'center' ? 'center' : (align === 'start' ? begins : ends)(look.rtl);
   const ownDir = script === 'ar' ? 'rtl' : 'ltr';
 
   return (

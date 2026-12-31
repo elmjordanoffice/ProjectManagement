@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { usePathname } from 'expo-router';
+import { usePathname } from '../lib/here';
 import { kept, keptKey } from '../lib/kept';
 import { useSession } from '../state/session';
 import { lastOf, listFrom, visited } from './lastPages';
