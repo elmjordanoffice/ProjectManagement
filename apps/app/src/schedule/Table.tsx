@@ -15,7 +15,7 @@ import { washOf } from '../plan/todayState';
 import { Icon } from '../ui/Icon';
 import { CaretDownIcon, CaretRightIcon } from '../ui/icons';
 import { initialsOf } from '../ui';
-import { domProps, isWeb, web } from '../ui/web';
+import { domProps, isWeb, opensSelected, web } from '../ui/web';
 import { CellInput } from './CellInput';
 import { canChange, nextCell, textOf, widthsOf, type Cell } from './cells';
 import { Surface, type Place, type Still, type SurfaceHandle } from './Surface';
@@ -491,7 +491,7 @@ function Editor({ began, cell, label, locale, end, ltr, onLeave }: { began: Plan
       ltr={ltr}
       value={text}
       onChangeText={setText}
-      selectTextOnFocus
+      {...opensSelected()}
       aria-label={label}
       onBlur={() => leave(true, 'gone')}
       onSubmitEditing={() => leave(true, 'stay')}

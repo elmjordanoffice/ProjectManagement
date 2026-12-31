@@ -871,9 +871,11 @@ test.describe('the way back on a phone', () => {
     }).toPass({ timeout: 15_000 });
     await row.click();
     await expect(shape).toBeVisible();
-    // A press on the small bar brings its tabs back first.
-    await small.click();
-    await tab.click();
+    // The bar opens again at the top of the page that is coming; until then a press on it brings its tabs back.
+    await expect(async () => {
+      if (await small.count()) await small.click({ timeout: 1000 });
+      await tab.click({ timeout: 1000 });
+    }).toPass({ timeout: 15_000 });
     await expect(shape).toHaveCount(0);
     come();
     await page.waitForTimeout(1500);
