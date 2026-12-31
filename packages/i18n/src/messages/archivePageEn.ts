@@ -30,8 +30,6 @@ export const archivePageEn = {
   stages: 'Open Stages',
   others: 'Also open',
   inPlace: 'In place',
-  /** The line they fold into while another check is still open. */
-  allInPlace: '{count} in place',
   /** Over the checks that had nothing of their kind to look at. */
   nothing: 'Nothing to check',
   left: 'Left open',

@@ -5,9 +5,10 @@
  */
 import { sql, type Tx } from '@almodeer/db';
 import { sprintTotals, tenthsOf } from '../agile/totals';
+import { daysOff } from '../living/daysOff';
 import { acceptedMilestones, deliveredMilestones, doneDays } from '../status/doneDays';
 import { sharedLoad } from '../today/shared';
-import { contractDatesOf, contractDateState, countedDeadline, deadlinesOf, deliveredOf, dueOf, flowReleaseForecasts, isLate, isWaiting, projectDayOf, releaseForecasts, unlinkedAmong, unlinkedOf, waitingOnOf, type ContractDateState, type Delivered, type DeliveredTo, type DueSource, type FinishForecast, type GivenDate, type PartyKind, type SprintTotals } from '@almodeer/domain';
+import { contractDatesOf, contractDateState, countedDeadline, deadlinesOf, deliveredOf, dueOf, flowReleaseForecasts, isLate, isWaiting, projectDayOf, releaseForecasts, unlinkedAmong, unlinkedOf, waitingOnOf, type ContractDateState, type DayOff, type Delivered, type DeliveredTo, type DueSource, type FinishForecast, type GivenDate, type PartyKind, type SprintTotals } from '@almodeer/domain';
 import {
   createCalendar,
   formatPredecessors,
@@ -181,6 +182,8 @@ export interface PlanData {
   doneDays: ReadonlyMap<string, string | null>;
   /** The milestones delivered and waiting for their party, each with the day it was delivered and whom it waits for. */
   delivered: ReadonlyMap<string, { deliveredOn: string; deliveredTo: DeliveredTo }>;
+  /** The contract's own day behind each due date that stands for a day off (`daysOff`), as far as the person may read its clause. */
+  off: ReadonlyMap<string, DayOff>;
   /**
    * How the work runs and its sprints, on a project whose work runs in sprints; null on every other
    * project. `done`: what each sprint finished, recorded at its close, and `finished`: in continuous
@@ -230,6 +233,7 @@ async function readPlanNow(tx: Tx, projectId: string, myUserId: string): Promise
     doneDays(tx, projectId),
     deliveredMilestones(tx, projectId),
   ]);
+  const off = await daysOff(tx, projectId, tasks.rows.flatMap((t) => (t.alt_deadline ? [] : [{ id: t.id, deadline: t.deadline, deadlineSource: t.deadline_source }])), calendarOf(project));
   return {
     projectId,
     project,
@@ -245,6 +249,7 @@ async function readPlanNow(tx: Tx, projectId: string, myUserId: string): Promise
     myUserId,
     doneDays: done,
     delivered,
+    off,
     agile: inSprints,
   };
 }
@@ -399,6 +404,8 @@ export interface PlanTaskView {
   dueSource: DueSource | null;
   /** The contract's days for it, the earlier first: none, one, or two while it gives two (`deadlinesOf`). The first is its `due`, and the one that counts. */
   deadlines: GivenDate[];
+  /** The contract's own day, where that is a day off and its one deadline the working day before it: both are said, the contract's first. */
+  off: DayOff | null;
   /** Not done, not delivered and past its due date; the same test as its commitment's. A phase is late while a piece in it is. */
   late: boolean;
   /** It has not started, and something before it still keeps it from starting (`waitingOn`). A phase waits when it has fallen back only because its pieces wait. */
@@ -926,6 +933,7 @@ function computePlanNow(data: PlanData, today: string): ComputedPlan {
       due,
       dueSource,
       deadlines,
+      off: data.off.get(s.id) ?? null,
       late: !summary && isLate({ status, due, deliveredOn }, today),
       waiting: !summary && isWaiting({ status, deliveredOn, waitingOn }),
       behind: false,

@@ -8,6 +8,7 @@
  * hands it over in the engine's terms, and words the preview with the plan's names and stored fields.
  */
 import type { Tx } from '@almodeer/db';
+import type { DayOff } from '@almodeer/domain';
 import { firstDayFrom, type ConstraintType, type MoveFields as EngineFields } from '@almodeer/schedule';
 import { computePlan, readPlan, todayIn, type PlanData, type PlanTaskView, type TaskRow } from './snapshot';
 
@@ -48,7 +49,7 @@ export interface MovePreview {
   unlinked?: true;
   planEnd: { before: string; after: string };
   /** Deadlines missed once the work is moved; `newly` when only the move shows the miss. */
-  missed: { taskId: string; name: string; deadline: string; finish: string; newly: boolean }[];
+  missed: { taskId: string; name: string; deadline: string; /** The contract's own day, where that is a day off. */ off: DayOff | null; finish: string; newly: boolean }[];
   /**
    * Running sprints past their last day (docs/delivery-and-agile.md section 17.1): the move leaves
    * items in sprints where their sprint is, and a sprint's unfinished items move when it is closed.
@@ -110,7 +111,7 @@ export function planMoveUnfinished(data: PlanData, today: string): MovePreview {
     planEnd: { before: before.planEnd.finish, after: after.planEnd.finish },
     missed: after.tasks
       .filter((t) => t.deadlineMissed && t.deadlines.length > 0)
-      .map((t) => ({ taskId: t.id, name: t.name, deadline: t.deadlines[0]!.date, finish: t.finish, newly: !was.get(t.id)!.deadlineMissed })),
+      .map((t) => ({ taskId: t.id, name: t.name, deadline: t.deadlines[0]!.date, off: t.off, finish: t.finish, newly: !was.get(t.id)!.deadlineMissed })),
     closeFirst: (data.agile?.sprints ?? []).filter((x) => x.state === 'active' && x.endsOn < today).map((x) => ({ number: x.number, name: x.name })),
   };
 }

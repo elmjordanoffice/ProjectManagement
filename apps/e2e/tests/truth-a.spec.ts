@@ -75,7 +75,9 @@ for (const locale of ['en', 'ar'] as const) {
     const based = new RegExp(spaced(basis), 'i');
     /** 26 September stands beside its basis wherever it stands: in the line itself, or read out with the column of a table whose row gives it. */
     const rests = async (part: Locator, table: Locator, where: string) => {
-      const [lines, cells] = [await linesOf(part), await linesOf(table)];
+      // The table first: it is waited for, and what is read after it is read of the page that holds it.
+      const cells = await linesOf(table);
+      const lines = await linesOf(part);
       expect(lines.filter((l) => PLANNED[locale].test(l)), where).toEqual([]);
       // Its first words can stand on the page before it too, where Arabic has no capital to tell the two apart.
       const whole = lines.findIndex((_, i) => cells.every((cell, n) => lines[i + n] === cell));

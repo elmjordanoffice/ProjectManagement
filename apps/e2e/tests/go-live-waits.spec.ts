@@ -21,10 +21,10 @@ const WORK = [
 ] as const;
 const LAST = WORK.at(-1)![0];
 
-/** What a page says of go-live's day where it has one (`lands`), and of the work it rests on (`holds`): neither while nothing leads there, and both after. */
+/** What Project health says while nothing leads there (`without`), what a page says of go-live's day where it has one (`lands`), and of the work it rests on (`holds`): neither while nothing leads there, and both after. */
 const GIVEN = {
-  en: { contract: '30 September', ends: '30 November', lands: /go-live (lands|stays)|(?<!when )go-live will be|stays where it is|on the day the contract asks|on the contract’s date/i, holds: /holds? go-live/i },
-  ar: { contract: '30 سبتمبر', ends: '30 نوفمبر', lands: /موعد التشغيل \d|فموعد التشغيل|يبقى التشغيل|في الموعد الذي يطلبه العقد|في موعد العقد/, holds: /(تحدد|تحددان) موعد التشغيل/ },
+  en: { contract: '30 September', ends: '30 November', without: '1 contract milestone has no work before it yet', lands: /go-live (lands|stays)|(?<!when )go-live will be|stays where it is|on the day the contract asks|on the contract’s date/i, holds: /holds? go-live/i },
+  ar: { contract: '30 سبتمبر', ends: '30 نوفمبر', without: 'مَعلَم واحد في العقد لا عمل قبله بعد', lands: /موعد التشغيل \d|فموعد التشغيل|يبقى التشغيل|في الموعد الذي يطلبه العقد|في موعد العقد/, holds: /(تحدد|تحددان) موعد التشغيل/ },
 } as const;
 
 let project: { id: string; stone: string; last: string };
@@ -88,7 +88,7 @@ for (const [locale, presses] of [
     for (const { id, version } of links.filter(({ successorId }) => successorId === project.stone)) await trpc(page.request, 'plan.removeLink', { linkId: id, version }, 'mutation');
 
     const says = unlinkedWords(locale);
-    const { contract, ends, lands, holds } = GIVEN[locale];
+    const { contract, ends, without, lands, holds } = GIVEN[locale];
     const status = messages(locale).reporting.status.words;
     const aStatus = new RegExp([status.on_track, status.at_risk, status.off_track].join('|'), 'i');
     // On an Arabic page the name of the task stands in a mark of its own, or in the page's own isolation.
@@ -100,7 +100,8 @@ for (const [locale, presses] of [
     for (const [name, at] of Object.entries(pages) as [keyof typeof pages, Read][]) {
       await read(page, at);
       if (name !== 'report') {
-        const why = page.getByRole('main').getByText(new RegExp(`^${drawn(says.title)}\\.?$`));
+        // Project health counts the milestones of the contract without work, go-live among them.
+        const why = name === 'health' ? page.getByRole('main').getByRole('heading', { name: without, exact: true }) : page.getByRole('main').getByText(new RegExp(`^${drawn(says.title)}\\.?$`));
         await expect(why.first(), name).toBeVisible();
         if (name === 'schedule') await expect(why).toHaveCount(1);
         if (name !== 'health') await expect(name === 'schedule' ? choose : wait, name).toBeVisible();

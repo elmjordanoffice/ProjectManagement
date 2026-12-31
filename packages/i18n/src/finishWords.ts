@@ -60,7 +60,7 @@ export const noDateText = (locale: Locale, reason: keyof typeof finishEn.noDate)
 
 /** What is known of go-live while no work leads to it: the contract's date, and the day the open work ends, where each is known. */
 export interface UnlinkedForWords {
-  contract: { date: string; source?: string | null; other?: string | null } | null;
+  contract: { date: string; source?: string | null; other?: string | null; /** The contract's own day, where that is a day off. */ off?: OffDay | null } | null;
   unlinked?: { workEnds: string | null };
 }
 
@@ -97,8 +97,15 @@ export const yearlessOn = (today: string | undefined, ...days: readonly string[]
 /** Under that: "The contract asks for 30 September 2027. The work ends on 30 November 2027 if the rest goes to plan.", on a page (`today`) without this year. */
 export function unlinkedDates(locale: Locale, { contract, unlinked }: UnlinkedForWords, today?: string): string {
   const w = words(locale).unlinked;
-  const day = contract && (contract.other ? dueDayText(locale, contract.date, contract.other, yearlessOn(today, contract.date, contract.other)) : contractDay(locale, contract, yearlessOn(today, contract.date)));
-  return [day ? interpolate(w.contract, { date: day }) : null, unlinked?.workEnds ? interpolate(w.ends, { date: dateOf(locale, unlinked.workEnds, yearlessOn(today, unlinked.workEnds)) }) : null].filter(Boolean).join(' ');
+  const long = (on: string) => dateOf(locale, on, yearlessOn(today, on));
+  const day =
+    contract &&
+    (contract.other
+      ? dueDayText(locale, contract.date, contract.other, yearlessOn(today, contract.date, contract.other))
+      : contract.off
+        ? dayOffText(locale, contract.off, { day: long, near: (on) => dateOf(locale, on, 'dayMonth'), source: contract.source ? contractSource(locale, contract.source) : null })
+        : contractDay(locale, contract, yearlessOn(today, contract.date)));
+  return [day ? interpolate(w.contract, { date: day }) : null, unlinked?.workEnds ? interpolate(w.ends, { date: long(unlinked.workEnds) }) : null].filter(Boolean).join(' ');
 }
 
 /** Why a project has no status yet while its plan can't say when it finishes: its Schedule has no task, or no work in it leads to go-live. What builds up against it is said by `firstStatusLines`. */

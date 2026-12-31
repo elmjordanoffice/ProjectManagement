@@ -3,11 +3,13 @@
  * words, so that a late task, a day and a piece that waits read the same in both. In Arabic a task is feminine
  * throughout, a milestone and a date of the contract masculine, and nothing guesses a person's gender.
  */
+import { dayOffText } from './dayOff';
 import { formatNumber, formatPercent, interpolate, intlTag, isolate, pluralise, type Locale, type Plural } from './format';
 import { taskPanelAr } from './messages/taskPanelAr';
 import { taskPanelEn } from './messages/taskPanelEn';
 import { isolateName, names as nameList, personName } from './names';
 import { scheduleWords } from './scheduleWords';
+import type { SlipDue } from './slipWords';
 
 export type LinkKind = 'FS' | 'SS' | 'FF' | 'SF';
 
@@ -25,8 +27,8 @@ export function taskPanelWords(locale: Locale, today: string) {
     comma: s.comma,
     day: s.day,
     long: s.long,
-    /** The day it is due, or both while the contract gives two. */
-    due: (dates: readonly string[]) => (dates.length === 1 ? s.long(dates[0]!) : s.dueDays(dates)),
+    /** The day it is due, or both while the contract gives two. One on a day off is said with its working day: "15 May (a Saturday, so by 13 May)". */
+    due: (due: SlipDue) => (due.or ? s.dueDays(due) : due.off ? dayOffText(locale, due.off, { day: s.long }) : s.long(due.on)),
     /** From one day to another, with their month once where they share it: "18 to 31 January". */
     span: (from: string, to: string) => (from === to ? s.long(to) : fill(w.dates.span, { from: from.slice(0, 7) === to.slice(0, 7) ? formatNumber(locale, Number(from.slice(8))) : s.long(from), to: s.long(to) })),
     late: (days: number, or?: number, milestone = false) => s.past(days, or, milestone),

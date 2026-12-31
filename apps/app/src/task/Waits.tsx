@@ -13,9 +13,11 @@ function useWaiters(): { next: Waiter[]; later: Waiter[]; others: number } {
   const byId = new Map(data.commitments.map((c) => [c.taskId, c]));
   const found = after(task.id, data.commitments).map(({ id, step }) => ({ c: byId.get(id)!, step }));
   const next = found.filter((x) => x.step === 1);
+  const off = new Map(snapshot.tasks.map((t) => [t.id, t.off]));
+  const waiter = ({ c }: (typeof found)[number]) => waiterOf(c, data, w, snapshot.myPersonId, off.get(c.taskId));
   return {
-    next: next.map((x) => waiterOf(x.c, data, w, snapshot.myPersonId)),
-    later: found.filter((x) => x.step > 1).map((x) => waiterOf(x.c, data, w, snapshot.myPersonId)),
+    next: next.map(waiter),
+    later: found.filter((x) => x.step > 1).map(waiter),
     others: alsoHolding(task.id, next.map((x) => x.c)),
   };
 }
