@@ -314,8 +314,10 @@ export function archiveShots(): ArchiveShot[] {
       ready: async (p, ar) => {
         const { what } = filePageWords(localeOf(ar));
         await firstPage(p, ar);
-        await main(p).getByRole('button', { name: what.addTag, exact: true }).or(main(p).getByRole('button', { name: what.changeTags, exact: true })).click();
-        await expect((await opened(p, what.tags)).getByRole('textbox', { name: what.tags })).toBeVisible();
+        // The panel is called what the button that opens it is called: for a file with no tags, or with some.
+        const name = new RegExp(`${like(what.addTag).source}|${like(what.changeTags).source}`);
+        await main(p).getByRole('button', { name }).click();
+        await expect((await opened(p, name)).getByRole('textbox', { name: what.tags })).toBeVisible();
       },
     },
     {
