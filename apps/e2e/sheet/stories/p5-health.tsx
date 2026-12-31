@@ -3,7 +3,7 @@ import { AreaView, type AreaViewProps } from '@/health/AreaView';
 import { areasOf, healthAt } from '@/health/compose';
 import { HealthView } from '@/health/HealthView';
 import { HealthWaiting } from '@/health/HealthWaiting';
-import { budgetOf, CHANCES, empty, loadOf, MIXED_EARLY, MIXED_FORECAST, PACE, PAST, RECORDS, RELEASES, RELEASES_EARLY, seenOf, SPRINT_FORECAST, SPRINTS, TOO_EARLY } from '@/health/test/portal';
+import { budgetOf, CHANCES, empty, loadOf, MIXED_EARLY, MIXED_FORECAST, PACE, PAST, RECORDS, RELEASES, RELEASES_EARLY, seenOf, SPRINT_FORECAST, SPRINTS, TOO_EARLY, UNLINKED } from '@/health/test/portal';
 import type { RingDomain, RingRecords } from '@almodeer/domain';
 import { useLook } from '@/kit';
 import type { Stories } from '../story';
@@ -83,6 +83,8 @@ const stories: Stories = {
   chances: behind(seenOf({}, { forecast: { ...PACE, chances: CHANCES }, outside: PAST })),
   'chances-method': behind(seenOf({}, { forecast: { ...PACE, chances: CHANCES }, outside: PAST }), 'schedule', { method: true }),
   early: behind(seenOf({ budget: null, lines: [] }, { forecast: TOO_EARLY, outside: null, budget: null })),
+  /** No work leads to go-live yet, so nothing says which dates land late. */
+  untied: behind(seenOf({ contractDates: RECORDS.contractDates.map((d) => (d.key ? { ...d, expected: null } : { ...d, expected: d.due })) }, { forecast: UNLINKED })),
   'empty-schedule': behind(empty()),
   delivered: behind(seenOf({ contractDates: RECORDS.contractDates.filter((one) => one.key).map((one) => ({ ...one, delivered: { on: '2027-03-05', daysAfter: 0 } })) }, { forecast: { ...PACE, delivered: { on: '2027-03-05', daysAfter: 0 } } })),
   finished: behind(seenOf({ ...FINE, contractDates: RECORDS.contractDates.map((one) => ({ ...one, met: true, done: true })) }, { running: false, forecast: finished, load: null })),

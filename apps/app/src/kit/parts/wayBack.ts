@@ -19,34 +19,42 @@ interface Entry {
 const open: (() => void)[] = [];
 /** The entry the browser is on, as it was last seen, and the page's address there. */
 let at: { id: string | undefined; over: number; address: string } | null = null;
+/** How many things stood over each page on the entry it was last seen on. */
+const seen = new Map<string | undefined, number>();
 
 const entry = (): Entry => (window.history.state as Entry | null) ?? {};
 const address = () => window.location.pathname + window.location.search + window.location.hash;
 
-/** Where the browser is. The router writes its own over what the browser remembers of an entry whenever the page's address changes. */
-function look(): void {
-  const { id, over = 0 } = entry();
-  at = { id, over: at && id === at.id ? at.over : over, address: address() };
+/**
+ * Where the browser is. The router writes its own over what the browser remembers of an entry whenever the page's address
+ * changes, as when a filter is chosen in a sheet, so an entry that says nothing is the one its page was last seen on.
+ */
+function look(): { id: string | undefined; over: number; address: string } {
+  const { id, over = seen.get(id) ?? 0 } = entry();
+  seen.set(id, over);
+  at = { id, over, address: address() };
+  return at;
 }
 
 /** An entry for what is open and has none yet. */
 function raise(): void {
+  const now = look();
+  if (now.over >= open.length) return;
+  // The page's own entry says how it stands as well, to be told from the one that is laid over it.
+  window.history.replaceState({ ...entry(), over: now.over }, '');
+  window.history.pushState({ ...entry(), over: open.length }, '');
   look();
-  if (!at || at.over >= open.length) return;
-  at.over = open.length;
-  window.history.pushState({ ...entry(), over: at.over }, '');
 }
 
 function wentBack(): void {
   const from = at;
-  const now = entry();
-  at = { id: now.id, over: now.over ?? 0, address: address() };
-  // Another page, or the way forward.
-  if (!from || at.id !== from.id || at.over >= from.over) return;
-  if (at.address !== from.address) {
+  const now = look();
+  // Another page, the way forward, or back from another page to where this one was left.
+  if (!from || now.id !== from.id || now.over >= from.over) return;
+  if (now.address !== from.address) {
     // What was chosen in the sheet, such as a filter, is in the page's address, and stays chosen. The router reads it after this.
-    at.address = from.address;
-    window.history.replaceState(now, '', from.address);
+    now.address = from.address;
+    window.history.replaceState(entry(), '', from.address);
   }
   const last = open.at(-1);
   if (!last) {

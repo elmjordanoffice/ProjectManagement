@@ -1086,6 +1086,39 @@ describe('live links', () => {
       ).rejects.toThrow(/report not found/);
   });
 
+  it('a file that another row still holds stays when the sweep meets it, and goes once none does', async () => {
+    const key = (c: string) => `${DEMO.org}/${c.repeat(64)}`;
+    await kept.as(U.layla.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      await draftReport(q, { id: ID, kind: 'monthly', audience: 'sponsor', title: 'Monthly', blocks: ['heading'], by: U.layla.id });
+      await approve(q);
+      const keep = async (c: string, format: string) =>
+        (await q("select app.keep_report_file($1, (select id from outgoing_approval where outgoing_id = $1 order by approved_at desc, id desc limit 1), $2, 'en', null, $3, $4) as key", [ID, format, key(c), c.repeat(64)]))[0]!.key;
+      const waiting = async () => (await q('select file_key from conversation_file_removed where file_key = any($1) order by file_key', [[key('1'), key('2'), key('3')]])).map((r) => r.file_key);
+      /** What the worker is told to take out of storage, some time later. */
+      const swept = async () => {
+        await actAs(q, '');
+        const keys = (await q("select file_key from app.sweep_conversation(now() + interval '1 minute') order by file_key")).map((r) => r.file_key);
+        await actAs(q, U.layla.id);
+        return keys;
+      };
+      await swept();
+      expect(await keep('1', 'pdf')).toBe(key('1'));
+      expect(await keep('2', 'docx')).toBe(key('2'));
+      // Made as a PDF too, beside the one that is kept: its key goes on the list, and so does one that nothing holds.
+      expect(await keep('2', 'pdf')).toBe(key('1'));
+      expect(await keep('3', 'pdf')).toBe(key('1'));
+      expect(await waiting()).toEqual([key('2'), key('3')]);
+      expect(await swept()).toEqual([key('3')]);
+      expect(await waiting()).toEqual([]);
+      // Another approval lets all of them go.
+      await reopen(q);
+      await say(q, ['heading', 'summary']);
+      await approve(q);
+      expect(await swept()).toEqual([key('1'), key('2')]);
+    });
+  });
+
   it('only the project manager revokes a link', async () => {
     for (const id of [U.hana.id, U.omar.id]) {
       await expect(app.as(id, DEMO.org, (q) => q('select app.revoke_report_link($1)', [WRITTEN.link]))).rejects.toThrow(id === U.hana.id ? /only the project manager/ : /not found/);

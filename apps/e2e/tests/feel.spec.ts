@@ -863,6 +863,8 @@ test.describe('the way back on a phone', () => {
     const shape = main.getByLabel('Loading');
     await row.click();
     await expect(shape).toBeVisible();
+    // The tile stands further down the page, so the bar is small by then: a press on it brings its tabs back first.
+    await page.getByRole('navigation').locator('button[aria-hidden="true"]').click();
     await tab.click();
     await expect(shape).toHaveCount(0);
     come();
