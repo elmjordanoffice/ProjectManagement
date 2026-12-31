@@ -3,6 +3,15 @@
   "version": "0.0.0",
   "private": true,
   "main": "expo-router/entry",
+  "expo": {
+    "autolinking": {
+      "android": {
+        "exclude": [
+          "expo-blur"
+        ]
+      }
+    }
+  },
   "scripts": {
     "start": "EXPO_NO_TELEMETRY=1 expo start",
     "web": "EXPO_NO_TELEMETRY=1 expo start --web",

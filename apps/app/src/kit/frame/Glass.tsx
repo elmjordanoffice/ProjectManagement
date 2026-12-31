@@ -7,7 +7,7 @@ import type { TargetNode } from '../Target';
 import { OffTile } from '../tiles/look';
 import { Pane } from './GlassPane';
 
-export { BehindGlass, GlassRow, OverThePage, Veil } from './GlassPane';
+export { GlassRow, Veil } from './GlassPane';
 
 export interface GlassProps extends Omit<ViewProps, 'ref'> {
   /** What floats: it sets the tint, the blur and the colours of the words. */
@@ -27,9 +27,8 @@ export interface GlassProps extends Omit<ViewProps, 'ref'> {
 
 /**
  * A pane of liquid glass, the ground of whatever floats over a page and the one place that makes it: bars, menus, panels,
- * sheets and search. On an iPhone, an iPad and a Mac it is the system's own; on the web it is ours, and on Android too for the
- * bars over a page. For the rest there, and wherever less transparency or more contrast is asked for, it is a ground that
- * nothing has to be blurred for.
+ * sheets and search. On an iPhone, an iPad and a Mac it is the system's own; on the web it is ours; on Android, and wherever
+ * less transparency or more contrast is asked for, a ground nothing has to be blurred for.
  *
  * Everything inside takes the colours that are read on glass. No pane goes in another: what is lit inside one, the place you
  * are in or a field, is a patch of `here` or `field`. Nothing round a pane may be half clear, clipped or masked, or there is

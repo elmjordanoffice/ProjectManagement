@@ -1,4 +1,5 @@
 import type { Appearance } from './color';
+import { pageLights } from './tiles';
 
 /**
  * Liquid glass, the ground of whatever floats over a page: bars, menus, panels, sheets and search. Pages, tables, documents
@@ -114,6 +115,24 @@ export function glassFilter(kind: GlassKind, appearance: Appearance, through?: s
 /** The light on a pane's upper third, laid over its tint. */
 export function glassSheen(appearance: Appearance): string {
   return `linear-gradient(180deg, rgba(255,255,255,${liquidGlass[appearance].sheen}) 0%, rgba(255,255,255,0) 34%)`;
+}
+
+/** How much of the page's light lies on a solid pane. */
+const PASSING = 0.6;
+
+/**
+ * What light lies on a pane that is solid, as on Android: that on its upper third, and what the page has behind its bars, which glass
+ * would let through. It is drawn once and never read from the page. At the head the page's light is blue and violet, at the foot
+ * the colour of a peach; in dark the page has none. `rtl` turns it over, as the page's.
+ */
+export function glassLight(kind: GlassKind, appearance: Appearance, rtl: boolean): string {
+  if (appearance === 'dark') return glassSheen(appearance);
+  const at = kind === 'tabs' ? 'foot' : 'head';
+  const of = (from: 'start' | 'end') => {
+    const [r, g, b] = pageLights.find((light) => light.at === at && light.from === from)?.colour ?? [255, 255, 255];
+    return `rgba(${r},${g},${b},${PASSING})`;
+  };
+  return `${glassSheen(appearance)}, linear-gradient(${rtl ? 270 : 90}deg, ${of('start')} 0%, ${of('end')} 100%)`;
 }
 
 /**

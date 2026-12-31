@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Appearance } from './color';
 import { contrastRatio, over, parseColor } from './contrast';
-import { glassBend, glassEdges, glassFilter, glassRim, glassSheen, liquidGlass, litAction, stoneGround, type GlassKind } from './glass';
+import { glassBend, glassEdges, glassFilter, glassLight, glassRim, glassSheen, liquidGlass, litAction, stoneGround, type GlassKind } from './glass';
 import { roles, rolesFor, type Role } from './roles';
 import { placeColours, placeEdge } from './tiles';
 
@@ -127,6 +127,33 @@ describe.each<Appearance>(['light', 'dark'])('liquid glass, %s', (appearance) =>
       expect(thick('tabs')).toBeLessThan(thick('top'));
       expect(thick('top')).toBeLessThan(thick('panel'));
       expect(thick('panel')).toBeLessThanOrEqual(0.9);
+    });
+  });
+
+  describe('where the pane is solid, as on Android', () => {
+    /** Its ground under each end of the light that lies on it, and there once more under the light at its head. */
+    const grounds = (kind: GlassKind) => {
+      const [head, , ...ends] = glassLight(kind, appearance, false).match(/rgba\([^)]*\)/g)!;
+      const plain = rolesFor(appearance, false, kind).glassPlain;
+      return [plain, ...ends.map((light) => over(light, plain))].flatMap((ground) => [ground, over(head!, ground)]);
+    };
+
+    it.each(GLASS_KINDS)('%s has words that are read as well as on the glass of the others', (kind) => {
+      const c = rolesFor(appearance, false, kind);
+      for (const ground of grounds(kind)) {
+        expect(contrastRatio(c.ink, ground), ground).toBeGreaterThanOrEqual(7);
+        for (const role of WORDS) expect(contrastRatio(c[role], ground), `${role} on ${ground}`).toBeGreaterThanOrEqual(4.5 * 1.04);
+        for (const role of LINES) expect(contrastRatio(c[role], ground), `${role} on ${ground}`).toBeGreaterThanOrEqual(3 * 1.04);
+      }
+    });
+
+    it('has the light of the page behind it, turned over for Arabic, and none in dark, where the page has none', () => {
+      const [ltr, rtl] = [glassLight('top', appearance, false), glassLight('top', appearance, true)];
+      expect(ltr.startsWith(glassSheen(appearance))).toBe(true);
+      if (appearance === 'dark') return expect(ltr).toBe(glassSheen('dark'));
+      expect(ltr).toContain('linear-gradient(90deg, rgba(207,224,255,0.6) 0%, rgba(229,218,255,0.6) 100%)');
+      expect(rtl).toBe(ltr.replace('90deg', '270deg'));
+      expect(glassLight('tabs', appearance, false)).toContain('linear-gradient(90deg, rgba(255,211,189,0.6) 0%');
     });
   });
 
