@@ -165,7 +165,7 @@ export function renderBrief(brief: DeputyBrief): RenderedBrief {
   });
   if (brief.people.length === 0) lines.push('(none)');
   lines.push('', "Milestones in the project's plan (deadline from the contract, and the date the plan has now):");
-  brief.milestones.forEach((m, i) => lines.push(`M${i + 1} ${oneLine(m.name)}: deadline ${m.deadline ?? 'none'}, planned ${m.planned}`));
+  brief.milestones.forEach((m, i) => lines.push(`M${i + 1} ${oneLine(m.name)}: deadline ${m.contract ?? 'none'}, planned ${m.planned}`));
   if (brief.milestones.length === 0) lines.push('(none: the plan has no milestones yet)');
   return { text: lines.join('\n'), sources, people, factNumbers };
 }

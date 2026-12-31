@@ -2,7 +2,7 @@
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import type { TableSection } from '@almodeer/domain';
-import { interpolate, isolateName, joinList, lateByText, planPageWords, pluralise, slipDue } from '@almodeer/i18n';
+import { interpolate, isolateName, joinList, lateByText, planPageWords, pluralise, slipDue, slipSoBy } from '@almodeer/i18n';
 import { Noted, useLook, Words } from '../../kit';
 import { useSheet } from '../../kit/Paper';
 import { useMargin } from '../../kit/sheet';
@@ -20,6 +20,8 @@ export function useWidest() {
   }, []);
   return { width, measure };
 }
+
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** From this size of text a day stands over its words. */
 const OVER = 1.4;
@@ -58,7 +60,7 @@ export function DatesPart({ deliverables, milestones }: { deliverables: TableSec
               <View style={big ? null : { minWidth: days.width || undefined }}>
                 <View onLayout={days.measure} style={{ alignSelf: 'flex-start' }}>
                   <Words weight="600" figures tone={late === null ? 'ink' : 'lateInk'}>
-                    {slipDue(at, row)}
+                    {slipDue(at, { on: row.on, or: row.or })}
                   </Words>
                 </View>
               </View>
@@ -73,6 +75,11 @@ export function DatesPart({ deliverables, milestones }: { deliverables: TableSec
                     <CitesAfter refs={row.refs} />
                   </Words>
                 )}
+                {row.off && draft ? (
+                  <Words as="note" tone="mute">
+                    {capital(slipSoBy(at, row.off))}
+                  </Words>
+                ) : null}
                 {late === null ? null : (
                   <Words as="note" tone="lateInk">
                     {lateByText(locale, late)}
