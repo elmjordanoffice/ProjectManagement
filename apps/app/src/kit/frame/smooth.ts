@@ -42,8 +42,6 @@ export const moves: Record<Growth, Moves> = {
 
 /** The rows under a fold, and what opens in it, which comes from a little over its place. */
 export const folds = { opens: 0.32, closes: 0.26, from: 6 };
-/** How strong what is in a fold is on the way: it comes once there is room for its first line, and has gone while there still is. */
-export const unfolded = (way: number) => between((way - 0.15) / 0.6);
 
 /** A press: where in the window, and when, in milliseconds. */
 export interface Asked {
