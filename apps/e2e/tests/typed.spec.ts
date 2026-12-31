@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { DEMO, USERS, answerTo, heading, projectButton, signInAs, startRegisters, trpc } from './helpers';
+import { DEMO, USERS, answerTo, projectButton, signInAs, startRegisters, trpc } from './helpers';
 import { makeProject } from './new-projects';
 import { closePanel } from './plan-pages';
 
@@ -220,7 +220,8 @@ test('a link opens in the project it is about, whether the app copied it or the 
   }
   const theirs = await (await browser.newContext()).newPage();
   await signInAs(theirs, USERS.yousef.email, `/run/tasks?in=${second}`);
-  await expect(heading(theirs, /shared/)).toBeVisible();
+  await expect(theirs.getByRole('main').getByRole('heading', { name: 'This isn’t here, or it isn’t shared with you.' })).toBeVisible();
+  await expect(projectButton(theirs, SECOND)).toHaveCount(0);
   await theirs.context().close();
 });
 
