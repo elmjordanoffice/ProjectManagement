@@ -5,6 +5,7 @@ import { Tick } from '../drawings';
 import { Done, Facts, Go, LeadFoot, LeadLine, NotSaved, Second, Sides, Third, Tile, TileActs, useLook, Words, type SecondProps } from '../kit';
 import { asideOf, type AsideMatter, type AsideOpens } from './aside';
 import { useDayPage, useSays } from './day';
+import { leaving } from './leave';
 import { spoken } from './says';
 
 const useOpens = () => {
@@ -64,6 +65,7 @@ function AsideActs({ matter, lead }: { matter: AsideMatter; lead: boolean }) {
     );
   }
   const met = aside.mark && acts.markMet(aside.mark);
+  const leave = leaving(matter, { acts, say });
   const ways = aside.acts.map(({ words, opens: to }): SecondProps => ({ ...opens(to), children: words }));
   // What is done here comes before what only opens.
   const [first, ...more]: SecondProps[] = met ? [{ onPress: () => void visit.act(matter.key, async () => ({ words: say.matter.marked, undo: await met() })), waiting: busy, landing: matter.key, children: say.matter.markMet }, ...ways] : ways;
@@ -85,9 +87,9 @@ function AsideActs({ matter, lead }: { matter: AsideMatter; lead: boolean }) {
             {say.matter.remind}
           </Third>
         ) : null}
-        {matter.parts.length ? (
-          <Third landing={matter.key} onPress={() => (busy ? undefined : void visit.act(matter.key, async () => ({ words: say.notNow.done, undo: await acts.putOff(matter.parts) })))}>
-            {say.notNow.act}
+        {leave ? (
+          <Third landing={matter.key} onPress={() => (busy ? undefined : void visit.act(matter.key, leave.does))}>
+            {leave.words}
           </Third>
         ) : null}
       </Foot>

@@ -104,7 +104,12 @@ function Body({ part, title, value }: { part: PlanPart; title: string; value: Se
       if (part.key === 'people') return <PeoplePart value={value} />;
       const names = sectionWordsIn(locale, kind, part.key).columns ?? {};
       const table = { section: part.key, value, columns: def.columns, names };
-      return kind === 'schedule' && part.key === 'milestones' ? <ColumnsPart {...table} /> : <EntriesPart {...table} />;
+      if (kind !== 'schedule') return <EntriesPart {...table} />;
+      if (part.key === 'milestones') return <ColumnsPart {...table} />;
+      // Releases follow the milestones: where each has the days of its own milestone above, they aren't said again.
+      const above = sections.milestones?.block === 'table' ? sections.milestones.rows : [];
+      const again = value.rows.every(({ cells }) => above.some((m) => m.cells.milestone === cells.milestone && m.cells.contract === cells.due && m.cells.planned === cells.planned));
+      return again ? <ColumnsPart {...table} columns={def.columns.filter((x) => x.key !== 'due' && x.key !== 'planned')} /> : <EntriesPart {...table} />;
     }
   }
 }

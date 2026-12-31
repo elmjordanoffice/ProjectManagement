@@ -754,7 +754,7 @@ test('a schedule whose milestones have moved in the Schedule is brought up to da
     await expect(page.getByText('The milestones show the Schedule’s dates').first()).toBeAttached();
     await expect(notice).toHaveCount(0);
     await expect(page.getByRole('article')).toContainText('10 August');
-    await expect(page.getByRole('button', { name: 'Approve without it' })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Approve without a second opinion' })).toBeEnabled();
   } finally {
     // The Schedule gets its date back, and the schedule is approved showing it, as it was.
     const after = await milestone();
@@ -779,7 +779,7 @@ test('an edit the co-manager saves while the project manager confirms the approv
   if (plan.version.status !== 'draft') await trpc(page.request, 'plans.newVersion', { documentId: plan.documentId }, 'mutation');
   await page.goto('/plan/plans/charter');
   await expect(heading(page, 'Charter')).toBeVisible();
-  await page.getByRole('button', { name: 'Approve without it' }).click();
+  await page.getByRole('button', { name: 'Approve without a second opinion' }).click();
   const dialog = page.getByRole('dialog', { name: /^Approve version \d+$/ });
   await expect(dialog.getByText('It hasn’t had a second opinion.')).toBeVisible();
 
@@ -799,7 +799,7 @@ test('an edit the co-manager saves while the project manager confirms the approv
   // Having seen the change, the project manager approves it.
   await dialog.getByRole('button', { name: 'Go back' }).click();
   await expect(dialog).toBeHidden();
-  await page.getByRole('button', { name: 'Approve without it' }).click();
+  await page.getByRole('button', { name: 'Approve without a second opinion' }).click();
   await dialog.getByRole('button', { name: 'Approve it' }).click();
   await expect(page.getByText('Approved. The team and the sponsor can read it').first()).toBeAttached();
   await expect(page.getByRole('heading', { name: 'Approved', exact: true })).toBeVisible();

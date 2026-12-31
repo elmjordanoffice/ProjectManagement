@@ -3,6 +3,8 @@ import { View } from 'react-native';
 import { healthPageWords, formatNumber, interpolate, type HealthAt } from '@almodeer/i18n';
 import { Stones } from '../drawings';
 import { DatedRow, Heading, Lines, Panel, Rows, Second, Third, Tile, TileActs, useLook, Words, type Press } from '../kit';
+import { Chances } from '../status/Chances';
+import { More } from '../status/More';
 import { finishOf, methodOf, releasesOf, viewsOf, type ChancesMethod, type FinishMethod, type FinishPart, type ReleaseLine } from './compose';
 import type { HealthSeen } from './contract';
 import type { Opens } from './targets';
@@ -28,9 +30,8 @@ export function Finish({ at, seen, press, opens }: { at: HealthAt; seen: HealthS
       ) : null}
       {views.chances ? (
         <Tile name={w.chances.title}>
-          <View testID="health-chances" style={{ marginTop: 6, gap: 14 }}>
-            <Words>{views.chances.line}</Words>
-            <Stones of={views.chances.stones} />
+          <View testID="health-chances" style={{ marginTop: 6 }}>
+            <Chances of={views.chances.of} />
           </View>
           {show ? (
             <TileActs>
@@ -146,26 +147,32 @@ function Releases({ releases, today }: { releases: readonly ReleaseLine[]; today
   );
 }
 
-/** How the dates and their chances are worked out, in full. Plan's own page opens it too. */
+/** The dates and their chances first, with what they rest on; how each is worked out unfolds. Plan's own page opens it too. */
 export function Method({ open, onClose, finish, chances }: { open: boolean; onClose: () => void; finish: FinishMethod | null; chances: ChancesMethod | null }) {
   const { m } = useLook();
   return (
     <Panel open={open} onClose={onClose} title={(finish ?? chances)?.title ?? ''}>
-      <View testID="forecast-method" style={{ gap: 14 }}>
+      <View testID="forecast-method" style={{ gap: 18 }}>
         {finish ? (
           <>
             <Parts of={finish.parts} />
-            <Words>{finish.after}</Words>
             <Words as="note" tone="mute">
               {finish.basis}
             </Words>
+            <More words={finish.pace.title}>
+              <Words tone="mute">{finish.pace.body}</Words>
+              <Words tone="mute">{finish.after}</Words>
+            </More>
           </>
         ) : null}
         {chances ? (
           <View testID="forecast-chances-method" style={{ gap: 14, marginTop: finish ? 14 : 0 }}>
-            {finish ? <Heading size="name">{chances.title}</Heading> : null}
-            <Parts of={chances.parts} />
-            <Words>{chances.after}</Words>
+            {finish ? <Heading size="name">{chances.name}</Heading> : null}
+            <Chances of={chances.of} />
+            <More words={chances.title}>
+              <Parts of={chances.parts} />
+              <Words tone="mute">{chances.after}</Words>
+            </More>
             {chances.stretches.length ? (
               <View>
                 <Words as="note" tone="mute">
@@ -193,12 +200,12 @@ export function Method({ open, onClose, finish, chances }: { open: boolean; onCl
   );
 }
 
-/** Paragraphs that each open with what they are about. */
+/** What each part comes to, and under it what that is. */
 function Parts({ of }: { of: readonly { title: string; body: string }[] }) {
   return of.map(({ title, body }) => (
-    <Words key={title}>
-      <Words weight="600">{title}</Words>
-      {` ${body}`}
-    </Words>
+    <View key={title} style={{ gap: 4 }}>
+      <Words weight="600">{title.replace(/\.$/, '')}</Words>
+      <Words tone="mute">{body}</Words>
+    </View>
   ));
 }

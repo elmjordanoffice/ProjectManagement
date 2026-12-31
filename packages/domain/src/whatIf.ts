@@ -758,6 +758,8 @@ export function workOutScenario(
   const asIsCritical = new Set(asIs.critical);
   const nowCritical = new Set(now.critical);
   const named = (taskId: string) => ({ taskId, name: names.get(taskId) ?? '' });
+  // A task that is done holds nothing any more, whatever its days say.
+  const left = new Set(plan.schedule.tasks.filter((t) => t.percentComplete < 100 && !parents.has(t.id)).map((t) => t.id));
   const startIn = (w: Worked, taskId: string) => w.dates.get(taskId)?.start ?? null;
   const registers = [
     ...plan.dependencies.map((d) => ({ id: d.id, title: d.title, kind: 'dependency' as const, date: d.neededBy, taskId: d.taskId })),
@@ -796,8 +798,8 @@ export function workOutScenario(
     money: { payments, costs, forecastMinor, withCostsMinor, penalties, unread },
     moves: {
       critical: {
-        added: now.critical.filter((t) => !asIsCritical.has(t)).map(named),
-        removed: asIs.critical.filter((t) => !nowCritical.has(t) && !now.removed.has(t)).map(named),
+        added: now.critical.filter((t) => left.has(t) && !asIsCritical.has(t)).map(named),
+        removed: asIs.critical.filter((t) => left.has(t) && !nowCritical.has(t) && !now.removed.has(t)).map(named),
       },
       registers,
       duties,

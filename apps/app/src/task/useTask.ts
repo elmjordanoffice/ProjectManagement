@@ -210,8 +210,8 @@ export function useTask(taskId: string, { see, close, part, hears = true }: { se
     stoneFor: (id) => {
       const its = rows.has(id) ? standingOf(rows.get(id)!, today, w.schedule).stone : 'open';
       const given = commitments?.commitments.find((x) => x.taskId === id);
-      // Another company's work that only waits for ours is never told as late.
-      return its === 'late' && given && commitments && !waiterOf(given, commitments, w).late ? 'open' : its;
+      // Another company's work that only waits for ours is never told as late to that company itself.
+      return its === 'late' && given && commitments && !waiterOf(given, commitments, w, snapshot.myPersonId).late ? 'open' : its;
     },
     acceptance: owed ? { data: acceptance.data ?? null, error: acceptance.error, retry: () => void acceptance.refetch() } : null,
     asked,

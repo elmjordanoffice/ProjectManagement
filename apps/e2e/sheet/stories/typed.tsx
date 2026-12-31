@@ -63,7 +63,7 @@ type Delivery = Extract<Matter, { kind: 'answer' }>['delivery'];
 function deliveredAgain(): Answers {
   const { salma } = parties as unknown as { salma: Answers & { 'matters.list': Out['matters']['list'] } };
   const waits = (over: Partial<Delivery>): Matter => {
-    const delivery = { id: 'd1', taskId: 't-d1', taskName: 'Solution design document', round: 1, deliveredOn: '2027-03-18', reviewDue: '2027-04-01', version: 1, ...over };
+    const delivery = { id: 'd1', taskId: 't-d1', taskName: 'Solution design accepted', round: 1, deliveredOn: '2027-03-18', reviewDue: '2027-04-01', version: 1, things: ['Solution design document'], reviewDays: 10, silenceAccepts: true, ...over };
     return { kind: 'answer', key: 'answer:d1', parts: [`answer:d1:${delivery.round}`], state: 'open', on: delivery.reviewDue, delivery };
   };
   let now = waits({});

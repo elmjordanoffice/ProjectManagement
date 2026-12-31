@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { slipText, type SlipBit } from '@almodeer/i18n';
+import { chancesSaid, slipText, type SlipBit } from '@almodeer/i18n';
 import { areasOf, askOf, checkedOf, countAreas, datesOf, finishOf, healthAt, heldOver, isDated, linesOf, methodOf, releasesOf, standsFirst, viewsOf } from './compose';
 import type { HealthSeen } from './contract';
 import { budgetOf, CHANCES, empty, LOAD, MIXED_EARLY, MIXED_FORECAST, OUTSIDE, PACE, PAST, RECORDS, seenOf, SPRINT_FORECAST, SPRINTS, RELEASES, TOO_EARLY, UNLINKED } from './test/portal';
@@ -122,7 +122,7 @@ describe('the finish', () => {
   it('is a sum a person can redo, beside the date if the rest goes to plan', () => {
     const { pace, plan, said: words } = of(seenOf());
     expect(words).toBeNull();
-    expect(pace!.sum).toEqual({ terms: '142 × 50 ÷ 36.5', comes: '194.5' });
+    expect(pace!.sum).toEqual({ terms: '142 × 50 ÷ 36.5', comes: '194.5 working days' });
     expect(said(pace!.told)).toContain('That is 195 working days from today, to 8 December, 99 days late.');
     expect([plan!.name, said(plan!.told)]).toEqual(['If the rest goes to plan', '26 September, 26 days late']);
   });
@@ -139,7 +139,7 @@ describe('the finish', () => {
     expect(of(mixed).follows).toHaveLength(3);
     expect(plain(of(mixed).follows[2]!)).toBe(steps);
     const { finish } = methodOf(at(mixed), mixed);
-    expect(plain(finish!.parts[1]!.body)).toContain('a pace of 0.70. Each step-by-step task left takes its days divided by the pace. The work in each release lasts until that release is likely done.');
+    expect(plain(finish!.parts[0]!.body)).toBe('Of the 30 days of work planned by today in step-by-step work, 21 got done. Each step-by-step task left goes at that pace. The work in each release lasts until that release is likely done.');
     // One of the two is enough for a date, and what stands for the other is said.
     const half = seenOf({}, { forecast: { ...MIXED_FORECAST, pace: null, agile: { ...MIXED_FORECAST.agile!, tooEarly: ['pace'] } } });
     expect(plain(of(half).follows[2]!)).toBe('Each step-by-step task left takes the days planned for it. The pace of the step-by-step work is measured once enough of it was due by today.');
@@ -189,10 +189,10 @@ describe('the finish', () => {
     ]);
   });
 
-  it('fills a stone for each stretch that ends by the contract’s date', () => {
+  it('counts the stretches that end by the contract’s date, and offers them all', () => {
     const { chances, past, early } = viewsOf(at(seenOf()), seenOf({}, { forecast: { ...PACE, chances: CHANCES }, outside: PAST }));
-    expect(chances!.stones.filter((stone) => stone === 'done')).toHaveLength(2);
-    expect(chances!.stones).toHaveLength(9);
+    expect([chances!.of.m, chances!.of.k]).toEqual([2, 9]);
+    expect(plain(chancesSaid('en', chances!.of)!.said)).toMatch(/^2 of 9 make /);
     expect(chances!.show).toBe('Show the 9 stretches');
     expect(plain(past!.said)).toContain('3 finished after their first baseline');
     expect(early).toEqual([]);

@@ -82,10 +82,12 @@ describe('where the frame says a person is', () => {
 describe('what the frame stands round', () => {
   const org = { name: 'Sarab Systems', projects: 3 };
   const project = { name: 'Qamar patient portal', initials: 'QP' };
-  const at = { loading: false, inOrganisation: false, allShown: false, held: 2, project, goLive: null, org };
+  const at = { loading: false, inOrganisation: false, allShown: false, held: 2, project, goLive: null, coming: false, org };
 
   it('is the project open, with its dates', () => {
-    expect(aroundOf(at)).toEqual({ kind: 'project', ...project, goLive: null });
+    expect(aroundOf(at)).toEqual({ kind: 'project', ...project, goLive: null, coming: false });
+    // While its dates are on their way, the frame is told, and keeps their room.
+    expect(aroundOf({ ...at, coming: true })).toEqual({ kind: 'project', ...project, goLive: null, coming: true });
   });
 
   it('is every project of the person’s while Today is, and says which one the other spaces open', () => {

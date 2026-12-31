@@ -11,6 +11,7 @@ const plan = [
   { id: 'build', level: 1 },
   { id: 'code', level: 2 },
 ];
+const week = { workingWeekdays: [...SAUDI_WEEK], holidays: [], timeZone: 'Asia/Riyadh', version: 1 };
 const HELD = new Set(plan.map((task) => task.id));
 const naming = (after: string | null, milestone = false): Naming => ({ after, milestone, held: HELD, fresh: true, nth: 1 });
 
@@ -36,7 +37,7 @@ describe('the row that a new name is written in', () => {
     expect(bornOn({ today: '2027-03-10', projectStart: '2027-01-03' })).toBe('2027-03-10');
     expect(bornOn({ today: '2027-03-10', projectStart: '2027-04-04' })).toBe('2027-04-04');
     const calendar = createCalendar({ workingWeekdays: SAUDI_WEEK });
-    const friday = { today: '2027-03-12', projectStart: '2027-01-03', myPersonId: null, tasks: [] };
+    const friday = { today: '2027-03-12', projectStart: '2027-01-03', myPersonId: null, calendar: week, tasks: [] };
     const [task] = withNew([], naming(null), friday, calendar);
     const [milestone] = withNew([], naming(null, true), friday, calendar);
     expect(task!.task).toMatchObject({ id: NEW_ROW, name: '', milestone: false, duration: 1, start: '2027-03-14', finish: '2027-03-14' });
@@ -51,7 +52,7 @@ describe('the row that a new name is written in', () => {
       { id: 'build', parentId: null },
     ];
     const rows = [{ task: { id: 'start', level: 1 } }, { task: { id: 'build', level: 1 } }] as ScheduleRow[];
-    const drawn = withNew(rows, naming('sign'), { today: '2027-03-10', projectStart: '2027-01-03', myPersonId: null, tasks }, calendar);
+    const drawn = withNew(rows, naming('sign'), { today: '2027-03-10', projectStart: '2027-01-03', myPersonId: null, calendar: week, tasks }, calendar);
     expect(drawn.map((row) => [row.task.id, row.task.level])).toEqual([['start', 1], [NEW_ROW, 1], ['build', 1]]);
   });
 });

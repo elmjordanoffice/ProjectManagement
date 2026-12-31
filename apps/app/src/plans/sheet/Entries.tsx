@@ -126,7 +126,10 @@ export function EntriesPart({ section, value, columns: all, names }: TableOf) {
   );
 }
 
-/** Milestones: the contract's date and the planned one, side by side so they can be compared down the page. */
+/** What a column of names or of words takes beside the others. A milestone's own takes most, and dates the least. */
+const ROOM: Record<string, number> = { release: 3, milestone: 5, sprints: 4 };
+
+/** Milestones, with the contract's date and the planned one side by side so they can be compared down the page; and releases, once their milestones stand over them. */
 export function ColumnsPart({ section, value, columns, names }: TableOf) {
   const { c, letters, scale } = useLook();
   const { spot } = useOnSheet();
@@ -142,12 +145,12 @@ export function ColumnsPart({ section, value, columns, names }: TableOf) {
       </Noted>
     );
   }
-  const size = (i: number) => ({ flexGrow: i ? 3 : 5, flexShrink: 1, flexBasis: 0, minWidth: 0 });
+  const size = (key: string) => ({ flexGrow: ROOM[key] ?? 3, flexShrink: 1, flexBasis: 0, minWidth: 0 });
   return (
     <Noted role="table" notes={rest}>
       <View role="row" style={{ flexDirection: 'row', columnGap: 20, paddingBottom: 6 }}>
-        {columns.map((x, i) => (
-          <View key={x.key} role="columnheader" style={size(i)}>
+        {columns.map((x) => (
+          <View key={x.key} role="columnheader" style={size(x.key)}>
             <Words as="note" tone="mute">
               {names[x.key] ?? x.key}
             </Words>
@@ -160,8 +163,8 @@ export function ColumnsPart({ section, value, columns, names }: TableOf) {
             const { words, tone, under } = cell(row, x);
             const empty = !(row.cells[x.key] ?? '').trim() && tone === 'mute';
             return (
-              <View key={x.key} role="cell" style={size(i)}>
-                <Words weight={i === 0 || empty ? '400' : '600'} tone={tone} figures={i > 0} balance={false}>
+              <View key={x.key} role="cell" style={size(x.key)}>
+                <Words weight={empty || x.type === 'text' ? '400' : '600'} tone={tone} figures={i > 0} balance={false}>
                   {empty && x.type === 'when' ? '' : words}
                 </Words>
                 {under ? (

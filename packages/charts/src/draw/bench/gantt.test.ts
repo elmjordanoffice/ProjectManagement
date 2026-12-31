@@ -69,6 +69,14 @@ describe('ganttMarks', () => {
     expect(lands.at(-1)).toMatchObject({ line: 'late' });
   });
 
+  it('says of a milestone that it lands late by its own date too, and where the plan already has it late', () => {
+    const lands = (more: Partial<GanttWork>) => ganttMarks(work({ kind: 'milestone', from: day('2027-04-25'), to: day('2027-04-25'), now: [day('2027-05-30'), day('2027-05-30')], ...more }), scale, 18, { ...look, reading: 'today' }).over.at(-1);
+    expect(lands({})).toMatchObject({ line: 'ink' });
+    expect(lands({ own: day('2027-05-30') })).toMatchObject({ line: 'ink' });
+    expect(lands({ own: day('2027-05-29') })).toMatchObject({ line: 'late' });
+    expect(lands({ late: true })).toMatchObject({ line: 'late' });
+  });
+
   it('stands a delivered milestone open in ink on the day it was delivered, never solid and never red, with its date beside it', () => {
     const at = day('2027-04-28');
     for (const reading of ['plan', 'today'] as const) {

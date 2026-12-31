@@ -29,6 +29,8 @@ export const sponsorDayEn = {
   reminded: 'Reminded {date}',
   sent: '{answer}. Sent to {name}',
   reason: 'Your reason, in one line',
+  /** Beside an approval, which needs no reason. */
+  reasonToo: 'Add a note (optional)',
   guidance: 'Your guidance, in one line',
   notYet: { reason: 'Write your reason first', guidance: 'Write your guidance first' },
   send: 'Send to {name}',

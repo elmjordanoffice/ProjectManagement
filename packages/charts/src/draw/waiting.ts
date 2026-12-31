@@ -1,7 +1,7 @@
 import { marks } from '@almodeer/tokens';
 import { round } from '../geometry';
 import { monthStarts } from '../time';
-import { diamond, spanBar } from './marks';
+import { contractDay, diamond, spanBar } from './marks';
 import { across, box, dayScale, down, evenly, type Shape } from './shapes';
 
 /**
@@ -80,7 +80,7 @@ export function layWaiting({ width, head, row }: { width: number; /** The room o
     const reach = [a, b];
     const tick = (day: number, tall: number) => {
       const x = X.at(day) + X.per / 2;
-      over.push({ d: down(x, y - tall, y + tall), line: 'ink', width: 1.75, round: true });
+      over.push(contractDay(x, y, tall));
       reach.push(x - 1, x + 1);
     };
     if (r.milestone) {

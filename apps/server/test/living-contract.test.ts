@@ -355,7 +355,7 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
     await expect(l.api('hana').acceptance.share.mutate(delivery)).rejects.toSatisfy((e) => message(e) === 'notAllowed');
     delivery.version = (await l.api('layla').acceptance.share.mutate(delivery)).version;
     const waiting = await l.api('salma').acceptance.waiting.query({ projectId: P });
-    expect(waiting).toEqual([{ id: delivery.id, taskId: M2, taskName: 'Solution design accepted', round: 1, deliveredOn: '2027-03-10', reviewDue: '2027-03-24', version: delivery.version }]);
+    expect(waiting).toEqual([{ id: delivery.id, taskId: M2, taskName: 'Solution design accepted', round: 1, deliveredOn: '2027-03-10', reviewDue: '2027-03-24', version: delivery.version, things: [], reviewDays: 10, silenceAccepts: true }]);
     for (const who of ['layla', 'hana', 'yousef', 'omar', 'rami', 'faris'] as const) expect(await l.api(who).acceptance.waiting.query({ projectId: P }), who).toEqual([]);
   });
 

@@ -1,4 +1,4 @@
-import { diamond, spanBar } from '@almodeer/charts/draw/marks';
+import { contractDay, diamond, spanBar } from '@almodeer/charts/draw/marks';
 import { across, dashes, dayScale, down, type Shape } from '@almodeer/charts/draw/shapes';
 import { dayNumber } from '@almodeer/charts/time';
 import { EXAMPLE, exampleSaid, signInWords } from '@almodeer/i18n';
@@ -45,11 +45,11 @@ export function Example() {
           over: (
             <Shapes
               of={[
-                { d: across(today, promised - r - 3, y), line: 'planned', width: 2.5 },
-                ...dashes(promised + r + 4, landing - r - 4, y, [9, 7], { line: 'late', width: 4 }),
+                { d: across(today, promised, y), line: 'planned', width: 2.5 },
+                ...dashes(promised + 8, landing - r - 4, y, [9, 7], { line: 'late', width: 4 }),
                 spanBar(1, today, y, { height: 12 }),
                 { d: down(today, y - 44, y + 44), line: 'today', width: 3, round: true },
-                ...heavier(diamond('promised', promised, y, { r }), 2.5),
+                ...heavier([contractDay(promised, y, r * 1.6)], 3),
                 ...heavier(diamond('forecast', landing, y, { r, tone: 'late' }), 2.75),
               ]}
             />

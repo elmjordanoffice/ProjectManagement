@@ -22,6 +22,7 @@ export const sponsorDayAr: typeof sponsorDayEn = {
   reminded: 'تذكير في {date}',
   sent: '{answer}، وأُرسل إلى {name}',
   reason: 'سبب القرار، في سطر واحد',
+  reasonToo: 'إضافة ملاحظة (اختيارية)',
   guidance: 'التوجيه، في سطر واحد',
   notYet: { reason: 'السبب مطلوب أولًا', guidance: 'التوجيه مطلوب أولًا' },
   send: 'إرساله إلى {name}',

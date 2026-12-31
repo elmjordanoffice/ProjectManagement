@@ -8,22 +8,29 @@ import { after, alsoHolding, waiterOf, type Waiter } from './view';
 
 /** Everything that waits on the task, the nearest first. */
 function useWaiters(): { next: Waiter[]; later: Waiter[]; others: number } {
-  const { data, task, w } = useTaskPage();
+  const { data, task, w, snapshot } = useTaskPage();
   if (!data) return { next: [], later: [], others: 0 };
   const byId = new Map(data.commitments.map((c) => [c.taskId, c]));
   const found = after(task.id, data.commitments).map(({ id, step }) => ({ c: byId.get(id)!, step }));
   const next = found.filter((x) => x.step === 1);
   return {
-    next: next.map((x) => waiterOf(x.c, data, w)),
-    later: found.filter((x) => x.step > 1).map((x) => waiterOf(x.c, data, w)),
+    next: next.map((x) => waiterOf(x.c, data, w, snapshot.myPersonId)),
+    later: found.filter((x) => x.step > 1).map((x) => waiterOf(x.c, data, w, snapshot.myPersonId)),
     others: alsoHolding(task.id, next.map((x) => x.c)),
   };
 }
 
 const End = ({ of }: { of: Waiter }) => (
-  <Words as="note" tone={of.late ? 'lateInk' : 'mute'} align="end">
-    {of.end}
-  </Words>
+  <View>
+    <Words as="note" tone={of.late ? 'lateInk' : 'mute'} align="end">
+      {of.end}
+    </Words>
+    {of.waits ? (
+      <Words as="note" tone="mute" align="end">
+        {of.waits}
+      </Words>
+    ) : null}
+  </View>
 );
 
 /** The first pieces that wait on it, and the way to them all. */

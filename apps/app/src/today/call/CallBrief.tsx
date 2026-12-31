@@ -14,7 +14,8 @@ import { Asked } from '../manager/Questions';
 import { LetterPanel } from '../Panels';
 import { TodaySources } from '../TodaySources';
 import { Alone } from './Alone';
-import { Owed, useOwed, type OwedThing } from './Owed';
+import { Beside, Owed, roomForTwo, useOwed, type OwedThing } from './Owed';
+import { owedOnPaper } from './owedLines';
 import { callHtml, callText, type CallPaper } from './paper';
 import { Tools } from './Tools';
 import { useCall } from './useCall';
@@ -163,22 +164,14 @@ function Talk({ call, owed, before, asked }: { call: Call; owed: ReturnType<type
   const phone = layout === 'phone';
   const w = callDayWords(locale, today);
   const party = call.for?.partyName ?? '';
-  // One column of days down both lists: as wide as its widest needs, two of them or one in another year.
-  const two = [...owed.we, ...owed.they].some(({ on, or }) => or !== null || on.slice(0, 4) !== today.slice(0, 4));
+  const two = roomForTwo(today, owed.we, owed.they);
   const we = owed.we.length ? <Owed title={w.weOweOf(party)} of={owed.we} two={two} /> : null;
   const they = owed.they.length ? <Owed title={w.theyOweOf(party)} of={owed.they} two={two} /> : null;
   const both = we || they;
   if (!asked) {
     return both ? (
       <View style={{ marginTop: phone ? 28 : 40 }}>
-        <Cols>
-          {we ? <Col of={they ? 6 : 8} narrow={12}>{we}</Col> : null}
-          {they ? (
-            <Col of={we ? 6 : 8} narrow={12}>
-              <View style={{ paddingStart: wide && we ? 40 : 0 }}>{they}</View>
-            </Col>
-          ) : null}
-        </Cols>
+        <Beside one={we} other={they} />
       </View>
     ) : null;
   }
@@ -275,7 +268,7 @@ function usePaper(call: Call, owed: ReturnType<typeof useOwed>, before: readonly
   const { say, today, visit } = useDayPage();
   const w = callDayWords(locale, today);
   const party = call.for?.partyName ?? '';
-  const row = ({ o, on, or, words, source }: OwedThing) => ({ day: w.dayOf(on, or), name: o.name, note: source ? `${words} (${source})` : words });
+  const row = (thing: OwedThing) => owedOnPaper(locale, today, thing);
   return {
     title: say.questions.call,
     day: say.day(today),
