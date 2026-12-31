@@ -2866,8 +2866,9 @@ const checks: Check[] = [
       if (starts !== pick(lang, `It could happen here too: ${lesson}`, `قد يتكرر هنا: ${lesson}`)) return `it starts as "${starts}"`;
       if (!(await panel.getByRole('textbox').nth(1).inputValue()).startsWith('Send the hosting form')) return 'the lesson’s advice isn’t what is done about it';
       const add = panel.getByRole('button', { name: pick(lang, 'Add the risk', 'إضافة الخطر'), exact: true });
+      // The button says that it waits, and a press on it makes nothing.
       await title.fill(lesson.toUpperCase().slice(0, -1));
-      await add.click();
+      await add.press('Enter');
       const made = () => page.evaluate(() => document.documentElement.dataset.made ?? '');
       if (await made()) return `it was made a risk called "${await made()}"`;
       await title.fill('Hosting approval may take weeks longer than clause 4.1 gives');
