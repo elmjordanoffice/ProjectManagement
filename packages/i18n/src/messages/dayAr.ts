@@ -218,6 +218,7 @@ export const dayAr = {
     lateOf: plural({ one: 'فات موعده', two: 'فات موعدهما', other: 'فات موعدها' }),
     riskOf: plural({ one: 'معرّض للخطر', two: 'معرّضان للخطر', other: 'معرّضة للخطر' }),
     doneOf: plural({ one: 'منجز', two: 'منجزان', few: 'منجزة', many: 'منجزًا', other: 'منجز' }),
+    allDone: plural({ one: 'التزام منجز', two: 'التزامان منجزان', few: 'التزامات، كلها منجزة', many: 'التزامًا، كلها منجزة', other: 'التزام، كلها منجزة' }),
     of: plural({ one: 'من أصل التزام واحد', two: 'من أصل التزامين', few: 'من أصل {count} التزامات', many: 'من أصل {count} التزامًا', other: 'من أصل {count} التزام' }),
     key: '{count} {is}',
     notDue: plural({ one: 'واحد لم يحن موعده', two: 'اثنان لم يحن موعدهما', other: '{count} لم يحن موعدها' }),

@@ -229,6 +229,7 @@ export const dayEn = {
     lateOf: plural({ one: 'late', other: 'late' }),
     riskOf: plural({ one: 'at risk', other: 'at risk' }),
     doneOf: plural({ one: 'done', other: 'done' }),
+    allDone: plural({ one: 'commitment, done', other: 'commitments, all done' }),
     of: plural({ one: 'of 1 commitment', other: 'of {count} commitments' }),
     key: '{count} {is}',
     notDue: plural({ one: '1 not due yet', other: '{count} not due yet' }),
