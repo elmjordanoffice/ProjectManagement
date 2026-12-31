@@ -1,7 +1,8 @@
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { DEMO, DESIGN_ACCEPTED, drawn, expectAccessible, expectPage, heading, mainNav, needing, presetLook, projectButton, signInAs, trpc, USERS, tile, darkTile, leads, projectsTile, openPrivate } from './helpers';
+import { answerTo, DEMO, DESIGN_ACCEPTED, drawn, expectAccessible, expectPage, heading, mainNav, needing, presetLook, projectButton, signInAs, trpc, USERS, tile, darkTile, leads, projectsTile, openPrivate } from './helpers';
 import { ensureBenefits } from './benefits-fixture';
+import { onProject } from './new-projects';
 import { ensureWadiGhaim, wadiGhaimId } from './wadi-ghaim';
 
 /**
@@ -17,6 +18,7 @@ import { ensureWadiGhaim, wadiGhaimId } from './wadi-ghaim';
  * person with two or more projects opens without a refusal. Lina Farouk, Rami Aoun and Reem Khatib, with one project
  * each, see their Today as before, and /today/all opens it; the organisation's leaders with no project role land on
  * the portfolio and are offered no All my projects.
+ * On QPP's own Today a whole morning is dealt with, thing by thing, until nothing needs her.
  *
  * T3: the phone: the count and the first row on the first screen, the switcher's sheet with All my projects, Your
  * projects, and Plan's home naming the project open.
@@ -328,10 +330,11 @@ for (const locale of ['en', 'ar'] as const)
 test('T1: on a project’s own Today one thing is in hand, three more have a tile and the rest a line each, and a press on a line brings it to the front, where it opens its page', async ({ browser }) => {
   const page = await open(browser, 'layla', '/today/all');
   await allReady(page);
-  // Four issues that are past their review date are more than Wadi Ghaim's Today has tiles for.
+  // Five issues that are past their review date are more than Wadi Ghaim's Today has tiles for.
   const projectId = (await wadiGhaimId(page.request))!;
   const issue = (title: string, reviewOn: string) => ({ projectId, kind: 'issue', entry: { title, description: null, ownerPersonId: null, namedPersonIds: [], reviewOn, sharing: 'internal' }, fields: { impact: null, action: null } });
   const LAST = 'The refill form loses its last field on small phones.';
+  await trpc(page.request, 'registers.create', issue('The label printer is out of paper.', '2027-03-01'), 'mutation');
   await trpc(page.request, 'registers.create', issue('The courier’s test account has expired.', '2027-03-02'), 'mutation');
   await trpc(page.request, 'registers.create', issue('Two pharmacies share one login.', '2027-03-03'), 'mutation');
   await trpc(page.request, 'registers.create', issue('The reminder texts arrive at night.', '2027-03-04'), 'mutation');
@@ -342,7 +345,7 @@ test('T1: on a project’s own Today one thing is in hand, three more have a til
   await expect(page).toHaveURL(/\/today$/);
   const { length: needs } = (await trpc<{ matters: unknown[] }>(page.request, 'matters.list', { projectId }, 'query')).matters;
   await expect(heading(page, `${needs} things need you`)).toBeVisible();
-  // Those that are due longer come first, so the last of the four waits as a line.
+  // Those that are due longer come first, so the last of the five waits as a line.
   const rest = needs - 4;
   const lines = tile(page, rest === 1 ? '1 more thing needs you' : `${rest} more things need you`);
   await lines.getByRole('button', { name: LAST, exact: true }).click();
@@ -390,5 +393,96 @@ test('T1: an accepted milestone nobody marked met is asked for on Today, is mark
   expect(await inPlan()).toMatchObject({ recorded: { status: 'not_started', percent: 0 } });
   await asked.getByRole('button', { name: 'Mark it met', exact: true }).click();
   await expect(main.getByText(`Marked met: ${DESIGN_ACCEPTED}`, { exact: true })).toBeVisible();
+  await page.context().close();
+});
+
+test('T1: a whole morning on one project: each thing leaves as it is dealt with and the next one is in hand, what the server refuses stays, a double press answers one thing, and at the end nothing is left', async ({ browser }) => {
+  const page = await open(browser, 'layla', null);
+  await onProject(page, DEMO.project);
+  // Two entries that are past their date make a morning of what the plan leaves for her.
+  const issue = (title: string, reviewOn: string) => ({ projectId: DEMO.project, kind: 'issue', entry: { title, description: null, ownerPersonId: null, namedPersonIds: [], reviewOn, sharing: 'internal' }, fields: { impact: null, action: null } });
+  await trpc(page.request, 'registers.create', issue('The booking page forgets the clinic when the language changes.', '2027-03-02'), 'mutation');
+  await trpc(page.request, 'registers.create', issue('The reminder letters still carry the old phone number.', '2027-03-03'), 'mutation');
+  const inAll = async () => (await trpc<{ matters: unknown[] }>(page.request, 'matters.list', { projectId: DEMO.project }, 'query')).matters.length;
+  const needs = await inAll();
+  // Late work first, and enough behind it for one refused, two put off and one more after them.
+  expect(needs).toBeGreaterThanOrEqual(5);
+  const things = (n: number) => heading(page, n === 0 ? 'Nothing needs you today' : n === 1 ? '1 thing needs you' : `${n} things need you`);
+  const main = page.getByRole('main');
+  /** All that the thing in hand says: two of a kind have one heading. */
+  const inHand = async () => (await darkTile(page).innerText()).split('\n');
+  const notNow = darkTile(page).getByRole('button', { name: 'Not this week', exact: true });
+  /** At a person's pace: a press on the same spot within 400 ms of what left it is held back as the second of a pair. */
+  const leaves = async () => {
+    await page.waitForTimeout(500);
+    await notNow.click();
+  };
+  await page.goto('/today');
+  await expect(things(needs)).toBeVisible();
+
+  // Asking both of them is one thing done: with Yousef asked and Dana left to ask, it is still in hand.
+  await expect(leads(page, /commitments wait on two late tasks$/)).toBeVisible();
+  const ask = main.getByRole('button', { name: 'Ask Yousef for a date', exact: true });
+  const inPerson = main.getByRole('button', { name: 'I’ve asked in person', exact: true });
+  await expect(ask.or(inPerson).first()).toBeVisible();
+  if (await ask.count()) await ask.click();
+  await expect(things(needs)).toBeVisible();
+  await inPerson.click();
+  const asked = /^Asked Dana( and Yousef)? today$/;
+  await expect(main.getByText(asked)).toBeVisible();
+  await expect(things(needs - 1)).toBeVisible();
+  await expect(leads(page, /late tasks$/)).toHaveCount(0);
+
+  // What the server doesn't take stays where it is, with the reason, and is counted.
+  const server = await answerTo(page, 'matters.putOff');
+  server.fail();
+  const second = await inHand();
+  await leaves();
+  await expect(darkTile(page).getByRole('alert')).toBeVisible();
+  expect(await inHand()).toEqual(expect.arrayContaining(second));
+  await expect(things(needs - 1)).toBeVisible();
+  await expect(main.getByText(asked)).toBeVisible();
+  server.serve();
+
+  // The second half of a double press never reaches the next thing.
+  await notNow.dblclick();
+  await expect(things(needs - 2)).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  await expect(things(needs - 2)).toBeVisible();
+  expect(await inAll()).toBe(needs - 2);
+  const third = await inHand();
+  await leaves();
+  await expect(things(needs - 3)).toBeVisible();
+  await expect.poll(inHand).not.toEqual(third);
+
+  // The page's own line says the last of it, and the rest is a press away, each with its own way back.
+  await expect(main.getByText(/^Not this week: /)).toBeVisible();
+  await main.getByRole('button', { name: 'and 2 more', exact: true }).click();
+  const panel = page.getByRole('dialog', { name: 'What you did today' });
+  await expect(panel.getByRole('listitem')).toHaveCount(3);
+  await panel.getByRole('button', { name: /^Undo: Asked Dana( and Yousef)? today$/ }).click();
+  await expect(panel.getByRole('listitem')).toHaveCount(2);
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  // Taken back, it is in hand again before all that has waited.
+  await expect(things(needs - 2)).toBeVisible();
+  await expect(leads(page, /commitments wait on two late tasks$/)).toBeVisible();
+
+  // And on to the end of it.
+  if (await ask.count()) await ask.click();
+  await inPerson.click();
+  await expect(main.getByText(asked)).toBeVisible();
+  for (let left = needs - 3; left > 0; left -= 1) {
+    await expect(things(left)).toBeVisible();
+    await leaves();
+  }
+  await expect(things(0)).toBeVisible();
+  await expect(notNow).toHaveCount(0);
+  await expect(mainNav(page).getByRole('link', { name: /^Today/ })).toHaveAccessibleName('Today');
+  await expectAccessible(page);
+  // Whoever opens it again reads the same, and no word of what was done.
+  await page.reload();
+  await expect(things(0)).toBeVisible();
+  await expect(main.getByText(/^Not this week: /)).toHaveCount(0);
   await page.context().close();
 });

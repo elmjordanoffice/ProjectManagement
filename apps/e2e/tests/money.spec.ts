@@ -576,7 +576,7 @@ test('R7, continued: the rhythms decided from the options code words, a slip fro
   const slipId = page.url().split('/').pop()!;
   await expect(main.getByText(/^Yousef Karim said on 10\sMarch that it will miss its date\.$/)).toBeVisible();
   await expect(main.getByText('Its deadline is 30 April 2027 (Annex B, M3).')).toBeVisible();
-  await expect(main.getByText(/^It (holds|doesn’t hold) go-live\.$/)).toBeVisible();
+  await expect(main.getByText(/^It (holds|doesn’t hold) go-\u2060?live\.$/)).toBeVisible();
   for (const way of [/^Move the date/, /^Change the plan/, /^Accept the slip/]) await expect(option(page, way)).toBeVisible();
   await expect(main.getByRole('button', { name: 'Ask Deputy for options' })).toHaveCount(0);
   await expect(main.getByRole('button', { name: 'Another option' })).toHaveCount(0);

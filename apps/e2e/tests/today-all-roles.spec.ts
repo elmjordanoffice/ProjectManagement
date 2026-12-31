@@ -15,7 +15,7 @@ import { ensureWadiGhaim } from './wadi-ghaim';
  */
 test.describe.configure({ mode: 'serial' });
 
-async function open(browser: Browser, who: keyof typeof USERS, path: string): Promise<Page> {
+async function open(browser: Browser, who: keyof typeof USERS, path: string | null): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
   await presetLook(page, 'en', 'light');
@@ -80,7 +80,7 @@ async function taskId(layla: Page, name: string): Promise<string> {
   return tasks.find((t) => t.name === name)!.id;
 }
 
-test('T2: “Not this week” lets Yousef’s late work go from what needs him until Layla asks about it, and Omar’s question until Layla reminds him', async ({ browser }) => {
+test('T2: “Not this week” lets Yousef’s late work go from what needs him until Layla asks about it', async ({ browser }) => {
   const layla = await open(browser, 'layla', '/today/all');
   await allReady(layla);
   const sdd = 'Write the solution design document';
@@ -124,7 +124,11 @@ test('T2: “Not this week” lets Yousef’s late work go from what needs him u
   await expect(own.getByText('Layla asked today', { exact: true })).toBeVisible();
   await expect(mainNav(yousef).getByRole('link', { name: 'Today, 1 thing needs you', exact: true })).toBeVisible();
   await yousef.context().close();
+  await layla.context().close();
+});
 
+test('T2: “Not this week” lets Omar’s question go from what needs him until Layla reminds him', async ({ browser }) => {
+  const layla = await open(browser, 'layla', null);
   const omar = await open(browser, 'omar', `/sponsor?project=${DEMO.project}`);
   const his = omar.getByRole('main');
   await expect(heading(omar, '2 things need you')).toBeVisible();
@@ -271,7 +275,7 @@ for (const locale of ['en', 'ar'] as const)
     const why = tile(page, en ? 'Why it’s at risk' : 'سبب الحالة: معرّض للخطر');
     await expect(why).toContainText(en ? 'The project’s own people read the reasons' : 'يطّلع فريق المشروع على أسباب هذه الحالة');
     await expect(why.getByRole('button', { name: en ? 'Message Layla Haddad' : /^رسالة إلى .*Layla Haddad/ })).toBeVisible();
-    await expect(tile(page, en ? 'Go-live' : 'التشغيل')).toContainText(en ? /174\s*days left.*31\sAug, contract/s : /174.*31\sأغسطس، العقد/s);
+    await expect(tile(page, en ? 'Go-live' : 'التشغيل')).toContainText(en ? /174\s*days left.*31\sAug,\scontract/s : /174.*31\sأغسطس،\sالعقد/s);
     const kept = en ? /Solution design|late\b|likely|pace|if the rest goes to plan|December|September|Last changed/i : /Solution design|متأخر|المتوقَّع|الوتيرة|وفق الخطة|ديسمبر|سبتمبر|آخر تغيير/;
     await expect(page.getByRole('main')).not.toContainText(kept);
     await expectAccessible(page);
