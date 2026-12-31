@@ -138,7 +138,7 @@ export const dayEn = {
   met: { request: 'Prepare the payment request', acceptance: 'Read the acceptance' },
   contract: { add: 'Add the contract', note: 'Planning starts from the dates and promises in it, once you confirm them.' },
   plan: { open: 'Open the Schedule', note: 'Once the work has its dates, this page says each day what needs you.' },
-  clear: { schedule: '{name} in the Schedule', contract: 'Its date in the contract', named: '{name}, in the contract' },
+  clear: { contract: 'Its date in the contract' },
   parts: { start: 'Can start now', underWay: 'Under way', after: 'After that', coming: 'Coming up', spare: 'When you have time' },
   plannedFrom: 'planned from {date}',
   /** Undated work after its own number: the number stands in a column before these words. */
@@ -247,7 +247,6 @@ export const dayEn = {
     ofBudget: 'Budget {amount}',
     costSaid: '{spent} is spent of a budget of {budget}.',
     costSaidOver: '{spent} is spent of a budget of {budget}, and the forecast goes {over} over it.',
-    nextDate: 'Next date in the contract',
     daysLeft: plural({ one: 'day left', other: 'days left' }),
     isToday: 'It is today',
     or: 'or {date}',

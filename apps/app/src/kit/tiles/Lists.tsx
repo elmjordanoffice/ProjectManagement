@@ -58,11 +58,14 @@ export function CountList({ rows, none }: CountListProps) {
 }
 
 /** What was chosen, or accepted, in green with a tick. */
+/** Its ground on the dark tile: its own green, as faint as this. */
+const CHOSEN = '29';
+
 export function ChosenChip({ children }: ChosenChipProps) {
   const { appearance, scale } = useLook();
-  const { agreedInk, line } = useTiled();
+  const { agreedInk, line, tone } = useTiled();
   return (
-    <View style={[{ alignSelf: 'flex-start', maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 9, marginTop: 8, paddingVertical: 9, paddingHorizontal: 16, borderRadius: 20, ...corner, backgroundColor: toneGround(appearance, 'agreed', 'card') }, line ? edge(line) : null]}>
+    <View style={[{ alignSelf: 'flex-start', maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 9, marginTop: 8, paddingVertical: 9, paddingHorizontal: 16, borderRadius: 20, ...corner, backgroundColor: tone === 'lead' ? `${agreedInk}${CHOSEN}` : toneGround(appearance, 'agreed', 'card') }, line ? edge(line) : null]}>
       <Icon icon={CheckIcon} weight="bold" size={15 * Math.min(scale, 1.6)} color={agreedInk} />
       <Words as="note" weight="600" record style={{ flexShrink: 1, color: agreedInk }}>
         {children}

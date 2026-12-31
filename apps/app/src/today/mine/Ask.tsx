@@ -9,6 +9,7 @@ import { useForm } from '../../drafts/useDraft';
 import { Act, Acts, Answers, DayChoice, Done, Field, Go, Heading, NotSaved, Panel, Row, Rows, Third, Tile, Unfolds, useBringUp, useLook, useTell, Words } from '../../kit';
 import { weeksTo } from '../../kit/parts/days';
 import { useDayPage } from '../day';
+import { leaving } from '../leave';
 import { begunStill, inFirstRow, isBegun, lastWord, LEVELS, NOT_BEGUN, ownMatter, sharesFrom, startsAfter, type OwnPiece, type Work } from './mine';
 
 const DONE = 'done';
@@ -124,6 +125,7 @@ export function AskTile({ of, by, size, named = false }: { of: readonly OwnPiece
 
 /** The same on a phone's dark tile: one press opens the question over the page, and what was answered takes the button's place. */
 export function AskAct({ of, by, children, more }: { of: readonly OwnPiece[]; by: Asker; /** The tile's second action. */ children?: ReactNode; /** Beside the way to put the question off. */ more?: ReactNode }) {
+  const { layout } = useLook();
   const { say: words, visit } = useDayPage();
   const say = useMineWords();
   const { current, told, pick, again, sent } = useAsked(of, by);
@@ -145,7 +147,7 @@ export function AskAct({ of, by, children, more }: { of: readonly OwnPiece[]; by
       {current ? (
         <Go
           arrow
-          wide
+          wide={layout === 'phone'}
           onPress={() => {
             pick(current.taskId);
             setOpen(true);
@@ -231,8 +233,8 @@ const LEFT = 'left';
 function useLeave(c: OwnPiece | null): (() => void) | null {
   const { acts, say, visit } = useDayPage();
   const matter = c && ownMatter(visit.shown, c.taskId);
-  if (!c || !matter || !visit.isOpen(matter.key)) return null;
-  return () => void visit.act(`own:${c.taskId}`, async () => ({ words: say.notNow.done, undo: await acts.putOff(matter.parts) }), LEFT);
+  const leave = matter && visit.isOpen(matter.key) ? leaving(matter, { acts, say }) : null;
+  return c && leave && (() => void visit.act(`own:${c.taskId}`, leave.does, LEFT));
 }
 
 /**
@@ -250,8 +252,8 @@ export function Question({ c, by, headed = true, leaves = !headed, onSent }: { c
   const { busy, error, chosen } = visit.of(key);
   const word = lastWord(by, c);
   const matter = ownMatter(visit.shown, c.taskId);
-  const leaving = useLeave(c);
-  const leave = leaves ? leaving : null;
+  const left = useLeave(c);
+  const leave = leaves ? left : null;
   const why = useId();
 
   const form = useForm('ownAnswer', c.taskId, NOT_BEGUN, { holds: isBegun, brings: (was) => begunStill(was, today) });
