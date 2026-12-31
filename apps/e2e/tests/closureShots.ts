@@ -635,10 +635,10 @@ export function closureShots(): ClosureShot[] {
       signedIn: true,
       as: 'salma',
       path: async (request) => `/report/stages/closure/${(await archivedQlr(request)).pack}`,
-      // Its sheet says that the project may be archived and that a link still opens, and gives nothing of the pack.
+      // Its sheet says that the project may be archived and that a link still opens, and leads back to Today: it gives nothing of the pack.
       ready: async (p, ar) => {
         await expect(main(p).getByRole('heading', { level: 2, name: like(words(ar).notHere) })).toBeVisible();
-        await expect(p.getByRole('article')).toHaveText(like(words(ar).notHere));
+        await expect(p.getByRole('article')).toHaveText(like(words(ar).notHere + wordsOf(ar).m.nav.overview));
       },
     },
     { name: 'pack-link-archived', signedIn: false, path: async (request) => (await archivedQlr(request)).link, ready: link },
