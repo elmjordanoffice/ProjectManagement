@@ -79,6 +79,13 @@ test('H17: Hana asks across all her projects and reads each sentence over the qu
   await expect(page.getByText('2 sources you can read. Deputy can be wrong.')).toBeVisible();
   await expectDemo(answer);
   await expectAccessible(page);
+  // What an answer holds opens over search, and Escape closes that alone.
+  const more = answer.getByRole('button', { name: 'More for this question', exact: true });
+  await more.click();
+  await page.getByRole('menuitem', { name: 'Delete from my history', exact: true }).click({ trial: true });
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menuitem')).toHaveCount(0);
+  await expect(more).toBeFocused();
   // The clause opens the agreement at clause 4.1, the quoted words marked.
   await answer.getByRole('link', { name: /^Quoted from Clause 4\.1/ }).click();
   await expect(page).toHaveURL(/\/plan\/documents\/.+passage=.+quote=approve/);

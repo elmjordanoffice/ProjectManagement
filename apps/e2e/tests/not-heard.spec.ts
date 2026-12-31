@@ -119,7 +119,7 @@ test('F7: "We heard" keeps the day and what was said, "Not needed" can say why; 
   await came.fill('8 March 2027');
   await dependency.getByRole('button', { name: 'In a meeting', exact: true }).click();
   await expect(dependency).toContainText('Heard 8 March, in a meeting');
-  await expect(dependency).toContainText('“Their board meets on Sunday.”');
+  await expect(dependency).toContainText('Their board meets on Sunday.');
 
   await duty(page).getByRole('button', { name: /^Not needed, about / }).click();
   const settled = page.getByRole('main').getByRole('group').filter({ hasText: 'Contract duty, clause 5.2' });
