@@ -492,6 +492,8 @@ export interface DatedRowProps extends Omit<RowProps, 'mark' | 'face' | 'plain'>
   two?: boolean;
   /** Whose it is, first in its note. */
   who?: readonly Person[];
+  /** Whose it is, by their face: at the row's middle, beside the caret, so that a row with one starts level with a row without. */
+  face?: ReactNode;
 }
 
 /** `CountRow`: undated work: a number, what it is, the way in. */
