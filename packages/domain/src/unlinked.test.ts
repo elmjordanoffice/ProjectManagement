@@ -235,6 +235,8 @@ describe('What if while no work leads to go-live', () => {
     const { result } = read(linked, [{ kind: 'defer', taskId: 'training' }]);
     expect(result.key).toMatchObject({ taskId: null, contract: null, asIs: { earliest: '2027-11-30' }, unlinked: { name: 'Service in use' } });
     expect(result.key.dates.earliest < DUE).toBe(true);
+    // Nor is any work said to hold go-live now, or no longer to.
+    expect(result.moves.critical).toEqual({ added: [], removed: [] });
     // It isn't the first to go live of those compared.
     const stays = read(linked, []).result;
     expect(compareFacts([{ id: 'deferred', result }, { id: 'as it is', result: stays }]).first).toEqual({ id: 'as it is', date: '2027-11-30' });

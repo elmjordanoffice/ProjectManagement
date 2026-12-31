@@ -175,10 +175,10 @@ export function conflictsOf(snapshot: Pick<PlanSnapshot, 'issues' | 'links' | 't
   return out;
 }
 
-/** How many rows each filter leaves: the number beside its word. */
-export function countsOf(snapshot: Pick<PlanSnapshot, 'tasks' | 'myPersonId'>, conflicts: ReadonlySet<string>): Record<PlanFilter, number> {
+/** How many rows each filter leaves: the number beside its word. While no work leads to go-live, none holds it, whatever the path to the end of the work is. */
+export function countsOf(snapshot: Pick<PlanSnapshot, 'tasks' | 'myPersonId' | 'keyDate'>, conflicts: ReadonlySet<string>): Record<PlanFilter, number> {
   const all: PlanFilter[] = ['all', 'mine', 'late', 'behind', 'critical', 'dates', 'conflicts'];
-  const open = (filter: PlanFilter, x: PlanTask) => keptBy(filter, x, snapshot.myPersonId, conflicts);
+  const open = (filter: PlanFilter, x: PlanTask) => (filter !== 'critical' || !snapshot.keyDate?.unlinked) && keptBy(filter, x, snapshot.myPersonId, conflicts);
   return Object.fromEntries(all.map((filter) => [filter, snapshot.tasks.filter((x) => open(filter, x)).length])) as Record<PlanFilter, number>;
 }
 
@@ -286,8 +286,9 @@ export function sayingsOf(row: ScheduleRow, reading: GanttReading, today: string
     state = [ink(`${asked}${how === 'startsToday' || how === 'dueToday' ? '' : andDue}`)];
     if (how === 'shouldHaveStarted') brief = [ink(`${w.notStarted}${andDue}`)];
   } else if (due.length) {
-    state = [ink(`${w.day(task.finish)}${andDue}`)];
     brief = [ink(w.fill(w.dueStart, { date: w.dueDays(due) }))];
+    // A go-live that no work leads to is expected on no day, and stands in the plan on the contract's.
+    state = task.milestone && task.expected === null ? brief : [ink(`${w.day(task.finish)}${andDue}`)];
   }
   const share = task.status !== 'done' && task.percentComplete > 0 && reading === 'plan' && (task.late || how === 'behind') ? [quiet(w.share(task.percentComplete))] : null;
   // One that runs in sprints, before it holds anything, says that much wherever it stands.

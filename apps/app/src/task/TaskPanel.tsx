@@ -169,7 +169,7 @@ function Sub() {
   }
   const phase = task.parentId ? (byId.get(task.parentId)?.name ?? null) : null;
   const party = data?.parties.find((p) => p.id === task.owedToPartyId)?.name ?? null;
-  return w.belongs({ milestone: task.milestone, phase, party, holds: task.critical && task.status !== 'done' });
+  return w.belongs({ milestone: task.milestone, phase, party, holds: task.critical && task.status !== 'done' && !data?.keyDate?.unlinked });
 }
 
 /** What the panel shows of a task: how it stands and what to do about it, then the rest, folded. */

@@ -797,9 +797,10 @@ export function workOutScenario(
     commitments: { late, backOnDates, asIsLate, dates: commitmentDates },
     money: { payments, costs, forecastMinor, withCostsMinor, penalties, unread },
     moves: {
+      // Which work holds go-live is told of two plans whose work both leads there.
       critical: {
-        added: now.critical.filter((t) => left.has(t) && !asIsCritical.has(t)).map(named),
-        removed: asIs.critical.filter((t) => left.has(t) && !nowCritical.has(t) && !now.removed.has(t)).map(named),
+        added: now.critical.filter((t) => !alone && left.has(t) && !asIsCritical.has(t)).map(named),
+        removed: asIs.critical.filter((t) => !alone && left.has(t) && !nowCritical.has(t) && !now.removed.has(t)).map(named),
       },
       registers,
       duties,

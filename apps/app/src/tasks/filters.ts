@@ -202,11 +202,11 @@ export function keeps(item: Filterable, f: Filters, today: string, weekStart: nu
  * Reads tasks and commitments in the filter's terms, from the plan. `atRisk` holds the tasks that
  * are commitments late or at risk, so that switch means the same on All tasks as on Commitments. With `bar`, a
  * commitment's place on the work bar is read as the bar reads it (workPlace), from the commitments'
- * today and, for the sponsor, the dated reasons only.
+ * today and, for the sponsor, the dated reasons only. While no work leads to go-live, none holds it.
  */
-export function filterFacts(snapshot: Pick<PlanSnapshot, 'tasks' | 'people'> & Partial<Pick<PlanSnapshot, 'today'>>, atRisk: ReadonlySet<string>, bar?: { today: string; dated: boolean }) {
+export function filterFacts(snapshot: Pick<PlanSnapshot, 'tasks' | 'people'> & Partial<Pick<PlanSnapshot, 'today' | 'keyDate'>>, atRisk: ReadonlySet<string>, bar?: { today: string; dated: boolean }) {
   const byId = new Map(snapshot.tasks.map((x) => [x.id, x]));
-  const { today } = snapshot;
+  const { today, keyDate } = snapshot;
   const partyOf = new Map(snapshot.people.map((p) => [p.id, p.partyId]));
   const phaseOf = (id: string): string | null => {
     let top: string | null = null;
@@ -225,7 +225,7 @@ export function filterFacts(snapshot: Pick<PlanSnapshot, 'tasks' | 'people'> & P
         due: x.due ?? x.finish,
         delivered: !!x.delivered,
         late: x.late,
-        critical: x.critical && x.status !== 'done',
+        critical: x.critical && x.status !== 'done' && !keyDate?.unlinked,
         waiting: x.waiting,
         risk: atRisk.has(x.id),
         work: null,
@@ -243,7 +243,7 @@ export function filterFacts(snapshot: Pick<PlanSnapshot, 'tasks' | 'people'> & P
         due: c.due,
         delivered: !!c.delivered,
         late: c.overdue,
-        critical: !!x?.critical && !c.kept,
+        critical: !!x?.critical && !c.kept && !keyDate?.unlinked,
         waiting: c.waitsToStart,
         risk: isLateOrAtRisk(c),
         work: bar ? workPlace(c, bar.today, bar.dated) : null,
