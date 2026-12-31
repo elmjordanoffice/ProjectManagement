@@ -9,13 +9,21 @@ export function passed(what: string): void {
   if (!said) way.push([what, Math.round(Date.now())]);
 }
 
-/** A question to the server without what it is about: no id, and nothing that was asked. */
-export const plainly = (path: string): string =>
-  path
-    .split('?')[0]!
-    .replace(/^\/(api|trpc)\//, '')
-    .replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, '-')
-    .slice(0, 48);
+/** A word of an address, and the name of a question. What is longer or holds a figure, a capital or a sign of another kind may be a secret: the links that people get end in one of 43 letters. */
+const WORD = /^[a-z][a-z-]{0,23}$/;
+const NAME = /^[a-z][a-zA-Z]{0,23}(\.[a-z][a-zA-Z]{0,23}){1,2}$/;
+const known = (what: RegExp) => (part: string) => (what.test(part) ? part : '-');
+
+/**
+ * What of a question to the server may stand in the phone's log. Only what is known to say nothing of anybody: the names of our own
+ * questions, the ways of signing in, and of any other address its first word. All the rest is a dash, or left out.
+ */
+export function plainly(path: string): string {
+  const [, root, ...rest] = path.split(/[?#]/)[0]!.split('/');
+  if (root === 'trpc') return rest.join('/').split(',').map(known(NAME)).join(',').slice(0, 60);
+  if (root !== 'api') return '-';
+  return (rest[0] === 'auth' ? rest : rest.slice(0, 1)).map(known(WORD)).join('/');
+}
 
 /** Notes a question to the server. Gives what to call once its answer began to come. */
 export function asks(path: string): () => void {
