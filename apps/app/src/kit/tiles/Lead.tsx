@@ -9,6 +9,7 @@ import { Icon } from '../../ui/Icon';
 import { CaretRightIcon, CheckIcon } from '../../ui/icons';
 import { domProps, isWeb } from '../../ui/web';
 import { FaceRow } from '../FaceRow';
+import { heardAs } from '../Heard';
 import { useLook } from '../look';
 import { Act, Acts, Done } from '../parts/Buttons';
 import { Facts } from '../parts/Rows';
@@ -228,14 +229,18 @@ function Behind({ open, ...line }: NonNullable<LeadFootProps['behind']>) {
   if (!open) return <Waiting {...line} />;
   const { words, ...to } = open;
   const said = [line.words].flat().join(locale === 'ar' ? '، ' : ', ').replace(/\.$/, '');
+  const { label, words: heard, hidden } = heardAs(`${said}. ${words}`);
   return (
-    <Target to={to as Press} aria-label={`${said}. ${words}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 44 }}>
+    <Target to={to as Press} aria-label={label} style={{ minHeight: 44, justifyContent: 'center' }}>
       {({ hovered }) => (
         <>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Waiting {...line} lit={hovered} />
+          {heard}
+          <View aria-hidden={hidden} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Waiting {...line} lit={hovered} />
+            </View>
+            <Icon icon={CaretRightIcon} weight="bold" directional size={14} color={hovered ? c.ink : c.mute} />
           </View>
-          <Icon icon={CaretRightIcon} weight="bold" directional size={14} color={hovered ? c.ink : c.mute} />
         </>
       )}
     </Target>
