@@ -56,7 +56,7 @@ export function RisksPage() {
 /** The page's frame while there is no list to stand in it. */
 export function Alone({ name, back, children }: { name: string; back: { words: string; href: string }; children: React.ReactNode }) {
   useInFrame({ name, back });
-  return <Brief name={name} top={children} />;
+  return <Brief name={name} waiting top={children} />;
 }
 
 const ENTRY = [{ kind: 'large' }, { kind: 'drawing', height: 280 }] as const;
