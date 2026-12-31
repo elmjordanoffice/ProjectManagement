@@ -243,6 +243,10 @@ for (const locale of ['en', 'ar'] as const) {
         // Deleting it is asked once more where the button stands.
         await page.getByRole('button', { name: m.callDay.meeting.delete, exact: true }).click();
         await check(page);
+        // The half that may lie on the table.
+        await page.goto(`/today/brief/${briefId}?half=table`);
+        await expect(page.getByRole('button', { name: m.callDay.print, exact: true })).toBeVisible();
+        await check(page);
       });
 
       test('the two lists of Commitments: what waits for a piece, whose lists they are, a date given to whoever waits, and the message that asks for one', async ({ page }) => {

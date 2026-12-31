@@ -9,9 +9,8 @@ import { View } from 'react-native';
 import { contractPaperWords, interpolate, outgoingPageWords, paperNamed, paperState, personName, pluralise, slipDay, type Locale } from '@almodeer/i18n';
 import { useSaidPanel } from '../../conversation/SaidOf';
 import { Brought } from '../../drafts/Brought';
-import { Act, Acts, BackTo, Brief, Field, Go, Loading, NotLoaded, NotSaved, NotShared, Panel, Paper, Second, useInFrame, useLanding, useLook, useTell, Words, type MenuWay } from '../../kit';
-import { PaperMore, PaperSteps, useSpots, type PaperStep } from '../../kit/sheet';
-import { errorCode } from '../../lib/trpc';
+import { Act, Acts, Field, Go, NotSaved, Panel, Paper, Second, useInFrame, useLanding, useLook, useTell, Words, type MenuWay } from '../../kit';
+import { PaperComing, PaperMore, type PaperStep, PaperSteps, useSpots } from '../../kit/sheet';
 import { ApproveGo, SendsNothing } from '../../links/ApproveGo';
 import { InLanguage } from '../../links/InLanguage';
 import { ExportPanel } from '../../registers/ExportPanel';
@@ -32,17 +31,8 @@ export function OutgoingPage({ id }: { id: string }) {
   const back = useBack();
   const { read, language, setLanguage } = usePaperOut(id);
   const page = read.data;
-  useInFrame({ name: page ? paperNamed(locale, page) : m.nav.documents, back, wide: !read.error, quiet: !read.error, alone: !read.error });
-  if (!page || !language) {
-    if (read.isPending) {
-      return (
-        <Paper name={m.nav.documents} back={back}>
-          <Loading blocks={[{ kind: 'title' }, { kind: 'words', count: 5 }]} />
-        </Paper>
-      );
-    }
-    return <Brief name={m.nav.documents} back={<BackTo {...back} />} waiting top={errorCode(read.error) === 'notFound' ? <NotShared back={back} /> : <NotLoaded error={read.error} onRetry={() => void read.refetch()} />} />;
-  }
+  useInFrame({ name: page ? paperNamed(locale, page) : m.nav.documents, back, wide: true, quiet: true, alone: true });
+  if (!page || !language) return <PaperComing name={m.nav.documents} back={back} read={read} />;
   const shown = { language, onLanguage: setLanguage };
   return page.view === 'manager' ? <Managed key={page.id} page={page} {...shown} /> : <ToRead page={page} {...shown} />;
 }

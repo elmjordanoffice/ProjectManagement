@@ -188,7 +188,7 @@ describe('a section with nothing its readers may read', { timeout: 120_000 }, ()
       const { id } = await api('layla').reports.create.mutate({ projectId: DEMO.project, kind: 'client_progress', language: 'both', milestoneTaskId: null });
       const draft = await api('layla').reports.get.query({ projectId: DEMO.project, id, locale: 'en' });
       if (draft.view !== 'manager') throw new Error('Layla manages the portal');
-      expect(draft.notes.blocks.find((n) => n.block === 'risks')!.notes).toEqual(['No risk is marked safe to share outside, so this section is not in the report.']);
+      expect(draft.notes.blocks.find((n) => n.block === 'risks')!.notes).toEqual([{ is: 'left_out', text: 'No risk is marked safe to share outside, so this section is not in the report.' }]);
       await api('layla').reports.approve.mutate({ id, version: draft.version, includeOnPurpose: true });
       const said: string[] = [];
       const { url } = await api('layla').reportDelivery.makeLink.mutate({ id, days: 7 });

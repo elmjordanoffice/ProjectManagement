@@ -112,7 +112,7 @@ test('approved while Deputy writes, a report stays as it read, which is said bef
   expect(now.status).toBe('approved');
   expect(now.words.en ?? null).toBeNull();
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Download', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Download as PDF', exact: true })).toBeVisible();
   await expect(page.getByText(opening)).toHaveCount(0);
   // Opened again, it is a draft without them. Nothing says that Deputy couldn't: it was only too late.
   await trpc(page.request, 'reports.reopen', { id, version: now.version }, 'mutation');

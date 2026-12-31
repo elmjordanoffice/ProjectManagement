@@ -4,7 +4,7 @@
  */
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { deputyDoneWords, formatDate, interpolate, isolate, isolateName, personName, pluralise, reportPaperWords, typedFigure, type Locale, type Messages } from '@almodeer/i18n';
+import { deputyDoneWords, formatDate, inMarks, interpolate, isolate, isolateName, joinList, personName, pluralise, reportPaperWords, typedFigure, type Locale, type Messages } from '@almodeer/i18n';
 import { Act, Acts, Demo, NotSaved, Second, useEnded, useLanding, useLook, useTell, Words, type PartNote } from '../../kit';
 import { NoteCard } from '../../kit/sheet';
 import { useSaid } from '../../plan/said';
@@ -52,9 +52,9 @@ export function useToSettle(page: ManagedReport, laid: LaidReport, paper: Report
 export type ToSettle = ReturnType<typeof useToSettle>;
 
 /** Why it couldn't be taken out, if this is what was to go. The note of another part doesn't say it as well. */
-const stays = (set: ReportSteps['set'], ...changes: Change[]) => changes.map((c) => set.of(putOf(c, false)).error).find(Boolean) ?? null;
+export const stays = (set: ReportSteps['set'], ...changes: Change[]) => changes.map((c) => set.of(putOf(c, false)).error).find(Boolean) ?? null;
 
-interface DraftNotesProps {
+export interface DraftNotesProps {
   page: ManagedReport;
   laid: LaidReport;
   paper: ReportPaper;
@@ -75,7 +75,7 @@ export function useDraftNotes(props: DraftNotesProps): (keys: readonly string[])
   if (page.status !== 'draft' || !page.actions.edit) return () => undefined;
   return (keys) => {
     if (keys[0] === OPENING) return { asks: settling.waits.includes(OPENING), words: <Opening {...props} /> };
-    const lines = keys.flatMap((key) => quietLines(locale, m, page, laid, settling, key));
+    const lines = keys.flatMap((key) => quietLines(locale, props, key));
     const asks = keys.filter((key) => settling.waits.includes(key));
     const held = keys.filter((key) => laid.blocks.find((b) => b.key === key)?.leftOut);
     const gone = keys.some((key) => laid.blocks.find((b) => b.key === key) === undefined) ? page.removed : [];
@@ -108,33 +108,47 @@ export function useDraftNotes(props: DraftNotesProps): (keys: readonly string[])
   };
 }
 
-const Quiet = ({ children }: { children: ReactNode }) => (
+export const Quiet = ({ children }: { children: ReactNode }) => (
   <Words as="note" tone="mute">
     {children}
   </Words>
 );
 
-/** What is only worth knowing of a part: how the plan has moved, and what a person changed by hand. */
-function quietLines(locale: Locale, m: Messages, page: ManagedReport, laid: LaidReport, settling: ToSettle, key: string): string[] {
-  const w = reportPaperWords(locale).note;
+export const SHARED = ['risks', 'issues'] as const;
+
+/** What a client's report carries of our registers was marked safe by a person, for any report: before it is approved it is seen once more. */
+export function goesWith(key: string, page: ManagedReport, laid: LaidReport, paper: ReportPaper): string[] {
+  if (page.audience !== 'client' || !SHARED.some((s) => s === key)) return [];
+  const ids = laid.blocks.find((b) => b.key === key)?.lines.flatMap((l) => (l.recordId && !l.flagged ? [l.recordId] : [])) ?? [];
+  return paper.parts.flatMap((p) => (p.kind === 'rows' && p.blocks.includes(key) ? p.rows : [])).filter((r) => r.id && ids.includes(r.id)).map((r) => inMarks(r.name));
+}
+
+/** What is only worth knowing of a part: what of ours goes with it, how the plan has moved, and what a person changed by hand. */
+function quietLines(locale: Locale, { page, laid, paper, settling }: DraftNotesProps, key: string): string[] {
+  const { note: w, before } = reportPaperWords(locale);
+  const names = goesWith(key, page, laid, paper);
   const said = page.notes.blocks.find((n) => n.block === key)?.notes ?? [];
-  const figures = laid.blocks.find((b) => b.key === key)?.figures ?? [];
   return [
+    ...(names.length ? [`${pluralise(locale, before.goes[key as (typeof SHARED)[number]], names.length)} ${pluralise(locale, before.goes.safe, names.length, { names: joinList(locale, names) })}`] : []),
     ...(settling.isSettled(key) ? [w.included] : []),
     // The column says once, at its head, that nothing in it is in the report.
-    ...said.map((line) => line.replace(m.reports.report.draftNotes.notInReport, '').trim()).filter(Boolean),
-    ...figures.filter((f) => f.edited).map((f) => typedFigure(locale, { value: f.value, by: f.edited!.by, counted: f.computedText })),
+    ...said.flatMap((n) => (n.is === 'outside' ? [] : [n.text])),
+    ...typedLines(locale, laid, key),
   ];
 }
 
+/** The figures of a part that a person changed by hand, each with what the records say. */
+export const typedLines = (locale: Locale, laid: LaidReport, key: string): string[] =>
+  (laid.blocks.find((b) => b.key === key)?.figures ?? []).filter((f) => f.edited).map((f) => typedFigure(locale, { value: f.value, by: f.edited!.by, counted: f.computedText }));
+
 /** "Left out by Layla Haddad: Issues, Decisions." */
-function leftOut(locale: Locale, m: Messages, gone: ManagedReport['removed']): string[] {
+export function leftOut(locale: Locale, m: Messages, gone: ManagedReport['removed']): string[] {
   const by = [...new Set(gone.map((r) => r.by))];
   return by.map((name) => interpolate(reportPaperWords(locale).note.left, { name: personName(locale, name), parts: gone.filter((r) => r.by === name).map((r) => partName(m, r.key)).join(locale === 'ar' ? '، ' : ', ') }));
 }
 
 /** Something that is marked as ours, or not for the whole team. It goes only on a manager's word. */
-function OursAlone({ id, of, page, laid, settling, onOut, steps }: { id: string; of: Aside } & DraftNotesProps) {
+export function OursAlone({ id, of, page, laid, settling, onOut, steps }: { id: string; of: Aside } & DraftNotesProps) {
   const { locale, m } = useLook();
   const w = reportPaperWords(locale).note;
   const land = useLanding();
@@ -170,7 +184,7 @@ function OursAlone({ id, of, page, laid, settling, onOut, steps }: { id: string;
 }
 
 /** Who wrote the words the report opens with, and what to do with them. */
-function Opening({ page, laid, paper, steps: { write }, settling, onWords }: DraftNotesProps) {
+export function Opening({ page, laid, paper, steps: { write }, settling, onWords }: DraftNotesProps) {
   const { locale } = useLook();
   const words = reportPaperWords(locale);
   const w = words.note;

@@ -3,11 +3,11 @@
  * packages/domain/src/callBrief.ts), for the managers. Unlike a meeting brief it is kept nowhere: it is
  * the questions open now and what each side owes now, read again as each answer is recorded. Composed
  * through the routes the pages read, called as the person, as `composeMatters` is. A meeting brief's
- * sheet is read the same way (`composeSheet`), so both say the same of what is owed.
+ * sheet is read the same way (`composeMeeting`), so both say the same of what is owed.
  */
-import { type AskedDelivery, callOwed, callQuestion, callTopics, contractDatesOf, meetingSheet, type CallAnswer, type CallBrief, type CallOwed, type CallTopics, type RegisterEntryView, type BriefObligation } from '@almodeer/domain';
+import { type AskedDelivery, callOwed, callQuestion, callTopics, contractDatesOf, isLateOrAtRisk, meetingSheet, type CallAnswer, type CallBrief, type CallOwed, type CallQuestion, type CallTopics, type RegisterEntryView, type BriefObligation } from '@almodeer/domain';
 import { TRPCError } from '@trpc/server';
-import type { ComposedBrief } from '../commitments/brief';
+import type { BriefTopic, ComposedBrief } from '../commitments/brief';
 import { loadNotHeard } from '../foresight/notHeard';
 import { clauseOf, currentFacts } from '../living/load';
 import { asPerson, callerFor, type DigestContext } from '../today/digest';
@@ -15,6 +15,39 @@ import { withSharedLoads } from '../today/shared';
 import { clientOf, openQuestions } from './questions';
 
 type Caller = Awaited<ReturnType<typeof callerFor>>;
+
+/** The day a piece of work that is late or at risk ends at the earliest, by the plan with its unfinished work moved to start from today. Null for what is done or delivered, for theirs, and for the key date, whose forecast is said with what it rests on. */
+async function earliestOf(call: Caller, projectId: string, { content, data }: ComposedBrief, topic: BriefTopic): Promise<string | null> {
+  const ref = topic && 'ref' in topic ? topic.ref : null;
+  const item = [...content.sections.waiting, ...content.sections.owe].find((i) => i.ref === ref);
+  const c = item?.source === 'commitment' ? data.commitments.find((one) => one.taskId === item.taskId) : undefined;
+  if (!c || c.kept || c.key || !isLateOrAtRisk(c)) return null;
+  const { result } = await call.whatIf.get({ projectId, id: null });
+  return result.tasks.find((t) => t.taskId === c.taskId)?.finish ?? null;
+}
+
+/** One that a side owes, with whose it is where the meeting is the team's own. */
+type OnTheTable = CallOwed & { owners: string[] };
+type AskedByContract = Pick<BriefObligation, 'id' | 'description' | 'dueRule' | 'clause'>;
+
+/** What a meeting's brief is made of beside its lists. Its type is said, since the routes it reads are read through its own router. */
+export interface MeetingParts {
+  sheet: { weOwe: OnTheTable[]; theyOwe: OnTheTable[]; asks: { ours: AskedByContract[]; theirs: AskedByContract[] }; until: string | null };
+  bringBack: BringBack;
+  earliest: string | null;
+}
+
+/** The answers to bring back from a meeting: what the contract leaves open, from the client, and what waits for the sponsor's decision, from them. */
+export interface BringBack {
+  questions: CallQuestion[];
+  decisions: { id: string; question: string; decideBy: string | null }[];
+}
+async function toBringBack(ctx: DigestContext, call: Caller, { row }: ComposedBrief, raid: readonly RegisterEntryView[]): Promise<BringBack> {
+  const projectId = row.project_id;
+  const questions = row.with_kind === 'client' ? (await openQuestions(ctx, call, projectId, raid)).map(callQuestion) : [];
+  const { decisions } = row.with_kind === 'sponsor' ? await call.decisions.list({ projectId }) : { decisions: [] };
+  return { questions, decisions: decisions.filter((d) => d.status === 'open' && d.askedOfSponsor).map((d) => ({ id: d.id, question: d.question, decideBy: d.decideBy })) };
+}
 
 /** The client's people on the project, by person id. */
 const peopleOf = (list: Awaited<ReturnType<Caller['commitments']['list']>>, partyId: string): Set<string> => new Set(list.people.filter((p) => p.partyId === partyId).map((p) => p.id));
@@ -42,17 +75,25 @@ async function askedOf(call: Caller, projectId: string): Promise<ReadonlyMap<str
 }
 const keysOf = (commitments: readonly { key: boolean; taskId: string }[]): ReadonlySet<string> => new Set(commitments.filter((c) => c.key).map((c) => c.taskId));
 
-/** What of a meeting's brief may lie on the table. It names whose each piece is only where the meeting is the team's own. */
-export function composeSheet(ctx: DigestContext, { row, input, data }: ComposedBrief) {
+/**
+ * What of a meeting's brief may lie on the table, and the rest of what is the manager's own: the answers to bring back, and
+ * the day the difficult topic ends at the earliest. The sheet names whose each piece is only where the meeting is the team's own.
+ */
+export function composeMeeting(ctx: DigestContext, composed: ComposedBrief, topic: BriefTopic): Promise<MeetingParts> {
+  const { row, input, data } = composed;
   return withSharedLoads(ctx, async () => {
     const call = await callerFor(ctx);
     const raid = (await call.registers.entries({ projectId: row.project_id, view: 'raid' })).entries;
     const sheet = meetingSheet({ ...input, ...(await owedFrom(call, row.project_id, keysOf(data.commitments), raid)), asked: await askedOf(call, row.project_id) });
     const owners = new Map(row.with_kind === 'team' ? data.commitments.map((c) => [c.taskId, c.owners.map((o) => o.personId)]) : []);
     const nameOf = new Map(data.snapshot.people.map((p) => [p.id, p.name]));
-    const named = (o: CallOwed) => ({ ...o, owners: (owners.get(o.id) ?? []).flatMap((id) => nameOf.get(id) ?? []) });
-    const asked = ({ id, description, dueRule, clause }: BriefObligation) => ({ id, description, dueRule, clause });
-    return { weOwe: sheet.weOwe.map(named), theyOwe: sheet.theyOwe.map(named), asks: { ours: sheet.asks.ours.map(asked), theirs: sheet.asks.theirs.map(asked) }, until: sheet.until };
+    const named = (o: CallOwed): OnTheTable => ({ ...o, owners: (owners.get(o.id) ?? []).flatMap((id) => nameOf.get(id) ?? []) });
+    const asked = ({ id, description, dueRule, clause }: BriefObligation): AskedByContract => ({ id, description, dueRule, clause });
+    return {
+      sheet: { weOwe: sheet.weOwe.map(named), theyOwe: sheet.theyOwe.map(named), asks: { ours: sheet.asks.ours.map(asked), theirs: sheet.asks.theirs.map(asked) }, until: sheet.until },
+      bringBack: await toBringBack(ctx, call, composed, raid),
+      earliest: await earliestOf(call, row.project_id, composed, topic),
+    };
   });
 }
 

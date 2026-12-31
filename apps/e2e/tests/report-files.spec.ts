@@ -3,7 +3,7 @@ import { interpolate, isolate, reportPaperWords } from '@almodeer/i18n';
 import { linkMadeDaysAgo } from './database-clock';
 import { DEMO, USERS, drawn, expectAccessible, expectPage, presetLook, projectButton, setLook, signInAs, trpc } from './helpers';
 import { mine, panelOf, setState } from './plan-pages';
-import { ANNEX_ROW, TEMPLATE, approveHere, approveOnPage, copyLink, fromMore, markSentOnPage, prepareOnPage, readBack, reportsSetUp, settledHere, type Downloaded, type ReportFormat, type ReportLanguage } from './report-delivery';
+import { ANNEX_ROW, TEMPLATE, approveHere, approveOnPage, copyLink, fromMore, markSentOnPage, prepareOnPage, readBack, reportsSetUp, settledHere, worded, type Downloaded, type ReportFormat, type ReportLanguage } from './report-delivery';
 
 /**
  * Delivering reports (docs/reports-and-sponsor.md section 18.3), on reports prepared from the project
@@ -44,7 +44,7 @@ const WORDS = {
     choose: 'Choose the file',
     templates: 'Word and PowerPoint',
     logo: 'The logo of Sarab Systems',
-    download: 'Download',
+    download: 'Slides, or another layout',
     more: 'More',
     links: 'Its links',
     how: /^(Another day, or other people|Say who it goes to)$/,
@@ -59,7 +59,7 @@ const WORDS = {
     choose: 'اختيار الملف',
     templates: 'ملفات Word و PowerPoint',
     logo: `شعار ${isolate('Sarab Systems')}`,
-    download: 'تنزيل',
+    download: 'شرائح أو تصميم آخر',
     more: 'المزيد',
     links: 'روابطه',
     how: /^(يوم آخر أو أشخاص آخرون|تحديد من يصل إليه)$/,
@@ -115,9 +115,19 @@ async function choose(page: Page, button: ReturnType<Page['getByRole']>, file: s
   await (await chooser).setFiles(TEMPLATE(file));
 }
 
-/** Downloads a file from the report's page: the kind of file, the language where it offers more than one, and a layout where one is chosen. */
+/**
+ * Downloads a file from the report's page. A PDF and a Word file in Almodeer's own layout are one press beside the sheet; slides, and any
+ * file in a layout of the organisation's, are chosen in a panel. The language is chosen where there is more than one.
+ */
 async function download(page: Page, report: string, format: ReportFormat, language: ReportLanguage, template: { id: string; label: string } | null = null): Promise<Downloaded> {
-  await page.getByRole('button', { name: 'Download', exact: true }).click();
+  if (format !== 'pptx' && !template) {
+    const spoken = page.getByRole('group', { name: 'The language of the files' });
+    if ((await spoken.count()) > 0) await spoken.getByRole('button', { name: { en: 'English', ar: 'العربية', both: 'Both' }[language], exact: true }).click();
+    const file = page.waitForEvent('download');
+    await page.getByRole('button', { name: format === 'pdf' ? 'Download as PDF' : 'Download as Word', exact: true }).click();
+    return { download: await file, report, format, language, template: null };
+  }
+  await page.getByRole('button', { name: 'Slides, or another layout', exact: true }).click();
   const panel = page.getByRole('dialog', { name: 'Download the report' });
   await panel.getByRole('group', { name: 'What kind of file' }).getByRole('button', { name: FORMATS[format] }).click();
   const languages = panel.getByRole('group', { name: 'Language' });
@@ -473,7 +483,7 @@ test.describe('C5: the live link', () => {
     await expect(ask.getByRole('radio', { name: /^Stops opening/ })).not.toBeChecked();
     await ask.getByRole('button', { name: 'Approve the report', exact: true }).click();
     await expect(ask).toBeHidden();
-    await expect(page.getByText('It can’t change now, unless it is reopened.')).toBeVisible();
+    await expect(page.getByText('All of them say the same, and that can’t change unless the report is reopened.')).toBeVisible();
     await sees(second, after, [before]);
     await sees(second, corrected);
     // It is the same link still, and the first is as shut as it was.
@@ -498,6 +508,87 @@ test.describe('C5: the live link', () => {
     for (const gone of [first, second]) await sees(gone, null);
     await sees(third, last, [before, after]);
   });
+});
+
+test('one press on Reports makes the client’s report, which is set up on its own page; the same press opens the one that waits; and what changed after it was approved is taken over in one press', async ({ page }) => {
+  await presetLook(page, 'en', 'light');
+  await signInAs(page, USERS.layla.email, '/report/reports');
+  const press = page.getByRole('button', { name: 'Report to Qamar Health Cluster', exact: true });
+  const get = (id: string) => trpc<{ status: string; period: { from: string; to: string }; papers: { language: string }[] }>(page.request, 'reports.get', { projectId: DEMO.project, id, locale: 'en' }, 'query');
+  const sheet = page.getByRole('article');
+  await press.click();
+  await expect(page).toHaveURL(/\/report\/reports\/[0-9a-f-]{36}$/);
+  const id = page.url().split('/').at(-1)!;
+  expect(id).not.toBe(ids.client);
+  await expect(sheet.getByRole('heading', { name: TO_QAMAR })).toBeVisible();
+  await worded(page.request, id);
+  await page.reload();
+
+  // The last one was in both languages, so this one is too. Its days are changed here, and its parts are named.
+  await expect(page.getByRole('heading', { name: 'For Qamar Health Cluster', exact: true })).toBeVisible();
+  const spoken = page.getByRole('group', { name: 'Language', exact: true });
+  await expect(spoken.getByRole('button', { name: 'Both', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Change the period', exact: true }).click();
+  const days = page.getByRole('dialog', { name: 'The days it covers' });
+  await days.getByRole('textbox', { name: 'To' }).fill('11 March 2027');
+  await days.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(days.getByText('It covers days up to today.')).toBeVisible();
+  await days.getByRole('textbox', { name: 'To' }).fill('10 March 2027');
+  await days.getByRole('textbox', { name: 'From' }).fill('1 February 2027');
+  await days.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(days).toBeHidden();
+  await expect(sheet.getByText(/^1\sFebruary to 10\sMarch\s2027$/)).toBeVisible();
+  await spoken.getByRole('button', { name: 'English', exact: true }).click();
+  await expect.poll(async () => (await get(id)).papers.map((p) => p.language)).toEqual(['en']);
+  await page.getByRole('button', { name: 'Change its parts', exact: true }).click();
+  const parts = page.getByRole('dialog', { name: 'Its parts' });
+  await expect(parts.getByRole('listitem').first()).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(parts).toBeHidden();
+
+  // Pressed again on Reports, it is the report that waits, with its days as they were set.
+  await page.goto('/report/reports');
+  await expect(page.getByRole('link', { name: 'Read and approve' }).or(press).first()).toBeVisible();
+  const again = await trpc<{ id: string }>(page.request, 'reports.now', { projectId: DEMO.project, kind: 'client_progress', language: 'en' }, 'mutation');
+  expect(again.id).toBe(id);
+  expect((await get(id)).period).toEqual({ from: '2027-02-01', to: '2027-03-10' });
+
+  // Approved, and asked for again on the same day: it is that report, which says so, with the way to reopen it.
+  await approveOnPage(page, id);
+  expect(await trpc(page.request, 'reports.now', { projectId: DEMO.project, kind: 'client_progress', language: 'en' }, 'mutation')).toEqual({ id, approved: true });
+  // Its files are taken with the first press, though what layouts there are isn't known yet.
+  const layouts = (url: URL) => url.pathname.includes('reportDelivery.exportOptions');
+  await page.route(layouts, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+    await route.continue();
+  });
+  await page.goto(`/report/reports/${id}?asked=again`);
+  await expect(page.getByText('It was approved today. Something changed since?', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Reopen it', exact: true })).toBeVisible();
+  const file = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download as PDF', exact: true }).click();
+  expect((await file).suggestedFilename()).toMatch(/\.pdf$/);
+  await page.unroute(layouts);
+
+  // And then Integration is met.
+  const since = page.getByRole('heading', { name: /changed since$/ });
+  await expect(since).toHaveCount(0);
+  const task = (await trpc<{ tasks: { id: string; name: string; version: number }[] }>(page.request, 'plan.get', { projectId: DEMO.project }, 'query')).tasks.find((t) => t.name === 'Integration complete')!;
+  await trpc(page.request, 'tasks.updateProgress', { taskId: task.id, version: task.version, status: 'done' }, 'mutation');
+  await page.reload();
+  await expect(since).toBeVisible();
+  await expect(page.getByRole('listitem').filter({ hasText: /Integration complete.*today the paper would say Done\s10\sMarch/ })).toBeVisible();
+  const row = sheet.getByRole('row').filter({ hasText: 'Integration complete' });
+  await expect(row).not.toContainText('Done');
+  await page.getByRole('button', { name: /^Take (it|them) over$/ }).click();
+  await expect(row).toContainText(/Done\s10\sMarch/);
+  await expect(page.getByRole('button', { name: 'Approve the report', exact: true }).or(page.getByRole('button', { name: /^Settle/ }))).toBeVisible();
+  expect((await get(id)).status).toBe('draft');
+  // Deputy words it again from the new facts, and words that nobody has read aren't approved with the rest.
+  await worded(page.request, id);
+  await page.reload();
+  await approveHere(page);
+  await expect(since).toHaveCount(0);
 });
 
 /** The three panels of giving an approved report, each passing axe in both languages and appearances. */

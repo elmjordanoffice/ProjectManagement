@@ -13,8 +13,8 @@ import { sql, type Tx } from '@almodeer/db';
 import { replacesAt } from '../delivery/corrected';
 import { organisationLogo } from '../delivery/letterhead';
 import { composeReport, defaultBlocks, periodFor, type ComposeRequest, type Composition } from './compose';
-import { computedOnly, contractDates, parseContent, sameFact, type ContentBlockKey, type FigureSource, type FigureSpec, type FigureUnit, type FigureValue, type ReportContent } from './content';
-import { freezeContent } from './frozen';
+import { computedOnly, contractDates, languagesOf, parseContent, sameFact, type ContentBlockKey, type FigureSource, type FigureSpec, type FigureUnit, type FigureValue, type ReportContent } from './content';
+import { freezeContent, milestoneName } from './frozen';
 import { reportTitle, type FigureRow } from './layout';
 import { loadSources, type ReportSources } from './sources';
 
@@ -117,6 +117,19 @@ export function composedFigures(specs: readonly FigureSpec[]): ReportContent['fi
   return contentFigures(specs.map((s) => ({ key: s.key, label: s.label, unit: s.unit, source: s.source, computed: s.computed, edited: null, editedBy: null })));
 }
 
+/** The hand edit that a figure keeps when it is composed again: its own, or that of the same fact where the report already gave it elsewhere. */
+const editKept = (existing: readonly FigureRow[], spec: FigureSpec): FigureRow | undefined => existing.find((e) => e.key === spec.key) ?? existing.find((e) => e.edited !== null && sameFact(e, spec));
+
+/** The figures of a composition as the content would show them, each hand edit kept. Nothing is written. */
+export function keepingEdits(existing: readonly FigureRow[], specs: readonly FigureSpec[]): ReportContent['figures'] {
+  return contentFigures(
+    specs.map((s) => {
+      const kept = editKept(existing, s);
+      return { key: s.key, label: s.label, unit: s.unit, source: s.source, computed: s.computed, edited: kept?.edited ?? null, editedBy: kept?.editedBy ?? null };
+    }),
+  );
+}
+
 /**
  * Writes a composition's figures: a new figure is added, with the hand edit of the same fact where the
  * report already gave it elsewhere, a figure still composed takes its new computed value and keeps any
@@ -133,7 +146,7 @@ async function writeFigures(tx: Tx, report: { id: string; projectId: string }, s
       await tx.execute(sql`update report_figure set label = ${spec.label}, unit = ${spec.unit}, source = ${JSON.stringify(spec.source)}::jsonb,
                              computed = ${JSON.stringify(spec.computed)}::jsonb, updated_at = now() where id = ${found.id}`);
     } else {
-      const edited = existing.find((e) => e.edited !== null && sameFact(e, spec))?.edited ?? null;
+      const edited = editKept(existing, spec)?.edited ?? null;
       await tx.execute(sql`insert into report_figure (id, org_id, project_id, report_id, key, label, unit, source, computed, edited)
                            values (app.uuidv7(), app.org_id(), ${report.projectId}, ${report.id}, ${spec.key}, ${spec.label}, ${spec.unit},
                                    ${JSON.stringify(spec.source)}::jsonb, ${JSON.stringify(spec.computed)}::jsonb, ${edited === null ? null : JSON.stringify(edited)}::jsonb)`);
@@ -252,19 +265,56 @@ function composedAgain(was: ReportContent, sources: ReportSources, composition: 
   return { ...kept, ...agile, composedOn: sources.today, blocks: composition.blocks, entries: composition.entries };
 }
 
+/** What a draft is set up with: the company it is for, its languages, and the days it covers, as of a day. */
+export interface SetUp {
+  partyId: string | null;
+  language: ReportContent['language'];
+  period: ReportContent['period'];
+  date: string;
+}
+
+/**
+ * The days of a report made on one day, as of another: it runs to that day, and one that covers a week or a month covers that day's.
+ * What a rule asks for keeps the day it is due, and a period that somebody ended elsewhere keeps its end.
+ */
+export function daysUpTo({ rule_id, content: { reportKind, period, date } }: Pick<ReportRow, 'rule_id' | 'content'>, today: string): Pick<SetUp, 'period' | 'date'> {
+  if (rule_id || period.to !== date || date >= today) return { period, date };
+  const own = (reportKind === 'weekly_status' || reportKind === 'monthly' || reportKind === 'sponsor_summary') && periodFor(reportKind, date, null, null).from === period.from;
+  return { period: own ? periodFor(reportKind, today, null, null) : { from: period.from, to: today }, date: today };
+}
+
+/** Writes how a draft is set up, with the title that says its day in its own language; a title that somebody gave it stays. */
+async function writeSetUp(tx: Tx, report: ReportRow, version: number, to: SetUp): Promise<ReportRow> {
+  const was = report.content;
+  const content: ReportContent = { ...was, language: to.language, period: to.period, date: to.date };
+  const titleOf = (c: ReportContent) => reportTitle(c.language === 'ar' ? 'ar' : 'en', c.reportKind, c.date, milestoneName(c));
+  const title = report.title === titleOf(was) ? titleOf(content) : report.title;
+  await tx.execute(sql`update outgoing set title = ${title}, language = ${to.language}::document_language, to_party_id = ${to.partyId}::uuid, period_from = ${to.period.from}::date, period_to = ${to.period.to}::date
+                       where id = ${report.id} and version = ${version} and status = 'draft'`);
+  return { ...report, title, language: to.language, to_party_id: to.partyId, period_from: to.period.from, period_to: to.period.to, content };
+}
+
 /**
  * "Compose again" (section 12.3): every computed value is brought up to date, each hand edit kept,
  * the blocks the managers added or removed kept as they left them, and the entries they added kept.
+ * `to`: set up otherwise in the same step.
  */
-export async function composeAgain(tx: Tx, userId: string, pinnedToday: string | undefined, report: ReportRow, version: number): Promise<number> {
-  const sources = await loadSources(tx, report.project_id, userId, pinnedToday, null, customIdsOf(report.content));
+export async function composeAgain(tx: Tx, userId: string, pinnedToday: string | undefined, as: ReportRow, version: number, to: Partial<SetUp> = {}): Promise<number> {
+  const sources = await loadSources(tx, as.project_id, userId, pinnedToday, null, customIdsOf(as.content));
   if (!sources) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
+  const report = Object.keys(to).length ? await writeSetUp(tx, as, version, { partyId: as.to_party_id, language: as.content.language, period: as.content.period, date: as.content.date, ...to }) : as;
+  const { content, specs } = composedOver(sources, report);
+  const rows = await writeFigures(tx, { id: report.id, projectId: report.project_id }, specs);
+  return writeContent(tx, report.id, version, content, rows);
+}
+
+/** A report's content composed over from these sources, with the blocks it has and the entries its managers added, and the figures that go with it. */
+export function composedOver(sources: ReportSources, report: Pick<ReportRow, 'to_party_id' | 'content'>): { content: ReportContent; specs: readonly FigureSpec[] } {
   const c = report.content;
-  const composedEntries = new Set(composeReport(sources, requestOf(report, c.blocks.map((b) => b.key), [])).entries);
-  const added = c.entries.filter((e) => !composedEntries.has(e));
-  const composition = composeReport(sources, requestOf(report, c.blocks.map((b) => b.key), added));
-  const rows = await writeFigures(tx, { id: report.id, projectId: report.project_id }, composition.figures);
-  return writeContent(tx, report.id, version, composedAgain(c, sources, composition, c.parts ?? []), rows);
+  const blocks = c.blocks.map((b) => b.key);
+  const composed = new Set(composeReport(sources, requestOf(report, blocks, [])).entries);
+  const composition = composeReport(sources, requestOf(report, blocks, c.entries.filter((e) => !composed.has(e))));
+  return { content: composedAgain(c, sources, composition, c.parts ?? []), specs: composition.figures };
 }
 
 /** The saved custom reports a report holds as its `custom` block, in order. */
@@ -339,9 +389,11 @@ export async function writeWords(tx: Tx, report: ReportRow, version: number, wor
 /**
  * Writes the content as the project manager approves it, just before approving: what they include
  * on purpose, the organisation's logo file, and the words as they read on the day it was composed, so
- * the fingerprint covers each of them.
+ * the fingerprint covers each of them. A draft keeps the words of a language that it was taken out of; what is approved holds its own alone.
  */
 export async function readyForApproval(tx: Tx, report: ReportRow, version: number, included: string[]): Promise<number> {
   const logo = await organisationLogo(tx);
-  return writeContent(tx, report.id, version, { ...report.content, includedOnPurpose: included, logo }, await readFigures(tx, report.id));
+  const { content } = report;
+  const words = Object.fromEntries(languagesOf(content.language).flatMap((l) => (content.words[l] ? [[l, content.words[l]]] : [])));
+  return writeContent(tx, report.id, version, { ...content, words, includedOnPurpose: included, logo }, await readFigures(tx, report.id));
 }

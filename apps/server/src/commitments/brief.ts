@@ -64,7 +64,7 @@ export async function readBrief(tx: Tx, briefId: string): Promise<BriefRow | und
 export interface ComposedBrief {
   row: BriefRow;
   data: CommitmentsData;
-  /** What it was composed from, which its sheet is too (`composeSheet`, ../matters/call.ts). */
+  /** What it was composed from, which its sheet is too (`composeMeeting`, ../matters/call.ts). */
   input: MeetingInput;
   content: BriefContent;
   /**

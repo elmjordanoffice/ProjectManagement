@@ -36,12 +36,17 @@ export interface ReportSheetProps {
   /** The parts that are left out are said beside the last lines, among which they have none. */
   asideKeys?: readonly string[];
   spot?: Spots['spot'];
+  /** Where the page has a column, what is said of the sheet stands in it as cards (`Paper`'s `cards`): nothing beside a part, and the way to what must be settled leads to its card. */
+  carded?: boolean;
 }
 
 export const OPENING = 'opening';
 
-export function ReportSheet({ paper, from, logo, project, foot, opens, noteOf, headOf, heldOf, asideKeys = [], spot }: ReportSheetProps) {
+export function ReportSheet({ paper, from, logo, project, foot, opens, noteOf: said, headOf, heldOf, asideKeys = [], spot: at, carded = false }: ReportSheetProps) {
   const { layout } = useLook();
+  const { gap } = useSheet();
+  const cards = carded && gap !== null;
+  const [noteOf, spot] = cards ? [undefined, undefined] : [said, at];
   const columns = usePaperColumns(paper);
   const { head, sub, points } = paper;
   const opening = noteOf?.([OPENING]);

@@ -38,7 +38,7 @@ export const reportsEn = {
   /** Why the server refused a step, by the code it returns. */
   errors: {
     notDraft: 'Only a draft changes. Reopen the report first.',
-    flagsNotIncluded: 'Tick “Include these on purpose” to approve a report that holds flagged items.',
+    flagsNotIncluded: 'Something in this report isn’t normally shown to its readers. Say that it goes with it or leave it out, then approve the report.',
     linksOpen: 'A link to this report still opens. Choose what it shows, then approve the report.',
     flaggedNotIncluded: 'The report holds flagged items not included on purpose.',
     notForAudience: 'This report holds something that isn’t for its readers. Bringing its figures up to today leaves out what is no longer shared with them.',
@@ -51,6 +51,7 @@ export const reportsEn = {
     notAllowed: 'This isn’t yours to do.',
     notFound: 'This report is not available.',
     projectArchived: 'This project is archived. Nothing in it changes until it is restored.',
+    badPeriod: 'A report covers days up to today, and its first day comes before its last.',
     badValue: 'That value doesn’t fit this figure.',
     generic: 'That didn’t work. Try again.',
   },

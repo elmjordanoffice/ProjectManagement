@@ -65,6 +65,8 @@ export type SecondProps = Press & {
   small?: boolean;
   /** One of several answers, and whether it is the one that was chosen. */
   on?: boolean;
+  /** Whether what it opens is open: a block of the page, by its id, or a `menu`. */
+  opens?: { id: string; open: boolean } | { menu: true; open: boolean };
   waiting?: boolean;
   /** What a screen reader hears when the words alone don't say what it does. */
   said?: string;
