@@ -106,6 +106,21 @@ export function textDirection(text: string, fallback: 'ltr' | 'rtl'): 'ltr' | 'r
   return fallback;
 }
 
+const ISOLATED = new RegExp(`${ISOLATE_START}[^${ISOLATE_START}${ISOLATE_END}]*${ISOLATE_END}`, 'g');
+export const ARABIC_LETTER = /[\u0620-\u064a]/;
+
+/**
+ * The direction of a line that was written for a reader of `base`: a page's, a sheet's or a file's. A mark that it opens with
+ * decides, as Arabic amounts carry one. For an Arabic reader a line with Arabic in it is a line of Arabic, also where it opens
+ * with an English name ("Integration complete هو المَعلَم التالي"); its first letter alone would set the name at the wrong end.
+ */
+export function lineDirection(text: string, base: 'ltr' | 'rtl'): 'ltr' | 'rtl' {
+  if (/^[\u200f\u061c]/.test(text)) return 'rtl';
+  if (text.startsWith('\u200e')) return 'ltr';
+  if (base === 'rtl' && ARABIC_LETTER.test(text.replace(ISOLATED, ''))) return 'rtl';
+  return textDirection(text, base);
+}
+
 const isIsolated = (text: string) => text.startsWith(ISOLATE_START) && text.endsWith(ISOLATE_END) && splitIsolates(text).length === 1;
 
 /**
