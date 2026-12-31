@@ -441,7 +441,7 @@ export function closureShots(): ClosureShot[] {
       before: (p) => rewriteAnswer(p, 'closurePack.get', (d) => ({ ...(d as object), letter: { ...((d as { letter: object }).letter ?? {}), drafting: false, ended: { en: 'failed', ar: 'failed' } } })),
       ready: opening((w) => w.note.failed),
     },
-    { name: 'pack-letter-edited', signedIn: true, as: 'hana', path: editedLetter, project: at('draft'), ready: opening((w) => `${w.note.byHand} ${w.note.changedBy}`) },
+    { name: 'pack-letter-edited', signedIn: true, as: 'hana', path: editedLetter, project: at('draft'), ready: opening((w) => w.note.deputyPart) },
     // Approved: the sheet with how it is given beside it, its lower parts, and each of the panels.
     { name: 'pack-approved', signedIn: true, as: 'hana', path: pagePath('approved'), project: at('approved'), ready: pack(1, given) },
     { name: 'pack-document-payments', signedIn: true, as: 'hana', path: pagePath('approved'), project: at('approved'), ready: section('payments') },

@@ -109,7 +109,7 @@ export function usePlaces(words: string): Row[] {
     if (held.offered) place('all-projects', m.todayAll.allProjects, m.nav.spaces.today, StackIcon, doing(chooseAllProjects), m.nav.spaces.today);
     // A page that stands in another is found by its own name, with that page's beside it, and opens there. A client or a vendor
     // has so few pages that their space's name would only bring them all.
-    const bySpace = !project || !isGuestProjectRole(project.myRole);
+    const bySpace = !project?.myRole || !isGuestProjectRole(project.myRole);
     for (const space of spaces) {
       const keys = space.pages.map(({ key }) => key);
       for (const page of space.pages) {

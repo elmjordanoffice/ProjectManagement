@@ -11,6 +11,7 @@ import { Act, Acts, Second } from '../parts/Buttons';
 import { Demo } from '../parts/Demo';
 import { Menu } from '../parts/Menu';
 import { useTell } from '../parts/tell';
+import { Tool } from '../parts/Tools';
 import { Target } from '../Target';
 import { Words } from '../Words';
 import { AnswerComes, underlined } from './AnswerComes';
