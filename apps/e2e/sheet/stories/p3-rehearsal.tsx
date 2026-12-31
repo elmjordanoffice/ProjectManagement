@@ -30,7 +30,7 @@ export default {
   note: pressed([/^Note to|^مذكرة/]),
   chosen: pressed([/^How they are|^كيف/]),
   earlierOnes: pressed([/^Earlier|^التمارين/]),
-  allSigns: pressed([/^Show the 21|^عرض ال/]),
+  allSigns: pressed([/^Show the \d+|^عرض ال/]),
   answered: page(roomWith({ ways: answered(4) })),
   answeredOpen: pressed([/^Testing starts/], roomWith({ ways: answered(4) })),
   notKept: pressed([/^Make it a risk|^تحويله/], { 'rehearsal.answer': new Refused('INTERNAL_SERVER_ERROR') }),

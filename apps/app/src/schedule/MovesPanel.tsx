@@ -36,6 +36,6 @@ export function MovesPanel({ preview, snapshot, w, onOpen, onClose }: { preview:
   // How each of what was planned before today goes on; the rest only follow, which stands over them.
   const how = new Map(before.map((x) => [x.taskId, interpolate({ starts: m.plan.moveStarts, resumes: m.plan.moveResumes, follows: m.plan.moveFollows }[x.how], { date: w.day(goesOnFrom(preview, x)) })]));
   const told = groups.map((group) => ({ ...group, items: group.items.map((item) => ({ ...item, note: [item.note, how.get(item.id)].filter(Boolean).join(' · ') || undefined })) }));
-  const more = moveGroups(m, preview, open, w.day);
+  const more = moveGroups(m, preview, open, (on, off) => (off ? w.dueDays({ on, off }, true) : w.day(on)));
   return <ListPanel {...list} note={[note, movedEnd(m, preview, w.day)].filter(Boolean).join(' ')} groups={[...told, ...more]} open onClose={onClose} />;
 }

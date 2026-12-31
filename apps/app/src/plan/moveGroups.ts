@@ -14,8 +14,8 @@ export function movedEnd(m: Messages, { planEnd, keyDate }: Pick<Preview, 'planE
   return interpolate(says, { before: day(before), after: day(after) });
 }
 
-/** Under the tasks that move, wherever they are listed: the contract dates missed by it, and the work that a date of its own holds. Days are said as the page says them. */
-export function moveGroups(m: Messages, { missed, kept }: Pick<Preview, 'missed' | 'kept'>, open: (taskId: string) => Press, day: (iso: string) => string): ListPanelProps['groups'] {
+/** Under the tasks that move, wherever they are listed: the contract dates missed by it, and the work that a date of its own holds. Days are said as the page says them, and one that is due with the contract's own (`off`), where that is a day off. */
+export function moveGroups(m: Messages, { missed, kept }: Pick<Preview, 'missed' | 'kept'>, open: (taskId: string) => Press, day: (iso: string, off?: Preview['missed'][number]['off']) => string): ListPanelProps['groups'] {
   const { due, planned } = m.tasks;
   const groups = [
     {
@@ -24,7 +24,7 @@ export function moveGroups(m: Messages, { missed, kept }: Pick<Preview, 'missed'
       items: missed.map((late) => ({
         id: late.taskId,
         name: late.name,
-        note: [interpolate(due, { date: day(late.deadline) }), interpolate(planned, { date: day(late.finish) }), late.newly ? null : m.plan.moveAlreadyMissed].filter(Boolean).join(' · '),
+        note: [interpolate(due, { date: day(late.deadline, late.off) }), interpolate(planned, { date: day(late.finish) }), late.newly ? null : m.plan.moveAlreadyMissed].filter(Boolean).join(' · '),
         open: open(late.taskId),
       })),
     },

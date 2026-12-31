@@ -13,6 +13,7 @@ import { useRefreshLiving, type ForTask } from '../living/data';
 import { Unrequested } from '../living/outgoing/Unrequested';
 import { amountWords } from '../living/words';
 import { errorCode, useTRPCClient } from '../lib/trpc';
+import { contractDue } from '../plan/due';
 import { pastDates } from '../schedule/work';
 import { Clause } from './clause';
 import { Fills, reach } from './Fills';
@@ -166,7 +167,7 @@ function Way({ data }: { data: ForTask }) {
       return d.evidence === 'in_app' ? w.person(p.acceptedBy, d.answeredBy ?? '', { date }) : w.fill(p.acceptedWith, { date, evidence: d.evidence ? m.acceptance.evidenceKinds[d.evidence] : '' });
     }
     if (due === undefined) return null;
-    const dueWords = w.due(dates);
+    const dueWords = w.due(contractDue(task)!);
     const by = d?.status === 'delivered' && d.reviewDue && d.reviewState !== 'ended' ? d.reviewDue : null;
     if (by)
       return by > due ? (
