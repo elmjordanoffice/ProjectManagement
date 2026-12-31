@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { DEMO, USERS, drawn, expectAccessible, presetLook, setLook, signInAs, trpc, trpcRefusal } from './helpers';
-import { ANNEX, PENALTY, approveOnPage, createReport, markSentOnPage, prepareOnPage, reportsSetUp, worded } from './report-delivery';
+import { ANNEX_ROW, PENALTY, PENALTY_ROW, approveOnPage, createReport, markSentOnPage, prepareOnPage, reportsSetUp, worded } from './report-delivery';
 
 /**
  * Reports (docs/reports-and-sponsor.md section 18.3): journey C1, the six ready-made reports drafted
@@ -128,12 +128,12 @@ test('C3: an internal risk Hana adds to a client progress report is ours alone b
   await page.goto(`/report/reports/${id}`);
   // Marked safe to share outside, Annex A's risk is on the client's report, and nothing beside it asks.
   const sheet = page.getByRole('article', { name: TO_QAMAR });
-  await expect(sheet.getByText(ANNEX)).toBeVisible();
+  await expect(sheet.getByText(ANNEX_ROW)).toBeVisible();
   await expect(page.getByText('It is in this report only if you say so.')).toHaveCount(0);
   await page.getByRole('button', { name: 'Add a part' }).click();
   await page.getByRole('dialog', { name: 'Add a part' }).getByRole('listitem').filter({ hasText: drawn(PENALTY) }).getByRole('button', { name: /^Add: / }).click();
   // On the sheet among the risks, and named again by the note that asks.
-  await expect(sheet.getByRole('row').filter({ hasText: drawn(PENALTY) })).toBeVisible();
+  await expect(sheet.getByRole('row').filter({ hasText: drawn(PENALTY_ROW) })).toBeVisible();
   await expect(page.getByText('It is in this report only if you say so.')).toBeVisible();
   // The co-manager prepares; only the project manager approves.
   await expect(page.getByRole('button', { name: /^(Approve the report|Settle \d+ parts?)$/ })).toHaveCount(0);

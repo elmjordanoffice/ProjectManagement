@@ -3,7 +3,7 @@ import { interpolate, isolate, reportPaperWords } from '@almodeer/i18n';
 import { linkMadeDaysAgo } from './database-clock';
 import { DEMO, USERS, drawn, expectAccessible, expectPage, presetLook, projectButton, setLook, signInAs, trpc } from './helpers';
 import { mine, panelOf, setState } from './plan-pages';
-import { ANNEX, TEMPLATE, approveHere, approveOnPage, copyLink, fromMore, markSentOnPage, prepareOnPage, readBack, reportsSetUp, type Downloaded, type ReportFormat, type ReportLanguage } from './report-delivery';
+import { ANNEX_ROW, TEMPLATE, approveHere, approveOnPage, copyLink, fromMore, markSentOnPage, prepareOnPage, readBack, reportsSetUp, type Downloaded, type ReportFormat, type ReportLanguage } from './report-delivery';
 
 /**
  * Delivering reports (docs/reports-and-sponsor.md section 18.3), on reports prepared from the project
@@ -299,7 +299,7 @@ test.describe('C5: the live link', () => {
       await reader.goto(`/r/${ids.token}`);
       await expect(reader.getByRole('heading', { level: 1, name: TO_QAMAR })).toBeVisible();
       await expect(reader.getByText('Approved by Layla Haddad, 10 March 2027')).toBeVisible();
-      await expect(reader.getByText(ANNEX).first()).toBeVisible();
+      await expect(reader.getByText(ANNEX_ROW).first()).toBeVisible();
       await expect(reader.getByRole('img', { name: 'Sarab Systems' })).toBeVisible();
       await expect(reader.getByText('Every opening of this link is counted. Sarab Systems sees how many there were and on which day the last was.')).toBeVisible();
       // Nothing else of the project: no navigation, no sign-in.
@@ -331,7 +331,7 @@ test.describe('C5: the live link', () => {
           // The Arabic version, opened in the reader's language: the risk keeps its title as the register holds it, in English.
           await expect(page.getByRole('button', { name: 'English' })).toBeVisible();
           await expect(page.getByRole('heading', { level: 1, name: /^تقرير التقدّم إلى\s[\u2068]?Qamar Health Cluster/ })).toBeVisible();
-          await expect(page.getByRole('article').getByText(ANNEX)).toBeVisible();
+          await expect(page.getByRole('article').getByText(ANNEX_ROW)).toBeVisible();
           await expect(page.getByRole('article').getByText('الاحتمال متوسط، والأثر مرتفع.')).toBeVisible();
         }
         await expectAccessible(page);
