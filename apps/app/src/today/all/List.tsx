@@ -40,7 +40,7 @@ export function FirstTile({ of, size }: { of: MatterOf; size: TileSize }) {
   const phone = layout === 'phone';
   const { matter, at, project } = of;
   // How late a thing is, it says itself; a day that is still to come stands beside whose it is.
-  const day: RowNote[] = matter.on && matter.state !== 'late' ? [{ words: at.all.day(matter) }] : [];
+  const day: RowNote[] = matter.on && matter.state !== 'late' ? [{ words: at.all.byDay(matter.on) }] : [];
   // Over a small phone's late tasks it would push the action under the tab bar.
   const over = !phone || !isLate(matter);
   const whose = <View style={over ? { marginBottom: phone ? 2 : 8 } : { marginTop: 14 }}>{notesOf([{ words: project.name, record: true }, ...day], rtl)}</View>;

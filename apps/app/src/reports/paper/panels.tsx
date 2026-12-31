@@ -51,7 +51,7 @@ export function FigurePanel({ page, steps, figure, back, onClose }: PanelOf & { 
   const edits = page.actions.edit && figure.editable;
   // A day of the contract's, changed here before that could no longer be done, still goes back to the records.
   const goesBack = page.actions.edit && !!figure.edited;
-  const target = figure.contracts ? ({ kind: 'href', href: '/plan/contract?view=dates' } as const) : sourceTarget(figure.source as never);
+  const target = sourceTarget(figure.source as never);
   const { figure: change } = steps;
   const { error } = change.of(figure.key);
   const put = (next: LaidFigure['raw'], said: string) => {
@@ -100,20 +100,21 @@ export function FigurePanel({ page, steps, figure, back, onClose }: PanelOf & { 
           <Words as="name">{figure.value}</Words>
           {figure.edited ? <Quiet>{[changedByHand(locale, figure.edited.by), interpolate(w.counted, { value: figure.computedText })].join(' ')}</Quiet> : null}
           {page.actions.edit && !figure.editable ? <Quiet>{figure.contracts ? w.contracts : w.fixed}</Quiet> : null}
-          {target && target.kind !== 'reasons' ? (
+          {figure.contracts || (target && target.kind !== 'reasons') ? (
             <Acts>
-              {target.kind === 'task' ? (
+              {figure.contracts ? <Act href="/plan/contract?view=dates">{w.openContract}</Act> : null}
+              {target?.kind === 'task' ? (
                 <Act
                   onPress={() => {
                     onClose();
                     tasks.open(target.taskId);
                   }}
                 >
-                  {w.source}
+                  {figure.contracts ? w.openTask : w.source}
                 </Act>
-              ) : (
-                <Act href={target.href}>{figure.contracts ? w.openContract : w.source}</Act>
-              )}
+              ) : target?.kind === 'href' && !figure.contracts ? (
+                <Act href={target.href}>{w.source}</Act>
+              ) : null}
             </Acts>
           ) : null}
         </View>

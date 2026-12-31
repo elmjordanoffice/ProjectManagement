@@ -236,7 +236,7 @@ describe('"Since you last looked" and readiness', () => {
       'أُعيد: «Pay on pick-up or online». The card payment step is missing.',
     ]);
     expect(both((l) => agileSinceLineText(l, { kind: 'client_reordered', count: 2 }))).toEqual(['2 shared items were reordered.', 'أُعيد ترتيب بندين مشارَكين.']);
-    expect(both((l) => agileSinceLineText(l, { kind: 'rule_changed', on: '2027-03-10', version: 2 }))).toEqual(['How the status is set changed on 10 March 2027: version 2 of the rule.', 'تغيّرت طريقة تحديد الحالة في 10 مارس 2027: النسخة 2 من القاعدة.']);
+    expect(both((l) => agileSinceLineText(l, { kind: 'rule_changed', on: '2027-03-10', version: 2 }))).toEqual(['The rule that sets the status changed.', 'تغيّرت القاعدة التي تحدد الحالة.']);
     expect(plain(agileSinceLineText('en', { kind: 'newly_shared', what: 'release', name: 'Release 1' }))).toBe('Shared with you: Release 1 and the items in it.');
   });
 
