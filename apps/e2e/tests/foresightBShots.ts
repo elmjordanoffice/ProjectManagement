@@ -38,11 +38,16 @@ export interface ForesightShot {
 /** Puts the two designs back as seeded, while a shot has them done. */
 let designsBack: ((request: APIRequestContext) => Promise<void>) | null = null;
 
-/** The project as journey F7 has it, on 10 March 2027; each step is skipped once done. */
-async function radar(request: APIRequestContext): Promise<void> {
-  await dayIs(request, '2027-03-10');
+/** The day and the two designs as seeded. A shot that fails asks for it at once: the worker after it knows nothing of what it had done. */
+export async function asSeeded(request: APIRequestContext): Promise<void> {
+  await dayIs(request, DAY);
   await designsBack?.(request);
   designsBack = null;
+}
+
+/** The project as journey F7 has it, on 10 March 2027; each step is skipped once done. */
+async function radar(request: APIRequestContext): Promise<void> {
+  await asSeeded(request);
   await ensureReading(request);
   await confirmFacts(request);
   await confirmDates(request);
