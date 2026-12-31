@@ -51,8 +51,8 @@ export interface PlanViewProps {
   finish: Finish | null;
   /** How many of the commitments owed to the client are still open. */
   owed: string | null;
-  /** `onPress`: it opens over the page. The others are pages. */
-  act: { is: FirstAct; onPress?: () => void } | null;
+  /** The order of go-live opens over the page. The others are pages. */
+  act: { is: 'order'; onPress: () => void } | { is: Exclude<FirstAct, 'order'> } | null;
   /** The last of the open work, to be linked in one press to go-live, which no work leads to. */
   wait: { words: string; onPress: () => void; waiting: boolean } | null;
   /** A phase is linked to go-live, which no work leads to: such a link is ignored. */

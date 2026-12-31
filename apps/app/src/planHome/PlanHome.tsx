@@ -150,7 +150,7 @@ function Loaded({ w, plan, status, reads, pages, tries, failed, over, moved }: L
     stands: standsOf(finish),
     finish,
     owed: ownedPlanSentence(m, locale, { client, tasks: plan.tasks }),
-    act: act && { is: act, ...(act === 'order' && finish?.key ? { onPress: () => sheet.open(finish.key!.taskId, undefined, 'order') } : {}) },
+    act: act === 'order' ? (finish?.key ? { is: act, onPress: () => sheet.open(finish.key!.taskId, undefined, 'order') } : null) : act && { is: act },
     wait: act === 'order' ? (goLiveWaits?.wait ?? null) : null,
     phaseBefore: act === 'order' && phaseBefore(plan, finish?.key?.taskId),
     tries,
