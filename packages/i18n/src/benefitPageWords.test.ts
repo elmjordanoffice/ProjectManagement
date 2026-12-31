@@ -102,14 +102,20 @@ describe('the large things', () => {
     expect(lines(benefitsHeadline(en, { not_started: 3 }, { noTarget: 0, notByLive: 1 }))).toBe('No benefit is / measured yet');
   });
 
-  it('gives the day go-live is due before it, in the page’s head', () => {
-    expect(plain(benefitsHead(en, { not_started: 3 }, none, '2027-08-31'))).toBe('Benefits are measured after go-live, planned for 31 August');
-    expect(plain(benefitsHead(ar, { not_started: 3 }, none, '2027-08-31'))).toBe('تُقاس المنافع بعد التشغيل المقرر في 31 أغسطس');
+  it('gives the day go-live is due before it, in the page’s head, and calls it planned only where it is the plan’s', () => {
+    const [due, planned] = [{ on: '2027-08-31', from: 'contract' }, { on: '2027-09-26', from: 'plan' }] as const;
+    expect(plain(benefitsHead(en, { not_started: 3 }, none, due))).toBe('Benefits are measured after go-live, due 31 August');
+    expect(plain(benefitsHead(en, { not_started: 3 }, none, planned))).toBe('Benefits are measured after go-live, planned for 26 September');
+    expect(plain(benefitsHead(ar, { not_started: 3 }, none, due))).toBe('تُقاس المنافع بعد التشغيل، وموعده في العقد 31 أغسطس');
+    expect(plain(benefitsHead(ar, { not_started: 3 }, none, planned))).toBe('تُقاس المنافع بعد التشغيل المخطط له في 26 سبتمبر');
     // Without the day, and where one waits for something else or is measured already, it is what it was.
     expect(plain(benefitsHead(en, { not_started: 3 }, none, null))).toBe('Benefits are measured after go-live');
-    expect(plain(benefitsHead(en, { not_started: 3 }, { ...none, notByLive: 1 }, '2027-08-31'))).toBe('No benefit is measured yet');
-    expect(plain(benefitsHead(en, { not_started: 1, short: 1 }, none, '2027-08-31'))).toBe('One benefit is short of its target');
-    expect(plain(benefitHead(en, { is: 'live', by: '2027-08-31' }, calls))).toBe('Measured after go-live, planned for 31 August');
+    expect(plain(benefitsHead(en, { not_started: 3 }, { ...none, notByLive: 1 }, due))).toBe('No benefit is measured yet');
+    expect(plain(benefitsHead(en, { not_started: 1, short: 1 }, none, due))).toBe('One benefit is short of its target');
+    expect(plain(benefitHead(en, { is: 'live', by: due }, calls))).toBe('Measured after go-live, due 31 August');
+    expect(plain(benefitHead(en, { is: 'live', by: planned }, calls))).toBe('Measured after go-live, planned for 26 September');
+    expect(plain(benefitHead(ar, { is: 'live', by: due }, calls))).toBe('تُقاس بعد التشغيل، وموعده في العقد 31 أغسطس');
+    expect(plain(benefitHead(ar, { is: 'live', by: planned }, calls))).toBe('تُقاس بعد التشغيل المخطط له في 26 سبتمبر');
     expect(plain(benefitHead(ar, { is: 'live', by: null }, calls))).toBe('تُقاس بعد التشغيل');
   });
 
