@@ -1,14 +1,25 @@
 import type { Day } from '../../kit/hand';
 import type { Piece } from './view';
 
+/** How they are asked: in the app, or, where it can't reach them, by a letter from the reader's own email or in person. */
+export type AskedHow = 'here' | 'letter' | 'person';
+
+export interface Asked {
+  on: Day;
+  /** The reader can still take it back. */
+  mayTakeBack: boolean;
+  /** By a letter, as the device it was written on remembers it. */
+  wrote: boolean;
+}
+
 /** Asking the owners of late work for a day. For the project manager and the co-manager. */
 export interface Asks {
-  /** The day each was asked, by the piece's id, while the ask stands, and whether the reader can still take it back. */
-  asked: ReadonlyMap<string, { on: Day; mayTakeBack: boolean }>;
+  /** Who was asked, by the piece's id, while the ask stands. */
+  asked: ReadonlyMap<string, Asked>;
   /** The pieces whose ask is on its way, and those it failed for. */
   waiting: readonly string[];
   failed: { ids: readonly string[]; error: unknown } | null;
-  ask: (ids: readonly string[], inPerson: boolean) => void;
+  ask: (ids: readonly string[], how: AskedHow) => void;
   /** On the day it was asked, by whoever asked. */
   takeBack: (ids: readonly string[]) => void;
 }

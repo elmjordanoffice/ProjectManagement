@@ -710,6 +710,8 @@ export interface MessagePanelProps extends Pick<PanelProps, 'open' | 'onClose'> 
   mailed: boolean;
   onMail: () => void;
   onSent: () => void;
+  /** Under the letter: another way to say the same, or another to write to. */
+  children?: ReactNode;
 }
 
 /** `ByHand`: words the browser wouldn't copy, chosen, to copy by hand. */

@@ -5,6 +5,7 @@ import { RunView, type RunPage } from '@/run/RunView';
 import { contractDays, leadOf, startedCounts, type DecisionDay } from '@/run/view';
 import { useSay, type Stories } from '../story';
 import { useAsksOf } from './p3Asks';
+import { runHome } from './p3CommitmentsPage';
 import { inFrame } from './p3Frame';
 import { commitmentsOf, planOf, TODAY, type PlanAs } from './p3Records';
 
@@ -17,6 +18,8 @@ interface At extends PlanAs {
   manages?: boolean;
   dated?: boolean;
   asked?: readonly string[];
+  /** Asked by a letter. */
+  wrote?: readonly string[];
   /** How many of the soonest nobody has said anything of. */
   unheard?: number;
   moved?: boolean;
@@ -27,7 +30,7 @@ interface At extends PlanAs {
 
 const read = (pieces: Pieces, all: Piece[]): Pieces => ({ ...pieces, all, byId: new Map(all.map((c) => [c.id, c])) });
 
-function Run({ manages = true, dated = false, asked = [], unheard = 0, moved = false, sprint = false, change, ...as }: At) {
+function Run({ manages = true, dated = false, asked = [], wrote = [], unheard = 0, moved = false, sprint = false, change, ...as }: At) {
   const { locale, m } = useLook();
   const w = runWords(locale, TODAY);
   const cw = commitmentPageWords(locale, TODAY);
@@ -35,7 +38,7 @@ function Run({ manages = true, dated = false, asked = [], unheard = 0, moved = f
   const plan = planOf(as);
   const whole = piecesOf(data, plan, { manages, dated });
   const pieces = change ? read(whole, change(whole.all)) : whole;
-  const asks = useAsksOf(manages, asked);
+  const asks = useAsksOf(manages, asked, wrote);
   const open = pieces.all.filter((c) => c.state === 'open').slice(0, unheard);
   const omar = { name: 'Omar Saleh', me: dated };
   const days: DecisionDay[] = [
@@ -61,6 +64,7 @@ function Run({ manages = true, dated = false, asked = [], unheard = 0, moved = f
       asks={asks}
       sayFor={(c) => (c.state === 'late' && c.group === 'own' ? (c.owners.find((p) => p.id === data.myPersonId || (manages && !p.account))?.id ?? null) : null)}
       onSay={() => undefined}
+      onWrite={() => undefined}
       onOpen={() => undefined}
       contract={contractDays(plan)}
       pages={manages ? pages : dated ? pages.slice(1, 2) : pages.slice(0, 2)}
@@ -88,9 +92,12 @@ const later = (all: readonly Piece[]) => all.filter((c) => c.due > TODAY).map((c
 const many = (all: readonly Piece[]) =>
   Array.from({ length: 14 }, (_, n) => all.map((c): Piece => ({ ...c, id: `${c.id}.${n}`, row: c.row + n * 40, downstream: c.downstream + n, ...(n === 3 && c.state === 'late' ? { due: '2026-11-20', lateBy: 110 } : {}) }))).flat();
 
+const WRITE = /^(Write to Dana|رسالة إلى Dana)$/;
+
 const stories: Stories = {
   late: at(),
-  asked: at({ asked: ['7', '8'] }),
+  asked: at({ asked: ['7'], wrote: ['8'] }),
+  away: at({ change: (all) => all.map((c) => ({ ...c, owners: c.owners.map((p) => ({ ...p, account: false })) })) }),
   moved: at({ moved: true }),
   member: at({ reader: 'yousef', manages: false }, 'team'),
   other: at({ reader: 'tariq', manages: false }, 'team'),
@@ -105,6 +112,11 @@ const stories: Stories = {
   sprint: at({ sprint: true }),
   long: at({ long: LONG }),
   many: at({ change: many }),
+  /** The page of the app itself: Yousef is asked with one press, and Dana, who has no account, by a letter. */
+  home: runHome(),
+  write: runHome({ press: [WRITE] }),
+  /** Nobody can be reached, so the other stands under the letter to the first. */
+  writeOthers: runHome({ outside: ['yousef'], press: [WRITE] }),
   loading: inFrame({ here }, <Bare kind="loading" />),
   failed: inFrame({ here }, <Bare kind="failed" />),
 };
