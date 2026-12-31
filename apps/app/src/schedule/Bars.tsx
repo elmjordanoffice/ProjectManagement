@@ -113,8 +113,8 @@ export function MoveBar({ landing, waits, move, w, whatIf, answer, place, ...on 
   const [tall, setTall] = useState(0);
   if (!answer && tall) setTall(0);
   const keeps = { flex: 1, minWidth: 0, minHeight: tall };
-  // Its height is told in whole points, and the lines may be a part of one higher.
-  const grows = answer && !answer.made ? ({ nativeEvent: { layout: now } }: LayoutChangeEvent) => setTall((was) => (now.height > was ? now.height + 1 : was)) : undefined;
+  // Its height is told in whole points, and a line that holds a name in other letters is up to a point higher.
+  const grows = answer && !answer.made ? ({ nativeEvent: { layout: now } }: LayoutChangeEvent) => setTall((was) => (now.height > was ? now.height + 2 : was)) : undefined;
   if (answer && (layout === 'phone' || window.width < STACKS * scale)) {
     const All = layout === 'phone' ? NewDaysOnPhone : NewDaysStacked;
     return (

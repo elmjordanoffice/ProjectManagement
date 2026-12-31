@@ -329,7 +329,7 @@ On the demo: 0.5% of SAR 4,800,000.00 is SAR 24,000.00 a week, capped at 10%, SA
 
 ### 6.5 Live, on every device
 
-The engine is `packages/schedule`, which depends on nothing and runs in the app as on the server. While a control moves, the app works out the key date and the first sentence from the plan it holds (`packages/domain/src/whatIf.ts`), so the result follows the finger. When the control rests for 400 ms, the server works out the full result under the reader's access and replaces the app's; a test finds the two equal on every fixture scenario. Reduced motion shows the new figures without movement. A screen reader hears the first sentence once the control rests, never on every step.
+The engine is `packages/schedule`, which depends on nothing and runs in the app as on the server. While a control moves, the app works the change out from the plan it holds (`packages/domain/src/whatIf.ts`), so the result follows the finger. The handle, the work under it and the value it is set to are with the hand at once; the question, the end date that answers it, the list, the table and the counts are of one result and change together, a moment later on a slow machine, so no two of them ever speak of different days. When the control rests for 180 ms, the server works out the full result under the reader's access and replaces the app's; a test finds the two equal on every fixture scenario. Reduced motion shows the new figures without movement. A screen reader hears the first sentence once the control rests, never on every step.
 
 ### 6.6 Comparing
 

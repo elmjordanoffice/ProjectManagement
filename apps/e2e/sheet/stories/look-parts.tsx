@@ -34,6 +34,7 @@ import {
   type Person,
   type StackCard,
 } from '@/kit';
+import { Drop } from '@/kit/parts';
 import { page, useSay, type Stories } from '../story';
 
 /** Each part of a page of tiles by itself: with the sample project's own figures, with more than it will ever hold, and with nothing in it. */
@@ -433,6 +434,23 @@ function Over() {
   );
 }
 
+/** Words that open a menu: a short one, and names as long as they may be, in either language and with both in one. */
+function Drops() {
+  const say = useSay();
+  const names = [say('A longer review', 'مراجعة أطول'), LONG.slice(0, 80), LONG_AR.slice(0, 80), say('Assumption wrong: The client names its sponsor and single point of contact', 'افتراض خاطئ: The client names its sponsor and single point of contact on time')];
+  return (
+    <Sheet name={say('Menus', 'القوائم')}>
+      <Tile>
+        {names.map((name) => (
+          <Drop key={name} record label={say('Changes', 'التغييرات')} opens={{ menu: true, open: false }} {...press}>
+            {name}
+          </Drop>
+        ))}
+      </Tile>
+    </Sheet>
+  );
+}
+
 const stories: Stories = {
   heads: page(() => <Heads />),
   tones: page(() => <Tones />),
@@ -442,6 +460,7 @@ const stories: Stories = {
   days: page(() => <Times />),
   others: page(() => <Others />),
   over: page(() => <Over />),
+  drops: page(() => <Drops />),
 };
 
 export default stories;
