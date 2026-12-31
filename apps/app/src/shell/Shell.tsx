@@ -7,6 +7,7 @@ import type { ScrollView } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useGlobalSearchParams, usePathname } from '../lib/here';
 import { ARRIVES, Frame, NoConnection, opening, useLook, type KeptFold, type Opened } from '../kit';
+import { pressed } from '../kit/pressed';
 import { local } from '../lib/local';
 import { useOnline } from '../lib/query';
 import { unkept } from '../lib/renew';
@@ -77,6 +78,7 @@ function useHelpKey(on: boolean, show: () => void): void {
       // One panel takes another's place, but not by a single key where words stand in it that are kept nowhere.
       if (document.querySelector('[role="dialog"]') && unkept()) return;
       e.preventDefault();
+      pressed.byKey();
       show();
     };
     window.addEventListener('keydown', onKey, true);
