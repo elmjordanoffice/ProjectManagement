@@ -27,8 +27,8 @@ export interface CommitmentsViewProps extends Pick<WaitBarsProps, 'contract' | '
   onWho: (id: string) => void;
   show: Shown;
   onShow: (show: Shown) => void;
-  /** What the filters leave, and how many of them are on. */
-  filtered: { rows: readonly Piece[]; on: number; open: boolean; onOpen: () => void; onClear: () => void };
+  /** What the filters leave, how many of them are on, and what they are. */
+  filtered: { rows: readonly Piece[]; on: number; names: readonly string[]; open: boolean; onOpen: () => void; onClear: () => void };
   asks: Asks | null;
   sayFor: SayFor;
   onSay: (id: string) => void;
@@ -52,7 +52,8 @@ export function CommitmentsView(props: CommitmentsViewProps) {
   const tell = useTell();
   const phone = layout === 'phone';
   const tablet = layout === 'tablet';
-  const standing = w.counted(countOf(pieces.all));
+  // What is counted is what is shown.
+  const standing = view === 'list' && filtered.on ? w.left(filtered.rows.length, pieces.all.length, filtered.names) : w.counted(countOf(pieces.all));
   const [all, setAll] = useState<string | null>(null);
   const views = <Filter label={w.views.label} kinds={VIEWS.map((id) => ({ id, words: w.views[id][0] }))} chosen={view} onChoose={onView} />;
   // A delivery that waits for its party is rare, so its kind stands there only while there is one.
@@ -74,7 +75,7 @@ export function CommitmentsView(props: CommitmentsViewProps) {
         { label: w.views.label, kinds: VIEWS.map((id) => ({ id, words: w.views[id][0], short: w.views[id][1] })), chosen: view, onChoose: (id) => onView(id as CommitmentsTab) },
         ...(view === 'list' ? [{ label: w.filters.label, kinds, chosen: show as string, onChoose: (id: string) => choose(id as Shown) }] : []),
       ]}
-      {...(view === 'list' ? { more: { words: m.feel.narrowBy, on: filtered.on, onPress: filtered.onOpen } } : null)}
+      {...(view === 'list' ? { more: { words: m.feel.narrowBy, onPress: filtered.onOpen } } : null)}
     />
   );
   const row =

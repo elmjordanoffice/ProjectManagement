@@ -47,6 +47,7 @@ function Open({ about, managerName, saving, error, onSay, onClose }: SayHowProps
       open
       onClose={onClose}
       title={about.due ? interpolate(w.howSure, { date: dueDayText(locale, about.due, about.otherDue, 'short') }) : about.name}
+      about={about.name}
       foot={
         <>
           <Go wide onPress={save} waiting={saving} notYet={level ? null : w.setThenTap}>

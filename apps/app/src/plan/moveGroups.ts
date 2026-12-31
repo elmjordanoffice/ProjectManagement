@@ -9,8 +9,7 @@ type Preview = AppRouterOutputs['plan']['moveUnfinishedPreview'];
 /** Under the tasks that move, wherever they are listed: the contract dates missed by it, and the work that a date of its own holds. Days are said as the page says them. */
 export function useMoveGroups({ missed, kept }: Pick<Preview, 'missed' | 'kept'>, open: (taskId: string) => Press, day: (iso: string) => string): ListPanelProps['groups'] {
   const { m } = useLook();
-  const { due } = m.commitments;
-  const { planned } = m.tasks;
+  const { due, planned } = m.tasks;
   const groups = [
     {
       id: 'missed',

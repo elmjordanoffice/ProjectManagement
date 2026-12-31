@@ -40,3 +40,19 @@ export function columnWidths(columns: readonly (number | 'rest')[], room: number
   });
   return { widths, slides, under: slides && whole < columns.length ? whole : null };
 }
+
+/** How many columns aren't whole in sight before the window's edge, once the rows have slid by `moved`. */
+export function pastEdge(widths: readonly number[], moved: number, room: number): number {
+  'worklet';
+  let [end, past] = [0, 0];
+  for (const width of widths) {
+    end += width;
+    if (end > moved + room + 1) past++;
+  }
+  return past;
+}
+
+/** How far the rows go for the first column past the edge to stand right beside the first one, or as far as they go. */
+export function nextOn(widths: readonly number[], past: number, far: number): number {
+  return Math.min(far, sum(widths.slice(1, widths.length - past)));
+}

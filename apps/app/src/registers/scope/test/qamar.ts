@@ -135,7 +135,7 @@ export const deliverables = (more: Partial<Record<string, Partial<Row>>> = {}): 
         hasCriteria: false,
         taskId: null,
         taskName: null,
-        suggested: { taskId, name, due },
+        suggested: { taskId, name, due, or: null },
         deliveredOn: null,
         reviewEnds: null,
         acceptedOn: null,

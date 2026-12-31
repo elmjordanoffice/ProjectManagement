@@ -286,6 +286,8 @@ export interface DayRulerProps {
   today: Day;
   /** The date in hand; null until one is given. */
   value: Day | null;
+  /** The date it had, which has passed: it stands where the date does, with the word that says so, until another is given. */
+  was?: { on: Day; words: string };
   onChange: (day: Day) => void;
   /** Takes the date away again. Left out, one that was given can only be changed. */
   onClear?: () => void;

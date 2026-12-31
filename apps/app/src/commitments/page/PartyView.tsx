@@ -126,7 +126,7 @@ function PartyRow({ w, c, me, side, links, today, said, ask, onSay }: PartyRowPr
   const name = last ? w.land.change : late ? w.say : w.party.how;
   const key = `say:${c.taskId}`;
   const date = c.due ? partyDate(m, locale, { due: c.due, agreed: c.agreed, otherDue: c.otherDue }) : '';
-  const facts = [late ? date : '', own ? w.names(own.owners.map((o) => o.name)) : '', !own?.percentComplete || c.kept || delivered ? '' : w.percentDone(own.percentComplete)].filter(Boolean);
+  const facts = [late ? date : '', own && !(mine && own.owners.length === 1) ? w.names(own.owners.map((o) => o.name)) : '', !own?.percentComplete || c.kept || delivered ? '' : w.percentDone(own.percentComplete)].filter(Boolean);
   const action =
     own && ask ? (
       <View style={{ alignItems: phone ? 'stretch' : 'flex-end', gap: 4 }}>
@@ -161,6 +161,12 @@ function PartyRow({ w, c, me, side, links, today, said, ask, onSay }: PartyRowPr
               {c.kept ? doneText(locale, c.doneOn, 'medium') : late ? w.lateBy(calendarDaysBetween(late, today)) : date}
             </Words>
             <Words tone="mute">{facts.map((part, i) => (i || late || date ? ` · ${part}` : part)).join('')}</Words>
+            {last ? (
+              <>
+                {' · '}
+                <Words weight="600">{last}</Words>
+              </>
+            ) : null}
           </Words>
           {delivered ? (
             <Words as="note" weight="600">
@@ -172,11 +178,6 @@ function PartyRow({ w, c, me, side, links, today, said, ask, onSay }: PartyRowPr
               {line}
             </Words>
           ))}
-          {last ? (
-            <Words as="note" weight="600">
-              {last}
-            </Words>
-          ) : null}
           {mine?.note && !c.kept ? (
             <Words as="note" tone="mute" record="whole">
               {interpolate(words.yourNote, { note: mine.note })}
