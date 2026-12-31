@@ -6,6 +6,8 @@
  * and never as a date still to come (E168). The dates are worked out by
  * packages/domain/src/finish.ts and `contractDates` of packages/domain/src/status.ts; this only says them.
  */
+import { bothDays, eitherOf } from './bothDays';
+import { dayOffText, type OffDay } from './dayOff';
 import { formatDate, interpolate, pluralise, type Locale } from './format';
 import { finishAr } from './messages/finishAr';
 import { finishEn } from './messages/finishEn';
@@ -18,6 +20,11 @@ const words = (locale: Locale) => (locale === 'ar' ? finishAr : finishEn);
 export type DateLength = 'long' | 'medium' | 'short' | 'dayMonth';
 
 const dateOf = (locale: Locale, on: string, style: DateLength): string => (style === 'short' ? noBreak(formatDate(locale, on, 'short')) : formatDate(locale, on, style));
+
+const WITHOUT_YEAR: Readonly<Record<DateLength, DateLength>> = { long: 'dayMonth', medium: 'short', short: 'short', dayMonth: 'dayMonth' };
+
+/** How the first of two dates is written: the year is said once when both share it. */
+const firstOfTwo = (first: string, second: string, length: DateLength): DateLength => (first.slice(0, 4) === second.slice(0, 4) ? WITHOUT_YEAR[length] : length);
 
 /** A finish date and how many calendar days it falls after the contract date. */
 interface DateForWords {
@@ -137,12 +144,13 @@ export const doneText = (locale: Locale, on: string | null, length: DateLength =
 
 /**
  * A contract date: "due 15 June 2027", or both dates while the contract gives two and neither is settled,
- * "due 15 June or 22 June 2027; the contract gives two dates", the earlier first. `sources` adds where the
+ * "due 15 or 22 June 2027; the contract gives two dates", the earlier first. `sources` adds where the
  * contract gives each, for the person who settles it; `start` begins the line with it: "Due 15 June 2027".
+ * One that falls on a day off (`off`) is said with its working day: "due 15 May 2027 (a Saturday, so by 13 May)".
  */
 export function contractDateText(
   locale: Locale,
-  d: { due: string; source?: string | null; other: { date: string; source?: string | null } | null },
+  d: { due: string; source?: string | null; other: { date: string; source?: string | null } | null; off?: OffDay | null },
   options: { length?: DateLength; sources?: boolean; start?: boolean } = {},
 ): string {
   if (options.start) {
@@ -151,27 +159,25 @@ export function contractDateText(
   }
   const w = words(locale);
   const length = options.length ?? 'long';
-  const written = (date: string, source: string | null | undefined, style: DateLength | 'dayMonth') =>
-    options.sources && source ? interpolate(w.withSource, { date: dateOf(locale, date, style), source: contractSource(locale, source) }) : dateOf(locale, date, style);
-  if (!d.other) return interpolate(w.due, { date: written(d.due, d.source, length) });
-  const [a, b] = [{ date: d.due, source: d.source }, d.other].sort((x, y) => x.date.localeCompare(y.date)) as [{ date: string; source?: string | null }, { date: string; source?: string | null }];
+  const written = (at: { date: string; source?: string | null }) =>
+    options.sources && at.source ? interpolate(w.withSource, { date: dateOf(locale, at.date, length), source: contractSource(locale, at.source) }) : dateOf(locale, at.date, length);
+  const here = { date: d.due, source: d.source };
+  if (!d.other && d.off) {
+    const source = options.sources && d.source ? contractSource(locale, d.source) : null;
+    return interpolate(w.due, { date: dayOffText(locale, d.off, { day: (on) => dateOf(locale, on, length), near: (on) => dateOf(locale, on, WITHOUT_YEAR[length]), source }) });
+  }
+  if (!d.other) return interpolate(w.due, { date: written(here) });
   // Each date is in full where its source stands beside it.
-  const first = options.sources ? length : firstOfTwo(a.date, b.date, length);
-  return interpolate(w.dueTwo, { first: written(a.date, a.source, first), second: written(b.date, b.source, length) });
-}
-
-/** How the first of two dates is written: the year is said once when both share it. */
-function firstOfTwo(first: string, second: string, length: DateLength): DateLength | 'dayMonth' {
-  if (first.slice(0, 4) !== second.slice(0, 4)) return length;
-  return length === 'long' ? 'dayMonth' : length === 'medium' ? 'short' : length;
+  const [first, second] = here.date < d.other.date ? [here, d.other] : [d.other, here];
+  const dates = options.sources ? eitherOf(locale, written(first), written(second)) : dueDayText(locale, d.due, d.other.date, length);
+  return interpolate(w.dueTwo, { dates });
 }
 
 /**
- * The day something is due, inside a sentence with its own words: "15 Jun", or "15 Jun or 22 Jun" while
+ * The day something is due, inside a sentence with its own words: "15 Jun", or "15 or 22 Jun" while
  * the contract gives two dates for it and neither is settled.
  */
 export function dueDayText(locale: Locale, due: string, other: string | null | undefined, length: DateLength = 'long'): string {
   if (!other) return formatDate(locale, due, length);
-  const [a, b] = [due, other].sort() as [string, string];
-  return interpolate(words(locale).twoDays, { first: dateOf(locale, a, firstOfTwo(a, b, length)), second: dateOf(locale, b, length) });
+  return bothDays(locale, due, other, { day: (on) => dateOf(locale, on, length), first: (on) => dateOf(locale, on, length === 'long' ? 'dayMonth' : 'short') });
 }

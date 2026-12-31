@@ -773,7 +773,7 @@ test('a meeting brief prints and copies as its sheet alone, without Deputy’s c
     await expect(page.getByRole('main').getByText('Copied', { exact: true })).toBeVisible();
     const text = await page.evaluate(() => navigator.clipboard.readText());
     expect(text.startsWith('Meeting with Qamar Health Cluster\nMonday 15 March\nAs it stands on 10 March\n\nWhat we owe Qamar Health Cluster\n7 March  Solution design accepted. In the contract (Annex B, M2)\n')).toBe(true);
-    expect(text).toContain('15 June or 22 June  Release for user acceptance testing. The contract holds both dates');
+    expect(text).toContain('15 or 22 June  Release for user acceptance testing. The contract holds both dates');
     expect(text).toContain('What Qamar Health Cluster owes us\n');
     expect(text).toContain('23 May  Anonymised test data from the client. As first agreed');
     for (const ours of PRIVATE) expect(text).not.toContain(ours);

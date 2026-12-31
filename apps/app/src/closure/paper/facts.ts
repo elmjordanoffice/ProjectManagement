@@ -31,8 +31,8 @@ export function itemName(locale: Locale, item: Pick<SheetItem, 'type' | 'title' 
 /** A change request by its number alone, where a sentence names it: "The signed copy of CR-2 isn't here". */
 export const shortName = (locale: Locale, item: Pick<SheetItem, 'type' | 'title' | 'kind' | 'label'>): string => (item.type === 'outgoing' && item.kind === 'change_request' ? changeCode(item.label) : itemName(locale, item, undefined));
 
-/** Days from the day it was due to the day it was delivered: more than none is late, fewer is early. Nothing where a day is missing. */
-export const lateBy = (m: Pick<SheetMilestone, 'dueOn' | 'doneOn'>): number | null => (m.dueOn && m.doneOn ? dayNumber(m.doneOn) - dayNumber(m.dueOn) : null);
+/** Days from the day it was due to the day it was delivered: more than none is late, fewer is early. Nothing where a day is missing, or where the contract gives two and nobody has settled which it is late against. */
+export const lateBy = (m: Pick<SheetMilestone, 'dueOn' | 'dueOr' | 'doneOn'>): number | null => (m.dueOn && !m.dueOr && m.doneOn ? dayNumber(m.doneOn) - dayNumber(m.dueOn) : null);
 
 /** What is on the sheet of a part whose lines can be taken out, and what was taken out of it. Null where the pack has no such part. */
 export function partOf<T extends { out: string | null }>(all: readonly T[] | null): { shown: T[]; out: T[]; there: boolean } {

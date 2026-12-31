@@ -256,7 +256,7 @@ describe('a contract date', () => {
       const row = (await p.api('omar').sponsor.home.query({ projectId: p.ids.qpp })).milestones.find((m) => m.name === NAME)!;
       return [contractDateText('en', { due: health.date!, other: health.other ?? null }), contractDateText('en', { due: row.due!, other: row.other })];
     };
-    const open = 'due 15 June or 22 June 2027; the contract gives two dates';
+    const open = 'due 15 or 22 June 2027; the contract gives two dates';
     expect(await both()).toEqual([open, open]);
     const row = (await layla.plan.get.query({ projectId: p.ids.qpp })).tasks.find((t) => t.name === NAME)!;
     const settled = await layla.plan.updateTask.mutate({ taskId: row.id, version: row.version, altDeadline: null });

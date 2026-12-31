@@ -6,8 +6,10 @@ import { budgetMonth } from './budgetPageWords';
 import { clauseLabel } from './clauseLabel';
 import { contractPaperWords } from './contractPaperWords';
 import { formatDate, interpolate, isolate, LOCALES, pluralise, type Locale } from './format';
+import { inHeadline } from './headlines';
 import { documentsPageAr } from './messages/documentsPageAr';
 import { documentsPageEn } from './messages/documentsPageEn';
+import { isolateName } from './names';
 import { slipDay, type SlipReader } from './slipWords';
 
 export const documentsPageWords = (locale: Locale): typeof documentsPageEn => (locale === 'ar' ? documentsPageAr : documentsPageEn);
@@ -55,10 +57,11 @@ export function readingOf(locale: Locale, f: ReadForWords): { words: string; pla
   return { words: r.now ? paper.reading : paper.notRead, plain: false };
 }
 
-/** Under the large thing where files that the contract names aren't here. One file's clause stands after it. */
+/** Under the large thing where files that the contract names aren't here: which they are, unless it names the only one. One file's clause stands after it. */
 export function missingLine(locale: Locale, files: readonly string[]): string {
-  const names = files.map((f) => clauseLabel(locale, f));
-  return pluralise(locale, documentsPageWords(locale).line.missing, files.length, { file: names[0] ?? '', files: names.join(locale === 'ar' ? '، ' : ', ') });
+  const names = files.map((f) => isolateName(locale, clauseLabel(locale, f)));
+  const { named, missing } = documentsPageWords(locale).line;
+  return names.length === 1 && inHeadline(names[0]!) ? named : pluralise(locale, missing, files.length, { files: names.join(locale === 'ar' ? '، ' : ', ') });
 }
 
 /** What files say: "2 contract files say “hosting”, in 3 places", and "files" where one of them isn't the contract's. */

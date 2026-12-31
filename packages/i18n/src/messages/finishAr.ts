@@ -52,7 +52,6 @@ export const finishAr: typeof finishEn = {
     held_before_today: 'يثبّته الجدول الزمني على يوم مضى، فلا يمكن إعطاء موعد.',
   },
   due: 'الاستحقاق {date}',
-  dueTwo: 'الاستحقاق {first} أو {second}؛ وفي العقد موعدان',
-  twoDays: '{first} أو {second}',
+  dueTwo: 'الاستحقاق {dates}؛ وفي العقد موعدان',
   withSource: '{date} ({source})',
 };

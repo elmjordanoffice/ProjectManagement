@@ -3,6 +3,7 @@
  * messages/callDayEn.ts and callDayAr.ts: what each side owes the other, and, for the manager alone, what the client may
  * raise. A company is named as Today names it: an Arabic page says «العميل» for a client whose name is in Latin letters.
  */
+import { bothDays } from './bothDays';
 import { ARABIC, secondCount } from './counts';
 import { dayWords } from './dayWords';
 import { interpolate, pluralise, type Locale, type Plural } from './format';
@@ -30,7 +31,7 @@ export function callDayWords(locale: Locale, today: string) {
     deliveredOf: ({ on, answerBy }: { on: string; answerBy: string | null }) => interpolate(answerBy === null ? w.delivered : w.deliveredBy, { date: date(on), by: answerBy === null ? '' : date(answerBy) }),
     neededOn: (on: string) => interpolate(w.neededBy, { date: date(on) }),
     /** A day, or the two the contract holds. */
-    dayOf: (on: string, or: string | null) => (or ? interpolate(w.or, { date: date(on), other: date(or) }) : date(on)),
+    dayOf: (on: string, or: string | null) => bothDays(locale, on, or, { day: date }),
     answered: (answer: string) => interpolate(w.answer, { answer }),
     namedOf: (name: string) => interpolate(w.alone.named, { name: isolateName(locale, name) }),
     /** The client's own review, to be read out: its days, and what they rest on. */

@@ -61,6 +61,13 @@ describe('the contract’s own words for a date of the plan', () => {
     expect(provenBy(days, row('2027-06-15', 'Clause 4.3', both)).map((p) => [p.on, p.at.clause])).toEqual([['2027-06-15', '4.3'], ['2027-06-22', 'B.2']]);
   });
 
+  it('are those of the day off, where the plan has the working day before it', () => {
+    const saturday: WrittenDay = { on: '2027-05-15', places: [place('B.5', 'The production environment is ready by 15 May 2027.')], said: null };
+    const hosting = row('2027-05-13', 'Annex B, B.5');
+    const told = { ...hosting, occurrence: { ...hosting.occurrence!, off: { on: '2027-05-15', by: '2027-05-13', holiday: false } } };
+    expect(provenBy([...days, saturday], told).map((p) => [p.on, p.at.clause])).toEqual([['2027-05-15', 'B.5']]);
+  });
+
   it('are none for a day that the contract never writes', () => {
     expect(provenBy(days, row('2027-05-13', 'Annex B, B.5'))).toEqual([]);
     expect(provenBy(days, row(null, 'Clause 4.3'))).toEqual([]);

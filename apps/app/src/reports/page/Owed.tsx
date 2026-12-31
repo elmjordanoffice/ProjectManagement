@@ -54,7 +54,7 @@ export function NothingOwed() {
   );
 }
 
-export function Owed({ of: { items, kept, questions, promised, rhythms }, today, rules, readOnly }: { of: ReturnType<typeof useOwed>; today: string; rules: /** Null where they couldn't be read: then no day is said. */ readonly ReportRule[] | null; readOnly: boolean }) {
+export function Owed({ size = 'beside', of: { items, kept, questions, promised, rhythms }, today, rules, readOnly }: { size?: 'beside' | 'full'; of: ReturnType<typeof useOwed>; today: string; rules: /** Null where they couldn't be read: then no day is said. */ readonly ReportRule[] | null; readOnly: boolean }) {
   const { locale } = useLook();
   const w = reportsPageWords(locale);
   const asked = rhythms.map((q) => askQuestion(locale, today, q, { missing: [], nameOf: () => null }));
@@ -68,19 +68,21 @@ export function Owed({ of: { items, kept, questions, promised, rhythms }, today,
     const q = point.asked.of;
     const clause = (i: number) => clausePlace(locale, q.quotes[i]?.clause ?? '', q.quotes[i]?.documentTitle ?? undefined) ?? '';
     return (
-      <Tile tone="client" size="beside" name={point.asked.says.title}>
-        <Words tone="mute" style={{ marginTop: 2, marginBottom: 14 }}>
-          {q.quotes.length > 1 ? [w.rhythm.twoWeekly, w.rhythm.monthly].map((every, i) => interpolate(w.rhythm.line, { clause: clause(i), every })).join(' ') : point.asked.says.why}
-        </Words>
-        <AnswerWays point={point} of={answering} readOnly={readOnly} small />
-        <Words as="note" tone="mute" style={{ marginTop: 'auto', paddingTop: 16 }}>
-          {w.rhythm.then}
-        </Words>
+      <Tile tone="client" size={size} name={point.asked.says.title}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 28, rowGap: 14, marginTop: 2 }}>
+          <View style={{ flexShrink: 1, gap: 2 }}>
+            <Words tone="mute">{q.quotes.length > 1 ? [w.rhythm.twoWeekly, w.rhythm.monthly].map((every, i) => interpolate(w.rhythm.line, { clause: clause(i), every })).join(' ') : point.asked.says.why}</Words>
+            <Words tone="mute">{w.rhythm.then}</Words>
+          </View>
+          <View style={{ flexShrink: 1 }}>
+            <AnswerWays point={point} of={answering} readOnly={readOnly} small />
+          </View>
+        </View>
       </Tile>
     );
   }
   return (
-    <Tile tone="client" size="beside" name={w.owed.name} under={w.owed.under}>
+    <Tile tone="client" size={size} name={w.owed.name} under={w.owed.under}>
       {waits ?? (
         <Rows label={w.owed.name}>
           {promised.map((item) => {

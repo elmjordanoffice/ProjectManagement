@@ -157,6 +157,8 @@ type Shot = {
   ready: (page: Page, ar: boolean) => Promise<void>;
   /** The tablet is shot as a touch screen too, as a tablet held in the hand is: for screens whose keyboard hints a touch screen hides. */
   touch?: boolean;
+  /** A paper that goes on far under the fold is shot on a screen this tall, so that all of it can be read. */
+  tall?: number;
 };
 
 /** The page of that name, whole: its name as the app says it in the picture's language. */
@@ -188,6 +190,22 @@ async function planSet(request: APIRequestContext) {
   await settleDocuments(request);
   await preparePlanSet(request, SET);
   await prepareKickoff(request);
+}
+
+/** The plan set with the first email to the client in the language asked, written again where it stands in the other. */
+const emailIn = (language: 'en' | 'ar') => async (request: APIRequestContext) => {
+  await planSet(request);
+  type State = { drafts: { kind: string; run: { status: string } | null; draft: { email: { language: string } | null } | null }[] };
+  const email = async () => (await trpc<State>(request, 'kickoff.state', { projectId: DEMO.project }, 'query')).drafts.find((d) => d.kind === 'client_email')!;
+  if ((await email()).draft?.email?.language !== language) await trpc(request, 'kickoff.draft', { projectId: DEMO.project, kind: 'client_email', language }, 'mutation');
+  await expect.poll(async () => (await email()).draft?.email?.language, { timeout: 60_000, intervals: [500] }).toBe(language);
+};
+
+/** One of the two papers of the kick-off is open on its sheet. */
+async function kickoffReady(page: Page, ar: boolean, which: 'outline' | 'email') {
+  const w = kickoffPageWords(localeOf(ar));
+  await whole(page, w.name);
+  await page.getByRole('group', { name: w.which.label }).getByRole('button', { name: w.which[which], exact: true }).click();
 }
 
 /** A plan stands on its sheet: its name, and the first of its sections. */
@@ -320,10 +338,26 @@ const reportDraft = (request: APIRequestContext) =>
     const page = await trpc<Draft>(request, 'reports.get', { projectId: DEMO.project, id: created.id, locale: 'en' }, 'query');
     const penalty = page.entryChoices.find((e) => e.title === 'A late go-live triggers the delay penalty.')!;
     const added = await trpc<{ version: number }>(request, 'reports.setEntries', { id: created.id, version: page.version, add: [penalty.id], remove: [] }, 'mutation');
-    const due = page.laid[0]!.blocks.find((b) => b.key === 'milestones')!.figures.find((f) => f.label === 'Integration complete: due')!;
-    await trpc(request, 'reports.editFigure', { id: created.id, version: added.version, key: due.key, value: '2027-05-20' }, 'mutation');
+    const done = page.laid[0]!.blocks.find((b) => b.key === 'milestones')!.figures.find((f) => f.label === 'Project kick-off: done')!;
+    await trpc(request, 'reports.editFigure', { id: created.id, version: added.version, key: done.key, value: '2027-01-24' }, 'mutation');
     return created.id;
   })());
+
+type ReportKind = keyof Messages['reporting']['reportKinds'];
+const kindWork = new Map<ReportKind, Promise<string>>();
+/** A draft of a kind in both languages, with the hand-written answers' words where the kind has words, made once for the run. */
+const ofKind = (request: APIRequestContext, kind: ReportKind) => {
+  const made =
+    kindWork.get(kind) ??
+    (async () => {
+      await registers(request);
+      const { id } = await createReport(request, kind, { language: 'both' });
+      await worded(request, id);
+      return id;
+    })();
+  kindWork.set(kind, made);
+  return made;
+};
 
 /** Its own notes stand beside the sheet: the report has been read and laid out, and waits for its manager. */
 async function draftReady(page: Page, ar: boolean) {
@@ -378,6 +412,17 @@ function reportShots(): Shot[] {
       await p.getByRole('button', { name: menu.add, exact: true }).click();
       await expect(p.getByRole('dialog', { name: add.title }).getByRole('button').nth(1)).toBeVisible();
     }),
+    // The kinds that go to the team, the sponsor and the steering committee, each whole on its sheet, in the picture's language.
+    ...(['weekly_status', 'monthly', 'steering_pack', 'sponsor_summary'] as const).map((kind): Shot => ({
+      name: `report-${kind.replace('_', '-')}`,
+      signedIn: true,
+      path: async (r) => `/report/reports/${await ofKind(r, kind)}`,
+      tall: 2600,
+      ready: async (p) => {
+        await expect(p.getByRole('article').getByRole('heading').first()).toBeVisible();
+        await expect(p.getByRole('main').getByTestId('loading')).toHaveCount(0);
+      },
+    })),
   ];
 }
 
@@ -707,6 +752,15 @@ const approvedReport = (request: APIRequestContext) =>
     await registers(request);
     const { id } = await createReport(request, 'client_progress', { language: 'both' });
     await worded(request, id);
+    // The check dropped the opening's first paragraph, and the design with it: its manager writes that before approving it.
+    const { words } = await trpc<{ words: Record<'en' | 'ar', { points: { text: string }[] }> }>(request, 'reports.get', { projectId: DEMO.project, id, locale: 'en' }, 'query');
+    for (const [language, summary] of [
+      ['en', 'The solution design was due on 7 March 2027. It is being written, and comes to you for review next.'],
+      ['ar', 'كان موعد تصميم الحل 7 مارس 2027، وهو قيد الكتابة، ويصلكم للمراجعة بعدها.'],
+    ] as const) {
+      const { version } = await trpc<{ version: number }>(request, 'reports.get', { projectId: DEMO.project, id, locale: 'en' }, 'query');
+      await trpc(request, 'reports.editWords', { id, version, language, summary, points: words[language].points.map((p) => p.text) }, 'mutation');
+    }
     const { version } = await trpc<{ version: number }>(request, 'reports.get', { projectId: DEMO.project, id, locale: 'en' }, 'query');
     await trpc(request, 'reports.approve', { id, version, includeOnPurpose: false }, 'mutation');
     const link = async (days: number) => (await trpc<{ url: string }>(request, 'reportDelivery.makeLink', { id, days }, 'mutation')).url.split('/r/')[1]!;
@@ -831,6 +885,15 @@ function contractShots(): Shot[] {
         await tieDesign(request);
       },
     ),
+    // Its top, once every fact is checked and nothing that the contract leaves open waits.
+    {
+      ...shot('contract-settled', '/plan/contract', async (p, ar) => {
+        await at(p, ar, (m) => m.nav.contract);
+        await expect(p.getByRole('main').getByRole('heading', { level: 2 }).first()).toBeVisible();
+        await expect(p.getByRole('main').getByTestId('loading')).toHaveCount(0);
+      }),
+      tall: 1800,
+    },
     shot('dates', '/plan/contract?view=dates', datesReady),
     shot('dates-list', '/plan/contract?view=dates', async (p, ar) => {
       const list = await datesList(p, ar);
@@ -885,6 +948,12 @@ function contractShots(): Shot[] {
     shot('payment-request-draft', withSignatureRequest('draft', (id) => `/plan/documents/outgoing/${id}`), async (p, ar) => {
       await requestReady(p, ar);
       await expect(p.getByRole('button', { name: outgoingPageWords(localeOf(ar)).go.approve, exact: true })).toBeVisible();
+    }),
+    // The same request as its Arabic reader gets it, whichever language the app is in.
+    shot('payment-request-arabic', sentRequestPath, async (p, ar) => {
+      await requestReady(p, ar);
+      await p.getByRole('button', { name: reportPaperWords(localeOf(ar)).languages.ar, exact: true }).click();
+      await expect(p.locator('[lang="ar"][dir="rtl"]').filter({ hasText: /طلب\sدفعة/ }).last()).toBeVisible();
     }),
     shot('payment-request-sent', sentRequestPath, async (p, ar) => {
       const { due } = outgoingPageWords(localeOf(ar));
@@ -1077,6 +1146,18 @@ const SHOTS: Shot[] = [
     },
   },
   {
+    // Every file as a list, which a link to all of them opens.
+    name: 'documents-all',
+    signedIn: true,
+    path: '/plan/documents/all',
+    tall: 1500,
+    ready: async (p, ar) => {
+      await at(p, ar, (m) => m.nav.documents);
+      const { as } = documentsPageWords(localeOf(ar));
+      await expect(p.getByRole('table', { name: as.list }).getByRole('row').or(p.getByRole('list', { name: as.list }).getByRole('listitem')).first()).toBeVisible();
+    },
+  },
+  {
     name: 'document',
     signedIn: true,
     path: `/plan/documents/${CONTRACT}`,
@@ -1263,12 +1344,32 @@ const SHOTS: Shot[] = [
     name: 'kickoff',
     signedIn: true,
     path: '/plan/plans/kickoff',
-    prepare: planSet,
+    prepare: emailIn('en'),
     ready: async (p, ar) => {
-      const w = kickoffPageWords(localeOf(ar));
-      await whole(p, w.name);
-      await p.getByRole('group', { name: w.which.label }).getByRole('button', { name: w.which.email, exact: true }).click();
+      await kickoffReady(p, ar, 'email');
       await expect(p.getByRole('article').getByText('Dear Salma,').first()).toBeVisible();
+    },
+  },
+  {
+    // The first email in the client's language, whichever the project's papers are in.
+    name: 'kickoff-email-arabic',
+    signedIn: true,
+    path: '/plan/plans/kickoff',
+    prepare: emailIn('ar'),
+    ready: async (p, ar) => {
+      await kickoffReady(p, ar, 'email');
+      await expect(p.getByRole('article').getByText('الأستاذة سلمى المحترمة،').first()).toBeVisible();
+    },
+  },
+  {
+    name: 'kickoff-slides',
+    signedIn: true,
+    path: '/plan/plans/kickoff',
+    prepare: planSet,
+    tall: 2400,
+    ready: async (p, ar) => {
+      await kickoffReady(p, ar, 'outline');
+      await expect(p.getByRole('article').first()).toBeVisible();
     },
   },
   {
@@ -1507,7 +1608,7 @@ for (const shot of SHOTS.filter((s, at) => inPart(at) && (!ONLY || ONLY.has(s.na
         test(`${shot.name} ${size} ${locale} ${appearance}`, async ({ browser }) => {
           // The first shot of a project makes it, its contract read and its sprints run, which takes longer than any page.
           if (shot.prepare || shot.project || typeof shot.path === 'function') test.setTimeout(180_000);
-          const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, colorScheme: appearance, hasTouch: size === 'phone' || (size === 'tablet' && !!shot.touch), reducedMotion: 'reduce' });
+          const ctx = await browser.newContext({ viewport: { ...viewport, height: shot.tall ?? viewport.height }, deviceScaleFactor: 1, colorScheme: appearance, hasTouch: size === 'phone' || (size === 'tablet' && !!shot.touch), reducedMotion: 'reduce' });
           const page = await ctx.newPage();
           await presetLook(page, locale, appearance);
           if (shot.prepare) {

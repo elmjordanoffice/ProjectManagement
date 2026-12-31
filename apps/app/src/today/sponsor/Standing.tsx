@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { View } from 'react-native';
 import type { TileSize } from '@almodeer/tokens';
 import type { Finish } from '@almodeer/domain';
-import { acceptedOn, finishedText, isolate, noteMeta, projectStatusWord, updatedLine } from '@almodeer/i18n';
+import { acceptedOn, clauseLabel, finishedText, noteMeta, projectStatusWord, updatedLine } from '@almodeer/i18n';
 import { Stone } from '../../drawings';
 import { Second, Third, Tile, TileActs, useLook, Words, type Headline } from '../../kit';
 import { useTRPC } from '../../lib/trpc';
@@ -59,7 +59,7 @@ export function StatusTile({ home, leads, preview = false, size }: OfHome & { le
             {line.text}
             {line.source ? (
               <Words as="small" tone="mute" piece>
-                {`  ${isolate(line.source)}`}
+                {`  ${clauseLabel(locale, line.source)}`}
               </Words>
             ) : null}
           </Words>

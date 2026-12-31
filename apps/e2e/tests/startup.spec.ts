@@ -378,8 +378,9 @@ test('after the kick-off its page is a record: the drafts are still written, edi
   await chooseKickoff(page, 'First email');
   const email = page.getByRole('article', { name: 'First email to the client' });
   await expect(email.getByText(/^Dear Salma,/)).toBeVisible({ timeout: 60_000 });
-  // The page says that it never went, in one line, and offers no letter about a meeting that is over.
+  // The page says that it never went, in one line with the way to say that it did, and offers no letter about a meeting that is over.
   await expect(page.getByText('Nobody marked this email as sent.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Mark as sent', exact: true })).toBeVisible();
   await expect(email.getByRole('textbox')).toHaveCount(0);
 
   // It is still written where it stands once someone asks to change it, and kept without being asked.
@@ -398,7 +399,7 @@ test('after the kick-off its page is a record: the drafts are still written, edi
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('Qamar patient portal: our team and the kickoff');
 
   // Almodeer sends nothing: the project manager marks the email as sent from their own mail.
-  await fromMore(page, 'Mark as sent');
+  await page.getByRole('button', { name: 'Mark as sent', exact: true }).click();
   const mark = page.getByRole('dialog', { name: 'Mark the email as sent' });
   await expect(mark.getByText('Do this once it has gone from your own email.')).toBeVisible();
   await mark.getByRole('button', { name: 'Mark as sent' }).click();
@@ -454,6 +455,18 @@ test('drafting a kickoff draft again asks first, since Deputy’s new draft repl
   // Deputy's new draft takes the old one's place once the job is done.
   await expect.poll(async () => (await outline()).rowVersion, { timeout: 60_000 }).toBeGreaterThan(before.rowVersion);
   await expect(first).toBeVisible();
+
+  // It stands in one language at a time, so the other one is asked for the same way.
+  await page.getByRole('group', { name: 'The language it is written in' }).getByRole('button', { name: 'العربية' }).click();
+  const inArabic = page.getByRole('dialog', { name: 'Have it written in Arabic' });
+  await expect(inArabic.getByText('Deputy writes it anew in Arabic, from the approved charter. This one isn’t kept.')).toBeVisible();
+  await inArabic.getByRole('button', { name: 'Write it in Arabic' }).click();
+  await expect(inArabic).toBeHidden();
+  await expect(first).toBeHidden({ timeout: 60_000 });
+  await expect(page.getByRole('article', { name: 'Outline for the slides' }).getByText(/[\u0600-\u06ff]/).first()).toBeVisible();
+  await page.getByRole('group', { name: 'The language it is written in' }).getByRole('button', { name: 'English' }).click();
+  await page.getByRole('dialog', { name: 'Have it written in English' }).getByRole('button', { name: 'Write it in English' }).click();
+  await expect(first).toBeVisible({ timeout: 60_000 });
 });
 
 test('readiness follows the approved plans, the manager marks what Almodeer cannot see, and the stage moves', async ({ page }) => {
