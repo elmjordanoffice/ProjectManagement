@@ -5,7 +5,7 @@
  * reader only the parts their words read; a part a reader's words never read is not sent, and is
  * filled here only so the shared words can be called with one shape.
  */
-import { countsFromLine, noStatusWhy, reasonLines, type Locale, type ReasonForWords, type StatusReader } from '@almodeer/i18n';
+import { countsFromLine, messages, noStatusWhy, reasonLines, type Locale, type ReasonForWords, type StatusReader } from '@almodeer/i18n';
 import { type RiskRating } from '@almodeer/domain';
 import type { ReasonView, StatusView } from './data';
 
@@ -13,6 +13,9 @@ import type { ReasonView, StatusView } from './data';
 export function wordsReader(view: Pick<StatusView, 'reader'>): StatusReader {
   return view.reader === 'manager' ? 'manager' : view.reader === 'sponsor' ? 'sponsor' : 'other';
 }
+
+/** What opens the working behind the status. The organisation's leaders are given no reason, so for them it is the rule alone. */
+export const workingSaid = (locale: Locale, { reader }: Pick<StatusView, 'reader'>): string => (reader === 'leader' ? messages(locale).reporting.rule.title : messages(locale).sponsorDay.status.how);
 
 /** A reason in the shape the shared words read. */
 export function forWords(r: ReasonView): ReasonForWords {

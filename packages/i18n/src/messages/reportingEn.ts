@@ -73,6 +73,8 @@ export const reportingEn = {
     offTrack: {
       keyDate: 'at once, when the contract’s finish date for {key} ({due}) has passed and {key} is not done;',
       noKeyDate: 'at once, when the contract’s finish date has passed and the milestone due on it is not done (no milestone of the Schedule carries that date yet);',
+      /** For whoever isn't told which milestone that is. */
+      untold: 'at once, when the contract’s finish date has passed and the milestone due on it is not done;',
       spent: 'at once, when the costs entered are more than the whole budget;',
       likely: 'after 10 working days in a row in which the likely finish is after that date.',
     },

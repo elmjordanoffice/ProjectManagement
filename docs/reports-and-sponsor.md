@@ -589,10 +589,10 @@ As `docs/architecture.md` section 3.9 sets it:
 
 ### 9.6 How the rule is shown
 
-- **Beside the status,** on the sponsor's home, Today, Report and What the sponsor sees: the word and its stone, "Since {date}" «منذ {date}», "Last changed {date}, {time}" «آخر تغيير في {date}، {time}», and "Why" «لماذا».
+- **Beside the status,** on the sponsor's home, Today, Report and What the sponsor sees: the word and its stone, "Since {date}" «منذ {date}», and "Why" «لماذا». Where nothing counts against the project, Today says "Nothing counts against it today" «لا يُحتسب عليه شيء اليوم». "Last changed {date}, {time}" «آخر تغيير في {date}، {time}» stands in the working behind it ("How we know"), for the readers of the reasons, and on the portfolio's page of a project, beside the day it was worked out: the day a finish date or a reason last changed is not the day the status did.
 - **"Why"** lists the reasons that count, in the reader's words of section 9.2. For the managers it also lists, in a second group headed "Not counting yet" «لم تُحتسب بعد», the reasons that hold but have not held long enough, each with "Counts from {date} if it still holds." «يُحتسب من {date} إذا استمر.»
 - **"How this status is set"** opens the wording of section 9.3, the same for every reader.
-- The organisation's leaders without a project role see the status only: its word and stone, "Since" and "Last changed" (`docs/prd.md` section 3.2).
+- The organisation's leaders without a project role see the status only: its word and stone, and "Since" (`docs/prd.md` section 3.2). Their Today says that the project's own people read the reasons, offers a message to the project manager, and sets the contract's date for go-live beside it. "How this status is set" «كيف تُحدَّد هذه الحالة» opens the rule alone, without the milestone's name: they are given no reason and no forecast.
 
 ### 9.7 The project manager's note
 
