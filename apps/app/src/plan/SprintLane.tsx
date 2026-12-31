@@ -50,7 +50,7 @@ export function AddSprintsSheet({ weeks, onClose }: { weeks: number; onClose: ()
       foot={
         <>
           {add.error ? <NotSaved error={add.error} why={sprintsErrorText({ m }, add.error)} /> : null}
-          <Go wide waiting={add.isPending} notYet={!until ? w.until : none ? interpolate(w.noneFits, { date: day(locale, until) }) : undefined} onPress={() => until && add.mutate(until)}>
+          <Go wide waiting={add.isPending} notYet={until ? (none ? interpolate(w.noneFits, { date: day(locale, until) }) : null) : text.trim() ? m.dates.rule.errors.anchorDate : w.dayFirst} onPress={() => until && add.mutate(until)}>
             {adds?.length ? pluralise(locale, w.go, adds.length) : w.title}
           </Go>
         </>

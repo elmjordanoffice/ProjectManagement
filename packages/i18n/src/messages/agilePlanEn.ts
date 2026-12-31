@@ -33,6 +33,8 @@ export const agilePlanEn = {
     open: 'Add sprints',
     title: 'Add sprints',
     until: 'Until',
+    /** Beside the button while no day is chosen. */
+    dayFirst: 'Choose the day first',
     /** The next one laid out, and how long each takes. */
     help: '{sprint} starts on {date}. Each takes {weeks}, one after the other.',
     whole: 'A sprint that starts by then is added whole.',

@@ -210,7 +210,7 @@ test('“Add sprints until {date}” lays planned sprints back to back on a proj
     const page = await open(browser, 'layla', '/run/sprint/next', { on: sprints, look });
     await page.getByRole('button', { name: ar ? 'إضافة دورات' : 'Add sprints' }).click();
     const sheet = page.getByRole('dialog', { name: ar ? 'إضافة دورات' : 'Add sprints' });
-    await expect(sheet.getByText(ar ? /^تبدأ الدورة 1 في الأحد، 14 مارس 2027\. / : /^Sprint 1 starts on Sunday, 14 March 2027\. /)).toBeVisible();
+    await expect(sheet.getByText(ar ? /^تبدأ الدورة\s1 في الأحد، 14\sمارس\s2027\. / : /^Sprint\s1 starts on Sunday, 14\sMarch\s2027\. /)).toBeVisible();
     await sheet.getByRole('textbox', { name: ar ? 'حتى' : 'Until' }).fill('2027-04-30');
     await sheet.getByRole('textbox', { name: ar ? 'حتى' : 'Until' }).press('Tab');
     // Above the button, how many sprints it adds and where the first and last fall.
@@ -224,7 +224,7 @@ test('“Add sprints until {date}” lays planned sprints back to back on a proj
       await expect(page.getByRole('heading', { name: 'Plan Sprint 1' })).toBeVisible();
       // Asked for more, the sheet says which comes next and when.
       await more(page, 'Add sprints until a date');
-      await expect(page.getByRole('dialog', { name: 'Add sprints' }).getByText(/^Sprint 5 starts on Sunday, 9 May 2027\. /)).toBeVisible();
+      await expect(page.getByRole('dialog', { name: 'Add sprints' }).getByText(/^Sprint\s5 starts on Sunday, 9\sMay\s2027\. /)).toBeVisible();
     }
     await page.context().close();
   }
