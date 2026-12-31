@@ -236,8 +236,10 @@ export type ContentBlock =
        */
       figures: Record<string, string>;
       snapshotId: string | null;
-      /** When the status was last recorded; null while the status pipeline has recorded none and code computed it here. */
+      /** When the status last changed; null while the status pipeline has recorded none and code computed it here. */
       updatedAt: string | null;
+      /** The project's day of that; a report composed before it was kept named the day it was composed. */
+      updatedOn?: string;
       timeZone: string;
       /** The day the forecast was worked out, the today line of its visual. */
       computedOn: string;

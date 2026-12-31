@@ -663,10 +663,10 @@ function statusLines(
   lines.push({ text: forecastSentence(locale, forecast, reader), recordId: null, source: { measure: 'forecast', taskId: null }, flagged: false });
   const note = block.note ? interpolate(l.noteLine, { name: own(locale, block.note.by), date: day(locale, block.note.on), body: own(locale, block.note.body) }) : null;
   if (note) lines.push({ text: note, recordId: null, source: null, flagged: false });
-  // The status's sentence as everyone but the managers reads it, with the likely finish; its time on the day it was composed for.
+  // The status's sentence as everyone but the managers reads it, with the likely finish, and when it last changed.
   const fields: Partial<Record<StatusTextField, string>> = {
     'status.sentence': sponsorStatusSentence(locale, status, forecast, reader),
-    ...(block.updatedAt ? { 'status.updated': updatedLine(locale, block.updatedAt, block.timeZone, block.computedOn) } : {}),
+    ...(block.updatedAt ? { 'status.updated': updatedLine(locale, block.updatedAt, block.timeZone, block.updatedOn ?? block.computedOn) } : {}),
     ...(note ? { 'status.note': note } : {}),
   };
   const c = words(locale).charts;

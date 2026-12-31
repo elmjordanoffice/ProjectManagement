@@ -35,8 +35,8 @@ export function Managers({ stage }: { stage: Stage }) {
   if (!status.data || unanswered(all)) return <Coming title={m.nav.spaces.report} failed={status.error} onRetry={() => void Promise.all(all.filter((read) => read.isError).map((read) => read.refetch()))} />;
 
   const archived = !!project?.archivedOn;
-  const view = status.data;
-  const today = view.updated.on;
+  const { data: view } = status;
+  const { today } = view;
   const at = { locale, today };
   const start = project?.startsOn ?? null;
   const sees = sponsorSees(at, view, sent.data?.reports ?? null, start);

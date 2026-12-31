@@ -429,6 +429,7 @@ function statusBlock(s: ReportSources, req: ComposeRequest, f: Figures): Content
     figures,
     snapshotId: st.snapshotId,
     updatedAt: st.updatedAt,
+    ...(st.updatedOn ? { updatedOn: st.updatedOn } : {}),
     timeZone: s.project.timeZone,
     computedOn: s.today,
     money: { currency: s.project.currency, digits: s.project.digits },

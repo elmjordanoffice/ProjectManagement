@@ -11,7 +11,7 @@
  * managers read; so the pipeline runs as a manager of the project, the project manager first,
  * whoever's request it serves. The snapshot names no author and holds nothing that reader chose.
  */
-import { calendarFor, firstStatuses, projectStatus, STATUS_REASON_RULES, type ProjectStatus, type ShownSnapshot, type StatusInput, type StatusResult, type StoredReason, type StoredStatus } from '@almodeer/domain';
+import { calendarFor, firstStatuses, projectDayOf, projectStatus, STATUS_REASON_RULES, type ProjectClock, type ProjectStatus, type ShownSnapshot, type StatusInput, type StatusResult, type StoredReason, type StoredStatus } from '@almodeer/domain';
 import type { Calendar } from '@almodeer/schedule';
 import { sql, withContext, type Db, type Tx } from '@almodeer/db';
 import { todayIn } from '../plan/snapshot';
@@ -211,6 +211,15 @@ export async function runStatus(tx: Tx, projectId: string, userId: string, pinne
     changed: lastChange(shown),
     replay,
   };
+}
+
+/**
+ * "Last changed" of the status recorded last (`recordedAt`), on the project's day it was worked out for, which the pipeline's run
+ * knows. A snapshot that only names another version of the rule changed nothing of what is shown.
+ */
+export function changedWhen(run: StatusRun | null, recordedAt: string | Date, clock: ProjectClock): { on: string; at: string } {
+  const at = isoOf(recordedAt);
+  return (run?.snapshot?.computedAt === at && run.changed) || { on: projectDayOf(clock, at), at };
 }
 
 /** Who the pipeline runs as: the project manager, else a co-manager; null when the project has neither. */

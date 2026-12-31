@@ -38,7 +38,7 @@ import { sql, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 import { runSaved, type RunOutcome } from '../customReports/run';
 import { loadDue, type DueData } from '../living/load';
-import { runStatus, type StatusRun } from '../status/pipeline';
+import { changedWhen, runStatus, type StatusRun } from '../status/pipeline';
 import { readAgile, type AgileRecords } from '../sprintRecords/load';
 import { clockIn } from '../plan/clock';
 import { calendarOf, heldConstraint, readPlan, releaseHolds, type PlanData, type PlanSnapshot } from '../plan/snapshot';
@@ -48,7 +48,9 @@ export interface StatusSource {
   since: string;
   /** The snapshot it was read from; null when computed here because none is recorded yet. */
   snapshotId: string | null;
+  /** When it last changed, and the project's day of that. */
   updatedAt: string | null;
+  updatedOn: string | null;
   /** The reasons that count, as the rule words them. */
   reasons: StatusReason[];
   /** Why there is no status yet, and what builds up where that is why. */
@@ -260,24 +262,27 @@ async function statusOf(tx: Tx, projectId: string, userId: string, pinnedToday: 
     }>(sql`select snapshot_id, status, since_on::text, updated_at, reasons, note, note_by_name, note_at from app.project_status(${projectId})`)
   ).rows[0];
   // The day the note was written, in the project's time zone and on its calendar, as every other day of the report is.
+  const clock = clockIn(calendar.timeZone, calendar.today);
   const note =
     recorded?.note && recorded.note_by_name && recorded.note_at
-      ? { body: recorded.note, by: recorded.note_by_name, on: projectDayOf(clockIn(calendar.timeZone, calendar.today), recorded.note_at) }
+      ? { body: recorded.note, by: recorded.note_by_name, on: projectDayOf(clock, recorded.note_at) }
       : null;
   const none = (status: ProjectStatus) => {
     const noStatus = status === 'on_track' ? computed.noStatus : null;
     return { noStatus, first: noStatus === 'building' ? firstStatusAhead(computed.building) : [] };
   };
   if (!recorded?.snapshot_id) {
-    return { status: computed.status, since: computed.since, snapshotId: null, updatedAt: null, reasons: computed.reasons, ...none(computed.status), forecast: computed.forecast, note };
+    return { status: computed.status, since: computed.since, snapshotId: null, updatedAt: null, updatedOn: null, reasons: computed.reasons, ...none(computed.status), forecast: computed.forecast, note };
   }
+  const updated = changedWhen(run, recorded.updated_at, clock);
   // The recorded snapshot says which reasons count; the rule's run gives their words.
   const counting = new Set((recorded.reasons ?? []).filter((r) => r.counting).map((r) => r.key));
   return {
     status: recorded.status,
     since: recorded.since_on,
     snapshotId: recorded.snapshot_id,
-    updatedAt: new Date(recorded.updated_at).toISOString(),
+    updatedAt: updated.at,
+    updatedOn: updated.on,
     reasons: [...computed.reasons, ...computed.building].filter((r) => counting.has(r.key)),
     ...none(recorded.status),
     forecast: computed.forecast,

@@ -13,7 +13,7 @@ import { countsForConfidence, currencyDigits, firstStatusAhead, projectDayOf, sh
 import { sql, type Db, type Tx } from '@almodeer/db';
 import { clockIn } from '../plan/clock';
 import { runAs } from '../today/shared';
-import { refreshStatus, type StatusRun } from './pipeline';
+import { changedWhen, refreshStatus, type StatusRun } from './pipeline';
 
 /** How a reader reads the status: their words, and whether they read it in full. */
 export type StatusReaderKind = 'manager' | 'sponsor' | 'other' | 'leader';
@@ -68,6 +68,8 @@ export interface StatusView {
   since: string;
   /** "Last changed": the project's day the rule first read it as it stands, and the moment that was recorded. */
   updated: { on: string; at: string };
+  /** The project's today, for which this was read; on an archived project, the day it was archived. A page counts its days from here, never from the day the status last changed. */
+  today: string;
   timeZone: string;
   /** The snapshot a comment on the status is about; null for the leaders, who read no comment. */
   snapshotId: string | null;
@@ -233,12 +235,9 @@ export async function composeStatus(tx: Tx, projectId: string, run: StatusRun | 
   const timeZone = project.time_zone;
   const clock = clockIn(timeZone, pinned);
   const currency = project.currency.trim();
-  const at = new Date(row.updated_at).toISOString();
-  // The project's day it was worked out for, which the pipeline's run knows; screens name "Last changed" on it. A snapshot that
-  // only names another version of the rule changed nothing of what is shown.
-  const updated = (run?.snapshot?.computedAt === at && run.changed) || { on: projectDayOf(clock, at), at };
+  const updated = changedWhen(run, row.updated_at, clock);
   const noStatus = row.status === 'on_track' ? (run?.result.noStatus ?? null) : null;
-  const base = { projectId, reader, status: row.status, shown: noStatus ? null : shownStatus(row.status, run?.result.forecast.case === 'finished'), noStatus, since: row.since_on, updated, timeZone, money: { currency, digits: currencyDigits(currency) } };
+  const base = { projectId, reader, status: row.status, shown: noStatus ? null : shownStatus(row.status, run?.result.forecast.case === 'finished'), noStatus, since: row.since_on, updated, today: run?.day ?? clock.today, timeZone, money: { currency, digits: currencyDigits(currency) } };
   // "How this status is set": version 2 on a project whose work runs in sprints, version 1 otherwise (docs/delivery-and-agile.md section 17.3).
   const used = run ? statusRuleFor(run.read.evidence, run.day) : STATUS_RULE;
   const rule: StatusView['rule'] = { key: null, version: used.version, since: used.since, agile: run?.read.evidence.agile ? (run.read.evidence.agile.cadence === 'flow' ? 'flow' : 'sprints') : null };
