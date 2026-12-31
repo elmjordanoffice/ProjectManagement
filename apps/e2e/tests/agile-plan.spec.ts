@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { interpolate } from '@almodeer/i18n';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
 import { DEMO, expectAccessible, heading, presetLook, signInAs, trpc, USERS } from './helpers';
@@ -96,6 +97,11 @@ test('the contract fills a new project’s details from its own words, each with
   await expect(ar.getByRole('textbox', { name: w.finish })).toHaveValue('29 يوليو 2027');
   await expect(ar.getByRole('button', { name: /البند\s*3\.4/ }).first()).toBeVisible();
   await expectAccessible(ar);
+  // Nothing waits any more for the projects that the next journeys start.
+  await ar.getByRole('button', { name: interpolate(w.back, { step: w.step.contract }), exact: true }).click();
+  await ar.getByRole('button', { name: w.contract.over, exact: true }).click();
+  await ar.getByRole('button', { name: w.contract.overDo, exact: true }).click();
+  await expect(ar.getByRole('button', { name: w.contract.choose })).toBeVisible();
   await ar.context().close();
 });
 

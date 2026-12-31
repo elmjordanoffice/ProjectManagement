@@ -26,8 +26,11 @@ export interface DatesLineProps {
   days: readonly LineDay[];
   /** The one sentence for the whole of it. */
   said: string;
-  /** What is pressed over a day's words: it takes the place it is given, and says the day itself. */
-  onDay?: (i: number, place: ViewStyle) => ReactNode;
+  /**
+   * What is pressed over a day's words: it takes the place it is given, and says the day itself. The line is laid out a moment after its
+   * days change, so it can ask for one that has just gone.
+   */
+  onDay?: (on: Day, place: ViewStyle) => ReactNode;
 }
 
 interface Facts {
@@ -108,7 +111,7 @@ export function DatesLine({ today, days, said, onDay }: DatesLineProps) {
               </>
             ),
             labels: labelsOf(laid, come, pressed),
-            press: onDay ? laid.names.map(({ i, s, y, w, end }) => <Spot key={laid.of.days[i]!.on} at={{ s: end ? s - w : s, y, w }} on={(place) => onDay(i, place)} />) : null,
+            press: onDay ? laid.names.map(({ i, s, y, w, end }) => <Spot key={laid.of.days[i]!.on} at={{ s: end ? s - w : s, y, w }} on={(place) => onDay(laid.of.days[i]!.on, place)} />) : null,
           })}
         />
       ) : null}
@@ -151,11 +154,13 @@ function Spot({ at, on }: { at: { s: number; y: number; w: number }; on: (place:
 }
 
 function labelsOf({ of, bare, names, months, today }: Laid, come: SharedValue<number>, pressed: boolean): Label[] {
+  // With no days yet nothing is drawn behind these words, and they need no ground of their own.
+  const empty = !of.days.length;
   const words = (piece: Piece) => <LineWords piece={piece} of={of} pressed={pressed} />;
   return [
     ...names.map(({ i, s, y, w, end }): Label => ({ key: `name:${of.days[i]!.on}`, s, y, w, a: end ? 'end' : 'start', silent: true, words: <Lit come={come}>{words({ is: 'name', i, bare })}</Lit> })),
-    ...months.map(({ on, s, y, year }): Label => ({ key: `month:${on}`, s, y, w: 90, silent: true, words: words({ is: year ? 'year' : 'month', on }) })),
-    { key: 'today', ...today, w: 120, silent: true, words: <Today /> },
+    ...months.map(({ on, s, y, year }): Label => ({ key: `month:${on}`, s, y, w: 90, bare: empty, silent: true, words: words({ is: year ? 'year' : 'month', on }) })),
+    { key: 'today', ...today, w: 120, bare: empty, silent: true, words: <Today /> },
   ];
 }
 

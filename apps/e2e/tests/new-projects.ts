@@ -16,6 +16,8 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 
 /** The Wadi Ghaim contract fixture, as a file to choose and as bytes to upload. */
 export const WADI_CONTRACT_PATH = path.resolve(here, '../fixtures/contracts/wadi-ghaim-contract.docx');
+/** One that names seven dates of its own, some of which it leaves open (packages/documents/scripts/openDatesFixtures.ts). */
+export const RIMAL_CONTRACT_PATH = path.resolve(here, '../fixtures/contracts/rimal-clinic-fit-out.docx');
 const WADI_CONTRACT = readFileSync(WADI_CONTRACT_PATH);
 
 export interface MadeProject {

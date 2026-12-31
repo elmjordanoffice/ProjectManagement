@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { approachName, firstContractWords, headlines, interpolate, pluralise } from '@almodeer/i18n';
+import { approachName, firstContractWords, headlines, interpolate, pluralise, type Locale } from '@almodeer/i18n';
 import { WayPicture } from '../approach/WayPicture';
 import { InItsWords, type SourceOf } from '../contract/InItsWords';
 import { nextWords, WrittenDates } from '../contract/WrittenDates';
@@ -11,6 +11,7 @@ import { namedIn } from '../contract/written';
 import { ContractFiles, KeptHere } from './ContractFiles';
 import { useSaysKeptDate } from './data';
 import { clauseAt, sourceOfClause, type KeptContract } from './kept';
+import { useLineComes } from './lineGoes';
 import type { Rising } from './rising';
 import { useStart } from './start';
 
@@ -24,47 +25,62 @@ const LEAST = 360;
  * (docs/delivery-and-agile.md section 4.2). The line of the months to come stands there from the start, and the dates come onto it.
  */
 export function ContractStep({ held }: { /** Files are held over the page. */ held: boolean }) {
-  const { kept, rising } = useStart();
+  const { locale } = useLook();
+  const { kept, rising, setup } = useStart();
+  const found = kept?.files.some((f) => f.kind === 'contract') ? kept : null;
   const contract = rising.find((f) => f.kind === 'contract');
-  // The page keeps its height while a file goes up and is read.
+  const at = { locale, today: setup.today };
+  const line = useLineComes();
+  const says = found ? foundSays(found)(at) : contract ? headlines.newProject[contract.state === 'refused' ? contract.why! : contract.state === 'waiting' ? 'sending' : contract.state](at) : headlines.newProject.start(at);
+  // The page keeps its height while a file goes up and is read. Its large line and its line of time are the same ones throughout, so the
+  // dates come onto the line that has stood there.
   return (
     <View style={{ minHeight: LEAST }}>
-      {kept?.files.some((f) => f.kind === 'contract') ? <Found kept={kept} held={held} /> : contract ? <OnItsWay file={contract} /> : <Before held={held} />}
+      <LargeThing says={says} landing="step" live />
+      <View style={{ marginTop: 14, maxWidth: 680, gap: 4 }}>{found ? <FoundWords kept={found} /> : contract ? <WayWords file={contract} /> : <FirstWords />}</View>
+      <View ref={line} style={{ marginTop: 36 }}>
+        <WrittenLine today={setup.today} days={found?.days ?? NONE} sourceOf={found ? sourceIn(found) : undefined} />
+      </View>
+      {found ? <Found kept={found} held={held} /> : contract ? <OnItsWay file={contract} /> : <Before held={held} />}
     </View>
   );
 }
 
-/** The one large line, what is said under it, and the line of time. All that a state of this step has is under these. */
-function Top({ says, children, days = [], sourceOf }: { says: Headline; children?: ReactNode; days?: KeptContract['days']; sourceOf?: SourceOf }) {
-  const { setup } = useStart();
+const NONE: KeptContract['days'] = [];
+const sourceIn =
+  (kept: KeptContract): SourceOf =>
+  (locale, place) =>
+    sourceOfClause(locale, clauseAt(kept, place));
+
+/** The large line of a contract that was read. */
+function foundSays(kept: KeptContract): (at: { locale: Locale; today: string }) => Headline {
+  const n = namedIn(kept);
+  return n ? (at) => headlines.contract.names(at, { n }) : kept.hijri.length ? headlines.newProject.hijri : headlines.newProject.noDate;
+}
+
+function FirstWords() {
+  const { locale } = useLook();
+  const { w, template, set } = useStart();
   return (
     <>
-      <LargeThing says={says} landing="step" live />
-      <View style={{ marginTop: 14, maxWidth: 680, gap: 4 }}>{children}</View>
-      <View style={{ marginTop: 36 }}>
-        <WrittenLine today={setup.today} days={days} {...(sourceOf && { sourceOf })} />
-      </View>
+      <Words tone="mute">{firstContractWords(locale).before}</Words>
+      {template ? (
+        <View>
+          <Words>{interpolate(w.contract.fromTemplate, { name: template.name })}</Words>
+          <Act onPress={() => set({ template: null })}>{w.contract.noTemplate}</Act>
+        </View>
+      ) : null}
     </>
   );
 }
 
 /** Nothing is chosen yet: one button, and a quiet line for whoever has no contract. */
 function Before({ held }: { held: boolean }) {
-  const { layout, locale, touch } = useLook();
-  const { w, template, choose, set, begun, over } = useStart();
-  const f = firstContractWords(locale);
+  const { layout, touch } = useLook();
+  const { w, choose, begun, over } = useStart();
   const phone = layout === 'phone';
   return (
     <>
-      <Top says={headlines.newProject.start({ locale })}>
-        <Words tone="mute">{f.before}</Words>
-        {template ? (
-          <View>
-            <Words>{interpolate(w.contract.fromTemplate, { name: template.name })}</Words>
-            <Act onPress={() => set({ template: null })}>{w.contract.noTemplate}</Act>
-          </View>
-        ) : null}
-      </Top>
       <View style={{ marginTop: 32, ...(phone ? { gap: 8 } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 24, rowGap: 8 }) }}>
         <Go wide={phone} onPress={() => choose()}>
           {w.contract.choose}
@@ -117,17 +133,18 @@ function Without({ children }: { children?: ReactNode }) {
   );
 }
 
+function WayWords({ file }: { file: Rising }) {
+  const f = firstContractWords(useLook().locale);
+  return <Words tone="mute">{file.state === 'refused' ? f.refused[file.why!] : file.state === 'lost' || file.state === 'failed' ? f[file.state] : f.before}</Words>;
+}
+
 /** The contract is on its way, or can't be read. What it is called and how far it is stands with it. */
 function OnItsWay({ file }: { file: Rising }) {
   const { locale } = useLook();
   const { w, choose, again } = useStart();
   const f = firstContractWords(locale);
-  const says = headlines.newProject[file.state === 'refused' ? file.why! : file.state === 'waiting' ? 'sending' : file.state];
   return (
     <>
-      <Top says={says({ locale })}>
-        {file.state === 'refused' ? <Words tone="mute">{f.refused[file.why!]}</Words> : file.state === 'lost' || file.state === 'failed' ? <Words tone="mute">{f[file.state]}</Words> : <Words tone="mute">{f.before}</Words>}
-      </Top>
       <View style={{ marginTop: 32, maxWidth: 560 }}>
         <ContractFiles />
       </View>
@@ -157,15 +174,30 @@ export function OnToDetails({ wide = true }: { wide?: boolean }) {
   );
 }
 
-/** The contract's own dates: on their line, and under it each in its sentence, with its clause. */
+/** Which of its dates is next, or why there is none. */
+function FoundWords({ kept }: { kept: KeptContract }) {
+  const { locale } = useLook();
+  const { setup } = useStart();
+  const f = firstContractWords(locale);
+  const lone = kept.hijri.length;
+  if (namedIn(kept))
+    return (
+      <>
+        <Words>{nextWords(locale, setup.today, kept, sourceIn(kept))}</Words>
+        <Words tone="mute">{setup.deputy ? f.later : f.alone}</Words>
+      </>
+    );
+  if (lone) return <Words>{`${pluralise(locale, f.hijri.said, lone)} ${f.hijri.yours}`}</Words>;
+  return <Words>{`${pluralise(locale, f.none.said, kept.files.reduce((sum, one) => sum + one.clauses, 0))} ${f.none.annex}`}</Words>;
+}
+
+/** The contract's own dates, under their line: each in its sentence, with its clause. */
 function Found({ kept, held }: { kept: KeptContract; held: boolean }) {
   const { locale, layout } = useLook();
   const { width } = usePage();
-  const { setup } = useStart();
+  const { today } = useStart().setup;
   const f = firstContractWords(locale);
-  const { today } = setup;
-  const at = { locale, today };
-  const sourceOf: SourceOf = (l, place) => sourceOfClause(l, clauseAt(kept, place));
+  const sourceOf = sourceIn(kept);
   const says = useSaysKeptDate();
   const n = namedIn(kept);
   const lone = kept.hijri.length;
@@ -194,18 +226,6 @@ function Found({ kept, held }: { kept: KeptContract; held: boolean }) {
   ) : null;
   return (
     <>
-      <Top says={n ? headlines.contract.names(at, { n }) : lone ? headlines.newProject.hijri(at) : headlines.newProject.noDate(at)} days={kept.days} sourceOf={sourceOf}>
-        {n ? (
-          <>
-            <Words>{nextWords(locale, today, kept, sourceOf)}</Words>
-            <Words tone="mute">{setup.deputy ? f.later : f.alone}</Words>
-          </>
-        ) : lone ? (
-          <Words>{`${pluralise(locale, f.hijri.said, lone)} ${f.hijri.yours}`}</Words>
-        ) : (
-          <Words>{`${pluralise(locale, f.none.said, kept.files.reduce((sum, one) => sum + one.clauses, 0))} ${f.none.annex}`}</Words>
-        )}
-      </Top>
       {beside ? (
         <View style={{ marginTop: 36, flexDirection: 'row', columnGap: 48, alignItems: 'flex-start' }}>
           <View style={{ flex: 1, minWidth: 0 }}>{dates}</View>

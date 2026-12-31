@@ -3,7 +3,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
 import { DEMO, USERS, drawn, expectAccessible, expectDemo, heading, mainNav, presetLook, projectButton, signInAs, trpc, expectPage, spareOnToday } from './helpers';
 import { told, undoBeside } from './plan-pages';
-import { choose, confirmMilestones, makeProject, onProject, suggested, WADI_CONTRACT_PATH } from './new-projects';
+import { choose, confirmMilestones, makeProject, onProject, suggested, RIMAL_CONTRACT_PATH, WADI_CONTRACT_PATH } from './new-projects';
 
 /**
  * New projects and how the work runs (docs/delivery-and-agile.md section 22.3, step 3f-a), on a fresh
@@ -87,8 +87,10 @@ test('F1: Layla starts Wadi Ghaim refill app from its contract, whose dates come
   await page.getByRole('button', { name: 'Choose the contract' }).click();
   await (await chooser).setFiles(WADI_CONTRACT_PATH);
   await expect(step(page, 'The contract names 4 dates')).toBeVisible({ timeout: 30_000 });
-  const written = page.getByRole('main').getByRole('list').filter({ hasText: '29 July 2027' });
-  await expect(written.getByRole('listitem')).toHaveCount(4);
+  // Those to come stand first, and the one that has passed by itself under them.
+  const written = page.getByRole('main').getByRole('list').filter({ hasText: 'complete the rollout' });
+  await expect(written.getByRole('listitem')).toHaveCount(3);
+  await expect(page.getByRole('main').getByRole('listitem').filter({ hasText: 'The Agreement starts on 3 January 2027.' })).toHaveCount(1);
   await written.getByRole('button', { name: 'Clause 3.4', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Clause 3.4', exact: true })).toContainText('complete the rollout to every branch by 29 July 2027');
   await page.keyboard.press('Escape');
@@ -249,6 +251,16 @@ test('a contract that has no project yet is there again for Layla after a reload
   await page.reload();
   await expect(step(page, 'The contract names 4 dates')).toBeVisible();
   const files = page.getByRole('list', { name: 'The contract and its annexes' });
+  await expect(files.getByRole('listitem')).toHaveCount(1);
+
+  // An annex brings its own dates onto the line, and takes them with it when it is taken out.
+  const more = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Add an annex' }).click();
+  await (await more).setFiles(RIMAL_CONTRACT_PATH);
+  await expect(files.getByRole('listitem')).toHaveCount(2);
+  await expect(step(page, 'The contract names 4 dates')).toHaveCount(0);
+  await files.getByRole('button', { name: 'Take rimal-clinic-fit-out.docx out' }).click();
+  await expect(step(page, 'The contract names 4 dates')).toBeVisible();
   await expect(files.getByRole('listitem')).toHaveCount(1);
 
   // Another person who may start projects here finds the page as it is at first, and no word of it in the search.

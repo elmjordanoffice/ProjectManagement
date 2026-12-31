@@ -113,10 +113,11 @@ async function contractMilestones(tx: Tx, projectId: string) {
 export const newProjectRouter = router({
   /**
    * Whether the person may create a project here, and may name someone else its project manager (section 4.1); and whether a contract
-   * of theirs waits for one, which is told without opening it.
+   * of theirs waits for one, which is told without opening it. A new project has no time zone yet, so its dates are counted from today
+   * in UTC, on the pinned calendar under test.
    */
   access: orgProcedure.query(({ ctx }) =>
-    ctx.run(async (tx) => ({ canCreate: await canCreate(tx), namesManager: ctx.orgRole === 'owner' || ctx.orgRole === 'admin', contractWaits: await hasKept(tx) })),
+    ctx.run(async (tx) => ({ canCreate: await canCreate(tx), namesManager: ctx.orgRole === 'owner' || ctx.orgRole === 'admin', contractWaits: await hasKept(tx), today: todayIn('UTC', ctx.config.ALMODEER_TODAY) })),
   ),
 
   /**
@@ -143,7 +144,6 @@ export const newProjectRouter = router({
             )
           ).rows
         : [];
-      // A new project has no time zone yet, so its dates are offered from today in UTC, on the pinned calendar under test.
       return { organisation, templates, codes, members, namesManager, deputy: ctx.ai().available, today: todayIn('UTC', ctx.config.ALMODEER_TODAY) };
     }),
   ),

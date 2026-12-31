@@ -20,8 +20,8 @@ export function WrittenLine({ days, today, sourceOf = inDocument }: { days: read
       today={today}
       days={all.map(({ on, name }) => ({ on, name }))}
       said={all.length ? pluralise(locale, f.line, all.length, { list: joinList(locale, list) }) : f.empty}
-      onDay={(i, place) => {
-        const { on, source } = all[i]!;
+      onDay={(on, place) => {
+        const source = all.find((day) => day.on === on)?.source;
         return source ? <SourceSpot key={on} source={source} said={[slipDay(at, on), source.label].join(locale === 'ar' ? '، ' : ', ')} style={place} /> : null;
       }}
     />

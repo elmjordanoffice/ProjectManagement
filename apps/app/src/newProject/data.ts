@@ -3,12 +3,14 @@
  * contract, and starting it (`project.ts`).
  */
 import { Platform } from 'react-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { answerOf, inItsList, saysOf, useAnswered, type SaysDate } from '../contract/OpenDates';
+import { ways } from '../kit/ways';
 import { sendForm } from '../lib/send';
 import { errorCode, openOrg, useTRPC } from '../lib/trpc';
+import { NEW_PROJECT } from '../shell/navOrder';
 import { useSession } from '../state/session';
 import type { KeptContract } from './kept';
 import { startIn, type Made } from './project';
@@ -20,6 +22,16 @@ export type NewProjectSetup = AppRouterOutputs['newProject']['setup'];
 export function useCreateAccess() {
   const trpc = useTRPC();
   return useQuery(trpc.newProject.access.queryOptions(undefined, { staleTime: 60_000 }));
+}
+
+/** The page that starts a project, and what it offers, are there before anybody goes on to it from a page whose one action leads there. */
+export function useNewProjectAhead(): void {
+  const trpc = useTRPC();
+  const qc = useQueryClient();
+  useEffect(() => {
+    ways.near(NEW_PROJECT, 'rests');
+    void qc.prefetchQuery(trpc.newProject.setup.queryOptions());
+  }, [trpc, qc]);
 }
 
 /** What the page offers: the templates, our side's name, the members an owner or administrator may name, whether Deputy is on. */
