@@ -211,8 +211,8 @@ const carried = (page: Page): Promise<Carried> =>
       // The bar itself: what it is drawn in is as wide as all of the row's marks.
       const { left: x, right: end } = bar.querySelector('path')!.getBoundingClientRect();
       const up = Number(getComputedStyle(bar.querySelector('svg')!).translate.split(' ')[1]?.replace('px', '') ?? 0);
-      const named = line.querySelector('[data-row]');
-      return [name, { x, end, marks: strong(bar), name: whole(named), words: words ? whole(words) : 0, inks: inks([named, words]), takes: parseFloat(getComputedStyle(bar).transitionDuration), says: said(words), up }] as const;
+      const title = line.querySelector('[data-row]');
+      return [name, { x, end, marks: strong(bar), name: whole(title), words: words ? whole(words) : 0, inks: inks([title, words]), takes: parseFloat(getComputedStyle(bar).transitionDuration), says: said(words), up }] as const;
     });
     const ground = document.querySelector('[data-bubble="ground"]')?.getBoundingClientRect();
     const words = document.querySelector('[data-bubble="words"]');
@@ -701,6 +701,7 @@ const moving: Check[] = [
   answers('plan', 1440),
   answers('today', 1440),
   answers('plan', 1024),
+  answers('plan', 820),
   ...slides,
 ];
 
