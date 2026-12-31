@@ -7,16 +7,15 @@
 import { useMemo, useState } from 'react';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { finishOf } from '@almodeer/domain';
-import { movedText, planHomeWords, waitForText, type PlanHomeWords } from '@almodeer/i18n';
+import { movedText, planHomeWords, type PlanHomeWords } from '@almodeer/i18n';
 import { usePartyCommitments } from '../commitments/data';
 import { methodOf } from '../health/compose';
 import { Method } from '../health/Finish';
 import { Loading, NotLoaded, PageHead, Tile, TilePage, useLook, useTilesInFrame, type Way } from '../kit';
 import { useDatesView } from '../living/data';
 import { guestPlanSentence, ownedPlanSentence, teamPlanSentence } from '../overview/answers';
-import { usePlanActions } from '../plan/actions';
 import { usePlan, usePlanLive, useSeesPlan, type PlanSnapshot } from '../plan/data';
-import { lastWork } from '../plan/lastWork';
+import { useGoLiveWaits } from '../plan/goLiveWaits';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { useDraftingState, useGaps, usePrepareRegisters, useProposals } from '../registers/data';
 import { DRAFTS_PART } from '../registers/registerHref';
@@ -109,8 +108,7 @@ function Loaded({ w, plan, status, reads, pages, tries, failed, over, moved }: L
   const manages = useManages();
   const router = useRouter();
   const sheet = useTaskSheet();
-  const actions = usePlanActions();
-  const [linking, setLinking] = useState(false);
+  const goLiveWaits = useGoLiveWaits(plan);
   const { focus } = useLocalSearchParams<{ focus?: string }>();
   const people = usePeople();
   const [open, setOpen] = useState<'gaps' | 'drafts' | 'moved' | 'method' | null>(null);
@@ -124,13 +122,6 @@ function Loaded({ w, plan, status, reads, pages, tries, failed, over, moved }: L
   const client = people.data?.parties.find(({ kind }) => kind === 'client') ?? null;
   const unlinked = finish?.unlinked ?? null;
   const act = firstAct({ manages, over, tasks: plan.counts.tasks, unlinked, contract: reads.documents ? reads.documents.some(({ kind }) => kind === 'contract') : null, toCheck: reads.reading?.counts?.proposed ?? 0 });
-
-  const last = act === 'order' ? lastWork(plan) : null;
-  const link = async (predecessorId: string, successorId: string) => {
-    setLinking(true);
-    await actions.addLink({ predecessorId, successorId });
-    setLinking(false);
-  };
 
   // Today's "drafts to confirm" and Deputy's panel open the page at them.
   const atDrafts = focus === DRAFTS_PART && !!state?.started;
@@ -160,7 +151,7 @@ function Loaded({ w, plan, status, reads, pages, tries, failed, over, moved }: L
     finish,
     owed: ownedPlanSentence(m, locale, { client, tasks: plan.tasks }),
     act: act && { is: act, ...(act === 'order' && finish?.key ? { onPress: () => sheet.open(finish.key!.taskId, undefined, 'order') } : {}) },
-    wait: last && plan.keyDate ? { words: waitForText(locale, last.name), onPress: () => void link(last.id, plan.keyDate!.taskId), waiting: linking } : null,
+    wait: act === 'order' ? (goLiveWaits?.wait ?? null) : null,
     phaseBefore: act === 'order' && phaseBefore(plan, finish?.key?.taskId),
     tries,
     failed,

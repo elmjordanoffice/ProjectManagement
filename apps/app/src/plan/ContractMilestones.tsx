@@ -10,7 +10,7 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { formatDate, interpolate, pluralise, unlinkedDates, unlinkedWords, waitForText, type ScheduleWords } from '@almodeer/i18n';
+import { formatDate, interpolate, pluralise, unlinkedWords, type ScheduleWords } from '@almodeer/i18n';
 import { Diamond } from '../drawings/marks';
 import { Act, Go, NotSaved, Panel, Row, Rows, Second } from '../kit/parts';
 import { useLook } from '../kit/look';
@@ -18,11 +18,10 @@ import { Words } from '../kit/Words';
 import { saveErrorText } from '../lib/readErrorText';
 import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
-import { usePlanActions } from './actions';
 import { usePlan } from './data';
+import { useGoLiveWaits } from './goLiveWaits';
 import { lastWork } from './lastWork';
 import { useSaid } from './said';
-import { useTaskSheet } from './TaskSheet';
 
 function useContractMilestones() {
   const trpc = useTRPC();
@@ -42,9 +41,7 @@ function AddPanel({ data, onClose }: { data: Offered; onClose: () => void }) {
   const say = useSaid();
   const { project } = useSession();
   const projectId = project?.id ?? '';
-  const plan = usePlan().data;
-  const actions = usePlanActions();
-  const sheet = useTaskSheet();
+  const waits = useGoLiveWaits(usePlan().data);
   const [added, setAdded] = useState(false);
   const toAdd = data.offered.filter((x) => !x.added);
   const refresh = () => Promise.all([qc.invalidateQueries(trpc.plan.pathFilter()), qc.invalidateQueries(trpc.newProject.contractMilestones.queryFilter())]);
@@ -72,45 +69,39 @@ function AddPanel({ data, onClose }: { data: Offered; onClose: () => void }) {
     },
     onError: () => void refresh(),
   });
-  const link = useMutation({
-    mutationFn: (ends: { predecessorId: string; successorId: string }) => actions.addLink(ends),
-    onSuccess: (made) => made && onClose(),
-  });
-  const last = added && plan ? lastWork(plan) : null;
-  // The milestones were taken back out meanwhile, or somebody else linked go-live.
-  const settled = added && !last;
+  // Go-live waits for something now, or the milestones were taken back out.
+  const settled = added && !waits?.wait;
   useEffect(() => {
     if (settled) onClose();
   }, [settled, onClose]);
   if (settled) return null;
-  const keyDate = plan?.keyDate;
-  if (last && keyDate) {
-    const u = unlinkedWords(locale);
+  if (added && waits?.wait && waits.way && 'onPress' in waits.way) {
+    const { title, dates, wait, way } = waits;
     return (
       <Panel
         open
         onClose={onClose}
-        title={u.title}
+        title={title}
         foot={
           <View style={{ gap: 10 }}>
-            <Go wide waiting={link.isPending} onPress={() => link.mutate({ predecessorId: last.id, successorId: keyDate.taskId })}>
-              {waitForText(locale, last.name)}
+            <Go wide waiting={wait.waiting} onPress={wait.onPress}>
+              {wait.words}
             </Go>
             <Second
               wide
               onPress={() => {
                 onClose();
-                sheet.open(keyDate.taskId, undefined, 'order');
+                way.onPress();
               }}
             >
-              {u.act}
+              {way.words}
             </Second>
           </View>
         }
       >
         <View style={{ gap: 14 }} testID="contract-milestones">
-          <Words>{unlinkedDates(locale, { contract: { date: keyDate.deadline, source: keyDate.source }, unlinked: keyDate.unlinked })}</Words>
-          <Words>{u.until}</Words>
+          <Words>{dates}</Words>
+          <Words>{unlinkedWords(locale).until}</Words>
         </View>
       </Panel>
     );
