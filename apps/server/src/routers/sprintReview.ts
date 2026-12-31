@@ -18,12 +18,11 @@
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { sql, type Tx } from '@almodeer/db';
-import { REVIEW_LIMITS, inSprint, latestAnswers, reviewFigures, statesBefore } from '@almodeer/domain';
+import { REVIEW_LIMITS, inSprint, latestAnswers, reviewFigures, sprintCount, statesBefore } from '@almodeer/domain';
 import { orgProcedure, router } from '../trpc';
 import { recordRequest } from '../decisions/requests';
 import { caller, heldOnFits, notAllowed, projectDay, sprintByNumber, type SprintRow } from '../ceremonies/shared';
 import { readAgile } from '../sprintRecords/load';
-import { burndownOf } from '../sprintRecords/charts';
 
 const projectInput = z.object({ projectId: z.uuid() });
 const bad = (message: string) => new TRPCError({ code: 'BAD_REQUEST', message });
@@ -57,7 +56,8 @@ export const sprintReviewRouter = router({
       const sprint = await sprintByNumber(tx, input.projectId, input.number);
       const records = (await readAgile(tx, input.projectId, ctx.config.ALMODEER_TODAY))!;
       const record = records.sprints.find((s) => s.id === sprint.id)!;
-      const b = burndownOf(records, record);
+      // As it closed, or while it runs as closing it now would record it; nought of a sprint that never started.
+      const count = sprintCount(records.rows, record, records.setup.estimates) ?? { unit: records.setup.estimates, done: 0, total: 0, added: 0 };
       // The sprint's items as it closed, or as they stand while it runs.
       const held = record.closedAt
         ? inSprint(statesBefore(records.rows, record.closedAt), sprint.id)
@@ -66,7 +66,7 @@ export const sprintReviewRouter = router({
       const returnedHere = new Set(records.acceptances.filter((a) => a.outcome === 'returned' && record.startedAt !== null && Date.parse(a.at) >= Date.parse(record.startedAt)).map((a) => a.itemId));
       const doneIds = held.filter((x) => x.category === 'done' || (returnedHere.has(x.itemId) && latestAnswers(records.acceptances).get(x.itemId)?.outcome === 'returned')).map((x) => x.itemId);
       const answers = latestAnswers(records.acceptances.filter((a) => doneIds.includes(a.itemId)));
-      const figures = reviewFigures(sprint.number, b.done ?? (b.start + b.addedTotal - (b.now ?? 0)), b.scope ?? b.start + b.addedTotal, doneIds, records.acceptances);
+      const figures = { ...reviewFigures(sprint.number, count.done, count.total, doneIds, records.acceptances), added: count.added };
       const review = await reviewOf(tx, sprint.id);
       const people = (
         await tx.execute<{ id: string; name: string; party: string; kind: string }>(
@@ -87,7 +87,7 @@ export const sprintReviewRouter = router({
         /** The first day of the project's working week, for the calendar that picks "Held on": 0 for Sunday, 1 for Monday. */
         weekStart: calendar.workingWeekdays.includes(0) ? 0 : 1,
         sprint: { ...sprint, offered: offered(sprint, today) },
-        unit: b.unit,
+        unit: count.unit,
         figures,
         review: review ? { id: review.id, heldOn: review.held_on, people: review.people, nextLine: review.next_line, recordedBy: review.recorded_by, version: review.version } : null,
         done: doneIds.map((id) => {
