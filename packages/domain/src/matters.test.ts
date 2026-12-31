@@ -205,7 +205,7 @@ describe('mattersOf', () => {
   });
 
   it('gives a client the deliveries that wait for their answer and their own side’s late work that can start', () => {
-    const delivery = { id: 'd', taskId: 't', taskName: 'Design', round: 1, deliveredOn: '2027-03-01', reviewDue: '2027-03-15', version: 1 };
+    const delivery = { id: 'd', taskId: 't', taskName: 'Design', round: 1, deliveredOn: '2027-03-01', reviewDue: '2027-03-15', version: 1, things: ['Solution design document'], reviewDays: 10, silenceAccepts: false };
     const guest = { partyName: 'Qamar', owes: [mine('review', { heldUp: true, overdue: false }), mine('data')], deliveries: [delivery] };
     expect(mattersOf(digest({ role: 'client_rep', guest })).map((m) => m.key)).toEqual(['answer:d', 'own:data']);
     // A vendor is asked for no delivery.

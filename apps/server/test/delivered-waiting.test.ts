@@ -186,6 +186,77 @@ describe('every page', () => {
   });
 });
 
+/** What lies on the table before the client (packages/domain/src/callBrief.ts `onTheirPage`), held to the client's own page. */
+describe('the sheet for a meeting with the client, and the brief for a call', () => {
+  const planned = async (name: string) => (await p.api('layla').plan.get.query({ projectId: P })).tasks.find((t) => t.name === name)!;
+  /** Each piece of work on it: its day, the contract's other day, and what is said of its delivery. */
+  type Said = { on: string | null; or: string | null; delivery: { on: string; answerBy: string | null } | null };
+
+  /** What the client reads of each piece on their own page. */
+  async function theirPage(): Promise<Map<string, Said>> {
+    const { youOwe, youAreOwed } = await p.api('salma').commitments.between.query({ projectId: P });
+    return new Map([...youOwe, ...youAreOwed].map((c) => [c.name, { on: c.due, or: c.otherDue, delivery: c.delivered?.on ? { on: c.delivered.on, answerBy: c.delivered.answerBy } : null }]));
+  }
+  /** Both papers, one after the other: the sheet of a meeting with them, and the brief for a call. */
+  async function ourPapers(): Promise<Map<string, Said>[]> {
+    const layla = p.api('layla');
+    const partyId = (await layla.commitments.list.query({ projectId: P })).commitments.find((c) => c.taskId === taskId)!.owedToPartyId!;
+    const { id: briefId } = await layla.briefs.create.mutate({ projectId: P, with: 'client', partyId, meetsOn: '2027-03-15', language: 'en' });
+    try {
+      return [(await layla.briefs.get.query({ briefId })).sheet, await layla.briefs.forCall.query({ projectId: P })].map(
+        ({ weOwe, theyOwe }) => new Map([...weOwe, ...theyOwe].filter((o) => o.kind === 'task').map((o) => [o.name, { on: o.on, or: o.other?.on ?? null, delivery: o.asked ?? null }])),
+      );
+    } finally {
+      await layla.briefs.delete.mutate({ briefId });
+    }
+  }
+
+  it('give each piece the day of the client’s own page: the contract’s, both of the contract’s, the one first agreed, and none where that page gives none', async () => {
+    const layla = p.api('layla');
+    const EXTRA = 'Send the weekly figures';
+    // Our plan moves the training by a month; what was agreed with them doesn't move with it. A piece added since has no agreed day.
+    const training = await planned('Train forty client staff as trainers');
+    const moved = await layla.plan.updateTask.mutate({ taskId: training.id, version: training.version, duration: training.duration + 20 });
+    await layla.plan.addTask.mutate({ projectId: P, name: EXTRA, duration: 3 });
+    const extra = await planned(EXTRA);
+    await layla.plan.updateTask.mutate({ taskId: extra.id, version: extra.version, owedToPartyId: (await layla.commitments.list.query({ projectId: P })).commitments.find((c) => c.taskId === taskId)!.owedToPartyId });
+    try {
+      const page = await theirPage();
+      const none = { or: null, delivery: null };
+      expect([NAME, 'Release for user acceptance testing', training.name, EXTRA].map((name) => page.get(name))).toEqual([
+        { on: DUE, ...none },
+        { on: '2027-06-15', or: '2027-06-22', delivery: null },
+        { on: '2027-07-18', ...none },
+        { on: null, ...none },
+      ]);
+      expect((await planned(training.name)).finish > '2027-07-18').toBe(true);
+      for (const paper of await ourPapers()) {
+        expect([...paper.keys()]).toEqual(expect.arrayContaining([NAME, 'Release for user acceptance testing', training.name, 'Anonymised test data from the client', EXTRA]));
+        for (const [name, said] of paper) expect([name, said]).toEqual([name, page.get(name)]);
+      }
+    } finally {
+      const { version } = await planned(EXTRA);
+      await layla.plan.deleteTasks.mutate({ projectId: P, tasks: [{ taskId: extra.id, version }] });
+      await layla.plan.updateTask.mutate({ taskId: training.id, version: moved.version, duration: training.duration });
+    }
+  });
+
+  it('tell of a delivery as the client’s page does: nothing before they are asked, then its day and the last day to answer', async () => {
+    const asked = await deliver(LATE, false);
+    const before = (await theirPage()).get(NAME);
+    expect(before).toEqual({ on: DUE, or: null, delivery: null });
+    for (const paper of await ourPapers()) expect(paper.get(NAME)).toEqual(before);
+    // The manager alone reads that it was delivered, and that nobody asked them.
+    expect((await p.api('layla').briefs.forCallAlone.query({ projectId: P })).delivered).toEqual([{ taskId, name: NAME, on: LATE, asked: null }]);
+
+    await p.api('layla').acceptance.share.mutate({ id: asked.id, version: asked.version });
+    const after = (await theirPage()).get(NAME);
+    expect(after).toEqual({ on: DUE, or: null, delivery: { on: LATE, answerBy: asked.reviewDue } });
+    for (const paper of await ourPapers()) expect(paper.get(NAME)).toEqual(after);
+    expect((await p.api('layla').briefs.forCallAlone.query({ projectId: P })).delivered).toEqual([{ taskId, name: NAME, on: LATE, asked: { on: LATE, answerBy: asked.reviewDue } }]);
+  });
+});
+
 describe('the files and the reports', () => {
   it('say it in the commitments’ spreadsheet and in the client’s report', async () => {
     await deliver(ON_TIME);

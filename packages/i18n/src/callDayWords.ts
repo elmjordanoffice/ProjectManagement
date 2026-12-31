@@ -24,7 +24,10 @@ export function callDayWords(locale: Locale, today: string) {
     asksThemOf: (name: string) => interpolate(w.meeting.asksThem, { party: party(name, true) }),
     asOfOf: (on: string) => interpolate(w.meeting.asOf, { date: date(on) }),
     teamOwesOf: (until: string) => interpolate(w.meeting.teamOwes, { date: date(until) }),
-    allOf: (n: number, last: string) => interpolate(w.all, { count: String(n), date: date(last) }),
+    /** How many, and the day of the last where each has one. */
+    allOf: (n: number, last: string | null) => (last === null ? interpolate(w.allUndated, { count: String(n) }) : interpolate(w.all, { count: String(n), date: date(last) })),
+    /** Delivered to the client and asked of them, as their own page says it. */
+    deliveredOf: ({ on, answerBy }: { on: string; answerBy: string | null }) => interpolate(answerBy === null ? w.delivered : w.deliveredBy, { date: date(on), by: answerBy === null ? '' : date(answerBy) }),
     neededOn: (on: string) => interpolate(w.neededBy, { date: date(on) }),
     /** A day, or the two the contract holds. */
     dayOf: (on: string, or: string | null) => (or ? interpolate(w.or, { date: date(on), other: date(or) }) : date(on)),
@@ -39,6 +42,8 @@ export function callDayWords(locale: Locale, today: string) {
         // English has no form of its own for two, so "both" is asked for by name.
         when: after === 0 ? '' : locale === 'en' && after === 2 ? w.alone.after.two! : plural(w.alone.after, after, { count: locale === 'en' ? secondCount(locale, after) : String(after) }),
       }),
+    /** Whether they were asked in the app to answer a delivery, and by when: for the manager alone. */
+    askedOf: (asked: { answerBy: string | null } | null) => (asked === null ? w.alone.notAsked : asked.answerBy === null ? w.alone.asked : interpolate(w.alone.askedBy, { date: date(asked.answerBy) })),
     decideOf: (by: string | null) => (by ? interpolate(w.alone.decide, { date: date(by) }) : w.alone.undated),
     bringsOf: (on: string) => interpolate(w.alone.brings, { date: date(on) }),
   };
