@@ -173,7 +173,7 @@ describe('what is wrong, record by record', () => {
   });
 
   it('says of what is owed to the client that it is past its date once, and what else holds it up', () => {
-    const late = { name: 'Solution design accepted', date: '2027-03-07', late: true };
+    const late = { name: 'Solution design accepted', date: '2027-03-07', late: true } as const;
     expect(healthRow(at('en'), check('owed_to_client_at_risk', 'late'), { ...late, reasons: ['overdue'] })).toMatchObject({ late: '3 days late', note: null });
     expect(healthRow(at('en'), check('owed_to_client_at_risk', 'late'), { ...late, reasons: ['overdue', 'behind'] })).toMatchObject({ late: '3 days late', note: en.riskReasons.behind });
   });

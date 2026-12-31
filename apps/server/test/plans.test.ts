@@ -622,8 +622,8 @@ describe('readiness', () => {
     await api('layla').readiness.moveStage.mutate({ projectId: P, stage: 'planning', rowVersion: r.rowVersion });
     const after = await api('layla').readiness.get.query({ projectId: P });
     // Starting up is behind it, with the project's day it was moved on.
-    expect(r.left).toEqual([]);
-    expect(after.visible && after).toMatchObject({ stage: 'planning', monitoring: true, left: [{ stage: 'initiating', on: dayIn('Asia/Riyadh', new Date()) }] });
+    expect(r.stagesLeft).toEqual([]);
+    expect(after.visible && after).toMatchObject({ stage: 'planning', monitoring: true, stagesLeft: [{ stage: 'initiating', on: dayIn('Asia/Riyadh', new Date()) }] });
     expect(await ready('layla')).toEqual([]);
   });
 });

@@ -33,7 +33,7 @@ const stories: Stories = {
   one: show({ checks: checksOf({ ...DONE, sponsorNamed: false }) }),
   closing: show({ stage: 'closing', checks: checksOf(closed) }),
   'closing-ahead': show({ stage: 'executing', checks: checksOf(closed) }, { stage: 'closing' }),
-  passed: show({ stage: 'closing', checks: checksOf(closed, { left: [{ stage: 'initiating', on: '2027-01-12' }, { stage: 'planning', on: '2027-02-03' }] }) }),
+  passed: show({ stage: 'closing', checks: checksOf(closed, { stagesLeft: [{ stage: 'initiating', on: '2027-01-12' }, { stage: 'planning', on: '2027-02-03' }] }) }),
   sent: show({ stage: 'closing', checks: checksOf({ ...closed, handover: { owed: 1, prepared: 1, answered: [] } }), packs: packsOf([pack({ state: 'sent', sentOn: '2027-03-10' })]) }),
   accepted: show({
     stage: 'closing',

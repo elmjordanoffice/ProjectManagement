@@ -31,7 +31,7 @@ export interface PathStage {
 export function pathOf(now: Stage, checks: Checks | null): PathStage[] {
   const counted = (stage: Shown) => (checks ? countOf(itemsOf(checks, stage)) : null);
   const is = { current: 'now', done: 'passed', upcoming: 'ahead' } as const;
-  const stages = STAGES.map((id): PathStage => ({ id, is: is[stageState(id, now)], checks: counted(id), leftOn: checks?.left.find(({ stage }) => stage === id)?.on ?? null }));
+  const stages = STAGES.map((id): PathStage => ({ id, is: is[stageState(id, now)], checks: counted(id), leftOn: checks?.stagesLeft.find(({ stage }) => stage === id)?.on ?? null }));
   return checks ? [...stages, { id: 'monitoring', is: 'along', checks: counted('monitoring'), leftOn: null }] : stages;
 }
 

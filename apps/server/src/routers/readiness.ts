@@ -96,7 +96,7 @@ export const readinessRouter = router({
       ).rows;
       const clock = await projectClock(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       await setDay(tx, clock.today);
-      const left = (await tx.execute<{ stage: Stage; on: string }>(sql`select stage, left_on::text as "on" from app.stages_left(${input.projectId})`)).rows;
+      const stagesLeft = (await tx.execute<{ stage: Stage; on: string }>(sql`select stage, left_on::text as "on" from app.stages_left(${input.projectId})`)).rows;
       const plain = marks.map((m) => ({ key: m.key, status: m.status, note: m.note }));
       // On a project whose work runs in sprints, each stage's keys of work in sprints follow its own (docs/delivery-and-agile.md section 17.7).
       const agile = await agileReadiness(tx, input.projectId, (row.evidence as { agile?: RawAgileReadiness }).agile);
@@ -110,7 +110,7 @@ export const readinessRouter = router({
         canMove: row.approves,
         begun: row.begun,
         /** The stages behind it that a manager moved it on from, each with the last day of that. */
-        left,
+        stagesLeft,
         lists,
         marks: marks.map((m) => ({ key: m.key, status: m.status, note: m.note, markedOn: projectDayOf(clock, m.marked_at), markedBy: m.marker })),
       };

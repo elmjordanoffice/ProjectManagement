@@ -20,7 +20,7 @@ export interface Checks {
   canMove: boolean;
   lists: readonly { stage: Shown; items: readonly ReadinessItem[] }[];
   /** The stages behind the project, each with the last day a manager moved it on; one that was skipped isn't here. */
-  left: readonly { stage: Stage; on: string }[];
+  stagesLeft: readonly { stage: Stage; on: string }[];
   marks: readonly Mark[];
   /** Tasks that have started, whatever stage a manager has set. */
   begun: number;

@@ -5,7 +5,7 @@ import type { Checks } from './contract';
 import { pack, packsOf } from './test/portal';
 
 const item = (key: string, status: ReadinessItem['status']) => ({ key, status }) as ReadinessItem;
-const checks = (items: ReadinessItem[]): Checks => ({ canMark: true, canMove: true, begun: 0, marks: [], left: [{ stage: 'initiating', on: '2027-02-03' }], lists: [{ stage: 'initiating', items }] });
+const checks = (items: ReadinessItem[]): Checks => ({ canMark: true, canMove: true, begun: 0, marks: [], stagesLeft: [{ stage: 'initiating', on: '2027-02-03' }], lists: [{ stage: 'initiating', items }] });
 
 describe('how much of a stage is ready', () => {
   it('counts what applies, and leaves out what this project does not need', () => {

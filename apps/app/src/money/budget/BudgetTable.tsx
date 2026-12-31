@@ -51,7 +51,7 @@ export function BudgetTable({ seen, acts, back }: { seen: BudgetSeen; acts: Budg
       { id: 'name', title: w.lines.line, width: 'rest', cell: (line) => line.name, sort: (line) => line.name },
       sum('budget', b.columns.budget, planned),
       sum('spent', b.columns.spent, spent, (line) => spent(line) > planned(line)),
-      sum('left', b.columns.left, (line) => planned(line) - spent(line), (line) => spent(line) > planned(line)),
+      sum('remaining', b.columns.left, (line) => planned(line) - spent(line), (line) => spent(line) > planned(line)),
       { ...sum('worth', w.line.worth, (line) => BigInt(line.earnedMinor)), width: 156 },
       ...words('category', b.columns.category, 150, (line) => line.category),
       ...words('role', b.columns.role, 170, (line) => line.role),
@@ -62,7 +62,7 @@ export function BudgetTable({ seen, acts, back }: { seen: BudgetSeen; acts: Budg
   const bold = (minor: bigint) => amount(table(minor), { bold: true });
   const total = {
     name: w.lines.total,
-    sums: { budget: bold(planned), spent: bold(spent), left: amount(table(planned - spent), { bold: true, late: spent > planned }), worth: bold(forecast.earnedMinor) },
+    sums: { budget: bold(planned), spent: bold(spent), remaining: amount(table(planned - spent), { bold: true, late: spent > planned }), worth: bold(forecast.earnedMinor) },
     note: <Facts of={[budgetSpentLeft(locale, page, table), interpolate(w.lines.worth, { worth: table(forecast.earnedMinor) })]} />,
     end: <Amount>{table(planned)}</Amount>,
   };
