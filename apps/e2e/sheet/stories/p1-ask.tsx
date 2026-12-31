@@ -44,9 +44,9 @@ const lines: Beneath = {
 };
 
 const SEARCH: Name = /^(Search|البحث|بحث)/;
-/** Search as it stands over Today, with one of the last questions opened again. */
-const at = (one: Asked, over: Answers = {}) => {
-  const each: readonly Name[] = [SEARCH, new RegExp(`^${one.question.replace('?', '\\?')}`)];
+/** Search as it stands over Today, with one of the last questions opened again, and what is pressed after that. */
+const at = (one: Asked, over: Answers = {}, then: readonly Name[] = []) => {
+  const each: readonly Name[] = [SEARCH, new RegExp(`^${one.question.replace('?', '\\?')}`), ...then];
   return served({ at: '/today', answers: { ...manager, 'ask.offered': { offered: true, limit: 500 }, 'ask.mine': { questions: [one] }, 'ask.question': one, 'ask.results': lines, ...over } }, () => (
     <Pressed each={each}>
       <Today />
@@ -61,6 +61,9 @@ export default {
   looking: at(nothing, { 'ask.results': undefined }),
   unread: at(nothing, { 'ask.results': new Refused('INTERNAL_SERVER_ERROR', 500) }),
   answer: at(answered),
+  /** What an answer holds opens over search. */
+  more: at(answered, {}, [['More for this question', 'المزيد لهذا السؤال']]),
+  demo: at(answered, {}, [['Demo, written by hand', 'تجريبي، مكتوب يدويًا']]),
   /** Deputy doesn't compare people, and couldn't answer at all: code words both, so neither has the mark of what was written by hand. */
   refused: at(asked('slowest', 'Who on the team is the slowest?', { state: 'refused', answer: outcome({ outcome: 'refused', refusal: 'person' }) })),
   failed: at(asked('warranty', 'Which clause covers the warranty?', { state: 'failed' })),
