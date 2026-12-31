@@ -8,8 +8,8 @@ import { View } from 'react-native';
 import type { GanttReading } from '@almodeer/charts';
 import { newDaysWords, type NewDaysOf, type NewDaysSaid, type ScheduleWords } from '@almodeer/i18n';
 import type { Calendar } from '@almodeer/schedule';
-import { Face } from '../drawings/marks';
 import { Bits } from '../drawings/slip/said';
+import { FaceRow } from '../kit/FaceRow';
 import { useLook } from '../kit/look';
 import { Act, ListPanel, Tool } from '../kit/parts';
 import { Target } from '../kit/Target';
@@ -87,13 +87,7 @@ export function NewDaysPeople({ answer: { of, said }, under, onPress }: { answer
   if (!said.people) return null;
   const words = (hovered: boolean) => (
     <>
-      <View aria-hidden style={{ flexDirection: 'row' }}>
-        {of.people.slice(0, FACES).map((person, i) => (
-          <View key={person.id} style={{ marginStart: i ? -8 : 0, borderRadius: 24, boxShadow: `0 0 0 2px ${c.raised}` }}>
-            <Face initials={initialsOf(person.name)} side={person.side} size="small" />
-          </View>
-        ))}
-      </View>
+      <FaceRow people={of.people.slice(0, FACES).map((person) => ({ id: person.id, initials: initialsOf(person.name), side: person.side }))} ground={c.raised} />
       <View style={{ flexShrink: 1, minWidth: 0 }}>
         <Words as="note" weight="600" style={onPress ? { textDecorationLine: 'underline', textDecorationColor: hovered ? c.ink : c.control } : undefined}>
           {said.people}

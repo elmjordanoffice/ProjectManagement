@@ -15,6 +15,14 @@ export interface Spot {
   y: number;
 }
 
+/** How long the app took over each picture it drew while the page moved, in milliseconds. */
+export interface Frames {
+  /** How many pictures took this long. */
+  took: Map<number, number>;
+  /** How many the phone itself calls late, by the pace of its own screen. */
+  late: number;
+}
+
 export interface Phone {
   /** This machine, as the phone finds it. */
   host: string;
@@ -41,6 +49,8 @@ export interface Phone {
   back?(): void;
   /** The system's own switch for more contrast, which makes the glass solid. */
   firm(on: boolean): void;
+  /** Runs a finger quickly down the page and up again, and says how the app kept pace, where the phone counts that. */
+  run?(): Frames;
   /** Whether the app is in front, or else what is. */
   inFront(): string | Promise<string>;
   /** Puts a file among the phone's own. */

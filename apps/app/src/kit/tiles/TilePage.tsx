@@ -1,6 +1,6 @@
 import { useMemo, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
-import { estimateTextWidth } from '@almodeer/charts';
+import { estimateTextWidth } from '@almodeer/charts/geometry';
 import { corner, FIGURE_GROWS, growthOf, styleOf, tilePlace, TILES_MOST, WIDE } from '@almodeer/tokens';
 import { formatDate, formatNumber, tileWords } from '@almodeer/i18n';
 import { DeputyStone } from '../../ui/DeputyStone';
