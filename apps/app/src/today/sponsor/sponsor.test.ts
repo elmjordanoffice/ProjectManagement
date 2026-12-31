@@ -61,18 +61,24 @@ describe('how it stands, in the page’s words', () => {
 
 describe('the contract’s other dates', () => {
   it('leave go-live out, stand soonest first and say which rest on the pace', () => {
-    expect(otherDates(all, 'at the pace so far')).toEqual([
+    expect(otherDates(all, 'at the pace so far', 'no work leads to it yet')).toEqual([
       { id: 'design', name: 'design', due: { on: '2027-03-07' }, lands: '2027-04-04', met: false, metOn: null, delivered: null, note: null },
       { id: 'release', name: 'release', due: { on: '2027-06-15', or: '2027-06-22' }, lands: '2027-07-30', met: false, metOn: null, delivered: null, note: 'at the pace so far' },
     ]);
   });
   it('keep one that waits on the day it was delivered, with nothing said to land', () => {
     const delivered = { on: '2027-03-10', daysAfter: 3, to: 'client' as const };
-    expect(otherDates([{ ...design, restToPlan: null, atPace: null, delivered }], 'at the pace so far')).toMatchObject([{ lands: null, met: false, delivered, note: null }]);
+    expect(otherDates([{ ...design, restToPlan: null, atPace: null, delivered }], 'at the pace so far', 'no work leads to it yet')).toMatchObject([{ lands: null, met: false, delivered, note: null }]);
     expect(everyDate([{ ...design, restToPlan: null, atPace: null, delivered }])!.milestones).toMatchObject([{ metOn: null, delivered }]);
   });
+  it('say of one that no work leads to that there is none, and no day for it', () => {
+    expect(otherDates([{ ...design, restToPlan: null, atPace: null, unlinked: true }, release], 'at the pace so far', 'no work leads to it yet')).toMatchObject([
+      { id: 'design', due: { on: '2027-03-07' }, lands: null, met: false, note: 'no work leads to it yet' },
+      { id: 'release', lands: '2027-07-30', note: 'at the pace so far' },
+    ]);
+  });
   it('show the next that are not met, and the last that were while there is room', () => {
-    const dates = otherDates([milestone({ id: 'a', due: '2027-01-30', done: true, doneOn: '2027-01-30' }), milestone({ id: 'b', due: '2027-02-20', done: true, doneOn: '2027-02-19' }), design, release], '');
+    const dates = otherDates([milestone({ id: 'a', due: '2027-01-30', done: true, doneOn: '2027-01-30' }), milestone({ id: 'b', due: '2027-02-20', done: true, doneOn: '2027-02-19' }), design, release], '', '');
     const shown = (room: number) => nextDates(dates, room).map((d) => d.id);
     expect([shown(3), shown(2), shown(1), shown(9)]).toEqual([['b', 'design', 'release'], ['design', 'release'], ['design'], ['a', 'b', 'design', 'release']]);
     expect(nextDates(dates.slice(0, 2), 1).map((d) => d.id)).toEqual(['b']);

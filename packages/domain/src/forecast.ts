@@ -230,7 +230,7 @@ export interface LeadingPlan {
 }
 
 /** A project's own plan read that way: with work in sprints, what the engine schedules of it (`rowsLeftOut`). */
-export function leadingPlanOf({ tasks, links }: Pick<ScheduleEvidence, 'tasks' | 'links'>, agile?: { phases: readonly { id: string }[]; items: readonly { id: string }[]; releases: readonly { milestoneId: string | null }[] }): LeadingPlan {
+export function leadingPlanOf({ tasks, links }: Pick<ScheduleEvidence, 'tasks'> & Pick<LeadingPlan, 'links'>, agile?: { phases: readonly { id: string }[]; items: readonly { id: string }[]; releases: readonly { milestoneId: string | null }[] }): LeadingPlan {
   if (!agile) return { tasks, links };
   const out = rowsLeftOut(tasks, agile);
   return { tasks: tasks.filter((t) => !out.has(t.id)), links, inSprints: new Set([...agile.phases, ...agile.items].map((t) => t.id).concat(agile.releases.flatMap((r) => r.milestoneId ?? []))) };
