@@ -47,12 +47,16 @@ export function InItsProject({ page, children }: { page: ReactNode; children: (p
   useEffect(() => {
     if (first !== null && (record === null || way === 'page')) setFirst(null);
   }, [first, record, way]);
+  // The navigator round this listens only once its children's first effects have run. What is asked of the router before that
+  // reaches the frame outside alone, and is lost for the page.
+  const [heard, setHeard] = useState(false);
+  useEffect(() => setHeard(true), []);
   useEffect(() => {
     if (way !== 'opens') return;
     if (open !== target) setProject(target!, { stay: true });
     // The name leaves the address once it has done its work: choosing another project then stays chosen.
-    else router.setParams({ in: undefined });
-  }, [way, open, target, router, setProject]);
+    else if (heard) router.setParams({ in: undefined });
+  }, [way, open, target, router, setProject, heard]);
 
   // Before the first page there is only the mark the app starts with. Once something was said in the frame, the frame stays.
   const [framed, setFramed] = useState(false);
