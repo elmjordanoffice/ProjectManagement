@@ -55,6 +55,15 @@ const course = (): Answers => {
     'reportDelivery.markSent': () => to(sent),
   };
 };
+/** Given by a link a week ago and opened, then reopened: the link still shows that version, and the sheet says what this one replaces. */
+const LINK = { id: 'l1', madeOn: '2027-03-03' };
+const MEANWHILE = { approvedOn: '2027-03-03', links: [LINK] };
+const again = (of: Both<Managed>, over: Partial<Managed> = {}): Answers => {
+  const all = got(of, { ...written(of), ...over });
+  const read = all['reports.get'] as (input: { locale: 'en' | 'ar' }) => Managed;
+  const says = { en: 'Corrected on 10 March 2027. This version replaces the one of 3 March.', ar: 'نسخة مصحّحة في 10 مارس 2027، تحلّ محل نسخة 3 مارس.' };
+  return { ...all, 'reports.get': (input: { locale: 'en' | 'ar' }) => { const was = read(input); return { ...was, papers: was.papers.map((p) => ({ ...p, corrected: says[p.language] })) }; } };
+};
 const link = (answers: Answers) => served({ at: '/r/token', params: { token: 'token' }, outside: true, answers }, () => <LivePage token="token" />);
 const both = { 'reportDelivery.links': links.live };
 
@@ -79,6 +88,10 @@ export default {
   /** With the organisation's logo, as it will be sent. */
   logo: page(got(draft, { ...written(draft), logo: LOGO })),
   approved: page(got(approved, written(approved))),
+  /** Reopened after its link was opened: what its reader sees meanwhile, and the approval that says what the link then does. */
+  reopened: page({ ...again(draft, { meanwhile: MEANWHILE }), 'reports.approve': { version: 4, title: draft.en.title } }),
+  reopenedTwo: page(again(draft, { meanwhile: { ...MEANWHILE, links: [LINK, { id: 'l2', madeOn: '2027-03-05' }] } })),
+  approvedAgain: page({ ...again(approved), ...both }),
   approvedCo: page({ ...as({ myRole: 'co_manager' }), ...got(approved, { ...written(approved), actions: { ...approved.en.actions, deliver: false, reopen: false, cancel: false } }) }),
   stale: page(got(approved, { ...written(approved), approvalMatches: false })),
   sent: page({ ...got(sent, written(sent)), ...both }),
