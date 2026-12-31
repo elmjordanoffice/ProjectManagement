@@ -1,18 +1,23 @@
 /**
  * A project before it has had a status, while something builds up against it, and the contract's milestones that no work leads to
- * (docs/reports-and-sponsor.md sections 6.3 and 9.3).
+ * (docs/reports-and-sponsor.md sections 6.3 and 9.3); and Report's page where the status last changed two weeks ago (section 9.5).
  */
 import { milestoneDates } from '@almodeer/domain';
 import { partsWords } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import ContractPage from '@/contract/ContractPage';
+import { seenOf } from '@/health/test/portal';
 import { withDates } from '@/lib/instant/kinds/taskDates';
 import { calendarOf, fromToday } from '@/plan/engine';
+import { ReportHome } from '@/reportHome/ReportHome';
 import { ScheduleScreen } from '@/schedule/ScheduleScreen';
+import { checksOf } from '@/stages/test/portal';
 import Sponsor from '../../../app/app/(app)/sponsor';
 import { said as contracted } from '../answers/contract';
 import captured from '../answers/p1-sponsor.json';
+import manager from '../answers/p1-today.json';
 import others from '../answers/p2-plan.json';
+import { listed, lists, project as reported, rules } from '../answers/reports';
 import project from '../answers/schedule.json';
 import { bare, Pressed, type Name } from '../pressed';
 import { served, type Answers } from '../served';
@@ -92,6 +97,28 @@ const contract = (press: readonly Name[] = []) =>
   ));
 const AS_LIST = [bare(partsWords('en').asList), bare(partsWords('ar').asList)] as const;
 
+/* ---- Report ---- */
+
+const day = manager as unknown as Answers & { 'status.read': Out['status']['read'] };
+/** The status last changed two weeks ago, and what the sponsor was asked was due two days ago: the page counts both from today. */
+const report = served(
+  {
+    at: '/report',
+    answers: {
+      ...day,
+      ...reported,
+      'status.read': { ...day['status.read'], updated: { on: '2027-02-24', at: '2027-02-24T06:00:00.000Z' } } satisfies Out['status']['read'],
+      'status.warning': null,
+      'status.health': seenOf(),
+      'sponsor.home': { ...home, preview: true, asks: home.asks.slice(0, 1).map((ask) => ({ ...ask, decideBy: '2027-03-08', late: true })) } satisfies Home,
+      'readiness.get': { ...checksOf(), visible: true },
+      'reports.rules': rules,
+      ...listed(lists.scheduled, { waiting: [] }),
+    },
+  },
+  ReportHome,
+);
+
 const stories: Stories = {
   sponsor: sponsor([]),
   'sponsor-apart': sponsor(APART),
@@ -99,6 +126,7 @@ const stories: Stories = {
   'schedule-one': schedule([APART[0]!]),
   contract: contract(),
   'contract-dates': contract([AS_LIST]),
+  report,
 };
 
 export default stories;
