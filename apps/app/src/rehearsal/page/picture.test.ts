@@ -17,12 +17,12 @@ describe('what an open way to fail is drawn as', () => {
     expect(pictureOf(item([slip], { changes: [{ tries: { kind: 'side_by_side', taskId: 'review' } }] }), at, tasks)).toMatchObject({ kind: 'reach', sooner: { starts: 'booking' } });
   });
 
-  it('is the wait for what is needed, as long as it took on the project a lesson comes from', () => {
+  it('is the wait for what is needed, as long as it took on the project a lesson comes from, and a week where nothing says how long', () => {
     const waiting = asIsOf({ ...plan, dependencies: [{ id: 'd1', number: 'D1', title: 'An approval.', taskId: 'testing', neededBy: '2027-04-20' }] } as unknown as WhatIfPlan);
     const needed = sign('dependency_soon', { entryIds: ['d1'], date: '2027-04-20' });
     const learned = sign('lesson_offered', {}, [{ kind: 'lesson', id: 'l1', label: 'Lab results app' }]);
-    expect(pictureOf(item([needed, learned], { tries: { kind: 'dependency', taskId: 'testing', entryId: 'd1', on: '2027-06-08' } }), waiting, tasks)).toMatchObject({ kind: 'wait', of: { task: { id: 'testing' }, neededBy: '2027-04-20', again: { comes: '2027-06-08' } }, lesson: { id: 'l1', project: 'Lab results app' } });
-    expect(pictureOf(item([needed]), waiting, tasks)).toMatchObject({ kind: 'wait', of: { again: null }, lesson: null });
+    expect(pictureOf(item([needed, learned], { tries: { kind: 'dependency', taskId: 'testing', entryId: 'd1', on: '2027-06-08' } }), waiting, tasks)).toMatchObject({ kind: 'wait', of: { task: { id: 'testing' }, neededBy: '2027-04-20', again: { comes: '2027-06-08', supposed: false } }, lesson: { id: 'l1', project: 'Lab results app' } });
+    expect(pictureOf(item([needed]), waiting, tasks)).toMatchObject({ kind: 'wait', of: { again: { comes: '2027-04-27', waited: 7, supposed: true } }, lesson: null });
   });
 
   it('is the two dates of the contract, the earlier first, each against the day the work lands', () => {

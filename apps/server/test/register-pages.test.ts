@@ -163,7 +163,10 @@ describe('what only the managers read', () => {
     const mine = async () => (await api('layla').registerPages.deliverables.query({ projectId: P })).deliverables.find((d) => d.factId === ids[0])!;
     expect(await mine()).toMatchObject({ taskId: null, suggested: null });
     await owner.query(`update contract_item set fields = fields || '{"title": "Solution design document"}'::jsonb where id = $1`, [ids[0]]);
-    expect(await mine()).toMatchObject({ taskId: null, suggested: { taskId: planId('m2'), name: 'Solution design accepted', due: '2027-03-07' } });
+    expect(await mine()).toMatchObject({ taskId: null, suggested: { taskId: planId('m2'), name: 'Solution design accepted', due: '2027-03-07', or: null } });
+    // The contract gives the testing release two dates, and it is offered with both.
+    await owner.query(`update contract_item set fields = fields || '{"title": "Release for user acceptance testing"}'::jsonb where id = $1`, [ids[0]]);
+    expect(await mine()).toMatchObject({ suggested: { name: 'Release for user acceptance testing', due: '2027-06-15', or: '2027-06-22' } });
     await forget(ids);
   });
 

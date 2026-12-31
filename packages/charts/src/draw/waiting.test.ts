@@ -8,13 +8,14 @@ const data: WaitingData = {
   today: day('2027-03-10'),
   contract: day('2027-08-31'),
   rows: [
+    row('design', '2027-02-01', '2027-02-14', { late: true, due: [day('2027-02-14')] }),
     row('review', '2027-02-15', '2027-02-28', { late: true, due: [day('2027-02-28')] }),
     row('accepted', '2027-02-28', '2027-02-28', { milestone: true, late: true, due: [day('2027-03-07')] }),
     row('booking', '2027-03-01', '2027-04-11', { due: [day('2027-04-11')] }),
     row('handover', '2027-08-20', '2027-09-20', { due: [day('2027-09-20')] }),
   ],
   links: [
-    { from: null, to: 'review', ends: 'FS' },
+    { from: 'design', to: 'review', ends: 'FS' },
     { from: 'review', to: 'accepted', ends: 'FS' },
     { from: 'accepted', to: 'booking', ends: 'FS' },
     { from: 'gone', to: 'booking', ends: 'FS' },
@@ -26,8 +27,8 @@ const room = { width: 750, head: 40, row: 36 };
 describe('what waits behind a late piece', () => {
   it('stands each row under the last, with nothing past the edge', () => {
     const laid = layWaiting(room, data);
-    expect(laid.height).toBe(40 + 4 * 36);
-    expect(laid.rows.map((r) => r.y)).toEqual([58, 94, 130, 166]);
+    expect(laid.height).toBe(40 + 5 * 36);
+    expect(laid.rows.map((r) => r.y)).toEqual([58, 94, 130, 166, 202]);
     for (const { words } of laid.rows) {
       const [s, e] = words!.a === 'start' ? [words!.s, words!.s + words!.w] : [words!.s - words!.w, words!.s];
       expect(s).toBeGreaterThanOrEqual(0);
@@ -38,13 +39,13 @@ describe('what waits behind a late piece', () => {
   it('puts a row’s words before its bar where they would run through the contract’s day', () => {
     const laid = layWaiting(room, data);
     expect(laid.rows[0]!.words).toMatchObject({ say: 0, a: 'start' });
-    expect(laid.rows[3]!.words).toMatchObject({ a: 'end' });
+    expect(laid.rows[4]!.words).toMatchObject({ a: 'end' });
     expect(laid.contractAt! > laid.todayAt).toBe(true);
   });
 
   it('draws the days lost in red only for what is late', () => {
     const reds = (d: WaitingData) => layWaiting(room, d).over.filter((s) => s.fill === 'late' || s.line === 'late').length;
-    expect(reds(data)).toBe(2);
+    expect(reds(data)).toBe(3);
     expect(reds({ ...data, rows: data.rows.map((r) => ({ ...r, late: false })) })).toBe(0);
   });
 

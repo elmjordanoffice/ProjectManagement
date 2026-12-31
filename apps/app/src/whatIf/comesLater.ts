@@ -2,7 +2,7 @@
  * What the time an answer takes does to the work that waits for it, worked out here on What if's own copy of the plan
  * (docs/foresight.md section 6): what we wait for arriving on the day it is needed, and as late as it came last time.
  */
-import { calendarDaysBetween, workOutPlanAsIs, workOutScenario, type WhatIfPlan } from '@almodeer/domain';
+import { addCalendarDays, calendarDaysBetween, workOutPlanAsIs, workOutScenario, type WhatIfPlan } from '@almodeer/domain';
 
 export interface Landing {
   /** The day it comes. */
@@ -16,11 +16,13 @@ export interface ComesLater {
   task: { id: string; name: string };
   neededBy: string;
   inTime: Landing;
-  /** Null where nothing records how long it took before. */
-  again: (Landing & { waited: number }) | null;
+  /** With the wait: as long as it took on an earlier project, or a week where nothing records that (`supposed`). */
+  again: (Landing & { waited: number; supposed: boolean }) | null;
   /** Go-live as the plan has it, and with the wait. */
   goLive: { from: string; to: string } | null;
 }
+
+const WEEK = 7;
 
 /** Null where the entry holds back no work with a length, or its day has passed. */
 export function comesLater(plan: WhatIfPlan, entryId: string, late: string | null): ComesLater | null {
@@ -42,8 +44,9 @@ export function comesLater(plan: WhatIfPlan, entryId: string, late: string | nul
   const first = land(neededBy);
   if (!first?.days) return null;
   const { goLive: from, ...inTime } = first;
-  const last = late && late > neededBy ? land(late) : null;
+  const known = late && late > neededBy ? late : null;
+  const last = land(known ?? addCalendarDays(neededBy, WEEK));
   if (!last) return { task: { id: task.id, name: task.name }, neededBy, inTime, again: null, goLive: null };
   const { goLive: to, ...again } = last;
-  return { task: { id: task.id, name: task.name }, neededBy, inTime, again: { ...again, waited: calendarDaysBetween(neededBy, again.comes) }, goLive: from && to ? { from, to } : null };
+  return { task: { id: task.id, name: task.name }, neededBy, inTime, again: { ...again, waited: calendarDaysBetween(neededBy, again.comes), supposed: !known }, goLive: from && to ? { from, to } : null };
 }
