@@ -16,7 +16,7 @@
  */
 import { type PptxBlock, type PptxDeck, type PptxParagraph, type PptxSlide, writePptx } from '@almodeer/documents';
 import { interpolate, messages, type Locale } from '@almodeer/i18n';
-import { directionOf, isolatedParts, officeSvg, renderDocx, renderDocxPair, renderHtml, renderHtmlPair, withPngs, type ExportBlock, type ExportBranding, type ExportDoc, type PdfRenderer } from './render';
+import { directedRuns, directionOf, officeSvg, renderDocx, renderDocxPair, renderHtml, renderHtmlPair, withPngs, type ExportBlock, type ExportBranding, type ExportDoc, type PdfRenderer } from './render';
 import { CHART_FIELD, CHART_WIDTH, drawReportChart, type ReportChart } from './reportCharts';
 import { audienceMayCarry, type BlockField, type ReportAudience, type TextField } from './reportFields';
 
@@ -162,12 +162,7 @@ export function exportDocOf(v: ReportVersion, options: { chartWidth: number; lan
 
 /** A paragraph in the direction of its own text, an isolated part in its own as a run of its own. */
 export function slideParagraph(text: string, base: 'ltr' | 'rtl', extra: Partial<PptxParagraph> = {}): PptxParagraph {
-  const dir = directionOf(text, base);
-  return {
-    runs: isolatedParts(text).map((part) => ({ text: part.text, rtl: (part.isolated ? directionOf(part.text, dir) : dir) === 'rtl' })),
-    rtl: dir === 'rtl',
-    ...extra,
-  };
+  return { runs: directedRuns(text, base), rtl: directionOf(text, base) === 'rtl', ...extra };
 }
 
 /** The slide blocks of a version's blocks, its charts' PNGs looked up by their SVG. */

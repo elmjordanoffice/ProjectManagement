@@ -6,7 +6,7 @@
 import { strFromU8, unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { isolate, textDirection } from '@almodeer/i18n';
-import { directionOf, isolatedParts, renderDocx, renderHtml, type ExportDoc } from './render';
+import { directedRuns, directionOf, isolatedParts, renderDocx, renderHtml, type ExportDoc } from './render';
 
 const QUOTE = '10% on signature';
 const LINE = `البند 8.2: «${isolate(QUOTE)}»`;
@@ -52,9 +52,24 @@ describe('a quote in the other language', () => {
     expect(body.slice(line - 1, line + 2)).toEqual([
       { text: 'البند 8.2: «', rtl: true },
       { text: QUOTE, rtl: false },
-      { text: '»', rtl: true },
+      // What follows the quote opens with the line's own mark, as a file holds no isolates.
+      { text: '\u200f»', rtl: true },
     ]);
     expect(body.map((r) => r.text).join('')).not.toMatch(/[\u2068\u2069]/);
+  });
+
+  it('leaves the figure that follows it to the line it stands in, in either language', () => {
+    expect(directedRuns(`${isolate('Solution design accepted')}: 4 أبريل 2027`, 'rtl')).toEqual([
+      { text: 'Solution design accepted', rtl: false },
+      { text: '\u200f: 4 أبريل 2027', rtl: true },
+    ]);
+    expect(directedRuns(`${isolate('قبول تصميم الحل')}: 4 April 2027`, 'ltr')).toEqual([
+      { text: 'قبول تصميم الحل', rtl: true },
+      { text: '\u200e: 4 April 2027', rtl: false },
+    ]);
+    // Two names keep the order of the line, and a part in the line's own direction needs no mark.
+    expect(directedRuns(`طلبها ${isolate('Omar')}، ${isolate('Hana')}`, 'rtl').map((r) => r.text)).toEqual(['طلبها ', 'Omar', '\u200f، ', 'Hana']);
+    expect(directedRuns(`طلبها ${isolate('عمر')}، ثم اعتمدها`, 'rtl').map((r) => r.text)).toEqual(['طلبها ', 'عمر', '، ثم اعتمدها']);
   });
 
   it('keeps its marks in the page printed to PDF, in a right-to-left paragraph', () => {

@@ -119,6 +119,22 @@ export function isolatedParts(text: string): { text: string; isolated: boolean }
   return parts;
 }
 
+/**
+ * A line's runs for Word and PowerPoint, each with its direction. A file has no isolates: the figure after an English
+ * name in an Arabic line would be read with the name ("Solution design accepted: 4 أبريل"), so what follows a part of the
+ * other direction opens with the line's own mark.
+ */
+export function directedRuns(text: string, base: 'ltr' | 'rtl'): { text: string; rtl: boolean }[] {
+  const line = directionOf(text, base);
+  let turned = false;
+  return isolatedParts(text).map((part) => {
+    const own = part.isolated ? directionOf(part.text, line) : line;
+    const back = turned && own === line;
+    turned = own !== line;
+    return { text: back ? `${line === 'rtl' ? '\u200f' : '\u200e'}${part.text}` : part.text, rtl: own === 'rtl' };
+  });
+}
+
 // ---------------------------------------------------------------------------------------------
 // Word.
 
@@ -154,7 +170,7 @@ function para(text: string, base: 'ltr' | 'rtl', opts: { bold?: boolean; color?:
     heading: opts.heading,
     bullet: opts.bullet ? { level: 0 } : undefined,
     spacing: { before: opts.before ?? 0, after: opts.after ?? 120 },
-    children: isolatedParts(text).map((part) => run(part.text, (part.isolated ? directionOf(part.text, dir) : dir) === 'rtl', opts)),
+    children: directedRuns(text, base).map((part) => run(part.text, part.rtl, opts)),
   });
 }
 

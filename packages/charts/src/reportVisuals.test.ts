@@ -178,6 +178,19 @@ describe('the milestone track', () => {
     expect(v.svg).toContain('>Go-live<');
   });
 
+  it('fills the mark of what is done alone, across and down, also where a client is told that its day has passed', () => {
+    // A client reads "Not done yet" of a milestone of ours whose day has passed, and no "late": its mark is open like those to come.
+    const told = milestones.map((m) => (m.id === 'design' ? { ...m, late: false, dateText: '7 Mar 2027 · Not done yet' } : m));
+    for (const width of [640, 400]) {
+      const marks = [...milestoneTrackSvg({ ...input, milestones: told, width, dir: 'ltr' }).svg.matchAll(/<polygon points="[^"]*" fill="([^"]*)"( stroke="([^"]*)")?/g)].map(([, fill, , edge]) => [fill, edge]);
+      expect(marks).toHaveLength(3);
+      const [done, now, next] = marks as [string, string][];
+      expect(done).toEqual([light.ink, undefined]);
+      expect(now).toEqual([light.card, light.ink]);
+      expect(next).toEqual([light.card, light.inkMuted]);
+    }
+  });
+
   it('draws down on a phone width, one row per milestone and a contract-date row', () => {
     const v = milestoneTrackSvg({ ...input, width: 400, dir: 'rtl' });
     expect(v.svg).toContain('>Contract date · 31 Aug 2027 · Clause 4.4<');
