@@ -493,7 +493,8 @@ export function agileSinceLineText(locale: Locale, line: AgileSinceLineForWords)
     case 'item_stuck':
       return interpolate(s.itemStuck, { item: line.item });
     case 'rule_changed':
-      return interpolate(s.ruleChanged, { date: longDate(locale, line.on), version: number(locale, line.version) });
+      // The row says when, and the status it opens says which version holds.
+      return s.ruleChanged;
   }
 }
 

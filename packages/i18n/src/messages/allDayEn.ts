@@ -8,7 +8,7 @@ const plural = (p: Plural): Plural => p;
  * shape. A matter is said in the words of its own project's Today (dayEn.ts); only what a row needs beside them is here.
  */
 export const allDayEn = {
-  when: { late: 'Late', today: 'Today', any: 'Any day' },
+  when: { late: 'Late', today: 'Today', by: 'By {date}', byDay: 'by {date}', any: 'Any day' },
   /** What wasn't counted, under the large thing. */
   lost: plural({ one: '{names} couldn’t be loaded, so what needs you there isn’t counted.', other: '{names} couldn’t be loaded, so what needs you there isn’t counted.' }),
   notLoaded: '{names} couldn’t be loaded',

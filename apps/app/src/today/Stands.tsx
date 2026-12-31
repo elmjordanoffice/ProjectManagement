@@ -59,11 +59,11 @@ export function useStands(own: OwnStands | null = null): Standing[] {
       const { value, words, tone, note, parts, said } = say.commitmentsAre(counts);
       return (
         <Tile key="commitments" size={size} name={name} open={listed}>
-          <FigureLine value={value} words={words} tone={tone} note={note} />
+          <FigureLine value={value} words={words} tone={tone} {...(note ? { note } : null)} />
           <CountStones
             none=""
             said={said}
-            parts={(['done', 'late', 'risk', 'due'] as const).flatMap((is) => (counts[is] ? [{ is, count: counts[is], ...(is === 'due' ? null : { words: parts[is] }) }] : []))}
+            parts={(['done', 'late', 'risk', 'due'] as const).flatMap((is) => (counts[is] ? [{ is, count: counts[is], ...(is === 'due' || !parts ? null : { words: parts[is] }) }] : []))}
           />
         </Tile>
       );

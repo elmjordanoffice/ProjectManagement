@@ -12,9 +12,12 @@ describe('the words of Today over several projects', () => {
     expect(ar.day({ state: 'late', on: '2027-02-10' })).toBe('فات موعده');
     expect(en.day({ state: 'open', on: TODAY })).toBe('Today');
     expect(en.day({ state: 'open', on: '2026-10-29' })).toBe('Today');
-    expect(en.day({ state: 'open', on: '2027-03-15' })).toBe('15 Mar');
-    expect(en.day({ state: 'open', on: '2028-01-04' })).toBe('4 Jan 2028');
+    expect(en.day({ state: 'open', on: '2027-03-15' })).toBe('By 15 Mar');
+    expect(en.day({ state: 'open', on: '2028-01-04' })).toBe('By 4 Jan 2028');
+    expect(ar.day({ state: 'open', on: '2027-03-15' })).toBe('بحلول 15 مارس');
     expect(en.day({ state: 'open', on: null })).toBe('Any day');
+    // Behind a project's name the date alone would leave open what happens then.
+    expect([en.byDay('2027-03-15'), ar.byDay('2027-03-15'), en.byDay(TODAY)]).toEqual(['by 15\u00a0March', 'بحلول 15\u00a0مارس', 'Today']);
   });
 
   it('calls a day of this week by its name, and any other by its date', () => {

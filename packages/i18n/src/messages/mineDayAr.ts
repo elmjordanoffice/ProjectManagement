@@ -24,6 +24,7 @@ export const mineDayAr = {
     percent: 'اكتمل {percent}',
     level: 'آخر تقدير منك في {date}: {level}',
     levelToday: 'تقديرك اليوم: {level}',
+    levels: { sure: 'الموعد مؤكّد', likely: 'الموعد مرجّح', at_risk: 'الموعد معرّض للخطر', will_miss: 'لن تنتهي في موعدها' },
     day: 'الموعد الذي ذكرته في {date}: {day}',
     dayToday: '{day}، سُجّل اليوم',
     done: 'أُنجزت، حسب ما سُجّل اليوم',
