@@ -23,8 +23,6 @@ export const sinceAr: typeof sinceEn = {
     other: 'تغييرات أقدم لا تظهر هنا: {count}. وتُمحى مع الباقي.',
   }),
   showEarlier: 'عرض التغييرات الأقدم',
-  loadFailed: 'تعذّر تحميل ما تغيّر.',
-  detail: '{who} · {when}',
   overdueSince: 'فات موعده منذ {date}',
   lines: {
     taskComment: 'تعليق جديد على «{task}».',

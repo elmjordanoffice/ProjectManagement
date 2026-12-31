@@ -11,7 +11,6 @@ export const closureEn = {
   title: 'Closure pack',
   packTitle: 'Closure pack {k} to {party}',
   packShort: 'Closure pack {k}',
-  question: 'Is the handover ready?',
   phrases: {
     items: plural({ one: '1 item', other: '{count} items' }),
     flags: plural({ one: '1 flag', other: '{count} flags' }),
@@ -26,7 +25,6 @@ export const closureEn = {
     open: 'Open the closure pack',
     earlier: 'Earlier closure packs',
     failed: 'The closure pack couldn’t load.',
-    loading: 'Loading the closure pack',
   },
   /** Each pack's answer first (section 3.2). */
   sentence: {
@@ -44,30 +42,10 @@ export const closureEn = {
     /** A draft with no item while some of its milestones are done: {count} done of {total}. */
     noItemYet: plural({ one: 'No item to hand over yet; 1 of the {total} milestones is done.', other: 'No item to hand over yet; {count} of the {total} milestones are done.' }),
     noItemAllDone: plural({ one: 'No item to hand over yet; its milestone is done.', other: 'No item to hand over yet; its {count} milestones are done.' }),
-    /** The party's own representative reads who handed it over and when to answer. */
-    toParty: '{org} handed this over on {date}; please answer by {due}.',
   },
-  states: { draft: 'Draft', approved: 'Approved', sent: 'Given', accepted: 'Accepted', signed: 'Signed', returned: 'Returned', cancelled: 'Cancelled' },
   /** A given pack's state as its party's own representative reads it. */
   awaitingYou: 'Awaiting your answer',
   list: {
-    question: 'What does each party receive at the end?',
-    sentence: plural({ one: '1 closure pack.', other: '{count} closure packs.' }),
-    /** The list's answer: each pack with where it stands, "1 closure pack: given to Qamar Health Cluster, no answer yet." */
-    counted: plural({ one: '1 closure pack', other: '{count} closure packs' }),
-    summary: '{packs}: {states}.',
-    /** For anyone but the managers, who is given only the packs shared with them: it says nothing of the project's own. */
-    noneShared: 'No closure pack has been shared with you yet.',
-    states: {
-      draft: 'a draft for {party}',
-      approved: 'approved for {party}, not given yet',
-      sent: 'given to {party}, no answer yet',
-      accepted: 'accepted by {party}',
-      signed: 'signed by {party}',
-      returned: 'returned by {party}',
-      cancelled: 'cancelled, for {party}',
-    },
-    party: 'To {party}',
     prepareFor: 'Prepare a pack for {party}',
   },
   items: {
@@ -156,13 +134,6 @@ export const closureEn = {
     index: 'Index',
     columns: { number: 'No.', title: 'Item', kind: 'Kind', version: 'Version', lifecycle: 'Lifecycle', date: 'Date', identity: 'Identity', sha256: 'SHA-256 in the package', path: 'Path in the package' },
   },
-  link: {
-    history: 'Link made by {name} on {date}, expires {expires}; {opens}, last on {last}.',
-    historyUnopened: 'Link made by {name} on {date}, expires {expires}; not opened yet.',
-  },
-  answer: {
-    archived: 'This project is archived. An answer can be recorded once it is restored.',
-  },
   errors: {
     packLive: 'A closure pack to {party} is still open. Finish it before preparing another.',
     notOwed: 'No milestone is owed to {party}, so there is nothing to hand over to it.',
@@ -170,10 +141,6 @@ export const closureEn = {
     shareRefused: 'Someone ticked can’t read everything the pack holds.',
     alreadyAnswered: 'It was answered already.',
     unknownItem: 'Something picked is no longer in the project, or isn’t offered to this party any more. The list shows what can go in now.',
-    generic: 'That didn’t work. Try again.',
-  },
-  archive: {
-    awaiting: 'Closure pack {k} was given to {party} on {date} and has no answer yet. Once the project is archived, recording one needs it restored.',
   },
   kinds: {
     source: 'Source',

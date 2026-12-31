@@ -10,7 +10,6 @@ const plural = (p: Plural): Plural => p;
 export const finishEn = {
   /** Each date's label. */
   basis: { contract: 'Contract date', restToPlan: 'If the rest goes to plan', atPace: 'At the pace so far', finished: 'Finished' },
-  labelled: '{label}: {date}',
   /** A date with its basis, inside a line. */
   restToPlan: '{date} if the rest goes to plan',
   atPace: '{date} at the pace so far',

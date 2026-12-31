@@ -9,12 +9,10 @@ const plural = (p: Plural): Plural => p;
  */
 export const moneyAr: typeof moneyEn = {
   nav: {
-    scope: 'النطاق والجودة',
     budget: 'الميزانية',
     decisions: 'القرارات',
     lessons: 'الدروس',
     lines: {
-      scope: 'ما طُلب، وما آل إليه، وما سُلّم.',
       budget: 'ما يحق لكل بند إنفاقه، وما أنفقه، وقيمة العمل المنجز.',
       decisions: 'كل قرار بخياراته وسببه، وما آل إليه.',
       lessons: 'ما تعلّمه المشروع، مدوَّنًا ما دام حاضرًا في الذهن.',
@@ -40,9 +38,6 @@ export const moneyAr: typeof moneyEn = {
     take_on: { label: 'تولّي الراعي الأمر', consequence: 'يتولّى الراعي الأمر بنفسه.' },
     back_to_project: { label: 'إعادة الأمر إلى المشروع مع توجيه الراعي', consequence: 'يعالج فريق المشروع الأمر بالتوجيه الوارد في سبب الراعي.' },
   },
-  today: {
-  },
-  origins: { code: 'صاغه التطبيق تلقائيًا', deputy: 'اقترحه النائب', manager: 'من إضافة إدارة المشروع' },
   budget: {
     title: 'الميزانية',
     views: { lines: 'البنود', costs: 'التكاليف' },
@@ -104,7 +99,6 @@ export const moneyAr: typeof moneyEn = {
     amount: 'المبلغ',
     reference: 'مرجع الإدارة المالية (اختياري)',
     save: 'حفظ',
-    saved: 'حُفظ.',
     removeCost: 'حذف التكلفة',
     noCosts: 'لم تُسجَّل أي تكلفة على هذا البند بعد.',
     importBy: 'الاستيراد: {name}، في {date}',
@@ -171,7 +165,6 @@ export const moneyAr: typeof moneyEn = {
   },
   decisions: {
     logTitle: 'سجل القرارات',
-    runTitle: 'القرارات',
     yours: {
       none: 'لا قرار بانتظارك',
       some: plural({ zero: 'لا قرار بانتظارك', one: 'قرار واحد بانتظارك', two: 'قراران بانتظارك', few: '{count} قرارات بانتظارك', many: '{count} قرارًا بانتظارك', other: '{count} قرار بانتظارك' }),
@@ -246,14 +239,7 @@ export const moneyAr: typeof moneyEn = {
     },
     deputyNever: 'لا يوصي النائب بأي خيار.',
     cites: 'يستند إلى: {list}',
-    decide: 'البتّ',
-    choose: 'الخيار المختار',
-    reason: 'السبب',
-    reasonHelp: 'مطلوب، ويبقى مع القرار.',
-    decided: 'اتُّخذ القرار.',
     onlyPm: 'البتّ في القرار لدور «إدارة المشروع» وحده، ويمكنك تجهيز الخيارات.',
-    chosen: 'الخيار المختار',
-    decidedBy: 'القرار: {name}، في {date}',
     noChange: 'لم يتغيّر شيء مما يستند إليه منذ ذلك الحين.',
     changes: {
       factChanged: 'صُحّحت «{name}» بعد اتخاذ القرار.',
@@ -293,7 +279,6 @@ export const moneyAr: typeof moneyEn = {
   },
   changes: {
     logTitle: 'سجل التغييرات',
-    view: 'التغييرات',
     sentence: plural({
       zero: 'لا طلبات من العميل: {parts}.',
       one: 'طلب واحد من العميل: {parts}.',
@@ -366,20 +351,12 @@ export const moneyAr: typeof moneyEn = {
     clause: 'البند {clause}',
     enteredByManager: 'من إدخال إدارة المشروع',
     noRule: 'لا مدة للرد في العقد',
-    received: 'وصل في {date}',
-    record: 'تسجيل طلب من العميل',
-    recorded: 'سُجّل برقم {label}.',
     exportTitle: 'تصدير سجل التغييرات',
-    back: 'التغييرات',
-    assessBy: 'التقييم بحلول',
-    assessRule: 'حدّدته قاعدة «{rule}»',
-    setAssessBy: 'تحديد الموعد',
     deputyReading: { change: 'يقرأ النائب هذا الطلب تغييرًا', in_scope: 'يقرأ النائب هذا الطلب ضمن النطاق', unclear: 'يرى النائب أن هذا الطلب غير واضح' },
     askDeputy: 'طلب التحقق من النائب',
     deputyChecking: 'يتحقق النائب من الطلب…',
     deputyFailed: 'لم تجتز قراءة النائب الفحص، فلا تُعرض.',
     deputyOff: 'النائب غير مُعدّ، فتتحقق أنت من الطلب مقابل معلومات النطاق.',
-    gaps: 'قبل الاعتماد، اكتب: {list}.',
     gapWords: { change: 'التغيير', scope: 'أثره في النطاق', dates: 'أثره في المواعيد', fee: 'أثره في الأتعاب' },
     changeField: 'التغيير',
     changeHelp: 'خلاصة النائب بعد فحصها، أو نص الطلب. عدّل النص ليقول بدقة ما الذي يتغير.',
@@ -389,8 +366,6 @@ export const moneyAr: typeof moneyEn = {
     feeHelp: 'يُكتب كما تريد أن يُقرأ، ولا يُحسب أي رقم للأتعاب.',
     recordOutcome: 'تسجيل ردّ العميل',
     outcomes: { signed: 'موقّع', declined: 'مرفوض', withdrawn: 'مسحوب' },
-    outcomeOn: 'في',
-    outcomeSaved: 'سُجّل.',
     notFound: 'هذا الطلب غير موجود، أو ليس مما يحق لك قراءته.',
   },
   changeDoc: {

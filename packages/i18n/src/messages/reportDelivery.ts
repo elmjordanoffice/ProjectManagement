@@ -1,7 +1,3 @@
-import type { Plural } from '../format';
-
-const plural = (p: Plural): Plural => p;
-
 /**
  * The words of delivering an approved report (docs/reports-and-sponsor.md sections 12.5 to 12.8): the live link sheet and
  * each link's history line; the live link page a reader outside opens; "Mark as sent" with who a
@@ -11,50 +7,6 @@ const plural = (p: Plural): Plural => p;
 export const reportDeliveryEn = {
   /** A report's period: "1 to 10 March 2027", "25 February to 10 March 2027". */
   period: '{from} to {to}',
-  links: {
-    title: 'Live link',
-    intro: 'Anyone holding the link reads the approved version of this report, and nothing else in the project. It needs no account, and you can revoke it at any time.',
-    days: 'Days until it expires',
-    daysHelp: 'From 1 to 90 days.',
-    make: 'Make the link',
-    making: 'Making the link',
-    /** Shown once, with the link, right after it is made. */
-    shownOnce: 'Copy the link now: it is shown only this once. Send it from your own email.',
-    linkLabel: 'The new link',
-    copy: 'Copy the link',
-    copied: 'Link copied.',
-    copyFailed: 'It wasn’t copied. Select the link and copy it.',
-    made: 'Link made.',
-    history: 'Links made',
-    none: 'No link made for this report yet.',
-    /** The history line of each link (section 12.8). */
-    line: {
-      live: 'Link made by {name} on {made}, expires {expires}; {opens}.',
-      expired: 'Link made by {name} on {made}, expired {expires}; {opens}.',
-      revoked: 'Link made by {name} on {made}, revoked on {revoked}; {opens}.',
-    },
-    opens: plural({ one: 'opened once, on {last}', other: 'opened {count} times, last on {last}' }),
-    notOpened: 'not opened yet',
-    revoke: 'Revoke',
-    revokeLabel: 'Revoke the link made on {made}',
-    revoked: 'Link revoked. It no longer opens.',
-    pmOnly: 'Only the project manager makes and revokes live links.',
-  },
-  page: {
-    approved: 'Approved by {name} on {date}. This is the approved version, and it does not change.',
-    unavailable: 'This link has expired or is no longer available. Ask {organisation} for a new one.',
-    unavailableUnknown: 'This link has expired or is no longer available. Ask whoever sent it for a new one.',
-    version: 'Language of the report',
-    logo: 'The logo of {organisation}',
-  },
-  send: {
-    recipients: 'Sent to',
-    recipientsHelp: 'Tick each person you sent it to. Their names and parties are kept with the report as they are now.',
-    recipient: '{name}, {party}',
-    readers: 'Who reads it in Almodeer, besides the managers',
-    readersClient: 'The client’s representatives read it once it is marked as sent. Tick who else reads it.',
-    readersOurs: 'Tick who reads it in Almodeer.',
-  },
   organisation: {
     adminsOnly: 'Only the organisation’s owners and administrators change its settings.',
     templates: {
@@ -100,48 +52,6 @@ export const reportDeliveryEn = {
 
 export const reportDeliveryAr: typeof reportDeliveryEn = {
   period: 'من {from} إلى {to}',
-  links: {
-    title: 'الرابط الحي',
-    intro: 'يقرأ كلُّ من لديه الرابط النسخةَ المعتمدة من هذا التقرير، ولا شيء غيرها من المشروع. لا يحتاج إلى حساب، ويمكنك إلغاؤه متى شئت.',
-    days: 'عدد الأيام حتى انتهاء صلاحيته',
-    daysHelp: 'من يوم واحد إلى 90 يومًا.',
-    make: 'إنشاء الرابط',
-    making: 'يجري إنشاء الرابط',
-    shownOnce: 'يُنسخ الرابط الآن، فلن يظهر إلا هذه المرة، ويُرسَل من بريدك.',
-    linkLabel: 'الرابط الجديد',
-    copy: 'نسخ الرابط',
-    copied: 'نُسخ الرابط.',
-    copyFailed: 'لم يُنسخ. يمكن تحديد الرابط ونسخه يدويًا.',
-    made: 'أُنشئ الرابط.',
-    history: 'الروابط المنشأة',
-    none: 'لم يُنشأ رابط لهذا التقرير بعد.',
-    line: {
-      live: 'الرابط من إنشاء {name} في {made}، وينتهي في {expires}؛ {opens}.',
-      expired: 'الرابط من إنشاء {name} في {made}، وانتهت صلاحيته في {expires}؛ {opens}.',
-      revoked: 'الرابط من إنشاء {name} في {made}، وأُلغي في {revoked}؛ {opens}.',
-    },
-    opens: plural({ other: 'مرات الفتح: {count}، آخرها في {last}' }),
-    notOpened: 'لم يُفتح بعد',
-    revoke: 'إلغاء الرابط',
-    revokeLabel: 'إلغاء الرابط المنشأ في {made}',
-    revoked: 'أُلغي الرابط، ولم يعد يُفتح.',
-    pmOnly: 'إنشاء الروابط الحية وإلغاؤها لدور «إدارة المشروع» وحده.',
-  },
-  page: {
-    approved: 'الاعتماد: {name}، في {date}. هذه هي النسخة المعتمدة، ولا تتغير.',
-    unavailable: 'انتهت صلاحية هذا الرابط أو لم يعد متاحًا. ويمكن طلب رابط جديد من {organisation}.',
-    unavailableUnknown: 'انتهت صلاحية هذا الرابط أو لم يعد متاحًا. ويمكن طلب رابط جديد ممن أرسله.',
-    version: 'لغة التقرير',
-    logo: 'شعار {organisation}',
-  },
-  send: {
-    recipients: 'أُرسل إلى',
-    recipientsHelp: 'كل من أُرسل إليه. تُحفظ أسماؤهم وجهاتهم مع التقرير كما هي الآن.',
-    recipient: '{name}، {party}',
-    readers: 'من يقرؤه في التطبيق، إلى جانب إدارة المشروع',
-    readersClient: 'يقرؤه ممثلو العميل بعد تسجيله مرسَلًا. ويمكن تحديد من يقرؤه غيرهم.',
-    readersOurs: 'من يقرؤه في التطبيق.',
-  },
   organisation: {
     adminsOnly: 'تغيير إعدادات المؤسسة للمالكين وإدارة النظام فقط.',
     templates: {

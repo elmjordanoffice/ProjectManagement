@@ -47,7 +47,6 @@ export const allDayEn = {
   waits: {
     title: 'Others wait on you',
     people: plural({ one: '1 person waits on it', other: '{count} people wait on it' }),
-    needs: 'See what it needs',
   },
   silence: {
     page: 'Open the page',

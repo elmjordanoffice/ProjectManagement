@@ -9,9 +9,6 @@ const plural = (p: Plural): Plural => p;
  * count, name and date; jiraWords.ts composes the sentences that list several counts.
  */
 export const jiraEn = {
-  /** The names of the backlog's menu and of its import, as the pictures of the old look press them. */
-  menu: 'More for the backlog',
-  open: 'Import from Jira',
   title: 'Import from Jira',
   body: 'Choose a file exported from Jira: “Export Excel CSV”, with all fields or the current ones, or “Export XML”. You see what it holds before anything changes.',
   limits: 'Up to {size} MB and {max} issues. Almodeer reads the file and does not connect to Jira.',
@@ -140,7 +137,6 @@ export const jiraEn = {
 
   /** An imported item's history, in its sheet. */
   history: {
-    title: 'From Jira',
     key: 'Imported as {key} on {date}',
     inJira: 'In Jira: {sprints}',
     doneOn: 'Done on {date}, from Jira. It counts in no sprint here.',

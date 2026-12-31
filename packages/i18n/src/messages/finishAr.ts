@@ -6,7 +6,6 @@ const plural = (p: Plural): Plural => p;
 /** The same words in Arabic. A name stands before its date, so no verb has to agree with it. */
 export const finishAr: typeof finishEn = {
   basis: { contract: 'موعد العقد', restToPlan: 'إذا سار باقي العمل وفق الخطة', atPace: 'بالوتيرة الحالية', finished: 'انتهى' },
-  labelled: '{label}: {date}',
   restToPlan: '{date} إذا سار باقي العمل وفق الخطة',
   atPace: '{date} بالوتيرة الحالية',
   both: '{first}، أو {second}',

@@ -44,8 +44,6 @@ export const contractPaperAr: typeof contractPaperEn = {
     fee: 'الأتعاب',
     feeOpen: 'لم تُؤكَّد بعد',
     more: plural({ one: 'ومعلومة أخرى', two: 'ومعلومتان أخريان', few: 'و{count} معلومات أخرى', many: 'و{count} معلومة أخرى', other: 'و{count} معلومة أخرى' }),
-    client: 'العميل',
-    supplier: 'المورّد',
   },
   heard: { open: 'يلزم حسمه', check: 'تلزم مراجعتها' },
 

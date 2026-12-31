@@ -26,7 +26,6 @@ export const sprintPageAr: typeof sprintPageEn = {
     retrospective: 'تسجيل وقفة التحسين',
     openReview: 'المراجعة',
     openRetrospective: 'وقفة التحسين',
-    held: 'عُقدت في {date}، وسجّلها {name}.',
     notYet: 'لم تُسجَّل بعد.',
     day: 'تغيير التاريخ',
     enter: 'يضيفها مفتاح الإدخال، ثم يمكن كتابة التالية.',

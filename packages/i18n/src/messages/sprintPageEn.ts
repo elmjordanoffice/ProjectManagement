@@ -26,7 +26,6 @@ export const sprintPageEn = {
     retrospective: 'Record the retrospective',
     openReview: 'Review',
     openRetrospective: 'Retrospective',
-    held: 'Held on {date}. Recorded by {name}.',
     notYet: 'It isn’t recorded yet.',
     day: 'Change the date',
     enter: 'Enter adds it, and the next can be typed.',

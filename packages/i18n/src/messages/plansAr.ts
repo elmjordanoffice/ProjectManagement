@@ -2,13 +2,6 @@ import type { plansEn } from './plansEn';
 
 /** The Charter and plans pages, the second opinion, the kickoff, and the Stages page with its readiness, in Arabic. The same shape as `plansEn.ts`. */
 export const plansAr: typeof plansEn = {
-  stageSummaries: {
-    initiating: 'المطلوب: فهمُ العقد ومعرفة الأشخاص المعنيين.',
-    planning: 'المطلوب: خطة ومسؤول وطريقة واضحة للقبول لكل مُخرَج.',
-    executing: 'المطلوب: تسليم العمل والوفاء بالالتزامات، وأن يمرّ كل تغيير بطلب تغيير معتمد.',
-    closing: 'المطلوب: قبول العمل وتحصيل مستحقاته وتسليمه وتدوين الدروس المستفادة.',
-    monitoring: 'المطلوب: رصد التأخر مبكرًا ومطابقة الطلبات مع العقد.',
-  },
   readiness: {
     contractUnderstood: 'قراءة العقد وفهمه',
     objectiveStated: 'هدف العميل الحقيقي في جملة واحدة',

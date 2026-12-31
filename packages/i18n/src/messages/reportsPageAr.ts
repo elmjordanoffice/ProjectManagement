@@ -25,7 +25,6 @@ export const reportsPageAr: typeof reportsPageEn = {
     first: 'إعداد التقرير الأول',
     another: 'إعداد التقرير التالي',
     firstNote: 'يُكتب من الخطة كما هي اليوم، ولا يقرؤه أحد قبلك.',
-    approved: 'اعتُمد في {date}، ولم يصل إلى أحد بعد.',
     approvedToday: 'اعتُمد اليوم، ولم يصل إلى أحد بعد.',
     byLink: 'فُتح رابطه، ولم يُسجَّل مُسلَّمًا بعد.',
     waitsFor: 'بانتظار اعتماده من {name}.',
@@ -34,7 +33,6 @@ export const reportsPageAr: typeof reportsPageEn = {
   go: {
     approve: 'القراءة والاعتماد',
     read: 'قراءة التقرير',
-    open: 'فتح التقرير',
     give: { client: 'تسليمه إلى العميل', sponsor: 'تسليمه إلى الراعي', team: 'تسليمه إلى الفريق' },
     prepare: 'إعداد تقرير',
     prepareNow: 'إعداده الآن',
@@ -93,7 +91,6 @@ export const reportsPageAr: typeof reportsPageEn = {
     name: 'مستندات أخرى أُرسلت',
     count: { zero: 'مستند آخر', one: 'مستند آخر', two: 'مستندان آخران', few: 'مستندات أخرى', many: 'مستندًا آخر', other: 'مستند آخر' },
     none: 'لم يخرج أي مستند آخر بعد.',
-    all: 'عرضها كلها',
   },
   own: {
     name: 'تقرير من اختيارك',

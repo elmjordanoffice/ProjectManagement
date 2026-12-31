@@ -4,42 +4,12 @@
  * saving and who may learn from it, and the words code writes for the moments that draft a lesson.
  * `knowledgeAr.ts` has exactly the same shape. Code fills every name, count, amount and date.
  */
-import type { Plural } from '../format';
-
-const plural = (p: Plural): Plural => p;
 
 export const knowledgeEn = {
   title: 'Knowledge',
   guestsOnly: 'Knowledge is for members of the organisation.',
-  loadError: 'Knowledge could not be loaded.',
-  phrases: {
-    lessons: plural({ one: '1 lesson', other: '{count} lessons' }),
-    projects: plural({ one: '1 project', other: '{count} projects' }),
-    guides: plural({ one: '1 guide', other: '{count} guides' }),
-    terms: plural({ one: '1 term', other: '{count} terms' }),
-    contacts: plural({ one: '1 contact', other: '{count} contacts' }),
-    questions: plural({ one: '1 client question', other: '{count} client questions' }),
-    templateFiles: plural({ one: '1 template file', other: '{count} template files' }),
-  },
 
   lessons: {
-    /** Shared with the whole organisation: a project may hold more, which it keeps to itself. */
-    sentence: '{lessons} shared from {projects}; {recent} added in the last 30 days.',
-    /** The same, with no lesson added in the last 30 days. */
-    sentenceNoneRecent: '{lessons} shared from {projects}; none added in the last 30 days.',
-    none: 'No lesson shared with the organisation yet.',
-    bars: {
-      title: 'Most were recorded in the management stage {stage}.',
-      /** The largest, without being more than half. */
-      more: 'More in the management stage {stage} than in any other.',
-      /** Two or three stages share the largest number; {stage} names them all. */
-      tied: 'More in the management stages {stage} than in any other, the same number in each.',
-      even: 'The same number in every stage.',
-      bar: '{stage}: {count}',
-      text: 'Lessons by the management stage they were recorded in: {parts}.',
-      partsJoin: '; ',
-    },
-    from: 'From {project}',
     recorded: 'Recorded on {date}, in the management stage {stage}',
   },
 
@@ -52,7 +22,6 @@ export const knowledgeEn = {
     line: { cost: 'Cost: {amount}', saving: 'Saving: {amount}' },
     /** Over the sum, where it stands under a heading of its own. */
     over: { cost: 'Cost', saving: 'Saving' },
-    withHow: '{line}, {how}',
     typedOnly: 'Typed by a manager. Deputy never fills it.',
     invalid: 'Type an amount above nought.',
   },
@@ -65,10 +34,8 @@ export const knowledgeEn = {
     project: 'This project only',
     organisationLine: 'Every member of the organisation reads it in Knowledge, without the name of who wrote it, the people named in it, or its sources.',
     projectLine: 'It stays in this project, for a lesson that is confidential, such as one about margin.',
-    preview: 'What the organisation will read',
     shared: 'Shared with the organisation',
     kept: 'This project only',
-    change: 'Change who may learn from it',
     confirm: 'Confirm the lesson',
   },
 
@@ -99,31 +66,15 @@ export const knowledgeEn = {
     slipMoved: '{task} moved from {old} to {new}: {reason}',
     slipKept: '{task} slipped past {old}: {reason}',
     changeSigned: 'CR-{number}, {title}, was signed on {date}.',
-    closeNotes: plural({
-      one: '1 “What held us back” note has not become anything yet. Make it a lesson?',
-      other: '{count} “What held us back” notes have not become anything yet. Make each a lesson?',
-    }),
-    madeLesson: 'Made a draft lesson',
   },
 
   library: {
-    sentence: '{guides}, {terms}, {contacts}, {questions} and {files}; {due} due for a check.',
-    /** The same, with one due for a check. */
-    sentenceOneDue: '{guides}, {terms}, {contacts}, {questions} and {files}; 1 due for a check.',
-    noneDue: '{guides}, {terms}, {contacts}, {questions} and {files}; none due for a check.',
-    empty: 'Nothing in the Library yet.',
     kinds: { guide: 'Guides', term: 'Terms', contact: 'Contacts', client_question: 'Client questions', template_file: 'Template files' },
     kind: { guide: 'Guide', term: 'Term', contact: 'Contact', client_question: 'Client question', template_file: 'Template file' },
-    tileDue: plural({ one: '1 due for a check', other: '{count} due for a check' }),
     addKind: { guide: 'Add a guide', term: 'Add a term', contact: 'Add a contact', client_question: 'Add a client question', template_file: 'Add a template file' },
     fields: {
-      askAbout: 'Ask them about',
-      askAboutHint: 'What they can help with, not what you think of them.',
       file: 'File',
     },
-    reviewLine: 'Review on {date}',
-    /** Its review date has passed. */
-    dueSince: 'Due for a check since {date}',
     shownOf: 'Showing {shown} of {count}',
   },
 

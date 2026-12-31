@@ -11,20 +11,6 @@ export const sponsorEn = {
   home: {
     /** Block 1: the status word, then the forecast's sentence. */
     statusSentence: '{status}. {forecast}',
-    risks: {
-      rating: 'Likelihood: {likelihood}; impact: {impact}.',
-      unrated: 'Not rated yet.',
-      owner: '{owner} owns it',
-      noOwner: 'No owner yet',
-      noResponse: 'No response yet',
-      reviewBy: 'review by {date}',
-      noReview: 'no review date yet',
-      /** The owner, the response and the review date, joined. */
-      line: '{owner}; {review}.',
-      lineNoResponse: '{owner}; {review}. {response}.',
-    },
-    /** Said by the screenshot matrix's picture of an answer. */
-    asks: { buttons: { approve: 'Approve' }, sheetTitle: { approve: 'Approve' } },
   },
   /** The project manager's note beside the status (section 9.7). */
   note: {
@@ -42,8 +28,6 @@ export const sponsorEn = {
   /** Comments on a subject (section 11.2). */
   comments: {
     heading: 'Comments',
-    /** The button that opens a thread holding comments. */
-    count: plural({ one: '1 comment', other: '{count} comments' }),
     none: 'No comment yet.',
     label: 'Your comment',
     add: 'Comment',

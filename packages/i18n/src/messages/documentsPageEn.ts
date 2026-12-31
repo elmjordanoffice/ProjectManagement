@@ -108,7 +108,6 @@ export const documentsPageEn = {
     named: plural({ one: '1 file has “{word}” in its name or description', other: '{count} files have “{word}” in their names or descriptions' }),
     records: plural({ one: '1 paper we wrote says “{word}”', other: '{count} papers we wrote say “{word}”' }),
     none: 'No file here says “{word}”.',
-    looking: 'Looking…',
     every: 'Search every project',
   },
   add: {

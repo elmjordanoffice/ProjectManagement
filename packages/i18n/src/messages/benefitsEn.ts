@@ -73,7 +73,6 @@ export const benefitsEn = {
     sinceMilestone: 'since {milestone}',
     sinceDate: 'since {date}',
     startGoLive: 'go-live',
-    startDate: '{date}',
   },
   /** A benefit's sentence (section 3.2). */
   benefitSentence: {
@@ -115,11 +114,6 @@ export const benefitsEn = {
   },
   due: {
     line: '{benefit}: the value for {period} is due.',
-    caption: 'Record a value · Due since {date}',
-    archived: plural({
-      one: 'This project was archived on {date}. 1 benefit value is due.',
-      other: 'This project was archived on {date}. {count} benefit values are due.',
-    }),
   },
   import: {
     /** Why a row is left out. */
@@ -151,8 +145,5 @@ export const benefitsEn = {
     not_realised: 'Benefit not met: {benefit}',
     stopped: 'Benefit no longer measured: {benefit}',
     measuring: 'Benefit measured again: {benefit}',
-  },
-  report: {
-    line: '{name}: {state}',
   },
 };

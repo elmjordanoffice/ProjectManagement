@@ -78,7 +78,6 @@ export const mineDayEn = {
   row: {
     owed: 'Owed to {party}',
     owedClient: 'Owed to the client',
-    both: 'The contract gives both days.',
     ends: 'Planned to end {date}',
     with: 'With {names}',
     /** Over what that piece of theirs waits for. */

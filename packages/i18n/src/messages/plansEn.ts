@@ -4,14 +4,6 @@ const plural = (p: Plural): Plural => p;
 
 /** The Charter and plans pages, the second opinion, the kickoff, and the Stages page with its readiness, in English. `plansAr.ts` has exactly the same shape; `en.ts` spreads it in, so its keys are the messages' own. */
 export const plansEn = {
-  /** What each stage is for. Aims, never a claim that they are met: the readiness list says what is. */
-  stageSummaries: {
-    initiating: 'The contract is to be understood and the right people are to be known.',
-    planning: 'Every deliverable is to have a plan, an owner and a way to be accepted.',
-    executing: 'Work is to be delivered, commitments are to be kept and every change is to go through a change request.',
-    closing: 'The work is to be accepted, paid for and handed over, and the lessons are to be written down.',
-    monitoring: 'Slips are to be seen early and requests are to be checked against the contract.',
-  },
   readiness: {
     contractUnderstood: 'The contract read and understood',
     objectiveStated: 'The client’s real objective in one sentence',

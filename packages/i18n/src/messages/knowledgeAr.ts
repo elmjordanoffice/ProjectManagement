@@ -1,7 +1,4 @@
-import type { Plural } from '../format';
 import type { knowledgeEn } from './knowledgeEn';
-
-const plural = (p: Plural): Plural => p;
 
 /**
  * المعرفة (docs/knowledge-and-archive.md sections 3, 13 to 15 and 24.2), in Arabic, with exactly the
@@ -12,31 +9,8 @@ const plural = (p: Plural): Plural => p;
 export const knowledgeAr: typeof knowledgeEn = {
   title: 'المعرفة',
   guestsOnly: 'المعرفة لأعضاء المؤسسة.',
-  loadError: 'تعذّر تحميل المعرفة.',
-  phrases: {
-    lessons: plural({ one: 'درس واحد', two: 'درسان', few: '{count} دروس', many: '{count} درسًا', other: '{count} درس' }),
-    projects: plural({ one: 'مشروع واحد', two: 'مشروعين', few: '{count} مشاريع', many: '{count} مشروعًا', other: '{count} مشروع' }),
-    guides: plural({ one: 'دليل واحد', two: 'دليلان', few: '{count} أدلة', many: '{count} دليلًا', other: '{count} دليل' }),
-    terms: plural({ one: 'مصطلح واحد', two: 'مصطلحان', few: '{count} مصطلحات', many: '{count} مصطلحًا', other: '{count} مصطلح' }),
-    contacts: plural({ one: 'جهة اتصال واحدة', two: 'جهتا اتصال', few: '{count} جهات اتصال', many: '{count} جهة اتصال', other: '{count} جهة اتصال' }),
-    questions: plural({ one: 'سؤال واحد من العملاء', two: 'سؤالان من العملاء', few: '{count} أسئلة من العملاء', many: '{count} سؤالًا من العملاء', other: '{count} سؤال من العملاء' }),
-    templateFiles: plural({ one: 'ملف قالب واحد', two: 'ملفا قالب', few: '{count} ملفات قوالب', many: '{count} ملف قالب', other: '{count} ملف قالب' }),
-  },
 
   lessons: {
-    sentence: '{lessons} للمؤسسة كلها من {projects}، أُضيف منها {recent} في آخر 30 يومًا.',
-    sentenceNoneRecent: '{lessons} للمؤسسة كلها من {projects}، ولم يُضَف أيٌّ منها في آخر 30 يومًا.',
-    none: 'لم يُشارَك أي درس مع المؤسسة بعد.',
-    bars: {
-      title: 'سُجّل أكثرها في مرحلة الإدارة «{stage}».',
-      more: 'سُجّل في مرحلة الإدارة «{stage}» أكثر مما سُجّل في أي مرحلة أخرى.',
-      tied: 'أكثر مراحل الإدارة دروسًا: {stage}، بالتساوي.',
-      even: 'توزّعت على المراحل كلها بالتساوي.',
-      bar: '{stage}: {count}',
-      text: 'الدروس حسب مرحلة الإدارة التي سُجّلت فيها: {parts}.',
-      partsJoin: '؛ ',
-    },
-    from: 'من {project}',
     recorded: 'سُجّل في {date}، في مرحلة الإدارة «{stage}»',
   },
 
@@ -48,7 +22,6 @@ export const knowledgeAr: typeof knowledgeEn = {
     howHint: 'حتى 200 حرف.',
     line: { cost: 'التكلفة: {amount}', saving: 'الوفر: {amount}' },
     over: { cost: 'التكلفة', saving: 'الوفر' },
-    withHow: '{line}، {how}',
     typedOnly: 'تكتبه إدارة المشروع، ولا يملؤه النائب أبدًا.',
     invalid: 'يلزم مبلغ أكبر من الصفر.',
   },
@@ -61,10 +34,8 @@ export const knowledgeAr: typeof knowledgeEn = {
     project: 'هذا المشروع فقط',
     organisationLine: 'يقرؤه كل أعضاء المؤسسة في المعرفة، من غير اسم كاتبه ولا أسماء من ذُكروا فيه ولا مصادره.',
     projectLine: 'يبقى في هذا المشروع، للدرس السري، كالدرس عن هامش الربح.',
-    preview: 'ما ستقرؤه المؤسسة',
     shared: 'مشارَك مع المؤسسة',
     kept: 'هذا المشروع فقط',
-    change: 'تغيير مَن يستفيد منه',
     confirm: 'تأكيد الدرس',
   },
 
@@ -95,38 +66,15 @@ export const knowledgeAr: typeof knowledgeEn = {
     slipMoved: 'انتقل موعد «{task}» من {old} إلى {new}: {reason}',
     slipKept: 'تأخّر «{task}» عن موعده في {old}: {reason}',
     changeSigned: 'وُقّع طلب التغيير CR-{number}، «{title}»، في {date}.',
-    closeNotes: plural({
-      one: 'ملاحظة واحدة في «ما أعاقنا» لم تتحول إلى شيء بعد. تحويلها إلى درس؟',
-      two: 'ملاحظتان في «ما أعاقنا» لم تتحولا إلى شيء بعد. تحويل كل منهما إلى درس؟',
-      few: '{count} ملاحظات في «ما أعاقنا» لم تتحول إلى شيء بعد. تحويل كل منها إلى درس؟',
-      many: '{count} ملاحظةً في «ما أعاقنا» لم تتحول إلى شيء بعد. تحويل كل منها إلى درس؟',
-      other: '{count} ملاحظة في «ما أعاقنا» لم تتحول إلى شيء بعد. تحويل كل منها إلى درس؟',
-    }),
-    madeLesson: 'أُنشئ درس مسودة',
   },
 
   library: {
-    sentence: '{guides}، و{terms}، و{contacts}، و{questions}، و{files}؛ وحان موعد التحقق من {due} منها.',
-    sentenceOneDue: '{guides}، و{terms}، و{contacts}، و{questions}، و{files}؛ وحان موعد التحقق من واحد منها.',
-    noneDue: '{guides}، و{terms}، و{contacts}، و{questions}، و{files}؛ ولم يحن موعد التحقق من أيٍّ منها.',
-    empty: 'لا شيء في المكتبة بعد.',
     kinds: { guide: 'الأدلة', term: 'المصطلحات', contact: 'جهات الاتصال', client_question: 'أسئلة العملاء', template_file: 'ملفات القوالب' },
     kind: { guide: 'دليل', term: 'مصطلح', contact: 'جهة اتصال', client_question: 'سؤال عميل', template_file: 'ملف قالب' },
-    tileDue: plural({
-      one: 'واحد حان موعد التحقق منه',
-      two: 'اثنان حان موعد التحقق منهما',
-      few: '{count} حان موعد التحقق منها',
-      many: '{count} حان موعد التحقق منها',
-      other: '{count} حان موعد التحقق منها',
-    }),
     addKind: { guide: 'إضافة دليل', term: 'إضافة مصطلح', contact: 'إضافة جهة اتصال', client_question: 'إضافة سؤال عميل', template_file: 'إضافة ملف قالب' },
     fields: {
-      askAbout: 'ما يمكن السؤال عنه',
-      askAboutHint: 'مجالات المساعدة، لا الآراء في الأشخاص.',
       file: 'الملف',
     },
-    reviewLine: 'موعد المراجعة: {date}',
-    dueSince: 'حان موعد التحقق منه منذ {date}',
     shownOf: 'يُعرض {shown} من {count}',
   },
 

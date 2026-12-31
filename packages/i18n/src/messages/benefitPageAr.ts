@@ -71,7 +71,6 @@ export const benefitPageAr: typeof benefitPageEn = {
   none: 'هنا ما أُقيم المشروع من أجله: ما الذي يتحسن، وبأي قدر، ومتى. ويُقاس بعد التشغيل.',
   noneRead: 'تظهر المنفعة هنا متى أضافتها إدارة المشروع أو اعتمدتها.',
   next: {
-    title: 'التالي',
     due: 'قيمة {period} مستحقة',
     dueMore: plural({ one: 'قيمة واحدة مستحقة', two: 'قيمتان مستحقتان', few: '{count} قيم مستحقة', many: '{count} قيمةً مستحقة', other: '{count} قيمة مستحقة' }),
     soon: plural({
@@ -155,7 +154,6 @@ export const benefitPageAr: typeof benefitPageEn = {
     earlier: plural({ one: 'قيمة سابقة', two: 'قيمتان سابقتان', few: '{count} قيم سابقة', many: '{count} قيمةً سابقة', other: '{count} قيمة سابقة' }),
     before: '{period}، قبل',
     target: 'المستهدف {value}',
-    due: 'موعد المستهدف',
     live: 'التشغيل {date}',
     from: 'بدء القياس {date}',
     said: '{period}: {value}',
@@ -212,7 +210,6 @@ export const benefitPageAr: typeof benefitPageEn = {
     change: 'تغيير',
     set: 'تحديد طريقة القياس',
     counted: 'ما يُحسب',
-    unit: 'الوحدة',
     better: 'الاتجاه المطلوب',
     ways: { up: 'ارتفاع', down: 'انخفاض' },
     from: 'المصدر',
@@ -355,7 +352,6 @@ export const benefitPageAr: typeof benefitPageEn = {
     row: 'الصف {n}',
     more: plural({ one: 'عرض صف آخر', two: 'عرض صفين آخرين', few: 'عرض {count} صفوف أخرى', many: 'عرض {count} صفًا آخر', other: 'عرض {count} صف آخر' }),
     apply: plural({ one: 'استيراد قيمة واحدة', two: 'استيراد قيمتين', few: 'استيراد {count} قيم', many: 'استيراد {count} قيمةً', other: 'استيراد {count} قيمة' }),
-    nothing: 'لا يضيف هذا الملف شيئًا.',
     done: plural({ one: 'استُوردت قيمة واحدة', two: 'استُوردت قيمتان', few: 'استُوردت {count} قيم', many: 'استُوردت {count} قيمةً', other: 'استُوردت {count} قيمة' }),
     past: 'عمليات الاستيراد',
     pastNone: 'لم يُستورد أي ملف بعد.',

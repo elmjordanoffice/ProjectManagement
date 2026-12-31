@@ -52,8 +52,6 @@ export const planPageEn = {
     write: 'Write here',
     missing: { acceptance: 'Not written yet', engagement: 'Not written yet', response: 'Not written yet', owner: 'No one yet', influence: 'Not set', likelihood: 'Not set', impact: 'Not set', planned: 'No date yet', contract: 'None given', other: 'Not written yet' },
     noOne: 'No one',
-    handedOver: 'Deliverables',
-    dated: 'Milestones',
   },
   edit: {
     open: 'Change {section}',
@@ -114,7 +112,6 @@ export const planPageEn = {
   },
   /** Several of one kind, each filled in at its own name. */
   fill: {
-    title: 'Fill them in',
     from: 'The contract says',
     use: 'Use these words',
     skip: 'Leave it out',

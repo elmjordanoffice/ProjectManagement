@@ -105,7 +105,6 @@ export const scopePageAr: typeof scopePageEn = {
     title: 'مَعلَمه',
     help: 'من المَعلَم يأتي موعده وما يُستحق معه، وتسليمه وقبوله.',
     pick: 'اختيار مَعلَم أو مهمة',
-    milestones: 'المعالم',
     save: 'ربطه',
     missing: 'يلزم اختيار مَعلَم أولًا',
     byContract: 'قاعدة التاريخ في العقد هي التي تربطهما.',
@@ -152,8 +151,6 @@ export const scopePageAr: typeof scopePageEn = {
   one: {
     from: 'ما يقوله العقد',
     due: 'يُستحق في {day}',
-    milestone: 'يُسلَّم مع {name}',
-    suggested: 'يمكن أن يُسلَّم مع {name}',
     notLinked: 'غير مرتبط بأي مَعلَم بعد، فلا يُعرَف تسليمه هنا.',
     fee: 'يُستحق معه {percent} من الأتعاب',
     deliver: 'تسجيل التسليم',
@@ -186,7 +183,6 @@ export const scopePageAr: typeof scopePageEn = {
     end: 'قبول المُخرَج أو حصر عيوبه',
     written: 'كتابيًا',
     silence: 'عدم الرد خلال هذه المدة يعني القبول',
-    every: 'ما ينطبق على كل المُخرَجات',
   },
   within: {
     working_days: { zero: 'بلا مهلة', one: 'يوم عمل واحد', two: 'يومَي عمل', few: '{count} أيام عمل', many: '{count} يوم عمل', other: '{count} يوم عمل' },
@@ -249,8 +245,6 @@ export const scopePageAr: typeof scopePageEn = {
     keep: 'حفظ',
     add: 'إضافة {name}',
     open: 'الرد على الطلب',
-    finish: 'إكمال طلب التغيير',
-    drafted: 'يُعامَل معاملة التغيير، ولم يُرسَل طلب التغيير بعد.',
   },
   outside: {
     title: 'خارج النطاق',
@@ -277,7 +271,6 @@ export const scopePageAr: typeof scopePageEn = {
       declined: 'رُفض',
       withdrawn: 'سُحب',
     },
-    step: '{done} من 4 خطوات',
   },
   steps: {
     title: 'مسار الطلب',
@@ -295,10 +288,6 @@ export const scopePageAr: typeof scopePageEn = {
     anyOne: 'طلب تغيير من العميل',
     where: 'مسار هذا الطلب',
     menu: 'المزيد',
-    asked: 'ما طلبه العميل',
-    ours: 'ما نريد تغييره',
-    from: 'من {name}، {day}',
-    noOne: 'ورد في {day}',
     contract: 'ما يقوله العقد',
     included: 'ضمن النطاق',
     excluded: 'خارج النطاق',
@@ -311,7 +300,6 @@ export const scopePageAr: typeof scopePageEn = {
       other: '{count} بند آخر عن النطاق',
     },
     fewer: 'عرض أقل',
-    deputy: 'قراءة النائب',
     readWhy: 'الأسباب',
     readClauses: 'البنود التي يستند إليها',
     left: {

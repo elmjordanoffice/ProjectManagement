@@ -76,7 +76,6 @@ export const scopePageEn = {
     title: 'Its milestone',
     help: 'The day it is due and what falls due with it come from the milestone, and so do its delivery and acceptance.',
     pick: 'Choose a milestone or a task',
-    milestones: 'Milestones',
     save: 'Link it',
     missing: 'Choose one first',
     byContract: 'The contract’s own date rule holds the two together.',
@@ -125,8 +124,6 @@ export const scopePageEn = {
     from: 'What the contract says',
     /** The day that it was given, where no milestone says it. */
     due: 'Due {day}',
-    milestone: 'Delivered with {name}',
-    suggested: 'It could be delivered with {name}',
     notLinked: 'It hangs on no milestone yet, so its delivery isn’t known here.',
     fee: '{percent} of the fee falls due with it',
     deliver: 'Record the delivery',
@@ -161,7 +158,6 @@ export const scopePageEn = {
     end: 'It is accepted, or its defects are listed',
     written: 'In writing',
     silence: 'No answer in that time counts as accepted',
-    every: 'Said of every deliverable',
   },
   /** How long someone has, by the unit that the contract counts in. */
   within: {
@@ -230,8 +226,6 @@ export const scopePageEn = {
     keep: 'Save',
     add: 'Add {name}',
     open: 'Answer it',
-    finish: 'Finish the change request',
-    drafted: 'It is treated as a change. Its change request isn’t sent yet.',
   },
   outside: {
     title: 'Outside the scope',
@@ -258,7 +252,6 @@ export const scopePageEn = {
       declined: 'Declined',
       withdrawn: 'Withdrawn',
     },
-    step: '{done} of 4 steps',
   },
   /** The way of a request, in the order it goes. */
   steps: {
@@ -278,16 +271,11 @@ export const scopePageEn = {
     where: 'The way of this request',
     /** The button of what else can be done with it. */
     menu: 'More',
-    asked: 'What they asked for',
-    ours: 'What we want to change',
-    from: 'From {name}, {day}',
-    noOne: 'Received {day}',
     contract: 'What the contract says',
     included: 'In the scope',
     excluded: 'Outside the scope',
     more: plural({ one: '1 more clause on the scope', other: '{count} more clauses on the scope' }),
     fewer: 'Fewer',
-    deputy: 'What Deputy makes of it',
     readWhy: 'Why',
     readClauses: 'The clauses behind it',
     /** After "Your answer by 24 March". */

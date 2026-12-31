@@ -27,7 +27,6 @@ export const outgoingPageAr: typeof outgoingPageEn = {
     title: 'تسليمه إلى العميل',
     fixed: 'لا يتغيّر بعد الآن إلا بإعادة فتحه.',
     download: 'تنزيل',
-    downloaded: 'نُزّل الملف',
     copy: 'نسخ النص',
     copied: 'نُسخ النص',
     downloadTitle: 'تنزيل الطلب',

@@ -12,11 +12,8 @@ const plural = (p: Plural): Plural => p;
 export const agilePlanEn = {
   /** A phase that runs in sprints, on its task sheet (section 5.3). */
   phase: {
-    title: 'Runs in sprints',
     help: 'It lasts as long as its planned sprints, and its stories and bugs are planned on the backlog.',
     planned: 'Planned sprints',
-    fewer: 'One sprint fewer',
-    more: 'One sprint more',
     turnOn: 'Run it in sprints',
     turnOff: 'Run it step by step',
     on: plural({ one: '{name} runs in 1 sprint.', other: '{name} runs in {count} sprints.' }),
@@ -51,7 +48,6 @@ export const agilePlanEn = {
 
   /** Plan → Backlog's "Export to Excel" (section 6.2). */
   export: {
-    action: 'Export to Excel',
     sheet: 'Backlog',
     title: '{code} backlog',
     columns: {
@@ -73,16 +69,8 @@ export const agilePlanEn = {
 
   /** A client report's flagged parts of work in sprints (section 17.5). */
   parts: {
-    title: 'Parts for {party}',
-    help: 'Each is left out unless you add it. Once added, it is flagged, and goes to the client only when you include it on purpose as you approve.',
     burndown: 'The sprint’s burndown',
-    burndownWhy: 'It shows how the team’s sprint goes day by day.',
     forecast: 'The releases’ likely dates',
-    forecastWhy: 'Beside a contract date, a forecast reads as a promise or as an admission.',
-    added: 'Added, flagged',
-    left: 'Left out',
-    addedToast: '{part} is in the report, flagged until you include it on purpose.',
-    removedToast: '{part} is left out of the report.',
   },
 
   /** The plan set's Schedule on a project with sprints (section 17.8). */
@@ -98,18 +86,9 @@ export const agilePlanEn = {
     /** In "Move unfinished work to after today", for a running sprint past its last day (section 17.1). */
     closeFirst: 'Close {sprint} first, so its unfinished items move with it.',
     states: { planned: 'Planned', active: 'Running', closed: 'Closed', cancelled: 'Cancelled' },
-    /** A sprint in the lane, as a button: "Sprint 4, 28 Feb to 11 Mar 2027, running". */
-    sprint: '{name}, {from} to {to}, {state}',
-    opens: 'Opens it on Run → Sprint',
-    notInSprint: plural({ one: '1 backlog item is not in a sprint yet.', other: '{count} backlog items are not in a sprint yet.' }),
-    openBacklog: 'Open the backlog',
     /** After an epic's name: its items with no sprint have no row, though its progress counts them. */
     epicLeft: plural({ one: '1 item not in a sprint yet', other: '{count} items not in a sprint yet' }),
-    /** After a row's name: "Story · Sprint 4 · 5 points". */
-    detail: '{kind} · {sprint}',
-    row: '{label}, {detail}',
     block: plural({ one: 'A block of 1 sprint', other: 'A block of {count} sprints' }),
-    fixed: 'Dated by its sprint, so links do not move it.',
     exportKind: 'Kind',
     exportSprint: 'Sprint',
     exportEstimate: 'Estimate',

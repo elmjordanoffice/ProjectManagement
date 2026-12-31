@@ -10,8 +10,6 @@ const plural = (p: Plural): Plural => p;
  * in a form that guesses their gender: a choice is a verbal noun, and what happens is said in the passive.
  */
 export const jiraAr: typeof jiraEn = {
-  menu: 'المزيد لقائمة العمل',
-  open: 'استيراد من Jira',
   title: 'استيراد من Jira',
   body: 'يمكنك اختيار ملف مُصدَّر من Jira: «Export Excel CSV» بكل الحقول أو بالحقول الظاهرة، أو «Export XML». يُعرض ما فيه قبل أن يتغير أي شيء.',
   limits: 'حتى {size} ميغابايت و{max} بند. يقرأ «المدير» الملف ولا يتصل بـJira.',
@@ -200,7 +198,6 @@ export const jiraAr: typeof jiraEn = {
   undoFailed: 'تعذّر التراجع عن الاستيراد. أعد المحاولة بعد قليل.',
 
   history: {
-    title: 'من Jira',
     key: 'استُورد من Jira في {date} · المفتاح {key}',
     inJira: 'في Jira: {sprints}',
     doneOn: 'أُنجز في {date}، بحسب Jira. ولا يُحسب في أي دورة هنا.',

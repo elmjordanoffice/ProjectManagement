@@ -73,7 +73,6 @@ export const mineDayAr = {
   row: {
     owed: 'التزام تجاه {party}',
     owedClient: 'التزام تجاه العميل',
-    both: 'يذكر العقد الموعدين.',
     ends: 'موعد الانتهاء في الخطة {date}',
     with: 'مع {names}',
     yoursWaits: '{name} بانتظار',

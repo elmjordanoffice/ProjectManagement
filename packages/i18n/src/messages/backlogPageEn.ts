@@ -70,7 +70,6 @@ export const backlogPageEn = {
     empty: 'Nothing is in it yet.',
     name: 'Name of the epic',
     added: 'Added: {name}',
-    items: 'What is in it',
   },
 
   releases: {
@@ -91,7 +90,6 @@ export const backlogPageEn = {
   one: {
     back: 'Releases',
     change: 'Change the release',
-    deliver: 'Mark {release} delivered',
     /** Beside it while delivering would be early for all of it. */
     nothingDone: 'Nothing in it is done yet',
     title: { points: 'Points done', items: 'Items done' },
@@ -136,7 +134,6 @@ export const backlogPageEn = {
     line: 'What {party} sees',
     none: { title: 'Nothing is shared with {party} yet', words: 'Items appear here once the project manager shows them to you.' },
     order: 'Put them in the order you want them built.',
-    done: '{done} of {scope} done',
     ask: 'Ask for something new',
     what: 'What would you like?',
     sayWhat: 'Say what you would like first',
@@ -146,6 +143,5 @@ export const backlogPageEn = {
     requests: 'What you asked for',
     states: { looking: 'Being looked at', added: 'In the backlog now', change: 'Treated as a change' },
     asked: 'Asked on {date}',
-    who: 'Who does it',
   },
 };
