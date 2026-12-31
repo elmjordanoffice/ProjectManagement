@@ -220,7 +220,7 @@ test('a deliverable that was added without its clause is given it from the full 
   await page.getByRole('dialog', { name, exact: true }).getByRole('button', { name: 'Change it', exact: true }).click();
   await page.getByRole('dialog', { name, exact: true }).getByRole('button', { name: 'Choose the clause', exact: true }).click();
   const clauses = page.getByRole('dialog', { name: 'Which clause says it?' });
-  await clauses.getByRole('textbox').fill(name);
+  await clauses.getByRole('searchbox').fill(name);
   await clauses.getByRole('button', { name: within('Clause 4.1') }).click();
   const words = page.getByRole('dialog', { name: 'Which words say it?' });
   await words.getByRole('radio', { name: within('the training materials') }).click();
