@@ -69,6 +69,7 @@ export const android: Phone = {
   draw: (from, to) => void shell(`input swipe 300 ${from} 300 ${to} 800`),
   type: (words) => void shell(`input text '${words.replaceAll(' ', '%s')}'`),
   back: () => void shell('input keyevent KEYCODE_BACK'),
+  firm: (on) => void shell(`settings put secure high_text_contrast_enabled ${on ? 1 : 0}`),
   inFront: () => /topResumedActivity=.*? ([\w.]+)\//.exec(shell('dumpsys activity activities'))?.[1] ?? '(none)',
   download: (from, name) => void adb('push', from, `/sdcard/Download/${name}`),
   files: (lang) => (lang === 'ar' ? ['عرض الجذور', 'عمليات التنزيل'] : ['Show roots', 'Downloads']),
