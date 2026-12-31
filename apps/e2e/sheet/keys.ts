@@ -2958,6 +2958,17 @@ const checks: Check[] = [
     run: misnamed,
   })),
   {
+    name: 'request: a draft says that its milestone has another name in the plan, beside that milestone, and offers it',
+    story: 'p4-outgoing/renamed',
+    width: 1440,
+    run: async (page, lang) => {
+      const main = page.getByRole('main');
+      if (!(await main.getByText(pick(lang, 'The milestone has another name now', 'تغيّر اسم المَعلَم'), { exact: true }).count())) return 'nothing is said of the other name';
+      if (!asWritten(await main.innerText()).includes('The app is live for patients')) return 'it doesn’t say which name that is';
+      return (await main.getByRole('button', { name: pick(lang, 'Use that name', 'استخدام هذا الاسم') }).isEnabled()) ? null : 'the new name can’t be taken';
+    },
+  },
+  {
     name: 'lesson: its advice goes into the risk that is here already, after what that says, and one Undo takes both back',
     story: 'p4-lesson/riskHere',
     width: 1440,
