@@ -63,8 +63,8 @@ export function useSaysOpened(): void {
       requestAnimationFrame(() => {
         const now = Date.now();
         // An iPhone's log takes a thousand letters of a line.
-        const ago = [...before(), ...way].map(([what, at]) => `${what} ${now - at}`).join('; ');
-        console.info(`The first page stood at ${now}; before it, in ms: ${ago.slice(0, 900)}`);
+        const ago = [...before(), ...way].map(([what, at]) => `${what} ${now - at}`).join(' | ');
+        console.info(`The first page stood at ${now} | before it, in ms: ${ago.slice(0, 900)}`);
       }),
     );
   }, []);
