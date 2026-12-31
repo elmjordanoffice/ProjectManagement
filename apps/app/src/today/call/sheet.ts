@@ -1,4 +1,4 @@
-import { callDayWords, clauseLabel, dayWords, names, type Locale, type Messages } from '@almodeer/i18n';
+import { callDayWords, clauseLabel, dayWords, names, opening, type Locale, type Messages } from '@almodeer/i18n';
 import { briefTitle, briefWho } from '../../commitments/briefWords';
 import type { Brief } from '../../commitments/data';
 import type { OwedThing } from './Owed';
@@ -31,7 +31,7 @@ export function meetingSheet(locale: Locale, m: Messages, brief: Brief): Sheet {
   const thing = (o: Brief['sheet']['weOwe'][number]): OwedThing => ({ o, ...dayOf(o), ...sheetNote(locale, today, o), who: o.owners.length ? names(locale, o.owners) : null });
   const [we, they] = [sheet.weOwe.map(thing), sheet.theyOwe.map(thing)];
   if (sheet.until) return { first: { title: w.teamOwesOf(sheet.until), of: they }, second: { title: w.meeting.teamWaits, of: we }, asks: [] };
-  const asked = (list: Brief['sheet']['asks']['ours']): Asked[] => list.map(({ id, description, dueRule, clause }) => ({ id, name: description, when: dueRule, clause: clause && clauseLabel(locale, clause) }));
+  const asked = (list: Brief['sheet']['asks']['ours']): Asked[] => list.map(({ id, description, dueRule, clause }) => ({ id, name: description, when: dueRule && opening(dueRule), clause: clause && clauseLabel(locale, clause) }));
   const client = brief.with === 'client';
   const party = client || brief.with === 'vendor' ? (brief.who[0] ?? null) : null;
   const who = briefWho(locale, m, brief);
