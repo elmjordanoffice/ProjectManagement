@@ -90,7 +90,7 @@ import { forecastShots, releaseChancesShots } from './forecastShots';
 import { undoApplied, whatIfChancesShot, whatIfShots } from './whatIfShots';
 import { rehearsalShots } from './rehearsalShots';
 import { scheduleShots } from './scheduleShots';
-import { foresightBShots } from './foresightBShots';
+import { asSeeded, foresightBShots } from './foresightBShots';
 import { portfolioArchivedShots, portfolioShots } from './portfolioShots';
 import { benefitEndShots, benefitReportShots, benefitShots } from './benefitShots';
 import { closureShots } from './closureShots';
@@ -1615,6 +1615,16 @@ test.beforeAll(async ({ browser }) => {
   const page = await ctx.newPage();
   await signInAs(page, USERS.layla.email, '/');
   await ensureReading(page.request);
+  await ctx.close();
+});
+
+// A shot that fails puts back what it had changed of the demo's work, or every shot after it would show that and fail too.
+test.afterEach(async ({ browser }, info) => {
+  if (info.status === info.expectedStatus) return;
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  await signInAs(page, USERS.layla.email, null);
+  await asSeeded(page.request);
   await ctx.close();
 });
 
