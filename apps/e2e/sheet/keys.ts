@@ -2445,7 +2445,7 @@ const checks: Check[] = [
       await ways.nth(1).click();
       if ((await why.inputValue()) !== '') return `the second panel opened with "${await why.inputValue()}"`;
       await why.fill(words);
-      const unsaid = await answered(page, pick(lang, 'The answer is kept', 'حُفظ السبب'));
+      const unsaid = await answered(page, pick(lang, 'The answer is saved', 'حُفظ السبب'));
       if (unsaid) return unsaid;
       await page.waitForTimeout(700);
       if (!(await panel.count())) return 'the panel that was opened since is gone';
