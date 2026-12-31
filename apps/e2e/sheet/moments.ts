@@ -369,6 +369,27 @@ const listed = (page: Page) =>
     });
     return { rows, bubble: said(document.querySelector('[data-bubble="words"]')) };
   });
+/** A row in every frame of the next while: whether it is off the paper, and where it stands. */
+const eachFrame = (page: Page, id: string, ms: number) =>
+  page.evaluate(
+    ([row, over]) =>
+      new Promise<{ up: boolean; top: number }[]>((done) => {
+        const [seen, from] = [[] as { up: boolean; top: number }[], performance.now()];
+        const see = () => {
+          const node = document.querySelector(`#main [data-row="${row}"]`);
+          if (node) seen.push({ up: !!node.closest('[data-lifted]'), top: Math.round(node.getBoundingClientRect().top) });
+          if (performance.now() - from < Number(over)) requestAnimationFrame(see);
+          else done(seen);
+        };
+        see();
+      }),
+    [id, ms],
+  );
+/** Once what fades has faded, however long a busy machine takes over it. */
+const faded = async (page: Page) => {
+  await drawn(page);
+  await page.evaluate(() => Promise.allSettled(document.getAnimations().filter((one) => one instanceof CSSTransition).map((one) => one.finished)));
+};
 /** The row in the middle of the window, where a thumb has it. */
 async function thumb(page: Page) {
   const row = page.locator('#main [data-row]').filter({ hasText: TESTING }).first();
@@ -403,11 +424,17 @@ const slides: Check[] = [
       await hand.to({ x: at.x + 74 * way, y: at.y - 120 }, 6, () => page.waitForTimeout(16));
       const still = await listed(page);
       if (mine(still).top !== mine(slid).top || still.bubble !== slid.bubble) return 'up and down moves it, or the page';
+      const lands = eachFrame(page, id, 900);
       await hand.up();
-      await page.waitForTimeout(900);
+      const [seen] = await Promise.all([lands, page.waitForTimeout(900)]);
       const put = await listed(page);
+      const came = seen.findIndex((one) => !one.up);
+      if (came >= 0 && seen.slice(came).some((one) => one.up)) return 'once it has come down it goes up again';
+      const strays = seen.find((one) => Math.abs(one.top - mine(slid).top) > 4);
+      if (strays) return `on its way down it stands ${strays.top - mine(slid).top} points from where the thumb left it`;
       if (Math.abs(mine(put).top - mine(slid).top) > 4) return `it stands ${mine(put).top - mine(slid).top} points from where the thumb left it`;
-      if (put.rows.some((one) => one.up) || put.bubble) return 'it is still off the paper';
+      const off = put.rows.find((one) => one.up);
+      if (off || put.bubble) return `${off ? `“${off.says}” is still off the paper` : `the bubble still says “${put.bubble}”`}`;
       if (await page.getByRole('dialog').count()) return 'something is opened';
       await page.getByText(pick(lang, 'Saved', 'حُفظ'), { exact: true }).first().waitFor();
       await page.getByTestId('schedule-foot').getByRole('button', { name: pick(lang, 'Undo', 'تراجع'), exact: true }).click();
@@ -448,7 +475,8 @@ const slides: Check[] = [
       const stood = await lanes();
       if (!stood.length || stood.some((one) => one.bar !== 1)) return 'the bars aren’t whole before anything is held';
       await hand.down(at);
-      await page.waitForTimeout(900);
+      await page.locator('[data-lifted]').waitFor({ timeout: 5000 });
+      await faded(page);
       const held = await lanes();
       const [with_, beside] = [held.filter((one) => one.hangs), held.filter((one) => !one.hangs)];
       if (!with_.length || with_.some((one) => one.bar !== 1)) return 'a bar that hangs on it is quieter too';
@@ -456,6 +484,7 @@ const slides: Check[] = [
       if (held.some((one) => one.words !== 1)) return 'the words of a row are fainter than they were';
       await hand.up();
       await page.waitForTimeout(600);
+      await faded(page);
       return (await lanes()).some((one) => one.bar !== 1) ? 'a bar is still quieter once it is let go' : null;
     },
   },
