@@ -1,60 +1,14 @@
-import { useState } from 'react';
 import { calendarDaysBetween } from '@almodeer/domain';
-import { commitmentPageWords, waitWords } from '@almodeer/i18n';
-import { PartyLists } from '@/commitments/page/PartyLists';
-import { TwoLists, TwoListsComing, type Move } from '@/commitments/page/TwoLists';
-import { piecesOf } from '@/commitments/page/view';
-import { waitsOf, type ListName, type Wait } from '@/commitments/page/lists';
-import type { CommitmentsData } from '@/commitments/data';
-import { useLook } from '@/kit';
 import type { PlanTask } from '@/plan/data';
-import { usePressed } from '../pressed';
-import { useSay, type Stories } from '../story';
-import { PARTY, SALMA } from './p3-commitments';
-import { useAsksOf } from './p3Asks';
-import { inFrame } from './p3Frame';
-import { commitmentsFrom, commitmentsOf, LINKS, planOf, TODAY, type PlanAs, type Who } from './p3Records';
+import { Refused } from '../served';
+import type { Stories } from '../story';
+import { SALMA, PARTY } from './p3Party';
+import { commitments, type Of, type Plan } from './p3CommitmentsPage';
+import { LINKS, planOf, TODAY, type Who } from './p3Records';
 
 /** The two lists of Commitments: whom do I wait for, and who waits for me. The records are the demo project's. */
 
 const LONG = 'Write the solution design document with the interface specification of the national appointments exchange and the data dictionary of the hospital information system';
-
-interface At extends PlanAs {
-  who?: Who;
-  manages?: boolean;
-  dated?: boolean;
-  asked?: readonly string[];
-  /** Another plan than the demo's. */
-  plan?: Plan;
-}
-interface Plan {
-  tasks: PlanTask[];
-  data: CommitmentsData;
-  links: typeof LINKS;
-}
-
-function Lists({ who: whom, manages = true, dated = false, asked = [], plan: other, ...as }: At) {
-  const { locale } = useLook();
-  const w = waitWords(locale, TODAY);
-  const { data, tasks, links } = other ?? { data: commitmentsOf(as), tasks: planOf(as), links: LINKS };
-  const pieces = piecesOf(data, tasks, { manages, dated });
-  const [who, setWho] = useState<string>(whom ?? as.reader ?? 'layla');
-  const asks = useAsksOf(manages, asked);
-  const waits = waitsOf(data, pieces, links.map((l) => ({ predecessorId: l.from, successorId: l.to })), who);
-  const me = data.myPersonId;
-  const move = ({ piece, stands, people, parties }: Wait, list: ListName): Move | null => {
-    if (piece.delivered) return null;
-    if (piece.owners.length === 0) return manages ? { words: w.giveOwner, onPress: () => undefined } : null;
-    if (stands !== 'late' && stands !== 'miss') return null;
-    if (piece.owners.some((p) => p.id === me)) return piece.word?.expected ? { words: w.change, onPress: () => undefined } : { words: list === 'waitedOn' ? w.give(people, parties) : w.change, onPress: () => undefined };
-    if (!asks) return null;
-    const on = asks.asked.get(piece.id);
-    if (on) return { did: { words: w.askedOn(on.on), undo: () => asks.takeBack([piece.id]) } };
-    return piece.word?.expected ? null : { words: w.askFor(piece.owners.map((p) => p.name), true), onPress: () => asks.ask([piece.id], false) };
-  };
-  return <TwoLists w={w} waits={waits} reads={manages || data.myRole === 'sponsor' ? 'asks' : 'answers'} whose={who === me ? null : (pieces.people.get(who) ?? null)} cast={pieces.cast.flatMap((id) => pieces.people.get(id) ?? [])} me={me} onWhose={setWho} move={move} onOpen={() => undefined} all={{ href: '/run/commitments?view=list' }} />;
-}
-
 const later = (day: string, days: number) => new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
 /** Eight streams of 25: five of them wait behind something late, each somebody else's. */
@@ -77,55 +31,47 @@ function largePlan(): Plan {
   );
   const undone = new Set(tasks.filter((t) => t.status !== 'done').map((t) => t.id));
   const plan = tasks.map((t) => ({ ...t, waitingOn: links.filter((l) => l.to === t.id && undone.has(l.from)).map((l) => l.from) }));
-  return { tasks: plan, links, data: commitmentsFrom(plan, links, 'layla', []) };
+  return { tasks: plan, links };
 }
-
-const here = { space: 'run', page: 'commitments' } as const;
-function Opened({ names }: { names: readonly RegExp[] }) {
-  usePressed(names);
-  return <Lists />;
-}
-const pressed = (...names: RegExp[]) => inFrame({ here, reader: 'manager' }, <Opened names={names} />);
-const at = (as: At = {}, reader: 'manager' | 'team' | 'sponsor' = 'manager') => inFrame({ here, reader }, <Lists {...as} />);
 
 /** A team member with one thing to do, and one to wait for. */
-const single = (): Plan => {
-  const tasks = planOf().filter((t) => ['8', '16'].includes(t.id)).map((t) => ({ ...t, name: t.name, assignees: t.assignees.slice(-1), waitingOn: t.id === '16' ? ['8'] : [] }));
-  const links = [{ from: '8', to: '16', ends: 'FS' as const }];
-  return { tasks, links, data: commitmentsFrom(tasks, links, 'yousef', []) };
-};
+const single = (): Plan => ({
+  tasks: planOf().filter((t) => ['8', '16'].includes(t.id)).map((t) => ({ ...t, assignees: t.assignees.slice(-1), waitingOn: t.id === '16' ? ['8'] : [] })),
+  links: [{ from: '8', to: '16', ends: 'FS' }],
+});
 
 /** Nobody waits for the reader: the pieces of theirs that others wait for are done. */
-const without = (own: readonly string[], plan = planOf()): Plan => {
-  const tasks = plan.filter((t) => !own.includes(t.id));
-  const links = LINKS.filter((l) => !own.includes(l.from) && !own.includes(l.to));
-  return { tasks, links, data: commitmentsFrom(tasks, links, 'layla', []) };
-};
+const without = (own: readonly string[]): Plan => ({ tasks: planOf().filter((t) => !own.includes(t.id)), links: LINKS.filter((l) => !own.includes(l.from) && !own.includes(l.to)) });
 
-function Before({ failed }: { failed: boolean }) {
-  const { locale } = useLook();
-  const say = useSay();
-  return <TwoListsComing reads="asks" w={waitWords(locale, TODAY)} failed={failed ? new Error(say('no answer', 'لا رد')) : null} onRetry={() => undefined} />;
-}
+const at = (of: Of = {}) => commitments(of);
+const party = (rows: typeof SALMA = SALMA) => commitments({ reader: 'salma', over: { 'commitments.party': { ...PARTY, commitments: rows } } });
 
-function Party({ rows = SALMA }: { rows?: typeof SALMA }) {
-  const { locale } = useLook();
-  return <PartyLists w={commitmentPageWords(locale, TODAY)} t={waitWords(locale, TODAY)} data={{ ...PARTY, commitments: rows }} said={new Map()} onSay={() => undefined} onExport={() => undefined} exportFailed={null} />;
-}
-const party = (rows?: typeof SALMA) => inFrame({ here, reader: 'client' }, <Party rows={rows} />);
+const DANA = /^(Ask Dana for a date|سؤال Dana عن موعد الإنجاز): /;
+const GIVE = /^(Give them a date|إبلاغهم بموعد الإنجاز): /;
 
 const stories: Stories = {
   mine: at(),
   /** What waits for the first of them, by a press. */
-  held: pressed(/^19 (tasks wait for this|مهمة بانتظار هذا)$/),
-  whose: pressed(/^(Whose lists|قائمتا مَن): Layla$/),
+  held: at({ press: [/^19 (tasks wait for this|مهمة بانتظار هذا)$/] }),
+  whose: at({ press: [/^(Whose lists|قائمتا مَن): Layla$/] }),
   asked: at({ asked: ['7'] }),
   askedAll: at({ asked: ['7', '8', '21'] }),
+  /** Dana has no account, so the panel says it and has a message ready. */
+  ask: at({ press: [DANA] }),
+  askLetter: at({ press: [DANA, /^(Message to Dana Yassin|رسالة إلى Dana Yassin)$/] }),
+  /** The day Layla gives for the piece that three of ours and the client wait for: who reads it is said before it is saved. */
+  give: at({ press: [GIVE] }),
+  /** Given already: whoever gave it can change it, and tell the client. */
+  given: at({ given: [{ row: '10', by: 'layla', on: '2027-04-04' }, { row: '7', by: 'yousef', on: '2027-03-17' }] }),
+  tell: at({ given: [{ row: '10', by: 'layla', on: '2027-04-04' }], press: [/^(Change the date|تغيير الموعد): /] }),
   delivered: at({ delivered: true }),
-  tariq: at({ who: 'tariq' }),
-  member: at({ reader: 'yousef', manages: false }, 'team'),
-  one: at({ reader: 'yousef', manages: false, plan: single() }, 'team'),
-  sponsor: at({ reader: 'omar', who: 'layla', manages: false, dated: true }, 'sponsor'),
+  tariq: at({ params: { who: 'tariq' } }),
+  member: at({ reader: 'yousef' }),
+  /** Yousef reads the day that Layla gave to whoever waits, and not how sure anybody is. */
+  memberTold: at({ reader: 'yousef', given: [{ row: '10', by: 'layla', on: '2027-04-04', told: true }] }),
+  memberGive: at({ reader: 'yousef', press: [GIVE] }),
+  one: at({ reader: 'yousef', plan: single() }),
+  sponsor: at({ reader: 'omar' }),
   noneForMe: at({ plan: without(['10', '31', '34']) }),
   /** All of it on time: what comes next, and for whom. */
   nobody: at({ calm: true }),
@@ -134,8 +80,8 @@ const stories: Stories = {
   long: at({ long: LONG }),
   client: party(),
   clientNone: party([]),
-  loading: inFrame({ here }, <Before failed={false} />),
-  failed: inFrame({ here }, <Before failed />),
+  loading: at({ over: { 'commitments.list': undefined } }),
+  failed: at({ over: { 'commitments.list': new Refused('INTERNAL_SERVER_ERROR') } }),
 };
 
 export default stories;

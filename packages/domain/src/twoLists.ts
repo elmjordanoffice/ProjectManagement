@@ -51,9 +51,10 @@ const standsOf = (c: Commitment, ends: Ends, today: string): WaitStands =>
 export const dayIsAsked = (c: Commitment, ends: Ends, today: string): boolean => !c.kept && !c.delivered && !c.heldUp && ['late', 'miss'].includes(standsOf(c, ends, today));
 
 /**
- * What lands late by `ends` and isn't at risk by itself is laid to the late work it follows, by any kind of link.
+ * What lands late by `ends` and isn't at risk by itself is laid to the late work it follows, by any kind of link. A piece
+ * whose day was given to this person (`given`) has a row of its own all the same: that is where they read it.
  */
-export function twoListsOf(list: readonly Commitment[], links: Links, ends: Ends, personId: string, today: string): TwoLists {
+export function twoListsOf(list: readonly Commitment[], links: Links, ends: Ends, personId: string, today: string, given: ReadonlySet<string> = new Set()): TwoLists {
   const index = new Map(list.map((c) => [c.taskId, c]));
   const before = new Map<string, string[]>();
   for (const l of links) before.set(l.successorId, [...(before.get(l.successorId) ?? []), l.predecessorId]);
@@ -100,10 +101,12 @@ export function twoListsOf(list: readonly Commitment[], links: Links, ends: Ends
   const turns = new Map<string, string[]>();
   for (const c of open) {
     const turn = turnOf(c).filter((id) => id === c.taskId || behind(id).includes(c.taskId));
-    if (turn.length === 0) moved.add(c.taskId);
+    const said = given.has(c.taskId) && !turn.includes(c.taskId);
+    if (turn.length === 0 && !said) moved.add(c.taskId);
     // Whoever delivered it waits for the answer, as everyone after them does.
     if (has(c.taskId) ? !c.delivered : !c.waiting.includes(personId)) continue;
     for (const id of turn.length > 0 ? turn : [c.taskId]) if (c.delivered || !has(id)) tells(turns, id, id === c.taskId ? [] : [c.taskId]);
+    if (said && turn.length > 0) tells(turns, c.taskId);
   }
 
   const own = new Map<string, string[]>();

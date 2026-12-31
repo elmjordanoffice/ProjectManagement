@@ -12,11 +12,11 @@ function task(id: string, over: Partial<CommitmentTaskInput> = {}): CommitmentTa
 type Link = readonly [before: string, after: string, type?: CommitmentLinkInput['type']];
 
 /** The lists of one person, from a plan as the server builds it. `ends`: where the plan has a piece land. */
-function lists(who: string, tasks: CommitmentTaskInput[], between: readonly Link[], ends: Record<string, string> = {}) {
+function lists(who: string, tasks: CommitmentTaskInput[], between: readonly Link[], ends: Record<string, string> = {}, given: readonly string[] = []) {
   const links = between.map(([predecessorId, successorId, type = 'FS']) => ({ predecessorId, successorId, type }));
   const status = new Map(tasks.map((t) => [t.id, t.status]));
   const all = buildCommitments({ today: TODAY, links, checkins: [], managerPersonId: 'layla', tasks: tasks.map((t) => ({ ...t, waitingOn: waitingOnOf(links.filter((l) => l.successorId === t.id), (id) => status.get(id)) })) });
-  return twoListsOf(all, links, new Map(Object.entries(ends)), who, TODAY);
+  return twoListsOf(all, links, new Map(Object.entries(ends)), who, TODAY, new Set(given));
 }
 const said = (rows: readonly WaitRow[]) => rows.map((r) => `${r.taskId} ${r.stands}`);
 
@@ -80,6 +80,17 @@ describe('whom somebody waits for', () => {
     expect(said(lists('layla', tasks, LINKS).waitsFor)).toEqual(['d miss', 'e later']);
     expect(said(lists('tariq', tasks, LINKS).waitsFor)).toEqual(['d miss']);
     expect(lists('layla', tasks, LINKS).waitedOn).toEqual([]);
+  });
+
+  it('has a row for a piece whose day was given to them, beside whoever holds it up', () => {
+    // Tariq's build waits for the milestone, and that for the document and the prototype.
+    expect(said(lists('tariq', PLAN, LINKS).waitsFor)).toEqual(['b late', 'a late']);
+    const { waitsFor } = lists('tariq', PLAN, LINKS, {}, ['d']);
+    expect(said(waitsFor)).toEqual(['b late', 'a late', 'd late']);
+    expect(waitsFor[2]).toMatchObject({ told: [], behind: ['e'] });
+    // One they don't wait for, their own and one that is done make no row.
+    expect(said(lists('sami', PLAN, LINKS, {}, ['d']).waitsFor)).toEqual([]);
+    expect(said(lists('layla', PLAN, LINKS, {}, ['d']).waitsFor)).toEqual(['b late', 'a late']);
   });
 
   it('names nobody for whoever has nothing before their work', () => {

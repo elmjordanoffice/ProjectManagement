@@ -1861,17 +1861,19 @@ const checks: Check[] = [
     },
   },
   {
-    name: 'commitments: what waits behind a late piece is heard a row at a time, each name with how it stands and whose it is',
-    story: 'p3-commitments/holding',
+    name: 'commitments: what waits for a late piece opens under it, each heard with whose it is, and a button is heard with what it is about',
+    story: 'p3-waits/mine',
     width: 1440,
     run: async (page, lang) => {
-      const row = page.locator('main [role=group] [role=list]').getByRole('button', { name: /^Client review of the design/ });
-      if ((await row.count()) !== 1) return `${await row.count()} rows are called by it`;
-      const said = await page.locator('main').ariaSnapshot();
-      const once = pick(lang, 'Client review of the design. 10 days late, waits for Write the solution design document. Salma Rahman', 'Client review of the design. متأخر 10 أيام، بانتظار Write the solution design document. Salma Rahman');
-      const heard = asWritten(said).replace(/[\u2066-\u2069]/g, '');
-      if (!heard.includes(once)) return `it isn’t heard as "${once}"`;
-      return heard.split(pick(lang, '10 days late, waits', 'متأخر 10 أيام، بانتظار')).length === 2 ? null : 'how it stands is heard again apart from its name';
+      const main = page.locator('main');
+      const opener = main.getByRole('button', { name: pick(lang, /^19\stasks wait for this$/, /^19\sمهمة بانتظار هذا$/) });
+      await opener.focus();
+      await page.keyboard.press('Enter');
+      if ((await opener.getAttribute('aria-expanded')) !== 'true') return 'it doesn’t say that it is open';
+      const row = main.getByRole('listitem').getByRole('button', { name: /^Client review of the design,? Salma Rahman$/ });
+      if ((await row.count()) !== 1) return `${await row.count()} rows are called by the review and whose it is`;
+      const ask = main.getByRole('button', { name: pick(lang, /^Ask Yousef for a date: Write the solution design document$/, /^سؤال .?Yousef.? عن موعد الإنجاز: Write the solution design document$/) });
+      return (await ask.count()) === 1 ? null : `${await ask.count()} buttons are called by the question and what it is about`;
     },
   },
   {

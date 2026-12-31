@@ -139,7 +139,7 @@ for (const [i, { on, size }] of VIEWS.entries()) {
       await page.goto(`/run/commitments?who=${id}`);
       await reading.waits();
       // The page has what it read earlier, and the person isn't in it.
-      await expect(page.getByRole('group', { name: w.whose })).toBeVisible();
+      await expect(page.getByRole('main').getByRole('heading', { level: 1, name: w.title })).toBeVisible();
       await expect(onItsWay(page)).toBeVisible();
       await expect(somebody).toHaveCount(0);
       await expect(said(page, gone)).toHaveCount(0);

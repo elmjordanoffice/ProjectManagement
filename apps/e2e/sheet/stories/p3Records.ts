@@ -1,5 +1,5 @@
 /** The demo project's plan on its pinned day, from which the app's own rule makes the commitments, as the server does. */
-import { blockedChains, buildCommitments, deliveredOf, peopleLinks, waitingOnOf, whatMattersNow, type CheckinInput, type PartyKind } from '@almodeer/domain';
+import { blockedChains, buildCommitments, deliveredOf, waitingOnOf, whatMattersNow, type CheckinInput, type PartyKind } from '@almodeer/domain';
 import type { CommitmentsData } from '@/commitments/data';
 import type { PlanTask } from '@/plan/data';
 
@@ -138,8 +138,10 @@ export function planOf({ finished = false, calm = false, delivered = false, long
 
 export const commitmentsOf = ({ reader = 'layla', checkins = CHECKINS, ...as }: PlanAs = {}): CommitmentsData => commitmentsFrom(planOf(as), LINKS, reader, checkins);
 
-/** The commitments of any plan of these people. */
-export function commitmentsFrom(plan: readonly PlanTask[], links: readonly (typeof LINKS)[number][], reader: Who, checkins: readonly CheckinInput[]): CommitmentsData {
+const runs = (who: Who) => who === 'layla' || who === 'hana';
+
+/** The commitments of any plan of these people. `toldTo`: the pieces whose day was given to the reader. */
+export function commitmentsFrom(plan: readonly PlanTask[], links: readonly (typeof LINKS)[number][], reader: Who, checkins: readonly CheckinInput[], toldTo: readonly string[] = []): CommitmentsData {
   const commitments = buildCommitments({
     today: TODAY,
     tasks: plan.map((t) => ({ ...t, altDeadline: t.altDeadline?.date ?? null, baselineFinish: t.baseline?.finish ?? null, deliveredOn: t.delivered?.on ?? null, deliveredTo: t.delivered?.to, assignees: t.assignees.map((a) => a.personId) })),
@@ -152,12 +154,14 @@ export function commitmentsFrom(plan: readonly PlanTask[], links: readonly (type
     today: TODAY,
     myPersonId: reader,
     managerPersonId: 'layla',
-    canRecordFor: reader === 'layla',
-    people: PEOPLE.map(([id, name, roleTitle, kind, hasAccount]) => ({ id, name, roleTitle, partyId: kind, partyName: PARTIES[kind], partyKind: kind, hasAccount, onProject: true })),
+    canRecordFor: runs(reader),
+    people: PEOPLE.map(([id, name, roleTitle, kind, hasAccount]) => ({ id, name, roleTitle, partyId: kind, partyName: PARTIES[kind], partyKind: kind, hasAccount, onProject: true, told: kind === 'internal' && hasAccount && id !== 'omar' })),
+    managers: ['layla', 'hana'],
     parties: (['internal', 'client', 'vendor'] as const).map((kind) => ({ id: kind, name: PARTIES[kind], kind })),
     commitments,
+    told: [...checkins].flatMap((c) => (c.expectedOn && toldTo.includes(c.taskId) ? [{ taskId: c.taskId, expectedOn: c.expectedOn }] : [])),
+    letterLanguage: runs(reader) ? 'en' : null,
     chains: blockedChains(commitments),
-    links: peopleLinks(commitments),
     mine: whatMattersNow(commitments, reader),
   };
 }

@@ -255,7 +255,8 @@ test('a full table is found again as it was left, once a decision was opened fro
   const last = table.locator('[data-row]').last();
   const named = await last.innerText();
   await last.scrollIntoViewIfNeeded();
-  const down = () => table.evaluate((x) => x.scrollTop);
+  // The table stands in what scrolls, with the line under it.
+  const down = () => table.evaluate((x) => x.parentElement!.parentElement!.scrollTop);
   const left = await down();
   expect(left).toBeGreaterThan(0);
   // Pressed at once, while the browser still tells of the scroll.
