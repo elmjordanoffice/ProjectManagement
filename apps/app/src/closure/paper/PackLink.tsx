@@ -99,6 +99,7 @@ function Handed({ token, shown }: { token: string; shown: Shown }) {
     >
       <PackSheet
         sheet={shown.sheet}
+        logo={shown.logo}
         covers={shown.covers}
         language={language}
         letter={shown.documents.find((d) => d.language === language)?.letter.sentences.map((s) => s.text) ?? []}

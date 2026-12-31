@@ -11,6 +11,7 @@ type Client = ReturnType<typeof useTRPCClient>;
 export type PickedItem = Parameters<Client['closurePack']['setItems']['mutate']>[0]['items'][number];
 type Sent = Omit<Parameters<Client['closurePack']['markSent']['mutate']>[0], 'id' | 'version'>;
 type Answer = Omit<Parameters<Client['closurePack']['recordAnswer']['mutate']>[0], 'id' | 'version'>;
+type Reasons = Parameters<Client['closurePack']['sayWhyLate']['mutate']>[0]['reasons'];
 export type Sentences = Parameters<Client['closurePack']['editLetter']['mutate']>[0]['sentences'];
 
 /** What a change of several files at once goes by, and of one its own id. */
@@ -63,6 +64,20 @@ export function usePackSteps(pack: ManagerPack) {
     write: useMutation({ mutationFn: () => client.draftLetter.mutate({ id: pack.id }), ...said }),
     /** `version`: the one it was written over. */
     letter: useMutation({ mutationFn: (of: { language: Locale; sentences: Sentences; version: number }) => client.editLetter.mutate({ id: pack.id, ...of }), ...said }),
+    /** `over`: the reasons it takes the place of, as the person saw them, or null where a colleague's have just been shown to them. Asked once more only over those. */
+    why: useMutation({
+      mutationFn: async ({ reasons, version, over }: { reasons: Reasons; version: number; over: Readonly<Record<string, string>> | null }) => {
+        try {
+          return await client.sayWhyLate.mutate({ id: pack.id, version, reasons });
+        } catch (e) {
+          if (errorCode(e) !== 'changedElsewhere' || over === null) throw e;
+          const read = await now();
+          if (!read.actions.edit || read.sheet.milestones.some((m) => (over[m.id] ?? '') !== (m.lateWhy ?? ''))) throw e;
+          return client.sayWhyLate.mutate({ id: read.id, version: read.version, reasons });
+        }
+      },
+      ...said,
+    }),
     /** `over`: the day it takes the place of, as the person saw it, or null where a colleague's day has just been shown to them. The client reads this day, so it is asked once more only over that one. */
     answerBy: useMutation({
       mutationFn: async ({ on, version, over }: { on: string; version: number; over: string | null }) => {

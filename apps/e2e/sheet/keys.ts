@@ -1244,7 +1244,7 @@ const checks: Check[] = [
     width: 1440,
     run: async (page, lang) => {
       const notes = page.getByRole('note');
-      const [opening, late] = [notes.filter({ hasText: pick(lang, 'Write it again', 'إعادة كتابتها') }), notes.filter({ hasText: pick(lang, 'The pack doesn’t say why it was late', 'لا تذكر الحزمة سبب التأخر') })];
+      const [opening, late] = [notes.filter({ hasText: pick(lang, 'Write it again', 'إعادة كتابتها') }), notes.filter({ hasText: pick(lang, 'The pack doesn’t say why', 'لا تذكر الحزمة سبب') })];
       await late.waitFor();
       const between = async () => {
         const [over, under] = [(await opening.boundingBox())!, (await late.boundingBox())!];

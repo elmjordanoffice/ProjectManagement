@@ -1,7 +1,8 @@
-/** What opens over a closure pack: its opening words, files and entries to add, its day, its files to take along, an answer that came on paper, and asking before it is cancelled. */
+/** What opens over a closure pack: its opening words, why something was late, files and entries to add, its day, its files to take along, an answer that came on paper, and asking before it is cancelled. */
 import { useEffect, useId, useState } from 'react';
 import { View } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { PACK_LATE_WHY, packLateBy } from '@almodeer/domain';
 import { closurePaperWords, formatDate, formatNumber, interpolate, isolate, isolateName, slipDay, type Locale } from '@almodeer/i18n';
 import { fileUrl, useArchiveItems, useThumbnails } from '../../archive/data';
 import { heldOf, plainCover } from '../../documents/held';
@@ -103,6 +104,57 @@ export function WordsPanel({ pack, steps, language: first, onClose }: PanelOf & 
           </Acts>
         ) : null}
         {form.under('rows')}
+      </View>
+    </Panel>
+  );
+}
+
+/** Why what was late came late, a line for each under its days on the sheet. No words take the line out. */
+export function WhyPanel({ pack, steps: { why }, onClose }: PanelOf) {
+  const { locale } = useLook();
+  const all = closurePaperWords(locale);
+  const w = all.why;
+  const refused = usePackRefusal(pack.party);
+  const tell = useTell();
+  const late = pack.sheet.milestones.filter((m) => (packLateBy(m) ?? 0) > 0);
+  const stands: Readonly<Record<string, string>> = Object.fromEntries(late.map((m) => [m.id, m.lateWhy ?? '']));
+  const form = useWrittenOver('packLate', pack.id, pack.version, { lines: stands }, { lines: { label: w.field, said: late.flatMap((m) => (m.lateWhy ? [isolate(m.lateWhy)] : [])).join('\n') || null } });
+  const { lines } = form.draft;
+  const same = late.every((m) => (lines[m.id] ?? '').trim() === stands[m.id]);
+  const keep = () =>
+    void why
+      .mutateAsync({ reasons: late.map((m) => ({ milestoneId: m.id, why: (lines[m.id] ?? '').trim() })), version: form.version, over: form.clashes.length ? null : form.stands.lines }, { onError: form.failed, onSuccess: () => { tell(all.told.saved); onClose(); } })
+      .then(form.done, () => undefined);
+  return (
+    <Panel
+      open
+      onClose={onClose}
+      title={w.title}
+      sub={interpolate(w.body, { party: isolateName(locale, pack.party) })}
+      foot={
+        <>
+          <Acts>
+            <Go waiting={why.isPending} notYet={same ? w.field : null} onPress={keep}>
+              {w.keep}
+            </Go>
+          </Acts>
+          {why.error ? <NotSaved error={why.error} why={form.why ?? refused(why.error)} /> : null}
+        </>
+      }
+    >
+      <View style={{ gap: 16 }}>
+        <Brought of={form} changed={form.clashes.length > 0} />
+        {late.map((m, i) => (
+          <Field
+            key={m.id}
+            kind="lines"
+            focused={i === 0}
+            label={late.length > 1 ? interpolate(w.of, { what: isolateName(locale, m.name) }) : w.field}
+            value={lines[m.id] ?? ''}
+            onChange={(text) => form.set({ lines: { ...lines, [m.id]: text.slice(0, PACK_LATE_WHY) } })}
+          />
+        ))}
+        {form.under('lines')}
       </View>
     </Panel>
   );

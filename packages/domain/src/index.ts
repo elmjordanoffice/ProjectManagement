@@ -17,6 +17,7 @@ export * from './peopleSignals';
 export * from './notHeard';
 export * from './privateReview';
 export * from './closurePack';
+export * from './packGroups';
 export * from './workCalendar';
 export * from './dayOff';
 export * from './factLink';

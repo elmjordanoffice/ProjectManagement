@@ -14,8 +14,8 @@ import { moveDay } from './wadi-ghaim';
  * - C1: the closure card on QLR for Hana and under QPP's Closing for Layla, none for Yousef; Pack 1 prepared
  *   for Qamar Health Cluster with what it already had in it; the go-live photo added from what it hasn't had;
  *   the certificate and the date to answer by; and on a 390-wide phone, a file left out and put back.
- * - C2: Deputy's hand-written letter, one line kept and two left out; a hand edit; approval only once each
- *   thing that asks is settled, the photo let go on purpose among them.
+ * - C2: Deputy's hand-written letter, one line kept and two left out; a hand edit; why Go-live was late, in Hana's words;
+ *   approval only once each thing that asks is settled, the photo let go on purpose and the payments among them.
  * - C3: the PDF in both languages side by side and the Word file; the pack with its files in one; the pack link
  *   made, opened with no account, a file taken through it, then stopped; and what is copied again is only ever a link
  *   that opens, once one was stopped and once the pack was opened and approved again.
@@ -79,7 +79,10 @@ test('C1: the closure card for the managers, Pack 1 prepared with what Qamar had
   const sheet = page.getByRole('article', { name: 'Handover and acceptance' });
   await expect(sheet.getByRole('checkbox', { name: 'User guide' })).toBeChecked();
   await expect(sheet.getByRole('checkbox')).toHaveCount(8);
-  await expect(sheet.getByText('28 days late', { exact: true })).toBeVisible();
+  // How late Go-live was is said plainly. What our own records lack stands beside the paper and never on it.
+  await expect(sheet.getByText('28 days after its contract date', { exact: true })).toBeVisible();
+  await expect(sheet.getByText(/days late|No payment|Signed copy not held/)).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'No payment is recorded for 2 requests' })).toBeVisible();
   await expect(sheet.getByText('Clause 4.3', { exact: true })).toBeVisible();
   await expect(sheet.getByText('No work, change request or duty is still open.')).toBeVisible();
   await expect(sheet.getByText('Please answer by 24 March 2027.')).toBeVisible();
@@ -147,7 +150,7 @@ test('C2: Deputy’s letter keeps its sentence on Go-live and drops the two rest
   const page = await open(browser, 'hana', `/report/stages/closure/${PACK}`);
   const sheet = page.getByRole('article', { name: 'Handover and acceptance' });
   // The photo went in after the words were written, and the page says so. Written again, they stand on the pack as it is.
-  await expect(page.getByRole('button', { name: 'Settle 3 things' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Settle 4 things' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'The pack changed after this was written' })).toBeVisible();
   await page.getByRole('button', { name: 'Write it again' }).click();
   await expect(page.getByText('What no record bears out was left out of it.')).toBeVisible({ timeout: 60_000 });
@@ -162,15 +165,25 @@ test('C2: Deputy’s letter keeps its sentence on Go-live and drops the two rest
   await letter.getByRole('button', { name: 'Save the words' }).click();
   await expect(sheet.getByText(drawn('Go-live was accepted on 3 November 2026 by Qamar Health Cluster.'))).toBeVisible();
   await expect(page.getByText(drawn('A hand-written test answer, not from Deputy. Hana Aziz changed it.'))).toBeVisible();
+  // Why Go-live was late is Hana's to say: it stands under its days, and Qamar reads it.
+  await page.getByRole('button', { name: 'Say why' }).click();
+  const why = page.getByRole('dialog', { name: 'Why it was late' });
+  await why.getByRole('textbox', { name: 'The reason' }).fill('The hosting approval came on 14 October.');
+  await expectAccessible(page);
+  await why.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(why).toBeHidden();
+  await expect(sheet.getByText(drawn('The hosting approval came on 14 October.'))).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Change why it was late' })).toBeVisible();
   // What asks stands beside the sheet, one card for each, and the page's action leads to the first of them.
   const approve = page.getByRole('button', { name: 'Approve the pack' });
   await expect(approve).toHaveCount(0);
   await expect(page.getByText('Qamar Health Cluster hasn’t had this one before')).toBeVisible();
-  await page.getByRole('button', { name: 'Settle 2 files' }).click();
+  await page.getByRole('button', { name: 'Settle 3 things' }).click();
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Go without it' }).click();
-  await expect(page.getByRole('button', { name: 'Settle 1 file' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Settle 2 things' })).toBeVisible();
   await page.getByRole('button', { name: 'Give it anyway' }).click();
+  await page.getByRole('button', { name: 'None to record' }).click();
   // That nothing goes out yet is said before it is approved, not after.
   await expect(page.getByText('Approving sends nothing. You give it to them next, and can reopen it until then.')).toBeVisible();
   await approve.click();
@@ -209,6 +222,7 @@ test('C3: the PDF side by side and the Word file, the pack with its files, and t
   await expect(reader.getByRole('heading', { level: 1, name: 'Handover and acceptance' })).toBeVisible();
   await expect(reader.getByRole('heading', { name: 'Please answer by 24 March 2027' })).toBeVisible();
   await expect(reader.getByText('Approved by Hana Aziz, 10 March 2027')).toBeVisible();
+  await expect(reader.getByText(drawn('The hosting approval came on 14 October.'))).toBeVisible();
   await expect(reader.getByText('Every opening of this link is counted. Sarab Systems sees how many there were and on which day the last was.')).toBeVisible();
   await expect(reader.getByRole('navigation')).toHaveCount(0);
   await expect(reader.getByRole('checkbox')).toHaveCount(0);
@@ -244,10 +258,12 @@ test('C3: the PDF side by side and the Word file, the pack with its files, and t
   await expect(again).toHaveCount(0);
   const third = await copyLink(page, 'Copy the link');
   await fromMore(page, 'Reopen it');
-  // Opened again it keeps what it was told of the file they never had, and asks only for the signed copy that still isn't here.
-  await expect(page.getByRole('button', { name: 'Settle 1 file' })).toBeVisible();
+  // Opened again it keeps what it was told of the file they never had, and asks only for the signed copy that still isn't here and whether
+  // a payment came in.
+  await expect(page.getByRole('button', { name: 'Settle 2 things' })).toBeVisible();
   await expect(page.getByText('Qamar Health Cluster hasn’t had this one before')).toHaveCount(0);
   await page.getByRole('button', { name: 'Go without it' }).click();
+  await page.getByRole('button', { name: 'None to record' }).click();
   await page.getByRole('button', { name: 'Approve the pack' }).click();
   await expect(page.getByRole('heading', { name: 'Give it to Qamar Health Cluster' })).toBeVisible();
   await expect(again).toHaveCount(0);

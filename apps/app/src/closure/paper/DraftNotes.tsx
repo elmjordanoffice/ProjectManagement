@@ -5,6 +5,7 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { dayNumber } from '@almodeer/charts';
+import { packLateBy, packMilestoneDone } from '@almodeer/domain';
 import { closurePaperWords, deputyDoneWords, formatDate, formatNumber, inMarks, interpolate, isolateName, joinList, personName, pluralise, type Locale } from '@almodeer/i18n';
 import { Act, Acts, NotSaved, Second, useEnded, useLanding, useLook, useTell, Words, type LineNote, type PartNote } from '../../kit';
 import { NoteCard } from '../../kit/sheet';
@@ -13,12 +14,14 @@ import { useDid } from '../../state/history';
 import { useClosureList, usePack, type ManagerPack, type PackOffer } from '../data';
 import { usePackRefusal } from '../refusals';
 import { sinceReturned } from './beside';
-import { itemName, lateBy, partOf, shortName, type OpenLine, type SheetItem } from './facts';
+import { itemName, partOf, shortName, type OpenLine, type SheetItem } from './facts';
 import type { PartKey } from './PackSheet';
 import { together, type PackSteps } from './usePackSteps';
 
 export const OPENING = 'opening';
 const NEW = 'new';
+/** What was asked for and isn't recorded as paid: one question, whatever their number, at the part they stand in. */
+const PAID = 'payments';
 
 /**
  * What must be settled before the pack is approved, in the sheet's own order. A decision holds for the pack as it stands, and is
@@ -36,11 +39,16 @@ export function useToSettle(pack: ManagerPack, language: Locale) {
   const news = draft ? pack.sheet.items.filter((i) => flagged.has(i.id) && !settled.includes(i.id)) : [];
   const copies = draft ? pack.sheet.items.filter((i) => i.copyHeld === false && !settled.includes(`copy:${i.id}`)) : [];
   const lines = draft ? partOf(pack.sheet.open).shown.filter((l) => flagged.has(l.id) && !settled.includes(l.id)) : [];
+  // The paper says nothing of a payment that isn't recorded, so whether there is one is settled before it goes.
+  const since = new Set(pack.paidSince);
+  const unpaid = draft && !settled.includes(PAID) ? partOf(pack.sheet.payments).shown.filter((p) => !p.paidOn) : [];
+  // One recorded since the pack was put together is said first: with it in the pack, there may be nothing left to ask.
+  const paid = unpaid.filter((p) => since.has(p.id));
   // The new files are one question, asked at the first of them.
   const first = news[0]?.id;
   const files = pack.sheet.items.flatMap((i) => [...(i.id === first ? [NEW] : []), ...(copies.includes(i) ? [`copy:${i.id}`] : [])]);
-  const waits = [...(stale ? [OPENING] : []), ...files, ...lines.map((l) => `line:${l.id}`)];
-  return { waits, onlyFiles: waits.length === files.length, stale, news, copies, lines, settle };
+  const waits = [...(stale ? [OPENING] : []), ...files, ...(unpaid.length ? [PAID] : []), ...lines.map((l) => `line:${l.id}`)];
+  return { waits, onlyFiles: waits.length === files.length, stale, news, copies, unpaid, paid, lines, settle };
 }
 export type ToSettle = ReturnType<typeof useToSettle>;
 
@@ -101,6 +109,8 @@ export interface DraftNotesProps {
   offersLost: ReactNode;
   onWords: () => void;
   onAdd: () => void;
+  /** Why it was late. */
+  onWhy: () => void;
   onBy: () => void;
   onCopy: (item: SheetItem) => void;
 }
@@ -111,7 +121,7 @@ const Quiet = ({ children }: { children: ReactNode }) => (
   </Words>
 );
 /** A note that is only worth knowing, and what it leads to. */
-function Plain({ title, body, go, to }: { title: string; body?: string; go?: string; to?: { onPress: () => void } | { href: string } }) {
+function Plain({ title, body, go, to, children }: { title: string; body?: string; go?: string; to?: { onPress: () => void } | { href: string }; /** Another way beside it. */ children?: ReactNode }) {
   return (
     <View>
       <Words as="note" weight="600">
@@ -123,6 +133,7 @@ function Plain({ title, body, go, to }: { title: string; body?: string; go?: str
           <Act small {...to}>
             {go}
           </Act>
+          {children}
         </Acts>
       ) : null}
     </View>
@@ -130,8 +141,8 @@ function Plain({ title, body, go, to }: { title: string; body?: string; go?: str
 }
 
 export function useDraftNotes(props: DraftNotesProps): { parts: Partial<Record<PartKey | typeof OPENING, PartNote>>; file: (item: SheetItem) => LineNote | null; line: (line: OpenLine) => LineNote | null; gone: (part: 'payments' | 'open') => LineNote | null } {
-  const { pack, language, settling, returned, offers, offersLost, steps, onAdd, onBy } = props;
-  const { layout, locale, scale } = useLook();
+  const { pack, language, settling, returned, offers, offersLost, steps, onAdd, onWhy, onBy } = props;
+  const { locale } = useLook();
   const words = closurePaperWords(locale);
   const w = words.note;
   const party = isolateName(locale, pack.party);
@@ -143,9 +154,13 @@ export function useDraftNotes(props: DraftNotesProps): { parts: Partial<Record<P
   const taken = [...partOf(sheet.payments).out, ...partOf(sheet.open).out];
   const out = (part: 'payments' | 'open') => taken.filter((l) => (sheet[part] ?? []).some((x) => x.id === l.id));
   const rest = offers?.filter((o) => !o.picked).length ?? 0;
-  const late = sheet.milestones.some((m) => (lateBy(m) ?? 0) > 0);
+  const named = (of: readonly { name: string }[]) => joinList(locale, of.map((m) => isolateName(locale, m.name)));
+  const late = sheet.milestones.filter((m) => (packLateBy(m) ?? 0) > 0);
+  const unsaid = late.filter((m) => !m.lateWhy);
+  const done = sheet.milestones.filter(packMilestoneDone);
+  const noDay = done.filter((m) => !m.doneOn);
+  const unaccepted = done.filter((m) => m.acceptance.how === 'delivered' || m.acceptance.how === 'none');
   const asked = partOf(sheet.payments).shown;
-  const unpaid = asked.find((p) => !p.paidOn);
   const left = dayNumber(sheet.answerBy) - dayNumber(pack.today);
   const { line: put } = steps;
   // A line left out from its part's own menu. One that has a card is said there.
@@ -153,14 +168,40 @@ export function useDraftNotes(props: DraftNotesProps): { parts: Partial<Record<P
   const [payment, entry] = [stays(asked), stays(partOf(sheet.open).shown)];
   const parts: Partial<Record<PartKey | typeof OPENING, PartNote>> = {
     [OPENING]: { asks: settling.stale, words: <Opening {...props} /> },
-    ...(late && rest ? { delivered: { words: <Plain title={w.late.title} body={w.late.body} go={w.late.go} to={{ onPress: onAdd }} /> } } : {}),
+    ...(late.length || noDay.length || unaccepted.length
+      ? {
+          delivered: {
+            words: (
+              <View style={{ rowGap: 14 }}>
+                {unsaid.length ? (
+                  <Plain title={interpolate(w.late.title, { what: named(unsaid) })} body={w.late.body} go={w.late.go} to={{ onPress: onWhy }}>
+                    {rest ? (
+                      <Act small onPress={onAdd}>
+                        {w.late.add}
+                      </Act>
+                    ) : null}
+                  </Plain>
+                ) : late.length ? (
+                  <Acts>
+                    <Act small onPress={onWhy}>
+                      {w.late.change}
+                    </Act>
+                  </Acts>
+                ) : null}
+                {noDay.length ? <Plain title={interpolate(w.noDay.title, { what: named(noDay) })} body={w.noDay.body} /> : null}
+                {unaccepted.length ? <Plain title={interpolate(w.unaccepted.title, { what: named(unaccepted) })} body={w.unaccepted.body} /> : null}
+              </View>
+            ),
+          },
+        }
+      : {}),
     ...(offers && (sheet.items.length || rest)
       ? {
           handed: {
             words: (
               <Plain
                 title={sheet.items.length ? interpolate(w.files.some, { n: formatNumber(locale, sheet.items.length), all: formatNumber(locale, sheet.items.length + rest) }) : w.files.none}
-                {...(sheet.items.length ? { body: layout === 'phone' || scale >= 1.5 ? w.files.tick : w.files.press } : {})}
+                {...(sheet.items.length ? { body: w.files.tick } : {})}
                 {...(rest ? { go: words.menu.add, to: { onPress: onAdd } } : {})}
               />
             ),
@@ -169,13 +210,14 @@ export function useDraftNotes(props: DraftNotesProps): { parts: Partial<Record<P
       : offersLost
         ? { handed: { words: offersLost } }
         : {}),
-    ...(unpaid || payment || out('payments').length
+    ...(settling.unpaid.length || payment || out('payments').length
       ? {
           payments: {
+            asks: settling.unpaid.length > 0,
             words: (
               <View style={{ rowGap: 14 }}>
+                {settling.unpaid.length ? <Unpaid {...props} /> : null}
                 {payment}
-                {unpaid ? <Plain title={asked.some((p) => p.paidOn) ? interpolate(w.payments.some, { what: lineName(locale, unpaid) }) : w.payments.title} body={w.payments.body} go={w.payments.go} to={{ href: `/plan/documents/outgoing/${unpaid.id}` }} /> : null}
                 <TakenOut lines={out('payments')} {...props} />
               </View>
             ),
@@ -240,6 +282,53 @@ export function useInOrOut(steps: PackSteps) {
       steps.files.mutate({ items, adds }, { onSuccess: () => { told(name, adds, () => steps.later.files(items, !adds), () => steps.later.files(items, adds)); done?.(); } }),
     line: (id: string, name: string, back: boolean) => steps.line.mutate({ id, back }, { onSuccess: () => told(name, back, () => steps.later.line(id, !back), () => steps.later.line(id, back)) }),
   };
+}
+
+/** What was asked for and isn't recorded as paid. The pack says nothing of it, so a manager records it first or says that there is none. */
+function Unpaid({ settling, steps: { fresh } }: DraftNotesProps) {
+  const { locale } = useLook();
+  const words = closurePaperWords(locale);
+  const w = words.note.payments;
+  const land = useLanding();
+  const tell = useTell();
+  const { unpaid, paid } = settling;
+  const of = paid.length ? paid : unpaid;
+  const names = of.map((p) => lineName(locale, p));
+  const record = (id: string) => `/plan/documents/outgoing/${id}`;
+  return (
+    <NoteCard id={PAID} title={pluralise(locale, (paid.length ? w.since : w).title, of.length, { what: names[0]! })} body={paid.length ? w.since.body : pluralise(locale, w.body, of.length)}>
+      {of.length > 1 && !paid.length
+        ? of.map((p, i) => (
+            <View key={p.id} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12 }}>
+              <Words as="note">{names[i]!}</Words>
+              <Act small href={record(p.id)} said={`${w.go}: ${names[i]!}`}>
+                {w.go}
+              </Act>
+            </View>
+          ))
+        : null}
+      <Acts>
+        {paid.length ? (
+          <Second small waiting={fresh.isPending} onPress={() => fresh.mutate(undefined, { onSuccess: () => tell(words.told.fresh) })}>
+            {words.menu.fresh}
+          </Second>
+        ) : of.length === 1 ? (
+          <Second small href={record(of[0]!.id)}>
+            {w.go}
+          </Second>
+        ) : null}
+        <Act
+          small
+          onPress={() => {
+            land('approve');
+            settling.settle(PAID);
+          }}
+        >
+          {paid.length ? words.note.leave : w.none}
+        </Act>
+      </Acts>
+    </NoteCard>
+  );
 }
 
 /** What was taken out of a part, by whom, and the way to put it back. */

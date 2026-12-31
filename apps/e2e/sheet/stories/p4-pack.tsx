@@ -3,6 +3,7 @@ import { PackLink } from '@/closure/paper/PackLink';
 import { PackPage } from '@/closure/paper/PackPage';
 import { PacksPage } from '@/closure/paper/PacksPage';
 import { pack, project, type Managed, type Shared } from '../answers/pack';
+import { LOGO } from '../answers/logo';
 import { as } from '../answers/reports';
 import { Pressed, type Name } from '../pressed';
 import { Refused, served, type Answers } from '../served';
@@ -50,6 +51,7 @@ const course = (): Answers => {
   return {
     'closurePack.get': () => ({ ...at }),
     'closurePack.setItems': ({ items }: { items: { id: string }[] }) => to({ ...at, version: at.version + 1, sheet: { ...at.sheet, items: at.sheet.items.filter((i) => items.some((x) => x.id === i.id)) } }),
+    'closurePack.sayWhyLate': ({ reasons }: { reasons: { milestoneId: string; why: string }[] }) => to({ ...at, version: at.version + 1, sheet: { ...at.sheet, milestones: at.sheet.milestones.map((m) => ({ ...m, lateWhy: reasons.find((r) => r.milestoneId === m.id)?.why || undefined })) } }),
     'closurePack.approve': () => to(approved),
     'closurePack.reopen': () => ({ ...to(draft), composed: true }),
     'closurePack.cancel': () => to({ ...draft, state: 'cancelled', actions: nothing }),
@@ -82,7 +84,12 @@ export default {
   open: page(got(draft, { sheet: { ...draft.sheet, open: [...open!.slice(0, 3), line('l5', 'commitment', 'Hand over the spare reader', '2027-05-01', false, 'Hana Aziz')] as unknown as Managed['sheet']['open'], payments: [{ ...payment!, paidOn: '2026-04-12' }, second!] } })),
   /** Every line of the payments was taken out. */
   gone: page(got(draft, { sheet: { ...draft.sheet, payments: draft.sheet.payments!.map((p) => ({ ...p, out: 'Hana Aziz' })) } })),
-  /** Three milestones: on time, late by longer than days can be shown for, and one that isn't delivered. */
+  /** Why Go-live was late, in a manager's words under its days, on a sheet with the organisation's logo. */
+  why: page(got(draft, { logo: LOGO, sheet: { ...draft.sheet, milestones: [{ ...golive!, lateWhy: 'The hosting approval came on 14 October, six weeks after it was asked for.' }] } })),
+  sayWhy: page(course(), [['Say why', 'ذكر السبب']]),
+  /** No day and no acceptance are on record, and a payment was recorded since: the paper says nothing of it, and what stands beside it does. */
+  unrecorded: page(got(draft, { paidSince: [payment!.id], sheet: { ...draft.sheet, milestones: [{ ...golive!, doneOn: null, acceptance: { how: 'none', on: null, by: null, clause: null } }] } })),
+  /** Three milestones: on time, late by months, and one that isn't delivered. */
   three: page(got(draft, { sheet: { ...draft.sheet, milestones: [{ ...golive!, id: 'm1', name: 'Design accepted', dueOn: '2026-05-01', doneOn: '2026-05-01', acceptance: { how: 'deemed', on: '2026-05-15', by: null, clause: '4.2' } }, { ...golive!, id: 'm2', dueOn: '2026-07-01', doneOn: '2026-10-28' }, { ...golive!, id: 'm3', name: 'Second building', done: false, doneOn: null, acceptance: { how: 'none', on: null, by: null, clause: null } }] as Managed['sheet']['milestones'] } })),
   writing: page(got(draft, { letter: { deputy: true, drafting: true, ended: {} } })),
   off: page(got(draft, { letter: { deputy: false, drafting: false, ended: {} } })),
@@ -124,7 +131,7 @@ export default {
   sponsor: page({ ...as({ myRole: 'sponsor' }), ...got(toAnswer, { canAnswer: false, isParty: false, me: null }) }),
   /** A file changed since, and another is gone. */
   changed: page({ ...client, ...got(toAnswer, { items: toAnswer.items.map((i, n) => (n === 1 ? { ...i, state: 'changed' } : n === 4 ? { ...i, state: 'gone' } : i)) as Shared['items'] }) }),
-  link: link({ 'closurePack.openLink': pack.link, 'closurePack.linkFile': { url: '#' } }),
+  link: link({ 'closurePack.openLink': { ...pack.link, logo: LOGO } as typeof pack.link, 'closurePack.linkFile': { url: '#' } }),
   /** The day it asked for an answer by has passed. */
   linkLate: link({ 'closurePack.openLink': { ...pack.link, today: '2027-04-02' } as typeof pack.link }),
   linkComing: link({ 'closurePack.openLink': undefined }),

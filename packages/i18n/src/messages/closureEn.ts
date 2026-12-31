@@ -104,6 +104,25 @@ export const closureEn = {
       delivered: 'Delivered on {date}; no acceptance recorded.',
       none: 'No acceptance recorded.',
     },
+    /** The same as its party reads it, on the page and in its files: whether something is recorded with us is said to the managers alone. */
+    shown: {
+      delivered: 'Delivered on {date}',
+      deliveredNoDate: 'Delivered',
+      notDelivered: 'Not delivered yet',
+      accepted: 'Accepted on {date}',
+      acceptedBy: 'Accepted on {date} by {name}',
+      request: 'Payment request {n}',
+    },
+    /** How far from its day a milestone was delivered. */
+    gap: {
+      after: plural({ one: '1 day after {of}', other: '{count} days after {of}' }),
+      before: plural({ one: '1 day before {of}', other: '{count} days before {of}' }),
+      on: 'on {of}',
+      contract: 'its contract date',
+      own: 'its date',
+    },
+    /** What its files are for, in this order. */
+    groups: { use: 'To use', signed: 'Agreed and signed', billed: 'Payment requests', sent: 'Reports and letters' },
     itemLine: '{name} ({kind}), {lifecycle} on {date}',
     itemVersion: 'Version {k} of {n}',
     payment: '{instalment}: {amount}, sent on {date}',
@@ -145,7 +164,6 @@ export const closureEn = {
     archived: 'This project is archived. An answer can be recorded once it is restored.',
   },
   errors: {
-    itemChanged: 'An item changed since the pack was approved: {item}. Reopen the pack and read it again.',
     packLive: 'A closure pack to {party} is still open. Finish it before preparing another.',
     notOwed: 'No milestone is owed to {party}, so there is nothing to hand over to it.',
     reasonNeeded: 'Say what should change.',

@@ -392,7 +392,7 @@ export function closureShots(): ClosureShot[] {
       ready: async (p, ar) => {
         const { go, note } = words(ar);
         await pack(1)(p, ar);
-        for (const settles of [note.stale.keep, note.copy.without, note.new.send]) await main(p).getByRole('button', { name: settles, exact: true }).first().click();
+        for (const settles of [note.stale.keep, note.copy.without, note.new.send, note.payments.none]) await main(p).getByRole('button', { name: settles, exact: true }).first().click();
         await expect(p.getByRole('button', { name: go.approve, exact: true })).toBeVisible();
       },
     },

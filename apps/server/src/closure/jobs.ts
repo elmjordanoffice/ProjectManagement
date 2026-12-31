@@ -13,8 +13,9 @@ import { zipSync } from 'fflate';
 import { sql, withContext, type Db, type Tx } from '@almodeer/db';
 import { AiError, addUsage, draftHandoverLetter, FIXTURE_MODEL, HANDOVER_PROMPT_VERSIONS, NO_USAGE, type AiSetup, type HandoverLetter, type Usage } from '@almodeer/ai';
 import { writeXlsx } from '@almodeer/documents';
-import { formatDate, formatNumber, interpolate, messages, packItemKind, packItemName, packItemState, packLetterLines, type Locale } from '@almodeer/i18n';
-import type { ClosurePackContent, PackItem } from '@almodeer/domain';
+import { formatDate, formatNumber, interpolate, messages, packItemShownKind, packItemShownName, packItemState, packLetterLines, type Locale } from '@almodeer/i18n';
+import { packGroups, type ClosurePackContent, type PackItem } from '@almodeer/domain';
+import { frozenLogo } from '../delivery/load';
 import { REMOVAL_GRACE_MS, type FileStore } from '../files';
 import { deputyAtWork, recordAction, type Sent } from '../living/actions';
 import { logUnwritten, runEnds, type Came, type RunEnd, type Standing } from '../living/wording';
@@ -26,7 +27,7 @@ import { renderHtml, renderHtmlPair, type PdfRenderer } from '../exports/render'
 import { signLink as signExportScope, signReportLink } from '../exports/links';
 import { signExportLink } from '../plans/export';
 import { ExportTooLarge, MAX_EXPORT_BYTES, zipPath, type ExportFetch } from '../archive/export';
-import { packExportDoc } from './layout';
+import { packExportDoc, type PackFileWith } from './layout';
 import { withoutOurName } from './ourName';
 import { languagesOf, linesInput, linesKey, readPack, writeContent, type PackRow } from './store';
 
@@ -189,8 +190,9 @@ export async function runHandoverLetter(db: Db, ai: AiSetup, job: ClaimedJob): P
 type Language = 'en' | 'ar' | 'both';
 
 /** The pack's own file in one language or both side by side. */
-export async function packPdf(pdf: PdfRenderer, content: ClosurePackContent, language: Language): Promise<Uint8Array> {
-  const html = language === 'both' ? renderHtmlPair(packExportDoc(content, 'en'), packExportDoc(content, 'ar')) : renderHtml(packExportDoc(content, language));
+export async function packPdf(pdf: PdfRenderer, content: ClosurePackContent, language: Language, made: PackFileWith = {}): Promise<Uint8Array> {
+  const doc = (l: Locale) => packExportDoc(content, l, made);
+  const html = language === 'both' ? renderHtmlPair(doc('en'), doc('ar')) : renderHtml(doc(language));
   return new Uint8Array(await pdf.render(html));
 }
 
@@ -291,14 +293,15 @@ export async function buildPackPackage(
     if (total > maxBytes) throw new ExportTooLarge();
   };
 
-  const own = await packPdf(pdf, content, language);
+  const own = await packPdf(pdf, content, language, { logo: await frozenLogo(files, content.logo, content.organisation) });
   count(own);
   const ownName = packFileName(language);
   zip[ownName] = own;
   used.add(ownName);
 
   const index: { n: number; title: string; kind: string; version: string; lifecycle: string; date: string; identity: string; sha: string; path: string }[] = [];
-  for (const item of content.items) {
+  // In the order the pack itself lists them, so a file has one number in both.
+  for (const item of packGroups(content.items).flatMap((g) => g.items)) {
     let bytes: Uint8Array | null = null;
     if (item.type === 'plan' || item.type === 'outgoing') {
       bytes = await itemPdf(fetchExport, secret, item, locale, grant);
@@ -318,8 +321,8 @@ export async function buildPackPackage(
     zip[path] = bytes;
     index.push({
       n: index.length + 1,
-      title: packItemName(locale, item).replace(/[\u2068\u2069]/g, ''),
-      kind: packItemKind(locale, item),
+      title: packItemShownName(locale, item).replace(/[\u2068\u2069]/g, ''),
+      kind: packItemShownKind(locale, item),
       version: item.version && item.versions ? interpolate(messages(locale).closure.items.version, { k: formatNumber(locale, item.version), n: formatNumber(locale, item.versions) }) : '',
       lifecycle: packItemState(locale, item),
       date: item.datedOn,

@@ -36,7 +36,7 @@ import { packName, partOf, shortName, type SheetItem } from './facts';
 import { Given, LinksPanel, packHref, STAGES } from './Given';
 import { downloadProblem } from './fileProblem';
 import { PackSheet, type PackSheetProps } from './PackSheet';
-import { AddPanel, ByPanel, CancelPanel, DownloadPanel, EntriesPanel, RecordPanel, WordsPanel } from './panels';
+import { AddPanel, ByPanel, CancelPanel, DownloadPanel, EntriesPanel, RecordPanel, WhyPanel, WordsPanel } from './panels';
 import { usePackSteps, type PackSteps } from './usePackSteps';
 
 export function PackPage({ id }: { id: string }) {
@@ -131,6 +131,7 @@ function ToRead({ pack, name, back, language, languages, onLanguage }: { pack: S
     >
       <PackSheet
         sheet={pack.sheet}
+        logo={pack.logo}
         covers={pack.covers}
         language={language}
         letter={letterOf(pack, language)}
@@ -178,7 +179,7 @@ function recordOf(item: SheetItem, changes: Record<string, string>): string | nu
   }
 }
 
-type Open = { is: 'words' | 'add' | 'entries' | 'by' | 'download' | 'links' | 'record' | 'cancel' | 'signed' } | { is: 'copy'; item: SheetItem };
+type Open = { is: 'words' | 'why' | 'add' | 'entries' | 'by' | 'download' | 'links' | 'record' | 'cancel' | 'signed' } | { is: 'copy'; item: SheetItem };
 
 function Managed({ pack, name, back, language, languages, onLanguage }: { pack: ManagerPack } & Shown) {
   const { locale, layout, scale } = useLook();
@@ -217,6 +218,7 @@ function Managed({ pack, name, back, language, languages, onLanguage }: { pack: 
     offersLost: lostOf(offers),
     onWords: () => setOpen({ is: 'words' }),
     onAdd: () => setOpen({ is: 'add' }),
+    onWhy: () => setOpen({ is: 'why' }),
     onBy: () => setOpen({ is: 'by' }),
     onCopy: (item) => setOpen({ is: 'copy', item }),
   });
@@ -328,6 +330,7 @@ function Managed({ pack, name, back, language, languages, onLanguage }: { pack: 
       >
         <PackSheet
           sheet={pack.sheet}
+          logo={pack.logo}
           covers={pack.covers}
           language={language}
           letter={letterOf(pack, language)}
@@ -346,6 +349,7 @@ function Managed({ pack, name, back, language, languages, onLanguage }: { pack: 
         />
       </Paper>
       {open?.is === 'words' ? <WordsPanel pack={pack} steps={steps} language={language} onClose={shut} /> : null}
+      {open?.is === 'why' ? <WhyPanel pack={pack} steps={steps} onClose={shut} /> : null}
       {open?.is === 'add' ? <AddPanel pack={pack} steps={steps} offers={offers} onAdded={(id) => settling.settle(id)} onClose={shut} /> : null}
       {open?.is === 'entries' ? <EntriesPanel pack={pack} steps={steps} onClose={shut} /> : null}
       {open?.is === 'by' ? <ByPanel pack={pack} steps={steps} onClose={shut} /> : null}

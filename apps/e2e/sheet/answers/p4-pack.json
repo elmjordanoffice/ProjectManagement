@@ -485,7 +485,7 @@
        {
         "id": "01a2a6d1-ba87-7204-a2d2-3184ff0af9cd",
         "ref": "H2",
-        "text": "Go-live: due 30 September 2026 (Clause 4.3); done on 28 October 2026; accepted in Almodeer on 3 November 2026 · Salma Rahman.",
+        "text": "Go-live: due 30 September 2026 (Clause 4.3); delivered on 28 October 2026, 28 days after its contract date; accepted on 3 November 2026 by Salma Rahman.",
         "lead": "Go-live",
         "record": {
          "kind": "task",
@@ -604,7 +604,7 @@
        {
         "id": "01a2a6d1-e2d0-7988-adce-ae2c8bbecbe8",
         "ref": "H10",
-        "text": "Milestone and closure report: Go-live (report), sent on 26 November 2026.",
+        "text": "Milestone and closure report: Go-live (report), given on 26 November 2026.",
         "lead": "Milestone and closure report: Go-live",
         "record": {
          "kind": "outgoing",
@@ -626,7 +626,7 @@
        {
         "id": "01a2a6d1-c0d3-7873-955e-7842ed11e3a3",
         "ref": "H11",
-        "text": "Payment request 1 (Signing): SAR 360,000, sent on 15 March 2026; no payment recorded.",
+        "text": "Payment request 1 (Signing): SAR 360,000, sent on 15 March 2026.",
         "lead": "Payment request 1",
         "record": {
          "kind": "outgoing",
@@ -640,7 +640,7 @@
        {
         "id": "01a2a6d1-ddc0-7948-9f6c-f97ad5b470c3",
         "ref": "H12",
-        "text": "Payment request 2 (Acceptance of the delivery under clause 4.3): SAR 840,000, sent on 10 November 2026; no payment recorded.",
+        "text": "Payment request 2 (Acceptance of the delivery under clause 4.3): SAR 840,000, sent on 10 November 2026.",
         "lead": "Payment request 2",
         "record": {
          "kind": "outgoing",
@@ -725,7 +725,7 @@
        {
         "id": "01a2a6d1-ba87-7204-a2d2-3184ff0af9cd",
         "ref": "H2",
-        "text": "⁨Go-live⁩: الاستحقاق 30 سبتمبر 2026 (البند 4.3)؛ أُنجز في 28 أكتوبر 2026؛ قُبل في التطبيق في 3 نوفمبر 2026 · ⁨Salma Rahman⁩.",
+        "text": "⁨Go-live⁩: الاستحقاق 30 سبتمبر 2026 (البند 4.3)؛ سُلِّم في 28 أكتوبر 2026، بعد موعد العقد بـ28 يومًا؛ قُبل في 3 نوفمبر 2026 · ⁨Salma Rahman⁩.",
         "lead": "⁨Go-live⁩",
         "record": {
          "kind": "task",
@@ -746,8 +746,8 @@
        {
         "id": "01a2a6d1-c0d3-7873-955e-7842ed11e3a3",
         "ref": "H3",
-        "text": "طلب الدفعة 1: ⁨The agreement was signed⁩ (طلب دفعة)، مرسَل في 15 مارس 2026.",
-        "lead": "طلب الدفعة 1: ⁨The agreement was signed⁩",
+        "text": "طلب دفعة رقم 1: ⁨The agreement was signed⁩ (طلب دفعة)، مرسَل في 15 مارس 2026.",
+        "lead": "طلب دفعة رقم 1: ⁨The agreement was signed⁩",
         "record": {
          "kind": "outgoing",
          "id": "01a2a6d1-c0d3-7873-955e-7842ed11e3a3",
@@ -830,8 +830,8 @@
        {
         "id": "01a2a6d1-ddc0-7948-9f6c-f97ad5b470c3",
         "ref": "H9",
-        "text": "طلب الدفعة 2: ⁨Go-live⁩ (طلب دفعة)، مرسَل في 10 نوفمبر 2026.",
-        "lead": "طلب الدفعة 2: ⁨Go-live⁩",
+        "text": "طلب دفعة رقم 2: ⁨Go-live⁩ (طلب دفعة)، مرسَل في 10 نوفمبر 2026.",
+        "lead": "طلب دفعة رقم 2: ⁨Go-live⁩",
         "record": {
          "kind": "outgoing",
          "id": "01a2a6d1-ddc0-7948-9f6c-f97ad5b470c3",
@@ -844,7 +844,7 @@
        {
         "id": "01a2a6d1-e2d0-7988-adce-ae2c8bbecbe8",
         "ref": "H10",
-        "text": "⁨Milestone and closure report: Go-live⁩ (تقرير)، مرسَل في 26 نوفمبر 2026.",
+        "text": "⁨Milestone and closure report: Go-live⁩ (تقرير)، مسلَّم في 26 نوفمبر 2026.",
         "lead": "⁨Milestone and closure report: Go-live⁩",
         "record": {
          "kind": "outgoing",
@@ -866,8 +866,8 @@
        {
         "id": "01a2a6d1-c0d3-7873-955e-7842ed11e3a3",
         "ref": "H11",
-        "text": "طلب الدفعة 1 (⁨Signing⁩): 360,000 ريال، أُرسلت في 15 مارس 2026؛ لم يُسجَّل سداد.",
-        "lead": "طلب الدفعة 1",
+        "text": "طلب دفعة رقم 1 (⁨Signing⁩): 360,000 ريال، أُرسلت في 15 مارس 2026.",
+        "lead": "طلب دفعة رقم 1",
         "record": {
          "kind": "outgoing",
          "id": "01a2a6d1-c0d3-7873-955e-7842ed11e3a3",
@@ -880,8 +880,8 @@
        {
         "id": "01a2a6d1-ddc0-7948-9f6c-f97ad5b470c3",
         "ref": "H12",
-        "text": "طلب الدفعة 2 (⁨Acceptance of the delivery under clause 4.3⁩): 840,000 ريال، أُرسلت في 10 نوفمبر 2026؛ لم يُسجَّل سداد.",
-        "lead": "طلب الدفعة 2",
+        "text": "طلب دفعة رقم 2 (⁨Acceptance of the delivery under clause 4.3⁩): 840,000 ريال، أُرسلت في 10 نوفمبر 2026.",
+        "lead": "طلب دفعة رقم 2",
         "record": {
          "kind": "outgoing",
          "id": "01a2a6d1-ddc0-7948-9f6c-f97ad5b470c3",
@@ -961,7 +961,9 @@
    "recordAnswer": false,
    "prepareFrom": false,
    "attachCopy": false
-  }
+  },
+  "logo": null,
+  "paidSince": []
  },
  "offers": {
   "party": "Qamar Health Cluster",
@@ -2251,7 +2253,7 @@
        {
         "id": "01a2a6d1-ba87-7204-a2d2-3184ff0af9cd",
         "ref": "H2",
-        "text": "Go-live: due 30 September 2026 (Clause 4.3); done on 28 October 2026; accepted in Almodeer on 3 November 2026 · Salma Rahman.",
+        "text": "Go-live: due 30 September 2026 (Clause 4.3); delivered on 28 October 2026, 28 days after its contract date; accepted on 3 November 2026 by Salma Rahman.",
         "lead": "Go-live",
         "record": {
          "kind": "task",
@@ -2370,7 +2372,7 @@
        {
         "id": "01a2a6d1-e2d0-7988-adce-ae2c8bbecbe8",
         "ref": "H10",
-        "text": "Milestone and closure report: Go-live (report), sent on 26 November 2026.",
+        "text": "Milestone and closure report: Go-live (report), given on 26 November 2026.",
         "lead": "Milestone and closure report: Go-live",
         "record": {
          "kind": "outgoing",
@@ -2392,7 +2394,7 @@
        {
         "id": "01a2a6d1-c0d3-7873-955e-7842ed11e3a3",
         "ref": "H11",
-        "text": "Payment request 1 (Signing): SAR 360,000, sent on 15 March 2026; no payment recorded.",
+        "text": "Payment request 1 (Signing): SAR 360,000, sent on 15 March 2026.",
         "lead": "Payment request 1",
         "record": {
          "kind": "outgoing",
@@ -2406,7 +2408,7 @@
        {
         "id": "01a2a6d1-ddc0-7948-9f6c-f97ad5b470c3",
         "ref": "H12",
-        "text": "Payment request 2 (Acceptance of the delivery under clause 4.3): SAR 840,000, sent on 10 November 2026; no payment recorded.",
+        "text": "Payment request 2 (Acceptance of the delivery under clause 4.3): SAR 840,000, sent on 10 November 2026.",
         "lead": "Payment request 2",
         "record": {
          "kind": "outgoing",
@@ -2491,7 +2493,7 @@
        {
         "id": "01a2a6d1-ba87-7204-a2d2-3184ff0af9cd",
         "ref": "H2",
-        "text": "⁨Go-live⁩: الاستحقاق 30 سبتمبر 2026 (البند 4.3)؛ أُنجز في 28 أكتوبر 2026؛ قُبل في التطبيق في 3 نوفمبر 2026 · ⁨Salma Rahman⁩.",
+        "text": "⁨Go-live⁩: الاستحقاق 30 سبتمبر 2026 (البند 4.3)؛ سُلِّم في 28 أكتوبر 2026، بعد موعد العقد بـ28 يومًا؛ قُبل في 3 نوفمبر 2026 · ⁨Salma Rahman⁩.",
         "lead": "⁨Go-live⁩",
         "record": {
          "kind": "task",
@@ -2512,8 +2514,8 @@
        {
         "id": "01a2a6d1-c0d3-7873-955e-7842ed11e3a3",
         "ref": "H3",
-        "text": "طلب الدفعة 1: ⁨The agreement was signed⁩ (طلب دفعة)، مرسَل في 15 مارس 2026.",
-        "lead": "طلب الدفعة 1: ⁨The agreement was signed⁩",
+        "text": "طلب دفعة رقم 1: ⁨The agreement was signed⁩ (طلب دفعة)، مرسَل في 15 مارس 2026.",
+        "lead": "طلب دفعة رقم 1: ⁨The agreement was signed⁩",
         "record": {
          "kind": "outgoing",
          "id": "01a2a6d1-c0d3-7873-955e-7842ed11e3a3",
@@ -2596,8 +2598,8 @@
        {
         "id": "01a2a6d1-ddc0-7948-9f6c-f97ad5b470c3",
         "ref": "H9",
-        "text": "طلب الدفعة 2: ⁨Go-live⁩ (طلب دفعة)، مرسَل في 10 نوفمبر 2026.",
-        "lead": "طلب الدفعة 2: ⁨Go-live⁩",
+        "text": "طلب دفعة رقم 2: ⁨Go-live⁩ (طلب دفعة)، مرسَل في 10 نوفمبر 2026.",
+        "lead": "طلب دفعة رقم 2: ⁨Go-live⁩",
         "record": {
          "kind": "outgoing",
          "id": "01a2a6d1-ddc0-7948-9f6c-f97ad5b470c3",
@@ -2610,7 +2612,7 @@
        {
         "id": "01a2a6d1-e2d0-7988-adce-ae2c8bbecbe8",
         "ref": "H10",
-        "text": "⁨Milestone and closure report: Go-live⁩ (تقرير)، مرسَل في 26 نوفمبر 2026.",
+        "text": "⁨Milestone and closure report: Go-live⁩ (تقرير)، مسلَّم في 26 نوفمبر 2026.",
         "lead": "⁨Milestone and closure report: Go-live⁩",
         "record": {
          "kind": "outgoing",
@@ -2632,8 +2634,8 @@
        {
         "id": "01a2a6d1-c0d3-7873-955e-7842ed11e3a3",
         "ref": "H11",
-        "text": "طلب الدفعة 1 (⁨Signing⁩): 360,000 ريال، أُرسلت في 15 مارس 2026؛ لم يُسجَّل سداد.",
-        "lead": "طلب الدفعة 1",
+        "text": "طلب دفعة رقم 1 (⁨Signing⁩): 360,000 ريال، أُرسلت في 15 مارس 2026.",
+        "lead": "طلب دفعة رقم 1",
         "record": {
          "kind": "outgoing",
          "id": "01a2a6d1-c0d3-7873-955e-7842ed11e3a3",
@@ -2646,8 +2648,8 @@
        {
         "id": "01a2a6d1-ddc0-7948-9f6c-f97ad5b470c3",
         "ref": "H12",
-        "text": "طلب الدفعة 2 (⁨Acceptance of the delivery under clause 4.3⁩): 840,000 ريال، أُرسلت في 10 نوفمبر 2026؛ لم يُسجَّل سداد.",
-        "lead": "طلب الدفعة 2",
+        "text": "طلب دفعة رقم 2 (⁨Acceptance of the delivery under clause 4.3⁩): 840,000 ريال، أُرسلت في 10 نوفمبر 2026.",
+        "lead": "طلب دفعة رقم 2",
         "record": {
          "kind": "outgoing",
          "id": "01a2a6d1-ddc0-7948-9f6c-f97ad5b470c3",
@@ -2727,7 +2729,9 @@
    "recordAnswer": false,
    "prepareFrom": false,
    "attachCopy": false
-  }
+  },
+  "logo": null,
+  "paidSince": []
  },
  "link": {
   "available": true,
@@ -2796,7 +2800,7 @@
      "lifecycle": "signed",
      "datedOn": "2026-06-09",
      "flagged": false,
-     "copyHeld": true
+     "copyHeld": null
     },
     {
      "type": "file",
@@ -2824,7 +2828,7 @@
      "lifecycle": "signed",
      "datedOn": "2026-10-22",
      "flagged": false,
-     "copyHeld": false
+     "copyHeld": null
     },
     {
      "type": "file",
@@ -3196,7 +3200,7 @@
        {
         "id": "01a2a6d1-ba87-7204-a2d2-3184ff0af9cd",
         "ref": "H2",
-        "text": "Go-live: due 30 September 2026 (Clause 4.3); done on 28 October 2026; accepted in Almodeer on 3 November 2026 · Salma Rahman.",
+        "text": "Go-live: due 30 September 2026 (Clause 4.3); delivered on 28 October 2026, 28 days after its contract date; accepted on 3 November 2026 by Salma Rahman.",
         "lead": "Go-live",
         "record": null,
         "removable": false,
@@ -3284,7 +3288,7 @@
        {
         "id": "01a2a6d1-e2d0-7988-adce-ae2c8bbecbe8",
         "ref": "H10",
-        "text": "Milestone and closure report: Go-live (report), sent on 26 November 2026.",
+        "text": "Milestone and closure report: Go-live (report), given on 26 November 2026.",
         "lead": "Milestone and closure report: Go-live",
         "record": null,
         "removable": false,
@@ -3302,7 +3306,7 @@
        {
         "id": "01a2a6d1-c0d3-7873-955e-7842ed11e3a3",
         "ref": "H11",
-        "text": "Payment request 1 (Signing): SAR 360,000, sent on 15 March 2026; no payment recorded.",
+        "text": "Payment request 1 (Signing): SAR 360,000, sent on 15 March 2026.",
         "lead": "Payment request 1",
         "record": null,
         "removable": false,
@@ -3312,7 +3316,7 @@
        {
         "id": "01a2a6d1-ddc0-7948-9f6c-f97ad5b470c3",
         "ref": "H12",
-        "text": "Payment request 2 (Acceptance of the delivery under clause 4.3): SAR 840,000, sent on 10 November 2026; no payment recorded.",
+        "text": "Payment request 2 (Acceptance of the delivery under clause 4.3): SAR 840,000, sent on 10 November 2026.",
         "lead": "Payment request 2",
         "record": null,
         "removable": false,
@@ -3391,7 +3395,7 @@
        {
         "id": "01a2a6d1-ba87-7204-a2d2-3184ff0af9cd",
         "ref": "H2",
-        "text": "⁨Go-live⁩: الاستحقاق 30 سبتمبر 2026 (البند 4.3)؛ أُنجز في 28 أكتوبر 2026؛ قُبل في التطبيق في 3 نوفمبر 2026 · ⁨Salma Rahman⁩.",
+        "text": "⁨Go-live⁩: الاستحقاق 30 سبتمبر 2026 (البند 4.3)؛ سُلِّم في 28 أكتوبر 2026، بعد موعد العقد بـ28 يومًا؛ قُبل في 3 نوفمبر 2026 · ⁨Salma Rahman⁩.",
         "lead": "⁨Go-live⁩",
         "record": null,
         "removable": false,
@@ -3409,8 +3413,8 @@
        {
         "id": "01a2a6d1-c0d3-7873-955e-7842ed11e3a3",
         "ref": "H3",
-        "text": "طلب الدفعة 1: ⁨The agreement was signed⁩ (طلب دفعة)، مرسَل في 15 مارس 2026.",
-        "lead": "طلب الدفعة 1: ⁨The agreement was signed⁩",
+        "text": "طلب دفعة رقم 1: ⁨The agreement was signed⁩ (طلب دفعة)، مرسَل في 15 مارس 2026.",
+        "lead": "طلب دفعة رقم 1: ⁨The agreement was signed⁩",
         "record": null,
         "removable": false,
         "removedBy": null,
@@ -3469,8 +3473,8 @@
        {
         "id": "01a2a6d1-ddc0-7948-9f6c-f97ad5b470c3",
         "ref": "H9",
-        "text": "طلب الدفعة 2: ⁨Go-live⁩ (طلب دفعة)، مرسَل في 10 نوفمبر 2026.",
-        "lead": "طلب الدفعة 2: ⁨Go-live⁩",
+        "text": "طلب دفعة رقم 2: ⁨Go-live⁩ (طلب دفعة)، مرسَل في 10 نوفمبر 2026.",
+        "lead": "طلب دفعة رقم 2: ⁨Go-live⁩",
         "record": null,
         "removable": false,
         "removedBy": null,
@@ -3479,7 +3483,7 @@
        {
         "id": "01a2a6d1-e2d0-7988-adce-ae2c8bbecbe8",
         "ref": "H10",
-        "text": "⁨Milestone and closure report: Go-live⁩ (تقرير)، مرسَل في 26 نوفمبر 2026.",
+        "text": "⁨Milestone and closure report: Go-live⁩ (تقرير)، مسلَّم في 26 نوفمبر 2026.",
         "lead": "⁨Milestone and closure report: Go-live⁩",
         "record": null,
         "removable": false,
@@ -3497,8 +3501,8 @@
        {
         "id": "01a2a6d1-c0d3-7873-955e-7842ed11e3a3",
         "ref": "H11",
-        "text": "طلب الدفعة 1 (⁨Signing⁩): 360,000 ريال، أُرسلت في 15 مارس 2026؛ لم يُسجَّل سداد.",
-        "lead": "طلب الدفعة 1",
+        "text": "طلب دفعة رقم 1 (⁨Signing⁩): 360,000 ريال، أُرسلت في 15 مارس 2026.",
+        "lead": "طلب دفعة رقم 1",
         "record": null,
         "removable": false,
         "removedBy": null,
@@ -3507,8 +3511,8 @@
        {
         "id": "01a2a6d1-ddc0-7948-9f6c-f97ad5b470c3",
         "ref": "H12",
-        "text": "طلب الدفعة 2 (⁨Acceptance of the delivery under clause 4.3⁩): 840,000 ريال، أُرسلت في 10 نوفمبر 2026؛ لم يُسجَّل سداد.",
-        "lead": "طلب الدفعة 2",
+        "text": "طلب دفعة رقم 2 (⁨Acceptance of the delivery under clause 4.3⁩): 840,000 ريال، أُرسلت في 10 نوفمبر 2026.",
+        "lead": "طلب دفعة رقم 2",
         "record": null,
         "removable": false,
         "removedBy": null,
@@ -3705,7 +3709,8 @@
     "record": "01a2a6d1-e2d0-7988-adce-ae2c8bbecbe8",
     "url": "/api/p/QANkjk7SIa10hOn4VEzhOU5RA-AFeNcAn4LmqPDsosU/items/01a2a6db-07fd-7032-907c-da1c850e4489?k=report&l=en&u=link&o=link&e=1798097954740&s=yKvmuMFZVFJR6r9yElELhDg0nhO_J77gDY_3wDcF9Fc"
    }
-  ]
+  ],
+  "logo": null
  },
  "links": {
   "canManage": true,
@@ -4267,7 +4272,7 @@
        {
         "id": "01a2a6d1-ba87-7204-a2d2-3184ff0af9cd",
         "ref": "H2",
-        "text": "Go-live: due 30 September 2026 (Clause 4.3); done on 28 October 2026; accepted in Almodeer on 3 November 2026 · Salma Rahman.",
+        "text": "Go-live: due 30 September 2026 (Clause 4.3); delivered on 28 October 2026, 28 days after its contract date; accepted on 3 November 2026 by Salma Rahman.",
         "lead": "Go-live",
         "record": {
          "kind": "task",
@@ -4386,7 +4391,7 @@
        {
         "id": "01a2a6d1-e2d0-7988-adce-ae2c8bbecbe8",
         "ref": "H10",
-        "text": "Milestone and closure report: Go-live (report), sent on 26 November 2026.",
+        "text": "Milestone and closure report: Go-live (report), given on 26 November 2026.",
         "lead": "Milestone and closure report: Go-live",
         "record": {
          "kind": "outgoing",
@@ -4408,7 +4413,7 @@
        {
         "id": "01a2a6d1-c0d3-7873-955e-7842ed11e3a3",
         "ref": "H11",
-        "text": "Payment request 1 (Signing): SAR 360,000, sent on 15 March 2026; no payment recorded.",
+        "text": "Payment request 1 (Signing): SAR 360,000, sent on 15 March 2026.",
         "lead": "Payment request 1",
         "record": {
          "kind": "outgoing",
@@ -4422,7 +4427,7 @@
        {
         "id": "01a2a6d1-ddc0-7948-9f6c-f97ad5b470c3",
         "ref": "H12",
-        "text": "Payment request 2 (Acceptance of the delivery under clause 4.3): SAR 840,000, sent on 10 November 2026; no payment recorded.",
+        "text": "Payment request 2 (Acceptance of the delivery under clause 4.3): SAR 840,000, sent on 10 November 2026.",
         "lead": "Payment request 2",
         "record": {
          "kind": "outgoing",
@@ -4507,7 +4512,7 @@
        {
         "id": "01a2a6d1-ba87-7204-a2d2-3184ff0af9cd",
         "ref": "H2",
-        "text": "⁨Go-live⁩: الاستحقاق 30 سبتمبر 2026 (البند 4.3)؛ أُنجز في 28 أكتوبر 2026؛ قُبل في التطبيق في 3 نوفمبر 2026 · ⁨Salma Rahman⁩.",
+        "text": "⁨Go-live⁩: الاستحقاق 30 سبتمبر 2026 (البند 4.3)؛ سُلِّم في 28 أكتوبر 2026، بعد موعد العقد بـ28 يومًا؛ قُبل في 3 نوفمبر 2026 · ⁨Salma Rahman⁩.",
         "lead": "⁨Go-live⁩",
         "record": {
          "kind": "task",
@@ -4528,8 +4533,8 @@
        {
         "id": "01a2a6d1-c0d3-7873-955e-7842ed11e3a3",
         "ref": "H3",
-        "text": "طلب الدفعة 1: ⁨The agreement was signed⁩ (طلب دفعة)، مرسَل في 15 مارس 2026.",
-        "lead": "طلب الدفعة 1: ⁨The agreement was signed⁩",
+        "text": "طلب دفعة رقم 1: ⁨The agreement was signed⁩ (طلب دفعة)، مرسَل في 15 مارس 2026.",
+        "lead": "طلب دفعة رقم 1: ⁨The agreement was signed⁩",
         "record": {
          "kind": "outgoing",
          "id": "01a2a6d1-c0d3-7873-955e-7842ed11e3a3",
@@ -4612,8 +4617,8 @@
        {
         "id": "01a2a6d1-ddc0-7948-9f6c-f97ad5b470c3",
         "ref": "H9",
-        "text": "طلب الدفعة 2: ⁨Go-live⁩ (طلب دفعة)، مرسَل في 10 نوفمبر 2026.",
-        "lead": "طلب الدفعة 2: ⁨Go-live⁩",
+        "text": "طلب دفعة رقم 2: ⁨Go-live⁩ (طلب دفعة)، مرسَل في 10 نوفمبر 2026.",
+        "lead": "طلب دفعة رقم 2: ⁨Go-live⁩",
         "record": {
          "kind": "outgoing",
          "id": "01a2a6d1-ddc0-7948-9f6c-f97ad5b470c3",
@@ -4626,7 +4631,7 @@
        {
         "id": "01a2a6d1-e2d0-7988-adce-ae2c8bbecbe8",
         "ref": "H10",
-        "text": "⁨Milestone and closure report: Go-live⁩ (تقرير)، مرسَل في 26 نوفمبر 2026.",
+        "text": "⁨Milestone and closure report: Go-live⁩ (تقرير)، مسلَّم في 26 نوفمبر 2026.",
         "lead": "⁨Milestone and closure report: Go-live⁩",
         "record": {
          "kind": "outgoing",
@@ -4648,8 +4653,8 @@
        {
         "id": "01a2a6d1-c0d3-7873-955e-7842ed11e3a3",
         "ref": "H11",
-        "text": "طلب الدفعة 1 (⁨Signing⁩): 360,000 ريال، أُرسلت في 15 مارس 2026؛ لم يُسجَّل سداد.",
-        "lead": "طلب الدفعة 1",
+        "text": "طلب دفعة رقم 1 (⁨Signing⁩): 360,000 ريال، أُرسلت في 15 مارس 2026.",
+        "lead": "طلب دفعة رقم 1",
         "record": {
          "kind": "outgoing",
          "id": "01a2a6d1-c0d3-7873-955e-7842ed11e3a3",
@@ -4662,8 +4667,8 @@
        {
         "id": "01a2a6d1-ddc0-7948-9f6c-f97ad5b470c3",
         "ref": "H12",
-        "text": "طلب الدفعة 2 (⁨Acceptance of the delivery under clause 4.3⁩): 840,000 ريال، أُرسلت في 10 نوفمبر 2026؛ لم يُسجَّل سداد.",
-        "lead": "طلب الدفعة 2",
+        "text": "طلب دفعة رقم 2 (⁨Acceptance of the delivery under clause 4.3⁩): 840,000 ريال، أُرسلت في 10 نوفمبر 2026.",
+        "lead": "طلب دفعة رقم 2",
         "record": {
          "kind": "outgoing",
          "id": "01a2a6d1-ddc0-7948-9f6c-f97ad5b470c3",
@@ -4743,7 +4748,9 @@
    "recordAnswer": true,
    "prepareFrom": false,
    "attachCopy": false
-  }
+  },
+  "logo": null,
+  "paidSince": []
  },
  "toAnswer": {
   "view": "shared",
@@ -5075,7 +5082,7 @@
      "lifecycle": "signed",
      "datedOn": "2026-06-09",
      "flagged": false,
-     "copyHeld": true
+     "copyHeld": null
     },
     {
      "type": "file",
@@ -5103,7 +5110,7 @@
      "lifecycle": "signed",
      "datedOn": "2026-10-22",
      "flagged": false,
-     "copyHeld": false
+     "copyHeld": null
     },
     {
      "type": "file",
@@ -5218,7 +5225,7 @@
        {
         "id": "01a2a6d1-ba87-7204-a2d2-3184ff0af9cd",
         "ref": "H2",
-        "text": "Go-live: due 30 September 2026 (Clause 4.3); done on 28 October 2026; accepted in Almodeer on 3 November 2026 · Salma Rahman.",
+        "text": "Go-live: due 30 September 2026 (Clause 4.3); delivered on 28 October 2026, 28 days after its contract date; accepted on 3 November 2026 by Salma Rahman.",
         "lead": "Go-live",
         "record": null,
         "removable": false,
@@ -5306,7 +5313,7 @@
        {
         "id": "01a2a6d1-e2d0-7988-adce-ae2c8bbecbe8",
         "ref": "H10",
-        "text": "Milestone and closure report: Go-live (report), sent on 26 November 2026.",
+        "text": "Milestone and closure report: Go-live (report), given on 26 November 2026.",
         "lead": "Milestone and closure report: Go-live",
         "record": null,
         "removable": false,
@@ -5324,7 +5331,7 @@
        {
         "id": "01a2a6d1-c0d3-7873-955e-7842ed11e3a3",
         "ref": "H11",
-        "text": "Payment request 1 (Signing): SAR 360,000, sent on 15 March 2026; no payment recorded.",
+        "text": "Payment request 1 (Signing): SAR 360,000, sent on 15 March 2026.",
         "lead": "Payment request 1",
         "record": null,
         "removable": false,
@@ -5334,7 +5341,7 @@
        {
         "id": "01a2a6d1-ddc0-7948-9f6c-f97ad5b470c3",
         "ref": "H12",
-        "text": "Payment request 2 (Acceptance of the delivery under clause 4.3): SAR 840,000, sent on 10 November 2026; no payment recorded.",
+        "text": "Payment request 2 (Acceptance of the delivery under clause 4.3): SAR 840,000, sent on 10 November 2026.",
         "lead": "Payment request 2",
         "record": null,
         "removable": false,
@@ -5413,7 +5420,7 @@
        {
         "id": "01a2a6d1-ba87-7204-a2d2-3184ff0af9cd",
         "ref": "H2",
-        "text": "⁨Go-live⁩: الاستحقاق 30 سبتمبر 2026 (البند 4.3)؛ أُنجز في 28 أكتوبر 2026؛ قُبل في التطبيق في 3 نوفمبر 2026 · ⁨Salma Rahman⁩.",
+        "text": "⁨Go-live⁩: الاستحقاق 30 سبتمبر 2026 (البند 4.3)؛ سُلِّم في 28 أكتوبر 2026، بعد موعد العقد بـ28 يومًا؛ قُبل في 3 نوفمبر 2026 · ⁨Salma Rahman⁩.",
         "lead": "⁨Go-live⁩",
         "record": null,
         "removable": false,
@@ -5431,8 +5438,8 @@
        {
         "id": "01a2a6d1-c0d3-7873-955e-7842ed11e3a3",
         "ref": "H3",
-        "text": "طلب الدفعة 1: ⁨The agreement was signed⁩ (طلب دفعة)، مرسَل في 15 مارس 2026.",
-        "lead": "طلب الدفعة 1: ⁨The agreement was signed⁩",
+        "text": "طلب دفعة رقم 1: ⁨The agreement was signed⁩ (طلب دفعة)، مرسَل في 15 مارس 2026.",
+        "lead": "طلب دفعة رقم 1: ⁨The agreement was signed⁩",
         "record": null,
         "removable": false,
         "removedBy": null,
@@ -5491,8 +5498,8 @@
        {
         "id": "01a2a6d1-ddc0-7948-9f6c-f97ad5b470c3",
         "ref": "H9",
-        "text": "طلب الدفعة 2: ⁨Go-live⁩ (طلب دفعة)، مرسَل في 10 نوفمبر 2026.",
-        "lead": "طلب الدفعة 2: ⁨Go-live⁩",
+        "text": "طلب دفعة رقم 2: ⁨Go-live⁩ (طلب دفعة)، مرسَل في 10 نوفمبر 2026.",
+        "lead": "طلب دفعة رقم 2: ⁨Go-live⁩",
         "record": null,
         "removable": false,
         "removedBy": null,
@@ -5501,7 +5508,7 @@
        {
         "id": "01a2a6d1-e2d0-7988-adce-ae2c8bbecbe8",
         "ref": "H10",
-        "text": "⁨Milestone and closure report: Go-live⁩ (تقرير)، مرسَل في 26 نوفمبر 2026.",
+        "text": "⁨Milestone and closure report: Go-live⁩ (تقرير)، مسلَّم في 26 نوفمبر 2026.",
         "lead": "⁨Milestone and closure report: Go-live⁩",
         "record": null,
         "removable": false,
@@ -5519,8 +5526,8 @@
        {
         "id": "01a2a6d1-c0d3-7873-955e-7842ed11e3a3",
         "ref": "H11",
-        "text": "طلب الدفعة 1 (⁨Signing⁩): 360,000 ريال، أُرسلت في 15 مارس 2026؛ لم يُسجَّل سداد.",
-        "lead": "طلب الدفعة 1",
+        "text": "طلب دفعة رقم 1 (⁨Signing⁩): 360,000 ريال، أُرسلت في 15 مارس 2026.",
+        "lead": "طلب دفعة رقم 1",
         "record": null,
         "removable": false,
         "removedBy": null,
@@ -5529,8 +5536,8 @@
        {
         "id": "01a2a6d1-ddc0-7948-9f6c-f97ad5b470c3",
         "ref": "H12",
-        "text": "طلب الدفعة 2 (⁨Acceptance of the delivery under clause 4.3⁩): 840,000 ريال، أُرسلت في 10 نوفمبر 2026؛ لم يُسجَّل سداد.",
-        "lead": "طلب الدفعة 2",
+        "text": "طلب دفعة رقم 2 (⁨Acceptance of the delivery under clause 4.3⁩): 840,000 ريال، أُرسلت في 10 نوفمبر 2026.",
+        "lead": "طلب دفعة رقم 2",
         "record": null,
         "removable": false,
         "removedBy": null,
@@ -5707,7 +5714,8 @@
   "canAnswer": true,
   "isParty": true,
   "archived": false,
-  "today": "2027-03-10"
+  "today": "2027-03-10",
+  "logo": null
  },
  "accepted": {
   "view": "manager",
@@ -6211,7 +6219,7 @@
        {
         "id": "01a2a6d1-ba87-7204-a2d2-3184ff0af9cd",
         "ref": "H2",
-        "text": "Go-live: due 30 September 2026 (Clause 4.3); done on 28 October 2026; accepted in Almodeer on 3 November 2026 · Salma Rahman.",
+        "text": "Go-live: due 30 September 2026 (Clause 4.3); delivered on 28 October 2026, 28 days after its contract date; accepted on 3 November 2026 by Salma Rahman.",
         "lead": "Go-live",
         "record": {
          "kind": "task",
@@ -6330,7 +6338,7 @@
        {
         "id": "01a2a6d1-e2d0-7988-adce-ae2c8bbecbe8",
         "ref": "H10",
-        "text": "Milestone and closure report: Go-live (report), sent on 26 November 2026.",
+        "text": "Milestone and closure report: Go-live (report), given on 26 November 2026.",
         "lead": "Milestone and closure report: Go-live",
         "record": {
          "kind": "outgoing",
@@ -6352,7 +6360,7 @@
        {
         "id": "01a2a6d1-c0d3-7873-955e-7842ed11e3a3",
         "ref": "H11",
-        "text": "Payment request 1 (Signing): SAR 360,000, sent on 15 March 2026; no payment recorded.",
+        "text": "Payment request 1 (Signing): SAR 360,000, sent on 15 March 2026.",
         "lead": "Payment request 1",
         "record": {
          "kind": "outgoing",
@@ -6366,7 +6374,7 @@
        {
         "id": "01a2a6d1-ddc0-7948-9f6c-f97ad5b470c3",
         "ref": "H12",
-        "text": "Payment request 2 (Acceptance of the delivery under clause 4.3): SAR 840,000, sent on 10 November 2026; no payment recorded.",
+        "text": "Payment request 2 (Acceptance of the delivery under clause 4.3): SAR 840,000, sent on 10 November 2026.",
         "lead": "Payment request 2",
         "record": {
          "kind": "outgoing",
@@ -6451,7 +6459,7 @@
        {
         "id": "01a2a6d1-ba87-7204-a2d2-3184ff0af9cd",
         "ref": "H2",
-        "text": "⁨Go-live⁩: الاستحقاق 30 سبتمبر 2026 (البند 4.3)؛ أُنجز في 28 أكتوبر 2026؛ قُبل في التطبيق في 3 نوفمبر 2026 · ⁨Salma Rahman⁩.",
+        "text": "⁨Go-live⁩: الاستحقاق 30 سبتمبر 2026 (البند 4.3)؛ سُلِّم في 28 أكتوبر 2026، بعد موعد العقد بـ28 يومًا؛ قُبل في 3 نوفمبر 2026 · ⁨Salma Rahman⁩.",
         "lead": "⁨Go-live⁩",
         "record": {
          "kind": "task",
@@ -6472,8 +6480,8 @@
        {
         "id": "01a2a6d1-c0d3-7873-955e-7842ed11e3a3",
         "ref": "H3",
-        "text": "طلب الدفعة 1: ⁨The agreement was signed⁩ (طلب دفعة)، مرسَل في 15 مارس 2026.",
-        "lead": "طلب الدفعة 1: ⁨The agreement was signed⁩",
+        "text": "طلب دفعة رقم 1: ⁨The agreement was signed⁩ (طلب دفعة)، مرسَل في 15 مارس 2026.",
+        "lead": "طلب دفعة رقم 1: ⁨The agreement was signed⁩",
         "record": {
          "kind": "outgoing",
          "id": "01a2a6d1-c0d3-7873-955e-7842ed11e3a3",
@@ -6556,8 +6564,8 @@
        {
         "id": "01a2a6d1-ddc0-7948-9f6c-f97ad5b470c3",
         "ref": "H9",
-        "text": "طلب الدفعة 2: ⁨Go-live⁩ (طلب دفعة)، مرسَل في 10 نوفمبر 2026.",
-        "lead": "طلب الدفعة 2: ⁨Go-live⁩",
+        "text": "طلب دفعة رقم 2: ⁨Go-live⁩ (طلب دفعة)، مرسَل في 10 نوفمبر 2026.",
+        "lead": "طلب دفعة رقم 2: ⁨Go-live⁩",
         "record": {
          "kind": "outgoing",
          "id": "01a2a6d1-ddc0-7948-9f6c-f97ad5b470c3",
@@ -6570,7 +6578,7 @@
        {
         "id": "01a2a6d1-e2d0-7988-adce-ae2c8bbecbe8",
         "ref": "H10",
-        "text": "⁨Milestone and closure report: Go-live⁩ (تقرير)، مرسَل في 26 نوفمبر 2026.",
+        "text": "⁨Milestone and closure report: Go-live⁩ (تقرير)، مسلَّم في 26 نوفمبر 2026.",
         "lead": "⁨Milestone and closure report: Go-live⁩",
         "record": {
          "kind": "outgoing",
@@ -6592,8 +6600,8 @@
        {
         "id": "01a2a6d1-c0d3-7873-955e-7842ed11e3a3",
         "ref": "H11",
-        "text": "طلب الدفعة 1 (⁨Signing⁩): 360,000 ريال، أُرسلت في 15 مارس 2026؛ لم يُسجَّل سداد.",
-        "lead": "طلب الدفعة 1",
+        "text": "طلب دفعة رقم 1 (⁨Signing⁩): 360,000 ريال، أُرسلت في 15 مارس 2026.",
+        "lead": "طلب دفعة رقم 1",
         "record": {
          "kind": "outgoing",
          "id": "01a2a6d1-c0d3-7873-955e-7842ed11e3a3",
@@ -6606,8 +6614,8 @@
        {
         "id": "01a2a6d1-ddc0-7948-9f6c-f97ad5b470c3",
         "ref": "H12",
-        "text": "طلب الدفعة 2 (⁨Acceptance of the delivery under clause 4.3⁩): 840,000 ريال، أُرسلت في 10 نوفمبر 2026؛ لم يُسجَّل سداد.",
-        "lead": "طلب الدفعة 2",
+        "text": "طلب دفعة رقم 2 (⁨Acceptance of the delivery under clause 4.3⁩): 840,000 ريال، أُرسلت في 10 نوفمبر 2026.",
+        "lead": "طلب دفعة رقم 2",
         "record": {
          "kind": "outgoing",
          "id": "01a2a6d1-ddc0-7948-9f6c-f97ad5b470c3",
@@ -6687,7 +6695,9 @@
    "recordAnswer": false,
    "prepareFrom": false,
    "attachCopy": false
-  }
+  },
+  "logo": null,
+  "paidSince": []
  },
  "answered": {
   "view": "shared",
@@ -7026,7 +7036,7 @@
      "lifecycle": "signed",
      "datedOn": "2026-06-09",
      "flagged": false,
-     "copyHeld": true
+     "copyHeld": null
     },
     {
      "type": "file",
@@ -7054,7 +7064,7 @@
      "lifecycle": "signed",
      "datedOn": "2026-10-22",
      "flagged": false,
-     "copyHeld": false
+     "copyHeld": null
     },
     {
      "type": "file",
@@ -7169,7 +7179,7 @@
        {
         "id": "01a2a6d1-ba87-7204-a2d2-3184ff0af9cd",
         "ref": "H2",
-        "text": "Go-live: due 30 September 2026 (Clause 4.3); done on 28 October 2026; accepted in Almodeer on 3 November 2026 · Salma Rahman.",
+        "text": "Go-live: due 30 September 2026 (Clause 4.3); delivered on 28 October 2026, 28 days after its contract date; accepted on 3 November 2026 by Salma Rahman.",
         "lead": "Go-live",
         "record": null,
         "removable": false,
@@ -7257,7 +7267,7 @@
        {
         "id": "01a2a6d1-e2d0-7988-adce-ae2c8bbecbe8",
         "ref": "H10",
-        "text": "Milestone and closure report: Go-live (report), sent on 26 November 2026.",
+        "text": "Milestone and closure report: Go-live (report), given on 26 November 2026.",
         "lead": "Milestone and closure report: Go-live",
         "record": null,
         "removable": false,
@@ -7275,7 +7285,7 @@
        {
         "id": "01a2a6d1-c0d3-7873-955e-7842ed11e3a3",
         "ref": "H11",
-        "text": "Payment request 1 (Signing): SAR 360,000, sent on 15 March 2026; no payment recorded.",
+        "text": "Payment request 1 (Signing): SAR 360,000, sent on 15 March 2026.",
         "lead": "Payment request 1",
         "record": null,
         "removable": false,
@@ -7285,7 +7295,7 @@
        {
         "id": "01a2a6d1-ddc0-7948-9f6c-f97ad5b470c3",
         "ref": "H12",
-        "text": "Payment request 2 (Acceptance of the delivery under clause 4.3): SAR 840,000, sent on 10 November 2026; no payment recorded.",
+        "text": "Payment request 2 (Acceptance of the delivery under clause 4.3): SAR 840,000, sent on 10 November 2026.",
         "lead": "Payment request 2",
         "record": null,
         "removable": false,
@@ -7364,7 +7374,7 @@
        {
         "id": "01a2a6d1-ba87-7204-a2d2-3184ff0af9cd",
         "ref": "H2",
-        "text": "⁨Go-live⁩: الاستحقاق 30 سبتمبر 2026 (البند 4.3)؛ أُنجز في 28 أكتوبر 2026؛ قُبل في التطبيق في 3 نوفمبر 2026 · ⁨Salma Rahman⁩.",
+        "text": "⁨Go-live⁩: الاستحقاق 30 سبتمبر 2026 (البند 4.3)؛ سُلِّم في 28 أكتوبر 2026، بعد موعد العقد بـ28 يومًا؛ قُبل في 3 نوفمبر 2026 · ⁨Salma Rahman⁩.",
         "lead": "⁨Go-live⁩",
         "record": null,
         "removable": false,
@@ -7382,8 +7392,8 @@
        {
         "id": "01a2a6d1-c0d3-7873-955e-7842ed11e3a3",
         "ref": "H3",
-        "text": "طلب الدفعة 1: ⁨The agreement was signed⁩ (طلب دفعة)، مرسَل في 15 مارس 2026.",
-        "lead": "طلب الدفعة 1: ⁨The agreement was signed⁩",
+        "text": "طلب دفعة رقم 1: ⁨The agreement was signed⁩ (طلب دفعة)، مرسَل في 15 مارس 2026.",
+        "lead": "طلب دفعة رقم 1: ⁨The agreement was signed⁩",
         "record": null,
         "removable": false,
         "removedBy": null,
@@ -7442,8 +7452,8 @@
        {
         "id": "01a2a6d1-ddc0-7948-9f6c-f97ad5b470c3",
         "ref": "H9",
-        "text": "طلب الدفعة 2: ⁨Go-live⁩ (طلب دفعة)، مرسَل في 10 نوفمبر 2026.",
-        "lead": "طلب الدفعة 2: ⁨Go-live⁩",
+        "text": "طلب دفعة رقم 2: ⁨Go-live⁩ (طلب دفعة)، مرسَل في 10 نوفمبر 2026.",
+        "lead": "طلب دفعة رقم 2: ⁨Go-live⁩",
         "record": null,
         "removable": false,
         "removedBy": null,
@@ -7452,7 +7462,7 @@
        {
         "id": "01a2a6d1-e2d0-7988-adce-ae2c8bbecbe8",
         "ref": "H10",
-        "text": "⁨Milestone and closure report: Go-live⁩ (تقرير)، مرسَل في 26 نوفمبر 2026.",
+        "text": "⁨Milestone and closure report: Go-live⁩ (تقرير)، مسلَّم في 26 نوفمبر 2026.",
         "lead": "⁨Milestone and closure report: Go-live⁩",
         "record": null,
         "removable": false,
@@ -7470,8 +7480,8 @@
        {
         "id": "01a2a6d1-c0d3-7873-955e-7842ed11e3a3",
         "ref": "H11",
-        "text": "طلب الدفعة 1 (⁨Signing⁩): 360,000 ريال، أُرسلت في 15 مارس 2026؛ لم يُسجَّل سداد.",
-        "lead": "طلب الدفعة 1",
+        "text": "طلب دفعة رقم 1 (⁨Signing⁩): 360,000 ريال، أُرسلت في 15 مارس 2026.",
+        "lead": "طلب دفعة رقم 1",
         "record": null,
         "removable": false,
         "removedBy": null,
@@ -7480,8 +7490,8 @@
        {
         "id": "01a2a6d1-ddc0-7948-9f6c-f97ad5b470c3",
         "ref": "H12",
-        "text": "طلب الدفعة 2 (⁨Acceptance of the delivery under clause 4.3⁩): 840,000 ريال، أُرسلت في 10 نوفمبر 2026؛ لم يُسجَّل سداد.",
-        "lead": "طلب الدفعة 2",
+        "text": "طلب دفعة رقم 2 (⁨Acceptance of the delivery under clause 4.3⁩): 840,000 ريال، أُرسلت في 10 نوفمبر 2026.",
+        "lead": "طلب دفعة رقم 2",
         "record": null,
         "removable": false,
         "removedBy": null,
@@ -7658,7 +7668,8 @@
   "canAnswer": false,
   "isParty": true,
   "archived": false,
-  "today": "2027-03-10"
+  "today": "2027-03-10",
+  "logo": null
  },
  "list": {
   "view": "manager",
