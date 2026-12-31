@@ -89,11 +89,14 @@ export function hands(phone: Phone) {
     const until = Date.now() + within;
     let down = false;
     let before: Spot[] = [];
+    let first = '';
     for (let i = 1; ; i++) {
       const all = await phone.onScreen();
+      first ||= [...new Set(all.map(({ says }) => says))].join(' | ');
       const spot = all.find(({ says }) => says === words) ?? (whole ? undefined : all.find(({ says }) => says.includes(words)));
       if (spot) return spot;
-      if (Date.now() > until) throw new Error(`“${words}” didn't come within ${within / 1000} seconds`);
+      // What was moved or pressed meanwhile may have left the place where the words were missed.
+      if (Date.now() > until) throw new Error(`“${words}” didn't come within ${within / 1000} seconds\n      At first there was: ${first || '(nothing)'}`);
       // After the first look it isn't just on its way.
       if (further && i > 1) {
         if (before.length && same(before, all)) down = !down;
@@ -104,17 +107,20 @@ export function hands(phone: Phone) {
     }
   }
 
-  /** Presses words, once they stand still: what comes above them while the page is filled moves them down. */
-  async function press(words: string, { whole = false } = {}): Promise<void> {
-    let at = await find(words, { further: true, whole });
+  /**
+   * Presses words, once they stand still: what comes above them while the page is filled moves them down. Without `further` nothing is
+   * moved to find them, as in the system's own windows, which a finger drawn down would close.
+   */
+  async function press(words: string, { whole = false, further = true } = {}): Promise<void> {
+    let at = await find(words, { further, whole });
     for (let i = 0; i < 10; i++) {
       await wait(250);
-      const now = await find(words, { further: true, whole });
+      const now = await find(words, { further, whole });
       if (now.x === at.x && now.y === at.y) break;
       at = now;
     }
     // What stands near an edge may lie under a bar there. If the page can move it away, it does; a bar's own words stay where they are.
-    if (at.y > phone.height() * 0.84 || at.y < phone.height() * 0.12) {
+    if (further && (at.y > phone.height() * 0.84 || at.y < phone.height() * 0.12)) {
       await move(at.y < phone.height() * 0.5, 0.2);
       await wait(600);
       at = await find(words, { further: true, whole });

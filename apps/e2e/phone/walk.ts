@@ -47,6 +47,8 @@ const PAPER = 'Services agreement';
 const DRAFT = 'We could split it in two';
 /** Sent under a name that no file of the system has to survive but ours: Arabic letters, spaces and its own marks. */
 const FILE = 'محضر اجتماع «التسليم» 14 مارس.png';
+/** The system's own window may leave out what kind of file it is, or say it apart. */
+const FILE_THERE = FILE.replace(/\.png$/, '');
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 
@@ -105,15 +107,18 @@ async function step(name: string, does: () => Promise<unknown>, { at, letters = 
   for (const { says, holds, kind } of await phone.onScreen().catch(() => [])) console.log(`      ${kind.padEnd(12)} ${says}${holds && holds !== says ? `: ${holds}` : ''}`);
 }
 
-/** Says how long the app itself took to its first page, by the phone's own clock. A phone that isn't real gives a hint of it, no more. */
+/** Says how long the app itself took to its first page, by the phone's own clock, and where that time went. A phone that isn't real gives a hint of it, no more. */
 async function tellOpened(): Promise<void> {
-  const said = () => [...phone.said().matchAll(/The first page stood at (\d+)/g)].map(([, at]) => Number(at) - phone.opened()).find((took) => took >= 0);
-  let took = said();
-  for (let i = 0; took === undefined && i < 4; i++) {
+  const said = () => [...phone.said().matchAll(/The first page stood at (\d+)(?:; before it, in ms: (.*))?/g)].map(([, at, way = '']) => ({ took: Number(at) - phone.opened(), way })).find(({ took }) => took >= 0);
+  let first = said();
+  for (let i = 0; !first && i < 4; i++) {
     await wait(1_000);
-    took = said();
+    first = said();
   }
-  console.log(took === undefined ? "The app didn't say when its first page stood." : `From the wish to open the app to its first page: ${took} ms.`);
+  if (!first) return console.log("The app didn't say when its first page stood.");
+  const { took, way } = first;
+  console.log(`From the wish to open the app to its first page: ${took} ms.`);
+  for (const [, what, ago] of way.matchAll(/(?:^|; )([^;]+) (-?\d+)(?=;|$)/g)) console.log(`  ${String(took - Number(ago)).padStart(6)} ms  ${what}`);
 }
 
 /** Waits for the day itself, and not the shapes that hold its place, and says how long it took. */
@@ -239,14 +244,23 @@ try {
     if (!holds.includes(DRAFT)) throw new Error(`the field holds “${holds}”`);
   }, { at: '/today' });
 
-  await step('a file is chosen', async () => {
-    phone.download(path.join(root, 'apps/app/assets/brand/logo.png'), FILE);
+  // Until the file is pressed there, all that happens is the system's own: what our app does with it begins with the step after.
+  const toFiles = async () => {
     await press(task.said.attach);
-    // The system's own window, in the phone's language. A file that has only just come may stand among the downloads alone.
-    await find(FILE, { within: 10_000 }).catch(async () => {
-      for (const words of phone.files(lang)) await press(words);
+    // In the phone's language. A file that has only just come may stand among the downloads alone.
+    await find(FILE_THERE, { within: 10_000 }).catch(async () => {
+      for (const words of phone.files(lang)) await press(words, { further: false });
     });
-    await press(FILE);
+    await find(FILE_THERE);
+  };
+  await step('the system window for files', async () => {
+    phone.download(path.join(root, 'apps/app/assets/brand/logo.png'), FILE);
+    await toFiles();
+  }, { at: atTask });
+
+  await step('a file is chosen', async () => {
+    if (lost) await toFiles();
+    await press(FILE_THERE, { further: false });
     await find(task.said.write);
     await find(FILE);
   }, { at: atTask });
