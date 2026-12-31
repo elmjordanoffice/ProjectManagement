@@ -197,7 +197,7 @@ describe('a section with nothing its readers may read', { timeout: 120_000 }, ()
       said.push(readDocxLayout((await download((await linkFor(id, 'docx', 'both')).url)).bytes).paragraphs.map((x) => x.text).join('\n'));
       said.push(JSON.stringify(await readPdf((await download((await linkFor(id, 'pdf', 'en')).url)).bytes)));
       const approved = await api('layla').reports.get.query({ projectId: DEMO.project, id, locale: 'en' });
-      said.push(JSON.stringify('laid' in approved ? approved.laid : null));
+      said.push(JSON.stringify([approved.laid, approved.papers]));
       for (const text of said) {
         expect(text).toContain('Integration complete');
         expect(text).not.toMatch(/\brisks?\b|المخاطر|لا خطر/i);
@@ -376,7 +376,7 @@ describe('the live link (C5)', { timeout: 60_000 }, () => {
     if (!page.available) throw new Error('unavailable');
     expect(page).toMatchObject({ organisation: 'Sarab Systems', project: 'Qamar patient portal', party: 'Qamar Health Cluster', approvedBy: 'Layla Haddad', language: 'both' });
     expect(page.approvedOn).toBe(TODAY);
-    expect(page.versions.map((v) => v.title)).toEqual(['Progress report 1', 'تقرير التقدّم 1']);
+    expect(page.versions.map((v) => v.paper.title)).toEqual(['Progress report 1', 'تقرير التقدّم 1']);
     expect(JSON.stringify(page.versions)).toContain('Scope disputes because Annex A is missing.');
     expect(page.logo).toMatchObject({ width: 600, height: 200 });
     expect(page.logo!.uri.startsWith('data:image/png;base64,')).toBe(true);
@@ -394,7 +394,7 @@ describe('the live link (C5)', { timeout: 60_000 }, () => {
     if (!page.available) throw new Error('unavailable');
     const opens = async () => (await api('layla').reportDelivery.links.query({ id: REPORT_FILES.client })).links[0]!.opens;
     const before = await opens();
-    for (const { language, title } of page.versions) {
+    for (const { language, paper: { title } } of page.versions) {
       const { url } = (await api(null).liveLink.file.mutate({ token, language }))!;
       file[language] = url;
       const taken = await download(url);

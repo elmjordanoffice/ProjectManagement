@@ -21,6 +21,8 @@ export const TEMPLATE = (name: string) => path.resolve(here, '../fixtures/templa
 
 export const ANNEX = 'Scope disputes because Annex A is missing.';
 export const PENALTY = 'A late go-live triggers the delay penalty.';
+/** A row of a paper is a name, not a sentence: it ends without the register's full stop. */
+export const [ANNEX_ROW, PENALTY_ROW] = [ANNEX.slice(0, -1), PENALTY.slice(0, -1)];
 
 type Entry = { id: string; title: string; description: string | null; owner: { id: string } | null; named: { id: string }[]; status: string; reviewOn: string | null; closedOn: string | null; sharing: string; fields: Record<string, unknown>; version: number };
 

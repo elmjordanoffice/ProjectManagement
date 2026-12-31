@@ -12,7 +12,8 @@ const ROOM = { phone: 48, wide: 24 } as const;
 
 /**
  * Under the page's own line: the day, until something was done, and then what was done last, with the way back. What was done
- * before it is one press away. Nothing is counted beyond this visit, and nobody else sees it.
+ * before it is one press away, in a panel beside the line: only the line is read out as it changes. Nothing is counted beyond this
+ * visit, and nobody else sees it.
  */
 export function DoneLine({ first, done }: { first: string; done: readonly DoneThing[] }) {
   const { layout, locale } = useLook();
@@ -46,7 +47,6 @@ export function DoneLine({ first, done }: { first: string; done: readonly DoneTh
           </Words>
         )}
       </View>
-      {/* Beside what is read out, not in it: all of the list would be read with every thing that is done. */}
       <Panel open={open} onClose={() => setOpen(false)} title={hand.done.title}>
         <Rows>
           {[...done].reverse().map((one) => (
