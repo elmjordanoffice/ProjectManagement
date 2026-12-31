@@ -211,7 +211,7 @@ function Opened({ data, backlog, onClose, onTask }: { data: ItemPage; backlog: B
           </Section>
         ) : null}
         <Section title={w.item.sharing}>
-          <Words tone={item.sharedWith.length ? 'ink' : 'mute'}>{item.sharedWith.length ? w.fill(w.item.seesIt, { party: w.names(item.sharedWith) }) : w.item.notShared}</Words>
+          <Words tone={item.sharedWith.length ? 'ink' : 'mute'}>{item.sharedWith.length ? w.fill(w.item.seesIt, { party: w.parties(item.sharedWith) }) : w.item.notShared}</Words>
           {can.share ? (
             <Acts>
               {backlog.parties.flatMap((party) => {

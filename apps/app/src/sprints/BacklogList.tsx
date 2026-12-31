@@ -114,7 +114,7 @@ export function BacklogList({ page, w, onOpen, onGive, typing, onTyping, onWhole
   const over = [
     releases.length ? null : b.noRelease,
     everything.some((i) => i.estimate !== null) ? b.sizes : null,
-    seen.parties.length ? `${w.fill(seen.all ? b.seen : b.seenMostly, { party: w.names(seen.parties) })}.` : null,
+    seen.parties.length ? `${w.fill(seen.all ? b.seen : b.seenMostly, { party: w.parties(seen.parties) })}.` : null,
   ].filter((words) => words !== null);
 
   const row = (group: Group) => (item: BacklogItem, index: number) => {
@@ -133,7 +133,7 @@ export function BacklogList({ page, w, onOpen, onGive, typing, onTyping, onWhole
       ...(later ? [later] : []),
       ...(item.stuck && item.status !== 'done' ? [w.board.stuck] : []),
       ...(item.answer && !(item.answer.outcome === 'returned' && item.status === 'done') ? [item.answer.outcome === 'accepted' ? b.row.accepted : answerText(locale, m, item.answer)] : []),
-      ...(unseen.length ? [w.fill(b.row.unseen, { party: w.names(unseen) })] : []),
+      ...(unseen.length ? [w.fill(b.row.unseen, { party: w.parties(unseen) })] : []),
       ...(item.jiraKey ? [w.fill(b.row.jira, { key: w.own(item.jiraKey) })] : []),
     ];
     return (
