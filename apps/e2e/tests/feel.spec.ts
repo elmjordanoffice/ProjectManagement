@@ -861,10 +861,18 @@ test.describe('the way back on a phone', () => {
     const row = main.getByRole('link', { name: 'Open Commitments', exact: true });
     const tab = page.getByRole('navigation').getByRole('link', { name: 'Run', exact: true });
     const shape = main.getByLabel('Loading');
+    // Read on down the page, where the bar is small.
+    const small = page.getByRole('navigation').locator('button[aria-hidden="true"]');
+    await expect(row).toBeVisible();
+    await expect(async () => {
+      await page.mouse.move(195, 300);
+      await page.mouse.wheel(0, 200);
+      await expect(small).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 15_000 });
     await row.click();
     await expect(shape).toBeVisible();
-    // The tile stands further down the page, so the bar is small by then: a press on it brings its tabs back first.
-    await page.getByRole('navigation').locator('button[aria-hidden="true"]').click();
+    // A press on the small bar brings its tabs back first.
+    await small.click();
     await tab.click();
     await expect(shape).toHaveCount(0);
     come();
