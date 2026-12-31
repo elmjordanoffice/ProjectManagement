@@ -30,6 +30,7 @@ const LINES: SinceLineForWords[] = [
   { kind: 'shared', title: 'Weekly status, 10 March 2027' },
   { kind: 'budget', part: 'costs', count: 3, amount: { minor: '40650000', ...SAR } },
   { kind: 'delivery', task: 'Solution design accepted', deliveredOn: '2027-03-01', reviewDue: '2027-03-15' },
+  { kind: 'task_moved', task: 'Prepare the training materials', says: 'starts', to: '2027-07-26', cause: 'User acceptance testing' },
 ];
 
 describe('each line of "Since you last looked", in both languages', () => {
@@ -53,6 +54,20 @@ describe('each line of "Since you last looked", in both languages', () => {
       'Changed in Go-live: the deadline.',
       'ما تغيّر في «Go-live»: الموعد النهائي.',
     ]);
+  });
+
+  it('says the new day of work that moved because other work did, and never who moved it', () => {
+    const moved: SinceLineForWords = { kind: 'task_moved', task: 'Prepare the training materials', says: 'starts', to: '2027-07-26', cause: 'User acceptance testing' };
+    expect(both((l) => sinceLineText(l, moved))).toEqual([
+      'Prepare the training materials now starts on 26 July 2027, because User acceptance testing moved.',
+      'أصبح موعد بدء «Prepare the training materials» 26 يوليو 2027، لأن موعد «User acceptance testing» تغيّر.',
+    ]);
+    expect(both((l) => sinceLineText(l, { ...moved, says: 'ends' }))).toEqual([
+      'Prepare the training materials now ends on 26 July 2027, because User acceptance testing moved.',
+      'أصبح موعد انتهاء «Prepare the training materials» 26 يوليو 2027، لأن موعد «User acceptance testing» تغيّر.',
+    ]);
+    // Several tasks were given new days at once: which of them moved it isn't said.
+    expect(both((l) => sinceLineText(l, { ...moved, task: 'Go-live', says: 'is', cause: null }))).toEqual(['Go-live is now on 26 July 2027.', 'أصبح موعد «Go-live» 26 يوليو 2027.']);
   });
 
   it('words an item newly late as the status reason does, with the day it became late beneath', () => {

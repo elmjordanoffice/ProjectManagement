@@ -29,6 +29,8 @@ export type SinceLineForWords =
   | { kind: 'comment'; on: 'risk' | 'decision' | 'other'; name: string; reply: boolean }
   | { kind: 'checkin'; task: string }
   | { kind: 'task_changed'; task: string; fields: readonly SinceTaskFieldWord[] }
+  /** Its new day: when it starts, when it ends where it is under way, or the milestone's day; and the one task that moved it. */
+  | { kind: 'task_moved'; task: string; says: 'starts' | 'ends' | 'is'; to: string; cause: string | null }
   | { kind: 'milestone_done'; task: string }
   | { kind: 'overdue'; task: string; due: string }
   | { kind: 'baseline'; again: boolean }
@@ -86,6 +88,8 @@ export function sinceLineText(locale: Locale, line: SinceLineForWords): string {
       return interpolate(l.checkin, { task: line.task });
     case 'task_changed':
       return interpolate(l.taskChanged, { task: line.task, fields: fieldList(locale, line.fields) });
+    case 'task_moved':
+      return interpolate(`${l.taskMoved[line.says]}${line.cause ? l.taskMoved.because : l.taskMoved.alone}`, { task: line.task, date: longDate(locale, line.to), cause: line.cause ?? '' });
     case 'milestone_done':
       return interpolate(l.milestoneDone, { task: line.task });
     case 'overdue':

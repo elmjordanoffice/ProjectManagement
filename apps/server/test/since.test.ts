@@ -4,8 +4,8 @@
  * gets another person's check-in, a people prompt, workload by person or anything private; a line
  * clears once opened or with "Mark all as seen", and never because the person visited; the list
  * reaches back 30 days and holds 200 lines; items newly overdue count from the day of the last look;
- * Plan's and Run's homes list what moved on their visual; and a report shared with the person is
- * listed. The changes are made as each person, through the database functions the app uses, with
+ * Plan's and Run's homes list what moved on their visual; whoever has new days because other work
+ * moved is told so, and nobody else; and a report shared with the person is listed. The changes are made as each person, through the database functions the app uses, with
  * the table owner standing in for the screens (the reports, the note and the questions to the
  * sponsor), which journey C12 goes through in the browser.
  */
@@ -518,6 +518,85 @@ describe('items newly overdue, and what each space lists', () => {
     // Today's list holds both changes.
     const today = await look('layla');
     expect(today.lines.filter((l) => l.kind === 'task_changed').map((l) => l.kind === 'task_changed' && l.task).sort()).toEqual(['Build appointment booking', 'User acceptance testing complete']);
+  });
+});
+
+describe('work that moved because other work was given new days (E183)', () => {
+  const UAT = planId('uat');
+  const task = async (key: string) => (await api('layla').plan.get.query({ projectId: P })).tasks.find((t) => t.id === planId(key))!;
+  /** Layla gives the testing with users another length. */
+  const lasts = async (duration: number) => api('layla').plan.updateTask.mutate({ taskId: UAT, version: (await task('uat')).version, duration });
+  const moved = async (who: Who) =>
+    (await look(who)).lines.flatMap((l) => (l.kind === 'task_moved' ? [{ task: l.task, says: l.says, to: l.to, cause: l.cause, who: l.who, opens: l.opens }] : [])).sort((a, b) => a.task.localeCompare(b.task));
+  let length = 0;
+
+  beforeAll(async () => {
+    length = (await task('uat')).duration;
+    await freshStart(...WHO);
+    await lasts(length + 5);
+  });
+
+  it('tells whoever of ours does it the day it now starts and what moved it, never who, and tells nobody else', async () => {
+    const [handbook, cutover, hypercare] = [await task('handbook'), await task('cutover'), await task('hypercare')];
+    const cause = 'User acceptance testing';
+    const theirs = await moved('yousef');
+    expect(theirs.length).toBeGreaterThan(0);
+    for (const line of theirs) expect(line).toEqual({ task: line.task, says: 'starts', to: [handbook, cutover, hypercare].find((t) => t.name === line.task)!.start, cause, who: null, opens: { task: expect.any(String) } });
+    expect(theirs.map((l) => l.task)).toContain('Hypercare support');
+    expect((await moved('hana')).map((l) => l.task)).toEqual(['Keep the phone booking line running']);
+    // Layla moved it. The sponsor, the client, the vendor, an observer and the leaders are told by us, not by the list.
+    for (const who of WHO.filter((w) => w !== 'yousef' && w !== 'hana')) expect([who, await moved(who)]).toEqual([who, []]);
+  });
+
+  it('is given by the database to them alone', async () => {
+    const rows = (who: Who) => as(who, async (q) => (await q("select task_id from app.my_moves($1, now() - interval '1 day')", [P])).rows.length);
+    expect(await rows('yousef')).toBeGreaterThan(0);
+    for (const who of ['layla', 'omar', 'salma', 'rami', 'faris', 'observer'] as const) expect([who, await rows(who)]).toEqual([who, 0]);
+    const app = await pools.app.connect();
+    try {
+      await expect(app.query('select * from task_move')).rejects.toThrow(/permission denied/);
+    } finally {
+      app.release();
+    }
+    await expect(as('yousef', (q) => q("select app.keep_moves($1, null, '[]'::jsonb)", [P]))).rejects.toThrow('only a manager moves work');
+  });
+
+  it('says once that the testing moved: whoever waits for it hears of their own work', async () => {
+    const lines = (await look('yousef')).lines;
+    expect(lines.filter((l) => l.kind === 'task_changed' && l.task === 'User acceptance testing')).toEqual([]);
+    // A manager hears of every change in the plan, and of who made it.
+    expect((await look('hana')).lines.filter((l) => l.kind === 'task_changed').map((l) => [l.kind === 'task_changed' && l.task, l.who])).toEqual([['User acceptance testing', DEMO.users.layla.name]]);
+  });
+
+  it('is one line for the days it has now, however often they changed', async () => {
+    const before = await moved('yousef');
+    await lasts(length + 10);
+    const after = await moved('yousef');
+    expect(after.map((l) => l.task)).toEqual(before.map((l) => l.task));
+    const hypercare = await task('hypercare');
+    expect(after.find((l) => l.task === hypercare.name)!.to).toBe(hypercare.start);
+    expect(hypercare.start > before.find((l) => l.task === hypercare.name)!.to).toBe(true);
+  });
+
+  it('clears as every line does, and does not come again', async () => {
+    const list = await look('yousef');
+    await api('yousef').since.markAll.mutate({ projectId: P, space: 'today', newest: list.newest! });
+    expect(await moved('yousef')).toEqual([]);
+  });
+
+  it('names no task where several were given new days at once, and says nothing of days that were put back', async () => {
+    const hana = await moved('hana');
+    expect(hana.length).toBeGreaterThan(0);
+    const [uat, system] = [await task('uat'), await task('system')];
+    const { restore } = await api('layla').plan.setStarts.mutate({ projectId: P, tasks: [uat, system].map((t) => ({ taskId: t.id, version: t.version, start: '2027-09-05' })) });
+    expect((await moved('hana')).every((l) => l.cause === null)).toBe(true);
+    expect((await moved('yousef')).length).toBeGreaterThan(0);
+    await api('layla').plan.restoreMovedWork.mutate({ projectId: P, tasks: restore });
+    // Yousef cleared the list before these two; Hana still has the longer testing to hear of.
+    expect(await moved('yousef')).toEqual([]);
+    expect((await moved('hana')).map((l) => [l.task, l.to])).toEqual(hana.map((l) => [l.task, l.to]));
+    await lasts(length);
+    expect(await moved('hana')).toEqual([]);
   });
 });
 

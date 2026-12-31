@@ -42,6 +42,7 @@ export const sinceAr: typeof sinceEn = {
     },
     checkin: 'تقدير جديد بشأن «{task}».',
     taskChanged: 'ما تغيّر في «{task}»: {fields}.',
+    taskMoved: { starts: 'أصبح موعد بدء «{task}» {date}', ends: 'أصبح موعد انتهاء «{task}» {date}', is: 'أصبح موعد «{task}» {date}', because: '، لأن موعد «{cause}» تغيّر.', alone: '.' },
     fields: { dates: 'التواريخ', duration: 'المدة', constraint: 'قاعدة التاريخ', deadline: 'الموعد النهائي', links: 'الروابط' },
     fieldsJoin: ' و',
     fieldsLast: ' و',

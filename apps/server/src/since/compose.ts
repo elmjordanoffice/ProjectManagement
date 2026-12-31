@@ -324,6 +324,46 @@ async function auditLines(r: Reading, userId: string): Promise<SinceLine[]> {
   return out;
 }
 
+/** Under way or not, a change of these alone is a change of days. */
+const DAY_FIELDS: readonly string[] = ['dates', 'duration', 'constraint'];
+
+/**
+ * The reader's own work that has other days because someone else's was given new ones (decision E183): the day it starts now, or
+ * ends where it is under way, and the task that moved it. Read from the plan as it is, so work whose days were put back says
+ * nothing, nor does a day that has gone. Who moved it isn't said.
+ */
+async function movedLines(r: Reading): Promise<{ lines: SinceLine[]; causes: Set<string> }> {
+  const causes = new Set<string>();
+  const rows = (
+    await r.tx.execute<{ task_id: string; start_was: string; finish_was: string; cause_id: string | null; at: Date }>(
+      sql`select task_id, start_was::text, finish_was::text, cause_id, at from app.my_moves(${r.projectId}, ${r.seenAt})`,
+    )
+  ).rows;
+  const lines = rows.flatMap((moved): SinceLine[] => {
+    const task = r.plan?.tasks.get(moved.task_id);
+    if (!task || task.summary || task.status === 'done' || task.delivered) return [];
+    const begun = task.status === 'in_progress';
+    const [day, was] = begun || task.milestone ? [task.finish, moved.finish_was] : [task.start, moved.start_was];
+    if (day === was || day < r.clock.today) return [];
+    if (moved.cause_id) causes.add(moved.cause_id);
+    return [
+      {
+        kind: 'task_moved',
+        task: task.name,
+        says: task.milestone ? 'is' : begun ? 'ends' : 'starts',
+        to: day,
+        cause: (moved.cause_id && r.plan!.tasks.get(moved.cause_id)?.name) || null,
+        id: lineId(`task_moved:${task.id}:${day}`),
+        at: iso(moved.at),
+        who: null,
+        opens: { task: task.id },
+        milestone: task.milestone,
+      },
+    ];
+  });
+  return { lines, causes };
+}
+
 /** Items newly overdue: the managers every commitment, a team member their own, the sponsor milestones only. */
 function overdue(r: Reading): SinceLine[] {
   const items = (r.plan?.commitments ?? []).filter(
@@ -617,6 +657,13 @@ export async function composeSince(
   if (kinds.has('checkin')) lines.push(...(await checkins(r)));
   if (kinds.has('task_changed') || kinds.has('milestone_done') || kinds.has('risk') || kinds.has('budget') || kinds.has('benefit') || kinds.has('pack_answer'))
     lines.push(...(await auditLines(r, input.userId)));
+  if (kinds.has('task_moved')) {
+    const { lines: moved, causes } = await movedLines(r);
+    // Said once: a team member who waits for the task that moved theirs isn't told of its days as well.
+    const own = reader === 'team' ? teamTasks(r).own : null;
+    const said = (l: SinceLine) => own !== null && l.kind === 'task_changed' && 'task' in l.opens && causes.has(l.opens.task) && !own.has(l.opens.task) && l.fields.every((f) => DAY_FIELDS.includes(f));
+    lines.splice(0, lines.length, ...lines.filter((l) => !said(l)), ...moved);
+  }
   if (kinds.has('overdue')) lines.push(...overdue(r));
   if (kinds.has('baseline')) lines.push(...(await baselines(r)));
   if (kinds.has('status') && head.status_reader) lines.push(...(await statusLines(r)));

@@ -42,6 +42,7 @@ export const sinceEn = {
     },
     checkin: 'New check-in on {task}.',
     taskChanged: 'Changed in {task}: {fields}.',
+    taskMoved: { starts: '{task} now starts on {date}', ends: '{task} now ends on {date}', is: '{task} is now on {date}', because: ', because {cause} moved.', alone: '.' },
     fields: { dates: 'the dates', duration: 'the length', constraint: 'the date rule', deadline: 'the deadline', links: 'the links' },
     fieldsJoin: ', ',
     fieldsLast: ' and ',
