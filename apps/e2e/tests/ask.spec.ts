@@ -184,9 +184,9 @@ test('H20: never more than the asker: Layla’s answer cites the organisation’
   const hana = await open(browser, 'hana', qlr);
   await hana.keyboard.press('Control+k');
   // The last three are offered, and the rest on asking for them.
-  await hana.getByRole('group', { name: 'Your last questions' }).getByRole('option', { name: 'Show 1 more' }).click();
+  await hana.getByRole('group', { name: 'Your last questions' }).getByRole('option', { name: 'Show 2 more' }).click();
   const mine = hana.locator('[id^="palette-question-"]');
-  for (const q of [Q1, Q3, Q4, Q5]) await expect(mine.filter({ hasText: q }).first()).toBeVisible();
+  for (const q of [Q1, Q3, Q4, Q5, Q10]) await expect(mine.filter({ hasText: q }).first()).toBeVisible();
   await expect(mine.filter({ hasText: Q6 })).toHaveCount(0);
   // One opens its answer again.
   await mine.filter({ hasText: Q4 }).first().click();
