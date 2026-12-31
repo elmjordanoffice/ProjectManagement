@@ -127,6 +127,22 @@ const given = waiting(TODAY, 3);
 type Said = Extract<Activity['items'][number], { kind: 'checkin' }>;
 const today = (over: Partial<Said>): Said => ({ kind: 'checkin', id: 'today', at: new Date(`${TODAY}T09:00:00Z`), personName: YOUSEF.name, confidence: 'at_risk', percent: null, note: null, noteSource: null, checkedOn: TODAY, recordedOn: null, recordedBy: null, expectedOn: null, on: TODAY, ...over });
 const activity = (id: string, item: Said) => (input: { taskId: string }) => (input.taskId === id ? { ...(said.activity[id] ?? { files: [] }), items: [...(said.activity[id]?.items ?? []), item] } : { items: [], files: [] });
+/** Whoever is asked for a date has been asked from then on, until it is taken back. */
+const asking = (): Answers => {
+  let asks: { taskId: string; askedOn: string; answerId: string }[] = [];
+  return {
+    'notHeard.askedForDate': () => asks,
+    'notHeard.askForDate': ({ taskIds }: { taskIds: string[] }) => {
+      asks = [...asks, ...taskIds.map((taskId) => ({ taskId, askedOn: TODAY, answerId: `ask-${taskId}` }))];
+      return { asked: taskIds, unreached: [], answerIds: taskIds.map((id) => `ask-${id}`) };
+    },
+    'notHeard.takeBack': ({ answerIds }: { answerIds: string[] }) => {
+      asks = asks.filter((a) => !answerIds.includes(a.answerId));
+      return { takenBack: answerIds };
+    },
+  };
+};
+
 /** The design document was deleted, today or yesterday by the reader's own clock, and is back in the plan once it is asked for. */
 const deleted = (day: 'today' | 'yesterday', from: Answers, told: Partial<NonNullable<Out['plan']['deletedTask']>> = {}): Answers => {
   const midnight = new Date().setHours(0, 0, 0, 0);
@@ -239,6 +255,8 @@ const stories: Stories = {
   whoNew: task(DESIGN, { press: [its((w) => w.fill(w.who.change, { names: w.names([YOUSEF.name]) })), its((w) => w.who.fresh)], over: { 'projects.people': people, 'invitations.list': [] } }),
   name: task(DESIGN, { press: [its((w) => w.named(w.name.press, 'Write the solution design document'))] }),
   recorded: task(PROTOTYPE),
+  /** Dana has no account: the letter that asks for a date is written from here, and what was said of it can be taken back. */
+  written: task(PROTOTYPE, { over: asking() }),
   milestone: task(ACCEPTED, { over: { 'acceptance.forTask': owed } }),
   delivered: task(ACCEPTED, { over: { ...given, 'acceptance.forTask': delivery({}) } }),
   deliveredRead: task(ACCEPTED, { by: own, over: { ...given, 'plan.get': { ...given['plan.get'], canEdit: false, myRole: 'team', myPersonId: YOUSEF.id } } }),

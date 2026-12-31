@@ -105,7 +105,7 @@ function Loaded({ data, plan, readAt, lines, silences }: Pages & { data: Commitm
       moved={moved ? { words: w.movedSince(moved.count, moved.since), onPress: () => setLooking(true) } : null}
     >
       {say.panel}
-      {asks ? <Letters cw={cw} asks={asks} away={away} letterTo={(piece) => dateLetter(piece, { locale, language: data.letterLanguage, today: data.today })} reading={writing} onReading={setWriting} /> : null}
+      {asks ? <Letters cw={cw} onAsked={(id, how) => asks.ask([id], how)} away={away} letterTo={(piece) => dateLetter(piece, { locale, language: data.letterLanguage, today: data.today })} reading={writing} onReading={setWriting} /> : null}
       {looking && moved ? <MovedPanel space="run" view={moved.view} onClose={() => setLooking(false)} /> : null}
     </RunView>
   );
