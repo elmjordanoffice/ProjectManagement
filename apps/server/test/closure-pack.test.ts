@@ -142,7 +142,7 @@ describe('the document, from records (gate item 3)', () => {
     };
     const requests = async () => {
       const { sheet, paidSince } = await managerView();
-      return sheet.payments.map((r) => [r.number, r.paidOn, paidSince.includes(r.id)]);
+      return sheet.payments!.map((r) => [r.number, r.paidOn, paidSince.includes(r.id)]);
     };
     const again = async () => p.api('hana').closurePack.composeAgain.mutate({ id: pack, version: (await managerView()).version });
     await paid('2026-04-02');
@@ -464,7 +464,7 @@ describe('the answer (gate item 9, first run)', () => {
     expect([v.state, v.answer]).toEqual(['accepted', answer]);
     // The file that is taken from now on says so on its certificate.
     const content = ClosurePackContent.parse((await p.owner.query('select content from outgoing where id = $1', [pack])).rows[0].content);
-    const certificate = JSON.stringify(packExportDoc(content, 'en', v.answer).sections.at(-1));
+    const certificate = JSON.stringify(packExportDoc(content, 'en', { answered: v.answer }).sections.at(-1));
     for (const said of ['Exceptions: The Arabic user guide follows in April.', 'Name: Salma Rahman', 'Role: Director of digital health', 'Accepted: 15 March 2027', 'Role: Project manager']) expect(certificate).toContain(said);
     expect(certificate).not.toMatch(/Please answer/);
     // The photo's page says how far the pack got.
