@@ -1,29 +1,35 @@
 /**
- * Walks through the phone app on an Android phone, a real one or the emulator, against our own server with the demo's made-up data.
+ * Walks through the phone app on an Android phone, a real one or the emulator, or on an iPhone in Apple's simulator, against our own
+ * server with the demo's made-up data.
  *
- *   pnpm exec tsx apps/e2e/phone/walk.ts <app.apk> --lang ar --look dark --to pictures
+ *   pnpm exec tsx apps/e2e/phone/walk.ts <app.apk or Almodeer.app> --lang ar --look dark --to pictures
  *
- * The app has to be built for this server's address as the emulator sees it (EXPO_PUBLIC_API_URL=http://10.0.2.2:8788;
- * .github/workflows/phone.yml). It signs in by the list for development, which only a server that was started for it has. What
- * happens is said in words: each step, how long it took, and all that a screen reader finds. The pictures are for the eye.
+ * The app has to be built for this server's address as the phone finds it (EXPO_PUBLIC_API_URL=http://10.0.2.2:8788 for the
+ * emulator, http://localhost:8788 for the simulator; .github/workflows/phone.yml). It signs in by the list for development, which
+ * only a server that was started for it has. What happens is said in words: each step, how long it took, and all that a screen
+ * reader finds. The pictures are for the eye.
  */
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { headlines, interpolate, messages, serverPageWords, taskPanelWords } from '@almodeer/i18n';
+import { headlines, interpolate, messages, partsWords, serverPageWords, taskPanelWords } from '@almodeer/i18n';
 import { resetDatabase } from '../global-setup';
 import { PORT, SERVER_ENV } from '../server-env';
 import { DEMO } from '../tests/helpers';
-import { APP, back, download, find, forget, gone, inFront, install, onScreen, openApp, picture, press, said, shell, there, wait, write } from './device';
+import { android } from './android';
+import { iphone } from './iphone';
+import { APP, hands, wait } from './phone';
 
 const { positionals, values } = parseArgs({ allowPositionals: true, options: { lang: { type: 'string', default: 'en' }, look: { type: 'string', default: 'light' }, to: { type: 'string', default: 'pictures' } } });
-const [apk] = positionals;
-if (!apk) throw new Error('Name the app’s file.');
+const [file] = positionals;
+if (!file) throw new Error('Name the app’s file.');
+const phone = file.endsWith('.apk') ? android : iphone;
+const { find, press, gone, write } = hands(phone);
 const lang = values.lang === 'ar' ? 'ar' : 'en';
 const dark = values.look === 'dark';
-const HERE = `10.0.2.2:${PORT}`;
+const HERE = `${phone.host}:${PORT}`;
 /** The project manager of the demo. */
 const WHO = 'layla@sarab.example';
 /** Her co-manager, who works on the same project somewhere else meanwhile. */
@@ -56,17 +62,17 @@ async function step(name: string, does: () => Promise<unknown>, { letters = fals
   let failed: unknown = null;
   await does().catch((error: unknown) => (failed = error));
   const took = ((Date.now() - from) / 1000).toFixed(1);
-  if (failed && !there()) throw new Error(`The phone is gone, at “${name}” after ${took} s.`);
+  if (failed && !phone.there()) throw new Error(`The phone is gone, at “${name}” after ${took} s.`);
   // What was coming has come.
   await wait(700);
-  const file = `${String(++pictures).padStart(2, '0')}-${name.replaceAll(' ', '-')}.png`;
-  const shot = picture();
+  const named = `${String(++pictures).padStart(2, '0')}-${name.replaceAll(' ', '-')}.png`;
+  const shot = phone.picture();
   for (const folder of letters || failed ? ['', 'letters'] : ['']) {
     mkdirSync(path.join(values.to, folder), { recursive: true });
-    writeFileSync(path.join(values.to, folder, file), shot);
+    writeFileSync(path.join(values.to, folder, named), shot);
   }
-  console.log(`\n${failed ? 'FAILED' : 'ok'}  ${name}  ${took} s  (${file})`);
-  for (const { says, holds, kind } of await onScreen()) console.log(`      ${kind.padEnd(12)} ${says}${holds && holds !== says ? `: ${holds}` : ''}`);
+  console.log(`\n${failed ? 'FAILED' : 'ok'}  ${name}  ${took} s  (${named})`);
+  for (const { says, holds, kind } of await phone.onScreen().catch(() => [])) console.log(`      ${kind.padEnd(12)} ${says}${holds && holds !== says ? `: ${holds}` : ''}`);
   if (failed) throw failed;
 }
 
@@ -105,13 +111,10 @@ async function toTask(): Promise<void> {
 const stop = await serve();
 let well = false;
 try {
-  console.log(install(apk).trim());
-  shell(`pm clear ${APP}`);
-  shell(`cmd uimode night ${dark ? 'yes' : 'no'}`);
-  forget();
+  phone.install(file, { dark });
 
   await step('sign in', async () => {
-    console.log(`The system had the app’s first picture after ${openApp()} ms.`);
+    console.log(phone.openApp());
     // The app begins in the phone's own language, and the way to the other one stands on the first screen, with nothing moved.
     await find(lang === 'ar' ? 'English' : 'العربية', { within: 60_000 });
     await find(headline);
@@ -145,11 +148,13 @@ try {
   }, { letters: true });
 
   await step('the way back', async () => {
-    back();
+    if (phone.back) phone.back();
+    else await press(partsWords(lang).close, { whole: true });
     await gone(task.said.write);
     // The page it was opened from, and not the phone's own first screen.
     await find(TASK);
-    if (inFront() !== APP) throw new Error(`${inFront()} is in front`);
+    const front = await phone.inFront();
+    if (front !== APP) throw new Error(`${front} is in front`);
   });
 
   await step('a change somebody else makes', async () => {
@@ -168,7 +173,7 @@ try {
   }, { letters: true });
 
   await step('the app is stopped and opened again', async () => {
-    console.log(`The system had the app’s first picture after ${openApp()} ms.`);
+    console.log(phone.openApp());
     await find(m.nav.overview, { within: 60_000 });
   });
 
@@ -179,12 +184,11 @@ try {
   });
 
   await step('a file is chosen', async () => {
-    download(path.join(root, 'apps/app/assets/brand/logo.png'), FILE);
+    phone.download(path.join(root, 'apps/app/assets/brand/logo.png'), FILE);
     await press(task.said.attach);
     // The system's own window, in the phone's language. A file that has only just come may stand among the downloads alone.
     await find(FILE, { within: 10_000 }).catch(async () => {
-      await press(lang === 'ar' ? 'عرض الجذور' : 'Show roots');
-      await press(lang === 'ar' ? 'عمليات التنزيل' : 'Downloads');
+      for (const words of phone.files(lang)) await press(words);
     });
     await press(FILE);
     await find(task.said.write);
@@ -200,13 +204,15 @@ try {
   await step('the file is opened', async () => {
     await press(interpolate(m.task.activity.download, { name: FILE, size: '' }).trim());
     await wait(4_000);
-    console.log(`In front now: ${inFront()}`);
+    console.log(`In front now: ${await phone.inFront()}`);
   });
 
   await step('signed out', async () => {
     // Whatever shows the file goes first.
-    if (inFront() !== APP) back();
-    back();
+    if (phone.done) await press(phone.done(lang), { whole: true });
+    else if ((await phone.inFront()) !== APP) phone.back!();
+    if (phone.back) phone.back();
+    else await press(partsWords(lang).close, { whole: true });
     // The button at the head of the page, and not a task of hers.
     await press(lang === 'ar' ? 'LH، Layla Haddad' : 'LH, Layla Haddad');
     await press(m.account.signOut);
@@ -214,14 +220,15 @@ try {
   });
 
   await step('and opened again', async () => {
-    openApp();
+    phone.openApp();
     await find(w.another, { within: 60_000, further: true });
   });
   well = true;
 } catch (error) {
   console.error(`\n${error instanceof Error ? error.message : String(error)}`);
 } finally {
-  if (there()) console.log(`\nWhat the app itself said:\n${said() || '(nothing)'}`);
+  if (phone.there()) console.log(`\nWhat the app itself said:\n${phone.said() || '(nothing)'}`);
+  phone.end?.();
   stop();
 }
-process.exit(well ? 0 : there() ? 1 : 3);
+process.exit(well ? 0 : phone.there() ? 1 : 3);

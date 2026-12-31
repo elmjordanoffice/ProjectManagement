@@ -24,7 +24,6 @@ fi
 mkdir -p "$ANDROID_AVD_HOME"
 echo no | "$tools/avdmanager" create avd --force --name phone --package "$image" --device pixel_6 > /dev/null
 printf 'hw.cpu.ncore=4\nhw.ramSize=4096\nhw.keyboard=yes\ndisk.dataPartition.size=4096M\n' >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
-"$ANDROID_HOME/emulator/emulator" -version | head -1
 nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -gpu "$graphics" -no-snapshot -no-metrics -noaudio -no-boot-anim > emulator.log 2>&1 &
 echo $! > emulator.pid
 ready
@@ -35,4 +34,5 @@ if [ "$language" != en-US ]; then
   ready
 fi
 "$adb" shell "wm size $size; wm density $density; settings put secure show_ime_with_hard_keyboard 0"
+head -2 emulator.log
 echo "Android $("$adb" shell getprop ro.build.version.release), $("$adb" shell getprop persist.sys.locale), $size, graphics by $graphics"
