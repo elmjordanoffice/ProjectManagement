@@ -260,8 +260,8 @@ describe('organisation templates and the logo (C4)', { timeout: 180_000 }, () =>
     const pdfFile = await upload('maha', '/api/organisation/templates', 'sarab-report.pdf', fixture('sarab-report.pdf'));
     expect(pdfFile.status).toBe(422);
     expect(pdfFile.body.reasons).toEqual({
-      en: ['PDF templates cannot be filled reliably. Upload the Word or PowerPoint file the PDF was made from. PDFs are then printed in Almodeer’s own layout, with your logo, your template’s colours and its header and footer.'],
-      ar: ['لا يمكن تعبئة قوالب PDF بصورة موثوقة. ارفع ملف Word أو PowerPoint الذي صُنع منه. وتُطبع ملفات PDF عندئذٍ بالتنسيق المعتمد في التطبيق، مع شعار مؤسستك وألوان قالبك وترويسته وتذييله.'],
+      en: ['A PDF can’t be filled in. Upload the Word or PowerPoint file it was made from.'],
+      ar: ['لا يمكن ملء حقول ملف PDF. ارفع ملف Word أو PowerPoint الذي صُنع منه.'],
     });
     const unknown = await upload('maha', '/api/organisation/templates', 'sarab-unknown.docx', fixture('sarab-unknown.docx'));
     expect(unknown.status).toBe(422);

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
-import { archivedOnLine, formatDate, interpolate, portfolioBenefitsLine, portfolioPageWords } from '@almodeer/i18n';
+import type { ProjectRole } from '@almodeer/domain';
+import { archivedOnLine, formatDate, interpolate, isolateName, portfolioBenefitsLine, portfolioPageWords } from '@almodeer/i18n';
 import { useArchiveRefresh } from '../archive/data';
 import { Brought } from '../drafts/Brought';
 import { useForm } from '../drafts/useDraft';
@@ -17,8 +18,10 @@ const MOST = 500;
 export interface ArchivedPanelProps {
   row: ArchivedRow;
   list: Pick<ArchivedList, 'canRestore' | 'canDelete' | 'today'>;
-  /** Opens the project, which stays readable; none for someone who isn't on it. */
-  onOpen: (() => void) | null;
+  /** The reader's own role on the project, which stays readable for whoever was on it; null for anybody else. */
+  own: ProjectRole | null;
+  /** Makes it the project that is open; `stay` where its own page is gone to next. */
+  onEnter: (stay: boolean) => void;
   onClose: () => void;
   /** Reads the archived projects again. */
   onAgain: () => Promise<unknown>;
@@ -34,7 +37,7 @@ export function ArchivedPanel(props: ArchivedPanelProps) {
   return step === 'delete' ? <Remove {...props} onBack={back} /> : <See {...props} onStep={setStep} />;
 }
 
-function See({ row, list: { canRestore, canDelete }, onOpen, onClose, onAgain, onStep }: ArchivedPanelProps & { onStep: (step: Step) => void }) {
+function See({ row, list: { canRestore, canDelete }, own, onEnter, onClose, onAgain, onStep }: ArchivedPanelProps & { onStep: (step: Step) => void }) {
   const { locale, m } = useLook();
   const client = useTRPCClient();
   const refresh = useArchiveRefresh();
@@ -73,13 +76,14 @@ function See({ row, list: { canRestore, canDelete }, onOpen, onClose, onAgain, o
       }
     >
       <View style={{ gap: 14 }}>
-        {deletion ? <Words weight="600">{interpolate(w.requested, { date: day(deletion.on), after: day(deletion.after) })}</Words> : null}
+        {deletion ? <Words weight="600">{interpolate(deletion.by ? w.requested : w.requestedAlone, { date: day(deletion.on), after: day(deletion.after), ...(deletion.by ? { name: isolateName(locale, deletion.by) } : {}) })}</Words> : null}
         <Words>{archivedOnLine(locale, { on: row.archivedOn, by: row.archivedBy })}</Words>
-        <Words>{row.keepUntil ? interpolate(w.keepUntil, { date: day(row.keepUntil) }) : w.keptUntilDeleted}</Words>
+        {deletion ? null : <Words>{row.keepUntil ? interpolate(row.past ? w.pastOn : w.keepUntil, { date: day(row.keepUntil) }) : w.keptUntilDeleted}</Words>}
         <Words>{portfolioBenefitsLine(locale, row.benefits)}</Words>
-        {onOpen || (canDelete && !deletion) ? (
+        {own || (canDelete && !deletion) || (row.past && canRestore) ? (
           <Acts>
-            {onOpen ? <Act onPress={onOpen}>{portfolioPageWords(locale).one.ask.open}</Act> : null}
+            {own ? <Act onPress={() => onEnter(false)}>{portfolioPageWords(locale).one.ask.open}</Act> : null}
+            {row.past && canRestore && !deletion ? <Act href="/organisation/settings">{w.longer}</Act> : null}
             {canDelete && !deletion ? <Act onPress={() => onStep('delete')}>{w.delete}</Act> : null}
           </Acts>
         ) : null}
@@ -167,7 +171,7 @@ function Restore({ row, onClose, onAgain, onBack }: StepProps) {
 }
 
 /** Asking for one to be deleted for good. An owner types its code, and any owner can cancel it for thirty days. */
-function Remove({ row, onClose, onAgain, onBack }: StepProps) {
+function Remove({ row, own, onEnter, onClose, onAgain, onBack }: StepProps) {
   const { locale, m, layout } = useLook();
   const client = useTRPCClient();
   const say = useSaid();
@@ -203,7 +207,15 @@ function Remove({ row, onClose, onAgain, onBack }: StepProps) {
       <View style={{ gap: 22 }}>
         <View style={{ gap: 10 }}>
           <Words>{w.deleteNote}</Words>
-          <Words weight="600">{w.exportFirst}</Words>
+          {own === 'manager' || own === 'co_manager' ? (
+            <Acts>
+              <Act href="/plan/documents" before={() => onEnter(true)}>
+                {w.exportFirst}
+              </Act>
+            </Acts>
+          ) : (
+            <Words weight="600">{w.exportAsk}</Words>
+          )}
         </View>
         <Field label={w.reason} kind="lines" value={why} onChange={(typed) => setTyped([typed.slice(0, MOST), code])} />
         <Field label={interpolate(w.typeCode, { code: row.code })} value={code} onChange={(typed) => setTyped([why, typed.slice(0, 10)])} />

@@ -180,7 +180,7 @@ test('C4: Maha Qasim, who holds no project role, uploads the logo and both templ
   await add('sarab-report.pdf');
   const refused = adding.getByRole('alert');
   await expect(refused).toContainText('“sarab-report.pdf” was not added');
-  await expect(refused).toContainText('PDF templates cannot be filled reliably. Upload the Word or PowerPoint file the PDF was made from.');
+  await expect(refused).toContainText('A PDF can’t be filled in. Upload the Word or PowerPoint file it was made from.');
   await expectAccessible(page);
   await add('sarab-unknown.docx');
   await expect(refused).toContainText('{{project.margin}} is not a field Almodeer fills.');

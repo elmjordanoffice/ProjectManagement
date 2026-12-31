@@ -67,7 +67,7 @@ export function Archived() {
           </Tile>
         ) : null}
       </TilePage>
-      {projects.map((row) => (row.id === open ? <ArchivedPanel key={row.id} row={row} list={data} onOpen={mine.some(({ id }) => id === row.id) ? () => setProject(row.id) : null} onClose={shut} onAgain={() => refetch()} /> : null))}
+      {projects.map((row) => (row.id === open ? <ArchivedPanel key={row.id} row={row} list={data} own={mine.find(({ id }) => id === row.id)?.myRole ?? null} onEnter={(stay) => setProject(row.id, { stay })} onClose={shut} onAgain={() => refetch()} /> : null))}
     </>
   );
 }

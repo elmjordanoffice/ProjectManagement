@@ -293,10 +293,10 @@ export const archiveAr: typeof archiveEn = {
 
   history: {
     title: 'سجل الأرشفة',
-    archived: 'أُرشف في {date}، أرشفه {name}.',
-    archivedWithGaps: 'أُرشف في {date}، أرشفه {name} مع بقاء {gaps}: {note}',
+    archived: 'أُرشف في {date}، بيد {name}.',
+    archivedWithGaps: 'أُرشف في {date}، بيد {name} مع بقاء {gaps}: {note}',
     restored: 'استُعيد في {date}، استعاده {name}: {note}',
-    deletion_requested: 'طُلب الحذف في {date}، طلبه {name}: {note}',
+    deletion_requested: 'طُلب الحذف في {date}، والطلب من {name}: {note}',
     deletion_cancelled: 'أُلغي الحذف في {date}، ألغاه {name}.',
   },
 
@@ -325,7 +325,7 @@ export const archiveAr: typeof archiveEn = {
 
   retention: {
     settingsNote: 'حين يتجاوز مشروع مؤرشف هذه المدة، يُبلَّغ المالكون وإدارة النظام. لا يُحذف شيء دون طلب من المالك.',
-    untilDeleted: 'حتى تُحذف',
+    untilDeleted: 'إلى أن يحذفها أحد المالكين',
     viewsLabel: 'أي المشاريع',
     question: 'أي المشاريع المؤرشفة يحتاج إلى قرار؟',
     sentence: plural({
@@ -355,17 +355,21 @@ export const archiveAr: typeof archiveEn = {
     keepUntil: 'محفوظ حتى {date}',
     keptUntilDeleted: 'محفوظ حتى يُحذف',
     past: 'تجاوز مدة الحفظ',
-    archivedOn: 'أُرشف في {date}، أرشفه {name}',
+    pastOn: 'كانت مدة حفظه حتى {date}. ويبقى إلى أن يطلب أحد المالكين حذفه.',
+    longer: 'تغيير مدة حفظ المشاريع',
+    archivedOn: 'أُرشف في {date}، بيد {name}',
     archivedAlone: 'أُرشف في {date}',
     today: 'اليوم',
     delete: 'حذف هذا المشروع نهائيًا',
     deleteTitle: 'حذف «{project}» نهائيًا',
-    deleteNote: 'لا يمكن التراجع عن الحذف. ينتظر الطلب 30 يومًا، ويمكن لأي مالك إلغاؤه. ثم يُحذف المشروع وكل ما فيه، ويبقى سجل باسمه ورمزه وتواريخه ومن طلب حذفه.',
-    exportFirst: 'صدّر أرشيفه أولًا من مستندات المشروع.',
+    deleteNote: 'ينتظر الطلب 30 يومًا، ويمكن لأي مالك إلغاؤه خلالها. بعدها يُحذف المشروع وكل ما فيه، ولا يمكن التراجع عن ذلك. ويبقى سجل باسمه ورمزه وتواريخه ومن طلب حذفه.',
+    exportFirst: 'تصدير أرشيفه أولًا',
+    exportAsk: 'يمكن لإدارة المشروع تصدير أرشيفه أولًا من مستنداته.',
     typeCode: 'رمز المشروع، {code}، للتأكيد',
     reason: 'لماذا يُحذف المشروع؟',
     confirmDelete: 'طلب الحذف',
-    requested: 'طُلب الحذف في {date}، ويتم في {after}.',
+    requested: 'طُلب حذفه في {date}، والطلب من {name}. ويُحذف في {after} ما لم يُلغِ أحد المالكين ذلك.',
+    requestedAlone: 'طُلب حذفه في {date}. ويُحذف في {after} ما لم يُلغِ أحد المالكين ذلك.',
     requestedToast: 'طُلب الحذف، ويتم بعد 30 يومًا ما لم يُلغِه مالك.',
     cancel: 'إلغاء الحذف',
     cancelled: 'أُلغي الحذف.',
