@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
 import { newProjectPageWords } from '@almodeer/i18n';
 import { DEMO as SEED } from '../../../packages/db/seed/demo';
-import { DEMO, projectButton, trpc } from './helpers';
+import { DEMO, projectButton, startProject, trpc } from './helpers';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -32,25 +32,20 @@ export async function makeProject(
   request: APIRequestContext,
   opts: { name: string; code: string; approach: Approach; template?: string; contract?: 'read' | 'parsed' | null },
 ): Promise<MadeProject> {
-  const created = await trpc<MadeProject>(
-    request,
-    'newProject.create',
-    {
-      name: opts.name,
-      code: opts.code,
-      client: 'Wadi Ghaim Pharmacies',
-      ourParty: null,
-      startsOn: '2027-01-03',
-      finishesOn: '2027-07-29',
-      template: opts.template ?? 'mixed',
-      approach: opts.approach,
-      managerId: null,
-      clientPart: 'our_side',
-      people: [],
-      language: 'en',
-    },
-    'mutation',
-  );
+  const created = await startProject<MadeProject>(request, {
+    name: opts.name,
+    code: opts.code,
+    client: 'Wadi Ghaim Pharmacies',
+    ourParty: null,
+    startsOn: '2027-01-03',
+    finishesOn: '2027-07-29',
+    template: opts.template ?? 'mixed',
+    approach: opts.approach,
+    managerId: null,
+    clientPart: 'our_side',
+    people: [],
+    language: 'en',
+  });
   if (opts.contract) {
     const res = await request.post(`/api/projects/${created.projectId}/documents`, {
       headers: { 'x-almodeer-org': DEMO.org },

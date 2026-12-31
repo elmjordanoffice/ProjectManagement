@@ -24,7 +24,7 @@ export const fileEn = {
   who: {
     title: 'Who can see it',
     everyone: 'and everyone at {party}',
-    roles: { team: 'Team member', sponsor: 'Sponsor', observer: 'Observer' },
+    roles: { sponsor: 'Sponsor' },
     many: { team: 'Team members', sponsor: 'Sponsors', observer: 'Observers' },
     people: plural({ one: '1 person', other: '{count} people' }),
     nobody: 'Nobody has this role yet',

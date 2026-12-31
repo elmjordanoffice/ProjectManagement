@@ -48,7 +48,7 @@ export function TileGrid({ children }: { children: ReactNode }) {
 export function GroupHeading({ children, end }: { children: string; end?: ReactNode }) {
   const { layout } = useLook();
   return (
-    <View style={{ width: '100%', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 24, paddingTop: layout === 'phone' ? 20 : 22, paddingHorizontal: layout === 'phone' ? 6 : 4, paddingBottom: 3 }}>
+    <View style={{ width: '100%', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 24, rowGap: 12, paddingTop: layout === 'phone' ? 20 : 22, paddingHorizontal: layout === 'phone' ? 6 : 4, paddingBottom: 3 }}>
       <Words as="title" heading={2} style={{ flexShrink: 1, marginEnd: 'auto' }}>
         {children}
       </Words>

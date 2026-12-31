@@ -10,7 +10,6 @@ import type { Plural } from '../format';
 const plural = (p: Plural): Plural => p;
 
 export const projectsEn = {
-  howTheWorkRuns: 'How the work runs',
   /** The New project page's choice, and the card's question. */
   howTheWorkWillRun: 'How the work will run',
   approaches: {
@@ -30,8 +29,6 @@ export const projectsEn = {
   },
   /** The definition of done's lines a template sets. */
   doneLines: { meets_criteria: 'Meets its acceptance criteria.' },
-  fromTemplate: 'From the template',
-  fromTemplateNamed: 'From the template {name}',
   suggestion: {
     title: 'Choose how the work will run.',
     suggests: 'Deputy suggests: {approach}.',
@@ -50,7 +47,6 @@ export const projectsEn = {
     nothing: 'Nothing is suggested. Choose the way that fits the contract.',
     chooseNamed: 'Choose {approach}',
     chosen: 'How the work runs: {approach}.',
-    later: 'You can choose later in Project settings.',
   },
 
   /** The way to a new project, whose page has words of its own (newProjectPageEn.ts). */
@@ -103,7 +99,6 @@ export const projectsEn = {
       saveBody: 'A template keeps the project’s outline, its durations and links, and how its work runs. Never its people, dates, deadlines, progress, notes or entries.',
       name: 'Name',
       line: 'When to use it',
-      saved: '{name} is saved as a template.',
       madeFrom: 'From {project}, saved by {name} on {date}',
       madeBy: 'Saved by {name} on {date}',
       retireTitle: 'Retire {name}?',
@@ -117,7 +112,6 @@ export const projectsEn = {
 
   /** "Add the contract's milestones" on Plan → Schedule (section 4.6). */
   milestones: {
-    add: 'Add the contract’s milestones',
     title: 'Add the contract’s milestones',
     body: 'One milestone for each confirmed milestone of the contract, with its date and clause, owed to {party}.',
     bodyNoClient: 'One milestone for each confirmed milestone of the contract, with its date and clause.',

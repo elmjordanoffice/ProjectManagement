@@ -194,6 +194,16 @@ describe('a project with no file and no Deputy', () => {
     await h.api('layla').contract.confirm.mutate({ projectId: empty, version: now.version, clientPartyId: now.clientPartyId, fee: { amount: '80000', currency: 'SAR' }, vat: { basis: 'not_stated' }, payFactId: null, payDays: 45, payUnit: 'calendar_days' });
     expect(await terms()).toEqual([45]);
     expect(await setup()).toMatchObject({ vat: { basis: 'not_stated' }, payment: { daysToPay: 45, unit: 'calendar_days', state: 'current' } });
+    // Its name is in the language of whoever typed it first. Whoever types the next days in the other one changes the same term.
+    await h.api('layla').me.updatePreferences.mutate({ locale: 'ar' });
+    try {
+      const then = await setup();
+      await h.api('layla').contract.confirm.mutate({ projectId: empty, version: then.version, clientPartyId: then.clientPartyId, fee: { amount: '80000', currency: 'SAR' }, vat: { basis: 'not_stated' }, payFactId: null, payDays: 60, payUnit: 'calendar_days' });
+    } finally {
+      await h.api('layla').me.updatePreferences.mutate({ locale: 'en' });
+    }
+    expect(await terms()).toEqual([60]);
+    expect(await setup()).toMatchObject({ payment: { daysToPay: 60, state: 'current' } });
   });
 });
 

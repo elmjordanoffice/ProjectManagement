@@ -20,7 +20,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { initialsOf } from '../ui';
 import { BookOpenTextIcon, BuildingsIcon, SquaresFourIcon } from '../ui/icons';
 import { sparing, STILL, useHeading } from './ahead';
-import { aroundOf, countedOf, goLiveOf, hereOf, spacesOf, type WentLive } from './frameFacts';
+import { aroundOf, countedOf, goLiveOf, hereOf, spacesOf } from './frameFacts';
 import { useAllProjectsShown, useInOrganisation, useNav } from './nav';
 import { useSpaces } from './usePlaces';
 
@@ -90,9 +90,9 @@ function useGoLive(): { goLive: ReturnType<typeof goLiveOf>; coming: boolean } {
   const { finish, loading } = useFinish(project?.id);
   const asks = !!project && !loading && !finish;
   const { data, isLoading } = useQuery(useTRPC().status.finishes.queryOptions(undefined, { enabled: asks }));
-  const live: WentLive = data?.find((p) => p.projectId === project?.id)?.live ?? null;
+  const { live = null, inContract = false } = data?.find((p) => p.projectId === project?.id) ?? {};
   const coming = opening || loading || (asks && isLoading);
-  return useMemo(() => ({ goLive: details && !coming ? goLiveOf(finish, live, details) : null, coming }), [details, coming, finish, live]);
+  return useMemo(() => ({ goLive: details && !coming ? goLiveOf(finish, live, details, inContract) : null, coming }), [details, coming, finish, live, inContract]);
 }
 
 /**

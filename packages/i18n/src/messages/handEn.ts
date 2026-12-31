@@ -85,14 +85,14 @@ export const handEn = {
   },
   /** The page when nothing needs the reader. */
   calm: {
-    until: plural({ one: 'day to the next date in the contract', other: 'days to the next date in the contract' }),
-    today: 'The next date in the contract is today',
-    /** The same for a date that was first agreed, and that the contract doesn't have. */
-    untilAgreed: plural({ one: 'day to the next date', other: 'days to the next date' }),
-    todayAgreed: 'The next date is today',
+    contract: { until: plural({ one: 'day to the next date in the contract', other: 'days to the next date in the contract' }), today: 'The next date in the contract is today' },
+    /** For a client or a vendor who can't read where the contract gives it: a date of their own side. */
+    yours: { until: plural({ one: 'day to your next date', other: 'days to your next date' }), today: 'Your next date is today' },
+    /** A date of ours that they can't read there either, or one that was first agreed and that the contract doesn't have. */
+    next: { until: plural({ one: 'day to the next date', other: 'days to the next date' }), today: 'The next date is today' },
     basis: 'in the contract',
     /** Under the line, where the contract's day isn't the one it goes live on. */
-    contract: '{date}, contract',
+    contractDay: '{date}, contract',
     said: 'From {first} to {last}, today on {today}: {dates}.',
     dated: '{name}, {date}',
   },

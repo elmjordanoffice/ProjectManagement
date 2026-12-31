@@ -8,12 +8,10 @@ const plural = (p: Plural): Plural => p;
  */
 export const moneyEn = {
   nav: {
-    scope: 'Scope and quality',
     budget: 'Budget',
     decisions: 'Decisions',
     lessons: 'Lessons',
     lines: {
-      scope: 'What was asked for, what became of it, and what is delivered.',
       budget: 'What each line may spend, has spent, and what the work done is worth.',
       decisions: 'Every decision with its options and reason, and how it turned out.',
       lessons: 'What the project learned, written down while it is fresh.',
@@ -41,10 +39,6 @@ export const moneyEn = {
     take_on: { label: 'The sponsor takes this on', consequence: 'The sponsor deals with it.' },
     back_to_project: { label: 'Back to the project, with the sponsor’s guidance', consequence: 'The project deals with it, guided by the reason the sponsor gives.' },
   },
-  /** The rows this step adds to "Waiting for your decision" on Today (docs/spaces-and-registers.md section 4). */
-  today: {
-  },
-  origins: { code: 'Worded by Almodeer', deputy: 'Suggested by Deputy', manager: 'Added by a manager' },
   budget: {
     title: 'Budget',
     views: { lines: 'Lines', costs: 'Costs' },
@@ -106,7 +100,6 @@ export const moneyEn = {
     amount: 'Amount',
     reference: 'Finance’s reference (optional)',
     save: 'Save',
-    saved: 'Saved.',
     removeCost: 'Remove the cost',
     noCosts: 'No cost recorded on this line yet.',
     importBy: 'Imported by {name} on {date}',
@@ -145,7 +138,6 @@ export const moneyEn = {
   },
   decisions: {
     logTitle: 'Decision log',
-    runTitle: 'Decisions',
     /** Whose each open decision is, one sentence each: the reader's own when they decide, the project manager's for anyone else, and those a sponsor was asked. */
     yours: { none: 'No decision is yours to make', some: plural({ one: '1 decision is yours to make', other: '{count} decisions are yours to make' }) },
     managers: { none: 'No decision waits for the project manager', some: plural({ one: '1 decision waits for the project manager', other: '{count} decisions wait for the project manager' }) },
@@ -180,14 +172,7 @@ export const moneyEn = {
     },
     deputyNever: 'Deputy never recommends an option.',
     cites: 'Cites: {list}',
-    decide: 'Decide',
-    choose: 'The option chosen',
-    reason: 'Reason',
-    reasonHelp: 'Required. It stays with the decision.',
-    decided: 'Decided.',
     onlyPm: 'Only the project manager decides. You can prepare the options.',
-    chosen: 'Chosen',
-    decidedBy: 'Decided by {name} on {date}',
     noChange: 'Nothing it rests on has changed since.',
     changes: {
       factChanged: '“{name}” was corrected after it was decided.',
@@ -220,7 +205,6 @@ export const moneyEn = {
   },
   changes: {
     logTitle: 'Change log',
-    view: 'Changes',
     sentence: plural({ one: '1 client request: {parts}.', other: '{count} client requests: {parts}.' }),
     parts: {
       assessing: plural({ one: '1 being assessed', other: '{count} being assessed' }),
@@ -275,20 +259,12 @@ export const moneyEn = {
     clause: 'clause {clause}',
     enteredByManager: 'entered by a manager',
     noRule: 'No response time in the contract',
-    received: 'Received {date}',
-    record: 'Record a client request',
-    recorded: 'Recorded as {label}.',
     exportTitle: 'Export the change log',
-    back: 'Changes',
-    assessBy: 'Assess by',
-    assessRule: 'Set by {rule}',
-    setAssessBy: 'Set the date',
     deputyReading: { change: 'Deputy reads this as a change', in_scope: 'Deputy reads this as in scope', unclear: 'Deputy reads this as unclear' },
     askDeputy: 'Ask Deputy to check',
     deputyChecking: 'Deputy is checking the request…',
     deputyFailed: 'Deputy’s reading didn’t pass the checks, so it isn’t shown.',
     deputyOff: 'Deputy isn’t set up, so the request is checked against the scope facts by you.',
-    gaps: 'Before approval, write: {list}.',
     gapWords: { change: 'the change', scope: 'its effect on scope', dates: 'its effect on dates', fee: 'its effect on the fee' },
     changeField: 'The change',
     changeHelp: 'Deputy’s checked summary, or the request. Edit it to say exactly what changes.',
@@ -298,8 +274,6 @@ export const moneyEn = {
     feeHelp: 'Typed as you want it to read. A fee figure is never computed.',
     recordOutcome: 'Record the client’s answer',
     outcomes: { signed: 'Signed', declined: 'Declined', withdrawn: 'Withdrawn' },
-    outcomeOn: 'On',
-    outcomeSaved: 'Recorded.',
     notFound: 'This request isn’t here, or it isn’t one you may read.',
   },
   changeDoc: {

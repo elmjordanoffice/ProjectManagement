@@ -10,7 +10,7 @@
  *
  * The evidence stays on the server: nothing here is returned by a route.
  */
-import { ALL_DATES, isAccepted, isMet, occurrences, projectDayOf, type AcceptanceStatus, type AgileEvidence, type DueRule, type ItemKind, type ScheduleEvidence, type StatusEvidence } from '@almodeer/domain';
+import { ALL_DATES, isAccepted, isMet, occurrences, projectDayOf, withOff, type AcceptanceStatus, type AgileEvidence, type DueRule, type ItemKind, type ScheduleEvidence, type StatusEvidence } from '@almodeer/domain';
 import type { ConstraintType, LinkType, SprintState } from '@almodeer/schedule';
 import { sql, type Tx } from '@almodeer/db';
 import { sprintTotals, tenthsOf } from '../agile/totals';
@@ -245,7 +245,7 @@ export async function readStatusEvidence(tx: Tx, projectId: string, day: string,
       if (!wanted.has(rule.id)) continue;
       for (const o of occurrences(rule, { ...due.ctx, today: day }, ALL_DATES)) {
         if (o.on === null || o.state === 'earlier' || o.state === 'marked') continue;
-        duties.push({ id: rule.id, on: o.on, label: o.subject?.label ?? rule.label, clause: rule.clause });
+        duties.push({ id: rule.id, on: o.on, label: o.subject?.label ?? rule.label, clause: rule.clause, ...withOff(o) });
       }
     }
     duties.sort((a, b) => a.on.localeCompare(b.on) || a.label.localeCompare(b.label));

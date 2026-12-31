@@ -154,6 +154,18 @@ describe('taking it back', () => {
   });
 });
 
+describe('a contract that waits', () => {
+  it('is said to, for as long as opening it would show it', async () => {
+    const waits = async () => (await h.api('layla').newProject.access.query()).contractWaits;
+    expect(await waits()).toBe(false);
+    await kept('layla');
+    expect(await waits()).toBe(true);
+    await h.owner.query("update new_project_file set opened_at = now() - interval '14 days' where org_id = $1", [DEMO.org]);
+    expect(await waits()).toBe(false);
+    expect(await h.api('layla').newProject.kept.query()).toBeNull();
+  });
+});
+
 describe('starting the project with it', () => {
   it('moves it in as it was read, once, and invites the people with it', async () => {
     const says = await kept('layla');

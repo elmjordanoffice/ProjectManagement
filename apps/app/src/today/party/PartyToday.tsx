@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { headlines } from '@almodeer/i18n';
+import { headlines, ownDay } from '@almodeer/i18n';
 import { useLook, useTilesInFrame } from '../../kit';
 import { useTRPC } from '../../lib/trpc';
 import { useSession } from '../../state/session';
@@ -26,7 +26,7 @@ import { Around, PapersTile, PeopleTile, useAround } from './Around';
 import { DeliveryNext, DeliveryTile } from './Deliveries';
 import { FirstTile, OursTile, PieceNext, PieceTile, SaidTile } from './Lead';
 import { OwedTile } from './Owed';
-import { dayOf, managerOf, marksOf, nextDay, onlyOwes, partyLead, sidesOf, type Owe, type PartyLead } from './party';
+import { dueFrom, hasContract, managerOf, marksOf, namedIn, nextDay, onlyOwes, partyLead, sidesOf, type Owe, type PartyLead } from './party';
 import { ClauseCards, RightsTile } from './Rights';
 import { ANY_DAY, PartyContext, useParty, usePartySides, usePartyWords, type PartySides } from './usePartyDay';
 
@@ -43,7 +43,7 @@ export function PartyToday({ projectId }: { projectId: string }) {
   const between = reads.between.data;
   const { org } = useSession();
   if (!day.list || !between) return <NoDay name={m.nav.spaces.today} read={!day.list ? day.read : reads.between} />;
-  const sides: PartySides = { between, sides: sidesOf(between), reads, manager: managerOf(reads.people.data?.parties ?? []), us: org.name };
+  const sides: PartySides = { between, sides: sidesOf(between), reads, manager: managerOf(reads.people.data?.parties ?? []), us: org.name, readsContract: hasContract(reads.papers.data ?? []) };
   return (
     <DayProvider key={projectId} day={day} asked={null} leaves>
       <Morning />
@@ -57,8 +57,8 @@ export function PartyToday({ projectId }: { projectId: string }) {
   );
 }
 
-/** How high the thing in hand is, whatever they are asked. */
-const HIGH = { phone: 412, wide: 449 } as const;
+/** How high the thing in hand is on a phone, whatever they are asked. */
+const HIGH = 412;
 
 /** What waits for them, in turn (`hand/order.ts`): the deliveries to answer, then their own side's work, then the moments of the sprint and the values they own. */
 function useWaits(): { waits: Waiting[]; /** The one piece of theirs that is all there is. */ only: Owe | null } {
@@ -86,11 +86,12 @@ function useWaits(): { waits: Waiting[]; /** The one piece of theirs that is all
 /** The project's own line for them, with the days of both sides on it up to go-live: nothing where there is none to draw, or it has gone live. */
 function useCalm(own: Owe | null): { calm: CalmOf | null; comes: boolean } {
   const { projectId, say, today } = useDayPage();
-  const { reads, sides, us } = usePartySides();
+  const { reads, readsContract, sides, us } = usePartySides();
   const party = usePartyWords();
   const read = useQuery(useTRPC().status.finishes.queryOptions());
   const project = read.data?.find((p) => p.projectId === projectId);
-  const comes = read.isPending || reads.project.isPending;
+  // The papers say whether they can read the contract, and so whether a day may be said to be the contract's.
+  const comes = read.isPending || reads.project.isPending || reads.papers.isPending;
   if (comes || project?.live?.done) return { calm: null, comes };
   const goLive: GoLive | null = project?.contract ? { is: 'asked', contract: project.contract } : null;
   const dates = marksOf(sides, project?.contract ?? null);
@@ -98,10 +99,12 @@ function useCalm(own: Owe | null): { calm: CalmOf | null; comes: boolean } {
   if (!line) return { calm: null, comes: false };
   const next = nextDay(sides, own, today);
   // Neither side owes the other a day that is still to come: what the line goes to is go-live itself.
-  if (!next) return { calm: { line, dates, goLive: null, next: goLive && { on: goLive.contract, or: null, name: say.tiles.goLive }, ours: false }, comes: false };
-  const on = dayOf(next.piece, today);
+  if (!next) return { calm: { line, dates, goLive: null, next: goLive && { due: { on: goLive.contract }, name: say.tiles.goLive, ...(readsContract ? {} : { whose: 'next' as const }) }, ours: false }, comes: false };
+  const { piece, mine } = next;
+  const due = dueFrom(piece, today);
+  const whose = namedIn(piece, readsContract) ? {} : { whose: mine && !piece.agreed ? ('yours' as const) : ('next' as const) };
   return {
-    calm: { line, dates, goLive, next: { on, or: on === next.piece.due ? next.piece.otherDue : null, name: next.piece.name, note: next.mine ? party.owed.you : party.them(us), ...(next.piece.agreed ? { agreed: party.mine(on, true) } : {}) }, ours: false },
+    calm: { line, dates, goLive, named: readsContract, next: { due, name: piece.name, note: mine ? party.owed.you : party.them(us), ...(piece.agreed ? { agreed: party.mine(due, true) } : {}), ...whose }, ours: false },
     comes: false,
   };
 }
@@ -129,7 +132,7 @@ function useQuietTitle(lead: PartyLead | null, calm: boolean): string | undefine
   switch (lead?.kind) {
     case 'first':
     case 'next':
-      return calm ? undefined : spoken(headlines.client[lead.kind](at, { on: dayOf(lead.next, today) }));
+      return calm ? undefined : spoken(headlines.client[lead.kind](at, { on: ownDay(dueFrom(lead.next, today)) }));
     case 'clear':
       return calm ? undefined : spoken(headlines.client.clear(at));
     case 'done':

@@ -7,6 +7,7 @@ import { PAGE_HREF } from '../../shell/navOrder';
 import { faceOf } from '../faces';
 import type { PathOfWork } from '../chain';
 import { useDayPage } from '../day';
+import { dueDay } from '../due';
 import { behindOf } from '../manager/Late';
 import { AskAct, askerOf, useMineWords } from './Ask';
 import { dateOf, heldBy, lastWord, ownMatter, ownOpen, pathOfMine, startsAfter } from './mine';
@@ -115,7 +116,7 @@ export function WordTile({ about, asked, asks }: { about: Commitment; asked: boo
       {matter?.askedBy && matter.askedOn ? <AskedBy name={matter.askedBy} on={matter.askedOn} /> : null}
       {day.calendar && on > today && layout !== 'phone' ? (
         <View style={{ marginTop: 28 }}>
-          <Countdown today={today} until={on} calendar={day.calendar} notes={[{ on, words: say.dueOn(about.due, about.otherDue) }]} />
+          <Countdown today={today} until={on} calendar={day.calendar} notes={[{ on, words: say.dueOn(dueDay(about)) }]} />
         </View>
       ) : null}
       <LeadFoot>

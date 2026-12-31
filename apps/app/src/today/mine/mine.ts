@@ -27,7 +27,7 @@ export const isBegun = (it: Begun): boolean => !!(it.on ?? it.level ?? it.share 
 export const begunStill = (was: Begun, today: string): Begun => (was.on !== null && was.on < today ? { ...was, on: null } : was);
 
 /** A piece of the reader's own, as far as a question about it goes: the plan's, or one a client or vendor owes. */
-export type OwnPiece = Pick<Commitment, 'taskId' | 'name' | 'due' | 'otherDue' | 'overdue' | 'milestone' | 'kept' | 'doneOn' | 'percentComplete'> & { owners: readonly Pick<Commitment['owners'][number], 'personId' | 'confidence' | 'checkedOn' | 'expectedOn'>[] };
+export type OwnPiece = Pick<Commitment, 'taskId' | 'name' | 'due' | 'otherDue' | 'off' | 'overdue' | 'milestone' | 'kept' | 'doneOn' | 'percentComplete'> & { owners: readonly Pick<Commitment['owners'][number], 'personId' | 'confidence' | 'checkedOn' | 'expectedOn'>[] };
 /** What the reader last said about a piece of theirs. */
 export const lastWord = <O extends { personId: string | null }>({ myPersonId }: { myPersonId: string | null }, c: { owners: readonly O[] }): O | null => c.owners.find((o) => o.personId === myPersonId) ?? null;
 

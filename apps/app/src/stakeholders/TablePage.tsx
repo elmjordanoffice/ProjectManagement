@@ -7,6 +7,7 @@ import type { Column } from '../kit/parts/contract';
 import { own } from '../knowledge/words';
 import type { Item, StakeholderRow } from '../registers/data';
 import { ExportOf } from '../registers/log/ExportOf';
+import { useSession } from '../state/session';
 import { DotsThreeIcon } from '../ui/icons';
 import { partOf } from './People';
 import { useStakeholderWords, useStakes, type StakesRead } from './useStakes';
@@ -62,6 +63,7 @@ const typed = (said: string | null | undefined) => (said ? <Cell record>{said}</
 
 function Shown({ read, at, offered }: { read: StakesRead; at: Table; offered: readonly Table[] }) {
   const { locale, m } = useLook();
+  const { project } = useSession();
   const router = useRouter();
   const w = useStakeholderWords(read.today);
   const [exporting, setExporting] = useState(false);
@@ -86,7 +88,7 @@ function Shown({ read, at, offered }: { read: StakesRead; at: Table; offered: re
     <>
       <Framed at={at} offered={offered} {...(n ? { count: formatNumber(locale, n), onExport: () => setExporting(true) } : null)}>
         {!n ? (
-          <Nothing words={at === 'people' ? w.empty : w.noMessages} />
+          <Nothing words={project?.archivedOn ? w.noneEver[at] : at === 'people' ? w.empty : w.noMessages} />
         ) : at === 'people' ? (
           <FullTable label={w.views.people} columns={people} rows={read.people} idOf={(r) => r.id} onOpen={open} beyond={w.beyondOf} entry={(r) => ({ note: note([own(locale, r.partyName), r.quarter ? w.ways[r.quarter] : null]) })} />
         ) : (

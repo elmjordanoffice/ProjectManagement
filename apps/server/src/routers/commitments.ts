@@ -13,7 +13,7 @@ import { expectUpdated } from '../access';
 import { orgProcedure, router } from '../trpc';
 import { recordEvent } from '../living/actions';
 import { loadCommitments, myEvidence, projectToday } from '../commitments/load';
-import { partyCommitments, partyHead, partyTerms, saidBy } from '../commitments/party';
+import { partyCommitments, partyHead, partyTerms, saidBy, withDaysOff } from '../commitments/party';
 import { keepsItsDate, mayBeTold, tellLanding, toldDays, whoRuns } from '../commitments/told';
 import { given, keepGiven, waitedInput } from '../commitments/waited';
 import { contractLanguage } from '../reading/language';
@@ -239,24 +239,23 @@ export const commitmentsRouter = router({
    * team waits (`teamWaits`; E165). A milestone delivered and waiting for their answer says so (`delivered`; E168). The
    * two parties' names let the page say plainly when one of the groups is empty, and between whom the promises are.
    */
-  party: orgProcedure.input(projectInput).query(({ ctx, input }) =>
-    ctx.run(async (tx) => {
+  party: orgProcedure.input(projectInput).query(async ({ ctx, input }) => {
+    const { rows, links, said, ...head } = await ctx.run(async (tx) => {
       const today = await projectToday(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       if (!today) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
-      const { rows, links } = await partyCommitments(tx, input.projectId, today);
-      const said = await saidBy(tx, input.projectId, rows);
-      return {
-        today,
-        ...(await partyHead(tx, input.projectId)),
-        links,
-        commitments: rows.map((r) => {
-          if (r.relation === 'owed') return r;
-          const { percent, version: _version, ...theirs } = r;
-          return { ...theirs, percentComplete: percent, owners: said(r) };
-        }),
-      };
-    }),
-  ),
+      const read = await partyCommitments(tx, input.projectId, today);
+      return { ...read, today, ...(await partyHead(tx, input.projectId)), said: await saidBy(tx, input.projectId, read.rows) };
+    });
+    return {
+      ...head,
+      links,
+      commitments: (await withDaysOff(ctx, input.projectId, { rows, calendar: head.calendar })).map((r) => {
+        if (r.relation === 'owed') return r;
+        const { percent, version: _version, ...theirs } = r;
+        return { ...theirs, percentComplete: percent, owners: said(r) };
+      }),
+    };
+  }),
 
   /**
    * What a client's or vendor's side and ours owe each other, for their own Today
@@ -265,27 +264,27 @@ export const commitmentsRouter = router({
    * names nothing of our side's work, whose it is or how late: `partyCommitments` leaves it out here, on the
    * server, and not on the page.
    */
-  between: orgProcedure.input(projectInput).query(({ ctx, input }) =>
-    ctx.run(async (tx) => {
+  between: orgProcedure.input(projectInput).query(async ({ ctx, input }) => {
+    const { rows: read, said, terms, ...head } = await ctx.run(async (tx) => {
       const today = await projectToday(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       if (!today) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
       const { rows } = await partyCommitments(tx, input.projectId, today);
-      const said = await saidBy(tx, input.projectId, rows);
-      return {
-        today,
-        ...(await partyHead(tx, input.projectId)),
-        youOwe: rows.flatMap((r) => {
-          if (r.relation !== 'owes') return [];
-          const { relation: _relation, percent, waiting: _waiting, teamWaits: _teamWaits, ...piece } = r;
-          return [{ ...piece, percentComplete: percent, owners: said(r) }];
-        }),
-        youAreOwed: rows.flatMap((r) => {
-          if (r.relation !== 'owed') return [];
-          const { relation: _relation, waiting: _waiting, ...piece } = r;
-          return [piece];
-        }),
-        terms: await partyTerms(tx, input.projectId),
-      };
-    }),
-  ),
+      return { rows, today, ...(await partyHead(tx, input.projectId)), said: await saidBy(tx, input.projectId, rows), terms: await partyTerms(tx, input.projectId) };
+    });
+    const rows = await withDaysOff(ctx, input.projectId, { rows: read, calendar: head.calendar });
+    return {
+      ...head,
+      youOwe: rows.flatMap((r) => {
+        if (r.relation !== 'owes') return [];
+        const { relation: _relation, percent, waiting: _waiting, teamWaits: _teamWaits, ...piece } = r;
+        return [{ ...piece, percentComplete: percent, owners: said(r) }];
+      }),
+      youAreOwed: rows.flatMap((r) => {
+        if (r.relation !== 'owed') return [];
+        const { relation: _relation, waiting: _waiting, ...piece } = r;
+        return [piece];
+      }),
+      terms,
+    };
+  }),
 });

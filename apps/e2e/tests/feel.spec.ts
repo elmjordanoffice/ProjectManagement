@@ -848,6 +848,23 @@ test.describe('the way back on a phone', () => {
     await expect.poll(() => placeOf(page)).toBe(0);
   });
 
+  test('Knowledge is in no tab, so a phone’s bar keeps its tabs there while the page is read', async ({ page }) => {
+    // Short enough for this short page to be read down.
+    await page.setViewportSize({ width: 390, height: 480 });
+    await signInAs(page, USERS.layla.email, '/knowledge');
+    const bar = page.getByRole('navigation');
+    await expect(page.getByRole('main').getByRole('heading').first()).toBeVisible();
+    await expect.poll(async () => {
+      await page.mouse.move(195, 300);
+      await page.mouse.wheel(0, 300);
+      return placeOf(page);
+    }).toBeGreaterThan(200);
+    await page.waitForTimeout(600);
+    for (const name of ['Today', 'Plan', 'Run', 'Report']) await expect(bar.getByRole('link', { name: new RegExp(`^${name}`) })).toHaveCSS('opacity', '1');
+    await bar.getByRole('link', { name: 'Run', exact: true }).click();
+    await expect(page).toHaveURL(/\/run$/);
+  });
+
   test('a tab pressed again while a page of its space is still coming leads to the tab’s own page, and what was coming doesn’t open over it', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 664 });
     let come = () => {};
@@ -861,11 +878,21 @@ test.describe('the way back on a phone', () => {
     const row = main.getByRole('link', { name: 'Open Commitments', exact: true });
     const tab = page.getByRole('navigation').getByRole('link', { name: 'Run', exact: true });
     const shape = main.getByLabel('Loading');
+    // Read on down the page, where the bar is small.
+    const small = page.getByRole('navigation').locator('button[aria-hidden="true"]');
+    await expect(row).toBeVisible();
+    await expect(async () => {
+      await page.mouse.move(195, 300);
+      await page.mouse.wheel(0, 200);
+      await expect(small).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 15_000 });
     await row.click();
     await expect(shape).toBeVisible();
-    // The tile stands further down the page, so the bar is small by then: a press on it brings its tabs back first.
-    await page.getByRole('navigation').locator('button[aria-hidden="true"]').click();
-    await tab.click();
+    // The bar opens again at the top of the page that is coming; until then a press on it brings its tabs back.
+    await expect(async () => {
+      if (await small.count()) await small.click({ timeout: 1000 });
+      await tab.click({ timeout: 1000 });
+    }).toPass({ timeout: 15_000 });
     await expect(shape).toHaveCount(0);
     come();
     await page.waitForTimeout(1500);

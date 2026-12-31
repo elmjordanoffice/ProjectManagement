@@ -31,7 +31,6 @@ export const portfolioEn = {
       summary: '{done} done, {onTime} on time, {atRisk} at risk and {late} late, counted by their dates only.',
     },
     registers: {
-      none: 'No register entry confirmed yet.',
       risks: 'Risks',
       issues: 'Issues',
       assumptions: 'Assumptions',
@@ -67,9 +66,6 @@ export const portfolioEn = {
       title: 'Benefits',
       none: 'No benefit confirmed yet.',
       notStarted: plural({ one: '1 benefit; measuring has not started yet.', other: '{count} benefits; measuring has not started yet.' }),
-    },
-    ask: {
-      manager: 'Project manager: {name}',
     },
   },
   export: {

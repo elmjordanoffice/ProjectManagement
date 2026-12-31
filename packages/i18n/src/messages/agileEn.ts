@@ -34,75 +34,33 @@ export const agileEn = {
   kinds: { epic: 'Epic', story: 'Story', bug: 'Bug', task: 'Task' },
   /** The sub-pages and views work in sprints adds (section 3.1). */
   pages: { backlog: 'Backlog', sprint: 'Sprint', flow: 'Flow' },
-  backlogViews: { backlog: 'Backlog', epics: 'Epics', releases: 'Releases' },
-  sprintViews: { sprint: 'Sprint', board: 'Board', standup: 'Stand-up' },
+  backlogViews: { epics: 'Epics', releases: 'Releases' },
 
   backlog: {
     question: 'What is next, and how much is left?',
-    shared: 'Shared with {party}',
-    addStory: 'Add a story',
-    addEpic: 'Add an epic',
-    addRelease: 'Add a release',
-    tieToMilestone: 'Tie to a milestone',
-    noRelease: 'No release yet. A release groups items for a contract milestone.',
     /** Beside a release bar: "60 of 96 points", `scope` a counted phrase. */
     doneOf: '{done} of {scope}',
     afterDue: 'Likely after its due date',
     countedInItems: plural({ one: 'Counted in items: 1 item has no estimate.', other: 'Counted in items: {count} items have no estimate.' }),
-    /** "Estimated 5 points by the team": an estimate is the team's, never a person's. */
-    estimatedPoints: 'Estimated {points} by the team',
   },
 
   settings: {
-    title: 'How the work runs',
-    sprintLength: 'Sprint length',
-    estimates: 'Estimates',
     estimatesPoints: 'Points',
     estimatesItems: 'Count items',
-    productOwner: 'Product owner',
     productOwnerLine: 'Orders the backlog and accepts finished work.',
-    teamLead: 'Team lead',
     teamLeadLine: 'Keeps the sprints, the board and the team’s meetings going.',
     /** In continuous flow, which has no sprints. */
     teamLeadLineFlow: 'Keeps the board and the team’s meetings going.',
-    client: 'The client’s part',
     clientTakesPart: 'The client takes part',
     ourSideOnly: 'Our side only',
-    definitionOfDone: 'Definition of done',
-    fromTemplate: 'From the template',
   },
 
   sprint: {
     name: 'Sprint {number}',
     question: 'Will the sprint land?',
-    goal: 'Goal: {goal}',
-    goalPrompt: 'What this sprint is for.',
-    none: 'No sprint yet. Plan the first sprint from the backlog.',
-    plan: 'Plan Sprint {number}',
-    start: 'Start the sprint',
-    cancel: 'Cancel the sprint',
-    close: 'Close Sprint {number}',
-    closeNext: 'Next sprint',
-    closeBacklog: 'Back to the backlog',
-    carriedOver: 'Carried over from Sprint {number}',
-    addedAfterStart: 'Added after the start',
-    /** "21 points chosen". */
-    chosen: '{points} chosen',
-    moreThanBest: 'More than any of the last three sprints finished.',
-    runsInSprints: 'Runs in sprints',
-    addPhaseInSprints: 'Add a phase that runs in sprints',
-    plannedSprints: 'Planned sprints: {count}',
-    /** In planning, while the sprint before still runs. */
-    comingOver: plural({ one: '1 unfinished item from Sprint {number} may come over when it closes.', other: '{count} unfinished items from Sprint {number} may come over when it closes.' }),
-    comingOverPoints: plural({
-      one: '1 unfinished item from Sprint {number}, {points}, may come over when it closes.',
-      other: '{count} unfinished items from Sprint {number}, {points}, may come over when it closes.',
-    }),
-    closeFirst: 'Close Sprint {number} first, so its unfinished items move with it.',
   },
 
   burndown: {
-    name: 'Work left in the sprint',
     title: {
       running: '{left} left with {days} to go.',
       lastDay: '{left} left on the sprint’s last day.',
@@ -110,7 +68,6 @@ export const agileEn = {
       pastEnd: 'Sprint {number} ended on {date} with {left} left.',
       closed: 'Sprint {number} closed with {done} of {scope} done.',
     },
-    straightLine: 'A straight line from the start would leave {ideal} by now.',
     /** Beside the count of a sprint that came to more than was planned: "2 points were added on the way". */
     onTheWay: {
       points: plural({ one: '{added} was added on the way', other: '{added} were added on the way' }),
@@ -136,7 +93,6 @@ export const agileEn = {
 
   release: {
     name: 'Release {number}',
-    question: 'Will the release land, and when?',
     title: {
       before: '{release} is likely done by {likely} at the pace so far, before its due date, {due}.',
       on: '{release} is likely done by {likely} at the pace so far, its due date.',
@@ -159,8 +115,6 @@ export const agileEn = {
       allDelivered: 'Every release is delivered.',
     },
     under: '{done} of {scope} are done. It was planned for {planned}.',
-    likelyOn: 'Likely {date}',
-    plannedOn: 'Planned {date}',
     markDelivered: 'Mark Release {number} delivered',
     /** What the release still waits for, in two counts that are never added: "9 items are not finished and 4 wait for the product owner." */
     left: {
@@ -198,23 +152,11 @@ export const agileEn = {
 
   board: {
     columns: { to_do: 'To do', in_progress: 'In progress', in_review: 'In review', done: 'Done' },
-    limit: { over: 'Over its limit: {count} of {limit}', at: 'At its limit: {count} of {limit}', under: '{count} of {limit}' },
-    ask: '{column} already holds {limit}, its limit. Move it anyway?',
-    moveIt: 'Move it',
-    notNow: 'Not now',
-    moveTo: 'Move to {column}',
-    settings: 'Board settings',
-    stuck: 'Stuck',
-    returned: 'Returned',
-    accepted: 'Accepted',
     returnedBy: 'Returned by {name}: {reason}',
-    doneAccepted: 'Done · Accepted by {name}',
     recordedAcceptance: 'Accepted by {name}, as recorded by {recorder}',
-    waitsFor: 'Waits for {item}',
   },
 
   standup: {
-    name: 'Stand-up',
     card: 'Your stand-up for today',
     itemsDone: 'Your items in this sprint are done.',
     summary: {
@@ -230,7 +172,6 @@ export const agileEn = {
   },
 
   review: {
-    name: 'Sprint review',
     heldOn: 'Held on',
     tookPart: 'Who took part',
     whatWasDone: 'What was done',
@@ -242,21 +183,17 @@ export const agileEn = {
     toBacklog: 'Add to the backlog',
     requestFrom: 'A request from {party}',
     evidence: { said_in_review: 'Said in the review', email: 'By email', letter: 'By letter' },
-    recordAcceptance: 'Record acceptance by {name}',
     answered: 'Sprint {number}: {done} of {scope} done; {accepted} accepted, {returned} returned.',
     noneReturned: 'Sprint {number}: {done} of {scope} done; {accepted} accepted.',
     noneAnswered: 'Sprint {number}: {done} of {scope} done; the product owner has not answered yet.',
   },
 
   retro: {
-    name: 'Retrospective',
     lists: { helped: 'What helped', held_back: 'What held us back', try: 'What we will try' },
     yours: 'Yours',
-    makeTask: 'Make it a task in Sprint {number}',
     makeLesson: 'Make it a lesson',
     lastTries: 'To try, from last time',
     tryStates: { done: 'Done', not_done: 'Not done yet', not_made: 'Not made a task' },
-    sentence: '{helped} helped, {heldBack} held us back, {try} to try.',
   },
 
   acceptance: {
@@ -264,7 +201,6 @@ export const agileEn = {
   },
 
   moments: {
-    names: { planning: 'Sprint planning', standup: 'Stand-up', review: 'Sprint review', retrospective: 'Retrospective', close: 'Closing the sprint', release: 'Release' },
     cards: {
       chooseApproach: 'Choose how the work will run.',
       standup: 'Your stand-up for today.',
@@ -295,18 +231,10 @@ export const agileEn = {
       releasesFlow: 'What is finished per week is measured once four weeks have finished items.',
       pace: 'The pace of the step-by-step work is measured once enough of it was due by today.',
     },
-    /** Block 2 of the sponsor's home, for a milestone a release delivers. */
-    releaseMilestone: '{milestone} · {release}, {done} of {scope} · likely {likely} at the pace so far · due {due}',
   },
 
   reports: {
     blocks: { sprints: 'Sprints', releases: 'Releases', velocity: 'Done per sprint' },
-    flagged: {
-      burndown: 'The burndown is the team’s own, and goes in only when included on purpose.',
-      likely_date: 'A likely date beside a contract date reads as a promise, and goes in only when included on purpose.',
-      forecast: 'The chart’s forecast reads as a promise, and goes in only when included on purpose.',
-      velocity: 'Done per sprint is the team’s own, and goes in only when included on purpose.',
-    },
   },
 
   since: {

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { reportPaperWords, scheduleWords, sprintPageWords, taskPanelWords } from '@almodeer/i18n';
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
-import { DEMO, trpc, USERS, whole } from './helpers';
+import { DEMO, startProject, trpc, USERS, whole } from './helpers';
 import { confirmMilestones, toNewDetails, WADI_CONTRACT_PATH } from './new-projects';
 import { exactly, show } from './plan-pages';
 import { DAY, localeOf, wordsOf } from './shot-page';
@@ -20,25 +20,20 @@ import { ensureWadiGhaim } from './wadi-ghaim';
 export async function makeSprintsProject(request: APIRequestContext): Promise<string> {
   const known = (await trpc<{ id: string; code: string }[]>(request, 'projects.list', undefined, 'query')).find((p) => p.code === 'PKA');
   if (known) return known.id;
-  const made = await trpc<{ projectId: string }>(
-    request,
-    'newProject.create',
-    {
-      name: 'Pharmacy kiosk app',
-      code: 'PKA',
-      client: 'Wadi Ghaim Pharmacies',
-      ourParty: null,
-      startsOn: '2027-03-14',
-      finishesOn: '2027-06-30',
-      template: 'sprints',
-      approach: 'sprints',
-      managerId: null,
-      clientPart: 'our_side',
-      people: [],
-      language: 'en',
-    },
-    'mutation',
-  );
+  const made = await startProject(request, {
+    name: 'Pharmacy kiosk app',
+    code: 'PKA',
+    client: 'Wadi Ghaim Pharmacies',
+    ourParty: null,
+    startsOn: '2027-03-14',
+    finishesOn: '2027-06-30',
+    template: 'sprints',
+    approach: 'sprints',
+    managerId: null,
+    clientPart: 'our_side',
+    people: [],
+    language: 'en',
+  });
   return made.projectId;
 }
 

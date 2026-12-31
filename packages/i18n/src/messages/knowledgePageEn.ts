@@ -30,7 +30,6 @@ export const knowledgePageEn = {
   did: { risk: '{name} owns the risk', dependency: '{name} owns the dependency', made: 'A draft of the risk waits in Risks', useful: 'Kept for this project', notHere: 'Not for this project' },
   told: { useful: 'Kept for this project', notHere: 'It won’t be offered to this project again' },
   openRisk: 'Open the risk',
-  read: 'Read the lesson',
   owner: {
     who: { risk: 'Who follows it until it is settled?', dependency: 'Who follows it until it is settled?' },
     needed: 'Needed by {date}',
@@ -39,7 +38,6 @@ export const knowledgePageEn = {
     needs: 'Choose who follows it',
     you: 'You',
     youAs: 'You, {role}',
-    undone: { risk: 'It has no owner again', dependency: 'It has no owner again' },
     none: 'The project has nobody on our side yet.',
   },
 

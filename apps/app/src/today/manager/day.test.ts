@@ -150,6 +150,13 @@ describe('how the project stands', () => {
     expect(goLiveOf(null)).toBeNull();
   });
 
+  it('keeps the contract’s own day beside the working day where go-live falls on a day off', () => {
+    const off = { on: '2027-05-15', by: '2027-05-13', holiday: false };
+    const contract = { date: '2027-05-13', source: 'Annex B, B.5', off };
+    expect(goLiveOf(finish({ contract, atPace: { on: '2027-06-01', days: 19 } } as Partial<Finish>))).toMatchObject({ is: 'lands', days: 19, contract: '2027-05-13', off });
+    expect(goLiveOf(finish({ contract } as Partial<Finish>))).toEqual({ is: 'asked', contract: '2027-05-13', off });
+  });
+
   it('says that it is live, or with the client, before any forecast', () => {
     const lands = { atPace: { on: '2027-12-08', days: 99 } } as Partial<Finish>;
     expect(goLiveOf(finish({ ...lands, finished: { on: '2027-08-30', days: -1 } } as Partial<Finish>))).toEqual({ is: 'live', on: '2027-08-30', days: -1 });
@@ -276,6 +283,17 @@ describe('dated and undated rows', () => {
     expect(comingRow({ ...task, other: '2027-05-07' } as ComingUp, { ...at('en'), planned: { dueSource: 'deadline', due: '2027-04-30', finish: '2027-04-25' } })).toMatchObject({ note: 'The contract holds both dates.', when: { on: '2027-04-30', or: '2027-05-07' } });
     expect(plain(comingRow(task, { ...at('en'), planned: { dueSource: 'deadline', due: '2027-04-30', finish: '2027-04-25', delivered: { on: '2027-03-09', daysAfter: 0, to: 'client' } } }).note)).toBe('Delivered 9 Mar, waiting for the client');
     expect(comingRow({ ...task, milestone: false } as ComingUp, at('en'))).toMatchObject({ note: 'no check-in yet', who: [{ initials: 'YK' }] });
+  });
+
+  it('have the contract’s own day where that is a day off, with the working day before it to be done by', () => {
+    const plain = (text: string) => text.replaceAll('\u00a0', ' ');
+    const off = { on: '2027-05-15', by: '2027-05-13', holiday: false };
+    const hosting = { ...task, on: '2027-05-13', off, milestone: false } as ComingUp;
+    expect(comingRow(hosting, at('en')).when).toEqual({ on: '2027-05-13', off });
+    const card = cardOf(comingRow(hosting, at('en')), dayWords('en', TODAY));
+    expect([card.on, plain(card.note as string)]).toEqual(['2027-05-15', 'a Saturday, so by 13 May. Yousef Karim, no check-in yet']);
+    const rule = { kind: 'contract', on: '2027-05-13', off, label: 'Production environment', clause: 'Annex B, B.5', ruleId: null, factId: 'f' } as unknown as ComingUp;
+    expect(comingRow(rule, at('en'))).toMatchObject({ when: { on: '2027-05-13', off }, note: 'Annex B, B.5' });
   });
 
   it('are a card of their day, in the colour of what is asked', () => {

@@ -46,7 +46,7 @@ export const portfolioPageEn = {
     late: plural({ one: '1 commitment is past its date', other: '{count} commitments are past their dates' }),
     waits: { all: '{late}, only because earlier work is late.', some: plural({ one: '{late}. 1 of them only waits for earlier work.', other: '{late}. {count} of them only wait for earlier work.' }), none: '{late}.' },
   },
-  ends: { title: 'When each project finishes', one: 'When it finishes', finished: 'When it finished', drawn: 'On the calendar', said: 'Each project’s work so far, its contract date and where it is heading', oneSaid: 'Its work so far, its contract date and where it is heading', asList: 'Show as a list' },
+  ends: { title: 'When each project finishes', one: 'When it finishes', finished: 'When it finished', drawn: 'On the calendar', said: 'Each project’s work so far, its contract date and where it is heading', oneSaid: 'Its work so far, its contract date and where it is heading' },
   open: {
     title: 'What stands open',
     see: 'See it project by project',

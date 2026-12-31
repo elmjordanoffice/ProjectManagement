@@ -200,7 +200,7 @@ export interface StatusEvidence {
    * done, whatever their date (the warning looks ahead). A report rule's date is marked done when its
    * report is marked sent.
    */
-  duties: readonly { id: string; on: string; label: string; clause: string | null }[];
+  duties: readonly { id: string; on: string; label: string; clause: string | null; off?: DayOff }[];
   /** The payment requests sent, with their due date and whether they are marked paid. */
   payments: readonly { id: string; label: string; amountMinor: string; dueOn: string; paid: boolean }[];
   /** The budget's totals, with the costs entered summed by their date; null with no budget line. */
@@ -349,7 +349,8 @@ export type StatusReasonView = { since: string; counting: boolean; countsFrom: s
   | { key: 'duty_missed'; items: { label: string; due: string; clause: string | null }[] }
   | { key: 'payment_overdue'; items: { label: string | null; due: string; amountMinor: bigint | null }[] }
   | { key: 'spent_over_budget'; spentMinor: bigint | null; plannedMinor: bigint | null; currency: string; digits: number }
-  | { key: 'likely_after_contract'; firstOn: string; likely: string | null; contract: string; back: { since: string; clearsOn: string } | null; unlinked?: true }
+  /** `off`: the contract's own day, where that is a day off and `contract` the working day before it. */
+  | { key: 'likely_after_contract'; firstOn: string; likely: string | null; contract: string; off?: DayOff; back: { since: string; clearsOn: string } | null; unlinked?: true }
   | { key: 'cost_forecast_over'; firstOn: string; forecastMinor: bigint | null; plannedMinor: bigint | null; currency: string; digits: number; back: { since: string; clearsOn: string } | null }
   | { key: 'owed_work_at_risk'; firstOn: string; back: { since: string; clearsOn: string } | null }
 );

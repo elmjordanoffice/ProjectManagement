@@ -56,6 +56,8 @@ export const slipEn = {
   /** Said in its place while no work leads to go-live: no change of the work could move it. */
   fixedUnlinked: finishEn.unlinked.title,
   goLive: 'Go-live',
+  /** To whoever can't read the clause that gives the day: nothing says that a contract does. */
+  goLiveOn: 'Go-live {date}',
   /** Between two dates of one sentence, between a date and how it stands, and after the name of the thing a date is of. */
   then: ', ',
   comma: ', ',
@@ -74,8 +76,9 @@ export const slipEn = {
     moreSaid: '{more}, show as a list',
     pace: 'Where each one lands at the pace so far.',
     paceChange: 'Where each one lands at the pace so far, with the change chosen.',
-    plan: 'Where each one lands if the rest goes to plan.',
-    planChange: 'Where each one lands if the rest goes to plan, with the change chosen.',
+    /** A day the app worked out is the earliest there is: "expected" is said only of a day a person gave. */
+    plan: 'The earliest day of each, if the rest goes to plan.',
+    planChange: 'The earliest day of each, if the rest goes to plan, with the change chosen.',
     contract: 'As the contract gives them.',
     room: 'Has room before go-live',
     noRoom: 'Go-live waits for it',

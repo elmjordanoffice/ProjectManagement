@@ -181,7 +181,8 @@ async function loadCommitmentsNow(tx: Tx, projectId: string, userId: string, pin
     keyTaskId: snapshot.keyDate?.taskId ?? null,
     stuckToday: await stuckCommitments(tx, projectId, data.agile, snapshot.today),
   });
-  return { snapshot, calendar, checkins, commitments };
+  const own = commitments.map((c) => (c.dueSource === 'deadline' && data.off.has(c.taskId) ? { ...c, off: data.off.get(c.taskId)! } : c));
+  return { snapshot, calendar, checkins, commitments: own };
 }
 
 /** The project's date, where the project is, unless tests pin it. Readable by anyone who can see the project. */

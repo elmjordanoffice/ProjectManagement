@@ -1,6 +1,6 @@
 import { View } from 'react-native';
 import { isoOfDay, type SlipLabel, type SlipOf, type SlipPiece } from '@almodeer/charts';
-import { formatDate, interpolate, landedLateness, slipBasis, slipDated, slipDay, slipDue, slipLanded, slipLive, slipMore, slipNoDay, slipRoom, slipText, slipWords, type SlipBasis, type SlipBit } from '@almodeer/i18n';
+import { formatDate, interpolate, landedLateness, slipBasis, slipDated, slipDay, slipDue, slipLanded, slipLive, slipMore, slipNoDay, slipRoom, slipText, slipTwice, slipWords, type SlipBasis, type SlipBit } from '@almodeer/i18n';
 import { useLook } from '../../kit/look';
 import { Act } from '../../kit/parts/Buttons';
 import { Words } from '../../kit/Words';
@@ -21,7 +21,7 @@ function dayOf({ at, goLive }: SlipHand, on: string, of: readonly SlipOf[], brie
     return [...slipLive(at, on, brief), { words: ` ${lateness}`, ...(on > goLive.due.on ? { late: true } : {}) }];
   }
   const basis = of as readonly SlipBasis[];
-  if (goLive.due.or && basis.includes('due')) return [{ words: slipDue(at, goLive.due, brief), strong: true }, quiet(` ${slipBasis(at.locale, basis, brief)}`)];
+  if (slipTwice(goLive.due) && basis.includes('due')) return [{ words: slipDue(at, goLive.due, brief), strong: true }, quiet(` ${slipBasis(at.locale, basis, brief)}`)];
   return slipDated(at, on, basis, { brief, late: on > goLive.due.on });
 }
 
@@ -41,7 +41,7 @@ function rowLines(hand: SlipHand, i: number, lands: readonly [number | null, num
     if (pace) return [slipLanded(at, pace, one.due), ...(missed ? [] : [[due]])];
     return [...(plan ? [slipDated(at, plan, ['plan'], { brief: true })] : []), ...(missed ? [] : [contract])];
   }
-  const twice = !!one.due.or;
+  const twice = slipTwice(one.due);
   const planOf: SlipBasis[] = [...(plan === one.due.on && !twice ? (['due'] as const) : []), 'plan', ...(plan === pace ? (['pace'] as const) : [])];
   const paceOf: SlipBasis[] = [...(pace === one.due.on && !twice ? (['due'] as const) : []), 'pace'];
   const alone = twice || (plan !== one.due.on && pace !== one.due.on);

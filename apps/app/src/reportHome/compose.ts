@@ -1,5 +1,5 @@
 /** What Report's home shows (docs/ui/house-style.md section 9), put together from what the server worked out. Nothing here judges or forecasts anything again. */
-import { finishOf, goLiveLands } from '@almodeer/domain';
+import { finishOf, goLiveLands, withOff } from '@almodeer/domain';
 import { deliveryWords, finishedText, headlines, joinList, postLaneWords, slipText, type HeadlineAt, type HeadlineSaid, type Locale } from '@almodeer/i18n';
 import type { Lane } from '../drawings/slip/contract';
 import type { ReportListRow } from '../reports/data';
@@ -17,7 +17,7 @@ export function lanesOf({ start, today, forecast, budget }: { start: string | nu
   const lanes: Lane[] = [];
   const finish = forecast && finishOf(forecast);
   if (start && finish?.contract && !finish.finished && !finish.delivered)
-    lanes.push({ kind: 'time', start, today, due: { on: finish.contract.date }, lands: goLiveLands(finish) });
+    lanes.push({ kind: 'time', start, today, due: { on: finish.contract.date, ...withOff(finish.contract) }, lands: goLiveLands(finish) });
   if (!budget || budget.forecast.case === 'no_lines') return lanes;
   const { money, forecast: f } = budget;
   if (f.costsTo) lanes.push({ kind: 'money', ...money, budget: String(f.plannedMinor), spent: String(f.spentMinor), spentTo: f.costsTo, lands: { plan: String(f.asBudgetedMinor), pace: f.atRateMinor === null ? null : String(f.atRateMinor) } });

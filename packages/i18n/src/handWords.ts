@@ -4,6 +4,7 @@
  * those never say the number again.
  */
 import { bothDays } from './bothDays';
+import { dueDays, ownDay, type DueDay } from './dayOff';
 import { dayWords, figured, type Figured } from './dayWords';
 import { formatNumber, interpolate, pluralise, type Locale } from './format';
 import { ar } from './messages/ar';
@@ -86,17 +87,18 @@ export function handWords(locale: Locale, today: string) {
       return drafted ? interpolate(w.delivery.drafted, { said }) : said;
     },
     /** How far off the contract's next date is, and the day it falls on. */
-    nextOn: (on: string, or?: string | null): Figured => {
-      const days = daysTo(on);
-      const at = { date: bothDays(locale, on, or, { day: date }) };
+    nextOn: (of: DueDay): Figured => {
+      const days = daysTo(ownDay(of));
+      const at = { date: dueDays(locale, of, date) };
       return days === 0 ? { words: interpolate(w.next.today, at) } : figured(locale, days, plural(w.next.left, days, at));
     },
-    /** `agreed`: the date was first agreed, and is none of the contract's. */
-    calmUntil: (on: string, agreed = false): Figured => {
+    /** How far off the next date is, and whose: the contract's, the reader's own, or neither where it was first agreed or the reader can't read where the contract gives it. */
+    calmUntil: (on: string, whose: 'contract' | 'yours' | 'next' = 'contract'): Figured => {
       const days = daysTo(on);
-      return days === 0 ? { words: agreed ? w.calm.todayAgreed : w.calm.today } : figured(locale, days, plural(agreed ? w.calm.untilAgreed : w.calm.until, days));
+      const said = w.calm[whose];
+      return days === 0 ? { words: said.today } : figured(locale, days, plural(said.until, days));
     },
-    calmContract: (day: string) => interpolate(w.calm.contract, { date: day }),
+    calmContract: (day: string) => interpolate(w.calm.contractDay, { date: day }),
     /** The whole of the line that is drawn, for whoever hears the page. */
     calmSaid: (first: string, last: string, dates: readonly { name: string; on: string; or?: string | null | undefined }[]) =>
       interpolate(w.calm.said, {

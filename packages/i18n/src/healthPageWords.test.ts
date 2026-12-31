@@ -202,6 +202,19 @@ describe('what is wrong, record by record', () => {
     expect(healthRow(at('en'), check('owed_to_client_at_risk', 'late'), { ...late, reasons: ['overdue', 'behind'] })).toMatchObject({ late: '3 days late', note: en.riskReasons.behind });
   });
 
+  it('keeps the contract’s own day beside the working day before it, and counts how late it is from the working day', () => {
+    const off = { on: '2027-03-06', by: '2027-03-04', holiday: false };
+    const day = { name: 'Production environment ready', date: '2027-03-04', source: 'Annex B, B.5' };
+    for (const key of ['dates_missed', 'dates_unlinked', 'finish_after_contract', 'duties_late', 'critical_at_risk', 'reports_late'] as const) {
+      expect(healthRow(at('en'), check(key, 'late'), { ...day, off }), key).toEqual({ ...healthRow(at('en'), check(key, 'late'), day), off });
+      expect('off' in healthRow(at('en'), check(key, 'late'), day), key).toBe(false);
+    }
+    expect(healthRow(at('en'), check('owed_to_client_at_risk', 'late'), { ...day, off, late: true, reasons: ['overdue'] })).toMatchObject({ on: '2027-03-04', off, late: '6 days late' });
+    const release = { name: 'Release 1', likely: '2027-06-01', due: '2027-05-13', off: { on: '2027-05-15', by: '2027-05-13', holiday: false } };
+    expect(plain(healthRow(at('en'), check('releases_after_due', 'late'), release).note!)).toBe('Likely 1 June at the pace so far, due 15 May (a Saturday, so by 13 May)');
+    expect(plain(healthRow(at('ar'), check('releases_after_due', 'late'), { ...release, likely: null }).note!)).toMatch(/وموعده 15 مايو \(يوم السبت، أي بحلول 13 مايو\)$/);
+  });
+
   it('names a board’s own columns and a sprint in the reader’s language', () => {
     expect(healthRow(at('ar'), check('columns_over_limit', 'attention'), { name: 'in_review', count: 5, limit: 3 }).name).toBe(ar.agile.board.columns.in_review);
     expect(healthRow(at('en'), check('sprints_unrecorded', 'attention'), { name: '', number: 4, lacks: ['review', 'retrospective'] })).toMatchObject({ name: 'Sprint 4', note: 'No review and no retrospective' });

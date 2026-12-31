@@ -33,7 +33,6 @@ export const outgoingPageEn = {
     title: 'Give it to the client',
     fixed: 'It can’t change now, unless it is reopened.',
     download: 'Download',
-    downloaded: 'Downloaded',
     copy: 'Copy the words',
     copied: 'Words copied',
     downloadTitle: 'Download the request',

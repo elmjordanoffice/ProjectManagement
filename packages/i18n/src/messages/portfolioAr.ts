@@ -28,7 +28,6 @@ export const portfolioAr: typeof portfolioEn = {
       summary: 'منجز {done}، وفي موعده {onTime}، ومعرّض للخطر {atRisk}، وفات موعده {late}، بحسب المواعيد وحدها.',
     },
     registers: {
-      none: 'لم يُؤكَّد أي قيد بعد.',
       risks: 'المخاطر',
       issues: 'المشكلات',
       assumptions: 'الافتراضات',
@@ -67,9 +66,6 @@ export const portfolioAr: typeof portfolioEn = {
         many: '{count} منفعةً، ولم يبدأ قياسها بعد.',
         other: '{count} منفعة، ولم يبدأ قياسها بعد.',
       }),
-    },
-    ask: {
-      manager: 'إدارة المشروع: {name}',
     },
   },
   export: {

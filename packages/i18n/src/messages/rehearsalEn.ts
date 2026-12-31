@@ -35,8 +35,6 @@ export const rehearsalEn = {
   reasonCovered: 'What covers it',
   reasonHint: 'Kept with the rehearsal, with who answered and when.',
   earlierNote: 'Read-only, with how each was answered.',
-  /** Today's offer (section 7.5). */
-  offer: 'Rehearse how the project could fail',
   /** Code's own words for each sign (section 7.2). */
   sign: {
     party_task_on_critical_path: '{task}, owed by {party}, is on the critical path.',

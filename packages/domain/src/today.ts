@@ -14,6 +14,7 @@
  */
 import type { BenefitMeasure } from './benefits';
 import { type Confidence, type MeetingWith, type RiskReason } from './commitments';
+import type { DayOff } from './dayOff';
 import type { CalendarRow } from './dueDates';
 import type { Finish } from './finish';
 import type { FitReason, OfferAnswer, TouchedRecord } from './lessons';
@@ -154,6 +155,8 @@ export interface TodayCommitment {
   due: string | null;
   /** The contract's second date for it while neither is settled: `due`, the earlier, is then never said alone. */
   otherDue: string | null;
+  /** The contract's own day for it, where that is a day off and `due` the last working day before it. There only for whoever may read the clause. */
+  off?: DayOff;
   overdue: boolean;
   /** Calendar days: how late it is when late, else how late the plan lands it. */
   lateBy: number;

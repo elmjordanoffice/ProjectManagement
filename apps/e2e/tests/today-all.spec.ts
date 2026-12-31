@@ -3,6 +3,7 @@ import { resetDatabase } from '../global-setup';
 import { answerTo, confirmDates, DEMO, DESIGN_ACCEPTED, drawn, expectAccessible, expectPage, heading, mainNav, needing, presetLook, projectButton, signInAs, trpc, USERS, tile, darkTile, leads, projectsTile, openPrivate, planTasks, recordDelivery, setUpContract } from './helpers';
 import { ensureBenefits } from './benefits-fixture';
 import { onProject } from './new-projects';
+import { settledHere, worded } from './report-delivery';
 import { ensureWadiGhaim, wadiGhaimId } from './wadi-ghaim';
 
 /**
@@ -19,7 +20,7 @@ import { ensureWadiGhaim, wadiGhaimId } from './wadi-ghaim';
  * each, see their Today as before, and /today/all opens it; the organisation's leaders with no project role land on
  * the portfolio and are offered no All my projects.
  * On QPP's own Today a whole morning is dealt with, thing by thing, until nothing needs her, and an issue, a risk and a
- * delivery without an answer are dealt with where they stand.
+ * delivery without an answer are dealt with where they stand. The client's report is made from there with one press.
  *
  * T3: the phone: the count and the first row on the first screen, the switcher's sheet with All my projects, Your
  * projects, and Plan's home naming the project open.
@@ -602,5 +603,33 @@ test('T1: a delivery nobody answered and a risk past its next look are answered 
   await expect(thingsNeed(page, needs - 1)).toBeVisible();
   expect(await entryOf(page, risk.id)).toMatchObject({ status: 'open', reviewOn: '2027-03-11' });
   await expect(page).toHaveURL(/\/today$/);
+  await page.context().close();
+});
+
+test('T1: “Report to Qamar Health Cluster” on Today makes the client’s report, and lands on the paper that is ready to approve', async ({ browser }) => {
+  const page = await open(browser, 'layla', null);
+  await onProject(page, DEMO.project);
+  await page.goto('/today');
+  // It stands beside the heading over how the project stands, and is there once.
+  const main = page.getByRole('main');
+  await expect(main.getByRole('heading', { name: 'How the project stands', exact: true })).toBeVisible();
+  const press = main.getByRole('button', { name: 'Report to Qamar Health Cluster', exact: true });
+  await expect(press).toHaveCount(1);
+  await press.click();
+  await expect(page).toHaveURL(/\/report\/reports\/[0-9a-f-]{36}$/);
+  const id = page.url().split('/').at(-1)!;
+  await expect(page.getByRole('heading', { name: 'For Qamar Health Cluster', exact: true })).toBeVisible();
+  await expect(page.getByRole('article').getByRole('heading', { name: 'Progress report to Qamar Health Cluster' })).toBeVisible();
+  // Deputy's words are on it, and it can be approved.
+  await worded(page.request, id);
+  await page.reload();
+  await expect(await settledHere(page)).toBeEnabled();
+  const report = await trpc<{ kind: string; status: string; period: { to: string } }>(page.request, 'reports.get', { projectId: DEMO.project, id, locale: 'en' }, 'query');
+  expect(report).toMatchObject({ kind: 'client_progress', status: 'draft', period: { to: '2027-03-10' } });
+  // Today again, and pressed again: it is the same paper, brought up to today.
+  await page.goBack();
+  await expect(page).toHaveURL(/\/today$/);
+  await press.click();
+  await expect(page).toHaveURL(new RegExp(`/report/reports/${id}$`));
   await page.context().close();
 });

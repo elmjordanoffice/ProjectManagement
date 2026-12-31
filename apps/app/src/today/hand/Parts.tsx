@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { calendarDaysBetween } from '@almodeer/domain';
 import type { TileSize } from '@almodeer/tokens';
-import { FigureLine, Rows, Second, Tile, TileActs, useLook, Words } from '../../kit';
+import { FigureLine, Rows, Second, Tile, TileActs, useLook, Words, type Due } from '../../kit';
 import { Digits } from '../../kit/tiles/Figure';
 import { useDayPage } from '../day';
 
@@ -80,9 +80,9 @@ export function NextTile({ of, size, name, what, why, choices = [], on, by, does
 }
 
 /** The next date of the contract, where one thing is all that waits. */
-export function ContractNext({ name, on, or }: { name: string; on: string; or: string | null }) {
+export function ContractNext({ name, due }: { name: string; due: Due }) {
   const { hand } = useDayPage();
-  const { figure, words } = hand.nextOn(on, or);
+  const { figure, words } = hand.nextOn(due);
   return (
     <Tile size="full" name={hand.next.name}>
       <View style={{ marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 14 }}>

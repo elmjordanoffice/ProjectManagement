@@ -5,7 +5,7 @@
  * nothing here is by person.
  */
 import type { BurnupInput, VelocityInput } from '@almodeer/charts';
-import type { ReleaseForecast, Velocity } from '@almodeer/domain';
+import { withOff, type DayOff, type ReleaseForecast, type Velocity } from '@almodeer/domain';
 import { releaseCharts, velocityOf } from './charts';
 import { burnupInput, velocityInput } from './chartInputs';
 import type { AgileRecords } from './load';
@@ -25,18 +25,19 @@ export interface ReleaseCard {
   number: number;
   /** Its own name, or "" for "Release {n}" in the reader's language. */
   name: string;
-  milestone: { name: string; due: string | null; source: string | null } | null;
+  /** `off`: the contract's own day, where that is a day off and `due` the working day before it. */
+  milestone: { name: string; due: string | null; source: string | null; off?: DayOff } | null;
   forecast: ReleaseForecast;
   chart: BurnupInput;
 }
 
-/** Each release, in order, with its forecast and its progress chart. */
-export function releaseCards(records: AgileRecords): ReleaseCard[] {
+/** Each release, in order, with its forecast and its progress chart. `off`: the contract's own day behind a due date, by its task. */
+export function releaseCards(records: AgileRecords, off: ReadonlyMap<string, DayOff> = new Map()): ReleaseCard[] {
   return releaseCharts(records).map((c) => ({
     id: c.release.id,
     number: c.release.number,
     name: c.release.name,
-    milestone: c.release.milestone ? { name: c.release.milestone.name, due: c.release.milestone.due, source: c.release.milestone.source } : null,
+    milestone: c.release.milestone ? { name: c.release.milestone.name, due: c.release.milestone.due, source: c.release.milestone.source, ...withOff({ off: off.get(c.release.milestoneId!) }) } : null,
     forecast: c.forecast,
     chart: burnupInput(c.forecast, c.progress, c.release.milestone?.due ?? null, c.axis),
   }));

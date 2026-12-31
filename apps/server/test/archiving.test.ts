@@ -166,6 +166,39 @@ describe('the export', () => {
     expect((await p.owner.query("select error from archive_export where language = 'both' and project_id = $1", [P()])).rows[0].error).toBe('tooLarge');
   });
 
+  it('is never ready with a paper or a register missing: it is tried again, and then says that it wasn’t made', async () => {
+    const real = async (path: string) => p.built.app.fetch(new Request(`http://localhost${path}`));
+    const tools = { pdf: p.built.pdf, preview: new PreviewDrawer(), secret: p.env.FILE_SIGNING_SECRET };
+    const refused: string[] = [];
+    /** Refuses one of the server's own files as often as it says. */
+    const without = (which: RegExp, times: number) => async (path: string) => {
+      if (!which.test(path) || refused.length >= times) return real(path);
+      refused.push(path);
+      return new Response(null, { status: 500 });
+    };
+    const made = async (which: RegExp, times: number) => {
+      refused.length = 0;
+      p.built.worker.useArchive({ ...tools, fetch: without(which, times) });
+      const { id } = await p.api('hana').archive.requestExport.mutate({ projectId: P(), language: 'both' });
+      const states: string[] = [];
+      for (let i = 0; i < 3; i += 1) {
+        await p.built.worker.drain();
+        const it = (await p.api('hana').archive.exports.query({ projectId: P() })).exports.find((e) => e.id === id)!;
+        states.push(`${it.state} ${it.items ?? '-'}`);
+        await p.owner.query("update job set run_after = now() where subject_id = $1 and status = 'queued'", [id]);
+      }
+      await p.owner.query('delete from archive_export where id = $1', [id]);
+      return states;
+    };
+    try {
+      expect(await made(/plan/, 1)).toEqual(['queued -', 'ready 19', 'ready 19']);
+      expect(await made(/outgoing|report/, 9)).toEqual(['queued -', 'queued -', 'failed -']);
+      expect(await made(/register/, 9)).toEqual(['queued -', 'queued -', 'failed -']);
+    } finally {
+      p.built.worker.useArchive({ ...tools, fetch: real });
+    }
+  });
+
   it('removes each export’s file after its seven days and marks it expired', async () => {
     const ready = (await p.owner.query("select id, file_key from archive_export where project_id = $1 and state = 'ready'", [P()])).rows as { id: string; file_key: string }[];
     expect(ready.length).toBe(2);

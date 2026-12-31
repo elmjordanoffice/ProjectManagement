@@ -53,7 +53,7 @@ export function ReportsView({ of, others, owed, clients, onNew }: { of: Reports;
           line={w.line}
           end={
             phone ? undefined : (
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 18, rowGap: 8 }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 18, rowGap: 8, maxWidth: '100%' }}>
                 <AsSponsor />
                 {another}
               </View>

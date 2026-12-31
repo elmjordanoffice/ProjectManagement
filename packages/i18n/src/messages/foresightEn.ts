@@ -75,40 +75,23 @@ export const foresightEn = {
   },
   list: {
     show: 'Show the {k} stretches',
-    hide: 'Hide the stretches',
-    asList: 'Show as a list',
-    asChart: 'Show as a chart',
     caption: 'Each four-week stretch, newest first',
-    columns: { dates: 'Dates', done: 'Work done', planned: 'Work owed', pace: 'Pace', date: 'Date it gives' },
-    /** Under the timeline: how many dots, one a stretch, and the slowest stretch's date at the band's end. */
-    dots: plural({ one: '1 stretch', other: '{count} stretches' }),
-    slowest: 'Slowest · {date}',
     row: '{from} to {to}: {share}; it gives {date}.',
     rowTooEarly: '{from} to {to}: {share}.',
     /** A stretch's pace in plain words: the work done of the work owed, and how much in every 100. */
     share: '{done} of the {planned} got done, {per100} in every 100',
     dates: '{from} to {to}',
     beyond: 'Beyond {date}',
-    more: 'and {n} more',
-    dot: 'A stretch from {from} to {to}: {date}',
   },
   outside: {
     line: 'Of our {projects}, {late} finished after their first baseline’s date, by {min} to {days}.',
     lineOne: 'Of our {projects}, {late} finished after their first baseline’s date, by {days}.',
     noneLate: 'Of our {projects}, none finished after their first baseline’s date.',
-    title: 'The outside view',
     /** The card's title states its answer (docs/design-system.md section 14.5); its sentence says what is missing. */
     tooFewTitle: 'Too few finished projects to compare with',
     /** Only projects run the same way are compared, so the approach is always named: another finished project may be there. */
     tooFewBody: plural({ one: '3 are needed, and the organisation has 1 other finished project run {approach}.', other: '3 are needed, and the organisation has {count} other finished projects run {approach}.' }),
     tooFewNone: '3 are needed, and the organisation has no other finished project run {approach}.',
     basis: 'From the organisation’s finished projects, against their first baselines; no project is named.',
-  },
-  actual: {
-    title: 'Actual',
-    started: 'Started {date}',
-    finished: 'Finished {date}',
-    notStarted: 'Not started yet',
-    keptFrom: 'Actual dates are kept from {date}; this one shows its Schedule dates.',
   },
 };

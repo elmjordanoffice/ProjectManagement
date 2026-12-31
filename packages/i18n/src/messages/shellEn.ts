@@ -9,14 +9,11 @@ export const shellEn = {
     /** How much of Deputy’s draft passed code’s checks (`keptDroppedText`): the second part only when something was dropped. */
     kept: 'Kept {kept}',
     keptDropped: 'Kept {kept}, dropped {dropped}',
-    copy: 'Copy',
     done: 'Done',
-    back: 'Back',
     retry: 'Try again',
     /** A button repeated on every row of a list, named with its row: "Set the date: Production release". */
     rowAction: '{action}: {label}',
     loading: 'Loading',
-    details: 'Details',
     errorTitle: 'This didn’t load',
     /** Only when the server could not be reached: `readErrorText` chooses between these two. */
     errorBody: 'Check your connection and try again.',
@@ -24,7 +21,6 @@ export const shellEn = {
     offline: 'You’re offline. Pages you’ve already opened stay readable. Changes can’t be saved until you’re back online.',
     saveOffline: 'You’re offline. Nothing was saved.',
     saveUnanswered: 'No answer came back. Check your connection, then look whether this was saved.',
-    titleNeeded: 'Write a title.',
     notAllowed: 'Your role doesn’t allow this.',
     notFound: 'This isn’t here, or it isn’t shared with you.',
   },
@@ -45,12 +41,10 @@ export const shellEn = {
     menu: 'Account and settings',
     language: 'Language',
     appearance: 'Appearance',
-    system: 'System',
     light: 'Light',
     dark: 'Dark',
     signOut: 'Sign out',
     personal: 'Personal',
-    about: 'About Almodeer',
   },
   /** The person's own settings, from the account menu (UX-59). */
   settings: {

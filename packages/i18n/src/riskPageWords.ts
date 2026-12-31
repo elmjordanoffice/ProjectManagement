@@ -51,7 +51,9 @@ const words = {
     when: { today: 'today', on: 'on {date}' },
     nothing: 'Nothing here needs anyone now.',
     choose: 'Choose an entry to read it.',
-    noneOf: { all: 'No entry yet.', risks: 'No risk yet.', issues: 'No issue yet.', relied: 'Nothing yet that we rely on.' },
+    noneOf: { all: 'No entry yet.', risks: 'No risk yet.', issues: 'No issue yet.', assumptions: 'No assumption yet.', dependencies: 'No dependency yet.', relied: 'Nothing yet that we rely on.', confirm: 'Nothing waits to be confirmed.' },
+    /** The same of a project that is archived: nothing is to come. */
+    noneEver: { all: 'No entries were recorded.', risks: 'No risks were recorded.', issues: 'No issues were recorded.', assumptions: 'No assumptions were recorded.', dependencies: 'No dependencies were recorded.', relied: 'Nothing that we rely on was recorded.', confirm: 'Nothing waits to be confirmed.' },
     ahead: {
       by: 'Needed by {date}:',
       wasBy: 'It was needed by {date}:',
@@ -268,7 +270,8 @@ const words = {
     when: { today: 'اليوم', on: 'في {date}' },
     nothing: 'لا شيء هنا بحاجة إلى أحد الآن.',
     choose: 'اختيار بند لقراءته.',
-    noneOf: { all: 'لا بنود بعد.', risks: 'لا مخاطر بعد.', issues: 'لا مشكلات بعد.', relied: 'لا شيء نعتمد عليه بعد.' },
+    noneOf: { all: 'لا بنود بعد.', risks: 'لا مخاطر بعد.', issues: 'لا مشكلات بعد.', assumptions: 'لا افتراضات بعد.', dependencies: 'لا اعتماديات بعد.', relied: 'لا شيء نعتمد عليه بعد.', confirm: 'لا شيء بانتظار التأكيد.' },
+    noneEver: { all: 'لم يُسجَّل أي بند.', risks: 'لم يُسجَّل أي خطر.', issues: 'لم تُسجَّل أي مشكلة.', assumptions: 'لم يُسجَّل أي افتراض.', dependencies: 'لم تُسجَّل أي اعتمادية.', relied: 'لم يُسجَّل شيء نعتمد عليه.', confirm: 'لا شيء بانتظار التأكيد.' },
     ahead: {
       by: 'مطلوبة بحلول {date}:',
       wasBy: 'كانت مطلوبة بحلول {date}:',
@@ -461,6 +464,9 @@ const within = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 const ALONE = { en: ['one', 'two'], ar: [] } as const;
 
 /** Words for a reader on a day: a date says its year only when it isn't this one's. */
+/** The kinds of the table, by the names the list calls them. */
+const PLURAL = { risk: 'risks', issue: 'issues', assumption: 'assumptions', dependency: 'dependencies' } as const;
+
 export function riskPageWords(locale: Locale, today: string) {
   const w = words[locale];
   const near = (on: string) => !today || on.slice(0, 4) === today.slice(0, 4);
@@ -526,6 +532,8 @@ export function riskPageWords(locale: Locale, today: string) {
     },
     shownOf: (n: number, all: number) => pluralise(locale, w.log.shown, n, { all: count(all) }),
     confirmOf: (n: number) => interpolate(w.toConfirm, { count: count(n) }),
+    /** What a list or a table says of a kind that it holds none of. */
+    noneIn: (kind: keyof typeof w.noneOf | keyof typeof PLURAL, archived: boolean) => (archived ? w.noneEver : w.noneOf)[kind in PLURAL ? PLURAL[kind as keyof typeof PLURAL] : (kind as keyof typeof w.noneOf)],
     hiddenColumns: (columns: readonly string[]) => interpolate(w.log.emptyColumns, { columns: joinList(locale, columns.map((c) => (locale === 'en' ? c.toLowerCase() : c))), these: pluralise(locale, w.log.these, columns.length) }),
     mapSaid: (all: number, attention: number) => interpolate(w.map.said, { count: count(all), attention: count(attention) }),
     lessonSaid: (cost: { kind: 'cost' | 'saving'; sum: string } | null) => (cost ? interpolate(w.panel.lesson[cost.kind], { sum: cost.sum }) : w.panel.lesson.plain),

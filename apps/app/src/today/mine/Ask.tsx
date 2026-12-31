@@ -9,6 +9,7 @@ import { useForm } from '../../drafts/useDraft';
 import { Act, Acts, Answers, DayChoice, Done, Field, Go, Heading, NotSaved, Panel, Row, Rows, Third, Tile, Unfolds, useBringUp, useLook, useTell, Words } from '../../kit';
 import { weeksTo } from '../../kit/parts/days';
 import { useDayPage } from '../day';
+import { dueDay } from '../due';
 import { leaving } from '../leave';
 import { begunStill, inFirstRow, isBegun, lastWord, LEVELS, NOT_BEGUN, ownMatter, sharesFrom, startsAfter, type OwnPiece, type Work } from './mine';
 
@@ -109,7 +110,7 @@ export function AskTile({ of, by, size, named = false }: { of: readonly OwnPiece
                       {say.late(calendarDaysBetween(c.due, today), c.milestone)}
                     </Words>
                   ) : (
-                    say.dueOn(c.due, c.otherDue)
+                    say.dueOn(dueDay(c))
                   )
                 }
                 open={{ onPress: () => pick(c.taskId) }}

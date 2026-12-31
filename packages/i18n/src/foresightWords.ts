@@ -4,6 +4,7 @@
  * `ReleaseChances`, `app.outside_view`). The same words for every reader of the forecast: they name no
  * person and no commitment.
  */
+import { dayOffText, type OffDay } from './dayOff';
 import { formatDate, formatNumber, interpolate, intlTag, isolate, pluralise, type Locale } from './format';
 import { en } from './messages/en';
 import { ar } from './messages/ar';
@@ -33,6 +34,8 @@ export interface ChancesForWords {
   k: number;
   m: number | null;
   contract: string | null;
+  /** The contract's own day, where that is a day off and `contract` the working day before it. */
+  off?: OffDay | null;
   fastest: string | null;
   slowest: string | null;
   slowestBeyond: boolean;
@@ -70,7 +73,7 @@ export function chancesSaid(locale: Locale, c: ChancesForWords, { dates = 'long'
   const k = formatNumber(locale, c.k);
   // Slower than 0.2 at the slowest: five times the plan, with no date (section 5.2).
   const slowest = c.slowestBeyond ? w.slowestBeyond : interpolate(w.slowest, { slowest: longDate(locale, c.slowest!) });
-  const contract = c.contract ? longDate(locale, c.contract) : '';
+  const contract = c.off ? dayOffText(locale, c.off, { day: (on) => longDate(locale, on), near: (on) => formatDate(locale, on, dates === 'short' ? 'short' : 'dayMonth') }) : c.contract ? longDate(locale, c.contract) : '';
   const share = c.percent ? interpolate(w.percent[c.percent.bound], { p: formatNumber(locale, c.percent.value) }) : '';
   const first =
     c.m === null || c.contract === null
@@ -192,13 +195,13 @@ export interface ReleaseChancesSaid {
   basis: string;
 }
 
-/** A release's chances in short. `day` writes a date as the page around it does. Null once delivered. */
-export function releaseChancesSaid(locale: Locale, c: ReleaseChancesForWords, day: (date: string) => string): ReleaseChancesSaid | null {
+/** A release's chances in short. `day` writes a date as the page around it does, and `dueDay` is the day it is due, where the page says more than that date. Null once delivered. */
+export function releaseChancesSaid(locale: Locale, c: ReleaseChancesForWords, day: (date: string) => string, dueDay?: string): ReleaseChancesSaid | null {
   const w = words(locale).releases;
   if (c.case === 'delivered') return null;
   if (c.case === 'too_early') return { count: null, basis: releaseChancesLine(locale, c, '')! };
   const k = formatNumber(locale, c.k);
-  const due = c.due ? day(c.due) : '';
+  const due = c.due ? (dueDay ?? day(c.due)) : '';
   return {
     count: [
       !c.due || c.m === null ? null : c.m === 0 ? interpolate(w.countNone, { k, due }) : pluralise(locale, w.count, c.m, { k, due }),

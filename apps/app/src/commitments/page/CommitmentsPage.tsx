@@ -175,12 +175,13 @@ function Loaded({ data, plan }: LoadedProps) {
 
 function Empty() {
   const { locale } = useLook();
+  const { project } = useSession();
   const w = commitmentPageWords(locale, '');
   return (
     <Named>
       <TilePage head={<WaitsHead />}>
         <Tile size="full">
-          <Nothing words={`${w.empty.title}. ${w.empty.body}`} start={{ words: w.empty.start, href: '/plan/schedule' }} />
+          {project?.archivedOn ? <Nothing words={w.noneEver} /> : <Nothing words={`${w.empty.title}. ${w.empty.body}`} start={{ words: w.empty.start, href: '/plan/schedule' }} />}
         </Tile>
       </TilePage>
     </Named>

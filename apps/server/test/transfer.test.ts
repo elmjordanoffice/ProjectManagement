@@ -488,7 +488,9 @@ describe('exporting commitments', () => {
       // Their own work that cannot start yet waits, and is never told as late.
       for (const x of party.commitments) {
         const row = rows.find((r) => r[0] === x.name)!;
-        expect(row[4] ?? '').toBe(x.due === null ? '' : x.agreed ? 'the date first agreed' : 'the date in the contract');
+        // Annex B gives the hosting's own day, a Saturday; the client can read the clause of each of their dates.
+        const source = x.name === 'Production environment ready' ? 'Due 15 May 2027 (a Saturday, so by 13 May)' : 'the date in the contract';
+        expect([x.name, row[4] ?? '']).toEqual([x.name, x.due === null ? '' : x.agreed ? 'the date first agreed' : source]);
         const own = x.relation === 'owes' ? x : null;
         expect(row[6]).toBe(x.kept ? 'Done' : own?.overdue ? 'Late' : own?.waitsToStart ? 'Waiting' : 'Open');
         expect(row[7] ?? null).toEqual(x.doneOn && { date: x.doneOn });

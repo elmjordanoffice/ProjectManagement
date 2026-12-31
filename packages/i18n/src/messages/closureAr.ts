@@ -14,7 +14,6 @@ export const closureAr: typeof closureEn = {
   title: 'حزمة الإغلاق',
   packTitle: 'حزمة الإغلاق {k} إلى {party}',
   packShort: 'حزمة الإغلاق {k}',
-  question: 'هل التسليم جاهز؟',
   phrases: {
     items: plural({ zero: 'لا عناصر', one: 'عنصر واحد', two: 'عنصران', few: '{count} عناصر', many: '{count} عنصرًا', other: '{count} عنصر' }),
     // After «في» alone, so two is «تنبيهين».
@@ -30,7 +29,6 @@ export const closureAr: typeof closureEn = {
     open: 'فتح حزمة الإغلاق',
     earlier: 'حزم الإغلاق السابقة',
     failed: 'تعذّر تحميل حزمة الإغلاق.',
-    loading: 'جارٍ تحميل حزمة الإغلاق',
   },
   sentence: {
     draft: '{items} و{milestones} إلى {party}؛ ويلزم البتّ في {flags} قبل الاعتماد.',
@@ -64,26 +62,9 @@ export const closureAr: typeof closureEn = {
       many: 'لا عنصر يُسلَّم بعد، وقد أُنجزت معالمها الـ{count} كلها.',
       other: 'لا عنصر يُسلَّم بعد، وقد أُنجزت معالمها الـ{count} كلها.',
     }),
-    toParty: 'سُلِّمت هذه الحزمة من {org} في {date}؛ ويُرجى الرد بحلول {due}.',
   },
-  states: { draft: 'مسودة', approved: 'معتمدة', sent: 'مسلَّمة', accepted: 'مقبولة', signed: 'موقَّعة', returned: 'مُعادة', cancelled: 'ملغاة' },
   awaitingYou: 'بانتظار الرد',
   list: {
-    question: 'ما الذي يتسلّمه كل طرف في الختام؟',
-    sentence: plural({ zero: 'لا حزم إغلاق.', one: 'حزمة إغلاق واحدة.', two: 'حزمتا إغلاق.', few: '{count} حزم إغلاق.', many: '{count} حزمة إغلاق.', other: '{count} حزمة إغلاق.' }),
-    counted: plural({ zero: 'لا حزم إغلاق', one: 'حزمة إغلاق واحدة', two: 'حزمتا إغلاق', few: '{count} حزم إغلاق', many: '{count} حزمة إغلاق', other: '{count} حزمة إغلاق' }),
-    summary: '{packs}: {states}.',
-    noneShared: 'لم تُشارَك معك أي حزمة إغلاق بعد.',
-    states: {
-      draft: 'مسودة إلى {party}',
-      approved: 'معتمدة إلى {party}، ولم تُسلَّم بعد',
-      sent: 'سُلِّمت إلى {party}، ولا رد بعد',
-      accepted: 'قُبلت · {party}',
-      signed: 'وُقِّعت · {party}',
-      returned: 'أُعيدت · {party}',
-      cancelled: 'أُلغيت، وكانت إلى {party}',
-    },
-    party: 'إلى {party}',
     prepareFor: 'إعداد حزمة إلى {party}',
   },
   items: {
@@ -167,13 +148,6 @@ export const closureAr: typeof closureEn = {
     index: 'الفهرس',
     columns: { number: 'الرقم', title: 'العنصر', kind: 'النوع', version: 'النسخة', lifecycle: 'الحالة', date: 'التاريخ', identity: 'البصمة', sha256: 'SHA-256 في الملف المضغوط', path: 'المسار في الملف المضغوط' },
   },
-  link: {
-    history: 'أُنشئ الرابط في {date} · {name}، وتنتهي صلاحيته في {expires}؛ {opens}، آخرها في {last}.',
-    historyUnopened: 'أُنشئ الرابط في {date} · {name}، وتنتهي صلاحيته في {expires}؛ ولم يُفتح بعد.',
-  },
-  answer: {
-    archived: 'هذا المشروع مؤرشف. ويمكن تسجيل الرد بعد استعادته.',
-  },
   errors: {
     packLive: 'ما زالت حزمة إغلاق إلى {party} مفتوحة. تُستكمل قبل إعداد حزمة أخرى.',
     notOwed: 'لا مَعلَم مستحق لـ{party}، فلا شيء يُسلَّم إليه.',
@@ -181,10 +155,6 @@ export const closureAr: typeof closureEn = {
     shareRefused: 'أحد من حُدِّدوا لا يمكنه قراءة كل ما في الحزمة.',
     alreadyAnswered: 'سُجِّل الرد من قبل.',
     unknownItem: 'لم يعد أحد العناصر المختارة في المشروع، أو لم يعد متاحًا لهذا الطرف. تعرض القائمة ما يمكن إدراجه الآن.',
-    generic: 'لم ينجح ذلك. يُرجى المحاولة مجددًا.',
-  },
-  archive: {
-    awaiting: 'سُلِّمت حزمة الإغلاق {k} إلى {party} في {date}، ولم يصل رد بعد. وبعد أرشفة المشروع لا يُسجَّل الرد إلا باستعادته.',
   },
   kinds: {
     source: 'مصدر',

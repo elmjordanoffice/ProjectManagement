@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import type { TileSize } from '@almodeer/tokens';
-import { landsWords, unlinkedItsWords } from '@almodeer/i18n';
+import { landsWords, ownDay, unlinkedItsWords } from '@almodeer/i18n';
 import { Face, useSlipList } from '../../drawings';
 import { DatedRow, DayCards, Facts, Lines, ListPanel, Row, Rows, Tile, useLook, Words, type DayCardsProps } from '../../kit';
 import { useTRPC } from '../../lib/trpc';
@@ -36,7 +36,7 @@ export function DatesTile({ home }: { home: SponsorHome }) {
       if (late && !d.met && d.lands) return { id: d.id, on: d.lands, tone: 'late', name: d.name, note: [lands.lateFrom(d.due, d.lands), d.note].filter(Boolean).join('. ') };
       // One that is expected on no day has its contract's date over its name, and that alone.
       const known = d.met || d.delivered || d.lands;
-      return { id: d.id, on: d.due.on, tone: d.met || d.delivered ? 'agreed' : 'time', name: d.name, note: [d.due.or ? words.orOn(d.due.or) : null, known ? stands : null, d.note].filter(Boolean).join('. ') };
+      return { id: d.id, on: ownDay(d.due), tone: d.met || d.delivered ? 'agreed' : 'time', name: d.name, note: [d.due.or ? words.orOn(d.due.or) : d.due.off ? words.soBy(d.due.off) : null, known ? stands : null, d.note].filter(Boolean).join('. ') };
     })
     .sort((a, b) => a.on.localeCompare(b.on));
   return (

@@ -37,11 +37,9 @@ export const flowAr: typeof flowEn = {
       many: 'يبدأ هذا الرسم بعد خمسة أيام عمل انتقل فيها بند. ومضى منها {count} يومًا.',
       other: 'يبدأ هذا الرسم بعد خمسة أيام عمل انتقل فيها بند. ومضى منها {count} يوم.',
     }),
-    help: 'كل شريط يوم عمل: ما في كل عمود من أعمدة اللوحة في نهايته، والمنجز في أسفله. والجزء الذي يتّسع عمل يتراكم في ذلك العمود.',
     part: '{column} {count}',
     listRow: '{day}: {parts}',
     partsJoin: '، ',
-    today: 'اليوم',
     textEquivalent: 'في آخر {weeks}، ما في كل عمود في نهاية كل يوم عمل. وفي آخر يوم: {parts}.',
   },
 
@@ -61,7 +59,6 @@ export const flowAr: typeof flowEn = {
       many: 'بعد إنجاز عشرة بنود يظهر هنا خط يبيّن المدة التي استغرقها أغلبها. والمنجز حتى الآن {count} بندًا.',
       other: 'بعد إنجاز عشرة بنود يظهر هنا خط يبيّن المدة التي استغرقها أغلبها. والمنجز حتى الآن {count} بند.',
     }),
-    help: 'كل شريط بند قيد التنفيذ: أيام العمل منذ دخوله التنفيذ أول مرة. والأشرطة بنود، لا أشخاص.',
     listRow: '{name}: {days}، {column}',
   },
 
@@ -99,7 +96,6 @@ export const flowAr: typeof flowEn = {
 
   retrospective: {
     name: 'وقفة التحسين {number}',
-    heading: 'وقفات التحسين',
     time: 'حان وقت وقفة التحسين',
     due: 'مضت أربعة أسابيع منذ {date}.',
     start: 'بدء وقفة تحسين',
@@ -110,7 +106,6 @@ export const flowAr: typeof flowEn = {
 
   convert: {
     phases: {
-      label: 'المراحل التي تُنفَّذ في دورات',
       help: 'تصبح كل مرحلة منها كتلة دورات تغطي مواعيدها، وتصبح صفوفها بنودًا في قائمة العمل.',
       none: 'اختر مرحلة واحدة على الأقل.',
     },
@@ -183,13 +178,11 @@ export const flowAr: typeof flowEn = {
       changedElsewhere: 'تغيّرت الخطة أثناء اطّلاعك عليها. افتح المعاينة من جديد.',
     },
     history: {
-      heading: 'التحويلات',
       line: 'من «{from}» إلى «{to}» · {date} · {name}',
       rows: plural({ one: 'تغيّر صف واحد', two: 'تغيّر صفان', few: 'تغيّرت {count} صفوف', many: 'تغيّر {count} صفًا', other: 'تغيّر {count} صف' }),
       added: plural({ one: 'أُضيفت دورة واحدة', two: 'أُضيفت دورتان', few: 'أُضيفت {count} دورات', many: 'أُضيفت {count} دورة', other: 'أُضيفت {count} دورة' }),
       ended: plural({ one: 'انتهت دورة واحدة', two: 'انتهت دورتان', few: 'انتهت {count} دورات', many: 'انتهت {count} دورة', other: 'انتهت {count} دورة' }),
       converted: 'حُوِّل · {date} · {name}',
-      none: 'لم يُحوَّل المشروع بعد.',
     },
   },
 
@@ -197,7 +190,6 @@ export const flowAr: typeof flowEn = {
     heading: 'من فترة العمل في دورات',
     intro: 'محفوظة كما كانت، للقراءة فقط. لا يتغيّر هنا شيء.',
     introOne: 'الدورة محفوظة كما كانت، للقراءة فقط. لا يتغيّر هنا شيء.',
-    readOnly: 'للقراءة فقط',
     sprint: 'الدورة {number} · {dates}',
     sprints: 'الدورات من {from} إلى {to} · {dates}',
     done: 'المنجز: {done} من {total}',
@@ -206,7 +198,6 @@ export const flowAr: typeof flowEn = {
     notStartedConverted: 'لم تبدأ: تغيّرت طريقة العمل إلى «{approach}» في {date}.',
     notStartedReason: 'لم تبدأ: {reason}',
     endedConverted: 'انتهت: تغيّرت طريقة العمل إلى «{approach}» في {date}.',
-    goal: 'الهدف',
     items: 'البنود',
     itemDone: 'أُنجز',
     itemNotDone: 'لم يُنجز',
@@ -217,6 +208,5 @@ export const flowAr: typeof flowEn = {
     answers: 'قُبل: {accepted}، وأُعيد: {returned}',
     feedback: 'الملاحظات',
     notes: { helped: 'ما ساعدنا', held_back: 'ما أعاقنا', try: 'ما سنجرّبه' },
-    open: 'فتح سجلات الدورة {number}',
   },
 };

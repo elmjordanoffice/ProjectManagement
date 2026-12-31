@@ -1058,7 +1058,7 @@ describe('live links', () => {
       expect(await keep('4', 'pdf', 'ar')).toBe(key('4'));
       // Whoever has only a link is given a file of its own on our own side's papers, since ours says who prepared it.
       await q('select * from app.make_report_link($1, $2, 7)', [ID, token]);
-      const byLink = async (c: string) => (await q("select app.keep_linked_file($1, 'en', $2, $3) as key", [token, key(c), c.repeat(64)]))[0]!.key;
+      const byLink = async (c: string, approval = first) => (await q("select app.keep_linked_file($1, $2, 'en', $3, $4) as key", [token, approval, key(c), c.repeat(64)]))[0]!.key;
       expect((await q("select file_key from app.report_file_by_link($1, 'en')", [token]))[0]!.file_key).toBeNull();
       expect(await byLink('5')).toBe(key('5'));
       expect((await q("select file_key from app.report_file_by_link($1, 'en')", [token]))[0]!.file_key).toBe(key('5'));
@@ -1074,10 +1074,14 @@ describe('live links', () => {
       await approve(q);
       expect(await files()).toBe(0);
       await expect(keep('8', 'pdf', 'en', first)).rejects.toThrow(/approvalStale/);
+      // One that was printed for the link before the second approval is kept under neither.
+      expect(await byLink('6')).toBeNull();
+      expect(await byLink('6', '00000000-0000-4000-8000-000000000000')).toBeNull();
+      expect(await files()).toBe(0);
       expect(await keep('9')).toBe(key('9'));
       // The files that went leave storage once nothing holds them.
       const gone = (await q('select file_key from conversation_file_removed where file_key like $1 order by file_key', [`${DEMO.org}/%`])).map((r) => r.file_key);
-      expect(gone).toEqual(expect.arrayContaining([key('1'), key('3'), key('4'), key('5')]));
+      expect(gone).toEqual(expect.arrayContaining([key('1'), key('3'), key('4'), key('5'), key('6')]));
       expect(gone).not.toContain(key('9'));
     });
     for (const id of [U.omar.id, U.yousef.id, U.salma.id])

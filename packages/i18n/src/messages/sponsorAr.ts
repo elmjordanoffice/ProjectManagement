@@ -12,41 +12,6 @@ const plural = (p: Plural): Plural => p;
 export const sponsorAr: typeof sponsorEn = {
   home: {
     statusSentence: '{status}. {forecast}',
-    milestones: {
-      late: '«{milestone}» فات موعده، ويُتوقَّع إنجازه في {expected}.',
-      lateNoDate: '«{milestone}» فات موعده.',
-      lateTwo: '«{milestone}» فات موعده، ويُتوقَّع إنجازه في {expected}. {dates}.',
-      lateTwoNoDate: '«{milestone}» فات موعده. {dates}.',
-      two: 'يُتوقَّع إنجاز «{milestone}» في {expected}. {dates}.',
-      twoNoDate: '«{milestone}»: {dates}.',
-      expectedAfter: 'يُتوقَّع إنجاز «{milestone}» في {expected}، بعد الاستحقاق في {due}.',
-      next: 'المَعلَم التالي «{milestone}»، ويُتوقَّع إنجازه في {expected}، والاستحقاق {due}.',
-      nextNoDue: 'المَعلَم التالي «{milestone}»، ويُتوقَّع إنجازه في {expected}.',
-      nextDue: 'المَعلَم التالي «{milestone}»، والاستحقاق {due}.',
-      nextNoDate: 'المَعلَم التالي «{milestone}».',
-      delivered: '«{milestone}»: {delivered}.',
-      allDone: 'أُنجزت المعالم كلها.',
-      none: 'لا يتضمن الجدول الزمني معالم بعد. وستظهر هنا بعد أن تضيفها إدارة المشروع.',
-    },
-    risks: {
-      rating: 'الاحتمال: {likelihood}، والأثر: {impact}.',
-      unrated: 'لم يُقيَّم بعد.',
-      owner: 'المسؤول عنه {owner}',
-      noOwner: 'لا مسؤول عنه بعد',
-      noResponse: 'لا استجابة له بعد',
-      reviewBy: 'المراجعة بحلول {date}',
-      noReview: 'لا موعد لمراجعته بعد',
-      line: '{owner}؛ {review}.',
-      lineNoResponse: '{owner}؛ {review}. {response}.',
-    },
-    /** Said by the screenshot matrix's picture of an answer. */
-    asks: { buttons: { approve: 'موافقة' }, sheetTitle: { approve: 'موافقة' } },
-    projects: {
-      likely: 'المتوقَّع {date} بالوتيرة الحالية',
-      restToPlan: 'إذا سار باقي العمل وفق الخطة: {date}',
-      tooEarly: 'من السابق لأوانه تحديد موعد الانتهاء',
-      contract: 'العقد {date}',
-    },
   },
   note: {
     meta: '{name}، {date}، كُتبت والحالة «{status}».',
@@ -61,7 +26,6 @@ export const sponsorAr: typeof sponsorEn = {
   },
   comments: {
     heading: 'التعليقات',
-    count: plural({ zero: 'لا تعليقات', one: 'تعليق واحد', two: 'تعليقان', few: '{count} تعليقات', many: '{count} تعليقًا', other: '{count} تعليق' }),
     none: 'لا تعليق بعد.',
     label: 'تعليقك',
     add: 'إضافة تعليق',

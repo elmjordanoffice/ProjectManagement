@@ -13,6 +13,7 @@ import { useKeptKey } from '../../lib/useKept';
 import { httpStatus, useTRPCClient } from '../../lib/trpc';
 import { useHere } from '../../shell/usePlaces';
 import { useShut } from '../../state/goOn';
+import { useSession } from '../../state/session';
 import { Icon } from '../../ui';
 import { DotsThreeIcon, FunnelIcon, MagnifyingGlassIcon, PlusIcon, SlidersHorizontalIcon, XIcon } from '../../ui/icons';
 import { useGaps, usePageViews, useRefreshRegisters, type Entry } from '../data';
@@ -81,6 +82,7 @@ function useColumnChoice(): [readonly ColumnId[], (id: ColumnId) => void] {
 
 function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
   const { c, m, layout, scale } = useLook();
+  const { project } = useSession();
   const router = useRouter();
   const tell = useTell();
   const params = useLocalSearchParams<{ show?: string; as?: string; by?: string }>();
@@ -282,7 +284,7 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
               />
             ) : (
               <View style={{ paddingTop: 24, gap: 8, alignItems: 'flex-start' }}>
-                <Words as="name">{find.trim() ? interpolate(w.log.nothing, { words: find.trim() }) : on.size ? w.log.nothingLeft : w.noneOf.all}</Words>
+                <Words as="name">{find.trim() ? interpolate(w.log.nothing, { words: find.trim() }) : on.size ? w.log.nothingLeft : w.noneIn(show, !!project?.archivedOn)}</Words>
                 {find.trim() || on.size ? <Act onPress={clear}>{w.log.clear}</Act> : null}
                 {byContract}
               </View>

@@ -49,6 +49,17 @@ describe('the line of the days that a contract writes', () => {
     }
   });
 
+  it('leaves a day’s words out where a narrow window has room for them on neither side', () => {
+    const { names, ticks } = writtenLine({ today: TODAY, days: days(60) }, roomOf(280, 2, { name: (i) => (i === 0 ? 156 : i === 59 ? 190 : 214), steps: 2 }));
+    expect(ticks).toHaveLength(60);
+    expect(names.map((n) => n.i)).toEqual([0, 59]);
+    for (const one of names) {
+      const [from, to] = ends(one);
+      expect(from).toBeGreaterThanOrEqual(-8);
+      expect(to).toBeLessThanOrEqual(280 + 8);
+    }
+  });
+
   it('names the next day and the last before any other, whatever has passed', () => {
     const all = [TODAY - 80, TODAY - 40, TODAY - 3, ...days(57, 9)];
     const { names } = writtenLine({ today: TODAY, days: all }, roomOf(1056, 1, { steps: 2 }));

@@ -28,7 +28,6 @@ export const knowledgePageAr: typeof knowledgePageEn = {
   did: { risk: 'المسؤول عن الخطر: {name}', dependency: 'المسؤول عن الاعتمادية: {name}', made: 'مسودة الخطر في «المخاطر»', useful: 'محفوظ لهذا المشروع', notHere: 'لا يناسب هذا المشروع' },
   told: { useful: 'حُفظ الدرس لهذا المشروع', notHere: 'لن يُعرض على هذا المشروع مرة أخرى' },
   openRisk: 'فتح الخطر',
-  read: 'قراءة الدرس',
   owner: {
     who: { risk: 'من يتابعه حتى يُحسم؟', dependency: 'من يتابعها حتى تُحسم؟' },
     needed: 'مطلوبة بحلول {date}',
@@ -37,7 +36,6 @@ export const knowledgePageAr: typeof knowledgePageEn = {
     needs: 'يلزم اختيار المسؤول أولًا',
     you: 'أنت',
     youAs: 'أنت، {role}',
-    undone: { risk: 'عاد بلا مسؤول', dependency: 'عادت بلا مسؤول' },
     none: 'لا أحد من جهتنا في المشروع بعد.',
   },
 

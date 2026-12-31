@@ -4,8 +4,8 @@
  * never said as a date alone: the page gives what it rests on once, under the view that uses it.
  */
 import { askDateWords } from './askDateWords';
-import { bothDays } from './bothDays';
 import { chainWords } from './chainWords';
+import { dueDays, workingBy, type DueDay, type OffDay } from './dayOff';
 import { formatDate, formatNumber, formatPercent, interpolate, pluralise, textDirection, type Locale, type Plural } from './format';
 import { deliveredText, type DeliveredForWords } from './finishWords';
 import { firstName, isolateName, joinList, names, personName } from './names';
@@ -52,6 +52,7 @@ const words = {
     fromToday: 'See them from today',
     inContract: '{date} in the contract',
     empty: { title: 'No commitments yet', body: 'A task with an owner and a date is a commitment. They come from the Schedule.', start: 'Open the Schedule' },
+    noneEver: 'No commitments were recorded.',
     hidden: { title: 'This page is for the project team', body: 'What you owe and are owed is on Today.', start: 'Open Today' },
     tools: { more: 'More', export: 'Export to Excel', trend: 'Risk week by week' },
     party: { yours: 'What your side owes', theirs: 'What is owed to your side', waits: 'What your people wait on', how: 'Say how sure you are', nothing: 'Nothing is open between your side and the project team.' },
@@ -64,7 +65,7 @@ const words = {
     say: 'تسجيل موعد الإنجاز',
     started: 'كان بدؤه مقررًا في {date}',
     dueLine: 'الاستحقاق {due}',
-    lands: 'المتوقع {date}',
+    lands: 'أقرب موعد {date}',
     plannedOn: 'المخطط {date}',
     waitsOn: 'بانتظار {what}',
     waitsOnAlone: 'بانتظار {what}',
@@ -76,7 +77,7 @@ const words = {
     canStart: 'يمكن أن يبدأ',
     after: '، بعد {name}',
     afterAlone: 'بعد {name}',
-    basisOfDays: 'المتوقع محسوب على أن يسير الباقي من اليوم حسب الخطة.',
+    basisOfDays: 'أقرب موعد لكل منها محسوب من اليوم، إن سار الباقي حسب الخطة.',
     done: 'اكتمل {percent}',
     said: '{word}، {ago}',
     ago: { today: 'اليوم', yesterday: 'أمس', days: plural({ one: 'قبل يوم واحد', two: 'قبل يومين', few: 'قبل {count} أيام', many: 'قبل {count} يومًا', other: 'قبل {count} يوم' }) },
@@ -93,6 +94,7 @@ const words = {
     fromToday: 'عرضها من اليوم',
     inContract: '{date} في العقد',
     empty: { title: 'لا التزامات بعد', body: 'كل مهمة لها مسؤول وموعد التزام، ومصدرها الجدول الزمني.', start: 'فتح الجدول الزمني' },
+    noneEver: 'لم يُسجَّل أي التزام.',
     hidden: { title: 'هذه الصفحة لفريق المشروع', body: 'ما عليك وما يخصك في صفحة اليوم.', start: 'فتح صفحة اليوم' },
     tools: { more: 'المزيد', export: 'تصدير إلى Excel', trend: 'الخطر أسبوعًا بأسبوع' },
     party: { yours: 'ما على جهتك', theirs: 'ما لجهتك', waits: 'ما ينتظره فريقك', how: 'تحديد مدى الثقة', nothing: 'لا شيء مفتوح بين جهتك وفريق المشروع.' },
@@ -131,13 +133,14 @@ export function commitmentPageWords(locale: Locale, today: string) {
     const since = daysFrom(on, today);
     return since <= 0 ? w.ago.today : since === 1 ? w.ago.yesterday : pluralise(locale, w.ago.days, since);
   };
-  /** The day it is due; both while the contract gives two. */
-  const due = (on: string, or: string | null) => bothDays(locale, on, or, { day });
   return {
     ...w,
     day,
     longDay,
-    due,
+    /** The day it is due; both while the contract gives two, and the contract's own with the working day before it where that is a day off. */
+    due: (of: DueDay) => dueDays(locale, of, day),
+    /** That working day alone, under the contract's own in a narrow column. */
+    workingBy: (off: OffDay) => workingBy(locale, off, day),
     ago,
     first,
     name,

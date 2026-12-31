@@ -24,6 +24,7 @@ import {
   snippetAround,
   snippetOf,
   textMatches,
+  type DayOff,
   type MeetingWith,
   type RegisterKind,
   type WrittenWords,
@@ -31,7 +32,7 @@ import {
 import { z } from 'zod';
 import { orgProcedure, router } from '../trpc';
 import { loadCommitments, projectToday, type CommitmentsData } from '../commitments/load';
-import { partyCommitments } from '../commitments/party';
+import { partyCommitments, withDaysOff, workingDays } from '../commitments/party';
 import { termFields, type TermFields } from '../knowledge/terms';
 
 export const SEARCH_KINDS = ['task', 'commitment', 'brief', 'risk', 'entry', 'decision', 'stakeholder', 'request', 'issue', 'comment', 'document', 'passage'] as const;
@@ -67,6 +68,8 @@ export type SearchHit =
       due: string | null;
       /** The contract's second date while neither is settled. */
       otherDue: string | null;
+      /** The contract's own day, where that is a day off and `due` the working day before it, for whoever can read its clause. */
+      off?: DayOff;
       /** On a representative's page: the date is the one first agreed, not the contract's (`partyDate`). */
       agreed: boolean;
       kept: boolean;
@@ -188,6 +191,7 @@ const commitments: Provider = async (s) => {
         name: c.name,
         due: c.due,
         otherDue: c.otherDue,
+        ...(c.off ? { off: c.off } : {}),
         agreed: false,
         kept: c.kept,
         doneOn: c.doneOn,
@@ -223,6 +227,9 @@ const commitments: Provider = async (s) => {
       opensTask: false,
     }));
 };
+
+/** A commitment that a representative found: it stands on their own page, and not on the plan. */
+const onTheirPage = (h: SearchHit): h is Extract<SearchHit, { kind: 'commitment' }> => h.kind === 'commitment' && !h.opensTask;
 
 /** Meeting briefs, for the manager and co-manager: row-level security shows them to nobody else. */
 const briefs: Provider = async (s) => {
@@ -502,8 +509,8 @@ export const searchRouter = router({
         browse: z.array(z.enum(BROWSABLE)).max(BROWSABLE.length).default([]),
       }),
     )
-    .query(({ ctx, input }) =>
-      ctx.run(async (tx) => {
+    .query(async ({ ctx, input }) => {
+      const found = await ctx.run(async (tx) => {
         let plan: Promise<CommitmentsData | null> | null = null;
         let memory: Promise<(MemoryRow | MessageRow)[]> | null = null;
         const s: Search = {
@@ -527,9 +534,15 @@ export const searchRouter = router({
         const hits: SearchHit[] = [];
         for (const provider of PROVIDERS) hits.push(...(await provider(s)));
         const messages = s.words ? (await s.memory()).filter((r): r is MessageRow => r.kind === 'message') : [];
-        return { hits, messages: messages.slice(0, MESSAGES).map((r) => messageHit(r, s.query)) };
-      }),
-    ),
+        return { hits, messages: messages.slice(0, MESSAGES).map((r) => messageHit(r, s.query)), calendar: hits.some(onTheirPage) ? await workingDays(tx, input.projectId) : null };
+      });
+      const { hits, messages, calendar } = found;
+      if (!calendar) return { hits, messages };
+      // On a representative's page the contract's own day is read once these rows are, with their own rights (`withDaysOff`).
+      const rows = await withDaysOff(ctx, input.projectId, { rows: hits.filter(onTheirPage).map((h) => ({ ...h, taskId: h.id })), calendar });
+      const off = new Map(rows.flatMap((r) => (r.off ? [[r.id, r.off] as const] : [])));
+      return { hits: hits.map((h) => (onTheirPage(h) && off.has(h.id) ? { ...h, off: off.get(h.id)! } : h)), messages };
+    }),
 
   /**
    * "All my projects" (docs/knowledge-and-archive.md section 11; decision E79): project memory across

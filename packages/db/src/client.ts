@@ -1,5 +1,5 @@
 import type { Socket } from 'node:net';
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { PgDialect, type PgTransactionConfig } from 'drizzle-orm/pg-core';
 import pg from 'pg';
@@ -174,3 +174,4 @@ export function createAuthDb(pool: pg.Pool) {
 }
 
 export { sql };
+export type { SQL };

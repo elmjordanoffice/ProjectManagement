@@ -104,7 +104,6 @@ export const talkAr: typeof talkEn = {
   stands: { done: 'أُنجز', due: 'بحلول {name}', decided: 'حُسم', open: 'لم يُحسم بعد', sent: 'أُرسل في {name}' },
   saidRight: 'أكّدت أنه صحيح',
   dismissed: 'استُبعد',
-  undone: 'تم التراجع',
   readBy: {
     names: 'القراءة متاحة لـ {people}.',
     one: 'القراءة متاحة لـ {people}.',

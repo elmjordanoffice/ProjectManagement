@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { joinQuestions, namesClause, sentenceAround, sharedWords, type JoinInput, type JoinQuote } from './openQuestions';
+import { isClauseOf, joinQuestions, namesClause, sentenceAround, sharedWords, type JoinInput, type JoinQuote } from './openQuestions';
 
 /** A quote as the reading keeps it: where it sits in its passage. */
 function quote(passageId: string, clause: string | null, text: string, words: string): JoinQuote {
@@ -130,6 +130,20 @@ describe('namesClause', () => {
     expect(namesClause('Annex B, B.5', 'B.5')).toBe(true);
     expect(namesClause('Annex B, B.51', 'B.5')).toBe(false);
     expect(namesClause('وفق البند ١١٫٢', '11.2')).toBe(true);
+  });
+});
+
+describe('isClauseOf', () => {
+  const table = { clause: 'B.1', text: 'M1 Project kick-off: 17 January 2027. M2 Solution design document accepted: 7 March 2027. The Supplier invoices after M3 is met.' };
+
+  it('knows the clause by its number', () => {
+    expect(isClauseOf('Clause 4.4', { clause: '4.4', text: 'Go-live shall take place no later than 31 August 2027.' })).toBe(true);
+    expect(isClauseOf('Clause 4.4', { clause: '4.3', text: 'See clause 4.4.' })).toBe(false);
+  });
+
+  it('knows it by the row of its own list that the date was entered with, and by none that it only mentions', () => {
+    expect(['Annex B, M1', 'Annex B, M2', 'الملحق ب، M2'].map((source) => isClauseOf(source, table))).toEqual([true, true, true]);
+    expect(['Annex B, M3', 'Annex B, M20', 'Annex B', 'Clause 2'].map((source) => isClauseOf(source, table))).toEqual([false, false, false, false]);
   });
 });
 

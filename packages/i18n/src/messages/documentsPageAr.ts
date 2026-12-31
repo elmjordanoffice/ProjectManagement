@@ -96,7 +96,6 @@ export const documentsPageAr: typeof documentsPageEn = {
     named: plural({ one: 'ملف واحد في اسمه أو وصفه {word}', two: 'ملفان في اسمهما أو وصفهما {word}', few: '{count} ملفات في اسمها أو وصفها {word}', many: '{count} ملفًا في اسمها أو وصفها {word}', other: '{count} ملف في اسمها أو وصفها {word}' }),
     records: plural({ one: 'كلمة {word} في مستند واحد كتبناه', two: 'كلمة {word} في مستندين كتبناهما', few: 'كلمة {word} في {count} مستندات كتبناها', many: 'كلمة {word} في {count} مستندًا كتبناها', other: 'كلمة {word} في {count} مستند كتبناها' }),
     none: 'لا ملف هنا فيه {word}.',
-    looking: 'جارٍ البحث…',
     every: 'البحث في كل المشاريع',
   },
   add: {

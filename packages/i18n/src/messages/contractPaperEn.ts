@@ -44,8 +44,6 @@ export const contractPaperEn = {
     fee: 'the fee',
     feeOpen: 'nobody has confirmed it',
     more: plural({ one: 'and 1 more', other: 'and {count} more' }),
-    client: 'the client',
-    supplier: 'the supplier',
   },
   /** For someone who hears the line. */
   heard: { open: 'to settle', check: 'to check' },

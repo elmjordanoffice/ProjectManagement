@@ -32,7 +32,7 @@ import { costOf, goLiveOf } from '../standing';
 import { useToCheckWay } from '../toCheck';
 import { AskFirst, DecideNext, DecideTile, useSponsorWords } from './Decide';
 import { DatesTile, NewsTile, RisksTile, useNews, useRisks } from './Rest';
-import { calmDates, nextOf, otherDates, valueDue } from './sponsor';
+import { calmDates, dueOf, nextOf, otherDates, statusStands, valueDue } from './sponsor';
 import { EndedTile, StatusTile, useStanding } from './Standing';
 
 /**
@@ -95,7 +95,7 @@ const Inert = ({ children }: { children: ReactNode }) => (
 type Home = ReturnType<typeof useSponsorHome>;
 
 /** How the project stands against what was promised: its status and why, when it goes live, and what it costs. */
-function useSponsorStands({ data, isError, error, refetch }: Home, { leads, preview }: { leads: boolean; preview: boolean }): Standing[] {
+function useSponsorStands({ data, isError, error, refetch }: Home, { archived, leads, preview }: { archived: boolean; leads: boolean; preview: boolean }): Standing[] {
   const say = useSponsorWords();
   if (!data) return [{ key: 'status', tile: (size) => <Waits key="status" size={size} name={say.status.title} read={isError ? { data, isLoading: false, isError, error, refetch } : undefined} /> }];
   const finish = data.status.forecast ? finishOf(data.status.forecast) : null;
@@ -104,14 +104,14 @@ function useSponsorStands({ data, isError, error, refetch }: Home, { leads, prev
   const cost = costOf(data.budget);
   return [
     // Once it is live, that and how it stands are one thing, said once.
-    { key: 'status', tile: (size) => (ended ? <EndedTile key="status" size={size} home={data} of={ended} preview={preview} /> : <StatusTile key="status" size={size} home={data} leads={leads} preview={preview} />) },
+    ...(ended || statusStands(data.status, archived) ? [{ key: 'status', tile: (size: TileSize) => (ended ? <EndedTile key="status" size={size} home={data} of={ended} preview={preview} /> : <StatusTile key="status" size={size} home={data} leads={leads} preview={preview} />) }] : []),
     ...(goLive ? [{ key: 'goLive', tile: (size: TileSize) => <GoLiveTile key="goLive" size={size} of={goLive} /> }] : []),
     ...(cost ? [{ key: 'cost', tile: (size: TileSize) => <CostTile key="cost" size={size} of={cost} money={data.budget!.money} /> }] : []),
   ];
 }
 
-/** How high the thing in hand is, whatever they are asked. */
-const HIGH = { phone: 452, wide: 486 } as const;
+/** How high the thing in hand is on a phone, whatever they are asked. */
+const HIGH = 452;
 
 /** What waits for them, in turn (`hand/order.ts`): the decisions first, and then the values of the benefits they own. */
 function useWaits(managerName: string | null): Waiting[] {
@@ -134,7 +134,7 @@ function useAhead({ data }: Home, archived: boolean): { next: SponsorHome['miles
   const next = nextOf(data.milestones, today);
   const dates = calmDates(data.milestones);
   const line = horizonOf(dates, goLive, today);
-  return { next, calm: line && { line, dates, goLive, next: next && { on: next.due!, or: next.other?.date ?? null, name: next.name }, ours: true } };
+  return { next, calm: line && { line, dates, goLive, next: next && { due: dueOf(next), name: next.name }, ours: true } };
 }
 
 function TheDay({ home, preview }: { home: Home; /** What the managers' view of it is called. */ preview?: string }) {
@@ -154,7 +154,7 @@ function TheDay({ home, preview }: { home: Home; /** What the managers' view of 
   const n = waits.length;
   // Once nothing waits and there is no line to draw, how the project stands is what the page says.
   const leads = !read && !n && !calm && data !== undefined;
-  const stands = useSponsorStands(home, { leads, preview: read });
+  const stands = useSponsorStands(home, { archived, leads, preview: read });
   const quiet: Quiet | null = n || leads ? null : { id: 'calm', alone: true, tile: calm ? <Calm of={calm} /> : <CalmComes /> };
   const note = useNoteTile(projectId, { shown: read, canWrite: projectRole === 'manager' });
   const risks = useRisks(data);
@@ -192,7 +192,7 @@ function TheDay({ home, preview }: { home: Home; /** What the managers' view of 
         line={line}
         height={HIGH}
         beside={stands.find((one) => one.key === 'goLive') ?? null}
-        next={next && n ? <ContractNext name={next.name} on={next.due!} or={next.other?.date ?? null} /> : null}
+        next={next && n ? <ContractNext name={next.name} due={dueOf(next)} /> : null}
         // The calm tile says when it goes live.
         stands={{ name: leads ? null : words.tiles.stands, of: quiet && calm?.goLive ? stands.filter((one) => one.key !== 'goLive') : stands }}
       >

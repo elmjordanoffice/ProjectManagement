@@ -1602,7 +1602,7 @@ const checks: Check[] = [
     run: async (page, lang) => {
       const panel = page.getByRole('dialog');
       const open = () => page.getByRole('button', { name: pick(lang, 'Prepare another meeting', 'التحضير لاجتماع آخر') }).first().click();
-      const [day, called] = [panel.getByRole('textbox', { name: pick(lang, 'The day', 'اليوم') }), panel.getByRole('textbox', { name: pick(lang, 'What to call it (optional)', 'اسم للاجتماع (اختياري)') })];
+      const [day, called] = [panel.getByRole('textbox', { name: pick(lang, 'The day', 'يوم الاجتماع') }), panel.getByRole('textbox', { name: pick(lang, 'What to call it (optional)', 'اسم للاجتماع (اختياري)') })];
       const team = panel.getByRole('button', { name: pick(lang, 'The team', 'الفريق'), exact: true });
       const said = panel.getByText(pick(lang, 'You wrote this earlier. It isn’t saved yet.', 'هذا ما كتبته من قبل، ولم يُحفظ بعد.'));
       await open();

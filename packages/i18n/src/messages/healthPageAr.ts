@@ -11,7 +11,7 @@ export const healthPageAr: typeof healthPageEn = {
   open: 'فتح {area}',
   page: 'صحة المشروع، {area}',
   figure: { days: plural({ one: 'يوم من التأخير', two: 'يومان من التأخير', few: 'أيام من التأخير', many: 'يومًا من التأخير', other: 'يوم من التأخير' }), pace: 'بالوتيرة الحالية', over: 'فوق الميزانية', costs: 'إذا استمرت التكاليف هكذا' },
-  tiles: { wrong: 'ما يحتاج إلى انتباه', dates: 'المواعيد المتفق عليها والمتوقعة', money: 'كلفة العمل', load: 'عمل أكثر من الأيام', ends: 'متى ينتهي المشروع' },
+  tiles: { wrong: 'ما يحتاج إلى انتباه', dates: 'المواعيد المتفق عليها وأقرب المواعيد', money: 'كلفة العمل', load: 'عمل أكثر من الأيام', ends: 'متى ينتهي المشروع' },
   yet: ' بعد',
   measured: {
     missed: plural({ one: 'لم يتحقق مقياس واحد من أصل {total}', two: 'لم يتحقق مقياسان من أصل {total}', few: 'لم تتحقق {count} مقاييس من أصل {total}', many: 'لم يتحقق {count} مقياسًا من أصل {total}', other: 'لم يتحقق {count} مقياس من أصل {total}' }),

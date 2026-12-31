@@ -273,7 +273,7 @@ function StandsRow({ item, today, two }: { item: Piece; today: string; two: bool
       ];
   return (
     <DatedRow
-      when={{ on: dayOf(item), ...(item.otherDue && !delivered ? { or: item.otherDue } : {}) }}
+      when={{ on: dayOf(item), ...(delivered ? {} : { or: item.otherDue, off: item.off }) }}
       today={today}
       two={two}
       name={item.name}

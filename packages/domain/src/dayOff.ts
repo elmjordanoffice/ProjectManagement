@@ -13,6 +13,9 @@ export interface DayOff {
   holiday: boolean;
 }
 
+/** The day off of a date, for whatever is made of it: nothing where it has none. */
+export const withOff = ({ off }: { off?: DayOff | null }): { off?: DayOff } => (off ? { off } : {});
+
 /** Null for a working day. */
 export function dayOffOf(on: string, cal: WorkCalendar): DayOff | null {
   if (cal.isWorkday(on)) return null;

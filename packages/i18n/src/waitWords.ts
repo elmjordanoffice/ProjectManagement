@@ -5,6 +5,7 @@
 import { askDateWords } from './askDateWords';
 import { bothDays } from './bothDays';
 import { chainWords } from './chainWords';
+import { dueDays, type DueDay } from './dayOff';
 import { deliveredText } from './finishWords';
 import { formatDate, formatNumber, interpolate, pluralise, type Locale, type Plural } from './format';
 import type { DeliveredHere } from './commitmentPageWords';
@@ -115,7 +116,6 @@ export function waitWords(locale: Locale, today: string) {
   const near = (on: string) => on.slice(0, 4) === today.slice(0, 4);
   const day = (on: string) => formatDate(locale, on, near(on) ? 'short' : 'medium');
   const first = (full: string) => personName(locale, firstName(full));
-  const due = (on: string, or: string | null) => bothDays(locale, on, or, { day });
   const asks = askDateWords(locale);
   const { late } = chainWords(locale, today);
   const good = (of: Record<'waitsFor' | 'waitedOn', { me: string; other: string }>) => (list: 'waitsFor' | 'waitedOn', name: string | null) => (name === null ? of[list].me : interpolate(of[list].other, { name: first(name) }));
@@ -124,7 +124,7 @@ export function waitWords(locale: Locale, today: string) {
     ...asks,
     day,
     first,
-    due: (on: string, or: string | null) => interpolate(w.due, { due: due(on, or) }),
+    due: (of: DueDay) => interpolate(w.due, { due: dueDays(locale, of, day) }),
     expected: (on: string) => interpolate(w.expected, { date: day(on) }),
     earliest: (on: string) => interpolate(w.earliest, { date: day(on) }),
     late,

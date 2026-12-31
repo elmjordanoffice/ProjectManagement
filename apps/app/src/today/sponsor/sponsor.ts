@@ -1,9 +1,11 @@
 import type { Matter } from '@almodeer/domain';
-import { headlines, type HeadlineAt, type HeadlineSaid, type Locale, type SponsorDayWords } from '@almodeer/i18n';
+import { headlines, ownDay, type HeadlineAt, type HeadlineSaid, type Locale, type SponsorDayWords } from '@almodeer/i18n';
 import type { ContractDay } from '../../drawings/chain/contract';
 import type { Landings, Milestone } from '../../drawings/slip/contract';
+import type { Due } from '../../kit';
 import type { SponsorHome } from '../../status/data';
 import { whyLines } from '../../status/words';
+import { dueDay } from '../due';
 import type { CalmDate } from '../hand/horizon';
 
 export type DecideMatter = Extract<Matter, { kind: 'decide' }>;
@@ -28,6 +30,9 @@ export function statusSaid({ status, milestones, liveOn }: Stood, start: string 
   if (status.shown !== 'on_track') return { kind: 'trouble', status: status.shown === 'at_risk' ? 'risk' : 'off', on: status.since };
   return { kind: 'track', on: status.since };
 }
+
+/** Whether the status has a tile: on a project in the archive that never had one, there is nothing to say of it, and none to come. */
+export const statusStands = ({ shown }: Pick<SponsorHome['status'], 'shown'>, archived: boolean): boolean => shown !== null || !archived;
 
 /** The same in the words of a page's large line. */
 export function standsSaid(at: HeadlineAt, home: Stood, start: string | null): HeadlineSaid {
@@ -56,14 +61,15 @@ export function reasonsOf(locale: Locale, status: SponsorHome['status'], say: Pi
   );
 }
 
-const due = (m: SponsorHome['milestones'][number]) => ({ on: m.due!, ...(m.other ? { or: m.other.date } : {}) });
+/** The day the contract gives for it. */
+export const dueOf = (m: SponsorHome['milestones'][number]): Due => dueDay({ due: m.due!, otherDue: m.other?.date ?? null, ...(m.off ? { off: m.off } : {}) });
 
 /** Each date of the contract but go-live, soonest first, with where it lands, or that no work leads to it yet. One that rests on the pace alone says so, since the others rest on the plan. */
 export function otherDates(milestones: SponsorHome['milestones'], paceWords: string, noWork: string): ContractDay[] {
   return milestones
     .filter((m) => !m.key && m.due)
     .sort((a, b) => a.due!.localeCompare(b.due!) || a.name.localeCompare(b.name))
-    .map((m) => ({ id: m.id, name: m.name, due: due(m), lands: m.restToPlan ?? m.atPace, met: m.done, metOn: m.doneOn, delivered: m.delivered ?? null, note: m.unlinked ? noWork : !m.done && !m.delivered && !m.restToPlan && m.atPace ? paceWords : null }));
+    .map((m) => ({ id: m.id, name: m.name, due: dueOf(m), lands: m.restToPlan ?? m.atPace, met: m.done, metOn: m.doneOn, delivered: m.delivered ?? null, note: m.unlinked ? noWork : !m.done && !m.delivered && !m.restToPlan && m.atPace ? paceWords : null }));
 }
 
 /** The dates that stand on the page: the next ones that aren't met, and beside them the last that were while there is room. */
@@ -78,7 +84,7 @@ export function everyDate(milestones: SponsorHome['milestones']): { milestones: 
   const dated = milestones.filter((m) => m.due ?? m.doneOn).sort((a, b) => Number(a.key) - Number(b.key) || (a.due ?? a.doneOn)!.localeCompare((b.due ?? b.doneOn)!));
   if (!dated.length) return null;
   return {
-    milestones: dated.map((m) => ({ id: m.id, name: m.name, due: { ...due(m), on: (m.due ?? m.doneOn)! }, metOn: m.done ? (m.doneOn ?? m.due) : null, delivered: m.delivered ?? null })),
+    milestones: dated.map((m) => ({ id: m.id, name: m.name, due: { ...dueOf(m), on: (m.due ?? m.doneOn)! }, metOn: m.done ? (m.doneOn ?? m.due) : null, delivered: m.delivered ?? null })),
     lands: Object.fromEntries(dated.map((m) => [m.id, { plan: m.restToPlan, pace: m.atPace, ...(m.unlinked ? { unlinked: m.unlinked } : {}) }])),
   };
 }
@@ -90,6 +96,6 @@ export const nextOf = (milestones: SponsorHome['milestones'], today: string): Sp
 /** Every milestone as a day on the project's line. What was met without a date in the contract stands by the day it was met. */
 export const calmDates = (milestones: SponsorHome['milestones']): CalmDate[] =>
   milestones.flatMap((m) => {
-    const on = m.due ?? m.doneOn;
+    const on = m.due ? ownDay(dueOf(m)) : m.doneOn;
     return on ? [{ id: m.id, on, or: m.other?.date ?? null, name: m.name, done: m.done }] : [];
   });

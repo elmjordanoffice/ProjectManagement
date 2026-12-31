@@ -3,7 +3,7 @@
  * server's own answers: how each stands, what comes next, and where each of one benefit's values came from.
  */
 import { trackShare, type StoneState } from '@almodeer/charts';
-import { benefitTimeline, dueSince, stillToGo, VALUES_NEEDED, type BenefitStateKey, type BenefitTimeline, type MeasureField } from '@almodeer/domain';
+import { benefitTimeline, dueSince, stillToGo, VALUES_NEEDED, withOff, type BenefitStateKey, type BenefitTimeline, type DayOff, type MeasureField } from '@almodeer/domain';
 import type { BenefitStanding, LiveBy } from '@almodeer/i18n';
 import type { BenefitHistory, BenefitItem, ImportRow } from './data';
 import { nextUp } from './recording';
@@ -25,8 +25,8 @@ export const metOn = ({ reading }: Pick<BenefitItem, 'reading'>): string | null 
  * The day go-live is to come, while it is: the contract's, as the frame round the page says it, or, where the contract gives none,
  * the day it lands if the rest of the plan goes as planned.
  */
-export function liveByOf(contract: string | null, plan: string | null, today: string): LiveBy | null {
-  const by: LiveBy | null = contract ? { on: contract, from: 'contract' } : plan ? { on: plan, from: 'plan' } : null;
+export function liveByOf(contract: string | null, plan: string | null, today: string, /** The contract's own day, where that is a day off. */ off?: DayOff): LiveBy | null {
+  const by: LiveBy | null = contract ? { on: contract, from: 'contract', ...withOff({ off }) } : plan ? { on: plan, from: 'plan' } : null;
   return by && by.on >= today ? by : null;
 }
 

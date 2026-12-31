@@ -106,6 +106,7 @@ export default {
   map: page({ over: reached, press: [/^Show on the map$|^عرضها على الخريطة$/] }),
   empty: page({ state: 'demo', over: { 'projects.people': { parties: [] }, 'gaps.list': { ...gaps, open: [] } } }),
   finished: page({ over: finished }),
+  emptyFinished: page({ state: 'demo', over: { ...finished, 'projects.people': { parties: [] }, 'gaps.list': { ...gaps, open: [] } } }),
   coManager: page({ who: 'hana', over: toHana }),
   sponsor: page({ who: 'omar', state: 'omar' }),
   member: page({ who: 'yousef', state: 'yousef' }),

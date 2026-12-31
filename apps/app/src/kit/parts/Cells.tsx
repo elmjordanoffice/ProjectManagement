@@ -3,7 +3,7 @@ import { TextInput, View, type ViewStyle } from 'react-native';
 import { chainWords, formatDate, partsWords, textDirection } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
 import { typedDay } from '../../drawings/chain/typed';
-import { domProps, isWeb, web } from '../../ui/web';
+import { domProps, isWeb, opensSelected, web } from '../../ui/web';
 import { edge } from '../edge';
 import { heardAs } from '../Heard';
 import { useLook } from '../look';
@@ -125,7 +125,7 @@ export function Typed({ change, refused, label, onLeave }: { change: Extract<Cel
         onChangeText={(next) => setText(next.replace(/\s*\n\s*/g, ' '))}
         autoFocus
         // Words that weren't kept are gone on with, not typed over.
-        selectTextOnFocus={!refused}
+        {...opensSelected(!refused)}
         aria-label={label}
         submitBehavior="blurAndSubmit"
         onBlur={() => leave(true, 'gone')}

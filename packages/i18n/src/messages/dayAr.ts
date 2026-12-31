@@ -71,7 +71,6 @@ export const dayAr = {
     field: 'إجابة {party}',
     addFile: 'إضافة الملف',
     recorded: 'سُجّلت الإجابة اليوم',
-    back: 'كل الأسئلة',
     allRecorded: plural({ one: 'سُجّلت الإجابة', two: 'سُجّلت الإجابتان', few: 'سُجّلت {count} إجابات', many: 'سُجّلت {count} إجابة', other: 'سُجّلت {count} إجابة' }),
     choose: 'الإجابة',
   },
@@ -81,7 +80,6 @@ export const dayAr = {
     all: plural({ one: 'عرضها', two: 'عرضهما', other: 'عرض الـ{count} كلها' }),
     back: 'عرض ما يُرجع الموعد إلى {date}',
     backShort: 'ما يُرجعه إلى {date}',
-    nothing: 'لا مهمة ستُنقل.',
   },
   notNow: { act: 'ليس هذا الأسبوع', done: 'ليس هذا الأسبوع' },
   notToday: { act: 'ليس اليوم', done: 'ليس اليوم' },
@@ -161,7 +159,6 @@ export const dayAr = {
     scheduled: 'في العقد، وهو في الجدول الزمني {date}.',
     both: 'يذكر العقد الموعدين.',
     noCheckIn: 'لا تقدير بعد',
-    waits: 'بانتظار عمل يسبقه',
     withSponsor: 'لدى الراعي، بانتظار القرار',
     decide: 'بانتظار القرار',
     entry: { dependency: 'مطلوب بحلوله', assumption: 'للتحقق منه بحلوله', risk: 'للنظر فيه مجددًا', issue: 'للنظر فيها مجددًا' },
@@ -245,7 +242,7 @@ export const dayAr = {
     privateNote: 'لا يستطيع أحد غيرك فتحها.',
   },
   source: { read: 'قراءته في المستند', place: '{title}، الصفحة {page}', needed: 'مطلوب بحلول {date}', dependency: 'الاعتمادية {label}' },
-  meeting: { title: 'التحضير لاجتماع', with: 'مع من الاجتماع؟', party: 'أي شركة؟', day: 'اليوم', name: 'اسم للاجتماع (اختياري)', prepare: 'تحضير الإحاطة', prepared: 'إحاطات جاهزة', example: 'مثل 24 مارس 2027', has: 'له إحاطة بالفعل' },
+  meeting: { title: 'التحضير لاجتماع', with: 'مع من الاجتماع؟', party: 'أي شركة؟', day: 'يوم الاجتماع', name: 'اسم للاجتماع (اختياري)', prepare: 'تحضير الإحاطة', prepared: 'إحاطات جاهزة', example: 'مثل 24 مارس 2027', has: 'له إحاطة بالفعل' },
   letter: {
     ask: {
       subject: plural({ one: 'سؤال واحد عن {project}', two: 'سؤالان عن {project}', few: '{count} أسئلة عن {project}', many: '{count} سؤالًا عن {project}', other: '{count} سؤال عن {project}' }),

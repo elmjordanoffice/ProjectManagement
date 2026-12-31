@@ -11,7 +11,7 @@ import { useToView } from '../lib/toView';
 import { Lessons } from '../lessons/Lessons';
 import { Offered } from '../lessons/Offered';
 import { useDecisionLog } from '../money/data';
-import { useDecisionsViews } from '../registers/data';
+import { useDecisionsViews, useManagesRegisters } from '../registers/data';
 import { viewHref } from '../registers/views';
 import { Log } from './Log';
 import { useDecisionWords } from './parts';
@@ -45,6 +45,7 @@ function Page({ view }: { view: LogView }) {
 
 function Decisions({ views }: { views: readonly LogView[] }) {
   const log = useDecisionLog();
+  const manages = useManagesRegisters();
   if (log.isPending) return <Coming view="log" />;
   if (!log.data)
     return (
@@ -52,7 +53,8 @@ function Decisions({ views }: { views: readonly LogView[] }) {
         <NotLoaded error={log.error} onRetry={() => void log.refetch()} />
       </Framed>
     );
-  if (!log.data.canManage && !log.data.decisions.length) return <Redirect href={'/run' as Href} />;
+  // Of an archived project a manager is told that none were recorded, though nothing of it can be changed any more.
+  if (!manages && !log.data.decisions.length) return <Redirect href={'/run' as Href} />;
   return <Log log={log.data} views={views} />;
 }
 

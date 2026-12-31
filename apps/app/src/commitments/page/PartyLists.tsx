@@ -135,7 +135,7 @@ function Row({ w, t, c, led, top, rule, me, links, today, said, ask, onSay }: Ro
   // Said only once they were asked to answer it (E168): of a delivery they weren't asked about the page says nothing.
   const delivered = c.delivered ? deliveredToYouText(locale, c.delivered, today) : null;
   const last = said ?? (mine?.expectedOn ? interpolate(w.expects, { date: w.longDay(mine.expectedOn) }) : mine?.confidence && mine.checkedOn ? interpolate(words.youSaid, { level: m.confidence[mine.confidence], date: w.day(mine.checkedOn) }) : null);
-  const date = c.due ? partyDate(m, locale, { due: c.due, agreed: c.agreed, otherDue: c.otherDue }) : '';
+  const date = c.due ? partyDate(m, locale, { ...c, due: c.due }) : '';
   const facts = [own && !(mine && own.owners.length === 1) ? w.names(own.owners.map((o) => o.name)) : '', !own?.percentComplete || c.kept || delivered ? '' : w.percentDone(own.percentComplete)].filter(Boolean);
   // Their own part that comes first stands on a line of its own. Where all of it waits for the project team itself, that is said once and not after each name.
   const before = c.kept || c.delivered ? [] : (links?.after ?? []);

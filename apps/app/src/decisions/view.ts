@@ -103,9 +103,9 @@ export function aheadOf<D extends Pick<Listed, 'status' | 'decideBy'>>(decisions
 const SOON = 14;
 
 /** What the log says first: the one furthest past its date, those wanted in two weeks, those to look back on, or how the last one turned out. */
-export function logHeadline(at: HeadlineAt, decisions: readonly Listed[]): HeadlineSaid {
+export function logHeadline(at: HeadlineAt, decisions: readonly Listed[], archived = false): HeadlineSaid {
   const say = headlines.decisions;
-  if (!decisions.length) return say.none(at);
+  if (!decisions.length) return archived ? say.noneEver(at) : say.none(at);
   const open = decisions.filter((d) => d.status === 'open' && d.decideBy !== null).map((d) => d.decideBy!).sort();
   if (open[0] && open[0] < at.today) return say.past(at, { n: calendarDaysBetween(open[0], at.today) });
   const soon = open.filter((day) => day <= addCalendarDays(at.today, SOON));
@@ -115,4 +115,10 @@ export function logHeadline(at: HeadlineAt, decisions: readonly Listed[]): Headl
   if (decisions.some((d) => d.status === 'open')) return say.waiting(at, { n: decisions.filter((d) => d.status === 'open').length });
   const last = decisions.filter((d) => d.outcome !== null).sort((a, b) => (b.decidedOn ?? '').localeCompare(a.decidedOn ?? ''))[0];
   return last?.outcome === 'better' || last?.outcome === 'as_expected' ? say.better(at, { better: last.outcome === 'better' }) : say.clear(at);
+}
+
+/** The same of what still waits alone, for the page of the space: where every decision is made, none is waiting. */
+export function waitingHeadline(at: HeadlineAt, decisions: readonly Listed[], archived = false): HeadlineSaid {
+  const waiting = decisions.filter((d) => groupOf(d) !== 'decided');
+  return decisions.length && !waiting.length ? headlines.decisions.clear(at) : logHeadline(at, waiting, archived);
 }

@@ -838,7 +838,8 @@
     "live": {
      "on": null,
      "done": false
-    }
+    },
+    "inContract": true
    },
    {
     "projectId": "01a2a291-7325-7b5e-a1bd-db36f6638cf8",
@@ -870,7 +871,8 @@
     "live": {
      "on": null,
      "done": false
-    }
+    },
+    "inContract": true
    }
   ]
  },
@@ -1346,7 +1348,8 @@
     "live": {
      "on": null,
      "done": false
-    }
+    },
+    "inContract": true
    },
    {
     "projectId": "01a2a291-7325-7b5e-a1bd-db36f6638cf8",
@@ -1378,7 +1381,8 @@
     "live": {
      "on": null,
      "done": false
-    }
+    },
+    "inContract": true
    },
    {
     "projectId": "01a2a292-116f-7baf-b999-573c5959e23e",
@@ -1407,7 +1411,8 @@
     "live": {
      "done": true,
      "on": "2026-10-28"
-    }
+    },
+    "inContract": true
    }
   ]
  },
@@ -1833,7 +1838,8 @@
     "live": {
      "on": null,
      "done": false
-    }
+    },
+    "inContract": true
    },
    {
     "projectId": "01a2a291-7325-7b5e-a1bd-db36f6638cf8",
@@ -1865,7 +1871,8 @@
     "live": {
      "on": null,
      "done": false
-    }
+    },
+    "inContract": true
    },
    {
     "projectId": "01a2a292-116f-7baf-b999-573c5959e23e",
@@ -1895,7 +1902,8 @@
     "live": {
      "done": true,
      "on": "2026-10-28"
-    }
+    },
+    "inContract": true
    }
   ]
  }

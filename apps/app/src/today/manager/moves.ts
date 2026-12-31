@@ -2,6 +2,7 @@ import type { AppRouterOutputs } from '@almodeer/server/router';
 import type { MovingWorkListProps, MovingWorkProps } from '../../drawings';
 import { movedIn } from '../../plan/moved';
 import { faceOf, sideOf } from '../faces';
+import { dueDay } from '../due';
 import type { PathFrom } from '../chain';
 
 export type MovePreview = AppRouterOutputs['plan']['moveUnfinishedPreview'];
@@ -42,7 +43,7 @@ export function movesOf(preview: MovePreview, { list, me, open }: PathFrom): Mov
       today,
       rows: rows.map(remaining),
       follow: following.length,
-      goLive: keyDate && keyDate.after > keyDate.before ? { from: keyDate.before, to: keyDate.after, due: { on: keyDate.deadline, ...(key?.otherDue ? { or: key.otherDue } : {}) } } : null,
+      goLive: keyDate && keyDate.after > keyDate.before ? { from: keyDate.before, to: keyDate.after, due: dueDay({ due: keyDate.deadline, otherDue: key?.otherDue ?? null, ...(key?.off ? { off: key.off } : {}) }) } : null,
     },
     list: { today, rows, following },
     count: moved.length,

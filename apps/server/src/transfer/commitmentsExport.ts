@@ -5,8 +5,8 @@
  * person is added that the page does not show: no scores and no counts of what anyone did.
  */
 import { writeXlsx, type WriteSheet } from '@almodeer/documents';
-import { hasSameOwners, isOwnCause, lowerConfidence, placeOf, type Commitment, type Confidence } from '@almodeer/domain';
-import { contractDateText, deliveredText, deliveredToYouText, doneText, messages, placeLabel, troubleLabel, troubleReason, waitsForText, whoWaitsText, type Locale } from '@almodeer/i18n';
+import { hasSameOwners, isOwnCause, lowerConfidence, placeOf, type Commitment, type Confidence, type DayOff } from '@almodeer/domain';
+import { contractDateText, deliveredText, deliveredToYouText, doneText, dueDayText, interpolate, messages, placeLabel, troubleLabel, troubleReason, waitsForText, whoWaitsText, type Locale } from '@almodeer/i18n';
 import type { OwedByThem, OwedToThem } from '../commitments/party';
 import type { PlanSnapshot } from '../plan/snapshot';
 
@@ -44,8 +44,8 @@ export function teamCommitmentsSheet(snapshot: Pick<PlanSnapshot, 'people' | 'pa
       join(language, x.owners.map((o) => nameOf(o.personId))),
       x.owedToPartyId ? (parties.get(x.owedToPartyId) ?? '') : '',
       date(x.due),
-      // While the contract gives two dates, the column holds the earlier one and this says so.
-      x.otherDue ? contractDateText(language, { due: x.due, other: { date: x.otherDue } }, { start: true }) : m.commitments.dueSource[x.dueSource],
+      // While the contract gives two dates, or one on a day off, the column holds the day the work is due by and this says so.
+      x.otherDue || x.off ? contractDateText(language, { due: x.due, other: x.otherDue ? { date: x.otherDue } : null, off: x.off }, { start: true }) : m.commitments.dueSource[x.dueSource],
       date(x.finish),
       { percent: x.percentComplete / 100 },
       x.kept ? doneText(language, null) : x.delivered ? deliveredText(language, x.delivered, { party: x.owedToPartyId ? parties.get(x.owedToPartyId) : null }) : placeLabel(language, placeOf(x, snapshot.today)),
@@ -64,16 +64,17 @@ export function teamCommitmentsSheet(snapshot: Pick<PlanSnapshot, 'people' | 'pa
   };
 }
 
-/** A row of their page, with the date each owner of their own work last said it will land. */
-export type PartyCommitmentRow = OwedToThem | (Omit<OwedByThem, 'owners'> & { owners: (OwedByThem['owners'][number] & { expectedOn: string | null })[] });
+/** A row of their page, with the contract's own day where that is a day off, and the date each owner of their own work last said it will land. */
+export type PartyCommitmentRow = (OwedToThem | (Omit<OwedByThem, 'owners'> & { owners: (OwedByThem['owners'][number] & { expectedOn: string | null })[] })) & { off?: DayOff };
 
 const RELATIONS = ['owes', 'owed'] as const;
 
 /**
  * A representative's own side only, in the two groups of their page and in its order. Their own work that cannot start yet waits, and is
- * never told as late; nor is what was delivered, nor anything owed to them. Each date says what it rests on.
+ * never told as late; nor is what was delivered, nor anything owed to them. Each date says what it rests on: that it is the
+ * contract's only where they can read its clause (`inContract`, by the task).
  */
-export function partyCommitmentsSheet(rows: readonly PartyCommitmentRow[], language: Locale, today: string): WriteSheet {
+export function partyCommitmentsSheet(rows: readonly PartyCommitmentRow[], language: Locale, today: string, inContract: ReadonlySet<string>): WriteSheet {
   const m = messages(language);
   const c = m.transfer.commitmentColumns;
   const ordered = RELATIONS.flatMap((relation) => rows.filter((r) => r.relation === relation));
@@ -85,14 +86,16 @@ export function partyCommitmentsSheet(rows: readonly PartyCommitmentRow[], langu
     const expected = theirs?.owners.map((o) => o.expectedOn).filter((d): d is string => d !== null).sort().pop() ?? null;
     // A delivery they were asked to answer; one they were not told of leaves the row open, and never late.
     const told = r.delivered ? deliveredToYouText(language, r.delivered, today) : null;
+    const read = inContract.has(r.taskId);
+    const both = r.due && r.otherDue ? { due: r.due, other: { date: r.otherDue } } : null;
     const stands = theirs?.overdue ? placeLabel(language, 'late') : troubleLabel(language, theirs?.waitsToStart ? 'waiting' : 'open');
     return [
       r.name,
       m.commitments.partyGroups[r.relation],
       theirs ? join(language, theirs.owners.map((o) => (o.partyName ? `${o.name} (${o.partyName})` : o.name))) : whoWaitsText(language, [], true),
       // Two dates of the contract are words, not a date to sort by: neither is agreed.
-      r.due && r.otherDue ? contractDateText(language, { due: r.due, other: { date: r.otherDue } }, { start: true }) : date(r.due),
-      r.due === null ? '' : m.commitments.dueSource[r.agreed ? 'baseline' : 'deadline'],
+      both ? (read ? contractDateText(language, both, { start: true }) : interpolate(m.commitments.due, { date: dueDayText(language, both.due, both.other.date) })) : date(r.due),
+      r.due === null ? '' : r.agreed ? m.commitments.dueSource.baseline : r.off ? contractDateText(language, { due: r.due, other: null, off: r.off }, { start: true }) : read ? m.commitments.dueSource.deadline : '',
       theirs ? { percent: theirs.percent / 100 } : '',
       r.kept ? doneText(language, null) : told ?? stands,
       date(r.doneOn),

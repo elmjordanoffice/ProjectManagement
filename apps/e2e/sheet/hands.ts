@@ -1,7 +1,7 @@
 /** The checks of a page that has one thing in hand: what is answered leaves, all else stays to be read, and the next one takes its place. */
 import type { Locator, Page } from '@playwright/test';
 import { crossing, type Box, type Goes } from '../../app/src/today/hand/ways.ts';
-import { boxes } from './boxes.ts';
+import { boxes, places } from './boxes.ts';
 import { hold, nothingLeft, pick, settle, step, type Check, type Lang } from './held.ts';
 
 /** What is in hand, by its first words, and what else of the page is there, each with where it stands and how strong it is itself. */
@@ -220,6 +220,21 @@ const unread: Check['run'] = async (page, lang) => {
   return (await go(page).innerText()) === (await counts.innerText()) ? null : 'counting it as accepted isn’t the orange button';
 };
 
+/** The client's report is offered once the client is known. It comes beside a heading that has the room for it, so nothing on the page moves then. */
+const comesLate: Check['run'] = async (page, lang) => {
+  const report = main(page).getByRole('button', { name: new RegExp(pick(lang, '^Report to', '^تقرير إلى')) });
+  await ready(page);
+  if (await report.count()) return 'the client is known already, so nothing is asked here';
+  const was = await places(page);
+  await main(page).getByRole('heading', { level: 1 }).click();
+  await report.waitFor({ timeout: 5000 });
+  const is = await places(page);
+  const moved = was.find((one) => !is.some((other) => other.id === one.id && (['l', 't', 'r', 'b'] as const).every((side) => Math.abs(other[side] - one[side]) < 0.5)));
+  if (moved || is.length !== was.length) return `“${moved?.id ?? 'a new tile'}” stands elsewhere once the report is offered`;
+  await report.scrollIntoViewIfNeeded();
+  return boxes(page);
+};
+
 /** The last of five waits as a line, by its record's name. One press, and it asks what its own tile asks, with every answer there is. */
 const brought: Check['run'] = async (page, lang) => {
   await ready(page);
@@ -322,6 +337,8 @@ export const hands: Check[] = [
   { story: 'p1-sponsor/own', width: 820, name: 'morning: the sponsor decides in turn, on a tablet', run: sponsor },
   { story: 'p1-all/many', width: 1440, name: 'morning: what is asked on All my projects is said in a tile that stays whole', run: across },
   { story: 'p1-all/day', width: 820, name: 'morning: what is asked on All my projects is said in a tile that stays whole, on a tablet', run: across },
+  { story: 'p1-morning/client', width: 1440, name: 'morning: nothing moves when the client’s report is offered a moment after the rest', run: comesLate },
+  { story: 'p1-morning/client', width: 820, name: 'morning: nothing moves when the client’s report is offered a moment after the rest, on a tablet', run: comesLate },
   { story: 'p1-morning/slow', width: 1440, name: 'morning: nothing can be pressed on a delivery before it is known what can be done with it', run: unread },
   { story: 'p1-morning/fails', width: 1440, name: 'morning: what the server refuses stays in hand, with the reason', run: refused(asks) },
   { story: 'p1-today/refused', width: 390, height: 844, name: 'morning: a question whose answer the server refuses stays in hand, with the reason, on a phone', run: refused(answers) },

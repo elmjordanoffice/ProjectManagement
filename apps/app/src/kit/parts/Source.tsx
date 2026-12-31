@@ -40,6 +40,9 @@ const ROOM = { finger: { top: 4, bottom: 21 }, pointer: { top: 2, bottom: 4 } } 
 /** A browser takes no `hitSlop`, so the room round the words is laid out. */
 const Room = ({ top, bottom }: { top: number; bottom: number }) => <View style={{ position: 'absolute', top: -top, bottom: -bottom, start: -4, end: -4 }} />;
 
+/** The most letters that stay in one piece in a line: a place such as "Clause 3.1" or "Annex B, clause 12.4". A document's whole name, or a longer way, may be longer than its line and breaks between its words. */
+const PLACE = 24;
+
 /** Where the words just before it stand, a press away from the document's own. It stands inside a sentence. */
 export function SourceLink({ source, after, short, named }: SourceLinkProps & {
   /** What it shows in a margin, where its place says the rest: "4.3". */
@@ -65,7 +68,7 @@ export function SourceLink({ source, after, short, named }: SourceLinkProps & {
       {({ hovered }) => (
         <>
           <Room top={top} bottom={bottom} />
-          <Words as={named ? 'body' : 'small'} tone={hovered || named ? 'ink' : 'mute'} piece style={line}>
+          <Words as={named ? 'body' : 'small'} tone={hovered || named ? 'ink' : 'mute'} piece={shown.length <= PLACE} style={line}>
             {shown}
           </Words>
         </>
@@ -164,7 +167,7 @@ export function QuietWay({ words, said, onPress, waiting = false }: NonNullable<
       {({ hovered }) => (
         <>
           <Room top={top} bottom={bottom} />
-          <Words as="small" tone={hovered ? 'ink' : 'mute'} piece style={isWeb ? { borderBottomWidth: 1, borderColor: c.control } : { textDecorationLine: 'underline', textDecorationColor: c.control }}>
+          <Words as="small" tone={hovered ? 'ink' : 'mute'} piece={words.length <= PLACE} style={isWeb ? { borderBottomWidth: 1, borderColor: c.control } : { textDecorationLine: 'underline', textDecorationColor: c.control }}>
             {words}
           </Words>
         </>

@@ -404,9 +404,10 @@ function reportShots(): Shot[] {
       },
     },
     draft('report-page', draftReady),
+    // Beside the sheet the note stands behind the name of its part, and on a phone alone.
     draft('report-edited', async (p, ar) => {
       await draftReady(p, ar);
-      await toTop(p.getByText(like(reportPaperWords(localeOf(ar)).note.typed)).first());
+      await toTop(p.getByText(within(reportPaperWords(localeOf(ar)).note.typed)).first());
     }),
     draft('report-flagged', async (p, ar) => {
       const { note } = reportPaperWords(localeOf(ar));

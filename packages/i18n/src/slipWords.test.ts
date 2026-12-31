@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { slipAr } from './messages/slipAr';
 import { slipEn } from './messages/slipEn';
+import { partsWords } from './partsWords';
 import { goLiveDays, goLiveSaid, landedLateness, postLaneSaid, postLaneWords, postSaid, slipBasis, slipByDay, slipChanged, slipDay, slipDone, slipDue, slipFixed, slipLanded, slipLargeSum, slipLateness, slipMore, slipMoved, slipMoves, slipNoDay, slipResult, slipRoom, slipRoomSaid, slipSentences, slipShare, slipSum, slipText, slipTold, type PostLane, type SlipReader } from './slipWords';
 
 /** What a reader sees: hard spaces read as spaces. */
@@ -78,7 +79,7 @@ it('reads a change that is a question with its own mark, and everything else wit
 });
 
 describe('go-live in short', () => {
-  const days = (at: SlipReader, ...of: [Parameters<typeof goLiveDays>[1], Parameters<typeof goLiveDays>[2], string?]) => goLiveDays(at, ...of).map((day) => seen(slipText(day)));
+  const days = (at: SlipReader, ...of: [Parameters<typeof goLiveDays>[1], Parameters<typeof goLiveDays>[2], (string | null)?, boolean?]) => goLiveDays(at, ...of).map((day) => seen(slipText(day)));
 
   it('is the contract’s day, then the pace so far, red once it is past the contract', () => {
     expect(days(en, live, asItIs)).toEqual(['31 Aug in the contract', '8 Dec at the pace so far']);
@@ -100,6 +101,11 @@ describe('go-live in short', () => {
   it('is the day it went live from then on', () => {
     expect(days(en, live, asItIs, '2027-09-02')).toEqual(['31 Aug in the contract', 'Live since 2 Sep']);
     expect(days(ar, live, null, '2027-09-02')).toEqual(['31 أغسطس في العقد', 'التشغيل منذ 2 سبتمبر']);
+  });
+
+  it('is go-live’s day, without a word of a contract, to whoever can’t read the clause that gives it', () => {
+    expect([days(en, live, null, null, true), days(ar, live, null, null, true)]).toEqual([['Go-live 31 Aug'], ['التشغيل 31 أغسطس']]);
+    expect(days(en, live, null, '2027-09-02', true)).toEqual(['Go-live 31 Aug', 'Live since 2 Sep']);
   });
 });
 
@@ -240,5 +246,15 @@ describe('the post, said', () => {
     const heard = (locale: 'en' | 'ar', lane: PostLane) => seen(postLaneSaid(locale, postLaneWords(locale, lane)));
     expect(heard('en', time)).toBe('Time. What we promised: 31 August. 25% used. 8 December, 99 days late at the pace so far. 26 September, 26 days late if the rest goes to plan.');
     expect(heard('ar', work)).toBe('العمل. ما التزمنا به: كله. بقيمة 374,400 ريال. اكتمل 10%، محسوبًا بميزانيته.');
+  });
+});
+
+describe('a day the app worked out, on a drawing and in its list', () => {
+  it('is the earliest where it rests on the plan, stands at the pace so far where it rests on that, and is never called expected', () => {
+    const [english, arabic] = [slipEn.list, slipAr.list];
+    expect([english.plan, arabic.plan]).toEqual(['The earliest day of each, if the rest goes to plan.', 'أقرب موعد لكل منها إذا سار باقي العمل وفق الخطة.']);
+    expect([english.pace, arabic.pace]).toEqual(['Where each one lands at the pace so far.', 'موعد كل منها بالوتيرة الحالية.']);
+    expect([partsWords('en').key.lands, partsWords('ar').key.lands]).toEqual(['Earliest', 'أقرب موعد']);
+    for (const words of [english, arabic, partsWords('en').key, partsWords('ar').key]) expect(JSON.stringify(words)).not.toMatch(/expected|متوق/i);
   });
 });

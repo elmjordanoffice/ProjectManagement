@@ -6,13 +6,14 @@
  * waits for them past their dates.
  */
 import pg from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createPool, DEMO } from '@almodeer/db';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { createDb, createPool, DEMO, withContext, type Tx } from '@almodeer/db';
 import { twoListsOf } from '@almodeer/domain';
 import { readXlsx } from '@almodeer/documents';
-import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
+import { OTHER, prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
 import { roleUrl } from '../../../packages/db/scripts/env';
 import { createApp } from '../src/app';
+import { partyCommitments, partyHead, withDaysOff } from '../src/commitments/party';
 import { loadEnv } from '../src/env';
 import { appRouter } from '../src/router';
 import { baseEnv, client as clientFor, code, signIn } from './helpers';
@@ -195,6 +196,237 @@ describe('a client and a vendor', () => {
     }
     const { lines } = await api('salma').since.list.query({ projectId: P, space: 'today' });
     expect(lines.filter((l) => l.kind === 'task_changed').map((l) => l.task)).toEqual(['Anonymised test data from the client']);
+  });
+
+  describe('a date the contract sets on a day off', () => {
+    // Annex B, B.5 gives 15 May, a Saturday: the Schedule holds the working day before it. The client's own piece is given the same clause here.
+    const SATURDAY = { on: '2027-05-15', by: '2027-05-13', holiday: false };
+    const THEIRS = { salma: 'Anonymised test data from the client', rami: 'Production environment ready' } as const;
+    const idOf = (who: keyof typeof THEIRS) => pieces.find((p) => p.name === THEIRS[who])!.id;
+    const pieceOf = async (who: keyof typeof THEIRS) => (await api(who).commitments.between.query({ projectId: P })).youOwe.find((p) => p.taskId === idOf(who))!;
+    let before: { id: string; deadline: string | null; deadline_source: string | null }[];
+    let shared: { id: string; shared_with_parties: string[] }[];
+
+    beforeAll(async () => {
+      before = (await owner.query('select id, deadline::text, deadline_source from plan_task where id = any($1)', [[idOf('salma'), idOf('rami')]])).rows;
+      shared = (await owner.query('select id, shared_with_parties from source_document where project_id = $1', [P])).rows;
+      await owner.query("update plan_task set deadline = '2027-05-13', deadline_source = 'Annex B, B.5' where id = $1", [idOf('salma')]);
+    });
+    afterEach(async () => {
+      for (const d of shared) await owner.query('update source_document set shared_with_parties = $2 where id = $1', [d.id, d.shared_with_parties]);
+    });
+    afterAll(async () => {
+      for (const t of before) await owner.query('update plan_task set deadline = $2, deadline_source = $3 where id = $1', [t.id, t.deadline, t.deadline_source]);
+    });
+
+    it.each(['salma', 'rami'] as const)('is the contract’s own day to %s, who can read the clause, on every page that says it', async (who) => {
+      expect(await pieceOf(who)).toMatchObject({ due: '2027-05-13', otherDue: null, off: SATURDAY });
+      const { commitments } = await api(who).commitments.party.query({ projectId: P });
+      expect(commitments.find((c) => c.taskId === idOf(who))).toMatchObject({ due: '2027-05-13', off: SATURDAY });
+      expect(commitments.filter((c) => 'off' in c).map((c) => c.name)).toEqual([THEIRS[who]]);
+      // The day is all that is told of it: neither where it was entered from nor anything of the clause.
+      expect(Object.keys((await pieceOf(who)).off!).sort()).toEqual(['by', 'holiday', 'on']);
+    });
+
+    it.each(['salma', 'rami'] as const)('is the working day alone to %s once the annex isn’t shared with their side, and says nothing of a clause', async (who) => {
+      await owner.query('update source_document set shared_with_parties = array_remove(shared_with_parties, $2) where project_id = $1', [P, parties[who]]);
+      const without = await pieceOf(who);
+      expect(without.due).toBe('2027-05-13');
+      // It is the same, field for field, as when the date names no clause at all.
+      const source = (await owner.query<{ deadline_source: string | null }>('select deadline_source from plan_task where id = $1', [idOf(who)])).rows[0]!.deadline_source;
+      try {
+        await owner.query('update plan_task set deadline_source = null where id = $1', [idOf(who)]);
+        const plain = await pieceOf(who);
+        expect(Object.keys(without)).toEqual(Object.keys(plain));
+        expect({ ...without, version: 0 }).toEqual({ ...plain, version: 0 });
+      } finally {
+        await owner.query('update plan_task set deadline_source = $2 where id = $1', [idOf(who), source]);
+      }
+      const told = JSON.stringify([without, (await api(who).commitments.party.query({ projectId: P })).commitments]);
+      expect(told).not.toMatch(/2027-05-15|"off"|holiday|B\.5|Annex|source/i);
+    });
+
+    /** Their row of the spreadsheet: the day, and what stands beside it of where that day comes from. */
+    const cellsOf = async (who: Who, name: string) => {
+      const [head, ...rows] = await spreadsheet(who);
+      const row = rows.find((r) => r.includes(JSON.stringify(name)))!;
+      return ['Due', 'Due date from'].map((column) => JSON.parse(row[head!.indexOf(JSON.stringify(column))]!) as unknown);
+    };
+    const foundOf = async (who: Who, name: string) => (await api(who).search.find.query({ projectId: P, query: name, browse: [] })).hits.find((h) => h.kind === 'commitment' && h.name === name);
+
+    it.each(['salma', 'rami'] as const)('is the contract’s own day in the spreadsheet and the search of %s too, and the working day alone, without a word of a contract, once the annex isn’t shared', async (who) => {
+      const name = THEIRS[who];
+      expect(await cellsOf(who, name)).toEqual([{ date: '2027-05-13' }, 'Due 15 May 2027 (a Saturday, so by 13 May)']);
+      expect(await foundOf(who, name)).toMatchObject({ due: '2027-05-13', off: SATURDAY });
+      await owner.query('update source_document set shared_with_parties = array_remove(shared_with_parties, $2) where project_id = $1', [P, parties[who]]);
+      expect(await cellsOf(who, name)).toEqual([{ date: '2027-05-13' }, '']);
+      const without = await foundOf(who, name);
+      expect(without).toMatchObject({ due: '2027-05-13', agreed: false });
+      expect(Object.keys(without!)).not.toContain('off');
+    });
+
+    it('is the contract’s own day in the team’s spreadsheet and search, and the working day alone to one of the team who can’t read the clause', async () => {
+      const name = THEIRS.rami;
+      const annexes = (await owner.query<{ id: string; shared_with_roles: string[] }>("select id, shared_with_roles::text[] from source_document where project_id = $1 and kind = 'annex'", [P])).rows;
+      try {
+        for (const [roles, off] of [[['team'], true], [[], false]] as const) {
+          await owner.query("update source_document set shared_with_roles = $2::project_role[] where project_id = $1 and kind = 'annex'", [P, roles]);
+          for (const who of ['layla', 'yousef'] as const) {
+            const reads = off || who === 'layla';
+            expect([who, off, await cellsOf(who, name)]).toEqual([who, off, [{ date: '2027-05-13' }, reads ? 'Due 15 May 2027 (a Saturday, so by 13 May)' : 'the date in the contract']]);
+            // By its owner's name, since by its own it is found as a task.
+            const hit = (await api(who).search.find.query({ projectId: P, query: 'Rami', browse: [] })).hits.find((h) => h.kind === 'commitment' && h.name === name);
+            expect([who, off, hit && 'off' in hit ? hit.off : null]).toEqual([who, off, reads ? SATURDAY : null]);
+          }
+        }
+      } finally {
+        for (const d of annexes) await owner.query('update source_document set shared_with_roles = $2::project_role[] where id = $1', [d.id, d.shared_with_roles]);
+      }
+    });
+
+    it('is the working day alone where the clause named isn’t in the contract, or can’t be read', async () => {
+      await owner.query("update plan_task set deadline_source = 'Annex B, B.99' where id = $1", [idOf('rami')]);
+      try {
+        const piece = await pieceOf('rami');
+        expect([piece.due, 'off' in piece]).toEqual(['2027-05-13', false]);
+      } finally {
+        await owner.query("update plan_task set deadline_source = 'Annex B, B.5' where id = $1", [idOf('rami')]);
+      }
+      // The reading of the days off fails: the pieces come as they are, and nothing is refused.
+      const reader = readerOf(DEMO.users.rami.id, DEMO.org);
+      const read = await rowsOf(reader);
+      const failing = { ...reader, db: { transaction: () => Promise.reject(new Error('no connection')) } as unknown as typeof reader.db };
+      expect(await withDaysOff(failing, P, read)).toEqual(read.rows);
+      expect((await withDaysOff(reader, P, read)).filter((r) => 'off' in r)).toHaveLength(1);
+    });
+
+    it('is told to nobody of another organisation or project', async () => {
+      const read = await rowsOf(readerOf(DEMO.users.rami.id, DEMO.org));
+      const other = readerOf(OTHER.pm.id, OTHER.org);
+      expect(await withDaysOff(other, P, read)).toEqual(read.rows);
+      expect(await withDaysOff(other, OTHER.project, read)).toEqual(read.rows);
+      // The clause named by a task of one project is looked for in no other.
+      expect(await withDaysOff(readerOf(DEMO.users.rami.id, DEMO.org), OTHER.project, read)).toEqual(read.rows);
+      const cookie = await signIn(built.app, OTHER.pm.email);
+      for (const org of [OTHER.org, DEMO.org]) expect(await clientFor(built.app, cookie, org).commitments.between.query({ projectId: P }).then(() => null, code)).not.toBeNull();
+      expect(await api('rami').commitments.between.query({ projectId: OTHER.project }).then(() => null, code)).not.toBeNull();
+    });
+
+    /** Go-live asked for by the same clause, while `read` looks. */
+    async function liveOnSaturday<T>(source: string | null, read: () => Promise<T>): Promise<T> {
+      const live = (await owner.query<{ id: string; deadline: string; deadline_source: string | null; finishes_on: string }>("select t.id, t.deadline::text, t.deadline_source, p.finishes_on::text from plan_task t join project p on p.id = t.project_id where p.id = $1 and t.deadline = p.finishes_on", [P])).rows[0]!;
+      const ask = async (day: string, from: string | null) => {
+        await owner.query('update plan_task set deadline = $2, deadline_source = $3 where id = $1', [live.id, day, from]);
+        await owner.query('update project set finishes_on = $2 where id = $1', [P, day]);
+      };
+      await ask(SATURDAY.by, source);
+      try {
+        return await read();
+      } finally {
+        await ask(live.finishes_on, live.deadline_source);
+      }
+    }
+    const finishOf = async (who: Who) => (await api(who).status.finishes.query()).find((f) => f.projectId === P)!;
+
+    it('is go-live’s own day too, to whoever reads the forecast and the clause, wherever the finish is said', async () => {
+      await liveOnSaturday('Annex B, B.5', async () => {
+        for (const who of ['layla', 'omar', 'yousef'] as const) {
+          expect(await finishOf(who), who).toMatchObject({ contract: SATURDAY.by, finish: { contract: { date: SATURDAY.by, source: 'Annex B, B.5', off: SATURDAY } } });
+          const { forecast, reasons, building, first } = (await api(who).status.read.query({ projectId: P }))!;
+          expect(forecast, who).toMatchObject({ contract: { off: SATURDAY }, chances: { off: SATURDAY } });
+          const likely = [...reasons, ...building, ...first.flatMap((one) => one.reasons)].filter((r) => r.key === 'likely_after_contract');
+          expect(likely.map((r) => r.off), who).toEqual(likely.map(() => SATURDAY));
+          if (who === 'layla') expect(likely.length).toBeGreaterThan(0);
+        }
+        // How far it lands from the contract's date is counted from the working day, as it was.
+        const { against } = (await api('layla').status.read.query({ projectId: P }))!.forecast!;
+        expect(against!.days).toBe(Math.round((Date.parse((await finishOf('layla')).finish!.atPace!.on) - Date.parse(SATURDAY.by)) / 86_400_000));
+      });
+    });
+
+    it('is go-live’s working day alone to a client or a vendor, and to whoever can’t read the clause', async () => {
+      await liveOnSaturday('Annex B, B.5', async () => {
+        for (const who of ['salma', 'rami'] as const) {
+          const told = await finishOf(who);
+          expect([told.contract, told.finish], who).toEqual([SATURDAY.by, null]);
+          expect(JSON.stringify(told), who).not.toMatch(/2027-05-15|"off"|B\.5|source/);
+          // They can read that clause, and it gives another day than the one they are told, so nothing says that the contract does.
+          expect(told.inContract, who).toBe(false);
+        }
+        const roles = (await owner.query<{ id: string; shared_with_roles: string }>("select id, shared_with_roles::text from source_document where project_id = $1 and kind in ('contract', 'annex')", [P])).rows;
+        await owner.query("update source_document set shared_with_roles = '{}' where id = any($1)", [roles.map((d) => d.id)]);
+        try {
+          for (const who of ['omar', 'yousef'] as const) expect((await finishOf(who)).finish!.contract, who).toEqual({ date: SATURDAY.by, source: 'Annex B, B.5' });
+        } finally {
+          for (const d of roles) await owner.query('update source_document set shared_with_roles = $2::project_role[] where id = $1', [d.id, d.shared_with_roles]);
+        }
+      });
+      expect(await liveOnSaturday(null, async () => (await finishOf('layla')).finish!.contract)).toEqual({ date: SATURDAY.by, source: null });
+    });
+
+    it('stands on Project health beside every date that rests on it, and changes nothing that is counted there', async () => {
+      const health = async () => {
+        const { rings, forecast } = await api('layla').status.health.query({ projectId: P });
+        const checks = rings.flatMap((r) => r.checks);
+        return { forecast, states: checks.map((c) => [c.key, c.state, c.count]), of: checks.flatMap((c) => c.items.flatMap((i) => (i.date === SATURDAY.by || i.off ? [[c.key, i.name, i.date, i.off ?? null]] : []))) };
+      };
+      await liveOnSaturday('Annex B, B.5', async () => {
+        const said = await health();
+        expect(said.forecast.contract).toEqual({ date: SATURDAY.by, source: 'Annex B, B.5', off: SATURDAY });
+        expect(said.of).toEqual(expect.arrayContaining([['finish_after_contract', 'Go-live', SATURDAY.by, SATURDAY], ['dates_expected_missed', 'Go-live', SATURDAY.by, SATURDAY]]));
+        expect(said.of.every(([, , , off]) => off)).toBe(true);
+        // With a clause that isn't in the contract the same dates count alike.
+        await owner.query("update plan_task set deadline_source = 'Annex B, B.99' where project_id = $1 and deadline = $2", [P, SATURDAY.by]);
+        const plain = await health();
+        expect(plain.states).toEqual(said.states);
+        expect(plain.of.map(([, , , off]) => off)).toEqual(said.of.map(() => null));
+        expect([plain.forecast.contract, plain.forecast.against]).toEqual([{ date: SATURDAY.by, source: 'Annex B, B.99' }, said.forecast.against]);
+      });
+      for (const id of [idOf('salma'), idOf('rami')]) await owner.query("update plan_task set deadline_source = 'Annex B, B.5' where id = $1", [id]);
+    });
+
+    const readerOf = (userId: string, orgId: string) => {
+      const db = createDb(pools.app);
+      return { db, orgId, run: <T,>(fn: (tx: Tx) => Promise<T>) => withContext(db, { userId, orgId }, fn) };
+    };
+    const rowsOf = (reader: ReturnType<typeof readerOf>) => reader.run(async (tx) => ({ rows: (await partyCommitments(tx, P, TODAY)).rows, calendar: (await partyHead(tx, P)).calendar }));
+  });
+});
+
+describe('the day of go-live, at the head of the frame', () => {
+  // Clause 4.4 of the contract gives 31 August. The contract is shared with the client, and the vendor has an annex of it alone.
+  const frameOf = async (who: Who) => (await api(who).status.finishes.query()).find((f) => f.projectId === P)!;
+  let contracts: { id: string; shared_with_parties: string[] }[];
+  let live: { id: string; deadline_source: string | null };
+
+  beforeAll(async () => {
+    contracts = (await owner.query("select id, shared_with_parties from source_document where project_id = $1 and kind = 'contract'", [P])).rows;
+    live = (await owner.query("select id, deadline_source from plan_task where project_id = $1 and deadline = '2027-08-31' and duration = 0", [P])).rows[0]!;
+  });
+  afterEach(async () => {
+    for (const d of contracts) await owner.query('update source_document set shared_with_parties = $2 where id = $1', [d.id, d.shared_with_parties]);
+    await owner.query('update plan_task set deadline_source = $2 where id = $1', [live.id, live.deadline_source]);
+  });
+
+  it('is the contract’s to whoever can read its clause, and only the day to a vendor who can’t', async () => {
+    for (const who of ['layla', 'yousef', 'omar', 'faris', 'salma'] as const) expect([who, await frameOf(who)]).toMatchObject([who, { contract: '2027-08-31', inContract: true }]);
+    const vendor = await frameOf('rami');
+    expect([vendor.contract, vendor.inContract]).toEqual(['2027-08-31', false]);
+    // It is the same, field for field, as when nobody wrote down where the day came from.
+    await owner.query('update plan_task set deadline_source = null where id = $1', [live.id]);
+    expect(await frameOf('rami')).toEqual(vendor);
+    expect(JSON.stringify(vendor)).not.toMatch(/4\.4|clause|annex/i);
+  });
+
+  it('follows whom the contract is shared with, and which clause the day was entered with', async () => {
+    const share = (who: 'salma' | 'rami', how: 'array_append' | 'array_remove') => owner.query(`update source_document set shared_with_parties = ${how}(shared_with_parties, $2) where project_id = $1 and kind = 'contract'`, [P, parties[who]]);
+    await share('rami', 'array_append');
+    await share('salma', 'array_remove');
+    expect([(await frameOf('rami')).inContract, (await frameOf('salma')).inContract]).toEqual([true, false]);
+    for (const source of ['Clause 99.9', null]) {
+      await owner.query('update plan_task set deadline_source = $2 where id = $1', [live.id, source]);
+      expect([source, (await frameOf('rami')).inContract]).toEqual([source, false]);
+    }
   });
 });
 

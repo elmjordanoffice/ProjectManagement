@@ -8,6 +8,7 @@ import { PAGE_HREF } from '../../shell/navOrder';
 import type { Over } from '../day';
 import { useDayActs } from '../dayData';
 import { faceOf } from '../faces';
+import { dueDay } from '../due';
 import { isLate, useAsk, type LateMatter } from '../manager/ask';
 import { questionTitle, sourcesOf } from '../manager/asking';
 import { leaving } from '../leave';
@@ -147,7 +148,7 @@ const ownRow = ({ commitment, askedBy, askedOn }: Extract<Matter, { kind: 'own' 
   name: commitment.name,
   days: commitment.lateBy,
   late: say.late(commitment.lateBy, commitment.milestone),
-  note: commitment.waiting ? all.waiting(commitment.waiting) : all.dueOf(commitment.due!, commitment.otherDue),
+  note: commitment.waiting ? all.waiting(commitment.waiting) : all.dueOf(dueDay({ ...commitment, due: commitment.due! })),
   since: askedBy && askedOn ? all.askedByOf(askedBy, askedOn) : undefined,
   open,
 });

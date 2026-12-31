@@ -202,7 +202,7 @@ function Work({ one: { name, due, steps, work }, by, mixed, label, today, readOn
         </Words>
       ) : null}
       <Opens small to={{ onPress: () => onWork(work.id) }} name={work.name} said={`${says}: ${isolateName(locale, work.name)}`} />
-      <Facts of={[mixed && !label && !work.linked ? w.suggestedDay : null, work.on ? slipDue({ locale, today }, { on: work.on, or: work.or }, true) : null, work.late ? <Late key="late" days={work.late} /> : null, handed ? interpolate(state.delivered, { day: slipDay({ locale, today }, handed.on, true) }) : null]} />
+      <Facts of={[mixed && !label && !work.linked ? w.suggestedDay : null, work.on ? slipDue({ locale, today }, { on: work.on, or: work.or, off: work.off }, true) : null, work.late ? <Late key="late" days={work.late} /> : null, handed ? interpolate(state.delivered, { day: slipDay({ locale, today }, handed.on, true) }) : null]} />
     </View>
   );
 }

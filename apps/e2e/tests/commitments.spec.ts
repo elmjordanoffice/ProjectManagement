@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { DEMO, USERS, darkTile, drawn, expectDemo, heading, holdReads, signInAs, trpc, expectPage, tile, leads, openPrivate, viewOf } from './helpers';
+import { DEMO, USERS, darkTile, drawn, expectDemo, heading, holdReads, signInAs, trpc, expectPage, tile, leads, openPrivate, projectButton, viewOf } from './helpers';
 import { closePanel, exactly, fact, mine, openTask, panelOf, typeTheDay, unfold } from './plan-pages';
 
 /**
@@ -557,6 +557,10 @@ test('a vendor’s page shows both lists, and says so when one is empty', async 
   const hosting = page.getByRole('list', { name: OWES }).getByRole('listitem').filter({ hasText: 'Production environment ready' });
   await expect(hosting.getByText('Waits for one delivery from the project team.', { exact: true })).toBeVisible();
   await expect(page.getByRole('main')).not.toContainText('Integrate with the hospital information system');
+  // The annex they can read gives a Saturday, so they are told that day and the working day before it. The contract itself isn't
+  // shared with them, so nothing says that it sets the day of go-live.
+  await expect(hosting.getByText(/^Due 15\s+May \(a\s+Saturday, so\s+by\s+13\s+May\)$/)).toBeVisible();
+  await expect(projectButton(page, 'Qamar patient portal')).toHaveAccessibleName(/^Qamar patient portal, Go-\u2060?live 31\sAug$/);
 });
 
 test('a client lands on what their side is waiting for, with what each side owes the other, and nothing of ours called late', async ({ page }) => {

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import type { TileSize } from '@almodeer/tokens';
-import { deliveryWords, finishedText, goLiveSaid, interpolate, slipDay, slipNoDay, slipSum, slipWords } from '@almodeer/i18n';
+import { deliveryWords, finishedText, goLiveSaid, interpolate, ownDay, slipDay, slipNoDay, slipSum, slipWords } from '@almodeer/i18n';
 import { Act, Figure, FigureLine, GroupHeading, Loading, NotLoaded, PinGrid, SumBar, Tile, CountStones, useLook, Words, type Press, type Way } from '../kit';
 import { useFinish } from '../plan/finish';
 import { PAGE_HREF } from '../shell/navOrder';
@@ -166,14 +166,16 @@ export function GoLiveTile({ size, of, open, tries }: { size: TileSize; of: GoLi
         <Words tone="mute" style={{ marginTop: 6 }}>
           {slipNoDay(locale, of)}
         </Words>
-        <PinGrid today={today} pins={[{ id: 'contract', on: of.contract, words: say.pinContract(of.contract) }]} said={goLiveSaid(at, { on: of.contract }, { plan: null, pace: null, unlinked: of.unlinked })} />
+        <PinGrid today={today} pins={[{ id: 'contract', on: ownDay({ on: of.contract, off: of.off }), words: say.pinContract(ownDay({ on: of.contract, off: of.off })) }]} said={goLiveSaid(at, { on: of.contract, off: of.off }, { plan: null, pace: null, unlinked: of.unlinked })} />
       </Tile>
     );
   }
-  const { contract, days, on, plan, pace } = of;
+  const { contract, off, days, on, plan, pace } = of;
+  // It is drawn on the day the contract gives; how late go-live lands is counted from the working day before a day off.
+  const asked = contract && ownDay({ on: contract, off });
   const basis = slipWords(locale).basis[of.basis];
   const late = days !== null && days > 0;
-  const pins = [...(contract && contract !== on ? [{ id: 'contract', on: contract, words: say.pinContract(contract) }] : []), { id: 'lands', on, words: contract === on ? say.pinContract(on) : slipDay(at, on, true), late }];
+  const pins = [...(asked && asked !== on ? [{ id: 'contract', on: asked, words: say.pinContract(asked) }] : []), { id: 'lands', on, words: asked === on ? say.pinContract(on) : slipDay(at, on, true), late }];
   return (
     <Tile size={size} name={t.goLive} open={open}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', columnGap: 16 }}>
@@ -186,7 +188,7 @@ export function GoLiveTile({ size, of, open, tries }: { size: TileSize; of: GoLi
           </View>
         ) : null}
       </View>
-      <PinGrid today={today} pins={pins} late={late && contract ? [contract, on] : null} said={goLiveSaid(at, { on: contract ?? on }, { plan, pace })} />
+      <PinGrid today={today} pins={pins} late={late && contract ? [contract, on] : null} said={goLiveSaid(at, { on: contract ?? on, off }, { plan, pace })} />
     </Tile>
   );
 }

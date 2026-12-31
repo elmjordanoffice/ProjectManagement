@@ -58,7 +58,7 @@ export const onPaperAr: typeof onPaperEn = {
     done: 'الإنجاز',
     payment: 'الدفعة',
     amount: 'المبلغ',
-    day: 'اليوم',
+    day: 'التاريخ',
     decision: 'القرار',
     sent: 'الإرسال',
     change: 'طلب التغيير',
@@ -108,6 +108,7 @@ export const onPaperAr: typeof onPaperEn = {
   facts: {
     status: 'الحالة',
     finish: 'الانتهاء',
+    contractDate: 'موعد العقد',
     cost: 'التكلفة',
     budget: 'الميزانية',
     range: 'من {from} إلى {to}',

@@ -37,7 +37,7 @@ const words = {
     /** Under an empty day's field that is narrow: one way to write it. */
     dayLike: 'For example 24 March 2027',
     /** The marks on a line of days, where no words beside them say what they are. */
-    key: { contract: 'Contract date', planned: 'Planned', done: 'Done', left: 'Planned', lands: 'Lands', baseline: 'Baseline' },
+    key: { contract: 'Contract date', planned: 'Planned', done: 'Done', left: 'Planned', lands: 'Earliest', baseline: 'Baseline' },
     ways: 'More',
     find: 'Find a name',
     found: plural({ zero: 'No names', one: '1 name', other: '{count} names' }),
@@ -104,7 +104,7 @@ const words = {
     more: plural({ one: 'عرض واحد آخر', two: 'عرض اثنين آخرين', other: 'عرض {count} أخرى' }),
     noDate: 'بلا موعد',
     dayLike: 'مثلًا: 24 مارس 2027',
-    key: { contract: 'موعد العقد', planned: 'المخطط', done: 'المنجز', left: 'المخطط', lands: 'المتوقع', baseline: 'خط الأساس' },
+    key: { contract: 'موعد العقد', planned: 'المخطط', done: 'المنجز', left: 'المخطط', lands: 'أقرب موعد', baseline: 'خط الأساس' },
     ways: 'المزيد',
     find: 'البحث عن اسم',
     found: plural({ zero: 'لا أسماء', one: 'اسم واحد', two: 'اسمان', few: '{count} أسماء', many: '{count} اسمًا', other: '{count} اسم' }),

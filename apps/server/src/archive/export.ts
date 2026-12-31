@@ -62,6 +62,14 @@ export class ExportTooLarge extends Error {
   }
 }
 
+/** One of its papers or registers couldn't be made. A copy that somebody may keep in place of the project is whole or isn't there. */
+export class ExportIncomplete extends Error {
+  constructor() {
+    super('incomplete');
+    this.name = 'ExportIncomplete';
+  }
+}
+
 /**
  * A file's path in the ZIP, in its folder, its name and its extension each cleaned, numbered when the
  * name is taken. `used` holds the paths already given.
@@ -140,9 +148,9 @@ export async function buildArchiveExport(
     zip[path] = bytes;
     return path;
   };
-  const fetched = async (path: string): Promise<Uint8Array | null> => {
+  const fetched = async (path: string): Promise<Uint8Array> => {
     const res = await fetchExport(path);
-    if (!res.ok) return null;
+    if (!res.ok) throw new ExportIncomplete();
     return new Uint8Array(await res.arrayBuffer());
   };
 
@@ -188,7 +196,7 @@ export async function buildArchiveExport(
       );
       file = `${title}.pdf`;
     }
-    if (!bytes) continue;
+    if (!bytes) throw new ExportIncomplete();
     const path = place(folder, file, bytes);
     index.push({
       n: index.length + 1,
@@ -211,7 +219,7 @@ export async function buildArchiveExport(
   const registersFolder = pair(messages('en').archive.export.registers, mAr.export.registers);
   for (const register of REGISTERS) {
     const bytes = await fetched(signLink(secret, registerExportPath(ex.project_id, register), { f: 'xlsx', l: lang, x: '0' }, grant));
-    if (bytes) place(registersFolder, `${register}.xlsx`, bytes);
+    place(registersFolder, `${register}.xlsx`, bytes);
   }
 
   // The index, in Excel and in PDF.

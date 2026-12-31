@@ -152,6 +152,7 @@ export function commitmentsFrom(plan: readonly PlanTask[], links: readonly (type
     managerPersonId: 'layla',
     keyTaskId: '31',
   });
+  const offs = new Map(plan.map((t) => [t.id, t.off]));
   return {
     today: TODAY,
     myPersonId: reader,
@@ -160,7 +161,8 @@ export function commitmentsFrom(plan: readonly PlanTask[], links: readonly (type
     people: PEOPLE.map(([id, name, roleTitle, kind, hasAccount]) => ({ id, name, roleTitle, partyId: kind, partyName: PARTIES[kind], partyKind: kind, hasAccount, onProject: true, told: kind === 'internal' && hasAccount && id !== 'omar' })),
     managers: ['layla', 'hana'],
     parties: (['internal', 'client', 'vendor'] as const).map((kind) => ({ id: kind, name: PARTIES[kind], kind })),
-    commitments,
+    // The contract's own day beside the working day before it, as the server puts it there for whoever can read the clause.
+    commitments: commitments.map((c) => ({ ...c, ...(c.dueSource === 'deadline' && offs.get(c.taskId) ? { off: offs.get(c.taskId)! } : null) })),
     told: [...checkins].flatMap((c) => (c.expectedOn && toldTo.includes(c.taskId) ? [{ taskId: c.taskId, expectedOn: c.expectedOn }] : [])),
     letterLanguage: runs(reader) ? 'en' : null,
     chains: blockedChains(commitments),

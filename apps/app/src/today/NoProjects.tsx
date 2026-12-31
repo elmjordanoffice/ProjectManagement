@@ -1,27 +1,34 @@
 import { formatDate, headlines } from '@almodeer/i18n';
-import { FootLinks, PageHead, Tile, TilePage, useLook, useTilesInFrame, Words } from '../kit';
+import { FootLinks, Loading, PageHead, Tile, TilePage, useLook, useTilesInFrame, Words } from '../kit';
 import { useCreateAccess } from '../newProject/data';
 import { FirstContract } from '../newProject/FirstContract';
 import { spoken } from './says';
 import { useToCheckWay } from './toCheck';
 
-/** Today for someone who is on no project yet: how the first one starts, for whoever may start it. */
+/**
+ * Today for someone who is on no project yet: how the first one starts, for whoever may start it. Its day is the one
+ * its line of months begins on. Until it is known, the day's line and the tile keep their room.
+ */
 export function NoProjects() {
   const { locale, m } = useLook();
-  const creates = useCreateAccess().data?.canCreate === true;
+  const access = useCreateAccess();
+  const today = access.data?.today;
   const toCheck = useToCheckWay();
-  const now = new Date();
   useTilesInFrame({ name: m.nav.spaces.today });
   return (
-    <TilePage head={<PageHead title={spoken(headlines.portfolio.none({ locale, today: now.toISOString().slice(0, 10) }))} line={formatDate(locale, now, 'full', 'local')} />}>
-      {creates ? (
+    <TilePage head={<PageHead title={spoken(headlines.portfolio.none({ locale, today: today ?? '' }))} line={today ? formatDate(locale, today, 'full') : undefined} awaits={access.isPending} />}>
+      {access.isPending ? (
+        <Tile size="full">
+          <Loading blocks={[{ kind: 'title' }, { kind: 'drawing', height: 264 }]} />
+        </Tile>
+      ) : access.data?.canCreate ? (
         <FirstContract />
       ) : (
         <Tile size="full">
           <Words>{m.overview.noProjectsBody}</Words>
         </Tile>
       )}
-      {toCheck ? <FootLinks ways={[toCheck]} /> : null}
+      {toCheck && !access.isPending ? <FootLinks ways={[toCheck]} /> : null}
     </TilePage>
   );
 }

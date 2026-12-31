@@ -21,15 +21,6 @@ export const archiveEn = {
     drafts: plural({ one: '1 draft', other: '{count} drafts' }),
     items: plural({ one: '1 item', other: '{count} items' }),
   },
-  sentence: {
-    /** For the managers. */
-    waiting: '{files} in the archive; {waiting} wait for you.',
-    waitingOne: '{files} in the archive; 1 waits for you.',
-    latest: '{files} in the archive; the latest added on {date}.',
-    /** For everyone else. */
-    readable: '{files} you can read; the latest added on {date}.',
-    none: 'No file here yet.',
-  },
   kinds: { sources: 'Contract and sources', plans: 'Plans', outgoing: 'Outgoing', files: 'Files', task_files: 'Task files', conversation_files: 'In the conversation' },
   fileKinds: {
     deliverable: 'Deliverable',
@@ -52,7 +43,6 @@ export const archiveEn = {
     in_conversation: 'In the conversation',
     cancelled: 'Cancelled',
   },
-  lifecycleLabel: 'Lifecycle',
   columns: {
     number: 'No.',
     title: 'Title',
@@ -61,9 +51,7 @@ export const archiveEn = {
     lifecycle: 'Lifecycle',
     date: 'Date',
     version: 'Version',
-    tags: 'Tags',
     addedBy: 'Added by',
-    size: 'Size',
     sha256: 'SHA-256',
     path: 'Where in the package',
   },
@@ -74,45 +62,7 @@ export const archiveEn = {
   coverKinds: { plan: 'Plan', payment_request: 'Payment request', change_request: 'Change request', report: 'Report', word_request: 'Request for word', closure_pack: 'Closure pack' },
 
   file: {
-    question: 'Is this the right file, and the latest?',
-    sentence: '{lifecycle} on {date}; version {k} of {n}.',
-    scan: 'A scan: stored and shown, never read.',
-    image: 'A picture: stored and shown, never read.',
-    textOnly: 'Text only. Download the file to see its layout.',
-    noPreview: 'This kind of file has no preview here. Download it to open it.',
-    previewLater: 'The preview is being drawn. It shows here in a moment.',
-    pagesShown: 'Showing the first {shown} of {count} pages. Download the file for the rest.',
-    page: 'Page {n}',
-    download: 'Download',
-    details: 'Details',
-    versions: 'Versions',
     versionRow: 'Version {k}',
-    history: 'History',
-    lifecycleSet: '{lifecycle} on {date}, set by {name}.',
-    /** The lifecycle as the history line names it. */
-    lifecycleAs: { received: 'Received', draft: 'Draft', approved: 'Approved', sent: 'Sent', signed: 'Signed', replaced: 'Replaced', on_task: 'On a task', in_conversation: 'In the conversation', cancelled: 'Cancelled' },
-    added: 'Added on {date} by {name}.',
-    signedCopyOf: 'The signed copy of {document}',
-    fromTask: 'Kept from the task “{task}”',
-    sharing: 'Shared with',
-    sharedWithNone: 'The managers only',
-    description: 'Description',
-    tags: 'Tags',
-    noTags: 'No tags',
-    date: 'Its date',
-    kind: 'Kind',
-    stage: 'Stage',
-    more: 'More',
-    setLifecycle: 'Set the lifecycle',
-    editTags: 'Tags',
-    editSharing: 'Sharing',
-    addVersion: 'Add a version',
-    editDetails: 'Edit the details',
-    openTask: 'Open the task',
-    openDocument: 'Open the document',
-    replacedBy: 'Replaced by version {k}.',
-    metadataOnly: 'You can see that this file exists, but not what it holds.',
-    notFound: 'This file is not in the archive, or is not shared with you.',
   },
 
   add: {
@@ -139,27 +89,16 @@ export const archiveEn = {
 
   keep: {
     action: 'Save in the archive',
-    title: 'Save this file in the archive',
-    note: 'The file stays on its task. The archive keeps the same stored file, with a kind, lifecycle, description and sharing of its own.',
-    kept: 'Saved in the archive.',
     instead: 'Save it in the archive instead',
     insteadTitle: 'Save the scan in the archive',
     insteadNote: 'A scan can’t be read into facts. It is stored and shown, found by its description, and the contract reading waits for a digital copy.',
     keptInstead: 'Saved in the archive as a scan.',
-    scanDescription: 'This PDF is a scan, so it is found by its description alone. Say in a few words what it is.',
-    pictureDescription: 'This is a picture, so it is found by its description alone. Say in a few words what it is.',
-    needed: '(needed)',
   },
 
   signedCopy: {
     action: 'Add the signed copy',
     open: 'Open the signed copy',
   },
-
-  lifecycleSheet: { title: 'Set the lifecycle', save: 'Set it', saved: 'Lifecycle set.' },
-  tagsSheet: { title: 'Tags', save: 'Save the tags', saved: 'Tags saved.' },
-  sharingSheet: { title: 'Who reads this file', save: 'Save', saved: 'Sharing saved.', parties: 'Parties' },
-  detailsSheet: { title: 'Edit the details', save: 'Save', saved: 'Details saved.' },
 
   check: {
     title: 'Check the archive',
@@ -230,17 +169,8 @@ export const archiveEn = {
   },
 
   archiving: {
-    action: 'Archive the project',
     title: 'Archive the project',
-    gapsReason: 'Why archive with {gaps} open?',
-    reasonHint: 'Kept with the archive. Up to 500 characters.',
-    whoReads: 'People on our side keep reading what they read now, read-only.',
-    guestsLose: '{party}’s representatives lose access: {names}.',
-    noGuests: 'No one outside our organisation has access to lose.',
-    confirm: 'Archive',
-    archived: 'Archived. Every space is read-only now.',
     onlyPm: 'Only the project manager archives the project.',
-    notClosing: 'A project is archived from Closing. Move it to Closing on Report → Stages first.',
     /** The banner's first words, in bold, kept on one line. */
     bannerReadOnly: 'Read-only.',
     banner: 'Archived on {date} · {name}.',
@@ -251,20 +181,15 @@ export const archiveEn = {
     bannerBenefits: 'Values can still be recorded.',
     /** A quiet link on an archived project's Today, to its Documents. */
     readArchive: 'Read the archive',
-    today: 'This project was archived on {date}. Nothing here needs you.',
     /** Its Today, over that link, when nothing is asked of the reader. */
     kept: 'Its documents, decisions and reports are kept here to read.',
     /** The line at the head of its Today, when a benefit's value is due: the one thing that is still written down. */
-    onlyValues: 'The project is archived. Only the values of its benefits are still recorded.',
+    onlyValues: 'Only the values of this project’s benefits are still recorded.',
   },
 
   restoring: {
-    action: 'Restore the project',
     title: 'Restore the project',
     reason: 'Why restore it?',
-    guests: 'Bring back the access that ended at archiving',
-    guestsNote: 'Only those switched on come back.',
-    noGuests: 'No one’s access ended at archiving.',
     manager: 'The project manager',
     managerHint: 'Chosen from the people on our side of the project. You are not added to it.',
     /** Where nobody of our side is left on it. */
@@ -273,34 +198,10 @@ export const archiveEn = {
     restored: 'Restored. The management stage is Closing, and the project can be changed again.',
   },
 
-  history: {
-    title: 'Archiving history',
-    archived: 'Archived on {date} by {name}.',
-    archivedWithGaps: 'Archived on {date} by {name}, with {gaps} open: {note}',
-    restored: 'Restored on {date} by {name}: {note}',
-    deletion_requested: 'Deletion asked for on {date} by {name}: {note}',
-    deletion_cancelled: 'Deletion cancelled on {date} by {name}.',
-  },
-
   export: {
-    action: 'Export the archive',
-    title: 'Export the archive',
-    note: 'One ZIP: every file as it is, the approved documents as their frozen copies, every register in Excel, and an index. It holds what only the managers read, so it is internal.',
-    language: 'Language of the index and folders',
-    languages: { en: 'English', ar: 'Arabic', both: 'Both' },
-    confirm: 'Make the export',
-    queued: 'Making the export. It shows below when it is ready.',
-    recent: 'Your exports',
-    none: 'No export yet.',
-    states: { queued: 'Being made', ready: 'Ready', failed: 'Not made', expired: 'Expired' },
-    ready: '{language}, made on {date}: {items}, kept until {until}.',
-    download: 'Download',
-    failed: 'The export wasn’t made. Make it again.',
-    tooLarge: 'Not made: its files come to more than 1 GB, the most one export holds.',
     internal: 'Internal: managers only',
     indexTitle: 'Archive index: {project}',
     indexMeta: '{organisation} · {project} · exported on {date}',
-    folderStage: '{n} {stage}',
     registers: 'Registers',
     index: 'Index',
   },
@@ -308,15 +209,8 @@ export const archiveEn = {
   retention: {
     settingsNote: 'When an archived project passes this period, owners and administrators are told. Nothing is deleted without an owner’s request.',
     untilDeleted: 'Until an owner deletes them',
-    viewsLabel: 'Which projects',
-    question: 'Which archived projects need a decision?',
-    sentence: plural({ one: '1 project archived, and it is past the keeping period.', other: '{count} projects archived; {past} past the keeping period.' }),
-    sentenceNone: plural({ one: '1 project archived, and it is not past the keeping period.', other: '{count} projects archived; none past the keeping period.' }),
-    /** With no keeping period set, no sentence speaks of one. */
-    sentenceKept: plural({ one: '1 project archived, kept until an owner deletes it.', other: '{count} projects archived, each kept until an owner deletes it.' }),
     keptFor: 'Archived projects are kept for {period}. After that, an owner decides whether to delete each one.',
     keptUntilOwner: 'Archived projects are kept until an owner deletes them.',
-    empty: 'No project is archived.',
     keepUntil: 'Kept until {date}',
     keptUntilDeleted: 'Kept until deleted',
     past: 'Past the keeping period',
@@ -326,7 +220,6 @@ export const archiveEn = {
     archivedOn: 'Archived on {date} by {name}',
     /** Whoever did it isn't known any more. */
     archivedAlone: 'Archived on {date}',
-    today: 'Today',
     delete: 'Delete this project for good',
     deleteTitle: 'Delete {project} for good',
     deleteNote: 'The request waits 30 days, and any owner can cancel it until then. After that the project and everything in it is deleted, and that can’t be undone. A record keeps its name, code, dates and who asked.',
@@ -341,14 +234,9 @@ export const archiveEn = {
     requestedToast: 'Deletion asked for. It happens in 30 days unless an owner cancels it.',
     cancel: 'Cancel the deletion',
     cancelled: 'Deletion cancelled.',
-    restore: 'Restore',
-    tombstones: 'Deleted projects',
     tombstone: '{name} ({code}): deleted on {date}, asked for by {by}; {files} and {records} went.',
     /** Whoever asked has left the organisation, so it no longer knows them. */
     tombstoneAlone: '{name} ({code}): deleted on {date}; {files} and {records} went.',
     recordsCount: plural({ one: '1 record', other: '{count} records' }),
   },
-
-  switcher: { archived: 'Archived' },
-  badge: 'Archived',
 };

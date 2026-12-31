@@ -28,6 +28,12 @@ describe('the project’s own line on a day when nothing needs the reader', () =
     expect(horizonOf([date('data', '2027-06-15', { or: '2027-06-22' })], null, TODAY)).toMatchObject({ first: TODAY, last: '2027-06-22', marks: [{ id: 'data' }, { id: 'data-or', on: '2027-06-22' }] });
   });
 
+  it('has go-live where the contract has it, on a day off too', () => {
+    const off = { on: '2027-05-15', by: '2027-05-13', holiday: false };
+    expect(horizonOf([], { is: 'asked', contract: off.by, off }, TODAY)).toMatchObject({ contract: '2027-05-15', ends: '2027-05-15', last: '2027-05-15' });
+    expect(horizonOf([], { is: 'lands', on: '2027-06-01', days: 19, basis: 'pace', contract: off.by, off, plan: null, pace: '2027-06-01' }, TODAY)).toMatchObject({ contract: '2027-05-15', ends: '2027-06-01' });
+  });
+
   it('isn’t drawn where there is nothing on it, or all of it is behind', () => {
     expect(horizonOf([], null, TODAY)).toBeNull();
     expect(horizonOf([date('live', '2027-04-01')], { is: 'live', on: '2027-04-01', days: 0 }, TODAY)).toBeNull();

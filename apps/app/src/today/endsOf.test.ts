@@ -10,6 +10,12 @@ describe('a project of the reader’s, on the calendar of their projects', () =>
   it('has its contract’s date, both finishes and its status in words', () => {
     expect(projectEnd('en', '2027-03-10', project, read({}), more)).toMatchObject({ start: '2027-01-01', due: { on: '2027-07-29' }, lands: { plan: '2027-07-10', pace: '2027-07-15' }, status: { stone: 'done', words: 'On track' }, met: false });
   });
+  it('has the contract’s own day beside the working day before it, where that is a day off', () => {
+    const off = { on: '2027-08-01', by: '2027-07-29', holiday: false };
+    const held = read({ finish: { ...read({}).finish!, contract: { date: '2027-07-29', source: 'Clause 4.4', off } } } as Partial<Read>);
+    expect(projectEnd('en', '2027-03-10', project, held, more).due).toEqual({ on: '2027-07-29', off });
+    expect(projectEnd('en', '2027-03-10', project, read({}), more).due).toEqual({ on: '2027-07-29' });
+  });
   it('says a live project went live, and draws no forecast of it', () => {
     const live = read({ status: 'finished', finish: { ...read({}).finish!, finished: { on: '2026-10-28', days: 28, accepted: true } }, live: { done: true, on: '2026-10-28' } } as unknown as Partial<Read>);
     expect(projectEnd('en', '2027-03-10', project, live, more)).toMatchObject({ lands: null, met: true, metOn: '2026-10-28', status: { words: 'Went live' } });

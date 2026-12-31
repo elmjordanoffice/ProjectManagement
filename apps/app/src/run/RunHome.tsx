@@ -8,7 +8,7 @@ import { dateLetter } from '../commitments/page/dateLetter';
 import { useAsks } from '../commitments/page/useAsks';
 import { later, useSayWhen } from '../commitments/page/useSayWhen';
 import { piecesOf } from '../commitments/page/view';
-import { groupOf, logHeadline } from '../decisions/view';
+import { groupOf, waitingHeadline } from '../decisions/view';
 import { useNotHeard } from '../foresight/data';
 import { silencesOf } from '../foresight/heard/read';
 import { Loading, NotLoaded, PageHead, Tile, TilePage, useLook, useTilesInFrame } from '../kit';
@@ -138,8 +138,7 @@ function usePageOf(data: CommitmentsData, tasks: PlanSnapshot['tasks'], pieces: 
     if (page.key === 'decisions' && decisions) {
       const c = decisionCounts(decisions.decisions, decisions.today);
       const line = w.decisionsOf({ lookBack: c.toLookBack, open: c.toMake, decides: decisions.canDecide, withSponsor: c.withSponsor, sponsor: sponsorAsked(decisions.decisions) });
-      const waiting = decisions.decisions.filter((d) => groupOf(d) !== 'decided');
-      const fact = { words: logHeadline({ locale, today: decisions.today }, waiting).lines.join(' '), needs: waiting.length > 0 };
+      const fact = { words: waitingHeadline({ locale, today: decisions.today }, decisions.decisions, !!project?.archivedOn).lines.join(' '), needs: decisions.decisions.some((d) => groupOf(d) !== 'decided') };
       return { ...at, line, fact, holds: { is: 'decisions', ...decisionDays(decisions.decisions.map((d) => ({ ...d, question: questionOf(locale, d), chosen: d.chosen && optionLabel(locale, d.chosen) })), decisions.today, decisions.canDecide) } };
     }
     if (page.key === 'notHeard' && silences.length) return { ...at, holds: { is: 'heard', lines: silences.map(({ line: l }) => ({ key: l.key, name: l.kind === 'party' && l.party ? l.party.name : l.name, last: l.lastWordOn })) } };

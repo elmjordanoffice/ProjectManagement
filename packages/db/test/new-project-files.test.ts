@@ -122,7 +122,7 @@ describe('a contract that has no project yet', () => {
   });
 
   it('is nobody’s who may not start a project here', async () => {
-    await expect(app.as(U.salma.id, ORG, (q) => keep(q, 'a'))).rejects.toThrow(/row-level security/);
+    await expect(app.as(U.salma.id, ORG, (q) => keep(q, 'a'))).rejects.toThrow('notAllowed');
   });
 });
 
@@ -176,6 +176,49 @@ describe('a contract that has no project yet goes, with its stored file,', () =>
     } finally {
       await listed(false);
       await rule(before);
+    }
+  });
+
+  it('also when it was on its way in as the right to start projects went, whichever of the two was first', async () => {
+    const [second, admin] = [await Conn.open('app'), await Conn.open('owner')];
+    /** Whether `q` waits for somebody else's change. */
+    const waits = (done: { yet: boolean }) =>
+      expect.poll(async () => done.yet || (await owner.as(null, null, (q) => q('select 1 from pg_locks where not granted'))).length > 0).toBe(true);
+    const takes = {
+      role: (q: Query, back = false) => q('update membership set role = $3 where org_id = $1 and user_id = $2', [ORG, U.yousef.id, back ? 'member' : 'guest']),
+      rule: (q: Query, back = false) => q('update organisation set project_creation = $2 where id = $1', [ORG, back ? 'members' : 'listed']),
+    };
+    await owner.commitAs(null, null, (q) => takes.rule(q, true));
+    try {
+      for (const take of Object.values(takes)) {
+        // The file first: what takes the right away waits until it is there, and takes it too.
+        const done = { yet: false };
+        let taking: Promise<unknown> = Promise.resolve();
+        await second.commitAs(U.yousef.id, ORG, async (q) => {
+          await keep(q, 'a');
+          taking = admin.commitAs(null, null, (own) => take(own)).then(() => (done.yet = true));
+          await waits(done);
+        });
+        await taking;
+        expect(await all()).toEqual([]);
+        await owner.commitAs(null, null, (q) => take(q, true));
+
+        // The right first: a file that waited for that isn't taken in.
+        const came = { yet: false };
+        let coming: Promise<unknown> = Promise.resolve();
+        await admin.commitAs(null, null, async (own) => {
+          await take(own);
+          coming = second.commitAs(U.yousef.id, ORG, (q) => keep(q, 'b')).then(() => 'kept', (error: Error) => error.message).then((how) => ((came.yet = true), how));
+          await waits(came);
+        });
+        expect(await coming).toBe('notAllowed');
+        expect(await all()).toEqual([]);
+        await owner.commitAs(null, null, (q) => take(q, true));
+      }
+    } finally {
+      await owner.commitAs(null, null, (q) => takes.role(q, true));
+      await second.close();
+      await admin.close();
     }
   });
 

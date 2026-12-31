@@ -5,6 +5,7 @@
  */
 import { chainWords } from './chainWords';
 import { ARABIC, secondCount } from './counts';
+import { dueDays, type DueDay } from './dayOff';
 import { dayWords, figured, type Figured } from './dayWords';
 import { formatNumber, formatPercent, interpolate, isolate, pluralise, type Locale } from './format';
 import { ar } from './messages/ar';
@@ -37,9 +38,9 @@ export function partyDayWords(locale: Locale, today: string) {
     /** `alone`: what it waits for stands beside it, so "both" is enough. */
     waits: (n: number, alone = false) => (alone && n === 2 ? w.steps.both : pluralise(locale, w.steps.waits, n, spelt(n))),
     /** The date of something they owe. One that was only agreed at first is never called due. */
-    mine: (on: string, agreed: boolean) => interpolate(agreed ? w.steps.agreed : w.steps.due, { date: date(on) }),
-    /** The date of something owed to them that comes after their own part. */
-    follows: (on: string, agreed: boolean) => interpolate(agreed ? w.steps.follows : w.steps.contract, { date: date(on) }),
+    mine: (of: DueDay, agreed: boolean) => interpolate(agreed ? w.steps.agreed : w.steps.due, { date: dueDays(locale, of, date) }),
+    /** The date of something owed to them that comes after their own part; `inContract`: they can read there that it is the contract's. */
+    follows: (of: DueDay, inContract: boolean) => interpolate(inContract ? w.steps.contract : w.steps.follows, { date: dueDays(locale, of, date) }),
     askWhen: (n: number, manager: string | null) => (calls(manager) === null ? pluralise(locale, w.ask.whenManager, n) : pluralise(locale, w.ask.when, n, { name: calls(manager)! })),
     /** The letter that asks, from the reader to the one who runs the project. */
     write: ({ project, name, manager, from, needs, deliveredOn }: { project: string; name: string; manager: string | null; from: string } & ({ needs: number; deliveredOn?: undefined } | { needs?: undefined; deliveredOn: string })) => {

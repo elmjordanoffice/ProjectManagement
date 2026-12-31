@@ -44,8 +44,6 @@ export const planPageAr: typeof planPageEn = {
     write: 'الكتابة هنا',
     missing: { acceptance: 'لم تُكتب بعد', engagement: 'لم تُكتب بعد', response: 'لم تُكتب بعد', owner: 'لا أحد بعد', influence: 'غير محدد', likelihood: 'غير محدد', impact: 'غير محدد', planned: 'لا موعد بعد', contract: 'لم يُحدَّد', other: 'لم يُكتب بعد' },
     noOne: 'لا أحد',
-    handedOver: 'المُخرَجات',
-    dated: 'المعالم',
   },
   edit: {
     open: 'تعديل {section}',
@@ -102,7 +100,6 @@ export const planPageAr: typeof planPageEn = {
     by: '{name}، {date}',
   },
   fill: {
-    title: 'ملء ما ينقص',
     from: 'في العقد',
     use: 'استخدام هذا النص',
     skip: 'تركه',

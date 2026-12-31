@@ -89,6 +89,16 @@ export function namesClause(text: string, clause: string): boolean {
   return new RegExp(`${CLAUSE_WORD}\\s+(?:${REF}\\s*(?:,|،|;|and|or|&|و|او)\\s*)*${exact}(?!\\d|\\.\\d)`, 'u').test(folded);
 }
 
+/** A row of a clause's own list, by its label: the "M4" of "Annex B, M4". */
+export const clauseRow = (source: string): string | null => source.split(/[,،]/).at(-1)!.trim().match(/^\p{L}+\d+$/u)?.[0] ?? null;
+
+/** Whether a clause is the one that a date was entered with: by its number, or by the row of it that a sentence begins with ("Annex B, M4" in B.2). */
+export function isClauseOf(source: string, { clause, text }: { clause: string; text: string }): boolean {
+  if (namesClause(source, clause)) return true;
+  const row = clauseRow(source);
+  return row !== null && new RegExp(`(?:^|[.;؛\\n]\\s*)${foldText(row).text}(?![\\p{L}\\p{N}])`, 'u').test(foldText(text).text);
+}
+
 /** The sentence a quote sits in. A clause number's point ends no sentence. */
 export function sentenceAround(text: string, start: number, end: number): string {
   let from = 0;

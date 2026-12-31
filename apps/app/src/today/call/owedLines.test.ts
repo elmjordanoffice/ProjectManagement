@@ -32,6 +32,16 @@ describe('what each side owes, on the brief for a call', () => {
     expect(dayOf(owed('a', '2027-06-15', { other: { on: '2027-06-22', source: 'Annex B, B.2' } }))).toEqual({ on: '2027-06-15', or: '2027-06-22' });
   });
 
+  it('gives the contract’s own day where that is a day off, and on paper the working day before it beside it', () => {
+    const off = { on: '2027-05-15', by: '2027-05-13', holiday: false };
+    const o = owed('Production environment ready', '2027-05-13', { off, from: { kind: 'contract', source: 'Annex B, B.5' } });
+    expect(dayOf(o)).toEqual({ on: '2027-05-13', or: null, off });
+    const { day, note } = owedOnPaper('en', today, { o, ...dayOf(o), ...owedNote('en', today, o) });
+    expect([bare(day), bare(note)]).toEqual(['15 May', 'A Saturday, so by 13 May. In the contract (Annex B, B.5)']);
+    // Once it was delivered it stands on that day alone.
+    expect(dayOf({ ...o, delivered: { on: '2027-03-09', daysAfter: 0, to: 'client' } })).toEqual({ on: '2027-03-09', or: null });
+  });
+
   it('counts the days to something they owe, and gives only the day once it has passed', () => {
     const entry = (on: string) => owed('d1', on, { kind: 'entry', label: 'D1', from: { kind: 'register' } });
     const soon = owedNote('en', today, entry('2027-03-15'));

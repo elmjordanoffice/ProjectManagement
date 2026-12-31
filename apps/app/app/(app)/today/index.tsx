@@ -25,7 +25,7 @@ export default function Today() {
   }
   // The sponsor's Today is their own home, archived project or not (docs/reports-and-sponsor.md section 3).
   if (projectRole === 'sponsor') return <Redirect href={PAGE_HREF.sponsorHome as Href} />;
-  if (project.archivedOn) return <ArchivedToday projectId={project.id} on={project.archivedOn} />;
+  if (project.archivedOn) return <ArchivedToday projectId={project.id} />;
   return <Between side="today">{todayOf(projectRole, project.id)}</Between>;
 }
 

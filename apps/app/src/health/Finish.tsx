@@ -137,10 +137,10 @@ function Releases({ releases, today }: { releases: readonly ReleaseLine[]; today
       {releases.length ? (
         <>
           <Rows label={w.title}>
-            {releases.map(({ id, name, href, due, soFar, chances, stands }) => (
+            {releases.map(({ id, name, href, due, off, soFar, chances, stands }) => (
               <DatedRow
                 key={id}
-                when={{ on: due }}
+                when={{ on: due, off }}
                 today={today}
                 name={name}
                 note={

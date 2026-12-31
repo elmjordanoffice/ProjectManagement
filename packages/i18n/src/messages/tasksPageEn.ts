@@ -71,7 +71,6 @@ export const tasksPageEn = {
     added: '{name} is added',
     notAdded: 'It isn’t added.',
     adding: 'A new task in {name}',
-    write: 'Its name',
     next: 'Enter adds it, and the next can be written',
     phaseSaid: '{done} of {all} done',
     phaseLate: p('{count} late', '{count} late'),
@@ -147,9 +146,7 @@ export const tasksPageEn = {
     shut: 'Close',
     close: 'Close this week',
     yours: 'You see your own weeks. The project manager sees everyone’s.',
-    failed: 'The weeks didn’t load',
     none: 'Nobody has work on this project yet',
   },
   empty: { title: 'No tasks yet', body: 'Add the first one, or bring a plan you already have into the Schedule.', read: 'Tasks show here once the project manager adds them.', schedule: 'Open the Schedule' },
-  hidden: { title: 'Tasks aren’t shared with your role' },
 };

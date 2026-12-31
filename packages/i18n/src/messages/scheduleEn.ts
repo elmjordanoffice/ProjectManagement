@@ -48,7 +48,7 @@ export const scheduleEn = {
   chooseSeveral: 'Choose several',
   stopChoosing: 'Done choosing',
   workingDays: 'Working days',
-  week: { run: '{first} to {last}', list: '{days}' },
+  week: { run: '{first} to {last}' },
   holidays: p('{week}, {count} holiday set', '{week}, {count} holidays set'),
   noHolidays: '{week}, no holidays set',
   saveBaseline: 'Save a baseline',
@@ -81,7 +81,6 @@ export const scheduleEn = {
   },
   phaseDone: 'Done',
   phaseOf: '{done} of {all} done',
-  fold: 'Hide the tasks of {name}',
   comments: p('{count} comment', '{count} comments'),
   choose: 'Choose {name}',
   span: '{from} to {to}',
@@ -131,7 +130,6 @@ export const scheduleEn = {
   foot: {
     lands: 'Go-live lands on ',
     basis: 'if the rest goes to plan',
-    sameDay: 'Go-live lands on {date}, as planned',
     until: '{date} in the Schedule until the work is moved.',
     nothingToMove: 'No work has fallen behind today, so there is nothing to move.',
     wouldMiss: p('{count}\u00A0contract date would be missed.', '{count}\u00A0contract dates would be missed.'),
@@ -146,7 +144,6 @@ export const scheduleEn = {
     moved: p('{count} task moved to start from today', '{count} tasks moved to start from today'),
     stays: 'The baseline and the contract’s dates stay.',
     short: 'Go-live {date}',
-    failed: 'What would move isn’t known right now',
   },
   chosen: p('{count} chosen', '{count} chosen'),
   bulk: {
@@ -197,7 +194,6 @@ export const scheduleEn = {
     summaryLink: 'a link on a phase is ignored',
     summaryRule: 'a date rule on a phase is ignored',
     fix: 'Fix',
-    fixed: 'Its date rule is taken off, so its links set its days',
   },
   empty: {
     title: 'No tasks yet',
@@ -207,8 +203,6 @@ export const scheduleEn = {
     days: p('{count} day for the work', '{count} days for the work'),
   },
   offer: { say: p('{count} date in the contract has no milestone here.', '{count} dates in the contract have no milestone here.'), go: p('Add it', 'Add them') },
-  hidden: { title: 'The Schedule isn’t shared with your role', body: 'Ask the project manager for the dates you need. What is yours to do is on Today.' },
-  failed: 'The Schedule didn’t load',
   keys: {
     title: 'Keyboard shortcuts',
     rows: 'Move between tasks',

@@ -16,7 +16,7 @@ import { en } from './messages/en';
 import { currencyName } from './moneyFormat';
 import { isolateName, joinList, personName } from './names';
 import { earlyReasons, paceText, type AgileForWords, type RingDomainWord } from './reportingWords';
-import { daysLate, landedLateness, slipDay, slipSum, slipText, type SlipBit, type SlipReader } from './slipWords';
+import { daysLate, landedLateness, slipDay, slipDue, slipSum, slipText, type SlipBit, type SlipReader } from './slipWords';
 
 const messages = (locale: Locale) => (locale === 'ar' ? ar : en);
 export const healthPageWords = (locale: Locale): typeof en.healthPage => messages(locale).healthPage;
@@ -269,6 +269,8 @@ export interface HealthRowSaid {
   name: string;
   note: string | null;
   on: string | null;
+  /** The contract's own day, where that is a day off and `on` the working day before it. */
+  off?: OffDay;
   late: string | null;
   /** It should have a date and has none. */
   undated?: true;
@@ -277,7 +279,7 @@ export interface HealthRowSaid {
 export function healthRow(at: HealthAt, check: HealthCheckSaid, item: Item): HealthRowSaid {
   const { locale } = at;
   const w = healthPageWords(locale).row;
-  const row = (note: string | null, on: string | null = null, more: Partial<HealthRowSaid> = {}): HealthRowSaid => ({ name: item.name, note, on, late: null, ...more });
+  const row = (note: string | null, on: string | null = null, more: Partial<HealthRowSaid> = {}): HealthRowSaid => ({ name: item.name, note, on, ...(on && item.off ? { off: item.off } : {}), late: null, ...more });
   const past = (note: string | null, due = item.date ?? null) => row(note, due, { late: due && due < at.today ? landedLateness(locale, at.today, { on: due, or: item.other?.date ?? null }) : null });
   const sum = () => slipSum(locale, item.amountMinor ?? 0n, at.money.digits, at.money.currency);
   switch (check.key) {
@@ -329,7 +331,7 @@ export function healthRow(at: HealthAt, check: HealthCheckSaid, item: Item): Hea
       return { ...row(review && retrospective ? w.neither : review ? w.noReview : w.noRetrospective), name: sprintName(locale, item.number ?? 0) };
     }
     case 'releases_after_due':
-      return row(item.likely ? interpolate(w.releaseLikely, { likely: slipDay(at, item.likely), due: slipDay(at, item.due!) }) : interpolate(w.releaseNothing, { due: slipDay(at, item.due!) }));
+      return row(interpolate(item.likely ? w.releaseLikely : w.releaseNothing, { likely: item.likely ? slipDay(at, item.likely) : '', due: slipDue(at, { on: item.due!, off: item.off }) }));
     case 'changes_unsent':
       return row(w.unsent);
     case 'no_criteria':
