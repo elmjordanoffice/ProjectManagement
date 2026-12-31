@@ -135,7 +135,7 @@ export const dayAr = {
   met: { request: 'إعداد طلب الدفعة', acceptance: 'قراءة القبول' },
   contract: { add: 'إضافة العقد', note: 'يبدأ التخطيط من المواعيد والالتزامات الواردة فيه بعد تأكيدها.' },
   plan: { open: 'فتح الجدول الزمني', note: 'بعد تحديد مواعيد العمل، تعرض هذه الصفحة كل يوم ما ينتظرك.' },
-  clear: { schedule: '{name} في الجدول الزمني', contract: 'موعده في العقد', named: '{name}، في العقد' },
+  clear: { contract: 'موعده في العقد' },
   parts: { start: 'يمكن أن يبدأ الآن', underWay: 'قيد التنفيذ', after: 'وبعد ذلك', coming: 'المواعيد القادمة', spare: 'حين يتسع الوقت' },
   plannedFrom: 'مخطط من {date}',
   later: {
@@ -236,7 +236,6 @@ export const dayAr = {
     ofBudget: 'الميزانية {amount}',
     costSaid: 'أُنفق {spent} من ميزانية قدرها {budget}.',
     costSaidOver: 'أُنفق {spent} من ميزانية قدرها {budget}، والتوقّع يتجاوزها بمبلغ {over}.',
-    nextDate: 'الموعد التالي في العقد',
     daysLeft: plural({ one: 'يوم متبقٍّ', two: 'يومان متبقيان', few: 'أيام متبقية', many: 'يومًا متبقيًا', other: 'يوم متبقٍّ' }),
     isToday: 'موعده اليوم',
     or: 'أو {date}',

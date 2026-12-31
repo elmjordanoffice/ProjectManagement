@@ -13,12 +13,16 @@ describe('what stands behind the thing in hand', () => {
     expect(plain(en.byDay('2027-03-15').words)).toBe('By 15 March');
     expect(en.byDay('2027-03-04')).toEqual({ words: '6 days late', late: true });
     expect(plain(ar.byDay('2027-03-15').words)).toBe('بحلول 15 مارس');
+    // A decision is late in one form, and a task in another.
+    expect([ar.byDay('2027-03-04').words, ar.byDay('2027-03-04', true).words]).toEqual(['متأخر 6 أيام', 'متأخرة 6 أيام']);
   });
 
   it('names the kind of record a line is about', () => {
     expect(en.kindOf('risk', 'R4')).toBe('Risk R4, to look at again');
     expect(ar.kindOf('risk', 'R4')).toBe('الخطر R4، للمراجعة من جديد');
     expect(en.kindOf('decision')).toBe('Decision');
+    // One with no number yet is still what it is.
+    expect([en.kindOf('risk', null), en.kindOf('issue'), ar.kindOf('risk', null), ar.kindOf('dependency')]).toEqual(['Risk, to look at again', 'Issue', 'الخطر، للمراجعة من جديد', 'الاعتمادية']);
   });
 });
 
@@ -29,12 +33,12 @@ describe('what was done', () => {
   });
 
   it('says a thing that was put off by its name', () => {
-    expect(en.putOff({ of: 'questions', who: 'Salma Nasser' }, false)).toBe('Questions for Salma: not this week');
-    expect(en.putOff({ of: 'questions', who: null }, false)).toBe('Questions for the client: not this week');
-    expect(en.putOff({ of: 'named', name: 'Your stand-up for today' }, true)).toBe('Your stand-up for today: not today');
-    expect(plain(ar.putOff({ of: 'questions', who: 'سلمى ناصر' }, false))).toBe('أسئلة سلمى: ليس هذا الأسبوع');
+    expect(en.putOff({ of: 'questions', who: 'Salma Nasser' }, false)).toBe('Not this week: questions for Salma');
+    expect(en.putOff({ of: 'questions', who: null }, false)).toBe('Not this week: questions for the client');
+    expect(en.putOff({ of: 'named', name: 'Your stand-up for today' }, true)).toBe('Not today: Your stand-up for today');
+    expect(plain(ar.putOff({ of: 'questions', who: 'سلمى ناصر' }, false))).toBe('ليس هذا الأسبوع: أسئلة سلمى');
     // A Latin name would tear the sentence apart, so the client is «العميل».
-    expect(ar.putOff({ of: 'questions', who: 'Salma Nasser' }, false)).toBe('أسئلة العميل: ليس هذا الأسبوع');
+    expect(ar.putOff({ of: 'questions', who: 'Salma Nasser' }, false)).toBe('ليس هذا الأسبوع: أسئلة العميل');
   });
 
   it('says why an ask can’t be taken back', () => {
@@ -81,6 +85,8 @@ describe('the day when nothing needs the reader', () => {
     expect([en.calmContract('31 Aug'), ar.calmContract('31 أغسطس')]).toEqual(['31 Aug, contract', '31 أغسطس، العقد']);
     expect(en.calmUntil(TODAY)).toEqual({ words: 'The next date in the contract is today' });
     expect(ar.calmUntil('2027-03-11')).toEqual({ words: 'يوم واحد حتى الموعد التالي في العقد' });
+    // A date first agreed is no date of the contract, and isn't said to be one.
+    expect([en.calmUntil('2027-03-15', true), en.calmUntil(TODAY, true)]).toEqual([{ figure: '5', words: 'days to the next date' }, { words: 'The next date is today' }]);
     expect(plain(en.nextOn('2027-06-15', '2027-06-22').words)).toBe('days left, 15 or 22 June');
     expect(plain(en.nextOn(TODAY).words)).toBe('It is today, 10 March');
   });

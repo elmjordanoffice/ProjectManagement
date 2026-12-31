@@ -22,6 +22,19 @@ export const questionFrom = ({ question, context, decideBy, task, involved }: Qu
   involved: [...involved],
 });
 
+/** A decision as far as it is made, the same on its page and in Today's panel: `never` where it isn't to be looked back on, which is an answer too. */
+export interface Deciding {
+  chosen: string | null;
+  why: string;
+  agreed: string[];
+  newDue: string | null;
+  look: string | null;
+  never: boolean;
+}
+export const UNDECIDED: Deciding = { chosen: null, why: '', agreed: [], newDue: null, look: null, never: false };
+/** The most a reason holds. */
+export const WHY_MOST = 2000;
+
 /** The sponsor's answer as far as it is given, the same on their Today and on the decision's page. */
 export interface AnswerDraft {
   chosen: string | null;

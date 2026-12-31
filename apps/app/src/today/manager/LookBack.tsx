@@ -2,12 +2,13 @@ import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import type { TileSize } from '@almodeer/tokens';
 import { DECISION_OUTCOMES, type DecisionOutcome, type Matter } from '@almodeer/domain';
-import { AnswerPills, Answers, ChosenChip, Done, Loading, NotLoaded, NotSaved, Row, Sides, Tile, TileActs, useLook, Words } from '../../kit';
+import { AnswerPills, Answers, ChosenChip, Done, LeadFoot, LeadLine, Loading, NotLoaded, NotSaved, Row, Sides, Third, Tile, TileActs, useLook, Words } from '../../kit';
 import { useTRPC } from '../../lib/trpc';
 import { optionLabel } from '../../money/decisionWords';
 import { Icon } from '../../ui/Icon';
 import { CheckIcon } from '../../ui/icons';
 import { useDayPage } from '../day';
+import { HandEnds, HandSays } from '../hand/Parts';
 
 /** From the best to the worst, two to a row. */
 const IN_ORDER: readonly DecisionOutcome[] = ['better', 'as_expected', 'mixed', 'worse'];
@@ -71,6 +72,43 @@ export function LookBackTile({ matter, size }: { matter: LookBackMatter; size?: 
         ) : null}
         {error ? <NotSaved error={error} /> : null}
       </Sides>
+    </Tile>
+  );
+}
+
+/** The same as the thing in hand: its four answers are what there is to do. */
+export function LookBackLead({ matter }: { matter: LookBackMatter }) {
+  const { layout, locale } = useLook();
+  const { go, visit, say } = useDayPage();
+  const read = useDecision(matter);
+  const turned = useTurned(matter);
+  const { error } = visit.of(matter.key);
+  const { decidedOn, question, decisionId } = matter.decision;
+  const chosen = read.data?.options.find((o) => o.id === read.data.decision.chosen?.id);
+  const phone = layout === 'phone';
+  return (
+    <Tile tone="lead" size="lead">
+      <HandSays>
+        <LeadLine words={say.tiles.look} />
+        <Words weight="600" record="whole" style={{ marginTop: phone ? 14 : 20 }}>
+          {question}
+        </Words>
+        {read.isPending ? <Loading blocks={[{ kind: 'button' }]} /> : read.isError ? <NotLoaded error={read.error} onRetry={() => void read.refetch()} /> : null}
+        {chosen ? <ChosenChip>{optionLabel(locale, chosen)}</ChosenChip> : null}
+        {decidedOn ? (
+          <Words as="note" tone="mute" style={{ marginTop: 12 }}>
+            {say.decidedOn(decidedOn, false)}
+          </Words>
+        ) : null}
+      </HandSays>
+      {error ? <NotSaved error={error} /> : null}
+      <LeadFoot>
+        <View style={phone ? { marginTop: -8 } : { flexBasis: '100%', maxWidth: 560 }}>
+          <AnswerPills answers={IN_ORDER.map((id) => ({ id, words: say.look.outcomes[id] }))} onAnswer={(id) => turned(id as DecisionOutcome)} />
+        </View>
+        <Third {...go({ href: `/run/decisions/${decisionId}` })}>{say.matter.openDecision}</Third>
+      </LeadFoot>
+      <HandEnds />
     </Tile>
   );
 }

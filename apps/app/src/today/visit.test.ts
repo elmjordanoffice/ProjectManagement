@@ -21,7 +21,7 @@ describe('what stands on the page while someone works through it', () => {
 
 describe('taking back a press on a matter that was done in part before', () => {
   const yousef = { words: 'Asked Yousef today', undo: () => undefined };
-  const asked: Handled = { busy: false, did: yousef, earlier: null, still: false, chosen: null, kept: null, error: null };
+  const asked: Handled = { busy: false, did: yousef, earlier: null, still: false, chosen: null, kept: null, asked: null, later: null, part: true, turn: 1, error: null };
 
   it('has the rest of it open at once, where the list on the page has it open', () => {
     expect(putBack(asked, true)).toMatchObject({ did: null, earlier: yousef, busy: false });

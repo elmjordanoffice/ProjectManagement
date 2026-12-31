@@ -63,7 +63,7 @@ export const mineDayAr = {
     nextOnce: 'يمكن أن تبدأ بعدها {name}، حين تنتهي أيضًا {names}.',
     nextOnceAll: 'يمكن أن تبدأ بعدها {name}، حين تنتهي أيضًا {names}.',
   },
-  parts: { next: 'التالي لك', waits: 'ما ينتظره عملك', stands: 'وضع عملك', commitments: 'التزاماتك', nextDate: 'موعدك التالي' },
+  parts: { next: 'التالي لك', waits: 'ما ينتظره عملك', stands: 'وضع عملك', commitments: 'التزاماتك' },
   held: {
     count: plural({ one: 'التزام واحد {on}', two: 'التزامان {on}', few: 'التزامات {on}', many: 'التزامًا {on}', other: 'التزام {on}' }),
     on: plural({ one: 'بانتظار مهمتك التي فات موعدها', two: 'بانتظار مهمتيك اللتين فات موعدهما', few: 'بانتظار {count} من مهامك فات موعدها', other: 'بانتظار {count} من مهامك فات موعدها' }),

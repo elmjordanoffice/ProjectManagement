@@ -7,7 +7,7 @@ import { usePeoplePrompts } from '../../commitments/peoplePrompts';
 import { usePrivateReviews } from '../../foresight/data';
 import { faceOf, sideOf } from '../faces';
 import { kindsShown } from './layout';
-import type { Lead } from './leading';
+import type { Opening } from './leading';
 import { useDayPage } from '../day';
 import { FootWays, useSinceWay, useStandupWay } from '../Parts';
 import { useMarks, useTalkRows } from '../Talk';
@@ -80,9 +80,9 @@ function useOffer() {
   };
 }
 
-/** What of it the tile holds, beside a dark tile about a milestone that was just met: that one says itself what waits for it. */
-export function useSpareBeside(lead: Lead | null) {
-  return useSpare().filter((row) => !(lead?.kind === 'met' && 'task' in row && row.task === lead.met.taskId));
+/** What of it the tile holds, beside a tile about a milestone that was just met: that one says itself what waits for it. */
+export function useSpareBeside(opening: Opening | null) {
+  return useSpare().filter((row) => !(opening?.kind === 'met' && 'task' in row && row.task === opening.met.taskId));
 }
 
 /** Work with no date: how many of each kind, and the way in. */
@@ -114,21 +114,21 @@ export function SparePanel() {
 }
 
 /** What a day with nothing late goes on with: what can begin where a date has just been met, and what is under way otherwise. */
-const goesOn = (commitments: readonly Commitment[], lead: Lead | null, today: string): Commitment[] => {
+const goesOn = (commitments: readonly Commitment[], opening: Opening | null, today: string): Commitment[] => {
   const until = addCalendarDays(today, SOON);
-  return lead?.kind === 'met' ? canStart(commitments, today, (on) => on <= until) : underWay(commitments);
+  return opening?.kind === 'met' ? canStart(commitments, today, (on) => on <= until) : underWay(commitments);
 };
 
 /** Whether anything stands in that tile; it does while it isn't known. */
-export function useGoesOn(lead: Lead | null): boolean {
+export function useGoesOn(opening: Opening | null): boolean {
   const { day, today } = useDayPage();
-  return !day.work.data || goesOn(day.work.data.commitments, lead, today).length > 0;
+  return !day.work.data || goesOn(day.work.data.commitments, opening, today).length > 0;
 }
 
-export function GoesOnTile({ lead, size }: { lead: Lead | null; size: TileSize }) {
+export function GoesOnTile({ opening, size }: { opening: Opening | null; size: TileSize }) {
   const { me, day, say, today, openTask } = useDayPage();
   const { work } = day;
-  const starts = lead?.kind === 'met';
+  const starts = opening?.kind === 'met';
   const name = starts ? say.parts.start : say.parts.underWay;
   if (!work.data) {
     return (
@@ -141,7 +141,7 @@ export function GoesOnTile({ lead, size }: { lead: Lead | null; size: TileSize }
   return (
     <Tile size={size} name={name}>
       <Rows>
-        {goesOn(work.data.commitments, lead, today).map((c) => {
+        {goesOn(work.data.commitments, opening, today).map((c) => {
           const owner = c.owners.map((o) => byId.get(o.personId)).find((p) => p !== undefined);
           const who = faceOf(owner && { name: owner.name, side: sideOf(owner.partyKind) }, me);
           const whose = who.name ? (

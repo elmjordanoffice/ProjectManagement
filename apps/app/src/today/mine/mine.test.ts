@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Matter } from '@almodeer/domain';
 import type { Commitment } from '../../commitments/data';
-import { askedAbout, begunStill, dateOf, heldBy, isBegun, mineLead, NOT_BEGUN, ownOpen, pathOfMine, sharesFrom, shownNext, startsAfter, waitedFor, waitsOfEach, type Begun, type Work } from './mine';
+import { askedAbout, begunStill, dateOf, heldBy, isBegun, mineLead, NOT_BEGUN, ownOpen, pathOfMine, sharesFrom, shownNext, startsAfter, tilesOf, waitedFor, waitsOfEach, type Begun, type Work } from './mine';
 
 const said = JSON.parse(readFileSync(new URL('../../../../e2e/sheet/answers/p1-mine.json', import.meta.url), 'utf8')) as { 'commitments.list': Work; 'matters.list': { matters: Matter[] } };
 const work = said['commitments.list'];
@@ -140,5 +140,26 @@ describe('a piece whose contract holds two dates', () => {
     expect(dateOf(work, release)).toBe('2027-06-15');
     expect(dateOf({ ...work, today: '2027-06-18' }, release)).toBe('2027-06-22');
     expect(dateOf({ ...work, today: '2027-06-30' }, release)).toBe('2027-06-15');
+  });
+});
+
+describe('what else needs them', () => {
+  const keys = (n: number) => Array.from({ length: n }, (_, i) => `${i}`);
+
+  it('has a tile each while there is room, in the list’s order, and the rest stand together in the last', () => {
+    expect(tilesOf(['a', 'b'], 2)).toEqual({ own: ['a', 'b'], stacked: [] });
+    expect(tilesOf(['a', 'b', 'c'], 2)).toEqual({ own: ['a'], stacked: ['b', 'c'] });
+    expect(tilesOf(['a', 'b', 'c', 'd'], 0)).toEqual({ own: ['a', 'b', 'c', 'd'], stacked: [] });
+    // Where four stand there already, the rest are one tile.
+    expect(tilesOf(['a', 'b'], 4)).toEqual({ own: [], stacked: ['a', 'b'] });
+  });
+
+  it('never loses one, and is never more than four, however many there are', () => {
+    for (let n = 0; n <= 12; n++)
+      for (let taken = 0; taken <= 3; taken++) {
+        const { own, stacked } = tilesOf(keys(n), taken);
+        expect([...own, ...stacked]).toEqual(keys(n));
+        expect(taken + own.length + Number(stacked.length > 0)).toBeLessThanOrEqual(4);
+      }
   });
 });

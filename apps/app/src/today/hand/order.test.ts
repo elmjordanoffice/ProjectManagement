@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest';
+import type { Matter } from '@almodeer/domain';
+import { inHand, inOrder } from './order';
+
+const TODAY = '2027-03-10';
+const one = (kind: Matter['kind'], key: string, on: string | null = null, state: Matter['state'] = 'open') => ({ kind, key, on, state, parts: [key] }) as unknown as Matter;
+const keys = (all: readonly { key: string }[]) => all.map((m) => m.key).join(' ');
+
+describe('the order in which things come into hand', () => {
+  it('has late work first, then what is past its day, then what is due within the week, then the contract’s facts, then the rest as the server has them', () => {
+    const list = [one('look_back', 'look'), one('facts', 'facts'), one('decision', 'far', '2027-04-20'), one('decision', 'near', '2027-03-15'), one('entry', 'risk', '2027-03-04', 'late'), one('questions', 'ask'), one('late', 'late', null, 'late'), one('chain', 'chain', null, 'late')];
+    expect(keys(inOrder(list, TODAY))).toBe('chain late risk near facts look far ask');
+  });
+
+  it('has each of them once', () => {
+    const list = [one('decision', 'past', '2027-03-08', 'late'), one('request', 'soon', '2027-03-11')];
+    expect(keys(inOrder(list, TODAY))).toBe('past soon');
+  });
+});
+
+describe('the thing in hand', () => {
+  const waits = (...of: (string | [string])[]) => of.map((key) => (typeof key === 'string' ? { key, rests: false } : { key: key[0], rests: true }));
+
+  it('is the first of them, and stays the one it is whatever comes before it', () => {
+    expect(inHand(waits('a', 'b'), null, null)?.key).toBe('a');
+    expect(inHand(waits('new', 'a', 'b'), { key: 'a', rests: false }, null)?.key).toBe('a');
+  });
+
+  it('is the next one once it has left', () => {
+    expect(inHand(waits('b', 'c'), { key: 'a', rests: false }, null)?.key).toBe('b');
+    expect(inHand(waits(), { key: 'a', rests: false }, null)).toBe(null);
+  });
+
+  it('is the one that was asked for, or taken back', () => {
+    expect(inHand(waits('a', 'b', 'c'), { key: 'a', rests: false }, 'c')?.key).toBe('c');
+    // Asked for, and gone meanwhile.
+    expect(inHand(waits('a', 'b'), { key: 'a', rests: false }, 'c')?.key).toBe('a');
+  });
+
+  it('gives its place to the others once all that can be done about it today is done', () => {
+    expect(inHand(waits(['ask'], 'b'), { key: 'ask', rests: false }, null)?.key).toBe('b');
+    expect(inHand(waits(['ask'], 'b'), null, null)?.key).toBe('b');
+    // Alone, or asked for again, it stays.
+    expect(inHand(waits(['ask']), { key: 'ask', rests: false }, null)?.key).toBe('ask');
+    expect(inHand(waits(['ask'], 'b'), { key: 'ask', rests: true }, null)?.key).toBe('ask');
+  });
+});

@@ -70,7 +70,7 @@ export const mineDayEn = {
     nextOnce: '{name} can start after it, once {names} is in too.',
     nextOnceAll: '{name} can start after it, once {names} are in too.',
   },
-  parts: { next: 'Next for you', waits: 'What your work waits for', stands: 'How your work stands', commitments: 'Your commitments', nextDate: 'Your next date' },
+  parts: { next: 'Next for you', waits: 'What your work waits for', stands: 'How your work stands', commitments: 'Your commitments' },
   /** The dark tile's line, which its figure begins: "19 commitments wait on your late task". */
   held: { count: plural({ one: 'commitment waits {on}', other: 'commitments wait {on}' }), on: plural({ one: 'on your late task', other: 'on your {count} late tasks' }) },
   all: plural({ one: 'Your task', other: 'Your {count} tasks' }),

@@ -8,29 +8,17 @@ import { lastDay } from '../commitments/page/useSayWhen';
 import { Act, Acts, Field, Go, useBringUp, useLook, useTell, Words } from '../kit';
 import { peopleOf } from '../registers/log/pick';
 import { WhoPicks } from '../registers/log/WhoPick';
+import { UNDECIDED, WHY_MOST } from './draft';
 import { Label, NearDay, Options, Refused, useNearDayOf } from './parts';
 import { ownOptions } from './view';
 import type { DecisionActs, DecisionRead } from './useDecision';
 import { Weighing } from './Weighing';
 
-const MOST = 2000;
-
-/** The decision as far as it is made: `never` where it isn't to be looked back on, which is an answer too. */
-interface Deciding {
-  chosen: string | null;
-  why: string;
-  agreed: string[];
-  newDue: string | null;
-  look: string | null;
-  never: boolean;
-}
-const NOTHING: Deciding = { chosen: null, why: '', agreed: [], newDue: null, look: null, never: false };
-
 export function Own({ read, acts, w, onBack }: { read: DecisionRead; acts: DecisionActs; w: DecisionPageWords; /** Back to asking the sponsor, where it was written for them. */ onBack?: (() => void) | undefined }) {
   const { layout, m } = useLook();
   const tell = useTell();
   const { decision, options, today } = read.of;
-  const form = useForm<Deciding>('decisionReason', decision.id, NOTHING);
+  const form = useForm('decisionReason', decision.id, UNDECIDED);
   const { why, agreed, newDue, never } = form.written;
   // What was chosen before may be an option no more, and a day may have passed.
   const chosen = options.some((o) => o.id === form.written.chosen) ? form.written.chosen : null;
@@ -73,7 +61,7 @@ export function Own({ read, acts, w, onBack }: { read: DecisionRead; acts: Decis
           </Words>
         </View>
       ) : null}
-      <Field kind="lines" label={w.why} help={w.whyHelp} value={why} onChange={(v) => form.set({ why: v.slice(0, MOST) })} />
+      <Field kind="lines" label={w.why} help={w.whyHelp} value={why} onChange={(v) => form.set({ why: v.slice(0, WHY_MOST) })} />
       {people.length ? (
         <View>
           <Label>{w.agreed}</Label>
