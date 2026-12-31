@@ -159,6 +159,10 @@ jobs:
       - name: Run
         run: pnpm --filter @almodeer/e2e exec playwright test ${{ matrix.group.run }} --trace off
 
+      - name: The page as it stood at each failure
+        if: failure()
+        run: find apps/e2e/test-results -name error-context.md -print -exec head -c 20000 {} \;
+
       # A failed picture comparison leaves the expected, actual and difference images here.
       - name: Keep the browser test results
         if: failure()

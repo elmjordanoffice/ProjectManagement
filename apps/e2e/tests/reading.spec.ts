@@ -122,7 +122,9 @@ test('the project manager asks Deputy to read the documents and reviews what it 
   await expect(page.getByRole('main').getByRole('button', { name: 'Confirm these 7 dates' })).toBeVisible();
 
   // Issues: the two dates are settled on Contract, by one of those its clauses give.
-  await openFromSidebar(page, 'Plan', 'Documents');
+  await openFromSidebar(page, 'Plan', 'Contract');
+  await viewOf(page, 'Documents').click();
+  await expectPage(page, 'Documents');
   await read.getByRole('link', { name: '4 points to settle', exact: true }).click();
   await expectPage(page, 'Contract');
   await expect(heading(page, '4 points to settle in the contract')).toBeVisible();

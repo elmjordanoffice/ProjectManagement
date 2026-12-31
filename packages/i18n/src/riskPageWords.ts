@@ -6,6 +6,7 @@
  */
 import { bothDays } from './bothDays';
 import { secondCount } from './counts';
+import { dayOffText, type OffDay } from './dayOff';
 import { formatDate, formatNumber, interpolate, pluralise, type Locale, type Plural } from './format';
 import { firstName, isolateName, joinList, names, personName } from './names';
 import type { SlipBit } from './slipWords';
@@ -16,6 +17,11 @@ const plural = (p: Plural): Plural => p;
 export type LogKind = 'risk' | 'issue' | 'assumption' | 'dependency';
 /** What an entry's date is for: to act on what it waits for, to review it, to check it, to get it, or to give it. */
 export type DateIsFor = 'act' | 'review' | 'check' | 'need' | 'give';
+/** Work of the plan with the day it is due, and the contract's own day where that is a day off. */
+export interface DatedTask {
+  due: string | null;
+  off?: OffDay | null;
+}
 
 const words = {
   en: {
@@ -501,7 +507,9 @@ export function riskPageWords(locale: Locale, today: string) {
     startsOn: (on: string) => interpolate(w.wait.starts, { date: day(on) }),
     messageTo: (person: string | null) => (person ? interpolate(w.message.to, { name: isolateName(locale, firstName(person)) }) : w.message.client),
     questionFor: (person: string | null) => (person ? interpolate(w.tied.question, { name: isolateName(locale, firstName(person)) }) : w.tied.questionAny),
-    taskDue: (due: string | null, or: string | null) => (due ? interpolate(or && or !== due ? w.tied.dueOr : w.tied.due, { date: bothDays(locale, due, or, { day }) }) : null),
+    /** When a tied task is due: both days while the contract gives two, and the contract's own with the working day before it where that is a day off. */
+    taskDue: ({ due, off }: DatedTask, or: string | null) =>
+      due ? interpolate(or && or !== due ? w.tied.dueOr : w.tied.due, { date: off && !or ? dayOffText(locale, off, { day }) : bothDays(locale, due, or, { day }) }) : null,
     /** An entry this one is tied to: "Dependency, no owner", "Risk, Yousef Karim". */
     tiedAs: (kind: string, at: { lacks: 'owner' | 'verifier' | null; owner: string | null; status: string }) => interpolate(w.tied.entry, { kind, state: at.lacks ? within(w.lacks[at.lacks]) : at.owner ? isolateName(locale, at.owner) : within(at.status) }),
     /** How an entry ended, and when: "Resolved on 2 March." */

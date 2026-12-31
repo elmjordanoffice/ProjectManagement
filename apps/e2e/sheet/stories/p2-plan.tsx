@@ -10,7 +10,7 @@ import project from '../answers/schedule.json';
 import weeks from '../answers/tasks.json';
 import scenarios from '../answers/whatif.json';
 import { bare, form, Pressed, type Name } from '../pressed';
-import { Refused, served, type Answers } from '../served';
+import { onceAsked, Refused, served, type Answers } from '../served';
 import type { Stories, Story } from '../story';
 
 type Out = AppRouterOutputs;
@@ -178,6 +178,7 @@ const stories: Stories = {
   client: at({ ...files, ...those.client, 'ask.offered': said['ask.offered'] }),
   vendor: at({ ...files, ...those.vendor, 'ask.offered': said['ask.offered'] }),
   loading: at({ 'me.get': said['me.get'], 'projects.list': said['projects.list'] }),
+  coming: page({ 'whatIf.dates': onceAsked(() => manager['whatIf.dates']) }),
   failed: page({ 'plan.get': refused }),
   noChanges: page({ 'whatIf.dates': refused, 'dates.view': refused }),
   noWaits: page({ 'gaps.list': refused, 'registers.proposals': refused }),

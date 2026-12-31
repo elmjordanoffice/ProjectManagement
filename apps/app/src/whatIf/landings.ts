@@ -2,7 +2,7 @@
  * A change as the drawings of dates and promises take it (drawings/slip): when each date of the contract would land, and what
  * the change moves where go-live stays. What if…'s offers and Plan's own page read it from here.
  */
-import { calendarDaysBetween, type ChangeDates, type WhatIfBase } from '@almodeer/domain';
+import { calendarDaysBetween, type ChangeDates, type WhatIfBase, type WhatIfPlan } from '@almodeer/domain';
 import type { Change, Landings, Milestone } from '../drawings/slip/contract';
 import type { Day } from '../kit/hand';
 
@@ -16,9 +16,9 @@ export const landsIn = ({ milestones, key }: Pick<ChangeDates, 'milestones' | 'k
 });
 
 /** The end date alone, for a list that says only what each change does to it. Null where the contract gives it no day to stand against. */
-export function endIn({ key, milestones }: Pick<ChangeDates, 'milestones' | 'key'>): Milestone | null {
+export function endIn({ key, milestones }: Pick<ChangeDates, 'milestones' | 'key'>, off?: WhatIfPlan['off']): Milestone | null {
   const other = milestones.find(({ taskId }) => taskId === key.taskId)?.other;
-  return key.contract ? { id: key.taskId ?? END, name: key.name ?? '', due: { on: key.contract, or: other?.date ?? null } } : null;
+  return key.contract ? { id: key.taskId ?? END, name: key.name ?? '', due: { on: key.contract, or: other?.date ?? null, off: key.taskId === null ? null : off?.[key.taskId] } } : null;
 }
 
 /** What a change does move while go-live stays, for its words. */

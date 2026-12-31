@@ -71,6 +71,24 @@ const addForm = z.object({
   signedCopyOf: z.uuid().optional(),
 });
 
+/** A file of the project with the same content, as far as it says what it was added as. */
+type Same = { id: string; supersedes_id: string | null; signed_copy_of: string | null; lifecycle: string | null; description: string | null; roles: string[]; parties: string[] };
+
+const alike = (a: readonly string[], b: readonly string[]) => [...a].sort().join() === [...b].sort().join();
+
+/**
+ * Whether a file that is there already is the version or the signed copy that is asked for, with the same words: then the answer to
+ * an earlier press was lost, and this one gets it. With other words it is refused as any file that is there twice, so that nobody
+ * takes those for kept. A version keeps its readers from the one before it, so only a signed copy's are asked.
+ */
+function isAsked(there: Same, f: Pick<z.infer<typeof addForm>, 'supersedes' | 'signedCopyOf' | 'lifecycle' | 'description' | 'roles' | 'parties'>): boolean {
+  if (!f.supersedes && !f.signedCopyOf) return false;
+  if (there.supersedes_id !== (f.supersedes ?? null) || there.signed_copy_of !== (f.signedCopyOf ?? null)) return false;
+  if ((there.description ?? '') !== (f.description ?? '')) return false;
+  if (!f.signedCopyOf && there.lifecycle !== (f.lifecycle ?? 'received')) return false;
+  return !!f.supersedes || (alike(there.roles, f.roles) && alike(there.parties, f.parties));
+}
+
 /** A title from the file name: no folders, no extension, separators read as spaces. */
 export function fileTitle(name: string): string {
   const base = name.split(/[\\/]/).pop() ?? name;
@@ -81,6 +99,11 @@ export function fileTitle(name: string): string {
 /** The project's day, carried into the transaction where the day is pinned, as the API's transactions carry it. */
 export async function pinDay(tx: Tx, env: Env): Promise<void> {
   if (env.ALMODEER_TODAY) await tx.execute(sql`select set_config('app.today', ${env.ALMODEER_TODAY}, true)`);
+}
+
+/** One upload of a file at a time, so that a press while an earlier one is still on its way finds what that one adds. Other files don't wait. */
+export async function oneUploadOf(tx: Tx, projectId: string, sha256: string): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`${projectId}:${sha256}`}, 0))`);
 }
 
 const MEDIA: Record<ArchiveFormat, string> = {
@@ -140,10 +163,13 @@ export function archiveRoutes({ env, db, files, session, orgHeader }: Deps) {
       const stored = await files.put(orgId, bytes);
       const result = await withContext(db, ctx, async (tx) => {
         await pinDay(tx, env);
-        const same = (
-          await tx.execute<{ id: string }>(sql`select id from source_document where project_id = ${projectId} and sha256 = ${stored.sha256} and kind <> 'answer' and status <> 'failed' limit 1`)
-        ).rows[0];
-        if (same) return { duplicate: same.id };
+        await oneUploadOf(tx, projectId, stored.sha256);
+        const there = (await tx.execute<Same>(sql`
+          select id, supersedes_id, signed_copy_of, lifecycle, description, shared_with_roles::text[] as roles, shared_with_parties::text[] as parties
+          from source_document where project_id = ${projectId} and sha256 = ${stored.sha256} and kind <> 'answer' and status <> 'failed'`)).rows;
+        const kept = there.find((d) => isAsked(d, f));
+        if (kept) return { kept: kept.id };
+        if (there[0]) return { duplicate: there[0].id };
         const id = (
           await tx.execute<{ id: string }>(
             sql`select app.add_archive_file(${projectId}, ${JSON.stringify({
@@ -184,6 +210,7 @@ export function archiveRoutes({ env, db, files, session, orgHeader }: Deps) {
         return refuse(c, 409, result.refused === 'alreadyReplaced' ? 'already_replaced' : result.refused);
       }
       if ('duplicate' in result) return refuse(c, 409, 'duplicate', { documentId: result.duplicate });
+      if ('kept' in result) return c.json({ id: result.kept, textState: kind.textState });
       log('info', 'archive.file_add', { document: result.id, format: kind.format, bytes: bytes.byteLength });
       return c.json({ id: result.id, textState: kind.textState }, 201);
     },

@@ -124,7 +124,7 @@ function InHand({ page, asks, mine }: { page: TasksPage; asks: Asks; mine: Owner
   const title = usePlace<TargetNode>(LEAD);
   const row = every.get(task.id)!;
   const late = task.late ? lateParts({ task, waits: [] }, today, w.schedule)[0]!.words : null;
-  const due = dueOf(row, w);
+  const due = dueOf(row, w, true);
   const source = task.deadlines[0]?.source;
   const facts = [due ? w.fill(late ? w.list.due : w.list.dueStart, { date: due }) : '', source ? clauseLabel(locale, source) : ''].filter(Boolean).join(w.comma);
   const [open, setOpen] = useState(false);
@@ -428,7 +428,7 @@ function Piece({ page, row, first }: { page: TasksPage; row: Row; first: boolean
 /** Where one's own piece stands. What only waits for others is told as waiting, never as late; a day after its own is said with how many days after, and what that rests on. */
 function saysOf(row: Row, today: string, w: TasksPage['w']): SayPart[] {
   const { task } = row;
-  const due = dueOf(row, w);
+  const due = dueOf(row, w, true);
   const quiet = (words: string): SayPart => ({ words, tone: 'mute' });
   if (deliveredOn(task)) return lineOf(row, today, w);
   const past = landsLate(row, w);

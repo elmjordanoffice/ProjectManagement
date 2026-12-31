@@ -6,6 +6,7 @@ import type { Confidence } from '@almodeer/domain';
 import type { TaskPanelWords } from '@almodeer/i18n';
 import type { StoneState } from '@almodeer/charts';
 import type { Commitment, CommitmentsData } from '../commitments/data';
+import type { Due } from '../kit/hand';
 import type { PlanSnapshot, PlanTask } from '../plan/data';
 
 export type FaceSide = 'you' | 'us' | 'client' | 'vendor';
@@ -164,7 +165,7 @@ export function after(taskId: string, list: readonly Pick<Commitment, 'taskId' |
 }
 
 /** How a piece that waits on others is told: how late it is, and beside that whom it waits for where its owner is another company's and it only waits for us. */
-export function waiterOf(c: CommitmentsData['commitments'][number], data: Listed & Pick<CommitmentsData, 'parties'>, w: TaskPanelWords, me: string | null): Waiter {
+export function waiterOf(c: CommitmentsData['commitments'][number], data: Listed & Pick<CommitmentsData, 'parties'>, w: TaskPanelWords, me: string | null, off?: Due['off']): Waiter {
   const people = new Map(data.people.map((p) => [p.id, p]));
   const outside = (id: string) => {
     const kind = data.parties.find((p) => p.id === people.get(id)?.partyId)?.kind;
@@ -176,7 +177,7 @@ export function waiterOf(c: CommitmentsData['commitments'][number], data: Listed
   const late = c.overdue && !(theirs && roots > 0 && me !== null && outside(me));
   const waits = roots > 2 ? w.waits.several : roots === 2 ? w.waits.both : w.waits.it;
   const given = c.kept ? null : (c.delivered ?? null);
-  const due = w.schedule.fill(w.schedule.dueStart, { date: w.schedule.dueDays(c.otherDue ? [c.due, c.otherDue] : [c.due]) });
+  const due = w.schedule.fill(w.schedule.dueStart, { date: w.schedule.dueDays({ on: c.due, or: c.otherDue, off }) });
   return {
     id: c.taskId,
     name: c.name,

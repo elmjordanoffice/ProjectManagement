@@ -81,6 +81,9 @@ describe('what the room says of itself', () => {
     expect(bare(ar.left(2, 'signs'))).toBe('مؤشران بلا إجابة');
     expect(both((w) => w.betweenOf({ least: 35, most: 35 }))).toEqual(['The work between: 35 days late', 'العمل بينها: متأخر 35 يومًا']);
     expect(both((w) => w.betweenOf({ least: 9, most: 35 }))).toEqual(['The work between: 9 to 35 days late', 'العمل بينها: متأخر ما بين 9 و35 يومًا']);
+    expect(both((w) => w.betweenOf({ least: 2, most: 5 }))).toEqual(['The work between: 2 to 5 days late', 'العمل بينها: متأخر ما بين 2 و5 أيام']);
+    expect(both((w) => w.betweenOf({ least: -1, most: 2 }))).toEqual(['The work between: 0 to 2 days late', 'العمل بينها: متأخر يومين على الأكثر']);
+    expect(both((w) => w.betweenOf({ least: 0, most: 1 }))).toEqual(['The work between: up to 1 day late', 'العمل بينها: متأخر يومًا واحدًا على الأكثر']);
     expect(bare(en.betweenOf({ least: -3, most: 0 }))).toBe('The work between: on time');
     expect(both((w) => w.keptOf(4, 1))).toEqual(['Kept 4 of the 5 ways written.', 'عدد الطرق المكتوبة 5، وأُبقي على 4 منها.']);
   });

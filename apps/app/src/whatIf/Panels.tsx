@@ -166,6 +166,12 @@ function DayPanel({ page: { w, plan, dates }, change, part, onClose, onChange }:
   );
 }
 
+/** A due day, with the contract's own where that is a day off. */
+const dueDay = ({ w, plan }: Pick<WhatIf, 'w' | 'plan'>, taskId: string, on: string): string => {
+  const off = plan.off?.[taskId];
+  return off?.by === on ? w.schedule.dueDays({ on, off }, true) : w.day(on);
+};
+
 /** Every commitment that would still land after its day, with whose it is and to whom. */
 export function LatePanel({ page, onClose }: { page: WhatIf; onClose: () => void }) {
   const { w, base, plan } = page;
@@ -184,7 +190,7 @@ export function LatePanel({ page, onClose }: { page: WhatIf; onClose: () => void
             return {
               id: c.taskId,
               name: c.name,
-              note: [w.fill(w.rest.due, { date: w.day(c.due) }), owners.length ? w.names(owners) : null, owedTo ? w.fill(w.rest.owed, { party: w.name1(owedTo) }) : null].filter(Boolean).join(' · '),
+              note: [w.fill(w.rest.due, { date: dueDay(page, c.taskId, c.due) }), owners.length ? w.names(owners) : null, owedTo ? w.fill(w.rest.owed, { party: w.name1(owedTo) }) : null].filter(Boolean).join(' · '),
               end: (
                 <Words as="note" weight="600" tone="lateInk" piece align="end">
                   {w.day(landsOn(c.dates, base))}
@@ -210,7 +216,7 @@ export function TasksPanel({ page, onClose }: { page: WhatIf; onClose: () => voi
   const item = (late: boolean) => (t: (typeof moved)[number]) => ({
     id: t.taskId,
     name: t.name,
-    note: late ? w.fill(w.rest.due, { date: w.day(t.deadline!) }) : w.wasSpan(t.asIsStart, t.asIsFinish),
+    note: late ? w.fill(w.rest.due, { date: dueDay(page, t.taskId, t.deadline!) }) : w.wasSpan(t.asIsStart, t.asIsFinish),
     end: (
       <Words as="note" weight="600" tone={late ? 'lateInk' : 'ink'} piece={!stacked} align={stacked ? 'start' : 'end'}>
         {late ? w.day(t.finish) : w.span(t.start, t.finish)}

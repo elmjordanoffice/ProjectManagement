@@ -1,5 +1,13 @@
 import type { Calendar } from '@almodeer/schedule';
+import type { Due } from '../kit/hand';
+import type { PlanTask } from './data';
 import { durationToFinish } from './format';
+
+/** The day a piece of work is due, or the two the contract holds, as the words and the drawings take them; with the contract's own day where that is a day off. */
+export const dueFrom = ([on, or]: readonly string[], off?: Due['off']): Due | null => (on === undefined ? null : { on, or: or ?? null, ...(off ? { off } : {}) });
+
+/** The contract's own for a piece of work. */
+export const contractDue = ({ deadlines, off }: Pick<PlanTask, 'deadlines' | 'off'>): Due | null => dueFrom(deadlines.map(({ date }) => date), off);
 
 /**
  * The change that makes the plan finish a task on the day its owner now expects (UX-14), used only

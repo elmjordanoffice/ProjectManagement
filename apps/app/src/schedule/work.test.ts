@@ -212,6 +212,14 @@ describe('what a row says', () => {
     const two = { ...m, start: '2027-06-06', finish: '2027-06-06', deadlines: [{ date: '2027-06-15' }, { date: '2027-06-22' }] } as Partial<PlanTask>;
     expect(says({ ...two, expected: '2027-07-11' }, 'today')[0]!.replaceAll('\u00A0', ' ')).toBe('11 Jul, 19 or 26 days late');
   });
+  it('says the contract’s own day where that is a day off, and the working day before it as long as there is room', () => {
+    const m = { milestone: true, start: '2027-04-25', finish: '2027-04-25', expected: '2027-04-25', deadlines: [{ date: '2027-05-13', source: null }], off: { on: '2027-05-15', by: '2027-05-13', holiday: false } } as Partial<PlanTask>;
+    expect(says(m)).toEqual(['25 Apr, due 15 May (a Saturday, so by 13 May)', '25 Apr, due 15 May', 'Due 15 May']);
+    expect(says(m, 'today', 'ar')[0]).toBe('25 أبريل، والاستحقاق 15 مايو (يوم السبت، أي بحلول 13 مايو)');
+    expect(says({ ...m, expected: null, unlinked: true })).toEqual(['Due 15 May (a Saturday, so by 13 May) · No work leads to it yet', 'Due 15 May · No work leads to it yet', 'No work leads to it yet']);
+    // How late it lands is counted from the day the work is due by.
+    expect(says({ ...m, expected: '2027-05-30' }, 'today')[0]).toBe('30 May, 17 days late');
+  });
   it('says as planned too that a piece ends past its day, with what holds it up or that it should have started', () => {
     const own = { start: '2027-03-01', finish: '2027-04-25', due: '2027-04-18', dueSource: 'baseline', assignees: [] } as Partial<PlanTask>;
     expect(says({ ...own, start: '2027-03-14' })).toEqual(['25 Apr, 7 days late']);

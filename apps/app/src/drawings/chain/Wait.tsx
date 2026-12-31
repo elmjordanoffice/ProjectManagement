@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { dayNumber, layWait } from '@almodeer/charts';
+import { opening, soBy } from '@almodeer/i18n';
 import type { Span } from '../../kit/hand';
 import { useLook } from '../../kit/look';
 import { Words } from '../../kit/Words';
@@ -12,7 +13,7 @@ import { monthOf, placed, useAxisWords, useChainWords, useWorkRoom } from './sha
 const stretch = ([from, to]: Span) => [dayNumber(from), dayNumber(to)] as const;
 
 /** What an answer does to a promised date, if it comes in time and if it takes as long as last time. */
-export function Wait({ today, what, due, clause, rows }: WaitProps) {
+export function Wait({ today, what, due, off, rows }: WaitProps) {
   const { locale, scale } = useLook();
   const say = useChainWords(today);
   const roomOf = useWorkRoom();
@@ -38,15 +39,12 @@ export function Wait({ today, what, due, clause, rows }: WaitProps) {
       return (
         <View style={{ alignItems: loose ? 'flex-start' : 'center' }}>
           <Words as="note" weight="600" align={loose ? 'start' : 'center'}>
-            {say.waitDue(what, due)}
+            {say.waitDue(what, due, off)}
           </Words>
-          {clause ? (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: loose ? 'flex-start' : 'center' }}>
-              <Words as="small" tone="mute">
-                {`${say.inClause(clause.on).trimEnd()}\u00A0`}
-              </Words>
-              {clause.source}
-            </View>
+          {off ? (
+            <Words as="small" tone="mute" align={loose ? 'start' : 'center'}>
+              {opening(soBy(locale, off, say.date))}
+            </Words>
           ) : null}
         </View>
       );
@@ -99,7 +97,7 @@ export function Wait({ today, what, due, clause, rows }: WaitProps) {
 
   return (
     <Drawing
-      said={say.waitSaid(what, due, rows.map((r) => ({ words: r.words, on: landsOf(r), stands: standsOf(r).words })))}
+      said={say.waitSaid(what, due, rows.map((r) => ({ words: r.words, on: landsOf(r), stands: standsOf(r).words })), off)}
       draw={(room) => {
         const laid = layWait(roomOf(room), data);
         return { height: laid.height, under: <Shapes of={laid.under} />, over: <Shapes of={laid.over} />, labels: placed(laid.places, words) };

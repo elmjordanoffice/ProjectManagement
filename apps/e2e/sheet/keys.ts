@@ -3180,6 +3180,25 @@ const checks: Check[] = [
   ...besidePanel('the conversation', 'p1-conversation/team', ['Announce', 'إعلان']),
   ...besidePanel('a list with its entry', 'p3-risks/slowOwner', ['Give it an owner', 'تعيين مسؤول']),
   {
+    name: 'Plan stands once all of it is there: the changes tried come with the drawing over them, and not under a page that can be pressed by then',
+    story: 'p2-plan/coming',
+    width: 1440,
+    run: async (page) => {
+      const main = page.getByRole('main');
+      await page.waitForFunction(() => document.documentElement.hasAttribute('data-held'), undefined, { timeout: 3000 });
+      await page.waitForTimeout(300);
+      if (await main.getByTestId('tile-lead').count()) return 'it stands without them';
+      if (!(await main.getByTestId('loading').count())) return 'nothing says that it is on its way';
+      await answers(page);
+      await main.getByTestId('tile-lead').waitFor({ timeout: 3000 });
+      return main
+        .getByRole('radiogroup')
+        .waitFor({ timeout: 1000 })
+        .then(() => null)
+        .catch(() => 'the changes aren’t there');
+    },
+  },
+  {
     name: 'a panel beside a page of tiles: a press with the pointer on what it half covers moves nothing',
     story: 'p4-reports/next',
     width: 1440,

@@ -118,7 +118,7 @@ export const onPaperAr: typeof onPaperEn = {
     budgetIs: 'الميزانية {budget}.',
     spentTo: 'أُنفق حتى {date} {spent} مقابل عمل قيمته {work}.',
     spent: 'أُنفق {spent} مقابل عمل قيمته {work}.',
-    rate: 'كلّف عمل بقيمة {unit} ما مقداره {cost}.',
+    rate: 'كلّف كل {unit} من العمل {cost}.',
     none: 'لم تُدخل أي تكاليف بعد.',
     tooEarly: 'من المبكر معرفة ما سيكلّفه.',
   },

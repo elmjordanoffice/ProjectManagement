@@ -40,7 +40,7 @@ import type { Answer } from './NewDaysBar';
 import { withNew } from './newRow';
 import { useNaming } from './useNaming';
 import { useNudge } from './useNudge';
-import { conflictsOf, countsOf, daysOf, endsLate, onlyToStart, owes, rowsOf, sayingsOf, shownDays, standingToday, type Saying, type ScheduleRow } from './work';
+import { conflictsOf, countsOf, daysOf, dueOf, endsLate, onlyToStart, rowsOf, sayingsOf, shownDays, standingToday, type Saying, type ScheduleRow } from './work';
 
 export type View = 'timeline' | 'table';
 export type PhoneView = 'date' | 'phase';
@@ -160,11 +160,11 @@ export function useSchedule(snapshot: PlanSnapshot) {
       const [from, to] = daysOf(row, reading);
       const stands = phase ? w.phase(phase.done, phase.all) : standingToday(row, today, w);
       const why = conflicts.get(task.id);
-      const due = phase || task.delivered ? [] : owes(task);
+      const due = phase || task.delivered ? null : dueOf(task);
       return [
         task.milestone ? w.milestone : null,
         w.between(from, to),
-        due.length ? w.fill(w.dueStart, { date: w.dueDays(due) }) : null,
+        due ? w.fill(w.dueStart, { date: w.dueDays(due, true) }) : null,
         endsLate(row, reading, w),
         ...(typeof stands === 'string' ? [stands] : [[stands.words, stands.why].filter(Boolean).join(w.comma), stands.also]),
         why ? w.conflict[why.why] : null,

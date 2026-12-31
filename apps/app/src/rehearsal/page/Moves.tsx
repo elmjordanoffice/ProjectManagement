@@ -20,7 +20,7 @@ export function Moves({ of, tried, rested, page, w, who }: { of: Picture; tried:
     const again = againSaid(of.of, risk);
     return (
       <>
-        <LateAgain of={of.of} lesson={of.lesson} due={page.plan?.tasks.find((t) => t.id === of.of.task.id)?.due ?? null} today={page.today} w={risk} />
+        <LateAgain of={of.of} lesson={of.lesson} task={page.plan?.tasks.find((t) => t.id === of.of.task.id)} today={page.today} w={risk} />
         {again ? <Words style={{ marginTop: 18, maxWidth: 640 }}>{again}</Words> : null}
       </>
     );

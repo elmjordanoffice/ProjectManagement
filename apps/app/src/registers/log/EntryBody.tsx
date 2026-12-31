@@ -296,7 +296,7 @@ export function Tied({ page, e, w, onOpen, onTask }: Of & { onOpen: (id: string)
           const at = page.plan?.tasks.find((x) => x.id === t.id);
           // What it does to the work, while it stands open: said here from the work's own side.
           const touches = e.open ? w.tied.task[e.kind as RaidKind] : null;
-          const stands = at?.delivered ? deliveredText(locale, at.delivered, { length: 'medium' }) : w.taskDue(at?.due ?? null, at?.deadlines[1]?.date ?? null);
+          const stands = at?.delivered ? deliveredText(locale, at.delivered, { length: 'medium' }) : w.taskDue(at ?? { due: null }, at?.deadlines[1]?.date ?? null);
           return <Row key={t.id} name={at?.name ?? t.name} plain note={<Facts of={[touches, stands]} />} {...(onTask && at ? { open: { onPress: () => onTask(t.id) }, caret: true } : null)} />;
         })}
         {questions.map((q) => (
