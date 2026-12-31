@@ -13,14 +13,20 @@ const SESSION = 'almodeer_session';
 /** The server's cookies by their names, each with the time it ends, or none. The server says what they are, and only the server reads them. */
 type Cookies = Record<string, { value: string; until: number | null }>;
 
+/** Whatever is in the safe after this is this installation's own, whether or not it was ever read. */
+async function write(now: Cookies): Promise<void> {
+  if (Object.keys(now).length) await SecureStore.setItemAsync(SESSION, JSON.stringify(now), OF_THIS_PHONE);
+  else await SecureStore.deleteItemAsync(SESSION, OF_THIS_PHONE);
+  local.set('opened', '1');
+}
+
 /** What was read, as every request needs it and opening the safe takes its time. What can't be put into the safe holds for as long as the app runs. */
 let known: Promise<Cookies> | null = null;
 
 async function read(): Promise<Cookies> {
   // An iPhone keeps what is in its safe when an app is deleted. Whoever installs it again starts signed out, as on a new phone.
   if (local.get('opened') === null) {
-    await SecureStore.deleteItemAsync(SESSION, OF_THIS_PHONE);
-    local.set('opened', '1');
+    await write({});
     return {};
   }
   return JSON.parse((await SecureStore.getItemAsync(SESSION, OF_THIS_PHONE)) ?? '{}') as Cookies;
@@ -38,8 +44,7 @@ function cookies(): Promise<Cookies> {
 
 async function keep(now: Cookies): Promise<void> {
   known = Promise.resolve(now);
-  if (Object.keys(now).length) await SecureStore.setItemAsync(SESSION, JSON.stringify(now), OF_THIS_PHONE);
-  else await SecureStore.deleteItemAsync(SESSION, OF_THIS_PHONE);
+  await write(now);
 }
 
 /** Who is signed in, for the head of a request. */

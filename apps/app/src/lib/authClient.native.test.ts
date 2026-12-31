@@ -30,7 +30,8 @@ async function opened() {
   vi.doMock('expo-web-browser', () => ({ openAuthSessionAsync: async (url: string) => browser(url) }));
   const { isSignedIn, signInAs, signInWith, signOut } = await import('./authClient.native');
   const { request } = await import('./request.native');
-  return { isSignedIn, signInWith, signOut, request, signIn: () => signInAs('layla@almodeer.example') };
+  const { goTo } = await import('../phone/server.native');
+  return { goTo, isSignedIn, signInWith, signOut, request, signIn: () => signInAs('layla@almodeer.example') };
 }
 
 /** Whom the server hears from when the app asks for something. */
@@ -57,6 +58,15 @@ describe('the session in the phone app', () => {
     expect(await app.signIn()).toBe(200);
     expect(await heardAs(app)).toBe(HELD);
     expect(asked.at(-1)).toMatchObject({ url: `${SERVER}/trpc/me.get`, init: { credentials: 'omit' } });
+    expect(await heardAs(await opened())).toBe(HELD);
+  });
+
+  it('outlives the first opening of all, in which the app was told its server', async () => {
+    device.clear();
+    answers = (url) => (url.endsWith('/dev/sign-in') ? signedIn() : Response.json({ providers: {}, devSignIn: true, devUsers: [] }));
+    const app = await opened();
+    expect(await app.goTo('almodeer.example.com')).toBeNull();
+    await app.signIn();
     expect(await heardAs(await opened())).toBe(HELD);
   });
 

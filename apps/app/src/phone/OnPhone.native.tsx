@@ -15,15 +15,15 @@ export function OnPhone({ children }: { children: ReactNode }): ReactNode {
   return server && !choosing ? children : <ServerPage now={server} />;
 }
 
-/** At sign-in, which server that is, and the way to another. */
-export function WhichServer(): ReactNode {
+/** Which server that is, and the way to another: at sign-in, and where it doesn't answer, as it may have moved. */
+export function WhichServer({ at = 'signIn' }: { at?: 'signIn' | 'trouble' }): ReactNode {
   const { locale } = useLook();
   const { server } = useServer();
   const w = serverPageWords(locale);
   return (
-    <View style={{ marginTop: 28, alignItems: 'flex-start' }}>
+    <View style={{ marginTop: at === 'trouble' ? 20 : 28, alignItems: 'flex-start' }}>
       <Words as="note" tone="mute">
-        {w.signInAt(shown(server))}
+        {at === 'trouble' ? w.askedAt(shown(server)) : w.signInAt(shown(server))}
       </Words>
       <Act small onPress={chooseAnother}>
         {w.another}

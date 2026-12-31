@@ -1,6 +1,6 @@
 /**
  * What the phone app says of the copy of Almodeer that it talks to: at its first opening, where it has to be told which, and at
- * sign-in, where another can be chosen. In a browser nobody reads this, as the address is what opened the page.
+ * sign-in and where nothing answers, where another can be chosen. In a browser nobody reads this, as the address is what opened the page.
  */
 import { interpolate, isolate, type Locale } from './format';
 
@@ -20,6 +20,8 @@ const words = {
       other: 'What is at {address} isn’t Almodeer. Check the address, or ask whoever invited you.',
     },
     at: 'You sign in at {address}.',
+    /** Where nothing came from it. */
+    asked: 'The address in use: {address}',
     another: 'Use another address',
   },
   ar: {
@@ -36,6 +38,7 @@ const words = {
       other: 'الموجود على {address} ليس «المدير». يُرجى التحقق من العنوان، أو سؤال صاحب الدعوة.',
     },
     at: 'تسجيل الدخول على {address}.',
+    asked: 'العنوان المستخدم: {address}',
     another: 'استخدام عنوان آخر',
   },
 } as const satisfies Record<Locale, unknown>;
@@ -49,5 +52,6 @@ export function serverPageWords(locale: Locale) {
     stayAt: (address: string) => interpolate(w.stay, { address: isolate(address) }),
     wrongAt: (why: AddressFault, address: string) => interpolate(w.wrong[why], { address: isolate(why === 'none' ? w.looksLike : address) }),
     signInAt: (address: string) => interpolate(w.at, { address: isolate(address) }),
+    askedAt: (address: string) => interpolate(w.asked, { address: isolate(address) }),
   };
 }
