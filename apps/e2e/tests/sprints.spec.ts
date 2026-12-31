@@ -548,7 +548,7 @@ test('F11: closing Sprint 4 on Thursday 11 March 2027: closing comes prepared, a
     const page = await open(browser, 'yousef', '/run/sprint');
     await page.getByRole('button', { name: 'Close Sprint 4', exact: true }).first().click();
     const sheet = page.getByRole('dialog', { name: 'Close Sprint 4' });
-    await expect(sheet.getByText(spaced('Its close records 7 of 21 points done.'))).toBeVisible();
+    await expect(sheet.getByText(spaced('Its close records 7 of 21 points done. 2 points were added on the way.'))).toBeVisible();
     await expect(sheet.getByRole('heading', { name: spaced('The 4 left open go to Sprint 5') })).toBeVisible();
     const going = sheet.getByRole('list', { name: 'Still open' }).getByRole('listitem');
     await expect(going).toHaveCount(4);
@@ -562,10 +562,15 @@ test('F11: closing Sprint 4 on Thursday 11 March 2027: closing comes prepared, a
     // No sprint runs now, and the next one can start on its day.
     await expect(page.getByRole('heading', { name: 'No sprint is running' })).toBeVisible();
     await expect(page.getByText(spaced('Sprint 5 can start on 14 March.'))).toBeVisible();
+    // The list of past sprints gives the count its closing panel gave, and so does the sprint's own page.
+    await expect(page.getByText(spaced('Closed with 7 of 21 points done · 2 points were added on the way'))).toBeVisible();
     await expect(page.getByRole('img', { name: spaced('The last three sprints finished 18, 17 and 7 points: 14 on average.') })).toBeVisible();
     await expect(page.getByRole('main').getByRole('link', { name: 'Plan Sprint 5', exact: true })).toBeVisible();
 
     // The backlog: the carried items in Sprint 5, each marked, and the opening hours back in "Not in a sprint".
+    await page.goto('/run/sprint/4');
+    await expect(page.getByRole('heading', { name: spaced('Closed with 7 of 21 points done') })).toBeVisible();
+    await expect(page.getByText(spaced('2 points were added on the way'))).toBeVisible();
     await page.goto('/plan/backlog');
     await expect(rowsIn(page, 'Sprint 5').filter({ hasText: drawn(BRANCH) })).toContainText(spaced('from Sprint 4'));
     await expect(rowsIn(page, 'Not in a sprint').filter({ hasText: HOURS })).toContainText(spaced('from Sprint 4'));

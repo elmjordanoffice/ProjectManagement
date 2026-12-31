@@ -96,9 +96,10 @@ function Opened({ name, back, ...page }: ReviewPage & { name: string; back: Reac
         {go}
       </View>
     ) : undefined;
-  const facts = review
+  const stands = review
     ? [w.fill(w.ritual.on, { date: w.long(review.heldOn) }), review.people.length ? w.count(w.ritual.took, review.people.length) : null, w.fill(w.ritual.by, { name: w.own(review.recordedBy) })]
     : [!sprint.offered ? w.fill(r.notYet, { date: w.long(sprint.endsOn) }) : starts ? w.fill(w.ritual.will, { date: w.long(record.day) }) : r.notRecorded];
+  const facts = [w.onTheWay(unit, figures.added), ...stands];
   const next = review?.nextLine ? (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 10 }}>
       <Words as="note" weight="600" piece>

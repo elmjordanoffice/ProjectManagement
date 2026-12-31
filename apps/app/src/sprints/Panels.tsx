@@ -221,10 +221,9 @@ export function PastRows({ w, past }: { w: Work['w']; past: SprintPage['past'] }
   return (
     <Rows label={w.pastList.title}>
       {past.map((s) => {
-        const unit = s.done?.pointsTenths == null || s.planned?.pointsTenths == null ? 'items' : 'points';
-        const size = (x: { pointsTenths: number | null; items: number }) => (unit === 'points' ? x.pointsTenths! / 10 : x.items);
-        const how = s.state === 'cancelled' ? w.fill(w.pastList.cancelled, { reason: w.own(s.cancelReason ?? '') }) : s.done && s.planned ? w.doneOf(w.one.closed, unit, size(s.done), size(s.planned)) : null;
-        return <Row key={s.id} name={<>{w.sprint(s)}</>} note={[w.span(s.startsOn, s.endsOn), how].filter(Boolean).join(' · ')} caret open={{ href: `/run/sprint/${s.number}` }} />;
+        const { count } = s;
+        const how = s.state === 'cancelled' ? [w.fill(w.pastList.cancelled, { reason: w.own(s.cancelReason ?? '') })] : count?.total ? [w.doneOf(w.one.closed, count.unit, count.done, count.total), w.onTheWay(count.unit, count.added)] : [w.one.empty];
+        return <Row key={s.id} name={<>{w.sprint(s)}</>} note={[w.span(s.startsOn, s.endsOn), ...how].filter(Boolean).join(' · ')} caret open={{ href: `/run/sprint/${s.number}` }} />;
       })}
     </Rows>
   );
