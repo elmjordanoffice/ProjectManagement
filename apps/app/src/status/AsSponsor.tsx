@@ -12,11 +12,13 @@ export function AsSponsor() {
   );
 }
 
-/** The same `below` the page's line on a phone. A finger's height is room of its own, so the head leaves less of it under that. */
+/** The same `below` the page's line on a phone. A finger's height is room of its own, so the head leaves less of it under that, and in the lowest windows none, so that the first action is whole over the tab bar. */
 export function AsSponsorBelow() {
+  const { window } = useLook();
   const { under } = useHeadRoom();
+  const air = window.height <= 600 ? 0 : 6;
   return (
-    <View style={{ marginTop: 6, marginBottom: 6 - under }}>
+    <View style={{ marginTop: air, marginBottom: air - under }}>
       <AsSponsor />
     </View>
   );
