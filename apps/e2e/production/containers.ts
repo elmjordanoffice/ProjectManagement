@@ -130,6 +130,9 @@ export async function postgres(name: string, superPassword: string, tls?: Certif
 
 export const makeVolume = (name: string) => mustDocker(['volume', 'create', '--label', LABEL, name]);
 
+/** Gives all that a volume holds to another user, as an earlier image had one of its own. */
+export const giveVolume = (name: string, user: string) => mustDocker(['run', '--rm', '--label', LABEL, '--volume', `${name}:/var/data`, '--entrypoint', 'chown', IMAGE, '-R', user, '/var/data']);
+
 /** Removes every container and volume a walk made, also those of a walk that was cut short. */
 export async function removeAll(): Promise<void> {
   for (const [list, remove] of [

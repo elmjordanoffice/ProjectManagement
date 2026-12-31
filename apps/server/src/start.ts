@@ -12,12 +12,13 @@
  * first, as in index.ts.
  */
 import './node-env';
-import { chownSync, mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { createDb, createPool } from '@almodeer/db';
 import { connectionFor, migrationsFolder, missingMigrations, reach } from './database';
 import { COMMANDS, DeployError, prepareDatabase, startPlan, type Command } from './deploy';
 import { loadEnv, requireSignIn } from './env';
 import { copyFiles, diskStore, fileStoreFrom, objectStore } from './fileStore';
+import { handOver } from './handOver';
 import { log } from './logger';
 import { orSayWhy } from './plain';
 import { unusedFiles } from './unusedFiles';
@@ -25,7 +26,7 @@ import { unusedFiles } from './unusedFiles';
 /**
  * Started as root, the server runs as the image's service user (ALMODEER_SERVICE_USER) instead.
  * The file storage directory may be a disk the host mounts at start, owned by root, so it is made
- * and handed to that user first. Started as any other user, it stays that user, and the directory
+ * and handed to that user first, with what an earlier image's user left in it. Started as any other user, it stays that user, and the directory
  * must be one that user may write to.
  */
 function becomeServiceUser(user: string | undefined, storageDir: string | undefined): void {
@@ -38,7 +39,7 @@ function becomeServiceUser(user: string | undefined, storageDir: string | undefi
   const [uid, gid, home] = [Number(entry[2]), Number(entry[3]), entry[5]!];
   if (storageDir) {
     mkdirSync(storageDir, { recursive: true });
-    chownSync(storageDir, uid, gid);
+    handOver(storageDir, uid, gid);
   }
   process.initgroups!(user, gid);
   process.setgid!(gid);

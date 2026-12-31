@@ -15,10 +15,10 @@ COPY . .
 RUN pnpm install --offline --frozen-lockfile
 # The web app calls the API at its own address, so EXPO_PUBLIC_API_URL stays unset.
 RUN pnpm --filter @almodeer/server build && pnpm build:web
-# The hand-written AI answers of the demo copy (render.yaml, AI_PROVIDER=fixture) go into an image only
-# when it is built with ALMODEER_DEMO_ANSWERS=1. A real image does not hold them, and production refuses them.
-ARG ALMODEER_DEMO_ANSWERS=0
-RUN if [ "$ALMODEER_DEMO_ANSWERS" = 1 ]; then \
+# The hand-written AI answers of the demo copy go into an image only when it is built with the setting that asks for
+# them, AI_PROVIDER=fixture (render.yaml). A real image does not hold them, and production refuses them.
+ARG AI_PROVIDER=
+RUN if [ "$AI_PROVIDER" = fixture ]; then \
       pnpm --filter @almodeer/server exec esbuild ../e2e/fixtures/index.ts --bundle --platform=node --target=node22 --format=esm --outfile=dist/demo-fixtures.js; \
     fi
 

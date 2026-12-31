@@ -11,7 +11,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { readDocx, readDocxLayout, readPdf } from '../../../packages/documents/src/index';
 import { ObjectStandIn } from '../../server/test/objectStandIn';
 import { OidcStandIn, type Person } from '../../server/test/oidcStandIn';
-import { inside, makeVolume, postgres, removeAll, runOnce, Running, type Settings } from './containers';
+import { giveVolume, inside, makeVolume, postgres, removeAll, runOnce, Running, type Settings } from './containers';
 import { certificate, Front } from './front';
 import { CONTRACT, FIRST, GUEST, HELPER, OWNER, SECOND, sha256, STRANGER, Visitor, type Report } from './people';
 
@@ -269,10 +269,14 @@ for (const { name, managed } of [
 
     test('after everything stops and starts again, everyone is still signed in and nothing is gone', async () => {
       await stopAll();
+      // The files are another user's, as they are where a copy was started from an image that numbered its own differently.
+      if (!managed) await giveVolume(volume, '999:999');
       servers = await Promise.all(managed ? [server(), server()] : [server()]);
       if (managed) worker = await Running.start(`${tag}-worker-3`, { settings, command: ['worker'], ...options() });
       await front.serves(...servers.map((s) => s.port));
       await stillThere();
+      // A file can be added beside those that are there.
+      await made.first.addContract(await made.first.newProject('Third portal', 'TP'));
     });
 
     /** Both people's sessions, the project, the contract as it was uploaded, and the report's files. */
