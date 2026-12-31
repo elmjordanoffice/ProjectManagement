@@ -20,6 +20,7 @@ import { useGoOn } from '../state/goOn';
 import { faceOf, sideOf } from './faces';
 import { useDayPage, type Over } from './day';
 import type { Letter } from './letter';
+import { DecidePanel } from './manager/Decision';
 import { ChainPanel } from './manager/Late';
 import { promptWords } from './manager/prompts';
 import { WritePanel } from './manager/Questions';
@@ -50,6 +51,7 @@ export function Panels() {
       <MovesPanel />
       {over === 'chain' && chain?.kind === 'chain' ? <ChainPanel matter={chain} /> : null}
       {writes ? <WritePanel key={writes.key} question={writes} /> : null}
+      {over !== null && typeof over === 'object' && 'decide' in over ? <DecidePanel key={over.decide} id={over.decide} /> : null}
       {over === 'coming' ? <ComingPanel /> : null}
       {over === 'spare' ? <SparePanel /> : null}
       {over === 'private' ? <PrivatePanel /> : null}

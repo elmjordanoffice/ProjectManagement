@@ -196,17 +196,7 @@ function Shared({ page, w }: { page: SharedBacklog; w: SprintPageWords }) {
             </Words>
             <View role="list" aria-label={b.requests}>
               {requests.map((r) => (
-                <View key={r.id} role="listitem" style={{ borderTopWidth: 1, borderColor: c.hair, paddingVertical: 12, gap: 2 }}>
-                  <Words record="whole">{r.request}</Words>
-                  <Facts
-                    of={[
-                      <Words key="state" as="note" weight="600">
-                        {b.states[r.state]}
-                      </Words>,
-                      w.fill(b.asked, { date: w.day(r.received_on) }),
-                    ]}
-                  />
-                </View>
+                <Request key={r.id} of={r} w={w} />
               ))}
             </View>
           </View>
@@ -219,6 +209,24 @@ function Shared({ page, w }: { page: SharedBacklog; w: SprintPageWords }) {
         <AwaitedPanel looked={looked} reading={reading} title={w.backlog.title} gone={m.common.notFound} blocks={[{ kind: 'title' }, { kind: 'rows', count: 3 }]} onClose={() => openItem(null)} />
       )}
     </Workbench>
+  );
+}
+
+function Request({ of: r, w }: { of: SharedBacklog['requests'][number]; w: SprintPageWords }) {
+  const { c } = useLook();
+  const { shared: b } = w.backlog;
+  return (
+    <View role="listitem" style={{ borderTopWidth: 1, borderColor: c.hair, paddingVertical: 12, gap: 2 }}>
+      <Words record="whole">{r.request}</Words>
+      <Facts
+        of={[
+          <Words key="state" as="note" weight="600">
+            {b.states[r.state]}
+          </Words>,
+          w.fill(b.asked, { date: w.day(r.received_on) }),
+        ]}
+      />
+    </View>
   );
 }
 

@@ -997,7 +997,8 @@ const asking = (page: Page): Promise<Asking> =>
     const strong = (node: Element) => Number(getComputedStyle(node).opacity);
     const all = [...document.querySelectorAll<HTMLElement>('#main [data-leaving] > div')].filter((node) => node.style.width === '52px' && strong(node) > 0).map(placeOf);
     const drops = Array.from({ length: all.length / 3 }, (_, i) => all.slice(i * 3, i * 3 + 3)).map((three) => ({ x: Math.min(...three.map(({ x }) => x)), y: Math.min(...three.map(({ y }) => y)), end: Math.max(...three.map(({ end }) => end)), foot: Math.max(...three.map(({ foot }) => foot)) }));
-    const done = document.querySelector('#main [data-settles="part"]:first-child:has(~ [data-settles="each"])');
+    // What was done stands with the way back.
+    const done = [...document.querySelectorAll('#main [data-settles="part"]')].find((node) => /Undo|تراجع/.test(node.textContent ?? ''));
     const button = [...document.querySelectorAll('#main [data-settles="each"] [data-go]')][0];
     return {
       drops,

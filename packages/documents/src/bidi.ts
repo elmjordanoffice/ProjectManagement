@@ -39,6 +39,9 @@ const TRAVELS = /^[%‰٪#$€£¥°¢-¥₠-⃏]$/;
 /** Signs written after the number in both languages, however a right-to-left line draws them. */
 const TRAILING_SIGN = /^[%‰٪]+/;
 
+/** Marks that close a sentence or a clause and never open one. */
+const CLOSES = new Set(['.', ',', ':', ';', '!', '?']);
+
 const isDigit = (k: Kind | undefined) => k === 'EN' || k === 'AN';
 
 interface Unit {
@@ -77,6 +80,13 @@ function unitsOf(atoms: string[], kinds: Kind[], before: 1 | -1): Unit[] {
       if (isDigit(kinds[j])) {
         while (j < atoms.length && (isDigit(kinds[j]) || (JOINS_ANY.has(atoms[j]!) && isDigit(kinds[j + 1])))) j++;
         end = j - 1;
+      }
+      // As it is drawn, a mark on the right of a Latin run with nothing right after it closes that run ("for eight weeks?" as a name
+      // of its own in an Arabic row): read with the Arabic line it would open the run, which no such mark does.
+      if (before === 1) {
+        let after = end + 1;
+        while (CLOSES.has(atoms[after]!)) after++;
+        if (after === atoms.length || atoms[after] === ' ') end = after - 1;
       }
       units.push({ text: atoms.slice(i, end + 1).join(''), ltr: true });
       i = end + 1;

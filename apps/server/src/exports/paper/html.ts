@@ -57,7 +57,7 @@ function said(text: string, language: Locale): string {
     .join('');
 }
 
-const words = (w: PaperWords | null, language: Locale) => (w ? said(w.text, language) : '');
+const words = (w: PaperWords | null, language: Locale) => (w ? said(w.text, language).replaceAll('\n', '<br>') : '');
 
 /** A line of a part that is no table: its words stand under the names. */
 const under = (cls: string, html: string, tag = 'p') => `<${tag} class="at ${cls}">${html}</${tag}>`;
@@ -215,20 +215,20 @@ tr{break-inside:avoid}
 tbody tr:first-child:not(:last-child),tbody tr:nth-last-child(2){break-after:avoid}
 th,td{font-weight:400;text-align:start;vertical-align:top;overflow-wrap:break-word}
 tbody .d,tbody .n,tbody .e{border-top:.25mm solid ${HAIR};padding-block:${mm(half)}}
-.d{padding-inline-end:${mm(sheet.gap)};font-variant-numeric:tabular-nums}
+.d{padding-inline-end:${mm(sheet.gap)}}
 tbody .d{font-weight:600}.dayless .d{color:${MUTE}}.passed .d{color:${LATE}}
 b{font-weight:600}
 .n,.note,.s,.sub,.nil{text-wrap:pretty}
 .n b{margin-inline-end:1.6mm}.state{display:inline-block}.w{white-space:nowrap}.note{display:block;color:${MUTE};font-weight:400}
 .e{text-align:end;padding-inline-start:${mm(sheet.gap)};color:${MUTE}}
 .whole tbody .e{white-space:nowrap}
-.dates .e{font-variant-numeric:tabular-nums}
+
 thead{break-after:avoid}
 .beside th,.below th{position:relative;height:${mm(colsLine)};padding:0}
 .beside span,.below span{position:absolute;bottom:${mm(under)};white-space:nowrap;color:${MUTE};font-size:${sheet.cols}pt}
 .beside .d span{inset-inline-start:0}.beside .e span,.below .e span{inset-inline-end:0}
 .part>table:has(>.beside),.lined .beside tr{margin-top:-${mm(colsLine)}}.lined .part>table{margin:0}
-.unseen{color:transparent!important;font-size:1pt!important;line-height:1!important;letter-spacing:0;margin:0!important;padding:0!important;border:0!important;height:0}
+.unseen{color:transparent!important;font-size:1pt!important;line-height:1!important;letter-spacing:0;margin:0!important;padding:0 .5mm!important;border:0!important;height:0}
 .dates .n{position:relative;padding-inline-start:${mm(sheet.line)}}
 .dates tbody .n::before{content:'';position:absolute;z-index:1;inset-inline-start:0;top:${mm(middle('en') - mark / 2)};width:${mm(mark)};height:${mm(mark)};transform:rotate(45deg);border:.36mm solid ${INK};background:#fff}
 [lang=ar] .dates tbody .n::before{top:${mm(middle('ar') - mark / 2)}}

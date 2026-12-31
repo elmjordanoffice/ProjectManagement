@@ -81,6 +81,17 @@ export function mineLead(work: Work, matters: readonly Matter[]): MineLead {
   return mine.some((c) => c.kept || c.overdue) ? { kind: quiet, next } : { kind: 'first', next };
 }
 
+/** As many tiles as the first group has, whatever else the page has. */
+const FIRST = 4;
+
+/** What else needs them, a tile each while there is room beside the `taken`, and the rest in the last one together. */
+export function tilesOf<T>(rest: readonly T[], taken: number): { own: T[]; stacked: T[] } {
+  // The pile always has its place, whatever stands before it.
+  const room = Math.max(1, FIRST - taken);
+  const own = rest.length <= room ? room : room - 1;
+  return { own: rest.slice(0, own), stacked: rest.slice(own) };
+}
+
 /** The piece the page asks about: late work, one it was asked about, or the next one that can be worked on and is due soon. */
 export function askedAbout(lead: MineLead): Commitment[] {
   if (lead.kind === 'past') return lead.late;

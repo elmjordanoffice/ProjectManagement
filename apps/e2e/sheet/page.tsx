@@ -2,6 +2,7 @@ import './net';
 import { useEffect, useState, type ReactNode } from 'react';
 import { AppRegistry, View, type RootTag } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { rolesFor } from '@almodeer/tokens';
 import { LookProvider, useLook } from '@/kit';
 import { chosen } from '@/lib/chosen';
 import { local } from '@/lib/local';
@@ -29,6 +30,7 @@ export function open(tracks: Record<string, Stories>): void {
   chosen.add({ locale: view.lang, appearance: view.look });
   document.documentElement.style.fontSize = `${view.text}%`;
   document.documentElement.dataset.covers = JSON.stringify(Object.keys(story.covers ?? {}));
+  document.documentElement.dataset.paper = rolesFor(view.look).paper;
   addEventListener('hashchange', () => location.reload());
   show(() => (
     <SafeAreaProvider>

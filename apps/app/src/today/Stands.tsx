@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import type { TileSize } from '@almodeer/tokens';
-import { calendarDaysBetween } from '@almodeer/domain';
 import { deliveryWords, finishedText, goLiveSaid, interpolate, slipDay, slipNoDay, slipSum, slipWords } from '@almodeer/i18n';
 import { Act, Figure, FigureLine, GroupHeading, Loading, NotLoaded, PinGrid, SumBar, Tile, CountStones, useLook, Words, type Press, type Way } from '../kit';
 import { useFinish } from '../plan/finish';
@@ -74,16 +73,14 @@ export function useStands(own: OwnStands | null = null): Standing[] {
 }
 
 /** The group itself, one to three tiles of one size, and a heading only where there is something under it. */
-export function Stands({ of, name, beside, first }: { of: readonly Standing[]; /** The group's, where it isn't the project's own. */ name?: string; /** A day with nothing late has one tile more: the next date. */ beside: NextDateProps | null; /** Nothing stands over it, so the page's own line is its heading. */ first: boolean }) {
+export function Stands({ of, name, first }: { of: readonly Standing[]; /** The group's, where it isn't the project's own. */ name?: string; /** Nothing stands over it, so the page's own line is its heading. */ first: boolean }) {
   const { say } = useDayPage();
-  const count = of.length + (beside ? 1 : 0);
-  if (!count) return null;
-  const size: TileSize = count === 1 ? 'full' : count === 3 ? 'third' : 'half';
+  if (!of.length) return null;
+  const size: TileSize = of.length === 1 ? 'full' : of.length === 3 ? 'third' : 'half';
   return (
     <>
       {first || of.some((one) => one.waits) ? null : <GroupHeading>{name ?? say.tiles.stands}</GroupHeading>}
       {of.map((one) => one.tile(size))}
-      {beside ? <NextDate size={size} {...beside} /> : null}
     </>
   );
 }
@@ -204,29 +201,5 @@ function Dated({ words, note }: { words: string; note: string }) {
         {note}
       </Words>
     </>
-  );
-}
-
-interface NextDateProps {
-  of: Commitment;
-  name: string;
-}
-
-/** The next date of the contract that nothing has met, and where the Schedule has it. */
-function NextDate({ size, of, name }: NextDateProps & { size: TileSize }) {
-  const { locale } = useLook();
-  const { openTask, say, today } = useDayPage();
-  const at = { locale, today };
-  const days = calendarDaysBetween(today, of.due);
-  const early = of.finish < of.due && of.finish >= today;
-  return (
-    <Tile size={size} name={name} open={{ words: say.matter.openTask, ...openTask(of.taskId) }}>
-      {days ? <FigureLine {...say.daysLeft(days)} note={of.name} /> : <Dated words={say.tiles.isToday} note={of.name} />}
-      <PinGrid
-        today={today}
-        pins={[...(early ? [{ id: 'planned', on: of.finish, words: slipDay(at, of.finish, true) }] : []), { id: 'due', on: of.due, words: say.pinContract(of.due) }]}
-        said={early ? `${say.inSchedule(of.name)}: ${say.date(of.finish)}. ${say.clear.contract}: ${say.date(of.due)}.` : `${say.dateOf(of.name)}: ${say.date(of.due)}.`}
-      />
-    </Tile>
   );
 }

@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
-import { DEMO, USERS, answerPoints, confirmRegisters, drawn, expectAccessible, expectDemo, expectPage, exportFromPanel, heading, listedEntry, preparePlanSet, said, searchField, setLanguage, sheetWords, signInAs, spareOnToday, startRegisters, trpc } from './helpers';
+import { DEMO, USERS, answerPoints, confirmRegisters, drawn, expectAccessible, expectDemo, expectPage, exportFromPanel, heading, listedEntry, needing, preparePlanSet, said, searchField, setLanguage, sheetWords, signInAs, spareOnToday, startRegisters, trpc } from './helpers';
 
 /**
  * Step 3b's drafting, gap checks, memory and the plans drawn from the registers
@@ -345,15 +345,10 @@ test('R3: Omar reads the issue drafted from Dana’s check-in without it or its 
     'mutation',
   );
   await page.goto('/today');
-  // It has a tile of its own. Where the page has none left for it, it stands with what else needs her: pressed, it comes to the front.
-  const about = main.getByTestId(/^tile/).filter({ hasText: INTERFACE });
-  await expect(about).toHaveCount(1);
-  const behind = about.getByRole('button', { name: `Show it first: ${INTERFACE}`, exact: true });
-  if (await behind.isVisible()) {
-    await behind.click();
-    await expect(about.getByRole('heading', { level: 3, name: INTERFACE })).toBeVisible();
-  }
-  await expect(about).toContainText('A dependency is past its date');
+  // It has a tile of its own. Where the page has none left for it, it waits as a line by its name: pressed, it comes to the front.
+  const about = await needing(page, 'A dependency is past its date', INTERFACE);
+  await expect(main.getByTestId(/^tile/).filter({ hasText: INTERFACE })).toHaveCount(1);
+  await expect(about.getByText(INTERFACE, { exact: true })).toBeVisible();
   await expect(about).toContainText('Its date was 25 January');
   const opens = { name: 'Open the dependency', exact: true };
   await about.getByRole('link', opens).or(about.getByRole('button', opens)).click();

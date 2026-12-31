@@ -34,6 +34,8 @@ export function visitOf(visit: Visit, projectId: string): Visit {
     of: (key) => visit.of(at(projectId, key)),
     stands: (key) => visit.stands(at(projectId, key)),
     act: (key, doing, chosen) => visit.act(at(projectId, key), doing, chosen),
+    gone: (key) => visit.gone(at(projectId, key)),
+    done: its(visit.done).map((one) => ({ ...one, key: own(one.key) })),
   };
 }
 

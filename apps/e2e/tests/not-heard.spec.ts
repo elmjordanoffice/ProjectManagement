@@ -143,7 +143,7 @@ test('F7: on 24 March, Layla asks Yousef for word; Yousef reads it on Today, bes
     await openNotHeard(page);
     const line = silence(page, SDD);
     await expect(line).toContainText('Our own work');
-    await expect(line).toContainText('Last word 2 March, 22 days ago');
+    await expect(line).toContainText('38 days late · Last word 2 March');
     await line.getByRole('button', { name: `Ask for word, about ${SDD}`, exact: true }).click();
     await expect(line).toContainText('Asked today');
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -172,14 +172,15 @@ test('F7: once both designs are done, project health counts Qamar among the part
     await stakeholders.getByRole('link', { name: /Qamar Health Cluster/ }).first().click();
     await expect(page).toHaveURL(/\/run\/not-heard\?party=/);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Client silent\s*for 21\sdays$/);
-    const party = page.getByRole('main').getByRole('group').first();
+    const silences = page.getByRole('main').getByRole('group').filter({ has: page.getByRole('heading', { level: 2 }) });
+    const party = silences.first();
     await expect(party.getByRole('heading', { level: 2, name: QAMAR })).toBeVisible();
     await expect(party).toContainText('The client');
     // All that waits for them stands under their name: the duty that is still open, and the review.
     await expect(party).toContainText('2 things wait for their word.');
     await expect(party).toContainText(REVIEW);
     await expect(party).toContainText('Their work. It was due 28 February');
-    await expect(party).toContainText('Last word 17 February, 21 days ago');
+    await expect(party).toContainText('10 days late · Last word 17 February');
 
     // The message reaches no one until Layla opens it in their own email and says that it went; then the silence says when they asked.
     await party.getByRole('button', { name: `Write to ${QAMAR}, about ${QAMAR}`, exact: true }).click();
