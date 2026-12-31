@@ -11,8 +11,10 @@ type Commitments = AppRouterOutputs['commitments']['list'];
 /** What the demo project's server said to its manager on 10 March 2027, and a morning's work with it: what is answered leaves the page. */
 const said = captured as unknown as Answers & { 'matters.list': Matters; 'commitments.list': Commitments; 'status.read': NonNullable<AppRouterOutputs['status']['read']> };
 const BUDGET = { money: { currency: 'SAR', digits: 2 }, forecast: { case: 'forecast', plannedMinor: 360_000_000n, spentMinor: 40_650_000n, atRateMinor: 390_865_385n } };
+/** Whom a report can be sent to: one client. */
+const OFFER = { parties: [{ id: 'qamar', name: 'Qamar Health Cluster' }] };
 /** Readings of the frame that have nothing to say: one left without an answer holds what waits for the whole plan to be read again. */
-const EMPTY: Answers = { 'kickoff.state': null, 'commitments.drafts': [], 'drafting.state': null, 'registerPages.reach': null, 'reports.reach': null, 'budget.forecast': BUDGET, 'ask.offered': { offered: true } };
+const EMPTY: Answers = { 'kickoff.state': null, 'commitments.drafts': [], 'drafting.state': null, 'registerPages.reach': null, 'reports.reach': null, 'budget.forecast': BUDGET, 'ask.offered': { offered: true }, 'reports.offer': OFFER };
 /** Both late tasks can be asked about in the app, with one press. */
 const list: Matters = { ...said['matters.list'], matters: said['matters.list'].matters.map((m) => (m.kind === 'chain' ? { ...m, tasks: m.tasks.map((t) => ({ ...t, reached: t.owners.map(({ name }) => name) })) } : m)) };
 const morning = (matters: Matter[], over: Answers = {}) => served({ at: '/today', answers: { ...said, ...EMPTY, ...living({ ...list, matters }), ...over } }, Today);
@@ -90,6 +92,8 @@ export default {
   silent: morning([SILENT, ...only('questions')]),
   /** The same, before the server has said what can be done with it. */
   slow: morning([SILENT, ...only('questions')], { 'acceptance.forTask': slowly(living({ ...list, matters: [SILENT] })['acceptance.forTask'] as Answer) }),
+  /** The project's client is known a moment after the rest. */
+  client: morning(only('chain', 'questions', 'look_back'), { 'reports.offer': slowly(() => OFFER) }),
   /** Three late tasks, of which the tile shows two: the list has each with what can be asked about it. */
   three: morning(only('chain').map((m) => (m.kind === 'chain' ? { ...m, tasks: [...m.tasks, { ...m.tasks[0]!, taskId: named('Set up development and test environments').taskId, name: 'Set up development and test environments', daysLate: 6, owners: [{ name: 'Tariq Habib', side: 'internal' }], reached: [], expectedOn: null }] } : m) as Matter)),
   twenty: morning(TWENTY),

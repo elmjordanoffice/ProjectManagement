@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import type { Matter } from '@almodeer/domain';
 import { ownDay } from '@almodeer/i18n';
@@ -7,6 +8,7 @@ import { usePrepareReviews } from '../../foresight/data';
 import { usePrepareOnOpen } from '../../living/data';
 import { useFinish } from '../../plan/finish';
 import { usePrepareRegisters } from '../../registers/data';
+import { ReportNow } from '../../reports/ReportNow';
 import { useDocuments, useReadableContract } from '../../screens/hooks';
 import { useSession } from '../../state/session';
 import { Morning } from '../morning/Morning';
@@ -34,8 +36,8 @@ import { nextInContract } from './ready';
 import { ComingTile, Foot, GoesOnTile, SpareTile, useComing, useGoesOn, useSpareBeside } from './Rest';
 import { comingBeside } from './rows';
 
-/** How high the thing in hand is, whatever it is: as high as the highest of them, which says what waits on late work in a line more in Arabic. */
-const HIGH = { en: { phone: 531, wide: 470 }, ar: { phone: 547, wide: 470 } } as const;
+/** How high the thing in hand is on a phone, whatever it is: as high as the highest of them, which says what waits on late work in a line more in Arabic. */
+const HIGH = { en: 531, ar: 547 } as const;
 
 /**
  * Today for the people who run a project (docs/design-system.md section 15): what needs them, one thing in hand on the dark
@@ -60,6 +62,13 @@ export function ManagerToday({ projectId }: { projectId: string }) {
     </DayProvider>
   );
 }
+
+/** What tells the client how the project stands, beside the heading of how it does. It comes once the clients are read, and has the height of the heading alone, so that nothing moves then. */
+const Reports = () => (
+  <View style={{ marginVertical: -10, alignItems: 'flex-end' }}>
+    <ReportNow small />
+  </View>
+);
 
 function useOpening(matters: readonly Matter[]): Opening | null {
   const { day, from, today } = useDayPage();
@@ -151,7 +160,7 @@ function TheDay() {
         beside={stands.find((one) => one.key === 'goLive') ?? null}
         next={dated && !drawn ? <ContractNext name={dated.name} due={dueDay(dated)} /> : null}
         also={!quiet && beside ? [{ key: 'opening', tile: () => <OpeningTile of={beside} dark={false} /> }] : []}
-        stands={{ name: awaits ? null : say.tiles.stands, of: group }}
+        stands={{ name: awaits ? null : say.tiles.stands, end: phone ? null : <Reports />, of: group }}
       >
         {rest.map(([id, tile]) =>
           tile ? (
