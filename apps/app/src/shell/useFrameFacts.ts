@@ -3,10 +3,10 @@
  * space and page is navOrder's to say, and the number on Today is how many matters the server counts (matters/data.ts).
  */
 import { useEffect, useMemo } from 'react';
-import { usePathname } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { runsProject } from '@almodeer/domain';
 import { pluralise, type Messages } from '@almodeer/i18n';
+import { usePathname } from '../lib/here';
 import type { FrameFacts, PageLink, Space } from '../kit';
 import { useBenefitsDue } from '../benefits/data';
 import { KNOWLEDGE_HOME } from '../knowledge/place';

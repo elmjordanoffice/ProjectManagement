@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Navigator, Redirect, Slot, usePathname, useRouter, type Href } from 'expo-router';
+import { Redirect, useRouter, type Href } from 'expo-router';
 import { View } from 'react-native';
 import { signOutOwed } from '../../src/lib/auth';
+import { usePathname } from '../../src/lib/here';
 import { Waiting } from '../../src/invited/InvitedPage';
 import { InstantProvider } from '../../src/lib/instant/Provider';
 import { sessionEnded } from '../../src/lib/owner';
@@ -9,6 +10,7 @@ import { clearLocalData, keepFor, onLeft, useOnline } from '../../src/lib/query'
 import { httpStatus, setRequestOrg } from '../../src/lib/trpc';
 import { withOverPage } from '../../src/plan/overPage';
 import { Centered, Launch } from '../../src/shell/Launch';
+import { Pages } from '../../src/shell/Pages';
 import { Shell } from '../../src/shell/Shell';
 import { WhichServer } from '../../src/phone/OnPhone';
 import { InItsProject } from '../../src/state/InItsProject';
@@ -106,10 +108,7 @@ export default function SignedInLayout() {
   return (
     <SessionProvider me={me.data}>
       <InstantProvider>
-        {/* The router stands round the frame: a page is left out while its code isn't here, and which page is open must not go with it. */}
-        <Navigator>
-          <InItsProject page={<Slot />}>{(page) => <Shell>{page}</Shell>}</InItsProject>
-        </Navigator>
+        <Pages>{(open) => <InItsProject page={open}>{(page) => <Shell>{page}</Shell>}</InItsProject>}</Pages>
       </InstantProvider>
     </SessionProvider>
   );

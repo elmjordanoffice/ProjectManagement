@@ -1,5 +1,5 @@
-import { usePathname } from 'expo-router';
 import { useMemo } from 'react';
+import { usePathname } from '../../lib/here';
 import { isWeb } from '../../ui/web';
 
 /**
