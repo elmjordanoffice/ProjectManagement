@@ -22,6 +22,7 @@ import { likelySchedule, type AgileEvidence } from './agile/likelySchedule';
 import { isMet } from './acceptance';
 import { currencyDigits } from './budget';
 import { budgetForecast, type BudgetForecast } from './budgetForecast';
+import type { DayOff } from './dayOff';
 import { deadlinesOf, type GivenDate } from './deadlines';
 import { calendarFor, finishedOf, finishForecast, moveInputOf, type FinishForecast, type ScheduleEvidence, type ScheduleTaskEvidence } from './forecast';
 import { deliveredOf, type Delivered } from './trouble';
@@ -428,6 +429,8 @@ export interface ContractDate {
   /** The earlier of the two dates while both are open with the client: the one that counts. */
   due: string;
   source: string | null;
+  /** The contract's own day, where that is a day off and `due` the working day before it. There only where whoever gathers the dates has read the clauses for it. */
+  off?: DayOff;
   /** The second date the contract gives for it, and where, until the two are settled; null otherwise. */
   other: { date: string; source: string | null } | null;
   owedToParty: boolean;

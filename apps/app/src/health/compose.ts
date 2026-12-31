@@ -113,7 +113,7 @@ export const datesOf = (area: Area): ContractDay[] =>
     .filter(({ key }) => key === 'dates_missed' || key === 'dates_expected_missed')
     .flatMap(({ items }) => items)
     .sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''))
-    .map((item) => ({ id: item.id, name: item.name, due: { on: item.date!, or: item.other?.date ?? null }, lands: item.expected ?? null, met: false, metOn: null }));
+    .map((item) => ({ id: item.id, name: item.name, due: { on: item.date!, or: item.other?.date ?? null, off: item.off ?? null }, lands: item.expected ?? null, met: false, metOn: null }));
 
 export interface HealthLine extends Omit<HealthRowSaid, 'note'> {
   id: string;
