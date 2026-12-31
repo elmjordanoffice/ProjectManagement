@@ -268,6 +268,9 @@ export function placeColours(appearance: Appearance, on: 'side' | 'tabs', moreCo
   return { ground: on === 'side' ? '#303036' : '#45454C', words: '#FFFFFF' };
 }
 
+/** The line round that pill in a phone app's tab bar in dark: its glass may turn as grey as the pill is. In light the pill is ink, and with more contrast asked for as well. */
+export const placeEdge: Record<Appearance, string | undefined> = { light: undefined, dark: '#BBBBC1' };
+
 /** The round at the end of the orange action, the one mark on it beside its words. */
 export const actionArrow = { ground: 'rgba(27,13,5,0.92)', mark: '#FFFFFF' } as const;
 
