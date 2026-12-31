@@ -13,7 +13,7 @@ export interface GoLiveWaits {
   /** "The contract asks for 30 September 2027. The work ends on 30 November 2027 if the rest goes to plan." */
   dates: string;
   /** "Make go-live wait for: Train the staff", linked in one press; null where the plan holds no such work, or isn't the reader's to change. */
-  wait: { words: string; onPress: () => void; waiting: boolean } | null;
+  wait: { words: string; onPress: () => Promise<void>; waiting: boolean } | null;
   /** "Choose what comes before it", at the milestone's Order; or the way to add the first work. Null where the plan isn't the reader's to change. */
   way: { words: string; onPress: () => void } | { words: string; href: string } | null;
 }
@@ -37,7 +37,7 @@ export function useGoLiveWaits(plan: Pick<PlanSnapshot, 'keyDate' | 'tasks' | 'l
   return {
     title: w.title,
     dates: unlinkedDates(locale, { contract: { date: keyDate.deadline, source: keyDate.source, other: tasks!.find(({ id }) => id === taskId)?.deadlines[1]?.date }, unlinked }),
-    wait: last && { words: waitForText(locale, last.name), onPress: () => void link(last.id), waiting },
+    wait: last && { words: waitForText(locale, last.name), onPress: () => link(last.id), waiting },
     way: !canEdit ? null : unlinked.work ? { words: w.act, onPress: () => sheet.open(taskId, projectId, 'order') } : { words: w.add, href: '/plan/schedule?add=task' },
   };
 }

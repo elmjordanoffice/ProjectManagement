@@ -460,15 +460,22 @@ test('F5: Layla adds the contract’s confirmed milestones to the Schedule, take
   await expect(rows.nth(0)).toContainText('29 April 2027 · Clause 3.2');
   await expect(rows.nth(2)).toContainText('Rollout complete');
   await sheet.getByRole('button', { name: 'Add 3 milestones' }).click();
-  await expect(told(page, '3 milestones added.')).toBeVisible();
+  // None of the template's work leads to the last of them, so the same panel says what was added and what is still missing.
+  const missing = page.getByRole('dialog', { name: /^No work leads to go-\u2060?live yet$/ });
+  await expect(missing.getByText('3 milestones added.', { exact: true })).toBeVisible();
+  await expect(missing).toContainText('The contract asks for 29 July 2027');
   await expect(page.getByText('Rollout complete').first()).toBeVisible();
   // The Undo beside it takes the three back out as one change.
-  await undoBeside(page, '3 milestones added.').click();
+  await missing.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(told(page, 'The milestones were taken out again.')).toBeVisible();
   await offer.click();
   await page.getByRole('dialog', { name: 'Add the contract’s milestones' }).getByRole('button', { name: 'Add 3 milestones' }).click();
-  await expect(told(page, '3 milestones added.')).toBeVisible();
+  // Left without an answer, the panel links nothing, and the page says what was added, with its undo.
+  await missing.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(undoBeside(page, '3 milestones added.')).toBeVisible();
   await expect(offer).toHaveCount(0);
+  const { keyDate } = await trpc<{ keyDate: { name: string; expected: string | null; unlinked?: { work: boolean } } }>(page.request, 'plan.get', { projectId: wadi }, 'query');
+  expect(keyDate).toMatchObject({ name: 'Rollout complete', expected: null, unlinked: { work: true } });
   await page.context().close();
 });
 
