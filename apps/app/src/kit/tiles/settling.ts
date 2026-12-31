@@ -92,7 +92,8 @@ export class Settling {
   private turns(foot: HTMLElement, was: Stood, { still, colour, rtl }: { still: boolean; colour: string; rtl: boolean }): void {
     const going = this.going();
     const { sent } = this;
-    this.stop();
+    // With less motion nothing is on its way to be taken back, and what was fading in goes on.
+    if (!still) this.stop();
     const lower = still ? 0 : this.page.changed(foot);
     const now = this.read(foot);
     const other = (one: Stood, two: Stood) => [...one.ticks].flatMap(([id, tick]) => (two.ticks.has(id) ? [] : [tick]));
