@@ -236,7 +236,8 @@ describe('on 24 March 2027', () => {
       { line_key: first!.key, note: 'The second draft comes next week.', heard_on: '2027-03-23' },
       { line_key: second!.key, note: 'It moved into the next contract.', heard_on: null },
     ]);
-    const refused = async (on: string) => (await layla.notHeard.answer.mutate({ projectId: P, key: before[0]!.key, answer: 'heard', how: 'phone', on }).catch((x: unknown) => x)) as { message: string };
+    // Neither day is taken for a line that still stands.
+    const refused = async (on: string) => (await layla.notHeard.answer.mutate({ projectId: P, key: `party:${QAMAR}`, answer: 'heard', how: 'phone', on }).catch((x: unknown) => x)) as { message: string };
     expect([(await refused('2027-03-25')).message, (await refused('2019-01-01')).message]).toEqual(['dateInFuture', 'beforeItBegan']);
     l.setToday('2027-04-08');
     expect((await read()).find((x) => x.key === first!.key)).toMatchObject({ lastWordOn: '2027-03-23', heard: { on: '2027-03-23', how: 'phone', note: 'The second draft comes next week.' } });
