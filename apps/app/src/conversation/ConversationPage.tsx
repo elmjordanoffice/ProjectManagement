@@ -5,13 +5,20 @@ import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { readsTeamChannel, type RecordKind } from '@almodeer/domain';
 import { talkWords } from '@almodeer/i18n';
-import { Act, Acts, Filter, Ground, Loading, Menu, NotLoaded, NotSaved, NotShared, Target, Tool, UnderTheBar, useInFrame, useLook, useScroller, useTabBarTop, useTell, Workbench, Words, type MenuWay, type Press } from '../kit';
-import { PageArea, usePageWidth } from '../kit/Page';
+import { bandPad, WIDE as READ } from '@almodeer/tokens';
+import { Act, Acts, Filter, Loading, Menu, NotLoaded, NotSaved, NotShared, Target, Tool, UnderTheBar, useInFrame, useLook, useScroller, useTabBarTop, useTell, Workbench, Words, type MenuWay, type Press } from '../kit';
+import { PageArea, type Page } from '../kit/Page';
+import { PageGround } from '../kit/PageGround';
 import { Fade } from '../kit/Fade';
 import type { Follow } from '../kit/frame/room';
 import { slides } from '../kit/frame/useAside';
 import { useFolding } from '../kit/frame/useFolding';
 import { useKeysRoom } from '../kit/frame/useKeysRoom';
+import { useTiled } from '../kit/tiles/look';
+import { ToolTile } from '../kit/tiles/Tile';
+import { useHeadRoom } from '../kit/tiles/TilePage';
+import { useEdges } from '../kit/tiles/useEdges';
+import { useRealWidth } from '../kit/tiles/useRealWidth';
 import { BenchLine } from '../kit/Workbench';
 import { httpStatus, useTRPC } from '../lib/trpc';
 import { useShut } from '../state/goOn';
@@ -100,8 +107,27 @@ function Gone({ name, onNewest }: { name: string; onNewest: () => void }) {
   );
 }
 
-function Channel({ project, held, channel, around, at }: { project: ProjectSummary; held: Held; channel: ReturnType<typeof useChannel>; around: (messageId: string | null) => void; at: string | null }) {
-  const { c, columns, dir, layout, locale, scale, window } = useLook();
+interface ChannelProps {
+  project: ProjectSummary;
+  held: Held;
+  channel: ReturnType<typeof useChannel>;
+  around: (messageId: string | null) => void;
+  at: string | null;
+}
+
+/** Its line stands on the page's ground, and all that is said and written on one tile. */
+function Channel(props: ChannelProps) {
+  return (
+    <PageGround>
+      <Talking {...props} />
+    </PageGround>
+  );
+}
+
+function Talking({ project, held, channel, around, at }: ChannelProps) {
+  const { dir, layout, locale, scale, window } = useLook();
+  const { space } = useTiled();
+  const { over, sides } = useHeadRoom();
   const { projectRole } = useSession();
   const { view } = useLocalSearchParams<{ view?: string }>();
   const router = useRouter();
@@ -111,8 +137,12 @@ function Channel({ project, held, channel, around, at }: { project: ProjectSumma
   const w = useMemo(() => talkWords(locale, held.today, held.timeZone), [locale, held.today, held.timeZone]);
   const { waiting, recorded } = useKept(project.id);
   const acts = useActs(project.id, w, channel);
-  const { page, measure } = usePageWidth();
   const phone = layout === 'phone';
+  const edges = useEdges();
+  // A phone's tile is a sheet as wide as its window.
+  const [start, far] = phone ? [0, 0] : [edges.start, edges.end];
+  const { width, ...measured } = useRealWidth(window.width - start - far - space.pad * 2);
+  const page = useMemo<Page>(() => ({ width, wide: width / scale >= READ, pad: bandPad[layout] }), [width, scale, layout]);
   const wide = layout === 'desktop' && window.width >= WIDE && scale < LARGE;
   const [opened, setOpened] = useState<{ what: Opened; kind: RecordKind } | null>(null);
   const [answering, setAnswering] = useState<Answering>(null);
@@ -215,11 +245,18 @@ function Channel({ project, held, channel, around, at }: { project: ProjectSumma
   );
   // A phone has one line for all of it, and only what Deputy left undone takes one of its own.
   const under = phone && !cards.length && stopped;
-  const line = (
+  // Where the page's head keeps its place it stands on the ground, over the tile. On a phone, and where it goes with the messages, it is the tile's first line.
+  const heads = !phone && !goes;
+  const says = (
     <>
       <BenchLine name={w.conversation.title} beside={waits && !under ? <View style={{ flexShrink: 1 }}>{waits}</View> : null} end={<Tools shows={shows} show={show} empty={empty} />} />
       {under ? <View style={{ paddingBottom: 8 }}>{waits}</View> : null}
-      <View style={{ height: 1, backgroundColor: c.hair }} />
+    </>
+  );
+  const line = heads ? null : (
+    <>
+      {says}
+      <Rule />
     </>
   );
   const notices = shows === 'messages' ? <Notices /> : null;
@@ -243,53 +280,61 @@ function Channel({ project, held, channel, around, at }: { project: ProjectSumma
       </View>
     </View>
   );
-  const side = phone ? { paddingStart: columns.start, paddingEnd: columns.end } : { marginStart: columns.start, marginEnd: columns.end, maxWidth: columns.max };
+  const round = { borderTopStartRadius: space.radius, borderTopEndRadius: space.radius, ...(phone ? null : { borderBottomStartRadius: space.radius, borderBottomEndRadius: space.radius }) };
   return (
     <TalkContext.Provider value={talk}>
       <PageArea page={page}>
-        <Ground of="paper" style={{ flex: 1, direction: dir }}>
+        <View style={{ flex: 1, direction: dir }}>
           <UnderTheBar held={phone}>
-            <View {...slides} style={[{ flex: 1, minHeight: 0, paddingTop: phone ? 4 : 12, paddingBottom: phone ? (keys.open ? 8 + keys.behind : tabs + (archived || !streams ? 14 : 2)) : 18 }, side]}>
-              <View onLayout={measure} style={{ flex: 1, minHeight: 0 }}>
-                {goes || folds ? null : top}
-                {!streams ? (
-                  <Flow head={goes ? top : null}>
-                    {shows === 'recorded' ? (
-                      <>
-                        {phone ? (
-                          <Acts>
-                            <Act small onPress={() => show('messages')}>
-                              {w.menu.messages}
-                            </Act>
-                          </Acts>
-                        ) : null}
-                        <Recorded read={recorded} />
-                      </>
-                    ) : (
-                      <First />
-                    )}
-                  </Flow>
-                ) : (
-                  <Folding on={folds && !keys.open} line={line} notices={notices}>
-                    {(cover, follow) => <Stream channel={channel} handle={stream} head={goes ? top : null} cover={cover} follow={follow} />}
-                  </Folding>
-                )}
-                {archived || shows === 'recorded' ? null : (
-                  <View style={{ paddingTop: 8 }}>
-                    <View pointerEvents="none" style={{ position: 'absolute', bottom: '100%', start: 0, end: 0 }}>
-                      <Fade height={FADE} over={FADE} />
+            <View {...slides} style={{ flex: 1, minHeight: 0, paddingStart: start, paddingEnd: far, paddingTop: phone ? 6 : heads ? 0 : 12, paddingBottom: phone ? 0 : 12 }}>
+              {heads ? <View style={{ paddingTop: over - 11, paddingHorizontal: sides, paddingBottom: 12 }}>{says}</View> : null}
+              <ToolTile width={width} pad={space.pad} style={[round, { flex: 1, minHeight: 0, paddingTop: phone ? 4 : 10, paddingBottom: phone ? (keys.open ? 8 + keys.behind : tabs + (archived || !streams ? 14 : 2)) : 16 }]}>
+                <View {...measured} style={{ flex: 1, minHeight: 0 }}>
+                  {goes || folds ? null : top}
+                  {!streams ? (
+                    <Flow head={goes ? top : null}>
+                      {shows === 'recorded' ? (
+                        <>
+                          {phone ? (
+                            <Acts>
+                              <Act small onPress={() => show('messages')}>
+                                {w.menu.messages}
+                              </Act>
+                            </Acts>
+                          ) : null}
+                          <Recorded read={recorded} />
+                        </>
+                      ) : (
+                        <First />
+                      )}
+                    </Flow>
+                  ) : (
+                    <Folding on={folds && !keys.open} line={line} notices={notices}>
+                      {(cover, follow) => <Stream channel={channel} handle={stream} head={goes ? top : null} cover={cover} follow={follow} />}
+                    </Folding>
+                  )}
+                  {archived || shows === 'recorded' ? null : (
+                    <View style={{ paddingTop: 8 }}>
+                      <View pointerEvents="none" style={{ position: 'absolute', bottom: '100%', start: 0, end: 0 }}>
+                        <Fade height={FADE} over={FADE} />
+                      </View>
+                      {below}
                     </View>
-                    {below}
-                  </View>
-                )}
-              </View>
+                  )}
+                </View>
+              </ToolTile>
             </View>
           </UnderTheBar>
           {opened ? <Over opened={opened} onClose={shut} /> : null}
-        </Ground>
+        </View>
       </PageArea>
     </TalkContext.Provider>
   );
+}
+
+function Rule() {
+  const { c } = useLook();
+  return <View style={{ height: 1, backgroundColor: c.hair }} />;
 }
 
 /**

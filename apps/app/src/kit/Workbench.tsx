@@ -2,7 +2,7 @@ import { createContext, useContext, useMemo, useState, type ReactNode } from 're
 import { ScrollView, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { bandPad, movement, tilePlace, TILES_MOST, WIDE } from '@almodeer/tokens';
+import { bandPad, movement, WIDE } from '@almodeer/tokens';
 import { Measured } from '../ui/Measured';
 import { web } from '../ui/web';
 import { PageArea, type Page } from './Page';
@@ -18,6 +18,7 @@ import { PageGround } from './PageGround';
 import { useTiled } from './tiles/look';
 import { ToolTile } from './tiles/Tile';
 import { useHeadRoom } from './tiles/TilePage';
+import { useEdges } from './tiles/useEdges';
 import { useRealWidth } from './tiles/useRealWidth';
 import { Words } from './Words';
 
@@ -104,16 +105,13 @@ export function Workbench(props: WorkbenchProps) {
 }
 
 function Bench({ name, count, news, back, views, end, row, one, foot, flow = false, children }: WorkbenchProps) {
-  const { frame, layout, scale, still, window } = useLook();
+  const { layout, scale, still, window } = useLook();
   const { space } = useTiled();
   const { over, sides } = useHeadRoom();
   const scroller = useScroller();
   const phone = layout === 'phone';
   const alone = phone && !!one;
-  const place = tilePlace[frame];
-  // Its edge is the tiles' own. A window wider than they are read across is the tool's to fill.
-  const aside = phone ? 0 : Math.min(8, Math.max(0, (window.width - place.start - place.end - TILES_MOST) / 2));
-  const [start, far] = [place.start + aside, place.end + aside];
+  const { start, end: far } = useEdges();
   const pad = space.pad;
   // A phone's tile is a sheet as wide as its window.
   const { width, ...measured } = useRealWidth(window.width - (phone ? 0 : start + far) - pad * 2);
@@ -127,7 +125,7 @@ function Bench({ name, count, news, back, views, end, row, one, foot, flow = fal
   const more = Math.max(0, act - TAB_BAR.height);
   const lowest = useSafeAreaInsets().bottom;
   const kept = useKeptClear(alone ? STUCK : 0);
-  const beside = phone ? { paddingHorizontal: place.start + sides } : { paddingHorizontal: sides };
+  const beside = { paddingHorizontal: phone ? start + sides : sides };
   const line = (
     <View style={[beside, phone ? null : { paddingTop: Math.round(over - LINE.other * 0.2) }]}>
       <BenchLine
@@ -185,7 +183,7 @@ function Bench({ name, count, news, back, views, end, row, one, foot, flow = fal
         <ScrollView ref={scroller} style={[{ flex: 1 }, kept, own ? web({ scrollPaddingTop: head + 16 }) : null]} contentContainerStyle={{ flexGrow: 1, paddingTop: own ? head : 8 }}>
           {own ? null : (
             <>
-              <FrameTop inset={place.start + sides} />
+              <FrameTop inset={start + sides} />
               {line}
             </>
           )}

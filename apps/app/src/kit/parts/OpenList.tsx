@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, type ComponentRef } from 'react';
 import { ScrollView, View } from 'react-native';
 import { formatNumber, partsWords } from '@almodeer/i18n';
-import { bandPad, corners, tilePlace, TILES_MOST, WIDE } from '@almodeer/tokens';
+import { bandPad, corners, WIDE } from '@almodeer/tokens';
 import { Stone } from '../../drawings/marks';
 import { CaretLeftIcon } from '../../ui/icons';
 import { domProps, isWeb, rowMark } from '../../ui/web';
@@ -15,6 +15,7 @@ import { PageGround } from '../PageGround';
 import { useTiled } from '../tiles/look';
 import { ToolTile } from '../tiles/Tile';
 import { useHeadRoom } from '../tiles/TilePage';
+import { useEdges } from '../tiles/useEdges';
 import { useRealWidth } from '../tiles/useRealWidth';
 import { Target, type TargetNode } from '../Target';
 import { Words } from '../Words';
@@ -44,14 +45,13 @@ export function OpenList(props: OpenListProps) {
 }
 
 function Both({ groups, open, onOpen, head, above, one, below, children }: OpenListProps) {
-  const { dir, frame, layout, locale, scale, window } = useLook();
+  const { dir, layout, locale, scale, window } = useLook();
   const { space } = useTiled();
   const { over, sides } = useHeadRoom();
   const phone = layout === 'phone';
-  const place = tilePlace[frame];
-  const aside = phone ? 0 : Math.min(8, Math.max(0, (window.width - place.start - place.end - TILES_MOST) / 2));
+  const edges = useEdges();
   // A phone's tile is a sheet as wide as its window.
-  const [start, far] = phone ? [0, 0] : [place.start + aside, place.end + aside];
+  const [start, far] = phone ? [0, 0] : [edges.start, edges.end];
   /** The width of both, whichever way the two stand. */
   const { width, ...measured } = useRealWidth(window.width - start - far);
   const alone = phone || width / scale < BESIDE;
@@ -111,7 +111,7 @@ function Both({ groups, open, onOpen, head, above, one, below, children }: OpenL
   /** Where one of the two has the whole page, it is a tile that grows with what it holds. */
   const sheet = [round, { flexGrow: 1, paddingTop: phone ? 16 : pad, paddingBottom: foot }];
   const whole = { flexGrow: 1, paddingTop: phone ? 8 : 0, paddingStart: start, paddingEnd: far, paddingBottom: phone ? 0 : 12 };
-  const top = phone ? <FrameTop inset={place.start + sides} /> : null;
+  const top = phone ? <FrameTop inset={edges.start + sides} /> : null;
   return (
     <View style={{ flex: 1, flexDirection: 'row', direction: dir }}>
       <View {...measured} style={{ position: 'absolute', height: 0, start, end: far }} />
@@ -119,7 +119,7 @@ function Both({ groups, open, onOpen, head, above, one, below, children }: OpenL
         {alone ? (
           <ScrollView ref={open === null ? scroller : undefined} style={[{ flex: 1, display: open === null ? 'flex' : 'none' }, kept]} contentContainerStyle={whole}>
             {top}
-            <View style={{ paddingTop: phone ? 4 : over - 5, paddingHorizontal: place.start * (phone ? 1 : 0) + sides, paddingBottom: phone ? 14 : 16 }}>{head}</View>
+            <View style={{ paddingTop: phone ? 4 : over - 5, paddingHorizontal: (phone ? edges.start : 0) + sides, paddingBottom: phone ? 14 : 16 }}>{head}</View>
             <ToolTile width={inside} pad={pad} style={sheet}>
               {listed}
             </ToolTile>

@@ -1,7 +1,7 @@
 import { createContext, Fragment, useCallback, useContext, useEffect, useId, useMemo, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { Platform, ScrollView, View, type ViewProps, type ViewStyle } from 'react-native';
 import { interpolate, type Locale } from '@almodeer/i18n';
-import { BAR_GROWS, bandPad, corners, tilePlace, TILES_MOST, WIDE, type StyleName } from '@almodeer/tokens';
+import { BAR_GROWS, bandPad, corners, WIDE, type StyleName } from '@almodeer/tokens';
 import { Icon } from '../ui/Icon';
 import { CaretLeftIcon } from '../ui/icons';
 import { domProps, web } from '../ui/web';
@@ -18,6 +18,7 @@ import { Speaks, useLook, type Look } from './look';
 import { PageGround } from './PageGround';
 import { AsPage } from './tiles/look';
 import { useHeadRoom } from './tiles/TilePage';
+import { useEdges } from './tiles/useEdges';
 import { useRealWidth } from './tiles/useRealWidth';
 import { APART, settleNotes, type NotePlace } from './notes';
 import { BackTo } from './parts/BackTo';
@@ -132,16 +133,15 @@ export function Paper(props: PaperProps) {
 }
 
 function OnGround({ name, state, steps, version, back, end, outline, language, label, above, below, aside: says, after = false, stored = false, across = false, follows = false, foot, footAlone = false, alone = false, scrollRef, onScroll, page: own, children }: PaperProps & { /** The look of a page of its own, which the sheet and what stands beside it keep. */ page: Look }) {
-  const { dir, layout, locale, scale, window, frame: bars } = useLook();
+  const { dir, layout, locale, scale, window } = useLook();
   const { c, columns, lift } = own;
   // With larger letters the page's one line takes two, and nothing in it is cut.
   const large = scale > 1.4;
   const phone = layout === 'phone';
   const { sides } = useHeadRoom();
   // Its edge is the tiles' own, but for a page that somebody has without the app round it.
-  const edges = alone || phone ? columns : tilePlace[bars];
-  const inset = alone || phone ? 0 : Math.min(8, Math.max(0, (window.width - edges.start - edges.end - TILES_MOST) / 2));
-  const [start, far] = [alone ? columns.end : edges.start + inset, edges.end + inset];
+  const edges = useEdges();
+  const [start, far] = alone ? [columns.end, columns.end] : phone ? [columns.start, columns.end] : [edges.start, edges.end];
   const { width, ...measured } = useRealWidth(window.width - start - far);
   const page = useMemo<Page>(() => ({ width, wide: width / scale >= WIDE, pad: bandPad[layout] }), [width, scale, layout]);
   const scroller = useScroller(scrollRef);
