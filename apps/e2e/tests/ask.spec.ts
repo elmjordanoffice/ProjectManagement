@@ -131,12 +131,15 @@ test('H19: Ask refuses to compare or rate people, to draft, and to say what the 
   const draft = await ask(page, Q7, 'This project', 'outcome');
   await expect(draft.getByText('Deputy drafts mail on the page it is sent from')).toBeVisible();
   await draft.getByRole('link', { name: 'Not heard yet' }).click();
+  // It leads to the page, and search goes from over it.
+  await expect(searchField(page)).toHaveCount(0);
   await expectPage(page, 'Not heard yet');
   // What the records don't hold: why there is no answer, and the page that says it.
   const outside = await ask(page, Q10, 'This project', 'outcome');
   await expect(outside.getByText('Deputy answers from the records only')).toBeVisible();
   await expect(outside.getByText(/^The likely finish is on .*\.$/)).toBeVisible();
   await outside.getByRole('link').click();
+  await expect(searchField(page)).toHaveCount(0);
   await expect(page).toHaveURL(/\/report\/health$/);
   await page.context().close();
   // A finished project has no likely finish left, so the same question is told the day it was done.
