@@ -93,15 +93,26 @@ describe('the Next step’s sentence', () => {
 
   it('gives a date with what it rests on: the contract, or what was first agreed', () => {
     // The date first agreed in our plan is never called due, since the contract sets none, nor planned: the plan may no longer hold it.
-    expect(partyDate(en, 'en', { due: '2027-05-23', agreed: true, otherDue: null })).toBe('23 May, as first agreed');
-    expect(partyDate(ar, 'ar', { due: '2027-05-23', agreed: true, otherDue: null })).toBe('23 مايو، بحسب المتفق عليه أولًا');
-    expect(partyDate(en, 'en', { due: '2027-03-07', agreed: false, otherDue: null })).toBe('Due 7 Mar');
+    expect(partyDate(en, 'en', { due: '2027-05-23', agreed: true, otherDue: null })).toBe('23\u00A0May, as first agreed');
+    expect(partyDate(ar, 'ar', { due: '2027-05-23', agreed: true, otherDue: null })).toBe('23\u00A0مايو، بحسب المتفق عليه أولًا');
+    expect(partyDate(en, 'en', { due: '2027-03-07', agreed: false, otherDue: null })).toBe('Due 7\u00A0Mar');
   });
 
-  it('gives both of the contract’s dates while neither is settled, on the row and in a link', () => {
+  it('gives the contract’s own day where that is a day off, on the row and in a link, to whoever is told of it', () => {
+    const plain = (said: string) => said.replace(/[\u2068\u2069]/g, '').replace(/\u00a0/g, ' ');
+    const ready = { due: '2027-05-13', off: { on: '2027-05-15', by: '2027-05-13', holiday: false } };
+    expect(plain(partyDate(en, 'en', { ...ready, agreed: false, otherDue: null }))).toBe('Due 15 May (a Saturday, so by 13 May)');
+    expect(plain(partyDate(ar, 'ar', { ...ready, agreed: false, otherDue: null }))).toBe('الاستحقاق 15 مايو (يوم السبت، أي بحلول 13 مايو)');
+    const link = (off: boolean, locale: 'en' | 'ar' = 'en') =>
+      plain(linkItem(locale === 'en' ? en : ar, locale, linksBetween([data, row({ taskId: 'site', name: 'Production environment ready', ...(off ? ready : { due: ready.due }) })], [{ predecessorId: 'data', successorId: 'site' }]).get('data')!.next[0]!));
+    expect([link(true), link(false)]).toEqual(['Production environment ready (due 15 May, a Saturday, so by 13 May)', 'Production environment ready (due 13 May)']);
+    expect(link(true, 'ar')).toBe('«Production environment ready» (الاستحقاق 15 مايو، يوم السبت، أي بحلول 13 مايو)');
+  });
+
+  it('gives both of the contract’s dates while neither is settled, on the row and in a link, without a word of a contract that not everybody reads', () => {
     const both = { due: '2027-06-15', otherDue: '2027-06-22' };
-    expect(partyDate(en, 'en', { ...both, agreed: false })).toBe('Due 15 or 22\u00A0Jun; the contract gives two dates');
-    expect(partyDate(ar, 'ar', { ...both, agreed: false })).toBe('الاستحقاق 15 أو 22\u00A0يونيو؛ وفي العقد موعدان');
+    expect(partyDate(en, 'en', { ...both, agreed: false })).toBe('Due 15 or 22\u00A0Jun');
+    expect(partyDate(ar, 'ar', { ...both, agreed: false })).toBe('الاستحقاق 15 أو 22\u00A0يونيو');
     const by = linksBetween([data, owed({ taskId: 'm4', name: 'Release for user acceptance testing', ...both })], [{ predecessorId: 'data', successorId: 'm4' }]);
     expect(by.get('data')!.next[0]).toMatchObject(both);
   });
@@ -147,8 +158,8 @@ describe('how the commitments on a guest’s page wait on one another', () => {
     expect(linkItem(ar, 'ar', waits).replace(/[\u2068\u2069]/g, '')).toBe('«Client review of the design» (وهو بانتظار فريق المشروع أولًا)');
     // Held up only by another piece of their own side's, it is theirs, and its date is said.
     const own = linksBetween([{ ...waitingReview, needs: 0, heldUpBy: [{ taskId: 'data', name: data.name, daysLate: 2 }] }, m2, data], links).get('m2')!.after[0]!;
-    expect(linkItem(en, 'en', own)).toBe('Client review of the design (due 28 Feb)');
-    expect(linkItem(en, 'en', { ...own, agreed: true })).toBe('Client review of the design (28 Feb, as first agreed)');
+    expect(linkItem(en, 'en', own)).toBe('Client review of the design (due 28\u00A0Feb)');
+    expect(linkItem(en, 'en', { ...own, agreed: true })).toBe('Client review of the design (28\u00A0Feb, as first agreed)');
   });
 
   it('leaves out finished work and any link to something not on their page', () => {

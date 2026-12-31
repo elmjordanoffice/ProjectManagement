@@ -65,6 +65,25 @@ describe('the words of Risks', () => {
   });
 });
 
+describe('a kind of which there is nothing', () => {
+  it('is said by its own name, and of an archived project as what was recorded', () => {
+    expect([en.noneIn('all', false), en.noneIn('issues', false), en.noneIn('issue', false), en.noneIn('assumption', false)]).toEqual(['No entry yet.', 'No issue yet.', 'No issue yet.', 'No assumption yet.']);
+    expect([en.noneIn('all', true), en.noneIn('risks', true), en.noneIn('issue', true), en.noneIn('dependency', true), en.noneIn('relied', true)]).toEqual([
+      'No entries were recorded.',
+      'No risks were recorded.',
+      'No issues were recorded.',
+      'No dependencies were recorded.',
+      'Nothing that we rely on was recorded.',
+    ]);
+    expect([ar.noneIn('risks', true), ar.noneIn('issue', true)]).toEqual(['لم يُسجَّل أي خطر.', 'لم تُسجَّل أي مشكلة.']);
+  });
+
+  it('promises nothing more to an archived project, whichever kind it is', () => {
+    const kinds = ['all', 'risks', 'issues', 'relied', 'risk', 'issue', 'assumption', 'dependency', 'confirm'] as const;
+    for (const kind of kinds) expect([en.noneIn(kind, true), ar.noneIn(kind, true)].join(' ')).not.toMatch(/yet|بعد/);
+  });
+});
+
 describe('what an entry is tied to', () => {
   it('says what the other lacks, whose it is, or how it ended', () => {
     expect([

@@ -49,6 +49,7 @@ export const slipAr: typeof slipEn = {
   fixed: 'لا يتغيّر موعد التشغيل',
   fixedUnlinked: finishAr.unlinked.title,
   goLive: 'التشغيل',
+  goLiveOn: 'التشغيل {date}',
   then: '، و',
   comma: '، ',
   of: ': ',

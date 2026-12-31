@@ -125,6 +125,8 @@ const words = {
     beyond: { one: '1 more column', other: '{count} more columns' },
     columns: { way: 'How to deal with them' },
     noMessages: 'No message is planned yet.',
+    /** The two tables of a project that is archived: nothing is to come. */
+    noneEver: { people: 'No stakeholders were recorded.', messages: 'No messages were planned.' },
   },
   ar: {
     managersOnly: 'لإدارة المشروع فقط',
@@ -238,6 +240,7 @@ const words = {
     beyond: { one: 'عمود آخر', two: 'عمودان آخران', few: '{count} أعمدة أخرى', many: '{count} عمودًا آخر', other: '{count} عمود آخر' },
     columns: { way: 'كيفية التعامل' },
     noMessages: 'لا رسالة مخططة بعد.',
+    noneEver: { people: 'لم يُسجَّل أي من أصحاب المصلحة.', messages: 'لم تُخطَّط أي رسالة.' },
   },
 } as const satisfies Record<Locale, unknown>;
 

@@ -14,8 +14,8 @@ export interface OffDay {
 }
 
 const WORDS = {
-  en: { by: 'so by {by}', weekend: 'a {weekday}, {so}', holiday: 'a holiday, {so}', whole: '{on} ({so})', cited: '{on} ({so}; {source})' },
-  ar: { by: 'أي بحلول {by}', weekend: 'يوم {weekday}، {so}', holiday: 'يوم عطلة، {so}', whole: '{on} ({so})', cited: '{on} ({so}؛ {source})' },
+  en: { by: 'so by {by}', weekend: 'a {weekday}, {so}', holiday: 'a holiday, {so}', whole: '{on} ({so})', cited: '{on} ({so}; {source})', inside: '{on}, {so}' },
+  ar: { by: 'أي بحلول {by}', weekend: 'يوم {weekday}، {so}', holiday: 'يوم عطلة، {so}', whole: '{on} ({so})', cited: '{on} ({so}؛ {source})', inside: '{on}، {so}' },
 } as const;
 
 const weekdayOf = (locale: Locale, on: string): string => new Intl.DateTimeFormat(intlTag(locale), { weekday: 'long', timeZone: 'UTC' }).format(new Date(`${on}T00:00:00Z`));
@@ -49,3 +49,7 @@ export const ownDay = ({ on, off }: Pick<DueDay, 'on' | 'off'>): string => off?.
 
 /** The day something is due, inside a sentence: "15 or 22 June" while the contract gives two, "15 May (a Saturday, so by 13 May)" on a day off. */
 export const dueDays = (locale: Locale, { on, or, off }: DueDay, day: (on: string) => string): string => (off && !or ? dayOffText(locale, off, { day }) : bothDays(locale, on, or, { day }));
+
+/** The same where it stands in brackets already: "(due 15 May, a Saturday, so by 13 May)". */
+export const dueInside = (locale: Locale, of: DueDay, day: (on: string) => string): string =>
+  of.off && !of.or ? interpolate(WORDS[locale].inside, { on: day(of.off.on), so: soBy(locale, of.off, day) }) : dueDays(locale, of, day);

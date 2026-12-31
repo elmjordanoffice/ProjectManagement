@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DecisionItem } from '../money/data';
-import { aheadOf, groupsOf, headlineOf, logHeadline, ownOptions, replacedOf, stageOf } from './view';
+import { aheadOf, groupsOf, headlineOf, logHeadline, ownOptions, replacedOf, stageOf, waitingHeadline } from './view';
 
 const TODAY = '2027-03-10';
 const at = { locale: 'en', today: TODAY } as const;
@@ -107,6 +107,20 @@ describe('the log', () => {
     expect(said(logHeadline(at, last('better')))).toBe('The last decision turned out better');
     expect(said(logHeadline(at, last('mixed')))).toBe('No decision is waiting');
     expect(said(logHeadline(at, []))).toBe('No decisions yet');
+  });
+
+  it('says of an archived project that nothing was recorded, since nothing is to come', () => {
+    expect(said(logHeadline(at, [], true))).toBe('No decisions were recorded');
+    expect(said(logHeadline({ ...at, locale: 'ar' }, [], true))).toBe('لم يُسجَّل أي قرار');
+    expect(said(logHeadline(at, [row('b', { status: 'decided', decidedOn: '2027-01-02' })], true))).toBe('No decision is waiting');
+  });
+
+  it('is of what still waits on the Run page, and never says that there are none where all of them are made', () => {
+    const made = row('b', { status: 'decided', decidedOn: '2027-01-02' });
+    expect(said(waitingHeadline(at, [made, row('later', { decideBy: '2027-04-20' })]))).toBe('One decision still to make');
+    expect(said(waitingHeadline(at, [made]))).toBe('No decision is waiting');
+    expect(said(waitingHeadline(at, []))).toBe('No decisions yet');
+    expect(said(waitingHeadline(at, [], true))).toBe('No decisions were recorded');
   });
 });
 

@@ -16,6 +16,7 @@ import { loadCommitments } from '../commitments/load';
 import { daysOff } from '../living/daysOff';
 import { loadDue } from '../living/load';
 import { projectClock } from '../plan/clock';
+import { goLiveInContract } from '../commitments/party';
 import { keyDeliveredJson } from '../status/doneDays';
 import { actingManager, refreshStatus } from '../status/pipeline';
 import { agileRingRecords, ringRecords } from '../status/rings';
@@ -92,7 +93,8 @@ export const statusRouter = router({
    * and nothing that says the rest exists. Whoever may know it also reads whether it went live, and the day, or the
    * day its milestone was delivered while that waits for its party
    * (`app.key_date_done`); `live` is null for a vendor whose own page doesn't hold that milestone, and then
-   * nothing can be said past the contract's date. Archived projects are left to the list.
+   * nothing can be said past the contract's date. `inContract`: the reader may be told that the date is the contract's, which a
+   * client or a vendor is only where they can read its clause, and it gives that very day. Archived projects are left to the list.
    */
   finishes: orgProcedure.query(async ({ ctx }) => {
     const mine = await ctx.run(
@@ -117,6 +119,8 @@ export const statusRouter = router({
         since: view?.shown ? view.since : null,
         finish,
         live: finish?.finished ? { done: true, on: finish.finished.on } : p.live,
+        // The status itself says it, to whoever reads that.
+        inContract: p.reads || (contract !== null && (await goLiveInContract(ctx, p.id, contract.date))),
       };
     });
   }),

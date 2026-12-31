@@ -285,8 +285,9 @@ describe('each project’s finish, for the project switcher', () => {
         },
       ]);
     }
-    for (const [who, live] of [['salma', { done: false, on: null }], ['rami', null]] as const) {
-      expect([who, await api(who).status.finishes.query()]).toEqual([who, [{ projectId: P, contract: '2027-08-31', status: null, since: null, finish: null, live }]]);
+    // The contract is shared with the client. The vendor reads one annex of it, where the day of go-live doesn't stand.
+    for (const [who, live, inContract] of [['salma', { done: false, on: null }, true], ['rami', null, false]] as const) {
+      expect([who, await api(who).status.finishes.query()]).toEqual([who, [{ projectId: P, contract: '2027-08-31', status: null, since: null, finish: null, live, inContract }]]);
     }
   });
 });

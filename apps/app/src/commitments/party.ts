@@ -3,12 +3,18 @@
  * most urgent, which they own that are at risk, and how the commitments on their page wait on one another. The server
  * sends what they owe and what they are owed, and nothing else of ours (`betweenSides`, packages/domain).
  */
-import type { Confidence, YouAreOwed, YouOwe } from '@almodeer/domain';
-import { comesFirstText, contractDateText, dueDayText, interpolate, waitsOnItText, type Locale, type Messages } from '@almodeer/i18n';
+import type { Confidence, DayOff, YouAreOwed, YouOwe } from '@almodeer/domain';
+import { comesFirstText, dueDays, dueInside, interpolate, waitsOnItText, type Locale, type Messages } from '@almodeer/i18n';
 import { day } from '../plan/format';
+import { dueDay } from '../today/due';
+
+/** The contract's own day, where that is a day off and the row's the working day before it: only for whoever can read the clause that gives it. */
+interface OwnDay {
+  off?: DayOff;
+}
 
 /** What their side owes, as far as these rules read it. */
-export interface OwesRow extends YouOwe {
+export interface OwesRow extends YouOwe, OwnDay {
   relation: 'owes';
   owners: { personId: string; name: string; confidence: Confidence | null }[];
   /** The people of their own side who wait on it. */
@@ -17,7 +23,7 @@ export interface OwesRow extends YouOwe {
   teamWaits: boolean;
 }
 /** What is owed to them, as it was promised: never whose it is, nor that it is late. */
-export interface OwedRow extends YouAreOwed {
+export interface OwedRow extends YouAreOwed, OwnDay {
   relation: 'owed';
   waiting: { name: string }[];
 }
@@ -48,10 +54,15 @@ export function mostUrgent<T extends PartyRow>(rows: readonly T[], myPersonId: s
   return sorted[0] ?? null;
 }
 
-/** A date on their page, by what it rests on: "Due 7 Mar" for the contract's, both while it gives two, and "23 May, as first agreed" for the one our saved plan holds. */
-export function partyDate(m: Messages, locale: Locale, c: { due: string; agreed: boolean; otherDue: string | null }): string {
-  if (c.otherDue) return contractDateText(locale, { due: c.due, other: { date: c.otherDue } }, { length: 'short', start: true });
-  return interpolate(c.agreed ? m.commitments.dueAgreed : m.commitments.due, { date: day(locale, c.due, 'short') });
+/** A day in the lines of a row, with its month on the same line. */
+const dayIn = (locale: Locale) => (on: string) => day(locale, on, 'short').replaceAll(' ', '\u00A0');
+
+/**
+ * A date on their page: "Due 7 Mar", both while the contract gives two, its own day where that is a day off, and "23 May, as
+ * first agreed" for the one our saved plan holds. Not everybody here can read the contract, so nothing says that it is the contract's.
+ */
+export function partyDate(m: Messages, locale: Locale, c: { due: string; agreed: boolean; otherDue: string | null; off?: DayOff }): string {
+  return interpolate(c.agreed ? m.commitments.dueAgreed : m.commitments.due, { date: dueDays(locale, dueDay(c), dayIn(locale)) });
 }
 
 /** What a commitment of the person's side that can't start yet waits for: "two deliveries from the project team", with their own side's pieces by name. */
@@ -72,6 +83,7 @@ export interface LinkedRow {
   due: string | null;
   agreed: boolean;
   otherDue: string | null;
+  off?: DayOff;
   /** Their own side's, past its date. */
   overdue: boolean;
   /** The day it was delivered, while it waits for their answer. */
@@ -86,7 +98,7 @@ export function linkItem(m: Messages, locale: Locale, r: LinkedRow): string {
   if (r.overdue) return interpolate(c.linkOverdue, { name: r.name });
   if (r.deliveredOn) return interpolate(c.linkDelivered, { name: r.name, date: day(locale, r.deliveredOn, 'short') });
   if (r.waitsForTeam) return interpolate(c.linkWaitsForTeam, { name: r.name });
-  return r.due ? interpolate(r.agreed ? c.linkAgreed : c.linkDue, { name: r.name, date: dueDayText(locale, r.due, r.otherDue, 'short') }) : r.name;
+  return r.due ? interpolate(r.agreed ? c.linkAgreed : c.linkDue, { name: r.name, date: dueInside(locale, dueDay({ ...r, due: r.due }), dayIn(locale)) }) : r.name;
 }
 
 export interface RowLinks {
@@ -109,6 +121,7 @@ export function linksBetween(rows: readonly PartyRow[], links: readonly { predec
     due: r.due,
     agreed: r.agreed,
     otherDue: r.otherDue,
+    ...(r.off ? { off: r.off } : {}),
     overdue: r.relation === 'owes' && r.overdue,
     ...(r.delivered?.on ? { deliveredOn: r.delivered.on } : {}),
     waitsForTeam: r.relation === 'owes' && r.waitsToStart && r.needs > 0,

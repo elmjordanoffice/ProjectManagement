@@ -35,10 +35,12 @@ export function Log({ log, views }: { log: DecisionLog; views: Parameters<typeof
   const [panel, setPanel] = useState<'add' | 'export' | null>(null);
   const phone = layout === 'phone';
   const all = log.decisions;
+  const archived = !!project?.archivedOn;
   const show: Shown = showFrom(params.view);
   const groups = groupsOf(all, show);
   const at: HeadlineAt = { locale, today: log.today };
-  const add = log.canManage ? phone ? <Tool icon={PlusIcon} label={w.add} onPress={() => setPanel('add')} /> : <Go onPress={() => setPanel('add')}>{w.add}</Go> : null;
+  const adds = log.canManage && !archived;
+  const add = adds ? phone ? <Tool icon={PlusIcon} label={w.add} onPress={() => setPanel('add')} /> : <Go onPress={() => setPanel('add')}>{w.add}</Go> : null;
   const choose = (id: Shown) => router.setParams({ view: id === 'all' ? undefined : id });
   const kinds = SHOWS.map((id) => ({ id, words: w.show[id], count: id === 'all' ? all.length : all.filter((d) => groupOf(d) === id).length })).filter((k) => k.id === show || k.count > 0);
   const filters = all.length > 0 && (all.length > MANY || show !== 'all') ? <Filter label={w.show.label} kinds={kinds} chosen={show} onChoose={choose} small /> : null;
@@ -50,13 +52,14 @@ export function Log({ log, views }: { log: DecisionLog; views: Parameters<typeof
         view="log"
         views={views}
         end={all.length ? add : null}
-        bands={
+        // Nothing more is written down in an archived project, so what it says of having none is all there is.
+        bands={archived && !all.length ? null : (
           <>
             <Ahead log={log} decisions={all} w={w} />
             <Band>
               {filters ? <View style={{ marginBottom: 20 }}>{filters}</View> : null}
               {groups.length ? <Groups groups={groups} log={log} w={w} /> : all.length ? <Words tone="mute">{w.noneIn[show]}</Words> : null}
-              {!all.length ? <Nothing words={log.canManage ? w.empty : w.noneIn.all} {...(log.canManage ? { start: { words: w.add, onPress: () => setPanel('add') } } : null)} /> : null}
+              {!all.length ? <Nothing words={adds ? w.empty : w.noneIn.all} {...(adds ? { start: { words: w.add, onPress: () => setPanel('add') } } : null)} /> : null}
               {log.decisions.length ? (
                 <View style={{ marginTop: 28 }}>
                   <Acts>
@@ -67,9 +70,9 @@ export function Log({ log, views }: { log: DecisionLog; views: Parameters<typeof
               ) : null}
             </Band>
           </>
-        }
+        )}
       >
-        <LargeThing says={logHeadline(at, all)} level={1} />
+        <LargeThing says={logHeadline(at, all, archived)} level={1} />
       </Framed>
       {panel === 'add' ? <AddDecision onClose={close} /> : null}
       <ExportPanel open={panel === 'export'} onClose={close} title={w.export} link={({ format, language }) => client.decisions.exportLink.mutate({ projectId: project!.id, format, language })} />

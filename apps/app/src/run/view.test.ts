@@ -113,6 +113,15 @@ describe('every commitment by its month', () => {
     expect(byMonth(at([waits, piece('5', { state: 'risk', group: 'risk' })])).held).toBe(false);
   });
 
+  it('stands on the contract’s own day where that is a day off, also when the working day before it is in another month', () => {
+    const off = { on: '2027-05-01', by: '2027-04-29', holiday: false };
+    expect(byMonth(at([piece('1', { due: '2027-04-29', off }), piece('2', { due: '2027-04-29' })])).stones.map((s) => s.on)).toEqual(['2027-05-01', '2027-04-29']);
+    expect([...contractDays([{ deadlines: [{ date: '2027-04-29' }], off }, { deadlines: [{ date: '2027-04-29' }], off: null }])]).toEqual([
+      ['2027-04', [{ on: '2027-04-29', or: null }]],
+      ['2027-05', [{ on: '2027-05-01', or: null }]],
+    ]);
+  });
+
   it('keeps a date the contract gives twice as one date, and two dates of a month apart', () => {
     const days = contractDays([{ deadlines: [{ date: '2027-06-15' }, { date: '2027-06-22' }] }, { deadlines: [] }, { deadlines: [{ date: '2027-08-31' }] }, { deadlines: [{ date: '2027-08-03' }] }]);
     expect([...days]).toEqual([

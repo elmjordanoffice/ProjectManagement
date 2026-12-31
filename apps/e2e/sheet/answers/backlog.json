@@ -833,7 +833,8 @@
     "live": {
      "on": null,
      "done": false
-    }
+    },
+    "inContract": true
    }
   ],
   "matters.list": {

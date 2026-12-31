@@ -5,6 +5,7 @@
 import { twoListsOf, type WaitRow, type WaitStands } from '@almodeer/domain';
 import type { WaitWords } from '@almodeer/i18n';
 import type { Day } from '../../kit/hand';
+import { dueDay } from '../../today/due';
 import type { CommitmentsData } from '../data';
 import type { Bit, PagePerson, Piece, Pieces } from './view';
 
@@ -101,7 +102,7 @@ export function dayOf(w: WaitWords, { piece, stands }: Pick<Wait, 'piece' | 'sta
   const said = piece.expected;
   if (stands === 'late') return [{ words: w.late(piece.lateBy, piece.milestone), tone: 'late', strong: true }, ...(said ? [comma, { words: w.expected(said) }] : [])];
   if (piece.owesNoDay) return [];
-  const due: Bit = { words: w.due(piece.due, piece.otherDue), tone: 'mute' };
+  const due: Bit = { words: w.due(dueDay(piece)), tone: 'mute' };
   if (stands !== 'miss' && stands !== 'moved') return [due];
   const day = said ?? piece.lands;
   return [due, comma, day && day > (piece.otherDue ?? piece.due) ? { words: said ? w.expected(day) : w.earliest(day), strong: true } : { words: w.risk, tone: 'risk', strong: true }];

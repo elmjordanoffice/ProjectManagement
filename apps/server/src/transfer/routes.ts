@@ -14,7 +14,7 @@ import { log } from '../logger';
 import { lateWorkIn } from '../plan/catchUp';
 import { calendarOf, computePlan, readPlan, todayIn } from '../plan/snapshot';
 import { loadCommitments, myPerson, projectToday } from '../commitments/load';
-import { partyCommitments } from '../commitments/party';
+import { inContract, partyCommitments, withDaysOff, workingDays } from '../commitments/party';
 import type { PdfRenderer } from '../exports/render';
 import { readStatus } from '../status/view';
 import { commitmentsXlsx, partyCommitmentsSheet, teamCommitmentsSheet } from './commitmentsExport';
@@ -123,7 +123,7 @@ export function transferRoutes({ env, db, pdf, session, orgHeader }: Deps) {
     const link = verifyLink(env.FILE_SIGNING_SECRET, commitmentsExportPath(projectId), c.req.query(), COMMITMENTS_EXPORT_PARAMS);
     if (!link || !(LANGUAGES as readonly string[]).includes(link.params.l ?? '')) return refuse(c, 403, 'link_expired');
     const language = link.params.l as Locale;
-    const result = await withContext(db, link.grant, async (tx) => {
+    const found = await withContext(db, link.grant, async (tx) => {
       const project = await projectFacts(tx, projectId);
       if (!project) return undefined;
       // The team gets every commitment, as their page shows them.
@@ -144,13 +144,19 @@ export function transferRoutes({ env, db, pdf, session, orgHeader }: Deps) {
         ).rows.map((r) => [`${r.task_id}:${r.person_id}`, r.expected_on]),
       );
       const withExpected = rows.map((r) => (r.relation === 'owed' ? r : { ...r, owners: r.owners.map((o) => ({ ...o, expectedOn: expected.get(`${r.taskId}:${o.personId}`) ?? null })) }));
-      return { project, sheet: partyCommitmentsSheet(withExpected, language, today) };
+      return { project, today, rows: withExpected, calendar: await workingDays(tx, projectId) };
     });
-    if (!result) return refuse(c, 404, 'not_found');
+    if (!found) return refuse(c, 404, 'not_found');
+    let sheet;
+    if (found.sheet) sheet = found.sheet;
+    else {
+      const reader = { db, orgId: link.grant.orgId, run: <T>(fn: (tx: Tx) => Promise<T>) => withContext(db, link.grant, fn) };
+      sheet = partyCommitmentsSheet(await withDaysOff(reader, projectId, found), language, found.today, await inContract(reader, projectId, found.rows));
+    }
     const m = messages(language);
-    return c.body(new Uint8Array(commitmentsXlsx(result.sheet, result.project, language)), 200, {
+    return c.body(new Uint8Array(commitmentsXlsx(sheet, found.project, language)), 200, {
       'content-type': PLAN_MEDIA_TYPES.xlsx,
-      'content-disposition': attachment(`${result.project.code}-commitments.xlsx`, `${result.project.code} ${m.transfer.commitmentsSheet}.xlsx`),
+      'content-disposition': attachment(`${found.project.code}-commitments.xlsx`, `${found.project.code} ${m.transfer.commitmentsSheet}.xlsx`),
       'cache-control': 'private, no-store',
     });
   });

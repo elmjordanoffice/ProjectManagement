@@ -31,7 +31,8 @@ describe('what a row says', () => {
   });
 
   it('says its day, both while the contract gives two, the day its owner expects, and the earliest the plan has', () => {
-    expect(both((w) => w.due('2027-06-15', '2027-06-22'))).toEqual(['Due 15 or 22 Jun', 'الاستحقاق 15 أو 22 يونيو']);
+    expect(both((w) => w.due({ on: '2027-06-15', or: '2027-06-22' }))).toEqual(['Due 15 or 22 Jun', 'الاستحقاق 15 أو 22 يونيو']);
+    expect(both((w) => w.due({ on: '2027-05-13', off: { on: '2027-05-15', by: '2027-05-13', holiday: false } }))).toEqual(['Due 15 May (a Saturday, so by 13 May)', 'الاستحقاق 15 مايو (يوم السبت، أي بحلول 13 مايو)']);
     expect(both((w) => w.expected('2028-01-02'))).toEqual(['expected 2 Jan 2028', 'المتوقع 2 يناير 2028']);
     expect(both((w) => w.earliest('2027-09-26'))).toEqual(['earliest 26 Sep', 'أقرب موعد 26 سبتمبر']);
     expect(both((w) => w.held(19))).toEqual(['19 tasks wait for this', '19 مهمة بانتظار هذا']);

@@ -72,6 +72,8 @@ export default {
   sponsor: page({ who: 'omar', list: listOf('demo', 'omar') }),
   member: page({ who: 'yousef', list: listOf('more', 'yousef') }),
   empty: page({ list: { ...demo, decisions: [] } }),
+  /** An archived project where nothing was ever recorded. */
+  emptyFinished: page({ list: { ...demo, decisions: [] }, over: finished }),
   adding: page({ press: [/^Add a question$|^إضافة سؤال$/] }),
   exporting: page({ press: [/^Export$|^تصدير$/] }),
   finished: page({ list: more, over: finished }),
@@ -83,6 +85,7 @@ export default {
   /** Two drafts, and nothing that is done with them is kept. */
   lessonsLost: page({ lessons: true, over: { 'registers.entries': { ...lessons, drafts: [draft, { ...draft, id: '01a2a6e6-0000-7000-8000-000000000002', title: 'The test data came a week after the test plan.' }] }, 'registers.setAside': new Refused('INTERNAL_SERVER_ERROR') } }),
   lessonsNone: page({ lessons: true }),
+  lessonsNoneFinished: page({ lessons: true, over: finished }),
   /** Someone who is named in a lesson and in no decision. */
   lessonsAlone: page({ who: 'yousef', lessons: true, list: { ...listOf('demo', 'yousef'), decisions: [] }, over: { ...kept, 'registerPages.reach': { views: { log: false, lessons: true, 'from-others': false } } } }),
   lesson: page({ lessons: true, params: { entry: first!.id }, over: kept }),

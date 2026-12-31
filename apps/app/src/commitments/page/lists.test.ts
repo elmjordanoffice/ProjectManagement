@@ -126,6 +126,14 @@ describe('the day a row says', () => {
     expect(said('en', 'late', { lateBy: 24, lands: '2027-04-01' })).toBe('24 days late');
   });
 
+  it('is the contract’s own day where that is a day off, with the working day before it, and the working day alone for whoever isn’t told of the clause', () => {
+    const off = { on: '2027-05-15', by: '2027-05-13', holiday: false };
+    expect([said('en', 'later', { due: '2027-05-13', off }), said('en', 'later', { due: '2027-05-13' })]).toEqual(['Due 15 May (a Saturday, so by 13 May)', 'Due 13 May']);
+    expect(said('ar', 'later', { due: '2027-05-13', off })).toBe('الاستحقاق 15 مايو (يوم السبت، أي بحلول 13 مايو)');
+    // Lateness is counted from the working day, so what lands on the day off itself passes its date.
+    expect(said('en', 'miss', { due: '2027-05-13', off, expected: '2027-05-15' })).toBe('Due 15 May (a Saturday, so by 13 May), expected 15 May');
+  });
+
   it('is expected only where its owner gave it, before the day the plan has', () => {
     expect(said('en', 'miss', { lands: '2027-09-26', expected: '2027-10-05' })).toBe('Due 31 Aug, expected 5 Oct');
     expect(said('ar', 'miss', { lands: '2027-09-26', expected: '2027-10-05' })).toBe('الاستحقاق 31 أغسطس، المتوقع 5 أكتوبر');

@@ -4,6 +4,7 @@
  */
 import { askDateWords } from './askDateWords';
 import { secondCount } from './counts';
+import { soBy, type OffDay } from './dayOff';
 import { formatDate, formatNumber, interpolate, intlTag, pluralise, type Locale, type Plural } from './format';
 import { firstName, joinList, personName } from './names';
 
@@ -158,6 +159,8 @@ export function runWords(locale: Locale, today: string) {
     openPageOf: (page: string) => interpolate(w.openPage, { page }),
     seeAllOf: (n: number) => of(w.seeAll, n),
     orOn: (on: string) => interpolate(w.or, { date: day(on) }),
+    /** Beside the contract's own day, where that is a day off: "a Saturday, so by 13 May". */
+    soBy: (off: OffDay) => soBy(locale, off, day),
     /** The work planned to have started, as a figure with its words, and each way it stands with how much of it. */
     startedParts: (c: RunCounts): { count: number; words: string; parts: { id: keyof RunCounts; is?: 'done' | 'late' | 'risk'; name: string; amount: string; share: number }[]; none: string } => {
       const all = c.done + c.onTrack + c.late + c.risk + c.held;

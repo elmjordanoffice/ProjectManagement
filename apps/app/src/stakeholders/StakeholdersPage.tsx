@@ -67,6 +67,7 @@ type Beside =
 
 function Loaded({ read }: { read: StakesRead }) {
   const { locale, m } = useLook();
+  const archived = !!useSession().project?.archivedOn;
   const w = useStakeholderWords(read.today);
   const router = useRouter();
   const tell = useTell();
@@ -79,7 +80,7 @@ function Loaded({ read }: { read: StakesRead }) {
   const open = (id: string | undefined) => router.setParams({ entry: id });
   const close = useShut(beside, setBeside);
   const leave = useShut(entry ?? null, () => open(undefined));
-  const says = headlineFor({ locale, today: read.today }, { manages, audiences, people: people.length, messages: messages.length });
+  const says = headlineFor({ locale, today: read.today }, { manages, audiences, people: people.length, messages: messages.length, archived });
   const person = [...people, ...drafts.people].find((r) => r.id === entry) ?? null;
   const message = person ? null : ([...messages, ...drafts.messages].find((i) => i.id === entry) ?? null);
   const reading = together(useStakeholders(), useMessages());
@@ -95,7 +96,7 @@ function Loaded({ read }: { read: StakesRead }) {
   return (
     <>
       <Framed large={<LargeThing says={says} level={1} />} locked={manages ? <ManagersOnly w={w} /> : null}>
-        {nothing ? (
+        {nothing && archived ? null : nothing ? (
           <Band>
             <Nothing words={w.empty} {...(edits ? { start: { words: w.add, onPress: () => setBeside({ what: 'add' }) } } : null)} />
           </Band>
