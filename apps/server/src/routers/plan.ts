@@ -13,7 +13,7 @@ import { afterChange } from '../status/afterChange';
 import { addTask, addTaskLink, dropLinksToAncestors, linkGraph, requireOwedParty, slotAfter, taskFacts, type TaskFacts } from '../plan/addTask';
 import { busyDuring } from '../plan/workload';
 import { planMoveUnfinished } from '../plan/catchUp';
-import { movedWith, type DateFields } from '../plan/movedWith';
+import { keepMoves, type DateFields } from '../plan/movedWith';
 import { calendarOf, computePlan, POSITION_GAP, readPlan, todayIn, type PlanSnapshot } from '../plan/snapshot';
 
 const projectInput = z.object({ projectId: z.uuid() });
@@ -209,6 +209,7 @@ export const planRouter = router({
           restore.push({ taskId: u.taskId, version: await expectUpdated(tx, rows, 'plan_task', u.taskId), ...u.before });
           applied.push({ taskId: u.taskId, ...u.after });
         }
+        await keepMoves(tx, data, await readPlan(tx, input.projectId, ctx.userId), applied.map((t) => t.taskId), ctx.config.ALMODEER_TODAY);
         // What each task holds now as well, so a redo after the undo makes the same move again.
         return { moved: preview.moved.length, restore, applied };
       }),
@@ -224,6 +225,7 @@ export const planRouter = router({
     .mutation(({ ctx, input }) =>
       ctx.run(async (tx) => {
         await requireManager(tx, input.projectId);
+        const before = await readPlan(tx, input.projectId, ctx.userId);
         const versions: { taskId: string; version: number }[] = [];
         for (const t of input.tasks) {
           const task = await taskFacts(tx, t.taskId);
@@ -237,6 +239,7 @@ export const planRouter = router({
           ).rows;
           versions.push({ taskId: t.taskId, version: await expectUpdated(tx, rows, 'plan_task', t.taskId) });
         }
+        if (before) await keepMoves(tx, before, await readPlan(tx, input.projectId, ctx.userId), input.tasks.map((t) => t.taskId), ctx.config.ALMODEER_TODAY);
         return { versions };
       }),
     ),
@@ -323,7 +326,8 @@ export const planRouter = router({
         )
       ).rows;
       const version = await expectUpdated(tx, rows, 'plan_task', input.taskId);
-      return { version, moved: before ? movedWith(before, input.taskId, rows[0]!, ctx.config.ALMODEER_TODAY) : 0 };
+      if (before) await keepMoves(tx, before, { ...before, tasks: before.tasks.map((row) => (row.id === task.id ? { ...row, ...rows[0]! } : row)) }, [task.id], ctx.config.ALMODEER_TODAY);
+      return { version };
     }),
   ),
 
@@ -487,6 +491,7 @@ export const planRouter = router({
           )
         ).rows[0]!;
         const calendar = calendarOf(project);
+        const before = await readPlan(tx, input.projectId, ctx.userId);
         const restore: MovedTask[] = [];
         for (const t of input.tasks) {
           const task = await taskFacts(tx, t.taskId);
@@ -516,6 +521,7 @@ export const planRouter = router({
             duration: task.duration,
           });
         }
+        if (before) await keepMoves(tx, before, await readPlan(tx, input.projectId, ctx.userId), input.tasks.map((t) => t.taskId), ctx.config.ALMODEER_TODAY);
         return { restore };
       }),
     ),

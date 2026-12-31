@@ -107,7 +107,6 @@ export const scheduleAr: typeof scheduleEn = {
   pastPlanned: 'كان انتهاؤها مقررًا في {date}',
   behind: 'دون المخطط',
   goLiveName: 'التشغيل',
-  goLive: 'التشغيل {date} في الجدول الزمني',
   state: {
     done: 'مكتملة',
     can: 'يمكن أن تبدأ',
@@ -131,8 +130,6 @@ export const scheduleAr: typeof scheduleEn = {
   dragged: {
     from: 'بعد {name}',
     same: 'كما هي الآن',
-    took: { zero: 'لم ينتقل شيء آخر.', one: 'انتقلت معها مهمة واحدة.', two: 'انتقلت معها مهمتان.', few: 'انتقلت معها {count} مهام.', many: 'انتقلت معها {count} مهمة.', other: 'انتقلت معها {count} مهمة.' },
-    alone: 'لم ينتقل شيء آخر.',
   },
   foot: {
     lands: 'موعد التشغيل ',
@@ -199,13 +196,10 @@ export const scheduleAr: typeof scheduleEn = {
     off: 'يوم عطلة، ويبدأ العمل في {date}',
     sooner: 'ما تنتظره يؤخرها إلى {date}',
     finishes: 'تنتهي',
-    plan: 'إذا سار باقي العمل وفق الخطة',
-    pace: 'بالوتيرة الحالية',
     from: 'من',
     to: 'إلى',
     go: 'البدء في {date}',
     held: 'بدايتها مقيّدة بالعقد أو بموعد يخصها، فلا تُنقل من هنا.',
-    saved: 'تبدأ «{name}» في {date}',
   },
   phone: { due: 'الاستحقاق', planned: 'المخطط', starts: 'البدء', ends: 'النهاية', late: 'متأخرة', toStart: 'كان مقررًا أن تبدأ', progress: 'قيد التنفيذ', doneCount: { zero: 'لا مهام مكتملة', one: 'مهمة مكتملة', two: 'مهمتان مكتملتان', few: '{count} مهام مكتملة', many: '{count} مهمة مكتملة', other: '{count} مهمة مكتملة' }, nobody: 'لا أحد بعد' },
   sprints: { backlog: 'فتح قائمة العمل', lane: 'الدورات', out: { zero: 'كلها في دورات', one: 'مهمة خارج الدورات', two: 'مهمتان خارج الدورات', few: '{count} مهام خارج الدورات', many: '{count} مهمة خارج الدورات', other: '{count} مهمة خارج الدورات' }, said: '{name}، من {from} إلى {to}، {state}', lasts: 'من {from} إلى {to}، {state}', states: { planned: 'مخططة', active: 'جارية', closed: 'مغلقة' } },

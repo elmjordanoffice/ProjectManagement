@@ -237,6 +237,8 @@ const WRITES = new Set([
   // Migration 0195: a manager's own file is written down before it is imported, nothing comes back, and the sponsor is refused; and
   // which stored files nothing here names, for an operator outside any request: it refuses anyone signed in (kept-files.test.ts).
   'expect_import', 'unheld_file_keys',
+  // The days that others' work had until a manager moved it: written by the managers, and the sponsor is refused (since.test.ts, migration 0209).
+  'keep_moves',
 ]);
 
 /** How each reading function is called: with every project, task, entry, decision, person or document it takes. */
@@ -278,6 +280,8 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     // The names of the migration files the database has had, for the server's own check that it is ready (0166): never a row of anyone's.
     migrations_applied: one('select * from app.migrations_applied() as name'),
     my_org_ids: one('select * from app.my_org_ids()'),
+    // Their own work that others' new days moved: our own team's and managers' alone, so nothing for the sponsor (migration 0209).
+    my_moves: one("select * from app.my_moves($1, now() - interval '30 days')", [project]),
     my_party_acceptances: one('select * from app.my_party_acceptances($1)', [project]),
     my_party_asked: one('select * from app.my_party_asked($1)', [project]),
     // The number a paper carries, worked out from what it is given: it reads no table (migration 0173).
