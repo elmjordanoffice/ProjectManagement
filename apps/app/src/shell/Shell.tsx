@@ -12,6 +12,7 @@ import { useOnline } from '../lib/query';
 import { unkept } from '../lib/renew';
 import { useTRPC } from '../lib/trpc';
 import { PersonSheetHost, PersonSheetProvider } from '../people/PersonSheet';
+import { useCutOff } from '../phone/cutOff';
 import { PlanActionsProvider } from '../plan/actions';
 import { TaskSheetProvider } from '../plan/TaskSheet';
 import { UndoProvider } from '../state/history';
@@ -149,7 +150,7 @@ export function Shell({ children }: { children: ReactNode }) {
 function Framed({ scroller, frame, onAdd, onHow, children }: { scroller: { current: ComponentRef<typeof ScrollView> | null }; frame: RefObject<(what: Opened) => void>; onAdd: (what: 'risk' | 'decision') => void; onHow: () => void; children: ReactNode }) {
   const { layout } = useLook();
   const trpc = useTRPC();
-  const online = useOnline();
+  const cutOff = useCutOff(useOnline());
   const pathname = usePathname();
   const { view } = useGlobalSearchParams<{ view?: string }>();
   const [fold, keepFold] = useKeptFold();
@@ -209,7 +210,7 @@ function Framed({ scroller, frame, onAdd, onHow, children }: { scroller: { curre
       beside={beside}
       onOpen={openAnew}
       byPath={byPath}
-      notice={online ? null : <NoConnection />}
+      notice={cutOff ? <NoConnection /> : null}
       scroller={scroller}
       projects={<Projects onClose={close} />}
       account={<Account onClose={close} />}
