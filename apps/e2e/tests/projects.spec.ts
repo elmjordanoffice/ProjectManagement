@@ -97,7 +97,14 @@ test('F1: Layla starts Wadi Ghaim refill app from its contract, whose dates come
   await expect(step(page, 'Check the name and the dates')).toBeVisible();
 
   // Step 2: the details, the short code made from the name, and the way of working left for later.
-  await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Wadi Ghaim refill app');
+  // No label says its name, so the contract's own title is offered and can be cut short.
+  const name = page.getByRole('textbox', { name: 'Name' });
+  await expect(name).toHaveValue('');
+  await page.getByRole('button', { name: 'Use it: Services agreement: Wadi Ghaim refill app' }).click();
+  await expect(name).toHaveValue('Services agreement: Wadi Ghaim refill app');
+  await expect(name).toBeFocused();
+  await name.fill('Wadi Ghaim refill app');
+  await expect(page.getByRole('button', { name: /^Use it/ })).toHaveCount(0);
   await expect(page.getByRole('textbox', { name: 'Client' })).toHaveValue('Wadi Ghaim Pharmacies');
   await expect(page.getByRole('textbox', { name: 'Start' })).toHaveValue('3 January 2027');
   await expect(page.getByRole('textbox', { name: 'Contract date' })).toHaveValue('29 July 2027');
@@ -127,7 +134,7 @@ test('F1: Layla starts Wadi Ghaim refill app from its contract, whose dates come
   await expect(projectButton(page, 'Wadi Ghaim refill app')).toBeVisible();
   await expect(page.getByText(/^\u2068?Wadi Ghaim refill app\u2069? has started$/)).toBeVisible();
   const next = page.getByRole('main').getByRole('list', { name: 'When you are ready' });
-  await expect(next.getByRole('link', { name: 'Send 2 invitations' })).toBeVisible();
+  await expect(next.getByRole('link', { name: '2 invitations to hand over' })).toBeVisible();
   await expect(next.getByText('Hana and Reem')).toBeVisible();
   await expect(next.getByRole('link', { name: 'Choose how you will work' })).toBeVisible();
   const project = (await trpc<{ id: string; code: string; myRole: string }[]>(page.request, 'projects.list', undefined, 'query')).find((p) => p.code === 'WGR')!;

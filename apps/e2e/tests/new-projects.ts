@@ -84,8 +84,9 @@ export async function onProject(page: Page, projectId: string): Promise<void> {
 }
 
 /**
- * From the menu of the project that is open to the details of a new one, which the Wadi Ghaim contract fills. What an earlier
- * run left there of the same person is deleted first, as "Start over" does.
+ * From the menu of the project that is open to the details of a new one, which the Wadi Ghaim contract fills but for its name: that is
+ * typed, because the contract only offers its title. What an earlier run left there of the same person is deleted first, as
+ * "Start over" does.
  */
 export async function toNewDetails(page: Page, locale: 'en' | 'ar'): Promise<ReturnType<typeof newProjectPageWords>> {
   const w = newProjectPageWords(locale);
@@ -96,7 +97,8 @@ export async function toNewDetails(page: Page, locale: 'en' | 'ar'): Promise<Ret
   await page.getByRole('button', { name: w.contract.choose }).click();
   await (await chooser).setFiles(WADI_CONTRACT_PATH);
   await page.getByRole('button', { name: w.contract.next }).click({ timeout: 30_000 });
-  await expect(page.getByRole('textbox', { name: w.details.name })).toHaveValue('Wadi Ghaim refill app');
+  await expect(page.getByRole('textbox', { name: w.client })).toHaveValue('Wadi Ghaim Pharmacies');
+  await page.getByRole('textbox', { name: w.details.name }).fill('Wadi Ghaim refill app');
   return w;
 }
 

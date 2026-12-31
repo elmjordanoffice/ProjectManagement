@@ -80,9 +80,9 @@ test('the contract fills a new project’s details from its own words, each with
   await page.keyboard.press('Escape');
 
   // Changed by the person, a detail is theirs: it no longer carries a clause.
-  await expect(page.getByRole('button', { name: /^Clause 1\.1/ })).toHaveCount(2);
-  await page.getByRole('textbox', { name: 'Client' }).fill('Wadi Ghaim Pharmacies Co.');
   await expect(page.getByRole('button', { name: /^Clause 1\.1/ })).toHaveCount(1);
+  await page.getByRole('textbox', { name: 'Client' }).fill('Wadi Ghaim Pharmacies Co.');
+  await expect(page.getByRole('button', { name: /^Clause 1\.1/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Go on to people' }).click();
   await page.getByRole('button', { name: 'Start the project' }).click();
   await expect(page).toHaveURL(/\/plan\/contract$/);

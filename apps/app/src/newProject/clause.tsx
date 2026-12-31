@@ -22,5 +22,6 @@ export function ContractClauses({ children }: { children: ReactNode }) {
 /** Where words of the contract stand: their clause, or the file where they stand in none, which a narrow place says `short`. */
 export function ClauseLink({ of, short }: { of: ContractClause; short?: string }) {
   const { locale } = useLook();
-  return <SourceLink source={sourceOfClause(locale, of)} short={of.clause ? undefined : short} />;
+  const source = sourceOfClause(locale, of);
+  return <SourceLink source={of.clause || !short ? source : { ...source, label: short }} />;
 }
