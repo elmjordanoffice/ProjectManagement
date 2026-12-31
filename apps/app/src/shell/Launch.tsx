@@ -1,26 +1,50 @@
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useLook } from '../kit/look';
+import { PageGround } from '../kit/PageGround';
+import { useTiled } from '../kit/tiles/look';
+import { ToolTile } from '../kit/tiles/Tile';
 import { Logo } from './Logo';
 
-/** What shows while the app starts: the logo on the page colour, nothing else. */
+/** What shows while the app starts: the logo on the ground every page has, nothing else. */
 export function Launch() {
-  const { c, locale, m } = useLook();
+  const { locale, m } = useLook();
   return (
-    <View role="progressbar" aria-label={m.common.loading} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: c.paper }}>
-      <Logo width={locale === 'ar' ? 140 : 200} />
-    </View>
+    <PageGround>
+      <View role="progressbar" aria-label={m.common.loading} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+        <Logo width={locale === 'ar' ? 140 : 200} />
+      </View>
+    </PageGround>
   );
 }
 
-/** What stands in the place of the whole app, under the logo: it couldn't be opened, or it waits for the person. */
+/** What stands in the place of the whole app, on one tile under the logo: it couldn't be opened, or it waits for the person. */
 export function Centered({ children }: { children: React.ReactNode }) {
-  const { c, dir, locale } = useLook();
   return (
-    <View role="main" style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, direction: dir, backgroundColor: c.paper }}>
-      <View style={{ width: '100%', maxWidth: 520, gap: 32 }}>
-        <Logo width={locale === 'ar' ? 112 : 176} />
-        {children}
+    <PageGround>
+      <InTheMiddle>{children}</InTheMiddle>
+    </PageGround>
+  );
+}
+
+const MOST = 560;
+
+function InTheMiddle({ children }: { children: React.ReactNode }) {
+  const { dir, layout, locale, window } = useLook();
+  const { space } = useTiled();
+  const phone = layout === 'phone';
+  const side = phone ? 12 : 24;
+  const pad = phone ? space.pad : 32;
+  const across = Math.min(MOST, window.width - side * 2);
+  return (
+    <ScrollView role="main" style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 24, direction: dir }}>
+      <View style={{ width: across, gap: 24 }}>
+        <View style={{ paddingHorizontal: 8 }}>
+          <Logo width={locale === 'ar' ? 112 : 176} />
+        </View>
+        <ToolTile width={across - pad * 2} pad={pad} style={{ borderRadius: space.radius, paddingVertical: pad }}>
+          {children}
+        </ToolTile>
       </View>
-    </View>
+    </ScrollView>
   );
 }

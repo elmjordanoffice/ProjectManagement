@@ -55,6 +55,8 @@ export const sponsorEn = {
   /** The project manager's note beside the status (section 9.7). */
   note: {
     meta: '{name}, {date}, written when the status was {status}.',
+    /** The same, written while there was no status. */
+    metaAlone: '{name}, {date}.',
     changed: 'The status has changed since this note was written.',
     earlier: 'Earlier notes',
     label: 'A note beside the status',

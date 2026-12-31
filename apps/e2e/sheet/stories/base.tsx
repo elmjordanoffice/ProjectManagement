@@ -280,7 +280,6 @@ function PlanBrief() {
   return (
     <Brief
       name={say('Plan', 'الخطة')}
-      home
       top={
         <>
           <Words as="lead" heading={1}>

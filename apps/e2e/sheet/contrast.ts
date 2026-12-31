@@ -3,6 +3,7 @@
  *
  *   node sheet/contrast.ts            every pane of the frame, both appearances, both languages
  *   node sheet/contrast.ts --all      and the least contrast of each view, not only what fails
+ *   node sheet/contrast.ts p4-knowledge/offered    the frame over the stories named, wide and on a phone, or over every story of a track with `p4-`
  *
  * What is behind a word is photographed with the words taken away, and the word's own colour is held against the lightest
  * and the darkest of it. Words need 4.5 to 1, and marks that say something 3 to 1. The run fails where one has less.
@@ -12,13 +13,19 @@ import { parseArgs } from 'node:util';
 import { chromium, type Browser, type Page } from '@playwright/test';
 import { buildSheet } from './build.ts';
 import type { View } from './options.ts';
-import { atRest, openStory, steady } from './picture.ts';
+import { atRest, openStory, steady, storyNames } from './picture.ts';
+
+interface Seat {
+  story: string;
+  width: number;
+  scrolled?: number;
+}
 
 /**
  * Each view, and how far its page is scrolled, so that a page's words and marks stand under a phone's bars. Those are read twice:
  * as they are after a scroll down, when they have made room for the page, and once they are back over it after a scroll up.
  */
-const VIEWS: readonly { story: string; width: number; scrolled?: number }[] = [
+const VIEWS: readonly Seat[] = [
   { story: 'look-today/page', width: 1440 },
   { story: 'look-today/page', width: 820, scrolled: 300 },
   { story: 'look-today/page', width: 390, scrolled: 300 },
@@ -194,7 +201,7 @@ interface Read {
 /** How far up a page is scrolled before a phone's bars are whole again. */
 const UP_AGAIN = 100;
 
-async function read(browser: Browser, reader: Page, sheet: string, view: (typeof VIEWS)[number], lang: View['lang'], look: View['look'], back: boolean): Promise<Read[]> {
+async function read(browser: Browser, reader: Page, sheet: string, view: Seat, lang: View['lang'], look: View['look'], back: boolean): Promise<Read[]> {
   const page = await openStory(browser, sheet, { ...view, lang, look, text: 100, still: true, sharp: false, height: view.width === 390 ? 844 : view.width === 820 ? 1180 : 900 });
   for (const to of back ? [view.scrolled! + UP_AGAIN, view.scrolled!] : [view.scrolled ?? 0]) {
     await page.evaluate(async (to) => {
@@ -220,13 +227,26 @@ async function read(browser: Browser, reader: Page, sheet: string, view: (typeof
   return all;
 }
 
+/** The stories named, as a person at a desk and one with a phone have them. */
+async function seatsOf(browser: Browser, sheet: string, named: readonly string[]): Promise<readonly Seat[]> {
+  if (!named.length) return VIEWS;
+  const known = await storyNames(browser, sheet);
+  const stories = known.filter((story) => named.some((one) => (/[-/]$/.test(one) ? story.startsWith(one) : story === one)));
+  if (!stories.length) throw new Error(`No story called ${named.join(', ')}. There are: ${known.join(', ')}`);
+  return stories.flatMap((story) => [
+    { story, width: 1440 },
+    { story, width: 390, scrolled: 300 },
+  ]);
+}
+
 async function main() {
-  const { values } = parseArgs({ options: { all: { type: 'boolean', default: false } } });
+  const { values, positionals } = parseArgs({ options: { all: { type: 'boolean', default: false } }, allowPositionals: true });
   const sheet = await buildSheet();
   const browser = await chromium.launch(steady);
-  const jobs = (['light', 'dark'] as const).flatMap((look) => (['en', 'ar'] as const).flatMap((lang) => VIEWS.flatMap((view) => (view.scrolled && view.width === 390 ? [false, true] : [false]).map((back) => ({ view, lang, look, back })))));
   const reads: Read[] = [];
   try {
+    const seats = await seatsOf(browser, sheet, positionals);
+    const jobs = (['light', 'dark'] as const).flatMap((look) => (['en', 'ar'] as const).flatMap((lang) => seats.flatMap((view) => (view.scrolled && view.width === 390 ? [false, true] : [false]).map((back) => ({ view, lang, look, back })))));
     await Promise.all(
       Array.from({ length: AT_ONCE }, async () => {
         const reader = await browser.newPage();

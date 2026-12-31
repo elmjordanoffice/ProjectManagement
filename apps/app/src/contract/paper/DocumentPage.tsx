@@ -68,7 +68,7 @@ function NotHere({ name, document }: { name: string; document: ReturnType<typeof
       </Paper>
     );
   }
-  return <Brief name={name} back={<BackTo {...back} />} top={errorCode(document.error) === 'notFound' ? <NotShared back={back} /> : <NotLoaded error={document.error} onRetry={() => void document.refetch()} />} />;
+  return <Brief name={name} back={<BackTo {...back} />} waiting top={errorCode(document.error) === 'notFound' ? <NotShared back={back} /> : <NotLoaded error={document.error} onRetry={() => void document.refetch()} />} />;
 }
 
 function Unshared({ document }: { document: PaperDocument }) {

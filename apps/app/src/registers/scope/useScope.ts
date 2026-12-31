@@ -1,12 +1,12 @@
 import { useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { scopePageWords } from '@almodeer/i18n';
 import { useByHand } from '../../contract/byHand/useByHand';
 import { useTRPC, useTRPCClient } from '../../lib/trpc';
 import { unanswered, waiting } from '../../lib/waiting';
 import { useDatesView, useDeliveries } from '../../living/data';
 import { useChangeLog, useRefreshMoney } from '../../money/data';
-import { usePlan } from '../../plan/data';
+import { refreshFromPlan, usePlan } from '../../plan/data';
 import { useTaskSheet } from '../../plan/TaskSheet';
 import { useDocuments, usePeople } from '../../screens/hooks';
 import { useDid } from '../../state/history';
@@ -50,6 +50,8 @@ export function useScopeSeen(enabled: boolean): { seen: ScopeSeen | null; failed
 /** What the deliverables' buttons do on the server. Each is done once the registers have been read again. */
 export function useScopeActs(): ScopeActs {
   const client = useTRPCClient();
+  const trpc = useTRPC();
+  const qc = useQueryClient();
   const { project } = useSession();
   const { locale } = useTheme();
   const refresh = useRefreshRegisters();
@@ -63,6 +65,8 @@ export function useScopeActs(): ScopeActs {
   const after = async (step: Promise<unknown>) => {
     await step.finally(refresh);
   };
+  /** A milestone that is made here, or taken away again, stands in the Schedule too, and the deliverable is drawn from both. */
+  const refreshBoth = () => Promise.all([refresh(), refreshFromPlan(qc, trpc)]);
   const add = (deliverableId: string, check: string, criterionFactId: string | null) => quality.add.mutate({ projectId, subject: { kind: 'deliverable', factId: deliverableId }, check: check.slice(0, 600), criterionFactId });
   const taking = (added: readonly { id: string; version: number }[]): Back => () =>
     after(Promise.all(added.map(({ id, version }) => registers.setAside.mutate({ table: 'quality_check', id, version, reason: scopePageWords(locale).offer.takenBack }))));
@@ -77,9 +81,11 @@ export function useScopeActs(): ScopeActs {
     did,
     ...byHand,
     makeMilestone: async ({ id }) => {
-      const { task } = await registers.milestoneFor.mutate({ projectId, factId: id }).finally(refresh);
+      const { task } = await registers.milestoneFor.mutate({ projectId, factId: id }).finally(refreshBoth);
       // Its link goes with it.
-      return () => after(client.plan.deleteTasks.mutate({ projectId, tasks: [{ taskId: task.id, version: task.version }] }));
+      return async () => {
+        await client.plan.deleteTasks.mutate({ projectId, tasks: [{ taskId: task.id, version: task.version }] }).finally(refreshBoth);
+      };
     },
     useTest: async (test) => {
       const added = await Promise.all(test.for.map(({ id }) => add(id, test.words, test.id))).finally(refresh);

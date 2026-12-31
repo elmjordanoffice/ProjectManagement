@@ -91,6 +91,13 @@ export const drawn = holdHyphens;
 /** Whatever has just opened has been on the screen. Until then a press on it does nothing, since nobody can mean it. */
 export const onScreen = (page: Page): Promise<void> => page.evaluate(() => new Promise<void>((then) => requestAnimationFrame(() => requestAnimationFrame(() => then()))));
 
+/** Presses one way of a menu that has just opened. A journey is quicker than a person: its press would come before the menu has been on the screen, and do nothing. */
+export async function fromMenu(way: Locator): Promise<void> {
+  await expect(way).toBeVisible();
+  await onScreen(way.page());
+  await way.click();
+}
+
 /** A short message the page says. A panel that is on its way out keeps the words it had, and nobody can read them there. */
 export const said = (page: Page, words: string, exact = false): Locator => page.getByText(words, { exact }).and(page.locator(':not([data-leaving] *)'));
 

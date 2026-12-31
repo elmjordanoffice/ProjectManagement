@@ -469,8 +469,8 @@ test('C11: Report and Project health: the status Omar sees, the stage and the wa
   await expect(empty.getByTestId('health-finish').locator('svg')).toHaveCount(0);
   await expect(empty.getByTestId('health-early').getByRole('img', { name: /^\d of 3$/ })).toBeVisible();
   const omarEmpty = await open(browser, 'omar', `/sponsor?project=${EMPTY_PROJECT.project}`, { phone: true });
-  // Their own page says the status and draws nothing: no date of the contract, no landing and no sum.
-  await expect(heading(omarEmpty, /^On track since /)).toBeVisible();
+  // Nobody reads that a project without a plan is on track. Their own page says so and draws nothing: no date of the contract, no landing and no sum.
+  await expect(heading(omarEmpty, 'No status yet')).toBeVisible();
   for (const name of ['The contract’s other dates', 'Go-live', 'Final cost']) await expect(tile(omarEmpty, name), name).toHaveCount(0);
   await expect((await howWeKnow(omarEmpty))).toContainText('no finish can be forecast');
 

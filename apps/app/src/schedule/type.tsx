@@ -78,20 +78,23 @@ export const Say = memo(function Say({ parts, faces, colours, end = false, two =
 const SHORT = 26;
 
 /** A line of words in their own inks, light enough for hundreds of rows. */
-export function Parts({ of, faces, as = 'note' }: { of: readonly SayPart[]; faces: Faces; as?: 'note' | 'small' }) {
+export function Parts({ of, faces, as = 'note', end = false }: { of: readonly SayPart[]; faces: Faces; as?: 'note' | 'small'; /** It ends where its column ends. */ end?: boolean }) {
   const { c } = useLook();
   return (
-    <Text style={[faces.of(as, '400', faces.locale), { textAlign: faces.dir === 'rtl' ? 'right' : 'left' }]}>
+    <Text style={[faces.of(as, '400', faces.locale), { textAlign: end === (faces.dir === 'rtl') ? 'left' : 'right' }]}>
       {of.map((part, i) => {
         const whole = part.words.length < SHORT && !(i && part.tone === 'mute');
         // The comma it begins with belongs to what stands before it: a line may end with it, and never starts with it.
         const comma = whole ? (/^[,،]\s+/.exec(part.words)?.[0] ?? '') : '';
-        const words = runs(faces, part.words.slice(comma.length), as, part.weight ?? '400', true);
+        // Nor is the space after it held: that is where the line may end.
+        const space = whole ? (/\s+$/.exec(part.words)?.[0] ?? '') : '';
+        const words = runs(faces, part.words.slice(comma.length, part.words.length - space.length), as, part.weight ?? '400', true);
         const held = web({ whiteSpace: whole ? 'nowrap' : undefined });
         return (
-          <Text key={i} style={[{ color: c[part.tone], fontFamily: faces.of(as, part.weight ?? '400', faces.locale).fontFamily }, comma ? null : held]}>
+          <Text key={i} style={[{ color: c[part.tone], fontFamily: faces.of(as, part.weight ?? '400', faces.locale).fontFamily }, comma || space ? null : held]}>
             {comma}
-            {comma ? <Text style={held}>{words}</Text> : words}
+            {comma || space ? <Text style={held}>{words}</Text> : words}
+            {space}
           </Text>
         );
       })}

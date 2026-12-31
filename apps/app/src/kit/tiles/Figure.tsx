@@ -7,8 +7,7 @@ import { heardAs } from '../Heard';
 import { useLook } from '../look';
 import { Words } from '../Words';
 import type { FigureLineProps, FigureProps } from './contract';
-import { figureParts, figureWidth } from './figureParts';
-import { useTiled } from './look';
+import { figureWidth } from './figureWidth';
 import { useTileRoom } from './Tile';
 
 /** How far a large digit's own side bearing is taken back, so that it starts where the words over it do. */
@@ -44,20 +43,17 @@ function useFigure(size: FigureSize, value: string) {
 /** The digits themselves. They stand in a box of their own that reads left to right, or an Arabic page would open their spacing up. */
 export function Digits({ children, size, colour }: { children: string; size: FigureSize; colour?: string }) {
   const { c } = useLook();
-  const { fade } = useTiled();
   const letters = useFigure(size, children);
-  const { strong, faint } = size === 'sum' ? figureParts(children) : { strong: children, faint: '' };
   return (
     <View style={{ direction: 'ltr', flexShrink: 0, marginStart: letters.fontSize < LIGHT_FROM ? 0 : -letters.fontSize * BEARING }}>
       <Text {...domProps({ dir: 'ltr', lang: 'en' })} maxFontSizeMultiplier={FIGURE_GROWS} style={[letters, { color: colour ?? c.ink, textAlign: 'left', fontVariant: ['tabular-nums'] }]}>
-        {strong}
-        {faint ? <Text style={{ color: fade }}>{faint}</Text> : null}
+        {children}
       </Text>
     </View>
   );
 }
 
-/** A large light number. A sum's currency stands small beside it, where the language says it, and its last digits are fainter. */
+/** A large light number, in full ink to its last digit. A sum's currency stands small beside it, where the language says it. */
 export function Figure(props: FigureProps) {
   return (
     <View style={{ marginTop: props.size === 'sum' ? 12 : 8 }}>

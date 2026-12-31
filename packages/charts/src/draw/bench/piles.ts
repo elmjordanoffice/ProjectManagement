@@ -1,12 +1,12 @@
-import { flowDaysShown, layoutFlowOverTime, type FlowOverTimeInput } from '../../flow';
+import { flowDaysShown, layoutFlowOverTime, type FlowCategory, type FlowOverTimeInput } from '../../flow';
 import { drawingFor } from '../../sizes';
 import { across, box, down, type Shape } from '../shapes';
 import type { WorkPlace, WorkRoom } from '../work';
 
 /**
  * Work in flow over time (docs/delivery-and-agile.md section 14.2): a bar for each working day, a part for each column
- * from what is done at the foot upwards. The column that grew most is in ink, the others stand back, and each column's
- * name and count is beside its part of the last bar. The bars themselves are the layout a report's files draw from.
+ * from what is done at the foot upwards: what is done full, what is in progress an outline, what is still to do light.
+ * Each column's name and count is beside its part of the last bar. The bars themselves are the layout a report's files draw from.
  */
 export interface PilesData extends FlowOverTimeInput {
   today: string;
@@ -18,6 +18,16 @@ export interface PilesLayout {
   places: WorkPlace[];
   /** The days that are drawn, for the words under them. */
   days: string[];
+}
+
+/** The width of an outline, which stands inside its part so that every part is as wide. */
+const EDGE = 1.5;
+
+function partOf(x: number, y: number, width: number, height: number, category: FlowCategory): Shape {
+  if (category === 'done') return { d: box(x, y, width, height, Math.min(2, height / 2)), fill: 'ink' };
+  if (category === 'not_started') return { d: box(x, y, width, height, Math.min(2, height / 2)), fill: 'hair' };
+  const tall = Math.max(0.5, height - EDGE);
+  return { d: box(x + EDGE / 2, y + EDGE / 2, width - EDGE, tall, Math.min(1.5, tall / 2)), line: 'ink', width: EDGE };
 }
 
 export function layPiles(room: WorkRoom, data: PilesData, tall: number): PilesLayout {
@@ -37,7 +47,7 @@ export function layPiles(room: WorkRoom, data: PilesData, tall: number): PilesLa
   // Today comes down to its own bar, so what the bar holds is read whole.
   const top = Math.min(floor, ...(at.bars.at(-1)?.parts.map((part) => part.y) ?? []));
   if (at.today) shapes.push({ d: down(at.today.x, 0, top - 2), line: 'today', width: 2 });
-  for (const bar of at.bars) for (const part of bar.parts) shapes.push({ d: box(bar.x, part.y, at.barWidth, Math.max(1, part.height), Math.min(2, part.height / 2)), fill: part.role === 'ink' ? 'ink' : 'control' });
+  for (const bar of at.bars) for (const part of bar.parts) shapes.push(partOf(bar.x, part.y, at.barWidth, Math.max(1, part.height), part.category));
   const last = at.bars.at(-1);
   const beside = last ? last.x + at.barWidth + 10 : 0;
   // A day's words are under its bar, never past the drawing's own edge. Today is always named; a day that has no room beside it isn't.

@@ -276,6 +276,9 @@ describe('"Since you last looked" on a project with sprints (section 17.6)', () 
     const hours = sami.items.find((i) => i.name === 'Show each branch\u2019s opening hours')!;
     await api('yousef').standup.answer.mutate({ projectId: wg.project, sprintId: answer.sprint!.id, personId: sami.id, todayLine: null, stuck: [{ taskId: hours.id, line: 'Waiting for the branch hours from Wadi Ghaim.' }], version: null });
     const accepted = (await api('reem').sprintReview.waiting.query({ projectId: wg.project }))[0]!;
+    // What it had to do comes with it, the same as in the backlog that is shared with her.
+    expect(accepted.criteria).toEqual((await api('reem').backlog.shared.query({ projectId: wg.project })).items.find((i) => i.id === accepted.id)!.criteria);
+    expect(accepted.criteria.length).toBeGreaterThan(0);
     await api('reem').sprintReview.answer.mutate({ projectId: wg.project, taskId: accepted.id, outcome: 'accepted', reason: null });
     const layla = await api('layla').since.list.query({ projectId: wg.project, space: 'today' });
     const texts = layla.lines.map((l) => sinceLineText('en', l));

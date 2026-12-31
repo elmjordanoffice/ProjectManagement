@@ -69,8 +69,8 @@ export const whatIfEn = {
     /** What could not be compared, and why: "No payment moves" is said only when every instalment was. */
     noPaymentCompared: 'No payment that could be compared moves.',
     notCompared: plural({
-      one: '1 instalment could not be compared, because the plan has no milestone for it or the contract gives no share of the fee: {names}.',
-      other: '{count} instalments could not be compared, because the plan has no milestone for them or the contract gives no share of the fee: {names}.',
+      one: '1 instalment could not be compared, because the plan has no milestone for it, no work leads to its milestone, or the contract gives no share of the fee: {names}.',
+      other: '{count} instalments could not be compared, because the plan has no milestone for them, no work leads to their milestones, or the contract gives no share of the fee: {names}.',
     }),
     paymentsUnread: {
       fee: 'The contract’s fee is not confirmed yet, so payments can’t be worked out.',

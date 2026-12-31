@@ -9,20 +9,24 @@ import type { Press } from '../kit/hand';
 import { stateStone } from '../shell/frameFacts';
 import type { PortfolioRow } from './data';
 
-export type Row = Pick<PortfolioRow, 'id' | 'name' | 'client' | 'stage' | 'status' | 'since' | 'planned' | 'startsOn' | 'contract' | 'likely' | 'doneOn' | 'deliveredOn' | 'deliveredTo' | 'needsManager' | 'figuresFailed' | 'counts' | 'benefits'>;
+export type Row = Pick<PortfolioRow, 'id' | 'name' | 'client' | 'stage' | 'status' | 'since' | 'planned' | 'unlinked' | 'startsOn' | 'contract' | 'likely' | 'doneOn' | 'deliveredOn' | 'deliveredTo' | 'needsManager' | 'figuresFailed' | 'counts' | 'benefits'>;
+
+/** What a project's plan has to say of its finish: nothing while it has no plan, or a go-live that no work leads to. */
+type Plans = Pick<Row, 'planned' | 'unlinked'>;
+const saysFinish = ({ planned, unlinked }: Plans): boolean => planned && !unlinked;
 
 /**
- * How many days ago its contract date passed, for a project with no plan: nothing says when it finishes, and no reason can
- * count against it, so the date itself is what there is to say. Null for every other project.
+ * How many days ago its contract date passed, for a project whose plan says nothing of its finish: the date itself is what there
+ * is to say. Null for every other project.
  */
-export function daysPast({ planned, contract, doneOn, deliveredOn }: Pick<Row, 'planned' | 'contract' | 'doneOn' | 'deliveredOn'>, today: string): number | null {
-  if (planned || !contract || doneOn || deliveredOn) return null;
+export function daysPast({ contract, doneOn, deliveredOn, ...plans }: Plans & Pick<Row, 'contract' | 'doneOn' | 'deliveredOn'>, today: string): number | null {
+  if (saysFinish(plans) || !contract || doneOn || deliveredOn) return null;
   const days = calendarDaysBetween(contract, today);
   return days > 0 ? days : null;
 }
 
-/** Off track, at risk, past its date with no plan, or with nobody to manage it: what the page puts first. The rows come worst first already. */
-export const needsAttention = (row: Pick<Row, 'status' | 'needsManager' | 'planned' | 'contract' | 'doneOn' | 'deliveredOn'>, today: string): boolean =>
+/** Off track, at risk, past its date with nothing planned for it, or with nobody to manage it: what the page puts first. The rows come worst first already. */
+export const needsAttention = (row: Plans & Pick<Row, 'status' | 'needsManager' | 'contract' | 'doneOn' | 'deliveredOn'>, today: string): boolean =>
   row.status === 'off_track' || row.status === 'at_risk' || row.needsManager || daysPast(row, today) !== null;
 
 /** How many days after its contract date a project is likely to finish; null once it is finished or delivered, and by its date. */
@@ -103,7 +107,15 @@ export function openThings(rows: readonly Row[]): { decisions: { open: number; p
   };
 }
 
-/** A project on the calendar they share. Its finish stands with its days, and one nobody manages, or with no plan, says that in place of a status. */
+/** Why nothing is said of its finish: it has no plan, or no work leads to its go-live. Null where something is, and once it is over. */
+export function noFinish(locale: Locale, row: Plans & Pick<Row, 'doneOn' | 'deliveredOn'>): { words: string; why: string } | null {
+  if (saysFinish(row) || row.doneOn) return null;
+  const { needs } = portfolioPageWords(locale);
+  if (!row.planned) return { words: needs.noPlan, why: needs.noPlanWhy };
+  return row.deliveredOn ? null : { words: needs.unlinked, why: needs.unlinkedWhy };
+}
+
+/** A project on the calendar they share. Its finish stands with its days, and one nobody manages, or whose plan says nothing of its finish, says that. */
 export function endOf(locale: Locale, today: string, row: Row, more: { open: Press; onAgain: () => void; note?: string | null }): ProjectEnd {
   const { needs } = portfolioPageWords(locale);
   const shown = portfolioStatus(row);
@@ -113,11 +125,11 @@ export function endOf(locale: Locale, today: string, row: Row, more: { open: Pre
     id: row.id,
     name: row.name,
     status: shown && row.status ? { stone: stateStone(shown), words: shown === 'finished' ? landsWords(locale, today).wentLive : projectStatusWord(locale, shown) } : null,
-    note: row.needsManager ? needs.noManager : row.planned || met ? (more.note ?? null) : needs.noPlan,
+    note: row.needsManager ? needs.noManager : (noFinish(locale, row)?.words ?? more.note ?? null),
     start: row.startsOn,
     due: row.contract ? { on: row.contract } : null,
     delivered,
-    lands: met || delivered || row.needsManager || !row.planned ? null : { plan: null, pace: row.likely },
+    lands: met || delivered || row.needsManager || !saysFinish(row) ? null : { plan: null, pace: row.likely },
     met,
     metOn: row.doneOn,
     open: more.open,

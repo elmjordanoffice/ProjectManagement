@@ -15,6 +15,12 @@ const bare = (words: string) => words.replace(/[\u2066-\u2069]/g, '').replace(/\
 const lines = (of: object, at = ''): [string, string][] => Object.entries(of).flatMap(([key, value]) => (typeof value === 'string' ? [[`${at}${key}`, value] as [string, string]] : lines(value as object, `${at}${key}.`)));
 
 describe('what Sprint and Flow say', () => {
+  it('lets a party’s name go on to the next line, and keeps a person’s on one', () => {
+    expect(ar.parties(['Wadi Ghaim Pharmacies', 'مجموعة قمر'])).toBe('\u2068Wadi Ghaim Pharmacies\u2069 ومجموعة قمر');
+    expect(ar.names(['Reem Khatib'])).toBe('\u2068Reem\u00a0Khatib\u2069');
+    expect(en.parties(['Wadi Ghaim Pharmacies', 'Qamar Health Group'])).toBe('Wadi Ghaim Pharmacies and Qamar Health Group');
+  });
+
   it.each([
     [sprintPageEn, sprintPageAr],
     [planningPageEn, planningPageAr],

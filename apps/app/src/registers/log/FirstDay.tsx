@@ -5,7 +5,6 @@ import { Stone } from '../../drawings';
 import { Act, Acts, Band, Brief, Col, Cols, Go, LargeThing, NotSaved, Row, Rows, useLook, useTell, Words } from '../../kit';
 import { useSession } from '../../state/session';
 import { useDraftingState, useStartRegisters } from '../data';
-import { ByDeputy } from './Part';
 import type { LogPage } from './useLog';
 
 /** In the order a person meets them: what may happen, what has, what we take as true, what we wait for. */
@@ -32,15 +31,9 @@ export function FirstDay({ page, w, onAdd }: { page: LogPage; w: RiskPageWords; 
       name={w.title}
       top={
         <>
-          <LargeThing says={headlines.risks.none({ locale, today: page.log.today })} />
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 6 }}>
-            {page.manages && running && deputy ? <ByDeputy size={18} /> : null}
-            <Words tone="mute" style={{ flexShrink: 1, maxWidth: 640 }}>
-              {!page.manages ? w.first.reader : running ? w.first.drafting : deputy ? w.first.body : w.first.plain}
-            </Words>
-          </View>
+          <LargeThing says={headlines.risks.none({ locale, today: page.log.today })} line={!page.manages ? w.first.reader : running ? w.first.drafting : deputy ? w.first.body : w.first.plain} />
           {page.edits ? (
-            <View style={{ marginTop: phone ? 20 : 26 }}>
+            <View style={{ marginTop: phone ? 14 : 18 }}>
               {running ? (
                 <Acts>
                   <Act onPress={onAdd}>{w.first.one}</Act>

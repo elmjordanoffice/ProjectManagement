@@ -21,7 +21,7 @@ import type { Wrong } from './useSignIn';
 type Person = ServerConfig['devUsers'][number];
 
 /** Two columns of names from this width, in the reader's own size of letters. */
-const TWO = 480;
+const TWO = 440;
 const GAP = 24;
 
 const sideOf = ({ orgRole, projectRole }: Person): Side => (projectRole === 'client_rep' ? 'client' : projectRole === 'vendor_rep' ? 'vendor' : orgRole === 'guest' ? 'none' : 'us');

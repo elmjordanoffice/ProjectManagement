@@ -218,14 +218,14 @@ export function Filter<Id extends string>({ label, kinds, chosen, onChoose, smal
     <View role="group" aria-label={label} style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -pad }}>
       {kinds
         .filter((kind) => kind.count !== 0 || kind.id === chosen)
-        .map(({ id, words, count, late }) => {
+        .map(({ id, words, count, late, calls }) => {
           const on = id === chosen;
           // It never stands alone on a line of its own.
           const number = count === undefined ? null : `${small ? '\u00a0\u00a0' : '\u00a0'}${formatNumber(locale, count)}`;
           return (
             <Target key={id} to={{ onPress: () => onChoose(id) }} ring="inside" {...pressedIn(on)} style={{ minHeight: 44, minWidth: 44, maxWidth: '100%', justifyContent: 'center', paddingHorizontal: pad }}>
               {({ hovered }) => {
-                const said = (bold: boolean) => [words, number && (late || small) ? <Words key="n" as={as} weight={bold && !small ? '600' : '500'} tone={late ? 'lateInk' : on || hovered ? 'ink' : 'mute'}>{number}</Words> : number];
+                const said = (bold: boolean) => [words, number && (late || small) ? <Words key="n" as={as} weight={bold && !small ? '600' : '500'} tone={late ? 'lateInk' : on || hovered ? 'ink' : 'mute'}>{number}</Words> : number, calls ? <Words key="c" as={as} weight="600" tone="riskInk">{`\u00a0\u00a0${calls}`}</Words> : null];
                 return (
                   <View style={{ paddingBottom: 6, borderBottomWidth: 2, borderColor: on ? c.ink : 'transparent', marginTop: 8 }}>
                     <Words as={as} weight={on ? '600' : '500'} tight={!small} figures={number !== null} tone={on || hovered ? 'ink' : 'mute'}>

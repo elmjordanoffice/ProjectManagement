@@ -237,14 +237,16 @@ function diamond(x: number, y: number, h: number): string {
 
 function diamondLook(c: ColorRoles, state: 'done' | 'now' | 'upcoming', late: boolean): string {
   if (late && state !== 'done') return `fill="${c.red}"`;
-  if (state === 'upcoming') return `fill="${c.card}" stroke="${c.inkMuted}" stroke-width="${STROKE.reference}"`;
-  return `fill="${c.ink}"`;
+  if (state === 'done') return `fill="${c.ink}"`;
+  // Only what is done is filled: the one in hand is open too, its edge drawn stronger than what comes after it.
+  const [edge, stroke] = state === 'now' ? [c.ink, STROKE.today] : [c.inkMuted, STROKE.reference];
+  return `fill="${c.card}" stroke="${edge}" stroke-width="${stroke}"`;
 }
 
 /**
  * The milestones on one time axis with today and the contract date: across, with labels in up to four
- * rows, from the tablet drawing up; down, one row per milestone, on a phone's width. No milestone is
- * outlined, as the app draws them: the link's outline marks a selected mark, and a file selects none.
+ * rows, from the tablet drawing up; down, one row per milestone, on a phone's width. No milestone has
+ * the link's outline, as the app draws them: it marks a selected mark, and a file selects none.
  */
 export function milestoneTrackSvg(o: {
   milestones: readonly TrackMilestoneInput[];
