@@ -3,9 +3,10 @@
  * waits for them. Which pieces they are, and in what order, is `twoListsOf`'s; here each row gets the people it names.
  */
 import { twoListsOf, type WaitRow, type WaitStands } from '@almodeer/domain';
+import type { WaitWords } from '@almodeer/i18n';
 import type { Day } from '../../kit/hand';
 import type { CommitmentsData } from '../data';
-import type { PagePerson, Piece, Pieces } from './view';
+import type { Bit, PagePerson, Piece, Pieces } from './view';
 
 export interface WaitParty {
   name: string;
@@ -88,4 +89,20 @@ export function leadOf(waits: Waits, order: readonly ListName[], moves: (row: Wa
   const late = order.flatMap((list) => foldOf(waits[list]).shown.flatMap((row) => (row.stands === 'late' ? [{ list, row }] : [])));
   const lead = late.find(({ list, row }) => moves(row, list)) ?? late[0];
   return lead ? { list: lead.list, id: lead.row.id } : null;
+}
+
+/**
+ * How a row stands: how late, or its date and the day it passes that. A day its owner gave is "expected", in their word. One
+ * worked out from the plan is the earliest there is, if the rest goes to plan, and never said as if it were known.
+ */
+export function dayOf(w: WaitWords, { piece, stands }: Pick<Wait, 'piece' | 'stands'>): Bit[] {
+  if (piece.delivered) return [{ words: w.delivered(piece.delivered) }];
+  const comma: Bit = { words: w.comma, tone: 'mute' };
+  const said = piece.expected;
+  if (stands === 'late') return [{ words: w.late(piece.lateBy), tone: 'late', strong: true }, ...(said ? [comma, { words: w.expected(said) }] : [])];
+  if (piece.owesNoDay) return [];
+  const due: Bit = { words: w.due(piece.due, piece.otherDue), tone: 'mute' };
+  if (stands !== 'miss' && stands !== 'moved') return [due];
+  const day = said ?? piece.lands;
+  return [due, comma, day && day > (piece.otherDue ?? piece.due) ? { words: said ? w.expected(day) : w.earliest(day), strong: true } : { words: w.risk, tone: 'risk', strong: true }];
 }

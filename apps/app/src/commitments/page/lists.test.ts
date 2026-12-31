@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { buildCommitments, managerMatters, waitingOnOf, type CommitmentTaskInput } from '@almodeer/domain';
+import { waitWords } from '@almodeer/i18n';
 import type { PlanTask } from '../../plan/data';
 import type { CommitmentsData } from '../data';
-import { foldOf, leadOf, waitsOf, type Wait, type WaitLink } from './lists';
+import { dayOf, foldOf, leadOf, waitsOf, type Wait, type WaitLink } from './lists';
 import { piecesOf } from './view';
 
 const TODAY = '2027-03-10';
@@ -63,6 +64,37 @@ describe('the two lists', () => {
   it('wait for the party a milestone was delivered to, and not for whoever delivered it', () => {
     const tasks = PLAN.map((t) => (t.id === 'd' ? { ...t, deadline: '2027-03-07', deliveredOn: '2027-03-09', deliveredTo: 'client' as const } : 'abc'.includes(t.id) ? { ...t, status: 'done' as const, progress: 'done' as const, percentComplete: 100 } : t));
     expect(names(waits('tariq', tasks).waitsFor[0]!)).toEqual(['Qamar Health Cluster']);
+  });
+});
+
+describe('the day a row says', () => {
+  const said = (locale: 'en' | 'ar', stands: Wait['stands'], over: Partial<Wait['piece']>) => {
+    const piece = { due: '2027-08-31', otherDue: null, owesNoDay: false, delivered: null, lateBy: 0, lands: null, expected: null, ...over } as Wait['piece'];
+    return dayOf(waitWords(locale, TODAY), { piece, stands })
+      .map((bit) => bit.words)
+      .join('')
+      .replace(/[\u2060-\u206F]/g, '')
+      .replace(/\u00A0/g, ' ');
+  };
+
+  it('is the earliest there is where the app worked it out from the plan, and never what is expected', () => {
+    for (const stands of ['miss', 'moved'] as const) {
+      expect(said('en', stands, { lands: '2027-09-26' })).toBe('Due 31 Aug, earliest 26 Sep');
+      expect(said('ar', stands, { lands: '2027-09-26' })).toBe('الاستحقاق 31 أغسطس، أقرب موعد 26 سبتمبر');
+    }
+    // Late work says how late it is, and no day that nobody gave.
+    expect(said('en', 'late', { lateBy: 24, lands: '2027-04-01' })).toBe('24 days late');
+  });
+
+  it('is expected only where its owner gave it, before the day the plan has', () => {
+    expect(said('en', 'miss', { lands: '2027-09-26', expected: '2027-10-05' })).toBe('Due 31 Aug, expected 5 Oct');
+    expect(said('ar', 'miss', { lands: '2027-09-26', expected: '2027-10-05' })).toBe('الاستحقاق 31 أغسطس، المتوقع 5 أكتوبر');
+    expect(said('en', 'late', { lateBy: 24, lands: '2027-04-01', expected: '2027-04-04' })).toBe('24 days late, expected 4 Apr');
+  });
+
+  it('says that work is at risk where no day passes its date, and its date alone where nothing is wrong', () => {
+    expect(said('en', 'miss', { lands: '2027-08-31' })).toBe('Due 31 Aug, at risk');
+    expect(said('en', 'soon', { lands: '2027-08-31' })).toBe('Due 31 Aug');
   });
 });
 

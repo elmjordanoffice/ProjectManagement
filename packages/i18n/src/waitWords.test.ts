@@ -30,9 +30,10 @@ describe('what a row says', () => {
     expect(plain(en.named(['A B', 'C D', 'E F', 'G H', 'I J']))).toBe('A, C, E and 2 more');
   });
 
-  it('says its day, both while the contract gives two, and the day it is expected', () => {
+  it('says its day, both while the contract gives two, the day its owner expects, and the earliest the plan has', () => {
     expect(both((w) => w.due('2027-06-15', '2027-06-22'))).toEqual(['Due 15 or 22 Jun', 'الاستحقاق 15 أو 22 يونيو']);
-    expect(both((w) => w.lands('2028-01-02'))).toEqual(['expected 2 Jan 2028', 'المتوقع 2 يناير 2028']);
+    expect(both((w) => w.expected('2028-01-02'))).toEqual(['expected 2 Jan 2028', 'المتوقع 2 يناير 2028']);
+    expect(both((w) => w.earliest('2027-09-26'))).toEqual(['earliest 26 Sep', 'أقرب موعد 26 سبتمبر']);
     expect(both((w) => w.held(19))).toEqual(['19 tasks wait for this', '19 مهمة بانتظار هذا']);
     expect([ar.held(1), ar.held(2), ar.held(3)].map(plain)).toEqual(['مهمة واحدة بانتظار هذا', 'مهمتان بانتظار هذا', '3 مهام بانتظار هذا']);
   });

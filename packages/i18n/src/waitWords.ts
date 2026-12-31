@@ -29,7 +29,10 @@ const WORDS = {
     others: plural({ one: '{count} more', other: '{count} more' }),
     due: 'Due {due}',
     risk: 'at risk',
-    lands: 'expected {date}',
+    /** The day its owner gave. */
+    expected: 'expected {date}',
+    /** The day the app worked out: the plan's from today, if the rest goes to plan. */
+    earliest: 'earliest {date}',
     held: plural({ one: '{count} task waits for this', other: '{count} tasks wait for this' }),
     give: { one: 'Give {name} a date', two: 'Give them a date', more: 'Give them a date' },
     /** To somebody who doesn't read our plan: a letter tells them, and the page doesn't. */
@@ -72,7 +75,8 @@ const WORDS = {
     others: plural({ one: 'آخر', two: 'اثنان آخران', few: '{count} آخرون', many: '{count} آخرون', other: '{count} آخرون' }),
     due: 'الاستحقاق {due}',
     risk: 'معرّض للخطر',
-    lands: 'المتوقع {date}',
+    expected: 'المتوقع {date}',
+    earliest: 'أقرب موعد {date}',
     held: plural({ one: 'مهمة واحدة بانتظار هذا', two: 'مهمتان بانتظار هذا', few: '{count} مهام بانتظار هذا', many: '{count} مهمة بانتظار هذا', other: '{count} مهمة بانتظار هذا' }),
     give: { one: 'إبلاغ {name} بموعد الإنجاز', two: 'إبلاغهما بموعد الإنجاز', more: 'إبلاغهم بموعد الإنجاز' },
     tell: { one: 'إبلاغ {name} بموعد الإنجاز', client: 'إبلاغ العميل بموعد الإنجاز', vendor: 'إبلاغ المورّد بموعد الإنجاز', more: 'إبلاغهم بموعد الإنجاز' },
@@ -118,7 +122,8 @@ export function waitWords(locale: Locale, today: string) {
     day,
     first,
     due: (on: string, or: string | null) => interpolate(w.due, { due: due(on, or) }),
-    lands: (on: string) => interpolate(w.lands, { date: day(on) }),
+    expected: (on: string) => interpolate(w.expected, { date: day(on) }),
+    earliest: (on: string) => interpolate(w.earliest, { date: day(on) }),
     late: (days: number) => slipLateness(locale, days),
     askedOn: (on: string) => asks.askedOn(on === today ? null : day(on)),
     delivered: (d: DeliveredHere) => deliveredText(locale, d, { party: d.party, length: near(d.on) ? 'short' : 'medium' }),

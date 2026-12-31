@@ -4,8 +4,8 @@ import type { WaitWords } from '@almodeer/i18n';
 import { Done, Drop, FootLinks, Go, Loading, Menu, NotLoaded, NotSaved, PageHead, Second, Target, Tile, TilePage, TileStack, Unfolds, useLook, Words, type Did, type Press } from '../../kit';
 import { LEVEL } from '../../kit/parts/Buttons';
 import { Say } from './Say';
-import type { Bit, PagePerson } from './view';
-import { foldOf, leadOf, type ListName, type Wait, type Waits } from './lists';
+import type { PagePerson } from './view';
+import { dayOf, foldOf, leadOf, type ListName, type Wait, type Waits } from './lists';
 import { Behind, Faces, Opener, Stones } from './WaitParts';
 
 /** What moves a row: a press, or what a press did already. `failed`: why the last one wasn't kept. */
@@ -211,7 +211,7 @@ function Told({ w, row: { people, parties, piece, stands }, led = false, onOpen 
         )}
       </Target>
       <Words as="note" style={{ marginTop: 2 }}>
-        <Say of={standsOf(w, { piece, stands })} />
+        <Say of={dayOf(w, { piece, stands })} />
       </Words>
     </>
   );
@@ -308,17 +308,4 @@ function Pressed({ move, of, led, lit, wide, landing }: MovesProps) {
   ) : (
     <Second {...way}>{words}</Second>
   );
-}
-
-/** How it stands: how late; its date with the day it is expected; or its date. */
-function standsOf(w: WaitWords, { piece, stands }: Pick<Wait, 'piece' | 'stands'>): Bit[] {
-  if (piece.delivered) return [{ words: w.delivered(piece.delivered) }];
-  const comma: Bit = { words: w.comma, tone: 'mute' };
-  const said = piece.expected;
-  if (stands === 'late') return [{ words: w.late(piece.lateBy), tone: 'late', strong: true }, ...(said ? [comma, { words: w.lands(said) }] : [])];
-  if (piece.owesNoDay) return [];
-  const due: Bit = { words: w.due(piece.due, piece.otherDue), tone: 'mute' };
-  if (stands !== 'miss' && stands !== 'moved') return [due];
-  const lands = said ?? piece.lands;
-  return [due, comma, lands && lands > (piece.otherDue ?? piece.due) ? { words: w.lands(lands), strong: true } : { words: w.risk, tone: 'risk', strong: true }];
 }
