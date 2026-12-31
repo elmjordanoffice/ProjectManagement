@@ -219,7 +219,7 @@ export function forecastShots(): ForecastShot[] {
       },
     },
     {
-      // Each day of what was done under its own name, apart from the plan's start and finish.
+      // The days it was planned for and the days it was really worked on, a line each.
       name: 'task-actual-dates',
       signedIn: true,
       path: '/plan/schedule',
@@ -229,7 +229,7 @@ export function forecastShots(): ForecastShot[] {
         const panel = await openTaskPanel(page, ar, 'Requirements workshops');
         const head = panel.getByRole('heading', { level: 3 }).getByRole('button', { name: new RegExp(`^${dates.title}`) });
         if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click();
-        for (const day of [dates.started, dates.ended]) await expect(panel.getByText(day, { exact: true })).toBeVisible();
+        for (const day of [dates.planned, dates.actual]) await expect(panel.getByText(day, { exact: true })).toBeVisible();
         await toTop(head);
       },
     },

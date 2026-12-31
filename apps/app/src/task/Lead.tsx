@@ -8,7 +8,7 @@ import { Target } from '../kit/Target';
 import { Words } from '../kit/Words';
 import { usePlanActions } from '../plan/actions';
 import { landingPatch } from '../plan/due';
-import { standingOf } from '../schedule/work';
+import { pastDates, standingOf } from '../schedule/work';
 import { Icon } from '../ui/Icon';
 import { CaretDownIcon } from '../ui/icons';
 import { Stone } from '../drawings/marks';
@@ -18,7 +18,7 @@ import { Question } from './Question';
 import { ThenRows } from './ThenRows';
 import { useAnswer } from './useAnswer';
 import { useTaskPage } from './useTask';
-import { ownersOf, pastDates, sayingOf, toRecord } from './view';
+import { ownersOf, sayingOf, toRecord } from './view';
 
 /** Who has it, and how late it is. A press shows them all, with how full their weeks are. */
 export function PersonRow() {
@@ -26,7 +26,7 @@ export function PersonRow() {
   const { w, owners, task, c, canEdit, go, lead, today } = useTaskPage();
   const names = w.names(owners.map((o) => o.name));
   const [first] = owners;
-  const late = task.late && c ? pastDates(today, c.otherDue ? [c.due, c.otherDue] : [c.due], w, task.milestone) : null;
+  const late = task.late && c ? pastDates(today, c.otherDue ? [c.due, c.otherDue] : [c.due], w.schedule, task.milestone) : null;
   // What was said of a day to come no longer matters once it is delivered.
   const said = task.delivered ? [] : owners.map((o) => ({ o, words: sayingOf(o, today, w) })).filter((x) => x.words !== null);
   const large = scale >= LARGE;
@@ -178,7 +178,7 @@ function Lands() {
   const { given, undo } = useAnswer(mine ?? toRecord(owners, canEdit)[0] ?? null);
   const l = w.lands;
   const on = c!.expectedOn!;
-  const late = pastDates(on, c!.otherDue ? [c!.due, c!.otherDue] : [c!.due], w, task.milestone);
+  const late = pastDates(on, c!.otherDue ? [c!.due, c!.otherDue] : [c!.due], w.schedule, task.milestone);
   const by = owners.find((o) => o.expectedOn === on) ?? owners[0]!;
   const manager = data?.people.find((p) => p.id === data.managerPersonId)?.name;
   const justSaid = given?.expectedOn === on;

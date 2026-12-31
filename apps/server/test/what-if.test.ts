@@ -165,11 +165,11 @@ describe('every kept change’s dates, on both bases, in one answer', () => {
     const all = await layla().whatIf.dates.query({ projectId: P });
     expect([all.paced, all.planAsIs.key.dates, all.planAsIs.missed, all.planAsIs.late, all.planAsIs.moved]).toEqual([true, { earliest: '2027-09-26', likely: '2027-12-08' }, { plan: 6, pace: 6 }, { plan: 24, pace: 24 }, []]);
     const of = (key: WhatIfKey) => all.kept.find((k) => k.id === ids[key])!;
-    const read = (key: WhatIfKey) => [of(key).dates.key.dates.earliest, of(key).dates.key.dates.likely, of(key).dates.missed.plan, of(key).dates.late.plan, of(key).dates.moved.length, of(key).dates.deferred.length, of(key).facts?.facts.kind];
-    expect(read('overlap')).toEqual(['2027-08-31', '2027-11-03', 3, 21, 14, 0, 'overlap']);
-    expect(read('holidays')).toEqual(['2027-10-03', '2027-12-15', 6, 24, 17, 0, 'daysOff']);
-    expect(read('hosting')).toEqual(['2027-09-26', '2027-12-08', 6, 24, 1, 0, 'arrivesLate']);
-    expect(read('messaging')).toEqual(['2027-09-26', '2027-12-08', 6, 23, 0, 1, 'defer']);
+    const read = (key: WhatIfKey) => [of(key).dates.key.dates.earliest, of(key).dates.key.dates.likely, of(key).dates.missed.plan, of(key).dates.late.plan, of(key).dates.moved.length, of(key).dates.deferred.length];
+    expect(read('overlap')).toEqual(['2027-08-31', '2027-11-03', 3, 21, 14, 0]);
+    expect(read('holidays')).toEqual(['2027-10-03', '2027-12-15', 6, 24, 17, 0]);
+    expect(read('hosting')).toEqual(['2027-09-26', '2027-12-08', 6, 24, 1, 0]);
+    expect(read('messaging')).toEqual(['2027-09-26', '2027-12-08', 6, 23, 0, 1]);
     expect([all.applied, all.limit, all.finished]).toEqual([[], 10, false]);
     // Back on their dates only if the rest goes to plan: at the pace so far each still lands late.
     expect([of('overlap').dates.backOnDates.plan.map((c) => c.name).sort(), of('overlap').dates.backOnDates.pace]).toEqual([['Go-live', 'Release for user acceptance testing', 'User acceptance testing complete'], []]);

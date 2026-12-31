@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { corners, growthOf } from '@almodeer/tokens';
 import { formatDateSpan, interpolate, partsWords, pluralise, settingsPageWords } from '@almodeer/i18n';
-import { Act, DayField, Target, Unfolds, useLook, Words } from '../../kit';
+import { Act, DayField, Target, Unfolds, useLook, usePage, Words } from '../../kit';
 import { edge } from '../../kit/edge';
 import { pressedIn } from '../../kit/parts/Buttons';
 import { Gauge, useWidths } from '../../kit/parts/Gauge';
@@ -16,8 +16,18 @@ import { useProjectChanges, type Week as Days } from './data';
 import { daysOff, holidayProblem, holidaysOf, type Holiday } from './moves';
 import type { One } from './useOne';
 
-/** The days the plan counts: the week, and the holidays in it. Whoever changes the plan changes them. */
-export function Week({ snapshot, one }: { snapshot: PlanSnapshot; one: One }) {
+/** The days the plan counts, as a part of the project's settings. */
+export function Week(of: { snapshot: PlanSnapshot; one: One }) {
+  const { week: w } = settingsPageWords(useLook().locale);
+  return (
+    <Section name={w.title} note={w.note}>
+      <DaysCounted {...of} />
+    </Section>
+  );
+}
+
+/** The week, and the holidays in it, as the settings and the Schedule both show them. Whoever changes the plan changes them. */
+export function DaysCounted({ snapshot, one }: { snapshot: PlanSnapshot; one: One }) {
   const { locale, m, c } = useLook();
   const { week: w } = settingsPageWords(locale);
   const { calendar, canEdit, today } = snapshot;
@@ -26,7 +36,7 @@ export function Week({ snapshot, one }: { snapshot: PlanSnapshot; one: One }) {
   const ahead = holidays.filter(({ to }) => to >= today);
   const past = holidays.length - ahead.length;
   return (
-    <Section name={w.title} note={w.note}>
+    <>
       {canEdit ? <Weekdays calendar={calendar} planned={planned} one={one} /> : <Words weight="500">{weekdaysLine(locale, m, calendar.workingWeekdays)}</Words>}
       <View style={{ marginTop: 24 }}>
         <Words as="note" tone="mute" heading={3}>
@@ -54,7 +64,7 @@ export function Week({ snapshot, one }: { snapshot: PlanSnapshot; one: One }) {
           </View>
         ) : null}
       </View>
-    </Section>
+    </>
   );
 }
 
@@ -193,8 +203,12 @@ function Off({ holiday: { from, to, days }, calendar, planned, canEdit, one }: O
   );
 }
 
+/** Where two days are typed beside each other. */
+const TWO_DAYS = 440;
+
 function AddHoliday({ calendar, planned, one }: OfWeek) {
-  const { locale, layout } = useLook();
+  const { locale, scale } = useLook();
+  const { width } = usePage();
   const { week, start, holiday: w } = settingsPageWords(locale);
   const changes = useProjectChanges();
   const [first, setFirst] = useState('');
@@ -204,7 +218,7 @@ function AddHoliday({ calendar, planned, one }: OfWeek) {
   const problem = from && to ? holidayProblem(from, to, calendar) : null;
   // Only the days the week works are kept: the others are off already.
   const days = from && to && !problem ? daysOff(from, to).filter((d) => calendar.workingWeekdays.includes(new Date(`${d}T00:00:00Z`).getUTCDay()) && !calendar.holidays.includes(d)) : [];
-  const beside = layout !== 'phone';
+  const beside = width / scale >= TWO_DAYS;
   return (
     <Changing
       place="holiday"

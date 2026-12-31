@@ -409,7 +409,7 @@ function Panels({ page }: { page: SchedulePage }) {
       {open === 'export' ? <PlanExportSheet open snapshot={snapshot} zoom={zoom === 'fit' ? 'months' : zoom} critical={layers.path} baseline={layers.baseline} onClose={close} /> : null}
       {canEdit ? (
         <>
-          <CalendarSheet open={open === 'days'} snapshot={snapshot} onClose={close} />
+          {open === 'days' ? <CalendarSheet snapshot={snapshot} onClose={close} /> : null}
           <PlanImportSheet open={open === 'import'} onClose={close} />
           <QuickAddSheet open={open === 'quickAdd' || open === 'quickMilestone'} milestone={open === 'quickMilestone'} snapshot={snapshot} onClose={close} onAdded={page.setReturnTo} />
           {paste ? <PasteSheet snapshot={snapshot} text={paste.text} afterTaskId={paste.afterTaskId} onClose={() => page.setPaste(null)} /> : null}

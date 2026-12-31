@@ -83,7 +83,7 @@ test('F12: the sprint, the releases and done per sprint read their answers, and 
   // The tasks done step by step beside the sprints go at a pace of their own.
   await expect(finish).toContainText(within('The step-by-step work has kept to its plan so far, so each of its tasks left takes the days planned for it.'));
   await layla.getByRole('button', { name: 'What both dates rest on' }).click();
-  await expect(layla.getByTestId('forecast-method')).toContainText(within('a pace of 1.00. Each step-by-step task left takes its days divided by the pace. The work in each release lasts until that release is likely done.'));
+  await expect(layla.getByTestId('forecast-method')).toContainText(within('so each of its tasks left is counted as planned. The work in each release lasts until that release is likely done.'));
   await layla.keyboard.press('Escape');
   // Done per sprint and the release's own drawing, with how its forecast is worked out in plain words, stand on Backlog and on the release.
   await layla.goto('/plan/backlog?view=releases');

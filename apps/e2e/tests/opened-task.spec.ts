@@ -117,7 +117,7 @@ for (const { on, size } of VIEWS) {
       await page.context().setOffline(false);
       // The plan is asked for again as the line comes back, and fails once more: now the person asks. The panel says so once it
       // has; before the plan is on its way it says for an instant to try again, which is no failure yet.
-      await expect(unread).toContainText('Something went wrong on our side. Try again in a moment.');
+      await expect(unread).toContainText('Something went wrong on our side.');
       plan.now();
       await again.click();
       await expect(opened(page)).toContainText(USERS.yousef.name);

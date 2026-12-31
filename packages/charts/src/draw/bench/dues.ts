@@ -1,4 +1,4 @@
-import { diamond } from '../marks';
+import { contractDay, diamond } from '../marks';
 import { across, dashes, dayScale, down, type Shape } from '../shapes';
 import type { WorkPlace, WorkRoom } from '../work';
 import { ganttAxis } from './gantt';
@@ -86,7 +86,7 @@ export function layDues(room: WorkRoom, { today, rows, nameWidth }: DuesData): D
     places.push(beside ? { key: `name:${row.id}`, s: 0, y: y + height / 2, w: NAMES - 24, mid: true, silent: true } : { key: `name:${row.id}`, s: 0, y: y + PAD, w: width, silent: true });
     const [post, end] = [row.due === null ? null : middle(row.due), said === null ? null : middle(said)];
     if (post !== null) {
-      over.push({ d: down(post, line - 13, line + 11), line: 'ink', width: 2 });
+      over.push(contractDay(post, line - 1, 12));
       put(`due:${row.id}`, post, line + CLEAR + 3, 140);
     }
     if (row.delivered !== null) over.push(...diamond('met', end!, line, { r: 7 }));

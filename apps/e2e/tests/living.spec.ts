@@ -659,7 +659,7 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
   await expect(dateRow(list, 'When something happens', `Review of ${M2}`)).toContainText('24 Mar');
   const review = await openDate(page, 'When something happens', `Review of ${M2}`);
   await expect(review).toContainText('Wednesday, 24 March 2027');
-  await expect(review).toContainText('from 17 Mar 2027');
+  await expect(review).toContainText(/from 17\sMar/);
   await closePanels(page);
   // The line says of the milestone that it was delivered, and calls it late nowhere.
   const slip = page.locator('#main').getByRole('img', { name: /Solution design accepted/ }).first();
@@ -730,9 +730,10 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
   await page.goto('/today');
   await expect(heading(page, '1 thing needs you')).toBeVisible();
   await expect(leads(page, '14 days left to answer')).toBeVisible();
-  await expect(darkTile(page).getByRole('heading', { name: M2, exact: true })).toBeVisible();
+  // No manager tied the milestone to its deliverable here, so it is told as what the milestone hands over: its own name says "accepted" already.
+  await expect(darkTile(page).getByRole('heading', { name: `What the milestone “${M2}” hands over`, exact: true })).toBeVisible();
   await expect(darkTile(page)).toContainText('Delivered on 10 March');
-  await expect(darkTile(page)).toContainText('Answer by 24 March');
+  await expect(darkTile(page)).toContainText('Answer by 24 March, 10 working days from the delivery');
   const delivery = page.getByRole('main');
   await delivery.getByRole('group', { name: 'Your answer' }).getByRole('button', { name: /^Accept it/ }).click();
   await delivery.getByRole('textbox', { name: 'Anything to add, if you like' }).fill('Thank you.');

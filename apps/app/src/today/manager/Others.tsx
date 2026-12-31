@@ -5,6 +5,7 @@ import { CardStack, NotSaved, Tile, useFollow, useLook, type StackCard } from '.
 import { PAGE_HREF } from '../../shell/navOrder';
 import { asideOf, isAside } from '../aside';
 import { useDayPage, useSays } from '../day';
+import { leaving } from '../leave';
 import { spoken } from '../says';
 
 /** A matter as a card: what it is about, and what it does. */
@@ -19,7 +20,8 @@ function useCard(): (matter: Matter) => Stacked {
   const says = useSays();
   return (matter) => {
     const heading = spoken(says(matter));
-    const later = matter.parts.length ? [{ id: 'later', words: say.notNow.act, press: () => void visit.act(matter.key, async () => ({ words: say.notNow.done, undo: await acts.putOff(matter.parts) })) }] : [];
+    const leave = leaving(matter, { acts, say });
+    const later = leave ? [{ id: 'later', words: leave.words, press: () => void visit.act(matter.key, leave.does) }] : [];
     const to = (words: string, href: string) => ({ id: 'open', words, press: () => press(go({ href })) });
     if (matter.kind === 'look_back') {
       const { decisionId, question } = matter.decision;

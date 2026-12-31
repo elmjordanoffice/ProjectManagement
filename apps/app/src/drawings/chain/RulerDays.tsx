@@ -55,10 +55,17 @@ export function RulerDays({ today, ends, value, marked, calendar, notes, said, m
     if (!note) return axis(key);
     return (
       <Words as="small" tone="mute" piece>
-        <Words weight="600" tone="ink">
-          {say.date(note.on as Day, true)}
-        </Words>
-        {` ${note.words}`}
+        {/* Under the mark its date stands in full over the ruler already. */}
+        {marked && !moving && dayNumber(note.on) === value ? (
+          note.words
+        ) : (
+          <>
+            <Words weight="600" tone="ink">
+              {say.date(note.on as Day, true)}
+            </Words>
+            {` ${note.words}`}
+          </>
+        )}
       </Words>
     );
   };

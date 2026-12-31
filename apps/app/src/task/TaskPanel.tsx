@@ -19,6 +19,7 @@ import { useStands } from '../registers/Stands';
 import { useCorrection } from '../registers/useCorrection';
 import { ItemPanel } from '../shell/parts';
 import { recordedProgress } from '../plan/data';
+import { pastDates } from '../schedule/work';
 import { Icon } from '../ui/Icon';
 import { CalendarBlankIcon, CaretRightIcon, LockSimpleIcon, PackageIcon, TrashIcon, UserPlusIcon } from '../ui/icons';
 import { Clauses } from './clause';
@@ -43,7 +44,7 @@ import { Share } from './Share';
 import { useSpots } from './spots';
 import { SprintsFold } from './Sprints';
 import { TaskPageProvider, useTask, useTaskPage, type TaskPage } from './useTask';
-import { canUpdateProgress, pastDates, troubled } from './view';
+import { canUpdateProgress, troubled } from './view';
 import { Voices } from './Voices';
 import { WaitsFold, WaitsList, WaitsOn } from './Waits';
 import { Who } from './Who';
@@ -89,7 +90,7 @@ function Opened({ page }: { page: TaskPage }) {
   const helping = useAskingHelp();
   const back = { words: w.back, onPress: () => go({ at: 'task' }) };
   const panel = { open: true, onClose: close, step: `${task.id} ${step.at}` };
-  const inside = { ...panel, back, sub: w.record(task.name), fills: true };
+  const inside = { ...panel, back, sub: w.record(task.name), about: task.name, fills: true };
 
   // What a step was about may have gone meanwhile: an owner taken off, a link removed.
   if (step.at === 'give' && owner) return <Panel {...inside} title={w.give.title} foot={give.foot}>{give.body}</Panel>;
@@ -153,7 +154,7 @@ function Sub() {
   }
   if (mine && lead !== 'path') {
     const others = owners.filter((o) => !o.me).map((o) => o.name);
-    const late = task.late && c ? pastDates(today, c.otherDue ? [c.due, c.otherDue] : [c.due], w, task.milestone) : null;
+    const late = task.late && c ? pastDates(today, c.otherDue ? [c.due, c.otherDue] : [c.due], w.schedule, task.milestone) : null;
     const trouble = task.delivered ? null : troubled(owners);
     const names = { names: w.names(others) };
     if (!late && !trouble) return others.length ? w.fill(s.yoursWith, names) : s.yours;
@@ -176,8 +177,13 @@ function Parts() {
   const page = useTaskPage();
   const { task, lead, mine, snapshot, readOnly } = page;
   const path = lead === 'path';
-  // A milestone's way to its acceptance says how it stands; that it was just marked met here is said under it.
+  // A milestone's way to its acceptance says how it stands. Once it is accepted, marking it met is what is left, so that stands over the way, and what was just marked too.
   const done = lead === 'done' || task.recorded !== null || (path && page.notDone !== null);
+  const marks = done ? (
+    <Block gap={18}>
+      <DonePart />
+    </Block>
+  ) : null;
   // One's own name isn't said to oneself, unless the client's milestone has a way of its own to show.
   const person = !task.summary && (path || !mine);
   return (
@@ -191,15 +197,10 @@ function Parts() {
           <Stands />
         </View>
       )}
+      {path ? marks : null}
       <Path />
       {lead === 'question' && !done ? null : <UnsentAnswers />}
-      {done ? (
-        <Block gap={18}>
-          <DonePart />
-        </Block>
-      ) : (
-        <LeadPart />
-      )}
+      {done ? (path ? null : marks) : <LeadPart />}
       {task.milestone ? null : (
         <Block gap={26}>
           <Share can={canUpdateProgress(snapshot, task) && !readOnly} />

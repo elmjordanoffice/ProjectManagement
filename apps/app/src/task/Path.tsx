@@ -13,12 +13,12 @@ import { useRefreshLiving, type ForTask } from '../living/data';
 import { Unrequested } from '../living/outgoing/Unrequested';
 import { amountWords } from '../living/words';
 import { errorCode, useTRPCClient } from '../lib/trpc';
+import { pastDates } from '../schedule/work';
 import { Clause } from './clause';
 import { Fills, reach } from './Fills';
 import { HeldBy } from './Lead';
 import { Block, Said } from './parts';
 import { useTaskPage } from './useTask';
-import { pastDates } from './view';
 
 /** Why a step of the delivery couldn't be kept, where the server says it in words a person can use. */
 export function useLivingWhy() {
@@ -182,7 +182,7 @@ function Way({ data }: { data: ForTask }) {
           {source}
         </>
       );
-    const late = waiting ? null : pastDates(today, dates, w, true);
+    const late = waiting ? null : pastDates(today, dates, w.schedule, true);
     return late ? (
       <>
         <Words weight="600" tone="lateInk">

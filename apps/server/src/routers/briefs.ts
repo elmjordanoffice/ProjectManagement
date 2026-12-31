@@ -11,7 +11,7 @@ import { expectUpdated, requireManager } from '../access';
 import { orgProcedure, router } from '../trpc';
 import { briefView, composeMeetingBrief, readBrief } from '../commitments/brief';
 import { projectToday } from '../commitments/load';
-import { composeCall, composeTopics } from '../matters/call';
+import { composeCall, composeSheet, composeTopics } from '../matters/call';
 import { digestContext } from '../today/procedure';
 
 const language = z.enum(['en', 'ar']);
@@ -96,16 +96,16 @@ export const briefsRouter = router({
       }),
     ),
 
-  /** The brief composed from the project as it is now, with the difficult topic. */
-  get: orgProcedure.input(z.object({ briefId: z.uuid() })).query(({ ctx, input }) =>
-    ctx.run(async (tx) => {
+  /** The brief composed from the project as it is now: `sheet` is what whoever the meeting is with may read, and the rest, the difficult topic with it, is the manager's own. */
+  get: orgProcedure.input(z.object({ briefId: z.uuid() })).query(async ({ ctx, input }) => {
+    const composed = await ctx.run(async (tx) => {
       const row = await readBrief(tx, input.briefId);
       if (!row) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
-      const composed = await composeMeetingBrief(tx, row, ctx.userId, ctx.config.ALMODEER_TODAY);
-      if (!composed) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
-      return briefView(composed, ctx.ai().available);
-    }),
-  ),
+      return composeMeetingBrief(tx, row, ctx.userId, ctx.config.ALMODEER_TODAY);
+    });
+    if (!composed) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
+    return { ...briefView(composed, ctx.ai().available), sheet: await composeSheet(digestContext(ctx), composed) };
+  }),
 
   /** Asks Deputy to choose the difficult topic again, from the brief as it is now. */
   chooseTopic: orgProcedure.input(z.object({ briefId: z.uuid(), version: z.number().int(), language })).mutation(({ ctx, input }) =>

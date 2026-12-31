@@ -81,6 +81,7 @@ const DAY_LONG: Noun = ['يومًا واحدًا', 'يومين', 'أيام', 'ي
 /** After «بانتظار». */
 const LATE_TASK_OF: Noun = ['مهمة متأخرة', 'مهمتين متأخرتين', 'مهام متأخرة', 'مهمة متأخرة'];
 const COMMITMENT: Noun = ['التزام واحد', 'التزامان', 'التزامات', 'التزامًا', 'التزام'];
+const WORK: Noun = ['عمل واحد', 'عملان', 'أعمال', 'عملًا', 'عمل'];
 const CHECK: Noun = ['فحص واحد', 'فحصان', 'فحوص', 'فحصًا', 'فحص'];
 const DELIVERABLE: Noun = ['مُخرَج واحد', 'مُخرَجان', 'مُخرَجات', 'مُخرَجًا', 'مُخرَج'];
 const MATTER: Noun = ['أمر واحد', 'أمران', 'أمور', 'أمرًا', 'أمر'];
@@ -224,6 +225,23 @@ export const headlines = {
     done: fixed(['Every answer', 'is recorded'], ['كل الإجابات', 'مسجّلة']),
     /** No question to this party is open: what each side owes is the page. */
     none: fixed(['Nothing to ask', 'on this call'], ['لا أسئلة', 'لهذه المكالمة']),
+  },
+  /** The sheet of a brief for any other meeting: what lies on the table, which each side may read. */
+  meeting: {
+    /** Each side owes the other something with a date. */
+    both: form<{ we: number; they: number }>(
+      ({ we, they }) => [atStart(we, 'thing we owe', 'things we owe'), `${word(they)} owed to us`],
+      ({ we, they }) => [`${counted(we, COMMITMENT)} علينا`, `و${secondCount('ar', they)} لنا`],
+    ),
+    /** Only one side does. */
+    we: form<{ n: number }>(({ n }) => [atStart(n, 'thing we owe', 'things we owe'), 'nothing owed to us'], ({ n }) => [`${counted(n, COMMITMENT)} علينا`, 'ولا شيء لنا']),
+    they: form<{ n: number }>(({ n }) => [atStart(n, 'thing owed to us', 'things owed to us'), 'nothing we owe'], ({ n }) => [`${counted(n, COMMITMENT)} لنا`, 'ولا شيء علينا']),
+    /** The contract asks things of them, and none has a date. */
+    undated: fixed(['Nothing with a date', 'either way'], ['لا التزام بموعد', 'على أي من الطرفين']),
+    none: fixed(['Nothing owed', 'either way'], ['لا شيء مستحق', 'على أي من الطرفين']),
+    /** The team's own: its work of the next two weeks, and none of it. */
+    team: form<{ n: number; by: string }>(({ n, by }, on) => [atStart(n, 'thing to finish', 'things to finish'), `by ${on(by)}`], ({ n, by }, on) => [`${counted(n, WORK)} للإنجاز`, `حتى ${on(by)}`]),
+    teamFree: form<{ by: string }>(({ by }, on) => ['Nothing to finish', `by ${on(by)}`], ({ by }, on) => ['لا شيء للإنجاز', `حتى ${on(by)}`]),
   },
   plan: {
     /** The pace so far lands after the contract. `tried`: a change is being tried, and this is the plan as it is. */

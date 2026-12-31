@@ -6,7 +6,6 @@
 import type { StoneState } from '@almodeer/charts';
 import { areasWorstFirst, checksWorstFirst, leadCheck, overCapacity, REPLAY, type CheckState } from '@almodeer/domain';
 import {
-  chancesLine,
   chancesMethod,
   earlySaid,
   finishDay,
@@ -32,6 +31,7 @@ import {
   slipDay,
   slipText,
   stretchRows,
+  type ChancesForWords,
   type HealthAt,
   type HealthCheckKey,
   type HealthRowSaid,
@@ -217,9 +217,7 @@ export interface EarlyView {
   need: number;
 }
 export interface ChancesView {
-  line: string;
-  /** A stone for each stretch, filled where it ends by the contract's date. */
-  stones: readonly StoneState[];
+  of: ChancesForWords;
   /** "Show the 9 stretches". */
   show: string;
 }
@@ -233,22 +231,25 @@ export function viewsOf(at: HealthAt, { forecast: f, outside, running }: Pick<He
   const early: EarlyView[] = [];
   let chances: ChancesView | null = null;
   if (c?.case === 'too_early' && running) early.push({ key: 'chances', name: w.chances, said: earlySaid(locale, { what: 'chances', have: c.k, need: REPLAY.minStretches }), have: c.k, need: REPLAY.minStretches });
-  const line = c?.case === 'chances' ? chancesLine(locale, c) : null;
-  if (c && line) chances = { line, stones: c.m === null ? [] : [...Array.from({ length: c.m }, () => 'done' as const), ...Array.from({ length: c.k - c.m }, () => 'open' as const)], show: stretchRows(locale, c).show };
+  if (c?.case === 'chances') chances = { of: c, show: stretchRows(locale, c).show };
   if (!outside || (f.case === 'finished' && !f.delivered)) return { chances, past: null, early };
   if (outside.n >= PAST_NEEDED && outside.late !== undefined) return { chances, past: { said: outsideLine(locale, outside), basis: outsideCard(locale, outside).basis }, early };
   if (running) early.push({ key: 'past', name: w.past, said: earlySaid(locale, { what: 'past', have: outside.n, need: PAST_NEEDED, approach: outside.approach }), have: outside.n, need: PAST_NEEDED });
   return { chances, past: null, early };
 }
 
-/** How the dates and their chances are worked out, in full, and what they rest on. */
+/** The two dates, each with what it comes to, what they rest on, and how the pace is counted for whoever asks. */
 export interface FinishMethod {
   title: string;
   parts: { title: string; body: string }[];
-  after: string;
   basis: string;
+  after: string;
+  pace: { title: string; body: string };
 }
+/** What the chances come to, or why it is too early, and how they are worked out. */
 export interface ChancesMethod {
+  of: ChancesForWords;
+  name: string;
   title: string;
   parts: { title: string; body: string }[];
   after: string;
@@ -259,10 +260,13 @@ export interface ChancesMethod {
 export function methodOf({ locale }: Pick<HealthAt, 'locale'>, { forecast: f }: Pick<HealthSeen, 'forecast'>): { finish: FinishMethod | null; chances: ChancesMethod | null } {
   if (f.delivered || f.case === 'finished') return { finish: null, chances: null };
   const m = forecastMethod(locale, f, f.calendar);
+  const w = healthPageWords(locale);
   const c = f.chances && chancesMethod(locale, f.chances, f.key?.name ?? null, 'manager');
   return {
-    finish: m && { title: m.title, parts: [{ title: m.earliest, body: m.earliestBody }, { title: m.likely, body: m.likelyBody }], after: m.closing, basis: m.basis },
+    finish: m && { title: m.title, parts: [{ title: m.likely, body: m.likelyBody }, { title: m.earliest, body: m.earliestBody }], basis: m.basis, after: m.closing, pace: { title: m.paceTitle, body: m.paceBody } },
     chances: c && {
+      of: f.chances!,
+      name: f.chances!.case === 'chances' ? w.chances.title : w.early.chances,
       title: c.title,
       parts: [{ title: c.stretchesTitle, body: c.stretchesBody }, { title: c.replayTitle, body: c.replayBody }, { title: c.criticalTitle, body: c.critical }],
       after: c.limits,

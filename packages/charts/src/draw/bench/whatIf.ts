@@ -1,4 +1,4 @@
-import { diamond, spanBar } from '../marks';
+import { contractDay, diamond, spanBar } from '../marks';
 import { across, box, dashes, dayScale, down, type DayScale, type Shape } from '../shapes';
 import type { WorkPlace, WorkRoom } from '../work';
 import { ganttAxis } from './gantt';
@@ -231,7 +231,7 @@ export function layLanding(width: number, height: number, data: LandingData): { 
     over: [
       { d: down(scale.at(data.today), 0, height), line: 'today', width: 2 },
       ...(data.now === data.was ? [] : [...arrow(was, now, y), ...diamond('left', was, y, { r: 5 })]),
-      ...data.dues.map((day): Shape => ({ d: down(middle(day), y - 10, y + 10), line: 'ink', width: 2 })),
+      ...data.dues.map((day) => contractDay(middle(day), y, 10)),
       ...diamond(data.delivered ? 'promised' : 'forecast', now, y, { r: 6, tone: late ? 'late' : 'ink' }),
     ],
   };

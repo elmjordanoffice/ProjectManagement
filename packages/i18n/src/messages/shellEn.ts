@@ -18,10 +18,9 @@ export const shellEn = {
     loading: 'Loading',
     details: 'Details',
     errorTitle: 'This didn’t load',
-    /** Only when the server could not be reached: `readErrorText` chooses between these three. */
+    /** Only when the server could not be reached: `readErrorText` chooses between these two. */
     errorBody: 'Check your connection and try again.',
-    errorOurs: 'Something went wrong on our side. Try again in a moment.',
-    errorAgain: 'Try again in a moment.',
+    errorOurs: 'Something went wrong on our side.',
     offline: 'You’re offline. Pages you’ve already opened stay readable. Changes can’t be saved until you’re back online.',
     saveOffline: 'You’re offline. Nothing was saved.',
     saveUnanswered: 'No answer came back. Check your connection, then look whether this was saved.',

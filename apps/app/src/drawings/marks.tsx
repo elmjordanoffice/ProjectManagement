@@ -62,7 +62,7 @@ export function Face({ initials = '?', side = 'none', size = 'medium', photo }: 
 }
 
 /** A small picture of its own, turned over for Arabic. It says nothing to a screen reader unless `said` gives it words. */
-function Picture({ width, height, said, children }: { width: number; height: number; said: string | undefined; children: ReactNode }) {
+export function Picture({ width, height, of = [width, height], said, children }: { width: number; height: number; /** What it was drawn for, where it is shown larger. */ of?: readonly [number, number]; said: string | undefined; children: ReactNode }) {
   const { rtl } = useLook();
   return (
     <View
@@ -72,7 +72,7 @@ function Picture({ width, height, said, children }: { width: number; height: num
       aria-hidden={said ? undefined : true}
       style={{ width, height, flexShrink: 0, transform: rtl ? [{ scaleX: -1 }] : undefined }}
     >
-      <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
+      <Svg width={width} height={height} viewBox={`0 0 ${of[0]} ${of[1]}`}>
         {children}
       </Svg>
     </View>

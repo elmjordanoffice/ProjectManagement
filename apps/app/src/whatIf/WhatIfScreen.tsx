@@ -47,9 +47,9 @@ type Open =
   | { kind: 'rename' | 'delete'; option: Option }
   | null;
 
-/** The room that a change takes, while it is on its way. */
+/** The room that a change takes, while it is on its way: its question over the answer, the two forecasts, its drawing, and the dates in words. */
 const coming = (phone: boolean): LoadingProps['blocks'] =>
-  phone ? [{ kind: 'title' }, { kind: 'button' }, { kind: 'drawing', height: 200 }, { kind: 'rows', count: 4 }] : [{ kind: 'title' }, { kind: 'drawing', height: 150 }, { kind: 'title' }, { kind: 'rows', count: 6 }];
+  [{ kind: 'large' }, { kind: 'button' }, { kind: 'drawing', height: phone ? 200 : 130 }, { kind: 'words', count: phone ? 2 : 3 }];
 
 export default function WhatIfScreen({ view = 'one' }: { view?: Shown }) {
   const { locale, layout, m } = useLook();
@@ -301,7 +301,7 @@ function One({ page, option, setOpen, replace }: OneProps) {
           ) : null}
         </>
       ) : recordPending && moved ? (
-        <Loading blocks={[{ kind: 'title' }, { kind: 'rows', count: 6 }]} />
+        <Loading blocks={[{ kind: 'title' }, { kind: 'words', count: 3 }]} />
       ) : null}
     </View>
   );

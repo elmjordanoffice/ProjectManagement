@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import type { TileSize } from '@almodeer/tokens';
 import { calendarDaysBetween, type Confidence } from '@almodeer/domain';
@@ -235,8 +235,11 @@ function useLeave(c: OwnPiece | null): (() => void) | null {
   return () => void visit.act(`own:${c.taskId}`, async () => ({ words: say.notNow.done, undo: await acts.putOff(matter.parts) }), LEFT);
 }
 
-/** When it will be done, or whether its day holds; how far it is; and what would help. One button sends it. */
-export function Question({ c, by, headed = true, onSent }: { c: OwnPiece; by: Asker; /** The tile it stands in asks it in its own name. */ headed?: boolean; onSent: () => void }) {
+/**
+ * When it will be done, or whether its day holds; how far it is; and what would help. One button sends it, once there is
+ * something to send. Over the page it is only answered: leaving it for this week stands beside the way in, where the page has that.
+ */
+export function Question({ c, by, headed = true, leaves = !headed, onSent }: { c: OwnPiece; by: Asker; /** The tile it stands in asks it in its own name. */ headed?: boolean; /** It can be left for this week here. */ leaves?: boolean; onSent: () => void }) {
   const { acts, day, say: words, today, visit } = useDayPage();
   const { layout, letters } = useLook();
   const say = useMineWords();
@@ -247,7 +250,9 @@ export function Question({ c, by, headed = true, onSent }: { c: OwnPiece; by: As
   const { busy, error, chosen } = visit.of(key);
   const word = lastWord(by, c);
   const matter = ownMatter(visit.shown, c.taskId);
-  const leave = useLeave(c);
+  const leaving = useLeave(c);
+  const leave = leaves ? leaving : null;
+  const why = useId();
 
   const form = useForm('ownAnswer', c.taskId, NOT_BEGUN, { holds: isBegun, brings: (was) => begunStill(was, today) });
   // A press that is kept by itself is nothing begun.
@@ -259,7 +264,6 @@ export function Question({ c, by, headed = true, onSent }: { c: OwnPiece; by: As
   const [asks, setAsks] = useState(false);
   const [later, setLater] = useState(false);
   const [farther, setFarther] = useState(form.written.share !== null);
-  const [missing, setMissing] = useState(false);
   const tell = useTell();
   const done = share === DONE;
   const late = c.overdue || !!by.dated?.(c);
@@ -283,11 +287,7 @@ export function Question({ c, by, headed = true, onSent }: { c: OwnPiece; by: As
       onSent();
       return { words: say.has(manager, done), ...(plain ? { undo } : {}) };
     });
-  const send = () => {
-    if (ready) return keep(level);
-    setMissing(true);
-    tell(lacks);
-  };
+  const send = () => keep(level);
   const answer = (sure: Confidence) => {
     if (plain && busy) return;
     setPressed(plain ? sure : null);
@@ -298,9 +298,18 @@ export function Question({ c, by, headed = true, onSent }: { c: OwnPiece; by: As
   const after = by.after(c);
   const opened = useBringUp(later ? 'later' : null);
   const row = !later && inFirstRow(today, on);
+  const another =
+    row || !later ? (
+      <Acts>
+        <Act small onPress={() => setLater(true)}>
+          {row ? say.ask.another : say.ask.later}
+        </Act>
+      </Acts>
+    ) : null;
   const days = day.calendar ? (
     <>
       <DayChoice label={say.ask.dayOf} today={today} chosen={on} onChoose={(day) => form.set({ on: day })} weeks={weeksTo(today, on, later ? WEEKS * 3 : WEEKS)} row={row} calendar={day.calendar} />
+      {another}
       {/* The lines the day will say are kept free from the start, so that choosing one never moves what sends it. */}
       <View style={{ marginTop: 8, minHeight: letters('note').lineHeight * (after ? 2 : 1) }}>
         <Words as="note" tone="mute">
@@ -318,17 +327,6 @@ export function Question({ c, by, headed = true, onSent }: { c: OwnPiece; by: As
       </View>
     </>
   ) : null;
-  const itsDone = !c.milestone ? (
-    <Act small onPress={() => form.set({ share: DONE })}>
-      {say.ask.itsDone}
-    </Act>
-  ) : null;
-  const another =
-    late && (row || !later) ? (
-      <Act small onPress={() => setLater(true)}>
-        {row ? say.ask.another : say.ask.later}
-      </Act>
-    ) : null;
   const when = (
     <View>
       {headed ? <Heading>{late ? say.ask.when : say.holds(c.due, c.otherDue)}</Heading> : null}
@@ -344,37 +342,29 @@ export function Question({ c, by, headed = true, onSent }: { c: OwnPiece; by: As
       </View>
     </View>
   );
-  // What is missing is said where who sees it was, once Send was pressed without it.
-  const lacking = missing && !ready;
+  // Until there is something to send, the line under the button says what is missing. Then it says who reads it.
+  const lacking = !plain && !ready;
   return (
     <View style={{ gap: 22 }}>
       <Brought of={form} sends />
       <View ref={opened} style={{ gap: 8 }}>
         {done ? far : when}
         {plain ? null : (
-          <Go onPress={send} waiting={busy && chosen !== LEFT} wide={wide} landing={key}>
+          <Go onPress={send} waiting={busy && chosen !== LEFT} notYet={lacking ? lacks : undefined} whyAt={why} missing={() => tell(lacks)} wide={wide} landing={key}>
             {done ? say.ask.sayDone : say.send(manager)}
           </Go>
         )}
       </View>
       <View style={{ marginTop: -14, gap: 8 }}>
         {error ? <NotSaved error={error} /> : null}
-        {done || !late ? null : (
-          <Acts centred={wide}>
-            {another}
-            {itsDone}
-          </Acts>
-        )}
-        <View>
-          {headed && matter?.askedBy && matter.askedOn ? (
-            <Words as="note" weight="600">
-              {say.askedBy(matter.askedBy, matter.askedOn)}
-            </Words>
-          ) : null}
-          <Words as="note" tone={lacking ? 'ink' : 'mute'} weight={lacking ? '600' : undefined} balance>
-            {lacking ? `${lacks}.` : (by.sees ?? say.sees(manager))}
+        {headed && matter?.askedBy && matter.askedOn ? (
+          <Words as="note" weight="600">
+            {say.askedBy(matter.askedBy, matter.askedOn)}
           </Words>
-        </View>
+        ) : null}
+        <Words as="note" tone="mute" id={why} align={wide && lacking ? 'center' : 'start'} balance style={{ minHeight: letters('note').lineHeight * 2 }}>
+          {lacking ? lacks : (by.sees ?? say.sees(manager))}
+        </Words>
       </View>
       <Unfolds open={!done && farther}>{far}</Unfolds>
       <Unfolds open={help !== null && !done}>
@@ -382,13 +372,15 @@ export function Question({ c, by, headed = true, onSent }: { c: OwnPiece; by: As
       </Unfolds>
       {done ? null : (
         <Acts>
+          {late && !c.milestone ? (
+            <Act small onPress={() => form.set({ share: DONE })}>
+              {say.ask.itsDone}
+            </Act>
+          ) : null}
           {farther || c.milestone ? null : (
-            <>
-              <Words>{say.percent(Number(share))}</Words>
-              <Act small onPress={() => setFarther(true)}>
-                {say.ask.change}
-              </Act>
-            </>
+            <Act small onPress={() => setFarther(true)}>
+              {say.ask.sayFar}
+            </Act>
           )}
           {help === null ? (
             <Act

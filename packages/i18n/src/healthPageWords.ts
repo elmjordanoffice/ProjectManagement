@@ -354,24 +354,25 @@ const joinedReasons = (locale: Locale, item: Item): string => {
 /** Days of work as they were counted: to the half day, and hours beyond it to two places. */
 export const workDays = (locale: Locale, n: number): string => new Intl.NumberFormat(intlTag(locale), { maximumFractionDigits: 2 }).format(n);
 
-/** The sum of the finish: "142 × 50 ÷ 36.5 = 194.5", as its terms and what it comes to. Null when the work has kept to its plan, which leaves nothing to stretch. */
+/** The sum of the finish: "142 × 50 ÷ 36.5 = 194.5 working days", as its terms and what it comes to. Null when the work has kept to its plan, which leaves nothing to stretch. */
 export function finishSum(locale: Locale, of: { remaining: number; planned: number; done: number }): { terms: string; comes: string } | null {
   if (!of.remaining || of.done >= of.planned || of.done <= 0) return null;
   const n = (value: number) => workDays(locale, value);
-  return { terms: `${n(of.remaining)} × ${n(of.planned)} ÷ ${n(of.done)}`, comes: new Intl.NumberFormat(intlTag(locale), { maximumFractionDigits: 1 }).format((of.remaining * of.planned) / of.done) };
+  const comes = (of.remaining * of.planned) / of.done;
+  return { terms: `${n(of.remaining)} × ${n(of.planned)} ÷ ${n(of.done)}`, comes: interpolate(pluralise(locale, messages(locale).reporting.phrases.workingDays, comes, { count: '{count}' }), { count: new Intl.NumberFormat(intlTag(locale), { maximumFractionDigits: 1 }).format(comes) }) };
 }
 
 /** What the sum rests on and where it ends: "142 working days of work remain, and 36.5 of the 50 planned by today are done. That is 195 working days from today, to 8 December, 99 days late." */
 export function finishTold(at: SlipReader, of: { remaining: number; planned: number; done: number; needed: number; on: string; due: string | null }): SlipBit[] {
   const { locale } = at;
   const w = healthPageWords(locale).finish;
-  const first = interpolate(w.done, { left: pluralise(locale, w.left, of.remaining), done: workDays(locale, of.done), planned: workDays(locale, of.planned) });
-  const kept = of.done >= of.planned ? `${w.kept} ` : '';
+  const kept = of.done >= of.planned;
+  const first = interpolate(kept ? w.kept : w.done, { left: pluralise(locale, w.left, of.remaining), done: workDays(locale, of.done), planned: workDays(locale, of.planned) });
   const date = slipDay(at, of.on);
-  if (!of.due) return [{ words: `${first} ${kept}${pluralise(locale, w.takesOnly, of.needed, { date })}` }];
+  if (!of.due) return [{ words: `${first} ${pluralise(locale, w.takesOnly, of.needed, { date })}` }];
   const late = of.on > of.due;
   const stands = late ? landedLateness(locale, of.on, { on: of.due }) : w.inTime;
-  const said = `${first} ${kept}${pluralise(locale, w.takes, of.needed, { date, stands: '{stands}' })}`;
+  const said = `${first} ${kept && late ? `${w.keptLate} ` : ''}${pluralise(locale, w.takes, of.needed, { date, stands: '{stands}' })}`;
   return late ? around(said, 'stands', stands) : [{ words: said.replace('{stands}', stands) }];
 }
 

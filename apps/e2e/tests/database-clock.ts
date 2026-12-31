@@ -89,6 +89,22 @@ export function approvedDaysAgo(outgoingId: string, days: number): Promise<void>
 }
 
 /**
+ * Forgets every status that was recorded on a day after this one. The app's own day never goes back, so its rule reads the
+ * newest status there is: after a picture taken in April, a project would keep April's status on every picture of March.
+ * A status and the notes under it are only ever added (`app.append_only`), so their triggers are held for this one change, as
+ * the table's owner, in the end-to-end database alone.
+ */
+export function forgetStatusAfter(day: string): Promise<void> {
+  return run(async (q) => {
+    const later = await q('select 1 from status_snapshot where computed_on > $1 limit 1', [day]);
+    if (later.rowCount !== 1) return;
+    for (const table of ['status_snapshot', 'status_note']) await q(`alter table ${table} disable trigger user`);
+    await q('delete from status_snapshot where computed_on > $1', [day]);
+    for (const table of ['status_snapshot', 'status_note']) await q(`alter table ${table} enable trigger user`);
+  });
+}
+
+/**
  * Raises a project's register entry on an earlier day, as if it had been entered then, while nothing
  * has been reviewed on it since: the demo's dependency on the client's written approval of the hosting
  * company was raised on 24 February 2027 (docs/foresight.md section 14.4), and the matrix drafts the

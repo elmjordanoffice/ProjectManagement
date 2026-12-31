@@ -161,7 +161,7 @@ test('a top-level row of a Mixed project runs in sprints from its task sheet, wi
   const panel = await openTask(page, 'Pharmacy kiosk pilot');
   await panel.getByRole('button', { name: /^Runs in sprints\b/ }).click();
   const part = panel.getByTestId('runs-in-sprints');
-  await expect(part.getByText('Its dates on the Schedule are those of its planned sprints, and its stories and bugs are planned on the backlog.')).toBeVisible();
+  await expect(part.getByText('It lasts as long as its planned sprints, and its stories and bugs are planned on the backlog.')).toBeVisible();
   await part.getByRole('button', { name: 'Planned sprints: higher' }).click();
   await expect(part.getByText('2 sprints', { exact: true })).toBeVisible();
   await expectAccessible(page);
