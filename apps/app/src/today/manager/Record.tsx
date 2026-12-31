@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { View } from 'react-native';
 import type { TileSize } from '@almodeer/tokens';
 import { Go, LeadFoot, LeadLine, NotSaved, Second, Sides, Third, Tile, TileActs, useLook, Words, type LeadFootProps, type SecondProps, type Way } from '../../kit';
 import { AsideBody } from '../AsideParts';
@@ -75,17 +74,10 @@ export function RecordTile({ matter, place, acts: does, record, error, told, beh
       </Tile>
     );
   }
-  // What only opens keeps together where the row is too narrow for all.
-  const rest = (
-    <>
-      {opens ? more.length ? <Third {...opens} /> : <Second wide={wide} {...opens} /> : null}
-      {later}
-    </>
-  );
   return (
     <Tile tone="lead" size="lead">
       <HandSays>
-        <LeadLine words={says} />
+        <LeadLine words={says} open={wide || !opens ? undefined : record} />
         <AsideBody matter={matter} lead>
           {children}
         </AsideBody>
@@ -96,7 +88,8 @@ export function RecordTile({ matter, place, acts: does, record, error, told, beh
         {more.map((act) => (
           <Second key={act.children} wide={wide} {...act} />
         ))}
-        {wide ? rest : <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>{rest}</View>}
+        {wide && opens ? more.length ? <Third {...opens} /> : <Second wide {...opens} /> : null}
+        {later}
       </LeadFoot>
       <HandEnds />
     </Tile>

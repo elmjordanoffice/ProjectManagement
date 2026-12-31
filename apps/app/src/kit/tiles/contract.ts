@@ -99,6 +99,8 @@ export interface LeadLineProps {
   /** The currency, where the figure is a sum. A sum is long, so its words stand under it. */
   unit?: string;
   words: string;
+  /** The record's own page: the round arrow at the tile's corner, as a tile with a name has it. */
+  open?: Way;
 }
 
 /** `LateRows`: the one or two late things a lead tile is about. */

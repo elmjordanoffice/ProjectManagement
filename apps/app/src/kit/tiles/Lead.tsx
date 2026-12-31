@@ -18,10 +18,22 @@ import { Words } from '../Words';
 import type { LateRow, LeadFootProps, LeadLineProps } from './contract';
 import { Beside, Digits } from './Figure';
 import { Settles, settles } from './Settles';
-import { Tile, useTileRoom } from './Tile';
+import { CornerArrow, Tile, useTileRoom } from './Tile';
 
 /** The lead tile's figure and the sentence it begins. It is the tile's heading, read as one: "19 commitments wait on two late tasks". */
-export function LeadLine({ figure, unit, words }: LeadLineProps) {
+export function LeadLine({ open, ...line }: LeadLineProps) {
+  if (!open) return <Line {...line} />;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Line {...line} />
+      </View>
+      <CornerArrow way={open} />
+    </View>
+  );
+}
+
+function Line({ figure, unit, words }: Omit<LeadLineProps, 'open'>) {
   const { layout, scale } = useLook();
   const room = useTileRoom();
   const phone = layout === 'phone';
