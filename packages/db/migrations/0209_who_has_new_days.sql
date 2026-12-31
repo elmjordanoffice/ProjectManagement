@@ -12,20 +12,19 @@ create table task_move (
   id uuid primary key,
   org_id uuid not null,
   project_id uuid not null,
-  -- The task that has other days, and those it had.
+  -- The task that has other days, and those it had. Neither it nor its cause is a reference: a deletion then takes nothing from
+  -- here, so a task that is put back has its line again. Of a task that is gone nothing is read.
   task_id uuid not null,
   start_was date not null,
   finish_was date not null,
-  -- The task that was given new days. Null when several were, in one change, or once it is deleted.
-  cause_id uuid references plan_task(id) on delete set null,
+  -- The task that was given new days. Null when several were, in one change.
+  cause_id uuid,
   -- Whose own list leaves it out. No reading gives it to anybody.
   moved_by uuid not null references app_user(id) on delete cascade,
   moved_at timestamptz not null default now(),
-  foreign key (org_id, project_id) references project(org_id, id) on delete cascade,
-  foreign key (project_id, task_id) references plan_task(project_id, id) on delete cascade
+  foreign key (org_id, project_id) references project(org_id, id) on delete cascade
 );
 create index task_move_task_idx on task_move(project_id, task_id, moved_at);
-create index task_move_cause_idx on task_move(cause_id);
 create index task_move_person_idx on task_move(moved_by);
 -- No policy and no grant: only the two functions below reach it.
 alter table task_move enable row level security;

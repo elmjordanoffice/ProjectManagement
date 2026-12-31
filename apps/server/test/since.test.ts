@@ -583,6 +583,15 @@ describe('work that moved because other work was given new days (E183)', () => {
     expect(hypercare.start > before.find((l) => l.task === hypercare.name)!.to).toBe(true);
   });
 
+  it('is there again, with what moved it, once a task that was deleted is put back', async () => {
+    const [before, handbook, uat] = [await told('yousef'), await task('handbook'), await task('uat')];
+    expect(before!.moved.map((l) => l.task)).toContain(handbook.name);
+    const { trashId } = await api('layla').plan.deleteTasks.mutate({ projectId: P, tasks: [handbook, uat].map((t) => ({ taskId: t.id, version: t.version })) });
+    expect((await moved('yousef')).map((l) => l.task)).not.toContain(handbook.name);
+    await api('layla').plan.restoreTasks.mutate({ trashId });
+    expect(await told('yousef')).toMatchObject({ moved: before!.moved, cause: before!.cause });
+  });
+
   it('clears as every line does, and does not come again', async () => {
     const list = await look('yousef');
     await api('yousef').since.markAll.mutate({ projectId: P, space: 'today', newest: list.newest! });
