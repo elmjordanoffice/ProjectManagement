@@ -8,6 +8,7 @@ import { glassEdges, glassSheen, liquidGlass } from '@almodeer/tokens';
 import { useLook } from '../look';
 import type { GlassProps } from './Glass';
 import { StrengthContext } from './growth';
+import { PageInFrameContext } from './room';
 
 export interface PaneProps extends GlassProps {
   /** Its corners, as a style. */
@@ -83,21 +84,25 @@ export function GlassRow({ apart, style, ...rest }: ViewProps & { /** Between th
 export function Veil({ ground, height }: VeilProps) {
   const { appearance, plain } = useLook();
   const { veil } = liquidGlass[appearance];
+  const { inset } = useContext(PageInFrameContext);
   const id = useId();
   if (plain) return <View aria-hidden pointerEvents="none" style={{ position: 'absolute', top: 0, start: 0, end: 0, height, backgroundColor: ground }} />;
   const whole = height + 16;
+  // Nothing that passes is seen beside the phone's own time and signal: over them it is whole.
+  const clock = inset / whole;
   return (
     <View aria-hidden pointerEvents="none" style={{ position: 'absolute', top: 0, start: 0, end: 0, height: whole }}>
       <Svg width="100%" height={whole}>
         <Defs>
           <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
             {[
-              [0.1, 1],
-              [0.55, 0.5],
-              [0.8, 0.125],
+              [0, 1],
+              [0.1, veil],
+              [0.55, veil / 2],
+              [0.8, veil / 8],
               [1, 0],
             ].map(([at, part]) => (
-              <Stop key={at} offset={at} stopColor={ground} stopOpacity={veil * part!} />
+              <Stop key={at} offset={clock + at! * (1 - clock)} stopColor={ground} stopOpacity={at || clock ? part : veil} />
             ))}
           </LinearGradient>
         </Defs>

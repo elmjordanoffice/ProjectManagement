@@ -1,4 +1,5 @@
 import { ScrollView, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLook } from '../kit/look';
 import { PageGround } from '../kit/PageGround';
 import { useTiled } from '../kit/tiles/look';
@@ -31,12 +32,13 @@ const MOST = 560;
 function InTheMiddle({ children }: { children: React.ReactNode }) {
   const { dir, layout, locale, window } = useLook();
   const { space } = useTiled();
+  const { top, bottom } = useSafeAreaInsets();
   const phone = layout === 'phone';
   const side = phone ? 12 : 24;
   const pad = phone ? space.pad : 32;
   const across = Math.min(MOST, window.width - side * 2);
   return (
-    <ScrollView role="main" style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 24, direction: dir }}>
+    <ScrollView role="main" style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingTop: 24 + top, paddingBottom: 24 + bottom, direction: dir }}>
       <View style={{ width: across, gap: 24 }}>
         <View style={{ paddingHorizontal: 8 }}>
           <Logo width={locale === 'ar' ? 112 : 176} />
