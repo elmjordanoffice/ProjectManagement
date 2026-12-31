@@ -155,7 +155,10 @@ function tiled(locale: Locale, t: typeof en.day.tiles, date: (on: string) => str
       const [n, forms, tone] = late ? ([late, t.lateOf, 'late'] as const) : risk ? ([risk, t.riskOf, 'risk'] as const) : ([done, t.doneOf, 'ink'] as const);
       const parts = { done: key(done, t.doneOf), late: key(late, t.lateOf), risk: key(risk, t.riskOf) };
       const told = [...(['done', 'late', 'risk'] as const).flatMap((is) => ({ done, late, risk })[is] ? [parts[is]] : []), ...(due ? [plural(t.notDue, due)] : [])];
-      return { value: formatNumber(locale, n), words: plural(forms, n), tone, note: plural(t.of, all), parts, said: plural(t.counted, all, { parts: joinList(locale, told) }) };
+      const said = plural(t.counted, all, { parts: joinList(locale, told) });
+      // With all of them done there is one thing to say, and one kind of stone, which needs no key.
+      if (all && done === all) return { value: formatNumber(locale, all), words: plural(t.allDone, all), tone, note: '', parts: null, said };
+      return { value: formatNumber(locale, n), words: plural(forms, n), tone, note: plural(t.of, all), parts, said };
     },
   };
 }

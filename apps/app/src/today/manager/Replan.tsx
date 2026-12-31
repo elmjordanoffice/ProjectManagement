@@ -49,7 +49,7 @@ export function ReplanTile({ matter, size }: { matter: ReplanMatter; size?: Tile
       {moves.of.unlinked && waits ? <GoLiveAct waits={waits} /> : null}
       <First closing={moves.of.closeFirst} />
       <View style={{ flexGrow: 1, marginTop: 18 }}>
-        <MoveBars today={drawn.today} rows={rows.map((r) => ({ id: r.id, was: r.planned, now: r.moves, holds: r.drives }))} said={say.movingSaid(rows.length)} />
+        <MoveBars today={drawn.today} rows={rows.map((r) => ({ id: r.id, was: r.planned, now: r.moves }))} said={say.movingSaid(rows.length)} />
       </View>
       <ReplanActs matter={matter} moves={moves} />
     </Tile>

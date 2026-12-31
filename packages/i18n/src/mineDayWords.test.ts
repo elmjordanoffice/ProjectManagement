@@ -9,15 +9,15 @@ const said = (words: { lastSaid: typeof en.lastSaid }, one: Partial<Parameters<t
 
 describe('what someone last said about their work', () => {
   it('is how far it is and how sure they were, or the day they gave, with when', () => {
-    expect(said(en, { level: 'likely', on: '2027-03-02' })).toBe('60% done · you said likely on 2 March');
+    expect(said(en, { level: 'likely', on: '2027-03-02' })).toBe('60% done · on 2 March you said it would likely be on time');
     expect(said(en, { level: 'will_miss', on: TODAY, day: '2027-03-18' })).toBe('60% done · 18 March, said today');
-    expect(said(en, { level: 'will_miss', on: '2027-03-08', day: '2027-03-18' })).toBe('60% done · you said 18 March on 8 March');
-    expect(said(ar, { level: 'likely', on: '2027-03-02' })).toBe('اكتمل 60% · آخر تقدير منك في 2 مارس: مرجّح');
+    expect(said(en, { level: 'will_miss', on: '2027-03-08', day: '2027-03-18' })).toBe('60% done · on 8 March you said 18 March');
+    expect(said(ar, { level: 'likely', on: '2027-03-02' })).toBe('اكتمل 60% · آخر تقدير منك في 2 مارس: الموعد مرجّح');
   });
 
   it('is only how far it is where nothing was said, and says a start only with something beside it', () => {
     expect(said(en, { percent: 0 })).toBe('0% done');
-    expect(said(en, { percent: 0, level: 'sure', on: TODAY })).toBe('you said sure today');
+    expect(said(en, { percent: 0, level: 'sure', on: TODAY })).toBe('Today you said it would be on time');
     expect(said(en, { percent: 100, level: 'sure', on: TODAY })).toBe('Done, you said so today');
   });
 });

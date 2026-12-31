@@ -382,7 +382,7 @@ export const agileAr: typeof agileEn = {
     clientAsked: 'طلبُ شيءٍ جديد: {text}',
     newlyShared: { item: 'مُشارَك معك الآن: «{name}».', epic: 'مُشارَك معك الآن: «{name}» وقصصه.', release: 'مُشارَك معك الآن: «{name}» وبنوده.' },
     itemStuck: 'متعثّر في الوقفة اليومية: «{item}».',
-    ruleChanged: 'تغيّرت طريقة تحديد الحالة في {date}: النسخة {version} من القاعدة.',
+    ruleChanged: 'تغيّرت القاعدة التي تحدد الحالة.',
   },
 
   readiness: {
