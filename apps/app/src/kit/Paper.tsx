@@ -1,12 +1,11 @@
 import { createContext, Fragment, useCallback, useContext, useEffect, useId, useMemo, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { Platform, ScrollView, View, type NativeScrollEvent, type NativeSyntheticEvent, type ViewProps, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { interpolate, type Locale } from '@almodeer/i18n';
+import type { Locale } from '@almodeer/i18n';
 import { BAR_GROWS, bandPad, corners, WIDE, type StyleName } from '@almodeer/tokens';
-import { Icon } from '../ui/Icon';
-import { CaretLeftIcon } from '../ui/icons';
 import { domProps, web } from '../ui/web';
 import { PageArea, type Page } from './Page';
+import { BackArrow } from './frame/BackArrow';
 import { slides } from './frame/useAside';
 import { useScroller } from './frame/FrameTop';
 import { PIECE, TOP_BAR, TopBar, useHeadGrowth } from './frame/TopBar';
@@ -22,7 +21,6 @@ import { useEdges } from './tiles/useEdges';
 import { useRealWidth } from './tiles/useRealWidth';
 import { APART, settleNotes, type NotePlace } from './notes';
 import { BackTo } from './parts/BackTo';
-import { Target } from './Target';
 import { Words } from './Words';
 
 /** The sheet, its margins inside, the notes' column, and the outline before it. */
@@ -193,7 +191,7 @@ function OnGround({ name, state, steps, version, back, end, outline, language, l
   const line = alone ? (
     <View {...slides} style={{ width: phone ? '100%' : sheet + taken, alignSelf: 'center', minHeight: phone ? 56 : HEAD.height, paddingTop: phone ? 0 : HEAD.under, paddingHorizontal: phone ? inside : 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', columnGap: 24, direction: dir }}>{end}</View>
   ) : phone ? (
-    <TopBar back={back ? <PhoneBack {...back} /> : null} head={<PaperHead name={name} state={state} />} end={end} height={bar} onHeight={setBar} within />
+    <TopBar back={back ? <BackArrow {...back} /> : null} head={<PaperHead name={name} state={state} />} end={end} height={bar} onHeight={setBar} within />
   ) : (
     <View style={web({ position: 'sticky', top: -HEAD.under, zIndex: 12 })}>
       {passes ? <GroundBehind above={HEAD.under} /> : null}
@@ -290,15 +288,6 @@ function Head({ from, put, drop, children }: Pick<SheetPlace, 'put' | 'drop'> & 
   }, [put, from, height]);
   useEffect(() => () => drop('head'), [drop]);
   return <View onLayout={(e) => setHeight(Math.ceil(e.nativeEvent.layout.height))}>{children}</View>;
-}
-
-function PhoneBack({ words, ...to }: Way) {
-  const { c, m } = useLook();
-  return (
-    <Target to={to} aria-label={interpolate(m.nav.back, { page: words })} style={{ width: 44, height: 44, marginStart: -8, alignItems: 'center', justifyContent: 'center' }}>
-      <Icon icon={CaretLeftIcon} weight="bold" directional color={c.ink} />
-    </Target>
-  );
 }
 
 /** A paper on a phone is a page of its own, so its name and its state stand where the project's do on another. */

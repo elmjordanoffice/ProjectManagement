@@ -4,12 +4,13 @@ import { BAR_GROWS } from '@almodeer/tokens';
 import { frameWords, interpolate, isolate, projectCount } from '@almodeer/i18n';
 import { GoLiveWords } from '../../drawings/slip/GoLive';
 import { Icon } from '../../ui/Icon';
-import { CaretDownIcon, CaretLeftIcon, MagnifyingGlassIcon } from '../../ui/icons';
+import { CaretDownIcon, MagnifyingGlassIcon } from '../../ui/icons';
 import { domProps } from '../../ui/web';
 import { useLook } from '../look';
 import { Target } from '../Target';
 import { Words } from '../Words';
 import { headOf, headSaid } from './around';
+import { BackArrow } from './BackArrow';
 import type { ByPath, FrameFacts, PageBarProps } from './contract';
 import { barForm } from './fold';
 import { heardAs } from '../Heard';
@@ -57,13 +58,7 @@ export function PageBar({ facts, page, opened, onOpen, height, onHeight, small }
       height={height}
       onHeight={onHeight}
       small={small}
-      back={
-        back ? (
-          <Target to={{ href: back.href, back: true }} aria-label={interpolate(m.nav.back, { page: back.words })} style={[square, { marginStart: -8 }]}>
-            <Icon icon={CaretLeftIcon} weight="bold" directional color={c.ink} />
-          </Target>
-        ) : null
-      }
+      back={back ? <BackArrow words={back.words} href={back.href} back /> : null}
       head={
         around && head ? (
           <Target
