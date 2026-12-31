@@ -20,10 +20,9 @@ export const wordsOf = (ar: boolean) => ({ locale: localeOf(ar), m: messages(loc
 export const within = (words: string): RegExp =>
   new RegExp(
     words
-      // A page gives a name in the other script an element of its own, where the words alone carry direction marks.
-      .replace(/[\u2066-\u2069]/g, '')
       .split(/\{[^}]+\}/)
-      .map((part) => exactly(part).replace(/\s/g, '\\s'))
+      // On the page a name in the other script stands in an element of its own; what a button is called has direction marks round it.
+      .map((part) => exactly(part).replace(/\s/g, '\\s').replace(/[\u2066-\u2069]/g, '[\\u2066-\\u2069]?'))
       .join('.+'),
   );
 
@@ -51,6 +50,14 @@ export async function toTop(part: Locator): Promise<void> {
 export async function todayReady(page: Page, ar: boolean): Promise<void> {
   await whole(page, wordsOf(ar).m.nav.spaces.today);
   await expect(darkTile(page).getByRole('heading', { level: 2 }).first()).toBeVisible();
+}
+
+/** The same for a day that has no dark tile: nothing is asked of its reader yet, and the page opens with what comes next. */
+export async function quietToday(page: Page, ar: boolean): Promise<void> {
+  await whole(page, wordsOf(ar).m.nav.spaces.today);
+  await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('heading', { level: 2 }).first()).toBeVisible();
+  await expect(darkTile(page)).toHaveCount(0);
 }
 
 /** Opens one of the panels that the foot of Today leads to. */
