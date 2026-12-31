@@ -20,6 +20,7 @@ import type { PlanSnapshot, Preview } from '../plan/data';
 import { initialsOf } from '../ui';
 import { Icon } from '../ui/Icon';
 import { CheckIcon, XIcon } from '../ui/icons';
+import { web } from '../ui/web';
 import { LARGE } from './layout';
 import { newDays } from './newDays';
 
@@ -141,11 +142,11 @@ interface EndProps {
   onGone: () => void;
 }
 
-/** The way back from a change that was made, and the press that takes the bar away. */
-function Back({ w, onUndo, onGone }: Pick<EndProps, 'w' | 'onUndo' | 'onGone'>) {
+/** The way back from a change that was made, and the press that takes the bar away. `room`: only the room they will take, so that nothing beside them moves as they come. */
+function Back({ w, onUndo, onGone, room = false }: Pick<EndProps, 'w' | 'onUndo' | 'onGone'> & { room?: boolean }) {
   const { m } = useLook();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, flexShrink: 0, marginStart: 'auto' }}>
+    <View aria-hidden={room || undefined} pointerEvents={room ? 'none' : 'auto'} style={[{ flexDirection: 'row', alignItems: 'center', gap: 14, flexShrink: 0, marginStart: 'auto' }, room ? [{ opacity: 0 }, web({ visibility: 'hidden' })] : null]}>
       <Act small onPress={onUndo}>
         {m.plan.undo}
       </Act>
@@ -162,7 +163,7 @@ export function NewDaysEnd({ answer, onPeople, ...on }: EndProps) {
   return (
     <>
       {said.people ? <NewDaysPeople answer={answer} under={made ? kept : layout === 'desktop' ? <Names>{said.firstNames}</Names> : null} onPress={made?.saved ? onPeople : undefined} /> : kept}
-      {made ? <Back {...on} /> : null}
+      <Back {...on} room={!made} />
     </>
   );
 }

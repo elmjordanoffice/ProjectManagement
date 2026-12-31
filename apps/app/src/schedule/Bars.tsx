@@ -142,7 +142,8 @@ export function MoveBar({ landing, waits, move, w, whatIf, answer, place, ...on 
         ) : undefined
       }
     >
-      <View style={keeps} onLayout={grows}>
+      {/* Whether a part's size is heard is settled as it comes, so what answers is a part of its own. */}
+      <View key={answer ? 'answer' : 'lands'} style={keeps} onLayout={grows}>
         {answer ? <NewDaysLines said={answer.said} /> : <Lands landing={landing} waits={waits} w={w} />}
         {note && !answer ? (
           <Words as="note" tone="mute">
