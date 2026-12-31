@@ -303,7 +303,8 @@ const besidePanel = (what: string, story: string, ...opens: (readonly [en: strin
         if (at.hidden && !at.own) hidden.push(`"${at.name}" under ${at.hidden}`);
       }
       if (hidden.length) return `${hidden.length} are hidden: ${hidden.slice(0, 4).join(', ')}`;
-      if (far.size < 2) return 'the page never moved, so nothing was tried';
+      // It may move once for the first stop and stand there for all the others, where none of them comes under the bar.
+      if (![...far].some((by) => by !== 0)) return 'the page never moved, so nothing was tried';
       await panel.getByRole('button', { name: pick(lang, 'Close', 'إغلاق'), exact: true }).press('Enter');
       await panel.waitFor({ state: 'detached' });
       const closed = await slid(page);

@@ -50,7 +50,7 @@ function Framed({ back, at = 'log', offered = [], count, onExport, children }: F
   const w = useDecisionWords('');
   const to = back ?? { words: w.views[at], href: HOME[at] };
   const name = at === 'log' || offered.includes('log') ? w.title : w.views.lessons;
-  useInFrame({ name, back: to });
+  useInFrame({ name: at === 'log' ? name : w.views.lessons, back: to });
   return (
     <Workbench
       name={name}

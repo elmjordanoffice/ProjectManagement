@@ -50,7 +50,7 @@ export default function DocumentsPage({ list = false }: { list?: boolean }) {
   const { projectRole } = useSession();
   // Whoever reads the contract has its files as the second view of its page. For everyone else they are the page.
   const name = runsProject(projectRole) ? m.nav.contract : m.nav.documents;
-  useInFrame({ name, back: { words: m.nav.spaces.plan, href: '/plan' } });
+  useInFrame({ name: m.nav.documents, back: { words: m.nav.spaces.plan, href: '/plan' } });
   const { manages, data, lost, failed } = useShelf();
   const views = <ContractViews shown="documents" />;
   if (failed) return <Brief name={name} views={views} waiting top={<NotLoaded error={failed.error} onRetry={failed.retry} />} />;

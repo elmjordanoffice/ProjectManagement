@@ -1835,6 +1835,8 @@ export const en = {
     language: 'Language',
     download: 'Download',
     preparing: 'Preparing the file',
+    pdfMade: 'PDF downloaded',
+    excelMade: 'Excel file downloaded',
     failed: 'The file couldn’t be prepared. Try again.',
     docTitle: 'Schedule',
     datesShown: 'Dates shown: {from} to {to}',
