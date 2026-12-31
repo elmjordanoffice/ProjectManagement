@@ -31,6 +31,9 @@ export function statusSaid({ status, milestones, liveOn }: Stood, start: string 
   return { kind: 'track', on: status.since };
 }
 
+/** Whether the status has a tile: on a project in the archive that never had one, there is nothing to say of it, and none to come. */
+export const statusStands = ({ shown }: Pick<SponsorHome['status'], 'shown'>, archived: boolean): boolean => shown !== null || !archived;
+
 /** The same in the words of a page's large line. */
 export function standsSaid(at: HeadlineAt, home: Stood, start: string | null): HeadlineSaid {
   const said = statusSaid(home, start);

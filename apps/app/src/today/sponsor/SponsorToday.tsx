@@ -32,7 +32,7 @@ import { costOf, goLiveOf } from '../standing';
 import { useToCheckWay } from '../toCheck';
 import { AskFirst, DecideNext, DecideTile, useSponsorWords } from './Decide';
 import { DatesTile, NewsTile, RisksTile, useNews, useRisks } from './Rest';
-import { calmDates, dueOf, nextOf, otherDates, valueDue } from './sponsor';
+import { calmDates, dueOf, nextOf, otherDates, statusStands, valueDue } from './sponsor';
 import { EndedTile, StatusTile, useStanding } from './Standing';
 
 /**
@@ -95,7 +95,7 @@ const Inert = ({ children }: { children: ReactNode }) => (
 type Home = ReturnType<typeof useSponsorHome>;
 
 /** How the project stands against what was promised: its status and why, when it goes live, and what it costs. */
-function useSponsorStands({ data, isError, error, refetch }: Home, { leads, preview }: { leads: boolean; preview: boolean }): Standing[] {
+function useSponsorStands({ data, isError, error, refetch }: Home, { archived, leads, preview }: { archived: boolean; leads: boolean; preview: boolean }): Standing[] {
   const say = useSponsorWords();
   if (!data) return [{ key: 'status', tile: (size) => <Waits key="status" size={size} name={say.status.title} read={isError ? { data, isLoading: false, isError, error, refetch } : undefined} /> }];
   const finish = data.status.forecast ? finishOf(data.status.forecast) : null;
@@ -104,7 +104,7 @@ function useSponsorStands({ data, isError, error, refetch }: Home, { leads, prev
   const cost = costOf(data.budget);
   return [
     // Once it is live, that and how it stands are one thing, said once.
-    { key: 'status', tile: (size) => (ended ? <EndedTile key="status" size={size} home={data} of={ended} preview={preview} /> : <StatusTile key="status" size={size} home={data} leads={leads} preview={preview} />) },
+    ...(ended || statusStands(data.status, archived) ? [{ key: 'status', tile: (size: TileSize) => (ended ? <EndedTile key="status" size={size} home={data} of={ended} preview={preview} /> : <StatusTile key="status" size={size} home={data} leads={leads} preview={preview} />) }] : []),
     ...(goLive ? [{ key: 'goLive', tile: (size: TileSize) => <GoLiveTile key="goLive" size={size} of={goLive} /> }] : []),
     ...(cost ? [{ key: 'cost', tile: (size: TileSize) => <CostTile key="cost" size={size} of={cost} money={data.budget!.money} /> }] : []),
   ];
@@ -154,7 +154,7 @@ function TheDay({ home, preview }: { home: Home; /** What the managers' view of 
   const n = waits.length;
   // Once nothing waits and there is no line to draw, how the project stands is what the page says.
   const leads = !read && !n && !calm && data !== undefined;
-  const stands = useSponsorStands(home, { leads, preview: read });
+  const stands = useSponsorStands(home, { archived, leads, preview: read });
   const quiet: Quiet | null = n || leads ? null : { id: 'calm', alone: true, tile: calm ? <Calm of={calm} /> : <CalmComes /> };
   const note = useNoteTile(projectId, { shown: read, canWrite: projectRole === 'manager' });
   const risks = useRisks(data);
