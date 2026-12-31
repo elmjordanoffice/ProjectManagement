@@ -2917,7 +2917,7 @@ const checks: Check[] = [
       return on.name === told ? null : `the keyboard is at "${on.name.slice(0, 60)}"`;
     },
   },
-  ...['p4-lesson/riskHere', 'p4-pack/gone', 'p4-pack/list'].map((story) => ({
+  ...['p4-lesson/riskHere', 'p4-knowledge/offered', 'p4-pack/gone', 'p4-pack/list'].map((story) => ({
     name: `names: what a press is called starts with the words that stand on it, in ${story}`,
     story,
     width: 1440,

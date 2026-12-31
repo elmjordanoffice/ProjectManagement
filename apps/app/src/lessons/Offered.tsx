@@ -89,6 +89,8 @@ function One({ offer, under, first, w, onAnswered }: { offer: Offer; /** Its lis
   });
   const press = (answer: 'useful' | 'not_relevant') => () => !give.isPending && give.mutate(answer);
   const landing = `offer:${offer.lessonId}`;
+  /** Each of the lessons has the same presses, so whoever hears them is told which one it is for. */
+  const called = (words: string) => `${words}: ${offer.title}`;
   return (
     <View role="listitem" style={{ paddingTop: first ? 0 : 24, paddingBottom: 24, gap: 10, borderTopWidth: first ? 0 : 1, borderColor: c.hair }}>
       <View style={{ gap: 2 }}>
@@ -120,8 +122,8 @@ function One({ offer, under, first, w, onAnswered }: { offer: Offer; /** Its lis
       {offer.answer ? (
         <Acts>
           <Done words={o.answered[offer.answer]} landing={landing} />
-          {offer.riskId ? <Act small href={`/plan/risks?entry=${offer.riskId}`}>{o.openRisk}</Act> : null}
-          <Act small href={`${KNOWLEDGE_HOME}/lessons/${offer.lessonId}`} said={`${o.openLesson}: ${offer.title}`}>
+          {offer.riskId ? <Act small href={`/plan/risks?entry=${offer.riskId}`} said={called(o.openRisk)}>{o.openRisk}</Act> : null}
+          <Act small href={`${KNOWLEDGE_HOME}/lessons/${offer.lessonId}`} said={called(o.openLesson)}>
             {o.openLesson}
           </Act>
         </Acts>
@@ -129,20 +131,20 @@ function One({ offer, under, first, w, onAnswered }: { offer: Offer; /** Its lis
         <Acts>
           {live ? (
             <>
-              <Second onPress={press('useful')} waiting={give.isPending && give.variables === 'useful'} landing={landing}>
+              <Second onPress={press('useful')} waiting={give.isPending && give.variables === 'useful'} landing={landing} said={called(o.answers.useful)}>
                 {o.answers.useful}
               </Second>
               {offer.saved ? null : (
-                <Act onPress={() => setWords(true)} landing={landing}>
+                <Act onPress={() => setWords(true)} landing={landing} said={called(o.answers.made_risk)}>
                   {o.answers.made_risk}
                 </Act>
               )}
-              <Act onPress={press('not_relevant')} waiting={give.isPending && give.variables === 'not_relevant'} landing={landing}>
+              <Act onPress={press('not_relevant')} waiting={give.isPending && give.variables === 'not_relevant'} landing={landing} said={called(o.answers.not_relevant)}>
                 {o.answers.not_relevant}
               </Act>
             </>
           ) : null}
-          <Act href={`${KNOWLEDGE_HOME}/lessons/${offer.lessonId}`} said={`${o.openLesson}: ${offer.title}`}>
+          <Act href={`${KNOWLEDGE_HOME}/lessons/${offer.lessonId}`} said={called(o.openLesson)}>
             {o.openLesson}
           </Act>
         </Acts>
