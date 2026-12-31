@@ -50,7 +50,7 @@ test('C7: Layla asks in words, reads the late vendor task as a table and bars, a
 
   await ask(page, 'show delays by vendor this quarter');
   await expect(answer(page)).toHaveText('Nothing to show for this period.');
-  await expect(page.getByText(/Tasks that finish late and days late at the finish by party · Kind of party: Vendor · This quarter/)).toBeVisible();
+  await expect(page.getByText(/Tasks that finish late and days late at the finish by party\s· Kind of party: Vendor\s· This quarter/)).toBeVisible();
   await expect(page.getByText(/written by hand until Deputy is connected/).first()).toBeVisible();
 
   await ask(page, 'show delays by vendor this year');
