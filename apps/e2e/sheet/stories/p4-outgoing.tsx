@@ -22,6 +22,15 @@ const withNote = (of: typeof draft, words: string) => {
 };
 const twoSums = { methodChoice: { percent: 10, percentage: '48000000', amount: '45000000', digits: 2, currency: 'SAR', chosen: null } } as unknown as Partial<Managed>;
 
+/** One that a milestone released, before it is approved. The one above is for a day of the contract, and names no milestone. */
+const ofMilestone = (over: Partial<Managed>): typeof draft => {
+  const one = (l: 'en' | 'ar'): Managed => {
+    const { status, actions, version, approvedOn, sentOn } = draft[l];
+    return { ...golive[l], status, actions, version, approvedOn, sentOn, head: { ...golive[l].head, status: draft[l].head.status }, ...over };
+  };
+  return { en: one('en'), ar: one('ar') };
+};
+
 /** The whole course of one request: what is pressed is kept, as the server would. */
 const course = (): Answers => {
   let at: typeof draft = draft;
@@ -61,7 +70,7 @@ export default {
   twoSums: page(inBoth(draft, twoSums)),
   changed: page(inBoth(draft, source('changed', 'basis'))),
   /** The milestone got another name in the plan since the draft was made. */
-  renamed: page(inBoth(draft, { renamed: 'Design approved by the client' })),
+  renamed: page(inBoth(ofMilestone({ renamed: 'The app is live for patients' }))),
   gone: page(inBoth(draft, { ...source('gone', 'due'), ...twoSums })),
   approved: page(inBoth(approved)),
   approvedByCo: page({ ...as({ myRole: 'co_manager' }), ...inBoth(approved, { actions: actions(approved.en, { markSent: false, reopen: false, cancel: false }) }) }),
