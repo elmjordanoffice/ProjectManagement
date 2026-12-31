@@ -78,7 +78,7 @@ export function sourceTarget(source: FigureSource | null | undefined): SourceTar
     case 'register_entry':
       return { kind: 'href', href: `/plan/risks?entry=${String(s.entryId)}` };
     case 'decision':
-      return { kind: 'href', href: `/plan/decisions/${String(s.decisionId)}` };
+      return { kind: 'href', href: `/run/decisions/${String(s.decisionId)}` };
     case 'change_request':
       return { kind: 'href', href: `/plan/scope/changes/${String(s.changeRequestId)}` };
     case 'payment_request':

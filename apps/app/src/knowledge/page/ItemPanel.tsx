@@ -369,7 +369,7 @@ function Links({ of }: { of: ItemDetail }) {
   const { setProject } = useSession();
   if (!of.links.length) return null;
   const href = ({ type, targetId }: ItemDetail['links'][number]) =>
-    type === 'source_document' ? `/plan/documents/${targetId}` : type === 'register_entry' ? `/plan/risks?entry=${targetId}` : type === 'decision' ? `/plan/decisions/${targetId}` : '/plan';
+    type === 'source_document' ? `/plan/documents/${targetId}` : type === 'register_entry' ? `/plan/risks?entry=${targetId}` : type === 'decision' ? `/run/decisions/${targetId}` : '/plan';
   return (
     <Part label={w.goesWith}>
       <Rows label={w.goesWith}>

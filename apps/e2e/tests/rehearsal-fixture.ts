@@ -2,7 +2,7 @@
  * The Qamar patient portal as its rehearsal reads it (docs/foresight.md sections 7 and 14.1): Qamar lab
  * results app played with its knowledge, so its lessons are offered to QPP, and the two register
  * entries the rehearsal's signs need, entered and confirmed through the routes by Layla Haddad with the
- * tasks they rest on linked, as Plan → Risks and issues does. Demo data, fictional and written by us.
+ * tasks they rest on linked, as Plan → Risks does. Demo data, fictional and written by us.
  */
 import { expect, type APIRequestContext } from '@playwright/test';
 import { DEMO, trpc, USERS } from './helpers';

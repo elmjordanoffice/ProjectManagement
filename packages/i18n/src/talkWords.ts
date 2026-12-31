@@ -5,7 +5,7 @@
 import { conversationRefusal, type SaidPlace } from './conversationWords';
 import { conversationRecordRefusal, fromChannelLine, type RecordKindWord } from './conversationRecordWords';
 import { dayWords } from './dayWords';
-import { interpolate, intlTag, pluralise, type Locale } from './format';
+import { formatNumber, interpolate, intlTag, pluralise, type Locale } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
 import { talkAr } from './messages/talkAr';
@@ -22,6 +22,9 @@ export function todayTalkWords(locale: Locale, today: string) {
     name: onToday.name,
     /** What waits there, after its own number. */
     waitsOf: (kind: 'mentions' | 'waits' | 'yours', n: number) => pluralise(locale, onToday[kind], n),
+    /** The same as a line of its own. Arabic's one and two are in the word. */
+    lineOf: (kind: 'mentions' | 'waits' | 'yours', n: number) => (locale === 'ar' && n < 3 ? pluralise(locale, onToday[kind], n) : `${formatNumber(locale, n)}\u00a0${pluralise(locale, onToday[kind], n)}`),
+    nothing: onToday.nothing,
     announcement: conversation.announcement.name,
     announcedBy: (name: string | null, until: string) => interpolate(announced.by, { name: personName(locale, name ?? conversation.message.formerPerson), date: dayWords(locale, today).date(until) }),
     gotIt: conversation.announcement.gotIt,

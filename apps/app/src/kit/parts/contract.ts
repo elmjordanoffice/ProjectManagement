@@ -240,6 +240,19 @@ export interface FilterProps<Id extends string = string> {
   small?: boolean;
 }
 
+/** `Views`: the ways to look at a page, under what it says. A page with one view has no row. */
+export interface ViewsProps<Id extends string = string> {
+  /** What they are, for a screen reader; "Views" where nothing better names them. */
+  label?: string;
+  of: readonly { id: Id; words: string; /** How many wait in it. */ count?: number }[];
+  shown: Id;
+  onShow: (id: Id) => void;
+  /** Under what a brief says, under the head of a page of tiles, or on a tool's one line beside its name. */
+  at?: 'brief' | 'tiles' | 'line';
+  /** At the row's other end: the page's own action. It stands there for a page with one view too. */
+  end?: ReactNode;
+}
+
 /** `Showing`: a phone's one control over a list, in place of its tabs, its count and its filters. */
 export interface ShowingProps {
   /** How it is shown, which of it, by which dates: one is chosen in each. A kind that holds nothing isn't offered. */

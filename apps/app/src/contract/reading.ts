@@ -7,6 +7,18 @@ export type ReadingState = AppRouterOutputs['reading']['state'];
 /** Where the contract stands: whether there is one, whether its reading is finished or stopped partway, and whether its facts were checked. */
 export type ContractStage = 'none' | 'unread' | 'reading' | 'failed' | 'partly' | 'facts' | 'read';
 
+type Dates = AppRouterOutputs['dates']['view'];
+type View = AppRouterOutputs['contractPage']['view'];
+
+/** What the contract asks of whoever keeps it, the first that is so: the points it leaves open, once its facts are here to rest them on, then the facts to check. */
+export const contractAsks = (stage: ContractStage, { points, proposed }: { points: number; proposed: number }): { is: 'settle' | 'check'; n: number } | null =>
+  points && (stage === 'facts' || stage === 'read') ? { is: 'settle', n: points } : proposed ? { is: 'check', n: proposed } : null;
+
+/** The contract's rules whose first date somebody has still to look up. */
+export const undatedRules = (dates: Dates) => dates.groups.needs_a_date.filter((row) => row.rule);
+/** What the contract asks for without a day: the promises nobody has dated, and those rules. */
+export const undatedCount = (view: View, dates: Dates): number => view.undated.length + undatedRules(dates).length;
+
 /** Its words are being taken out of the files, or Deputy is reading them. */
 export const isReading = ({ run, documents }: ReadingState): boolean => run?.status === 'queued' || run?.status === 'running' || documents.pending > 0;
 

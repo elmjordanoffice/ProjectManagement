@@ -353,47 +353,44 @@ The product has four spaces, with Deputy beside them (on a phone, a round button
 
 The sentences, their Arabic and how each count is computed are in `docs/spaces-and-registers.md` section 3.2.
 
-Each sub-page opens on its own sentence, visual and detail (section 14.1). Where a sub-page holds several registers or lists, they are its views, chosen with a segmented control (section 9). Views are not pages, so they never count as a tap.
+Each sub-page opens on its own sentence, visual and detail (section 14.1). Where a sub-page holds several registers or lists, they are its views, chosen among the underlined words under its title, in the one dress every page has (`apps/app/src/kit/parts/Views.tsx`). Views are not pages, so they never count as a tap. Which page took in which, and why the menu has fifteen lines, is in `docs/spaces-and-registers.md` section 3.3.
 
 **Plan's sub-pages**
 
 | Sub-page | Views |
 |---|---|
-| Schedule «الجدول الزمني» | The grid and timeline; Chains «السلاسل» |
-| Contract «العقد» | What we committed to «ما التزمنا به»; Dates «المواعيد»; Payments «الدفعات»; About the contract «عن العقد» |
+| Schedule «الجدول الزمني» | The grid and timeline; Chains «السلاسل». Its button *What if…* «ماذا لو…» opens What if…, for the managers |
+| Backlog «قائمة العمل» | Only while the project works in sprints or continuous flow (`docs/delivery-and-agile.md` section 3) |
+| Contract «العقد» | Contract «العقد»; Documents «المستندات», with step 3a's Outgoing and Sent |
 | Scope and quality «النطاق والجودة» | Deliverables «المُخرَجات», with delivery and acceptance and the quality checklist; Changes «التغييرات»; Benefits «المنافع» |
-| Risks and issues «المخاطر والمشكلات» | Risks «المخاطر»; RAID log «السجل الشامل», with the issue, assumption and dependency logs as its filters |
-| Team and roles «الفريق والأدوار» | Team «الفريق»; Responsibilities «المسؤوليات» |
-| Stakeholders «أصحاب المصلحة» | Register «السجل»; Communication plan «خطة التواصل» |
-| Budget «الميزانية» | Lines «البنود»; Costs «التكاليف» |
-| Decisions and lessons «القرارات والدروس» | Decision log «سجل القرارات»; Lessons «الدروس المستفادة» |
 | Charter and plans «الميثاق والخطط» | As today. The Phase 1b plan once called "Schedule" is the Schedule baseline «خط الأساس للجدول الزمني» (decision E22), so "Schedule" names only the sub-page above |
-| Documents «المستندات» | As today, with step 3a's Outgoing and Sent |
+| Budget «الميزانية» | Lines «البنود»; Costs «التكاليف» |
+| People «الأشخاص» | Team «الفريق»; Responsibilities «المسؤوليات»; Stakeholders «أصحاب المصلحة», with the communication plan |
+| Risks «المخاطر» | Risks «المخاطر»; RAID log «السجل الشامل», with the issue, assumption and dependency logs as its filters. Its link *How could it fail?* opens the Rehearsal room, for the managers |
 
 **Run's sub-pages**
 
 | Sub-page | Views |
 |---|---|
 | Tasks «المهام» | All tasks «كل المهام»; Board «اللوحة»; Workload «عبء العمل». "Mine" «مهامي» is a filter, and a team member's own tasks are their Today |
-| Commitments «الالتزامات» | Who am I waiting for? «من أنتظر؟» and Who is waiting for me? «من ينتظرني؟» on one page; All commitments «كل الالتزامات» behind one link |
-| Decisions «القرارات» | Open «المفتوحة»; To look back on «للمراجعة» |
+| Commitments «الالتزامات» | Who waits for whom «من ينتظر مَن»; All commitments «كل الالتزامات» behind one link; Not heard yet «لم يصلنا بعد», for the managers |
+| Decisions «القرارات» | Decisions «القرارات», with To look back on «للمراجعة» as a filter; Lessons «الدروس»; From other projects «من مشاريع أخرى», for the managers |
 | Meetings «الاجتماعات» | From step 3d, and not offered before then: Coming up «القادمة»; Being arranged «قيد الترتيب»; Past «السابقة»; from step 3e, Glossary «مسرد المصطلحات», for the managers (`docs/meetings-and-minutes.md` section 3). Offered to everyone who may propose a meeting, and to an observer only once they are invited to one (`docs/spaces-and-registers.md` section 3.6) |
 
 **Report's sub-pages**
 
 | Sub-page | From |
 |---|---|
+| Reports «تقارير المشروع» | Step 3c. For the managers its button *See it as the sponsor* «عرضه كما يراه الراعي» opens the sponsor's home as the sponsor sees it |
 | Stages «المراحل» | Step 3b: the lifecycle track with the current stage marked, and readiness; closure work from step 3c, and the closure pack in Phase 5 |
-| Reports «تقارير المشروع» | Step 3c |
 | Health «صحة المشروع» | Step 3c, for the managers: the health rings «حلقات صحة المشروع», the finish forecast and budget against work done |
-| What the sponsor sees «ما يراه الراعي» | Step 3c: the sponsor's home as the sponsor sees it, for the managers |
 
 **Step 3a's pages** end up inside Plan (`docs/prd.md` section 7). Contract dates are Contract → Dates, and About the contract is Contract → About the contract. Payment requests are Contract → Payments, each opening its document page. Delivery and acceptance is Scope and quality → Deliverables and the milestone's task sheet. Outgoing documents, with their approval fingerprints, are Documents → Outgoing and Sent. What Deputy did stays in the Deputy panel, because Deputy is reached from every space and its log covers all of them.
 
 These rules hold on every screen size:
 - **Where people land.** Everyone lands on Today: the project manager by decision E1, the other roles by E10. The exception is the sponsor. From step 3c they land on their own home (`/sponsor`, section 14.4), which takes the place of their Today (E10). Someone with no project yet lands on "No projects yet".
 - **Every role sees the same spaces, showing only what it may use** (E10). A page the role cannot use is not offered, so nobody follows a link to an empty "not for you" page. A space with no page the role may use is not shown: observers and people without a project role (organisation owners, admins and portfolio leads) have no Run. From step 3d an observer invited to a meeting has Run with one sub-page, Meetings, from their first invitation, because their meetings live there (`docs/spaces-and-registers.md` section 3.6; `docs/meetings-and-minutes.md` section 3). One ordered list per role (`apps/app/src/shell/navOrder.ts`, built in the UX pass and extended for the spaces) drives the sidebar, the rail, the tab bar, the sub-page rows, each space's home and the command palette, so they always agree. What each role sees is the table in `docs/spaces-and-registers.md` section 3.6.
-- **One record, two views** (E18). Three subjects show the same records in two spaces: commitments (what was committed in Plan → Contract, how each is going in Run → Commitments), the team (the list and responsibilities in Plan → Team and roles, workload and who needs you in Run → Tasks) and decisions (the log in Plan → Decisions and lessons, open decisions and those to look back on in Run → Decisions). The page header names the space it was opened from, and its back button returns there. The old 3b's Decisions item, a page of its own beside the spaces, is not added (`docs/prd.md` section 7).
+- **One record, two views** (E18). Two subjects show the same records in two spaces: commitments (what was committed in Plan → Contract, how each is going in Run → Commitments) and the team (the list and responsibilities in Plan → People, workload and who needs you in Run → Tasks). Decisions are one page, in Run. The page header names the space it was opened from, and its back button returns there. The old 3b's Decisions item, a page of its own beside the spaces, is not added (`docs/prd.md` section 7).
 - **Each space opens the same way** (section 14.1): one sentence that answers its question, one visual, at most three things, then "Show more" «عرض المزيد». "Show more" lists every sub-page with its own plain sentence, so the home reads as a summary of the whole space. The sub-pages are also one tap away without it: in the sidebar on desktop, and in the sub-page row on tablet and phone.
 - **The sub-page row** holds the current space's sub-pages, in order, as a row of pills under the page header on tablet, on each of the space's sub-pages; the space's home lists them itself. A phone has no row: its space's home lists the sub-pages as a list to tap into (`docs/redesign.md` section 4, and section 8.3). The current sub-page is a neutral `fill` pill with a bold ink label, and the others are quiet text pills, 44 high on touch. It is not orange: the rail already marks the space in orange and the page's main action is orange, so an orange pill between them would say it a third time (review of step 3h-a). When they do not fit, the row scrolls sideways and the last pill is cut by the edge, so it shows that there is more. It is a list of links (`nav`, with the current one marked for screen readers), not a segmented control, so it never looks like a page's views (section 9). On desktop the row appears only while the sidebar is collapsed to the rail, because the open sidebar lists the sub-pages.
 - **The lifecycle path lives on Report → Stages**, with readiness and, from step 3c, closure work. Until step 3c, Report holds only Stages, and its home is Stages with the Report sentence above it. Reports, Health and What the sponsor sees arrive with step 3c (`docs/prd.md` section 7). From then Report's home is the one `docs/reports-and-sponsor.md` section 4 designs, and its eyebrow names the current stage and links to Stages; the track is drawn on Stages, not on the home.
@@ -824,7 +821,7 @@ Each entry gives the question it answers (additions, section 7), how it is drawn
 - One row per benefit: its number and title with its state as a tag, a track from its starting value, on the start side, to its target, on the end side, whichever way is better, the run to the latest value inked and the latest value an ink dot labelled "{value} · {period}"; at or past its target, the dot at the track's end and "Reached its target"; once a person says so, "Met" or "Not met". The row's state in words beneath. With no starting value, no target or no value yet, no track: the state in words alone.
 - Neutral throughout. A benefit that missed its target date has the track's end red, with "Missed its target date" beside the target's label.
 - Phone: the track 8 thick, the value under the dot. Tablet and desktop: 12 thick, with "Before · {value}" and "Target · {value}" at the track's ends.
-- Its title answers for the benefit most worth a look: the one that missed its date, else the one with a value due longest, else how many reached their target. Each row opens the benefit; "Show as a list" lists the same rows in words. Marks are drawn in place, so reduced motion draws the same.
+- Its title answers for the benefit most worth a look: the one that missed its date, else the one with a value due longest, else how many reached their target. Each row opens the benefit. Up to six benefits have a tile each, with its figures in words; more are drawn on one scale, and "Show as a list" lists the same rows in words. Marks are drawn in place, so reduced motion draws the same.
 
 **A benefit's values over time** «قيم المنفعة عبر الزمن» (a benefit: is it landing? Phase 5b)
 - One time axis from the first day of the starting value's period to the later of the target date and today; the starting value an ink ring labelled "Before · {value}"; when measuring started, a 1 `ink-muted` line labelled "Measured from {date}"; each value an 8 ink dot, joined by a 2 ink line from three values only, the latest labelled "{value} · {period}"; the target a 1.5 `ink-muted` reference line labelled "Target {target} by {date}", ending at its date; today in the link colour. Upward stays upward; "Lower is better" is written under the answer when it is. Nothing is drawn between or beyond the values a person recorded.
@@ -856,7 +853,7 @@ Each entry gives the question it answers (additions, section 7), how it is drawn
 | Bars in parts: Scope and quality → Changes, the RAID log and its filters, Documents' facts | One stacked bar per subject, parts with 2 px gaps and direct labels, like the work bar; Changes adds requests still being assessed as dots on their assessment dates | Changes and facts are neutral. On Changes each status takes the role of what it did to the contract, with its word on its part: a signed change in `ink`; a request settled with the contract as it stands (in scope, a change declined or withdrawn) in `ink-muted`; one not settled yet (being assessed, waiting for the client, a change drafted or sent) in `fill`. So in scope and a signed change never share a fill. On the RAID log, the part that needs attention is red where the reason is a passed date and amber otherwise, as stuck is | As the work bar |
 | Budget lines: Budget | One bar per line on one money scale: spent in ink, the line's budget as a 1.5 `ink-muted` mark, as capacity is on workload bars, and the work done as a 2 px `ink-muted` tick across the bar; labelled "{spent} of {budget}" | Only the part over the line's budget is red, with "Over" (`line_over_budget`) | Phone: 8 thick. Tablet and desktop: 12 thick |
 | Date lines: the assumption filter's verify-by dates, the decision log, Run → Decisions, the change log's requests being assessed | The timeline with a dot on each date: verified or decided filled in ink, open as an ink ring, today marked. Each dot is named beside it, on its end side, with its number or a short name and its date ("A1 · 10 Jan", "CR1 · 24 Mar"), as far as the next dot; items with no date are listed beside the line | A date passed with the item still open is red, with "Late" beside it ("A1 · 10 Jan · Late") | As the timeline |
-| Lessons strip: Decisions and lessons → Lessons | The lifecycle track with each lesson as a dot at its date | Neutral | As the lifecycle track |
+| Lessons strip: Decisions → Lessons | The lifecycle track with each lesson as a dot at its date | Neutral | As the lifecycle track |
 | Plan tiles: Charter and plans | Seven small tiles, each with the plan's name, its state as a word and a Phosphor icon (CheckCircle approved, CircleDashed draft, ArrowsClockwise changed since approval) | Neutral | Phone: a list of seven rows. Tablet: two rows. Desktop: one row |
 | Benefit links: Scope and quality → Benefits | Benefits and deliverables in two columns, joined by the chains' connectors | Neutral | Phone: each benefit with its deliverables named beneath. Tablet and desktop: two columns |
 

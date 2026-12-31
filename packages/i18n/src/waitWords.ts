@@ -17,6 +17,7 @@ const MOST_NAMED = 4;
 const WORDS = {
   en: {
     title: 'Commitments',
+    view: 'Who waits for whom',
     waitsFor: { me: 'Who am I waiting for?', other: 'Who is {name} waiting for?' },
     waitedOn: { me: 'Who is waiting for me?', other: 'Who is waiting for {name}?' },
     /** A company's own reader is told no name of ours, so the thing answers and not the person. */
@@ -64,6 +65,7 @@ const WORDS = {
   },
   ar: {
     title: 'الالتزامات',
+    view: 'من ينتظر مَن',
     waitsFor: { me: 'من أنتظر؟', other: 'على من يتوقف عمل {name}؟' },
     waitedOn: { me: 'من ينتظرني؟', other: 'من يتوقف عمله على {name}؟' },
     side: { owes: 'ماذا ينتظر منا فريق المشروع؟', owed: 'ماذا ننتظر؟', give: 'إبلاغ الفريق بموعد الإنجاز' },

@@ -89,7 +89,7 @@ export function PageHead(props: PageHeadProps) {
 }
 
 /** The head itself, without its room: a page that says one thing fills it with its large thing. */
-export function HeadRow({ on, title, record = false, stands, line, awaits = false, back, onAsk, end, landing, live = false }: Omit<PageHeadProps, 'title' | 'line'> & { title: ReactNode; line?: ReactNode; /** The key `useLanding` finds the title by. */ landing?: string; /** What it says changes while it is read, and is told. */ live?: boolean }) {
+export function HeadRow({ on, title, record = false, stands, line, awaits = false, below, back, onAsk, end, landing, live = false }: Omit<PageHeadProps, 'title' | 'line'> & { title: ReactNode; line?: ReactNode; /** The key `useLanding` finds the title by. */ landing?: string; /** What it says changes while it is read, and is told. */ live?: boolean }) {
   const { layout, letters, locale, scale, window } = useLook();
   const { width } = usePage();
   const node = usePlace<TextNode>(landing);
@@ -124,6 +124,7 @@ export function HeadRow({ on, title, record = false, stands, line, awaits = fals
         ) : awaits ? (
           <View style={{ marginTop: 3, height: letters('body').lineHeight }} />
         ) : null}
+        {below}
       </View>
       {asks ? <AskPill onAsk={onAsk} width={width / scale >= WIDE ? 320 : 248} /> : null}
       {end}

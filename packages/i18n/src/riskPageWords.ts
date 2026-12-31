@@ -1,5 +1,5 @@
 /**
- * What Risks and issues says (docs/ui/house-style.md 6.4 and 6.7; docs/ui/pages/workbench.md section 6; sheets-states.md
+ * What Risks says (docs/ui/house-style.md 6.4 and 6.7; docs/ui/pages/workbench.md section 6; sheets-states.md
  * section 5): the list, the open entry, the full table of every register, and the panel that adds or corrects an entry.
  * Which words fit a record is worked out by code; the entries' own words are never changed. In Arabic a risk and an
  * assumption are masculine, an issue and a dependency feminine, and each line about them agrees.
@@ -19,7 +19,7 @@ export type DateIsFor = 'act' | 'review' | 'check' | 'need' | 'give';
 
 const words = {
   en: {
-    title: 'Risks and issues',
+    title: 'Risks',
     entries: plural({ one: '1 entry', other: '{count} entries' }),
     attention: plural({ zero: 'none needs attention', one: '{count} needs attention', other: '{count} need attention' }),
     /** One entry alone, where the language says of it what it says of several. Null: the two parts above. */
@@ -38,7 +38,7 @@ const words = {
     export: 'Export',
     add: 'Add',
     more: 'More',
-    back: 'Risks and issues',
+    back: 'Risks',
     raised: { risk: 'Risk, raised {when}', issue: 'Issue, raised {when}', assumption: 'Assumption, made {when}', dependency: 'Dependency, raised {when}' },
     raisedOf: { risk: 'Risk {label}, raised {when}', issue: 'Issue {label}, raised {when}', assumption: 'Assumption {label}, made {when}', dependency: 'Dependency {label}, raised {when}' },
     unconfirmed: { risk: 'A risk to confirm', issue: 'An issue to confirm', assumption: 'An assumption to confirm', dependency: 'A dependency to confirm' },
@@ -238,7 +238,7 @@ const words = {
     map: { said: '{count} on the map, {attention} over the line', over: 'Over the line, a risk needs attention.', aside: 'Not on the map yet', three: 'Rated on three levels', unrated: 'Not rated', none: 'No open risk is rated yet.', at: '{likelihood}, {impact}', heard: '{name} {state}' },
   },
   ar: {
-    title: 'المخاطر والمشكلات',
+    title: 'المخاطر',
     entries: plural({ one: 'بند واحد', two: 'بندان', few: '{count} بنود', many: '{count} بندًا', other: '{count} بند' }),
     attention: plural({ zero: 'لا شيء منها بحاجة إلى انتباه', one: 'واحد منها بحاجة إلى انتباه', two: 'اثنان منها بحاجة إلى انتباه', other: 'منها {count} بحاجة إلى انتباه' }),
     alone: { needs: 'بند واحد، وهو بحاجة إلى انتباه', not: 'بند واحد، وليس بحاجة إلى انتباه' },
@@ -255,7 +255,7 @@ const words = {
     export: 'تصدير',
     add: 'إضافة',
     more: 'المزيد',
-    back: 'المخاطر والمشكلات',
+    back: 'المخاطر',
     raised: { risk: 'خطر مُسجّل {when}', issue: 'مشكلة مُسجّلة {when}', assumption: 'افتراض مُسجّل {when}', dependency: 'اعتمادية مُسجّلة {when}' },
     raisedOf: { risk: 'الخطر {label}، مُسجّل {when}', issue: 'المشكلة {label}، مُسجّلة {when}', assumption: 'الافتراض {label}، مُسجّل {when}', dependency: 'الاعتمادية {label}، مُسجّلة {when}' },
     unconfirmed: { risk: 'خطر بانتظار التأكيد', issue: 'مشكلة بانتظار التأكيد', assumption: 'افتراض بانتظار التأكيد', dependency: 'اعتمادية بانتظار التأكيد' },

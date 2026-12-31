@@ -128,7 +128,7 @@ Routes follow `docs/spaces-and-registers.md` section 3.3 and `docs/design-system
 
 ### 3.2 Order of the sub-pages
 
-Plan: Schedule, **Backlog**, Contract, Scope and quality, Risks and issues, Team and roles, Stakeholders, Budget, Decisions and lessons, Charter and plans, Documents. Backlog sits beside the Schedule because both answer "how will we deliver it?".
+Plan: Schedule, **Backlog**, Contract, Scope and quality, Charter and plans, Budget, People, Risks. Backlog sits beside the Schedule because both answer "how will we deliver it?".
 
 Run: **Sprint** or **Flow** first, then Tasks, Commitments, Decisions, and Meetings once step 3d is built. On a project with sprints, the sprint is the first thing the team asks about.
 
