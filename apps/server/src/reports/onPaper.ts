@@ -400,7 +400,8 @@ class Paper {
       }
       const none = opened ? null : this.noStatus(status);
       if (none) facts.push({ label: t.facts.status, value: { text: t.status.none }, note: this.notes(...none, this.noteOf(status)), from: 'status' });
-      facts.push(this.finish(status));
+      const finish = this.finish(status);
+      if (finish) facts.push(finish);
     }
     if (budget && budget.case !== 'no_lines') facts.push(this.cost(budget));
     if (facts.length === 0) return null;
@@ -409,11 +410,16 @@ class Paper {
     return { kind: 'facts', blocks: blocks.map((b) => b.key), heading, lead: this.slide(blocks), facts };
   }
 
-  private finish(block: Status) {
+  /** When it will finish. A client is never told that no work in our plan leads to go-live (E181): they read the contract's date alone. */
+  private finish(block: Status): Extract<PaperPart, { kind: 'facts' }>['facts'][number] | null {
     const { t } = this;
     const forecast = forecastOf(block, this.shown);
     const { earliest, likely } = forecast;
     const contract = this.shown.date(block.figures.contractDate);
+    if (this.client && forecast.case === 'unlinked') {
+      const clause = forecast.contract?.source;
+      return contract ? { label: t.facts.contractDate, value: this.said(this.on(contract), block.figures.contractDate), note: this.notes(clause && interpolate(t.note.clause, { clause: contractSource(this.locale, clause) })), from: 'status' } : null;
+    }
     const says = contract ? this.said(interpolate(t.facts.contract, { date: this.on(contract) }), block.figures.contractDate) : null;
     if (forecast.case === 'range' && earliest && likely && earliest !== likely && !forecast.delivered) {
       const faster = likely < earliest;
@@ -422,7 +428,7 @@ class Paper {
     }
     const done = forecast.done?.on ?? null;
     const day = done ?? likely ?? earliest;
-    return { label: t.facts.finish, value: day ? this.said(this.on(day), done ? undefined : likely ? block.figures.likely : block.figures.earliest) : { text: t.facts.unknown }, note: { text: forecastSentence(this.locale, forecast, 'other') }, from: 'status' };
+    return { label: t.facts.finish, value: day ? this.said(this.on(day), done ? undefined : likely ? block.figures.likely : block.figures.earliest) : { text: t.facts.unknown }, note: { text: forecastSentence(this.locale, forecast, this.client ? 'client' : 'other') }, from: 'status' };
   }
 
   private cost(block: Budget) {
