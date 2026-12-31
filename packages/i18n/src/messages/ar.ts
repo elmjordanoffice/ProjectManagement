@@ -28,6 +28,7 @@ import { scopePageAr } from './scopePageAr';
 import { stagesViewAr } from './stagesViewAr';
 import { closureAr } from './closureAr';
 import { dayAr } from './dayAr';
+import { handAr } from './handAr';
 import { allDayAr } from './allDayAr';
 import { callDayAr } from './callDayAr';
 import { mineDayAr } from './mineDayAr';
@@ -69,8 +70,9 @@ export const ar: Messages = {
     documents: 'المستندات',
     plans: 'الميثاق والخطط',
     commitments: 'الالتزامات',
-    team: 'الفريق والأدوار',
+    team: 'الأشخاص',
     stages: 'المراحل',
+    known: { team: 'الفريق والأدوار', risks: 'المخاطر والمشكلات', decisions: 'القرارات والدروس', rehearsal: 'كيف قد يتعثّر المشروع؟', sponsorView: 'عرضه كما يراه الراعي' },
     spaces: {
       today: 'اليوم',
       plan: 'الخطة',
@@ -306,12 +308,7 @@ export const ar: Messages = {
     outOfDate: 'تقدير قديم',
     expected: 'متوقع في {date}',
     youSaid: 'ما قلته في {date}: {level}',
-    whenLand: 'متى يُتوقع إنجازه؟',
-    whenLandFor: 'متى يُتوقع إنجازه بحسب {name}؟',
-    whenLandHelp: 'كان مستحقًا في {date}. اختر اليوم المتوقع لإنجازه الآن، وأضف ملاحظة إن كانت تفيد.',
-    expectedDate: 'التاريخ المتوقع',
     expectedNote: 'ملاحظة (اختيارية)',
-    saveExpected: 'حفظ التاريخ',
     expectedSaved: 'حُفظ: متوقع في {date}. سيظهر هذا عند {name}.',
     expectedSavedManager: 'حُفظ: متوقع في {date}.',
     expectedPast: 'اختر اليوم أو يومًا بعده.',
@@ -451,7 +448,7 @@ export const ar: Messages = {
     notNow: 'ليس الآن',
   },
   team: {
-    title: 'الفريق والأدوار',
+    title: 'الأشخاص',
     intro: 'كل المشاركين في المشروع، حسب الطرف.',
     add: 'إضافة شخص',
     invite: 'دعوة شخص',
@@ -1474,12 +1471,11 @@ export const ar: Messages = {
     loadFailed: 'تعذّر تحميل السجل.',
   },
   registerPages: {
-    pages: { scope: 'النطاق والجودة', risks: 'المخاطر والمشكلات', stakeholders: 'أصحاب المصلحة', decisions: 'القرارات والدروس' },
+    pages: { scope: 'النطاق والجودة', risks: 'المخاطر', stakeholders: 'أصحاب المصلحة' },
     pageLines: {
       scope: 'مسار كل مُخرَج نحو القبول، والمنافع التي يحققها.',
       risks: 'المخاطر والافتراضات والمشكلات والاعتماديات، وما يحتاج إلى انتباه أولًا.',
       stakeholders: 'مَن لهم مصلحة في المشروع، وكيف يصل إليهم التواصل.',
-      decisions: 'ما تعلّمه المشروع، مدوَّنًا ما دام حاضرًا في الذهن.',
     },
     views: {
       deliverables: 'المُخرَجات',
@@ -2509,6 +2505,7 @@ export const ar: Messages = {
   benefits: benefitsAr,
   closure: closureAr,
   day: dayAr,
+  hand: handAr,
   allDay: allDayAr,
   callDay: callDayAr,
   mineDay: mineDayAr,

@@ -8,6 +8,7 @@
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createPool, DEMO } from '@almodeer/db';
+import { twoListsOf } from '@almodeer/domain';
 import { readXlsx } from '@almodeer/documents';
 import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
 import { roleUrl } from '../../../packages/db/scripts/env';
@@ -18,7 +19,7 @@ import { baseEnv, client as clientFor, code, signIn } from './helpers';
 
 const TODAY = '2027-03-10';
 const P = DEMO.project;
-const WHO = ['layla', 'salma', 'rami', 'faris'] as const;
+const WHO = ['layla', 'salma', 'rami', 'faris', 'omar', 'yousef'] as const;
 type Who = (typeof WHO)[number];
 let pools: { app: pg.Pool; auth: pg.Pool };
 let built: ReturnType<typeof createApp>;
@@ -100,6 +101,13 @@ function saysLate(value: unknown, ours: ReadonlySet<string>, at = ''): string[] 
   return [...(it && late ? [`${at}: ${JSON.stringify(o).slice(0, 160)}`] : []), ...Object.entries(o).flatMap(([k, v]) => saysLate(v, ours, `${at}.${k}`))];
 }
 
+/** The counts in a value of what waits for, or stands before, a piece of work: how many, whichever they are. */
+function countsOfWork(value: unknown, at = ''): string[] {
+  if (Array.isArray(value)) return value.flatMap((v, i) => countsOfWork(v, `${at}[${i}]`));
+  if (value === null || typeof value !== 'object') return [];
+  return Object.entries(value).flatMap(([k, v]) => [...(['needs', 'downstream', 'holds', 'more', 'behind'].includes(k) && typeof v === 'number' && v > 0 ? [`${at}.${k}`] : []), ...countsOfWork(v, `${at}.${k}`)]);
+}
+
 async function spreadsheet(who: Who): Promise<string[][]> {
   const { url } = await api(who).transfer.commitmentsExportLink.mutate({ projectId: P, language: 'en' });
   const res = await built.app.fetch(new Request(new URL(url, baseEnv.APP_ORIGIN), { headers: { cookie: cookies[who] } }));
@@ -131,6 +139,24 @@ describe('a client and a vendor', () => {
     const sheet = await spreadsheet(who);
     expect(namesIn(sheet)).toEqual([]);
     for (const row of sheet.filter((r) => ours.some((p) => r[0] === JSON.stringify(p.name)))) expect(row).not.toContain('"Late"');
+  });
+
+  it.each(['salma', 'rami'] as const)('%s is sent neither the id nor any count of a task but those they owe or are owed', async (who) => {
+    const { commitments, links } = await api(who).commitments.party.query({ projectId: P });
+    const theirs = new Set(commitments.map((c) => c.taskId));
+    const tasks = (await owner.query<{ id: string; name: string }>('select id, name from plan_task where project_id = $1', [P])).rows;
+    const rest = tasks.filter((t) => !theirs.has(t.id));
+    expect(rest.length).toBeGreaterThan(20);
+    const told = await everythingFor(who);
+    expect([...told].flatMap(([route, answer]) => rest.filter((t) => JSON.stringify(answer).includes(t.id)).map((t) => `${route}: ${t.name}`))).toEqual([]);
+    // One count of our work is theirs to know: how many pieces of it come before theirs (docs/ui/pages/roles.md section 3). How many wait behind anything isn't.
+    expect([...told].flatMap(([route, answer]) => countsOfWork(answer, route)).filter((at) => !/^commitments\.(party\.commitments|between\.youOwe)\[\d+\]\.needs$/.test(at))).toEqual([]);
+    // How many documents and people the project has is said of those they can open.
+    const [{ documentCount, peopleCount }, documents, people] = (['projects.get', 'projects.documents', 'projects.people'] as const).map((route) => told.get(route)) as [{ documentCount: number; peopleCount: number }, unknown[], { parties: { people: unknown[] }[] }];
+    expect({ documentCount, peopleCount }).toEqual({ documentCount: documents.length, peopleCount: people.parties.flatMap((p) => p.people).length });
+    // What holds a piece up, and what stands before and after it, is in the same answer.
+    for (const c of commitments) if (c.relation === 'owes') expect(c.heldUpBy.filter((h) => !theirs.has(h.taskId))).toEqual([]);
+    expect(links.filter((l) => !theirs.has(l.predecessorId) || !theirs.has(l.successorId))).toEqual([]);
   });
 
   it('are told what they wait for, how much of it is ours and the contract’s date', async () => {
@@ -169,6 +195,34 @@ describe('a client and a vendor', () => {
     }
     const { lines } = await api('salma').since.list.query({ projectId: P, space: 'today' });
     expect(lines.filter((l) => l.kind === 'task_changed').map((l) => l.task)).toEqual(['Anonymised test data from the client']);
+  });
+});
+
+describe('whoever reads the plan', () => {
+  it.each(['omar', 'yousef'] as const)('%s finds every piece that the list of commitments names, in the list or, where nobody has it, in the plan', async (who) => {
+    const dana = (await owner.query<{ id: string; person_id: string; org_id: string }>("select a.* from task_assignment a join plan_task t on t.id = a.task_id where t.project_id = $1 and t.name = 'UX design and clickable prototype'", [P])).rows;
+    const cols = Object.keys(dana[0]!);
+    try {
+      // Late work that nobody has any more holds the client's review up all the same, and is no commitment.
+      await owner.query('delete from task_assignment where id = any($1)', [dana.map((a) => a.id)]);
+      const list = await api(who).commitments.list.query({ projectId: P });
+      const plan = await api(who).plan.get.query({ projectId: P });
+      const inPlan = new Set(plan.tasks.map((t) => t.id));
+      const inList = new Set(list.commitments.map((c) => c.taskId));
+      const review = list.commitments.find((c) => c.name === 'Client review of the design')!;
+      expect(review.heldUpBy.map((h) => [h.name, inList.has(h.taskId)]).sort()).toEqual([['UX design and clickable prototype', false], ['Write the solution design document', true]]);
+      for (const c of list.commitments) {
+        expect([...c.waitsOn, ...c.waitedOnBy, ...(c.blockedBy ? [c.blockedBy] : [])].filter((id) => !inList.has(id))).toEqual([]);
+        expect([...c.heldUpBy, ...c.waitsFor, ...c.nextSteps].filter((x) => !inPlan.has(x.taskId))).toEqual([]);
+      }
+      expect([...list.chains.flatMap((c) => c.steps), ...(list.mine ? [...list.mine.mine, ...list.mine.iWaitOn] : [])].filter((id) => !inList.has(id))).toEqual([]);
+      // Both lists are read from it, and what nobody has is in neither.
+      const { waitsFor, waitedOn } = twoListsOf(list.commitments, plan.links, new Map(), DEMO.people.salma, TODAY);
+      expect([...waitsFor, ...waitedOn].map((r) => r.taskId)).toEqual(expect.arrayContaining([review.heldUpBy.find((h) => inList.has(h.taskId))!.taskId]));
+      expect([...waitsFor, ...waitedOn].flatMap((r) => [r.taskId, ...r.told, ...r.behind]).filter((id) => !inList.has(id))).toEqual([]);
+    } finally {
+      for (const a of dana) await owner.query(`insert into task_assignment (${cols.join(', ')}) values (${cols.map((_, i) => `$${i + 1}`).join(', ')})`, Object.values(a));
+    }
   });
 });
 

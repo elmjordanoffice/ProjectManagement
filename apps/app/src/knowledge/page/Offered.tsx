@@ -1,7 +1,7 @@
 /** One lesson from another project that fits this one: what it cost or saved last time, what to do this time, why it fits, and what a manager makes of it. */
 import { View } from 'react-native';
 import type { CostOrSaving } from '@almodeer/domain';
-import { fitsLine, knowledgePageWords, slipSum, textDirection } from '@almodeer/i18n';
+import { fitsLine, isolateName, knowledgePageWords, slipSum, textDirection } from '@almodeer/i18n';
 import { marks } from '@almodeer/tokens';
 import { Act, Acts, Col, Cols, Done, Go, NotSaved, Target, useLanding, useLook, usePage, Words, type Press } from '../../kit';
 import { useStacked } from '../../kit/parts/Rows';
@@ -87,6 +87,8 @@ export const answeredPlace = (lessonId: string) => `answered:${lessonId}`;
 
 export interface AnswersOf {
   offer: Pick<Offer, 'lessonId' | 'answer' | 'riskId' | 'touches'>;
+  /** Its title where it is one of several: whoever hears the page is told which of them a press is for. */
+  among?: string;
   cost: CostOrSaving | null;
   /** It holds the page's one orange action. */
   leads: boolean;
@@ -98,12 +100,13 @@ export interface AnswersOf {
 }
 
 /** What a manager makes of it: the one thing it asks for here, and whether it is useful. An answer that was given is said in their place. */
-export function Answers({ offer, cost, leads, onOwner, onRisk, onAnswered }: AnswersOf) {
+export function Answers({ offer, among, cost, leads, onOwner, onRisk, onAnswered }: AnswersOf) {
   const { layout, locale } = useLook();
   const w = knowledgePageWords(locale);
   const phone = layout === 'phone';
   const land = useLanding();
   const place = answeredPlace(offer.lessonId);
+  const called = (words: string) => (among ? `${words}: ${isolateName(locale, among)}` : undefined);
   const give = useAnswer(offer.lessonId, () => {
     onAnswered?.();
     land(place);
@@ -113,7 +116,7 @@ export function Answers({ offer, cost, leads, onOwner, onRisk, onAnswered }: Ans
       <Acts>
         <Done words={{ useful: w.did.useful, not_relevant: w.did.notHere, made_risk: w.did.made }[offer.answer]} landing={place} />
         {offer.riskId ? (
-          <Act small href={`/plan/risks?entry=${offer.riskId}`}>
+          <Act small href={`/plan/risks?entry=${offer.riskId}`} said={called(w.openRisk)}>
             {w.openRisk}
           </Act>
         ) : null}
@@ -124,12 +127,12 @@ export function Answers({ offer, cost, leads, onOwner, onRisk, onAnswered }: Ans
   const press = (answer: 'useful' | 'not_relevant') => () => !give.isPending && give.mutate(answer);
   const first = step.is === 'owner' ? { words: w.give[step.of.kind], onPress: () => onOwner(step.of), waiting: false } : step.is === 'risk' ? { words: w.makeRisk, onPress: onRisk, waiting: false } : { words: w.useful, onPress: press('useful'), waiting: busy('useful') };
   const useful = (
-    <Act key="useful" small waiting={busy('useful')} onPress={press('useful')}>
+    <Act key="useful" small waiting={busy('useful')} onPress={press('useful')} said={called(w.useful)}>
       {w.useful}
     </Act>
   );
   const lead = leads ? (
-    <Go wide={phone} waiting={first.waiting} onPress={first.onPress}>
+    <Go wide={phone} waiting={first.waiting} onPress={first.onPress} said={called(first.words)}>
       {first.words}
     </Go>
   ) : null;
@@ -142,7 +145,7 @@ export function Answers({ offer, cost, leads, onOwner, onRisk, onAnswered }: Ans
             lead
           )
         ) : step.is === 'owner' ? (
-          <Act small onPress={first.onPress}>
+          <Act small onPress={first.onPress} said={called(first.words)}>
             {first.words}
           </Act>
         ) : (
@@ -150,11 +153,11 @@ export function Answers({ offer, cost, leads, onOwner, onRisk, onAnswered }: Ans
         )}
         {(leads && step.is !== 'useful') || (!leads && step.is === 'owner') ? useful : null}
         {!leads && step.is === 'risk' ? (
-          <Act small onPress={first.onPress}>
+          <Act small onPress={first.onPress} said={called(first.words)}>
             {first.words}
           </Act>
         ) : null}
-        <Act small waiting={busy('not_relevant')} onPress={press('not_relevant')}>
+        <Act small waiting={busy('not_relevant')} onPress={press('not_relevant')} said={called(w.notHere)}>
           {w.notHere}
         </Act>
       </Acts>
@@ -170,7 +173,7 @@ export function whyFits(at: { locale: 'en' | 'ar'; today: string }, offer: Pick<
   return why ? whyLines(at.locale, [why])[0]! : null;
 }
 
-export function OfferRow({ offer, lesson, all, today, first, ...of }: Omit<AnswersOf, 'cost' | 'offer'> & { offer: Offer; lesson: OrgLesson | null; all: readonly (CostOrSaving | null)[]; today: string; first: boolean }) {
+export function OfferRow({ offer, lesson, all, today, first, ...of }: Omit<AnswersOf, 'cost' | 'offer' | 'among'> & { offer: Offer; lesson: OrgLesson | null; all: readonly (CostOrSaving | null)[]; today: string; first: boolean }) {
   const { c, layout, locale } = useLook();
   const cost = lesson?.costOrSaving ?? null;
   const why = whyFits({ locale, today }, offer);
@@ -195,7 +198,7 @@ export function OfferRow({ offer, lesson, all, today, first, ...of }: Omit<Answe
   const next = offer.nextTime ? <ThisTime>{offer.nextTime}</ThisTime> : null;
   const answers = (
     <View style={{ marginTop: phone ? 8 : 4 }}>
-      <Answers offer={offer} cost={cost} {...of} />
+      <Answers offer={offer} among={offer.title} cost={cost} {...of} />
     </View>
   );
   return (

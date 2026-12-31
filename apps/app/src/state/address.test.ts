@@ -22,7 +22,7 @@ describe('a link to something in a project', () => {
     expect(recordIn('/plan/schedule', { task: RECORD, filter: 'late' })).toBe(RECORD);
     expect(recordIn('/run/conversation', { message: RECORD })).toBe(RECORD);
     expect(recordIn('/plan/backlog', { item: RECORD })).toBe(RECORD);
-    expect(recordIn(`/plan/decisions/${RECORD}`, { id: RECORD })).toBe(RECORD);
+    expect(recordIn(`/run/decisions/${RECORD}`, { id: RECORD })).toBe(RECORD);
     // An address from before the pages moved holds it as well.
     expect(recordIn(`/documents/${RECORD}`, { documentId: RECORD })).toBe(RECORD);
     // The page itself comes before the task that is open over it.

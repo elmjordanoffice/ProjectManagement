@@ -10,13 +10,13 @@ export const moneyEn = {
   nav: {
     scope: 'Scope and quality',
     budget: 'Budget',
-    decisionLog: 'Decisions and lessons',
     decisions: 'Decisions',
+    lessons: 'Lessons',
     lines: {
       scope: 'What was asked for, what became of it, and what is delivered.',
       budget: 'What each line may spend, has spent, and what the work done is worth.',
-      decisionLog: 'Every decision with its options and reason, and how it turned out.',
-      decisions: 'What is yours to decide, and what to look back on.',
+      decisions: 'Every decision with its options and reason, and how it turned out.',
+      lessons: 'What the project learned, written down while it is fresh.',
     },
   },
   /** The three options of a client request and the three of a slip, worded by code (docs/living-plans.md sections 8.2 and 10.2). */

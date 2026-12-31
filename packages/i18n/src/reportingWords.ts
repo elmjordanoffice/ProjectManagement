@@ -36,6 +36,13 @@ export function noBreak(text: string): string {
   return text.replace(/ /g, '\u00a0');
 }
 
+/** What people wrote, with each day and its month kept on one line: the 7 of "7 March" never ends one and the month starts the next. */
+export function datesWhole(locale: Locale, text: string): string {
+  const name = new Intl.DateTimeFormat(intlTag(locale), { month: 'long', timeZone: 'UTC' });
+  const months = Array.from({ length: 12 }, (_, m) => name.format(Date.UTC(2027, m, 1)));
+  return text.replace(new RegExp(`(\\d) (?=(?:${months.join('|')})(?![\\p{L}\\p{M}]))`, 'gu'), '$1\u00a0');
+}
+
 /** "Monday 15 March 2027", «الاثنين 15 مارس 2027»: the day the warning names. */
 export function weekdayDate(locale: Locale, date: string): string {
   const weekday = new Intl.DateTimeFormat(intlTag(locale), { weekday: 'long', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`));
@@ -219,10 +226,10 @@ export function zoneName(locale: Locale, timeZone: string): string {
  * Schedule has one; `rule` is the rule's version and the day it came into use (packages/domain
  * `STATUS_RULE`).
  */
-export function ruleWording(locale: Locale, input: { key: { name: string; due: string; source: string | null } | null; timeZone: string; rule: { version: number; since: string } }): RuleWording {
+export function ruleWording(locale: Locale, input: { /** Untold for whoever isn't given it: that no milestone carries the date would be false there. */ key: { name: string; due: string; source: string | null } | null | 'untold'; timeZone: string; rule: { version: number; since: string } }): RuleWording {
   const w = words(locale);
   const r = w.rule;
-  const keyLine = input.key
+  const keyLine = input.key === 'untold' ? r.offTrack.untold : input.key
     ? interpolate(r.offTrack.keyDate, { key: own(locale, input.key.name), due: dueText(locale, input.key.due, input.key.source, 'comma') })
     : r.offTrack.noKeyDate;
   return {

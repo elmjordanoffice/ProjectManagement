@@ -47,6 +47,8 @@ export type OutgoingRow = {
   deemed_fact_key: string | null;
   deemed_fact_hash: string | null;
   deemed_fact_label: string | null;
+  /** What the plan calls the milestone it is for now; null where it is for none. */
+  milestone_now: string | null;
 };
 
 export async function readOutgoing(tx: Tx, id: string): Promise<OutgoingRow | undefined> {
@@ -60,11 +62,12 @@ export async function readOutgoing(tx: Tx, id: string): Promise<OutgoingRow | un
                  o.sent_on::text, o.invoice_received_on::text,
                  o.due_on::text, o.outcome, o.outcome_on::text, o.version,
                  (select ap.content_hash from outgoing_approval ap where ap.outgoing_id = o.id order by ap.approved_at desc, ap.id desc limit 1) as approved_hash,
-                 a.deemed_fact_id, a.deemed_fact_key, a.deemed_fact_hash, a.deemed_fact_label
+                 a.deemed_fact_id, a.deemed_fact_key, a.deemed_fact_hash, a.deemed_fact_label, t.name as milestone_now
           from outgoing o join party pa on pa.id = o.to_party_id
           join project pr on pr.id = o.project_id
           left join app_user u on u.id = o.approved_by
           left join acceptance a on a.id = o.acceptance_id
+          left join plan_task t on t.id = a.task_id
           where o.id = ${id} and o.kind = 'payment_request'`,
     )
   ).rows[0];

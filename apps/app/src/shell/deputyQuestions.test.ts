@@ -9,7 +9,7 @@ describe('the questions Deputy offers', () => {
   it('fit the page that is open, and what is open inside it', () => {
     expect(questionsFor(words, 'risks', reads)).toEqual({ about: 'page', ask: words.risks });
     expect(questionsFor(words, 'documents', reads)).toEqual({ about: 'page', ask: words.contract });
-    expect(questionsFor(words, 'runDecisions', reads)).toEqual({ about: 'page', ask: words.decisions });
+    expect(questionsFor(words, 'decisions', reads)).toEqual({ about: 'page', ask: words.decisions });
   });
 
   it('are about the project where the page holds nothing Deputy answers from', () => {

@@ -1,7 +1,7 @@
 /**
  * The decision log (docs/living-plans.md section 10; docs/spaces-and-registers.md sections 6.6 and
- * 10): Plan → Decisions and lessons holds every decision the reader may read, Run → Decisions those
- * open and those to look back on, and Today counts both. The managers record decisions, prepare
+ * 10): Run → Decisions holds every decision the reader may read, and Today counts those open and those
+ * to look back on. The managers record decisions, prepare
  * options (their own, and Deputy's on request) and record how a decision turned out; only the project
  * manager decides, through app.decide_decision, with a reason, and the evidence as it stands is kept.
  * A team member or the sponsor reads the decisions that involve them, never one on a client request.
@@ -32,7 +32,7 @@ import { peopleOf, personRef, registerRole } from '../registers/load';
 import { liveDocument, mustReadChange, readChangeDocs } from '../decisions/changes';
 import { queueDecisionJob } from '../decisions/jobs';
 import { createDecision, decide } from '../decisions/record';
-import { changedSince, listItem, mustReadDecision, optionsOf, optionView, planNow, readDecisions, readingOf, restsOn, tasksOf, withReadableCites, type DecisionRow } from '../decisions/load';
+import { changedSince, listItem, mustReadDecision, optionsOf, optionView, otherReaders, planNow, readDecisions, readingOf, restsOn, tasksOf, withReadableCites, type DecisionRow } from '../decisions/load';
 import { REGISTER_FORMATS, signRegisterLink } from '../money/links';
 import { slipFacts } from '../decisions/slips';
 import { citationsFor } from '../reading/shared';
@@ -199,6 +199,8 @@ export const decisionsRouter = router({
         canManage: managing,
         // A question asked of the sponsor is theirs to answer, on their home.
         canDecide: pm && row.status === 'open' && !row.asked_at,
+        // Who else reads what is decided and why, for the managers, who are told before it is.
+        readers: managing ? await otherReaders(tx, row) : [],
         task: task && row.task_id ? { id: row.task_id, name: task.name, percent: task.percent, status: task.status, start: task.start, finish: task.finish, deadline: task.deadline, doneOn: task.doneOn } : null,
         rests: snapshot && row.task_id ? restsOn(snapshot, row.task_id) : null,
         change: change ? { id: change.id, number: change.number, document: doc ? { id: doc.id, status: doc.status, sentOn: doc.sent_on, outcome: doc.outcome, outcomeOn: doc.outcome_on } : null } : null,

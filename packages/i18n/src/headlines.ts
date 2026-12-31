@@ -344,7 +344,7 @@ export const headlines = {
     /** There is no contract and no Schedule to rehearse. */
     plan: fixed(['A rehearsal needs', 'a plan first'], ['التمرين يحتاج', 'إلى خطة أولًا']),
   },
-  /** Risks and issues, and one entry of them. */
+  /** Risks, and one entry of them. */
   risks: {
     /** The nearest date to act has passed. */
     over: form<{ n: number }>(
@@ -567,7 +567,7 @@ export const headlines = {
     /** No budget. */
     none: fixed(['No budget yet'], ['لا ميزانية بعد']),
   },
-  /** Decisions and lessons. */
+  /** Decisions. */
   decisions: {
     /** A decision is past its date. */
     past: form<{ n: number }>(
@@ -675,7 +675,7 @@ export const headlines = {
     /** The contract is still being checked. */
     wait: fixed(['The plans wait', 'for the contract'], ['تنتظر الخطط', 'قراءة العقد']),
   },
-  /** Team and roles: the people, and the roles. */
+  /** People: the team, and the roles. */
   team: {
     /** Roles the plans need and nobody holds. */
     empty: form<{ n: number }>(
@@ -702,7 +702,7 @@ export const headlines = {
     /** Nobody else is on the project. */
     alone: fixed(['Only you so far'], ['لا أحد غيرك بعد']),
   },
-  /** Team and roles: who answers for what. */
+  /** People: who answers for what. */
   duties: {
     /** A deliverable has nobody to answer for it. */
     lack: form<{ n: number }>(
@@ -842,11 +842,13 @@ export const headlines = {
     ),
     /** Every area is On track. */
     all: fixed(['Every area', 'is on track'], ['المجالات كلها', 'في المسار الصحيح']),
-    /** Nothing needs attention where there is something to judge by, and some areas have too little recorded. */
+    /** Nothing needs attention, and most areas have something recorded for every measure. */
     most: form<{ n: number; of: number }>(
       ({ n, of }) => [`${n === 1 ? 'One' : n}${NB}of${NB}${of} areas`, n === 1 ? 'is on track' : 'are on track'],
       ({ n, of }) => [areasOf(n, of), 'في المسار الصحيح'],
     ),
+    /** Nothing that is recorded needs attention, and most areas have measures with nothing recorded. */
+    soFar: fixed(['What is recorded', 'is on track'], ['المسجّل حتى الآن', 'في المسار الصحيح']),
     /** Most areas have too little recorded. */
     early: fixed(['Too little recorded', 'to judge yet'], ['المسجّل حتى الآن', 'لا يكفي للحكم']),
   },
@@ -943,7 +945,7 @@ export const headlines = {
   unheard: {
     /** All of it is due from the client's side, and nothing is recorded from it for that many days. */
     silent: form<{ days: number }>(
-      ({ days }) => [days === 1 ? 'No word for a day' : `No word for ${inLine(days, 'day', 'days')}`, 'from the client'],
+      ({ days }) => ['Client silent', days === 1 ? 'for a day' : `for ${inLine(days, 'day', 'days')}`],
       ({ days }) => ['لا خبر من العميل', `منذ ${counted(days, DAY_OF)}`],
     ),
     /** Word was expected by now and none is recorded. */
@@ -1082,6 +1084,11 @@ export const headlines = {
     fit: form<{ n: number }>(
       ({ n }) => [atStart(n, 'lesson fits', 'lessons fit'), 'this project'],
       ({ n }) => [`${counted(n, ['درس', 'درسان', 'دروس', 'درسًا', 'درس'])} ${pick(n, ['يناسب', 'يناسبان', 'تناسب', 'تناسب'])}`, 'هذا المشروع'],
+    ),
+    /** Lessons of other projects that no manager has answered yet. */
+    toAnswer: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'lesson waits', 'lessons wait'), 'for an answer'],
+      ({ n }) => [counted(n, LESSON), 'بانتظار الرد'],
     ),
     /** Every lesson that fits has been used or answered. */
     used: form<{ n: number }>(

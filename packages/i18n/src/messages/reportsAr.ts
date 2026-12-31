@@ -135,7 +135,7 @@ export const reportsAr: typeof reportsEn = {
     paymentDraft: 'لم يُرسَل بعد.',
     comingUp: '{name}: {on}.',
     nextReport: 'تقرير التقدّم التالي',
-    asks: { decide: 'قرار', approve: 'موافقة', escalate: 'مُصعَّد إليك' },
+    asks: { decide: 'قرار', approve: 'موافقة', escalate: 'تولّي الأمر' },
     need: '{asks}: {name} مطلوب بحلول {date}.',
     needWas: '{asks}: {name} كان مطلوبًا بحلول {date}.',
     needPlain: '{asks}: {name}',

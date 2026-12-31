@@ -45,6 +45,8 @@ export interface SurfaceProps {
   place: { current: Place | null };
   /** The row that is written in: it stays in sight wherever the surface opens, and as rows come before it. */
   inSight?: string | null;
+  /** The least that stays empty under the last row, for a bar that may come over the foot. */
+  least?: number;
   /** There is more of it past the window's edge, towards which its rows fade. */
   more?: boolean;
   ref?: Ref<SurfaceHandle>;
@@ -55,9 +57,9 @@ export interface SurfaceProps {
  * ways, so a wheel, a drag and a finger do what they do on any page. In a browser every row stands in the page, where a
  * search finds it, and the browser draws the ones in sight; the apps draw them as they come.
  */
-export function Surface({ label, role = 'list', width, pane, head, ids, line, before, under, after, area, opensAt, placeKey, place, inSight = null, more = false, ref }: SurfaceProps) {
+export function Surface({ label, role = 'list', width, pane, head, ids, line, before, under, after, area, opensAt, placeKey, place, inSight = null, least = 0, more = false, ref }: SurfaceProps) {
   const { c, dir, rtl, still } = useLook();
-  const foot = useFootRoom();
+  const foot = Math.max(useFootRoom(), least);
   const box = useRef<ComponentRef<typeof View>>(null);
   const list = useRef<FlatList<string>>(null);
   const across = useRef<Animated.ScrollView>(null);

@@ -18,6 +18,7 @@ import { EntryPanel, type EntryAsked } from './EntryPanel';
 import { FirstDay } from './FirstDay';
 import { OpenEntry, type Beside } from './OpenEntry';
 import { AsidePanel, CommentsPanel, GapsPanel, GivePanel, gapsIn } from './SmallPanels';
+import { ToRehearsal } from './ToRehearsal';
 import { useEntryChanges, useLog, type LogPage } from './useLog';
 import { groupsOf, isOf, lacksWho, openCounts, openFirst, SHOWS, showFrom, stoneOf, type Dated, type Show } from './view';
 
@@ -27,7 +28,7 @@ const PLAN = '/plan';
 /** What a view adds when nobody says otherwise. */
 const ADDS: Record<Show, RaidKind> = { all: 'risk', risks: 'risk', issues: 'issue', relied: 'assumption' };
 
-/** Risks and issues: the log as a list, and the entry that bites first open beside it. */
+/** Risks: the log as a list, and the entry that bites first open beside it. */
 export function RisksPage() {
   const { locale, m } = useLook();
   const views = usePageViews('risks');
@@ -215,6 +216,7 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
             <Words tone="mute" style={{ marginTop: 2 }}>
               {[w.inHand(counts.all, counts.attention), ...(counts.drafts ? [w.confirmOf(counts.drafts)] : [])].join(' · ')}
             </Words>
+            {page.manages ? <ToRehearsal today={page.log.today} /> : null}
           </>
         }
         above={

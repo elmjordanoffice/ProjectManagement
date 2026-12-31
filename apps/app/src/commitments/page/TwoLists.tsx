@@ -1,8 +1,9 @@
 import { useId, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import type { WaitWords } from '@almodeer/i18n';
-import { Done, Drop, FootLinks, Go, Loading, Menu, NotLoaded, NotSaved, PageHead, Second, Target, Tile, TilePage, TileStack, Unfolds, useLook, Words, type Did, type Press } from '../../kit';
+import { Done, Drop, FootLinks, Go, Loading, Menu, NotLoaded, NotSaved, Second, Target, Tile, TilePage, TileStack, Unfolds, useLook, Words, type Did, type Press } from '../../kit';
 import { LEVEL } from '../../kit/parts/Buttons';
+import { WaitsHead } from './CommitmentsViews';
 import { Say } from './Say';
 import type { PagePerson } from './view';
 import { dayOf, foldOf, leadOf, type ListName, type Wait, type Waits } from './lists';
@@ -48,7 +49,7 @@ const isNeeded = (move: Move | null) => !!move && 'words' in move && !move.settl
 export function TwoLists({ w, waits, reads, whose, cast, me, onWhose, move, onOpen, onAbout, all, children }: TwoListsProps) {
   return (
     <>
-      <TilePage head={<PageHead title={w.title} end={cast.length > 1 ? <Whose w={w} whose={whose} cast={cast} me={me} onWhose={onWhose} /> : undefined} />}>
+      <TilePage head={<WaitsHead end={cast.length > 1 ? <Whose w={w} whose={whose} cast={cast} me={me} onWhose={onWhose} /> : undefined} />}>
         <Both key={whose?.id ?? 'me'} w={w} waits={waits} reads={reads} name={whose?.name ?? null} move={move} onOpen={onOpen} />
         <FootLinks ways={[{ words: w.all, ...all }, ...(whose ? [{ words: w.about(whose.name), onPress: () => onAbout(whose.id) }] : [])]} />
       </TilePage>
@@ -76,7 +77,7 @@ function Both({ w, waits, reads, name, move, onOpen }: OfRows & { waits: Waits; 
 export function TwoListsComing({ w, reads, failed, onRetry }: { w: WaitWords; reads: Reads; failed: unknown; onRetry: () => void }) {
   const heads = w.heads(null);
   return (
-    <TilePage head={<PageHead title={w.title} />}>
+    <TilePage head={<WaitsHead />}>
       {failed ? (
         <Tile size="full">
           <NotLoaded error={failed} onRetry={onRetry} />

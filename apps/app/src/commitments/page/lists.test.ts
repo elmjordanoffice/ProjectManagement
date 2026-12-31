@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildCommitments, managerMatters, waitingOnOf, type CommitmentTaskInput } from '@almodeer/domain';
-import { waitWords } from '@almodeer/i18n';
+import { commitmentPageWords, partyPageWords, waitWords } from '@almodeer/i18n';
+import { partyHeadline, sidesOf } from '../../people/partyView';
 import type { PlanTask } from '../../plan/data';
 import { pastTheirDates } from '../../run/view';
 import type { CommitmentsData } from '../data';
@@ -67,6 +68,42 @@ describe('the two lists', () => {
   it('wait for the party a milestone was delivered to, and not for whoever delivered it', () => {
     const tasks = PLAN.map((t) => (t.id === 'd' ? { ...t, deadline: '2027-03-07', deliveredOn: '2027-03-09', deliveredTo: 'client' as const } : 'abc'.includes(t.id) ? { ...t, status: 'done' as const, progress: 'done' as const, percentComplete: 100 } : t));
     expect(names(waits('tariq', tasks).waitsFor[0]!)).toEqual(['Qamar Health Cluster']);
+  });
+});
+
+describe('a list that names pieces it doesn’t hold', () => {
+  const whole = dataOf(PLAN, LINKS);
+  /** Every way to leave some of the plan out of the list, while the rest still names them. */
+  const partial = Array.from({ length: 2 ** PLAN.length }, (_, left) => {
+    const withheld = PLAN.filter((_task, i) => left & (1 << i)).map((t) => t.id);
+    return { withheld, data: { ...whole, commitments: whole.commitments.filter((c) => !withheld.includes(c.taskId)) } };
+  });
+
+  it('gives everybody their two lists of what it holds, and Run the late work in it', () => {
+    for (const { withheld, data } of partial) {
+      const all = pieces(data, PLAN);
+      const lists = PEOPLE.map(([who]) => waitsOf(data, all, LINKS, who));
+      const named = [...lists.flatMap((l) => [...l.waitsFor, ...l.waitedOn]).flatMap((r) => [r.piece, ...r.behind]), ...Object.values(all.holding).flat(), ...pastTheirDates(all).first];
+      expect([withheld, named.filter((p) => !p || withheld.includes(p.id))]).toEqual([withheld, []]);
+      // How many wait for a piece is how many of them the list can name.
+      for (const { piece, behind } of lists.flatMap((l) => l.waitsFor)) expect(piece.downstream).toBe(behind.length);
+    }
+  });
+
+  it('gives a party’s page both sides of what it holds, and says of none of it that something is left out', () => {
+    const [w, cw] = [partyPageWords('en', TODAY), commitmentPageWords('en', TODAY)];
+    const page = (data: CommitmentsData, tasks = PLAN) => {
+      const all = pieces(data, tasks);
+      const between = all.parties.find((p) => p.id === 'qamar') ?? null;
+      return { says: partyHeadline({ locale: 'en', today: TODAY }, between).lines.join(' '), sides: between ? sidesOf(between, all.byId, w, cw) : [] };
+    };
+    for (const { withheld, data } of partial) expect([withheld, page(data).sides.map((s) => s.id).filter((id) => !'cd'.includes(id))]).toEqual([withheld, []]);
+    const without = (...ids: string[]) => page({ ...whole, commitments: whole.commitments.filter((c) => !ids.includes(c.taskId)) }, PLAN.filter((t) => !ids.includes(t.id)));
+    const review = (of: ReturnType<typeof page>) => of.sides.find((s) => s.id === 'c')?.stands;
+    expect(review(page(whole))).toEqual({ words: w.waitsOf(2), tone: 'risk' });
+    expect(review(without('a'))).toEqual({ words: w.waitsOf(1), tone: 'risk' });
+    expect(review(without('a', 'b'))).toBeNull();
+    expect(without('c', 'd')).toEqual({ says: partyHeadline({ locale: 'en', today: TODAY }, null).lines.join(' '), sides: [] });
   });
 });
 

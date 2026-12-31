@@ -11,13 +11,13 @@ export const moneyAr: typeof moneyEn = {
   nav: {
     scope: 'النطاق والجودة',
     budget: 'الميزانية',
-    decisionLog: 'القرارات والدروس',
     decisions: 'القرارات',
+    lessons: 'الدروس',
     lines: {
       scope: 'ما طُلب، وما آل إليه، وما سُلّم.',
       budget: 'ما يحق لكل بند إنفاقه، وما أنفقه، وقيمة العمل المنجز.',
-      decisionLog: 'كل قرار بخياراته وسببه، وما آل إليه.',
-      decisions: 'ما ينتظر قرارك، وما حان وقت مراجعته.',
+      decisions: 'كل قرار بخياراته وسببه، وما آل إليه.',
+      lessons: 'ما تعلّمه المشروع، مدوَّنًا ما دام حاضرًا في الذهن.',
     },
   },
   options: {
@@ -90,7 +90,7 @@ export const moneyAr: typeof moneyEn = {
     removeLine: 'حذف البند',
     lineName: 'البند',
     lineNameHelp: 'مرحلة أو دور أو مورّد خدمة، لا شخص بعينه.',
-    category: 'الفئة (اختياري)',
+    category: 'الفئة (اختيارية)',
     role: 'الدور (اختياري)',
     roleHelp: 'مسمّى دور مثل «مطوّر»، لا اسم شخص.',
     planned: 'الميزانية',

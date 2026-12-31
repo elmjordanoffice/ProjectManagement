@@ -1863,8 +1863,8 @@ test.describe('a part of the app that the browser doesn’t have', () => {
   });
 
   for (const [lang, w] of [
-    ['en', { task: 'Opening the task', person: 'Team and roles', risk: ['Add a risk', 'A new risk'], decision: ['Add a question to decide', 'A question to decide'] }],
-    ['ar', { task: 'فتح المهمة', person: 'الفريق والأدوار', risk: ['إضافة خطر', 'خطر جديد'], decision: ['إضافة سؤال للبتّ فيه', 'سؤال للبتّ فيه'] }],
+    ['en', { task: 'Opening the task', person: 'People', risk: ['Add a risk', 'A new risk'], decision: ['Add a question to decide', 'A question to decide'] }],
+    ['ar', { task: 'فتح المهمة', person: 'الأشخاص', risk: ['إضافة خطر', 'خطر جديد'], decision: ['إضافة سؤال للبتّ فيه', 'سؤال للبتّ فيه'] }],
   ] as const)
     test(`because the line is slow: what opens over a page stands under its own name while it comes, ${lang}`, async ({ page }) => {
       const sheet = page.getByRole('dialog');

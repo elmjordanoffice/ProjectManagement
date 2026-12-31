@@ -103,8 +103,8 @@ Checked on the seeded demo, with today pinned to Wednesday 10 March 2027 and Dep
 | Report | Health and Report's home: the forecast card gains its chances, the critical path's pace and the outside view | `/projects/:id/report/health` | 4a | Chances: everyone who reads the finish forecast; the outside view: the managers |
 | Plan | Schedule → "What if…", the list of scenarios | `/projects/:id/plan/what-if` | 4a | Managers |
 | Plan | A scenario, its changes and results; "Compare" | `/projects/:id/plan/what-if/:scenario`, `…/what-if/compare?ids=` | 4a | Managers |
-| Plan | Rehearsal room | `/projects/:id/plan/rehearsal` and `…/rehearsal/:rehearsal` | 4b | Managers |
-| Run | Not heard yet | `/projects/:id/run/not-heard` | 4b | Managers |
+| Plan | Rehearsal room, opened from Risks (*How could it fail?*) | `/projects/:id/plan/rehearsal` and `…/rehearsal/:rehearsal` | 4b | Managers |
+| Run | Commitments → Not heard yet, a view beside Who waits for whom | `/projects/:id/run/not-heard` | 4b | Managers |
 | Today | Up to three Not heard yet lines; the rehearsal offer in Starting up and Planning; the way to the private reviews | `/projects/:id/today` | 4b | Lines and offer: managers; review: the project manager |
 | (Today) | The private review, with the others at its foot (section 9.6) | `/today/review/:review`, `/today/review` | 4b | The project manager who holds it |
 | Report | Stages: Starting up's readiness gains "Rehearse how the project could fail" | `/projects/:id/report/stages` | 4b | As readiness (`docs/prd.md` section 3.2) |
@@ -318,6 +318,7 @@ As built (`packages/domain/src/whatIf.ts`):
 Step 3c left penalty exposure out because the amount depends on readings no confirmed fact settles (`docs/reports-and-sponsor.md` section 19). "What if…" shows it, with the readings stated rather than chosen (E97):
 - **Which date it counts from** is asked once per penalty, the first time a scenario moves a milestone owed to a party: "Which date does the delay penalty count from?" «من أي موعد تُحسب غرامة التأخير؟», listing the milestones owed to that party; the answer is kept with "Count from this date" «الاحتساب من هذا الموعد». A manager's answer is kept (`penalty_anchor`) and can be changed.
 - **Two figures:** full weeks of delay only, and part weeks counted as weeks, each at the confirmed rate on the confirmed base, capped at the confirmed cap.
+- **After another reading of the contract** the answer stands: the penalty is found again by its link (`docs/living-plans.md` section 4.4). The payments, penalties and duties a scenario counts are those of the reading that holds, each once, and a duty whose rule was stopped or whose source is gone isn't among them.
 - **The words:** "If the delay is ours: {rate} for each full week ({clause}), at most {cap} ({clause}). {full} counting full weeks; {part} counting part weeks. Whether a delay is ours is for the contract and the parties to settle." «إن كان التأخير من جهتنا: {rate} عن كل أسبوع كامل ({clause})، بحدّ أقصى {cap} ({clause}). {full} باحتساب الأسابيع الكاملة؛ و{part} باحتساب أجزاء الأسابيع. أمّا هل التأخير من جهتنا فتحسمه بنود العقد والطرفان.»
 - **Only in "What if…",** for the managers. The finance ring, the sponsor's home and reports keep leaving it out.
 - **At which date:** at the likely date and at the earliest, each read both ways, with the plan as it is beside them.

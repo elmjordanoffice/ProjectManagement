@@ -14,8 +14,8 @@ describe('where a check of the archive is settled', () => {
     expect(places(line('final_payment_unclaimed', [['instalment', 'i', 'Final acceptance']]))).toEqual(['/plan/contract']);
     expect(places(line('closure_report_missing', [['outgoing', 'closure_report', 'closure_report']]))).toEqual(['/report/reports']);
     expect(places(line('outgoing_unsent', [['outgoing', 'a', 'Letter'], ['outgoing', 'b', 'Report']]))).toEqual(['/held/a', '/held/b']);
-    expect(places(line('lessons_unconfirmed', [['entry', 'l', 'One']]))).toEqual(['/plan/decisions?view=lessons&entry=l']);
-    expect(places(line('lessons_unconfirmed', [['entry', 'l', 'One'], ['entry', 'n', 'Two']]))).toEqual(['/plan/decisions?view=lessons']);
+    expect(places(line('lessons_unconfirmed', [['entry', 'l', 'One']]))).toEqual(['/run/lessons?entry=l']);
+    expect(places(line('lessons_unconfirmed', [['entry', 'l', 'One'], ['entry', 'n', 'Two']]))).toEqual(['/run/lessons']);
     expect(places(line('items_open', [['commitment', 't', 'Send the letter'], ['entry', 'r', 'Hosting']]))).toEqual(['task:t', '/plan/risks?view=raid&entry=r']);
     expect(places(line('drafts_left', [['entry', 'd', 'A draft']]))).toEqual([]);
   });

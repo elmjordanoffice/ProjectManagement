@@ -5,7 +5,7 @@ describe('the register pages’ views (docs/spaces-and-registers.md section 3.3)
   it('offer the managers every view of a page in order, empty or not', () => {
     expect(viewsOffered('risks', 'manager', null)).toEqual(['risks', 'raid']);
     expect(viewsOffered('stakeholders', 'co_manager', {})).toEqual(['register', 'communication']);
-    // The change log and the decision log joined Scope and quality and Decisions and lessons at the places section 3.3 gives them.
+    // The change log and the decision log joined Scope and quality and Decisions at the places section 3.3 gives them.
     expect(viewsOffered('scope', 'manager', {})).toEqual(['deliverables', 'changes', 'benefits']);
     // Step 3h-b adds lessons from other projects, the managers' alone (docs/knowledge-and-archive.md section 14.2).
     expect(viewsOffered('decisions', 'manager', {})).toEqual(['log', 'lessons', 'from-others']);
@@ -52,7 +52,7 @@ describe('the register pages’ views (docs/spaces-and-registers.md section 3.3)
     expect(viewHref('risks', 'risks', ['risks', 'raid'])).toBe('/plan/risks');
     expect(viewHref('risks', 'raid', ['risks', 'raid'], 'issues')).toBe('/plan/risks?view=raid&filter=issues');
     expect(viewHref('stakeholders', 'communication', ['register', 'communication'])).toBe('/plan/stakeholders?view=communication');
-    expect(viewHref('decisions', 'lessons', ['log', 'lessons'])).toBe('/plan/decisions?view=lessons');
+    expect((['log', 'lessons', 'from-others'] as const).map((view) => viewHref('decisions', view, ['log', 'lessons', 'from-others']))).toEqual(['/run/decisions', '/run/lessons', '/run/lessons?view=from-others']);
     expect(viewHref('scope', 'changes', ['deliverables', 'changes', 'benefits'])).toBe('/plan/scope?view=changes');
   });
 });

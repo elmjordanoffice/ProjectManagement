@@ -37,7 +37,9 @@ export const healthPageEn = {
   alsoChecked: 'What else is measured',
   /** The measures that nothing is recorded for, behind one press. */
   unread: plural({ one: '1 with nothing recorded', other: '{count} with nothing recorded' }),
-  /** An area with nothing that needs attention. */
+  /** The same as a sentence, over an area where nothing needs attention: it can't be said to be in order. One such measure is said in its own words. */
+  silent: plural({ one: 'One measure has nothing recorded{yet}', other: '{word} measures have nothing recorded{yet}' }),
+  /** An area with nothing that needs attention, and something recorded for every measure. */
   inOrder: {
     governance: 'Decisions and changes are in order',
     scope: 'Deliverables and requests are in order',
@@ -55,7 +57,7 @@ export const healthPageEn = {
     budget: { says: 'The budget has no lines{yet}', ask: 'Add budget lines' },
     communication: { says: 'No message to anyone outside is planned{yet}', ask: 'Open Stakeholders' },
     responsibilities: { says: 'Nobody has been given responsibilities{yet}', ask: 'Open Responsibilities' },
-    risk_register: { says: 'No risk is confirmed{yet}', ask: 'Open Risks and issues' },
+    risk_register: { says: 'No risk is confirmed{yet}', ask: 'Open Risks' },
   },
   checks: {
     decisions_late: {

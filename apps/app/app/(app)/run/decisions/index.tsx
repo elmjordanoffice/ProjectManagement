@@ -1,3 +1,3 @@
-import { RunDecisions } from '../../../../src/decisions/LogPage';
+import { DecisionsPage } from '../../../../src/decisions/LogPage';
 
-export default RunDecisions;
+export default DecisionsPage;

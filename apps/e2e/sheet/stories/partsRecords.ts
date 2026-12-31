@@ -30,7 +30,7 @@ export const clauses: Record<string, { label: [string, string]; place: string; q
     quote: ['The hosting subcontractor shall have the production environment ready ', 'by 15 May 2027', '.'],
     note: ['15 May is a Saturday, so the Schedule holds 13 May, the last working day before it.', '15 مايو يوم سبت، ولذلك يحمل الجدول الزمني 13 مايو، آخر يوم عمل قبله.'],
   },
-  D1: { label: ['Dependency D1', 'الاعتمادية D1'], place: 'Risks and issues', quote: ['The client’s written approval of the hosting company, ', 'needed by 15 March 2027', '.'] },
+  D1: { label: ['Dependency D1', 'الاعتمادية D1'], place: 'Risks', quote: ['The client’s written approval of the hosting company, ', 'needed by 15 March 2027', '.'] },
 };
 
 /** A long name in each language, as people type them. */

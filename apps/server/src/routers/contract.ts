@@ -102,7 +102,7 @@ export const contractRouter = router({
   propose: orgProcedure.input(projectInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
       await requireManager(tx, input.projectId);
-      const run = await latestRun(tx, input.projectId, true);
+      const run = await latestRun(tx, input.projectId);
       const passages = (
         await tx.execute<{ id: string; text: string; clause_ref: string | null; document_title: string }>(
           run

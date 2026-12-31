@@ -2,8 +2,9 @@ import { useMemo, useState, type ComponentRef, type ReactNode } from 'react';
 import { View, type Text } from 'react-native';
 import { Redirect, useLocalSearchParams, type Href } from 'expo-router';
 import type { AppRouterOutputs } from '@almodeer/server/router';
-import { headlines, heardWords, partsWords, type HeardHow, type HeardWords } from '@almodeer/i18n';
+import { headlines, heardWords, partsWords, waitWords, type HeardHow, type HeardWords } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
+import { CommitmentsViews } from '../../commitments/page/CommitmentsViews';
 import { Silence } from '../../drawings';
 import { Act, Acts, Answers, Band, Brief, DatedRow, Done, Go, Heading, LargeThing, Loading, NotLoaded, NotSaved, Row, Rows, Second, useInFrame, useLanding, useLook, usePage, usePlace, Words, type Press } from '../../kit';
 import { useCalendar, usePlan } from '../../plan/data';
@@ -23,14 +24,14 @@ const HOWS: readonly HeardHow[] = ['phone', 'message', 'meeting'];
 const ICONS: Record<NotHeardLine['kind'], IconComponent> = { party: BuildingsIcon, commitment: ListChecksIcon, review: ClipboardTextIcon, reply: EnvelopeSimpleIcon, dependency: LinkSimpleIcon, duty: ScrollIcon, risk: WarningIcon };
 
 /**
- * Not heard yet (docs/foresight.md section 8), for the project's managers: what word was expected on by now, each with the
+ * Commitments → Not heard yet (docs/foresight.md section 8), for the project's managers alone: what word was expected on by now, each with the
  * days without one drawn, the ways to ask for it, and two ways to settle it with one press. Every line is a record or a
  * company, never a person, and silence is said in ink, because it isn't lateness. Under it, what others owe next.
  */
 export function HeardPage() {
-  const { m } = useLook();
+  const { locale, m } = useLook();
   const { managing, query } = useNotHeard();
-  const name = m.notHeard.title;
+  const name = waitWords(locale, '').title;
   useInFrame({ name, back: { words: m.nav.spaces.run, href: '/run' } });
   if (!managing) return <Redirect href={'/run' as Href} />;
   if (query.data) return <TheSilences list={query.data} name={name} />;
@@ -38,6 +39,7 @@ export function HeardPage() {
     <Brief
       name={name}
       waiting
+      views={<CommitmentsViews shown="heard" />}
       top={query.isError ? <NotLoaded error={query.error} onRetry={() => void query.refetch()} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'title' }, { kind: 'drawing', height: 110 }, { kind: 'button' }]} />}
     />
   );
@@ -96,7 +98,7 @@ function TheSilences({ list, name }: { list: List; name: string }) {
   };
   const said = says.is === 'silent' ? headlines.unheard.silent(words, { days: says.days }) : says.is === 'waits' ? headlines.unheard.waits(words, { n: says.n }) : headlines.unheard.clear(words);
   return (
-    <Brief name={name} top={<LargeThing says={said} />}>
+    <Brief name={name} top={<LargeThing says={said} />} views={<CommitmentsViews shown="heard" />}>
       <Matters all={all} page={page} leads={leads} />
       <Band>
         {next.length ? (
