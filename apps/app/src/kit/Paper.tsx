@@ -15,7 +15,7 @@ import { Ground } from './Ground';
 import type { Way } from './hand';
 import { Speaks, useLook, type Look } from './look';
 import { GroundBehind, PageGround } from './PageGround';
-import { AsPage } from './tiles/look';
+import { AsPage, useTiled } from './tiles/look';
 import { useHeadRoom } from './tiles/TilePage';
 import { useEdges } from './tiles/useEdges';
 import { useRealWidth } from './tiles/useRealWidth';
@@ -138,6 +138,8 @@ function OnGround({ name, state, steps, version, back, end, outline, language, l
   const large = scale > 1.4;
   const phone = layout === 'phone';
   const { sides } = useHeadRoom();
+  // With more contrast asked for the sheet has a line round it, as a tile has: outside it, since what lies across it would cover one.
+  const { line: round } = useTiled();
   // Its edge is the tiles' own, but for a page that somebody has without the app round it.
   const edges = useEdges();
   const [start, far] = alone ? [columns.end, columns.end] : phone ? [columns.start, columns.end] : [edges.start, edges.end];
@@ -240,7 +242,7 @@ function OnGround({ name, state, steps, version, back, end, outline, language, l
                         { direction: speaks === 'ar' ? 'rtl' : 'ltr' },
                         { paddingHorizontal: margin },
                         stored || across ? null : { paddingTop: phone ? 28 : 56, paddingBottom: phone ? 32 : 64 },
-                        across ? null : phone ? { borderTopWidth: over || (aside && !after) || alone ? 1 : 0, borderBottomWidth: 1, borderColor: c.hair } : stored ? null : { borderRadius: 4, boxShadow: lift },
+                        across ? null : phone ? { borderTopWidth: over || (aside && !after) || alone ? 1 : 0, borderBottomWidth: 1, borderColor: c.hair } : stored ? null : { borderRadius: 4, boxShadow: round ? `0px 0px 0px 1.5px ${round}` : lift },
                       ]}
                     >
                       <SheetContext.Provider value={place}>
