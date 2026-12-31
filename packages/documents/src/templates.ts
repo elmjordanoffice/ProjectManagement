@@ -16,7 +16,7 @@
  */
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { relsPath, resolvePart } from './officeRead';
-import { pictureXml, tableXml, type PptxParagraph } from './pptx';
+import { pictureXml, plainTable, tableXml, type PptxParagraph } from './pptx';
 import { ancestor, applyEdits, childElements, descendants, escapeXml, firstChild, innerOf, openTagOf, parseXml, sourceOf, type XmlEdit, type XmlElement } from './xmlTree';
 
 export const MAX_TEMPLATE_BYTES = 10 * 1024 * 1024;
@@ -811,8 +811,9 @@ function fillSlidePart(xml: string, values: Record<string, FillValue>, ctx: Slid
       }
       const fit = rowsThatFit({ ...v, rows: pending }, box, size);
       if (pending.length > fit) more.set(name, pending.slice(fit));
-      const t = tableXml(ctx.nextId(), `Table ${name}`, { header: v.header.map((c) => asParagraph(c, size)), rows: pending.slice(0, fit).map((r) => r.map((c) => asParagraph(c, size))), rtl: v.rtl }, box, { fonts: mfont, languages: { ltr: 'en-GB', rtl: 'ar-SA' } });
-      edits.push({ start: sp.start, end: sp.end, text: t.xml });
+      const table = plainTable(`Table ${name}`, { header: v.header.map((c) => asParagraph(c, size)), rows: pending.slice(0, fit).map((r) => r.map((c) => asParagraph(c, size))), rtl: v.rtl }, box.width);
+      const xml = tableXml(ctx.nextId(), table, box, { fonts: mfont, languages: { ltr: 'en-GB', rtl: 'ar-SA' } });
+      edits.push({ start: sp.start, end: sp.end, text: xml });
       replaced.push({ start: sp.start, end: sp.end });
       continue;
     }

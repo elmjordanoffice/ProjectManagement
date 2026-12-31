@@ -100,6 +100,27 @@ export function linesIn(text: string, room: number, points: number, heavy = fals
   return lines;
 }
 
+/** The head of a column that is too narrow for it, on two lines of nearly one length, so that no word is left alone on the second. */
+export function inTwo(head: string, room: number, points: number): string {
+  if (lineWidth(head, points) <= room) return head;
+  const words = head.split(' ');
+  const cuts = words.slice(1).map((_, i) => [words.slice(0, i + 1).join(' '), words.slice(i + 1).join(' ')]);
+  const widest = (lines: readonly string[]) => Math.max(...lines.map((l) => lineWidth(l, points)));
+  const best = cuts.reduce<string[] | null>((a, b) => (a === null || widest(b) < widest(a) ? b : a), null);
+  return best && widest(best) <= room ? best.join('\n') : head;
+}
+
+/** The widths of a table's own columns, each as much of the room as its words need beside the others'. */
+export function columnsFor(header: readonly string[], rows: readonly (readonly string[])[], room: number, points: number, gap: number): number[] {
+  const need = header.map((head, c) => {
+    const cells = [head, ...rows.map((r) => r[c] ?? '')];
+    const word = Math.max(...cells.flatMap((t) => t.split(/\s+/)).map((w) => lineWidth(w, points, true)));
+    return Math.max(word, Math.min(room * 0.26, Math.max(...cells.map((t) => lineWidth(t, points, true))))) + gap;
+  });
+  const total = need.reduce((a, b) => a + b, 0);
+  return need.map((n) => (n / total) * room);
+}
+
 const textOf = (w: PaperWords | null | undefined): string => w?.text ?? '';
 
 /** The width of a sheet's columns, or of one of its two halves. */

@@ -10,11 +10,11 @@
  * A PDF's direction is read from the page Chromium printed, since a PDF keeps glyphs, not
  * paragraphs; the PDF itself must hold every text, read back in logical order.
  */
-import { readDocxLayout, readPdf, readPptx, type FillValue, type ReadParagraph } from '@almodeer/documents';
+import { readDocxLayout, readPdf, readPptx, type FillValue, type ReadParagraph, type ReadTable } from '@almodeer/documents';
 import { lineDirection, type Locale } from '@almodeer/i18n';
 import { paperCharts, paperTexts, paperVersions } from './paper/versions';
 import { officeSvg, type PdfRenderer } from './render';
-import { editedNote, periodLine, type ReportDocument, type ReportFormat, type ReportVersion } from './report';
+import type { ReportDocument, ReportFormat, ReportVersion } from './report';
 import { CHART_WIDTH, drawReportChart } from './reportCharts';
 
 export interface ReadBackProblem {
@@ -53,42 +53,17 @@ function expect(text: string, v: ReportVersion): ExpectedText {
   return { text, language: v.language, rtl: lineDirection(text, v.language === 'ar' ? 'rtl' : 'ltr') === 'rtl' };
 }
 
-/** Every text a file in Almodeer's own layout must hold, for each version: a PDF and a Word file their paper's, slides their blocks'. */
-export function expectedTexts(report: ReportDocument, format: ReportFormat): ExpectedText[] {
-  if (format !== 'pptx') return paperVersions(report).flatMap((p, i) => paperTexts(p).map((text) => expect(text, report.versions[i]!)));
-  return report.versions.flatMap((v) => {
-    const out = [expect(v.title, v), expect(periodLine(v), v), ...v.meta.map((m) => expect(m, v))];
-    for (const b of v.blocks) {
-      switch (b.type) {
-        case 'heading':
-        case 'paragraph':
-          out.push(expect(b.text, v));
-          break;
-        case 'list':
-          out.push(...b.items.map((i) => expect(i, v)));
-          break;
-        case 'table':
-          out.push(...[...b.header, ...b.rows.flat()].filter((c) => c.trim()).map((c) => expect(c, v)));
-          break;
-        case 'figures':
-          for (const f of b.figures) out.push(expect(f.label, v), expect(f.value, v), ...(f.edited ? [expect(editedNote(v.language, f.edited), v)] : []), ...(f.source ? [expect(f.source, v)] : []));
-          break;
-        case 'chart':
-          break;
-      }
-    }
-    return out;
-  });
-}
+/** Every text a file in Almodeer's own layout must hold, whatever its format: what its paper says, in each language. */
+export const expectedTexts = (report: ReportDocument): ExpectedText[] => paperVersions(report).flatMap((p, i) => paperTexts(p).map((text) => expect(text, report.versions[i]!)));
 
 /** Every chart a file in Almodeer's own layout must carry, drawn afresh at the width the format gives it. */
 export async function expectedCharts(report: ReportDocument, format: ReportFormat, pdf: PdfRenderer): Promise<ExpectedChart[]> {
   const pair = report.versions.length > 1;
   const width = format === 'pptx' ? (pair ? CHART_WIDTH.slideColumn : CHART_WIDTH.slide) : pair ? CHART_WIDTH.pageColumn : CHART_WIDTH.page;
   const charts: ExpectedChart[] = [];
-  const papers = format === 'pptx' ? null : paperVersions(report);
-  for (const [i, v] of report.versions.entries()) {
-    for (const chart of papers ? paperCharts(papers[i]!.paper) : v.blocks.flatMap((b) => (b.type === 'chart' ? [b.chart] : []))) {
+  for (const [i, { paper }] of paperVersions(report).entries()) {
+    const v = report.versions[i]!;
+    for (const chart of paperCharts(paper)) {
       const drawn = drawReportChart(chart, width, v.language);
       const own: Drawing = format === 'pdf' || officeSvg(drawn.svg) !== null ? { svg: drawn.svg } : { svg: null, png: new Uint8Array(await pdf.png(drawn.svg, drawn.width, drawn.height)) };
       charts.push({ ...own, alt: chart.alt, language: v.language });
@@ -125,19 +100,21 @@ function checkPictures(pictures: readonly { svg: string | null; png: Uint8Array 
 
 const braces = (texts: readonly string[]): ReadBackProblem[] => texts.filter((t) => BRACES.test(t)).map((text) => ({ kind: 'braces' as const, language: null, text }));
 
+/** A table's name and what its columns hold, which are there for whoever hears it. */
+const heard = (tables: readonly ReadTable[], rtl: (table: ReadTable) => boolean): ReadParagraph[] => tables.flatMap((t) => [t.name, t.description].filter(Boolean).map((text) => ({ text, rtl: rtl(t), runs: [] })));
+
 /** Reads a Word file back against what it must hold. */
 export function readBackDocx(bytes: Uint8Array, texts: readonly ExpectedText[], charts: readonly ExpectedChart[]): ReadBackProblem[] {
   const layout = readDocxLayout(bytes);
-  // A table's name and what its columns hold are there for whoever hears it, in the table's own direction.
-  const heard = layout.tables.flatMap((t) => [t.name, t.description].filter(Boolean).map((text) => ({ text, rtl: t.rtl, runs: [] })));
-  const all = [...layout.paragraphs, ...layout.headers.flat(), ...layout.footers.flat(), ...heard];
+  const all = [...layout.paragraphs, ...layout.headers.flat(), ...layout.footers.flat(), ...heard(layout.tables, (t) => t.rtl)];
   return [...checkParagraphs(all, texts), ...braces(all.map((p) => p.text)), ...checkPictures(layout.pictures, charts)];
 }
 
 /** Reads a PowerPoint file back from its slides' XML against what it must hold. */
 export function readBackPptx(bytes: Uint8Array, texts: readonly ExpectedText[], charts: readonly ExpectedChart[]): ReadBackProblem[] {
   const slides = readPptx(bytes);
-  const all = slides.flatMap((s) => s.paragraphs);
+  // A slide's table stands from the left in both languages, so its direction is that of the words in its cells.
+  const all = slides.flatMap((s) => [...s.paragraphs, ...heard(s.tables, (t) => t.rows.some((r) => r.some((c) => c.rtl)))]);
   return [...checkParagraphs(all, texts), ...braces(all.map((p) => p.text)), ...checkPictures(slides.flatMap((s) => s.pictures), charts)];
 }
 
@@ -244,7 +221,7 @@ export async function readBackPdf(bytes: Uint8Array, html: string, texts: readon
 
 /** Reads a report in Almodeer's own layout back, whatever its format. */
 export async function readBackReport(file: { format: ReportFormat; bytes: Uint8Array; html: string | null }, report: ReportDocument, pdf: PdfRenderer): Promise<ReadBackProblem[]> {
-  const texts = expectedTexts(report, file.format);
+  const texts = expectedTexts(report);
   const charts = await expectedCharts(report, file.format, pdf);
   if (file.format === 'docx') return readBackDocx(file.bytes, texts, charts);
   if (file.format === 'pptx') return readBackPptx(file.bytes, texts, charts);

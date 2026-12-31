@@ -32,6 +32,11 @@ export interface ReadPicture {
 export interface ReadTable {
   rtl: boolean;
   rows: ReadParagraph[][];
+  /** Its own name and what is said of its columns, which only whoever hears the file meets. */
+  name: string;
+  description: string;
+  /** Its first row, where the table has a head. */
+  head: ReadParagraph[] | null;
 }
 
 export interface ReadSlide {
@@ -130,7 +135,10 @@ export function readPptx(bytes: Uint8Array): ReadSlide[] {
           return { text: paras.map((p) => p.text).join('\n'), rtl: paras.some((p) => p.rtl), runs: paras.flatMap((p) => p.runs) };
         }),
       );
-      tables.push({ rtl: firstChild(tbl, 'a:tblPr')?.attrs.rtl === '1', rows });
+      const properties = firstChild(tbl, 'a:tblPr')?.attrs;
+      const frame = ancestor(tbl, 'p:graphicFrame');
+      const nv = frame ? descendants(frame, 'p:cNvPr')[0]?.attrs : undefined;
+      tables.push({ rtl: properties?.rtl === '1', rows, name: nv?.name ?? '', description: nv?.descr ?? '', head: properties?.firstRow === '1' ? (rows[0] ?? null) : null });
       paragraphs.push(...rows.flat());
     }
     for (const pic of descendants(root, 'p:pic')) pictures.push(picture(pic, files, slideRels, 'a:blip', 'p:cNvPr'));
@@ -141,20 +149,13 @@ export function readPptx(bytes: Uint8Array): ReadSlide[] {
 // ---------------------------------------------------------------------------------------------
 // Word.
 
-/** A table's own name and what is said of its columns, which only whoever hears the file meets, and its first row where the table has a head. */
-export interface ReadWordTable extends ReadTable {
-  name: string;
-  description: string;
-  head: ReadParagraph[] | null;
-}
-
 export interface ReadDocxLayout {
   /** Every paragraph of the body in document order, those in tables and text boxes included. */
   paragraphs: ReadParagraph[];
   headers: ReadParagraph[][];
   footers: ReadParagraph[][];
   pictures: ReadPicture[];
-  tables: ReadWordTable[];
+  tables: ReadTable[];
 }
 
 function wordParagraph(p: XmlElement): ReadParagraph {
@@ -176,7 +177,7 @@ function wordParagraph(p: XmlElement): ReadParagraph {
 }
 
 /** One paragraph for each cell, a table inside a cell left out. */
-function wordTable(table: XmlElement): ReadWordTable {
+function wordTable(table: XmlElement): ReadTable {
   const properties = firstChild(table, 'w:tblPr');
   const said = (name: string) => firstChild(properties, name)?.attrs['w:val'] ?? '';
   const bidi = firstChild(properties, 'w:bidiVisual');

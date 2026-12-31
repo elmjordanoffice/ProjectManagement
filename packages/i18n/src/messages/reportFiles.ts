@@ -1,19 +1,15 @@
 /**
  * The words of exported reports and of organisation templates (docs/reports-and-sponsor.md sections
- * 12.4, 12.6 and 12.7): the details under a report's title, the note beside a figure edited by hand
- * ("Edited by hand by …"), the end notes, a slide continued, and why an uploaded template or logo is
- * refused. English first;
- * the Arabic has exactly the same shape.
+ * 12.4, 12.6 and 12.7): who approved a report, the note beside a figure edited by hand ("Edited by hand
+ * by …"), a slide continued, and why an uploaded template or logo is refused. English first; the Arabic
+ * has exactly the same shape.
  */
 export const reportFilesEn = {
   preparedOn: 'Prepared on {date}',
   preparedBy: 'Prepared by {name}',
   approvedBy: 'Approved by {name} on {date}',
-  period: 'Period: {period}',
   /** Beside a figure a manager changed, in exports to our own side (section 12.4). */
   editedNote: 'Edited by hand by {name}. Almodeer computed {value}.',
-  /** The heading of the end notes that give each figure's source. */
-  sources: 'Sources',
   /** The title of a slide that carries on a list or table too long for the one before it. */
   continued: '{title} (continued)',
   templates: {
@@ -46,9 +42,7 @@ export const reportFilesAr: typeof reportFilesEn = {
   preparedOn: 'أُعدّ في {date}',
   preparedBy: 'من إعداد {name}',
   approvedBy: 'الاعتماد: {name}، في {date}',
-  period: 'المدة: {period}',
   editedNote: 'تعديل يدوي بيد {name}. والقيمة المحسوبة {value}.',
-  sources: 'المصادر',
   continued: '{title} (تتمة)',
   templates: {
     pdf: 'لا يمكن تعبئة قوالب PDF بصورة موثوقة. ارفع ملف Word أو PowerPoint الذي صُنع منه. وتُطبع ملفات PDF عندئذٍ بالتنسيق المعتمد في التطبيق، مع شعار مؤسستك وألوان قالبك وترويسته وتذييله.',

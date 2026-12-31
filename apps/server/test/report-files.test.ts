@@ -125,7 +125,7 @@ describe('the nine files of the approved client progress report (C2)', { timeout
         const file = await download(url);
         expect(file.status).toBe(200);
         const doc = await documentOf(REPORT_FILES.client, language);
-        const texts = expectedTexts(doc, format);
+        const texts = expectedTexts(doc);
         const charts = await expectedCharts(doc, format, built.pdf);
         // The client's file carries what a client report may: no internal risk, no sources, no hand-edit notes.
         expect(texts.map((t) => t.text)).toContain(language === 'ar' ? 'خلافات على النطاق لأن الملحق أ مفقود.' : 'Scope disputes because Annex A is missing.');
@@ -162,7 +162,9 @@ describe('the nine files of the approved client progress report (C2)', { timeout
     expect(text).toContain('Edited by hand by Hana Aziz. Almodeer computed SAR\u00a0374,400.');
     // Every source once, in one sentence at the foot of the paper.
     expect(text.match(/The figures come from: /g)).toHaveLength(1);
-    for (const source of ['the Schedule and its contract dates', 'the finish forecast of 10 March 2027', 'budget lines and the Schedule’s progress']) expect(text.toLowerCase()).toContain(source.toLowerCase());
+    expect(text).toContain(
+      'The figures come from: the status snapshot of 10 March 2027, the Schedule and its contract dates, budget lines, costs entered up to 28 February 2027, budget lines and the Schedule’s progress, spent and work done.',
+    );
     // The logo heads it; its drawings are the forecast, the milestone track and the budget: no ring.
     expect(layout.pictures.map((p) => p.alt)).toEqual([
       'Sarab Systems',

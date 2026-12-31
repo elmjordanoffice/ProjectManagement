@@ -37,11 +37,12 @@ import {
   WidthType,
   XmlComponent,
 } from 'docx';
-import { columnOf, LETTERHEAD, lineWidth, type Sheet, WORD_LEADING, wordEndOf, wordSheetFor } from '../../reports/measure';
-import { accentForHeadings, directedRuns, officeSvg, type PdfRenderer } from '../render';
+import { columnOf, columnsFor, inTwo, LETTERHEAD, lineWidth, type Sheet, WORD_LEADING, wordEndOf, wordSheetFor } from '../../reports/measure';
+import { accentForHeadings, officeSvg, type PdfRenderer } from '../render';
 import { CHART_WIDTH, drawReportChart } from '../reportCharts';
 import type { PaperDress } from './html';
 import { letterFile } from './letters';
+import { heldRuns } from './runs';
 import type { PaperVersion } from './versions';
 
 const INK = '111113';
@@ -127,16 +128,6 @@ const picture = ({ svg, png }: Drawn, width: number, height: number, alt: string
 
 type Child = Paragraph | Table;
 
-/** The head of a column that is too narrow for it, on two lines of nearly one length, so that no word is left alone on the second. */
-function inTwo(head: string, width: number, size: number): string {
-  if (lineWidth(head, size) <= width) return head;
-  const words = head.split(' ');
-  const cuts = words.slice(1).map((_, i) => [words.slice(0, i + 1).join(' '), words.slice(i + 1).join(' ')] as const);
-  const widest = (lines: readonly string[]) => Math.max(...lines.map((l) => lineWidth(l, size)));
-  const best = cuts.reduce<readonly [string, string] | null>((a, b) => (a === null || widest(b) < widest(a) ? b : a), null);
-  return best && widest(best) <= width ? best.join('\n') : head;
-}
-
 /** One language of a paper, set on its half of the sheet or on all of it. */
 class Half {
   private readonly paper: ReportPaper;
@@ -165,21 +156,16 @@ class Half {
     this.accentWords = dress.accent && accentForHeadings(dress.accent) ? dress.accent : INK;
   }
 
-  /**
-   * Words as Word's runs, each in its own direction. A file has no way to hold a piece apart from the line around it, so a piece that
-   * runs the other way carries a mark at each end that is no letter of it: its brackets and its full stop then stay with it.
-   */
+  /** Words as Word's runs, each in its own direction. */
   private runs(text: string, look: Pick<Look, 'bold' | 'color' | 'size'> = {}): TextRun[] {
-    return directedRuns(text, this.rtl ? 'rtl' : 'ltr').flatMap((part) => {
-      const mark = part.rtl ? '\u200f' : '\u200e';
-      const held = part.rtl === this.rtl ? part.text : `${/^[\p{L}\p{N}\u200e\u200f]/u.test(part.text) ? '' : mark}${part.text}${/[\p{L}\p{N}]$/u.test(part.text) ? '' : mark}`;
+    return heldRuns(text, this.rtl ? 'rtl' : 'ltr').flatMap((part) => {
       const letters = {
         rightToLeft: part.rtl,
         ...(look.bold === undefined ? {} : { bold: look.bold, boldComplexScript: look.bold }),
         ...(look.color ? { color: look.color } : {}),
         ...(look.size ? { size: halfPoints(look.size), sizeComplexScript: halfPoints(look.size) } : {}),
       };
-      return held.split('\n').map((words, i) => new TextRun({ text: words, ...(i > 0 ? { break: 1 } : {}), ...letters }));
+      return part.text.split('\n').map((words, i) => new TextRun({ text: words, ...(i > 0 ? { break: 1 } : {}), ...letters }));
     });
   }
 
@@ -398,13 +384,7 @@ class Half {
     const half = sheet.row / 2;
     const size = p.header.length > 6 ? sheet.text * 0.86 : sheet.text;
     const gap = 4;
-    const need = p.header.map((h, c) => {
-      const cells = [h, ...p.rows.map((r) => r[c] ?? '')];
-      const word = Math.max(...cells.flatMap((t) => t.split(/\s+/)).map((w) => lineWidth(w, size, true)));
-      return Math.max(word, Math.min(45, ...[Math.max(...cells.map((t) => lineWidth(t, size, true)))])) + gap;
-    });
-    const total = need.reduce((a, b) => a + b, 0);
-    const widths = need.map((n) => (n / total) * this.column);
+    const widths = columnsFor(p.header, p.rows, this.column, size, gap);
     const aside = (c: number): Look => (c > 0 ? { start: gap / 2, end: c < widths.length - 1 ? gap / 2 : 0 } : { end: gap / 2 });
     return this.table(
       [
