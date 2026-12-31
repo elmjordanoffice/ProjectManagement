@@ -18,6 +18,8 @@ const UX = 'UX design and clickable prototype';
 const REVIEW = 'Client review of the design';
 /** What Salma's side reads of their review while our two late designs stand before it: nothing is asked of them. */
 const ROW_WAITS = 'Waits for two deliveries from the project team. Nothing is needed from you yet.';
+/** What a brief holds for its manager alone, and never leaves the page. */
+const PRIVATE = ['Why it is hard', 'A way to open it', 'Chosen by Deputy', 'Test text', 'Yousef Karim', 'Dana Yassin', 'days late', '% done', 'At risk', 'Only you can see these', 'lowered to'];
 const HAND_WRITTEN = 'Test text: what Deputy would suggest here was written by hand for the demo.';
 
 type Prompts = { visible: boolean; prompts: { id: string; personId: string; kind: string }[] };
@@ -90,8 +92,8 @@ test('the project manager runs the week from Today: the late work others wait on
   await expect(main.getByRole('button', { name: new RegExp(`^${SDD} Yousef Karim \\d+ days late$`) })).toBeVisible();
 
   // A commitment opens in the task panel with who owns it, what waits on it and what was said of it. Nothing
-  // holds it up, so the panel names nothing that does (UX-56).
-  await main.getByRole('button', { name: new RegExp(`^${UX} Dana Yassin \\d+ days late$`) }).click();
+  // holds it up, so the panel names nothing that does (UX-56). Dana isn't in the app, so the row says to ask her in person.
+  await main.getByRole('button', { name: new RegExp(`^${UX} Dana Yassin Ask in person \\d+ days late$`) }).click();
   const panel = panelOf(page, UX);
   await expect(panel.getByRole('button', { name: 'Dana Yassin. Press to change who does it' })).toBeVisible();
   await expect(panel.getByRole('list', { name: /^\d+ commitments wait on it$/ }).getByRole('button', { name: REVIEW, exact: true })).toBeVisible();
@@ -116,19 +118,24 @@ test('the project manager runs the week from Today: the late work others wait on
   await meeting.getByRole('button', { name: 'Prepare it', exact: true }).click();
   await expect(page).toHaveURL(/\/today\/brief\/[0-9a-f-]+$/);
   await expectPage(page, 'Meeting with Qamar Health Cluster');
-  // It leads with the topic: what it is about, why it is hard, and words to open it with.
-  await expect(heading(page, 'One hard topic to open with')).toBeVisible();
+  // What stands open may lie on the table: what each side owes, by which day, and nobody's name, lateness or share done.
+  await expect(heading(page, /^\d+ things we owe (one|two|three) owed to us$/)).toBeVisible();
+  await expect(main.getByRole('region', { name: 'What we owe Qamar Health Cluster' }).getByRole('button', { name: /^Solution design accepted, 7\sMar$/ })).toBeVisible();
+  await expect(main.getByRole('region', { name: 'What Qamar Health Cluster owes us' }).getByRole('button', { name: /^Anonymised test data from the client, 23\sMay$/ })).toBeVisible();
+  for (const ours of [/days late/, /% done/, 'Yousef Karim', 'Dana Yassin', 'Why it is hard']) await expect(main.getByText(ours)).toHaveCount(0);
+  // The rest is theirs alone, closed until they open it: the topic, why it is hard and words to open it with, then whose each piece is and how late.
+  await main.getByRole('button', { name: 'Private to you', exact: true }).click();
   await expect(main.getByRole('heading', { level: 2, name: REVIEW })).toBeVisible({ timeout: 30_000 });
   await expect(main.getByText('Why it is hard')).toBeVisible();
   await expect(main.getByText('A way to open it')).toBeVisible();
   await expect(main.getByText(HAND_WRITTEN)).toBeVisible();
-  await expect(main.getByRole('region', { name: 'What Qamar Health Cluster is waiting for' })).toBeVisible();
-  await expect(main.getByRole('region', { name: 'What Qamar Health Cluster owes you' })).toBeVisible();
+  await expect(main.getByRole('region', { name: 'Where our work stands' }).getByRole('button', { name: new RegExp(`${SDD}.*Yousef Karim.*days late`) })).toBeVisible();
+  await expect(main.getByRole('region', { name: 'Where their work stands' }).getByRole('button', { name: new RegExp(REVIEW) })).toBeVisible();
 
   // Back on Today the brief stands with those prepared before; deleting it takes it away.
   await main.getByRole('link', { name: 'Back to Today', exact: true }).click();
   meeting = await openMeeting(page);
-  await expect(meeting.getByRole('heading', { name: 'Prepared before' })).toBeVisible();
+  await expect(meeting.getByRole('heading', { name: 'Already prepared' })).toBeVisible();
   await meeting.getByRole('link', { name: 'Meeting with Qamar Health Cluster', exact: true }).click();
   await deleteBrief(page);
   meeting = await openMeeting(page);
@@ -212,10 +219,10 @@ test('a team member updates every commitment they own in under a minute, confirm
   await expect(later.getByRole('heading', { name: 'Later', exact: true })).toBeVisible();
   for (const name of names.filter((n) => n !== SDD)) await expect(later.getByRole('button', { name: new RegExp(`^${exactly(name)}$`) }).first()).toBeVisible();
   // Their integration work waits for the late designs, so it stands there too with what it waits for, and nothing is asked about it.
-  await expect(later.getByText(/^Due 18\sApr, lands \d+\s\w+ if the rest goes to plan$/)).toBeVisible();
+  await expect(later.getByText(/^Due 18\sApr, lands \d+\s\w+, \d+\sdays\slate if the rest goes to plan$/)).toBeVisible();
   await expect(later.getByRole('group')).toHaveCount(0);
   await expect(later.getByRole('slider')).toHaveCount(0);
-  await expect(main.getByText('Deputy can write it from what you wrote here')).toBeVisible({ timeout: 30_000 });
+  await expect(main.getByText('Deputy’s words to send with your answer, from what you wrote here')).toBeVisible({ timeout: 30_000 });
   await expect(main.getByText(HAND_WRITTEN)).toBeVisible();
 
   const started = Date.now();
@@ -225,7 +232,7 @@ test('a team member updates every commitment they own in under a minute, confirm
   await main.getByRole('button', { name: 'Use this', exact: true }).click();
   await typeTheDay(page, '2027-03-21');
   await main.getByRole('button', { name: 'Give 21 March', exact: true }).click();
-  await expect(main.getByText('Deputy can write it from what you wrote here')).toHaveCount(0);
+  await expect(main.getByText('Deputy’s words to send with your answer, from what you wrote here')).toHaveCount(0);
   await expect(main.getByText(/^You expect it on 21\sMarch$/)).toBeVisible();
   for (const name of names.filter((n) => n !== SDD)) {
     await later.getByRole('button', { name: new RegExp(`^${exactly(name)}$`) }).first().click();
@@ -478,7 +485,7 @@ test('a client lands on what their side is waiting for, with what each side owes
   const said = tile(page, 'What you last said');
   await expect(said).toContainText(/24\sMarch, said on 10\sMarch|Sure, on 17\sFebruary/);
   await expect(said.getByRole('button', { name: /^Change your answer/ })).toBeVisible();
-  const sides = tile(page, 'You owe two, Sarab Systems owes you seven');
+  const sides = tile(page, 'Two from you, seven from Sarab Systems');
   await expect(sides.getByRole('img', { name: /^Between you and Sarab Systems\./ })).toBeVisible();
   const text = await main.innerText();
   for (const ours of [UX, SDD, 'Dana Yassin', 'late', 'risk', 'forecast', 'pace']) expect(text, ours).not.toContain(ours);
@@ -742,7 +749,7 @@ test('a chosen answer in the task panel is ink, and never the orange of the main
   for (const look of looks) expect(look.drawn.join(' ')).not.toContain('255, 95, 26');
 });
 
-test('a meeting brief prints and copies as text with Deputy’s coaching line, and without people prompts', async ({ page }) => {
+test('a meeting brief prints and copies as its sheet alone, without Deputy’s coaching, a colleague, a lateness or a people prompt', async ({ page }) => {
   // The print dialog is replaced in every frame, so the test sees the page that would print.
   await page.addInitScript(() => {
     window.print = () => {
@@ -758,26 +765,27 @@ test('a meeting brief prints and copies as text with Deputy’s coaching line, a
   await expect(page).toHaveURL(/\/today\/brief\/[0-9a-f-]+$/);
   const briefId = page.url().split('/').pop()!;
   try {
+    // With the manager's own part open beside them, both still take only the sheet.
+    await page.getByRole('main').getByRole('button', { name: 'Private to you', exact: true }).click();
     await expect(page.getByRole('main').getByText('A way to open it')).toBeVisible({ timeout: 30_000 });
 
     await page.getByRole('button', { name: 'Copy as text' }).click();
     await expect(page.getByRole('main').getByText('Copied', { exact: true })).toBeVisible();
     const text = await page.evaluate(() => navigator.clipboard.readText());
-    expect(text.startsWith('Meeting with Qamar Health Cluster\nMeeting brief · 15 Mar 2027\n')).toBe(true);
-    expect(text).toContain(`The one difficult topic\n${REVIEW}\nWhy it is hard: `);
-    expect(text).toContain('Chosen by Deputy. This is coaching for you and is never sent to anyone.');
-    expect(text).toContain(HAND_WRITTEN);
-    expect(text).toContain('What Qamar Health Cluster is waiting for\n• ');
-    expect(text).not.toContain('Only you can see these');
-    expect(text).not.toContain('lowered to');
+    expect(text.startsWith('Meeting with Qamar Health Cluster\nMonday 15 March\nAs it stands on 10 March\n\nWhat we owe Qamar Health Cluster\n7 March  Solution design accepted. In the contract (Annex B, M2)\n')).toBe(true);
+    expect(text).toContain('15 or 22 June  Release for user acceptance testing. The contract holds both dates');
+    expect(text).toContain('What Qamar Health Cluster owes us\n');
+    expect(text).toContain('23 May  Anonymised test data from the client. As first agreed');
+    for (const ours of PRIVATE) expect(text).not.toContain(ours);
 
     await page.getByRole('button', { name: 'Print', exact: true }).click();
     await expect.poll(() => page.evaluate(() => (window as Window & { printed?: number }).printed ?? 0)).toBe(1);
     const printed = page.frameLocator('#almodeer-print');
     await expect(printed.locator('html')).toHaveAttribute('dir', 'ltr');
     await expect(printed.getByRole('heading', { level: 1, name: 'Meeting with Qamar Health Cluster' })).toBeAttached();
-    await expect(printed.getByText('Chosen by Deputy. This is coaching for you and is never sent to anyone.')).toBeAttached();
-    await expect(printed.getByText('Only you can see these')).toHaveCount(0);
+    await expect(printed.getByRole('heading', { level: 2, name: 'What we owe Qamar Health Cluster' })).toBeAttached();
+    await expect(printed.getByText('Release for user acceptance testing')).toBeAttached();
+    for (const ours of PRIVATE) await expect(printed.getByText(ours)).toHaveCount(0);
   } finally {
     await trpc(page.request, 'briefs.delete', { briefId }, 'mutation');
   }

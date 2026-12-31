@@ -2,8 +2,9 @@
  * The brief for a call with the client (docs/ui/house-style.md sections 19 and 20): the questions still
  * open, each asked once, what was answered today, and what each side owes the other. It is read where
  * someone else may be looking, so it carries no colleague's name, no share done, no risk and no forecast
- * of ours, and it counts nobody's lateness: a date is the contract's, the Schedule's own, or a register's,
- * and says which.
+ * of ours, and it counts nobody's lateness: a date is the contract's, the one first agreed, or a register's,
+ * and says which. What the client sees on their own page is what stands here (`onTheirPage`), so the day
+ * said on the call is the day they read, and a delivery they weren't asked about is not told.
  *
  * What the client is likely to ask is worked out apart (`callTopics`) and read apart, only when the
  * manager opens it. Every date in it stands with what it rests on.
@@ -44,13 +45,25 @@ export interface CallOwed {
   name: string;
   /** A register entry's label, "D1". */
   label: string | null;
-  on: string;
+  /** Null where nothing gives a day that they may count on. */
+  on: string | null;
   /** The contract's other date, while an issue leaves both open. */
   other: { on: string; source: string | null } | null;
-  /** Where the date comes from: the contract, with its clause; the Schedule; or the register that says when it is needed. */
-  from: { kind: 'contract'; source: string | null } | { kind: 'schedule' } | { kind: 'register' };
-  /** There when what we owe them was delivered and waits to be accepted (`isDelivered`, trouble.ts): it is said in place of its date. */
+  /**
+   * Where the date comes from: the contract, with its clause; the baseline, which is what was first agreed; the Schedule as
+   * it stands; or the register that says when it is needed. `undated` with no day.
+   */
+  from: { kind: 'contract'; source: string | null } | { kind: 'agreed' | 'schedule' | 'register' | 'undated' };
+  /** For our own team and the sponsor, there when it was delivered and waits to be accepted (`isDelivered`, trouble.ts): it is said in place of its date. */
   delivered?: Delivered;
+  /** For the client, there once they were asked in the app to answer its delivery: the day it was delivered and the last day to answer, as their page says it. */
+  asked?: AskedDelivery;
+}
+
+/** A delivery its client was asked to answer in the app, by the days their own page gives. */
+export interface AskedDelivery {
+  on: string;
+  answerBy: string | null;
 }
 
 export interface CallBrief {
@@ -77,50 +90,94 @@ export const callQuestion = (q: OpenQuestion): CallQuestion => ({
   dated: q.dated,
 });
 
+/** What a thing owed is read from. */
+export type OwedCommitment = Pick<Commitment, 'taskId' | 'name' | 'due' | 'dueSource' | 'otherDue' | 'overdue' | 'heldUp' | 'kept' | 'owners' | 'owedToPartyId' | 'delivered' | 'inProgressSince'>;
+/** Each task's dates in the contract, the earlier first (`contractDatesOf`). */
+export type ContractDates = ReadonlyMap<string, readonly { date: string; source: string | null }[]>;
+
 export interface OwedInput {
-  clientPartyId: string;
-  /** The person records of the client's people. */
-  clientPeople: ReadonlySet<string>;
-  commitments: readonly Pick<Commitment, 'taskId' | 'name' | 'due' | 'dueSource' | 'overdue' | 'heldUp' | 'kept' | 'owners' | 'owedToPartyId' | 'delivered'>[];
-  /** Each task's dates in the contract, the earlier first (`contractDatesOf`). */
-  contractDates: ReadonlyMap<string, readonly { date: string; source: string | null }[]>;
+  /** The companies that what we owe is owed to. */
+  owedTo: ReadonlySet<string>;
+  /** Whose own work and answers we wait for: a company, and the person records of its people. */
+  parties: ReadonlySet<string>;
+  people: ReadonlySet<string>;
+  commitments: readonly OwedCommitment[];
+  /** Null for a vendor, who is never told what the client's contract sets. */
+  contractDates: ContractDates | null;
+  /**
+   * There when the list is read by a client or a vendor, who has a page of their own: by task, the deliveries they were asked to
+   * answer. Each piece then says what that page says of it.
+   */
+  asked?: ReadonlyMap<string, AskedDelivery>;
   /** The open dependencies we wait for someone else on, dated. */
   dependencies: readonly { id: string; label: string | null; title: string; neededBy: string; partyId: string | null; personId: string | null }[];
 }
 
-const byDay = (a: CallOwed, b: CallOwed) => a.on.localeCompare(b.on) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
 const isTheirs = (c: Pick<Commitment, 'owners'>, people: ReadonlySet<string>) => c.owners.some((o) => people.has(o.personId));
+
+/** The soonest first, and what has no day last. */
+export const byOwedDay = (a: CallOwed, b: CallOwed): number =>
+  Number(a.on === null) - Number(b.on === null) || (a.on ?? '').localeCompare(b.on ?? '') || a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
+
+/** A piece of work as our own team and the sponsor read it owed: the contract's day or days where the contract sets it, and the Schedule's own otherwise. */
+export function owedTask(c: OwedCommitment, contractDates: ContractDates | null): CallOwed {
+  const [first, second] = contractDates?.get(c.taskId) ?? [];
+  const contract = first !== undefined && (first.date === c.due || second?.date === c.due);
+  const thing = { kind: 'task', id: c.taskId, name: c.name, label: null } as const;
+  const delivered = c.delivered ? { delivered: c.delivered } : {};
+  // An item of continuous flow with no date of its own is due on no day.
+  if (c.inProgressSince) return { ...thing, on: null, other: null, from: { kind: 'undated' }, ...delivered };
+  return {
+    ...thing,
+    on: contract ? first.date : c.due,
+    other: contract && second ? { on: second.date, source: second.source } : null,
+    from: contract ? { kind: 'contract', source: first.source } : { kind: 'schedule' },
+    ...delivered,
+  };
+}
+
+/**
+ * The same as the client or vendor it is owed to, or who owes it, reads it on their own page (`betweenSides`): the contract's
+ * day or days, or the day first agreed, and none where all we have is our plan of today, which that page doesn't tell them. Nor
+ * does it tell of a delivery before they were asked to answer it.
+ */
+export function onTheirPage(c: OwedCommitment, contractDates: ContractDates | null, asked: ReadonlyMap<string, AskedDelivery>): CallOwed {
+  const thing = { kind: 'task', id: c.taskId, name: c.name, label: null } as const;
+  const delivery = asked.get(c.taskId);
+  const answer = delivery ? { asked: { on: delivery.on, answerBy: delivery.answerBy } } : {};
+  if (c.dueSource === 'plan' || c.inProgressSince) return { ...thing, on: null, other: null, from: { kind: 'undated' }, ...answer };
+  const sourceOf = (day: string) => contractDates?.get(c.taskId)?.find((d) => d.date === day)?.source ?? null;
+  return {
+    ...thing,
+    on: c.due,
+    other: c.otherDue === null ? null : { on: c.otherDue, source: sourceOf(c.otherDue) },
+    from: c.dueSource === 'baseline' ? { kind: 'agreed' } : contractDates ? { kind: 'contract', source: sourceOf(c.due) } : { kind: 'schedule' },
+    ...answer,
+  };
+}
+
+/** Whether these people still owe it, and can do it: what they delivered waits for someone else, and so does what is held up past its day. */
+export const stillTheirs = (c: OwedCommitment, people: ReadonlySet<string>): boolean => !c.kept && isTheirs(c, people) && !c.delivered && !(c.heldUp && c.overdue);
 
 /**
  * What each side owes the other, the soonest first. Work of the client's that cannot start until late
  * work of ours is done is not owed now: it is in `callTopics`, with the days it would run. Nor is what they
- * have delivered and wait to have accepted. What we delivered stays in what we owe, since it is not done, with
- * the day it was delivered.
+ * have delivered and wait to have accepted. What we delivered stays in what we owe, since it is not done.
  */
 export function callOwed(input: OwedInput): { weOwe: CallOwed[]; theyOwe: CallOwed[] } {
-  const task = (c: OwedInput['commitments'][number]): CallOwed => {
-    const [first, second] = input.contractDates.get(c.taskId) ?? [];
-    const contract = first !== undefined && (first.date === c.due || second?.date === c.due);
-    return {
-      kind: 'task',
-      id: c.taskId,
-      name: c.name,
-      label: null,
-      on: contract ? first.date : c.due,
-      other: contract && second ? { on: second.date, source: second.source } : null,
-      from: contract ? { kind: 'contract', source: first.source } : { kind: 'schedule' },
-      ...(c.delivered ? { delivered: c.delivered } : {}),
-    };
-  };
-  const open = input.commitments.filter((c) => !c.kept);
+  const { asked, commitments, contractDates, owedTo, parties, people } = input;
+  const row = (c: OwedCommitment) => (asked ? onTheirPage(c, contractDates, asked) : owedTask(c, contractDates));
   return {
-    weOwe: open.filter((c) => c.owedToPartyId === input.clientPartyId && !isTheirs(c, input.clientPeople)).map(task).sort(byDay),
+    weOwe: commitments
+      .filter((c) => !c.kept && c.owedToPartyId !== null && owedTo.has(c.owedToPartyId) && !isTheirs(c, people))
+      .map(row)
+      .sort(byOwedDay),
     theyOwe: [
-      ...open.filter((c) => isTheirs(c, input.clientPeople) && !c.delivered && !(c.heldUp && c.overdue)).map(task),
+      ...commitments.filter((c) => stillTheirs(c, people)).map(row),
       ...input.dependencies
-        .filter((d) => d.partyId === input.clientPartyId || (d.personId !== null && input.clientPeople.has(d.personId)))
+        .filter((d) => (d.partyId !== null && parties.has(d.partyId)) || (d.personId !== null && people.has(d.personId)))
         .map((d): CallOwed => ({ kind: 'entry', id: d.id, name: d.title, label: d.label, on: d.neededBy, other: null, from: { kind: 'register' } })),
-    ].sort(byDay),
+    ].sort(byOwedDay),
   };
 }
 
@@ -144,6 +201,8 @@ export interface CallTopics {
   decisions: { decisionId: string; question: string; decideBy: string | null }[];
   /** The key date: in the contract, if the rest goes to plan, and at the pace so far. `delivered` is there once what it dates was delivered and waits to be accepted: it is said in place of the forecast. */
   keyDate: { name: string | null; contract: string | null; source: string | null; dates: TwoDates; delivered?: Delivered } | null;
+  /** What we delivered to them that waits for their answer, the earliest first: on the call it stands on its own day, and says nothing of this until they were asked. */
+  delivered: { taskId: string; name: string; on: string; asked: AskedDelivery | null }[];
   /** The kept changes that bring it back to the contract's date if the rest goes to plan. */
   bringsBack: { scenarioId: string; name: string; dates: TwoDates }[];
 }
@@ -151,7 +210,11 @@ export interface CallTopics {
 export interface TopicsInput {
   clientName: string;
   clientPeople: ReadonlySet<string>;
-  commitments: readonly Pick<Commitment, 'taskId' | 'name' | 'overdue' | 'heldUp' | 'heldUpBy' | 'kept' | 'owners'>[];
+  /** The client's party, which what we delivered is owed to. */
+  clientPartyId: string;
+  commitments: readonly Pick<Commitment, 'taskId' | 'name' | 'overdue' | 'heldUp' | 'heldUpBy' | 'kept' | 'owners' | 'owedToPartyId' | 'delivered'>[];
+  /** The deliveries they were asked in the app to answer, by task. */
+  asked: ReadonlyMap<string, AskedDelivery>;
   /** Every task's dates with the unfinished work moved to start from today (`workOutPlanAsIs`), and its working days. */
   planned: ReadonlyMap<string, { start: string; finish: string; workingDays: number }>;
   /** What the contract gives the client to review or approve, in working days, with its clause. */
@@ -183,6 +246,9 @@ export function callTopics(input: TopicsInput): CallTopics {
       }),
     decisions: name === '' ? [] : input.sponsorAsks.filter((d) => words(d.question).includes(name)),
     keyDate: input.keyDate,
+    delivered: input.commitments
+      .flatMap((c) => (!c.kept && c.delivered && c.owedToPartyId === input.clientPartyId ? [{ taskId: c.taskId, name: c.name, on: c.delivered.on, asked: input.asked.get(c.taskId) ?? null }] : []))
+      .sort((a, b) => a.on.localeCompare(b.on) || a.name.localeCompare(b.name)),
     bringsBack:
       contract === null || !input.keyDate || input.keyDate.delivered || input.keyDate.dates.earliest <= contract
         ? []

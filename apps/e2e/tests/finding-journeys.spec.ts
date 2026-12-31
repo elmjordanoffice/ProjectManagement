@@ -63,7 +63,7 @@ test('search finds risks, briefs, plan sections, people and parties; a person op
   await expect(page).toHaveURL(/\/plan\/plans\/charter\?focus=section-objectives|\/plan\/plans\/charter$/);
   // It isn't written yet in this journey: its page is headed by saying so, and keeps its name in the window's title.
   await expectPage(page, 'Charter');
-  await expect(page.getByRole('heading', { level: 1, name: /^It isn’t written yet\. / })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'It isn’t written yet', exact: true })).toBeVisible();
 
   // Typing the word for a kind lists that kind.
   await page.keyboard.press('Control+k');
@@ -261,7 +261,7 @@ test('while who was invited is on its way or didn’t load, nobody is said to ha
     await expect(row).toBeVisible();
     await expect(page.getByText('Can’t sign in yet', { exact: true })).toHaveCount(0);
     // How many have no account is known from the people themselves, whoever was invited.
-    await expect(page.getByText(/^\d+\scan’t\ssign\sin\syet$/)).toBeVisible();
+    await expect(page.getByText(/^\d+\speople\scan’t\ssign\sin\syet$/)).toBeVisible();
     await expect(page.getByRole('main').getByRole('button', { name: /^Invite (?!someone)/ })).toHaveCount(0);
     invitations.serve();
     await again();
@@ -335,7 +335,7 @@ test('the List’s filters combine, live in the address, come back on the next v
   const panel = page.getByRole('dialog', { name: 'Which tasks' });
   const group = (name: string) => panel.getByRole('group', { name, exact: true });
   await expect(group('Only those that').getByRole('checkbox')).toHaveCount(3);
-  for (const words of ['decide the end date', 'wait for other work', 'are late or at risk']) await expect(group('Only those that').getByRole('checkbox', { name: words, exact: true })).toBeVisible();
+  for (const words of [/^hold go-\u2060?live$/, /^wait for other work$/, /^are late or at risk$/]) await expect(group('Only those that').getByRole('checkbox', { name: words })).toBeVisible();
 
   // Person (several may be chosen) and a word together.
   const his = group('Whose work').getByRole('checkbox', { name: USERS.yousef.name });

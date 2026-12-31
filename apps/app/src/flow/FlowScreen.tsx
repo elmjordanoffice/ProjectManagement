@@ -10,7 +10,7 @@ import type { AgileNav, FlowView as FlowViewKey } from '@almodeer/domain';
 import { flowRetrospectiveDueText, flowRetrospectiveName, formatNumber } from '@almodeer/i18n';
 import { useInFrame } from '../kit/frame/FrameTop';
 import { useLook } from '../kit/look';
-import { Filter, Go, Loading, Menu, NotLoaded, NotSaved, NotShared, Nothing, Panel, Row, Rows, Tool } from '../kit/parts';
+import { Empty, Filter, Go, Loading, Menu, NotLoaded, NotSaved, NotShared, Panel, Row, Rows, Tool } from '../kit/parts';
 import { Words } from '../kit/Words';
 import { Workbench } from '../kit/Workbench';
 import { useTRPCClient } from '../lib/trpc';
@@ -23,6 +23,7 @@ import { ItemPanel } from '../shell/parts';
 import { BoardView } from '../sprints/BoardView';
 import { useBacklog } from '../sprints/data';
 import { AddItemPanel } from '../sprints/Panels';
+import { stuckIn } from '../sprints/pieces';
 import { WorkPanels } from '../sprints/SprintScreen';
 import { StandupView } from '../sprints/StandupView';
 import { useSave, useWork, type Work } from '../sprints/useWork';
@@ -76,7 +77,7 @@ function Desk({ board, offer }: { board: FlowBoardPage; offer: NonNullable<Agile
     ],
     ...(offer.retrospective ? [[{ words: w.menu.retrospectives, icon: ClockCounterClockwiseIcon, onPress: () => setOpen({ kind: 'retrospectives' as const }) }]] : []),
   ].filter((group) => group.length);
-  const over = phone ? <Filter small label={w.board.column} kinds={columns.filter((c) => c.items.length).map((c) => ({ id: c.id, words: w.column(c), count: c.category === 'done' ? c.items.length : c.count }))} chosen={shown?.id ?? ''} onChoose={page.pick} /> : null;
+  const over = phone ? <Filter small label={w.board.column} kinds={columns.filter((c) => c.items.length).map((c) => ({ id: c.id, words: w.column(c), count: c.category === 'done' ? c.items.length : c.count, calls: stuckIn(w, c) }))} chosen={shown?.id ?? ''} onChoose={page.pick} /> : null;
   return (
     <Workbench
       name={m.flow.page}
@@ -89,7 +90,7 @@ function Desk({ board, offer }: { board: FlowBoardPage; offer: NonNullable<Agile
         <StandupView page={page} sprintId={null} />
       ) : view === 'board' ? (
         empty ? (
-          <Nothing words={m.flow.board.empty} start={{ words: w.toBacklog, href: PAGE_HREF.backlog }} />
+          <Empty title={m.flow.board.empty.title} words={m.flow.board.empty.words} start={{ words: w.toBacklog, href: PAGE_HREF.backlog }} />
         ) : (
           <BoardView page={page} before={over} />
         )

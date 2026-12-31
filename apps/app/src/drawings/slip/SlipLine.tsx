@@ -5,7 +5,7 @@ import {
   lying, lyingLeaders, lyingMarks, lyingPeeks, lyingStill, lyingWords, noMarks, SLIP_LAYERS, slipBetween, standing, standingMarks, standingStill, standingWords,
   type SlipPiece,
 } from '@almodeer/charts';
-import { goLiveSaid, slipResult, slipSentences, slipTold, slipWords } from '@almodeer/i18n';
+import { goLiveSaid, slipFixed, slipResult, slipSentences, slipTold, slipWords } from '@almodeer/i18n';
 import { formOf } from '@almodeer/tokens';
 import { useLook } from '../../kit/look';
 import { Words } from '../../kit/Words';
@@ -111,7 +111,7 @@ export function SlipLine({ onList, ...props }: SlipLineProps) {
 function changeSaid({ at, plans, shown, goLive, open, apart }: SlipHand): string {
   const { change, lands } = plans[shown]!;
   const [was, gives] = [landingOf(plans[0]!.lands, goLive), landingOf(lands, goLive)];
-  const says = leavesGoLive([...open, ...apart], plans[0]!.lands, change!) ? [slipWords(at.locale).fixed] : slipTold(at, goLive.due, was, gives);
+  const says = leavesGoLive([...open, ...apart], plans[0]!.lands, change!) ? [slipFixed(at.locale, gives)] : slipTold(at, goLive.due, was, gives);
   return slipSentences([change!.words, ...says]);
 }
 
@@ -120,8 +120,9 @@ function Caption({ hand, plan, show }: { hand: SlipHand; plan: number; show: 'bo
   const { at, plans, goLive, open, apart } = hand;
   const { change, lands } = plans[plan]!;
   const w = slipWords(at.locale);
+  const gives = landingOf(lands, goLive);
   if (!change) return null;
-  const result = leavesGoLive([...open, ...apart], plans[0]!.lands, change) ? [{ words: w.fixed }] : slipResult(at, goLive.due, landingOf(lands, goLive), show);
+  const result = leavesGoLive([...open, ...apart], plans[0]!.lands, change) ? [{ words: slipFixed(at.locale, gives) }] : slipResult(at, goLive.due, gives, show);
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 14 }}>
       <Words as="note" weight="600" record="whole">

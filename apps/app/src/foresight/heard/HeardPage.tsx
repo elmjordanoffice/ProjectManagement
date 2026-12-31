@@ -5,7 +5,7 @@ import type { AppRouterOutputs } from '@almodeer/server/router';
 import { headlines, heardWords, partsWords, type HeardHow, type HeardWords } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
 import { Silence } from '../../drawings';
-import { Act, Acts, Answers, Band, Brief, Col, Cols, DatedRow, Done, Go, Heading, LargeThing, Loading, NotLoaded, NotSaved, Row, Rows, Second, useInFrame, useLanding, useLook, usePage, usePlace, Words, type Press } from '../../kit';
+import { Act, Acts, Answers, Band, Brief, DatedRow, Done, Go, Heading, LargeThing, Loading, NotLoaded, NotSaved, Row, Rows, Second, useInFrame, useLanding, useLook, usePage, usePlace, Words, type Press } from '../../kit';
 import { useCalendar, usePlan } from '../../plan/data';
 import { useTaskSheet } from '../../plan/TaskSheet';
 import { registerHref } from '../../registers/registerHref';
@@ -59,7 +59,7 @@ interface Page {
 }
 
 function TheSilences({ list, name }: { list: List; name: string }) {
-  const { locale, layout } = useLook();
+  const { locale } = useLook();
   const { party } = useLocalSearchParams<{ party?: string }>();
   const { project, projectRole } = useSession();
   const sheet = useTaskSheet();
@@ -97,14 +97,8 @@ function TheSilences({ list, name }: { list: List; name: string }) {
   const said = says.is === 'silent' ? headlines.unheard.silent(words, { days: says.days }) : says.is === 'waits' ? headlines.unheard.waits(words, { n: says.n }) : headlines.unheard.clear(words);
   return (
     <Brief name={name} top={<LargeThing says={said} />}>
-      {all.length ? (
-        <Band near>
-          <View style={{ marginTop: layout === 'phone' ? 0 : 12 }}>
-            <Matters all={all} page={page} leads={leads} />
-          </View>
-        </Band>
-      ) : null}
-      <Band ground="quiet">
+      <Matters all={all} page={page} leads={leads} />
+      <Band>
         {next.length ? (
           <View style={{ maxWidth: 860 }}>
             <Heading>{w.next.title}</Heading>
@@ -150,22 +144,18 @@ function underName(silent: Silent, { w, clientId }: Pick<Page, 'w' | 'clientId'>
   };
 }
 
-/** The silences two by two, those beside each other on one ground. */
+/** The silences two by two, each on a tile of its own. */
 function Matters({ all, page, leads }: { all: readonly Silent[]; page: Page; leads: string | undefined }) {
   const { wide } = usePage();
   const lines = all.map((silent) => Object.values(underName(silent, page)).filter(Boolean).length);
-  return (
-    <Cols>
-      {all.map((silent, at) => {
-        const beside = wide ? lines[at ^ 1] : undefined;
-        return (
-          <Col key={silent.line.key} of={6}>
-            <Matter silent={silent} at={at} page={page} leads={leads === silent.line.key} level={beside ?? null} />
-          </Col>
-        );
-      })}
-    </Cols>
-  );
+  return all.map((silent, at) => {
+    const beside = wide ? lines[at ^ 1] : undefined;
+    return (
+      <Band key={silent.line.key} size="half">
+        <Matter silent={silent} at={at} page={page} leads={leads === silent.line.key} level={beside ?? null} />
+      </Band>
+    );
+  });
 }
 
 function Matter({ silent, at, page, leads, level }: { silent: Silent; at: number; page: Page; leads: boolean; /** How many lines stand under the name beside it, where there is one. */ level: number | null }) {

@@ -1,7 +1,7 @@
 import { formOf, marks, most } from '@almodeer/tokens';
 import { round } from '../geometry';
 import { monthStarts } from '../time';
-import { cornersPath, diamond, diamondPath, spanBar, touching } from './marks';
+import { contractDay, cornersPath, diamond, diamondPath, spanBar, touching } from './marks';
 import { across, bend, bendAt, bendDown, clearOf, dashes, down, evenly, type Shape } from './shapes';
 
 /**
@@ -201,7 +201,7 @@ function forecasts(now: Point, plan: readonly (Point | null)[], pace: readonly (
   return { plan: planned.length ? [now, ...planned] : [], pace: paced.length ? [parts ? first : now, ...paced] : [] };
 }
 
-/** A diamond of the contract's as it is drawn. */
+/** A mark on the contract's line as it is drawn: one of its days, or a date that was met. */
 interface Post {
   x: number;
   y: number;
@@ -330,7 +330,7 @@ export interface Lying {
   apart: number[];
   /** Which dates are named. */
   said: boolean[];
-  /** The contract's diamonds, solid where the date was met, and the dates they belong to in the order their landings are drawn. */
+  /** The marks on the contract's line, solid diamonds where the date was met, and the dates they belong to in the order their landings are drawn. */
   posts: (Post & { met: boolean })[];
   order: number[];
 }
@@ -584,7 +584,7 @@ export function lyingStill(frame: Lying, facts: SlipFacts, shown: number, pen: S
   // What went live early or late left the contract's line a day for each day of it.
   const past = facts.live ? Math.max(facts.start, facts.live.on - Math.abs(off)) : Math.min(facts.today, firstDue);
   // The contract is whole from its first open date to go-live, the missed ones included, and on to its second date while it gives two.
-  const end = at(live.or ?? live.on) - 8;
+  const end = at(live.or ?? live.on);
   if (end > at(past)) under.push({ ...CONTRACT, d: across(at(past), end, top) });
   flagRows(frame).forEach(({ i, y }) => under.push({ d: down(at(frame.dues[i]!), y - 6, top - 7), line: 'planned', width: 1 }));
 
@@ -597,7 +597,7 @@ export function lyingStill(frame: Lying, facts: SlipFacts, shown: number, pen: S
   const own = went ? postsOf([live.on, ...(live.or === null ? [] : [live.or])].map((on) => ({ x: at(on), y: top, met: false })), 6) : [];
   const clear = (all: Lying['posts'], of: readonly Pick<Post, 'x' | 'y'>[]) => all.filter((post) => of.every((other) => apartBy(post, other) >= ONE));
   const promised = went ? clear(own, [went]) : [];
-  over.push(...[...clear(frame.posts, went ? [went, ...promised] : []), ...promised].flatMap(({ x, y, r, met }) => diamond(met ? 'met' : 'promised', x, y, { r })), ...wentLive);
+  over.push(...[...clear(frame.posts, went ? [went, ...promised] : []), ...promised].flatMap(({ x, y, r, met }) => (met ? diamond('met', x, y, { r }) : [contractDay(x, y, r * 1.5)])), ...wentLive);
   if (!facts.live) under.push({ ...TODAY, d: down(at(facts.today), top + 14, frame.base - 4) });
 
   const j = trace(facts, facts.sets[shown]!);
@@ -614,13 +614,13 @@ export function lyingStill(frame: Lying, facts: SlipFacts, shown: number, pen: S
   return { under, over };
 }
 
-/** A lane's own diamonds: its date in the contract, the second one where it stands clear of the first, and the place its landing has left. */
+/** A lane's own marks: its date in the contract, the second one where it stands clear of the first, and the place its landing has left. */
 function laneStill(date: SlipDate, was: number | null, is: number | null, at: (day: number) => number, y: number): Shape[] {
   const clear = (day: number, of: readonly (number | null)[]) => of.every((other) => other === null || Math.abs(at(other) - at(day)) >= ONE);
   return [
     ...(was !== null && clear(was, [date.on, is]) ? diamond('left', at(was), y, { r: 5.5 }) : []),
-    ...(date.or !== null && clear(date.or, [date.on, is]) ? diamond('promised', at(date.or), y, { r: 5 }) : []),
-    ...diamond('promised', at(date.on), y, { r: 5.5 }),
+    ...(date.or !== null && clear(date.or, [date.on, is]) ? [contractDay(at(date.or), y, 8)] : []),
+    contractDay(at(date.on), y, 8),
   ];
 }
 
@@ -792,7 +792,7 @@ export interface Standing {
   today: number;
   dues: number[];
   seconds: (number | null)[];
-  /** The contract's diamonds in the rows. */
+  /** The contract's days in the rows. */
   posts: Post[];
   /** How many dates aren't named, and where the line that says so stands. */
   left: number;
@@ -907,7 +907,8 @@ export function standingMarks(frame: Standing, days: readonly (number | null)[])
 export function standingStill(frame: Standing, facts: SlipFacts, shown: number): SlipLayers {
   const { x0, top, now, rows, tx } = frame;
   const live = rows.at(-1)!;
-  const under: Shape[] = [{ ...CONTRACT, d: down(x0, top, live) }];
+  // Every contract date stands on this edge, each with its own mark, so the edge itself is only ruled.
+  const under: Shape[] = [{ ...CONTRACT, line: 'planned', d: down(x0, top, live) }];
   const over: Shape[] = [];
   const j = trace(facts, facts.sets[shown]!);
   if (j !== null) {
@@ -920,7 +921,7 @@ export function standingStill(frame: Standing, facts: SlipFacts, shown: number):
   if (facts.live) {
     const days = facts.live.on - facts.live.due.on;
     over.push({ ...PAST, d: `M${round(x0)} ${round(top - 4)}V${round(live - (days ? 24 : 0))}${days ? `L${round(asideAt(frame, days))} ${round(live)}` : ''}` });
-    if (Math.abs(asideAt(frame, days) - x0) >= ONE) over.push(...diamond('promised', x0, live, { r: 5.5 }));
+    if (Math.abs(asideAt(frame, days) - x0) >= ONE) over.push(contractDay(x0, live));
     over.push(...diamond('met', asideAt(frame, days), live, { r: 7 }));
   } else {
     const { now: point } = standingPoints(frame, []);
@@ -929,7 +930,7 @@ export function standingStill(frame: Standing, facts: SlipFacts, shown: number):
     over.push({ ...PAST, d: `M${round(x0)} ${round(top - 4)}V${round(first ?? now)}${first !== null ? `L${round(point[1])} ${round(now)}` : ''}` });
     over.push({ ...TODAY, d: across(point[1] + 6, tx - 8, now) });
     const missed = frame.missed.flatMap((y, i) => (y === null ? [] : postsOf([0, ...(frame.seconds[i] === null ? [] : [frame.seconds[i]! - frame.dues[i]!])].map((days) => ({ x: asideAt(frame, days), y })), 5.5)));
-    over.push(...[...missed, ...frame.posts].flatMap(({ x, y, r }) => diamond('promised', x, y, { r })));
+    over.push(...[...missed, ...frame.posts].map(({ x, y }) => contractDay(x, y)));
   }
   if (facts.met.length) over.push(...diamond('met', x0, top, { r: 6 }));
   return { under, over };
@@ -1023,7 +1024,7 @@ export interface Flat {
   x0: number;
   per: number;
   due: number;
-  /** The contract's diamonds. */
+  /** The contract's days. */
   posts: Post[];
   /** How many open dates there are. */
   open: number;
@@ -1088,7 +1089,7 @@ export function flatStill(frame: Flat, facts: SlipFacts, shown: number): SlipLay
   const under: Shape[] = [];
   const over: Shape[] = [];
   const clear = (day: number, of: readonly (number | null)[]) => of.every((other) => other === null || Math.abs(at(other) - at(day)) >= ONE);
-  const promised = (posts: readonly Post[]) => posts.flatMap(({ x, r }) => diamond('promised', x, y, { r }));
+  const promised = (posts: readonly Post[]) => posts.map(({ x, r }) => contractDay(x, y, r * 1.5));
   if (facts.live) return { under, over: [...promised(clear(facts.live.on, [frame.due]) ? frame.posts.slice(0, 1) : []), ...diamond('met', at(facts.live.on), y, { r: 7 })] };
   const [was, is] = [facts.sets[0]!.open.at(-1)!, facts.sets[shown]!.open.at(-1)!];
   if (was.some((on, i) => !same(on, is[i]!))) {
@@ -1113,6 +1114,9 @@ export function flatWords(frame: Flat, facts: SlipFacts, told: number, pen: Slip
   ];
 }
 
+/** How far a heavy line stays from the contract's day: ink on ink would hide it. */
+const BY = 3.5;
+
 /** What go-live's small line is drawn from, as days. */
 export interface GoLiveDays {
   /** Null where nobody has said when the project starts: then nothing says how much has passed. */
@@ -1127,24 +1131,23 @@ export interface GoLiveDays {
 }
 
 /**
- * Go-live's small line: what has passed is solid, the contract is a diamond, and the pace so far is dashed, red past the
- * contract and ink up to it. It stands on glass, where no mark can hide a line under it, so its lines stop short of the diamonds.
- * `per` is how many points a day takes from its first day on, at 1, and `stones` is where the contract's diamonds stand.
+ * Go-live's small line: what has passed is solid, the contract's day stands across it, and the pace so far is dashed, red past
+ * the contract and ink up to it. It stands on glass, where no mark can hide a line under it, so dashes stop short of a mark.
+ * `per` is how many points a day takes from its first day on, at 1, and `stones` is where the contract's days stand.
  */
 export function goLiveLine({ start, today, due, or, pace, live, untold = false }: GoLiveDays, width: number): SlipLayers & { height: number; per: number; stones: readonly number[] } {
   const y = 8;
   const now = live ?? (untold ? Math.min(today, due) : today);
   const from = start ?? Math.min(now, due);
   const to = Math.max(due, or ?? 0, pace ?? 0, now);
-  // A line may end at the edge; a diamond needs its own half before it.
   const end = Math.max(due, or ?? 0, live ?? 0) === to ? width - 8 : width - 1;
   const per = (end - 1) / Math.max(1, to - from);
   const at = (day: number) => 1 + (day - from) * per;
   const met = live === null ? null : at(live);
   // Where two would lie on each other one is drawn: the day it went live, then the contract's first date. The words say both.
   const promised = [due, ...(or === null ? [] : [or])].map(at).filter((x, i, all) => (met === null || !touching(x, met, 5.5)) && (i === 0 || !touching(x, all[0]!)));
-  const quiet = (a: number, b: number): Shape[] => clearOf(promised, a, b, 6).map(([a, b]) => ({ line: 'planned', width: 1.5, d: across(a, b, y) }));
-  const dashed = (a: number, b: number, look: Omit<Shape, 'd'>) => clearOf(promised, a, b, 8).flatMap(([a, b]) => dashes(a, b, y, [5, 4], look));
+  const quiet = (a: number, b: number): Shape[] => clearOf(promised, a, b, 0).map(([a, b]) => ({ line: 'planned', width: 1.5, d: across(a, b, y) }));
+  const dashed = (a: number, b: number, look: Omit<Shape, 'd'>) => clearOf(promised, a, b, 5).flatMap(([a, b]) => dashes(a, b, y, [5, 4], look));
   const past = at(Math.max(from, now));
   const ahead = (): Shape[] => {
     if (pace === null || pace > due) return [...quiet(past, at(due)), ...(pace === null ? [] : dashed(Math.max(past, at(due)), at(pace), { line: 'late', width: 2.5 }))];
@@ -1156,8 +1159,8 @@ export function goLiveLine({ start, today, due, or, pace, live, untold = false }
     stones: promised,
     under: live === null ? ahead() : [],
     over: [
-      ...(start !== null && now > start ? clearOf(promised, at(start), met === null ? past : met - 6, 7).map(([a, b]) => spanBar(a, b, y, { height: 4 })) : []),
-      ...promised.map((x): Shape => ({ d: diamondPath(x, y, 5), line: 'ink', width: 1.75 })),
+      ...(start !== null && now > start ? clearOf(promised, at(start), met === null ? past : met - 6, BY).map(([a, b]) => spanBar(a, b, y, { height: 4 })) : []),
+      ...promised.map((x) => contractDay(x, y, 7)),
       ...(met === null ? [] : diamond('met', met, y, { r: 6 })),
     ],
   };

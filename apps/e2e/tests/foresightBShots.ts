@@ -5,7 +5,7 @@ import { exactly } from './plan-pages';
 import { DAY, like, localeOf, notLoaded, SDD, todayReady, toTop, within, wordsOf } from './shot-page';
 import { answerAsDone, failAnswer, rewriteAnswer } from './shot-states';
 import { dependencyRaisedOn } from './database-clock';
-import { moveDay } from './wadi-ghaim';
+import { dayIs } from './wadi-ghaim';
 
 /**
  * The screenshot matrix's shots of Phase 4b's Not heard yet and private review (docs/foresight.md
@@ -40,7 +40,7 @@ let designsBack: ((request: APIRequestContext) => Promise<void>) | null = null;
 
 /** The project as journey F7 has it, on 10 March 2027; each step is skipped once done. */
 async function radar(request: APIRequestContext): Promise<void> {
-  await moveDay(request, '2027-03-10');
+  await dayIs(request, '2027-03-10');
   await designsBack?.(request);
   designsBack = null;
   await ensureReading(request);
@@ -66,7 +66,7 @@ const ASKED = '2027-03-24';
 /** Layla's ask for word on Write the solution design document, once. */
 async function askedYousef(request: APIRequestContext): Promise<void> {
   await radar(request);
-  await moveDay(request, ASKED);
+  await dayIs(request, ASKED);
   const { lines } = await trpc<{ lines: Line[] }>(request, 'notHeard.list', { projectId: DEMO.project }, 'query');
   const sdd = lines.find((l) => l.kind === 'commitment' && l.name === SDD)!;
   if (!sdd.asked) await trpc(request, 'notHeard.askForWord', { projectId: DEMO.project, key: sdd.key }, 'mutation');

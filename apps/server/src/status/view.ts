@@ -8,7 +8,7 @@
  * it was updated. Guests read no status. The reasons' words are composed in the app from these parts
  * by packages/i18n, the same for every reader of the same kind.
  */
-import { countsForConfidence, currencyDigits, projectDayOf, shownStatus, STATUS_RULE, statusRuleFor, type AgileFinishForecast, type ShownStatus, type FinishChances, type FinishForecast, type ReleaseChances, type ProjectStatus, type StatusResult, type StatusReason, type StatusReasonView } from '@almodeer/domain';
+import { countsForConfidence, currencyDigits, noStatusYet, projectDayOf, shownStatus, STATUS_RULE, statusRuleFor, type AgileFinishForecast, type ShownStatus, type FinishChances, type FinishForecast, type NoStatusReason, type ReleaseChances, type ProjectStatus, type StatusResult, type StatusReason, type StatusReasonView } from '@almodeer/domain';
 
 import { sql, type Db, type Tx } from '@almodeer/db';
 import { clockIn } from '../plan/clock';
@@ -31,7 +31,7 @@ export type ReasonView = StatusReasonView;
  * project with sprints, each release's forecast and why it may be too early (docs/delivery-and-agile.md
  * section 17.3), which its method text names before step 3c's.
  */
-export type ForecastView = Pick<FinishForecast, 'case' | 'today' | 'key' | 'contract' | 'earliest' | 'likely' | 'latest' | 'pace' | 'remaining' | 'needed' | 'baselineSavedOn' | 'against' | 'oneDate' | 'done' | 'delivered'> & {
+export type ForecastView = Pick<FinishForecast, 'case' | 'today' | 'key' | 'contract' | 'earliest' | 'likely' | 'latest' | 'pace' | 'remaining' | 'needed' | 'baselineSavedOn' | 'against' | 'oneDate' | 'done' | 'delivered' | 'unlinked'> & {
   calendar: { workingWeekdays: number[]; holidays: string[] };
   agile: Pick<AgileFinishForecast['agile'], 'method' | 'releases' | 'tooEarly' | 'stepPace'> | null;
   /**
@@ -49,8 +49,8 @@ export interface NoteView {
   byName: string;
   /** The project's day it was written. */
   on: string;
-  /** The status it was written under, and whether the status has changed since. */
-  under: ProjectStatus;
+  /** The status it was written under, and whether the status has changed since; null where there was none to show. */
+  under: ProjectStatus | null;
   changedSince: boolean;
 }
 
@@ -61,8 +61,10 @@ export interface StatusView {
   /**
    * The status as every screen shows it (packages/domain `shownStatus`): "Finished" once the key date's
    * milestone is done with nothing counting against the project, else the rule's status. The leaders read it too.
+   * Null while there is none to show, and `noStatus` says why.
    */
-  shown: ShownStatus;
+  shown: ShownStatus | null;
+  noStatus: NoStatusReason | null;
   since: string;
   /** "Last changed": the project's day the rule ran for, and the moment it was recorded. */
   updated: { on: string; at: string };
@@ -102,7 +104,7 @@ export function reasonView(r: StatusReason, reader: Exclude<StatusReaderKind, 'l
     case 'spent_over_budget':
       return { ...base, key: r.key, spentMinor: amounts ? r.spentMinor : null, plannedMinor: amounts ? r.plannedMinor : null, currency: r.currency, digits: r.digits };
     case 'likely_after_contract':
-      return { ...base, key: r.key, firstOn: r.firstOn, likely: r.likely, contract: r.contract, back: r.back };
+      return { ...base, key: r.key, firstOn: r.firstOn, likely: r.likely, contract: r.contract, back: r.back, ...(r.unlinked ? { unlinked: r.unlinked } : {}) };
     case 'cost_forecast_over':
       return { ...base, key: r.key, firstOn: r.firstOn, forecastMinor: amounts ? r.forecastMinor : null, plannedMinor: amounts ? r.plannedMinor : null, currency: r.currency, digits: r.digits, back: r.back };
     case 'owed_work_at_risk':
@@ -134,6 +136,7 @@ export function forecastView(run: StatusRun, reader: Exclude<StatusReaderKind, '
     oneDate: f.oneDate,
     done: f.done && reader === 'other' ? { on: f.done.on, days: f.done.days } : f.done,
     ...(f.delivered ? { delivered: f.delivered } : {}),
+    ...(f.unlinked ? { unlinked: f.unlinked } : {}),
     calendar: { workingWeekdays: [...cal.workingWeekdays], holidays: [...cal.holidays] },
     agile: 'agile' in f ? { method: (f as AgileFinishForecast).agile.method, releases: (f as AgileFinishForecast).agile.releases, tooEarly: (f as AgileFinishForecast).agile.tooEarly, stepPace: (f as AgileFinishForecast).agile.stepPace } : null,
     chances: run.replay.finish,
@@ -217,7 +220,8 @@ export async function composeStatus(tx: Tx, projectId: string, run: StatusRun | 
   const at = new Date(row.updated_at).toISOString();
   // The project's day the snapshot was computed for, which the pipeline's run knows; screens name "Last changed" on it.
   const on = run?.snapshot && run.snapshot.computedAt === at ? run.snapshot.computedOn : projectDayOf(clock, at);
-  const base = { projectId, reader, status: row.status, shown: shownStatus(row.status, run?.result.forecast.case === 'finished'), since: row.since_on, updated: { on, at }, timeZone, money: { currency, digits: currencyDigits(currency) } };
+  const noStatus = run ? noStatusYet(row.status, run.result.forecast.case) : null;
+  const base = { projectId, reader, status: row.status, shown: noStatus ? null : shownStatus(row.status, run?.result.forecast.case === 'finished'), noStatus, since: row.since_on, updated: { on, at }, timeZone, money: { currency, digits: currencyDigits(currency) } };
   // "How this status is set": version 2 on a project whose work runs in sprints, version 1 otherwise (docs/delivery-and-agile.md section 17.3).
   const used = run ? statusRuleFor(run.read.evidence) : STATUS_RULE;
   const rule: StatusView['rule'] = { key: null, version: used.version, since: used.since, agile: run?.read.evidence.agile ? (run.read.evidence.agile.cadence === 'flow' ? 'flow' : 'sprints') : null };
@@ -237,7 +241,7 @@ export async function composeStatus(tx: Tx, projectId: string, run: StatusRun | 
     rule: { ...rule, key: keyName },
     note:
       row.note_id && row.note && row.note_at && row.note_status
-        ? { id: row.note_id, body: row.note, byName: row.note_by_name ?? '', on: projectDayOf(clock, row.note_at), under: row.note_status, changedSince: row.note_status !== row.status }
+        ? { id: row.note_id, body: row.note, byName: row.note_by_name ?? '', on: projectDayOf(clock, row.note_at), under: noStatus && row.note_status === row.status ? null : row.note_status, changedSince: row.note_status !== row.status }
         : null,
     sponsorName: await sponsorName(tx, projectId),
   };

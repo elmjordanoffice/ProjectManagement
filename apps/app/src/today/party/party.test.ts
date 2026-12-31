@@ -3,14 +3,14 @@ import type { Matter } from '@almodeer/domain';
 import { afterOf, askedOf, onlyOwes, partyLead, sidesOf, whoToAsk, type Between, type Owe, type Owed, type Sides } from './party';
 
 const TODAY = '2027-03-10';
-const owe = (name: string, due: string, more: Partial<Owe> = {}): Owe => ({ taskId: name, name, due, agreed: false, otherDue: null, kept: false, doneOn: null, overdue: false, waitsToStart: false, needs: 0, heldUpBy: [], percentComplete: 0, version: 1, owners: [], ...more });
+const owe = (name: string, due: string, more: Partial<Owe> = {}): Owe => ({ taskId: name, name, due, agreed: false, otherDue: null, kept: false, doneOn: null, overdue: false, waitsToStart: false, needs: 0, heldUpBy: [], freed: null, percentComplete: 0, version: 1, owners: [], ...more });
 const owed = (name: string, due: string, more: Partial<Owed> = {}): Owed => ({ taskId: name, name, due, agreed: false, otherDue: null, kept: false, doneOn: null, needsYou: false, ...more });
 const sides = (youOwe: Owe[], youAreOwed: Owed[] = []): Sides => ({ youOwe, youAreOwed, undated: [] });
 
 const REVIEW = owe('Client review of the design', '2027-02-28', { agreed: true, waitsToStart: true, needs: 2 });
 const DATA = owe('Anonymised test data', '2027-05-23', { agreed: true });
 const ACCEPTED = owed('Solution design accepted', '2027-03-07', { needsYou: true });
-const answer = { kind: 'answer', key: 'answer:1', parts: ['answer:1:1'], state: 'open', on: '2027-04-01', delivery: { id: '1', taskId: 't', taskName: 'Solution design document', round: 1, deliveredOn: '2027-03-18', reviewDue: '2027-04-01', version: 1 } } as Matter;
+const answer = { kind: 'answer', key: 'answer:1', parts: ['answer:1:1'], state: 'open', on: '2027-04-01', delivery: { id: '1', taskId: 't', taskName: 'Solution design accepted', round: 1, deliveredOn: '2027-03-18', reviewDue: '2027-04-01', version: 1, things: ['Solution design document'], reviewDays: 10, silenceAccepts: true } } as Matter;
 const lead = (of: Sides, matters: Matter[] = [], settled = false) => partyLead(of, TODAY, matters, () => settled);
 
 describe('what a guest’s page leads with', () => {

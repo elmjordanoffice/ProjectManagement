@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dayNumber } from '../time';
+import { isContractDay } from './test/laws';
 import {
   alongAt, belowAt, flatMarks, flatSlip, flatStill, flatWords, goLiveLine, asideAt, lying, lyingLeaders, lyingMarks, lyingPeeks, lyingStill, lyingWords, roomMarks, roomRows, roomStill, roomWords, slipBetween, slipDays, slipLane, spreadLabels, standing, standingMarks, standingStill, standingWords,
   type GoLiveDays, type Shape, type SlipFacts, type SlipLabel, type SlipLanding, type SlipPen, type SlipPiece, type SlipRoom,
@@ -162,8 +163,14 @@ const many = (count: number, missed: number, every: number): SlipFacts => {
 const MANY = [many(14, 14, 9), many(14, 3, 20), many(200, 60, 4)];
 /** The least two marks stand apart. */
 const nearest = (all: readonly (readonly [number, number])[]) => Math.min(Infinity, ...all.flatMap((a, i) => all.slice(i + 1).map((b) => Math.hypot(a[0] - b[0], a[1] - b[1]))));
-/** Every diamond of a form: what travels, what holds still, and the dotted ones that were left. */
-const diamondsOf = (marks: { planGround: string; paceGround: string }, still: readonly Shape[]) => [...middles(marks.planGround), ...middles(marks.paceGround), ...middles(dOf([...still], ({ fill }) => fill === 'ground' || fill === 'ink')), ...dotted(dOf([...still], ({ line }) => line === 'planned'))];
+/** The middles of the contract's days. */
+const contractDays = (shapes: readonly Shape[]): [number, number][] =>
+  shapes.filter(isContractDay).map(({ d }) => {
+    const [x, from, to] = numbers(d);
+    return [x!, (from! + to!) / 2];
+  });
+/** Every mark of a form: the diamonds that travel, what holds still, the dotted ones that were left, and the contract's days. */
+const diamondsOf = (marks: { planGround: string; paceGround: string }, still: readonly Shape[]) => [...contractDays(still), ...middles(marks.planGround), ...middles(marks.paceGround), ...middles(dOf([...still], ({ fill }) => fill === 'ground' || fill === 'ink')), ...dotted(dOf([...still], ({ line }) => line === 'planned'))];
 
 const CASES: [string, SlipFacts][] = [
   ['the project as it is', PROJECT],
@@ -218,7 +225,7 @@ describe('the slip line lying down', () => {
     const twice = { ...onDays(14, 51), open: onDays(14, 51).open.map((date, i) => (i === 3 ? { ...date, or: date.on + 14 } : date)) };
     const frame = lying(twice, roomOf(1064), penOf(1));
     const line = lyingStill(frame, twice, 0, penOf(1)).under.find((s) => s.line === 'ink')!;
-    expect(numbers(line.d)[2]).toBeCloseTo(alongAt(frame, twice.open[3]!.or!) - 8, 1);
+    expect(numbers(line.d)[2]).toBeCloseTo(alongAt(frame, twice.open[3]!.or!), 1);
   });
 
   it('is one scale for every change, and holds them all', () => {
@@ -248,7 +255,7 @@ describe('the slip line lying down', () => {
         const labels = lyingWords(frame, facts, told, pen).map((label) => ({ key: label.key, box: boxOf(label, pen) }));
         const marks = lyingMarks(frame, slipDays(set));
         const still = lyingStill(frame, facts, told, pen);
-        const diamonds = [...middles(marks.planGround), ...middles(marks.paceGround), ...middles(dOf(still.over, ({ fill }) => fill === 'ground' || fill === 'ink')), ...dotted(dOf(still.over, ({ line }) => line === 'planned'))];
+        const diamonds = diamondsOf(marks, still.over);
         const lines = [...walk(marks.plan), ...walk(marks.paceLate), ...walk(marks.paceInk), ...steps(dOf(still.over, ({ width: thick }) => thick === 5))];
         const say = (what: string) => wrong.push(`${what} ${JSON.stringify({ width, k, told, facts })}`);
         labels.forEach(({ key, box }, i) => {
@@ -283,7 +290,7 @@ describe('the slip line lying down', () => {
     for (const facts of [twice, onDays(2, 5), onDays(4, null), onDays(-12, -7), wentLive(3, 14)]) {
       const frame = lying(facts, roomOf(1064), pen);
       const marks = lyingMarks(frame, slipDays(facts.sets[0]!));
-      const diamonds = [...middles(marks.planGround), ...middles(marks.paceGround), ...middles(dOf(lyingStill(frame, facts, 0, pen).over, ({ fill }) => fill === 'ground' || fill === 'ink'))];
+      const diamonds = diamondsOf(marks, lyingStill(frame, facts, 0, pen).over);
       for (const { d } of lyingLeaders(frame, facts, 0, pen)) expect(Math.min(...steps(d).flatMap(([x, y]) => diamonds.map((at) => Math.abs(at[0] - x) + Math.abs(at[1] - y))))).toBeGreaterThan(6);
     }
   });
@@ -570,13 +577,13 @@ describe('go-live’s small line', () => {
     expect(looks({ live: day('2027-09-02') })).toEqual([]);
   });
 
-  it('draws what has passed as long as its days, and no line through a diamond', () => {
+  it('draws what has passed as long as its days, and no heavy line through the contract’s day', () => {
     const { under, over } = goLiveLine({ ...facts, today: day('2027-10-01') }, 196);
     const at = (on: number) => 1 + ((on - facts.start!) * 194) / (facts.pace! - facts.start!);
     const [before, after] = over.filter(({ fill }) => fill === 'ink').map(({ d }) => numbers(d));
     expect(before![0]! - 2).toBeCloseTo(1, 1);
-    expect(at(facts.due) - 7).toBeCloseTo(before![0]! - 2 + (at(facts.due) - 8), 0);
-    expect(after![0]! - 2).toBeCloseTo(at(facts.due) + 7, 1);
+    expect(at(facts.due) - 3.5).toBeCloseTo(before![0]! - 2 + (at(facts.due) - 4.5), 0);
+    expect(after![0]! - 2).toBeCloseTo(at(facts.due) + 3.5, 1);
     const late = numbers(under.at(-1)!.d);
     expect(late[0]).toBeCloseTo(at(day('2027-10-01')), 1);
     expect(late.at(-1)).toBeCloseTo(at(facts.pace!), 1);
@@ -584,7 +591,7 @@ describe('go-live’s small line', () => {
     for (const [from, , to] of under.at(-1)!.d.split('M').filter(Boolean).map(numbers)) expect(Math.abs(to! - from! - 5)).toBeLessThan(1);
   });
 
-  it('draws one diamond where two would lie on each other', () => {
+  it('draws one mark where two would lie on each other', () => {
     const diamonds = (over: Partial<GoLiveDays>) => goLiveLine({ ...facts, ...over }, 196).over.filter(({ d }) => !/[a-z]/.test(d)).length;
     expect(diamonds({ or: day('2027-12-31') })).toBe(2);
     expect(diamonds({ or: day('2027-09-07') })).toBe(1);
@@ -606,7 +613,7 @@ describe('go-live’s small line', () => {
     expect(under.map(({ line }) => line)).toEqual(['planned']);
   });
 
-  it('holds every diamond whole, whichever day is its last', () => {
+  it('holds every mark whole, whichever day is its last', () => {
     for (const over of [{}, { pace: null }, { pace: day('2027-08-24') }, { pace: null, or: day('2027-09-14') }, { live: day('2027-09-26') }, { live: day('2027-08-20') }, { live: day('2027-08-31') }]) {
       const drawn = goLiveLine({ ...facts, ...over }, 196);
       // A bar's path is written in steps, a diamond's in places.

@@ -1,12 +1,13 @@
 import type { CommitmentPageWords } from '@almodeer/i18n';
 import { CAUSE_GROUPS, type CauseGroup } from '@almodeer/domain';
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { Face, Stone } from '../../drawings';
 import { Act, FullTable, useLook, Words, type Column } from '../../kit';
 import type { TableGroup } from '../../kit/parts/contract';
 import { Say } from './Say';
-import { comma, isShown, listState, standing, type Piece, type Shown } from './view';
+import { Basis } from './Waits';
+import { comma, isShown, landsLate, listLines, listState, type Piece, type Shown } from './view';
 
 interface ListingProps {
   w: CommitmentPageWords;
@@ -38,7 +39,7 @@ export function Listing({ w, kept, show, onOpen, fromToday, onClear }: ListingPr
         const folds = show === 'all' && (key === 'open' || key === 'kept');
         // What was kept stands folded behind the rest, unless it is all there is.
         const isFolded = folded[key] ?? (key === 'kept' && own.length < rows.length);
-        const past = key === 'open' ? w.landAfter(own.filter((c) => c.lands && c.lands > (c.otherDue ?? c.due)).length, own.length) : null;
+        const past = key === 'open' ? w.landAfter(own.filter((c) => landsLate(w, c) !== null).length, own.length) : null;
         return [
           {
             id: key,
@@ -77,13 +78,30 @@ export function Listing({ w, kept, show, onOpen, fromToday, onClear }: ListingPr
             <Words as="note" balance>
               <Say of={[first]} />
             </Words>
-            {under ? (
-              <Words as="note" tone="mute" balance>
-                {under}
+            {under.map((line, i) => (
+              <Words key={i} as="note" balance>
+                <Say of={line} />
               </Words>
-            ) : null}
+            ))}
           </View>
         </View>
+      );
+    };
+    const lands = (c: Piece) => {
+      const past = c.lands ? landsLate(w, c) : null;
+      return c.lands ? (
+        <>
+          <Words as="note" figures align="end">
+            {w.day(c.lands)}
+          </Words>
+          {past ? (
+            <Words as="note" weight="600" tone="lateInk" align="end" balance>
+              {past}
+            </Words>
+          ) : null}
+        </>
+      ) : (
+        ''
       );
     };
     const all: Record<string, Column<Piece>> = {
@@ -114,7 +132,7 @@ export function Listing({ w, kept, show, onOpen, fromToday, onClear }: ListingPr
           ),
       },
       due: { id: 'due', title: w.list.due, width: 116, end: true, sort: (c) => c.due, cell: (c) => (c.owesNoDay ? '' : w.due(c.due, c.otherDue)) },
-      lands: { id: 'lands', title: w.list.lands, width: 92, end: true, sort: (c) => c.lands, cell: (c) => (c.lands ? w.day(c.lands) : '') },
+      lands: { id: 'lands', title: w.list.lands, width: 116, end: true, sort: (c) => c.lands, cell: lands },
       state: { id: 'state', title: w.list.state, width: tablet ? 244 : 264, sort: (c) => ({ late: 0, risk: 1, open: 2, forecast: 2, none: 2, done: 3 })[c.state] * 10_000 - c.lateBy, cell: state },
       word: {
         id: 'word',
@@ -151,11 +169,17 @@ export function Listing({ w, kept, show, onOpen, fromToday, onClear }: ListingPr
       groups={groups}
       idOf={(c) => c.id}
       onOpen={(c) => onOpen(c.id)}
+      foot={rows.some((c) => landsLate(w, c)) ? <Basis w={w} linked={false} /> : null}
       entry={(c) => ({
         face: <Face size="small" side={c.owners[0]?.side ?? 'none'} {...(c.owners[0] ? { initials: c.owners[0].initials } : null)} />,
         note: (
           <>
-            <Say of={standing(w, c, { brief: true })} />
+            {listLines(w, c).map((line, i) => (
+              <Fragment key={i}>
+                {i ? '\n' : null}
+                <Say of={line} />
+              </Fragment>
+            ))}
             {c.word ? <Words tone="mute">{`\n${w.list.word}: ${w.word(c.word.confidence, c.word.on)}`}</Words> : null}
           </>
         ),

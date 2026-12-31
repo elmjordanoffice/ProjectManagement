@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { settingsPageWords } from '@almodeer/i18n';
+import type { ApproachChoice } from '@almodeer/domain';
+import { approachName, settingsPageWords } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import YoursRoute from '../../../app/app/(app)/settings/index';
 import ProjectRoute from '../../../app/app/(app)/settings/project';
@@ -60,14 +61,28 @@ const SENTENCES = [
   },
 ];
 const asks: Approach = { ...approach, asks: true, conversions: [], can: { ...approach.can, convert: false } };
+/** The panel that changes the way of working, open on another way with everything it would move. */
+const changing = (to: ApproachChoice, who: Answers = { ...qamar, 'approach.conversion': previewed }) => {
+  const { way } = settingsPageWords('en');
+  const { way: ar } = settingsPageWords('ar');
+  const each = [[`${way.change}: ${way.title}`, `${ar.change}: ${ar.title}`] as const, new RegExp(`^(${approachName('en', to)}|${approachName('ar', to)})`)];
+  return served({ at: '/settings/project', answers: who }, () => (
+    <Pressed each={each}>
+      <ProjectRoute />
+    </Pressed>
+  ));
+};
 const holidays = ['2027-02-22', '2027-03-28', '2027-03-29', '2027-03-30', '2027-03-31', '2027-04-01', '2027-09-23'];
 
 /** A person's own settings, and what one of them opens over the page. */
 const me = qamar['me.get'] as Me;
 const quiet: Answers = { ...qamar, 'me.get': { ...me, user: { ...me.user, oneKeyShortcuts: false } } };
+/** The way to every shortcut. */
+const every = (w: ReturnType<typeof settingsPageWords>) => w.keyboard.every;
 const own = (press?: (w: ReturnType<typeof settingsPageWords>) => string, answers: Answers = qamar) => {
   const each = press && [[bare(press(settingsPageWords('en'))), bare(press(settingsPageWords('ar')))] as const];
-  const opened = (it: ReactNode) => (each ? <Pressed each={each}>{it}</Pressed> : it);
+  // On a touch screen the page has no keys to list, so there is nothing to press there.
+  const opened = (it: ReactNode) => (each && (press !== every || !matchMedia('(pointer: coarse)').matches) ? <Pressed each={each}>{it}</Pressed> : it);
   return served({ at: '/settings', answers }, () => opened(<YoursRoute />));
 };
 
@@ -75,8 +90,8 @@ const stories: Stories = {
   yours: own(),
   // No key pressed by itself does anything: the switch is off, and every list of the shortcuts says so.
   'yours-quiet': own(undefined, quiet),
-  shortcuts: own((w) => w.keyboard.every),
-  'shortcuts-quiet': own((w) => w.keyboard.every, quiet),
+  shortcuts: own(every),
+  'shortcuts-quiet': own(every, quiet),
   about: own((w) => w.about.deputy),
   // What only the apps show, by itself.
   'yours-phone': served({ at: '/settings', answers: qamar }, () => <Brief top={<Vibration />} />),
@@ -86,6 +101,9 @@ const stories: Stories = {
   undated: page({ 'projects.get': { ...project, clientName: null, startsOn: null, finishesOn: null } }),
   over: page({ 'projects.get': { ...project, keyDate: { done: true, doneOn: '2027-03-04' } } }),
   sprints: page({}, wadi),
+  // What changing the way of working would move, before it does: every task into the sprints laid out, and back out of them.
+  toSprints: changing('sprints'),
+  toSteps: changing('step_by_step', wadi),
   reader: page({}, reader),
   asks: page({
     'approach.get': {

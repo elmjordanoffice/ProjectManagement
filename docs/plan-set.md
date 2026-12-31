@@ -141,11 +141,13 @@ Every answer is kept with the version. Approving with a point still unanswered i
 
 ## 7. Drafts for the kickoff
 
-Once the kick-off was held, the page is a record of it. It says "Held on 21 January" before anything else (the day the Schedule's kick-off was done; "The work has started" when tasks have started and the Schedule has no kick-off, or no day for it), and nothing on it or on Charter and plans asks for more: copying a draft, changing it, having it written and marking the email as sent stand under "More". An email that nobody marked as sent says so in one line. While the Schedule's own kick-off is still ahead the page helps to prepare it, whatever else has started.
+Once the kick-off was held, the page is a record of it. It says "Held on 21 January" before anything else (the day the Schedule's kick-off was done; "The work has started" when tasks have started and the Schedule has no kick-off, or no day for it), and nothing on it or on Charter and plans asks for more: copying a draft, changing it and having it written stand under "More". An email that nobody marked as sent says so in one line, with "Mark as sent" under it. While the Schedule's own kick-off is still ahead the page helps to prepare it, whatever else has started.
 
 From Charter and plans, Deputy drafts two things:
 - the **kickoff deck outline**: slides with their points;
 - the **first email to the client**: an introduction, the kickoff, and the open issues and questions that only the client can settle.
+
+Each is written in the charter's language, and the page has a switch to the other: the client may read Arabic while the charter is in English. Having it written in the other language replaces the draft, so it is asked first.
 
 Both are drafts. Almodeer sends neither. The manager copies the email and sends it from their own mail. "Mark as sent" records that, which counts as raising the gaps with the client.
 

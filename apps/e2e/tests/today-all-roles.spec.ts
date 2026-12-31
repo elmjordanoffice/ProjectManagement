@@ -127,8 +127,10 @@ test('T2: “Not this week” lets Yousef’s late work go from what needs him u
   const omar = await open(browser, 'omar', `/sponsor?project=${DEMO.project}`);
   const his = omar.getByRole('main');
   await expect(heading(omar, '2 things need you')).toBeVisible();
-  // One question is asked at a time: this one waits in a row, and a press brings it up.
-  await his.getByRole('listitem').getByRole('button', { name: /^Ask Qamar for the interface specification/ }).click();
+  // One question is asked at a time: this one waits beside it with why and by when, and a press brings it up.
+  const waits = tile(omar, '1 more thing needs you');
+  await expect(waits).toContainText('By 24 March');
+  await waits.getByRole('button', { name: /^Give your decision: Ask Qamar for the interface specification/ }).click();
   await darkTile(omar)
     .getByRole('button', { name: /^Not this week: Ask Qamar for the interface specification/ })
     .click();
@@ -136,12 +138,13 @@ test('T2: “Not this week” lets Yousef’s late work go from what needs him u
   await omar.reload();
   await expect(heading(omar, '1 thing needs you')).toBeVisible();
   await expect(darkTile(omar).getByRole('heading', { name: /^Add a second developer/ })).toBeVisible();
-  await expect(his.getByRole('button', { name: /^Ask Qamar for the interface specification/ })).toHaveCount(0);
+  await expect(waits).toHaveCount(0);
+  await expect(his.getByRole('button', { name: /Ask Qamar for the interface specification/ })).toHaveCount(0);
   const { decisions } = await trpc<{ decisions: { id: string; question: string }[] }>(layla.request, 'decisions.list', { projectId: DEMO.project }, 'query');
   await trpc(layla.request, 'decisions.remind', { id: decisions.find((d) => d.question.startsWith('Ask Qamar for the interface specification'))!.id, on: true }, 'mutation');
   await omar.reload();
   await expect(heading(omar, '2 things need you')).toBeVisible();
-  await his.getByRole('listitem').getByRole('button', { name: /^Ask Qamar for the interface specification/ }).click();
+  await waits.getByRole('button', { name: /^Give your decision: Ask Qamar for the interface specification/ }).click();
   await expect(darkTile(omar)).toContainText('Reminded 10 March');
   await omar.context().close();
   await layla.context().close();
@@ -187,12 +190,15 @@ test('T2: Omar’s Today holds the questions across his projects, the earliest f
   await expect(rows.nth(1)).toContainText('Qamar patient portal');
   await expect(rows.nth(1)).toContainText(/24\sMar/);
   await expectAccessible(page);
-  // The answer is given here, over the list.
+  // The answer is given here, over the list. An approval goes without a reason; a decline asks for one.
   await rows.nth(0).getByRole('button', { name: /^Give your answer/ }).click();
   const panel = page.getByRole('dialog', { name: /^Add a second developer/ });
+  const send = panel.getByRole('button', { name: /^Send to Layla/ });
+  await panel.getByRole('button', { name: 'Decline', exact: true }).click();
+  await expect(send).toBeDisabled();
   await panel.getByRole('button', { name: 'Approve', exact: true }).click();
-  await panel.getByRole('textbox', { name: 'Your reason, in one line' }).fill('Agreed for the eight weeks of the integration.');
-  await panel.getByRole('button', { name: /^Send to Layla/ }).click();
+  await expect(panel.getByRole('textbox', { name: 'Add a note (optional)' })).toHaveValue('');
+  await send.click();
   await expect(page.getByRole('main').getByText('Approved. Sent to Layla', { exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\/sponsor$/);
   await expect(heading(page, 'One thing needs you on one project')).toBeVisible();

@@ -38,6 +38,15 @@ describe('what the room asks about', () => {
     ]);
   });
 
+  it('says both dates of what the contract gives two, on every sign about it, also in a rehearsal held before', () => {
+    const both = [
+      sign('S1', 'no_room_before_date', { taskIds: ['m4'], date: '2027-06-15' }),
+      sign('S2', 'no_room_before_date', { taskIds: ['m5'], date: '2027-08-03' }),
+      sign('S3', 'two_dates', { taskIds: ['m4'], date: '2027-06-15', altDate: '2027-06-22' }),
+    ];
+    expect(signsOf({ signs: both } as unknown as Rehearsal, 'en').map((item) => item.lead!.facts.altDate)).toEqual(['2027-06-22', undefined, '2027-06-22']);
+  });
+
   it('asks about the signs themselves in code’s own words, never by the name Deputy was given', () => {
     const [item] = signsOf({ signs: [{ ...sign('S1', 'holidays_missing'), options: [{ key: 'try_holidays', tryChange: { kind: 'days_off' } }] }] } as unknown as Rehearsal, 'en');
     expect(item).toMatchObject({ way: null, changes: [{ words: 'Try them in What if…', moves: null, tries: { kind: 'days_off' } }] });

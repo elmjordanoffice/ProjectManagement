@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { flowDaysShown, flowRoles, layoutFlowOverTime } from './flow';
+import { flowDaysShown, layoutFlowOverTime } from './flow';
 
 const COLUMNS = [
   { id: 'todo', category: 'not_started' as const },
@@ -15,21 +15,10 @@ const DAYS = [
 ];
 
 describe('flow over time (section 14.2, decision E60)', () => {
-  it('gives each column one tone on every bar: the column the title names in ink, the others in ink-muted, done in ink when it names none', () => {
-    expect([...flowRoles(COLUMNS, 'doing')]).toEqual([
-      ['todo', 'inkMuted'],
-      ['doing', 'ink'],
-      ['review', 'inkMuted'],
-      ['done', 'inkMuted'],
-    ]);
-    expect([...flowRoles(COLUMNS)]).toEqual([
-      ['todo', 'inkMuted'],
-      ['doing', 'inkMuted'],
-      ['review', 'inkMuted'],
-      ['done', 'ink'],
-    ]);
-    const l = layoutFlowOverTime({ columns: COLUMNS, days: DAYS, emphasis: 'doing', width: 390, drawing: 'phone', labelWidth: 80 });
-    for (const bar of l.bars) for (const p of bar.parts) expect(p.role).toBe(p.columnId === 'doing' ? 'ink' : 'inkMuted');
+  it('says of each part on every bar what its column is, so the drawing can tell done from in progress and from to do', () => {
+    const l = layoutFlowOverTime({ columns: COLUMNS, days: DAYS, width: 390, drawing: 'phone', labelWidth: 80 });
+    const kinds = new Map(COLUMNS.map((c) => [c.id, c.category]));
+    for (const bar of l.bars) for (const p of bar.parts) expect(p.category).toBe(kinds.get(p.columnId));
   });
 
   it('names the first working day of each week and the first day of flow under the axis, and marks today', () => {
@@ -53,10 +42,10 @@ describe('flow over time (section 14.2, decision E60)', () => {
     const l = layoutFlowOverTime({ columns: COLUMNS, days: DAYS, width: 390, drawing: 'phone', labelWidth: 80 });
     expect(l.barWidth).toBe(8);
     const last = l.bars.at(-1)!;
-    expect(last.parts.map((p) => [p.columnId, p.count, p.role])).toEqual([
-      ['done', 1, 'ink'],
-      ['doing', 2, 'inkMuted'],
-      ['todo', 1, 'inkMuted'],
+    expect(last.parts.map((p) => [p.columnId, p.count, p.category])).toEqual([
+      ['done', 1, 'done'],
+      ['doing', 2, 'in_progress'],
+      ['todo', 1, 'not_started'],
     ]);
     // Each part sits 2 above the one below it.
     expect(last.parts[0]!.y - (last.parts[1]!.y + last.parts[1]!.height)).toBeCloseTo(2, 5);

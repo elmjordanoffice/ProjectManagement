@@ -1,5 +1,5 @@
 import { dayNumber } from '../time';
-import { diamond, spanBar, touching } from './marks';
+import { contractDay, diamond, spanBar, touching } from './marks';
 import { across, clearOf, dashes, dayScale, down, type Shape } from './shapes';
 
 /** A project's own dates, as go-live's small line takes them. Every date is "2026-03-10". */
@@ -64,18 +64,19 @@ export function projectLine(width: number, dates: ProjectDates, calendar: Projec
   // Where two would lie on each other one is drawn: the day it went live, then the contract's, then the landing. The words say both.
   const promised = [due, ...(second === null ? [] : [second])].filter((x, i) => (met === null || !touching(x, met, mark)) && (i === 0 || !touching(x, due, mark)));
   const landing = lands === null || promised.some((x) => touching(x, lands, mark)) ? null : lands;
-  const marksOn = [...promised, ...(landing === null ? [] : [landing])];
+  // Only what is heavy keeps clear of the contract's day; every line keeps clear of a diamond.
+  const free = (from: number, to: number, by: number, clear: number, least?: number) => clearOf(promised, from, to, by, least).flatMap(([a, b]) => clearOf([landing, met].filter((x) => x !== null), a, b, clear, least));
   const shapes: Shape[] = [];
-  const rest = (from: number, to: number) => shapes.push(...clearOf(marksOn, from, to, mark + 1, 1).map(([a, b]): Shape => ({ d: across(a, b, y), line: 'planned', width: 1.5 })));
+  const rest = (from: number, to: number) => shapes.push(...free(from, to, 0, mark + 1, 1).map(([a, b]): Shape => ({ d: across(a, b, y), line: 'planned', width: 1.5 })));
   if (met === null) {
     rest(today, due);
-    if (landing !== null && going?.late) shapes.push(...clearOf(marksOn, Math.max(due, today + 4), landing, mark + 2.5).flatMap(([a, b]) => dashes(a, b, y, [5, 4], { line: 'late', width: 2.5 })));
+    if (landing !== null && going?.late) shapes.push(...free(Math.max(due, today + 4), landing, 5, mark + 2.5).flatMap(([a, b]) => dashes(a, b, y, [5, 4], { line: 'late', width: 2.5 })));
   }
   // Nothing is drawn past the contract's date for a reader who isn't told whether it is live.
   const passed = met ?? (dates.untold ? Math.min(today, due) : today);
-  if (dates.start) shapes.push(...clearOf(met === null ? marksOn : [...marksOn, met], calendar.at(dates.start), passed, mark + 2, 1).map(([a, b]) => spanBar(a, b, y, { height: past })));
+  if (dates.start) shapes.push(...free(calendar.at(dates.start), passed, 3.5, mark + 2, 1).map(([a, b]) => spanBar(a, b, y, { height: past })));
   if (landing !== null) shapes.push(...diamond('forecast', landing, y, { r: mark, tone: going?.late ? 'late' : 'ink' }));
-  shapes.push(...promised.flatMap((x) => diamond('promised', x, y, { r: mark })), ...(met === null ? [] : diamond('met', met, y, { r: mark })));
+  shapes.push(...promised.map((x) => contractDay(x, y, mark * 1.5)), ...(met === null ? [] : diamond('met', met, y, { r: mark })));
   shapes.push({ d: down(today, 1, height - 1), line: 'today', width: 2.5, round: true });
   return { shapes, today, due, lands };
 }

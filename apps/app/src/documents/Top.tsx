@@ -7,7 +7,7 @@ import { Cover, coverHeight, Filed, NoCover } from '../kit/sheet';
 import type { Held } from './held';
 import type { Shelved } from './useShelf';
 
-const WIDE = { desktop: [232, 168], tablet: [212, 150], phone: [132, 92] } as const;
+const WIDE = { desktop: [232, 168], tablet: [212, 150], phone: [120, 96] } as const;
 const GAP = 32;
 /** The least a readout needs beside the pages, and the most it takes. */
 const READOUT = [288, 340] as const;
@@ -24,9 +24,10 @@ export function useRoomBeside(pages: number): number | null {
 /** A place for a file that isn't here, with what asks for it. */
 export interface Gap {
   key: string;
-  /** Written on it. */
+  /** What it would be. */
   words: string;
-  note: string;
+  /** What the page's first words don't say of it already. */
+  note: string | null;
   said: string;
   onPress: (() => void) | null;
 }
@@ -36,7 +37,7 @@ export function Pages({ of, files, gaps, end }: { of: Shelved; files: readonly H
   const { width } = usePage();
   const w = documentsPageWords(locale);
   const phone = layout === 'phone';
-  const gap = phone ? 14 : GAP;
+  const gap = phone ? 12 : GAP;
   const n = files.length + gaps.length;
   // One page is the larger. Where they don't fit beside each other they are all as wide as the line allows.
   const [first, rest] = WIDE[layout];
@@ -56,13 +57,13 @@ export function Pages({ of, files, gaps, end }: { of: Shelved; files: readonly H
     return pages ? [`${pluralise(locale, w.page.pages, pages)}${locale === 'ar' ? '، ' : ', '}${day}`] : [interpolate(w.on[f.state as keyof typeof w.on] ?? '{date}', { date: day })];
   };
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap, flexWrap: large ? 'wrap' : 'nowrap', marginTop: phone ? 22 : 32 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap, flexWrap: large ? 'wrap' : 'nowrap' }}>
       {files.map((f, i) => (
         <Filed key={f.id} width={wide(i)} tall={tall} cover={() => <Cover {...of.cover(f)} width={wide(i)} />} name={f.name} record={f.record} notes={noteOf(f, wide(i))} to={f.href ? { href: f.href } : null} />
       ))}
       {gaps.map((g, i) => {
         const w1 = wide(files.length + i);
-        return <Filed key={g.key} width={w1} tall={tall} cover={(on) => <NoCover heard width={w1} strong={on}>{g.words}</NoCover>} name={w.page.missing} notes={[g.note]} to={g.onPress ? { onPress: g.onPress } : null} />;
+        return <Filed key={g.key} width={w1} tall={tall} cover={(on) => <NoCover width={w1} strong={on} />} name={g.words} heard={g.note === w.page.missing ? null : w.page.missing} notes={g.note ? [g.note] : []} to={g.onPress ? { onPress: g.onPress } : null} />;
       })}
       {end}
     </View>
@@ -73,7 +74,7 @@ export function Pages({ of, files, gaps, end }: { of: Shelved; files: readonly H
 export function Readout({ title, rows, lost, width }: { title: string; rows: readonly { count: number; words: string; open: Press }[]; /** That one of them didn't come. */ lost?: ReactNode; /** Beside the pages; without it, under them. */ width?: number }) {
   const { locale } = useLook();
   return (
-    <View style={width ? { width, marginStart: 'auto', alignSelf: 'flex-end', paddingBottom: 52 } : { maxWidth: 560, marginTop: 28 }}>
+    <View style={width ? { width, marginStart: 'auto', alignSelf: 'flex-end', paddingBottom: 52 } : { maxWidth: 560 }}>
       <Heading size="name">{title}</Heading>
       <View style={{ marginTop: 6 }}>
         <Rows label={title}>
@@ -91,10 +92,12 @@ export function Readout({ title, rows, lost, width }: { title: string; rows: rea
 
 /** What the contract names and nobody has added. */
 export function useGaps(of: Shelved, onAdd: ((file: string) => void) | null): Gap[] {
+  // Where a file is missing the page leads with it, so its place doesn't say it again.
+  const told = of.asks.is === 'missing';
   const { locale } = useLook();
   const w = documentsPageWords(locale);
   return of.missing.map((f) => {
     const words = clauseLabel(locale, f.name);
-    return { key: f.name, words, note: w.page.asked, said: interpolate(w.go.add, { file: words }), onPress: onAdd ? () => onAdd(f.name) : null };
+    return { key: f.name, words, note: told ? null : w.page.missing, said: interpolate(w.go.add, { file: words }), onPress: onAdd ? () => onAdd(f.name) : null };
   });
 }

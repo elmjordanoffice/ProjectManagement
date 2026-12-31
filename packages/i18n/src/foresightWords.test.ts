@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chancesLine, chancesMethod, outsideCard, outsideLine, releaseChancesLine, stretchRows, type ChancesForWords } from './foresightWords';
+import { chancesLine, chancesMethod, chancesSaid, outsideCard, outsideLine, releaseChancesLine, releaseChancesSaid, stretchRows, type ChancesForWords } from './foresightWords';
 
 const stretch = (to: string, finish: string, beyond = false) => ({ from: '2027-02-07', to, doneDays: 13.5, plannedDays: 40, pace: 0.34, finish, beyond });
 const chances = (over: Partial<ChancesForWords> = {}): ChancesForWords => ({
@@ -32,28 +32,34 @@ describe('the chances in words (docs/foresight.md sections 5.2 to 5.4)', () => {
   });
 
   it('gives m of k by the contract date and the slowest date', () => {
-    expect(chancesLine('en', chances())).toBe('If the rest went like each of the 8 four-week stretches so far, 3 would finish by the contract date, 31 August 2027, and the slowest on 3 February 2028.');
-    expect(chancesLine('en', chances({ m: 0 }))).toBe('If the rest went like each of the 8 four-week stretches so far, none would finish by the contract date, 31 August 2027; the slowest would finish on 3 February 2028.');
-    expect(chancesLine('en', chances({ m: 8 }))).toBe('If the rest went like each of the 8 four-week stretches so far, all would finish by the contract date, 31 August 2027; the slowest on 3 February 2028.');
-    expect(chancesLine('en', chances({ m: null, contract: null }))).toBe('If the rest went like each of the 8 four-week stretches so far, the fastest would finish on 20 August 2027 and the slowest on 3 February 2028.');
-    expect(chancesLine('en', chances({ k: 20, m: 13, percent: { value: 65, bound: 'about' } }))).toMatch(/\(about 65% of them\)$/);
-    expect(chancesLine('en', chances({ slowestBeyond: true }))).toBe(
-      'If the rest went like each of the 8 four-week stretches so far, 3 would finish by the contract date, 31 August 2027, and the slowest would take more than five times as long as planned.',
-    );
-    expect(chancesLine('ar', chances())).toContain('في 3 منها');
+    const EACH = 'Each is the rest of the plan at the pace of one of the 8 four-week stretches so far.';
+    const line = (over: Partial<ChancesForWords> = {}) => chancesSaid('en', chances(over));
+    expect(line()).toEqual({ said: '3 of 8 make 31 August 2027. Slowest: 3 February 2028.', each: EACH });
+    expect(line({ m: 1 })!.said).toBe('1 of 8 makes 31 August 2027. Slowest: 3 February 2028.');
+    expect(line({ m: 0 })!.said).toBe('None of 8 makes 31 August 2027. Slowest: 3 February 2028.');
+    expect(line({ m: 8 })!.said).toBe('All 8 make 31 August 2027. Slowest: 3 February 2028.');
+    expect(line({ m: null, contract: null })!.said).toBe('Fastest: 20 August 2027. Slowest: 3 February 2028.');
+    expect(line({ k: 20, m: 13, percent: { value: 65, bound: 'about' } })!.said).toBe('13 of 20 make 31 August 2027 (about 65%). Slowest: 3 February 2028.');
+    expect(line({ slowestBeyond: true })!.said).toBe('3 of 8 make 31 August 2027. Slowest: more than five times as long as planned.');
+    expect(line({ m: null, contract: null, slowestBeyond: true })!.said).toBe('Fastest: 20 August 2027. Slowest: more than five times as long as planned.');
+    expect(chancesLine('en', chances())).toBe(`3 of 8 make 31 August 2027. Slowest: 3 February 2028. ${EACH}`);
   });
 
   it('gives its dates short, each on one line, for a screen that writes every date short, as What if does', () => {
-    expect(chancesLine('en', chances({ m: 0 }), { dates: 'short' })).toBe(
-      'If the rest went like each of the 8 four-week stretches so far, none would finish by the contract date, 31\u00a0Aug\u00a02027; the slowest would finish on 3\u00a0Feb\u00a02028.',
-    );
+    expect(chancesSaid('en', chances({ m: 0 }), { dates: 'short' })!.said).toBe('None of 8 makes 31\u00a0Aug\u00a02027. Slowest: 3\u00a0Feb\u00a02028.');
     expect(chancesLine('en', chances({ m: 0 }))).toContain('31 August 2027');
   });
 
-  it('says in Arabic "each of the four-week stretches so far", never "the last four weeks", with their count once', () => {
-    expect(chancesLine('ar', chances({ m: 0 }))).toBe(
-      'لو سار باقي العمل كما سارت كل واحدة من فترات الأسابيع الأربعة حتى الآن، وعددها 8، لما انتهى بحلول موعد العقد 31 أغسطس 2027 في أيٍّ منها، ولانتهى في أبطئها يوم 3 فبراير 2028.',
-    );
+  it('says in Arabic "each of the four-week stretches so far", never "the last four weeks", with their count once in each sentence', () => {
+    const { said, each } = chancesSaid('ar', chances({ m: 0 }))!;
+    expect(said).toBe('ولا واحدة من 8 تنتهي بحلول 31 أغسطس 2027. أبطؤها: 3 فبراير 2028.');
+    expect(each).toBe('كل واحدة منها هي باقي الخطة بوتيرة إحدى فترات الأسابيع الأربعة حتى الآن، وعددها 8.');
+    expect([1, 2, 3, 8].map((m) => chancesSaid('ar', chances({ m }))!.said.split('. ')[0])).toEqual([
+      'واحدة من 8 تنتهي بحلول 31 أغسطس 2027',
+      'اثنتان من 8 تنتهيان بحلول 31 أغسطس 2027',
+      '3 من 8 تنتهي بحلول 31 أغسطس 2027',
+      'كلها تنتهي بحلول 31 أغسطس 2027، وعددها 8',
+    ]);
     expect(chancesLine('ar', chances())).not.toContain('الماضية');
   });
 
@@ -65,8 +71,8 @@ describe('the chances in words (docs/foresight.md sections 5.2 to 5.4)', () => {
     expect(chancesMethod('ar', chances(), 'Go-live', 'manager')!.stretchesTitle).toBe('8 فترات من أربعة أسابيع.');
     expect(chancesMethod('ar', chances({ k: 2 }), 'Go-live', 'manager')!.stretchesTitle).toBe('فترتان من أربعة أسابيع.');
     expect(m.replayBody).toContain('when Go-live would finish. 1 of the 8 finish by the contract date.');
-    expect(m.stretchesBody).toContain('It ran from 34 to 59 days done in every 100 owed; in the last four weeks, 34 in every 100.');
-    expect(m.critical).toBe('since the baseline: 73 days done in every 100 planned, against 73 for all work free to go ahead.');
+    expect(m.stretchesBody).toContain('from 34 to 59 days in every 100, and 34 in the last four weeks.');
+    expect(m.critical).toBe('Since the baseline, 73 days got done in every 100 planned, against 73 for all work free to go ahead.');
     expect(chancesMethod('en', chances({ critical: null }), 'Go-live', 'manager')!.critical).toBe('The critical path has had too little planned work to measure yet.');
     const rows = stretchRows('en', chances());
     expect(rows.show).toBe('Show the 2 stretches');
@@ -96,7 +102,7 @@ describe('the chances in words (docs/foresight.md sections 5.2 to 5.4)', () => {
     const early = chances({ case: 'too_early', k: 5, m: null, fastest: null, slowest: null });
     const m = chancesMethod('en', early, 'Go-live', 'manager')!;
     expect(m.replayBody).toBe(
-      "Once the project has eight stretches, Almodeer plays the rest of the Schedule at each one’s pace, keeping the links and the project’s working days, and reads when Go-live would finish. It has 5 so far, so no date is worked out from them yet.",
+      "Once the project has eight stretches, the rest of the Schedule is worked out once at each one’s pace, with its links and the project’s working days, to see when Go-live would finish. It has 5 so far, so no date is worked out from them yet.",
     );
     expect(m.replayBody).not.toMatch(/of the 5|by the contract date/);
     expect(chancesMethod('ar', early, 'Go-live', 'manager')!.replayBody).not.toMatch(/من أصل/);
@@ -122,6 +128,17 @@ describe('a release\'s chances (section 5.5)', () => {
     expect(releaseChancesLine('en', { ...base, case: 'chances', k: 5, m: 2, slowest: '2027-08-12' }, 'Release 2')).toBe(
       'If every sprint from now went like each of the last 5, Release 2 would be done by its due date, 1 July 2027, in 2 of them, and at the slowest by 12 August 2027.',
     );
+  });
+
+  it('leads with the count where the page draws them, and says once what is assumed', () => {
+    const c = { case: 'chances' as const, cadence: 'sprints' as const, k: 5, m: 3, due: '2027-04-29', slowest: '2027-05-06', nothing: 0 };
+    const day = (date: string) => date.slice(5);
+    expect(releaseChancesSaid('en', c, day)).toEqual({ count: '3 of 5 make 04-29. Slowest: 05-06.', basis: 'Counted as if every sprint from now went like each of the last 5.' });
+    expect(releaseChancesSaid('en', { ...c, m: 0, slowestBeyond: true, nothing: 1 }, day)!.count).toBe('None of 5 makes 04-29. Slowest: more than five times as many sprints as their average. In 1 of them nothing was finished, so it would never be done.');
+    expect(releaseChancesSaid('en', { ...c, cadence: 'flow', k: 8, m: 1 }, day)).toEqual({ count: '1 of 8 makes 04-29. Slowest: 05-06.', basis: 'Counted as if every week from now went like each of the 8 four-week stretches so far.' });
+    expect(releaseChancesSaid('ar', c, day)!.count).toBe('3 من 5 بحلول 04-29. الأبطأ: 05-06.');
+    expect(releaseChancesSaid('en', { ...c, case: 'too_early', k: 3, m: null }, day)).toEqual({ count: null, basis: 'Too early for chances: they need five closed sprints, and 3 have closed.' });
+    expect(releaseChancesSaid('en', { ...c, case: 'delivered' }, day)).toBeNull();
   });
 
   it('says a nearly empty sprint takes more than five times their average, with no far-off date', () => {

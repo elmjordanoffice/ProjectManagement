@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SponsorHome } from '../../status/data';
-import { everyDate, inTurn, nextDates, otherDates, statusSaid, stoodOf, valueDue } from './sponsor';
+import { everyDate, inTurn, nextDates, otherDates, reasonsOf, standsSaid, statusSaid, stoodOf, valueDue } from './sponsor';
 
 type Milestone = SponsorHome['milestones'][number];
 const milestone = (over: Partial<Milestone> & Pick<Milestone, 'id'>): Milestone => ({ name: over.id, key: false, done: false, doneOn: null, due: null, source: null, other: null, restToPlan: null, atPace: null, late: false, after: false, ...over });
@@ -15,7 +15,7 @@ const status = (over: Partial<SponsorHome['status']> = {}) => ({ shown: 'at_risk
 describe('how it stands, for someone who only follows the project', () => {
   const read = (over: object) => statusSaid(stoodOf(status({ shown: 'on_track', ...over })), '2027-01-10').kind;
   it('says the status they were given, though no milestone was given with it', () => {
-    expect([read({}), read({ forecast: null }), read({ shown: 'at_risk' }), read({ forecast: { case: 'no_schedule' } })]).toEqual(['track', 'track', 'trouble', 'began']);
+    expect([read({}), read({ forecast: null }), read({ shown: 'at_risk' }), read({ shown: null, noStatus: 'no_schedule' }), read({ shown: null, noStatus: 'unlinked' })]).toEqual(['track', 'track', 'trouble', 'began', 'none']);
   });
 });
 
@@ -38,8 +38,17 @@ describe('what is asked of the sponsor', () => {
 });
 
 describe('how it stands, in the page’s words', () => {
+  it('says there is no status yet while no work leads to go-live, and why', () => {
+    const forecast = { case: 'unlinked', contract: { date: '2027-08-31', source: null }, unlinked: { workEnds: '2027-11-30', work: true } };
+    const unlinked = status({ shown: null, noStatus: 'unlinked', forecast: forecast as unknown as SponsorHome['status']['forecast'] });
+    expect(standsSaid({ locale: 'en', today: '2027-03-10' }, { status: unlinked, milestones: all }, '2027-01-10').lines.join(' ')).toBe('No status yet');
+    const said = (locale: 'en' | 'ar') => reasonsOf(locale, unlinked, { missed: () => '' }).map(({ text }) => text.replace(/\u00a0/g, ' '));
+    expect(said('en')).toEqual(['No work leads to go-live yet. The contract asks for 31 August 2027. The work ends on 30 November 2027 if the rest goes to plan.']);
+    expect(said('ar')[0]).toMatch(/^لا عمل يوصل إلى التشغيل بعد\. /);
+  });
+
   it('says a project with no plan yet has only begun, and never that it is on track', () => {
-    expect(statusSaid({ status: status({ shown: 'on_track' }), milestones: [] }, '2027-01-10')).toEqual({ kind: 'began', on: '2027-01-10' });
+    expect(statusSaid({ status: status({ shown: null, noStatus: 'no_schedule' }), milestones: [] }, '2027-01-10')).toEqual({ kind: 'began', on: '2027-01-10' });
     expect(statusSaid({ status: status({ shown: 'on_track' }), milestones: all }, '2027-01-10')).toEqual({ kind: 'track', on: '2027-03-08' });
     expect(statusSaid({ status: status({ shown: 'off_track' }), milestones: all }, null)).toEqual({ kind: 'trouble', status: 'off', on: '2027-03-08' });
     expect(statusSaid({ status: status({ shown: 'finished' }), milestones: [{ ...live, done: true, doneOn: '2027-08-25' }] }, null)).toEqual({ kind: 'live', on: '2027-08-25' });

@@ -1,4 +1,4 @@
-import { changeDates, changeFacts, workOutScenario, type FinishForecast, type WhatIfChange, type WhatIfPlan } from '@almodeer/domain';
+import { changeDates, workOutScenario, type FinishForecast, type WhatIfChange, type WhatIfPlan } from '@almodeer/domain';
 import { planHomeWords, type PlanHomeWords } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { PlanHome } from '@/planHome/PlanHome';
@@ -38,7 +38,6 @@ const keptOf = (key: WhatIfKey, over: Partial<Kept> = {}): Kept => ({
   version: 1,
   stale: false,
   applies: key !== 'messaging',
-  facts: changeFacts(change, four[key].changes),
   dates: datesOf(four[key].changes),
   ...over,
 });

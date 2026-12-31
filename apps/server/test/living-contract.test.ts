@@ -355,7 +355,7 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
     await expect(l.api('hana').acceptance.share.mutate(delivery)).rejects.toSatisfy((e) => message(e) === 'notAllowed');
     delivery.version = (await l.api('layla').acceptance.share.mutate(delivery)).version;
     const waiting = await l.api('salma').acceptance.waiting.query({ projectId: P });
-    expect(waiting).toEqual([{ id: delivery.id, taskId: M2, taskName: 'Solution design accepted', round: 1, deliveredOn: '2027-03-10', reviewDue: '2027-03-24', version: delivery.version }]);
+    expect(waiting).toEqual([{ id: delivery.id, taskId: M2, taskName: 'Solution design accepted', round: 1, deliveredOn: '2027-03-10', reviewDue: '2027-03-24', version: delivery.version, things: [], reviewDays: 10, silenceAccepts: true }]);
     for (const who of ['layla', 'hana', 'yousef', 'omar', 'rami', 'faris'] as const) expect(await l.api(who).acceptance.waiting.query({ projectId: P }), who).toEqual([]);
   });
 
@@ -409,7 +409,7 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
         'Total fee: SAR 4,800,000',
         'Instalment: 20%',
         'Amount requested: SAR 960,000',
-        'VAT: Excluding VAT (clause 8.1)',
+        'VAT: Not included; the invoice adds it (clause 8.1)',
         'Due 45 days after Qamar Health Cluster receives the valid invoice',
         'This is a payment request, not a tax invoice. Issue the invoice from your finance system.',
       ]),
@@ -469,6 +469,9 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
     await expect(l.api('layla').payments.fromEvent.mutate({ projectId: P, payFactId: signature.id, on: '2027-03-11', note: 'The agreement was signed.' })).rejects.toSatisfy(
       because('dateInFuture'),
     );
+    // The day the work starts (clause 3.1) is never the day it was signed: the contract gives that one itself, and saying they are one changes nothing.
+    for (const signedAtStart of [false, true])
+      await expect(l.api('layla').payments.fromEvent.mutate({ projectId: P, payFactId: signature.id, on: '2027-01-10', note: 'The agreement was signed.', signedAtStart })).rejects.toSatisfy(because('dayItStarts'));
     // What happened is the project manager's to say: a request for an event carries their note.
     await expect(l.api('layla').payments.fromEvent.mutate({ projectId: P, payFactId: signature.id, on: '2026-12-01', note: ' ' })).rejects.toSatisfy(
       (e) => code(e) === 'BAD_REQUEST',

@@ -184,11 +184,19 @@ test.describe('accessibility of the new screens', () => {
         await presetLook(page, locale, appearance);
         await signInAs(page, USERS.omar.email, '/sponsor');
         const answers = page.getByRole('main').getByRole('group', { name: words.answer });
-        // Two questions wait, and one is asked at a time.
+        // Two questions wait, and one is asked at a time, with its answers under it.
         await expect(answers).toHaveCount(1);
-        await answers.first().getByRole('button', { name: words.options.approve, exact: true }).click();
-        // The answer goes with a line of why, so the button says what is still missing.
+        await expect(darkTile(page).getByRole('group', { name: words.answer })).toHaveCount(1);
         const send = page.getByRole('main').getByRole('button', { name: new RegExp(`^${words.send(USERS.layla.name)}`) });
+        // An approval may go as it is.
+        await answers.getByRole('button', { name: words.options.approve, exact: true }).click();
+        await expect(page.getByRole('main').getByRole('textbox', { name: words.reasonToo, exact: true })).toBeVisible();
+        await expect(send).toBeEnabled();
+        await expect(page.getByText(words.notYet.reason, { exact: true })).toHaveCount(0);
+        await expectAccessible(page);
+        // Any other answer goes with a line of why, so the button says what is still missing.
+        await answers.getByRole('button', { name: words.options.decline, exact: true }).click();
+        await expect(page.getByRole('main').getByRole('textbox', { name: words.reason, exact: true })).toBeVisible();
         await expect(send).toBeDisabled();
         await expect(send).toHaveAccessibleDescription(words.notYet.reason);
         await expect(page.getByText(words.notYet.reason, { exact: true })).toBeVisible();
@@ -241,7 +249,7 @@ test('C8: the sponsor’s Today, on a phone: the two decisions first, the status
   await expect(panel).toContainText('The dates and reasons behind it last changed 10 March 2027, 09:00');
   await panel.getByRole('button', { name: 'Close', exact: true }).click();
 
-  // Omar approves the second developer, and takes the escalation on, each with a reason of one line, where the question stands.
+  // Omar approves the second developer, and takes the escalation on, each with a line of why, where the question stands.
   // One is asked at a time, the first by its day; the other waits in a row with its own.
   await expect(darkTile(omar).getByRole('heading', { name: /^Add a second developer/ })).toBeVisible();
   await expect(darkTile(omar)).toContainText('By 15 March');
@@ -251,7 +259,7 @@ test('C8: the sponsor’s Today, on a phone: the two decisions first, the status
     .click();
   const answer = omar.getByRole('dialog');
   await answer.getByRole('button', { name: 'Approve', exact: true }).click();
-  await answer.getByRole('textbox', { name: 'Your reason, in one line' }).fill('Eight weeks of a second developer keeps the integration on its date.');
+  await answer.getByRole('textbox', { name: 'Add a note (optional)' }).fill('Eight weeks of a second developer keeps the integration on its date.');
   await answer.getByRole('button', { name: /^Send to Layla/ }).click();
   await expect(home.getByText('Approved. Sent to Layla', { exact: true })).toBeVisible();
   await expect(heading(omar, '1 thing needs you')).toBeVisible();
@@ -428,7 +436,7 @@ test('C11: Report and Project health: the status Omar sees, the stage and the wa
   await expect(finish).toContainText(/to\s+8\s+December,\s+99\s+days\s+late/);
   await expect(finish).toContainText(/26\s+September,\s+26\s+days\s+late/);
   await schedule.getByRole('button', { name: 'What both dates rest on' }).click();
-  await expect(layla.getByTestId('forecast-method')).toContainText('a pace of 0.73');
+  await expect(layla.getByTestId('forecast-method')).toContainText('Of the 50 days of work planned by today, 36.5 got done. At that pace, the 142 working days left take 195 working days.');
   await layla.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
 
   // Each of the others opens on what is wrong in it, or on what is missing.
@@ -460,8 +468,8 @@ test('C11: Report and Project health: the status Omar sees, the stage and the wa
   await expect(empty.getByTestId('health-finish').locator('svg')).toHaveCount(0);
   await expect(empty.getByTestId('health-early').getByRole('img', { name: /^\d of 3$/ })).toBeVisible();
   const omarEmpty = await open(browser, 'omar', `/sponsor?project=${EMPTY_PROJECT.project}`, { phone: true });
-  // Their own page says the status and draws nothing: no date of the contract, no landing and no sum.
-  await expect(heading(omarEmpty, /^On track since /)).toBeVisible();
+  // Nobody reads that a project without a plan is on track. Their own page says so and draws nothing: no date of the contract, no landing and no sum.
+  await expect(heading(omarEmpty, 'No status yet')).toBeVisible();
   for (const name of ['The contract’s other dates', 'Go-live', 'Final cost']) await expect(tile(omarEmpty, name), name).toHaveCount(0);
   await expect((await howWeKnow(omarEmpty))).toContainText('no finish can be forecast');
 

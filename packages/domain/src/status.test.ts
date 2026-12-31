@@ -6,7 +6,7 @@ import {
   contractDatesOf,
   evidenceText,
   foreseeStatus,
-  hasStanding,
+  noStatusYet,
   projectStatus,
   shownStatus,
   snapshotChanged,
@@ -133,7 +133,7 @@ describe('a contract date', () => {
       task('load', 5, { parentId: 'phase', name: 'Load the clinic list', deadline: '2027-03-14', deadlineSource: 'Clause 3.2', altDeadline: '2027-03-10', altDeadlineSource: 'Annex A' }),
     ]);
     const moved = moveUnfinishedWork(moveInputOf(evidence.schedule, '2027-03-08'));
-    expect(contractDates(evidence, { key: null }, moved)).toEqual([
+    expect(contractDates(evidence, { key: null, case: 'no_baseline' }, moved)).toEqual([
       expect.objectContaining({ taskId: 'load', due: '2027-03-10', source: 'Annex A', other: { date: '2027-03-14', source: 'Clause 3.2' } }),
     ]);
   });
@@ -240,10 +240,10 @@ describe('reasons from a dated record count at once, from the day after the date
   it('a project with no plan has no status to give, until a reason counts: it is on no track', () => {
     const none = (over: Partial<StatusEvidence> = {}) => projectStatus({ day: '2027-09-22', evidence: jabalSahr(over, []), previous: null });
     const empty = none();
-    expect([empty.status, empty.forecast.case, hasStanding(empty.status, empty.forecast.case)]).toEqual(['on_track', 'no_schedule', false]);
+    expect([empty.status, empty.forecast.case, noStatusYet(empty.status, empty.forecast.case)]).toEqual(['on_track', 'no_schedule', 'no_schedule']);
     const owed = none({ payments: [{ id: 'p1', label: 'Payment request 1', amountMinor: '100', dueOn: '2027-08-10', paid: false }] });
-    expect([owed.status, hasStanding(owed.status, owed.forecast.case)]).toEqual(['at_risk', true]);
-    expect(hasStanding('on_track', projectStatus({ day: '2027-03-10', evidence: jabalSahr(), previous: null }).forecast.case)).toBe(true);
+    expect([owed.status, noStatusYet(owed.status, owed.forecast.case)]).toEqual(['at_risk', null]);
+    expect(noStatusYet('on_track', projectStatus({ day: '2027-03-10', evidence: jabalSahr(), previous: null }).forecast.case)).toBeNull();
   });
 
   it('a duty of ours, until it is marked done', () => {

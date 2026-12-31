@@ -1,15 +1,15 @@
-import { useId, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import {
   behindUpdatedLine,
   budgetWords,
-  chancesLine,
   chancesMethod,
   finishSteps,
   flowReleaseForecastLines,
   flowRuleParagraph,
   forecastMethod,
   forecastSentence,
+  healthPageWords,
   projectStatusWord,
   releaseChancesLine,
   releaseForecastLines,
@@ -20,8 +20,10 @@ import {
   stretchRows,
   type FlowReleaseForWords,
 } from '@almodeer/i18n';
-import { Act, Panel, Row, Rows, Unfolds, useLook, Words } from '../kit';
+import { Panel, Row, Rows, useLook, Words } from '../kit';
 import type { ForecastView, SponsorHome, StatusView } from './data';
+import { Chances } from './Chances';
+import { More } from './More';
 import { Talk } from './Talk';
 import { buildingLines, whyLines } from './words';
 
@@ -39,22 +41,6 @@ function Told({ title, part = true, children }: { title: string; /** A part of t
 
 const Para = ({ children }: { children: ReactNode }) => <Words tone="mute">{children}</Words>;
 
-/** The method behind a line, for whoever asks for it. */
-function More({ words, children }: { words: string; children: ReactNode }) {
-  const id = useId();
-  const [open, setOpen] = useState(false);
-  return (
-    <View style={{ alignItems: 'flex-start' }}>
-      <Act small opens={{ id, open }} onPress={() => setOpen(!open)}>
-        {words}
-      </Act>
-      <Unfolds open={open} id={id} style={{ alignSelf: 'stretch', gap: 14, paddingTop: 8, paddingBottom: 4 }}>
-        {children}
-      </Unfolds>
-    </View>
-  );
-}
-
 /** Why the status is what it is, what still builds up, when it was worked out, and the rule itself. */
 function Why({ view }: { view: StatusView }) {
   const { locale, m } = useLook();
@@ -65,11 +51,13 @@ function Why({ view }: { view: StatusView }) {
   const agile = view.rule.agile === 'flow' ? flowRuleParagraph(locale) : view.rule.agile === 'sprints' ? sprintRuleParagraph(locale) : null;
   return (
     <View style={{ gap: 6 }}>
-      <Told title={say.why(projectStatusWord(locale, view.shown))}>
+      <Told title={view.shown ? say.why(projectStatusWord(locale, view.shown)) : say.know.whyNone}>
         {why.length ? why.map((line) => <Para key={line.key}>{line.text}</Para>) : <Para>{rule.onTrack}</Para>}
-        <Words as="note" tone="mute">
-          {behindUpdatedLine(locale, view.updated.at, view.timeZone, view.updated.on)}
-        </Words>
+        {view.shown ? (
+          <Words as="note" tone="mute">
+            {behindUpdatedLine(locale, view.updated.at, view.timeZone, view.updated.on)}
+          </Words>
+        ) : null}
       </Told>
       {building.length ? (
         <Told title={m.reporting.status.notCountingYet} part={false}>
@@ -92,6 +80,7 @@ function Why({ view }: { view: StatusView }) {
           </Told>
         ))}
         <Para>{rule.onTrack}</Para>
+        <Para>{rule.noneYet}</Para>
         {agile ? (
           <Told title={agile.heading} part={false}>
             <Para>{agile.body}</Para>
@@ -109,6 +98,7 @@ function Why({ view }: { view: StatusView }) {
 /** Where each date comes from: the pace, the plan, the releases, and how the rest went when it went like the weeks so far. */
 function Dates({ forecast }: { forecast: ForecastView }) {
   const { locale, m } = useLook();
+  const w = healthPageWords(locale);
   const { agile } = forecast;
   // Its last milestone delivered, nothing of when it finishes is worked out any more: the sentence says that day.
   const method = forecast.delivered ? null : forecastMethod(locale, forecast, forecast.calendar);
@@ -116,13 +106,13 @@ function Dates({ forecast }: { forecast: ForecastView }) {
   const releases = !agile ? [] : agile.method === 'flow' ? flowReleaseForecastLines(locale, agile.releases.filter((r): r is typeof r & FlowReleaseForWords => 'flow' in r)) : releaseForecastLines(locale, agile.releases);
   // With no pace to work from yet, what the days beside the releases are counted at.
   const steps = agile && !method && forecast.case === 'range' && !forecast.delivered ? finishSteps(locale, { pace: null, agile }) : [];
-  const line = chances ? chancesLine(locale, chances) : null;
   const each = (forecast.delivered ? [] : (forecast.releaseChances ?? [])).flatMap((rc) => {
     const release = agile?.releases.find((r) => r.releaseId === rc.releaseId);
     return (release && releaseChancesLine(locale, rc, releaseNameOf(locale, { name: release.name, number: release.number }))) ?? [];
   });
   const how = chances ? chancesMethod(locale, chances, forecast.key?.name ?? null, 'other') : null;
   const stretches = chances ? stretchRows(locale, chances) : null;
+  const follows = (lines: readonly string[]) => lines.map((words) => <Para key={words}>{words}</Para>);
   return (
     <>
       {method ? (
@@ -133,46 +123,54 @@ function Dates({ forecast }: { forecast: ForecastView }) {
           <Told title={method.earliest}>
             <Para>{method.earliestBody}</Para>
           </Told>
-        </>
-      ) : null}
-      <Told title={m.reporting.forecast.method.title}>
-        {method ? null : <Para>{forecastSentence(locale, forecast, 'other')}</Para>}
-        {[...releases, ...steps].map((words) => (
-          <Para key={words}>{words}</Para>
-        ))}
-        {method ? (
-          <>
+          {releases.length ? <View style={{ gap: 4 }}>{follows(releases)}</View> : null}
+          <Words as="note" tone="mute">
+            {method.basis}
+          </Words>
+          <More words={method.title}>
             <Para>{method.closing}</Para>
-            <Words as="note" tone="mute">
-              {method.basis}
-            </Words>
-          </>
-        ) : null}
-        {[line, ...each].map((words) => (words ? <Para key={words}>{words}</Para> : null))}
-        {how && stretches ? (
-          <More words={how.title}>
-            {[
-              [how.stretchesTitle, how.stretchesBody],
-              [how.replayTitle, how.replayBody],
-              [how.criticalTitle, how.critical],
-            ].map(([title, body]) => (
-              <Told key={title} title={title!} part={false}>
-                <Para>{body}</Para>
-              </Told>
-            ))}
-            <Para>{how.limits}</Para>
-            {stretches.rows.length ? (
-              <More words={stretches.show}>
-                <Rows label={m.foresight.list.caption}>
-                  {stretches.rows.map((row) => (
-                    <Row key={row.dates} name={<Words weight="500">{row.dates}</Words>} note={[row.share, row.date].filter(Boolean).join(' · ')} />
-                  ))}
-                </Rows>
-              </More>
-            ) : null}
+            <Told title={method.paceTitle} part={false}>
+              <Para>{method.paceBody}</Para>
+            </Told>
           </More>
-        ) : null}
-      </Told>
+        </>
+      ) : (
+        <Told title={m.reporting.forecast.method.title}>
+          <Para>{forecastSentence(locale, forecast, 'other')}</Para>
+          {follows([...releases, ...steps])}
+        </Told>
+      )}
+      {(chances && chances.case !== 'none') || each.length ? (
+        <Told title={chances?.case === 'chances' ? w.chances.title : w.early.chances}>
+          {chances ? <Chances of={chances} /> : null}
+          {each.map((words) => (
+            <Para key={words}>{words}</Para>
+          ))}
+          {how && stretches ? (
+            <More words={how.title}>
+              {[
+                [how.stretchesTitle, how.stretchesBody],
+                [how.replayTitle, how.replayBody],
+                [how.criticalTitle, how.critical],
+              ].map(([title, body]) => (
+                <Told key={title} title={title!} part={false}>
+                  <Para>{body}</Para>
+                </Told>
+              ))}
+              <Para>{how.limits}</Para>
+              {stretches.rows.length ? (
+                <More words={stretches.show}>
+                  <Rows label={m.foresight.list.caption}>
+                    {stretches.rows.map((row) => (
+                      <Row key={row.dates} name={<Words weight="500">{row.dates}</Words>} note={[row.share, row.date].filter(Boolean).join(' · ')} />
+                    ))}
+                  </Rows>
+                </More>
+              ) : null}
+            </More>
+          ) : null}
+        </Told>
+      ) : null}
     </>
   );
 }

@@ -8,8 +8,8 @@
  * out: its paragraph or text box goes, and a slide left with no field is dropped.
  */
 import { fillPlainText, fillTemplate, imageInfo, readTemplate, type FieldPlace, type FillText, type FillValue, type TemplateInfo } from '@almodeer/documents';
-import { interpolate, messages, type Locale } from '@almodeer/i18n';
-import { directionOf, officeSvg, type PdfRenderer } from './render';
+import { interpolate, lineDirection, messages, type Locale } from '@almodeer/i18n';
+import { officeSvg, type PdfRenderer } from './render';
 import { assertAudience, brandingOf, type ReportBlock, type ReportDocument, type ReportVersion } from './report';
 import { CHART_FIELD, drawReportChart } from './reportCharts';
 import { audienceMayCarry, fieldKind, splitField, type TextField } from './reportFields';
@@ -95,7 +95,7 @@ export function logoProblemWords(problem: LogoProblem, locale: Locale): string {
 // ---------------------------------------------------------------------------------------------
 // Filling.
 
-const fillText = (text: string, v: ReportVersion): FillText => ({ text, rtl: directionOf(text, v.language === 'ar' ? 'rtl' : 'ltr') === 'rtl' });
+const fillText = (text: string, v: ReportVersion): FillText => ({ text, rtl: lineDirection(text, v.language === 'ar' ? 'rtl' : 'ltr') === 'rtl' });
 
 /** The version a field fills from: its own language's for a `.en` or `.ar` field, the first otherwise. */
 function versionFor(report: ReportDocument, name: string): ReportVersion | null {

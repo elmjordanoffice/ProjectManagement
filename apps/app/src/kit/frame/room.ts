@@ -37,13 +37,15 @@ export interface ToFrame {
   follow: Follow;
   /** Something on this page needs the bars whole: a row of cards whose feet stand over them. */
   stays: () => () => void;
+  /** The page has a light of its own behind all of it (`PageGround`): the frame's goes out, and a phone's bar stands on the same grey. */
+  lights: () => () => void;
 }
 
 const nothing = () => undefined;
 /** Where no frame stands round the page: signing in, an invitation. */
 const OUTSIDE: PageInFrame = { page: null, line: null, covered: 0, inset: 0, dock: null, away: null };
 export const PageInFrameContext = createContext<PageInFrame>(OUTSIDE);
-export const ToFrameContext = createContext<ToFrame>({ tell: nothing, scroller: { current: null }, clears: () => nothing, follow: nothing, stays: () => nothing });
+export const ToFrameContext = createContext<ToFrame>({ tell: nothing, scroller: { current: null }, clears: () => nothing, follow: nothing, stays: () => nothing, lights: () => nothing });
 
 /** For a page with a head of its own: whether the frame stands round it, and what its head keeps clear of at the window's top. */
 export function useOwnHead(): { framed: boolean; inset: number } {

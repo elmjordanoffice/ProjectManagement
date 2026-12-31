@@ -27,6 +27,10 @@ export interface LargeThingProps {
   record?: boolean;
   /** The page's own heading is of the first level; one inside a part of the page is of the second. */
   level?: 1 | 2;
+  /** At the head of a brief: one more thing said in the quiet line under it, after the page's name. */
+  line?: ReactNode;
+  /** There as well: what it says follows work that is going on, and each change of it is told. */
+  live?: boolean;
   /** Small ways on from it, at the end of the line under it: "Show as a list". */
   end?: ReactNode;
   /** The key `useLanding` finds it by, where a press leads to it. */
@@ -227,7 +231,7 @@ export interface TriesProps {
 /** `Filter`: views of one list. A kind that holds nothing isn't offered. */
 export interface FilterProps<Id extends string = string> {
   label: string;
-  kinds: readonly { id: Id; words: string; count?: number; /** What it counts is past its date. */ late?: boolean }[];
+  kinds: readonly { id: Id; words: string; count?: number; /** What it counts is past its date. */ late?: boolean; /** What in it calls for a look, in a few words, since it may not be the one that is shown: "1 stuck". */ calls?: string | undefined }[];
   chosen: Id;
   onChoose: (id: Id) => void;
   /** In a workbench's own line of filters, a size down. */
@@ -246,8 +250,8 @@ export interface ShowingProps {
     /** The kind that goes without saying: the control doesn't name it. */
     usual?: string;
   }[];
-  /** The way to everything else the list can be narrowed by, and how many of those are on. */
-  more?: { words: string; on: number; onPress: () => void };
+  /** The way to everything else the list can be narrowed by, and how many of those are on where nothing beside the control names them. */
+  more?: { words: string; on?: number; onPress: () => void };
 }
 
 /** `Pills`: in a panel, what a list can be narrowed by, one kind of it together under its name. Any number of `Pill`s may be on. */
@@ -519,7 +523,9 @@ export interface OpenListProps {
   groups: readonly { id: string; title: string; entries: readonly Entry[] }[];
   open: string | null;
   onOpen: (id: string | null) => void;
-  /** Over the list: its filter, its way to add. */
+  /** The page's name and its way to add. It stands on the page's ground, over the list. */
+  head: ReactNode;
+  /** Over the list: its filter. */
   above?: ReactNode;
   /** On a phone, the one control in its filter's place (`Showing`). It stays under the bar as the list scrolls. */
   one?: ReactNode;
@@ -590,6 +596,8 @@ export interface FullTableProps<R> {
   total?: { name: string; sums: Readonly<Record<string, ReactNode>> } & Pick<RowProps, 'note' | 'end'>;
   /** Under the last row: which columns have nothing in them yet, and so aren't drawn. */
   foot?: ReactNode;
+  /** What to call the columns that wait past the window's edge, where missing one would mislead: "2 more people". Pressed, the rows go on to them. */
+  beyond?: (count: number) => string;
   /** For what stands outside it and took the keyboard: gives it back. */
   hold?: Ref<TableHold>;
 }
@@ -719,7 +727,7 @@ export interface Copying {
 
 /** `Loading`: after 300 ms, blocks the size of what is coming. */
 export interface LoadingProps {
-  blocks: readonly ({ kind: 'large' | 'title' | 'button' } | { kind: 'rows'; count: number } | /** Paragraphs of a paper, of three lines each. */ { kind: 'words'; count: number } | { kind: 'drawing'; height: number })[];
+  blocks: readonly ({ kind: 'large' | 'title' | 'button' } | { kind: 'rows'; count: number; /** Rows that begin with a figure in a box, not with a face or a sign. */ boxed?: true } | /** Paragraphs of a paper, of three lines each. */ { kind: 'words'; count: number } | { kind: 'drawing'; height: number; /** The width of a second one that stands beside it. */ beside?: number })[];
 }
 /** `NotLoaded`: in the place of that part only. It says why, and offers to try again only where that could help. */
 export interface NotLoadedProps {
@@ -740,6 +748,13 @@ export interface NotSavedProps {
 export interface NothingProps {
   words: string;
   start?: Way;
+}
+/** `Empty`: a page or a view with nothing in it: what is missing, one line on what belongs there, and the one orange button that begins it. */
+export interface EmptyProps {
+  title: string;
+  words: string;
+  /** Left out for whoever only reads. No other button of the page is orange beside it. */
+  start?: Way | undefined;
 }
 /** `NotShared`: the same words whether it doesn't exist or isn't theirs. */
 export interface NotSharedProps {

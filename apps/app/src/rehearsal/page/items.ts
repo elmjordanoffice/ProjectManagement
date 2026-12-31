@@ -38,13 +38,27 @@ export function optionsByRef(signs: readonly Sign[]): Map<string, { sign: Sign; 
   return new Map(all.map((option, i) => [`O${i + 1}`, option]));
 }
 
+/** The signs of a rehearsal, each about a date the contract gives twice with both: the record says so once, in the sign that asks which holds. */
+function bothDated(signs: readonly Sign[]): Sign[] {
+  const two = new Map(signs.filter((s) => s.key === 'two_dates').flatMap((s) => (s.facts.taskIds ?? []).map((id) => [id, s.facts] as const)));
+  return signs.map((s) => {
+    const both = DATED.includes(s.key) ? two.get(s.facts.taskIds?.[0] ?? '') : undefined;
+    const altDate = both && (s.facts.date === both.altDate ? both.date : both.altDate);
+    return altDate ? { ...s, facts: { ...s.facts, altDate } } : s;
+  });
+}
+
+/** The signs that say the contract's date of a piece of work. */
+const DATED: readonly string[] = ['no_room_before_date', 'penalty_on_tight_date'];
+
 export function waysOf(of: Pick<Rehearsal, 'ways' | 'signs'>): Item[] {
-  const options = optionsByRef(of.signs);
+  const all = bothDated(of.signs);
+  const options = optionsByRef(all);
   return of.ways.map((way) => {
-    const signs = way.signs.flatMap((ref) => of.signs.find((s) => s.ref === ref) ?? []);
+    const signs = way.signs.flatMap((ref) => all.find((s) => s.ref === ref) ?? []);
     const changes = way.changes.map((c, i): Change => {
       const option = c.refs.map((ref) => options.get(ref)).find((o) => o);
-      const sign = option?.sign ?? c.refs.flatMap((ref) => of.signs.find((s) => s.ref === ref) ?? [])[0] ?? null;
+      const sign = option?.sign ?? c.refs.flatMap((ref) => all.find((s) => s.ref === ref) ?? [])[0] ?? null;
       return { id: `${way.id}:${i}`, words: c.text, moves: c.moves, option: option?.key ?? null, sign, tries: c.tryChange };
     });
     return { id: way.id, way, lead: leadOf(signs), signs, changes, tries: way.tryChange, answer: way.answer };
@@ -52,7 +66,7 @@ export function waysOf(of: Pick<Rehearsal, 'ways' | 'signs'>): Item[] {
 }
 
 export const signsOf = (of: Pick<Rehearsal, 'signs'>, locale: Locale): Item[] =>
-  of.signs.map((sign) => ({
+  bothDated(of.signs).map((sign) => ({
     id: sign.id,
     way: null,
     lead: sign,

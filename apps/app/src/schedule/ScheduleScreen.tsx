@@ -122,7 +122,7 @@ function Desk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: string[]
       />
     ) : reading === 'today' ? (
       !phone ? (
-        <MoveBar landing={page.landing} move={page.move} w={w} whatIf={whatIf} />
+        <MoveBar landing={page.landing} waits={page.goLiveWaits} move={page.move} w={w} whatIf={whatIf} />
       ) : page.move?.count ? (
         <HeldBar landing={page.landing} move={page.move} w={w} gone={gone} />
       ) : null
@@ -186,7 +186,7 @@ function Desk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: string[]
           <View ref={area} style={phone ? null : { flex: 1, minHeight: 0 }}>
             {answering ? (
               <View ref={answer}>
-                <PhoneAnswer landing={page.landing} move={page.move} w={w} whatIf={whatIf} />
+                <PhoneAnswer landing={page.landing} waits={page.goLiveWaits} move={page.move} w={w} whatIf={whatIf} />
               </View>
             ) : null}
             {drawn.length ? <Rows page={page} timeline={timeline} table={table} /> : <NoneShown page={page} />}
@@ -409,14 +409,14 @@ function Panels({ page }: { page: SchedulePage }) {
       {open === 'export' ? <PlanExportSheet open snapshot={snapshot} zoom={zoom === 'fit' ? 'months' : zoom} critical={layers.path} baseline={layers.baseline} onClose={close} /> : null}
       {canEdit ? (
         <>
-          <CalendarSheet open={open === 'days'} snapshot={snapshot} onClose={close} />
+          {open === 'days' ? <CalendarSheet snapshot={snapshot} onClose={close} /> : null}
           <PlanImportSheet open={open === 'import'} onClose={close} />
           <QuickAddSheet open={open === 'quickAdd' || open === 'quickMilestone'} milestone={open === 'quickMilestone'} snapshot={snapshot} onClose={close} onAdded={page.setReturnTo} />
           {paste ? <PasteSheet snapshot={snapshot} text={paste.text} afterTaskId={paste.afterTaskId} onClose={() => page.setPaste(null)} /> : null}
           {starting ? <StartPanel key={starting.task.id} row={starting} snapshot={snapshot} w={w} onClose={page.stopStarting} /> : null}
         </>
       ) : null}
-      {open === 'sprints' && agile ? <AddSprintsSheet weeks={agile.sprintWeeks} lastEndsOn={page.lane?.sprints.map((s) => s.endsOn).sort().at(-1) ?? null} today={snapshot.today} weekStart={snapshot.calendar.workingWeekdays.includes(0) ? 0 : 1} onClose={close} /> : null}
+      {open === 'sprints' && agile ? <AddSprintsSheet weeks={agile.sprintWeeks} onClose={close} /> : null}
     </>
   );
 }

@@ -91,6 +91,13 @@ export const drawn = holdHyphens;
 /** Whatever has just opened has been on the screen. Until then a press on it does nothing, since nobody can mean it. */
 export const onScreen = (page: Page): Promise<void> => page.evaluate(() => new Promise<void>((then) => requestAnimationFrame(() => requestAnimationFrame(() => then()))));
 
+/** Presses one way of a menu that has just opened. A journey is quicker than a person: its press would come before the menu has been on the screen, and do nothing. */
+export async function fromMenu(way: Locator): Promise<void> {
+  await expect(way).toBeVisible();
+  await onScreen(way.page());
+  await way.click();
+}
+
 /** A short message the page says. A panel that is on its way out keeps the words it had, and nobody can read them there. */
 export const said = (page: Page, words: string, exact = false): Locator => page.getByText(words, { exact }).and(page.locator(':not([data-leaving] *)'));
 
@@ -127,15 +134,16 @@ export const spareOnToday = (page: Page, name: string | RegExp) => page.getByRol
 
 /**
  * The manager's Today on the demo leads with the two late designs, each with who has it and how late it is, and what waits for them.
- * Between the two stands the day its owner expects, once an earlier journey has given one.
+ * Between the two stands the day its owner expects, once an earlier journey has given one, and beside Dana, who isn't in the
+ * app, that she is asked in person while the button asks Yousef alone.
  */
 export async function twoLateLead(page: Page): Promise<void> {
   await expect(leads(page, /^\d+ commitments wait on two late tasks$/)).toBeVisible();
-  for (const [task, owner] of [
-    ['Write the solution design document', 'Yousef Karim'],
-    ['UX design and clickable prototype', 'Dana Yassin'],
+  for (const [task, owner, note] of [
+    ['Write the solution design document', 'Yousef Karim', 'Expected\\s\\d+\\s\\w+'],
+    ['UX design and clickable prototype', 'Dana Yassin', 'Expected\\s\\d+\\s\\w+|Ask in person'],
   ]) {
-    await expect(darkTile(page).getByRole('button', { name: new RegExp(`^${task} ${owner}( Expected\\s\\d+\\s\\w+)? \\d+ days late$`) })).toBeVisible();
+    await expect(darkTile(page).getByRole('button', { name: new RegExp(`^${task} ${owner}( (${note}))? \\d+ days late$`) })).toBeVisible();
   }
 }
 
@@ -635,11 +643,11 @@ const DESIGN_SHARE = 'Acceptance of the solution design document';
 export const DESIGN_ACCEPTED = 'Solution design accepted';
 
 /**
- * The one instalment event of the demo that has happened by 10 March 2027: the agreement was signed on
- * the Start Date (clause 3.1). Go-live is due by 31 August 2027 (clause 4.4) and the warranty ends twelve
+ * The one instalment event of the demo that has happened by 10 March 2027: the agreement was signed on the day its opening
+ * says it was made, weeks before the Start Date (clause 3.1). Go-live is due by 31 August 2027 (clause 4.4) and the warranty ends twelve
  * months after it, so a request for either would record a day that has not come.
  */
-const SIGNATURE = { label: 'Signature', on: '2027-01-10', note: 'The agreement was signed.' } as const;
+const SIGNATURE = { label: 'Signature', on: '2026-12-01', note: 'The agreement was signed.' } as const;
 
 type Instalment = DatesState['instalments'][number];
 const instalment = async (request: APIRequestContext, label: string): Promise<Instalment> => (await datesState(request)).instalments.find((i) => i.fact.label === label)!;
@@ -656,6 +664,18 @@ export async function prepareWaitingDesign(request: APIRequestContext): Promise<
   await confirmDates(request);
   const delivery = await recordDelivery(request, DESIGN_ACCEPTED, '2027-03-10', (await instalment(request, DESIGN_SHARE)).fact.id);
   if (delivery.actions.share) await trpc(request, 'acceptance.share', { id: delivery.id, version: delivery.version }, 'mutation');
+}
+
+/** The deliverable that the milestone hands over, by its name in clause 4.2. */
+export const DESIGN_DOCUMENT = 'Solution design document';
+
+/** Ties the two as the project manager does on Scope, once: the client then reads what was delivered by its own name. */
+export async function tieDesign(request: APIRequestContext): Promise<void> {
+  type Deliverables = { deliverables: { factId: string; label: string; taskName: string | null }[] };
+  const { deliverables } = await trpc<Deliverables>(request, 'registerPages.deliverables', { projectId: DEMO.project }, 'query');
+  const design = deliverables.find((d) => d.label === DESIGN_DOCUMENT)!;
+  if (design.taskName) return;
+  await trpc(request, 'registers.link', { projectId: DEMO.project, from: { type: 'deliverable', factId: design.factId }, to: { type: 'plan_task', id: (await planTasks(request)).get(DESIGN_ACCEPTED)!.id }, relation: 'related' }, 'mutation');
 }
 
 /**

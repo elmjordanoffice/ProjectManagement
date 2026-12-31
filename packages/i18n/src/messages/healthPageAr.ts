@@ -1,4 +1,5 @@
 import type { Plural } from '../format';
+import { finishAr } from './finishAr';
 import type { healthPageEn } from './healthPageEn';
 
 const plural = (p: Plural): Plural => p;
@@ -135,6 +136,7 @@ export const healthPageAr: typeof healthPageEn = {
         no_baseline: 'لم تُقَس الوتيرة{yet}، فلا خط أساس محفوظ',
         too_early: 'من المبكر قياس الوتيرة',
         no_schedule: 'لا جدول زمني{yet}',
+        unlinked: finishAr.unlinked.title,
         no_contract: 'لا موعد في العقد يُقاس عليه موعد الانتهاء',
         finished: 'انتهى المشروع، فلا توقّع لموعد انتهائه',
         delivered: 'سُلِّم وهو بانتظار الرد، فلا توقّع لموعد انتهائه',
@@ -157,7 +159,7 @@ export const healthPageAr: typeof healthPageEn = {
     releases_after_due: {
       bad: plural({ one: 'إصدار واحد يُرجَّح أن يأتي بعد موعد مَعلَمه', two: 'إصداران يُرجَّح أن يأتيا بعد موعد مَعلَميهما', few: '{word} إصدارات يُرجَّح أن تأتي بعد مواعيد معالمها', many: '{word} إصدارًا يُرجَّح أن تأتي بعد مواعيد معالمها', other: '{word} إصدار يُرجَّح أن تأتي بعد مواعيد معالمها' }),
       why: plural({ one: 'إصدار يُرجَّح أن يأتي بعد موعده', two: 'إصداران يُرجَّح أن يأتيا بعد موعدهما', few: '{count} إصدارات يُرجَّح أن تأتي بعد مواعيدها', many: '{count} إصدارًا يُرجَّح أن تأتي بعد مواعيدها', other: '{count} إصدار يُرجَّح أن تأتي بعد مواعيدها' }),
-      fine: 'لا إصدار يُرجَّح أن يأتي بعد موعد مَعلَمه',
+      fine: 'يُرجَّح أن يأتي كل إصدار في موعد مَعلَمه أو قبله',
       none: 'لا يمكن توقّع موعد أي إصدار{yet}',
       ask: plural({ one: 'فتح الإصدارات', other: 'فتح الإصدارات' }),
     },
@@ -351,10 +353,11 @@ export const healthPageAr: typeof healthPageEn = {
     finished: 'متى انتهى',
     delivered: 'ما سُلِّم',
     left: plural({ one: 'بقي يوم عمل واحد', two: 'بقي يوما عمل', few: 'بقيت {count} أيام عمل', many: 'بقي {count} يوم عمل', other: 'بقي {count} يوم عمل' }),
-    done: '{left}، وأُنجز {done} من أصل {planned} كانت مخططة حتى اليوم.',
+    done: '{left}. وكان المخطط حتى اليوم {planned}، وأُنجز منه {done}.',
     takes: plural({ one: 'أي يوم عمل واحد من اليوم، حتى {date}، {stands}.', two: 'أي يوما عمل من اليوم، حتى {date}، {stands}.', few: 'أي {count} أيام عمل من اليوم، حتى {date}، {stands}.', many: 'أي {count} يوم عمل من اليوم، حتى {date}، {stands}.', other: 'أي {count} يوم عمل من اليوم، حتى {date}، {stands}.' }),
     takesOnly: plural({ one: 'أي يوم عمل واحد من اليوم، حتى {date}.', two: 'أي يوما عمل من اليوم، حتى {date}.', few: 'أي {count} أيام عمل من اليوم، حتى {date}.', many: 'أي {count} يوم عمل من اليوم، حتى {date}.', other: 'أي {count} يوم عمل من اليوم، حتى {date}.' }),
-    kept: 'سار العمل حتى الآن وفق خطته، فيُحسب الباقي كما خُطِّط له.',
+    kept: '{left}. كان المخطط حتى اليوم {planned}، وأُنجز {done}، فيُحسب الباقي كما خُطِّط له.',
+    keptLate: 'وهذا حساب العمل كله معًا، أما المهام التي تحدد موعد التشغيل فما زالت تنتهي بعد موعد العقد.',
     inTime: 'في موعده',
     release: 'يُتوقَّع إنجاز «{release}» بحلول {date}، بمتوسط آخر ثلاث دورات: {average}.',
     releaseFlow: 'يُتوقَّع إنجاز «{release}» بحلول {date}، بالمتوسط الأسبوعي لآخر ستة أسابيع: {average}.',
@@ -369,7 +372,13 @@ export const healthPageAr: typeof healthPageEn = {
     title: 'كل إصدار',
     open: 'فتح الإصدارات',
     done: 'أُنجز {done} من {scope}',
+    empty: 'لا شيء فيه بعد',
+    likely: 'المتوقَّع {date}',
+    before: plural({ one: 'قبل استحقاقه بيوم واحد', two: 'قبل استحقاقه بيومين', few: 'قبل استحقاقه بـ{count} أيام', many: 'قبل استحقاقه بـ{count} يومًا', other: 'قبل استحقاقه بـ{count} يوم' }),
+    onDue: 'يوم استحقاقه',
     planned: 'المخطط {date}',
+    plannedAfter: plural({ one: 'بعد المخطط، {date}، بيوم واحد', two: 'بعد المخطط، {date}، بيومين', few: 'بعد المخطط، {date}، بـ{count} أيام', many: 'بعد المخطط، {date}، بـ{count} يومًا', other: 'بعد المخطط، {date}، بـ{count} يوم' }),
+    plannedBefore: plural({ one: 'قبل المخطط، {date}، بيوم واحد', two: 'قبل المخطط، {date}، بيومين', few: 'قبل المخطط، {date}، بـ{count} أيام', many: 'قبل المخطط، {date}، بـ{count} يومًا', other: 'قبل المخطط، {date}، بـ{count} يوم' }),
     delivered: 'سُلِّم في {date}',
     early: 'من المبكر توقّع موعده',
     nothing: 'لم يُنجز شيء مؤخرًا، فلا موعد متوقَّع له',

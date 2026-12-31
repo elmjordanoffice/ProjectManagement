@@ -32,7 +32,7 @@ const LINE = { marginTop: 8, minHeight: 48 } as const;
  * Gives a date: by pulling the days under one mark, by pressing a day, with the arrow keys, with the two buttons at its
  * ends, or by typing it. No day before the first, which is tomorrow unless the page says another. A screen reader finds one slider that says the date.
  */
-export function DayRuler({ today, value, onChange, onClear, label, first, last, says, calendar, notes, centred = false }: DayRulerProps) {
+export function DayRuler({ today, value, was, onChange, onClear, label, first, last, says, calendar, notes, centred = false }: DayRulerProps) {
   const { c, locale, rtl, scale, keyboard, focusRing, still } = useLook();
   const say = useChainWords(today);
   const [width, setWidth] = useState(0);
@@ -53,7 +53,7 @@ export function DayRuler({ today, value, onChange, onClear, label, first, last, 
   const isOff = (day: number) => !calendar.isWorkday(isoOfDay(day));
   const near = (day: number) => day - bounds.today;
   const far = (day: number) => (says ? says(isoOfDay(day)) : say.ruler.from(near(day)));
-  const said = (day: number | null) => (day === null ? say.ruler.none : says ? `${say.date(isoOfDay(day))}${say.comma}${says(isoOfDay(day))}` : say.ruler.value(isoOfDay(day), near(day)));
+  const said = (day: number | null) => (day === null ? (was ? `${say.date(was.on)} ${was.words}` : say.ruler.none) : says ? `${say.date(isoOfDay(day))}${say.comma}${says(isoOfDay(day))}` : say.ruler.value(isoOfDay(day), near(day)));
   const give = (day: number) => {
     const held = withinRuler(day, bounds);
     // The same day too: whoever gives it means that day, even where the one shown moves a moment later.
@@ -169,14 +169,18 @@ export function DayRuler({ today, value, onChange, onClear, label, first, last, 
       ) : (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 6 }}>
-            <Words as="title" tone={shown === null ? 'mute' : 'ink'} piece>
-              {shown === null ? say.ruler.none : say.date(isoOfDay(shown))}
+            <Words as="title" tone={shown === null && !was ? 'mute' : 'ink'} piece>
+              {shown !== null ? say.date(isoOfDay(shown)) : was ? say.date(was.on) : say.ruler.none}
             </Words>
-            {shown === null ? null : (
+            {shown !== null ? (
               <Words as="note" tone="mute" piece>
                 {far(shown)}
               </Words>
-            )}
+            ) : was ? (
+              <Words as="note" tone="mute" piece>
+                {was.words}
+              </Words>
+            ) : null}
           </View>
           <Round icon={CaretLeftIcon} label={say.ruler.back} off={given === null || given <= bounds.first} onPress={step(-1)} ringed directional />
           <Round icon={CaretRightIcon} label={say.ruler.on} off={given === bounds.last} onPress={step(1)} ringed directional />

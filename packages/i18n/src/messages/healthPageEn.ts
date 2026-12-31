@@ -1,4 +1,5 @@
 import type { Plural } from '../format';
+import { finishEn } from './finishEn';
 
 const plural = (p: Plural): Plural => p;
 
@@ -150,6 +151,7 @@ export const healthPageEn = {
         no_baseline: 'The pace isn’t measured{yet}, as no baseline is saved',
         too_early: 'It is too early to measure the pace',
         no_schedule: 'There is no Schedule{yet}',
+        unlinked: finishEn.unlinked.title,
         no_contract: 'The contract gives no date to measure the finish against',
         finished: 'It has finished, so its finish is no longer forecast',
         delivered: 'It was delivered and waits for an answer, so its finish is no longer forecast',
@@ -172,7 +174,7 @@ export const healthPageEn = {
     releases_after_due: {
       bad: plural({ one: 'One release is likely after its milestone’s date', other: '{word} releases are likely after their milestones’ dates' }),
       why: plural({ one: '1 release likely after its date', other: '{count} releases likely after their dates' }),
-      fine: 'No release is likely after its milestone’s date',
+      fine: 'Every release is likely by its milestone’s date',
       none: 'No release can be forecast{yet}',
       ask: plural({ one: 'Open the releases', other: 'Open the releases' }),
     },
@@ -373,7 +375,10 @@ export const healthPageEn = {
     done: '{left}, and {done} of the {planned} planned by today are done.',
     takes: plural({ one: 'That is 1 working day from today, to {date}, {stands}.', other: 'That is {count} working days from today, to {date}, {stands}.' }),
     takesOnly: plural({ one: 'That is 1 working day from today, to {date}.', other: 'That is {count} working days from today, to {date}.' }),
-    kept: 'The work has kept to its plan so far, so the rest is counted as planned.',
+    /** In place of `done` where the work has kept to its plan: more may be done than was planned. */
+    kept: '{left}. By today {planned} were planned and {done} got done, so the rest is counted as planned.',
+    /** After it, where the end is late all the same: the days count all the work, and one chain of it decides the end. */
+    keptLate: 'That counts all the work together: the tasks that hold go-live still end after the contract’s date.',
     inTime: 'in time',
     /** Where the finish follows the releases: how each one's date comes about. */
     release: '{release} is likely done by {date}, at the average of the last three sprints: {average}.',
@@ -390,7 +395,15 @@ export const healthPageEn = {
     title: 'Each release',
     open: 'Open the releases',
     done: '{done} of {scope} done',
+    empty: 'Nothing is in it yet',
+    /** The day before it is the day it is due. */
+    likely: 'Likely {date}',
+    before: plural({ one: '1 day before it is due', other: '{count} days before it is due' }),
+    onDue: 'the day it is due',
     planned: 'Planned for {date}',
+    /** The likely day against the day the plan gave it. */
+    plannedAfter: plural({ one: '1 day after the plan, {date}', other: '{count} days after the plan, {date}' }),
+    plannedBefore: plural({ one: '1 day before the plan, {date}', other: '{count} days before the plan, {date}' }),
     delivered: 'Delivered on {date}',
     early: 'Too early for a likely date',
     nothing: 'Nothing was finished lately, so it has no likely date',

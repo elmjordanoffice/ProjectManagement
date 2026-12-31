@@ -1,3 +1,4 @@
+import type { OffDay } from '@almodeer/i18n';
 import type { IconComponent } from '../ui/Icon';
 import type { FaceProps } from '../drawings/marks';
 
@@ -13,12 +14,16 @@ export type Span = readonly [Day, Day];
 export interface Due {
   on: Day;
   or?: Day | null;
+  /** The day the contract itself gives, where that is a day off and `on` the working day before it: both are said. */
+  off?: OffDay | null;
 }
 
 /** When something lands: if the rest goes to plan, and at the pace so far. Null where the project can't say yet. */
 export interface Landing {
   plan: Day | null;
   pace: Day | null;
+  /** No work leads to go-live yet, so neither day is there. */
+  unlinked?: boolean;
 }
 
 /** Someone by name, with what their face needs. */

@@ -12,7 +12,7 @@
  * the shape its files and live link page read (`FrozenReportContent`, packages/domain).
  */
 import { z } from 'zod';
-import { ReportContentLogo, type Burndown, type CountUnit, type Delivered, type Dimension, type Measure, type ReportAudience, type ReportContentPart, type ReportKind, type ReportWords } from '@almodeer/domain';
+import { ReportContentLogo, type Burndown, type CountUnit, type DayOff, type Delivered, type Dimension, type Measure, type ReportAudience, type ReportContentPart, type ReportKind, type ReportWords } from '@almodeer/domain';
 import type { AgileForWords } from '@almodeer/i18n';
 import type { BurndownInput, BurnupInput, VelocityInput } from '@almodeer/charts';
 
@@ -96,24 +96,35 @@ export const computedOnly = (source: Pick<FigureSource, 'measure'>) => source.me
 /** A figure as code composed it: the row `report_figure` keeps. */
 export interface FigureSpec {
   key: string;
-  /** In English, for the row; the app and the files label a figure by its role in their own language. */
+  /** In English, for the row; the app and the files label a figure by its role in their own language. The same fact has the same label wherever a report gives it (`sameFact`). */
   label: string;
   unit: FigureUnit;
   source: FigureSource;
   computed: FigureValue;
 }
 
+/** The record a figure is about: a task for its own figures and for its acceptance's, and any other source as it stands. */
+const recordOf = (source: FigureSource) => ('taskId' in source && source.taskId !== null ? source.taskId : JSON.stringify(source));
+
+/** Whether two figures of a report give the same fact, the day a milestone was done in Milestones and in what changed since: one changed by hand changes the other too. */
+export const sameFact = (a: Omit<FigureSpec, 'key'>, b: Omit<FigureSpec, 'key'>) =>
+  a.label === b.label && a.unit === b.unit && JSON.stringify(a.computed) === JSON.stringify(b.computed) && recordOf(a.source) === recordOf(b.source);
+
 /** One record a block lists: its id, its name as the project holds it, the keys of its figures by role, and what code knows of it. */
 export interface ContentRow {
   id: string;
   name: string;
   figures: Record<string, string>;
-  /** Words code chose for it: `done`, `late`, `delivered` with `for_client` or `for_party` (delivered on `figures.delivered`, and whom it waits for), `expected_after`, `accepted`, `deemed`, `waits_for_team`, `agreed` (its date is the one first agreed, not the contract's) and the like. */
+  /** Words code chose for it: `done`, `late`, `passed` (work of ours past its day, in a client's report), `delivered` with `for_client` or `for_party` (delivered on `figures.delivered`, and whom it waits for), `expected_after`, `accepted`, `deemed`, `waits_for_team`, `after_ours` (it isn't theirs to do until ours is done), `next_report`, `agreed` (its date is the one first agreed, not the contract's) and the like. */
   tags: string[];
   /** A clause, a number or a rating, as the record holds it. */
   source?: string | null;
   /** Where the contract gives the second date of a milestone it dates twice (`figures.other`), while the two are not settled. */
   otherSource?: string | null;
+  /** The contract's own day, where that is a day off and the due date is the working day before it. */
+  off?: DayOff;
+  /** What a lesson says to do next time. */
+  nextTime?: string | null;
   /** Work of the report's party that waits for earlier work: the earlier pieces that are also theirs, by name. */
   waitsFor?: string[];
   /** A register entry not marked safe to share outside: flagged for a client or the team unless included on purpose. */
@@ -132,7 +143,7 @@ export type StoredReasonWords =
   | { key: 'duty_missed'; items: { label: string; due: string; clause: string | null }[] }
   | { key: 'payment_overdue'; items: { due: string }[] }
   | { key: 'spent_over_budget'; amounts: { spentMinor: string; plannedMinor: string; currency: string; digits: number } | null }
-  | { key: 'likely_after_contract'; firstOn: string; likely: string | null; contract: string }
+  | { key: 'likely_after_contract'; firstOn: string; likely: string | null; contract: string; /** Counting from before, while no work leads to go-live: it was late, and has no likely finish now. */ unlinked?: true }
   | { key: 'cost_forecast_over'; firstOn: string; amounts: { forecastMinor: string; plannedMinor: string; currency: string; digits: number } | null }
   | { key: 'owed_work_at_risk'; firstOn: string; count: number };
 
@@ -192,12 +203,34 @@ export interface ListBlock {
 }
 export const isListBlock = (b: ContentBlock): b is ListBlock => (LIST_BLOCKS as readonly string[]).includes(b.key);
 
+/** The parts whose rows give a date with the clause that sets it. */
+const DATED_BY_CLAUSE: readonly ContentBlockKey[] = ['milestones', 'milestones_expected', 'milestone', 'work', 'we_owe', 'you_owe', 'coming_up', 'releases'];
+
+/**
+ * The figures of a report that are the contract's own dates. Nobody changes one by hand: the report would name the clause beside
+ * a day the clause doesn't give, and give two days for one date. It is put right in the contract, and the report composed again.
+ */
+export function contractDates(blocks: readonly ContentBlock[]): Set<string> {
+  const keys = new Set<string>();
+  for (const block of blocks) {
+    const rows = !DATED_BY_CLAUSE.includes(block.key) ? [] : block.key === 'work' ? block.next : 'rows' in block ? block.rows : [];
+    for (const { figures: f, source, otherSource } of rows) {
+      if (source) for (const key of [f.due, f.contract, f.on]) if (key) keys.add(key);
+      if (otherSource && f.other) keys.add(f.other);
+    }
+  }
+  return keys;
+}
+
 export type ContentBlock =
   | { key: 'heading'; project: string; code: string; organisation: string; party: string | null; preparedBy: string }
   | { key: 'summary' }
   | {
       key: 'status';
-      /** Figure keys: status.word, status.since, forecast.likely, forecast.earliest, forecast.contract_date. */
+      /**
+       * Figure keys: status.word, status.since, forecast.likely, forecast.earliest, forecast.contract_date. No status.word and
+       * no status.since while the project has no status yet (packages/domain `noStatusYet`).
+       */
       figures: Record<string, string>;
       snapshotId: string | null;
       /** When the status was last recorded; null while the status pipeline has recorded none and code computed it here. */
@@ -209,7 +242,7 @@ export type ContentBlock =
       money: { currency: string; digits: number };
       reasons: StoredReasonWords[];
       forecast: {
-        case: 'range' | 'no_baseline' | 'too_early' | 'too_slow' | 'no_schedule' | 'finished';
+        case: 'range' | 'no_baseline' | 'too_early' | 'too_slow' | 'no_schedule' | 'unlinked' | 'finished';
         keyName: string | null;
         contractSource: string | null;
         pace: { doneDays: number; plannedDays: number; value: number } | null;
@@ -223,6 +256,8 @@ export type ContentBlock =
         done?: { on: string | null; days: number | null };
         /** Only while that milestone is delivered and waits for its party: the day, how many calendar days after its date, and whom it waits for. */
         delivered?: Delivered;
+        /** Only while no work leads to go-live: the day the open work ends. A client's report never says it. */
+        unlinked?: { workEnds: string | null };
         /** Only on work in sprints or in a flow that is too early to forecast: what can't be measured yet. */
         agile?: AgileForWords;
       };

@@ -23,14 +23,18 @@ export const flowEn = {
   question: 'Is work piling up anywhere?',
 
   board: {
-    empty: 'Nothing is on the board yet. Items added to the backlog show here.',
+    empty: { title: 'Nothing is on the board yet', words: 'Items added to the backlog show here.' },
   },
 
   overTime: {
     grown: '“{column}” has grown from {a} to {bItems} in two weeks.',
     none: 'No column has grown in two weeks.',
-    tooLittle: 'Flow over time shows once five working days hold a move.',
-    soFar: plural({ zero: 'No working day holds a move yet.', one: 'So far, 1 working day holds a move.', other: 'So far, {count} working days hold a move.' }),
+    tooLittle: 'Too few days to draw yet',
+    soFar: plural({
+      zero: 'This chart starts after five working days on which an item moved. None so far.',
+      one: 'This chart starts after five working days on which an item moved. 1 so far.',
+      other: 'This chart starts after five working days on which an item moved. {count} so far.',
+    }),
     help: 'Each bar is a working day: how many items each column held at its end, done at the base. A part that widens is work piling up in that column.',
     part: '{column} {count}',
     listRow: '{day}: {parts}',
@@ -41,13 +45,17 @@ export const flowEn = {
 
   age: {
     title: '{name} has been in progress for {days}, the longest.',
-    none: 'Nothing is in progress.',
+    none: 'Nothing is in progress',
     noneBody: 'Items show here, oldest first, once they move into a column of work in progress.',
     older: 'Older than most',
-    line: '85 of 100 finished items took {days} or less.',
+    line: 'Most finished items, 85 of every 100, took {days} or less.',
     /** At the line itself, short. */
-    lineLabel: '85 of 100: {days} or less',
-    noLine: plural({ zero: 'The line for 85 of every 100 finished items shows once ten items have finished. None has yet.', one: 'The line for 85 of every 100 finished items shows once ten items have finished. 1 has so far.', other: 'The line for 85 of every 100 finished items shows once ten items have finished. {count} have so far.' }),
+    lineLabel: 'Most took {days} or less',
+    noLine: plural({
+      zero: 'Once ten items have finished, a line here shows how long most of them took. None so far.',
+      one: 'Once ten items have finished, a line here shows how long most of them took. 1 so far.',
+      other: 'Once ten items have finished, a line here shows how long most of them took. {count} so far.',
+    }),
     help: 'Each bar is an item in progress: the working days since it first entered progress. Bars are items, never people.',
     listRow: '{name}: {days}, {column}',
   },
@@ -107,7 +115,6 @@ export const flowEn = {
       milestoneBack: 'Back under its phase',
       task: 'A task of {days}, starting no earlier than {date}',
       taskPlain: 'A task of {days}',
-      taskUnscheduled: 'A task of {days}, under “Not yet scheduled”',
       phase: 'A phase',
       phaseDays: 'A phase of {days}',
       leavesSprint: 'Out of the sprint, on the board',
@@ -122,9 +129,12 @@ export const flowEn = {
     milestonesStay: plural({ one: '1 milestone at the top stays where it is.', other: '{count} milestones at the top stay where they are.' }),
     /** Converting from continuous flow to sprints: the items not in progress, which the new sprint does not take. */
     stayInBacklog: plural({ one: '1 item not in progress stays in the backlog, as it is.', other: '{count} items not in progress stay in the backlog, as they are.' }),
-    unscheduled: 'Items never in a sprint wait under a new phase, “Not yet scheduled”, for the managers to plan.',
+    /** Under the heading of the phase itself, "Not yet scheduled". */
+    unscheduled: 'A new phase for the items that were never in a sprint, for the managers to plan.',
     unscheduledName: 'Not yet scheduled',
     endedReason: 'The work changed to {approach}.',
+    /** Beside a row that is finished already: nothing of that changes. */
+    staysDone: 'Stays done',
     summary: plural({ zero: 'No row of the plan changes.', one: '1 row of the plan changes. Nothing is deleted.', other: '{count} rows of the plan change. Nothing is deleted.' }),
     keeps: 'Names, people, comments, files, check-ins, history, links, register entries, decisions, acceptances, documents and contract dates stay as they are.',
     status: 'How the status is set changes with it: the next read uses the rule for {approach}.',
@@ -153,6 +163,8 @@ export const flowEn = {
     introOne: 'Kept as it was, to read. Nothing here changes.',
     readOnly: 'Read-only',
     sprint: 'Sprint {number} · {dates}',
+    /** Several that never started, one after the other. */
+    sprints: 'Sprints {from} to {to} · {dates}',
     done: 'Done: {done} of {planned}',
     doneOnly: 'Done: {done}',
     cancelled: 'Ended: {reason}',

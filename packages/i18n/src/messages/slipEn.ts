@@ -1,4 +1,5 @@
 import type { Plural } from '../format';
+import { finishEn } from './finishEn';
 
 const plural = (p: Plural): Plural => p;
 
@@ -26,10 +27,10 @@ export const slipEn = {
     'due plan pace': 'in the contract, if the rest goes to plan and at the pace so far',
   },
   tooEarly: 'Too early to forecast',
+  /** Said in its place while no work leads to go-live: no day of the plan's is go-live's then. */
+  unlinked: 'No work leads to it yet',
   /** What stands before the day it went live. */
   live: 'Live since',
-  /** A date the contract gives twice, which nobody has settled. */
-  either: '{first} or {second}',
   due: 'due {date}',
   dueRow: 'Due {date}',
   onDate: 'on its date',
@@ -52,6 +53,8 @@ export const slipEn = {
   /** Heard before a change's own name; the eye finds it as the drawing's caption. */
   withChange: 'With this change:',
   fixed: 'Go-live doesn’t move',
+  /** Said in its place while no work leads to go-live: no change of the work could move it. */
+  fixedUnlinked: finishEn.unlinked.title,
   goLive: 'Go-live',
   /** Between two dates of one sentence, between a date and how it stands, and after the name of the thing a date is of. */
   then: ', ',
@@ -99,6 +102,8 @@ export const slipEn = {
     both: 'if the rest is on budget, or if costs carry on',
     noForecast: 'No forecast yet',
     starts: 'it starts after four weeks of work',
+    /** The same, while no work leads to go-live. */
+    unlinked: 'no work leads to go-live yet',
     /** A whole lane in a sentence, for a screen reader. */
     said: '{name}. What we promised: {promise}. {used}. {lands}.',
   },

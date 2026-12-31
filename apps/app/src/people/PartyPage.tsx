@@ -45,15 +45,15 @@ export default function PartyPage() {
   const { m } = useLook();
   const sees = useSeesPlan();
   if (sees) return <Theirs />;
-  return <Framed name={m.team.title} top={<NotShared back={{ words: m.team.title, href: TEAM }} />} />;
+  return <Framed name={m.team.title} waiting top={<NotShared back={{ words: m.team.title, href: TEAM }} />} />;
 }
 
-function Framed({ name, beside, end, top, children }: { name: string; beside?: string; end?: ReactNode; top: ReactNode; children?: ReactNode }) {
+function Framed({ name, beside, top, first, waiting, children }: { name: string; beside?: string; top: ReactNode; first?: ReactNode; waiting?: boolean; children?: ReactNode }) {
   const { m } = useLook();
   const back = { words: m.team.title, href: TEAM };
   useInFrame({ name, back, shared: true });
   return (
-    <Brief name={name} beside={beside} back={<BackTo {...back} />} end={end} top={top}>
+    <Brief name={name} beside={beside} back={<BackTo {...back} />} top={top} first={first} waiting={waiting}>
       {children}
     </Brief>
   );
@@ -81,12 +81,13 @@ function Theirs() {
   const call = useQuery(trpc.briefs.forCall.queryOptions(of, { enabled: manages && party?.kind === 'client' }));
   const words = useQuery(trpc.notHeard.lastWords.queryOptions(of, { enabled: manages }));
   if (party?.kind === 'internal') return <Redirect href={TEAM} />;
-  if (looked === 'gone') return <Framed name={m.team.title} top={<Nothing words={w.gone} start={{ words: m.team.title, href: TEAM }} />} />;
-  if (read && !party) return <Framed name={m.team.title} top={<Awaited looked={looked} reading={people} blocks={COMING} />} />;
+  if (looked === 'gone') return <Framed name={m.team.title} waiting top={<Nothing words={w.gone} start={{ words: m.team.title, href: TEAM }} />} />;
+  if (read && !party) return <Framed name={m.team.title} waiting top={<Awaited looked={looked} reading={people} blocks={COMING} />} />;
   if (!read || !party || !plan.data || !owed.data || !project.data || call.isLoading || words.isLoading)
     return (
       <Framed
         name={party?.name ?? m.team.title}
+        waiting
         top={error || failed ? <NotLoaded error={error ?? failed!.error} onRetry={() => (error ? retry() : void failed!.refetch())} /> : <Loading blocks={COMING} />}
       />
     );
@@ -129,14 +130,9 @@ function Shown({ party, read, missing, w, from, heard, call, owed: { data, tasks
     return { between: one, pieces: one ? sidesOf(one, all.byId, w, cw) : [] };
   }, [data, tasks, party.id, w, cw]);
   const phone = layout === 'phone';
-  const heardLine = heard ? (
-    <Words as="note" tone="mute">
-      {heard}
-    </Words>
-  ) : null;
   const start = from ?? [...pieces].sort((a, b) => a.due.on.localeCompare(b.due.on))[0]?.due.on ?? today;
   const drawing = pieces.length ? (
-    <View style={{ marginTop: phone ? 28 : 36 }}>
+    <View style={{ marginTop: phone ? 28 : 0 }}>
       {/* What they owe stands over the line, as the page says it first. */}
       <Sides today={today} from={start} label={w.betweenOf(party.name)} mine={w.theirs} theirs={w.ours} pieces={pieces.map((p) => ({ ...p, mine: !p.mine }))} onList={() => setBeside({ what: 'list' })} />
     </View>
@@ -147,14 +143,14 @@ function Shown({ party, read, missing, w, from, heard, call, owed: { data, tasks
       <Framed
         name={party.name}
         beside={sideWords(tw, party, read.parties, read.guest)}
-        end={phone ? null : heardLine}
-        top={
-          <>
-            <LargeThing says={partyHeadline({ locale, today }, between)} />
-            {phone && heardLine ? <View style={{ marginTop: 8 }}>{heardLine}</View> : null}
-            {phone ? ways : drawing}
-            {phone ? drawing : ways}
-          </>
+        top={<LargeThing says={partyHeadline({ locale, today }, between)} line={heard} />}
+        first={
+          drawing || read.edits || (manages && speaksFor(party)?.email) ? (
+            <>
+              {phone ? ways : drawing}
+              {phone ? drawing : ways}
+            </>
+          ) : null
         }
       >
         <Band ground="quiet">
@@ -230,7 +226,7 @@ function Ways({ party, manages, edits, call, w, open, onLetter, onClose, onList 
     </Second>
   ) : null;
   return (
-    <View style={{ marginTop: phone ? 20 : 28, ...(phone ? { gap: 10 } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 24, rowGap: 12 }) }}>
+    <View style={{ marginTop: phone || !onList ? 0 : 28, ...(phone ? { gap: 10 } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 24, rowGap: 12 }) }}>
       {message}
       <Acts>{acts}</Acts>
     </View>

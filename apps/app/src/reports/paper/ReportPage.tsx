@@ -58,7 +58,7 @@ export function ReportPage({ id }: { id: string }) {
           <Loading blocks={[{ kind: 'title' }, { kind: 'words', count: 5 }]} />
         </Paper>
       );
-    return <Brief name={name} back={<BackTo {...back} />} top={errorCode(read.error) === 'notFound' ? <NotShared back={back} /> : <NotLoaded error={read.error} onRetry={() => void read.refetch()} />} />;
+    return <Brief name={name} back={<BackTo {...back} />} waiting top={errorCode(read.error) === 'notFound' ? <NotShared back={back} /> : <NotLoaded error={read.error} onRetry={() => void read.refetch()} />} />;
   }
   const laid = page.laid.find((l) => l.language === (chosen ?? locale)) ?? page.laid[0]!;
   if (today && page.status === 'sent' && (page.view === 'manager' || page.live))
@@ -333,6 +333,7 @@ function Managed({ page, name, laid, languages, onLanguage }: { page: ManagedRep
           opens={{ can: (key) => figures.has(key), open: (key) => setOpen({ is: 'figure', key }) }}
           noteOf={noteOf}
           headOf={edits ? heads : undefined}
+          heldOf={draft ? (key) => (settling.waits.includes(key) ? (settling.asides.get(key) ?? null) : null) : undefined}
           asideKeys={draft ? [...laid.blocks.filter((b) => b.leftOut).map((b) => b.key), ...page.removed.map((r) => r.key)] : []}
           spot={spots.spot}
         />

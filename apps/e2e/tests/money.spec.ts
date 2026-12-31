@@ -445,7 +445,7 @@ test('R7: looking back on the seeded decision, the hosting decision with Deputyâ
   await reopenHostingIssue(page);
   await page.goto('/run/decisions');
   await expectPage(page, 'Decisions');
-  await main.getByRole('button', { name: 'A question to decide', exact: true }).click();
+  await main.getByRole('button', { name: 'Add a question', exact: true }).click();
   const sheet = page.getByRole('dialog', { name: 'A question to decide' });
   await sheet.getByRole('textbox', { name: 'What has to be decided?' }).fill(HOSTING);
   await anotherDay(sheet, 'By when?', '2027-03-15');

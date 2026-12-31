@@ -61,7 +61,7 @@ function doing({ change, item, picture, page, w }: Side & { change: Change; pict
   const { facts } = sign;
   const question = page.questions?.questions.find((q) => (item.way && q.ways.some((x) => x.id === item.id)) || (q.dated && facts.taskIds?.includes(q.dated.taskId)) || q.entries.some((e) => facts.entryIds?.includes(e.id)));
   const entry = sign.sources.find((s) => s.kind === 'entry');
-  const openEntry = entry?.id ? <Act small href={`/plan/risks?entry=${entry.id}`}>{w.openEntry(entry.label)}</Act> : null;
+  const openTo = (to?: 'check' | 'set') => (entry?.id ? <Act small href={`/plan/risks?entry=${entry.id}`}>{w.openEntry(entry.label, to)}</Act> : null);
   switch (option) {
     case 'agree_dates_in_writing':
       return facts.task && page.parties.some((p) => p.name === facts.party) ? <AskForDates sign={sign} page={page} w={w} /> : null;
@@ -70,14 +70,15 @@ function doing({ change, item, picture, page, w }: Side & { change: Change; pict
       return question ? (
         <>
           <AskClient question={question} page={page} w={w} />
-          {item.way ? null : openEntry}
+          {item.way ? null : openTo()}
         </>
       ) : (
-        openEntry
+        openTo()
       );
     case 'verify_now':
+      return openTo('check');
     case 'plan_if_wrong':
-      return openEntry;
+      return openTo('set');
     case 'raise_with_sponsor':
     case 'prepare_sponsor':
       return page.asIs && facts.task && facts.date && (facts.finish || facts.likely) ? <TellSponsor sign={sign} item={item} picture={picture} page={page} w={w} /> : null;
@@ -131,14 +132,14 @@ function AskClient({ question, page, w }: Omit<Side, 'item'> & { question: OpenQ
   return <Letter id={`question:${question.key}`} name={w.messageTo(person)} to={personAt(called, 'client')} language={language} {...letter} />;
 }
 
-/** The slip as the sponsor needs it: the date, go-live on both bases, and what would bring it back. */
+/** The slip as the sponsor needs it: the date, go-live on both bases where work leads to it, and what would bring it back. */
 function TellSponsor({ sign, item, picture, page, w }: Side & { sign: Sign; picture: Picture | null }) {
   const { locale } = useLook();
   const { facts } = sign;
   const sponsor = everyone(page).find((p) => p.projectRole === 'sponsor');
-  const { dates } = page.asIs!.key;
+  const { dates, unlinked } = page.asIs!.key;
   const sooner = picture?.kind === 'reach' ? picture.sooner : null;
   const back = sooner ? { date: sooner.goLive.plan, change: bends(item)?.words ?? '' } : null;
-  const letter = sponsorLetter(locale, page.today, sponsor?.name ?? null, { task: facts.task!, due: facts.date!, lands: (facts.finish ?? facts.likely)!, goLive: { plan: dates.earliest, pace: dates.likely === dates.earliest ? null : dates.likely }, back });
+  const letter = sponsorLetter(locale, page.today, sponsor?.name ?? null, { task: facts.task!, due: facts.date!, or: facts.altDate ?? null, lands: (facts.finish ?? facts.likely)!, goLive: unlinked ? null : { plan: dates.earliest, pace: dates.likely === dates.earliest ? null : dates.likely }, back });
   return <Letter id={`rehearsal:sponsor:${facts.taskIds?.[0] ?? sign.id}`} name={w.noteTo(sponsor?.name ?? null)} to={personAt(sponsor?.name ?? w.to.nobody, sponsor ? sideOf(sponsor.party.kind) : 'none')} language={locale} {...letter} />;
 }

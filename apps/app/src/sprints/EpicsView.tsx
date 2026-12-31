@@ -3,7 +3,7 @@ import { useState, type ComponentRef } from 'react';
 import { View } from 'react-native';
 import { countedInItemsText, type SprintPageWords } from '@almodeer/i18n';
 import { useLook } from '../kit/look';
-import { Field, Go, NotSaved, Panel, Second, Unfolds } from '../kit/parts';
+import { Empty, Field, Go, NotSaved, Panel, Unfolds } from '../kit/parts';
 import { Words } from '../kit/Words';
 import { useTRPCClient } from '../lib/trpc';
 import { RowStyle } from '../schedule/RowStyle';
@@ -22,22 +22,7 @@ export function EpicsView({ page, w, area, onOpen, onAdd }: { page: BacklogPage;
   const b = w.backlog.epics;
   const [open, setOpen] = useState<Record<string, boolean>>({});
   useLineKeys(area);
-  if (!epics.length)
-    return (
-      <View style={{ gap: 14, paddingTop: 12, maxWidth: 480 }}>
-        <View style={{ gap: 4 }}>
-          <Words as="title" heading={2}>
-            {b.none.title}
-          </Words>
-          <Words tone="mute">{b.none.words}</Words>
-        </View>
-        {onAdd ? (
-          <View style={{ flexDirection: 'row' }}>
-            <Second onPress={onAdd}>{w.backlog.addEpic}</Second>
-          </View>
-        ) : null}
-      </View>
-    );
+  if (!epics.length) return <Empty title={b.none.title} words={b.none.words} start={onAdd ? { words: w.backlog.addEpic, onPress: onAdd } : undefined} />;
   const counted = allCounted(epics);
   const beside = layout !== 'phone' && scale < 1.5;
   return (
@@ -48,7 +33,7 @@ export function EpicsView({ page, w, area, onOpen, onAdd }: { page: BacklogPage;
           const shown = open[e.id] ?? false;
           const strip = <StripOf items={e.items} counted={counted} share={e.scope ? e.done / e.scope : 0} most={beside ? 320 : 560} />;
           const unsized = e.unit === 'items' && e.unestimated > 0 && page.estimates === 'points';
-          const note = [e.scope ? w.doneOf(w.tally, e.unit, e.done, e.scope) : null, e.release ? w.fill(b.most, { release: releaseLabel(locale, e.release) }) : null].filter(Boolean).join(' · ') || b.empty;
+          const note = [e.scope ? w.doneOf(w.tally, e.unit, e.done, e.scope) : null, e.release ? w.fill(e.wholeInRelease ? b.all : b.most, { release: releaseLabel(locale, e.release) }) : null].filter(Boolean).join(' · ') || b.empty;
           return (
             <View key={e.id} role="group" aria-label={e.name}>
               <GroupHead id={e.id} name={e.name} record note={note} folded={!shown} onFold={() => setOpen({ ...open, [e.id]: !shown })} {...(!e.scope ? {} : beside ? { end: <View style={{ width: layout === 'desktop' ? 320 : 220 }}>{strip}</View> } : { under: strip })} />
@@ -62,7 +47,7 @@ export function EpicsView({ page, w, area, onOpen, onAdd }: { page: BacklogPage;
                   <Some of={e.items} w={w}>
                     {(item) => {
                       const at = item.status === 'done' ? w.backlog.groups.done : item.sprint ? w.sprint(item.sprint) : null;
-                      return <ItemLine key={item.id} item={item} w={w} chosen={item.status === 'done'} note={[item.release ? releaseLabel(locale, item.release) : null, at].filter(Boolean).join(' · ') || null} onOpen={() => onOpen(item.id)} />;
+                      return <ItemLine key={item.id} item={item} w={w} chosen={item.status === 'done'} note={[item.release && !e.wholeInRelease ? releaseLabel(locale, item.release) : null, at].filter(Boolean).join(' · ') || null} onOpen={() => onOpen(item.id)} />;
                     }}
                   </Some>
                 ) : (
@@ -100,7 +85,7 @@ export function AddEpicPanel({ page, w, onClose }: { page: BacklogPage; w: Sprin
       foot={
         <>
           {save.why ? <NotSaved why={save.why} /> : null}
-          <Go wide waiting={save.busy} notYet={name.trim() ? null : epics.name} onPress={add}>
+          <Go wide waiting={save.busy} notYet={name.trim() ? null : w.add.nameIt} onPress={add}>
             {w.add.add}
           </Go>
         </>

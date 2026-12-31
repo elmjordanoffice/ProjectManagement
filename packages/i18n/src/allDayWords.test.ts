@@ -32,6 +32,8 @@ describe('the words of Today over several projects', () => {
     expect(en.lostOf(['Wadi Ghaim refill app']).map(strip)).toEqual(['Wadi Ghaim refill app couldn’t be loaded, so what needs you there isn’t counted.']);
     expect(ar.lostOf(['Wadi Ghaim refill app']).map(strip)).toEqual(['Wadi Ghaim refill app', 'تعذّر تحميله، وما يحتاج إليك فيه غير محسوب هنا.']);
     expect(ar.lostOf(['A', 'B'])[1]).toBe('تعذّر تحميلهما، وما يحتاج إليك فيهما غير محسوب هنا.');
+    // Beside the date, where there is room for no more than which it was.
+    expect([en.notLoaded(['Wadi Ghaim refill app']), ar.notLoaded(['Wadi Ghaim refill app'])].map(strip)).toEqual(['Wadi Ghaim refill app couldn’t be loaded', 'تعذّر تحميل Wadi Ghaim refill app']);
   });
 
   it('says how many wait and never who', () => {
@@ -47,9 +49,9 @@ describe('the words of Today over several projects', () => {
   });
 
   it('says where moving the unfinished work puts the date the contract turns on', () => {
-    expect(strip(en.movesOf({ name: 'Go-live', before: '2027-09-16', after: '2027-09-26' }))).toBe('Moving them puts Go-live on 26 September');
-    expect(strip(en.movesOf({ name: 'Go-live', before: '2027-09-16', after: '2027-09-16' }))).toBe('Moving them leaves Go-live on 16 September');
-    expect(strip(ar.movesOf({ name: 'Go-live', before: '2027-09-16', after: '2027-09-26' }))).toBe('نقلها يجعل موعد Go-live في 26 سبتمبر');
+    expect(strip(en.movesOf({ before: '2027-09-16', after: '2027-09-26' }))).toBe('Moving them puts go-live on 26 September');
+    expect(strip(en.movesOf({ before: '2027-09-16', after: '2027-09-16' }))).toBe('Moving them leaves go-live on 16 September');
+    expect(strip(ar.movesOf({ before: '2027-09-16', after: '2027-09-26' }))).toBe('نقلها يجعل موعد التشغيل في 26 سبتمبر');
   });
 
   it('says what hasn’t been heard, and since when', () => {

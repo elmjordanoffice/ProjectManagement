@@ -25,20 +25,20 @@ export function recordTitle(locale: Locale, record: RecordCard | RecordView, clo
 
 export interface Stands {
   stone: StoneState;
-  /** Beside whose it is, the piece in red apart from the rest. */
   words: string | null;
+  /** In red before the rest: the work is late, never whoever has it. */
   late: string | null;
 }
 
-/** How it stands, by whoever keeps it and its date. `late`: how long past its date it is. */
-export function recordStands(locale: Locale, m: Messages, w: TalkWords, record: Extract<RecordCard | RecordView, { open: true }>, today: string, lateBy: (days: number) => string): Stands {
+/** How it stands, by whoever keeps it and its date. */
+export function recordStands(locale: Locale, m: Messages, w: TalkWords, record: Extract<RecordCard | RecordView, { open: true }>, today: string, lateBy: (days: number, milestone: boolean) => string): Stands {
   const line = (...parts: (string | null)[]) => parts.filter(Boolean).join(' · ') || null;
   switch (record.type) {
     case 'plan_task': {
       const who = record.owners.length ? names(locale, record.owners) : null;
       if (record.status === 'done') return { stone: 'done', words: line(who, w.stands.done), late: null };
       if (record.delivered) return { stone: 'open', words: line(who, deliveryWords(locale, today, record.delivered).on), late: null };
-      if (record.overdue && record.due) return { stone: 'late', words: who, late: lateBy(calendarDaysBetween(record.due, today)) };
+      if (record.overdue && record.due) return { stone: 'late', words: who, late: lateBy(calendarDaysBetween(record.due, today), record.milestone) };
       return { stone: 'open', words: line(who, record.due && w.named(w.stands.due, w.date(record.due))), late: null };
     }
     case 'decision':

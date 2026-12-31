@@ -1,4 +1,4 @@
-import type { CallBrief, CallTopics } from '@almodeer/domain';
+import type { CallBrief, CallOwed, CallTopics } from '@almodeer/domain';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import BriefPage from '../../../app/app/(app)/today/brief/[id]';
 import captured from '../answers/p1-call.json';
@@ -54,18 +54,30 @@ const page = (answers: Answers, id = 'call') => served({ at: `/today/brief/${id}
 const [approval, dates] = call.questions;
 
 const LONG = 'Integrate the appointment, prescription and test-result services with the hospital information system of every one of the seven branches and their laboratories';
-/** The design was handed over today and the client hasn't accepted it yet. */
-const handedOver: CallBrief = { ...call, weOwe: call.weOwe.map((o) => (o.name === 'Solution design accepted' ? { ...o, delivered: { on: '2027-03-10', daysAfter: 3, to: 'client' } } : o)) };
+/** The design was handed over today and the client was asked to answer it; a piece added since has no agreed day. */
+const asked = { on: '2027-03-10', answerBy: '2027-03-24' };
+const askedFor = <T extends CallOwed>(owed: readonly T[]): T[] => [
+  ...owed.map((o) => (o.name === 'Solution design accepted' ? { ...o, asked } : o)),
+  { ...owed[0]!, id: 'extra', name: 'Send the weekly figures', on: null, other: null, from: { kind: 'undated' } },
+];
+const handedOver: CallBrief = { ...call, weOwe: askedFor(call.weOwe) };
+/** For the manager alone: that delivery, and one they were not asked about. */
+const waiting: CallTopics['delivered'] = [
+  { taskId: 'interfaces', name: 'Interface design', on: '2027-03-04', asked: null },
+  { taskId: call.weOwe[0]!.id, name: call.weOwe[0]!.name, on: asked.on, asked },
+];
 
 const meeting = said['briefs.get'];
-const obligations: Meeting['sections']['theyOwe'] = [
-  { ref: 'T3', source: 'obligation', itemId: 'o1', owedBy: 'client', description: 'The Client reviews each deliverable and answers in writing.', dueRule: 'within ten working days of delivery', clause: '7.1' },
-];
 const issues: Meeting['sections']['decisions'] = [
   { ref: 'D1', source: 'finding', findingId: 'f1', kind: 'contradiction', severity: 'high', title: 'Two dates for the testing release' },
   { ref: 'D2', source: 'finding', findingId: 'f2', kind: 'gap', severity: 'medium', title: 'Annex A is mentioned but is not here' },
 ];
-const full: Meeting = { ...meeting, sections: { ...meeting.sections, theyOwe: [...meeting.sections.theyOwe, ...obligations], decisions: issues }, more: { ...meeting.more, waiting: 2 } };
+/** What the contract asks of each side with no day of its own. */
+const asks: Meeting['sheet']['asks'] = {
+  ours: [{ id: 'o2', description: 'The Supplier reports on progress in writing.', dueRule: 'every month', clause: '6.2' }],
+  theirs: [{ id: 'o1', description: 'The Client reviews each deliverable and answers in writing.', dueRule: 'within ten working days of delivery', clause: '7.1' }],
+};
+const full: Meeting = { ...meeting, sheet: { ...meeting.sheet, asks }, sections: { ...meeting.sections, decisions: issues }, more: { ...meeting.more, waiting: 2 } };
 
 const day = page(onCall(call));
 /** Two were answered earlier today, on another device. */
@@ -83,9 +95,9 @@ const some = page(
   }),
 );
 const none = page(onCall({ ...call, questions: [] }));
-const nothing = page(onCall({ ...call, questions: [], weOwe: [], theyOwe: [] }, { 'briefs.forCallAlone': { reviews: [], decisions: [], keyDate: null, bringsBack: [] } satisfies CallTopics }));
+const nothing = page(onCall({ ...call, questions: [], weOwe: [], theyOwe: [] }, { 'briefs.forCallAlone': { reviews: [], decisions: [], delivered: [], keyDate: null, bringsBack: [] } satisfies CallTopics }));
 const handed = page(
-  onCall(handedOver, { 'briefs.forCallAlone': { ...alone, reviews: [], bringsBack: [], keyDate: { ...alone.keyDate!, delivered: { on: '2027-03-09', daysAfter: 0, to: 'client' } } } satisfies CallTopics }),
+  onCall(handedOver, { 'briefs.forCallAlone': { ...alone, reviews: [], bringsBack: [], delivered: waiting, keyDate: { ...alone.keyDate!, delivered: { on: '2027-03-09', daysAfter: 0, to: 'client' } } } satisfies CallTopics }),
 );
 /** Long names, a need that has passed, and a contract that says less. */
 const long = page(
@@ -106,10 +118,24 @@ const failed = page({ ...today, 'briefs.forCall': new Refused('INTERNAL_SERVER_E
 
 const met = (brief: Meeting | Refused | undefined) => page({ ...today, 'briefs.get': brief, 'briefs.delete': { ok: true } }, meeting.id);
 const other = met(full);
+const owed = met({ ...full, sheet: { ...full.sheet, weOwe: askedFor(full.sheet.weOwe) } });
 const rule = met({ ...full, title: 'Steering committee', topic: { by: 'rule', ref: 'W2', rule: 'owed_late', deputyFailed: false }, canChoose: true });
 const choosing = met({ ...full, topic: { by: 'deputy', state: 'working' }, canChoose: false });
-const quiet = met({ ...full, topic: null, sections: { waiting: [], owe: [], theyOwe: [], decisions: [] }, more: { waiting: 0, owe: 0, theyOwe: 0, decisions: 0 } });
+/** With the team, whose own work comes first, each piece with its owner. */
+const team = met({
+  ...full,
+  with: 'team',
+  partyId: null,
+  who: [],
+  sheet: {
+    weOwe: meeting.sheet.theyOwe.slice(-1).map((o) => ({ ...o, owners: ['Salma Rahman'] })),
+    theyOwe: meeting.sections.waiting.flatMap((i) => (i.source === 'commitment' && i.overdue ? [{ kind: 'task' as const, id: i.taskId, name: i.name, label: null, on: i.due, other: null, from: { kind: 'schedule' as const }, owners: i.owners }] : [])).sort((a, b) => a.on.localeCompare(b.on)),
+    asks: { ours: [], theirs: [] },
+    until: '2027-03-24',
+  },
+});
+const quiet = met({ ...full, topic: null, sheet: { weOwe: [], theyOwe: [], asks: { ours: [], theirs: [] }, until: null }, sections: { waiting: [], owe: [], theyOwe: [], decisions: [] }, more: { waiting: 0, owe: 0, theyOwe: 0, decisions: 0 } });
 const gone = met(new Refused('NOT_FOUND', 404));
 const coming = met(undefined);
 
-export default { day, some, none, nothing, handed, long, loading, failed, other, rule, choosing, quiet, gone, coming };
+export default { day, some, none, nothing, handed, long, loading, failed, other, owed, rule, choosing, team, quiet, gone, coming };

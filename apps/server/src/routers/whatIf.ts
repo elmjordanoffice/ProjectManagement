@@ -9,7 +9,6 @@ import { sql, type Tx } from '@almodeer/db';
 import {
   APPLIES_TO_SCHEDULE,
   changeDates,
-  changeFacts,
   compareFacts,
   scheduleEdits,
   WHAT_IF_BASES,
@@ -173,7 +172,7 @@ export const whatIfRouter = router({
    * Every change kept and not applied, with all its dates on both bases, beside the plan as it is, in one
    * answer (packages/domain/src/whatIfDates.ts): what the drawing on Plan bends to, what Side by side sets
    * next to each other and what Today names, so no page works a date out again. An applied one is in the
-   * plan already, so it has no dates of its own here. `facts` is what its short name is made of (`changeShortName`).
+   * plan already, so it has no dates of its own here.
    */
   dates: orgProcedure.input(projectInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
@@ -187,7 +186,7 @@ export const whatIfRouter = router({
         /** Whether there is a pace to give a second date by. */
         paced: plan.pace !== null,
         planAsIs: datesOf([]),
-        kept: rows.map((r) => ({ ...viewOf(r, fingerprint), facts: changeFacts(plan, r.changes), dates: datesOf(r.changes) })),
+        kept: rows.map((r) => ({ ...viewOf(r, fingerprint), dates: datesOf(r.changes) })),
         /** Those already in the Schedule, as records: `get` has what each showed when it was applied. */
         applied: applied.map((r) => viewOf(r, fingerprint)),
         limit: WHAT_IF_LIMITS.kept,

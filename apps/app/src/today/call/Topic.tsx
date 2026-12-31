@@ -1,8 +1,8 @@
 import { View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Act, Acts, Col, Cols, NotSaved, useLook, Words } from '../../kit';
+import { itemName } from '../../commitments/briefWords';
 import { WORKING_POLL_MS, type Brief } from '../../commitments/data';
-import { itemName } from '../../commitments/briefText';
 import { useTRPC, useTRPCClient } from '../../lib/trpc';
 import { Aloud } from './Aloud';
 
@@ -29,8 +29,8 @@ export function TopicBody({ brief, size = 'name' }: { brief: Brief; size?: 'titl
     meta: { saysWhy: true },
     onSuccess: () => qc.invalidateQueries(trpc.briefs.pathFilter()),
   });
-  if (topic === null) return size === 'name' ? <Words tone="mute">{w.noTopic}</Words> : null;
-  if (topic.by === 'deputy' && topic.state === 'working') return size === 'name' ? <Words tone="mute">{w.topicWorking}</Words> : null;
+  if (topic === null) return <Words tone="mute">{w.noTopic}</Words>;
+  if (topic.by === 'deputy' && topic.state === 'working') return <Words tone="mute">{w.topicWorking}</Words>;
   const item = 'ref' in topic ? Object.values(brief.sections).flat().find((i) => i.ref === topic.ref) : undefined;
   const notes = (topic.by === 'deputy' ? [w.topicByDeputy, topic.handWritten ? m.plans.handWritten : null, topic.outOfDate ? w.outOfDate : null] : [topic.deputyFailed ? w.byRuleFailed : brief.canChoose ? null : w.byRule]).filter((words) => words !== null);
   const again = brief.canChoose && (topic.by === 'rule' || topic.outOfDate);

@@ -22,6 +22,7 @@ import {
   resolveFactLink,
   type BudgetForecast,
   type ContractDate,
+  type DayOff,
   type FinishForecast,
   type ProjectStatus,
   type RiskRating,
@@ -61,6 +62,8 @@ export interface EntrySource {
   likelihood: RiskRating | null;
   impact: RiskRating | null;
   response: string | null;
+  /** What a lesson says to do next time. */
+  nextTime: string | null;
   ownerName: string | null;
   reviewOn: string | null;
   raisedOn: string;
@@ -125,7 +128,14 @@ export interface CalendarDate {
   /** Where its clause stands, in the contract's own language, as the contract's page names it: "Clause 6.2", "Annex B, B.3". */
   clause: string | null;
   state: string;
+  /** The working day our work is due by, where the date is a day off. */
+  off?: DayOff | null;
+  /** A report that the contract has us give the client regularly, and not one to a committee. */
+  progressReport: boolean;
 }
+
+/** A report that goes to a committee isn't the one a client gets regularly. */
+const TO_A_COMMITTEE = /committee|لجنة|اللجان/i;
 
 export interface ReportSources {
   today: string;
@@ -137,7 +147,7 @@ export interface ReportSources {
   plan: PlanSnapshot;
   schedule: ScheduleEvidence;
   /** The dates the contract sets on the Schedule, with where their work stands and the second date while two are open. */
-  dates: ContractDate[];
+  dates: Omit<ContractDate, 'expected'>[];
   status: StatusSource | null;
   /** The budget as `app.budget_summary` gives it to the reader; null for every reader it gives nothing, team members and observers among them. */
   budget: (BudgetForecast & { currency: string; digits: number; lines: number }) | null;
@@ -149,6 +159,8 @@ export interface ReportSources {
   acceptances: AcceptanceSource[];
   payments: PaymentSource[];
   calendar: CalendarDate[];
+  /** The contract's own day behind a task's due date, where that day is off. */
+  off: DueData['off'];
   /** Each task's owners' parties, for what a party owes. */
   ownerParties: Map<string, string[]>;
   handover: { done: boolean; note: string | null };
@@ -359,6 +371,7 @@ export async function loadSources(
     likelihood: ratingOf(e.fields.likelihood),
     impact: ratingOf(e.fields.impact),
     response: typeof e.fields.response === 'string' ? e.fields.response : null,
+    nextTime: typeof e.fields.nextTime === 'string' ? e.fields.nextTime.trim() || null : null,
     ownerName: e.owner,
     reviewOn: e.review_on,
     raisedOn: e.raised_on,
@@ -419,12 +432,16 @@ export async function loadSources(
 
   // The contract's dates as the calendar computes them, with who owes each and the clause that says so.
   const places = await clausePlaces(tx, due);
+  const forTheClient = (rule: (typeof due.rules)[number]) => {
+    const item = rule.fact ? resolveFactLink(rule.fact, due.facts).fact?.item : null;
+    return item?.kind === 'obligation' && item.fields.kind === 'report' && item.fields.owedBy !== 'client' && !TO_A_COMMITTEE.test(rule.label);
+  };
   const calendar: CalendarDate[] = due.rules
     .filter((r) => r.status === 'active')
     .flatMap((rule) =>
       occurrences(rule, due.ctx, ALL_DATES)
         .filter((o) => o.on !== null && o.state !== 'earlier')
-        .map((o) => ({ ruleId: rule.id, kind: rule.kind, label: rule.label, on: o.on!, owedBy: rule.owedBy, clause: places.get(rule.id) ?? null, state: o.state })),
+        .map((o) => ({ ruleId: rule.id, kind: rule.kind, label: rule.label, on: o.on!, owedBy: rule.owedBy, clause: places.get(rule.id) ?? null, state: o.state, off: o.off, progressReport: forTheClient(rule) })),
     );
 
   const ownerParties = new Map<string, string[]>();
@@ -466,6 +483,7 @@ export async function loadSources(
     acceptances,
     payments,
     calendar,
+    off: due.off,
     ownerParties,
     handover: { done: handover?.status === 'ready', note: handover?.note ?? null },
     custom,

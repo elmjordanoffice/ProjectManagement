@@ -136,3 +136,6 @@ export function broken(places: readonly WorkPlace[], words: (key: string) => Sai
 export function outside(words: readonly Set[], width: number, height: number): string[] {
   return words.filter((w) => w.left < -0.01 || w.right > width + 0.01 || w.top < -1.01 || w.bottom > height + 1).map((w) => `${w.key} ${Math.round(w.left)}–${Math.round(w.right)} of ${width}, ${Math.round(w.top)}–${Math.round(w.bottom)} of ${Math.round(height)}`);
 }
+
+/** Whether a shape is the contract's day (`contractDay`): one line across the days, in ink. */
+export const isContractDay = ({ d, line, width }: Shape): boolean => line === 'ink' && width === 2 && /^M[\d.-]+ [\d.-]+V[\d.-]+$/.test(d);

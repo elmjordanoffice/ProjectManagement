@@ -3,7 +3,7 @@
  * hold. Kept free of icons and components so it can be checked on its own; `useFrameFacts` reads what goes in.
  */
 import type { StoneState } from '@almodeer/charts';
-import type { Finish, ProjectStatus } from '@almodeer/domain';
+import { goLiveLands, type Finish, type ProjectStatus } from '@almodeer/domain';
 import type { GoLiveProps } from '../drawings/slip/contract';
 import type { Around, FrameFacts } from '../kit/frame/contract';
 import { inKnowledge, KNOWLEDGE_HOME } from '../knowledge/place';
@@ -61,16 +61,18 @@ export interface AroundFacts {
   held: number;
   project: { name: string; initials: string } | null;
   goLive: GoLiveProps | null;
+  /** Those dates are still being read. */
+  coming: boolean;
   /** Its projects are null when they couldn't be read: then no number is said. */
   org: { name: string; projects: number | null };
 }
 
-export function aroundOf({ loading, inOrganisation: inArea, allShown, held, project, goLive, org }: AroundFacts): Around | null {
+export function aroundOf({ loading, inOrganisation: inArea, allShown, held, project, goLive, coming, org }: AroundFacts): Around | null {
   if (inArea) return { kind: 'organisation', name: org.name, count: loading ? null : org.projects };
   if (loading) return null;
   if (!project) return { kind: 'organisation', name: org.name, count: null };
   if (allShown) return { kind: 'projects', count: held, open: project.name };
-  return { kind: 'project', ...project, goLive };
+  return { kind: 'project', ...project, goLive, coming };
 }
 
 /**
@@ -93,7 +95,7 @@ export function goLiveOf(finish: Finish | null, live: WentLive, project: { today
   if (went?.done && went.on) return { ...dates, lands: null, metOn: went.on };
   const waits = finish ? !!finish.delivered : !!live?.deliveredOn;
   if (!went || went.done || waits) return { ...dates, lands: null, metOn: null, untold: true };
-  return { ...dates, lands: finish?.contract ? { plan: finish.restToPlan?.on ?? null, pace: finish.atPace?.on ?? null } : null, metOn: null };
+  return { ...dates, lands: finish?.contract ? goLiveLands(finish) : null, metOn: null };
 }
 
 /**

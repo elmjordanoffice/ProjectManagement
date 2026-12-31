@@ -68,7 +68,7 @@ export const projectsEn = {
     clientRep: '{name}, for the client',
     linesHelp: 'Up to 12 lines, each a condition every item meets to be done.',
     pmOnly: 'Only the project manager changes how the work runs.',
-    linesWho: 'The managers and the team lead change the definition of done.',
+    linesWho: 'The managers and the team lead change what done means.',
     changedElsewhere: 'Someone changed this meanwhile. It now shows their change.',
     refused: {
       productOwner: 'That person cannot be the product owner: they need an account and a role on the team, or to represent the client while the client takes part.',

@@ -1005,9 +1005,24 @@ describe('the client answers in the app', () => {
       await actAs(q, SECOND_CLIENT.rep.id);
       expect(await asked()).toBe(0);
       expect(await code(answer(q, id, 2, true))).toBe('42501');
+      const asks = () => q('select * from app.my_party_asked($1)', [DEMO.project]);
+      expect(await asks()).toEqual([]);
       await actAs(q, U.salma.id);
       expect(await asked()).toBe(1);
       expect(await count(q, 'select count(*) as n from acceptance')).toBe(0);
+      // What it hands over is named once a manager ties the milestone to it, and to nobody else; the days and the silence are the contract's.
+      const told = { task_id: planId('m2'), review_days: 10, silence_accepts: true };
+      expect(await asks()).toEqual([{ ...told, things: [] }]);
+      await actAs(q, U.layla.id);
+      expect(await asks()).toEqual([]);
+      const handed = await fact(q, 'deliverable', { title: 'Solution design document' }, { quote: null });
+      await q(
+        `insert into record_link (id, org_id, project_id, from_type, from_fact_id, from_fact_key, from_fact_hash, from_fact_label, to_type, to_id, relation, created_by)
+         values (gen_random_uuid(), $1, $2, 'deliverable', $3, 'k', $4, 'Solution design document', 'plan_task', $5, 'related', $6)`,
+        [DEMO.org, DEMO.project, handed.id, handed.hash, planId('m2'), U.layla.id],
+      );
+      await actAs(q, U.salma.id);
+      expect(await asks()).toEqual([{ ...told, things: ['Solution design document'] }]);
       // An answer cannot come before the delivery.
       await expect(answer(q, id, 2, true, null, '2027-03-09')).rejects.toThrow(/check constraint/);
       expect((await answer(q, id, 2, true, 'Accepted at the steering meeting.', '2027-03-12'))[0]!.v).toBe(3);

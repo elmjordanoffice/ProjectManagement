@@ -6,7 +6,6 @@
 import type { StoneState } from '@almodeer/charts';
 import { areasWorstFirst, checksWorstFirst, leadCheck, overCapacity, REPLAY, type CheckState } from '@almodeer/domain';
 import {
-  chancesLine,
   chancesMethod,
   earlySaid,
   finishDay,
@@ -23,14 +22,17 @@ import {
   healthMeasured,
   outsideLine,
   outsideCard,
-  releaseChancesLine,
+  releaseChancesSaid,
   releaseNameOf,
   releaseSoFar,
   releaseStands,
   ringTitle,
   slipBasis,
+  slipDay,
   slipText,
   stretchRows,
+  unlinkedWords,
+  type ChancesForWords,
   type HealthAt,
   type HealthCheckKey,
   type HealthRowSaid,
@@ -40,7 +42,7 @@ import {
 } from '@almodeer/i18n';
 import type { ContractDay } from '../drawings/chain/contract';
 import type { HealthCheck, HealthRing, HealthSeen, Load } from './contract';
-import { checkOpens, FEEDS, itemOpens, type Opens } from './targets';
+import { ADD_TASK, checkOpens, FEEDS, itemOpens, type Opens } from './targets';
 
 export const STONE = { late: 'late', attention: 'risk', fine: 'done', no_data: 'none' } as const satisfies Record<CheckState, StoneState>;
 const STATES = ['late', 'attention', 'fine', 'no_data'] as const satisfies readonly CheckState[];
@@ -49,7 +51,7 @@ const STATES = ['late', 'attention', 'fine', 'no_data'] as const satisfies reado
 function finishIs({ forecast: f }: HealthSeen): HealthAt['finish'] {
   if (f.delivered) return 'delivered';
   if (f.case === 'finished') return 'finished';
-  if (f.case === 'no_schedule' || f.case === 'no_baseline' || f.case === 'too_early') return f.case;
+  if (f.case === 'no_schedule' || f.case === 'unlinked' || f.case === 'no_baseline' || f.case === 'too_early') return f.case;
   return 'no_contract';
 }
 
@@ -177,6 +179,8 @@ export interface FinishPart {
   said: string | null;
   pace: { name: string; sum: { terms: string; comes: string } | null; told: SlipBit[] } | null;
   plan: { name: string; told: SlipBit[] } | null;
+  /** The way to put it right, where no work leads to go-live yet. */
+  act: { words: string; opens: Opens } | null;
   /** Where the finish follows the releases: how each one's likely date comes about, and what the work beside them is counted at. */
   follows: string[];
 }
@@ -184,10 +188,14 @@ export interface FinishPart {
 /** How the finish is worked out: the sums a person can redo, or why there are none. */
 export function finishOf(at: HealthAt, { forecast: f, running }: Pick<HealthSeen, 'forecast' | 'running'>): FinishPart {
   const w = healthPageWords(at.locale).finish;
-  const none = { pace: null, plan: null, follows: [] };
+  const none = { pace: null, plan: null, act: null, follows: [] };
   const said = forecastSentence(at.locale, f, running ? 'manager' : 'other');
   if (f.delivered) return { ...none, title: w.delivered, said };
   if (f.case === 'finished') return { ...none, title: w.finished, said };
+  if (f.unlinked && f.key && running) {
+    const { act, add } = unlinkedWords(at.locale);
+    return { ...none, title: w.title, said, act: f.unlinked.work ? { words: act, opens: { task: f.key.taskId, part: 'order' } } : { words: add, opens: { href: ADD_TASK } } };
+  }
   if (f.case !== 'range' || !f.likely || !f.earliest) return { ...none, title: w.title, said };
   const due = f.contract?.date ?? null;
   const [plan, pace] = [slipBasis(at.locale, ['plan']), slipBasis(at.locale, ['pace'])].map((basis) => basis.charAt(0).toUpperCase() + basis.slice(1)) as [string, string];
@@ -197,6 +205,7 @@ export function finishOf(at: HealthAt, { forecast: f, running }: Pick<HealthSeen
   return {
     title: w.title,
     said: null,
+    act: null,
     pace: { name: pace, sum: counted && finishSum(at.locale, counted), told: counted ? finishTold(at, counted) : finishDay(at, f.likely, due) },
     plan: { name: plan, told: finishDay(at, f.earliest, due) },
     follows,
@@ -216,9 +225,7 @@ export interface EarlyView {
   need: number;
 }
 export interface ChancesView {
-  line: string;
-  /** A stone for each stretch, filled where it ends by the contract's date. */
-  stones: readonly StoneState[];
+  of: ChancesForWords;
   /** "Show the 9 stretches". */
   show: string;
 }
@@ -232,22 +239,25 @@ export function viewsOf(at: HealthAt, { forecast: f, outside, running }: Pick<He
   const early: EarlyView[] = [];
   let chances: ChancesView | null = null;
   if (c?.case === 'too_early' && running) early.push({ key: 'chances', name: w.chances, said: earlySaid(locale, { what: 'chances', have: c.k, need: REPLAY.minStretches }), have: c.k, need: REPLAY.minStretches });
-  const line = c?.case === 'chances' ? chancesLine(locale, c) : null;
-  if (c && line) chances = { line, stones: c.m === null ? [] : [...Array.from({ length: c.m }, () => 'done' as const), ...Array.from({ length: c.k - c.m }, () => 'open' as const)], show: stretchRows(locale, c).show };
+  if (c?.case === 'chances') chances = { of: c, show: stretchRows(locale, c).show };
   if (!outside || (f.case === 'finished' && !f.delivered)) return { chances, past: null, early };
   if (outside.n >= PAST_NEEDED && outside.late !== undefined) return { chances, past: { said: outsideLine(locale, outside), basis: outsideCard(locale, outside).basis }, early };
   if (running) early.push({ key: 'past', name: w.past, said: earlySaid(locale, { what: 'past', have: outside.n, need: PAST_NEEDED, approach: outside.approach }), have: outside.n, need: PAST_NEEDED });
   return { chances, past: null, early };
 }
 
-/** How the dates and their chances are worked out, in full, and what they rest on. */
+/** The two dates, each with what it comes to, what they rest on, and how the pace is counted for whoever asks. */
 export interface FinishMethod {
   title: string;
   parts: { title: string; body: string }[];
-  after: string;
   basis: string;
+  after: string;
+  pace: { title: string; body: string };
 }
+/** What the chances come to, or why it is too early, and how they are worked out. */
 export interface ChancesMethod {
+  of: ChancesForWords;
+  name: string;
   title: string;
   parts: { title: string; body: string }[];
   after: string;
@@ -258,10 +268,13 @@ export interface ChancesMethod {
 export function methodOf({ locale }: Pick<HealthAt, 'locale'>, { forecast: f }: Pick<HealthSeen, 'forecast'>): { finish: FinishMethod | null; chances: ChancesMethod | null } {
   if (f.delivered || f.case === 'finished') return { finish: null, chances: null };
   const m = forecastMethod(locale, f, f.calendar);
+  const w = healthPageWords(locale);
   const c = f.chances && chancesMethod(locale, f.chances, f.key?.name ?? null, 'manager');
   return {
-    finish: m && { title: m.title, parts: [{ title: m.earliest, body: m.earliestBody }, { title: m.likely, body: m.likelyBody }], after: m.closing, basis: m.basis },
+    finish: m && { title: m.title, parts: [{ title: m.likely, body: m.likelyBody }, { title: m.earliest, body: m.earliestBody }], basis: m.basis, after: m.closing, pace: { title: m.paceTitle, body: m.paceBody } },
     chances: c && {
+      of: f.chances!,
+      name: f.chances!.case === 'chances' ? w.chances.title : w.early.chances,
       title: c.title,
       parts: [{ title: c.stretchesTitle, body: c.stretchesBody }, { title: c.replayTitle, body: c.replayBody }, { title: c.criticalTitle, body: c.critical }],
       after: c.limits,
@@ -279,7 +292,10 @@ export interface ReleaseLine {
   due: string;
   /** How much of it is done, and the day it was planned for where that is another. */
   soFar: string[];
-  chances: string | null;
+  /** How many of the sprints or stretches so far make its date, with a stone for each, filled where it does. */
+  chances: { said: string; stones: readonly StoneState[] } | null;
+  /** What its chances assume, or why there are none yet. The same for every release, so it is said once. */
+  basis: string | null;
   /** Its likely day, or the day it was delivered, or why it has neither. */
   stands: SlipBit[];
 }
@@ -289,7 +305,8 @@ export function releasesOf(at: HealthAt, { releases, forecast }: Pick<HealthSeen
   return releases.flatMap((release) => {
     if (!release.milestone?.due) return [];
     const name = releaseNameOf(at.locale, release);
-    const chances = forecast.releaseChances?.find(({ releaseId }) => releaseId === release.id);
+    const c = forecast.releaseChances?.find(({ releaseId }) => releaseId === release.id);
+    const chances = c ? releaseChancesSaid(at.locale, c, (day) => slipDay(at, day)) : null;
     return [
       {
         id: release.id,
@@ -297,7 +314,8 @@ export function releasesOf(at: HealthAt, { releases, forecast }: Pick<HealthSeen
         href: `/plan/backlog/releases/${release.number}`,
         due: release.milestone.due,
         soFar: releaseSoFar(at, release.forecast, release.milestone.due),
-        chances: chances ? releaseChancesLine(at.locale, chances, name) : null,
+        chances: c && chances?.count ? { said: chances.count, stones: Array.from({ length: c.m === null ? 0 : c.k }, (_, i) => (i < c.m! ? 'done' : 'open')) } : null,
+        basis: chances?.basis ?? null,
         stands: releaseStands(at, release.forecast, release.milestone.due),
       },
     ];

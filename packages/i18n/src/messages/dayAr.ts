@@ -84,6 +84,7 @@ export const dayAr = {
     nothing: 'لا مهمة ستُنقل.',
   },
   notNow: { act: 'ليس هذا الأسبوع', done: 'ليس هذا الأسبوع' },
+  notToday: { act: 'ليس اليوم', done: 'ليس اليوم' },
   look: {
     because: 'تقرّر في {date}، والسبب',
     decided: 'تقرّر في {date}',
@@ -103,7 +104,6 @@ export const dayAr = {
     acceptItems: 'عرضها',
     says: 'حسب تقدير {name}: {date}',
     due: 'الاستحقاق {date}',
-    dueOr: 'الاستحقاق {date} أو {other}',
     delivered: 'سُلّم في {date}',
     reviewEnded: 'انتهت مراجعته في {date}',
     decideBy: 'القرار مطلوب حتى {date}',
@@ -191,6 +191,8 @@ export const dayAr = {
     met: plural({ one: 'مَعلَم في العقد تحقّق قبل موعده بيوم واحد', two: 'مَعلَم في العقد تحقّق قبل موعده بيومين', few: 'أيام قبل الموعد، وتحقّق مَعلَم في العقد', many: 'يومًا قبل الموعد، وتحقّق مَعلَم في العقد', other: 'يوم قبل الموعد، وتحقّق مَعلَم في العقد' }),
     metOnDay: 'مَعلَم في العقد تحقّق في يومه',
     behind: plural({ one: 'بانتظارها: {what}.', two: 'بانتظارهما: {what}.', other: 'بانتظارها: {what}.' }),
+    behindUnder: plural({ one: 'بانتظارها', two: 'بانتظارهما', other: 'بانتظارها' }),
+    behindMore: 'و{more} {waiting}',
     more: plural({ one: 'التزام آخر', two: 'التزامان آخران', few: '{count} التزامات أخرى', many: '{count} التزامًا آخر', other: '{count} التزام آخر' }),
     seeBehind: 'عرض ما ينتظر',
     worked: 'بعمل {names}.',
@@ -243,7 +245,7 @@ export const dayAr = {
     privateNote: 'لا يستطيع أحد غيرك فتحها.',
   },
   source: { read: 'قراءته في المستند', place: '{title}، الصفحة {page}', needed: 'مطلوب بحلول {date}', dependency: 'الاعتمادية {label}' },
-  meeting: { title: 'التحضير لاجتماع', with: 'مع من الاجتماع؟', party: 'أي شركة؟', day: 'اليوم', name: 'اسم للاجتماع، عند الحاجة', prepare: 'تحضير الإحاطة', prepared: 'إحاطات سابقة', example: 'مثل 24 مارس 2027', has: 'له إحاطة بالفعل' },
+  meeting: { title: 'التحضير لاجتماع', with: 'مع من الاجتماع؟', party: 'أي شركة؟', day: 'اليوم', name: 'اسم للاجتماع، عند الحاجة', prepare: 'تحضير الإحاطة', prepared: 'إحاطات جاهزة', example: 'مثل 24 مارس 2027', has: 'له إحاطة بالفعل' },
   letter: {
     ask: {
       subject: plural({ one: 'سؤال واحد عن {project}', two: 'سؤالان عن {project}', few: '{count} أسئلة عن {project}', many: '{count} سؤالًا عن {project}', other: '{count} سؤال عن {project}' }),

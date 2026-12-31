@@ -6,7 +6,7 @@ import { ensureBenefits, restored, VALUES_FILE } from './benefits-fixture';
 import { ensureKnowledge } from './knowledge-fixture';
 import { like, loads, localeOf, notLoaded, toTop, within, wordsOf } from './shot-page';
 import { rewriteAnswer } from './shot-states';
-import { ensureWadiGhaim, moveDay } from './wadi-ghaim';
+import { dayIs, ensureWadiGhaim } from './wadi-ghaim';
 
 /**
  * The screenshot matrix's shots of Phase 5b, benefits after go-live (docs/closure-and-portfolio.md section
@@ -48,7 +48,7 @@ const APRIL = {
 /** QLR with its benefits on a day, as Hana reads the project list, with B1's values for March and April brought in or without them. */
 const on = (day: string, april = false) => async (request: APIRequestContext) => {
   const played = await ensureBenefits(request);
-  await moveDay(request, day);
+  await dayIs(request, day);
   await request.post('/api/auth/dev/sign-in', { data: { email: USERS.hana.email } });
   const held = (await importsOf(request, played.project)).find((x) => !x.undone && x.fileName === APRIL.name);
   if (held && !april) await trpc(request, 'benefits.undoImport', { id: held.id }, 'mutation');
@@ -111,7 +111,7 @@ const REVISED = {
 const noBenefits = async (request: APIRequestContext) => {
   await request.post('/api/auth/dev/sign-in', { data: { email: USERS.hana.email } });
   const project = await ensureWadiGhaim(request);
-  await moveDay(request, '2027-03-10');
+  await dayIs(request, '2027-03-10');
   return project;
 };
 
@@ -417,7 +417,7 @@ const measuredAgain = async (request: APIRequestContext) => {
 /** The Qamar patient portal with its benefits confirmed as step 3b's drafts give them, before its go-live. */
 const qppBenefits = async (request: APIRequestContext) => {
   await request.post('/api/auth/dev/sign-in', { data: { email: USERS.layla.email } });
-  await moveDay(request, '2027-03-10');
+  await dayIs(request, '2027-03-10');
   // The registers are drafted from the contract's reading, as journey R1 drafts them.
   await ensureReading(request);
   await confirmFacts(request);

@@ -1,16 +1,17 @@
 import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
-import { scheduleWords, taskPanelWords } from '@almodeer/i18n';
+import { scheduleWords, settingsPageWords, taskPanelWords, tasksWords } from '@almodeer/i18n';
 import { DEMO, trpc, whole } from './helpers';
-import { exactly, show } from './plan-pages';
-import { DAY, loads, localeOf, notLoaded, openTaskPanel, phoneSized, planReady, wordsOf } from './shot-page';
+import { exactly, show, shownBy } from './plan-pages';
+import { anyCount, DAY, loads, localeOf, notLoaded, openTaskPanel, phoneSized, planReady, wordsOf } from './shot-page';
 import { failAnswer, rewriteAnswer } from './shot-states';
 
 /**
  * The screenshot matrix's shots of the Schedule beyond its first look, and of a task's panel at work, on the Qamar patient
- * portal as seeded: the dates as planned, what is laid over the bars, what would move and by how much, several tasks chosen,
- * a task being added, its files in and out, the page with no plan yet, on its way and not read, a task's dates and all that
- * waits on it, and a link to a task that somebody deleted. The last one adds a task and deletes it, which leaves the plan as
- * it was.
+ * portal as seeded: the dates as planned, what can be shown and what is laid over the bars, all that its menu holds, the
+ * unfinished work from today with the one press that moves it, what would move and by how much, several tasks chosen, a task
+ * being added, rows pasted, the working days with what a change to them moves, its files in and out, the page with no plan
+ * yet, on its way and not read, a task's dates and all that waits on it, and a link to a task that somebody deleted. Tasks
+ * has what narrows its list, and a task added there. The last one adds a task and deletes it, which leaves the plan as it was.
  */
 export interface ScheduleShot {
   name: string;
@@ -90,6 +91,40 @@ export function scheduleShots(): ScheduleShot[] {
       },
     },
     {
+      // What can be drawn over the bars, from the menu that holds it. A phone has the ways to look at the plan, and which of it.
+      name: 'schedule-show',
+      signedIn: true,
+      path: HOME,
+      ready: async (p, ar) => {
+        const { show: menu, more } = words(ar);
+        await planReady(p, ar);
+        if (phoneSized(p)) {
+          await shownBy(p).click();
+          return expect(p.getByRole('dialog').getByRole('radio').first()).toBeVisible();
+        }
+        await way(p, (p.viewportSize()?.width ?? 0) < 1100 ? more : menu, words(ar).layers.path);
+      },
+    },
+    {
+      name: 'schedule-more',
+      signedIn: true,
+      path: HOME,
+      ready: async (p, ar) => {
+        await planReady(p, ar);
+        await expect(await way(p, words(ar).more, words(ar).workingDays)).toBeVisible();
+      },
+    },
+    {
+      // The unfinished work as if it started today, with the page's one action before it is pressed.
+      name: 'schedule-from-today',
+      signedIn: true,
+      path: HOME,
+      ready: async (p, ar) => {
+        await fromToday(p, ar);
+        await expect(main(p).getByRole('button', { name: anyCount((n) => words(ar).count(words(ar).foot.move, n)) })).toBeVisible();
+      },
+    },
+    {
       // What would move, with both days of each, and the contract's dates that it would miss.
       name: 'schedule-moves',
       signedIn: true,
@@ -122,6 +157,37 @@ export function scheduleShots(): ScheduleShot[] {
         await main(p).getByRole('button', { name: add, exact: true }).click();
         const name = phoneSized(p) ? p.getByRole('dialog', { name: add }).getByRole('textbox').first() : p.getByRole('textbox', { name: adding.task });
         await name.fill(ar ? 'طلب تراخيص الربط' : GONE);
+      },
+    },
+    {
+      name: 'schedule-paste',
+      signedIn: true,
+      path: HOME,
+      // The page asks the server what the rows would add; they are read from the clipboard as a press of the keys gives them.
+      ready: async (p, ar) => {
+        await planReady(p, ar);
+        await p.evaluate((rows) => {
+          const data = new DataTransfer();
+          data.setData('text/plain', rows);
+          document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+        }, 'Draft the test plan\t4 days\tLina Farouk\nReview the test plan\t2\t\n');
+        const sheet = p.getByRole('dialog', { name: wordsOf(ar).m.plan.paste.title });
+        await expect(sheet.getByTestId('import-preview')).toBeVisible();
+      },
+    },
+    { name: 'schedule-days', signedIn: true, path: HOME, ready: (p, ar) => panelFrom(p, ar, words(ar).workingDays, settingsPageWords(localeOf(ar)).week.title) },
+    {
+      // A working day fewer, and what it moves, before it is made.
+      name: 'schedule-days-moved',
+      signedIn: true,
+      path: HOME,
+      ready: async (p, ar) => {
+        const { week, moves } = settingsPageWords(localeOf(ar));
+        await panelFrom(p, ar, words(ar).workingDays, week.title);
+        const panel = p.getByRole('dialog', { name: week.title });
+        await panel.getByRole('button', { name: new RegExp(`${ar ? 'الخميس' : 'Thursday'}$`) }).click();
+        await expect(panel.getByText(moves.title, { exact: true })).toBeVisible();
+        await expect(panel.getByRole('row').nth(1)).toBeVisible();
       },
     },
     { name: 'schedule-import', signedIn: true, path: HOME, ready: (p, ar) => panelFrom(p, ar, words(ar).import, wordsOf(ar).m.transfer.importTitle) },
@@ -161,6 +227,31 @@ export function scheduleShots(): ScheduleShot[] {
       ready: async (p, ar) => {
         await whole(p, wordsOf(ar).m.nav.tasks);
         await expect(main(p).getByText('Integration complete').first()).toBeVisible();
+      },
+    },
+    {
+      // Whose work, which phase and what is due, over the list.
+      name: 'tasks-filter',
+      signedIn: true,
+      path: '/run/tasks?view=list',
+      ready: async (p, ar) => {
+        const { filter, narrow } = tasksWords(localeOf(ar), DAY);
+        await whole(p, wordsOf(ar).m.nav.tasks);
+        if (phoneSized(p)) {
+          await shownBy(p).click();
+          await p.getByRole('dialog').getByRole('button', { name: wordsOf(ar).m.feel.narrowBy, exact: true }).click();
+        } else await main(p).getByRole('button', { name: filter, exact: true }).click();
+        await expect(p.getByRole('dialog', { name: narrow.title })).toBeVisible();
+      },
+    },
+    {
+      name: 'tasks-adding',
+      signedIn: true,
+      path: '/run/tasks?view=list',
+      ready: async (p, ar) => {
+        await whole(p, wordsOf(ar).m.nav.tasks);
+        await main(p).getByRole('button', { name: words(ar).add, exact: true }).click();
+        await p.getByRole('dialog', { name: wordsOf(ar).m.handheld.quickAdd.title }).getByRole('textbox').first().fill(ar ? 'طلب تراخيص الربط' : GONE);
       },
     },
     { name: 'tasks-loading', signedIn: true, path: '/run/tasks?view=list', before: async (p) => void (await p.route(/\/trpc\/[^?]*plan\.get(,|\?|$)/, () => undefined)), ready: (p) => loads(main(p)) },

@@ -4,7 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import { moveAsks, openingColumn, type Confidence } from '@almodeer/domain';
 import type { StoneState } from '@almodeer/charts';
-import { sprintPageWords, taskPanelWords, type CountUnitWord, type SprintPageWords } from '@almodeer/i18n';
+import { sprintPageWords, type CountUnitWord, type SprintPageWords } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { useCommitments } from '../commitments/data';
 import type { Side } from '../drawings/marks';
@@ -39,14 +39,17 @@ export function useVoices(today: string) {
   const { locale } = useLook();
   const { data } = useCommitments();
   return useMemo(() => {
-    const levels = taskPanelWords(locale, today).question.levels;
+    const w = sprintPageWords(locale, today);
     const people = new Map((data?.people ?? []).map((p) => [p.name, sideOf(p, data!.myPersonId)] as const));
     const said = new Map(
       (data?.commitments ?? []).flatMap((c) => {
         const order: readonly Confidence[] = ['will_miss', 'at_risk', 'likely', 'sure'];
-        const fresh = c.owners.filter((o) => !o.stale && o.confidence).map((o) => o.confidence!);
-        const level = order.find((l) => fresh.includes(l));
-        return level ? [[c.taskId, { state: STONE_OF[level], words: levels[level].words }] as const] : [];
+        const fresh = c.owners.filter((o) => !o.stale && o.confidence);
+        const level = order.find((l) => fresh.some((o) => o.confidence === l));
+        if (!level) return [];
+        const whose = data!.people.find((p) => p.id === fresh.find((o) => o.confidence === level)!.personId)?.name;
+        const words = w.board.said[level];
+        return [[c.taskId, { state: STONE_OF[level], words: whose ? w.first(w.fill(w.board.word, { said: words }), whose) : words }] as const];
       }),
     );
     const owners = new Map((data?.commitments ?? []).flatMap((c) => c.owners.map((o) => [`${c.taskId} ${o.personId}`, o] as const)));

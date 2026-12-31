@@ -1,16 +1,17 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { RACI } from '@almodeer/domain';
-import { dueDayText, interpolate, slipLateness, type TeamPageWords } from '@almodeer/i18n';
+import type { TeamOwed, TeamPageWords } from '@almodeer/i18n';
 import { Face } from '../drawings';
 import { Act, Acts, AtEnd, Band, Done, Facts, Field, Go, Heading, LargeThing, Lines, Loading, Nothing, NotLoaded, NotSaved, Panel, Row, Rows, Second, Target, Unfolds, useLanding, useLook, usePage, useTell, Words } from '../kit';
 import { useCommitments } from '../commitments/data';
 import { toChoose } from '../lib/toChoose';
-import { useDeliverables, useGaps, useLetters, useManagesRegisters, type Letter } from '../registers/data';
+import { useDeliverables, useGaps, useLetters, useManagesRegisters, type DeliverablesData, type Letter } from '../registers/data';
 import { ExportOf } from '../registers/log/ExportOf';
 import { useShut } from '../state/goOn';
 import { useDid } from '../state/history';
 import { useSession } from '../state/session';
+import { Bits } from '../health/Bits';
 import { Icon } from '../ui/Icon';
 import { CaretDownIcon, CaretUpIcon, PlusIcon } from '../ui/icons';
 import { DutyPanel } from './DutyPanel';
@@ -28,14 +29,11 @@ export interface DutiesRead {
   edits: boolean;
   /** Somebody the page names, with the side they stand on. */
   who: (id: string) => { person: Member; party: Party } | null;
-  dueOf: (duty: Duty) => string | null;
-  /** How many days late it is; 0 where it isn't. */
-  lateOf: (duty: Duty) => number;
+  dueOf: (duty: Duty) => TeamOwed | null;
 }
 
 /** Who does what, as the reader may see it, and the days the work is owed on where they see the plan. */
 export function useDuties(read: Pick<TeamRead, 'parties' | 'today'>): { of: DutiesRead | null; error: unknown; retry: () => void } {
-  const { locale } = useLook();
   const { project } = useSession();
   const manages = useManagesRegisters();
   const edits = manages && !project?.archivedOn;
@@ -43,34 +41,28 @@ export function useDuties(read: Pick<TeamRead, 'parties' | 'today'>): { of: Duti
   const deliverables = useDeliverables();
   const gaps = useGaps();
   const owed = useCommitments();
-  const { parties, today } = read;
+  const { parties } = read;
   const of = useMemo((): DutiesRead | null => {
     if (!letters.data || (manages && !(deliverables.data && gaps.data)) || owed.isLoading) return null;
     const named = new Map(parties.flatMap((party) => party.people.map((person) => [person.id, { person, party }] as const)));
     const onProject = new Set([...parties.flatMap((party) => toChoose(party.people)).map((p) => p.id), ...letters.data.letters.filter((l) => l.person.onProject).map((l) => l.person.id)]);
     const due = new Map((owed.data?.commitments ?? []).map((c) => [c.taskId, c]));
-    // One that no milestone is linked to yet is owed when the milestone it is suggested to hang on is, as Scope and quality says.
-    const near = new Map((deliverables.data?.deliverables ?? []).map((d) => [`deliverable:${d.key}`, d.suggested]));
-    const owedOf = ({ key, taskId }: Duty) => due.get(taskId ?? near.get(key)?.taskId ?? '');
+    const near = new Map<string, DeliverablesData['deliverables'][number]['suggested']>((deliverables.data?.deliverables ?? []).map((d) => [`deliverable:${d.key}`, d.suggested] as const));
     return {
       duties: dutiesOf({ deliverables: manages ? deliverables.data!.deliverables : null, letters: letters.data.letters, onProject, gaps: gaps.data ?? null }),
       drafts: letters.data.drafts,
       manages,
       edits,
       who: (id) => named.get(id) ?? null,
-      lateOf: (duty) => {
-        const c = owedOf(duty);
-        return c?.overdue ? c.lateBy : 0;
-      },
-      dueOf: (duty) => {
-        const c = owedOf(duty);
-        const on = c?.due ?? near.get(duty.key)?.due;
-        if (!on) return null;
-        const sameYear = [on, c?.otherDue].every((d) => !d || d.slice(0, 4) === today.slice(0, 4));
-        return dueDayText(locale, on, c?.otherDue, sameYear ? 'dayMonth' : 'long');
+      dueOf: ({ key, taskId }) => {
+        const by = near.get(key);
+        // One that no milestone is linked to yet is owed when the milestone it is suggested to hang on is, as Scope and quality says.
+        const c = due.get(taskId ?? by?.taskId ?? '');
+        if (c) return { on: c.due, or: c.otherDue, lateBy: c.overdue ? c.lateBy : 0 };
+        return by?.due ? { on: by.due, or: by.or, lateBy: 0 } : null;
       },
     };
-  }, [letters.data, deliverables.data, gaps.data, owed.data, owed.isLoading, manages, edits, parties, today, locale]);
+  }, [letters.data, deliverables.data, gaps.data, owed.data, owed.isLoading, manages, edits, parties]);
   const needed = [letters, ...(manages ? [deliverables, gaps] : [])];
   return { of, error: of ? null : (needed.find((q) => q.error)?.error ?? null), retry: () => void Promise.all(needed.filter((q) => q.error).map((q) => q.refetch())) };
 }
@@ -79,12 +71,12 @@ export function useDuties(read: Pick<TeamRead, 'parties' | 'today'>): { of: Duti
 type Beside = { what: 'change'; key: string } | { what: 'aside'; draft: Letter } | { what: 'export' };
 
 /** Who answers for each deliverable, and a press away who does it, who is asked and who is told. */
-export function Duties({ read, w, end, tools }: { read: TeamRead; w: TeamPageWords; end: ReactNode; tools: ReactNode }) {
+export function Duties({ read, w, tools }: { read: TeamRead; w: TeamPageWords; tools: ReactNode }) {
   const { of, error, retry } = useDuties(read);
-  if (of) return <Shown read={read} of={of} w={w} end={end} tools={tools} />;
+  if (of) return <Shown read={read} of={of} w={w} tools={tools} />;
   return (
     <Framed
-      end={end}
+      waiting
       top={
         error ? <NotLoaded error={error} onRetry={retry} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 5 }]} />
       }
@@ -92,7 +84,7 @@ export function Duties({ read, w, end, tools }: { read: TeamRead; w: TeamPageWor
   );
 }
 
-function Shown({ read, of, w, end, tools }: { read: TeamRead; of: DutiesRead; w: TeamPageWords; end: ReactNode; tools: ReactNode }) {
+function Shown({ read, of, w, tools }: { read: TeamRead; of: DutiesRead; w: TeamPageWords; tools: ReactNode }) {
   const { locale, m } = useLook();
   const tell = useTell();
   const did = useDid();
@@ -137,7 +129,6 @@ function Shown({ read, of, w, end, tools }: { read: TeamRead; of: DutiesRead; w:
   return (
     <>
       <Framed
-        end={end}
         top={
           <>
             <LargeThing says={dutiesHeadline({ locale, today: read.today }, of.duties, of.manages)} />
@@ -145,7 +136,7 @@ function Shown({ read, of, w, end, tools }: { read: TeamRead; of: DutiesRead; w:
           </>
         }
       >
-        <Band near>
+        <Band>
           {work.length ? list(work, w.views.duties, true) : <Nothing words={w.duties.none} {...(of.edits ? { start: { words: w.duties.contract, href: '/plan/contract' } } : null)} />}
           {of.duties.length ? (
             <View style={{ marginTop: 24 }}>
@@ -229,16 +220,6 @@ function DutyList({ label, headed, duties, ...rest }: ListProps) {
   );
 }
 
-/** How late a piece of work is, after the day it was due. */
-export function Late({ days }: { days: number }) {
-  const { locale } = useLook();
-  return (
-    <Words weight="600" tone="lateInk" piece>
-      {slipLateness(locale, days)}
-    </Words>
-  );
-}
-
 function DutyRow({ duty, columns, open, onFold, asked, read, of, w, onChange, onUnneeded, onNeeded, failed }: Omit<ListProps, 'label' | 'headed' | 'duties'> & { duty: Duty; columns: boolean; open: boolean; onFold: () => void }) {
   const { c } = useLook();
   const due = of.dueOf(duty);
@@ -254,7 +235,9 @@ function DutyRow({ duty, columns, open, onFold, asked, read, of, w, onChange, on
             <Icon icon={open ? CaretUpIcon : CaretDownIcon} weight="bold" size={12} color={c.mute} />
           </View>
           {due ? (
-            <Facts of={[interpolate(w.duties.due, { date: due }), of.lateOf(duty) ? <Late key="late" days={of.lateOf(duty)} /> : null]} />
+            <Words as="note" tone="mute">
+              <Bits of={w.owedOf(due).line} />
+            </Words>
           ) : null}
         </>
       )}

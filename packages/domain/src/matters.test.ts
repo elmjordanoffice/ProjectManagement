@@ -73,7 +73,7 @@ describe('managerMatters', () => {
       ['look_back', 'open', TODAY],
     ]);
     const chain = list[0]!;
-    expect(chain.kind === 'chain' && [chain.tasks.map((t) => [t.name, t.daysLate, t.owners.map((o) => o.name)]), chain.holds]).toEqual([[['document', 24, ['Yousef']], ['prototype', 28, ['Dana']]], 2]);
+    expect(chain.kind === 'chain' && [chain.tasks.map((t) => [t.name, t.daysLate, t.owners.map((o) => o.name)]), chain.holds]).toEqual([[['prototype', 28, ['Dana']], ['document', 24, ['Yousef']]], 2]);
   });
 
   it('is settled for a late task once its owner has given a day, or has been asked for one', () => {
@@ -107,7 +107,7 @@ describe('managerMatters', () => {
 
   it('says nothing of work that waits for something late: nothing can be asked of its owner yet', () => {
     const list = managerMatters(sources({ commitments: design() }));
-    expect(JSON.stringify(list.map((m) => ('tasks' in m ? m.tasks.map((t) => t.taskId) : [])))).toBe('[["document","prototype"]]');
+    expect(JSON.stringify(list.map((m) => ('tasks' in m ? m.tasks.map((t) => t.taskId) : [])))).toBe('[["prototype","document"]]');
   });
 
   it('joins a slip already being decided with the work its owner says will miss', () => {
@@ -189,7 +189,7 @@ function digest(over: Partial<TodayDigest>): TodayDigest {
   };
 }
 const mine = (taskId: string, over: object = {}) => ({
-  taskId, name: taskId, due: '2027-02-14', otherDue: null, overdue: true, lateBy: 24, reasons: ['overdue' as const], heldUp: false, heldUpBy: [], forProjectTeam: false, waiting: 0, teamWaits: false, downstream: 0, row: 1, checkedToday: false, ...over,
+  taskId, name: taskId, milestone: false, due: '2027-02-14', otherDue: null, overdue: true, lateBy: 24, reasons: ['overdue' as const], heldUp: false, heldUpBy: [], forProjectTeam: false, waiting: 0, teamWaits: false, downstream: 0, row: 1, checkedToday: false, ...over,
 });
 
 describe('mattersOf', () => {
@@ -205,7 +205,7 @@ describe('mattersOf', () => {
   });
 
   it('gives a client the deliveries that wait for their answer and their own side’s late work that can start', () => {
-    const delivery = { id: 'd', taskId: 't', taskName: 'Design', round: 1, deliveredOn: '2027-03-01', reviewDue: '2027-03-15', version: 1 };
+    const delivery = { id: 'd', taskId: 't', taskName: 'Design', round: 1, deliveredOn: '2027-03-01', reviewDue: '2027-03-15', version: 1, things: ['Solution design document'], reviewDays: 10, silenceAccepts: false };
     const guest = { partyName: 'Qamar', owes: [mine('review', { heldUp: true, overdue: false }), mine('data')], deliveries: [delivery] };
     expect(mattersOf(digest({ role: 'client_rep', guest })).map((m) => m.key)).toEqual(['answer:d', 'own:data']);
     // A vendor is asked for no delivery.

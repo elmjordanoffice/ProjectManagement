@@ -82,9 +82,8 @@ export function ImportView({ seen, acts, first = null }: ImportViewProps) {
           name={name}
           top={
             <>
-              <LargeThing says={headlines.benefits.bring(at)} />
-              <View style={{ marginTop: phone ? 16 : 20, gap: 20, maxWidth: 620 }}>
-                <Words tone="mute">{w.body}</Words>
+              <LargeThing says={headlines.benefits.bring(at)} line={w.body} />
+              <View style={{ marginTop: phone ? 14 : 18, gap: 20, maxWidth: 620 }}>
                 <Acts>
                   <Go wide={phone} waiting={choosing.busy} landing="import-file" onPress={choose}>
                     {choosing.busy ? w.reading : w.choose}
@@ -115,7 +114,7 @@ export function ImportView({ seen, acts, first = null }: ImportViewProps) {
 /** The page before it knows the project's benefits, and when it couldn't. */
 export function ImportWaiting({ failed, onRetry }: { failed: unknown; onRetry: () => void }) {
   const name = useImportFrame();
-  return <Brief name={name} top={failed ? <NotLoaded error={failed} onRetry={onRetry} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'button' }, { kind: 'rows', count: 5 }]} />} />;
+  return <Brief name={name} waiting top={failed ? <NotLoaded error={failed} onRetry={onRetry} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'button' }, { kind: 'rows', count: 5 }]} />} />;
 }
 
 /** Why a file couldn't be read, in the page's words, beside the button that chose it. */
@@ -285,7 +284,11 @@ function Reading({ name, read, at, refused, choosing, onChoose, onApply }: Readi
       top={
         <>
           <LargeThing says={says} />
-          <View style={{ marginTop: phone ? 16 : 20, gap: 4, maxWidth: 760 }}>
+        </>
+      }
+      first={
+        <>
+          <View style={{ gap: 4, maxWidth: 760 }}>
             <Words weight="600" heading={2} record="whole">
               {read.name}
             </Words>

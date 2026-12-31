@@ -22,15 +22,16 @@ describe('a draft plan’s cell', () => {
   });
 
   it('gives no rhythm as settled while the contract gives two', () => {
-    expect(planCellText('en', 'Every two weeks', [rhythm])).toBe('Not settled: the contract gives “Every two weeks” (Clause 6.2) and “Monthly” (Annex B, clause B.3)');
-    expect(plain(planCellText('ar', 'كل أسبوعين', [rhythm]))).toBe('لم يُحسم بعد: يذكر العقد «Every two weeks» (البند 6.2) و«Monthly» (Annex B, clause B.3)');
+    expect(planCellText('en', 'Every two weeks', [rhythm])).toBe('Not settled: the contract gives “Every two weeks” (Clause 6.2) and “Monthly” (Annex B, Clause B.3)');
+    expect(plain(planCellText('ar', 'كل أسبوعين', [rhythm]))).toBe('لم يُحسم بعد: يذكر العقد «Every two weeks» (البند 6.2) و«Monthly» (الملحق ب، البند B.3)');
   });
 });
 
 describe('the note beside an approved version', () => {
   it('names the row and says what the records say today', () => {
     expect(planMarkNote('en', 'Solution design accepted', late)).toBe('Solution design accepted: due 7 March 2027, 3 days late');
-    expect(plain(planMarkNote('en', 'Release for user acceptance testing', two))).toBe('Release for user acceptance testing: due 15 June 2027 (Clause 4.3) or 22 June 2027 (Annex B, M4); the contract gives two dates');
+    expect(plain(planMarkNote('en', 'Release for user acceptance testing', two))).toBe('The contract gives two dates for Release for user acceptance testing: 15 June and 22 June 2027');
+    expect(plain(planMarkNote('ar', 'Release for user acceptance testing', two))).toBe('Release for user acceptance testing: في العقد موعدان، 15 يونيو و22 يونيو 2027');
     expect(plain(planMarkNote('ar', 'Solution design accepted', late))).toMatch(/^Solution design accepted: الاستحقاق 7 مارس 2027، فات موعده/);
   });
 });

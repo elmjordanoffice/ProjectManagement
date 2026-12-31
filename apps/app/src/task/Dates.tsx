@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import type { MilestoneDates } from '@almodeer/domain';
-import { formatDate, isolate, type TaskPanelWords } from '@almodeer/i18n';
+import { clauseLabel, formatDate, isolate, type TaskPanelWords } from '@almodeer/i18n';
 import { Brought } from '../drafts/Brought';
 import { DayRuler } from '../drawings/chain';
 import { Act, Acts, Answers, Choices, DayField, Field, PickField, Second } from '../kit/parts';
@@ -248,6 +248,7 @@ function PlacedEdit({ onDone, at }: { onDone: () => void; at: string }) {
 
 /** The day the contract gives it, where the contract says so, and a second one while it gives two. What is begun here is kept, and what a colleague changed since stands under it. */
 function ContractEdit({ onDone, at }: { onDone: () => void; at: string }) {
+  const { locale } = useLook();
   const { w, task } = useTaskPage();
   const d = w.dates;
   const alt = task.altDeadline;
@@ -273,7 +274,7 @@ function ContractEdit({ onDone, at }: { onDone: () => void; at: string }) {
         {both.map((x) => (
           <Words key={x.date} as="note">
             <Words weight="600">{w.long(x.date)}</Words>
-            {x.source ? <Words tone="mute">{`${w.comma}${isolate(x.source)}`}</Words> : null}
+            {x.source ? <Words tone="mute">{`${w.comma}${clauseLabel(locale, x.source)}`}</Words> : null}
           </Words>
         ))}
         <Words as="note" tone="mute">
@@ -398,8 +399,11 @@ function Facts({ task, started, dates }: { task: PlanTask; started: string | nul
   const rows = useMemo(
     () =>
       [
-        { id: 'start' as const, name: task.milestone ? d.on : d.start, value: w.long(task.start), can: dated },
-        task.milestone ? null : { id: 'finish' as const, name: d.finish, value: w.long(task.finish), can: dated },
+        // Whoever can't change them reads both days as one fact.
+        task.milestone || dated
+          ? { id: 'start' as const, name: task.milestone ? d.on : d.start, value: w.long(task.start), can: dated }
+          : { id: 'start' as const, name: d.planned, value: w.span(task.start, task.finish), can: false },
+        task.milestone || !dated ? null : { id: 'finish' as const, name: d.finish, value: w.long(task.finish), can: dated },
         task.milestone ? null : { id: 'length' as const, name: d.length, value: w.count(d.days, task.duration), can: dated },
         task.summary || task.sprintDated ? null : { id: 'placed' as const, name: d.placed, value: placed, can: own },
         { id: 'contract' as const, name: d.contract, value: deadlines.length ? w.due(deadlines) : d.none, can: canEdit },
@@ -412,7 +416,15 @@ function Facts({ task, started, dates }: { task: PlanTask; started: string | nul
     { name: d.plan, day: dates.restToPlan },
     { name: d.pace, day: dates.atPace },
   ].filter((x) => !task.summary && x.day !== null && x.day !== task.finish);
-  const actual = task.summary || !started ? null : task.percentComplete > 0 && !task.actualStartOn ? 'before' : 'kept';
+  // The days it was really worked on, under the planned ones: one fact once it has ended.
+  const actual =
+    task.summary || !started ? null : task.percentComplete > 0 && !task.actualStartOn ? (
+      <Fact name={d.started} value={w.fill(d.keptFrom, { date: w.long(started) })} />
+    ) : task.actualStartOn && task.actualFinishOn ? (
+      <Fact name={d.actual} value={w.span(task.actualStartOn, task.actualFinishOn)} />
+    ) : (
+      <Fact name={d.started} value={task.actualStartOn ? w.long(task.actualStartOn) : d.notStarted} />
+    );
   return (
     <View>
       {rows.map((row, i) => {
@@ -440,19 +452,18 @@ function Facts({ task, started, dates }: { task: PlanTask; started: string | nul
               />
             </Fact>
             <Said at={at} />
-            {row.id === (task.milestone ? 'start' : 'finish') ? expected.map((x) => <Fact key={x.name} name={x.name} value={w.long(x.day!)} />) : null}
+            {row.id === (task.milestone || !dated ? 'start' : 'finish') ? (
+              <>
+                {expected.map((x) => (
+                  <Fact key={x.name} name={x.name} value={w.long(x.day!)} />
+                ))}
+                {actual}
+              </>
+            ) : null}
           </View>
         );
       })}
-      {actual === 'before' ? (
-        <Fact name={d.started} value={w.fill(d.keptFrom, { date: w.long(started!) })} />
-      ) : actual ? (
-        <>
-          <Fact name={d.started} value={task.actualStartOn ? w.long(task.actualStartOn) : d.notStarted} />
-          {task.actualFinishOn ? <Fact name={d.ended} value={w.long(task.actualFinishOn)} /> : null}
-        </>
-      ) : null}
-      {task.baseline ? (
+      {task.baseline && task.baseline.finish !== task.finish ? (
         <>
           <Fact name={d.first} value={w.long(task.baseline.finish)} />
           {variance ? (

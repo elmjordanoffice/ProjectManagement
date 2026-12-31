@@ -11,17 +11,17 @@ export const allDayEn = {
   when: { late: 'Late', today: 'Today', any: 'Any day' },
   /** What wasn't counted, under the large thing. */
   lost: plural({ one: '{names} couldn’t be loaded, so what needs you there isn’t counted.', other: '{names} couldn’t be loaded, so what needs you there isn’t counted.' }),
+  notLoaded: '{names} couldn’t be loaded',
   /** `{count}` is a word up to nine. */
   projects: plural({ one: 'Your project', other: 'Your {count} projects' }),
   asked: plural({ one: 'Asked today. The date shows here once there’s an answer.', other: 'Asked today. Their dates show here once they answer.' }),
-  lateBy: '{name}, {late}',
-  due: { on: 'Due {date}', or: 'Due {date} or {other}' },
+  due: 'Due {date}',
   more: plural({ one: 'and 1 more', other: 'and {count} more' }),
   moreThings: plural({ one: '1 more', other: '{count} more' }),
   /** Which question is asked before the others. */
   first: 'First: {question}',
   askedBy: { today: '{name} asked today', on: '{name} asked on {date}' },
-  moves: { to: 'Moving them puts {name} on {date}', stays: 'Moving them leaves {name} on {date}' },
+  moves: { to: 'Moving them puts go-live on {date}', stays: 'Moving them leaves go-live on {date}' },
   /** A decision whose day to be looked back on has come. */
   look: 'How did a decision turn out?',
   sprint: {
