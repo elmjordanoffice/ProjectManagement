@@ -6,7 +6,7 @@ import { titleIn } from './frozen';
 import { layoutReport, reportTitle } from './layout';
 import { fitsOn, ONE_PAGE, ONE_PAGE_ACROSS } from './measure';
 import { papersOf } from './onPaper';
-import { clientSample, sponsorSample } from './paperSample';
+import { clientSample, inItsFirstDays, sponsorSample } from './paperSample';
 
 const plain = (s: string | null | undefined) => (s ?? '').replace(/[\u2066-\u2069\u200e\u200f\u2060]/g, '').replaceAll('\u00a0', ' ');
 const composed = (content: ReportContent) => papersOf(content, (['en', 'ar'] as const).map((locale) => layoutReport(content, { locale, title: titleIn(content, reportTitle('en', content.reportKind, content.date, null), locale) })));
@@ -120,6 +120,26 @@ describe('the sponsor’s one page', () => {
     ]);
   });
 
+  it('opens with "No status yet" in a project’s first days, with what builds up against the first one and the day it starts to count', () => {
+    const first = composed(sponsorSample(inItsFirstDays));
+    expect([first.en!, first.ar!].map((p) => [plain(p.head), plain(p.sub)])).toEqual([
+      ['No status yet.', 'Go-live lands 26 days after its contract date. If that stays so, the status is At risk from 24 March 2027.'],
+      ['لا حالة بعد.', 'يقع موعد Go-live بعد موعد العقد بـ26 يومًا. وإذا بقي الأمر كذلك، تصبح الحالة «معرّض للخطر» من 24 مارس 2027.'],
+    ]);
+    // Under an opening somebody wrote it stands as the status does, and it is never said to be on track.
+    const written = paper({ ...sponsorSample(inItsFirstDays), words: { en: { summary: { text: 'The plan is made.', refs: [], origin: 'added', by: 'Layla Haddad' }, points: [], slides: [], kept: 0, dropped: 0, handWritten: false, linesKey: null } } } as ReportContent);
+    expect(written.head).toBe('The plan is made.');
+    const [status] = (part(written, 'status') as Extract<PaperPart, { kind: 'facts' }>).facts;
+    expect([status!.label, status!.value.text, plain(status!.note!.text)]).toEqual(['Status', 'No status yet', plain(first.en!.sub)]);
+    expect(JSON.stringify(first)).not.toMatch(/On track|في المسار الصحيح/);
+    // The team is told that something may count, and not what; a client is told nothing.
+    const as = (audience: ReportContent['audience'], blocks: ContentBlock[]) => paper({ ...sponsorSample(), reportKind: 'weekly_status', audience, blocks });
+    const { blocks } = sponsorSample((s, all) => inItsFirstDays(s, all).map((b) => (b.key === 'status' ? { ...b, first: undefined } : b) as ContentBlock));
+    expect(plain(as('team', blocks).head)).toBe('No status yet.');
+    expect(plain(as('team', blocks).sub)).not.toMatch(/26 days|At risk/);
+    expect(JSON.stringify(as('client', blocks))).not.toContain('No status yet');
+  });
+
   it('keeps the contract’s day in the first column as the client’s paper does, and marks only a passed one, with its word', () => {
     expect(part(en, 'milestones')).toMatchObject({ cols: { day: 'Contract', end: 'Earliest, if the rest goes to plan' } });
     // A day the app worked out is the earliest there is; "expected" is said only of a day its owner gave.
@@ -127,6 +147,19 @@ describe('the sponsor’s one page', () => {
     expect(plain(JSON.stringify([en, ar].map(outsidePaper), (key, value) => (key === 'blocks' ? undefined : value)))).not.toMatch(/expected|المتوق|متوق/i);
     expect(rows(en, 'milestones').slice(0, 3)).toEqual(['17 January | Project kick-off | Done 21 January', '7 March | Solution design accepted | Late | 4 April', '30 April | Integration complete | 30 May']);
     expect((part(en, 'milestones') as { rows: PaperRow[] }).rows.filter((r) => r.dayIs === 'passed').map((r) => plain(r.state!.text))).toEqual(['Late']);
+  });
+
+  it('says of a milestone that no work leads to why no day stands at the end of its row', () => {
+    const apart = composed(
+      sponsorSample((_s, blocks) => {
+        const row = list(blocks, 'milestones').rows.find(({ id }) => id === 'm3')!;
+        row.tags = ['unlinked'];
+        list(blocks, 'milestones_expected').rows = list(blocks, 'milestones_expected').rows.filter(({ id }) => id !== 'm3');
+        return blocks;
+      }),
+    );
+    const its = (p: ReportPaper) => rows(p, 'milestones').find((r) => r.includes('Integration complete'));
+    expect([its(apart.en!), its(apart.ar!)]).toEqual(['30 April | Integration complete | No work leads to it yet.', '30 أبريل | Integration complete | لا عمل يوصل إليه بعد.']);
   });
 
   it('ends a line with what somebody wrote in the other language by that sentence’s own stop, on its own side', () => {

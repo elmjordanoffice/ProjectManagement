@@ -73,6 +73,8 @@ export const DRAFTS = {
   /** The answer to a way to fail, by the way or the sign it is given to. */
   wayAnswer: inProject,
   entryNote: inProject,
+  /** What was said when word came on something that was waited for, and the day it came. */
+  heard: inProject,
   /** A test for a deliverable, and what a check of one found. */
   newCheck: inProject,
   checkResult: inProject,

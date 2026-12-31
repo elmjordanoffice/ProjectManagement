@@ -953,6 +953,11 @@ export const headlines = {
       ({ n }) => [`${opening(word(n))}${NB}${n === 1 ? 'answer' : 'answers'}`, n === 1 ? 'is due to you' : 'are due to you'],
       ({ n }) => [counted(n, ['رد واحد', 'ردّان', 'ردود', 'ردًا', 'رد']), `بانتظار ${pick(n, ['وصوله', 'وصولهما', 'وصولها', 'وصولها'])}`],
     ),
+    /** The same, with others under it that are needed later, each with its own day. */
+    waitsMore: form<{ n: number; more: number }>(
+      ({ n, more }) => [`${opening(word(n))}${NB}${n === 1 ? 'answer is' : 'answers are'} due`, `and ${word(more)} more later`],
+      ({ n, more }) => [`حان موعد ${counted(n, ['رد واحد', 'ردّين', 'ردود', 'ردًا', 'رد'])}،`, `${more > 2 ? `و${secondCount('ar', more)} ${pick(more, ['', '', 'أخرى', 'غيرها'])}` : pick(more, ['وآخر', 'واثنين آخرين', '', ''])} لاحقًا`],
+    ),
     /** Everything expected by now has been heard. */
     clear: fixed(['No word', 'is overdue'], ['لا خبر متأخر', 'اليوم']),
     /** Nothing is expected yet. */
@@ -1129,16 +1134,18 @@ export const headlines = {
     ),
     /** Every project is On track. */
     all: fixed(['Every project', 'is on track'], ['المشاريع كلها', 'في المسار الصحيح']),
-    /** None is At risk or Off track, and one at least isn't On track yet. */
-    calm: fixed(['No project', 'needs attention'], ['لا مشروع', 'بحاجة إلى انتباه']),
+    /** None is At risk or Off track, and these have no status yet: something may count against one of them, so nothing is said to be well. */
+    unsaid: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'project', 'projects'), n === 1 ? 'has no status yet' : 'have no status yet'],
+      ({ n }) => [counted(n, PROJECT), 'بلا حالة بعد'],
+    ),
     /** Every one of them has finished. */
     done: fixed(['Every project', 'has finished'], ['انتهت', 'المشاريع كلها']),
-    /** The same three of the projects a filter leaves, or of the only one: nothing is said of the others. */
+    /** On track, and finished, of the projects a filter leaves, or of the only one: nothing is said of the others. */
     shownOn: form<{ n: number }>(
       ({ n }) => [atStart(n, 'project', 'projects'), n === 1 ? 'is on track' : 'are on track'],
       ({ n }) => [counted(n, PROJECT), 'في المسار الصحيح'],
     ),
-    shownCalm: fixed(['Nothing here', 'needs attention'], ['لا شيء هنا', 'بحاجة إلى انتباه']),
     shownDone: form<{ n: number }>(
       ({ n }) => [atStart(n, 'project', 'projects'), n === 1 ? 'has finished' : 'have finished'],
       ({ n }) => [pick(n, ['انتهى', 'انتهى', 'انتهت', 'انتهى']), counted(n, PROJECT)],

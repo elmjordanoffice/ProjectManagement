@@ -1,11 +1,11 @@
 import { useCallback, useMemo, type ReactNode } from 'react';
-import { View } from 'react-native';
 import { useDerivedValue } from 'react-native-reanimated';
 import {
   flatMarks, flatSlip, flatStill, flatWords, noMarks, roomMarks, roomRows, roomStill, roomWords, SLIP_LAYERS, slipBetween, slipLane,
   type SlipLabel, type SlipLayers, type SlipMarks, type SlipPiece,
 } from '@almodeer/charts';
 import { goLiveSaid, slipRoomSaid } from '@almodeer/i18n';
+import { Measured } from '../../ui/Measured';
 import { Drawing } from '../Drawing';
 import { Shapes } from '../Shapes';
 import { ClockProvider, Travelling, useBend } from './bend';
@@ -34,7 +34,7 @@ function Bent<T extends { height: number }>({ hand, said, form }: { hand: SlipHa
     [form, hand, plans],
   );
   const write = useCallback((piece: SlipPiece) => <SlipWords piece={piece} of={hand} />, [hand]);
-  const { onLayout, laid, unseen } = useLaid(lay, write, key);
+  const { onSize, laid, unseen } = useLaid(lay, write, key);
   const drawn = laid?.of ?? hand;
   const { from, to, along, clock, told } = useBend(drawn.days, drawn.shown);
   const frame = laid?.frame ?? null;
@@ -42,7 +42,7 @@ function Bent<T extends { height: number }>({ hand, said, form }: { hand: SlipHa
   const marks = useDerivedValue(() => (frame ? marksOf(frame, slipBetween(from.get(), to.get(), along.get())) : noMarks()));
   const still = useMemo(() => (frame ? form.still(frame, drawn) : null), [form, frame, drawn]);
   return (
-    <View onLayout={onLayout}>
+    <Measured onSize={onSize}>
       <ClockProvider value={clock}>
         <Drawing
           said={said}
@@ -62,7 +62,7 @@ function Bent<T extends { height: number }>({ hand, said, form }: { hand: SlipHa
         />
       </ClockProvider>
       {unseen}
-    </View>
+    </Measured>
   );
 }
 

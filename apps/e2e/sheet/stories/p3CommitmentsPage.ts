@@ -39,7 +39,7 @@ const lands = (taskId: string, personId: string, expectedOn: string, confidence:
 const SILENT: AppRouterOutputs['notHeard']['list'] = {
   today: TODAY,
   clientId: 'qamar',
-  lines: ['Build secure messaging', 'Build appointment booking'].map((name, i) => ({ key: `commitment:${i}`, kind: 'commitment', recordId: `${i}`, taskId: `${i}`, name, neededOn: '2027-03-21', lastWordOn: null, parentKey: null, party: null, due: '2027-03-21', sentOn: null, clause: null, silenceAccepts: false, documentKind: null, sequence: null, asked: null, messageId: null, ask: 'owner' })),
+  lines: ['Build secure messaging', 'Build appointment booking'].map((name, i) => ({ key: `commitment:${i}`, kind: 'commitment', recordId: `${i}`, taskId: `${i}`, name, neededOn: '2027-03-21', lastWordOn: null, parentKey: null, party: null, due: '2027-03-21', sentOn: null, clause: null, silenceAccepts: false, documentKind: null, sequence: null, heard: null, asked: null, messageId: null, ask: 'owner' })),
   next: [],
 };
 type Asked = AppRouterOutputs['notHeard']['askedForDate'];

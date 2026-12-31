@@ -71,6 +71,15 @@ const kept = (from: Plan, over: Answers = {}): Answers => {
   };
 };
 
+/** The schedule with two milestones more: hosting, due by the contract on a Saturday, and one of the manager's own. */
+function contractDays(got: Plan): Plan {
+  const { milestones } = got.version.content.sections;
+  if (milestones?.block !== 'table') return got;
+  const row = (id: string, milestone: string, contract: string, planned: string) => ({ ...milestones.rows[0]!, id, cells: { milestone, contract, planned } });
+  const rows = [...milestones.rows.slice(0, 3), row('hosting', 'Production environment ready', '2027-05-15', '2027-05-01'), row('own', 'Design workshop held', '', '2027-05-20'), ...milestones.rows.slice(3)];
+  const mark = { kind: 'day_off' as const, section: 'milestones', entryId: 'hosting', column: 'contract', name: 'Production environment ready', due: '2027-05-15', off: { on: '2027-05-15', by: '2027-05-13', holiday: false } };
+  return { ...versioned(got, { content: { ...got.version.content, sections: { ...got.version.content.sections, milestones: { ...milestones, rows } } } }), marks: [...got.marks, mark] };
+}
 const charter = plan('3:charter');
 const approved = plan('5:charter');
 const both = plan('9:charter');
@@ -123,6 +132,8 @@ export default {
   arabic: page('charter', kept(both)),
   scope: page('scope', kept(plan('3:scope'))),
   schedule: page('schedule', kept(plan('3:schedule'))),
+  /** A day of the contract's that is a day off, and a milestone that the contract gives no day. */
+  contractDays: page('schedule', kept(contractDays(plan('3:schedule')))),
   /** What is said is about one row of a table, not the whole of it. */
   lateRow: page('schedule', kept(onRow(plan('3:schedule'), 'milestone_late', 'milestones', 3))),
   emptyRow: page('responsibilities', got(onRow(plan('7:responsibilities'), 'row_without_accountable', 'matrix', 2))),

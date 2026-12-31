@@ -22,6 +22,7 @@ import { recordedProgress } from '../plan/data';
 import { pastDates } from '../schedule/work';
 import { Icon } from '../ui/Icon';
 import { CalendarBlankIcon, CaretRightIcon, LockSimpleIcon, PackageIcon, TrashIcon, UserPlusIcon } from '../ui/icons';
+import { AskLetters } from './Ask';
 import { Clauses } from './clause';
 import { CommentFoot } from './Comment';
 import { ConversationFold } from './Conversation';
@@ -73,7 +74,8 @@ export function TaskPanel({ taskId, part, onSee, onClose }: { taskId: string; /*
   return (
     <TaskPageProvider value={page}>
       <Clauses>
-        <Opened page={page} />
+        {page.step.at === 'letter' ? null : <Opened page={page} />}
+        <AskLetters />
       </Clauses>
     </TaskPageProvider>
   );

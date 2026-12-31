@@ -8,7 +8,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { readDocx, readPdf } from '../../../packages/documents/src/index';
+import { readDocx, readDocxLayout, readPdf } from '../../../packages/documents/src/index';
 import { ObjectStandIn } from '../../server/test/objectStandIn';
 import { OidcStandIn, type Person } from '../../server/test/oidcStandIn';
 import { inside, makeVolume, postgres, removeAll, runOnce, Running, type Settings } from './containers';
@@ -33,15 +33,22 @@ test('the image holds the app and nothing of its tests or its demo', async () =>
 
 /** What the report's two files say, read back. */
 async function checkExports(by: Visitor, report: Report): Promise<void> {
-  for (const [format, read] of [
-    ['pdf', readPdf],
-    ['docx', readDocx],
+  for (const [format, read, finish] of [
+    ['pdf', readPdf, 'The finish'],
+    ['docx', readDocx, 'Finish'],
   ] as const) {
-    const told = await read(new Uint8Array(await by.exported(report, format)));
+    const file = new Uint8Array(await by.exported(report, format));
+    const told = await read(file);
     if (!('paragraphs' in told)) throw new Error(`The ${format} could not be read back: ${JSON.stringify(told)}`);
-    const text = told.paragraphs.map((p) => p.text).join('\n');
+    // Who approved it stands at the foot of the sheet, which a Word file keeps apart from its text.
+    const foot = format === 'docx' ? readDocxLayout(file).footers.flat() : [];
+    const text = [...told.paragraphs, ...foot].map((p) => p.text).join('\n');
     expect(text, format).toContain('Weekly status');
-    expect(text, format).toContain('Prepared by First Person');
+    // The project has no Schedule, so nothing speaks for a status or against one. The heading comes back in whole words: the sheet's
+    // over what it says of the status, and in Word the finish's own.
+    expect(text, format).toContain('No status yet.');
+    expect(text, format).toContain(finish);
+    expect(text, format).toContain('Approved by First Person on ');
   }
 }
 

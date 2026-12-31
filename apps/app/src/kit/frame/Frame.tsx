@@ -6,6 +6,7 @@ import { letterOf } from '../../ui/keys';
 import { domProps, isWeb, web } from '../../ui/web';
 import { Ground } from '../Ground';
 import { LookProvider, useLook } from '../look';
+import { pressed } from '../pressed';
 import { Target } from '../Target';
 import { Words } from '../Words';
 import { AskingDeputy } from './asking';
@@ -55,9 +56,10 @@ export function Frame(props: FrameProps) {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
       const key = letterOf(e);
-      if (key === 'k') toggle('search');
-      else if (key === 'j' && deputy) toggle('deputy');
-      else if (key === '\\' && layout === 'desktop') fold();
+      if (key === 'k' || (key === 'j' && deputy)) {
+        pressed.byKey();
+        toggle(key === 'k' ? 'search' : 'deputy');
+      } else if (key === '\\' && layout === 'desktop') fold();
       else return;
       e.preventDefault();
     };

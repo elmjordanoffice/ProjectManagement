@@ -14,8 +14,8 @@ describe('counts said aloud', () => {
   });
 
   it('say Deputy’s number, and only its name when nothing waits', () => {
-    expect([0, 1, 4].map((n) => spokenCount('en', 'deputy', n))).toEqual(['Deputy', 'Deputy, 1 thing waiting for you', 'Deputy, 4 things waiting for you']);
-    expect([0, 2, 4].map((n) => spokenCount('ar', 'deputy', n))).toEqual(['النائب', 'النائب، أمران ينتظرانك', 'النائب، 4 أمور تنتظرك']);
+    expect([0, 1, 4].map((n) => spokenCount('en', 'deputy', n))).toEqual(['Deputy’s work', 'Deputy’s work, 1 thing waiting for you', 'Deputy’s work, 4 things waiting for you']);
+    expect([0, 2, 4].map((n) => spokenCount('ar', 'deputy', n))).toEqual(['عمل النائب', 'عمل النائب، أمران ينتظرانك', 'عمل النائب، 4 أمور تنتظرك']);
   });
 
   it('count the projects, and never none of them as a number', () => {

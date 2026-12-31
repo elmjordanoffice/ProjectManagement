@@ -1,6 +1,6 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import type { WhatIfChange } from '@almodeer/domain';
+import type { WhatIfChange, WhatIfResult } from '@almodeer/domain';
 import { corners } from '@almodeer/tokens';
 import { useLook } from '../kit/look';
 import { Act } from '../kit/parts';
@@ -19,7 +19,11 @@ const SHARES = [50, 60, 70, 80, 90, 100];
 
 interface TryingProps {
   page: WhatIf;
+  /** The changes as they are worked out, and what they come to. */
   changes: readonly WhatIfChange[];
+  result: WhatIfResult;
+  /** The hand has it there now, and has left it there. */
+  onFollow: (index: number, next: WhatIfChange) => void;
   onChange: (index: number, next: WhatIfChange) => void;
   onPart: (index: number, part: Part) => void;
   /** Without it there is one change, and nothing to take out of it. */
@@ -32,14 +36,14 @@ interface TryingProps {
 
 /**
  * What is tried: each change as a question whose parts are pressed, the end date that answers them, and under it a
- * drawing for each, whose handle sets the same. The hand is followed here, and what it settles on is given to the page.
+ * drawing for each, whose handle sets the same. The handle, the work it holds and what it is set to are with the hand at
+ * once. The question goes with its answer, so what the page says is true together, also where a slow machine is behind the hand.
  */
-export function Trying({ page, changes, onChange, onPart, onTakeOut, answer, end }: TryingProps) {
-  const { w, plan, locally } = page;
+export function Trying({ page, changes, result, onFollow, onChange, onPart, onTakeOut, answer, end }: TryingProps) {
+  const { w, plan } = page;
   const { locale, layout } = useLook();
   const phone = layout === 'phone';
   const [hand, setHand] = useState<{ index: number; change: WhatIfChange } | null>(null);
-  const shown = useMemo(() => (hand ? changes.map((c, i) => (i === hand.index ? hand.change : c)) : changes), [changes, hand]);
   const waiting = useRef<ReturnType<typeof setTimeout>>(undefined);
   const latest = useRef<{ index: number; change: WhatIfChange } | null>(null);
   // The change can get its record under the hand: what the hand settles on is given to the page as it is then, also when this goes with it.
@@ -60,22 +64,20 @@ export function Trying({ page, changes, onChange, onPart, onTakeOut, answer, end
   };
   const follow = (index: number) => (next: WhatIfChange) => {
     setHand({ index, change: next });
+    onFollow(index, next);
     latest.current = { index, change: next };
     clearTimeout(waiting.current);
     waiting.current = setTimeout(() => settle(index, next), REST);
   };
   const rest = () => latest.current && settle(latest.current.index, latest.current.change);
-  // The knob goes with the hand at once; the days under it come as soon as they are worked out.
-  const late = useDeferredValue(shown);
-  const worked = useMemo(() => locally(late), [late, locally]);
-  const about = { w, locale, plan, result: worked };
-  const said = shown.map((change) => partsOf(locale, w, change, plan));
+  const about = { w, locale, plan, result };
+  const said = changes.map((change) => partsOf(locale, w, change, plan));
   const nth = (index: number) => said.slice(0, index).filter(Boolean).length;
   return (
     <View style={{ gap: phone ? 20 : 18 }}>
       <View style={{ gap: phone ? 12 : 14 }}>
         <View style={{ gap: phone ? 4 : 8 }}>
-          {shown.map((change, i) => {
+          {changes.map((change, i) => {
             const parts = said[i];
             if (!parts) return null;
             return (
@@ -93,9 +95,9 @@ export function Trying({ page, changes, onChange, onPart, onTakeOut, answer, end
         </View>
         {answer}
       </View>
-      {shown.map((change, i) => {
+      {changes.map((change, i) => {
         const parts = said[i];
-        const last = i === shown.length - 1 ? end : null;
+        const last = i === changes.length - 1 ? end : null;
         const takeOut = onTakeOut ? (
           <Act small onPress={() => onTakeOut(i)} said={parts ? `${w.takeOut}: ${saidWhole(w, change, parts)}` : undefined}>
             {w.takeOut}
@@ -107,7 +109,7 @@ export function Trying({ page, changes, onChange, onPart, onTakeOut, answer, end
             {!parts ? null : change.kind === 'weekdays' ? (
               <Week page={page} change={change} onChange={(next) => settle(i, next)} />
             ) : (
-              <TryDrawing w={w} plan={plan} change={change} worked={{ change: late[i] ?? change, result: worked }} onChange={follow(i)} onRest={rest} />
+              <TryDrawing w={w} plan={plan} change={hand?.index === i ? hand.change : change} worked={{ change, result }} onChange={follow(i)} onRest={rest} />
             )}
             {under || takeOut || last ? (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 24, rowGap: 4, marginTop: phone ? -6 : -10 }}>

@@ -78,10 +78,13 @@ describe('what needs attention', () => {
     expect(said([onTrack, live])).toBe('Every project is on track');
     expect(said([live, live])).toBe('Every project has finished');
     // One has no plan, so nothing is on track there; past its contract date it needs somebody.
-    expect(said([onTrack, { ...unplanned, contract: '2027-06-30' }])).toBe('No project needs attention');
+    expect(said([onTrack, { ...unplanned, contract: '2027-06-30' }])).toBe('One project has no status yet');
     expect(said([onTrack, unplanned])).toBe('One project needs attention');
-    // One has no status yet, so nothing is claimed of it.
-    expect(said([onTrack, row({ status: null, since: null })])).toBe('No project needs attention');
+    // A new one lands late and has no status yet: the page doesn't say that nothing needs attention (E185).
+    const fresh = row({ status: null, since: null });
+    expect(said([onTrack, fresh])).toBe('One project has no status yet');
+    expect(said([onTrack, fresh, fresh])).toBe('2 projects have no status yet');
+    expect([1, 2, 3].map((n) => read(portfolioHeadline({ locale: 'ar', today: TODAY }, [onTrack, ...Array<Row>(n).fill(fresh)], n + 1).lines))).toEqual(['مشروع واحد بلا حالة بعد', 'مشروعان بلا حالة بعد', '3 مشاريع بلا حالة بعد']);
   });
 
   it('says nothing of the projects a filter hides, and never calls one of them every one', () => {
@@ -91,7 +94,7 @@ describe('what needs attention', () => {
     expect(said([live], 3, 'ar')).toBe('انتهى مشروع واحد');
     expect(said([live, live, live], 5, 'ar')).toBe('انتهت 3 مشاريع');
     expect(said([onTrack, live], 3)).toBe('2 projects are on track');
-    expect(said([onTrack, unplanned].map((one) => ({ ...one, contract: '2027-06-30' })), 3)).toBe('Nothing here needs attention');
+    expect(said([onTrack, unplanned].map((one) => ({ ...one, contract: '2027-06-30' })), 3)).toBe('One project has no status yet');
     // The only project there is.
     expect(said([live], 1)).toBe('One project has finished');
   });
@@ -159,6 +162,8 @@ describe('one project', () => {
     expect(endOf('en', TODAY, row({ status: null, needsManager: true, counts: null }), ends)).toMatchObject({ status: null, note: 'Waits for a project manager', lands: null });
     // One with no plan says that, and never that it is too early to forecast, which an old contract date would make untrue.
     expect(endOf('en', TODAY, unplanned, { ...ends, note: 'Hail Cluster' })).toMatchObject({ status: null, note: 'No plan yet', due: { on: '2026-12-16' }, lands: null });
+    // One with no status yet says so in the status's place.
+    expect(endOf('en', TODAY, row({ status: null, since: null }), { ...ends, note: 'Hail Cluster' })).toMatchObject({ status: null, note: 'No status yet', lands: { pace: '2027-12-08' } });
     // Nor does one whose go-live no work leads to: it says so, beside a status that stands without it.
     expect(endOf('en', TODAY, row({ unlinked: true, likely: null }), { ...ends, note: 'Hail Cluster' })).toMatchObject({ status: { words: 'At risk' }, note: 'No work leads to go-live yet', lands: null });
   });

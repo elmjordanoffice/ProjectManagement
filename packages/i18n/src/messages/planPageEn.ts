@@ -50,7 +50,7 @@ export const planPageEn = {
     empty: 'Nothing written yet.',
     /** For whoever can write it. */
     write: 'Write here',
-    missing: { acceptance: 'Not written yet', engagement: 'Not written yet', response: 'Not written yet', owner: 'No one yet', influence: 'Not set', likelihood: 'Not set', impact: 'Not set', planned: 'No date yet', other: 'Not written yet' },
+    missing: { acceptance: 'Not written yet', engagement: 'Not written yet', response: 'Not written yet', owner: 'No one yet', influence: 'Not set', likelihood: 'Not set', impact: 'Not set', planned: 'No date yet', contract: 'None given', other: 'Not written yet' },
     noOne: 'No one',
     handedOver: 'Deliverables',
     dated: 'Milestones',

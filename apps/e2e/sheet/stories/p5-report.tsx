@@ -21,7 +21,7 @@ const [portal, ...others] = manager['projects.list'] as unknown as Mine[];
 const here = (over: Partial<Mine>): Answers => ({ 'projects.list': [{ ...portal!, ...over }, ...others], 'projects.get': { ...manager['projects.get'], ...(over.phase ? { phase: over.phase } : {}) } });
 const stood = manager['status.read'] as unknown as StatusView;
 const status = (over: Partial<StatusView>): Answers => ({ 'status.read': { ...stood, ...over } });
-const track = { status: 'on_track', shown: 'on_track', since: '2027-02-24', reasons: [], building: [] } satisfies Partial<StatusView>;
+const track = { status: 'on_track', shown: 'on_track', since: '2027-02-24', reasons: [], building: [], first: [] } satisfies Partial<StatusView>;
 const home = (sponsors as Record<string, unknown>)['sponsor.home'] as Home;
 const waits = (asks: Home['asks']): Answers => ({ 'sponsor.home': { ...home, preview: true, asks } });
 
@@ -74,7 +74,7 @@ export default {
   first: page({ ...managed, ...here({ startsOn: null }), ...status({ ...track, since: '2027-03-10', forecast: empty().forecast as StatusView['forecast'] }), 'status.health': empty(), ...warning({ status: 'on_track', worse: null }), ...waits([]), ...listed(waiting, { waiting: [], sent: [] }) }),
   /** Nobody is named as the sponsor. */
   unnamed: page({ ...managed, ...status({ sponsorName: null }), ...warning({ sponsorName: null }) }),
-  closing: page({ ...calm, ...here({ phase: 'closing' }), ...status({ status: 'on_track', shown: 'finished', since: '2027-09-05', reasons: [], building: [], forecast: finish({ case: 'finished', likely: null, latest: null, pace: null, needed: null, against: null, done }) }), 'status.health': seenOf({}, { running: false, forecast: { ...PACE, case: 'finished', likely: null, latest: null, pace: null, needed: null, against: null, done } }), ...warning({ status: 'on_track', worse: null }) }),
+  closing: page({ ...calm, ...here({ phase: 'closing' }), ...status({ status: 'on_track', shown: 'finished', since: '2027-09-05', reasons: [], building: [], first: [], forecast: finish({ case: 'finished', likely: null, latest: null, pace: null, needed: null, against: null, done }) }), 'status.health': seenOf({}, { running: false, forecast: { ...PACE, case: 'finished', likely: null, latest: null, pace: null, needed: null, against: null, done } }), ...warning({ status: 'on_track', worse: null }) }),
   archived: page({ ...calm, ...here({ archivedOn: '2027-03-01', archivedBy: 'Layla Haddad' }) }),
   /** The project promised no report, so nothing stands beside the first tile. */
   nothingOwed: page({ ...managed, ...settled, 'communication.items': { items: [] } }),

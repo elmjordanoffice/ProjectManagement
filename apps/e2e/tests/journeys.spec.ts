@@ -45,16 +45,19 @@ test('signs in from the sign-in screen: a manager lands on Today', async ({ page
   // The day that Yousef gave stands beside their name.
   await expect(main.getByRole('button', { name: /^Write the solution design document\s*Yousef Karim\W*Expected 21\sMarch\s*24\sdays\slate$/ })).toBeVisible();
   await expect(main.getByRole('button', { name: /^UX design and clickable prototype\s*Dana Yassin\s*28\sdays\slate$/ })).toBeVisible();
-  // So nobody asks Yousef again, and nobody is named as asked whom the app can't ask: Dana has no account, and is asked in person.
+  // So nobody asks Yousef again, and nobody is named as asked whom the app can't ask: Dana has no account, and is written to, or asked in person.
   await expect(main.getByRole('button', { name: /^Ask .* for a date$/ })).toHaveCount(0);
-  await expect(main.getByText('Dana can’t be reached in the app, so ask in person.', { exact: true })).toBeVisible();
-  const inPerson = main.getByRole('button', { name: 'I’ve asked in person', exact: true });
-  await inPerson.click();
+  const write = main.getByRole('button', { name: 'Write to Dana', exact: true });
+  await write.click();
+  const letter = page.getByRole('dialog', { name: 'Message' });
+  await expect(letter.getByText('Dana can’t be reached in the app, so ask in person.', { exact: true })).toBeVisible();
+  await letter.getByRole('button', { name: 'I’ve asked in person', exact: true }).click();
+  await expect(letter).toHaveCount(0);
   await expect(main.getByText('Asked Dana today', { exact: true })).toBeVisible();
-  await expect(inPerson).toHaveCount(0);
+  await expect(write).toHaveCount(0);
   // It is taken back where it was said, and the question is there again.
   await main.getByRole('button', { name: 'Undo', exact: true }).click();
-  await expect(inPerson).toBeVisible();
+  await expect(write).toBeVisible();
   await expect(main.getByText('Asked Dana today', { exact: true })).toHaveCount(0);
   // Everything that waits can be read as a list, from the tile itself.
   await main.getByRole('button', { name: 'See what waits', exact: true }).click();
@@ -603,12 +606,12 @@ test('everyone lands on Today, the organisation’s owner with no project role o
         await expectPage(page, name, `${who}: ${name}`);
         await expect(mainNav(page).getByRole('link', { name, exact: true }), `${who}: ${name}`).toHaveAttribute('aria-current', 'page');
         for (const words of DEAD_ENDS) await expect(page.getByText(words), `${who}: ${name}`).toHaveCount(0);
-        // A page that stands in this one is opened from its head, and this one stays the current place.
+        // A page that stands in this one is opened from its head, and this one stays the current place, though not the page itself.
         for (const other of within(who, space).filter((at) => at.in === name)) {
           await openWithin(page, other);
           await expectPage(page, named(other), `${who}: ${other.name} from ${name}`);
           await expect(page).toHaveURL(new RegExp(`${other.path}$`));
-          await expect(mainNav(page).getByRole('link', { name, exact: true }), `${who}: ${other.name}`).toHaveAttribute('aria-current', 'page');
+          await expect(mainNav(page).getByRole('link', { name, exact: true }), `${who}: ${other.name}`).toHaveAttribute('aria-current', 'true');
           for (const words of DEAD_ENDS) await expect(page.getByText(words), `${who}: ${other.name}`).toHaveCount(0);
         }
       }
@@ -914,7 +917,7 @@ test('on a phone, the tab bar holds each role’s spaces with Deputy beside it, 
   // Today carries what needs the person, in its name as in its number.
   await expect(todayLink(bar)).toHaveAccessibleName(/^Today, \d+ things? needs? you$/);
   // Deputy is a round button of the bar's height beside the spaces, at their end.
-  const deputy = await box(page.getByRole('button', { name: /^Deputy(,|$)/ }));
+  const deputy = await box(page.getByRole('button', { name: /^Deputy’s work(,|$)/ }));
   const report = await box(bar.getByRole('link', { name: 'Report', exact: true }));
   expect(deputy.x).toBeGreaterThan(report.x + report.width);
   expect(deputy.height).toBeGreaterThanOrEqual(44);
@@ -933,6 +936,8 @@ test('on a phone, the tab bar holds each role’s spaces with Deputy beside it, 
   await expect(bar.getByRole('link', { name: 'Plan', exact: true })).toHaveAttribute('aria-current', 'true');
   // The page's one action stands in the page under what it is about, not floating over it, and adding a file after the files.
   const [says, reads, adds] = [heading(page, /files? to read$/), page.getByRole('button', { name: 'Have Deputy read them', exact: true }), page.getByRole('button', { name: 'Add a file', exact: true })];
+  // The page has its name while what is on it is still being read, so each is measured once it stands there.
+  for (const part of [says, reads, adds]) await expect(part).toBeVisible();
   const at = { says: await box(says), reads: await box(reads), adds: await box(adds) };
   expect(at.reads.y).toBeGreaterThanOrEqual(at.says.y + at.says.height);
   expect(at.adds.y).toBeGreaterThan(at.reads.y + at.reads.height);
@@ -1127,6 +1132,31 @@ test.describe('on a wide screen', () => {
       return null;
     });
 
+  test('the sidebar runs to the foot of the window with the gap it has at the top, and a page of tiles is wider than on a laptop and starts where the Schedule does', async ({ page }) => {
+    await signInAs(page, USERS.layla.email, '/plan/schedule');
+    const row = page.getByRole('main').locator('[data-row]').first();
+    await expect(row).toBeVisible();
+    const working = (await tileOf(row))!;
+    await page.goto('/plan');
+    const plan = page.getByRole('heading', { level: 1 }).first();
+    await expect(plan).toBeVisible();
+    await expect.poll(async () => (await column(plan))?.width).toBe(1280);
+    expect(Math.abs((await column(plan))!.left - working.left)).toBeLessThan(1);
+    const bar = mainNav(page);
+    const foot = async () => {
+      const { y, height } = (await bar.boundingBox())!;
+      return [y, y + height];
+    };
+    expect(await foot()).toEqual([12, 1080 - 12]);
+    // In a window higher than 1200 it is as high as in that one.
+    await page.setViewportSize({ width: 1920, height: 1400 });
+    await expect.poll(foot).toEqual([12, 1200 - 12]);
+    // On a laptop the page has the width it always had.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect.poll(async () => (await column(plan))?.width).toBe(1120);
+    expect(await foot()).toEqual([12, 900 - 12]);
+  });
+
   test('every page starts at the same edge, a paper stands narrower in the middle, and a working page has the compact header with its count (UX-61, UX-62)', async ({ page }) => {
     await signInAs(page, USERS.layla.email, null);
     await setLanguage(page.request, 'en');
@@ -1140,12 +1170,21 @@ test.describe('on a wide screen', () => {
     const working = (await tileOf(page.getByRole('table', { name: 'Every task, by phase' })))!;
     // On every page of tiles the title stands 4 points inside their edge.
     expect(Math.abs((await tasks.boundingBox())!.x - 4 - working.left)).toBeLessThan(1);
-    expect(working.right).toBeGreaterThanOrEqual(1920 - 24);
+    // 28 from the window's end, and the 8 more that a window with room for them gives at both sides.
+    expect(1920 - working.right).toBeCloseTo(36, 0);
     const compact = await tasks.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
 
     await page.goto('/run/commitments?view=list');
     await expect(heading(page, 'All commitments')).toBeVisible();
     await expect(page.getByText(/^\d+ open: \d+ late, \d+ at risk$/)).toBeVisible();
+    // Every working page stands on the same two edges, whether it scrolls as a whole or its tool has a scroll of its own.
+    const table = page.getByRole('main').getByRole('table').first();
+    await expect(table).toBeVisible();
+    expect(await tileOf(table)).toEqual(working);
+    await page.goto('/plan/schedule');
+    const row = page.getByRole('main').locator('[data-row]').first();
+    await expect(row).toBeVisible();
+    expect(await tileOf(row)).toEqual(working);
 
     // A page headed by its large thing: from the same edge, in letters larger than a title's.
     await page.goto('/plan/documents');

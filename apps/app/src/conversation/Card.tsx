@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 import { cardButton, saidLaterLine, speakerAgreedLine } from '@almodeer/i18n';
 import { corner, corners } from '@almodeer/tokens';
-import { Act, Acts, NotSaved, useLook, Words } from '../kit';
+import { Act, Acts, Demo, NotSaved, useLook, Words } from '../kit';
 import { DeputyStone } from '../ui/DeputyStone';
 import type { WaitingCard } from './data';
 import { Quoted } from './Saying';
@@ -44,6 +44,7 @@ export function Card({ card }: { card: WaitingCard }) {
         <Words as="small" tone="mute" style={{ flexShrink: 1 }}>
           {asked ? w.promised : w.kindOf(kind, card.proposedBy)}
         </Words>
+        {card.origin === 'deputy' && waiting?.deputy.handWritten ? <Demo /> : null}
       </View>
       {/* Without a name of its own yet, the words it came from say what it is, once. */}
       {card.needsTitle && beside ? null : (
@@ -72,7 +73,6 @@ export function Card({ card }: { card: WaitingCard }) {
       ) : null}
       {card.changed ? small(w.records.waiting.changed) : null}
       {card.speaker && card.speakerAgreed && !asked ? small(speakerAgreedLine(locale, card.speaker.name)) : null}
-      {card.origin === 'deputy' && waiting?.deputy.handWritten ? small(w.records.waiting.handWritten) : null}
       {why ? (
         <View style={{ marginTop: 8 }}>
           <NotSaved {...why} />

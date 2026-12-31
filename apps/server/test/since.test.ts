@@ -12,7 +12,7 @@
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createPool, DEMO } from '@almodeer/db';
-import { SINCE_KINDS_FOR, sinceReader, type SinceKind, type SinceSpace } from '@almodeer/domain';
+import { SINCE_KINDS_FOR, sinceReader, STATUS_RULE, type SinceKind, type SinceSpace } from '@almodeer/domain';
 import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
 import { addObserver, FIXTURE, insertRegisterFixture, OBSERVER, TITLES } from '../../../packages/db/test/registers-fixture';
 import { draftReport, MILESTONE_FIGURES, SNAPSHOT } from '../../../packages/db/test/reports-fixture';
@@ -95,8 +95,8 @@ async function lookedAgo(who: Who, space: SinceSpace, interval: string): Promise
 async function recordStatus(status: string, likely: string): Promise<void> {
   await as('layla', async (q) => {
     const [{ fingerprint }] = (await q('select fingerprint from app.status_evidence($1, $2)', [P, TODAY])).rows as [{ fingerprint: string }];
-    await q('select * from app.record_status($1, $2, $3, $4, $5, $6, $7, $8, $9, 1)', [
-      P, TODAY, fingerprint, status, SNAPSHOT.since, likely, SNAPSHOT.earliest, likely, JSON.stringify(SNAPSHOT.reasons),
+    await q('select * from app.record_status($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)', [
+      P, TODAY, fingerprint, status, SNAPSHOT.since, likely, SNAPSHOT.earliest, likely, JSON.stringify(SNAPSHOT.reasons), STATUS_RULE.version,
     ]);
   });
 }
@@ -648,6 +648,40 @@ describe('work that moved because other work was given new days (E183)', () => {
     expect((await moved('hana')).map((l) => [l.task, l.to])).toEqual(hana.map((l) => [l.task, l.to]));
     await lasts(length);
     expect(await moved('hana')).toEqual([]);
+  });
+
+  it('tells them of days that moved by a link too, whichever way that was made, changed or taken away, and names nothing as what moved them', async () => {
+    const [handbook, cutover] = [planId('handbook'), planId('cutover')];
+    const plan = api('layla').plan;
+    const [name, first] = [(await task('handbook')).name, (await task('handbook')).start];
+    const links = async () => (await plan.get.query({ projectId: P })).links.filter((l) => l.successorId === handbook);
+    const made = async () => (await links()).find((l) => l.predecessorId === cutover)!;
+    const into = async () => (await links()).map(({ predecessorId, type, lag, lagUnit }) => ({ predecessorId, type, lag, lagUnit }));
+    const before = await into();
+    const link = { predecessorId: cutover, successorId: handbook, type: 'FS' as const, lag: 0, lagUnit: 'd' as const };
+    /** What Yousef is told after a change, from a list that he has just cleared. */
+    const after = async (change: () => Promise<unknown>) => {
+      const { newest } = await look('yousef');
+      if (newest) await api('yousef').since.markAll.mutate({ projectId: P, space: 'today', newest });
+      expect(await told('yousef')).toBeNull();
+      await change();
+      const now = await told('yousef');
+      const { start } = await task('handbook');
+      expect(now).toMatchObject({ moved: [{ task: name, says: 'starts', to: start }], cause: null, who: null });
+      return start;
+    };
+    const later = await after(() => plan.addLink.mutate(link));
+    expect(later > first).toBe(true);
+    expect(await after(async () => plan.removeLink.mutate({ linkId: (await made()).id, version: (await made()).version }))).toBe(first);
+    expect(await after(() => plan.addLinks.mutate({ projectId: P, links: [link] }))).toBe(later);
+    expect(await after(async () => plan.removeLinks.mutate({ projectId: P, links: [{ linkId: (await made()).id, version: (await made()).version }] }))).toBe(first);
+    expect(await after(async () => plan.setPredecessors.mutate({ taskId: handbook, links: [...before, { predecessorId: cutover, type: 'FS', lag: 0, lagUnit: 'd' }], expected: before }))).toBe(later);
+    expect((await after(async () => plan.updateLink.mutate({ linkId: (await made()).id, version: (await made()).version, type: 'FS', lag: 5, lagUnit: 'd' }))) > later).toBe(true);
+    expect(await after(async () => plan.setPredecessors.mutate({ taskId: handbook, links: before, expected: await into() }))).toBe(first);
+    // A link that moves nothing is nothing to tell of.
+    await plan.addLink.mutate({ ...link, predecessorId: planId('kickoff') });
+    expect((await moved('yousef')).map(({ to }) => to)).toEqual([first]);
+    await plan.setPredecessors.mutate({ taskId: handbook, links: before, expected: await into() });
   });
 });
 

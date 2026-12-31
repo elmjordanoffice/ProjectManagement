@@ -241,7 +241,7 @@ A deliverable with no date in the contract can be dated by **"Follows the Projec
 - **Months:** the same day number in the target month, clamped to its last day. A repeating rule always counts from its first date, so clamping never drifts.
 - **Hours:** shown as a duration, never as a date.
 - **A non-working day:** the contract does not say whether such a date moves, so code does not move it. Where the work is ours, the date is said with the last working day before it, which is the day it has to be ready by: "15 May 2027 (a Saturday, so by 13 May)". What the client or another party owes, and a payment, says only "(a Saturday, not a working day)": whether theirs is due earlier the contract would have to say. On the payment request's page that has its consequence with it: "24 April isn't a working day. It still counts: the payment is late from 25 April." The reminder counts back from the working day before.
-- **A day off behind a due date of the Schedule:** a clause that says "ready by 15 May", a Saturday, is kept in the Schedule as Thursday 13 May, and lateness is counted from there. Code reads the clause that the due date names (`living/daysOff.ts`); where it writes a day off whose last working day before is the due date, the contract page and the reports say both days. It is never guessed: a clause that writes the due date itself, or no such day, changes nothing.
+- **A day off behind a due date of the Schedule:** a clause that says "ready by 15 May", a Saturday, is kept in the Schedule as Thursday 13 May, and lateness is counted from there. Code reads the clause that the due date names (`living/daysOff.ts`); where it writes a day off whose last working day before is the due date, the contract page, the reports, Project health and the reasons of the status say both days. It is never guessed: a clause that writes the due date itself, or no such day, changes nothing.
 - **A disputed date.**
   - A date is disputed when its fact, or its anchor's fact, cites a passage that an open contradiction or ambiguity issue also cites.
   - The candidates are the dates code finds in that issue's quotes.
@@ -693,7 +693,7 @@ For the 3b tasks the log also keeps the checked answer as it was shown, with cit
 
 The jobs that already exist write to it too: reading the documents, drafting and challenging plans, the kickoff drafts, progress drafts and meeting topics. Events record what became of an answer: approved, rejected, or replaced by a later answer.
 
-**What Deputy did** «ما أنجزه النائب», in the Deputy panel, lists the latest 50. Each shows the task in words ("Checked a client request"), a link to what it was about, the date, "Kept 4, dropped 1", what became of it, and the hand-written note for test answers. It shows no prompt text and no scores.
+**What Deputy did** «ما أنجزه النائب», in the Deputy panel, lists the latest 50. Each shows the task in words ("Checked a client request"), a link to what it was about, the date, "4 of its 5 lines kept", what became of it, and the mark "Demo" for answers written by hand. Several of one kind on one day stand in one row that opens ("Second opinions, 4"). It shows no prompt text and no scores.
 
 **Deputy's authority** (suggest, act after approval, act alone on routine internal items) is recorded with each action, but the setting is not shown yet. Nothing in Phase 3 acts on its own: every answer waits for the manager. The setting arrives with the first action that does something, in Phase 5.
 

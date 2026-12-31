@@ -18,6 +18,7 @@ export const onPaperAr: typeof onPaperEn = {
     allDone: 'أُنجزت كل المعالم الواردة في هذا التقرير.',
   },
   status: {
+    none: 'لا حالة بعد',
     since: '«{status}» منذ {date}',
     sinceWhy: '«{status}» منذ {date}: {why}.',
     why: {

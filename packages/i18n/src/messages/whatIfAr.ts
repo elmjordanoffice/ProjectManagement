@@ -157,7 +157,7 @@ export const whatIfAr: typeof whatIfEn = {
     noneCompared: 'لا شيء مما أمكنت مقارنته',
     paymentsUnread: { fee: 'لا تُحسب قبل تأكيد الأتعاب', terms: 'لم يُؤكَّد أي شرط دفع' },
     penaltyNotAsked: 'لا تُحتسب قبل تحديد موعدها',
-    penaltyUnread: { fee: 'لا تُحتسب قبل تأكيد الأتعاب', none: 'لا غرامة تأخير مؤكَّدة' },
+    penaltyUnread: { fee: 'لا تُحتسب قبل تأكيد الأتعاب', none: 'لا غرامة تأخير مؤكَّدة', unlinked: 'لا تُحتسب ما لم يوصل عمل إلى مَعلَمها' },
   },
 
   errors: {

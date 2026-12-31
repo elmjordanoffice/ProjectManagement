@@ -118,6 +118,39 @@ describe('the handle', () => {
     }
   });
 
+  it('stands at the end of the work it makes longer, and at the start of the work it puts later', () => {
+    const now = (change: WhatIfChange) => tried(change).rows.at(-1)!.bars.find(({ kind }) => kind === 'now')!;
+    for (const change of [{ kind: 'duration', taskId: taskOf('Client review of the design').id, days: 15 }, { kind: 'assumption', entryId: plan.assumptions[1]!.id, days: 10 }] satisfies WhatIfChange[]) expect(holdOf(change).at, change.kind).toBe(now(change).to);
+    const later: WhatIfChange = { kind: 'start', taskId: taskOf('Build appointment booking').id, on: '2027-04-18' };
+    expect(holdOf(later).at).toBe(now(later).from);
+    expect(read(meansOf({ w, locale: 'en', plan, result: of({ kind: 'assumption', entryId: plan.assumptions[1]!.id, days: 10 }) }, { kind: 'assumption', entryId: plan.assumptions[1]!.id, days: 10 }))).toBe('That task ends 14 days later than it would.');
+  });
+
+  it('takes the work under it along before the days are worked out, to where they are then', () => {
+    const [review, booking] = [taskOf('Client review of the design').id, taskOf('Build appointment booking').id];
+    const pairs: [WhatIfChange, WhatIfChange][] = [
+      [{ kind: 'duration', taskId: review, days: 12 }, { kind: 'duration', taskId: review, days: 21 }],
+      [{ kind: 'duration', taskId: review, days: 21 }, { kind: 'duration', taskId: review, days: 3 }],
+      [{ kind: 'assumption', entryId: plan.assumptions[1]!.id, days: 10 }, { kind: 'assumption', entryId: plan.assumptions[1]!.id, days: 25 }],
+      [{ kind: 'start', taskId: booking, on: '2027-04-18' }, { kind: 'start', taskId: booking, on: '2027-05-09' }],
+    ];
+    for (const [worked, change] of pairs) {
+      const [ahead, there] = [tryOf(change, plan, of(worked), { worked })!, tried(change)];
+      const its = ({ rows, holds }: typeof there) => [rows.map(({ bars }) => bars.filter(({ kind }) => kind === 'now').map(({ from, to }) => [from, to])), holds.map(({ value, at }) => [value, at])];
+      // A start is held to the engine's own days off, so the length it has from there can differ by them until it is worked out.
+      if (change.kind === 'start') expect(ahead.rows[0]!.bars.at(-1)!.from).toBe(there.rows[0]!.bars.at(-1)!.from);
+      else expect(its(ahead), `${worked.kind} ${JSON.stringify(change)}`).toEqual(its(there));
+      expect(ahead.holds.map(({ at }) => at)).toEqual(there.holds.map(({ at }) => at));
+    }
+  });
+
+  it('leaves the end of the work unsaid until it is worked out', () => {
+    const at = (days: number): WhatIfChange => ({ kind: 'duration', taskId: taskOf('Client review of the design').id, days });
+    const about = { w, locale: 'en' as const, plan, result: of(at(12)) };
+    expect(read(standsAt(about, at(12), 'days', 12).heard)).toBe('12 working days, to 6 April');
+    expect(read(standsAt(about, at(21), 'days', 21, true).heard)).toBe('21 working days');
+  });
+
   it('has none where work can only be moved out, or a week is pressed day by day', () => {
     expect(tried(newChange('defer', plan)!).holds).toEqual([]);
     expect(tryOf(newChange('weekdays', plan)!, plan, of(newChange('weekdays', plan)!))).toBeNull();
@@ -188,7 +221,8 @@ describe('the day a task reaches a share', () => {
 describe('side by side', () => {
   const option = (changes: WhatIfChange[], p = plan): SideOption => {
     const result = workOutScenario(p, changes, 'plan', undefined, { chances: false });
-    return { milestones: changeDates(p, changes, result).milestones, money: result.money };
+    const { milestones, unlinked } = changeDates(p, changes, result);
+    return { milestones, unlinked, money: result.money };
   };
   const at = (locale: Locale, base: 'plan' | 'pace' = 'plan') => ({ w: words(locale), m: locale === 'ar' ? ar : en, locale, base, today: plan.today, plan });
   const daysOff: WhatIfChange = { kind: 'daysOff', from: '2027-05-16', to: '2027-05-20' };
@@ -216,6 +250,20 @@ describe('side by side', () => {
     const nothing: WhatIfPlan = { ...unread, unread: { payments: 'terms', instalments: [], penalties: 'none' } };
     const bare = setApart(at('en'), [option([], nothing), option([overlap], nothing)]).alike;
     expect(bare).toEqual(expect.arrayContaining(['No payment term is confirmed.', 'No delay penalty is confirmed.']));
+  });
+
+  it('gives no day to a milestone that no work leads to, whichever of them leaves it so', () => {
+    const { id, name } = plan.schedule.tasks.find((t) => t.name === 'Integration complete')!;
+    const apart: WhatIfPlan = { ...plan, schedule: { ...plan.schedule, links: plan.schedule.links.filter((l) => l.successorId !== id) } };
+    const always = setApart(at('en'), [option([], apart), option([daysOff], apart)]);
+    expect(always.rows.map((row) => row.name)).not.toContain(name);
+    expect(read(always.alike[0]!)).toBe('No work leads to Integration complete yet.');
+    // Of one that work leads to until a change takes it away, the plan as it is still says when.
+    const asIs = option([]);
+    const gone = { ...asIs, milestones: asIs.milestones.filter((m) => m.taskId !== id), unlinked: asIs.milestones.filter((m) => m.taskId === id) };
+    const { rows, alike } = setApart(at('en'), [asIs, gone]);
+    expect(rows.find((row) => row.name === name)!.cells.map((cell) => read(cell.words))).toEqual(['30 May', 'No work leads to it yet']);
+    expect(alike.join(' ')).not.toContain('No work leads');
   });
 
   it('reads every date at the pace so far when that is chosen, and says nothing of nothing', () => {

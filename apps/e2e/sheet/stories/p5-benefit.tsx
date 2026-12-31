@@ -67,8 +67,8 @@ const stories: Stories = {
   missed: show({ ...CALLS, targetDate: '2027-02-28' }),
   /** Its target's date came and nobody recorded that month: the last value says no more than its own month. */
   awaited: show(CALLS, {}, null, '2027-05-03'),
-  before: show({ ...CALLS, ...later }, { liveBy: '2027-08-31' }),
-  'before-unset': show({ ...unset, owner: 'omar', start: { kind: 'go_live' }, targetDate: null, words: { measure: 'Appointments missed without notice, a month.' } }, { liveBy: '2027-08-31' }),
+  before: show({ ...CALLS, ...later }, { liveBy: { on: '2027-08-31', from: 'contract' } }),
+  'before-unset': show({ ...unset, owner: 'omar', start: { kind: 'go_live' }, targetDate: null, words: { measure: 'Appointments missed without notice, a month.' } }, { liveBy: { on: '2027-08-31', from: 'contract' } }),
   undated: show({ ...CALLS, ...later, start: { kind: 'go_live', undated: true } }),
   unset: show(unset, { gap }),
   excused: show(unset, { excused }),

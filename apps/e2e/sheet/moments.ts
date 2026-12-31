@@ -249,8 +249,8 @@ interface Grip {
   /** Later days are this way. */
   way: 1 | -1;
 }
-const lineOf = (page: Page, name: string) => page.locator('[data-line]').filter({ has: page.locator('[data-row]', { hasText: name }) });
-const gripOf = async (page: Page, lang: Lang, name = HELD!): Promise<Grip> => {
+const lineOf = (page: Page, name: string | RegExp) => page.locator('[data-line]').filter({ has: page.locator('[data-row]', { hasText: name }) });
+const gripOf = async (page: Page, lang: Lang, name: string | RegExp = HELD!): Promise<Grip> => {
   const { x, y, width, height } = (await lineOf(page, name).locator('[data-grip^="bar:"]').boundingBox())!;
   return { x: x + width / 2, y: y + height / 2, way: lang === 'ar' ? -1 : 1 };
 };
@@ -299,13 +299,13 @@ const footOf = (page: Page) =>
   });
 
 const plan = { story: 'moments/moving', width: 1440 };
-/** Pulled day after day, brought back and let go, the bar at the foot keeps its place, and answers what the hand does. */
 /** The words beside a bar that are taller than their row, so that they lie on another row's. */
 const crowded = (page: Page) =>
   page.evaluate(() => {
     const over = [...document.querySelectorAll<HTMLElement>('[data-line] [data-patch]')].find((node) => node.getBoundingClientRect().height > node.closest('[data-line]')!.getBoundingClientRect().height + 1);
     return over ? `“${over.textContent}” is taller than its row` : null;
   });
+/** Pulled day after day, brought back and let go, the bar at the foot keeps its place, and answers what the hand does. */
 const answers = (reading: 'plan' | 'today', width: number): Check => ({
   ...plan,
   width,
@@ -355,8 +355,144 @@ const answers = (reading: 'plan' | 'today', width: number): Check => ({
     return after?.says.includes(kept.says.slice(0, 40)) ? 'it still answers once that was undone' : null;
   },
 });
-/** On a phone: a row of the list by date, and whether it is off the paper. */
+/** The plan's last work but one, on which its go-live waits, and the row that is named so and no more. */
 const TESTING = 'User acceptance testing';
+const ITS_ROW = new RegExp(`^[^a-z]*${TESTING}$`);
+/** Work before it, which keeps its days and stands in sight beside it: only rows in sight travel. */
+const STAYS = 'System testing';
+interface Laid {
+  /** What lies over words of its own row, or is read through the bubble as it goes. */
+  over: string | null;
+  /** The contract's day and today, and a bar that stays on its days. */
+  contract: number;
+  today: number;
+  bar: number;
+  /** How many movements aren't at their end yet. */
+  runs: number;
+}
+/** The paper as it lies in this frame. Words that have no room beside a line stand on it, on a ground of their own, which is over the line. */
+const laid = (page: Page): Promise<Laid> =>
+  page.evaluate((stays) => {
+    const whole = (node: Element | null): number => (node ? Number(getComputedStyle(node).opacity) * whole(node.parentElement) : 1);
+    const said = (node: Element | null | undefined) => (node?.textContent ?? '').replace(/[\u2060\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim();
+    const lines = [...document.querySelectorAll<HTMLElement>('[data-line]')];
+    const uprights = (line: Element) => [...line.querySelectorAll('[data-lies]:not([data-marks])')];
+    const over = lines.map((line) => {
+      const words = line.querySelector('[data-hand="words"]');
+      const patch = words?.querySelector('[data-patch]');
+      if (!words || !patch || whole(patch) < 0.05) return null;
+      const at = patch.getBoundingClientRect();
+      const [from, to] = [at.left + 4, at.right - 4];
+      const marks = [...line.querySelectorAll('[data-marks] path'), ...(getComputedStyle(words).zIndex === '1' ? [] : uprights(line))];
+      const mark = marks.map((one) => one.getBoundingClientRect()).find(({ left, right, top, bottom }) => right > from + 0.5 && left < to - 0.5 && bottom > at.top && top < at.bottom);
+      return mark ? `“${said(patch)}” from ${Math.round(from)} to ${Math.round(to)} has a mark from ${mark.left.toFixed(1)} to ${mark.right.toFixed(1)} on it` : null;
+    });
+    const goes = document.querySelector<HTMLElement>('[data-leaving]');
+    const small = Number(goes?.querySelector<HTMLElement>('[data-bubble="words"]')?.style.scale || 1);
+    const through = goes && whole(goes) < 1 && small > 0.5 ? `the bubble is ${whole(goes)} strong at ${small} of its size, so what is under it is read through it` : null;
+    const row = lines.find((line) => said(line.querySelector('[data-row]')).endsWith(stays))!;
+    const [contract, today] = uprights(row).map((one) => (one.getBoundingClientRect().left + one.getBoundingClientRect().right) / 2);
+    const runs = document.getAnimations().filter((one) => !(one instanceof CSSTransition) && one.playState !== 'finished' && one.effect?.getComputedTiming().iterations !== Infinity);
+    return { over: over.find(Boolean) ?? through, contract: contract!, today: today!, bar: row.querySelector('[data-marks] path')!.getBoundingClientRect().left, runs: runs.length };
+  }, STAYS);
+/** The plan's last work is put so far on that the paper takes another scale once it is let go. Gives the paper as it stood before. */
+const past = async (page: Page, lang: Lang): Promise<Laid> => {
+  const line = lineOf(page, ITS_ROW);
+  await line.evaluate((node) => node.scrollIntoView({ block: 'center' }));
+  await page.waitForTimeout(400);
+  const stood = await laid(page);
+  const grip = await gripOf(page, lang, ITS_ROW);
+  await takes(page, grip);
+  await brings(page, grip, 110);
+  await page.waitForTimeout(1200);
+  await hold(page);
+  return stood;
+};
+/** Frame by frame for a third of a second and a little. */
+const until = async (page: Page): Promise<Laid[]> => {
+  const all = [await laid(page)];
+  for (let i = 0; i < 21; i += 1) {
+    await step(page);
+    all.push(await laid(page));
+  }
+  return all;
+};
+/** What is wrong on the way: words with something on them, a bar that isn't on its day of the paper, or something that still runs at the end. */
+const asOne = (all: Laid[]): string | null => {
+  const over = all.findIndex((at) => at.over);
+  if (over >= 0) return `after ${over} frames ${all[over]!.over}`;
+  const last = all.at(-1)!;
+  const off = all.findIndex(({ bar, today, contract }) => Math.abs(bar - today - ((last.bar - last.today) * (contract - today)) / (last.contract - last.today)) > 1);
+  if (off >= 0) return `after ${off} frames a bar isn’t on its day of the paper`;
+  return last.runs ? `${last.runs} movements still run after ${all.length - 1} frames` : null;
+};
+/** What stays goes whole, with its words, and nothing passes over words, from the hand's letting go until all of it stands. */
+const lets = (width: number): Check => ({
+  ...plan,
+  width,
+  height: 1100,
+  name: `moment: let go past the paper’s end everything takes the new scale together, and nothing passes over the words of its row, ${width} wide`,
+  run: async (page, lang) => {
+    const stood = await past(page, lang);
+    const before = await laid(page);
+    await page.mouse.up();
+    await drawn(page);
+    const all = await until(page);
+    const [first, last] = [all[0]!, all.at(-1)!];
+    if (Math.abs(first.contract - before.contract) > 1 || Math.abs(first.bar - before.bar) > 1) return 'it leaps as it is let go';
+    if (Math.abs(last.contract - before.contract) < 10) return 'the paper keeps its scale, so nothing is asked here';
+    const wrong = asOne(all);
+    if (wrong) return wrong;
+    const press = (name: string) => page.getByTestId('schedule-foot').getByRole('button', { name, exact: true }).click();
+    await press(pick(lang, 'Undo', 'تراجع'));
+    await drawn(page);
+    const back = await until(page);
+    if (Math.abs(back.at(-1)!.contract - stood.contract) > 1) return 'undone, the paper doesn’t come back to its scale';
+    const undone = asOne(back);
+    return undone && `undone, ${undone}`;
+  },
+});
+/** Undone while the paper is on its way, it turns round where it is. */
+const turnsBack: Check = {
+  ...plan,
+  height: 1100,
+  name: 'moment: undone while the paper takes its new scale, everything turns round where it is',
+  run: async (page, lang) => {
+    const stood = await past(page, lang);
+    await page.mouse.up();
+    await drawn(page);
+    for (let i = 0; i < 5; i += 1) await step(page);
+    const there = await laid(page);
+    await page.getByTestId('schedule-foot').getByRole('button', { name: pick(lang, 'Undo', 'تراجع'), exact: true }).click();
+    await drawn(page);
+    const all = await until(page);
+    if (Math.abs(all[0]!.contract - there.contract) > 1 || Math.abs(all[0]!.bar - there.bar) > 1) return 'it leaps as it turns';
+    if (Math.abs(there.contract - stood.contract) < 5) return 'the paper hadn’t set out';
+    if (all.slice(1).some((at, i) => Math.abs(at.contract - all[i]!.contract) > STEP.desktop)) return 'it jumps on the way back';
+    if (Math.abs(all.at(-1)!.contract - stood.contract) > 1) return 'the paper doesn’t come back to its scale';
+    return asOne(all);
+  },
+};
+/** With less motion the paper has its new scale at once, and every word stands. */
+const atOnce: Check = {
+  ...plan,
+  height: 1100,
+  still: true,
+  name: 'moment: with less motion the paper has its new scale at once',
+  run: async (page, lang) => {
+    await past(page, lang);
+    const before = await laid(page);
+    await page.mouse.up();
+    await drawn(page);
+    const now = await laid(page);
+    await step(page);
+    const then = await laid(page);
+    if (Math.abs(now.contract - before.contract) < 10) return 'the paper keeps its scale, so nothing is asked here';
+    if (now.runs || now.contract !== then.contract || now.bar !== then.bar) return 'something moves';
+    return now.over ?? allDown(page);
+  },
+};
+/** On a phone: a row of the list by date, and whether it is off the paper. */
 const phone = { story: 'moments/moving', width: 390, height: 844, touch: true };
 const listed = (page: Page) =>
   page.evaluate(() => {
@@ -369,6 +505,27 @@ const listed = (page: Page) =>
     });
     return { rows, bubble: said(document.querySelector('[data-bubble="words"]')) };
   });
+/** A row in every frame of the next while: whether it is off the paper, and where it stands. */
+const eachFrame = (page: Page, id: string, ms: number) =>
+  page.evaluate(
+    ([row, over]) =>
+      new Promise<{ up: boolean; top: number }[]>((done) => {
+        const [seen, from] = [[] as { up: boolean; top: number }[], performance.now()];
+        const see = () => {
+          const node = document.querySelector(`#main [data-row="${row}"]`);
+          if (node) seen.push({ up: !!node.closest('[data-lifted]'), top: Math.round(node.getBoundingClientRect().top) });
+          if (performance.now() - from < Number(over)) requestAnimationFrame(see);
+          else done(seen);
+        };
+        see();
+      }),
+    [id, ms],
+  );
+/** Once what fades has faded, however long a busy machine takes over it. */
+const faded = async (page: Page) => {
+  await drawn(page);
+  await page.evaluate(() => Promise.allSettled(document.getAnimations().filter((one) => one instanceof CSSTransition).map((one) => one.finished)));
+};
 /** The row in the middle of the window, where a thumb has it. */
 async function thumb(page: Page) {
   const row = page.locator('#main [data-row]').filter({ hasText: TESTING }).first();
@@ -403,11 +560,17 @@ const slides: Check[] = [
       await hand.to({ x: at.x + 74 * way, y: at.y - 120 }, 6, () => page.waitForTimeout(16));
       const still = await listed(page);
       if (mine(still).top !== mine(slid).top || still.bubble !== slid.bubble) return 'up and down moves it, or the page';
+      const lands = eachFrame(page, id, 900);
       await hand.up();
-      await page.waitForTimeout(900);
+      const [seen] = await Promise.all([lands, page.waitForTimeout(900)]);
       const put = await listed(page);
+      const came = seen.findIndex((one) => !one.up);
+      if (came >= 0 && seen.slice(came).some((one) => one.up)) return 'once it has come down it goes up again';
+      const strays = seen.find((one) => Math.abs(one.top - mine(slid).top) > 4);
+      if (strays) return `on its way down it stands ${strays.top - mine(slid).top} points from where the thumb left it`;
       if (Math.abs(mine(put).top - mine(slid).top) > 4) return `it stands ${mine(put).top - mine(slid).top} points from where the thumb left it`;
-      if (put.rows.some((one) => one.up) || put.bubble) return 'it is still off the paper';
+      const off = put.rows.find((one) => one.up);
+      if (off || put.bubble) return `${off ? `“${off.says}” is still off the paper` : `the bubble still says “${put.bubble}”`}`;
       if (await page.getByRole('dialog').count()) return 'something is opened';
       await page.getByText(pick(lang, 'Saved', 'حُفظ'), { exact: true }).first().waitFor();
       await page.getByTestId('schedule-foot').getByRole('button', { name: pick(lang, 'Undo', 'تراجع'), exact: true }).click();
@@ -448,7 +611,8 @@ const slides: Check[] = [
       const stood = await lanes();
       if (!stood.length || stood.some((one) => one.bar !== 1)) return 'the bars aren’t whole before anything is held';
       await hand.down(at);
-      await page.waitForTimeout(900);
+      await page.locator('[data-lifted]').waitFor({ timeout: 5000 });
+      await faded(page);
       const held = await lanes();
       const [with_, beside] = [held.filter((one) => one.hangs), held.filter((one) => !one.hangs)];
       if (!with_.length || with_.some((one) => one.bar !== 1)) return 'a bar that hangs on it is quieter too';
@@ -456,6 +620,7 @@ const slides: Check[] = [
       if (held.some((one) => one.words !== 1)) return 'the words of a row are fainter than they were';
       await hand.up();
       await page.waitForTimeout(600);
+      await faded(page);
       return (await lanes()).some((one) => one.bar !== 1) ? 'a bar is still quieter once it is let go' : null;
     },
   },
@@ -779,6 +944,10 @@ const moving: Check[] = [
       return nothingHeld(page);
     },
   },
+  lets(1440),
+  lets(820),
+  turnsBack,
+  atOnce,
   answers('plan', 1440),
   answers('today', 1440),
   answers('plan', 1024),
@@ -985,7 +1154,7 @@ interface Asking {
   ticks: (Place & { strong: number })[];
   /** What was done, in words, and how strong that is; none before there is anything to say. */
   said: number | null;
-  /** The button, and how strong it is; none while the question is out. */
+  /** The button that asks, and how strong it is; none while the question is out, whatever else stands in its place. */
   button: (Place & { strong: number }) | null;
 }
 const asking = (page: Page): Promise<Asking> =>
@@ -999,7 +1168,7 @@ const asking = (page: Page): Promise<Asking> =>
     const drops = Array.from({ length: all.length / 3 }, (_, i) => all.slice(i * 3, i * 3 + 3)).map((three) => ({ x: Math.min(...three.map(({ x }) => x)), y: Math.min(...three.map(({ y }) => y)), end: Math.max(...three.map(({ end }) => end)), foot: Math.max(...three.map(({ foot }) => foot)) }));
     // What was done stands with the way back.
     const done = [...document.querySelectorAll('#main [data-settles="part"]')].find((node) => /Undo|تراجع/.test(node.textContent ?? ''));
-    const button = [...document.querySelectorAll('#main [data-settles="each"] [data-go]')][0];
+    const button = [...document.querySelectorAll('#main [data-settles="each"] [data-go]')].find((node) => /^(Ask|سؤال)/.test(node.textContent ?? ''));
     return {
       drops,
       ticks: [...document.querySelectorAll('#main [data-tick]')].map((node) => ({ ...placeOf(node), strong: strong(node) })),
@@ -1077,7 +1246,7 @@ const questions: Check[] = [
       for (let i = 0; i < 24; i += 1) await step(page);
       const before = await asking(page);
       await page.locator('#main').getByRole('button', { name: pick(lang, 'Undo', 'تراجع'), exact: true }).first().click();
-      await page.waitForSelector('#main [data-go]');
+      await page.locator('#main [data-go]', { hasText: /^(Ask|سؤال)/ }).waitFor();
       let last = await asking(page);
       if (last.drops.length !== before.drops.length || furthest(last.drops, before.drops) > 1.5) return 'the drops don’t turn round where they are';
       for (let frame = 1; frame < 120; frame += 1) {

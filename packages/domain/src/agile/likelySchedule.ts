@@ -22,7 +22,7 @@
  * delivers and no other work leads to gets no date at all, as in Step by step (`isUnlinked`).
  */
 import { moveUnfinishedWork, schedule, sprintEngineInput, type Calendar, type LinkInput, type MoveTaskInput, type ScheduleResult, type SprintState } from '@almodeer/schedule';
-import { againstContract, calendarFor, FORECAST_THRESHOLDS, isUnlinked, keyTaskOf, moveInputOf, openWorkEnds, paceMeasurable, paceSoFar, unlinkedOf, type FinishForecast, type ScheduleEvidence, type ScheduleTaskEvidence } from '../forecast';
+import { againstContract, calendarFor, FORECAST_THRESHOLDS, isUnlinked, keyTaskOf, leadingPlanOf, moveInputOf, openWorkEnds, paceMeasurable, paceSoFar, unlinkedOf, type FinishForecast, type ScheduleEvidence, type ScheduleTaskEvidence } from '../forecast';
 import { countUnit, wholeOf, type EstimateMode, type ItemKind, type SprintTotals } from './model';
 import { flowReleaseForecasts } from './flow';
 import { releaseForecasts, type ReleaseForecast } from './releaseForecast';
@@ -237,13 +237,13 @@ export function likelySchedule(evidence: ScheduleEvidence, agile: AgileEvidence,
   const schedules = { expected: { before: moved.before, after: expectedResult }, earliest: earliestResult, inSprints: prepared.dated.map((d) => ({ id: d.id, start: d.start, finish: d.finish })) };
   if (!earliestResult.tasks.some((t) => !t.summary)) return { forecast: { ...base, earliest: null, remaining: null }, ...schedules, likely: null };
 
-  const inSprints = new Set([...phaseIds, ...agile.items.map((i) => i.id), ...agile.releases.flatMap((r) => r.milestoneId ?? [])]);
-  if (key && isUnlinked(key.id, evidence, { tasks: prepared.tasks, links: prepared.links, inSprints })) {
+  const plan = leadingPlanOf(evidence, agile);
+  if (key && isUnlinked(key.id, evidence, plan)) {
     // The backlog is dated by its sprints and its releases' plan; a day that has passed says nothing of work still open.
     const open = new Set(evidence.tasks.filter((t) => t.status !== 'done' && t.percentComplete < 100).map((t) => t.id));
     const ends = [openWorkEnds(earliestResult), ...prepared.dated.filter((d) => open.has(d.id)).map((d) => d.finish), ...working.filter((r) => r.leftWithBefore > 0).map((r) => r.plannedOn)];
     const workEnds = ends.reduce<string | null>((last, on) => (on !== null && on >= today && (last === null || on > last) ? on : last), null);
-    return { forecast: { ...base, case: 'unlinked', earliest: null, pace: null, remaining: null, unlinked: unlinkedOf(evidence, workEnds, inSprints), agile: agileOf(expectedResult) }, ...schedules, likely: null };
+    return { forecast: { ...base, case: 'unlinked', earliest: null, pace: null, remaining: null, unlinked: unlinkedOf(evidence, workEnds, plan.inSprints), agile: agileOf(expectedResult) }, ...schedules, likely: null };
   }
 
   const nothingDone = working.some((r) => r.case === 'nothing_done' && r.leftWithBefore > 0);
