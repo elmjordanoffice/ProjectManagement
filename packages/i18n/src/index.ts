@@ -58,6 +58,7 @@ export * from './budgetPageWords';
 export * from './chainWords';
 export * from './askDateWords';
 export * from './dayWords';
+export * from './handWords';
 export * from './allDayWords';
 export * from './callDayWords';
 export * from './mineDayWords';
