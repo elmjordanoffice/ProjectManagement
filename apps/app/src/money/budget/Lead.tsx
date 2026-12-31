@@ -1,5 +1,5 @@
-import { budgetAmounts, budgetDay, budgetExtraFrom, budgetPageWords, currencyName, headlines, interpolate, isolate } from '@almodeer/i18n';
-import { Go, LeadFoot, LeadLine, Second, Tile, useLook } from '../../kit';
+import { budgetAmounts, budgetDay, budgetExtraFrom, budgetPageWords, currencyName, interpolate, isolate } from '@almodeer/i18n';
+import { BeginTile, Go, LeadFoot, LeadLine, Second, Tile, useLook } from '../../kit';
 import type { BudgetLine, BudgetOpen, BudgetPages, BudgetSeen } from './contract';
 import type { LeadIs } from './leads';
 import { budgetWaits } from './waits';
@@ -32,15 +32,12 @@ export function Lead({ is, seen, behind, pages, open }: LeadProps) {
   if (is === 'over') return <Over {...{ seen, pages, open }} />;
   if (is === 'begin')
     return (
-      <Tile tone="lead" size="full">
-        <LeadLine words={headlines.budget.none({ locale, today }).lines.join(' ')} />
-        <LeadFoot behind={{ words: w.begin }}>
-          <Go arrow onPress={() => open({ is: 'newLine' })}>
-            {m.money.budget.addLine}
-          </Go>
-          <Second onPress={() => open({ is: 'import' })}>{m.money.budget.importCosts}</Second>
-        </LeadFoot>
-      </Tile>
+      <BeginTile words={w.begin}>
+        <Go arrow onPress={() => open({ is: 'newLine' })}>
+          {m.money.budget.addLine}
+        </Go>
+        <Second onPress={() => open({ is: 'import' })}>{m.money.budget.importCosts}</Second>
+      </BeginTile>
     );
   if (is === 'costs')
     return (

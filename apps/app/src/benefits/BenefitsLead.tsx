@@ -1,6 +1,6 @@
 import type { TileSize } from '@almodeer/tokens';
 import { benefitName, benefitPageWords, benefitWhen, interpolate, isolateName, pluralise, type SlipReader } from '@almodeer/i18n';
-import { Go, LeadFoot, LeadLine, Second, Tile, useLook, Words } from '../kit';
+import { BeginTile, Go, LeadFoot, LeadLine, Second, Tile, useLook, Words } from '../kit';
 import { useSaving } from '../lib/useSaving';
 import type { OpenGap } from '../registers/data';
 import type { LeadIs } from './compose';
@@ -93,14 +93,11 @@ export function BenefitsLead({ is, at, drafts, gap, onRead, onAll, onRecord, onE
     );
   }
   return (
-    <Tile tone="lead" size={size}>
-      <LeadLine words={w.tiles.begin} />
-      <LeadFoot behind={{ words: w.none }}>
-        <Go arrow onPress={onAdd}>
-          {w.add}
-        </Go>
-      </LeadFoot>
-    </Tile>
+    <BeginTile words={w.none}>
+      <Go arrow onPress={onAdd}>
+        {w.add}
+      </Go>
+    </BeginTile>
   );
 }
 

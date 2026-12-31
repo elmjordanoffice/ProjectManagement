@@ -111,7 +111,6 @@ export const benefitPageAr: typeof benefitPageEn = {
     ask: 'السؤال عنها من جديد',
   },
   tiles: {
-    begin: 'ما الذي سيتحسن؟',
     stands: 'وضع كل منفعة',
     next: 'ما يأتي بعد ذلك',
     dates: 'المواعيد',

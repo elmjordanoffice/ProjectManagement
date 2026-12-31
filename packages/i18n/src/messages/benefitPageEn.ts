@@ -91,7 +91,6 @@ export const benefitPageEn = {
   },
   /** The page's tiles, and the ones of a benefit's own page. */
   tiles: {
-    begin: 'Say what gets better',
     stands: 'How each stands',
     next: 'What comes next',
     dates: 'Dates',

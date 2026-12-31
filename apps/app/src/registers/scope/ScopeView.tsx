@@ -6,7 +6,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { byHandWords, contractPageWords, scopeCount, scopeHeadline, scopePageWords } from '@almodeer/i18n';
-import { Done, FootLinks, Go, LeadFoot, Second, Tile, useLanding, useLook, Words } from '../../kit';
+import { BeginTile, Done, FootLinks, Go, Second, Tile, useLanding, useLook, Words } from '../../kit';
 import type { FindClause } from '../../contract/byHand/useClause';
 import type { ContractStage } from '../../contract/reading';
 import { useSaving } from '../../lib/useSaving';
@@ -154,24 +154,19 @@ function Begin({ found, contract, alone, readOnly, onAdd }: { found: number; con
   const add = byHandWords(locale).titles.deliverable;
   const [words, href] = found ? [w.foundGo, REVIEW] : missing ? [contractPageWords(locale).add, `${PAGE_HREF.documents}?add=contract`] : [w.noneGo, PAGE_HREF.contract];
   return (
-    <Tile tone="lead" size="full">
-      <Words style={{ maxWidth: 620 }}>{says}</Words>
-      {found || !readOnly ? (
-        <LeadFoot>
-          {alone && !found ? (
-            <Go arrow onPress={onAdd}>
-              {add}
-            </Go>
-          ) : (
-            <>
-              <Go arrow href={href}>
-                {words}
-              </Go>
-              {readOnly ? null : <Second onPress={onAdd}>{add}</Second>}
-            </>
-          )}
-        </LeadFoot>
-      ) : null}
-    </Tile>
+    <BeginTile words={says}>
+      {!found && readOnly ? null : alone && !found ? (
+        <Go arrow onPress={onAdd}>
+          {add}
+        </Go>
+      ) : (
+        <>
+          <Go arrow href={href}>
+            {words}
+          </Go>
+          {readOnly ? null : <Second onPress={onAdd}>{add}</Second>}
+        </>
+      )}
+    </BeginTile>
   );
 }

@@ -5,7 +5,7 @@ export { AnswerPills, CardStack } from './CardStack';
 export { Coming } from './Coming';
 export { CountKey, CountStones, SumBar, TrackBars } from './Counts';
 export { Figure, FigureLine } from './Figure';
-export { LateRows, LeadFoot, LeadLine } from './Lead';
+export { BeginTile, LateRows, LeadFoot, LeadLine } from './Lead';
 export { ChosenChip, CountList, FootLinks } from './Lists';
 export { GroupHeading, Sides, Tile, TileStack, WithDrawing } from './Tile';
 export { PageHead, TilePage, useTilesInFrame } from './TilePage';
