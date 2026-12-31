@@ -35,6 +35,8 @@ export interface PageHeadProps {
   onAsk?: () => void;
   /** In its place, on a page with small tools of its own. */
   end?: ReactNode;
+  /** Under the line: the quiet ways to what waits in the whole of the page, as `Acts`. */
+  waits?: ReactNode;
 }
 
 /** `Coming`: the page while what it shows is on its way, or couldn't come. */
@@ -196,6 +198,24 @@ export interface FrontPlaceProps {
   /** It can be taken along by a thumb. */
   lifts: boolean;
   children: ReactNode;
+}
+
+/** One page of a space, with the one thing to know about it. */
+export interface PageTile {
+  key: string;
+  name: string;
+  href: string;
+  /** What the page itself says at its head, in a few words, or what it holds. */
+  fact: string | null;
+  /** Something of it waits for the reader. */
+  needs?: boolean;
+}
+
+/** `PageTiles`: the pages of a space, first on its home on a phone. */
+export interface PageTilesProps {
+  /** What they are together, heard and not seen. */
+  label: string;
+  pages: readonly PageTile[];
 }
 
 /** `Sides`: what a tile says, and its `TileActs` or `AnswerPills`, which stand beside it in a tile that has a row to itself. */

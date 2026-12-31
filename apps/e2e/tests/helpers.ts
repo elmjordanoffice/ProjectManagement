@@ -174,10 +174,9 @@ export async function openFromSidebar(page: Page, space: 'Plan' | 'Run' | 'Repor
   await pages.getByRole('link', { name, exact: true }).click();
 }
 
-/** The pages of Plan on Plan's own page: every row of what the plan rests on, in its three tiles or, where there are few, in one. */
+/** The pages of Plan on Plan's own page: every line of the menu, in two tiles or, where there are few, in one; on a phone a tile each. */
 export function plansPages(page: Page, locale: Locale = 'en'): Locator {
-  const { title, groups } = planHomeWords(locale, '2027-01-01').rests;
-  return page.getByRole('main').getByRole('list', { name: new RegExp(`^(${[title, ...Object.values(groups)].join('|')})$`) });
+  return page.getByRole('main').getByRole('list', { name: planHomeWords(locale, '2027-01-01').rests.title, exact: true });
 }
 
 /** Their names, in the order they stand in. */
