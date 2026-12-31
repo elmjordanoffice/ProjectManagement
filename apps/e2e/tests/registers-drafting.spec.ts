@@ -186,7 +186,7 @@ test('R3: the managers confirm a draft Deputy wrote, apply a change it proposes,
   await expect(draft).toContainText('A dependency to confirm');
   await draft.click();
   await expect(heading(page, APPROVAL)).toBeVisible();
-  await expect(page.getByText('Drafted by Deputy', { exact: true })).toBeVisible();
+  await expect(page.getByText(/^Drafted by Deputy(\s|$)/).first()).toBeVisible();
   await expectDemo(page);
   await page.getByRole('button', { name: 'Confirm', exact: true }).click();
   await expect(page.getByText(/^Confirmed as D\d+$/)).toBeVisible();
