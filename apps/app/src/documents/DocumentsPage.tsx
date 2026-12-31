@@ -105,7 +105,7 @@ function Kept({ name, data, lost, manages, sees, list }: { name: string; data: S
   const pages: readonly Held[] = asks.is === 'unsigned' ? [asks.file] : asks.is === 'unread' ? asks.files.slice(0, BESIDE) : small ? contracts : asks.is === 'missing' ? contracts.slice(0, 2) : [];
   const beside: readonly Gap[] = asks.is === 'unsigned' ? [{ key: 'signed', words: w.page.signed, note: w.page.needed, said: `${w.page.signed}: ${w.page.missing}. ${w.go.signed}`, onPress: manages ? () => setOpen({ is: 'signed' }) : null }] : gaps.slice(0, Math.max(1, BESIDE - pages.length));
   const facts = data.read;
-  // While a project closes, what the page asks for is a check of its archive, so the way there stands under the headline and what was read from the files steps back.
+  // While a project closes, what the page asks for is a check of its archive, so the way there leads the first tile and what was read from the files steps back.
   const readout =
     facts && !data.before
       ? {
@@ -133,7 +133,7 @@ function Kept({ name, data, lost, manages, sees, list }: { name: string; data: S
     />
   ) : null;
 
-  const under = pages.length + beside.length > 0 || !!readout?.rows.length || (manages && (!!added || ASKING.has(asks.is)));
+  const under = !!data.before || pages.length + beside.length > 0 || !!readout?.rows.length || (manages && (!!added || ASKING.has(asks.is)));
   // Whoever is shown two files under the large thing and no more needs no shelf to look on.
   const rest = sees || !small || files.some((f) => !contracts.includes(f));
 
@@ -141,12 +141,7 @@ function Kept({ name, data, lost, manages, sees, list }: { name: string; data: S
     <Brief
       name={name}
       end={phone ? undefined : more}
-      top={
-        <>
-          <Says data={data} added={added} />
-          {data.before ? <Before of={data.before} asked={asks.is === 'unsigned'} /> : null}
-        </>
-      }
+      top={<Says data={data} added={added} />}
       first={under ? <Does data={data} manages={manages} added={added} pages={pages} gaps={beside} readout={readout} onOpen={setOpen} /> : null}
     >
       {rest ? (
@@ -275,6 +270,7 @@ function Does({ data, manages, added, pages, gaps, readout, onOpen }: {
   ) : null;
   return (
     <View style={{ gap: phone ? 22 : 26 }}>
+      {data.before ? <Before of={data.before} asked={asks.is === 'unsigned'} /> : null}
       {/* On a phone the pages take what is left of the window, so what can be done stands before them. */}
       {phone ? [actions, shown] : [shown, actions]}
       {beside && !(shown && room) ? <Readout {...beside} /> : null}
@@ -288,18 +284,16 @@ function Before({ of: { met, total, pack }, asked }: { of: NonNullable<Shelved['
   const w = documentsPageWords(locale).before;
   const at = { met: formatNumber(locale, met), total: formatNumber(locale, total) };
   return (
-    <View style={{ marginTop: 6 }}>
-      <Acts>
-        <Act small href="/report/stages/archive">
-          {interpolate(asked && total - met === 1 ? w.last : w.checks, at)}
+    <Acts>
+      <Act small href="/report/stages/archive">
+        {interpolate(asked && total - met === 1 ? w.last : w.checks, at)}
+      </Act>
+      {pack ? (
+        <Act small href={`/report/stages/closure/${pack.id}`}>
+          {pluralise(locale, w.pack, pack.files)}
         </Act>
-        {pack ? (
-          <Act small href={`/report/stages/closure/${pack.id}`}>
-            {pluralise(locale, w.pack, pack.files)}
-          </Act>
-        ) : null}
-      </Acts>
-    </View>
+      ) : null}
+    </Acts>
   );
 }
 
