@@ -13,7 +13,7 @@ export const heardAr: typeof heardEn = {
     duty: 'التزام في العقد',
     dutyClause: 'التزام في العقد، {clause}',
     risk: 'خطر',
-    payment_request: 'طلب الدفع {number}',
+    payment_request: 'طلب دفعة رقم {number}',
     change_request: 'طلب التغيير {number}',
     question: 'سؤال إلى الراعي',
   },

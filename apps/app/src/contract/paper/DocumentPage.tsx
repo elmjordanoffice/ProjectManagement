@@ -10,12 +10,12 @@ import { contractPageWords, contractPaperWords, interpolate, isolate, pluralise 
 import { useSaidPanel } from '../../conversation/SaidOf';
 import { FilePage } from '../../documents/file/FilePage';
 import { OnlyItsName } from '../../documents/file/OnlyItsName';
-import { Act, Acts, BackTo, Brief, Done, Go, Loading, NotLoaded, NotShared, Panel, Paper, Part, Quote, Tool, useInFrame, useLanding, useLook, useTell, Words, type Way } from '../../kit';
-import { Clause, FindField, OnFoot, Outline, OutlineChip, PageStart, PaperMore, placesOf, SheetHeading, SheetTitle, useSpots, type ClauseNote, type Hit } from '../../kit/sheet';
+import { Act, Acts, Done, Go, Loading, NotLoaded, Panel, Paper, Part, Quote, Tool, useInFrame, useLanding, useLook, useTell, Words, type Way } from '../../kit';
+import { Clause, type ClauseNote, FindField, type Hit, OnFoot, Outline, OutlineChip, PageStart, PaperComing, PaperMore, placesOf, SheetHeading, SheetTitle, useSpots } from '../../kit/sheet';
 import { usePlace } from '../../kit/parts/landing';
 import { openFileLink } from '../../lib/files';
 import { asksForFile } from '../../lib/query';
-import { errorCode, useTRPC } from '../../lib/trpc';
+import { useTRPC } from '../../lib/trpc';
 import { useManages } from '../../living/data';
 import { useDocuments } from '../../screens/hooks';
 import { PAGE_HREF } from '../../shell/nav';
@@ -60,15 +60,8 @@ function useBack(kind: PaperDocument['kind'] | null): Way & { href: string } {
 
 function NotHere({ name, document }: { name: string; document: ReturnType<typeof usePaperDocument> }) {
   const back = useBack(null);
-  useInFrame({ name, back, wide: document.isPending, alone: document.isPending, quiet: document.isPending });
-  if (document.isPending) {
-    return (
-      <Paper name={name} back={back}>
-        <Loading blocks={[{ kind: 'title' }, { kind: 'words', count: 5 }]} />
-      </Paper>
-    );
-  }
-  return <Brief name={name} back={<BackTo {...back} />} waiting top={errorCode(document.error) === 'notFound' ? <NotShared back={back} /> : <NotLoaded error={document.error} onRetry={() => void document.refetch()} />} />;
+  useInFrame({ name, back, wide: true, alone: true, quiet: true });
+  return <PaperComing name={name} back={back} read={document} />;
 }
 
 function Unshared({ document }: { document: PaperDocument }) {

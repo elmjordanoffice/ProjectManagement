@@ -2,6 +2,9 @@
 export const REPORTS_PAGE = '/report/reports';
 export const CUSTOM_PAGE = '/report/reports/custom';
 export const reportPage = (id: string): string => `${REPORTS_PAGE}/${id}`;
+/** The report that was approved today already, for whoever pressed for a new one: the page says so. */
+export const AGAIN = 'again';
+export const todaysPage = (id: string): string => `${reportPage(id)}?asked=${AGAIN}`;
 
 /** Another paper that went out, on its own page. */
 export function paperPage(of: { id: string; kind: string; changeRequestId: string | null }): string {

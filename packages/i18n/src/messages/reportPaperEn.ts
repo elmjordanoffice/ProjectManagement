@@ -75,9 +75,46 @@ export const reportPaperEn = {
     /** Where the part of the sheet holds several of the report's. */
     outOf: 'Leave out: {part}',
   },
+  /** The first card beside a draft: how it is set up. Each of these has an answer already. */
+  setUp: {
+    title: { party: 'For {name}', client: 'For the client', sponsor: 'For the sponsor', team: 'For the team' },
+    company: 'Client',
+    period: 'Period',
+    parts: 'Parts',
+    language: 'Language',
+    opening: 'Opening',
+    figures: 'Figures',
+    both: 'Both',
+    /** "4 with something to say, 3 without": the parts that stand on the sheet, and those that its last line names. */
+    says: plural({ one: '1 with something to say', other: '{count} with something to say' }),
+    without: '{count} without',
+    from: 'From {date}',
+    fresh: 'Bring up to today',
+    change: 'Change',
+    changes: { company: 'Change the client it is for', period: 'Change the period', parts: 'Change its parts' },
+    days: { title: 'The days it covers', from: 'From', to: 'To', order: 'The first day comes after the last one.', future: 'It covers days up to today.', keep: 'Save' },
+    whom: { title: 'Who it is for', body: 'It is written from what this client may read.', keep: 'Save' },
+    told: { language: 'The report is in {language} now', both: 'The report is in both languages now', period: 'It covers {period} now', company: 'It is for {name} now' },
+    languages: { en: 'English', ar: 'Arabic' },
+  },
+  /** The card under it: what must be settled, and what its reader isn't told. */
+  before: {
+    know: plural({ one: 'One thing to know before it’s approved', other: '{count} things to know before it’s approved' }),
+    /** What waits for an answer, as the button at the head counts it, and under it what is only good to know. */
+    settle: plural({ one: 'One thing to settle before it’s approved', other: '{count} things to settle before it’s approved' }),
+    also: plural({ one: 'One thing to know', other: '{count} things to know' }),
+    later: { client: 'They aren’t told a new day.', body: 'The paper gives the contract’s dates alone.', more: plural({ one: 'Show 1 more', other: 'Show {count} more' }) },
+    goes: {
+      risks: plural({ one: 'One risk goes with it.', other: '{count} risks go with it.' }),
+      issues: plural({ one: 'One issue goes with it.', other: '{count} issues go with it.' }),
+      safe: plural({ one: '{names} is marked safe to share outside.', other: '{names} are marked safe to share outside.' }),
+      out: plural({ one: 'Leave it out', other: 'Leave them out' }),
+      outSaid: '{words}: {part}',
+    },
+  },
   /** Beside a draft. */
   note: {
-    yours: 'What stands beside the sheet is for you. Its reader never gets it.',
+    yours: { beside: 'What stands beside the sheet is for you. Its reader never gets it.', between: 'The notes between its parts are for you. Its reader never gets them.' },
     from: 'Its figures are from {date}.',
     due: { on: 'It is due on {date}.', was: 'It was due on {date}.' },
     writing: 'Deputy is writing the opening words.',
@@ -139,10 +176,13 @@ export const reportPaperEn = {
       not_whole_team: 'These aren’t for the whole team. One that you add asks you again before the report is approved.',
       some: 'One that is marked asks you again before the report is approved.',
     },
+    all: 'Its parts',
+    in: 'In the report',
     add: 'Add',
     addSaid: 'Add: {name}',
     takeOutSaid: 'Take out: {name}',
     parts: 'Parts',
+    others: 'Not in the report',
     custom: 'Reports that were kept',
     entries: 'One risk or issue',
     sprints: 'From the work in sprints',
@@ -153,15 +193,26 @@ export const reportPaperEn = {
   },
   /** Once it is approved. */
   give: {
-    title: { party: 'Give it to {name}', client: 'Give it to the client', sponsor: 'Give it to the sponsor', team: 'Give it to the team' },
-    fixed: 'It can’t change now, unless it is reopened.',
+    title: { party: 'Approved. Give it to {name}', client: 'Approved. Give it to the client', sponsor: 'Approved. Give it to the sponsor', team: 'Approved. Give it to the team' },
+    /** Its three ways out, side by side. A button's own word is short; what is heard names which of them it is. */
+    ways: {
+      link: { name: 'Link', note: 'Opens for 30 days', go: 'Copy' },
+      pdf: { name: 'PDF', note: 'To read or print', go: 'Download', said: 'Download as PDF' },
+      docx: { name: 'Word', note: 'To comment or change', go: 'Download', said: 'Download as Word' },
+      language: 'The language of the files',
+      other: 'Slides, or another layout',
+    },
+    /** For whoever asked for today's report again. The way to reopen it stands after it. */
+    already: 'It was approved today. Something changed since?',
+    fixed: 'All of them say the same, and that can’t change unless the report is reopened.',
+    sends: 'Almodeer sends nothing: it goes from your own mail.',
     link: 'Copy a link',
     linkAgain: 'Copy the link again',
     copied: 'Link copied',
     works: 'It opens until {date}, for whoever has it. Its reader is told that openings are counted.',
     copyFailed: 'The link couldn’t be copied. Here it is, to copy yourself.',
-    download: 'Download',
     nobody: 'Say who it goes to first.',
+    reached: 'Did it reach them?',
     today: 'Mark as given today',
     on: 'Mark as given on {date}',
     how: 'Another day, or other people',
@@ -169,6 +220,23 @@ export const reportPaperEn = {
     waits: '{name} marks it as given.',
     waitsAnyone: 'The project manager marks it as given.',
     stale: { title: 'It can’t go out as it is', body: 'Something in it changed after it was approved. Reopen it and read it again.', other: 'Something in it changed after it was approved.', go: 'Reopen it' },
+  },
+  /** What an approved report says that is no longer so, before it is given. */
+  since: {
+    title: plural({ one: 'One fact has changed since', other: '{count} facts have changed since' }),
+    changed: 'the paper says {was}, and today it would say {now}.',
+    /** Where the paper says nothing of it, or today nothing is to be said. */
+    now: 'today the paper would say {now}.',
+    was: 'the paper says {was}, and that no longer holds.',
+    other: 'the records say more of it than fits here, and it isn’t what the paper says.',
+    new: 'it isn’t on the paper. Today it would be there, with {now}.',
+    newAlone: 'it isn’t on the paper.',
+    gone: 'it is on the paper, and no longer belongs there.',
+    take: plural({ one: 'Take it over', other: 'Take them over' }),
+    keep: 'Keep the paper as it is',
+    keepOne: 'Keep {was}',
+    then: plural({ one: 'Taking it over reopens the paper, and you approve it again.', other: 'Taking them over reopens the paper, and you approve it again.' }),
+    told: 'It is a draft with today’s facts',
   },
   /** Once somebody has it. */
   has: {

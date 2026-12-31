@@ -301,7 +301,7 @@ export const taskPanelAr: typeof taskPanelEn = {
     fee: '{percent} من الأتعاب',
     releases: 'تُستحق به دفعة',
     noPayment: 'لا دفعة مرتبطة به',
-    request: 'طلب الدفعة رقم {number}، {status}',
+    request: 'طلب دفعة رقم {number}، {status}',
     open: 'فتح طلب الدفعة',
     ask: 'طلب إجابة {party} هنا',
     askNote: 'لا يظهر شيء في «المدير» للجهة {party} قبل هذا الطلب.',

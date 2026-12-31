@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ar, en } from '@almodeer/i18n';
+import { ar, callDayWords, en } from '@almodeer/i18n';
 import type { Brief, BriefItem } from '../../commitments/data';
 import { callHtml, callText } from './paper';
 import { sheetPaper } from './sheet';
@@ -17,7 +17,7 @@ const client: Brief = {
   sections: { waiting: [piece], owe: [], theyOwe: [], decisions: [{ ref: 'D1', source: 'finding', findingId: 'f1', kind: 'gap', severity: 'high', title: 'Annex A is mentioned but is not here' }] },
   more: { waiting: 2, owe: 0, theyOwe: 0, decisions: 0 },
   topic: { by: 'deputy', state: 'chosen', ref: 'W1', why: 'They expect sign-off and it is late.', opening: 'Start with the new date.', outOfDate: false, handWritten: false },
-  deputyAvailable: true, canChoose: true,
+  deputyAvailable: true, canChoose: true, bringBack: { questions: [], decisions: [{ id: 'd1', question: 'Who pays for the second centre?', decideBy: null }] }, earliest: '2027-03-19',
   sheet: {
     weOwe: [owed('Integration test sign-off', '2027-02-12', { from: { kind: 'contract', source: 'Annex B, M3' } }), owed('Release', '2027-06-15', { other: { on: '2027-06-22', source: 'Annex B, M4' }, from: { kind: 'contract', source: 'Clause 4.3' } }), owed('Extra report', '', { on: null, from: { kind: 'undated' } })],
     theyOwe: [owed('Written approval of the host.', '2027-03-15', { kind: 'entry', label: 'D1', from: { kind: 'register' } }), owed('Test data', '2027-05-23', { from: { kind: 'agreed' } })],
@@ -53,7 +53,7 @@ describe('the sheet of a meeting brief, printed or copied', () => {
   it('takes nothing that is private to the manager: no colleague, no lateness, no share done, no issue, and none of Deputy’s coaching', () => {
     const paper = sheetPaper('en', en, client);
     for (const said of [callText('en', paper), callHtml('en', paper, (script, weight) => `${script}-${weight}`)])
-      for (const words of ['Dana', '40%', 'At risk', 'late', 'Annex A', 'They expect', 'Start with', en.brief.why, en.brief.opening, en.brief.topicByDeputy]) expect(said).not.toContain(words);
+      for (const words of ['Dana', '40%', 'At risk', 'late', 'Annex A', 'They expect', 'Start with', 'second centre', '19 March', callDayWords('en', client.today).hard.say, 'Not for them', en.brief.topicByDeputy]) expect(said).not.toContain(words);
   });
 
   it('is in Arabic throughout but for the names, and says «العميل» for a client whose name is in Latin letters', () => {

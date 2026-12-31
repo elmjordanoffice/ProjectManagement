@@ -13,7 +13,7 @@ import { isolateName } from './names';
 
 export function callDayWords(locale: Locale, today: string) {
   const w = (locale === 'ar' ? ar : en).callDay;
-  const { date, party } = dayWords(locale, today);
+  const { date, day, party } = dayWords(locale, today);
   const plural = (forms: Plural, n: number, more?: Record<string, string>) => pluralise(locale, forms, n, more);
   return {
     ...w,
@@ -24,6 +24,12 @@ export function callDayWords(locale: Locale, today: string) {
     theyOweOf: (name: string, client = true) => interpolate(w.theyOwe, { party: party(name, client) }),
     asksThemOf: (name: string) => interpolate(w.meeting.asksThem, { party: party(name, true) }),
     asOfOf: (on: string) => interpolate(w.meeting.asOf, { date: date(on) }),
+    /** "Sunday 14 March, in 4 days": the day of a meeting, and how near it is. */
+    whenOf: (on: string) => {
+      const n = Math.round((Date.parse(on) - Date.parse(today)) / 86_400_000);
+      const when = w.meeting.when;
+      return n === 0 ? interpolate(when.today, { day: day(on) }) : n === 1 ? interpolate(when.tomorrow, { day: day(on) }) : plural(n > 0 ? when.in : when.ago, Math.abs(n), { day: day(on) });
+    },
     teamOwesOf: (until: string) => interpolate(w.meeting.teamOwes, { date: date(until) }),
     /** How many, and the day of the last where each has one. */
     allOf: (n: number, last: string | null) => (last === null ? interpolate(w.allUndated, { count: String(n) }) : interpolate(w.all, { count: String(n), date: date(last) })),

@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { DEMO, USERS, darkTile, drawn, expectDemo, heading, holdReads, signInAs, trpc, expectPage, tile, leads, openPrivate } from './helpers';
+import { DEMO, USERS, darkTile, drawn, expectDemo, heading, holdReads, signInAs, trpc, expectPage, tile, leads, openPrivate, viewOf } from './helpers';
 import { closePanel, exactly, fact, mine, openTask, panelOf, typeTheDay, unfold } from './plan-pages';
 
 /**
@@ -22,7 +22,7 @@ const ROW_WAITS = 'Waits for two deliveries from the project team. Nothing is ne
 const OWES = 'What is the project team waiting for?';
 const OWED = 'What are we waiting for?';
 /** What a brief holds for its manager alone, and never leaves the page. */
-const PRIVATE = ['Why it is hard', 'A way to open it', 'Chosen by Deputy', 'Demo', 'Yousef Karim', 'Dana Yassin', 'days late', '% done', 'At risk', 'Only you can see these', 'lowered to'];
+const PRIVATE = ['The one difficult topic', 'Chosen by Deputy', 'Demo', 'Not for them', 'Bring back', 'Yousef Karim', 'Dana Yassin', 'days late', '% done', 'At risk', 'Only you can see these', 'lowered to'];
 
 type Prompts = { visible: boolean; prompts: { id: string; personId: string; kind: string }[] };
 type Commitments = {
@@ -124,20 +124,27 @@ test('the project manager runs the week from Today: the late work others wait on
   await meeting.getByRole('button', { name: 'Prepare it', exact: true }).click();
   await expect(page).toHaveURL(/\/today\/brief\/[0-9a-f-]+$/);
   await expectPage(page, 'Meeting with Qamar Health Cluster');
-  // What stands open may lie on the table: what each side owes, by which day, and nobody's name, lateness or share done.
-  await expect(heading(page, /^\d+ things we owe (one|two|three) owed to us$/)).toBeVisible();
-  await expect(main.getByRole('region', { name: 'What we owe Qamar Health Cluster' }).getByRole('button', { name: /^Solution design accepted, 7\sMar$/ })).toBeVisible();
-  await expect(main.getByRole('region', { name: 'What Qamar Health Cluster owes us' }).getByRole('button', { name: /^Anonymised test data from the client, 23\sMay$/ })).toBeVisible();
-  for (const ours of [/days late/, /% done/, 'Yousef Karim', 'Dana Yassin', 'Why it is hard']) await expect(main.getByText(ours)).toHaveCount(0);
-  // The rest is theirs alone, closed until they open it: the topic, why it is hard and words to open it with, then whose each piece is and how late.
-  await main.getByRole('button', { name: 'Private to you', exact: true }).click();
+  // It opens on what is theirs alone: the hard thing, what is hard about it and a sentence to say, then whose each piece is and how late.
   await expect(main.getByRole('heading', { level: 2, name: REVIEW })).toBeVisible({ timeout: 30_000 });
-  await expect(main.getByText('Why it is hard')).toBeVisible();
-  await expect(main.getByText('A way to open it')).toBeVisible();
+  await expect(main.getByText('The one difficult topic', { exact: true })).toBeVisible();
+  await expect(main.getByText('Say', { exact: true })).toBeVisible();
+  await expect(main.getByText(/^“.+”$/)).toBeVisible();
   await expectDemo(main);
+  // Nothing is to be brought back from this client: their questions come from the contract, which nobody has had read here.
+  await expect(main.getByRole('heading', { level: 2, name: 'Bring back', exact: true })).toHaveCount(0);
   const ourWork = main.getByRole('region', { name: 'Where our work stands' }).getByRole('listitem');
   await expect(ourWork.filter({ has: page.getByRole('button', { name: new RegExp(`^${SDD}, 14\\sFeb$`) }) })).toContainText(/Yousef Karim.*days late/);
   await expect(main.getByRole('region', { name: 'Where their work stands' }).getByRole('button', { name: new RegExp(REVIEW) })).toBeVisible();
+  // The other half may lie on the table: what each side owes, by which day, and nobody's name, lateness or share done. Loaded again, it is still that half.
+  await viewOf(page, 'For the table').click();
+  const owed = main.getByRole('heading', { level: 2, name: /^\d+ things we owe, (one|two|three) owed to us$/ });
+  await expect(owed).toBeVisible();
+  await expect(page).toHaveURL(/\?half=table$/);
+  await page.reload();
+  await expect(owed).toBeVisible();
+  await expect(main.getByRole('region', { name: 'What we owe Qamar Health Cluster' }).getByRole('button', { name: /^Solution design accepted, 7\sMar$/ })).toBeVisible();
+  await expect(main.getByRole('region', { name: 'What Qamar Health Cluster owes us' }).getByRole('button', { name: /^Anonymised test data from the client, 23\sMay$/ })).toBeVisible();
+  for (const ours of [/days late/, /% done/, 'Yousef Karim', 'Dana Yassin', 'The one difficult topic']) await expect(main.getByText(ours)).toHaveCount(0);
 
   // Back on Today the brief stands with those prepared before; deleting it takes it away.
   await main.getByRole('link', { name: 'Back to Today', exact: true }).click();
@@ -149,6 +156,19 @@ test('the project manager runs the week from Today: the late work others wait on
   await expect(meeting.getByRole('button', { name: 'Prepare it', exact: true })).toBeVisible();
   await expect(meeting.getByRole('link', { name: 'Meeting with Qamar Health Cluster', exact: true })).toHaveCount(0);
   await page.keyboard.press('Escape');
+
+  // From a meeting with the sponsor there are decisions to come back with, and each opens.
+  const { id: briefId } = await trpc<{ id: string }>(page.request, 'briefs.create', { projectId: DEMO.project, with: 'sponsor', meetsOn: '2027-03-15', language: 'en' }, 'mutation');
+  try {
+    await page.goto(`/today/brief/${briefId}`);
+    await expect(main.getByRole('heading', { level: 2, name: 'Bring back', exact: true })).toBeVisible();
+    await expect(main.getByRole('link', { name: /^Ask Qamar for the interface specification.*, 24\sMar$/ })).toBeVisible();
+    await main.getByRole('link', { name: /^Add a second developer to the integration.*, 15\sMar$/ }).click();
+    await expect(page).toHaveURL(/\/run\/decisions\/[0-9a-f-]+$/);
+  } finally {
+    await trpc(page.request, 'briefs.delete', { briefId }, 'mutation');
+  }
+  await page.goto('/today');
 
   // People prompts are for the project manager alone, and answering one puts it away for that reason.
   let people = await openPrompts(page);
@@ -858,9 +878,10 @@ test('a meeting brief prints and copies as its sheet alone, without Deputy’s c
   await expect(page).toHaveURL(/\/today\/brief\/[0-9a-f-]+$/);
   const briefId = page.url().split('/').pop()!;
   try {
-    // With the manager's own part open beside them, both still take only the sheet.
-    await page.getByRole('main').getByRole('button', { name: 'Private to you', exact: true }).click();
-    await expect(page.getByRole('main').getByText('A way to open it')).toBeVisible({ timeout: 30_000 });
+    // The manager's own half has neither: both stand over the sheet, and take only that.
+    await expect(page.getByRole('main').getByText('Say', { exact: true })).toBeVisible({ timeout: 30_000 });
+    for (const name of ['Copy as text', 'Print']) await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
+    await viewOf(page, 'For the table').click();
 
     await page.getByRole('button', { name: 'Copy as text' }).click();
     await expect(page.getByRole('main').getByText('Copied', { exact: true })).toBeVisible();

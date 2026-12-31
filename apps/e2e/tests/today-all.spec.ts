@@ -568,6 +568,11 @@ test('T1: a delivery nobody answered and a risk past its next look are answered 
   const standing = async () => (await trpc<{ delivery: { id: string; status: string } | null }>(page.request, 'acceptance.forTask', { taskId }, 'query')).delivery;
   const RISK = 'The clinics may change their opening hours before go live.';
   const risk = await trpc<{ id: string }>(page.request, 'registers.create', { projectId: DEMO.project, kind: 'risk', entry: { title: RISK, description: null, ownerPersonId: null, namedPersonIds: [], reviewOn: '2027-03-04', sharing: 'internal' }, fields: { likelihood: null, impact: null, cause: null, effect: null, response: 'Ask each clinic.', earlySign: null } }, 'mutation');
+  // The progress report of clause 11 is one of the messages the project has agreed on: only then does its next day stand for a risk's next look.
+  const facts = await trpc<{ id: string; kind: string; fields: unknown }[]>(page.request, 'reading.items', { projectId: DEMO.project }, 'query');
+  const clause = facts.find((f) => f.kind === 'obligation' && JSON.stringify(f.fields).includes('written progress report'))!;
+  const report = { what: 'Progress report to Qamar', audiencePartyId: null, audienceGroup: 'Qamar Health Cluster', purpose: null, frequency: 'Every two weeks', channel: null, ownerPersonId: null, namedPersonIds: [], kind: 'report', language: null, obligationFactId: clause.id, sharing: 'internal' };
+  await trpc(page.request, 'communication.add', { projectId: DEMO.project, item: report }, 'mutation');
   const needs = await needsOn(page);
   await page.goto('/today');
   await expect(thingsNeed(page, needs)).toBeVisible();
@@ -593,11 +598,9 @@ test('T1: a delivery nobody answered and a risk past its next look are answered 
 
   // A risk that is still likely is looked at again with the next progress report, in one press.
   await (await needing(page, 'A risk is past its next look', RISK)).getByRole('button', { name: 'Still likely', exact: true }).click();
-  await expect(main.getByText(/^Still likely, next look \d+\s\w+: The clinics may change their opening hours before go live\.$/)).toBeVisible();
+  await expect(main.getByText(/^Still likely, next look 11\sMarch: The clinics may change their opening hours before go live\.$/)).toBeVisible();
   await expect(thingsNeed(page, needs - 1)).toBeVisible();
-  const { status, reviewOn } = await entryOf(page, risk.id);
-  expect(status).toBe('open');
-  expect(reviewOn! > '2027-03-10').toBe(true);
+  expect(await entryOf(page, risk.id)).toMatchObject({ status: 'open', reviewOn: '2027-03-11' });
   await expect(page).toHaveURL(/\/today$/);
   await page.context().close();
 });

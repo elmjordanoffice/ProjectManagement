@@ -9,7 +9,7 @@ import { PLAN_KINDS, PLAN_REGISTER, isRegisterPlan, type PlanKind } from '@almod
 import { deputyDoneWords, interpolate, messages, personName, planPageWords, plansPageWords, planVersion, pluralise } from '@almodeer/i18n';
 import { ClauseSources } from '../contract/clauses';
 import { Act, Acts, BackTo, Brief, Demo, Loading, NotLoaded, NotSaved, NotShared, Paper, Second, Tool, useEnded, useInFrame, useLanding, useLook, useTell, Words, type LineNote, type MenuWay } from '../kit';
-import { Outline, OutlineChip, PaperMore, useSpots } from '../kit/sheet';
+import { Outline, OutlineChip, PaperComing, PaperMore, useSpots } from '../kit/sheet';
 import { errorCode, useTRPCClient } from '../lib/trpc';
 import { useProjectManager } from '../living/outgoing/useOutgoingPage';
 import { ExportPanel } from '../registers/ExportPanel';
@@ -78,18 +78,11 @@ function OnePlan({ kind, versionId, focus }: Omit<PlanPageProps, 'kind'> & { kin
   const back = useBack(!closed);
   const { name, named } = useNames(kind, page?.releasePlan === true);
   const written = desk && !nothingOn(desk) ? desk : null;
-  const paper = !!written || read.isPending;
+  const paper = !!written || !page;
   useInFrame({ name, back, wide: paper, quiet: paper, alone: paper });
   if (written) return <Written desk={written} name={name} named={named} refresh={refresh} why={why} focus={focus} />;
-  if (read.isPending) {
-    return (
-      <Paper name={name} back={back}>
-        <Loading blocks={[{ kind: 'title' }, { kind: 'words', count: 5 }]} />
-      </Paper>
-    );
-  }
   if (page) return <Unwritten page={page} name={name} named={named} />;
-  return <Brief name={name} back={<BackTo {...back} />} waiting top={closed ? <NotShared back={back} /> : <NotLoaded error={read.error} onRetry={() => void read.refetch()} />} />;
+  return <PaperComing name={name} back={back} read={read} closed={closed} />;
 }
 
 /** Nothing of it is there for this person yet: what it waits for, and the one way on. */

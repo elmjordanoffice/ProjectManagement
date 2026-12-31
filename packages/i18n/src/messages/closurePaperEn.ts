@@ -287,8 +287,6 @@ export const closurePaperEn = {
     was: 'An answer was asked by {date}',
     how: 'Read the pack, sign the certificate at its end, and send the signed copy to {name}.',
     go: 'Download the pack',
-    short: 'Download',
-    foot: plural({ one: 'The pack, and 1 file to open', other: 'The pack, and {count} files to open' }),
     files: plural({ one: 'Its 1 file opens from the page itself.', other: 'Its {count} files open from the page itself.' }),
     until: 'This link opens until {date}.',
     sign: 'Sign in to answer here',

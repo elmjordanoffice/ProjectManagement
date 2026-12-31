@@ -9,14 +9,13 @@ import { useRouter } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import { closurePaperWords, interpolate, isolateName, messages, personName, pluralise, slipDay, type Locale } from '@almodeer/i18n';
 import { useForm } from '../../drafts/useDraft';
-import { BackTo, Brief, Go, Loading, NotLoaded, NotSaved, NotShared, Paper, Tool, useInFrame, useLanding, useLook, useTell, Words } from '../../kit';
-import { PaperMore, PaperSteps, useSpots, type PaperStep } from '../../kit/sheet';
+import { Go, NotSaved, Paper, Tool, useInFrame, useLanding, useLook, useTell, Words } from '../../kit';
+import { PaperComing, PaperMore, type PaperStep, PaperSteps, useSpots } from '../../kit/sheet';
 import { Menu } from '../../kit/parts/Menu';
 import type { MenuWay } from '../../kit/parts/contract';
 import { SignedPanel } from '../../documents/SignedPanel';
 import { openFileLink } from '../../lib/files';
 import { asksForFile } from '../../lib/query';
-import { errorCode } from '../../lib/trpc';
 import { ApproveGo, SendsNothing } from '../../links/ApproveGo';
 import { copied } from '../../links/giving';
 import { InLanguage } from '../../links/InLanguage';
@@ -50,17 +49,9 @@ export function PackPage({ id }: { id: string }) {
   const reports = useNav().pages.some((p) => p.key === 'reports');
   const back = leads ? { words: m.nav.stages, href: STAGES } : reports ? { words: m.reports.page.title, href: REPORTS_PAGE } : { words: m.nav.overview, href: todayHref };
   const name = packName(locale, pack?.number ?? 1);
-  useInFrame({ name, back, wide: !read.error, quiet: !read.error, alone: !read.error });
+  useInFrame({ name, back, wide: true, quiet: true, alone: true });
   const [chosen, setChosen] = useState<Locale | null>(null);
-  if (!pack) {
-    if (read.isPending)
-      return (
-        <Paper name={name} back={back}>
-          <Loading blocks={[{ kind: 'title' }, { kind: 'words', count: 5 }]} />
-        </Paper>
-      );
-    return <Brief name={name} back={<BackTo {...back} />} waiting top={errorCode(read.error) === 'notFound' ? <NotShared back={back} words={closurePaperWords(locale).notHere} /> : <NotLoaded error={read.error} onRetry={() => void read.refetch()} />} />;
-  }
+  if (!pack) return <PaperComing name={name} back={back} read={read} words={closurePaperWords(locale).notHere} />;
   const languages = pack.documents.map((d) => d.language as Locale);
   const language = languages.find((l) => l === (chosen ?? locale)) ?? languages[0]!;
   const shown = { name, back, language, languages, onLanguage: setChosen };

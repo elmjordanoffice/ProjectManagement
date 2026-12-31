@@ -28,6 +28,12 @@ describe('the words of the brief for a call', () => {
     expect(bare(ar.allOf(7, '2027-09-26'))).toBe('كلها، وعددها 7، حتى 26 سبتمبر');
   });
 
+  it('says how near the day of a meeting is', () => {
+    const on = ['2027-03-10', '2027-03-11', '2027-03-14', '2027-03-09', '2027-03-08'];
+    expect(on.map((day) => bare(en.whenOf(day)))).toEqual(['Wednesday 10 March, today', 'Thursday 11 March, tomorrow', 'Sunday 14 March, in 4 days', 'Tuesday 9 March, 1 day ago', 'Monday 8 March, 2 days ago']);
+    expect(on.map((day) => bare(ar.whenOf(day)))).toEqual(['الأربعاء 10 مارس، اليوم', 'الخميس 11 مارس، غدًا', 'الأحد 14 مارس، بعد 4 أيام', 'الثلاثاء 9 مارس، قبل يوم واحد', 'الاثنين 8 مارس، قبل يومين']);
+  });
+
   it('has a line about the client’s own review that can be read out as it stands', () => {
     const review = { from: '2027-03-22', to: '2027-04-04' };
     expect(bare(en.aloudOf({ ...review, days: 10, after: 2 }))).toBe('Your 10 working days would run from 22 March to 4 April, if both finish as planned');

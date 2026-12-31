@@ -784,21 +784,29 @@ const checks: Check[] = [
     name: 'what if: what a change comes to is told once it is moved with the keys, and nothing before',
     story: 'p2-whatif/overlap',
     width: 1440,
-    run: async (page, lang) => {
+    run: async (page) => {
       await listen(page);
       await page.waitForTimeout(700);
       if (await heard(page)) return `before anything is moved this is heard: ${await heard(page)}`;
       const answer = page.getByRole('main').getByRole('heading', { level: 2 }).first();
-      const before = asWritten(await answer.innerText());
+      // What stands there, what was heard last and whether it is still being worked out, all in one moment: between two readings the page goes on.
+      const now = async () => {
+        const [shown, last, busy] = await answer.evaluate((el: HTMLElement) => [el.innerText, (window as unknown as { heard: string[] }).heard.at(-1) ?? '', el.closest('main, [role=main]')!.querySelectorAll('[aria-busy=true]').length] as const);
+        return { shown: asWritten(shown).trim(), last: asWritten(last), busy };
+      };
       const hand = page.getByRole('slider').first();
       for (const key of ['End', 'Home']) {
+        const before = (await now()).shown;
         await hand.press(key);
-        const shown = async () => asWritten(await answer.innerText()).trim();
-        const told = async () => (await shown()) !== before.trim() && asWritten(await heard(page)).includes(await shown());
-        for (let tries = 0; tries < 100 && !(await told()); tries += 1) await page.waitForTimeout(100);
-        if ((await shown()) !== before.trim() && !(await told())) return `the page says "${await shown()}", and this is heard: ${asWritten(await heard(page))} (${await page.getByRole('main').locator('[aria-busy=true]').count()} busy)`;
+        let at = await now();
+        for (let tries = 0; tries < 100 && (at.busy > 0 || at.shown === before || !at.last.includes(at.shown)); tries += 1) {
+          await page.waitForTimeout(100);
+          at = await now();
+        }
+        if (at.shown === before) return `${key} on the handle leaves the page at "${before}"`;
+        if (!at.last.includes(at.shown)) return `after ${key} the page says "${at.shown}", and this is heard: ${at.last} (${at.busy} busy)`;
       }
-      return (await heard(page)) ? null : pick(lang, 'no end of the handle moves the end date', 'لا يتحرك الموعد');
+      return null;
     },
   },
   {

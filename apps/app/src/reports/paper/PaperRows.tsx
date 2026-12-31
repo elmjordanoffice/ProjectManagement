@@ -230,14 +230,15 @@ function Now({ of, first = false, last = false }: { of: PaperDates['now']; first
     <View role="row" style={{ paddingVertical: 2, borderTopWidth: first ? 1 : 0, borderColor: c.hair }}>
       {first ? null : <Side ahead={false} to={middle} />}
       {last ? null : <Side ahead from={middle} />}
-      <View role="cell" style={{ flexDirection: 'row', alignItems: 'center' }}>
+      {/* On a sheet too narrow for all three, what day it is goes under the end of its line. */}
+      <View role="cell" style={{ flexDirection: 'row', alignItems: 'center', flexWrap: over ? 'wrap' : 'nowrap' }}>
         <View style={over ? { paddingStart: LINE, paddingEnd: 12 } : { minWidth: days, paddingEnd: 12 }}>
           <Words as="small" weight="600" piece figures>
             {of.day}
           </Words>
         </View>
-        <View aria-hidden style={{ flex: 1, height: 2, borderRadius: 1, backgroundColor: c.ink }} />
-        <Words as="small" piece style={{ paddingStart: 12 }}>
+        <View aria-hidden style={{ flex: 1, minWidth: 16, height: 2, borderRadius: 1, backgroundColor: c.ink }} />
+        <Words as="small" piece style={{ paddingStart: 12, marginStart: 'auto' }}>
           {of.words}
         </Words>
       </View>
