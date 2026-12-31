@@ -19,6 +19,7 @@ import { moments } from './moments.ts';
 import { morning } from './morning.ts';
 import { rulers } from './ruler.ts';
 import { tabBar } from './tabBar.ts';
+import { trying } from './trying.ts';
 import { atRest, openStory, steady } from './picture.ts';
 
 interface Box {
@@ -818,7 +819,7 @@ const waits = ([900, 390] as const).map((width): Check => ({
   },
 }));
 
-const checks: Check[] = [...opensAndGoes, drawnBefore, ...turnedRound, ...calm, ...twice, ...slow, ...atOnce, ...slowInside, ...slowAfter, nowhere, another, thrown, whole, ...foldChecks, beside, ...held, ...waits, ...told, ...moments, ...deputy, ...rulers, ...tabBar, ...morning, ...cards];
+const checks: Check[] = [...opensAndGoes, drawnBefore, ...turnedRound, ...calm, ...twice, ...slow, ...atOnce, ...slowInside, ...slowAfter, nowhere, another, thrown, whole, ...foldChecks, beside, ...held, ...waits, ...told, ...moments, ...deputy, ...rulers, ...tabBar, ...trying, ...morning, ...cards];
 
 async function main() {
   const asked = process.argv.slice(2);

@@ -14,7 +14,7 @@ import { useFaces } from '../schedule/type';
 import { MinusIcon, PlusIcon } from '../ui/icons';
 import { web } from '../ui/web';
 import { amountOf, lineOf } from './changes';
-import { clamped, stepped, tryOf, type Hold, type Tried } from './hold';
+import { clamped, stepped, tryOf, type Tried } from './hold';
 import { handleOf, meansOf, standsAt } from './say';
 
 const KNOB = 28;
@@ -25,9 +25,9 @@ const PULL = 4;
 interface TryDrawingProps {
   w: WhatIfPageWords;
   plan: WhatIfPlan;
-  /** The change as the hand has it. */
+  /** The change as the hand has it: the handle is there at once, with the work under it and what it is set to. */
   change: WhatIfChange;
-  /** What the plan makes of it, which may come a moment after the hand. */
+  /** The change as far as it is worked out, a moment after the hand on a slow machine. The days it gives are said of it. */
   worked: { change: WhatIfChange; result: WhatIfResult };
   onChange: (next: WhatIfChange) => void;
   /** The hand has let go. */
@@ -35,19 +35,6 @@ interface TryDrawingProps {
 }
 
 type Held = Tried['holds'][number];
-
-/** What the hand has hold of, as the change says it now. */
-const valueOf = (change: WhatIfChange, hold: Held, plan: WhatIfPlan): number => tryValue(change, hold.id, plan) ?? hold.value;
-function tryValue(change: WhatIfChange, id: Hold['id'], plan: WhatIfPlan): number | null {
-  const day = (on: string) => Math.round(Date.parse(`${on}T00:00:00Z`) / 86_400_000);
-  if (id === 'share' && change.kind === 'overlap') return Math.max(change.percent, plan.schedule.tasks.find((t) => t.id === change.fromTaskId)?.percentComplete ?? 0);
-  if (id === 'days' && (change.kind === 'duration' || change.kind === 'assumption')) return change.days;
-  if (id === 'on' && (change.kind === 'start' || change.kind === 'dependency' || change.kind === 'duty')) return day(change.on);
-  if (id === 'offFrom' && change.kind === 'daysOff') return day(change.from);
-  if (id === 'offTo' && change.kind === 'daysOff') return day(change.to);
-  if (id === 'amount' && change.kind === 'cost') return Number(change.amountMinor);
-  return null;
-}
 
 /** The control: the work the change is about, on its days, over where the plan has it, and a handle on what is asked. */
 export function TryDrawing({ w, plan, change, worked, onChange, onRest }: TryDrawingProps) {
@@ -57,10 +44,13 @@ export function TryDrawing({ w, plan, change, worked, onChange, onRest }: TryDra
   const { today: todayWord } = useChainWords(plan.today);
   /** While the hand holds it, the days under it stand still. */
   const [still, setStill] = useState<Pick<Tried, 'from' | 'to'> | null>(null);
-  const now = tryOf(worked.change, plan, worked.result, layout === 'phone');
+  const phone = layout === 'phone';
+  const behind = change !== worked.change;
+  const now = tryOf(change, plan, worked.result, { phone, worked: worked.change });
   if (!now) return null;
   const tried: Tried = still ? { ...now, ...still } : now;
   const about = { w, locale, plan, result: worked.result };
+  const says = (hold: Held) => standsAt(about, change, hold.id, hold.value, behind);
   const month = monthOf(locale);
   const words = (key: string): ReactNode => {
     if (key === 'today')
@@ -92,23 +82,21 @@ export function TryDrawing({ w, plan, change, worked, onChange, onRest }: TryDra
           const laid = layTry(roomOf(room), { ...tried, nameWidth: (day) => faces.wide(month(day), 'small', '500') });
           const handles = tried.holds.map((hold) => {
             const at = laid.holds.find(({ id }) => id === hold.id)!;
-            const value = valueOf(change, hold, plan);
-            return { hold, at, value, x: at.from + knobAt(hold, at, value) };
+            return { hold, at, x: at.from + knobAt(hold, at) };
           });
           return {
             height: laid.height,
             under: <Shapes of={laid.under} />,
             over: <Shapes of={laid.over} />,
             labels: placed(laid.places, words),
-            press: handles.map(({ hold, at, value, x }) => (
+            press: handles.map(({ hold, at, x }) => (
               <Handle
                 key={hold.id}
                 hold={hold}
                 at={at}
                 own={ownOf(x, at, handles.flatMap((other) => (other.hold.row === hold.row && other.hold.id !== hold.id ? [other.x] : [])))}
-                value={value}
                 label={handleOf(about, change, hold.id)}
-                heard={(to) => standsAt(about, change, hold.id, to).heard}
+                heard={says(hold).heard}
                 onHold={(on) => setStill(on ? { from: tried.from, to: tried.to } : null)}
                 onChange={(to) => give(hold, to)}
                 onRest={onRest}
@@ -117,7 +105,7 @@ export function TryDrawing({ w, plan, change, worked, onChange, onRest }: TryDra
           };
         }}
       />
-      {layout === 'phone' ? tried.holds.map((hold) => <Between key={hold.id} hold={{ ...hold, value: valueOf(change, hold, plan) }} says={standsAt(about, change, hold.id, valueOf(change, hold, plan))} label={handleOf(about, change, hold.id)} w={w} onChange={(value) => give(hold, value)} />) : null}
+      {phone ? tried.holds.map((hold) => <Between key={hold.id} hold={hold} says={says(hold)} behind={behind} label={handleOf(about, change, hold.id)} w={w} onChange={(value) => give(hold, value)} />) : null}
     </View>
   );
 }
@@ -186,8 +174,8 @@ interface Stretch {
 const wideOf = ({ from, to }: Laid) => Math.max(1, to - from);
 
 /** Where a handle stands on its stretch. */
-function knobAt(hold: Held, at: Laid, value: number): number {
-  const x = ((hold.placeOf(value) - (hold.placeOf(hold.value) - hold.at) - hold.from) / (hold.to - hold.from || 1)) * wideOf(at);
+function knobAt(hold: Held, at: Laid): number {
+  const x = ((hold.at - hold.from) / (hold.to - hold.from || 1)) * wideOf(at);
   return Math.min(wideOf(at), Math.max(0, x));
 }
 
@@ -204,22 +192,23 @@ interface HandleProps {
   hold: Held;
   at: Laid;
   own: Stretch;
-  value: number;
   label: string;
-  heard: (value: number) => string;
+  /** Where it stands and what that comes to, in words. */
+  heard: string;
   onHold: (held: boolean) => void;
   onChange: (value: number) => void;
   onRest: () => void;
 }
 
 /** A round handle on its own stretch of the drawing: pulled, pressed where it should go, or moved with the keys. */
-function Handle({ hold, at, own, value, label, heard, onHold, onChange, onRest }: HandleProps) {
+function Handle({ hold, at, own, label, heard, onHold, onChange, onRest }: HandleProps) {
+  const { value } = hold;
   const { c, rtl, focusRing, keyboard } = useLook();
   const [on, setOn] = useState(false);
   const [held, setHeld] = useState(false);
   const wide = wideOf(at);
   const span = hold.to - hold.from || 1;
-  const knob = knobAt(hold, at, value);
+  const knob = knobAt(hold, at);
   const give = (to: number) => {
     const next = clamped(hold, Math.round(to));
     if (next !== value) onChange(next);
@@ -271,8 +260,7 @@ function Handle({ hold, at, own, value, label, heard, onHold, onChange, onRest }
     const [back, ahead] = rtl ? ['ArrowRight', 'ArrowLeft'] : ['ArrowLeft', 'ArrowRight'];
     const by = e.shiftKey ? hold.fine : hold.step;
     const far = hold.step === hold.fine ? hold.step * 5 : hold.step * 2;
-    const here = { ...hold, value };
-    const next: Record<string, () => number> = { [back]: () => stepped(here, -by), ArrowDown: () => stepped(here, -by), [ahead]: () => stepped(here, by), ArrowUp: () => stepped(here, by), PageDown: () => clamped(hold, value - far), PageUp: () => clamped(hold, value + far), Home: () => hold.min, End: () => (hold.max > hold.valueAt(hold.to) ? hold.valueAt(hold.to) : hold.max) };
+    const next: Record<string, () => number> = { [back]: () => stepped(hold, -by), ArrowDown: () => stepped(hold, -by), [ahead]: () => stepped(hold, by), ArrowUp: () => stepped(hold, by), PageDown: () => clamped(hold, value - far), PageUp: () => clamped(hold, value + far), Home: () => hold.min, End: () => (hold.max > hold.valueAt(hold.to) ? hold.valueAt(hold.to) : hold.max) };
     if (!(e.key in next)) return;
     e.preventDefault();
     give(next[e.key]!());
@@ -286,9 +274,9 @@ function Handle({ hold, at, own, value, label, heard, onHold, onChange, onRest }
       aria-valuemin={hold.min}
       aria-valuemax={hold.max}
       aria-valuenow={value}
-      aria-valuetext={heard(value)}
+      aria-valuetext={heard}
       accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-      onAccessibilityAction={(e) => give(stepped({ ...hold, value }, e.nativeEvent.actionName === 'increment' ? hold.step : -hold.step))}
+      onAccessibilityAction={(e) => give(stepped(hold, e.nativeEvent.actionName === 'increment' ? hold.step : -hold.step))}
       onFocus={() => setOn(true)}
       onBlur={() => setOn(false)}
       {...({ onKeyDown, ...hand.panHandlers } as object)}
@@ -305,15 +293,16 @@ function Handle({ hold, at, own, value, label, heard, onHold, onChange, onRest }
   );
 }
 
-/** On a phone, a step back, where it stands, and a step on. */
-function Between({ hold, says, label, w, onChange }: { hold: Held; says: { heard: string; title: string; note: string | null }; label: string; w: WhatIfPageWords; onChange: (value: number) => void }) {
+/** On a phone, a step back, where it stands, and a step on. What a press comes to is told once it is worked out. */
+function Between({ hold, says, behind, label, w, onChange }: { hold: Held; says: { heard: string; title: string; note: string | null }; behind: boolean; label: string; w: WhatIfPageWords; onChange: (value: number) => void }) {
   const tell = useTell();
   const pressed = useRef(false);
   const dated = hold.id === 'on' || hold.id === 'offFrom' || hold.id === 'offTo';
   useEffect(() => {
+    if (behind) return;
     if (pressed.current) tell(says.heard);
     pressed.current = false;
-  }, [says.heard, tell]);
+  }, [says.heard, behind, tell]);
   const go = (by: number) => () => {
     pressed.current = true;
     onChange(stepped(hold, by));

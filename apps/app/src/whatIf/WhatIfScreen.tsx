@@ -297,18 +297,20 @@ function One({ page, option, setOpen, replace }: OneProps) {
         {frozen || recordPending ? w.bar.record : w.bar.noRecord}
       </Words>
     </View>
-  ) : (
+  ) : result ? (
     <Trying
       key={option.key}
       page={page}
       changes={changes}
+      result={result}
+      onFollow={(index, next) => page.follow(option, changes.map((c, i) => (i === index ? next : c)))}
       onChange={(index, next) => replace(index)(next)}
       onPart={(index, part) => setOpen({ kind: 'part', index, part })}
       {...(changes.length > 1 ? { onTakeOut: (index: number) => page.change(option, changes.filter((_, j) => j !== index)) } : {})}
       answer={<Headline page={page} />}
       end={add}
     />
-  );
+  ) : null;
   const skipped = result?.skipped.length ?? 0;
   const rule = <View style={{ height: 1, backgroundColor: c.hair }} />;
   return (
