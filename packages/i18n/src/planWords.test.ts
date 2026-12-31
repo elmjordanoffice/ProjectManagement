@@ -4,6 +4,7 @@ import { planCellText, planMarkNote } from './index';
 const plain = (s: string) => s.replace(/[\u2066-\u2069]/g, '').replace(/\u00a0/g, ' ');
 const two = { kind: 'two_dates', due: '2027-06-15', source: 'Clause 4.3', other: { date: '2027-06-22', source: 'Annex B, M4' } } as const;
 const late = { kind: 'late', due: '2027-03-07', days: 3 } as const;
+const closed = { kind: 'day_off', due: '2027-05-15', off: { on: '2027-05-15', by: '2027-05-13', holiday: false } } as const;
 const rhythm = { kind: 'open_rhythm', rhythms: [{ rhythm: 'Every two weeks', source: 'Clause 6.2' }, { rhythm: 'Monthly', source: 'Annex B, clause B.3' }] } as const;
 
 describe('a draft plan’s cell', () => {
@@ -19,6 +20,14 @@ describe('a draft plan’s cell', () => {
     expect(planCellText('en', '7 March 2027', [late])).toBe('7 March 2027, 3 days late');
     expect(plain(planCellText('ar', '7 مارس 2027', [late]))).toMatch(/^7 مارس 2027، فات موعده/);
     expect(planCellText('en', '7 March 2027', [])).toBe('7 March 2027');
+  });
+
+  it('says a contract date on a day off with the working day before it', () => {
+    expect(plain(planCellText('en', '15 May 2027', [closed]))).toBe('15 May 2027 (a Saturday, so by 13 May)');
+    expect(plain(planCellText('en', '15 May 2027', [closed, { ...late, due: '2027-05-15' }]))).toBe('15 May 2027 (a Saturday, so by 13 May), 3 days late');
+    expect(plain(planCellText('ar', '15 مايو 2027', [closed]))).toBe('15 مايو 2027 (يوم السبت، أي بحلول 13 مايو)');
+    expect(plain(planMarkNote('en', 'Production environment ready', closed))).toBe('Production environment ready: due 15 May 2027 (a Saturday, so by 13 May)');
+    expect(plain(planMarkNote('ar', 'Production environment ready', closed))).toBe('Production environment ready: الاستحقاق 15 مايو 2027 (يوم السبت، أي بحلول 13 مايو)');
   });
 
   it('gives no rhythm as settled while the contract gives two', () => {

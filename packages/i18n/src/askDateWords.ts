@@ -15,6 +15,7 @@ const WORDS = {
     on: { today: 'Asked today', day: 'Asked on {date}' },
     write: 'Write to {names}',
     wrote: 'Wrote to {names} today',
+    askedAndWrote: 'Asked {asked} and wrote to {wrote} today',
     wroteOn: { today: 'Written to today', day: 'Written to on {date}' },
     others: 'Other late work the app can’t ask about',
     unreached: '{names} can’t be reached in the app, so ask in person.',
@@ -30,6 +31,7 @@ const WORDS = {
     on: { today: 'وُجّه السؤال اليوم', day: 'وُجّه السؤال في {date}' },
     write: 'رسالة إلى {names}',
     wrote: 'وُجّهت اليوم رسالة إلى {names}',
+    askedAndWrote: 'وُجّه السؤال اليوم إلى {asked}، ووُجّهت رسالة إلى {wrote}',
     wroteOn: { today: 'وُجّهت الرسالة اليوم', day: 'وُجّهت الرسالة في {date}' },
     others: 'أعمال متأخرة أخرى لا يصل السؤال عنها من هنا',
     unreached: 'لا يصل السؤال من هنا إلى {names}، فيكون مباشرة.',
@@ -56,6 +58,9 @@ export function askDateWords(locale: Locale) {
     /** The button for whoever the app can't reach, and what stands in its place once the letter went. */
     writeTo: (people: readonly string[]) => interpolate(w.write, { names: called(people) }),
     wroteTo: (people: readonly string[]) => interpolate(w.wrote, { names: called(people) }),
+    /** What was done today, in one line: who was asked, and who was written to. */
+    askedAndWrote: (asked: readonly string[], wrote: readonly string[]) =>
+      wrote.length === 0 ? interpolate(w.asked, { names: called(asked) }) : asked.length === 0 ? interpolate(w.wrote, { names: called(wrote) }) : interpolate(w.askedAndWrote, { asked: called(asked), wrote: called(wrote) }),
     /** Over the rest of them, in the panel of one letter. */
     others: w.others,
     /** Who the app can't ask; `elsewhere` where they work for another company. */

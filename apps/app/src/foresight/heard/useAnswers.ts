@@ -14,12 +14,19 @@ export interface Did {
   undo: () => void;
 }
 
+/** What was heard: how it came, the day it came, and what was said where somebody wrote it. */
+export interface Heard {
+  how: HeardHow;
+  on: string;
+  note: string | null;
+}
+
 export interface Answers {
-  /** Those heard, or not needed, since the page opened. Each keeps its place and says what was done. */
-  settled: readonly (Settled & { how: HeardHow | null; did: Did })[];
+  /** Those heard, or not needed (`heard` null), since the page opened. Each keeps its place and says what was done, with what was said or why. */
+  settled: readonly (Settled & { heard: Heard | null; note: string | null; did: Did; /** Adds why it isn't needed, to an answer that holds without it. */ explain: (why: string) => Promise<boolean> })[];
   /** The owners asked for word from here, by the line. */
   asked: ReadonlyMap<string, Did>;
-  settle: (silent: Silent, at: number, how: HeardHow | null) => Promise<boolean>;
+  settle: (silent: Silent, at: number, heard: Heard | null) => Promise<boolean>;
   /** A note to the owners on our side. */
   askOwners: (key: string) => Promise<boolean>;
   /** Prepares the message that asks another company, and gives it. It is taken back in the message itself, where nothing was sent yet. */
@@ -57,24 +64,38 @@ export function useAnswers(projectId: string, w: HeardWords): Answers {
     }
   };
 
-  /** Keeps answers, says so, and gives the way back for whatever the server called them. */
-  const make = async (key: string, words: string, answer: () => Promise<string[]>, show: (did: Did) => void, hide: () => void): Promise<boolean> => {
-    let ids = await send(key, answer);
+  /**
+   * Keeps answers, says so, and gives the way back for whatever the server called them, and the way to answer the same once more in
+   * their place, with what was written since.
+   */
+  const make = async (key: string, words: string, answer: (replaces?: string[]) => Promise<string[]>, show: (did: Did, again: () => Promise<boolean>) => void, hide: () => void): Promise<boolean> => {
+    let ids = await send(key, () => answer());
     if (!ids) return false;
+    // An Undo pressed while more is being kept takes back what is kept by then.
+    let keeping: Promise<unknown> = Promise.resolve();
+    const again = () => {
+      const more = send(key, () => answer(ids!)).then((next) => {
+        if (next) ids = next;
+        return !!next;
+      });
+      keeping = more;
+      return more;
+    };
     const undo = did(
       words,
       async () => {
+        await keeping;
         await client.notHeard.takeBack.mutate({ projectId, answerIds: ids! });
         await fresh();
         hide();
       },
       async () => {
         ids = await answer();
-        show({ words, undo });
+        show({ words, undo }, again);
         await fresh();
       },
     );
-    show({ words, undo });
+    show({ words, undo }, again);
     tell(words);
     void fresh();
     return true;
@@ -85,15 +106,30 @@ export function useAnswers(projectId: string, w: HeardWords): Answers {
     asked,
     going,
     refused,
-    settle: (silent, at, how) => {
+    settle: (silent, at, heard) => {
       const { key } = silent.line;
-      const hide = () => setSettled((was) => was.filter((s) => s.line.key !== key));
+      const others = (was: Answers['settled']) => was.filter((s) => s.line.key !== key);
+      let note = heard?.note ?? null;
       return make(
         key,
-        how ? w.heardToday[how] : w.notNeeded,
-        async () => (await client.notHeard.answer.mutate({ projectId, key, ...(how ? { answer: 'heard' as const, how } : { answer: 'not_needed' as const }) })).answerIds,
-        (way) => setSettled((was) => [...was.filter((s) => s.line.key !== key), { ...silent, at, how, did: way }]),
-        hide,
+        heard ? w.heardBy(heard.how, heard.on) : w.notNeeded,
+        async (replaces) => {
+          const what = heard ? { answer: 'heard' as const, how: heard.how, on: heard.on } : { answer: 'not_needed' as const };
+          return (await client.notHeard.answer.mutate({ projectId, key, ...what, ...(note ? { note } : {}), replaces })).answerIds;
+        },
+        (way, again) => {
+          const show = () => setSettled((was) => [...others(was), { ...silent, at, heard, note, did: way, explain }]);
+          const explain = async (why: string) => {
+            const before = note;
+            note = why;
+            const kept = await again();
+            if (!kept) note = before;
+            else show();
+            return kept;
+          };
+          show();
+        },
+        () => setSettled(others),
       );
     },
     askOwners: (key) =>

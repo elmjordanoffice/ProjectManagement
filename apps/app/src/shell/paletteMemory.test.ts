@@ -27,4 +27,9 @@ describe('search’s groups', () => {
     const order = inGroups((['organisations', 'projects', 'library', 'passages', 'titles', 'risks', 'tasks', 'goTo', 'recent'] as const).flatMap((g) => some(g, 1)), PER_GROUP.offered, new Set()).map((g) => g.group);
     expect(order).toEqual(['recent', 'goTo', 'tasks', 'risks', 'titles', 'passages', 'library', 'projects', 'organisations']);
   });
+
+  it('put what was sent to a client before all else', () => {
+    const order = inGroups((['goTo', 'sent', 'documents'] as const).flatMap((g) => some(g, 1)), PER_GROUP.found, new Set(), 'sent').map((g) => g.group);
+    expect(order).toEqual(['sent', 'goTo', 'documents']);
+  });
 });

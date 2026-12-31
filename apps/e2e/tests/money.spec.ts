@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { asHeading } from '@almodeer/i18n';
 import { anotherDay, asked, chooseDay, more, option } from './decision-pages';
-import { DEMO, USERS, confirmDates, darkTile, drawn, expectPage, heading, needing, openFromSidebar, openSpace, setIssue, setLanguage, setUpContract, signInAs, trpc, trpcRefusal, zipEntry, notShared } from './helpers';
+import { DEMO, USERS, confirmDates, darkTile, drawn, expectPage, heading, needing, openFromSidebar, openSpace, setIssue, setLanguage, setUpContract, signInAs, trpc, trpcRefusal, zipEntry, notShared, expectDemo } from './helpers';
 
 /**
  * Step 3b, the budget, the decision log and the change log (docs/spaces-and-registers.md section
@@ -309,10 +309,10 @@ test('R6: a client request read as a change, decided, approved, sent and signed;
   await page.getByRole('link', { name: 'Answer it', exact: true }).click();
   await expect(requested(page, TRAINING)).toBeVisible();
   await expect(page.getByText(/^Request\s+CR1\.\s+Your\s+answer\s+by\s+24\s+March,\s+10\s+working\s+days\s+left/)).toBeVisible();
-  // Deputy's hand-written reading: a change, relying on clauses 2.3 and 2.4, labelled as a test answer.
+  // Deputy's hand-written reading: a change, relying on clauses 2.3 and 2.4, marked as written by hand for the demo.
   await expect(page.getByText('Deputy reads this as a change')).toBeVisible({ timeout: 60_000 });
   await page.getByRole('button', { name: 'The clauses behind it', exact: true }).click();
-  await expect(page.getByText(drawn('Hand-written test answer')).first()).toBeVisible();
+  await expectDemo(page);
   await expect(page.getByText(drawn('train up to forty (40) Client staff as trainers before Go-live')).first()).toBeVisible();
   await expect(page.getByText('is outside the scope of this Agreement and may be added only through clause 10', { exact: false }).first()).toBeVisible();
   // The co-manager records and reads what the answer can be; only the project manager answers.
@@ -473,7 +473,7 @@ test('R7: looking back on the seeded decision, the hosting decision with Deputyâ
   await expect(main.getByText(/^From Deputy\./)).toHaveCount(3);
   await expect(main.getByText('Has the Client already approved Bayan Hosting in writing?')).toBeVisible();
   await expect(main.getByText(/Deputy never recommends an option/)).toBeVisible();
-  await expect(page.getByText(drawn('Hand-written test answer')).first()).toBeVisible();
+  await expectDemo(page);
 
   // Open, it needs Layla on Today, with how long there is and the day it is needed by, and stands in Run â†’ Decisions, each
   // opening its page.

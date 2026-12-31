@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { deputyDoneWords, keptDroppedText, type DecisionPageWords } from '@almodeer/i18n';
 import { Brought } from '../drafts/Brought';
 import { useForm } from '../drafts/useDraft';
-import { Act, Acts, Field, Go, Panel, useEnded, useLook, useTell, Words } from '../kit';
+import { Act, Acts, Demo, Field, Go, Panel, useEnded, useLook, useTell, Words } from '../kit';
 import { ByDeputy } from '../registers/log/Part';
 import { useTurn } from '../state/goOn';
 import { Refused } from './parts';
@@ -67,7 +67,7 @@ export function Weighing({ read, acts, w }: { read: DecisionRead; acts: Decision
       ) : null}
       {deputy?.kept !== null && deputy?.kept !== undefined ? (
         <Words as="note" tone="mute">
-          {[keptDroppedText(locale, deputy.kept, deputy.dropped ?? 0), m.money.decisions.deputyNever, ...(deputy.handWritten ? [m.drafting.handWritten] : [])].map((x) => x.replace(/[.]$/, '')).join('. ')}.
+          {[keptDroppedText(locale, deputy.kept, deputy.dropped ?? 0), m.money.decisions.deputyNever].map((x) => x.replace(/[.]$/, '')).join('. ')}. {deputy.handWritten ? <Demo /> : null}
         </Words>
       ) : null}
       {writing ? <OptionPanel of={read.of.decision} acts={acts} w={w} onClose={() => turn(false)} /> : null}

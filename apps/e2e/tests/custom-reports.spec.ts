@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { DEMO, USERS, confirmFacts, confirmRegisters, ensureReading, expectAccessible, heading, presetLook, signInAs, startRegisters, trpc } from './helpers';
+import { DEMO, USERS, confirmFacts, confirmRegisters, ensureReading, expectAccessible, expectDemo, heading, presetLook, signInAs, startRegisters, trpc } from './helpers';
 import { fromMore } from './report-delivery';
 
 /**
@@ -51,7 +51,7 @@ test('C7: Layla asks in words, reads the late vendor task as a table and bars, a
   await ask(page, 'show delays by vendor this quarter');
   await expect(answer(page)).toHaveText('Nothing to show for this period.');
   await expect(page.getByText(/Tasks that finish late and days late at the finish by party\s· Kind of party: Vendor\s· This quarter/)).toBeVisible();
-  await expect(page.getByText(/written by hand until Deputy is connected/).first()).toBeVisible();
+  await expectDemo(page);
 
   await ask(page, 'show delays by vendor this year');
   await expect(answer(page)).toHaveText('Bayan Hosting: 1 task finishes late, by 17 days.');

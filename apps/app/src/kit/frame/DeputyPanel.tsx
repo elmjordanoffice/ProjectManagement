@@ -20,7 +20,7 @@ import { stoneMark } from './stoneMark';
 /** How many drafts stand before the rest are asked for. */
 const MOST = 10;
 
-/** Deputy's panel: what it drafted and waits for a person, questions that fit the page, what it did, and the field. It drafts and finds; a person decides. */
+/** Deputy's panel: what waits for a person, questions that fit the page, what it did, and the field. It drafts and finds; a person decides. */
 export function DeputyPanel({ onClose, drafts, reading, questions, onAsk, did, how, one }: DeputyPanelProps) {
   const { c, locale, m } = useLook();
   const w = frameWords(locale).deputy;
@@ -63,7 +63,7 @@ export function DeputyPanel({ onClose, drafts, reading, questions, onAsk, did, h
             </View>
           )}
           {ready.length ? (
-            <Group title={w.drafted} count={ready.length}>
+            <Group title={w.forYou} count={ready.length}>
               {shown.map((draft, i) => (
                 <DraftRow key={draft.id} draft={draft} first={i === 0} />
               ))}

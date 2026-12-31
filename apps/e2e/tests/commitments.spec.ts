@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { DEMO, USERS, darkTile, drawn, heading, signInAs, trpc, expectPage, tile, leads, openPrivate } from './helpers';
+import { DEMO, USERS, darkTile, drawn, expectDemo, heading, signInAs, trpc, expectPage, tile, leads, openPrivate } from './helpers';
 import { closePanel, exactly, fact, mine, openTask, panelOf, typeTheDay, unfold } from './plan-pages';
 
 /**
@@ -22,8 +22,7 @@ const ROW_WAITS = 'Waits for two deliveries from the project team. Nothing is ne
 const OWES = 'What is the project team waiting for?';
 const OWED = 'What are we waiting for?';
 /** What a brief holds for its manager alone, and never leaves the page. */
-const PRIVATE = ['Why it is hard', 'A way to open it', 'Chosen by Deputy', 'Test text', 'Yousef Karim', 'Dana Yassin', 'days late', '% done', 'At risk', 'Only you can see these', 'lowered to'];
-const HAND_WRITTEN = 'Test text: what Deputy would suggest here was written by hand for the demo.';
+const PRIVATE = ['Why it is hard', 'A way to open it', 'Chosen by Deputy', 'Demo', 'Yousef Karim', 'Dana Yassin', 'days late', '% done', 'At risk', 'Only you can see these', 'lowered to'];
 
 type Prompts = { visible: boolean; prompts: { id: string; personId: string; kind: string }[] };
 type Commitments = {
@@ -95,8 +94,8 @@ test('the project manager runs the week from Today: the late work others wait on
   await expect(main.getByRole('button', { name: new RegExp(`^${SDD} Yousef Karim \\d+ days late$`) })).toBeVisible();
 
   // A commitment opens in the task panel with who owns it, what waits on it and what was said of it. Nothing
-  // holds it up, so the panel names nothing that does (UX-56). Dana isn't in the app, so the row says to ask her in person.
-  await main.getByRole('button', { name: new RegExp(`^${UX} Dana Yassin Ask in person \\d+ days late$`) }).click();
+  // holds it up, so the panel names nothing that does (UX-56).
+  await main.getByRole('button', { name: new RegExp(`^${UX} Dana Yassin \\d+ days late$`) }).click();
   const panel = panelOf(page, UX);
   await expect(panel.getByRole('button', { name: 'Dana Yassin. Press to change who does it' })).toBeVisible();
   await expect(panel.getByRole('list', { name: /^\d+ commitments wait on it$/ }).getByRole('button', { name: REVIEW, exact: true })).toBeVisible();
@@ -131,7 +130,7 @@ test('the project manager runs the week from Today: the late work others wait on
   await expect(main.getByRole('heading', { level: 2, name: REVIEW })).toBeVisible({ timeout: 30_000 });
   await expect(main.getByText('Why it is hard')).toBeVisible();
   await expect(main.getByText('A way to open it')).toBeVisible();
-  await expect(main.getByText(HAND_WRITTEN)).toBeVisible();
+  await expectDemo(main);
   const ourWork = main.getByRole('region', { name: 'Where our work stands' }).getByRole('listitem');
   await expect(ourWork.filter({ has: page.getByRole('button', { name: new RegExp(`^${SDD}, 14\\sFeb$`) }) })).toContainText(/Yousef Karim.*days late/);
   await expect(main.getByRole('region', { name: 'Where their work stands' }).getByRole('button', { name: new RegExp(REVIEW) })).toBeVisible();
@@ -277,7 +276,7 @@ test('a team member updates every commitment they own in under a minute, confirm
   await expect(later.getByRole('group')).toHaveCount(0);
   await expect(later.getByRole('slider')).toHaveCount(0);
   await expect(main.getByText('Deputy’s words to send with your answer, from what you wrote here')).toBeVisible({ timeout: 30_000 });
-  await expect(main.getByText(HAND_WRITTEN)).toBeVisible();
+  await expectDemo(main);
 
   const started = Date.now();
   // The design document is past its due date, so the question is when it will land, not how sure they

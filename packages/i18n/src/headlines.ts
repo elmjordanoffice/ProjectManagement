@@ -953,6 +953,11 @@ export const headlines = {
       ({ n }) => [`${opening(word(n))}${NB}${n === 1 ? 'answer' : 'answers'}`, n === 1 ? 'is due to you' : 'are due to you'],
       ({ n }) => [counted(n, ['رد واحد', 'ردّان', 'ردود', 'ردًا', 'رد']), `بانتظار ${pick(n, ['وصوله', 'وصولهما', 'وصولها', 'وصولها'])}`],
     ),
+    /** The same, with others under it that are needed later, each with its own day. */
+    waitsMore: form<{ n: number; more: number }>(
+      ({ n, more }) => [`${opening(word(n))}${NB}${n === 1 ? 'answer is' : 'answers are'} due`, `and ${word(more)} more later`],
+      ({ n, more }) => [`حان موعد ${counted(n, ['رد واحد', 'ردّين', 'ردود', 'ردًا', 'رد'])}،`, `${more > 2 ? `و${secondCount('ar', more)} ${pick(more, ['', '', 'أخرى', 'غيرها'])}` : pick(more, ['وآخر', 'واثنين آخرين', '', ''])} لاحقًا`],
+    ),
     /** Everything expected by now has been heard. */
     clear: fixed(['No word', 'is overdue'], ['لا خبر متأخر', 'اليوم']),
     /** Nothing is expected yet. */

@@ -49,6 +49,13 @@ const begun = async (page: Page, was: Now) => {
   await page.waitForTimeout(150);
 };
 
+/** All that was on its way has gone from the page. The message at its foot goes by the real clock, and may be leaving meanwhile. */
+const atRest = (page: Page) =>
+  page.waitForFunction(() => !document.querySelector('#main [data-leaving], #main [data-flight]'), undefined, { timeout: 1000 }).then(
+    () => true,
+    () => false,
+  );
+
 /** Within this many frames all of it is over: 350 thousandths of a second. */
 const LAST = 21;
 
@@ -67,7 +74,7 @@ async function goesOn(page: Page, was: Now): Promise<string | null> {
   }
   await step(page);
   const last = await now(page);
-  if (last.moves || !(await nothingLeft(page))) return 'it isn’t over after 0.35 seconds';
+  if (last.moves || !(await atRest(page))) return 'it isn’t over after 0.35 seconds';
   const least = Math.min(...seen);
   return least < (await reads(page, last.at)) * 0.2 ? `frame ${seen.indexOf(least) * 3}: there is all but nothing to read in the place of what is in hand` : null;
 }

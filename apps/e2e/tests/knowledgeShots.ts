@@ -263,7 +263,8 @@ export function knowledgeShots(): KnowledgeShot[] {
       ready: async (p, ar) => {
         await whole(p, wordsOf(ar).m.knowledge.title);
         await says(p, (n) => headlines.knowledge.fit(at(ar), { n }));
-        await expect(main(p).getByRole('listitem').filter({ hasText: L1 }).getByRole('button', { name: words(ar).notHere, exact: true })).toBeVisible();
+        // Its name says which lesson it is about, since each of them has the same ways.
+        await expect(main(p).getByRole('listitem').filter({ hasText: L1 }).getByRole('button', { name: words(ar).notHere })).toBeVisible();
       },
     },
     {

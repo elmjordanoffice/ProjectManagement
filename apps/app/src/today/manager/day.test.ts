@@ -7,7 +7,7 @@ import { asideOf, isAside, type AsideMatter } from '../aside';
 import { askedAs, fileOf, forLetter, givenAnswers, neededOf, questionTitle, sourcesOf } from './asking';
 import { dateJustMet, pathOfWork, type PathFrom } from '../chain';
 import { kindsShown } from './layout';
-import { openingOf, paymentOf, pushing } from './leading';
+import { acceptanceOf, openingOf, paymentOf, pushing } from './leading';
 import { movesOf, type MovePreview } from './moves';
 import { canStart, factsByKind, nextInContract, underWay } from './ready';
 import { cardOf, comingBeside, comingRow, laterThing, withPutAway, type ComingUp, type LaterRow } from './rows';
@@ -395,5 +395,23 @@ describe('a source’s own words', () => {
     expect(long.before.length).toBeLessThan(230);
     expect([long.before[0], long.after.at(-1)]).toEqual(['…', '…']);
     expect(quotedIn('Another text', 'KEY', 'en')).toMatchObject({ before: 'Another text', key: '' });
+  });
+});
+
+describe('the acceptance of a met milestone', () => {
+  const delivery = (taskId: string, day: { acceptedOn?: string; deemedOn?: string } = {}) => ({ task: { id: taskId }, acceptedOn: null, deemedOn: null, ...day });
+  const of = (...deliveries: ReturnType<typeof delivery>[]) => ({ deliveries }) as unknown as Parameters<typeof acceptanceOf>[1];
+
+  it('is offered to read where the client gave it, or where it counts as given under the contract, in whichever round', () => {
+    expect(acceptanceOf('design', of(delivery('design', { acceptedOn: '2027-03-09' })))).toBe(true);
+    expect(acceptanceOf('design', of(delivery('design', { deemedOn: '2027-03-09' })))).toBe(true);
+    expect(acceptanceOf('design', of(delivery('design'), delivery('design', { acceptedOn: '2027-03-09' })))).toBe(true);
+  });
+
+  it('isn’t offered where none is kept: nothing was delivered, the delivery waits for its answer, or it was another milestone’s', () => {
+    expect(acceptanceOf('design', of())).toBe(false);
+    expect(acceptanceOf('design', of(delivery('design')))).toBe(false);
+    expect(acceptanceOf('design', of(delivery('kickoff', { acceptedOn: '2027-03-09' })))).toBe(false);
+    expect(acceptanceOf('design', undefined)).toBe(false);
   });
 });

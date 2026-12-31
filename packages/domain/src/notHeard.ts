@@ -19,6 +19,9 @@ export type NotHeardKind = (typeof NOT_HEARD_KINDS)[number];
 export const NOT_HEARD_ANSWERS = ['asked', 'heard', 'not_needed'] as const;
 export type NotHeardAnswer = (typeof NOT_HEARD_ANSWERS)[number];
 
+/** How word came. */
+export type HeardHow = 'phone' | 'message' | 'meeting';
+
 /** The first thresholds of E101, in working days. */
 export const NOT_HEARD_THRESHOLDS = {
   /** A commitment shows when due within this many working days, or overdue… */
@@ -104,6 +107,9 @@ export interface NotHeardInput {
     lineKey: string;
     answer: NotHeardAnswer;
     note: string | null;
+    /** Of "We heard": how the word came, and the day it came; null in an answer kept before either was asked. */
+    how: HeardHow | null;
+    heardOn: string | null;
     answeredOn: string;
     quietUntil: string | null;
     recordOn: string | null;
@@ -126,8 +132,10 @@ export interface NotHeardLine {
   name: string;
   /** When word is needed: the due date, the review's end, the date needed. Lines are ordered by it. */
   neededOn: string;
-  /** The date of the last word on the record, or null when none is recorded. */
+  /** The date of the last word on the record, or that a manager heard, or null when there is none. */
   lastWordOn: string | null;
+  /** What a manager last wrote down as heard on it: the day, how it came and what was said. */
+  heard: { on: string; how: HeardHow | null; note: string | null } | null;
   /** The party line this line sits under, if any. */
   parentKey: string | null;
   /** The party the record concerns, named as the record holds it. */
@@ -162,9 +170,12 @@ function latestAnswers(answers: NotHeardInput['answers']): Map<string, NotHeardI
   return out;
 }
 
+/** The day word came, of an answer "We heard": the day it was recorded, where nobody gave another. */
+const heardOn = (a: NotHeardInput['answers'][number]): string => a.heardOn ?? a.answeredOn;
+
 /** The last day anything was recorded from a party: on its work, or that the manager heard from it. Null when nothing was. */
 export function lastWordFrom(input: Pick<NotHeardInput, 'parties' | 'answers'>, partyId: string): string | null {
-  const heard = input.answers.filter((a) => a.answer === 'heard' && a.lineKey === notHeardKey('party', partyId)).map((a) => a.answeredOn);
+  const heard = input.answers.filter((a) => a.answer === 'heard' && a.lineKey === notHeardKey('party', partyId)).map(heardOn);
   return [input.parties.find((p) => p.id === partyId)?.lastWord ?? null, ...heard].filter((d): d is string => d !== null).sort().at(-1) ?? null;
 }
 
@@ -178,7 +189,8 @@ export function notHeardLines(input: NotHeardInput): NotHeardResult {
   // A party a message can go to: a client or vendor with a name. A sponsor or partner owning work is not one.
   const named = (id: string | null): { id: string; name: string } | null => (id && partyName.get(id) ? { id, name: partyName.get(id)! } : null);
   const answers = latestAnswers(input.answers);
-  const raw: Omit<NotHeardLine, 'asked' | 'parentKey' | 'messageId'>[] = [];
+  const heard = latestAnswers(input.answers.filter((a) => a.answer === 'heard'));
+  const raw: Omit<NotHeardLine, 'asked' | 'heard' | 'parentKey' | 'messageId'>[] = [];
   const blank = { taskId: null, party: null, due: null, sentOn: null, clause: null, silenceAccepts: false, documentKind: null, sequence: null } as const;
 
   // Commitments: due soon or overdue, the owners' last check-in 10 working days old or more, or none since it
@@ -327,7 +339,10 @@ export function notHeardLines(input: NotHeardInput): NotHeardResult {
       asked = a.outgoingId === null ? { on: a.answeredOn } : a.outgoingStatus === 'sent' && a.sentOn ? { on: a.sentOn } : { prepared: a.answeredOn };
       messageId = a.outgoingId;
     }
-    lines.push({ ...l, asked, messageId, parentKey: null });
+    const said = heard.get(l.key);
+    const on = said ? heardOn(said) : null;
+    const lastWordOn = [l.lastWordOn, on].filter((day): day is string => day !== null).sort().at(-1) ?? null;
+    lines.push({ ...l, lastWordOn, heard: said ? { on: on!, how: said.how, note: said.note } : null, asked, messageId, parentKey: null });
   }
 
   // A party's lines sit under its own line, when it has one; the rest stand alone.

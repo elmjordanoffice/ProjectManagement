@@ -65,6 +65,10 @@ describe('rehearsing QPP with Deputy (gate items 15 to 17)', () => {
     ]) {
       expect(words).toContain(line);
     }
+    // Three lessons are offered to the project. Only the one that says it cost something is a way to fail: one saved money, and one says neither.
+    const offered = (await layla().lessons.offers.query({ projectId: P })).offers.map((o) => o.title);
+    expect(offered).toEqual(expect.arrayContaining(['Hosting approval took seven weeks, not ten working days.', 'Training clinic staff in groups of eight worked.', 'Arabic test scripts came late.']));
+    expect(view.signs.filter((x) => x.key === 'lesson_offered').map((x) => x.facts.title)).toEqual(['Hosting approval took seven weeks, not ten working days.']);
     // The demo organisation has no finished project to compare with, so the outside view is no sign.
     expect(view.signs.map((x) => x.key)).not.toContain('outside_view');
     // Every sign has its sources and its fixed things to change; those that match a What if change point at the sign's own record.
@@ -182,13 +186,14 @@ describe('rehearsing QPP with Deputy (gate items 15 to 17)', () => {
 
   it('rehearses again: the earlier rehearsal stays read-only with its answers, and a sign that no longer holds says so', async () => {
     const offers = await layla().lessons.offers.query({ projectId: P });
-    const training = offers.offers.find((o) => o.title === 'Training clinic staff in groups of eight worked.')!;
-    await layla().lessons.answer.mutate({ projectId: P, lessonId: training.lessonId, answer: 'not_relevant' });
+    // A lesson that cost something, since no other is a sign at all.
+    const hosting = offers.offers.find((o) => o.title === 'Hosting approval took seven weeks, not ten working days.')!;
+    await layla().lessons.answer.mutate({ projectId: P, lessonId: hosting.lessonId, answer: 'not_relevant' });
     const second = (await layla().rehearsal.start.mutate({ projectId: P, language: 'en' })).id;
     await drain();
     const latest = await room();
     expect(latest.id).toBe(second);
-    expect(latest.noLonger.map((x) => x.facts.title)).toEqual(['Training clinic staff in groups of eight worked.']);
+    expect(latest.noLonger.map((x) => x.facts.title)).toEqual(['Hosting approval took seven weeks, not ten working days.']);
     expect(latest.ways.every((w) => w.answer === null)).toBe(true);
     const earlier = await room(first);
     expect(earlier.readOnly).toBe(true);

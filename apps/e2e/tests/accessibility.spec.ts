@@ -388,8 +388,8 @@ for (const locale of ['en', 'ar'] as const) {
         const en = locale === 'en';
         await signInAs(page, USERS.layla.email, '/plan/plans/scope');
         await expect(heading(page, en ? 'Scope statement' : 'بيان النطاق')).toBeVisible();
-        await page.getByRole('button', { name: en ? /^Deputy/ : /^النائب/ }).click();
-        const work = page.getByRole('list', { name: frameWords(locale).deputy.drafted });
+        await page.getByRole('button', { name: en ? /^Deputy’s work/ : /^عمل النائب/ }).click();
+        const work = page.getByRole('list', { name: frameWords(locale).deputy.forYou });
         await expect(work.getByRole('listitem').first()).toBeVisible();
         await settled(work);
         await check(page);

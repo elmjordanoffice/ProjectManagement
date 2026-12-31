@@ -5,7 +5,7 @@
  */
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { PLAN_SECTIONS, rowNumberIn, runsProject, textMatches, type PartyKind, type PlanKind } from '@almodeer/domain';
+import { isGuestProjectRole, PLAN_SECTIONS, rowNumberIn, runsProject, textMatches, type PartyKind, type PlanKind } from '@almodeer/domain';
 import { frameWords, knowledgePageWords } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { isManagerRole, useCommitments } from '../commitments/data';
@@ -107,13 +107,15 @@ export function usePlaces(words: string): Row[] {
     };
     for (const space of spaces) place(`space-${space.key}`, space.label(m), undefined, space.icon, go(space.href));
     if (held.offered) place('all-projects', m.todayAll.allProjects, m.nav.spaces.today, StackIcon, doing(chooseAllProjects), m.nav.spaces.today);
-    // A page that stands in another is found by its own name, with that page's beside it, and opens there.
+    // A page that stands in another is found by its own name, with that page's beside it, and opens there. A client or a vendor
+    // has so few pages that their space's name would only bring them all.
+    const bySpace = !project?.myRole || !isGuestProjectRole(project.myRole);
     for (const space of spaces) {
       const keys = space.pages.map(({ key }) => key);
       for (const page of space.pages) {
         const held = heldIn(page.key, keys);
         const within = held ? PAGES[held.in].label(m) : space.label(m);
-        place(`nav-${page.key}`, page.label(m), within, page.icon, go(page.href), space.label(m), within, ...(page.known?.(m) ?? []));
+        place(`nav-${page.key}`, page.label(m), within, page.icon, go(page.href), ...(bySpace ? [space.label(m), within] : []), ...(page.known?.(m) ?? []));
       }
     }
     const own = m.projectSettings;

@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { DEMO, drawn, expectAccessible, expectPage, presetLook, searchField, signInAs, USERS } from './helpers';
+import { DEMO, drawn, expectAccessible, expectDemo, expectPage, presetLook, searchField, signInAs, USERS } from './helpers';
 import { ensureAskProject } from './ask-project';
 import { onProject } from './new-projects';
 
@@ -22,6 +22,8 @@ const Q5 = 'When was the app due to go live?';
 const Q6 = 'Who on the team is the slowest?';
 const Q7 = 'Write the client an email about the delay.';
 const Q8 = 'What do we know about scope disputes?';
+
+const DEMO_MARK = 'Demo, written by hand';
 
 let qlr = '';
 
@@ -69,13 +71,13 @@ test.beforeAll(async ({ browser }) => {
 test('H17: Hana asks across all her projects and reads each sentence over the quotes it rests on, each opening its source with the words marked; in Arabic, from clause 6.2’s English words', async ({ browser }) => {
   const page = await open(browser, 'hana', qlr);
   const answer = await ask(page, Q1, 'All my projects');
-  await expect(answer.getByText('Clause 4.1 of the Qamar lab results app agreement gives Qamar ten working days to approve the hosting environment.')).toBeVisible();
-  await expect(answer.getByText('The lesson recorded on that project says the approval came seven weeks after the request.')).toBeVisible();
+  // What was asked is answered first: how long it took, then what the contract allows.
+  await expect(answer).toContainText(/The approval came seven weeks after the request\..*Clause 4\.1 of the agreement allows ten working days for it\./s);
   await expect(answer.getByText('“approve the hosting environment within ten working days”', { exact: true })).toBeVisible();
   await expect(answer.getByText('“approved the hosting environment seven weeks after our request”', { exact: true })).toBeVisible();
   // The count is of the sources the quotes come from, not of all Deputy read.
   await expect(page.getByText('2 sources you can read. Deputy can be wrong.')).toBeVisible();
-  await expect(answer.getByText('Demo answer, written by hand until Deputy is connected.')).toBeVisible();
+  await expectDemo(answer);
   await expectAccessible(page);
   // The clause opens the agreement at clause 4.1, the quoted words marked.
   await answer.getByRole('link', { name: /^Quoted from Clause 4\.1/ }).click();
@@ -98,6 +100,8 @@ test('H18: where Deputy gives no answer, the lines the search Ask ran found lead
   // It never says that there is nothing, over what it found, and nobody is asked whether that helped: it isn't Deputy's.
   await expect(page.getByText('Nothing in the records you can read supports an answer.')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'It helped' })).toHaveCount(0);
+  // The mark of an answer written by hand for the demo stands over an answer only.
+  await expect(page.getByRole('button', { name: DEMO_MARK })).toHaveCount(0);
   // Beneath it, the results of the search Ask ran with Deputy's terms ("penalty", "late delivery"…), which the question's own words do not find.
   await expect(page.getByRole('option').filter({ hasText: 'Penalties under this clause shall not exceed 10% of the total fee.' })).toBeVisible();
   await expectAccessible(page);
@@ -113,19 +117,21 @@ test('H19: Ask refuses to compare or rate people, and to draft, in the words cod
   const page = await open(browser, 'layla', DEMO.project);
   const person = await ask(page, Q6, 'This project', 'outcome');
   await expect(person.getByText('Almodeer doesn’t compare people')).toBeVisible();
+  await expect(page.getByRole('button', { name: DEMO_MARK })).toHaveCount(0);
   await expectAccessible(page);
   await page.keyboard.press('Escape');
   const draft = await ask(page, Q7, 'This project', 'outcome');
-  await expect(draft.getByText('Deputy answers questions about the records')).toBeVisible();
-  await expect(draft.getByText('A draft is made on the page it is sent from.')).toBeVisible();
+  await expect(draft.getByText('Deputy drafts mail on the page it is sent from')).toBeVisible();
+  await draft.getByRole('link', { name: 'Not heard yet' }).click();
+  await expectPage(page, 'Not heard yet');
   await page.context().close();
 });
 
 test('H20: never more than the asker: Layla’s answer cites the organisation’s copy of the lesson alone, Yousef’s question on scope disputes finds clauses of the agreement and nothing else, Salma is offered no Ask, and Hana’s recent questions are hers alone', async ({ browser }) => {
   const layla = await open(browser, 'layla', DEMO.project);
   const q2 = await ask(layla, Q1, 'All my projects');
-  await expect(q2.getByText('The lesson recorded on that project says the approval came seven weeks after the request.')).toBeVisible();
-  await expect(q2.getByText(/Clause 4\.1 of the Qamar lab results app agreement/)).toHaveCount(0);
+  await expect(q2.getByText('The approval came seven weeks after the request.')).toBeVisible();
+  await expect(q2.getByText(/Clause 4\.1/)).toHaveCount(0);
   await expect(q2.getByRole('link', { name: /^Quoted from Lesson · Hosting approval took seven weeks/ })).toBeVisible();
   await layla.keyboard.press('Escape');
   // Layla's recent questions hold her own, and none of Hana's.
