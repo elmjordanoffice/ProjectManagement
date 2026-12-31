@@ -1,16 +1,18 @@
 /**
  * "Ask for a date" on late work (docs/ui/house-style.md section 20). A line of Not heard yet can only be
  * asked about while nothing has been heard; late work needs a day even when its owner checked in last
- * week without one. So any commitment that is past its date and can move may be asked about, and the ask
+ * week without one. So any commitment that is past its date, or expected to miss it, and can move may be
+ * asked about (`dayIsAsked`), and the ask
  * is the same record as an ask for word (`not_heard_answer`): it stands for ten working days, its owner
  * reads it beside their own commitment (`notHeard.mine`), and it ends when they check in. Whoever asked
  * can take it back on the same day while nobody has answered. For the managers only, under their
  * row-level security; no line carries a person's id.
  */
 import { sql, type Tx } from '@almodeer/db';
-import { canBeAsked } from '@almodeer/domain';
+import { canBeAsked, dayIsAsked } from '@almodeer/domain';
 import { requireManager } from '../access';
 import { loadCommitments, myPerson } from '../commitments/load';
+import { landingsOf } from '../commitments/told';
 import { todayOf } from '../living/load';
 
 export interface StandingAsk {
@@ -20,7 +22,7 @@ export interface StandingAsk {
   answerId: string | null;
 }
 
-/** The late work asked about while the ask stands: no owner has checked in on it since, and a letter it went in is not cancelled. */
+/** The work asked about while the ask stands: no owner has checked in on it since, and a letter it went in is not cancelled. */
 export async function standingAsks(tx: Tx, projectId: string, pinned: string | undefined): Promise<StandingAsk[]> {
   await requireManager(tx, projectId);
   const today = await todayOf(tx, projectId, pinned);
@@ -53,8 +55,8 @@ export interface AskedForDate {
 }
 
 /**
- * Asks the owners of late work for a day. Work that is not late, is held up by other work, or was asked
- * about already is passed over, so asking twice asks once. With `inPerson` the manager says they have
+ * Asks the owners of late work for a day, or of work that is expected to miss its own. Work that keeps its day, is
+ * held up by other work, or was asked about already is passed over, so asking twice asks once. With `inPerson` the manager says they have
  * asked owners the app cannot reach, and that is kept in the same way.
  */
 export async function askForDate(tx: Tx, args: { projectId: string; userId: string; pinned: string | undefined; taskIds: readonly string[]; inPerson: boolean }): Promise<AskedForDate> {
@@ -66,9 +68,10 @@ export async function askForDate(tx: Tx, args: { projectId: string; userId: stri
   const standing = new Set((await standingAsks(tx, projectId, args.pinned)).map((a) => a.taskId));
   const people = new Map(data.snapshot.people.map((p) => [p.id, p]));
   const wanted = new Set(args.taskIds);
+  const ends = landingsOf(data);
   const out: AskedForDate = { asked: [], answerIds: [], notReached: [], yours: [] };
   for (const c of data.commitments) {
-    if (!wanted.has(c.taskId) || !c.overdue || c.heldUp || standing.has(c.taskId)) continue;
+    if (!wanted.has(c.taskId) || !dayIsAsked(c, ends, data.snapshot.today) || standing.has(c.taskId)) continue;
     const owners = c.owners.flatMap((o) => people.get(o.personId) ?? []).filter((p) => p.id !== me);
     const reached = owners.filter((p) => canBeAsked({ ours: p.partyKind === 'internal', account: p.hasAccount }));
     const asked = args.inPerson ? owners : reached;

@@ -5,7 +5,7 @@ import { marks } from '@almodeer/tokens';
 import { Brought } from '../drafts/Brought';
 import { useForm } from '../drafts/useDraft';
 import { Stone } from '../drawings';
-import { Act, Acts, Answers, Field, Go, NotSaved, Second, Unfolds, useLook, Words } from '../kit';
+import { Act, Acts, Field, Go, NotSaved, Second, Unfolds, useLook, Words } from '../kit';
 import { useSaving } from '../lib/useSaving';
 import type { Standing } from './compose';
 import { whyNotDone } from './why';
@@ -22,34 +22,48 @@ export interface CheckRowProps {
   /** What is checked, in the app's own words. */
   name: string;
   stands: Standing;
-  /** Why it stands there, or who marked it and when. */
-  why: string;
+  /** Why it stands there, or who marked it and when. None where what belongs to it says so itself. */
+  why: string | null;
   /** What that person said. */
   note: string | null;
   /** Where it is settled. */
   way: Settles | null;
   /** What else belongs to it: a closure pack for each party. */
   more?: ReactNode;
-  /** What the reader can say of it: that it is ready, where only a person can tell, or that it isn't needed. */
+  /** Where what came before that stands. */
+  also: { words: string; href: string } | null;
+  /** What the reader can say of it, a button each: that it is ready, where only a person can tell, or that it isn't needed. */
   marks: readonly MarkAs[];
   onMark: (as: MarkAs, note: string) => Promise<void>;
   /** The way back from a mark: today's own is undone, an older one opened again. */
   back: { is: 'undo' | 'reopen'; take: () => Promise<void> } | null;
   /** The key the keyboard lands on when what was pressed has gone. */
   landing: string;
-  opens?: MarkAs | 'ask' | undefined;
+  opens?: MarkAs | undefined;
+}
+
+/** What the reader can say of a check: each answer's button, which opens the question that goes with it. */
+export function useAsking(name: string, offered: readonly MarkAs[], landing: string, opens: MarkAs | undefined) {
+  const w = stagesPageWords(useLook().locale);
+  const id = useId();
+  const [asking, setAsking] = useState<MarkAs | null>(opens ?? null);
+  const open = asking && offered.includes(asking) ? asking : null;
+  const answers = offered.map((as, i) => ({
+    as,
+    words: as === 'ready' ? w.mark : w.out,
+    // The keyboard comes back to the first of them.
+    press: { onPress: () => setAsking(open === as ? null : as), opens: { id, open: open === as }, landing: i ? undefined : landing, said: interpolate(as === 'ready' ? w.markSaid : w.outSaid, { check: name }) },
+  }));
+  return { id, open, answers, close: () => setAsking(null) };
 }
 
 /** One check: how it stands, what it is, why, and at the end what would settle it or what can be said of it. */
-export function CheckRow({ name, stands, why, note, way, more, marks: offered, onMark, back, landing, opens }: CheckRowProps) {
+export function CheckRow({ name, stands, why, note, way, more, also, marks: offered, onMark, back, landing, opens }: CheckRowProps) {
   const { locale, m, layout, scale } = useLook();
   const w = stagesPageWords(locale);
-  const id = useId();
-  const [asking, setAsking] = useState(!!opens);
+  const { id, open, answers, close } = useAsking(name, offered, landing, opens);
   const [taking, making] = [useSaving(), useSaving()];
   const beside = layout !== 'phone' && scale < 1.6;
-  const both = offered.length > 1;
-  const open = () => setAsking(!asking);
   const leads = way ? { said: interpolate(w.waySaid, { way: way.words, check: name }), waiting: making.busy, ...('href' in way ? { href: way.href } : { onPress: () => making.save(way.makes) }) } : null;
   const ends = [
     way && leads ? (
@@ -57,11 +71,16 @@ export function CheckRow({ name, stands, why, note, way, more, marks: offered, o
         {way.words}
       </Act>
     ) : null,
-    offered.length ? (
-      <Act key="mark" small onPress={open} opens={{ id, open: asking }} landing={landing} said={interpolate(both ? w.markSaid : w.outSaid, { check: name })}>
-        {both ? w.mark : w.out}
+    also ? (
+      <Act key="also" small href={also.href}>
+        {also.words}
       </Act>
     ) : null,
+    ...answers.map(({ as, words, press }) => (
+      <Act key={as} small {...press}>
+        {words}
+      </Act>
+    )),
     back ? (
       <Act key="back" small onPress={() => taking.save(back.take)} waiting={taking.busy} landing={landing} said={interpolate(back.is === 'undo' ? w.undoSaid : w.reopenSaid, { check: name })}>
         {back.is === 'undo' ? partsWords(locale).undo : w.reopen}
@@ -74,19 +93,22 @@ export function CheckRow({ name, stands, why, note, way, more, marks: offered, o
         <Stone state={stands === 'out' ? 'none' : stands === 'ready' ? 'done' : 'open'} said={w.stands[stands]} />
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <View style={beside ? { flexDirection: 'row', alignItems: 'center', gap: 24 } : { gap: 8 }}>
+        <View style={beside ? { flexDirection: 'row', alignItems: more && !way ? 'flex-start' : 'center', gap: 24 } : { gap: 8 }}>
           <View style={beside ? { flex: 1, minWidth: 0 } : null}>
             <Words weight={stands === 'open' ? '600' : '500'} tight balance>
               {name}
             </Words>
-            <Words as="note" tone="mute" balance>
-              {why}
-            </Words>
+            {why ? (
+              <Words as="note" tone="mute" balance>
+                {why}
+              </Words>
+            ) : null}
             {note ? (
               <Words as="note" tone="mute" record="whole">
                 {note}
               </Words>
             ) : null}
+            {more}
           </View>
           {ends.length ? (
             <View style={beside ? { flexShrink: 0, maxWidth: '62%' } : null}>
@@ -94,66 +116,41 @@ export function CheckRow({ name, stands, why, note, way, more, marks: offered, o
             </View>
           ) : null}
         </View>
-        {more}
         {making.error && way && 'why' in way ? <NotSaved error={making.error} why={way.why(making.error)} /> : null}
         {taking.error ? <NotSaved error={taking.error} why={whyNotDone(m, taking.error)} /> : null}
-        <Unfolds open={asking && offered.length > 0} id={id} style={{ marginTop: 10, marginBottom: 6, maxWidth: 520 }}>
-          <Asked
-            name={name}
-            about={landing}
-            offered={offered}
-            onMark={async (as, words) => {
-              await onMark(as, words);
-              // Taken back, the check stands as it did before anybody was asked.
-              setAsking(false);
-            }}
-            opens={opens === 'ask' ? undefined : opens}
-          />
+        <Unfolds open={!!open} id={id} style={{ marginTop: 10, marginBottom: 6, maxWidth: 520 }}>
+          {open ? <Asked key={open} as={open} about={landing} onMark={onMark} onKept={close} /> : null}
         </Unfolds>
       </View>
     </View>
   );
 }
 
-/** What the reader says of a check, and a few words with it, since everyone who reads the check reads them. `main` where keeping it is the page's one action. */
-export function Asked({ name, about, offered, onMark, opens, main = false }: { main?: boolean; name: string; /** Which check it is. */ about: string; offered: readonly MarkAs[]; onMark: CheckRowProps['onMark']; opens: MarkAs | undefined }) {
+/** The few words that go with what the reader says of a check, since everyone who reads the check reads them. `main` where keeping them is the page's one action. */
+export function Asked({ as, about, onMark, onKept, main = false }: { as: MarkAs; /** Which check it is. */ about: string; onMark: CheckRowProps['onMark']; /** Taken back, the check stands as it did before anybody was asked. */ onKept: () => void; main?: boolean }) {
   const { locale, m } = useLook();
   const w = stagesPageWords(locale);
-  const form = useForm<{ as: MarkAs | null; words: string }>('stageCheck', about, { as: null, words: '' }, { holds: (it) => it.words.trim() !== '', brings: (was) => (opens ? { ...was, as: opens } : was) });
+  const form = useForm('stageCheck', `${about}:${as}`, { words: '' }, { holds: (it) => it.words.trim() !== '' });
   const { words } = form.written;
-  const said = form.written.as;
-  // What isn't offered any more was said of a check that stood otherwise.
-  const as = said && offered.includes(said) ? said : (opens ?? (offered.length > 1 ? null : offered[0]!));
   const [tried, setTried] = useState(0);
   const { busy, error, save } = useSaving();
   const Keep = main ? Go : Second;
   const keep = () => {
     if (!words.trim()) return setTried(tried + 1);
-    save(() => onMark(as!, words.trim()).then(form.letGo));
+    save(async () => {
+      await onMark(as, words.trim());
+      form.letGo();
+      onKept();
+    });
   };
   return (
     <View style={{ gap: 14 }}>
-      {offered.length > 1 ? (
-        <Answers<MarkAs>
-          label={name}
-          answers={[
-            { id: 'ready', words: w.ready },
-            { id: 'not_applicable', words: w.out },
-          ]}
-          chosen={as}
-          onAnswer={(next) => form.set({ as: next })}
-        />
-      ) : null}
       <Brought of={form} />
-      {as ? (
-        <>
-          <Field key={`${as}${tried}`} label={as === 'ready' ? w.shows : w.why} kind="lines" value={words} onChange={(typed) => form.set({ words: typed.slice(0, NOTE) })} focused error={tried && !words.trim() ? w.missing : null} />
-          <Keep onPress={keep} waiting={busy}>
-            {as === 'ready' ? w.keepReady : w.keepOut}
-          </Keep>
-          {error ? <NotSaved error={error} why={whyNotDone(m, error)} /> : null}
-        </>
-      ) : null}
+      <Field key={tried} label={as === 'ready' ? w.shows : w.why} kind="lines" value={words} onChange={(typed) => form.set({ words: typed.slice(0, NOTE) })} focused error={tried && !words.trim() ? w.missing : null} />
+      <Keep onPress={keep} waiting={busy}>
+        {w.keep}
+      </Keep>
+      {error ? <NotSaved error={error} why={whyNotDone(m, error)} /> : null}
     </View>
   );
 }

@@ -1,5 +1,5 @@
 /**
- * Commitments in the app (docs/commitments.md): the list with chains and who waits on whom, one
+ * Commitments in the app (docs/commitments.md): the list with its chains, one
  * person's What matters now, progress drafts, meeting briefs and the project manager's people
  * prompts. Everything is read from the server, which composes it from the plan on every read.
  */

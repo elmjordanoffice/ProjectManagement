@@ -513,14 +513,13 @@ test('readiness follows the approved plans, the manager marks what Almodeer cann
   await path.getByRole('link', { name: /^Delivering, / }).click();
   await expect(page.getByText('1 decision recorded with its reason, and none is past its date', { exact: true })).toBeVisible();
   const CHECK = 'Commitments tracked with honest confidence';
-  await page.getByRole('button', { name: `Mark as ready or not needed: ${CHECK}` }).click();
-  await page.getByRole('button', { name: 'Ready', exact: true }).click();
+  await page.getByRole('button', { name: `Mark it ready: ${CHECK}`, exact: true }).click();
   const shows = page.getByRole('textbox', { name: 'What shows that it is ready?' });
-  await page.getByRole('button', { name: 'Mark it ready' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('A few words first')).toBeVisible();
   await expect(shows).toBeFocused();
   await shows.fill('Owners check in on their commitments every week.');
-  await page.getByRole('button', { name: 'Mark it ready' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   // On its row; whoever can't see the row hears the same words once more.
   await expect(page.getByRole('list', { name: 'Delivering' }).getByText('Marked ready by you today', { exact: true })).toBeVisible();
   // Its form folds away, and the words stay on the row.
@@ -531,7 +530,7 @@ test('readiness follows the approved plans, the manager marks what Almodeer cann
   await expect(undo).toBeFocused();
   await undo.press('Enter');
   await expect(page.getByText('Owners check in on their commitments every week.')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: `Mark as ready or not needed: ${CHECK}` })).toBeFocused();
+  await expect(page.getByRole('button', { name: `Mark it ready: ${CHECK}`, exact: true })).toBeFocused();
   await expect(shows).toHaveCount(0);
 
   // The project manager moves the project on to planning, takes it back, and moves it on again.

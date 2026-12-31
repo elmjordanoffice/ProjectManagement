@@ -3,7 +3,7 @@
  * from the one place that works them out, and what else they are offered from here.
  */
 import { useQuery } from '@tanstack/react-query';
-import { frameWords } from '@almodeer/i18n';
+import { archivedOnLine, frameWords } from '@almodeer/i18n';
 import { ProjectMenu, useLook, type ProjectChoice } from '../kit';
 import { KNOWLEDGE_HOME } from '../knowledge/place';
 import { useTRPC } from '../lib/trpc';
@@ -20,10 +20,10 @@ import { orgName } from './useFrameFacts';
 
 /**
  * Each project with what the person reads of it: its state and where it lands, or for a client or a vendor the contract's date and
- * the day it went live. One that went live is finished, whether or not it has been archived since.
+ * the day it went live. One that went live is finished, whether or not it has been archived since; one that was archived says when.
  */
 function useProjectChoices(): ProjectChoice[] {
-  const { m } = useLook();
+  const { locale, m } = useLook();
   const { projects } = useSession();
   const day = useProject().data?.today;
   const { data, isLoading } = useQuery(useTRPC().status.finishes.queryOptions());
@@ -33,7 +33,7 @@ function useProjectChoices(): ProjectChoice[] {
     return {
       id: p.id,
       name: p.name,
-      state: status ? { stone: stateStone(status), words: m.reporting.status.words[status] } : null,
+      state: p.archivedOn ? { stone: 'done', words: archivedOnLine(locale, { on: p.archivedOn, by: null }) } : status ? { stone: stateStone(status), words: m.reporting.status.words[status] } : null,
       goLive: today && !isLoading ? goLiveOf(finish, live, { today, startsOn: p.startsOn, finishesOn: p.finishesOn }) : null,
       finished: !!p.archivedOn || status === 'finished' || !!live?.done,
     };

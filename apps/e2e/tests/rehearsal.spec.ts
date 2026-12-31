@@ -62,8 +62,8 @@ test('F6: Layla rehearses QPP: the signs Almodeer finds, four ways the closest f
   await page.getByRole('button', { name: 'Rehearse the project', exact: true }).click();
   await expect(large(page, '4 ways this could still fail')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText('None answered yet', { exact: true })).toBeVisible();
-  // One quiet line: that the demo's ways are written by hand, when it was held and by whom; how they are chosen, and that one was dropped, one tap away.
-  await expect(page.getByText('Sample ways written by hand until Deputy is connected. Held on 10 March by Layla Haddad.', { exact: true })).toBeVisible();
+  // One quiet line, after the page's name: that the demo's ways are written by hand, when it was held and by whom; how they are chosen, and that one was dropped, one tap away.
+  await expect(page.getByText('Rehearsal room. Sample ways written by hand until Deputy is connected. Held on 10 March by Layla Haddad.', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'How they are chosen', exact: true }).click();
   const chosen = page.getByRole('dialog', { name: 'How they are chosen' });
   await expect(chosen).toContainText('Almodeer orders the ways by how close each is');
@@ -186,7 +186,7 @@ test('F6: Rehearse again keeps the earlier rehearsal, read-only, with its answer
   await page.getByRole('button', { name: 'Earlier rehearsals', exact: true }).click();
   await page.getByRole('dialog', { name: 'Earlier rehearsals' }).getByRole('link', { name: /^10 March/ }).click();
   await expect(large(page, 'The rehearsal of 10 March')).toBeVisible();
-  await expect(page.getByText('Held by Layla Haddad. It stays as it was that day, with how each was answered.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Rehearsal room. Held by Layla Haddad. It stays as it was that day, with how each was answered.', { exact: true })).toBeVisible();
   // Each stands with its answer, and none can be answered or changed.
   for (const [title, answer] of [
     ['Design acceptance slips', 'Now a draft risk, in Risks and issues'],
@@ -244,7 +244,7 @@ test('F6: a new project in Starting up lists the rehearsal in its readiness and 
   await expect(page.getByRole('link', { name: 'Add the contract', exact: true })).toHaveAttribute('href', '/plan/contract');
   const reads = page.getByRole('list', { name: 'What it reads' }).getByRole('listitem');
   await expect(reads).toHaveText([/^The contract\s*None yet$/, /^The Schedule\s*None yet$/, /^Risks and issues\s*Nothing recorded yet$/]);
-  // A page this short ends in its last band's ground, down to the foot of the window.
+  // A page this short stands on one ground, from its head to the foot of the window, and nothing is cut across it (docs/design-system.md 15.7).
   const groundAt = (y: number) =>
     page.evaluate((at) => {
       const grounds = document.elementsFromPoint(innerWidth - 8, at).map((el) => getComputedStyle(el).backgroundColor);
@@ -252,7 +252,7 @@ test('F6: a new project in Starting up lists the rehearsal in its readiness and 
     }, y);
   const { height } = page.viewportSize()!;
   expect(await groundAt(height - 4)).toBe(await groundAt((await reads.last().boundingBox())!.y));
-  expect(await groundAt(height - 4)).not.toBe(await groundAt((await page.getByRole('button', { name: 'Rehearse the project', exact: true }).boundingBox())!.y));
+  expect(await groundAt(height - 4)).toBe(await groundAt((await page.getByRole('button', { name: 'Rehearse the project', exact: true }).boundingBox())!.y));
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Rehearse the project', exact: true }).click();
   // A blank project holds no sign; the rehearsal is held all the same.

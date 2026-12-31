@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import {
+  behindUpdatedLine,
   budgetWords,
   chancesMethod,
   finishSteps,
@@ -17,7 +18,6 @@ import {
   sponsorDayWords,
   sprintRuleParagraph,
   stretchRows,
-  updatedLine,
   type FlowReleaseForWords,
   type Locale,
 } from '@almodeer/i18n';
@@ -55,7 +55,7 @@ function Why({ view }: { view: StatusView }) {
         {why.length ? why.map((line) => <Para key={line.key}>{line.text}</Para>) : <Para>{rule.onTrack}</Para>}
         {view.shown ? (
           <Words as="note" tone="mute">
-            {updatedLine(locale, view.updated.at, view.timeZone, view.updated.on)}
+            {behindUpdatedLine(locale, view.updated.at, view.timeZone, view.updated.on)}
           </Words>
         ) : null}
       </Told>

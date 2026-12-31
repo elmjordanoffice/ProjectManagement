@@ -20,6 +20,7 @@ import {
   healthPageWords,
   healthRow,
   healthMeasured,
+  heardWords,
   outsideLine,
   outsideCard,
   releaseChancesSaid,
@@ -113,13 +114,15 @@ export const datesOf = (area: Area): ContractDay[] =>
     .filter(({ key }) => key === 'dates_missed' || key === 'dates_expected_missed')
     .flatMap(({ items }) => items)
     .sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''))
-    .map((item) => ({ id: item.id, name: item.name, due: { on: item.date!, or: item.other?.date ?? null }, lands: item.expected ?? null, met: false, metOn: null }));
+    .map((item) => ({ id: item.id, name: item.name, due: { on: item.date!, or: item.other?.date ?? null, off: item.off ?? null }, lands: item.expected ?? null, met: false, metOn: null }));
 
 export interface HealthLine extends Omit<HealthRowSaid, 'note'> {
   id: string;
   /** Everything said of it: the same party, risk or task can be wrong in more than one way. */
   notes: string[];
   opens: Opens | null;
+  /** What to do about it, where there is one thing: writing to a party that went quiet. */
+  act: { words: string; opens: Opens } | null;
 }
 
 /** Checks that are drawn, or said whole by the heading over them. */
@@ -133,16 +136,18 @@ export function linesOf(at: HealthAt, area: Area): HealthLine[] {
   for (const check of area.checks) {
     if (DRAWN.has(check.key) || (check.state !== 'late' && check.state !== 'attention')) continue;
     if (!check.items.length && check !== area.lead) {
-      lines.set(check.key, { id: check.key, name: slipText(healthCheckSaid(at, check)), notes: [], on: null, late: null, opens: checkOpens(check.key, undefined) });
+      lines.set(check.key, { id: check.key, name: slipText(healthCheckSaid(at, check)), notes: [], on: null, late: null, opens: checkOpens(check.key, undefined), act: null });
       continue;
     }
     for (const item of check.items) {
       const id = `${item.kind} ${item.id}`;
       const { note, ...said } = healthRow(at, check, item);
       const notes = note && !(check === area.lead && SAID_ABOVE.has(check.key)) ? [note] : [];
+      const opens = itemOpens(check.key, item);
+      const act = check.key === 'parties_quiet' && at.running && opens ? { words: heardWords(at.locale, at.today).writeTo(item.name), opens } : null;
       const had = lines.get(id);
-      if (had) lines.set(id, { ...had, on: had.on ?? said.on, late: had.late ?? said.late, notes: [...had.notes, ...notes] });
-      else lines.set(id, { ...said, id, notes, opens: itemOpens(check.key, item) });
+      if (had) lines.set(id, { ...had, on: had.on ?? said.on, late: had.late ?? said.late, notes: [...had.notes, ...notes], act: had.act ?? act });
+      else lines.set(id, { ...said, id, notes, opens, act });
     }
   }
   const rank = (line: HealthLine) => (line.on ? (line.late ? 0 : 1) : line.undated ? 2 : 3);

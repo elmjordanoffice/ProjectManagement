@@ -182,6 +182,8 @@ const WRITES = new Set([
   'take_back_checkin',
   // An answer given without a connection is recorded with the moment it was given: only by whoever gave it, in the act that records it, and nothing comes back.
   'checkin_given',
+  // The two lists of Commitments: the day somebody gives is given to whoever they name, in the act that records it; nothing comes back (told-days.test.ts).
+  'tell_landing',
   // A comment, a note or a line of feedback is removed and put back by whoever may; nothing comes back, and nobody else's is found (removed-lines.test.ts).
   'remove_line', 'put_line_back',
   // The new pages: a manager takes back their own answer to the rehearsal, the same day; anyone else reads no and is refused (foresight.test.ts).
@@ -291,6 +293,8 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     my_pending_invitations: one('select * from app.my_pending_invitations()'),
     // Whether an invitation sent to their own confirmed address was withdrawn, and of anybody else's only no (migration 0186).
     invitation_withdrawn: one('select app.invitation_withdrawn($1) as r', [project]),
+    // Whether a day may be given to somebody, for the panel that says who will read it (migration 0208, told-days.test.ts).
+    may_be_told: each('select app.may_be_told($1) as r', people),
     names_me: one('select app.names_me($1, $2) as r', [P.yousef, [P.dana]]),
     // The next progress report's date, for the owner's "Still likely" (migration 0024): a date, nothing of the rules behind it.
     next_report_date: one('select app.next_report_date($1, $2) as r', [project, TODAY]),
@@ -308,9 +312,15 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     runs_project: one('select app.runs_project($1) as r', [project]),
     sees_plan: one('select app.sees_plan($1) as r', [project]),
     sees_readiness: one('select app.sees_readiness($1) as r', [project]),
+    // The day each stage behind the project was left, which stands with the stages' checks (migration 0207).
+    stages_left: one('select * from app.stages_left($1)', [project]),
+    // The task each deliverable is handed over with, read as whoever asks: a manager's rows (migration 0207).
+    deliverable_tasks: one('select * from app.deliverable_tasks($1)', [project]),
     shared_outgoing: one('select * from app.shared_outgoing($1)', [project]),
     shared_stakeholders: one('select * from app.shared_stakeholders($1)', [project]),
     task_history: each('select * from app.task_history($1)', tasks),
+    // The days that were given to the caller, and never to the sponsor (migration 0208, told-days.test.ts).
+    told_days: one('select * from app.told_days($1)', [project]),
     decision_runs: each('select app.decision_runs($1) as r', decisions),
     entry_checkin_source: each('select * from app.entry_checkin_source($1)', entries),
     decision_checkin_source: each('select * from app.decision_checkin_source($1)', decisions),

@@ -11,6 +11,7 @@ import {
   approachOf,
   currencyDigits,
   CostOrSavingSchema,
+  ENTRY_LIMITS,
   lessonFit,
   lessonTouches,
   LESSON_SCOPES,
@@ -277,16 +278,19 @@ export const lessonsRouter = router({
   /**
    * Lessons of other projects offered to this one, for its managers (section 14): every one that fits,
    * answered or not, highest first. Nobody else is offered any: the team finds lessons in Knowledge.
+   * `saved`: it is something that worked, so it isn't offered as a risk.
    */
   offers: orgProcedure.input(projectInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const manages = (await tx.execute<{ m: boolean }>(sql`select app.manages_project(${input.projectId}) as m`)).rows[0]?.m ?? false;
       if (!manages || ctx.orgRole === 'guest') return { canManage: false, offers: [] };
-      const [offers, open] = await Promise.all([
+      const [offers, open, worked] = await Promise.all([
         offersOf(tx, input.projectId),
         todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY).then((today) => openEntries(tx, input.projectId, today)),
+        tx.execute<{ id: string }>(sql`select id from app.org_lessons(null, '{}'::jsonb) where cost_or_saving->>'kind' = 'saving'`),
       ]);
-      return { canManage: true, offers: offers.map((o) => ({ ...o, touches: lessonTouches(o, open) })) };
+      const saved = new Set(worked.rows.map((r) => r.id));
+      return { canManage: true, offers: offers.map((o) => ({ ...o, touches: lessonTouches(o, open), saved: saved.has(o.lessonId) })) };
     }),
   ),
 
@@ -314,15 +318,19 @@ export const lessonsRouter = router({
     }),
   ),
 
-  /** "Make it a risk": a draft risk in this project from the lesson's words, for a manager to confirm. */
-  makeRisk: orgProcedure.input(projectInput.extend({ lessonId: z.uuid() })).mutation(({ ctx, input }) =>
+  /**
+   * "Make it a risk": a draft risk of this project, for a manager to confirm. Its title is what the manager says may happen
+   * here, and its response the lesson's advice or the words that took its place; with neither given, the database words the
+   * title so that it is true of any lesson (migration 0201). What happened in the other project never stands in this register.
+   */
+  makeRisk: orgProcedure.input(projectInput.extend({ lessonId: z.uuid(), title: z.string().trim().min(1).max(ENTRY_LIMITS.title).nullish(), response: z.string().trim().max(ENTRY_LIMITS.text).nullish() })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
       await requireManager(tx, input.projectId);
       const fit = await fitNow(tx, input.projectId, input.lessonId);
       const today = await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       const riskId = (
         await tx.execute<{ id: string }>(
-          sql`select app.lesson_to_risk(${input.projectId}, ${input.lessonId}, ${fit.score}, ${JSON.stringify(fit.why)}::jsonb, ${today}::date) as id`,
+          sql`select app.lesson_to_risk(${input.projectId}, ${input.lessonId}, ${fit.score}, ${JSON.stringify(fit.why)}::jsonb, ${today}::date, ${input.title ?? null}, ${input.response ?? null}) as id`,
         )
       ).rows[0]!.id;
       return { riskId };

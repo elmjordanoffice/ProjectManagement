@@ -124,11 +124,11 @@ export function Areas({ at, seen }: { at: HealthAt; seen: HealthSeen }) {
 const pageOf = (stage: Shown) => `${STAGES}?stage=${stage}`;
 
 /** The way from start to close, with the stage the project is in, and how much of each is ready for whoever may read it. */
-export function StagesTile({ stage, size }: { stage: Stage; size: 'beside' | 'full' }) {
+export function StagesTile({ stage, today, size }: { stage: Stage; today: string; size: 'beside' | 'full' }) {
   const { locale, m } = useLook();
   const readiness = useReadiness();
   const checks = checksOf(readiness.data);
-  const way = { now: stage, checks, pageOf, here: false };
+  const way = { now: stage, today, checks, pageOf, here: false };
   return (
     <Tile size={size} name={m.stagesPage.title} under={managementStage(locale, stage)} open={{ href: STAGES, words: reportHomeWords(locale).open.stages }}>
       {untilHere(readiness, 4) ?? (

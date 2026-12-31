@@ -51,14 +51,14 @@ export function whyLines(locale: Locale, view: Pick<StatusView, 'reader' | 'reas
   return view.reasons.flatMap((r) => reasonLines(locale, forWords(r), reader, { money: view.money, owedNames: view.owedNames }).map((text, i) => ({ key: `${r.key}-${i}`, text })));
 }
 
-/** "Not counting yet", the managers': each reason still building up, with the day it counts from if it still holds. */
+/** "Not counting yet", the managers': each reason still building up, with the day it counts from if it still holds, and how far it is. */
 export function buildingLines(locale: Locale, view: Pick<StatusView, 'reader' | 'building' | 'money' | 'owedNames'>): (WhyLine & { countsFrom: string | null })[] {
   const reader = wordsReader(view);
   return view.building.flatMap((r) =>
     reasonLines(locale, forWords(r), reader, { money: view.money, owedNames: view.owedNames }).map((text, i) => ({
       key: `${r.key}-${i}`,
       text,
-      countsFrom: r.countsFrom ? countsFromLine(locale, r.countsFrom) : null,
+      countsFrom: r.countsFrom ? countsFromLine(locale, r.countsFrom, r.held) : null,
     })),
   );
 }

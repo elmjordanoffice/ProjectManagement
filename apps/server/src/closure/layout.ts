@@ -4,9 +4,9 @@
  * alone, so the approved pack reads the same wherever it is opened. Each line takes its direction from its
  * own text; the certificate's words are fixed and our own.
  */
-import type { ClosurePackContent } from '@almodeer/domain';
+import { packGroups, type ClosurePackContent } from '@almodeer/domain';
 import { formatDate, formatNumber, interpolate, messages, packItemShownKind, packItemShownName, packItemState, packLetterLines, setApart, type Locale } from '@almodeer/i18n';
-import type { ExportBlock, ExportDoc } from '../exports/render';
+import type { ExportBlock, ExportBranding, ExportDoc } from '../exports/render';
 import { linesInput, linesKey } from './store';
 
 export type PackSectionKey = 'summary' | 'delivered' | 'handed' | 'payments' | 'open' | 'certificate';
@@ -64,7 +64,8 @@ export interface PackAnswered {
 
 /**
  * The pack as the page draws it: the same records that `PackDocView` says in lines, whole. Whoever is outside gets no more than
- * those lines say: nothing that was taken out, nor by whom, and not which of the files they had not seen before.
+ * those lines say: nothing that was taken out, nor by whom, not which of the files they had not seen before or what our own archive
+ * lacks, and not which of us put an acceptance on record.
  */
 export interface PackSheetOf {
   number: number;
@@ -101,8 +102,8 @@ export function packSheet(content: ClosurePackContent, { outside }: { outside: b
     preparedBy: content.preparedBy,
     manager: content.manager === null ? null : { name: content.manager, role: content.managerRole ?? null },
     answerBy: content.answerBy,
-    milestones: content.milestones,
-    items: content.items.map(({ type, id, title, description, kind, label, version, versions, lifecycle, datedOn, flagged, copyHeld }) => ({ type, id, title, description, kind, label, version, versions, lifecycle, datedOn, flagged: !outside && flagged, copyHeld: copyHeld ?? null })),
+    milestones: outside ? content.milestones.map((m) => (m.acceptance.how === 'app' ? m : { ...m, acceptance: { ...m.acceptance, by: null } })) : content.milestones,
+    items: content.items.map(({ type, id, title, description, kind, label, version, versions, lifecycle, datedOn, flagged, copyHeld }) => ({ type, id, title, description, kind, label, version, versions, lifecycle, datedOn, flagged: !outside && flagged, copyHeld: outside ? null : (copyHeld ?? null) })),
     payments: kept(content.payments.map((x) => ({ ...x, percentage: x.percentage ?? null, clause: x.clause ?? null }))),
     open: kept(content.open)?.map((l) => ({ ...l, flagged: !outside && l.flagged })) ?? null,
   };
@@ -140,7 +141,7 @@ export function layoutPack(content: ClosurePackContent, locale: Locale, opts: { 
   const handed = content.items.map((it, i) => line(it.id, itemLines[i]?.ref ?? null, itemLines[i]?.text ?? it.title, { kind: it.type === 'task_file' ? 'file' : it.type, id: it.id, sub: it.kind }, false, it.flagged, itemLines[i]?.lead ?? null));
   const payments = [
     ...shownPayments.map((p, i) => line(p.id, paymentLines[i]?.ref ?? null, paymentLines[i]?.text ?? '', { kind: 'outgoing', id: p.id, sub: 'payment_request' }, true, false, paymentLines[i]?.lead ?? null)),
-    ...(opts.outside ? [] : content.payments.filter((p) => removed.has(p.id)).map((p) => removedLine(p.id, interpolate(w.paymentNumber, { n: formatNumber(locale, p.number) }), removed.get(p.id)!))),
+    ...(opts.outside ? [] : content.payments.filter((p) => removed.has(p.id)).map((p) => removedLine(p.id, interpolate(w.shown.request, { n: formatNumber(locale, p.number) }), removed.get(p.id)!))),
   ];
   const open = [
     ...(shownOpen.length === 0
@@ -225,8 +226,14 @@ function certificateBlocks(content: ClosurePackContent, locale: Locale, view: Pa
   ];
 }
 
+/** What a pack's file is made with besides its content: how it was answered, once it was, and the organisation's logo as the pack was approved with it. */
+export interface PackFileWith {
+  answered?: PackAnswered | null;
+  logo?: ExportBranding['logo'];
+}
+
 /** The pack as a file in one language: PDF or Word, through the exports' own renderer. Once it was accepted, its certificate says so. */
-export function packExportDoc(content: ClosurePackContent, locale: Locale, answered: PackAnswered | null = null): ExportDoc {
+export function packExportDoc(content: ClosurePackContent, locale: Locale, { answered = null, logo = null }: PackFileWith = {}): ExportDoc {
   const view = layoutPack(content, locale, { outside: true, draft: false });
   const m = messages(locale);
   const cols = m.closure.package.columns;
@@ -237,6 +244,8 @@ export function packExportDoc(content: ClosurePackContent, locale: Locale, answe
     if (s.lines.length === 0) return s.empty ? [{ type: 'paragraph', text: s.empty, sources: null }] : [];
     return [{ type: 'list', items: s.lines.map((l) => ({ text: l.text, sources: null })) }];
   };
+  const groups = packGroups(content.items);
+  const over = groups.map((g, i) => ({ at: groups.slice(0, i).reduce((n, before) => n + before.items.length, 0), words: m.closure.document.groups[g.group] }));
   const items: ExportBlock[] =
     content.items.length === 0
       ? [{ type: 'paragraph', text: section('handed')?.empty ?? '', sources: null }]
@@ -244,7 +253,9 @@ export function packExportDoc(content: ClosurePackContent, locale: Locale, answe
           {
             type: 'table',
             header: [cols.number, cols.title, cols.kind, cols.version, cols.lifecycle, cols.date, m.closure.package.columns.path],
-            rows: content.items.map((i, n) => [
+            // One kind of file alone needs no name over it.
+            ...(over.length > 1 ? { over } : {}),
+            rows: groups.flatMap((g) => g.items).map((i, n) => [
               formatNumber(locale, n + 1),
               packItemShownName(locale, i),
               packItemShownKind(locale, i),
@@ -270,5 +281,6 @@ export function packExportDoc(content: ClosurePackContent, locale: Locale, answe
     sections: view.sections.map((s) => ({ heading: s.heading, blocks: blocksOf[s.key] })),
     footer: m.exports.preparedWith,
     landscape: false,
+    branding: logo && { logo, accent: null, header: null, footer: null },
   };
 }

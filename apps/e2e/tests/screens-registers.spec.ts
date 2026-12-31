@@ -255,7 +255,8 @@ test('a full table is found again as it was left, once a decision was opened fro
   const last = table.locator('[data-row]').last();
   const named = await last.innerText();
   await last.scrollIntoViewIfNeeded();
-  const down = () => table.evaluate((x) => x.scrollTop);
+  // The table stands in what scrolls, with the line under it.
+  const down = () => table.evaluate((x) => x.parentElement!.parentElement!.scrollTop);
   const left = await down();
   expect(left).toBeGreaterThan(0);
   // Pressed at once, while the browser still tells of the scroll.
@@ -475,7 +476,7 @@ test('R4: the risk’s owner records “Still likely” in one tap, and its revi
   await listedEntry(page, T.testing).click();
   const main = page.getByRole('main');
   const answers = main.getByRole('group', { name: 'Where it stands today' });
-  const moves = main.getByText('Still likely moves its review to 11 March, the next progress report.', { exact: true });
+  const moves = main.getByText('“Still likely” moves its review to 11 March, the next progress report.', { exact: true });
   await expect(moves).toBeVisible();
   await answers.getByRole('button', { name: 'Still likely', exact: true }).click();
   // What was said stands in the question's place.
@@ -640,8 +641,7 @@ test('R10: the risk register exports to Excel, Word and PDF in English and Arabi
   await page.keyboard.press('Escape');
   // Nor do the responsibility matrix and the quality checklist, whose rows nothing marks safe to share outside.
   await page.goto('/plan/scope');
-  await page.getByRole('button', { name: 'More', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Export', exact: true }).click();
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
   const checklist = page.getByRole('dialog', { name: 'Export the deliverables' });
   await expect(checklist.getByRole('button', { name: 'Excel', exact: true })).toBeVisible();
   await expect(checklist.getByText('Only entries safe to share outside')).toHaveCount(0);
@@ -655,7 +655,10 @@ test('R10: the risk register exports to Excel, Word and PDF in English and Arabi
 });
 
 test('Undo after giving a deliverable another milestone puts the one it had back', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/plan/scope');
+  await signInAs(page, USERS.layla.email, '/today');
+  await ensureReading(page.request);
+  await confirmFacts(page.request);
+  await page.goto('/plan/scope');
   const deliverable = async () => {
     await page.getByRole('main').getByRole('list', { name: 'The deliverables' }).getByRole('button', { name: 'Production release', exact: true }).click();
     return page.getByRole('dialog', { name: 'Production release' });

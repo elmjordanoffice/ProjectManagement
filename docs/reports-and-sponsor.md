@@ -89,7 +89,7 @@ Routes follow `docs/spaces-and-registers.md` section 3.3 and `docs/design-system
 | **Live link page** | `/r/[token]` | Anyone holding a live link | The approved, frozen report and nothing else (section 12.8) |
 | **Plan → Budget** | `/plan/budget` | Project manager, co-manager | Step 3b's page gains the forecast to completion (section 7) |
 | **Plan → Stakeholders → Communication plan** | `/plan/stakeholders?view=communication` | Project manager, co-manager | "Schedule this row" gains the report kind, audience, languages and template (section 12.9) |
-| **Run → Commitments** | `/run/commitments` | Project manager, co-manager | The project's confidence trend, which step 3b left to this step (section 5.5) |
+| **Run → Commitments** | `/run/commitments` | Project manager, co-manager | The project's confidence trend, which step 3b left to this step (section 5.5), in the menu of All commitments |
 | **Organisation settings** «إعدادات المؤسسة» | A sheet in the account menu, with no project needed | Organisation owners and admins | Report templates «قوالب التقارير» and the organisation's logo «شعار المؤسسة» (section 12.6) |
 
 **Navigation.**
@@ -182,7 +182,7 @@ Every source exists by the end of step 3b, or step 3a where named.
 | Scope | Client requests past their assessment date | – | Any | No request recorded | Change log (3b) |
 | Schedule | Dates the contract sets that have passed, with their work not done (or, for a milestone owed to a party, neither done nor accepted, nor delivered and waiting to be: E168) | – | Any | No task carries a contract deadline | Schedule deadlines and their sources; acceptances (3a) |
 | Schedule | Dates the contract sets that the Schedule expects to miss | Any | – | As above | The Schedule with unfinished work moved after today (section 6.1) |
-| Schedule | Work on the critical path that is late, or whose owner says it is at risk or will miss; the two are counted apart, and late work is never counted at risk (`packages/domain/src/trouble.ts`) | At risk | Late | No check-in on critical-path work, and none of it late | Due dates; check-ins; the critical path of the moved Schedule |
+| Schedule | Work on the critical path, said as work that holds go-live «تحدد موعد التشغيل», or the end of the work while no work leads to go-live, that is late, or whose owner says it is at risk or will miss; the two are counted apart, and late work is never counted at risk (`packages/domain/src/trouble.ts`) | At risk | Late | No check-in on critical-path work, and none of it late | Due dates; check-ins; the critical path of the moved Schedule |
 | Schedule | The likely finish against the contract date | – | After it | The forecast has too little data (section 6.3) | Section 6 |
 | Schedule | Dependencies past their needed-by date | – | Any | No dependency confirmed | Dependency log (3b) |
 | Schedule | Our contract duties past their date and not marked done | – | Any | No contract rule confirmed | Contract dates (3a); those under "Earlier" are left out |
@@ -435,7 +435,7 @@ Stages, moved into Report by step 3b, is redrawn and gains closure work. Report 
   6. **Prepare the closure report**, the milestone and closure report for the whole project (section 12.2).
 
   The closure pack (handover and acceptance) is Phase 5.
-- **Who sees what:** as step 3b. Client and vendor representatives see the track alone.
+- **Who sees what:** as step 3b. Client and vendor representatives see the four stages alone, without Keeping on course, which is our own work on the project.
 - A project always has a stage, so the track always draws. With no readiness visible to the reader, the track shows alone.
 
 **The track meets every rule for a visual** (`docs/prd.md` section 11, rows 7.17 to 7.26; `docs/design-system.md` sections 14.4 and 14.5):
@@ -589,8 +589,8 @@ As `docs/architecture.md` section 3.9 sets it:
 
 ### 9.6 How the rule is shown
 
-- **Beside the status,** on the sponsor's home, Today, Report and What the sponsor sees: the word and its stone, "Since {date}" «منذ {date}», and "Why" «لماذا». Where nothing counts against the project, Today says "Nothing counts against it today" «لا يُحتسب عليه شيء اليوم». "Last changed {date}, {time}" «آخر تغيير في {date}، {time}» stands in the working behind it ("How we know"), for the readers of the reasons, and on the portfolio's page of a project, beside the day it was worked out: the day a finish date or a reason last changed is not the day the status did.
-- **"Why"** lists the reasons that count, in the reader's words of section 9.2. For the managers it also lists, in a second group headed "Not counting yet" «لم تُحتسب بعد», the reasons that hold but have not held long enough, each with "Counts from {date} if it still holds." «يُحتسب من {date} إذا استمر.»
+- **Beside the status,** on the sponsor's home, Today, Report and What the sponsor sees: the word and its stone, "Since {date}" «منذ {date}», and "Why" «لماذا». Where nothing counts against the project, Today says "Nothing counts against it today" «لا يُحتسب عليه شيء اليوم». "Last changed {date}, {time}" «آخر تغيير في {date}، {time}» stands on the portfolio's page of a project, beside the day it was worked out: the day a finish date or a reason last changed is not the day the status did. Under the reasons themselves, for whoever reads them, where the status's own day is already said, the line is "The dates and reasons behind it last changed {date}, {time}" «آخر تغيير في المواعيد والأسباب التي تستند إليها: {date}، {time}».
+- **"Why"** lists the reasons that count, in the reader's words of section 9.2. For the managers it also lists, in a second group headed "Not counting yet" «لم تُحتسب بعد», the reasons that hold but have not held long enough, each with the day it counts from and how far it is: "Counts from {date} if it still holds: 3 of 10 working days so far." «يُحتسب من {date} إذا استمر، ومضت منه 3 أيام عمل من أصل 10.»
 - **"How this status is set"** opens the wording of section 9.3, the same for every reader.
 - The organisation's leaders without a project role see the status only: its word and stone, and "Since" (`docs/prd.md` section 3.2). Their Today says that the project's own people read the reasons, offers a message to the project manager, and sets the contract's date for go-live beside it. "How this status is set" «كيف تُحدَّد هذه الحالة» opens the rule alone, without the milestone's name: they are given no reason and no forecast.
 
@@ -892,7 +892,7 @@ An organisation can upload its own report templates and branding (E16, `docs/prd
 - a file with no named field, or with a name not in the list below. The refusal lists each unknown name: "{{project.margin}} is not a field Almodeer fills.";
 - a list, table or chart field that is not alone in its paragraph or text box, with the page or slide where it sits.
 
-**The organisation's logo** is uploaded in the same sheet: PNG or JPEG, checked by content, at most 1 MB, and between 64 and 2,000 pixels on its longer side. It is stored like every other file, in S3-compatible storage in me-central-1 (`docs/architecture.md` section 2), with its key, SHA-256 and type on the organisation's row. Only owners and admins change it; the organisation's members read it. It fills `{{org.logo}}`, heads Almodeer's own layouts and the live link page, and leaves approved reports unchanged: an approved report's content names the logo file it used, and replaced logo files are kept, so an export of it uses the same logo.
+**The organisation's logo** is uploaded in the same sheet: PNG or JPEG, checked by content, at most 1 MB, and between 64 and 2,000 pixels on its longer side. It is stored like every other file, in S3-compatible storage in me-central-1 (`docs/architecture.md` section 2), with its key, SHA-256 and type on the organisation's row. Only owners and admins change it; the organisation's members read it. It fills `{{org.logo}}` and stands at the head of every paper that leaves, beside the organisation's name: Almodeer's own layouts in every format, the live link page, and the sheet the manager reads and approves, so that what is approved is what is sent (`apps/server/src/delivery/letterhead.ts` gives it to all of them). A draft shows the logo as it is now; approving writes it into the content. A new logo leaves approved reports unchanged: an approved report's content names the logo file it used, and replaced logo files are kept, so an export of it uses the same logo.
 
 **Named fields.** A field is its name in double braces, typed as text anywhere in the template, and it is found even when its characters carry different formatting. A name ending in `.en` or `.ar` fills in that language only; a template that holds both is offered for "both side by side", and any other for one language.
 

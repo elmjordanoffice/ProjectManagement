@@ -270,11 +270,22 @@ describe('Ask for a date', () => {
     expect(await p.api('layla').notHeard.askForDate.mutate({ projectId: P, taskIds: [sdd] })).toEqual({ asked: [sdd], answerIds: [expect.any(String)], notReached: [], yours: [] });
   });
 
-  it('is the managers’ alone, and passes over work that is not late or is held up', async () => {
+  it('asks about work that is expected to miss its day too, before it is late', async () => {
+    const data = planId('data');
+    const piece = (await p.api('layla').commitments.list.query({ projectId: P })).commitments.find((c) => c.taskId === data)!;
+    expect([piece.overdue, piece.due < (await p.api('layla').plan.get.query({ projectId: P })).tasks.find((t) => t.id === data)!.expected!]).toEqual([false, true]);
+    // It is the client's to bring, so nobody is asked here until the manager says that they have asked.
+    expect(await p.api('layla').notHeard.askForDate.mutate({ projectId: P, taskIds: [data] })).toEqual({ asked: [], answerIds: [], notReached: [{ taskId: data, name: piece.name, owners: [{ name: 'Salma Rahman', ours: false }] }], yours: [] });
+    const { asked, answerIds } = await p.api('layla').notHeard.askForDate.mutate({ projectId: P, taskIds: [data], inPerson: true });
+    expect(asked).toEqual([data]);
+    await p.api('layla').notHeard.takeBack.mutate({ projectId: P, answerIds });
+  });
+
+  it('is the managers’ alone, and passes over work that is done or held up', async () => {
     for (const who of [...NOT_THE_MANAGERS, 'faris'] as const) {
       expect([who, await refusal(p.api(who).notHeard.askForDate.mutate({ projectId: P, taskIds: [planId('sdd')] }))]).toEqual([who, 'FORBIDDEN notAllowed']);
       expect([who, await refusal(p.api(who).notHeard.askedForDate.query({ projectId: P }))]).toEqual([who, 'FORBIDDEN notAllowed']);
     }
-    expect(await p.api('layla').notHeard.askForDate.mutate({ projectId: P, taskIds: [planId('review')], inPerson: true })).toEqual({ asked: [], answerIds: [], notReached: [], yours: [] });
+    expect(await p.api('layla').notHeard.askForDate.mutate({ projectId: P, taskIds: [planId('review'), planId('sponsor')], inPerson: true })).toEqual({ asked: [], answerIds: [], notReached: [], yours: [] });
   });
 });

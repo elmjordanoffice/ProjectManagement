@@ -3,15 +3,16 @@ import type { ReasonView, StatusView } from './data';
 import { buildingLines, forWords, topRisks, whyLines, wordsReader, workingSaid } from './words';
 
 const MONEY = { currency: 'SAR', digits: 2 };
-const base = { since: '2027-03-08', counting: true, countsFrom: null, count: 1 };
+const base = { since: '2027-03-08', counting: true, countsFrom: null, held: null, count: 1 };
 
 /** The demo's status on 10 March 2027, as the server sends it to each reader (docs/reports-and-sponsor.md section 9.8). */
 const contract: ReasonView = { ...base, key: 'contract_date_missed', items: [{ name: 'Solution design accepted', due: '2027-03-07', source: 'Annex B, M2', other: null, owedToParty: true }] };
-const likely: ReasonView = { since: '2027-03-10', counting: false, countsFrom: '2027-03-24', count: 1, key: 'likely_after_contract', firstOn: '2027-03-10', likely: '2027-12-08', contract: '2027-08-31', back: null };
+const likely: ReasonView = { since: '2027-03-10', counting: false, countsFrom: '2027-03-24', held: { days: 3, of: 10 }, count: 1, key: 'likely_after_contract', firstOn: '2027-03-10', likely: '2027-12-08', contract: '2027-08-31', back: null };
 const cost = (amounts: boolean): ReasonView => ({
   since: '2027-03-10',
   counting: false,
   countsFrom: '2027-03-24',
+  held: { days: 3, of: 10 },
   count: 1,
   key: 'cost_forecast_over',
   firstOn: '2027-03-10',
@@ -28,13 +29,13 @@ describe('the status in each reader’s words', () => {
   it('reads the managers’ reasons and what is not counting yet, with the day each counts from', () => {
     expect(whyLines('en', view('manager', [contract])).map((l) => l.text)).toEqual(['Solution design accepted was due on 7 March 2027 (Annex B, M2) and is not done or accepted.']);
     expect(buildingLines('en', view('manager', [], [likely, cost(true)])).map((l) => [l.text, l.countsFrom])).toEqual([
-      ['The likely finish at the pace so far, 8 December 2027, has been after the contract date, 31 August 2027, since 10 March 2027.', 'Counts from 24 March 2027 if it still holds.'],
-      ['Since 10 March 2027, the work would cost SAR\u00a03,908,653.85 if costs carry on as they have so far, above the budget of SAR\u00a03,600,000.', 'Counts from 24 March 2027 if it still holds.'],
+      ['The likely finish at the pace so far, 8 December 2027, has been after the contract date, 31 August 2027, since 10 March 2027.', 'Counts from 24 March 2027 if it still holds: 3 of 10 working days so far.'],
+      ['Since 10 March 2027, the work would cost SAR\u00a03,908,653.85 if costs carry on as they have so far, above the budget of SAR\u00a03,600,000.', 'Counts from 24 March 2027 if it still holds: 3 of 10 working days so far.'],
     ]);
   });
 
   it('gives a team member or an observer the cost reason without an amount, which the server never sends them', () => {
-    const counting = { ...cost(false), counting: true, since: '2027-03-24', countsFrom: null };
+    const counting = { ...cost(false), counting: true, since: '2027-03-24', countsFrom: null, held: null };
     expect(whyLines('en', view('other', [counting])).map((l) => l.text)).toEqual(['Since 10 March 2027, the work would cost more than the budget if costs carry on as they have so far.']);
     expect(wordsReader({ reader: 'sponsor' })).toBe('sponsor');
     expect(wordsReader({ reader: 'leader' })).toBe('other');

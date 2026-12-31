@@ -36,7 +36,7 @@ export function ReportTemplates({ adding, onAdding }: { adding: boolean; onAddin
                   {templates.length ? (
                     <Rows label={w.name}>
                       {templates.map(({ id, name, type, language, fields }) => (
-                        <Row key={id} name={name} note={<Facts of={[old.kind[type], old.languages[language], pluralise(locale, w.fields, fields.length)]} />} open={{ onPress: () => setOpen(id) }} />
+                        <Row key={id} name={name} note={<Facts of={[old.kind[type], old.languages[language], pluralise(locale, w.fields, fields.length)]} />} open={{ onPress: () => setOpen(id) }} caret />
                       ))}
                     </Rows>
                   ) : (

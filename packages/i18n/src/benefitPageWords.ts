@@ -131,6 +131,12 @@ export function benefitsHeadline(at: HeadlineAt, counts: Partial<Record<BenefitS
   return benefits.stopped(at);
 }
 
+/** The head of Benefits in one sentence. Before go-live it gives the day that is due, while that is to come. */
+export function benefitsHead(at: HeadlineAt, counts: Partial<Record<BenefitStateForWords, number>>, untold: { noTarget: number; notByLive: number }, liveBy: string | null): string {
+  const waits = Object.entries(counts).every(([state, n]) => state === 'not_started' || !n) && !!counts.not_started && !untold.notByLive;
+  return waits && liveBy ? interpolate(benefitPageWords(at.locale).liveBy, { date: slipDay(at, liveBy) }) : benefitsHeadline(at, counts, untold).lines.join(' ');
+}
+
 /** Where one benefit stands, for its page's large thing. A figure still to go is null where there is none. */
 export type BenefitStanding =
   | { is: 'realised' | 'stopped' | 'met' | 'starts'; on: string }
@@ -139,7 +145,8 @@ export type BenefitStanding =
   | { is: 'awaited'; still: number | null; for: string }
   | { is: 'short'; still: number; by: string | null }
   | { is: 'early'; more: 1 | 2 | 3 }
-  | { is: 'noTarget' | 'empty' | 'live' | 'after' | 'undated' | 'unset' };
+  | { is: 'live'; /** The day go-live is due, while that is to come. */ by: string | null }
+  | { is: 'noTarget' | 'empty' | 'after' | 'undated' | 'unset' };
 
 export function benefitHeadline(at: HeadlineAt, of: BenefitStanding, m: Measure): HeadlineSaid {
   const { benefit } = headlines;
@@ -163,6 +170,11 @@ export function benefitHeadline(at: HeadlineAt, of: BenefitStanding, m: Measure)
     default:
       return benefit[of.is](at);
   }
+}
+
+/** The same in one sentence, beside its name. */
+export function benefitHead(at: HeadlineAt, of: BenefitStanding, m: Measure): string {
+  return of.is === 'live' && of.by ? interpolate(benefitPageWords(at.locale).page.liveBy, { date: slipDay(at, of.by) }) : benefitHeadline(at, of, m).lines.join(' ');
 }
 
 /** A period's place in the drawing. */

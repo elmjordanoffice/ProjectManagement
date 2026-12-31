@@ -81,8 +81,8 @@ export function Finishes({ today, label, projects, alone = false, onList }: Fini
             );
           if (kind === 'end') {
             const { day, under: stands } = say.projectEnds(p);
-            // What the page over the drawing has said of it isn't said again; what stands under a name goes here where there is none.
-            const under = alone === 'told' ? stands.filter((bit) => !bit.strong) : alone && p.note ? [...stands, { words: p.note }] : stands;
+            // How late it is and what that rests on were said over the drawing where they are told there. What stands under a name goes here where there is none.
+            const under = alone === 'told' ? (stands.some((bit) => bit.strong) ? [] : stands) : alone && p.note ? [...stands, { words: p.note }] : stands;
             if (phone)
               return (
                 <Words as="note" weight="600" tone={day.late ? 'lateInk' : 'ink'}>
@@ -95,9 +95,11 @@ export function Finishes({ today, label, projects, alone = false, onList }: Fini
                 <Words as="name" tone={day.late ? 'lateInk' : 'ink'} balance>
                   {day.words}
                 </Words>
-                <Words as="note" tone="mute">
-                  <Under of={under} />
-                </Words>
+                {under.length ? (
+                  <Words as="note" tone="mute">
+                    <Under of={under} />
+                  </Words>
+                ) : null}
               </View>
             );
           }

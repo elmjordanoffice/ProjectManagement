@@ -1,4 +1,4 @@
-import { Children } from 'react';
+import { Children, type ReactNode } from 'react';
 import { View } from 'react-native';
 import Svg, { Rect } from 'react-native-svg';
 import { FIGURE_GROWS } from '@almodeer/tokens';
@@ -17,7 +17,7 @@ import { Words } from '../Words';
 import type { LateRow, LeadFootProps, LeadLineProps } from './contract';
 import { Beside, Digits } from './Figure';
 import { Settles, settles } from './Settles';
-import { useTileRoom } from './Tile';
+import { Tile, useTileRoom } from './Tile';
 
 /** The lead tile's figure and the sentence it begins. It is the tile's heading, read as one: "19 commitments wait on two late tasks". */
 export function LeadLine({ figure, unit, words }: LeadLineProps) {
@@ -151,6 +151,16 @@ function DayTicks({ of, days }: { of: string; days: number }) {
         ))}
       </Svg>
     </View>
+  );
+}
+
+/** The one tile of a page with nothing on it yet, whose title says what is missing: a line on what belongs there, and the way to begin. */
+export function BeginTile({ words, children }: { words: string; children?: ReactNode }) {
+  return (
+    <Tile tone="lead" size="full">
+      <Words balance style={{ maxWidth: 620 }}>{words}</Words>
+      {children ? <LeadFoot>{children}</LeadFoot> : null}
+    </Tile>
   );
 }
 

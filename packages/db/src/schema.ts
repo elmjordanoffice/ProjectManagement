@@ -771,6 +771,8 @@ export const commitmentCheckin = pgTable('commitment_checkin', {
   checkedOn: date('checked_on', { mode: 'string' }).notNull(),
   /** When the owner says overdue work will land (0015, app.expect_landing). */
   expectedOn: date('expected_on', { mode: 'string' }),
+  /** Whom that day was given to, of our side, where it was given to them (0208, app.tell_landing); they read it through app.told_days alone. */
+  told: uuid('told').array(),
   /** The share of the work the task had before this answer reported another one, for taking the answer back (0145). */
   percentBefore: smallint('percent_before'),
   /** When it was given, where that was before it was recorded: without a connection (0182). */

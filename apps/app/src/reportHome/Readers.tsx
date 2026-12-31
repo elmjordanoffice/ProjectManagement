@@ -61,7 +61,7 @@ export function Readers({ stage }: { stage: Stage }) {
         </Tile>
       )}
       {known ? <Missing stage={stage} size="lead" /> : null}
-      <StagesTile stage={stage} size={known ? 'beside' : 'full'} />
+      <StagesTile stage={stage} today={today} size={known ? 'beside' : 'full'} />
     </TilePage>
   );
 }

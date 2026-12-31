@@ -19,8 +19,11 @@ export function FinalCost({ seen: { page, forecast }, href }: { seen: BudgetSeen
   const inside = ends !== null && ends < planned ? planned - ends : 0n;
   // Money already past the budget is over it whatever the forecast says.
   const past = over > 0n ? over : spent > planned ? spent - planned : 0n;
+  const share = forecast.earnedShare ?? 0;
+  // Work that has cost no more than it is worth sets no pace: the rest is counted at its budget.
+  const under = ends === forecast.asBudgetedMinor ? w.sums.plan : share < 1 ? interpolate(t.atPace, { percent: slipShare(locale, share) }) : t.ifSo;
   return (
-    <Tile tone={over > 0n ? 'risk' : 'plain'} name={ends === null ? t.budget.trim() : t.final} under={ends === null ? undefined : over > 0n ? t.atPace : t.ifSo} open={ends === null ? undefined : { href, words: t.openForecast }}>
+    <Tile tone={over > 0n ? 'risk' : 'plain'} name={ends === null ? t.budget.trim() : t.final} under={ends === null ? undefined : under} open={ends === null ? undefined : { href, words: t.openForecast }}>
       <Figure size="sum" value={write(ends ?? planned)} unit={currencyName(locale, page.currency, write(ends ?? planned))} />
       {over > 0n ? null : (
         <Words as="note" tone="mute" style={{ marginTop: 6 }}>

@@ -1,5 +1,5 @@
 import { headlines, portfolioPageWords } from '@almodeer/i18n';
-import { Act, Go, PageHead, Tile, TileActs, TilePage, useLook, useTilesInFrame, Words } from '../kit';
+import { Act, BeginTile, Go, PageHead, Tile, TileActs, TilePage, useLook, useTilesInFrame, Words } from '../kit';
 import { ORG_PAGE_HREF } from '../organisation/pages';
 import { NEW_PROJECT } from '../shell/navOrder';
 import type { PortfolioActs } from './PortfolioView';
@@ -19,14 +19,13 @@ export function NoProjects({ acts }: { acts: PortfolioActs }) {
         </>
       }
     >
-      <Tile size="full">
-        <Words style={{ maxWidth: 560 }}>{acts.creates ? w.empty.says : `${w.empty.says} ${w.empty.noCreate}`}</Words>
+      <BeginTile words={acts.creates ? w.empty.says : `${w.empty.says} ${w.empty.noCreate}`}>
         {acts.creates ? (
-          <TileActs>
-            <Go href={NEW_PROJECT}>{w.newProject}</Go>
-          </TileActs>
+          <Go arrow href={NEW_PROJECT}>
+            {w.newProject}
+          </Go>
         ) : null}
-      </Tile>
+      </BeginTile>
       {acts.unnamed ? (
         <Tile size="full" name={w.unnamed.name}>
           <Words style={{ maxWidth: 560 }}>{w.unnamed.says}</Words>

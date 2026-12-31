@@ -66,11 +66,23 @@ describe('the page’s large thing', () => {
 
 describe('the path and the way on', () => {
   it('says a stage with what is ready and whether the project is there', () => {
-    expect(both((l) => stageSaid(l, { name: l === 'en' ? 'Starting up' : 'الانطلاق', is: 'now', checks: { ready: 2, total: 5 } }))).toEqual(['Starting up, 2 of 5 ready, the management stage now', 'الانطلاق، 2 من 5 جاهزة، مرحلة الإدارة الآن']);
-    expect(stageSaid('en', { name: 'Closing', is: 'ahead', checks: null })).toBe('Closing');
-    expect(stageSaid('en', { name: 'Starting up', is: 'passed', checks: null })).toBe('Starting up, passed');
-    expect(both((l) => stageNote(l, { is: 'passed', checks: { ready: 5, total: 5 } }))).toEqual(['5 of 5 ready, passed', '5 من 5 جاهزة، مرحلة سابقة']);
-    expect([stageNote('en', { is: 'now', checks: { ready: 2, total: 5 } }), stageNote('en', { is: 'ahead', checks: null })]).toEqual(['2 of 5 ready', null]);
+    const today = '2027-03-10';
+    const checks = (ready: number, total: number) => ({ ready, total, open: total - ready });
+    expect(both((locale) => stageSaid({ locale, today }, { name: locale === 'en' ? 'Starting up' : 'الانطلاق', is: 'now', checks: checks(2, 5), leftOn: null }))).toEqual(['Starting up, 2 of 5 ready, the management stage now', 'الانطلاق، 2 من 5 جاهزة، مرحلة الإدارة الآن']);
+    const en = { locale: 'en', today } as const;
+    expect(stageSaid(en, { name: 'Closing', is: 'ahead', checks: null, leftOn: null })).toBe('Closing');
+    expect(stageSaid(en, { name: 'Starting up', is: 'passed', checks: null, leftOn: null })).toBe('Starting up, passed');
+    expect([stageNote(en, { is: 'now', checks: checks(2, 5), leftOn: null }), stageNote(en, { is: 'ahead', checks: null, leftOn: null })]).toEqual(['2 of 5 ready', null]);
+  });
+
+  it('says of a stage behind the project the day it was passed and what it was left with, never how much was ready', () => {
+    const today = '2027-03-10';
+    const passed = (ready: number, leftOn: string | null) => both((locale) => stageNote({ locale, today }, { is: 'passed', checks: { ready, total: 6, open: 6 - ready }, leftOn })!.replaceAll('\u00a0', ' '));
+    expect(passed(6, '2027-02-03')).toEqual(['Passed on 3 February', 'اجتازها المشروع في 3 فبراير']);
+    expect(passed(1, '2026-03-15')).toEqual(['Passed on 15 March 2026, 5 still open', 'اجتازها المشروع في 15 مارس 2026، بقيت 5 بنود مفتوحة']);
+    // No day is guessed where none is known.
+    expect(passed(5, null)).toEqual(['Passed, 1 still open', 'مرحلة سابقة، بقي بند واحد مفتوحًا']);
+    expect(stageSaid({ locale: 'en', today }, { name: 'Planning', is: 'passed', checks: { ready: 1, total: 6, open: 5 }, leftOn: '2027-02-03' }).replaceAll('\u00a0', ' ')).toBe('Planning, passed on 3 February, 5 still open');
   });
 
   it('says how much stays open when the project moves on', () => {

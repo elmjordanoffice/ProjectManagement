@@ -1082,7 +1082,7 @@ test('the plan says when Go-live lands and what that rests on, keeps its contrac
 
 test('a task waiting on late work names every late piece that holds it up first, not its own owner, and opens them', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/run/commitments?view=list');
-  await expect(heading(page, 'Commitments')).toBeVisible();
+  await expect(heading(page, 'All commitments')).toBeVisible();
   // The row says what it waits for, not "Less is done than the plan expects by now"; what it waits for says the same of what
   // holds it up, so the two late pieces stand at the head of the list, late on their own.
   const table = page.getByRole('table', { name: 'Commitments, by cause' });

@@ -16,6 +16,18 @@ export function movedOn(offset: number, far: number, rtl: boolean): number {
   return Math.min(Math.max(rtl ? far - offset : offset, 0), Math.max(far, 0));
 }
 
+/** The columns by what they are parts of, those beside each other together: from which to which, and the name over them. */
+export function partsOver(columns: readonly { over?: string }[]): { over: string | undefined; from: number; to: number }[] {
+  const parts: { over: string | undefined; from: number; to: number }[] = [];
+  columns.forEach(({ over }, i) => {
+    const last = parts.at(-1);
+    // The first column stays where the rest slide under it, so it is never one with those beside it.
+    if (last && last.from > 0 && last.over === over) last.to = i + 1;
+    else parts.push({ over, from: i, to: i + 1 });
+  });
+  return parts;
+}
+
 const sum = (all: readonly number[]) => all.reduce((a, b) => a + b, 0);
 
 /**

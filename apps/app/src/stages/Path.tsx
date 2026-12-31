@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { readyOf, stageNote, stageSaid, stagesPageWords } from '@almodeer/i18n';
+import { stageNote, stageSaid, stagesPageWords } from '@almodeer/i18n';
 import { most } from '@almodeer/tokens';
 import { Stones } from '../drawings';
 import { Target, useLook, usePage, Words } from '../kit';
@@ -12,6 +12,7 @@ import type { Stage } from '@almodeer/domain';
 
 export interface PathProps {
   now: Stage;
+  today: string;
   /** None for whoever is given the path alone: its stages open nothing then. */
   checks: Checks | null;
   /** Where a stage's checks are. */
@@ -34,15 +35,17 @@ export function Path(props: PathProps) {
   return usePage().width / scale < LYING ? <PathDown {...props} /> : <Lying {...props} />;
 }
 
-function Lying({ now, checks, pageOf, here = true }: PathProps) {
+function Lying({ now, today, checks, pageOf, here = true }: PathProps) {
   const { c, locale, scale } = useLook();
   const { path } = stagesPageWords(locale);
   const [width, setWidth] = useState(0);
-  const stages = pathOf(now, checks);
-  const stones = stonesIn(stages.map((stage) => stage.checks?.total ?? 0), (width - GAP * (stages.length - 2)) / (stages.length - 1), scale);
-  const along = stages.pop()!;
+  const all = pathOf(now, checks);
+  const stages = all.filter(({ is }) => is !== 'along');
+  const along = all.find(({ is }) => is === 'along');
+  const stones = stonesIn(all.map((stage) => stage.checks?.total ?? 0), (width - GAP * (stages.length - 1)) / stages.length, scale);
   const bracket = { height: 7, borderColor: c.planned, borderBottomWidth: 1.5 };
-  const words = (stage: PathStage) => <Stage stage={stage} href={hrefOf(stage, checks, pageOf, here)} />;
+  const at = { locale, today };
+  const words = (stage: PathStage) => <Stage stage={stage} today={today} href={hrefOf(stage, checks, pageOf, here)} />;
   return (
     <View role="group" aria-label={path.label} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       <View style={{ flexDirection: 'row', gap: GAP }}>
@@ -59,29 +62,31 @@ function Lying({ now, checks, pageOf, here = true }: PathProps) {
             </View>
             {stage.checks ? (
               <View style={{ marginTop: 20, gap: 6 }}>
-                <Count of={stage.checks} {...stones} />
+                <Count of={stage.checks} says={stageNote(at, stage)!} {...stones} />
               </View>
             ) : null}
           </View>
         ))}
       </View>
       {/* Alongside the middle two, from the start of the second to the end of the third: the same four columns again. */}
-      <View style={{ flexDirection: 'row', gap: GAP, marginTop: 28 }}>
-        <View style={{ flex: 1 }} />
-        <View style={{ flex: 1, minWidth: 0, gap: 8 }}>
-          <View aria-hidden style={[bracket, { borderStartWidth: 1.5, marginEnd: -GAP }]} />
-          {words(along)}
+      {along ? (
+        <View style={{ flexDirection: 'row', gap: GAP, marginTop: 28 }}>
+          <View style={{ flex: 1 }} />
+          <View style={{ flex: 1, minWidth: 0, gap: 8 }}>
+            <View aria-hidden style={[bracket, { borderStartWidth: 1.5, marginEnd: -GAP }]} />
+            {words(along)}
+          </View>
+          <View style={{ flex: 1, minWidth: 0, gap: 8 }}>
+            <View aria-hidden style={[bracket, { borderEndWidth: 1.5 }]} />
+            {along.checks ? (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', alignContent: 'center', columnGap: 10, minHeight: 44 }}>
+                <Count of={along.checks} says={stageNote(at, along)!} {...stones} />
+              </View>
+            ) : null}
+          </View>
+          <View style={{ flex: 1 }} />
         </View>
-        <View style={{ flex: 1, minWidth: 0, gap: 8 }}>
-          <View aria-hidden style={[bracket, { borderEndWidth: 1.5 }]} />
-          {along.checks ? (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', alignContent: 'center', columnGap: 10, minHeight: 44 }}>
-              <Count of={along.checks} {...stones} />
-            </View>
-          ) : null}
-        </View>
-        <View style={{ flex: 1 }} />
-      </View>
+      ) : null}
     </View>
   );
 }
@@ -91,7 +96,7 @@ const CARET = 12;
 const RAIL = 20;
 
 /** The same way from the top down, for a narrow page and for a tile beside another. */
-export function PathDown({ now, checks, pageOf, here = true, tall = false }: PathProps & { /** Its lengths take the height that a taller tile beside it leaves. */ tall?: boolean }) {
+export function PathDown({ now, today, checks, pageOf, here = true, tall = false }: PathProps & { /** Its lengths take the height that a taller tile beside it leaves. */ tall?: boolean }) {
   const { c, locale, scale } = useLook();
   const { path } = stagesPageWords(locale);
   // Large letters leave the stones no room at the row's end, so every row has them under its words.
@@ -104,7 +109,7 @@ export function PathDown({ now, checks, pageOf, here = true, tall = false }: Pat
             {stage.is === 'along' ? null : <View style={{ flex: 1, width: LINE[stage.is], backgroundColor: stage.is === 'ahead' ? c.planned : c.ink }} />}
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Stage stage={stage} href={hrefOf(stage, checks, pageOf, here)} end={stage.checks && !under ? <Checked of={stage.checks} size={1.05} /> : null} note={stageNote(locale, stage)} />
+            <Stage stage={stage} today={today} href={hrefOf(stage, checks, pageOf, here)} end={stage.checks && !under ? <Checked of={stage.checks} size={1.05} /> : null} note={stageNote({ locale, today }, stage)} />
             {stage.checks && under ? (
               <View style={{ marginTop: 4 }}>
                 <Checked of={stage.checks} size={1.05} />
@@ -138,13 +143,12 @@ function Checked({ of, size, rowsOf = (total) => [total] }: { of: Counted; size:
 }
 
 /** The stones and their count. The button over them is heard with both. */
-function Count({ of, ...stones }: { of: Counted; size: number; rowsOf: (total: number) => number[] }) {
-  const { locale } = useLook();
+function Count({ of, says, ...stones }: { of: Counted; says: string; size: number; rowsOf: (total: number) => number[] }) {
   return (
     <>
       <Checked of={of} {...stones} />
       <Words as="note" tone="mute" hidden>
-        {readyOf(locale, of)}
+        {says}
       </Words>
     </>
   );
@@ -153,10 +157,10 @@ function Count({ of, ...stones }: { of: Counted; size: number; rowsOf: (total: n
 const hrefOf = (stage: PathStage, checks: Checks | null, pageOf: PathProps['pageOf'], here: boolean) => (checks && !(here && stage.is === 'now') ? pageOf(stage.id) : null);
 
 /** A stage's name, which opens its checks unless they are on the page already. The one the project is in has larger letters. */
-function Stage({ stage, href, note, end }: { stage: PathStage; href: string | null; note?: string | null; end?: ReactNode }) {
+function Stage({ stage, today, href, note, end }: { stage: PathStage; today: string; href: string | null; note?: string | null; end?: ReactNode }) {
   const { c, locale, m } = useLook();
   const name = m.stages[stage.id];
-  const said = stageSaid(locale, { name, is: stage.is, checks: stage.checks });
+  const said = stageSaid({ locale, today }, { ...stage, name });
   const words = (hovered: boolean) => (
     <>
       <View style={{ flexShrink: 1, minWidth: 0 }}>

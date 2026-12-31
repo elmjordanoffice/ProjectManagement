@@ -6,9 +6,14 @@ import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { View, type TextInput } from 'react-native';
 import type { KnowledgeKind } from '@almodeer/domain';
 import { foundAbout, joinList, knowledgePageWords, pluralise } from '@almodeer/i18n';
+import { corners } from '@almodeer/tokens';
 import { Act, Acts, Col, Cols, Filter, Heading, Showing, useFound, useLanding, useLook, usePage, Words } from '../../kit';
+import { edge } from '../../kit/edge';
+import { pressedIn } from '../../kit/parts/Buttons';
 import { FindBox, NoCover } from '../../kit/sheet';
 import { Target } from '../../kit/Target';
+import { Icon } from '../../ui/Icon';
+import { PlusIcon } from '../../ui/icons';
 import type { OrgLesson } from '../data';
 import { FilterPanel } from './panels';
 import { Grid, KindBlock, LARGE, LargeBlock, LessonRows, useKindWords } from './Things';
@@ -31,13 +36,15 @@ export interface LibraryProps {
   items: readonly LibraryItem[];
   /** The lessons that stand over the Library already, because they fit the open project. */
   above: ReadonlySet<string>;
+  /** The lessons that the page counts in its headline and names under it, where none is offered here. */
+  named: ReadonlySet<string>;
   today: string;
   address: Address;
   onOpen: (id: string) => void;
   onAdd: (kind: KnowledgeKind | null) => void;
 }
 
-export function Library({ lessons, items, above, today, address, onOpen, onAdd }: LibraryProps) {
+export function Library({ lessons, items, above, named, today, address, onOpen, onAdd }: LibraryProps) {
   const { layout, locale, scale } = useLook();
   const words = knowledgePageWords(locale);
   const w = words.library;
@@ -74,7 +81,8 @@ export function Library({ lessons, items, above, today, address, onOpen, onAdd }
   if (looking) {
     body = (
       <View style={{ marginTop: phone ? 32 : 44, gap: 24 }}>
-        <Words as="title" heading={1}>
+        {/* The page keeps its name over it while something is looked for. */}
+        <Words as="title" heading={2}>
           {says}
         </Words>
         {hits.length ? <Grid of={hits} label={says} labelled {...shape} /> : <Words tone="mute">{words.found.noneHow}</Words>}
@@ -120,7 +128,7 @@ export function Library({ lessons, items, above, today, address, onOpen, onAdd }
           ) : kind ? (
             <Grid of={kind === 'due' ? due : newest(of(kind))} label={kind === 'due' ? w.due : kinds.all(kind)} labelled={kind === 'due'} {...shape} />
           ) : (
-            <Everything of={of} above={above} lessons={lessons.length} onKind={choose} {...shape} />
+            <Everything of={(k) => (k === 'lesson' ? of(k).filter((t) => !named.has(t.id)) : of(k))} above={above} lessons={lessons.length} onKind={choose} {...shape} />
           )}
         </View>
       </>
@@ -145,18 +153,7 @@ export function Library({ lessons, items, above, today, address, onOpen, onAdd }
             ) : null}
             {phone ? null : <View style={{ marginStart: 'auto' }}>{add}</View>}
           </View>
-          {tags.length ? (
-            <View style={{ flexDirection: phone ? 'column' : 'row', alignItems: phone ? 'stretch' : 'center', columnGap: 22, marginTop: 10 }}>
-              {phone ? null : (
-                <Words as="note" tone="mute">
-                  {w.tags}
-                </Words>
-              )}
-              <View style={{ flexShrink: 1 }}>
-                <Filter small label={w.tags} kinds={tags.map((tag) => ({ id: tag, words: tag }))} chosen={at.tag ?? ''} onChoose={(tag) => put({ tag: tag === at.tag ? null : tag })} />
-              </View>
-            </View>
-          ) : null}
+          {tags.length ? <Tags of={tags} chosen={at.tag} onChoose={(tag) => put({ tag: tag === at.tag ? null : tag })} /> : null}
         </>
       ) : null}
       {body}
@@ -166,6 +163,35 @@ export function Library({ lessons, items, above, today, address, onOpen, onAdd }
         </View>
       ) : null}
       {filtering ? <FilterPanel lessons={lessons} now={at.narrow} onNarrow={(narrow) => (put({ kind: 'lesson', narrow }), setFiltering(false))} onClose={() => setFiltering(false)} /> : null}
+    </View>
+  );
+}
+
+/** The tags in use, as small chips after their name. The chosen one has a dark edge, and a second press lets it go. */
+function Tags({ of, chosen, onChoose }: { of: readonly string[]; chosen: string | null; onChoose: (tag: string) => void }) {
+  const { c, layout, locale } = useLook();
+  const w = knowledgePageWords(locale).library;
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, marginTop: 10 }}>
+      <Words as="note" tone="mute" style={{ marginEnd: 4 }}>
+        {w.tags}
+      </Words>
+      <View role="group" aria-label={w.tags} style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 8, flexShrink: 1 }}>
+        {of.map((tag) => {
+          const on = tag === chosen;
+          return (
+            <Target key={tag} to={{ onPress: () => onChoose(tag) }} {...pressedIn(on)} style={{ minHeight: layout === 'phone' ? 44 : 40, justifyContent: 'center', maxWidth: '100%' }}>
+              {({ hovered }) => (
+                <View style={[{ paddingVertical: 4, paddingHorizontal: 12, borderRadius: corners.field, backgroundColor: c.raised }, on ? edge(c.ink, 2) : edge(hovered ? c.control : c.hair)]}>
+                  <Words as="note" weight="500">
+                    {tag}
+                  </Words>
+                </View>
+              )}
+            </Target>
+          );
+        })}
+      </View>
     </View>
   );
 }
@@ -216,9 +242,9 @@ function Everything({ of, above, lessons, onKind, ...shape }: { of: (kind: Thing
   );
 }
 
-/** The first day: three empty pages where a guide, a term and a form will stand. Each is the way to add one. */
+/** The first day: three empty pages where a guide, a term and a form will stand. Each is the way to add one, and has the sign of it. */
 function Waits({ onAdd }: { onAdd: (kind: KnowledgeKind | null) => void }) {
-  const { layout, locale } = useLook();
+  const { c, layout, locale } = useLook();
   const w = knowledgePageWords(locale).library;
   const kinds = useKindWords();
   const width = layout === 'phone' ? 100 : 140;
@@ -231,7 +257,12 @@ function Waits({ onAdd }: { onAdd: (kind: KnowledgeKind | null) => void }) {
             {({ hovered }) => (
               <>
                 <NoCover heard width={width} strong={hovered}>
-                  {kinds.one(kind)}
+                  <View style={{ alignItems: 'center', gap: 8 }}>
+                    <Icon icon={PlusIcon} weight="bold" size={18} color={c.ink} />
+                    <Words as="note" weight="600" align="center">
+                      {kinds.one(kind)}
+                    </Words>
+                  </View>
                 </NoCover>
                 <Words as="note" tone="mute">
                   {w.waits[kind]}
