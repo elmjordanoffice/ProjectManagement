@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { contractDateText, unlinkedDates } from './finishWords';
 import { chancesSaid, releaseChancesSaid } from './foresightWords';
 import { forecastSentence, reasonLines, type ForecastForWords } from './reportingWords';
-import { goLiveDays, goLiveSaid, slipDue, slipSoBy, slipText } from './slipWords';
+import { goLiveDays, goLiveSaid, slipDue, slipSoBy, slipText, slipTwice } from './slipWords';
 
 const saturday = { on: '2027-05-15', by: '2027-05-13', holiday: false };
 const plain = (s: string) => s.replace(/[\u2066-\u2069]/g, '').replaceAll('\u00a0', ' ');
@@ -56,6 +56,9 @@ describe('go-live on a day off', () => {
     expect(plain(releaseChancesSaid('en', release, (day) => day, 'the due day')!.count!)).toBe('2 of 6 make the due day. Slowest: 2027-05-13.');
   });
 
+  it('is said with two days, as a date the contract gives twice is, so no landing is joined to one of them', () => {
+    expect([slipTwice({ on: saturday.by, off: saturday }), slipTwice({ on: '2027-06-15', or: '2027-06-22' }), slipTwice({ on: '2027-08-31', or: null }), slipTwice({ on: '2027-08-31' })]).toEqual([true, true, false, false]);
+  });
   it('stands so in its small line and in what is heard of it', () => {
     const due = { on: saturday.by, off: saturday };
     expect(goLiveDays(en, due, lands).map((bits) => plain(slipText(bits)))).toEqual(['15 May (a Saturday, so by 13 May) in the contract', '1 Jun at the pace so far']);
