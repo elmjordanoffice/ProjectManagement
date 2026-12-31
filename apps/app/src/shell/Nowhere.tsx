@@ -13,36 +13,33 @@ const WIDE = 480;
 
 /** An address that is no page of Almodeer: what looks for it, and the last pages this person had open. */
 export function Nowhere() {
-  const { layout, locale, m, scale } = useLook();
+  const { locale, m, scale } = useLook();
   const { openSearch } = useShell();
   const last = useLastPages();
   const w = m.unknownPage;
   const says = headlines.states.nowhere({ locale });
-  const phone = layout === 'phone';
   useInFrame({ name: spoken(says) });
   return (
     <Brief
-      top={
-        <>
-          <LargeThing says={says} />
-          <View style={{ marginTop: phone ? 24 : 28, maxWidth: WIDE * scale, gap: 32 }}>
-            <LooksLikeSearch onPress={openSearch}>{w.search}</LooksLikeSearch>
-            {last.length ? (
-              <View>
-                <Words as="note" tone="mute" heading={2}>
-                  {w.were}
-                </Words>
-                <Rows label={w.were}>
-                  {last.map((page) => (
-                    <Row key={page.key} name={<Words weight="500">{page.label(m)}</Words>} open={{ href: page.href }} caret />
-                  ))}
-                </Rows>
-              </View>
-            ) : (
-              <Act href="/today">{w.today}</Act>
-            )}
-          </View>
-        </>
+      top={<LargeThing says={says} />}
+      first={
+        <View style={{ maxWidth: WIDE * scale, gap: 32 }}>
+          <LooksLikeSearch onPress={openSearch}>{w.search}</LooksLikeSearch>
+          {last.length ? (
+            <View>
+              <Words as="note" tone="mute" heading={2}>
+                {w.were}
+              </Words>
+              <Rows label={w.were}>
+                {last.map((page) => (
+                  <Row key={page.key} name={<Words weight="500">{page.label(m)}</Words>} open={{ href: page.href }} caret />
+                ))}
+              </Rows>
+            </View>
+          ) : (
+            <Act href="/today">{w.today}</Act>
+          )}
+        </View>
       }
     />
   );

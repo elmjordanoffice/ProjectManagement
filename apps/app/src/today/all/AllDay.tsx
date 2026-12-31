@@ -67,7 +67,7 @@ function TheDay({ of, today }: { of: ReturnType<typeof useAllDay>; today: string
         // On a phone the first thing to do stands above the tab bar, so the page's line is one line there and its rest stands before the day.
         head={
           phone ? (
-            <PageHead on={today} title={says.lines[0]!} line={[lost.length ? all.notLoaded(lost) : says.lines[1], date].filter(Boolean).join(' · ')} onAsk={ask} />
+            <PageHead on={today} title={says.lines[0]!} line={lost.length ? all.notLoaded(lost) : [says.lines[1], say.weekday(today)].filter(Boolean).join(' · ')} onAsk={ask} />
           ) : (
             <PageHead on={today} title={spoken(says)} line={lost.length ? `${date}\n${uncounted}` : say.under(say.greet(new Date().getHours(), me.user.name), date)} onAsk={ask} />
           )

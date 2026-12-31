@@ -6,7 +6,6 @@ import { Panel } from '../kit/parts/Panel';
 import { useSeesPlan } from '../plan/data';
 import { managesRegisters } from '../registers/views';
 import { useSession } from '../state/session';
-import { isWeb } from '../ui/web';
 import { later } from './later';
 import { useAgileNav } from './nav';
 
@@ -29,9 +28,8 @@ const panel = (title: (m: Messages, locale: Locale, failed: boolean) => string) 
     );
   };
 
-/** Opens the page that is open with a task over it. A phone has every part of the app from the start, and no address to load one at. */
+/** Opens the page that is open with a task over it. */
 const withTask = (taskId: string) => {
-  if (!isWeb) return undefined;
   const here = new URL(window.location.href);
   here.searchParams.set('task', taskId);
   return here.pathname + here.search;

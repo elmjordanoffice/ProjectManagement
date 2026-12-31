@@ -4,7 +4,7 @@
  * beside it has the landings from there (whatIf/landings.ts), so the plan as it is and a change never disagree; for everyone
  * else they are worked out here from the Schedule, by the same rule.
  */
-import { likelyOf, type Finish, type FinishForecast } from '@almodeer/domain';
+import { goLiveLands, likelyOf, type Finish, type FinishForecast } from '@almodeer/domain';
 import { createCalendar } from '@almodeer/schedule';
 import type { Landings, Milestone } from '../drawings/slip/contract';
 import type { Day } from '../kit/hand';
@@ -55,6 +55,12 @@ function heldBy(goLive: string, { links, tasks }: Pick<Snapshot, 'links' | 'task
   return found;
 }
 
+/** Whether a phase was linked to go-live, which nobody is told of by the dates: the Schedule leaves out a link on a phase. */
+export function phaseBefore({ tasks, links }: Pick<Snapshot, 'tasks' | 'links'>, goLive: string | undefined): boolean {
+  const byId = new Map(tasks.map((task) => [task.id, task]));
+  return links.some(({ predecessorId, successorId }) => successorId === goLive && byId.get(predecessorId)?.summary);
+}
+
 /** When each date lands, by its task, worked out from the Schedule: go-live's from its forecast, a release's from the work left in it, any other's from the pace of the whole. */
 export function landsFrom(plan: Snapshot, finish: Finish | null, forecast: Forecast | null): Landings {
   const calendar = createCalendar({ workingWeekdays: plan.calendar.workingWeekdays, holidays: plan.calendar.holidays });
@@ -63,7 +69,7 @@ export function landsFrom(plan: Snapshot, finish: Finish | null, forecast: Forec
     plan.tasks
       .filter((task) => task.contractDate && task.status !== 'done')
       .map((task) => {
-        if (task.id === plan.keyDate?.taskId) return [task.id, { plan: finish?.restToPlan?.on ?? null, pace: finish?.atPace?.on ?? null }];
+        if (task.id === plan.keyDate?.taskId) return [task.id, finish ? goLiveLands(finish) : { plan: null, pace: null }];
         // A day that has passed says nothing of when something still to be done will land.
         const lands = task.expected && task.expected >= plan.today ? task.expected : null;
         return [task.id, { plan: lands, pace: task.atPace ?? (lands && likelyOf(lands, plan.today, calendar, pace)) }];

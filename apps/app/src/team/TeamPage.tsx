@@ -9,7 +9,7 @@ import { View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { firstName, names, type TeamPageWords } from '@almodeer/i18n';
 import { Face } from '../drawings';
-import { Brief, Either, Go, LargeThing, Loading, NotLoaded, Row, Rows, Second, useInFrame, useLook, Words } from '../kit';
+import { Acts, Brief, Either, Go, Heading, LargeThing, Loading, NotLoaded, Row, Rows, Second, useInFrame, useLook, Words } from '../kit';
 import { usePersonSheet } from '../people/PersonSheet';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { managesOrganisation } from '@almodeer/domain';
@@ -46,16 +46,16 @@ export function TeamPage() {
   const views = useTeamViews();
   const unheard = views.asked ? views.failed : null;
   if (read && !unheard && !(views.asked && views.waits)) return <Loaded read={read} missing={missing} views={views} />;
-  return <Framed top={error ? <NotLoaded error={error} onRetry={retry} /> : unheard ? <NotLoaded error={unheard.error} onRetry={unheard.retry} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 6 }]} />} />;
+  return <Framed waiting top={error ? <NotLoaded error={error} onRetry={retry} /> : unheard ? <NotLoaded error={unheard.error} onRetry={unheard.retry} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 6 }]} />} />;
 }
 
-export function Framed({ top, end, children }: { top: ReactNode; end?: ReactNode; children?: ReactNode }) {
+export function Framed({ top, first, waiting, children }: { top: ReactNode; first?: ReactNode; waiting?: boolean; children?: ReactNode }) {
   const { m } = useLook();
   const back = { words: m.nav.spaces.plan, href: '/plan' };
   const name = m.team.title;
   useInFrame({ name, back });
   return (
-    <Brief name={name} end={end} top={top}>
+    <Brief name={name} waiting={waiting} top={top} first={first}>
       {children}
     </Brief>
   );
@@ -95,45 +95,54 @@ function Loaded({ read, missing, views: { offered, view } }: { read: TeamRead; m
   const waits = { shut: shut.length, over: over.length };
   // Whoever hasn't been invited yet: the page's one action is theirs, and the next one's after it.
   const next = shut.find((x) => invitationOf(x, read.invitations) === null && invitable(x, owns)) ?? null;
-  const tools = (leads: boolean) => (
+  const tools = (
     <Tools
       w={w}
       offered={offered}
       view={view}
       onView={(to) => router.push(HREF[to])}
-      next={leads && next ? { words: w.inviteOf(firstName(next.name)), onPress: () => setBeside({ what: 'invite', of: next }) } : null}
-      someone={invites ? { words: edits ? w.adding.title : w.inviteSomeone, leads: leads && crew.people < 2, onPress: () => setBeside(someone) } : null}
+      someone={invites ? { words: edits ? w.adding.title : w.inviteSomeone, leads: view === 'team' && crew.people < 2, onPress: () => setBeside(someone) } : null}
     />
   );
   const led = crew.people > 1 && (waits.shut > 0 || waits.over > 0);
   return (
     <>
       {view === 'duties' ? (
-        <Duties read={read} w={w} tools={tools(false)} />
+        <Duties read={read} w={w} tools={tools} />
       ) : (
         <Framed
-          end={
-            led ? (
-              <Words as="note" tone="mute">
-                {w.crewOf(crew.people, crew.parties)}
-              </Words>
-            ) : null
-          }
           top={
             <>
-              <LargeThing says={teamHeadline({ locale, today: read.today }, read.parties, waits)} />
-              {led && shut.length ? <Words style={{ marginTop: 8, maxWidth: 640 }}>{names(locale, shut.map((x) => firstName(x.name)))}</Words> : null}
-              {led && over.length ? (
-                <View style={{ marginTop: 16, maxWidth: 640 }}>
-                  <Rows label={w.many}>
-                    {over.map(({ person, over: how }) => (
-                      <Row key={person.id} face={<Face {...faceOf(person, 'internal', read.me)} size="small" />} name={person.name} note={w.overOf(how)} open={{ onPress: () => people.open(person.id) }} />
-                    ))}
-                  </Rows>
-                </View>
-              ) : null}
-              {tools(true)}
+              <LargeThing says={teamHeadline({ locale, today: read.today }, read.parties, waits)} line={led ? w.crewOf(crew.people, crew.parties) : undefined} />
+              {tools}
             </>
+          }
+          first={
+            led ? (
+              <View style={{ gap: 24 }}>
+                {shut.length ? (
+                  <View style={{ gap: 14 }}>
+                    <Words style={{ maxWidth: 640 }}>{names(locale, shut.map((x) => firstName(x.name)))}</Words>
+                    {next ? (
+                      <Acts>
+                        <Go onPress={() => setBeside({ what: 'invite', of: next })}>{w.inviteOf(firstName(next.name))}</Go>
+                      </Acts>
+                    ) : null}
+                  </View>
+                ) : null}
+                {over.length ? (
+                  <View>
+                    {/* The headline says it where nobody waits to be let in. */}
+                    {shut.length ? <Heading size="name">{w.many}</Heading> : null}
+                    <Rows label={w.many}>
+                      {over.map(({ person, over: how }) => (
+                        <Row key={person.id} face={<Face {...faceOf(person, 'internal', read.me)} size="small" />} name={person.name} note={w.overOf(how)} open={{ onPress: () => people.open(person.id) }} />
+                      ))}
+                    </Rows>
+                  </View>
+                ) : null}
+              </View>
+            ) : null
           }
         >
           <Crew
@@ -161,17 +170,14 @@ function Loaded({ read, missing, views: { offered, view } }: { read: TeamRead; m
   );
 }
 
-/** The two views, inviting whoever is next of those who can't sign in yet, and bringing somebody onto the project. */
-function Tools({ w, offered, view, onView, next, someone }: { w: TeamPageWords; offered: readonly TeamView[]; view: TeamView; onView: (to: TeamView) => void; next: { words: string; onPress: () => void } | null; someone: { words: string; leads: boolean; onPress: () => void } | null }) {
+/** The two views, and bringing somebody onto the project. */
+function Tools({ w, offered, view, onView, someone }: { w: TeamPageWords; offered: readonly TeamView[]; view: TeamView; onView: (to: TeamView) => void; someone: { words: string; leads: boolean; onPress: () => void } | null }) {
   const Button = someone?.leads ? Go : Second;
   if (offered.length < 2 && !someone) return null;
   return (
     <View style={{ marginTop: 24, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 24, rowGap: 16 }}>
       {offered.length > 1 ? <Either label={w.views.label} ways={offered.map((id) => ({ id, words: w.views[id] }))} chosen={view} onChoose={onView} /> : <View />}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 8 }}>
-        {next ? <Go onPress={next.onPress}>{next.words}</Go> : null}
-        {someone ? <Button onPress={someone.onPress}>{someone.words}</Button> : null}
-      </View>
+      {someone ? <Button onPress={someone.onPress}>{someone.words}</Button> : null}
     </View>
   );
 }

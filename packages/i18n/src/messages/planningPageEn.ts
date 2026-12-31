@@ -3,7 +3,8 @@ export const planningPageEn = {
   title: 'Plan the next sprint',
   /** The page that the arrow leads back to. */
   back: 'Sprint',
-  starts: 'Starts once {sprint} closes, from {date}',
+  /** Its days stand beside its name, and it may start as soon as the one before it has closed. */
+  starts: 'Can start early, from {date}, once {sprint} closes',
   startsOnce: 'Starts once {sprint} closes',
   start: 'Start {sprint}',
   started: '{sprint} has started',
@@ -36,6 +37,6 @@ export const planningPageEn = {
   who: 'Who does what',
   empty: { title: 'The backlog is empty', words: 'What the team will do waits there, in the order it will be done.', add: 'Add the first item' },
   allIn: 'Everything in the backlog is in a sprint already.',
-  none: { title: 'No sprint is laid out after this one', first: 'No sprint is laid out yet', add: 'Add sprints' },
+  none: { title: 'No sprint is laid out after this one', first: 'No sprint is laid out yet', words: 'The project manager or the team lead lays them out.', add: 'Add sprints' },
   list: 'The backlog',
 };

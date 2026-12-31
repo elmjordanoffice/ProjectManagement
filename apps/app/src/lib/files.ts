@@ -1,8 +1,8 @@
-import { Platform } from 'react-native';
+import { Linking, Platform } from 'react-native';
 import { getDocumentAsync } from 'expo-document-picker';
+import { API_URL } from './config';
+import { fileNameFrom } from './disposition';
 import { sendForm } from './send';
-
-export { openFileLink } from './openFile';
 
 /** A file the person chose, ready to upload. */
 export interface PickedFile {
@@ -63,4 +63,28 @@ export async function uploadDocument(projectId: string, picked: PickedFile, kind
   } catch (unanswered) {
     return { ok: false, error: 'failed', unanswered };
   }
+}
+
+/**
+ * Downloads a file from a signed, short-lived link. On the web the file is fetched first and saved
+ * from memory, so a refused or failed link is reported by throwing instead of replacing the app with
+ * the server's error page; phones hand the link to the system.
+ */
+export async function openFileLink(path: string): Promise<void> {
+  const url = `${API_URL}${path}`;
+  if (Platform.OS === 'web' && typeof document !== 'undefined') {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`download failed with status ${response.status}`);
+    const href = URL.createObjectURL(await response.blob());
+    const a = document.createElement('a');
+    a.href = href;
+    a.download = fileNameFrom(response.headers.get('content-disposition')) ?? '';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    // Kept a while after the click, since some browsers read the file only once saving has started.
+    setTimeout(() => URL.revokeObjectURL(href), 60_000);
+    return;
+  }
+  await Linking.openURL(url);
 }

@@ -7,7 +7,7 @@
  * by which day, and nothing that is ours alone. The rest (`composeBrief`) is the manager's own: whose
  * each piece is, how far it is, what is late, and what is still open in the contract.
  */
-import { byOwedDay, callOwed, owedTask, stillTheirs, type CallOwed, type OwedInput } from './callBrief';
+import { byOwedDay, callOwed, owedTask, stillTheirs, type AskedDelivery, type CallOwed, type OwedInput } from './callBrief';
 import { byRisk, type Commitment, type MeetingWith } from './commitments';
 import { isLateOrAtRisk } from './trouble';
 import type { FindingKind, OBLIGATION_KINDS, Severity, Side } from './contract';
@@ -110,10 +110,11 @@ export interface MeetingSheet {
 /**
  * The part of a brief that may lie on the table. A client, a vendor or a sponsor reads what is owed to them and what
  * they owe, the same as on a call; the team reads what it waits for and its own work of the next two weeks. It holds
- * nobody's lateness, no share done, no forecast, nothing an owner has said, and no gap in our own records. A vendor's
- * never says what the client's contract sets.
+ * nobody's lateness, no share done, no forecast, nothing an owner has said, and no gap in our own records. A client's and
+ * a vendor's say of each piece what their own page says of it (`onTheirPage`), and a vendor's never says what the client's
+ * contract sets.
  */
-export function meetingSheet(input: MeetingInput & Pick<OwedInput, 'contractDates' | 'dependencies'>): MeetingSheet {
+export function meetingSheet(input: MeetingInput & Pick<OwedInput, 'contractDates' | 'dependencies'> & { asked: ReadonlyMap<string, AskedDelivery> }): MeetingSheet {
   const people = themOf(input);
   const { commitments } = input;
   if (input.with === 'team') {
@@ -136,7 +137,8 @@ export function meetingSheet(input: MeetingInput & Pick<OwedInput, 'contractDate
       parties: theirs,
       people,
       commitments,
-      contractDates: input.with === 'vendor' ? new Map() : input.contractDates,
+      contractDates: input.with === 'vendor' ? null : input.contractDates,
+      ...(input.with === 'sponsor' ? {} : { asked: input.asked }),
       dependencies: input.dependencies,
     }),
     asks: {

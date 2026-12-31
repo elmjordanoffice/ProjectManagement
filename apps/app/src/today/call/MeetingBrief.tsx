@@ -88,18 +88,11 @@ function TheMeeting({ brief }: { brief: Meeting }) {
           tools
         )
       }
-      top={
-        <>
-          <LargeThing says={sheetSays(brief, locale)} />
-          <Words tone="mute" style={{ marginTop: 8 }}>
-            {w.asOfOf(today)}
-          </Words>
-        </>
-      }
+      top={<LargeThing says={sheetSays(brief, locale)} line={w.asOfOf(today)} />}
     >
-      <Band close>
+      <Band>
         {rows.map(([one, other], i) => (
-          <View key={i} style={{ marginTop: phone ? 28 : 40 }}>
+          <View key={i} style={{ marginTop: i ? (phone ? 28 : 40) : 0 }}>
             <Beside one={one} other={other} />
           </View>
         ))}

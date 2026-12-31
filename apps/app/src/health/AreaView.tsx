@@ -78,7 +78,7 @@ export function AreaView({ seen, acts, area, opens }: AreaViewProps) {
       {area.domain === 'schedule' ? (
         <>
           <GroupHeading>{w.tiles.ends}</GroupHeading>
-          <Finish at={at} seen={seen} opens={opens} />
+          <Finish at={at} seen={seen} press={press} opens={opens} />
         </>
       ) : null}
     </TilePage>

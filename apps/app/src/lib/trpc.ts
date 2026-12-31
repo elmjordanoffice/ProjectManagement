@@ -2,9 +2,9 @@ import { createTRPCClient, httpBatchLink, splitLink, TRPCClientError } from '@tr
 import { createTRPCContext } from '@trpc/tanstack-react-query';
 import superjson from 'superjson';
 import type { AppRouter } from '@almodeer/server/router';
+import { API_URL } from './config';
 import { felt } from './felt';
 import { heard } from './heard';
-import { request } from './request';
 
 export const { TRPCProvider, useTRPC, useTRPCClient } = createTRPCContext<AppRouter>();
 
@@ -29,10 +29,10 @@ const FRAME_ASKS: ReadonlySet<string> = new Set(['matters.list', 'status.finishe
 export function createClient(org?: string) {
   const together = () =>
     httpBatchLink({
-      url: '/trpc',
+      url: `${API_URL}/trpc`,
       transformer: superjson,
       headers: () => orgHeaders(org),
-      fetch: (path, init) => request(String(path), init as RequestInit),
+      fetch: (url, init) => fetch(url, { ...(init as RequestInit), credentials: 'include' }),
     });
   return createTRPCClient<AppRouter>({ links: [felt(), heard(), splitLink({ condition: ({ path }) => FRAME_ASKS.has(path), true: together(), false: together() })] });
 }

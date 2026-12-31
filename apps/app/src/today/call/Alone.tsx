@@ -21,15 +21,15 @@ export function Alone({ call }: { call: CallBrief }) {
   const w = callDayWords(locale, today);
   if (topics.isError && !topics.data) return <NotLoaded error={topics.error} onRetry={() => void topics.refetch()} />;
   if (!topics.data) return <Loading blocks={[{ kind: 'title' }, { kind: 'drawing', height: 120 }]} />;
-  const { reviews, decisions, keyDate } = topics.data;
-  const raised = reviews.length + decisions.length > 0;
+  const { reviews, decisions, delivered, keyDate } = topics.data;
+  const raised = reviews.length + decisions.length + delivered.length > 0;
   return (
     <View style={{ paddingTop: 4, paddingBottom: 8, gap: layout === 'phone' ? 28 : 24 }}>
       {raised || keyDate ? (
         <Cols apart={28}>
           {raised ? (
             <Col of={6} narrow={6}>
-              <Raised reviews={reviews} decisions={decisions} />
+              <Raised delivered={delivered} reviews={reviews} decisions={decisions} />
             </Col>
           ) : null}
           {keyDate ? (
@@ -46,13 +46,23 @@ export function Alone({ call }: { call: CallBrief }) {
   );
 }
 
-/** Their own review, which waits for late work of ours, and what the sponsor still has to decide about them. */
-function Raised({ reviews, decisions }: { reviews: readonly CallReview[]; decisions: CallTopics['decisions'] }) {
+/** What waits for their answer, their own review, which waits for late work of ours, and what the sponsor still has to decide about them. */
+function Raised({ delivered, reviews, decisions }: { delivered: CallTopics['delivered']; reviews: readonly CallReview[]; decisions: CallTopics['decisions'] }) {
   const { locale } = useLook();
   const { go, openTask, today } = useDayPage();
   const w = callDayWords(locale, today);
   return (
     <View style={{ gap: 20 }}>
+      {delivered.length ? (
+        <View role="region" aria-label={w.alone.delivered}>
+          <Heading size="name">{w.alone.delivered}</Heading>
+          <Rows>
+            {delivered.map((d) => (
+              <DatedRow key={d.taskId} when={{ on: d.on }} today={today} name={d.name} note={w.askedOf(d.asked)} open={openTask(d.taskId)} />
+            ))}
+          </Rows>
+        </View>
+      ) : null}
       {reviews.map((review) => (
         <View key={review.taskId} role="region" aria-label={`${w.alone.review}${reviews.length > 1 ? `: ${review.name}` : ''}`}>
           <Heading size="name">{w.alone.review}</Heading>

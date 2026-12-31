@@ -49,9 +49,9 @@ describe('the words of Today over several projects', () => {
   });
 
   it('says where moving the unfinished work puts the date the contract turns on', () => {
-    expect(strip(en.movesOf({ name: 'Go-live', before: '2027-09-16', after: '2027-09-26' }))).toBe('Moving them puts Go-live on 26 September');
-    expect(strip(en.movesOf({ name: 'Go-live', before: '2027-09-16', after: '2027-09-16' }))).toBe('Moving them leaves Go-live on 16 September');
-    expect(strip(ar.movesOf({ name: 'Go-live', before: '2027-09-16', after: '2027-09-26' }))).toBe('نقلها يجعل موعد Go-live في 26 سبتمبر');
+    expect(strip(en.movesOf({ before: '2027-09-16', after: '2027-09-26' }))).toBe('Moving them puts go-live on 26 September');
+    expect(strip(en.movesOf({ before: '2027-09-16', after: '2027-09-16' }))).toBe('Moving them leaves go-live on 16 September');
+    expect(strip(ar.movesOf({ before: '2027-09-16', after: '2027-09-26' }))).toBe('نقلها يجعل موعد التشغيل في 26 سبتمبر');
   });
 
   it('says what hasn’t been heard, and since when', () => {

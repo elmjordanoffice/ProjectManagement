@@ -10,7 +10,6 @@
  */
 import { ARABIC, secondCount } from './counts';
 import { formatDate, formatNumber, type Locale } from './format';
-import { pluralRules } from './intl';
 import { ar as arabic } from './messages/ar';
 import { en as english } from './messages/en';
 import { arabicMillions } from './moneyFormat';
@@ -58,7 +57,7 @@ const atStart = (n: number, one: string, many: string) => opening(inLine(n, one,
 
 /** An Arabic noun beside its count: one, two, 3 to 10, 11 to 99, and round hundreds where they differ («يوم» after 100). */
 type Noun = readonly [one: string, two: string, few: string, many: string, hundreds?: string];
-const RULES = pluralRules('ar');
+const RULES = new Intl.PluralRules('ar');
 function pick(n: number, [one, two, few, many, hundreds = many]: Noun): string {
   if (n === 1) return one;
   if (n === 2) return two;

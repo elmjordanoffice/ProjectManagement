@@ -30,7 +30,7 @@ export function Rise({ forecast, chart, due, stands, w, today, tall }: { forecas
   const roomOf = useWorkRoom();
   const { one, release: r } = w.backlog;
   const running = forecast.case !== 'delivered';
-  const size = w.size(forecast.unit, forecast.scope);
+  const size = w.workSize(forecast.unit, forecast.scope);
   const first = chart.points[0]?.scope ?? forecast.scope;
   const each = forecast.flow ? forecast.flow.perWeek : forecast.perSprint;
   const days = daysAhead(forecast, chart, today);

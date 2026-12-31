@@ -7,7 +7,6 @@ import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client
 import { CACHE_VERSION, PERSIST_MAX_AGE, persister, queryClient, refreshKept, shouldPersist } from '../src/lib/query';
 import { TRPCProvider, createClient } from '../src/lib/trpc';
 import { LookProvider } from '../src/kit/look';
-import { OnPhone } from '../src/phone/OnPhone';
 import { Launch } from '../src/shell/Launch';
 import { Whole } from '../src/shell/Missing';
 import { useLetters } from '../src/theme/faces';
@@ -22,9 +21,7 @@ function Root() {
       <StatusBar style={t.appearance === 'dark' ? 'light' : 'dark'} />
       {ready ? (
         <Whole>
-          <OnPhone>
-            <Slot />
-          </OnPhone>
+          <Slot />
         </Whole>
       ) : (
         <Launch />

@@ -22,6 +22,7 @@ import { registerHref } from '../registers/registerHref';
 import { useSaid } from '../plan/said';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { useShut } from '../state/goOn';
+import { useSession } from '../state/session';
 import { LEVEL } from '../tasks/pieces';
 import { STONE_OF } from '../task/Voices';
 import { initialsOf } from '../ui';
@@ -48,6 +49,8 @@ interface Who {
   me: boolean;
 }
 
+type Person = StandupTeamView['people'][number];
+
 export function StandupView({ page, sprintId }: { page: Work; /** Null in flow, whose stand-up belongs to no sprint. */ sprintId: string | null }) {
   const { w, flow, projectId, phone } = page;
   const trpc = useTRPC();
@@ -55,16 +58,21 @@ export function StandupView({ page, sprintId }: { page: Work; /** Null in flow, 
   const mine = useQuery(trpc.standup.mine.queryOptions({ projectId }, { enabled: !!projectId }));
   const records = summary.data?.canRecord ?? false;
   const team = useQuery(trpc.standup.team.queryOptions({ projectId }, { enabled: !!projectId && records }));
-  const [writing, setWriting] = useState<StandupTeamView['people'][number] | null>(null);
+  const [writing, setWriting] = useState<Person | null>(null);
   const shut = useShut(writing, setWriting);
   if (summary.isError) return <NotLoaded error={summary.error} onRetry={() => void summary.refetch()} />;
   if (!summary.data || mine.isPending || (records && team.isPending)) return <Loading blocks={[{ kind: 'title' }, { kind: 'rows', count: phone ? 3 : 4 }]} />;
   const s = summary.data;
   const opens = s.summary.case !== 'not_running' && s.summary.asked > 0;
   // Whoever still has something here is asked about first; for the others only a line for the day can be written down.
-  const rests = (p: StandupTeamView['people'][number]) => p.items.every((i) => i.done);
+  const rests = (p: Person) => p.items.every((i) => i.done);
   const others = (team.data?.people ?? []).filter((p) => p.id !== mine.data?.personId).sort((a, b) => Number(rests(a)) - Number(rests(b)));
-  const told = (id: string): Today => s.answers.find((a) => a.personId === id && a.asTold !== null) ?? NOTHING_SAID;
+  /** What was said today, by them or for them: the count over the page and a person's row read the same answer. */
+  const answerOf = (id: string) => s.answers.find((a) => a.personId === id);
+  const told = (id: string): Today => {
+    const answer = answerOf(id);
+    return answer && answer.asTold !== null ? answer : NOTHING_SAID;
+  };
   return (
     <View style={{ gap: phone ? 30 : 34, paddingTop: 8, maxWidth: 1104 }}>
       <View aria-live="polite">
@@ -78,62 +86,90 @@ export function StandupView({ page, sprintId }: { page: Work; /** Null in flow, 
         ) : null}
       </View>
       {mine.isError ? <NotLoaded error={mine.error} onRetry={() => void mine.refetch()} /> : mine.data ? <Mine page={page} view={mine.data} /> : null}
+      {s.answers.length ? <Given page={page} answers={s.answers} canIssue={records} /> : null}
       {records && team.isError ? (
         <Part title={w.standup.others}>
           <NotLoaded error={team.error} onRetry={() => void team.refetch()} />
         </Part>
       ) : others.length ? (
         <Part title={w.standup.others} note={w.standup.othersNote}>
-          {others.flatMap((person) => {
-            const items = person.items.filter((i) => !i.done);
-            const first = person === others[0];
-            const write = (
-              <Act small landing={`write:${person.id}`} onPress={() => setWriting(person)}>
-                {w.first(w.standup.record, person.name)}
-              </Act>
-            );
-            if (!items.length) return [<Rested key={person.id} page={page} name={person.name} first={first} end={write} />];
-            return items.map((item, i) => (
-              <SayRow
-                key={`${person.id}:${item.id}`}
-                page={page}
-                who={{ id: person.id, name: person.name, me: false }}
-                item={item}
-                today={told(person.id)}
-                sprintId={sprintId}
-                first={first && i === 0}
-                asks={!person.hasAccount}
-                brings={i === 0 && !person.hasAccount}
-                end={i === 0 ? write : null}
-              />
-            ));
-          })}
+          {others.map((person, i) => (
+            <PersonRow key={person.id} page={page} person={person} answer={answerOf(person.id) ?? null} first={!i} onWrite={() => setWriting(person)} />
+          ))}
         </Part>
       ) : null}
-      {s.answers.length ? <Given page={page} answers={s.answers} canIssue={records} /> : null}
       <AcceptBox page={page} />
       {writing ? <WritePanel key={writing.id} page={page} person={writing} today={told(writing.id)} sprintId={sprintId} onClose={shut} /> : null}
     </View>
   );
 }
 
-/** Somebody whose items here are all done: their line for the day can still be written down. */
-function Rested({ page, name, first, end }: { page: Work; name: string; first: boolean; end: ReactNode }) {
+/** Somebody else at the stand-up: what stands today of each item they hold, and the one way to write down what they said. */
+function PersonRow({ page, person, answer, first, onWrite }: { page: Work; person: Person; answer: StandupSummaryView['answers'][number] | null; first: boolean; onWrite: () => void }) {
   const { w, voices } = page;
   const { c, layout, scale } = useLook();
-  const wide = layout === 'desktop' && scale < 1.5;
+  const wide = layout !== 'phone' && scale < 1.5;
+  const open = person.items.filter((i) => !i.done);
   return (
-    <View role="listitem" aria-label={name} style={[{ borderTopWidth: first ? 0 : 1, borderColor: c.hair, paddingVertical: 16 }, wide ? { flexDirection: 'row', alignItems: 'center', gap: 28 } : { gap: 12 }]}>
-      <View style={[LEVEL, { flexDirection: 'row', alignItems: 'center', gap: 12 }, wide ? { flex: 1, minWidth: 0 } : null]}>
-        <Face initials={initialsOf(name)} side={voices.side(name)} size="small" />
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Words weight="600">{w.own(name)}</Words>
-          <Words as="note" tone="mute">
-            {w.standup.allDone}
-          </Words>
+    <View role="listitem" aria-label={person.name} style={[{ borderTopWidth: first ? 0 : 1, borderColor: c.hair, paddingVertical: 16 }, wide ? { flexDirection: 'row', alignItems: 'flex-start', gap: 28 } : { gap: 10 }]}>
+      <View style={[{ flexDirection: 'row', gap: 12 }, wide ? { flex: 1, minWidth: 0 } : null]}>
+        <Face initials={initialsOf(person.name)} side={voices.side(person.name)} size="small" />
+        <View style={{ flex: 1, minWidth: 0, gap: 6, paddingTop: 4 }}>
+          <Words weight="600">{w.own(person.name)}</Words>
+          {open.length ? (
+            open.map((item) => <Stands key={item.id} page={page} person={person} item={item} answer={answer} />)
+          ) : (
+            <Words as="note" tone="mute">
+              {w.standup.allDone}
+            </Words>
+          )}
         </View>
       </View>
-      <View style={[{ alignItems: 'flex-start' }, wide ? { width: 540 } : null]}>{end}</View>
+      <View style={wide ? null : { alignItems: 'flex-start', paddingStart: 44 }}>
+        <Act small landing={`write:${person.id}`} onPress={onWrite}>
+          {w.first(w.standup.record, person.name)}
+        </Act>
+      </View>
+    </View>
+  );
+}
+
+/** One of their items as it stands today: that it is stuck, or how sure they are. Where they said one themselves and somebody was told the other, both. */
+function Stands({ page, person, item, answer }: { page: Work; person: Person; item: Person['items'][number]; answer: StandupSummaryView['answers'][number] | null }) {
+  const { w, voices, today } = page;
+  const stuck = answer && whyOf(answer, item.id) !== null;
+  const last = voices.of(item.id, person.id);
+  const now = last?.checkedOn === today ? last.confidence : null;
+  const by = (told: string | null) => (told ? w.person(w.standup.toldTo, told) : w.first(w.standup.themselves, person.name));
+  const word = (level: Confidence) => (level === 'will_miss' ? w.standup.miss : w.standup.levels[level]);
+  const both = !!stuck && !!now && !answer.asTold !== !last?.recordedBy;
+  const said = [
+    ...(stuck ? [{ state: 'risk' as const, words: w.standup.levels.stuck, by: both ? by(answer.asTold) : null }] : []),
+    ...(now && (both || !stuck) ? [{ state: STONE_OF[now], words: word(now), by: both ? by(last!.recordedBy) : null }] : []),
+  ];
+  return (
+    <View style={{ gap: 2 }}>
+      <Words as="note" record="whole">
+        {item.name}
+      </Words>
+      {said.map((one) => (
+        <View key={one.words} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Stone state={one.state} />
+          <Words as="note" weight="600" style={{ flexShrink: 1 }}>
+            {one.words}
+            {one.by ? (
+              <Words as="note" tone="mute" weight="400">
+                {` · ${one.by}`}
+              </Words>
+            ) : null}
+          </Words>
+        </View>
+      ))}
+      {!said.length && item.confidence ? (
+        <Words as="note" tone="mute">
+          {w.fill(w.standup.lastSaid, { level: word(item.confidence) })}
+        </Words>
+      ) : null}
     </View>
   );
 }
@@ -170,7 +206,7 @@ function Meanwhile({ page, words, by }: { page: Pick<Work, 'w'>; words: string |
   );
 }
 
-const answerOf = ({ version, todayLine, stuck }: SaidToday) => ({ version, todayLine, stuck: [...stuck] });
+const saved = ({ version, todayLine, stuck }: SaidToday) => ({ version, todayLine, stuck: [...stuck] });
 
 /**
  * How a day's answer is saved: the whole of it, with what was typed in it, over the answer it was read from. Where somebody
@@ -183,7 +219,7 @@ function useToday(page: Pick<Work, 'projectId'>, sprintId: string | null) {
   const { m } = useLook();
   const save = useMutation({
     mutationFn: ({ who, today, typed }: { who: Who; today: Today; typed: Typed; then?: (r: { teamLead: string | null }) => void }) =>
-      client.standup.answer.mutate({ projectId: page.projectId, sprintId, personId: who.me ? null : who.id, ...answerOf(withTyped(today, typed)) }),
+      client.standup.answer.mutate({ projectId: page.projectId, sprintId, personId: who.me ? null : who.id, ...saved(withTyped(today, typed)) }),
     meta: { saysWhy: true },
     onSuccess: async (r, { then }) => {
       await Promise.all([refresh(), sprints()]);
@@ -222,7 +258,7 @@ function Mine({ page, view }: { page: Work; view: StandupCardView }) {
       {open.length ? (
         <Part title={w.standup.yours}>
           {open.map((item, i) => (
-            <SayRow key={item.id} page={page} who={me} item={item} today={today} sprintId={sprintId} first={i === 0} asks lead={view.teamLead} />
+            <SayRow key={item.id} page={page} who={me} item={item} today={today} sprintId={sprintId} first={i === 0} lead={view.teamLead} />
           ))}
         </Part>
       ) : (
@@ -256,24 +292,21 @@ interface SayRowProps {
   today: Today;
   sprintId: string | null;
   first: boolean;
-  /** The four words are pressed here. Of somebody with an account they are theirs to say. */
-  asks: boolean;
   /** Whom the reader's own trouble reaches. */
   lead?: string | null;
-  end?: ReactNode;
   /** In a panel whose one button sends all that is typed in it. */
   together?: boolean;
-  /** What was typed earlier of this person's day and is back is said over the first of their items, where nothing else says it. */
-  brings?: boolean;
 }
 
-function SayRow({ page, who, item, today, sprintId, first, asks, lead = null, end, together = false, brings = false }: SayRowProps) {
+/** One item with the four words, pressed by whoever holds it, or for somebody without an account by whom they told. */
+function SayRow({ page, who, item, today, sprintId, first, lead = null, together = false }: SayRowProps) {
   const { w, items, columns, voices, projectId, say } = page;
   const { c, layout, scale, m } = useLook();
   const client = useTRPCClient();
   const refresh = useRefreshRituals();
   const sprints = useRefreshSprints();
   const { open: openTask } = useTaskSheet();
+  const { me } = useSession();
   const on = items.find((i) => i.id === item.id);
   const column = columns.find((x) => x.id === on?.columnId);
   const kept = whyOf(today, item.id);
@@ -309,7 +342,7 @@ function SayRow({ page, who, item, today, sprintId, first, asks, lead = null, en
   });
   const back = useMutation({
     mutationFn: async () => {
-      if (kept) return client.standup.answer.mutate({ projectId, sprintId, personId: who.me ? null : who.id, ...answerOf(withTyped(today, moving)) });
+      if (kept) return client.standup.answer.mutate({ projectId, sprintId, personId: who.me ? null : who.id, ...saved(withTyped(today, moving)) });
       return client.commitments.takeBack.mutate({ projectId, checkinId: given! });
     },
     meta: { saysWhy: true },
@@ -360,8 +393,9 @@ function SayRow({ page, who, item, today, sprintId, first, asks, lead = null, en
     level.mutate({ confidence: chosen as Confidence, note: words });
   };
   const wide = !together && layout === 'desktop' && scale < 1.5;
-  const under = [who.me ? null : w.own(who.name), column ? w.column(column) : null].filter(Boolean).join(' · ');
-  const told = who.me ? w.standup.yoursToday : again && today.asTold ? w.person(w.standup.toldTo, today.asTold) : w.first(w.standup.told, who.name);
+  /** Whom they told, where that wasn't the reader. */
+  const to = kept ? today.asTold : last?.recordedBy;
+  const told = who.me ? w.standup.yoursToday : to && to !== me.user.name ? w.person(w.standup.toldTo, to) : w.first(w.standup.told, who.name);
   const line = kept ?? note;
   const error = level.error ?? back.error;
   /** What stands: the words given with it, whose they are, and the way back. */
@@ -387,43 +421,35 @@ function SayRow({ page, who, item, today, sprintId, first, asks, lead = null, en
     <View role="listitem" aria-label={item.name} style={{ borderTopWidth: first ? 0 : 1, borderColor: c.hair, paddingVertical: 16, gap: 12 }}>
       <View style={wide ? { flexDirection: 'row', alignItems: 'flex-start', gap: 28 } : { gap: 12 }}>
         <View style={[LEVEL, { flexDirection: 'row', alignItems: 'center', gap: 12 }, wide ? { flex: 1, minWidth: 0, minHeight: 48 } : null]}>
-          {together ? null : <Face initials={initialsOf(who.name)} side={who.me ? 'you' : voices.side(who.name)} size="small" />}
+          {together ? null : <Face initials={initialsOf(who.name)} side="you" size="small" />}
           <View style={{ flex: 1, minWidth: 0 }}>
             <Words weight="600" record="whole" tight heading={3}>
               {item.name}
             </Words>
-            {under ? (
+            {column ? (
               <Words as="note" tone="mute">
-                {under}
+                {w.column(column)}
               </Words>
             ) : null}
           </View>
           {on && layout !== 'phone' ? <Bricks points={on.estimate} done={false} room={120} /> : null}
         </View>
         <View style={wide ? { width: 540 } : null}>
-          {brings ? <Brought of={day} /> : null}
-          {asks ? (
-            <View style={{ gap: 4 }}>
-              <Answers snug={layout !== 'phone'} label={w.named(w.standup.sure, item.name)} answers={WORDS.map((id) => ({ id, words: w.standup.levels[id] }))} chosen={chosen === 'will_miss' ? 'at_risk' : chosen} onAnswer={press} />
-              {!chosen && item.confidence ? (
-                <Words as="small" tone="mute">
-                  {w.fill(w.standup.lastSaid, { level: item.confidence === 'will_miss' ? w.standup.miss : w.standup.levels[item.confidence] })}
-                </Words>
-              ) : null}
-            </View>
-          ) : item.confidence || kept ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 32 }}>
-              <Stone state={kept ? 'risk' : STONE_OF[item.confidence!]} />
-              <Words as="note">{kept ? w.standup.levels.stuck : item.confidence === 'will_miss' ? w.standup.miss : w.standup.levels[item.confidence!]}</Words>
-            </View>
-          ) : null}
+          <View style={{ gap: 4 }}>
+            <Answers snug={layout !== 'phone'} label={w.named(w.standup.sure, item.name)} answers={WORDS.map((id) => ({ id, words: w.standup.levels[id] }))} chosen={chosen === 'will_miss' ? 'at_risk' : chosen} onAnswer={press} />
+            {!chosen && item.confidence ? (
+              <Words as="small" tone="mute">
+                {w.fill(w.standup.lastSaid, { level: item.confidence === 'will_miss' ? w.standup.miss : w.standup.levels[item.confidence] })}
+              </Words>
+            ) : null}
+          </View>
           {error || why ? (
             <View style={{ marginTop: 8 }}>
               <NotSaved {...(why ? { why } : { why: ritualsErrorText(m, error) })} />
             </View>
           ) : null}
           {again ? said : null}
-          {asks && asksHelp ? (
+          {asksHelp ? (
             <View style={{ marginTop: 10, gap: 8 }}>
               <Field label={w.standup.help} value={help} onChange={(v) => keep({ said: chosen, words: v.slice(0, WHY) })} {...(together ? null : { onSubmit: send })} />
               <Acts>
@@ -454,7 +480,7 @@ function SayRow({ page, who, item, today, sprintId, first, asks, lead = null, en
                       if (again) save.reset();
                     }}
                   >
-                    {w.schedule.undo}
+                    {w.standup.notStuck}
                   </Act>
                 ) : null}
               </Acts>
@@ -471,7 +497,6 @@ function SayRow({ page, who, item, today, sprintId, first, asks, lead = null, en
             </View>
           ) : null}
           {again ? null : said}
-          {end}
         </View>
       </View>
     </View>
@@ -495,20 +520,13 @@ export function StandupPanel({ onClose }: { onClose: () => void }) {
   );
 }
 
-function OwnPanel({ view, projectId, onClose }: { view: StandupCardView; projectId: string; onClose: () => void }) {
+/** All of one person's answer goes with one button: how sure they are with its words, what is stuck, and the line for the day. */
+function useWhole({ projectId, sprintId, who, today, day, open, then }: { projectId: string; sprintId: string | null; who: Who; today: Today; day: ReturnType<typeof useDay>; open: readonly { id: string }[]; then: (r: { teamLead: string | null }) => void }) {
   const { m } = useLook();
-  const w = useSprintWords(view.today);
-  const say = useSaid();
-  const page: Place = { w, voices: useVoices(view.today), say, projectId, today: view.today, items: [], columns: [] };
   const client = useTRPCClient();
   const refresh = useRefreshRituals();
-  const { sprint, personId, teamLead: lead } = view;
-  const sprintId = sprint?.id ?? null;
-  const today: SaidToday = view.answer ?? NOTHING_SAID;
-  /** A field nobody typed in follows the answer. */
-  const day = useDay(sprintId, personId, view.today);
-  const { line, rows } = day.written;
-  const open = view.items.filter((i) => !i.done);
+  const sprints = useRefreshSprints();
+  const { line, rows, stuck: typed } = day.written;
   const unsent = open.flatMap(({ id }) => (rowWaits(rows[id]) ? [{ taskId: id, said: rows[id]!.said!, words: rows[id]!.words.trim() }] : []));
   const stuck = unsent.filter(({ said }) => said === 'stuck');
   /** What a try that was refused further on has kept already: it goes once, however often the button is pressed. */
@@ -517,16 +535,44 @@ function OwnPanel({ view, projectId, onClose }: { view: StandupCardView; project
     mutationFn: async () => {
       for (const { taskId, said, words } of unsent) {
         if (said === 'stuck' || kept.current.get(taskId) === `${said} ${words}`) continue;
-        await client.commitments.checkIn.mutate({ projectId, taskId, personId, confidence: said, note: words });
+        await client.commitments.checkIn.mutate({ projectId, taskId, personId: who.id, confidence: said, note: words });
         kept.current.set(taskId, `${said} ${words}`);
       }
-      const answer = await client.standup.answer.mutate({ projectId, sprintId, personId: null, ...answerOf(withTyped(today, { line: line?.words ?? null, stuck: Object.fromEntries(stuck.map(({ taskId, words }) => [taskId, words])) })) });
+      const held = Object.fromEntries([...Object.entries(typed).map(([id, { words }]) => [id, words]), ...stuck.map(({ taskId, words }) => [taskId, words])]) as Record<string, string>;
+      const answer = await client.standup.answer.mutate({ projectId, sprintId, personId: who.me ? null : who.id, ...saved(withTyped(today, { line: line?.words ?? null, stuck: held })) });
       day.letGo();
       return answer;
     },
     meta: { saysWhy: true },
-    onSuccess: async ({ teamLead }) => {
-      await refresh();
+    onSuccess: async (answer) => {
+      await Promise.all([refresh(), sprints()]);
+      then(answer);
+    },
+  });
+  return { save, stuck, why: save.error ? ritualsErrorText(m, save.error) : null };
+}
+
+function OwnPanel({ view, projectId, onClose }: { view: StandupCardView; projectId: string; onClose: () => void }) {
+  const { m } = useLook();
+  const w = useSprintWords(view.today);
+  const say = useSaid();
+  const page: Place = { w, voices: useVoices(view.today), say, projectId, today: view.today, items: [], columns: [] };
+  const { sprint, personId, teamLead: lead } = view;
+  const sprintId = sprint?.id ?? null;
+  const today: SaidToday = view.answer ?? NOTHING_SAID;
+  /** A field nobody typed in follows the answer. */
+  const day = useDay(sprintId, personId, view.today);
+  const { line } = day.written;
+  const open = view.items.filter((i) => !i.done);
+  const who: Who = { id: personId, name: page.voices.nameOf(personId) ?? '', me: true };
+  const { save, stuck, why } = useWhole({
+    projectId,
+    sprintId,
+    who,
+    today,
+    day,
+    open,
+    then: ({ teamLead }) => {
       onClose();
       const to = teamLead ?? lead;
       // Saying that something is stuck is help, thanked in words.
@@ -547,7 +593,7 @@ function OwnPanel({ view, projectId, onClose }: { view: StandupCardView; project
       fills
       foot={
         <>
-          {save.error ? <NotSaved why={ritualsErrorText(m, save.error)} /> : null}
+          {why ? <NotSaved why={why} /> : null}
           <Go wide waiting={save.isPending} notYet={stuck.some(({ words }) => !words) ? w.standup.sayWhy : null} onPress={() => save.mutate()}>
             {w.standup.save}
           </Go>
@@ -559,7 +605,7 @@ function OwnPanel({ view, projectId, onClose }: { view: StandupCardView; project
         {open.length ? (
           <View role="list" aria-label={w.standup.yours}>
             {open.map((item, i) => (
-              <SayRow key={item.id} page={page} who={{ id: personId, name: page.voices.nameOf(personId) ?? '', me: true }} item={item} today={today} sprintId={sprintId} first={i === 0} asks lead={lead} together />
+              <SayRow key={item.id} page={page} who={who} item={item} today={today} sprintId={sprintId} first={i === 0} lead={lead} together />
             ))}
           </View>
         ) : (
@@ -574,25 +620,26 @@ function OwnPanel({ view, projectId, onClose }: { view: StandupCardView; project
   );
 }
 
-/** What is stuck and the line for the day, for somebody who told whoever runs the stand-up. */
-function WritePanel({ page, person, today, sprintId, onClose }: { page: Work; person: StandupTeamView['people'][number]; today: Today; sprintId: string | null; onClose: () => void }) {
-  const { w, say } = page;
+/** What somebody told whoever runs the stand-up. How sure somebody with an account is stays theirs to say: for them, what is stuck and the line for the day. */
+function WritePanel({ page, person, today, sprintId, onClose }: { page: Work; person: Person; today: Today; sprintId: string | null; onClose: () => void }) {
+  const { w, say, projectId } = page;
   /** A field nobody typed in follows the answer. */
   const day = useDay(sprintId, person.id, page.today);
-  const { line, stuck } = day.written;
-  const { save, why } = useToday(page, sprintId);
+  const { line, stuck: typed } = day.written;
   const open = person.items.filter((i) => !i.done);
-  const send = () =>
-    save.mutate({
-      who: { id: person.id, name: person.name, me: false },
-      today,
-      typed: { line: line?.words ?? null, stuck: Object.fromEntries(Object.entries(stuck).map(([id, { words }]) => [id, words])) },
-      then: () => {
-        day.change((now) => ({ ...now, line: null, stuck: {} }));
-        say.success(w.person(w.standup.recorded, person.name));
-        onClose();
-      },
-    });
+  const who: Who = { id: person.id, name: person.name, me: false };
+  const { save, stuck, why } = useWhole({
+    projectId,
+    sprintId,
+    who,
+    today,
+    day,
+    open,
+    then: () => {
+      say.success(w.person(w.standup.recorded, person.name));
+      onClose();
+    },
+  });
   return (
     <Panel
       open
@@ -607,7 +654,7 @@ function WritePanel({ page, person, today, sprintId, onClose }: { page: Work; pe
       foot={
         <>
           {why ? <NotSaved why={why} /> : null}
-          <Go wide waiting={save.isPending} onPress={send}>
+          <Go wide waiting={save.isPending} notYet={stuck.some(({ words }) => !words) ? w.standup.sayWhy : null} onPress={() => save.mutate()}>
             {w.first(w.standup.recordSave, person.name)}
           </Go>
         </>
@@ -615,27 +662,39 @@ function WritePanel({ page, person, today, sprintId, onClose }: { page: Work; pe
     >
       <View style={{ gap: 18 }}>
         <Brought of={day} />
-        <View style={{ gap: 6 }}>
-          <Field label={w.standup.today} value={line?.words ?? today.todayLine ?? ''} onChange={(v) => day.change((now) => ({ ...now, line: typing(now.line, v.slice(0, LINE), today.todayLine) }))} focused />
-          <Meanwhile page={page} words={saidMeanwhile(today.todayLine, line?.over ?? null, line?.words ?? null)} by={today.asTold ?? null} />
-        </View>
-        {open.length ? (
-          <View style={{ gap: 14 }}>
-            <Words as="name" heading={3}>
-              {w.standup.stuckOn}
-            </Words>
-            {open.map((item) => (
-              <View key={item.id} style={{ gap: 6 }}>
-                <Field label={item.name} help={w.standup.help} value={stuck[item.id]?.words ?? whyOf(today, item.id) ?? ''} onChange={(v) => day.change((now) => ({ ...now, stuck: { ...now.stuck, [item.id]: typing(now.stuck[item.id], v.slice(0, WHY), whyOf(today, item.id)) } }))} />
-                <Meanwhile page={page} words={saidMeanwhile(whyOf(today, item.id), stuck[item.id]?.over ?? null, stuck[item.id]?.words ?? null)} by={today.asTold ?? null} />
-              </View>
+        {open.length && !person.hasAccount ? (
+          <View role="list" aria-label={w.own(person.name)}>
+            {open.map((item, i) => (
+              <SayRow key={item.id} page={page} who={who} item={item} today={today} sprintId={sprintId} first={i === 0} together />
             ))}
           </View>
         ) : null}
-        {person.hasAccount && open.length ? (
-          <Words as="note" tone="mute">
-            {w.standup.theirs}
-          </Words>
+        <View style={{ gap: 6 }}>
+          <Field
+            label={w.first(w.standup.theirDay, person.name)}
+            value={line?.words ?? today.todayLine ?? ''}
+            onChange={(v) => day.change((now) => ({ ...now, line: typing(now.line, v.slice(0, LINE), today.todayLine) }))}
+            focused={person.hasAccount || !open.length}
+          />
+          <Meanwhile page={page} words={saidMeanwhile(today.todayLine, line?.over ?? null, line?.words ?? null)} by={today.asTold ?? null} />
+        </View>
+        {open.length && person.hasAccount ? (
+          <>
+            <View style={{ gap: 14 }}>
+              <Words as="name" heading={3}>
+                {w.standup.stuckOn}
+              </Words>
+              {open.map((item) => (
+                <View key={item.id} style={{ gap: 6 }}>
+                  <Field label={item.name} help={w.standup.help} value={typed[item.id]?.words ?? whyOf(today, item.id) ?? ''} onChange={(v) => day.change((now) => ({ ...now, stuck: { ...now.stuck, [item.id]: typing(now.stuck[item.id], v.slice(0, WHY), whyOf(today, item.id)) } }))} />
+                  <Meanwhile page={page} words={saidMeanwhile(whyOf(today, item.id), typed[item.id]?.over ?? null, typed[item.id]?.words ?? null)} by={today.asTold ?? null} />
+                </View>
+              ))}
+            </View>
+            <Words as="note" tone="mute">
+              {w.standup.theirs}
+            </Words>
+          </>
         ) : null}
       </View>
     </Panel>
@@ -681,7 +740,8 @@ function Given({ page, answers, canIssue }: { page: Work; answers: StandupSummar
               </View>
             ))}
             {a.items
-              .filter((item) => !item.done && item.confidence)
+              // What is stuck is said over it already, and never as something else as well.
+              .filter((item) => !item.done && item.confidence && !a.stuck.some((x) => x.taskId === item.id))
               .map((item) => (
                 <Words key={item.id} as="note" tone="mute">
                   {`${w.own(item.name)}: ${item.confidence === 'will_miss' ? w.standup.miss : w.standup.levels[item.confidence!]}`}
@@ -740,7 +800,7 @@ function IssuePanel({ page, at, onClose }: { page: Work; at: { answerId: string;
       foot={
         <>
           {make.error ? <NotSaved why={ritualsErrorText(m, make.error)} /> : null}
-          <Go wide waiting={make.isPending} notYet={title.trim() ? null : w.standup.issueTitle} onPress={() => make.mutate()}>
+          <Go wide waiting={make.isPending} notYet={title.trim() ? null : w.standup.nameIt} onPress={() => make.mutate()}>
             {w.standup.issue}
           </Go>
         </>

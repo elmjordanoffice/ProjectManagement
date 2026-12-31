@@ -2,15 +2,16 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { healthPageWords, formatNumber, interpolate, type HealthAt } from '@almodeer/i18n';
 import { Stones } from '../drawings';
-import { DatedRow, Heading, Lines, Panel, Rows, Second, Third, Tile, TileActs, useLook, Words } from '../kit';
+import { DatedRow, Heading, Lines, Panel, Rows, Second, Third, Tile, TileActs, useLook, Words, type Press } from '../kit';
 import { Chances } from '../status/Chances';
 import { More } from '../status/More';
 import { finishOf, methodOf, releasesOf, viewsOf, type ChancesMethod, type FinishMethod, type FinishPart, type ReleaseLine } from './compose';
 import type { HealthSeen } from './contract';
+import type { Opens } from './targets';
 import { Bits } from './Bits';
 
 /** When the project ends, a tile each: how each date is worked out, and what else can be said of it, or how much is missing before it can. */
-export function Finish({ at, seen, opens }: { at: HealthAt; seen: HealthSeen; opens?: { method?: boolean } | undefined }) {
+export function Finish({ at, seen, press, opens }: { at: HealthAt; seen: HealthSeen; press: (opens: Opens) => Press; opens?: { method?: boolean } | undefined }) {
   const { locale } = useLook();
   const w = healthPageWords(locale);
   const [open, setOpen] = useState(!!opens?.method);
@@ -19,7 +20,7 @@ export function Finish({ at, seen, opens }: { at: HealthAt; seen: HealthSeen; op
   return (
     <>
       <Tile name={finish.title}>
-        <Worked of={finish} rests={show && method.finish ? show : null} />
+        <Worked of={finish} press={press} rests={show && method.finish ? show : null} />
         <Method open={open} onClose={() => setOpen(false)} {...method} />
       </Tile>
       {releases.length || (seen.forecast.agile && seen.running) ? (
@@ -72,7 +73,7 @@ export function Finish({ at, seen, opens }: { at: HealthAt; seen: HealthSeen; op
   );
 }
 
-function Worked({ of: { said, pace, plan, follows }, rests }: { of: FinishPart; rests: (() => void) | null }) {
+function Worked({ of: { said, pace, plan, act, follows }, press, rests }: { of: FinishPart; press: (opens: Opens) => Press; rests: (() => void) | null }) {
   const { locale } = useLook();
   const w = healthPageWords(locale).finish;
   return (
@@ -100,7 +101,7 @@ function Worked({ of: { said, pace, plan, follows }, rests }: { of: FinishPart; 
         ) : null}
       </View>
       <TileActs>
-        <Second href="/plan/schedule">{w.open}</Second>
+        {act ? <Second {...press(act.opens)}>{act.words}</Second> : <Second href="/plan/schedule">{w.open}</Second>}
         {rests ? <Third onPress={rests}>{w.rests}</Third> : null}
       </TileActs>
     </>
@@ -134,11 +135,32 @@ function Releases({ releases, today }: { releases: readonly ReleaseLine[]; today
   return (
     <View testID="health-releases">
       {releases.length ? (
-        <Rows label={w.title}>
-          {releases.map(({ id, name, href, due, soFar, chances, stands }) => (
-            <DatedRow key={id} when={{ on: due }} today={today} name={name} note={<Lines of={[<Bits key="stands" of={stands} />, ...soFar, chances]} />} open={{ href }} />
-          ))}
-        </Rows>
+        <>
+          <Rows label={w.title}>
+            {releases.map(({ id, name, href, due, soFar, chances, stands }) => (
+              <DatedRow
+                key={id}
+                when={{ on: due }}
+                today={today}
+                name={name}
+                note={
+                  <View style={{ alignSelf: 'stretch', gap: 8 }}>
+                    <Lines of={[<Bits key="stands" of={stands} />, ...soFar, chances?.said]} />
+                    {chances?.stones.length ? <Stones of={chances.stones} /> : null}
+                  </View>
+                }
+                open={{ href }}
+              />
+            ))}
+          </Rows>
+          {[...new Set(releases.map(({ basis }) => basis))].map((basis) =>
+            basis ? (
+              <Words key={basis} as="note" tone="mute" style={{ marginTop: 10 }}>
+                {basis}
+              </Words>
+            ) : null,
+          )}
+        </>
       ) : (
         <Words style={{ marginTop: 6 }}>{w.none}</Words>
       )}

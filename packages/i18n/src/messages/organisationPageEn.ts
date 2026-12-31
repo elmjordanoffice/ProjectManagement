@@ -83,7 +83,7 @@ export const organisationPageEn = {
     when: 'When to use it',
     holds: 'What it holds',
     sprints: 'Sprints of {weeks}',
-    done: 'When work counts as done',
+    done: 'What done means',
     never: 'It holds no people, dates or progress. Each new project sets its own.',
     retire: 'Retire this template',
     retireIt: 'Retire it',

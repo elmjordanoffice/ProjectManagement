@@ -12,15 +12,13 @@ env:
   GIT_HTTP_LOW_SPEED_LIMIT: '1000'
   GIT_HTTP_LOW_SPEED_TIME: '60'
 
-# A commit whose message holds [phone] is for phone.yml alone: every job here is left out, and a run under way goes on.
 concurrency:
-  group: ci-${{ github.ref }}${{ contains(github.event.head_commit.message, '[phone]') && '-phone' || '' }}
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 # Each job is one question, and they run beside each other: one that fails hides nothing the others have to say.
 jobs:
   check:
-    if: ${{ !contains(github.event.head_commit.message, '[phone]') }}
     name: Lint, types and unit tests
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -47,7 +45,6 @@ jobs:
         run: node apps/e2e/groups.ts
 
   database:
-    if: ${{ !contains(github.event.head_commit.message, '[phone]') }}
     name: Database and server tests (${{ matrix.part }} of 4)
     strategy:
       fail-fast: false
@@ -80,7 +77,6 @@ jobs:
         run: pnpm exec vitest run --project db --shard=${{ matrix.part }}/4
 
   web:
-    if: ${{ !contains(github.event.head_commit.message, '[phone]') }}
     name: The web app
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -102,7 +98,6 @@ jobs:
   # and run in the order of apps/e2e/playwright.config.ts. The visual group gives Chromium only the fonts the app bundles
   # (apps/e2e/fonts/fonts.conf), so its pictures match the ones committed in apps/e2e/tests/visual.spec.ts-snapshots/.
   browser:
-    if: ${{ !contains(github.event.head_commit.message, '[phone]') }}
     name: Browser, ${{ matrix.group.name }}
     needs: web
     strategy:
@@ -170,7 +165,6 @@ jobs:
 
   # Every page as it is drawn from sample data, in both languages, light and dark, on a phone and a desktop.
   pages:
-    if: ${{ !contains(github.event.head_commit.message, '[phone]') }}
     name: Pages, ${{ matrix.check.name }}
     strategy:
       fail-fast: false
@@ -205,7 +199,6 @@ jobs:
         run: pnpm --filter @almodeer/e2e ${{ matrix.check.run }}
 
   evaluations:
-    if: ${{ !contains(github.event.head_commit.message, '[phone]') }}
     name: Deputy's evaluations (recorded responses)
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -255,7 +248,6 @@ jobs:
   # The image every host runs (docs/deploy.md): built on both kinds of processor, then walked in production
   # mode from an empty database, as a managed host runs it and as one machine does.
   image:
-    if: ${{ !contains(github.event.head_commit.message, '[phone]') }}
     name: The deployable image (${{ matrix.runner }})
     strategy:
       fail-fast: false

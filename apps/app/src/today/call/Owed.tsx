@@ -11,7 +11,7 @@ import { dayOf, owedNote, shortOf } from './owedLines';
 /** One thing owed as the page, the list and the paper all say it. */
 export interface OwedThing {
   o: CallOwed;
-  on: string;
+  on: string | null;
   or: string | null;
   words: string;
   /** What its day stands on: a card where a question of the page holds it, words everywhere else. */
@@ -51,7 +51,7 @@ export function useOwed(call: CallBrief): { we: OwedThing[]; they: OwedThing[] }
     }
     return { o, on, or, words, source, card: source && o.kind === 'entry' && askedIn(visit, o) ? { id: `entry:${o.id}`, label: source } : null };
   };
-  const byDay = (list: readonly CallOwed[]) => list.map(thing).sort((a, b) => a.on.localeCompare(b.on));
+  const byDay = (list: readonly CallOwed[]) => list.map(thing).sort((a, b) => Number(a.on === null) - Number(b.on === null) || (a.on ?? '').localeCompare(b.on ?? ''));
   return { we: byDay(call.weOwe), they: byDay(standing(seen.of, call.theyOwe, keyOf, settledBy)) };
 }
 
@@ -61,10 +61,10 @@ function OwedRow({ thing, two, today, to }: { thing: OwedThing; two: boolean; to
     <>
       {words} <SourceLink source={card} />
     </>
-  ) : (
+  ) : who || words ? (
     <Facts of={[who, words, source]} />
-  );
-  return <DatedRow when={{ on, ...(or ? { or } : {}) }} today={today} two={two} name={o.name} note={note} open={to} />;
+  ) : undefined;
+  return <DatedRow when={on === null ? null : { on, ...(or ? { or } : {}) }} today={today} two={two} name={o.name} note={note} open={to} />;
 }
 
 /** One side's list. A long one keeps the contract's next dates and its last, and the rest are a press away. */
@@ -100,7 +100,7 @@ export function OwedList({ title, of, two, today, to }: { title: string; of: rea
 }
 
 /** One column of days down both lists: as wide as its widest needs, two of them or one in another year. */
-export const roomForTwo = (today: string, ...lists: readonly OwedThing[][]): boolean => lists.flat().some(({ on, or }) => or !== null || on.slice(0, 4) !== today.slice(0, 4));
+export const roomForTwo = (today: string, ...lists: readonly OwedThing[][]): boolean => lists.flat().some(({ on, or }) => or !== null || (on ?? today).slice(0, 4) !== today.slice(0, 4));
 
 /** One side's list on the brief for a call. */
 export function Owed({ title, of, two }: { title: string; of: readonly OwedThing[]; two: boolean }) {

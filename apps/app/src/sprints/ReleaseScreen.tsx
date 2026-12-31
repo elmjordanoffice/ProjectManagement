@@ -7,7 +7,7 @@ import { useState, type ComponentRef } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { calendarDaysBetween } from '@almodeer/domain';
-import { flowWeeksSoFar, markDeliveredText, releaseLeftText, releaseMethod, releaseTitle, slipDone, type SprintPageWords } from '@almodeer/i18n';
+import { flowWeeksSoFar, markDeliveredText, releaseLeftText, releaseMethod, releaseTitle, slipDone, workPhrase, type SprintPageWords } from '@almodeer/i18n';
 import { useInFrame } from '../kit/frame/FrameTop';
 import { useLook } from '../kit/look';
 import { Act, BackTo, Go, Loading, NotLoaded, NotShared, Panel, Row, Rows, Second, Tool, Unfolds } from '../kit/parts';
@@ -54,7 +54,7 @@ export default function ReleaseScreen() {
       ) : page.isError ? (
         <NotLoaded error={page.error} onRetry={() => void page.refetch()} />
       ) : (
-        <Loading blocks={[{ kind: 'title' }, { kind: 'drawing', height: 280 }, { kind: 'rows', count: 5 }]} />
+        <Loading blocks={[{ kind: 'title' }, { kind: 'drawing', height: 280 }, { kind: 'rows', count: 5, boxed: true }]} />
       )}
     </Workbench>
   );
@@ -84,23 +84,37 @@ function Opened({ page, w, name }: { page: ReleasePage; w: SprintPageWords; name
   const deliverable = can.deliver && !deliveredOn;
   const ready = deliverable && groups.length > 0 && page.left.notDone === 0;
   const deliver = markDeliveredText(locale, release.number);
+  // With nothing in it done, delivering it is still possible and nothing the page asks for: words, with why beside them.
+  const early = groups.length > 0 && !groups.some((g) => g.items.some((i) => i.status === 'done'));
   const Mark = ready ? Go : Second;
-  const act = deliverable ? (
+  const act = !deliverable ? null : early ? (
+    <View style={phone ? { alignItems: 'center' } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14 }}>
+      <Words as="note" tone="mute">
+        {one.nothingDone}
+      </Words>
+      <Act landing="deliver" onPress={() => setOpen('deliver')}>
+        {deliver}
+      </Act>
+    </View>
+  ) : (
     <Mark wide={phone} landing="deliver" onPress={() => setOpen('deliver')}>
       {deliver}
     </Mark>
-  ) : null;
+  );
   const clause = milestone?.source ? clauseLabel(locale, milestone.source) : null;
   const how = releaseMethod(locale, forecast);
   const due = { forecast, milestone };
   const stands = useStands()(due);
   const against = deliveredOn && milestone?.due ? slipDone(locale, calendarDaysBetween(milestone.due, deliveredOn)) : null;
+  // How far the likely day has come from the plan's own, which another day in the contract doesn't say.
+  const off = plannedOn && !deliveredOn && forecast.case === 'forecast' && forecast.likely ? calendarDaysBetween(plannedOn, forecast.likely) : 0;
   const facts: [string, string][] = [
     [one.facts.milestone, milestone ? w.own(milestone.name) : w.backlog.releases.noMilestone],
     ...(milestone?.due ? [[one.facts.due, clause ? `${w.long(milestone.due)}${w.comma}${clause}` : w.long(milestone.due)] as [string, string]] : []),
     ...(milestone?.owedToParty ? [[one.facts.owed, w.own(milestone.owedToParty)] as [string, string]] : []),
-    [one.facts.planned, plannedOn ? w.long(plannedOn) : one.noDay],
-    [one.facts.done, forecast.scope ? w.doneOf(w.tally, forecast.unit, forecast.done, forecast.scope) : w.backlog.releases.empty],
+    [one.facts.planned, plannedOn ? (off ? w.count(off > 0 ? one.plannedAfter : one.plannedBefore, Math.abs(off), { date: w.long(plannedOn) }) : w.long(plannedOn)) : one.noDay],
+    // The fact's own name says that it is done.
+    [one.facts.done, forecast.scope ? w.fill(one.amount, { done: w.n(forecast.done), total: workPhrase(locale, forecast.unit, forecast.scope, 'of') }) : w.backlog.releases.empty],
     // A sentence in the panel; here it stands in a list of facts, none of which ends in a full stop.
     ...(groups.length ? [[one.facts.left, releaseLeftText(locale, page.left)?.replace(/\.$/, '') ?? w.backlog.releases.allAccepted] as [string, string]] : []),
   ];
@@ -171,7 +185,7 @@ function Opened({ page, w, name }: { page: ReleasePage; w: SprintPageWords; name
               const shut = folded[id] ?? false;
               return (
                 <View key={id} role="group" aria-label={group.epic?.name ?? one.noEpic}>
-                  <GroupHead id={id} name={group.epic?.name ?? one.noEpic} record={!!group.epic} note={w.size('items', group.items.length)} folded={shut} onFold={() => setFolded({ ...folded, [id]: !shut })} />
+                  <GroupHead id={id} name={group.epic?.name ?? one.noEpic} record={!!group.epic} note={w.workSize('items', group.items.length)} folded={shut} onFold={() => setFolded({ ...folded, [id]: !shut })} />
                   <Unfolds open={!shut} style={{ paddingBottom: 14 }}>
                     <Some of={group.items} w={w}>
                       {(item) => <ItemLine key={item.id} item={item} w={w} chosen={item.status === 'done'} note={item.status === 'done' ? w.backlog.groups.done : item.sprint ? w.sprint(item.sprint) : null} onOpen={() => openItem(item.id)} />}

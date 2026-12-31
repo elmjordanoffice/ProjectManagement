@@ -1,7 +1,9 @@
+import { createAuthClient } from 'better-auth/react';
 import type { OrgRole, ProjectRole } from '@almodeer/domain';
-import { signInAs, signOut } from './authClient';
+import { API_URL } from './config';
 import { local } from './local';
-import { request } from './request';
+
+export const authClient = createAuthClient({ baseURL: `${API_URL || globalThis.location?.origin || ''}/api/auth` });
 
 const OWED = 'signOutOwed';
 
@@ -11,8 +13,8 @@ export const signOutOwed = (): boolean => local.get(OWED) !== null;
 /** Ends the session on the server. Where no answer comes it stays owed, also after a reload, and `settleSignOut` finishes it. */
 export async function signOutOnServer(): Promise<void> {
   local.set(OWED, '1');
-  const status = await signOut();
-  if (status >= 500) throw new Error(`sign-out ${status}`);
+  const { error } = await authClient.signOut();
+  if (error && error.status >= 500) throw new Error(`sign-out ${error.status}`);
   local.set(OWED, null);
 }
 
@@ -29,12 +31,17 @@ export interface ServerConfig {
 }
 
 export async function fetchServerConfig(): Promise<ServerConfig> {
-  const res = await request('/api/config');
+  const res = await fetch(`${API_URL}/api/config`, { credentials: 'include' });
   if (!res.ok) throw new Error(`config ${res.status}`);
   return (await res.json()) as ServerConfig;
 }
 
 export async function devSignIn(email: string): Promise<void> {
-  const status = await signInAs(email);
-  if (status >= 300) throw new Error(`sign-in ${status}`);
+  const res = await fetch(`${API_URL}/api/auth/dev/sign-in`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email }),
+  });
+  if (!res.ok) throw new Error(`sign-in ${res.status}`);
 }

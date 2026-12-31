@@ -76,7 +76,7 @@ export function Frame(props: FrameProps) {
 
 function Inside({ facts, opened, beside, onOpen, projects, account, deputy, search, notice, children, page, told, tell, scroller, folded, onFold }: FrameProps & { page: ByPath | null; told: InFrame | null; tell: ToFrame['tell']; scroller: Scroller; folded: boolean; onFold: () => void }) {
   const insets = useSafeAreaInsets();
-  const { layout, window, scale, dir, keyboard, still } = useLook();
+  const { appearance, layout, window, scale, dir, keyboard, still } = useLook();
   const phone = layout === 'phone';
   const bare = page?.alone === 'always' || (phone && !!page?.alone);
   const openers = useOpeners();
@@ -102,15 +102,20 @@ function Inside({ facts, opened, beside, onOpen, projects, account, deputy, sear
     setStaying((n) => n + 1);
     return () => setStaying((n) => n - 1);
   }, []);
+  const [lit, setLit] = useState(0);
+  const lights = useCallback(() => {
+    setLit((n) => n + 1);
+    return () => setLit((n) => n - 1);
+  }, []);
   // Whatever hangs from the bar at the head goes with it: its veil too, which ends a little under it.
   const { away, small, unfold, follow } = useFolding(phone && !bare && !staying && !keyboard && !opened, covered + VEIL);
   const inFrame = useMemo<PageInFrame>(() => ({ page: told, line: apart ? line : null, covered, inset, dock, away }), [told, apart, line, covered, inset, dock, away]);
-  const toFrame = useMemo<ToFrame>(() => ({ tell, scroller, clears, follow, stays }), [tell, scroller, clears, follow, stays]);
+  const toFrame = useMemo<ToFrame>(() => ({ tell, scroller, clears, follow, stays, lights }), [tell, scroller, clears, follow, stays, lights]);
   const bars = { facts, opened, onOpen };
   return (
     <OpenersContext.Provider value={openers}>
       <MovedContext.Provider value={moved}>
-        <Ground of={phone && page?.quiet ? 'quiet' : 'paper'} style={{ flex: 1, direction: dir, paddingTop: insets.top - inset }}>
+        <Ground of={(phone && page?.quiet) || (lit && appearance === 'light') ? 'quiet' : 'paper'} style={{ flex: 1, direction: dir, paddingTop: insets.top - inset }}>
           <SkipLink />
           {notice ? <View style={{ paddingHorizontal: 20 }}>{notice}</View> : null}
           <View style={{ flex: 1, minHeight: 0 }}>
@@ -119,8 +124,8 @@ function Inside({ facts, opened, beside, onOpen, projects, account, deputy, sear
                 <PageBar {...bars} page={page} height={bar} onHeight={setBar} small={small} />
               ) : (
                 <>
-                  {page?.lit ? null : <SideLight />}
-                  {folded ? <Rail {...bars} shared={page?.shared} lit={page?.lit} onUnfold={layout === 'desktop' ? onFold : undefined} /> : <Sidebar {...bars} onFold={onFold} />}
+                  {lit ? null : <SideLight />}
+                  {folded ? <Rail {...bars} shared={page?.shared} lit={!!lit} onUnfold={layout === 'desktop' ? onFold : undefined} /> : <Sidebar {...bars} onFold={onFold} />}
                 </>
               )}
               <ToFrameContext.Provider value={toFrame}>

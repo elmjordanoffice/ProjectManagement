@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Calendar } from '@almodeer/schedule';
+import { API_URL } from '../lib/config';
 import { useChanges, useDrawn } from '../lib/instant/Provider';
 import type { DrawnPlan } from '../lib/instant/types';
 import { listen } from '../lib/stream';
@@ -80,7 +81,7 @@ export function usePlanLive(): { viewers: Viewer[]; live: boolean } {
         });
       }, 120);
     };
-    const close = listen(`/api/projects/${project.id}/events?org=${org.id}`, {
+    const close = listen(`${API_URL}/api/projects/${project.id}/events?org=${org.id}`, {
       again: refresh,
       live: setLive,
       on: {

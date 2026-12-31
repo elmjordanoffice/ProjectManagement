@@ -28,6 +28,8 @@ import {
   sinceFloor,
   sinceList,
   sinceReader,
+  hadNoStatus,
+  noStatusYet,
   shownStatus,
   type Commitment,
   type ProjectClock,
@@ -364,7 +366,7 @@ async function baselines(r: Reading): Promise<SinceLine[]> {
 
 /** What the status run says of a project that has finished: its status as shown, the day it finished, and the first day it counted as finished. */
 export interface SinceFinish {
-  shown: ShownStatus;
+  shown: ShownStatus | null;
   finished: { on: string | null; days: number | null } | null;
   /** The contract date's own milestone is delivered and waits for its party: no line then gives a date the finish is expected on. */
   delivered: boolean;
@@ -377,7 +379,7 @@ export const sinceFinish = (run: StatusRun | null): SinceFinish | null => {
   if (!run) return null;
   const { finished, key, delivered } = finishOf(run.result.forecast);
   return {
-    shown: shownStatus(run.result.status, finished !== null),
+    shown: noStatusYet(run.result.status, run.result.forecast.case) ? null : shownStatus(run.result.status, finished !== null),
     finished: finished && { on: finished.on, days: finished.days },
     delivered: !!delivered,
     from: (finished && key && run.read.doneFrom.get(key.taskId)) ?? null,
@@ -390,11 +392,13 @@ export const sinceFinish = (run: StatusRun | null): SinceFinish | null => {
  * Once the project has finished, the first snapshot that holds the day it was done says so, and no line gives
  * a date it was once expected on (docs/architecture.md section 3.19); nor while its milestone is delivered and waits. The organisation's leaders without a
  * project role get the status word alone (app.status_changes).
+ * A project on track that has no status yet, because it has no plan or no work leads to its go-live, is no news: the word is only kept
+ * back until the plan can carry it (packages/domain `noStatusYet`). What counted against it and no longer does is told, without a word.
  */
 async function statusLines(r: Reading): Promise<SinceLine[]> {
   const rows = (
-    await r.tx.execute<{ snapshot_id: string | null; status: ProjectStatus; since_on: string; updated_at: Date; likely_on: string | null; computed_on: string }>(
-      sql`select snapshot_id, status::text as status, since_on::text, updated_at, likely_on::text, computed_on::text from app.status_changes(${r.projectId}, null)`,
+    await r.tx.execute<{ snapshot_id: string | null; status: ProjectStatus; since_on: string; updated_at: Date; likely_on: string | null; earliest_on: string | null; computed_on: string }>(
+      sql`select snapshot_id, status::text as status, since_on::text, updated_at, likely_on::text, earliest_on::text, computed_on::text from app.status_changes(${r.projectId}, null)`,
     )
   ).rows;
   const finished = r.finish?.finished ?? null;
@@ -404,7 +408,10 @@ async function statusLines(r: Reading): Promise<SinceLine[]> {
   const leader = r.leader;
   const from = r.finish?.from ?? finished?.on ?? null;
   const done = (s: (typeof rows)[number], i: number) => finished !== null && (leader ? i === 0 : s.likely_on === finished.on && (from === null || s.computed_on >= from));
-  const read = (s: (typeof rows)[number], i: number) => ({ status: shownStatus(s.status, done(s, i)), likely: finished || r.finish?.delivered ? null : s.likely_on, finished: done(s, i) });
+  // A leader's rows hold no date to tell it by: theirs have no status while the project has none today, back to the day it was last anything but on track.
+  const onTrack = rows.findIndex((s) => s.status !== 'on_track');
+  const none = (s: (typeof rows)[number], i: number) => !finished && (leader ? r.finish?.shown === null && (onTrack < 0 || i < onTrack) : hadNoStatus({ status: s.status, finish: { earliest: s.earliest_on, likely: s.likely_on } }));
+  const read = (s: (typeof rows)[number], i: number) => ({ status: shownStatus(s.status, done(s, i)), none: none(s, i), likely: finished || r.finish?.delivered ? null : s.likely_on, finished: done(s, i) });
   return rows.flatMap((s, i): SinceLine[] => {
     if (new Date(s.updated_at).getTime() <= r.seenAt.getTime()) return [];
     const now = read(s, i);
@@ -412,10 +419,11 @@ async function statusLines(r: Reading): Promise<SinceLine[]> {
     const before = older ? { status: older.status, likely: older.likely } : null;
     const finishedNow = now.finished && !older?.finished;
     if (older && !finishedNow && older.status === now.status && older.likely === now.likely) return [];
+    if (now.none && (!older || older.status === 'on_track')) return [];
     return [
       {
         kind: 'status',
-        status: now.status,
+        status: now.none ? null : now.status,
         since: s.since_on,
         likely: now.likely,
         finished: finishedNow && !leader ? finished : null,

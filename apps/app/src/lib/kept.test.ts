@@ -18,14 +18,10 @@ const files = ['app', 'src'].flatMap((folder) =>
 const source = new Map(files.map((file) => [file, readFileSync(path.join(app, file), 'utf8')]));
 const where = (words: RegExp) => [...source].filter(([, text]) => words.test(text)).map(([file]) => file);
 
-/** The browser's and the phone's own stores, and who writes them: each with whose it is. */
+/** The browser's own stores, and who writes them: each with whose it is. */
 const STORES: Record<string, string> = {
-  'src/lib/device.ts': 'by a name, which this test is about: `local.ts` alone takes it',
-  'src/lib/device.native.ts': 'the same on a phone',
+  'src/lib/local.ts': 'by a name, which this test is about',
   'src/lib/kv.ts': 'the copy of the pages, which names its account inside and goes on signing out (query.ts)',
-  'src/lib/kv.native.ts': 'the same on a phone',
-  'src/lib/safe.native.ts': 'on a phone: the session of whoever is signed in, and gone with them',
-  'src/lib/openFile.native.ts': 'on a phone: the one file that was opened last; gone with the person (query.ts)',
   'src/lib/tab.ts': 'in this tab: the organisation and the project it is on, under the person, and a language or a look no account has yet; gone with them',
   'src/lib/owner.ts': 'in this tab: whose session ran out on the page it stands on, until the next one has signed in',
   'src/lib/renew.ts': 'in this tab: when the app last loaded itself again',
@@ -33,12 +29,7 @@ const STORES: Record<string, string> = {
 
 describe('what the device keeps', () => {
   it('is written in these places and no others', () => {
-    expect(where(/\b(localStorage|sessionStorage|indexedDB|document\.cookie|caches\.open|navigator\.storage|expo-file-system|expo-secure-store)\b/).sort()).toEqual(Object.keys(STORES).sort());
-  });
-
-  it('is on a phone what it is in a browser: one way to it for each store', () => {
-    expect(where(/from '\.\/device'/)).toEqual(['src/lib/device.native.ts', 'src/lib/deviceFiles.ts', 'src/lib/local.ts']);
-    expect(where(/from '\.\/device\.native'/)).toEqual([]);
+    expect(where(/\b(localStorage|sessionStorage|indexedDB|document\.cookie|caches\.open|navigator\.storage)\b/).sort()).toEqual(Object.keys(STORES).sort());
   });
 
   it('has a name that is made in one place, or is on the list of what stays', () => {

@@ -9,6 +9,7 @@ export function Waiting({ failed, gone = false, onRetry }: { failed: unknown; go
   return (
     <Brief
       name={name}
+      waiting
       top={
         gone ? (
           <Nothing words={m.money.changes.notFound} start={{ words: m.registerPages.views.changes, href: '/plan/scope?view=changes' }} />

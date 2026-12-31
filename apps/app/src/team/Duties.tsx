@@ -75,6 +75,7 @@ export function Duties({ read, w, tools }: { read: TeamRead; w: TeamPageWords; t
   if (of) return <Shown read={read} of={of} w={w} tools={tools} />;
   return (
     <Framed
+      waiting
       top={
         error ? <NotLoaded error={error} onRetry={retry} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 5 }]} />
       }
@@ -134,7 +135,7 @@ function Shown({ read, of, w, tools }: { read: TeamRead; of: DutiesRead; w: Team
           </>
         }
       >
-        <Band near>
+        <Band>
           {work.length ? list(work, w.views.duties, true) : <Nothing words={w.duties.none} {...(of.edits ? { start: { words: w.duties.contract, href: '/plan/contract' } } : null)} />}
           {of.duties.length ? (
             <View style={{ marginTop: 24 }}>

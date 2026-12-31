@@ -21,7 +21,7 @@ import {
   type Period,
   type ReportQueryDraft,
 } from '@almodeer/domain';
-import { formatDate, formatNumber, interpolate, intlTag, isolate, listFormat, moneyText, pluralise, releaseName, sprintName, type Locale, type Messages } from '@almodeer/i18n';
+import { formatDate, formatNumber, interpolate, intlTag, isolate, moneyText, pluralise, releaseName, sprintName, type Locale, type Messages } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 
 export type RunOutcome = AppRouterOutputs['customReports']['run'];
@@ -39,7 +39,7 @@ const upperFirst = (w: Words, text: string) => (w.locale === 'en' ? text.charAt(
 const longDate = (w: Words, date: string) => formatDate(w.locale, date, 'long');
 const join = (w: Words, parts: readonly string[]) => parts.join(w.locale === 'ar' ? '، ' : ', ');
 /** "Late tasks and late milestones": the catalogue's own words, joined as the language joins a list. */
-const andList = (w: Words, parts: readonly string[]) => listFormat(intlTag(w.locale), 'conjunction').format(parts);
+const andList = (w: Words, parts: readonly string[]) => new Intl.ListFormat(intlTag(w.locale), { style: 'long', type: 'conjunction' }).format(parts);
 
 /** "March 2027", «مارس 2027». */
 export function monthName(w: Words, year: number, month: number): string {

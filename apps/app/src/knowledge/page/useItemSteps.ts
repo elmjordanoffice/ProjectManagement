@@ -4,13 +4,11 @@ import type { KnowledgeInput } from '@almodeer/domain';
 import { interpolate, isolateName, knowledgePageWords, termName } from '@almodeer/i18n';
 import { Linking } from 'react-native';
 import { useLook } from '../../kit';
-import { apiUrl } from '../../lib/config';
-import { openFileLink } from '../../lib/openFile';
+import { API_URL } from '../../lib/config';
 import { asksForFile } from '../../lib/query';
 import { useTRPCClient } from '../../lib/trpc';
 import { useSaid } from '../../plan/said';
 import { useDid } from '../../state/history';
-import { isWeb } from '../../ui/web';
 import { useRefreshKnowledge, type LibraryItem } from '../data';
 
 export function useItemSteps(item: LibraryItem) {
@@ -65,6 +63,6 @@ export function useItemSteps(item: LibraryItem) {
       undoing(w.add.saved, () => put(was), () => put(to));
     },
   });
-  const download = useMutation({ meta: { ...asksForFile, saysWhy: true }, mutationFn: () => knowledge.fileLink.mutate({ id: item.id }), onSuccess: async ({ url }) => (isWeb ? void Linking.openURL(`${apiUrl()}${url}`) : openFileLink(url)) });
+  const download = useMutation({ meta: { ...asksForFile, saysWhy: true }, mutationFn: () => knowledge.fileLink.mutate({ id: item.id }), onSuccess: ({ url }) => void Linking.openURL(`${API_URL}${url}`) });
   return { stillRight, askKeeper, handOn, retire, change, download };
 }

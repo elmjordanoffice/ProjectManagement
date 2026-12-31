@@ -1,6 +1,6 @@
 import { onlineManager } from '@tanstack/react-query';
+import { API_URL } from './config';
 import { goes, lostAnswer, wasKept } from './heard';
-import { postForm } from './postForm';
 import { orgHeaders } from './trpc';
 
 /**
@@ -12,11 +12,12 @@ export async function sendForm<Answer>(path: string, form: FormData, { org, sign
   const landed = goes();
   const online = onlineManager.isOnline();
   try {
-    const { ok, body } = await postForm(path, form, { headers: orgHeaders(org), signal });
-    if (ok) wasKept();
+    const response = await fetch(`${API_URL}${path}`, { method: 'POST', body: form, credentials: 'include', headers: orgHeaders(org), signal });
+    const body = (await response.json().catch(() => null)) as (Partial<Answer> & { error?: string }) | null;
+    if (response.ok) wasKept();
     // It was taken, but the line broke within the answer.
-    if (ok && !body) throw new TypeError('Failed to fetch');
-    return { ok, body: (body ?? {}) as Partial<Answer> & { error?: string } };
+    if (response.ok && !body) throw new TypeError('Failed to fetch');
+    return { ok: response.ok, body: body ?? {} };
   } catch (error) {
     if (online) lostAnswer(error);
     throw error;

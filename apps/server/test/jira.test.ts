@@ -305,7 +305,13 @@ describe('importing the CSV fixture (gate item 23)', () => {
     expect(row.choices).toEqual({ statuses: { 'Waiting for client': columns.in_progress }, versions: { '2.1': 'none' }, types: {}, dueDates: false });
     expect(row.left_out).toMatchObject({ comments: 12, attachments: 3, labels: 40 });
     // The backlog's banner offers its undo to the managers; each imported row carries its key for those who read the plan.
-    expect(await t.api('layla').jira.latest.query({ projectId: t.wg.project })).toEqual({ importId, imported: 24 });
+    expect(await t.api('layla').jira.latest.query({ projectId: t.wg.project })).toEqual({
+      importId,
+      imported: 24,
+      // What came in by kind, and how much of it the backlog has to do: five of the nineteen were done in Jira already.
+      kinds: { epics: 3, stories: 15, bugs: 4, tasks: 0, subtasks: 2, others: 0 },
+      toDo: 14,
+    });
     expect(await t.api('yousef').jira.latest.query({ projectId: t.wg.project })).toBeNull();
     const spend = (await page()).groups.notInSprint.find((i) => i.name === 'Spend points at the counter')!;
     expect(spend.jiraKey).toBe('WGA-6');
