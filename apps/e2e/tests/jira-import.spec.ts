@@ -276,7 +276,7 @@ test.describe('F14 and F15', () => {
     expect((await importedFrom(page)).items).toEqual(ITEMS);
     again = await chooseFile(page, CSV);
     await expect(again.getByTestId('jira-already-here')).toHaveText('24 issues are already here.');
-    await expect(again.getByRole('button', { name: /^Import \d+ items?$/ })).toHaveCount(0);
+    await expect(again.getByRole('button', { name: /^Import \d+ issues?$/ })).toHaveCount(0);
     await again.getByRole('button', { name: 'Close' }).last().click();
     await expect(again).toBeHidden();
     // Dismissed, the banner stays away, after a reload too.
