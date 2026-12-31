@@ -121,12 +121,12 @@ Routes follow `docs/spaces-and-registers.md` section 3.3 and `docs/design-system
 | **Organisation → Projects → Archived** «المؤرشفة» | `/organisation/projects?view=archived` | Owners and admins; portfolio leads read it | Archived projects, their dates, the keeping period, deletion requests (section 10.6) | 3h-a |
 | **Organisation → Settings → Keeping archived projects** «مدة حفظ المشاريع المؤرشفة» | `/organisation/settings` | Owners and admins set it | The keeping period (section 10.6) | 3h-a |
 | **Knowledge** «المعرفة» | `/knowledge`; `?view=lessons` (the default), `library`; a lesson `/knowledge/lessons/[id]`; a Library item `/knowledge/library/[id]`; a new one `/knowledge/library/new?kind=` | Every member of the organisation, owners, admins and portfolio leads included; never a guest | The organisation's lessons, and the Library (sections 13 to 15) | 3h-b |
-| **Plan → Decisions and lessons → From other projects** «من مشاريع أخرى» | `/plan/decisions?view=from-others` | The managers | What this project made of the organisation's lessons that fit it, and which still wait (section 14) | 3h-b |
+| **Run → Decisions → From other projects** «من مشاريع أخرى» | `/run/lessons?view=from-others` | The managers | What this project made of the organisation's lessons that fit it, and which still wait (section 14) | 3h-b |
 | **The search sheet, with "Ask"** | The command palette, from search in the sidebar on desktop and tablet and in the top bar on a phone; a scope switch, "This project" «هذا المشروع» and "All my projects" «كل مشاريعي» | Everyone, under their own access; "Ask" for members of our organisation | Results grouped by kind and project; the answer above them (sections 11 and 18) | Search 3h-a; Ask 3h-b |
 
 **Pages that change.**
 - **The project switcher** gains a collapsed group "Archived" «المؤرشفة», listing the archived projects the person is on, and, from 3h-b, a row "Knowledge" at its foot, which is how a phone reaches it.
-- **Plan → Decisions and lessons → Lessons** shows each lesson's cost or saving, tags and whether it is shared with the organisation.
+- **Run → Decisions → Lessons** shows each lesson's cost or saving, tags and whether it is shared with the organisation.
 - **Today.** The managers' "From earlier projects" card (3h-b); on an archived project, Today reads "This project was archived on {date}. Nothing here needs you." «أُرشف هذا المشروع في {date}. لا شيء هنا يحتاج إليك.» and shows no action.
 - **Report → Stages, under Closing.** Closure work (`docs/reports-and-sponsor.md` section 8) gains a seventh item, "The archive checked" «فحص الأرشيف», which opens the archive check.
 - **The sponsor's home.** Archived projects leave the worst-first list and sit under a collapsed "Archived" row.
@@ -424,7 +424,7 @@ A lesson scoring 2 or more is offered, highest first, then the newest. Never off
 
 - **Today, for the managers:** a line while any offer waits, with how many there are: "2 lessons from an earlier project" «درسان من مشروع سابق». It opens Knowledge. Team members are not shown it, so Today stays calm for them; they find the organisation's lessons in Knowledge.
 - **Knowledge**, for the managers: every offer that waits, with what it cost or saved, what to do this time, why it fits and its answers. This is the one page where a lesson is answered.
-- **Plan → Decisions and lessons → From other projects**, for the managers: the record of them. The offers that wait stand first, each a line, with "Answer in Knowledge" «الرد في صفحة المعرفة»; then those used on this project, with "Open the risk" where one was made; then those that are not for this project. Each line opens the lesson.
+- **Run → Decisions → From other projects**, for the managers: the record of them. The offers that wait stand first, each a line, with "Answer in Knowledge" «الرد في صفحة المعرفة»; then those used on this project, with "Open the risk" where one was made; then those that are not for this project. Each line opens the lesson.
 - **On a new risk's sheet**, for the managers: when a risk being added matches a lesson by the rules above, "Earlier projects learned: {title}" «تعلّمت مشاريع سابقة: {title}» beneath it.
 
 ### 14.3 The answers
