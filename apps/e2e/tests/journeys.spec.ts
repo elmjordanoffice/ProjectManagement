@@ -992,8 +992,14 @@ test('on a phone, the tab bar holds each role’s spaces with Deputy beside it, 
           await homeLink(page, space, name).click();
           taps += 1;
         }
-        await expectPage(page, name, `${who}: ${name}`);
+        // Contract is one page with two views. While files wait to be read, its tile opens it on them, and its terms and dates are the other view.
+        const files = name === 'Contract';
+        await expectPage(page, files ? 'Documents' : name, `${who}: ${name}`);
         expect(taps, `${who}: ${name}`).toBeLessThanOrEqual(again ? 3 : 2);
+        if (files) {
+          await viewOf(page, 'Terms and dates').click();
+          await expectPage(page, name, `${who}: ${name}, its terms and dates`);
+        }
         left = name;
         // Rehearsing and trying a change lead back to the page that opens them, and a view of it to the space.
         for (const other of within(who, space).filter((at) => at.in === name)) {
