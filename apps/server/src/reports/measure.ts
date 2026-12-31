@@ -79,15 +79,16 @@ function widthOf(letter: string): number {
   return WIDTH.get(letter) ?? 0.7;
 }
 
-/** How wide some words are on one line, in millimetres; lighter letters are narrower. */
-export const lineWidth = (text: string, points: number, heavy = false): number => [...text].reduce((w, c) => w + widthOf(c), 0) * points * MM_PER_POINT * (heavy ? 1.01 : 0.98);
+/** How wide some words are on one line, or the widest of the lines they are given in, in millimetres; lighter letters are narrower. */
+export const lineWidth = (text: string, points: number, heavy = false): number => Math.max(...text.split('\n').map((line) => [...line].reduce((w, c) => w + widthOf(c), 0))) * points * MM_PER_POINT * (heavy ? 1.01 : 0.98);
 
 /** How many lines some words take in a column, broken between words. */
 export function linesIn(text: string, room: number, points: number, heavy = false): number {
+  if (text.includes('\n')) return text.split('\n').reduce((sum, line) => sum + linesIn(line, room, points, heavy), 0);
   const space = lineWidth(' ', points, heavy);
   let lines = 1;
   let at = 0;
-  for (const word of text.split(/[ \n]+/)) {
+  for (const word of text.split(/ +/)) {
     const wide = lineWidth(word, points, heavy);
     if (at > 0 && at + space + wide > room) {
       lines += 1;
