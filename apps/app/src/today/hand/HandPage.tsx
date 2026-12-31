@@ -8,7 +8,7 @@ import { useDayPage } from '../day';
 import type { Standing } from '../Stands';
 import { DoneLine } from './DoneLine';
 import type { DoneThing } from './done';
-import { inHand, type Held } from './order';
+import { handOf, type Hand } from './order';
 import { Kept, line, Passes } from './Passes';
 
 /** A thing that needs the reader, in the three sizes it has: in hand, as a tile of its own, and as a line. */
@@ -68,10 +68,10 @@ const TILES = 3;
 /** The thing in hand, and what the reader brought there. */
 function useInHand(waits: readonly Waiting[]): Waiting | null {
   const { front } = useDayPage();
-  const [held, setHeld] = useState<{ was: Held | null; front: typeof front }>({ was: null, front: null });
-  const now = inHand(waits.map((one) => ({ key: one.key, rests: !!one.rests })), held.was, front !== held.front ? (front?.key ?? null) : null);
-  if (front !== held.front || now?.key !== held.was?.key || now?.rests !== held.was?.rests) setHeld({ was: now, front });
-  return waits.find((one) => one.key === now?.key) ?? null;
+  const [hand, setHand] = useState<Hand<{ key: string }>>({ was: null, met: null });
+  const now = handOf(waits.map((one) => ({ key: one.key, rests: !!one.rests })), hand, front);
+  if (now.met !== hand.met || now.was?.key !== hand.was?.key || now.was?.rests !== hand.was?.rests) setHand(now);
+  return waits.find((one) => one.key === now.was?.key) ?? null;
 }
 
 /**

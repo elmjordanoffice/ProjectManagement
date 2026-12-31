@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Matter } from '@almodeer/domain';
-import { inHand, inOrder } from './order';
+import { handOf, inHand, inOrder, type Hand } from './order';
 
 const TODAY = '2027-03-10';
 const one = (kind: Matter['kind'], key: string, on: string | null = null, state: Matter['state'] = 'open') => ({ kind, key, on, state, parts: [key] }) as unknown as Matter;
@@ -43,5 +43,32 @@ describe('the thing in hand', () => {
     // Alone, or asked for again, it stays.
     expect(inHand(waits(['ask']), { key: 'ask', rests: false }, null)?.key).toBe('ask');
     expect(inHand(waits(['ask'], 'b'), { key: 'ask', rests: true }, null)?.key).toBe('ask');
+  });
+
+  describe('asked for before the list has it', () => {
+    /** The page as it is drawn, one after the other. */
+    const drawn = (pages: readonly { waits: string[]; asked: { key: string } | null }[]) => {
+      let hand: Hand<{ key: string }> = { was: null, met: null };
+      return pages.map(({ waits: keys, asked }) => (hand = handOf(waits(...keys), hand, asked)).was?.key ?? null);
+    };
+
+    it('comes into hand when it arrives, and what is there stays until then', () => {
+      const back = { key: 'late' };
+      expect(drawn([{ waits: ['b', 'c'], asked: null }, { waits: ['b', 'c'], asked: back }, { waits: ['late', 'b', 'c'], asked: back }, { waits: ['late', 'b', 'c'], asked: back }])).toEqual(['b', 'b', 'late', 'late']);
+    });
+
+    it('has the next one after it as usual, and takes nobody’s place a second time', () => {
+      const back = { key: 'late' };
+      expect(drawn([{ waits: ['late', 'b', 'c'], asked: back }, { waits: ['b', 'c'], asked: back }, { waits: ['late', 'b', 'c'], asked: back }])).toEqual(['late', 'b', 'b']);
+    });
+
+    it('gives way to what was asked for after it', () => {
+      const [back, line] = [{ key: 'late' }, { key: 'c' }];
+      expect(drawn([{ waits: ['b', 'c'], asked: back }, { waits: ['b', 'c'], asked: line }, { waits: ['late', 'b', 'c'], asked: line }])).toEqual(['b', 'c', 'c']);
+    });
+
+    it('comes a second time when it is asked for a second time', () => {
+      expect(drawn([{ waits: ['b', 'c'], asked: { key: 'c' } }, { waits: ['b'], asked: null }, { waits: ['b', 'c'], asked: { key: 'c' } }])).toEqual(['c', 'b', 'c']);
+    });
   });
 });
