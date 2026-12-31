@@ -33,9 +33,9 @@ test('the image holds the app and nothing of its tests or its demo', async () =>
 
 /** What the report's two files say, read back. */
 async function checkExports(by: Visitor, report: Report): Promise<void> {
-  for (const [format, read] of [
-    ['pdf', readPdf],
-    ['docx', readDocx],
+  for (const [format, read, finish] of [
+    ['pdf', readPdf, 'The finish'],
+    ['docx', readDocx, 'Finish'],
   ] as const) {
     const file = new Uint8Array(await by.exported(report, format));
     const told = await read(file);
@@ -44,9 +44,10 @@ async function checkExports(by: Visitor, report: Report): Promise<void> {
     const foot = format === 'docx' ? readDocxLayout(file).footers.flat() : [];
     const text = [...told.paragraphs, ...foot].map((p) => p.text).join('\n');
     expect(text, format).toContain('Weekly status');
-    // The project has no Schedule, so nothing speaks for a status or against one. The heading comes back in whole words.
+    // The project has no Schedule, so nothing speaks for a status or against one. The heading comes back in whole words: the sheet's
+    // over what it says of the status, and in Word the finish's own.
     expect(text, format).toContain('No status yet.');
-    expect(text, format).toContain('The finish');
+    expect(text, format).toContain(finish);
     expect(text, format).toContain('Approved by First Person on ');
   }
 }
