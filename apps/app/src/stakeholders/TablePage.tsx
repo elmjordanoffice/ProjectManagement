@@ -5,7 +5,7 @@ import { formatNumber, type StakeholderPageWords } from '@almodeer/i18n';
 import { BackTo, FullTable, Loading, Menu, NotLoaded, Nothing, NotShared, Tool, useInFrame, useLook, Views, Words, Workbench } from '../kit';
 import type { Column } from '../kit/parts/contract';
 import { own } from '../knowledge/words';
-import type { Item, StakeholderRow } from '../registers/data';
+import { usePageViews, type Item, type StakeholderRow } from '../registers/data';
 import { ExportOf } from '../registers/log/ExportOf';
 import { useSession } from '../state/session';
 import { DotsThreeIcon } from '../ui/icons';
@@ -21,7 +21,9 @@ const PAGE = '/plan/stakeholders';
 export default function TablePage() {
   const { m } = useLook();
   const { view } = useLocalSearchParams<{ view?: string }>();
+  const views = usePageViews('stakeholders');
   const { read, error, retry } = useStakes();
+  if (!views.offered.length && !views.waits && !views.failed) return <Framed><NotShared back={{ words: m.nav.spaces.plan, href: '/plan' }} /></Framed>;
   if (!read) return <Framed>{error ? <NotLoaded error={error} onRetry={retry} /> : <Loading blocks={[{ kind: 'rows', count: 8 }]} />}</Framed>;
   // Whoever reads only the messages that name them has one table.
   const offered = (['people', 'messages'] as const).filter((id) => read.manages || read[id].length);

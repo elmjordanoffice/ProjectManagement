@@ -13,9 +13,8 @@ import { Act, Acts, AwaitedPanel, Band, Brief, Facts, Heading, LargeThing, Loadi
 import { own } from '../knowledge/words';
 import { together, useLooked } from '../lib/looked';
 import { usePlan } from '../plan/data';
-import { useMessages, useRegisterReach, useStakeholders, type Item, type OpenGap, type StakeholderRow } from '../registers/data';
+import { useMessages, usePageViews, useStakeholders, type Item, type OpenGap, type StakeholderRow } from '../registers/data';
 import { ExportOf } from '../registers/log/ExportOf';
-import { viewsOffered } from '../registers/views';
 import { ScheduleRowSheet } from '../reports/ScheduleRowSheet';
 import { useShut } from '../state/goOn';
 import { useSession } from '../state/session';
@@ -33,10 +32,10 @@ import { aheadOf, headlineFor, type Audience } from './view';
 import { audienceName, nameOf, oftenOf } from './words';
 
 export function Stakeholders() {
-  const { projectRole } = useSession();
-  const reach = useRegisterReach();
+  const views = usePageViews('stakeholders');
   const { read, error, retry } = useStakes();
-  if (reach.data && !viewsOffered('stakeholders', projectRole, reach.data.views).length) return <Redirect href="/plan" />;
+  // Nobody is sent away before it is known that the page isn't theirs.
+  if (!views.offered.length && !views.waits && !views.failed) return <Redirect href="/plan" />;
   if (read) return <Loaded read={read} />;
   return (
     <Framed waiting large={error ? <NotLoaded error={error} onRetry={retry} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 4 }]} />} />
