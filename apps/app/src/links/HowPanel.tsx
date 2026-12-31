@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import type { ShareRole } from '@almodeer/domain';
-import { interpolate, outgoingPageWords, slipDay } from '@almodeer/i18n';
-import { Acts, Go, Panel, useLook, Words } from '../kit';
+import { interpolate, outgoingPageWords, partsWords, slipDay } from '@almodeer/i18n';
+import { Act, Acts, Go, Panel, useLook, useRest, Words } from '../kit';
 import { Ticks } from '../documents/FileFields';
 import { useDay } from '../living/outgoing/DayPanels';
 import { Asked } from '../reports/paper/panels';
@@ -23,12 +23,16 @@ interface HowPanelProps {
   /** The day it was approved: it can't have gone earlier. */
   approved: string;
   how: HowSent;
-  people: readonly { id: string; name: string; note?: string }[];
+  /** `near` is one it is written for. The others wait behind a press, unless one of them was ticked already. */
+  people: readonly { id: string; name: string; note?: string; near?: boolean }[];
   /** Who else may read it here. A role that may not read all of it can't be ticked, and says why. */
   roles: readonly { id: ShareRole; words: string; why: string | null }[];
   onKeep: (how: HowSent) => void;
   onClose: () => void;
 }
+
+/** This many of the others are no list worth folding. */
+const FEW = 2;
 
 const flip = <T extends string>(all: readonly T[], id: T): T[] => (all.includes(id) ? all.filter((x) => x !== id) : [...all, id]);
 
@@ -39,6 +43,11 @@ export function HowPanel({ words: w, always, nobody, today, approved, how, peopl
   const { day, field } = useDay({ today, from: approved }, { label: w.on, first: w.first, early: interpolate(w.early, { date: date(approved) }), chosen: how.on });
   const [share, setShare] = useState(how.share);
   const [to, setTo] = useState(how.to);
+  const [all, setAll] = useState(false);
+  const rest = useRest();
+  const first = people.filter((p) => p.near || how.to.includes(p.id));
+  const others = people.filter((p) => !first.includes(p));
+  const folded = !all && first.length > 0 && others.length > FEW;
   return (
     <Panel
       open
@@ -55,7 +64,14 @@ export function HowPanel({ words: w, always, nobody, today, approved, how, peopl
     >
       <View style={{ gap: 28 }}>
         <Asked title={w.to} note={w.toNote}>
-          <Ticks label={w.to} of={people.map((p) => ({ id: p.id, words: p.name, record: true, ...(p.note ? { note: p.note } : {}), on: to.includes(p.id) }))} onFlip={(id) => setTo((was) => flip(was, id))} />
+          <Ticks label={w.to} of={[...first, ...(folded ? [] : others)].map((p) => ({ id: p.id, words: p.name, record: true, ...(p.note ? { note: p.note } : {}), on: to.includes(p.id) }))} onFlip={(id) => setTo((was) => flip(was, id))} />
+          {folded ? (
+            <Acts>
+              <Act small onPress={() => rest(`tick:${others[0]!.id}`, () => setAll(true))}>
+                {partsWords(locale).more(others.length)}
+              </Act>
+            </Acts>
+          ) : null}
         </Asked>
         <Asked title={w.on}>
           {approved === today ? (

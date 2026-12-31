@@ -18,6 +18,8 @@ describe('a contract reference in the reader’s language', () => {
     expect(clauseLabel('ar', 'Annex A')).toBe('الملحق أ');
     expect(clauseLabel('ar', 'Annex E')).toBe('الملحق هـ');
     expect(clauseLabel('ar', 'Annex B, clause 2')).toBe('الملحق ب، البند 2');
+    expect(clauseLabel('ar', 'Annex B, clause B.3')).toBe(`الملحق ب، البند ${FSI}B.3${PDI}`);
+    expect(clauseLabel('en', 'Annex B, clause B.3')).toBe('Annex B, Clause B.3');
     expect(clauseLabel('en', 'Annex B, M2')).toBe('Annex B, M2');
     expect(clauseLabel('en', 'الملحق ب، M2')).toBe('Annex B, M2');
     expect(clauseLabel('en', 'الملحق (أ)')).toBe('Annex A');

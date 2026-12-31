@@ -89,11 +89,11 @@ export function RaciPart({ section, value }: { section: string; value: MatrixSec
                     {n}
                   </Words>
                 ))}
-                {!names.length && letter === 'A' ? (
+                {names.length ? null : (
                   <Words as="note" tone="mute">
                     {noOne}
                   </Words>
-                ) : null}
+                )}
               </View>
             );
           })}

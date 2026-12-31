@@ -14,7 +14,7 @@ import { useTaskSheet } from '../../plan/TaskSheet';
 import { useSession } from '../../state/session';
 import { initialsOf } from '../../ui/initials';
 import { useManages, useTrend } from '../../status/data';
-import { activeCount, filterChoices, filterFacts, keeps, NO_FILTERS, type Filters } from '../../tasks/filters';
+import { activeCount, filterChoices, filterFacts, filterNames, keeps, NO_FILTERS, type Filters } from '../../tasks/filters';
 import { useFilters } from '../../tasks/useFilters';
 import { lowersConfidence, useCommitments, usePartyCommitments, useRefreshCommitments, type CommitmentsData, type OwnCommitment, type PartyData } from '../data';
 import { CommitmentsView, VIEWS, type CommitmentsTab } from './CommitmentsView';
@@ -108,7 +108,7 @@ function shownFrom(params: { show?: string; status?: string }): Shown {
 }
 
 function Loaded({ data, plan }: { data: CommitmentsData; plan: PlanSnapshot }) {
-  const { locale } = useLook();
+  const { locale, m } = useLook();
   const router = useRouter();
   const params = useLocalSearchParams<{ view?: string; who?: string; show?: string; work?: string; status?: string }>();
   const { projectRole } = useSession();
@@ -131,6 +131,7 @@ function Loaded({ data, plan }: { data: CommitmentsData; plan: PlanSnapshot }) {
   // What the list's own words choose isn't counted as a filter over again.
   const filters: Filters = { ...state.filters, status: null };
   const on = activeCount(filters);
+  const choices = filterChoices(plan);
   const facts = useMemo(() => filterFacts(plan, new Set(), { today: data.today, dated }), [plan, data.today, dated]);
   const weekStart = plan.calendar.workingWeekdays.includes(0) ? 0 : 1;
   const left = new Set(data.commitments.filter((c) => keeps(facts.commitment(c), filters, data.today, weekStart)).map((c) => c.taskId));
@@ -163,7 +164,7 @@ function Loaded({ data, plan }: { data: CommitmentsData; plan: PlanSnapshot }) {
       onWho={(id) => set({ view: 'people', who: id })}
       show={shownFrom(params)}
       onShow={(show) => router.setParams({ view: 'list', show, status: undefined })}
-      filtered={{ rows: pieces.all.filter((c) => left.has(c.id)), on, open: filtering, onOpen: () => setFiltering(true), onClear: () => state.set(NO_FILTERS) }}
+      filtered={{ rows: pieces.all.filter((c) => left.has(c.id)), on, names: filterNames(filters, choices, { m, locale }), open: filtering, onOpen: () => setFiltering(true), onClear: () => state.set(NO_FILTERS) }}
       asks={asks}
       sayFor={say.sayFor}
       onSay={say.onSay}
@@ -178,7 +179,7 @@ function Loaded({ data, plan }: { data: CommitmentsData; plan: PlanSnapshot }) {
       exportFailed={saving.failed}
       onTrend={manages ? () => setTrend(true) : null}
     >
-      <FilterPanel w={w} open={filtering} onClose={() => setFiltering(false)} choices={filterChoices(plan)} filters={filters} onChange={state.set} saved={state.saved} onSave={state.save} onRemove={state.remove} />
+      <FilterPanel w={w} open={filtering} onClose={() => setFiltering(false)} choices={choices} filters={filters} onChange={state.set} saved={state.saved} onSave={state.save} onRemove={state.remove} />
       {say.panel}
       {trend ? <Trend w={w} onClose={() => setTrend(false)} /> : null}
     </CommitmentsView>

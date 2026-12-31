@@ -3,6 +3,7 @@
  * from a press, a message's three steps, the panel, the strip and what stands where a part can't show itself. A page
  * gives its own words to a part; these are the ones no page has to give.
  */
+import { bothDays } from './bothDays';
 import { formatDate, formatNumber, interpolate, pluralise, type Locale, type Plural } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
@@ -47,7 +48,6 @@ const words = {
     recorded: 'Recorded today, with this answer as its source.',
     lower: '{label}: lower',
     higher: '{label}: higher',
-    either: '{a} or {b}',
     waiting: 'One moment',
     /** The week from Sunday, as a column of days is headed: whole where it fits, then shorter. */
     week: { long: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], short: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], letter: ['S', 'M', 'T', 'W', 'T', 'F', 'S'] },
@@ -111,7 +111,6 @@ const words = {
     recorded: 'سُجّلت الإجابة اليوم، وهي المصدر.',
     lower: '{label}: خفض',
     higher: '{label}: رفع',
-    either: '{a} أو {b}',
     waiting: 'لحظة واحدة',
     week: {
       long: ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'],
@@ -185,10 +184,7 @@ export function partsWords(locale: Locale) {
  */
 export function columnDate(locale: Locale, today: string, { on, or }: { on: string; or?: string }): string {
   const style = (iso: string) => (iso.slice(0, 4) === today.slice(0, 4) ? 'short' : 'medium');
-  const last = or ?? on;
-  if (!or || or === on) return formatDate(locale, on, style(on));
-  const first = on.slice(0, 7) === or.slice(0, 7) ? formatNumber(locale, Number(on.slice(8))) : formatDate(locale, on, on.slice(0, 4) === or.slice(0, 4) ? 'short' : style(on));
-  return interpolate(words[locale].either, { a: first, b: formatDate(locale, last, style(last)) });
+  return bothDays(locale, on, or, { day: (iso) => formatDate(locale, iso, style(iso)), first: (iso) => formatDate(locale, iso, 'short') });
 }
 
 /** The people on one row: "Tariq Habib, Yousef Karim", «Tariq Habib، Yousef Karim», each name whole and in its own direction. */

@@ -130,7 +130,6 @@ function Checking({ name, back, data, facts, adding }: { name: string; back: Rea
   const [panel, setPanel] = useState<{ is: 'change' | 'leave'; id: string } | null>(null);
   const [shown, setShown] = useState<ReadonlySet<Kind>>(new Set());
   const busy = isReading(data.state);
-  const rests = contractPageWords(locale).waitFacts;
   const readOnly = !!project?.archivedOn;
 
   const find = useFindClause();
@@ -186,9 +185,9 @@ function Checking({ name, back, data, facts, adding }: { name: string; back: Rea
 
   const phone = layout === 'phone';
   const line = busy
-    ? `${data.state.run ? stepWords(locale, data.state) : w.reading} ${data.state.stands ? w.again.keeps : rests}`
+    ? `${data.state.run ? stepWords(locale, data.state) : w.reading} ${data.state.stands ? w.again.keeps : contractPageWords(locale).waitFacts}`
     : waits
-      ? rests
+      ? undefined // The kinds under it say what waits.
       : [last ? interpolate(w.checked, { date: slipDay(at, last) }) : null, points ? pluralise(locale, w.open, points) : null].filter(Boolean).join(' ');
   const next =
     first && !readOnly ? (
@@ -222,9 +221,7 @@ function Checking({ name, back, data, facts, adding }: { name: string; back: Rea
       name={name}
       back={back}
       top={
-        <>
-          <LargeThing says={waits ? headlines.contract.facts(at, { n: waits }) : headlines.contract.checked(at)} line={line} live />
-        </>
+        <LargeThing says={waits ? headlines.contract.factsByKind(at, { n: waits }) : headlines.contract.checked(at)} line={line} live />
       }
       first={
         <>

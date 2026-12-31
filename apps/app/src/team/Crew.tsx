@@ -7,6 +7,7 @@ import { Act, AtEnd, Band, Facts, Lines, NotLoaded, Row, Rows, useLook, usePage,
 import { ORG_PAGE_HREF } from '../organisation/pages';
 import { rolesOf } from '../people/roleLine';
 import { useSession } from '../state/session';
+import { weeksOf } from '../tasks/weeks';
 import { faceOf, mailTo, peopleOn, sideWords, type TeamMissed, type TeamRead } from './useTeam';
 import { inOrder, invitationOf, stillOn, strangers, type Invitation, type Member, type Party } from './view';
 import { NothingPlanned, Weeks, WeeksHead } from './Weeks';
@@ -24,6 +25,8 @@ export interface CrewActs {
 interface CrewProps {
   read: TeamRead;
   missing: TeamMissed;
+  /** Of whom the page's head has said that their weeks are too full, by their ids. */
+  told: ReadonlySet<string>;
   w: TeamPageWords;
   acts: CrewActs;
 }
@@ -128,7 +131,7 @@ function PartyName({ party, side, beside }: { party: Party; side: string; beside
   );
 }
 
-function Ours({ party, read, missing, w, acts }: CrewProps & { party: Party }) {
+function Ours({ party, read, missing, told, w, acts }: CrewProps & { party: Party }) {
   const { c, layout, locale, scale } = useLook();
   const { width } = usePage();
   const about = useAbout(read, w);
@@ -140,13 +143,15 @@ function Ours({ party, read, missing, w, acts }: CrewProps & { party: Party }) {
   const side = peopleOn(locale, w, sideWords(w, party, read.parties, read.guest), stillOn(party).length);
   const byPerson = new Map(weeks?.people.map((p) => [p.personId, p]));
   const starts = weeks?.weeks.map((x) => x.start) ?? [];
+  // Where the weeks stand under the names, their dates stand over the first that are drawn.
+  const firstDrawn = people.find((p) => weeksOf(byPerson.get(p.id) ?? { cells: [] }).some((week) => week.days > 0))?.id;
   return (
     <View>
       <PartyName party={party} side={side} beside={columns} />
-      {planned ? (
-        <View style={columns ? { flexDirection: 'row', marginTop: 10 } : { marginTop: 14, paddingStart: 48 }}>
-          {columns ? <View style={{ width: PARTS[0] }} /> : null}
-          <View style={{ width: columns ? PARTS[1] : '100%' }}>
+      {planned && columns ? (
+        <View style={{ flexDirection: 'row', marginTop: 10 }}>
+          <View style={{ width: PARTS[0] }} />
+          <View style={{ width: PARTS[1] }}>
             <WeeksHead of={planned.of} w={w} />
           </View>
         </View>
@@ -161,7 +166,7 @@ function Ours({ party, read, missing, w, acts }: CrewProps & { party: Party }) {
             const way = <Way of={person} read={read} w={w} acts={acts} />;
             const load = byPerson.get(person.id);
             // Whoever has no task isn't among the weeks the server counts.
-            const ahead = !planned ? null : load ? <Weeks of={load} starts={starts} tasks={planned.tasks} today={read.today} w={w} onTask={acts.task} /> : <NothingPlanned w={w} />;
+            const ahead = !planned ? null : load ? <Weeks of={load} starts={starts} tasks={planned.tasks} today={read.today} told={told.has(person.id)} w={w} onTask={acts.task} /> : <NothingPlanned w={w} />;
             return (
               <View key={person.id} role="listitem" style={[{ borderTopWidth: i ? 1 : 0, borderColor: c.hair }, columns && planned ? { flexDirection: 'row', alignItems: 'center', paddingVertical: 4 } : null]}>
                 {columns && planned ? (
@@ -175,7 +180,12 @@ function Ours({ party, read, missing, w, acts }: CrewProps & { party: Party }) {
                 ) : (
                   <>
                     {row(way)}
-                    {ahead ? <View style={{ paddingStart: 48, paddingBottom: 14 }}>{ahead}</View> : null}
+                    {ahead ? (
+                      <View style={{ paddingStart: 48, paddingBottom: 14, gap: 8 }}>
+                        {planned && person.id === firstDrawn ? <WeeksHead of={planned.of} w={w} /> : null}
+                        {ahead}
+                      </View>
+                    ) : null}
                   </>
                 )}
               </View>

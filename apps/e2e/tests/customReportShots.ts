@@ -66,9 +66,8 @@ export function customReportShots(): CustomReportShot[] {
       ready: async (p, ar) => {
         await asked(p, ar, 'show delays by vendor this year');
         await expect(p.getByTestId('custom-answer')).toBeVisible();
-        // The last row is all of it: of the table, or of the list a phone has in its place.
-        const { inAll } = wordsOf(ar).m.customReports.result;
-        await expect(p.getByTestId('custom-totals').or(p.getByRole('main').getByRole('listitem').filter({ hasText: inAll }))).toBeVisible();
+        // The one vendor's row, whose name opens what stands behind its figures.
+        await expect(p.getByRole('main').getByRole('button', { name: /^Bayan Hosting/ })).toBeVisible();
       },
     },
     {

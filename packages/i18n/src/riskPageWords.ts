@@ -4,9 +4,11 @@
  * Which words fit a record is worked out by code; the entries' own words are never changed. In Arabic a risk and an
  * assumption are masculine, an issue and a dependency feminine, and each line about them agrees.
  */
+import { bothDays } from './bothDays';
 import { secondCount } from './counts';
 import { formatDate, formatNumber, interpolate, pluralise, type Locale, type Plural } from './format';
 import { firstName, isolateName, joinList, names, personName } from './names';
+import type { SlipBit } from './slipWords';
 
 const plural = (p: Plural): Plural => p;
 
@@ -24,11 +26,13 @@ const words = {
     alone: null as { needs: string; not: string } | null,
     toConfirm: '{count} to confirm',
     show: { label: 'What to show', all: 'All', risks: 'Risks', issues: 'Issues', relied: 'Relied on' },
-    groups: { confirm: 'To confirm', past: 'Past their date', month: 'In the next month', later: 'Later', none: 'No date', closed: 'Closed' },
+    groups: { confirm: 'To confirm', answer: 'To answer', past: 'Past their date', month: 'In the next month', later: 'Later', none: 'No date', closed: 'Closed' },
     due: { act: 'to act on by {date}', review: 'review on {date}', check: 'to check by {date}', need: 'needed by {date}', give: 'they need it by {date}' },
     undated: { act: 'no review date', review: 'no review date', check: 'no date to check it by', need: 'no date it is needed by', give: 'no date they need it by' },
     lacks: { owner: 'No owner', verifier: 'No one to check it' },
     asks: 'The work on it is done: did it hold?',
+    /** The same in the list, whose heading asks. */
+    workDone: 'The work on it is done',
     key: { late: 'past its date', risk: 'needs attention', open: 'open', forecast: 'to confirm' },
     table: 'Full table',
     export: 'Export',
@@ -47,6 +51,9 @@ const words = {
       wasBy: 'It was needed by {date}:',
       again: 'If it takes {long} again, “{task}” lands on {then}, not {now}.',
       same: 'If it takes {long} again, “{task}” still lands on {now}.',
+      /** The same of a week, where nothing records how long it took before. */
+      week: 'If it comes a week later, “{task}” lands on {then}, not {now}.',
+      weekSame: 'If it comes a week later, “{task}” still lands on {now}.',
       goLive: { stays: 'Go-live doesn’t move.', moves: 'Go-live moves from {from} to {to}.' },
       review: 'Its next review is on {date}.',
       wasReview: 'Its review was due on {date}.',
@@ -61,7 +68,7 @@ const words = {
       held: 'The work that rests on it is done.',
       heldIn: 'The work that rests on it is done:',
     },
-    wait: { onTime: 'If it comes by {date}', again: 'If it takes {long} again', starts: 'starts on {date}', long: '{Long}' },
+    wait: { onTime: 'If it comes by {date}', again: 'If it takes {long} again', week: 'If it comes a week later', starts: 'starts on {date}', long: '{Long}' },
     needed: 'needed',
     report: 'next report',
     message: { to: 'Message to {name}', client: 'Message to the client', who: 'The client', how: 'It’s written from the record. You read it and send it.' },
@@ -108,7 +115,7 @@ const words = {
     stillAsks: 'When will you look at it again?',
     note: { label: 'Say more, if it helps', help: 'It stays on the entry.' },
     rating: { title: 'How likely, and how much', none: 'Not rated yet', three: 'Rated on three levels: {likelihood} likelihood, {impact} impact', saved: 'Rating saved' },
-    date: { review: 'Review it on', check: 'Check it by', need: 'We need it by', give: 'They need it by', saved: 'Date saved', passed: '{date} has passed. Choose a new day.' },
+    date: { review: 'Review it on', check: 'Check it by', need: 'We need it by', give: 'They need it by', saved: 'Date saved', passed: 'has passed' },
     tied: {
       title: 'Tied to it',
       /** A task, said from its own side: how this entry touches it. */
@@ -116,7 +123,7 @@ const words = {
       became: 'What this became',
       came: 'What this came from',
       due: 'Due {date}',
-      dueOr: 'Due {date} or {or}, not settled',
+      dueOr: 'Due {date}, not settled',
       question: 'A question for {name}, in the contract',
       questionAny: 'A question for the client, in the contract',
       way: 'A way to fail, in the Rehearsal room',
@@ -223,6 +230,8 @@ const words = {
       shared: { internal: 'Only the team sees them now', external_safe: 'They are safe to share outside now' },
       col: { entry: 'Entry', state: 'State', owner: 'Owner', date: 'Date', response: 'What we do', sign: 'Early sign', cause: 'Cause', effect: 'Effect', on: 'On whom', reviewed: 'Last reviewed', raised: 'Raised', tasks: 'Work it touches', sources: 'Sources', sharing: 'Who can see it' },
       late: plural({ one: '{count} day late', other: '{count} days late' }),
+      /** The same of a review and of what somebody waits for, which Arabic says in the feminine. */
+      lateOf: plural({ one: '{count} day late', other: '{count} days late' }),
       left: { open: 'The contract leaves open', openNote: 'Found when the contract was read. Each is settled on the Contract page.', owed: 'Owed to us in the contract', owedNote: 'What the client and others owe by the contract, with the next date.' },
       duty: { done: 'Done', not_needed: 'Not needed', late: 'Past its date', none: 'No date' },
     },
@@ -235,11 +244,12 @@ const words = {
     alone: { needs: 'بند واحد، وهو بحاجة إلى انتباه', not: 'بند واحد، وليس بحاجة إلى انتباه' },
     toConfirm: '{count} للتأكيد',
     show: { label: 'ما يُعرض', all: 'الكل', risks: 'المخاطر', issues: 'المشكلات', relied: 'ما نعتمد عليه' },
-    groups: { confirm: 'بانتظار التأكيد', past: 'تجاوزت مواعيدها', month: 'خلال شهر', later: 'لاحقًا', none: 'بلا موعد', closed: 'مغلقة' },
+    groups: { confirm: 'بانتظار التأكيد', answer: 'بانتظار الإجابة', past: 'تجاوزت مواعيدها', month: 'خلال شهر', later: 'لاحقًا', none: 'بلا موعد', closed: 'مغلقة' },
     due: { act: 'للتصرف بحلول {date}', review: 'المراجعة {date}', check: 'للتحقق بحلول {date}', need: 'مطلوبة بحلول {date}', give: 'يحتاجون إليها بحلول {date}' },
     undated: { act: 'بلا موعد مراجعة', review: 'بلا موعد مراجعة', check: 'بلا موعد للتحقق', need: 'بلا موعد للحاجة إليها', give: 'بلا موعد للتسليم' },
     lacks: { owner: 'بلا مسؤول', verifier: 'لم يُسمَّ من يتحقق منه' },
     asks: 'أُنجز العمل المبني عليه: هل صحّ؟',
+    workDone: 'أُنجز العمل المبني عليه',
     key: { late: 'تجاوز موعده', risk: 'بحاجة إلى انتباه', open: 'مفتوح', forecast: 'بانتظار التأكيد' },
     table: 'الجدول الكامل',
     export: 'تصدير',
@@ -258,6 +268,8 @@ const words = {
       wasBy: 'كانت مطلوبة بحلول {date}:',
       again: 'وإذا استغرق ذلك {long} مجددًا، تكتمل «{task}» في {then} بدلًا من {now}.',
       same: 'وإذا استغرق ذلك {long} مجددًا، يبقى موعد اكتمال «{task}» في {now}.',
+      week: 'وإذا تأخر ذلك أسبوعًا، تكتمل «{task}» في {then} بدلًا من {now}.',
+      weekSame: 'وإذا تأخر ذلك أسبوعًا، يبقى موعد اكتمال «{task}» في {now}.',
       goLive: { stays: 'ولا يتغيّر موعد التشغيل.', moves: 'وينتقل التشغيل من {from} إلى {to}.' },
       review: 'المراجعة التالية في {date}.',
       wasReview: 'كان موعد المراجعة في {date}.',
@@ -272,7 +284,7 @@ const words = {
       held: 'أُنجز العمل المبني عليه.',
       heldIn: 'أُنجز العمل المبني عليه:',
     },
-    wait: { onTime: 'إذا وصلت بحلول {date}', again: 'إذا استغرقت {long} مجددًا', starts: 'يبدأ في {date}', long: '{Long}' },
+    wait: { onTime: 'إذا وصلت بحلول {date}', again: 'إذا استغرقت {long} مجددًا', week: 'إذا تأخرت أسبوعًا', starts: 'يبدأ في {date}', long: '{Long}' },
     needed: 'الموعد المطلوب',
     report: 'التقرير التالي',
     message: { to: 'رسالة إلى {name}', client: 'رسالة إلى العميل', who: 'العميل', how: 'تُكتب من السجل، وعليك قراءتها وإرسالها.' },
@@ -318,14 +330,14 @@ const words = {
     stillAsks: 'متى المراجعة التالية؟',
     note: { label: 'تفاصيل أخرى إن كانت تفيد', help: 'تبقى على البند.' },
     rating: { title: 'الاحتمال والأثر', none: 'لم يُقدَّر بعد', three: 'مُقدَّر على ثلاثة مستويات: الاحتمال {likelihood}، والأثر {impact}', saved: 'حُفظ التقدير' },
-    date: { review: 'موعد المراجعة', check: 'موعد التحقق منه', need: 'الموعد الذي نحتاج إليها فيه', give: 'الموعد الذي يحتاجون إليها فيه', saved: 'حُفظ الموعد', passed: 'مضى موعد {date}، والمطلوب اختيار يوم جديد.' },
+    date: { review: 'موعد المراجعة', check: 'موعد التحقق منه', need: 'الموعد الذي نحتاج إليها فيه', give: 'الموعد الذي يحتاجون إليها فيه', saved: 'حُفظ الموعد', passed: 'مضى' },
     tied: {
       title: 'ما يرتبط به',
       task: { risk: 'يهدّدها هذا الخطر', issue: 'تعطّلها هذه المشكلة', assumption: 'مبنية على هذا الافتراض', dependency: 'تنتظر هذه الاعتمادية' },
       became: 'ما صار إليه',
       came: 'ما نشأ عنه',
       due: 'الموعد {date}',
-      dueOr: 'الموعد {date} أو {or}، ولم يُحسم',
+      dueOr: 'الموعد {date}، ولم يُحسم',
       question: 'سؤال إلى {name}، في العقد',
       questionAny: 'سؤال إلى العميل، في العقد',
       way: 'طريقة للتعثّر، في «غرفة التمرين»',
@@ -430,6 +442,7 @@ const words = {
       shared: { internal: 'يراها الفريق فقط الآن', external_safe: 'أصبحت آمنة للمشاركة خارجيًا' },
       col: { entry: 'البند', state: 'الحالة', owner: 'المسؤول', date: 'الموعد', response: 'ما نفعله', sign: 'العلامة المبكرة', cause: 'السبب', effect: 'النتيجة', on: 'على مَن', reviewed: 'آخر مراجعة', raised: 'التسجيل', tasks: 'العمل المتأثر', sources: 'المصادر', sharing: 'من يراه' },
       late: plural({ one: 'متأخر يومًا واحدًا', two: 'متأخر يومين', few: 'متأخر {count} أيام', many: 'متأخر {count} يومًا', other: 'متأخر {count} يوم' }),
+      lateOf: plural({ one: 'متأخرة يومًا واحدًا', two: 'متأخرة يومين', few: 'متأخرة {count} أيام', many: 'متأخرة {count} يومًا', other: 'متأخرة {count} يوم' }),
       left: { open: 'ما تركه العقد مفتوحًا', openNote: 'مما ظهر عند قراءة العقد. ويُحسم كل منها في صفحة العقد.', owed: 'ما لنا في العقد', owedNote: 'ما على العميل وغيره بموجب العقد، مع موعده التالي.' },
       duty: { done: 'أُنجز', not_needed: 'غير مطلوب', late: 'تجاوز موعده', none: 'بلا موعد' },
     },
@@ -459,6 +472,8 @@ export function riskPageWords(locale: Locale, today: string) {
     }
     return `${n <= 2 ? ALONE.en[n - 1]! : secondCount('en', n)}\u00a0${weeks ? 'week' : 'day'}${n === 1 ? '' : 's'}`;
   };
+  // A check is masculine in Arabic; a review and a dependency are feminine.
+  const pastBy = (what: DateIsFor, days: number) => pluralise(locale, what === 'check' ? w.log.late : w.log.lateOf, days);
   return {
     ...w,
     day,
@@ -466,27 +481,27 @@ export function riskPageWords(locale: Locale, today: string) {
     when,
     long,
     inHand: (all: number, attention: number) => all === 1 && w.alone ? (attention ? w.alone.needs : w.alone.not) : `${pluralise(locale, w.entries, all)}${locale === 'ar' ? '، ' : ', '}${attention === 0 ? w.attention.zero : pluralise(locale, w.attention, attention, { count: count(attention) })}`,
-    /** What an entry lacks, and its date: "No owner", "to check by 10 January". */
-    entryNote: (e: { lacks: 'owner' | 'verifier' | null; on: string | null; for: DateIsFor; asks: boolean }) => [
-      ...(e.lacks ? [w.lacks[e.lacks]] : []),
-      (() => {
-        const words_ = e.asks ? w.asks : e.on ? interpolate(w.due[e.for], { date: day(e.on) }) : w.undated[e.for];
-        return e.lacks ? words_ : opening(words_);
-      })(),
-    ],
+    /** An entry's date with how long ago that was, and what it lacks: "To check by 1 March, 9 days late", "No owner". */
+    entryNote: (e: { lacks: 'owner' | 'verifier' | null; on: string | null; for: DateIsFor; /** How many days ago the date was. */ past: number; asks: boolean }): SlipBit[][] => {
+      const said = opening(e.asks ? w.workDone : e.on ? interpolate(w.due[e.for], { date: day(e.on) }) : w.undated[e.for]);
+      const late = !e.asks && e.past > 0 ? pastBy(e.for, e.past) : null;
+      return [late ? [{ words: said + (locale === 'ar' ? '، ' : ', ') }, { words: late, strong: true, late: true }] : [{ words: said }], ...(e.lacks ? [[{ words: w.lacks[e.lacks] }]] : [])];
+    },
+    /** How long ago the day was that something was to be checked, looked at, or here by: "9 days late". */
+    pastBy,
     about: (kind: LogKind, label: string | null, raisedOn: string) => interpolate(label ? w.raisedOf[kind] : w.raised[kind], { label: label ?? '', when: when(raisedOn) }),
     ownerOf: (name: string) => interpolate(w.owner, { name: isolateName(locale, name) }),
     waitsOn: (direction: 'we_wait' | 'they_wait', name: string | null) => (name ? interpolate(w.waiting[direction], { name: isolateName(locale, name) }) : w.waiting[`${direction}_none`]),
-    /** What waiting as long as last time does to the work, and to go-live. */
-    again: (at: { days: number; task: string; now: string; then: string; goLive: { from: string; to: string } | null }) =>
-      `${interpolate(at.then === at.now ? w.ahead.same : w.ahead.again, { long: long(at.days), task: isolateName(locale, at.task), then: day(at.then), now: day(at.now) })}${at.goLive ? ` ${at.goLive.from === at.goLive.to ? w.ahead.goLive.stays : interpolate(w.ahead.goLive.moves, { from: day(at.goLive.from), to: day(at.goLive.to) })}` : ''}`,
+    /** What waiting as long as last time does to the work, and to go-live; without `days`, what a week does. */
+    again: (at: { days: number | null; task: string; now: string; then: string; goLive: { from: string; to: string } | null }) =>
+      `${interpolate(at.days === null ? (at.then === at.now ? w.ahead.weekSame : w.ahead.week) : at.then === at.now ? w.ahead.same : w.ahead.again, { long: long(at.days ?? 7), task: isolateName(locale, at.task), then: day(at.then), now: day(at.now) })}${at.goLive ? ` ${at.goLive.from === at.goLive.to ? w.ahead.goLive.stays : interpolate(w.ahead.goLive.moves, { from: day(at.goLive.from), to: day(at.goLive.to) })}` : ''}`,
     onTime: (on: string) => interpolate(w.wait.onTime, { date: day(on) }),
     takesAgain: (days: number) => interpolate(w.wait.again, { long: long(days) }),
     longAlone: (days: number) => opening(long(days)),
     startsOn: (on: string) => interpolate(w.wait.starts, { date: day(on) }),
     messageTo: (person: string | null) => (person ? interpolate(w.message.to, { name: isolateName(locale, firstName(person)) }) : w.message.client),
     questionFor: (person: string | null) => (person ? interpolate(w.tied.question, { name: isolateName(locale, firstName(person)) }) : w.tied.questionAny),
-    taskDue: (due: string | null, or: string | null) => (due ? (or && or !== due ? interpolate(w.tied.dueOr, { date: day(due), or: day(or) }) : interpolate(w.tied.due, { date: day(due) })) : null),
+    taskDue: (due: string | null, or: string | null) => (due ? interpolate(or && or !== due ? w.tied.dueOr : w.tied.due, { date: bothDays(locale, due, or, { day }) }) : null),
     /** An entry this one is tied to: "Dependency, no owner", "Risk, Yousef Karim". */
     tiedAs: (kind: string, at: { lacks: 'owner' | 'verifier' | null; owner: string | null; status: string }) => interpolate(w.tied.entry, { kind, state: at.lacks ? within(w.lacks[at.lacks]) : at.owner ? isolateName(locale, at.owner) : within(at.status) }),
     /** How an entry ended, and when: "Resolved on 2 March." */
@@ -495,7 +510,6 @@ export function riskPageWords(locale: Locale, today: string) {
     allConfirmedOf: (n: number) => pluralise(locale, w.allConfirmed, n),
     changesOf: (n: number) => (n === 1 ? w.change.title : interpolate(w.change.titleMany, { count: count(n) })),
     gapsOf: (n: number) => pluralise(locale, w.gaps.count, n),
-    lateBy: (n: number) => pluralise(locale, w.log.late, n),
     chosenOf: (n: number) => pluralise(locale, w.log.chosen, n),
     /** How much the log holds, and how much of it is closed, which the table leaves out until it is asked for. */
     inLog: (n: number, closed: number) => {

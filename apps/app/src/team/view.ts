@@ -9,7 +9,7 @@ import type { AppRouterInputs, AppRouterOutputs } from '@almodeer/server/router'
 import { headlines, type HeadlineAt, type HeadlineSaid } from '@almodeer/i18n';
 import type { PlanTask } from '../plan/data';
 import type { DeliverablesData, DismissedGap, Letter, OpenGap } from '../registers/data';
-import { uncounted } from '../tasks/weeks';
+import { uncounted, weeksOf, type Workload } from '../tasks/weeks';
 
 export type Party = AppRouterOutputs['projects']['people']['parties'][number];
 export type Member = Party['people'][number];
@@ -134,9 +134,28 @@ export function dutiesHeadline(at: HeadlineAt, duties: readonly Duty[], readsCon
   return count('unneeded') ? say.settled(at) : say.clear(at);
 }
 
-export function teamHeadline(at: HeadlineAt, parties: readonly Party[]): HeadlineSaid {
-  const people = parties.reduce((n, p) => n + stillOn(p).length, 0);
-  return people < 2 ? headlines.team.alone(at) : headlines.team.who(at, { people, parties: parties.filter((p) => stillOn(p).length).length });
+/** Everyone on the project, and how many parties they stand for. */
+export const crewOf = (parties: readonly Party[]): { people: number; parties: number } => ({ people: parties.reduce((n, p) => n + stillOn(p).length, 0), parties: parties.filter((p) => stillOn(p).length).length });
+
+/** What waits for whoever keeps the page: who can't sign in yet, else who has more planned than their weeks hold. For everybody else, who is on it. */
+export function teamHeadline(at: HeadlineAt, parties: readonly Party[], waits: { shut: number; over: number } = { shut: 0, over: 0 }): HeadlineSaid {
+  const crew = crewOf(parties);
+  if (crew.people < 2) return headlines.team.alone(at);
+  return waits.shut ? headlines.team.shut(at, { n: waits.shut }) : waits.over ? headlines.team.over(at, { n: waits.over }) : headlines.team.who(at, crew);
+}
+
+/** Whose weeks hold more work than days, in the order the page names them: never by how much. */
+export function tooMuch(parties: readonly Party[], load: Pick<Workload, 'people' | 'weeks'> | null): { person: Member; over: Over }[] {
+  const starts = load?.weeks.map((w) => w.start) ?? [];
+  const of = new Map(load?.people.map((p) => [p.personId, p]));
+  return parties
+    .filter((p) => p.kind === 'internal')
+    .flatMap((p) => inOrder(stillOn(p)))
+    .flatMap((person) => {
+      const has = of.get(person.id);
+      const over = has ? overOf(weeksOf(has), starts) : null;
+      return over ? [{ person, over }] : [];
+    });
 }
 
 /** The people's letters on one piece of work as somebody left them, against how they stood: only what differs is sent, and a part that is taken away goes first, so that two people never answer for it on the way. */

@@ -93,14 +93,14 @@ export const kickoffRouter = router({
     }),
   ),
 
-  /** Asks Deputy to draft one of the two, from the approved charter. A draft already there is replaced; a sent email is not. */
-  draft: orgProcedure.input(projectInput.extend({ kind: kindInput })).mutation(({ ctx, input }) =>
+  /** Asks Deputy to draft one of the two, from the approved charter, in its language unless another is asked for. A draft already there is replaced; a sent email is not. */
+  draft: orgProcedure.input(projectInput.extend({ kind: kindInput, language: z.enum(['en', 'ar']).optional() })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
       await requireManager(tx, input.projectId);
       const ai = ctx.ai();
       if (!ai.available) throw bad('aiNotConfigured');
-      const language = await approvedCharterLanguage(tx, input.projectId);
-      if (!language) throw bad('needsCharter');
+      const charterIn = await approvedCharterLanguage(tx, input.projectId);
+      if (!charterIn) throw bad('needsCharter');
       const sent = (
         await tx.execute(sql`select 1 from kickoff_draft where project_id = ${input.projectId} and kind = ${input.kind} and sent_at is not null`)
       ).rows.length;
@@ -112,7 +112,7 @@ export const kickoffRouter = router({
       const promptVersion = input.kind === 'kickoff_outline' ? PLANNING_PROMPT_VERSIONS.draft_kickoff_outline : PLANNING_PROMPT_VERSIONS.draft_client_email;
       const runId = (
         await tx.execute<{ id: string }>(sql`insert into plan_run (id, org_id, project_id, kind, kickoff_kind, language, effort, prompt_version, requested_by)
-                                             values (app.uuidv7(), ${ctx.orgId}, ${input.projectId}, 'kickoff', ${input.kind}, ${language}, ${ai.effort}, ${promptVersion}, app.user_id())
+                                             values (app.uuidv7(), ${ctx.orgId}, ${input.projectId}, 'kickoff', ${input.kind}, ${input.language ?? charterIn}, ${ai.effort}, ${promptVersion}, app.user_id())
                                              returning id`)
       ).rows[0]!.id;
       await tx.execute(sql`insert into job (id, org_id, kind, subject_id, requested_by) values (app.uuidv7(), ${ctx.orgId}, 'draft_kickoff', ${runId}, app.user_id())`);

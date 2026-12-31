@@ -250,8 +250,8 @@ export interface ShowingProps {
     /** The kind that goes without saying: the control doesn't name it. */
     usual?: string;
   }[];
-  /** The way to everything else the list can be narrowed by, and how many of those are on. */
-  more?: { words: string; on: number; onPress: () => void };
+  /** The way to everything else the list can be narrowed by, and how many of those are on where nothing beside the control names them. */
+  more?: { words: string; on?: number; onPress: () => void };
 }
 
 /** `Pills`: in a panel, what a list can be narrowed by, one kind of it together under its name. Any number of `Pill`s may be on. */
@@ -594,6 +594,8 @@ export interface FullTableProps<R> {
   span?: (row: R) => ReactNode;
   /** Under the last row: which columns have nothing in them yet, and so aren't drawn. */
   foot?: ReactNode;
+  /** What to call the columns that wait past the window's edge, where missing one would mislead: "2 more people". Pressed, the rows go on to them. */
+  beyond?: (count: number) => string;
   /** For what stands outside it and took the keyboard: gives it back. */
   hold?: Ref<TableHold>;
 }

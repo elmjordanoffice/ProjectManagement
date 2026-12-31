@@ -343,6 +343,8 @@ async function milestonesOf(tx: Tx, projectId: string, partyId: string): Promise
       name: string;
       deadline: string | null;
       deadline_source: string | null;
+      alt_deadline: string | null;
+      alt_deadline_source: string | null;
       status: 'delivered' | 'defects' | 'accepted' | 'deemed' | null;
       accepted_on: string | null;
       evidence: string | null;
@@ -352,7 +354,7 @@ async function milestonesOf(tx: Tx, projectId: string, partyId: string): Promise
       deemed_label: string | null;
       delivered_on: string | null;
     }>(
-      sql`select t.id, t.name, t.deadline::text, t.deadline_source,
+      sql`select t.id, t.name, t.deadline::text, t.deadline_source, t.alt_deadline::text, t.alt_deadline_source,
                  a.status::text as status, a.accepted_on::text, a.evidence::text as evidence, ua.name as answered_by, ur.name as recorded_by,
                  a.deemed_on::text, a.deemed_fact_label as deemed_label, a.delivered_on::text
           from plan_task t left join acceptance a on a.task_id = t.id
@@ -368,7 +370,8 @@ async function milestonesOf(tx: Tx, projectId: string, partyId: string): Promise
     else if (r.status === 'deemed') acceptance = { how: 'deemed', on: r.deemed_on ?? r.accepted_on, by: null, clause: r.deemed_label };
     else if (r.status === 'delivered' || r.status === 'defects') acceptance = { how: 'delivered', on: r.delivered_on, by: null, clause: null };
     else acceptance = { how: 'none', on: null, by: null, clause: null };
-    return { id: r.id, name: r.name, dueOn: r.deadline, clause: r.deadline_source, done: days.has(r.id), doneOn: days.get(r.id) ?? null, acceptance };
+    const or = r.alt_deadline ? { dueOr: { on: r.alt_deadline, clause: r.alt_deadline_source } } : {};
+    return { id: r.id, name: r.name, dueOn: r.deadline, clause: r.deadline_source, ...or, done: days.has(r.id), doneOn: days.get(r.id) ?? null, acceptance };
   });
 }
 
@@ -396,8 +399,8 @@ async function paymentsOf(tx: Tx, projectId: string, partyId: string): Promise<C
  */
 async function openOf(tx: Tx, projectId: string, partyId: string, userId: string, pinned: string | undefined, today: string): Promise<PackOpenLine[]> {
   const commitments = (
-    await tx.execute<{ id: string; name: string; deadline: string | null }>(
-      sql`select t.id, t.name, t.deadline::text from plan_task t
+    await tx.execute<{ id: string; name: string; deadline: string | null; alt_deadline: string | null }>(
+      sql`select t.id, t.name, t.deadline::text, t.alt_deadline::text from plan_task t
           where t.project_id = ${projectId} and t.status <> 'done' and t.duration > 0
             and not exists (select 1 from plan_task c where c.parent_id = t.id)
             and (t.owed_to_party_id = ${partyId}
@@ -413,7 +416,7 @@ async function openOf(tx: Tx, projectId: string, partyId: string, userId: string
     )
   ).rows;
   const lines: PackOpenLine[] = [
-    ...commitments.map((c) => ({ type: 'commitment' as const, id: c.id, text: c.name, on: c.deadline, flagged: false })),
+    ...commitments.map((c) => ({ type: 'commitment' as const, id: c.id, text: c.name, on: c.deadline, ...(c.alt_deadline ? { or: c.alt_deadline } : {}), flagged: false })),
     ...changes.map((c) => ({ type: 'change' as const, id: c.id, text: `CR-${c.sequence}: ${c.title}`, on: c.sent_on, flagged: false })),
   ];
   // Contract duties, of either side, with a date still to come: the next date of each live rule.

@@ -76,7 +76,7 @@ describe('an open point beside its clause', () => {
 describe('what is left on the paper', () => {
   it('is counted with one and two as words in Arabic', () => {
     const { go, state } = contractPaperWords('ar');
-    expect([1, 2, 5, 12].map((n) => pluralise('ar', go.settle, n))).toEqual(['حسم آخر أمر', 'حسم أمرين', 'حسم 5 أمور', 'حسم 12 أمرًا']);
-    expect(pluralise('ar', state.toSettle, 2)).toBe('أمران للحسم');
+    expect([1, 2, 5, 12].map((n) => pluralise('ar', go.settle, n))).toEqual(['حسم آخر مسألة', 'حسم مسألتين', 'حسم 5 مسائل', 'حسم 12 مسألة']);
+    expect(pluralise('ar', state.toSettle, 2)).toBe('مسألتان للحسم');
   });
 });

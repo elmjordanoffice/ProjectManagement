@@ -7,12 +7,17 @@
 import { ARABIC, secondCount } from './counts';
 import { formatDate, formatNumber, interpolate, isolate, pluralise, type Locale, type Plural } from './format';
 import { isolateName, joinList, personName } from './names';
+import { slipDue, slipLateness, type SlipBit } from './slipWords';
 
 const plural = (p: Plural): Plural => p;
 
 const words = {
   en: {
-    shut: plural({ one: 'One can’t sign in yet', other: '{count} can’t sign in yet' }),
+    /** Who is on it, where the page's own line says what waits. */
+    crew: '{people}, {parties}',
+    crewPeople: plural({ one: '1 person', other: '{count} people' }),
+    crewParties: plural({ one: '1 party', other: '{count} parties' }),
+    many: 'More planned than their weeks hold',
     noAccount: 'Can’t sign in yet',
     you: 'You',
     views: { label: 'What is shown', team: 'Team', duties: 'Responsibilities', more: 'More' },
@@ -52,8 +57,10 @@ const words = {
     duties: {
       deliverable: 'Deliverable',
       parts: { A: 'Answers for it', R: 'Does the work', C: 'Is asked', I: 'Is told' },
-      due: 'due {date}',
+      due: 'Due {date}',
       dueColumn: 'Due',
+      /** At the table's edge, where some of the people wait past it. */
+      morePeople: plural({ one: '1 more person', other: '{count} more people' }),
       noPart: 'No part in it',
       letter: '{letter}, {part}',
       choose: 'Choose',
@@ -210,7 +217,10 @@ const words = {
     },
   },
   ar: {
-    shut: plural({ one: 'شخص واحد لا يمكنه الدخول بعد', two: 'شخصان لا يمكنهما الدخول بعد', few: '{count} أشخاص لا يمكنهم الدخول بعد', many: '{count} شخصًا لا يمكنهم الدخول بعد', other: '{count} شخص لا يمكنهم الدخول بعد' }),
+    crew: '{people}، {parties}',
+    crewPeople: plural({ one: 'شخص واحد', two: 'شخصان', few: '{count} أشخاص', many: '{count} شخصًا', other: '{count} شخص' }),
+    crewParties: plural({ one: 'طرف واحد', two: 'طرفان', few: '{count} أطراف', many: '{count} طرفًا', other: '{count} طرف' }),
+    many: 'عمل يفوق أيام أسابيعهم',
     noAccount: 'الدخول غير متاح بعد',
     you: 'أنت',
     views: { label: 'ما يظهر', team: 'الفريق', duties: 'المسؤوليات', more: 'المزيد' },
@@ -232,7 +242,7 @@ const words = {
       title: 'العمل المخطط كل أسبوع، مقابل {line}',
       line: plural({ one: 'يوم واحد', two: 'يومين', few: '{count} أيام', many: '{count} يومًا', other: '{count} يوم' }),
       varied: 'الأيام المتاحة',
-      none: 'لا عمل مخططًا',
+      none: 'لا مهام مخططة',
       over: plural({
         one: 'أكثر من {line} في أسبوع واحد: {most} في أسبوع {date}',
         two: 'أكثر من {line} في أسبوعين، وأقصاها {most} في أسبوع {date}',
@@ -240,7 +250,7 @@ const words = {
         many: 'أكثر من {line} في {count} أسبوعًا، وأقصاها {most} في أسبوع {date}',
         other: 'أكثر من {line} في {count} أسبوع، وأقصاها {most} في أسبوع {date}',
       }),
-      days: plural({ one: 'متأخر يومًا واحدًا', two: 'متأخر يومين', few: 'متأخر {count} أيام', many: 'متأخر {count} يومًا', other: 'متأخر {count} يوم' }),
+      days: plural({ one: 'متأخرة يومًا واحدًا', two: 'متأخرة يومين', few: 'متأخرة {count} أيام', many: 'متأخرة {count} يومًا', other: 'متأخرة {count} يوم' }),
       late: '، ولم يُخطط له من جديد.',
       undated: 'لم يُخطط له من جديد.',
       more: plural({ one: 'ومثله عمل آخر', two: 'ومثله عملان آخران', few: 'ومثله {count} أعمال أخرى', many: 'ومثله {count} عملًا آخر', other: 'ومثله {count} عمل آخر' }),
@@ -255,6 +265,7 @@ const words = {
       parts: { A: 'المسؤول عنه', R: 'المنفّذ', C: 'يُستشار', I: 'يُبلَّغ' },
       due: 'الموعد {date}',
       dueColumn: 'الموعد',
+      morePeople: plural({ one: 'شخص آخر', two: 'شخصان آخران', few: '{count} أشخاص آخرين', many: '{count} شخصًا آخر', other: '{count} شخص آخر' }),
       noPart: 'بلا دور فيه',
       letter: '{letter}، {part}',
       choose: 'اختيار',
@@ -414,6 +425,13 @@ export type TeamStays = keyof (typeof words)['en']['adding']['stays'];
 type SeesOf = keyof (typeof words)['en']['asking']['sees'];
 const FEW_DAYS = (n: number) => `${ARABIC.masculine[n]} أيام`;
 
+/** When a piece of work is owed: its day, the second while the contract gives two, and how many days ago that was. */
+export interface TeamOwed {
+  on: string;
+  or: string | null;
+  lateBy: number;
+}
+
 /** The words of Team and roles, `today` being the project's day: a date in its year leaves the year out. */
 export function teamPageWords(locale: Locale, today: string) {
   const w = words[locale];
@@ -426,7 +444,7 @@ export function teamPageWords(locale: Locale, today: string) {
     day,
     /** Over a drawing's weeks, where a month's whole name has no room. */
     shortDay: (on: string) => formatDate(locale, on, 'short'),
-    shutOf: (n: number) => pluralise(locale, w.shut, n),
+    crewOf: (people: number, parties: number) => interpolate(w.crew, { people: pluralise(locale, w.crewPeople, people), parties: pluralise(locale, w.crewParties, parties) }),
     sideOf: (side: string, people: string) => interpolate(w.side, { side, people }),
     actOf: (act: string, name: string) => interpolate(w.of, { act, name: isolateName(locale, name) }),
     messageToOf: (name: string) => named(w.messageTo, name),
@@ -453,6 +471,13 @@ export function teamPageWords(locale: Locale, today: string) {
     changeOfOf: (name: string) => interpolate(w.duties.changeOf, { name: isolateName(locale, name) }),
     partOf: (letter: Letter) => w.duties.parts[letter],
     letterOf: (letter: Letter) => interpolate(w.duties.letter, { letter, part: w.duties.parts[letter] }),
+    /** The day a piece of work is owed on, how late it is once that has passed, and the two as a line. */
+    owedOf: ({ on, or, lateBy }: TeamOwed): { day: string; late: string | null; line: SlipBit[] } => {
+      const day = slipDue({ locale, today }, { on, or });
+      const late = lateBy > 0 ? slipLateness(locale, lateBy) : null;
+      return { day, late, line: [{ words: interpolate(w.duties.due, { date: day }) + (late ? (locale === 'ar' ? '، ' : ', ') : '') }, ...(late ? [{ words: late, strong: true, late: true }] : [])] };
+    },
+    morePeopleOf: (n: number) => pluralise(locale, w.duties.morePeople, n),
     confirmAllOf: (n: number) => pluralise(locale, w.drafts.confirmAll, n),
     addFromOf: (side: string) => interpolate(w.adding.from, { side: isolateName(locale, side) }),
     addedOf: (person: string, company: string | null) => interpolate(w.adding.added, { names: joinList(locale, [personName(locale, person), ...(company ? [isolateName(locale, company)] : [])]) }),

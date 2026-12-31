@@ -28,7 +28,6 @@ export const callDayAr = {
   both: 'الموعدان كلاهما في العقد',
   recorded: 'سُجّل اليوم',
   neededBy: 'مطلوب بحلول {date}',
-  or: '{date} أو {other}',
   questions: 'الأسئلة',
   answer: 'الإجابة: {answer}',
   alone: {

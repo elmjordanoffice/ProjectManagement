@@ -57,6 +57,7 @@ export const planPageAr: typeof planPageEn = {
     took: 'حُذف السطر {number} من «{section}»',
     add: 'إضافة سطر',
     done: 'تم',
+    twoDays: 'في العقد موعدان، {first} و{second}، ويبقيان هنا إلى أن يُحسم أحدهما.',
     meanwhile: 'غيّر شخص آخر «{section}» أثناء كتابتك فيه.',
   },
   point: {
@@ -73,6 +74,7 @@ export const planPageAr: typeof planPageEn = {
     change: 'تعديله',
     fill: { zero: 'ملء ما ينقص', one: 'ملء ما ينقص', two: 'ملء ما ينقص', few: 'ملء ما ينقص', many: 'ملء ما ينقص', other: 'ملء ما ينقص' },
     register: 'فتح السجل',
+    entry: 'فتحه في السجل',
     schedule: 'فتح الجدول الزمني',
     usually: 'وما يحدث عادةً: {words}',
     unverified: '{values} لا يرد في الخطة ولا في مصادرها، فيلزم التحقق منه أولًا.',
