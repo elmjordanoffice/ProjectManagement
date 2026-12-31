@@ -8,12 +8,14 @@ const now = (page: Page) =>
   page.evaluate(() => {
     const kept = [...document.querySelectorAll<HTMLElement>('#main [data-kept]')].filter((node) => !node.closest('[data-flight]'));
     const seen = (node: HTMLElement) => (getComputedStyle(node).display === 'contents' ? (node.firstElementChild as HTMLElement | null) : node);
+    // A button that comes to lie under the pointer takes its colour by the real clock, and nothing moves by that.
+    const coloured = (one: Animation) => one instanceof CSSTransition && /color$/.test(one.transitionProperty);
     const { left: x, top: y, width, height } = document.querySelector('#main [data-testid="tile-lead"]')?.getBoundingClientRect() ?? new DOMRect();
     return {
       says: document.querySelector('#main [data-testid="tile-lead"] [role="heading"]')?.textContent ?? null,
       others: kept.flatMap((node) => (node.dataset.as === 'hand' || !seen(node) ? [] : [{ id: `${node.dataset.as} ${node.dataset.kept}`, strong: Number(getComputedStyle(seen(node)!).opacity) }])),
       at: { x, y, width, height },
-      moves: document.getAnimations().some((one) => !!(one.effect as KeyframeEffect | null)?.target?.closest('#main [data-kept], #main [data-flight]')),
+      moves: document.getAnimations().some((one) => !coloured(one) && !!(one.effect as KeyframeEffect | null)?.target?.closest('#main [data-kept], #main [data-flight]')),
     };
   });
 type Now = Awaited<ReturnType<typeof now>>;
