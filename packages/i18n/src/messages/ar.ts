@@ -1082,7 +1082,7 @@ export const ar: Messages = {
     stopRule: 'إيقاف القاعدة',
     stopped: 'أُوقفت القاعدة.',
     keptOff: 'أُبقي خارج التقويم.',
-    requestLine: 'طلب الدفعة رقم {number}: {status}',
+    requestLine: 'طلب دفعة رقم {number}: {status}',
     fromDelivery: 'تستحق بقبول تسليم',
     words: {
       amounts: {
@@ -1304,7 +1304,7 @@ export const ar: Messages = {
     deemedSaved: 'عُدّ التسليم مقبولًا.',
     deemedBefore: 'أدخل يومًا بعد انتهاء المراجعة في {date}.',
     silenceChanged: 'تغيّر البند الذي يجعل السكوت قبولًا في أحدث قراءة. تحقّق منه أولًا.',
-    request: 'طلب الدفعة رقم {number}: {status}',
+    request: 'طلب دفعة رقم {number}: {status}',
     frozen: 'اعتُمد طلب الدفعة الخاص به، فلم يعد هذا التسليم قابلًا للتغيير.',
     remove: 'حذف هذا التسليم',
     removeTitle: 'حذف تسليم {task}؟',

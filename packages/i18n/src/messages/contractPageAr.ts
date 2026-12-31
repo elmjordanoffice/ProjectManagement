@@ -126,7 +126,7 @@ export const contractPageAr: typeof contractPageEn = {
 
   before: {
     title: 'قبل أول طلب دفعة',
-    titleOnce: 'ما تُبنى عليه طلبات الدفع',
+    titleOnce: 'ما تُبنى عليه طلبات الدفعات',
     client: 'العميل',
     fee: 'الأتعاب',
     vat: 'ضريبة القيمة المضافة',
