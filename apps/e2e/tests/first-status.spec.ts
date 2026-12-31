@@ -1,4 +1,4 @@
-import { itWaitsForText, scheduleWords, unlinkedAllWords, unlinkedItsWords, unlinkedLine, type Locale } from '@almodeer/i18n';
+import { itWaitsForText, postLaneWords, scheduleWords, slipLateness, unlinkedAllWords, unlinkedItsWords, unlinkedLine, type Locale } from '@almodeer/i18n';
 import { expect, test, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
 import { USERS, drawn, presetLook, signInAs, trpc } from './helpers';
@@ -126,3 +126,46 @@ for (const locale of ['en', 'ar'] as const satisfies readonly Locale[]) {
     await sponsor.context().close();
   });
 }
+
+/** The page is told that the status last changed two weeks ago; the rest is the server's own answer. */
+async function lastChangedOn(page: Page, on: string): Promise<void> {
+  await page.route(
+    (url) => url.pathname.includes('status.read'),
+    async (route) => {
+      const response = await route.fetch();
+      const at = decodeURIComponent(new URL(route.request().url()).pathname).split('/trpc/')[1]!.split(',').indexOf('status.read');
+      const body = (await response.json()) as unknown;
+      const answer = (Array.isArray(body) ? body[at] : body) as { result?: { data: { json: { updated: { on: string; at: string } } } } };
+      if (answer.result) answer.result.data.json.updated = { on, at: `${on}T06:00:00.000Z` };
+      await route.fulfill({ response, json: body });
+    },
+  );
+}
+
+test('Report counts its days from today, not from the day the status last changed, for the project manager and the sponsor', async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  await presetLook(page, 'en', 'light');
+  await signInAs(page, USERS.layla.email, null);
+  const { id: projectId } = (await trpc<{ id: string; code: string }[]>(page.request, 'projects.list', undefined, 'query')).find(({ code }) => code === 'QPP')!;
+  // The sponsor was to say this two days ago.
+  const [omar] = await trpc<{ personId: string }[]>(page.request, 'decisions.sponsors', { projectId }, 'query');
+  const question = 'Open the first clinics before the summer';
+  const made = await trpc<{ id: string; version: number }>(page.request, 'decisions.create', { projectId, question, context: null, decideBy: '2027-03-08', taskId: null, involved: [], options: [], ask: { personId: omar!.personId, asks: 'approve' } }, 'mutation');
+  await trpc(page.request, 'decisions.addressSponsor', { id: made.id, version: made.version, personId: omar!.personId, asks: 'approve', decideBy: '2027-03-08', ask: true }, 'mutation');
+
+  const sponsor = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+  await presetLook(sponsor, 'en', 'light');
+  await signInAs(sponsor, USERS.omar.email, null);
+  // From 10 January to 31 August, a quarter is used on 10 March, and two weeks before a fifth was.
+  const used = (today: string) => postLaneWords('en', { kind: 'time', start: '2027-01-10', today, due: { on: '2027-08-31' }, lands: { plan: '2027-08-31', pace: null } }).used;
+  for (const on of [page, sponsor]) {
+    await lastChangedOn(on, '2027-02-24');
+    await on.goto(`/report?in=${projectId}`);
+    await expect(on.getByRole('main').getByTestId('tile-lead')).toBeVisible();
+    await expect.poll(() => words(on)).toContain(used('2027-03-10'));
+    expect(await words(on)).not.toContain(used('2027-02-24'));
+  }
+  await expect(page.getByRole('main').getByText(question).first()).toBeVisible();
+  await expect(page.getByRole('main').getByText(drawn(slipLateness('en', 2)), { exact: true })).toBeVisible();
+  await sponsor.context().close();
+});
