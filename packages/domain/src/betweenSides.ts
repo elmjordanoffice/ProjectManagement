@@ -97,7 +97,8 @@ export function betweenSides(rows: readonly SidesRow[], links: readonly SidesLin
   const waiting = (r: SidesRow) => open(r) && !freed(r);
   const before = (r: SidesRow, held = false) =>
     waiting(r) ? [...new Set(links.flatMap((l) => (l.successorId === r.taskId && (l.holds || !held) ? [byId.get(l.predecessorId)] : [])))].filter((b): b is SidesRow => b !== undefined && !b.kept) : [];
-  const waits = (r: SidesRow) => waiting(r) && links.some((l) => l.holds && l.successorId === r.taskId);
+  // A link to work that isn't among the rows holds nothing here: they are told neither which work that is nor that there is any.
+  const waits = (r: SidesRow) => waiting(r) && links.some((l) => l.holds && l.successorId === r.taskId && byId.has(l.predecessorId));
   const overdue = (r: SidesRow) => r.relation === 'owes' && waiting(r) && r.due !== null && r.due < today && !waits(r);
   const behind = (r: SidesRow) => {
     const seen = new Set<SidesRow>();

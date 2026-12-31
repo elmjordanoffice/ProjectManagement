@@ -1,7 +1,7 @@
 /**
  * Pictures as text, for whoever can read a run's log and not fetch its files.
  *
- *   pnpm exec tsx apps/e2e/phone/pictures.ts print <folder> --width 360     writes every PNG of the folder into the log, smaller (--last-first)
+ *   pnpm exec tsx apps/e2e/phone/pictures.ts print <folder> --width 360     writes every PNG of the folder into the log, no wider than that (--last-first)
  *   pnpm exec tsx apps/e2e/phone/pictures.ts read <log> <folder>            makes files of them again from a log that was kept
  *
  * Each line is `@@ <name> <line>/<lines> <text>`, so what the log puts before a line doesn't matter, nor in which order the lines
@@ -27,15 +27,16 @@ async function print(folder: string, width: number): Promise<void> {
     .sort();
   for (const file of values['last-first'] ? files.reverse() : files) {
     const small = await page.evaluate(
-      async ({ png, width }) => {
+      async ({ png, most }) => {
         const drawn = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
+        const width = Math.min(most, drawn.width);
         const canvas = Object.assign(document.createElement('canvas'), { width, height: Math.round((drawn.height * width) / drawn.width) });
         const pen = canvas.getContext('2d')!;
         pen.imageSmoothingQuality = 'high';
         pen.drawImage(drawn, 0, 0, canvas.width, canvas.height);
         return canvas.toDataURL('image/webp', 0.7).split(',')[1]!;
       },
-      { png: readFileSync(path.join(folder, file)).toString('base64'), width },
+      { png: readFileSync(path.join(folder, file)).toString('base64'), most: width },
     );
     const bytes = Buffer.from(small, 'base64');
     const lines = small.match(new RegExp(`.{1,${LINE}}`, 'g'))!;

@@ -95,6 +95,9 @@ export const daysLeft = (today: string, due: string): number => calendarDaysBetw
 
 export type Person = AppRouterOutputs['projects']['people']['parties'][number]['people'][number];
 
+/** Whoever runs the project, where they read the app. */
+export const managerOf = (parties: Parameters<typeof whoToAsk>[0]): Person | null => whoToAsk(parties).find((p) => p.projectRole === 'manager') ?? null;
+
 const PARTS = ['manager', 'co_manager', 'team'] as const;
 const FEW = 3;
 

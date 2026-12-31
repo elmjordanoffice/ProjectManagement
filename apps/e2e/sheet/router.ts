@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useSyncExternalStore, type ReactNode } from 'react';
 
 /** Stands in for the app's router in the sheet. Where a press led is on the page's root, for whoever tests it: `data-went`. */
 export const went = (href: unknown): void => {
@@ -59,3 +59,6 @@ export function Redirect({ href }: { href: unknown }) {
   went(href);
   return null;
 }
+/** A story is one page: the frame's own code asks for the router round it (`shell/Pages`), and here there is none. */
+export const Navigator = ({ children }: { children?: ReactNode }) => children;
+export const Slot = () => null;

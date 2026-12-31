@@ -3,6 +3,7 @@ import { clauseLabel, deliveryWords, formatNumber, releaseNotDoneText, releaseNa
 import { briefTitle } from '../../commitments/briefWords';
 import type { Commitment } from '../../commitments/data';
 import type { Due, Person } from '../../kit';
+import { KNOWLEDGE_HOME } from '../../knowledge/place';
 import { ALL_DRAFTS_HREF, ENTRY_PLACE, registerHref } from '../../registers/registerHref';
 import { PAGE_HREF } from '../../shell/navOrder';
 import { faceOf } from '../faces';
@@ -104,7 +105,7 @@ export function laterThing(row: LaterRow, { m, say }: { m: Messages; say: DayWor
     questions: `${PAGE_HREF.documents}/review?tab=questions`,
     approach: '/settings/project',
     gaps: '/plan',
-    lessons: `${PAGE_HREF.decisions}?view=from-others`,
+    lessons: KNOWLEDGE_HOME,
     rehearse: '/plan/rehearsal',
     stage: PAGE_HREF.stages,
   };

@@ -343,7 +343,7 @@ function PartyLoaded({ data }: { data: PartyData }) {
       />
       <SayWhen
         w={w}
-        about={asked && mine && asked.overdue ? { id: asked.taskId, name: asked.name, who: { name: mine.name, initials: initialsOf(mine.name), side: 'you' }, state: asked.due ? <Say of={[{ words: w.lateBy(calendarDaysBetween(asked.due, data.today)), tone: 'late', strong: true }]} /> : null, first: null, expected: mine.expectedOn, percent: asked.percentComplete } : null}
+        about={asked && mine && asked.overdue ? { id: asked.taskId, name: asked.name, who: { name: mine.name, initials: initialsOf(mine.name), side: 'you' }, state: asked.due ? <Say of={[{ words: w.lateBy(calendarDaysBetween(asked.due, data.today), false), tone: 'late', strong: true }]} /> : null, first: null, expected: mine.expectedOn, percent: asked.percentComplete } : null}
         today={data.today}
         last={lastDay(data.today)}
         calendar={calendarOf(data.calendar.workingWeekdays, data.calendar.holidays)}

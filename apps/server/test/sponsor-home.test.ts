@@ -113,7 +113,9 @@ describe('what the sponsor’s home hands Omar', () => {
     // The confidence reason counts for Omar too, as a count with its day: no task, entry or person behind it.
     const owed = read.status.reasons.find((r) => r.key === 'owed_work_at_risk');
     expect(owed).toMatchObject({ key: 'owed_work_at_risk', count: 1, counting: true });
-    expect(Object.keys(owed!).sort()).toEqual(['back', 'count', 'counting', 'countsFrom', 'firstOn', 'key', 'since'].sort());
+    expect(Object.keys(owed!).sort()).toEqual(['back', 'count', 'counting', 'countsFrom', 'firstOn', 'held', 'key', 'since'].sort());
+    // One that is still building up, and for how many days, is for the managers alone.
+    for (const r of read.status.reasons) expect([r.key, r.counting, r.held]).toEqual([r.key, true, null]);
     expect(read.status.owedNames).toEqual([]);
     expect(read.home.status.owedNames).toEqual([]);
     // Nothing for the sponsor to see on Report beyond Stages.

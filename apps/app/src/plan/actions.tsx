@@ -130,7 +130,7 @@ export interface PlanActions {
    * whether the server has it, and that it hasn't been undone meanwhile: only then may any words say so. Refused, it goes
    * back in view and the reason is said.
    */
-  setDates: (task: PlanTask, change: { start?: string; duration?: number }) => Saved & { saved: Promise<{ moved: number } | null> };
+  setDates: (task: PlanTask, change: { start?: string; duration?: number }) => Saved & { saved: Promise<boolean> };
   /** On screen in the press itself, as `setProgress` is. */
   rename: (task: PlanTask, name: string) => Saved;
   saveBaseline: () => Promise<boolean>;
@@ -677,7 +677,7 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
 
       setDates: (task, { start, duration }) => {
         const { undo, done, stands } = instant(taskDates, { taskId: task.id, ...(start === undefined ? {} : { start }), ...(duration === undefined ? {} : { duration }) }, task.version);
-        return { undo, saved: done.then((end) => (end.standing === 'saved' && stands() ? { moved: end.out.moved } : null)) };
+        return { undo, saved: done.then((end) => end.standing === 'saved' && stands()) };
       },
 
       rename: (task, name) => ({ undo: instant(taskName, { taskId: task.id, name }, task.version).undo }),

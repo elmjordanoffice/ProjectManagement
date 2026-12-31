@@ -12,6 +12,8 @@ ready() {
   timeout 600 "$adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -40 emulator.log; exit 1; }
   # It says so before its own first screen stands.
   timeout 120 "$adb" shell 'while ! dumpsys window displays | grep -q "mCurrentFocus=Window"; do sleep 1; done' || true
+  # A machine this slow lets the phone's own start screen hang, and the system asks over our app what to do about it. Now it just ends it.
+  "$adb" shell settings put global hide_error_dialogs 1
 }
 
 if [ -f emulator.pid ]; then

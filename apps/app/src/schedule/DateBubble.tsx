@@ -15,9 +15,8 @@ export interface Told {
   id: string;
   /** The days it would take. */
   days: string;
-  /** How far that is from where it stood, and where go-live then stands. */
+  /** How far that is from where it stood, or what holds it. */
   by: string;
-  live: { words: string; late: boolean } | null;
 }
 
 const { width: WIDE, height: HIGH } = BUBBLE.neck;
@@ -30,8 +29,7 @@ export function DateBubble({ told, faces, bubble }: { told: Told; faces: Faces; 
   const box = useRef<ComponentRef<typeof View>>(null);
   // It never grows narrower under the hand.
   const widest = useRef({ id: '', width: 0 });
-  const by = told.live ? `${told.by} · ${told.live.words}` : told.by;
-  const wide = Math.ceil((Math.max(faces.wide(told.days, 'note', '600'), faces.wide(by, 'small', '500')) + 44) / 8) * 8;
+  const wide = Math.ceil((Math.max(faces.wide(told.days, 'note', '600'), faces.wide(told.by, 'small', '500')) + 44) / 8) * 8;
   const width = widest.current.id === told.id ? Math.max(widest.current.width, wide) : wide;
   useLayoutEffect(() => {
     widest.current = { id: told.id, width };
@@ -53,15 +51,7 @@ export function DateBubble({ told, faces, bubble }: { told: Told; faces: Faces; 
       </View>
       <View {...mark({ bubble: 'words' })} style={[...layer, { justifyContent: 'center', direction: dir }]}>
         <Text style={[{ ...faces.of('note', '600', faces.locale), color: c.ink, textAlign: 'center', writingDirection: dir }, web({ whiteSpace: 'nowrap' })]}>{runs(faces, told.days, 'note', '600')}</Text>
-        <Text style={[small, { color: c.mute }, web({ whiteSpace: 'nowrap' })]}>
-          {runs(faces, told.by, 'small', '500')}
-          {told.live ? (
-            <>
-              {' · '}
-              <Text style={{ color: told.live.late ? c.lateInk : c.mute }}>{runs(faces, told.live.words, 'small', '500')}</Text>
-            </>
-          ) : null}
-        </Text>
+        <Text style={[small, { color: c.mute }, web({ whiteSpace: 'nowrap' })]}>{runs(faces, told.by, 'small', '500')}</Text>
       </View>
     </View>
   );

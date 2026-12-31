@@ -125,7 +125,8 @@ export const flowEn = {
     /** Converting from continuous flow: the one sprint laid out, from today. */
     sprintFromToday: 'Sprint {number} runs {dates}, from today. It holds the items in progress.',
     closes: 'Sprint {number} closes today, as on its last day.',
-    ends: 'Sprint {number} ends before it starts.',
+    /** Sprints that never started, one alone or several that follow each other. */
+    ends: plural({ one: 'Sprint {from} ends before it starts.', other: 'Sprints {from} to {to} end before they start.' }),
     milestonesStay: plural({ one: '1 milestone at the top stays where it is.', other: '{count} milestones at the top stay where they are.' }),
     /** Converting from continuous flow to sprints: the items not in progress, which the new sprint does not take. */
     stayInBacklog: plural({ one: '1 item not in progress stays in the backlog, as it is.', other: '{count} items not in progress stay in the backlog, as they are.' }),
@@ -165,8 +166,7 @@ export const flowEn = {
     sprint: 'Sprint {number} · {dates}',
     /** Several that never started, one after the other. */
     sprints: 'Sprints {from} to {to} · {dates}',
-    done: 'Done: {done} of {planned}',
-    doneOnly: 'Done: {done}',
+    done: 'Done: {done} of {total}',
     cancelled: 'Ended: {reason}',
     notStarted: 'Did not start',
     /** A sprint that never started, ended by a conversion or with a reason someone typed. */

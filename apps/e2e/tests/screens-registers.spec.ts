@@ -655,7 +655,10 @@ test('R10: the risk register exports to Excel, Word and PDF in English and Arabi
 });
 
 test('Undo after giving a deliverable another milestone puts the one it had back', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/plan/scope');
+  await signInAs(page, USERS.layla.email, '/today');
+  await ensureReading(page.request);
+  await confirmFacts(page.request);
+  await page.goto('/plan/scope');
   const deliverable = async () => {
     await page.getByRole('main').getByRole('list', { name: 'The deliverables' }).getByRole('button', { name: 'Production release', exact: true }).click();
     return page.getByRole('dialog', { name: 'Production release' });

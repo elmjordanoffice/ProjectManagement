@@ -121,7 +121,7 @@ Routes follow `docs/spaces-and-registers.md` section 3.3 and `docs/design-system
 | **Organisation → Projects → Archived** «المؤرشفة» | `/organisation/projects?view=archived` | Owners and admins; portfolio leads read it | Archived projects, their dates, the keeping period, deletion requests (section 10.6) | 3h-a |
 | **Organisation → Settings → Keeping archived projects** «مدة حفظ المشاريع المؤرشفة» | `/organisation/settings` | Owners and admins set it | The keeping period (section 10.6) | 3h-a |
 | **Knowledge** «المعرفة» | `/knowledge`; `?view=lessons` (the default), `library`; a lesson `/knowledge/lessons/[id]`; a Library item `/knowledge/library/[id]`; a new one `/knowledge/library/new?kind=` | Every member of the organisation, owners, admins and portfolio leads included; never a guest | The organisation's lessons, and the Library (sections 13 to 15) | 3h-b |
-| **Plan → Decisions and lessons → From other projects** «من مشاريع أخرى» | `/plan/decisions?view=from-others` | The managers | The organisation's lessons that fit this project, with why (section 14) | 3h-b |
+| **Plan → Decisions and lessons → From other projects** «من مشاريع أخرى» | `/plan/decisions?view=from-others` | The managers | What this project made of the organisation's lessons that fit it, and which still wait (section 14) | 3h-b |
 | **The search sheet, with "Ask"** | The command palette, from search in the sidebar on desktop and tablet and in the top bar on a phone; a scope switch, "This project" «هذا المشروع» and "All my projects" «كل مشاريعي» | Everyone, under their own access; "Ask" for members of our organisation | Results grouped by kind and project; the answer above them (sections 11 and 18) | Search 3h-a; Ask 3h-b |
 
 **Pages that change.**
@@ -422,8 +422,9 @@ A lesson scoring 2 or more is offered, highest first, then the newest. Never off
 
 ### 14.2 Where they show
 
-- **Today, for the managers:** one card while any offer is unanswered, "From earlier projects: a lesson from {project} may help." «من مشاريع سابقة: قد يفيد درس من {project}.», with the highest-scoring lesson's title, what to do next time, why, and three buttons: "Keep it" «حفظه», "Not here" «لا يناسب المشروع», "Make it a risk" «تحويله إلى خطر». "{n} more" opens the rest. Team members are not shown the card, so Today stays calm for them; they find the organisation's lessons in Knowledge.
-- **Plan → Decisions and lessons → From other projects**, for the managers: every offer, answered or not, with its answer.
+- **Today, for the managers:** a line while any offer waits, with how many there are: "2 lessons from an earlier project" «درسان من مشروع سابق». It opens Knowledge. Team members are not shown it, so Today stays calm for them; they find the organisation's lessons in Knowledge.
+- **Knowledge**, for the managers: every offer that waits, with what it cost or saved, what to do this time, why it fits and its answers. This is the one page where a lesson is answered.
+- **Plan → Decisions and lessons → From other projects**, for the managers: the record of them. The offers that wait stand first, each a line, with "Answer in Knowledge" «الرد في صفحة المعرفة»; then those used on this project, with "Open the risk" where one was made; then those that are not for this project. Each line opens the lesson.
 - **On a new risk's sheet**, for the managers: when a risk being added matches a lesson by the rules above, "Earlier projects learned: {title}" «تعلّمت مشاريع سابقة: {title}» beneath it.
 
 ### 14.3 The answers
