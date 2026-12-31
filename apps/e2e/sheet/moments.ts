@@ -375,7 +375,9 @@ const laid = (page: Page): Promise<Laid> =>
   page.evaluate((stays) => {
     const whole = (node: Element | null): number => (node ? Number(getComputedStyle(node).opacity) * whole(node.parentElement) : 1);
     const said = (node: Element | null | undefined) => (node?.textContent ?? '').replace(/[\u2060\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim();
-    const lines = [...document.querySelectorAll<HTMLElement>('[data-line]')];
+    // Only rows in sight travel: one that is under the head, or past the foot of the window, stands at its new days at once.
+    const head = document.querySelector('[data-days-head]')!.getBoundingClientRect().bottom;
+    const lines = [...document.querySelectorAll<HTMLElement>('[data-line]')].filter((line) => line.getBoundingClientRect().bottom > head && line.getBoundingClientRect().top < innerHeight);
     const uprights = (line: Element) => [...line.querySelectorAll('[data-lies]:not([data-marks])')];
     const over = lines.map((line) => {
       const words = line.querySelector('[data-hand="words"]');
@@ -387,7 +389,8 @@ const laid = (page: Page): Promise<Laid> =>
       const mark = marks.map((one) => one.getBoundingClientRect()).find(({ left, right, top, bottom }) => right > from + 0.5 && left < to - 0.5 && bottom > at.top && top < at.bottom);
       return mark ? `“${said(patch)}” from ${Math.round(from)} to ${Math.round(to)} has a mark from ${mark.left.toFixed(1)} to ${mark.right.toFixed(1)} on it` : null;
     });
-    const goes = document.querySelector<HTMLElement>('[data-leaving]');
+    // The bar at the foot leaves too, and nothing is read through it that stands under the bubble.
+    const goes = document.querySelector<HTMLElement>('[data-leaving]:has([data-bubble])');
     const small = Number(goes?.querySelector<HTMLElement>('[data-bubble="words"]')?.style.scale || 1);
     const through = goes && whole(goes) < 1 && small > 0.5 ? `the bubble is ${whole(goes)} strong at ${small} of its size, so what is under it is read through it` : null;
     const row = lines.find((line) => said(line.querySelector('[data-row]')).endsWith(stays))!;

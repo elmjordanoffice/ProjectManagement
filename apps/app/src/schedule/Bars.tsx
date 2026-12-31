@@ -104,17 +104,19 @@ function under(landing: Landing | null, waits: GoLiveWaits | null, move: Move | 
 
 /** In a window narrower than this for its text what a change does has no room beside who has new days. */
 const STACKS = 900;
+/** A line that holds a name in other letters is up to a point higher, and the bar has two such lines. */
+const SPARE = 2;
 
 /** The dates from today, and the one action that makes them the plan's. What a bar in the hand does to the plan is said in the same bar, by either reading, and stands still there while the paper moves. */
 export function MoveBar({ landing, waits, move, w, whatIf, answer, place, ...on }: Answers & { move: Move | null; answer: Answer | null; place?: 'said' } & Omit<ComponentProps<typeof NewDaysEnd>, 'answer' | 'w' | 'named'>) {
   const { layout, scale, window } = useLook();
   const note = under(landing, waits, move, w, layout === 'tablet');
-  // In the hand the words change with each day. The bar keeps the most room that they took, and its first line its place.
+  // In the hand the words change with each day. The bar keeps the most room that they took, and its first line its place. It has
+  // what they may still need from the start, because its height is heard only after it was drawn.
   const [tall, setTall] = useState(0);
   if (!answer && tall) setTall(0);
-  const keeps = { flex: 1, minWidth: 0, minHeight: tall };
-  // Its height is told in whole points, and a line that holds a name in other letters is up to a point higher.
-  const grows = answer && !answer.made ? ({ nativeEvent: { layout: now } }: LayoutChangeEvent) => setTall((was) => (now.height > was ? now.height + 2 : was)) : undefined;
+  const keeps = { flex: 1, minWidth: 0, minHeight: tall, paddingBottom: answer && !tall ? SPARE : 0 };
+  const grows = answer && !answer.made ? ({ nativeEvent: { layout: now } }: LayoutChangeEvent) => setTall((was) => Math.max(was, now.height)) : undefined;
   if (answer && (layout === 'phone' || window.width < STACKS * scale)) {
     const All = layout === 'phone' ? NewDaysOnPhone : NewDaysStacked;
     return (
