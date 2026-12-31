@@ -8,7 +8,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { readDocx, readPdf } from '../../../packages/documents/src/index';
+import { readDocx, readDocxLayout, readPdf } from '../../../packages/documents/src/index';
 import { ObjectStandIn } from '../../server/test/objectStandIn';
 import { OidcStandIn, type Person } from '../../server/test/oidcStandIn';
 import { inside, makeVolume, postgres, removeAll, runOnce, Running, type Settings } from './containers';
@@ -37,11 +37,15 @@ async function checkExports(by: Visitor, report: Report): Promise<void> {
     ['pdf', readPdf],
     ['docx', readDocx],
   ] as const) {
-    const told = await read(new Uint8Array(await by.exported(report, format)));
+    const file = new Uint8Array(await by.exported(report, format));
+    const told = await read(file);
     if (!('paragraphs' in told)) throw new Error(`The ${format} could not be read back: ${JSON.stringify(told)}`);
-    const text = told.paragraphs.map((p) => p.text).join('\n');
+    // Who approved it stands at the foot of the sheet, which a Word file keeps apart from its text.
+    const foot = format === 'docx' ? readDocxLayout(file).footers.flat() : [];
+    const text = [...told.paragraphs, ...foot].map((p) => p.text).join('\n');
     expect(text, format).toContain('Weekly status');
-    expect(text, format).toContain('Prepared by First Person');
+    expect(text, format).toContain('The status and the finish');
+    expect(text, format).toContain('Approved by First Person on ');
   }
 }
 

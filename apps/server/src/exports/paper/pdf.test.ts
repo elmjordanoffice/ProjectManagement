@@ -42,6 +42,18 @@ describe('a report’s paper as a PDF', () => {
     }
   }, 60_000);
 
+  it('gives its headings back as the words they are, on any machine that prints it', async () => {
+    for (const [sample, one] of [[clientSample(), false], [sponsorSample(), true]] as const) {
+      const { en } = papers(sample);
+      const told = await readPdf(new Uint8Array(await print([en!], one)));
+      if (!('paragraphs' in told)) throw new Error(JSON.stringify(told));
+      const read = told.paragraphs.map((p) => p.text).join('\n');
+      const headings = en!.parts.flatMap((p) => ('heading' in p && p.heading ? [p.heading] : []));
+      expect(headings.length).toBeGreaterThan(0);
+      for (const heading of [en!.title, ...headings]) expect(read).toContain(heading);
+    }
+  }, 60_000);
+
   it('keeps the sponsor’s to one page with long names, many dates and many risks', async () => {
     const heavy = sponsorSample((s, blocks) => {
       list(blocks, 'milestones').rows.push(...['2027-10-03', '2027-11-07', '2027-12-05'].map((due, i) => s.row('milestones', `x${i}`, long(`Handover ${i + 1}`), { due })));
