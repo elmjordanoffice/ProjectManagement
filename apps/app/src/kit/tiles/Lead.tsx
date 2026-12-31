@@ -6,21 +6,35 @@ import { lateTicks } from '@almodeer/charts';
 import { personName } from '@almodeer/i18n';
 import { Face } from '../../drawings/marks';
 import { Icon } from '../../ui/Icon';
-import { CheckIcon } from '../../ui/icons';
+import { CaretRightIcon, CheckIcon } from '../../ui/icons';
 import { domProps, isWeb } from '../../ui/web';
 import { FaceRow } from '../FaceRow';
+import { heardAs } from '../Heard';
 import { useLook } from '../look';
 import { Act, Acts, Done } from '../parts/Buttons';
 import { Facts } from '../parts/Rows';
+import type { Press } from '../hand';
 import { Target } from '../Target';
 import { Words } from '../Words';
 import type { LateRow, LeadFootProps, LeadLineProps } from './contract';
 import { Beside, Digits } from './Figure';
 import { Settles, settles } from './Settles';
-import { Tile, useTileRoom } from './Tile';
+import { CornerArrow, Tile, useTileRoom } from './Tile';
 
 /** The lead tile's figure and the sentence it begins. It is the tile's heading, read as one: "19 commitments wait on two late tasks". */
-export function LeadLine({ figure, unit, words }: LeadLineProps) {
+export function LeadLine({ open, ...line }: LeadLineProps) {
+  if (!open) return <Line {...line} />;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Line {...line} />
+      </View>
+      <CornerArrow way={open} />
+    </View>
+  );
+}
+
+function Line({ figure, unit, words }: Omit<LeadLineProps, 'open'>) {
   const { layout, scale } = useLook();
   const room = useTileRoom();
   const phone = layout === 'phone';
@@ -209,10 +223,35 @@ export function LeadFoot({ children, done, apart, behind }: LeadFootProps) {
   );
 }
 
-function Behind({ people = [], more, words }: NonNullable<LeadFootProps['behind']>) {
+/** Who waits, as a line that is read, or pressed where it leads to all of them. */
+function Behind({ open, ...line }: NonNullable<LeadFootProps['behind']>) {
+  const { c, locale } = useLook();
+  if (!open) return <Waiting {...line} />;
+  const { words, ...to } = open;
+  const said = [line.words].flat().join(locale === 'ar' ? '، ' : ', ').replace(/\.$/, '');
+  const { label, words: heard, hidden } = heardAs(`${said}. ${words}`);
+  return (
+    <Target to={to as Press} aria-label={label} style={{ minHeight: 44, justifyContent: 'center' }}>
+      {({ hovered }) => (
+        <>
+          {heard}
+          <View aria-hidden={hidden} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Waiting {...line} lit={hovered} />
+            </View>
+            <Icon icon={CaretRightIcon} weight="bold" directional size={14} color={hovered ? c.ink : c.mute} />
+          </View>
+        </>
+      )}
+    </Target>
+  );
+}
+
+function Waiting({ people = [], more, words, lit = false }: Omit<NonNullable<LeadFootProps['behind']>, 'open'> & { lit?: boolean }) {
+  const tone = lit ? 'ink' : 'mute';
   if (!people.length && !more && typeof words === 'string')
     return (
-      <Words tone="mute" balance>
+      <Words tone={tone} balance>
         {words}
       </Words>
     );
@@ -220,13 +259,13 @@ function Behind({ people = [], more, words }: NonNullable<LeadFootProps['behind'
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
       <FaceRow people={people.map((who, i) => ({ id: `${who.name}-${i}`, ...who }))} more={more} />
       {typeof words === 'string' ? (
-        <Words as="note" tone="mute" balance style={{ flex: 1 }}>
+        <Words as="note" tone={tone} balance style={{ flex: 1 }}>
           {words}
         </Words>
       ) : (
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           {words.map((line, i) => (
-            <Words key={line} as="note" tone="mute" record={i < words.length - 1}>
+            <Words key={line} as="note" tone={tone} record={i < words.length - 1}>
               {line}
             </Words>
           ))}

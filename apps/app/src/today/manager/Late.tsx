@@ -1,11 +1,10 @@
 import { useMemo } from 'react';
-import { View } from 'react-native';
 import { commitmentPageWords } from '@almodeer/i18n';
 import type { TileSize } from '@almodeer/tokens';
 import { dateLetter } from '../../commitments/page/dateLetter';
 import { piecesOf } from '../../commitments/page/view';
-import { useChainList } from '../../drawings';
-import { Go, LateRows, LeadFoot, LeadLine, ListPanel, Loading, NotLoaded, NotSaved, Panel, Second, Third, Tile, useLook, type Person, type SecondProps } from '../../kit';
+import { Face, useChainList } from '../../drawings';
+import { Act, Done, Facts, Go, LateRows, LeadFoot, LeadLine, ListPanel, Loading, NotLoaded, NotSaved, Panel, Row, Rows, Second, Third, Tile, useLook, Words, type Person, type SecondProps } from '../../kit';
 import { Letters } from '../../run/Letters';
 import { PAGE_HREF } from '../../shell/navOrder';
 import { faceOf } from '../faces';
@@ -27,40 +26,48 @@ function usePath(matter: LateMatter): PathOfWork | null {
 export function LateTile({ matter, lead, size = 'half' }: { matter: LateMatter; lead: boolean; size?: TileSize }) {
   const { layout } = useLook();
   const page = useDayPage();
-  const { say, me, openTask, open, go } = page;
+  const { day, hand, say, me, openTask, open } = page;
   const { tasks } = matter;
   const path = usePath(matter);
   const { ask, write, error, isAsked, noteOf, said, yours } = useAsk({ ...page, matter, onWrite: (letter) => open({ letter }) });
   const phone = layout === 'phone';
   const line = matter.kind === 'chain' ? say.waitsOn(matter.holds, tasks.length) : say.lateTasks(tasks.length);
-  const all = tasks.length === 1 ? openTask(tasks[0]!.taskId) : go({ href: `${PAGE_HREF.commitments}?view=list&filter=risk` });
   // Whoever the app reaches is asked first, and then the reader's own late work is spoken for. The letter stands beside either, and leads where it is all there is.
   const own: SecondProps | null = yours.length ? { children: say.ask.yours, ...openTask(yours[0]!.taskId) } : null;
   const first = ask ?? own ?? write;
-  // Both only open something, so on a wide page they keep together where the row is too narrow for all.
-  const more = (
+  const behind = path && matter.kind === 'chain' ? behindOf(path, matter.holds, (named, more) => say.behind(tasks.length, named, more)) : undefined;
+  const all = { words: say.tiles.seeBehind, onPress: () => open('chain') };
+  // On a wide page only what asks is a button: a late task opens from its own row, and all that waits from the line that says who does.
+  const ways = phone ? (
     <>
-      <Second {...all} wide={phone}>
+      <Second {...(tasks.length === 1 ? openTask(tasks[0]!.taskId) : { onPress: () => open('late') })} wide>
         {say.openTasks(tasks.length)}
       </Second>
-      {matter.kind === 'chain' ? <Third onPress={() => open('chain')}>{say.tiles.seeBehind}</Third> : null}
+      {matter.kind === 'chain' ? <Third onPress={all.onPress}>{all.words}</Third> : null}
     </>
-  );
+  ) : matter.kind === 'chain' && !behind && day.work.isError ? (
+    <Third onPress={all.onPress}>{all.words}</Third>
+  ) : null;
   const says = (
     <>
       <LeadLine {...line} />
       <LateRows rows={tasks.slice(0, SHOWN).map((t) => ({ id: t.taskId, who: faceOf(t.owners[0], me), name: t.name, days: t.daysLate, late: say.late(t.daysLate, t.milestone), since: noteOf(t), asked: isAsked(t), open: openTask(t.taskId) }))} />
+      {!phone && tasks.length > SHOWN ? (
+        <Act small onPress={() => open('late')}>
+          {hand.moreTasks(tasks.length - SHOWN)}
+        </Act>
+      ) : null}
     </>
   );
   return (
     <Tile tone={lead ? 'lead' : 'late'} size={lead ? 'lead' : size}>
       {lead ? <HandSays>{says}</HandSays> : says}
       {error ? <NotSaved error={error} /> : null}
-      <LeadFoot done={said && { ...said, landing: matter.key }} behind={path && matter.kind === 'chain' ? behindOf(path, matter.holds, (named, more) => say.behind(tasks.length, named, more)) : undefined}>
+      <LeadFoot done={said && { ...said, landing: matter.key }} behind={behind && (phone ? behind : { ...behind, open: all })}>
         {/* Each is a button of its own, so that one that was pressed is seen to go, whatever stands in its place. */}
         {first ? <Main key={first.landing ?? 'own'} lead={lead} {...first} wide={phone} /> : null}
         {write && write !== first ? <Second {...write} wide={phone} /> : null}
-        {phone ? more : <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>{more}</View>}
+        {ways}
       </LeadFoot>
       {lead ? <HandEnds /> : null}
     </Tile>
@@ -75,12 +82,13 @@ export function LateLetters({ matter }: { matter: LateMatter }) {
   const { away, onAsked } = useAsk({ ...page, matter });
   const [work, plan] = [day.work.data, day.plan.data];
   const pieces = useMemo(() => (work && plan ? piecesOf(work, plan.tasks, { manages: true, dated: false }) : null), [work, plan]);
-  const reading = typeof over === 'object' && over !== null && 'letter' in over ? over.letter : null;
+  const { letter: reading, listed = false } = typeof over === 'object' && over !== null && 'letter' in over ? over : { letter: null };
+  const leave = () => (listed ? open('late') : shut());
   if (!work || !pieces) {
     const to = away.find((t) => t.taskId === reading);
     const failed = [day.work, day.plan].find((q) => q.isError && !q.data);
     return to ? (
-      <Panel open onClose={shut} title={say.writeTo([to.owners[0]!.name])}>
+      <Panel open onClose={leave} title={say.writeTo([to.owners[0]!.name])}>
         {failed ? <NotLoaded error={failed.error} onRetry={() => void failed.refetch()} /> : <Loading blocks={[{ kind: 'words', count: 6 }]} />}
       </Panel>
     ) : null;
@@ -92,7 +100,7 @@ export function LateLetters({ matter }: { matter: LateMatter }) {
       away={away.flatMap((t) => pieces.byId.get(t.taskId) ?? [])}
       letterTo={(piece) => dateLetter(piece, { locale, language: work.letterLanguage, today })}
       reading={reading}
-      onReading={(letter) => (letter ? open({ letter }) : shut())}
+      onReading={(letter) => (letter ? open({ letter, listed }) : leave())}
     />
   );
 }
@@ -106,6 +114,59 @@ export function behindOf(path: PathOfWork, held: number, words: (named: readonly
   const more = Math.max(0, held - waiting.length);
   if (!waiting.length && !more) return undefined;
   return { people: waiting.flatMap((step) => (step.who ? [step.who] : [])), more, words: words(waiting.map((step) => step.name), more) };
+}
+
+/** Every late task, each to ask about by itself or to open, and the way to what else is late or at risk. */
+export function LatePanel({ matter }: { matter: LateMatter }) {
+  const page = useDayPage();
+  const { me, open, openTask, say, shut } = page;
+  const { askOne, error, noteOf, said, toldOf } = useAsk({ ...page, matter, onWrite: (letter) => open({ letter, listed: true }) });
+  // The page behind has its own words for it, under a key of its own.
+  const told = `${matter.key}:list`;
+  const { figure, words } = say.lateTasks(matter.tasks.length);
+  const title = [figure, words].filter(Boolean).join(' ');
+  return (
+    <Panel
+      open
+      onClose={shut}
+      title={title}
+      foot={
+        <>
+          {said ? <Done {...said} landing={told} /> : null}
+          {error ? <NotSaved error={error} /> : null}
+          <AllAtRisk />
+        </>
+      }
+    >
+      <Rows label={title}>
+        {matter.tasks.map((t) => {
+          const [owner] = t.owners;
+          const ask = askOne(t);
+          return (
+            <Row
+              key={t.taskId}
+              face={<Face {...faceOf(owner, me)} size="medium" />}
+              name={t.name}
+              note={
+                <Facts
+                  of={[
+                    owner ? say.person(owner.name) : null,
+                    <Words key="late" as="note" weight="600" tone="lateInk">
+                      {say.late(t.daysLate, t.milestone)}
+                    </Words>,
+                    noteOf(t),
+                    toldOf(t),
+                  ]}
+                />
+              }
+              open={openTask(t.taskId)}
+              acts={ask ? <Act small {...ask} landing={told} leaves /> : undefined}
+            />
+          );
+        })}
+      </Rows>
+    </Panel>
+  );
 }
 
 /** Everything that waits on the late work, by name, once the plan is here to say. */
@@ -122,5 +183,11 @@ export function ChainPanel({ matter }: { matter: Extract<LateMatter, { kind: 'ch
 
 function Listed({ path, today }: { path: PathOfWork; today: string }) {
   const { shut } = useDayPage();
-  return <ListPanel {...useChainList({ today, late: path.late, then: path.then, waits: path.waits })} open onClose={shut} />;
+  return <ListPanel {...useChainList({ today, late: path.late, then: path.then, waits: path.waits })} open onClose={shut} foot={<AllAtRisk />} />;
+}
+
+/** The way to whatever is late or at risk, the worst first. */
+function AllAtRisk() {
+  const { go, say } = useDayPage();
+  return <Act {...go({ href: `${PAGE_HREF.commitments}?view=list&filter=risk` })}>{say.tiles.openCommitments}</Act>;
 }

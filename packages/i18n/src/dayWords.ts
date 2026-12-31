@@ -69,6 +69,8 @@ export function dayWords(locale: Locale, today: string) {
     /** What is known of late work, beside whoever has it: the day they gave, or that they were asked for one before today. */
     known: ({ expectedOn, askedOn }: { expectedOn: string | null; askedOn: string | null }): string | undefined =>
       expectedOn ? interpolate(w.ask.expected, { date: date(expectedOn) }) : askedOn && askedOn < today ? askedBefore(date(askedOn)) : undefined,
+    /** That it was asked about today; `wrote` where it went in a letter. */
+    askedToday: (wrote: boolean) => askedBefore(null, wrote),
     openTasks: (n: number) => plural(w.ask.open, n),
     /** What was last recorded from another company. It follows the answers given on the page. */
     heard: ({ on, party: who, client, short }: { on: string | null; party: string; client: boolean; short?: boolean }) =>

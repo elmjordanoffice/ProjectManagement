@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { calendarDaysBetween } from '@almodeer/domain';
 import type { TileSize } from '@almodeer/tokens';
@@ -19,12 +20,12 @@ const useOpens = () => {
 export const DRAWN = 3;
 
 /** What a matter with no drawing of its own rests on: its record and its day. On the dark tile, a tick for every day it is over. */
-function AsideBody({ matter, lead }: { matter: AsideMatter; lead: boolean }) {
+export function AsideBody({ matter, lead, children }: { matter: AsideMatter; lead: boolean; /** What else is known of it, under its day. */ children?: ReactNode }) {
   const { locale, m } = useLook();
   const { say, today } = useDayPage();
   const { record, words, note } = asideOf(matter, { locale, m, say, today });
   const late = lead && matter.state === 'late' && matter.on !== null ? calendarDaysBetween(matter.on, today) : 0;
-  if (!record && !words && !note.length && !late) return null;
+  if (!record && !words && !note.length && !late && !children) return null;
   return (
     <View style={{ marginTop: lead ? 14 : 6, gap: 2 }}>
       {record ? (
@@ -42,6 +43,7 @@ function AsideBody({ matter, lead }: { matter: AsideMatter; lead: boolean }) {
           ))}
         />
       ) : null}
+      {children}
       {late >= DRAWN ? (
         <View style={{ marginTop: 14 }}>
           <Tick days={late} tone="late" />
