@@ -128,13 +128,17 @@ export interface PartOf {
 
 export function partsOf(passages: readonly Passage[]): PartOf[] {
   const parts: PartOf[] = [];
-  for (const p of passages) {
+  for (const [i, p] of passages.entries()) {
     const last = parts.at(-1);
-    if (last && last.heading === p.heading) last.passages.push(p);
-    else parts.push({ id: p.id, heading: p.heading, passages: [p] });
+    const heads = passages[i + 1]?.heading === p.text;
+    if (last && !heads && last.heading === p.heading) last.passages.push(p);
+    else parts.push({ id: p.id, heading: heads ? p.text : p.heading, passages: [p] });
   }
   return parts;
 }
+
+/** A heading that says something of its own ("Phase 1: Discovery") is a passage too: the first of its part, and said once. */
+export const headingLine = (part: PartOf): Passage | null => (part.passages[0]!.text === part.heading ? part.passages[0]! : null);
 
 /** The first of a file's words are its own title where they say no clause: the opening of an agreement. */
 export const opensWith = (parts: readonly PartOf[]): PartOf | null => {
