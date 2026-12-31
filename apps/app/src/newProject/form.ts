@@ -41,6 +41,8 @@ export interface ContractClause {
 /** One detail as the reading holds it: its value, and the words it is quoted from. */
 export interface ContractDetail extends ContractClause {
   value: string;
+  /** The person picked it from what the contract offers, so it is theirs, and stays when the contract is read again. */
+  picked?: boolean;
 }
 
 export type ContractDetails = Record<DetailKey, ContractDetail | null>;
@@ -119,6 +121,7 @@ export function fillFromContract(form: NewProjectForm, details: ContractDetails,
   for (const key of DETAIL_KEYS) {
     const found = details[key];
     const was = marks[key];
+    if (was?.picked) continue;
     if (was && was.value !== found?.value) {
       Object.assign(patch, { [key]: isDay(key) ? null : '' });
       delete marks[key];
@@ -134,6 +137,12 @@ export function fillFromContract(form: NewProjectForm, details: ContractDetails,
 export function typed(form: NewProjectForm, key: DetailKey, text: string): Partial<NewProjectForm> {
   const { [key]: _gone, ...fromContract } = form.fromContract;
   return isDay(key) ? { [key]: parseDay(text), typedDays: { ...form.typedDays, [key]: text }, fromContract } : { [key]: text, fromContract };
+}
+
+/** What the person picks for a detail from the contract's own words: it stands with its clause, and is theirs. */
+export function picked(form: NewProjectForm, key: DetailKey, of: ContractDetail): Partial<NewProjectForm> {
+  const fromContract = { ...form.fromContract, [key]: { ...of, picked: true } };
+  return isDay(key) ? { [key]: of.value, typedDays: { ...form.typedDays, [key]: undefined }, fromContract } : { [key]: of.value, fromContract };
 }
 
 /** Whether the work will run in sprints, so the client can take part in them. */

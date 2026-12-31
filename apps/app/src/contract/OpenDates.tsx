@@ -114,7 +114,7 @@ function TakesDay({ of, says, children }: { of: OpenDate; says: SaysDate; childr
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 6 }}>
       <View style={{ width: 240 * Math.min(scale, 1.4), maxWidth: '100%' }}>
-        <DayField label={w.day} value={typed} onChange={setTyped} />
+        <DayField label={w.day} example="short" value={typed} onChange={setTyped} />
       </View>
       <View style={{ marginTop: scale < 1.5 ? UNDER_LABEL * scale : 0 }}>
         <Acts>

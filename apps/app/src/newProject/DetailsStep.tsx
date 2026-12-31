@@ -7,6 +7,7 @@ import { Act, Choices, DayField, Field, Heading, Lands, LargeThing, useLook, use
 import type { Spots } from '../task/spots';
 import { ClauseLink } from './clause';
 import { aboutProblems, typed, type DetailKey, type NewProjectForm } from './form';
+import { ClientOffers, DayOffers, fieldOf, NameOffers } from './offers';
 import { useStart, type Start } from './start';
 
 /** Narrower than this, the fields stand one under the other. */
@@ -43,14 +44,21 @@ export function DetailsStep({ spot }: Pick<Spots, 'spot'>) {
       {children}
     </View>
   );
-  const from = (key: DetailKey) => (form.fromContract[key] ? <ClauseLink of={form.fromContract[key]} /> : null);
+  const from = (key: DetailKey) => (form.fromContract[key] ? <ClauseLink of={form.fromContract[key]} short={d.within} /> : null);
   const change = (key: DetailKey) => (text: string) => set(typed(form, key, text));
   const codeError = problems.code === 'codeTaken' ? interpolate(d.codeTaken, { code: form.code }) : problems.code === 'codeShort' && codeLeft ? d.code2to5 : null;
   return (
     <>
       <LargeThing says={(hasContract ? headlines.newProject.about : headlines.newProject.blank)({ locale, today: setup.today })} landing="step" />
       <View style={{ marginTop: 28, flexDirection: 'row', flexWrap: 'wrap', columnGap: GAP - 0.1, rowGap: 24 }}>
-        {cell('name', true, <Field label={d.name} beside={from('name')} value={form.name} onChange={change('name')} placeholder={d.nameHint} />)}
+        {cell(
+          'name',
+          true,
+          <>
+            <Field label={d.name} beside={from('name')} value={form.name} onChange={change('name')} placeholder={d.nameHint} landing={fieldOf('name')} />
+            <NameOffers />
+          </>,
+        )}
         {cell(
           'code',
           false,
@@ -67,12 +75,29 @@ export function DetailsStep({ spot }: Pick<Spots, 'spot'>) {
             error={codeError}
           />,
         )}
-        {cell('client', false, <Field label={w.client} beside={from('client')} value={form.client} onChange={change('client')} />)}
-        {cell('startsOn', false, <DayField label={w.start} beside={from('startsOn')} value={dayShown(locale, form, 'startsOn')} onChange={change('startsOn')} />)}
+        {cell(
+          'client',
+          false,
+          <>
+            <Field label={w.client} beside={from('client')} value={form.client} onChange={change('client')} landing={fieldOf('client')} />
+            <ClientOffers />
+          </>,
+        )}
+        {cell(
+          'startsOn',
+          false,
+          <>
+            <DayField label={w.start} beside={from('startsOn')} landing={fieldOf('startsOn')} example="short" value={dayShown(locale, form, 'startsOn')} onChange={change('startsOn')} />
+            <DayOffers of="startsOn" />
+          </>,
+        )}
         {cell(
           'finishesOn',
           false,
-          <DayField label={w.finish} beside={from('finishesOn')} value={dayShown(locale, form, 'finishesOn')} onChange={change('finishesOn')} example={false} help={form.fromContract.finishesOn ? undefined : d.finishHelp} error={problems.finishesOn === 'finishBeforeStart' ? d.order : null} />,
+          <>
+            <DayField label={w.finish} beside={from('finishesOn')} landing={fieldOf('finishesOn')} value={dayShown(locale, form, 'finishesOn')} onChange={change('finishesOn')} example={false} help={form.fromContract.finishesOn ? undefined : d.finishHelp} error={problems.finishesOn === 'finishBeforeStart' ? d.order : null} />
+            <DayOffers of="finishesOn" />
+          </>,
         )}
       </View>
       <Way />

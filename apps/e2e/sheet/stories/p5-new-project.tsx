@@ -48,6 +48,10 @@ const FOUND = {
 const WAYS = [{ clause: '3.1', quote: 'iterations', text: 'The Supplier shall deliver the services in iterations of two weeks, each followed by a review with the Client.', document: 'Home delivery contract' }];
 /** A contract that is there, with what the steps after it start from. */
 const HOME = alone(demo, { files: [{ id: 'home', name: 'home-delivery-contract.docx', kind: 'contract', pages: 9, clauses: 41 }], details: { ...NOTHING_SAID, ...FOUND }, ways: WAYS });
+/** One that says none of the four plainly: whoever starts the project picks from its own words. */
+const names = (value: string): ContractDetail => ({ value, clause: null, quote: value, text: value, document: 'Port signal agreement' });
+const party = (value: string): ContractDetail => ({ value, clause: null, quote: value, text: 'This Agreement is made between Khaleej Marina Authority (Customer) and Nabd Controls (Service Provider)', document: 'Port signal agreement' });
+const OFFERS: KeptContract = { ...demo, files: [{ ...demo.files[0]!, name: 'port-signal-agreement.pdf' }], details: NOTHING_SAID, offers: { names: [names('Professional Services Agreement'), names('Port signal maintenance, Khaleej marina')], clients: [party('Khaleej Marina Authority'), party('Nabd Controls')] } };
 const person = (name: string, role: PersonRow['role'], email = '', roleTitle = ''): PersonRow => ({ key: name, name, role, email, roleTitle });
 const PEOPLE = [person('Omar Saleh', 'sponsor', 'omar@sarab.example'), person('Lina Farouk', 'team', 'lina@sarab.example', 'Developer'), person('Reem Khatib', 'client_rep', 'reem@wadi-ghaim.example', 'Operations lead')];
 
@@ -129,6 +133,13 @@ const stories: Stories = {
   lost: sent('Qamar patient portal agreement.pdf'),
   'not-kept': sent('Qamar patient portal agreement.pdf', { came: { failed: true } }),
   details: page({ form: details, step: 'details' }, {}, layla, { kept: HOME, setup: { deputy: true } }),
+  /** As it stands once a contract was read: what it says plainly is filled in, each with its clause, and its own title is offered. */
+  'details-read': page({ step: 'details', filledBy: null }, {}, layla, { kept: demo }),
+  'details-read-arabic': page({ step: 'details', filledBy: null }, {}, layla, { kept: arabic }),
+  /** Two of the four are empty, and then all: what the contract holds of them is offered. */
+  'details-two': page({ step: 'details', filledBy: null }, {}, layla, { kept: { ...demo, details: { ...demo.details, finishesOn: null } } }),
+  'details-offers': page({ step: 'details', filledBy: null }, {}, layla, { kept: OFFERS }),
+  'details-offers-arabic': page({ step: 'details', filledBy: null }, {}, layla, { kept: { ...arabic, details: NOTHING_SAID } }),
   'details-busy': page({ step: 'details' }, {}, layla, { rising: [{ name: 'home-delivery-contract.docx', sent: 100 }] }),
   'details-way': page({ form: { ...details, way: 'sprints' }, step: 'details' }, {}, layla, { kept: HOME, setup: { deputy: true } }),
   'details-template': page({ form: { ...details, template: FOUR[0]!.id }, step: 'details' }, {}, layla, { kept: HOME }),

@@ -372,9 +372,9 @@ export interface FieldProps {
 }
 
 /** `DayField`: a day typed as a person writes it and read by code. What was read is said in words under it. */
-export type DayFieldProps = Pick<FieldProps, 'label' | 'beside' | 'value' | 'onChange' | 'help' | 'error'> & {
-  /** False beside a day whose field gives the example already. */
-  example?: boolean;
+export type DayFieldProps = Pick<FieldProps, 'label' | 'beside' | 'value' | 'onChange' | 'help' | 'error' | 'landing'> & {
+  /** False beside a day whose field gives the example already, and `short` in a narrow one: one of the two, on one line. */
+  example?: boolean | 'short';
 };
 
 /** `PickField`: one of many, where `Answers` and `Choices` have no room for all of them. */

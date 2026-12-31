@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseDocument, segment, writtenDates } from '@almodeer/documents';
-import { detailsInWords, type DetailDocument } from '@almodeer/domain';
+import { detailsInWords, offersInWords, type DetailDocument } from '@almodeer/domain';
 import { fixtureName } from './render';
 import { FIXTURES, loadContracts } from './run';
 
@@ -54,6 +54,16 @@ describe.each(await loadContracts())('$id', (contract) => {
     expect(client).toContain(said[1]);
     // Each stands in the clause it is quoted from.
     for (const detail of Object.values(detailsInWords(documents))) if (detail) expect(detail.text).toContain(detail.quote);
+    // What is offered is copied word for word, and whoever the client is stands among the parties.
+    const { names, clients } = offersInWords(documents, 'Sarab Systems');
+    expect(names).toHaveLength(1);
+    expect(documents[0]!.text.trimStart().startsWith(names[0]!.value)).toBe(true);
+    expect(clients.map((c) => c.value)).toContain(said[1]);
+    for (const { value, quote, text } of [...names, ...clients]) {
+      expect(quote).toContain(value);
+      expect(text).toContain(quote);
+      expect(documents.some((d) => d.text.includes(quote))).toBe(true);
+    }
   });
 });
 
@@ -305,5 +315,39 @@ describe('openings the rules were not written with', () => {
     ],
   ])('%s', (_, said, text) => {
     expect(saidBy(...text.split('\n').filter(Boolean))).toEqual(said);
+  });
+});
+
+describe('what it offers where it doesn’t say', () => {
+  const offers = (...lines: string[]) => {
+    const { names, clients } = offersInWords([written(...lines)], 'Sarab Systems');
+    return [names.map((n) => n.value), clients.map((c) => c.value)];
+  };
+
+  it('is its own title, in one or two lines, and never a line about its parties, a clause or a sentence', () => {
+    expect(offers('AGREEMENT', 'for Records Digitisation Services', 'between Nahr Archives ("the Authority") and Noor Data ("the Provider")')[0]).toEqual(['Records Digitisation Services']);
+    expect(offers('PROFESSIONAL SERVICES AGREEMENT', 'Customer Portal Review', 'Client: Nahr Utilities', 'Consultant: Noor Consulting', '3. Timetable')[0]).toEqual(['PROFESSIONAL SERVICES AGREEMENT', 'Customer Portal Review']);
+    expect(offers('Contract title: Rooftop Solar', 'Client: Nahr Schools', 'Contractor: Noor Energy')[0]).toEqual(['Rooftop Solar']);
+    expect(offers('عقد مقاولة', 'مشروع ترميم المكتبة', 'أُبرم هذا العقد بين كل من:', '١- أمانة الواحة، ويشار إليها بـ«صاحب العمل».', '٢- شركة بنيان، ويشار إليها بـ«المقاول».')[0]).toEqual(['عقد مقاولة', 'مشروع ترميم المكتبة']);
+    expect(offers('1. Services', '1.1 The Supplier shall host the system.')[0]).toEqual([]);
+    expect(offers('to the Agreement for Fleet Tracking dated 6 January 2027', '1. In clause 3.2 the date is replaced.')[0]).toEqual([]);
+    expect(offers('Dear Nahr Facilities LLC,', 'Further to our meeting, we award you the services.')[0]).toEqual([]);
+  });
+
+  it('are the parties it names, to say which the client is, and never whoever starts the project', () => {
+    expect(offers('Port signals', 'between Khaleej Marina (Customer) and Nabd Controls (Service Provider)')[1]).toEqual(['Khaleej Marina', 'Nabd Controls']);
+    expect(offers('Shared data centre', 'First Party: Nahr Holding', 'Second Party: Noor Networks')[1]).toEqual(['Nahr Holding', 'Noor Networks']);
+    expect(offers('توريد أجهزة', 'الطرف الأول: مؤسسة الركن', 'الطرف الثاني: جمعية النسيم')[1]).toEqual(['مؤسسة الركن', 'جمعية النسيم']);
+    expect(offers('Shared data centre', 'First Party: Nahr Holding', 'Second Party: Sarab Systems')[1]).toEqual(['Nahr Holding']);
+  });
+
+  it('are nobody where fewer than two are found, or more than three', () => {
+    expect(offers('Port signals', 'Client: Nahr Holding', '1. Services')[1]).toEqual([]);
+    expect(offers('Port signals', 'This Agreement is made between the parties named in Annex A.')[1]).toEqual([]);
+    expect(offers('Joint works', 'Client: Nahr One', 'First Party: Nahr Two', 'Second Party: Nahr Three', 'Contractor: Nahr Four', 'Supplier: Nahr Five')[1]).toEqual([]);
+  });
+
+  it('is only the contract’s: an annex names nothing', () => {
+    expect(offersInWords([annex('Annex A: Delivery schedule')])).toEqual({ names: [], clients: [] });
   });
 });

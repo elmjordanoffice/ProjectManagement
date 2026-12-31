@@ -3,7 +3,7 @@
  * 4.2): the dates it writes, each in its sentence with its clause; the project's name, its client and its two days where it says
  * them plainly; and the clauses that speak of how the work is to run, which are shown where that is chosen and suggest nothing.
  */
-import { approachPassages, detailsInWords, type DetailInWords, type DetailsInWords } from '@almodeer/domain';
+import { approachPassages, detailsInWords, offersInWords, type DetailDocument, type DetailInWords, type DetailsInWords, type OffersInWords } from '@almodeer/domain';
 import type { Passage } from '@almodeer/documents';
 import { datesSaid, NOTHING_SAID, ordersAmong, type DatesSaid } from '../reading/openDates';
 import { datesIn, type DatesWritten } from '../reading/written';
@@ -29,6 +29,8 @@ export interface ContractSays extends DatesWritten {
   /** The whole clause of every date, by its passage. */
   clauses: Record<string, string>;
   details: DetailsInWords;
+  /** What a person may pick from where the details are empty. */
+  offers: OffersInWords;
   ways: ContractWords[];
 }
 
@@ -55,8 +57,8 @@ export function contractSays(files: readonly ReadFile[], ours: string, answers: 
   const dates = datesIn(passages, answers);
   const orders = ordersAmong(passages, answers.order);
   const dated = new Set([...[...dates.days, ...dates.open].flatMap((d) => d.places), ...dates.hijri].map((place) => place.passageId));
-  const details = detailsInWords(
-    files.map((file) => ({
+  const documents = files.map(
+    (file): DetailDocument => ({
       title: file.title,
       kind: file.kind,
       text: file.text,
@@ -69,14 +71,14 @@ export function contractSays(files: readonly ReadFile[], ours: string, answers: 
           return first ? [{ on: first, ...(or && { or }), sentence: [start, end] as const, at }] : [];
         }),
       })),
-    })),
-    ours,
+    }),
   );
   return {
     files: files.map(({ id, name, kind, pages, passages: all }) => ({ id, name, kind, pages, clauses: all.length })),
     ...dates,
     clauses: Object.fromEntries(passages.flatMap((p) => (dated.has(p.id) ? [[p.id, p.text]] : []))),
-    details,
+    details: detailsInWords(documents, ours),
+    offers: offersInWords(documents, ours),
     ways: waysIn(files),
   };
 }

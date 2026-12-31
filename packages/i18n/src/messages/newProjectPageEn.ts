@@ -60,6 +60,16 @@ export const newProjectPageEn = {
     code: 'Short code',
     codeHint: 'For example ABC',
     codeHelp: 'Starts every record’s number',
+    /** The contract's own words, offered where it doesn't say a detail plainly. */
+    offer: {
+      use: 'Use it',
+      useSaid: 'Use it: {words}',
+      which: { one: 'Which one is the client?', other: 'Which one is the client?' } as Plural,
+      from: 'Pick from the contract',
+      dates: 'Dates in the contract',
+    },
+    /** Beside a detail whose words stand in no clause. */
+    within: 'In the contract',
     finishHelp: 'The day the contract sets for the whole of the work',
     way: 'How will you work?',
     clauses: 'Clauses that may say how:',

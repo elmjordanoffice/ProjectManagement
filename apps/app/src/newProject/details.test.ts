@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createInput, emptyForm, fillFromContract, typed, update, type ContractDetails } from './form';
+import { createInput, emptyForm, fillFromContract, picked, typed, update, type ContractDetails } from './form';
 
 /**
  * A new project's details filled from its contract (docs/delivery-and-agile.md section 4.2): the contract
@@ -61,5 +61,18 @@ describe('the details the contract fills (section 4.2)', () => {
     expect([after.name, after.startsOn, after.client]).toEqual(['Wadi Ghaim refill app', '2027-01-03', 'Wadi Ghaim Pharmacies Co.']);
     const corrected = fillFromContract(mine, { ...READ, finishesOn: { ...READ.finishesOn!, value: '2027-08-31', clause: 'B.4' } }, CODES);
     expect([corrected.finishesOn, corrected.fromContract.finishesOn?.clause]).toEqual(['2027-08-31', 'B.4']);
+  });
+
+  it('keeps what the person picked from the contract, with its clause, whatever is read after it', () => {
+    const title = { value: 'Services agreement: Wadi Ghaim refill app', clause: null, quote: 'Services agreement: Wadi Ghaim refill app', text: 'Services agreement: Wadi Ghaim refill app', document: 'wadi-ghaim-contract' };
+    const half = update(start(), typed(start(), 'startsOn', '4 Ap'), CODES);
+    const chosen = update(half, picked(half, 'startsOn', READ.startsOn!), CODES);
+    const form = update(chosen, picked(chosen, 'name', title), CODES);
+    expect([form.name, form.startsOn, form.typedDays.startsOn, form.fromContract.startsOn?.clause]).toEqual([title.value, '2027-01-03', undefined, '2.1']);
+    expect(form.code).not.toBe('');
+    const after = fillFromContract(form, { ...READ, startsOn: { ...READ.startsOn!, value: '2027-02-07' }, name: null }, CODES);
+    expect([after.name, after.startsOn, after.client]).toEqual([title.value, '2027-01-03', 'Wadi Ghaim Pharmacies']);
+    // Written over, it is no longer the contract's.
+    expect(update(after, typed(after, 'name', 'Refill app'), CODES).fromContract.name).toBeUndefined();
   });
 });

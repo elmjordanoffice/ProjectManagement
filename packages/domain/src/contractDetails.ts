@@ -2,7 +2,8 @@
  * A new project's name, its client and its two days, read out of the contract's own words by code alone
  * (docs/delivery-and-agile.md section 4.2): there within seconds, with Deputy and without. Each is given only where the
  * contract says it in so many words, with the clause it stands in. Whatever is said in two ways, or of a part of the work
- * alone, is left out: a field that is empty is typed in a moment, and one that is wrong may never be noticed.
+ * alone, is left out: a field that is empty is typed in a moment, and one that is wrong may never be noticed. For a name and a client
+ * that are left out the contract's own words are offered, and a person picks (`offersInWords`).
  */
 import { foldText, sourceSpan, WORD_END, WORD_START } from './textFold';
 
@@ -260,4 +261,69 @@ export function detailsInWords(documents: readonly DetailDocument[], ours: strin
     startsOn: begins?.detail ?? null,
     finishesOn: ends?.detail ?? null,
   };
+}
+
+// -- What is offered where it doesn't say. -------------------------------------------------------------------------
+
+/** What a person may pick from, copied word for word from the contract, so that nothing in it is a guess. */
+export interface OffersInWords {
+  /** The lines of its own title. */
+  names: DetailInWords[];
+  /** Its parties, but for whoever starts the project: two or three, or the one that is left. */
+  clients: DetailInWords[];
+}
+
+const MOST_NAMES = 2;
+const MOST_PARTIES = 3;
+/** Where the title is over: a clause, or whom the contract is between. */
+const CLAUSE_LINE = /^(?:[(\[]?\p{N}{1,2}[).:\]\s-]|(?:article|clause|section|schedule|annex|appendix)\s|(?:ال)?(?:ماده|بند|ملحق)\s)/u;
+const role = (said: string): string => foldText(said).text.replace(/^the /u, '').replace(/["']/gu, '').trim();
+const isParty = (said: string): boolean => [role(said), role(said).replace(/s$/u, '')].some((r) => CLIENT.test(r) || SUPPLIER.test(r) || r in COUNTED);
+/** "between Khaleej Marina Authority (Customer) and Nabd Controls (Service Provider)": each name ends where its bracket begins. */
+const BRACKETED = /([^().;]{3,120}?),? ?\([^()]{1,60}\),? (?:and |و)([^().;]{3,120}?),? ?\(/uy;
+
+/** The lines a contract begins with that can be a name. */
+function titleOf(text: string): { name: string; line: string }[] {
+  const found: { name: string; line: string }[] = [];
+  for (const line of linesOf(text)) {
+    const folded = foldText(line).text;
+    const label = PARTY_LINE.exec(line)?.[1];
+    if (found.length === MOST_NAMES || CLAUSE_LINE.test(folded) || BETWEEN.test(folded) || (label && isParty(label)) || line.length > LONGEST_TITLE || /[.؛;]$/u.test(line)) break;
+    const said = /^([^:]{2,40})\s*:\s*(.+)$/u.exec(line);
+    const name = (said && NAME_LINE.test(foldText(said[1]!).text.trim()) ? said[2]! : line).replace(/^for (?:the )?/iu, '');
+    if (/^(?:\p{Lu}|\p{Lo}|\p{N})/u.test(name) && /\p{L}\S*\s+\S*\p{L}/u.test(name) && !/[,،:]$/u.test(name) && !NO_NAME.test(name)) found.push({ name, line });
+  }
+  return found;
+}
+
+/** Everybody a contract names as a party of it, however it names them. */
+function partiesOf(document: DetailDocument): DetailInWords[] {
+  const about = { clause: null, document: document.title };
+  for (const { clause, text } of [...document.passages.slice(0, 8), { clause: null, text: document.text.slice(0, OPENING) }]) {
+    const called = partiesIn(text);
+    if (called.length) return called.map((p) => ({ ...about, clause, value: p.name, quote: text.slice(...p.span), text: text.slice(0, called[1]!.span[1]) }));
+    const folded = foldText(text);
+    const from = BETWEEN.exec(folded.text);
+    BRACKETED.lastIndex = from ? from.index + from[0].length : 0;
+    const two = from && BRACKETED.exec(folded.text);
+    if (!two) continue;
+    const second = two.index + two[0].lastIndexOf(two[2]!);
+    const at = [sourceSpan(folded, two.index, two.index + two[1]!.length), sourceSpan(folded, second, second + two[2]!.length)];
+    return at.map(({ start, end }) => ({ ...about, clause, value: text.slice(start, end), quote: text.slice(start, end), text: text.slice(0, at[1]!.end) }));
+  }
+  return linesOf(document.text).flatMap((line) => {
+    const [, label, who] = PARTY_LINE.exec(line) ?? [];
+    const name = who?.replace(/\s*\(.*$/u, '').replace(/[\s;؛]+$/u, '');
+    return label && name && isParty(label.replace(/\s*\(.*$/u, '')) ? [{ ...about, value: name, quote: name, text: line }] : [];
+  });
+}
+
+/** What the contract's own words offer for a name and a client that they don't say plainly. `ours` is never offered as its own client. */
+export function offersInWords(documents: readonly DetailDocument[], ours: string | null = null): OffersInWords {
+  const contracts = documents.filter((d) => d.kind === 'contract');
+  const once = (all: readonly DetailInWords[]) => [...new Map(all.map((one) => [foldText(one.value).text, one] as const).reverse()).values()].reverse();
+  const names = once(contracts.flatMap((document) => titleOf(document.text).map(({ name, line }) => ({ value: name, clause: null, quote: name, text: line, document: document.title }))));
+  const parties = once(contracts.flatMap(partiesOf));
+  const clients = parties.filter((p) => foldText(p.value).text !== foldText(ours ?? '').text);
+  return { names: names.slice(0, MOST_NAMES), clients: parties.length < 2 || clients.length > MOST_PARTIES ? [] : clients };
 }

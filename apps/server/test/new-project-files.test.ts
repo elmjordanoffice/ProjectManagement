@@ -63,6 +63,7 @@ describe('sending the contract', () => {
       startsOn: ['2027-01-03', '2.1'],
       finishesOn: ['2027-07-29', '3.4'],
     });
+    expect([says.offers.names.map((n) => n.value), says.offers.clients.map((c) => [c.value, c.clause])]).toEqual([['Services agreement: Wadi Ghaim refill app'], [['Wadi Ghaim Pharmacies', '1.1']]]);
     expect(says.ways.map(({ clause, quote }) => [clause, quote])).toEqual([['3.1', 'release'], ['3.2', 'release']]);
     expect([await count('source_document'), await count('job'), await count('project')]).toEqual(before);
     // Pages that offer to start a project know that it waits, and asking them doesn't open it.
