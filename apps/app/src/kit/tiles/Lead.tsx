@@ -1,5 +1,6 @@
 import { Children, type ReactNode } from 'react';
 import { View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Rect } from 'react-native-svg';
 import { FIGURE_GROWS } from '@almodeer/tokens';
 import { lateTicks } from '@almodeer/charts';
@@ -9,6 +10,7 @@ import { Icon } from '../../ui/Icon';
 import { CheckIcon } from '../../ui/icons';
 import { domProps, isWeb } from '../../ui/web';
 import { FaceRow } from '../FaceRow';
+import { TAB_BAR } from '../frame/room';
 import { useLook } from '../look';
 import { Act, Acts, Done } from '../parts/Buttons';
 import { Facts } from '../parts/Rows';
@@ -60,11 +62,12 @@ function LeadSum({ value, unit }: { value: string; unit: string }) {
 
 const TICKS = { width: 140, height: 18 } as const;
 
-/** On the smallest phones the dark tile stands closer, so that its action is whole over the tab bar. */
+/** On the smallest phones the dark tile stands closer, so that its action is whole over the tab bar. An app has the clock and the foot of the phone in its window, which a browser keeps for itself. */
 const SHORT = 600;
 function useShort(): boolean {
   const { layout, window } = useLook();
-  return layout === 'phone' && window.height < SHORT;
+  const { top, bottom } = useSafeAreaInsets();
+  return layout === 'phone' && window.height - top - Math.max(0, bottom - TAB_BAR.up) < SHORT;
 }
 
 /**

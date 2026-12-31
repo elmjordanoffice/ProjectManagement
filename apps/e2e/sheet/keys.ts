@@ -114,6 +114,7 @@ const TILE_PAGES = [
 const SAFARI = [
   { width: 390, height: 664 },
   { width: 375, height: 553 },
+  { width: 360, height: 610 },
 ] as const;
 
 /** Lets an answer through, and says what is wrong where its words don't follow. */
