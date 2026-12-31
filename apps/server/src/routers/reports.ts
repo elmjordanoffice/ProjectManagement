@@ -35,6 +35,7 @@ import {
 import { sql, type Db, type Tx } from '@almodeer/db';
 import { z } from 'zod';
 import { requireManager, requireProjectManager } from '../access';
+import { correctedLine, type Corrected } from '../delivery/corrected';
 import { logoFor, organisationLogo } from '../delivery/letterhead';
 import { orgProcedure, router } from '../trpc';
 import { recordEvent } from '../living/actions';
@@ -50,7 +51,7 @@ import { titleIn } from '../reports/frozen';
 import { papersOf } from '../reports/onPaper';
 import { layoutReport, outsideCopy, withoutLeftOut } from '../reports/layout';
 import { loadSources } from '../reports/sources';
-import { composeAgain, composedFigures, createReport, customIdsOf, editFigure, mustReadReport, readyForApproval, recompose, requestOf, writeWords, type ReportRow } from '../reports/store';
+import { composeAgain, composedFigures, createReport, customIdsOf, editFigure, mustReadReport, openLinks, readyForApproval, recompose, requestOf, writeWords, type ReportRow } from '../reports/store';
 import { queueRuleDates } from '../reports/sweep';
 import { wordsView } from '../reports/wordsView';
 import { refreshStatus } from '../status/pipeline';
@@ -70,6 +71,9 @@ const projectOfReport = (ctx: { run: <T>(fn: (tx: Tx) => Promise<T>) => Promise<
 
 /** The papers of these languages, in their order. */
 const papersIn = (papers: ReportPapers, languages: readonly ('en' | 'ar')[]): ReportPaper[] => languages.map((l) => papers[l]!);
+
+/** The paper with the line that says which version it replaces, where it replaces one. */
+const saying = (paper: ReportPaper, corrected: Corrected | null): ReportPaper => (corrected ? { ...paper, corrected: correctedLine(paper.language, corrected) } : paper);
 
 const bad = (message: string) => new TRPCError({ code: 'BAD_REQUEST', message });
 const projectInput = z.object({ projectId: z.uuid() });
@@ -401,6 +405,13 @@ export const reportsRouter = router({
         const outside = who?.org === 'guest' || content.audience === 'client';
         const languages = content.language === 'both' ? (['en', 'ar'] as const) : ([content.language] as const);
         const laid = languages.map((locale) => layoutReport(content, { locale, title: titleIn(content, shared.title, locale) })).map((l) => withoutLeftOut(outside ? outsideCopy(l) : l));
+        const again = (
+          await tx.execute<{ on: string; earlier: string; zone: string }>(
+            sql`select (c.corrected_at at time zone pr.time_zone)::date::text as "on", (c.replaces_at at time zone pr.time_zone)::date::text as earlier, pr.time_zone as zone
+                from app.report_corrected(${shared.id}) c join project pr on pr.id = ${input.projectId}`,
+          )
+        ).rows[0];
+        const corrected = again ? { on: dayOnCalendar(again.on, todayIn(again.zone), today), earlier: dayOnCalendar(again.earlier, todayIn(again.zone), today) } : null;
         return {
           view: 'shared' as const,
           today,
@@ -411,7 +422,7 @@ export const reportsRouter = router({
           status: 'sent' as const,
           sentOn: shared.sent_on,
           laid,
-          papers: languages.map((locale) => frozenPaper(shared.content, { kind: shared.report_kind, audience: shared.audience, title: shared.title }, locale)).map((p) => (outside ? outsidePaper(p) : p)),
+          papers: languages.map((locale) => frozenPaper(shared.content, { kind: shared.report_kind, audience: shared.audience, title: shared.title }, locale)).map((p) => saying(outside ? outsidePaper(p) : p, corrected)),
           logo: await logoFor(ctx, content.logo),
           words: wordsView(content, laid, { draft: false, outside }),
           // Observers and guests read the frozen copy; members of our organisation who read it may open the live view.
@@ -455,6 +466,16 @@ export const reportsRouter = router({
       const party = report.to_party_id ? ((await tx.execute<{ name: string }>(sql`select name from party where id = ${report.to_party_id}`)).rows[0]?.name ?? null) : null;
       const currency = (await tx.execute<{ currency: string }>(sql`select currency from project where id = ${report.project_id}`)).rows[0]!.currency;
       const matches = approvalMatches(report);
+      const onCalendar = (day: string) => dayOnCalendar(day, todayIn(report.time_zone), today);
+      // On the project's calendar, as its other days are, so a pinned day dates the approval too.
+      const approvedOn = report.approved_on ? onCalendar(report.approved_on) : null;
+      // A draft says it as it will the day it is approved, which is today at the soonest.
+      const corrected = report.replaces_on ? { on: draft ? today : approvedOn!, earlier: onCalendar(report.replaces_on) } : null;
+      // Open again, its links still show the version that was approved before (section 12.8).
+      const before = draft
+        ? (await tx.execute<{ on: string }>(sql`select (a.approved_at at time zone ${report.time_zone})::date::text as "on" from report_reopened b join outgoing_approval a on a.id = b.approval_id where b.report_id = ${report.id}`)).rows[0]
+        : undefined;
+      const open = before ? await openLinks(tx, report.id) : [];
       return {
         view: 'manager' as const,
         today,
@@ -474,16 +495,17 @@ export const reportsRouter = router({
         composedOn: composedDay(c),
         late: report.status !== 'sent' && report.occurs_on !== null && report.occurs_on < today,
         approvedBy: report.approved_by_name,
-        // On the project's calendar, as its other days are, so a pinned day dates the approval too.
-        approvedOn: report.approved_on ? dayOnCalendar(report.approved_on, todayIn(report.time_zone), today) : null,
+        approvedOn,
         approvalMatches: matches,
+        /** What the links of a report that is open again show until it is approved: the day of that version, and the links, by the day each was made. */
+        meanwhile: before && open.length ? { approvedOn: onCalendar(before.on), links: open.map((l) => ({ id: l.id, madeOn: onCalendar(l.made_on) })) } : null,
         sentOn: report.sent_on,
         // Who reads its comments besides the managers, for the comment box's words (section 11.2).
         commentReaders: { team: report.shared_with_roles.includes('team'), sponsor: report.shared_with_roles.includes('sponsor') },
         recipients: report.recipients ?? [],
         laid,
         // A draft's is what approving it would freeze; from then on it is the one that was approved.
-        papers: draft ? papersIn(papersOf(c, whole), languages) : languages.map((locale) => frozenPaper(report.stored, report, locale)),
+        papers: (draft ? papersIn(papersOf(c, whole), languages) : languages.map((locale) => frozenPaper(report.stored, report, locale))).map((p) => saying(p, corrected)),
         // A draft is approved with the logo that the organisation has now, and keeps it from then on.
         logo: await logoFor(ctx, draft ? await organisationLogo(tx) : c.logo),
         notes,
@@ -699,8 +721,11 @@ export const reportsRouter = router({
    * The project manager approves (section 12.5). A report holding flagged items is approved only
    * with "Include these on purpose" ticked: the choice is written into the content first, so the
    * approval's fingerprint covers it, and the database checks it again.
+   *
+   * A link that was given shows the version approved last, so where one is still open the approval says what becomes of it
+   * (decision E186): it shows this version, or it is stopped with the same press.
    */
-  approve: orgProcedure.input(rowInput.extend({ includeOnPurpose: z.boolean() })).mutation(({ ctx, input }) =>
+  approve: orgProcedure.input(rowInput.extend({ includeOnPurpose: z.boolean(), links: z.enum(['show', 'stop']).optional() })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const report = await mustReadReport(tx, input.id);
       await requireProjectManager(tx, report.project_id);
@@ -708,6 +733,9 @@ export const reportsRouter = router({
       const flagged = flaggedItems(report.content.audience, report.content.blocks);
       const needed = [...flagged.blocks, ...flagged.entries];
       if (needed.length > 0 && !input.includeOnPurpose) throw bad('flagsNotIncluded');
+      const open = await openLinks(tx, report.id);
+      if (open.length > 0 && !input.links) throw bad('linksOpen');
+      if (input.links === 'stop') for (const link of open) await tx.execute(sql`select app.revoke_report_link(${link.id})`);
       // What is included on purpose, the logo and the words as they read today are written first, so the fingerprint covers them.
       const version = await readyForApproval(tx, report, input.version, needed);
       const approved = (await tx.execute<{ v: number }>(sql`select app.approve_outgoing(${report.id}, ${version}) as v`)).rows[0]!.v;

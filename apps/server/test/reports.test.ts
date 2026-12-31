@@ -421,6 +421,48 @@ describe('the audience’s flags and approval (section 12.5)', { timeout: 60_000
   });
 });
 
+describe('a report that is opened again while its link is out (section 12.8, decision E186)', { timeout: 60_000 }, () => {
+  it('says what its reader sees meanwhile, and is approved only with word of what the link then does: show it, or stop', async () => {
+    const { id } = await create({ kind: 'client_progress' });
+    const reports = l.api('layla').reports;
+    const risk = 'A late go-live triggers the delay penalty';
+    const approve = async (links?: 'show' | 'stop') => reports.approve.mutate({ id, version: (await get(id)).version, includeOnPurpose: true, links });
+    const reopen = async () => reports.reopen.mutate({ id, version: (await get(id)).version });
+    // Given with a risk of ours that was included on purpose.
+    await reports.setEntries.mutate({ id, version: (await get(id)).version, add: [FIXTURE.risk('penalty')], remove: [] });
+    await approve();
+    const { url } = await l.api('layla').reportDelivery.makeLink.mutate({ id, days: 30 });
+    const opened = async () => JSON.stringify(await clientFor(l.built.app, null).liveLink.open.mutate({ token: url.split('/r/')[1]! }));
+    expect(await opened()).toContain(risk);
+    expect((await get(id)).meanwhile).toBeNull();
+
+    await reopen();
+    const draft = await get(id, 'en', 'hana');
+    expect(draft.meanwhile).toEqual({ approvedOn: '2027-03-10', links: [{ id: expect.any(String), madeOn: '2027-03-10' }] });
+    // While it says what it said, it corrects nothing.
+    expect(draft.papers[0]!.corrected ?? null).toBeNull();
+    // The risk is left out this time, and the sheet says already what it will say once it is approved.
+    await reports.setEntries.mutate({ id, version: draft.version, add: [], remove: [FIXTURE.risk('penalty')] });
+    expect((await get(id)).papers[0]!.corrected).toBe('Corrected on 10 March 2027. This version replaces the one given earlier that day.');
+    expect(await opened()).toContain(risk);
+    await expect(approve()).rejects.toSatisfy((e) => message(e) === 'linksOpen');
+    expect((await get(id)).status).toBe('draft');
+    await approve('show');
+    const now = await opened();
+    expect(now).toContain('This version replaces the one given earlier that day.');
+    expect(now).not.toContain(risk);
+    expect(now).not.toContain(FIXTURE.risk('penalty'));
+
+    // Opened once more: this time the link is stopped with the approval, and there is nothing more to say of it.
+    await reopen();
+    await approve('stop');
+    expect(JSON.parse(await opened())).toEqual({ available: false, organisation: 'Sarab Systems' });
+    await reopen();
+    expect((await get(id)).meanwhile).toBeNull();
+    await approve();
+  });
+});
+
 describe('Deputy’s words (section 14)', { timeout: 60_000 }, () => {
   it('words the client progress report in both languages, each run checked on its own: a sentence with a day its lines do not give is dropped', async () => {
     const { id, drafting } = await create({ kind: 'client_progress', language: 'both' });

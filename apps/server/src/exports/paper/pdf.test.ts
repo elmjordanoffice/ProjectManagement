@@ -5,7 +5,7 @@ import type { ContentBlock, ListBlock, ReportContent } from '../../reports/conte
 import { titleIn } from '../../reports/frozen';
 import { layoutReport, reportTitle } from '../../reports/layout';
 import { papersOf } from '../../reports/onPaper';
-import { clientSample, sponsorSample } from '../../reports/paperSample';
+import { clientSample, corrected, sponsorSample } from '../../reports/paperSample';
 import { readBackPdf, textsOn } from '../readBack';
 import { PdfRenderer } from '../render';
 import { pagesIn, paperPdf } from './pdf';
@@ -57,11 +57,12 @@ describe('a report’s paper as a PDF', () => {
 
   it('holds every word that it shows, as a reader copies or searches it: its days, clauses and amounts with their digits, a name in the other language in its own order, and the heads of columns that only a screen reader says', async () => {
     for (const [sample, one] of [[clientSample(), false], [sponsorSample(), true]] as const) {
-      for (const of of ways(sample)) {
+      for (const of of ways(sample).map(corrected)) {
         const versions = of.map((paper) => ({ paper, approved: null }));
         const { bytes, html } = await paperPdf(versions, DRESS, one, pdf);
         const texts = textsOn(versions);
         expect(texts.length).toBeGreaterThan(30 * of.length);
+        expect(texts.map((t) => t.text)).toContain(of[0]!.language === 'ar' ? 'نسخة مصحّحة في 10 مارس 2027، تحلّ محل نسخة 3 مارس.' : 'Corrected on 10 March 2027. This version replaces the one of 3 March.');
         expect([sample.reportKind, of.map((p) => p.language), await readBackPdf(new Uint8Array(bytes), html, texts, [], { pair: of.length > 1 })]).toEqual([sample.reportKind, of.map((p) => p.language), []]);
       }
     }
@@ -75,7 +76,8 @@ describe('a report’s paper as a PDF', () => {
       list(blocks, 'risks').rows = Array.from({ length: 9 }, (_, i) => ({ ...from, id: `r${i}`, name: long(`Risk ${i + 1}`) }));
       return blocks;
     });
-    for (const of of ways(heavy)) expect(pagesIn(await print(of, true))).toBe(1);
+    // Also where the day it was corrected takes a line of its own.
+    for (const of of ways(heavy)) for (const it of [of, corrected(of)]) expect(pagesIn(await print(it, true))).toBe(1);
   }, 60_000);
 
   it('numbers the pages of a longer one and says on each after the first whose it is', async () => {

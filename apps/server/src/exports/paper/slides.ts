@@ -339,6 +339,7 @@ class Half {
     const { paper } = this;
     return [
       ...[paper.period, paper.to].filter((t): t is string => !!t).map((t) => this.text([this.words(t, size.title, { color: MUTE })])),
+      ...(paper.corrected ? [this.text([this.words(paper.corrected, size.title, { bold: true })])] : []),
       ...(paper.head ? [this.text([this.words(paper.head, size.head, { bold: true, line: size.head * (this.whole && !this.rtl ? HEAD_LEAD : 1.36) })], { pad: size.head * 0.15, over: size.head * 0.6 })] : []),
       ...(paper.sub ? [this.text([this.words(paper.sub, size.sub)], { over: size.sub * 0.6 })] : []),
       ...paper.points.map((p, i) => this.text([this.words(p, size.text, { bullet: true })], { over: i === 0 ? size.text * 1.3 : size.text * 0.5 })),
@@ -489,7 +490,7 @@ function openingSlides(halves: readonly Half[]): { slides: PptxSlide[]; at: numb
       ...others.flatMap((h, i): PptxShape[] => [{ kind: 'text', box: box(h), paragraphs: [titles[i + 1]!] }, ...h.draw(units.slice(0, fitting), i + 1, y + top)]),
     ],
   };
-  const over = halves[0]!.paper.head ? [halves[0]!.paper.period, halves[0]!.paper.to].filter(Boolean).length : 0;
+  const over = halves[0]!.paper.head ? [halves[0]!.paper.period, halves[0]!.paper.to, halves[0]!.paper.corrected].filter(Boolean).length : 0;
   const starts = y + (halves[0]!.paper.head ? top + units.slice(0, over).reduce((sum, u) => sum + heightOf(u), 0) + size.head * 0.6 : 0);
   // What it has no room for goes on to a slide of its own.
   return { at: starts, slides: fitting < units.length ? [slide, ...cut({ headings: halves.map((h) => h.paper.title), leads: halves.map(() => null), units: units.slice(fitting) }, halves, size, true).map((g) => slideOf([g], halves, size))] : [slide] };

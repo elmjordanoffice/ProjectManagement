@@ -66,6 +66,8 @@ export const OTHER = {
   report: '01a2309f-0000-7000-8000-000000000030',
   figure: '01a2309f-0000-7000-8000-000000000031',
   reportLink: '01a2309f-0000-7000-8000-000000000032',
+  reportApproval: '01a2309f-0000-7000-8000-0000000000f7',
+  reportFile: '01a2309f-0000-7000-8000-0000000000f8',
   savedReport: '01a2309f-0000-7000-8000-000000000033',
   comment: '01a2309f-0000-7000-8000-000000000034',
   reportQuestion: '01a2309f-0000-7000-8000-000000000035',
@@ -470,6 +472,18 @@ async function insertReports(c: pg.Client): Promise<void> {
      values ($1, $2, $3, $4, repeat('d', 64), repeat('e', 64), now() + interval '30 days', $5)`,
     [OTHER.reportLink, ...base, OTHER.report, by],
   );
+  await c.query("insert into outgoing_approval (id, org_id, project_id, outgoing_id, content_hash, approved_by) values ($1, $2, $3, $4, repeat('e', 64), $5)", [
+    OTHER.reportApproval, ...base, OTHER.report, by,
+  ]);
+  await c.query(
+    `insert into report_file (id, org_id, project_id, report_id, approval_id, format, language, file_key, sha256)
+     values ($1, $2, $3, $4, $5, 'pdf', 'en', 'other/report', repeat('f', 64))`,
+    [OTHER.reportFile, ...base, OTHER.report, OTHER.reportApproval],
+  );
+  await c.query("insert into report_given (approval_id, org_id, project_id, report_id) values ($1, $2, $3, $4)", [OTHER.reportApproval, ...base, OTHER.report]);
+  await c.query("insert into report_reopened (report_id, org_id, project_id, approval_id, title, language, content) values ($1, $2, $3, $4, 'Other report', 'en', '{}')", [
+    OTHER.report, ...base, OTHER.reportApproval,
+  ]);
   await c.query(
     `insert into saved_report (id, org_id, project_id, owner_id, name, query, catalogue_version)
      values ($1, $2, $3, $4, 'Other saved report', '{"measures": ["tasks"], "period": "this_month"}', 1)`,
@@ -808,6 +822,9 @@ export const TENANT_TABLES = [
   'report',
   'report_figure',
   'report_link',
+  'report_file',
+  'report_reopened',
+  'report_given',
   'saved_report',
   'comment',
   'report_question',

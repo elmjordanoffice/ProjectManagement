@@ -9,12 +9,13 @@
  * own, so that a draft shows it apart.
  */
 import { composedDay, isListBlock, type ContentBlock, type ContentRow, type FigureSource, type ListBlock, type ReportContent } from './content';
-import { benefitLine } from '../benefits/report';
+import { benefitSaid } from '../benefits/report';
 import { deliveredOf, onOnePage, openingOf, roundingApart, roundTo, shownStatus, type PaperCols, type PaperPart, type PaperPiece, type PaperRow, type PaperWords, type ProjectStatus, samePage, type ReportPaper, type ReportPapers } from '@almodeer/domain';
 import {
   bothDays,
   datesWhole,
   contractSource,
+  currencyName,
   deliveredText,
   eitherOf,
   forecastSentence,
@@ -443,7 +444,9 @@ class Paper {
     );
     const unit = 10n ** BigInt(block.digits);
     const one = this.content.reportKind === 'sponsor_summary';
-    const rate = !one && work > 0n && spent > 0n ? interpolate(t.facts.rate, { unit: full(unit), cost: full((spent * unit * 2n + work) / (work * 2n)) }) : null;
+    // "SAR 1 of work has cost SAR 1.09"; Arabic says «كلّف كل ريال من العمل 1.09 ريال», as the app does (`reportBudget`).
+    const each = this.locale === 'ar' ? currencyName('ar', block.currency) : full(unit);
+    const rate = !one && work > 0n && spent > 0n ? interpolate(t.facts.rate, { unit: each, cost: full((spent * unit * 2n + work) / (work * 2n)) }) : null;
     const ends = [f.asBudgeted, f.forecast]
       .flatMap((key) => {
         const minor = amount(key);
@@ -657,9 +660,9 @@ class Paper {
             heading,
             lead: this.slide([block]),
             pieces: block.rows.map((r): PaperPiece => {
-              const lead = block.key === 'lessons' ? asSentence(this.name(r)) : this.name(r);
-              const text = block.key === 'lessons' ? (r.nextTime ? asSentence(own(this.locale, r.nextTime)) : '') : benefitLine(this.locale, r, (key) => this.shown.raw(key));
-              return { kind: 'line', lead: text.startsWith(lead) || block.key === 'lessons' ? lead : '', words: marked(text.startsWith(lead) ? text.slice(lead.length) : text, figuresOf(laid, r.id)), from: block.key, id: r.id };
+              const said = block.key === 'benefits' ? benefitSaid(this.locale, r, (key) => this.shown.raw(key)) : r.nextTime ? asSentence(own(this.locale, r.nextTime)) : '';
+              // The two are set side by side as they are, on the sheet and in every file, so the space between them is the words'.
+              return { kind: 'line', lead: asSentence(this.name(r)), words: marked(said && ` ${said}`, figuresOf(laid, r.id)), from: block.key, id: r.id };
             }),
           },
         ];

@@ -45,6 +45,8 @@ export interface ReportVersion {
   period: string;
   /** Lines under the title and period, worded: "Prepared on 10 March 2027", "Approved by Layla Haddad on 10 March 2027". */
   meta: string[];
+  /** That it takes the place of a version somebody may have read. */
+  corrected: string | null;
   blocks: ReportBlock[];
   footer: string;
   /** The text of each template field this version fills (section 12.6), in its language. */

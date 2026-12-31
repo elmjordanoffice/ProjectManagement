@@ -97,6 +97,12 @@ test('F7: the silences on 10 March 2027 name records, the soonest needed first, 
 test('F7: "We heard" keeps the day and what was said, "Not needed" can say why; each stays where the silence stood, and can be taken back', async ({ page }) => {
   await signInAs(page, USERS.layla.email, null);
   await openNotHeard(page);
+  // The view beside the headline counts what the headline counts.
+  const counts = async (headline: RegExp, view: number) => {
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(headline);
+    await expect(viewOf(page, 'Not heard yet')).toHaveAccessibleName(new RegExp(`^Not heard yet\\s${view}$`));
+  };
+  await counts(/^Two\sanswers\sare\sdue\s*and one more later$/, 3);
   const dependency = silence(page, DEPENDENCY);
   await dependency.getByRole('button', { name: /^We heard, about / }).click();
   await expect(dependency.getByText('We heard', { exact: true })).toBeFocused();
@@ -106,8 +112,10 @@ test('F7: "We heard" keeps the day and what was said, "Not needed" can say why; 
   await dependency.getByRole('button', { name: 'By phone', exact: true }).click();
   await expect(dependency).toContainText('Heard today, by phone');
   await expect(dependency.getByRole('button', { name: /^We heard/ })).toHaveCount(0);
+  await counts(/^Two\sanswers\s*are due to you$/, 2);
   await dependency.getByRole('button', { name: /^Undo/ }).click();
   await expect(dependency.getByRole('button', { name: /^We heard, about / })).toBeVisible();
+  await counts(/^Two\sanswers\sare\sdue\s*and one more later$/, 3);
   await dependency.getByRole('button', { name: /^We heard, about / }).click();
   // Not a day that hasn't come, nor one before it was raised: what was written stays.
   await came.fill('24 March 2027');
@@ -122,14 +130,26 @@ test('F7: "We heard" keeps the day and what was said, "Not needed" can say why; 
   // Their words are held apart from the reader's own language, whichever they are in.
   await expect(dependency).toContainText('“\u2068Their board meets on Sunday.\u2069”');
 
+  // Both say so at the press, before the list has been read again.
+  let read: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => (read = resolve));
+  await page.route('**/trpc/**notHeard.list**', async (route) => {
+    await held;
+    await route.continue();
+  });
   await duty(page).getByRole('button', { name: /^Not needed, about / }).click();
+  await counts(/^One\sanswer\s*is due to you$/, 1);
+  const again = page.waitForResponse(/notHeard\.list/);
+  read();
+  await again;
+  await page.unroute('**/trpc/**notHeard.list**');
   const settled = page.getByRole('main').getByRole('group').filter({ hasText: 'Contract duty, clause 5.2' });
   await expect(settled.getByRole('button', { name: /^Undo/ })).toBeVisible();
   // It holds without a reason, which can be added in its place.
   await settled.getByRole('textbox', { name: 'Why it isn’t needed', exact: true }).fill('The hospital gives access by itself.');
   await settled.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(settled).toContainText('Why it isn’t needed: The hospital gives access by itself.');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^One\sanswer\s*is due to you$/);
+  await counts(/^One\sanswer\s*is due to you$/, 1);
   // Read again, neither is there.
   await openNotHeard(page);
   await expect(page.getByRole('list', { name: 'Expected next' })).toBeVisible();
