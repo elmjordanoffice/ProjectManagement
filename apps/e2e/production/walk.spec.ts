@@ -416,7 +416,8 @@ for (const { name, managed } of [
       await page.getByRole('link', { name: 'Go to the contract’s dates' }).click();
       await expect(page).toHaveURL(`${origin}/plan/contract`);
       await page.getByRole('button', { name: 'Go through the dates' }).click();
-      const date = page.getByRole('dialog', { name: 'What is due on 30 September?' });
+      // The copy keeps the real date, and a day of another year is said with its year.
+      const date = page.getByRole('dialog', { name: /^What is due on 30\sSeptember(\s2026)?\?$/ });
       await date.getByRole('radio', { name: 'A milestone' }).click();
       await date.getByRole('button', { name: 'Keep this date' }).click();
       await expect(date).toBeHidden();
