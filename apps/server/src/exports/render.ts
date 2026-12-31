@@ -38,7 +38,8 @@ import { contrastRatio } from '@almodeer/tokens';
 export type ExportBlock =
   | { type: 'paragraph'; text: string; sources: string | null }
   | { type: 'list'; items: { text: string; sources: string | null }[] }
-  | { type: 'table'; header: string[]; rows: string[][] }
+  /** `over`: words of their own over the rows from `at` on, across the whole table. */
+  | { type: 'table'; header: string[]; rows: string[][]; over?: { at: number; words: string }[] }
   | { type: 'note'; text: string }
   /** Label and value pairs, such as the amount and the clause it rests on. */
   | { type: 'fields'; rows: { label: string; value: string }[] }
@@ -166,9 +167,10 @@ function sourcesPara(sources: string, base: 'ltr' | 'rtl', label: string) {
 function docxTable(block: Extract<ExportBlock, { type: 'table' }>, base: 'ltr' | 'rtl') {
   const border = { style: BorderStyle.SINGLE, size: 4, color: RULE };
   const borders = { top: border, bottom: border, left: border, right: border };
-  const cellOf = (text: string, header: boolean) =>
+  const cellOf = (text: string, header: boolean, columnSpan = 1) =>
     new TableCell({
       borders,
+      columnSpan,
       shading: header ? { type: ShadingType.CLEAR, fill: HEAD_FILL, color: 'auto' } : undefined,
       margins: { top: 60, bottom: 60, left: 100, right: 100 },
       children: [para(text, base, { bold: header, size: 19, after: 0 })],
@@ -178,7 +180,10 @@ function docxTable(block: Extract<ExportBlock, { type: 'table' }>, base: 'ltr' |
     visuallyRightToLeft: base === 'rtl',
     rows: [
       new TableRow({ tableHeader: true, children: block.header.map((h) => cellOf(h, true)) }),
-      ...block.rows.map((r) => new TableRow({ cantSplit: true, children: r.map((c) => cellOf(c, false)) })),
+      ...block.rows.flatMap((r, i) => [
+        ...(block.over ?? []).filter((o) => o.at === i).map((o) => new TableRow({ cantSplit: true, children: [cellOf(o.words, true, block.header.length)] })),
+        new TableRow({ cantSplit: true, children: r.map((c) => cellOf(c, false)) }),
+      ]),
     ],
   });
 }
@@ -472,7 +477,7 @@ function htmlBlock(b: ExportBlock, base: 'ltr' | 'rtl', sourceLabel: string): st
       return `<ul>${b.items.map((i) => `<li dir="${dir(i.text)}">${escapeHtml(i.text)}${sources(i.sources)}</li>`).join('')}</ul>`;
     case 'table':
       return `<table${b.header.length > WIDE_TABLE ? ' class="wide"' : ''}><thead><tr>${b.header.map((h) => `<th dir="${dir(h)}">${escapeHtml(h)}</th>`).join('')}</tr></thead><tbody>${b.rows
-        .map((r) => `<tr>${r.map((c) => `<td dir="${dir(c)}">${escapeHtml(c)}</td>`).join('')}</tr>`)
+        .map((r, i) => `${(b.over ?? []).filter((o) => o.at === i).map((o) => `<tr class="over"><th scope="colgroup" colspan="${b.header.length}" dir="${dir(o.words)}">${escapeHtml(o.words)}</th></tr>`).join('')}<tr>${r.map((c) => `<td dir="${dir(c)}">${escapeHtml(c)}</td>`).join('')}</tr>`)
         .join('')}</tbody></table>`;
     case 'note':
       return p(b.text, 'note');
@@ -542,6 +547,7 @@ table{width:100%;border-collapse:collapse;margin:4pt 0 8pt;font-size:9.5pt}
 th,td{border:1px solid #${RULE};padding:4pt 6pt;vertical-align:top;text-align:start}
 th{background:#${HEAD_FILL};font-weight:600}
 tr{break-inside:avoid}
+tr.over{break-after:avoid}
 table.wide{font-size:8.5pt}
 table.wide th,table.wide td{padding:3pt 4pt;overflow-wrap:anywhere}
 table.fields th,table.fields td{border:0;padding:2pt 6pt 2pt 0;background:none}

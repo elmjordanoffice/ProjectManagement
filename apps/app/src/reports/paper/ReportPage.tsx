@@ -122,7 +122,7 @@ function ToRead({ page, name, laid, languages, onLanguage }: { page: Extract<Ser
           </View>
         }
       >
-        <ReportSheet sheet={sheetOfLaid(laid, page.words[laid.language])} from={org.name} project={project?.name ?? ''} to={toOf(laid.language, page)} foot={reportPaperWords(laid.language).sheet.copy} opens={opens} />
+        <ReportSheet sheet={sheetOfLaid(laid, page.words[laid.language])} from={org.name} logo={page.logo} project={project?.name ?? ''} to={toOf(laid.language, page)} foot={reportPaperWords(laid.language).sheet.copy} opens={opens} />
       </Paper>
       {talk && project ? (
         <Panel open onClose={() => setTalk(false)} title={words.talk}>
@@ -327,6 +327,7 @@ function Managed({ page, name, laid, languages, onLanguage }: { page: ManagedRep
         <ReportSheet
           sheet={sheet}
           from={org.name}
+          logo={page.logo}
           project={project?.name ?? ''}
           to={toOf(laid.language, page)}
           foot={page.approvedBy && page.approvedOn ? interpolate(reportPaperWords(laid.language).sheet.approved, { name: personName(laid.language, page.approvedBy), date: formatDate(laid.language, page.approvedOn, 'long') }) : reportPaperWords(laid.language).sheet.draft}

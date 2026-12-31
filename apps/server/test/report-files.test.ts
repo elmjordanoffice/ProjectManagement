@@ -252,7 +252,7 @@ describe('organisation templates and the logo (C4)', { timeout: 180_000 }, () =>
     ]);
     expect(settings.templates[1]).toMatchObject({ uploadedBy: 'Maha Qasim', uploadedOn: TODAY });
     expect(settings.logo).toMatchObject({ width: 600, height: 200 });
-    const image = await download(settings.logo!.url);
+    const image = await download(settings.logo!.uri);
     expect(image).toMatchObject({ status: 200, type: 'image/png' });
   });
 
@@ -489,6 +489,12 @@ describe('a report’s logo', () => {
   it('stays with the approved report, though the organisation took it down and the same picture was deleted elsewhere', async () => {
     const attached = await upload('hana', `/api/tasks/${planId('sdd')}/attachments`, 'our-logo.png', fixture('sarab-logo.png'));
     expect(attached.status).toBe(201);
+    // Two reports that the app prepared itself: whoever approves one sees the logo it will be sent with.
+    const sheet = async (id: string) => await api('layla').reports.get.query({ projectId: DEMO.project, id, locale: 'en' });
+    const made = async () => (await api('layla').reports.create.mutate({ projectId: DEMO.project, kind: 'monthly', language: 'en' })).id;
+    const [draft, given] = [await made(), await made()];
+    for (const id of [draft, given]) expect((await sheet(id)).logo).toMatchObject({ width: 600, height: 200 });
+    await api('layla').reports.approve.mutate({ id: given, version: (await sheet(given)).version!, includeOnPurpose: true });
     const { id: commentId } = await api('hana').tasks.addComment.mutate({ taskId: planId('sdd'), body: 'For the cover.', files: [attached.body.id as string] });
     await api('maha').organisation.removeLogo.mutate();
     await api('hana').tasks.deleteComment.mutate({ commentId });
@@ -504,6 +510,12 @@ describe('a report’s logo', () => {
     const pdf = await download((await linkFor(REPORT_FILES.client, 'pdf', 'en')).url);
     expect([pdf.status, pdf.type]).toEqual([200, 'application/pdf']);
     expect((await documentOf(REPORT_FILES.client, 'en')).logo!.data).toEqual(fixture('sarab-logo.png'));
+    // The sheet its manager reads has it too, as its files do; a draft has the logo as it is now, and there is none.
+    const { logo: approved } = await sheet(given);
+    expect(approved).toMatchObject({ width: 600, height: 200 });
+    expect(await download(approved!.uri)).toMatchObject({ status: 200, type: 'image/png' });
+    expect((await download(approved!.uri.replace(/k=[^&]+/, 'k=another'))).status).toBe(403);
+    expect((await sheet(draft)).logo).toBeNull();
     // And no other place names a stored file that the database doesn’t know of.
     expect(await namedUnknown(owner)).toEqual([]);
   });

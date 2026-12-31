@@ -199,7 +199,7 @@ export const archiveEn = {
       closure_report_missing: 'The closure report has been given.',
       lessons_unconfirmed: 'Every lesson is confirmed.',
       drafts_left: 'No draft waits to be confirmed.',
-      items_open: 'Nothing is left open.',
+      items_open: 'No task with a date, risk, issue or dependency is still open.',
     },
     /** The checks that look at every record of a kind, while there is none: never "every" over nothing. */
     nothing: {

@@ -19,11 +19,9 @@ import { sql, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { expectUpdated } from '../access';
-import { LOGO_PATH } from '../delivery/routes';
+import { logoFor, organisationLogo } from '../delivery/letterhead';
 import { readTemplates } from '../delivery/load';
-import { checkLogo } from '../exports/reportTemplates';
 import { todayIn } from '../plan/snapshot';
-import { signLink } from '../transfer/links';
 import { orgProcedure, router } from '../trpc';
 
 async function requireOwnerOrAdmin(tx: Tx): Promise<void> {
@@ -39,17 +37,12 @@ export const organisationRouter = router({
   settings: orgProcedure.query(({ ctx }) =>
     ctx.run(async (tx) => {
       await requireOwnerOrAdmin(tx);
-      const org = (await tx.execute<{ name: string; logo_key: string | null; logo_sha256: string | null }>(sql`select name, logo_key, logo_sha256 from organisation where id = app.org_id()`))
-        .rows[0]!;
+      const org = (await tx.execute<{ name: string }>(sql`select name from organisation where id = app.org_id()`)).rows[0]!;
       // Organisation settings hold no project, so their days are dated in UTC, on the pinned calendar under test.
       const realToday = todayIn('UTC');
       const today = todayIn('UTC', ctx.config.ALMODEER_TODAY);
       const templates = await readTemplates(tx, { active: true });
-      let logo: { url: string; width: number; height: number } | null = null;
-      if (org.logo_key && org.logo_sha256) {
-        const check = checkLogo(await ctx.files.get(org.logo_key));
-        if (check.ok) logo = { url: signLink(ctx.config.FILE_SIGNING_SECRET, LOGO_PATH, { h: org.logo_sha256 }, { userId: ctx.userId, orgId: ctx.orgId }), width: check.width, height: check.height };
-      }
+      const logo = await logoFor(ctx, await organisationLogo(tx));
       return {
         organisation: org.name,
         templates: templates.map((t) => ({

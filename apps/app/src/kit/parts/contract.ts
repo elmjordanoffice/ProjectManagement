@@ -766,6 +766,8 @@ export interface EmptyProps {
 /** `NotShared`: the same words whether it doesn't exist or isn't theirs. */
 export interface NotSharedProps {
   back: Way;
+  /** Where the usual words say too little of why. They still don't say which of the reasons it is. */
+  words?: string;
 }
 /** `ChangedMeanwhile`: someone else changed what was being edited: both values, as two choices. */
 export interface ChangedMeanwhileProps {

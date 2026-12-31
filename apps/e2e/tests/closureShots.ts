@@ -1,5 +1,5 @@
 import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
-import { archivePageWords, asLine, closurePaperWords, deputyDoneWords, interpolate, paperWords, reportPaperWords } from '@almodeer/i18n';
+import { archivePageWords, asLine, closurePaperWords, interpolate, paperWords, reportPaperWords } from '@almodeer/i18n';
 import { restored } from './benefits-fixture';
 import { approvedDaysAgo } from './database-clock';
 import { drawn, trpc, USERS, whole } from './helpers';
@@ -392,11 +392,11 @@ export function closureShots(): ClosureShot[] {
       ready: async (p, ar) => {
         const { go, note } = words(ar);
         await pack(1)(p, ar);
-        for (const settles of [note.stale.keep, note.copy.without, note.new.send]) await main(p).getByRole('button', { name: settles, exact: true }).first().click();
+        for (const settles of [note.stale.keep, note.copy.without, note.new.send, note.payments.none]) await main(p).getByRole('button', { name: settles, exact: true }).first().click();
         await expect(p.getByRole('button', { name: go.approve, exact: true })).toBeVisible();
       },
     },
-    // A register entry added to what is still open and handed on (the review of Phase 5, finding 8).
+    // What of the registers may be added to what is still open: here none is, and a lesson isn't offered.
     {
       name: 'pack-entries-sheet',
       signedIn: true,
@@ -406,7 +406,7 @@ export function closureShots(): ClosureShot[] {
       ready: async (p, ar) => {
         const { entries, menu } = words(ar);
         const shown = await fromDots(p, ar, menu.entry, entries.title);
-        await expect(shown.getByRole('listitem').first()).toBeVisible();
+        await expect(shown.getByText(entries.none, { exact: true })).toBeVisible();
       },
     },
     {
@@ -429,7 +429,7 @@ export function closureShots(): ClosureShot[] {
       path: pagePath('draft'),
       project: at('draft'),
       before: (p) => rewriteAnswer(p, 'closurePack.get', (d) => ({ ...(d as object), letter: { ...((d as { letter: object }).letter ?? {}), drafting: true, ended: {} } })),
-      ready: pack(1, (p, ar) => beside(p, `${words(ar).note.writing} ${deputyDoneWords(localeOf(ar)).pack.own}`)),
+      ready: pack(1, (p, ar) => beside(p, words(ar).note.writing)),
     },
     {
       name: 'pack-letter-failed',
@@ -473,7 +473,7 @@ export function closureShots(): ClosureShot[] {
       ready: async (p, ar) => {
         const shown = await theWhole(p, ar);
         await shown.getByRole('button', { name: words(ar).download.go, exact: true }).click();
-        await expect(shown.getByText(like(wordsOf(ar).m.closure.errors.itemChanged))).toBeVisible();
+        await expect(shown.getByText(like(words(ar).download.changed))).toBeVisible();
       },
     },
     { name: 'pack-link-sheet', signedIn: true, as: 'hana', path: pagePath('approved'), project: at('approved'), ready: async (p, ar) => void (await fromDots(p, ar, words(ar).menu.links, words(ar).links.title)) },
@@ -583,7 +583,7 @@ export function closureShots(): ClosureShot[] {
         await listed.scrollIntoViewIfNeeded();
       },
     },
-    { name: 'pack-link-loading', signedIn: false, path: linkPath, before: hold('closurePack.openLink'), ready: (p, ar) => expect(p.getByRole('progressbar', { name: wordsOf(ar).m.common.loading })).toBeVisible() },
+    { name: 'pack-link-loading', signedIn: false, path: linkPath, before: hold('closurePack.openLink'), ready: (p) => loads(main(p)) },
     { name: 'pack-link-page', signedIn: false, path: linkPath, ready: link },
     // The pack's open link, listed with the report links that still open.
     { name: 'archive-check-links', signedIn: true, as: 'hana', path: '/report/stages/archive', project: at('sent'), ready: checkList('links', 'until') },
