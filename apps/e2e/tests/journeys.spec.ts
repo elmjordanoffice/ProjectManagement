@@ -1030,12 +1030,21 @@ test.describe('on a wide screen', () => {
     const working = (await tileOf(page.getByRole('table', { name: 'Every task, by phase' })))!;
     // On every page of tiles the title stands 4 points inside their edge.
     expect(Math.abs((await tasks.boundingBox())!.x - 4 - working.left)).toBeLessThan(1);
-    expect(working.right).toBeGreaterThanOrEqual(1920 - 24);
+    // 28 from the window's end, and the 8 more that a window with room for them gives at both sides.
+    expect(1920 - working.right).toBeCloseTo(36, 0);
     const compact = await tasks.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
 
     await page.goto('/run/commitments?view=list');
     await expect(heading(page, 'All commitments')).toBeVisible();
     await expect(page.getByText(/^\d+ open: \d+ late, \d+ at risk$/)).toBeVisible();
+    // Every working page stands on the same two edges, whether it scrolls as a whole or its tool has a scroll of its own.
+    const table = page.getByRole('main').getByRole('table').first();
+    await expect(table).toBeVisible();
+    expect(await tileOf(table)).toEqual(working);
+    await page.goto('/plan/schedule');
+    const row = page.getByRole('main').locator('[data-row]').first();
+    await expect(row).toBeVisible();
+    expect(await tileOf(row)).toEqual(working);
 
     // A page headed by its large thing: from the same edge, in letters larger than a title's.
     await page.goto('/plan/documents');

@@ -159,7 +159,7 @@ test.describe('on a phone', () => {
     await page.keyboard.press('PageUp');
     // Go-live first, then how that stands to the contract and what it rests on, then who has new days.
     await expect(panel.getByText(/^Go-.?live moves \d+\sdays?, to \d+\s\w+/)).toBeVisible();
-    await expect(panel.getByText('in the Schedule', { exact: true })).toBeVisible();
+    await expect(panel.getByText(/^\d[^,]*\sdays?\s(late|early), in the Schedule$/)).toBeVisible();
     await expect(panel.getByText(/^New days for /)).toBeVisible();
     await start.click();
     await expect(panel.getByRole('group', { name: 'Start', exact: true })).toHaveCount(0);
