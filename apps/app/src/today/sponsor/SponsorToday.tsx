@@ -110,8 +110,8 @@ function useSponsorStands({ data, isError, error, refetch }: Home, { archived, l
   ];
 }
 
-/** How high the thing in hand is, whatever they are asked. */
-const HIGH = { phone: 452, wide: 486 } as const;
+/** How high the thing in hand is on a phone, whatever they are asked. */
+const HIGH = 452;
 
 /** What waits for them, in turn (`hand/order.ts`): the decisions first, and then the values of the benefits they own. */
 function useWaits(managerName: string | null): Waiting[] {

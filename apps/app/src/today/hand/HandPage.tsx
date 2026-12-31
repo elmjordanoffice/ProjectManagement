@@ -42,8 +42,8 @@ interface HandPageProps {
   /** What the head says before anything was done, and the title where it isn't how many things need the reader. */
   line: string;
   title?: string | undefined;
-  /** How high the thing in hand is: one height for all that this reader gets, so that the next one moves nothing. */
-  height: { phone: number; wide: number };
+  /** How high the thing in hand is on a phone: one height for all that this reader gets, so that what there is to do lies under the thumb each time. */
+  height: number;
   /** Its own head, where the page is shown to someone it isn't for, and what the things that wait stand in there. */
   head?: ReactNode;
   shows?: ((tile: ReactNode) => ReactNode) | undefined;
@@ -54,8 +54,8 @@ interface HandPageProps {
   next?: ReactNode;
   /** What has no place in the order and still has something to do: a contract date just met, while other things wait. */
   also?: readonly Standing[];
-  /** How it all stands, without what the quiet tile says already. No name while it isn't known what is in it. */
-  stands: { name: string | null; of: readonly Standing[] };
+  /** How it all stands, without what the quiet tile says already, and what can be done with all of it, beside its name. No name while it isn't known what is in it. */
+  stands: { name: string | null; end?: ReactNode; of: readonly Standing[] };
   /** What can wait, under it. */
   children?: ReactNode;
 }
@@ -75,8 +75,8 @@ function useInHand(waits: readonly Waiting[]): Waiting | null {
 }
 
 /**
- * Today for whoever has things to deal with (docs/one-today.md section 5.3): one thing in hand, on the dark tile, whose place and
- * height never change; those behind it, as tiles beside and under it and then as lines, and on a phone as lines alone; and what was
+ * Today for whoever has things to deal with (docs/one-today.md section 5.3): one thing in hand, on the dark tile, whose place
+ * never changes; those behind it, as tiles beside and under it and then as lines, and on a phone as lines alone; and what was
  * done, in words, under the page's own line. What is answered leaves the page, and the next one is in hand.
  */
 export function HandPage({ waits, done, quiet, line: first, title, height, head, shows = (tile) => tile, first: before, beside: chosen, next, also = [], stands, children }: HandPageProps) {
@@ -111,7 +111,7 @@ export function HandPage({ waits, done, quiet, line: first, title, height, head,
         ) : null}
         {held ? (
           <>
-            <Strut {...height} />
+            {phone ? <Strut high={height} /> : null}
             {alone && !beside && !next ? (
               // A project of which nothing else is known yet has nothing to stand beside it.
               <TileStack key="lone" size="full" fills>
@@ -170,7 +170,7 @@ export function HandPage({ waits, done, quiet, line: first, title, height, head,
         ))}
         {group.length && stands.name && (held || quiet) ? (
           <Kept key="stands" id="stands" as="plain">
-            <GroupHeading>{stands.name}</GroupHeading>
+            <GroupHeading end={stands.end}>{stands.name}</GroupHeading>
           </Kept>
         ) : null}
         {group.map((one) => (
@@ -184,11 +184,8 @@ export function HandPage({ waits, done, quiet, line: first, title, height, head,
   );
 }
 
-/** The place of the thing in hand has one height, whatever stands in it. */
-function Strut({ phone, wide }: { phone: number; wide: number }) {
-  const small = useLook().layout === 'phone';
-  return <View aria-hidden style={{ width: 0, minHeight: small ? phone : wide, marginEnd: small ? -10 : -14 }} />;
-}
+/** Whatever stands in the place of the thing in hand, that is as high as this. */
+const Strut = ({ high }: { high: number }) => <View aria-hidden style={{ width: 0, minHeight: high, marginEnd: -10 }} />;
 
 /** Those that have no tile, a line each. A press brings one to the front. */
 function Queue({ of }: { of: readonly Waiting[] }) {

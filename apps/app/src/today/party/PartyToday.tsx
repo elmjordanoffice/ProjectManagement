@@ -57,8 +57,8 @@ export function PartyToday({ projectId }: { projectId: string }) {
   );
 }
 
-/** How high the thing in hand is, whatever they are asked. */
-const HIGH = { phone: 412, wide: 449 } as const;
+/** How high the thing in hand is on a phone, whatever they are asked. */
+const HIGH = 412;
 
 /** What waits for them, in turn (`hand/order.ts`): the deliveries to answer, then their own side's work, then the moments of the sprint and the values they own. */
 function useWaits(): { waits: Waiting[]; /** The one piece of theirs that is all there is. */ only: Owe | null } {

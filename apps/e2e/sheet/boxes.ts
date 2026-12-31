@@ -141,3 +141,28 @@ export async function boxes(page: Page): Promise<string | null> {
     { src: picture, edges, spread: SPREAD },
   );
 }
+
+/** Where a tile of the page is seen, or a heading between two of them. */
+export interface Place {
+  id: string;
+  l: number;
+  t: number;
+  r: number;
+  b: number;
+  /** Some of it is in the window. */
+  seen: boolean;
+}
+
+/** All that has a place of its own on a page with one thing in hand, as far as it is drawn by now. */
+export const places = (page: Page): Promise<Place[]> =>
+  page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('#main [data-kept]:not([data-as="line"])')].flatMap((kept) => {
+      const all = kept.closest('[data-flight]') ? [] : [...kept.querySelectorAll<HTMLElement>('*')];
+      // Its ground, where it has one: that is what grows. A heading has none.
+      const node = all.find((one) => parseFloat(getComputedStyle(one).borderTopLeftRadius) >= 16 && one.getBoundingClientRect().height > 90) ?? all[0];
+      if (!node) return [];
+      const { left, top, right, bottom } = node.getBoundingClientRect();
+      const [above = 0, , below = above] = (/^inset\(([-\d.px\s]+)/.exec(getComputedStyle(node).clipPath)?.[1] ?? '0').trim().split(/\s+/).map((side) => Math.max(0, parseFloat(side)));
+      return right - left > 1 ? [{ id: kept.dataset.kept!, l: left, t: top + above, r: right, b: bottom - below, seen: top < innerHeight && bottom > 0 }] : [];
+    }),
+  );
