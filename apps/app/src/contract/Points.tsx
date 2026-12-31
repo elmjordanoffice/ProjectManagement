@@ -14,6 +14,7 @@ import { errorCode, useTRPC } from '../lib/trpc';
 import { answering, NO_WORDS, type AskedQuestion } from '../matters/questions';
 import { PAGE_HREF } from '../shell/nav';
 import { useSession } from '../state/session';
+import { AskOne } from './AskOne';
 import { Clause, type ClauseAt } from './clauses';
 import type { ContractData, ContractShare, FactClauses } from './useContract';
 import { useRefreshContract } from './useContract';

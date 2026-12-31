@@ -200,7 +200,8 @@ describe('the six reports, for each audience they allow (section 12.2)', { timeo
     expect(text(en)).toContain('(Annex B, M2)');
     expect(text(ar)).toContain('(البند 4.4)');
     expect(text(ar)).toContain('(الملحق ب، M2)');
-    expect(text(ar)).not.toMatch(/Clause|Annex/);
+    // A risk's own name stays as it was written, with the annex it speaks of.
+    expect(text(ar)).not.toMatch(/Clause|Annex B/);
   });
 
   it('opens each figure’s source: a milestone its task, the status its reasons, the budget the budget summary', async () => {
@@ -311,9 +312,10 @@ describe('hand edits (section 12.4)', { timeout: 60_000 }, () => {
       await expect(l.api('hana').reports.editFigure.mutate({ id, version: page.version, key: f.key, value }), f.key).rejects.toSatisfy((e) => message(e) === 'notEditable');
     }
     // Any other figure still takes a hand edit, but for the dates the contract gives.
-    const milestones = page.laid[0]!.blocks.find((b) => b.key === 'milestones')!.figures;
-    expect(milestones.some((f) => f.editable)).toBe(true);
-    expect(milestones.every((f) => f.editable !== (f.contracts ?? false))).toBe(true);
+    const others = page.laid[0]!.blocks.filter((b) => b.key !== 'status').flatMap((b) => b.figures);
+    expect(others.filter((f) => f.contracts).length).toBeGreaterThan(0);
+    expect(others.some((f) => f.editable)).toBe(true);
+    expect(others.every((f) => f.editable !== (f.contracts ?? false))).toBe(true);
     const approved = await l.api('layla').reports.approve.mutate({ id, version: page.version, includeOnPurpose: true });
     expect(approved.version).toBeGreaterThan(page.version);
     const stored = FrozenReportContent.parse((await l.owner.query('select content from outgoing where id = $1', [id])).rows[0].content);
@@ -990,12 +992,9 @@ describe('a saved custom report added to a draft as a block (section 12.3)', { t
 describe('one fact that a report gives in two places (section 12.4)', { timeout: 60_000 }, () => {
   it('is changed by hand in both, also where a part comes back later, and goes back to the records in both', async () => {
     // A decision made today stands among the month's decisions and among what changed.
-    const options = [
-      { id: 'yes', label: 'Yes', consequence: null },
-      { id: 'no', label: 'No', consequence: null },
-    ];
+    const options = [{ label: 'Yes', consequence: null }, { label: 'No', consequence: null }];
     const made = await l.api('layla').decisions.create.mutate({ projectId: P, question: 'Move the weekly call to Sunday?', context: null, decideBy: null, taskId: null, involved: [], options, ask: null });
-    await l.api('layla').decisions.decide.mutate({ id: made.id, version: made.version, optionId: 'yes', reason: 'Everyone can join.', agreedWith: [], lookBackOn: null, language: 'en' });
+    await l.api('layla').decisions.decide.mutate({ id: made.id, version: made.version, optionId: 'manager-1', reason: 'Everyone can join.', agreedWith: [], lookBackOn: null, language: 'en' });
     const { id } = await create({ kind: 'monthly' }, 'hana');
     let page = await get(id, 'en', 'hana');
     const record = made.id.replace(/-/g, '_');
