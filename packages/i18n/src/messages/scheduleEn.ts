@@ -103,7 +103,6 @@ export const scheduleEn = {
   pastPlanned: 'Planned to end {date}',
   behind: 'Behind plan',
   goLiveName: 'Go-live',
-  goLive: 'Go-live {date} in the Schedule',
   state: {
     done: 'Done',
     can: 'Can start',
@@ -128,9 +127,6 @@ export const scheduleEn = {
     from: 'After {name}',
     /** While a bar in the hand stands where it stood. */
     same: 'As it is now',
-    /** Said after what was changed, once the server has worked it out. */
-    took: p('{count} task moved with it.', '{count} tasks moved with it.'),
-    alone: 'Nothing else had to move.',
   },
   foot: {
     lands: 'Go-live lands on ',
@@ -188,13 +184,10 @@ export const scheduleEn = {
     off: 'A day off. Work starts on {date}',
     sooner: 'What it waits for holds it to {date}',
     finishes: 'It finishes',
-    plan: 'if the rest goes to plan',
-    pace: 'at the pace so far',
     from: 'from',
     to: 'to',
     go: 'Start on {date}',
     held: 'Its start is held by the contract or a date of its own, so it isn’t moved here.',
-    saved: '{name} starts {date}',
   },
   phone: { due: 'due', planned: 'planned', starts: 'starts', ends: 'ends', late: 'Late', toStart: 'Should have started', progress: 'In progress', doneCount: p('{count} done', '{count} done'), nobody: 'No one yet' },
   sprints: { backlog: 'Open the backlog', lane: 'Sprints', out: p('{count} not in a sprint', '{count} not in a sprint'), said: '{name}, {from} to {to}, {state}', lasts: '{from} to {to}, {state}', states: { planned: 'planned', active: 'running', closed: 'closed' } },

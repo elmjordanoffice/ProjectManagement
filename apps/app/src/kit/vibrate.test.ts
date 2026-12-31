@@ -74,6 +74,8 @@ describe('what is felt in the hand', () => {
       "plan/actions.tsx: 'met'",
       "schedule/usePulls.ts: 'letGo'",
       "schedule/usePulls.ts: 'passed'",
+      "schedule/useSlide.ts: 'letGo'",
+      "schedule/useSlide.ts: 'passed'",
       "today/dayData.ts: 'met'",
     ]);
   });
