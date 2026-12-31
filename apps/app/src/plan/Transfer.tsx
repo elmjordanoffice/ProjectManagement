@@ -10,7 +10,7 @@ import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import { interpolate, joinList, pluralise, type Locale } from '@almodeer/i18n';
 import { Diamond } from '../drawings/marks';
-import { Answers, DayField, Go, Loading, NotSaved, Panel, Row, Rows, Second } from '../kit/parts';
+import { Answers, DayField, Done, Go, Loading, NotSaved, Panel, Row, Rows, Second } from '../kit/parts';
 import { useLook } from '../kit/look';
 import { Words } from '../kit/Words';
 import { openFileLink, pickDocument, PLAN_FILE_TYPES } from '../lib/files';
@@ -73,10 +73,7 @@ function Export({ snapshot, zoom, critical, baseline, onClose }: ExportProps) {
   const link = useMutation(
     trpc.transfer.planExportLink.mutationOptions({
       meta: { ...asksForFile, saysWhy: true },
-      onSuccess: async ({ url }) => {
-        await openFileLink(url);
-        onClose();
-      },
+      onSuccess: ({ url }) => openFileLink(url),
     }),
   );
 
@@ -96,6 +93,9 @@ function Export({ snapshot, zoom, critical, baseline, onClose }: ExportProps) {
     });
   };
 
+  // It stays open, so the other kind of file, or the same one in the other language, is one more press.
+  const made = link.isSuccess ? { pdf: w.pdfMade, xlsx: w.excelMade }[link.variables.format] : null;
+
   return (
     <Panel
       open
@@ -105,6 +105,11 @@ function Export({ snapshot, zoom, critical, baseline, onClose }: ExportProps) {
       foot={
         <>
           {link.error ? <NotSaved asked="file" error={link.error} /> : null}
+          {made ? (
+            <View role="status">
+              <Done words={made} />
+            </View>
+          ) : null}
           <Go wide waiting={link.isPending} onPress={download}>
             {link.isPending ? w.preparing : w.download}
           </Go>
