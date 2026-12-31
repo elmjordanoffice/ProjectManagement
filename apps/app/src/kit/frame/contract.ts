@@ -68,8 +68,6 @@ export interface InFrame {
   wide?: boolean;
   /** The page starts on the grey, so a phone's bar does too. */
   quiet?: boolean;
-  /** It is a page of tiles, whose light is behind the bars as well. */
-  lit?: boolean;
   /** A paper: on a phone it is a page of its own, with a bar and a foot of its own in the place of the frame's. `always`: at every size, with no sidebar either (`Alone`). */
   alone?: boolean | 'always';
 }

@@ -13,9 +13,10 @@ export function Sections({ children }: { children: ReactNode }) {
   const { c } = useLook();
   const { pad } = usePage();
   return (
-    <View style={{ marginTop: pad / 4 }}>
+    <View>
       {Children.toArray(children).map((part, i) => (
-        <View key={i} style={{ paddingVertical: pad / 2, ...(i ? { borderTopWidth: 1, borderColor: c.hair } : null) }}>
+        // The tile they stand in has room of its own over the first of them.
+        <View key={i} style={{ paddingTop: i ? pad / 2 : 4, paddingBottom: pad / 2, ...(i ? { borderTopWidth: 1, borderColor: c.hair } : null) }}>
           {part}
         </View>
       ))}

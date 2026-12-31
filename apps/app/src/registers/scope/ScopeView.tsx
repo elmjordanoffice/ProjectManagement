@@ -59,16 +59,16 @@ export function ScopeView({ seen, acts, views, tableHref, contract = null, alone
           deliverables.length ? (
             <>
               {offers ? (
-                <View style={{ marginTop: phone ? 20 : 26 }}>
+                <View>
                   <Offers tests={tests} used={used} drafts={drafts} acts={acts} onUsed={setUsed} onDrafts={() => open({ is: 'drafts' })} />
                 </View>
               ) : null}
               {notBegun ? (
-                <Words as="note" tone="mute" balance style={{ marginTop: offers && !phone ? 30 : 26 }}>
+                <Words as="note" tone="mute" balance style={{ marginTop: !offers ? 0 : phone ? 26 : 30 }}>
                   {w.notBegun}
                 </Words>
               ) : null}
-              <View style={{ marginTop: notBegun ? (phone ? 14 : 18) : phone ? 14 : 32 }}>
+              <View style={{ marginTop: notBegun ? (phone ? 14 : 18) : !offers ? 0 : phone ? 14 : 32 }}>
                 <Board seen={seen} onOpen={({ id }) => open({ is: 'one', id })} onWrite={({ id }) => open({ is: 'add', id })} onLink={({ id }) => open({ is: 'link', id })} onWork={acts.openWork} />
               </View>
               <Under seen={seen} acts={acts} quiet={asks} tableHref={tableHref} open={open} />

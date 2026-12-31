@@ -27,6 +27,10 @@ export interface LargeThingProps {
   record?: boolean;
   /** The page's own heading is of the first level; one inside a part of the page is of the second. */
   level?: 1 | 2;
+  /** At the head of a brief: one more thing said in the quiet line under it, after the page's name. */
+  line?: ReactNode;
+  /** There as well: what it says follows work that is going on, and each change of it is told. */
+  live?: boolean;
   /** Small ways on from it, at the end of the line under it: "Show as a list". */
   end?: ReactNode;
   /** The key `useLanding` finds it by, where a press leads to it. */
@@ -519,7 +523,9 @@ export interface OpenListProps {
   groups: readonly { id: string; title: string; entries: readonly Entry[] }[];
   open: string | null;
   onOpen: (id: string | null) => void;
-  /** Over the list: its filter, its way to add. */
+  /** The page's name and its way to add. It stands on the page's ground, over the list. */
+  head: ReactNode;
+  /** Over the list: its filter. */
   above?: ReactNode;
   /** On a phone, the one control in its filter's place (`Showing`). It stays under the bar as the list scrolls. */
   one?: ReactNode;

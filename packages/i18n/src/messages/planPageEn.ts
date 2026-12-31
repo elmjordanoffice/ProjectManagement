@@ -163,11 +163,12 @@ export const planPageEn = {
   told: { approved: 'Approved. The team and the sponsor can read it', started: 'Version {number} is ready to change', asked: 'Deputy is checking it', checked: 'Checked' },
   none: {
     go: 'Have Deputy write it',
-    write: 'It isn’t written yet. {plan} starts from the facts you confirmed, and you approve it.',
+    is: 'It isn’t written yet',
+    write: '{plan} starts from the facts you confirmed, and you approve it.',
     /** While no fact is confirmed, before what comes first (`plansPageEn.line.first`). */
-    from: 'It isn’t written yet. {plan} is written from the contract’s facts.',
+    from: '{plan} is written from the contract’s facts.',
     /** One of the four that are kept in a register. */
-    empty: 'It isn’t written yet. It is written from its register, where nothing is confirmed so far.',
+    empty: 'It is written from its register, where nothing is confirmed so far.',
     wait: 'You read it here once {name} approves it.',
     waitAnyone: 'You read it here once the project manager approves it.',
     register: 'It is kept live in its register, where you see the entries you own or are named in.',

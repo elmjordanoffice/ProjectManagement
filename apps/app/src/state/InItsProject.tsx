@@ -74,11 +74,11 @@ const useAtItsPlace = () => {
 /** The project a link names isn't among theirs. */
 function NotTheirs() {
   const { name, back } = useAtItsPlace();
-  return <Brief name={name} top={<NotShared back={back} />} />;
+  return <Brief name={name} waiting top={<NotShared back={back} />} />;
 }
 
 /** Nobody knows yet which project it is about, or whether that is one of theirs: it is on its way, or no answer came. */
 function OnItsWay({ looked, reading }: { looked: 'coming' | 'unread'; reading: Pick<Reading, 'error' | 'failureReason' | 'refetch'> }) {
   const { name, back } = useAtItsPlace();
-  return <Brief name={name} back={<BackTo {...back} />} top={<Awaited looked={looked} reading={reading} blocks={[{ kind: 'large' }, { kind: 'rows', count: 4 }]} />} />;
+  return <Brief name={name} back={<BackTo {...back} />} waiting top={<Awaited looked={looked} reading={reading} blocks={[{ kind: 'large' }, { kind: 'rows', count: 4 }]} />} />;
 }

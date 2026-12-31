@@ -13,7 +13,7 @@ import { goTo, stayHere } from './server.native';
 
 /** The first opening of the phone app: which server it talks to. `now`: the one it has, where somebody wants another. */
 export function ServerPage({ now }: { now: string }) {
-  const { columns, locale } = useLook();
+  const { columns, layout, locale } = useLook();
   const w = serverPageWords(locale);
   const [typed, setTyped] = useState('');
   const [asking, setAsking] = useState(false);
@@ -31,7 +31,8 @@ export function ServerPage({ now }: { now: string }) {
   return (
     <Alone
       head={
-        <View style={{ paddingTop: 20, paddingStart: columns.start, paddingEnd: columns.end }}>
+        // Where sign-in has it too, so that it stands still from one to the other.
+        <View style={layout === 'phone' ? { padding: 12 } : { paddingTop: 24, paddingBottom: 16, paddingStart: columns.start, paddingEnd: columns.end }}>
           <Top />
         </View>
       }
@@ -48,7 +49,7 @@ export function ServerPage({ now }: { now: string }) {
         </View>
       }
     >
-      <View style={{ gap: 24, paddingTop: 20 }}>
+      <View style={{ gap: 24 }}>
         <View style={{ gap: 10 }}>
           <LargeThing says={{ lines: w.large }} />
           <Words tone="mute">{w.says}</Words>

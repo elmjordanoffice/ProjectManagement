@@ -45,7 +45,7 @@ function Decisions({ space, views }: { space: 'plan' | 'run'; views: readonly Lo
   if (log.isPending) return <Coming space={space} />;
   if (!log.data)
     return (
-      <Framed space={space} view="log" views={views}>
+      <Framed waiting space={space} view="log" views={views}>
         <NotLoaded error={log.error} onRetry={() => void log.refetch()} />
       </Framed>
     );
@@ -55,14 +55,14 @@ function Decisions({ space, views }: { space: 'plan' | 'run'; views: readonly Lo
 
 function Coming({ space }: { space: 'plan' | 'run' }) {
   return (
-    <Framed space={space} view="log" views={[]}>
+    <Framed waiting space={space} view="log" views={[]}>
       <Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 5 }]} />
     </Framed>
   );
 }
 
 /** The page's own line, with its views in it, and what stands first under it. On a phone and a tablet the views have a line of their own. */
-export function Framed({ space, view, views, end, children, bands }: { space: 'plan' | 'run'; view: LogView; views: readonly LogView[]; end?: ReactNode; children: ReactNode; bands?: ReactNode }) {
+export function Framed({ space, view, views, end, waiting = false, children, bands }: { space: 'plan' | 'run'; view: LogView; views: readonly LogView[]; end?: ReactNode; /** Nothing of it is here yet, and `children` stand in its place. */ waiting?: boolean; children: ReactNode; bands?: ReactNode }) {
   const { m, layout } = useLook();
   const router = useRouter();
   const w = useDecisionWords('');
@@ -85,14 +85,15 @@ export function Framed({ space, view, views, end, children, bands }: { space: 'p
       }
       top={
         <>
+          {waiting ? null : children}
           {several && !desktop ? (
-            <View style={{ marginTop: layout === 'phone' ? 8 : 0, marginBottom: layout === 'phone' ? 14 : 24 }}>
+            <View style={{ marginTop: 12 }}>
               <Showing groups={[{ label: w.views.label, kinds: ways, chosen: view, onChoose: (id) => choose(id as LogView) }]} />
             </View>
           ) : null}
-          {children}
         </>
       }
+      first={waiting ? children : null}
     >
       {bands}
     </Brief>

@@ -11,7 +11,7 @@ export function Top() {
   const { setLocale } = useTurns();
   const other = locale === 'ar' ? 'en' : 'ar';
   return (
-    <View role="banner" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 20, minHeight: 44 }}>
+    <View role="banner" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 20, minHeight: 44, paddingHorizontal: layout === 'phone' ? 8 : 0 }}>
       <Logo width={(locale === 'ar' ? 112 : 176) * (layout === 'phone' ? 0.8 : 1)} />
       <View {...domProps({ lang: other })}>
         <Act small ends onPress={() => setLocale(other)}>

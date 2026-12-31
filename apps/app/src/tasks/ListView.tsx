@@ -64,7 +64,7 @@ function shapeOf(room: number, scale: number, longest: number, w: TasksPage['w']
       ],
     };
   };
-  return of(false, { state: 252, due: 130, person: 188, waits: 230, name: 220 }, 192, 252) ?? of(true, { state: 232, due: 100, person: 96, waits: 0, name: 180 }, 232, 340);
+  return of(false, { state: 252, due: 130, person: 188, waits: 218, name: 220 }, 180, 252) ?? of(true, { state: 232, due: 100, person: 96, waits: 0, name: 180 }, 232, 340);
 }
 
 /** Every piece by its phase. Each phase says how it stands; those that are over, or still ahead, are folded. A phone's list and a wide one are two, each with its own keys and presses, so that both still work after a tablet is turned. */
@@ -371,7 +371,7 @@ const ListRow = memo(function ListRow({ row, waits, first, shape, w, today, face
     due: (
       <View style={{ alignItems: 'flex-end' }}>
         {due ? <Parts of={[{ words: due, tone: 'ink' }]} faces={faces} /> : null}
-        {planned ? <Parts of={planned} faces={faces} as="small" /> : task.status !== 'done' && !task.delivered && (own || !due) ? quiet(w.fill(w.list.planned, { date: w.day(task.finish) })) : null}
+        {planned ? <Parts of={planned} faces={faces} as="small" end /> : task.status !== 'done' && !task.delivered && (own || !due) ? quiet(w.fill(w.list.planned, { date: w.day(task.finish) })) : null}
       </View>
     ),
     person: (

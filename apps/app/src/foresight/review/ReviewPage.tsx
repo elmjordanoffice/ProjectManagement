@@ -104,6 +104,7 @@ function TheReview({ review }: { review: PrivateReview }) {
   );
   const foot = <Foot review={review} w={w} />;
   const quiet = useFootOf(review);
+  const when = w.when({ on: milestone.on, from: facts.from < milestone.on ? facts.from : null, reached: milestone.occasion !== 'passed' });
   return (
     <Brief
       name={w.name}
@@ -119,20 +120,19 @@ function TheReview({ review }: { review: PrivateReview }) {
         )
       }
       top={
+        <>
+          <LargeThing says={{ lines: [name] }} record line={when} />
+          {phone ? (
+            <View style={{ marginTop: 10 }}>
+              <OnlyYou words={w.only} />
+            </View>
+          ) : null}
+        </>
+      }
+      first={
         <Cols apart={28}>
           <Col of={6}>
-            <Words as="title" heading={1} record="whole" style={{ marginBottom: phone ? 10 : 14 }}>
-              {name}
-            </Words>
             <LargeThing level={2} says={saysOf(became, { locale, today })} />
-            <Words as="note" tone="mute" style={{ marginTop: phone ? 14 : 20 }}>
-              {w.when({ on: milestone.on, from: facts.from < milestone.on ? facts.from : null, reached: milestone.occasion !== 'passed' })}
-            </Words>
-            {phone ? (
-              <View style={{ marginTop: 10 }}>
-                <OnlyYou words={w.only} />
-              </View>
-            ) : null}
             {review.archived ? (
               <Words as="note" tone="mute" style={{ marginTop: 10 }}>
                 {w.archived}
@@ -307,23 +307,22 @@ function StillToCome({ next }: { next: AppRouterOutputs['privateReview']['next']
       end={phone ? undefined : <OnlyYou words={w.only} />}
       top={
         <>
-          <LargeThing says={headlines.review.none({ locale, today })} />
-          <Words tone="mute" style={{ marginTop: 14, maxWidth: 460 }}>
-            {w.opensAt(next?.name ?? null)}
-          </Words>
+          <LargeThing says={headlines.review.none({ locale, today })} line={w.opensAt(next?.name ?? null)} />
           {phone ? (
-            <View style={{ marginTop: 14 }}>
+            <View style={{ marginTop: 10 }}>
               <OnlyYou words={w.only} />
             </View>
           ) : null}
+        </>
+      }
+      first={
+        <>
           {next ? (
-            <View style={{ marginTop: 32, maxWidth: 560 }}>
+            <View style={{ marginBottom: 20, maxWidth: 560 }}>
               <Reach from={next.from < next.on ? next.from : next.today} due={{ on: next.on, words: w.heldDue(next.on) }} today={next.today} />
             </View>
           ) : null}
-          <View style={{ marginTop: 20 }}>
-            <Act href="/plan/schedule">{w.first.schedule}</Act>
-          </View>
+          <Act href="/plan/schedule">{w.first.schedule}</Act>
         </>
       }
     />

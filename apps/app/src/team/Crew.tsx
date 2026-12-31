@@ -3,7 +3,7 @@ import { Linking, View } from 'react-native';
 import { managesOrganisation } from '@almodeer/domain';
 import type { TeamPageWords } from '@almodeer/i18n';
 import { Face } from '../drawings';
-import { Act, AtEnd, Band, Col, Cols, Facts, Lines, NotLoaded, Row, Rows, useLook, usePage, Words } from '../kit';
+import { Act, AtEnd, Band, Facts, Lines, NotLoaded, Row, Rows, useLook, usePage, Words } from '../kit';
 import { ORG_PAGE_HREF } from '../organisation/pages';
 import { rolesOf } from '../people/roleLine';
 import { useSession } from '../state/session';
@@ -100,7 +100,7 @@ export function Crew(props: CrewProps) {
   return (
     <>
       {ours.map((party) => (
-        <Band key={party.id} near>
+        <Band key={party.id}>
           <Ours party={party} {...props} />
         </Band>
       ))}
@@ -109,17 +109,11 @@ export function Crew(props: CrewProps) {
           <Unnamed of={unnamed} missing={missing.invitations} w={props.w} acts={props.acts} />
         </Band>
       ) : null}
-      {others.length ? (
-        <Band ground="quiet">
-          <Cols apart={48}>
-            {others.map((party, i) => (
-              <Col key={party.id} of={others.length === 2 ? (i ? 5 : 7) : others.length === 1 ? 7 : 6} narrow={others.length > 1 ? 6 : 12} air={others.length > 1 && i % 2 === 0}>
-                <Theirs party={party} {...props} />
-              </Col>
-            ))}
-          </Cols>
+      {others.map((party, i) => (
+        <Band key={party.id} size={others.length > 2 ? 'half' : i ? 'beside' : 'lead'}>
+          <Theirs party={party} {...props} />
         </Band>
-      ) : null}
+      ))}
     </>
   );
 }

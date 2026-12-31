@@ -59,7 +59,7 @@ function Here({ f, elsewhere, back }: { f: ArchiveFile; elsewhere: string | unde
 function NotHere({ name, back, read }: { name: string; back: Back; read: Asked }) {
   const failed = !!read.error && !read.data;
   useInFrame({ name, back, wide: !failed, alone: !failed, quiet: !failed });
-  if (failed) return <Brief name={name} back={<BackTo {...back} />} top={errorCode(read.error) === 'notFound' ? <NotShared back={back} /> : <NotLoaded error={read.error} onRetry={() => void read.refetch()} />} />;
+  if (failed) return <Brief name={name} back={<BackTo {...back} />} waiting top={errorCode(read.error) === 'notFound' ? <NotShared back={back} /> : <NotLoaded error={read.error} onRetry={() => void read.refetch()} />} />;
   return (
     <Paper name={name} back={back}>
       <Loading blocks={[{ kind: 'title' }, { kind: 'words', count: 5 }]} />
