@@ -43,6 +43,18 @@ describe('a report’s paper as a PDF', () => {
     }
   }, 60_000);
 
+  it('gives its headings back as the words they are, on any machine that prints it', async () => {
+    for (const [sample, one] of [[clientSample(), false], [sponsorSample(), true]] as const) {
+      const { en } = papers(sample);
+      const told = await readPdf(new Uint8Array(await print([en!], one)));
+      if (!('paragraphs' in told)) throw new Error(JSON.stringify(told));
+      const read = told.paragraphs.map((p) => p.text).join('\n');
+      const headings = en!.parts.flatMap((p) => ('heading' in p && p.heading ? [p.heading] : []));
+      expect(headings.length).toBeGreaterThan(0);
+      for (const heading of [en!.title, ...headings]) expect(read).toContain(heading);
+    }
+  }, 60_000);
+
   it('holds every word that it shows, as a reader copies or searches it: its days, clauses and amounts with their digits, a name in the other language in its own order, and the heads of columns that only a screen reader says', async () => {
     for (const [sample, one] of [[clientSample(), false], [sponsorSample(), true]] as const) {
       for (const of of ways(sample).map(corrected)) {

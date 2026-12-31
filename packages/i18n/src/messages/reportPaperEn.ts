@@ -84,8 +84,6 @@ export const reportPaperEn = {
     wrote: 'Deputy wrote this from the records.',
     wrotePart: 'Deputy wrote this, and {name} changed it.',
     wroteOwn: '{name} wrote this.',
-    byHand: 'This was written while Deputy was off.',
-    changedBy: '{name} changed it.',
     kept: plural({ one: 'One line that no record bears out was left out.', other: '{count} lines that no record bears out were left out.' }),
     none: 'The report has no opening words yet.',
     noneButSaid: 'The report has no opening words yet. Until it has, it opens with what the records say.',

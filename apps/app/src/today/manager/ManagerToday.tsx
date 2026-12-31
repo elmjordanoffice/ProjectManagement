@@ -47,8 +47,8 @@ export function ManagerToday({ projectId }: { projectId: string }) {
   usePrepareOnOpen();
   usePrepareReviews();
   const day = useDay(projectId);
-  const { people, accept, brief, moves } = useLocalSearchParams<{ people?: string; accept?: string; brief?: string; moves?: string }>();
-  const asked: Over | null = people === 'open' ? 'people' : accept === 'open' ? 'accept' : brief === 'new' ? 'meeting' : moves === 'open' ? 'moves' : null;
+  const { people, accept, brief, moves, waits } = useLocalSearchParams<{ people?: string; accept?: string; brief?: string; moves?: string; waits?: string }>();
+  const asked: Over | null = people === 'open' ? 'people' : accept === 'open' ? 'accept' : brief === 'new' ? 'meeting' : moves === 'open' ? 'moves' : waits === 'open' ? 'waits' : null;
   if (!day.list) return <NoDay name={m.nav.spaces.today} read={day.read} />;
   return (
     <DayProvider key={projectId} day={day} asked={asked} leaves>

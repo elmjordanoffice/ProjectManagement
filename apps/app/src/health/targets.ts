@@ -19,6 +19,8 @@ const RISKS = '/plan/risks';
 export function itemOpens(key: HealthCheckKey, item: Pick<HealthItem, 'kind' | 'id' | 'number' | 'lacks'>): Opens | null {
   // A party that has gone quiet opens its own line of Not heard yet (docs/foresight.md section 8.5).
   if (key === 'parties_quiet') return { href: `/run/not-heard?party=${item.id}` };
+  // What a milestone waits for is chosen in its own Order.
+  if (key === 'dates_unlinked') return { task: item.id, part: 'order' };
   switch (item.kind) {
     case 'task':
     case 'item':

@@ -482,7 +482,7 @@ function registerShots(): Shot[] {
     page('scope', '/plan/scope', scope, (p, ar) => main(p).getByRole('list', { name: scopePageWords(localeOf(ar)).board.label }).getByRole('listitem')),
     page('scope-changes', '/plan/scope?view=changes', scope, (p) => main(p).getByText(drawn(CHANGE))),
     // Before go-live it gives the day that is planned for.
-    page('scope-benefits', '/plan/scope?view=benefits', scope, (p) => main(p).getByRole('heading', { level: 1, name: /^(Benefits are measured after go-\u2060?live, planned for|تُقاس المنافع بعد التشغيل المقرر في) / })),
+    page('scope-benefits', '/plan/scope?view=benefits', scope, (p) => main(p).getByRole('heading', { level: 1, name: /^(Benefits are measured after go-\u2060?live, due|تُقاس المنافع بعد التشغيل، وموعده في العقد) / })),
     page('risks', '/plan/risks?show=risks', risks, (p) => listedEntry(p, ANNEX)),
     entry('risk-sheet', inRegisters(async (r) => `/plan/risks?entry=${await firstEntry(r, 'risks')}`), (p, ar) => main(p).getByRole('group', { name: riskWords(ar).stands }).getByRole('button')),
     page('risks-map', '/plan/risks/table?as=map', risks, (p) => main(p).getByRole('group', { name: /on the map|على الخريطة/ }).getByRole('button')),
@@ -527,7 +527,7 @@ function registerShots(): Shot[] {
     page('budget-costs', '/plan/budget?view=costs', (m) => m.budgetPage.costs.title, (p) => main(p).getByRole('listitem')),
     page('budget-table', '/plan/budget?view=table', (m) => (m === wordsOf(true).m ? 'سبعة بنود' : 'Seven lines'), (p, ar) => tableOf(p, ar ? 'سبعة بنود' : 'Seven lines')),
     page('decision-log', '/run/decisions', decisions, (p) => main(p).getByText('How do we run the client’s design review?')),
-    page('lessons', '/run/lessons', decisions, (p, ar) => main(p).getByRole('button', { name: lessonPageWords(localeOf(ar), DAY).add, exact: true })),
+    page('lessons', '/run/lessons', (m) => m.money.nav.lessons, (p, ar) => main(p).getByRole('button', { name: lessonPageWords(localeOf(ar), DAY).add, exact: true })),
     entry(
       'decision',
       inRegisters(async (r) => {
@@ -1469,7 +1469,7 @@ const SHOTS: Shot[] = [
       const { deputy } = frameWords(localeOf(ar));
       await todayReady(p, ar);
       await p.keyboard.press('Control+j');
-      await expect(deputyPanel(p, ar).getByRole('list', { name: deputy.drafted }).getByRole('listitem').first()).toBeVisible();
+      await expect(deputyPanel(p, ar).getByRole('list', { name: deputy.forYou }).getByRole('listitem').first()).toBeVisible();
     },
   },
   {

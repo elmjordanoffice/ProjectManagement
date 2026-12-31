@@ -480,7 +480,7 @@ export function benefitEndShots(): BenefitShot[] {
       as: 'layla',
       path: list,
       project: qppBenefits,
-      ready: benefits((p, ar) => saidOver(p, { lines: [interpolate(words(ar).liveBy, { date: slipDay({ locale: localeOf(ar), today: '2027-03-10' }, GO_LIVE_DUE) })] })),
+      ready: benefits((p, ar) => saidOver(p, { lines: [interpolate(words(ar).liveBy.contract, { date: slipDay({ locale: localeOf(ar), today: '2027-03-10' }, GO_LIVE_DUE) })] })),
     },
     {
       name: 'benefit-before-go-live',

@@ -21,6 +21,7 @@ export const onPaperEn = {
     allDone: 'Every milestone in this report is done.',
   },
   status: {
+    none: 'No status yet',
     since: '{status} since {date}',
     sinceWhy: '{status} since {date}: {why}.',
     /** The reason, inside a sentence. */

@@ -144,3 +144,18 @@ export function sponsorSample(change: (s: Sample, blocks: ContentBlock[]) => Con
 
 /** The same papers approved again, after somebody may have read the version of 3 March. */
 export const corrected = (of: readonly ReportPaper[]): ReportPaper[] => of.map((paper) => ({ ...paper, corrected: correctedLine(paper.language, { on: '2027-03-10', earlier: '2027-03-03' }) }));
+
+/** The same project in its first days: no status yet, and a go-live that lands after its contract date. As a change of the sponsor's one page. */
+export function inItsFirstDays(_s: Sample, blocks: ContentBlock[]): ContentBlock[] {
+  return blocks.map((b): ContentBlock => {
+    if (b.key !== 'status') return b;
+    const { word: _word, since: _since, likely: _likely, ...figures } = b.figures;
+    return {
+      ...b,
+      figures,
+      reasons: [],
+      first: [{ on: '2027-03-24', status: 'at_risk', reasons: [{ key: 'likely_after_contract', firstOn: TODAY, likely: '2027-09-26', contract: '2027-08-31' }] }],
+      forecast: { ...b.forecast, case: 'too_early', pace: null, remaining: null, against: { side: 'after', days: 26, workingDays: 18 } },
+    };
+  });
+}

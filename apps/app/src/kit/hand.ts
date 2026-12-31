@@ -22,7 +22,7 @@ export interface Due {
 export interface Landing {
   plan: Day | null;
   pace: Day | null;
-  /** No work leads to go-live yet, so neither day is there. */
+  /** No work leads to it yet, so neither day is there. */
   unlinked?: boolean;
 }
 

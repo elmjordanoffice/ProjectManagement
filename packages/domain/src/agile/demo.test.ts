@@ -3,7 +3,7 @@
  * on the hand-written Wadi Ghaim fixture (test/wadiGhaim.ts). A figure that no longer holds fails here.
  */
 import { describe, expect, it } from 'vitest';
-import { projectStatus, foreseeStatus, snapshotChanged, STATUS_RULE_V2, type StatusResult, type StoredStatus } from '../status';
+import { projectStatus, foreseeStatus, snapshotChanged, STATUS_RULE_SPRINTS, type StatusResult } from '../status';
 import { burndown } from './burndown';
 import { standupSummary, type StandupAnswer } from './ceremonies';
 import { likelySchedule, type AgileFinishForecast } from './likelySchedule';
@@ -22,10 +22,10 @@ const forecastsOn = (wg: typeof demo, day: string) => {
 /** Reads the status on each working day, recording a snapshot whenever it changes, as the server does. */
 function readDaily(wg: typeof demo, from: string, to: string): { day: string; result: StatusResult }[] {
   const out: { day: string; result: StatusResult }[] = [];
-  let previous: StoredStatus | null = null;
+  let previous: StatusResult | null = null;
   for (let day = from; day <= to; day = wgCalendar.nextWorkday(day)) {
     const result = projectStatus({ day, evidence: wg.evidenceOn(day), previous });
-    if (snapshotChanged(previous, result.stored)) previous = result.stored;
+    if (snapshotChanged(previous?.stored ?? null, result.stored)) previous = result;
     out.push({ day, result });
   }
   return out;
@@ -114,7 +114,7 @@ describe('the likely Schedule and the status on 10 March 2027', () => {
 
   it('reads On track at rule version 2, the same for every reader, with no reason', () => {
     const status = projectStatus({ day: WG_TODAY, evidence: demo.evidenceOn(WG_TODAY), previous: null });
-    expect(status).toMatchObject({ status: 'on_track', ruleVersion: STATUS_RULE_V2.version, reasons: [], building: [] });
+    expect(status).toMatchObject({ status: 'on_track', ruleVersion: STATUS_RULE_SPRINTS.version, reasons: [], building: [] });
     expect((status.forecast as AgileFinishForecast).agile.releases.map((r) => r.likely)).toEqual(['2027-04-22', '2027-06-03']);
   });
 });
@@ -153,7 +153,7 @@ describe('the slow fixture', () => {
 
   it('warns on 10 March of Off track from Thursday 11 March 2027', () => {
     const days = readDaily(slow, '2027-01-17', '2027-03-09');
-    const ahead = foreseeStatus({ day: WG_TODAY, evidence: slow.evidenceOn(WG_TODAY), previous: days.at(-1)!.result.stored });
+    const ahead = foreseeStatus({ day: WG_TODAY, evidence: slow.evidenceOn(WG_TODAY), previous: days.at(-1)!.result });
     expect(ahead.today.status).toBe('on_track');
     expect(ahead.worse).toMatchObject({ on: '2027-03-11', status: 'off_track', reasons: [expect.objectContaining({ key: 'likely_after_contract', contract: '2027-07-29' })] });
   });

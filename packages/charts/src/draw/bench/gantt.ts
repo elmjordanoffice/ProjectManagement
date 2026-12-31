@@ -266,6 +266,8 @@ export interface GanttWords {
   at: 'start' | 'end';
   /** They take two lines. */
   two: boolean;
+  /** They had no room beside a line, so they stand on it, on a ground of their own. */
+  crosses: boolean;
 }
 
 export interface GanttSay {
@@ -293,18 +295,19 @@ export function ganttWords(says: readonly GanttSay[], marks: Pick<GanttMarks, 'f
   const place = (w: number): Pick<GanttWords, 'x' | 'at'> | null => (free(after, after + w) ? { x: after, at: 'start' } : free(before - w, before) ? { x: before, at: 'end' } : null);
   for (const [say, { width: whole, narrow, state }] of says.entries()) {
     const one = place(whole);
-    if (one) return { say, width: whole, two: false, ...one };
+    if (one) return { say, width: whole, two: false, crosses: false, ...one };
     if (!tall || !state || narrow >= whole) continue;
     const wide = Math.min(whole, Math.max(narrow, whole * 0.58));
     for (const w of [wide, narrow]) {
       const pair = place(w);
-      if (pair) return { say, width: w, two: true, ...pair };
+      if (pair) return { say, width: w, two: true, crosses: false, ...pair };
     }
   }
   const last = says.findLastIndex((s) => s.state);
   if (last < 0) return null;
   const { width: whole } = says[last]!;
-  return after + whole <= width ? { say: last, x: after, width: whole, at: 'start', two: false } : { say: last, x: Math.max(before, whole), width: whole, at: 'end', two: false };
+  const there = { say: last, width: whole, two: false, crosses: true };
+  return after + whole <= width ? { ...there, x: after, at: 'start' } : { ...there, x: Math.max(before, whole), at: 'end' };
 }
 
 export interface GanttAxis {

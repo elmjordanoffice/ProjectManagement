@@ -46,11 +46,11 @@ export function standsSaid(at: HeadlineAt, home: Stood, start: string | null): H
   }
 }
 
-/** Why it stands so, a line for each cause, or why there is no status yet. A date of the contract that was missed is said shortly, with where the contract sets it. */
+/** Why it stands so, a line for each cause, or why there is no status yet. A date of the contract that was missed is said shortly, with where the contract sets it, unless it gave two days or a day off. */
 export function reasonsOf(locale: Locale, status: SponsorHome['status'], say: Pick<SponsorDayWords, 'missed'>): { key: string; text: string; source?: string | null }[] {
   if (status.noStatus) return whyLines(locale, status);
   return status.reasons.flatMap((reason) =>
-    reason.key === 'contract_date_missed' && reason.items.every((item) => item.due && !item.other)
+    reason.key === 'contract_date_missed' && reason.items.every((item) => item.due && !item.other && !item.off)
       ? reason.items.map(({ name, due, source }) => ({ key: `${reason.key}:${name}`, text: say.missed(name, due!), source }))
       : whyLines(locale, { ...status, reasons: [reason] }),
   );
@@ -58,12 +58,12 @@ export function reasonsOf(locale: Locale, status: SponsorHome['status'], say: Pi
 
 const due = (m: SponsorHome['milestones'][number]) => ({ on: m.due!, ...(m.other ? { or: m.other.date } : {}) });
 
-/** Each date of the contract but go-live, soonest first, with where it lands. One that rests on the pace alone says so, since the others rest on the plan. */
-export function otherDates(milestones: SponsorHome['milestones'], paceWords: string): ContractDay[] {
+/** Each date of the contract but go-live, soonest first, with where it lands, or that no work leads to it yet. One that rests on the pace alone says so, since the others rest on the plan. */
+export function otherDates(milestones: SponsorHome['milestones'], paceWords: string, noWork: string): ContractDay[] {
   return milestones
     .filter((m) => !m.key && m.due)
     .sort((a, b) => a.due!.localeCompare(b.due!) || a.name.localeCompare(b.name))
-    .map((m) => ({ id: m.id, name: m.name, due: due(m), lands: m.restToPlan ?? m.atPace, met: m.done, metOn: m.doneOn, delivered: m.delivered ?? null, note: !m.done && !m.delivered && !m.restToPlan && m.atPace ? paceWords : null }));
+    .map((m) => ({ id: m.id, name: m.name, due: due(m), lands: m.restToPlan ?? m.atPace, met: m.done, metOn: m.doneOn, delivered: m.delivered ?? null, note: m.unlinked ? noWork : !m.done && !m.delivered && !m.restToPlan && m.atPace ? paceWords : null }));
 }
 
 /** The dates that stand on the page: the next ones that aren't met, and beside them the last that were while there is room. */
@@ -79,7 +79,7 @@ export function everyDate(milestones: SponsorHome['milestones']): { milestones: 
   if (!dated.length) return null;
   return {
     milestones: dated.map((m) => ({ id: m.id, name: m.name, due: { ...due(m), on: (m.due ?? m.doneOn)! }, metOn: m.done ? (m.doneOn ?? m.due) : null, delivered: m.delivered ?? null })),
-    lands: Object.fromEntries(dated.map((m) => [m.id, { plan: m.restToPlan, pace: m.atPace }])),
+    lands: Object.fromEntries(dated.map((m) => [m.id, { plan: m.restToPlan, pace: m.atPace, ...(m.unlinked ? { unlinked: m.unlinked } : {}) }])),
   };
 }
 

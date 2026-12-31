@@ -9,7 +9,7 @@ const area = (domain: RingDomain, states: readonly CheckState[]) => ({ domain, c
 const PORTAL = [
   area('governance', ['fine', 'fine']),
   area('scope', ['attention', 'no_data', 'fine']),
-  area('schedule', ['late', 'attention', 'attention', 'late', 'fine', 'no_data']),
+  area('schedule', ['late', 'attention', 'fine', 'attention', 'late', 'fine', 'no_data']),
   area('finance', ['fine', 'late', 'fine', 'fine']),
   area('stakeholders', ['no_data', 'attention', 'attention', 'no_data', 'attention']),
   area('resources', ['attention', 'fine', 'no_data']),
@@ -26,7 +26,7 @@ describe('project health, worst first', () => {
   });
 
   it('puts what is late before what needs attention, then what is fine, then what has no data, and keeps the order within each', () => {
-    expect(checksWorstFirst(PORTAL[2]!.checks).map((c) => c.key)).toEqual(['dates_missed', 'finish_after_contract', 'dates_expected_missed', 'critical_at_risk', 'dependencies_late', 'duties_late']);
+    expect(checksWorstFirst(PORTAL[2]!.checks).map((c) => c.key)).toEqual(['dates_missed', 'finish_after_contract', 'dates_expected_missed', 'critical_at_risk', 'dates_unlinked', 'dependencies_late', 'duties_late']);
   });
 
   it('takes an area’s one reason from what is late, and of those from what says the most', () => {

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Stage } from '@almodeer/domain';
-import { aheadSaid, healthHeadline, managementStage, noStatusSaid, noStatusWhy, reportHomeWords, seenSaid, type HeadlineAt, type ReasonContext } from '@almodeer/i18n';
+import { aheadSaid, healthHeadline, managementStage, noStatusSaid, reportHomeWords, seenSaid, type HeadlineAt, type ReasonContext } from '@almodeer/i18n';
 import { Coming, FootLinks, Go, GroupHeading, PageHead, Second, Tile, TilePage, useLook } from '../kit';
 import { areasOf, countAreas, healthAt } from '../health/compose';
 import { healthSeen } from '../health/useHealthPage';
@@ -15,7 +15,7 @@ import { PAGE_HREF } from '../shell/nav';
 import { useTurn } from '../state/goOn';
 import { useSession } from '../state/session';
 import { useHealth, useSponsorHome, useStatus, useWarning, type StatusView, type Warning } from '../status/data';
-import { forWords } from '../status/words';
+import { forWords, whyLines } from '../status/words';
 import { untilHere } from '../ui/untilHere';
 import { Against, Sums } from './Against';
 import { lanesOf, sponsorSees } from './compose';
@@ -35,8 +35,8 @@ export function Managers({ stage }: { stage: Stage }) {
   if (!status.data || unanswered(all)) return <Coming title={m.nav.spaces.report} failed={status.error} onRetry={() => void Promise.all(all.filter((read) => read.isError).map((read) => read.refetch()))} />;
 
   const archived = !!project?.archivedOn;
-  const view = status.data;
-  const today = view.updated.on;
+  const { data: view } = status;
+  const { today } = view;
   const at = { locale, today };
   const start = project?.startsOn ?? null;
   const sees = sponsorSees(at, view, sent.data?.reports ?? null, start);
@@ -66,7 +66,7 @@ export function Managers({ stage }: { stage: Stage }) {
     );
   return (
     <>
-      <TilePage head={<PageHead title={sees.says.lines.join(' ')} line={sees.under === 'none' ? noStatusSaid(locale, view.sponsorName, { drawn: lanes.length > 0, why: view.noStatus === 'unlinked' ? noStatusWhy(locale, view.noStatus, view.forecast) : null }) : lineOf(at, sees.under, view, warning.data ?? null)} />}>
+      <TilePage head={<PageHead title={sees.says.lines.join(' ')} line={sees.under === 'none' ? noStatusSaid(locale, view.sponsorName, { drawn: lanes.length > 0, why: view.noStatus === 'no_schedule' ? null : whyLines(locale, view).map(({ text }) => text).join(' ') }) : lineOf(at, sees.under, view, warning.data ?? null)} />}>
         <PagesFirst facts={facts} />
         <Against status={view} lanes={lanes} budget={budget} sums={areas && <Sums at={areas} seen={seen} />}>
           {archived ? null : (

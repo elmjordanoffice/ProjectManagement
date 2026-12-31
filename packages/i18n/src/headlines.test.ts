@@ -93,6 +93,12 @@ describe('the large thing’s fixed forms', () => {
     expect(shown(headlines.party.both(ar, { theirs: 2, ours: 7 }))).toEqual(['لنا التزامان،', 'وعلينا سبعة']);
   });
 
+  it('count what is due and what is needed later apart', () => {
+    const says = (at: HeadlineAt, n: number, more: number) => shown(headlines.unheard.waitsMore(at, { n, more })).join(' ');
+    expect([says(en, 2, 1), says(en, 1, 3)]).toEqual(['Two answers are due and one more later', 'One answer is due and three more later']);
+    expect([says(ar, 2, 1), says(ar, 1, 2), says(ar, 3, 3), says(ar, 11, 12)]).toEqual(['حان موعد ردّين، وآخر لاحقًا', 'حان موعد رد واحد، واثنين آخرين لاحقًا', 'حان موعد 3 ردود، وثلاثة أخرى لاحقًا', 'حان موعد 11 ردًا، و12 غيرها لاحقًا']);
+  });
+
   it('take the noun Arabic asks for after 1, 2, 3 to 10, 11 to 99 and the hundreds', () => {
     const run = (n: number) => shown(headlines.run.late(ar, { n })).join(' / ');
     expect([1, 2, 5, 11, 100, 101, 103, 111].map(run)).toEqual([

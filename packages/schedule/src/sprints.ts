@@ -118,6 +118,28 @@ export interface SprintEngineInput<T extends PlanTaskInput> {
 
 const live = (s: SprintSpan) => s.state !== 'cancelled';
 
+/** What stands straight under each row that holds others. */
+function childrenOf(tasks: readonly Pick<PlanTaskInput, 'id' | 'parentId'>[]): Map<string, string[]> {
+  const children = new Map<string, string[]>();
+  for (const t of tasks) if (t.parentId !== null) children.set(t.parentId, [...(children.get(t.parentId) ?? []), t.id]);
+  return children;
+}
+
+/** The rows the engine does not schedule on a plan that holds sprints: what stands under a phase that runs in them, and the backlog with what it holds. */
+export function rowsLeftOut(tasks: readonly Pick<PlanTaskInput, 'id' | 'parentId'>[], parts: { phases: readonly { id: string }[]; items: readonly { id: string }[] }): Set<string> {
+  const children = childrenOf(tasks);
+  const below = (id: string): string[] => (children.get(id) ?? []).flatMap((c) => [c, ...below(c)]);
+  const phaseIds = new Set(parts.phases.map((p) => p.id));
+  const out = new Set<string>();
+  for (const p of parts.phases) for (const id of below(p.id)) out.add(id);
+  for (const item of parts.items) {
+    if (phaseIds.has(item.id)) continue;
+    out.add(item.id);
+    for (const id of below(item.id)) out.add(id);
+  }
+  return out;
+}
+
 /**
  * The plan as the engine schedules it when it holds sprints (decision E47): each phase that runs in
  * sprints becomes a leaf of its planned sprints' working days, or of the span of the sprints it holds
@@ -125,17 +147,9 @@ const live = (s: SprintSpan) => s.state !== 'cancelled';
  * rows under a phase, and every backlog row, leave the engine and are dated by their sprints.
  */
 export function sprintEngineInput<T extends PlanTaskInput>(tasks: readonly T[], links: readonly LinkInput[], parts: SprintParts, calendar: Calendar): SprintEngineInput<T> {
-  const children = new Map<string, string[]>();
-  for (const t of tasks) if (t.parentId !== null) children.set(t.parentId, [...(children.get(t.parentId) ?? []), t.id]);
-  const below = (id: string): string[] => (children.get(id) ?? []).flatMap((c) => [c, ...below(c)]);
   const phaseIds = new Set(parts.phases.map((p) => p.id));
-  const removed = new Set<string>();
-  for (const p of parts.phases) for (const id of below(p.id)) removed.add(id);
-  for (const item of parts.items) {
-    if (phaseIds.has(item.id)) continue;
-    removed.add(item.id);
-    for (const id of below(item.id)) removed.add(id);
-  }
+  const children = childrenOf(tasks);
+  const removed = rowsLeftOut(tasks, parts);
 
   const sprintOf = new Map(parts.sprints.filter(live).map((s) => [s.id, s]));
   const perSprint = sprintWorkingDays(parts.sprintWeeks, calendar);

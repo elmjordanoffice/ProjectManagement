@@ -2,6 +2,7 @@
 import { useCallback, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ENTRY_LIMITS } from '@almodeer/domain';
+import type { LiveBy } from '@almodeer/i18n';
 import { useTheme } from '../theme/ThemeProvider';
 import { pickDocument } from '../lib/files';
 import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
@@ -14,6 +15,7 @@ import { useFinish } from '../plan/finish';
 import { usePeople } from '../screens/hooks';
 import { useDid } from '../state/history';
 import { useSession } from '../state/session';
+import { liveByOf } from './compose';
 import type { Answerer, BenefitActs, BenefitInput, BenefitRow, BenefitSeen, BenefitsActs, BenefitsSeen, ImportActs, ImportSeen, RecordActs } from './contract';
 import { readValuesFile, useBenefit, useBenefits, useRefreshBenefits, VALUES_FILE_TYPES, type BenefitItem } from './data';
 
@@ -55,12 +57,14 @@ function useRows() {
   return { rowOf, links, clauses, entries };
 }
 
-/** The day go-live is due, as the frame round the page says it, while that is still to come. */
-function useLiveBy(): (today: string) => string | null {
+/** The day go-live is due or planned, while that is still to come. */
+function useLiveBy(): (today: string) => LiveBy | null {
   const { finish } = useFinish();
   const { project } = useSession();
-  const due = finish?.contract?.date ?? project?.finishesOn ?? null;
-  return useCallback((today) => (due && due >= today ? due : null), [due]);
+  // Whoever reads no forecast has the contract's date as the project keeps it.
+  const contract = finish?.contract?.date ?? project?.finishesOn ?? null;
+  const plan = finish?.restToPlan?.on ?? null;
+  return useCallback((today) => liveByOf(contract, plan, today), [contract, plan]);
 }
 
 function useImports(enabled: boolean) {

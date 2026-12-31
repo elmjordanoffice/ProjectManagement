@@ -9,7 +9,7 @@ import captured from '../answers/p2-plan.json';
 import project from '../answers/schedule.json';
 import weeks from '../answers/tasks.json';
 import scenarios from '../answers/whatif.json';
-import { bare, Pressed, type Name } from '../pressed';
+import { bare, form, Pressed, type Name } from '../pressed';
 import { Refused, served, type Answers } from '../served';
 import type { Stories, Story } from '../story';
 
@@ -78,7 +78,7 @@ const tasks = (map: (task: Plan['tasks'][number]) => Plan['tasks'][number] | nul
 const goLive = plan.keyDate!.taskId;
 /** The contract is read and nothing of it is confirmed: its dates stand there, and no work leads to them yet. */
 const dated = (task: Plan['tasks'][number]) => (task.deadlines.length || task.id === goLive ? { ...task, parentId: null, status: 'not_started' as const, doneOn: null, expected: null, atPace: null, late: false } : null);
-const NO_TASKS: Plan['counts'] = { tasks: 0, done: 0, late: 0, behind: 0, critical: 0, datesMissed: 0, datesExpectedMissed: 0, datesMetLate: 0, noDatePassed: false };
+const NO_TASKS: Plan['counts'] = { tasks: 0, done: 0, late: 0, behind: 0, critical: 0, datesMissed: 0, datesExpectedMissed: 0, datesUnlinked: 0, datesMetLate: 0, noDatePassed: false };
 const none = { earliest: null, likely: null, pace: null, chances: null };
 const early: Answers = {
   ...tasks((task) => (task.contractDate && task.status !== 'done' && task.deadlines[0] ? { ...task, expected: task.deadlines[0].date > '2027-03-20' ? task.deadlines[0].date : '2027-03-20', atPace: null } : task)),
@@ -156,7 +156,7 @@ const stories: Stories = {
   stale: page(whatIf([keptOf('overlap', { stale: true, workedOutOn: '2027-03-02' }), keptOf('holidays')]), [pick('overlap')]),
   list: page({}, [its((w) => w.asList)]),
   sums: page({}, [its((w) => w.sums)]),
-  gaps: page({}, [its((w) => w.gaps((those.manager['gaps.list'] as Out['gaps']['list']).open.length))]),
+  gaps: page({}, [its((w) => w.gaps((those.manager['gaps.list'] as Out['gaps']['list']).open.length, form === 'phone'))]),
   ideas: page(whatIf([])),
   bare: page(first),
   drafts: page({ ...those.drafts, ...proposals }, undefined, { focus: 'drafts-to-confirm' }),

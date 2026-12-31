@@ -35,11 +35,13 @@ export function withDates(plan: PlanSnapshot, input: Preview): PlanSnapshot {
   });
   const { keyDate: key, planEnd } = plan;
   const live = key && tasks.find((task) => task.id === key.taskId);
+  // A milestone that no work leads to ends nothing, as the server reads it.
+  const ends = tasks.filter((task) => !task.summary && !task.unlinked);
   return {
     ...plan,
     tasks,
     ...(key && live ? { keyDate: { ...key, planned: live.finish, expected: live.expected } } : {}),
-    ...(planEnd ? { planEnd: { ...planEnd, finish: lastOf(tasks.map((task) => task.finish))!, expected: planEnd.expected && lastOf(tasks.map((task) => (task.summary ? null : task.expected))) } } : {}),
+    ...(planEnd ? { planEnd: { ...planEnd, finish: lastOf((ends.length ? ends : tasks).map((task) => task.finish))!, expected: planEnd.expected && lastOf(ends.map((task) => task.expected)) } } : {}),
   };
 }
 

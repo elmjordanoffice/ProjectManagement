@@ -6,6 +6,7 @@ import type { Press } from '../../kit/hand';
 import { useLook } from '../../kit/look';
 import { Target } from '../../kit/Target';
 import { Words } from '../../kit/Words';
+import { Measured } from '../../ui/Measured';
 import { Drawing } from '../Drawing';
 import { Stone } from '../marks';
 import { Shapes } from '../Shapes';
@@ -35,9 +36,9 @@ export function Tracks({ rows, said, onRest }: { rows: readonly TrackRow[]; said
   const lay = useCallback((room: PenRoom, pen: Pen<TrackPiece>) => ({ ...benefitTracks(rows.map(trackOf), room, pen), rest: tracksShown(rows, room.width, room.scale).rest, wide: room.width / room.scale >= TRACKS_WIDE }), [rows]);
   // The pen measures before the drawing knows how many rows it leaves out, so the count is measured at its longest.
   const write = useCallback((piece: TrackPiece) => <PieceWords piece={piece} rows={rows} rest={rows.length} />, [rows]);
-  const { onLayout, laid, unseen } = useLaid(lay, write, key);
+  const { onSize, laid, unseen } = useLaid(lay, write, key);
   return (
-    <View onLayout={onLayout}>
+    <Measured onSize={onSize}>
       <Drawing
         said={said}
         draw={() => ({
@@ -62,7 +63,7 @@ export function Tracks({ rows, said, onRest }: { rows: readonly TrackRow[]; said
         })}
       />
       {unseen}
-    </View>
+    </Measured>
   );
 }
 

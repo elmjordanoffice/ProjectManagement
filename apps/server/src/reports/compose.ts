@@ -25,7 +25,6 @@ import {
   foldRating,
   milestoneDates,
   MEASURE_INFO,
-  noStatusYet,
   REPORT_KIND_INFO,
   riskNeedsAttention,
   type AgileFinishForecast,
@@ -246,11 +245,11 @@ class Figures {
  * Budget figures never reach team members or observers (section 2): a report holding any amount is
  * never shared with them (`app.share_refusals`), and a report for anyone but the sponsor holds none here.
  */
-function storedReason(r: StatusReason, amounts: boolean): StoredReasonWords {
+function storedReason(r: StatusReason, amounts: boolean, off: ReportSources['off']): StoredReasonWords {
   switch (r.key) {
     case 'key_date_missed':
     case 'contract_date_missed':
-      return { key: r.key, items: r.items.map((i) => ({ taskId: i.taskId, name: i.name, due: i.due, source: i.source, ...(i.other ? { other: i.other } : {}), owedToParty: i.owedToParty })) };
+      return { key: r.key, items: r.items.map((i) => ({ taskId: i.taskId, name: i.name, due: i.due, source: i.source, ...(i.other ? { other: i.other } : {}), ...(off.has(i.taskId) ? { off: off.get(i.taskId)! } : {}), owedToParty: i.owedToParty })) };
     case 'duty_missed':
       return { key: r.key, items: r.items.map((i) => ({ label: i.label, due: i.due, clause: i.clause })) };
     case 'payment_overdue':
@@ -297,6 +296,7 @@ function milestonesOf(s: ReportSources): { task: PlanTask; dates: MilestoneDates
           source: d?.source ?? t.deadlines[0]?.source ?? null,
           other: d ? d.other : (t.deadlines[1] ?? null),
           moved: t.expected,
+          unlinked: t.unlinked,
           release: t.atPace,
           finish: forecast && forecast.key?.taskId === t.id ? finishOf(forecast) : null,
         },
@@ -332,6 +332,9 @@ function deliveredFigure(block: string, t: Pick<PlanTask, 'id' | 'name' | 'deliv
     tags: ['delivered', ...(to ? [`for_${to}`] : [])],
   };
 }
+
+/** That no work leads to a milestone of the contract yet, which is why no day follows its own (E185). A client reads the contract's day alone. */
+const noWorkYet = (t: Pick<PlanTask, 'unlinked'>, req: ComposeRequest): string[] => (t.unlinked && req.audience !== 'client' ? ['unlinked'] : []);
 
 /** When an open milestone is expected, as figures: if the rest goes to plan, and at the pace so far. */
 function expectedDates({ task: t, dates: d }: ReturnType<typeof milestonesOf>[number], f: Figures): Record<string, string> {
@@ -377,6 +380,7 @@ function milestoneList(s: ReportSources, req: ComposeRequest, f: Figures): Pick<
       m.dates.done ? 'done' : null,
       m.accepted ? (deemed.has(m.task.id) ? 'deemed' : 'accepted') : null,
       m.dates.late ? pastItsDay(req) : null,
+      ...noWorkYet(m.task, req),
     ].filter((x): x is string => x !== null);
     return { id: m.task.id, name: m.task.name, figures, tags, source: m.dates.source, ...(otherSource !== undefined ? { otherSource } : {}) };
   });
@@ -412,7 +416,7 @@ function statusBlock(s: ReportSources, req: ComposeRequest, f: Figures): Content
   const forecastSource: FigureSource = { measure: 'forecast', taskId: fc.key?.taskId ?? null };
   const figures: Record<string, string> = {};
   // With no status yet the block says so, and why, in place of a word (`statusLines`).
-  if (!noStatusYet(st.status, fc.case)) {
+  if (!st.noStatus) {
     figures.word = f.add('status.word', 'Status', 'status', statusSource, st.status);
     figures.since = f.add('status.since', 'Status since', 'date', statusSource, st.since);
   }
@@ -425,10 +429,12 @@ function statusBlock(s: ReportSources, req: ComposeRequest, f: Figures): Content
     figures,
     snapshotId: st.snapshotId,
     updatedAt: st.updatedAt,
+    ...(st.updatedOn ? { updatedOn: st.updatedOn } : {}),
     timeZone: s.project.timeZone,
     computedOn: s.today,
     money: { currency: s.project.currency, digits: s.project.digits },
-    reasons: st.reasons.map((r) => storedReason(r, amounts)),
+    reasons: st.reasons.map((r) => storedReason(r, amounts, s.off)),
+    ...(st.first.length && req.audience === 'sponsor' ? { first: st.first.map(({ on, status, reasons }) => ({ on, status, reasons: reasons.map((r) => storedReason(r, amounts, s.off)) })) } : {}),
     forecast: {
       case: fc.case,
       keyName: fc.key?.name ?? null,
@@ -593,14 +599,14 @@ function owed(s: ReportSources, req: ComposeRequest, side: 'we' | 'they', f: Fig
       Object.assign(figures, delivered.figures);
       const row = { id: t.id, name: t.name, on, past: on < s.today && !t.delivered, figures, source: first?.source ?? null, ...(other ? { otherSource: other.source } : {}) };
       // What was delivered is owed until it is accepted, and is not late meanwhile.
-      if (t.delivered || on >= s.today) return { ...row, tags: [...agreed, ...delivered.tags] };
+      if (t.delivered || on >= s.today) return { ...row, tags: [...agreed, ...delivered.tags, ...noWorkYet(t, req)] };
       // Work of theirs that waits for earlier work is told as waiting, never as late. A client reads their own earlier pieces by name, and anything else as the project team's.
       if (side === 'they' && t.waiting) {
         if (req.audience === 'client' && !t.waitingOn.some((id) => (s.ownerParties.get(id) ?? []).some((p) => counted(p)))) return { ...row, later: true, tags: [...agreed, 'waits', 'after_ours'] };
         const theirs = t.waitingOn.filter((id) => req.audience !== 'client' || (s.ownerParties.get(id) ?? []).some((p) => counted(p)));
         return { ...row, tags: [...agreed, 'waits', ...(theirs.length < t.waitingOn.length ? ['waits_for_team'] : [])], waitsFor: theirs.map((id) => names.get(id) ?? '').filter((n) => n !== '') };
       }
-      return { ...row, tags: [...agreed, ...late] };
+      return { ...row, tags: [...agreed, ...late, ...noWorkYet(t, req)] };
     }),
     ...dates.map((d) => ({
       id: d.ruleId,
@@ -707,7 +713,7 @@ function comingUpRows(s: ReportSources, req: ComposeRequest, f: Figures): Conten
         if (m.dates.other) figures.other = f.add(`${key}_other`, `${m.task.name}: second due date`, 'date', source, m.dates.other.date);
       } else if (m.dates.restToPlan) figures.expected = f.add(key, `${m.task.name}: earliest, if the rest goes to plan`, 'date', { measure: 'moved_schedule', taskId: m.task.id }, m.dates.restToPlan);
       else figures.atPace = f.add(key, `${m.task.name}: at the pace so far`, 'date', { measure: 'forecast', taskId: m.task.id }, on);
-      return { id: m.task.id, name: m.task.name, on, figures, tags: ['milestone'], source: m.dates.source, ...(ahead && m.dates.other ? { otherSource: m.dates.other.source } : {}) };
+      return { id: m.task.id, name: m.task.name, on, figures, tags: ['milestone', ...noWorkYet(m.task, req)], source: m.dates.source, ...(ahead && m.dates.other ? { otherSource: m.dates.other.source } : {}) };
     }),
     ...dates.map((d) => ({
       id: d.ruleId,
@@ -782,7 +788,7 @@ function milestoneRow(s: ReportSources, req: ComposeRequest, f: Figures): Conten
       id: t.id,
       name: t.name,
       figures,
-      tags: [done ? 'done' : 'open', ...delivered.tags, ...(accepted && accepted.status !== 'delivered' ? [accepted.status] : [])],
+      tags: [done ? 'done' : 'open', ...delivered.tags, ...noWorkYet(t, req), ...(accepted && accepted.status !== 'delivered' ? [accepted.status] : [])],
       source: m?.dates.source ?? t.deadlineSource,
       ...(m?.dates.other ? { otherSource: m.dates.other.source } : {}),
     },
