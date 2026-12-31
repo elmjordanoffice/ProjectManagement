@@ -111,7 +111,8 @@ test('the plans: what the scope statement lacks is named before anyone approves 
   await preparePlanSet(page.request, { approve: ['charter'] });
   await page.reload();
   await expect(heading(page, '6 plans are not approved yet')).toBeVisible();
-  await expect(page.getByText(/^5 deliverables have no acceptance criteria\./)).toBeVisible();
+  // The line under the title opens with the page's name, and then says what is missing before it says who can check it.
+  await expect(page.getByText(/^Charter and plans\. 5 deliverables have no acceptance criteria\. Before the scope statement is approved, /)).toBeVisible();
   await page.getByRole('list', { name: 'The plans' }).getByRole('link', { name: /^Scope statement/ }).click();
   await expect(page.getByText('5 deliverables have no acceptance criteria.', { exact: true })).toBeVisible();
   await expect(page.getByRole('article').getByText('Not written yet', { exact: true })).toHaveCount(5);

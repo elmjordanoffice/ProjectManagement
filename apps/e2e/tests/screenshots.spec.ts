@@ -75,7 +75,7 @@ import { opens } from './agile-pages';
 import { asked, more } from './decision-pages';
 import { exactly, show } from './plan-pages';
 import { failAnswer } from './shot-states';
-import { DAY, SDD, fromFoot, like, localeOf, notLoaded, openTaskPanel, phoneSized, planReady, tableOf, taskPanel, toTop, todayReady, within, wordsOf } from './shot-page';
+import { DAY, SDD, fromFoot, like, localeOf, notLoaded, openTaskPanel, phoneSized, planReady, quietToday, tableOf, taskPanel, toTop, todayReady, within, wordsOf } from './shot-page';
 import { onProject } from './new-projects';
 import { projectShots } from './projectShots';
 import { ritualShots } from './ritualShots';
@@ -1437,8 +1437,8 @@ const SHOTS: Shot[] = [
   // The day of someone on the team, of the client while nothing is asked of them, of a vendor, and of an administrator with no part in the project.
   { name: 'today-team', signedIn: true, as: 'yousef', path: '/today', prepare: planSet, ready: todayReady },
   { name: 'today-client', signedIn: true, as: 'salma', path: '/today', prepare: planSet, ready: todayReady },
-  { name: 'today-vendor', signedIn: true, as: 'rami', path: '/today', prepare: planSet, ready: todayReady },
-  { name: 'today-administrator', signedIn: true, as: 'maha', path: '/today', project: async () => DEMO.project, prepare: planSet, ready: todayReady },
+  { name: 'today-vendor', signedIn: true, as: 'rami', path: '/today', prepare: planSet, ready: quietToday },
+  { name: 'today-administrator', signedIn: true, as: 'maha', path: '/today', project: async () => DEMO.project, prepare: planSet, ready: quietToday },
   {
     // What only the project manager may see, in the panel that the button at the foot of Today opens.
     name: 'today-private',
