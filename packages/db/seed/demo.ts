@@ -189,6 +189,15 @@ export const AUDITED = [
   ['benefit_import', 'benefit_import_audit'], ['benefit_value', 'benefit_value_audit'], ['benefit_verdict', 'benefit_verdict_audit'],
 ] as const;
 
+/** The demo's accounts, each a member of its organisation. Those that are there already stay as they are. */
+export async function seedAccounts(client: Pick<pg.Client, 'query'>): Promise<void> {
+  for (const u of Object.values(DEMO.users)) {
+    await client.query('insert into auth."user" (id, name, email, email_verified) values ($1, $2, $3, true) on conflict do nothing', [u.id, u.name, u.email]);
+    await client.query('insert into app_user (id, email, name, email_verified) values ($1, $2, $3, true) on conflict do nothing', [u.id, u.email, u.name]);
+    await client.query('insert into membership (id, org_id, user_id, role) values (app.uuidv7(), $1, $2, $3) on conflict do nothing', [DEMO.org, u.id, u.orgRole]);
+  }
+}
+
 /** Replaces the demo organisation and its users. Safe to run repeatedly. */
 export async function seedDemo(owner: Connection): Promise<void> {
   const client = new pg.Client(clientConfig(owner));
@@ -208,14 +217,8 @@ export async function seedDemo(owner: Connection): Promise<void> {
     await client.query('delete from archive_write_grant where txid = txid_current()');
     for (const [table, trigger] of AUDITED) await client.query(`alter table ${table} enable trigger ${trigger}`);
 
-    for (const u of Object.values(DEMO.users)) {
-      await client.query('insert into auth."user" (id, name, email, email_verified) values ($1, $2, $3, true)', [u.id, u.name, u.email]);
-      await client.query('insert into app_user (id, email, name, email_verified) values ($1, $2, $3, true)', [u.id, u.email, u.name]);
-    }
     await client.query("insert into organisation (id, name, kind) values ($1, 'Sarab Systems', 'company')", [DEMO.org]);
-    for (const u of Object.values(DEMO.users)) {
-      await client.query('insert into membership (id, org_id, user_id, role) values (app.uuidv7(), $1, $2, $3)', [DEMO.org, u.id, u.orgRole]);
-    }
+    await seedAccounts(client);
     await client.query(
       `insert into project (id, org_id, name, code, phase, approach, starts_on, finishes_on, currency)
        values ($1, $2, 'Qamar patient portal', 'QPP', 'initiating', 'hybrid', '2027-01-10', '2027-08-31', 'SAR')`,

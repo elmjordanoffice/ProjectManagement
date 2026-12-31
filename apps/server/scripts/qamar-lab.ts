@@ -26,21 +26,15 @@
  * Deputy is on only while the agreement is read; everything else plays with Deputy off, as a project
  * manager works without it.
  */
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { DEMO } from '@almodeer/db';
+import { DEMO, type Connection } from '@almodeer/db';
 import { ORG_HEADER, type createApp } from '../src/app';
+import { sampleFile } from './sample-files';
 import { placeInStory, type StoryMarks } from './story-days';
 import { clientOf, signInDev } from './wadi-ghaim';
 
 type App = ReturnType<typeof createApp>['app'];
 type Api = ReturnType<typeof clientOf>;
 
-const here = path.dirname(fileURLToPath(import.meta.url));
-/** The fixture files: the agreement and the archive's files (apps/e2e/fixtures), all made by us. */
-export const QLR_FILES = path.resolve(here, '../../e2e/fixtures');
-export const qlrFile = (name: string) => readFileSync(path.join(QLR_FILES, name));
 
 export type QlrPerson = 'hana' | 'yousef' | 'omar' | 'salma';
 
@@ -130,8 +124,8 @@ export interface QamarLabOptions {
   env: { ALMODEER_TODAY?: string; APP_ORIGIN: string };
   /** Runs every queued job, as the worker would. */
   drain: () => Promise<void>;
-  /** The database the server writes to, where the play's times are placed on the days of its story. */
-  database: string;
+  /** The database the server writes to, as its owner or a superuser, to place the play's times on the days of its story. */
+  database: Connection;
   /** Switches Deputy on (answering from the hand-written fixture) or off for what follows. */
   deputy: (on: boolean) => void;
 }
@@ -203,7 +197,7 @@ export async function playQamarLab(o: QamarLabOptions): Promise<QamarLabIds> {
 
   // The agreement, added and read with Deputy on, every fact confirmed.
   const hanaCookie = cookies.get('hana')!;
-  const contract = (await upload(o.app, hanaCookie, o.env.APP_ORIGIN, `/api/projects/${project}/documents`, qlrFile('contracts/qamar-lab-contract.docx'), 'qamar-lab-contract.docx', { kind: 'contract', title: 'Qamar lab results app agreement' })).id;
+  const contract = (await upload(o.app, hanaCookie, o.env.APP_ORIGIN, `/api/projects/${project}/documents`, sampleFile('contracts/qamar-lab-contract.docx'), 'qamar-lab-contract.docx', { kind: 'contract', title: 'Qamar lab results app agreement' })).id;
   // A worker of a server running beside the play (an end-to-end server's) may take a job first, so each
   // step waits for its outcome, whoever runs it, draining this process's own worker as it waits.
   await settle(o, async () => (await hana.projects.documents.query({ projectId: project })).every((d) => d.status !== 'uploaded' && d.status !== 'parsing'));
@@ -299,7 +293,7 @@ export async function playQamarLab(o: QamarLabOptions): Promise<QamarLabIds> {
   await done(hosting, '2026-05-24');
   // Files are added to the archive through its own route, each with what it is, its lifecycle and who reads it.
   const archive = (file: string, name: string, f: { kind?: string; lifecycle?: string; description?: string; roles?: string[]; parties?: string[]; signedCopyOf?: string }) =>
-    upload(o.app, hanaCookie, o.env.APP_ORIGIN, `/api/projects/${project}/archive`, qlrFile(file), name, {
+    upload(o.app, hanaCookie, o.env.APP_ORIGIN, `/api/projects/${project}/archive`, sampleFile(file), name, {
       ...(f.kind ? { kind: f.kind } : {}),
       ...(f.lifecycle ? { lifecycle: f.lifecycle } : {}),
       ...(f.description ? { description: f.description } : {}),
@@ -411,7 +405,7 @@ export async function playQamarLab(o: QamarLabOptions): Promise<QamarLabIds> {
   // Task files: the test report on "Test with clinic staff", the results screen on "Design the results screen".
   // Each is posted with a comment, so whoever reads the task reads its file.
   const attach = async (task: string, file: string, name: string, body: string) => {
-    const id = (await upload(o.app, hanaCookie, o.env.APP_ORIGIN, `/api/tasks/${task}/attachments`, qlrFile(file), name)).id;
+    const id = (await upload(o.app, hanaCookie, o.env.APP_ORIGIN, `/api/tasks/${task}/attachments`, sampleFile(file), name)).id;
     await hana.tasks.addComment.mutate({ taskId: task, body, files: [id] });
     return id;
   };

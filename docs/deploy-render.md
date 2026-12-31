@@ -39,7 +39,7 @@ Any other email address, typed under **Another address**, gets a new, empty acco
 
 ## After that
 
-- **Every push to the branch `claude/amazing-albattani-5zhcs7` redeploys the demo.** Render builds the new version, then restarts the demo on it, so the demo may be unavailable for a minute or so. What people did in the demo stays: the demo company is created only on the first start, when it is not there yet.
+- **Every push to the branch `claude/amazing-albattani-5zhcs7` redeploys the demo.** Render builds the new version, then restarts the demo on it, so the demo may be unavailable for a minute or so. What people did in the demo stays: the demo company is created only on the first start, and later starts add only the sample projects a new version brings that the demo does not hold yet. The start that adds them takes a few minutes longer.
 - **If a deploy fails**, the reason is at the end of the service's **Logs**. Problems with the settings are written in plain words, with what to do. One of them says the database user "may not create the database role": Almodeer needs two database roles of its own, and if Render's database user is not allowed to create them, ask Render support to create them as the message describes. If the logs say the service ran out of memory, choose a larger instance type in the service's **Settings**.
 - **To start the demo afresh**, delete the Blueprint's service and database in Render, then apply the Blueprint again.
 

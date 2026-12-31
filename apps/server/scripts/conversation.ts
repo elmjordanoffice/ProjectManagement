@@ -17,19 +17,14 @@
  * It makes no record: what a message becomes is made in the journeys, so the counts of the demo's projects
  * stay as they are.
  */
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { DEMO } from '@almodeer/db';
 import { RECORD_MARK, RecordDraftSchema, uuidv7, type SaidWhere } from '@almodeer/domain';
 import { ORG_HEADER, type createApp } from '../src/app';
 import { conversationPaths } from '../src/conversation/paths';
+import { sampleFile } from './sample-files';
 import { clientOf, signInDev } from './wadi-ghaim';
 
 type App = ReturnType<typeof createApp>['app'];
-
-/** The files the conversations carry, in apps/e2e/fixtures/conversation, drawn by us. */
-const FILES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../e2e/fixtures/conversation');
 
 interface Said {
   /** The day it is written on. */
@@ -148,7 +143,7 @@ export async function playConversation(o: ConversationOptions, which: Conversati
 /** Sends a file as the writing box does, before the message that carries it. */
 async function send(o: ConversationOptions, project: string, cookie: string, name: string): Promise<string> {
   const form = new FormData();
-  form.set('file', new Blob([new Uint8Array(readFileSync(path.join(FILES, name)))]), name);
+  form.set('file', new Blob([new Uint8Array(sampleFile(`conversation/${name}`))]), name);
   const res = await o.app.fetch(new Request(`http://localhost${conversationPaths.upload(project)}`, { method: 'POST', headers: { cookie, [ORG_HEADER]: DEMO.org, origin: o.env.APP_ORIGIN }, body: form }));
   if (res.status !== 201) throw new Error(`Sending ${name} failed: ${res.status}`);
   return ((await res.json()) as { id: string }).id;

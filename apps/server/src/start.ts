@@ -18,6 +18,7 @@ import { connectionFor, migrationsFolder, missingMigrations, reach } from './dat
 import { COMMANDS, DeployError, prepareDatabase, startPlan, type Command } from './deploy';
 import { loadEnv, requireSignIn } from './env';
 import { copyFiles, diskStore, fileStoreFrom, objectStore } from './fileStore';
+import { demoSamples } from './demoSamples';
 import { handOver } from './handOver';
 import { log } from './logger';
 import { orSayWhy } from './plain';
@@ -114,6 +115,7 @@ await orSayWhy(async () => {
     await unused(rest[0]);
     process.exit(0);
   }
+  if (plan.seedDemo && plan.ownerUrl) await demoSamples(plan.ownerUrl);
 });
 
 // Not a plain import: the server bundle is its own file, loaded once the database is ready.

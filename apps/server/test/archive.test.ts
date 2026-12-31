@@ -6,6 +6,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DEMO } from '@almodeer/db';
+import { sampleFile } from '../scripts/sample-files';
 import { code, message } from './helpers';
 import { playedQamarLab, type PlayedQlr } from './qamar-lab-setup';
 
@@ -91,7 +92,7 @@ describe('text, scans and images', () => {
 
   it('keeps a scanned contract refused as a source in the archive instead', async () => {
     const form = new FormData();
-    form.set('file', new Blob([new Uint8Array((await import('../scripts/qamar-lab')).qlrFile('archive/qpp-contract-scan.pdf'))]), 'QPP contract scan.pdf');
+    form.set('file', new Blob([new Uint8Array(sampleFile('archive/qpp-contract-scan.pdf'))]), 'QPP contract scan.pdf');
     form.set('kind', 'contract');
     const cookie = await (await import('./helpers')).signIn(p.built.app, DEMO.users.layla.email);
     const res = await p.built.app.fetch(
@@ -197,7 +198,7 @@ describe('files drawn and kept by what their bytes are', () => {
   });
 
   it('reads a digital PDF kept from a task for search, as adding it to the archive does', async () => {
-    const guide = await taskFile(new Uint8Array((await import('../scripts/qamar-lab')).qlrFile('archive/qlr-user-guide-v2.pdf')), 'Guide from the task.pdf');
+    const guide = await taskFile(new Uint8Array(sampleFile('archive/qlr-user-guide-v2.pdf')), 'Guide from the task.pdf');
     const { id } = await keep(guide, 'Guide from the task');
     await p.built.worker.drain();
     const row = (await p.owner.query('select content_type, text_state, status from source_document where id = $1', [id])).rows[0];
@@ -206,8 +207,8 @@ describe('files drawn and kept by what their bytes are', () => {
   });
 
   it('says a scanned PDF on a task is a scan, so the keep sheet asks for its description, and keeps it only with one', async () => {
-    const scan = await taskFile(new Uint8Array((await import('../scripts/qamar-lab')).qlrFile('archive/qlr-cr2-signed-scan.pdf')), 'Scan from the task.pdf');
-    const guide = await taskFile(new Uint8Array((await import('../scripts/qamar-lab')).qlrFile('archive/qlr-user-guide.pdf')), 'Guide again.pdf');
+    const scan = await taskFile(new Uint8Array(sampleFile('archive/qlr-cr2-signed-scan.pdf')), 'Scan from the task.pdf');
+    const guide = await taskFile(new Uint8Array(sampleFile('archive/qlr-user-guide.pdf')), 'Guide again.pdf');
     expect(await p.api('hana').archive.taskFileKind.query({ attachmentId: scan })).toEqual({ textState: 'scan' });
     expect(await p.api('hana').archive.taskFileKind.query({ attachmentId: guide })).toEqual({ textState: 'text' });
     // The managers' alone, refused to anyone else as keeping it is.
