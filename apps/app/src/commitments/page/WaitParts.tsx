@@ -1,11 +1,11 @@
 import { useId, useState, type ReactNode } from 'react';
-import { View, type StyleProp, type ViewStyle } from 'react-native';
+import { View } from 'react-native';
 import Svg, { Rect } from 'react-native-svg';
 import { waitStones } from '@almodeer/charts';
 import { formatNumber, type WaitWords } from '@almodeer/i18n';
 import { marks } from '@almodeer/tokens';
 import { Face } from '../../drawings';
-import { Target, Unfolds, useLook, Words } from '../../kit';
+import { FACE_CUT, FaceRow, Target, Unfolds, useLook, Words } from '../../kit';
 import { useGround } from '../../kit/Ground';
 import { useTiled } from '../../kit/tiles/look';
 import { Icon } from '../../ui/Icon';
@@ -95,10 +95,6 @@ export function Behind({ w, of, open, id, onOpen }: { w: WaitWords; of: readonly
   );
 }
 
-/** The gap that a face cuts around itself out of the one it lies over. */
-const CUT = 2;
-/** How far one face lies over the next, where they stand on a line. With its cut it stops short of the widest two letters, a W and an M. */
-const OVER = 3;
 /** How much taller than wide two faces stand together, so that the lower one leaves the letters of the other whole. */
 const STAGGER = 4;
 /** How many stand on a line before the rest is a number. */
@@ -112,48 +108,27 @@ interface FacesProps extends Pick<Wait, 'people' | 'parties'> {
 /** Whoever a row names. Their names stand beside them in words. */
 export function Faces({ people, parties, across = false }: FacesProps) {
   const ground = useGround();
-  const all = [...people.map((p) => ({ key: p.id, ...p })), ...parties.map((p) => ({ key: p.name, name: p.name, initials: initialsOf(p.name), side: SIDE[p.kind] ?? ('none' as const), photo: undefined }))];
+  const all = [...people.map(({ id, initials, side, photo }) => ({ id, initials, side, photo })), ...parties.map((p) => ({ id: p.name, initials: initialsOf(p.name), side: SIDE[p.kind] ?? ('none' as const), photo: undefined }))];
   if (all.length < 2) return <Face initials={all[0]?.initials} side={all[0]?.side} photo={all[0]?.photo} size={across ? 'medium' : 'tile'} />;
-  const size = marks.face[across ? 'close' : 'pair'];
-  const apart = { borderRadius: size / 2, boxShadow: `0px 0px 0px ${CUT}px ${ground}` } as const;
-  const face = ({ initials, side, photo }: (typeof all)[number]) => <Face initials={initials} side={side} photo={photo} size={across ? 'close' : 'pair'} />;
-  if (across)
-    return (
-      <View aria-hidden style={{ flexDirection: 'row' }}>
-        {all.slice(0, FACES).map((one, i) => (
-          <View key={one.key} style={[apart, i ? { marginStart: -OVER } : null]}>
-            {face(one)}
-          </View>
-        ))}
-        {all.length > FACES ? <More count={all.length - FACES} size={size} style={[apart, { marginStart: -OVER }]} /> : null}
-      </View>
-    );
+  if (across) return <FaceRow people={all} most={FACES} />;
+  const face = ({ initials, side, photo }: (typeof all)[number]) => <Face initials={initials} side={side} photo={photo} size="pair" />;
   const place = marks.face.tile;
   return (
     <View aria-hidden style={{ width: place, alignItems: 'center', gap: 2 }}>
       <View style={{ width: place, height: place + STAGGER }}>
         {face(all[0]!)}
-        <View style={[apart, { position: 'absolute', end: 0, bottom: 0 }]}>{face(all[1]!)}</View>
+        <View style={{ position: 'absolute', end: 0, bottom: 0, borderRadius: marks.face.pair / 2, boxShadow: `0px 0px 0px ${FACE_CUT}px ${ground}` }}>{face(all[1]!)}</View>
       </View>
       {all.length > 2 ? <Count of={all.length - 2} /> : null}
     </View>
   );
 }
 
-function More({ count, size, style }: { count: number; size: number; style: StyleProp<ViewStyle> }) {
-  const { c } = useLook();
-  return (
-    <View style={[style, { width: size, height: size, alignItems: 'center', justifyContent: 'center', backgroundColor: c.faceUs }]}>
-      <Count of={count} colour={c.onFaceUs} />
-    </View>
-  );
-}
-
 /** "+2", the same way round in both languages. */
-function Count({ of, colour }: { of: number; colour?: string }) {
+function Count({ of }: { of: number }) {
   const { locale } = useLook();
   return (
-    <Words as="small" weight="600" tone="mute" figures piece grows={1} style={{ writingDirection: 'ltr', ...(colour ? { color: colour } : null) }}>
+    <Words as="small" weight="600" tone="mute" figures piece grows={1} style={{ writingDirection: 'ltr' }}>
       {`+${formatNumber(locale, of)}`}
     </Words>
   );
