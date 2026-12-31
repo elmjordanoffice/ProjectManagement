@@ -916,8 +916,8 @@ function contractShots(): Shot[] {
   const requestReady = async (p: Page, ar: boolean) => {
     const { m, locale } = wordsOf(ar);
     await expect(p.getByRole('heading', { level: 1, name: new RegExp(`^${interpolate(m.outgoingDoc.paymentRequest, { number: '\\S+' }).replaceAll(' ', '\\s+')}$`) })).toBeVisible();
-    // Its four steps stand over it where a desktop has the room; a phone says in words how far it has come.
-    if (!phoneSized(p)) await expect(p.getByRole('list', { name: outgoingPageWords(locale).steps.label }).getByRole('listitem').first()).toBeVisible();
+    // Its four steps stand over it where a desktop has the room; a phone and a tablet say in words how far it has come.
+    if ((p.viewportSize()?.width ?? 0) >= 1200) await expect(p.getByRole('list', { name: outgoingPageWords(locale).steps.label }).getByRole('listitem').first()).toBeVisible();
     await expect(p.getByRole('article').getByText(/SAR|ر\.س|ريال/).first()).toBeVisible();
   };
   return [
