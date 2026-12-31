@@ -17,7 +17,7 @@ import { OnTile, useTiled } from './look';
 import { useRealWidth } from './useRealWidth';
 
 /** `stacked`: the width of the stack a tile stands in, which is its own. */
-export const GridContext = createContext<{ width: number; columns: TileColumns; stacked?: number } | null>(null);
+export const GridContext = createContext<{ width: number; columns: TileColumns; stacked?: number; fills?: boolean } | null>(null);
 const RoomContext = createContext<{ width: number; columns: TileColumns; pad: number }>({ width: 320, columns: 2, pad: 0 });
 
 /** The width a tile's content gets, before letters are larger, what the tile leaves at its edges, and how the page's tiles stand. */
@@ -59,19 +59,20 @@ export function GroupHeading({ children, end }: { children: string; end?: ReactN
 
 /**
  * Tiles one under the other in the place of one, beside a tile that is taller than each of them. Each is as tall as what it
- * holds, and so is the one beside them, with `fits`. Only where nothing stands under the row, as with `fits`.
+ * holds, and so is the one beside them, with `fits`: only where nothing stands under the row, as with `fits`. With `fills` they
+ * share what the row leaves, so that they end where the tile beside them does.
  */
-export function TileStack({ size, children }: { size: TileSize; children: ReactNode }) {
+export function TileStack({ size, fills = false, children }: { size: TileSize; fills?: boolean; children: ReactNode }) {
   const { scale } = useLook();
   const { space } = useTiled();
   const grid = useContext(GridContext);
   if (!grid) throw new Error('TileStack outside TileGrid');
   const share = tileWidth(size, grid.width, space.gap, scale);
   const { width, ...measured } = useRealWidth(share);
-  const stacked = useMemo(() => ({ ...grid, stacked: width }), [grid, width]);
+  const stacked = useMemo(() => ({ ...grid, stacked: width, fills }), [grid, width, fills]);
   return (
     <GridContext.Provider value={stacked}>
-      <View {...measured} style={{ alignSelf: 'flex-start', flexBasis: share, flexGrow: 1, flexShrink: 1, minWidth: 0, gap: space.gap }}>
+      <View {...measured} style={{ alignSelf: fills ? undefined : 'flex-start', flexBasis: share, flexGrow: 1, flexShrink: 1, minWidth: 0, gap: space.gap }}>
         {children}
       </View>
     </GridContext.Provider>
@@ -122,7 +123,7 @@ export function Raised({ tone = 'plain', size = 'half', fits = false, ...rest }:
   // One that has a row to itself is wider than its share.
   const { width, ...measured } = useRealWidth(share);
   return (
-    <View {...measured} style={grid.stacked ? null : { alignSelf: fits ? 'flex-start' : undefined, flexBasis: share, flexGrow: 1, flexShrink: 1, minWidth: 0, minHeight: least }}>
+    <View {...measured} style={grid.stacked ? (grid.fills ? { flexGrow: 1 } : null) : { alignSelf: fits ? 'flex-start' : undefined, flexBasis: share, flexGrow: 1, flexShrink: 1, minWidth: 0, minHeight: least }}>
       <OnTile tone={tone}>
         <Inside {...rest} tone={tone} width={width} columns={grid.columns} />
       </OnTile>

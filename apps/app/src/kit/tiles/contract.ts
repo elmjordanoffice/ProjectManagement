@@ -29,6 +29,8 @@ export interface PageHeadProps {
   line?: string;
   /** The line is on its way: its room is kept, so nothing under it moves once it has come. */
   awaits?: boolean;
+  /** What stands in the line's place where that holds more than words: what was done last, and the way back. */
+  below?: ReactNode;
   /** The way back, before the title. */
   back?: ReactNode;
   /** The question field. It opens Deputy; on a phone Deputy's own button stands beside the tab bar, so it isn't there. */
@@ -207,8 +209,12 @@ export interface SidesProps {
 /** `AnswerPills`: a question's answers, two to a row. A press answers. */
 export interface AnswerPillsProps {
   answers: readonly { id: string; words: string }[];
+  /** The one that was given, on its way or kept. */
+  chosen?: string | null;
   onAnswer: (id: string) => void;
   landing?: string;
+  /** What they answer leaves the room over them itself. */
+  close?: boolean;
 }
 
 /** What a stone, or a part of a bar, says of what it stands for. */
