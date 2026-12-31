@@ -181,7 +181,7 @@ describe('a client and a vendor', () => {
     const { content } = (await owner.query<{ content: { blocks: { key: string }[] } }>('select content from outgoing where id = $1', [id])).rows[0]!;
     expect(JSON.stringify(content.blocks.filter((b) => b.key === 'milestones' || b.key === 'we_owe'))).not.toMatch(/"late"(?!:false)/);
     // The manager still reads beside the draft when it is now expected.
-    expect(page.notes!.blocks.find((n) => n.block === 'milestones')!.notes[0]).toBe('Solution design accepted is due 7 March 2027 and is now expected 4 April 2027 if the rest goes to plan.');
+    expect(page.notes!.blocks.find((n) => n.block === 'milestones')!.notes[0]).toBe('Solution design accepted is due 7 March 2027 and now comes 4 April 2027 if the rest goes to plan.');
     await layla.cancel.mutate({ id, version: page.version! });
   });
 

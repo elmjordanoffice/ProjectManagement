@@ -12,7 +12,7 @@ import type { DayPage } from './day';
 export const askPlace = (decisionId: string) => `ask-${decisionId}`;
 
 /** What changed since the reader last cleared this page's list, and the two ways a line leaves it: it is opened, or all of them are marked as seen. */
-export function useSince({ away, go, open, openTask, pick, projectId, shut, space, visit }: Pick<DayPage, 'away' | 'go' | 'open' | 'openTask' | 'projectId' | 'shut' | 'space'> & Partial<Pick<DayPage, 'pick' | 'visit'>>) {
+export function useSince({ away, bring, go, open, openTask, projectId, shut, space, visit }: Pick<DayPage, 'away' | 'go' | 'open' | 'openTask' | 'projectId' | 'shut' | 'space'> & Partial<Pick<DayPage, 'bring' | 'visit'>>) {
   const { projectRole, setProject } = useSession();
   const { still } = useLook();
   const land = useLanding();
@@ -37,7 +37,7 @@ export function useSince({ away, go, open, openTask, pick, projectId, shut, spac
     const asked = visit?.open.find((matter) => matter.kind === 'decide' && matter.ask.id === decision);
     if (asked && decision) {
       const place = askPlace(decision);
-      pick?.(asked.key);
+      bring?.(asked.key);
       shut();
       land(place);
       if (isWeb) setTimeout(() => document.getElementById(place)?.scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' }), 0);

@@ -88,10 +88,7 @@ export const partyDayEn = {
     today: 'Today is the last day to answer',
     over: plural({ one: 'day since the review ended', other: 'days since the review ended' }),
     undated: 'A delivery waits for your answer',
-    /** The dark tile once it is sent. */
-    isIn: 'Your answer is in',
     give: 'Give your answer',
-    given: 'What you answered',
     label: 'Your answer',
     accept: 'Accept it',
     acceptDoes: 'dated today, in your name',

@@ -52,6 +52,26 @@ const FIRST: readonly ContentBlock['key'][] = ['you_owe', 'needs_from_sponsor'];
 
 const stop = (text: string) => text.replace(/\.(\u2069?)$/, '$1');
 
+/** Words with the figures that stand in them, each found by the text it is shown as. */
+function marked(text: string, figures: readonly { key: string; value: string }[]): PaperWords {
+  const marks: NonNullable<PaperWords['marks']> = [];
+  for (const { key, value } of figures) {
+    const start = value ? text.indexOf(value) : -1;
+    if (start >= 0 && !marks.some((m) => start < m.end && start + value.length > m.start)) marks.push({ id: key, start, end: start + value.length });
+  }
+  return marks.length ? { text, marks } : { text };
+}
+
+/** An amount from its least to its most, each end a figure of its own; the two may round to one. */
+function endsOf(text: string, least: string, most: string): PaperWords {
+  const [first, last] = [...text.matchAll(/\d[\d,.]*/g)].map((m) => ({ start: m.index, end: m.index + m[0].length }));
+  if (!first) return { text };
+  return { text, marks: last ? [{ id: least, ...first }, { id: most, ...last }] : [{ id: most, ...first }] };
+}
+
+/** The figures that a sentence may hold: its own record's, or, for one about no record, those that belong to none. */
+const figuresOf = ({ figures }: Pick<LaidBlock, 'figures'>, id: string | null) => figures.filter((f) => (id ? f.key.includes(id.replaceAll('-', '_')) : !/[0-9a-f]{8}_[0-9a-f]{4}_/.test(f.key)));
+
 /** One language's paper, from its content and what each block says in that language. */
 class Paper {
   private readonly t;
@@ -106,17 +126,15 @@ class Paper {
     return textDirection(last, dir) === dir || !text.endsWith(end) ? text : `${text.slice(0, -end.length)}${isolate(`${last}.`)}`;
   }
 
-  /** Words with the figures that stand in them, each found by the text it is shown as. */
+  /** Words with the figures of the report that stand in them. */
   private said(text: string, ...figures: (string | undefined)[]): PaperWords {
-    const marks: NonNullable<PaperWords['marks']> = [];
-    for (const key of figures) {
-      const f = key ? this.content.figures[key] : undefined;
-      if (!f || !key) continue;
-      const shown = f.unit === 'date' && typeof f.value === 'string' ? this.on(f.value) : this.shown.text(key);
-      const start = text.indexOf(shown);
-      if (start >= 0 && !marks.some((m) => start < m.end && start + shown.length > m.start)) marks.push({ id: key, start, end: start + shown.length });
-    }
-    return marks.length ? { text, marks } : { text };
+    return marked(
+      text,
+      figures.flatMap((key) => {
+        const f = key ? this.content.figures[key] : undefined;
+        return f && key ? [{ key, value: f.unit === 'date' && typeof f.value === 'string' ? this.on(f.value) : this.shown.text(key) }] : [];
+      }),
+    );
   }
 
   private row(from: ContentBlock['key'], r: ContentRow, rest: Partial<PaperRow> & Pick<PaperRow, 'day'>): PaperRow {
@@ -236,7 +254,7 @@ class Paper {
       blocks: blocks.map((b) => b.key),
       heading: this.client ? t.parts.stands : t.parts.dates,
       lead: this.slide(blocks),
-      cols: { day: t.cols.contract, name: t.cols.work, end: expects ? t.cols.plan : t.cols.clause, quiet: false },
+      cols: { day: t.cols.contract, name: t.cols.work, end: expects ? t.cols.plan : t.cols.clause, quiet: false, ...(expects ? {} : { endSays: true }) },
       rows: rows.map((r) => r.row),
       now: { before: before < 0 ? rows.length : before, day: this.on(this.today), words: t.now },
       fold: null,
@@ -252,11 +270,12 @@ class Paper {
       if (!b.upTo) return more;
       const { on, cut } = b.upTo;
       const { later, undated } = b.upTo.besides ?? b.upTo;
+      const w = b.key === 'we_owe' ? m.ours : m;
       return [
         ...more,
-        ...(cut > 0 ? [pluralise(this.locale, m.cut, cut, { date: this.on(on) })] : []),
-        ...(later > 0 ? [pluralise(this.locale, m.later, later, { date: this.on(on) })] : []),
-        ...(undated > 0 ? [pluralise(this.locale, m.undated, undated)] : []),
+        ...(cut > 0 ? [pluralise(this.locale, w.cut, cut, { date: this.on(on) })] : []),
+        ...(later > 0 ? [pluralise(this.locale, w.later, later, { date: this.on(on) })] : []),
+        ...(undated > 0 ? [pluralise(this.locale, w.undated, undated)] : []),
       ];
     });
     return said.length ? said.join(' ') : null;
@@ -270,7 +289,7 @@ class Paper {
     const { t } = this;
     return this.table(block, {
       heading: this.client ? t.parts.asks.client : laid.heading,
-      cols: { day: t.cols.by, name: t.cols.needed, end: t.cols.clause, quiet: this.client },
+      cols: { day: t.cols.by, name: t.cols.needed, end: t.cols.clause, quiet: this.client, endSays: true },
       more: this.left([block]),
       rows: block.rows.map((r) => {
         const day = this.shown.date(r.figures.due);
@@ -306,12 +325,14 @@ class Paper {
       rows: block.rows.map((r) => {
         const day = this.shown.date(r.figures.decideBy);
         const passed = day !== null && day < this.today;
+        const asks = t.asks[(r.tags[0] ?? 'decide') as keyof typeof t.asks] ?? t.asks.decide;
+        const asked = this.shown.date(r.figures.asked);
         return this.row(block.key, r, {
           day: day ? this.said(interpolate(t.day.by, { date: this.on(day) }), r.figures.decideBy) : { text: t.day.none },
           dayIs: !day ? 'none' : passed ? 'passed' : 'set',
           name: stop(this.name(r)),
           state: passed ? { text: t.state.overdue } : null,
-          end: { text: t.asks[(r.tags[0] ?? 'decide') as keyof typeof t.asks] ?? t.asks.decide },
+          end: asked ? this.said(`${asks}\n${interpolate(t.askedOn, { date: this.on(asked) })}`, r.figures.asked) : { text: asks },
         });
       }),
     });
@@ -400,7 +421,8 @@ class Paper {
     const full = (minor: bigint) => moneyText(this.locale, minor, money);
     const f = block.figures;
     const planned = amount(f.total) ?? 0n;
-    const budgetIs = (budget: string) => this.said(interpolate(t.facts.budgetIs, { budget }), f.total);
+    // Rounded on the paper, an amount still opens as the exact one that it stands for.
+    const budgetIs = (budget: string) => marked(interpolate(t.facts.budgetIs, { budget }), f.total ? [{ key: f.total, value: budget }] : []);
     if (block.case === 'no_costs') return { label: t.facts.budget, value: this.said(full(planned), f.total), note: { text: t.facts.none }, from: 'budget' };
     const spent = amount(f.spent) ?? 0n;
     const work = amount(f.workDone) ?? 0n;
@@ -414,25 +436,30 @@ class Paper {
     const unit = 10n ** BigInt(block.digits);
     const one = this.content.reportKind === 'sponsor_summary';
     const rate = !one && work > 0n && spent > 0n ? interpolate(t.facts.rate, { unit: full(unit), cost: full((spent * unit * 2n + work) / (work * 2n)) }) : null;
-    const ends = [amount(f.asBudgeted), amount(f.forecast)].filter((a): a is bigint => a !== null).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+    const ends = [f.asBudgeted, f.forecast]
+      .flatMap((key) => {
+        const minor = amount(key);
+        return key && minor !== null ? [{ key, minor }] : [];
+      })
+      .sort((a, b) => (a.minor < b.minor ? -1 : a.minor > b.minor ? 1 : 0));
     if (block.case === 'too_early' || ends.length === 0) return { label: t.facts.cost, value: { text: t.facts.unknown }, note: this.notes(t.facts.tooEarly, budgetIs(full(planned)), spentFor, rate), from: 'budget' };
-    const rounding = roundingApart([...ends, planned], block.digits);
-    const range = [roundTo(ends[0]!, rounding), roundTo(ends.at(-1)!, rounding)] as const;
+    const rounding = roundingApart([...ends.map((e) => e.minor), planned], block.digits);
+    const range = [roundTo(ends[0]!.minor, rounding), roundTo(ends.at(-1)!.minor, rounding)] as const;
     // The cost and the budget it is held to are said in one unit, so that a budget passed by a little is seen to be passed.
     const beside = rounding.millions === null ? null : formatExactMillions(this.locale, planned, money);
     const value = formatForecastRange(this.locale, range, { millions: beside ? rounding.millions : null, ...money });
-    return { label: t.facts.cost, value: { text: value }, note: this.notes(budgetIs(beside ?? full(planned)), spentFor, rate), from: 'budget' };
+    return { label: t.facts.cost, value: endsOf(value, ends[0]!.key, ends.at(-1)!.key), note: this.notes(budgetIs(beside ?? full(planned)), spentFor, rate), from: 'budget' };
   }
 
   // -------------------------------------------------------------------------------------------
   // Everything else
   // -------------------------------------------------------------------------------------------
 
-  /** A steering committee pack's line of words for these blocks. */
+  /** A steering committee pack's words for these blocks: several can stand in one part, and nothing is said twice. */
   private slide(blocks: readonly Pick<ContentBlock, 'key'>[]): string | null {
     if (this.content.reportKind !== 'steering_pack') return null;
     const said = this.content.words[this.locale]?.slides.filter((s) => blocks.some((b) => b.key === s.slide)).map((s) => s.text) ?? [];
-    return said.length ? said.join(' ') : null;
+    return said.length ? [...new Set(said)].join(' ') : null;
   }
 
   private table(block: Pick<ContentBlock, 'key'>, { heading, cols, rows, more = null, lead = this.slide([block]) }: { heading: string; cols: PaperCols; rows: PaperRow[]; more?: string | null; lead?: string | null }): PaperPart {
@@ -501,7 +528,7 @@ class Paper {
     if (laid.tables?.length) {
       for (const x of laid.tables) pieces.push({ kind: 'table', title: x.title, header: x.header, rows: x.rows }, ...(x.total ? [{ kind: 'line' as const, lead: '', words: { text: x.total } }] : []));
     } else {
-      for (const l of laid.lines) pieces.push({ kind: 'line', lead: '', words: { text: l.text }, ...(l.recordId ? { from: laid.key, id: l.recordId } : {}) });
+      for (const l of laid.lines) pieces.push({ kind: 'line', lead: '', words: marked(l.text, figuresOf(laid, l.recordId)), ...(l.recordId ? { from: laid.key, id: l.recordId } : {}) });
     }
     if (laid.empty) pieces.push({ kind: 'line', lead: '', words: { text: laid.empty } });
     for (const chart of [laid.chart, ...(laid.moreCharts ?? [])]) if (chart) pieces.push({ kind: 'chart', chart });
@@ -587,7 +614,7 @@ class Paper {
         return [
           this.table(block, {
             heading,
-            cols: { day: t.cols.due, name: t.cols.payment, end: t.cols.amount, quiet: false },
+            cols: { day: t.cols.due, name: t.cols.payment, end: t.cols.amount, quiet: false, endSays: true },
             rows: block.rows.map((r) => {
               const overdue = r.tags.includes('overdue');
               const paid = this.shown.date(r.figures.paid);
@@ -624,7 +651,7 @@ class Paper {
             pieces: block.rows.map((r): PaperPiece => {
               const lead = block.key === 'lessons' ? asSentence(this.name(r)) : this.name(r);
               const text = block.key === 'lessons' ? (r.nextTime ? asSentence(own(this.locale, r.nextTime)) : '') : benefitLine(this.locale, r, (key) => this.shown.raw(key));
-              return { kind: 'line', lead: text.startsWith(lead) || block.key === 'lessons' ? lead : '', words: { text: text.startsWith(lead) ? text.slice(lead.length) : text }, from: block.key, id: r.id };
+              return { kind: 'line', lead: text.startsWith(lead) || block.key === 'lessons' ? lead : '', words: marked(text.startsWith(lead) ? text.slice(lead.length) : text, figuresOf(laid, r.id)), from: block.key, id: r.id };
             }),
           },
         ];
@@ -709,7 +736,9 @@ class Paper {
         inPassing(b, this.ending(names, (all) => pluralise(this.locale, t.issue, names.length, { names: all })));
       } else put(block.key, block.key === 'status' ? this.facts(block, null, false) : block.key === 'budget' ? this.facts(null, block, false) : this.part(block, words));
     }
-    if (empty.length) quiet.push({ blocks: empty.map((b) => b.block.key), words: { text: interpolate(content.period.from === content.period.to ? t.nothingNow : t.nothing, { parts: joinParts(this.locale, empty.map((b) => b.laid.heading)) }) } });
+    // What comes next is among the dates already.
+    const none = dates ? empty.filter((b) => b.block.key !== 'coming_up') : empty;
+    if (none.length) quiet.push({ blocks: none.map((b) => b.block.key), words: { text: interpolate(content.period.from === content.period.to ? t.nothingNow : t.nothing, { parts: joinParts(this.locale, none.map((b) => b.laid.heading)) }) } });
 
     const order = [...FIRST, 'facts', 'dates', 'risks'];
     const places = [...order, ...[...parts.keys()].filter((k) => !order.includes(k))];

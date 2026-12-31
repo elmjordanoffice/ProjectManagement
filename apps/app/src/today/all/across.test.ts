@@ -15,7 +15,7 @@ const review = matter('sprint', { key: 'review', on: '2027-03-11', card: { kind:
 const replan = matter('replan', { replan: { plannedBeforeToday: 8, keyDate: { name: 'Go-live', before: '2027-09-16', after: '2027-09-26' } } });
 
 const visit = (shown: Matter[], settled: string[] = []): Visit =>
-  ({ shown, open: shown, questions: [], isOpen: () => true, settled: (key: string) => settled.includes(key), of: (key: string) => key, act: async (key: string) => key }) as unknown as Visit;
+  ({ shown, open: shown, questions: [], done: settled.map((key) => ({ key })), isOpen: () => true, settled: (key: string) => settled.includes(key), gone: (key: string) => settled.includes(key), of: (key: string) => key, act: async (key: string) => key }) as unknown as Visit;
 
 describe('several projects in one list', () => {
   it('reads late, then dated, then any day, and keeps two projects’ matters of one name apart', () => {
@@ -34,6 +34,8 @@ describe('several projects in one list', () => {
     expect([own.settled('late'), own.settled('review')]).toEqual([true, false]);
     expect(own.of('late')).toBe('wgr/late');
     expect(await own.act('late', async () => null)).toBe('wgr/late');
+    // What was done is told on its own project's page alone.
+    expect([own.gone('late'), own.gone('review'), own.done.map((one) => one.key)]).toEqual([true, false, ['late']]);
   });
 
 });

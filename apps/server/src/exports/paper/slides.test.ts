@@ -132,6 +132,39 @@ describe('a report’s paper as slides', { timeout: 60_000 }, () => {
     }
   });
 
+  it('says a slide of up to three things large, from where the headline of the first starts, and one of four as the rest', async () => {
+    const read = async (c: ReportContent, language: 'en' | 'ar' | 'both') => {
+      const p = papers(c);
+      const { slides, xml } = await file(language === 'both' ? [p.both?.en ?? p.en!, p.both?.ar ?? p.ar!] : [p[language]!]);
+      /** The size in points of the letters that these words stand in, on their slide. */
+      const size = (words: string) => slides.map((_, i) => xml[i]!.split('<a:p>').find((para) => plain([...para.matchAll(/<a:t>([^<]*)<\/a:t>/g)].map((t) => t[1]).join('')).startsWith(words))).flatMap((para) => (para ? [Number(/ sz="(\d+)"/.exec(para)![1]) / 100] : []))[0]!;
+      /** How far down the first table of a slide starts, or the words themselves, in pixels. */
+      const top = (words: string) => xml.flatMap((x) => [...x.matchAll(/<p:(sp|graphicFrame)>.*?<\/p:\1>/g)].flatMap(([box]) => (plain([...box.matchAll(/<a:t>([^<]*)<\/a:t>/g)].map((t) => t[1]).join('')).includes(words) ? [Number(/:off x="\d+" y="(\d+)"/.exec(box)![1]) / 9525] : [])))[0]!;
+      return { size, top, xml };
+    };
+    const headline = { en: 'The solution design was due on 7 March', ar: 'كان موعد تصميم الحل', both: 'The solution design was due on 7 March' };
+    for (const language of ['en', 'ar', 'both'] as const) {
+      const { size, top, xml } = await read(clientSample(), language);
+      const usual = size('Integration complete');
+      for (const name of ['Client review of the design', 'Scope disputes because Annex A is missing']) {
+        expect(size(name) / usual).toBeGreaterThan(1.6);
+        // The words themselves: a row has some room over them.
+        expect(Math.abs(top(name) + 24 - top(headline[language]))).toBeLessThan(16);
+      }
+      for (const x of xml) expect(lowest(x)).toBeLessThanOrEqual(636);
+    }
+    // Three risks and an open issue are four things. With one risk fewer they are three.
+    const risks = (n: number) => sponsorSample((_s, blocks) => ((list(blocks, 'risks').rows = list(blocks, 'risks').rows.slice(0, n)), blocks));
+    const [four, three] = [await read(risks(3), 'en'), await read(risks(2), 'en')];
+    const name = 'Scope disputes because Annex A is missing';
+    expect(four.size(name)).toBe(four.size('Integration complete'));
+    expect(three.size(name)).toBeGreaterThan(1.3 * three.size('Integration complete'));
+    // A name that would take a third line is a step smaller.
+    const long = await read(clientSample((_s, blocks) => ((list(blocks, 'you_owe').rows[0]!.name = 'Client review of the design for the outpatient clinics, the pharmacies and the emergency departments'), blocks)), 'en');
+    expect(long.size('Client review')).toBeLessThan((await read(clientSample(), 'en')).size('Client review'));
+    expect(long.size('Client review')).toBeGreaterThan(long.size('Integration complete'));
+  });
+
   it('puts the logo on every slide, in the file once, and the organisation’s name where it has none', async () => {
     const logo = { data: new Uint8Array(await pdf.png('<svg xmlns="http://www.w3.org/2000/svg" width="60" height="20"><rect width="60" height="20"/></svg>', 60, 20)), type: 'png' as const, width: 600, height: 200, alt: 'Sarab Systems' };
     const { slides, parts } = await file([client.en!], { logo });
