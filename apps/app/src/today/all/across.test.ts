@@ -14,8 +14,11 @@ const questions = matter('questions', { key: 'questions:qamar', on: '2027-03-15'
 const review = matter('sprint', { key: 'review', on: '2027-03-11', card: { kind: 'review_and_retrospective', number: 4, on: '2027-03-11' } });
 const replan = matter('replan', { replan: { plannedBeforeToday: 8, keyDate: { name: 'Go-live', before: '2027-09-16', after: '2027-09-26' } } });
 
+const stone = (name: string, due: string, goLive = false) => ({ taskId: name, name, due, otherDue: null, source: 'Annex B, M3', goLive });
+const apart = matter('unlinked', { milestones: [stone('Design accepted', '2027-04-30'), stone('Service in use', '2027-08-31', true)] });
+
 const visit = (shown: Matter[], settled: string[] = []): Visit =>
-  ({ shown, open: shown, questions: [], isOpen: () => true, settled: (key: string) => settled.includes(key), of: (key: string) => key, act: async (key: string) => key }) as unknown as Visit;
+  ({ shown, open: shown, questions: [], done: settled.map((key) => ({ key })), isOpen: () => true, settled: (key: string) => settled.includes(key), gone: (key: string) => settled.includes(key), of: (key: string) => key, act: async (key: string) => key }) as unknown as Visit;
 
 describe('several projects in one list', () => {
   it('reads late, then dated, then any day, and keeps two projects’ matters of one name apart', () => {
@@ -34,6 +37,8 @@ describe('several projects in one list', () => {
     expect([own.settled('late'), own.settled('review')]).toEqual([true, false]);
     expect(own.of('late')).toBe('wgr/late');
     expect(await own.act('late', async () => null)).toBe('wgr/late');
+    // What was done is told on its own project's page alone.
+    expect([own.gone('late'), own.gone('review'), own.done.map((one) => one.key)]).toEqual([true, false, ['late']]);
   });
 
 });
@@ -46,7 +51,9 @@ describe('a matter as a row', () => {
 
   it('says the next thing and which record it is about', () => {
     expect(said(review)).toEqual(['Sprint 4 ends tomorrow', 'Its review is still to record']);
-    expect(said(replan)).toEqual(['8 tasks are still planned before today', 'Moving them puts Go-live on 26 September']);
+    expect(said(replan)).toEqual(['8 tasks are still planned before today', 'Moving them puts go-live on 26 September']);
+    expect(said(apart)).toEqual(['2 contract milestones have no work before them yet', 'Design accepted and Service in use']);
+    expect(said(matter('unlinked', { milestones: [stone('Service in use', '2027-08-31', true)] }))).toEqual(['No work leads to go-live yet', 'Due 31 August']);
     expect(said(matter('look_back', { decision: { question: 'One workshop, or comments?', decidedOn: '2027-02-24' } }))).toEqual(['How did a decision turn out?', 'One workshop, or comments?', 'Decided 24 February']);
     expect(said(review, 'ar')[0]).toBe('تنتهي الدورة 4 غدًا');
     // What may still be changed before the moment comes stands first under it.
@@ -67,6 +74,7 @@ describe('a matter as a row', () => {
     expect(opens(matter('look_back'))).toEqual([{ panel: true }]);
     expect(opens(questions)).toEqual([{ today: '' }, { href: '/today/brief/call' }]);
     expect(opens(replan)).toEqual([{ today: '?moves=open' }]);
+    expect(opens(apart)).toEqual([{ today: '?waits=open' }]);
     expect(opens(review)).toEqual([{ href: '/run/sprint/4/review' }]);
     expect(opens(matter('own'))).toEqual([{ panel: true }]);
     // Whoever is asked from outside answers on the project's own page.

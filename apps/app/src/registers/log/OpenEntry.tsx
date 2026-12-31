@@ -35,7 +35,7 @@ function useDecide(e: Entry) {
     onMutate: atPress,
     onSuccess: async ({ id }, _given, goOn) => {
       await refresh();
-      goOn(() => router.push(`/plan/decisions/${id}` as Href), madeWords(locale).decision);
+      goOn(() => router.push(`/run/decisions/${id}` as Href), madeWords(locale).decision);
     },
   });
 }
@@ -65,6 +65,10 @@ export function OpenEntry({ page, e, w, changes, justAdded, undoFailed, onUndoAd
   const gaps = useGaps();
   const talk = useSaidOf({ type: 'register_entry', id: e.id });
   const date = dateOf(e, page.log);
+  // The page asks whether it held as its headline, so the answers stand there, and what was answered stays in their place.
+  const [asked, setAsked] = useState(e.asksIfHeld);
+  if (e.asksIfHeld && !asked) setAsked(true);
+  const above = (e.asksIfHeld && e.canSetStatus) || (asked && !!said);
   const draft = e.state === 'draft';
   const lacks = page.edits ? gapsIn(gaps.data, e.id).length : 0;
   const acts = [
@@ -96,10 +100,10 @@ export function OpenEntry({ page, e, w, changes, justAdded, undoFailed, onUndoAd
           <Done words={interpolate(w.confirmed, { label: e.label ?? '' })} landing={`confirm:${e.id}`} />
         </View>
       ) : null}
-      <EntryTop {...changing} date={date} onGive={() => onBeside('give')} onAside={() => onBeside('aside')} onConfirm={confirm} menu={layout === 'phone' || !acts.length ? [] : [acts]} />
+      <EntryTop {...changing} date={date} onGive={() => onBeside('give')} onAside={() => onBeside('aside')} onConfirm={confirm} answers={above ? <Stands {...changing} said={said} onSaid={setSaid} asked /> : null} menu={layout === 'phone' || !acts.length ? [] : [acts]} />
       <Proposed {...changing} />
-      <Does {...of} onGive={asks.waited || asks.question ? () => onBeside('give') : null} />
-      {draft ? null : <Stands {...changing} said={said} onSaid={setSaid} />}
+      <Does {...of} onGive={above || asks.waited || asks.question ? () => onBeside('give') : null} />
+      {draft || above ? null : <Stands {...changing} said={said} onSaid={setSaid} />}
       {e.kind === 'risk' ? <Rated key={`rated:${e.id}`} {...changing} /> : null}
       <Dated key={`dated:${e.id}`} {...changing} date={date} />
       <Tied {...of} onOpen={onOpen} onTask={onTask} />

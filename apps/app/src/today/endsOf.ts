@@ -1,4 +1,4 @@
-import { deliveredOf } from '@almodeer/domain';
+import { deliveredOf, goLiveLands } from '@almodeer/domain';
 import { landsWords, projectStatusWord, type Locale } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import type { ProjectEnd } from '../drawings/chain/contract';
@@ -31,7 +31,7 @@ export function projectEnd(locale: Locale, today: string, { id, name, startsOn }
     start: startsOn,
     due: contract ? { on: contract } : null,
     delivered,
-    lands: finish && !finish.finished && !delivered ? { plan: finish.restToPlan?.on ?? null, pace: finish.atPace?.on ?? null } : null,
+    lands: finish && !finish.finished && !delivered ? goLiveLands(finish) : null,
     met,
     metOn: read?.live?.on ?? null,
     open: more.open,

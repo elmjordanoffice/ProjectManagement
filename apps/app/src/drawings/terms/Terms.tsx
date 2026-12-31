@@ -1,11 +1,12 @@
 import { useCallback, useMemo, type ReactNode } from 'react';
 import { View, type ViewStyle } from 'react-native';
 import { dayNumber, feeBar, isoOfDay, terms, TERMS_WIDE, type TermFacts, type TermsDrawn } from '@almodeer/charts';
-import { contractPageWords, formatDate, interpolate, ofHundred, slipDue, slipLateness, slipWords, type Locale } from '@almodeer/i18n';
+import { contractPageWords, formatDate, interpolate, ofHundred, slipDay, slipDue, slipLateness, slipSoBy, slipWords, type Locale } from '@almodeer/i18n';
 import type { Day, Due } from '../../kit/hand';
 import { useLook } from '../../kit/look';
 import { useSourceLine } from '../../kit/parts/Source';
 import { Words } from '../../kit/Words';
+import { Measured } from '../../ui/Measured';
 import { Drawing, type Label } from '../Drawing';
 import { Shapes } from '../Shapes';
 import { useLaid, type Pen, type PenRoom } from '../slip/pen';
@@ -113,17 +114,17 @@ export function Terms({ onDate, ...props }: TermsProps & { onDate?: OnDate }) {
     [facts],
   );
   const write = useCallback((piece: Piece) => <TermsWords piece={piece} of={facts} />, [facts]);
-  const { onLayout, laid, unseen } = useLaid(lay, write, key);
+  const { onSize, laid, unseen } = useLaid(lay, write, key);
   const said = termsSaid(locale, facts);
   return (
-    <View onLayout={onLayout}>
+    <Measured onSize={onSize}>
       {laid === null ? null : laid.narrow ? (
         <Standing of={facts} said={said} onDate={onDate} />
       ) : (
         <Drawing said={said} draw={() => ({ height: laid.height, under: <Shapes of={laid.under} />, over: <Shapes of={laid.over} />, labels: labelsOf(laid, laid.of, scale), press: onDate ? laid.names.map((name) => <Spot key={laid.of.dates[name.i]!.id} at={name} date={laid.of.dates[name.i]!} onDate={onDate} />) : null })} />
       )}
       {unseen}
-    </View>
+    </Measured>
   );
 }
 
@@ -190,8 +191,13 @@ function TermsWords({ piece, of }: { piece: Piece; of: TermsProps }) {
   return (
     <Words as="note" weight="500" piece>
       <Words weight="600" style={date.proven ? line : null}>
-        {slipDue({ locale, today: of.today }, date.due, true)}
+        {date.due.off ? slipDay({ locale, today: of.today }, date.due.off.on, true) : slipDue({ locale, today: of.today }, date.due, true)}
       </Words>
+      {date.due.off ? (
+        <Words weight="400" tone="mute">
+          {` (${slipSoBy({ locale, today: of.today }, date.due.off, true)})`}
+        </Words>
+      ) : null}
       {` ${onFlag(date.name)}`}
       {late > 0 ? (
         <>
@@ -202,7 +208,8 @@ function TermsWords({ piece, of }: { piece: Piece; of: TermsProps }) {
         </>
       ) : date.met || date.delivered ? (
         <>
-          {' '}
+          {/* What became of the share is a word of its own, and not the end of the name. */}
+          {date.met && date.after ? (locale === 'ar' ? '، ' : ', ') : ' '}
           <Words weight="400" tone="mute">
             {date.met ? (date.after ?? w.done) : w.delivered}
           </Words>
@@ -229,9 +236,10 @@ function Standing({ of, said, onDate }: { of: TermsProps; said: string; onDate: 
       <View role="list" style={{ rowGap: 12 }}>
         {of.dates.map((date) => {
           const late = lateOf(date, of.today);
-          const stands = late > 0 ? lateness(late) : date.met ? (date.after ?? w.done) : date.delivered ? w.delivered : null;
+          const { off } = date.due;
+          const stands = late > 0 ? lateness(late) : date.met ? (date.after ?? w.done) : date.delivered ? w.delivered : off ? slipSoBy({ locale, today: of.today }, off, true) : null;
           return (
-            <OneRow key={date.id} first={dayOf(date)} over={onDate?.(date, { position: 'absolute', top: -12, bottom: -12, start: -6, end: -6 })} words={date.name}>
+            <OneRow key={date.id} first={off && !date.met && !date.delivered && !late ? <Words style={date.proven ? line : null}>{slipDay({ locale, today: of.today }, off.on, true)}</Words> : dayOf(date)} over={onDate?.(date, { position: 'absolute', top: -12, bottom: -12, start: -6, end: -6 })} words={date.name}>
               {stands ? (
                 <Words as="note" tone="mute">
                   {stands}

@@ -52,6 +52,8 @@ const kept = {
   'reading.state': { ...noneRead, ai: noDeputy, counts: { ...counts, proposed: 0, confirmed: 3, corrected: 0, rejected: 0, findingsOpen: 0, questionsOpen: 0 } },
   'contract.propose': { ...said['contract.propose'], fees: [], vat: [], paymentPeriods: [] },
 };
+/** The one date of the testing release, once somebody has said which of the two counts. */
+const agreed = { ...confirmed['dates.view'], groups: { ...dates.groups, later: later.map((row) => (row.occurrence?.candidates ? { ...row, occurrence: { ...row.occurrence, candidates: null } } : row)) } } as Said['dates.view'];
 const four = confirmed['contract.setup'].setup!;
 
 export default {
@@ -60,7 +62,7 @@ export default {
   /** One point that no clause gives an answer to: a person writes what was agreed. */
   ownWords: page({ 'matters.questions': { ...said['matters.questions'], questions: said['matters.questions'].questions.slice(0, 1).map((q) => ({ ...q, options: null, dated: null })) } }),
   /** Nothing is open, and what payment requests rest on is confirmed. */
-  settled: page({ ...closed, ...confirmed }),
+  settled: page({ ...closed, ...confirmed, 'dates.view': agreed }),
   many: page(many),
   undating: page({ ...closed, ...confirmed, ...second() }),
   /** A milestone delivered and waiting for its party is neither late nor done. */

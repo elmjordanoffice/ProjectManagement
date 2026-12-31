@@ -2,6 +2,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
 import { DEMO, expectAccessible, expectPage, heading, mainNav, presetLook, projectButton, signInAs, trpc, USERS, tile, darkTile, leads, projectsTile, openPrivate } from './helpers';
 import { ensureBenefits } from './benefits-fixture';
+import { onProject } from './new-projects';
 import { ensureWadiGhaim } from './wadi-ghaim';
 
 /**
@@ -14,7 +15,7 @@ import { ensureWadiGhaim } from './wadi-ghaim';
  */
 test.describe.configure({ mode: 'serial' });
 
-async function open(browser: Browser, who: keyof typeof USERS, path: string): Promise<Page> {
+async function open(browser: Browser, who: keyof typeof USERS, path: string | null): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
   await presetLook(page, 'en', 'light');
@@ -79,7 +80,7 @@ async function taskId(layla: Page, name: string): Promise<string> {
   return tasks.find((t) => t.name === name)!.id;
 }
 
-test('T2: “Not this week” lets Yousef’s late work go from what needs him until Layla asks about it, and Omar’s question until Layla reminds him', async ({ browser }) => {
+test('T2: “Not this week” lets Yousef’s late work go from what needs him until Layla asks about it', async ({ browser }) => {
   const layla = await open(browser, 'layla', '/today/all');
   await allReady(layla);
   const sdd = 'Write the solution design document';
@@ -123,25 +124,33 @@ test('T2: “Not this week” lets Yousef’s late work go from what needs him u
   await expect(own.getByText('Layla asked today', { exact: true })).toBeVisible();
   await expect(mainNav(yousef).getByRole('link', { name: 'Today, 1 thing needs you', exact: true })).toBeVisible();
   await yousef.context().close();
+  await layla.context().close();
+});
 
+test('T2: “Not this week” lets Omar’s question go from what needs him until Layla reminds him', async ({ browser }) => {
+  const layla = await open(browser, 'layla', null);
   const omar = await open(browser, 'omar', `/sponsor?project=${DEMO.project}`);
   const his = omar.getByRole('main');
   await expect(heading(omar, '2 things need you')).toBeVisible();
-  // One question is asked at a time: this one waits in a row, and a press brings it up.
-  await his.getByRole('listitem').getByRole('button', { name: /^Ask Qamar for the interface specification/ }).click();
+  // One question is asked at a time: this one waits beside it with why and by when, and a press brings it up.
+  const waits = tile(omar, 'A decision to make');
+  await expect(waits).toContainText('By 24 March');
+  await waits.getByRole('button', { name: /^Give your decision: Ask Qamar for the interface specification/ }).click();
   await darkTile(omar)
     .getByRole('button', { name: /^Not this week: Ask Qamar for the interface specification/ })
     .click();
   await expect(heading(omar, '1 thing needs you')).toBeVisible();
+  await expect(his.getByText(/^Not this week: Ask Qamar for the interface specification/)).toBeVisible();
   await omar.reload();
   await expect(heading(omar, '1 thing needs you')).toBeVisible();
   await expect(darkTile(omar).getByRole('heading', { name: /^Add a second developer/ })).toBeVisible();
-  await expect(his.getByRole('button', { name: /^Ask Qamar for the interface specification/ })).toHaveCount(0);
+  await expect(waits).toHaveCount(0);
+  await expect(his.getByRole('button', { name: /Ask Qamar for the interface specification/ })).toHaveCount(0);
   const { decisions } = await trpc<{ decisions: { id: string; question: string }[] }>(layla.request, 'decisions.list', { projectId: DEMO.project }, 'query');
   await trpc(layla.request, 'decisions.remind', { id: decisions.find((d) => d.question.startsWith('Ask Qamar for the interface specification'))!.id, on: true }, 'mutation');
   await omar.reload();
   await expect(heading(omar, '2 things need you')).toBeVisible();
-  await his.getByRole('listitem').getByRole('button', { name: /^Ask Qamar for the interface specification/ }).click();
+  await waits.getByRole('button', { name: /^Give your decision: Ask Qamar for the interface specification/ }).click();
   await expect(darkTile(omar)).toContainText('Reminded 10 March');
   await omar.context().close();
   await layla.context().close();
@@ -187,12 +196,15 @@ test('T2: Omar’s Today holds the questions across his projects, the earliest f
   await expect(rows.nth(1)).toContainText('Qamar patient portal');
   await expect(rows.nth(1)).toContainText(/24\sMar/);
   await expectAccessible(page);
-  // The answer is given here, over the list.
+  // The answer is given here, over the list. An approval goes without a reason; a decline asks for one.
   await rows.nth(0).getByRole('button', { name: /^Give your answer/ }).click();
   const panel = page.getByRole('dialog', { name: /^Add a second developer/ });
+  const send = panel.getByRole('button', { name: /^Send to Layla/ });
+  await panel.getByRole('button', { name: 'Decline', exact: true }).click();
+  await expect(send).toBeDisabled();
   await panel.getByRole('button', { name: 'Approve', exact: true }).click();
-  await panel.getByRole('textbox', { name: 'Your reason, in one line' }).fill('Agreed for the eight weeks of the integration.');
-  await panel.getByRole('button', { name: /^Send to Layla/ }).click();
+  await expect(panel.getByRole('textbox', { name: 'Add a note (optional)' })).toHaveValue('');
+  await send.click();
   await expect(page.getByRole('main').getByText('Approved. Sent to Layla', { exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\/sponsor$/);
   await expect(heading(page, 'One thing needs you on one project')).toBeVisible();
@@ -231,13 +243,48 @@ test('T2: what needs Salma is her side’s, on QPP and QLR, and nothing is asked
   await row.getByRole('button').first().click();
   await expect(page).toHaveURL(/\/today$/);
   await expect(projectButton(page, 'Qamar patient portal')).toBeVisible();
-  await expect(leads(page, '1 of your tasks is past its date')).toBeVisible();
-  await expect(page.getByRole('radiogroup', { name: 'The day it will be done' })).toBeVisible();
+  await expect(leads(page, '10 days late')).toBeVisible();
+  await expect(darkTile(page).getByRole('heading', { name: 'Client review of the design', exact: true })).toBeVisible();
+  await darkTile(page).getByRole('button', { name: 'Say when it will be done', exact: true }).click();
+  const asked = page.getByRole('dialog');
+  await expect(asked.getByRole('radiogroup', { name: 'The day it will be done' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(asked).toHaveCount(0);
   // Put off, it no longer leads there or needs her, and what comes next does.
-  await page.getByRole('main').getByRole('button', { name: 'Not this week', exact: true }).click();
+  await darkTile(page).getByRole('button', { name: 'Not this week', exact: true }).click();
+  await expect(page.getByRole('main').getByText('Not this week: Client review of the design', { exact: true })).toBeVisible();
   await expect(mainNav(page).getByRole('link', { name: 'Today', exact: true })).toBeVisible();
   await page.reload();
-  await expect(heading(page, /^Your (first|next) date is 23 May$/)).toBeVisible();
+  await expect(heading(page, 'Nothing needs you today')).toBeVisible();
+  await expect(tile(page, /^74 days to the next date/)).toContainText(/23\sMay/);
   await expect(mainNav(page).getByRole('link', { name: 'Today', exact: true })).toBeVisible();
   await page.context().close();
 });
+
+for (const locale of ['en', 'ar'] as const)
+  test(`an administrator with no part in the project reads its status and who to ask, and no reason or forecast (${locale})`, async ({ browser }) => {
+    const en = locale === 'en';
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const page = await ctx.newPage();
+    await presetLook(page, locale, 'light');
+    await signInAs(page, USERS.maha.email, null);
+    await onProject(page, DEMO.project);
+    await page.goto('/today');
+    await expect(heading(page, en ? 'At risk since 8 March' : /^معرّض للخطر منذ 8\sمارس$/)).toBeVisible({ timeout: 30_000 });
+    // Why isn't theirs to read: the page says whose it is, and the way to it is a message to the project manager.
+    const why = tile(page, en ? 'Why it’s at risk' : 'سبب الحالة: معرّض للخطر');
+    await expect(why).toContainText(en ? 'The project’s own people read the reasons' : 'يطّلع فريق المشروع على أسباب هذه الحالة');
+    await expect(why.getByRole('button', { name: en ? 'Message Layla Haddad' : /^رسالة إلى .*Layla Haddad/ })).toBeVisible();
+    await expect(tile(page, en ? 'Go-live' : 'التشغيل')).toContainText(en ? /174\s*days left.*31\sAug,\scontract/s : /174.*31\sأغسطس،\sالعقد/s);
+    const kept = en ? /Solution design|late\b|likely|pace|if the rest goes to plan|December|September|Last changed/i : /Solution design|متأخر|المتوقَّع|الوتيرة|وفق الخطة|ديسمبر|سبتمبر|آخر تغيير/;
+    await expect(page.getByRole('main')).not.toContainText(kept);
+    await expectAccessible(page);
+    // What it opens is the rule, by its own name, and no word of this project's work.
+    const rule = en ? 'How this status is set' : 'كيف تُحدَّد هذه الحالة';
+    await why.getByRole('button', { name: rule, exact: true }).click();
+    const panel = page.getByRole('dialog', { name: rule });
+    await expect(panel).toContainText(en ? 'Nobody chooses it.' : 'ولا يختارها أحد');
+    // The rule speaks of go-live once, for any project; this one's day is not among its words.
+    await expect(panel).not.toContainText(en ? /Solution design|Go-\u2060?live|Why it’s|no milestone|31\sAug|December 2027|September 2027/ : /Solution design|(?<!يوصل إلى )التشغيل|سبب الحالة|لا يحمل أي مَعلَم|31\sأغسطس|ديسمبر 2027|سبتمبر 2027/);
+    await page.context().close();
+  });

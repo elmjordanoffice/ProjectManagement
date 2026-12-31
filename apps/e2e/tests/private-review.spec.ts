@@ -1,6 +1,5 @@
-import { en } from '@almodeer/i18n';
 import { expect, test, type Page } from '@playwright/test';
-import { DEMO, USERS, drawn, expectAccessible, presetLook, setLanguage, signInAs, trpc, trpcStatus, openPrivate } from './helpers';
+import { DEMO, USERS, drawn, expectAccessible, expectDemo, notShared, presetLook, setLanguage, signInAs, trpc, trpcStatus, openPrivate } from './helpers';
 import { moveDay } from './wadi-ghaim';
 
 /**
@@ -44,7 +43,7 @@ test('F8: what is private to Layla opens the review that waits to be read, which
   await expect(page).toHaveURL(new RegExp(`/today/review/${await reviewOf(page, DESIGN)}$`));
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(DESIGN);
   await expect(page.getByRole('heading', { level: 2, name: /^It passed its date\s*3 days ago$/ })).toBeVisible();
-  await expect(main.getByText('Due 7 March, looking back to 21 January', { exact: true })).toBeVisible();
+  await expect(main.getByText('Your review. Due 7 March, looking back to 21 January', { exact: true })).toBeVisible();
   await expect(main.getByText('Only you can see this', { exact: true })).toBeVisible();
   // One drawing of the first signs: a check-in of At risk 22 days after its date, and for each of the other four that no sign came and how late it is.
   await expect(page.getByRole('heading', { level: 2, name: 'When the first sign came' })).toBeVisible();
@@ -84,8 +83,8 @@ test('F8: Layla keeps their own words and a habit they write, each at once, and 
   await expect(main.getByText('Your words are saved', { exact: true })).toBeVisible();
   expect(await kept(page, id)).toEqual({ habitKey: null, habitOwn: null, ownWords: words });
   // A habit of the list is kept as it is chosen, and leaves the words alone.
-  await main.getByRole('radio', { name: /^Raise a client’s duty as a risk/ }).click();
-  await expect(main.getByText('Kept. It will stand at the top of your next review.', { exact: true })).toBeVisible();
+  await main.getByRole('radio', { name: /^When the client owes us something, record it as a risk/ }).click();
+  await expect(main.getByText('Saved. It will stand at the top of your next review.', { exact: true })).toBeVisible();
   await expect.poll(() => kept(page, id)).toEqual({ habitKey: 'raise_duty_as_risk', habitOwn: null, ownWords: words });
   // One of their own takes its place.
   await main.getByRole('radio', { name: 'One of your own', exact: true }).click();
@@ -110,11 +109,15 @@ test('F8: Deputy suggests one habit when asked, hand-written, with why and what 
   const offer = page.getByTestId('habit-suggestion');
   await offer.getByRole('button', { name: 'Suggest one more', exact: true }).click();
   const habit = 'Ask the client for word a week before each of their reviews ends.';
-  const choice = page.getByRole('radio', { name: new RegExp(`^${habit.replace(/[.?]/g, '\\$&')}\\s*Suggested by Deputy`) });
+  const choice = page.getByRole('radio', { name: new RegExp(`^Suggested by Deputy\\s*${habit.replace(/[.?]/g, '\\$&')}`) });
   await expect(choice).toBeVisible({ timeout: 30_000 });
-  await expect(choice).toContainText('Client review of the design');
-  await expect(choice).toContainText(DESIGN);
-  await expect(offer.getByText('A demo suggestion, written by hand until Deputy is connected.')).toBeVisible();
+  // What it rests on stands behind a press.
+  const main = page.getByRole('main');
+  await main.getByRole('button', { name: 'What it rests on', exact: true }).click();
+  const rests = main.locator('#habit-rests');
+  await expect(rests).toContainText('Client review of the design');
+  await expect(rests).toContainText(DESIGN);
+  await expectDemo(main);
   await choice.click();
   await expect(choice).toBeChecked();
   await expect.poll(async () => (await kept(page, id)).habitOwn).toBe(habit);
@@ -153,7 +156,7 @@ test('F8: Hana has no way to a review, the page is not theirs, and a direct call
   await expect(main.getByRole('button', { name: 'Prepare another meeting', exact: true })).toBeVisible();
   await expect(main.getByRole('button', { name: 'Private to you', exact: true })).toHaveCount(0);
   await page.goto('/today/review');
-  await expect(page.getByRole('heading', { level: 1, name: en.common.notFound })).toBeVisible();
+  await expect(notShared(page)).toBeVisible();
   await expect(main).not.toContainText(DESIGN);
   expect(await trpc<unknown[]>(page.request, 'privateReview.list', { projectId: DEMO.project }, 'query')).toEqual([]);
   expect(await trpc<unknown>(page.request, 'privateReview.next', { projectId: DEMO.project }, 'query')).toBeNull();

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FSI, PDI } from './format';
-import { contractDateText, deliveredText, deliveredToYouText, doneText, dueDayText, expectedText, finishBasis, finishedInFull, finishLine, noDateText, type FinishForWords } from './finishWords';
+import { acceptedOn, contractDateText, deliveredText, deliveredToYouText, doneText, dueDayText, expectedText, finishBasis, finishedInFull, finishLine, itWaitsForText, noDateText, unlinkedAllWords, unlinkedDates, unlinkedItsWords, unlinkedLine, unlinkedOfThem, type FinishForWords } from './finishWords';
 
 const plain = (s: string | null) => s?.replaceAll(FSI, '').replaceAll(PDI, '').replaceAll('\u00A0', ' ') ?? null;
 
@@ -33,6 +33,9 @@ describe('when a project finishes, in one set of words', () => {
     // In full, the client's acceptance is said beside it, on its own later day; on one line, the day it was done alone.
     const accepted: FinishForWords = { ...LAB, finished: { on: '2026-10-28', days: 28, accepted: '2026-11-03' } };
     expect(finishedInFull('en', LAB.finished!, LAB.contract?.date)).toBe('Finished on 28 October 2026, 28 days after its contract date, 30 September 2026.');
+    // In a line of its own it says who accepted it.
+    expect(acceptedOn('en', accepted.finished!.accepted!)).toBe('The client accepted it on 3 November 2026.');
+    expect(plain(acceptedOn('ar', accepted.finished!.accepted!))).toBe('قبله العميل في 3 نوفمبر 2026.');
     expect(finishedInFull('en', accepted.finished!, LAB.contract?.date)).toBe('Finished on 28 October 2026, 28 days after its contract date, 30 September 2026. Accepted on 3 November 2026.');
     expect(plain(finishedInFull('ar', accepted.finished!, LAB.contract?.date))).toBe('انتهى في 28 أكتوبر 2026، بعد موعد العقد 30 سبتمبر 2026 بـ28 يومًا. وقُبل في 3 نوفمبر 2026.');
     expect(finishLine('en', accepted)).toBe(finishLine('en', LAB));
@@ -74,14 +77,14 @@ describe('a milestone’s dates', () => {
   it('says a contract date once it is settled, and both while the contract gives two', () => {
     expect(contractDateText('en', { due: '2027-06-15', other: null })).toBe('due 15 June 2027');
     const two = { due: '2027-06-15', other: { date: '2027-06-22' } };
-    expect(contractDateText('en', two)).toBe('due 15 June or 22 June 2027; the contract gives two dates');
-    expect(contractDateText('ar', two)).toBe('الاستحقاق 15 يونيو أو 22 يونيو 2027؛ وفي العقد موعدان');
+    expect(contractDateText('en', two)).toBe('due 15 or 22 June 2027; the contract gives two dates');
+    expect(contractDateText('ar', two)).toBe('الاستحقاق 15 أو 22 يونيو 2027؛ وفي العقد موعدان');
     // Inside a sentence with its own words, the two days alone; the earlier first, whichever the plan keeps first.
     expect(dueDayText('en', '2027-06-15', null, 'medium')).toBe('15 Jun 2027');
-    expect(dueDayText('en', '2027-06-22', '2027-06-15', 'medium')).toBe('15\u00A0Jun or 22 Jun 2027');
-    expect(dueDayText('ar', '2027-06-15', '2027-06-22')).toBe('15 يونيو أو 22 يونيو 2027');
+    expect(dueDayText('en', '2027-06-22', '2027-06-15', 'medium')).toBe('15 or 22 Jun 2027');
+    expect(dueDayText('ar', '2027-06-15', '2027-06-22')).toBe('15 أو 22 يونيو 2027');
     expect(dueDayText('en', '2027-12-28', '2028-01-04')).toBe('28 December 2027 or 4 January 2028');
-    expect(plain(contractDateText('en', two, { length: 'short' }))).toBe('due 15 Jun or 22 Jun; the contract gives two dates');
+    expect(plain(contractDateText('en', two, { length: 'short' }))).toBe('due 15 or 22 Jun; the contract gives two dates');
     expect(contractDateText('en', { due: '2027-03-07', other: null }, { length: 'short' })).toBe('due 7\u00A0Mar');
     expect(contractDateText('en', { due: '2027-03-07', other: null }, { start: true })).toBe('Due 7 March 2027');
     expect(contractDateText('ar', { due: '2027-03-07', other: null }, { start: true })).toBe('الاستحقاق 7 مارس 2027');
@@ -92,7 +95,7 @@ describe('a milestone’s dates', () => {
   it('names where the contract gives each date, for the person who settles it', () => {
     const two = { due: '2027-06-15', source: 'Clause 4.3', other: { date: '2027-06-22', source: 'Annex B, M4' } };
     expect(contractDateText('en', two, { sources: true })).toBe('due 15 June 2027 (Clause 4.3) or 22 June 2027 (Annex B, M4); the contract gives two dates');
-    expect(plain(contractDateText('ar', two, { sources: true }))).toBe('الاستحقاق 15 يونيو 2027 (البند 4.3) أو 22 يونيو 2027 (Annex B, M4)؛ وفي العقد موعدان');
+    expect(plain(contractDateText('ar', two, { sources: true }))).toBe('الاستحقاق 15 يونيو 2027 (البند 4.3) أو 22 يونيو 2027 (الملحق ب، M4)؛ وفي العقد موعدان');
     expect(contractDateText('en', { due: '2027-04-30', source: 'Annex B, M3', other: null }, { sources: true })).toBe('due 30 April 2027 (Annex B, M3)');
   });
 
@@ -133,5 +136,33 @@ describe('a milestone delivered and waiting for its party (E168)', () => {
     expect(deliveredToYouText('en', { ...d, answerBy: null }, on)).toBe('Delivered on 10 March 2027. It waits for your answer.');
     expect(deliveredToYouText('ar', d, on)).toBe('سُلِّم في 10 مارس 2027. وموعد ردّك أقصاه 24 مارس.');
     expect(deliveredToYouText('en', { on: null, daysAfter: null, answerBy: null }, on)).toBeNull();
+  });
+});
+
+describe('the milestones of the contract that no work leads to', () => {
+  it('one is said by its name, several by how many they are', () => {
+    expect(plain(unlinkedLine('en', ['Design accepted']))).toBe('No work leads to Design accepted yet');
+    expect(plain(unlinkedLine('ar', ['اعتماد التصميم']))).toBe('لا عمل يوصل إلى اعتماد التصميم بعد');
+    expect(unlinkedLine('en', ['A', 'B', 'C'])).toBe('3 contract milestones have no work before them yet');
+    const several = (n: number) => plain(unlinkedLine('ar', Array(n).fill('أ')));
+    expect([several(2), several(3), several(11)]).toEqual(['مَعلَمان في العقد لا عمل قبلهما بعد', '3 معالم في العقد لا عمل قبلها بعد', '11 مَعلَمًا في العقد لا عمل قبلها بعد']);
+  });
+
+  it('beside its name, one says what it lacks and what can be done about it', () => {
+    expect(unlinkedItsWords('en')).toEqual({ title: 'No work leads to it yet', act: 'Choose what it waits for' });
+    expect(plain(itWaitsForText('en', 'Test the forms'))).toBe('Make it wait for: Test the forms');
+    expect(plain(itWaitsForText('ar', 'اختبار النماذج'))).toBe('جعله ينتظر: اختبار النماذج');
+    expect(unlinkedAllWords('en').act).toBe('Choose what they wait for');
+    // A page leaves out the year that today has, and a report, which is kept, never does.
+    const asked = { contract: { date: '2027-06-15', other: '2027-06-22' }, unlinked: { workEnds: '2028-01-31' } };
+    expect(unlinkedDates('en', asked, '2027-03-10')).toBe('The contract asks for 15 or 22 June. The work ends on 31 January 2028 if the rest goes to plan.');
+    expect(unlinkedDates('en', asked)).toBe('The contract asks for 15 or 22 June 2027. The work ends on 31 January 2028 if the rest goes to plan.');
+    expect(plain(unlinkedDates('ar', { contract: { date: '2027-06-28', other: '2027-07-05' } }, '2027-03-10'))).toBe('موعده في العقد 28 يونيو أو 5 يوليو.');
+    // As one thing on Today: go-live alone has words of its own, and is counted with the others where there are some.
+    const [goLive, design] = [{ name: 'Service in use', goLive: true }, { name: 'Design accepted', goLive: false }];
+    const saidOf = (...them: { name: string; goLive: boolean }[]) => [unlinkedOfThem('en', them)].flatMap(({ title, act }) => [plain(title), act]);
+    expect(saidOf(goLive)).toEqual(['No work leads to go-live yet', 'Choose what go-live waits for']);
+    expect(saidOf(design)).toEqual(['No work leads to Design accepted yet', 'Choose what it waits for']);
+    expect(saidOf(design, goLive)).toEqual(['2 contract milestones have no work before them yet', 'Choose what they wait for']);
   });
 });

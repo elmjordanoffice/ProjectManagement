@@ -25,8 +25,8 @@ export interface Space {
   icon: IconComponent;
   /** Where the person was in it last, for its tab on a phone. */
   last?: Press;
-  /** Its pages in their groups, only those this person is offered. */
-  groups: readonly (readonly PageLink[])[];
+  /** Its pages, only those this person is offered. */
+  pages: readonly PageLink[];
 }
 
 /**
@@ -34,7 +34,7 @@ export interface Space {
  * open; or the organisation, in its own area and where there is no project yet.
  */
 export type Around =
-  | { kind: 'project'; name: string; initials: string; goLive: GoLiveProps | null }
+  | { kind: 'project'; name: string; initials: string; goLive: GoLiveProps | null; /** Its dates are on their way, and what stands under them keeps its place meanwhile. */ coming?: boolean }
   | { kind: 'projects'; count: number; open: string | null }
   | { kind: 'organisation'; name: string; count: number | null };
 
@@ -44,7 +44,7 @@ export interface FrameFacts {
   around: Around | null;
   spaces: readonly Space[];
   /** Places that belong to no space: Knowledge. */
-  others: readonly Omit<Space, 'groups'>[];
+  others: readonly Omit<Space, 'pages'>[];
   /** The space or place that is open, and its page, or one `inside` it, such as a document's. No space is open in Settings. */
   here: { space: string | null; page?: string; inside?: boolean };
   /** Matters that need this person: the same number as on the page. Nothing at none. */
@@ -68,8 +68,6 @@ export interface InFrame {
   wide?: boolean;
   /** The page starts on the grey, so a phone's bar does too. */
   quiet?: boolean;
-  /** It is a page of tiles, whose light is behind the bars as well. */
-  lit?: boolean;
   /** A paper: on a phone it is a page of its own, with a bar and a foot of its own in the place of the frame's. `always`: at every size, with no sidebar either (`Alone`). */
   alone?: boolean | 'always';
 }
@@ -220,18 +218,23 @@ export interface DeputyPanelProps {
   one?: OpenDraft | null;
 }
 
-/** Something Deputy did: "Drafted a plan", who asked and what became of it, and what was kept. */
+/** Something Deputy did: "Drafted a plan", with who asked, what became of it and what was kept of it. */
 export interface Deed {
   id: string;
   words: string;
   note?: string;
-  end?: string;
   open?: Press | null;
+  /** Several of one kind on one day: the row opens, and they stand under it. */
+  did?: readonly Deed[];
+  /** Its answer was written by hand. */
+  demo?: boolean;
 }
 
 /** `DeputyDid`: what stands under "What Deputy did" in its panel. */
 export interface DeputyDidProps {
   days: readonly { day: string; did: readonly Deed[] }[];
+  /** Every answer here was written by hand: said once, over the days. */
+  demo?: boolean;
   /** That there is nothing yet, or why it couldn't be read. */
   status?: { words: string; ways?: readonly Way[] } | null;
   /** The days before these. */
@@ -288,13 +291,20 @@ export interface SearchAnswerProps {
   /** The language it was answered in. */
   language: Locale;
   /** The records by their numbers, from 1. */
-  sources: readonly { quote: string; where: string; open: Press }[];
+  sources: readonly {
+    quote: string;
+    /** What it is, and its day. */
+    where: string;
+    /** The names of it that are written in the other script, each on a line of its own. */
+    names?: readonly string[];
+    open: Press;
+  }[];
   /** What the person thought of it. Null until they said; `onJudge` is absent while it is being read. */
   judged: 'helped' | 'wrong' | null;
   onJudge?: (how: 'helped' | 'wrong') => void;
   onRemove?: () => void;
   /** The last press of those two didn't reach the server. */
   unsaved?: boolean;
-  /** An answer written by hand for a test or the demo says so. */
-  notice?: string | null;
+  /** The answer was written by hand, for a test or the demo. One that Deputy gave never says so. */
+  demo?: boolean;
 }

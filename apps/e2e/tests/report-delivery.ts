@@ -21,6 +21,8 @@ export const TEMPLATE = (name: string) => path.resolve(here, '../fixtures/templa
 
 export const ANNEX = 'Scope disputes because Annex A is missing.';
 export const PENALTY = 'A late go-live triggers the delay penalty.';
+/** A row of a paper is a name, not a sentence: it ends without the register's full stop. */
+export const [ANNEX_ROW, PENALTY_ROW] = [ANNEX.slice(0, -1), PENALTY.slice(0, -1)];
 
 type Entry = { id: string; title: string; description: string | null; owner: { id: string } | null; named: { id: string }[]; status: string; reviewOn: string | null; closedOn: string | null; sharing: string; fields: Record<string, unknown>; version: number };
 
@@ -106,7 +108,7 @@ export async function approveHere(page: Page): Promise<void> {
   const approve = page.getByRole('button', { name: 'Approve the report', exact: true });
   await expect(approve.or(page.getByRole('button', { name: /^Settle \d+ parts?$/ }))).toBeVisible();
   // The head says how many wait before their notes are drawn: a note takes its place once its part has one.
-  const answer = page.getByRole('button', { name: /^(Keep the words|Give it anyway)$/ });
+  const answer = page.getByRole('button', { name: /^(Keep the words|Leave it as it is|Give it anyway)$/ });
   await expect(async () => {
     while ((await answer.count()) > 0) await answer.first().click({ timeout: 5_000 });
     await expect(approve).toBeVisible({ timeout: 1_000 });
@@ -138,6 +140,10 @@ export async function markSentOnPage(page: Page, recipients: { name: string; par
   await page.getByRole('button', { name: /^(Another day, or other people|Say who it goes to)$/ }).click();
   const panel = page.getByRole('dialog', { name: 'How it was given' });
   const people = panel.getByRole('group', { name: 'Who it went to' });
+  await expect(people).toBeVisible();
+  // Whoever it is written for stands first, and the others wait behind a press.
+  const others = panel.getByRole('button', { name: /^Show \d+ more$/ });
+  if (await others.isVisible()) await others.click();
   for (const r of recipients) {
     const tick = people.getByRole('checkbox', { name: new RegExp(`^${r.name}`) }).filter({ hasText: r.party });
     if ((await tick.getAttribute('aria-checked')) !== 'true') await tick.click();

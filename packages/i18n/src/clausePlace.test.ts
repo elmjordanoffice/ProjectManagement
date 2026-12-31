@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { annexOf, clausePlace } from './clausePlace';
+import { annexOf, clauseIn, clausePlace } from './clausePlace';
+import { clauseLabel } from './clauseLabel';
 
 const plain = (text: string | null) => text?.replace(/[\u2068\u2069]/g, '') ?? null;
 
@@ -9,6 +10,11 @@ describe('where a clause stands', () => {
     expect(plain(clausePlace('ar', 'B.2', 'Annex B: delivery schedule'))).toBe('الملحق ب، B.2');
     expect(plain(clausePlace('en', 'S.1', 'Schedule 3 - fees'))).toBe('Schedule 3, S.1');
     expect(clausePlace('en', 'Annex B, M4', 'Annex B: delivery schedule')).toBe('Annex B, M4');
+  });
+
+  it('is sent as a reference that either language reads as the page says it', () => {
+    for (const [clause, title] of [['B.2', 'Annex B: delivery schedule'], ['4.3', 'Services agreement: Qamar patient portal'], ['Annex B, M4', 'Annex B: delivery schedule']] as const)
+      for (const locale of ['en', 'ar'] as const) expect(clauseLabel(locale, clauseIn(clause, title))).toBe(clausePlace(locale, clause, title));
   });
 
   it('is the number alone in the contract itself, and nothing where the words stand in no clause', () => {

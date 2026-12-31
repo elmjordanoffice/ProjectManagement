@@ -111,8 +111,8 @@ const RULES: Rule[] = [
     rejects: /(?<!باقي العمل )وفق الخطة/,
     allowed: (key) => key.endsWith('.slipDue'),
   },
-  // Only what a person said blocks them, from a stand-up.
-  { idea: 'stuck', use: 'متعثّر', rejects: /تعثّ?ر/, allowed: (key) => /^(?:trouble\.stuck|agile\.(?:board|standup|since)\.|rituals\.|sprints\.sprint\.(?:things\.|nothingListed$))/.test(key) },
+  // Only what a person said blocks them, from a stand-up; and the question of the rehearsal room, as its own page asks it: how could it fail?
+  { idea: 'stuck', use: 'متعثّر', rejects: /تعثّ?ر/, allowed: (key) => /^(?:nav\.known\.rehearsal$|trouble\.stuck|agile\.(?:board|standup|since)\.|rituals\.|sprints\.sprint\.(?:things\.|nothingListed$))/.test(key) },
 ];
 
 /**
@@ -303,12 +303,10 @@ const AFTER_WHO = /\{(?:who|person|owner|first|holder)\}[»\u2069”]?[,،] [^'"
 const JOINED = /\bpersonName\([^;]{0,160}?['"`}][،,] ?['"`$][^;]{0,160}?\b(?:late\b|[a-z]*Lateness\(|lateBy\()/;
 const FILLED = /interpolate\([^;]{0,40}?late[^;]{0,60}?personName\([^;]{0,80}?late/i;
 const saysSomebodyIsLate = (text: string) => [AFTER_WHO, JOINED, FILLED].some((pattern) => pattern.test(text));
-/** The two lines of Today that still do, until its new ones are joined. */
-const STILL = ['apps/app/src/kit/tiles/Lead.tsx', 'packages/i18n/src/allDayWords.ts'];
 
 describe('how late a thing is', () => {
   it('never stands after a person’s name and a comma', () => {
-    expect(allFiles().filter(({ file, text }) => !STILL.includes(file) && saysSomebodyIsLate(text)).map(({ file }) => file)).toEqual([]);
+    expect(allFiles().filter(({ text }) => saysSomebodyIsLate(text)).map(({ file }) => file)).toEqual([]);
   });
 
   it('and a line that says so of a person is found, and one that says it of the work is not', () => {

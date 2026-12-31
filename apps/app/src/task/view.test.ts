@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { taskPanelWords } from '@almodeer/i18n';
 import type { Commitment, CommitmentsData } from '../commitments/data';
 import type { PlanSnapshot, PlanTask } from '../plan/data';
-import { after, alsoHolding, canUpdateProgress, leadOf, ownersOf, pastDates, stoneOf, toRecord, troubled, waiterOf, type LeadOf, type Owner } from './view';
+import { after, alsoHolding, canUpdateProgress, leadOf, ownersOf, stoneOf, toRecord, troubled, waiterOf, type LeadOf, type Owner } from './view';
 
 const today = '2027-03-10';
 const w = taskPanelWords('en', today);
@@ -88,21 +88,14 @@ describe('what waits on it', () => {
     expect(alsoHolding('a', [held('a', 'x'), held('a', 'x', 'y')])).toBe(2);
     expect(alsoHolding('a', [held('a')])).toBe(0);
   });
-  it('says the client waits for us, and that our own is late', () => {
+  it('says how late the client’s piece is and that it waits for us, and of our own only how late', () => {
     const data = { commitments: [], parties: [{ id: 'qp', kind: 'client' }, { id: 'us', kind: 'internal' }], people: [{ id: 'q', name: 'Salma Nasser', partyId: 'qp' }, { id: 'y', name: 'Yousef Karim', partyId: 'us' }] } as unknown as CommitmentsData;
     const held = { overdue: true, lateBy: 10, heldUpBy: [{ taskId: 'a' }, { taskId: 'x' }] };
-    expect(waiterOf(c({ ...held, owners: [{ personId: 'q' }] } as unknown as Partial<Commitment>), data, w)).toMatchObject({ end: 'waits for both', late: false, state: 'open', owners: ['Salma Nasser'] });
-    expect(waiterOf(c({ ...held, owners: [{ personId: 'y' }] } as unknown as Partial<Commitment>), data, w)).toMatchObject({ end: '10 days late', late: true, state: 'late' });
-    expect(waiterOf(c({ owners: [{ personId: 'y' }] } as unknown as Partial<Commitment>), data, w)).toMatchObject({ end: 'Due 18 Apr', late: false });
-    expect(waiterOf(c({ delivered: { on: today, daysAfter: 0 } }), data, w).end.replaceAll('\u00A0', ' ')).toBe('Delivered on 10 Mar');
-  });
-});
-
-describe('a day against the dates it is owed on', () => {
-  it('is late against each of two dates while the contract gives two', () => {
-    expect(pastDates('2027-04-20', ['2027-04-10'], w, false)).toBe('10 days late');
-    expect(pastDates('2027-04-10', ['2027-04-10'], w, false)).toBeNull();
-    expect(pastDates('2027-04-20', [], w, false)).toBeNull();
-    expect(pastDates('2027-04-20', ['2027-04-10', '2027-04-17'], w, false)).toBe('3 or 10 days late');
+    expect(waiterOf(c({ ...held, owners: [{ personId: 'q' }] } as unknown as Partial<Commitment>), data, w, 'y')).toMatchObject({ end: '10 days late', waits: 'waits for both', late: true, state: 'late', owners: ['Salma Nasser'] });
+    // To the client themselves it only waits.
+    expect(waiterOf(c({ ...held, owners: [{ personId: 'q' }] } as unknown as Partial<Commitment>), data, w, 'q')).toMatchObject({ end: 'waits for both', waits: null, late: false, state: 'open' });
+    expect(waiterOf(c({ ...held, owners: [{ personId: 'y' }] } as unknown as Partial<Commitment>), data, w, 'y')).toMatchObject({ end: '10 days late', waits: null, late: true, state: 'late' });
+    expect(waiterOf(c({ owners: [{ personId: 'y' }] } as unknown as Partial<Commitment>), data, w, 'y')).toMatchObject({ end: 'Due 18 Apr', late: false });
+    expect(waiterOf(c({ delivered: { on: today, daysAfter: 0 } }), data, w, 'y').end.replaceAll('\u00A0', ' ')).toBe('Delivered on 10 Mar');
   });
 });

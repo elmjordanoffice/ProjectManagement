@@ -8,6 +8,7 @@ import { ends, failed, kept, sentBy, unseen, type PressIn } from './fromPanel';
 import { onChangeEnded } from './heard';
 import { forgetAllButWaiting, forgetKept, forgetOthers, isKeptFor } from './kept';
 import { kv } from './kv';
+import { forgetOpened } from './openFile';
 import { cacheOwner, leftByAnother, sessionEnded, setCacheOwner, setLeftBy, setSessionEnded, watchOwner } from './owner';
 import { faultOf } from './readErrorText';
 import { isAccount, refused, rereadAfterConflict, rereadMatters, staysRead } from './reread';
@@ -189,7 +190,7 @@ export function refreshKept(): void {
   void queryClient.invalidateQueries();
 }
 /** Raised when the shape of cached answers changes, so an old cache is discarded rather than misread. */
-export const CACHE_VERSION = 'phase3-ux-1';
+export const CACHE_VERSION = 'new-look-2';
 
 const leaving = new Set<() => void>();
 
@@ -236,6 +237,7 @@ export async function clearLocalData({ signedOut = false } = {}): Promise<boolea
     forgetKept();
     tab.forget();
   } else forgetAllButWaiting();
+  forgetOpened();
   if (persister) await persister.removeClient();
   // Only now: whoever leaves loads the app anew, which would cut short what is still being taken away.
   if (held) leaveNow();

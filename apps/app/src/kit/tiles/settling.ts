@@ -75,7 +75,7 @@ export class Settling {
   /** It has been drawn otherwise. */
   goes(foot: HTMLElement, was: Stood, how: { still: boolean; colour: string; rtl: boolean }): void {
     // What the page has read again changes the foot once more while a question is on its way, which goes on.
-    if (this.sent && !!foot.querySelector('[data-go]') === !!was.button) this.changes(foot, was);
+    if (this.sent && foot.querySelector('[data-go]') === (was.button?.node ?? null)) this.changes(foot, was);
     else this.turns(foot, was, how);
   }
 
@@ -92,7 +92,8 @@ export class Settling {
   private turns(foot: HTMLElement, was: Stood, { still, colour, rtl }: { still: boolean; colour: string; rtl: boolean }): void {
     const going = this.going();
     const { sent } = this;
-    this.stop();
+    // With less motion nothing is on its way to be taken back, and what was fading in goes on.
+    if (!still) this.stop();
     const lower = still ? 0 : this.page.changed(foot);
     const now = this.read(foot);
     const other = (one: Stood, two: Stood) => [...one.ticks].flatMap(([id, tick]) => (two.ticks.has(id) ? [] : [tick]));
@@ -107,7 +108,9 @@ export class Settling {
     };
     const over = this.over(tileOf(foot));
     const goes = goneFrom(was, now);
-    if (was.button && !now.button && came.length) {
+    // Another button may stand where the one that was pressed stood, for whoever is still to be reached.
+    const others = was.button?.node !== now.button?.node;
+    if (was.button && others && came.length) {
       const ways = this.parts(over, { button: was.button.box, ticks: came.map((tick) => tick.box) }, 1, { way: 0, speed: 0 }, colour, rtl);
       this.plays(laid(over, was.button), ways.map((p) => ({ opacity: 1 - part(p, 0, WORDS) })), lasts(ways.length));
       moves(ways.map((p) => gently(part(p, ...ASIDE))));
@@ -117,7 +120,7 @@ export class Settling {
       return;
     }
     moves(framesOf({ way: 0, speed: 0 }, 1, folds.opens));
-    const back = now.button && !was.button && went.length ? now.button : null;
+    const back = now.button && others && went.length ? now.button : null;
     if (back) {
       const button = { ...back.box, y: back.box.y + lower };
       const ways = this.parts(over, { button, ticks: sent?.ticks ?? went.map((tick) => tick.box) }, 0, going ?? { way: 1, speed: 0 }, colour, rtl);

@@ -34,6 +34,7 @@ import {
   type Person,
   type StackCard,
 } from '@/kit';
+import { Drop } from '@/kit/parts';
 import { page, useSay, type Stories } from '../story';
 
 /** Each part of a page of tiles by itself: with the sample project's own figures, with more than it will ever hold, and with nothing in it. */
@@ -326,15 +327,15 @@ function Times() {
             <MoveBars
               today={TODAY}
               rows={[
-                { id: 'a', was: ['2027-01-21', '2027-02-10'], now: ['2027-03-10', '2027-03-21'], holds: true },
-                { id: 'b', was: ['2027-01-25', '2027-02-14'], now: ['2027-03-10', '2027-03-17'], holds: true },
+                { id: 'a', was: ['2027-01-21', '2027-02-10'], now: ['2027-03-10', '2027-03-21'] },
+                { id: 'b', was: ['2027-01-25', '2027-02-14'], now: ['2027-03-10', '2027-03-17'] },
                 { id: 'c', was: ['2027-02-28', '2027-02-28'], now: ['2027-04-04', '2027-04-04'] },
               ]}
               said={say('Three tasks, before and after they are moved', 'ثلاث مهام، قبل نقلها وبعده')}
             />
           }
         >
-          <Words tone="mute">{say('Moving them, and what follows, takes go-live from 22 August to 26 September.', 'نقلها مع ما يليها ينقل التشغيل من 22 أغسطس إلى 26 سبتمبر.')}</Words>
+          <Words tone="mute">{say('Moving them, and what follows, takes go-live in the plan from 22 August to 26 September.', 'نقلها مع ما يليها ينقل التشغيل في الخطة من 22 أغسطس إلى 26 سبتمبر.')}</Words>
         </WithDrawing>
         <TileActs>
           <Second {...press}>{say('Move 24 tasks', 'نقل 24 مهمة')}</Second>
@@ -433,6 +434,23 @@ function Over() {
   );
 }
 
+/** Words that open a menu: a short one, and names as long as they may be, in either language and with both in one. */
+function Drops() {
+  const say = useSay();
+  const names = [say('A longer review', 'مراجعة أطول'), LONG.slice(0, 80), LONG_AR.slice(0, 80), say('Assumption wrong: The client names its sponsor and single point of contact', 'افتراض خاطئ: The client names its sponsor and single point of contact on time')];
+  return (
+    <Sheet name={say('Menus', 'القوائم')}>
+      <Tile>
+        {names.map((name) => (
+          <Drop key={name} record label={say('Changes', 'التغييرات')} opens={{ menu: true, open: false }} {...press}>
+            {name}
+          </Drop>
+        ))}
+      </Tile>
+    </Sheet>
+  );
+}
+
 const stories: Stories = {
   heads: page(() => <Heads />),
   tones: page(() => <Tones />),
@@ -442,6 +460,7 @@ const stories: Stories = {
   days: page(() => <Times />),
   others: page(() => <Others />),
   over: page(() => <Over />),
+  drops: page(() => <Drops />),
 };
 
 export default stories;

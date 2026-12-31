@@ -1,21 +1,26 @@
 /**
- * What Team and roles says (docs/ui/pages/roles.md section 9; docs/ui/pages/sheets-states.md section 10): who is on the
+ * What People says of the team (docs/ui/pages/roles.md section 9; docs/ui/pages/sheets-states.md section 10): who is on the
  * project and on which side, the weeks ahead of our own people, who answers for each deliverable, one person's facts, and
  * adding, correcting and inviting somebody. What the app already calls a role or a party is in `messages`. In Arabic a person is «شخص», so nobody
  * is given a gender.
  */
+import { chainWords } from './chainWords';
 import { ARABIC, secondCount } from './counts';
 import { formatDate, formatNumber, interpolate, isolate, pluralise, type Locale, type Plural } from './format';
 import { isolateName, joinList, personName } from './names';
+import { slipDue, type SlipBit } from './slipWords';
 
 const plural = (p: Plural): Plural => p;
 
 const words = {
   en: {
-    shut: plural({ one: 'One can’t sign in yet', other: '{count} can’t sign in yet' }),
+    /** How many are on it, right after the page's name, "People", where what it says first is what waits. */
+    crew: '{people} in {parties}',
+    crewParties: plural({ one: '1 party', other: '{count} parties' }),
+    many: 'More planned than their weeks hold',
     noAccount: 'Can’t sign in yet',
     you: 'You',
-    views: { label: 'What is shown', team: 'Team', duties: 'Responsibilities', more: 'More' },
+    views: { team: 'Team', duties: 'Responsibilities', more: 'More' },
     people: plural({ one: '1 person', other: '{count} people' }),
     sides: { internal: 'Our side', client: 'The client', vendor: 'The vendor', partner: 'The partner', sponsor: 'The sponsor’s side' },
     /** Where the project has more than one of them. */
@@ -52,8 +57,10 @@ const words = {
     duties: {
       deliverable: 'Deliverable',
       parts: { A: 'Answers for it', R: 'Does the work', C: 'Is asked', I: 'Is told' },
-      due: 'due {date}',
+      due: 'Due {date}',
       dueColumn: 'Due',
+      /** At the table's edge, where some of the people wait past it. */
+      morePeople: plural({ one: '1 more person', other: '{count} more people' }),
       noPart: 'No part in it',
       letter: '{letter}, {part}',
       choose: 'Choose',
@@ -113,7 +120,6 @@ const words = {
       needsName: 'Write their name first.',
       job: 'Job title',
       another: 'Another company',
-      anotherNote: 'It comes onto the project with them',
       company: 'The company’s name',
       needsCompany: 'Write the company’s name first.',
       here: 'This company is on the project already. Choose it above.',
@@ -210,10 +216,12 @@ const words = {
     },
   },
   ar: {
-    shut: plural({ one: 'شخص واحد لا يمكنه الدخول بعد', two: 'شخصان لا يمكنهما الدخول بعد', few: '{count} أشخاص لا يمكنهم الدخول بعد', many: '{count} شخصًا لا يمكنهم الدخول بعد', other: '{count} شخص لا يمكنهم الدخول بعد' }),
+    crew: '{people} في {parties}',
+    crewParties: plural({ one: 'طرف واحد', two: 'طرفين', few: '{count} أطراف', many: '{count} طرفًا', other: '{count} طرف' }),
+    many: 'عمل يفوق أيام أسابيعهم',
     noAccount: 'الدخول غير متاح بعد',
     you: 'أنت',
-    views: { label: 'ما يظهر', team: 'الفريق', duties: 'المسؤوليات', more: 'المزيد' },
+    views: { team: 'الفريق', duties: 'المسؤوليات', more: 'المزيد' },
     people: plural({ zero: 'لا أشخاص', one: 'شخص واحد', two: 'شخصان', few: '{count} أشخاص', many: '{count} شخصًا', other: '{count} شخص' }),
     sides: { internal: 'فريقنا', client: 'العميل', vendor: 'المورّد', partner: 'الشريك', sponsor: 'جهة الراعي' },
     others: { vendor: 'مورّد', partner: 'شريك' },
@@ -232,7 +240,7 @@ const words = {
       title: 'العمل المخطط كل أسبوع، مقابل {line}',
       line: plural({ one: 'يوم واحد', two: 'يومين', few: '{count} أيام', many: '{count} يومًا', other: '{count} يوم' }),
       varied: 'الأيام المتاحة',
-      none: 'لا عمل مخططًا',
+      none: 'لا مهام مخططة',
       over: plural({
         one: 'أكثر من {line} في أسبوع واحد: {most} في أسبوع {date}',
         two: 'أكثر من {line} في أسبوعين، وأقصاها {most} في أسبوع {date}',
@@ -240,7 +248,7 @@ const words = {
         many: 'أكثر من {line} في {count} أسبوعًا، وأقصاها {most} في أسبوع {date}',
         other: 'أكثر من {line} في {count} أسبوع، وأقصاها {most} في أسبوع {date}',
       }),
-      days: plural({ one: 'متأخر يومًا واحدًا', two: 'متأخر يومين', few: 'متأخر {count} أيام', many: 'متأخر {count} يومًا', other: 'متأخر {count} يوم' }),
+      days: plural({ one: 'متأخرة يومًا واحدًا', two: 'متأخرة يومين', few: 'متأخرة {count} أيام', many: 'متأخرة {count} يومًا', other: 'متأخرة {count} يوم' }),
       late: '، ولم يُخطط له من جديد.',
       undated: 'لم يُخطط له من جديد.',
       more: plural({ one: 'ومثله عمل آخر', two: 'ومثله عملان آخران', few: 'ومثله {count} أعمال أخرى', many: 'ومثله {count} عملًا آخر', other: 'ومثله {count} عمل آخر' }),
@@ -255,6 +263,7 @@ const words = {
       parts: { A: 'المسؤول عنه', R: 'المنفّذ', C: 'يُستشار', I: 'يُبلَّغ' },
       due: 'الموعد {date}',
       dueColumn: 'الموعد',
+      morePeople: plural({ one: 'شخص آخر', two: 'شخصان آخران', few: '{count} أشخاص آخرين', many: '{count} شخصًا آخر', other: '{count} شخص آخر' }),
       noPart: 'بلا دور فيه',
       letter: '{letter}، {part}',
       choose: 'اختيار',
@@ -313,7 +322,6 @@ const words = {
       needsName: 'يلزم كتابة الاسم أولًا.',
       job: 'المسمّى الوظيفي',
       another: 'شركة أخرى',
-      anotherNote: 'تدخل المشروع مع هذا الشخص',
       company: 'اسم الشركة',
       needsCompany: 'يلزم كتابة اسم الشركة أولًا.',
       here: 'هذه الشركة في المشروع بالفعل، ويمكن اختيارها أعلاه.',
@@ -414,9 +422,19 @@ export type TeamStays = keyof (typeof words)['en']['adding']['stays'];
 type SeesOf = keyof (typeof words)['en']['asking']['sees'];
 const FEW_DAYS = (n: number) => `${ARABIC.masculine[n]} أيام`;
 
-/** The words of Team and roles, `today` being the project's day: a date in its year leaves the year out. */
+/** When a piece of work is owed: its day, the second while the contract gives two, and how many days ago that was. */
+export interface TeamOwed {
+  on: string;
+  or: string | null;
+  lateBy: number;
+  /** A date of the contract, and no task. */
+  milestone: boolean;
+}
+
+/** The words of the team's two views in People, `today` being the project's day: a date in its year leaves the year out. */
 export function teamPageWords(locale: Locale, today: string) {
   const w = words[locale];
+  const { late: lateBy } = chainWords(locale, today);
   const day = (on: string) => formatDate(locale, on, on.slice(0, 4) === today.slice(0, 4) ? 'dayMonth' : 'long');
   /** So many working days, as a word: "five days", «خمسة أيام». Nothing where the weeks have different ones. */
   const line = (days: number | null) => (days === null ? w.weeks.varied : locale === 'ar' && days > 2 && days <= 10 ? FEW_DAYS(days) : pluralise(locale, w.weeks.line, days, { count: secondCount(locale, days) }));
@@ -426,7 +444,7 @@ export function teamPageWords(locale: Locale, today: string) {
     day,
     /** Over a drawing's weeks, where a month's whole name has no room. */
     shortDay: (on: string) => formatDate(locale, on, 'short'),
-    shutOf: (n: number) => pluralise(locale, w.shut, n),
+    crewOf: (people: number, parties: number) => interpolate(w.crew, { people: formatNumber(locale, people), parties: pluralise(locale, w.crewParties, parties) }),
     sideOf: (side: string, people: string) => interpolate(w.side, { side, people }),
     actOf: (act: string, name: string) => interpolate(w.of, { act, name: isolateName(locale, name) }),
     messageToOf: (name: string) => named(w.messageTo, name),
@@ -453,6 +471,13 @@ export function teamPageWords(locale: Locale, today: string) {
     changeOfOf: (name: string) => interpolate(w.duties.changeOf, { name: isolateName(locale, name) }),
     partOf: (letter: Letter) => w.duties.parts[letter],
     letterOf: (letter: Letter) => interpolate(w.duties.letter, { letter, part: w.duties.parts[letter] }),
+    /** The day a piece of work is owed on, how late it is once that has passed, and the two as a line. */
+    owedOf: ({ on, or, lateBy: past, milestone }: TeamOwed): { day: string; late: string | null; line: SlipBit[] } => {
+      const day = slipDue({ locale, today }, { on, or });
+      const late = past > 0 ? lateBy(past, milestone) : null;
+      return { day, late, line: [{ words: interpolate(w.duties.due, { date: day }) + (late ? (locale === 'ar' ? '، ' : ', ') : '') }, ...(late ? [{ words: late, strong: true, late: true }] : [])] };
+    },
+    morePeopleOf: (n: number) => pluralise(locale, w.duties.morePeople, n),
     confirmAllOf: (n: number) => pluralise(locale, w.drafts.confirmAll, n),
     addFromOf: (side: string) => interpolate(w.adding.from, { side: isolateName(locale, side) }),
     addedOf: (person: string, company: string | null) => interpolate(w.adding.added, { names: joinList(locale, [personName(locale, person), ...(company ? [isolateName(locale, company)] : [])]) }),

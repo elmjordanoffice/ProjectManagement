@@ -110,7 +110,7 @@ export const plansEn = {
       releases: {
         title: 'Releases and sprints',
         why: 'Each release, the contract milestone it delivers, and the sprints it is planned across.',
-        columns: { release: 'Release', milestone: 'Milestone', due: 'Due', planned: 'Planned', sprints: 'Sprints', scope: 'Scope' },
+        columns: { release: 'Release', milestone: 'Milestone', due: 'Due', planned: 'Planned', sprints: 'Runs in', scope: 'Scope' },
       },
       buffer: { title: 'Time held back', why: 'Time kept before acceptance dates, so one late task does not cost a deadline.' },
       dependencies: { title: 'What the schedule waits on', why: 'Inputs from the client or others that the dates depend on.' },
@@ -160,6 +160,14 @@ export const plansEn = {
     added: 'Added: {label}',
     changed: 'Changed: {label}',
     removed: 'Removed: {label}',
+    /** On its own first page: how much it holds. */
+    holds: {
+      stakeholders: plural({ one: '1 stakeholder', other: '{count} stakeholders' }),
+      responsibilities: plural({ one: '1 deliverable', other: '{count} deliverables' }),
+      risks: plural({ one: '1 risk', other: '{count} risks' }),
+      communication: plural({ one: '1 message', other: '{count} messages' }),
+    },
+    holdsNone: 'Nothing in it yet',
   },
   plans: {
     title: 'Charter and plans',
@@ -174,7 +182,7 @@ export const plansEn = {
       C: { short: 'C', name: 'Consulted', hint: 'Asked before it is decided' },
       I: { short: 'I', name: 'Informed', hint: 'Told once it is done' },
     },
-    origins: { contract: 'From the contract', plan: 'From the Schedule', team: 'From the team list', deputy: 'Suggested by Deputy', deputyConfirmed: 'Suggested by Deputy, confirmed', handWritten: 'Written by hand for the demo', manager: 'Edited by hand' },
+    origins: { contract: 'From the contract', plan: 'From the Schedule', team: 'From the team list', deputy: 'Suggested by Deputy', manager: 'Edited by hand' },
     refKinds: { fact: 'Fact', answer: 'Answer', finding: 'Issue' },
     statuses: { none: 'Not drafted', draft: 'Draft', approved: 'Approved', changes: 'Approved, new version in draft' },
     version: 'Version {number}',
@@ -229,6 +237,7 @@ export const plansEn = {
       rhythmNoSource: '“{rhythm}”',
       openRhythm: 'Not settled: the contract gives {rhythms}',
       note: '{name}: {says}',
+      twoDates: 'The contract gives two dates for {name}: {first} and {second}',
       /** Above the notes beside an approved version, which keeps the words it was approved with. */
       beside: 'What the project’s records say today. The approved version itself has not changed.',
     },
@@ -267,7 +276,7 @@ export const plansEn = {
       answer: 'The project manager’s answer',
     },
     daysToPay: plural({ one: 'Paid within 1 day', other: 'Paid within {count} days' }),
-    handWritten: 'Test text: what Deputy would suggest here was written by hand for the demo. It is not Deputy’s work.',
+    withDeputy: 'With Deputy’s suggestions',
     draftOne: 'Draft this plan',
     draftLanguage: 'Write in',
     draftStarted: 'Drafting has started. The sections from the contract and the team are ready now.',

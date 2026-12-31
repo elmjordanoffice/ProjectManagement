@@ -7,6 +7,7 @@ import { sql, type Tx } from '@almodeer/db';
 import { constraintForMove, wouldCreateCycle } from '@almodeer/schedule';
 import { TRPCError } from '@trpc/server';
 import { requireManager } from '../access';
+import { relinking, type Changing } from './movedWith';
 import { calendarOf, POSITION_GAP, type ScheduleMode } from './snapshot';
 
 export type TaskFacts = {
@@ -143,7 +144,7 @@ export async function addTask(tx: Tx, who: { orgId: string; userId: string }, in
 /** Links two tasks of a project, for the managers; never a summary task, and never into a loop. */
 export async function addTaskLink(
   tx: Tx,
-  who: { orgId: string },
+  who: Changing,
   input: { predecessorId: string; successorId: string; type: 'FS' | 'SS' | 'FF' | 'SF'; lag: number; lagUnit: 'd' | '%' },
 ): Promise<{ id: string; version: number }> {
   const [before, after] = [await taskFacts(tx, input.predecessorId), await taskFacts(tx, input.successorId)];
@@ -152,10 +153,12 @@ export async function addTaskLink(
   if (before.has_children || after.has_children) throw new TRPCError({ code: 'BAD_REQUEST', message: 'summaryLink' });
   const graph = await linkGraph(tx, before.project_id);
   if (wouldCreateCycle(graph.links, before.id, after.id, graph.tasks)) throw new TRPCError({ code: 'BAD_REQUEST', message: 'wouldLoop' });
-  const row = (
-    await tx.execute<{ id: string; version: number }>(sql`insert into task_link (id, org_id, project_id, predecessor_id, successor_id, type, lag, lag_unit)
-                                         values (app.uuidv7(), ${who.orgId}, ${before.project_id}, ${before.id}, ${after.id}, ${input.type}, ${input.lag}, ${input.lagUnit})
-                                         returning id, version`)
-  ).rows[0]!;
-  return { id: row.id, version: row.version };
+  return relinking(tx, who, before.project_id, async () => {
+    const row = (
+      await tx.execute<{ id: string; version: number }>(sql`insert into task_link (id, org_id, project_id, predecessor_id, successor_id, type, lag, lag_unit)
+                                           values (app.uuidv7(), ${who.orgId}, ${before.project_id}, ${before.id}, ${after.id}, ${input.type}, ${input.lag}, ${input.lagUnit})
+                                           returning id, version`)
+    ).rows[0]!;
+    return { id: row.id, version: row.version };
+  });
 }

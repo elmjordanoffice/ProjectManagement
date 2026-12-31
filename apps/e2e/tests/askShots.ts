@@ -31,8 +31,8 @@ const Q7 = 'Write the client an email about the delay.';
 const Q9 = 'كم استغرق اعتماد Qamar لبيئة الاستضافة؟';
 const Q10 = 'When will the app most likely finish?';
 const Q11 = 'Which clause covers the warranty?';
-const Q1_SAYS = 'The lesson recorded on that project says the approval came seven weeks after the request.';
-const Q9_SAYS = 'ويذكر الدرس المسجَّل في ذلك المشروع أن الاعتماد جاء بعد سبعة أسابيع من الطلب.';
+const Q1_SAYS = 'The approval came seven weeks after the request.';
+const Q9_SAYS = 'جاء الاعتماد بعد سبعة أسابيع من الطلب.';
 /** Hana's two-source answer, in English or in Arabic. */
 const answerIn = (p: Page, ar: boolean, all = true) => (ar ? ask(p, ar, Q9, all, Q9_SAYS) : ask(p, ar, Q1, all, Q1_SAYS));
 
@@ -102,7 +102,7 @@ export function askShots(): AskShot[] {
       ready: async (p, ar) => {
         await search(p, ar, 'zebra crossing', true);
         // A page keeps the words apart by an element of their own, without the marks.
-        await expect(p.getByText(interpolate(searching(ar).nothing, { words: 'zebra crossing' }).replace(/[\u2068\u2069]/g, ''))).toBeVisible();
+        await expect(p.getByText(interpolate(searching(ar).nowhere, { words: 'zebra crossing' }).replace(/[\u2068\u2069]/g, ''))).toBeVisible();
       },
     },
     { name: 'ask-answer', signedIn: true, as: 'hana', path: '/today', project, touch: true, ready: (p, ar) => answerIn(p, ar) },
@@ -141,7 +141,7 @@ export function askShots(): AskShot[] {
       ready: async (p, ar) => {
         await answerIn(p, ar);
         await region(p, ar).getByRole('button', { name: searching(ar).helped, exact: true }).click();
-        await expect(region(p, ar).getByText(searching(ar).noted, { exact: true })).toBeVisible();
+        await expect(region(p, ar).getByRole('button', { name: searching(ar).change, exact: true })).toBeVisible();
         await p.mouse.move(0, 0);
       },
     },
@@ -190,7 +190,9 @@ export function askShots(): AskShot[] {
       touch: true,
       ready: async (p, ar) => {
         // What Ask's own search found all the same, and that Deputy gave no answer over it.
-        await ask(p, ar, Q4, true, wordsOf(ar).m.ask.matching.other);
+        // Arabic counts two lines, a few and many each in words of their own.
+        const { one, two, few, many, other } = wordsOf(ar).m.ask.matching;
+        await ask(p, ar, Q4, true, new RegExp([one, two, few, many, other].filter(Boolean).join('|')));
         await expect(p.locator('[id^="palette-all-"]').first()).toBeVisible();
       },
     },

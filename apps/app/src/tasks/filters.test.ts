@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { WORK_PARTS } from '@almodeer/charts';
+import { ar, en } from '@almodeer/i18n';
 import type { Commitment } from '../commitments/data';
 import type { PlanSnapshot } from '../plan/data';
 import { visibleRows } from '../plan/visibleRows';
 import {
   activeCount,
   filterFacts,
+  filterNames,
   filtersFrom,
   filtersParse,
   inWindow,
@@ -143,6 +145,15 @@ describe('the Late filter', () => {
     expect(kept.length).toBe(snapshot.counts.late);
     expect(visibleRows(snapshot.tasks, new Set(), 'late', null).map((x) => x.id)).toEqual(['late', 'lateAndWaiting']);
   });
+
+  it('keeps what holds go-live, and nothing while no work leads to it', () => {
+    const held = { ...snapshot, tasks: rows.map((x) => ({ ...x, critical: x.id === 'late' })) } as unknown as PlanSnapshot;
+    const kept = (keyDate: object) => {
+      const facts = filterFacts({ ...held, keyDate: keyDate as PlanSnapshot['keyDate'] }, new Set());
+      return held.tasks.filter((x) => keeps(facts.task(x), with_({ switches: ['critical'] }), today, week)).map((x) => x.id);
+    };
+    expect([kept({ taskId: 'live' }), kept({ taskId: 'live', unlinked: { workEnds: '2027-04-30', work: true } })]).toEqual([['late'], []]);
+  });
 });
 
 describe('the words for what can start', () => {
@@ -217,5 +228,19 @@ describe('a part of the work bar opening the commitments list', () => {
     expect(keeps(facts.commitment(commitments.find((c) => c.taskId === 'laterButAtRisk')!), with_({ work: ['atRisk'] }), today, week)).toBe(true);
     // Without the bar's facts, the list reads no place on the bar.
     expect(filterFacts(snapshot, new Set()).commitment(commitments[0]!).work).toBeNull();
+  });
+});
+
+describe('the names of what narrows a list', () => {
+  const choices = { people: [{ id: 'yousef', name: 'Yousef Karim' }], parties: [{ id: 'client', name: 'Qamar Health Cluster' }], phases: [{ id: '1', name: 'Build' }], myPersonId: null };
+  const chosen: Filters = { ...NO_FILTERS, switches: ['risk'], due: 'thisWeek', people: ['yousef', NOBODY], party: 'client', phase: '1', work: ['late'] };
+
+  it('are the words each was chosen by, as they stand within a line', () => {
+    expect(filterNames(chosen, choices, { m: en, locale: 'en' })).toEqual(['late or at risk', 'late', 'this week', 'Yousef Karim', 'no one assigned', 'Qamar Health Cluster', 'Build']);
+    expect(filterNames(chosen, choices, { m: ar, locale: 'ar' })).toHaveLength(activeCount(chosen));
+  });
+
+  it('leave out whoever is no longer there to choose', () => {
+    expect(filterNames({ ...NO_FILTERS, people: ['gone'] }, choices, { m: en, locale: 'en' })).toEqual([]);
   });
 });

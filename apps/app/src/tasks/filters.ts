@@ -7,6 +7,7 @@
  */
 import { WORK_PARTS, type WorkPartKind } from '@almodeer/charts';
 import { isLateOrAtRisk } from '@almodeer/domain';
+import { isolateName, type Locale, type Messages } from '@almodeer/i18n';
 import type { Commitment } from '../commitments/data';
 import { workPlace, type WorkPlace } from '../overview/answers';
 import type { PlanSnapshot, PlanTask } from '../plan/data';
@@ -118,6 +119,21 @@ export function activeCount(f: Filters): number {
   return f.people.length + Number(!!f.party) + Number(!!f.phase) + Number(!!f.status) + Number(!!f.due) + f.switches.length + Number(f.work.length > 0) + Number(!!f.start);
 }
 
+/** What narrows a list, in the words it was chosen by: "late or at risk", "Yousef Karim". */
+export function filterNames(f: Filters, choices: FilterChoices, { m, locale }: { m: Messages; locale: Locale }): string[] {
+  const w = m.find.filters;
+  const low = (words: string) => (locale === 'en' ? words.charAt(0).toLowerCase() + words.slice(1) : words);
+  const named = (of: readonly { id: string; name: string }[], id: string | null) => of.filter((x) => x.id === id).map((x) => isolateName(locale, x.name));
+  return [
+    ...f.switches.map((k) => low(m.tasks.filters[k])),
+    ...f.work.map((k) => low(w.parts[k])),
+    ...(f.due ? [low(w.windows[f.due])] : []),
+    ...f.people.flatMap((id) => (id === NOBODY ? [low(m.tasks.filters.unassigned)] : named(choices.people, id))),
+    ...named(choices.parties, f.party),
+    ...named(choices.phases, f.phase),
+  ];
+}
+
 export function sameFilters(a: Filters, b: Filters): boolean {
   const left = paramsOf(a);
   const right = paramsOf(b);
@@ -202,11 +218,11 @@ export function keeps(item: Filterable, f: Filters, today: string, weekStart: nu
  * Reads tasks and commitments in the filter's terms, from the plan. `atRisk` holds the tasks that
  * are commitments late or at risk, so that switch means the same on All tasks as on Commitments. With `bar`, a
  * commitment's place on the work bar is read as the bar reads it (workPlace), from the commitments'
- * today and, for the sponsor, the dated reasons only.
+ * today and, for the sponsor, the dated reasons only. While no work leads to go-live, none holds it.
  */
-export function filterFacts(snapshot: Pick<PlanSnapshot, 'tasks' | 'people'> & Partial<Pick<PlanSnapshot, 'today'>>, atRisk: ReadonlySet<string>, bar?: { today: string; dated: boolean }) {
+export function filterFacts(snapshot: Pick<PlanSnapshot, 'tasks' | 'people'> & Partial<Pick<PlanSnapshot, 'today' | 'keyDate'>>, atRisk: ReadonlySet<string>, bar?: { today: string; dated: boolean }) {
   const byId = new Map(snapshot.tasks.map((x) => [x.id, x]));
-  const { today } = snapshot;
+  const { today, keyDate } = snapshot;
   const partyOf = new Map(snapshot.people.map((p) => [p.id, p.partyId]));
   const phaseOf = (id: string): string | null => {
     let top: string | null = null;
@@ -225,7 +241,7 @@ export function filterFacts(snapshot: Pick<PlanSnapshot, 'tasks' | 'people'> & P
         due: x.due ?? x.finish,
         delivered: !!x.delivered,
         late: x.late,
-        critical: x.critical && x.status !== 'done',
+        critical: x.critical && x.status !== 'done' && !keyDate?.unlinked,
         waiting: x.waiting,
         risk: atRisk.has(x.id),
         work: null,
@@ -243,7 +259,7 @@ export function filterFacts(snapshot: Pick<PlanSnapshot, 'tasks' | 'people'> & P
         due: c.due,
         delivered: !!c.delivered,
         late: c.overdue,
-        critical: !!x?.critical && !c.kept,
+        critical: !!x?.critical && !c.kept && !keyDate?.unlinked,
         waiting: c.waitsToStart,
         risk: isLateOrAtRisk(c),
         work: bar ? workPlace(c, bar.today, bar.dated) : null,

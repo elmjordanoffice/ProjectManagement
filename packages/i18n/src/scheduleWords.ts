@@ -4,12 +4,11 @@
  * them. In Arabic a task is feminine throughout, a date of the contract and a milestone masculine.
  */
 import { chainWords } from './chainWords';
-import { deliveredDayText, deliveredText, type DeliveredForWords } from './finishWords';
+import { deliveredDayText, deliveredText, unlinkedItsWords, type DeliveredForWords } from './finishWords';
 import { formatDate, formatPercent, intlTag, interpolate, isolate, pluralise, type Locale, type Plural } from './format';
 import { scheduleAr } from './messages/scheduleAr';
 import { scheduleEn } from './messages/scheduleEn';
 import { firstName, isolateName, joinList, names as nameList } from './names';
-import { slipLateness } from './slipWords';
 
 const words = (locale: Locale): typeof scheduleEn => (locale === 'ar' ? scheduleAr : scheduleEn);
 
@@ -36,12 +35,14 @@ export function scheduleWords(locale: Locale, today: string) {
     day,
     long,
     dueDays: due,
+    /** Of a milestone of the contract, in the place of a day in the plan. */
+    unlinked: unlinkedItsWords(locale).title,
     /** A month on an axis, or over the days of a list. */
     month: (on: string, whole = false) => (whole ? new Intl.DateTimeFormat(intlTag(locale), { month: 'long', timeZone: 'UTC' }).format(new Date(on)) : formatDate(locale, on, 'month')),
     percent: (share: number) => isolate(formatPercent(locale, share / 100)),
     late: chain.workLate,
     /** Past the contract's date, or the two it holds, by so many days: a task's in the feminine, a milestone's in the masculine. */
-    past: (days: number, or?: number, milestone = false) => (or !== undefined && or !== days ? slipLateness(locale, days, or) : milestone ? slipLateness(locale, days) : chain.workLate(days)),
+    past: (days: number, or?: number, milestone = false) => chain.late(days, milestone, or),
     names: (list: readonly string[], short = false) => nameList(locale, short ? list.map(firstName) : list),
     list: (items: readonly string[]) => joinList(locale, items),
     /** How the contract's dates have been kept so far, the missed ones first. Nothing where none of it is known, or a project that is done has nothing to add. */

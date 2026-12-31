@@ -3,38 +3,37 @@ import { useQuery } from '@tanstack/react-query';
 import type { Matter } from '@almodeer/domain';
 import { headlines, outgoingPageWords } from '@almodeer/i18n';
 import type { TileSize } from '@almodeer/tokens';
-import { Done, Go, LeadFoot, LeadLine, Loading, NotLoaded, NotSaved, Second, Third, Tile, TileActs, useLook, usePage, Words } from '../../kit';
+import { Done, Facts, Go, LeadFoot, LeadLine, Loading, NotLoaded, NotSaved, Second, Third, Tile, TileActs, useLook, usePage, Words } from '../../kit';
 import { heardAs } from '../../kit/Heard';
 import { Target } from '../../kit/Target';
 import { useTRPC } from '../../lib/trpc';
-import { useOutgoing } from '../../living/data';
+import { useDeliveries } from '../../living/data';
 import { useReadableContract } from '../../screens/hooks';
 import { PAGE_HREF } from '../../shell/navOrder';
-import { AsideTile } from '../AsideParts';
-import { isAside } from '../aside';
 import type { DateMet } from '../chain';
 import { useDayPage, useSays } from '../day';
+import { HandEnds, HandSays } from '../hand/Parts';
+import { leaving } from '../leave';
 import { spoken } from '../says';
-import { LateTile } from './Late';
-import type { Lead } from './leading';
+import { acceptanceOf, paymentOf, type Opening } from './leading';
 import { factsByKind } from './ready';
 
-/** The page's one dark tile: what matters most today, and the one thing to do about it. */
-export function LeadTile({ lead, matter }: { lead: Lead; matter: Matter | undefined }) {
-  if (matter?.kind === 'chain' || matter?.kind === 'late') return <LateTile matter={matter} lead />;
-  if (matter && isAside(matter)) return <AsideTile matter={matter} lead />;
-  if (lead.kind === 'facts') return <FactsLead count={lead.count} />;
-  if (lead.kind === 'met') return <MetTile met={lead.met} />;
-  return lead.kind === 'plan' ? <PlanTile /> : <ContractTile />;
+/** What the page says where nothing waits to be done: the contract date that was just met, or what the project needs first. `dark`: nothing else has the page's dark tile. */
+export function OpeningTile({ of, dark }: { of: Opening; dark: boolean }) {
+  if (of.kind === 'met') return <MetTile met={of.met} dark={dark} />;
+  return of.kind === 'plan' ? <PlanTile dark={dark} /> : <ContractTile dark={dark} />;
 }
 
+export type FactsMatter = Extract<Matter, { kind: 'facts' }>;
+
 /** What was read in the contract, by kind, for whoever hasn't checked it yet. */
-function FactsLead({ count }: { count: number }) {
+export function FactsLead({ matter }: { matter: FactsMatter }) {
   const { layout } = useLook();
-  const { go, say } = useDayPage();
+  const { acts, go, say, visit } = useDayPage();
   const contract = useReadableContract();
+  const { busy, error } = visit.of(matter.key);
+  const leave = leaving(matter, { acts, say });
   const wide = layout === 'phone';
-  const kinds = <Kinds />;
   const foot = (
     <LeadFoot>
       <Go arrow {...go({ href: `${PAGE_HREF.documents}/review` })} wide={wide}>
@@ -45,26 +44,32 @@ function FactsLead({ count }: { count: number }) {
           {say.facts.contract}
         </Second>
       ) : null}
+      {leave ? <Third onPress={() => (busy ? undefined : void visit.act(matter.key, leave.does))}>{leave.words}</Third> : null}
     </LeadFoot>
   );
   return (
     <Tile tone="lead" size="lead">
-      <LeadLine {...say.factsToCheck(count)} />
-      <Words tone="mute" style={{ marginTop: 10 }}>
-        {say.facts.note}
-      </Words>
-      {/* On a phone the action would fall under the tab bar after them. */}
-      {wide ? foot : kinds}
-      {wide ? kinds : foot}
+      <HandSays>
+        <LeadLine {...say.factsToCheck(matter.count)} />
+        <Words tone="mute" style={{ marginTop: 10 }}>
+          {say.facts.note}
+        </Words>
+        {wide ? <KindsSaid /> : null}
+      </HandSays>
+      {wide ? null : <Kinds />}
+      {error ? <NotSaved error={error} /> : null}
+      {foot}
+      <HandEnds />
     </Tile>
   );
 }
 
 /** The same where something late comes first: a tile among the others. */
-export function FactsTile({ matter, size }: { matter: Extract<Matter, { kind: 'facts' }>; size?: TileSize }) {
+export function FactsTile({ matter, size }: { matter: FactsMatter; size?: TileSize }) {
   const { acts, go, say, visit } = useDayPage();
   const name = spoken(useSays()(matter));
   const { did, busy, error } = visit.of(matter.key);
+  const leave = leaving(matter, { acts, say });
   return (
     <Tile name={name} size={size}>
       <Words tone="mute">{say.facts.note}</Words>
@@ -76,9 +81,11 @@ export function FactsTile({ matter, size }: { matter: Extract<Matter, { kind: 'f
         ) : (
           <>
             <Second {...go({ href: `${PAGE_HREF.documents}/review` })}>{say.facts.first}</Second>
-            <Third landing={matter.key} onPress={() => (busy ? undefined : void visit.act(matter.key, async () => ({ words: say.notNow.done, undo: await acts.putOff(matter.parts) })))}>
-              {say.notNow.act}
-            </Third>
+            {leave ? (
+              <Third landing={matter.key} onPress={() => (busy ? undefined : void visit.act(matter.key, leave.does))}>
+                {leave.words}
+              </Third>
+            ) : null}
           </>
         )}
       </TileActs>
@@ -86,12 +93,34 @@ export function FactsTile({ matter, size }: { matter: Extract<Matter, { kind: 'f
   );
 }
 
+const useKinds = () => useQuery(useTRPC().reading.items.queryOptions({ projectId: useDayPage().projectId }));
+
+/** The kinds in one run of words, where the thing in hand has no more room: each leads where the tile's own action does. */
+function KindsSaid() {
+  const { say } = useDayPage();
+  const { data } = useKinds();
+  if (!data) return null;
+  return (
+    <View style={{ marginTop: 14 }}>
+      <Facts
+        of={factsByKind(data).map(({ kind, count }) => (
+          <Words key={kind} as="note" tone="mute" piece>
+            <Words weight="600" tone="ink" figures>
+              {String(count)}
+            </Words>{' '}
+            {say.facts.kinds[kind]}
+          </Words>
+        ))}
+      />
+    </View>
+  );
+}
+
 function Kinds() {
   const { scale } = useLook();
   const { width } = usePage();
-  const { projectId, say, go } = useDayPage();
-  const trpc = useTRPC();
-  const read = useQuery(trpc.reading.items.queryOptions({ projectId }));
+  const { say, go } = useDayPage();
+  const read = useKinds();
   if (read.isError) return <NotLoaded error={read.error} onRetry={() => void read.refetch()} />;
   if (!read.data) return <Loading blocks={[{ kind: 'rows', count: 2 }]} />;
   // By the room their letters leave: a kind never runs into the next.
@@ -119,31 +148,33 @@ function Kinds() {
 }
 
 /** A contract date met in the last days, whose work it was, and what it allows. */
-function MetTile({ met }: { met: DateMet }) {
+function MetTile({ met, dark }: { met: DateMet; dark: boolean }) {
   const { layout, locale } = useLook();
-  const { day, say, go, me, openTask, pm } = useDayPage();
-  // Its request waits for the project manager in the milestone's own panel, beside the acceptance.
-  const waits = day.list!.later.find((row) => row.milestone?.taskId === met.taskId);
-  const request = useOutgoing('outgoing', pm).data?.find((d) => d.kind === 'payment_request' && d.status === 'draft');
+  const { say, go, me, openTask, pm } = useDayPage();
+  const deliveries = useDeliveries().data;
+  // The project manager prepares it: its own request, or where that is begun, the milestone's own panel, which holds the acceptance too.
+  const payment = pm ? paymentOf(met.taskId, deliveries) : null;
+  const begin = payment !== null && 'begin' in payment;
   const wide = layout === 'phone';
   const people = met.late.flatMap(({ who }) => (who.name ? [who] : [])).filter((who, i, all) => all.findIndex((one) => one.name === who.name) === i);
   const others = people.filter((who) => who.name !== me);
+  const Main = dark ? Go : Second;
   return (
-    <Tile tone="lead" size="lead">
+    <Tile tone={dark ? 'lead' : 'plain'} size={dark ? 'lead' : 'full'}>
       <LeadLine {...say.dateMet(met.early)} />
       <Words weight="600" record="longer" style={{ marginTop: 14 }}>
         {met.name}
       </Words>
-      {waits?.kind === 'sum' ? <Words tone="mute" style={{ marginBottom: 6 }}>{outgoingPageWords(locale).note.two.title}</Words> : null}
+      {begin && payment.sum ? <Words tone="mute" style={{ marginBottom: 6 }}>{outgoingPageWords(locale).note.two.title}</Words> : null}
       <LeadFoot behind={others.length ? { people: others, words: say.workOf(others.map((who) => who.name)) } : undefined}>
-        {waits || request ? (
-          <Go arrow {...(waits ? openTask(met.taskId) : go({ href: `${PAGE_HREF.documents}/outgoing/${request!.id}` }))} wide={wide}>
+        {payment ? (
+          <Main {...(dark ? { arrow: true } : null)} {...('draft' in payment ? go({ href: `${PAGE_HREF.documents}/outgoing/${payment.draft}` }) : openTask(met.taskId))} wide={wide}>
             {say.met.request}
-          </Go>
+          </Main>
         ) : null}
-        {waits ? null : (
+        {begin ? null : (
           <Second {...openTask(met.taskId)} wide={wide}>
-            {say.met.acceptance}
+            {acceptanceOf(met.taskId, deliveries) ? say.met.acceptance : say.met.milestone}
           </Second>
         )}
       </LeadFoot>
@@ -152,33 +183,34 @@ function MetTile({ met }: { met: DateMet }) {
 }
 
 /** A project with nothing to read yet. */
-function ContractTile() {
+function ContractTile({ dark }: { dark: boolean }) {
   const { locale } = useLook();
   const { say, today } = useDayPage();
-  return <FirstTile words={spoken(headlines.today.contract({ locale, today }))} note={say.contract.note} go={say.contract.add} href={`${PAGE_HREF.documents}?add=1`} />;
+  return <FirstTile dark={dark} words={spoken(headlines.today.contract({ locale, today }))} note={say.contract.note} go={say.contract.add} href={`${PAGE_HREF.documents}?add=1`} />;
 }
 
 /** A project whose contract is here, and nothing planned from it yet. */
-function PlanTile() {
+function PlanTile({ dark }: { dark: boolean }) {
   const { locale } = useLook();
   const { say, today } = useDayPage();
-  return <FirstTile words={spoken(headlines.today.plan({ locale, today }))} note={say.plan.note} go={say.plan.open} href={PAGE_HREF.schedule} />;
+  return <FirstTile dark={dark} words={spoken(headlines.today.plan({ locale, today }))} note={say.plan.note} go={say.plan.open} href={PAGE_HREF.schedule} />;
 }
 
 /** What a project needs before anything can need the person. */
-function FirstTile({ words, note, go: opens, href }: { words: string; note: string; go: string; href: string }) {
+function FirstTile({ dark, words, note, go: opens, href }: { dark: boolean; words: string; note: string; go: string; href: string }) {
   const { layout } = useLook();
   const { go } = useDayPage();
+  const Main = dark ? Go : Second;
   return (
-    <Tile tone="lead" size="full">
+    <Tile tone={dark ? 'lead' : 'plain'} size="full">
       <LeadLine words={words} />
       <Words tone="mute" style={{ marginTop: 8 }}>
         {note}
       </Words>
       <LeadFoot>
-        <Go arrow {...go({ href })} wide={layout === 'phone'}>
+        <Main {...(dark ? { arrow: true } : null)} {...go({ href })} wide={layout === 'phone'}>
           {opens}
-        </Go>
+        </Main>
       </LeadFoot>
     </Tile>
   );

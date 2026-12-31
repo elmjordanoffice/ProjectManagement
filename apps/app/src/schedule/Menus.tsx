@@ -6,6 +6,7 @@ import { useCanUndo } from '../plan/actions';
 import type { PlanSnapshot } from '../plan/data';
 import type { PlanFilter } from '../plan/visibleRows';
 import {
+  ArrowsSplitIcon,
   ArrowUUpLeftIcon,
   ArrowUUpRightIcon,
   CalendarDotsIcon,
@@ -22,6 +23,7 @@ import {
   UploadSimpleIcon,
   UserPlusIcon,
 } from '../ui/icons';
+import { useManages } from '../status/data';
 import type { Zoom } from './layout';
 import { useFinger } from './mark';
 import type { SchedulePage } from './useSchedule';
@@ -53,12 +55,12 @@ export function weekOf({ workingWeekdays, holidays }: PlanSnapshot['calendar'], 
 }
 
 /** What can be drawn over the days besides the work. */
-function layersOf({ w, layers, toggleLayer, counts, snapshot, every }: SchedulePage, desktop: boolean): MenuWay[] {
+function layersOf({ w, layers, toggleLayer, counts, snapshot, every, goLiveWaits }: SchedulePage, desktop: boolean): MenuWay[] {
   const { baseline } = snapshot;
   const moved = every.filter((row) => row.work.baseline).length;
   const l = w.layers;
   return [
-    { words: l.path, note: counts.critical ? w.count(l.pathNote, counts.critical) : l.pathDone, icon: PathIcon, on: layers.path, onPress: () => toggleLayer('path') },
+    { words: l.path, note: goLiveWaits ? goLiveWaits.title : counts.critical ? w.count(l.pathNote, counts.critical) : l.pathDone, icon: PathIcon, on: layers.path, onPress: () => toggleLayer('path') },
     { words: l.links, note: l.linksNote, icon: LinkSimpleIcon, on: layers.links, onPress: () => toggleLayer('links') },
     ...(desktop ? [{ words: l.names, note: l.namesNote, icon: UserPlusIcon, on: layers.names, onPress: () => toggleLayer('names') }] : []),
     baseline
@@ -88,10 +90,14 @@ export function LayersMenu({ page }: { page: SchedulePage }) {
   return <Menu many label={page.w.show} button={(way) => <Drop {...way}>{page.w.show}</Drop>} groups={[layersOf(page, layout === 'desktop')]} />;
 }
 
+/** Where a change is tried before it is made. */
+export const WHAT_IF = '/plan/what-if';
+
 /** Everything else, in words. What stands in the line on a desktop is here where there is no room for it, so no size does less. */
 export function MoreMenu({ page }: { page: SchedulePage }) {
   const { w, snapshot, canEdit, actions, setOpen, view, phoneView } = page;
-  const { layout, locale } = useLook();
+  const { layout, locale, m } = useLook();
+  const manages = useManages();
   const finger = useFinger();
   const can = useCanUndo();
   const desktop = layout === 'desktop';
@@ -110,6 +116,7 @@ export function MoreMenu({ page }: { page: SchedulePage }) {
   const groups: MenuWay[][] = [
     !canEdit ? [] : !desktop ? back : finger ? [several] : [],
     !desktop && !phone && drawn ? layersOf(page, false) : [],
+    !desktop && manages ? [{ words: m.whatIf.title, icon: ArrowsSplitIcon, href: WHAT_IF }] : [],
     canEdit ? adds : (page.lane?.onAdd ? [{ words: w.addSprints, icon: CalendarPlusIcon, onPress: page.lane.onAdd }] : []),
     canEdit
       ? [

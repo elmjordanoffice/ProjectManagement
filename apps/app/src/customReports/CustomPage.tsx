@@ -85,6 +85,8 @@ function Builder({ catalogue }: { catalogue: Catalogue }) {
   const send = () => words && !working && ask.mutate(words);
   const choose = () => setOpen('form');
   const refused = answered && !answered.draft && !working;
+  // What came back has the way to change what it counts, so the question above it doesn't offer the same again.
+  const changes = !!refused || (!!draft && !working && !!run.data);
 
   return (
     <>
@@ -104,10 +106,10 @@ function Builder({ catalogue }: { catalogue: Catalogue }) {
               <Go waiting={working} notYet={words ? null : c.ask.needsWords} whyAt={why} onPress={send}>
                 {c.ask.button}
               </Go>
-              <Second onPress={choose}>{c.ask.choose}</Second>
+              {changes ? null : <Second onPress={choose}>{c.ask.choose}</Second>}
             </>
           ) : (
-            <Go onPress={choose}>{c.ask.choose}</Go>
+            <Go onPress={choose}>{changes ? c.form.change : c.ask.choose}</Go>
           )}
         </TileActs>
         {working ? (
@@ -128,14 +130,15 @@ function Builder({ catalogue }: { catalogue: Catalogue }) {
           <ResultView
             outcome={run.data}
             query={draft}
-            notes={answered ? [answered.handWritten ? c.ask.handWritten : null, answered.dropped ? keptDroppedText(locale, answered.kept, answered.dropped) : null] : []}
+            notes={answered?.dropped ? [keptDroppedText(locale, answered.kept, answered.dropped)] : []}
+            demo={answered?.handWritten}
             acts={
               <>
                 {run.data.ok ? <Second onPress={() => setOpen('keep')}>{c.save.button}</Second> : null}
-                <Act onPress={choose}>{c.form.change}</Act>
+                {catalogue.deputy ? <Act onPress={choose}>{c.form.change}</Act> : null}
               </>
             }
-            onChange={choose}
+            onChange={catalogue.deputy ? choose : undefined}
           />
         ) : (
           <Tile size="full">{run.error ? <NotLoaded error={run.error} onRetry={() => void run.refetch()} /> : <Loading blocks={[{ kind: 'title' }, { kind: 'rows', count: 3 }]} />}</Tile>

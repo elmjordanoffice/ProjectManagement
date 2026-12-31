@@ -5,7 +5,7 @@ import captured from '../answers/p1-today.json';
 import { Refused, served, type Answers } from '../served';
 import { sprintDays, sprintsNear } from '../answers/sprintDays';
 import { toCheck } from '../answers/toCheck';
-import { afterAsking } from './p1Asks';
+import { living } from './p1Living';
 
 type Matters = AppRouterOutputs['matters']['list'];
 type Status = NonNullable<AppRouterOutputs['status']['read']>;
@@ -20,45 +20,6 @@ const work = said['commitments.list'];
 const page = (over: Answers = {}) => served({ at: '/today', answers: { ...said, 'budget.forecast': BUDGET, 'ask.offered': { offered: true }, ...over } }, Today);
 /** When the project lands, as it was known on that day. */
 const landing = (today: string, over: Partial<NonNullable<Status['forecast']>>): Status => ({ ...said['status.read'], forecast: { ...said['status.read'].forecast!, today, ...over } });
-
-/** The day as it goes: what is asked, answered or put off leaves the list the next time it is read. */
-function living(start: Matters): Answers {
-  let open = start.matters;
-  let asked: readonly string[] = [];
-  const settle = (gone: (m: Matter) => boolean) => {
-    open = open.filter((m) => !gone(m));
-  };
-  return {
-    'matters.list': () => ({ ...start, matters: open }),
-    'notHeard.askForDate': ({ taskIds }: { taskIds: string[] }) => {
-      asked = [...asked, ...taskIds];
-      open = afterAsking(open, asked, start.today);
-      return { asked: taskIds, answerIds: taskIds, notReached: [], yours: [] };
-    },
-    'notHeard.takeBack': ({ answerIds }: { answerIds: string[] }) => {
-      asked = asked.filter((id) => !answerIds.includes(id));
-      open = afterAsking(start.matters, asked, start.today);
-      return { takenBack: answerIds };
-    },
-    'matters.putOff': ({ parts, until }: { parts: string[]; until: string | null }) => {
-      open = until ? open.filter((m) => !m.parts.every((p) => parts.includes(p))) : start.matters.filter((m) => open.includes(m) || m.parts.some((p) => parts.includes(p)));
-      return { ok: true };
-    },
-    'matters.answer': ({ key }: { key: string }) => {
-      open = open.flatMap((m): Matter[] => (m.kind !== 'questions' ? [m] : m.questions.length > 1 ? [{ ...m, questions: m.questions.filter((q) => q.key !== key) }] : []));
-      return { sourceId: 's', documentId: 'd', findingsSettled: 1, dependenciesMet: 0, dated: null };
-    },
-    'tasks.updateProgress': ({ status, version }: { status: string; version: number }) => {
-      if (status === 'done') settle((m) => m.kind === 'accepted');
-      else open = start.matters.filter((m) => open.includes(m) || m.kind === 'accepted').map((m) => (m.kind === 'accepted' ? { ...m, milestone: { ...m.milestone, version: version + 1 } } : m));
-      return { version: version + 1 };
-    },
-    'decisions.recordOutcome': () => {
-      settle((m) => m.kind === 'look_back');
-      return { ok: true };
-    },
-  };
-}
 
 const only = (...kinds: Matter['kind'][]) => matters.matters.filter((m) => kinds.includes(m.kind));
 const named = (name: string) => work.commitments.find((c) => c.name === name)!;
@@ -99,6 +60,29 @@ const SPARE: Matters['later'] = [{ key: 'approach', kind: 'approach', count: 1 }
 /** Accepted milestones whose payment request waits for the project manager: they choose the sum, or something is missing in the contract. */
 const toAskFor = (kind: 'sum' | 'payment', name: string): Matters['later'][number] => ({ key: `payment-${named(name).taskId}`, kind, count: 1, milestone: { taskId: named(name).taskId, name } });
 
+type Released = AppRouterOutputs['acceptance']['forProject'];
+/** The deliveries the client accepted, each with the payment request that it released, and those that still need one begun. */
+const released = (requests: readonly (readonly [name: string, id: string, status: string])[], toPrepare: Released['toPrepare'] = []): Released => ({
+  today: '2027-02-28',
+  deliveries: requests.map(([name, id, status], i) => ({
+    id: `delivery-${i}`,
+    task: { id: named(name).taskId, name, done: true },
+    partyName: 'Qamar Health Group',
+    round: 1,
+    status: 'accepted' as const,
+    deliveredOn: '2027-02-14',
+    reviewDue: '2027-02-28',
+    reviewState: 'answered' as const,
+    shared: false,
+    acceptedOn: '2027-02-28',
+    deemedOn: null,
+    request: { id, sequence: i + 1, status },
+  })),
+  unansweredInTime: 0,
+  acceptedStillOpen: [],
+  toPrepare: [...toPrepare],
+});
+
 const KINDS = { scope: 4, deliverable: 5, acceptance_criterion: 2, milestone: 7, payment_term: 6, penalty: 1, obligation: 8 };
 /** Before any work: a budget and a contract date, and no forecast of either. */
 const UNBEGUN: Answers = { 'status.read': landing('2027-01-11', { case: 'too_early', earliest: null, likely: null }), 'budget.forecast': { ...BUDGET, forecast: { ...BUDGET.forecast, case: 'no_costs', spentMinor: 0n, atRateMinor: null } } };
@@ -118,7 +102,7 @@ const one = <K extends Matter['kind']>(kind: K, key: string, state: Matter['stat
 /** Every matter with no drawing of its own, with nothing late that holds work up. */
 const asides: Matter[] = [
   one('delivery', 'delivery:1', 'late', '2027-03-08', { delivery: { id: '1', taskId: named('Client review of the design').taskId, taskName: 'Solution design document', round: 2, deliveredOn: '2027-02-22', reviewDue: '2027-03-08' } }),
-  one('will_miss', 'will_miss:1', 'open', '2027-03-21', { tasks: [{ taskId: named('Build secure messaging').taskId, name: LONG, due: '2027-03-21', otherDue: null, daysLate: 0, percent: 20, owners: [{ name: 'Sami Odeh', side: 'internal' }], reached: [], askedOn: null, expectedOn: '2027-03-29', needsDay: false }], decisionId: null }),
+  one('will_miss', 'will_miss:1', 'open', '2027-03-21', { tasks: [{ taskId: named('Build secure messaging').taskId, name: LONG, milestone: false, due: '2027-03-21', otherDue: null, daysLate: 0, percent: 20, owners: [{ name: 'Sami Odeh', side: 'internal' }], reached: [], askedOn: null, expectedOn: '2027-03-29', needsDay: false }], decisionId: null }),
   one('sponsor', 'sponsor:1', 'late', '2027-03-09', { decision: { decisionId: '1', question: 'Add a second developer to the integration for eight weeks.', decideBy: '2027-03-09' } }),
   one('request', 'request:1', 'open', '2027-03-20', { request: { changeId: '1', title: 'Add family accounts to the portal', assessBy: '2027-03-20' } }),
   one('decision', 'decision:1', 'open', '2027-03-15', { decision: { decisionId: '2', question: 'Which hosting company runs the production environment?', decideBy: '2027-03-15' } }),
@@ -170,18 +154,22 @@ const flowing: Answers = {
 /** The contract's date for go-live, and where the pace lands it ten weeks from today. */
 const overdue = (date: string): Status => landing('2027-03-10', { contract: { ...said['status.read'].forecast!.contract!, date }, earliest: '2027-05-06', likely: '2027-05-20', latest: '2027-05-20' });
 
-/** The two late tasks, with what is known of the first of them. */
-const first = (known: Partial<MatterTask>): Matters => ({ ...matters, matters: matters.matters.map((m) => (m.kind === 'chain' ? { ...m, tasks: m.tasks.map((t, i) => (i ? t : { ...t, ...known })) } : m)) });
+/** The two late tasks, with what is known of Yousef's. */
+const yousefs = (known: Partial<MatterTask>): Matters => ({ ...matters, matters: matters.matters.map((m) => (m.kind === 'chain' ? { ...m, tasks: m.tasks.map((t) => (t.owners[0]?.name === 'Yousef Karim' ? { ...t, ...known } : t)) } : m)) });
 
-/** Both of them can be asked in the app, with one press. */
-const reachable: Matters = { ...matters, matters: matters.matters.map((m) => (m.kind === 'chain' ? { ...m, tasks: m.tasks.map((t) => ({ ...t, reached: t.owners.map(({ name }) => name) })) } : m)) };
+/** Both of them can be asked in the app, with one press, and a third, whom the app can't ask, is written to. */
+const reachable: Matters = {
+  ...matters,
+  matters: matters.matters.map((m) => (m.kind === 'chain' ? { ...m, tasks: [...m.tasks.map((t) => ({ ...t, reached: t.owners.map(({ name }) => name) })), { ...m.tasks[0]!, taskId: 'consent', name: 'Agree the wording of the consent form', daysLate: 2, owners: [{ name: 'Sami Odeh', side: 'internal' as const }], reached: [] }] } : m)),
+};
 
 export default {
   trouble: page(living(matters)),
   ask: page(living(reachable)),
-  /** Yousef gave a day two days ago, or was asked for one and hasn't answered: it stands beside his name, and Dana is left, whom the app can't ask. */
-  given: page(living(first({ expectedOn: '2027-03-24', needsDay: false }))),
-  waiting: page(living(first({ askedOn: '2027-03-08', needsDay: false }))),
+  /** Yousef gave a day two days ago, or was asked for one and hasn't answered: it stands beside his name, and Dana is left, whom the app can't ask: the letter to Dana leads. */
+  given: page(living(yousefs({ expectedOn: '2027-03-24', needsDay: false }))),
+  waiting: page(living(yousefs({ askedOn: '2027-03-08', needsDay: false }))),
+  /** A contract date was met and nothing was delivered for it: the tile opens the milestone, since there is no acceptance to read. */
   good: page(good),
   /** Go-live's date in the contract is over, last week and today: the word for today stands clear of the late days it is among. */
   past: page({ ...living(matters), 'status.read': overdue('2027-03-04') }),
@@ -191,7 +179,15 @@ export default {
   spare: page(on('2027-04-18', { ...quiet, later: SPARE })),
   sums: page(on('2027-04-18', { ...quiet, later: [toAskFor('payment', 'Integration complete'), toAskFor('sum', 'Solution design accepted'), ...SPARE] })),
   /** The milestone that was just met has two sums in its clause, and the dark tile says so itself; another one's request stands in the list. */
-  metSum: page({ ...good, 'matters.list': { ...(good['matters.list'] as Matters), later: [toAskFor('sum', 'Solution design accepted'), toAskFor('payment', 'Project kick-off'), ...SPARE] } }),
+  metSum: page({
+    ...good,
+    'matters.list': { ...(good['matters.list'] as Matters), later: [toAskFor('sum', 'Solution design accepted'), toAskFor('payment', 'Project kick-off'), ...SPARE] },
+    'acceptance.forProject': released([], [{ taskId: named('Solution design accepted').taskId, name: 'Solution design accepted', sum: true }]),
+  }),
+  /** Its own request is a draft, and so is another milestone's: the dark tile leads to its own. */
+  metDraft: page({ ...good, 'acceptance.forProject': released([['Project kick-off', 'request-kickoff', 'draft'], ['Solution design accepted', 'request-design', 'draft']]) }),
+  /** Its own request went out, and only another milestone's is a draft: nothing is left to prepare for it. */
+  metSent: page({ ...good, 'acceptance.forProject': released([['Project kick-off', 'request-kickoff', 'draft'], ['Solution design accepted', 'request-design', 'sent']]) }),
   idle: page({ ...on('2027-01-11', { later: SPARE.slice(0, 1) }), ...UNBEGUN, 'commitments.list': { ...work, commitments: [] } }),
   /** Nothing of Starting up is missing, so the project manager can start Planning. */
   stage: page(offering([{ key: 'stage', kind: 'stage', count: 1, stage: 'planning' }, ...SPARE.slice(1, 2)])),
@@ -199,6 +195,8 @@ export default {
   offered: page(offering(SPARE.slice(0, 2))),
   offeredMany: page(offering([...SPARE, { key: 'gaps', kind: 'gaps', count: 2 }, { key: 'drafts', kind: 'drafts', count: 7 }])),
   new: page(fresh),
+  /** The same before anything of the contract is confirmed: nothing else is known of the project, so nothing stands beside it. */
+  first: page({ ...fresh, 'commitments.list': { ...work, commitments: [] }, 'budget.forecast': { ...BUDGET, forecast: { ...BUDGET.forecast, case: 'no_lines' } }, 'status.read': { ...said['status.read'], forecast: null } }),
   /** The contract read while two pieces of work are late: the facts to check stand among the other matters. */
   facts: page({ ...living({ ...matters, matters: [...matters.matters.filter((m) => m.kind !== 'questions'), ...(fresh['matters.list'] as Matters).matters] }), 'reading.items': fresh['reading.items'] }),
   /** What was said in the conversation and isn't recorded is among what can wait. */
@@ -212,6 +210,8 @@ export default {
   due: page({ 'matters.list': { ...matters, matters: only('questions', 'look_back') } }),
   /** An answer that the server refuses. */
   refused: page({ 'matters.list': { ...matters, matters: only('questions', 'look_back') }, 'matters.answer': new Refused('INTERNAL_SERVER_ERROR') }),
+  /** The same while the questions wait behind something else, in a tile of their own. */
+  refusedBeside: page({ 'matters.list': { ...matters, matters: only('chain', 'questions') }, 'matters.answer': new Refused('INTERNAL_SERVER_ERROR') }),
   asides: page(living({ ...matters, matters: asides })),
   /** A matter that has a row to itself: how a decision turned out, the late dates to move, one with its record alone, and several in one tile. */
   alone: page(living({ ...matters, matters: only('chain', 'replan', 'look_back') })),

@@ -1,10 +1,11 @@
 /** The tables of a plan: what each entry is, then the little that is said of it on a line, then its sentences. Dates against dates stand in columns. */
 import { View } from 'react-native';
 import { GAP_CELLS, isIsoDate, type ColumnDef, type Level, type PlanMark, type TableRow, type TableSection } from '@almodeer/domain';
-import { contractSource, joinList, lateByText, planCellText, planPageWords, slipDay, slipDue } from '@almodeer/i18n';
+import { contractSource, joinList, lateByText, planCellText, planPageWords, slipDay, slipDue, slipSoBy, type Locale } from '@almodeer/i18n';
 import { Noted, useLook, Words, type Tone } from '../../kit';
 import { useSheet } from '../../kit/Paper';
 import { useMargin } from '../../kit/sheet';
+import { twoDays } from '../marks';
 import { releaseCell } from '../releaseCells';
 import { CitesAfter, CitesBeside } from './Cites';
 import { Unwritten } from './Lines';
@@ -17,14 +18,16 @@ interface TableOf {
   names: Record<string, string>;
 }
 
-const GAPS = new Set<string>(Object.values(GAP_CELLS));
+const GAPS = new Set<string>([...Object.values(GAP_CELLS), 'contract']);
 
 interface Said {
   words: string;
   tone: Tone;
-  /** Where each of two dates stands, or how late one is. */
+  /** Where each of two dates stands, the working day before a day off, or how late one is. */
   under?: string;
 }
+
+const joined = (locale: Locale, parts: readonly (string | null)[]) => parts.filter(Boolean).join(locale === 'ar' ? '، ' : ', ');
 
 /** A cell as its reader reads it: a day in words, a level by its name, and on a draft what the records say of a date. */
 function useCell(section: string) {
@@ -34,16 +37,20 @@ function useCell(section: string) {
   const marks = desk.version.status === 'draft' ? desk.page.marks.filter((x) => x.section === section) : [];
   return (row: TableRow, column: ColumnDef): Said => {
     const value = (row.cells[column.key] ?? '').trim();
-    const said: readonly PlanMark[] = marks.filter((x) => x.entryId === row.id && x.column === column.key);
-    const two = said.find((x) => x.kind === 'two_dates');
+    const said: readonly PlanMark[] = marks.filter((x) => x.entryId === row.id && x.column === column.key && x.kind !== 'two_dates');
+    const two = twoDays(marks, section, row, column.key);
     const late = said.find((x) => x.kind === 'late');
+    // As with two days: only while the line still holds the day it was said of.
+    const closed = said.find((x) => x.kind === 'day_off' && (value === x.due || value === x.off.by)) as Extract<PlanMark, { kind: 'day_off' }> | undefined;
     const at = { locale, today: asOf };
     if (two) {
       const sources = [two.source, two.other.source].filter((s): s is string => !!s).map((s) => contractSource(locale, s));
       return { words: slipDue(at, { on: two.due, or: two.other.date }), tone: 'ink', ...(sources.length ? { under: joinList(locale, sources) } : {}) };
     }
-    if (late) return { words: isIsoDate(value) ? slipDay(at, value) : value, tone: 'lateInk', under: lateByText(locale, late.days) };
-    if (said.length) return { words: planCellText(locale, value, said), tone: 'ink' };
+    const by = closed ? slipSoBy(at, closed.off) : null;
+    if (late) return { words: closed ? slipDay(at, closed.due) : isIsoDate(value) ? slipDay(at, value) : value, tone: 'lateInk', under: joined(locale, [by, lateByText(locale, late.days)]) };
+    if (closed) return { words: slipDay(at, closed.due), tone: 'ink', under: by! };
+    if (said.some((x) => x.kind === 'open_rhythm')) return { words: planCellText(locale, value, said), tone: 'ink' };
     if (!value) return { words: w[column.key] ?? w.other!, tone: 'mute' };
     if (column.type === 'level') return { words: m.plans.levels[value as Level], tone: 'ink' };
     if (isIsoDate(value)) return { words: slipDay(at, value), tone: 'ink' };
@@ -93,7 +100,7 @@ export function EntriesPart({ section, value, columns: all, names }: TableOf) {
                       <Words key={x.key} as="note" tone="mute">
                         {`${names[x.key] ?? x.key} `}
                         <Words tone={tone} weight={x.type === 'level' && tone === 'ink' ? '600' : '500'}>
-                          {under && tone === 'lateInk' ? `${words}${locale === 'ar' ? '، ' : ', '}${under}` : words}
+                          {under && tone === 'lateInk' ? joined(locale, [words, under]) : words}
                         </Words>
                         {under && tone !== 'lateInk' ? ` (${under})` : ''}
                       </Words>
@@ -126,7 +133,10 @@ export function EntriesPart({ section, value, columns: all, names }: TableOf) {
   );
 }
 
-/** Milestones: the contract's date and the planned one, side by side so they can be compared down the page. */
+/** What a column of names or of words takes beside the others. A milestone's own takes most, and dates the least. */
+const ROOM: Record<string, number> = { release: 3, milestone: 5, sprints: 4 };
+
+/** Milestones, with the contract's date and the planned one side by side so they can be compared down the page; and releases, once their milestones stand over them. */
 export function ColumnsPart({ section, value, columns, names }: TableOf) {
   const { c, letters, scale } = useLook();
   const { spot } = useOnSheet();
@@ -142,12 +152,12 @@ export function ColumnsPart({ section, value, columns, names }: TableOf) {
       </Noted>
     );
   }
-  const size = (i: number) => ({ flexGrow: i ? 3 : 5, flexShrink: 1, flexBasis: 0, minWidth: 0 });
+  const size = (key: string) => ({ flexGrow: ROOM[key] ?? 3, flexShrink: 1, flexBasis: 0, minWidth: 0 });
   return (
     <Noted role="table" notes={rest}>
       <View role="row" style={{ flexDirection: 'row', columnGap: 20, paddingBottom: 6 }}>
-        {columns.map((x, i) => (
-          <View key={x.key} role="columnheader" style={size(i)}>
+        {columns.map((x) => (
+          <View key={x.key} role="columnheader" style={size(x.key)}>
             <Words as="note" tone="mute">
               {names[x.key] ?? x.key}
             </Words>
@@ -160,9 +170,9 @@ export function ColumnsPart({ section, value, columns, names }: TableOf) {
             const { words, tone, under } = cell(row, x);
             const empty = !(row.cells[x.key] ?? '').trim() && tone === 'mute';
             return (
-              <View key={x.key} role="cell" style={size(i)}>
-                <Words weight={i === 0 || empty ? '400' : '600'} tone={tone} figures={i > 0} balance={false}>
-                  {empty && x.type === 'when' ? '' : words}
+              <View key={x.key} role="cell" style={size(x.key)}>
+                <Words weight={empty || x.type === 'text' ? '400' : '600'} tone={tone} figures={i > 0} balance={false}>
+                  {empty && x.type === 'when' && x.key !== 'contract' ? '' : words}
                 </Words>
                 {under ? (
                   <Words as="note" tone={tone === 'lateInk' ? 'lateInk' : 'mute'}>

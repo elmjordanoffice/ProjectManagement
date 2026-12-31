@@ -44,8 +44,8 @@ export interface TodayProject {
 export interface TodayStatus {
   /** The rule's own status, which orders the projects and is not shown (E144). */
   status: ProjectStatus;
-  /** The status as shown: "Finished" once the key date's milestone is done with nothing counting against the project. */
-  shown: ShownStatus;
+  /** The status as shown: "Finished" once the key date's milestone is done with nothing counting against the project; null while there is none yet (`NoStatusReason`). */
+  shown: ShownStatus | null;
   since: string;
   /** The project's day the rule ran for, and the moment it was recorded. */
   updated: { on: string; at: string };
@@ -148,6 +148,8 @@ export interface TodayCause {
 export interface TodayCommitment {
   taskId: string;
   name: string;
+  /** Always false for a guest, whose page has only pieces of work. */
+  milestone: boolean;
   /** Its due date; null for a guest's commitment the plan has not dated. */
   due: string | null;
   /** The contract's second date for it while neither is settled: `due`, the earlier, is then never said alone. */
@@ -208,6 +210,12 @@ export interface TodayDelivery {
   deliveredOn: string;
   reviewDue: string | null;
   version: number;
+  /** The deliverables of the contract that it hands over, by their names there: none until a manager ties the milestone to one. */
+  things: string[];
+  /** The working days the contract gives for the answer, counted from the delivery. */
+  reviewDays: number | null;
+  /** No answer by then counts as accepting it. */
+  silenceAccepts: boolean;
 }
 
 /** A client's or vendor's side of the project, as their guest home shows it, read through their party. */
@@ -287,6 +295,8 @@ export interface TodayLessonOffer {
   why: FitReason[];
   answer: OfferAnswer | null;
   riskId: string | null;
+  /** It is something that worked, so it isn't offered as a risk. */
+  saved: boolean;
   /** The open risks and dependencies of this project it is about. */
   touches: TouchedRecord[];
 }

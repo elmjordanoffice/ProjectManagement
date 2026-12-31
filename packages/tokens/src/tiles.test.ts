@@ -2,10 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { Appearance } from './color';
 import { contrastRatio, over, parseColor } from './contrast';
 import { rolesFor, type Role } from './roles';
-import { actionArrow, figureOf, leadLight, leadLights, LIGHT_FROM, pageLight, pageLights, placeColours, rolesOnTile, spaceOf, tileColours, tileColumns, tileSpace, tileStyleOf, tileWidth, toneGround, type FigureSize, type TileSize, type TileTone } from './tiles';
+import { actionArrow, figureOf, leadLight, leadLights, LIGHT_FROM, pageLight, pageLights, placeColours, rolesOnTile, spaceOf, tileColours, tileColumns, tilePlace, tileSpace, tilesFrom, tilesMost, tileStyleOf, tileWidth, toneGround, type FigureSize, type TileSize, type TileTone } from './tiles';
 
 const WORDS = 4.5;
-const LARGE = 3;
 const MARK = 3;
 const TONES: TileTone[] = ['plain', 'lead', 'client', 'time', 'risk', 'agreed', 'late'];
 const APPEARANCES: Appearance[] = ['light', 'dark'];
@@ -57,11 +56,23 @@ describe.each(READERS)('the colours of tiles, %s, more contrast %s', (appearance
     });
   });
 
-  it('gives a fainter digit three to one or more where figures stand: on a tile of any tone', () => {
+  it('gives a quieter bar three to one or more on a tile of any tone', () => {
     for (const tone of TONES) {
       const { fade } = tileColours(appearance, tone, firm);
-      for (const ground of [toneGround(appearance, tone), tileColours(appearance).under]) if (tone === 'plain' || ground === toneGround(appearance, tone)) at('fade', fade, ground, LARGE);
+      for (const ground of [toneGround(appearance, tone), tileColours(appearance).under]) if (tone === 'plain' || ground === toneGround(appearance, tone)) at('fade', fade, ground, MARK);
     }
+  });
+
+  it('sets what is quiet, and what is pressed on the page’s own ground, apart from what they stand on', () => {
+    for (const tone of TONES) for (const within of ['tile', 'card'] as const) {
+      const c = rolesOnTile(appearance, tone, firm, within);
+      if (within === 'tile' || (tone !== 'plain' && tone !== 'lead')) expect(c.quiet, `${tone} ${within}`).not.toBe(c.paper);
+      for (const role of ['ink', 'mute'] as const) at(role, c[role], c.quiet, WORDS);
+    }
+    const c = rolesOnTile(appearance, 'plain', firm);
+    const ground = tileColours(appearance, 'plain', firm, 'ground');
+    expect(contrastRatio(ground.soft, ground.under)).toBeGreaterThan(1.1);
+    for (const soft of [ground.under, ground.soft, ground.softHover]) for (const role of ['ink', 'mute', 'accentInk'] as const) at(role, c[role], soft, WORDS);
   });
 
   it('shows what is done, and what is late, on the tile and against what is still to come', () => {
@@ -105,6 +116,10 @@ describe('the lead tile', () => {
   it('is lit in light, turned over for Arabic, and a plain grey in dark', () => {
     expect(leadLight('light', false)).toContain('at 0% 110%, rgba(255,95,26,0.46) 0%, rgba(255,95,26,0) 62%');
     expect(leadLight('light', true)).toContain('at 100% 110%, rgba(255,95,26,0.46)');
+    // Above the tile, and past its side: from the other one, as an Android phone takes no place below zero.
+    expect(leadLight('light', false)).toContain('at left 46% bottom 120%, rgba(40,92,220,0.45)');
+    expect(leadLight('light', true)).toContain('at right 104% bottom 110%, rgba(112,76,226,0.6)');
+    for (const rtl of [false, true]) expect(leadLight('light', rtl)).not.toMatch(/-\d/);
     expect(leadLight('dark', false)).toBeUndefined();
     expect(pageLight('dark', { width: 1440, height: 900 }, false)).toBeUndefined();
   });
@@ -164,6 +179,17 @@ describe('how tiles stand', () => {
   it('takes twelve columns, six or two by the width the content gets, larger text counting as width taken away', () => {
     expect([366, 559, 560, 684, 899, 900, 1120].map((w) => tileColumns(w))).toEqual([2, 2, 6, 6, 6, 12, 12]);
     expect([tileColumns(1120, 1.3), tileColumns(1120, 2), tileColumns(684, 2)]).toEqual([6, 6, 2]);
+  });
+
+  it('are 1120 together in a window up to 1680, and take what a wider one has more, up to 1280', () => {
+    expect([390, 1440, 1680, 1681, 1760, 1840, 1920, 2560].map(tilesMost)).toEqual([1120, 1120, 1120, 1121, 1200, 1280, 1280, 1280]);
+  });
+
+  it('start in the middle of their room, and in a wide window where a page starts that fills it, without a jump on the way there', () => {
+    // The middle at 1680 is 128 in.
+    const { start, end } = tilePlace.desktop;
+    const from = (window: number) => tilesFrom(window, window - start - end);
+    expect([1240, 1440, 1600, 1680, 1681, 1760, 1840, 1920, 2560].map(from)).toEqual([null, null, null, null, 127.25, 68, 8, 8, 8]);
   });
 
   it.each([1120, 1064, 903])('fills a row of %s without passing it', (width) => {

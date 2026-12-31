@@ -23,8 +23,12 @@ interface Recipe {
       tint: string;
       /** How far what is behind is blurred, in points. */
       blur: number;
-      /** The colour where nothing can be blurred: thick enough to read on, thin enough to tell that something is behind. */
-      solid: string;
+      /**
+       * Its ground in the phone apps, where nothing evens out what is behind: as thin as what stands on it allows, over black
+       * and over white (glass.test.ts). A phone's tab bar has only ink on it, its marker and marks with a ground of their own,
+       * so it is the thinnest; a menu has every colour of words, and patches under them.
+       */
+      ground: string;
     }
   >;
   /** What is behind, evened out so that words are read whatever it is, and its colour strengthened so that it still shows. */
@@ -46,16 +50,19 @@ interface Recipe {
   veil: number;
 }
 
-const one = (solid: string, tints: Record<GlassKind, string>): Recipe['panes'] => ({
-  side: { tint: tints.side, blur: 14, solid },
-  tabs: { tint: tints.tabs, blur: 9, solid },
-  top: { tint: tints.top, blur: 14, solid },
-  panel: { tint: tints.panel, blur: 26, solid },
+const each = (tints: Record<GlassKind, string>, grounds: Record<GlassKind, string>): Recipe['panes'] => ({
+  side: { tint: tints.side, blur: 14, ground: grounds.side },
+  tabs: { tint: tints.tabs, blur: 9, ground: grounds.tabs },
+  top: { tint: tints.top, blur: 14, ground: grounds.top },
+  panel: { tint: tints.panel, blur: 26, ground: grounds.panel },
 });
 
 export const liquidGlass: Record<Appearance, Recipe> = {
   light: {
-    panes: one('rgba(250,250,252,0.9)', { side: 'rgba(255,255,255,0.7)', tabs: 'rgba(255,255,255,0.86)', top: 'rgba(255,255,255,0.86)', panel: 'rgba(255,255,255,0.95)' }),
+    panes: each(
+      { side: 'rgba(255,255,255,0.7)', tabs: 'rgba(255,255,255,0.86)', top: 'rgba(255,255,255,0.86)', panel: 'rgba(255,255,255,0.95)' },
+      { side: 'rgba(250,250,252,0.78)', tabs: 'rgba(250,250,252,0.58)', top: 'rgba(250,250,252,0.72)', panel: 'rgba(250,250,252,0.86)' },
+    ),
     saturate: 2.9,
     contrast: 0.5,
     brightness: 1.32,
@@ -68,7 +75,10 @@ export const liquidGlass: Record<Appearance, Recipe> = {
     veil: 0.72,
   },
   dark: {
-    panes: one('rgba(32,32,36,0.92)', { side: 'rgba(25,25,28,0.94)', tabs: 'rgba(32,32,36,0.9)', top: 'rgba(32,32,36,0.9)', panel: 'rgba(30,30,34,0.95)' }),
+    panes: each(
+      { side: 'rgba(25,25,28,0.94)', tabs: 'rgba(32,32,36,0.9)', top: 'rgba(32,32,36,0.9)', panel: 'rgba(30,30,34,0.95)' },
+      { side: 'rgba(32,32,36,0.9)', tabs: 'rgba(32,32,36,0.72)', top: 'rgba(32,32,36,0.84)', panel: 'rgba(32,32,36,0.9)' },
+    ),
     saturate: 2.6,
     contrast: 0.5,
     brightness: 0.5,
@@ -143,6 +153,12 @@ export function glassRim(appearance: Appearance): string {
 export const stoneLight: Record<Appearance, string | undefined> = {
   light: 'radial-gradient(circle closest-side, rgba(255,255,255,0.94) 60%, rgba(255,255,255,0) 100%)',
   dark: undefined,
+};
+
+/** The same in the phone apps, whose glass lets more through: in dark a light page may pass beneath it, so a dark stands behind the stone there. */
+export const stoneGround: Record<Appearance, string | undefined> = {
+  light: stoneLight.light,
+  dark: 'radial-gradient(circle closest-side, rgba(20,20,23,0.94) 60%, rgba(20,20,23,0) 100%)',
 };
 
 /**

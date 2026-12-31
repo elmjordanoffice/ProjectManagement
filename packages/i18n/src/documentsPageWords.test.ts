@@ -46,8 +46,9 @@ describe('how far a reading is', () => {
 });
 
 it('names what the contract names', () => {
-  expect(plain(missingLine('en', ['Annex A']))).toBe('The contract names Annex A, and nobody has added it here.');
-  expect(plain(missingLine('ar', ['Annex A', 'Annex C']))).toBe('يذكر العقد ملفين لم يُضافا إلى هنا بعد: الملحق أ، الملحق ج.');
+  expect(plain(missingLine('en', ['Annex A']))).toBe('The contract names it.');
+  expect(plain(missingLine('en', ['Hospital interface specification']))).toBe('It is Hospital interface specification.');
+  expect(plain(missingLine('ar', ['Annex A', 'Annex C']))).toBe('هما الملحق أ، الملحق ج.');
 });
 
 it('counts files and places apart', () => {

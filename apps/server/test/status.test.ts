@@ -38,7 +38,7 @@ const env = loadEnv({ ...baseEnv, ALMODEER_TODAY: '2027-03-10' });
 let pools: { app: pg.Pool; auth: pg.Pool };
 let built: ReturnType<typeof createApp>;
 let owner: pg.Client;
-type Who = 'layla' | 'hana' | 'yousef' | 'omar' | 'salma' | 'rami' | 'observer';
+type Who = 'layla' | 'hana' | 'yousef' | 'omar' | 'salma' | 'rami' | 'observer' | 'maha' | 'faris' | 'noura';
 const cookies = {} as Record<Who, string>;
 const api = (who: Who) => clientFor(built.app, cookies[who]);
 
@@ -84,6 +84,9 @@ beforeAll(async () => {
     ['salma', DEMO.users.salma.email],
     ['rami', DEMO.users.rami.email],
     ['observer', OBSERVER.email],
+    ['maha', DEMO.users.maha.email],
+    ['faris', DEMO.users.faris.email],
+    ['noura', DEMO.users.noura.email],
   ] as const) {
     cookies[who] = await signIn(built.app, email);
   }
@@ -118,10 +121,22 @@ describe('the seeded first snapshot and the evidence', () => {
     expect(layla.building.every((r) => r.countsFrom === '2027-03-24')).toBe(true);
     // The sponsor reads the reasons that count, never those still building up.
     expect(keys(omar.reasons)).toEqual(['contract_date_missed']);
-    expect(omar.building).toEqual([]);
+    expect([omar.building, omar.first, layla.first]).toEqual([[], [], []]);
     expect(omar.forecast).toMatchObject({ earliest: '2027-09-26', likely: '2027-12-08', contract: { date: '2027-08-31', source: 'Clause 4.4' } });
     // Exactly one snapshot: the seed's, which the first reads found unchanged.
     expect((await owner.query('select count(*)::int as n from status_snapshot where project_id = $1', [P])).rows[0].n).toBe(1);
+  });
+
+  it('gives the organisation’s leaders without a part in the project its status and the day it was set, and no reason, forecast, note or name', async () => {
+    for (const who of ['maha', 'faris', 'noura'] as const) {
+      const said = await read(who);
+      expect([who, said]).toMatchObject([
+        who,
+        { reader: 'leader', status: 'at_risk', shown: 'at_risk', since: '2027-03-08', snapshotId: null, reasons: [], building: [], first: [], owedNames: [], forecast: null, note: null, sponsorName: null, rule: { key: null } },
+      ]);
+      // Neither the work that counts against it nor a day it may land on is anywhere in what they are sent.
+      expect(JSON.stringify(said, (_, value: unknown) => (typeof value === 'bigint' ? String(value) : value))).not.toMatch(/Solution design|2027-03-07|2027-09-26|2027-12-08|Go-live|contract_date_missed|likely_after_contract/);
+    }
   });
 
   it('maps app.status_evidence to what the rule reads, with the seed’s own figures, and the domain writes its text as Postgres does', async () => {
@@ -292,9 +307,13 @@ describe('the rings and the confidence trend stay with the managers', () => {
     expect({ attention: by.governance!.attention, noData: by.governance!.noData }).toEqual({ attention: 0, noData: 1 });
     expect({ attention: by.scope!.attention, noData: by.scope!.noData }).toEqual({ attention: 0, noData: 3 });
     expect({ attention: by.schedule!.attention, noData: by.schedule!.noData }).toEqual({ attention: 4, noData: 2 });
+    // Annex B says 15 May, a Saturday: the date counts by the working day before it, and says both.
+    const dates = by.schedule!.checks.find((c) => c.key === 'dates_expected_missed')!.items;
+    expect(dates.flatMap((d) => (d.off ? [[d.name, d.date, d.off]] : []))).toEqual([['Production environment ready', '2027-05-13', { on: '2027-05-15', by: '2027-05-13', holiday: false }]]);
     expect(states('schedule')).toEqual({
       dates_missed: 'late',
       dates_expected_missed: 'attention',
+      dates_unlinked: 'fine',
       critical_at_risk: 'late',
       finish_after_contract: 'late',
       dependencies_late: 'no_data',
@@ -374,7 +393,7 @@ describe('the rings and the confidence trend stay with the managers', () => {
 
 describe('the pinned date moved one working day at a time', () => {
   const DAYS = ['2027-03-10', '2027-03-11', '2027-03-14', '2027-03-15', '2027-03-16', '2027-03-17', '2027-03-18', '2027-03-21', '2027-03-22', '2027-03-23', '2027-03-24'];
-  const seen: Record<string, { day: string; status: string; since: string; omarReasons: string[]; laylaBuilding: string[]; laylaReasons: string[] }[]> = { seed: [], cost: [], corrected: [] };
+  const seen: Record<string, { day: string; status: string; shown: string | null; since: string; first: string[]; omarReasons: string[]; laylaBuilding: string[]; laylaReasons: string[] }[]> = { seed: [], cost: [], corrected: [] };
   const warnings: Record<string, string | null> = {};
 
   it('reads every project as Layla and as Omar on each day, the two always the same', async () => {
@@ -398,9 +417,10 @@ describe('the pinned date moved one working day at a time', () => {
       ] as const) {
         const layla = await read('layla', projectId);
         const omar = await read('omar', projectId);
-        expect({ day, name, status: omar.status, since: omar.since, updated: omar.updated }).toEqual({ day, name, status: layla.status, since: layla.since, updated: layla.updated });
+        const first = (v: typeof omar) => v.first.flatMap((of) => keys(of.reasons));
+        expect({ day, name, status: omar.status, shown: omar.shown, since: omar.since, updated: omar.updated, first: first(omar) }).toEqual({ day, name, status: layla.status, shown: layla.shown, since: layla.since, updated: layla.updated, first: first(layla) });
         expect(omar.building, `${day} ${name}`).toEqual([]);
-        seen[name]!.push({ day, status: layla.status, since: layla.since, omarReasons: keys(omar.reasons), laylaBuilding: keys(layla.building), laylaReasons: keys(layla.reasons) });
+        seen[name]!.push({ day, status: layla.status, shown: layla.shown, since: layla.since, first: first(layla), omarReasons: keys(omar.reasons), laylaBuilding: keys(layla.building), laylaReasons: keys(layla.reasons) });
       }
       const w = await api('layla').status.warning.query({ projectId: P });
       warnings[day] = w?.worse ? warned(day, w) : null;
@@ -431,13 +451,14 @@ describe('the pinned date moved one working day at a time', () => {
     expect(warnings['2027-03-17']).toBe('Off track from 24 March, unless the likely finish comes back to 31 August or earlier.');
   });
 
-  it('on the cost fixture, both read On track through 23 March and At risk from Wednesday 24 March', () => {
-    for (const s of seen.cost!.slice(0, -1)) expect({ day: s.day, status: s.status, building: s.laylaBuilding }).toEqual({ day: s.day, status: 'on_track', building: ['cost_forecast_over'] });
+  it('on the cost fixture, which had no status before the cost built up, both read none through 23 March, with that reason, and At risk from Wednesday 24 March', () => {
+    for (const s of seen.cost!.slice(0, -1)) expect({ day: s.day, shown: s.shown, first: s.first, building: s.laylaBuilding }).toEqual({ day: s.day, shown: null, first: ['cost_forecast_over'], building: [] });
     expect(seen.cost!.at(-1)).toMatchObject({ status: 'at_risk', since: '2027-03-24', omarReasons: ['cost_forecast_over'] });
   });
 
-  it('corrected on 23 March after 9 working days, the cost fixture’s status never changes on either screen', () => {
-    for (const s of seen.corrected!) expect({ day: s.day, status: s.status, since: s.since }).toEqual({ day: s.day, status: 'on_track', since: '2027-03-10' });
+  it('corrected on 23 March after 9 working days, the cost fixture reads On track at once on both screens, and never At risk', () => {
+    for (const s of seen.corrected!) expect({ day: s.day, status: s.status, shown: s.shown, first: s.first }).toEqual({ day: s.day, status: 'on_track', ...(s.day < '2027-03-23' ? { shown: null, first: ['cost_forecast_over'] } : { shown: 'on_track', first: [] }) });
+    expect(seen.corrected!.filter((s) => s.shown).map((s) => s.since)).toEqual(['2027-03-23', '2027-03-23']);
     expect(seen.corrected!.find((s) => s.day === '2027-03-23')!.laylaBuilding).toEqual([]);
   });
 

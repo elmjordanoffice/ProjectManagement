@@ -1,4 +1,4 @@
-import { Children, Fragment } from 'react';
+import { Children, type ReactNode } from 'react';
 import { View } from 'react-native';
 import Svg, { Rect } from 'react-native-svg';
 import { FIGURE_GROWS } from '@almodeer/tokens';
@@ -8,7 +8,7 @@ import { Face } from '../../drawings/marks';
 import { Icon } from '../../ui/Icon';
 import { CheckIcon } from '../../ui/icons';
 import { domProps, isWeb } from '../../ui/web';
-import { useGround } from '../Ground';
+import { FaceRow } from '../FaceRow';
 import { useLook } from '../look';
 import { Act, Acts, Done } from '../parts/Buttons';
 import { Facts } from '../parts/Rows';
@@ -17,7 +17,7 @@ import { Words } from '../Words';
 import type { LateRow, LeadFootProps, LeadLineProps } from './contract';
 import { Beside, Digits } from './Figure';
 import { Settles, settles } from './Settles';
-import { useTileRoom } from './Tile';
+import { Tile, useTileRoom } from './Tile';
 
 /** The lead tile's figure and the sentence it begins. It is the tile's heading, read as one: "19 commitments wait on two late tasks". */
 export function LeadLine({ figure, unit, words }: LeadLineProps) {
@@ -60,6 +60,13 @@ function LeadSum({ value, unit }: { value: string; unit: string }) {
 
 const TICKS = { width: 140, height: 18 } as const;
 
+/** On the smallest phones the dark tile stands closer, so that its action is whole over the tab bar. */
+const SHORT = 600;
+function useShort(): boolean {
+  const { layout, window } = useLook();
+  return layout === 'phone' && window.height < SHORT;
+}
+
 /**
  * The one or two late things a lead tile is about: who has it, what it is, and how late, a tick for each day. On a phone
  * the days stand after the person's name, and their number says what the ticks did.
@@ -67,9 +74,10 @@ const TICKS = { width: 140, height: 18 } as const;
 export function LateRows({ rows }: { rows: readonly LateRow[] }) {
   const { layout, scale } = useLook();
   const { width } = useTileRoom();
+  const short = useShort();
   const wide = width / scale >= 480;
   return (
-    <View role="list" style={{ marginTop: layout === 'phone' ? 8 : 14 }}>
+    <View role="list" style={{ marginTop: short ? 2 : layout === 'phone' ? 8 : 14 }}>
       {rows.map((row) => (
         <View key={row.id} role="listitem">
           <Late row={row} wide={wide} />
@@ -92,7 +100,14 @@ const TICK = 20;
 
 function Late({ row: { id, who, name, days, late, note, since, asked, open }, wide }: { row: LateRow; wide: boolean }) {
   const { layout, locale } = useLook();
-  const style = { flexDirection: 'row', alignItems: 'center', gap: wide ? 14 : 12, minHeight: 44, paddingVertical: layout === 'phone' ? 9 : 13 } as const;
+  const short = useShort();
+  const style = { flexDirection: 'row', alignItems: 'center', gap: wide ? 14 : 12, minHeight: 44, paddingVertical: short ? 5 : layout === 'phone' ? 9 : 13 } as const;
+  // The work is late, never whoever has it: it stands at the row's own end, or on a line of its own, and not after their name.
+  const said = late ? (
+    <Words as="note" weight="600" tone="lateInk" align={wide ? 'end' : undefined} piece style={wide ? { minWidth: 100 } : undefined}>
+      {late}
+    </Words>
+  ) : null;
   const inside = (
     <>
       <View>
@@ -103,28 +118,15 @@ function Late({ row: { id, who, name, days, late, note, since, asked, open }, wi
         <Words weight="600" record tight>
           {name}
         </Words>
-        <Facts
-          of={[
-            <Fragment key="who">
-              {/* The name stands by itself, so one in the other language keeps its place beside the face, and its comma after it. */}
-              {note ?? personName(locale, who.name)}
-              {wide || !late ? null : locale === 'ar' ? '، ' : ', '}
-              {wide || !late ? null : (
-                <Words weight="600" tone="lateInk" piece>
-                  {late}
-                </Words>
-              )}
-            </Fragment>,
-            since,
-          ]}
-        />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14 }}>
+          <View style={{ flexGrow: 1, flexShrink: 1 }}>
+            <Facts of={[note ?? personName(locale, who.name), since]} />
+          </View>
+          {wide ? null : said}
+        </View>
       </View>
       {wide && late ? <DayTicks of={id} days={days} /> : null}
-      {wide && late ? (
-        <Words as="note" weight="600" tone="lateInk" align="end" piece style={{ minWidth: 100 }}>
-          {late}
-        </Words>
-      ) : null}
+      {wide ? said : null}
     </>
   );
   return open ? (
@@ -152,18 +154,30 @@ function DayTicks({ of, days }: { of: string; days: number }) {
   );
 }
 
+/** The one tile of a page with nothing on it yet, whose title says what is missing: a line on what belongs there, and the way to begin. */
+export function BeginTile({ words, children }: { words: string; children?: ReactNode }) {
+  return (
+    <Tile tone="lead" size="full">
+      <Words balance style={{ maxWidth: 620 }}>{words}</Words>
+      {children ? <LeadFoot>{children}</LeadFoot> : null}
+    </Tile>
+  );
+}
+
 /** The lead tile's action, whole and early: on a phone it stands before the line of who waits, or the tab bar would cover it. */
 export function LeadFoot({ children, done, apart, behind }: LeadFootProps) {
   const { c, layout, rtl, still } = useLook();
   const phone = layout === 'phone';
+  const short = useShort();
   const rest = Children.toArray(children);
+  const did = done ? [done].flat() : [];
   const acts = (
     <View style={{ gap: 4 }}>
-      {done ? (
-        <View {...settles('part')}>
-          <Done {...done} />
+      {did.map((one) => (
+        <View key={one.landing ?? one.words} {...settles('part')}>
+          <Done {...one} />
         </View>
-      ) : null}
+      ))}
       {apart ? (
         <View {...settles('part')}>
           <Acts>
@@ -175,7 +189,7 @@ export function LeadFoot({ children, done, apart, behind }: LeadFootProps) {
         </View>
       ) : null}
       {rest.length ? (
-        <View {...settles('each')} style={[phone ? { gap: 8 } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }, done || apart ? { marginTop: 8 } : null]}>
+        <View {...settles('each')} style={[phone ? { gap: 8 } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }, did.length || apart ? { marginTop: 8 } : null]}>
           {children}
         </View>
       ) : null}
@@ -187,7 +201,7 @@ export function LeadFoot({ children, done, apart, behind }: LeadFootProps) {
     </View>
   ) : null;
   return (
-    <Settles when={[done?.words, done?.undo && 'undo', apart?.note, apart?.act && 'act', rest.length].join('|')} still={still} colour={c.accent} rtl={rtl} style={{ marginTop: 'auto', paddingTop: phone ? 14 : behind ? 8 : 22, gap: phone ? 16 : 22 }}>
+    <Settles when={[...did.flatMap((one) => [one.words, one.undo && 'undo']), apart?.note, apart?.act && 'act', rest.length].join('|')} still={still} colour={c.accent} rtl={rtl} style={{ marginTop: 'auto', paddingTop: short ? 8 : phone ? 14 : behind ? 8 : 22, gap: phone ? 16 : 22 }}>
       {phone ? acts : null}
       {who}
       {phone ? null : acts}
@@ -195,14 +209,8 @@ export function LeadFoot({ children, done, apart, behind }: LeadFootProps) {
   );
 }
 
-const OVER = 5;
-
 function Behind({ people = [], more, words }: NonNullable<LeadFootProps['behind']>) {
-  const { c, letters } = useLook();
-  const ground = useGround();
-  // The line of the tile's own colour that keeps two faces apart where one stands over the other.
-  const apart = { borderRadius: 20, boxShadow: `0px 0px 0px 2px ${ground}` } as const;
-  if (!people.length && !more)
+  if (!people.length && !more && typeof words === 'string')
     return (
       <Words tone="mute" balance>
         {words}
@@ -210,23 +218,20 @@ function Behind({ people = [], more, words }: NonNullable<LeadFootProps['behind'
     );
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-      <View aria-hidden style={{ flexDirection: 'row' }}>
-        {people.map((who, i) => (
-          <View key={`${who.name}-${i}`} style={[apart, i ? { marginStart: -OVER } : null]}>
-            <Face {...who} size="close" />
-          </View>
-        ))}
-        {more ? (
-          <View style={[apart, people.length ? { marginStart: -OVER } : null, { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', backgroundColor: c.faceUs }]}>
-            <Words hidden as="small" weight="600" grows={1} style={{ color: c.onFaceUs, fontFamily: letters('small', { weight: '600', script: 'en' }).fontFamily, fontSize: 13, lineHeight: 16, writingDirection: 'ltr' }}>
-              {`+${more}`}
+      <FaceRow people={people.map((who, i) => ({ id: `${who.name}-${i}`, ...who }))} more={more} />
+      {typeof words === 'string' ? (
+        <Words as="note" tone="mute" balance style={{ flex: 1 }}>
+          {words}
+        </Words>
+      ) : (
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          {words.map((line, i) => (
+            <Words key={line} as="note" tone="mute" record={i < words.length - 1}>
+              {line}
             </Words>
-          </View>
-        ) : null}
-      </View>
-      <Words as="note" tone="mute" balance style={{ flex: 1 }}>
-        {words}
-      </Words>
+          ))}
+        </View>
+      )}
     </View>
   );
 }

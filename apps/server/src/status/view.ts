@@ -8,12 +8,13 @@
  * it was updated. Guests read no status. The reasons' words are composed in the app from these parts
  * by packages/i18n, the same for every reader of the same kind.
  */
-import { countsForConfidence, currencyDigits, projectDayOf, shownStatus, STATUS_RULE, statusRuleFor, type AgileFinishForecast, type ShownStatus, type FinishChances, type FinishForecast, type ReleaseChances, type ProjectStatus, type StatusResult, type StatusReason, type StatusReasonView } from '@almodeer/domain';
+import { calendarFor, countsForConfidence, currencyDigits, firstStatusAhead, projectDayOf, shownStatus, STATUS_RULE, statusRuleFor, type AgileFinishForecast, type DayOff, type ShownStatus, type FinishChances, type FinishForecast, type NoStatusReason, type ReleaseChances, type ProjectStatus, type StatusResult, type StatusReason, type StatusReasonView } from '@almodeer/domain';
 
 import { sql, type Db, type Tx } from '@almodeer/db';
+import { daysOff } from '../living/daysOff';
 import { clockIn } from '../plan/clock';
 import { runAs } from '../today/shared';
-import { refreshStatus, type StatusRun } from './pipeline';
+import { changedWhen, refreshStatus, type StatusRun } from './pipeline';
 
 /** How a reader reads the status: their words, and whether they read it in full. */
 export type StatusReaderKind = 'manager' | 'sponsor' | 'other' | 'leader';
@@ -31,7 +32,7 @@ export type ReasonView = StatusReasonView;
  * project with sprints, each release's forecast and why it may be too early (docs/delivery-and-agile.md
  * section 17.3), which its method text names before step 3c's.
  */
-export type ForecastView = Pick<FinishForecast, 'case' | 'today' | 'key' | 'contract' | 'earliest' | 'likely' | 'latest' | 'pace' | 'remaining' | 'needed' | 'baselineSavedOn' | 'against' | 'oneDate' | 'done' | 'delivered'> & {
+export type ForecastView = Pick<FinishForecast, 'case' | 'today' | 'key' | 'contract' | 'earliest' | 'likely' | 'latest' | 'pace' | 'remaining' | 'needed' | 'baselineSavedOn' | 'against' | 'oneDate' | 'done' | 'delivered' | 'unlinked'> & {
   calendar: { workingWeekdays: number[]; holidays: string[] };
   agile: Pick<AgileFinishForecast['agile'], 'method' | 'releases' | 'tooEarly' | 'stepPace'> | null;
   /**
@@ -49,8 +50,8 @@ export interface NoteView {
   byName: string;
   /** The project's day it was written. */
   on: string;
-  /** The status it was written under, and whether the status has changed since. */
-  under: ProjectStatus;
+  /** The status it was written under, and whether the status has changed since; null where there was none to show. */
+  under: ProjectStatus | null;
   changedSince: boolean;
 }
 
@@ -61,18 +62,28 @@ export interface StatusView {
   /**
    * The status as every screen shows it (packages/domain `shownStatus`): "Finished" once the key date's
    * milestone is done with nothing counting against the project, else the rule's status. The leaders read it too.
+   * Null while there is none to show, and `noStatus` says why.
    */
-  shown: ShownStatus;
+  shown: ShownStatus | null;
+  noStatus: NoStatusReason | null;
   since: string;
-  /** "Last changed": the project's day the rule ran for, and the moment it was recorded. */
+  /** "Last changed": the project's day the rule first read it as it stands, and the moment that was recorded. */
   updated: { on: string; at: string };
+  /** The project's today, for which this was read; on an archived project, the day it was archived. A page counts its days from here, never from the day the status last changed. */
+  today: string;
   timeZone: string;
   /** The snapshot a comment on the status is about; null for the leaders, who read no comment. */
   snapshotId: string | null;
   /** The reasons that count. */
   reasons: ReasonView[];
-  /** The managers' "Not counting yet". */
+  /** The managers' "Not counting yet". Empty while those reasons keep the first status back: then `first` holds them. */
   building: ReasonView[];
+  /**
+   * While something that builds up keeps the project's first status back (`noStatus` is `building`): what that is, by the day it
+   * counts from, and the status that day brings. The managers and the sponsor read it, each in their own words; the sponsor is told
+   * of no other reason that doesn't count yet (docs/prd.md, decision E185).
+   */
+  first: { on: string; status: ProjectStatus; reasons: ReasonView[] }[];
   /** For the managers: the commitments behind the confidence reason, each with its owners. */
   owedNames: { task: string; owners: string[] }[];
   forecast: ForecastView | null;
@@ -87,14 +98,14 @@ export interface StatusView {
   sponsorName: string | null;
 }
 
-/** A reason in the parts this reader may read. */
-export function reasonView(r: StatusReason, reader: Exclude<StatusReaderKind, 'leader'>): ReasonView {
-  const base = { since: r.since, counting: r.counting, countsFrom: r.countsFrom, count: r.count };
+/** A reason in the parts this reader may read. `off`: the contract's own day behind a due date, by its task. */
+export function reasonView(r: StatusReason, reader: Exclude<StatusReaderKind, 'leader'>, off: ReadonlyMap<string, DayOff> = new Map()): ReasonView {
+  const base = { since: r.since, counting: r.counting, countsFrom: r.countsFrom, held: r.held, count: r.count };
   const amounts = reader === 'manager' || reader === 'sponsor';
   switch (r.key) {
     case 'key_date_missed':
     case 'contract_date_missed':
-      return { ...base, key: r.key, items: r.items.map(({ name, due, source, other, owedToParty }) => ({ name, due, source, other, owedToParty })) };
+      return { ...base, key: r.key, items: r.items.map(({ taskId, name, due, source, other, owedToParty }) => ({ name, due, source, other, ...(off.has(taskId) ? { off: off.get(taskId)! } : {}), owedToParty })) };
     case 'duty_missed':
       return { ...base, key: r.key, items: r.items.map(({ label, due, clause }) => ({ label, due, clause })) };
     case 'payment_overdue':
@@ -102,13 +113,16 @@ export function reasonView(r: StatusReason, reader: Exclude<StatusReaderKind, 'l
     case 'spent_over_budget':
       return { ...base, key: r.key, spentMinor: amounts ? r.spentMinor : null, plannedMinor: amounts ? r.plannedMinor : null, currency: r.currency, digits: r.digits };
     case 'likely_after_contract':
-      return { ...base, key: r.key, firstOn: r.firstOn, likely: r.likely, contract: r.contract, back: r.back };
+      return { ...base, key: r.key, firstOn: r.firstOn, likely: r.likely, contract: r.contract, back: r.back, ...(r.unlinked ? { unlinked: r.unlinked } : {}) };
     case 'cost_forecast_over':
       return { ...base, key: r.key, firstOn: r.firstOn, forecastMinor: amounts ? r.forecastMinor : null, plannedMinor: amounts ? r.plannedMinor : null, currency: r.currency, digits: r.digits, back: r.back };
     case 'owed_work_at_risk':
       return { ...base, key: r.key, firstOn: r.firstOn, back: r.back };
   }
 }
+
+/** A reason that keeps the first status back. For how many days it has held is the managers' alone, as for every reason that doesn't count yet. */
+const firstReason = (r: StatusReason, reader: 'manager' | 'sponsor'): ReasonView => (reader === 'manager' ? reasonView(r, reader) : { ...reasonView(r, reader), held: null });
 
 /**
  * The forecast as a reader reads it. The day the client accepted a finished project's milestone is for those
@@ -134,6 +148,7 @@ export function forecastView(run: StatusRun, reader: Exclude<StatusReaderKind, '
     oneDate: f.oneDate,
     done: f.done && reader === 'other' ? { on: f.done.on, days: f.done.days } : f.done,
     ...(f.delivered ? { delivered: f.delivered } : {}),
+    ...(f.unlinked ? { unlinked: f.unlinked } : {}),
     calendar: { workingWeekdays: [...cal.workingWeekdays], holidays: [...cal.holidays] },
     agile: 'agile' in f ? { method: (f as AgileFinishForecast).agile.method, releases: (f as AgileFinishForecast).agile.releases, tooEarly: (f as AgileFinishForecast).agile.tooEarly, stepPace: (f as AgileFinishForecast).agile.stepPace } : null,
     chances: run.replay.finish,
@@ -199,6 +214,13 @@ export async function readerKind(tx: Tx, projectId: string): Promise<StatusReade
   return row.role === 'sponsor' ? 'sponsor' : 'other';
 }
 
+/** The status the note was written under; null where there was none to show then. */
+async function noteUnder(tx: Tx, row: Pick<ProjectStatusRow, 'note_id' | 'note_status'>, run: StatusRun): Promise<ProjectStatus | null> {
+  if (!row.note_id || row.note_status !== 'on_track' || run.none.length === 0) return row.note_status;
+  const snapshot = (await tx.execute<{ snapshot_id: string }>(sql`select snapshot_id from status_note where id = ${row.note_id}`)).rows[0]?.snapshot_id;
+  return run.none.some(({ id }) => id === snapshot) ? null : row.note_status;
+}
+
 /**
  * The status as this reader reads it, inside their own transaction, from the run the pipeline just
  * made. `as` reads it as another kind of reader would, never as more: the managers' preview of the
@@ -214,30 +236,34 @@ export async function composeStatus(tx: Tx, projectId: string, run: StatusRun | 
   const timeZone = project.time_zone;
   const clock = clockIn(timeZone, pinned);
   const currency = project.currency.trim();
-  const at = new Date(row.updated_at).toISOString();
-  // The project's day the snapshot was computed for, which the pipeline's run knows; screens name "Last changed" on it.
-  const on = run?.snapshot && run.snapshot.computedAt === at ? run.snapshot.computedOn : projectDayOf(clock, at);
-  const base = { projectId, reader, status: row.status, shown: shownStatus(row.status, run?.result.forecast.case === 'finished'), since: row.since_on, updated: { on, at }, timeZone, money: { currency, digits: currencyDigits(currency) } };
+  const updated = changedWhen(run, row.updated_at, clock);
+  const noStatus = row.status === 'on_track' ? (run?.result.noStatus ?? null) : null;
+  const base = { projectId, reader, status: row.status, shown: noStatus ? null : shownStatus(row.status, run?.result.forecast.case === 'finished'), noStatus, since: row.since_on, updated, today: run?.day ?? clock.today, timeZone, money: { currency, digits: currencyDigits(currency) } };
   // "How this status is set": version 2 on a project whose work runs in sprints, version 1 otherwise (docs/delivery-and-agile.md section 17.3).
-  const used = run ? statusRuleFor(run.read.evidence) : STATUS_RULE;
+  const used = run ? statusRuleFor(run.read.evidence, run.day) : STATUS_RULE;
   const rule: StatusView['rule'] = { key: null, version: used.version, since: used.since, agile: run?.read.evidence.agile ? (run.read.evidence.agile.cadence === 'flow' ? 'flow' : 'sprints') : null };
   if (reader === 'leader' || !run) {
-    return { ...base, snapshotId: null, reasons: [], building: [], owedNames: [], forecast: null, rule, note: null, sponsorName: null };
+    return { ...base, snapshotId: null, reasons: [], building: [], first: [], owedNames: [], forecast: null, rule, note: null, sponsorName: null };
   }
   const result: StatusResult = run.result;
   const f = result.forecast;
+  const missed = new Set(result.reasons.flatMap((r) => (r.key === 'key_date_missed' || r.key === 'contract_date_missed' ? r.items.map((i) => i.taskId) : [])));
+  const { schedule } = run.read.evidence;
+  const off = await daysOff(tx, projectId, schedule.tasks.filter((t) => missed.has(t.id)), calendarFor(schedule), reader === 'sponsor' && own === 'manager' ? 'sponsor' : undefined);
   const keyName = f.key && f.contract ? { name: f.key.name, due: f.contract.date, source: f.contract.source } : null;
+  const under = await noteUnder(tx, row, run);
   return {
     ...base,
     snapshotId: row.snapshot_id,
-    reasons: result.reasons.map((r) => reasonView(r, reader)),
-    building: reader === 'manager' ? result.building.map((r) => reasonView(r, reader)) : [],
+    reasons: result.reasons.map((r) => reasonView(r, reader, off)),
+    building: reader === 'manager' && noStatus !== 'building' ? result.building.map((r) => reasonView(r, reader)) : [],
+    first: noStatus === 'building' && reader !== 'other' ? firstStatusAhead(result.building).map(({ on: from, status, reasons }) => ({ on: from, status, reasons: reasons.map((r) => firstReason(r, reader)) })) : [],
     owedNames: reader === 'manager' && result.reasons.concat(result.building).some((r) => r.key === 'owed_work_at_risk') ? await owedNamesOf(tx, projectId, run) : [],
     forecast: forecastView(run, reader),
     rule: { ...rule, key: keyName },
     note:
       row.note_id && row.note && row.note_at && row.note_status
-        ? { id: row.note_id, body: row.note, byName: row.note_by_name ?? '', on: projectDayOf(clock, row.note_at), under: row.note_status, changedSince: row.note_status !== row.status }
+        ? { id: row.note_id, body: row.note, byName: row.note_by_name ?? '', on: projectDayOf(clock, row.note_at), under, changedSince: under !== (noStatus ? null : row.status) }
         : null,
     sponsorName: await sponsorName(tx, projectId),
   };

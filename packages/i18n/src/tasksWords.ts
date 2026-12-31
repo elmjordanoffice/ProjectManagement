@@ -37,14 +37,11 @@ export function tasksWords(locale: Locale, today: string) {
       // «و» already joins the parts in Arabic, after its comma.
       return [count(w.own.late, late), later ? count(w.own.later, later) : '', waiting ? count(w.own.waiting, waiting) : ''].filter(Boolean).join(s.comma);
     },
-    /** What could give, or the work that can't because it decides the end date. Where the names have lines of their own, as in Arabic since most are written the other way, they come apart. */
+    /** What could give, or the work that can't because it holds go-live: each by its name on a line of its own, and then what is said of them. */
     gives: ({ canWait, decide }: { canWait: { name: string; until: string } | null; decide: readonly string[] }): { names: readonly string[]; words: string } => {
-      const list = canWait ? [canWait.name] : decide;
+      if (canWait) return { names: [canWait.name], words: interpolate(w.load.canWait, { date: s.long(canWait.until) }) };
       const by = w.load.allDecide;
-      const text = canWait ? w.load.canWait : list.length === 1 ? by.one : list.length === 2 ? by.two : by.other;
-      const inside = list.map((name) => isolateName(locale, name));
-      const [whole, after] = text.split('\n') as [string, string?];
-      return { names: after ? list : [], words: interpolate(after ?? whole, { name: inside[0] ?? '', names: joinList(locale, inside), date: canWait ? s.long(canWait.until) : '' }) };
+      return { names: decide, words: decide.length === 1 ? by.one : decide.length === 2 ? by.two : by.other };
     },
     /** Someone and how many others. */
     others: (name: string, more: number) => (more ? count(w.mine.others, more, { name: personName(locale, name) }) : personName(locale, name)),

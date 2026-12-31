@@ -1,6 +1,8 @@
 import { useMemo, useState, type ReactNode } from 'react';
+import { estimateTextWidth } from '@almodeer/charts/geometry';
 import { RACI, type RaciLetter } from '@almodeer/domain';
-import { formatNumber, interpolate, isolateName, type TeamPageWords } from '@almodeer/i18n';
+import { formatNumber, interpolate, isolateName, type TeamOwed, type TeamPageWords } from '@almodeer/i18n';
+import { Bits } from '../health/Bits';
 import { BackTo, FullTable, Lines, Loading, Menu, NotLoaded, Nothing, NotShared, Tool, useInFrame, useLook, Words, Workbench } from '../kit';
 import type { Column } from '../kit/parts/contract';
 import { ExportOf } from '../registers/log/ExportOf';
@@ -9,24 +11,28 @@ import { useShut } from '../state/goOn';
 import { DotsThreeIcon } from '../ui/icons';
 import { DutyPanel } from './DutyPanel';
 import { useDuties, type DutiesRead } from './Duties';
-import { useTeamViews } from './TeamPage';
+import { useDutiesOffered } from './PeopleViews';
 import { useGiving } from './useGiving';
 import { useLetters } from './useLetters';
 import { useTeam, useTeamWords, type TeamRead } from './useTeam';
 import { inOrder, stillOn, type Duty } from './view';
 
 const PAGE = '/plan/team?view=responsibilities';
-/** A letter's column holds a name of two words, one under the other. */
-const LETTER = 92;
+/** What a column keeps free beside its words, and a little for a word that comes out wider than reckoned. */
+const FREE = 28;
+/** A letter's column holds a name of two words, one under the other, and is no wider than the longest of them all, so that everyone is on the page where there is room. */
+const letterWide = (names: readonly string[]) => Math.max(60, ...names.flatMap((name) => name.split(/\s+/)).map((word) => Math.ceil(estimateTextWidth(word, 13)) + FREE));
+/** The days on one line. */
+const dueWide = (days: readonly string[]) => Math.max(...days.map((day) => Math.ceil(estimateTextWidth(day, 14)) + FREE));
 /** Where a row is read down and not across, whoever answers for it comes first. */
 const AS_READ: readonly RaciLetter[] = ['A', 'R', 'C', 'I'];
 
 /** Who does what, a piece of work a row and a person a column: for reading across, and for taking it out as a file. */
 export default function TablePage() {
   const { read, error, retry } = useTeam();
-  const { offered, waits, failed } = useTeamViews();
+  const { offered, waits, failed } = useDutiesOffered();
   if (!read || waits || failed) return <Framed>{error ? <NotLoaded error={error} onRetry={retry} /> : failed ? <NotLoaded error={failed.error} onRetry={failed.retry} /> : <Loading blocks={[{ kind: 'rows', count: 8 }]} />}</Framed>;
-  if (offered.length < 2) return <NotTheirs />;
+  if (!offered) return <NotTheirs />;
   return <Lettered read={read} />;
 }
 
@@ -79,7 +85,7 @@ function Shown({ read, of }: { read: TeamRead; of: DutiesRead }) {
   const parts = (duty: Duty) => {
     const said = AS_READ.filter((l) => duty.parts[l].length).map((l) => interpolate('{part}: {who}', { part: w.partOf(l), who: duty.parts[l].map((p) => isolateName(locale, p.name)).join(locale === 'ar' ? '، ' : ', ') }));
     const due = of.dueOf(duty);
-    return <Lines of={[due ? interpolate(w.duties.due, { date: due }) : null, ...(said.length ? said : [w.duties.nobody])]} />;
+    return <Lines of={[due ? <Bits key="due" of={w.owedOf(due).line} /> : null, ...(said.length ? said : [w.duties.nobody])]} />;
   };
   return (
     <>
@@ -91,6 +97,7 @@ function Shown({ read, of }: { read: TeamRead; of: DutiesRead }) {
             columns={columns}
             rows={of.duties}
             idOf={(d) => d.key}
+            beyond={w.morePeopleOf}
             entry={(d) => ({ note: parts(d) })}
             chosen={openKey}
             {...(of.edits ? { onOpen: (d: Duty) => (giving.reset(), setOpen(d.key)), opens: (d: Duty) => !!d.subject } : null)}
@@ -110,6 +117,22 @@ function Shown({ read, of }: { read: TeamRead; of: DutiesRead }) {
   );
 }
 
+/** The day it is owed on, and in red under it how long ago that was. */
+function Owed({ of, w }: { of: TeamOwed | null; w: TeamPageWords }) {
+  const said = of && w.owedOf(of);
+  if (!said) return null;
+  return (
+    <>
+      <Words as="note">{said.day}</Words>
+      {said.late ? (
+        <Words as="note" weight="600" tone="lateInk">
+          {said.late}
+        </Words>
+      ) : null}
+    </>
+  );
+}
+
 /** What the work is and when it is due, then everyone on the project in the page's own order, then whoever has left and still holds a part. */
 function useColumns(read: TeamRead, of: DutiesRead, w: TeamPageWords, { partsOf, give }: ReturnType<typeof useLetters>): Column<Duty>[] {
   return useMemo(() => {
@@ -117,15 +140,19 @@ function useColumns(read: TeamRead, of: DutiesRead, w: TeamPageWords, { partsOf,
     const held = new Map(of.duties.flatMap((d) => RACI.flatMap((l) => d.parts[l].map((p) => [p.id, p.name] as const))));
     const people = [...here.map(({ id, name }) => ({ id, name })), ...[...held].filter(([id]) => !here.some((p) => p.id === id)).map(([id, name]) => ({ id, name }))];
     const letterOf = (d: Duty, id: string): RaciLetter | null => RACI.find((l) => partsOf(d)[l].includes(id)) ?? null;
-    const dues = of.duties.some((d) => of.dueOf(d));
+    const dues = of.duties.flatMap((d) => {
+      const due = of.dueOf(d);
+      return due ? [w.owedOf(due)] : [];
+    });
+    const letter = letterWide(people.map((p) => p.name));
     return [
       { id: 'work', title: w.duties.deliverable, width: 'rest', cell: (d) => d.name, sort: (d) => d.name },
-      ...(dues ? ([{ id: 'due', title: w.duties.dueColumn, width: 128, cell: (d) => of.dueOf(d) ?? '' }] satisfies Column<Duty>[]) : []),
+      ...(dues.length ? ([{ id: 'due', title: w.duties.dueColumn, width: dueWide([w.duties.dueColumn, ...dues.flatMap(({ day, late }) => [day, late ?? ''])]), cell: (d) => <Owed of={of.dueOf(d)} w={w} /> }] satisfies Column<Duty>[]) : []),
       ...people.map(
         ({ id, name }): Column<Duty> => ({
           id,
           title: name,
-          width: LETTER,
+          width: letter,
           ...(of.edits
             ? {
                 change: (d: Duty) => {
@@ -139,10 +166,10 @@ function useColumns(read: TeamRead, of: DutiesRead, w: TeamPageWords, { partsOf,
               }
             : null),
           cell: (d) => {
-            const letter = letterOf(d, id);
-            return letter ? (
-              <Words as="note" weight={letter === 'A' ? '600' : undefined} aria-label={w.letterOf(letter)}>
-                {letter}
+            const part = letterOf(d, id);
+            return part ? (
+              <Words as="note" weight={part === 'A' ? '600' : undefined} aria-label={w.letterOf(part)}>
+                {part}
               </Words>
             ) : (
               ''

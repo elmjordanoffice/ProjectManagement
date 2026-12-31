@@ -51,7 +51,10 @@ describe('releases on one line of time', () => {
     expect(late(lay(1100, [one, two]))).toEqual([]);
     expect(late(lay(1100, [{ ...one, likely: one.due }]))).toEqual([]);
     expect(late(lay(1100, [{ ...one, likely: one.due! + 7 }])).length).toBeGreaterThan(0);
-    // What was handed over is not late.
+    // What was handed over is not late, and its mark is full: it has happened.
+    const filled = (rows: readonly DueRow[]) => lay(1100, rows).over.filter(({ d, fill }) => fill === 'ink' && d.startsWith('M') && d.endsWith('Z')).length;
+    expect(filled([{ ...one, likely: null, delivered: one.due! }])).toBe(1);
+    expect(filled([one])).toBe(0);
     expect(late(lay(1100, [{ ...one, likely: null, delivered: one.due! + 7 }]))).toEqual([]);
   });
 

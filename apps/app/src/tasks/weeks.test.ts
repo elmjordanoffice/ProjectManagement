@@ -41,6 +41,8 @@ describe('what could give', () => {
   it('is nothing where all of it decides the end date, or has begun', () => {
     const tasks = works(task('a', { critical: true, totalSlack: 0, lateStart: '2027-03-20' }), task('b', { critical: true, totalSlack: 0, lateStart: '2027-03-20' }));
     expect(whatGives(load!, tasks, today)).toEqual({ canWait: null, decide: ['a', 'b'] });
+    // While no work leads to go-live, none of it is said to hold it.
+    expect(whatGives(load!, tasks, today, false)).toBeNull();
     expect(whatGives(load!, works(task('b', { status: 'in_progress', totalSlack: 3, lateStart: '2027-04-01' })), today)).toBeNull();
   });
 

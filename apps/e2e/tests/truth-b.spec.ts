@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Browser, type Locator, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { confirmFacts, DEMO, drawn, ensureReading, expectPage, heading, preparePlanSet, presetLook, signInAs, startRegisters, trpc, USERS } from './helpers';
+import { confirmFacts, DEMO, drawn, ensureReading, expectPage, heading, preparePlanSet, presetLook, signInAs, startRegisters, trpc, USERS, expectDemo } from './helpers';
 import { ensureKnowledge } from './knowledge-fixture';
 import { onProject } from './new-projects';
 import { approveOnPage, createReport, fromMore, markSentOnPage, reportsSetUp, worded } from './report-delivery';
@@ -15,7 +15,6 @@ import { ensureWadiGhaim, moveDay } from './wadi-ghaim';
 
 const PHONE = { width: 390, height: 844 };
 const ANSWER = 'Deputy’s answer';
-const LINE = 'Milestones on one line of days, done and still to come';
 let QLR = '';
 let WGR = '';
 
@@ -111,15 +110,16 @@ test('the plans: what the scope statement lacks is named before anyone approves 
   await preparePlanSet(page.request, { approve: ['charter'] });
   await page.reload();
   await expect(heading(page, '6 plans are not approved yet')).toBeVisible();
-  await expect(page.getByText(/^5 deliverables have no acceptance criteria\./)).toBeVisible();
+  // The line under the title opens with the page's name, and then says what is missing before it says who can check it.
+  await expect(page.getByText(/^Charter and plans\. 5 deliverables have no acceptance criteria\. Before the scope statement is approved, /)).toBeVisible();
   await page.getByRole('list', { name: 'The plans' }).getByRole('link', { name: /^Scope statement/ }).click();
   await expect(page.getByText('5 deliverables have no acceptance criteria.', { exact: true })).toBeVisible();
   await expect(page.getByRole('article').getByText('Not written yet', { exact: true })).toHaveCount(5);
-  await page.getByRole('button', { name: 'Approve without it' }).click();
+  await page.getByRole('button', { name: 'Approve without a second opinion' }).click();
   await expect(page.getByRole('dialog', { name: 'Approve version 1' })).toContainText('5 deliverables have no acceptance criteria.');
   await page.goto('/plan/plans/charter');
   await expect(heading(page, 'Charter')).toBeVisible();
-  await expect(page.getByText(/written by hand for the demo/)).toBeVisible();
+  await expectDemo(page);
   await expect(page.getByText(/Suggested by Deputy/)).toHaveCount(0);
   await page.context().close();
 });
@@ -149,9 +149,9 @@ test('a report: the approval page draws the charts its readers get, and a reader
   const steering = await createReport(page.request, 'steering_pack', { audience: 'client' });
   await worded(page.request, steering.id);
   await page.goto(`/report/reports/${steering.id}`);
-  // Its milestones stand on one line of days, or down the page where there is no room for that; what else is drawn is a chart.
+  // Its milestones stand down one line of dates, which the report's own day crosses; what else is drawn is a chart.
   const paper = (p: Page) => p.getByRole('article').first();
-  const drawings = (p: Page) => paper(p).getByRole('img', { name: LINE }).or(paper(p).getByRole('list', { name: LINE })).or(paper(p).getByTestId('report-chart'));
+  const drawings = (p: Page) => paper(p).getByRole('table', { name: 'Where the work stands' }).filter({ hasText: 'This report' }).or(paper(p).getByTestId('report-chart'));
   const milestones = (await trpc<{ tasks: { name: string; milestone: boolean }[] }>(page.request, 'plan.get', { projectId: DEMO.project }, 'query')).tasks.filter((t) => t.milestone).map((t) => t.name);
   const named = async (p: Page) => {
     const words = (await paper(p).innerText()).replaceAll('\u2060', '').replace(/\s+/g, ' ');
@@ -181,7 +181,7 @@ test('a report: the approval page draws the charts its readers get, and a reader
   const draft = await trpc<{ title: string; version: number }>(page.request, 'reports.get', { projectId: DEMO.project, id: monthly.id, locale: 'en' }, 'query');
   await trpc(page.request, 'reports.editWords', { id: monthly.id, version: draft.version, language: 'en', summary: null, points: [] }, 'mutation');
   await page.goto(`/report/reports/${monthly.id}`);
-  await expect(page.getByText('The report has no opening words yet.')).toBeVisible();
+  await expect(page.getByText('The report has no opening words yet. Until it has, it opens with what the records say.')).toBeVisible();
   await approveOnPage(page, monthly.id);
   await markSentOnPage(page, [{ name: USERS.omar.name, party: 'Sarab Systems' }], ['The sponsor']);
   await page.context().close();
@@ -202,8 +202,9 @@ test('the closure pack on a phone: its signature boxes stand apart, in the app a
   await phone.context().close();
 
   // Deputy's covering letter goes into the draft first, so that the pack is approved with it.
-  await expect(page.getByText(/^(One line|\d+ lines) that no record bears out/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('What no record bears out was left out of it.')).toBeVisible({ timeout: 30_000 });
   await page.getByRole('button', { name: 'Go without it' }).click();
+  await page.getByRole('button', { name: 'None to record' }).click();
   await page.getByRole('button', { name: 'Approve the pack' }).click();
   await expect(page.getByRole('heading', { name: 'Give it to Qamar Health Cluster' })).toBeVisible();
   await fromMore(page, 'Its links');
@@ -237,7 +238,7 @@ test('planning Sprint 5 on a phone: the two lists stand one over the other, and 
 });
 
 test('a page or a save that failed says why, where the person is looking', async ({ browser }) => {
-  const page = await open(browser, 'layla', '/plan/decisions/01a2309e-0000-7000-8000-00000000dead');
+  const page = await open(browser, 'layla', '/run/decisions/01a2309e-0000-7000-8000-00000000dead');
   await expect(page.getByRole('main').getByText('This isn’t here, or it isn’t shared with you.')).toBeVisible();
   await expect(page.getByText(/did not save/)).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
@@ -331,7 +332,7 @@ test('the organisation’s pages: a withdrawn invitation, a leader with no role,
   await expect(maha.getByText(/this period/)).toHaveCount(0);
   await trpc(maha.request, 'retention.setYears', { years: 5 }, 'mutation');
   await maha.reload();
-  await expect(maha.getByText('Archived projects are kept for 5 years; owners and administrators are told when one passes it.')).toBeVisible();
+  await expect(maha.getByText('Archived projects are kept for 5 years. After that, an owner decides whether to delete each one.')).toBeVisible();
   await trpc(maha.request, 'retention.setYears', { years: null }, 'mutation');
   await maha.context().close();
 });

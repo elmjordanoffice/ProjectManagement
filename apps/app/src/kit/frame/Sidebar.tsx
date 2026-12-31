@@ -3,7 +3,7 @@ import { ScrollView, View } from 'react-native';
 import { corner, placeColours } from '@almodeer/tokens';
 import { frameWords, interpolate, projectCount, spokenCount } from '@almodeer/i18n';
 import { Face } from '../../drawings/marks';
-import { GoLiveLine } from '../../drawings/slip/GoLive';
+import { GoLiveLine, GoLiveRoom } from '../../drawings/slip/GoLive';
 import { Tooltip } from '../../ui';
 import { Icon, type IconComponent } from '../../ui/Icon';
 import { CaretUpDownIcon, MagnifyingGlassIcon, SidebarSimpleIcon } from '../../ui/icons';
@@ -33,19 +33,20 @@ export const SIDE = 236;
 export const BAR_RADIUS = 30;
 const ROW = 44;
 const SUB_ROW = 32;
-/** Less than at its start, so the longest of the pages' names, "What the sponsor sees", stands on one line. */
+/** Less than at its start, so the longest of the pages' names stands on one line. */
 const SUB_END = 6;
-
-/** A space with more pages than this has room between their groups. A shorter list needs none. */
-const MANY = 8;
 
 /** The pages fade out before the foot, so no row is cut through. */
 const FADE = 24;
 const FADED = `linear-gradient(#000 calc(100% - ${FADE}px), transparent)`;
 
+/** The sidebar in a window 1200 high, with the same 12 over and under it. In a higher one Deputy would stand far from everything else. */
+const TALLEST = 1200 - 2 * 12;
+
 /**
  * The floating sidebar of a desktop: the project with its dates, search, the four spaces with the open one's pages, Knowledge,
- * Deputy and the person. Deputy and the person stand at its foot in a window of any height; what is over them scrolls.
+ * Deputy and the person. Deputy and the person stand at its foot in a window of any height; what is over them scrolls. It is as
+ * high as its window, up to one of 1200.
  */
 export function Sidebar({ facts, opened, onOpen, onFold }: SidebarProps) {
   const { c, m } = useLook();
@@ -70,7 +71,7 @@ export function Sidebar({ facts, opened, onOpen, onFold }: SidebarProps) {
     room.scrollTop += Math.min(row.top - top, Math.max(0, row.bottom - (bottom - FADE)));
   }, [here.space, here.page]);
   return (
-    <Glass ref={bar} role="navigation" aria-label={m.nav.mainNavigation} kind="side" radius={BAR_RADIUS} style={{ position: 'absolute', zIndex: 20, top: 12, bottom: 12, start: 12, width: SIDE, maxHeight: 900 }}>
+    <Glass ref={bar} role="navigation" aria-label={m.nav.mainNavigation} kind="side" radius={BAR_RADIUS} style={{ position: 'absolute', zIndex: 20, top: 12, bottom: 12, start: 12, width: SIDE, maxHeight: TALLEST }}>
       <ScrollView
         ref={rows}
         showsVerticalScrollIndicator={false}
@@ -110,6 +111,7 @@ function Head({ facts: { around }, opened, onOpen }: Pick<SidebarProps, 'facts' 
   const { words, record } = headOf(around, m);
   const count = around.kind === 'project' ? null : around.count;
   const dates = around.kind === 'project' ? around.goLive : null;
+  const coming = around.kind === 'project' && !!around.coming;
   const heard = heardAs(headSaid(around, locale, m, true));
   return (
     <Target
@@ -137,9 +139,9 @@ function Head({ facts: { around }, opened, onOpen }: Pick<SidebarProps, 'facts' 
           </Words>
         </View>
       )}
-      {dates ? (
+      {dates || coming ? (
         <View aria-hidden style={{ marginTop: 12 }}>
-          <GoLiveLine {...dates} />
+          {dates ? <GoLiveLine {...dates} /> : <GoLiveRoom />}
         </View>
       ) : null}
     </Target>
@@ -192,25 +194,20 @@ function Whose({ name }: { name: string }) {
   );
 }
 
-/** A space, and under it, while it is open, its pages in their groups. */
+/** A space, and under it, while it is open, its pages. */
 function Pages({ space, facts: { here, needs } }: { space: Space; facts: FrameFacts }) {
   const { m } = useLook();
   const open = here.space === space.id;
-  const pages = open ? space.groups : [];
-  const many = space.groups.flat().length > MANY;
+  const pages = open ? space.pages : [];
   const under = pages.length > 0;
   return (
     <View style={{ marginBottom: under ? 8 : 0 }}>
       <Row to={{ href: space.href }} words={space.words} icon={space.icon} open={open} on={open && !here.page} inside={here.inside} count={space.id === 'today' ? needs : 0} />
       {under ? (
         <View role="list" aria-label={interpolate(m.nav.pagesIn, { space: space.words })}>
-          {pages.map((group, i) => (
-            <View key={group[0]?.id} style={{ marginTop: many && i > 0 ? 7 : 0 }}>
-              {group.map((page) => (
-                <View key={page.id} role="listitem">
-                  <SubRow page={page} on={here.page === page.id} inside={here.inside} />
-                </View>
-              ))}
+          {pages.map((page) => (
+            <View key={page.id} role="listitem">
+              <SubRow page={page} on={here.page === page.id} inside={here.inside} />
             </View>
           ))}
         </View>

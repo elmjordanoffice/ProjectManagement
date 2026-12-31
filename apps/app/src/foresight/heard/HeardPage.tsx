@@ -2,11 +2,15 @@ import { useMemo, useState, type ComponentRef, type ReactNode } from 'react';
 import { View, type Text } from 'react-native';
 import { Redirect, useLocalSearchParams, type Href } from 'expo-router';
 import type { AppRouterOutputs } from '@almodeer/server/router';
-import { headlines, heardWords, partsWords, type HeardHow, type HeardWords } from '@almodeer/i18n';
+import { headlines, heardWords, partsWords, waitWords, type HeardHow, type HeardWords } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
+import { CommitmentsViews } from '../../commitments/page/CommitmentsViews';
 import { Silence } from '../../drawings';
-import { Act, Acts, Answers, Band, Brief, Col, Cols, DatedRow, Done, Go, Heading, LargeThing, Loading, NotLoaded, NotSaved, Row, Rows, Second, useInFrame, useLanding, useLook, usePage, usePlace, Words, type Press } from '../../kit';
-import { useCalendar, usePlan } from '../../plan/data';
+import { Brought } from '../../drafts/Brought';
+import { useForm } from '../../drafts/useDraft';
+import { Act, Acts, Answers, Band, Brief, DatedRow, DayField, Done, Field, Go, Heading, LargeThing, Loading, NotLoaded, NotSaved, Reason, Row, Rows, Second, useInFrame, useLanding, useLook, usePage, usePlace, Words, type Press } from '../../kit';
+import { enteredDay } from '../../lib/dates';
+import { errorCode } from '../../lib/trpc';
 import { useTaskSheet } from '../../plan/TaskSheet';
 import { registerHref } from '../../registers/registerHref';
 import { useSession } from '../../state/session';
@@ -15,22 +19,24 @@ import { BuildingsIcon, ClipboardTextIcon, EnvelopeSimpleIcon, LinkSimpleIcon, L
 import { useNotHeard, type NotHeardLine } from '../data';
 import { Letter } from './Letter';
 import { canAsk, opensOf, quietOf, saysOf, silencesOf, withSettled, type Silent } from './read';
-import { useAnswers, type Answers as Given } from './useAnswers';
+import { useAnswers, type Answers as Given, type Heard } from './useAnswers';
 
 type List = AppRouterOutputs['notHeard']['list'];
 
 const HOWS: readonly HeardHow[] = ['phone', 'message', 'meeting'];
+/** As long as the database keeps of what was said, or why. */
+const LINE = 500;
 const ICONS: Record<NotHeardLine['kind'], IconComponent> = { party: BuildingsIcon, commitment: ListChecksIcon, review: ClipboardTextIcon, reply: EnvelopeSimpleIcon, dependency: LinkSimpleIcon, duty: ScrollIcon, risk: WarningIcon };
 
 /**
- * Not heard yet (docs/foresight.md section 8), for the project's managers: what word was expected on by now, each with the
+ * Commitments → Not heard yet (docs/foresight.md section 8), for the project's managers alone: what word was expected on by now, each with the
  * days without one drawn, the ways to ask for it, and two ways to settle it with one press. Every line is a record or a
  * company, never a person, and silence is said in ink, because it isn't lateness. Under it, what others owe next.
  */
 export function HeardPage() {
-  const { m } = useLook();
+  const { locale, m } = useLook();
   const { managing, query } = useNotHeard();
-  const name = m.notHeard.title;
+  const name = waitWords(locale, '').title;
   useInFrame({ name, back: { words: m.nav.spaces.run, href: '/run' } });
   if (!managing) return <Redirect href={'/run' as Href} />;
   if (query.data) return <TheSilences list={query.data} name={name} />;
@@ -38,6 +44,7 @@ export function HeardPage() {
     <Brief
       name={name}
       waiting
+      views={<CommitmentsViews shown="heard" />}
       top={query.isError ? <NotLoaded error={query.error} onRetry={() => void query.refetch()} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'title' }, { kind: 'drawing', height: 110 }, { kind: 'button' }]} />}
     />
   );
@@ -50,8 +57,7 @@ interface Page {
   answers: Given;
   /** The project manager sends what goes to another company. */
   sends: boolean;
-  off: (day: string) => boolean;
-  /** The line that is asked how it was heard. */
+  /** The line that is asked what was heard. */
   how: string | null;
   ask: (key: string | null) => void;
   read: (letter: { id: string; party: string }) => void;
@@ -59,11 +65,10 @@ interface Page {
 }
 
 function TheSilences({ list, name }: { list: List; name: string }) {
-  const { locale, layout } = useLook();
+  const { locale } = useLook();
   const { party } = useLocalSearchParams<{ party?: string }>();
   const { project, projectRole } = useSession();
   const sheet = useTaskSheet();
-  const calendar = useCalendar(usePlan().data);
   const { today, clientId, next } = list;
   const w = useMemo(() => heardWords(locale, today), [locale, today]);
   const answers = useAnswers(project!.id, w);
@@ -85,7 +90,6 @@ function TheSilences({ list, name }: { list: List; name: string }) {
     clientId,
     answers,
     sends: projectRole === 'manager',
-    off: (day) => !!calendar && !calendar.isWorkday(day),
     how,
     ask,
     read,
@@ -94,17 +98,13 @@ function TheSilences({ list, name }: { list: List; name: string }) {
       return to && { words: w.ways[to.is], to: 'href' in to ? { href: to.href } : { onPress: () => sheet.open(to.taskId) } };
     },
   };
-  const said = says.is === 'silent' ? headlines.unheard.silent(words, { days: says.days }) : says.is === 'waits' ? headlines.unheard.waits(words, { n: says.n }) : headlines.unheard.clear(words);
+  const { unheard } = headlines;
+  const said =
+    says.is === 'silent' ? unheard.silent(words, { days: says.days }) : says.is === 'clear' ? unheard.clear(words) : says.more ? unheard.waitsMore(words, { n: says.n, more: says.more }) : unheard.waits(words, { n: says.n });
   return (
-    <Brief name={name} top={<LargeThing says={said} />}>
-      {all.length ? (
-        <Band near>
-          <View style={{ marginTop: layout === 'phone' ? 0 : 12 }}>
-            <Matters all={all} page={page} leads={leads} />
-          </View>
-        </Band>
-      ) : null}
-      <Band ground="quiet">
+    <Brief name={name} top={<LargeThing says={said} />} views={<CommitmentsViews shown="heard" />}>
+      <Matters all={all} page={page} leads={leads} />
+      <Band>
         {next.length ? (
           <View style={{ maxWidth: 860 }}>
             <Heading>{w.next.title}</Heading>
@@ -150,37 +150,50 @@ function underName(silent: Silent, { w, clientId }: Pick<Page, 'w' | 'clientId'>
   };
 }
 
-/** The silences two by two, those beside each other on one ground. */
+/** The silences two by two, each on a tile of its own. */
 function Matters({ all, page, leads }: { all: readonly Silent[]; page: Page; leads: string | undefined }) {
   const { wide } = usePage();
   const lines = all.map((silent) => Object.values(underName(silent, page)).filter(Boolean).length);
-  return (
-    <Cols>
-      {all.map((silent, at) => {
-        const beside = wide ? lines[at ^ 1] : undefined;
-        return (
-          <Col key={silent.line.key} of={6}>
-            <Matter silent={silent} at={at} page={page} leads={leads === silent.line.key} level={beside ?? null} />
-          </Col>
-        );
-      })}
-    </Cols>
-  );
+  return all.map((silent, at) => {
+    const beside = wide ? lines[at ^ 1] : undefined;
+    return (
+      <Band key={silent.line.key} size="half">
+        <Matter silent={silent} at={at} page={page} leads={leads === silent.line.key} level={beside ?? null} />
+      </Band>
+    );
+  });
 }
 
 function Matter({ silent, at, page, leads, level }: { silent: Silent; at: number; page: Page; leads: boolean; /** How many lines stand under the name beside it, where there is one. */ level: number | null }) {
-  const { layout } = useLook();
-  const { w, today, answers, off } = page;
+  const { layout, m } = useLook();
+  const { w, today, answers } = page;
   const { line, beneath } = silent;
   const settled = answers.settled.find((s) => s.line.key === line.key);
   const quiet = quietOf(line, today);
+  const days = w.silence(quiet);
+  const before = w.before(line);
   const refused = answers.refused?.key === line.key ? answers.refused.error : null;
+  const code = refused ? errorCode(refused) : null;
+  const wrong = refused ? (
+    <View style={{ marginTop: 8 }}>
+      <NotSaved error={refused} why={code === 'dateInFuture' || code === 'beforeItBegan' ? m.contractErrors[code] : undefined} />
+    </View>
+  ) : null;
+  const answering = page.how === line.key;
   return (
     <View role="group" aria-label={line.name}>
       <Head line={line} under={underName(silent, page)} level={level ?? 0} />
       {settled ? (
         <View style={{ marginTop: 10 }}>
-          <Done words={settled.did.words} undo={settled.did.undo} landing={settledAt(line, settled.how)} />
+          <Done words={settled.did.words} undo={settled.did.undo} landing={settledAt(line, settled.heard)} />
+          {settled.heard ? (
+            settled.note && <Words record="longer">{w.quote(settled.note)}</Words>
+          ) : (
+            <View style={{ marginTop: 14 }}>
+              <Reason label={w.why} kept={settled.note} saving={answers.going === line.key} onSave={(why) => void settled.explain(why.slice(0, LINE))} />
+            </View>
+          )}
+          {wrong}
         </View>
       ) : (
         <>
@@ -194,15 +207,21 @@ function Matter({ silent, at, page, leads, level }: { silent: Silent; at: number
             </View>
           ) : null}
           <View style={{ marginTop: 18 }}>
-            <Silence today={today} since={quiet.since} needed={{ on: quiet.needed, words: w.neededOn(quiet.needed) }} off={off} level={level !== null} words={w.silence(quiet)} />
+            <Silence today={today} since={quiet.since} needed={{ on: quiet.needed, words: w.neededOn(quiet.needed) }} level={level !== null} late={days.late} words={days.words} />
           </View>
+          {before ? (
+            <Words as="note" record="longer" style={{ marginTop: 4 }}>
+              {before}
+            </Words>
+          ) : null}
           <View style={{ marginTop: 14 }}>
-            <Ways line={line} opens={page.open(aloneIn(silent))} page={page} leads={leads} />
+            <Ways line={line} opens={page.open(aloneIn(silent))} page={page} leads={leads && !answering} />
           </View>
-          {refused ? <NotSaved error={refused} /> : null}
+          {answering ? null : wrong}
           <View style={{ marginTop: layout === 'phone' ? 12 : 8 }}>
             <Settle silent={silent} at={at} page={page} />
           </View>
+          {answering ? wrong : null}
         </>
       )}
     </View>
@@ -302,20 +321,22 @@ function Ways({ line, opens, page, leads }: { line: NotHeardLine; opens: { words
 }
 
 /** Where the keyboard goes once a line is settled, and once that is taken back: to the words, and then to the way that was pressed. */
-const settledAt = ({ key }: NotHeardLine, how: HeardHow | null) => `${how ? 'heard' : 'not needed'} ${key}`;
+const settledAt = ({ key }: NotHeardLine, heard: unknown) => `${heard ? 'heard' : 'not needed'} ${key}`;
 
-/** The two ways to settle it: it was heard some other way, or it isn't needed. Each is one press, and leaves its words and the way back. */
+/** The two ways to settle it: word came some other way, or it isn't needed. Each leaves its words and the way back. */
 function Settle({ silent, at, page }: { silent: Silent; at: number; page: Page }) {
   const { w, answers, how, ask } = page;
   const { line } = silent;
   const land = useLanding();
-  const settle = async (by: HeardHow | null) => {
-    if (await answers.settle(silent, at, by)) {
+  const settle = async (heard: Heard | null) => {
+    const kept = await answers.settle(silent, at, heard);
+    if (kept) {
       ask(null);
-      land(settledAt(line, by));
+      land(settledAt(line, heard));
     }
+    return kept;
   };
-  if (how === line.key) return <HowHeard line={line} page={page} onHeard={(by) => void settle(by)} />;
+  if (how === line.key) return <WhatWasHeard line={line} page={page} onHeard={settle} />;
   return (
     <Acts>
       <Act
@@ -325,7 +346,7 @@ function Settle({ silent, at, page }: { silent: Silent; at: number; page: Page }
           land(`how ${line.key}`);
         }}
         said={w.about(w.heard, line.name)}
-        landing={settledAt(line, 'phone')}
+        landing={settledAt(line, true)}
       >
         {w.heard}
       </Act>
@@ -336,22 +357,44 @@ function Settle({ silent, at, page }: { silent: Silent; at: number; page: Page }
   );
 }
 
-/** How the word came: three answers of equal weight, and the way back to the two before them. */
-function HowHeard({ line, page: { w, ask }, onHeard }: { line: NotHeardLine; page: Page; onHeard: (how: HeardHow) => void }) {
+/**
+ * What was heard: the day it came, which starts at today, and one line of what was said, which can stay empty; then how it came,
+ * three answers of equal weight, of which any keeps it all. So whoever just hung up presses once.
+ */
+function WhatWasHeard({ line, page: { w, today, ask, answers }, onHeard }: { line: NotHeardLine; page: Page; onHeard: (heard: Heard) => Promise<boolean> }) {
+  const { m } = useLook();
   const land = useLanding();
-  const question = usePlace<ComponentRef<typeof Text>>(`how ${line.key}`);
+  const title = usePlace<ComponentRef<typeof Text>>(`how ${line.key}`);
+  const form = useForm<{ on: string | null; said: string }>('heard', line.key, { on: null, said: '' });
+  const [tried, setTried] = useState(false);
+  const { on, said } = form.written;
+  const day = enteredDay(on ?? today, { today });
+  const wrong = day.ok ? null : day.problem === 'future' ? m.contractErrors.dateInFuture : tried ? m.dates.rule.errors.anchorDate : null;
+  const keep = async (how: HeardHow) => {
+    setTried(true);
+    if (!day.ok || answers.going) return;
+    if (await onHeard({ how, on: day.day, note: said.trim() || null })) form.letGo();
+  };
   return (
-    <View style={{ maxWidth: 440, marginTop: 10, gap: 6 }}>
-      <Words as="note" weight="600" landing ref={question}>
-        {w.how}
+    <View role="group" aria-label={w.heard} style={{ maxWidth: 440, marginTop: 10, gap: 14 }}>
+      <Words weight="600" landing ref={title}>
+        {w.heard}
       </Words>
-      <Answers label={w.how} answers={HOWS.map((id) => ({ id, words: w.hows[id] }))} chosen={null} onAnswer={onHeard} />
+      <Brought of={form} />
+      <DayField label={w.cameOn} value={on ?? today} onChange={(typed) => form.set({ on: typed })} error={wrong} />
+      <Field label={w.said} grows value={said} onChange={(words) => form.set({ said: words.slice(0, LINE) })} />
+      <View style={{ gap: 6 }}>
+        <Words as="note" weight="600">
+          {w.how}
+        </Words>
+        <Answers label={w.how} answers={HOWS.map((id) => ({ id, words: w.hows[id] }))} chosen={null} onAnswer={(how) => void keep(how)} />
+      </View>
       <Acts>
         <Act
           small
           onPress={() => {
             ask(null);
-            land(settledAt(line, 'phone'));
+            land(settledAt(line, true));
           }}
         >
           {w.cancel}

@@ -6,6 +6,8 @@
 import { defaultColumnName, releaseNameOf, sprintName, workPhrase, type ReleaseForWords } from './agileWords';
 import { budgetAmounts } from './budgetPageWords';
 import { secondCount } from './counts';
+import type { OffDay } from './dayOff';
+import { unlinkedWords } from './finishWords';
 import { asHeading, formatDate, formatNumber, interpolate, intlTag, pluralise, type Locale, type Plural } from './format';
 import type { OutsideView } from './foresightWords';
 import { headlines, type HeadlineAt, type HeadlineSaid } from './headlines';
@@ -33,6 +35,8 @@ export interface HealthCheckSaid {
     date?: string | null;
     /** The contract's clause that sets it. */
     source?: string | null;
+    /** The day off a contract date falls on, `date` being the working day before it. */
+    off?: OffDay;
     other?: { date: string; source: string | null } | null;
     expected?: string | null;
     late?: true;
@@ -84,11 +88,15 @@ function around(sentence: string, slot: string, late: string): SlipBit[] {
 
 /* ---------------------------------------------------------------- the top of the page */
 
-/** The page's large thing, over the areas and how many of them have anything recorded to judge by. */
-export function healthHeadline(at: HeadlineAt, areas: { of: number; troubled: number; judged: number }): HeadlineSaid {
+/**
+ * The page's large thing, over the areas: how many have anything recorded to judge by (`judged`), and how many have something
+ * recorded for every measure (`whole`). Only of these is it known that they are on track.
+ */
+export function healthHeadline(at: HeadlineAt, areas: { of: number; troubled: number; judged: number; whole: number }): HeadlineSaid {
   if (areas.troubled) return headlines.health.some(at, { n: areas.troubled, of: areas.of });
-  if (areas.judged === areas.of) return headlines.health.all(at);
-  return areas.judged * 2 > areas.of ? headlines.health.most(at, { n: areas.judged, of: areas.of }) : headlines.health.early(at);
+  if (areas.whole === areas.of) return headlines.health.all(at);
+  if (areas.whole * 2 > areas.of) return headlines.health.most(at, { n: areas.whole, of: areas.of });
+  return areas.judged * 2 > areas.of ? headlines.health.soFar(at) : headlines.health.early(at);
 }
 
 /** An area always has two measures or more. How they stand, in one line under its marks: "1 of 5 measures missed, 2 to watch". */
@@ -106,6 +114,12 @@ export function healthMeasured(locale: Locale, states: readonly Standing[]): str
   if (fine < states.length) return pluralise(locale, w.fineOf, fine, params);
   return fine === 2 ? w.both : interpolate(w.fine, params);
 }
+
+/** What the work on the longest chain holds: go-live, or the end of the work while none of it leads there. */
+const heldBy = (at: HealthAt): { end: string } => {
+  const { end } = healthPageWords(at.locale).checks.critical_at_risk;
+  return { end: at.finish === 'unlinked' ? end.work : end.goLive };
+};
 
 /** An area's one reason, short; what is late or over in it is red. */
 export function healthWhy(at: HealthAt, lead: HealthCheckSaid): SlipBit[] {
@@ -125,7 +139,7 @@ export function healthWhy(at: HealthAt, lead: HealthCheckSaid): SlipBit[] {
     case 'critical_at_risk':
     case 'owed_to_client_at_risk': {
       const late = lead.items.filter((item) => item.late).length;
-      return [late ? { words: pluralise(at.locale, c[lead.key].why, late), strong: true, late: true } : { words: pluralise(at.locale, c[lead.key].whyRisk, lead.count) }];
+      return [late ? { words: pluralise(at.locale, c[lead.key].why, late, heldBy(at)), strong: true, late: true } : { words: pluralise(at.locale, c[lead.key].whyRisk, lead.count, heldBy(at)) }];
     }
   }
   const said = pluralise(at.locale, (c[lead.key] as { why: Plural }).why, lead.count);
@@ -176,15 +190,16 @@ export interface HealthFinish {
   on: string | null;
 }
 
-/** What was checked and how it stands, as a line of its own. `missed` is how many contract dates are missed already, so that the others are said as "more". */
-export function healthCheckSaid(at: HealthAt, check: HealthCheckSaid, { missed = 0, finish = null }: { missed?: number; finish?: HealthFinish | null } = {}): SlipBit[] {
+/** What was checked and how it stands, as a line of its own. `missed` is how many contract dates are missed already, so that the others are said as "more"; `unlinked`, that some have no work before them, which is why nothing is said of those that would land late. */
+export function healthCheckSaid(at: HealthAt, check: HealthCheckSaid, { missed = 0, unlinked = false, finish = null }: { missed?: number; unlinked?: boolean; finish?: HealthFinish | null } = {}): SlipBit[] {
   const c = healthPageWords(at.locale).checks;
   const w = c[check.key];
   const [first] = check.items;
   if (check.key === 'finish_after_contract') return finishSaid(at, check.state, first, finish);
-  if (check.state === 'no_data') return [{ words: yet(at, w.none as string) }];
-  if (check.state === 'fine') return [{ words: w.fine }];
-  const say = (plural: Plural, n = check.count, params = {}) => counted(at, check.key, plural, n, params);
+  if (check.state === 'no_data' && check.key === 'dates_expected_missed' && unlinked) return [{ words: c.dates_expected_missed.untold }];
+  if (check.state === 'no_data') return [{ words: yet(at, w.none as string, heldBy(at)) }];
+  if (check.state === 'fine') return [{ words: interpolate(w.fine, heldBy(at)) }];
+  const say = (plural: Plural, n = check.count, params = {}) => counted(at, check.key, plural, n, { ...heldBy(at), ...params });
   switch (check.key) {
     case 'forecast_over':
       return around(c.forecast_over.bad, 'over', overBudget(at, first));
@@ -220,10 +235,17 @@ function finishSaid(at: HealthAt, state: Standing, item: Item | undefined, finis
   return around(interpolate(item.name ? w.bad : w.badFinish, named), 'late', finishLate(at, item));
 }
 
-/** What an open area is headed by: what is wrong in it, what the money or the week comes to, or that it is in order. */
-export function healthTitle(at: HealthAt, domain: RingDomainWord, lead: HealthCheckSaid | null, { missed = 0 }: { missed?: number } = {}): string {
+/**
+ * What an open area is headed by: what is wrong in it, what the money or the week comes to, or that it is in order. That can be
+ * known only where something is recorded for each of its measures: `silent` are those with nothing, and it says so of them.
+ */
+export function healthTitle(at: HealthAt, domain: RingDomainWord, lead: HealthCheckSaid | null, { missed = 0, silent = [] }: { missed?: number; silent?: readonly HealthCheckSaid[] } = {}): string {
   const w = healthPageWords(at.locale);
-  if (!lead) return w.inOrder[domain];
+  if (!lead) {
+    if (domain === 'schedule' && at.finish === 'unlinked') return unlinkedWords(at.locale).title;
+    if (!silent.length) return w.inOrder[domain];
+    return silent.length === 1 ? slipText(healthCheckSaid(at, silent[0]!)) : counted(at, 'dates_missed', w.silent, silent.length, { yet: at.running ? w.yet : '' });
+  }
   return lead.key === 'over_capacity' ? counted(at, lead.key, w.checks.over_capacity.title, lead.count) : slipText(healthCheckSaid(at, lead, { missed }));
 }
 
@@ -269,6 +291,7 @@ export function healthRow(at: HealthAt, check: HealthCheckSaid, item: Item): Hea
     case 'dates_missed':
       return past(item.source ? isolateName(locale, item.source) : w.due);
     case 'dates_expected_missed':
+    case 'dates_unlinked':
     case 'finish_after_contract':
       return row(item.source ? isolateName(locale, item.source) : null, item.date ?? null);
     case 'reports_late':
@@ -284,9 +307,10 @@ export function healthRow(at: HealthAt, check: HealthCheckSaid, item: Item): Hea
     case 'acceptances_unbilled':
       return row(w.accepted, item.date ?? null);
     case 'critical_at_risk':
-      return past(ownersSay(at, item) ?? w.decidesEnd);
+      return past(ownersSay(at, item));
     case 'owed_to_client_at_risk':
-      return item.late ? past(joinedReasons(locale, item)) : row(joinedReasons(locale, item));
+      // How late it is says that it is past its date.
+      return item.late ? past(joinedReasons(locale, item, 'overdue') || null) : row(joinedReasons(locale, item));
     case 'risks_incomplete': {
       const lacks = (item.lacks ?? []).flatMap((lack) => (lack in w.lack ? [w.lack[lack as keyof typeof w.lack]] : []));
       const review = item.lacks?.includes('review_date') ?? false;
@@ -343,10 +367,10 @@ function ownersSay(at: HealthAt, item: Item): string | null {
   return last ? interpolate(miss.length ? w.willMiss : w.said, { name: joinList(at.locale, saying.map((owner) => personName(at.locale, owner.name))), date: slipDay(at, last) }) : null;
 }
 
-const joinedReasons = (locale: Locale, item: Item): string => {
+const joinedReasons = (locale: Locale, item: Item, said?: string): string => {
   const { riskReasons } = messages(locale);
-  const said = (item.reasons ?? []).map((reason) => (reason in riskReasons ? riskReasons[reason as keyof typeof riskReasons] : reason));
-  return said.map((words, i) => (i ? words.charAt(0).toLowerCase() + words.slice(1) : words)).join(locale === 'ar' ? '، ' : '; ');
+  const others = (item.reasons ?? []).filter((reason) => reason !== said).map((reason) => (reason in riskReasons ? riskReasons[reason as keyof typeof riskReasons] : reason));
+  return others.map((words, i) => (i ? words.charAt(0).toLowerCase() + words.slice(1) : words)).join(locale === 'ar' ? '، ' : '; ');
 };
 
 /* ---------------------------------------------------------------- the finish */
@@ -354,24 +378,25 @@ const joinedReasons = (locale: Locale, item: Item): string => {
 /** Days of work as they were counted: to the half day, and hours beyond it to two places. */
 export const workDays = (locale: Locale, n: number): string => new Intl.NumberFormat(intlTag(locale), { maximumFractionDigits: 2 }).format(n);
 
-/** The sum of the finish: "142 × 50 ÷ 36.5 = 194.5", as its terms and what it comes to. Null when the work has kept to its plan, which leaves nothing to stretch. */
+/** The sum of the finish: "142 × 50 ÷ 36.5 = 194.5 working days", as its terms and what it comes to. Null when the work has kept to its plan, which leaves nothing to stretch. */
 export function finishSum(locale: Locale, of: { remaining: number; planned: number; done: number }): { terms: string; comes: string } | null {
   if (!of.remaining || of.done >= of.planned || of.done <= 0) return null;
   const n = (value: number) => workDays(locale, value);
-  return { terms: `${n(of.remaining)} × ${n(of.planned)} ÷ ${n(of.done)}`, comes: new Intl.NumberFormat(intlTag(locale), { maximumFractionDigits: 1 }).format((of.remaining * of.planned) / of.done) };
+  const comes = (of.remaining * of.planned) / of.done;
+  return { terms: `${n(of.remaining)} × ${n(of.planned)} ÷ ${n(of.done)}`, comes: interpolate(pluralise(locale, messages(locale).reporting.phrases.workingDays, comes, { count: '{count}' }), { count: new Intl.NumberFormat(intlTag(locale), { maximumFractionDigits: 1 }).format(comes) }) };
 }
 
 /** What the sum rests on and where it ends: "142 working days of work remain, and 36.5 of the 50 planned by today are done. That is 195 working days from today, to 8 December, 99 days late." */
 export function finishTold(at: SlipReader, of: { remaining: number; planned: number; done: number; needed: number; on: string; due: string | null }): SlipBit[] {
   const { locale } = at;
   const w = healthPageWords(locale).finish;
-  const first = interpolate(w.done, { left: pluralise(locale, w.left, of.remaining), done: workDays(locale, of.done), planned: workDays(locale, of.planned) });
-  const kept = of.done >= of.planned ? `${w.kept} ` : '';
+  const kept = of.done >= of.planned;
+  const first = interpolate(kept ? w.kept : w.done, { left: pluralise(locale, w.left, of.remaining), done: workDays(locale, of.done), planned: workDays(locale, of.planned) });
   const date = slipDay(at, of.on);
-  if (!of.due) return [{ words: `${first} ${kept}${pluralise(locale, w.takesOnly, of.needed, { date })}` }];
+  if (!of.due) return [{ words: `${first} ${pluralise(locale, w.takesOnly, of.needed, { date })}` }];
   const late = of.on > of.due;
   const stands = late ? landedLateness(locale, of.on, { on: of.due }) : w.inTime;
-  const said = `${first} ${kept}${pluralise(locale, w.takes, of.needed, { date, stands: '{stands}' })}`;
+  const said = `${first} ${kept && late ? `${w.keptLate} ` : ''}${pluralise(locale, w.takes, of.needed, { date, stands: '{stands}' })}`;
   return late ? around(said, 'stands', stands) : [{ words: said.replace('{stands}', stands) }];
 }
 
@@ -407,14 +432,23 @@ export function finishSteps(locale: Locale, { pace, agile }: { pace: { doneDays:
 export function releaseStands(at: SlipReader, release: Pick<ReleaseForWords, 'case' | 'likely' | 'deliveredOn'>, due: string): SlipBit[] {
   const w = healthPageWords(at.locale).releases;
   if (release.deliveredOn) return [{ words: interpolate(w.delivered, { date: slipDay(at, release.deliveredOn) }) }];
-  if (release.likely) return finishDay(at, release.likely, due);
+  if (release.likely) {
+    const late = daysLate(due, release.likely);
+    return [
+      { words: `${interpolate(w.likely, { date: slipDay(at, release.likely) })}${at.locale === 'ar' ? '، ' : ', '}` },
+      late > 0 ? { words: landedLateness(at.locale, release.likely, { on: due }), strong: true, late: true } : { words: late ? pluralise(at.locale, w.before, -late) : w.onDue },
+    ];
+  }
   return [{ words: release.case === 'too_early' ? w.early : w.nothing }];
 }
 
-/** How much of a release is done, and the day it was planned for where that is not the day it is due. */
-export function releaseSoFar(at: SlipReader, { done, scope, unit, plannedOn }: Pick<ReleaseForWords, 'done' | 'scope' | 'unit' | 'plannedOn'>, due: string): string[] {
+/** How its likely day stands to the day it was planned for, where that is not the day it is due, and how much of it is done. */
+export function releaseSoFar(at: SlipReader, { done, scope, unit, plannedOn, likely }: Pick<ReleaseForWords, 'done' | 'scope' | 'unit' | 'plannedOn' | 'likely'>, due: string): string[] {
   const w = healthPageWords(at.locale).releases;
-  return [interpolate(w.done, { done: formatNumber(at.locale, done), scope: workPhrase(at.locale, unit, scope, 'of') }), ...(plannedOn && plannedOn !== due ? [interpolate(w.planned, { date: slipDay(at, plannedOn) })] : [])];
+  const date = plannedOn && plannedOn !== due ? slipDay(at, plannedOn) : null;
+  const after = plannedOn && likely ? daysLate(plannedOn, likely) : 0;
+  const planned = !date ? null : after ? pluralise(at.locale, after > 0 ? w.plannedAfter : w.plannedBefore, Math.abs(after), { date }) : interpolate(w.planned, { date });
+  return [...(planned ? [planned] : []), scope ? interpolate(w.done, { done: formatNumber(at.locale, done), scope: workPhrase(at.locale, unit, scope, 'of') }) : w.empty];
 }
 
 /** What a view still needs before it says anything: "Needs 8 stretches of four weeks; five have passed". */

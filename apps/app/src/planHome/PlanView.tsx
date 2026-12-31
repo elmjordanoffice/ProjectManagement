@@ -18,6 +18,7 @@ import {
   NotLoaded,
   NotSaved,
   PageHead,
+  PageTiles,
   Row,
   Rows,
   Second,
@@ -34,11 +35,10 @@ import { rowTitle, sourceWords } from '../living/words';
 import type { PlanSnapshot } from '../plan/data';
 import { useStartRegisters } from '../registers/data';
 import type { PageItem } from '../shell/nav';
-import { groupsOf, REHEARSAL, type Rowless, type Section } from '../shell/navOrder';
 import { useSession } from '../state/session';
 import { useManages } from '../status/data';
 import { beginTry } from '../whatIf/store';
-import { factOf, type PlanReads } from './facts';
+import { saidOn, type PlanReads } from './facts';
 import type { ContractLine, PlanLine } from './line';
 import type { Tried, Tries } from './tries';
 import type { FirstAct, Stands } from './view';
@@ -51,7 +51,12 @@ export interface PlanViewProps {
   finish: Finish | null;
   /** How many of the commitments owed to the client are still open. */
   owed: string | null;
-  act: FirstAct | null;
+  /** The order of go-live opens over the page. The others are pages. */
+  act: { is: 'order'; onPress: () => void } | { is: Exclude<FirstAct, 'order'> } | null;
+  /** The last of the open work, to be linked in one press to go-live, which no work leads to. */
+  wait: { words: string; onPress: () => void; waiting: boolean } | null;
+  /** A phase is linked to go-live, which no work leads to: such a link is ignored. */
+  phaseBefore: boolean;
   /** The managers' alone, and nothing while there is no plan to change. */
   tries: Tries | null;
   /** The changes tried couldn't come. */
@@ -63,22 +68,27 @@ export interface PlanViewProps {
   waits: readonly Way[];
   /** What of that couldn't come. */
   lost: readonly { name: string; error: unknown; retry: () => void }[];
+  /** Every page of Plan the person may read, and those with a line of their own: the others stand in one of these. */
   pages: readonly PageItem[];
+  lines: readonly PageItem[];
   reads: PlanReads;
   onMethod: (() => void) | null;
   moved: Way | null;
   children?: ReactNode;
 }
 
-const ACT_HREF: Record<FirstAct, string> = { contract: '/plan/documents', facts: '/plan/documents/review', schedule: '/plan/schedule', try: '/plan/what-if' };
+const ACT_HREF: Record<Exclude<FirstAct, 'order'>, string> = { contract: '/plan/documents', facts: '/plan/documents/review', schedule: '/plan/schedule', task: '/plan/schedule?add=task', try: '/plan/what-if' };
+/** What a plan that hasn't begun waits for, by its action. */
+const FIRST = { contract: 'firstNone', facts: 'firstFacts', schedule: 'firstTasks' } as const satisfies Partial<Record<FirstAct, keyof PlanHomeWords['lead']>>;
 const DATES_HREF = '/plan/contract?view=dates';
 /** The most dates a tile holds before the rest are behind its arrow. */
 const MOST = 5;
-/** Up to this many pages stand in one tile, under no groups. */
+/** Up to this many pages stand in one tile. */
 const FEW = 5;
 
 export function PlanView(props: PlanViewProps) {
-  const { w, contract, stands, finish, tries, failed, dates, start, waits, lost, pages, reads, moved, children } = props;
+  const { w, contract, stands, finish, tries, failed, dates, start, waits, lost, pages, lines, reads, moved, children } = props;
+  const phone = useLook().layout === 'phone';
   const [chosen, setChosen] = useState<string | null>(null);
   const tried = tries?.changes.find(({ id }) => id === chosen) ?? null;
   const head = stands.head.is === 'pace' && tried ? { ...stands.head, tried: true } : stands.head;
@@ -86,7 +96,11 @@ export function PlanView(props: PlanViewProps) {
   const table = !failed && tries && contract.line && tries.changes.length ? { line: contract.line, tries } : null;
   return (
     <>
-      <TilePage head={<PageHead title={w.title(head)} line={w.under({ due, plan: finish?.restToPlan?.on ?? null, title: head, days: !table }) || undefined} />}>
+      <TilePage
+        // On a phone what waits in the whole of the plan stands in the head, and says what it is of.
+        head={<PageHead title={w.title(head)} line={w.under({ due, plan: finish?.restToPlan?.on ?? null, title: head, days: !table }) || undefined} below={phone && waits.length ? <Waits ways={waits} /> : undefined} />}
+      >
+        {phone ? <OnPhone w={w} pages={pages} lines={lines} reads={reads} /> : null}
         <Lead {...props} tried={tried} />
         {failed ? (
           <Tile size="full" name={w.changes.title}>
@@ -96,14 +110,14 @@ export function PlanView(props: PlanViewProps) {
           <Trying w={w} {...table} tried={tried} onChoose={setChosen} />
         ) : null}
         {dates ? <Dates today={reads.today} {...dates} /> : null}
-        {pages.length > FEW ? <GroupHeading end={waits.length ? <Waits ways={waits} /> : undefined}>{w.rests.title}</GroupHeading> : null}
+        {!phone && lines.length > FEW ? <GroupHeading end={waits.length ? <Waits ways={waits} /> : undefined}>{w.rests.title}</GroupHeading> : null}
         {lost.map(({ name, error, retry }) => (
           <Tile key={name} size={lost.length > 1 ? 'half' : 'full'} name={name}>
             <NotLoaded error={error} onRetry={retry} />
           </Tile>
         ))}
         {start ? <Start {...start} /> : null}
-        <Rests w={w} pages={pages} reads={reads} />
+        {phone ? null : <Rests w={w} pages={pages} lines={lines} reads={reads} />}
         {moved ? <FootLinks ways={[moved]} /> : null}
       </TilePage>
       {children}
@@ -122,13 +136,13 @@ const Waits = ({ ways }: { ways: readonly Way[] }) => (
 );
 
 /** When go-live lands against the contract, the page's one action, and the line the contract draws. */
-function Lead({ w, contract: { line, others }, stands: { head, days, met, why }, finish, plan, owed, act, onMethod, tried }: PlanViewProps & { tried: Tried | null }) {
+function Lead({ w, contract: { line, others }, stands: { head, days, met, why }, finish, plan, owed, act, wait, phaseBefore, onMethod, tried }: PlanViewProps & { tried: Tried | null }) {
   const { locale, layout } = useLook();
   const manages = useManages();
   const [listed, setListed] = useState(false);
   const phone = layout === 'phone';
   // A plan without work, or without a go-live, says what it waits for in the place of a number.
-  const begins = act && act !== 'try' ? { contract: w.lead.firstNone, facts: w.lead.firstFacts, schedule: w.lead.firstTasks }[act] : null;
+  const begins = head.is === 'unlinked' ? (finish?.unlinked?.work ? w.lead.unlinked : w.lead.firstTasks) : act && act.is in FIRST ? w.lead[FIRST[act.is as keyof typeof FIRST]] : null;
   const says = days
     ? w.against(days.n, days.basis)
     : head.is === 'done'
@@ -140,12 +154,17 @@ function Lead({ w, contract: { line, others }, stands: { head, days, met, why },
           : !finish?.key && (head.is === 'end' || head.is === 'none')
             ? { words: manages ? w.line.noKey : w.line.noKeyReader }
             : null;
-  const more = [why && (days || !says) ? noDateText(locale, why) : null, owed].filter((said) => said !== null);
+  const more = [why && (days || !says) ? noDateText(locale, why) : null, phaseBefore ? w.lead.phase : null, owed].filter((said) => said !== null);
   const list = line || others.length > 0;
   const go = act ? (
-    <Go arrow href={ACT_HREF[act]}>
-      {w.act[act]}
+    <Go arrow {...(act.is === 'order' ? { onPress: act.onPress } : { href: ACT_HREF[act.is] })}>
+      {w.act[act.is]}
     </Go>
+  ) : null;
+  const press = wait ? (
+    <Second onPress={wait.onPress} waiting={wait.waiting}>
+      {wait.words}
+    </Second>
   ) : null;
   const ways =
     list || onMethod ? (
@@ -157,11 +176,7 @@ function Lead({ w, contract: { line, others }, stands: { head, days, met, why },
   return (
     <Tile tone="lead" size="full">
       {phone ? (
-        <View style={{ alignItems: 'flex-start', gap: 12 }}>
-          {says ? <LeadLine {...says} /> : null}
-          {go}
-          {ways}
-        </View>
+        says ? <LeadLine {...says} /> : null
       ) : (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 32, rowGap: 14 }}>
           {says ? (
@@ -171,6 +186,7 @@ function Lead({ w, contract: { line, others }, stands: { head, days, met, why },
           ) : null}
           <View style={{ flexShrink: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 22, rowGap: 10 }}>
             {ways}
+            {press}
             {go}
           </View>
         </View>
@@ -183,6 +199,14 @@ function Lead({ w, contract: { line, others }, stands: { head, days, met, why },
               <RoomLine {...line} tried={tried} />
             </View>
           ) : null}
+        </View>
+      ) : null}
+      {/* On a phone the drawing comes before what to do, so that no button stands half under the bar when the page opens. */}
+      {phone && (go || press || ways) ? (
+        <View style={{ alignItems: 'flex-start', gap: 12, marginTop: 18 }}>
+          {go}
+          {press}
+          {ways}
         </View>
       ) : null}
       {more.length ? (
@@ -340,67 +364,85 @@ function Start({ deputy }: { deputy: boolean }) {
   );
 }
 
-/** The pages of Plan in their three groups, each with the one thing to know about it. */
-function Rests({ w, pages, reads }: { w: PlanHomeWords; pages: readonly PageItem[]; reads: PlanReads }) {
+interface RestsProps {
+  w: PlanHomeWords;
+  pages: readonly PageItem[];
+  lines: readonly PageItem[];
+  reads: PlanReads;
+}
+
+/** The pages of Plan first on a phone, each with the one thing to know about it and the way to the view that says it. */
+function OnPhone({ w, pages, lines, reads }: RestsProps) {
   const { m } = useLook();
-  const manages = useManages();
-  const list = (label: string, keys: readonly string[]) => (
-    <Rows label={label}>
-      {keys.map((key) => {
-        const page = pages.find((one) => one.key === key);
-        const said = factOf(key, reads);
+  return (
+    <PageTiles
+      label={w.rests.title}
+      pages={lines.map((line) => {
+        const said = saidOn(line, pages, reads)[0];
+        return { key: line.key, name: line.label(m), href: said?.href ?? line.href, fact: said ? w.fact(said.fact) : (holds(w)[line.key] ?? null), needs: said?.needs };
+      })}
+    />
+  );
+}
+
+const holds = (w: PlanHomeWords): Partial<Record<string, string>> => w.rests.holds;
+
+/** The pages of Plan in the menu's order, in two columns where they are many, each with what there is to know about it. */
+function Rests({ w, pages, lines, reads }: RestsProps) {
+  const { m } = useLook();
+  const list = (of: readonly PageItem[]) => (
+    <Rows label={w.rests.title}>
+      {of.map((line) => {
+        const all = saidOn(line, pages, reads);
+        const stones = all.find((said) => said.stones)?.stones;
         return (
           <Row
-            key={key}
-            name={<Words weight="600">{page ? page.label(m) : m.rehearsal.title}</Words>}
+            key={line.key}
+            name={<Words weight="600">{line.label(m)}</Words>}
             note={
-              said ? (
+              all.length ? (
                 <Lines
                   of={[
-                    <Words key="fact" as="note" tone={said.needs ? 'ink' : 'mute'}>
-                      {w.fact(said.fact)}
-                    </Words>,
-                    said.stones ? (
+                    ...all.map(({ fact, needs }) => (
+                      <Words key={fact.is} as="note" tone={needs ? 'ink' : 'mute'}>
+                        {w.fact(fact)}
+                      </Words>
+                    )),
+                    stones ? (
                       <View key="stones" style={{ paddingTop: 6 }}>
-                        <Stones of={said.stones} />
+                        <Stones of={stones} />
                       </View>
                     ) : null,
                   ]}
                 />
               ) : undefined
             }
-            open={{ href: page ? page.href : REHEARSAL }}
+            open={{ href: line.href }}
           />
         );
       })}
     </Rows>
   );
-  const offered = pages.map(({ key }) => key as Section);
-  const groups = groupsOf('plan', offered, manages);
-  if (pages.length <= FEW)
+  if (lines.length <= FEW)
     return (
       <Tile size="full" name={w.rests.title}>
-        {list(w.rests.title, groups.flat())}
+        {list(lines)}
       </Tile>
     );
-  return groups.map((group) => {
-    const name = w.rests.groups[groupOf(group)];
-    return (
-      <Tile key={name} size="third" name={name}>
-        {list(name, group)}
-      </Tile>
-    );
-  });
+  const half = Math.ceil(lines.length / 2);
+  return [lines.slice(0, half), lines.slice(half)].map((of) => (
+    <Tile key={of[0]!.key} size="half">
+      {list(of)}
+    </Tile>
+  ));
 }
 
-/** Which of the three it is, by a page that only it can hold. */
-const groupOf = (keys: readonly (Section | Rowless)[]): 'contract' | 'schedule' | 'risks' =>
-  keys.some((key) => ['contract', 'scope', 'plans', 'documents'].includes(key)) ? 'contract' : keys.some((key) => ['risks', 'rehearsal', 'decisions', 'whatIf'].includes(key)) ? 'risks' : 'schedule';
-
 /** For whoever reads no Schedule: the one sentence that is theirs, then their pages. */
-export function Reader({ w, said, pages, reads }: { w: PlanHomeWords; said: string | null; pages: readonly PageItem[]; reads: PlanReads }) {
+export function Reader({ said, ...of }: RestsProps & { said: string | null }) {
+  const phone = useLook().layout === 'phone';
   return (
-    <TilePage head={<PageHead title={w.title({ is: 'plain' })} />}>
+    <TilePage head={<PageHead title={of.w.title({ is: 'plain' })} />}>
+      {phone ? <OnPhone {...of} /> : null}
       {said ? (
         <Tile tone="lead" size="full">
           <View testID="space-sentence">
@@ -408,7 +450,7 @@ export function Reader({ w, said, pages, reads }: { w: PlanHomeWords; said: stri
           </View>
         </Tile>
       ) : null}
-      <Rests w={w} pages={pages} reads={reads} />
+      {phone ? null : <Rests {...of} />}
     </TilePage>
   );
 }

@@ -157,7 +157,10 @@ test.describe('on a phone', () => {
     await start.click();
     await panel.getByRole('group', { name: 'Start', exact: true }).getByRole('slider').focus();
     await page.keyboard.press('PageUp');
-    await expect(panel.getByText(/^\d+\stasks after it move\. Go-.?live goes to \d+\s\w+ in the Schedule$/)).toBeVisible();
+    // Go-live first, then how that stands to the contract and what it rests on, then who has new days.
+    await expect(panel.getByText(/^Go-.?live moves \d+\sdays?, to \d+\s\w+/)).toBeVisible();
+    await expect(panel.getByText(/^\d[^,]*\sdays?\s(late|early), in the Schedule$/)).toBeVisible();
+    await expect(panel.getByText(/^New days for /)).toBeVisible();
     await start.click();
     await expect(panel.getByRole('group', { name: 'Start', exact: true })).toHaveCount(0);
 
@@ -166,7 +169,8 @@ test.describe('on a phone', () => {
     await length.click();
     await panel.getByRole('button', { name: 'A day longer' }).click();
     await expect(panel.getByRole('textbox', { name: 'Length' })).toHaveValue('16');
-    await expect(panel.getByText(/^It ends on 15\sFebruary in the Schedule\. \d+\stasks after it move\./)).toBeVisible();
+    await expect(panel.getByText(/^It ends on 15\sFebruary in the Schedule\.$/)).toBeVisible();
+    await expect(panel.getByText(/^Go-.?live moves \d+\sdays?, to \d+\s\w+/)).toBeVisible();
     await length.click();
     await expect(panel.getByRole('textbox', { name: 'Length' })).toHaveCount(0);
     await expect(length).toHaveAccessibleName(/^Length: 15\sworking\sdays\. Press to change it$/);

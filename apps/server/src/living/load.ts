@@ -18,6 +18,7 @@ import {
   clauseIn,
   type DateCandidate,
   type ContractItemKind,
+  type DayOff,
   type DueAnchor,
   type DueFact,
   type DueContext,
@@ -41,8 +42,9 @@ import type { Calendar } from '@almodeer/schedule';
 import { TRPCError } from '@trpc/server';
 import { projectToday } from '../commitments/load';
 import { calendarOf, computePlan, readPlan, todayIn, type PlanSnapshot, type PlanTaskView } from '../plan/snapshot';
-import { latestRun } from '../reading/shared';
+import { confirmedNow, latestRun } from '../reading/shared';
 import { sharedLoad } from '../today/shared';
+import { daysOff } from './daysOff';
 
 /**
  * The project's today, in its time zone, which every date a person enters is checked against;
@@ -79,14 +81,15 @@ export interface LiveFact extends DueFact {
   language: 'en' | 'ar';
 }
 
-/** The confirmed facts of the latest completed reading, and those the manager added. */
+/** The link that is kept to a fact. Its key is that of the fields as they were read (`first`), so a correction keeps it and a new reading finds it again. */
+export const factLinkOf = (id: string, item: AnyItem, first = item): FactLink => ({ id, key: itemKey(first), hash: factHash(item), label: itemTitle(item).trim().slice(0, 200) || item.kind });
+
+/** The confirmed facts as the contract stands (`confirmedNow`): what everything that counts from the contract is computed from. */
 export async function currentFacts(tx: Tx, projectId: string): Promise<LiveFact[]> {
-  const run = await latestRun(tx, projectId, true);
   const rows = (
     await tx.execute<{ id: string; kind: ContractItemKind; fields: unknown; extracted_fields: unknown }>(
       sql`select id, kind, fields, extracted_fields from contract_item
-          where project_id = ${projectId} and review_status in ('confirmed', 'corrected')
-            and (origin = 'manual' or run_id = ${run}::uuid)
+          where project_id = ${projectId} and ${confirmedNow(projectId)}
           order by array_position(${sql.param(CONTRACT_ITEM_KINDS)}::text[], kind::text), ordinal, id`,
     )
   ).rows;
@@ -102,24 +105,21 @@ export async function currentFacts(tx: Tx, projectId: string): Promise<LiveFact[
   ).rows;
   return rows.map((r) => {
     const item = parseItem(r.kind, r.fields);
-    // The key is that of the fields as read, so a correction keeps it and a new reading finds it again.
-    const key = itemKey(r.extracted_fields ? parseItem(r.kind, r.extracted_fields) : item);
-    const hash = factHash(item);
+    const link = factLinkOf(r.id, item, r.extracted_fields ? parseItem(r.kind, r.extracted_fields) : undefined);
     const own = quotes.filter((q) => q.subject_id === r.id);
-    const label = itemTitle(item).trim().slice(0, 200) || r.kind;
     const date = item.kind === 'deliverable' ? item.fields.dueDate : item.kind === 'milestone' ? item.fields.date : null;
     return {
       id: r.id,
-      key,
-      hash,
+      key: link.key,
+      hash: link.hash,
       kind: r.kind,
       item,
       date,
       spans: own.map((q) => ({ passageId: q.passage_id, clause: q.clause_ref })),
-      link: { id: r.id, key, hash, label },
+      link,
       citationIds: own.map((q) => q.id),
       file: own.find((q) => q.clause_ref)?.title ?? null,
-      language: own[0]?.language ?? detectLanguage(label),
+      language: own[0]?.language ?? detectLanguage(link.label),
     };
   });
 }
@@ -142,6 +142,19 @@ export function linkFrom(row: Record<string, unknown>, prefix: string): FactLink
   if (typeof id !== 'string') return null;
   return { id, key: String(row[`${prefix}_fact_key`]), hash: String(row[`${prefix}_fact_hash`]), label: String(row[`${prefix}_fact_label`]) };
 }
+
+/**
+ * Which fact of today each row names through the link in its columns, by the row's id. A new reading gives every fact another id, so
+ * a row that is compared by the id it keeps seems to name nothing; the link finds the fact by its key.
+ */
+export const namedNow = (rows: readonly ({ id: string } & Record<string, unknown>)[], prefix: string, facts: readonly LiveFact[]): Map<string, string> =>
+  new Map(
+    rows.flatMap((row) => {
+      const link = linkFrom(row, prefix);
+      const fact = link && resolveFactLink(link, facts).fact;
+      return fact ? [[row.id, fact.id] as const] : [];
+    }),
+  );
 
 export type RuleRow = {
   id: string;
@@ -234,7 +247,7 @@ export function toDueRule(r: RuleRow, facts: readonly LiveFact[]): DueRule {
 
 /** The open issues of the latest reading, with the dates code finds in their quotes. */
 async function openIssues(tx: Tx, projectId: string): Promise<OpenIssue[]> {
-  const run = await latestRun(tx, projectId, true);
+  const run = await latestRun(tx, projectId);
   if (!run) return [];
   const findings = (
     await tx.execute<{ id: string; title: string; kind: OpenIssue['kind'] }>(
@@ -311,6 +324,8 @@ export interface DueData {
   rows: RuleRow[];
   rules: DueRule[];
   unplaced: UnplacedFact[];
+  /** The contract's own day behind a task's due date, where that day is off. */
+  off: ReadonlyMap<string, DayOff>;
   ctx: DueContext;
 }
 
@@ -328,7 +343,7 @@ async function loadDueNow(tx: Tx, projectId: string, userId: string, pinnedToday
   const today = todayIn(plan.project.time_zone, pinnedToday);
   const { snapshot, calendar } = computePlan(plan, today);
   // Asked for together, in as few trips to the database as the longest of them needs.
-  const [facts, issues, rows, deliveries, marked, payments] = await Promise.all([
+  const [facts, issues, rows, deliveries, marked, payments, off] = await Promise.all([
     currentFacts(tx, projectId),
     openIssues(tx, projectId),
     readRules(tx, projectId),
@@ -348,6 +363,7 @@ async function loadDueNow(tx: Tx, projectId: string, userId: string, pinnedToday
           where o.project_id = ${projectId} and o.kind = 'payment_request' and o.status = 'sent' and o.due_on is not null
           order by o.due_on, o.sequence`,
     ),
+    daysOff(tx, projectId, snapshot.tasks, calendar),
   ]);
   const rules = rows.map((r) => toDueRule(r, facts));
 
@@ -369,6 +385,7 @@ async function loadDueNow(tx: Tx, projectId: string, userId: string, pinnedToday
       source: 'plan',
       id: t.id,
       ...contractDays(t, issues),
+      off: t.altDeadline ? null : off.get(t.id),
       label: t.name,
       owedBy: owingSide(t, snapshot),
       sourceLabel: t.deadline && t.deadlineSource ? { kind: 'written', source: t.deadlineSource } : { kind: 'plan', taskName: t.name },
@@ -418,5 +435,5 @@ async function loadDueNow(tx: Tx, projectId: string, userId: string, pinnedToday
     marks,
     extra,
   };
-  return { today, calendar, snapshot, facts, rows, rules, unplaced, ctx };
+  return { today, calendar, snapshot, facts, rows, rules, unplaced, off, ctx };
 }

@@ -48,7 +48,7 @@ export function KeptList({ page }: { page: WhatIf }) {
       {kept!.of.length ? (
         <View style={{ marginBottom: 4 }}>
           <Words as="small" tone="mute">
-            {w.keyed(base === 'pace' ? w.list.pace : w.list.plan, dates.planAsIs.key.name)}
+            {w.keyed(base === 'pace' ? w.list.eachPace : w.list.eachPlan, dates.planAsIs.key.name)}
           </Words>
         </View>
       ) : null}
@@ -73,8 +73,8 @@ export function KeptMenu({ page }: { page: WhatIf }) {
     <Menu
       label={w.list.label}
       button={(way) => (
-        <Drop label={w.list.label} {...way}>
-          {w.name1(chosen.name)}
+        <Drop record said={`${w.list.label}: ${w.name1(chosen.name)}`} {...way}>
+          {chosen.name}
         </Drop>
       )}
       groups={listed(options).map(({ of }) => of.map((option) => ({ words: option.name, record: true, note: underOf(page, option), on: option.key === chosen.key, onPress: () => see(option) })))}

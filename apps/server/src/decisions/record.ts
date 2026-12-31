@@ -1,6 +1,6 @@
 /**
  * Recording a general decision, and the project manager deciding one, with the evidence kept as it stood: the
- * one place each is done, whoever asks for it. Plan → Decisions and lessons calls them (routers/decisions.ts),
+ * one place each is done, whoever asks for it. Run → Decisions calls them (routers/decisions.ts),
  * the sponsor's answer keeps the same evidence (routers/sponsor.ts), and a message of the project conversation
  * turned into a decision is recorded, and decided at once when the project manager says so, by the same code
  * (conversationRecords/record.ts; docs/conversation.md section 6.2).

@@ -1,14 +1,17 @@
 import type { RingFeed } from '@almodeer/domain';
 import type { HealthCheckKey, RingDomainWord } from '@almodeer/i18n';
+import type { TaskPart } from '../task/useTask';
 import type { HealthItem } from './contract';
 
 /** What a press on this page leads to: a task beside it, or a page. */
-export type Opens = { task: string } | { href: string };
+export type Opens = { task: string; part?: TaskPart } | { href: string };
 
 /** Project health, and the page of one of its areas. */
 export const HOME = '/report/health';
 export const areaPage = (domain: RingDomainWord) => `${HOME}?ring=${domain}`;
 
+/** The Schedule with its panel for a new task open. */
+export const ADD_TASK = '/plan/schedule?add=task';
 const WHAT_MOVES_THEM = '/plan';
 const RISKS = '/plan/risks';
 
@@ -16,6 +19,8 @@ const RISKS = '/plan/risks';
 export function itemOpens(key: HealthCheckKey, item: Pick<HealthItem, 'kind' | 'id' | 'number' | 'lacks'>): Opens | null {
   // A party that has gone quiet opens its own line of Not heard yet (docs/foresight.md section 8.5).
   if (key === 'parties_quiet') return { href: `/run/not-heard?party=${item.id}` };
+  // What a milestone waits for is chosen in its own Order.
+  if (key === 'dates_unlinked') return { task: item.id, part: 'order' };
   switch (item.kind) {
     case 'task':
     case 'item':
@@ -75,7 +80,7 @@ export function checkOpens(key: HealthCheckKey, first: HealthItem | undefined): 
 
 /** Where what would feed an area with nothing recorded is recorded. */
 export const FEEDS: Record<RingFeed, string> = {
-  decision_log: '/plan/decisions',
+  decision_log: '/run/decisions',
   quality_checklist: '/plan/scope',
   contract_dates: '/plan/contract?view=dates',
   budget: '/plan/budget?view=costs',

@@ -13,7 +13,7 @@ import { afterChange } from '../status/afterChange';
 import { addTask, addTaskLink, dropLinksToAncestors, linkGraph, requireOwedParty, slotAfter, taskFacts, type TaskFacts } from '../plan/addTask';
 import { busyDuring } from '../plan/workload';
 import { planMoveUnfinished } from '../plan/catchUp';
-import { movedWith, type DateFields } from '../plan/movedWith';
+import { keepMoves, relinking, type Changing, type DateFields } from '../plan/movedWith';
 import { calendarOf, computePlan, POSITION_GAP, readPlan, todayIn, type PlanSnapshot } from '../plan/snapshot';
 
 const projectInput = z.object({ projectId: z.uuid() });
@@ -30,6 +30,8 @@ const lagUnit = z.enum(['d', '%']);
 /** A percentage lag is at most ten times the predecessor's length, as the database allows. */
 const lagFits = (l: { lag: number; lagUnit: 'd' | '%' }) => l.lagUnit === 'd' || Math.abs(l.lag) <= 1000;
 const assignee = z.object({ personId: z.uuid(), allocation: z.number().int().min(1).max(100) });
+
+const changing = (ctx: { orgId: string; userId: string; config: { ALMODEER_TODAY?: string | undefined } }): Changing => ({ orgId: ctx.orgId, userId: ctx.userId, pinned: ctx.config.ALMODEER_TODAY });
 
 /** The plan as the person sees it now, computed. */
 export async function loadSnapshot(tx: Tx, projectId: string, userId: string, pinnedToday: string | undefined): Promise<PlanSnapshot> {
@@ -209,6 +211,7 @@ export const planRouter = router({
           restore.push({ taskId: u.taskId, version: await expectUpdated(tx, rows, 'plan_task', u.taskId), ...u.before });
           applied.push({ taskId: u.taskId, ...u.after });
         }
+        await keepMoves(tx, data, await readPlan(tx, input.projectId, ctx.userId), applied.map((t) => t.taskId), ctx.config.ALMODEER_TODAY);
         // What each task holds now as well, so a redo after the undo makes the same move again.
         return { moved: preview.moved.length, restore, applied };
       }),
@@ -224,6 +227,7 @@ export const planRouter = router({
     .mutation(({ ctx, input }) =>
       ctx.run(async (tx) => {
         await requireManager(tx, input.projectId);
+        const before = await readPlan(tx, input.projectId, ctx.userId);
         const versions: { taskId: string; version: number }[] = [];
         for (const t of input.tasks) {
           const task = await taskFacts(tx, t.taskId);
@@ -237,6 +241,7 @@ export const planRouter = router({
           ).rows;
           versions.push({ taskId: t.taskId, version: await expectUpdated(tx, rows, 'plan_task', t.taskId) });
         }
+        if (before) await keepMoves(tx, before, await readPlan(tx, input.projectId, ctx.userId), input.tasks.map((t) => t.taskId), ctx.config.ALMODEER_TODAY);
         return { versions };
       }),
     ),
@@ -323,7 +328,8 @@ export const planRouter = router({
         )
       ).rows;
       const version = await expectUpdated(tx, rows, 'plan_task', input.taskId);
-      return { version, moved: before ? movedWith(before, input.taskId, rows[0]!, ctx.config.ALMODEER_TODAY) : 0 };
+      if (before) await keepMoves(tx, before, { ...before, tasks: before.tasks.map((row) => (row.id === task.id ? { ...row, ...rows[0]! } : row)) }, [task.id], ctx.config.ALMODEER_TODAY);
+      return { version };
     }),
   ),
 
@@ -487,6 +493,7 @@ export const planRouter = router({
           )
         ).rows[0]!;
         const calendar = calendarOf(project);
+        const before = await readPlan(tx, input.projectId, ctx.userId);
         const restore: MovedTask[] = [];
         for (const t of input.tasks) {
           const task = await taskFacts(tx, t.taskId);
@@ -516,6 +523,7 @@ export const planRouter = router({
             duration: task.duration,
           });
         }
+        if (before) await keepMoves(tx, before, await readPlan(tx, input.projectId, ctx.userId), input.tasks.map((t) => t.taskId), ctx.config.ALMODEER_TODAY);
         return { restore };
       }),
     ),
@@ -586,19 +594,21 @@ export const planRouter = router({
         const summaries = new Set(graph.tasks.filter((t) => t.parentId).map((t) => t.parentId!));
         const inPlan = new Set(graph.tasks.map((t) => t.id));
         const created: { id: string; version: number }[] = [];
-        for (const link of input.links) {
-          if (!inPlan.has(link.predecessorId) || !inPlan.has(link.successorId)) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
-          if (summaries.has(link.predecessorId) || summaries.has(link.successorId)) throw new TRPCError({ code: 'BAD_REQUEST', message: 'summaryLink' });
-          if (wouldCreateCycle(graph.links, link.predecessorId, link.successorId, graph.tasks)) throw new TRPCError({ code: 'BAD_REQUEST', message: 'wouldLoop' });
-          const row = (
-            await tx.execute<{ id: string; version: number }>(sql`insert into task_link (id, org_id, project_id, predecessor_id, successor_id, type, lag, lag_unit)
-                                                 values (app.uuidv7(), ${ctx.orgId}, ${input.projectId}, ${link.predecessorId}, ${link.successorId}, ${link.type}, ${link.lag}, ${link.lagUnit})
-                                                 returning id, version`)
-          ).rows[0]!;
-          graph.links.push({ predecessorId: link.predecessorId, successorId: link.successorId });
-          created.push(row);
-        }
-        return { links: created };
+        return relinking(tx, changing(ctx), input.projectId, async () => {
+          for (const link of input.links) {
+            if (!inPlan.has(link.predecessorId) || !inPlan.has(link.successorId)) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+            if (summaries.has(link.predecessorId) || summaries.has(link.successorId)) throw new TRPCError({ code: 'BAD_REQUEST', message: 'summaryLink' });
+            if (wouldCreateCycle(graph.links, link.predecessorId, link.successorId, graph.tasks)) throw new TRPCError({ code: 'BAD_REQUEST', message: 'wouldLoop' });
+            const row = (
+              await tx.execute<{ id: string; version: number }>(sql`insert into task_link (id, org_id, project_id, predecessor_id, successor_id, type, lag, lag_unit)
+                                                   values (app.uuidv7(), ${ctx.orgId}, ${input.projectId}, ${link.predecessorId}, ${link.successorId}, ${link.type}, ${link.lag}, ${link.lagUnit})
+                                                   returning id, version`)
+            ).rows[0]!;
+            graph.links.push({ predecessorId: link.predecessorId, successorId: link.successorId });
+            created.push(row);
+          }
+          return { links: created };
+        });
       }),
     ),
 
@@ -608,13 +618,15 @@ export const planRouter = router({
     .mutation(({ ctx, input }) =>
       ctx.run(async (tx) => {
         await requireManager(tx, input.projectId);
-        for (const link of input.links) {
-          const removed = await tx.execute(
-            sql`delete from task_link where id = ${link.linkId} and project_id = ${input.projectId} and version = ${link.version} returning id`,
-          );
-          if (!removed.rows[0]) throw new TRPCError({ code: 'CONFLICT', message: 'changedElsewhere' });
-        }
-        return { ok: true as const };
+        return relinking(tx, changing(ctx), input.projectId, async () => {
+          for (const link of input.links) {
+            const removed = await tx.execute(
+              sql`delete from task_link where id = ${link.linkId} and project_id = ${input.projectId} and version = ${link.version} returning id`,
+            );
+            if (!removed.rows[0]) throw new TRPCError({ code: 'CONFLICT', message: 'changedElsewhere' });
+          }
+          return { ok: true as const };
+        });
       }),
     ),
 
@@ -625,7 +637,7 @@ export const planRouter = router({
         .refine(lagFits, { message: 'lag' }),
     )
     .mutation(({ ctx, input }) =>
-      ctx.run((tx) => addTaskLink(tx, ctx, input)),
+      ctx.run((tx) => addTaskLink(tx, changing(ctx), input)),
     ),
 
   updateLink: orgProcedure
@@ -635,12 +647,14 @@ export const planRouter = router({
         const link = (await tx.execute<{ project_id: string }>(sql`select project_id from task_link where id = ${input.linkId}`)).rows[0];
         if (!link) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
         await requireManager(tx, link.project_id);
-        const rows = (
-          await tx.execute<{ version: number }>(sql`update task_link set type = ${input.type}, lag = ${input.lag}, lag_unit = ${input.lagUnit},
-                                                    version = version + 1, updated_at = now()
-                                                    where id = ${input.linkId} and version = ${input.version} returning version`)
-        ).rows;
-        return { version: await expectUpdated(tx, rows, 'task_link', input.linkId) };
+        return relinking(tx, changing(ctx), link.project_id, async () => {
+          const rows = (
+            await tx.execute<{ version: number }>(sql`update task_link set type = ${input.type}, lag = ${input.lag}, lag_unit = ${input.lagUnit},
+                                                      version = version + 1, updated_at = now()
+                                                      where id = ${input.linkId} and version = ${input.version} returning version`)
+          ).rows;
+          return { version: await expectUpdated(tx, rows, 'task_link', input.linkId) };
+        });
       }),
     ),
 
@@ -650,9 +664,11 @@ export const planRouter = router({
       const link = (await tx.execute<{ project_id: string }>(sql`select project_id from task_link where id = ${input.linkId}`)).rows[0];
       if (!link) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
       await requireManager(tx, link.project_id);
-      const removed = await tx.execute(sql`delete from task_link where id = ${input.linkId} and version = ${input.version} returning id`);
-      if (!removed.rows[0]) throw new TRPCError({ code: 'CONFLICT', message: 'changedElsewhere' });
-      return { ok: true as const };
+      return relinking(tx, changing(ctx), link.project_id, async () => {
+        const removed = await tx.execute(sql`delete from task_link where id = ${input.linkId} and version = ${input.version} returning id`);
+        if (!removed.rows[0]) throw new TRPCError({ code: 'CONFLICT', message: 'changedElsewhere' });
+        return { ok: true as const };
+      });
     }),
   ),
 
@@ -698,20 +714,22 @@ export const planRouter = router({
         }
         const current = new Map(incoming.map((l) => [l.predecessorId, l]));
         const wanted = new Set(input.links.map((l) => l.predecessorId));
-        for (const [predecessorId, link] of current) {
-          if (!wanted.has(predecessorId)) await tx.execute(sql`delete from task_link where id = ${link.id}`);
-        }
-        for (const link of input.links) {
-          const existing = current.get(link.predecessorId);
-          if (!existing) {
-            await tx.execute(sql`insert into task_link (id, org_id, project_id, predecessor_id, successor_id, type, lag, lag_unit)
-                                 values (app.uuidv7(), ${ctx.orgId}, ${task.project_id}, ${link.predecessorId}, ${task.id}, ${link.type}, ${link.lag}, ${link.lagUnit})`);
-          } else if (existing.type !== link.type || existing.lag !== link.lag || existing.lagUnit !== link.lagUnit) {
-            await tx.execute(sql`update task_link set type = ${link.type}, lag = ${link.lag}, lag_unit = ${link.lagUnit}, version = version + 1, updated_at = now()
-                                 where id = ${existing.id}`);
+        return relinking(tx, changing(ctx), task.project_id, async () => {
+          for (const [predecessorId, link] of current) {
+            if (!wanted.has(predecessorId)) await tx.execute(sql`delete from task_link where id = ${link.id}`);
           }
-        }
-        return { ok: true };
+          for (const link of input.links) {
+            const existing = current.get(link.predecessorId);
+            if (!existing) {
+              await tx.execute(sql`insert into task_link (id, org_id, project_id, predecessor_id, successor_id, type, lag, lag_unit)
+                                   values (app.uuidv7(), ${ctx.orgId}, ${task.project_id}, ${link.predecessorId}, ${task.id}, ${link.type}, ${link.lag}, ${link.lagUnit})`);
+            } else if (existing.type !== link.type || existing.lag !== link.lag || existing.lagUnit !== link.lagUnit) {
+              await tx.execute(sql`update task_link set type = ${link.type}, lag = ${link.lag}, lag_unit = ${link.lagUnit}, version = version + 1, updated_at = now()
+                                   where id = ${existing.id}`);
+            }
+          }
+          return { ok: true as const };
+        });
       }),
     ),
 

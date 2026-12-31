@@ -17,7 +17,7 @@ const FAR = 730;
 
 /** The ten kinds of change, in three groups. One is worked out as soon as it is chosen. */
 export function TryPanel({ page, onClose, onPick, adding }: { page: WhatIf; onClose: () => void; onPick: (change: WhatIfChange) => void; /** A second change of the same option. */ adding: boolean }) {
-  const { w, plan, full, oldest } = page;
+  const { w, plan, full, oldest, options } = page;
   const { m } = useLook();
   const row = (kind: WhatIfChangeKind) => {
     const change = newChange(kind, plan);
@@ -35,9 +35,12 @@ export function TryPanel({ page, onClose, onPick, adding }: { page: WhatIf; onCl
             <Rows label={w.trying[id]}>{kinds.map(row)}</Rows>
           </View>
         ))}
-        <Words as="note" tone="mute">
-          {w.trying.foot}
-        </Words>
+        {/* The page under it says so itself while nothing is kept. */}
+        {adding || options.length ? (
+          <Words as="note" tone="mute">
+            {w.trying.foot}
+          </Words>
+        ) : null}
       </View>
     </Panel>
   );

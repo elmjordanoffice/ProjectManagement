@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useRouter, type Href } from 'expo-router';
 import { datedCommitments } from '@almodeer/domain';
-import { columnCount, formatNumber, interpolate, managementStage, pluralise, portfolioPageWords } from '@almodeer/i18n';
+import { columnCount, formatNumber, managementStage, pluralise, portfolioPageWords } from '@almodeer/i18n';
 import { Act, Facts, FullTable, useInFrame, useLook, Workbench, Words, type Column } from '../kit';
 import { BackTo } from '../kit/parts/BackTo';
 import type { PortfolioList, PortfolioRow } from './data';
@@ -18,9 +18,10 @@ export function OpenTable({ list, onExport }: { list: PortfolioList; onExport: (
   const home = { words: w.title, href: PROJECTS };
   useInFrame({ name: title, back: home });
   const columns = useMemo<Column<PortfolioRow>[]>(() => {
-    const count = (id: string, words: string, of: (row: PortfolioRow) => number | null | undefined, { tone, width = 106 }: { tone?: 'lateInk'; width?: number } = {}): Column<PortfolioRow> => ({
+    const count = (id: string, words: string, of: (row: PortfolioRow) => number | null | undefined, { tone, over, width = 96 }: { tone?: 'lateInk'; over?: string; width?: number } = {}): Column<PortfolioRow> => ({
       id,
       title: words,
+      over,
       width,
       end: true,
       cell: (row) => {
@@ -36,12 +37,12 @@ export function OpenTable({ list, onExport }: { list: PortfolioList; onExport: (
     const dated = (row: PortfolioRow) => (row.counts ? datedCommitments(row.counts) : null);
     return [
       { id: 'name', title: c.project, width: 'rest', cell: (row) => row.name, sort: (row) => row.name },
-      count('open', c.open, (row) => dated(row)?.open),
-      count('late', c.late, (row) => dated(row)?.late, { tone: 'lateInk' }),
-      count('waits', c.waits, (row) => dated(row)?.lateWaiting),
+      count('open', c.open, (row) => dated(row)?.open, { over: c.commitments }),
+      count('late', c.late, (row) => dated(row)?.late, { over: c.commitments, tone: 'lateInk' }),
+      count('waits', c.waits, (row) => dated(row)?.lateWaiting, { over: c.commitments, width: 112 }),
+      count('decisions', c.open, (row) => row.counts?.decisionsOpen, { over: c.decisions }),
+      count('past', c.late, (row) => row.counts?.decisionsPastDecideBy, { over: c.decisions, tone: 'lateInk' }),
       count('risks', c.risks, (row) => row.counts?.risksNeedAttention, { width: 126 }),
-      count('decisions', c.decisions, (row) => row.counts?.decisionsOpen),
-      count('past', c.past, (row) => row.counts?.decisionsPastDecideBy),
       {
         id: 'stage',
         title: c.stage,
@@ -60,11 +61,6 @@ export function OpenTable({ list, onExport }: { list: PortfolioList; onExport: (
           {w.export}
         </Act>
       }
-      row={
-        <Words as="note" tone="mute">
-          {w.open.moves}
-        </Words>
-      }
     >
       <FullTable
         label={title}
@@ -77,7 +73,7 @@ export function OpenTable({ list, onExport }: { list: PortfolioList; onExport: (
             note: (
               <Facts
                 of={[
-                  row.needsManager ? w.needs.noManager : !dated ? m.portfolio.columns.unknown : dated.late ? interpolate(w.open.note.late, { late: formatNumber(locale, dated.late), open: formatNumber(locale, dated.open) }) : dated.open ? pluralise(locale, w.open.note.open, dated.open) : w.open.late.noneOpen,
+                  row.needsManager ? w.needs.noManager : !dated ? m.portfolio.columns.unknown : dated.late ? pluralise(locale, w.open.note.late, dated.open, { late: formatNumber(locale, dated.late) }) : dated.open ? pluralise(locale, w.open.note.open, dated.open) : w.open.late.noneOpen,
                   row.counts?.risksNeedAttention ? pluralise(locale, w.open.note.risks, row.counts.risksNeedAttention) : '',
                   row.counts?.decisionsOpen ? pluralise(locale, m.portfolio.project.decisions.open, row.counts.decisionsOpen) : '',
                   managementStage(locale, row.stage, null),

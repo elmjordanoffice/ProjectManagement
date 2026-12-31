@@ -1,7 +1,7 @@
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { taskPanelWords } from '@almodeer/i18n';
 import { resetDatabase } from '../global-setup';
-import { DEMO, drawn, expectAccessible, heading, mainNav, openFromSidebar, openSpace, presetLook, searchField, signInAs, trpc, USERS, expectPage, plansPageNames, plansPages, said as told } from './helpers';
+import { DEMO, drawn, expectAccessible, fromMenu, heading, mainNav, openFromSidebar, openSpace, presetLook, searchField, signInAs, trpc, USERS, expectPage, pageIn, plansPageNames, plansPages, said as told } from './helpers';
 import { onProject } from './new-projects';
 import { doTo, listed, more, moveTo, opens, pull, rowsIn, said, spaced } from './agile-pages';
 import { moveDay, playWadiGhaim, wadiGhaimId } from './wadi-ghaim';
@@ -122,7 +122,7 @@ test('F13: on Wadi Ghaim, the sidebar, each space’s home and search offer each
     await expectPage(page, 'Plan', row.who);
     // Plan's own page lists Backlog beside the Schedule, and the sidebar lists the same under Plan, once the project's details have come.
     const planList = plansPages(page);
-    await expect(planList.getByRole('link', { name: 'Team and roles', exact: true }), row.who).toBeVisible();
+    await expect(planList.getByRole('link', { name: 'People', exact: true }), row.who).toBeVisible();
     await expect(planList.getByRole('link', { name: 'Backlog', exact: true }), row.who).toHaveCount(row.plan.length);
     const planHome = await plansPageNames(page);
     expect(agileIn(planHome), `${row.who}: Plan's home`).toEqual(row.plan);
@@ -175,10 +175,10 @@ test('F13: on Wadi Ghaim, the sidebar, each space’s home and search offer each
   const phone = await open(browser, 'omar', '/sponsor', { phone: true });
   await mainNav(phone).getByRole('link', { name: 'Plan', exact: true }).click();
   // Read once the project's details have come, as above.
-  await expect(plansPages(phone).getByRole('link', { name: 'Backlog', exact: true })).toBeVisible();
+  await expect(pageIn(plansPages(phone), 'Backlog')).toBeVisible();
   expect(agileIn(await plansPageNames(phone))).toEqual(['Backlog']);
   await mainNav(phone).getByRole('link', { name: 'Run', exact: true }).click();
-  await phone.getByRole('main').getByRole('link', { name: 'Open Sprint', exact: true }).click();
+  await pageIn(phone.getByRole('main').getByRole('list', { name: 'Run', exact: true }), 'Sprint').click();
   await expect(phone.getByRole('button', { name: drawn('Stand-up') })).toHaveCount(0);
   await expect(phone.getByRole('button', { name: 'Board' })).toBeVisible();
   await phone.context().close();
@@ -380,9 +380,9 @@ test('F12, the releases: done per sprint, and Release 1 likely done by 22 April 
   await releases.getByRole('link', { name: /^Release\s1\. 60 of 96\spoints done\. likely\s22\sApr, 7\sdays early\. due\s29\sApr/ }).click();
   await expect(heading(page, 'Release 1')).toBeVisible();
   await expect(page.getByTestId('release-days').getByText(spaced('likely 22 Apr, 7 days early'))).toBeVisible();
-  const facts = page.getByRole('main');
-  await expect(facts.getByText(spaced('60 of 96 points done')).first()).toBeVisible();
-  await expect(facts.getByText(spaced('8 April')).first()).toBeVisible();
+  const facts = page.getByRole('list', { name: 'Release 1', exact: true }).getByRole('listitem');
+  await expect(facts.filter({ hasText: /^Done/ })).toContainText(spaced('60 of 96 points'));
+  await expect(facts.filter({ hasText: /^Planned for/ })).toContainText(spaced('8 April, and likely 14 days after it'));
   // How it rises to what is planned, with its values one press away, and how the likely day is worked out.
   await expect(page.getByRole('img', { name: /^Release 1 is likely done by 22 April 2027/ })).toBeVisible();
   await page.getByRole('button', { name: 'How this is worked out', exact: true }).click();
@@ -548,7 +548,7 @@ test('F11: closing Sprint 4 on Thursday 11 March 2027: closing comes prepared, a
     const page = await open(browser, 'yousef', '/run/sprint');
     await page.getByRole('button', { name: 'Close Sprint 4', exact: true }).first().click();
     const sheet = page.getByRole('dialog', { name: 'Close Sprint 4' });
-    await expect(sheet.getByText(spaced('Its close records 7 of 21 points done.'))).toBeVisible();
+    await expect(sheet.getByText(spaced('Its close records 7 of 21 points done. 2 points were added on the way.'))).toBeVisible();
     await expect(sheet.getByRole('heading', { name: spaced('The 4 left open go to Sprint 5') })).toBeVisible();
     const going = sheet.getByRole('list', { name: 'Still open' }).getByRole('listitem');
     await expect(going).toHaveCount(4);
@@ -562,10 +562,15 @@ test('F11: closing Sprint 4 on Thursday 11 March 2027: closing comes prepared, a
     // No sprint runs now, and the next one can start on its day.
     await expect(page.getByRole('heading', { name: 'No sprint is running' })).toBeVisible();
     await expect(page.getByText(spaced('Sprint 5 can start on 14 March.'))).toBeVisible();
+    // The list of past sprints gives the count its closing panel gave, and so does the sprint's own page.
+    await expect(page.getByText(spaced('Closed with 7 of 21 points done · 2 points were added on the way'))).toBeVisible();
     await expect(page.getByRole('img', { name: spaced('The last three sprints finished 18, 17 and 7 points: 14 on average.') })).toBeVisible();
-    await expect(page.getByRole('main').getByRole('button', { name: 'Plan Sprint 5', exact: true })).toBeVisible();
+    await expect(page.getByRole('main').getByRole('link', { name: 'Plan Sprint 5', exact: true })).toBeVisible();
 
     // The backlog: the carried items in Sprint 5, each marked, and the opening hours back in "Not in a sprint".
+    await page.goto('/run/sprint/4');
+    await expect(page.getByRole('heading', { name: spaced('Closed with 7 of 21 points done') })).toBeVisible();
+    await expect(page.getByText(spaced('2 points were added on the way'))).toBeVisible();
     await page.goto('/plan/backlog');
     await expect(rowsIn(page, 'Sprint 5').filter({ hasText: drawn(BRANCH) })).toContainText(spaced('from Sprint 4'));
     await expect(rowsIn(page, 'Not in a sprint').filter({ hasText: HOURS })).toContainText(spaced('from Sprint 4'));
@@ -592,7 +597,7 @@ test('work in no sprint, which the plan has no row of, opens as the backlog has 
   await expect(told(page, gone)).toHaveCount(0);
 
   await sprint.click();
-  await page.getByRole('menuitemradio', { name: /^Sprint\s5/ }).click();
+  await fromMenu(page.getByRole('menuitemradio', { name: /^Sprint\s5/ }));
   await expect(sprint).toHaveAccessibleName(/^Sprint: Sprint\s5/);
   await panel.getByRole('button', { name: 'Open the task', exact: true }).click();
   await expect(panel.getByRole('combobox', { name: 'Write a comment' })).toBeVisible();

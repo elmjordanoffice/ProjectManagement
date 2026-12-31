@@ -4,6 +4,7 @@ import Animated from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { ganttLink, ganttTie, opensMonth, type GanttReading, type Shape } from '@almodeer/charts';
 import type { ScheduleWords } from '@almodeer/i18n';
+import { MarksKey } from '../drawings/Key';
 import { Heard } from '../kit/Heard';
 import { useLook } from '../kit/look';
 import { Words } from '../kit/Words';
@@ -18,7 +19,7 @@ import { HandStyle } from './HandStyle';
 import { drawRow, groundOf, opensAt, paneOf, rangeOf, toldOf, type Drawn, type Zoom } from './layout';
 import { chooses, mark, useFinger, useRowPresses } from './mark';
 import { NEW_ROW } from './newRow';
-import { canPull, fixedBy, type Pull } from './pull';
+import { byItsEnd, canPull, fixedBy, type Pull } from './pull';
 import { SprintLane, type Lane } from './SprintLane';
 import { Surface, type Place, type Still, type SurfaceHandle } from './Surface';
 import { Ties, type Tie } from './Ties';
@@ -27,7 +28,7 @@ import { useFaces } from './type';
 import { usePulls } from './usePulls';
 import { useWashes } from './wash';
 import { crossing } from './way';
-import type { Saying, ScheduleRow } from './work';
+import { keyOf, type Saying, type ScheduleRow } from './work';
 
 export interface TimelineHandle {
   /** Brings a row into sight, clear of the head and of the bar at the foot. */
@@ -82,6 +83,8 @@ export interface TimelineProps {
 }
 
 const HEAD = 48;
+/** What the bar that says what a pull does takes of the foot, with the paper that fades over it: a row in the hand stands clear of both. */
+const ANSWER = 140;
 
 /** Rows out of sight are drawn this long after those that are seen, so many at a time. */
 const LATER = 400;
@@ -226,6 +229,8 @@ export function Timeline(p: TimelineProps) {
       order,
       seen: hand.rows(height, lane),
       as: was.scale !== scale ? 'scale' : was.reading !== reading ? 'reading' : 'days',
+      paper: { zero: ground.scale.at(0), per: ground.scale.per },
+      lines: [ground.todayX, ...(ground.contractX === null ? [] : [ground.contractX])],
       moving: pulling !== null,
       speaks: !inHand,
       steps: stepsOf(moved),
@@ -241,11 +246,13 @@ export function Timeline(p: TimelineProps) {
     rtl,
     rowHeight: height,
     pane,
+    foot: ANSWER * k,
+    still,
     rowAt: (id, down) => rows[(at.get(id) ?? 0) + down]?.task.id ?? null,
     takes: (id, touch) => {
       const row = rows[at.get(id) ?? -1];
-      if (!p.canEdit || reading !== 'plan' || !row || (touch && !p.chosen.has(id))) return null;
-      return canPull(row.task) ? 'moves' : fixedBy(row.task) ? 'fixed' : null;
+      if (!p.canEdit || !row || (touch && !p.chosen.has(id))) return null;
+      return canPull(row.task) ? (byItsEnd(row.task, reading) ? 'ends' : 'moves') : fixedBy(row.task) ? 'fixed' : null;
     },
     onPull: p.onPull,
     onDrop: p.onDrop,
@@ -298,7 +305,7 @@ export function Timeline(p: TimelineProps) {
         current={p.current === row.task.id || (p.current === null && i === 0) || (i === 0 && p.current !== null && !at.has(p.current))}
         rings={rings}
         faint={layers.path && !row.task.critical && !row.phase}
-        pulls={p.canEdit && reading === 'plan' && canPull(row.task)}
+        pulls={p.canEdit && canPull(row.task)}
         onOpen={p.onOpen}
         onFold={p.onFold}
         onChoose={p.onChoose}
@@ -318,13 +325,13 @@ export function Timeline(p: TimelineProps) {
   };
   const said = contractDay === null ? undefined : [w.fill(w.axis.contract, { date: contractDay }), contractDay].find(clear);
   const axis = (
-    <View style={{ width: ground.width, height: head }}>
+    <View style={[{ width: ground.width, height: head }, web({ overflowX: 'clip' })]}>
       <AxisWord x={ground.todayX} width={ground.width} wide={faces.wide(w.axis.today, 'small', '600')} top={7 * k} words={w.axis.today} tone="today" />
       {said && ground.contractX !== null ? (
         <AxisWord x={ground.contractX} width={ground.width} wide={faces.wide(said, 'small', '600')} top={7 * k} words={said} tone="ink" />
       ) : null}
       {ground.axis.names.map(({ x, day, room: wide }) => (
-        <View key={day} aria-hidden style={{ position: 'absolute', bottom: k, start: x, width: wide + 8 }}>
+        <View key={day} aria-hidden {...mark({ lies: String(x) })} style={{ position: 'absolute', bottom: k, start: x, width: wide + 8 }}>
           <Words as="small" tone="mute" piece>
             {nameOfDay(day)}
           </Words>
@@ -333,16 +340,18 @@ export function Timeline(p: TimelineProps) {
     </View>
   );
   const corner = (
-    <View style={{ height: '100%', width: pane, justifyContent: 'flex-end', paddingBottom: k, backgroundColor: c.paper }}>
+    <View style={{ height: '100%', width: pane, justifyContent: 'space-between', paddingTop: 7 * k, paddingBottom: k, backgroundColor: c.paper }}>
+      <MarksKey of={keyOf(rows, reading, layers.baseline)} room={{ width: pane - 12, wide: (words) => faces.wide(words, 'small', '500') }} />
       <Words as="small" tone="mute">
         {w.task}
       </Words>
     </View>
   );
   const total = rows.length * height;
+  // A link to a bar that is pulled past the paper's end is cut there, or the paper would slide on over nothing.
   const under = (
-    <View aria-hidden pointerEvents="none" style={{ position: 'absolute', top: lane, start: 0, width: pane + ground.width, height: total }}>
-      {reading === 'today' && ground.contractX !== null ? <View style={{ position: 'absolute', top: -lane, bottom: 0, start: pane + ground.contractX, end: 0, backgroundColor: c.quiet }} /> : null}
+    <View aria-hidden pointerEvents="none" {...mark({ paper: '' })} style={[{ position: 'absolute', top: lane, start: 0, width: pane + ground.width, height: total }, web({ overflowX: 'clip' })]}>
+      {reading === 'today' && ground.contractX !== null ? <Quiet from={ground.contractX} to={ground.width} pane={pane} above={lane} /> : null}
       {drawn.map(({ row: { task } }, i) => {
         const [chosen, wash] = [p.chosen.has(task.id), washOver(task, today, reading)];
         const band = { position: 'absolute', top: i * height, height, start: pane, end: 0 } as const;
@@ -350,7 +359,7 @@ export function Timeline(p: TimelineProps) {
         return wash ? <View key={task.id} {...mark({ wash })} style={{ ...band, backgroundColor: washes.tint(wash) }} /> : null;
       })}
       {ground.axis.lines.map(({ x, faint }, i) => (
-        <View key={i} style={{ position: 'absolute', top: -lane, bottom: 0, start: pane + x, width: 1, backgroundColor: c.hair, opacity: faint ? 0.5 : 1 }} />
+        <View key={i} {...mark({ lies: String(x) })} style={{ position: 'absolute', top: -lane, bottom: 0, start: pane + x, width: 1, backgroundColor: c.hair, opacity: faint ? 0.5 : 1 }} />
       ))}
       {ties.length ? (
         <View style={{ position: 'absolute', top: 0, start: pane }}>
@@ -358,7 +367,7 @@ export function Timeline(p: TimelineProps) {
         </View>
       ) : null}
       {strings.length ? (
-        <View style={{ position: 'absolute', top: 0, start: pane, width: ground.width, height: total, transform: rtl ? [{ scaleX: -1 }] : undefined }}>
+        <View {...mark({ lies: `0 ${ground.width}` })} style={{ position: 'absolute', top: 0, start: pane, width: ground.width, height: total, transform: rtl ? [{ scaleX: -1 }] : undefined }}>
           <Svg width={ground.width} height={total} viewBox={`0 0 ${ground.width} ${total}`}>
             {strings.map(({ d, line: tone, width, round }, i) => (
               <Path key={i} d={d} fill="none" stroke={c[tone!]} strokeWidth={width} strokeLinejoin="round" strokeLinecap={round ? 'round' : 'butt'} />
@@ -397,6 +406,7 @@ export function Timeline(p: TimelineProps) {
         placeKey={zoom}
         place={p.place}
         inSight={naming ? NEW_ROW : null}
+        least={p.canEdit ? ANSWER * k : 0}
       />
       <HandStyle raised={c.raised} still={still} />
       {isWeb && pulling?.told ? <DateBubble key={pulling.told.id} told={pulling.told} faces={faces} bubble={hand.bubble} /> : null}
@@ -409,10 +419,17 @@ type Tone = 'today' | 'ink';
 /** Where a word on the axis begins: over its day, and never past either end. */
 const axisStart = (x: number, width: number, wide: number) => Math.min(Math.max(0, x - wide / 2 - 6), width - wide - 12);
 
+/** The ground past the contract's day. It goes on past the paper's end, where it is cut, so that none of it is missing while the paper takes another scale. */
+function Quiet({ from, to, pane, above }: { from: number; to: number; pane: number; above: number }) {
+  const { c } = useLook();
+  const width = 2 * (to - from);
+  return <View {...mark({ lies: `${from} ${from + width}` })} style={{ position: 'absolute', top: -above, bottom: 0, start: pane + from, width, backgroundColor: c.quiet }} />;
+}
+
 /** A word on the axis over its own line, kept inside the drawing. */
 function AxisWord({ x, width, wide, top, words, tone }: { x: number; width: number; wide: number; top: number; words: string; tone: Tone }) {
   return (
-    <View aria-hidden style={{ position: 'absolute', top, start: axisStart(x, width, wide), width: wide + 12 }}>
+    <View aria-hidden {...mark({ lies: String(x) })} style={{ position: 'absolute', top, start: axisStart(x, width, wide), width: wide + 12 }}>
       <Words as="small" weight="600" tone={tone} align="center" piece>
         {words}
       </Words>

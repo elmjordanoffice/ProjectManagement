@@ -109,7 +109,7 @@ A failure in any of these fails the build.
 
 ## 3. Where it lives
 
-> **Where this now lives.** The 3a rows stand, and their pages move into the spaces in step 3b (`docs/spaces-and-registers.md` section 3.4). The rows marked 3b, and the navigation below, are superseded by the four spaces: there is no Decisions page, open decisions are on Run → Decisions and the whole log on Plan → Decisions and lessons (`docs/spaces-and-registers.md` sections 3.3, 3.4 and 10). The Overview becomes Today. The Minutes block is on the meeting page from step 3e (`docs/meetings-and-minutes.md` sections 3 and 10.2), and "Schedule this row" comes with reports in step 3c (`docs/reports-and-sponsor.md` sections 3 and 12.9).
+> **Where this now lives.** The 3a rows stand, and their pages move into the spaces in step 3b (`docs/spaces-and-registers.md` section 3.4). The rows marked 3b, and the navigation below, are superseded by the four spaces: there is no Decisions page, every decision is on Run → Decisions (`docs/spaces-and-registers.md` sections 3.3, 3.4 and 10). The Overview becomes Today. The Minutes block is on the meeting page from step 3e (`docs/meetings-and-minutes.md` sections 3 and 10.2), and "Schedule this row" comes with reports in step 3c (`docs/reports-and-sponsor.md` sections 3 and 12.9).
 
 | Where | Who | What | Gate |
 |---|---|---|---|
@@ -122,9 +122,9 @@ A failure in any of these fails the build.
 | **Documents → Sent** (`/documents?view=sent`) | Everyone else on the project | The sent documents they may read. A guest sees those addressed to their organisation. | 3a |
 | **Document page** (`/documents/outgoing/[id]`) | As the lists | Draft, approve, export, copy, mark sent, outcome | 3a |
 | **Deputy panel → What Deputy did** | Everyone, filtered by RLS | The log of Deputy's jobs | 3a |
-| **Decisions** (`/decisions`) and the **decision page** (`/decisions/[id]`) | Manager, co-manager, team member, sponsor | Open decisions, client requests, slips, the log | 3b; superseded in step 3b: Run → Decisions, Plan → Decisions and lessons, and Plan → Scope and quality → Changes |
+| **Decisions** (`/decisions`) and the **decision page** (`/decisions/[id]`) | Manager, co-manager, team member, sponsor | Open decisions, client requests, slips, the log | 3b; superseded in step 3b: Run → Decisions, and Plan → Scope and quality → Changes |
 | **Meeting brief** | Manager, co-manager | A Minutes block | 3b; superseded: the meeting page's Minutes block in step 3e |
-| **Charter and plans → Communication plan** | Manager, co-manager | "Schedule this row" | 3b; superseded: Plan → Stakeholders → Communication plan in step 3c |
+| **Charter and plans → Communication plan** | Manager, co-manager | "Schedule this row" | 3b; superseded: Plan → People → Stakeholders, its communication plan in step 3c |
 | **Command palette** | Everyone, filtered by RLS | Memory results; "Check a client request" and "Record a decision" for managers | 3b |
 
 **Navigation.**
@@ -240,7 +240,8 @@ A deliverable with no date in the contract can be dated by **"Follows the Projec
 - **Working days:** counted on the project's working calendar, the one the schedule uses. The anchor day is not counted. "Within five working days of 10 January 2027" is Sunday 17 January.
 - **Months:** the same day number in the target month, clamped to its last day. A repeating rule always counts from its first date, so clamping never drifts.
 - **Hours:** shown as a duration, never as a date.
-- **A non-working day:** the date is shown as computed, with "(a Saturday, not a working day)". The contract does not say whether such a date moves, so code does not move it. The reminder counts back from the working day before.
+- **A non-working day:** the contract does not say whether such a date moves, so code does not move it. Where the work is ours, the date is said with the last working day before it, which is the day it has to be ready by: "15 May 2027 (a Saturday, so by 13 May)". What the client or another party owes, and a payment, says only "(a Saturday, not a working day)": whether theirs is due earlier the contract would have to say. On the payment request's page that has its consequence with it: "24 April isn't a working day. It still counts: the payment is late from 25 April." The reminder counts back from the working day before.
+- **A day off behind a due date of the Schedule:** a clause that says "ready by 15 May", a Saturday, is kept in the Schedule as Thursday 13 May, and lateness is counted from there. Code reads the clause that the due date names (`living/daysOff.ts`); where it writes a day off whose last working day before is the due date, the contract page, the reports, Project health and the reasons of the status say both days. It is never guessed: a clause that writes the due date itself, or no such day, changes nothing.
 - **A disputed date.**
   - A date is disputed when its fact, or its anchor's fact, cites a passage that an open contradiction or ambiguity issue also cites.
   - The candidates are the dates code finds in that issue's quotes.
@@ -250,6 +251,7 @@ A deliverable with no date in the contract can be dated by **"Follows the Projec
   - **current:** the same fact, unchanged;
   - **changed:** found again by key, but its fields differ. The row shows "Check again" and keeps its reminder, because a dropped reminder is worse than a doubtful one;
   - **gone:** not among the confirmed facts. The rule moves to the group not sorted yet with "Needs a new source".
+- **Which reading holds.** The newest one that finished, and what somebody added by hand. An earlier reading's facts keep their confirmation, so that nobody confirms twice, but they no longer count: the newest found the same again, or the contract no longer says it. `reading/shared.ts` is the one place of the server that says so (`latestRun`, `inForce`, `confirmedNow`), as `app.confirmed_facts` is in the database, and `reading/inForce.test.ts` fails on a file that asks for confirmed facts by itself. A record that rests on a fact (a delivery and the payment it releases, a penalty and the date it counts from, a criterion, a message's duty) finds it by its link, as above, and never by the id alone, which every reading gives anew.
 - **Holidays.** Clause 1.3 of the demo excludes Saudi public holidays from working days. Holidays count only once entered on the plan's calendar, and the header says how many are entered.
 
 ### 4.5 About the contract
@@ -293,7 +295,7 @@ All dates use the project calendar: Sunday to Thursday, no holidays entered. The
 | 13.1 | Confidentiality (both) | During the agreement and for five years after | | Always applies |
 | 8.3 | Pay Payment request 1 (client) | 45 calendar days after the client receives the invoice (10 March 2027) | Saturday 24 April 2027, not a working day | Later; reminder from 15 April 2027 |
 
-The production release, the training materials and the operations handbook follow the Project plan. Clause B.5's 15 May 2027 (hosting ready, a Saturday) is not an obligation in the reading, so it is not on the calendar. The plan's hosting task carries it.
+The production release, the training materials and the operations handbook follow the Project plan. Clause B.5's 15 May 2027 (hosting ready, a Saturday) is not an obligation in the reading, so it is not on the calendar. The plan's hosting task carries it, on 13 May, the last working day before, and its row says both days.
 
 **The two rhythms.** Clauses 6.2 and B.3 are both cited by the open issue "Two reporting rhythms". Rows that rely on them say so and link to it: "The contract gives two reporting rhythms (clauses 6.2 and B.3). This issue is still open." Nothing is chosen for the manager. Section 10.4 shows how it is decided.
 
@@ -368,7 +370,7 @@ An acceptance is frozen once its payment request is approved.
 | Heading | "Payment request 1", the project, from our organisation to the client party |
 | Milestone | Its name, with "Accepted on 10 March 2027 in Almodeer by Salma Rahman", or the evidence, or "Counted as accepted on {date} under clause 7.3" with the quote |
 | Basis | The instalment's quote (8.2: "20% on acceptance of the solution design document") and the fee's quote (8.1) |
-| Amount | Total fee SAR 4,800,000.00; instalment 20%; amount SAR 960,000.00; "Excluding VAT (clause 8.1)" |
+| Amount | Total fee SAR 4,800,000.00; instalment 20%; amount SAR 960,000.00; "Not included; the invoice adds it (clause 8.1)" |
 | When it is due | The quote from 8.3. Before the invoice is received: "Due 45 days after Qamar receives the valid invoice". After: "Due by Saturday 24 April 2027 (not a working day)" |
 | Signature | One block, for our organisation |
 
@@ -381,13 +383,15 @@ An acceptance is frozen once its payment request is approved.
 
 ### 6.3 Payments not tied to an acceptance
 
-The signature, Go-live and end-of-warranty instalments have no acceptance. The project manager opens the instalment under "When it happens" and taps **Prepare the payment request**. They enter the date the event happened, with a note. Code never computes such a date: clause 4.4, for example, sets Go-live "no later than 31 August 2027", which is a deadline, not a day it happened.
+The signature, Go-live and end-of-warranty instalments have no acceptance. The project manager opens the instalment under "When it happens" and taps **Prepare the payment request**. They enter the date the event happened, with a note. The share paid on signature starts from the day the contract's own words say it was made ("is made on 1 December 2026", `packages/domain/src/agreementDay.ts`), which the project manager can change. The day the contract starts is never taken for it: where the contract gives both, the start is refused, and where it gives only the start, a person says that it was signed on that day too. Code never computes such a date: clause 4.4, for example, sets Go-live "no later than 31 August 2027", which is a deadline, not a day it happened.
 
 ### 6.4 Lifecycle
 
 Draft → approved → sent (with the invoice receipt date, now or later) → paid on a date. Or cancelled.
 
-**An accepted delivery whose payment nothing asks for** (`unrequested` in `apps/server/src/living/payments.ts`) says why where a manager meets it: on the milestone's way to its acceptance, on its share in Contract, and on the page of a request that was cancelled. The request couldn't be drafted, the clause gives two sums, or the project manager cancelled the last one. The project manager chooses the sum or drafts a new one there, and it is a draft like any other. A term that was corrected since the delivery counts as it stands now, since they ask for it by hand and read it before they approve it; for the co-manager it waits. Today names the milestone for the project manager when code can't draft its request (`requestsToPrepare`), and opens it: in the list of what can wait, or in the dark tile when the milestone was just met. A request they cancelled isn't named there.
+**An accepted delivery whose payment nothing asks for** (`unrequested` in `apps/server/src/living/payments.ts`) says why where a manager meets it: on the milestone's way to its acceptance, on its share in Contract, and on the page of a request that was cancelled. The request couldn't be drafted, the clause gives two sums, or the project manager cancelled the last one. The project manager chooses the sum or drafts a new one there, and it is a draft like any other. A term that was corrected since the delivery counts as it stands now, since they ask for it by hand and read it before they approve it; for the co-manager it waits. Today names the milestone for the project manager when code can't draft its request (`requestsToPrepare`), and opens it: in the list of what can wait, or in the dark tile when the milestone was just met. A request they cancelled isn't named there. In that tile "Prepare the payment request" opens the milestone's own draft, or its own panel where one is begun (`paymentOf` in `apps/app/src/today/manager/leading.ts`), and never another draft of the project: with nothing of its own left to prepare, the tile doesn't offer it. Its other button is "Read the acceptance" only where the client's acceptance is kept (`acceptanceOf`); a milestone met with nothing delivered, or whose delivery waits for its answer, has none, and the button is "Open the milestone".
+
+**A draft names its own milestone.** It is tied to one delivery, and the database refuses to approve it for another. It keeps the milestone's name as it was when it was composed, so where the plan has renamed the milestone since, the draft's page says so beside that name (`renamed`) and offers the plan's. That changes the paper and its line in Documents, unless somebody typed that line. It doesn't hold the approval back: the client may know the milestone by the name that was there.
 
 **A cancelled request for a day given by hand** is made again from its own page, with the day and the note as they were given, or from its share in Contract. Once another request stands for the same share, the cancelled one says so and leads to it. A share that a recorded delivery releases is no longer asked for by hand.
 
@@ -548,7 +552,7 @@ The project manager approves. In the same step:
 
 ## 10. Decisions: the log, support and follow-up (3b)
 
-> **Where this now lives: step 3b**, `docs/spaces-and-registers.md` section 10, which reuses this section and supersedes it where they differ. Superseded here: the Decisions page, because open decisions are on Run → Decisions and the whole log on Plan → Decisions and lessons; the slip row, which now opens the slip decision's page; and decisions from approved minutes, with the "From minutes" row of 10.6, which come with step 3e (`docs/meetings-and-minutes.md` section 12.5).
+> **Where this now lives: step 3b**, `docs/spaces-and-registers.md` section 10, which reuses this section and supersedes it where they differ. Superseded here: the Decisions page, because every decision is on Run → Decisions; the slip row, which now opens the slip decision's page; and decisions from approved minutes, with the "From minutes" row of 10.6, which come with step 3e (`docs/meetings-and-minutes.md` section 12.5).
 
 ### 10.1 What a decision holds
 
@@ -689,7 +693,7 @@ For the 3b tasks the log also keeps the checked answer as it was shown, with cit
 
 The jobs that already exist write to it too: reading the documents, drafting and challenging plans, the kickoff drafts, progress drafts and meeting topics. Events record what became of an answer: approved, rejected, or replaced by a later answer.
 
-**What Deputy did** «ما أنجزه النائب», in the Deputy panel, lists the latest 50. Each shows the task in words ("Checked a client request"), a link to what it was about, the date, "Kept 4, dropped 1", what became of it, and the hand-written note for test answers. It shows no prompt text and no scores.
+**What Deputy did** «ما أنجزه النائب», in the Deputy panel, lists the latest 50. Each shows the task in words ("Checked a client request"), a link to what it was about, the date, "4 of its 5 lines kept", what became of it, and the mark "Demo" for answers written by hand. Several of one kind on one day stand in one row that opens ("Second opinions, 4"). It shows no prompt text and no scores.
 
 **Deputy's authority** (suggest, act after approval, act alone on routine internal items) is recorded with each action, but the setting is not shown yet. Nothing in Phase 3 acts on its own: every answer waits for the manager. The setting arrives with the first action that does something, in Phase 5.
 

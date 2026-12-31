@@ -3,19 +3,18 @@
  * the registers, the decisions and what was sent, so a page about one of those has its own, and any other has the project's.
  */
 import type { FrameWords } from '@almodeer/i18n';
-import type { Rowless, Section } from './navOrder';
+import type { Section } from './navOrder';
 
 type Questions = FrameWords['deputy']['questions'];
 
 /** What a page is about, and whether its answers stand in the documents. */
-const TOPIC: Partial<Record<Section | Rowless, { of: keyof Questions; inDocuments: boolean }>> = {
+const TOPIC: Partial<Record<Section, { of: keyof Questions; inDocuments: boolean }>> = {
   contract: { of: 'contract', inDocuments: true },
   documents: { of: 'contract', inDocuments: true },
   scope: { of: 'scope', inDocuments: false },
   risks: { of: 'risks', inDocuments: false },
   rehearsal: { of: 'risks', inDocuments: false },
   decisions: { of: 'decisions', inDocuments: false },
-  runDecisions: { of: 'decisions', inDocuments: false },
   budget: { of: 'payment', inDocuments: true },
   stages: { of: 'acceptance', inDocuments: true },
 };

@@ -1,5 +1,5 @@
 /**
- * How Risks and issues reads its records: which entries each view shows, the stone and the date of each, what it is tied to
+ * How Risks reads its records: which entries each view shows, the stone and the date of each, what it is tied to
  * and what comes next. The rules of an entry itself (what it lacks, when it needs attention) are packages/domain's.
  */
 import type { StoneState } from '@almodeer/charts';
@@ -98,7 +98,7 @@ export function dateOf(e: Entry, log: Log): EntryDate {
   return { on: e.dueOn, for: 'review', by: null };
 }
 
-export const GROUPS = ['confirm', 'past', 'month', 'later', 'none', 'closed'] as const;
+export const GROUPS = ['confirm', 'answer', 'past', 'month', 'later', 'none', 'closed'] as const;
 export type GroupId = (typeof GROUPS)[number];
 const MONTH = 31;
 
@@ -107,11 +107,13 @@ export interface Dated {
   date: EntryDate;
 }
 
-/** The entries of a view by when each bites, the nearest first; what waits to be confirmed stands before them all. */
+/** The entries of a view by when each bites, the nearest first; what waits to be confirmed or answered stands before them all. */
 export function groupsOf(show: Show, log: Log): { id: GroupId; entries: Dated[] }[] {
   const groupOf = ({ entry: e, date }: Dated): GroupId => {
     if (e.state === 'draft') return 'confirm';
     if (!e.open) return 'closed';
+    // The work that rests on it is done, so its own day no longer counts: somebody has to say whether it held.
+    if (e.asksIfHeld) return 'answer';
     if (!date.on) return 'none';
     if (date.on < log.today) return 'past';
     return calendarDaysBetween(log.today, date.on) <= MONTH ? 'month' : 'later';
@@ -124,7 +126,7 @@ export function groupsOf(show: Show, log: Log): { id: GroupId; entries: Dated[] 
   return GROUPS.map((id) => ({ id, entries: all.filter((x) => groupOf(x) === id) })).filter((g) => g.entries.length > 0);
 }
 
-export const openCounts = (show: Show, log: Log): { all: number; attention: number; drafts: number } => {
+export const openCounts = (show: Show, log: Pick<Log, 'entries' | 'drafts'>): { all: number; attention: number; drafts: number } => {
   const open = log.entries.filter((e) => e.open && isOf(show, e));
   return { all: open.length, attention: open.filter(entryNeedsAttention).length, drafts: log.drafts.filter((e) => isOf(show, e)).length };
 };

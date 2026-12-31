@@ -61,7 +61,7 @@ export function PortfolioView({ list, filters, reading = false, acts, opens = {}
     <TilePage
       head={
         <>
-          <PageHead title={rows.length ? portfolioHeadline(at, rows, total).lines.join(' ') : w.filter.none} line={w.counted} end={acts.creates && !phone ? <Act href={NEW_PROJECT}>{w.newProject}</Act> : undefined} />
+          <PageHead title={rows.length ? portfolioHeadline(at, rows, total).lines.join(' ') : w.filter.none} line={rows.length ? w.counted : undefined} end={acts.creates && !phone ? <Act href={NEW_PROJECT}>{w.newProject}</Act> : undefined} />
           {views}
         </>
       }
@@ -81,7 +81,6 @@ export function PortfolioView({ list, filters, reading = false, acts, opens = {}
           {more.map((row) => (
             <ProjectNeeds key={row.id} row={row} today={today} size={more.length === 1 ? 'full' : more.length === 2 ? 'half' : 'third'} />
           ))}
-          {first ? <GroupHeading>{w.stands}</GroupHeading> : null}
           <EndsTile {...{ list, acts }} opened={opens.list} />
           <GroupHeading>{w.open.title}</GroupHeading>
           {beside ? null : <LateTile of={late} size={size} open={see} />}
@@ -90,7 +89,7 @@ export function PortfolioView({ list, filters, reading = false, acts, opens = {}
         </>
       )}
       <FootLinks
-        ways={[...(phone && acts.creates ? [{ words: w.newProject, href: NEW_PROJECT }] : []), { words: w.export, onPress: acts.onExport }]}
+        ways={[...(phone && acts.creates ? [{ words: w.newProject, href: NEW_PROJECT }] : []), ...(rows.length ? [{ words: w.export, onPress: acts.onExport }] : [])]}
         note={workedOutOn(locale, rows)}
       />
     </TilePage>

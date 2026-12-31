@@ -6,9 +6,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
-import { rowNumberIn, textMatches } from '@almodeer/domain';
+import { isGuestProjectRole, rowNumberIn, textMatches } from '@almodeer/domain';
 import { frameWords, interpolate, joinList, pluralise } from '@almodeer/i18n';
 import { SearchPanel, useLook, Words, type Found, type FoundGroup, type Press } from '../kit';
+import { usePathname } from '../lib/here';
 import { kept, keptKey } from '../lib/kept';
 import { useTRPC } from '../lib/trpc';
 import { usePersonSheet } from '../people/PersonSheet';
@@ -85,7 +86,7 @@ export function Search({ first, sought = null, onAdd, onClose }: {
   const { locale, m } = useLook();
   const trpc = useTRPC();
   const router = useRouter();
-  const { project, projects, setProject } = useSession();
+  const { project, projectRole, projects, setProject } = useSession();
   const tasks = useTaskSheet();
   const person = usePersonSheet();
   const w = frameWords(locale).search;
@@ -179,18 +180,24 @@ export function Search({ first, sought = null, onAdd, onClose }: {
   );
 
   const actions = useActions(onAdd);
+  const at = usePathname();
   const places = usePlaces(typed);
   const others = useOthers(typed);
   const { rows: own, lists } = useProjectRows(typed, useMemo(() => (searches ? (here.data?.hits ?? []) : []), [searches, here.data]));
-  const named = (all: string[]) => joinList(locale, all.length > 4 ? [...all.slice(0, 3), pluralise(locale, frameWords(locale).deputy.more, all.length - 3)] : all);
-  const title = (group: Group) => groupLabel(m, locale, group);
+  const named = (all: string[], of: keyof typeof w.others) => joinList(locale, all.length > 4 ? [...all.slice(0, 3), pluralise(locale, w.others[of], all.length - 3)] : all);
+  // What was sent to a client or a vendor is what they look for here, so it comes first, and says that it is theirs.
+  const guest = !!projectRole && isGuestProjectRole(projectRole);
+  const title = (group: Group) => (guest && group === 'sent' ? w.sent : groupLabel(m, locale, group));
   const grouped = (rows: (Row & { of?: string | null })[], per: number): FoundGroup[] =>
-    inGroups(rows, per, whole).map(({ group, rows: shown, hidden }) => {
+    inGroups(rows, per, whole, guest ? 'sent' : undefined).map(({ group, rows: shown, hidden }) => {
       const rest = { onPress: () => setWhole((now) => new Set([...now, group])) };
       const cut = shown.map((row) => found(row, row.of));
       if (!hidden.length) return { id: group, title: title(group), found: cut };
-      // What else can be done is named, so that the row says more than that there is more.
-      if (group === 'actions') return { id: group, title: title(group), found: [...cut, { id: 'palette-more-actions', name: w.every, note: named(hidden.map((r) => r.label)), mark: { icon: ListBulletsIcon }, open: rest }] };
+      // What else can be done, and with nothing typed where else to go, is named: the row says more than that there is more.
+      if (group === 'actions' || (group === 'goTo' && !typed)) {
+        const name = group === 'actions' ? w.every : w.everyPage;
+        return { id: group, title: title(group), found: [...cut, { id: `palette-more-${group}`, name, note: named(hidden.map((r) => r.label), group), mark: { icon: ListBulletsIcon }, open: rest }] };
+      }
       return { id: group, title: title(group), found: cut, more: { ...rest, words: pluralise(locale, group === 'passages' ? w.passages : m.memory.showMore, hidden.length) } };
     });
   // What was looked for in one project alone doesn't say which.
@@ -213,7 +220,7 @@ export function Search({ first, sought = null, onAdd, onClose }: {
     ? grouped(unanswered ? inAll(beneath.data?.hits ?? [], standing.projectId) : [], PER_GROUP.found)
     : typed
       ? grouped([...places, ...actions.filter((a) => textMatches(typed, a.label)), ...(everywhere ? inAll(across.data?.hits ?? []) : own), ...others], PER_GROUP.found)
-      : grouped([...recent, ...asked, ...actions], PER_GROUP.offered);
+      : grouped([...recent, ...asked, ...places.filter(({ target }) => target.kind !== 'href' || target.href !== at), ...actions], PER_GROUP.offered);
 
   // Under an answer, only what stands beneath it is looked for.
   const answeredBy = unanswered ? beneath : everywhere ? across : here;
@@ -230,8 +237,10 @@ export function Search({ first, sought = null, onAdd, onClose }: {
     if (inLists && lists.missed.length) return { words: interpolate(w.missed, { parts: joinList(locale, lists.missed.map((part) => w.parts[part])) }), ways: [{ onPress: again, words: m.common.retry }] };
     if (groups.length || standing) return null;
     if (state === 'short') return { words: w.short };
-    if (state === 'done' && !(inLists && lists.looking)) return { words: interpolate(w.nothing, { words: typed }), ...(everywhere ? { why: w.apart } : { ways: [{ onPress: () => setChosen('all'), words: w.everywhere }] }) };
-    return null;
+    if (state !== 'done' || (inLists && lists.looking)) return null;
+    if (!everywhere) return { words: interpolate(w.nothing, { words: typed }), ways: [{ onPress: () => setChosen('all'), words: w.everywhere }] };
+    const said = interpolate(w.nowhere, { words: typed });
+    return project ? { words: said, ways: [{ onPress: () => setChosen('project'), words: outside ? interpolate(w.tasksOf, { project: project.name }) : w.tasksHere }] } : { words: said, why: w.apart };
   })();
 
   return (

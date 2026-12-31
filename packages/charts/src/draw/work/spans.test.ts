@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dayNumber } from '../../time';
-import { broken, crossed, outside, overlapping, pieces, setWords, settle, type Said } from '../test/laws';
+import { broken, crossed, isContractDay, outside, overlapping, pieces, settle, setWords, type Said } from '../test/laws';
 import { layCountdown, layHowFar, layTwoWaits } from './index';
 
 const d = dayNumber;
@@ -135,6 +135,22 @@ describe('days to a date', () => {
     }
   });
 
+  it('has names under its days while each fits whole under its own, and none at all where one does not', () => {
+    const name = (key: string): Said => (key.startsWith('note') ? [{ text: 'Omar Saleh', size: 15, line: 22 }] : say(key));
+    const named = (width: number, scale: number, notes: readonly string[]) => {
+      const days = notes.map(d);
+      const { laid, room } = settle(width, scale, name, (r) => layCountdown(r, { ...data, until: days.at(-1)!, notes: days, named: true }));
+      const all = setWords(laid.places, room);
+      expect(overlapping(all), `${width} ${scale} ${notes.join()}`).toEqual([]);
+      expect(outside(all, width, laid.height), `${width} ${scale} ${notes.join()}`).toEqual([]);
+      return laid.places.filter((p) => p.key.startsWith('note')).length;
+    };
+    const [apart, beside] = [['2027-04-22', '2027-05-02'], ['2027-04-22', '2027-04-23', '2027-05-02']];
+    expect([named(1064, 1, apart), named(350, 1, apart), named(1064, 1, beside)]).toEqual([2, 2, 3]);
+    // Two days side by side on a phone have their dates alone, and so has any width where larger text leaves no room.
+    expect([named(350, 1, beside), named(350, 2, beside), named(500, 2, beside)]).toEqual([0, 0, 0]);
+  });
+
   it('is a bar once nobody would count the days', () => {
     const { laid } = settle(1064, 1, say, (r) => layCountdown(r, { ...data, until: d('2027-08-31'), notes: [d('2027-08-31')] }));
     expect(laid.shapes.filter((s) => s.width === 2)).toHaveLength(0);
@@ -184,11 +200,12 @@ describe('how far from a date', () => {
     }
   });
 
-  it('keeps its ticks and its dashes clear of the diamonds, and every dash whole', () => {
+  it('keeps its ticks and its dashes clear of the marks, and every dash whole', () => {
     const { laid } = settle(500, 1, say, (r) => layHowFar(r, live));
     const lines = laid.shapes.filter((s) => s.width === 1.5).map((s) => pieces(s.d));
     const foot = lines[0]![0]!;
-    const ticks = laid.shapes.filter((s) => s.width === 2).flatMap((s) => pieces(s.d));
+    const ticks = laid.shapes.filter((s) => s.width === 2 && !isContractDay(s)).flatMap((s) => pieces(s.d));
+    expect(laid.shapes.filter(isContractDay)).toHaveLength(1);
     expect(ticks).toHaveLength(33);
     expect(Math.max(...ticks.map(([, a]) => a))).toBeCloseTo(foot[1] - 12, 1);
     const pitch = ticks[1]![0] - ticks[0]![0];

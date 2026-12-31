@@ -53,10 +53,11 @@ function stretchDate(locale: Locale, s: Pick<StretchForWords, 'finish' | 'beyond
 }
 
 /**
- * The chances' line under step 3c's sentence: m of k by the contract date with the slowest date, or why
- * it is too early. Null when step 3c gives no likely date, which then stands alone (section 5.4).
+ * What the chances come to: how many make the contract date and when the slowest ends, then what each of them is, for
+ * whoever draws them as marks of one count. While it is too early, why that is. Null when step 3c gives no likely date,
+ * which then stands alone (section 5.4).
  */
-export function chancesLine(locale: Locale, c: ChancesForWords, { dates = 'long' }: { dates?: 'long' | 'short' } = {}): string | null {
+export function chancesSaid(locale: Locale, c: ChancesForWords, { dates = 'long' }: { dates?: 'long' | 'short' } = {}): { said: string; each: string | null } | null {
   const w = words(locale).chances;
   // The forecast card gives its dates in full; a screen that writes every other date short, as What if
   // does ("7 Oct 2027"), asks for them short, each held on one line, so the screen keeps one form of date.
@@ -64,25 +65,30 @@ export function chancesLine(locale: Locale, c: ChancesForWords, { dates = 'long'
   if (c.case === 'none') return null;
   if (c.case === 'too_early') {
     const k = pluralise(locale, words(locale).phrases.stretchesShort, c.k);
-    return c.historyLate ? interpolate(w.tooEarlySince, { k, date: longDate(locale, c.keptFrom) }) : interpolate(w.tooEarly, { k: locale === 'ar' ? k : formatNumber(locale, c.k) });
+    return { said: c.historyLate ? interpolate(w.tooEarlySince, { k, date: longDate(locale, c.keptFrom) }) : interpolate(w.tooEarly, { k: locale === 'ar' ? k : formatNumber(locale, c.k) }), each: null };
   }
-  // Chances need eight stretches, so the count is always plural; the Arabic sentence gives it after them («وعددها 8»).
   const k = formatNumber(locale, c.k);
+  // Slower than 0.2 at the slowest: five times the plan, with no date (section 5.2).
+  const slowest = c.slowestBeyond ? w.slowestBeyond : interpolate(w.slowest, { slowest: longDate(locale, c.slowest!) });
   const contract = c.contract ? longDate(locale, c.contract) : '';
-  const m = formatNumber(locale, c.m ?? 0);
-  const fastest = c.fastest ? longDate(locale, c.fastest) : '';
-  // Slower than 0.2 at the slowest: the sentence ends on five times the plan, with no date (section 5.2).
-  if (c.slowestBeyond) {
-    const b = w.beyond;
-    if (c.m === null || c.contract === null) return interpolate(b.noContract, { k, fastest });
-    return interpolate(c.m === 0 ? b.none : b.some, { k, contract, m });
-  }
-  const slowest = longDate(locale, c.slowest!);
-  if (c.m === null || c.contract === null) return interpolate(w.noContract, { k, fastest: fastest || slowest, slowest });
-  if (c.m === 0) return interpolate(w.none, { k, contract, slowest });
-  if (c.m === c.k) return interpolate(w.all, { k, contract, slowest });
-  const line = interpolate(w.some, { k, m, contract, slowest });
-  return c.percent ? `${line} ${interpolate(w.percent[c.percent.bound], { p: formatNumber(locale, c.percent.value) })}` : line;
+  const share = c.percent ? interpolate(w.percent[c.percent.bound], { p: formatNumber(locale, c.percent.value) }) : '';
+  const first =
+    c.m === null || c.contract === null
+      ? c.fastest
+        ? interpolate(w.fastest, { fastest: longDate(locale, c.fastest) })
+        : null
+      : c.m === 0
+        ? interpolate(w.none, { k, contract })
+        : c.m === c.k
+          ? interpolate(w.all, { k, contract })
+          : pluralise(locale, w.some, c.m, { k, contract, share });
+  return { said: [first, slowest].filter(Boolean).join(' '), each: interpolate(w.each, { k }) };
+}
+
+/** The same in one line, where nothing is drawn. */
+export function chancesLine(locale: Locale, c: ChancesForWords, dates?: { dates?: 'long' | 'short' }): string | null {
+  const line = chancesSaid(locale, c, dates);
+  return line && [line.said, line.each].filter(Boolean).join(' ');
 }
 
 /**
@@ -177,6 +183,32 @@ export function releaseChancesLine(locale: Locale, c: ReleaseChancesForWords, re
       ? interpolate(c.due ? w.flow : w.flowNoDue, { ...params, k: formatNumber(locale, c.k) })
       : interpolate(sprintWords, { ...params, last: pluralise(locale, words(locale).phrases.lastSprints, c.k) });
   return c.nothing > 0 ? `${line} ${pluralise(locale, w.nothing, c.nothing)}` : line;
+}
+
+/** The same chances in short, for a page that draws them: the count and the slowest, and what is assumed, which is one for every release of a project. */
+export interface ReleaseChancesSaid {
+  /** "3 of 5 make 29 April. Slowest: 6 May." Null while it is too early, when `basis` says what is missing. */
+  count: string | null;
+  basis: string;
+}
+
+/** A release's chances in short. `day` writes a date as the page around it does. Null once delivered. */
+export function releaseChancesSaid(locale: Locale, c: ReleaseChancesForWords, day: (date: string) => string): ReleaseChancesSaid | null {
+  const w = words(locale).releases;
+  if (c.case === 'delivered') return null;
+  if (c.case === 'too_early') return { count: null, basis: releaseChancesLine(locale, c, '')! };
+  const k = formatNumber(locale, c.k);
+  const due = c.due ? day(c.due) : '';
+  return {
+    count: [
+      !c.due || c.m === null ? null : c.m === 0 ? interpolate(w.countNone, { k, due }) : pluralise(locale, w.count, c.m, { k, due }),
+      c.slowestBeyond ? w.slowestBeyond : c.slowest ? interpolate(w.slowest, { date: day(c.slowest) }) : null,
+      c.nothing > 0 ? pluralise(locale, w.nothing, c.nothing) : null,
+    ]
+      .filter((part) => part !== null)
+      .join(' '),
+    basis: c.cadence === 'flow' ? interpolate(w.ifFlow, { k }) : interpolate(w.ifSprints, { last: pluralise(locale, words(locale).phrases.lastSprints, c.k) }),
+  };
 }
 
 /** The outside view as `app.outside_view` returns it: counts and a range, never a project. The project it is read on is not counted. */

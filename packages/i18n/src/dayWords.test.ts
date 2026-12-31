@@ -33,7 +33,23 @@ describe('Today’s words', () => {
   });
 });
 
+describe('how late work is', () => {
+  it('is said of the work, in the form that a task or a milestone of the contract takes in Arabic', () => {
+    expect([1, 24].map((n) => en.late(n, false))).toEqual(['1 day late', '24 days late']);
+    expect([1, 24].map((n) => en.late(n, true))).toEqual(['1 day late', '24 days late']);
+    expect([2, 24].map((n) => plain(ar.late(n, false)))).toEqual(['متأخرة يومين', 'متأخرة 24 يومًا']);
+    expect([2, 24].map((n) => plain(ar.late(n, true)))).toEqual(['متأخر يومين', 'متأخر 24 يومًا']);
+  });
+});
+
 describe('a tile’s words', () => {
+  it('name what waits in one sentence, or a line each where English names would tear an Arabic one apart', () => {
+    expect(en.behind(2, ['Integration complete', 'Go-live'], 17)).toBe('Waiting on them: Integration complete, Go-live and 17 more.');
+    expect(plain(ar.behind(2, ['اكتمال التكامل'], 17) as string)).toBe('بانتظارهما: اكتمال التكامل و17 التزامًا آخر.');
+    expect(ar.behind(2, ['Integration complete', 'Go-live'], 17)).toEqual(['Integration complete', 'Go-live', 'و17 التزامًا آخر بانتظارهما']);
+    expect(ar.behind(1, ['Integration complete'], 0)).toEqual(['Integration complete', 'بانتظارها']);
+  });
+
   const said = ({ figure, words }: { figure?: string; words: string }) => plain(`${figure ?? ''} ${words}`.trim());
 
   it('make one sentence with the figure beside them, whose number they never repeat', () => {
@@ -66,6 +82,9 @@ describe('a tile’s words', () => {
     expect(en.commitmentsAre({ done: 4, late: 0, risk: 3, due: 1 })).toMatchObject({ value: '3', tone: 'risk' });
     expect(en.commitmentsAre({ done: 4, late: 0, risk: 0, due: 1 })).toMatchObject({ value: '4', tone: 'ink' });
     expect(plain(en.commitmentsAre({ done: 4, late: 0, risk: 0, due: 1 }).said)).not.toMatch(/late|risk/);
+    // All of them done is said once, and needs no key.
+    expect(en.commitmentsAre({ done: 4, late: 0, risk: 0, due: 0 })).toMatchObject({ value: '4', words: 'commitments, all done', note: '', parts: null });
+    expect(plain(en.commitmentsAre({ done: 4, late: 0, risk: 0, due: 0 }).said)).toBe('4 commitments: 4 done.');
     expect(plain(mixed.said)).toMatch(/28.*4.*5.*3.*16/);
   });
 

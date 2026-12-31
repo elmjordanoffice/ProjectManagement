@@ -5,7 +5,7 @@
  * reader only the parts their words read; a part a reader's words never read is not sent, and is
  * filled here only so the shared words can be called with one shape.
  */
-import { countsFromLine, reasonLines, type Locale, type ReasonForWords, type StatusReader } from '@almodeer/i18n';
+import { countsFromLine, firstStatusLines, messages, noStatusWhy, reasonLines, type Locale, type ReasonForWords, type StatusReader } from '@almodeer/i18n';
 import { type RiskRating } from '@almodeer/domain';
 import type { ReasonView, StatusView } from './data';
 
@@ -13,6 +13,9 @@ import type { ReasonView, StatusView } from './data';
 export function wordsReader(view: Pick<StatusView, 'reader'>): StatusReader {
   return view.reader === 'manager' ? 'manager' : view.reader === 'sponsor' ? 'sponsor' : 'other';
 }
+
+/** What opens the working behind the status. The organisation's leaders are given no reason, so for them it is the rule alone. */
+export const workingSaid = (locale: Locale, { reader }: Pick<StatusView, 'reader'>): string => (reader === 'leader' ? messages(locale).reporting.rule.title : messages(locale).sponsorDay.status.how);
 
 /** A reason in the shape the shared words read. */
 export function forWords(r: ReasonView): ReasonForWords {
@@ -28,7 +31,7 @@ export function forWords(r: ReasonView): ReasonForWords {
     case 'spent_over_budget':
       return { key: r.key, spentMinor: r.spentMinor ?? 0n, plannedMinor: r.plannedMinor ?? 0n, currency: r.currency, digits: r.digits };
     case 'likely_after_contract':
-      return { key: r.key, firstOn: r.firstOn, likely: r.likely, contract: r.contract, back: r.back };
+      return { key: r.key, firstOn: r.firstOn, likely: r.likely, contract: r.contract, back: r.back, ...(r.unlinked ? { unlinked: r.unlinked } : {}) };
     case 'cost_forecast_over':
       return { key: r.key, firstOn: r.firstOn, forecastMinor: r.forecastMinor, plannedMinor: r.plannedMinor ?? 0n, currency: r.currency, digits: r.digits, back: r.back };
     case 'owed_work_at_risk':
@@ -41,20 +44,25 @@ export interface WhyLine {
   text: string;
 }
 
-/** "Why": the reasons that count, one sentence each, in the reader's words. */
-export function whyLines(locale: Locale, view: Pick<StatusView, 'reader' | 'reasons' | 'money' | 'owedNames'>): WhyLine[] {
+/** "Why": the reasons that count, one sentence each, in the reader's words; without a status yet, why there is none. */
+export function whyLines(locale: Locale, view: Pick<StatusView, 'reader' | 'reasons' | 'first' | 'money' | 'owedNames' | 'noStatus' | 'forecast'>): WhyLine[] {
   const reader = wordsReader(view);
+  if (view.noStatus === 'building') {
+    const ahead = view.first.map((day) => ({ ...day, reasons: day.reasons.map(forWords) }));
+    return firstStatusLines(locale, ahead, view.forecast ?? { case: 'too_early', key: null, against: null }, reader, { ...view, today: view.forecast?.today }).map((text, i) => ({ key: `first-${i}`, text }));
+  }
+  if (view.noStatus) return [{ key: view.noStatus, text: noStatusWhy(locale, view.noStatus, view.forecast, view.forecast?.today) }];
   return view.reasons.flatMap((r) => reasonLines(locale, forWords(r), reader, { money: view.money, owedNames: view.owedNames }).map((text, i) => ({ key: `${r.key}-${i}`, text })));
 }
 
-/** "Not counting yet", the managers': each reason still building up, with the day it counts from if it still holds. */
+/** "Not counting yet", the managers': each reason still building up, with the day it counts from if it still holds, and how far it is. */
 export function buildingLines(locale: Locale, view: Pick<StatusView, 'reader' | 'building' | 'money' | 'owedNames'>): (WhyLine & { countsFrom: string | null })[] {
   const reader = wordsReader(view);
   return view.building.flatMap((r) =>
     reasonLines(locale, forWords(r), reader, { money: view.money, owedNames: view.owedNames }).map((text, i) => ({
       key: `${r.key}-${i}`,
       text,
-      countsFrom: r.countsFrom ? countsFromLine(locale, r.countsFrom) : null,
+      countsFrom: r.countsFrom ? countsFromLine(locale, r.countsFrom, r.held) : null,
     })),
   );
 }

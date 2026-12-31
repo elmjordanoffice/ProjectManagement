@@ -69,6 +69,14 @@ describe('ganttMarks', () => {
     expect(lands.at(-1)).toMatchObject({ line: 'late' });
   });
 
+  it('says of a milestone that it lands late by its own date too, and where the plan already has it late', () => {
+    const lands = (more: Partial<GanttWork>) => ganttMarks(work({ kind: 'milestone', from: day('2027-04-25'), to: day('2027-04-25'), now: [day('2027-05-30'), day('2027-05-30')], ...more }), scale, 18, { ...look, reading: 'today' }).over.at(-1);
+    expect(lands({})).toMatchObject({ line: 'ink' });
+    expect(lands({ own: day('2027-05-30') })).toMatchObject({ line: 'ink' });
+    expect(lands({ own: day('2027-05-29') })).toMatchObject({ line: 'late' });
+    expect(lands({ late: true })).toMatchObject({ line: 'late' });
+  });
+
   it('stands a delivered milestone open in ink on the day it was delivered, never solid and never red, with its date beside it', () => {
     const at = day('2027-04-28');
     for (const reading of ['plan', 'today'] as const) {
@@ -147,7 +155,8 @@ describe('ganttWords', () => {
     expect(ganttWords([whole, { width: 60, narrow: 40, state: true }], { from: 150, to: 340 }, { ...room, tall: true })).toMatchObject({ say: 0, two: true });
   });
   it('never leaves out how a row stands, and leaves a name out', () => {
-    expect(ganttWords([{ ...whole, width: 660 }], { from: 200, to: 420 }, room)).toMatchObject({ say: 0 });
+    expect(ganttWords([{ ...whole, width: 660 }], { from: 200, to: 420 }, room)).toMatchObject({ say: 0, crosses: true });
+    expect(ganttWords([whole], { from: 140, to: 190 }, room)).toMatchObject({ crosses: false });
     expect(ganttWords([{ width: 660, narrow: 660, state: false }], { from: 200, to: 420 }, room)).toBeNull();
   });
 });

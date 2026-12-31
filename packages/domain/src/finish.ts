@@ -15,9 +15,10 @@ import { calendarDaysBetween } from './workCalendar';
  * Why a date is missing:
  * - no_baseline, too_early, too_slow: the pace cannot be measured, or gives no date (`FinishForecast.case`);
  * - no_schedule: there is no plan to read a date from;
+ * - unlinked: no work leads to go-live yet, so the plan says nothing of when it will be (`isUnlinked`);
  * - held_before_today: the plan fixes the finish on a day that has passed, so it says nothing of when.
  */
-export type NoDateReason = 'no_baseline' | 'too_early' | 'too_slow' | 'no_schedule' | 'held_before_today';
+export type NoDateReason = 'no_baseline' | 'too_early' | 'too_slow' | 'no_schedule' | 'unlinked' | 'held_before_today';
 
 /** A finish date, and how many calendar days it falls after the contract date: negative before it, null with no contract date. */
 export interface FinishDate {
@@ -50,18 +51,34 @@ export interface Finish {
   oneDate: boolean;
   /** Why `atPace` is missing, or both are; null when nothing is. */
   noDate: NoDateReason | null;
+  /** There only while `noDate` is `unlinked`: what the plan knows instead, the day the open work ends. No page gives it as this finish. */
+  unlinked?: NonNullable<FinishForecast['unlinked']>;
 }
 
 /** The project's finish from its forecast, the one source of every go-live date. */
-export function finishOf(f: Pick<FinishForecast, 'case' | 'today' | 'key' | 'contract' | 'earliest' | 'likely' | 'done' | 'delivered'>): Finish {
+export function finishOf(f: Pick<FinishForecast, 'case' | 'today' | 'key' | 'contract' | 'earliest' | 'likely' | 'done' | 'delivered' | 'unlinked'>): Finish {
   const base: Finish = { today: f.today, key: f.key, contract: f.contract, finished: null, ...(f.delivered ? { delivered: f.delivered } : {}), restToPlan: null, atPace: null, oneDate: false, noDate: null };
   if (f.case === 'finished') return { ...base, finished: f.done ?? { on: null, days: null } };
+  if (f.case === 'unlinked') return { ...base, noDate: 'unlinked', ...(f.unlinked ? { unlinked: f.unlinked } : {}) };
   if (f.earliest !== null && f.earliest < f.today) return { ...base, noDate: 'held_before_today' };
   const dated = (on: string | null): FinishDate | null => (on === null ? null : { on, days: f.contract ? calendarDaysBetween(f.contract.date, on) : null });
   const restToPlan = dated(f.earliest);
   if (f.case !== 'range') return { ...base, restToPlan, noDate: f.case };
   return { ...base, restToPlan, atPace: dated(f.likely), oneDate: f.likely !== null && f.likely === f.earliest };
 }
+
+/** The two days go-live lands on, as every drawing of it takes them. `unlinked`: no work leads to it yet, which is why neither is there. */
+export interface GoLiveLands {
+  plan: string | null;
+  pace: string | null;
+  unlinked?: true;
+}
+
+export const goLiveLands = (finish: Pick<Finish, 'restToPlan' | 'atPace' | 'noDate'>): GoLiveLands => ({
+  plan: finish.restToPlan?.on ?? null,
+  pace: finish.atPace?.on ?? null,
+  ...(finish.noDate === 'unlinked' ? { unlinked: true as const } : {}),
+});
 
 /** What is known of a milestone, from which its dates are taken. */
 export interface MilestoneFacts {
@@ -74,6 +91,8 @@ export interface MilestoneFacts {
   other: { date: string; source: string | null } | null;
   /** Its finish with unfinished work moved to after today. */
   moved: string | null;
+  /** The contract dates it and no work leads to it yet (`unlinkedAmong` in forecast.ts): where it stands in the plan is then no day of its own. */
+  unlinked?: boolean;
   /** The likely date of the release it delivers, at the pace so far. */
   release: string | null;
   /** For the key date's milestone, the project's own finish. */
@@ -97,6 +116,8 @@ export interface MilestoneDates {
   atPace: string | null;
   /** Delivered, and waiting for its party: neither late nor expected after its date, and no day is given for it to land. */
   delivered?: Delivered;
+  /** No work leads to it yet, so it is expected on no day, and nothing says that it is on time. */
+  unlinked?: true;
   /** Not done and past its due date (`isLate`). */
   late: boolean;
   /** Not late yet, and expected after its due date. */
@@ -110,6 +131,8 @@ export function milestoneDates(m: MilestoneFacts, today: string): MilestoneDates
   if (done) return { ...base, restToPlan: null, atPace: null, late: false, after: false };
   const delivered = deliveredOf({ status: 'not_started', deliveredOn: m.deliveredOn, deliveredTo: m.deliveredTo, dates: [due, other?.date ?? null].filter((d): d is string => d !== null).sort() });
   if (delivered) return { ...base, delivered, restToPlan: null, atPace: null, late: false, after: false };
+  const late = due !== null && due < today;
+  if (m.unlinked) return { ...base, unlinked: true, restToPlan: null, atPace: null, late, after: false };
   const ahead = (on: string | null) => (on !== null && on >= today ? on : null);
   const { restToPlan, atPace } = m.finish
     ? { restToPlan: m.finish.restToPlan?.on ?? null, atPace: m.finish.oneDate ? null : (m.finish.atPace?.on ?? null) }
@@ -117,6 +140,5 @@ export function milestoneDates(m: MilestoneFacts, today: string): MilestoneDates
       ? { restToPlan: null, atPace: ahead(m.release) }
       : { restToPlan: ahead(m.moved), atPace: null };
   const expected = restToPlan ?? atPace;
-  const late = due !== null && due < today;
   return { ...base, restToPlan, atPace, late, after: !late && due !== null && expected !== null && expected > due };
 }

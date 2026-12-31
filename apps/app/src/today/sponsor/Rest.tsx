@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import type { TileSize } from '@almodeer/tokens';
-import { landsWords } from '@almodeer/i18n';
+import { landsWords, unlinkedItsWords } from '@almodeer/i18n';
 import { Face, useSlipList } from '../../drawings';
 import { DatedRow, DayCards, Facts, Lines, ListPanel, Row, Rows, Tile, useLook, Words, type DayCardsProps } from '../../kit';
 import { useTRPC } from '../../lib/trpc';
@@ -25,14 +25,20 @@ export function DatesTile({ home }: { home: SponsorHome }) {
   const { open, over, say: words, shut, today } = useDayPage();
   const say = useSponsorWords();
   const lands = landsWords(locale, today);
-  const dates = otherDates(home.milestones, say.dates.pace);
+  const dates = otherDates(home.milestones, say.dates.pace, unlinkedItsWords(locale).title);
   const every = everyDate(home.milestones);
   // Those that rest on the plan say so once, under the name; one that rests on the pace says it itself.
   const planned = dates.some((d) => d.lands && !d.note);
-  const cards = nextDates(dates, DATES).map((d): DayCardsProps['cards'][number] => {
-    const { words: stands, late } = lands.dateStands({ due: d.due, lands: d.lands, met: d.met, metOn: d.metOn, delivered: d.delivered });
-    return { id: d.id, on: d.due.on, tone: d.met || d.delivered ? 'agreed' : late ? 'late' : 'time', name: d.name, note: [d.due.or ? words.orOn(d.due.or) : null, stands, d.note].filter(Boolean).join('. ') };
-  });
+  const cards = nextDates(dates, DATES)
+    .map((d): DayCardsProps['cards'][number] => {
+      const { words: stands, late } = lands.dateStands({ due: d.due, lands: d.lands, met: d.met, metOn: d.metOn, delivered: d.delivered });
+      // What won't be met has the day it comes to: the day it was promised for is said under it.
+      if (late && !d.met && d.lands) return { id: d.id, on: d.lands, tone: 'late', name: d.name, note: [lands.lateFrom(d.due, d.lands), d.note].filter(Boolean).join('. ') };
+      // One that is expected on no day has its contract's date over its name, and that alone.
+      const known = d.met || d.delivered || d.lands;
+      return { id: d.id, on: d.due.on, tone: d.met || d.delivered ? 'agreed' : 'time', name: d.name, note: [d.due.or ? words.orOn(d.due.or) : null, known ? stands : null, d.note].filter(Boolean).join('. ') };
+    })
+    .sort((a, b) => a.on.localeCompare(b.on));
   return (
     <Tile size="full" name={say.dates.title} under={planned ? say.dates.plan : undefined} open={every && every.milestones.length > cards.length ? { words: say.dates.all, onPress: () => open('dates') } : undefined}>
       <DayCards cards={cards} none="" />

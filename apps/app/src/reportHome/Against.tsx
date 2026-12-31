@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { budgetAmounts, budgetDay, budgetSums, interpolate, reportHomeWords, slipShare, slipWords, sponsorDayWords, type HealthAt } from '@almodeer/i18n';
+import { budgetAmounts, budgetDay, budgetSums, interpolate, reportHomeWords, slipShare, slipWords, type HealthAt } from '@almodeer/i18n';
 import { Post } from '../drawings';
 import type { Lane } from '../drawings/slip/contract';
 import { finishOf } from '../health/compose';
@@ -10,6 +10,7 @@ import { Bits } from '../health/Bits';
 import { Act, LeadFoot, LeadLine, Third, Tile, TileActs, useLook, Words } from '../kit';
 import type { StatusView } from '../status/data';
 import { HowWeKnow } from '../status/HowWeKnow';
+import { workingSaid } from '../status/words';
 import { landedSaid, landsSaid, type Budget } from './compose';
 
 export interface AgainstProps {
@@ -29,7 +30,7 @@ export interface AgainstProps {
  */
 export function Against({ status, lanes, budget, sums, talk = true, children }: AgainstProps) {
   const { layout, locale } = useLook();
-  const today = status.updated.on;
+  const { today } = status;
   const [open, setOpen] = useState(false);
   const w = reportHomeWords(locale);
   // On a phone the line and the actions stand before the drawing, or the tab bar would cover them.
@@ -39,7 +40,7 @@ export function Against({ status, lanes, budget, sums, talk = true, children }: 
   // Alone in its row it is underlined words, which start on the tile's edge as everything over them does.
   const alone = !children || (phone && lanes.length > 0);
   const How = alone ? Act : Third;
-  const how = <How onPress={() => setOpen(true)}>{sponsorDayWords(locale, today).status.how}</How>;
+  const how = <How onPress={() => setOpen(true)}>{workingSaid(locale, status)}</How>;
   const drawn = lanes.length ? (
     <View style={{ marginTop: line ? 18 : 0 }}>
       <Post lanes={lanes} />

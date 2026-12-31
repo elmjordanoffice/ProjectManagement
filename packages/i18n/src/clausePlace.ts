@@ -11,9 +11,15 @@ const NAMED = /^(?:annex|appendix|schedule|exhibit|attachment|الملحق|ال�
 /** The short name of a file that is part of a contract: "Annex B" of "Annex B: delivery schedule". Null for the contract itself. */
 export const annexOf = (title: string | null | undefined): string | null => FILE.exec(title ?? '')?.[1]?.trim() ?? null;
 
+/** A clause's reference with the annex it stands in, as `clauseLabel` reads it: "Annex B, B.2", and "4.3" of the contract itself. */
+export function clauseIn(clause: string, title: string | null | undefined): string {
+  const annex = annexOf(title);
+  return annex && !NAMED.test(clause.trim()) ? `${annex}${/[\u0621-\u064A]/.test(annex) ? '،' : ','} ${clause.trim()}` : clause;
+}
+
 /** `clause` as the document numbers it, or null where the words stand in no numbered clause: then only an annex has a name. */
 export function clausePlace(locale: Locale, clause: string | null, title: string | null | undefined): string | null {
+  if (clause?.trim()) return clauseLabel(locale, clauseIn(clause, title));
   const annex = annexOf(title);
-  if (!clause?.trim()) return annex ? clauseLabel(locale, annex) : null;
-  return clauseLabel(locale, annex && !NAMED.test(clause.trim()) ? `${annex}${/[\u0621-\u064A]/.test(annex) ? '،' : ','} ${clause.trim()}` : clause);
+  return annex ? clauseLabel(locale, annex) : null;
 }

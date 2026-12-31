@@ -64,4 +64,12 @@ describe('what to try first', () => {
     const { ideas } = ideasOf('ar', whatIfPageWords('ar', scenarios.today), { ...scenarios, dependencies: [], assumptions: [] });
     expect(ideas.map(({ kind }) => kind)).toEqual(['overlap', 'duration', 'defer', 'daysOff']);
   });
+
+  it('asks of no work after go-live while no work leads there', () => {
+    const { schedule } = scenarios;
+    const { key } = ideasOf('en', whatIfPageWords('en', scenarios.today), scenarios).asIs;
+    const apart = { ...schedule, links: schedule.links.filter((l) => l.successorId !== key.taskId) };
+    const { ideas } = ideasOf('en', whatIfPageWords('en', scenarios.today), { ...scenarios, dependencies: [], assumptions: [], schedule: apart });
+    expect(ideas.map(({ kind }) => kind)).toEqual(['overlap', 'duration', 'daysOff']);
+  });
 });

@@ -8,6 +8,7 @@ import { CaretDownIcon, CaretRightIcon, CaretUpIcon, LockSimpleIcon } from '../.
 import { domProps, web } from '../../ui/web';
 import { InPanel } from '../inPanel';
 import { useLook } from '../look';
+import { useFaded } from '../pictured';
 import { Target, type TargetNode } from '../Target';
 import { Words, type TextNode, type WordsProps } from '../Words';
 import type { CountRowProps, DatedRowProps, FactsProps, LockedProps, RowProps, RowsProps, StonesKeyProps } from './contract';
@@ -118,6 +119,7 @@ const frame = (phone: boolean) => ({ minHeight: phone ? 52 : 50, paddingVertical
 /** One record: its mark, its name with what is said of it, and what stands at its end. A stone and what is at the end stand on the name's own line, a face and the caret at the row's middle. */
 export function Row({ mark, face, name, whole, plain = false, note, acts, end, open, caret = false, here = false, landing }: RowProps) {
   const { c, layout, scale } = useLook();
+  const faded = useFaded();
   const stacked = useStacked();
   const gap = useContext(InPanel) ? 12 : 16;
   return (
@@ -134,7 +136,11 @@ export function Row({ mark, face, name, whole, plain = false, note, acts, end, o
         </View>
         {stacked ? null : <End>{end}</End>}
       </View>
-      {caret ? <Icon icon={CaretRightIcon} weight="bold" directional size={14} color={c.mute} /> : null}
+      {caret ? (
+        <View style={faded}>
+          <Icon icon={CaretRightIcon} weight="bold" directional size={14} color={c.mute} />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -166,7 +172,7 @@ const COLUMN = { en: { phone: 68, other: 84 }, ar: { phone: 84, other: 92 } };
 const COLUMN_OF_TWO = { en: 108, ar: 124 };
 
 /** The date first, then the thing, then whose it is and what is said of it. */
-export function DatedRow({ when, today, two = false, who = [], name, whole = false, note, acts, end, open, caret = false, here = false, landing }: DatedRowProps) {
+export function DatedRow({ when, today, two = false, who = [], name, whole = false, note, acts, end, face, open, caret = false, here = false, landing }: DatedRowProps) {
   const { c, locale, layout, scale } = useLook();
   const stacked = useStacked();
   const over = stacked || (whole && layout === 'phone');
@@ -188,6 +194,7 @@ export function DatedRow({ when, today, two = false, who = [], name, whole = fal
         </View>
       </View>
       {stacked ? null : <End>{end}</End>}
+      {face ? <View style={{ alignSelf: 'center' }}>{face}</View> : null}
       {caret ? (
         <View style={{ alignSelf: 'center' }}>
           <Icon icon={CaretRightIcon} weight="bold" directional size={14} color={c.mute} />

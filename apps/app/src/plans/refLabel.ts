@@ -1,5 +1,4 @@
-import { ar, en, interpolate, type Locale, type Messages } from '@almodeer/i18n';
-import { isolate } from '../plan/format';
+import { ar, clauseLabel, en, interpolate, type Locale, type Messages } from '@almodeer/i18n';
 
 type Labels = Messages['plans']['labels'];
 const KEYS = ['documentClause', 'documentPage', 'clause', 'manual', 'answer'] as const satisfies readonly (keyof Labels)[];
@@ -23,8 +22,8 @@ export function refLabel(locale: Locale, m: Messages, label: string): string {
     const match = pattern.exec(label);
     if (!match) continue;
     const parts = match.groups ?? {};
-    // A document's title keeps its own direction inside the other language's words.
-    return interpolate(m.plans.labels[key], parts.title ? { ...parts, title: isolate(locale, parts.title) } : parts);
+    // An annex is named in the reader's language, and any other title keeps its own direction inside the words.
+    return interpolate(m.plans.labels[key], parts.title ? { ...parts, title: clauseLabel(locale, parts.title) } : parts);
   }
   return label;
 }

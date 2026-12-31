@@ -30,6 +30,7 @@ import { scopePageEn } from './scopePageEn';
 import { stagesViewEn } from './stagesViewEn';
 import { closureEn } from './closureEn';
 import { dayEn } from './dayEn';
+import { handEn } from './handEn';
 import { allDayEn } from './allDayEn';
 import { callDayEn } from './callDayEn';
 import { mineDayEn } from './mineDayEn';
@@ -67,8 +68,10 @@ export const en = {
     documents: 'Documents',
     plans: 'Charter and plans',
     commitments: 'Commitments',
-    team: 'Team and roles',
+    team: 'People',
     stages: 'Stages',
+    /** Other names that search finds a page by: the one it had, or the one on the button that opens it. */
+    known: { team: 'Team and roles', risks: 'Risks and issues', decisions: 'Decisions and lessons', rehearsal: 'How could it fail?', sponsorView: 'See it as the sponsor' },
     /** The four spaces (docs/design-system.md section 8): the tabs, the rail and the sidebar. */
     spaces: {
       today: 'Today',
@@ -191,87 +194,41 @@ export const en = {
     due: 'Due {date}',
     /** On a client's or vendor's page: the date first agreed in our plan, not the contract's. "Due" there is the contract's alone, and "planned" is the plan's present date everywhere. */
     dueAgreed: '{date}, as first agreed',
-    planned: 'planned {date}',
-    plannedOnly: 'Planned {date}',
-    /** Not done, and the day it was planned for has passed. */
-    wasPlanned: 'was planned for {date}',
-    wasPlannedOnly: 'Was planned for {date}',
     dueSource: { deadline: 'the date in the contract', baseline: 'the date first agreed', plan: 'the date in the plan' },
     dueLine: 'Due {date}, {source}',
-    /** A task's own finish with unfinished work moved to after today; when no such day can be given, the day it was planned for. */
-    finishesIf: 'If the rest goes to plan, {date}',
-    finishWasPlanned: 'It was planned for {date} and is not done.',
     overdue: 'Late',
-    othersWait: 'Others wait on this',
     owedTo: 'Owed to {party}',
     waitedOnBy: 'Waited on by {names}',
     partyGroups: { owes: 'What your side owes', owed: 'What is owed to your side' },
     partyEmptyBody: 'Commitments your people owe, or that are owed to your organisation, appear here.',
-    /** How the commitments on a client's or vendor's page wait on one another; only rows on their page are named. */
-    linkWaitsOnYours: 'After your part: {items}',
-    /** What comes after their own piece: held up by it once it is late, and only waiting its turn before that. */
-    linkHoldsUp: 'Holds up: {items}',
-    linkWaitsForThis: 'Waits for this: {items}',
     linkOverdue: '{name} (late)',
     linkDue: '{name} (due {date})',
     linkDelivered: '{name} (delivered on {date})',
     linkAgreed: '{name} ({date}, as first agreed)',
     /** Their own piece that our side's unfinished work keeps from starting. */
     linkWaitsForTeam: '{name} (it waits for the project team first)',
-    /** An empty group on a client's or vendor's page says so, so it cannot be mistaken for a page that failed. */
-    partyNothing: {
-      owes: 'Nothing is owed by {party} in the plan yet.',
-      owed: 'Nothing is owed to {party} in the plan yet.',
-    },
-    yourSide: 'your side',
     percentDone: '{percent} done',
     howSure: 'How sure are you it lands by {date}?',
-    howSureFor: 'How sure is {name} it lands by {date}?',
-    tapToSave: 'One tap saves it.',
-    tapToSaveDraft: 'Tap how sure you are to save this update.',
-    levelFor: '{level}, {name}',
     saved: 'Saved: {level}.',
     thanks: 'Thank you for saying so early. {name} will see it.',
     thanksManager: 'Thank you for saying so early.',
-    recordFor: 'Record an update for {name}',
     doneSoFar: 'Done so far',
     lower: 'Lower to {percent}',
-    raise: 'Raise to {percent}',
-    draftTitle: 'Deputy drafted this from your comments',
-    draftWorking: 'Deputy is drafting an update from your comments…',
-    draftCited: plural({ one: 'From 1 of your comments', other: 'From {count} of your comments' }),
-    draftNoPercent: 'Your comments do not say how much is done.',
     change: 'Change',
     setAside: 'Set aside',
     setAsideDone: 'Set aside. It will not come back for the same comments.',
-    noteLabel: 'Progress note',
     noHistory: 'No check-ins yet.',
     fromDraft: 'Drafted by Deputy, confirmed before saving',
     ownerSays: '{level}, said on {date}',
     outOfDate: 'Out of date',
     expected: 'Expected {date}',
     youSaid: 'You said {level} on {date}',
-    whenLand: 'When will it land?',
-    whenLandFor: 'When does {name} expect it to land?',
-    whenLandHelp: 'It was due {date}. Give the day you now expect it, and a note if it helps.',
-    expectedDate: 'Expected date',
     expectedNote: 'Note (optional)',
-    saveExpected: 'Save the date',
     expectedSaved: 'Saved: expected {date}. {name} will see it.',
     expectedSavedManager: 'Saved: expected {date}.',
-    expectedPast: 'Choose today or a later day.',
-    /** The percent is saved only with a confidence, so once it changes the check-in says so (UX-05). */
-    tapToSavePercent: 'Tap how sure you are to save {percent}.',
-    tapToSaveMark: 'Tap to save',
-    pendingLevel: '{level}, tap to save {percent}',
     setThenTap: 'Set how much is done, then tap how sure you are.',
-    setPercent: 'Set to {percent}',
     saveAs: 'Save as {level}',
     notSaved: 'Not saved: {percent} done on {name}.',
-    notSavedHow: 'Not saved: {percent} done on {name}. Tap how sure you are to save it.',
-    /** When the manager records what someone without an account told them (UX-26). */
-    tapToRecord: 'One tap records it for {name}.',
-    savedFor: 'Saved for {name}: {level}, as told to you today.',
     /** A client's or vendor's one line when they lower their confidence (UX-57). */
     whatHelps: 'What would help? (optional)',
     whatHelpsFor: '{name} will see it beside your check-in.',
@@ -311,16 +268,12 @@ export const en = {
     prepareMeeting: 'Prepare for a meeting',
   },
   brief: {
-    eyebrow: 'Meeting brief · {date}',
     titleWith: 'Meeting with {who}',
     titleTeam: 'Team meeting',
     with: { client: 'The client', sponsor: 'The sponsor', team: 'The team', vendor: 'A vendor' },
     withLower: { client: 'the client', sponsor: 'the sponsor', team: 'the team', vendor: 'a vendor' },
     noParty: 'There is no organisation of that kind on this project yet.',
-    sections: { waiting: 'What {who} is waiting for', owe: 'What you owe {who}', theyOwe: 'What {who} owes you', decisions: 'Open decisions' },
-    nothing: 'Nothing at the moment.',
     more: plural({ one: 'And 1 more', other: 'And {count} more' }),
-    composed: 'Put together from the project as it is today, {date}.',
     topicTitle: 'The one difficult topic',
     topicWorking: 'Deputy is choosing the difficult topic…',
     topicByDeputy: 'Chosen by Deputy. This is coaching for you and is never sent to anyone.',
@@ -338,11 +291,6 @@ export const en = {
       open_issue: 'It is the most serious open issue.',
     },
     noTopic: 'Nothing in this brief stands out as difficult.',
-    dueRule: 'When: {rule}',
-    clause: 'Clause {clause}',
-    owedBy: 'Owed by: {side}',
-    /** The client named as a party, with its role, so it is never read as a vendor (UX-07). */
-    clientParty: '{name} (client)',
     delete: 'Delete brief',
     deleteTitle: 'Delete this brief?',
   },
@@ -372,7 +320,7 @@ export const en = {
     notNow: 'Not now',
   },
   team: {
-    title: 'Team and roles',
+    title: 'People',
     intro: 'Everyone on the project, by party.',
     add: 'Add someone',
     invite: 'Invite someone',
@@ -389,27 +337,21 @@ export const en = {
     /** For a client or vendor representative, for whom Deputy does nothing yet. */
     guestIntro: 'Deputy is the project team’s assistant. It helps the project manager read the contract and prepare the plans.',
     guestNotYet: 'It does nothing on your behalf on this project, and it never writes to you.',
-    reviewTitle: 'Second opinion on {plan}',
-    reviewWhy: plural({
-      one: '1 point in the second opinion is still open, and {plan} can’t be approved until it has an answer.',
-      other: '{count} points in the second opinion are still open, and {plan} can’t be approved until each has an answer.',
-    }),
+    /** Under the plan's name: the points of the second opinion that have no answer yet. */
+    reviewWhy: plural({ one: '1 point to answer', other: '{count} points to answer' }),
     reviewWorkingWhy: 'Deputy is reviewing {plan}. Its points appear in the plan when it finishes.',
     topicTitle: 'Meeting with {who}',
-    topicWhy: 'Deputy chose the one difficult topic for your meeting on {date}, with a way to open it. Read it before you meet.',
+    topicWhy: 'One difficult topic to read before {date}',
     topicWorkingWhy: 'Deputy is choosing the one difficult topic for your meeting on {date}.',
     emailTitle: 'First email to the client',
-    emailWhy: 'Deputy drafted it from the approved charter. Almodeer sends nothing: send it yourself, then mark it as sent.',
+    emailWhy: 'Ready to send from your own email',
     emailWorkingWhy: 'Deputy is drafting it from the approved charter.',
     progressTitle: 'Progress on {task}',
-    progressWhy: 'Deputy drafted an update from your latest comments. It counts only once you confirm it.',
+    progressWhy: 'An update to confirm, from your latest comments',
     progressWorkingWhy: 'Deputy is drafting an update from your latest comments.',
     /** The registers' drafts and proposed changes, each register opening where they are confirmed (docs/spaces-and-registers.md section 15). */
-    registerDraftsWhy: plural({
-      one: '1 draft waits for you to confirm, correct or set aside. It counts nowhere until it is confirmed.',
-      other: '{count} drafts wait for you to confirm, correct or set aside. None counts until it is confirmed.',
-    }),
-    registerProposalsWhy: 'A proposed change edits a confirmed entry. Apply it or set it aside; the entry stays as it is until you do.',
+    registerDraftsWhy: plural({ one: '1 draft to confirm', other: '{count} drafts to confirm' }),
+    registerProposalsWhy: 'To apply or set aside',
     registersTitle: 'The registers',
     registersWorkingWhy: 'Deputy is drafting from what has arrived since its last run. Its drafts wait here when it finishes.',
   },
@@ -462,7 +404,6 @@ export const en = {
     baselineSaved: 'Baseline saved. Changes are now measured against today’s plan.',
     baselineInfo: 'Baseline saved {date} by {name}',
     noBaseline: 'No baseline saved yet',
-    workingDays: 'Working days',
     undo: 'Undo',
     undone: 'Undone.',
     nothingToUndo: 'Nothing to undo.',
@@ -609,15 +550,9 @@ export const en = {
     },
     emptyTitle: 'No tasks yet',
     emptyBody: 'Start with the milestones from the contract, then the work that leads to each. Links between tasks keep the dates right as things change.',
-    calendarBody: 'Tasks are scheduled on these days only.',
-    weekdays: 'Working weekdays',
-    holidays: 'Holidays',
-    holidaysHint: 'One date per line, like 2027-02-22.',
-    saveCalendar: 'Save working days',
-    calendarSaved: 'Working days saved. The plan is rescheduled.',
-    badHoliday: '{value} is not a date. Write dates like 2027-02-22.',
-    needWorkday: 'Choose at least one working weekday.',
-    movePlanEnd: 'Plan ends {before}, now {after}',
+    movePlanEnd: 'The plan ends {before} now, {after} once moved.',
+    moveAfterGoLive: 'The work after go-live ends {before} now, {after} once moved.',
+    moveGoLive: 'Go-live is on {before} now, {after} once moved.',
     moveMissed: 'Deadlines missed after the move',
     moveAlreadyMissed: 'Already missed',
     moveStarts: 'Starts {date}',
@@ -871,7 +806,6 @@ export const en = {
     startFailed: 'The registers didn’t start. Try again.',
     drafting: 'Deputy is drafting the registers',
     failed: 'Deputy stopped before it finished drafting. What Almodeer composed is kept.',
-    handWritten: 'Hand-written test answer',
     waitingTitle: 'Drafts to confirm',
     drafts: plural({ one: '1 draft to confirm', other: '{count} drafts to confirm' }),
     proposals: plural({ one: '1 proposed change', other: '{count} proposed changes' }),
@@ -965,10 +899,10 @@ export const en = {
     fixedAmount: 'A fixed amount',
     amountDue: 'Amount requested',
     vat: 'VAT',
-    vatExcluded: 'Excluding VAT (clause {clause})',
-    vatExcludedNoClause: 'Excluding VAT, as the contract states',
-    vatIncluded: 'Including VAT (clause {clause})',
-    vatIncludedNoClause: 'Including VAT, as the contract states',
+    vatExcluded: 'Not included; the invoice adds it (clause {clause})',
+    vatExcludedNoClause: 'Not included, as the contract states; the invoice adds it',
+    vatIncluded: 'Included (clause {clause})',
+    vatIncludedNoClause: 'Included, as the contract states',
     vatNotStated: 'The contract does not say whether VAT is included.',
     rounded: 'The amount is rounded to the smallest unit of the currency.',
     due: 'When it is due',
@@ -1274,6 +1208,17 @@ export const en = {
   payment: {
     prepareTitle: 'Prepare the payment request for {label}',
     prepareBody: 'Enter the day the event happened, with a note saying what happened. Almodeer never works this day out.',
+    /** The share paid when the agreement is signed: its day comes from the contract's own words, or from a person. */
+    signed: {
+      made: 'The contract was made on {date}. If it was signed on another day, change it.',
+      ask: 'Enter the day the agreement was signed. The contract doesn’t give it.',
+      on: 'It was signed on',
+      starts: '{date} is the day the contract starts, not the day it was signed. The contract was made on {made}.',
+      startsToo: '{date} is the day the contract starts. Was it signed on that day too?',
+      same: 'Yes, on the same day',
+      other: 'No, on another day',
+      note: 'The agreement was signed.',
+    },
     happenedOn: 'It happened on',
     note: 'What happened',
     noteNeeded: 'Say what happened.',
@@ -1316,13 +1261,39 @@ export const en = {
       draft_handover_letter: 'Drafted a closure pack’s letter',
       propose_from_conversation: 'Looked for commitments and decisions in the conversation',
     },
+    /** Several of one kind on one day, in one row that opens: "Second opinions, 4". */
+    several: '{what}, {count}',
+    many: {
+      read_documents: 'Readings of the documents',
+      draft_plan: 'Plans drafted',
+      challenge_plan: 'Second opinions',
+      draft_kickoff: 'Drafts for the kickoff',
+      draft_progress: 'Progress updates drafted',
+      brief_topic: 'Topics picked for meeting briefs',
+      check_request: 'Client requests checked',
+      decision_options: 'Options listed for decisions',
+      draft_registers: 'Drafts of the registers',
+      draft_report: 'Reports put into words',
+      custom_report_query: 'Questions turned into reports',
+      suggest_approach: 'Suggestions of how to work',
+      answer_question: 'Questions answered',
+      rehearse_failures: 'Readings of the rehearsal’s signs',
+      suggest_habit: 'Habits suggested for your private reviews',
+      draft_handover_letter: 'Letters for closure packs',
+      propose_from_conversation: 'Readings of the conversation',
+    },
     askedBy: 'Asked by {name}',
     /** In place of `askedBy` for a run nobody asked for: Deputy's reading of the conversation names no one (docs/conversation.md section 10). */
     whenOpened: 'Runs by itself when a manager opens the conversation or Today',
     failed: 'Stopped before it finished',
     outcomes: { approved: 'Approved', rejected: 'Rejected', superseded: 'Replaced by a later answer' },
+    /** How many of the lines Deputy wrote passed code's checks. */
+    kept: {
+      all: plural({ one: 'Its one line kept', other: 'All {count} lines kept' }),
+      some: plural({ one: '1 of its {total} lines kept', other: '{count} of its {total} lines kept' }),
+      none: plural({ one: 'Its one line not kept', other: 'None of its {count} lines kept' }),
+    },
     waiting: 'Not reviewed yet',
-    handWritten: 'Hand-written test answer',
     none: 'Deputy hasn’t done anything you can see on this project yet.',
     more: 'Show older',
     loadFailed: 'The log didn’t load.',
@@ -1337,12 +1308,11 @@ export const en = {
    * table, the entry's sheet, drafts and proposed changes, and the exports.
    */
   registerPages: {
-    pages: { scope: 'Scope and quality', risks: 'Risks and issues', stakeholders: 'Stakeholders', decisions: 'Decisions and lessons' },
+    pages: { scope: 'Scope and quality', risks: 'Risks', stakeholders: 'Stakeholders' },
     pageLines: {
       scope: 'Each deliverable on its way to acceptance, and the benefits they bring.',
       risks: 'Risks, assumptions, issues and dependencies, with what needs attention first.',
       stakeholders: 'Who has a stake in the project, and how each hears from us.',
-      decisions: 'What the project learned, written down while it is fresh.',
     },
     views: {
       deliverables: 'Deliverables',
@@ -1467,13 +1437,13 @@ export const en = {
     tap: {
       title: 'Status',
       stillLikely: 'Still likely',
-      happened: 'Happened',
-      closed: 'Closed',
-      resolved: 'It’s resolved',
-      verified: 'Verified',
-      provedWrong: 'Proved wrong',
-      met: 'Met',
-      dropped: 'Dropped',
+      happened: 'It happened',
+      closed: 'Close it',
+      resolved: 'Mark it resolved',
+      verified: 'It held',
+      provedWrong: 'It proved wrong',
+      met: 'It was delivered',
+      dropped: 'Drop it',
       applied: 'Applied',
       reopen: 'Open again',
       reviewOn: 'Next review',
@@ -1611,7 +1581,7 @@ export const en = {
     },
     yes: 'Yes',
     no: 'No',
-    /** Risks and issues → Risks (sections 6.2 and 12). */
+    /** Risks → its first view (sections 6.2 and 12). */
     risks: {
       sentence: plural({ one: '1 risk needs attention.', other: '{count} risks need attention.' }),
       none: 'No risk needs attention.',
@@ -1628,7 +1598,7 @@ export const en = {
       line: '{likelihood} · {impact}',
       unrated: 'Not rated yet',
     },
-    /** Risks and issues → RAID log and its filters (sections 6.2 and 6.4). */
+    /** Risks → RAID log and its filters (sections 6.2 and 6.4). */
     raid: {
       sentence: plural({ one: '1 entry needs attention.', other: '{count} entries need attention.' }),
       none: 'No entry needs attention.',
@@ -1680,7 +1650,7 @@ export const en = {
       /** Beside the assumption log's date line: the open assumptions with no date to verify them by. */
       undated: 'No verify-by date',
     },
-    /** Decisions and lessons → Lessons (section 6.7). */
+    /** Decisions → Lessons (section 6.7). */
     lessons: {
       sentence: plural({ one: '1 lesson recorded; the latest on {date}.', other: '{count} lessons recorded; the latest on {date}.' }),
       empty: 'No lesson recorded yet.',
@@ -1763,7 +1733,7 @@ export const en = {
       notice: 'Notice',
       languages: { en: 'English', ar: 'Arabic' },
     },
-    /** Team and roles → Responsibilities (section 6.1). */
+    /** People → Responsibilities (section 6.1). */
     matrix: {
       sentenceAll: 'Every deliverable has one person accountable.',
       /** Before the matrix holds its first letter. */
@@ -1823,6 +1793,8 @@ export const en = {
     quoteTooShort: 'Select at least 10 characters of the clause, so the quote can be found again.',
     quoteNotFound: 'This text isn’t in the passage word for word. Select it from the clause itself.',
     dateInFuture: 'That day hasn’t come yet. Enter a date no later than today.',
+    beforeItBegan: 'Not all of this had begun by that day. Enter a later one.',
+    dayItStarts: 'That is the day the contract starts. Enter the day it was signed.',
     beforeApproval: 'It can’t have been sent before it was approved. Enter the day of the approval or a later one.',
     beforeSent: 'It can’t have been paid before it was sent. Enter the day it was sent or a later one.',
     beforeDefects: 'A new delivery comes after the defects were listed. Enter the day they were listed or a later one.',
@@ -1914,6 +1886,8 @@ export const en = {
     pasteHint: 'You can also copy rows in Excel or Google Sheets and paste them into the plan with Ctrl+V.',
     planFinish: 'The plan would then finish on {after}. It finishes on {before} now.',
     planFinishSame: 'The plan would still finish on {date}.',
+    /** The plan holds no work yet. */
+    planFinishFirst: 'The work would then end on {after}.',
     keptStarts: plural({
       one: '1 task that waits for nothing keeps its start from the file, as “start no earlier than”.',
       other: '{count} tasks that wait for nothing keep their start from the file, as “start no earlier than”.',
@@ -2152,6 +2126,7 @@ export const en = {
   benefits: benefitsEn,
   closure: closureEn,
   day: dayEn,
+  hand: handEn,
   allDay: allDayEn,
   callDay: callDayEn,
   mineDay: mineDayEn,

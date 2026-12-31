@@ -4,6 +4,7 @@
  * gave them; nothing here counts. Lists read "a, b and c" in English and «a، b وc» in Arabic (`joinList`),
  * and a count of nought is left out of a list rather than said.
  */
+import { countOrNone } from './flowWords';
 import { formatDate, interpolate, isolate, pluralise, type Locale } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
@@ -28,10 +29,22 @@ export interface JiraKindsForWords {
   others: number;
 }
 
+const kindsOf = (locale: Locale, kinds: JiraKindsForWords): string[] => {
+  const w = words(locale).kinds;
+  return (Object.keys(w) as (keyof JiraKindsForWords)[]).filter((k) => kinds[k] > 0).map((k) => pluralise(locale, w[k], kinds[k]));
+};
+
+/** Under what was imported: "3 epics, 15 stories, 4 bugs and 2 sub-tasks. The backlog has 14 more to do.", which is why its count grew by less. */
+export function jiraImportedText(locale: Locale, { kinds, toDo }: { kinds: JiraKindsForWords; toDo: number }): string {
+  const w = words(locale);
+  const parts = kindsOf(locale, kinds);
+  return [parts.length ? interpolate(w.importedKinds, { kinds: jiraList(locale, parts) }) : null, countOrNone(locale, w.importedToDo, toDo)].filter(Boolean).join(' ');
+}
+
 /** "24 issues: 3 epics, 15 stories, 4 bugs and 2 sub-tasks." */
 export function jiraIssuesFoundText(locale: Locale, issues: number, kinds: JiraKindsForWords): string {
   const w = words(locale);
-  const parts = (Object.keys(w.kinds) as (keyof JiraKindsForWords)[]).filter((k) => kinds[k] > 0).map((k) => pluralise(locale, w.kinds[k], kinds[k]));
+  const parts = kindsOf(locale, kinds);
   const head = pluralise(locale, w.issues, issues);
   return parts.length === 0 ? `${head}.` : interpolate(w.issuesFound, { issues: head, kinds: jiraList(locale, parts) });
 }
@@ -57,9 +70,9 @@ export function jiraLeftOutText(locale: Locale, leftOut: JiraLeftOutForWords): s
   return pluralise(locale, w.leftOut, many === 1 ? 1 : 2, { parts: jiraList(locale, parts) });
 }
 
-/** "Import 24 items", «استيراد 24 بندًا». */
-export function jiraImportLabel(locale: Locale, items: number): string {
-  return pluralise(locale, words(locale).import, items);
+/** "Import 24 issues", «استيراد 24 بندًا». */
+export function jiraImportLabel(locale: Locale, issues: number): string {
+  return pluralise(locale, words(locale).import, issues);
 }
 
 /** "24 issues are already here.", «موجود هنا بالفعل: 24 بندًا.» */

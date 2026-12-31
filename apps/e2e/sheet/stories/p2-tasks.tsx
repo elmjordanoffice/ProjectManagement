@@ -106,9 +106,7 @@ const kept = (number: number, over: Partial<KeptSprint>): KeptSprint => ({
   startsOn: '2027-01-17',
   endsOn: '2027-01-28',
   state: 'closed',
-  unit: 'points',
-  planned: 18,
-  done: 15,
+  count: { unit: 'points', done: 15, total: 20, added: 2, planned: 18 },
   cancelReason: null,
   started: true,
   cancelledOn: null,
@@ -123,7 +121,11 @@ const inFlow: Answers = { 'projects.get': { ...base['projects.get'], keptSprints
 const sprints: Out['flow']['keptSprints'] = {
   sprints: [
     kept(1, { goal: 'Patients can see their next appointment' }),
-    kept(2, { startsOn: '2027-01-31', endsOn: '2027-02-11', planned: 20, done: 20, returned: 0 }),
+    kept(2, { startsOn: '2027-01-31', endsOn: '2027-02-11', count: { unit: 'points', done: 20, total: 20, added: 0, planned: 20 }, returned: 0 }),
+    // Two that the change ended before they started: one row, with nothing to open.
+    ...[['2027-02-14', '2027-02-25'], ['2027-02-28', '2027-03-11']].map(([startsOn, endsOn], i) =>
+      kept(3 + i, { startsOn: startsOn!, endsOn: endsOn!, state: 'cancelled', started: false, count: null, accepted: 0, returned: 0, cancelReason: 'The work changed to Step by step.', cancelledOn: '2027-02-12' }),
+    ),
   ],
 };
 

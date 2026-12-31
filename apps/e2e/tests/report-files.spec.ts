@@ -3,7 +3,7 @@ import { interpolate, isolate, reportPaperWords } from '@almodeer/i18n';
 import { linkMadeDaysAgo } from './database-clock';
 import { DEMO, USERS, drawn, expectAccessible, expectPage, presetLook, projectButton, setLook, signInAs, trpc } from './helpers';
 import { mine, panelOf, setState } from './plan-pages';
-import { ANNEX, TEMPLATE, approveHere, approveOnPage, copyLink, fromMore, markSentOnPage, prepareOnPage, readBack, reportsSetUp, type Downloaded, type ReportFormat, type ReportLanguage } from './report-delivery';
+import { ANNEX_ROW, TEMPLATE, approveHere, approveOnPage, copyLink, fromMore, markSentOnPage, prepareOnPage, readBack, reportsSetUp, type Downloaded, type ReportFormat, type ReportLanguage } from './report-delivery';
 
 /**
  * Delivering reports (docs/reports-and-sponsor.md section 18.3), on reports prepared from the project
@@ -69,6 +69,10 @@ const WORDS = {
 const FORMATS: Record<ReportFormat, string> = { pdf: 'PDF', docx: 'Word', pptx: 'PowerPoint' };
 const LANGUAGES: Record<ReportLanguage, string> = { en: 'English', ar: 'Arabic', both: 'Both' };
 const DESIGN = 'Solution design accepted';
+/** What the client's paper is called: it says whom it is for. */
+const TO_QAMAR = 'Progress report to Qamar Health Cluster';
+/** The design among the dates of a report's sheet. */
+const rowOf = (page: Page) => page.getByRole('article').getByRole('row').filter({ hasText: DESIGN });
 
 /** The reports the journeys prepare, with the live link's token once it is made. */
 const ids: { client?: string; clientTitle?: string; monthly?: string; steering?: string; token?: string } = {};
@@ -126,10 +130,10 @@ async function download(page: Page, report: string, format: ReportFormat, langua
   return { download: downloaded, report, format, language, template: template?.id ?? null };
 }
 
-/** The organisation template offered for a report, by its file name, with the label its option carries. */
-async function templateFor(page: Page, report: string, name: string, kind: 'Word' | 'PowerPoint') {
+/** The organisation template offered for a report, by its file name, which is the label its option carries: only those of the kind of file chosen are offered. */
+async function templateFor(page: Page, report: string, name: string) {
   const options = await trpc<{ templates: { id: string; name: string }[] }>(page.request, 'reportDelivery.exportOptions', { id: report }, 'query');
-  return { id: options.templates.find((t) => t.name === name)!.id, label: `${name} (${kind})` };
+  return { id: options.templates.find((t) => t.name === name)!.id, label: name };
 }
 
 /** The live link's page, opened by someone with no session in a browser of their own. */
@@ -180,7 +184,7 @@ test('C4: Maha Qasim, who holds no project role, uploads the logo and both templ
   await add('sarab-report.pdf');
   const refused = adding.getByRole('alert');
   await expect(refused).toContainText('“sarab-report.pdf” was not added');
-  await expect(refused).toContainText('PDF templates cannot be filled reliably. Upload the Word or PowerPoint file the PDF was made from.');
+  await expect(refused).toContainText('A PDF can’t be filled in. Upload the Word or PowerPoint file it was made from.');
   await expectAccessible(page);
   await add('sarab-unknown.docx');
   await expect(refused).toContainText('{{project.margin}} is not a field Almodeer fills.');
@@ -208,7 +212,7 @@ test('C4: the report templates and the logo read in both languages and appearanc
         await sheet.getByRole('button', { name: w.add }).click();
         const adding = page.getByRole('dialog', { name: w.add });
         await choose(page, adding.getByRole('button', { name: w.choose }), 'sarab-report.pdf');
-        await expect(adding.getByRole('alert')).toContainText('لا يمكن تعبئة قوالب PDF بصورة موثوقة.');
+        await expect(adding.getByRole('alert')).toContainText('لا يمكن ملء حقول ملف PDF.');
       }
       await expectAccessible(page);
     } finally {
@@ -250,7 +254,7 @@ test('C4: Layla exports the monthly report with the Word template, in Word and a
   const monthly = await prepareOnPage(page, 'monthly');
   ids.monthly = monthly.id;
   await approveOnPage(page, monthly.id);
-  const word = await templateFor(page, monthly.id, 'sarab-report', 'Word');
+  const word = await templateFor(page, monthly.id, 'sarab-report');
   const filled = await download(page, monthly.id, 'docx', 'en', word);
   const printed = await download(page, monthly.id, 'pdf', 'en', word);
 
@@ -258,7 +262,7 @@ test('C4: Layla exports the monthly report with the Word template, in Word and a
   const steering = await prepareOnPage(page, 'steering_pack', { audience: 'Client' });
   ids.steering = steering.id;
   await approveOnPage(page, steering.id);
-  const deck = await download(page, ids.steering, 'pptx', 'en', await templateFor(page, ids.steering, 'sarab-steering', 'PowerPoint'));
+  const deck = await download(page, ids.steering, 'pptx', 'en', await templateFor(page, ids.steering, 'sarab-steering'));
 
   const [doc, pdf, slides] = await readBack(page.request, [filled, printed, deck]);
   // Every field the sponsor's monthly report may carry is filled, and the template's header is kept.
@@ -293,9 +297,9 @@ test.describe('C5: the live link', () => {
 
     await outside(browser, async (reader) => {
       await reader.goto(`/r/${ids.token}`);
-      await expect(reader.getByRole('heading', { level: 1, name: ids.clientTitle })).toBeVisible();
+      await expect(reader.getByRole('heading', { level: 1, name: TO_QAMAR })).toBeVisible();
       await expect(reader.getByText('Approved by Layla Haddad, 10 March 2027')).toBeVisible();
-      await expect(reader.getByText(ANNEX).first()).toBeVisible();
+      await expect(reader.getByText(ANNEX_ROW).first()).toBeVisible();
       await expect(reader.getByRole('img', { name: 'Sarab Systems' })).toBeVisible();
       await expect(reader.getByText('Every opening of this link is counted. Sarab Systems sees how many there were and on which day the last was.')).toBeVisible();
       // Nothing else of the project: no navigation, no sign-in.
@@ -326,8 +330,8 @@ test.describe('C5: the live link', () => {
           await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
           // The Arabic version, opened in the reader's language: the risk keeps its title as the register holds it, in English.
           await expect(page.getByRole('button', { name: 'English' })).toBeVisible();
-          await expect(page.getByRole('heading', { level: 1, name: 'تقرير التقدّم للعميل، 10 مارس 2027' })).toBeVisible();
-          await expect(page.getByRole('article').getByText(ANNEX)).toBeVisible();
+          await expect(page.getByRole('heading', { level: 1, name: /^تقرير التقدّم إلى\s[\u2068]?Qamar Health Cluster/ })).toBeVisible();
+          await expect(page.getByRole('article').getByText(ANNEX_ROW)).toBeVisible();
           await expect(page.getByRole('article').getByText('الاحتمال متوسط، والأثر مرتفع.')).toBeVisible();
         }
         await expectAccessible(page);
@@ -348,10 +352,11 @@ test.describe('C5: the live link', () => {
 
     await outside(browser, async (reader) => {
       await reader.goto(`/r/${ids.token}`);
-      // Under Milestones and under what we owe them, in the same words, by its date alone: a client is never told that work of ours is late.
-      await expect(reader.getByText(/^Due 7\sMarch\s2027 \(Annex\sB,\sM2\)\.$/)).toHaveCount(2);
-      await expect(reader.getByText(/\bLate\./)).toHaveCount(0);
-      await expect(reader.getByText(/^Done on 10\sMarch\s2027\.$/)).toHaveCount(0);
+      // Among the dates, once: its day in the contract, that it isn't done, and where that is written. A client is never told that work of ours is late.
+      await expect(rowOf(reader)).toHaveCount(1);
+      await expect(rowOf(reader)).toContainText(/^7\sMarch\s*Solution design accepted\s*Not\sdone\syet\s*Annex\sB,\sM2$/);
+      await expect(reader.getByRole('article').getByText(/\bLate\b/)).toHaveCount(0);
+      await expect(reader.getByRole('article').getByText(/Done\s10\sMarch/)).toHaveCount(0);
     });
 
     const hana = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -363,12 +368,12 @@ test.describe('C5: the live link', () => {
       await expect(co.getByRole('heading', { name: 'Today’s figures' })).toBeVisible();
       await expect(co.getByText(/^What the records say now\. The copy that was given on 10\sMarch stands as it was/)).toBeVisible();
       // Done on the day Layla marked it, not on the day the plan had for it, and no line calls it due or late any more.
-      await expect(co.getByText(/^Done on 10\sMarch\s2027\.$/).first()).toBeVisible();
-      await expect(co.getByText(/^Due 7\sMarch\s2027 \(Annex\sB,\sM2\)/)).toHaveCount(0);
+      await expect(rowOf(co)).toContainText(/Done\s10\sMarch/);
+      await expect(rowOf(co)).not.toContainText(/Not\sdone\syet|\bLate\b|\bDue\b/);
       // Going back leads to the copy that was given.
       // The page's own way back, the arrow before its name, leads there as well; this is the one in words.
       await co.getByRole('link', { name: 'Back to the copy' }).filter({ hasText: 'Back to the copy' }).click();
-      await expect(co.getByText(/^Due 7\sMarch\s2027 \(Annex\sB,\sM2\)\.$/).first()).toBeVisible();
+      await expect(rowOf(co)).toContainText(/^7\sMarch\s*Solution design accepted\s*Not\sdone\syet\s*Annex\sB,\sM2$/);
     } finally {
       await hana.close();
     }
@@ -388,7 +393,7 @@ test.describe('C5: the live link', () => {
         await expect(asks).toBeVisible();
         // An English name in an Arabic sentence is kept apart by an element of its own, without marks among its letters.
         if (look.locale === 'ar') await expect(asks.locator('[dir="ltr"]')).toHaveText('Sarab Systems');
-        await expect(reader.getByText(ids.clientTitle!)).toHaveCount(0);
+        for (const title of [ids.clientTitle!, TO_QAMAR]) await expect(reader.getByText(title)).toHaveCount(0);
         await expectAccessible(reader);
       } finally {
         await ctx.close();

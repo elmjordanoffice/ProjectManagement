@@ -4,10 +4,12 @@ const plural = (p: Plural): Plural => p;
 
 /** The Contract page's own words (docs/ui/pages/roles.md section 17). A clause's words are the contract's and never stand here. */
 export const contractPageEn = {
+  /** The page's first view, beside its documents. */
+  terms: 'Terms and dates',
   checked: plural({ one: '1 fact read and checked', other: '{count} facts read and checked' }),
   read: 'Read the contract',
   add: 'Add the contract',
-  check: 'Check the facts',
+  check: plural({ one: 'Check 1 fact', other: 'Check {count} facts' }),
   reading: 'Deputy is reading the contract. Its facts come here for you to check.',
   notRead: 'Deputy hasn’t read the contract yet. It lists what each side owes, with the words behind every fact.',
   readFailed: 'Reading stopped before it finished.',
@@ -15,6 +17,10 @@ export const contractPageEn = {
   startReading: 'Have Deputy read it',
   /** Under the large thing while facts wait. */
   waitFacts: 'Dates and money rest only on facts that you have checked.',
+  /** Beside the points, which lead the page: what waits to be checked before them. */
+  factsFirst: plural({ one: '1 fact waits to be checked first.', other: '{count} facts wait to be checked first.' }),
+  /** Over the points, where the headline counts them. */
+  leavesOpen: 'What the contract leaves open',
   /** The dates the contract writes, before anybody has read it. */
   written: {
     next: 'The next is {date}, {clause}.',
@@ -82,8 +88,8 @@ export const contractPageEn = {
     done: 'done',
     /** Delivered, and waiting for whom it is owed to. */
     delivered: 'delivered',
-    notRequested: 'fee not requested yet',
-    requested: 'requested',
+    notRequested: 'payment not requested yet',
+    requested: 'payment requested',
     paid: 'paid',
     noDate: 'no date in the contract',
     /** For someone who can't see the line. */
@@ -121,6 +127,7 @@ export const contractPageEn = {
     toChoose: plural({ one: '1 found, to choose', other: '{count} found, to choose' }),
     notFound: 'not found in the contract',
     confirm: 'Confirm these four',
+    save: 'Save',
     choose: 'Choose what isn’t clear',
     needsAll: 'Choose one of each.',
     /** Where the project has no contract yet to look in. */
@@ -172,6 +179,7 @@ export const contractPageEn = {
   undated: {
     title: plural({ one: '1 promise has no date yet', other: '{count} promises have no date yet' }),
     none: 'Every promise in the contract has its date',
+    twice: plural({ one: 'One promise has two dates, every other has its date', other: '{count} promises have two dates, every other has its date' }),
     list: 'Promises with no date',
     fromClause: 'Add a date from a clause',
     facts: plural({ one: 'Open the one fact', other: 'Open the {count} facts' }),

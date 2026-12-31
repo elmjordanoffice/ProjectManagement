@@ -8,6 +8,7 @@ import { useLook } from '../kit/look';
 import { Target } from '../kit/Target';
 import { useFootRoom } from '../kit/Workbench';
 import { Heard, heardAs } from '../kit/Heard';
+import { begins } from '../kit/side';
 import { Words } from '../kit/Words';
 import { dayNumber } from '../plan/scale';
 import { washOf } from '../plan/todayState';
@@ -23,7 +24,7 @@ import { NEW_ROW } from './newRow';
 import { indentOf, Names, Ring } from './TimelineRow';
 import { Name, runs, useFaces, type Faces } from './type';
 import { useWashes } from './wash';
-import { daysOf, owes, pastFromToday, standingToday, type ScheduleRow } from './work';
+import { daysOf, endsLate, owes, standingToday, type ScheduleRow } from './work';
 import type { PlanSnapshot, PlanTask } from '../plan/data';
 
 type ColumnId = 'n' | 'name' | 'state' | Exclude<Cell, 'name'> | 'due' | 'who' | 'room' | 'sprint';
@@ -364,7 +365,7 @@ const TableRow = memo(function TableRow(p: TableRowProps) {
   }
 
   const [start, finish] = daysOf(row, reading);
-  const past = reading === 'today' ? pastFromToday(row, w) : null;
+  const past = endsLate(row, reading, w);
   const done = task.status === 'done';
   const inside = (column: Column): ReactNode => {
     switch (column.id) {
@@ -408,8 +409,10 @@ const TableRow = memo(function TableRow(p: TableRowProps) {
           </View>
         );
       case 'due': {
+        // The day late counts from, as every list of tasks has it: in grey where it is the plan's own finish and no contract date.
         const dates = done ? [] : owes(task);
-        return dates.length ? said(w.dueDays(dates)) : null;
+        if (dates.length) return said(w.dueDays(dates));
+        return !done && !task.summary && task.due ? said(w.day(task.due), 'mute') : null;
       }
       case 'who':
         return row.owners.length ? (
@@ -432,7 +435,7 @@ const TableRow = memo(function TableRow(p: TableRowProps) {
         return task.milestone ? said(w.milestone, 'mute') : said(w.count(w.days, task.duration));
       case 'after':
         return task.predecessors ? (
-          <Text {...domProps({ dir: 'ltr' })} style={{ ...faces.of('note', '400', 'en'), color: c.ink, textAlign: faces.dir === 'rtl' ? 'right' : 'left', fontVariant: ['tabular-nums'] }}>
+          <Text {...domProps({ dir: 'ltr' })} style={{ ...faces.of('note', '400', 'en'), color: c.ink, textAlign: begins(faces.dir === 'rtl'), fontVariant: ['tabular-nums'] }}>
             {task.predecessors}
           </Text>
         ) : null;

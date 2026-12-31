@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { View } from 'react-native';
 import { APPROACH_CHOICES, type ApproachChoice } from '@almodeer/domain';
 import {
@@ -12,7 +12,7 @@ import {
   milestonesStayText,
   pluralise,
   settingsPageWords,
-  sprintEndedText,
+  sprintsEndedTexts,
   sprintsAddedText,
   stayInBacklogText,
   type ChangeForWords,
@@ -72,7 +72,7 @@ export function ChangePanel({ data, onClose, onDone }: { data: ApproachView; onC
       foot={
         <>
           {error ? <NotSaved error={error} why={whyNot(m, error, to ?? undefined)} /> : null}
-          <Go waiting={busy} notYet={missing} onPress={() => save(change)}>
+          <Go wide waiting={busy} notYet={missing} onPress={() => save(change)}>
             {!to ? w.change : interpolate(to === data.choice ? w.keep : w.act, { approach: name })}
           </Go>
         </>
@@ -122,6 +122,47 @@ export function ChangePanel({ data, onClose, onDone }: { data: ApproachView; onC
 /** The most sprints that are named one by one. */
 const FEW = 3;
 
+type Change = ConversionPreview['groups'][number]['changes'][number];
+
+/** An item that was never in a sprint goes under the new phase, wherever the plan listed it. */
+const waiting = (c: Change) => c.change === 'task' && c.unscheduled;
+
+/** The rows of one phase, under what happens to them: what several rows share is said once, over their names. */
+function Changes({ name, note, of }: { name: string; note?: string; of: readonly Change[] }) {
+  const { locale, m } = useLook();
+  const { staysDone } = m.flow.convert;
+  const shared = new Map<string, Change[]>();
+  for (const c of of) {
+    const words = changeText(locale, c as ChangeForWords);
+    shared.set(words, [...(shared.get(words) ?? []), c]);
+  }
+  return (
+    <View style={{ gap: 6 }}>
+      <View>
+        <Heading size="name">{name}</Heading>
+        {note ? <Words as="note">{note}</Words> : null}
+      </View>
+      {[...shared].map(([words, rows]) => {
+        const once = rows.length > 1;
+        return (
+          <View key={words}>
+            {once ? (
+              <Words as="note" tone="mute">
+                {words}
+              </Words>
+            ) : null}
+            <Rows label={once ? words : name}>
+              {rows.map((c) => (
+                <Row key={`${c.change}-${c.id}`} plain name={c.name} note={[once ? null : words, c.done ? staysDone : null].filter(Boolean).join(' · ') || undefined} />
+              ))}
+            </Rows>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
 /** What changes: how many rows, the sprints laid out and what stays, then every row by the phase it is in. */
 function Preview({ preview }: { preview: ConversionPreview }) {
   const { locale, m } = useLook();
@@ -130,7 +171,7 @@ function Preview({ preview }: { preview: ConversionPreview }) {
   // A year of sprints is said by its first day and its last: which of them a phase takes stands with the phase.
   const sprints = laid.length > FEW ? pluralise(locale, settingsPageWords(locale).way.laidOut, laid.length, { dates: formatDateSpan(locale, laid[0]!.startsOn, laid.at(-1)!.endsOn) }) : sprintsAddedText(locale, laid, preview.from === 'flow');
   const around = [sprints, stayInBacklogText(locale, preview.stayInBacklog), milestonesStayText(locale, preview.milestonesStay)];
-  const ends = [...preview.sprintsEnded.map((s) => sprintEndedText(locale, s)), preview.unscheduled ? w.unscheduled : null];
+  const ends = sprintsEndedTexts(locale, preview.sprintsEnded);
   const said = (lines: readonly (string | null)[]) => lines.filter((line) => line !== null).map((line) => <Words key={line}>{line}</Words>);
   return (
     <View style={{ gap: 20 }} testID="convert-preview">
@@ -143,16 +184,12 @@ function Preview({ preview }: { preview: ConversionPreview }) {
         {said([...around, ...ends])}
       </View>
       {preview.groups.map((g) => {
-        const name = g.name ? interpolate(w.previewFor, { phase: isolateName(locale, g.name) }) : w.atTheTop;
+        const [waits, others] = [g.changes.filter(waiting), g.changes.filter((c) => !waiting(c))];
         return (
-          <View key={g.phaseId ?? 'top'}>
-            <Heading size="name">{name}</Heading>
-            <Rows label={name}>
-              {g.changes.map((c) => (
-                <Row key={`${c.change}-${c.id}`} plain name={c.name} note={changeText(locale, c as ChangeForWords)} />
-              ))}
-            </Rows>
-          </View>
+          <Fragment key={g.phaseId ?? 'top'}>
+            {others.length ? <Changes name={g.name ? interpolate(w.previewFor, { phase: isolateName(locale, g.name) }) : w.atTheTop} of={others} /> : null}
+            {waits.length ? <Changes name={w.unscheduledName} note={w.unscheduled} of={waits} /> : null}
+          </Fragment>
         );
       })}
       <View style={{ gap: 8 }}>

@@ -1,7 +1,7 @@
 import { importColumns, importPeriod, type MeasureField } from '@almodeer/domain';
 import { benefitPageWords } from '@almodeer/i18n';
 import { describe, expect, it } from 'vitest';
-import { composeImport, composeNext, composeStory, leadOf, settingsOf, shareOf, standingCounts, standingOf, stoneOf, timelineOf, verdictsOf } from './compose';
+import { composeImport, composeNext, composeStory, leadOf, liveByOf, settingsOf, shareOf, standingCounts, standingOf, stoneOf, timelineOf, verdictsOf } from './compose';
 import type { BenefitHistory, ImportRow } from './data';
 import { goalOf, standsOf, valuesOf } from './say';
 import { freePeriods, heldFor, kindsOffered, nextUp, periodFirst, periodInFile, periodsFor, periodsOffered, typedNumber } from './recording';
@@ -50,13 +50,24 @@ describe('how a benefit stands', () => {
     expect(valuesOf({ locale: 'en', today: TODAY }, calls_({ start: { kind: 'go_live' } }))?.event?.words).toBe('Measured from 3\u00a0November\u00a02026');
   });
 
+  it('takes the day of go-live from the contract, and from the plan only where the contract gives none', () => {
+    expect(liveByOf('2027-08-31', '2027-09-26', TODAY)).toEqual({ on: '2027-08-31', from: 'contract' });
+    expect(liveByOf(null, '2027-09-26', TODAY)).toEqual({ on: '2027-09-26', from: 'plan' });
+    // A day that has passed isn't said, and the plan's isn't put in the place of the contract's.
+    expect(liveByOf('2027-08-31', '2027-09-26', '2027-09-01')).toBeNull();
+    expect(liveByOf(null, null, TODAY)).toBeNull();
+  });
+
   it('waits for go-live, for another milestone, for a day, or for somebody to set it', () => {
     const waits = (over: Partial<typeof CALLS>) => standingOf(calls_({ startedOn: null, values: [], ...over }));
-    expect(waits({})).toEqual({ is: 'live' });
+    expect(waits({})).toEqual({ is: 'live', by: null });
+    expect(standingOf(calls_({ startedOn: null, values: [], start: { kind: 'go_live' }, measure: {} }), { on: '2027-08-31', from: 'contract' })).toEqual({ is: 'live', by: { on: '2027-08-31', from: 'contract' } });
     expect(waits({ start: { kind: 'milestone', name: 'Training done' } })).toEqual({ is: 'after' });
     expect(waits({ start: { kind: 'go_live', undated: true } })).toEqual({ is: 'undated' });
     expect(waits({ start: { kind: 'date', date: '2027-05-01' } })).toEqual({ is: 'starts', on: '2027-05-01' });
-    expect(waits({ measure: {} })).toEqual({ is: 'unset' });
+    // Before go-live how it is measured can wait; after that, or without go-live, it is what is missing.
+    expect(waits({ measure: {}, start: { kind: 'date', date: '2027-05-01' } })).toEqual({ is: 'unset' });
+    expect(waits({ measure: {}, start: { kind: 'go_live', on: '2026-10-28' } })).toEqual({ is: 'unset' });
     expect(standingOf(calls_({ values: [] }))).toEqual({ is: 'empty' });
   });
 

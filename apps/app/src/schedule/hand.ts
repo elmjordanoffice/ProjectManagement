@@ -8,8 +8,9 @@
  */
 import { framesOf, lasts, type Going } from '../kit/frame/smooth';
 import { Bubble } from './bubble';
-import { afterAll, along, DIMS, FRAME, later, LIFT, SPRINGS, TIES, wayTo, WORDS, type Spring } from './carry';
+import { afterAll, along, BACK, DIMS, FRAME, HUSH, later, LIFT, looks, SPRINGS, TIES, wayTo, type Spring } from './carry';
 import type { Drawn } from './layout';
+import { onClock, Paper, placeOn, type Scale } from './paper';
 
 /** A bar's two ends along the drawing, from the reading side. */
 export type Ends = readonly [from: number, to: number];
@@ -22,14 +23,6 @@ export function boxOf({ from, to }: { from: number; to: number }): { x: number; 
   return { x, width: Math.ceil(to) + ROUND - x };
 }
 
-/** What puts a bar drawn at `drawn` where the eye should have it: how much longer it is, and how far its box goes, counted from the reading side. */
-export function over(drawn: Ends, eye: Ends, box: { x: number; width: number }): { scale: number; shift: number } {
-  const long = drawn[1] - drawn[0];
-  const scale = long > 0 ? (eye[1] - eye[0]) / long : 1;
-  const middle = box.x + box.width / 2;
-  return { scale, shift: eye[0] - middle - scale * (drawn[0] - middle) };
-}
-
 /** Within this of the drawing's edge it slides along by itself, faster the nearer. */
 const EDGE = 48;
 /** How far it slides in a frame with the pointer at `x` between `from` and `to`; nothing towards an edge that the hand isn't going to. */
@@ -40,18 +33,17 @@ export function slideBy(x: number, [from, to]: Ends, gone: number): number {
   return 0;
 }
 
+/** Words this far from the row's marks touch none of them. */
+const CLEAR = 5;
 const near = (a: Ends, b: Ends) => Math.abs(a[0] - b[0]) < 0.5 && Math.abs(a[1] - b[1]) < 0.5;
 const same = ({ marks: a }: Drawn, { marks: b }: Drawn) => a.from === b.from && a.to === b.to;
+/** The same words, at the same side of the bar and on as many lines. */
+const says = ({ words }: Drawn) => words && `${words.at}${words.two}${words.parts.map((part) => part.words).join('')}`;
+const middle = ([from, to]: Ends) => (from + to) / 2;
 
 /** How high a bar is, and how wide a milestone's square before it is stood on its corner. */
 const BAR = 10;
 const STONE = 9;
-
-/** A bar's two ends as an element that is drawn at `drawn` has to stand for the eye to have them at `eye`. */
-const looks = (drawn: Ends, eye: Ends, box: { x: number; width: number }, way: 1 | -1) => {
-  const { scale, shift } = over(drawn, eye, box);
-  return { translate: `${(way * shift).toFixed(2)}px`, scale: `${scale.toFixed(4)} 1` };
-};
 
 /** What the drawing has become, before the page is painted with it. */
 export interface Commit {
@@ -59,8 +51,11 @@ export interface Commit {
   /** The rows in their order, which are the drawing's own children, and those that are in sight. */
   order: readonly string[];
   seen: readonly [first: number, last: number];
-  /** What was changed: some days, or how all of them are read. On another scale every bar simply stands. */
+  /** What was changed: some days, or how all of them are read. In a window of another width every bar simply stands. */
   as: 'days' | 'reading' | 'scale';
+  /** The scale that all of it is drawn on, and the lines down it. */
+  paper: Scale;
+  lines: readonly number[];
   /** Something is being moved, by the hand or with the keyboard, and whether its own words say so. */
   moving: boolean;
   speaks: boolean;
@@ -78,7 +73,11 @@ interface Way {
   runs: Animation[];
   /** How long it takes, in milliseconds. */
   lasts: number;
+  /** Its words are away, and come back once it stands. */
+  back: boolean;
 }
+/** How a bar's words go: along with it, along with the day of the paper they stand at, or away until it stands. */
+type WordsGo = 'along' | 'back' | { from: number; to: number };
 
 /** A bar off the paper: what it leaves there, and how high it is, 0 to 1. */
 interface Lifted {
@@ -108,11 +107,12 @@ export class Hand {
   /** Let go, and on its way to the day it was put on, or back to its own. */
   private gone: { id: string; ends: Ends } | null = null;
   private readonly going = new Map<string, Way>();
-  /** The words that are out of sight while their bars move, and those that come or go. */
-  private readonly hushed = new Set<string>();
-  private readonly fades = new Map<string, { run: Animation; at: (ms: number) => number }>();
+  private readonly paper = new Paper();
+  /** The bar whose own words are out of sight, because the bubble says its day. */
+  private hushed: string | null = null;
+  private hushes: Animation | null = null;
   private readonly lifted = new Map<string, Lifted>();
-  /** What hangs on the bar in the hand, while the rest steps back. */
+  /** What hangs on the bar in the hand, while the other bars take a quieter tone. */
   private hung: HTMLElement[] = [];
   private calm: ReturnType<typeof setTimeout> | undefined;
   /** The links that are seen, and the layer they are in as it goes. */
@@ -130,7 +130,7 @@ export class Hand {
       stepsOf: (id: string) => ReadonlyMap<string, number>;
       /** The links have gone. */
       untied: () => void;
-      /** What is lifted leaves an outline and a shadow on the paper, and whether what doesn't hang on it steps back. */
+      /** What is lifted leaves an outline and a shadow on the paper, and whether the bars that don't hang on it take a quieter tone. */
       look: { outline: string; shadow: string; dims: boolean };
     },
   ) {}
@@ -174,10 +174,11 @@ export class Hand {
 
   hold(id: string, ends: Ends): void {
     if (this.held?.id !== id) {
+      const away = this.going.get(id)?.back;
       this.stop(id);
       this.held = { id, ends };
       this.lift(id);
-      this.bears(id);
+      this.bears(id, away);
     }
     this.held = { id, ends };
     this.put(id, ends);
@@ -189,6 +190,8 @@ export class Hand {
     if (!held) return;
     this.gone = held;
     this.held = null;
+    // Its day goes back into it, wherever it is by then.
+    this.bubble.follows = () => this.way * ((this.at(held.id)?.[1] ?? held.ends[1]) - held.ends[1]);
     this.moves = false;
     this.lay(held.id);
     this.stepForward();
@@ -196,7 +199,7 @@ export class Hand {
   }
 
   /** The drawing has changed, and the page hasn't been painted yet. */
-  commit({ drawn, order, seen: [first, last], as, moving, speaks, steps, live, rtl, still }: Commit): void {
+  commit({ drawn, order, seen: [first, last], as, paper, lines, moving, speaks, steps, live, rtl, still }: Commit): void {
     const { drawn: was, gone, held } = this;
     this.drawn = drawn;
     this.way = rtl ? -1 : 1;
@@ -208,6 +211,8 @@ export class Hand {
     this.gone = null;
     const seen = new Set([...order.slice(Math.max(0, first), last + 1), ...(held ? [held.id] : []), ...(gone ? [gone.id] : [])]);
     for (const id of [...this.going.keys()]) if (as === 'scale' || !seen.has(id)) this.stop(id);
+    const eye = this.paper.takes(paper, as === 'scale' || still);
+    if (eye) this.paper.turns(eye, this.lies(seen), this.way);
     const goLive = afterAll(steps.values());
     const set = new Map<string, Way>();
     for (const id of seen) {
@@ -217,17 +222,24 @@ export class Hand {
       if (held?.id === id) {
         this.put(id, held.ends);
         this.snap(id);
-        if (this.hushed.has(id)) this.quiet(id);
+        if (this.hushed === id) this.hush(id, true);
         continue;
       }
       const goal = now.marks.grip;
       const on = mine ? undefined : this.going.get(id);
       // The server has the same days: what is on its way goes on.
-      if (on && as === 'days' && near(on.frames.at(-1)!, goal) && same(before, now)) continue;
+      if (on && !eye && as === 'days' && near(on.frames.at(-1)!, goal) && same(before, now)) continue;
       const path = on ? { frames: on.frames, ms: msOf(on.runs[0]) } : { frames: [mine ? gone!.ends : before.marks.grip], ms: 0 };
       this.stop(id);
       if (mine) this.put(id, null);
-      if (as === 'scale' || still || (!on && near(path.frames[0]!, goal))) continue;
+      if (as === 'scale' || still || (!on && !eye && near(path.frames[0]!, goal))) continue;
+      const from = along(path.frames, path.ms);
+      const words = this.wordsGo({ was: before, now, from, eye, paper, lines, changes: as === 'days' && !moving, away: on?.back ?? false });
+      if (eye) {
+        this.go(id, onClock(from, goal), words);
+        if (mine) this.snap(id, true);
+        continue;
+      }
       const step = steps.get(id) ?? 0;
       const [spring, waits]: [Spring, number] = mine
         ? [SPRINGS.lands, 0]
@@ -236,34 +248,27 @@ export class Hand {
           : id === live
             ? [SPRINGS.live, step ? goLive : 0]
             : [SPRINGS.follows, later(step)];
-      const says = mine || (moving && speaks && step === 0);
-      const way = this.go(id, wayTo(path, goal, spring, waits), says || !this.hushed.has(id));
-      if (!way) continue;
-      set.set(id, way);
-      if (!says) this.hush(id, as === 'reading');
+      const way = this.go(id, wayTo(path, goal, spring, waits), words);
+      if (way) set.set(id, way);
     }
     if (held && moving && speaks === this.moves) {
       if (speaks) {
         this.moves = false;
-        this.speak(held.id, 0);
+        this.speak();
         this.stepForward();
         this.untie();
       } else this.bears(held.id);
     }
     this.tie(set);
-    if (moving) return;
-    for (const id of [...this.hushed]) {
-      const way = gone?.id === id ? undefined : this.going.get(id);
-      this.speak(id, way ? way.lasts - msOf(way.runs[0]) : 0);
-    }
+    if (!moving) this.speak();
   }
 
   /* ---- what hangs on it ---- */
 
   /** It is moved, and takes along what hangs on it. */
-  private bears(id: string): void {
+  private bears(id: string, away = false): void {
     this.moves = true;
-    this.hush(id);
+    this.hush(id, away);
     this.stepBack(id);
   }
 
@@ -350,16 +355,52 @@ export class Hand {
     if (words) Object.assign(words.style, look?.words ?? { translate: '' });
   }
 
-  /** `read`: its words are seen, and go along. Those that nobody sees stay where they will be read. */
-  private go(id: string, frames: Ends[], read: boolean): Way | null {
+  /** All that lies on the paper, by the row where it is in one that is in sight. */
+  private *lies(seen: ReadonlySet<string>): Generator<HTMLElement> {
+    const area = this.area();
+    yield* area?.parentElement?.querySelectorAll<HTMLElement>(':is([data-days-head], [data-paper], [data-lane]) [data-lies]') ?? [];
+    for (const id of seen) yield* this.row(id)?.querySelectorAll<HTMLElement>('[data-lies]') ?? [];
+  }
+
+  /**
+   * What stays goes whole, with its words at the marks they stand at. Words that take the other side of their bar, or that
+   * their bar would take over a line or a date that stays, are away until it stands: nothing passes over them, and they pass over nothing.
+   */
+  private wordsGo({ was, now, from, eye, paper, lines, changes, away }: { was: Drawn; now: Drawn; from: Ends; eye: Scale | null; lines: readonly number[]; paper: Scale; changes: boolean; away: boolean }): WordsGo {
+    if (away) return 'back';
+    if (!changes || !now.words) return 'along';
+    const goal = middle(now.marks.grip);
+    const stands = Math.abs(middle(from) - (eye ? placeOn(eye, paper, goal) : goal)) < 1.5;
+    const { at, x, width } = now.words;
+    if (eye) {
+      if (!stands || says(was) !== says(now)) return 'back';
+      const day = at === 'end' ? now.marks.from : now.marks.to;
+      return { from: placeOn(eye, paper, day), to: day };
+    }
+    if (stands) return 'along';
+    const [first, end] = at === 'end' ? [x - width, 0] : [x, 1];
+    const by = from[end]! - now.marks.grip[end]!;
+    const over = lines.some((line) => line > first + Math.min(0, by) && line < first + width + Math.max(0, by));
+    // Its words stand after all of the row's marks, or before them, so only on the way out from under them do they meet one that stays.
+    const out = (at === 'end' ? by : -by) > CLEAR;
+    return over || (out && now.stays.length > 0) ? 'back' : 'along';
+  }
+
+  /** Its words say from the start where it goes to. */
+  private go(id: string, frames: Ends[], says: WordsGo): Way | null {
     const { bar, words } = this.parts(id);
     if (!bar) return null;
     const all = frames.map((eye) => this.look(id, eye));
     const timing = { duration: lasts(frames.length), easing: LINEAR };
-    const runs = [bar.animate(all.map((look) => look.bar), timing), ...(read && words ? [words.animate(all.map((look) => look.words), timing)] : [])];
-    const way: Way = { frames, runs, lasts: timing.duration };
+    const runs = [bar.animate(all.map((look) => look.bar), timing)];
+    if (words) {
+      if (says === 'back') runs.push(words.animate([{ opacity: 0 }, { opacity: 0, offset: timing.duration / (timing.duration + BACK) }, { opacity: 1 }], { duration: timing.duration + BACK, easing: LINEAR }));
+      else if (says === 'along') runs.push(words.animate(all.map((look) => look.words), timing));
+      else runs.push(words.animate(onClock([says.from, 0], [says.to, 0]).map(([at]) => ({ translate: `${(this.way * (at - says.to)).toFixed(2)}px` })), timing));
+    }
+    const way: Way = { frames, runs, lasts: timing.duration, back: says === 'back' };
     this.going.set(id, way);
-    runs[0]!.onfinish = () => {
+    runs.at(-1)!.onfinish = () => {
       if (this.going.get(id) === way) this.going.delete(id);
     };
     return way;
@@ -370,60 +411,24 @@ export class Hand {
     this.going.delete(id);
   }
 
-  /* ---- the words of what moves ---- */
+  /* ---- the words of what is held ---- */
 
-  /** How much of them is seen now. */
-  private strength(id: string): number {
-    const fade = this.fades.get(id);
-    return fade && fade.run.playState !== 'finished' ? fade.at(msOf(fade.run)) : this.hushed.has(id) ? 0 : 1;
-  }
-
-  private fade(id: string, words: HTMLElement, points: readonly (readonly [ms: number, strength: number])[]): void {
-    const long = points.at(-1)![0];
-    const run = words.animate(points.map(([ms, opacity]) => ({ opacity, offset: ms / long })), { duration: long, easing: LINEAR });
-    const at = (ms: number) => {
-      const i = Math.max(1, points.findIndex(([end]) => end >= ms));
-      const [[from, a], [to, b]] = [points[i - 1]!, points[i]!];
-      return a + (b - a) * Math.min(1, Math.max(0, (ms - from) / Math.max(1, to - from)));
-    };
-    this.fades.set(id, { run, at });
-  }
-
-  private settle(id: string): number {
-    const from = this.strength(id);
-    this.fades.get(id)?.run.cancel();
-    this.fades.delete(id);
-    return from;
-  }
-
-  /** Its words go; at `once` where they already say something else. */
-  private hush(id: string, once = false): void {
-    if (this.hushed.has(id)) return void this.quiet(id);
-    const from = once ? 0 : this.settle(id);
-    if (once) this.settle(id);
-    this.hushed.add(id);
-    const words = this.quiet(id);
-    if (words && from > 0 && !this.still) this.fade(id, words, [[0, from], [WORDS.goes, 0]]);
-  }
-
-  /** What draws the words may be another element by now. */
-  private quiet(id: string): HTMLElement | null {
+  /** Its day stands over it in the bubble, so its own words go; `at once` where another element draws them by now. */
+  private hush(id: string, atOnce = false): void {
+    if (this.hushed !== id) this.speak();
     const { words } = this.parts(id);
-    if (words) words.style.opacity = '0';
-    return words;
-  }
-
-  /** They are written again once their bar stands, so many milliseconds from now. */
-  private speak(id: string, waits: number): void {
-    if (!this.hushed.has(id)) return;
-    const from = this.settle(id);
-    this.hushed.delete(id);
-    const { words } = this.parts(id);
+    this.hushed = id;
     if (!words) return;
-    words.style.opacity = '';
-    if (this.still || !waits) return;
-    const gone = WORDS.goes * from;
-    this.fade(id, words, [[0, from], [gone, 0], [Math.max(gone, waits), 0], [Math.max(gone, waits) + WORDS.comes, 1]]);
+    words.style.opacity = '0';
+    if (!atOnce && !this.still) this.hushes = words.animate([{ opacity: 1 }, { opacity: 0 }], { duration: HUSH, easing: LINEAR });
+  }
+
+  /** It says its days itself again, at once. */
+  private speak(): void {
+    const { words } = this.hushed ? this.parts(this.hushed) : { words: null };
+    this.hushes?.cancel();
+    if (words) words.style.opacity = '';
+    this.hushed = this.hushes = null;
   }
 
   /* ---- off the paper ---- */
@@ -500,8 +505,8 @@ export class Hand {
     Object.assign(one.outline.style, { top: `${middle - high / 2}px`, insetInlineStart: `${stone ? (from + to - STONE) / 2 : from}px`, width: `${width}px`, height: `${high}px`, borderRadius: stone ? '2px' : `${BAR / 2}px`, rotate: stone ? '45deg' : '', boxShadow: `inset 0 0 0 1px ${this.page.look.outline}` });
   }
 
-  /** The hand has come to another day, and the outline goes there whole. */
-  private snap(id: string): void {
+  /** The hand has come to another day, and the outline goes there whole; or it goes along with the paper. */
+  private snap(id: string, turns = false): void {
     const one = this.lifted.get(id);
     if (!one) return;
     const goal = this.drawn.get(id)!.marks.grip;
@@ -513,7 +518,7 @@ export class Hand {
     one.at = goal;
     this.dress(id, one);
     if (this.still) return;
-    const frames = wayTo(path, goal, SPRINGS.snap);
+    const frames = turns ? onClock(along(path.frames, path.ms), goal) : wayTo(path, goal, SPRINGS.snap);
     const box = { x: goal[0], width: Math.max(goal[1] - goal[0], 2) };
     const run = one.outline.animate(frames.map((eye) => looks(goal, eye, box, this.way)), { duration: lasts(frames.length), easing: LINEAR });
     one.snaps = { frames, run };

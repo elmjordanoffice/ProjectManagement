@@ -147,7 +147,7 @@ describe('QPP played forward to Sunday 28 March 2027 (item 3)', () => {
     // days the baseline planned for them by today aren't owed (E180).
     expect(chances.critical).toEqual({ doneDays: 27, plannedDays: 25, value: 1 });
     expect(chancesLine('en', chances)).toBe(
-      'If the rest went like each of the 8 four-week stretches so far, none would finish by the contract date, 31 August 2027; the slowest would finish on 8 February 2029.',
+      'None of 8 makes 31 August 2027. Slowest: 8 February 2029. Each is the rest of the plan at the pace of one of the 8 four-week stretches so far.',
     );
   });
 

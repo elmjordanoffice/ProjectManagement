@@ -1,16 +1,19 @@
 /**
  * What a report says (docs/reports-and-sponsor.md section 12.11, step 5): its answer, what it counted, and its groups, each
- * with its figures and a bar as long as the first of them. A group opens the records behind its figures. A question about
+ * with its figures and a bar as long as the first of them, once there are two to compare. A group opens the records behind its figures. A question about
  * what was sent lists the papers, reports first. A refusal says why in code's words.
  */
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { REPORT_KINDS, type Measure, type ReportItem, type ReportQueryDraft } from '@almodeer/domain';
 import { customReportWords, interpolate, refusalLines, type RefusalForWords } from '@almodeer/i18n';
-import { Act, Lines, Panel, Row, Rows, Second, Target, Tile, TileActs, useLook, Words } from '../kit';
+import { Act, Demo, Lines, Panel, Row, Rows, Second, Target, Tile, TileActs, useLook, Words } from '../kit';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { registerHref } from '../registers/registerHref';
 import { answerSentence, cellText, describeQuery, documentGroups, measureName, rowLabel, type DocumentLine, type RunOutcome, type RunResult } from './words';
+
+/** What finished after its date and what is expected to are counted together, and the report says so. */
+const FINISHES_LATE: ReadonlySet<Measure> = new Set<Measure>(['tasks_late', 'working_days_late', 'milestones_missed']);
 
 type Group = RunResult['result']['rows'][number] & { id: string };
 
@@ -37,12 +40,12 @@ export function Refusal({ refusals, outdated, onChange }: { refusals: RefusalFor
   );
 }
 
-export function ResultView({ outcome, query, notes = [], acts, onChange }: { outcome: RunOutcome; query: ReportQueryDraft; /** What is said of the way it was asked for. */ notes?: readonly (string | null)[]; acts?: ReactNode; onChange?: () => void }) {
+export function ResultView({ outcome, query, notes = [], demo = false, acts, onChange }: { outcome: RunOutcome; query: ReportQueryDraft; /** What is said of the way it was asked for. */ notes?: readonly (string | null)[]; /** Deputy's part of it was written by hand. */ demo?: boolean; acts?: ReactNode; onChange?: () => void }) {
   if (!outcome.ok) return <Refusal refusals={outcome.refusals as RefusalForWords[]} outdated={outcome.outdated} onChange={onChange} />;
-  return <Shown run={outcome} query={query} notes={notes} acts={acts} />;
+  return <Shown run={outcome} query={query} notes={notes} demo={demo} acts={acts} />;
 }
 
-function Shown({ run, query, notes, acts }: { run: RunResult; query: ReportQueryDraft; notes: readonly (string | null)[]; acts: ReactNode }) {
+function Shown({ run, query, notes, demo, acts }: { run: RunResult; query: ReportQueryDraft; notes: readonly (string | null)[]; demo: boolean; acts: ReactNode }) {
   const { locale, m } = useLook();
   const r = m.customReports.result;
   const w = { m, locale };
@@ -54,7 +57,12 @@ function Shown({ run, query, notes, acts }: { run: RunResult; query: ReportQuery
   const nothing = run.result.empty || shown.length === 0;
   const groups: Group[] = run.result.rows.map((row) => ({ ...row, id: row.keys.join('|') || 'all' }));
   const grouped = run.result.dimensions.length > 0;
-  const said = [run.partial ? r.partial : null, withheld.length ? interpolate(r.withheld, { measures: withheld.join(r.joiner) }) : null, ...notes].filter((line) => line !== null);
+  const said = [
+    !nothing && shown.some((x) => FINISHES_LATE.has(x.measure)) ? m.customReports.late.holds : null,
+    run.partial ? r.partial : null,
+    withheld.length ? interpolate(r.withheld, { measures: withheld.join(r.joiner) }) : null,
+    ...notes,
+  ].filter((line) => line !== null);
   return (
     <Tile size="full">
       <View testID="custom-answer">
@@ -63,7 +71,7 @@ function Shown({ run, query, notes, acts }: { run: RunResult; query: ReportQuery
         </Words>
       </View>
       <Words as="note" tone="mute" style={{ marginTop: 4 }}>
-        {describeQuery(w, query, run.names, run.result.period)}
+        {describeQuery(w, query, run.names, run.result.period)} {demo ? <Demo /> : null}
       </Words>
       {nothing ? null : (
         <>
@@ -98,7 +106,7 @@ function Totals({ run, onOpen }: { run: RunResult; onOpen: () => void }) {
 
 const upper = (locale: string, text: string) => (locale === 'en' ? text.charAt(0).toUpperCase() + text.slice(1) : text);
 
-/** A row a group: its name, its figures under their names, and a bar as long as the first. A figure's name puts the largest of it first, and draws it. The last row is all of them together. */
+/** A row a group: its name, its figures under their names, and a bar as long as the first. A figure's name puts the largest of it first, and draws it. The last row is all of them together. One group alone has neither a bar nor that row: there is nothing to compare it with. */
 function Groups({ label, run, groups: served, onOpen }: { label: string; run: RunResult; groups: readonly Group[]; onOpen: (group: Group) => void }) {
   const { c, layout, locale, m, scale } = useLook();
   const w = { m, locale };
@@ -110,7 +118,8 @@ function Groups({ label, run, groups: served, onOpen }: { label: string; run: Ru
   const most = Math.max(1, ...groups.map((g) => g.values[first.i] ?? 0));
   const value = (values: readonly (number | null)[], x: (typeof shown)[number]) => cellText(w, x.measure, values[x.i] ?? 0, run);
   const heading = upper(locale, run.result.dimensions.map((d) => m.reporting.custom.dimensions[d]).join(r.joiner));
-  const bar = (group: Group) => (
+  const alone = served.length === 1;
+  const bar = (group: Group) => alone ? null : (
     <View aria-hidden style={{ height: 10, borderRadius: 5, backgroundColor: c.fill, overflow: 'hidden' }}>
       <View style={{ height: 10, borderRadius: 5, backgroundColor: c.ink, width: `${Math.max(((group.values[first.i] ?? 0) / most) * 100, group.values[first.i] ? 2 : 0)}%` }} />
     </View>
@@ -119,7 +128,7 @@ function Groups({ label, run, groups: served, onOpen }: { label: string; run: Ru
     return (
       <View style={{ marginTop: 16 }}>
         <Rows label={label}>
-          {[...groups, null].map((group) => (
+          {[...groups, ...(alone ? [] : [null])].map((group) => (
             <Row
               key={group?.id ?? 'all'}
               name={<>{group ? rowLabel(w, run, group.keys) : r.inAll}</>}
@@ -184,18 +193,20 @@ function Groups({ label, run, groups: served, onOpen }: { label: string; run: Ru
           ))}
         </View>
       ))}
-      <View role="row" style={line} testID="custom-totals">
-        <View role="cell" style={{ flex: 1 }}>
-          <Words weight="600">{r.inAll}</Words>
-        </View>
-        {shown.map((x) => (
-          <View key={x.measure} role="cell" style={figure}>
-            <Words figures weight="600">
-              {value(run.result.totals, x)}
-            </Words>
+      {alone ? null : (
+        <View role="row" style={line} testID="custom-totals">
+          <View role="cell" style={{ flex: 1 }}>
+            <Words weight="600">{r.inAll}</Words>
           </View>
-        ))}
-      </View>
+          {shown.map((x) => (
+            <View key={x.measure} role="cell" style={figure}>
+              <Words figures weight="600">
+                {value(run.result.totals, x)}
+              </Words>
+            </View>
+          ))}
+        </View>
+      )}
     </View>
   );
 }
@@ -233,7 +244,7 @@ function hrefOf(item: ReportItem, measure: Measure): string | null {
     case 'entry':
       return registerHref(measure === 'issues_open' ? 'issues' : 'risks', item.id) as string;
     case 'decision':
-      return `/plan/decisions/${item.id}`;
+      return `/run/decisions/${item.id}`;
     case 'change_request':
       return `/plan/scope/changes/${item.id}`;
     case 'outgoing':

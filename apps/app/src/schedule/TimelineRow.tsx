@@ -5,6 +5,7 @@ import Svg, { Path } from 'react-native-svg';
 import type { Shape } from '@almodeer/charts';
 import type { ScheduleWords } from '@almodeer/i18n';
 import { useLook } from '../kit/look';
+import { begins } from '../kit/side';
 import { Target } from '../kit/Target';
 import type { Wash } from '../plan/todayState';
 import { Icon } from '../ui/Icon';
@@ -69,7 +70,7 @@ function Marks({ of, from, to, height, faint, ground, moves = false }: { of: rea
   const { c, rtl } = useLook();
   const { x, width } = boxOf({ from, to });
   return (
-    <View aria-hidden pointerEvents="none" {...mark({ marks: '', ...(moves ? { hand: 'bar' } : null) })} style={{ position: 'absolute', top: 0, start: x, width, height, opacity: faint ? 0.3 : undefined, transform: rtl ? [{ scaleX: -1 }] : undefined }}>
+    <View aria-hidden pointerEvents="none" {...mark({ marks: '', ...(moves ? { hand: 'bar' } : { lies: `${x} ${x + width}` }) })} style={{ position: 'absolute', top: 0, start: x, width, height, opacity: faint ? 0.3 : undefined, transform: rtl ? [{ scaleX: -1 }] : undefined }}>
       <Svg width={width} height={height} viewBox={`${x} 0 ${width} ${height}`}>
         {of.map(({ d, fill, line, width: thick, dash, round }, i) => (
           <Path
@@ -90,7 +91,7 @@ function Marks({ of, from, to, height, faint, ground, moves = false }: { of: rea
 }
 
 function Upright({ x, width, colour }: { x: number; width: number; colour: string }) {
-  return <View aria-hidden pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, start: Math.round(x - width / 2), width, backgroundColor: colour }} />;
+  return <View aria-hidden pointerEvents="none" {...mark({ lies: String(x) })} style={{ position: 'absolute', top: 0, bottom: 0, start: Math.round(x - width / 2), width, backgroundColor: colour }} />;
 }
 
 /** The cell that stays at the reading side: by itself in a browser, moved along with the days in the apps. */
@@ -133,7 +134,7 @@ export const TimelineRow = memo(function TimelineRow(p: TimelineRowProps) {
     <Text
       numberOfLines={isWeb ? undefined : phase ? 1 : lines}
       {...domProps({ dir: name.script === 'ar' ? 'rtl' : 'ltr', lang: name.script })}
-      style={[{ ...face, lineHeight: 20 * scale, color: faint ? c.mute : c.ink, textDecorationLine: hovered ? 'underline' : 'none', textAlign: faces.dir === 'rtl' ? 'right' : 'left' }, web({ textDecorationThickness: '1.5px', textUnderlineOffset: '4px' })]}
+      style={[{ ...face, lineHeight: 20 * scale, color: faint ? c.mute : c.ink, textDecorationLine: hovered ? 'underline' : 'none', textAlign: begins(faces.dir === 'rtl') }, web({ textDecorationThickness: '1.5px', textUnderlineOffset: '4px' })]}
     >
       {name.shown}
     </Text>
@@ -215,7 +216,7 @@ export const TimelineRow = memo(function TimelineRow(p: TimelineRowProps) {
       <View style={{ width: p.width }}>
         {drawn.marks.under.length ? <Marks of={drawn.marks.under} from={drawn.marks.from} to={drawn.marks.to} height={height} faint={faint} ground={ground} /> : null}
         {words ? (
-          <View aria-hidden pointerEvents="none" {...mark({ hand: 'words' })} style={{ position: 'absolute', top: 0, height, start: start as DimensionValue, width: wide, justifyContent: 'center', alignItems: words.at === 'end' ? 'flex-end' : 'flex-start' }}>
+          <View aria-hidden pointerEvents="none" {...mark({ hand: 'words' })} style={{ position: 'absolute', top: 0, height, zIndex: words.crosses ? 1 : 0, start: start as DimensionValue, width: wide, justifyContent: 'center', alignItems: words.at === 'end' ? 'flex-end' : 'flex-start' }}>
             <View {...mark({ patch: '' })} style={{ paddingVertical: 1, paddingHorizontal: 4, marginHorizontal: -4, borderRadius: 4, backgroundColor: past && !chosen ? washes.on(c.quiet, p.wash) : ground }}>
               <Say parts={words.parts} faces={faces} colours={c} end={words.at === 'end'} two={words.two} />
             </View>

@@ -11,7 +11,7 @@ import type { BacklogMove } from '@almodeer/domain';
 import type { SprintPageWords } from '@almodeer/i18n';
 import { useInFrame } from '../kit/frame/FrameTop';
 import { useLook } from '../kit/look';
-import { AwaitedPanel, Field, Go, Loading, Menu, NotLoaded, NotSaved, NotShared, Panel, Tool, Unfolds } from '../kit/parts';
+import { Act, AwaitedPanel, Empty, Field, Go, Loading, Menu, NotLoaded, NotSaved, NotShared, Panel, Tool, Unfolds } from '../kit/parts';
 import { Facts } from '../kit/parts/Rows';
 import { Words } from '../kit/Words';
 import { Workbench } from '../kit/Workbench';
@@ -30,7 +30,7 @@ import { useCardDrag } from '../tasks/useCardDrag';
 import { DotsThreeIcon, DownloadSimpleIcon } from '../ui/icons';
 import { useSharedBacklog, type SharedBacklog, type SharedItem } from './data';
 import { GroupHead, ItemLine, Some } from './ItemRows';
-import { AnswerActs, Lines } from './Panels';
+import { AcceptPanel, AnswerActs, Lines } from './Panels';
 import { Section } from './pieces';
 import { ReleaseBars } from './ReleaseBars';
 import { useExport } from './useExport';
@@ -69,6 +69,7 @@ function Shared({ page, w }: { page: SharedBacklog; w: SprintPageWords }) {
   const { shared: b, groups: named, row, menu } = w.backlog;
   const party = { party: w.own(page.party) };
   const [asking, setAsking] = useState(false);
+  const [accepting, setAccepting] = useState(false);
   const [turned, setTurned] = useState<Partial<Record<Id, boolean>>>({});
   const [list, setList] = useState<ComponentRef<typeof View> | null>(null);
   const itemOpen = items.find((i) => i.id === params.item) ?? null;
@@ -119,11 +120,11 @@ function Shared({ page, w }: { page: SharedBacklog; w: SprintPageWords }) {
       />
     );
   };
-  const group = (id: Id, name: string, of: readonly SharedItem[], under?: ReactNode) => {
+  const group = (id: Id, name: string, of: readonly SharedItem[], under?: ReactNode, end?: ReactNode) => {
     const folded = turned[id] ?? id === 'done';
     return (
       <View role="group" aria-label={name} {...(id === 'open' && can.order ? mark({ column: id }) : null)}>
-        <GroupHead id={id} name={name} note={w.size('items', of.length)} folded={folded} onFold={() => setTurned({ ...turned, [id]: !folded })} />
+        <GroupHead id={id} name={name} note={w.size('items', of.length)} folded={folded} onFold={() => setTurned({ ...turned, [id]: !folded })} end={end} />
         <Unfolds open={!folded} style={{ paddingBottom: 18 }}>
           {under}
           <Some of={of} w={w}>
@@ -133,7 +134,8 @@ function Shared({ page, w }: { page: SharedBacklog; w: SprintPageWords }) {
       </View>
     );
   };
-  const ask = can.ask ? (
+  // With nothing shared yet, the page's middle asks for it.
+  const ask = can.ask && items.length ? (
     <Go wide={phone} landing="ask" onPress={() => setAsking(true)}>
       {b.ask}
     </Go>
@@ -156,17 +158,22 @@ function Shared({ page, w }: { page: SharedBacklog; w: SprintPageWords }) {
       <View style={{ gap: 26, paddingTop: 8 }}>
         {phone ? ask : null}
         {items.length ? null : (
-          <View style={{ gap: 4, maxWidth: 760 }}>
-            <Words as="title" heading={2}>
-              {w.fill(b.none.title, party)}
-            </Words>
-            <Words tone="mute">{b.none.words}</Words>
-          </View>
+          <Empty title={w.fill(b.none.title, party)} words={b.none.words} start={can.ask ? { words: b.ask, onPress: () => setAsking(true) } : undefined} />
         )}
         <ReleaseBars label={m.agile.backlogViews.releases} w={w} of={releases.map((r) => ({ ...r, items: items.filter((i) => i.release?.number === r.number), under: <Facts of={daysOf(w, r)} /> }))} />
         {items.length ? (
           <View ref={setList} testID="backlog-list">
-            {waiting.length ? group('waiting', w.waiting.panel, waiting) : null}
+            {waiting.length
+              ? group(
+                  'waiting',
+                  w.waiting.panel,
+                  waiting,
+                  null,
+                  <Act landing="accept" onPress={() => setAccepting(true)}>
+                    {w.waiting.answer}
+                  </Act>,
+                )
+              : null}
             {open.length
               ? group(
                   'open',
@@ -189,28 +196,37 @@ function Shared({ page, w }: { page: SharedBacklog; w: SprintPageWords }) {
             </Words>
             <View role="list" aria-label={b.requests}>
               {requests.map((r) => (
-                <View key={r.id} role="listitem" style={{ borderTopWidth: 1, borderColor: c.hair, paddingVertical: 12, gap: 2 }}>
-                  <Words record="whole">{r.request}</Words>
-                  <Facts
-                    of={[
-                      <Words key="state" as="note" weight="600">
-                        {b.states[r.state]}
-                      </Words>,
-                      w.fill(b.asked, { date: w.day(r.received_on) }),
-                    ]}
-                  />
-                </View>
+                <Request key={r.id} of={r} w={w} />
               ))}
             </View>
           </View>
         ) : null}
       </View>
       {asking ? <AskPanel w={w} onClose={() => setAsking(false)} /> : null}
+      {accepting ? <AcceptPanel onClose={() => setAccepting(false)} /> : null}
       {itemOpen ? <ItemSheet page={page} item={itemOpen} w={w} onClose={() => openItem(null)} /> : null}
       {looked === 'here' ? null : (
         <AwaitedPanel looked={looked} reading={reading} title={w.backlog.title} gone={m.common.notFound} blocks={[{ kind: 'title' }, { kind: 'rows', count: 3 }]} onClose={() => openItem(null)} />
       )}
     </Workbench>
+  );
+}
+
+function Request({ of: r, w }: { of: SharedBacklog['requests'][number]; w: SprintPageWords }) {
+  const { c } = useLook();
+  const { shared: b } = w.backlog;
+  return (
+    <View role="listitem" style={{ borderTopWidth: 1, borderColor: c.hair, paddingVertical: 12, gap: 2 }}>
+      <Words record="whole">{r.request}</Words>
+      <Facts
+        of={[
+          <Words key="state" as="note" weight="600">
+            {b.states[r.state]}
+          </Words>,
+          w.fill(b.asked, { date: w.day(r.received_on) }),
+        ]}
+      />
+    </View>
   );
 }
 
@@ -239,7 +255,7 @@ function AskPanel({ w, onClose }: { w: SprintPageWords; onClose: () => void }) {
       foot={
         <>
           {save.why ? <NotSaved why={save.why} /> : null}
-          <Go wide waiting={save.busy} notYet={text.trim() ? null : b.what} onPress={() => save.run(() => client.backlog.ask.mutate({ projectId: project!.id, text: text.trim(), language: locale }), b.sent, onClose)}>
+          <Go wide waiting={save.busy} notYet={text.trim() ? null : b.sayWhat} onPress={() => save.run(() => client.backlog.ask.mutate({ projectId: project!.id, text: text.trim(), language: locale }), b.sent, onClose)}>
             {b.send}
           </Go>
         </>

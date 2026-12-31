@@ -31,11 +31,15 @@ export function seenSaid(at: SlipReader, of: { sponsor: string; status: ProjectS
   return interpolate(names ? w.as : w.since, { name: isolateName(at.locale, of.sponsor), status: projectStatusWord(at.locale, of.status), date: slipDay(at, of.since) });
 }
 
-/** Before there is a plan: nobody sees a status, and, where the line of time is drawn already, what still joins it. */
-export function noStatusSaid(locale: Locale, sponsor: string | null, { drawn }: { drawn: boolean }): string {
+/**
+ * That nobody sees a status yet, and what comes after it: `why`, where no work leads to go-live or something builds up against it, or before there is
+ * a plan, where the line of time is drawn already, what still joins it.
+ */
+export function noStatusSaid(locale: Locale, sponsor: string | null, { drawn = false, why = null }: { drawn?: boolean; why?: string | null } = {}): string {
   const { sees: w } = reportHomeWords(locale);
   const none = sponsor ? interpolate(w.none, { name: isolateName(locale, sponsor) }) : w.noneAlone;
-  return drawn ? `${none} ${w.joins}` : none;
+  const more = why ?? (drawn ? w.joins : null);
+  return more ? `${none} ${more}` : none;
 }
 
 /** Under "5 reports for you": "The latest was given to Qamar Health Cluster on 10 March." Without a party, only the day. */

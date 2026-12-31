@@ -11,13 +11,12 @@ import { burnDataOf, LeftDrawing, PastDrawing, useTall, type PastBar } from './P
 import type { Item, Work } from './useWork';
 
 /** The sprints that closed and, where it is counted the same way, the one that runs, as the drawing takes them. */
-export function barsOf(page: Pick<SprintPage, 'velocity' | 'burndown' | 'sprint' | 'past'>, name: (s: { number: number; name: string | null }) => string): PastBar[] {
-  const { velocity, burndown, sprint, past } = page;
+export function barsOf(page: Pick<SprintPage, 'velocity' | 'count' | 'sprint' | 'past'>, name: (s: { number: number; name: string | null }) => string): PastBar[] {
+  const { velocity, count, sprint, past } = page;
   const known = new Map(past.map((s) => [s.number, s]));
   const bars: PastBar[] = velocity.sprints.map((s) => ({ number: s.number, name: name(known.get(s.number) ?? { number: s.number, name: null }), planned: s.planned, done: s.done, href: `/run/sprint/${s.number}` }));
-  if (!sprint || !burndown || burndown.now === null || burndown.unit !== velocity.unit) return bars;
-  const held = burndown.start + burndown.addedTotal;
-  return [...bars, { number: sprint.number, name: name(sprint), planned: held, done: Math.max(0, held - burndown.now) }];
+  if (!sprint || !count || count.unit !== velocity.unit) return bars;
+  return [...bars, { number: sprint.number, name: name(sprint), planned: count.planned, done: count.done }];
 }
 
 export function LeftView({ page, data }: { page: Work; data: SprintPage & { retrospective: boolean; records: boolean } & { sprint: NonNullable<SprintPage['sprint']>; burndown: NonNullable<SprintPage['burndown']> } }) {
@@ -48,19 +47,21 @@ export function LeftView({ page, data }: { page: Work; data: SprintPage & { retr
         </View>
       </View>
       <Records data={data} w={w} />
-      <View>
-        <Words weight="600" heading={2} balance={false} style={{ marginBottom: 6 }}>
-          {w.left.open}
-        </Words>
-        {open.length ? <ItemRows items={open} page={page} label={w.left.open} column /> : <Words tone="mute">{w.left.allDone}</Words>}
-      </View>
+      {items.length ? (
+        <View>
+          <Words weight="600" heading={2} balance={false} style={{ marginBottom: 6 }}>
+            {w.left.open}
+          </Words>
+          {open.length ? <ItemRows items={open} page={page} label={w.left.open} column /> : <Words tone="mute">{w.left.allDone}</Words>}
+        </View>
+      ) : null}
       <AcceptBox page={page} />
     </View>
   );
 }
 
-/** Items one under the other: points, the whole name, who has it, and where it stands. */
-export function ItemRows({ items, page, label, column = false }: { items: readonly Item[]; page: Pick<Work, 'w' | 'voices' | 'openItem' | 'columns'>; label: string; column?: boolean }) {
+/** Items one under the other: points, the whole name, who has it, and where it stands: its column, or on a past sprint's page where it went. */
+export function ItemRows({ items, page, label, column = false, went, on }: { items: readonly Item[]; page: Pick<Work, 'w' | 'voices' | 'openItem' | 'columns'>; label: string; column?: boolean; went?: (item: Item) => string; /** The past sprint whose page this is, by number. */ on?: number }) {
   const { c, layout, scale } = useLook();
   const { w, columns } = page;
   const wide = layout !== 'phone' && scale < 1.5;
@@ -68,31 +69,31 @@ export function ItemRows({ items, page, label, column = false }: { items: readon
     <View role="list" aria-label={label}>
       {items.map((item, i) => {
         const at = column ? columns.find((x) => x.id === item.columnId) : undefined;
-        const where = at ? (
+        const place = at ? w.column(at) : went?.(item);
+        const where = place ? (
           <Words as="note" tone="mute" align="end" piece>
-            {w.column(at)}
+            {place}
           </Words>
         ) : null;
         return (
           <View key={item.id} role="listitem" style={[{ borderTopWidth: i || column ? 1 : 0, borderColor: c.hair, paddingVertical: 10 }, wide ? { flexDirection: 'row', alignItems: 'center', gap: 20, minHeight: 56 } : { gap: 6 }]}>
             <View style={wide ? { width: 172 } : null}>
-              <SizeRow item={item} w={w} kept={!wide} />
+              <SizeRow item={item} w={w} kept={!wide} on={on} />
             </View>
             <View style={[LEVEL, wide ? { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 16 } : null]}>
               <NameOf item={item} page={page} large />
-              {wide ? <Kept item={item} w={w} /> : null}
+              {wide ? <Kept item={item} w={w} on={on} /> : null}
             </View>
             <View style={wide ? { width: 190 } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
               <OwnersOf names={item.owners} page={page} />
               {wide ? null : where}
             </View>
-            {wide && column ? (
-              <>
-                <View style={{ width: 96 }}>
-                  <SaidOf item={item} page={page} />
-                </View>
-                <View style={{ minWidth: 90, alignItems: 'flex-end' }}>{where}</View>
-              </>
+            {/* Where it stands, and under it what its owner last said, in the words and whose they are. A past sprint's lists keep one line of columns. */}
+            {wide && (column || on !== undefined) ? (
+              <View style={{ width: 216, alignItems: 'flex-end' }}>
+                {where}
+                {column ? <SaidOf item={item} page={page} /> : null}
+              </View>
             ) : null}
           </View>
         );

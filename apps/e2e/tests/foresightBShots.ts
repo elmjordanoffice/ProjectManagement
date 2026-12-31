@@ -5,7 +5,7 @@ import { exactly } from './plan-pages';
 import { DAY, like, localeOf, notLoaded, SDD, todayReady, toTop, within, wordsOf } from './shot-page';
 import { answerAsDone, failAnswer, rewriteAnswer } from './shot-states';
 import { dependencyRaisedOn } from './database-clock';
-import { moveDay } from './wadi-ghaim';
+import { dayIs } from './wadi-ghaim';
 
 /**
  * The screenshot matrix's shots of Phase 4b's Not heard yet and private review (docs/foresight.md
@@ -38,11 +38,16 @@ export interface ForesightShot {
 /** Puts the two designs back as seeded, while a shot has them done. */
 let designsBack: ((request: APIRequestContext) => Promise<void>) | null = null;
 
-/** The project as journey F7 has it, on 10 March 2027; each step is skipped once done. */
-async function radar(request: APIRequestContext): Promise<void> {
-  await moveDay(request, '2027-03-10');
+/** The day and the two designs as seeded. A shot that fails asks for it at once: the worker after it knows nothing of what it had done. */
+export async function asSeeded(request: APIRequestContext): Promise<void> {
+  await dayIs(request, DAY);
   await designsBack?.(request);
   designsBack = null;
+}
+
+/** The project as journey F7 has it, on 10 March 2027; each step is skipped once done. */
+async function radar(request: APIRequestContext): Promise<void> {
+  await asSeeded(request);
   await ensureReading(request);
   await confirmFacts(request);
   await confirmDates(request);
@@ -66,7 +71,7 @@ const ASKED = '2027-03-24';
 /** Layla's ask for word on Write the solution design document, once. */
 async function askedYousef(request: APIRequestContext): Promise<void> {
   await radar(request);
-  await moveDay(request, ASKED);
+  await dayIs(request, ASKED);
   const { lines } = await trpc<{ lines: Line[] }>(request, 'notHeard.list', { projectId: DEMO.project }, 'query');
   const sdd = lines.find((l) => l.kind === 'commitment' && l.name === SDD)!;
   if (!sdd.asked) await trpc(request, 'notHeard.askForWord', { projectId: DEMO.project, key: sdd.key }, 'mutation');
@@ -151,7 +156,7 @@ export function foresightBShots(): ForesightShot[] {
   return [
     { name: 'not-heard', signedIn: true, path: '/run/not-heard', prepare: radar, ready: notHeard },
     {
-      // "We heard" asks on the page itself how the word came, in the silence's own place.
+      // "We heard" asks on the page itself what was heard, in the silence's own place: the day, which starts at today, a line of what was said, and how it came.
       name: 'not-heard-how',
       signedIn: true,
       path: '/run/not-heard',
@@ -162,10 +167,11 @@ export function foresightBShots(): ForesightShot[] {
         await about(silences(page).first(), w.heard, ar).click();
         const how = page.getByRole('main').getByRole('group', { name: w.how, exact: true });
         await expect(how.getByRole('button')).toHaveCount(Object.keys(w.hows).length);
+        await expect(page.getByRole('textbox', { name: w.cameOn, exact: true })).not.toHaveValue('');
       },
     },
     {
-      // One press settles it: the silence keeps its place, with its words and the way back.
+      // One press settles it: the silence keeps its place, with its words, the way back, and a line to say why.
       name: 'not-heard-not-needed',
       signedIn: true,
       path: '/run/not-heard',
@@ -208,11 +214,13 @@ export function foresightBShots(): ForesightShot[] {
       signedIn: true,
       path: suggested,
       ready: async (page, ar) => {
-        const { locale, m } = wordsOf(ar);
+        const { locale } = wordsOf(ar);
+        const { by, rests } = reviewPageWords(locale, DAY).next;
         await review(page, ar, DESIGN_ACCEPTED);
-        await expect(page.getByRole('radio', { name: within(reviewPageWords(locale, DAY).next.by) })).toBeVisible();
-        const part = await toSuggestion(page);
-        await expect(part.getByText(m.privateReview.suggest.handWritten, { exact: true })).toBeVisible();
+        await expect(page.getByRole('radio', { name: within(by) })).toBeVisible();
+        // What it rests on stands open.
+        await page.getByRole('main').getByRole('button', { name: rests, exact: true }).click();
+        await toSuggestion(page);
       },
     },
     {
@@ -322,7 +330,7 @@ export function foresightBShots(): ForesightShot[] {
         // The first shot of it writes the message; the ones after it find it written.
         await about(party, w.writeTo(QAMAR), ar).or(about(party, partsWords(locale).send.read, ar)).click();
         const letter = page.getByRole('dialog', { name: w.messageTo(QAMAR) });
-        await expect(letter.getByText('We have not yet had word on the following')).toBeVisible();
+        await expect(letter.getByText('We are still waiting for the following from your side')).toBeVisible();
         await expect(letter.getByTestId('loading')).toHaveCount(0);
       },
     },

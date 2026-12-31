@@ -1,4 +1,4 @@
-import { APPLIES_TO_SCHEDULE, changeDates, changeFacts, workOutScenario, type WhatIfBase, type WhatIfChange, type WhatIfPlan } from '@almodeer/domain';
+import { APPLIES_TO_SCHEDULE, changeDates, workOutScenario, type WhatIfBase, type WhatIfChange, type WhatIfPlan } from '@almodeer/domain';
 import { whatIfPageWords, type WhatIfPageWords } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import type { View } from '@/whatIf/useWhatIf';
@@ -38,7 +38,6 @@ const view = (of: WhatIfPlan, id: string, name: string, changes: WhatIfChange[],
   version: 1,
   stale: false,
   applies: changes.some((c) => APPLIES_TO_SCHEDULE.has(c.kind)),
-  facts: changeFacts(of, changes),
   dates: changeDates(of, changes, workOutScenario(of, changes, 'plan', undefined, { chances: false })),
   ...over,
 });
@@ -112,6 +111,7 @@ const stories: Stories = {
   holidays: page('holidays'),
   after: page('messaging'),
   hosting: page('hosting'),
+  longest: alone('Start the training of the reception teams while the materials are being written', [{ kind: 'start', taskId: taskOf('Prepare the training materials'), on: '2027-05-02' }]),
   duration: alone('A longer review', [{ kind: 'duration', taskId: REVIEW, days: 15 }]),
   start: alone('Start in April', [{ kind: 'start', taskId: taskOf('Build appointment booking'), on: '2027-04-18' }]),
   assumption: alone('The hospital’s test system is late', [{ kind: 'assumption', entryId: plan.assumptions[1]!.id, days: 10 }]),
@@ -137,6 +137,7 @@ const stories: Stories = {
   unpaid: page('overlap', { of: unpaid }),
   noPace: page('overlap', { of: slow }),
   fresh: page('new', { params: { change: 'duration', task: REVIEW } }),
+  named: page('new', { params: { change: 'assumption', entry: plan.assumptions[0]!.id } }),
   full: page('new', { params: { change: 'duration', task: REVIEW }, kept: Array.from({ length: 10 }, (_, i) => view(plan, `k${i}`, i ? `Holidays, week ${i}` : four.holidays.name, four.holidays.changes)) }),
   stale: alone(four.overlap.name, four.overlap.changes, {}, { stale: true, workedOutOn: '2027-03-02' }),
   undone: alone(four.overlap.name, four.overlap.changes, {}, { state: 'undone', undone: { by: 'Hana Aziz', on: '2027-03-08' } }),

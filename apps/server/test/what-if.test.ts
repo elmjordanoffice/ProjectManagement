@@ -11,7 +11,7 @@ import { DEMO } from '@almodeer/db';
 import { workOutScenario, type WhatIfChange, type WhatIfResult } from '@almodeer/domain';
 import { planId } from '../../../packages/db/seed/plan';
 import { whatIfScenarios, WHAT_IF_NAMES, type WhatIfKey } from '../../e2e/fixtures/what-if';
-import { confirmContract, P, readAndConfirm, startLiving, stopLiving, WHO, type Living, type Who } from './living-setup';
+import { confirmContract, confirmProposed, fact, instalment, P, readAndConfirm, startLiving, stopLiving, WHO, type Living, type Who } from './living-setup';
 import { message } from './helpers';
 
 let l: Living;
@@ -165,11 +165,11 @@ describe('every kept change’s dates, on both bases, in one answer', () => {
     const all = await layla().whatIf.dates.query({ projectId: P });
     expect([all.paced, all.planAsIs.key.dates, all.planAsIs.missed, all.planAsIs.late, all.planAsIs.moved]).toEqual([true, { earliest: '2027-09-26', likely: '2027-12-08' }, { plan: 6, pace: 6 }, { plan: 24, pace: 24 }, []]);
     const of = (key: WhatIfKey) => all.kept.find((k) => k.id === ids[key])!;
-    const read = (key: WhatIfKey) => [of(key).dates.key.dates.earliest, of(key).dates.key.dates.likely, of(key).dates.missed.plan, of(key).dates.late.plan, of(key).dates.moved.length, of(key).dates.deferred.length, of(key).facts?.facts.kind];
-    expect(read('overlap')).toEqual(['2027-08-31', '2027-11-03', 3, 21, 14, 0, 'overlap']);
-    expect(read('holidays')).toEqual(['2027-10-03', '2027-12-15', 6, 24, 17, 0, 'daysOff']);
-    expect(read('hosting')).toEqual(['2027-09-26', '2027-12-08', 6, 24, 1, 0, 'arrivesLate']);
-    expect(read('messaging')).toEqual(['2027-09-26', '2027-12-08', 6, 23, 0, 1, 'defer']);
+    const read = (key: WhatIfKey) => [of(key).dates.key.dates.earliest, of(key).dates.key.dates.likely, of(key).dates.missed.plan, of(key).dates.late.plan, of(key).dates.moved.length, of(key).dates.deferred.length];
+    expect(read('overlap')).toEqual(['2027-08-31', '2027-11-03', 3, 21, 14, 0]);
+    expect(read('holidays')).toEqual(['2027-10-03', '2027-12-15', 6, 24, 17, 0]);
+    expect(read('hosting')).toEqual(['2027-09-26', '2027-12-08', 6, 24, 1, 0]);
+    expect(read('messaging')).toEqual(['2027-09-26', '2027-12-08', 6, 23, 0, 1]);
     expect([all.applied, all.limit, all.finished]).toEqual([[], 10, false]);
     // Back on their dates only if the rest goes to plan: at the pace so far each still lands late.
     expect([of('overlap').dates.backOnDates.plan.map((c) => c.name).sort(), of('overlap').dates.backOnDates.pace]).toEqual([['Go-live', 'Release for user acceptance testing', 'User acceptance testing complete'], []]);
@@ -298,6 +298,49 @@ describe('at most 10 scenarios not applied (section 6.1)', () => {
     expect((await layla().whatIf.list.query({ projectId: P })).scenarios.some((s) => s.id === longer.id)).toBe(false);
     expect((await l.owner.query<{ duration: number }>('select duration from plan_task where id = $1', [envs.id])).rows[0]!.duration).toBe(envs.duration + 2);
     for (const id of [...made.filter((x) => x !== longer.id), eleventh.id]) await layla().whatIf.remove.mutate({ projectId: P, id });
+  });
+});
+
+describe('the contract as its newest reading has it', () => {
+  const said = async () => {
+    const { money, moves } = (await layla().whatIf.get.query({ projectId: P, id: ids.holidays })).result;
+    return {
+      payments: money.payments.map((p) => [p.label, p.amountMinor, p.dueOn?.earliest]),
+      unread: money.unread,
+      penalties: money.penalties.map((p) => [p.anchor?.name, p.rateMinor]),
+      duties: moves.duties.map((x) => [x.label, x.clause, x.on]),
+    };
+  };
+  let before: Awaited<ReturnType<typeof said>>;
+  let release: Awaited<ReturnType<typeof confirmProposed>>;
+
+  it('counts every payment, penalty and duty once after a second reading, and still knows what the penalty counts from', async () => {
+    // Two duties dated from the plan: test data before testing starts, and the production release with the work that ends in it.
+    await confirmProposed(l, 'hana', (await fact(l, 'obligation', 'anonymised test data')).id, { anchor: { kind: 'task_start', taskId: planId('uat') } });
+    const dated = { mode: 'once', every: null, firstOn: null, event: null, anchor: { kind: 'task_finish', taskId: planId('cutover') }, offset: { n: 0, unit: 'calendar_days', direction: 'after' } } as const;
+    release = await confirmProposed(l, 'layla', (await fact(l, 'deliverable', 'Production release')).id, { label: 'Production release', ...dated });
+    before = await said();
+    expect(before.payments.length).toBeGreaterThan(0);
+    expect(before.payments.every(([, , due]) => due)).toBe(true);
+    expect(before.penalties).toEqual([['Go-live', '2400000']]);
+    expect(before.duties.map(([, clause]) => clause)).toContain('5.3');
+    expect(before.duties.map(([label]) => label)).toContain('Production release');
+    await layla().reading.start.mutate({ projectId: P });
+    await l.built.worker.drain();
+    expect(await said()).toEqual(before);
+  });
+
+  it('leaves out a payment and a duty that the newest reading no longer has, and a rule that was stopped', async () => {
+    const label = before.payments[0]![0] as string;
+    const [payment, duty] = [await instalment(l, label), await fact(l, 'obligation', 'anonymised test data')];
+    for (const f of [payment, duty]) await layla().reading.review.mutate({ action: 'reject', itemId: f.id, version: f.version, reason: 'not_relevant' });
+    const now = await said();
+    expect(now.payments.map(([l]) => l)).not.toContain(label);
+    expect(now.payments).toHaveLength(before.payments.length - 1);
+    expect(now.duties.map(([, clause]) => clause)).not.toContain('5.3');
+    expect(now.duties.map(([label]) => label)).toContain('Production release');
+    await layla().dates.stop.mutate({ id: release.id, version: release.version });
+    expect((await said()).duties.map(([label]) => label)).not.toContain('Production release');
   });
 });
 

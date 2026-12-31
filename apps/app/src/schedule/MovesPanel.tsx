@@ -6,16 +6,16 @@ import { useLook } from '../kit/look';
 import { ListPanel } from '../kit/parts';
 import type { PlanSnapshot } from '../plan/data';
 import { goesOnFrom, movedIn } from '../plan/moved';
-import { useMoveGroups } from '../plan/moveGroups';
+import { movedEnd, moveGroups } from '../plan/moveGroups';
 import { initialsOf } from '../ui/initials';
 import { rowsOf } from './work';
 
 type Preview = AppRouterOutputs['plan']['moveUnfinishedPreview'];
 
-/** What the move would do, by name: every task that moves and where it goes, the contract dates missed by it, and the work that a date of its own holds. */
+/** What the move would do, by name: every task that moves and where it goes, the end of the plan, the contract dates missed by it, and the work that a date of its own holds. */
 export function MovesPanel({ preview, snapshot, w, onOpen, onClose }: { preview: Preview; snapshot: PlanSnapshot; w: ScheduleWords; onOpen: (taskId: string) => void; onClose: () => void }) {
   const { m } = useLook();
-  const { today, planEnd } = preview;
+  const { today } = preview;
   const rows = useMemo(() => rowsOf(snapshot), [snapshot]);
   const open = (id: string) => ({ onPress: () => onOpen(id) });
   const rowOf = (moved: Preview['moved'][number]) => {
@@ -36,7 +36,6 @@ export function MovesPanel({ preview, snapshot, w, onOpen, onClose }: { preview:
   // How each of what was planned before today goes on; the rest only follow, which stands over them.
   const how = new Map(before.map((x) => [x.taskId, interpolate({ starts: m.plan.moveStarts, resumes: m.plan.moveResumes, follows: m.plan.moveFollows }[x.how], { date: w.day(goesOnFrom(preview, x)) })]));
   const told = groups.map((group) => ({ ...group, items: group.items.map((item) => ({ ...item, note: [item.note, how.get(item.id)].filter(Boolean).join(' · ') || undefined })) }));
-  const more = useMoveGroups(preview, open, w.day);
-  const ends = planEnd.before === planEnd.after ? null : interpolate(m.plan.movePlanEnd, { before: w.day(planEnd.before), after: w.day(planEnd.after) });
-  return <ListPanel {...list} note={[note, ends].filter(Boolean).join(' ')} groups={[...told, ...more]} open onClose={onClose} />;
+  const more = moveGroups(m, preview, open, w.day);
+  return <ListPanel {...list} note={[note, movedEnd(m, preview, w.day)].filter(Boolean).join(' ')} groups={[...told, ...more]} open onClose={onClose} />;
 }

@@ -1,10 +1,12 @@
 import { useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { addCalendarDays, type AcceptedMilestone, type Confidence, type DecisionOutcome, type Matter, type OpenQuestion } from '@almodeer/domain';
+import type { AppRouterInputs } from '@almodeer/server/router';
 import { useCommitments } from '../commitments/data';
 import { vibrate } from '../kit/vibrate';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { useMatters } from '../matters/data';
+import { useRefreshMoney } from '../money/data';
 import { usePlanActions } from '../plan/actions';
 import { useCalendar, usePlan } from '../plan/data';
 import { refreshFromPlan } from '../plan/refresh';
@@ -52,6 +54,7 @@ export function useDayActs(projectId: string, today: string) {
   const client = useTRPCClient();
   const qc = useQueryClient();
   const plan = usePlanActions();
+  const rereadDecisions = useRefreshMoney();
   const change = <I, O>(kind: string, run: (input: I) => Promise<O>, reread: () => unknown = () => undefined) => ({
     // A change with a name of its own is heard on its way back, and what needs the person is read again then, once (lib/query.ts).
     mutationKey: [['today', kind]],
@@ -90,10 +93,11 @@ export function useDayActs(projectId: string, today: string) {
   const decide = useMutation(
     change(
       'decide',
-      (input: { id: string; version: number; optionId: string; reason: string }) => client.sponsor.answer.mutate(input),
+      (input: { id: string; version: number; optionId: string; reason: string | null }) => client.sponsor.answer.mutate(input),
       () => Promise.all([trpc.sponsor, trpc.status, trpc.decisions, trpc.comments].map((part) => qc.invalidateQueries(part.pathFilter()))),
     ),
   );
+  const settle = useMutation(change('settle', (input: AppRouterInputs['decisions']['decide']) => client.decisions.decide.mutate(input), rereadDecisions));
   // What was said is progress too: the plan, the task, and what the manager is shown of either.
   const saidAgain = () => Promise.all([trpc.commitments, trpc.plan, trpc.tasks, trpc.people, trpc.briefs, trpc.notHeard].map((part) => qc.invalidateQueries(part.pathFilter())));
   const word = useMutation(
@@ -128,15 +132,17 @@ export function useDayActs(projectId: string, today: string) {
     },
     answer: (question: OpenQuestion, given: Answered) => answer.mutateAsync({ question, given }),
     notYet: (question: OpenQuestion, note: string) => notYet.mutateAsync({ key: question.key, note }),
-    /** Puts the matter off until this day next week, and gives the way back. */
-    putOff: async (parts: string[]) => {
-      await putOff.mutateAsync({ parts, until: addCalendarDays(today, WEEK) });
+    /** Puts the matter off for so many days, a week unless it says otherwise, and gives the way back. */
+    putOff: async (parts: string[], days = WEEK) => {
+      await putOff.mutateAsync({ parts, until: addCalendarDays(today, days) });
       return () => putOff.mutateAsync({ parts, until: null });
     },
     /** Moves the work as the preview showed it. Null when the plan has changed since: it is read again then. */
     move: (preview: MovePreview) => plan.moveUnfinished(preview.updates.map(({ taskId, version }) => ({ taskId, version }))),
-    /** The sponsor's answer, with its reason. It is a decision, so it stands: there is no way back from here. */
-    decide: (input: { id: string; version: number; optionId: string; reason: string }) => decide.mutateAsync(input),
+    /** The sponsor's answer, with its reason where there is one. It is a decision, so it stands: there is no way back from here. */
+    decide: (input: { id: string; version: number; optionId: string; reason: string | null }) => decide.mutateAsync(input),
+    /** The project's own decision, with its reason. Once it is kept it stands. */
+    settle: (input: AppRouterInputs['decisions']['decide']) => settle.mutateAsync(input),
     /** The client's answer to a delivery. It is dated and signed, so it stands: there is no way back from here. */
     accept: (input: { id: string; version: number; accept: boolean; note: string | null }) => accept.mutateAsync(input),
     /** What somebody says of their own work, and the way to take it back today. */

@@ -11,7 +11,7 @@ import type { AgileNav, SprintView } from '@almodeer/domain';
 import type { CountUnitWord } from '@almodeer/i18n';
 import { useInFrame } from '../kit/frame/FrameTop';
 import { useLook } from '../kit/look';
-import { Filter, Go, Loading, Menu, NotLoaded, NotShared, Second, Tool } from '../kit/parts';
+import { Empty, Filter, Go, Loading, Menu, NotLoaded, NotShared, Second, Tool } from '../kit/parts';
 import type { MenuWay } from '../kit/parts/contract';
 import { Words } from '../kit/Words';
 import { Workbench } from '../kit/Workbench';
@@ -19,6 +19,7 @@ import { usePlanLive } from '../plan/data';
 import { useHeard } from '../plan/said';
 import { SaidBar } from '../schedule/Bars';
 import { useAgileNav } from '../shell/nav';
+import { PAGE_HREF } from '../shell/navOrder';
 import { ItemPanel } from '../shell/parts';
 import { ArrowsClockwiseIcon, CheckCircleIcon, ClockCounterClockwiseIcon, DotsThreeIcon, KanbanIcon, PlusIcon, XIcon } from '../ui/icons';
 import { BoardView } from './BoardView';
@@ -30,6 +31,7 @@ import { GivePanel } from './GivePanel';
 import { barsOf, LeftView, Records } from './LeftView';
 import { OwnerPanel } from './OwnerPanel';
 import { AddItemPanel, AnswersPanel, CancelPanel, FullPanel, MeansPanel, PastPanel, PastRows } from './Panels';
+import { Goal, stuckIn } from './pieces';
 import { PastDrawing, useTall } from './Points';
 import { StandupView } from './StandupView';
 import { useSprintWords, useWork, type Work } from './useWork';
@@ -42,6 +44,7 @@ export default function SprintScreen() {
   usePlanLive();
   const nav = useAgileNav();
   const { m, layout } = useLook();
+  const { view } = useLocalSearchParams<{ view?: string }>();
   const sprint = useSprint();
   const board = useBoard();
   const w = useSprintWords(sprint.data?.today ?? '');
@@ -59,7 +62,7 @@ export default function SprintScreen() {
       ) : failed ? (
         <NotLoaded error={failed.error} onRetry={() => void Promise.all([sprint.refetch(), board.refetch()])} />
       ) : (
-        <Loading blocks={layout === 'phone' ? [{ kind: 'button' }, { kind: 'rows', count: 4 }] : [{ kind: 'title' }, { kind: 'drawing', height: 420 }]} />
+        <Loading blocks={layout === 'phone' ? [{ kind: 'button' }, { kind: 'rows', count: 4 }] : view === 'sprint' ? [{ kind: 'title' }, { kind: 'drawing', height: 360, ...(layout === 'desktop' ? { beside: 356 } : null) }, { kind: 'rows', count: 3 }] : [{ kind: 'title' }, { kind: 'drawing', height: 420 }]} />
       )}
     </Workbench>
   );
@@ -100,9 +103,9 @@ function Desk({ data, board, offer }: { data: Running; board: BoardPage; offer: 
   const span = w.span(sprint.startsOn, sprint.endsOn);
   const strip = tally.total > 0 ? <StripOf page={page} unit={unit} tally={tally} togo={togo} over={burndown.case === 'past_end'} /> : null;
   const goal = sprint.goal ? (
-    <Words as={phone ? 'body' : 'note'} record="whole" weight="400" balance={false} style={{ flexShrink: 1 }}>
+    <Goal w={w} small={!phone}>
       {sprint.goal}
-    </Words>
+    </Goal>
   ) : null;
   const wide = scale < 1.5;
   const row =
@@ -138,6 +141,9 @@ function Desk({ data, board, offer }: { data: Running; board: BoardPage; offer: 
     <View style={{ paddingBottom: 6 }}>{goal}</View>
   ) : null;
   const records = <Records data={{ today: data.today, sprint, ...rituals }} w={w} />;
+  const height = useTall();
+  // What the sprints before it finished, where this one holds nothing yet.
+  const bars = barsOf(data, w.sprint).filter((bar) => bar.href);
   return (
     <Workbench
       name={w.sprint(sprint)}
@@ -163,7 +169,7 @@ function Desk({ data, board, offer }: { data: Running; board: BoardPage; offer: 
       }
       row={row}
       foot={said ? <SaidBar said={said} w={w.schedule} onGone={hush} onBack={() => undefined} /> : undefined}
-      flow={view !== 'board'}
+      flow={view !== 'board' || !items.length}
     >
       {closing && phone ? (
         <View style={{ marginTop: 4, marginBottom: 14 }}>
@@ -172,7 +178,13 @@ function Desk({ data, board, offer }: { data: Running; board: BoardPage; offer: 
           </Go>
         </View>
       ) : null}
-      {view === 'board' ? (
+      {view !== 'standup' && !items.length ? (
+        <View style={{ gap: 40 }}>
+          <Empty title={w.left.noItems.title} words={w.left.noItems.words} start={data.can.plan ? { words: w.toBacklog, href: PAGE_HREF.backlog } : undefined} />
+          {bars.length ? <PastDrawing bars={bars} average={data.velocity.average} unit={data.velocity.unit} w={w} scale={{ most: Math.max(1, ...bars.flatMap((b) => [b.planned ?? 0, b.done])), height }} /> : null}
+          {records}
+        </View>
+      ) : view === 'board' ? (
         <BoardView
           page={page}
           before={
@@ -180,7 +192,7 @@ function Desk({ data, board, offer }: { data: Running; board: BoardPage; offer: 
               {over}
               {phone ? (
                 <View style={{ marginTop: over ? -8 : 0 }}>
-                  <Filter small label={w.board.column} kinds={columns.filter((c) => c.count).map((c) => ({ id: c.id, words: w.column(c), count: c.count }))} chosen={shown?.id ?? ''} onChoose={page.pick} />
+                  <Filter small label={w.board.column} kinds={columns.filter((c) => c.count).map((c) => ({ id: c.id, words: w.column(c), count: c.count, calls: stuckIn(w, c) }))} chosen={shown?.id ?? ''} onChoose={page.pick} />
                 </View>
               ) : null}
             </>
@@ -255,7 +267,6 @@ function StripOf({ page, unit, tally, togo, over }: { page: Work; unit: CountUni
 /** No sprint runs: when the next one can start, and what the last ones finished. */
 function NoneRuns({ data }: { data: SprintPage }) {
   const w = useSprintWords(data.today);
-  const router = useRouter();
   const height = useTall();
   const { next, velocity, past, can, today } = data;
   const bars = useMemo(() => barsOf(data, w.sprint), [data, w]);
@@ -263,20 +274,8 @@ function NoneRuns({ data }: { data: SprintPage }) {
   const says = next ? w.of(next.startsOn <= today ? w.none.nextNow : w.none.next, next, { date: w.long(next.startsOn) }) : w.none.noNext;
   return (
     <Workbench name={w.page} flow>
-      <View style={{ gap: 40, paddingTop: 12, maxWidth: 680 }}>
-        <View style={{ gap: 14 }}>
-          <View style={{ gap: 4 }}>
-            <Words as="title" heading={2}>
-              {w.none.title}
-            </Words>
-            <Words tone="mute">{says}</Words>
-          </View>
-          {can.plan ? (
-            <View style={{ flexDirection: 'row' }}>
-              {next ? <Go onPress={() => router.push('/run/sprint/next' as Href)}>{w.of(w.plan, next)}</Go> : <Second onPress={() => router.push('/plan/backlog' as Href)}>{w.toBacklog}</Second>}
-            </View>
-          ) : null}
-        </View>
+      <View style={{ gap: 40, maxWidth: 680 }}>
+        <Empty title={w.none.title} words={says} start={!can.plan ? undefined : next ? { words: w.of(w.plan, next), href: '/run/sprint/next' } : { words: w.toBacklog, href: PAGE_HREF.backlog }} />
         {bars.length ? <PastDrawing bars={bars} average={velocity.average} unit={velocity.unit} w={w} scale={{ most, height }} /> : null}
         {past.length ? (
           <View style={{ gap: 6 }}>

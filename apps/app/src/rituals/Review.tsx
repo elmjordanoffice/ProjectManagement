@@ -96,9 +96,10 @@ function Opened({ name, back, ...page }: ReviewPage & { name: string; back: Reac
         {go}
       </View>
     ) : undefined;
-  const facts = review
+  const stands = review
     ? [w.fill(w.ritual.on, { date: w.long(review.heldOn) }), review.people.length ? w.count(w.ritual.took, review.people.length) : null, w.fill(w.ritual.by, { name: w.own(review.recordedBy) })]
     : [!sprint.offered ? w.fill(r.notYet, { date: w.long(sprint.endsOn) }) : starts ? w.fill(w.ritual.will, { date: w.long(record.day) }) : r.notRecorded];
+  const facts = [w.onTheWay(unit, figures.added), ...stands];
   const next = review?.nextLine ? (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 10 }}>
       <Words as="note" weight="600" piece>
@@ -129,6 +130,7 @@ function Opened({ name, back, ...page }: ReviewPage & { name: string; back: Reac
         <View style={beside ? { flexDirection: 'row', alignItems: 'flex-start', gap: 48 } : { gap: 34 }}>
           <View style={beside ? { flex: 1, minWidth: 0 } : null}>
             <Done {...page} />
+            <NotDone {...page} />
           </View>
           {review || can.record ? (
             <View style={beside ? { width: 380 } : null}>
@@ -217,6 +219,29 @@ function Done(page: ReviewPage) {
         <Words tone="mute">{r.nothingDone}</Words>
       )}
       {open && asks.length ? <AnswersPanel {...page} items={asks} phone={layout === 'phone'} onClose={() => turn(false)} /> : null}
+    </View>
+  );
+}
+
+/** What was in the sprint and wasn't done, each with where it went: the count over the page is of all of them. */
+function NotDone({ view, w }: ReviewPage) {
+  const { c } = useLook();
+  if (!view.left.length) return null;
+  return (
+    <View style={{ marginTop: 28 }}>
+      <Words weight="600" heading={2} balance={false} style={{ marginBottom: 6 }}>
+        {w.one.open}
+      </Words>
+      <View role="list" aria-label={w.one.open}>
+        {view.left.map((item) => (
+          <View key={item.id} role="listitem" style={[LEVEL, { borderTopWidth: 1, borderColor: c.hair, paddingVertical: 12, gap: 2 }]}>
+            <Words record="whole" weight="400" balance={false}>
+              {item.name}
+            </Words>
+            <Facts of={[item.estimateTenths === null ? null : w.size('points', item.estimateTenths / 10), item.here ? null : item.to ? w.fill(w.ritual.movedTo, { sprint: w.sprint(item.to) }) : w.ritual.movedBack]} />
+          </View>
+        ))}
+      </View>
     </View>
   );
 }

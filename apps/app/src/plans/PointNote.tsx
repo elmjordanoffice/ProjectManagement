@@ -21,7 +21,7 @@ import { DeputyStone } from '../ui/DeputyStone';
 import { domProps, web } from '../ui/web';
 import { isRegisterPlan, LIMITS, PLAN_REGISTER } from '@almodeer/domain';
 import { sectionWordsIn } from './parts';
-import { filledIn, roundBlank, theNumber, type PointCard } from './points';
+import { filledIn, hasEntry, roundBlank, theNumber, type PointCard } from './points';
 import type { Desk } from './usePlan';
 import type { Points } from './usePoints';
 
@@ -29,6 +29,8 @@ export interface PointNoteProps {
   card: PointCard;
   desk: Desk;
   points: Points;
+  /** It has the page's one way to the register that the plan is written in. */
+  leads: boolean;
   why: (error: unknown) => string;
   /** Goes to the words it is about, to change them there. */
   onChange: (card: PointCard) => void;
@@ -138,7 +140,7 @@ const Quiet = ({ ofPlan, children }: { ofPlan?: boolean; children: ReactNode }) 
 );
 
 function Open(props: PointNoteProps) {
-  const { card, desk, points, why, onChange, onFill } = props;
+  const { card, desk, points, leads, why, onChange, onFill } = props;
   const { locale } = useLook();
   const w = planPageWords(locale).point;
   const title = useTitle(props);
@@ -150,6 +152,7 @@ function Open(props: PointNoteProps) {
   // Where somebody else wrote in the same section, the page says that and has the way on.
   const notSaved = failed && !desk.written.meanwhile ? <NotSaved error={failed} why={why(failed)} /> : null;
   const { kind } = desk.page;
+  const entry = hasEntry(kind, card) ? card.entryId : null;
   const { language } = desk.content;
   const no = (
     <Act small onPress={() => setForm('no')} landing={`no:${card.id}`}>
@@ -192,9 +195,9 @@ function Open(props: PointNoteProps) {
     ),
     register: (
       <>
-        {isRegisterPlan(kind) ? (
-          <Second small href={registerHref(PLAN_REGISTER[kind], (kind === 'risks' || kind === 'stakeholders') && card.entryId ? card.entryId : undefined)}>
-            {w.register}
+        {isRegisterPlan(kind) && (entry || leads) ? (
+          <Second small href={registerHref(PLAN_REGISTER[kind], entry ?? undefined)}>
+            {entry ? w.entry : w.register}
           </Second>
         ) : null}
         {no}

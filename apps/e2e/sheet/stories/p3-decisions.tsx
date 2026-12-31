@@ -1,6 +1,6 @@
 import type { AppRouterOutputs } from '@almodeer/server/router';
-import { PlanDecisions, RunDecisions } from '@/decisions/LogPage';
-import TablePage from '@/decisions/TablePage';
+import { DecisionsPage, LessonsPage } from '@/decisions/LogPage';
+import { TablePage } from '@/decisions/TablePage';
 import { listOf, readBy, type Reader } from '../answers/p3Decisions';
 import { draft, lessons, NO_LESSONS, offers, type Offers } from '../answers/p3Lessons';
 import { finished } from '../answers/p3Risks';
@@ -13,6 +13,8 @@ interface Of {
   who?: Reader;
   list?: List;
   params?: Record<string, string>;
+  /** The page of the lessons, in the place of the decisions'. */
+  lessons?: boolean;
   press?: readonly RegExp[];
   over?: Answers;
   table?: boolean;
@@ -23,15 +25,11 @@ const reach = (who: Reader) => ({ 'registerPages.reach': { views: who === 'layla
 const base = ({ who = 'layla', list, over }: Of): Answers => ({ ...readBy(who), ...reach(who), 'decisions.list': list ?? listOf('demo', who), 'registers.entries': NO_LESSONS, 'lessons.offers': { ...offers, offers: [] }, ...over });
 const NONE: readonly RegExp[] = [];
 
-const plan = (of: Of = {}) =>
-  served({ at: of.table ? '/plan/decisions/table' : '/plan/decisions', params: of.params ?? {}, answers: base(of) }, function Plan() {
+const page = (of: Of = {}) =>
+  served({ at: `/run/${of.lessons ? 'lessons' : 'decisions'}${of.table ? '/table' : ''}`, params: of.params ?? {}, answers: base(of) }, function Pressed() {
     usePressed(of.press ?? NONE);
-    return of.table ? <TablePage /> : <PlanDecisions />;
-  });
-const run = (of: Of = {}) =>
-  served({ at: '/run/decisions', params: of.params ?? {}, answers: base(of) }, function Run() {
-    usePressed(of.press ?? NONE);
-    return <RunDecisions />;
+    if (of.table) return <TablePage of={of.lessons ? 'lessons' : 'log'} />;
+    return of.lessons ? <LessonsPage /> : <DecisionsPage />;
   });
 
 const demo = listOf('demo');
@@ -54,54 +52,54 @@ const kept: Answers = { 'registers.entries': lessons };
 const drafted: Answers = { 'registers.entries': { ...lessons, drafts: [draft] } };
 const answered: Offers = { ...offers, offers: offers.offers.map((o, i) => (i === 0 ? { ...o, answer: 'useful' as const } : i === 1 ? { ...o, answer: 'made_risk' as const, riskId: '01a2a6e6-0000-7000-8000-000000000002' } : { ...o, answer: 'not_relevant' as const })) };
 const [first] = lessons.entries;
-const LESSONS = { view: 'lessons' };
 /** Writes a lesson down, with who answers for it in sight. */
 const OWNER = [/^Write a lesson$|^كتابة درس$/, /^What it cost, and more$|^تكلفته، والمزيد$/];
 const OTHERS = { view: 'from-others' };
 
 export default {
-  demo: plan(),
-  more: plan({ list: more }),
-  past: plan({ list: past }),
-  back: plan({ list: { ...demo, decisions: demo.decisions.filter((d) => d.status === 'decided') } }),
-  better: plan({ list: better }),
-  worse: plan({ list: last }),
-  askedAgain: plan({ list: asked }),
-  decidedAgain: plan({ list: settled }),
-  many: plan({ list: many }),
-  decidedOnly: plan({ list: many, params: { filter: 'decided' } }),
-  coManager: plan({ who: 'hana', list: listOf('more', 'hana') }),
-  sponsor: plan({ who: 'omar', list: listOf('demo', 'omar') }),
-  member: plan({ who: 'yousef', list: listOf('more', 'yousef') }),
-  empty: plan({ list: { ...demo, decisions: [] } }),
-  adding: plan({ press: [/^A question to decide$|^سؤال للبتّ فيه$/] }),
-  exporting: plan({ press: [/^Export$|^تصدير$/] }),
-  finished: plan({ list: more, over: finished }),
-  loading: plan({ over: { 'registerPages.reach': undefined } }),
-  failed: plan({ over: { 'decisions.list': new Refused('INTERNAL_SERVER_ERROR') } }),
-  run: run({ list: more }),
-  runClear: run({ list: { ...demo, decisions: [] } }),
-  runLookBack: run({ list: more, params: { view: 'lookback' } }),
-  lessons: plan({ params: LESSONS, over: kept }),
-  lessonsDrafted: plan({ params: LESSONS, over: drafted }),
+  demo: page(),
+  /** Two of the days its answers are wanted on stand side by side. */
+  more: page({ list: more }),
+  past: page({ list: past }),
+  back: page({ list: { ...demo, decisions: demo.decisions.filter((d) => d.status === 'decided') } }),
+  better: page({ list: better }),
+  worse: page({ list: last }),
+  askedAgain: page({ list: asked }),
+  decidedAgain: page({ list: settled }),
+  many: page({ list: many }),
+  decidedOnly: page({ list: many, params: { view: 'decided' } }),
+  coManager: page({ who: 'hana', list: listOf('more', 'hana') }),
+  sponsor: page({ who: 'omar', list: listOf('demo', 'omar') }),
+  member: page({ who: 'yousef', list: listOf('more', 'yousef') }),
+  empty: page({ list: { ...demo, decisions: [] } }),
+  adding: page({ press: [/^Add a question$|^إضافة سؤال$/] }),
+  exporting: page({ press: [/^Export$|^تصدير$/] }),
+  finished: page({ list: more, over: finished }),
+  loading: page({ over: { 'registerPages.reach': undefined } }),
+  failed: page({ over: { 'decisions.list': new Refused('INTERNAL_SERVER_ERROR') } }),
+  lookBack: page({ list: more, params: { view: 'lookback' } }),
+  lessons: page({ lessons: true, over: kept }),
+  lessonsDrafted: page({ lessons: true, over: drafted }),
   /** Two drafts, and nothing that is done with them is kept. */
-  lessonsLost: plan({ params: LESSONS, over: { 'registers.entries': { ...lessons, drafts: [draft, { ...draft, id: '01a2a6e6-0000-7000-8000-000000000002', title: 'The test data came a week after the test plan.' }] }, 'registers.setAside': new Refused('INTERNAL_SERVER_ERROR') } }),
-  lessonsNone: plan({ params: LESSONS }),
-  lesson: plan({ params: { ...LESSONS, entry: first!.id }, over: kept }),
-  lessonDraft: plan({ params: { ...LESSONS, entry: draft.id }, over: drafted }),
-  lessonConfirms: plan({ params: LESSONS, over: drafted, press: [/^Confirm it|^تأكيده/] }),
-  lessonWritten: plan({ params: LESSONS, over: kept, press: [/^Write a lesson$|^كتابة درس$/] }),
-  lessonOwner: plan({ params: LESSONS, over: kept, press: OWNER }),
-  lessonOwnerWaits: plan({ params: LESSONS, over: { ...kept, 'projects.people': undefined }, press: OWNER }),
-  lessonOwnerFailed: plan({ params: LESSONS, over: { ...kept, 'projects.people': new Refused('INTERNAL_SERVER_ERROR') }, press: OWNER }),
-  lessonCosts: plan({ params: { ...LESSONS, entry: first!.id }, over: kept, press: [/^Correct it$|^تصحيحه$/] }),
-  offered: plan({ params: OTHERS, over: { 'lessons.offers': offers } }),
-  offeredAnswered: plan({ params: OTHERS, over: { 'lessons.offers': answered } }),
-  offeredFinished: plan({ params: OTHERS, over: { 'lessons.offers': offers, ...finished } }),
-  offeredNone: plan({ params: OTHERS }),
-  table: plan({ table: true, list: last }),
-  tableReplaced: plan({ table: true, list: settled }),
-  tableLessons: plan({ table: true, params: LESSONS, over: kept }),
-  tableEmpty: plan({ table: true, list: { ...demo, decisions: [] } }),
-  tableNotShared: plan({ table: true, who: 'omar', over: { 'registerPages.reach': { views: { log: false, lessons: false, 'from-others': false } }, 'decisions.list': { ...demo, decisions: [] } } }),
+  lessonsLost: page({ lessons: true, over: { 'registers.entries': { ...lessons, drafts: [draft, { ...draft, id: '01a2a6e6-0000-7000-8000-000000000002', title: 'The test data came a week after the test plan.' }] }, 'registers.setAside': new Refused('INTERNAL_SERVER_ERROR') } }),
+  lessonsNone: page({ lessons: true }),
+  /** Someone who is named in a lesson and in no decision. */
+  lessonsAlone: page({ who: 'yousef', lessons: true, list: { ...listOf('demo', 'yousef'), decisions: [] }, over: { ...kept, 'registerPages.reach': { views: { log: false, lessons: true, 'from-others': false } } } }),
+  lesson: page({ lessons: true, params: { entry: first!.id }, over: kept }),
+  lessonDraft: page({ lessons: true, params: { entry: draft.id }, over: drafted }),
+  lessonConfirms: page({ lessons: true, over: drafted, press: [/^Confirm it|^تأكيده/] }),
+  lessonWritten: page({ lessons: true, over: kept, press: [/^Write a lesson$|^كتابة درس$/] }),
+  lessonOwner: page({ lessons: true, over: kept, press: OWNER }),
+  lessonOwnerWaits: page({ lessons: true, over: { ...kept, 'projects.people': undefined }, press: OWNER }),
+  lessonOwnerFailed: page({ lessons: true, over: { ...kept, 'projects.people': new Refused('INTERNAL_SERVER_ERROR') }, press: OWNER }),
+  lessonCosts: page({ lessons: true, params: { entry: first!.id }, over: kept, press: [/^Correct it$|^تصحيحه$/] }),
+  offered: page({ lessons: true, params: OTHERS, over: { 'lessons.offers': offers } }),
+  offeredAnswered: page({ lessons: true, params: OTHERS, over: { 'lessons.offers': answered } }),
+  offeredFinished: page({ lessons: true, params: OTHERS, over: { 'lessons.offers': offers, ...finished } }),
+  offeredNone: page({ lessons: true, params: OTHERS }),
+  table: page({ table: true, list: last }),
+  tableReplaced: page({ table: true, list: settled }),
+  tableLessons: page({ table: true, lessons: true, over: kept }),
+  tableEmpty: page({ table: true, list: { ...demo, decisions: [] } }),
+  tableNotShared: page({ table: true, who: 'omar', over: { 'registerPages.reach': { views: { log: false, lessons: false, 'from-others': false } }, 'decisions.list': { ...demo, decisions: [] } } }),
 };

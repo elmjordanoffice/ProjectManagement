@@ -3,16 +3,18 @@
  * project that the person may see, newest first, with who asked, how much was kept and dropped, and
  * what became of it. Row-level security decides whose jobs are listed, and the section shows only
  * for the roles that can have any (section 13): the managers, the team and the sponsor. No prompt,
- * no answer text and no score is ever shown; a hand-written test answer says so.
+ * no answer text and no score is ever shown; an answer written by hand is marked. Several jobs of
+ * one kind on one day stand in one row that opens.
  */
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { ProjectRole } from '@almodeer/domain';
-import { formatDate, frameWords, interpolate, isolate, keptDroppedText } from '@almodeer/i18n';
+import { formatDate, formatNumber, frameWords, interpolate, isolate, keptOf } from '@almodeer/i18n';
 import { DeputyDid, useLook, type Deed } from '../kit';
 import { useTRPC } from '../lib/trpc';
 import { useProject } from '../screens/hooks';
 import { useSession } from '../state/session';
 import type { DeputyAction } from './data';
+import { logDays, shared } from './logDays';
 import { logOutcome } from './words';
 import { CUSTOM_PAGE } from '../reports/page/hrefs';
 
@@ -46,7 +48,7 @@ function hrefFor(subject: DeputyAction['subject'], task: DeputyAction['task']): 
       return '/plan';
     // Options for a decision, or the reading of a client request, open the decision; a request's decision links on to its request.
     case 'decision':
-      return `/plan/decisions/${subject.id}`;
+      return `/run/decisions/${subject.id}`;
     // The words of a report open the report.
     case 'outgoing':
       return `/report/reports/${subject.id}`;
@@ -64,21 +66,40 @@ export function DeputyLog({ onOpen }: { onOpen?: () => void }) {
   const d = m.deputyLog;
   const log = useInfiniteQuery(trpc.deputy.actions.infiniteQueryOptions({ projectId: project?.id ?? '' }, { enabled: !!project, getNextPageParam: (last) => last.nextCursor ?? undefined }));
   const actions = log.data?.pages.flatMap((p) => p.actions) ?? [];
-  const deed = (a: DeputyAction): Deed => {
-    const href = a.status === 'succeeded' ? hrefFor(a.subject, a.task) : null;
+  const asked = (by: string) => (by ? interpolate(d.askedBy, { name: isolate(by) }) : d.whenOpened);
+  const became = (a: DeputyAction) => {
     const outcome = logOutcome(a);
-    const became = outcome === null ? null : outcome === 'failed' ? d.failed : outcome === 'waiting' ? d.waiting : d.outcomes[outcome];
+    return outcome === null ? null : outcome === 'failed' ? d.failed : outcome === 'waiting' ? d.waiting : d.outcomes[outcome];
+  };
+  const note = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join(' · ');
+  // Where every answer was written by hand, the log says so once. What failed has none.
+  const gave = actions.filter((a) => a.status === 'succeeded');
+  const demo = gave.length > 0 && gave.every((a) => a.handWritten);
+  /** `among`: it stands in a row of several of its kind, so it is known by what it was about; who asked is said there where one person asked for them all. */
+  const deed = (a: DeputyAction, { among = false, by = true } = {}): Deed => {
+    const href = a.status === 'succeeded' ? hrefFor(a.subject, a.task) : null;
+    const about = a.about && 'plan' in a.about ? m.planKinds[a.about.plan] : a.about?.title;
     return {
       id: a.id,
-      words: d.tasks[a.task],
-      // A test's own answer is marked, so that it is never read as Deputy's work.
-      note: [interpolate(d.askedBy, { name: isolate(a.requestedBy) }), became, a.handWritten ? d.handWritten : null].filter(Boolean).join(' · '),
-      end: a.kept + a.dropped > 0 ? keptDroppedText(locale, a.kept, a.dropped) : undefined,
+      words: (among && about) || d.tasks[a.task],
+      note: note(by ? asked(a.requestedBy) : null, became(a), a.kept + a.dropped > 0 ? keptOf(locale, a.kept, a.dropped) : null),
       open: href ? { href, before: onOpen } : null,
+      demo: a.handWritten && a.status === 'succeeded' && !demo,
+    };
+  };
+  const row = (did: readonly DeputyAction[]): Deed => {
+    const [first] = did as [DeputyAction];
+    if (did.length === 1) return deed(first);
+    const by = shared(did, (a) => a.requestedBy);
+    return {
+      id: first.id,
+      words: interpolate(d.several, { what: d.many[first.task], count: formatNumber(locale, did.length) }),
+      note: note(by === null ? null : asked(by), shared(did, became)),
+      did: did.map((a) => deed(a, { among: true, by: by === null })),
     };
   };
   // The project's days, which the server gives as calendar dates, newest first.
-  const days = [...new Set(actions.map((a) => a.on))].map((on) => ({ day: on === today ? frameWords(locale).today : formatDate(locale, on, 'medium'), did: actions.filter((a) => a.on === on).map(deed) }));
+  const days = logDays(actions).map(({ on, did }) => ({ day: on === today ? frameWords(locale).today : formatDate(locale, on, 'medium'), did: did.map(row) }));
   const status = log.isPending
     ? { words: m.common.loading }
     : log.isError
@@ -86,5 +107,5 @@ export function DeputyLog({ onOpen }: { onOpen?: () => void }) {
       : days.length
         ? null
         : { words: d.none };
-  return <DeputyDid days={days} status={status} more={log.hasNextPage && !log.isFetchingNextPage ? { words: d.more, onPress: () => void log.fetchNextPage() } : null} />;
+  return <DeputyDid days={days} demo={demo} status={status} more={log.hasNextPage && !log.isFetchingNextPage ? { words: d.more, onPress: () => void log.fetchNextPage() } : null} />;
 }

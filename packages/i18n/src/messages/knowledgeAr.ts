@@ -69,25 +69,6 @@ export const knowledgeAr: typeof knowledgeEn = {
   },
 
   offers: {
-    view: 'من مشاريع أخرى',
-    sentence: plural({
-      zero: 'لا يناسب هذا المشروع أي درس من مشاريع أخرى بعد.',
-      one: 'قد يفيد هنا درس واحد من مشاريع أخرى.',
-      two: 'قد يفيد هنا درسان من مشاريع أخرى.',
-      few: 'قد يفيد هنا {count} دروس من مشاريع أخرى.',
-      many: 'قد يفيد هنا {count} درسًا من مشاريع أخرى.',
-      other: 'قد يفيد هنا {count} درس من مشاريع أخرى.',
-    }),
-    open: plural({
-      zero: 'وأُجيب عنها كلها.',
-      one: 'ولم يُجَب عن واحد منها بعد.',
-      two: 'ولم يُجَب عن اثنين منها بعد.',
-      few: 'ولم يُجَب عن {count} منها بعد.',
-      many: 'ولم يُجَب عن {count} منها بعد.',
-      other: 'ولم يُجَب عن {count} منها بعد.',
-    }),
-    card: 'من مشاريع سابقة: قد يفيد درس من {project}.',
-    nextTime: 'في المرة القادمة: {text}',
     why: {
       client: 'العميل نفسه: {client}.',
       term: {
@@ -102,13 +83,8 @@ export const knowledgeAr: typeof knowledgeEn = {
       },
       approach: 'طريقة العمل نفسها: {approach}.',
     },
-    answers: { useful: 'مفيد', not_relevant: 'لا يناسب هذا المشروع', made_risk: 'تحويله إلى خطر' },
-    answered: { useful: 'عُدّ مفيدًا', not_relevant: 'لا يناسب هذا المشروع', made_risk: 'حُوّل إلى خطر مسودة' },
-    unanswered: 'لم يُجَب عنه بعد',
-    madeRisk: 'أُنشئ خطر مسودة من الدرس. ويُؤكَّد في المخاطر والمشكلات.',
-    openLesson: 'فتح الدرس',
+    answered: { useful: 'محفوظ لهذا المشروع', not_relevant: 'لا يناسب هذا المشروع', made_risk: 'حُوّل إلى خطر مسودة' },
     openRisk: 'فتح الخطر',
-    answerError: 'تعذّر حفظ الإجابة.',
   },
 
   moments: {

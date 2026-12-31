@@ -22,24 +22,39 @@ import { likelySchedule, type AgileEvidence } from './agile/likelySchedule';
 import { isMet } from './acceptance';
 import { currencyDigits } from './budget';
 import { budgetForecast, type BudgetForecast } from './budgetForecast';
+import type { DayOff } from './dayOff';
 import { deadlinesOf, type GivenDate } from './deadlines';
-import { calendarFor, finishedOf, finishForecast, moveInputOf, type FinishForecast, type ScheduleEvidence, type ScheduleTaskEvidence } from './forecast';
+import { calendarFor, finishedOf, finishForecast, leadingPlanOf, moveInputOf, unlinkedAmong, type FinishForecast, type ScheduleEvidence, type ScheduleTaskEvidence } from './forecast';
 import { deliveredOf, type Delivered } from './trouble';
 import { addCalendarDays } from './workCalendar';
 
-/** The rule's version and the day it came into use. A change to the rule is a new version, shown with its date. */
-export const STATUS_RULE = { version: 1, since: '2026-12-07' } as const;
+export interface StatusRule {
+  version: number;
+  since: string;
+}
 
 /**
- * Version 2, for projects with sprints (docs/delivery-and-agile.md section 17.3; decision E52): the
- * same reasons and words, with the likely finish found on the likely Schedule of work in sprints.
- * Step by step projects keep version 1, word for word.
+ * The rule's version and the day it came into use. A change to the rule is a new version, shown with its date.
+ * Version 3: a project's first status waits until nothing is building up against it (decision E185, `FirstStatus`).
  */
-export const STATUS_RULE_V2 = { version: 2, since: '2026-12-13' } as const;
+export const STATUS_RULE = { version: 3, since: '2026-12-31' } as const satisfies StatusRule;
 
-/** The rule a project's status is set by: version 2 when it has work in sprints (`agile_setup`), version 1 otherwise. */
-export function statusRuleFor(evidence: Pick<StatusEvidence, 'agile'>): { version: number; since: string } {
-  return evidence.agile ? STATUS_RULE_V2 : STATUS_RULE;
+/**
+ * The same for projects with sprints (docs/delivery-and-agile.md section 17.3; decision E52): the
+ * same reasons and words, with the likely finish found on the likely Schedule of work in sprints.
+ */
+export const STATUS_RULE_SPRINTS = { version: 4, since: '2026-12-31' } as const satisfies StatusRule;
+
+/** Each rule's versions, the newest first. */
+const RULES: Record<'steps' | 'sprints', readonly StatusRule[]> = {
+  steps: [STATUS_RULE, { version: 1, since: '2026-12-07' }],
+  sprints: [STATUS_RULE_SPRINTS, { version: 2, since: '2026-12-13' }],
+};
+
+/** The rule a project's status is set by on a day: the one for work in sprints when it has any (`agile_setup`). An archived project is read by the version of its last day. */
+export function statusRuleFor(evidence: Pick<StatusEvidence, 'agile'>, day: string): StatusRule {
+  const versions = RULES[evidence.agile ? 'sprints' : 'steps'];
+  return versions.find((v) => v.since <= day) ?? versions.at(-1)!;
 }
 
 export const PROJECT_STATUSES = ['on_track', 'at_risk', 'off_track'] as const;
@@ -61,10 +76,63 @@ export function shownStatus(status: ProjectStatus, finished: boolean): ShownStat
 }
 
 /**
- * Whether a list of projects gives a status at all. The rule starts at "On track" and looks for what counts against
- * it; a project with no plan has nothing to be on track by, so until something counts it has no status yet.
+ * Why a project has no status yet. The rule starts at "On track" and looks for what counts against it, so nothing found is no
+ * ground for that word while
+ * - the plan can't say when the project finishes: there is no plan to be on track by, or no work leads to the go-live it would
+ *   be on track for (`isUnlinked` in forecast.ts);
+ * - a reason is building up, and the project has never had a status that the days a reason must hold would protect (`FirstStatus`).
+ *
+ * Every reader, the project manager and the sponsor alike, is told that there is no status yet. A reason that counts keeps its
+ * status, whatever else is so. The snapshot keeps the rule's own status, as for a finished project.
  */
-export const hasStanding = (status: ProjectStatus, forecast: FinishForecast['case']): boolean => status !== 'on_track' || forecast !== 'no_schedule';
+export type NoStatusReason = Extract<FinishForecast['case'], 'no_schedule' | 'unlinked'> | 'building';
+
+const noPlanYet = (forecast: FinishForecast['case']) => (forecast === 'no_schedule' || forecast === 'unlinked' ? forecast : null);
+
+/**
+ * What the snapshots up to one of them say of the project's first status (decision E185). E24 lets a reason count only after it
+ * has held for days, so that one edit of the plan doesn't change the status people were told. A project that was never told one
+ * has nothing to protect: until then, a reason building up keeps "On track" back.
+ */
+export interface FirstStatus {
+  /**
+   * The day from which it has had a status, if nothing begins to build up before it: the day a reason first counted, or the day
+   * by which "On track" has stood as long as a figure's reason must, with nothing building up. A moment of "On track" is not
+   * enough: a plan is typed in piece by piece, and is on time until its last piece. Null while neither has begun.
+   */
+  from: string | null;
+  /** Whether that snapshot was shown as no status yet. */
+  none: boolean;
+}
+
+/** What one reading adds to `before`. `noPlan`: the plan can't say when the project finishes. */
+function firstAfter(before: FirstStatus | null, day: string, read: { ruleVersion: number; status: ProjectStatus; noPlan: boolean; building: boolean }, cal: Calendar): FirstStatus {
+  const from = before?.from ?? null;
+  const had = from !== null && from <= day;
+  if (read.status !== 'on_track') return { from: had ? from : day, none: false };
+  if (had) return { from, none: read.noPlan };
+  if (read.noPlan) return { from: null, none: true };
+  // The versions before said "On track" all the same, and what they said stands.
+  if (read.building) return { from: null, none: read.ruleVersion >= STATUS_RULE.version };
+  return { from: from ?? cal.dateAt(cal.index(day) + STATUS_HOLDS.figures), none: false };
+}
+
+/** The parts of a stored snapshot that say what it showed, and the day it was computed for. */
+export interface ShownSnapshot {
+  day: string;
+  ruleVersion: number;
+  status: ProjectStatus;
+  finish: Pick<StoredStatus['finish'], 'earliest' | 'likely'>;
+  /** A reason was building up. */
+  building: boolean;
+}
+
+/** The same for each of the project's snapshots, given oldest first. One on track without any date of the finish was made while the plan couldn't say when it finishes. */
+export function firstStatuses(snapshots: readonly ShownSnapshot[], cal: Calendar): FirstStatus[] {
+  const out: FirstStatus[] = [];
+  for (const { day, finish, ...s } of snapshots) out.push(firstAfter(out.at(-1) ?? null, day, { ...s, noPlan: finish.earliest === null && finish.likely === null }, cal));
+  return out;
+}
 
 /** The reasons, the most serious first, in the order of section 9.2. */
 export const STATUS_REASON_KEYS = [
@@ -229,6 +297,8 @@ export interface MissedDate {
   source: string | null;
   /** The contract's second date for it, while it gives two and neither is settled: `due` is the earlier, which counts. */
   other: GivenDate | null;
+  /** The contract's own day, where that is a day off and `due` the working day before it. Given to a reader who may read the clause it is read from. */
+  off?: DayOff;
   /** A milestone owed to a party: met once done or accepted. */
   owedToParty: boolean;
 }
@@ -240,6 +310,8 @@ interface ReasonTiming {
   counting: boolean;
   /** For a reason still building up: the day it counts from if it still holds. */
   countsFrom: string | null;
+  /** For one still building up: the working days in a row it has held, today among them, of the days it takes. */
+  held: { days: number; of: number } | null;
   count: number;
 }
 
@@ -254,11 +326,13 @@ export type StatusReason = ReasonTiming &
         key: 'likely_after_contract';
         /** The first day it held. */
         firstOn: string;
-        /** The likely finish today, or the earliest standing in for it; null at a pace below 0.2. */
+        /** The likely finish today, or the earliest standing in for it; null at a pace below 0.2, and while `unlinked`. */
         likely: string | null;
         contract: string;
         /** Counting, but no longer after the contract date: since when, and the day it stops counting if that lasts. */
         back: { since: string; clearsOn: string } | null;
+        /** Counting from before, while no work leads to the key date's milestone now: there is no likely finish to be on either side of the contract date. */
+        unlinked?: true;
       }
     | { key: 'cost_forecast_over'; firstOn: string; forecastMinor: bigint | null; plannedMinor: bigint; currency: string; digits: number; back: { since: string; clearsOn: string } | null }
     | { key: 'owed_work_at_risk'; firstOn: string; back: { since: string; clearsOn: string } | null }
@@ -270,12 +344,12 @@ export type StatusReason = ReasonTiming &
  * payment request's title and amount go to the managers only, and the budget's amounts to the readers
  * of `app.budget_summary` only. One Today's warning carries it as the project's Today does.
  */
-export type StatusReasonView = { since: string; counting: boolean; countsFrom: string | null; count: number } & (
+export type StatusReasonView = { since: string; counting: boolean; countsFrom: string | null; held: { days: number; of: number } | null; count: number } & (
   | { key: 'key_date_missed' | 'contract_date_missed'; items: Omit<MissedDate, 'taskId'>[] }
   | { key: 'duty_missed'; items: { label: string; due: string; clause: string | null }[] }
   | { key: 'payment_overdue'; items: { label: string | null; due: string; amountMinor: bigint | null }[] }
   | { key: 'spent_over_budget'; spentMinor: bigint | null; plannedMinor: bigint | null; currency: string; digits: number }
-  | { key: 'likely_after_contract'; firstOn: string; likely: string | null; contract: string; back: { since: string; clearsOn: string } | null }
+  | { key: 'likely_after_contract'; firstOn: string; likely: string | null; contract: string; back: { since: string; clearsOn: string } | null; unlinked?: true }
   | { key: 'cost_forecast_over'; firstOn: string; forecastMinor: bigint | null; plannedMinor: bigint | null; currency: string; digits: number; back: { since: string; clearsOn: string } | null }
   | { key: 'owed_work_at_risk'; firstOn: string; back: { since: string; clearsOn: string } | null }
 );
@@ -284,6 +358,9 @@ export interface StatusResult {
   ruleVersion: number;
   day: string;
   status: ProjectStatus;
+  /** Why there is no status to show yet; null when there is one. */
+  noStatus: NoStatusReason | null;
+  /** The day the status took the level it has, or the day it was first there. */
   since: string;
   /** The reasons that count, the most serious first. */
   reasons: StatusReason[];
@@ -294,14 +371,20 @@ export interface StatusResult {
   budget: BudgetForecast | null;
   /** What the snapshot records. */
   stored: StoredStatus;
+  /** What it says, with those before it, of the project's first status. */
+  first: FirstStatus;
 }
 
 export interface StatusInput {
   /** The project's today. */
   day: string;
   evidence: StatusEvidence;
-  /** The latest snapshot; null before the first. */
-  previous: StoredStatus | null;
+  /**
+   * The latest snapshot, and what it and those before it say of the first status; null before the first. Read for a day before
+   * the latest (the project's clock was set back), what it holds is left out, and what was there by that day still says whether
+   * the project has had a status.
+   */
+  previous: { stored: StoredStatus | null; first: FirstStatus } | null;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -413,6 +496,8 @@ export interface ContractDate {
   /** The earlier of the two dates while both are open with the client: the one that counts. */
   due: string;
   source: string | null;
+  /** The contract's own day, where that is a day off and `due` the working day before it. There only where whoever gathers the dates has read the clauses for it. */
+  off?: DayOff;
   /** The second date the contract gives for it, and where, until the two are settled; null otherwise. */
   other: { date: string; source: string | null } | null;
   owedToParty: boolean;
@@ -425,8 +510,8 @@ export interface ContractDate {
   met: boolean;
   /** Delivered, and waiting for its party (`isDelivered` in trouble.ts): its date is neither missed nor going to be. */
   delivered?: Delivered;
-  /** Its finish with unfinished work moved after today. */
-  expected: string;
+  /** Its finish with unfinished work moved after today; null for a milestone while no work leads to it (`unlinkedAmong` in forecast.ts), when the plan says nothing of it. */
+  expected: string | null;
 }
 
 /** What says whether a task carries a contract date: its deadline and where the contract sets it, and a second one still open. */
@@ -453,9 +538,9 @@ export function contractDatesOf(t: DatedTask, key = false): GivenDate[] {
 
 /**
  * The dates the contract sets (`isContractDate`), each with its second date while two are open as an
- * issue. The earlier one counts, as the reminder does.
+ * issue. The earlier one counts, as the reminder does. `forecast` names the key date.
  */
-export function contractDates(evidence: Pick<StatusEvidence, 'schedule' | 'accepted'>, forecast: Pick<FinishForecast, 'key'>, moved: { before: { tasks: readonly { id: string; percentComplete: number }[] }; after: { tasks: readonly { id: string; finish: string }[] } }): ContractDate[] {
+export function contractDates(evidence: Pick<StatusEvidence, 'schedule' | 'accepted' | 'agile'>, forecast: Pick<FinishForecast, 'key'>, moved: { before: { tasks: readonly { id: string; percentComplete: number }[] }; after: { tasks: readonly { id: string; finish: string }[] } }): ContractDate[] {
   const accepted = new Set(evidence.accepted);
   const percent = new Map(moved.before.tasks.map((t) => [t.id, t.percentComplete]));
   const expected = new Map(moved.after.tasks.map((t) => [t.id, t.finish]));
@@ -484,7 +569,12 @@ export function contractDates(evidence: Pick<StatusEvidence, 'schedule' | 'accep
       expected: expected.get(t.id)!,
     });
   }
-  return out;
+  const unlinked = unlinkedAmong(
+    out.filter((d) => !d.met && !d.delivered).map((d) => d.taskId),
+    evidence.schedule,
+    leadingPlanOf(evidence.schedule, evidence.agile),
+  );
+  return out.map((d) => (unlinked.has(d.taskId) ? { ...d, expected: null } : d));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -524,8 +614,9 @@ export function projectStatus(input: StatusInput): StatusResult {
 
 /** The rule on a day, with the Schedule as it stands, which the days after it can be worked out from without scheduling it again. */
 function statusOn(input: StatusInput, cal: Calendar, scheduled?: ScheduleResult): { result: StatusResult; scheduled?: ScheduleResult } {
-  const { day, evidence, previous } = input;
-  const rule = statusRuleFor(evidence);
+  const { day, evidence } = input;
+  const previous = input.previous?.stored ?? null;
+  const rule = statusRuleFor(evidence, day);
   let forecast: FinishForecast;
   let expected: Parameters<typeof contractDates>[2];
   if (evidence.agile) {
@@ -543,7 +634,7 @@ function statusOn(input: StatusInput, cal: Calendar, scheduled?: ScheduleResult)
   const dates = contractDates(evidence, forecast, expected);
   const dayAfter = (d: string) => addCalendarDays(d, 1);
   const all: StatusReason[] = [];
-  const timing = (key: StatusReasonKey, since: string, count: number): ReasonTiming => ({ status: STATUS_REASON_RULES[key].status, since, counting: true, countsFrom: null, count });
+  const timing = (key: StatusReasonKey, since: string, count: number): ReasonTiming => ({ status: STATUS_REASON_RULES[key].status, since, counting: true, countsFrom: null, held: null, count });
 
   // At once, from the day after the date. A milestone delivered and waiting for its party met its date, or did not, on the day it was delivered.
   const missedDate = ({ taskId, name, due, source, other, owedToParty }: ContractDate): MissedDate => ({ taskId, name, due, source, other, owedToParty });
@@ -565,14 +656,16 @@ function statusOn(input: StatusInput, cal: Calendar, scheduled?: ScheduleResult)
   const timed = (key: StatusReasonKey, h: Held, count: number): ReasonTiming | null => {
     held.set(key, h);
     const status = STATUS_REASON_RULES[key].status;
-    if (h.counting) return { status, since: h.since!, counting: true, countsFrom: null, count };
+    if (h.counting) return { status, since: h.since!, counting: true, countsFrom: null, held: null, count };
     if (!h.firstOn) return null;
-    return { status, since: h.firstOn, counting: false, countsFrom: countsFrom(cal, h.firstOn, STATUS_REASON_RULES[key].holdDays), count };
+    const of = STATUS_REASON_RULES[key].holdDays;
+    const days = cal.index(day) - cal.index(h.firstOn) + (cal.isWorkday(day) ? 1 : 0);
+    return { status, since: h.firstOn, counting: false, countsFrom: countsFrom(cal, h.firstOn, of), held: { days, of }, count };
   };
   if (forecast.contract) {
     // A finished project's finish is a fact, not a likely date: the key date's own reason has already counted it. So is the day a key date still waiting for its party was delivered.
     const t = timed('likely_after_contract', figureHeld(cal, 'likely_after_contract', previous, day, forecast.case !== 'finished' && !forecast.delivered && forecast.against?.side === 'after'), 1);
-    if (t) all.push({ key: 'likely_after_contract', firstOn: held.get('likely_after_contract')!.firstOn!, likely: forecast.delivered?.on ?? forecast.finish, contract: forecast.contract.date, back: backOf(cal, held.get('likely_after_contract')!), ...t });
+    if (t) all.push({ key: 'likely_after_contract', firstOn: held.get('likely_after_contract')!.firstOn!, likely: forecast.delivered?.on ?? forecast.finish, contract: forecast.contract.date, back: backOf(cal, held.get('likely_after_contract')!), ...(forecast.case === 'unlinked' ? { unlinked: true as const } : {}), ...t });
   }
   if (budget) {
     const t = timed('cost_forecast_over', figureHeld(cal, 'cost_forecast_over', previous, day, budget.forecast.forecastOver), 1);
@@ -598,10 +691,15 @@ function statusOn(input: StatusInput, cal: Calendar, scheduled?: ScheduleResult)
   const building = all.filter((r) => !r.counting);
   const status: ProjectStatus = reasons.reduce<ProjectStatus>((worst, r) => (worseStatus(r.status, worst) ? r.status : worst), 'on_track');
 
-  // "Since": the day the status took the level it has now.
+  const noPlan = noPlanYet(forecast.case);
+  const first = firstAfter(input.previous?.first ?? null, day, { ruleVersion: rule.version, status, noPlan: noPlan !== null, building: building.length > 0 }, cal);
+  const noStatus = first.none ? (noPlan ?? 'building') : null;
+
+  // "Since": the day the status took the level it has now, or was first there.
   const atLevel = reasons.filter((r) => r.status === status).map((r) => r.since);
   let since: string;
-  if (previous && previous.status === status) since = previous.since;
+  // A first status is there from the day it is shown; one that was there before keeps its day.
+  if (previous && previous.status === status) since = input.previous!.first.none && !noStatus && first.from! > day ? day : previous.since;
   else if (previous && worseStatus(previous.status, status)) {
     // Getting better: from the day the worse status ended, which a cleared held reason dates and anything else dates today.
     const ended = previous.reasons
@@ -618,7 +716,7 @@ function statusOn(input: StatusInput, cal: Calendar, scheduled?: ScheduleResult)
     finish: { earliest: forecast.earliest, likely: forecast.likely, latest: forecast.latest },
     reasons: all.map(storedOf),
   };
-  return { result: { ruleVersion: rule.version, day, status, since, reasons, building, forecast, budget: budget?.forecast ?? null, stored }, scheduled };
+  return { result: { ruleVersion: rule.version, day, status, noStatus, since, reasons, building, forecast, budget: budget?.forecast ?? null, stored, first }, scheduled };
 }
 
 /** A reason as the snapshot records it: the confidence reason with its count and day only. */
@@ -653,6 +751,20 @@ export interface StatusChangeAhead {
 }
 
 /**
+ * What a project whose first status is kept back (`FirstStatus`) will be told if all that builds up stays so: its reasons by the
+ * day they count from, the soonest first, each day with the status it brings.
+ */
+export function firstStatusAhead(building: readonly StatusReason[]): StatusChangeAhead[] {
+  const out: StatusChangeAhead[] = [];
+  for (const on of [...new Set(building.map((r) => r.countsFrom!))].sort()) {
+    const reasons = building.filter((r) => r.countsFrom === on);
+    const status = reasons.reduce<ProjectStatus>((worst, r) => (worseStatus(r.status, worst) ? r.status : worst), out.at(-1)?.status ?? 'on_track');
+    out.push({ on, status, reasons });
+  }
+  return out;
+}
+
+/**
  * Runs the rule for each of the next five working days, with the records as they are now and only
  * the day moving, as though the status were read on each. Nothing is recorded. `worse` is the
  * warning; `better` is the plain line under the status. `today` is the rule's result for the day itself, when
@@ -662,7 +774,7 @@ export function foreseeStatus(input: StatusInput, days: number = STATUS_HOLDS.lo
   const cal = calendarFor(input.evidence.schedule);
   let worse: StatusChangeAhead | null = null;
   let better: StatusChangeAhead | null = null;
-  let previous = today.stored;
+  let previous = today;
   let day = input.day;
   let scheduled: ScheduleResult | undefined;
   for (let k = 0; k < days; k++) {
@@ -670,9 +782,10 @@ export function foreseeStatus(input: StatusInput, days: number = STATUS_HOLDS.lo
     const run = statusOn({ day, evidence: input.evidence, previous }, cal, scheduled);
     const next = run.result;
     scheduled = run.scheduled;
-    previous = next.stored;
+    previous = next;
     if (!worse && worseStatus(next.status, today.status)) worse = { on: day, status: next.status, reasons: next.reasons.filter((r) => r.status === next.status) };
-    if (!better && worseStatus(today.status, next.status)) better = { on: day, status: next.status, reasons: [] };
+    // Nothing is better about a status that would then be none.
+    if (!better && worseStatus(today.status, next.status) && !next.noStatus) better = { on: day, status: next.status, reasons: [] };
   }
   return { today, worse, better };
 }

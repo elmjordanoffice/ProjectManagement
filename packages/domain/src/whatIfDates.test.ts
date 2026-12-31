@@ -150,20 +150,20 @@ describe('every date of a change, on both bases', () => {
   });
 });
 
-describe('what a change is, for its short name', () => {
-  const facts = (...changes: WhatIfChange[]) => changeFacts(plan(), changes);
+describe('what a change is, for its name', () => {
+  const facts = (change: WhatIfChange) => changeFacts(plan(), change);
 
   it('names the kind and the record it is about', () => {
-    expect(facts({ kind: 'overlap', linkId: L.buildTest, fromTaskId: T.build, percent: 50 })).toEqual({ facts: { kind: 'overlap', name: 'Test', from: 'Build', percent: 50 }, more: 0 });
-    expect(facts({ kind: 'dependency', entryId: APPROVAL, on: '2027-02-01' })?.facts).toEqual({ kind: 'arrivesLate', name: 'Written approval' });
-    expect(facts({ kind: 'dependency', entryId: APPROVAL, on: '2027-01-10' })?.facts.kind).toBe('arrivesEarly');
-    expect(facts({ kind: 'assumption', entryId: HELD, days: 5 })?.facts).toEqual({ kind: 'assumption', name: 'Test environments are ready' });
-    expect([facts({ kind: 'duration', taskId: T.test, days: 12 })?.facts.kind, facts({ kind: 'duration', taskId: T.test, days: 8 })?.facts.kind]).toEqual(['longer', 'shorter']);
-    expect(facts({ kind: 'weekdays', workingWeekdays: [0, 1, 2, 3, 4, 6] })?.facts).toEqual({ kind: 'weekdays', days: 6 });
+    expect(facts({ kind: 'overlap', linkId: L.buildTest, fromTaskId: T.build, percent: 50 })).toEqual({ kind: 'overlap', name: 'Test', from: 'Build', percent: 50 });
+    expect(facts({ kind: 'dependency', entryId: APPROVAL, on: '2027-02-01' })!).toEqual({ kind: 'arrivesLate', name: 'Written approval' });
+    expect(facts({ kind: 'dependency', entryId: APPROVAL, on: '2027-01-10' })?.kind).toBe('arrivesEarly');
+    expect(facts({ kind: 'assumption', entryId: HELD, days: 5 })!).toEqual({ kind: 'assumption', name: 'Test environments are ready' });
+    expect([facts({ kind: 'duration', taskId: T.test, days: 12 })?.kind, facts({ kind: 'duration', taskId: T.test, days: 8 })?.kind]).toEqual(['longer', 'shorter']);
+    expect(facts({ kind: 'weekdays', workingWeekdays: [0, 1, 2, 3, 4, 6] })!).toEqual({ kind: 'weekdays', days: 6 });
   });
 
-  it('says how many changes stand behind the first, and nothing of a record that has gone', () => {
-    expect(facts({ kind: 'daysOff', from: '2027-05-16', to: '2027-05-20' }, { kind: 'defer', taskId: T.extra })).toEqual({ facts: { kind: 'daysOff', from: '2027-05-16', to: '2027-05-20' }, more: 1 });
-    expect([facts(), facts({ kind: 'defer', taskId: ID(99) })]).toEqual([null, null]);
+  it('has the days it is about, and says nothing of a record that has gone', () => {
+    expect(facts({ kind: 'daysOff', from: '2027-05-16', to: '2027-05-20' })).toEqual({ kind: 'daysOff', from: '2027-05-16', to: '2027-05-20' });
+    expect(facts({ kind: 'defer', taskId: ID(99) })).toBeNull();
   });
 });

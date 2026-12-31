@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { budgetOf, empty, PACE } from '../health/test/portal';
+import { budgetOf, empty, PACE, UNLINKED } from '../health/test/portal';
 import type { ForecastView, StatusView } from '../status/data';
 import { landedSaid, landsSaid, lanesOf, sponsorSees } from './compose';
 
@@ -45,6 +45,7 @@ describe('what the sponsor sees', () => {
     return [plain(says.lines.join(' ')), under];
   };
   const track = { status: 'on_track', shown: 'on_track' } as const;
+  const first = { status: 'on_track', shown: null, noStatus: 'no_schedule', forecast: empty().forecast as StatusView['forecast'] } as const;
 
   it('is the status, whatever it is', () => {
     expect(said({})).toEqual(['The sponsor sees At risk', 'since']);
@@ -60,13 +61,19 @@ describe('what the sponsor sees', () => {
   });
 
   it('is no status at all before there is a plan', () => {
-    const first = { ...track, forecast: empty().forecast as StatusView['forecast'] };
     expect(said(first)).toEqual(['Nothing reported yet', 'none']);
     expect(said(first, [{ audience: 'client', sentOn: '2027-03-09' }])[1]).toBe('none');
   });
 
+  it('is none either while no work leads to go-live, and nothing is said to land', () => {
+    const unlinked = { ...first, noStatus: 'unlinked', forecast: UNLINKED as StatusView['forecast'] } as const;
+    expect(said(unlinked)).toEqual(['Nothing reported yet', 'none']);
+    for (const noStatus of ['unlinked', 'building'] as const) expect(said({ ...unlinked, noStatus }, [{ audience: 'client', sentOn: '2027-03-09' }])).toEqual(['No status yet', 'none']);
+    expect(lanesOf({ ...at, forecast: UNLINKED as ForecastView })[0]).toMatchObject({ kind: 'time', lands: { plan: null, pace: null, unlinked: true } });
+    expect(landsSaid('en', lanesOf({ ...at, forecast: UNLINKED as ForecastView, budget: null }))).toBe('No forecast yet');
+  });
+
   it('says nothing of the reports that were sent while they could not be read', () => {
-    const first = { ...track, forecast: empty().forecast as StatusView['forecast'] };
     expect(said(first, null)).toEqual(['Too early to say how it is going', 'none']);
     expect(said(track, null)).toEqual(['The sponsor sees On track', 'since']);
   });

@@ -165,7 +165,7 @@ for (const { where, locale, phone, project, deliverable, renamed, accepted, duty
     await answer.getByRole('textbox', { name: like(task.path.form.on) }).fill(TODAY);
     await answer.getByRole('radio', { name: like(m.acceptance.evidenceKinds.email) }).click();
     await press(answer, task.path.form.saveAnswer);
-    await expect(way.getByRole('listitem').filter({ hasText: like(task.path.accepted) })).toContainText(within(m.acceptance.evidenceKinds.email));
+    await expect(way.getByRole('listitem').filter({ hasText: within(task.path.accepted) })).toContainText(within(m.acceptance.evidenceKinds.email));
 
     // The page heads with it, and it is the client's now.
     await page.goto('/plan/scope');
@@ -210,17 +210,19 @@ for (const { where, locale, phone, project, deliverable, renamed, accepted, duty
 
 test('a deliverable that was added without its clause is given it from the full table, in the words of the contract', async ({ page }) => {
   const name = 'Training materials';
+  // The person's language is kept with their account, and the test before this one chose Arabic for them.
+  await presetLook(page, 'en', 'light');
   await signInAs(page, USERS.layla.email, null);
   const added = { projectId: DEMO.project, kind: 'deliverable', fields: { title: name, description: null, dueDate: null, dueRule: null }, clause: null, acceptedWhen: null };
   await trpc(page.request, 'reading.add', added, 'mutation');
   await page.goto('/plan/scope?table=1');
-  const row = page.getByRole('table').locator('[data-row]').filter({ hasText: name });
+  const row = page.getByRole('table').getByRole('row').filter({ hasText: name });
   await expect(row).not.toContainText('4.1');
-  await row.click();
+  await row.getByRole('button', { name, exact: true }).click();
   await page.getByRole('dialog', { name, exact: true }).getByRole('button', { name: 'Change it', exact: true }).click();
   await page.getByRole('dialog', { name, exact: true }).getByRole('button', { name: 'Choose the clause', exact: true }).click();
   const clauses = page.getByRole('dialog', { name: 'Which clause says it?' });
-  await clauses.getByRole('textbox').fill(name);
+  await clauses.getByRole('searchbox').fill(name);
   await clauses.getByRole('button', { name: within('Clause 4.1') }).click();
   const words = page.getByRole('dialog', { name: 'Which words say it?' });
   await words.getByRole('radio', { name: within('the training materials') }).click();
@@ -232,5 +234,6 @@ test('a deliverable that was added without its clause is given it from the full 
   await expect(form).toHaveCount(0);
   await expect(row).toContainText('4.1');
   const [fact] = await trpc<{ reviewStatus: string; added: { by: string | null } | null; citations: { clauseRef: string | null; quote: string }[] }[]>(page.request, 'reading.items', { projectId: DEMO.project }, 'query');
-  expect(fact).toMatchObject({ reviewStatus: 'corrected', added: { by: 'Layla Haddad' }, citations: [{ clauseRef: '4.1', quote: expect.stringContaining('the training materials') }] });
+  // Its clause was given and its words are as they were first typed, so it is confirmed, not corrected.
+  expect(fact).toMatchObject({ reviewStatus: 'confirmed', added: { by: 'Layla Haddad' }, citations: [{ clauseRef: '4.1', quote: expect.stringContaining('the training materials') }] });
 });

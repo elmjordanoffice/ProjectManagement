@@ -2,7 +2,12 @@
  * The meeting brief (docs/commitments.md section 7): one page before a meeting with the client,
  * the sponsor, the team or a vendor. Composed by code from current data, so it is never stale and
  * never invents an item. Deputy only chooses which item is the difficult one.
+ *
+ * It has two parts. The sheet (`meetingSheet`) is what may lie on the table: what each side owes and
+ * by which day, and nothing that is ours alone. The rest (`composeBrief`) is the manager's own: whose
+ * each piece is, how far it is, what is late, and what is still open in the contract.
  */
+import { byOwedDay, callOwed, owedTask, stillTheirs, type AskedDelivery, type CallOwed, type OwedInput } from './callBrief';
 import { byRisk, type Commitment, type MeetingWith } from './commitments';
 import { isLateOrAtRisk } from './trouble';
 import type { FindingKind, OBLIGATION_KINDS, Severity, Side } from './contract';
@@ -41,7 +46,7 @@ export type BriefSection = (typeof BRIEF_SECTIONS)[number];
 
 export interface BriefContent {
   sections: Record<BriefSection, BriefItem[]>;
-  /** Items left off a section to keep the brief to one page. */
+  /** Pieces of work and issues left off a section to keep the brief to one page. What the contract asks stands whole on the sheet. */
   more: Record<BriefSection, number>;
 }
 
@@ -60,7 +65,7 @@ function plusDays(date: string, days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-export function composeBrief(input: {
+export interface MeetingInput {
   with: MeetingWith;
   /** The client or vendor party, for those meetings. */
   partyId: string | null;
@@ -76,18 +81,78 @@ export function composeBrief(input: {
   obligations: readonly BriefObligation[];
   /** Issues from the reading that are still open. */
   findings: readonly BriefFinding[];
-}): BriefContent {
-  const { managerPersonId: manager } = input;
-  const open = input.commitments.filter((c) => !c.kept);
-  const them = new Set(
+}
+
+/** The person records of whoever the meeting is with. */
+const themOf = (input: Pick<MeetingInput, 'with' | 'partyId' | 'managerPersonId' | 'sponsorPersonIds' | 'people'>): ReadonlySet<string> =>
+  new Set(
     input.people
       .filter((p) => {
         if (input.with === 'client' || input.with === 'vendor') return p.partyId === input.partyId;
         if (input.with === 'sponsor') return input.sponsorPersonIds.includes(p.id);
-        return p.partyKind === 'internal' && p.id !== manager && !input.sponsorPersonIds.includes(p.id);
+        return p.partyKind === 'internal' && p.id !== input.managerPersonId && !input.sponsorPersonIds.includes(p.id);
       })
       .map((p) => p.id),
   );
+
+/** How far ahead the team's own work is raised with it. */
+const TEAM_DAYS = 14;
+
+/** What may be read by whoever the meeting is with: what each side owes, and what the contract asks of each with no day of its own. */
+export interface MeetingSheet {
+  weOwe: CallOwed[];
+  theyOwe: CallOwed[];
+  asks: { ours: BriefObligation[]; theirs: BriefObligation[] };
+  /** The last day of the team's own work on it. Null for any other meeting, whose lists go to the project's end. */
+  until: string | null;
+}
+
+/**
+ * The part of a brief that may lie on the table. A client, a vendor or a sponsor reads what is owed to them and what
+ * they owe, the same as on a call; the team reads what it waits for and its own work of the next two weeks. It holds
+ * nobody's lateness, no share done, no forecast, nothing an owner has said, and no gap in our own records. A client's and
+ * a vendor's say of each piece what their own page says of it (`onTheirPage`), and a vendor's never says what the client's
+ * contract sets.
+ */
+export function meetingSheet(input: MeetingInput & Pick<OwedInput, 'contractDates' | 'dependencies'> & { asked: ReadonlyMap<string, AskedDelivery> }): MeetingSheet {
+  const people = themOf(input);
+  const { commitments } = input;
+  if (input.with === 'team') {
+    const until = plusDays(input.today, TEAM_DAYS);
+    const row = (c: Commitment) => owedTask(c, input.contractDates);
+    return {
+      weOwe: commitments.filter((c) => !c.kept && c.waiting.some((p) => people.has(p)) && !c.owners.some((o) => people.has(o.personId))).map(row).sort(byOwedDay),
+      theyOwe: commitments.filter((c) => stillTheirs(c, people) && c.due <= until).map(row).sort(byOwedDay),
+      asks: { ours: [], theirs: [] },
+      until,
+    };
+  }
+  const partiesOf = (...kinds: PartyKind[]) => new Set(input.parties.filter((p) => kinds.includes(p.kind)).map((p) => p.id));
+  const theirs = input.with === 'sponsor' ? partiesOf('sponsor') : new Set(input.partyId === null ? [] : [input.partyId]);
+  const client = input.with === 'client';
+  return {
+    ...callOwed({
+      // The sponsor answers to the client, so what is owed to the client is owed to them too.
+      owedTo: input.with === 'sponsor' ? partiesOf('sponsor', 'client') : theirs,
+      parties: theirs,
+      people,
+      commitments,
+      contractDates: input.with === 'vendor' ? null : input.contractDates,
+      ...(input.with === 'sponsor' ? {} : { asked: input.asked }),
+      dependencies: input.dependencies,
+    }),
+    asks: {
+      ours: client ? input.obligations.filter((o) => o.owedBy === 'supplier' || o.owedBy === 'both') : [],
+      theirs: client ? input.obligations.filter((o) => o.owedBy === 'client' || o.owedBy === 'both') : [],
+    },
+    until: null,
+  };
+}
+
+export function composeBrief(input: MeetingInput): BriefContent {
+  const { managerPersonId: manager } = input;
+  const open = input.commitments.filter((c) => !c.kept);
+  const them = themOf(input);
   const ownedByThem = (c: Commitment) => c.owners.some((o) => them.has(o.personId));
   // What they delivered waits for its party: it is owed by nobody on their side any more.
   const theyStillOwe = (c: Commitment) => !c.delivered && ownedByThem(c);
@@ -107,7 +172,7 @@ export function composeBrief(input: {
       break;
     case 'team': {
       waitingAll = open.filter((c) => theyWait(c) && !ownedByThem(c));
-      const soon = plusDays(input.today, 14);
+      const soon = plusDays(input.today, TEAM_DAYS);
       theyOwe = open.filter((c) => theyStillOwe(c) && (isLateOrAtRisk(c) || c.due <= soon));
       decisionFindings = [...input.findings];
       decisionCommitments = open.filter((c) => c.reasons.includes('will_miss'));
@@ -150,7 +215,7 @@ export function composeBrief(input: {
   for (const section of BRIEF_SECTIONS) {
     const list = drafts[section];
     sections[section] = list.slice(0, BRIEF_SECTION_LIMIT).map((d, i) => ({ ...d, ref: `${SECTION_LETTER[section]}${i + 1}` }) as BriefItem);
-    more[section] = Math.max(0, list.length - BRIEF_SECTION_LIMIT);
+    more[section] = list.slice(BRIEF_SECTION_LIMIT).filter((d) => d.source !== 'obligation').length;
   }
   return { sections, more };
 }

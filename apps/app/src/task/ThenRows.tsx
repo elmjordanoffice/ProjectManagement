@@ -1,10 +1,11 @@
 import { useMemo } from 'react';
 import { Row, Rows } from '../kit/parts';
 import { Words } from '../kit/Words';
+import { pastDates } from '../schedule/work';
 import { FaceOf, Heading } from './parts';
 import { thenBy } from './then';
 import { useTaskPage } from './useTask';
-import { ownersOf, pastDates } from './view';
+import { ownersOf } from './view';
 
 /** "Then, by the Schedule": what a day does to the pieces that wait, the next one and the next date in the contract. */
 export function ThenRows({ on }: { on: string }) {
@@ -19,7 +20,7 @@ export function ThenRows({ on }: { on: string }) {
           {rows.map((row) => {
             const next = byId.get(row.taskId)!;
             const [owner] = ownersOf(next, snapshot, null);
-            const late = pastDates(row.to, next.deadlines.map((d) => d.date), w, next.milestone);
+            const late = pastDates(row.to, next.deadlines.map((d) => d.date), w.schedule, next.milestone);
             const also = row.also && byId.get(row.also.taskId);
             return (
               <Row

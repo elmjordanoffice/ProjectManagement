@@ -3,12 +3,12 @@
  * hold. Kept free of icons and components so it can be checked on its own; `useFrameFacts` reads what goes in.
  */
 import type { StoneState } from '@almodeer/charts';
-import type { Finish, ProjectStatus } from '@almodeer/domain';
+import { goLiveLands, type Finish, type ProjectStatus } from '@almodeer/domain';
 import type { GoLiveProps } from '../drawings/slip/contract';
 import type { Around, FrameFacts } from '../kit/frame/contract';
 import { inKnowledge, KNOWLEDGE_HOME } from '../knowledge/place';
 import { orgPageOf } from '../organisation/pages';
-import { inOrganisation, isLanding, PAGE_HREF, PORTFOLIO, rowlessPlace, sectionFor, spaceHomeOf, spaceOf } from './navOrder';
+import { heldIn, inOrganisation, isLanding, PAGE_HREF, PORTFOLIO, sectionFor, spaceHomeOf, spaceOf } from './navOrder';
 
 type Here = FrameFacts['here'];
 
@@ -21,8 +21,6 @@ function placeOf(pathname: string): Here {
     const page = orgPageOf(pathname);
     return page ? { space: 'organisation', page } : { space: 'organisation' };
   }
-  const rowless = rowlessPlace(pathname);
-  if (rowless) return within({ space: rowless.space, page: rowless.name }, pathname !== rowless.href);
   const home = spaceHomeOf(pathname);
   if (home) return { space: home };
   const section = sectionFor(pathname);
@@ -33,12 +31,18 @@ function placeOf(pathname: string): Here {
 
 const within = (here: Here, inside: boolean): Here => (inside ? { ...here, inside } : here);
 
-/** Where a person is in the frame. What has no row of its own is inside its space, so that something always says where they are. */
-export function hereOf(pathname: string, spaces: readonly { id: string; groups: readonly (readonly { id: string }[])[] }[]): Here {
+/**
+ * Where a person is in the frame. A page without a line of its own is at the line of the page it stands in: a view of it is that
+ * page, and what its head opens is inside it. What stands nowhere is inside its space, so that something always says where they are.
+ */
+export function hereOf(pathname: string, spaces: readonly { id: string; pages: readonly { id: string }[] }[]): Here {
   const here = placeOf(pathname);
   if (here.page === undefined) return here;
-  const rows = spaces.find((s) => s.id === here.space)?.groups.flat() ?? [];
-  return rows.some((row) => row.id === here.page) ? here : { space: here.space, inside: true };
+  const lines = (spaces.find((s) => s.id === here.space)?.pages ?? []).map(({ id }) => id);
+  if (lines.includes(here.page)) return here;
+  const section = sectionFor(pathname);
+  const held = section && heldIn(section, lines);
+  return held ? within({ space: here.space, page: held.in }, !!here.inside || held.as === 'opens') : { space: here.space, inside: true };
 }
 
 /**
@@ -61,16 +65,18 @@ export interface AroundFacts {
   held: number;
   project: { name: string; initials: string } | null;
   goLive: GoLiveProps | null;
+  /** Those dates are still being read. */
+  coming: boolean;
   /** Its projects are null when they couldn't be read: then no number is said. */
   org: { name: string; projects: number | null };
 }
 
-export function aroundOf({ loading, inOrganisation: inArea, allShown, held, project, goLive, org }: AroundFacts): Around | null {
+export function aroundOf({ loading, inOrganisation: inArea, allShown, held, project, goLive, coming, org }: AroundFacts): Around | null {
   if (inArea) return { kind: 'organisation', name: org.name, count: loading ? null : org.projects };
   if (loading) return null;
   if (!project) return { kind: 'organisation', name: org.name, count: null };
   if (allShown) return { kind: 'projects', count: held, open: project.name };
-  return { kind: 'project', ...project, goLive };
+  return { kind: 'project', ...project, goLive, coming };
 }
 
 /**
@@ -93,7 +99,7 @@ export function goLiveOf(finish: Finish | null, live: WentLive, project: { today
   if (went?.done && went.on) return { ...dates, lands: null, metOn: went.on };
   const waits = finish ? !!finish.delivered : !!live?.deliveredOn;
   if (!went || went.done || waits) return { ...dates, lands: null, metOn: null, untold: true };
-  return { ...dates, lands: finish?.contract ? { plan: finish.restToPlan?.on ?? null, pace: finish.atPace?.on ?? null } : null, metOn: null };
+  return { ...dates, lands: finish?.contract ? goLiveLands(finish) : null, metOn: null };
 }
 
 /**

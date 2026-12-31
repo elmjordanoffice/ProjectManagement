@@ -109,24 +109,26 @@ test('PF2: the Qamar patient portal’s page, in counts, with its project manage
   const main = page.getByRole('main');
   await expect(main.getByText('At risk since 8 March · For Qamar Health Cluster')).toBeVisible();
   await expect(heading(page, '99 days late at the pace so far')).toBeVisible();
-  // The calendar under it says the day and what it rests on; the name and how late it is were said over it.
+  await expect(main.getByText(/^8\s+December instead of 31\s+August$/)).toBeVisible();
+  // The calendar under it says the day; the name, how late it is and what that rests on were said over it.
   await expect(tile(page, 'On the calendar')).toContainText('8 December');
   await expect(tile(page, 'On the calendar')).not.toContainText('Qamar patient portal');
   await expect(tile(page, 'On the calendar')).not.toContainText('99 days late');
+  await expect(tile(page, 'On the calendar')).not.toContainText('at the pace so far');
   await expect(main.getByText('Layla Haddad manages this project')).toBeVisible();
   await expect(main.getByText('of 24 open commitments are past their dates')).toBeVisible();
   await expect(main.getByText('No register entry is confirmed yet')).toBeVisible();
   await expect(main.getByText('None is past the day it is needed')).toBeVisible();
   // The forecast of cost stands without the budget, and says so (E126).
   await expect(main).toContainText('406,500');
-  await expect(main.getByText('It ends at SAR 3,908,654 if costs carry on as they have so far.')).toBeVisible();
-  await expect(main.getByText('The budget itself is for the project’s managers, so this doesn’t say how the forecast compares with it.')).toBeVisible();
+  await expect(tile(page, 'Money')).toContainText(/What it is likely to cost in the end\s*SAR\s3,908,654/);
+  await expect(main.getByText('If costs carry on as they have so far. Only the project’s managers see the budget.')).toBeVisible();
   await expect(main.getByText('Starting up', { exact: true })).toBeVisible();
-  await expect(main.getByText('1 of 5 checks ready')).toBeVisible();
+  await expect(main.getByText('1 of 5 checks for the next stage ready')).toBeVisible();
   // Phase 5's join: no closure tile in Starting up with no pack sent; on the seed alone no benefit is confirmed.
   await expect(heading(page, 'Closure')).toHaveCount(0);
   await expect(main.getByText('No benefit confirmed yet')).toBeVisible();
-  await expect(main.getByText(/^Last changed 10\s+March\s+2027, \d\d:\d\d · Worked out on 10\s+March\s+2027, \d\d:\d\d$/)).toBeVisible();
+  await expect(main.getByText(/^Last changed 10\s+March\s+2027, \d\d:\d\d\s· Worked out on 10\s+March\s+2027, \d\d:\d\d$/)).toBeVisible();
   // Nothing on it names anyone else on the project.
   for (const name of ['Hana Aziz', 'Yousef Karim', 'Omar Saleh', 'Dana Yassin', 'Tariq Habib']) await expect(page.getByText(name)).toHaveCount(0);
   await expectAccessible(page);
@@ -141,8 +143,13 @@ test('PF2: Qamar lab results app’s page, in Closing: closure work and its pack
   // A finished project reads the day it went live against its contract date, never "On track" (E144, E164).
   await expect(heading(page, 'Qamar lab results app', 1)).toBeVisible({ timeout: 30_000 });
   const main = page.getByRole('main');
-  await expect(main.getByText('Live since 28 Oct 2026', { exact: true })).toBeVisible();
+  // It is said once, on the calendar, and nothing in it is called late or waited for any more.
+  await expect(main.getByText(/Live\s+(since )?28\s+Oct\s+2026/)).toHaveCount(1);
   await expect(tile(page, 'When it finished').getByText('28 days late')).toBeVisible();
+  await expect(tile(page, 'Commitments')).toContainText('All 5 are done');
+  await expect(heading(page, 'Late work')).toHaveCount(0);
+  // How far the closing is stands in its own tile, and not in the stage's as well.
+  await expect(tile(page, 'Management stage')).not.toContainText('checks');
   await expect(heading(page, 'Closure')).toBeVisible();
   await expect(main.getByText('2 of 4 done')).toBeVisible();
   await expect(main.getByText('None given yet')).toBeVisible();

@@ -5,11 +5,11 @@
  * under the reader's own access, from the items `app.archive_items` gives them.
  */
 import { sql, type Tx } from '@almodeer/db';
-import { ChangeRequestContent, ClosurePackContent, groupKindOf, parsePlanContent, type PackItem, type PlanKind } from '@almodeer/domain';
-import { formatDate, formatMoneyMinor, formatNumber, interpolate, messages, type Locale } from '@almodeer/i18n';
+import { ChangeRequestContent, ClosurePackContent, groupKindOf, isRegisterPlan, parsePlanContent, type PackItem, type MatrixRow, type PlanContent, type PlanKind, type RegisterPlanKind, type TableRow } from '@almodeer/domain';
+import { formatDate, formatMoneyMinor, formatNumber, interpolate, messages, pluralise, wordRequest, type Locale } from '@almodeer/i18n';
 import type { ExportBlock } from '../exports/render';
 import { layoutPack } from '../closure/layout';
-import { wordRequestLine, type WordRequestContent } from '../foresight/wordRequestExport';
+import type { WordRequestContent } from '../foresight/wordRequestExport';
 import type { LaidOutContent } from '../living/export';
 import { languagesOf, parseContent } from '../reports/content';
 import { titleIn } from '../reports/frozen';
@@ -111,6 +111,15 @@ async function ofFiles(tx: Tx, rows: readonly Drawn[]): Promise<[string, Cover][
   });
 }
 
+/** A register's copy opens with how much it holds, since it is one table that can be long or have nothing in it, and then its first entries. */
+function registerLines(kind: RegisterPlanKind, content: PlanContent, texts: readonly string[]): CoverLine[] {
+  const rows = Object.values(content.sections).flatMap((s): readonly (MatrixRow | TableRow)[] => ('rows' in s ? s.rows : []));
+  const w = messages(content.language).registerPlans;
+  // A deliverable and a risk stand by themselves: a letter or a likelihood beside them says nothing without its column's name.
+  const first = rows.flatMap((r) => ('activity' in r ? [r.activity] : kind === 'risks' ? [r.cells.risk ?? ''] : []));
+  return [{ as: 'heading', text: rows.length ? pluralise(content.language, w.holds[kind], rows.length) : w.holdsNone }, ...(first.length ? first : texts).slice(0, 8).map((text): CoverLine => ({ as: 'text', text }))];
+}
+
 async function ofPlans(tx: Tx, from: string, rows: readonly Drawn[]): Promise<[string, Cover][]> {
   if (rows.length === 0) return [];
   const versions = (
@@ -138,7 +147,9 @@ async function ofPlans(tx: Tx, from: string, rows: readonly Drawn[]): Promise<[s
           { as: 'title', text: doc.title },
           v.status === 'draft' ? null : { as: 'note', text: `${interpolate(messages(language).plans.version, { number: formatNumber(language, v.number) })}${language === 'ar' ? '،' : ','} ${formatDate(language, row.dated_on, 'long')}` },
           // A section nobody has written yet has nothing for a page's head to say.
-          ...said.filter((s) => s.texts.length > 0).flatMap((s): CoverLine[] => [{ as: 'heading', text: s.heading }, ...s.texts.slice(0, 5).map((text): CoverLine => ({ as: 'text', text }))]),
+          ...(isRegisterPlan(v.kind)
+            ? registerLines(v.kind, content, said.flatMap((s) => s.texts))
+            : said.filter((s) => s.texts.length > 0).flatMap((s): CoverLine[] => [{ as: 'heading', text: s.heading }, ...s.texts.slice(0, 5).map((text): CoverLine => ({ as: 'text', text }))])),
         ],
         { from, kind: messages(language).archive.coverKinds.plan },
       ),
@@ -191,14 +202,8 @@ function ofRequest(o: SentRow, from: string, guest: boolean): Cover {
     ], head('closure_pack'));
   }
   if (o.kind === 'word_request') {
-    const { party, records } = o.content as WordRequestContent;
-    const w = m.notHeard;
-    return cover(language, [
-      { as: 'title', text: interpolate(w.messageTitle, { party: party.name }) },
-      on,
-      { as: 'text', text: w.messageIntro },
-      ...records.map((r): CoverLine => ({ as: 'text', text: wordRequestLine(r, language) })),
-    ], head('word_request'));
+    const said = wordRequest(language, o.content as WordRequestContent, null);
+    return cover(language, [{ as: 'title', text: said.subject }, on, ...[...said.before, ...said.lines].map((text): CoverLine => ({ as: 'text', text }))], head('word_request'));
   }
   const content = parseContent(o.content);
   const [locale] = languagesOf(content.language);

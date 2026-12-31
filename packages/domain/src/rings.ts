@@ -12,6 +12,7 @@
 import type { BudgetForecast } from './budgetForecast';
 import { lowerConfidence, type Confidence, type RiskReason } from './commitments';
 import type { ChangeStatus } from './decisions';
+import type { DayOff } from './dayOff';
 import type { FinishForecast } from './forecast';
 import { lacks, type QualityStatus } from './registers';
 import type { ContractDate } from './status';
@@ -24,7 +25,7 @@ export type RingDomain = (typeof RING_DOMAINS)[number];
 export const RING_CHECKS = {
   governance: ['decisions_late', 'changes_unsent'],
   scope: ['no_criteria', 'checks_not_passed', 'requests_late'],
-  schedule: ['dates_missed', 'dates_expected_missed', 'critical_at_risk', 'finish_after_contract', 'dependencies_late', 'duties_late'],
+  schedule: ['dates_missed', 'dates_expected_missed', 'dates_unlinked', 'critical_at_risk', 'finish_after_contract', 'dependencies_late', 'duties_late'],
   finance: ['lines_over', 'forecast_over', 'acceptances_unbilled', 'payments_overdue'],
   stakeholders: ['reports_late', 'owed_to_client_at_risk', 'parties_unreached', 'engagement_gaps', 'parties_quiet'],
   resources: ['over_capacity', 'unassigned', 'accountability'],
@@ -82,6 +83,8 @@ export interface RingItem {
   date?: string | null;
   /** Where the contract sets the date. */
   source?: string | null;
+  /** For a contract date: the day off it falls on, `date` being the working day before it. */
+  off?: DayOff;
   /** For a contract date: the second date the contract gives for it, until the two are settled. */
   other?: { date: string; source: string | null } | null;
   /** For a contract date: when it is expected if the rest goes to plan, unfinished work moved to after today. */
@@ -246,11 +249,16 @@ export function scopeChecks(r: RingRecords): RingCheck[] {
 
 export function scheduleChecks(r: RingRecords): RingCheck[] {
   const dated = r.contractDates.length > 0;
-  const dateItem = (d: ContractDate): RingItem => ({ kind: 'task', id: d.taskId, name: d.name, date: d.due, source: d.source, other: d.other, expected: d.expected });
+  const dateItem = (d: ContractDate): RingItem => ({ kind: 'task', id: d.taskId, name: d.name, date: d.due, source: d.source, ...(d.off ? { off: d.off } : {}), other: d.other, expected: d.expected });
   const open = r.contractDates.filter((d) => !d.met && !d.delivered);
   const missed = open.filter((d) => d.due < r.today).map(dateItem).sort(byDate);
-  const expected = open.filter((d) => d.due >= r.today && d.expected > d.due).map(dateItem).sort(byDate);
-  const critical = new Set(r.criticalPath);
+  const ahead = open.filter((d) => d.due >= r.today);
+  const expected = ahead.filter((d) => d.expected !== null && d.expected > d.due).map(dateItem).sort(byDate);
+  // A date the plan says nothing of, since no work leads to its milestone, isn't one that is kept.
+  const unlinked = ahead.filter((d) => d.expected === null).map(dateItem).sort(byDate);
+  const untold = !expected.length && unlinked.length > 0;
+  // While no work leads to go-live its milestone can be all there is on the path, and says nothing of the work.
+  const critical = new Set(r.forecast.case === 'unlinked' ? r.criticalPath.filter((id) => id !== r.forecast.key?.taskId) : r.criticalPath);
   const onPath = r.commitments.filter((c) => critical.has(c.taskId) && !c.done);
   const lowest = (owners: (typeof onPath)[number]['owners']) => owners.reduce<Confidence | null>((low, o) => lowerConfidence(low, o.confidence), null);
   const says = (c: (typeof onPath)[number]) => {
@@ -275,7 +283,8 @@ export function scheduleChecks(r: RingRecords): RingCheck[] {
   const lateDuties = r.duties && r.duties.filter((d) => d.on < r.today).map((d): RingItem => ({ kind: 'duty', id: d.id, name: d.label, date: d.on, source: d.clause })).sort(byDate);
   return [
     check('dates_missed', dated ? missed : null, 'late'),
-    check('dates_expected_missed', dated ? expected : null, 'attention'),
+    check('dates_expected_missed', dated && !untold ? expected : null, 'attention'),
+    check('dates_unlinked', dated ? unlinked : null, 'attention'),
     troubleCheck('critical_at_risk', anyCheckin || inTrouble.length > 0 ? inTrouble : null),
     check('finish_after_contract', measured ? after : null, 'late'),
     check('dependencies_late', r.dependencies && r.dependencies.length > 0 ? lateDependencies : null, 'late'),

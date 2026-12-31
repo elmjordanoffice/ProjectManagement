@@ -14,19 +14,16 @@ import {
   contractPaperWords,
   factLine,
   feeLine,
-  firstName,
   formatDate,
   handSaid,
   interpolate,
   isolate,
-  isolateName,
   madeWords,
   ofHundred,
   paperWords,
   pluralise,
   pointLine,
   pointWhy,
-  questionLetter,
   questionWords,
   type LineSaid,
 } from '@almodeer/i18n';
@@ -37,18 +34,18 @@ import { Round } from '../../kit/parts/Choosing';
 import { usePlace } from '../../kit/parts/landing';
 import { ofThisPress } from '../../lib/fromPanel';
 import { useTRPC } from '../../lib/trpc';
-import { useLetter } from '../../matters/letter';
 import type { AskedQuestion } from '../../matters/questions';
 import { fieldRows } from '../../screens/reading/fields';
 import { PAGE_HREF } from '../../shell/nav';
 import { useGoOn, useShut } from '../../state/goOn';
 import { useSession } from '../../state/session';
 import { Stone } from '../../drawings/marks';
-import { Icon, initialsOf } from '../../ui';
+import { Icon } from '../../ui';
 import { DotsThreeIcon, WarningIcon, XIcon } from '../../ui/icons';
 import { asItem } from '../facts/FactPanels';
 import type { Facts } from '../facts/useFacts';
 import { wasRead } from '../facts/wasRead';
+import { AskOne } from '../AskOne';
 import { AnswerWays, WriteAnswer, type Answered } from '../Points';
 import { milestoneOf } from '../terms';
 import { useRefreshContract, type ContractData, type SettledPoint } from '../useContract';
@@ -204,7 +201,7 @@ function PointPart({ of, point }: { of: CardOf; point: Point }) {
             beside={
               settled ? null : (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, ...(of.as === 'card' ? { flexGrow: 1, justifyContent: 'space-between' } : null) }}>
-                  <AskOne asked={asked} data={data} language={document.language} />
+                  <AskOne asked={asked} data={data} language={document.language} small />
                   <MoreWays of={of} asked={asked} said={`${w.more}: ${title}`} />
                 </View>
               )
@@ -213,24 +210,6 @@ function PointPart({ of, point }: { of: CardOf; point: Point }) {
         </View>
       </View>
     </View>
-  );
-}
-
-/** A letter to the client that asks this one point. */
-function AskOne({ asked, data, language }: { asked: AskedQuestion; data: ContractData; language: 'en' | 'ar' }) {
-  const { locale } = useLook();
-  const { project } = useSession();
-  const w = questionWords(locale).letter;
-  const { ask } = contractPaperWords(locale).point;
-  const person = data.questions.for?.person?.name ?? null;
-  const called = person ?? data.questions.for?.partyName ?? w.client;
-  const letter = questionLetter(language, data.dates.today, person, [asked.words]);
-  const { button, panel } = useLetter(`contract:${project!.id}:${asked.key}`, { to: { name: called, initials: initialsOf(called), side: 'client' }, language, ...letter });
-  return (
-    <>
-      {button({ as: 'act', small: true, name: person ? interpolate(ask[asked.answers.length ? 'which' : asked.by === 'file' ? 'file' : 'any'], { name: isolateName(locale, firstName(person)) }) : ask.anyone })}
-      {panel}
-    </>
   );
 }
 

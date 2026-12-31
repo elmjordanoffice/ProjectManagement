@@ -21,6 +21,15 @@ describe('what a slip does to the work behind it', () => {
     expect(ids(behind(at, waiting, 'review'))).toEqual(['review', 'booking', 'training', 'results', 'built', 'testing', 'released', 'live']);
   });
 
+  it('measures work with no date in the contract by the one agreed in the first plan, and by nothing where none was', () => {
+    const agreed = tasks.map((t) => (t.id === 'booking' ? { ...t, due: '2027-04-18', dueSource: 'baseline' as const } : t.id === 'results' ? { ...t, due: '2027-05-02', dueSource: 'plan' as const } : t));
+    const rows = behind(at, agreed, 'review');
+    expect(rows.find((r) => r.id === 'booking')).toMatchObject({ due: { on: '2027-04-18' }, dated: false });
+    expect(rows.find((r) => r.id === 'results')!.due).toBeNull();
+    const booking = rows.filter((r) => r.id === 'booking');
+    expect(betweenOf(booking)!.least).toBe((Date.parse(booking[0]!.lands[1]) - Date.parse('2027-04-18')) / 86_400_000);
+  });
+
   it('draws the slip, the first date, the work that waits, the next date after it and the last', () => {
     const rows = behind(at, tasks, 'review');
     expect(ids(storyOf(rows))).toEqual(['review', 'accepted', 'booking', 'results', 'released', 'live']);

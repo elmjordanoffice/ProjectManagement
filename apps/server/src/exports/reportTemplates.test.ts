@@ -12,7 +12,7 @@ import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { afterAll, describe, expect, it } from 'vitest';
 import { countPdfImages, readDocxLayout, readPdf, readPptx } from '@almodeer/documents';
 import { sampleReport } from '../../test/fixtures/sample-report';
-import { readBackReport, readBackTemplate } from './readBack';
+import { readBackReport, readBackTemplate, timesSaid } from './readBack';
 import { PdfRenderer } from './render';
 import { renderReport, type ReportLogo } from './report';
 import { drawReportChart } from './reportCharts';
@@ -49,10 +49,10 @@ describe('checking an uploaded template', () => {
     expect(check).toEqual({ ok: false, problems: [{ kind: 'pdf' }] });
     if (check.ok) return;
     expect(templateProblemWords(check.problems[0]!, 'en')).toBe(
-      'PDF templates cannot be filled reliably. Upload the Word or PowerPoint file the PDF was made from. PDFs are then printed in Almodeer’s own layout, with your logo, your template’s colours and its header and footer.',
+      'A PDF can’t be filled in. Upload the Word or PowerPoint file it was made from.',
     );
     expect(templateProblemWords(check.problems[0]!, 'ar')).toBe(
-      'لا يمكن تعبئة قوالب PDF بصورة موثوقة. ارفع ملف Word أو PowerPoint الذي صُنع منه. وتُطبع ملفات PDF عندئذٍ بالتنسيق المعتمد في التطبيق، مع شعار مؤسستك وألوان قالبك وترويسته وتذييله.',
+      'لا يمكن ملء حقول ملف PDF. ارفع ملف Word أو PowerPoint الذي صُنع منه.',
     );
   });
 
@@ -145,10 +145,10 @@ describe('a PDF made with the Word template chosen', { timeout: 120_000 }, () =>
     const branding = await templateBranding(fixture('sarab-report.docx'), report, pdf);
     expect(branding).toEqual({ logo: LOGO, accent: '0F6E6E', header: 'Sarab Systems: Monthly report', footer: 'Fictional template made by hand for Almodeer’s tests. Sarab Systems is a fictional vendor.' });
     const file = await renderReport(report, 'pdf', pdf, branding);
-    expect(file.html).toContain('h1,h2{color:#0F6E6E}');
+    expect(file.html).toContain('.foot div{border-top:.5mm solid #0F6E6E!important}');
     const read = await readPdf(file.bytes, { runningLines: true });
     if ('refused' in read) throw new Error('refused');
-    expect(read.paragraphs.filter((p) => p.text === 'Sarab Systems: Monthly report').length).toBe(read.pageCount);
+    expect(timesSaid(read.paragraphs, 'Sarab Systems: Monthly report')).toBe(read.pageCount);
     expect(await countPdfImages(file.bytes)).toBeGreaterThanOrEqual(1);
     expect(await readBackReport({ format: 'pdf', ...file }, report, pdf)).toEqual([]);
   });

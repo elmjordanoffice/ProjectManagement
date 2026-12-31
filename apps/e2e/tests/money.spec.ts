@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { asHeading } from '@almodeer/i18n';
 import { anotherDay, asked, chooseDay, more, option } from './decision-pages';
-import { DEMO, USERS, confirmDates, drawn, expectPage, heading, openFromSidebar, openSpace, setIssue, setLanguage, setUpContract, signInAs, tile, trpc, trpcRefusal, zipEntry } from './helpers';
+import { DEMO, USERS, confirmDates, darkTile, drawn, expectPage, heading, needing, openFromSidebar, openSpace, setIssue, setLanguage, setUpContract, signInAs, trpc, trpcRefusal, zipEntry, notShared, expectDemo } from './helpers';
 
 /**
  * Step 3b, the budget, the decision log and the change log (docs/spaces-and-registers.md section
@@ -34,7 +34,7 @@ const FINANCE = path.resolve(here, '../fixtures/finance-costs.xlsx');
  * 312,000.00, and Start-up's SAR 120,000.00. On the seed as it stands, with the document at 60%, the work
  * is worth SAR 374,400.00 (docs/spaces-and-registers.md section 18.1).
  */
-const BUDGET = { final: 'SAR 3,574,500', stands: '25,500 inside the budget', cost: 'SAR 3.57 million', against: 'If costs carry on as they have so far. SAR 25,500 inside the budget', extra: 'No line has cost more than its work is worth', drawn: 'The budget, SAR 3,600,000, cut by its lines. SAR 3,574,500 if the rest is on budget.' };
+const BUDGET = { final: 'SAR 3,574,500', stands: '25,500 inside the budget', cost: 'SAR 3.57 million', against: 'If the rest is on budget. SAR 25,500 inside the budget', extra: 'No line has cost more than its work is worth', drawn: 'The budget, SAR 3,600,000, cut by its lines. SAR 3,574,500 if the rest is on budget.' };
 /** With SAR 64,000 of tools on Build and integrate, whose work hasn't started, each riyal of work has cost more than it is worth. */
 const IMPORTED = { final: 'SAR 3,920,833', stands: '320,833 over the budget', cost: 'SAR 3.92 million', against: 'If costs carry on as they have so far. SAR 320,833 over the budget', extra: 'The extra so far is all in Build and integrate', drawn: 'The budget, SAR 3,600,000, cut by its lines. SAR 3,638,500 if the rest is on budget. SAR 3,920,833 if costs carry on as they have so far.' };
 /** The demo's three client requests, as the Deputy fixtures read them (fixtures/demo-decisions.ts). */
@@ -110,6 +110,7 @@ test('R5: the budget, a finance import left out where it matches no line, and it
   await expect(page.getByText(/3,193,500 is left in all\./)).toBeVisible();
   await page.getByRole('link', { name: 'Full table', exact: true }).click();
   await expect(page.getByRole('table', { name: 'Seven lines' }).getByRole('row', { name: /^Design/ })).toHaveText(/480,000.*288,000.*192,000/);
+  await expect(page.getByRole('table', { name: 'Seven lines' }).getByRole('row', { name: /^Total/ })).toHaveText(/3,600,000.*406,500.*3,193,500/);
 
   await switchTo(page, 'hana', '/today');
   await openFromSidebar(page, 'Plan', 'Budget');
@@ -164,7 +165,7 @@ test('R5: the budget, a finance import left out where it matches no line, and it
 
   // Omar opens a link to it: he is told it isn't shared with him, and no figure of it stands there.
   await switchTo(page, 'omar', '/plan/budget');
-  await expect(heading(page, 'This isn’t here, or it isn’t shared with you.')).toBeVisible();
+  await expect(notShared(page)).toBeVisible();
   await expect(page.getByRole('main').getByText('Budget', { exact: true })).toBeVisible();
   await expect(page.getByRole('main').getByText(/SAR/)).toHaveCount(0);
 
@@ -305,13 +306,13 @@ test('R6: a client request read as a change, decided, approved, sent and signed;
   // The request stands open in its own words, with the day to weigh it by from clause 10.1: ten working days from 10 March 2027.
   await expect(page.getByText('Recorded as CR1', { exact: true })).toBeVisible();
   await expect(page.getByText(/^To be weighed by 24\s+March,\s+10\s+working\s+days\s+from\s+today/)).toBeVisible();
-  await page.getByRole('link', { name: 'Compare with the clauses we have', exact: true }).click();
+  await page.getByRole('link', { name: 'Answer it', exact: true }).click();
   await expect(requested(page, TRAINING)).toBeVisible();
-  await expect(page.getByText(/^Your\s+answer\s+by\s+24\s+March,\s+10\s+working\s+days\s+left/)).toBeVisible();
-  // Deputy's hand-written reading: a change, relying on clauses 2.3 and 2.4, labelled as a test answer.
+  await expect(page.getByText(/^Request\s+CR1\.\s+Your\s+answer\s+by\s+24\s+March,\s+10\s+working\s+days\s+left/)).toBeVisible();
+  // Deputy's hand-written reading: a change, relying on clauses 2.3 and 2.4, marked as written by hand for the demo.
   await expect(page.getByText('Deputy reads this as a change')).toBeVisible({ timeout: 60_000 });
   await page.getByRole('button', { name: 'The clauses behind it', exact: true }).click();
-  await expect(page.getByText(drawn('Hand-written test answer')).first()).toBeVisible();
+  await expectDemo(page);
   await expect(page.getByText(drawn('train up to forty (40) Client staff as trainers before Go-live')).first()).toBeVisible();
   await expect(page.getByText('is outside the scope of this Agreement and may be added only through clause 10', { exact: false }).first()).toBeVisible();
   // The co-manager records and reads what the answer can be; only the project manager answers.
@@ -417,8 +418,10 @@ test('R6: a client request read as a change, decided, approved, sent and signed;
 
 test('R7: looking back on the seeded decision, the hosting decision with Deputy’s options, and who reads it', async ({ page }) => {
   await switchTo(page, 'layla', '/today');
-  // Today asks how it turned out, in one press, and opens the decision itself for a note beside the answer.
-  const lookBack = tile(page, 'How did this decision turn out?');
+  // Today asks how it turned out, in one press, and opens the decision itself for a note beside the answer. The journeys before
+  // this one leave more that needs Layla than Today has tiles for, so it may wait as a line until it is brought to the front.
+  const lookBack = await needing(page, 'How did this decision turn out?', SEEDED);
+  await expect(lookBack.getByRole('heading', { level: 2, name: 'How did this decision turn out?', exact: true })).toBeVisible();
   await expect(lookBack).toContainText(SEEDED);
   for (const outcome of ['Better', 'As expected', 'Mixed', 'Worse']) await expect(lookBack.getByRole('button', { name: outcome, exact: true })).toBeVisible();
   await lookBack.getByRole('link', { name: 'Open the decision', exact: true }).click();
@@ -444,7 +447,7 @@ test('R7: looking back on the seeded decision, the hosting decision with Deputy�
   await reopenHostingIssue(page);
   await page.goto('/run/decisions');
   await expectPage(page, 'Decisions');
-  await main.getByRole('button', { name: 'A question to decide', exact: true }).click();
+  await main.getByRole('button', { name: 'Add a question', exact: true }).click();
   const sheet = page.getByRole('dialog', { name: 'A question to decide' });
   await sheet.getByRole('textbox', { name: 'What has to be decided?' }).fill(HOSTING);
   await anotherDay(sheet, 'By when?', '2027-03-15');
@@ -470,14 +473,19 @@ test('R7: looking back on the seeded decision, the hosting decision with Deputy�
   await expect(main.getByText(/^From Deputy\./)).toHaveCount(3);
   await expect(main.getByText('Has the Client already approved Bayan Hosting in writing?')).toBeVisible();
   await expect(main.getByText(/Deputy never recommends an option/)).toBeVisible();
-  await expect(page.getByText(drawn('Hand-written test answer')).first()).toBeVisible();
+  await expectDemo(page);
 
-  // Open, it is in sight on Today with the day it is needed by, and stands in Run → Decisions, each opening its page. Its day is
-  // five days off, so it has a tile of its own, or is the card in front where more needs Layla than the page has tiles for.
+  // Open, it needs Layla on Today, with how long there is and the day it is needed by, and stands in Run → Decisions, each
+  // opening its page.
   await page.goto('/today');
-  const toMake = main.getByTestId(/^tile/).filter({ hasText: HOSTING }).filter({ hasText: 'A decision to make' });
-  await expect(toMake).toContainText('Decide by 15 March');
-  await toMake.getByRole('link', { name: 'Open the decision', exact: true }).or(toMake.getByRole('button', { name: 'Open the decision', exact: true })).click();
+  const waits = await needing(page, /^A decision to make$|left for your decision$/, HOSTING);
+  // On its own tile the button brings it to the front, where it can be made or opened.
+  const front = darkTile(page).filter({ hasText: HOSTING });
+  if (!(await front.count())) await waits.getByRole('button', { name: `Decide: ${HOSTING}`, exact: true }).click();
+  await expect(front.getByRole('heading', { level: 2, name: '5 days left for your decision', exact: true })).toBeVisible();
+  await expect(front).toContainText('By 15 March');
+  await expect(front.getByRole('button', { name: 'Decide', exact: true })).toBeVisible();
+  await front.getByRole('link', { name: 'Open the decision', exact: true }).click();
   await expect(asked(page, HOSTING)).toBeVisible();
   await page.goto('/run/decisions');
   await expectPage(page, 'Decisions');
@@ -501,7 +509,7 @@ test('R7: looking back on the seeded decision, the hosting decision with Deputy�
   await expect(main.getByText(HOSTING_TASK, { exact: true })).toBeVisible();
 
   // Yousef, who is involved, reads it; Rami, of the hosting company, reads no decision.
-  await switchTo(page, 'yousef', '/plan/decisions');
+  await switchTo(page, 'yousef', '/run/decisions');
   await main.getByRole('list', { name: 'Decided', exact: true }).getByRole('link', { name: HOSTING }).click();
   await expect(asked(page, HOSTING)).toBeVisible();
   await expect(main.getByRole('button', { name: 'Record the decision', exact: true })).toHaveCount(0);
@@ -515,31 +523,6 @@ const RHYTHMS = 'Two reporting rhythms';
 /** A milestone Yousef owns, owed to the client by Annex B, M3: its owner says it will miss. */
 const M3 = 'Integration complete';
 const slipName = new RegExp(`^[\\u2068]?${M3}[\\u2069]? will miss its date\\. What now\\?`);
-
-/**
- * Opens the decision about the piece that will miss its date from the manager's Today: from its own tile, or, where the journeys
- * before this one have left more matters than Today has tiles for, from its card in the pile, brought to the front first.
- */
-async function openSlipFromToday(page: Page) {
-  const NAME = 'A task will miss its date';
-  const own = tile(page, NAME).filter({ hasText: M3 });
-  const pile = tile(page, /^\d+ more things need you$/);
-  await expect(own.or(pile).first()).toBeVisible();
-  if (await own.count()) {
-    await own.getByRole('link', { name: 'Open the decision', exact: true }).click();
-    return;
-  }
-  const card = pile.getByRole('heading', { level: 3, name: drawn(M3) });
-  await expect(async () => {
-    if (await card.isVisible()) return;
-    const behind = pile.getByRole('button', { name: /^Show it first: / });
-    const about = behind.filter({ hasText: drawn(M3) });
-    await ((await about.count()) ? about : behind.first()).first().click({ timeout: 2000 });
-    await expect(card).toBeVisible({ timeout: 1000 });
-  }).toPass();
-  await expect(pile.getByText(new RegExp(`^${NAME}`))).toBeVisible();
-  await pile.getByRole('button', { name: 'Open the decision', exact: true }).click();
-}
 
 test('R7, continued: the rhythms decided from the options code words, a slip from a will-miss check-in, and a risk raised from a consequence', async ({ page }) => {
   // The reading journey settled the rhythms issue; J7 decides it, so it is opened again first (docs/living-plans.md J1).
@@ -583,13 +566,17 @@ test('R7, continued: the rhythms decided from the options code words, a slip fro
   const m3 = mine.commitments.find((c) => c.name === M3)!;
   await trpc(page.request, 'commitments.checkIn', { projectId: DEMO.project, taskId: m3.taskId, personId: mine.myPersonId, confidence: 'will_miss' }, 'mutation');
   await switchTo(page, 'layla', '/today');
-  // Once the slip is open, its part on Today opens the decision, not the task.
-  await openSlipFromToday(page);
+  // Once the slip is open, its part on Today opens the decision, not the task. The journeys before this one may have left more
+  // that needs Layla than Today has tiles for, so it may be a line that is brought to the front first.
+  const NAME = 'A task will miss its date';
+  const misses = await needing(page, NAME, M3);
+  await expect(misses.getByRole('heading', { level: 2, name: NAME, exact: true })).toBeVisible();
+  await misses.getByRole('link', { name: 'Open the decision', exact: true }).click();
   await expect(asked(page, slipName)).toBeVisible();
   const slipId = page.url().split('/').pop()!;
   await expect(main.getByText(/^Yousef Karim said on 10\sMarch that it will miss its date\.$/)).toBeVisible();
   await expect(main.getByText('Its deadline is 30 April 2027 (Annex B, M3).')).toBeVisible();
-  await expect(main.getByText(/^(It is|It is not) on the critical path\.$/)).toBeVisible();
+  await expect(main.getByText(/^It (holds|doesn’t hold) go-\u2060?live\.$/)).toBeVisible();
   for (const way of [/^Move the date/, /^Change the plan/, /^Accept the slip/]) await expect(option(page, way)).toBeVisible();
   await expect(main.getByRole('button', { name: 'Ask Deputy for options' })).toHaveCount(0);
   await expect(main.getByRole('button', { name: 'Another option' })).toHaveCount(0);
@@ -612,7 +599,7 @@ test('R7, continued: the rhythms decided from the options code words, a slip fro
   await expect(main.getByText(/The new date is 14\sMay\./)).toBeVisible();
   await expect(main.getByText(/^Look back on it on 15\sMay$/)).toBeVisible();
   // Its owner reads it.
-  await switchTo(page, 'yousef', `/plan/decisions/${slipId}`);
+  await switchTo(page, 'yousef', `/run/decisions/${slipId}`);
   await expect(asked(page, slipName)).toBeVisible();
 
   // A risk raised from what the hosting decision leads to is a draft until a manager confirms it.

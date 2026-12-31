@@ -1,5 +1,5 @@
 /**
- * What Decisions and lessons says of a project's own lessons, and of those offered to it from other projects
+ * What the lessons beside Decisions say of a project's own lessons, and of those offered to it from other projects
  * (docs/ui/house-style.md 5 and 6.4; docs/knowledge-and-archive.md sections 13 and 14). A lesson stays as it was written;
  * what the app already calls its parts is in `messages`. In Arabic a lesson is masculine.
  */
@@ -45,11 +45,11 @@ const words = {
     },
     offered: {
       none: 'What other projects learned stands here when it fits this one: the same client, the same words in the registers, or the same way of working.',
-      why: 'Why it fits',
-      next: 'Next time',
       from: 'From {project}',
-      fits: 'Lessons that fit',
-      answered: 'Answered',
+      waits: 'To answer',
+      answer: 'Answer in Knowledge',
+      used: 'Used on this project',
+      left: 'Not for this project',
     },
     columns: { number: 'Number', lesson: 'Lesson', state: 'State', cost: 'Cost or saving', who: 'Who may learn from it', raised: 'Written down', sources: 'Sources', tags: 'Tags', from: 'Comes from', owner: 'Owner' },
     openAll: 'Full table',
@@ -92,11 +92,11 @@ const words = {
     },
     offered: {
       none: 'يظهر هنا ما تعلّمته مشاريع أخرى حين يناسب هذا المشروع: العميل نفسه، أو الكلمات نفسها في السجلات، أو طريقة العمل نفسها.',
-      why: 'لماذا يناسب',
-      next: 'في المرة القادمة',
       from: 'من {project}',
-      fits: 'دروس تناسب المشروع',
-      answered: 'ما رُدّ عليه',
+      waits: 'بانتظار الرد',
+      answer: 'الرد في صفحة المعرفة',
+      used: 'المستخدمة في هذا المشروع',
+      left: 'غير المناسبة لهذا المشروع',
     },
     columns: { number: 'الرقم', lesson: 'الدرس', state: 'الحالة', cost: 'تكلفة أو وفر', who: 'مَن يستفيد منه', raised: 'سُجّل في', sources: 'المصادر', tags: 'الوسوم', from: 'مصدره', owner: 'المسؤول' },
     openAll: 'الجدول الكامل',

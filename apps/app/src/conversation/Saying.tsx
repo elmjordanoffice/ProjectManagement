@@ -1,11 +1,11 @@
 import { Fragment, type ReactNode } from 'react';
 import { Image, Linking, Text, View } from 'react-native';
-import { interpolate, isolate, keepTogether, slipLateness, textDirection } from '@almodeer/i18n';
+import { dayWords, interpolate, isolate, keepTogether, textDirection } from '@almodeer/i18n';
 import { messageRuns, type MessageRun } from '@almodeer/domain';
 import { corner, corners } from '@almodeer/tokens';
 import { Stone } from '../drawings/marks';
 import { Act, Acts, NotSaved, useLook, Words, edge, Target, type Press } from '../kit';
-import { API_URL } from '../lib/config';
+import { apiUrl } from '../lib/config';
 import { fileSize } from '../plan/attachments';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { Icon } from '../ui/Icon';
@@ -100,7 +100,7 @@ export function RecordLine({ record, plain = false }: { record: RecordCard | Rec
         </Words>
       </View>
     );
-  const { stone, words, late } = recordStands(locale, m, w, record, held.today, (days) => slipLateness(locale, days));
+  const { stone, words, late } = recordStands(locale, m, w, record, held.today, dayWords(locale, held.today).late);
   const inside = (hovered: boolean) => (
     <>
       <View style={{ paddingTop: 4 }}>
@@ -112,13 +112,13 @@ export function RecordLine({ record, plain = false }: { record: RecordCard | Rec
         </Words>
         {words || late ? (
           <Words as="note" tone="mute">
-            {words}
-            {words && late ? ' · ' : null}
             {late ? (
               <Words weight="600" tone="lateInk">
                 {late}
               </Words>
             ) : null}
+            {words && late ? ' · ' : null}
+            {words}
           </Words>
         ) : null}
       </View>
@@ -166,7 +166,7 @@ function Photo({ file }: { file: Said['files'][number] }) {
       aria-label={interpolate(w.conversation.files.photo, { name: isolate(file.name) })}
       style={({ hovered }) => ({ width: PHOTO.width, maxWidth: '100%', borderRadius: corners.choice, ...corner, overflow: 'hidden', ...edge(hovered ? c.control : c.hair, 1) })}
     >
-      <View style={{ aspectRatio: PHOTO.width / PHOTO.height, backgroundColor: c.quiet }}>{file.thumbnail ? <Image source={{ uri: `${API_URL}${file.thumbnail}` }} resizeMode="cover" style={{ width: '100%', height: '100%' }} accessibilityIgnoresInvertColors /> : null}</View>
+      <View style={{ aspectRatio: PHOTO.width / PHOTO.height, backgroundColor: c.quiet }}>{file.thumbnail ? <Image source={{ uri: `${apiUrl()}${file.thumbnail}` }} resizeMode="cover" style={{ width: '100%', height: '100%' }} accessibilityIgnoresInvertColors /> : null}</View>
       <View style={{ paddingVertical: 8, paddingHorizontal: 12 }}>
         <Words as="small" tone="mute" record={1}>
           {file.name}

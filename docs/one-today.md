@@ -177,7 +177,7 @@ What needs the person is one list, `matters.list`, which the server composes for
 | The dark tile and the list | Late tasks that others wait on; questions the contract leaves open; facts to check; unfinished work to move; a decision to look back on or to make; a task that will miss its date; an entry past its date; a delivery without an answer; an accepted milestone still open in the Schedule; a client's request | Managers |
 | The same | The person's own work that is past its date or due this week; a manager's ask for a date; the day's stand-up; the sprint's moments (`docs/delivery-and-agile.md` section 11.2) | Whoever's work or sprint it is |
 | The same | A decision addressed to them; a value due on a benefit they own | The sponsor; a benefit's owner |
-| The same | A delivery that waits for their answer; what their side owes and can give now | A client's or vendor's representative |
+| The same | A delivery that waits for their answer, by the deliverable it hands over once a manager tied the milestone to one, or as what the milestone hands over: its own name often says "accepted" already. Where silence accepts it, there is no "Not this week". What their side owes and can give now; a review waits for nothing once what it is of was delivered | A client's or vendor's representative |
 | Others wait on you | The person's own work that others wait on, with how many and never who. What stands in the list already isn't said twice | Everyone on our side |
 | The same | What a colleague asked the person to check in Knowledge, with who asked and when. It is of no project, so nothing goes from one project to another with it (`docs/knowledge-and-archive.md` section 15) | Whoever keeps the item |
 | Not heard yet | Whom nothing was heard from, needed soonest first | Managers |
@@ -200,7 +200,10 @@ What needs the person is one list, `matters.list`, which the server composes for
 ### 5.3 Order: late first, then the soonest day
 
 - **The list** is ordered by one rule, `acrossMatters` in `packages/domain/src/matters.ts`: what is late first, then by the day it is needed, then what can be done any day. Things that tie keep the order their project's own Today gives them.
-- **What was dealt with on this visit** keeps its place and says what was done, until the page is opened again.
+- **What was dealt with on a project's Today leaves the page**, and the next thing takes its place on the dark tile, for the project manager, a co-manager, the sponsor, the client and a vendor. The page's own line then says the last thing that was done, in words, with Undo where it can be undone; the earlier ones are behind "and 1 more". Nothing is counted over days, and nobody else sees it. What was done in part, such as asking one of two people, stays in hand.
+  - **Why it changed.** It used to keep its place until the page was left, so that nothing moved under the hand. With five things to do, that left a page of finished tiles, and the next thing had to be looked for. The reason itself is kept in another way: only the tile that was answered goes, everything else is seen on its way to its new place, a second press on the same spot within 400 ms is held back, and Undo brings the thing back into hand.
+  - **What the line says is what the server did**, "Asked Yousef and Dana for a date", never what was pressed. Where the server refuses, the thing stays in hand and says so. Where a thing can't be taken back because somebody has read or answered it, the line says that and offers no Undo.
+- **On All my projects and on the Today of someone on the team** it keeps its place and says there what was done, until the page is opened again.
 - **A project's place** in Your projects is the sponsor list's and the portfolio's: off track, then at risk, then on track, then no status (or a status the person does not read); then the nearest contract date; then the name (`placeOrder`, `packages/domain/src/today.ts`). For a guest, who reads no status, this is the contract date, then the name. Archived projects are not listed (section 5.7).
 - **Nothing is ordered by person.** No line moves because of who owns it, and nothing groups by owner (section 7).
 

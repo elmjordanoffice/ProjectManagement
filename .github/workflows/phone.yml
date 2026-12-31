@@ -1,0 +1,302 @@
+name: Phone
+
+# The app on an Android phone and on an iPhone of GitHub's own, neither of them real. It runs when the head commit's message holds
+# [phone], and nothing else runs then (ci.yml and pictures.yml say so). The phones' projects are made afresh from apps/app/app.json
+# each time and are in no commit. An app whose code hasn't changed since it was last made here isn't made again.
+#
+# What happened is said in the log in words: each step of the walk, and all that a screen reader finds on the screen. The
+# pictures are in the log too, as text, also where a step failed: apps/e2e/phone/pictures.ts makes files of them again.
+on:
+  push:
+
+permissions:
+  contents: read
+
+# A download that stands still for a minute gives up, and the checkout tries again: on 27 December one hung for an hour.
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: '1000'
+  GIT_HTTP_LOW_SPEED_TIME: '60'
+
+# Any other push starts a run here as well, in which every job is left out: it stands in a group of its own, or it would end the walk.
+# Both groups have a word: an empty one counts as no there, and both would be the same.
+concurrency:
+  group: phone-${{ github.ref }}${{ contains(github.event.head_commit.message, '[phone]') && '-walk' || '-left-out' }}
+  cancel-in-progress: true
+
+jobs:
+  # Two files of the same app. The one for the walk knows the address at which the emulator finds the machine it runs on, and may
+  # ask it over plain http. The one for a phone knows no address: it asks for one at its first opening, and takes only https.
+  android:
+    if: contains(github.event.head_commit.message, '[phone]')
+    name: Android, for ${{ matrix.for.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        for:
+          - { name: the walk, processor: x86_64, server: 'http://10.0.2.2:8788' }
+          - { name: a phone, processor: arm64-v8a, server: '' }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      EXPO_PUBLIC_API_URL: ${{ matrix.for.server }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/cache@v4
+        id: made
+        with:
+          path: out/
+          key: made-1-${{ matrix.for.processor }}-${{ hashFiles('apps/app/**', 'packages/charts/**', 'packages/domain/**', 'packages/i18n/**', 'packages/schedule/**', 'packages/tokens/**', 'pnpm-lock.yaml', 'pnpm-workspace.yaml') }}
+
+      - uses: ./.github/actions/setup
+        if: steps.made.outputs.cache-hit != 'true'
+
+      - uses: actions/cache@v4
+        if: steps.made.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-${{ matrix.for.processor }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: gradle-${{ matrix.for.processor }}-
+
+      - name: Make the Android project
+        if: steps.made.outputs.cache-hit != 'true'
+        working-directory: apps/app
+        run: pnpm exec expo prebuild --platform android --no-install
+
+      - name: Let the walk's app ask over plain http
+        if: matrix.for.server != '' && steps.made.outputs.cache-hit != 'true'
+        run: sed -i 's/<application /<application android:usesCleartextTraffic="true" /' apps/app/android/app/src/main/AndroidManifest.xml
+
+      # The build fetches the parts of Android's tools that the machine lacks, once their licences are agreed to.
+      - name: Agree to the licences
+        if: steps.made.outputs.cache-hit != 'true'
+        run: (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+
+      # Signed with the debug key that every such project has, which anybody can have: for trying only.
+      - name: Build
+        if: steps.made.outputs.cache-hit != 'true'
+        working-directory: apps/app/android
+        env:
+          NODE_ENV: production
+        run: ./gradlew :app:assembleRelease --console=plain -PreactNativeArchitectures=${{ matrix.for.processor }} -Dorg.gradle.jvmargs="-Xmx5g -XX:MaxMetaspaceSize=1g"
+
+      - name: What came out
+        if: steps.made.outputs.cache-hit != 'true'
+        run: |
+          mkdir out
+          cp apps/app/android/app/build/outputs/apk/release/app-release.apk out/almodeer.apk
+          ls -l out
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
+          "$tools/aapt2" dump badging out/almodeer.apk | grep -E "^(package|minSdkVersion|targetSdkVersion|uses-permission|application-label:)|native-code"
+          unzip -l out/almodeer.apk | sort -rn | head -12
+
+      # Anybody may have this file: it holds no server's address, nobody of the made-up organisation and no key.
+      - name: Nothing in it that is only ours
+        if: matrix.for.server == '' && steps.made.outputs.cache-hit != 'true'
+        run: |
+          unzip -q out/almodeer.apk 'assets/*' -d opened
+          ls -l opened/assets/index.android.bundle
+          for word in 10.0.2.2 sarab.example 'PRIVATE KEY'; do
+            if grep -r -a -l -F -- "$word" opened; then echo "It holds “$word”."; exit 1; fi
+          done
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
+          if "$tools/aapt2" dump xmltree --file AndroidManifest.xml out/almodeer.apk | grep -i cleartext; then echo "It lets plain http through."; exit 1; fi
+          mv out/almodeer.apk out/almodeer-for-trying-only.apk
+          cp apps/e2e/phone/for-trying-only.txt out/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.for.server == '' && 'almodeer-for-trying-only' || 'app-for-the-walk' }}
+          path: out/
+          retention-days: 14
+
+  walk:
+    name: Walk, ${{ matrix.look.name }}
+    needs: android
+    # The file for a phone may have failed alone.
+    if: ${{ !cancelled() && contains(github.event.head_commit.message, '[phone]') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        look:
+          - { name: English in light, lang: en, look: light, phone: en-US 1080x2400 420 }
+          # A phone set to Arabic, as small as they are still sold: 360 by 640 points.
+          - { name: Arabic in dark, lang: ar, look: dark, phone: ar-SA 1080x1920 480 }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PG_SUPERUSER_URL: postgres://postgres:postgres@localhost:5432/postgres
+      PG_HOST: localhost:5432
+    steps:
+      - uses: actions/checkout@v4
+      # The browser makes the pictures smaller.
+      - uses: ./.github/actions/setup
+        with:
+          browser: 'true'
+      - uses: actions/download-artifact@v4
+        with:
+          name: app-for-the-walk
+          path: app/
+
+      - name: Let the emulator use the machine's own processor
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+
+      # A step of the app that fails is never tried again. Only where the emulator itself ends (the walk says so with 3) is it started
+      # once more, with other graphics, and the walk goes from the start.
+      - name: Walk
+        run: |
+          (while sleep 5; do echo "$(date +%T) $(awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo) MB free"; done > memory.log 2>&1) &
+          for graphics in lavapipe swiftshader; do
+            bash apps/e2e/phone/emulator.sh "$graphics" ${{ matrix.look.phone }}
+            code=0
+            pnpm exec tsx apps/e2e/phone/walk.ts app/almodeer.apk --lang ${{ matrix.look.lang }} --look ${{ matrix.look.look }} --to pictures || code=$?
+            [ "$code" = 3 ] || exit "$code"
+            echo "::warning::The emulator ended by itself, with graphics by $graphics. The last it said:"
+            tail -60 emulator.log
+          done
+          exit 1
+
+      - name: What the emulator and its machine say
+        if: always()
+        run: |
+          tail -80 emulator.log || true
+          echo; echo "The least memory that was free: $(sort -k2 -n memory.log | head -1). At the end: $(tail -1 memory.log)"
+          sudo dmesg | tail -20
+
+      # In the log as text, for whoever can read a log and not fetch a file; the last one first, as it is the one that tells why.
+      - name: Pictures
+        if: always()
+        run: pnpm exec tsx apps/e2e/phone/pictures.ts print pictures --width 360 --prefix ${{ matrix.look.lang }}-360- --last-first
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures-${{ matrix.look.lang }}
+          path: pictures/
+          retention-days: 14
+
+  # A few of them larger, for the letters.
+  pictures:
+    name: Pictures, ${{ matrix.lang }}, larger
+    needs: walk
+    if: ${{ !cancelled() && contains(github.event.head_commit.message, '[phone]') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        lang: [en, ar]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          browser: 'true'
+      - uses: actions/download-artifact@v4
+        with:
+          name: pictures-${{ matrix.lang }}
+          path: pictures/
+      - name: Write them down
+        run: pnpm exec tsx apps/e2e/phone/pictures.ts print pictures/letters --width 540 --prefix ${{ matrix.lang }}-540-
+
+  # Apple lets nobody have a file for a real iPhone without an account, so this one is for the simulator alone.
+  iphone:
+    if: contains(github.event.head_commit.message, '[phone]')
+    name: iPhone
+    runs-on: macos-26
+    timeout-minutes: 100
+    env:
+      EXPO_PUBLIC_API_URL: http://localhost:8788
+      PG_SUPERUSER_URL: postgres://postgres@localhost:5432/postgres
+      PG_HOST: localhost:5432
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/cache/restore@v4
+        id: made
+        with:
+          path: app/
+          key: made-1-iphone-${{ hashFiles('apps/app/**', 'packages/charts/**', 'packages/domain/**', 'packages/i18n/**', 'packages/schedule/**', 'packages/tokens/**', 'pnpm-lock.yaml', 'pnpm-workspace.yaml') }}
+
+      - uses: ./.github/actions/setup
+        with:
+          browser: 'true'
+
+      - name: Make the iPhone project
+        if: steps.made.outputs.cache-hit != 'true'
+        working-directory: apps/app
+        env:
+          LANG: en_US.UTF-8
+        run: |
+          pnpm exec expo prebuild --platform ios --no-install
+          cd ios && pod install
+
+      # Signed by this machine for itself, as the app's safe needs a signature.
+      - name: Build
+        if: steps.made.outputs.cache-hit != 'true'
+        working-directory: apps/app/ios
+        env:
+          NODE_ENV: production
+        run: |
+          xcodebuild -version
+          xcodebuild build -workspace Almodeer.xcworkspace -scheme Almodeer -configuration Release -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/built" ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO > "$RUNNER_TEMP/xcodebuild.log" 2>&1 || {
+            grep -nE "error:|FAILED|Command .* failed" "$RUNNER_TEMP/xcodebuild.log" | head -60
+            tail -80 "$RUNNER_TEMP/xcodebuild.log"
+            exit 1
+          }
+          mkdir -p "$GITHUB_WORKSPACE/app"
+          cp -R "$RUNNER_TEMP/built/Build/Products/Release-iphonesimulator/Almodeer.app" "$GITHUB_WORKSPACE/app/"
+          du -sh "$GITHUB_WORKSPACE/app/Almodeer.app"
+          plutil -p "$GITHUB_WORKSPACE/app/Almodeer.app/Info.plist" | grep -E "CFBundle(Identifier|ShortVersion|Version|Localizations)|MinimumOS|DTXcode|UsageDescription|NSAllows"
+
+      - uses: actions/cache/save@v4
+        if: steps.made.outputs.cache-hit != 'true'
+        with:
+          path: app/
+          key: ${{ steps.made.outputs.cache-primary-key }}
+
+      - name: A database
+        run: |
+          brew install --quiet postgresql@16
+          brew services start postgresql@16
+          bin=$(brew --prefix postgresql@16)/bin
+          for i in $(seq 30); do "$bin/pg_isready" -h localhost && break; sleep 1; done
+          "$bin/createuser" -h localhost -s postgres
+
+      - name: Walk, English in light
+        id: english
+        run: |
+          bash apps/e2e/phone/simulator.sh 'iPhone 17' en-US
+          pnpm exec tsx apps/e2e/phone/walk.ts app/Almodeer.app --lang en --look light --to pictures-en
+
+      # A phone set to Arabic, the smallest that this system still runs on.
+      - name: Walk, Arabic in dark
+        if: ${{ !cancelled() && steps.english.outcome != 'skipped' }}
+        run: |
+          bash apps/e2e/phone/simulator.sh 'iPhone SE (3rd generation)' ar-SA
+          pnpm exec tsx apps/e2e/phone/walk.ts app/Almodeer.app --lang ar --look dark --to pictures-ar
+
+      - name: Pictures
+        if: ${{ !cancelled() && steps.english.outcome != 'skipped' }}
+        run: |
+          for lang in en ar; do
+            [ -d "pictures-$lang" ] || continue
+            pnpm exec tsx apps/e2e/phone/pictures.ts print "pictures-$lang" --width 360 --prefix "iphone-$lang-360-" --last-first
+          done

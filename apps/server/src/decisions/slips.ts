@@ -81,7 +81,8 @@ export interface SlipFacts {
   saidBy: string | null;
   saidOn: string | null;
   waiting: number;
-  critical: boolean;
+  /** Whether go-live waits for it (the critical path). Null while no work leads to go-live, when nothing does. */
+  critical: boolean | null;
   due: string | null;
   deadline: { on: string; source: string | null } | null;
 }
@@ -101,7 +102,7 @@ export async function slipFacts(tx: Tx, decision: { id: string; project_id: stri
     saidBy: said?.name ?? null,
     saidOn: said?.checked_on ?? null,
     waiting: c.downstream,
-    critical: c.critical,
+    critical: data!.snapshot.keyDate?.unlinked ? null : c.critical,
     due: c.due,
     deadline: task.deadlines[0] ? { on: task.deadlines[0].date, source: task.deadlines[0].source } : null,
   };

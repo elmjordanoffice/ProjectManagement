@@ -27,6 +27,10 @@ export interface LargeThingProps {
   record?: boolean;
   /** The page's own heading is of the first level; one inside a part of the page is of the second. */
   level?: 1 | 2;
+  /** At the head of a brief: one more thing said in the quiet line under it, after the page's name. */
+  line?: ReactNode;
+  /** There as well: what it says follows work that is going on, and each change of it is told. */
+  live?: boolean;
   /** Small ways on from it, at the end of the line under it: "Show as a list". */
   end?: ReactNode;
   /** The key `useLanding` finds it by, where a press leads to it. */
@@ -83,6 +87,8 @@ export type ActProps = Press & {
   children: string;
   /** 14 where it is tight. */
   small?: boolean;
+  /** Before its words, where the words are one of several kinds of thing in a line. */
+  icon?: IconComponent;
   /** Whether what it opens is open: a block of the page, by its id, or a `menu`. */
   opens?: { id: string; open: boolean } | { menu: true; open: boolean };
   /** One of several, and whether it is the one that holds. */
@@ -191,11 +197,11 @@ export interface ReasonProps {
 /** `Choices`: things to choose one from, each on a card of its own. A date is its own large words. */
 export interface ChoicesProps<Id extends string = string> {
   label: string;
-  choices: readonly { id: Id; words: string; /** Its source, its size, whose it is. */ note?: ReactNode; date?: boolean; /** Over its words, where it is known by how it looks too. */ picture?: ReactNode }[];
+  choices: readonly { id: Id; words: string; /** Its source, its size, whose it is. */ note?: ReactNode; date?: boolean; /** Over its words, where it is known by how it looks too. */ picture?: ReactNode; /** Over its words, and heard before them: whose it is. */ head?: ReactNode }[];
   chosen: Id | null;
   onChoose: (id: Id) => void;
-  /** Side by side, they share the width they stand in. */
-  across?: boolean;
+  /** Side by side, they share the width they stand in. A number is the least that each needs, for cards that say a line. */
+  across?: boolean | number;
   /** One under the other, each as wide as the place they stand in: for choices that take a sentence or more. */
   whole?: boolean;
 }
@@ -227,11 +233,24 @@ export interface TriesProps {
 /** `Filter`: views of one list. A kind that holds nothing isn't offered. */
 export interface FilterProps<Id extends string = string> {
   label: string;
-  kinds: readonly { id: Id; words: string; count?: number; /** What it counts is past its date. */ late?: boolean }[];
+  kinds: readonly { id: Id; words: string; count?: number; /** What it counts is past its date. */ late?: boolean; /** What in it calls for a look, in a few words, since it may not be the one that is shown: "1 stuck". */ calls?: string | undefined }[];
   chosen: Id;
   onChoose: (id: Id) => void;
   /** In a workbench's own line of filters, a size down. */
   small?: boolean;
+}
+
+/** `Views`: the ways to look at a page, under what it says. A page with one view has no row. */
+export interface ViewsProps<Id extends string = string> {
+  /** What they are, for a screen reader; "Views" where nothing better names them. */
+  label?: string;
+  of: readonly { id: Id; words: string; /** How many wait in it. */ count?: number }[];
+  shown: Id;
+  onShow: (id: Id) => void;
+  /** Under what a brief says, under the head of a page of tiles, or on a tool's one line beside its name. */
+  at?: 'brief' | 'tiles' | 'line';
+  /** At the row's other end: the page's own action. It stands there for a page with one view too. */
+  end?: ReactNode;
 }
 
 /** `Showing`: a phone's one control over a list, in place of its tabs, its count and its filters. */
@@ -246,8 +265,8 @@ export interface ShowingProps {
     /** The kind that goes without saying: the control doesn't name it. */
     usual?: string;
   }[];
-  /** The way to everything else the list can be narrowed by, and how many of those are on. */
-  more?: { words: string; on: number; onPress: () => void };
+  /** The way to everything else the list can be narrowed by, and how many of those are on where nothing beside the control names them. */
+  more?: { words: string; on?: number; onPress: () => void };
 }
 
 /** `Pills`: in a panel, what a list can be narrowed by, one kind of it together under its name. Any number of `Pill`s may be on. */
@@ -283,6 +302,8 @@ export interface ToolProps {
 /** `Drop`: words that open a menu under themselves, for `Menu`'s button. */
 export interface DropProps {
   children: string;
+  /** The words are a name that a person gave, or that was made of one: of any length, in either language. */
+  record?: boolean;
   icon?: IconComponent;
   /** What a screen reader hears before the words: what is chosen here. */
   label?: string;
@@ -327,7 +348,7 @@ export interface FieldProps {
   value: string;
   onChange: (value: string) => void;
   onSubmit?: () => void;
-  kind?: 'text' | 'lines' | 'search' | 'number' | 'email' | 'password';
+  kind?: 'text' | 'lines' | 'search' | 'number' | 'email' | 'address' | 'password';
   /** With `lines`: it begins as one line and grows with what is typed. */
   low?: boolean;
   placeholder?: string;
@@ -349,7 +370,10 @@ export interface FieldProps {
 }
 
 /** `DayField`: a day typed as a person writes it and read by code. What was read is said in words under it. */
-export type DayFieldProps = Pick<FieldProps, 'label' | 'beside' | 'value' | 'onChange' | 'help' | 'error'>;
+export type DayFieldProps = Pick<FieldProps, 'label' | 'beside' | 'value' | 'onChange' | 'help' | 'error'> & {
+  /** False beside a day whose field gives the example already. */
+  example?: boolean;
+};
 
 /** `PickField`: one of many, where `Answers` and `Choices` have no room for all of them. */
 export interface PickFieldProps<Id extends string = string> {
@@ -483,6 +507,8 @@ export interface DatedRowProps extends Omit<RowProps, 'mark' | 'face' | 'plain'>
   two?: boolean;
   /** Whose it is, first in its note. */
   who?: readonly Person[];
+  /** Whose it is, by their face: at the row's middle, beside the caret, so that a row with one starts level with a row without. */
+  face?: ReactNode;
 }
 
 /** `CountRow`: undated work: a number, what it is, the way in. */
@@ -519,7 +545,9 @@ export interface OpenListProps {
   groups: readonly { id: string; title: string; entries: readonly Entry[] }[];
   open: string | null;
   onOpen: (id: string | null) => void;
-  /** Over the list: its filter, its way to add. */
+  /** The page's name and its way to add. It stands on the page's ground, over the list. */
+  head: ReactNode;
+  /** Over the list: its filter. */
   above?: ReactNode;
   /** On a phone, the one control in its filter's place (`Showing`). It stays under the bar as the list scrolls. */
   one?: ReactNode;
@@ -533,6 +561,8 @@ export interface OpenListProps {
 export interface Column<R> {
   id: string;
   title: string;
+  /** What it and the columns beside it are parts of: its name stands once over them, and is heard with each title. */
+  over?: string;
   width: number | 'rest';
   /** Numbers and dates stand at the end side. */
   end?: boolean;
@@ -586,8 +616,12 @@ export interface FullTableProps<R> {
   ticks?: { chosen: ReadonlySet<string>; onChoose: (chosen: ReadonlySet<string>) => void; /** "Choose Penalty for delay". */ label: (row: R) => string };
   /** One thing across every column but the first: what to do with a record that isn't one yet. */
   span?: (row: R) => ReactNode;
+  /** What all the rows come to, under the last of them: its name, and each column's sum by the column's id. On a phone it is the list's last line, with the note and the end that a row of it has. */
+  total?: { name: string; sums: Readonly<Record<string, ReactNode>> } & Pick<RowProps, 'note' | 'end'>;
   /** Under the last row: which columns have nothing in them yet, and so aren't drawn. */
   foot?: ReactNode;
+  /** What to call the columns that wait past the window's edge, where missing one would mislead: "2 more people". Pressed, the rows go on to them. */
+  beyond?: (count: number) => string;
   /** For what stands outside it and took the keyboard: gives it back. */
   hold?: Ref<TableHold>;
 }
@@ -691,6 +725,8 @@ export interface MessagePanelProps extends Pick<PanelProps, 'open' | 'onClose'> 
   mailed: boolean;
   onMail: () => void;
   onSent: () => void;
+  /** Under the letter: another way to say the same, or another to write to. */
+  children?: ReactNode;
 }
 
 /** `ByHand`: words the browser wouldn't copy, chosen, to copy by hand. */
@@ -717,7 +753,7 @@ export interface Copying {
 
 /** `Loading`: after 300 ms, blocks the size of what is coming. */
 export interface LoadingProps {
-  blocks: readonly ({ kind: 'large' | 'title' | 'button' } | { kind: 'rows'; count: number } | /** Paragraphs of a paper, of three lines each. */ { kind: 'words'; count: number } | { kind: 'drawing'; height: number })[];
+  blocks: readonly ({ kind: 'large' | 'title' | 'button' } | { kind: 'rows'; count: number; /** Rows that begin with a figure in a box, not with a face or a sign. */ boxed?: true } | /** Paragraphs of a paper, of three lines each. */ { kind: 'words'; count: number } | { kind: 'drawing'; height: number; /** The width of a second one that stands beside it. */ beside?: number })[];
 }
 /** `NotLoaded`: in the place of that part only. It says why, and offers to try again only where that could help. */
 export interface NotLoadedProps {
@@ -739,9 +775,18 @@ export interface NothingProps {
   words: string;
   start?: Way;
 }
+/** `Empty`: a page or a view with nothing in it: what is missing, one line on what belongs there, and the one orange button that begins it. */
+export interface EmptyProps {
+  title: string;
+  words: string;
+  /** Left out for whoever only reads. No other button of the page is orange beside it. */
+  start?: Way | undefined;
+}
 /** `NotShared`: the same words whether it doesn't exist or isn't theirs. */
 export interface NotSharedProps {
   back: Way;
+  /** Where the usual words say too little of why. They still don't say which of the reasons it is. */
+  words?: string;
 }
 /** `ChangedMeanwhile`: someone else changed what was being edited: both values, as two choices. */
 export interface ChangedMeanwhileProps {

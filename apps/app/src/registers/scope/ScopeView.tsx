@@ -6,12 +6,13 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { byHandWords, contractPageWords, scopeCount, scopeHeadline, scopePageWords } from '@almodeer/i18n';
-import { Act, Acts, Band, Done, Go, Menu, Second, useLanding, useLook, Words } from '../../kit';
+import { BeginTile, Done, FootLinks, Go, Second, Tile, useLanding, useLook, Words } from '../../kit';
 import type { FindClause } from '../../contract/byHand/useClause';
 import type { ContractStage } from '../../contract/reading';
 import { useSaving } from '../../lib/useSaving';
 import { PAGE_HREF } from '../../shell/navOrder';
 import { Refused } from '../Refused';
+import { Told } from '../Told';
 import { Board } from './Board';
 import type { ScopeActs, ScopeSeen } from './contract';
 import { Offers, type Used } from './Offer';
@@ -35,79 +36,77 @@ export interface ScopeViewProps {
 }
 
 export function ScopeView({ seen, acts, views, tableHref, contract = null, alone = false, find = null, opens }: ScopeViewProps) {
-  const { locale, layout } = useLook();
+  const { locale } = useLook();
   const { today, deliverables, lacking, excused, accepted, found, notBegun } = seen;
   const { open, said, panels } = usePanels(seen, acts, find, opens);
   const w = scopePageWords(locale);
-  const phone = layout === 'phone';
   const [used, setUsed] = useState<readonly Used[]>([]);
   const tests = seen.readOnly ? [] : seen.tests.filter(({ id }) => !used.some(({ test }) => test.id === id));
   const drafts = seen.readOnly ? [] : seen.drafts;
-  const asks = tests.length > 0 || drafts.length > 0;
-  const offers = asks || used.length > 0;
-  const told = said ? (
-    <View key="said" style={{ marginTop: 14 }}>
-      {said}
-    </View>
-  ) : null;
+  const told = said ? <Told>{said}</Told> : null;
   return (
     <>
-      <ScopeFrame
-        views={views}
-        says={scopeHeadline({ locale, today }, { total: deliverables.length, lacking, excused, accepted, found })}
-        top={
-          deliverables.length ? (
-            <>
-              {offers ? (
-                <View style={{ marginTop: phone ? 20 : 26 }}>
-                  <Offers tests={tests} used={used} drafts={drafts} acts={acts} onUsed={setUsed} onDrafts={() => open({ is: 'drafts' })} />
-                </View>
-              ) : null}
+      <ScopeFrame views={views} says={scopeHeadline({ locale, today }, { total: deliverables.length, lacking, excused, accepted, found })}>
+        {deliverables.length ? (
+          <>
+            <Offers tests={tests} used={used} drafts={drafts} acts={acts} onUsed={setUsed} onDrafts={() => open({ is: 'drafts' })} />
+            {told}
+            <Tile size="full">
+              <Suggested seen={seen} acts={acts} quiet={tests.length > 0 || drafts.length > 0} />
               {notBegun ? (
-                <Words as="note" tone="mute" balance style={{ marginTop: offers && !phone ? 30 : 26 }}>
+                <Words as="note" tone="mute" balance style={{ marginBottom: 14 }}>
                   {w.notBegun}
                 </Words>
               ) : null}
-              <View style={{ marginTop: notBegun ? (phone ? 14 : 18) : phone ? 14 : 32 }}>
-                <Board seen={seen} onOpen={({ id }) => open({ is: 'one', id })} onWrite={({ id }) => open({ is: 'add', id })} onLink={({ id }) => open({ is: 'link', id })} onWork={acts.openWork} />
+              <Board seen={seen} onOpen={({ id }) => open({ is: 'one', id })} onWrite={({ id }) => open({ is: 'add', id })} onLink={({ id }) => open({ is: 'link', id })} onWork={acts.openWork} />
+            </Tile>
+            <Tile size="full" name={w.way.title}>
+              <View style={{ marginTop: 10 }}>
+                <Way way={seen.way} />
               </View>
-              <Under seen={seen} acts={acts} quiet={asks} tableHref={tableHref} open={open} />
-              {told}
-            </>
-          ) : (
-            <>
-              <Begin found={found} contract={contract} alone={alone} readOnly={seen.readOnly} onAdd={() => open({ is: 'new' })} />
-              {told}
-            </>
-          )
-        }
-      >
-        {deliverables.length ? (
-          <Band ground="quiet">
-            <Way way={seen.way} />
-          </Band>
-        ) : null}
+            </Tile>
+            <FootLinks
+              ways={[
+                ...(seen.readOnly
+                  ? []
+                  : [
+                      { words: byHandWords(locale).titles.deliverable, onPress: () => open({ is: 'new' }) },
+                      { words: w.add.check, onPress: () => open({ is: 'add', id: null }) },
+                      ...(lacking ? [{ words: w.excuse.action, onPress: () => open({ is: 'excuse' }) }] : []),
+                    ]),
+                { words: w.table.full, href: tableHref },
+                { words: w.table.export, onPress: () => open({ is: 'export' }) },
+              ]}
+            />
+          </>
+        ) : (
+          <>
+            <Begin found={found} contract={contract} alone={alone} readOnly={seen.readOnly} onAdd={() => open({ is: 'new' })} />
+            {told}
+          </>
+        )}
       </ScopeFrame>
       {panels}
     </>
   );
 }
 
-/** Under the list: linking what the names suggest in one press, and what is done less often. */
-function Under({ seen, acts, quiet, tableHref, open }: { seen: ScopeSeen; acts: Pick<ScopeActs, 'linkSuggested'>; quiet: boolean; tableHref: string; open: (what: ScopeOpen) => void }) {
+/** Over the list: what its milestones that are only suggested come from, and linking them in one press. */
+function Suggested({ seen, acts, quiet }: { seen: ScopeSeen; acts: Pick<ScopeActs, 'linkSuggested'>; quiet: boolean }) {
   const { locale } = useLook();
-  const w = scopePageWords(locale);
+  const w = scopePageWords(locale).link;
   const { busy, error, save } = useSaving();
   const land = useLanding();
   const [linked, setLinked] = useState<{ words: string; undo: () => void } | null>(null);
-  const loose = seen.deliverables.filter(({ work }) => work && !work.linked);
+  const loose = seen.readOnly ? [] : seen.deliverables.filter(({ work }) => work && !work.linked);
+  if (!loose.length && !linked) return null;
   const Link = quiet ? Second : Go;
   const key = 'scope-linked';
   const link = () =>
     save(async () => {
       const back = await acts.linkSuggested(loose);
       setLinked({
-        words: scopeCount(locale, w.link.linked, loose.length),
+        words: scopeCount(locale, w.linked, loose.length),
         undo: () =>
           save(async () => {
             await back();
@@ -116,42 +115,20 @@ function Under({ seen, acts, quiet, tableHref, open }: { seen: ScopeSeen; acts: 
       });
       land(key);
     });
-  const lacks = seen.lacking > 0;
-  const more = [
-    ...(lacks && !seen.readOnly ? [{ words: w.excuse.action, onPress: () => open({ is: 'excuse' }) }] : []),
-    { words: w.table.full, href: tableHref },
-    { words: w.table.export, onPress: () => open({ is: 'export' }) },
-  ];
   return (
-    <View style={{ marginTop: 20, gap: 10 }}>
-      <Acts>
-        {linked ? (
-          <Done {...linked} landing={key} />
-        ) : loose.length && !seen.readOnly ? (
+    <View style={{ gap: 10, marginBottom: 18 }}>
+      {linked ? (
+        <Done {...linked} landing={key} />
+      ) : (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 24, rowGap: 10 }}>
+          <Words weight="600" balance style={{ flexShrink: 1 }}>
+            {loose.length > 1 && loose.length === seen.deliverables.length ? w.suggestedAll : scopeCount(locale, w.suggested, loose.length)}
+          </Words>
           <Link waiting={busy} onPress={link}>
-            {scopeCount(locale, w.link.all, loose.length)}
+            {scopeCount(locale, w.all, loose.length)}
           </Link>
-        ) : null}
-        {seen.readOnly ? null : (
-          <>
-            <Act small onPress={() => open({ is: 'new' })}>
-              {byHandWords(locale).titles.deliverable}
-            </Act>
-            <Act small onPress={() => open({ is: 'add', id: null })}>
-              {w.add.check}
-            </Act>
-          </>
-        )}
-        <Menu
-          label={w.more}
-          button={(way) => (
-            <Act small {...way}>
-              {w.more}
-            </Act>
-          )}
-          groups={[more]}
-        />
-      </Acts>
+        </View>
+      )}
       {error ? <Refused error={error} /> : null}
     </View>
   );
@@ -162,7 +139,7 @@ const REVIEW = `${PAGE_HREF.documents}/review`;
 
 /** No deliverable yet: whether the contract isn't here, isn't read or gave none, and the way to what comes next. One can always be written down, and with nobody to read the contract that is what comes next. */
 function Begin({ found, contract, alone, readOnly, onAdd }: { found: number; contract: ContractStage | null; alone: boolean; readOnly: boolean; onAdd: () => void }) {
-  const { locale, layout } = useLook();
+  const { locale } = useLook();
   const { empty: w } = scopePageWords(locale);
   const missing = contract === 'none';
   const says = found
@@ -176,25 +153,20 @@ function Begin({ found, contract, alone, readOnly, onAdd }: { found: number; con
           : w.read;
   const add = byHandWords(locale).titles.deliverable;
   const [words, href] = found ? [w.foundGo, REVIEW] : missing ? [contractPageWords(locale).add, `${PAGE_HREF.documents}?add=contract`] : [w.noneGo, PAGE_HREF.contract];
-  const phone = layout === 'phone';
-  const ways =
-    alone && !found ? (
-      <Go wide={phone} onPress={onAdd}>
-        {add}
-      </Go>
-    ) : (
-      <>
-        <Go href={href} wide={phone}>
-          {words}
-        </Go>
-        {readOnly ? null : <Act onPress={onAdd}>{add}</Act>}
-      </>
-    );
   return (
-    // The page ends under it, and what ends the page would lie over the light under its button.
-    <View style={{ marginTop: 26, gap: 24, maxWidth: 620, paddingBottom: 32 }}>
-      <Words tone="mute">{says}</Words>
-      {found || !readOnly ? phone ? <View style={{ gap: 10 }}>{ways}</View> : <Acts>{ways}</Acts> : null}
-    </View>
+    <BeginTile words={says}>
+      {!found && readOnly ? null : alone && !found ? (
+        <Go arrow onPress={onAdd}>
+          {add}
+        </Go>
+      ) : (
+        <>
+          <Go arrow href={href}>
+            {words}
+          </Go>
+          {readOnly ? null : <Second onPress={onAdd}>{add}</Second>}
+        </>
+      )}
+    </BeginTile>
   );
 }

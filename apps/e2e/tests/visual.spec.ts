@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { waitWords } from '@almodeer/i18n';
 import { resetDatabase } from '../global-setup';
 import { DEMO, USERS, darkTile, ensureReading, expectPage, preparePlanSet, presetLook, signInAs, trpc, whole } from './helpers';
 
@@ -156,8 +157,8 @@ const SCREENS: Screen[] = [
     looks: [EN],
     ready: async (p, ar) => {
       await whole(p, ar ? 'الالتزامات' : 'Commitments');
-      // It opens on who waits on whom, at the reader.
-      await expect(p.getByRole('button', { name: ar ? 'من ينتظر من' : 'Who waits on whom', pressed: true })).toBeVisible();
+      // It opens on whom the reader waits for.
+      await expect(p.getByRole('heading', { level: 2, name: waitWords(ar ? 'ar' : 'en', '2027-03-10').waitsFor.me, exact: true })).toBeVisible();
     },
   },
   {
@@ -166,7 +167,7 @@ const SCREENS: Screen[] = [
     signedIn: true,
     looks: [EN],
     ready: async (p, ar) => {
-      await whole(p, ar ? 'الفريق والأدوار' : 'Team and roles');
+      await whole(p, ar ? 'الأشخاص' : 'People');
       await expect(p.getByText('Dana Yassin').first()).toBeVisible();
     },
   },

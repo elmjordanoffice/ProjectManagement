@@ -44,8 +44,8 @@ async function open(browser: Browser, who: keyof typeof USERS, at: string, size:
   return page;
 }
 
-/** The files on the page, on whichever shelf they stand; the checks before archiving are no files. */
-const files = (page: Page): Locator => page.getByRole('main').getByRole('listitem').filter({ hasNotText: 'checks in place' });
+/** The files on the page, on whichever shelf they stand. */
+const files = (page: Page): Locator => page.getByRole('main').getByRole('listitem');
 const file = (page: Page, name: RegExp): Locator => files(page).getByRole('link', { name });
 const find = (page: Page) => page.getByRole('searchbox', { name: 'Find a file' });
 

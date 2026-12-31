@@ -1,0 +1,99 @@
+/**
+ * What Today says of the thing in hand, of those that wait behind it, of what was done, and of the day when nothing is left
+ * (docs/one-today.md section 5.3), filled by code from messages/handEn.ts and handAr.ts. A figure stands before its words, so
+ * those never say the number again.
+ */
+import { bothDays } from './bothDays';
+import { dayWords, figured, type Figured } from './dayWords';
+import { formatNumber, interpolate, pluralise, type Locale } from './format';
+import { ar } from './messages/ar';
+import { en } from './messages/en';
+import { firstName, isolateName, joinList, names, personName } from './names';
+import { daysPast } from './scopePageWords';
+
+/** A record that waits as a line, by the kind it is of. */
+export type LineKind = keyof typeof en.hand.kind;
+/** What is put off under a short name of its own. */
+export type PutOff = { of: 'questions'; who: string | null } | { of: 'unlinked' | 'replan' | 'late' } | { of: 'named'; name: string };
+
+const ARABIC_LETTER = /[\u0600-\u06FF]/;
+/** As many people as a line names before it counts the rest. */
+const NAMED = 2;
+
+export function handWords(locale: Locale, today: string) {
+  const { hand: w } = locale === 'ar' ? ar : en;
+  const { date, late } = dayWords(locale, today);
+  const plural = (forms: Parameters<typeof pluralise>[1], n: number, more?: Record<string, string>) => pluralise(locale, forms, n, more);
+  const count = (n: number) => formatNumber(locale, n);
+  const daysTo = (on: string) => daysPast(today, on);
+  /** Someone by their first name, where the page's letters can say it. */
+  const calls = (name: string | null) => (name !== null && (locale === 'en' || ARABIC_LETTER.test(name)) ? personName(locale, firstName(name)) : null);
+  return {
+    ...w,
+    date,
+    more: (n: number) => interpolate(w.more, { count: count(n) }),
+    /** `label`: as its register numbers it; one that has no number yet goes without. */
+    kindOf: (kind: LineKind, label: string | null = null) => interpolate(w.kind[kind], { label: label ?? '' }).replace(/\s+(?=[,،]|$)/, ''),
+    /** The day something is due by, at the end of its line, and once that has passed, how late it is. `work`: it is a task, or anything else Arabic says "late" of as it does of one. */
+    byDay: (on: string, work = false): { words: string; late: boolean } => {
+      const days = daysTo(on);
+      return { words: days < 0 ? late(-days, !work) : days === 0 ? w.today : interpolate(w.by, { date: date(on) }), late: days < 0 };
+    },
+    doneMore: (n: number) => plural(w.done.more, n),
+    /** Put off, a thing is said by its name: the words of the press alone would name nothing. */
+    putOff: (what: PutOff, daily: boolean) => {
+      const { short } = w.done;
+      const called = what.of === 'questions' ? (calls(what.who) === null ? short.questionsClient : interpolate(short.questions, { name: calls(what.who)! })) : what.of === 'named' ? what.name : short[what.of];
+      return interpolate(daily ? w.done.notToday : w.done.notNow, { what: called });
+    },
+    markedMet: (name: string) => interpolate(w.done.marked, { name: isolateName(locale, name) }),
+    /** Why what was asked can't be taken back: they have said. */
+    haveAnswered: (people: readonly string[]) => plural(w.done.answered, people.length, { names: names(locale, people.map(firstName)) }),
+    questionsFor: (n: number, who: string | null): Figured => {
+      const words = plural(w.questions.of, n, { for: calls(who) === null ? w.questions.client : interpolate(w.questions.named, { name: calls(who)! }) });
+      return n === 1 ? { words } : figured(locale, n, words);
+    },
+    planned: (n: number): Figured => figured(locale, n, plural(w.replan.planned, n)),
+    /** Whose work gets new days: the first two by name, and how many more. */
+    newDays: (people: readonly string[]) => {
+      const few = people.length > NAMED + 1 ? people.slice(0, NAMED) : people;
+      const said = names(locale, few.map(firstName));
+      return interpolate(w.replan.people, { names: people.length > few.length ? plural(w.replan.peopleMore, people.length - few.length, { names: few.length === NAMED && locale === 'en' ? few.map((one) => personName(locale, firstName(one))).join(', ') : said }) : said });
+    },
+    /** How long there is for a decision. One that has no day, or whose day is past, is only named. */
+    toDecide: (by: string | null): Figured => {
+      const days = by === null ? null : daysTo(by);
+      return days === null || days < 0 ? { words: w.decision.toMake } : days === 0 ? { words: w.decision.dueToday } : figured(locale, days, plural(w.decision.left, days));
+    },
+    asked: (people: readonly string[]) => interpolate(w.decision.asked, { names: names(locale, people) }),
+    decided: (option: string) => interpolate(w.decision.decided, { option: isolateName(locale, option) }),
+    deciding: (option: string) => interpolate(w.decision.choosing, { option: isolateName(locale, option) }),
+    /** Who can read it, before it is made. */
+    readers: (people: readonly string[]) => (people.length ? plural(w.decision.readers, people.length, { names: names(locale, people) }) : w.decision.managersOnly),
+    /** How far off the contract's next date is, and the day it falls on. */
+    nextOn: (on: string, or?: string | null): Figured => {
+      const days = daysTo(on);
+      const at = { date: bothDays(locale, on, or, { day: date }) };
+      return days === 0 ? { words: interpolate(w.next.today, at) } : figured(locale, days, plural(w.next.left, days, at));
+    },
+    /** `agreed`: the date was first agreed, and is none of the contract's. */
+    calmUntil: (on: string, agreed = false): Figured => {
+      const days = daysTo(on);
+      return days === 0 ? { words: agreed ? w.calm.todayAgreed : w.calm.today } : figured(locale, days, plural(agreed ? w.calm.untilAgreed : w.calm.until, days));
+    },
+    calmContract: (day: string) => interpolate(w.calm.contract, { date: day }),
+    /** The whole of the line that is drawn, for whoever hears the page. */
+    calmSaid: (first: string, last: string, dates: readonly { name: string; on: string; or?: string | null | undefined }[]) =>
+      interpolate(w.calm.said, {
+        first: date(first),
+        last: date(last),
+        today: date(today),
+        dates: joinList(locale, dates.map((d) => interpolate(w.calm.dated, { name: isolateName(locale, d.name), date: bothDays(locale, d.on, d.or, { day: date }) }))),
+      }),
+    acceptedNamed: (name: string) => interpolate(w.accepted.named, { name }),
+    has: (party: string) => interpolate(w.accepted.has, { party: isolateName(locale, party) }),
+    acceptedHas: (party: string) => interpolate(w.accepted.acceptedHas, { party: isolateName(locale, party) }),
+  };
+}
+
+export type HandWords = ReturnType<typeof handWords>;

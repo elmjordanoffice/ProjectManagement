@@ -61,7 +61,7 @@ export function readErrorText(t: Words, error: unknown): ReadError {
     case 'ours':
       return { fault, title: w.errorTitle, body: w.errorOurs, again: true };
     case 'unknown':
-      return { fault, title: w.errorTitle, body: w.errorAgain, again: true };
+      return { fault, title: w.errorTitle, body: null, again: true };
   }
 }
 

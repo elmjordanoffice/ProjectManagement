@@ -40,6 +40,7 @@ export const talkEn = {
     mentions: plural({ one: 'message mentions you', other: 'messages mention you' }),
     waits: plural({ one: 'thing said and not recorded yet', other: 'things said and not recorded yet' }),
     yours: plural({ one: 'thing you said may be a commitment', other: 'things you said may be commitments' }),
+    nothing: 'Nothing waits for you',
   },
   waiting: 'Not recorded yet',
   announced: {

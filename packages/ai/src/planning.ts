@@ -165,7 +165,7 @@ export function renderBrief(brief: DeputyBrief): RenderedBrief {
   });
   if (brief.people.length === 0) lines.push('(none)');
   lines.push('', "Milestones in the project's plan (deadline from the contract, and the date the plan has now):");
-  brief.milestones.forEach((m, i) => lines.push(`M${i + 1} ${oneLine(m.name)}: deadline ${m.deadline ?? 'none'}, planned ${m.planned}`));
+  brief.milestones.forEach((m, i) => lines.push(`M${i + 1} ${oneLine(m.name)}: deadline ${m.contract ?? 'none'}, planned ${m.planned}`));
   if (brief.milestones.length === 0) lines.push('(none: the plan has no milestones yet)');
   return { text: lines.join('\n'), sources, people, factNumbers };
 }
@@ -724,6 +724,8 @@ export async function draftKickoffOutline(
   charter: PlanContent,
   settings: PlanningSettings,
   newId: () => string,
+  /** The client may read another language than the charter is in. */
+  language: 'en' | 'ar' = charter.language,
 ): Promise<PlanningResult<KickoffOutline>> {
   const charterText = renderPlan('charter', charter, rendered);
   const response = await provider.complete({
@@ -731,7 +733,7 @@ export async function draftKickoffOutline(
     promptVersion: PLANNING_PROMPT_VERSIONS.draft_kickoff_outline,
     system: PLANNING_SYSTEM,
     documents: rendered.text,
-    instruction: kickoffOutlineInstruction(charterText, charter.language),
+    instruction: kickoffOutlineInstruction(charterText, language),
     schema: OutlineOut,
     effort: settings.effort,
     maxTokens: MAX_TOKENS.draft_kickoff_outline,
@@ -749,7 +751,7 @@ export async function draftKickoffOutline(
       refs: resolveRefs(s.refs, rendered).refs,
     }));
   const outline = KickoffOutline.parse({
-    language: charter.language,
+    language,
     slides,
     unverified: unverified(
       slides.flatMap((s) => [s.title, ...s.points]),
@@ -759,14 +761,20 @@ export async function draftKickoffOutline(
   return { output: outline, usage: response.usage, model: response.model, replayed: response.replayed, kept: slides.length, dropped: response.output.slides.length - slides.length };
 }
 
-export async function draftClientEmail(provider: AiProvider, rendered: RenderedBrief, charter: PlanContent, settings: PlanningSettings): Promise<PlanningResult<ClientEmail>> {
+export async function draftClientEmail(
+  provider: AiProvider,
+  rendered: RenderedBrief,
+  charter: PlanContent,
+  settings: PlanningSettings,
+  language: 'en' | 'ar' = charter.language,
+): Promise<PlanningResult<ClientEmail>> {
   const charterText = renderPlan('charter', charter, rendered);
   const response = await provider.complete({
     task: 'draft_client_email',
     promptVersion: PLANNING_PROMPT_VERSIONS.draft_client_email,
     system: PLANNING_SYSTEM,
     documents: rendered.text,
-    instruction: clientEmailInstruction(charterText, charter.language),
+    instruction: clientEmailInstruction(charterText, language),
     schema: EmailOut,
     effort: settings.effort,
     maxTokens: MAX_TOKENS.draft_client_email,
@@ -774,7 +782,7 @@ export async function draftClientEmail(provider: AiProvider, rendered: RenderedB
   const subject = cell(response.output.subject);
   const body = clip(response.output.body.trim(), LIMITS.text);
   const email = ClientEmail.parse({
-    language: charter.language,
+    language,
     subject,
     body,
     refs: resolveRefs(response.output.refs, rendered).refs,

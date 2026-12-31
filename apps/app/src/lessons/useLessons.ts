@@ -57,7 +57,7 @@ export function useOrigins(): { of: (e: Entry) => { id: string; label: string; h
   const of = useCallback(
     (e: Entry) =>
       linksOf(links ?? [], e.id, (o) => o.type === 'register_entry' || o.type === 'decision').flatMap(({ end }) =>
-        end.label && end.id ? [{ id: end.id, label: end.label, href: end.type === 'decision' ? `/plan/decisions/${end.id}` : null }] : [],
+        end.label && end.id ? [{ id: end.id, label: end.label, href: end.type === 'decision' ? `/run/decisions/${end.id}` : null }] : [],
       ),
     [links],
   );

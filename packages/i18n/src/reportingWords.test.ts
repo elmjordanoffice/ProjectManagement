@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { budgetForecast } from '../../domain/src/budgetForecast';
 import { finishForecast } from '../../domain/src/forecast';
 import { validateQuery } from '../../domain/src/reportCatalogue';
-import { foreseeStatus, projectStatus, STATUS_HOLDS, STATUS_RULE, type StatusEvidence } from '../../domain/src/status';
+import { firstStatusAhead, foreseeStatus, projectStatus, STATUS_HOLDS, STATUS_RULE, type StatusEvidence } from '../../domain/src/status';
 import { planId, seedEvidence, seedProject } from '../../domain/src/test/seedProject';
 import { ISOLATE_END, ISOLATE_START } from './format';
 import { ar, en, type Locale } from './index';
@@ -10,7 +10,10 @@ import { aheadSaid, type ChangeAhead } from './reportHomeWords';
 import {
   budgetWords,
   contractSource,
+  behindUpdatedLine,
   countsFromLine,
+  datesWhole,
+  firstStatusLines,
   forecastMethod,
   forecastSentence,
   forecastTitle,
@@ -22,6 +25,7 @@ import {
   trendTooFewLine,
   updatedLine,
   weekdayDate,
+  type FirstStatusForWords,
 } from './reportingWords';
 
 const SAR = { currency: 'SAR', digits: 2 };
@@ -82,7 +86,10 @@ describe('the status words', () => {
   it('say since when, and when it was updated, in the project’s time zone', () => {
     expect(updatedLine('en', '2027-03-10T06:00:00Z', 'Asia/Riyadh')).toBe('Last changed 10 March 2027, 09:00');
     expect(updatedLine('ar', '2027-03-10T06:00:00Z', 'Asia/Riyadh')).toBe('آخر تغيير في 10 مارس 2027، 09:00');
-    expect(countsFromLine('en', '2027-03-24')).toBe('Counts from 24 March 2027 if it still holds.');
+    expect(behindUpdatedLine('en', '2027-03-10T06:00:00Z', 'Asia/Riyadh')).toBe('The dates and reasons behind it last changed 10 March 2027, 09:00');
+    expect([null, { days: 0, of: 10 }].map((held) => countsFromLine('en', '2027-03-24', held))).toEqual(Array(2).fill('Counts from 24 March 2027 if it still holds.'));
+    expect([1, 3].map((days) => countsFromLine('en', '2027-03-24', { days, of: 10 }))).toEqual(['Counts from 24 March 2027 if it still holds: 1 of 10 working days so far.', 'Counts from 24 March 2027 if it still holds: 3 of 10 working days so far.']);
+    expect([1, 2, 3].map((days) => countsFromLine('ar', '2027-03-24', { days, of: 10 }))).toEqual(['ومضى منه يوم عمل واحد', 'ومضى منه يوما عمل', 'ومضت منه 3 أيام عمل'].map((so) => `يُحتسب من 24 مارس 2027 إذا استمر، ${so} من أصل 10.`));
   });
 });
 
@@ -91,7 +98,7 @@ describe('the seeded patient portal on 10 March 2027', () => {
     const seed = await seedProject();
     const r = projectStatus({ day: '2027-03-10', evidence: seedEvidence(seed), previous: null });
     expect(reasonLines('en', r.reasons[0]!, 'sponsor', { money: SAR })).toEqual(['Solution design accepted was due on 7 March 2027 (Annex B, M2) and is not done or accepted.']);
-    expect(plain(reasonLines('ar', r.reasons[0]!, 'sponsor', { money: SAR })[0]!)).toBe('كان موعد Solution design accepted في 7 مارس 2027 (Annex B, M2)، ولم يُنجَز ولم يُقبَل بعد.');
+    expect(plain(reasonLines('ar', r.reasons[0]!, 'sponsor', { money: SAR })[0]!)).toBe('كان موعد Solution design accepted في 7 مارس 2027 (الملحق ب، M2)، ولم يُنجَز ولم يُقبَل بعد.');
     expect(r.building.flatMap((b) => reasonLines('en', b, 'manager', { money: SAR }))).toEqual([
       'The likely finish at the pace so far, 8 December 2027, has been after the contract date, 31 August 2027, since 10 March 2027.',
       'Since 10 March 2027, the work would cost SAR\u00a03,908,653.85 if costs carry on as they have so far, above the budget of SAR\u00a03,600,000.',
@@ -108,32 +115,33 @@ describe('the seeded patient portal on 10 March 2027', () => {
     expect(forecastTitle('ar', f, 'manager')).toBe('يُتوقَّع الانتهاء في 8 ديسمبر 2027 بالوتيرة الحالية، بعد موعد العقد.');
     expect(plain(forecastSentence('ar', f, 'other'))).toBe('موعد الانتهاء المتوقَّع 8 ديسمبر 2027 بالوتيرة الحالية، أو 26 سبتمبر 2027 إذا سار باقي العمل وفق الخطة. وموعد العقد 31 أغسطس 2027 (البند 4.4).');
     const method = forecastMethod('en', f, seed.schedule.calendar)!;
-    expect(method.likelyBody).toBe(
-      'Since the baseline was saved on 1 December 2026, the work free to go ahead got 36.5 days of work done, of the 50 days of work the baseline planned by today: a pace of 0.73. At that pace, the 142 working days left take 195 working days.',
+    expect(method.likelyBody).toBe('Of the 50 days of work planned by today, 36.5 got done. At that pace, the 142 working days left take 195 working days.');
+    // Work that was freed owes only the days since, and how the pace is counted says so in both languages (E180).
+    expect(method.paceBody).toBe(
+      'The pace counts the work that was free to go ahead since the baseline was saved on 1 December 2026. Work that waits for something unfinished is left out, and work that no longer waits counts only from the day it could go ahead, because the date to plan already counts the delay before that.',
     );
-    // Work that was freed owes only the days since, and the closing words say so in both languages (E180).
-    expect(method.closing).toContain('work that no longer waits counts only from the day it could go ahead, because the first date already counts the delay before that.');
-    expect(plain(forecastMethod('ar', f, seed.schedule.calendar)!.closing)).toContain('أما العمل الذي لم يعد ينتظر فلا يُحتسب إلا من اليوم الذي صار فيه متاحًا للتنفيذ، لأن الموعد الأول يحتسب ما سبق ذلك من تأخّر.');
+    expect(plain(forecastMethod('ar', f, seed.schedule.calendar)!.paceBody)).toContain('أما العمل الذي لم يعد ينتظر فلا يُحتسب إلا من اليوم الذي صار فيه متاحًا للتنفيذ، لأن الموعد إذا سار باقي العمل وفق الخطة يحتسب ما سبق ذلك من تأخّر.');
     expect(method.earliest).toBe('If the rest goes to plan: 26 September 2027.');
+    // A sponsor reads it too, and has no such button: what the date assumes is said, not the command that would do it.
+    expect(method.earliestBody).toBe('The unfinished work starts from today, and the rest of the plan stays as it is.');
     expect(method.basis).toBe('Worked out from the baseline saved on 1 December 2026, the Schedule as it is today, the progress recorded on each task, and the project calendar: Sunday to Thursday, with no holidays entered.');
-    expect(forecastMethod('ar', f, seed.schedule.calendar)!.likelyBody).toBe(
-      'منذ حفظ خط الأساس في 1 ديسمبر 2026، أُنجز من العمل المتاح للتنفيذ ما يعادل 36.5 يوم عمل، وكان خط الأساس يخطط لإنجاز ما يعادل 50 يوم عمل حتى اليوم، أي بوتيرة 0.73. وبهذه الوتيرة تحتاج أيام العمل المتبقية، وعددها 142، إلى 195 يوم عمل.',
-    );
+    expect(forecastMethod('ar', f, seed.schedule.calendar)!.likelyBody).toBe('كان المخطط حتى اليوم 50 يوم عمل، وأُنجز منه 36.5. وبهذه الوتيرة تحتاج أيام العمل المتبقية، وعددها 142، إلى 195 يوم عمل.');
+    // Where as much got done as was planned, the rest isn't stretched, and no pace is spoken of.
+    const kept = { ...f, pace: { ...f.pace!, doneDays: 52, value: 1 } };
+    expect(forecastMethod('en', kept, seed.schedule.calendar)!.likelyBody).toBe('By today 50 days of work were planned and 52 got done, so the rest is counted as planned.');
   });
 
   it('says what the dates follow on work in sprints with steps of its own beside it, and what is awaited while it is too early', async () => {
     const seed = await seedProject();
     const f = { ...finishForecast(seed.schedule, seed.plan.today), agile: { releases: [{ case: 'forecast' }], tooEarly: [] as ('releases' | 'pace')[] } };
     const method = forecastMethod('en', f, seed.schedule.calendar)!;
-    expect(method.likelyBody).toBe(
-      'Since the baseline was saved on 1 December 2026, the step-by-step work free to go ahead got 36.5 days of work done, of the 50 days of work the baseline planned by today: a pace of 0.73. Each step-by-step task left takes its days divided by the pace. The work in each release lasts until that release is likely done.',
-    );
+    expect(method.likelyBody).toBe('Of the 50 days of work planned by today in step-by-step work, 36.5 got done. Each step-by-step task left goes at that pace. The work in each release lasts until that release is likely done.');
     expect(method.earliestBody).toMatch(/Each release is counted on the day planned for it\.$/);
-    expect(plain(forecastMethod('ar', f, seed.schedule.calendar)!.likelyBody)).toContain('أي بوتيرة 0.73. وتستغرق كل مهمة متبقية منه أيامها مقسومة على الوتيرة. ويمتد العمل في كل إصدار حتى الموعد المتوقَّع لإنجازه.');
+    expect(plain(forecastMethod('ar', f, seed.schedule.calendar)!.likelyBody)).toContain('وتسير كل مهمة متبقية منه بهذه الوتيرة. ويمتد العمل في كل إصدار حتى الموعد المتوقَّع لإنجازه.');
     // Until the sprints or the weeks say how much gets done, a release stands on its planned day.
     const counted = (early: ('releases' | 'pace')[], releases: { case: string; flow?: unknown }[]) => forecastMethod('en', { ...f, agile: { releases, tooEarly: early } }, seed.schedule.calendar)!.likelyBody;
-    expect(counted(['releases'], [{ case: 'too_early' }])).toMatch(/divided by the pace\. Each release is counted on the day planned for it\.$/);
-    expect(counted([], [{ case: 'delivered' }])).toMatch(/divided by the pace\.$/);
+    expect(counted(['releases'], [{ case: 'too_early' }])).toMatch(/goes at that pace\. Each release is counted on the day planned for it\.$/);
+    expect(counted([], [{ case: 'delivered' }])).toMatch(/goes at that pace\.$/);
     const early = (reasons: ('releases' | 'pace')[], flow?: unknown) => forecastSentence('en', { ...f, case: 'too_early', agile: { releases: [{ case: 'too_early', flow }], tooEarly: reasons } }, 'other');
     expect(early(['releases'])).toBe('Done per sprint is measured once three sprints have closed.');
     expect(early(['releases'], {})).toBe('What is finished per week is measured once four weeks have finished items.');
@@ -180,9 +188,9 @@ describe('the seeded patient portal on 10 March 2027', () => {
     for (const s of [en.reporting, en.foresight, en.customReports].flatMap(strings)) expect(s).not.toMatch(/working days? (late|early|earlier|later|before|after)\b|\blate by [^.]*working day/i);
     for (const s of [ar.reporting, ar.foresight, ar.customReports].flatMap(strings)) expect(s).not.toMatch(/(تأخّر|التأخّر)[^.،]*(أيام|يوم|يوما|يومَي) عمل/);
     expect([en.reporting.custom.measures.working_days_late, ar.reporting.custom.measures.working_days_late]).toEqual(['Days late at the finish', 'أيام التأخّر عند الإنجاز']);
-    // Late alone is past due and not done; what counts more says so in its name.
+    // Late alone is past due and not done; what counts more says that it finishes late, and the report says what that holds.
     expect([en.reporting.custom.measures.tasks_overdue, en.reporting.custom.measures.milestones_overdue, en.reporting.custom.measures.commitments_overdue]).toEqual(['Late tasks', 'Late milestones', 'Late commitments']);
-    for (const m of ['tasks_late', 'milestones_missed'] as const) expect([en.reporting.custom.measures[m], ar.reporting.custom.measures[m]]).toEqual([expect.stringMatching(/finished late or expected to$/), expect.stringMatching(/أو المتوقَّع إنجازها بعده$/)]);
+    for (const m of ['tasks_late', 'milestones_missed'] as const) expect([en.reporting.custom.measures[m], ar.reporting.custom.measures[m]]).toEqual([expect.stringMatching(/ that finish late$/), expect.stringMatching(/ التي تنتهي بعد موعدها$/)]);
   });
 
   it('reads the budget of section 7.5', async () => {
@@ -217,8 +225,8 @@ describe('the seeded patient portal on 10 March 2027', () => {
   it('warns the managers on 17 March 2027 of Off track on 24 March (section 10)', async () => {
     const seed = await seedProject();
     const evidence = seedEvidence(seed);
-    let previous = projectStatus({ day: '2027-03-10', evidence, previous: null }).stored;
-    for (const day of ['2027-03-11', '2027-03-14', '2027-03-15', '2027-03-16']) previous = projectStatus({ day, evidence, previous }).stored;
+    let previous = projectStatus({ day: '2027-03-10', evidence, previous: null });
+    for (const day of ['2027-03-11', '2027-03-14', '2027-03-15', '2027-03-16']) previous = projectStatus({ day, evidence, previous });
     const { worse } = foreseeStatus({ day: '2027-03-17', evidence, previous });
     expect(ahead('en', '2027-03-17', { worse })).toBe('Off track from 24 March, unless the likely finish comes back to 31 August or earlier.');
     expect(ahead('ar', '2027-03-17', { worse })).toBe('اعتبارًا من 24 مارس تصبح الحالة «خارج المسار» ما لم يَعُدْ موعد الانتهاء المتوقَّع إلى 31 أغسطس أو قبله.');
@@ -242,7 +250,7 @@ describe("Today's warning on Jabal Sahr clinics booking (section 1, item 11)", (
       'Integration complete was due on 5 March 2027 (Clause 4.2) or 30 April 2027 (Annex B, M3) and is not done or accepted. The contract gives two dates for it, and the earlier counts until one is kept.',
     ]);
     expect(plain(reasonLines('ar', missed, 'sponsor', { money: SAR })[0]!)).toBe(
-      'كان موعد Integration complete في 5 مارس 2027 (البند 4.2) أو 30 أبريل 2027 (Annex B, M3)، ولم يُنجَز ولم يُقبَل بعد. وفي العقد موعدان له، ويُحتسب الأسبق منهما إلى أن يُعتمد أحدهما.',
+      'كان موعد Integration complete في 5 مارس 2027 (البند 4.2) أو 30 أبريل 2027 (الملحق ب، M3)، ولم يُنجَز ولم يُقبَل بعد. وفي العقد موعدان له، ويُحتسب الأسبق منهما إلى أن يُعتمد أحدهما.',
     );
     expect(reasonLines('en', { key: 'key_date_missed', items: [two] }, 'manager', { money: SAR })[0]).toContain('5 March 2027 (Clause 4.2) or 30 April 2027 (Annex B, M3) and is not done. The contract gives two dates');
     // One date, or two that were settled, reads as before.
@@ -253,6 +261,14 @@ describe("Today's warning on Jabal Sahr clinics booking (section 1, item 11)", (
     const worse = { on: '2027-03-06', status: 'at_risk' as const, reasons: [missed] };
     expect(ahead('en', '2027-03-01', { worse })).toBe('At risk from 6 March, unless Integration complete is done or accepted (the contract gives two dates for it, 5 March or 30 April 2027).');
     expect(ahead('ar', '2027-03-01', { worse })).toContain('ما لم يُنجَزْ Integration complete أو يُقبَلْ (وفي العقد موعدان له: 5 مارس أو 30 أبريل 2027).');
+  });
+
+  it('says a missed date on a day off as the contract gives it, with the working day its work was due by', () => {
+    const ready = { name: 'Production environment ready', due: '2027-05-13', source: 'Annex B, B.5', other: null, off: { on: '2027-05-15', by: '2027-05-13', holiday: false }, owedToParty: false };
+    const missed = { key: 'contract_date_missed' as const, items: [ready] };
+    expect(reasonLines('en', missed, 'other', { money: SAR })).toEqual(['Production environment ready was due on 15 May 2027 (a Saturday, so by 13 May; Annex B, B.5) and is not done.']);
+    expect(plain(reasonLines('ar', missed, 'other', { money: SAR })[0]!)).toBe('كان موعد Production environment ready في 15 مايو 2027 (يوم السبت، أي بحلول 13 مايو؛ الملحق ب، B.5)، ولم يُنجَز بعد.');
+    expect(reasonLines('en', { ...missed, items: [{ ...ready, source: null }] }, 'other', { money: SAR })).toEqual(['Production environment ready was due on 15 May 2027 (a Saturday, so by 13 May) and is not done.']);
   });
 
   it('joins several conditions with "and", and words a change for the better as a plain line', () => {
@@ -293,6 +309,52 @@ describe('the other readers’ words (section 9.2)', () => {
   });
 });
 
+describe('why a project has no status yet while something builds up against it (section 9.3)', () => {
+  const lands = (days: number) => ({ case: 'no_baseline' as const, key: { name: 'Go-live' }, against: { side: 'after' as const, days, workingDays: null } });
+  const late = { key: 'likely_after_contract' as const, firstOn: '2026-12-31', likely: '2027-11-30', contract: '2027-09-30', back: null };
+  const owed = (count: number) => ({ key: 'owed_work_at_risk' as const, firstOn: '2026-12-31', count, back: null });
+
+  it('says what it is today, and what the status becomes if it stays so', () => {
+    const ahead = [{ on: '2027-01-14', status: 'off_track' as const, reasons: [late] }];
+    const said = (locale: Locale, days = 61) => firstStatusLines(locale, ahead, lands(days), 'sponsor', { money: SAR }).map(plain);
+    expect(said('en')).toEqual(['Go-live lands 61 days after its contract date. If that stays so, the status is Off track from 14 January 2027.']);
+    expect(said('ar')).toEqual(['يقع موعد Go-live بعد موعد العقد بـ61 يومًا. وإذا بقي الأمر كذلك، تصبح الحالة «خارج المسار» من 14 يناير 2027.']);
+    expect([1, 2, 3].map((n) => said('ar', n)[0]!.split('.')[0])).toEqual(['بيوم واحد', 'بيومين', 'بـ3 أيام'].map((so) => `يقع موعد Go-live بعد موعد العقد ${so}`));
+    // With no milestone on the contract's date, and at a pace that gives no day to count.
+    expect(firstStatusLines('en', ahead, { ...lands(1), key: null }, 'sponsor', { money: SAR })[0]).toContain('The finish lands 1 day after its contract date.');
+    expect(firstStatusLines('en', ahead, { case: 'too_slow', key: { name: 'Go-live' }, against: { side: 'after', days: null, workingDays: null } }, 'sponsor', { money: SAR })[0]).toContain('so Go-live lands after its contract date.');
+  });
+
+  it('gives each day its paragraph, and says again what the status becomes only where it gets worse', () => {
+    const ahead: FirstStatusForWords[] = [
+      { on: '2027-01-07', status: 'at_risk', reasons: [owed(2)] },
+      { on: '2027-01-14', status: 'off_track', reasons: [late] },
+    ];
+    const said = (of: typeof ahead, reader: 'manager' | 'sponsor') => firstStatusLines('en', of, lands(61), reader, { money: SAR, owedNames: [{ task: 'Clinic list', owners: ['Sami'] }] });
+    expect(said(ahead, 'sponsor')).toEqual([
+      '2 commitments owed to another party or carrying a contract date have been reported at risk. If that stays so, the status is At risk from 7 January 2027.',
+      'Go-live lands 61 days after its contract date. If that stays so, the status is Off track from 14 January 2027.',
+    ]);
+    // The managers read whose answer it is; the sponsor reads no person's name.
+    expect(said(ahead, 'manager')[0]).toContain('Clinic list (Sami)');
+    expect(said([ahead[1]!, { on: '2027-01-17', status: 'off_track', reasons: [owed(1)] }], 'sponsor')[1]).toBe('1 commitment owed to another party or carrying a contract date has been reported at risk.');
+  });
+
+  it('gives the cost’s amounts to those who read them, and tells whoever isn’t told the reason that there is one', async () => {
+    const seed = await seedProject();
+    const r = projectStatus({ day: '2027-03-10', evidence: seedEvidence(seed), previous: null });
+    const ahead = firstStatusAhead(r.building);
+    expect(firstStatusLines('en', ahead, r.forecast, 'sponsor', { money: SAR }).map(plain)).toEqual([
+      'Go-live lands 99 days after its contract date at the pace so far. The work would cost SAR\u00a03,908,653.85 if costs carry on as they have so far, above the budget of SAR\u00a03,600,000. If that stays so, the status is Off track from 24 March 2027.',
+    ]);
+    expect(firstStatusLines('en', ahead, r.forecast, 'other', { money: SAR })[0]).not.toContain('SAR');
+    expect((['en', 'ar'] as const).flatMap((locale) => firstStatusLines(locale, [], r.forecast, 'other', { money: SAR }))).toEqual([
+      'Something may count against it, but it hasn’t lasted long enough yet. If it lasts, it sets the project’s first status.',
+      'ظهر ما قد يُحتسب على المشروع، لكنه لم يستمر بعدُ ما يكفي من الأيام. وإذا استمر، حُدِّدت به أول حالة للمشروع.',
+    ]);
+  });
+});
+
 describe('"How this status is set" (section 9.3)', () => {
   it('reads the same for every reader, with the demo’s key date, time zone and rule version', () => {
     const w = ruleWording('en', { key: { name: 'Go-live', due: '2027-08-31', source: 'Clause 4.4' }, timeZone: 'Asia/Riyadh', rule: STATUS_RULE });
@@ -307,13 +369,23 @@ describe('"How this status is set" (section 9.3)', () => {
     expect(w.atRisk.lines).toHaveLength(5);
     expect(w.onTrack).toBe('On track when none of these applies.');
     expect(w.closing).toContain('Days are working days on the project’s calendar, in Riyadh time.');
-    expect(w.version).toBe('Rule version 1, in use since 7 December 2026.');
+    expect(w.version).toBe('Rule version 3, in use since 31 December 2026.');
+    expect([w.noneYet, w.first]).toEqual([
+      'While the project has no Schedule, or no work in it leads to go-live yet, and none of these applies, there is no status yet.',
+      'A new project has none either while something that must hold for some days is building up. Once a reason has applied, or On track has stood for 10 working days in a row, the project keeps its status until such a reason has held for all its days.',
+    ]);
     const a = ruleWording('ar', { key: { name: 'Go-live', due: '2027-08-31', source: 'Clause 4.4' }, timeZone: 'Asia/Riyadh', rule: STATUS_RULE });
     expect(a.closing).toContain('بتوقيت الرياض.');
-    expect(a.version).toBe('النسخة 1 من القاعدة، المعمول بها منذ 7 ديسمبر 2026.');
+    expect(a.version).toBe('النسخة 3 من القاعدة، المعمول بها منذ 31 ديسمبر 2026.');
+    expect(plain(a.first)).toContain('أو بقيت الحالة «في المسار الصحيح» 10 أيام عمل متتالية');
     // A zone with no name in the reader's language is named by its city, and with no key date the rule says so.
     expect(ruleWording('en', { key: null, timeZone: 'America/New_York', rule: STATUS_RULE }).closing).toContain('in New York time.');
     expect(ruleWording('en', { key: null, timeZone: 'Asia/Riyadh', rule: STATUS_RULE }).offTrack.lines[0]).toBe(en.reporting.rule.offTrack.noKeyDate);
+    // Whoever isn't told of the milestone isn't told that there is none.
+    expect((['en', 'ar'] as const).map((locale) => ruleWording(locale, { key: 'untold', timeZone: 'Asia/Riyadh', rule: STATUS_RULE }).offTrack.lines[0])).toEqual([
+      'at once, when the contract’s finish date has passed and the milestone due on it is not done;',
+      'فورًا، إذا مضى موعد الانتهاء الذي يحدده العقد ولم يُنجَز المَعلَم المستحق فيه.',
+    ]);
   });
 
   it('writes the rule’s thresholds as version 1 of the rule sets them', () => {
@@ -328,12 +400,12 @@ describe('"How this status is set" (section 9.3)', () => {
 });
 
 describe('what stands on a drawing (section 5)', () => {
-  it('names where the contract sets a date in the reader’s words: a clause as their language says it, any other source as the contract has it', () => {
+  it('names where the contract sets a date in the reader’s words: a clause and an annex as their language says them, and a milestone’s code as the contract has it', () => {
     expect(contractSource('en', 'Clause 4.4')).toBe('Clause 4.4');
     expect(contractSource('ar', 'Clause 4.4')).toBe('البند 4.4');
     expect(contractSource('en', 'البند 2.1')).toBe('Clause 2.1');
     expect(contractSource('en', 'Annex B, M2')).toBe('Annex B, M2');
-    expect(contractSource('ar', 'Annex B, M2')).toBe(`${ISOLATE_START}Annex B, M2${ISOLATE_END}`);
+    expect(contractSource('ar', 'Annex B, M2')).toBe(`الملحق ب، ${ISOLATE_START}M2${ISOLATE_END}`);
     // On a visual a date or a clause is one unit, never split across lines.
     expect(noBreak('31 Aug 2027')).toBe('31\u00a0Aug\u00a02027');
   });
@@ -365,5 +437,13 @@ describe('the confidence trend and the custom reports', () => {
     const line = reasonLines('ar', r.reasons[0]!, 'manager', { money: SAR })[0]!;
     expect(line).toContain(`${ISOLATE_START}Solution design accepted${ISOLATE_END}`);
     expect(r.reasons[0]).toMatchObject({ items: [{ taskId: planId('m2') }] });
+  });
+});
+
+describe('people’s own words on a paper', () => {
+  it('keep a day with its month in both languages, and are otherwise as they were written', () => {
+    expect(datesWhole('en', 'It was due on 7 March and 3 marches took 12 May out.')).toBe('It was due on 7\u00a0March and 3 marches took 12\u00a0May out.');
+    expect(datesWhole('en', 'We signed 2 Marchetti forms.')).toBe('We signed 2 Marchetti forms.');
+    expect(datesWhole('ar', 'كان موعد تصميم الحل 7 مارس، وموعد التكامل 30 أبريل.')).toBe('كان موعد تصميم الحل 7\u00a0مارس، وموعد التكامل 30\u00a0أبريل.');
   });
 });

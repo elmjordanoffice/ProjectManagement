@@ -4,15 +4,15 @@
  * gets another person's check-in, a people prompt, workload by person or anything private; a line
  * clears once opened or with "Mark all as seen", and never because the person visited; the list
  * reaches back 30 days and holds 200 lines; items newly overdue count from the day of the last look;
- * Plan's and Run's homes list what moved on their visual; and a report shared with the person is
- * listed. The changes are made as each person, through the database functions the app uses, with
+ * Plan's and Run's homes list what moved on their visual; whoever has new days because other work
+ * moved is told so, and nobody else; and a report shared with the person is listed. The changes are made as each person, through the database functions the app uses, with
  * the table owner standing in for the screens (the reports, the note and the questions to the
  * sponsor), which journey C12 goes through in the browser.
  */
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createPool, DEMO } from '@almodeer/db';
-import { SINCE_KINDS_FOR, sinceReader, type SinceKind, type SinceSpace } from '@almodeer/domain';
+import { SINCE_KINDS_FOR, sinceReader, STATUS_RULE, type SinceKind, type SinceSpace } from '@almodeer/domain';
 import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
 import { addObserver, FIXTURE, insertRegisterFixture, OBSERVER, TITLES } from '../../../packages/db/test/registers-fixture';
 import { draftReport, MILESTONE_FIGURES, SNAPSHOT } from '../../../packages/db/test/reports-fixture';
@@ -95,8 +95,8 @@ async function lookedAgo(who: Who, space: SinceSpace, interval: string): Promise
 async function recordStatus(status: string, likely: string): Promise<void> {
   await as('layla', async (q) => {
     const [{ fingerprint }] = (await q('select fingerprint from app.status_evidence($1, $2)', [P, TODAY])).rows as [{ fingerprint: string }];
-    await q('select * from app.record_status($1, $2, $3, $4, $5, $6, $7, $8, $9, 1)', [
-      P, TODAY, fingerprint, status, SNAPSHOT.since, likely, SNAPSHOT.earliest, likely, JSON.stringify(SNAPSHOT.reasons),
+    await q('select * from app.record_status($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)', [
+      P, TODAY, fingerprint, status, SNAPSHOT.since, likely, SNAPSHOT.earliest, likely, JSON.stringify(SNAPSHOT.reasons), STATUS_RULE.version,
     ]);
   });
 }
@@ -156,6 +156,8 @@ describe('the first visit', () => {
 describe('each kind of line, for each role who gets it and for those who must not', () => {
   const lists = {} as Record<Who, SinceViewLine[]>;
   let checkinId = '';
+  /** Whom Layla was told of before she decided, besides the project's managers. */
+  let told: string[] = [];
   /** The status that stood before it moved: saving the baseline again ran the rule, which recorded the later likely finish. */
   let before = { status: '', likely: '' };
 
@@ -192,6 +194,11 @@ describe('each kind of line, for each role who gets it and for those who must no
       const [{ version }] = (await q('select version from register_entry where id = $1', [FIXTURE.risk('annex')])).rows as [{ version: number }];
       await q("select app.set_entry_status($1, $2, 'closed', null, null, null, $3)", [FIXTURE.risk('annex'), version, TODAY]);
     });
+    // A decision Layla makes, which names Yousef and Omar and nobody else.
+    await as('layla', (q) => q('update decision set involved_person_ids = $2, version = version + 1 where id = $1', [FIXTURE.sponsorDecision, [DEMO.people.yousef, DEMO.people.omar]]));
+    const open = await api('layla').decisions.get.query({ projectId: P, id: FIXTURE.sponsorDecision });
+    told = open.readers;
+    await as('layla', (q) => q("select app.decide_decision($1, $2, 'o1', 'He knows their board.', '{}', null, null, '{}'::jsonb, $3)", [FIXTURE.sponsorDecision, open.decision.version, TODAY]));
     // A question to Omar, and Omar's answer to one asked before.
     await as('layla', (q) =>
       q(
@@ -250,8 +257,8 @@ describe('each kind of line, for each role who gets it and for those who must no
   const EXPECTED: Record<Who, SinceKind[]> = {
     layla: ['task_comment', 'checkin', 'task_changed', 'milestone_done', 'baseline', 'status', 'risk', 'answer', 'report_prepared', 'budget', 'comment'],
     hana: ['task_changed', 'status', 'note', 'risk', 'answer', 'report_prepared', 'budget', 'comment'],
-    yousef: ['task_comment', 'checkin', 'task_changed', 'milestone_done', 'status', 'note', 'risk', 'shared'],
-    omar: ['task_changed', 'milestone_done', 'baseline', 'status', 'note', 'risk', 'question', 'shared', 'budget', 'comment'],
+    yousef: ['task_comment', 'checkin', 'task_changed', 'milestone_done', 'status', 'note', 'risk', 'answer', 'shared'],
+    omar: ['task_changed', 'milestone_done', 'baseline', 'status', 'note', 'risk', 'question', 'answer', 'shared', 'budget', 'comment'],
     salma: ['task_changed', 'delivery'],
     rami: ['task_changed'],
     observer: ['status', 'note', 'shared'],
@@ -336,6 +343,36 @@ describe('each kind of line, for each role who gets it and for those who must no
     expect(answer.kind === 'answer' && [answer.choice, answer.who]).toEqual(['approve', 'Omar Saleh']);
     const reply = lists.omar.find((l) => l.kind === 'comment')!;
     expect(reply.kind === 'comment' && [reply.on, reply.reply]).toEqual(['status', true]);
+  });
+
+  it('tells everyone who may read a decision what was decided, by whom and why, and nobody else that there was one', async () => {
+    const decided = (who: Who) => lists[who].flatMap((l) => (l.kind === 'answer' && 'decision' in l.opens && l.opens.decision === FIXTURE.sponsorDecision ? [[l.question, l.option, l.reason, l.who]] : []));
+    const line = ['Who asks Qamar for the hosting approval?', 'The sponsor', 'He knows their board.', 'Layla Haddad'];
+    for (const who of ['hana', 'yousef', 'omar'] as const) expect(decided(who), who).toEqual([line]);
+    // Her own decision is never listed back to her, and whoever reads no decision learns of none, by a line or by its words.
+    for (const who of ['layla', 'salma', 'rami', 'observer', 'faris', 'maha'] as const) {
+      expect(decided(who), who).toEqual([]);
+      if (who !== 'layla') expect(JSON.stringify(lists[who]), who).not.toMatch(/hosting approval|He knows their board/);
+    }
+    // One that names nobody else is the managers' alone.
+    for (const who of ['yousef', 'omar'] as const) expect(lists[who].filter((l) => l.kind === 'answer'), who).toHaveLength(1);
+  });
+
+  it('names, before it is decided, exactly those who read a decision besides the managers', async () => {
+    const reads = async (id: string) => {
+      const can = await Promise.all(WHO.map((who) => api(who).decisions.get.query({ projectId: P, id }).then(() => who, () => null)));
+      return can.filter((who) => who !== null && who !== 'layla' && who !== 'hana');
+    };
+    expect(told).toEqual(['Omar Saleh', 'Yousef Karim']);
+    expect(await reads(FIXTURE.sponsorDecision)).toEqual(['yousef', 'omar']);
+    // One on a client's request names both too, and is the managers' all the same.
+    expect((await api('layla').decisions.get.query({ projectId: P, id: FIXTURE.requestDecision })).readers).toEqual([]);
+    expect(await reads(FIXTURE.requestDecision)).toEqual([]);
+    // A question asked of the sponsor is read by the sponsor, though it names nobody.
+    expect((await api('layla').decisions.get.query({ projectId: P, id: QUESTION })).readers).toEqual(['Omar Saleh']);
+    expect(await reads(QUESTION)).toEqual(['omar']);
+    // Nobody who isn't a manager is told who else reads it.
+    expect((await api('omar').decisions.get.query({ projectId: P, id: QUESTION })).readers).toEqual([]);
   });
 
   it('lists a report shared with the person, opening the report, and only for the roles it was shared with', () => {
@@ -518,6 +555,133 @@ describe('items newly overdue, and what each space lists', () => {
     // Today's list holds both changes.
     const today = await look('layla');
     expect(today.lines.filter((l) => l.kind === 'task_changed').map((l) => l.kind === 'task_changed' && l.task).sort()).toEqual(['Build appointment booking', 'User acceptance testing complete']);
+  });
+});
+
+describe('work that moved because other work was given new days (E183)', () => {
+  const UAT = planId('uat');
+  const task = async (key: string) => (await api('layla').plan.get.query({ projectId: P })).tasks.find((t) => t.id === planId(key))!;
+  /** Layla gives the testing with users another length. */
+  const lasts = async (duration: number) => api('layla').plan.updateTask.mutate({ taskId: UAT, version: (await task('uat')).version, duration });
+  /** All that somebody is told of it: one line at most, with each piece of their work in it. */
+  const told = async (who: Who) => {
+    const lines = (await look(who)).lines.flatMap((l) => (l.kind === 'task_moved' ? [l] : []));
+    expect(lines.length).toBeLessThan(2);
+    return lines[0] ?? null;
+  };
+  const moved = async (who: Who) => (await told(who))?.moved ?? [];
+  let length = 0;
+
+  beforeAll(async () => {
+    length = (await task('uat')).duration;
+    await freshStart(...WHO);
+    await lasts(length + 5);
+  });
+
+  it('tells whoever of ours does it their new days and what moved them, in one line, never who, and tells nobody else', async () => {
+    const theirs = (await told('yousef'))!;
+    const tasks = await Promise.all((['handbook', 'cutover', 'hypercare'] as const).map(task));
+    // Whoever does several things reads one line for all of them, the soonest first, and opens their own tasks from it.
+    expect(theirs.moved.length).toBeGreaterThan(1);
+    expect(theirs.moved).toEqual(tasks.filter((t) => theirs.moved.some((m) => m.task === t.name)).map((t) => ({ task: t.name, says: 'starts', to: t.start })).sort((x, y) => x.to.localeCompare(y.to)));
+    expect(theirs).toMatchObject({ cause: 'User acceptance testing', who: null, today: TODAY, opens: { mine: true } });
+    expect(await told('hana')).toMatchObject({ moved: [{ task: 'Keep the phone booking line running', says: 'starts' }], cause: 'User acceptance testing', who: null, opens: { task: expect.any(String) } });
+    // Layla moved it. The sponsor, the client, the vendor, an observer and the leaders are told by us, not by the list.
+    for (const who of WHO.filter((w) => w !== 'yousef' && w !== 'hana')) expect([who, await told(who)]).toEqual([who, null]);
+  });
+
+  it('is given by the database to them alone', async () => {
+    const rows = (who: Who) => as(who, async (q) => (await q("select task_id from app.my_moves($1, now() - interval '1 day')", [P])).rows.length);
+    expect(await rows('yousef')).toBeGreaterThan(0);
+    for (const who of ['layla', 'omar', 'salma', 'rami', 'faris', 'observer'] as const) expect([who, await rows(who)]).toEqual([who, 0]);
+    const app = await pools.app.connect();
+    try {
+      await expect(app.query('select * from task_move')).rejects.toThrow(/permission denied/);
+    } finally {
+      app.release();
+    }
+    await expect(as('yousef', (q) => q("select app.keep_moves($1, null, '[]'::jsonb)", [P]))).rejects.toThrow('only a manager moves work');
+  });
+
+  it('says once that the testing moved: whoever waits for it hears of their own work', async () => {
+    const lines = (await look('yousef')).lines;
+    expect(lines.filter((l) => l.kind === 'task_changed' && l.task === 'User acceptance testing')).toEqual([]);
+    // A manager hears of every change in the plan, and of who made it.
+    expect((await look('hana')).lines.filter((l) => l.kind === 'task_changed').map((l) => [l.kind === 'task_changed' && l.task, l.who])).toEqual([['User acceptance testing', DEMO.users.layla.name]]);
+  });
+
+  it('is one line for the days it has now, however often they changed', async () => {
+    const before = await moved('yousef');
+    await lasts(length + 10);
+    const after = await moved('yousef');
+    expect(after.map((l) => l.task)).toEqual(before.map((l) => l.task));
+    const hypercare = await task('hypercare');
+    expect(after.find((l) => l.task === hypercare.name)!.to).toBe(hypercare.start);
+    expect(hypercare.start > before.find((l) => l.task === hypercare.name)!.to).toBe(true);
+  });
+
+  it('is there again, with what moved it, once a task that was deleted is put back', async () => {
+    const [before, handbook, uat] = [await told('yousef'), await task('handbook'), await task('uat')];
+    expect(before!.moved.map((l) => l.task)).toContain(handbook.name);
+    const { trashId } = await api('layla').plan.deleteTasks.mutate({ projectId: P, tasks: [handbook, uat].map((t) => ({ taskId: t.id, version: t.version })) });
+    expect((await moved('yousef')).map((l) => l.task)).not.toContain(handbook.name);
+    await api('layla').plan.restoreTasks.mutate({ trashId });
+    expect(await told('yousef')).toMatchObject({ moved: before!.moved, cause: before!.cause });
+  });
+
+  it('clears as every line does, and does not come again', async () => {
+    const list = await look('yousef');
+    await api('yousef').since.markAll.mutate({ projectId: P, space: 'today', newest: list.newest! });
+    expect(await moved('yousef')).toEqual([]);
+  });
+
+  it('names no task where several were given new days at once, and says nothing of days that were put back', async () => {
+    const hana = await moved('hana');
+    expect(hana.length).toBeGreaterThan(0);
+    const [uat, system] = [await task('uat'), await task('system')];
+    const { restore } = await api('layla').plan.setStarts.mutate({ projectId: P, tasks: [uat, system].map((t) => ({ taskId: t.id, version: t.version, start: '2027-09-05' })) });
+    expect(await told('hana')).toMatchObject({ cause: null });
+    expect((await moved('yousef')).length).toBeGreaterThan(0);
+    await api('layla').plan.restoreMovedWork.mutate({ projectId: P, tasks: restore });
+    // Yousef cleared the list before these two; Hana still has the longer testing to hear of.
+    expect(await moved('yousef')).toEqual([]);
+    expect((await moved('hana')).map((l) => [l.task, l.to])).toEqual(hana.map((l) => [l.task, l.to]));
+    await lasts(length);
+    expect(await moved('hana')).toEqual([]);
+  });
+
+  it('tells them of days that moved by a link too, whichever way that was made, changed or taken away, and names nothing as what moved them', async () => {
+    const [handbook, cutover] = [planId('handbook'), planId('cutover')];
+    const plan = api('layla').plan;
+    const [name, first] = [(await task('handbook')).name, (await task('handbook')).start];
+    const links = async () => (await plan.get.query({ projectId: P })).links.filter((l) => l.successorId === handbook);
+    const made = async () => (await links()).find((l) => l.predecessorId === cutover)!;
+    const into = async () => (await links()).map(({ predecessorId, type, lag, lagUnit }) => ({ predecessorId, type, lag, lagUnit }));
+    const before = await into();
+    const link = { predecessorId: cutover, successorId: handbook, type: 'FS' as const, lag: 0, lagUnit: 'd' as const };
+    /** What Yousef is told after a change, from a list that he has just cleared. */
+    const after = async (change: () => Promise<unknown>) => {
+      const { newest } = await look('yousef');
+      if (newest) await api('yousef').since.markAll.mutate({ projectId: P, space: 'today', newest });
+      expect(await told('yousef')).toBeNull();
+      await change();
+      const now = await told('yousef');
+      const { start } = await task('handbook');
+      expect(now).toMatchObject({ moved: [{ task: name, says: 'starts', to: start }], cause: null, who: null });
+      return start;
+    };
+    const later = await after(() => plan.addLink.mutate(link));
+    expect(later > first).toBe(true);
+    expect(await after(async () => plan.removeLink.mutate({ linkId: (await made()).id, version: (await made()).version }))).toBe(first);
+    expect(await after(() => plan.addLinks.mutate({ projectId: P, links: [link] }))).toBe(later);
+    expect(await after(async () => plan.removeLinks.mutate({ projectId: P, links: [{ linkId: (await made()).id, version: (await made()).version }] }))).toBe(first);
+    expect(await after(async () => plan.setPredecessors.mutate({ taskId: handbook, links: [...before, { predecessorId: cutover, type: 'FS', lag: 0, lagUnit: 'd' }], expected: before }))).toBe(later);
+    expect((await after(async () => plan.updateLink.mutate({ linkId: (await made()).id, version: (await made()).version, type: 'FS', lag: 5, lagUnit: 'd' }))) > later).toBe(true);
+    expect(await after(async () => plan.setPredecessors.mutate({ taskId: handbook, links: before, expected: await into() }))).toBe(first);
+    // A link that moves nothing is nothing to tell of.
+    await plan.addLink.mutate({ ...link, predecessorId: planId('kickoff') });
+    expect((await moved('yousef')).map(({ to }) => to)).toEqual([first]);
+    await plan.setPredecessors.mutate({ taskId: handbook, links: before, expected: await into() });
   });
 });
 

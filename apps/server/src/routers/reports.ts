@@ -21,6 +21,7 @@ import {
   isIsoDate,
   MEASURES,
   occurrences,
+  outsidePaper,
   REPORT_KIND_INFO,
   REPORT_KINDS,
   reportAudience,
@@ -28,10 +29,13 @@ import {
   type Measure,
   type ReportAudience,
   type ReportKind,
+  type ReportPaper,
+  type ReportPapers,
 } from '@almodeer/domain';
 import { sql, type Db, type Tx } from '@almodeer/db';
 import { z } from 'zod';
 import { requireManager, requireProjectManager } from '../access';
+import { logoFor, organisationLogo } from '../delivery/letterhead';
 import { orgProcedure, router } from '../trpc';
 import { recordEvent } from '../living/actions';
 import { loadDue, todayOf } from '../living/load';
@@ -40,8 +44,10 @@ import { blocksOffered, composeReport, flaggedItems, flagOf } from '../reports/c
 import { worksInSprints } from '../sprintRecords/load';
 import { composedDay, CONTENT_BLOCKS, parseContent, type ContentBlockKey, type FigureValue, type ReportContent, type Word, type Words } from '../reports/content';
 import { draftEnded, draftingNow, holdsSummary, queueDraftWords } from '../reports/jobs';
-import { draftNotes } from '../reports/draftNotes';
+import { clausesOfRisks, draftNotes, unsaidInOpening, type PassedWork } from '../reports/draftNotes';
+import { frozenPaper } from '../exports/paper/versions';
 import { titleIn } from '../reports/frozen';
+import { papersOf } from '../reports/onPaper';
 import { layoutReport, outsideCopy, withoutLeftOut } from '../reports/layout';
 import { loadSources } from '../reports/sources';
 import { composeAgain, composedFigures, createReport, customIdsOf, editFigure, mustReadReport, readyForApproval, recompose, requestOf, writeWords, type ReportRow } from '../reports/store';
@@ -61,6 +67,9 @@ const statusNow = (ctx: { db: Db; orgId: string; userId: string; config: { ALMOD
 /** The project a report belongs to, as the caller reads it, for running the status before composing it. */
 const projectOfReport = (ctx: { run: <T>(fn: (tx: Tx) => Promise<T>) => Promise<T> }, id: string) =>
   ctx.run(async (tx) => (await tx.execute<{ project_id: string }>(sql`select project_id from outgoing where id = ${id}`)).rows[0]?.project_id ?? null);
+
+/** The papers of these languages, in their order. */
+const papersIn = (papers: ReportPapers, languages: readonly ('en' | 'ar')[]): ReportPaper[] => languages.map((l) => papers[l]!);
 
 const bad = (message: string) => new TRPCError({ code: 'BAD_REQUEST', message });
 const projectInput = z.object({ projectId: z.uuid() });
@@ -161,6 +170,9 @@ export const reportsRouter = router({
       if (!managing) {
         if (input.view !== 'sent') throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
         const shared = await readSharedReports(tx, input.projectId);
+        const packs = await readSharedPacks(tx, input.projectId);
+        // Who answers for a party is asked by a day; whoever else reads the pack isn't.
+        const answersFor = packs.length ? (await tx.execute<{ party: string | null }>(sql`select app.guest_party(${input.projectId}) as party where not app.project_archived(${input.projectId})`)).rows[0]?.party : null;
         return {
           view: 'shared' as const,
           today,
@@ -184,7 +196,7 @@ export const reportsRouter = router({
           })),
           rules: [],
           // Closure packs shared with them (docs/closure-and-portfolio.md section 4.7): "What did we hand Qamar?" has one answer.
-          others: (await readSharedPacks(tx, input.projectId)).map((p) => ({
+          others: packs.map((p) => ({
             id: p.id,
             kind: 'closure_pack',
             title: p.title,
@@ -192,6 +204,8 @@ export const reportsRouter = router({
             sentOn: p.sent_on,
             sentBy: p.sent_by_name,
             changeRequestId: null as string | null,
+            /** The day by which whoever reads this is to answer it, while it is open. */
+            answerBy: p.outcome === null && p.to_party_id === answersFor ? p.content.answerBy : null,
           })),
         };
       }
@@ -290,6 +304,7 @@ export const reportsRouter = router({
               sentBy: o.sent_by,
               // A change request opens its request's page.
               changeRequestId: o.change_request_id,
+              answerBy: null as string | null,
             }))
           : [];
       const shown =
@@ -396,6 +411,8 @@ export const reportsRouter = router({
           status: 'sent' as const,
           sentOn: shared.sent_on,
           laid,
+          papers: languages.map((locale) => frozenPaper(shared.content, { kind: shared.report_kind, audience: shared.audience, title: shared.title }, locale)).map((p) => (outside ? outsidePaper(p) : p)),
+          logo: await logoFor(ctx, content.logo),
           words: wordsView(content, laid, { draft: false, outside }),
           // Observers and guests read the frozen copy; members of our organisation who read it may open the live view.
           live: who?.org !== 'guest' && (who?.role === 'team' || who?.role === 'sponsor'),
@@ -415,9 +432,10 @@ export const reportsRouter = router({
       const draft = report.status === 'draft';
       const isArchived = await archived(tx, report.project_id);
       const changes = draft && !isArchived;
-      const laid = languages.map((locale) => layoutReport(c, { locale, title: titleIn(c, report.title, locale) })).map((l) => (draft ? l : withoutLeftOut(l)));
+      const whole = languages.map((locale) => layoutReport(c, { locale, title: titleIn(c, report.title, locale) }));
+      const laid = draft ? whole : whole.map(withoutLeftOut);
       // What the managers read beside a draft and its readers never do, from the Schedule as it stands now.
-      const notes = { language: input.locale, blocks: draft ? draftNotes(c, laid[0]!, (await loadDue(tx, report.project_id, ctx.userId, ctx.config.ALMODEER_TODAY)).snapshot, input.locale) : [] };
+      const notes = { language: input.locale, blocks: draft ? draftNotes(c, laid[0]!, (await loadDue(tx, report.project_id, ctx.userId, ctx.config.ALMODEER_TODAY)).snapshot, input.locale, await clausesOfRisks(tx, c)) : [], unsaid: Object.fromEntries(languages.map((l) => [l, draft ? unsaidInOpening(c, l) : []])) as Partial<Record<'en' | 'ar', PassedWork[]>> };
       const pm = await isProjectManager(tx, report.project_id);
       const flagged = flaggedItems(c.audience, c.blocks);
       const present = new Set(c.blocks.map((b) => b.key));
@@ -464,6 +482,10 @@ export const reportsRouter = router({
         commentReaders: { team: report.shared_with_roles.includes('team'), sponsor: report.shared_with_roles.includes('sponsor') },
         recipients: report.recipients ?? [],
         laid,
+        // A draft's is what approving it would freeze; from then on it is the one that was approved.
+        papers: draft ? papersIn(papersOf(c, whole), languages) : languages.map((locale) => frozenPaper(report.stored, report, locale)),
+        // A draft is approved with the logo that the organisation has now, and keeps it from then on.
+        logo: await logoFor(ctx, draft ? await organisationLogo(tx) : c.logo),
         notes,
         words: wordsView(c, laid, { draft }),
         // Approved or archived while Deputy was at work, it stays as it is: nothing is on its way to it any more.
@@ -748,7 +770,8 @@ export const reportsRouter = router({
       // Under the reader's access: what they may not read is not composed. The period runs to today.
       const composition = composeReport(sources, { ...requestOf({ to_party_id: toParty, content }, content.blocks.map((b) => b.key), []), period: { from: content.period.from, to: today } });
       const live: ReportContent = { ...content, composedOn: today, period: { from: content.period.from, to: today }, blocks: composition.blocks, figures: composedFigures(composition.figures), entries: composition.entries, words: {} };
-      return { sentOn, laid: withoutLeftOut(layoutReport(live, { locale: input.locale, title: titleIn(live, title, input.locale) })) };
+      const laid = layoutReport(live, { locale: input.locale, title: titleIn(live, title, input.locale) });
+      return { sentOn, paper: papersIn(papersOf(live, [laid]), [input.locale])[0]! };
     });
   }),
 

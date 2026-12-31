@@ -46,6 +46,9 @@ export const AGREED_OPTIONS = ['agreed_date', 'contract_date'] as const;
 export const SPONSOR_ASKS = ['decide', 'approve', 'escalate'] as const;
 export type SponsorAsk = (typeof SPONSOR_ASKS)[number];
 
+/** Whether a sponsor's answer needs its reason (migration 0203). An approval says everything by itself; a decline, a question taken on or sent back, or one option of several doesn't. */
+export const needsReason = (asks: SponsorAsk | null, optionId: string): boolean => !(asks === 'approve' && optionId === 'approve');
+
 /** The choices of an approval and of an escalation, worded by code; a question to decide offers its own options. */
 export const ASK_CHOICES = { approve: ['approve', 'decline'], escalate: ['take_on', 'back_to_project'] } as const;
 

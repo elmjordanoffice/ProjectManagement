@@ -1,38 +1,31 @@
 import { describe, expect, it } from 'vitest';
-import type { Matter } from '@almodeer/domain';
-import { afterOf, askedOf, onlyOwes, partyLead, sidesOf, whoToAsk, type Between, type Owe, type Owed, type Sides } from './party';
+import { afterOf, marksOf, nextDay, onlyOwes, partyLead, sidesOf, whoToAsk, type Between, type Owe, type Owed, type Sides } from './party';
 
 const TODAY = '2027-03-10';
-const owe = (name: string, due: string, more: Partial<Owe> = {}): Owe => ({ taskId: name, name, due, agreed: false, otherDue: null, kept: false, doneOn: null, overdue: false, waitsToStart: false, needs: 0, heldUpBy: [], percentComplete: 0, version: 1, owners: [], ...more });
+const owe = (name: string, due: string, more: Partial<Owe> = {}): Owe => ({ taskId: name, name, due, agreed: false, otherDue: null, kept: false, doneOn: null, overdue: false, waitsToStart: false, needs: 0, heldUpBy: [], freed: null, percentComplete: 0, version: 1, owners: [], ...more });
 const owed = (name: string, due: string, more: Partial<Owed> = {}): Owed => ({ taskId: name, name, due, agreed: false, otherDue: null, kept: false, doneOn: null, needsYou: false, ...more });
 const sides = (youOwe: Owe[], youAreOwed: Owed[] = []): Sides => ({ youOwe, youAreOwed, undated: [] });
 
 const REVIEW = owe('Client review of the design', '2027-02-28', { agreed: true, waitsToStart: true, needs: 2 });
 const DATA = owe('Anonymised test data', '2027-05-23', { agreed: true });
 const ACCEPTED = owed('Solution design accepted', '2027-03-07', { needsYou: true });
-const answer = { kind: 'answer', key: 'answer:1', parts: ['answer:1:1'], state: 'open', on: '2027-04-01', delivery: { id: '1', taskId: 't', taskName: 'Solution design document', round: 1, deliveredOn: '2027-03-18', reviewDue: '2027-04-01', version: 1 } } as Matter;
-const lead = (of: Sides, matters: Matter[] = [], settled = false) => partyLead(of, TODAY, matters, () => settled);
+const lead = (of: Sides) => partyLead(of, TODAY);
 
-describe('what a guest’s page leads with', () => {
-  it('puts a delivery that waits for their answer before anything they owe, and lets go of it once it is answered', () => {
-    expect(lead(sides([REVIEW, DATA]), [answer])).toEqual({ kind: 'answer', n: 1 });
-    expect(lead(sides([REVIEW, DATA]), [answer], true).kind).toBe('ours');
-  });
-
-  it('says their own work is late, and never that ours is', () => {
-    const late = owe('Hosting ready', '2027-03-01', { overdue: true });
-    const own = { kind: 'own', key: `own:${late.taskId}`, state: 'late', on: late.due, parts: [], commitment: { taskId: late.taskId }, askedBy: null, askedOn: null } as unknown as Matter;
-    expect(lead(sides([late, DATA]), [own])).toEqual({ kind: 'past', late: [late] });
-    const said = { ...late, owners: [{ personId: 'p', confidence: null, checkedOn: TODAY, expectedOn: '2027-03-15' }] } as unknown as Owe;
-    expect(lead(sides([said, DATA])).kind).toBe('past');
-    // Put off, it lets the next date lead, and is never passed over as if nothing were left.
-    expect(lead(sides([late, DATA]))).toMatchObject({ kind: 'next', next: DATA });
-    expect(lead(sides([late]))).toEqual({ kind: 'rest' });
+describe('what a guest’s page is about once nothing waits for them', () => {
+  it('says their review waits for ours, and never that ours is late', () => {
     // Both of the pieces that go before the review are late, and so is what comes after it: the page says it waits.
     expect(lead(sides([REVIEW, DATA], [ACCEPTED]))).toEqual({ kind: 'ours', next: REVIEW });
   });
 
-  it('leads with a date that is far off, whether or not something comes before it', () => {
+  it('goes on to the next date once late work of theirs was put off or answered, and never passes over it as if nothing were left', () => {
+    const late = owe('Hosting ready', '2027-03-01', { overdue: true });
+    expect(lead(sides([late, DATA]))).toMatchObject({ kind: 'next', next: DATA });
+    expect(lead(sides([late]))).toEqual({ kind: 'rest' });
+    const said = { ...late, owners: [{ personId: 'p', confidence: null, checkedOn: TODAY, expectedOn: '2027-03-15' }] } as unknown as Owe;
+    expect(lead(sides([said]))).toEqual({ kind: 'rest' });
+  });
+
+  it('is about a date that is far off, whether or not something comes before it', () => {
     const far = owe('Production environment ready', '2027-05-13', { waitsToStart: true, needs: 1 });
     expect(lead(sides([far]))).toEqual({ kind: 'first', next: far });
     expect(lead(sides([owe('Done before', '2027-02-01', { kept: true }), DATA])).kind).toBe('next');
@@ -45,12 +38,25 @@ describe('what a guest’s page leads with', () => {
     // It waits for somebody who isn't on our side, and its day has gone by: that is no date to lead with.
     expect(lead(sides([owe('Waits for a third party', '2027-03-01', { waitsToStart: true })])).kind).toBe('clear');
   });
+});
 
-  it('asks about their late work and what they were asked about, once each and in the order they need it', () => {
-    const about = (kind: 'own' | 'asked', p: Owe) => ({ kind, key: `own:${p.taskId}`, parts: [], state: 'open', on: p.due }) as unknown as Matter;
-    const other = { kind: 'answer', key: 'answer:d1', parts: [], state: 'open', on: null } as unknown as Matter;
-    expect(askedOf(sides([REVIEW, DATA]), [about('asked', DATA), other, about('own', REVIEW)])).toEqual([DATA, REVIEW]);
-    expect(askedOf(sides([REVIEW]), [about('asked', DATA), other])).toEqual([]);
+describe('the line of the project a guest sees', () => {
+  const release = owed('Release', '2027-06-15', { otherDue: '2027-06-22' });
+  it('comes to their own next day where they have one, and otherwise to the next of ours that hasn’t gone by', () => {
+    const of = sides([DATA], [owed('Kick-off', '2027-01-17', { kept: true }), ACCEPTED, release]);
+    expect(nextDay(of, DATA, TODAY)).toEqual({ piece: DATA, mine: true });
+    // One of ours whose day has passed is left out without a word on it.
+    expect(nextDay(of, null, TODAY)).toEqual({ piece: release, mine: false });
+    expect(nextDay(sides([], [ACCEPTED]), null, TODAY)).toBeNull();
+  });
+  it('has the days of both sides up to go-live, with both days where the contract gives two, and says of none that it is late', () => {
+    const marks = marksOf(sides([DATA], [ACCEPTED, release, owed('Handover', '2027-09-26')]), '2027-08-31');
+    expect(marks).toEqual([
+      { id: DATA.taskId, on: DATA.due, or: null, name: DATA.name, done: false },
+      { id: ACCEPTED.taskId, on: ACCEPTED.due, or: null, name: ACCEPTED.name, done: false },
+      { id: 'Release', on: '2027-06-15', or: '2027-06-22', name: 'Release', done: false },
+    ]);
+    expect(marksOf(sides([], [owed('Handover', '2027-09-26')]), null)).toHaveLength(1);
   });
 });
 
@@ -74,7 +80,7 @@ describe('a delivery that waits', () => {
     expect(afterOf(sides([REVIEW], [accepted, owed('Release', '2027-06-15')]), REVIEW)).toBeNull();
     // Put off, it still waits for them: the page says nothing else does.
     expect(lead(sides([], [accepted]))).toEqual({ kind: 'rest' });
-    expect(lead(sides([], [accepted]), [answer], true)).toEqual({ kind: 'clear' });
+    expect(nextDay(sides([], [accepted]), null, TODAY)).toBeNull();
   });
 });
 

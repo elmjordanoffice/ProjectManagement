@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { callDayWords } from '@almodeer/i18n';
 import { Act, Acts, useCopy, useLook } from '../../kit';
-import { canPrint, printHtml } from '../../lib/print';
+import { printHtml } from '../../lib/print';
 
 /** A brief on paper, or as text to paste into notes. What was copied says so for as long as it is what the page still says. */
 export function Tools({ title, text, html }: { title: string; text: () => string; html: () => string }) {
@@ -14,11 +14,9 @@ export function Tools({ title, text, html }: { title: string; text: () => string
   return (
     <View style={{ gap: 8 }}>
       <Acts>
-        {canPrint ? (
-          <Act small onPress={() => printHtml(html(), title)}>
-            {w.print}
-          </Act>
-        ) : null}
+        <Act small onPress={() => printHtml(html(), title)}>
+          {w.print}
+        </Act>
         <Act small onPress={() => void copy(now, w.copy.done).then((ok) => setCopied(ok ? now : null))}>
           {copied === now ? w.copy.done : w.copy.act}
         </Act>

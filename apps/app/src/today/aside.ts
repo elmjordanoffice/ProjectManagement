@@ -1,5 +1,5 @@
 import type { AcceptedMilestone, Matter } from '@almodeer/domain';
-import { benefitDueLine, sprintCardText, sprintCardWarning, type DayWords, type Locale, type Messages } from '@almodeer/i18n';
+import { benefitDueLine, bothDays, sprintCardText, sprintCardWarning, type DayWords, type Locale, type Messages } from '@almodeer/i18n';
 import { sprintCardAction } from '../rituals/words';
 import { ENTRY_PLACE, registerHref } from '../registers/registerHref';
 import type { Headline } from '../kit';
@@ -35,7 +35,7 @@ export function asideOf(matter: AsideMatter, { locale, m, say, today }: { locale
       const [task] = matter.tasks;
       const { name, due, otherDue, expectedOn, owners } = task!;
       const said = expectedOn && owners[0] ? [{ words: say.fill(w.says, { name: say.person(owners[0].name), date: say.date(expectedOn) }), late: false }] : [];
-      const until = { words: otherDue ? say.fill(w.dueOr, { date: say.date(due), other: say.date(otherDue) }) : say.fill(w.due, { date: say.date(due) }), late: false };
+      const until = { words: say.fill(w.due, { date: bothDays(locale, due, otherDue, { day: say.date }) }), late: false };
       return { says: say.lines(say.lead.willMiss), record: name, words: null, note: [...said, until], acts: [matter.decisionId ? decision(matter.decisionId) : { words: w.openTask, opens: { task: task!.taskId } }] };
     }
     case 'delivery': {

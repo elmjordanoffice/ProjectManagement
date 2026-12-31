@@ -4,7 +4,7 @@
  * beside it has the landings from there (whatIf/landings.ts), so the plan as it is and a change never disagree; for everyone
  * else they are worked out here from the Schedule, by the same rule.
  */
-import { likelyOf, type Finish, type FinishForecast } from '@almodeer/domain';
+import { goLiveLands, likelyOf, type Finish, type FinishForecast } from '@almodeer/domain';
 import { createCalendar } from '@almodeer/schedule';
 import type { Landings, Milestone } from '../drawings/slip/contract';
 import type { Day } from '../kit/hand';
@@ -33,6 +33,9 @@ type Forecast = Pick<FinishForecast, 'pace'> & { agile?: unknown };
 const ROOM = 10;
 const LANES = 2;
 
+/** No day for one that no work leads to yet, and that is said in its place. */
+const noDay = ({ unlinked }: Pick<PlanTask, 'unlinked'>): Landings[string] => ({ plan: null, pace: null, ...(unlinked ? { unlinked } : {}) });
+
 /** A milestone the contract gives no date was met on the only day there is to say of it. */
 const dueOf = (task: PlanTask): Milestone['due'] => ({ on: task.deadlines[0]?.date ?? task.doneOn!, or: task.deadlines[1]?.date ?? null });
 
@@ -55,6 +58,12 @@ function heldBy(goLive: string, { links, tasks }: Pick<Snapshot, 'links' | 'task
   return found;
 }
 
+/** Whether a phase was linked to go-live, which nobody is told of by the dates: the Schedule leaves out a link on a phase. */
+export function phaseBefore({ tasks, links }: Pick<Snapshot, 'tasks' | 'links'>, goLive: string | undefined): boolean {
+  const byId = new Map(tasks.map((task) => [task.id, task]));
+  return links.some(({ predecessorId, successorId }) => successorId === goLive && byId.get(predecessorId)?.summary);
+}
+
 /** When each date lands, by its task, worked out from the Schedule: go-live's from its forecast, a release's from the work left in it, any other's from the pace of the whole. */
 export function landsFrom(plan: Snapshot, finish: Finish | null, forecast: Forecast | null): Landings {
   const calendar = createCalendar({ workingWeekdays: plan.calendar.workingWeekdays, holidays: plan.calendar.holidays });
@@ -63,9 +72,10 @@ export function landsFrom(plan: Snapshot, finish: Finish | null, forecast: Forec
     plan.tasks
       .filter((task) => task.contractDate && task.status !== 'done')
       .map((task) => {
-        if (task.id === plan.keyDate?.taskId) return [task.id, { plan: finish?.restToPlan?.on ?? null, pace: finish?.atPace?.on ?? null }];
+        if (task.id === plan.keyDate?.taskId) return [task.id, finish ? goLiveLands(finish) : { plan: null, pace: null }];
         // A day that has passed says nothing of when something still to be done will land.
         const lands = task.expected && task.expected >= plan.today ? task.expected : null;
+        if (task.unlinked) return [task.id, noDay(task)];
         return [task.id, { plan: lands, pace: task.atPace ?? (lands && likelyOf(lands, plan.today, calendar, pace)) }];
       }),
   );
@@ -101,7 +111,7 @@ export function contractLine(plan: Snapshot, lands: Landings): ContractLine {
   });
   const milestones = [...before, goLive].map(milestone);
   return {
-    line: { today: plan.today, start: plan.projectStart ?? plan.today, milestones, lands: Object.fromEntries(milestones.filter(({ metOn }) => !metOn).map(({ id }) => [id, lands[id] ?? { plan: null, pace: null }])) },
+    line: { today: plan.today, start: plan.projectStart ?? plan.today, milestones, lands: Object.fromEntries([...before, goLive].filter(({ status, doneOn }) => status !== 'done' || !doneOn).map((task) => [task.id, lands[task.id] ?? noDay(task)])) },
     others: set.filter((task) => task !== goLive && !before.includes(task)).sort(byDue).map(other),
   };
 }

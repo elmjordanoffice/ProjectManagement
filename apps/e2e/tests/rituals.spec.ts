@@ -1,7 +1,7 @@
 import { ar, en, sprintPageWords } from '@almodeer/i18n';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { USERS, drawn, expectAccessible, heading, leads, mainNav, presetLook, projectButton, projectsTile, signInAs, tile, trpc, trpcStatus } from './helpers';
+import { USERS, drawn, expectAccessible, fromMenu, heading, leads, mainNav, presetLook, projectButton, projectsTile, signInAs, tile, trpc, trpcStatus } from './helpers';
 import { listed, spaced } from './agile-pages';
 import { within } from './shot-page';
 import { onProject } from './new-projects';
@@ -63,7 +63,7 @@ test('F12: the sprint, the releases and done per sprint read their answers, and 
   await yousef.getByRole('button', { name: 'Show as a list: Points left' }).click();
   await expect(listed(yousef, 'Points left').filter({ hasText: 'left' }).first()).toBeVisible();
   // The four done items wait for the product owner, and on the board the bug says that it came in after the start.
-  await expect(main.getByRole('heading', { name: '4 wait to be accepted' })).toBeVisible();
+  await expect(main.getByRole('heading', { name: '4 done, not accepted yet' })).toBeVisible();
   await yousef.getByRole('button', { name: 'Board', exact: true }).click();
   await expect(main.getByRole('listitem').filter({ hasText: /added\s3\sMar/ })).toHaveCount(1);
   await yousef.context().close();
@@ -73,17 +73,17 @@ test('F12: the sprint, the releases and done per sprint read their answers, and 
   await layla.getByRole('link', { name: 'Open Schedule', exact: true }).click();
   const releases = layla.getByRole('list', { name: 'Each release' }).getByRole('listitem');
   await expect(releases).toHaveCount(2);
-  await expect(releases.nth(0)).toContainText(/22\s+April,\s+in\s+time/);
+  await expect(releases.nth(0)).toContainText(/Likely\s+22\s+April,\s+7\s+days\s+before\s+it\s+is\s+due/);
   await expect(releases.nth(0)).toContainText(/60\s+of\s+96\s+points\s+done/);
-  await expect(releases.nth(0)).toContainText(/Planned\s+for\s+8\s+April/);
-  await expect(releases.nth(1)).toContainText(/3\s+June,\s+in\s+time/);
+  await expect(releases.nth(0)).toContainText(/14\s+days\s+after\s+the\s+plan,\s+8\s+April/);
+  await expect(releases.nth(1)).toContainText(/Likely\s+3\s+June,\s+28\s+days\s+before\s+it\s+is\s+due/);
   const finish = layla.getByTestId('health-finish');
   await expect(finish).toContainText(/Release\s+1\s+is\s+likely\s+done\s+by\s+22\s+April,\s+at\s+the\s+average\s+of\s+the\s+last\s+three\s+sprints:\s+16\s+points/);
   await expect(finish).toContainText(/15\s+July/);
   // The tasks done step by step beside the sprints go at a pace of their own.
   await expect(finish).toContainText(within('The step-by-step work has kept to its plan so far, so each of its tasks left takes the days planned for it.'));
   await layla.getByRole('button', { name: 'What both dates rest on' }).click();
-  await expect(layla.getByTestId('forecast-method')).toContainText(within('a pace of 1.00. Each step-by-step task left takes its days divided by the pace. The work in each release lasts until that release is likely done.'));
+  await expect(layla.getByTestId('forecast-method')).toContainText(within('so each of its tasks left is counted as planned. The work in each release lasts until that release is likely done.'));
   await layla.keyboard.press('Escape');
   // Done per sprint and the release's own drawing, with how its forecast is worked out in plain words, stand on Backlog and on the release.
   await layla.goto('/plan/backlog?view=releases');
@@ -93,7 +93,7 @@ test('F12: the sprint, the releases and done per sprint read their answers, and 
   await expect(rise.getByRole('img', { name: spaced('Release 1 is likely done by 22 April 2027 at the pace so far, before its due date, 29 April 2027.') })).toBeVisible();
   const facts = layla.getByRole('list', { name: 'Release 1' }).getByRole('listitem');
   await expect(facts.filter({ hasText: /^Done/ })).toContainText(spaced('60 of 96 points'));
-  await expect(facts.filter({ hasText: /^Planned for/ })).toContainText(/8\sApril/);
+  await expect(facts.filter({ hasText: /^Planned for/ })).toContainText(/8\sApril, and likely 14\sdays after it/);
   await rise.getByRole('button', { name: 'How this is worked out', exact: true }).click();
   await expect(layla.getByRole('dialog').getByText('Done per sprint: 16 points.')).toBeVisible();
   await layla.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
@@ -151,8 +151,13 @@ test('F10: the stand-up — Lina answers on Lina’s own Today, Yousef records t
     const first = name.split(' ')[0]!;
     await main.getByRole('button', { name: `Record ${first}’s answer`, exact: true }).click();
     const form = yousef.getByRole('dialog', { name: `Record ${first}’s answer` });
-    if (stuck) await form.getByRole('textbox', { name: stuck.item }).fill(stuck.why);
-    if (line) await form.getByRole('textbox', { name: 'What will you work on today?' }).fill(line);
+    if (stuck) {
+      // Neither has an account, so whoever is told says of each item how sure they are, or that it is stuck and on what.
+      const item = form.getByRole('listitem').filter({ hasText: drawn(stuck.item) });
+      await item.getByRole('radio', { name: 'Stuck' }).or(item.getByRole('button', { name: 'Stuck' })).first().click();
+      await item.getByRole('textbox', { name: 'What would help?' }).fill(stuck.why);
+    }
+    if (line) await form.getByRole('textbox', { name: `What ${first} works on today` }).fill(line);
     await form.getByRole('button', { name: `Save ${first}’s answer`, exact: true }).click();
     await expect(form).toHaveCount(0);
   };
@@ -174,11 +179,21 @@ test('F10: the stand-up — Lina answers on Lina’s own Today, Yousef records t
   await heard('All 4 answers are in');
   await expect(main.getByText(spaced('1 item is stuck'))).toBeVisible();
   // For somebody who has no account, how sure they are is pressed for them, saved at once, and taken back.
-  const branch = listed(yousef, 'For someone who told you').filter({ hasText: drawn('Choose a branch for pick-up') });
+  const told = listed(yousef, 'Record what someone told you');
+  await main.getByRole('button', { name: 'Record Tariq’s answer', exact: true }).click();
+  const tariqs = yousef.getByRole('dialog', { name: 'Record Tariq’s answer' });
+  const branch = tariqs.getByRole('listitem').filter({ hasText: drawn('Choose a branch for pick-up') });
   await branch.getByRole('radio', { name: 'At risk' }).or(branch.getByRole('button', { name: 'At risk' })).first().click();
   await expect(branch.getByText('As Tariq told you, today')).toBeVisible();
+  // The page under the panel says the same of the item, and no longer once it is taken back.
+  await expect(told.filter({ hasText: drawn('Choose a branch for pick-up') }).getByText('At risk')).toHaveCount(1);
   await branch.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(branch.getByText('As Tariq told you, today')).toHaveCount(0);
+  await expect(told.filter({ hasText: drawn('Choose a branch for pick-up') }).getByText('At risk')).toHaveCount(0);
+  await tariqs.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(tariqs).toHaveCount(0);
+  // What is stuck reads as stuck in the row as well as in the count over the page.
+  await expect(told.filter({ hasText: 'Sami Odeh' }).getByText('Stuck', { exact: true })).toBeVisible();
   // A stuck item becomes an issue: a draft, since the team lead makes it.
   await yousef.getByRole('button', { name: 'Make it an issue' }).click();
   const issue = yousef.getByRole('dialog', { name: 'Make it an issue' });
@@ -242,14 +257,14 @@ test('F11: Reem accepts two of Sprint 4’s four done items and returns one; a r
   await expect(details).toBeHidden();
   const line = yousef.getByRole('listitem').filter({ hasText: 'Pharmacists would like a list of reasons when they query a refill.' });
   await line.getByRole('button', { name: /^What to do with / }).click();
-  await yousef.getByRole('menuitem', { name: 'Add to the backlog' }).click();
+  await fromMenu(yousef.getByRole('menuitem', { name: 'Add to the backlog' }));
   await expect(yousef.getByText('It is at the foot of the backlog.')).toBeVisible();
   await expect(line).toContainText('Added to the backlog');
 
   // Sprint 3's retrospective: no note carries a name; Yousef's own read "Yours".
   await yousef.goto('/run/sprint/3/retrospective');
   await expect(yousef.getByRole('heading', { level: 1, name: 'Sprint 3 retrospective' })).toBeVisible();
-  await expect(yousef.getByRole('list', { name: 'Last time’s tries' }).getByRole('listitem')).toHaveText([/Show the pharmacists each story before the review\..*Not\smade\sa\stask/]);
+  await expect(yousef.getByRole('list', { name: 'To try, from last time' }).getByRole('listitem')).toHaveText([/Show the pharmacists each story before the review\..*Not\smade\sa\stask/]);
   for (const list of ['helped', 'held_back', 'try']) await expect(yousef.getByTestId(`retro-${list}`).getByRole('listitem')).toHaveCount(1);
   await expect(yousef.getByTestId('retro-no-name')).toHaveText('Notes carry no name. Only you see which are yours.');
   const tryNote = yousef.getByTestId('retro-try').getByRole('listitem').filter({ hasText: 'Agree the branch list with Wadi Ghaim before planning.' });
@@ -259,14 +274,14 @@ test('F11: Reem accepts two of Sprint 4’s four done items and returns one; a r
   for (const name of ['Lina Farouk', 'Yousef Karim']) await expect(yousef.getByTestId('retro-held_back').getByText(name)).toHaveCount(0);
   // A "What we will try" note becomes a task in the next sprint, and a "What held us back" note a draft lesson.
   await tryNote.getByRole('button').last().click();
-  await yousef.getByRole('menuitem', { name: 'Make it a task in Sprint 4' }).click();
+  await fromMenu(yousef.getByRole('menuitem', { name: 'Make it a task in Sprint 4' }));
   const task = yousef.getByRole('dialog', { name: 'Make it a task in Sprint 4' });
   await task.getByRole('radio', { name: 'Lina Farouk' }).click();
   await task.getByRole('button', { name: 'Make it a task in Sprint 4' }).click();
   await expect(yousef.getByText('The task is in Sprint 4.')).toBeVisible();
   await expect(tryNote).toContainText('A task in Sprint 4');
   await heldBack.getByRole('button').last().click();
-  await yousef.getByRole('menuitem', { name: 'Make it a lesson' }).click();
+  await fromMenu(yousef.getByRole('menuitem', { name: 'Make it a lesson' }));
   await expect(yousef.getByText('The lesson is a draft until a manager confirms it.')).toBeVisible();
   await expect(heldBack).toContainText('A draft lesson');
   // A note is one line that opens when it is pressed; Enter adds it, the next can be typed, and Escape puts the line back.

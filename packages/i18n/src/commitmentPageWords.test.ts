@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { commitmentPageWords } from './commitmentPageWords';
+import { dayWords } from './dayWords';
 
 const TODAY = '2027-03-10';
 const en = commitmentPageWords('en', TODAY);
@@ -11,13 +12,19 @@ describe('the words of the Commitments page', () => {
     expect(en.counted({ open: 24, late: 5, risk: 0 })).toBe('24 open: 5 late');
     expect(en.counted({ open: 18, late: 0, risk: 0 })).toBe('18 open, none late');
     expect(en.counted({ open: 0, late: 0, risk: 0 })).toBe('Nothing open');
+    expect([en.left(8, 24, ['late or at risk', 'this week']), en.left(3, 24, [])]).toEqual(['8 of 24: late or at risk, this week', '3 of 24']);
+    expect(ar.left(8, 24, ['فات موعدها'])).toBe('8 من 24: فات موعدها');
     expect(ar.counted({ open: 24, late: 5, risk: 3 })).toBe('24 التزامًا مفتوحًا: 5 متأخرة، و3 معرّضة للخطر');
     expect(ar.counted({ open: 2, late: 0, risk: 0 })).toBe('التزامان مفتوحان، غير متأخرين');
   });
 
-  it('says a commitment is late in the masculine, with one and two as words', () => {
-    expect([1, 2, 3, 11, 100].map(ar.lateBy)).toEqual(['متأخر يومًا واحدًا', 'متأخر يومين', 'متأخر 3 أيام', 'متأخر 11 يومًا', 'متأخر 100 يوم']);
-    expect(en.lateBy(1)).toBe('1 day late');
+  it('says how late a piece is as Today does, a task in the feminine and a milestone in the masculine, with one and two as words', () => {
+    expect([1, 2, 3, 11, 100].map((n) => ar.lateBy(n, true))).toEqual(['متأخر يومًا واحدًا', 'متأخر يومين', 'متأخر 3 أيام', 'متأخر 11 يومًا', 'متأخر 100 يوم']);
+    expect([1, 2, 3, 11, 100].map((n) => ar.lateBy(n, false))).toEqual(['متأخرة يومًا واحدًا', 'متأخرة يومين', 'متأخرة 3 أيام', 'متأخرة 11 يومًا', 'متأخرة 100 يوم']);
+    for (const milestone of [true, false]) {
+      expect(en.lateBy(1, milestone)).toBe('1 day late');
+      expect([2, 28].map((n) => ar.lateBy(n, milestone))).toEqual([2, 28].map((n) => dayWords('ar', '2027-03-10').late(n, milestone)));
+    }
   });
 
   it('gives both days while the contract gives two', () => {
@@ -45,21 +52,13 @@ describe('the words of the Commitments page', () => {
 
   it('says how old the owner’s word is', () => {
     expect(en.word('at_risk', '2027-03-04')).toBe('At risk, 6 days ago');
-    expect(en.word('sure', TODAY)).toBe('Sure, today');
-    expect(ar.word('likely', '2027-03-08')).toBe('مرجّح، قبل يومين');
+    expect(en.word('sure', TODAY)).toBe('Sure of its date, today');
+    expect(ar.word('likely', '2027-03-08')).toBe('في موعده على الأرجح، قبل يومين');
   });
 
-  it('says what waits on one late piece, on two and on more, and how many others are late', () => {
+  it('says what waits on one late piece, on two and on more', () => {
     expect([1, 2, 3].map(en.behindThem)).toEqual(['What waits on it', 'What waits on them', 'What waits on them']);
     expect([1, 2, 3].map(ar.behindThem)).toEqual(['التزامات بانتظاره', 'التزامات بانتظارهما', 'التزامات بانتظارها']);
-    expect([1, 2].map(en.alsoLate)).toEqual(['1 more is late, and nothing waits on it', '2 more are late, and nothing waits on them']);
-    expect([1, 2, 3, 11, 100].map(ar.alsoLate)).toEqual([
-      'التزام آخر متأخر، ولا شيء بانتظاره',
-      'التزامان آخران متأخران، ولا شيء بانتظارهما',
-      '3 التزامات أخرى متأخرة، ولا شيء بانتظارها',
-      '11 التزامًا آخر متأخرًا، ولا شيء بانتظارها',
-      '100 التزام آخر متأخر، ولا شيء بانتظارها',
-    ]);
   });
 
   it('says how many land after their dates, all of them or some', () => {
@@ -74,7 +73,7 @@ describe('the words of the Commitments page', () => {
 
   it('keeps a long name in a sentence short, cut where a word ends', () => {
     const long = 'Write the solution design document with the interface specification of the national exchange';
-    expect(en.works([long])).toBe('Write the solution design document with the interface…');
-    expect(en.works(['Go-live', 'Hypercare support'])).toBe('Go-live and Hypercare support');
+    expect(en.awaited([{ name: long, delivered: null }])).toBe('Write the solution design document with the interface…');
+    expect(en.awaited(['Go-live', 'Hypercare support'].map((name) => ({ name, delivered: null })))).toBe('Go-live and Hypercare support');
   });
 });

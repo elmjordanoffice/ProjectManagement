@@ -3,6 +3,7 @@
  *
  *   node sheet/contrast.ts            every pane of the frame, both appearances, both languages
  *   node sheet/contrast.ts --all      and the least contrast of each view, not only what fails
+ *   node sheet/contrast.ts p4-knowledge/offered    the frame over the stories named, wide and on a phone, or over every story of a track with `p4-`
  *
  * What is behind a word is photographed with the words taken away, and the word's own colour is held against the lightest
  * and the darkest of it. Words need 4.5 to 1, and marks that say something 3 to 1. The run fails where one has less.
@@ -12,13 +13,19 @@ import { parseArgs } from 'node:util';
 import { chromium, type Browser, type Page } from '@playwright/test';
 import { buildSheet } from './build.ts';
 import type { View } from './options.ts';
-import { atRest, openStory, steady } from './picture.ts';
+import { atRest, openStory, steady, storyNames } from './picture.ts';
+
+interface Seat {
+  story: string;
+  width: number;
+  scrolled?: number;
+}
 
 /**
  * Each view, and how far its page is scrolled, so that a page's words and marks stand under a phone's bars. Those are read twice:
  * as they are after a scroll down, when they have made room for the page, and once they are back over it after a scroll up.
  */
-const VIEWS: readonly { story: string; width: number; scrolled?: number }[] = [
+const VIEWS: readonly Seat[] = [
   { story: 'look-today/page', width: 1440 },
   { story: 'look-today/page', width: 820, scrolled: 300 },
   { story: 'look-today/page', width: 390, scrolled: 300 },
@@ -89,8 +96,17 @@ function find(page: Page): Promise<Seen[]> {
       return (getComputedStyle(el).overflowY !== 'visible' && (at.top < box.top - 1 || at.bottom > box.bottom + 1)) || halved(el.parentElement, at);
     };
     const word = (el: Element, at: DOMRect, words: string, colour: string) => {
-      const here = over(at.x + at.width / 2, at.y + at.height / 2);
-      if (at.width >= 2 && at.height >= 2 && !halved(el.parentElement, at) && here.includes(el) && paneOf(here[0]) === paneOf(el)) add(words, [colour], [[at.x, at.y + 1, at.width, at.height - 2]], 4.5);
+      const [middle, line] = [at.x + at.width / 2, at.y + at.height / 2];
+      const here = over(middle, line);
+      if (at.width < 2 || at.height < 2 || halved(el.parentElement, at) || !here.includes(el) || paneOf(here[0]) !== paneOf(el)) return;
+      // A menu that is open may lie over one end of them. They are read as far as they are seen, up to its rim.
+      const bare = (x: number) => paneOf(over(x, line)[0]) === paneOf(el);
+      let [from, to] = [at.x, at.right];
+      while (from < middle && !bare(from)) from += 2;
+      while (to > middle && !bare(to)) to -= 2;
+      if (from > at.x) from += 2;
+      if (to < at.right) to -= 2;
+      add(words, [colour], [[from, at.y + 1, to - from, at.height - 2]], 4.5);
     };
     // What has made room for the page is not there to be read: a bar that faded, a tab folded into another.
     const shown = (el: Element) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
@@ -104,7 +120,14 @@ function find(page: Page): Promise<Seen[]> {
         range.selectNodeContents(node);
         word(el, range.getBoundingClientRect(), node.textContent.trim(), getComputedStyle(el).color);
       }
-      for (const field of pane.querySelectorAll<HTMLInputElement>('input, textarea')) if (field.placeholder && !field.value && shown(field)) word(field, field.getBoundingClientRect(), field.placeholder, getComputedStyle(field, '::placeholder').color);
+      for (const field of pane.querySelectorAll<HTMLInputElement>('input, textarea')) {
+        if (!field.placeholder || field.value || !shown(field)) continue;
+        // Its words stand on one line, in the middle of a field for one line and at the head of a longer one. The field's own edge is around them, not behind them.
+        const [all, { lineHeight, paddingTop }] = [field.getBoundingClientRect(), getComputedStyle(field)];
+        const line = Math.min(all.height, parseFloat(lineHeight) || all.height);
+        const top = field instanceof HTMLTextAreaElement ? all.y + parseFloat(paddingTop) : all.y + (all.height - line) / 2;
+        word(field, new DOMRect(all.x, top, all.width, line), field.placeholder, getComputedStyle(field, '::placeholder').color);
+      }
       for (const mark of pane.querySelectorAll<SVGGraphicsElement>('svg :is(path, rect, circle, ellipse, line)')) {
         const { fill, stroke, strokeWidth } = getComputedStyle(mark);
         // A line as thin as a hair parts things and says nothing.
@@ -194,7 +217,7 @@ interface Read {
 /** How far up a page is scrolled before a phone's bars are whole again. */
 const UP_AGAIN = 100;
 
-async function read(browser: Browser, reader: Page, sheet: string, view: (typeof VIEWS)[number], lang: View['lang'], look: View['look'], back: boolean): Promise<Read[]> {
+async function read(browser: Browser, reader: Page, sheet: string, view: Seat, lang: View['lang'], look: View['look'], back: boolean): Promise<Read[]> {
   const page = await openStory(browser, sheet, { ...view, lang, look, text: 100, still: true, sharp: false, height: view.width === 390 ? 844 : view.width === 820 ? 1180 : 900 });
   for (const to of back ? [view.scrolled! + UP_AGAIN, view.scrolled!] : [view.scrolled ?? 0]) {
     await page.evaluate(async (to) => {
@@ -220,13 +243,26 @@ async function read(browser: Browser, reader: Page, sheet: string, view: (typeof
   return all;
 }
 
+/** The stories named, as a person at a desk and one with a phone have them. */
+async function seatsOf(browser: Browser, sheet: string, named: readonly string[]): Promise<readonly Seat[]> {
+  if (!named.length) return VIEWS;
+  const known = await storyNames(browser, sheet);
+  const stories = known.filter((story) => named.some((one) => (/[-/]$/.test(one) ? story.startsWith(one) : story === one)));
+  if (!stories.length) throw new Error(`No story called ${named.join(', ')}. There are: ${known.join(', ')}`);
+  return stories.flatMap((story) => [
+    { story, width: 1440 },
+    { story, width: 390, scrolled: 300 },
+  ]);
+}
+
 async function main() {
-  const { values } = parseArgs({ options: { all: { type: 'boolean', default: false } } });
+  const { values, positionals } = parseArgs({ options: { all: { type: 'boolean', default: false } }, allowPositionals: true });
   const sheet = await buildSheet();
   const browser = await chromium.launch(steady);
-  const jobs = (['light', 'dark'] as const).flatMap((look) => (['en', 'ar'] as const).flatMap((lang) => VIEWS.flatMap((view) => (view.scrolled && view.width === 390 ? [false, true] : [false]).map((back) => ({ view, lang, look, back })))));
   const reads: Read[] = [];
   try {
+    const seats = await seatsOf(browser, sheet, positionals);
+    const jobs = (['light', 'dark'] as const).flatMap((look) => (['en', 'ar'] as const).flatMap((lang) => seats.flatMap((view) => (view.scrolled && view.width === 390 ? [false, true] : [false]).map((back) => ({ view, lang, look, back })))));
     await Promise.all(
       Array.from({ length: AT_ONCE }, async () => {
         const reader = await browser.newPage();

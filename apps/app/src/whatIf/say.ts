@@ -22,8 +22,8 @@ export function startsOn({ plan, result }: Pick<About, 'plan' | 'result'>, chang
   return from && row ? reaches({ today: plan.today, start: row.start, finish: row.finish }, from.percentComplete, share, calendarOf(plan)) : null;
 }
 
-/** The line under the drawing: what the change means on this plan. */
-export function meansOf(about: About, change: WhatIfChange): string | null {
+/** The line under the drawing: what the change means on this plan. `behind`: the hand has gone on from what the result was worked out for. */
+export function meansOf(about: About, change: WhatIfChange, behind = false): string | null {
   const { w, locale, plan, result } = about;
   const say = w.means;
   switch (change.kind) {
@@ -56,7 +56,7 @@ export function meansOf(about: About, change: WhatIfChange): string | null {
     }
     case 'assumption': {
       const row = rowOf(result, plan.assumptions.find((x) => x.id === change.entryId)?.taskId);
-      const later = row ? calendarDaysBetween(row.asIsStart, row.start) : 0;
+      const later = row ? calendarDaysBetween(row.asIsFinish, behind ? calendarOf(plan).addWorkdays(row.asIsFinish, change.days) : row.finish) : 0;
       return later > 0 ? w.fill(say.slips, { days: w.count(w.days, later) }) : null;
     }
     case 'daysOff': {
@@ -96,8 +96,8 @@ export function handleOf({ w, plan }: Pick<About, 'w' | 'plan'>, change: WhatIfC
   }
 }
 
-/** Where a handle stands: in full for who hears it, and in two lines between a phone's two buttons. */
-export function standsAt(about: About, change: WhatIfChange, id: Hold['id'], value: number): { heard: string; title: string; note: string | null } {
+/** Where a handle stands: in full for who hears it, and in two lines between a phone's two buttons. While its end is `behind` the hand it is left unsaid. */
+export function standsAt(about: About, change: WhatIfChange, id: Hold['id'], value: number, behind = false): { heard: string; title: string; note: string | null } {
   const { w, locale, plan, result } = about;
   if (id === 'share' && change.kind === 'overlap') {
     const on = startsOn(about, change, value) ?? plan.today;
@@ -112,9 +112,9 @@ export function standsAt(about: About, change: WhatIfChange, id: Hold['id'], val
   }
   if (id === 'days') {
     const words = w.count(w.workdays, value);
-    const taskId = change.kind === 'duration' ? change.taskId : undefined;
+    const taskId = change.kind === 'duration' && !behind ? change.taskId : undefined;
     const finish = rowOf(result, taskId)?.finish;
-    return { heard: finish ? w.fill(w.hold.ends, { days: words, date: w.long(finish) }) : words, title: words, note: meansOf(about, change) };
+    return { heard: finish ? w.fill(w.hold.ends, { days: words, date: w.long(finish) }) : words, title: words, note: meansOf(about, change, behind) };
   }
   const day = w.long(isoOfDay(value));
   return { heard: day, title: day, note: id === 'offFrom' ? w.hold.offFrom : id === 'offTo' ? w.hold.offTo : meansOf(about, change) };

@@ -8,22 +8,22 @@ const plural = (p: Plural): Plural => p;
  * that marks one.
  */
 export const allDayAr = {
-  when: { late: 'فات موعده', today: 'اليوم', any: 'أي يوم' },
+  when: { late: 'فات موعده', today: 'اليوم', by: 'بحلول {date}', byDay: 'بحلول {date}', any: 'أي يوم' },
   /** The names have a line of their own. */
   lost: plural({
     one: '{names}\nتعذّر تحميله، وما يحتاج إليك فيه غير محسوب هنا.',
     two: '{names}\nتعذّر تحميلهما، وما يحتاج إليك فيهما غير محسوب هنا.',
     other: '{names}\nتعذّر تحميلها، وما يحتاج إليك فيها غير محسوب هنا.',
   }),
+  notLoaded: 'تعذّر تحميل {names}',
   projects: plural({ one: 'مشروعك', two: 'مشروعاك', few: 'مشاريعك', many: 'مشاريعك', other: 'مشاريعك الـ{count}' }),
   asked: plural({ one: 'وُجّه السؤال اليوم. ويظهر الموعد هنا بعد الرد.', two: 'سُئل عنهما اليوم. ويظهر الموعدان هنا بعد الرد.', other: 'سُئل عنها اليوم. وتظهر مواعيدها هنا بعد الرد.' }),
-  lateBy: '{name}، {late}',
-  due: { on: 'الاستحقاق {date}', or: 'الاستحقاق {date} أو {other}' },
+  due: 'الاستحقاق {date}',
   more: plural({ one: 'ومهمة أخرى', two: 'ومهمتان أخريان', few: 'و{count} مهام أخرى', many: 'و{count} مهمة أخرى', other: 'و{count} مهمة أخرى' }),
   moreThings: plural({ one: 'أمر آخر', two: 'أمران آخران', few: '{count} أمور أخرى', many: '{count} أمرًا آخر', other: '{count} أمر آخر' }),
   first: 'أولها: {question}',
   askedBy: { today: 'وصلك السؤال اليوم من {name}', on: 'وصلك السؤال في {date} من {name}' },
-  moves: { to: 'نقلها يجعل موعد {name} في {date}', stays: 'نقلها لا يغيّر موعد {name}: {date}' },
+  moves: { to: 'نقلها يجعل موعد التشغيل في {date}', stays: 'نقلها لا يغيّر موعد التشغيل: {date}' },
   look: 'كيف كانت نتيجة أحد القرارات؟',
   sprint: {
     ends: { today: 'تنتهي الدورة {number} اليوم', tomorrow: 'تنتهي الدورة {number} غدًا', on: 'تنتهي الدورة {number} {day}', past: 'انتهت الدورة {number} {day}' },
@@ -63,8 +63,8 @@ export const allDayAr = {
     from: 'من {from}، ويفيد {to}',
     label: 'هل يناسب هذا الدرس المشروع؟',
     fits: 'هل يناسب المشروع؟',
-    answers: { useful: 'مفيد', risk: 'تحويله إلى خطر', not_relevant: 'لا يناسب المشروع' },
-    told: { useful: 'سُجّل مفيدًا', risk: 'أصبح خطرًا مسجّلًا', not_relevant: 'لن يظهر هنا مجددًا' },
+    answers: { useful: 'حفظه', risk: 'تحويله إلى خطر', not_relevant: 'لا يناسب المشروع' },
+    told: { useful: 'حُفظ لهذا المشروع', risk: 'أصبح خطرًا مسجّلًا', not_relevant: 'لن يظهر هنا مجددًا' },
     openRisk: 'فتح الخطر',
   },
   archived: 'مطلوب من مشروع مؤرشف',

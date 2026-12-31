@@ -4,7 +4,7 @@
  */
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
-import { closurePaperWords, interpolate, isolateName, personName, slipDay, type Locale } from '@almodeer/i18n';
+import { closurePaperWords, interpolate, isolateName, personName, pluralise, slipDay, type Locale } from '@almodeer/i18n';
 import { Brought } from '../../drafts/Brought';
 import type { Form } from '../../drafts/useDraft';
 import { Act, Acts, Answers, Field, Go, NotSaved, useLanding, useLook, useTell, Words } from '../../kit';
@@ -102,6 +102,7 @@ function Ask({ pack, language, form }: AnsweringProps) {
   const send = () => void answer.mutateAsync().then(form.letGo, () => undefined);
   const date = slipDay({ locale, today: pack.today }, pack.answerBy);
   const sender = pack.sheet.manager?.name;
+  const lost = pack.items.filter((i) => i.state !== 'ready').length;
   const failed = answer.error ? <NotSaved error={answer.error} why={refused(answer.error)} /> : null;
   return (
     <View testID="pack-question">
@@ -109,6 +110,11 @@ function Ask({ pack, language, form }: AnsweringProps) {
         {w.ask}
       </Words>
       <Note>{interpolate(pack.answerBy < pack.today ? w.was : w.by, { date })}</Note>
+      {lost ? (
+        <View style={{ marginTop: 8 }}>
+          <Note ink>{pluralise(locale, w.lacks, lost, { organisation: isolateName(locale, pack.organisation) })}</Note>
+        </View>
+      ) : null}
       <View style={{ marginTop: 16 }}>
         <Answers
           label={w.label}

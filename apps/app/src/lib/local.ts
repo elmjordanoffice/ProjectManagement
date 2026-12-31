@@ -1,7 +1,8 @@
+import { device } from './device';
+
 /**
- * What the app keeps on this device by a name: on the web in localStorage, which every tab reads at once. iOS and Android have
- * no synchronous store in the app yet, so there it is held in memory: choices work while the app runs and start again from the
- * defaults when it is reopened.
+ * What the app keeps on this device by a name, there again when it is opened: in the browser's store, which every tab reads at
+ * once, or in the phone app's own folder (`device.ts`).
  *
  * One rule for all of it: it carries the person in its name (`keptKey` in `lib/kept.ts`) and is forgotten when they sign out. The
  * few that stay say nothing of anybody, and are listed here with the reason. No other name can be written.
@@ -16,6 +17,8 @@ export const STAYS = {
   signOutOwed: 'that somebody signed out and the server hasn’t heard of it yet',
   sessionEnded: 'that a session ran out here, for sign-in to say so, until somebody has signed in',
   cacheOwner: 'whose pages this device keeps: signing out empties it, which every tab hears',
+  server: 'which copy of Almodeer the phone app talks to',
+  opened: 'that the phone app was opened here before, so that a new one starts without what an earlier one left in the phone’s safe',
 } as const;
 
 /** The name of something kept for one person: `keptKey` makes it. */
@@ -23,7 +26,7 @@ export type KeptKey = `kept.${string}`;
 export type DeviceKey = keyof typeof STAYS | KeptKey;
 
 const APP = 'almodeer.';
-const storage = typeof localStorage !== 'undefined' ? localStorage : null;
+const storage = device;
 const memory = new Map<string, string>();
 
 export const local = {

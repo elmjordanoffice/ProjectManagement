@@ -4,20 +4,21 @@
  */
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { deputyDoneWords, interpolate, isolateName, personName, pluralise, reportPaperWords, typedFigure, type Locale, type Messages } from '@almodeer/i18n';
-import { Act, Acts, NotSaved, Second, useEnded, useLanding, useLook, useTell, Words, type PartNote } from '../../kit';
+import { deputyDoneWords, formatDate, interpolate, isolate, isolateName, personName, pluralise, reportPaperWords, typedFigure, type Locale, type Messages } from '@almodeer/i18n';
+import { Act, Acts, Demo, NotSaved, Second, useEnded, useLanding, useLook, useTell, Words, type PartNote } from '../../kit';
 import { NoteCard } from '../../kit/sheet';
 import { useSaid } from '../../plan/said';
 import { useDid } from '../../state/history';
 import type { LaidBlock, LaidReport, ManagedReport } from '../data';
 import { useReportRefusal } from '../page/refusals';
-import { arranged, partName, type SheetOf } from './parts';
+import type { ReportPaper } from '@almodeer/domain';
+import type { Held } from './HeldBack';
+import { keysOf, partName } from './parts';
 import { OPENING } from './ReportSheet';
 import { putOf, type BlockKey, type Change, type ReportSteps } from './useReportSteps';
 
-/** What a part holds that its reader gets only when a manager says so: the whole of it, or some of its lines. */
-interface Aside {
-  whole: boolean;
+/** What a part holds that its reader gets only when a manager says so, with the words of each line. */
+interface Aside extends Held {
   entries: { id: string; text: string }[];
 }
 
@@ -29,22 +30,24 @@ export function asideOf(b: LaidBlock): Aside | null {
 const signed = (key: string, of: Aside) => `${key}:${of.entries.map((e) => e.id).join()}`;
 
 /** What must be settled before the report is approved, in the sheet's own order. */
-export function useToSettle(page: ManagedReport, laid: LaidReport, sheet: SheetOf) {
+export function useToSettle(page: ManagedReport, laid: LaidReport, paper: ReportPaper) {
   // A decision to give something of ours is made for this report as it stands, and written into it when it is approved: a report
   // that is opened again asks only what was never answered.
   const [settled, setSettled] = useState<readonly string[]>([]);
   const settle = (key: string) => setSettled((was) => [...was, key]);
   const words = page.words[laid.language];
   const stale = page.status === 'draft' && page.deputy && !!words?.stale && !settled.includes(OPENING);
+  // What the opening is silent on, as it stands: written anew, it is read again.
+  const silent = page.notes.unsaid[laid.language] ?? [];
+  const silence = `unsaid:${silent.map((w) => w.id).join()}:${words?.summary?.text ?? ''}`;
+  const unsaid = settled.includes(silence) ? [] : silent;
   const asides = new Map(laid.blocks.flatMap((b) => { const of = asideOf(b); return of ? [[b.key as string, of] as const] : []; }));
   const isSettled = (key: string) => {
     const of = asides.get(key);
     return !!of && (settled.includes(signed(key, of)) || (of.whole ? [key] : of.entries.map((e) => e.id)).every((id) => page.includedOnPurpose.includes(id)));
   };
-  const { owed, rest } = arranged(sheet);
-  const order = [...owed, ...rest, ...sheet.nothing].map((p) => p.key);
-  const waits = page.status !== 'draft' ? [] : [...(stale ? [OPENING] : []), ...order.filter((key) => asides.has(key) && !isSettled(key))];
-  return { waits, stale, asides, isSettled, settle, send: (key: string) => { const of = asides.get(key); if (of) settle(signed(key, of)); } };
+  const waits = page.status !== 'draft' ? [] : [...(stale || unsaid.length ? [OPENING] : []), ...keysOf(paper).filter((key) => asides.has(key) && !isSettled(key))];
+  return { waits, stale, unsaid, leaveUnsaid: () => settle(silence), asides, isSettled, settle, send: (key: string) => { const of = asides.get(key); if (of) settle(signed(key, of)); } };
 }
 export type ToSettle = ReturnType<typeof useToSettle>;
 
@@ -54,6 +57,7 @@ const stays = (set: ReportSteps['set'], ...changes: Change[]) => changes.map((c)
 interface DraftNotesProps {
   page: ManagedReport;
   laid: LaidReport;
+  paper: ReportPaper;
   steps: ReportSteps;
   settling: ToSettle;
   onWords: () => void;
@@ -70,12 +74,13 @@ export function useDraftNotes(props: DraftNotesProps): (keys: readonly string[])
   useEnded(page.drafting, ended ? deputyDoneWords(locale).report[ended] : null);
   if (page.status !== 'draft' || !page.actions.edit) return () => undefined;
   return (keys) => {
-    if (keys[0] === OPENING) return { asks: settling.stale, words: <Opening {...props} /> };
+    if (keys[0] === OPENING) return { asks: settling.waits.includes(OPENING), words: <Opening {...props} /> };
     const lines = keys.flatMap((key) => quietLines(locale, m, page, laid, settling, key));
     const asks = keys.filter((key) => settling.waits.includes(key));
     const held = keys.filter((key) => laid.blocks.find((b) => b.key === key)?.leftOut);
     const gone = keys.some((key) => laid.blocks.find((b) => b.key === key) === undefined) ? page.removed : [];
-    const share = held.length > 0 && page.entryChoices.length > 0;
+    // A budget that nobody entered isn't one of the things marked as ours.
+    const share = held.some((key) => key !== 'budget') && page.entryChoices.length > 0;
     // Left out from the part's own menu. A card says it itself.
     const failed = stays(steps.set, ...keys.filter((key) => !asks.includes(key)).map((key) => ({ of: 'block' as const, key: key as BlockKey })));
     if (!asks.length && !lines.length && !gone.length && !share && !failed) return undefined;
@@ -165,7 +170,7 @@ function OursAlone({ id, of, page, laid, settling, onOut, steps }: { id: string;
 }
 
 /** Who wrote the words the report opens with, and what to do with them. */
-function Opening({ page, laid, steps: { write }, settling, onWords }: DraftNotesProps) {
+function Opening({ page, laid, paper, steps: { write }, settling, onWords }: DraftNotesProps) {
   const { locale } = useLook();
   const words = reportPaperWords(locale);
   const w = words.note;
@@ -179,9 +184,16 @@ function Opening({ page, laid, steps: { write }, settling, onWords }: DraftNotes
   const writing = page.drafting || write.isPending ? <Quiet>{`${w.writing} ${done.own}`}</Quiet> : null;
   const unwritten = page.ended[laid.language] === 'failed' ? <Quiet>{done.failed}</Quiet> : null;
   const failed = write.error ? <NotSaved error={write.error} why={refused(write.error)} /> : null;
+  // What the opening is silent on, each with its day, whichever card says it.
+  const silent = settling.unsaid.map((p) => (
+    <Words key={p.id} as="note" record="whole" style={{ marginBottom: 6 }}>
+      {interpolate(w.unsaid.line, { name: isolate(p.name), due: formatDate(locale, p.due, 'long') })}
+    </Words>
+  ));
   if (settling.stale)
     return (
       <NoteCard id={OPENING} title={w.stale.title} body={w.stale.body}>
+        {silent}
         {writing ?? unwritten}
         <Acts>
           {writing ? null : (
@@ -189,7 +201,13 @@ function Opening({ page, laid, steps: { write }, settling, onWords }: DraftNotes
               {w.again}
             </Second>
           )}
-          <Act small onPress={() => settling.settle(OPENING)}>
+          <Act
+            small
+            onPress={() => {
+              settling.settle(OPENING);
+              if (settling.unsaid.length) settling.leaveUnsaid();
+            }}
+          >
             {w.stale.keep}
           </Act>
           <Act small onPress={onWords} landing="words">
@@ -213,12 +231,38 @@ function Opening({ page, laid, steps: { write }, settling, onWords }: DraftNotes
   const all = none ? [] : [has.summary, ...has.points].flatMap((x) => (x ? [x] : []));
   const hand = all.filter((x) => x.origin && x.origin !== 'deputy');
   const by = hand.find((x) => x.by)?.by ?? null;
-  const wrote = has?.handWritten ? [w.byHand, by ? interpolate(w.changedBy, { name: personName(locale, by) }) : null].filter(Boolean).join(' ') : hand.length === all.length && by ? interpolate(w.wroteOwn, { name: personName(locale, by) }) : by ? interpolate(w.wrotePart, { name: personName(locale, by) }) : w.wrote;
-  return (
-    <View>
-      <Quiet>{none ? w.none : wrote}</Quiet>
+  const deputys = hand.length < all.length;
+  const wrote = !deputys && by ? interpolate(w.wroteOwn, { name: personName(locale, by) }) : by ? interpolate(w.wrotePart, { name: personName(locale, by) }) : w.wrote;
+  const whose = (
+    <>
+      <Quiet>
+        {none ? (paper.head ? w.noneButSaid : w.none) : wrote} {has?.handWritten && deputys ? <Demo /> : null}
+      </Quiet>
       {has && !none && has.dropped > 0 ? <Quiet>{pluralise(locale, w.kept, has.dropped)}</Quiet> : null}
       {unwritten}
+    </>
+  );
+  if (silent.length)
+    return (
+      <View style={{ rowGap: 14 }}>
+        <NoteCard id={OPENING} title={w.unsaid.title} body={w.unsaid.body}>
+          {silent}
+          <Acts>
+            <Second small onPress={onWords} landing="words">
+              {w.change}
+            </Second>
+            <Act small onPress={settling.leaveUnsaid}>
+              {w.unsaid.keep}
+            </Act>
+          </Acts>
+          {failed}
+        </NoteCard>
+        <View>{whose}</View>
+      </View>
+    );
+  return (
+    <View>
+      {whose}
       <Acts>
         <Act small onPress={onWords} landing="words">
           {none ? w.write : w.change}

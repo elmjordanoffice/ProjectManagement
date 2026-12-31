@@ -17,6 +17,7 @@ import { rowsOf, standingOf, type ScheduleRow } from '../schedule/work';
 import { ReadOnlyContext } from '../ui';
 import { withRoom } from '../ui/standing';
 import type { AppRouterOutputs } from '@almodeer/server/router';
+import { useAsking, type Asking } from './asking';
 import { useHand } from './hand';
 import { leadOf, ownersOf, stoneOf, waiterOf, type Lead, type Owner } from './view';
 
@@ -38,12 +39,16 @@ export type Step =
   | { at: 'give'; owner: string }
   /** How sure one of its owners is, written down for them. */
   | { at: 'answer'; owner: string }
+  /** The letter to whoever has a piece of late work and can't be asked here, by the piece's id. */
+  | { at: 'letter'; id: string }
   | { at: 'link'; id: string }
   | { at: 'addLink' }
   | { at: 'deliver' | 'again' | 'record' | 'count' | 'undeliver' };
 
 /** What is said in the panel, with when it was asked for: null where that wasn't noted, and nothing where it is the plan's word on the last change. */
 export type TaskSaid = PlanSaid & { askedAt?: number | null };
+/** Where a task can be opened at from elsewhere: `order`, to choose what comes before it. */
+export type TaskPart = 'order';
 export type FoldId = 'waits' | 'order' | 'dates' | 'sprints' | 'said' | 'conversation' | 'notes';
 
 export interface TaskPage {
@@ -72,8 +77,8 @@ export interface TaskPage {
   stoneFor: (taskId: string) => StoneState;
   /** How its delivery and acceptance stand, for the managers of what a party is owed. */
   acceptance: { data: ForTask | null; error: unknown; retry: () => void } | null;
-  /** The day a date was last asked for of a piece of work, by its id. */
-  asked: ReadonlyMap<string, string>;
+  /** Asking the owners of late work for a date. */
+  asking: Asking;
   activity: { data: Activity | null; error: unknown; retry: () => void };
   step: Step;
   go: (step: Step) => void;
@@ -113,12 +118,14 @@ export function useTaskPage(): TaskPage {
 }
 
 const NONE: ReadonlySet<FoldId> = new Set();
+/** What stands open at each part: the way back from choosing leads to the order it is part of. */
+const AT: Record<TaskPart, { step: Step; open: ReadonlySet<FoldId> }> = { order: { step: { at: 'addLink' }, open: new Set(['order']) } };
 /** What was said by the panel itself, and in which part of it. */
 type Own = TaskSaid & { at: string };
 const QUIET: readonly Own[] = [];
 
 /** The task on its page, or null while the plan at hand doesn't have it, with how it is `looked` for. */
-export function useTask(taskId: string, { see, close, hears = true }: { see: (taskId: string) => void; close: () => void; /** What the plan says of a change is said in it, and not by the page it stands on. */ hears?: boolean }) {
+export function useTask(taskId: string, { see, close, part, hears = true }: { see: (taskId: string) => void; close: () => void; part?: TaskPart; /** What the plan says of a change is said in it, and not by the page it stands on. */ hears?: boolean }) {
   const { locale, m } = useLook();
   const trpc = useTRPC();
   const qc = useQueryClient();
@@ -128,8 +135,8 @@ export function useTask(taskId: string, { see, close, hears = true }: { see: (ta
   const manages = useManages();
   const readOnly = useContext(ReadOnlyContext);
   const actions = usePlanActions();
-  const [step, setStep] = useState<Step>({ at: 'task' });
-  const [open, setOpen] = useState(NONE);
+  const [step, setStep] = useState<Step>(part ? AT[part].step : { at: 'task' });
+  const [open, setOpen] = useState(part ? AT[part].open : NONE);
   const [heard, letGo] = useHeard(hears);
   const [own, setOwn] = useState(QUIET);
   const [saidAt, setSaidAt] = useState<string | null>(null);
@@ -164,7 +171,8 @@ export function useTask(taskId: string, { see, close, hears = true }: { see: (ta
   const rows = useMemo(() => (snapshot ? rowsOf(snapshot) : null), [snapshot]);
   const calendar = useMemo(() => (snapshot ? calendarOf(snapshot) : null), [snapshot]);
   const byId = useMemo(() => new Map(snapshot?.tasks.map((t) => [t.id, t])), [snapshot]);
-  const asked = useMemo(() => new Map(asks.data?.map((a) => [a.taskId, a.askedOn])), [asks.data]);
+  const refresh = () => refreshFromPlan(qc, trpc);
+  const asking = useAsking({ projectId: snapshot?.projectId ?? '', today, locale, w, standing: asks.data, refresh });
 
   const looked = useLooked(taskId, rows && rows.has(taskId), plan);
 
@@ -182,7 +190,6 @@ export function useTask(taskId: string, { see, close, hears = true }: { see: (ta
   const owners = ownersOf(task, snapshot, c);
   const mine = owners.find((o) => o.me) ?? null;
   const canEdit = snapshot.canEdit && !readOnly;
-  const refresh = () => refreshFromPlan(qc, trpc);
   const saids = own.length ? own : heard ? [heard] : QUIET;
   const page: TaskPage = {
     w,
@@ -206,11 +213,11 @@ export function useTask(taskId: string, { see, close, hears = true }: { see: (ta
     stoneFor: (id) => {
       const its = rows.has(id) ? standingOf(rows.get(id)!, today, w.schedule).stone : 'open';
       const given = commitments?.commitments.find((x) => x.taskId === id);
-      // Another company's work that only waits for ours is never told as late.
-      return its === 'late' && given && commitments && !waiterOf(given, commitments, w).late ? 'open' : its;
+      // Another company's work that only waits for ours is never told as late to that company itself.
+      return its === 'late' && given && commitments && !waiterOf(given, commitments, w, snapshot.myPersonId).late ? 'open' : its;
     },
     acceptance: owed ? { data: acceptance.data ?? null, error: acceptance.error, retry: () => void acceptance.refetch() } : null,
-    asked,
+    asking,
     activity: { data: activity.data ?? null, error: activity.error, retry: () => void activity.refetch() },
     step,
     go: setStep,

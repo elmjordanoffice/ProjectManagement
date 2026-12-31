@@ -10,7 +10,6 @@ import { en } from './messages/en';
 import { reviewAr } from './messages/reviewAr';
 import { reviewEn } from './messages/reviewEn';
 import { isolateName } from './names';
-import { habitWords } from './reviewWords';
 
 /** What the first sign of something was. `first` is one the review kept without its kind. */
 export type SignKind = 'at_risk' | 'will_miss' | 'asked' | 'risk' | 'slip' | 'first';
@@ -30,7 +29,7 @@ export function reviewPageWords(locale: Locale, today: string) {
   const { comma, date } = dayWords(locale, today);
   const plural = (forms: Plural, n: number, more?: Record<string, string>) => pluralise(locale, forms, n, more);
   const stands = (turn: Turn, days: number) => (days === 0 ? turn.on : plural(days > 0 ? turn.after : turn.before, Math.abs(days)));
-  const { workLate, stands: dateStands } = chainWords(locale, today);
+  const { late: lateBy } = chainWords(locale, today);
   return {
     ...w,
     date,
@@ -51,13 +50,13 @@ export function reviewPageWords(locale: Locale, today: string) {
      */
     noSign: (late: { on: string; days: number } | null, milestone: boolean): { before: string; late?: string; after?: string } =>
       late
-        ? { before: `${w.signs.noSign.said}${comma}`, late: milestone ? dateStands(late.days).words : workLate(late.days), ...(late.on === today ? {} : { after: interpolate(w.signs.noSign.by, { date: date(late.on) }) }) }
+        ? { before: `${w.signs.noSign.said}${comma}`, late: lateBy(late.days, milestone), ...(late.on === today ? {} : { after: interpolate(w.signs.noSign.by, { date: date(late.on) }) }) }
         : { before: w.signs.noSign.came },
     allOf: (n: number) => interpolate(w.signs.all, { count: formatNumber(locale, n) }),
     heldDue: (on: string) => interpolate(w.held.due, { date: date(on) }),
     heldOn: (on: string) => interpolate(w.held.on, { date: date(on) }),
-    /** A habit of the fixed list, as something to choose rather than a sentence. */
-    habit: (key: string) => habitWords(locale, key).replace(/\.$/, ''),
+    /** A habit of the fixed list, as the reader chooses it. */
+    habit: (key: string) => (w.next.habits as Record<string, string>)[key] ?? '',
     /** The records a habit is drawn from: one on its line, or several under each other, the first few of many. */
     drawnFrom: (names: readonly string[]): string | undefined => {
       if (!names.length) return undefined;

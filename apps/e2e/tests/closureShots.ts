@@ -1,5 +1,5 @@
 import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
-import { archivePageWords, asLine, closurePaperWords, deputyDoneWords, interpolate, paperWords, reportPaperWords } from '@almodeer/i18n';
+import { archivePageWords, asLine, closurePaperWords, interpolate, paperWords, reportPaperWords } from '@almodeer/i18n';
 import { restored } from './benefits-fixture';
 import { approvedDaysAgo } from './database-clock';
 import { drawn, trpc, USERS, whole } from './helpers';
@@ -8,7 +8,7 @@ import { makeJabalSahr } from './jabal-sahr';
 import { ensureKnowledge } from './knowledge-fixture';
 import { like, loads, localeOf, notLoaded, toTop, wordsOf } from './shot-page';
 import { failAnswer, rewriteAnswer } from './shot-states';
-import { moveDay } from './wadi-ghaim';
+import { dayIs } from './wadi-ghaim';
 
 /**
  * The screenshot matrix's shots of Phase 5a's closure pack (docs/closure-and-portfolio.md sections 3 and 4), on
@@ -50,7 +50,7 @@ const as = async (request: APIRequestContext, who: keyof typeof USERS) => {
 /** QLR, played once and live: restored, as Hana, if an earlier shot archived it, its deletion cancelled first. */
 async function project(request: APIRequestContext): Promise<string> {
   await as(request, 'hana');
-  await moveDay(request, '2027-03-10');
+  await dayIs(request, '2027-03-10');
   const qlr = await ensureKnowledge(request);
   await restored(request, qlr, 'Reopened to hand over the closure pack.');
   return qlr;
@@ -100,7 +100,7 @@ async function packAt(request: APIRequestContext, level: Level): Promise<{ qlr: 
   if (reach('returned')) {
     // The day moves on five days for Salma's answer; the approval, made on 10 March, keeps its own day.
     await approvedDaysAgo(pack1.id, 5);
-    await moveDay(request, '2027-03-15');
+    await dayIs(request, '2027-03-15');
     if ((await trpc<Pack>(request, 'closurePack.get', { projectId: qlr, id: pack1.id }, 'query')).state === 'sent') {
       await as(request, 'salma');
       await trpc(request, 'closurePack.answer', { projectId: qlr, id: pack1.id, accept: false, reason: 'The user guide has no Arabic edition.' }, 'mutation');
@@ -316,9 +316,10 @@ export function closureShots(): ClosureShot[] {
       project: at('none'),
       before: failing('closurePack.card'),
       ready: async (p, ar) => {
-        await whole(p, wordsOf(ar).m.nav.stages);
-        await notLoaded(main(p), ar);
-        await toTop(main(p).getByRole('alert').filter({ hasText: wordsOf(ar).m.common.errorTitle }));
+        // The check says that its pack couldn't be read, with the way to read it again; the rest of the page stands.
+        const { m } = wordsOf(ar);
+        await handover(() => main(p).getByText(asLine(m.closure.card.failed), { exact: true }))(p, ar);
+        await expect(main(p).getByRole('button', { name: new RegExp(`^${m.common.retry}`) }).first()).toBeVisible();
       },
     },
     // The empty project fixture owes no party a milestone, so the check says there is no one to hand over to, and Handover stays the manager's mark.
@@ -392,11 +393,11 @@ export function closureShots(): ClosureShot[] {
       ready: async (p, ar) => {
         const { go, note } = words(ar);
         await pack(1)(p, ar);
-        for (const settles of [note.stale.keep, note.copy.without, note.new.send]) await main(p).getByRole('button', { name: settles, exact: true }).first().click();
+        for (const settles of [note.stale.keep, note.copy.without, note.new.send, note.payments.none]) await main(p).getByRole('button', { name: settles, exact: true }).first().click();
         await expect(p.getByRole('button', { name: go.approve, exact: true })).toBeVisible();
       },
     },
-    // A register entry added to what is still open and handed on (the review of Phase 5, finding 8).
+    // What of the registers may be added to what is still open: here none is, and a lesson isn't offered.
     {
       name: 'pack-entries-sheet',
       signedIn: true,
@@ -406,7 +407,7 @@ export function closureShots(): ClosureShot[] {
       ready: async (p, ar) => {
         const { entries, menu } = words(ar);
         const shown = await fromDots(p, ar, menu.entry, entries.title);
-        await expect(shown.getByRole('listitem').first()).toBeVisible();
+        await expect(shown.getByText(entries.none, { exact: true })).toBeVisible();
       },
     },
     {
@@ -429,7 +430,7 @@ export function closureShots(): ClosureShot[] {
       path: pagePath('draft'),
       project: at('draft'),
       before: (p) => rewriteAnswer(p, 'closurePack.get', (d) => ({ ...(d as object), letter: { ...((d as { letter: object }).letter ?? {}), drafting: true, ended: {} } })),
-      ready: pack(1, (p, ar) => beside(p, `${words(ar).note.writing} ${deputyDoneWords(localeOf(ar)).pack.own}`)),
+      ready: pack(1, (p, ar) => beside(p, words(ar).note.writing)),
     },
     {
       name: 'pack-letter-failed',
@@ -440,7 +441,7 @@ export function closureShots(): ClosureShot[] {
       before: (p) => rewriteAnswer(p, 'closurePack.get', (d) => ({ ...(d as object), letter: { ...((d as { letter: object }).letter ?? {}), drafting: false, ended: { en: 'failed', ar: 'failed' } } })),
       ready: opening((w) => w.note.failed),
     },
-    { name: 'pack-letter-edited', signedIn: true, as: 'hana', path: editedLetter, project: at('draft'), ready: opening((w) => `${w.note.byHand} ${w.note.changedBy}`) },
+    { name: 'pack-letter-edited', signedIn: true, as: 'hana', path: editedLetter, project: at('draft'), ready: opening((w) => w.note.deputyPart) },
     // Approved: the sheet with how it is given beside it, its lower parts, and each of the panels.
     { name: 'pack-approved', signedIn: true, as: 'hana', path: pagePath('approved'), project: at('approved'), ready: pack(1, given) },
     { name: 'pack-document-payments', signedIn: true, as: 'hana', path: pagePath('approved'), project: at('approved'), ready: section('payments') },
@@ -473,7 +474,7 @@ export function closureShots(): ClosureShot[] {
       ready: async (p, ar) => {
         const shown = await theWhole(p, ar);
         await shown.getByRole('button', { name: words(ar).download.go, exact: true }).click();
-        await expect(shown.getByText(like(wordsOf(ar).m.closure.errors.itemChanged))).toBeVisible();
+        await expect(shown.getByText(like(words(ar).download.changed))).toBeVisible();
       },
     },
     { name: 'pack-link-sheet', signedIn: true, as: 'hana', path: pagePath('approved'), project: at('approved'), ready: async (p, ar) => void (await fromDots(p, ar, words(ar).menu.links, words(ar).links.title)) },
@@ -583,7 +584,7 @@ export function closureShots(): ClosureShot[] {
         await listed.scrollIntoViewIfNeeded();
       },
     },
-    { name: 'pack-link-loading', signedIn: false, path: linkPath, before: hold('closurePack.openLink'), ready: (p, ar) => expect(p.getByRole('progressbar', { name: wordsOf(ar).m.common.loading })).toBeVisible() },
+    { name: 'pack-link-loading', signedIn: false, path: linkPath, before: hold('closurePack.openLink'), ready: (p) => loads(main(p)) },
     { name: 'pack-link-page', signedIn: false, path: linkPath, ready: link },
     // The pack's open link, listed with the report links that still open.
     { name: 'archive-check-links', signedIn: true, as: 'hana', path: '/report/stages/archive', project: at('sent'), ready: checkList('links', 'until') },
@@ -626,7 +627,11 @@ export function closureShots(): ClosureShot[] {
       signedIn: true,
       as: 'salma',
       path: async (request) => `/report/stages/closure/${(await archivedQlr(request)).pack}`,
-      ready: (p, ar) => expect(main(p).getByText(wordsOf(ar).m.common.notFound)).toBeVisible(),
+      // It says that the project may be archived and that a link still opens, and gives nothing of the pack.
+      ready: async (p, ar) => {
+        await expect(main(p).getByRole('heading', { level: 2, name: like(words(ar).notHere) })).toBeVisible();
+        await expect(p.getByRole('article')).toHaveCount(0);
+      },
     },
     { name: 'pack-link-archived', signedIn: false, path: async (request) => (await archivedQlr(request)).link, ready: link },
   ];

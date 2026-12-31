@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import type { Matter, ProjectRole } from '@almodeer/domain';
-import { benefitDueLine, knowledgePageWords, slipLateness, termName, type AllDayWords } from '@almodeer/i18n';
+import { benefitDueLine, knowledgePageWords, termName, type AllDayWords } from '@almodeer/i18n';
 import type { TileSize } from '@almodeer/tokens';
 import { Act, Acts, DatedRow, Facts, Lines, Loading, NotLoaded, Panel, Row, Rows, Tile, useGrows, useLook, Words } from '../../kit';
 import { itemHref } from '../../knowledge/place';
@@ -119,7 +119,7 @@ function Waits({ of, toCheck, today, at: { all, locale, m, say }, size }: Part<R
                     of={[
                       c.overdue ? (
                         <Words key="late" as="note" weight="600" tone="lateInk">
-                          {slipLateness(locale, c.lateBy)}
+                          {say.late(c.lateBy, c.milestone)}
                         </Words>
                       ) : null,
                       all.waiting(c.waiting),

@@ -3,6 +3,7 @@ import { formatNumber } from '@almodeer/i18n';
 import { corner, corners, toneGround } from '@almodeer/tokens';
 import { Icon } from '../../ui/Icon';
 import { CaretRightIcon, CheckIcon } from '../../ui/icons';
+import { web } from '../../ui/web';
 import { edge } from '../edge';
 import type { Press } from '../hand';
 import { AtEnd } from '../parts/Buttons';
@@ -57,11 +58,14 @@ export function CountList({ rows, none }: CountListProps) {
 }
 
 /** What was chosen, or accepted, in green with a tick. */
+/** Its ground on the dark tile: its own green, as faint as this. */
+const CHOSEN = '29';
+
 export function ChosenChip({ children }: ChosenChipProps) {
   const { appearance, scale } = useLook();
-  const { agreedInk, line } = useTiled();
+  const { agreedInk, line, tone } = useTiled();
   return (
-    <View style={[{ alignSelf: 'flex-start', maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 9, marginTop: 8, paddingVertical: 9, paddingHorizontal: 16, borderRadius: 20, ...corner, backgroundColor: toneGround(appearance, 'agreed', 'card') }, line ? edge(line) : null]}>
+    <View style={[{ alignSelf: 'flex-start', maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 9, marginTop: 8, paddingVertical: 9, paddingHorizontal: 16, borderRadius: 20, ...corner, backgroundColor: tone === 'lead' ? `${agreedInk}${CHOSEN}` : toneGround(appearance, 'agreed', 'card') }, line ? edge(line) : null]}>
       <Icon icon={CheckIcon} weight="bold" size={15 * Math.min(scale, 1.6)} color={agreedInk} />
       <Words as="note" weight="600" record style={{ flexShrink: 1, color: agreedInk }}>
         {children}
@@ -72,14 +76,15 @@ export function ChosenChip({ children }: ChosenChipProps) {
 
 /** The quiet ways on at a page's foot. */
 export function FootLinks({ ways, note }: FootLinksProps) {
-  const { layout } = useLook();
+  const { c, layout, rtl } = useLook();
   const phone = layout === 'phone';
   return (
     <View style={{ width: '100%', flexDirection: phone ? 'column' : 'row', flexWrap: 'wrap', columnGap: 26, paddingTop: 6, paddingHorizontal: 6 }}>
       {ways.map(({ words, said, icon: _, ...to }) => (
         <Target key={words} to={to as Press} aria-label={said} style={{ minHeight: 44, maxWidth: '100%', justifyContent: 'center', alignSelf: 'flex-start', borderRadius: corners.full }}>
           {({ hovered }) => (
-            <Words weight="500" tone={hovered ? 'ink' : 'mute'}>
+            // Under them the line that every link has: what is said below in the same colour can't be pressed.
+            <Words weight="500" tone={hovered ? 'ink' : 'mute'} style={[{ textDecorationLine: 'underline', textDecorationColor: hovered ? c.ink : c.control }, web({ textDecorationThickness: '1.5px', textUnderlineOffset: rtl ? '7px' : '5px' })]}>
               {words}
             </Words>
           )}

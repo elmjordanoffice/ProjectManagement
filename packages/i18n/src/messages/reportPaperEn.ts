@@ -8,14 +8,16 @@ export const reportPaperEn = {
   /** On the sheet, in the report's own language. */
   sheet: {
     for: { party: 'For {name}', sponsor: 'For the sponsor', team: 'For the project team' },
-    nothing: 'Nothing to report this period: {parts}.',
     draft: 'A draft. Nobody has approved it yet.',
     approved: 'Approved by {name}, {date}',
     copy: 'This copy never changes.',
     todays: 'Figures of today, not the copy that was given.',
     opens: '{words}, open where it comes from',
     points: 'The main points',
-    said: 'Milestones on one line of days, done and still to come',
+    /** A phone says once that it is the earliest if the rest goes to plan, and then this alone. */
+    earliest: 'Earliest',
+    /** On a draft, under what is ours alone until a manager says that it goes. */
+    held: 'Not in the report yet',
   },
   go: {
     settle: plural({ one: 'Settle 1 part', other: 'Settle {count} parts' }),
@@ -50,6 +52,8 @@ export const reportPaperEn = {
     cancel: 'Cancel the report',
     figures: 'Change a figure',
     out: 'Leave this part out',
+    /** Where the part of the sheet holds several of the report's. */
+    outOf: 'Leave out: {part}',
   },
   /** Beside a draft. */
   note: {
@@ -60,14 +64,20 @@ export const reportPaperEn = {
     wrote: 'Deputy wrote this from the records.',
     wrotePart: 'Deputy wrote this, and {name} changed it.',
     wroteOwn: '{name} wrote this.',
-    byHand: 'This was written while Deputy was off.',
-    changedBy: '{name} changed it.',
     kept: plural({ one: 'One line that no record bears out was left out.', other: '{count} lines that no record bears out were left out.' }),
     none: 'The report has no opening words yet.',
+    noneButSaid: 'The report has no opening words yet. Until it has, it opens with what the records say.',
     change: 'Change it',
     write: 'Write them',
     again: 'Write it again',
     ask: 'Ask Deputy for them',
+    /** Our own work, in a report for the client, that the opening is silent on though its day has passed. */
+    unsaid: {
+      title: 'The opening leaves out a day that has passed',
+      line: '{name} was due on {due} and isn’t done.',
+      body: 'The report says it further down. Whoever reads only the opening would think that all is on time.',
+      keep: 'Leave it as it is',
+    },
     stale: { title: 'The records changed after this was written', body: 'Read it against the sheet, or have it written again.', keep: 'Keep the words' },
     aside: { internal: 'Marked as ours alone', not_whole_team: 'Not for the whole team' },
     asideBody: { internal: 'It is in this report only if you say so.', not_whole_team: 'It is in this report only if you say so.' },
@@ -89,6 +99,9 @@ export const reportPaperEn = {
     /** The organisation no longer knows who did. */
     byHand: 'Changed by hand.',
     fixed: 'This one always follows the records.',
+    contracts: 'The contract gives this date. Put it right there, then bring the report’s figures up to today.',
+    openContract: 'Open the contract',
+    openTask: 'Open the task',
     source: 'Open where it comes from',
     other: 'Say something else',
     keep: 'Save',
@@ -98,12 +111,20 @@ export const reportPaperEn = {
   words: { title: 'The opening words', summary: 'What the reader gets first', points: 'Points under it', point: 'Point {n}', add: 'Add a point', out: 'Take out point {n}', keep: 'Save the words' },
   add: {
     title: 'Add a part',
-    client: 'Only what a client may see stands here, or is marked where it is ours alone.',
+    client: 'What a client may see.',
     ours: 'What this report’s readers may see.',
+    /** Its readers don't get them unless a manager says so: all of them, or some, which are marked. */
+    asks: {
+      internal: 'These are ours alone. One that you add asks you again before the report is approved.',
+      not_whole_team: 'These aren’t for the whole team. One that you add asks you again before the report is approved.',
+      some: 'One that is marked asks you again before the report is approved.',
+    },
+    add: 'Add',
+    addSaid: 'Add: {name}',
+    takeOutSaid: 'Take out: {name}',
     parts: 'Parts',
     custom: 'Reports that were kept',
     entries: 'One risk or issue',
-    entriesNote: 'None of these is marked as safe to share. One that you add waits for your word before the report is approved.',
     sprints: 'From the work in sprints',
     aside: 'Ours alone',
     left: 'Left out by {name}',
@@ -189,8 +210,9 @@ export const reportPaperEn = {
     layout: 'Layout',
     own: 'Almodeer’s own',
     noLayout: 'None of your organisation’s layouts is for this kind of file in this language.',
-    pdf: 'The PDF is made from the Word layout.',
-    client: 'A client’s file holds no notes and no sources.',
+    /** A layout of the organisation's, chosen for a PDF. */
+    pdf: 'The PDF keeps Almodeer’s own layout, with your logo and this one’s colours, header and footer. The Word file uses all of it.',
+    client: 'A client’s file leaves out your notes and where each figure was read.',
     go: 'Download',
     preparing: 'Preparing the file',
   },

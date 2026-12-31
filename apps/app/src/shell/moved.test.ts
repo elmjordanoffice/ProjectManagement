@@ -52,6 +52,15 @@ const CASES: [old: string, query: Record<string, string>, role: ProjectRole | nu
   ['/team', { invite: '1' }, 'manager', '/plan/team?invite=1'],
   ['/team/party1', {}, 'manager', '/plan/team/party1'],
   ['/stages', {}, null, '/report/stages'],
+  // Plan's Decisions and lessons is Run's Decisions; the lessons beside it have an address of their own, and Run's filter was always `view`.
+  ['/plan/decisions', {}, 'manager', '/run/decisions'],
+  ['/plan/decisions', { filter: 'lookback' }, 'team', '/run/decisions?view=lookback'],
+  ['/plan/decisions', { view: 'lessons' }, 'manager', '/run/lessons'],
+  ['/plan/decisions', { view: 'lessons', entry: 'e1' }, 'team', '/run/lessons?entry=e1'],
+  ['/plan/decisions', { view: 'from-others' }, 'manager', '/run/lessons?view=from-others'],
+  ['/plan/decisions/table', {}, 'manager', '/run/decisions/table'],
+  ['/plan/decisions/table', { view: 'lessons' }, 'sponsor', '/run/lessons/table'],
+  ['/plan/decisions/d1', {}, 'sponsor', '/run/decisions/d1'],
   // The redesign's phone homes moved to each space's own address.
   ['/space/plan', {}, 'manager', '/plan'],
   ['/space/run', {}, 'team', '/run'],
@@ -75,6 +84,13 @@ describe('every old route (docs/spaces-and-registers.md section 3.5)', () => {
     expect(movedTo('/documents/d1', { passage: 'p1', version: '3' }, 'manager')).toBe('/plan/documents/d1?passage=p1&version=3');
     expect(queryString({ people: ['a', 'b'], party: undefined })).toBe('?people=a&people=b');
     expect(queryString({})).toBe('');
+  });
+
+  it('is Plan’s home once the project that a link names was taken out of the address', () => {
+    expect(movedTo('/plan', { in: undefined }, 'manager')).toBe('/plan');
+    expect(movedTo('/plan', { in: undefined, filter: 'late' }, 'manager')).toBe('/plan/schedule?filter=late');
+    expect(movedTo('/plan', { in: 'a-project' }, 'manager')).toBe('/plan');
+    expect(movedTo('/plan', { in: 'a-project', filter: 'late' }, 'manager')).toBe('/plan/schedule?filter=late');
   });
 
   it('leaves the new addresses as they are', () => {

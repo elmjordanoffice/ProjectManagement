@@ -16,16 +16,20 @@ import {
   budgetForecast,
   contractDates,
   currencyDigits,
+  firstStatusAhead,
   moveInputOf,
   occurrences,
   projectDayOf,
   resolveFactLink,
   type BudgetForecast,
   type ContractDate,
+  type DayOff,
   type FinishForecast,
+  type NoStatusReason,
   type ProjectStatus,
   type RiskRating,
   type ScheduleEvidence,
+  type StatusChangeAhead,
   type StatusReason,
 } from '@almodeer/domain';
 import { clausePlace } from '@almodeer/i18n';
@@ -34,7 +38,7 @@ import { sql, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 import { runSaved, type RunOutcome } from '../customReports/run';
 import { loadDue, type DueData } from '../living/load';
-import { runStatus, type StatusRun } from '../status/pipeline';
+import { changedWhen, runStatus, type StatusRun } from '../status/pipeline';
 import { readAgile, type AgileRecords } from '../sprintRecords/load';
 import { clockIn } from '../plan/clock';
 import { calendarOf, heldConstraint, readPlan, releaseHolds, type PlanData, type PlanSnapshot } from '../plan/snapshot';
@@ -44,9 +48,14 @@ export interface StatusSource {
   since: string;
   /** The snapshot it was read from; null when computed here because none is recorded yet. */
   snapshotId: string | null;
+  /** When it last changed, and the project's day of that. */
   updatedAt: string | null;
+  updatedOn: string | null;
   /** The reasons that count, as the rule words them. */
   reasons: StatusReason[];
+  /** Why there is no status yet, and what builds up where that is why. */
+  noStatus: NoStatusReason | null;
+  first: StatusChangeAhead[];
   forecast: FinishForecast;
   note: { body: string; by: string; on: string } | null;
 }
@@ -61,6 +70,8 @@ export interface EntrySource {
   likelihood: RiskRating | null;
   impact: RiskRating | null;
   response: string | null;
+  /** What a lesson says to do next time. */
+  nextTime: string | null;
   ownerName: string | null;
   reviewOn: string | null;
   raisedOn: string;
@@ -77,6 +88,8 @@ export interface DecisionSource {
   /** Asked of the sponsor: decide, approve or escalate. */
   asks: 'decide' | 'approve' | 'escalate' | null;
   addressedToSponsor: boolean;
+  /** The project's day the question went to them; nobody reads of it before. */
+  askedOn: string | null;
   kind: string;
 }
 
@@ -125,19 +138,28 @@ export interface CalendarDate {
   /** Where its clause stands, in the contract's own language, as the contract's page names it: "Clause 6.2", "Annex B, B.3". */
   clause: string | null;
   state: string;
+  /** The working day our work is due by, where the date is a day off. */
+  off?: DayOff | null;
+  /** A report that the contract has us give the client regularly, and not one to a committee. */
+  progressReport: boolean;
 }
+
+/** A report that goes to a committee isn't the one a client gets regularly. */
+const TO_A_COMMITTEE = /committee|لجنة|اللجان/i;
 
 export interface ReportSources {
   today: string;
   project: { id: string; name: string; code: string; organisation: string; timeZone: string; currency: string; digits: number; finishesOn: string | null };
   /** Who composes it, by name: "Prepared by". */
   preparedBy: string;
+  /** The project's sponsor by name, for a paper to them. */
+  sponsor: string | null;
   parties: { id: string; name: string; kind: string }[];
   /** The Schedule, each task with the day it was done (`doneOn`), its due date, and when it is expected if the rest goes to plan. */
   plan: PlanSnapshot;
   schedule: ScheduleEvidence;
   /** The dates the contract sets on the Schedule, with where their work stands and the second date while two are open. */
-  dates: ContractDate[];
+  dates: Omit<ContractDate, 'expected'>[];
   status: StatusSource | null;
   /** The budget as `app.budget_summary` gives it to the reader; null for every reader it gives nothing, team members and observers among them. */
   budget: (BudgetForecast & { currency: string; digits: number; lines: number }) | null;
@@ -149,6 +171,8 @@ export interface ReportSources {
   acceptances: AcceptanceSource[];
   payments: PaymentSource[];
   calendar: CalendarDate[];
+  /** The contract's own day behind a task's due date, where that day is off. */
+  off: DueData['off'];
   /** Each task's owners' parties, for what a party owes. */
   ownerParties: Map<string, string[]>;
   handover: { done: boolean; note: string | null };
@@ -240,21 +264,29 @@ async function statusOf(tx: Tx, projectId: string, userId: string, pinnedToday: 
     }>(sql`select snapshot_id, status, since_on::text, updated_at, reasons, note, note_by_name, note_at from app.project_status(${projectId})`)
   ).rows[0];
   // The day the note was written, in the project's time zone and on its calendar, as every other day of the report is.
+  const clock = clockIn(calendar.timeZone, calendar.today);
   const note =
     recorded?.note && recorded.note_by_name && recorded.note_at
-      ? { body: recorded.note, by: recorded.note_by_name, on: projectDayOf(clockIn(calendar.timeZone, calendar.today), recorded.note_at) }
+      ? { body: recorded.note, by: recorded.note_by_name, on: projectDayOf(clock, recorded.note_at) }
       : null;
+  const none = (status: ProjectStatus) => {
+    const noStatus = status === 'on_track' ? computed.noStatus : null;
+    return { noStatus, first: noStatus === 'building' ? firstStatusAhead(computed.building) : [] };
+  };
   if (!recorded?.snapshot_id) {
-    return { status: computed.status, since: computed.since, snapshotId: null, updatedAt: null, reasons: computed.reasons, forecast: computed.forecast, note };
+    return { status: computed.status, since: computed.since, snapshotId: null, updatedAt: null, updatedOn: null, reasons: computed.reasons, ...none(computed.status), forecast: computed.forecast, note };
   }
+  const updated = changedWhen(run, recorded.updated_at, clock);
   // The recorded snapshot says which reasons count; the rule's run gives their words.
   const counting = new Set((recorded.reasons ?? []).filter((r) => r.counting).map((r) => r.key));
   return {
     status: recorded.status,
     since: recorded.since_on,
     snapshotId: recorded.snapshot_id,
-    updatedAt: new Date(recorded.updated_at).toISOString(),
+    updatedAt: updated.at,
+    updatedOn: updated.on,
     reasons: [...computed.reasons, ...computed.building].filter((r) => counting.has(r.key)),
+    ...none(recorded.status),
     forecast: computed.forecast,
     note,
   };
@@ -314,6 +346,7 @@ export async function loadSources(
     )
   ).rows[0]!;
   const preparedBy = (await tx.execute<{ name: string }>(sql`select name from app_user where id = app.user_id()`)).rows[0]?.name ?? '';
+  const sponsor = (await tx.execute<{ name: string }>(sql`select u.name from project_member pm join app_user u on u.id = pm.user_id where pm.project_id = ${projectId} and pm.role = 'sponsor' order by pm.created_at limit 1`)).rows[0]?.name ?? null;
   const schedule = scheduleEvidenceOf(data, today);
   const moved = moveUnfinishedWork(moveInputOf(schedule, today, calendarOf(data.project)));
 
@@ -359,6 +392,7 @@ export async function loadSources(
     likelihood: ratingOf(e.fields.likelihood),
     impact: ratingOf(e.fields.impact),
     response: typeof e.fields.response === 'string' ? e.fields.response : null,
+    nextTime: typeof e.fields.nextTime === 'string' ? e.fields.nextTime.trim() || null : null,
     ownerName: e.owner,
     reviewOn: e.review_on,
     raisedOn: e.raised_on,
@@ -366,8 +400,8 @@ export async function loadSources(
   }));
 
   const decisions = (
-    await tx.execute<{ id: string; question: string; status: 'open' | 'decided'; decided_on: string | null; decide_by: string | null; chosen_option: string | null; options: { id: string; label: string }[]; asks: DecisionSource['asks']; addressed: boolean; kind: string }>(
-      sql`select d.id, d.question, d.status, d.decided_on::text, d.decide_by::text, d.chosen_option, d.options, d.asks, d.addressed_to_person_id is not null and d.asked_at is not null as addressed, d.kind
+    await tx.execute<{ id: string; question: string; status: 'open' | 'decided'; decided_on: string | null; decide_by: string | null; chosen_option: string | null; options: { id: string; label: string }[]; asks: DecisionSource['asks']; addressed: boolean; asked_at: string | null; kind: string }>(
+      sql`select d.id, d.question, d.status, d.decided_on::text, d.decide_by::text, d.chosen_option, d.options, d.asks, d.addressed_to_person_id is not null and d.asked_at is not null as addressed, d.asked_at::text, d.kind
           from decision d where d.project_id = ${projectId} order by d.raised_on, d.created_at, d.id`,
     )
   ).rows.map((d) => ({
@@ -379,6 +413,7 @@ export async function loadSources(
     chosen: Array.isArray(d.options) ? (d.options.find((o) => o.id === d.chosen_option)?.label ?? null) : null,
     asks: d.asks,
     addressedToSponsor: d.addressed,
+    askedOn: d.asked_at && projectDayOf(clockIn(project.time_zone, today), d.asked_at),
     kind: d.kind,
   }));
 
@@ -419,12 +454,16 @@ export async function loadSources(
 
   // The contract's dates as the calendar computes them, with who owes each and the clause that says so.
   const places = await clausePlaces(tx, due);
+  const forTheClient = (rule: (typeof due.rules)[number]) => {
+    const item = rule.fact ? resolveFactLink(rule.fact, due.facts).fact?.item : null;
+    return item?.kind === 'obligation' && item.fields.kind === 'report' && item.fields.owedBy !== 'client' && !TO_A_COMMITTEE.test(rule.label);
+  };
   const calendar: CalendarDate[] = due.rules
     .filter((r) => r.status === 'active')
     .flatMap((rule) =>
       occurrences(rule, due.ctx, ALL_DATES)
         .filter((o) => o.on !== null && o.state !== 'earlier')
-        .map((o) => ({ ruleId: rule.id, kind: rule.kind, label: rule.label, on: o.on!, owedBy: rule.owedBy, clause: places.get(rule.id) ?? null, state: o.state })),
+        .map((o) => ({ ruleId: rule.id, kind: rule.kind, label: rule.label, on: o.on!, owedBy: rule.owedBy, clause: places.get(rule.id) ?? null, state: o.state, off: o.off, progressReport: forTheClient(rule) })),
     );
 
   const ownerParties = new Map<string, string[]>();
@@ -451,6 +490,7 @@ export async function loadSources(
     today,
     project: { id: projectId, name: project.name, code: project.code, organisation: project.organisation, timeZone: project.time_zone, currency: project.currency, digits, finishesOn: project.finishes_on },
     preparedBy,
+    sponsor,
     parties: data.parties.map((p) => ({ id: p.id, name: p.name, kind: p.kind })),
     plan: due.snapshot,
     schedule,
@@ -466,6 +506,7 @@ export async function loadSources(
     acceptances,
     payments,
     calendar,
+    off: due.off,
     ownerParties,
     handover: { done: handover?.status === 'ready', note: handover?.note ?? null },
     custom,

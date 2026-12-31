@@ -13,12 +13,11 @@ import { Words } from '../../kit/Words';
 import { openFileLink } from '../../lib/files';
 import { asksForFile } from '../../lib/query';
 import { useTRPCClient } from '../../lib/trpc';
+import { Arriving } from '../../links/Arriving';
 import { Gone, OtherLanguage } from '../../links/Gone';
 import { useOpenOnce } from '../../links/useOpenOnce';
-import { Launch } from '../../shell/Launch';
 import { useDocumentTitle } from '../../ui/web';
-import { sheetOfLink } from './parts';
-import { ReportSheet, toOf } from './ReportSheet';
+import { ReportSheet } from './ReportSheet';
 
 type Shown = Extract<AppRouterOutputs['liveLink']['open'], { available: true }>;
 
@@ -28,8 +27,8 @@ export function LivePage({ token }: { token: string }) {
   const { data, failed, waits, again } = useOpenOnce(() => client.liveLink.open.mutate({ token }));
   const shown = data?.available ? data : null;
   const version = shown && (shown.versions.find((v) => v.language === locale) ?? shown.versions[0]);
-  useDocumentTitle(version?.title, data?.organisation);
-  if (waits) return <Launch />;
+  useDocumentTitle(version?.paper.title, data?.organisation);
+  if (waits) return <Arriving />;
   if (!shown || !version) return <Gone organisation={data?.organisation ?? null} failed={failed} onAgain={again} />;
   return <Report token={token} shown={shown} version={version} />;
 }
@@ -38,7 +37,7 @@ function Report({ token, shown, version }: { token: string; shown: Shown; versio
   const client = useTRPCClient();
   const { locale } = useLook();
   const w = reportPaperWords(locale);
-  const { language } = version;
+  const { language, paper } = version;
   const take = useMutation({
     meta: asksForFile,
     mutationFn: async () => {
@@ -53,7 +52,7 @@ function Report({ token, shown, version }: { token: string; shown: Shown; versio
   return (
     <Paper
       alone
-      name={version.title}
+      name={paper.title}
       language={language}
       end={
         <>
@@ -71,11 +70,10 @@ function Report({ token, shown, version }: { token: string; shown: Shown; versio
       }
     >
       <ReportSheet
-        sheet={sheetOfLink(version)}
+        paper={paper}
         from={shown.organisation}
         logo={shown.logo}
         project={shown.project}
-        to={toOf(language, shown)}
         foot={interpolate(reportPaperWords(language).sheet.approved, { name: personName(language, shown.approvedBy), date: formatDate(language, shown.approvedOn, 'long') })}
       />
     </Paper>

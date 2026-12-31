@@ -4,6 +4,7 @@
  * the same thing on screen and on paper. Counts never include drafts: callers pass confirmed entries.
  */
 import { formatDate, intlTag, interpolate, isolate, pluralise, type Locale, type Plural } from './format';
+import { listFormat } from './intl';
 import type { Messages } from './messages/en';
 import { joinList } from './names';
 
@@ -15,8 +16,7 @@ import { joinList } from './names';
 export function nameList(locale: Locale, names: readonly string[]): string {
   if (names.length === 0) return '';
   const shown = locale === 'ar' ? names.map(isolate) : [...names];
-  if (typeof Intl.ListFormat === 'function') return new Intl.ListFormat(intlTag(locale), { style: 'long', type: 'conjunction' }).format(shown);
-  return shown.join(locale === 'ar' ? '، ' : ', ');
+  return listFormat(intlTag(locale), 'conjunction').format(shown);
 }
 
 export interface RegisterWords {
@@ -24,14 +24,14 @@ export interface RegisterWords {
   locale: Locale;
 }
 
-/** Risks and issues → Risks: "{n} risks need attention." */
+/** Risks → its first view: "{n} risks need attention." */
 export function risksSentence(w: RegisterWords, c: { total: number; attention: number }): string {
   const r = w.m.registerPages.risks;
   if (c.total === 0) return r.empty;
   return c.attention === 0 ? r.none : pluralise(w.locale, r.sentence, c.attention);
 }
 
-/** Risks and issues → RAID log: "{n} entries need attention." */
+/** Risks → RAID log: "{n} entries need attention." */
 export function raidSentence(w: RegisterWords, c: { total: number; attention: number }): string {
   const r = w.m.registerPages.raid;
   if (c.total === 0) return r.empty;
@@ -94,7 +94,7 @@ export function logSentence(w: RegisterWords, kind: LogKind, c: LogCountsForWord
 
 const formatNumberIn = (locale: Locale, n: number) => new Intl.NumberFormat(intlTag(locale)).format(n);
 
-/** Decisions and lessons → Lessons: "{n} lessons recorded; the latest on {date}." */
+/** Decisions → Lessons: "{n} lessons recorded; the latest on {date}." */
 export function lessonsSentence(w: RegisterWords, c: { total: number; latest: string | null }): string {
   const r = w.m.registerPages.lessons;
   if (c.total === 0 || !c.latest) return r.empty;
@@ -205,7 +205,7 @@ export function nextMessageTitle(
 }
 
 /**
- * Team and roles → Responsibilities: whether every deliverable has exactly one person accountable. The
+ * People → Responsibilities: whether every deliverable has exactly one person accountable. The
  * matrix's checks wait for its first letter (`started`), so until then it holds no gap and says that no
  * one is named yet.
  */

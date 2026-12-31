@@ -240,11 +240,11 @@ export interface SilenceProps {
   since: Day | null;
   /** The day word is needed by, and how it is said there. */
   needed: { on: Day; words: string };
-  /** A day off, among those still to come. */
-  off?: (day: Day) => boolean;
   /** Another stands beside it, and the two share their ground. */
   level?: boolean;
-  /** Under the days: the last word and how long ago, or how long there is. */
+  /** Under the days, once the day is past: how late it is. */
+  late?: string | null;
+  /** Under the days: the last word, or how long there is. */
   words: string;
 }
 
@@ -264,6 +264,8 @@ export interface CountdownProps {
   calendar: Pick<WorkCalendar, 'isWorkday'>;
   /** Days that matter, with their words. */
   notes: readonly { on: Day; words: string }[];
+  /** The words are names, one to a line. None is broken: where one of them doesn't fit whole under its day, the ruler has no names, and what stands under it says whose each day is. */
+  named?: boolean;
 }
 
 /** `HowFar`: a red tick a day from a date in the contract to where it lands. */
@@ -286,6 +288,8 @@ export interface DayRulerProps {
   today: Day;
   /** The date in hand; null until one is given. */
   value: Day | null;
+  /** The date it had, which has passed: it stands where the date does, with the word that says so, until another is given. */
+  was?: { on: Day; words: string };
   onChange: (day: Day) => void;
   /** Takes the date away again. Left out, one that was given can only be changed. */
   onClear?: () => void;

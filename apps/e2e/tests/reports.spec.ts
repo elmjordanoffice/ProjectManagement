@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { DEMO, USERS, drawn, expectAccessible, presetLook, setLook, signInAs, trpc, trpcRefusal } from './helpers';
-import { ANNEX, PENALTY, approveOnPage, createReport, markSentOnPage, prepareOnPage, reportsSetUp, worded } from './report-delivery';
+import { DEMO, USERS, drawn, expectAccessible, expectDemo, presetLook, setLook, signInAs, trpc, trpcRefusal } from './helpers';
+import { ANNEX_ROW, PENALTY, PENALTY_ROW, approveOnPage, createReport, markSentOnPage, prepareOnPage, reportsSetUp, worded } from './report-delivery';
 
 /**
  * Reports (docs/reports-and-sponsor.md section 18.3): journey C1, the six ready-made reports drafted
@@ -18,8 +18,8 @@ test.describe.configure({ mode: 'serial' });
 
 const KINDS = ['weekly_status', 'monthly', 'steering_pack', 'sponsor_summary', 'client_progress', 'milestone_closure'] as const;
 
-/** What stands beside words that Deputy didn't write. */
-const BY_HAND = 'This was written while Deputy was off.';
+/** What the client's paper is called: it says whom it is for. The name of its kind is for our own lists. */
+const TO_QAMAR = 'Progress report to Qamar Health Cluster';
 
 const ids: Record<string, string> = {};
 
@@ -43,12 +43,13 @@ test('C1: Layla prepares each of the six reports, each opening with the fixtureâ
   await expect(page.getByText('One line that no record bears out was left out.')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText('Integration complete is the next milestone, due on 30 April 2027.')).toBeVisible();
   await expect(page.getByText(/17\sJanuary\s2027/)).toHaveCount(0);
-  await expect(page.getByText(BY_HAND)).toBeVisible();
-  // The client's report gives contract dates, never when a milestone is now expected. Only the draft's reader, the manager, has that in a note beside the sheet.
+  await expectDemo(page);
+  // The client's report gives contract dates, never when a milestone now comes. Only the draft's reader, the manager, has that in a note beside the sheet.
   await expect(page.getByText('What stands beside the sheet is for you. Its reader never gets it.')).toBeVisible();
-  const sheet = page.getByRole('article', { name: /^Client progress report/ });
-  await expect(sheet.getByRole('heading', { name: 'Milestones' })).toBeVisible();
-  const moved = page.getByText(/Integration complete is due 30\sApril\s2027 and is now expected \d+\s\w+\s2027 if the rest goes to plan/);
+  const sheet = page.getByRole('article', { name: TO_QAMAR });
+  await expect(sheet.getByRole('heading', { name: 'Where the work stands' })).toBeVisible();
+  await expect(sheet.getByRole('table', { name: 'Where the work stands' }).getByRole('row', { name: /Integration complete/ })).toContainText(/^30\sApril.*Annex\sB,\sM3$/);
+  const moved = page.getByText(/Integration complete is due 30\sApril\s2027 and now comes \d+\s\w+\s2027 if the rest goes to plan/);
   await expect(moved).toBeVisible();
   const read = await sheet.evaluate((paper) => {
     const copy = paper.cloneNode(true) as HTMLElement;
@@ -56,7 +57,7 @@ test('C1: Layla prepares each of the six reports, each opening with the fixtureâ
     return copy.textContent ?? '';
   });
   expect(read).toContain('Integration complete');
-  expect(read).not.toMatch(/expected/i);
+  expect(read).not.toMatch(/expected|earliest|now comes/i);
   // The other five, each drafted with the fixture's words.
   for (const kind of KINDS.filter((k) => k !== 'client_progress')) {
     const created = await createReport(page.request, kind);
@@ -68,11 +69,12 @@ test('C1: Layla prepares each of the six reports, each opening with the fixtureâ
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     if (kind === 'sponsor_summary') {
       // The sponsor's one-page summary holds the sponsor home's blocks only, and no words of Deputy's.
-      await expect(page.getByRole('heading', { name: 'Status and finish forecast' })).toBeVisible();
-      await expect(page.getByText(BY_HAND)).toHaveCount(0);
+      await expect(page.getByRole('heading', { name: 'One page for Omar Saleh, sponsor' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'The finish and the cost' })).toHaveCount(1);
+      await expect(page.getByRole('button', { name: 'Demo, written by hand', exact: true })).toHaveCount(0);
       continue;
     }
-    await expect(page.getByText(BY_HAND)).toBeVisible();
+    await expectDemo(page);
   }
 });
 
@@ -82,30 +84,37 @@ test('C1: each figure on the sheet says where it comes from: a milestone its tas
   // No ring in any report: the monthly report has no health rings.
   await expect(page.getByText(/\brings?\b/i)).toHaveCount(0);
   const sheet = page.getByRole('article', { name: /^Monthly report/ });
-  await sheet.getByRole('button', { name: '7 March 2027, open where it comes from' }).first().click();
-  await page.getByRole('dialog', { name: 'Solution design accepted: due' }).getByRole('button', { name: 'Open where it comes from' }).click();
+  const dates = sheet.getByRole('table', { name: 'The dates' });
+  await dates.getByRole('button', { name: '7 March, open where it comes from' }).click();
+  // The contract gives this day, so it opens there; its task stands beside it.
+  const due = page.getByRole('dialog', { name: 'Solution design accepted: due' });
+  await expect(due.getByRole('link', { name: 'Open the contract', exact: true })).toHaveAttribute('href', '/plan/contract?view=dates');
+  await due.getByRole('button', { name: 'Open the task', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Solution design accepted' })).toBeVisible();
   await page.keyboard.press('Escape');
-  // Why the status is what it is stands on the sheet itself, and the date it names with where that is written stands once, under Milestones.
+  // Why the status is what it is stands on the sheet itself, and the date it names stands once, among the dates, with its word and the day it now comes.
   await expect(sheet.getByText('Solution design accepted is past its date in the contract and is not done or accepted.')).toBeVisible();
-  await expect(sheet.getByText(/^Due 7\sMarch\s2027 \(Annex\sB,\sM2\)\. Late\./)).toHaveCount(1);
-  await sheet.getByRole('button', { name: 'SAR 3,600,000, open where it comes from' }).click();
+  await expect(sheet.getByRole('row').filter({ hasText: 'Solution design accepted' })).toHaveCount(1);
+  await expect(dates.getByRole('row').filter({ hasText: 'Solution design accepted' })).toContainText(/^7\sMarch\s*Solution design accepted\s*Late\s*\d+\sApril$/);
+  // The budget is written in the unit of the cost beside it, and opens as the whole amount.
+  await sheet.getByRole('button', { name: /^SAR\s3\.6\smillion, open where it comes from$/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Budget' }).getByText(/SAR\s3,600,000/).first()).toBeVisible();
   await page.getByRole('dialog', { name: 'Budget' }).getByRole('link', { name: 'Open where it comes from' }).click();
   await expect(page).toHaveURL(/\/plan\/budget$/);
 });
 
 test('C1: Hana changes a figure by hand, and the note beside it keeps the value that the records give', async ({ page }) => {
   await signInAs(page, USERS.hana.email, `/report/reports/${ids.monthly}`);
-  // When a milestone is expected stands once, under the heading of its own.
-  await page.getByRole('button', { name: 'More about: Expected dates of milestones' }).click();
+  // A milestone has one row: its day in the contract, and at its end when it now comes.
+  await page.getByRole('button', { name: 'More about: The dates' }).click();
   await page.getByRole('menuitem', { name: 'Change a figure' }).click();
-  await page.getByRole('dialog', { name: 'The figures of: Expected dates of milestones' }).getByRole('button', { name: 'Integration complete: expected if the rest goes to plan' }).click();
-  const panel = page.getByRole('dialog', { name: 'Integration complete: expected if the rest goes to plan' });
+  await page.getByRole('dialog', { name: 'The figures of: The dates' }).getByRole('button', { name: 'Integration complete: earliest, if the rest goes to plan' }).click();
+  const panel = page.getByRole('dialog', { name: 'Integration complete: earliest, if the rest goes to plan' });
   await panel.getByRole('textbox', { name: 'Say something else' }).fill('2027-05-20');
   await panel.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(panel).toBeHidden();
   await expect(page.getByText('You see 20 May 2027 because Hana Aziz changed it. The records say 30 May 2027.').first()).toBeVisible();
-  await expect(page.getByRole('article').getByRole('button', { name: '20 May 2027, open where it comes from' }).first()).toBeVisible();
+  await expect(page.getByRole('article').getByRole('row', { name: /Integration complete/ }).getByRole('button', { name: '20 May, open where it comes from' })).toBeVisible();
 });
 
 test('C3: an internal risk Hana adds to a client progress report is ours alone beside the sheet, and Layla approves only once it is to go anyway', async ({ page, browser }) => {
@@ -115,13 +124,13 @@ test('C3: an internal risk Hana adds to a client progress report is ours alone b
   await worded(page.request, id);
   await page.goto(`/report/reports/${id}`);
   // Marked safe to share outside, Annex A's risk is on the client's report, and nothing beside it asks.
-  const sheet = page.getByRole('article', { name: /^Client progress report/ });
-  await expect(sheet.getByText(ANNEX)).toBeVisible();
+  const sheet = page.getByRole('article', { name: TO_QAMAR });
+  await expect(sheet.getByText(ANNEX_ROW)).toBeVisible();
   await expect(page.getByText('It is in this report only if you say so.')).toHaveCount(0);
   await page.getByRole('button', { name: 'Add a part' }).click();
-  await page.getByRole('dialog', { name: 'Add a part' }).getByRole('button', { name: drawn(PENALTY) }).click();
+  await page.getByRole('dialog', { name: 'Add a part' }).getByRole('listitem').filter({ hasText: drawn(PENALTY) }).getByRole('button', { name: /^Add: / }).click();
   // On the sheet among the risks, and named again by the note that asks.
-  await expect(sheet.getByRole('listitem').filter({ hasText: drawn(PENALTY) })).toBeVisible();
+  await expect(sheet.getByRole('row').filter({ hasText: drawn(PENALTY_ROW) })).toBeVisible();
   await expect(page.getByText('It is in this report only if you say so.')).toBeVisible();
   // The co-manager prepares; only the project manager approves.
   await expect(page.getByRole('button', { name: /^(Approve the report|Settle \d+ parts?)$/ })).toHaveCount(0);
@@ -132,8 +141,10 @@ test('C3: an internal risk Hana adds to a client progress report is ours alone b
   await signInAs(pm, USERS.layla.email, `/report/reports/${id}`);
   await expect(pm.getByRole('button', { name: /^Settle \d+ parts?$/ })).toBeVisible();
   await expect(pm.getByRole('button', { name: 'Approve the report', exact: true })).toHaveCount(0);
-  const keep = pm.getByRole('button', { name: 'Keep the words', exact: true });
-  if ((await keep.count()) > 0) await keep.click();
+  // The opening lost the paragraph that named the design, whose day in the contract has passed, and the note beside it says so, by itself or with what else the opening waits for.
+  await expect(pm.getByText(/Solution design accepted.? was due on 7\sMarch\s2027 and isnâ€™t done\./)).toBeVisible();
+  await expect(pm.getByRole('button', { name: 'Settle 2 parts', exact: true })).toBeVisible();
+  await pm.getByRole('button', { name: /^(Keep the words|Leave it as it is)$/ }).click();
   await expect(pm.getByRole('button', { name: 'Settle 1 part', exact: true })).toBeVisible();
   await pm.getByRole('button', { name: 'Give it anyway', exact: true }).click();
   await pm.getByRole('button', { name: 'Approve the report', exact: true }).click();

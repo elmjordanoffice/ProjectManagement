@@ -15,7 +15,7 @@ export function sourceHref(source: Source, quote: string): string {
     case 'entry':
       return registerHref(ENTRY_PLACE[(source.sub ?? 'lesson') as RegisterKind], source.id);
     case 'decision':
-      return `/plan/decisions/${source.id}`;
+      return `/run/decisions/${source.id}`;
     case 'change_request':
       return `/plan/scope/changes/${source.id}`;
     case 'outgoing':

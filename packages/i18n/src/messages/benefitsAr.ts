@@ -117,7 +117,7 @@ export const benefitsAr = {
     missed: 'لم تبلغ المستهدف في موعده {date}: {latest} مقابل {target}.',
     missedNoTarget: 'مضى موعدها المستهدف {date}: {latest} عن {period}.',
     awaited: 'آخر قيمة مسجَّلة {latest} عن {period}. وكان المستهدف {target} بحلول {date}، {rest}',
-    awaitedNoTarget: 'آخر قيمة مسجَّلة {latest} عن {period}. ومضى موعدها المستهدف {date}، {rest}',
+    awaitedNoTarget: 'آخر قيمة مسجَّلة {latest} عن {period}. وحلّ موعد المنفعة المستهدف في {date}، {rest}',
     awaits: 'ولم تُسجَّل قيمة {period} بعد.',
     awaitsAny: 'ولم تُسجَّل قيمة منذ ذلك اليوم.',
     sinceGoLive: 'منذ التشغيل',
@@ -195,9 +195,6 @@ export const benefitsAr = {
       failed: 'لم تُستورد القيم. يُرجى المحاولة مجددًا.',
       changed: 'تغيّرت قيمة منذ المعاينة. يُرجى اختيار الملف من جديد.',
     },
-  },
-  view: {
-    archived: 'مؤرشف: لا تزال القيم والأحكام تُسجَّل هنا.',
   },
   since: {
     realised: 'منفعة تحققت: {benefit}',

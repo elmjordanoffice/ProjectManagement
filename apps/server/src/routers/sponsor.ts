@@ -10,7 +10,7 @@
  * functions, on Report → What the sponsor sees: the status in the sponsor's words, and the questions
  * the sponsor has been asked. Nobody else reads it.
  */
-import { calendarFor, contractDates, finishOf, milestoneDates, moveInputOf, type AgileFinishForecast, type MilestoneDates, type ProjectStatus, type SponsorQuestion } from '@almodeer/domain';
+import { calendarFor, contractDates, finishOf, milestoneDates, moveInputOf, needsReason, type AgileFinishForecast, type MilestoneDates, type ProjectStatus, type SponsorQuestion } from '@almodeer/domain';
 import { moveUnfinishedWork } from '@almodeer/schedule';
 import { sql, withContext, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
@@ -75,6 +75,7 @@ export function milestonesOf(run: StatusRun): MilestoneView[] {
             source: date?.source ?? task.deadlineSource,
             other: date?.other ?? null,
             moved: t.finish,
+            unlinked: !!date && !date.met && !date.delivered && date.expected === null,
             release: releases.get(t.id) ?? null,
             finish: key ? finish : null,
           },
@@ -216,17 +217,18 @@ export const sponsorRouter = router({
   /**
    * The sponsor answers a question addressed to them (section 11.2): approve or decline, take it on
    * or send it back with guidance, or choose one of a decision's options, each with a reason of one
-   * line. `app.decide_decision` lets only the person addressed answer, and refuses a reason that runs
-   * over more than one line; nothing else in the project changes.
+   * line; an approval alone may go without one. `app.decide_decision` lets only the person addressed
+   * answer, and refuses a reason that runs over more than one line; nothing else in the project changes.
    */
   answer: orgProcedure
-    .input(z.object({ id: z.uuid(), version: z.number().int(), optionId: z.string().min(1).max(64), reason: z.string().trim().min(1).max(500) }))
+    .input(z.object({ id: z.uuid(), version: z.number().int(), optionId: z.string().min(1).max(64), reason: z.string().trim().min(1).max(500).nullable() }))
     .mutation(({ ctx, input }) =>
       ctx.run(async (tx) => {
         const row = await mustReadDecision(tx, input.id);
         const role = (await tx.execute<{ role: string | null }>(sql`select app.project_role(${row.project_id})::text as role`)).rows[0]?.role;
         if (role !== 'sponsor') throw notAllowed();
-        if (/[\r\n\u2028\u2029]/.test(input.reason)) throw new TRPCError({ code: 'BAD_REQUEST', message: 'oneLineReason' });
+        if (input.reason === null && needsReason(row.asks, input.optionId)) throw new TRPCError({ code: 'BAD_REQUEST', message: 'reasonNeeded' });
+        if (input.reason !== null && /[\r\n\u2028\u2029]/.test(input.reason)) throw new TRPCError({ code: 'BAD_REQUEST', message: 'oneLineReason' });
         const today = await todayOf(tx, row.project_id, ctx.config.ALMODEER_TODAY);
         const evidence = await evidenceFor(tx, row, ctx.userId, today, ctx.config.ALMODEER_TODAY);
         const version = (

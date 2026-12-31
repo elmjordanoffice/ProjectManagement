@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { APPROACH_CHOICES } from '@almodeer/domain';
-import { approachName, formatDate, headlines, interpolate, pluralise, type Locale } from '@almodeer/i18n';
+import { approachLine, approachName, formatDate, headlines, interpolate, pluralise, type Locale } from '@almodeer/i18n';
 import { WayPicture } from '../approach/WayPicture';
-import { Act, Choices, DayField, Field, Heading, LargeThing, useLook, usePage, Words } from '../kit';
+import { Act, Choices, DayField, Field, Heading, Lands, LargeThing, useLook, usePage, useRest, Words } from '../kit';
 import type { Spots } from '../task/spots';
 import { ClauseLink } from './clause';
 import { BeingRead } from './ContractStep';
@@ -78,7 +78,7 @@ export function DetailsStep({ spot }: Pick<Spots, 'spot'>) {
         {cell(
           'finishesOn',
           false,
-          <DayField label={w.finish} beside={from('finishesOn')} value={dayShown(locale, form, 'finishesOn')} onChange={change('finishesOn')} help={form.fromContract.finishesOn ? undefined : d.finishHelp} error={problems.finishesOn === 'finishBeforeStart' ? d.order : null} />,
+          <DayField label={w.finish} beside={from('finishesOn')} value={dayShown(locale, form, 'finishesOn')} onChange={change('finishesOn')} example={false} help={form.fromContract.finishesOn ? undefined : d.finishHelp} error={problems.finishesOn === 'finishBeforeStart' ? d.order : null} />,
         )}
       </View>
       <Way />
@@ -86,11 +86,17 @@ export function DetailsStep({ spot }: Pick<Spots, 'spot'>) {
   );
 }
 
-/** How the work will run: four ways, each drawn as it runs. It can wait. */
+/** The least width in which a way's card says its line in two or three rows. */
+const CARD = 240;
+
+/** How the work will run: four ways, each drawn as it runs. It can wait, and where Deputy will suggest one from the contract it does, unless it is chosen now. */
 function Way() {
   const { locale } = useLook();
   const { w, setup, draft, form, template, way, set } = useStart();
+  const [now, setNow] = useState(false);
+  const rest = useRest();
   const d = w.details;
+  const suggested = setup.deputy && form.files.length > 0;
   return (
     <View style={{ marginTop: 40, gap: 14 }}>
       <Heading size="name">{d.way}</Heading>
@@ -114,14 +120,32 @@ function Way() {
             </Words>
           </View>
         </View>
+      ) : suggested && !way && !now ? (
+        <>
+          <Words>{d.laterRead}</Words>
+          <Act landing="later" onPress={() => rest('ways', () => setNow(true))}>
+            {d.now}
+          </Act>
+        </>
       ) : (
         <>
-          <Choices label={d.way} across chosen={form.way} onChoose={(id) => set({ way: id })} choices={APPROACH_CHOICES.map((id) => ({ id, words: approachName(locale, id), note: d.ways[id], picture: <WayPicture of={id} /> }))} />
-          {way ? (
-            <Act onPress={() => set({ way: null })}>{d.later}</Act>
+          <Lands at="ways">
+            <Choices label={d.way} across={CARD} chosen={form.way} onChoose={(id) => set({ way: id })} choices={APPROACH_CHOICES.map((id) => ({ id, words: approachName(locale, id), note: approachLine(locale, id), picture: <WayPicture of={id} /> }))} />
+          </Lands>
+          {way || suggested ? (
+            <Act
+              onPress={() =>
+                rest(suggested ? 'later' : 'ways', () => {
+                  setNow(false);
+                  set({ way: null });
+                })
+              }
+            >
+              {d.later}
+            </Act>
           ) : (
             <Words as="note" tone="mute">
-              {setup.deputy && form.files.length ? d.laterRead : d.laterPlain}
+              {d.laterPlain}
             </Words>
           )}
         </>

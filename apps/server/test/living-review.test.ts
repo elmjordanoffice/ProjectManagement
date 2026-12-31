@@ -91,7 +91,7 @@ describe('a percentage and an amount', () => {
   it('a method code worked out is worked out again; the project manager’s choice, made between both figures, carries over', async () => {
     // Clause 8.2 says 10% on signature, which is SAR 480,000 of the fee; the term now states that amount too.
     const signature = await stateAmount('Signature', 480000);
-    const event = await l.api('layla').payments.fromEvent.mutate({ projectId: P, payFactId: signature.id, on: '2027-01-10', note: 'The agreement was signed.' });
+    const event = await l.api('layla').payments.fromEvent.mutate({ projectId: P, payFactId: signature.id, on: '2026-12-01', note: 'The agreement was signed.' });
     if (!event.ok) throw new Error(event.problem);
     let doc = await managerDoc('layla', event.id);
     // The two agree, so there is nothing to choose and code uses the amount.

@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
-import { archivePageWords, documentsPageWords, filePageWords, frameWords, organisationPageWords, paperWords, portfolioPageWords } from '@almodeer/i18n';
+import { archivePageWords, documentsPageWords, filePageWords, frameWords, interpolate, organisationPageWords, paperWords, portfolioPageWords } from '@almodeer/i18n';
 import { DEMO, drawn, projectButton, tile, trpc, USERS, whole } from './helpers';
 import { ensureKnowledge } from './knowledge-fixture';
 import { show, shownBy } from './plan-pages';
 import { forms, like, localeOf, tableOf, toTop, wordsOf } from './shot-page';
-import { moveDay } from './wadi-ghaim';
+import { dayIs } from './wadi-ghaim';
 
 /**
  * The screenshot matrix's shots of step 3h-a's archive (docs/knowledge-and-archive.md sections 3 to 12),
@@ -33,7 +33,7 @@ export interface ArchiveShot {
 /** QLR, played once, as Hana, its project manager, reads the project list. */
 async function project(request: APIRequestContext): Promise<string> {
   await request.post('/api/auth/dev/sign-in', { data: { email: USERS.hana.email } });
-  await moveDay(request, '2027-03-10');
+  await dayIs(request, '2027-03-10');
   return ensureKnowledge(request);
 }
 
@@ -99,7 +99,7 @@ async function pastKeeping(request: APIRequestContext): Promise<string> {
   const qlr = await archived(request);
   await request.post('/api/auth/dev/sign-in', { data: { email: USERS.faris.email } });
   await trpc(request, 'retention.setYears', { years: 1 }, 'mutation');
-  await moveDay(request, '2028-06-01');
+  await dayIs(request, '2028-06-01');
   return qlr;
 }
 
@@ -314,8 +314,10 @@ export function archiveShots(): ArchiveShot[] {
       ready: async (p, ar) => {
         const { what } = filePageWords(localeOf(ar));
         await firstPage(p, ar);
-        await main(p).getByRole('button', { name: what.addTag, exact: true }).or(main(p).getByRole('button', { name: what.changeTags, exact: true })).click();
-        await expect((await opened(p, what.tags)).getByRole('textbox', { name: what.tags })).toBeVisible();
+        // The panel is called what the button that opens it is called: for a file with no tags, or with some.
+        const name = new RegExp(`${like(what.addTag).source}|${like(what.changeTags).source}`);
+        await main(p).getByRole('button', { name }).click();
+        await expect((await opened(p, name)).getByRole('textbox', { name: what.tags })).toBeVisible();
       },
     },
     {
@@ -447,7 +449,7 @@ export function archiveShots(): ArchiveShot[] {
       },
       ready: async (p, ar) => {
         await check(p, ar);
-        await expect(main(p).getByText(wordsOf(ar).m.archive.archiving.onlyPm)).toBeVisible();
+        await expect(main(p).getByRole('button', { name: interpolate(archivePageWords(localeOf(ar)).tell.go, { name: 'Hana' }) })).toBeVisible();
         await expect(main(p).getByRole('button', { name: archivePageWords(localeOf(ar)).archive, exact: true })).toHaveCount(0);
       },
     },
@@ -462,7 +464,7 @@ export function archiveShots(): ArchiveShot[] {
         const { archive, nav } = wordsOf(ar).m;
         await whole(p, nav.spaces.today);
         await readOnly(p, ar);
-        await expect(tile(p, archive.archiving.readOnly)).toBeVisible();
+        await expect(tile(p, archive.archiving.kept)).toBeVisible();
       },
     },
     {
@@ -541,7 +543,7 @@ export function archiveShots(): ArchiveShot[] {
           await p.getByRole('menuitem', { name: w.go.export, exact: true }).click();
         }
         const panel = await opened(p, w.go.export);
-        await expect(panel.getByRole('list', { name: w.export.earlier }).getByText(forms(w.export.ready)).first()).toBeVisible();
+        await expect(panel.getByRole('heading', { name: w.export.newest })).toBeVisible();
       }),
     },
     { name: 'organisation-archived', signedIn: true, as: 'faris', path: '/organisation/projects?view=archived', project: archived, ready: kept },

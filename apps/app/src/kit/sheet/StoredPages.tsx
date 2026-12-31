@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Image, View, type ViewStyle } from 'react-native';
 import { filePageWords, formatNumber, pluralise, type Locale } from '@almodeer/i18n';
-import { domProps, isWeb, web } from '../../ui/web';
+import { domProps, isWeb } from '../../ui/web';
 import { Ground } from '../Ground';
 import { useLook } from '../look';
 import { useSheet } from '../Paper';
@@ -22,7 +22,7 @@ const NEAR = { height: 288, most: 1.7, margin: 20, over: 24 };
 function Drawn({ page, style, stretch = false }: { page: StoredPage; style: ViewStyle; stretch?: boolean }) {
   const { appearance } = useLook();
   return (
-    <View style={[style, appearance === 'dark' ? web({ filter: 'brightness(0.9)' }) : null]}>
+    <View style={[style, appearance === 'dark' ? { filter: 'brightness(0.9)' } : null]}>
       <Image source={{ uri: page.uri }} accessibilityLabel={page.said} accessibilityIgnoresInvertColors resizeMode={stretch ? 'stretch' : 'contain'} style={{ width: '100%', height: '100%' }} />
     </View>
   );
@@ -156,6 +156,7 @@ export function StoredPages({ pages, language }: { pages: readonly StoredPage[];
   const up = at ? Math.min(0, NEAR.over - (at.top * wide) / shape) : 0;
   return (
     <>
+      {/* Its place is measured from the left of the picture, on an Arabic page too: there `start` is the right, unless the box says its own direction. */}
       <Ground of="raised" {...domProps({ dir: 'ltr' })} style={{ height: NEAR.height, overflow: 'hidden', direction: 'ltr' }}>
         <Drawn page={first} stretch style={{ position: 'absolute', start: Math.min(0, Math.max(width - wide, off)), top: up, width: wide, height: wide / shape }} />
       </Ground>

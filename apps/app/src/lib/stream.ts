@@ -1,6 +1,6 @@
-import { isWeb } from '../ui/web';
+import { GIVEN_UP, openEvents, type Events } from './events';
 
-/** Without a stream, as in the apps, what changed is asked for this often. */
+/** Without a stream, what changed is asked for this often. */
 const POLL_MS = 15_000;
 /** How long to wait before opening the stream again after the server refused it; the wait doubles each time, up to a minute. */
 const REOPEN_FIRST_MS = 3_000;
@@ -16,32 +16,33 @@ export interface Heard {
 }
 
 /** Hears a page's changes from the server for as long as it is open. Gives back what closes it. */
-export function listen(url: string, { again, on, live }: Heard): () => void {
-  if (typeof EventSource === 'undefined') {
-    const poll = setInterval(again, POLL_MS);
-    return () => clearInterval(poll);
-  }
+export function listen(path: string, { again, on, live }: Heard): () => void {
   let ended = false;
-  let source: EventSource | null = null;
+  let source: Events | null = null;
+  let poll: ReturnType<typeof setInterval> | null = null;
   let reopen: ReturnType<typeof setTimeout> | null = null;
   let wait = REOPEN_FIRST_MS;
   const connect = () => {
     reopen = null;
     if (ended) return;
-    const current = new EventSource(url, { withCredentials: true });
+    const current = openEvents(path);
     source = current;
+    if (!current) {
+      poll = setInterval(again, POLL_MS);
+      return;
+    }
     current.addEventListener('ready', () => {
       wait = REOPEN_FIRST_MS;
-      live?.(isWeb);
+      live?.(true);
       again();
     });
-    for (const [name, hear] of Object.entries(on)) current.addEventListener(name, (event) => hear((event as MessageEvent<string>).data));
-    // After a dropped connection the browser reconnects by itself. When the server answers with an error instead (while it
-    // restarts, or while its database is away) the browser gives up for good, so a new stream is opened here, waiting longer
-    // each time.
+    for (const [name, hear] of Object.entries(on)) current.addEventListener(name, (event) => hear(event.data));
+    // After a dropped connection a browser reconnects by itself. When the server answers with an error instead (while it
+    // restarts, or while its database is away) it gives up for good, and a phone does so after any of the two. So a new stream is
+    // opened here, waiting longer each time.
     current.addEventListener('error', () => {
       live?.(false);
-      if (ended || reopen || current.readyState !== EventSource.CLOSED) return;
+      if (ended || reopen || current.readyState !== GIVEN_UP) return;
       reopen = setTimeout(connect, wait);
       wait = Math.min(wait * 2, REOPEN_MAX_MS);
     });
@@ -50,6 +51,7 @@ export function listen(url: string, { again, on, live }: Heard): () => void {
   return () => {
     ended = true;
     if (reopen) clearTimeout(reopen);
+    if (poll) clearInterval(poll);
     source?.close();
     live?.(false);
   };

@@ -21,7 +21,7 @@ import {
   type Period,
   type ReportQueryDraft,
 } from '@almodeer/domain';
-import { formatDate, formatNumber, interpolate, intlTag, isolate, moneyText, pluralise, releaseName, sprintName, type Locale, type Messages } from '@almodeer/i18n';
+import { formatDate, formatNumber, interpolate, intlTag, isolate, listFormat, moneyText, pluralise, releaseName, sprintName, type Locale, type Messages } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 
 export type RunOutcome = AppRouterOutputs['customReports']['run'];
@@ -39,7 +39,7 @@ const upperFirst = (w: Words, text: string) => (w.locale === 'en' ? text.charAt(
 const longDate = (w: Words, date: string) => formatDate(w.locale, date, 'long');
 const join = (w: Words, parts: readonly string[]) => parts.join(w.locale === 'ar' ? '، ' : ', ');
 /** "Late tasks and late milestones": the catalogue's own words, joined as the language joins a list. */
-const andList = (w: Words, parts: readonly string[]) => new Intl.ListFormat(intlTag(w.locale), { style: 'long', type: 'conjunction' }).format(parts);
+const andList = (w: Words, parts: readonly string[]) => listFormat(intlTag(w.locale), 'conjunction').format(parts);
 
 /** "March 2027", «مارس 2027». */
 export function monthName(w: Words, year: number, month: number): string {
@@ -136,9 +136,20 @@ const shownMeasures = (run: RunResult) => run.result.measures.map((m, i) => ({ .
 
 /** A row's (or the totals') values, each with its measure, for the measures the reader may read. */
 function valuesOf(w: Words, run: RunResult, values: readonly (number | null)[]): string {
+  const { late } = w.m.customReports;
+  const shown = shownMeasures(run).map(({ measure, i }) => ({ measure, value: values[i] ?? 0 }));
+  const days = shown.find((x) => x.measure === 'working_days_late')?.value ?? 0;
+  const tasks = shown.find((x) => x.measure === 'tasks_late');
+  // How late the tasks finish is said of them, not beside them: "1 task finishes late, by 17 days".
+  const together = days > 0 && !!tasks && tasks.value > 0;
   return join(
     w,
-    shownMeasures(run).map((m) => valueText(w, m.measure, values[m.i] ?? 0, run)),
+    shown.flatMap(({ measure, value }) => {
+      const said = valueText(w, measure, value, run);
+      if (!together) return [said];
+      if (measure === 'working_days_late') return [];
+      return measure === 'tasks_late' ? [pluralise(w.locale, value > 1 ? late.byInAll : late.by, days, { late: said })] : [said];
+    }),
   );
 }
 

@@ -6,12 +6,15 @@
  * result as it is (the types below are the parts the words read); nothing here computes a figure.
  * In an Arabic sentence, names, clauses and other words written in English keep their own direction.
  */
+import { eitherOf } from './bothDays';
+import { clauseLabel } from './clauseLabel';
+import { dayOffText, type OffDay } from './dayOff';
 import { formatDate, formatNumber, interpolate, intlTag, isolate, pluralise, type Locale } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
 import { currencyName, formatMoneyMinor } from './moneyFormat';
 import { nameList } from './registerWords';
-import { deliveredText, dueDayText, expectedText, finishedInFull, type DeliveredForWords } from './finishWords';
+import { deliveredText, dueDayText, expectedText, finishedInFull, unlinkedDates, unlinkedWords, yearlessOn, type DeliveredForWords } from './finishWords';
 
 const all = (locale: Locale) => (locale === 'ar' ? ar : en);
 const words = (locale: Locale) => all(locale).reporting;
@@ -20,22 +23,11 @@ const words = (locale: Locale) => all(locale).reporting;
 const own = (locale: Locale, text: string) => (locale === 'ar' ? isolate(text) : text);
 const longDate = (locale: Locale, date: string) => formatDate(locale, date, 'long');
 
-/** A deadline's source that names a clause, in either language: "Clause 4.4", «البند 4.4». */
-const CLAUSE_SOURCE = [/^clause\s+(\S+)$/i, /^البند\s+(\S+)$/];
-
 /**
- * Where the contract sets a date, in the reader's own words: a clause as the reader's language names
- * it ("Clause 4.4", «البند 4.4»), and any other source as the contract has it ("Annex B, M2"), set
- * apart from an Arabic sentence. A report keeps an annex's reference as the contract writes it; the
- * screens of Phase 4 name it in the reader's language with clauseLabel.
+ * Where the contract sets a date, as the reader's language names it, on a page and on a paper alike:
+ * "Clause 4.4" «البند 4.4», "Annex B, M2" «الملحق ب، M2».
  */
-export function contractSource(locale: Locale, source: string): string {
-  for (const pattern of CLAUSE_SOURCE) {
-    const clause = pattern.exec(source.trim())?.[1];
-    if (clause) return interpolate(all(locale).plans.labels.clause, { ref: clause });
-  }
-  return own(locale, source);
-}
+export const contractSource = clauseLabel;
 
 /**
  * Words on a visual kept on one line: a date, or a clause, never broken between its parts, so "31 Aug"
@@ -43,6 +35,13 @@ export function contractSource(locale: Locale, source: string): string {
  */
 export function noBreak(text: string): string {
   return text.replace(/ /g, '\u00a0');
+}
+
+/** What people wrote, with each day and its month kept on one line: the 7 of "7 March" never ends one and the month starts the next. */
+export function datesWhole(locale: Locale, text: string): string {
+  const name = new Intl.DateTimeFormat(intlTag(locale), { month: 'long', timeZone: 'UTC' });
+  const months = Array.from({ length: 12 }, (_, m) => name.format(Date.UTC(2027, m, 1)));
+  return text.replace(new RegExp(`(\\d) (?=(?:${months.join('|')})(?![\\p{L}\\p{M}]))`, 'gu'), '$1\u00a0');
 }
 
 /** "Monday 15 March 2027", «الاثنين 15 مارس 2027»: the day the warning names. */
@@ -74,20 +73,31 @@ export function projectStatusWord(locale: Locale, status: ProjectStatusWord): st
 }
 
 /**
- * "Last changed 10 March 2027, 09:00": the latest snapshot's time, in the project's time zone. `day` is
+ * "Last changed 10 March 2027, 09:00": when what the status shows was first recorded, in the project's time zone. `day` is
  * the project's day the rule ran for, when known: the demo pins the project's day but not the clock,
  * and outside tests and the demo it is the day of `at` in the project's time zone.
  */
 export function updatedLine(locale: Locale, at: Date | string, timeZone: string, day?: string): string {
+  return interpolate(words(locale).status.updated, whenOf(locale, at, timeZone, day));
+}
+
+/** The same moment under the reasons, where "last changed" would read as the status's own day: "The dates and reasons behind it last changed 10 March 2027, 09:00". */
+export function behindUpdatedLine(locale: Locale, at: Date | string, timeZone: string, day?: string): string {
+  return interpolate(words(locale).status.behind, whenOf(locale, at, timeZone, day));
+}
+
+function whenOf(locale: Locale, at: Date | string, timeZone: string, day?: string): { date: string; time: string } {
   const when = typeof at === 'string' ? new Date(at) : at;
   const date = day ? longDate(locale, day) : new Intl.DateTimeFormat(intlTag(locale), { day: 'numeric', month: 'long', year: 'numeric', timeZone }).format(when);
   const time = new Intl.DateTimeFormat(intlTag(locale), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone }).format(when);
-  return interpolate(words(locale).status.updated, { date, time });
+  return { date, time };
 }
 
-/** "Counts from 24 March 2027 if it still holds.", under a reason the managers see under "Not counting yet". */
-export function countsFromLine(locale: Locale, date: string): string {
-  return interpolate(words(locale).status.countsFrom, { date: longDate(locale, date) });
+/** "Counts from 24 March 2027 if it still holds: 3 of 10 working days so far.", under a reason the managers see under "Not counting yet". Before its first working day is over, only the day. */
+export function countsFromLine(locale: Locale, date: string, held: { days: number; of: number } | null): string {
+  const w = words(locale).status;
+  const on = { date: longDate(locale, date) };
+  return held?.days ? pluralise(locale, w.countsAfter, held.days, { ...on, of: formatNumber(locale, held.of) }) : interpolate(w.countsFrom, on);
 }
 
 type Back = { since: string; clearsOn: string } | null;
@@ -98,6 +108,8 @@ export interface MissedDateForWords {
   due: string;
   source: string | null;
   other?: { date: string; source: string | null } | null;
+  /** The contract's own day, where that is a day off and `due` the working day before it: both are then said. */
+  off?: OffDay | null;
   owedToParty: boolean;
   /** Its date is given with its source elsewhere on the same page, so the sentence names it alone. */
   dated?: boolean;
@@ -109,7 +121,7 @@ export type ReasonForWords =
   | { key: 'duty_missed'; items: readonly { label: string; due: string; clause: string | null }[] }
   | { key: 'payment_overdue'; items: readonly { label: string; due: string; amountMinor: bigint }[] }
   | { key: 'spent_over_budget'; spentMinor: bigint; plannedMinor: bigint; currency: string; digits: number }
-  | { key: 'likely_after_contract'; firstOn: string; likely: string | null; contract: string; back: Back }
+  | { key: 'likely_after_contract'; firstOn: string; likely: string | null; contract: string; back: Back; /** No work leads to go-live any more, so there is no likely finish now (packages/domain `StatusReason`). */ unlinked?: boolean }
   | { key: 'cost_forecast_over'; firstOn: string; forecastMinor: bigint | null; plannedMinor: bigint; currency: string; digits: number; back: Back }
   | { key: 'owed_work_at_risk'; firstOn: string; count: number; back: Back };
 
@@ -124,16 +136,22 @@ export interface ReasonContext {
   money: { currency: string; digits: number };
   /** For the managers: the commitments behind the confidence reason, each with its owners, worded on the server from the check-ins they read. */
   owedNames?: readonly { task: string; owners: readonly string[] }[];
+  /** On a page: its today, whose year isn't said in the day a first status may come. A report, which is kept, gives none. */
+  today?: string;
 }
 
 const backLine = (locale: Locale, template: string, from: string, back: { since: string; clearsOn: string }, contract?: string) =>
   interpolate(template, { date: longDate(locale, from), back: longDate(locale, back.since), clears: longDate(locale, back.clearsOn), contract: contract ? longDate(locale, contract) : '' });
 
+/** The day a missed date was due, with where the contract sets it: "7 March 2027 (Annex B, M2)", "15 May 2027 (a Saturday, so by 13 May; Annex B, B.5)". */
+const dayMissed = (locale: Locale, { due, source, off }: MissedDateForWords): string =>
+  off ? dayOffText(locale, off, { day: (on) => longDate(locale, on), near: (on) => formatDate(locale, on, 'dayMonth'), source: source && contractSource(locale, source) }) : dueText(locale, due, source);
+
 /** A missed date's sentence: its one day, or both days and that the contract gives two, with the earlier counting, while neither is settled. `past`, where its date stands elsewhere. */
 function missedLine(locale: Locale, i: MissedDateForWords, sentence: string, past: string): string {
   const w = words(locale);
   if (i.dated) return interpolate(past, { task: own(locale, i.name) });
-  const due = i.other ? interpolate(w.due.either, { first: dueText(locale, i.due, i.source), second: dueText(locale, i.other.date, i.other.source) }) : dueText(locale, i.due, i.source);
+  const due = i.other ? eitherOf(locale, dueText(locale, i.due, i.source), dueText(locale, i.other.date, i.other.source)) : dayMissed(locale, i);
   const line = interpolate(sentence, { key: own(locale, i.name), task: own(locale, i.name), due });
   return i.other ? `${line} ${w.reasons.two_dates}` : line;
 }
@@ -161,6 +179,11 @@ export function reasonLines(locale: Locale, reason: ReasonForWords, reader: Stat
       if (reader === 'other') return [plain.spent_over_budget];
       return [interpolate(r.spent_over_budget, { spent: moneyText(locale, reason.spentMinor, reason), budget: moneyText(locale, reason.plannedMinor, reason) })];
     case 'likely_after_contract':
+      if (reason.unlinked) {
+        const was = backLine(locale, r.likelyWas, reason.firstOn, reason.back ?? { since: reason.firstOn, clearsOn: reason.firstOn }, reason.contract);
+        // A client's report says only that it was: how our plan stands is never told there.
+        return [reason.back ? `${was} ${interpolate(r.likelyUnlinked, { clears: longDate(locale, reason.back.clearsOn) })}` : was];
+      }
       if (reason.back) return [backLine(locale, r.likelyBack, reason.firstOn, reason.back, reason.contract)];
       return [
         reason.likely
@@ -181,6 +204,47 @@ export function reasonLines(locale: Locale, reason: ReasonForWords, reader: Stat
   }
 }
 
+/** One day a project without a status yet may be told one, with what would bring it (packages/domain `firstStatusAhead`). */
+export interface FirstStatusForWords {
+  on: string;
+  status: ProjectStatusWord;
+  reasons: readonly ReasonForWords[];
+}
+
+/** What builds up, said as it is today: "Go-live lands 61 days after its contract date." */
+function firstLine(locale: Locale, reason: ReasonForWords, { key, against, case: basis }: Pick<ForecastForWords, 'case' | 'key' | 'against'>, reader: StatusReader, context: ReasonContext): string[] {
+  const w = words(locale).first;
+  switch (reason.key) {
+    case 'likely_after_contract': {
+      const named = { key: key ? own(locale, key.name) : w.finish };
+      return [against?.days ? pluralise(locale, basis === 'range' ? w.landsAtPace : w.lands, against.days, named) : interpolate(w.tooSlow, named)];
+    }
+    case 'cost_forecast_over':
+      if (reader === 'other' || reason.forecastMinor === null) return [w.costPlain];
+      return [interpolate(w.cost, { forecast: moneyText(locale, reason.forecastMinor, reason), budget: moneyText(locale, reason.plannedMinor, reason) })];
+    case 'owed_work_at_risk':
+      return reader === 'manager' && context.owedNames?.length ? reasonLines(locale, reason, reader, context) : [pluralise(locale, w.owed, reason.count)];
+    default:
+      return reasonLines(locale, reason, reader, context);
+  }
+}
+
+/**
+ * Why a project has no status yet while something builds up against it, a paragraph for each day a status may come: "Go-live
+ * lands 61 days after its contract date. If that stays so, the status is Off track from 14 January 2027." Whoever isn't told
+ * what it is (`ahead` is empty) reads that there is something.
+ */
+export function firstStatusLines(locale: Locale, ahead: readonly FirstStatusForWords[], forecast: Pick<ForecastForWords, 'case' | 'key' | 'against'>, reader: StatusReader, context: ReasonContext): string[] {
+  const w = words(locale).first;
+  if (!ahead.length) return [w.untold];
+  return ahead.map(({ on, status, reasons }, i) =>
+    [
+      ...reasons.flatMap((reason) => firstLine(locale, reason, forecast, reader, context)),
+      ...(status === ahead[i - 1]?.status ? [] : [interpolate(w.ahead, { status: projectStatusWord(locale, status), date: formatDate(locale, on, yearlessOn(context.today, on)) })]),
+    ].join(' '),
+  );
+}
+
 // ---------------------------------------------------------------------------------------------
 // "How this status is set"
 // ---------------------------------------------------------------------------------------------
@@ -191,6 +255,9 @@ export interface RuleWording {
   offTrack: { heading: string; lines: string[] };
   atRisk: { heading: string; lines: string[] };
   onTrack: string;
+  /** When it has no status yet (packages/domain `NoStatusReason`), a new project's first status apart. */
+  noneYet: string;
+  first: string;
   closing: string;
   version: string;
 }
@@ -210,10 +277,10 @@ export function zoneName(locale: Locale, timeZone: string): string {
  * Schedule has one; `rule` is the rule's version and the day it came into use (packages/domain
  * `STATUS_RULE`).
  */
-export function ruleWording(locale: Locale, input: { key: { name: string; due: string; source: string | null } | null; timeZone: string; rule: { version: number; since: string } }): RuleWording {
+export function ruleWording(locale: Locale, input: { /** Untold for whoever isn't given it: that no milestone carries the date would be false there. */ key: { name: string; due: string; source: string | null } | null | 'untold'; timeZone: string; rule: { version: number; since: string } }): RuleWording {
   const w = words(locale);
   const r = w.rule;
-  const keyLine = input.key
+  const keyLine = input.key === 'untold' ? r.offTrack.untold : input.key
     ? interpolate(r.offTrack.keyDate, { key: own(locale, input.key.name), due: dueText(locale, input.key.due, input.key.source, 'comma') })
     : r.offTrack.noKeyDate;
   return {
@@ -222,6 +289,8 @@ export function ruleWording(locale: Locale, input: { key: { name: string; due: s
     offTrack: { heading: w.status.words.off_track, lines: [keyLine, r.offTrack.spent, r.offTrack.likely] },
     atRisk: { heading: w.status.words.at_risk, lines: [r.atRisk.contractDate, r.atRisk.duty, r.atRisk.payment, r.atRisk.cost, r.atRisk.confidence] },
     onTrack: interpolate(r.onTrack, { status: w.status.words.on_track }),
+    noneYet: r.noneYet,
+    first: interpolate(r.first, { status: w.status.words.on_track }),
     closing: interpolate(r.closing, { zone: zoneName(locale, input.timeZone) }),
     version: interpolate(r.version, { version: formatNumber(locale, input.rule.version), date: longDate(locale, input.rule.since) }),
   };
@@ -275,7 +344,7 @@ export function conditionsSaid(locale: Locale, reasons: readonly ReasonForWords[
 
 /** The parts of the finish forecast its words read (packages/domain `FinishForecast`). */
 export interface ForecastForWords {
-  case: 'range' | 'no_baseline' | 'too_early' | 'too_slow' | 'no_schedule' | 'finished';
+  case: 'range' | 'no_baseline' | 'too_early' | 'too_slow' | 'no_schedule' | 'unlinked' | 'finished';
   key: { name: string } | null;
   contract: { date: string; source: string | null } | null;
   earliest: string | null;
@@ -293,6 +362,8 @@ export interface ForecastForWords {
   delivered?: DeliveredForWords;
   /** Work in sprints or in a flow, all of it or part: its releases decide the dates too, and `pace` is that of the work done step by step (packages/domain `AgileForecast`). */
   agile?: AgileForWords | null;
+  /** While no work leads to go-live (case `unlinked`): the day the open work ends, never given as the finish (packages/domain `FinishForecast`). */
+  unlinked?: { workEnds: string | null };
 }
 
 export interface AgileForWords {
@@ -308,8 +379,11 @@ export function earlyReasons(locale: Locale, of: AgileForWords): Partial<Record<
   return Object.fromEntries(of.tooEarly.map((what) => [what, said[what]]));
 }
 
-/** Whether the reader can act on a missing piece: the managers are told what to do; everyone else, the sponsor included, what is missing. */
-export type ForecastReader = 'manager' | 'other';
+/**
+ * Whether the reader can act on a missing piece: the managers are told what to do; everyone else, the sponsor included, what is
+ * missing. A client, in a report a manager put the forecast into, is never told that our plan has no work leading to go-live.
+ */
+export type ForecastReader = 'manager' | 'other' | 'client';
 
 const days = (locale: Locale, n: number, phrase: 'days' | 'workingDays' | 'daysOfWork') => pluralise(locale, words(locale).phrases[phrase], n);
 
@@ -325,6 +399,9 @@ function tooLittle(locale: Locale, f: ForecastForWords, reader: ForecastReader):
       return f.agile?.tooEarly.length ? Object.values(earlyReasons(locale, f.agile)).join(' ') : w.tooEarly;
     case 'too_slow':
       return w.tooSlow;
+    case 'unlinked':
+      if (reader === 'client') return f.contract ? interpolate(w.contractAlone, { contract: dueText(locale, f.contract.date, f.contract.source) }) : w.noContract;
+      return `${unlinkedWords(locale).title}. ${unlinkedDates(locale, f)}`;
     case 'no_schedule':
       return reader === 'manager' ? w.noScheduleManagers : w.noScheduleOthers;
     case 'finished':
@@ -355,6 +432,7 @@ const atPaceText = (locale: Locale, on: string): string => expectedText(locale, 
 export function forecastTitle(locale: Locale, f: ForecastForWords, reader: ForecastReader): string {
   if (f.delivered) return `${deliveredText(locale, f.delivered)}.`;
   const missing = tooLittle(locale, f, reader);
+  if (f.case === 'unlinked' && reader !== 'client') return `${unlinkedWords(locale).title}.`;
   if (missing) return missing;
   if (f.case === 'finished') {
     const t = words(locale).forecast.finished.title;
@@ -391,14 +469,14 @@ export const paceText = (locale: Locale, pace: number): string => new Intl.Numbe
 const weekdayName = (locale: Locale, weekday: number) => new Intl.DateTimeFormat(intlTag(locale), { weekday: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2023, 0, 1 + weekday)));
 
 /**
- * "How this forecast is worked out": the two dates, each from its assumption, with the pace's
- * figures, and the basis it rests on. Null unless the forecast has a range.
+ * "How this forecast is worked out": the two dates, each with what it assumes and what it comes from in a sentence, the
+ * basis, and how the pace is counted for whoever asks. Null unless the forecast has a range.
  */
 export function forecastMethod(
   locale: Locale,
   f: ForecastForWords,
   calendar: { workingWeekdays: readonly number[]; holidays: readonly string[] },
-): { title: string; earliest: string; earliestBody: string; likely: string; likelyBody: string; closing: string; basis: string } | null {
+): { title: string; likely: string; likelyBody: string; earliest: string; earliestBody: string; closing: string; basis: string; paceTitle: string; paceBody: string } | null {
   if (f.case !== 'range' || !f.pace || f.baselineSavedOn === null) return null;
   const m = words(locale).forecast.method;
   const baselineDate = longDate(locale, f.baselineSavedOn);
@@ -409,17 +487,16 @@ export function forecastMethod(
   const week = interpolate(m.week, { first: weekdayName(locale, ordered[0]!), last: weekdayName(locale, ordered.at(-1)!) });
   const holidays = calendar.holidays.length === 0 ? m.noHolidays : pluralise(locale, m.holidays, calendar.holidays.length);
   const released = f.agile?.releases.some((r) => r.case !== 'delivered');
+  const { doneDays, plannedDays } = f.pace;
   return {
     title: m.title,
     earliest: interpolate(m.earliest, { earliest: longDate(locale, f.earliest!) }),
     earliestBody: released ? `${m.earliestBody} ${m.releasePlanned}` : m.earliestBody,
     likely: interpolate(m.likely, { likely: longDate(locale, f.likely!) }),
     likelyBody: [
-      interpolate(f.agile ? m.likelyMixed : m.likelyBody, {
-        baselineDate,
-        done: days(locale, f.pace.doneDays, 'daysOfWork'),
-        planned: days(locale, f.pace.plannedDays, 'daysOfWork'),
-        pace: paceText(locale, f.pace.value),
+      interpolate(doneDays >= plannedDays ? (f.agile ? m.likelyMixedKept : m.likelyKept) : f.agile ? m.likelyMixed : m.likelyBody, {
+        done: new Intl.NumberFormat(intlTag(locale), { maximumFractionDigits: 2 }).format(doneDays),
+        planned: days(locale, plannedDays, 'daysOfWork'),
         remaining: formatNumber(locale, f.remaining ?? 0),
         needed: days(locale, f.needed ?? 0, 'workingDays'),
       }),
@@ -427,6 +504,8 @@ export function forecastMethod(
     ].join(' '),
     closing: m.closing,
     basis: interpolate(m.basis, { baselineDate, week, holidays }),
+    paceTitle: m.paceTitle,
+    paceBody: interpolate(m.paceBody, { baselineDate }),
   };
 }
 

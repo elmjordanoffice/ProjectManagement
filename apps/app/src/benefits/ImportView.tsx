@@ -82,9 +82,8 @@ export function ImportView({ seen, acts, first = null }: ImportViewProps) {
           name={name}
           top={
             <>
-              <LargeThing says={headlines.benefits.bring(at)} />
-              <View style={{ marginTop: phone ? 16 : 20, gap: 20, maxWidth: 620 }}>
-                <Words tone="mute">{w.body}</Words>
+              <LargeThing says={headlines.benefits.bring(at)} line={w.body} />
+              <View style={{ marginTop: phone ? 14 : 18, gap: 20, maxWidth: 620 }}>
                 <Acts>
                   <Go wide={phone} waiting={choosing.busy} landing="import-file" onPress={choose}>
                     {choosing.busy ? w.reading : w.choose}
@@ -115,7 +114,7 @@ export function ImportView({ seen, acts, first = null }: ImportViewProps) {
 /** The page before it knows the project's benefits, and when it couldn't. */
 export function ImportWaiting({ failed, onRetry }: { failed: unknown; onRetry: () => void }) {
   const name = useImportFrame();
-  return <Brief name={name} top={failed ? <NotLoaded error={failed} onRetry={onRetry} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'button' }, { kind: 'rows', count: 5 }]} />} />;
+  return <Brief name={name} waiting top={failed ? <NotLoaded error={failed} onRetry={onRetry} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'button' }, { kind: 'rows', count: 5 }]} />} />;
 }
 
 /** Why a file couldn't be read, in the page's words, beside the button that chose it. */
@@ -285,7 +284,11 @@ function Reading({ name, read, at, refused, choosing, onChoose, onApply }: Readi
       top={
         <>
           <LargeThing says={says} />
-          <View style={{ marginTop: phone ? 16 : 20, gap: 4, maxWidth: 760 }}>
+        </>
+      }
+      first={
+        <>
+          <View style={{ gap: 4, maxWidth: 760 }}>
             <Words weight="600" heading={2} record="whole">
               {read.name}
             </Words>
@@ -293,17 +296,29 @@ function Reading({ name, read, at, refused, choosing, onChoose, onApply }: Readi
           </View>
           {changes.length ? (
             <View style={{ marginTop: phone ? 26 : 32, gap: 14, maxWidth: 760 }}>
-              <Heading size="name">{pluralise(locale, w.changes, changes.length)}</Heading>
+              {/* Where the file adds nothing, the page's head has said it. */}
+              {adds.length ? <Heading size="name">{pluralise(locale, w.changes, changes.length)}</Heading> : null}
               <Some of={changes} label={pluralise(locale, w.changes, changes.length)}>
-                {(row, landing) => (
-                  <Row
-                    key={row.index}
-                    landing={landing}
-                    name={benefitName(row.title ?? row.benefitText)}
-                    note={<Facts of={[...whose(row), row.replaces && interpolate(w.now, { value: value(row, row.replaces.value) })]} />}
-                    end={<Words weight="600">{value(row, row.value!)}</Words>}
-                  />
-                )}
+                {(row, landing) => {
+                  const facts = <Facts of={whose(row)} />;
+                  const both = (
+                    <Both
+                      of={[
+                        { name: w.recorded, value: row.replaces && value(row, row.replaces.value) },
+                        { name: w.inFile, value: value(row, row.value!), next: true },
+                      ]}
+                    />
+                  );
+                  const under = (
+                    <View style={{ gap: 10 }}>
+                      <Words as="note" tone="mute">
+                        {facts}
+                      </Words>
+                      {both}
+                    </View>
+                  );
+                  return <Row key={row.index} landing={landing} name={benefitName(row.title ?? row.benefitText)} note={phone ? under : facts} end={phone ? undefined : both} />;
+                }}
               </Some>
               <Answers
                 label={pluralise(locale, w.changes, changes.length)}
@@ -343,6 +358,27 @@ function Reading({ name, read, at, refused, choosing, onChoose, onApply }: Readi
         </Band>
       ) : null}
     </Brief>
+  );
+}
+
+/** What is recorded and what the file holds, beside each other. */
+function Both({ of }: { of: readonly { name: string; value: string | null | undefined; next?: boolean }[] }) {
+  const { scale } = useLook();
+  return (
+    <View style={{ flexDirection: 'row', gap: 20 }}>
+      {of.map(({ name, value, next = false }) =>
+        value ? (
+          <View key={name} style={{ minWidth: 72 * scale }}>
+            <Words as="note" tone="mute">
+              {name}
+            </Words>
+            <Words weight={next ? '600' : '400'} tone={next ? 'ink' : 'mute'}>
+              {value}
+            </Words>
+          </View>
+        ) : null,
+      )}
+    </View>
   );
 }
 

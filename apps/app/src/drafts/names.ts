@@ -40,6 +40,8 @@ export const DRAFTS = {
   entry: inProject,
   entryAside: inProject,
   lesson: inProject,
+  /** What may happen here, as a lesson of another project is made into a risk: by the project and the lesson. */
+  lessonRisk: inProject,
   plannedMessage: inProject,
   stakeholder: inProject,
   /** Somebody who is being added, by the side they come from where the page has said it; and what is corrected of a person or a company. */
@@ -71,6 +73,8 @@ export const DRAFTS = {
   /** The answer to a way to fail, by the way or the sign it is given to. */
   wayAnswer: inProject,
   entryNote: inProject,
+  /** What was said when word came on something that was waited for, and the day it came. */
+  heard: inProject,
   /** A test for a deliverable, and what a check of one found. */
   newCheck: inProject,
   checkResult: inProject,
@@ -90,6 +94,8 @@ export const DRAFTS = {
   contractTerms: inProject,
   packAnswer: inProject,
   packWords: inProject,
+  /** Why what a closure pack hands over came late. */
+  packLate: inProject,
   reportWords: inProject,
   reportFigure: inProject,
   savedReport: inProject,

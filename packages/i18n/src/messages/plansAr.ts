@@ -106,7 +106,7 @@ export const plansAr: typeof plansEn = {
       releases: {
         title: 'الإصدارات والدورات',
         why: 'كل إصدار، ومَعلَم العقد الذي يسلّمه، والدورات المخطَّط له أن يُنجز فيها.',
-        columns: { release: 'الإصدار', milestone: 'المَعلَم', due: 'الاستحقاق', planned: 'المخطَّط', sprints: 'الدورات', scope: 'النطاق' },
+        columns: { release: 'الإصدار', milestone: 'المَعلَم', due: 'الاستحقاق', planned: 'المخطَّط', sprints: 'الفترة', scope: 'النطاق' },
       },
       buffer: { title: 'الهامش المحتفَظ به', why: 'وقت يُترك قبل مواعيد القبول، حتى لا تضيّع مهمة واحدة فات موعدها موعدًا نهائيًا.' },
       dependencies: { title: 'ما ينتظره الجدول', why: 'مدخلات من العميل أو غيره تتوقف عليها المواعيد.' },
@@ -155,6 +155,13 @@ export const plansAr: typeof plansEn = {
     added: 'أُضيف: {label}',
     changed: 'تغيّر: {label}',
     removed: 'حُذف: {label}',
+    holds: {
+      stakeholders: { one: 'صاحب مصلحة واحد', two: 'صاحبا مصلحة', few: '{count} أصحاب مصلحة', many: '{count} صاحب مصلحة', other: '{count} صاحب مصلحة' },
+      responsibilities: { one: 'مُخرَج واحد', two: 'مُخرَجان', few: '{count} مُخرَجات', many: '{count} مُخرَجًا', other: '{count} مُخرَج' },
+      risks: { one: 'خطر واحد', two: 'خطران', few: '{count} مخاطر', many: '{count} خطرًا', other: '{count} خطر' },
+      communication: { one: 'رسالة واحدة', two: 'رسالتان', few: '{count} رسائل', many: '{count} رسالة', other: '{count} رسالة' },
+    },
+    holdsNone: 'لا شيء فيه بعد',
   },
   plans: {
     title: 'الميثاق والخطط',
@@ -182,7 +189,7 @@ export const plansAr: typeof plansEn = {
       C: { short: 'س', name: 'المستشار', hint: 'يُستشار قبل اتخاذ القرار' },
       I: { short: 'ع', name: 'المُحاط علمًا', hint: 'يُحاط علمًا بعد الإنجاز' },
     },
-    origins: { contract: 'من العقد', plan: 'من الجدول الزمني', team: 'من قائمة الفريق', deputy: 'اقتراح النائب', deputyConfirmed: 'اقتراح النائب، مؤكَّد', handWritten: 'مكتوب بيد شخص لأغراض العرض', manager: 'معدَّل يدويًا' },
+    origins: { contract: 'من العقد', plan: 'من الجدول الزمني', team: 'من قائمة الفريق', deputy: 'اقتراح النائب', manager: 'معدَّل يدويًا' },
     refKinds: { fact: 'معلومة', answer: 'إجابة', finding: 'مسألة' },
     statuses: { none: 'لم تبدأ الصياغة', draft: 'مسودة', approved: 'نسخة معتمدة', changes: 'نسخة معتمدة، وأخرى قيد الصياغة' },
     version: 'النسخة {number}',
@@ -244,6 +251,7 @@ export const plansAr: typeof plansEn = {
       rhythmNoSource: '«{rhythm}»',
       openRhythm: 'لم يُحسم بعد: يذكر العقد {rhythms}',
       note: '{name}: {says}',
+      twoDates: '{name}: في العقد موعدان، {first} و{second}',
       /** Above the notes beside an approved version, which keeps the words it was approved with. */
       beside: 'هذا ما تقوله سجلات المشروع اليوم. أما النسخة المعتمدة نفسها فلم تتغير.',
     },
@@ -303,7 +311,7 @@ export const plansAr: typeof plansEn = {
       many: 'تُدفع خلال {count} يومًا',
       other: 'تُدفع خلال {count} يوم',
     },
-    handWritten: 'نص تجريبي: ما كان النائب سيقترحه هنا كتبه شخص بيده لأغراض العرض، وليس من عمل النائب.',
+    withDeputy: 'باقتراحات من النائب',
     draftOne: 'صياغة هذه الخطة',
     draftLanguage: 'لغة الصياغة',
     draftStarted: 'بدأت الصياغة، والأقسام المأخوذة من العقد والفريق جاهزة الآن.',

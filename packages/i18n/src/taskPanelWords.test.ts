@@ -96,4 +96,10 @@ describe('the folded rows', () => {
     expect(en.count(en.path.once, 2)).toBe('Once the two tasks below are done');
     expect(en.count(en.path.once, 3)).toBe('Once the 3 tasks below are done');
   });
+
+  it('gives two days their month once where they share it, and one day alone', () => {
+    const spans = (locale: 'en' | 'ar') => [['2027-01-18', '2027-01-31'], ['2027-01-24', '2027-02-04'], ['2027-03-10', '2027-03-10']].map(([from, to]) => taskPanelWords(locale, '2027-03-10').span(from!, to!).replace(/\u00a0/g, ' '));
+    expect(spans('en')).toEqual(['18 to 31 January', '24 January to 4 February', '10 March']);
+    expect(spans('ar')).toEqual(['من 18 إلى 31 يناير', 'من 24 يناير إلى 4 فبراير', '10 مارس']);
+  });
 });

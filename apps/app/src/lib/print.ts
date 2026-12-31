@@ -2,11 +2,8 @@
  * Printing a page made for paper, on the web, through the browser's print dialog, where "Save as
  * PDF" is one of the printers. The page goes into a hidden frame so the app around it is not
  * printed, and it borrows the app's own font faces so Arabic prints in the type it has on screen.
- * The native apps have no print dialog here, so screens offer printing only where `canPrint` is true.
+ * The phones' is `print.native.ts`.
  */
-import { Platform } from 'react-native';
-
-export const canPrint = Platform.OS === 'web';
 
 /** The frame's id, so a second print replaces the first frame rather than adding another. */
 export const PRINT_FRAME_ID = 'almodeer-print';

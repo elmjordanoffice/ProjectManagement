@@ -9,7 +9,7 @@ export function PathTile({ seen, checks, pageOf, begun = 0 }: { seen: StagesSeen
   const w = stagesPageWords(locale);
   return (
     <Tile size="full">
-      <Path now={seen.stage} checks={checks} pageOf={pageOf} />
+      <Path now={seen.stage} today={seen.today} checks={checks} pageOf={pageOf} />
       {begun ? <FigureLine value={formatNumber(locale, begun)} words={pluralise(locale, w.begun, begun)} /> : null}
       <Words as="small" weight="400" tone="mute" style={{ marginTop: 16 }}>
         {w.path.set}

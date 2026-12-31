@@ -5,7 +5,7 @@
  * here, or anywhere, takes a status, a reason or a finish: the only status ever recorded is the
  * rule's. The evidence it rests on stays on the server.
  */
-import { ALL_DATES, budgetForecast, confidenceTrend, currencyDigits, finishOf, foreseeStatus, hasStanding, healthRingsWithSprints, occurrences, projectDayOf, STATUS_HOLDS, weekStartOf, type DeliveredTo, type ProjectStatus } from '@almodeer/domain';
+import { ALL_DATES, budgetForecast, confidenceTrend, currencyDigits, finishOf, foreseeStatus, healthRingsWithSprints, occurrences, projectDayOf, STATUS_HOLDS, weekStartOf, type DeliveredTo, type ProjectStatus } from '@almodeer/domain';
 import { sql, withContext, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
@@ -106,15 +106,14 @@ export const statusRouter = router({
     );
     // Each status is read in a transaction of its own, so a few at a time.
     return inBatches(mine, 4, async (p) => {
-      const { view, run } = p.reads ? await readStatus(ctx.db, { orgId: ctx.orgId, userId: ctx.userId, pinned: ctx.config.ALMODEER_TODAY }, p.id) : { view: null, run: null };
-      const stands = view && (!run || hasStanding(view.status, run.result.forecast.case)) ? view : null;
+      const { view } = p.reads ? await readStatus(ctx.db, { orgId: ctx.orgId, userId: ctx.userId, pinned: ctx.config.ALMODEER_TODAY }, p.id) : { view: null };
       const contract = view?.forecast?.contract ?? (p.finishes_on ? { date: p.finishes_on, source: null } : null);
       const finish = view?.forecast ? finishOf({ ...view.forecast, contract }) : null;
       return {
         projectId: p.id,
         contract: contract?.date ?? null,
-        status: stands?.shown ?? null,
-        since: stands?.since ?? null,
+        status: view?.shown ?? null,
+        since: view?.shown ? view.since : null,
         finish,
         live: finish?.finished ? { done: true, on: finish.finished.on } : p.live,
       };
@@ -123,6 +122,7 @@ export const statusRouter = router({
 
   /** The project manager's notes beside the status, newest first, for those who read the note. */
   notes: orgProcedure.input(projectInput).query(async ({ ctx, input }) => {
+    const run = await refreshStatus(ctx.db, ctx.orgId, ctx.userId, input.projectId, ctx.config.ALMODEER_TODAY);
     const { notes, manager, clock } = await ctx.run(async (tx) => {
       const reader = (await tx.execute<{ r: string | null }>(sql`select app.status_reader(${input.projectId}) as r`)).rows[0]?.r;
       if (reader !== 'manager' && reader !== 'reader') throw notAllowed();
@@ -138,7 +138,8 @@ export const statusRouter = router({
     // The status each note was written under: every reader of the note read that status then; the snapshots themselves are the managers'.
     const under = new Map<string, ProjectStatus>();
     if (manager && notes.length > 0) {
-      const ids = notes.map((n) => n.snapshot_id);
+      const none = new Set(run?.none.map(({ id }) => id));
+      const ids = notes.map((n) => n.snapshot_id).filter((id) => !none.has(id));
       const rows = await withContext(ctx.db, { userId: manager, orgId: ctx.orgId }, (tx) =>
         tx.execute<{ id: string; status: ProjectStatus }>(sql`select id, status from status_snapshot where id = any(${sql.param(ids)}::uuid[])`),
       );

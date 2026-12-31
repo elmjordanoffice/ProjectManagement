@@ -1,0 +1,187 @@
+/** The checks of a page that has one thing in hand: what is answered leaves, all else stays to be read, and the next one takes its place. */
+import type { Page } from '@playwright/test';
+import { hold, nothingLeft, pick, settle, step, type Check, type Lang } from './held.ts';
+
+/** What is in hand, by its first words, and what else of the page is there, each with how strong it is itself. */
+const now = (page: Page) =>
+  page.evaluate(() => {
+    const kept = [...document.querySelectorAll<HTMLElement>('#main [data-kept]')].filter((node) => !node.closest('[data-flight]'));
+    const seen = (node: HTMLElement) => (getComputedStyle(node).display === 'contents' ? (node.firstElementChild as HTMLElement | null) : node);
+    const { left: x, top: y, width, height } = document.querySelector('#main [data-testid="tile-lead"]')?.getBoundingClientRect() ?? new DOMRect();
+    return {
+      says: document.querySelector('#main [data-testid="tile-lead"] [role="heading"]')?.textContent ?? null,
+      others: kept.flatMap((node) => (node.dataset.as === 'hand' || !seen(node) ? [] : [{ id: `${node.dataset.as} ${node.dataset.kept}`, strong: Number(getComputedStyle(seen(node)!).opacity) }])),
+      at: { x, y, width, height },
+      moves: document.getAnimations().some((one) => !!(one.effect as KeyframeEffect | null)?.target?.closest('#main [data-kept], #main [data-flight]')),
+    };
+  });
+type Now = Awaited<ReturnType<typeof now>>;
+
+/** How much there is to read in the place of what is in hand: how many of its points are as light as words on the dark tile are. */
+async function reads(page: Page, { x, y, width, height }: Now['at']): Promise<number> {
+  const clip = { x: x + 24, y: Math.max(0, y) + 24, width: width - 48, height: Math.min(height, page.viewportSize()!.height - y) - 48 };
+  const picture = `data:image/png;base64,${(await page.screenshot({ clip, scale: 'css' })).toString('base64')}`;
+  return page.evaluate(async (src) => {
+    const image = new Image();
+    image.src = src;
+    await image.decode();
+    const drawn = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
+    drawn.drawImage(image, 0, 0);
+    const { data } = drawn.getImageData(0, 0, image.width, image.height);
+    let words = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      const [red, green, blue] = [data[i]!, data[i + 1]!, data[i + 2]!];
+      if (Math.min(red, green, blue) > 110 && Math.max(red, green, blue) - Math.min(red, green, blue) < 40) words += 1;
+    }
+    return words;
+  }, picture);
+}
+
+const main = (page: Page) => page.locator('#main');
+/** The first thing of the morning is late work, and its orange button asks both of those who have it. */
+const go = (page: Page) => main(page).getByTestId('tile-lead').locator('[data-go]');
+const undo = (page: Page, lang: Lang) => main(page).getByRole('button', { name: new RegExp(pick(lang, '^Undo', '^تراجع')) }).first();
+/** What moves the page is here once it has had a moment to itself. */
+const ready = (page: Page) => page.waitForTimeout(500);
+/** The page has gone on, and its movement has begun: everything knows its size by then. */
+const begun = async (page: Page, was: Now) => {
+  await page.waitForFunction((says) => document.querySelector('#main [data-testid="tile-lead"] [role="heading"]')?.textContent !== says, was.says);
+  await page.waitForTimeout(150);
+};
+
+/** All that was on its way has gone from the page. The message at its foot goes by the real clock, and may be leaving meanwhile. */
+const atRest = (page: Page) =>
+  page.waitForFunction(() => !document.querySelector('#main [data-leaving], #main [data-flight]'), undefined, { timeout: 1000 }).then(
+    () => true,
+    () => false,
+  );
+
+/** Within this many frames all of it is over: 350 thousandths of a second. */
+const LAST = 21;
+
+async function goesOn(page: Page, was: Now): Promise<string | null> {
+  const stays = new Set(was.others.map(({ id }) => id));
+  const first = await now(page);
+  const seen: number[] = [];
+  if (!first.moves) return 'nothing moves';
+  for (let frame = 0; frame <= LAST; frame += 1) {
+    const { says, others, at } = await now(page);
+    if (says !== first.says) return `frame ${frame}: something else is in hand`;
+    const faint = others.find(({ id, strong }) => stays.has(id) && strong < 1);
+    if (faint) return `frame ${frame}: “${faint.id}”, which stays, is ${faint.strong.toFixed(2)} strong`;
+    if (frame % 3 === 0) seen.push(await reads(page, at));
+    await step(page);
+  }
+  await step(page);
+  const last = await now(page);
+  if (last.moves || !(await atRest(page))) return 'it isn’t over after 0.35 seconds';
+  const least = Math.min(...seen);
+  return least < (await reads(page, last.at)) * 0.2 ? `frame ${seen.indexOf(least) * 3}: there is all but nothing to read in the place of what is in hand` : null;
+}
+
+const answered: Check['run'] = async (page) => {
+  await ready(page);
+  const was = await now(page);
+  await hold(page);
+  await go(page).click();
+  await begun(page, was);
+  return goesOn(page, was);
+};
+
+const takenBack: Check['run'] = async (page, lang) => {
+  await ready(page);
+  const was = await now(page);
+  await hold(page);
+  await go(page).click();
+  await begun(page, was);
+  await settle(page);
+  const next = await now(page);
+  await undo(page, lang).click();
+  await begun(page, next);
+  const wrong = await goesOn(page, next);
+  if (wrong) return wrong;
+  const again = await now(page);
+  return again.says !== was.says ? 'it isn’t in hand again' : again.others.map(({ id }) => id).join() !== was.others.map(({ id }) => id).join() ? 'the others don’t stand as they did' : null;
+};
+
+/** By the real clock: the page's own shield is what is asked. The next thing's orange button, which opens a panel, stands where the first one did. */
+const twice: Check['run'] = async (page) => {
+  await ready(page);
+  const was = await now(page);
+  await go(page).dblclick({ delay: 20 });
+  await begun(page, was);
+  const next = await now(page);
+  await page.waitForTimeout(600);
+  if (await page.getByRole('dialog').count()) return `the second press went to “${next.says}”`;
+  if ((await now(page)).says !== next.says) return 'the second press answered the next one too';
+  await go(page).click();
+  return page.getByRole('dialog').first().waitFor({ timeout: 3000 }).then(() => null, () => 'a press of its own is lost');
+};
+
+const still: Check['run'] = async (page) => {
+  await ready(page);
+  const was = await now(page);
+  await hold(page);
+  await go(page).click();
+  await begun(page, was);
+  const next = await now(page);
+  if (next.moves || !(await nothingLeft(page))) return 'something moves';
+  return next.others.some(({ strong }) => strong < 1) ? 'something fades' : null;
+};
+
+/** The server doesn't take it: the thing stays, and says so. */
+const refused = (way: (page: Page) => Promise<void>): Check['run'] => async (page, lang) => {
+  await ready(page);
+  const was = await now(page);
+  await way(page);
+  await main(page).getByTestId('tile-lead').getByRole('alert').first().waitFor();
+  await page.waitForTimeout(400);
+  const after = await now(page);
+  if (after.says !== was.says) return 'what was refused has left all the same';
+  if (after.others.map(({ id }) => id).join() !== was.others.map(({ id }) => id).join()) return 'the others have moved up';
+  if (await undo(page, lang).count()) return 'it is said to be done';
+  return after.moves || !(await nothingLeft(page)) ? 'something moves' : null;
+};
+const asks = (page: Page) => go(page).click();
+const answers = async (page: Page) => {
+  const all = main(page).getByTestId('tile-lead').locator('[data-answer]');
+  await all.first().click();
+  await main(page).getByRole('alert').first().waitFor();
+  await page.mouse.move(0, 0);
+  await page.waitForTimeout(300);
+  const [first, last] = await Promise.all([all.first(), all.last()].map((one) => one.evaluate((node) => getComputedStyle(node).backgroundColor)));
+  if (first !== last) throw new Error('the refused answer is still lit');
+};
+
+/** The last of five waits as a line, by its record's name. One press, and it asks what its own tile asks, with every answer there is. */
+const brought: Check['run'] = async (page, lang) => {
+  await ready(page);
+  const was = await now(page);
+  await main(page).locator('[data-as="line"]').last().click();
+  await begun(page, was);
+  await page.waitForTimeout(500);
+  const hand = main(page).getByTestId('tile-lead');
+  if ((await now(page)).says !== pick(lang, 'How did this decision turn out?', 'كيف كانت نتيجة هذا القرار؟')) return `“${(await now(page)).says}” is in hand`;
+  if ((await hand.locator('[data-answer]').count()) !== 4) return 'it hasn’t its four answers';
+  if (!(await hand.getByRole('link', { name: pick(lang, 'Open the decision', 'فتح القرار') }).count())) return 'the decision can’t be opened from it';
+  await hand.locator('[data-answer]').first().click();
+  await page.waitForFunction((says) => document.querySelector('#main [data-testid="tile-lead"] [role="heading"]')?.textContent !== says, pick(lang, 'How did this decision turn out?', 'كيف كانت نتيجة هذا القرار؟'));
+  return (await now(page)).says === was.says ? null : 'what was in hand before it isn’t in hand again';
+};
+
+const wide = { story: 'p1-morning/whole', width: 1440 };
+const phone = { story: 'p1-morning/whole', width: 390, height: 844 };
+
+export const hands: Check[] = [
+  { ...wide, name: 'morning: what is answered leaves, and the next one takes its place', run: answered },
+  { ...phone, name: 'morning: what is answered leaves, and the next one takes its place, on a phone', run: answered },
+  { ...wide, name: 'morning: what is taken back comes into hand again', run: takenBack },
+  { ...phone, name: 'morning: what is taken back comes into hand again, on a phone', run: takenBack },
+  { ...wide, name: 'morning: a double press answers one thing', run: twice },
+  { ...phone, touch: true, name: 'morning: a double press answers one thing, on a phone', run: twice },
+  { ...wide, name: 'morning: how a decision turned out waits as a line, and is answered in hand', run: brought },
+  { ...phone, name: 'morning: how a decision turned out waits as a line, and is answered in hand, on a phone', run: brought },
+  { ...wide, still: true, name: 'morning: with less motion the page is at once what it is', run: still },
+  { story: 'p1-morning/fails', width: 1440, name: 'morning: what the server refuses stays in hand, with the reason', run: refused(asks) },
+  { story: 'p1-today/refused', width: 390, height: 844, name: 'morning: a question whose answer the server refuses stays in hand, with the reason, on a phone', run: refused(answers) },
+];

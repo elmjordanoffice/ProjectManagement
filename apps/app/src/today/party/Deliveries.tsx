@@ -1,138 +1,98 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
+import type { TileSize } from '@almodeer/tokens';
 import { Brought } from '../../drafts/Brought';
 import { useForm } from '../../drafts/useDraft';
-import { Answers, Done, Field, Go, LeadFoot, LeadLine, NotSaved, Panel, Row, Rows, Third, Tile, Unfolds, useBringUp, useLook, useTell, Words } from '../../kit';
+import { Answers, Field, Go, LeadFoot, LeadLine, NotSaved, Panel, Third, Tile, Unfolds, useBringUp, useLook, useTell, Words } from '../../kit';
 import { useDayPage } from '../day';
-import { inTurn, type InTurn } from '../sponsor/sponsor';
+import { HandEnds, HandSays, NextTile } from '../hand/Parts';
+import { leaving } from '../leave';
 import { AskThem } from './Letters';
-import { daysLeft, type AnswerMatter } from './party';
+import { daysLeft, SAID, type AnswerMatter } from './party';
 import { usePartyWords } from './usePartyDay';
 
-interface Waiting extends InTurn<AnswerMatter> {
-  pick: (key: string) => void;
-}
-
-/** The deliveries that wait for the reader's answer, one asked about at a time. */
-export function useDeliveries(of: readonly AnswerMatter[]): Waiting | null {
-  const { visit } = useDayPage();
-  const [picked, pick] = useState<string | null>(null);
-  const turn = inTurn(of, (key) => visit.of(key).did !== null, picked);
-  return turn && { ...turn, pick };
-}
-
-/** What was delivered and how long is left to answer it, and on a phone the way to answer. */
-export function DeliveryTile({ of: { one, waits } }: { of: Waiting }) {
+/** What was delivered by its name, and how long is left to answer it, with the answers under it. On a phone they are over the page. */
+export function DeliveryTile({ matter }: { matter: AnswerMatter }) {
   const { layout } = useLook();
   const { acts, say: words, today, visit } = useDayPage();
   const say = usePartyWords();
   const [answering, setAnswering] = useState(false);
   const phone = layout === 'phone';
-  const { id, taskName, round, deliveredOn, reviewDue } = one.delivery;
-  const { did, busy, chosen, error } = visit.of(one.key);
-  const left = chosen === LEFT;
+  const { delivery } = matter;
+  const { id, round, deliveredOn, reviewDue } = delivery;
+  const thing = say.thing(delivery);
+  const { busy, chosen, error } = visit.of(matter.key);
+  // Where no answer counts as accepting it, putting it off would be an answer: it stays.
+  const leave = delivery.silenceAccepts ? null : leaving(matter, { acts, say: words });
+  const reply = <Reply key={`${matter.key} ${delivery.version}`} matter={matter} onSent={() => setAnswering(false)} />;
   return (
     <Tile tone="lead" size="lead">
-      <LeadLine {...(waits ? say.forAnswer(reviewDue === null ? null : daysLeft(today, reviewDue)) : { words: left ? say.delivery.undated : say.delivery.isIn })} />
-      <View style={{ marginTop: phone ? 12 : 18, gap: 4 }}>
-        <Words as="name" heading={3} record="whole" balance>
-          {taskName}
-        </Words>
-        <Words as="note" tone="mute">
-          {say.delivered(deliveredOn, round)}
+      <HandSays high={SAID}>
+        <LeadLine {...say.forAnswer(reviewDue === null ? null : daysLeft(today, reviewDue))} />
+        <View style={{ marginTop: phone ? 12 : 18, gap: 4 }}>
+          <Named of={delivery} />
+          <Words as="note" tone="mute">
+            {say.delivered(deliveredOn, round)}
+          </Words>
           {reviewDue === null ? null : (
-            <>
-              {' · '}
-              <By on={reviewDue} />
-            </>
+            <Words as="note">
+              <By on={reviewDue} days={delivery.reviewDays} />
+            </Words>
           )}
-        </Words>
-      </View>
+        </View>
+      </HandSays>
+      {phone ? null : <View style={{ marginTop: 20, maxWidth: 560 }}>{reply}</View>}
       <LeadFoot>
-        {phone && did ? <Done {...did} landing={one.key} /> : null}
-        {phone && waits ? (
-          <Go arrow wide onPress={() => setAnswering(true)} said={say.about(say.delivery.give, taskName)} landing={one.key}>
+        {phone ? (
+          <Go arrow wide onPress={() => setAnswering(true)} said={say.about(say.delivery.give, thing)} landing={matter.key}>
             {say.delivery.give}
           </Go>
         ) : null}
-        <AskThem key={`${id}.${round}`} id={`delivery.${id}.${round}`} about={{ name: taskName, deliveredOn }} words={say.ask.question} as="second" wide={phone} />
-        {waits ? (
+        <AskThem key={`${id}.${round}`} id={`delivery.${id}.${round}`} about={{ name: thing, deliveredOn }} words={say.ask.question} as="second" wide={phone} />
+        {leave ? (
           <View style={{ flexDirection: 'row' }}>
-            <Third
-              landing={one.key}
-              said={say.about(words.notNow.act, taskName)}
-              onPress={() => (busy ? undefined : void visit.act(one.key, async () => ({ words: words.notNow.done, undo: await acts.putOff(one.parts) }), LEFT))}
-            >
-              {words.notNow.act}
+            <Third landing={matter.key} said={say.about(leave.words, thing)} onPress={() => (busy ? undefined : void visit.act(matter.key, leave.does, LEFT))}>
+              {leave.words}
             </Third>
           </View>
         ) : null}
       </LeadFoot>
-      {error && left ? <NotSaved error={error} /> : null}
+      {error && chosen === LEFT ? <NotSaved error={error} /> : null}
+      <HandEnds />
       {phone ? (
-        <Panel open={answering && waits} onClose={() => setAnswering(false)} title={taskName} fills>
-          <View style={{ paddingTop: 8 }}>
-            <Reply key={`${one.key} ${one.delivery.version}`} matter={one} onSent={() => setAnswering(false)} />
-          </View>
+        <Panel open={answering} onClose={() => setAnswering(false)} title={say.asked(delivery)} fills>
+          <View style={{ paddingTop: 8 }}>{reply}</View>
         </Panel>
       ) : null}
     </Tile>
   );
 }
 
-/** By when, in red once it has passed. */
-function By({ on }: { on: string }) {
-  const { today } = useDayPage();
+/** The same behind it: what came and by when to answer, and the way to answer it now. */
+export function DeliveryNext({ matter: { key, delivery }, size }: { matter: AnswerMatter; size: TileSize }) {
+  const say = usePartyWords();
+  const { deliveredOn, reviewDue, round } = delivery;
+  return <NextTile of={key} size={size} name={say.delivery.undated} what={say.asked(delivery)} why={say.delivered(deliveredOn, round)} on={reviewDue} by={reviewDue && say.answerBy(reviewDue)} does={say.delivery.give} />;
+}
+
+/** What came: the deliverable in the contract's own words, or a line of the page's own: several of them, or a sentence about its milestone. */
+function Named({ of }: { of: AnswerMatter['delivery'] }) {
   const say = usePartyWords();
   return (
-    <Words weight="600" tone={on < today ? 'lateInk' : 'ink'} piece>
-      {say.answerBy(on)}
+    <Words as="name" heading={3} balance {...(of.things.length === 1 ? { record: 'whole' as const } : null)}>
+      {say.asked(of)}
     </Words>
   );
 }
 
-/** The answers beside what was delivered, what was answered on this visit, and what else waits. On a phone the answers are over the page, and this holds the rest. */
-export function ReplyTile({ of: { one, waits, others, told, pick }, more, children }: { of: Waiting; /** How many other things need them, whose rows are the children. */ more: number; children?: ReactNode }) {
-  const { layout } = useLook();
-  const { say: words, visit } = useDayPage();
+/** By when, in red once it has passed, and what the contract gives for it. */
+function By({ on, days }: { on: string; days?: number | null }) {
+  const { today } = useDayPage();
   const say = usePartyWords();
-  const phone = layout === 'phone';
-  // The dark tile of a phone says its own answer.
-  const sent = told.filter((matter) => !(phone && matter === one));
-  const left = others.length + more;
-  const answering = waits && !phone;
-  if (!answering && !sent.length && !left) return null;
   return (
-    <Tile size={phone ? 'full' : 'beside'} name={answering ? say.delivery.label : sent.length ? say.delivery.given : words.othersNeed(left)}>
-      {answering ? (
-        <View style={{ marginTop: 10 }}>
-          <Reply key={`${one.key} ${one.delivery.version}`} matter={one} />
-        </View>
-      ) : null}
-      {sent.map((matter) => (
-        <View key={matter.key} style={{ marginTop: answering ? 20 : 10, gap: 6 }}>
-          <Words weight="600" record="longer" heading={3} balance>
-            {matter.delivery.taskName}
-          </Words>
-          <Done {...visit.of(matter.key).did!} landing={matter.key} />
-        </View>
-      ))}
-      {left ? (
-        <View style={{ marginTop: answering || sent.length ? 20 : 4 }}>
-          {answering || sent.length ? (
-            <Words weight="600" heading={3}>
-              {words.othersNeed(left)}
-            </Words>
-          ) : null}
-          <Rows>
-            {others.map(({ key, delivery: { taskName, reviewDue, deliveredOn, round } }) => (
-              <Row key={key} name={taskName} note={reviewDue === null ? say.delivered(deliveredOn, round) : <By on={reviewDue} />} open={{ onPress: () => pick(key) }} caret />
-            ))}
-            {children}
-          </Rows>
-        </View>
-      ) : null}
-    </Tile>
+    <Words weight="600" tone={on < today ? 'lateInk' : 'ink'} piece={!days}>
+      {say.answerBy(on, days)}
+    </Words>
   );
 }
 
@@ -144,7 +104,7 @@ function Reply({ matter, onSent }: { matter: AnswerMatter; onSent?: () => void }
   const { acts, visit } = useDayPage();
   const say = usePartyWords();
   const tell = useTell();
-  const { id, taskName, version } = matter.delivery;
+  const { id, version } = matter.delivery;
   const { busy, chosen, error } = visit.of(matter.key);
   const none = { reply: null as Answer | null, note: '', to: version };
   // Taken back and delivered again it is another delivery, and what was begun for the one before isn't offered on it.
@@ -188,7 +148,7 @@ function Reply({ matter, onSent }: { matter: AnswerMatter; onSent?: () => void }
         <View ref={opened} style={{ gap: 16 }}>
           <Field label={reply === 'accept' ? say.delivery.note : say.delivery.wrong} value={note} onChange={(next) => form.set({ note: next.slice(0, reply === 'accept' ? SHORT : LONG) })} kind="lines" error={lacks ? say.delivery.needWrong : undefined} focused={pressed && reply === 'defects'} />
           <View style={{ alignItems: layout === 'phone' ? 'stretch' : 'flex-start' }}>
-            <Go onPress={send} waiting={busy && chosen !== LEFT} wide={layout === 'phone'} landing={matter.key} said={say.about(words, taskName)}>
+            <Go onPress={send} waiting={busy && chosen !== LEFT} wide={layout === 'phone'} landing={matter.key} said={say.about(words, say.thing(matter.delivery))}>
               {words}
             </Go>
           </View>

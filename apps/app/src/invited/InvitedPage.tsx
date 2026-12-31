@@ -19,7 +19,7 @@ import { endSession, type Me } from '../state/session';
 import { useTheirLook } from '../state/theirLook';
 import { useDocumentTitle } from '../ui/web';
 import { initialsOf } from '../ui/initials';
-import { Alone, Card, Pair, Ways } from './Alone';
+import { Alone, Card, OnGround, Pair, Ways } from './Alone';
 
 type Pending = Me['pending'][number];
 type Headline = Parameters<typeof LargeThing>[0]['says'];
@@ -139,11 +139,19 @@ export function Waiting({ me }: { me: Me }) {
   const says = useSays(!one ? 'several' : one.projectName ? 'open' : 'organisation', me.pending.length);
   return (
     <Alone who={me.user.name}>
-      {one ? null : <LargeThing says={says} />}
+      {one ? null : (
+        <OnGround>
+          <LargeThing says={says} />
+        </OnGround>
+      )}
       {me.pending.map((invitation) => (
         <Offer key={invitation.id} me={me} of={invitation} only={!!one} heading={one ? <LargeThing says={says} /> : undefined} leave={one ? <SignOut /> : null} />
       ))}
-      {one ? null : <SignOut />}
+      {one ? null : (
+        <OnGround>
+          <SignOut />
+        </OnGround>
+      )}
     </Alone>
   );
 }

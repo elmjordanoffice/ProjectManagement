@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEMO, USERS, confirmFacts, drawn, ensureReading, expectPage, heading, openFromSidebar, setLanguage, signInAs, tile, trpc, twoLateLead } from './helpers';
+import { DEMO, USERS, confirmFacts, drawn, ensureReading, expectPage, heading, needing, openFromSidebar, setLanguage, signInAs, trpc, twoLateLead, viewOf, notShared } from './helpers';
 
 /**
  * Phase 1a journeys: the project manager asks Deputy to read the documents, reviews the facts,
@@ -33,7 +33,7 @@ test('before anybody has read the contract, its page answers with the dates it w
   await setLanguage(page.request, 'en');
   await page.goto('/plan/contract');
   await expect(heading(page, 'The contract names 10 dates')).toBeVisible();
-  await expect(page.getByText(/^The next is 30\sApril, .*B\.1\. Copied from the text as it stands\.$/)).toBeVisible();
+  await expect(page.getByText(/^Contract\. The next is 30\sApril, .*B\.1\. Copied from the text as it stands\.$/)).toBeVisible();
   const goLive = page.getByRole('listitem').filter({ hasText: /Go-\u2060?live shall take place no later than 31\sAugust\s2027/ });
   await goLive.getByRole('button', { name: 'Clause 4.4', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Clause 4.4' }).getByRole('link', { name: 'Read it in the document' })).toBeVisible();
@@ -48,9 +48,10 @@ test('the project manager asks Deputy to read the documents and reviews what it 
   await setLanguage(page.request, 'en');
   await page.goto('/today');
   // Reading the documents is setup work, which Today ranks after the delivery: the two late pieces
-  // that hold up the most work lead the page (UX-10). The reading starts from Documents.
+  // that hold up the most work lead the page (UX-10). The reading starts from Documents, another view of Contract.
   await twoLateLead(page);
-  await openFromSidebar(page, 'Plan', 'Documents');
+  await openFromSidebar(page, 'Plan', 'Contract');
+  await viewOf(page, 'Documents').click();
   await expectPage(page, 'Documents');
   await expect(heading(page, '2 files to read')).toBeVisible();
 
@@ -68,13 +69,13 @@ test('the project manager asks Deputy to read the documents and reviews what it 
 
   // Every fact stands beside the words it was read from.
   await expectPage(page, 'Facts');
-  await expect(heading(page, '33 facts to check in the contract')).toBeVisible();
+  await expect(heading(page, '33 facts to check kind by kind')).toBeVisible();
   const scope = page.getByRole('region', { name: 'Scope' }).getByRole('listitem');
   const design = scope.filter({ hasText: 'Design, build, test and deploy the patient portal' });
   await expect(design).toContainText('The Supplier shall design, build, test and deploy the Portal');
   await expect(design.getByRole('button', { name: 'Clause 2.1', exact: true })).toBeVisible();
   await design.getByRole('button', { name: /^Confirm: Design, build, test and deploy/ }).click();
-  await expect(heading(page, '32 facts to check in the contract')).toBeVisible();
+  await expect(heading(page, '32 facts to check kind by kind')).toBeVisible();
   await expect(design).toContainText('Confirmed');
   await expect(design.getByRole('button', { name: /^Undo/ })).toBeVisible();
 
@@ -86,7 +87,7 @@ test('the project manager asks Deputy to read the documents and reviews what it 
   await leave.getByRole('radio', { name: 'It repeats another fact' }).click();
   await leave.getByRole('button', { name: 'Leave it out' }).click();
   await expect(leave).toBeHidden();
-  await expect(heading(page, '31 facts to check in the contract')).toBeVisible();
+  await expect(heading(page, '31 facts to check kind by kind')).toBeVisible();
 
   // The milestone whose date isn't in its quote says to look at both, and confirming its whole kind at once leaves it out.
   const milestones = page.getByRole('region', { name: 'Milestones' });
@@ -106,7 +107,7 @@ test('the project manager asks Deputy to read the documents and reviews what it 
   await change.getByLabel('Date', { exact: true }).fill('2027-06-15');
   await change.getByRole('button', { name: 'Save' }).click();
   await expect(change).toBeHidden();
-  await expect(heading(page, '30 facts to check in the contract')).toBeVisible();
+  await expect(heading(page, '30 facts to check kind by kind')).toBeVisible();
   const changed = milestones.getByRole('listitem').filter({ hasText: 'Changed and confirmed' });
   await expect(changed).toContainText('M4 Release for user acceptance testing');
   await expect(changed).toContainText('15 June');
@@ -116,7 +117,9 @@ test('the project manager asks Deputy to read the documents and reviews what it 
   await openFromSidebar(page, 'Plan', 'Documents');
   await read.getByRole('link', { name: '4 points to settle', exact: true }).click();
   await expectPage(page, 'Contract');
-  await expect(page.getByRole('heading', { level: 2, name: '4 points to settle in the contract' })).toBeVisible();
+  await expect(heading(page, '4 points to settle in the contract')).toBeVisible();
+  // The facts are counted by the way to them, with the number that page has.
+  await expect(page.locator('#main').getByRole('link', { name: 'Check 30 facts', exact: true })).toHaveAttribute('href', '/plan/documents/review');
   type Task = { id: string; name: string; version: number; altDeadline: { date: string; source: string | null } | null };
   const taskNow = async () =>
     (await trpc<{ tasks: Task[] }>(page.request, 'plan.get', { projectId: DEMO.project }, 'query')).tasks.find((x) => x.name === 'Release for user acceptance testing')!;
@@ -128,7 +131,7 @@ test('the project manager asks Deputy to read the documents and reviews what it 
   await expect(dates.getByText('The Schedule keeps 15 June, and the other date goes. The answer joins the project’s sources.')).toBeVisible();
   await dates.getByRole('button', { name: 'Record this answer' }).click();
   await expect(dates).toContainText('Recorded today');
-  await expect(page.getByRole('heading', { level: 2, name: '3 points to settle in the contract' })).toBeVisible();
+  await expect(heading(page, '3 points to settle in the contract')).toBeVisible();
   // The Schedule keeps the one. The other is put back for the journeys that follow, where the client hasn't said.
   const settled = await taskNow();
   expect(settled.altDeadline).toBeNull();
@@ -151,7 +154,7 @@ test('the project manager asks Deputy to read the documents and reviews what it 
 
   // Today now holds the facts still waiting to be checked.
   await page.goto('/today');
-  const facts = tile(page, '30 facts to check in the contract');
+  const facts = await needing(page, /^30 facts (to check in the contract|in the contract to check)$/, /^30 facts to check in the contract$/);
   await expect(facts).toBeVisible();
   await expect(facts.getByRole('link', { name: 'Check the first fact', exact: true })).toHaveAttribute('href', '/plan/documents/review');
 
@@ -203,10 +206,10 @@ test('when the facts or the points do not load, the page says so and tries again
   await expect(alert).toHaveCount(0);
   await page.goto('/plan/documents/review');
   await expect(alert).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByText(/Every fact|to check in the contract/)).toHaveCount(0);
+  await expect(page.getByText(/Every fact|facts to check/)).toHaveCount(0);
   failing = [];
   await alert.getByRole('button', { name: 'Try again' }).click();
-  await expect(heading(page, /^\d+ facts to check in the contract$/)).toBeVisible();
+  await expect(heading(page, /^\d+ facts to check kind by kind$/)).toBeVisible();
   await expect(alert).toHaveCount(0);
 });
 
@@ -268,7 +271,7 @@ test('only the project manager and co-manager see Deputy’s reading', async ({ 
   await expect(page.getByRole('list', { name: 'ما قُرئ منها' })).toHaveCount(0);
   await expect(page.getByText(/للمراجعة/)).toHaveCount(0);
   await page.goto('/plan/documents/review');
-  await expect(heading(page, 'هذا العنصر غير موجود، أو لم يُشارَك معك.')).toBeVisible();
+  await expect(notShared(page, 'ar')).toBeVisible();
 
   // The server refuses too, whatever the app shows.
   const res = await page.request.get(`/trpc/reading.items?input=${encodeURIComponent(JSON.stringify({ json: { projectId: DEMO.project } }))}`, {

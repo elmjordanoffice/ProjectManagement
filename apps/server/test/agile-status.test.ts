@@ -3,13 +3,13 @@
  * 16 to 20): Wadi Ghaim refill app and its slow fixture, played day by day through the server's routes,
  * which run the status rule after each change on the day played, and Wadi Ghaim's ceremonies played
  * through the routes. The status is read as Layla Haddad and as Omar Saleh with the pinned date moved
- * one working day at a time, always the same; the rule's version 2 applies to a project whose work
- * runs in sprints, and the Qamar patient portal keeps version 1. Then the five ring checks, the three
+ * one working day at a time, always the same; the rule for work in sprints applies to a project whose work
+ * runs in sprints, and the Qamar patient portal keeps the other. Then the five ring checks, the three
  * report blocks, "Since you last looked", the four readiness keys and the custom reports' version 2.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDb, DEMO, sql, withContext, type Db } from '@almodeer/db';
-import { STATUS_RULE, STATUS_RULE_V2 } from '@almodeer/domain';
+import { STATUS_RULE, STATUS_RULE_SPRINTS } from '@almodeer/domain';
 import { agileSinceLineText, aheadSaid, sinceLineText, type ReasonForWords } from '@almodeer/i18n';
 import { burndownSvg, burnupSvg, velocitySvg } from '@almodeer/charts';
 import { readDocxLayout } from '@almodeer/documents';
@@ -43,12 +43,12 @@ const read = (who: Who, projectId: string) => api(who).status.read.query({ proje
 const keys = (rs: readonly { key: string }[]) => rs.map((r) => r.key);
 
 describe('Wadi Ghaim refill app on 10 March 2027', () => {
-  it('reads On track for Layla and for Omar, the same, at the rule’s version 2', async () => {
+  it('reads On track for Layla and for Omar, the same, at the version of the rule for work in sprints', async () => {
     t.day('2027-03-10');
     const layla = await read('layla', wg.project);
     const omar = await read('omar', wg.project);
     for (const v of [layla, omar]) {
-      expect(v).toMatchObject({ status: 'on_track', reasons: [], rule: { version: STATUS_RULE_V2.version, since: STATUS_RULE_V2.since } });
+      expect(v).toMatchObject({ status: 'on_track', reasons: [], rule: { version: STATUS_RULE_SPRINTS.version, since: STATUS_RULE_SPRINTS.since } });
     }
     expect(omar.since).toBe(layla.since);
     expect(layla.building).toEqual([]);
@@ -65,7 +65,7 @@ describe('Wadi Ghaim refill app on 10 March 2027', () => {
     expect(layla.forecast!.agile!.releases[0]!.perSprint).toBe(16);
   });
 
-  it('keeps the Qamar patient portal at version 1, its status unchanged', async () => {
+  it('keeps the Qamar patient portal at the version for work step by step, its status unchanged', async () => {
     const qamar = await read('layla', DEMO.project);
     expect(qamar).toMatchObject({ status: 'at_risk', since: '2027-03-08', rule: { version: STATUS_RULE.version } });
     expect(qamar.forecast!.agile).toBeNull();
@@ -74,20 +74,22 @@ describe('Wadi Ghaim refill app on 10 March 2027', () => {
 
 describe('the slow fixture, read day by day', () => {
   const DAYS = ['2027-02-25', '2027-02-28', '2027-03-01', '2027-03-02', '2027-03-03', '2027-03-04', '2027-03-07', '2027-03-08', '2027-03-09', '2027-03-10', '2027-03-11', '2027-03-14', '2027-03-15'];
-  const seen: { day: string; status: string; since: string; building: string[]; reasons: string[]; likely: string | null; warning: string | null }[] = [];
+  const seen: { day: string; status: string; shown: string | null; since: string; building: string[]; reasons: string[]; likely: string | null; warning: string | null }[] = [];
 
   it('reads the same for Layla and Omar on each working day from 25 February to 15 March', async () => {
     for (const day of DAYS) {
       t.day(day);
       const layla = await read('layla', slow.project);
       const omar = await read('omar', slow.project);
-      expect({ day, status: omar.status, since: omar.since, updated: omar.updated, reasons: keys(omar.reasons) }).toEqual({ day, status: layla.status, since: layla.since, updated: layla.updated, reasons: keys(layla.reasons) });
-      expect(omar.building, day).toEqual([]);
+      const same = (v: typeof omar) => ({ day, status: v.status, shown: v.shown, since: v.since, updated: v.updated, reasons: keys(v.reasons) });
+      expect(same(omar)).toEqual(same(layla));
+      expect([omar.building, omar.first, layla.first], day).toEqual([[], [], []]);
       const w = await api('layla').status.warning.query({ projectId: slow.project });
       const toWords = (r: (typeof layla.reasons)[number]) => r as unknown as ReasonForWords;
       seen.push({
         day,
         status: layla.status,
+        shown: layla.shown,
         since: layla.since,
         building: keys(layla.building),
         reasons: keys(layla.reasons),
@@ -99,8 +101,9 @@ describe('the slow fixture, read day by day', () => {
 
   it('records the reason on 25 February, when Sprint 3 closed, and counts it from 11 March 2027', () => {
     const on = (day: string) => seen.find((s) => s.day === day)!;
-    expect(on('2027-02-25')).toMatchObject({ status: 'on_track', building: ['likely_after_contract'] });
-    expect(on('2027-03-10')).toMatchObject({ status: 'on_track', building: ['likely_after_contract'], likely: '2027-12-02' });
+    // On track had stood for more than ten working days by then, so the reason changes nothing before it counts (E24, E185).
+    expect(on('2027-02-25')).toMatchObject({ shown: 'on_track', building: ['likely_after_contract'] });
+    expect(on('2027-03-10')).toMatchObject({ shown: 'on_track', building: ['likely_after_contract'], likely: '2027-12-02' });
   });
 
   it('warns Layla on 10 March of Off track from Thursday 11 March 2027', () => {
@@ -196,19 +199,24 @@ describe('the report blocks of work in sprints (section 17.5)', () => {
   it('gives the client their party\u2019s releases with no likely date until added, flagged, and approved only when included on purpose', async () => {
     const report = await blocksOf('client_progress', 'client', wg.partyClient);
     const releases = report.page.laid[0]!.blocks.find((b) => b.key === 'releases')!;
-    expect(releases.lines[0]!.text).toBe('Release 1: 60 of 96 points done. Planned for 8 April 2027. Its milestone is due on 29 April 2027.');
+    // The client reads how many of the items are done: points are the team's own measure.
+    expect(releases.lines[0]!.text).toBe('Release 1: 17 of 26 items done. Planned for 8 April 2027. Its milestone is due on 29 April 2027.');
     expect(releases.chart).toBeNull();
     expect(report.page.flagged.blocks).not.toContain('releases');
     // The sprint that ended in the period, Sprint 3, with only the items shared with Wadi Ghaim Pharmacies, and no burndown.
     const sprints = report.page.laid[0]!.blocks.find((b) => b.key === 'sprints')!;
-    expect(sprints.lines[0]!.text).toBe('Sprint 3, 14 Feb to 25 Feb 2027, closed with 17 of 20 points done.');
+    expect(sprints.lines[0]!.text).toBe('Sprint 3, 14 Feb to 25 Feb 2027, closed with 5 of 6 items done.');
     expect(sprints.lines.some((l) => l.text === 'Choose a branch for pick-up: not done, carried over.')).toBe(true);
     expect(sprints.chart).toBeNull();
+    expect(JSON.stringify(report.page.laid)).not.toMatch(/\d points?\b/);
     const added = await api('layla').reports.setParts.mutate({ id: report.id, version: report.page.version, add: ['forecast'], remove: [] });
     const flagged = await api('layla').reports.get.query({ projectId: wg.project, id: report.id, locale: 'en' });
     if (flagged.view !== 'manager') throw new Error('Layla manages the project');
     expect(flagged.flagged.blocks).toContain('releases');
-    expect(flagged.laid[0]!.blocks.find((b) => b.key === 'releases')!.chart?.title).toBe('Release 1 is likely done by 22 April 2027 at the pace so far, before its due date, 29 April 2027.');
+    // Counted in items, and still the one likely date that the project's own pages give.
+    const drawn = flagged.laid[0]!.blocks.find((b) => b.key === 'releases')!.chart!;
+    expect(drawn.title).toBe('Release 1 is likely done by 22 April 2027 at the pace so far, before its due date, 29 April 2027.');
+    expect(JSON.stringify(drawn)).not.toMatch(/\d points?\b/);
     await expect(api('layla').reports.approve.mutate({ id: report.id, version: added.version, includeOnPurpose: false })).rejects.toThrow();
     await expect(api('layla').reports.approve.mutate({ id: report.id, version: added.version, includeOnPurpose: true })).resolves.toMatchObject({ version: expect.any(Number) });
   });
@@ -271,6 +279,9 @@ describe('"Since you last looked" on a project with sprints (section 17.6)', () 
     const hours = sami.items.find((i) => i.name === 'Show each branch\u2019s opening hours')!;
     await api('yousef').standup.answer.mutate({ projectId: wg.project, sprintId: answer.sprint!.id, personId: sami.id, todayLine: null, stuck: [{ taskId: hours.id, line: 'Waiting for the branch hours from Wadi Ghaim.' }], version: null });
     const accepted = (await api('reem').sprintReview.waiting.query({ projectId: wg.project }))[0]!;
+    // What it had to do comes with it, the same as in the backlog that is shared with her.
+    expect(accepted.criteria).toEqual((await api('reem').backlog.shared.query({ projectId: wg.project })).items.find((i) => i.id === accepted.id)!.criteria);
+    expect(accepted.criteria.length).toBeGreaterThan(0);
     await api('reem').sprintReview.answer.mutate({ projectId: wg.project, taskId: accepted.id, outcome: 'accepted', reason: null });
     const layla = await api('layla').since.list.query({ projectId: wg.project, space: 'today' });
     const texts = layla.lines.map((l) => sinceLineText('en', l));

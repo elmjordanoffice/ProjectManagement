@@ -1,7 +1,7 @@
 /** One lesson from another project that fits this one: what it cost or saved last time, what to do this time, why it fits, and what a manager makes of it. */
 import { View } from 'react-native';
 import type { CostOrSaving } from '@almodeer/domain';
-import { fitsLine, knowledgePageWords, slipSum, textDirection } from '@almodeer/i18n';
+import { fitsLine, isolateName, knowledgePageWords, slipSum, textDirection } from '@almodeer/i18n';
 import { marks } from '@almodeer/tokens';
 import { Act, Acts, Col, Cols, Done, Go, NotSaved, Target, useLanding, useLook, usePage, Words, type Press } from '../../kit';
 import { useStacked } from '../../kit/parts/Rows';
@@ -27,7 +27,7 @@ export function Opens({ to, level, as = 'name', tight = false, children }: { to:
   );
 }
 
-/** What it cost or saved, and how long that is beside the others. It is solid: it has happened. `over`: it stands over the lesson, not beside it. */
+/** What it cost or saved, and how long that is beside the others: a cost is solid, and what was saved an outline, so a loss and a gain are never the same bar. `over`: it stands over the lesson, not beside it. */
 function Last({ cost, digits, all, over }: { cost: CostOrSaving | null; digits: number; all: readonly (CostOrSaving | null)[]; over: boolean }) {
   const { c, locale } = useLook();
   const { last } = knowledgePageWords(locale);
@@ -50,7 +50,7 @@ function Last({ cost, digits, all, over }: { cost: CostOrSaving | null; digits: 
         </Words>
         {over ? said : null}
       </View>
-      <View style={{ height: marks.bar.thick, borderRadius: marks.bar.thick / 2, backgroundColor: c.ink, width: `${Math.max(3, Math.round(lengthOf(cost, all) * 100))}%` }} />
+      <View style={{ height: marks.bar.thick, borderRadius: marks.bar.thick / 2, ...(cost.kind === 'cost' ? { backgroundColor: c.ink } : { borderWidth: 2, borderColor: c.ink }), width: `${Math.max(3, Math.round(lengthOf(cost, all) * 100))}%` }} />
       {over ? null : said}
     </View>
   );
@@ -82,23 +82,31 @@ export function ThisTime({ large = false, children }: { large?: boolean; childre
   );
 }
 
+/** Where the page goes once a lesson has its answer. */
+export const answeredPlace = (lessonId: string) => `answered:${lessonId}`;
+
 export interface AnswersOf {
   offer: Pick<Offer, 'lessonId' | 'answer' | 'riskId' | 'touches'>;
+  /** Its title where it is one of several: whoever hears the page is told which of them a press is for. */
+  among?: string;
   cost: CostOrSaving | null;
   /** It holds the page's one orange action. */
   leads: boolean;
   onOwner: (of: Touch) => void;
+  /** Opens what words it as a risk of the open project. */
+  onRisk: () => void;
   /** It has its answer, and stays where it is until the page is left. */
   onAnswered?: () => void;
 }
 
 /** What a manager makes of it: the one thing it asks for here, and whether it is useful. An answer that was given is said in their place. */
-export function Answers({ offer, cost, leads, onOwner, onAnswered }: AnswersOf) {
+export function Answers({ offer, among, cost, leads, onOwner, onRisk, onAnswered }: AnswersOf) {
   const { layout, locale } = useLook();
   const w = knowledgePageWords(locale);
   const phone = layout === 'phone';
   const land = useLanding();
-  const place = `answered:${offer.lessonId}`;
+  const place = answeredPlace(offer.lessonId);
+  const called = (words: string) => (among ? `${words}: ${isolateName(locale, among)}` : undefined);
   const give = useAnswer(offer.lessonId, () => {
     onAnswered?.();
     land(place);
@@ -108,7 +116,7 @@ export function Answers({ offer, cost, leads, onOwner, onAnswered }: AnswersOf) 
       <Acts>
         <Done words={{ useful: w.did.useful, not_relevant: w.did.notHere, made_risk: w.did.made }[offer.answer]} landing={place} />
         {offer.riskId ? (
-          <Act small href={`/plan/risks?entry=${offer.riskId}`}>
+          <Act small href={`/plan/risks?entry=${offer.riskId}`} said={called(w.openRisk)}>
             {w.openRisk}
           </Act>
         ) : null}
@@ -116,15 +124,15 @@ export function Answers({ offer, cost, leads, onOwner, onAnswered }: AnswersOf) 
     );
   const step = stepOf(offer.touches, cost);
   const busy = (answer: string) => give.isPending && give.variables === answer;
-  const press = (answer: 'useful' | 'not_relevant' | 'made_risk') => () => !give.isPending && give.mutate(answer);
-  const first = step.is === 'owner' ? { words: w.give[step.of.kind], onPress: () => onOwner(step.of), waiting: false } : step.is === 'risk' ? { words: w.makeRisk, onPress: press('made_risk'), waiting: busy('made_risk') } : { words: w.useful, onPress: press('useful'), waiting: busy('useful') };
+  const press = (answer: 'useful' | 'not_relevant') => () => !give.isPending && give.mutate(answer);
+  const first = step.is === 'owner' ? { words: w.give[step.of.kind], onPress: () => onOwner(step.of), waiting: false } : step.is === 'risk' ? { words: w.makeRisk, onPress: onRisk, waiting: false } : { words: w.useful, onPress: press('useful'), waiting: busy('useful') };
   const useful = (
-    <Act key="useful" small waiting={busy('useful')} onPress={press('useful')}>
+    <Act key="useful" small waiting={busy('useful')} onPress={press('useful')} said={called(w.useful)}>
       {w.useful}
     </Act>
   );
   const lead = leads ? (
-    <Go wide={phone} waiting={first.waiting} onPress={first.onPress}>
+    <Go wide={phone} waiting={first.waiting} onPress={first.onPress} said={called(first.words)}>
       {first.words}
     </Go>
   ) : null;
@@ -137,7 +145,7 @@ export function Answers({ offer, cost, leads, onOwner, onAnswered }: AnswersOf) 
             lead
           )
         ) : step.is === 'owner' ? (
-          <Act small onPress={first.onPress}>
+          <Act small onPress={first.onPress} said={called(first.words)}>
             {first.words}
           </Act>
         ) : (
@@ -145,11 +153,11 @@ export function Answers({ offer, cost, leads, onOwner, onAnswered }: AnswersOf) 
         )}
         {(leads && step.is !== 'useful') || (!leads && step.is === 'owner') ? useful : null}
         {!leads && step.is === 'risk' ? (
-          <Act small waiting={first.waiting} onPress={first.onPress}>
+          <Act small onPress={first.onPress} said={called(first.words)}>
             {first.words}
           </Act>
         ) : null}
-        <Act small waiting={busy('not_relevant')} onPress={press('not_relevant')}>
+        <Act small waiting={busy('not_relevant')} onPress={press('not_relevant')} said={called(w.notHere)}>
           {w.notHere}
         </Act>
       </Acts>
@@ -165,7 +173,7 @@ export function whyFits(at: { locale: 'en' | 'ar'; today: string }, offer: Pick<
   return why ? whyLines(at.locale, [why])[0]! : null;
 }
 
-export function OfferRow({ offer, lesson, all, today, first, ...of }: Omit<AnswersOf, 'cost' | 'offer'> & { offer: Offer; lesson: OrgLesson | null; all: readonly (CostOrSaving | null)[]; today: string; first: boolean }) {
+export function OfferRow({ offer, lesson, all, today, first, ...of }: Omit<AnswersOf, 'cost' | 'offer' | 'among'> & { offer: Offer; lesson: OrgLesson | null; all: readonly (CostOrSaving | null)[]; today: string; first: boolean }) {
   const { c, layout, locale } = useLook();
   const cost = lesson?.costOrSaving ?? null;
   const why = whyFits({ locale, today }, offer);
@@ -190,7 +198,7 @@ export function OfferRow({ offer, lesson, all, today, first, ...of }: Omit<Answe
   const next = offer.nextTime ? <ThisTime>{offer.nextTime}</ThisTime> : null;
   const answers = (
     <View style={{ marginTop: phone ? 8 : 4 }}>
-      <Answers offer={offer} cost={cost} {...of} />
+      <Answers offer={offer} among={offer.title} cost={cost} {...of} />
     </View>
   );
   return (

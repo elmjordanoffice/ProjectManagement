@@ -6,6 +6,7 @@ import all from '../answers/p1-all.json';
 import mine from '../answers/p1-mine.json';
 import sponsors from '../answers/p1-sponsor.json';
 import today from '../answers/p1-today.json';
+import { Pressed, type Name } from '../pressed';
 import { Refused, served, type Answers } from '../served';
 import { sprintsNear } from '../answers/sprintDays';
 import { toCheck } from '../answers/toCheck';
@@ -37,9 +38,9 @@ const there = today as unknown as Answers & { 'matters.list': List; 'status.fini
 const qamar: List = { ...there['matters.list'], people: 1 };
 const lists = { ...layla['matters.list'], [QAMAR]: qamar };
 
-const lesson = (projectId: string, title: string, score: number): TodayLessonOffer => ({ lessonId: `${projectId} ${score}`, projectName: 'Qamar lab results app', projectCode: 'QLR', title, whatHappened: null, nextTime: null, tags: [], recordedOn: '2026-09-20', score, why: [], answer: null, riskId: null, touches: [] });
+const lesson = (projectId: string, title: string, score: number): TodayLessonOffer => ({ lessonId: `${projectId} ${score}`, projectName: 'Qamar lab results app', projectCode: 'QLR', title, whatHappened: null, nextTime: null, tags: [], recordedOn: '2026-09-20', score, why: [], answer: null, riskId: null, touches: [], saved: title.startsWith('Training') });
 const LESSONS = [lesson(QAMAR, 'Training clinic staff in groups of eight worked.', 9), lesson(QAMAR, 'Ask for the anonymised test data before the design is signed: it took the client five weeks.', 7), lesson(QAMAR, 'The hospital’s firewall rules needed their own request and three approvals.', 5)];
-const silence = (over: Partial<NotHeardLine>): NotHeardLine => ({ key: 'k', kind: 'commitment', recordId: 'r', taskId: null, name: '', neededOn: '2027-03-21', lastWordOn: null, parentKey: null, party: null, due: null, sentOn: null, clause: null, silenceAccepts: false, documentKind: null, sequence: null, asked: null, messageId: null, ask: null, ...over });
+const silence = (over: Partial<NotHeardLine>): NotHeardLine => ({ key: 'k', kind: 'commitment', recordId: 'r', taskId: null, name: '', neededOn: '2027-03-21', lastWordOn: null, parentKey: null, party: null, due: null, sentOn: null, clause: null, silenceAccepts: false, documentKind: null, sequence: null, heard: null, asked: null, messageId: null, ask: null, ...over });
 const CLIENT = { id: 'p', name: 'Qamar Health Cluster' };
 const SILENT = [
   silence({ key: 'party', kind: 'party', name: CLIENT.name, neededOn: '2027-02-28', lastWordOn: '2027-02-17', party: CLIENT }),
@@ -47,7 +48,7 @@ const SILENT = [
   silence({ key: 'messaging', name: 'Build secure messaging', neededOn: '2027-03-21' }),
 ];
 const digest = (said: Said, projectId: string, over: Partial<TodayDigest> = {}): TodayDigest => ({ ...said['today.project'][projectId]!, ...over });
-const own = (over: Partial<TodayDigest['own'][number]>): TodayDigest['own'][number] => ({ taskId: 't', name: '', due: null, otherDue: null, overdue: false, lateBy: 0, reasons: [], heldUp: false, heldUpBy: [], forProjectTeam: false, waiting: 0, teamWaits: false, downstream: 0, row: 0, checkedToday: false, ...over });
+const own = (over: Partial<TodayDigest['own'][number]>): TodayDigest['own'][number] => ({ taskId: 't', name: '', milestone: false, due: null, otherDue: null, overdue: false, lateBy: 0, reasons: [], heldUp: false, heldUpBy: [], forProjectTeam: false, waiting: 0, teamWaits: false, downstream: 0, row: 0, checkedToday: false, ...over });
 const digests: Record<string, TodayDigest> = {
   [QAMAR]: digest(layla, QAMAR, {
     own: [own({ taskId: 'accepted', name: 'Getting the solution design accepted', due: '2027-03-07', overdue: true, lateBy: 3, waiting: 3 })],
@@ -107,8 +108,8 @@ function living(start: Record<string, List>): Answers {
   };
 }
 
-const manager = (over: Answers = {}, start = lists) =>
-  served({ at: '/today/all', answers: { ...there, ...living(start), 'projects.list': layla['projects.list'], 'status.finishes': there['status.finishes'], 'today.project': by(digests), 'today.archivedDue': [], 'today.prepare': { recorded: [] }, 'since.list': news, ...over } }, AllRoute);
+const manager = (over: Answers = {}, start = lists, Page: () => React.ReactNode = AllRoute) =>
+  served({ at: '/today/all', answers: { ...there, ...living(start), 'projects.list': layla['projects.list'], 'status.finishes': there['status.finishes'], 'today.project': by(digests), 'today.archivedDue': [], 'today.prepare': { recorded: [] }, 'since.list': news, ...over } }, Page);
 const emptied = (said: Record<string, List>) => Object.fromEntries(Object.entries(said).map(([id, list]) => [id, { ...list, matters: [] }]));
 const quiet = { [QAMAR]: digest(layla, QAMAR), [WADI]: digest(layla, WADI) };
 
@@ -142,11 +143,19 @@ const handedOver = there['status.finishes'].map((one) => (one.projectId === WADI
 /** Nothing has been finished yet, so nothing is forecast. */
 const tooSoon = there['status.finishes'].map((one) => ({ ...one, status: 'on_track' as const, finish: { ...one.finish!, restToPlan: null, atPace: null } }));
 
-/** Today over all of a person's projects. */
+/** The first one is something that worked, so what may happen here is asked of one of the others. */
+const LESSON_RISK: readonly Name[] = [/^(Two more|درسان آخران)/, ['Make it a risk', 'تحويله إلى خطر']];
+
 export default {
   day: manager(),
   /** The reader's own words for some of it, longer and more of it. */
   longer: manager({}, asked),
+  /** A lesson of another project, asked what may happen in this one. */
+  lessonRisk: manager({}, lists, () => (
+    <Pressed each={LESSON_RISK}>
+      <AllRoute />
+    </Pressed>
+  )),
   failed: manager({ 'matters.list': by({ [QAMAR]: qamar }), 'today.project': by({ [QAMAR]: digests[QAMAR]! }) }),
   lost: manager({ 'matters.list': unread }),
   clear: manager({ 'today.project': by({ ...digests, [QAMAR]: { ...digests[QAMAR]!, own: [] } }) }, emptied(lists)),

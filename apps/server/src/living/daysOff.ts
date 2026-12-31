@@ -1,0 +1,34 @@
+/**
+ * The contract's own day behind a due date of the Schedule. A clause that says "ready by 15 May", a Saturday, is kept in the
+ * Schedule as Thursday 13 May, the last working day before it, and lateness is counted from there: so whoever reads the date
+ * is told both (docs/living-plans.md 4.4). The day is read from the clause that the due date names, and never guessed.
+ */
+import { sql, type Tx } from '@almodeer/db';
+import { datesIn } from '@almodeer/documents';
+import { addCalendarDays, dayOffBehind, namesClause, type DayOff, type WorkCalendar } from '@almodeer/domain';
+
+/** A due date of the Schedule, and the clause it was entered with: "Annex B, B.5". */
+export interface DatedBy {
+  id: string;
+  deadline: string | null;
+  deadlineSource: string | null;
+}
+
+/** The day off behind each due date that stands for one, by its task, from the clauses this reader may read; `as`, from those a sponsor may. */
+export async function daysOff(tx: Tx, projectId: string, tasks: readonly DatedBy[], cal: WorkCalendar, as?: 'sponsor'): Promise<Map<string, DayOff>> {
+  // Only a day with a day off after it can stand for one, and only a clause that is named can be read.
+  const asked = tasks.flatMap((t) => (t.deadline && t.deadlineSource && !cal.isWorkday(addCalendarDays(t.deadline, 1)) ? [{ id: t.id, due: t.deadline, source: t.deadlineSource }] : []));
+  if (!asked.length) return new Map();
+  const clauses = (
+    await tx.execute<{ clause: string; text: string }>(
+      sql`select p.clause_ref as clause, p.text from passage p join source_document d on d.id = p.document_id
+          where d.project_id = ${projectId} and d.kind in ('contract', 'annex')${as ? sql` and ${as}::project_role = any (d.shared_with_roles)` : sql``} and p.clause_ref = any(${sql.param(asked.map((a) => a.source.trim().split(/\s+/).at(-1)!))}::text[])`,
+    )
+  ).rows;
+  return new Map(
+    asked.flatMap(({ id, due, source }): [string, DayOff][] => {
+      const off = dayOffBehind(due, clauses.filter((c) => namesClause(source, c.clause)).flatMap((c) => [...datesIn(c.text)]), cal);
+      return off ? [[id, off]] : [];
+    }),
+  );
+}

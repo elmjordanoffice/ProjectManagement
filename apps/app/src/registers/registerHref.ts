@@ -1,6 +1,6 @@
 /**
- * Where each register lives (docs/spaces-and-registers.md section 3.3): its sub-page of Plan, its view
- * and filter, and an entry opened as a sheet with `entry=`. Every link to a register is built here, so
+ * Where each register lives (docs/spaces-and-registers.md section 3.3): its sub-page of Plan or, for the
+ * lessons, of Run, its view and filter, and an entry opened as a sheet with `entry=`. Every link to a register is built here, so
  * a gap check's fix, a draft count and a search result open the same place.
  */
 import type { GapRegister, RegisterKind } from '@almodeer/domain';
@@ -13,7 +13,7 @@ const PLACES: Record<RegisterPlace, { path: string; query: Record<string, string
   assumptions: { path: '/plan/risks', query: { view: 'raid', filter: 'assumptions' } },
   issues: { path: '/plan/risks', query: { view: 'raid', filter: 'issues' } },
   dependencies: { path: '/plan/risks', query: { view: 'raid', filter: 'dependencies' } },
-  lessons: { path: '/plan/decisions', query: { view: 'lessons' } },
+  lessons: { path: '/run/lessons', query: {} },
   benefits: { path: '/plan/scope', query: { view: 'benefits' } },
   deliverables: { path: '/plan/scope', query: {} },
   responsibilities: { path: '/plan/team', query: { view: 'responsibilities' } },

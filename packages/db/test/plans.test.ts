@@ -503,6 +503,74 @@ describe('moving stage', () => {
   });
 });
 
+describe('the day a stage was left (migration 0207)', () => {
+  /** A move as the trail has had it since before it kept the day. */
+  const before = (from: string, to: string, at: string) => [DEMO.org, DEMO.project, U.layla.id, { from, to }, at];
+  const moved = async (all: unknown[][]) => {
+    const owner = await Conn.open('owner');
+    try {
+      await owner.commitAs(null, null, async (q) => {
+        await q("delete from audit_event where project_id = $1 and action = 'project.stage'", [DEMO.project]);
+        for (const one of all) await q("insert into audit_event (id, org_id, project_id, actor_user_id, action, subject_type, subject_id, details, at) values (app.uuidv7(), $1, $2, $3, 'project.stage', 'project', $2, $4, $5)", one);
+      });
+    } finally {
+      await owner.close();
+    }
+  };
+  const left = async (q: Query) => (await q('select stage, left_on::text as day from app.stages_left($1)', [DEMO.project])).map((r) => [r.stage, r.day]);
+  const go = async (q: Query, to: string, today: string) => {
+    await q("select set_config('app.today', $1, true)", [today]);
+    const v = Number((await q('select version from project where id = $1', [DEMO.project]))[0]!.version);
+    await q('select app.set_stage($1, $2, $3)', [DEMO.project, to, v]);
+  };
+
+  it('is the last day the project moved on from it, and only of the stages behind the one it is in', async () => {
+    // Late in the evening in London it was the next day in Riyadh. Planning was left, gone back to, and left again.
+    await moved([before('initiating', 'planning', '2026-10-01T22:30:00Z'), before('planning', 'executing', '2026-10-20T09:00:00Z'), before('executing', 'planning', '2026-10-25T09:00:00Z'), before('planning', 'executing', '2026-11-02T09:00:00Z')]);
+    await app.as(U.layla.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      // It stands in Starting up, whatever it was moved on from before.
+      expect(await left(q)).toEqual([]);
+      const real = String((await q("select (now() at time zone 'Asia/Riyadh')::date::text as d"))[0]!.d);
+      await go(q, 'closing', real);
+      // Delivering was gone back from and then skipped, so no day is told of it; the move to Closing left Starting up again.
+      expect(await left(q)).toEqual([
+        ['initiating', real],
+        ['planning', '2026-11-02'],
+      ]);
+    });
+  });
+
+  it('is the project’s day, also for a move from before the trail kept it', async () => {
+    await moved([before('initiating', 'planning', '2026-10-01T22:30:00Z')]);
+    const owner = await Conn.open('owner');
+    try {
+      await owner.commitAs(null, null, (q) => q("update project set phase = 'planning' where id = $1", [DEMO.project]));
+      await app.as(U.layla.id, DEMO.org, async (q) => expect(await left(q)).toEqual([['initiating', '2026-10-02']]));
+    } finally {
+      await owner.commitAs(null, null, (q) => q("update project set phase = 'initiating' where id = $1", [DEMO.project]));
+      await owner.close();
+    }
+  });
+
+  it('is told, without who moved it, to whoever reads the checks, and to nobody else', async () => {
+    await moved([]);
+    await app.as(U.layla.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      await go(q, 'planning', '2027-03-12');
+      const rows = await q('select * from app.stages_left($1)', [DEMO.project]);
+      expect(rows.map((row) => Object.keys(row))).toEqual([['stage', 'left_on']]);
+      for (const who of [U.layla, U.hana, U.yousef, U.omar, U.faris]) {
+        await actAs(q, who.id);
+        expect(await left(q), who.name).toEqual([['initiating', '2027-03-12']]);
+      }
+      await actAs(q, U.salma.id);
+      expect(await left(q), 'the client’s representative').toEqual([]);
+    });
+    await app.as(OTHER.pm.id, OTHER.org, async (q) => expect(await left(q), 'another organisation').toEqual([]));
+  });
+});
+
 describe('the audit trail', () => {
   it('records drafts, edits, approvals, answers, sent emails, marks and stage moves, without their words', async () => {
     await app.as(U.layla.id, DEMO.org, async (raw) => {

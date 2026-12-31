@@ -43,7 +43,7 @@ export function SearchPanel(props: SearchPanelProps) {
   useWayBack(phone, onClose);
   return (
     <Modal visible transparent {...goes} onRequestClose={onClose} {...domProps({ 'aria-label': m.nav.search })}>
-      <View style={{ flex: 1, direction: dir, alignItems: 'center' }}>
+      <View onAccessibilityEscape={onClose} style={{ flex: 1, direction: dir, alignItems: 'center' }}>
         {phone ? (
           <Grown how="menu" place="search" corner={dir === 'rtl' ? '25% 5%' : '75% 5%'} dims={dims} style={{ position: 'absolute', inset: 0 }}>
             <Glass kind="panel" radius={0} stands="whole" style={{ flex: 1 }} inner={{ paddingTop: insets.top, paddingBottom: insets.bottom }}>
@@ -83,15 +83,17 @@ function Inside({ onClose, words, onWords, where, groups, onAsk, status, answer,
   const [chosen, setChosen] = useState({ of: words, at: 0, moved: false });
   const now = chosen.of === words ? chosen : { of: words, at: 0, moved: false };
   const at = Math.min(now.at, rows.length - 1);
-  // A finger opens what it touches, so nothing stands chosen for it until the arrows of a keyboard are used.
-  const shown = (!touch && !phone && !answer) || now.moved ? rows[at] : undefined;
+  // With words typed the first stands chosen, for Enter. An empty field only offers, so there nothing is chosen until the arrows
+  // are used; nor for a finger, which opens what it touches.
+  const shown = (typed && !touch && !phone && !answer) || now.moved ? rows[at] : undefined;
   const idOf = (row: Row) => ('found' in row ? row.found.id : `${base}-${row.key}`);
   const id = shown ? idOf(shown) : undefined;
   useEffect(() => {
     if (isWeb && id) document.getElementById(id)?.scrollIntoView({ block: 'nearest' });
   }, [id]);
 
-  const move = (by: 1 | -1) => setChosen({ of: words, at: rows.length ? (at + by + rows.length) % rows.length : 0, moved: true });
+  // From nothing chosen, down leads to the first and up to the last.
+  const move = (by: 1 | -1) => setChosen({ of: words, at: rows.length ? ((shown ? at : by === 1 ? -1 : 0) + by + rows.length) % rows.length : 0, moved: true });
   const enter = () => {
     const row = shown ?? (asks ? rows.find((r) => 'ask' in r) : undefined);
     if (!row) return;

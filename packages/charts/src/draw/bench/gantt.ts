@@ -1,6 +1,6 @@
 import { isoOfDay, monthStarts } from '../../time';
-import { diamond, spanBar } from '../marks';
-import { across, box, down, type DayScale, type Shape } from '../shapes';
+import { contractDay, diamond, spanBar } from '../marks';
+import { across, box, type DayScale, type Shape } from '../shapes';
 
 /**
  * The Schedule's drawing: every piece of work on its days, in one row, on one scale that runs from the reading side.
@@ -94,7 +94,8 @@ function pastDays(from: number, to: number, y: number): Shape[] {
 /** The dots from a place that has been left. */
 const trace = (from: number, to: number, y: number): Shape[] => (to - from > 3 ? [{ d: across(from, to, y), line: 'planned', width: OUTLINE, dash: '1.5 3' }] : []);
 
-const upright = (x: number, y: number, reach: number): Shape => ({ d: down(x, y - reach, y + reach), line: 'ink', width: 1.75, round: true });
+/** A date that only the plan gives it: lower than the contract's, and grey. */
+const ownDay = (x: number, y: number, reach: number): Shape => ({ ...contractDay(x, y, reach - 3), line: 'control' });
 
 /** Room between a milestone's middle and what stands next to it, so that each can be read. */
 const BESIDE = 9;
@@ -150,14 +151,15 @@ export function ganttMarks(work: GanttWork, scale: DayScale, y: number, { readin
       reached.push(now);
     }
     for (const day of work.dues) {
-      over.push(upright(middle(day), y, reach));
+      over.push(contractDay(middle(day), y, reach));
       reached.push(middle(day) - 1, middle(day) + 1);
     }
     if (work.own !== null && !work.done) {
-      over.push(upright(middle(work.own), y, reach - 3));
+      over.push(ownDay(middle(work.own), y, reach));
       reached.push(middle(work.own) - 1, middle(work.own) + 1);
     }
-    const past = next !== null && work.dues.length > 0 && next[1] > work.dues[0]!;
+    const owed = work.dues[0] ?? work.own;
+    const past = next !== null && (work.late || (owed !== null && next[1] > owed));
     over.push(...diamond(work.done ? 'met' : next ? 'forecast' : 'promised', x, y, { r: 6, tone: past ? 'late' : 'ink' }));
     return give({ from: x - 7, to: x + 7, stone: true }, [x - 7, x + 7]);
   }
@@ -202,11 +204,11 @@ export function ganttMarks(work: GanttWork, scale: DayScale, y: number, { readin
   }
   // The contract's date stands taller than one the row owes only to its plan.
   for (const day of work.dues) {
-    over.push(upright(middle(day), y, reach));
+    over.push(contractDay(middle(day), y, reach));
     reached.push(middle(day) - 1, middle(day) + 1);
   }
   if (work.own !== null) {
-    over.push(upright(middle(work.own), y, reach - 3));
+    over.push(ownDay(middle(work.own), y, reach));
     reached.push(middle(work.own) - 1, middle(work.own) + 1);
   }
   return give({ from: next ? from : planned[0], to, stone: false }, next ? [work.share > 0 ? Math.max(now, from) : from, to] : planned);
@@ -264,6 +266,8 @@ export interface GanttWords {
   at: 'start' | 'end';
   /** They take two lines. */
   two: boolean;
+  /** They had no room beside a line, so they stand on it, on a ground of their own. */
+  crosses: boolean;
 }
 
 export interface GanttSay {
@@ -291,18 +295,19 @@ export function ganttWords(says: readonly GanttSay[], marks: Pick<GanttMarks, 'f
   const place = (w: number): Pick<GanttWords, 'x' | 'at'> | null => (free(after, after + w) ? { x: after, at: 'start' } : free(before - w, before) ? { x: before, at: 'end' } : null);
   for (const [say, { width: whole, narrow, state }] of says.entries()) {
     const one = place(whole);
-    if (one) return { say, width: whole, two: false, ...one };
+    if (one) return { say, width: whole, two: false, crosses: false, ...one };
     if (!tall || !state || narrow >= whole) continue;
     const wide = Math.min(whole, Math.max(narrow, whole * 0.58));
     for (const w of [wide, narrow]) {
       const pair = place(w);
-      if (pair) return { say, width: w, two: true, ...pair };
+      if (pair) return { say, width: w, two: true, crosses: false, ...pair };
     }
   }
   const last = says.findLastIndex((s) => s.state);
   if (last < 0) return null;
   const { width: whole } = says[last]!;
-  return after + whole <= width ? { say: last, x: after, width: whole, at: 'start', two: false } : { say: last, x: Math.max(before, whole), width: whole, at: 'end', two: false };
+  const there = { say: last, width: whole, two: false, crosses: true };
+  return after + whole <= width ? { ...there, x: after, at: 'start' } : { ...there, x: Math.max(before, whole), at: 'end' };
 }
 
 export interface GanttAxis {

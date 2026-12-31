@@ -19,6 +19,8 @@ const WORDS = {
 
 /** A clause's number: "4.4", "10", "5-2", "12.1(b)". */
 const NUMBER = /^\d+(?:[.\-]\d+)*(?:\s?\([a-z0-9]+\)|[a-z])?$/i;
+/** A clause numbered within its annex: "B.3". */
+const ANNEXED = /^[A-J]\.\d+(?:\.\d+)*$/i;
 const CLAUSE = [/^clause\s+(.+)$/i, /^البند\s+(.+)$/];
 const ANNEX = [/^annex\s+(\S+?)(?:\s*[,،]\s*(.+))?$/i, /^الملحق\s+\(?([^\s(),،]+?)\)?(?:\s*[,،]\s*(.+))?$/];
 
@@ -48,7 +50,7 @@ export function clauseLabel(locale: Locale, ref: string): string {
   if (NUMBER.test(text)) return interpolate(w.clause, { ref: text });
   for (const pattern of CLAUSE) {
     const number = pattern.exec(text)?.[1]?.trim();
-    if (number && NUMBER.test(number)) return interpolate(w.clause, { ref: number });
+    if (number && (NUMBER.test(number) || ANNEXED.test(number))) return interpolate(w.clause, { ref: own(locale, number) });
   }
   for (const pattern of ANNEX) {
     const match = pattern.exec(text);

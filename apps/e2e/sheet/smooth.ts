@@ -14,11 +14,13 @@ import { chromium, type Browser, type Locator, type Page } from '@playwright/tes
 import { buildSheet } from './build.ts';
 import { cards } from './cards.ts';
 import { deputy } from './deputy.ts';
+import { hands } from './hands.ts';
 import { hold, nothingLeft, pick, settle, step, STEP, type Check, type Lang } from './held.ts';
 import { moments } from './moments.ts';
 import { morning } from './morning.ts';
 import { rulers } from './ruler.ts';
 import { tabBar } from './tabBar.ts';
+import { trying } from './trying.ts';
 import { atRest, openStory, steady } from './picture.ts';
 
 interface Box {
@@ -323,7 +325,7 @@ const slow: Check[] = Object.entries(boxes).flatMap(([name, of]) =>
 /** What opens each of these stands where something in it can be pressed. */
 const over: [string, Pick<Check, 'story' | 'width' | 'height'>, (lang: Lang) => string, (page: Page, lang: Lang) => Locator, string][] = [
   ['a sheet on a phone', { story: 'p1-sponsor/decide', width: 390, height: 844 }, (lang) => pick(lang, 'How we know', 'كيف عرفنا ذلك'), (page, lang) => page.getByRole('button', { name: pick(lang, 'How this status is set', 'كيف تُحدَّد هذه الحالة') }), 'aria-expanded'],
-  ['a panel over the page', { story: 'p4-pack/approved', width: 1440 }, (lang) => pick(lang, 'Download', 'تنزيل'), (page) => page.getByRole('radio').last(), 'aria-checked'],
+  ['a panel over the page', { story: 'parts/underchoice', width: 1440 }, (lang) => pick(lang, 'Choose the words', 'اختيار النص'), (page) => page.getByRole('radio').last(), 'aria-checked'],
 ];
 /** How far from there it is pressed, in points, what the browser counts it as, and whether that is a press of its own or the second half of a double one. */
 const counted = [
@@ -643,13 +645,14 @@ const foldChecks: Check[] = Object.entries(folds).map(([name, of]) => ({
   },
 }));
 
-/** How far down the first tile of a page is seen, and where what stands under its row begins. */
+/** How far down the tile beside the first one of a page is seen, and where what stands under their row begins. */
 const row = (page: Page) =>
   page.evaluate(() => {
-    const [first, ...others] = [...document.querySelectorAll('[data-testid^="tile"]')];
-    const { top, bottom } = first!.getBoundingClientRect();
+    const [first, next, ...others] = [...document.querySelectorAll('[data-testid^="tile"]')];
+    const { top, bottom } = next!.getBoundingClientRect();
+    if (Math.abs(first!.getBoundingClientRect().top - top) > 2) throw new Error('nothing stands beside the first tile');
     const under = Math.min(...others.map((one) => one.getBoundingClientRect().top).filter((at) => at > top + 40));
-    const cut = [first!, ...first!.querySelectorAll('*'), first!.parentElement!].filter((one) => one.getAnimations().length > 0 && Math.abs(one.getBoundingClientRect().bottom - bottom) < 1).map((one) => parseFloat(getComputedStyle(one).clipPath.split(' ')[2] ?? '0'));
+    const cut = [next!, ...next!.querySelectorAll('*'), next!.parentElement!].filter((one) => one.getAnimations().length > 0 && Math.abs(one.getBoundingClientRect().bottom - bottom) < 1).map((one) => parseFloat(getComputedStyle(one).clipPath.split(' ')[2] ?? '0'));
     return { foot: bottom - Math.max(0, ...cut), under };
   });
 
@@ -690,7 +693,7 @@ const held = ([1440, 390] as const).flatMap((width) =>
       const help = pick(lang, 'The interface specification.', 'مواصفات الواجهات.');
       if (touched) {
         if (phone) await way.click();
-        await where.getByRole('button', { name: pick(lang, 'Say what would help', 'ما الذي قد يساعد؟') }).click();
+        await where.getByRole('button', { name: pick(lang, 'I need help', 'طلب مساعدة') }).click();
         await box.fill(help);
       }
       await page.evaluate(() => window.dispatchEvent(new Event('news')));
@@ -817,7 +820,7 @@ const waits = ([900, 390] as const).map((width): Check => ({
   },
 }));
 
-const checks: Check[] = [...opensAndGoes, drawnBefore, ...turnedRound, ...calm, ...twice, ...slow, ...atOnce, ...slowInside, ...slowAfter, nowhere, another, thrown, whole, ...foldChecks, beside, ...held, ...waits, ...told, ...moments, ...deputy, ...rulers, ...tabBar, ...morning, ...cards];
+const checks: Check[] = [...opensAndGoes, drawnBefore, ...turnedRound, ...calm, ...twice, ...slow, ...atOnce, ...slowInside, ...slowAfter, nowhere, another, thrown, whole, ...foldChecks, beside, ...held, ...waits, ...told, ...moments, ...deputy, ...rulers, ...tabBar, ...trying, ...morning, ...cards, ...hands];
 
 async function main() {
   const asked = process.argv.slice(2);

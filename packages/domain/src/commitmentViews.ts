@@ -1,9 +1,9 @@
 /**
- * How the Commitments page reads the list (docs/ui/pages/workbench.md section 5): what stands late on its
- * own and what only waits behind it, whom to ask when somebody is held up, and what everything else hangs
- * from. The state of each piece is `troubleOf`'s; nothing here judges it again.
+ * How the app's pages read the list of commitments: what stands late on its own and what only waits behind it,
+ * what everything else hangs from, and what one person has promised. Who waits for whom is `twoListsOf`'s. The
+ * state of each piece is `troubleOf`'s; nothing here judges it again.
  */
-import type { Commitment, HeldUpBy } from './commitments';
+import type { Commitment } from './commitments';
 import { calendarDaysBetween } from './workCalendar';
 import { isAtRisk, isLateOrAtRisk } from './trouble';
 
@@ -28,26 +28,6 @@ const byDue = (a: Commitment, b: Commitment) => a.due.localeCompare(b.due) || a.
 export const shouldHaveStarted = (c: Pick<Commitment, 'kept' | 'overdue' | 'milestone' | 'waitsToStart' | 'start' | 'percentComplete'>, underway: boolean, today: string): boolean =>
   !c.kept && !c.overdue && !c.milestone && !c.waitsToStart && !underway && c.percentComplete === 0 && c.start < today;
 
-/** What stands in somebody's way: their own late work, or the first piece before them that is late. */
-export interface InTheWay extends HeldUpBy {
-  /** It is this person's own. */
-  own: boolean;
-}
-
-/**
- * Whoever holds the first late task on a person's way is the one to ask, never the person who waits for
- * it. Their own late work comes first, since they alone can say when it lands. Null when nothing late
- * stands in their way.
- */
-export function inTheWayOf(list: readonly Commitment[], personId: string): InTheWay | null {
-  const theirs = list.filter((c) => isLateOrAtRisk(c) && c.owners.some((o) => o.personId === personId)).sort((a, b) => a.row - b.row);
-  const own = theirs.find((c) => c.overdue && !c.heldUp);
-  if (own) return { taskId: own.taskId, name: own.name, owners: own.owners.map((o) => o.personId), daysLate: own.lateBy, own: true };
-  const causes = theirs.flatMap((c) => c.heldUpBy);
-  const first = causes.find((cause) => cause.daysLate > 0) ?? causes[0];
-  return first ? { ...first, own: first.owners.includes(personId) } : null;
-}
-
 export interface HoldingUp {
   /** The late pieces that others wait behind, the one that holds the most first. */
   roots: Commitment[];
@@ -58,7 +38,7 @@ export interface HoldingUp {
 /** The late pieces everything hangs from, and what hangs from them. A late piece that only waits is not one of them. */
 export function holdingUp(list: readonly Commitment[]): HoldingUp {
   const index = new Map(list.map((c) => [c.taskId, c]));
-  const roots = list.filter((c) => causeGroupOf(c) === 'own' && c.waitedOnBy.length > 0).sort((a, b) => b.downstream - a.downstream || a.row - b.row);
+  const roots = list.filter((c) => causeGroupOf(c) === 'own' && c.waitedOnBy.some((id) => index.has(id))).sort((a, b) => b.downstream - a.downstream || a.row - b.row);
   const seen = new Set<string>();
   const queue = roots.flatMap((c) => c.waitedOnBy);
   while (queue.length > 0) {

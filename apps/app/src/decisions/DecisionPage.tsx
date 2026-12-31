@@ -32,11 +32,11 @@ import { Yours } from './Yours';
 type Way = { words: string; href: string };
 type PanelId = 'look' | 'sponsor' | 'change' | 'risk' | 'settle' | 'drop' | 'remove';
 
-export default function DecisionPage({ space }: { space: 'plan' | 'run' }) {
+export default function DecisionPage() {
   const { id = '' } = useLocalSearchParams<{ id: string }>();
   const { read, error, retry } = useDecision(id);
   const w = useDecisionWords(read?.of.today ?? '');
-  const back = space === 'plan' ? { words: w.title, href: '/plan/decisions' } : { words: w.runTitle, href: '/run/decisions' };
+  const back = { words: w.title, href: '/run/decisions' };
   if (read?.of.decision.changeRequestId) return <Redirect href={`/plan/scope/changes/${read.of.decision.changeRequestId}` as Href} />;
   // Another decision is another page, with nothing chosen or written on the last.
   if (read) return <Open key={id} read={read} back={back} w={w} />;
@@ -49,7 +49,7 @@ export default function DecisionPage({ space }: { space: 'plan' | 'run' }) {
 
 function Framed({ name, back, children }: { name: string; back: Way; children: ReactNode }) {
   useInFrame({ name, back });
-  return <Brief name={name} back={<BackTo {...back} />} top={children} />;
+  return <Brief name={name} back={<BackTo {...back} />} waiting top={children} />;
 }
 
 const nameOf = (stage: Stage, w: DecisionPageWords) => (stage === 'back' || stage === 'turned' ? w.looked : stage === 'decided' ? w.decision : w.question);
@@ -105,6 +105,14 @@ function Open({ read, back, w }: { read: DecisionRead; back: Way; w: DecisionPag
       />
     ),
   };
+  // On the day it is looked back on, the page asks how it turned out.
+  const line =
+    stage === 'back' ? null : (
+      <>
+        <HowItStands says={headlineOf({ locale, today }, stage, decision)} late={decision.status === 'open' && !!decision.decideBy && decision.decideBy < today} />
+        {stage === 'answer' && ask ? `. ${w.asksYouOf(ask.askedBy, ask.askedOn ?? decision.raisedOn)}` : null}
+      </>
+    );
   return (
     <>
       <Brief
@@ -113,18 +121,11 @@ function Open({ read, back, w }: { read: DecisionRead; back: Way; w: DecisionPag
         end={menu.length ? <Menu label={w.more} groups={menu} button={(way) => <Tool icon={DotsThreeIcon} label={w.more} {...way} />} /> : undefined}
         top={
           <>
-            <Question of={decision} />
-            {/* On the day it is looked back on, the page asks how it turned out. */}
-            {stage === 'back' ? null : <HowItStands says={headlineOf({ locale, today }, stage, decision)} late={decision.status === 'open' && !!decision.decideBy && decision.decideBy < today} />}
-            {stage === 'answer' && ask ? (
-              <Words as="note" tone="mute" style={{ marginTop: 2 }}>
-                {w.asksYouOf(ask.askedBy, ask.askedOn ?? decision.raisedOn)}
-              </Words>
-            ) : null}
+            <Question of={decision} line={line} />
             <Refused error={acts.withdraw.error} />
-            <Body {...at} stage={stage} onPanel={setPanel} onSelf={setSelf} offered={found === 'ready'} />
           </>
         }
+        first={<Body {...at} stage={stage} onPanel={setPanel} onSelf={setSelf} offered={found === 'ready'} />}
       >
         <Band>
           <Comments of={of} w={w} />
@@ -190,22 +191,24 @@ function Body({ read, acts, w, stage, onPanel, onSelf, offered }: BodyProps) {
   const chosen = after ? <WhatWasChosen {...at} dated={stage === 'decided'} /> : null;
   if (phone || !wide)
     return (
-      <View style={{ marginTop: 24, gap: 32 }}>
+      <View style={{ gap: 32 }}>
         {left}
         {stage === 'waits' ? null : written}
         {/* What was decided comes before the day to look back on it; how it turned out, before what was chosen. */}
         {stage === 'decided' ? chosen : null}
+        {/* What is late, and by how much, is read before it is answered. */}
+        {of.slip && !after ? behind : null}
         {does}
         {stage === 'decided' ? null : chosen}
         {stage === 'waits' ? written : null}
         {ifs}
-        {behind}
+        {of.slip && !after ? null : behind}
       </View>
     );
   const even = stage === 'own' || stage === 'answer' || stage === 'ready';
   const beside = left || written || chosen || behind;
   return (
-    <View style={{ marginTop: 40 }}>
+    <View>
       <Cols>
         {beside ? (
           <Col of={even ? 6 : 7}>
@@ -237,7 +240,7 @@ function Slip({ of, w }: { of: Page; w: DecisionPageWords }) {
   const lines = [
     f.saidBy && f.saidOn ? w.slipSaid(f.saidBy, f.saidOn) : null,
     f.waiting > 0 ? pluralise(locale, say.slipWaiting, f.waiting) : say.slipNoneWaiting,
-    f.critical ? say.slipCritical : say.slipNotCritical,
+    f.critical === null ? null : f.critical ? say.slipCritical : say.slipNotCritical,
     f.deadline ? interpolate(f.deadline.source ? say.slipDeadline : say.slipDeadlineNoSource, { date: day(f.deadline.on), source: f.deadline.source ?? '' }) : f.due ? interpolate(say.slipDue, { date: day(f.due) }) : null,
   ].filter((line): line is string => !!line);
   return (

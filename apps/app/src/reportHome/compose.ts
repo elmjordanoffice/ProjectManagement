@@ -1,5 +1,5 @@
 /** What Report's home shows (docs/ui/house-style.md section 9), put together from what the server worked out. Nothing here judges or forecasts anything again. */
-import { finishOf } from '@almodeer/domain';
+import { finishOf, goLiveLands } from '@almodeer/domain';
 import { deliveryWords, finishedText, headlines, joinList, postLaneWords, slipText, type HeadlineAt, type HeadlineSaid, type Locale } from '@almodeer/i18n';
 import type { Lane } from '../drawings/slip/contract';
 import type { ReportListRow } from '../reports/data';
@@ -17,7 +17,7 @@ export function lanesOf({ start, today, forecast, budget }: { start: string | nu
   const lanes: Lane[] = [];
   const finish = forecast && finishOf(forecast);
   if (start && finish?.contract && !finish.finished && !finish.delivered)
-    lanes.push({ kind: 'time', start, today, due: { on: finish.contract.date }, lands: { plan: finish.restToPlan?.on ?? null, pace: finish.atPace?.on ?? null } });
+    lanes.push({ kind: 'time', start, today, due: { on: finish.contract.date }, lands: goLiveLands(finish) });
   if (!budget || budget.forecast.case === 'no_lines') return lanes;
   const { money, forecast: f } = budget;
   if (f.costsTo) lanes.push({ kind: 'money', ...money, budget: String(f.plannedMinor), spent: String(f.spentMinor), spentTo: f.costsTo, lands: { plan: String(f.asBudgetedMinor), pace: f.atRateMinor === null ? null : String(f.atRateMinor) } });
@@ -50,13 +50,13 @@ export interface Sees {
 }
 
 /**
- * What the sponsor sees of the project, in the page's large line. Before there is a plan nobody sees a status, so the line is
- * about the reports. While all is well and the last report to the sponsor is newer than the status, that report is the news.
+ * What the sponsor sees of the project, in the page's large line. Before the project has a status, nobody
+ * sees one, so the line is about the reports, or says so. While all is well and the last report to the sponsor is newer than the status, that report is the news.
  * `sent` is null where it couldn't be read: then nothing is said of it.
  */
-export function sponsorSees(at: HeadlineAt, status: Pick<StatusView, 'shown' | 'since' | 'forecast' | 'sponsorName'> & Parameters<typeof stoodOf>[0], sent: readonly Sent[] | null, start: string | null): Sees {
+export function sponsorSees(at: HeadlineAt, status: Pick<StatusView, 'shown' | 'noStatus' | 'since' | 'sponsorName'> & Parameters<typeof stoodOf>[0], sent: readonly Sent[] | null, start: string | null): Sees {
   const { report } = headlines;
-  if (status.shown === 'on_track' && status.forecast?.case === 'no_schedule') return { says: sent && !sent.length ? report.none(at) : report.early(at), under: 'none' };
+  if (!status.shown) return { says: sent && !sent.length ? report.none(at) : status.noStatus === 'no_schedule' ? report.early(at) : headlines.project.none(at), under: 'none' };
   if (!status.sponsorName || status.shown === 'finished') return { says: standsSaid(at, stoodOf(status), start), under: 'since' };
   if (status.shown !== 'on_track') return { says: report.sees(at, { status: status.shown === 'at_risk' ? 'risk' : 'off' }), under: 'since' };
   const has = !!sent?.some((r) => r.audience === 'sponsor' && r.sentOn !== null && r.sentOn >= status.since);

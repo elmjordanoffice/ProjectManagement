@@ -6,12 +6,14 @@ import { letterOf } from '../../ui/keys';
 import { domProps, isWeb, web } from '../../ui/web';
 import { Ground } from '../Ground';
 import { LookProvider, useLook } from '../look';
+import { pressed } from '../pressed';
 import { Target } from '../Target';
 import { Words } from '../Words';
 import { AskingDeputy } from './asking';
 import type { ByPath, FrameProps, InFrame, Opened, Scroller } from './contract';
 import { DeputyButton } from './DeputyButton';
 import { barForm, isFolded } from './fold';
+import { BehindGlass, OverThePage } from './Glass';
 import { MovedContext, OpenersContext, useOpeners } from './openers';
 import { PageBar, useHeadLine } from './PageBar';
 import { Rail } from './Rail';
@@ -54,9 +56,10 @@ export function Frame(props: FrameProps) {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
       const key = letterOf(e);
-      if (key === 'k') toggle('search');
-      else if (key === 'j' && deputy) toggle('deputy');
-      else if (key === '\\' && layout === 'desktop') fold();
+      if (key === 'k' || (key === 'j' && deputy)) {
+        pressed.byKey();
+        toggle(key === 'k' ? 'search' : 'deputy');
+      } else if (key === '\\' && layout === 'desktop') fold();
       else return;
       e.preventDefault();
     };
@@ -76,7 +79,7 @@ export function Frame(props: FrameProps) {
 
 function Inside({ facts, opened, beside, onOpen, projects, account, deputy, search, notice, children, page, told, tell, scroller, folded, onFold }: FrameProps & { page: ByPath | null; told: InFrame | null; tell: ToFrame['tell']; scroller: Scroller; folded: boolean; onFold: () => void }) {
   const insets = useSafeAreaInsets();
-  const { layout, window, scale, dir, keyboard, still } = useLook();
+  const { appearance, layout, window, scale, dir, keyboard, still } = useLook();
   const phone = layout === 'phone';
   const bare = page?.alone === 'always' || (phone && !!page?.alone);
   const openers = useOpeners();
@@ -102,34 +105,43 @@ function Inside({ facts, opened, beside, onOpen, projects, account, deputy, sear
     setStaying((n) => n + 1);
     return () => setStaying((n) => n - 1);
   }, []);
+  const [lit, setLit] = useState(0);
+  const lights = useCallback(() => {
+    setLit((n) => n + 1);
+    return () => setLit((n) => n - 1);
+  }, []);
   // Whatever hangs from the bar at the head goes with it: its veil too, which ends a little under it.
   const { away, small, unfold, follow } = useFolding(phone && !bare && !staying && !keyboard && !opened, covered + VEIL);
   const inFrame = useMemo<PageInFrame>(() => ({ page: told, line: apart ? line : null, covered, inset, dock, away }), [told, apart, line, covered, inset, dock, away]);
-  const toFrame = useMemo<ToFrame>(() => ({ tell, scroller, clears, follow, stays }), [tell, scroller, clears, follow, stays]);
+  const toFrame = useMemo<ToFrame>(() => ({ tell, scroller, clears, follow, stays, lights }), [tell, scroller, clears, follow, stays, lights]);
   const bars = { facts, opened, onOpen };
   return (
     <OpenersContext.Provider value={openers}>
       <MovedContext.Provider value={moved}>
-        <Ground of={phone && page?.quiet ? 'quiet' : 'paper'} style={{ flex: 1, direction: dir, paddingTop: insets.top - inset }}>
+        <Ground of={(phone && page?.quiet) || (lit && appearance === 'light') ? 'quiet' : 'paper'} style={{ flex: 1, direction: dir, paddingTop: insets.top - inset }}>
           <SkipLink />
           {notice ? <View style={{ paddingHorizontal: 20 }}>{notice}</View> : null}
           <View style={{ flex: 1, minHeight: 0 }}>
-            <PageInFrameContext.Provider value={inFrame}>
-              {bare ? null : phone ? (
-                <PageBar {...bars} page={page} height={bar} onHeight={setBar} small={small} />
-              ) : (
-                <>
-                  {page?.lit ? null : <SideLight />}
-                  {folded ? <Rail {...bars} shared={page?.shared} lit={page?.lit} onUnfold={layout === 'desktop' ? onFold : undefined} /> : <Sidebar {...bars} onFold={onFold} />}
-                </>
-              )}
-              <ToFrameContext.Provider value={toFrame}>
-                <View role="main" nativeID="main" {...domProps({ id: 'main', tabIndex: -1 })} style={[{ flex: 1, minWidth: 0, minHeight: 0, paddingTop: cleared ? 0 : covered }, web({ outlineStyle: 'none' })]}>
-                  {children}
-                </View>
-              </ToFrameContext.Provider>
-            </PageInFrameContext.Provider>
-            {phone && !bare && !writing ? <TabBar {...bars} scroller={scroller} small={small} onUnfold={unfold} /> : null}
+            <OverThePage>
+              <PageInFrameContext.Provider value={inFrame}>
+                {bare ? null : phone ? (
+                  <PageBar {...bars} page={page} height={bar} onHeight={setBar} small={small} />
+                ) : (
+                  <>
+                    {lit ? null : <SideLight />}
+                    {folded ? <Rail {...bars} shared={page?.shared} lit={!!lit} onUnfold={layout === 'desktop' ? onFold : undefined} /> : <Sidebar {...bars} onFold={onFold} />}
+                  </>
+                )}
+                <ToFrameContext.Provider value={toFrame}>
+                  <BehindGlass>
+                    <View role="main" nativeID="main" {...domProps({ id: 'main', tabIndex: -1 })} style={[{ flex: 1, minWidth: 0, minHeight: 0, paddingTop: cleared ? 0 : covered }, web({ outlineStyle: 'none' })]}>
+                      {children}
+                    </View>
+                  </BehindGlass>
+                </ToFrameContext.Provider>
+              </PageInFrameContext.Provider>
+              {phone && !bare && !writing ? <TabBar {...bars} scroller={scroller} small={small} onUnfold={unfold} /> : null}
+            </OverThePage>
             <StoneGoes open={!!(panel && facts.deputy)} phone={phone} still={still} />
             {panel && facts.deputy ? (
               <View {...domProps({ 'data-over': 'deputy' })} pointerEvents="box-none" style={{ position: 'absolute', inset: 0, zIndex: 30 }}>

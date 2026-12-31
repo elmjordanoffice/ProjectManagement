@@ -1,3 +1,5 @@
+import { pluralRules } from './intl';
+
 export type Locale = 'en' | 'ar';
 
 export const LOCALES: readonly Locale[] = ['en', 'ar'];
@@ -106,6 +108,21 @@ export function textDirection(text: string, fallback: 'ltr' | 'rtl'): 'ltr' | 'r
   return fallback;
 }
 
+const ISOLATED = new RegExp(`${ISOLATE_START}[^${ISOLATE_START}${ISOLATE_END}]*${ISOLATE_END}`, 'g');
+export const ARABIC_LETTER = /[\u0620-\u064a]/;
+
+/**
+ * The direction of a line that was written for a reader of `base`: a page's, a sheet's or a file's. A mark that it opens with
+ * decides, as Arabic amounts carry one. For an Arabic reader a line with Arabic in it is a line of Arabic, also where it opens
+ * with an English name ("Integration complete هو المَعلَم التالي"); its first letter alone would set the name at the wrong end.
+ */
+export function lineDirection(text: string, base: 'ltr' | 'rtl'): 'ltr' | 'rtl' {
+  if (/^[\u200f\u061c]/.test(text)) return 'rtl';
+  if (text.startsWith('\u200e')) return 'ltr';
+  if (base === 'rtl' && ARABIC_LETTER.test(text.replace(ISOLATED, ''))) return 'rtl';
+  return textDirection(text, base);
+}
+
 const isIsolated = (text: string) => text.startsWith(ISOLATE_START) && text.endsWith(ISOLATE_END) && splitIsolates(text).length === 1;
 
 /**
@@ -162,12 +179,12 @@ function onceEach<K, T>(make: (key: K) => T): (key: K) => T {
   };
 }
 
-const pluralRules = onceEach((locale: Locale) => new Intl.PluralRules(intlTag(locale)));
+const counting = onceEach((locale: Locale) => pluralRules(intlTag(locale)));
 const numbers = onceEach((locale: Locale) => new Intl.NumberFormat(intlTag(locale)));
 const percents = onceEach((locale: Locale) => new Intl.NumberFormat(intlTag(locale), { style: 'percent', maximumFractionDigits: 0 }));
 
 export function pluralise(locale: Locale, message: Plural, count: number, params: Record<string, string | number> = {}): string {
-  const rule = pluralRules(locale).select(count);
+  const rule = counting(locale).select(count);
   const template = message[rule] ?? message.other;
   return interpolate(template, { count: formatNumber(locale, count), ...params });
 }

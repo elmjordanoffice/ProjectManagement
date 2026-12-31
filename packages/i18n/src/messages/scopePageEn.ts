@@ -7,8 +7,6 @@ const plural = (p: Plural): Plural => p;
  * sheets say keeps its words in `registerPages`, and what a change request says in print keeps `money.changeDoc`.
  */
 export const scopePageEn = {
-  /** The three views, said to a screen reader. */
-  show: 'Show',
   /** The card that a clause opens. */
   clause: { place: '{title}, page {page}', open: 'Read it in the document' },
   /** The contract's own test, offered to the deliverables that it is about. */
@@ -69,6 +67,10 @@ export const scopePageEn = {
     none: 'No criteria yet',
   },
   link: {
+    /** Beside the press that links them: what a milestone that is only suggested comes from. */
+    suggested: plural({ one: 'One of these milestones is suggested by its name, and not linked yet', other: '{word} of these milestones are suggested by their names, and not linked yet' }),
+    /** Where all of them are. */
+    suggestedAll: 'These milestones are suggested by their names, and not linked yet',
     all: plural({ one: 'Link this milestone', other: 'Link these {word} milestones' }),
     linked: plural({ one: 'One milestone linked', other: '{word} milestones linked' }),
     title: 'Its milestone',
@@ -188,7 +190,6 @@ export const scopePageEn = {
     none: 'No check is shared with you yet.',
     exportTitle: 'Export the checks',
   },
-  more: 'More',
   table: { full: 'Full table', export: 'Export', exportTitle: 'Export the deliverables', back: 'Scope and quality', milestone: 'Milestone', fee: 'Share of the fee', clause: 'Clause' },
   ask: {
     title: 'What did they ask for?',
@@ -228,8 +229,7 @@ export const scopePageEn = {
     setTitle: 'The day to answer by',
     keep: 'Save',
     add: 'Add {name}',
-    compare: 'Compare with the clauses we have',
-    open: 'Weigh it',
+    open: 'Answer it',
     finish: 'Finish the change request',
     drafted: 'It is treated as a change. Its change request isn’t sent yet.',
   },
@@ -276,6 +276,8 @@ export const scopePageEn = {
     name: 'Request {label}',
     anyOne: 'Request for a change',
     where: 'The way of this request',
+    /** The button of what else can be done with it. */
+    menu: 'More',
     asked: 'What they asked for',
     ours: 'What we want to change',
     from: 'From {name}, {day}',

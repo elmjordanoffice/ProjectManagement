@@ -109,7 +109,8 @@ export interface PlanActions {
   indent: (tasks: PlanTask[]) => Promise<boolean>;
   outdent: (tasks: PlanTask[]) => Promise<boolean>;
   move: (tasks: PlanTask[], direction: 'up' | 'down') => Promise<boolean>;
-  addLink: (input: { predecessorId: string; successorId: string; type?: LinkType; lag?: number; lagUnit?: LagUnit }) => Promise<boolean>;
+  /** `quiet`: where it was pressed says what it did, with the way back. */
+  addLink: (input: { predecessorId: string; successorId: string; type?: LinkType; lag?: number; lagUnit?: LagUnit }, quiet?: boolean) => Promise<{ saved: Saved; words: string } | null>;
   updateLink: (link: PlanLink, change: { type: LinkType; lag: number; lagUnit: LagUnit }) => Promise<Saved | null>;
   removeLink: (link: PlanLink) => Promise<boolean>;
   /**
@@ -130,11 +131,10 @@ export interface PlanActions {
    * whether the server has it, and that it hasn't been undone meanwhile: only then may any words say so. Refused, it goes
    * back in view and the reason is said.
    */
-  setDates: (task: PlanTask, change: { start?: string; duration?: number }) => Saved & { saved: Promise<{ moved: number } | null> };
+  setDates: (task: PlanTask, change: { start?: string; duration?: number }) => Saved & { saved: Promise<boolean> };
   /** On screen in the press itself, as `setProgress` is. */
   rename: (task: PlanTask, name: string) => Saved;
   saveBaseline: () => Promise<boolean>;
-  setCalendar: (workingWeekdays: number[], holidays: string[]) => Promise<boolean>;
   /**
    * Moves unfinished work to after today, as the preview showed it (`expected`: the tasks it edits, at
    * the versions it saw), in one change that one undo puts back.
@@ -543,7 +543,7 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
         );
       },
 
-      addLink: async (input) => {
+      addLink: async (input, quiet) => {
         let id: number | null = null;
         const result = await attempt(async () => {
           const added = await client.plan.addLink.mutate({ type: 'FS', lag: 0, lagUnit: 'd', ...input });
@@ -559,11 +559,12 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
           });
           return added;
         });
-        if (!result) return false;
+        if (!result) return null;
         const snap = latest();
         const name = (id: string) => snap?.tasks.find((x) => x.id === id)?.name ?? '';
-        say(interpolate(t.m.plan.linked, { before: name(input.predecessorId), after: name(input.successorId) }), id);
-        return true;
+        const words = interpolate(t.m.plan.linked, { before: name(input.predecessorId), after: name(input.successorId) });
+        if (!quiet) say(words, id);
+        return { saved: saved(id), words };
       },
 
       updateLink: async (link, change) => {
@@ -678,7 +679,7 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
 
       setDates: (task, { start, duration }) => {
         const { undo, done, stands } = instant(taskDates, { taskId: task.id, ...(start === undefined ? {} : { start }), ...(duration === undefined ? {} : { duration }) }, task.version);
-        return { undo, saved: done.then((end) => (end.standing === 'saved' && stands() ? { moved: end.out.moved } : null)) };
+        return { undo, saved: done.then((end) => end.standing === 'saved' && stands()) };
       },
 
       rename: (task, name) => ({ undo: instant(taskName, { taskId: task.id, name }, task.version).undo }),
@@ -686,14 +687,6 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
       saveBaseline: async () => {
         const ok = await attempt(() => client.plan.saveBaseline.mutate({ projectId }));
         if (ok) toast.success(t.m.plan.baselineSaved);
-        return ok !== null;
-      },
-
-      setCalendar: async (workingWeekdays, holidays) => {
-        const snap = latest();
-        if (!snap) return false;
-        const ok = await attempt(() => client.plan.setCalendar.mutate({ projectId, version: snap.calendar.version, workingWeekdays, holidays }));
-        if (ok) toast.success(t.m.plan.calendarSaved);
         return ok !== null;
       },
 

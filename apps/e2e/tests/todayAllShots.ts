@@ -1,8 +1,8 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { allDayWords, headlines, mineDayWords } from '@almodeer/i18n';
-import { projectButton, projectsTile, USERS, whole } from './helpers';
+import { plansPages, projectButton, projectsTile, USERS, whole } from './helpers';
 import { ensureBenefits } from './benefits-fixture';
-import { anyCount, DAY, like, loads, localeOf, toTop, within, wordsOf } from './shot-page';
+import { anyCount, DAY, like, loads, localeOf, phoneSized, toTop, within, wordsOf } from './shot-page';
 import { rewriteAnswer } from './shot-states';
 import { ensureWadiGhaim } from './wadi-ghaim';
 
@@ -158,7 +158,8 @@ export function todayAllShots(): TodayAllShot[] {
       path: '/plan',
       prepare: demo,
       ready: async (p, ar) => {
-        await expect(p.getByRole('heading', { level: 2, name: ar ? 'ما تقوم عليه الخطة' : 'What the plan rests on' })).toBeVisible({ timeout: 30_000 });
+        // On a phone they come first and stand under no heading: their list has its words.
+        await expect(plansPages(p, localeOf(ar)).first()).toBeVisible({ timeout: 30_000 });
       },
     },
     {
@@ -183,7 +184,9 @@ export function todayAllShots(): TodayAllShot[] {
       before: secondFails,
       ready: async (p, ar) => {
         await allReady(p, ar);
-        await expect(main(p).getByText(within(headlines.all.partial(day(ar), { n: 2 }).lines[1]!)).first()).toBeVisible({ timeout: 30_000 });
+        // The page says at its head that this isn't all: on a phone by the project's name, and on a wide page as part of the count.
+        const said = phoneSized(p) ? words(ar).notLoaded(['Wadi Ghaim refill app']) : headlines.all.partial(day(ar), { n: 2 }).lines[1]!;
+        await expect(main(p).getByText(within(said)).first()).toBeVisible({ timeout: 30_000 });
       },
     },
     {

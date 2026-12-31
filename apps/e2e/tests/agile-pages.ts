@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { exactly } from './plan-pages';
+import { fromMenu } from './helpers';
 
 /** Work in sprints and in flow, as the journeys find their way in it: a group of the backlog, an item's row or card, its menu, and what the page says at its foot. */
 
@@ -19,13 +20,13 @@ export const opens = (within: Page | Locator, name: string): Locator => within.g
 /** Chooses a way from the menu of a row of the backlog. */
 export async function doTo(page: Page, name: string, way: string): Promise<void> {
   await page.getByRole('button', { name: `What to do with ${name}`, exact: true }).click();
-  await page.getByRole('menuitem', { name: whole(way) }).click();
+  await fromMenu(page.getByRole('menuitem', { name: whole(way) }));
 }
 
 /** Moves a card to a column by its menu. */
 export async function moveTo(page: Page, name: string, column: string): Promise<void> {
   await page.getByRole('button', { name: `Move ${name}`, exact: true }).click();
-  await page.getByRole('menuitemradio', { name: whole(column) }).click();
+  await fromMenu(page.getByRole('menuitemradio', { name: whole(column) }));
 }
 
 /** What the page says of the last change. */
@@ -34,7 +35,7 @@ export const said = (page: Page, words: string): Locator => main(page).getByText
 /** A way in a page's More. */
 export async function more(page: Page, way: string | RegExp): Promise<void> {
   await main(page).getByRole('button', { name: 'More', exact: true }).click();
-  await page.getByRole('menu', { name: 'More' }).getByRole('menuitem', { name: typeof way === 'string' ? whole(way) : way }).click();
+  await fromMenu(page.getByRole('menu', { name: 'More' }).getByRole('menuitem', { name: typeof way === 'string' ? whole(way) : way }));
 }
 
 /** Drags something by its own face with the mouse: to the top of a row, or to the middle of a column. */

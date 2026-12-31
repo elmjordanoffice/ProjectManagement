@@ -36,7 +36,7 @@ export interface TileColours {
   track: string;
   /** What is done, in stones and bars. */
   done: string;
-  /** The digits that matter less, in a figure of 40 points or more and nowhere else. */
+  /** The quieter of two bars, and the part of one that nobody uses. */
   fade: string;
   clientInk: string;
   timeInk: string;
@@ -94,16 +94,18 @@ const onLead: Record<Appearance, Partial<TileColours>> = {
   dark: { soft: '#34343A', softHover: '#3C3C44', track: '#3C3C44' },
 };
 
-export function tileColours(appearance: Appearance, tone: TileTone = 'plain', moreContrast = false): TileColours {
+export function tileColours(appearance: Appearance, tone: TileTone = 'plain', moreContrast = false, on: 'tile' | 'ground' = 'tile'): TileColours {
   const { tile: _tile, card: _card, ...all } = palettes[appearance];
   const lead = tone === 'lead';
   const own = { ...all, ...(lead ? onLead[appearance] : null) };
-  // On a ground of its own colour a quiet button is a lighter patch of white, not a grey one, and what is to come is a darker patch of that colour. A fainter digit goes a step darker with it.
+  // On a ground of its own colour a quiet button is a lighter patch of white, not a grey one, and what is to come is a darker patch of that colour. A quieter bar goes a step darker with it.
   const tinted = appearance === 'light' && !lead && tone !== 'plain' ? { soft: '#FFFFFF', softHover: '#F3F3F6', track: 'rgba(29,29,31,0.14)', fade: '#74747E' } : null;
-  if (!moreContrast) return { ...own, ...tinted, line: null };
+  // The page's own ground is a grey, so what is pressed on it is white.
+  const bare = appearance === 'light' && on === 'ground' ? { soft: '#FFFFFF' } : null;
+  if (!moreContrast) return { ...own, ...tinted, ...bare, line: null };
   const c = rolesFor(appearance, true);
-  // What only shows through a glow is solid then, a fainter digit is as dark as the second line, and what is to come is seen.
-  return { ...own, ...tinted, ...(lead ? { soft: '#34343A', softHover: '#45454E', fade: '#D1D1D6', track: '#85858B' } : { fade: c.mute, done: c.ink, track: c.planned }), line: c.control };
+  // What only shows through a glow is solid then, a quieter bar is as dark as the second line, and what is to come is seen.
+  return { ...own, ...tinted, ...bare, ...(lead ? { soft: '#34343A', softHover: '#45454E', fade: '#D1D1D6', track: '#85858B' } : { fade: c.mute, done: c.ink, track: c.planned }), line: c.control };
 }
 
 /** The colour of a tile, or of a card inside one. */
@@ -144,7 +146,8 @@ export function rolesOnTile(appearance: Appearance, tone: TileTone, moreContrast
   const { stack } = palettes[appearance];
   const ground = toneGround(appearance, tone, within);
   if (appearance === 'light' && tone === 'lead') return { ...page, ...leadRoles, paper: ground, ...(moreContrast ? { mute: '#E4E4EA', hair: leadRoles.control! } : null) };
-  if (appearance === 'dark') return { ...page, paper: ground, raised: stack.front, field: '#0F0F11' };
+  // The quiet ground of a page is a tile's own colour in dark, so on a tile it is the next grey up.
+  if (appearance === 'dark') return { ...page, paper: ground, quiet: ground === toneGround('dark', 'plain') ? toneGround('dark', 'plain', 'card') : stack.front, raised: stack.front, field: '#0F0F11' };
   if (tone === 'plain') return { ...page, paper: ground, quiet: '#F3F3F6', raised: '#FFFFFF', hair: moreContrast ? page.hair : '#E8E8ED' };
   // A tinted ground is a step darker than white, so lines and marks go one step with it.
   return { ...page, paper: ground, quiet: '#FFFFFF', raised: '#FFFFFF', hair: moreContrast ? page.hair : 'rgba(29,29,31,0.12)', planned: '#6E6E76', control: '#6E6E76', today: '#0058B0', focus: '#0058B0', accentInk: '#A33408', faceUs: '#FFFFFF' };
@@ -174,13 +177,17 @@ export const leadLights: readonly Light[] = [
 
 const percent = (part: number) => `${Math.round(part * 1000) / 10}%`;
 
+/** A light's middle. One that stands before the first side is measured from the other, as Android takes nothing below zero. */
+const middleOf = (x: number, y: number) =>
+  x < 0 || y < 0 ? `${x < 0 ? 'right' : 'left'} ${percent(x < 0 ? 1 - x : x)} ${y < 0 ? 'bottom' : 'top'} ${percent(y < 0 ? 1 - y : y)}` : `${percent(x)} ${percent(y)}`;
+
 /** That light as a `backgroundImage`, turned over for Arabic. None in dark, where the lead tile is a plain grey a step lighter than the rest. */
 export function leadLight(appearance: Appearance, rtl: boolean): string | undefined {
   if (appearance === 'dark') return undefined;
   return leadLights
     .map(({ x, y, rx, ry, colour, strength, out }) => {
       const [r, g, b] = colour;
-      return `radial-gradient(${percent(rx)} ${percent(ry)} at ${percent(rtl ? 1 - x : x)} ${percent(y)}, rgba(${r},${g},${b},${strength}) 0%, rgba(${r},${g},${b},0) ${percent(out)})`;
+      return `radial-gradient(${percent(rx)} ${percent(ry)} at ${middleOf(rtl ? 1 - x : x, y)}, rgba(${r},${g},${b},${strength}) 0%, rgba(${r},${g},${b},0) ${percent(out)})`;
     })
     .join(', ');
 }
@@ -234,6 +241,9 @@ export const tileSpace: Record<'wide' | 'phone', TileSpace> = {
 
 export const spaceOf = (layout: LayoutClass): TileSpace => tileSpace[layout === 'phone' ? 'phone' : 'wide'];
 
+/** What a `Band` leaves between the parts of its column: a list and what is said of it, one drawing and the next. */
+export const bandBetween: Record<LayoutClass, number> = { desktop: 40, tablet: 36, phone: 28 };
+
 /** Where the tiles start and end, from the window's edges: past the bars by one step more than they stand apart. */
 export const tilePlace: Record<Frame, { start: number; end: number }> = {
   desktop: { start: 276, end: 28 },
@@ -258,11 +268,36 @@ export function placeColours(appearance: Appearance, on: 'side' | 'tabs', moreCo
   return { ground: on === 'side' ? '#303036' : '#45454C', words: '#FFFFFF' };
 }
 
+/** The line round that pill in a phone app's tab bar in dark: its glass may turn as grey as the pill is. In light the pill is ink, and with more contrast asked for as well. */
+export const placeEdge: Record<Appearance, string | undefined> = { light: undefined, dark: '#BBBBC1' };
+
 /** The round at the end of the orange action, the one mark on it beside its words. */
 export const actionArrow = { ground: 'rgba(27,13,5,0.92)', mark: '#FFFFFF' } as const;
 
-/** The widest a page of tiles gets. Past it the tiles would stand so far apart that their order is lost. */
+/** The widest a page of tiles gets on most desktops. Past it the tiles would stand so far apart that their order is lost. */
 export const TILES_MOST = 1120;
+
+/** From this window on, a page of tiles gets what the window has more, up to its `GROWS`. */
+const GROWS_FROM = 1680;
+/** Wider than that, what a row says at its two ends no longer reads as one. */
+const GROWS = 160;
+const grown = (window: number): number => Math.min(GROWS, Math.max(0, window - GROWS_FROM));
+
+/** The widest a page of tiles gets in a window: 1280 in a wide one. */
+export const tilesMost = (window: number): number => TILES_MOST + grown(window);
+
+/** What a window with room for it leaves before and after what fills it, besides the room of its bars. */
+export const TILES_ASIDE = 8;
+
+/**
+ * How far into its room a page of tiles starts in a wide window: where a page starts that fills it, so that going from one to the
+ * other moves nothing. Null in any other, where it stands in the middle.
+ */
+export function tilesFrom(window: number, room: number): number | null {
+  if (window <= GROWS_FROM) return null;
+  const middle = (room - (window - GROWS_FROM) - TILES_MOST) / 2;
+  return middle + ((TILES_ASIDE - middle) * grown(window)) / GROWS;
+}
 
 /** How a page's tiles stand, by the width their content really gets: twelve columns, six, or the two of a phone. */
 export type TileColumns = 12 | 6 | 2;

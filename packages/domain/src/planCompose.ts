@@ -3,10 +3,12 @@
  * facts of the contract, the team list and the Project plan. Nothing here is a judgement, so
  * nothing here needs Deputy: a plan drafted without Deputy still has every one of these sections.
  */
-import type { ContractItemKind, ItemFields } from './contract';
+import { isIsoDate, type ContractItemKind, type ItemFields } from './contract';
+import { dayOffOf, type DayOff } from './dayOff';
 import type { PartyKind } from './project';
 import type { ProjectRole } from './roles';
 import { daysLate } from './trouble';
+import type { WorkCalendar } from './workCalendar';
 import { emptyPlan, sectionsOf, type ListItem, type MatrixSection, type PlanContent, type PlanKind, type PlanRef, type TableRow } from './plans';
 
 export interface BriefFact {
@@ -28,8 +30,13 @@ export interface BriefPerson {
 
 export interface BriefMilestone {
   name: string;
-  /** The task's deadline: in the demo and in drafted plans, the contract's date. */
+  /** The day its task is due in the Project plan, which lateness is counted from. */
   deadline: string | null;
+  /**
+   * The day the contract gives for it, or null where it gives none (`contractDays`): the due date where the task names the clause
+   * that sets it, and the clause's own day where the due date is the working day before a day off.
+   */
+  contract: string | null;
   /** Where the contract gives it, such as "Clause 4.3". */
   source: string | null;
   /** The second date the contract gives for it, and where, until the two are settled; null otherwise. */
@@ -126,6 +133,24 @@ export function deliverableOfCriterion(named: string, titles: readonly string[])
 }
 
 /**
+ * The day the contract gives for each of the Project plan's milestones: the one its task has from the contract (`given`), or else the
+ * one confirmed milestone of the contract by its name ("M1 Project kick-off" is the project kick-off). A due date that somebody
+ * wrote without a clause isn't the contract's.
+ */
+export function contractDays(milestones: readonly { name: string; given: string | null }[], confirmed: readonly { title: string; date: string | null }[]): (string | null)[] {
+  const names = milestones.map((m) => m.name);
+  const byName = new Map<string, Set<string>>();
+  for (const { title, date } of confirmed) {
+    const name = date && deliverableOfCriterion(title, names);
+    if (name) byName.set(name, (byName.get(name) ?? new Set()).add(date));
+  }
+  return milestones.map(({ name, given }) => {
+    const days = [...(byName.get(norm(name)) ?? [])];
+    return given ?? (days.length === 1 ? days[0]! : null);
+  });
+}
+
+/**
  * Criteria the contract ties to a deliverable by name, each given to one deliverable only. Criteria
  * for every deliverable belong in the acceptance section instead.
  */
@@ -195,7 +220,7 @@ export function composePlan(kind: PlanKind, brief: PlanningBrief, words: Compose
     if (kind === 'schedule' && key === 'milestones') {
       const rows =
         brief.milestones.length > 0
-          ? brief.milestones.map((m) => row(newId(), { milestone: m.name, contract: m.deadline ?? '', planned: m.planned }, 'plan', []))
+          ? brief.milestones.map((m) => row(newId(), { milestone: m.name, contract: m.contract ?? '', planned: m.planned }, 'plan', []))
           : facts(brief, 'milestone').map((m) => row(newId(), { milestone: m.fields.title, contract: m.fields.date ?? m.fields.dateRule ?? '', planned: '' }, 'contract', [factRef(m)]));
       set(key, { block: 'table', rows });
     }
@@ -234,12 +259,16 @@ interface MarkPlace {
 
 /**
  * What the project's records say today of a date a plan gives, which the plan's own cell does not:
- * the contract gives a second date and neither is settled; or the date has passed and the milestone is
- * not done. Never kept in the plan's content: a draft shows it in its row, on the page and in a file,
+ * the contract gives a second date and neither is settled; the date has passed and the milestone is
+ * not done; or the contract's day (`due`) is a day off, so that the work is due by the working day before it. Never kept in the plan's content: a draft shows it in its row, on the page and in a file,
  * and an approved version stays as it was approved, with the note beside it on the page.
  */
 export type PlanDateMark = MarkPlace &
-  ({ kind: 'two_dates'; due: string; source: string | null; other: { date: string; source: string | null } } | { kind: 'late'; due: string; days: number });
+  (
+    | { kind: 'two_dates'; due: string; source: string | null; other: { date: string; source: string | null } }
+    | { kind: 'late'; due: string; days: number }
+    | { kind: 'day_off'; due: string; off: DayOff }
+  );
 
 /**
  * A regular message whose rhythm the contract gives in more than one way while the question is open: every
@@ -273,19 +302,23 @@ const DATED_TABLES: Partial<Record<PlanKind, readonly { section: string; name: s
 /**
  * The marks on a plan's dates, row by row. A row belongs to the Project plan's milestone that carries
  * its date and whose name it holds ("M4 Release for user acceptance testing" is the testing release);
- * a row that matches none, or whose date the manager wrote themselves, has no mark. Late is the one
- * test of `trouble.ts`, on the schedule's milestones, which say where the project stands.
+ * a row that matches none, or whose date the manager wrote themselves, is only told of a day off. Late is the
+ * one test of `trouble.ts`, on the schedule's milestones, which say where the project stands.
  */
-export function planDateMarks(kind: PlanKind, content: PlanContent, milestones: readonly BriefMilestone[], today: string): PlanDateMark[] {
+export function planDateMarks(kind: PlanKind, content: PlanContent, milestones: readonly BriefMilestone[], today: string, calendar: WorkCalendar): PlanDateMark[] {
   const marks: PlanDateMark[] = [];
   for (const table of DATED_TABLES[kind] ?? []) {
     const section = content.sections[table.section];
     if (section?.block !== 'table') continue;
     for (const r of section.rows) {
       const date = (r.cells[table.date] ?? '').trim();
-      const dated = milestones.filter((m) => m.deadline !== null && date !== '' && (m.deadline === date || m.other?.date === date));
+      const dated = milestones.filter((m) => m.deadline !== null && date !== '' && (m.deadline === date || m.contract === date || m.other?.date === date));
       const named = deliverableOfCriterion(r.cells[table.name] ?? '', dated.map((m) => m.name));
       const m = dated.find((x) => norm(x.name) === named);
+      // A version that was given the working day before the contract's day is told the contract's.
+      const given = m?.contract && m.deadline === date ? m.contract : date;
+      const off = isIsoDate(given) && !m?.other ? dayOffOf(given, calendar) : null;
+      if (off) marks.push({ kind: 'day_off', section: table.section, entryId: r.id, column: table.date, name: m?.name ?? (r.cells[table.name] ?? '').trim(), due: given, off });
       if (!m) continue;
       const [first, second] = [{ date: m.deadline!, source: m.source }, ...(m.other ? [m.other] : [])].sort((a, b) => a.date.localeCompare(b.date));
       const place = { section: table.section, entryId: r.id, column: table.date, name: m.name };
@@ -310,7 +343,7 @@ export function scheduleMatchesPlan(content: PlanContent, milestones: readonly B
   // With no milestones in the Project plan, a planned date in the schedule would be one the baseline does not hold.
   if (milestones.length === 0) return rows.every((r) => (r.cells.planned ?? '').trim() === '');
   const pair = (contract: string, planned: string) => JSON.stringify([contract.trim(), planned.trim()]);
-  const plan = milestones.map((m) => pair(m.deadline ?? '', m.planned)).sort();
+  const plan = milestones.map((m) => pair(m.contract ?? '', m.planned)).sort();
   const schedule = rows.map((r) => pair(r.cells.contract ?? '', r.cells.planned ?? '')).sort();
   return plan.length === schedule.length && plan.every((p, i) => p === schedule[i]);
 }

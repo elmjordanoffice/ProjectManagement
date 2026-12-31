@@ -3,18 +3,25 @@
  * milestone of the contract with a date is confirmed and not yet on the Schedule. The panel lists each milestone with its
  * date and clause; one that the contract dates by a rule is listed apart, to be added once its rule gives a date. Adding
  * is one change, and its undo takes them all back out. Nothing comes from a fact not confirmed.
+ *
+ * Where go-live is then on a Schedule none of whose work leads to it, the panel offers the last of that work to come before
+ * it, in one press, or any other. It is never linked by itself. What was added is said there, with its undo, since the page behind
+ * is out of reach; and by the page once the panel closes.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { formatDate, interpolate, pluralise, type ScheduleWords } from '@almodeer/i18n';
+import { formatDate, interpolate, pluralise, unlinkedWords, type ScheduleWords } from '@almodeer/i18n';
 import { Diamond } from '../drawings/marks';
-import { Act, Go, NotSaved, Panel, Row, Rows } from '../kit/parts';
+import { Act, Done, Go, NotSaved, Panel, Row, Rows, Second } from '../kit/parts';
 import { useLook } from '../kit/look';
 import { Words } from '../kit/Words';
 import { saveErrorText } from '../lib/readErrorText';
 import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
+import { usePlan } from './data';
+import { useGoLiveWaits } from './waits';
+import { lastWork } from './lastWork';
 import { useSaid } from './said';
 
 function useContractMilestones() {
@@ -35,6 +42,8 @@ function AddPanel({ data, onClose }: { data: Offered; onClose: () => void }) {
   const say = useSaid();
   const { project } = useSession();
   const projectId = project?.id ?? '';
+  const waits = useGoLiveWaits(usePlan().data);
+  const [added, setAdded] = useState<{ words: string; undo: () => void } | null>(null);
   const toAdd = data.offered.filter((x) => !x.added);
   const refresh = () => Promise.all([qc.invalidateQueries(trpc.plan.pathFilter()), qc.invalidateQueries(trpc.newProject.contractMilestones.queryFilter())]);
   const why = (e: unknown) => (errorCode(e) === 'changedElsewhere' ? m.projects.settings.changedElsewhere : saveErrorText({ m }, e));
@@ -54,11 +63,56 @@ function AddPanel({ data, onClose }: { data: Offered; onClose: () => void }) {
     meta: { saysWhy: true },
     onSuccess: async (r) => {
       await refresh();
+      const now = qc.getQueryData(trpc.plan.get.queryKey({ projectId }));
+      const did = { words: pluralise(locale, w.added, r.tasks.length), undo: () => undo.mutate(r.tasks) };
+      if (now && lastWork(now)) return setAdded(did);
       onClose();
-      say.success(pluralise(locale, w.added, r.tasks.length), { label: w.undo, run: () => undo.mutate(r.tasks) });
+      say.success(did.words, { label: w.undo, run: did.undo });
     },
     onError: () => void refresh(),
   });
+  // Go-live waits for something now, or the milestones were taken back out.
+  const settled = !!added && !waits?.wait;
+  useEffect(() => {
+    if (settled) onClose();
+  }, [settled, onClose]);
+  if (settled) return null;
+  if (added && waits?.wait && waits.way && 'onPress' in waits.way) {
+    const { title, dates, wait, way } = waits;
+    const leave = () => {
+      onClose();
+      say.success(added.words, { label: w.undo, run: added.undo });
+    };
+    return (
+      <Panel
+        open
+        onClose={leave}
+        title={title}
+        foot={
+          <View style={{ gap: 10 }}>
+            <Go wide waiting={wait.waiting} onPress={() => void wait.onPress().then(onClose)}>
+              {wait.words}
+            </Go>
+            <Second
+              wide
+              onPress={() => {
+                leave();
+                way.onPress();
+              }}
+            >
+              {way.words}
+            </Second>
+          </View>
+        }
+      >
+        <View style={{ gap: 14 }} testID="contract-milestones">
+          <Done words={added.words} undo={undo.isPending ? undefined : added.undo} />
+          <Words>{dates}</Words>
+          <Words>{unlinkedWords(locale).until}</Words>
+        </View>
+      </Panel>
+    );
+  }
   return (
     <Panel
       open
@@ -122,10 +176,12 @@ export function ContractMilestonesOffer({ w }: { w: ScheduleWords }) {
   if (!data || (!missing && !open)) return null;
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14 }}>
-      <Words as="note">{w.count(w.offer.say, missing)}</Words>
-      <Act small onPress={() => setOpen(true)}>
-        {w.count(w.offer.go, missing)}
-      </Act>
+      {missing ? <Words as="note">{w.count(w.offer.say, missing)}</Words> : null}
+      {missing ? (
+        <Act small onPress={() => setOpen(true)}>
+          {w.count(w.offer.go, missing)}
+        </Act>
+      ) : null}
       {open ? <AddPanel data={data} onClose={() => setOpen(false)} /> : null}
     </View>
   );

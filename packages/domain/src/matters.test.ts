@@ -33,10 +33,12 @@ const question = (id: string, over: Partial<OpenQuestion> = {}): OpenQuestion =>
 
 const salma = { partyId: 'qamar', partyName: 'Qamar Health Cluster', side: 'client' as const, person: { name: 'Salma Rahman', hasAccount: true } };
 
+const stone = (name: string, due = '2027-04-30') => ({ taskId: name, name, due, otherDue: null, source: 'Annex B, M3', goLive: false });
+
 function sources(over: Partial<ManagerSources> = {}): ManagerSources {
   return {
     pm: true, today: TODAY, factsToCheck: 0, reading: 'first', commitments: [], people: new Map([['yousef', { name: 'Yousef', side: 'internal', account: true }], ['dana', { name: 'Dana', side: 'internal', account: false }], ['faris', { name: 'Faris', side: 'vendor', account: true }]]), asked: new Map(), slips: [],
-    questions: [], questionsFor: salma, deliveries: [], sponsorAsks: [], requests: [], decisions: [], entries: [], replan: null, sprint: null, due: [], accepted: [], lookBacks: [], ...over,
+    questions: [], questionsFor: salma, deliveries: [], sponsorAsks: [], requests: [], decisions: [], entries: [], unlinked: [], replan: null, sprint: null, due: [], accepted: [], lookBacks: [], ...over,
   };
 }
 
@@ -52,6 +54,13 @@ const design = () =>
   );
 
 describe('managerMatters', () => {
+  it('names the contract’s milestones that no work leads to as one matter, but for one that is late already', () => {
+    expect(managerMatters(sources({ unlinked: [stone('Design accepted', '2027-03-07'), stone('Integration complete'), stone('Testing complete', '2027-08-03')] }))).toEqual([
+      { kind: 'unlinked', key: 'unlinked', state: 'open', on: null, parts: ['unlinked:Integration complete', 'unlinked:Testing complete'], milestones: [stone('Integration complete'), stone('Testing complete', '2027-08-03')] },
+    ]);
+    expect(managerMatters(sources({ unlinked: [stone('Design accepted', '2027-03-07')] }))).toEqual([]);
+  });
+
   it('says both dates of late work the contract dates twice, and is late by the earlier', () => {
     const [late] = managerMatters(sources({ commitments: commitments([task('release', '2027-03-20', { altDeadline: '2027-03-05' })]) }));
     expect(late).toMatchObject({ kind: 'late', on: '2027-03-05', tasks: [{ due: '2027-03-05', otherDue: '2027-03-20', daysLate: 5 }] });
@@ -62,6 +71,7 @@ describe('managerMatters', () => {
       sources({
         commitments: design(),
         questions: [question('a'), question('b'), question('c'), question('d', { neededBy: '2027-03-15' })],
+        unlinked: [stone('Integration complete')],
         replan: { plannedBeforeToday: 8, week: '2027-03-07', keyDate: null, closeFirst: [] },
         lookBacks: [{ decisionId: 'x', question: 'Hold the design review as a workshop.', lookBackOn: TODAY, decidedOn: '2027-02-24' }],
       }),
@@ -69,11 +79,12 @@ describe('managerMatters', () => {
     expect(list.map((m) => [m.kind, m.state, m.on])).toEqual([
       ['chain', 'late', '2027-02-10'],
       ['questions', 'open', '2027-03-15'],
+      ['unlinked', 'open', null],
       ['replan', 'open', null],
       ['look_back', 'open', TODAY],
     ]);
     const chain = list[0]!;
-    expect(chain.kind === 'chain' && [chain.tasks.map((t) => [t.name, t.daysLate, t.owners.map((o) => o.name)]), chain.holds]).toEqual([[['document', 24, ['Yousef']], ['prototype', 28, ['Dana']]], 2]);
+    expect(chain.kind === 'chain' && [chain.tasks.map((t) => [t.name, t.daysLate, t.owners.map((o) => o.name)]), chain.holds]).toEqual([[['prototype', 28, ['Dana']], ['document', 24, ['Yousef']]], 2]);
   });
 
   it('is settled for a late task once its owner has given a day, or has been asked for one', () => {
@@ -107,7 +118,7 @@ describe('managerMatters', () => {
 
   it('says nothing of work that waits for something late: nothing can be asked of its owner yet', () => {
     const list = managerMatters(sources({ commitments: design() }));
-    expect(JSON.stringify(list.map((m) => ('tasks' in m ? m.tasks.map((t) => t.taskId) : [])))).toBe('[["document","prototype"]]');
+    expect(JSON.stringify(list.map((m) => ('tasks' in m ? m.tasks.map((t) => t.taskId) : [])))).toBe('[["prototype","document"]]');
   });
 
   it('joins a slip already being decided with the work its owner says will miss', () => {
@@ -189,7 +200,7 @@ function digest(over: Partial<TodayDigest>): TodayDigest {
   };
 }
 const mine = (taskId: string, over: object = {}) => ({
-  taskId, name: taskId, due: '2027-02-14', otherDue: null, overdue: true, lateBy: 24, reasons: ['overdue' as const], heldUp: false, heldUpBy: [], forProjectTeam: false, waiting: 0, teamWaits: false, downstream: 0, row: 1, checkedToday: false, ...over,
+  taskId, name: taskId, milestone: false, due: '2027-02-14', otherDue: null, overdue: true, lateBy: 24, reasons: ['overdue' as const], heldUp: false, heldUpBy: [], forProjectTeam: false, waiting: 0, teamWaits: false, downstream: 0, row: 1, checkedToday: false, ...over,
 });
 
 describe('mattersOf', () => {
@@ -205,7 +216,7 @@ describe('mattersOf', () => {
   });
 
   it('gives a client the deliveries that wait for their answer and their own side’s late work that can start', () => {
-    const delivery = { id: 'd', taskId: 't', taskName: 'Design', round: 1, deliveredOn: '2027-03-01', reviewDue: '2027-03-15', version: 1 };
+    const delivery = { id: 'd', taskId: 't', taskName: 'Design', round: 1, deliveredOn: '2027-03-01', reviewDue: '2027-03-15', version: 1, things: ['Solution design document'], reviewDays: 10, silenceAccepts: false };
     const guest = { partyName: 'Qamar', owes: [mine('review', { heldUp: true, overdue: false }), mine('data')], deliveries: [delivery] };
     expect(mattersOf(digest({ role: 'client_rep', guest })).map((m) => m.key)).toEqual(['answer:d', 'own:data']);
     // A vendor is asked for no delivery.
@@ -330,6 +341,8 @@ describe('matterLeft', () => {
 
   it('gives it back as soon as anything is added to it', () => {
     expect(after(late('one'), late('one', 'two'))).toEqual(['late']);
+    expect(after({ unlinked: [stone('one'), stone('two')] }, { unlinked: [stone('two')] })).toEqual([]);
+    expect(after({ unlinked: [stone('one')] }, { unlinked: [stone('one'), stone('two')] })).toEqual(['unlinked']);
     expect(after({ questions: [question('a')] }, { questions: [question('a'), question('b')] })).toEqual(['questions:qamar']);
     expect(after({ factsToCheck: 30 }, { factsToCheck: 12 })).toEqual([]);
     expect(after({ factsToCheck: 30 }, { factsToCheck: 12, reading: 'second' })).toEqual(['facts']);

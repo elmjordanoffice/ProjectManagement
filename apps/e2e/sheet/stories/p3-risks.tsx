@@ -44,7 +44,7 @@ export default {
   dependency: at('D1'),
   late: at('A2'),
   /** The work that rests on it is done, so it is asked whether it held. */
-  held: at('A1', { 'registers.entries': with_((e) => (e.label === 'A1' ? { asksIfHeld: true, needsAttention: true } : {})) }),
+  held: at('A1', { 'registers.entries': with_((e) => (e.label === 'A1' ? { asksIfHeld: true, pastItsDate: false, needsAttention: true } : {})) }),
   noDate: at('A3'),
   issue: at('I1'),
   /** Nothing has been said about how likely it is. */

@@ -13,7 +13,7 @@ const date = (taskId: string, name: string, due: string, expected: string, more:
 export const DATES = [
   date('design', 'Solution design accepted', '2027-03-07', '2027-04-04', { source: 'Annex B, M2' }),
   date('integration', 'Integration complete', '2027-04-30', '2027-05-30'),
-  date('hosting', 'Production environment ready', '2027-05-13', '2027-05-30', { owedToParty: false }),
+  date('hosting', 'Production environment ready', '2027-05-13', '2027-05-30', { owedToParty: false, off: { on: '2027-05-15', by: '2027-05-13', holiday: false } }),
   date('uat', 'Release for user acceptance testing', '2027-06-15', '2027-07-11', { other: { date: '2027-06-22', source: 'Annex B' } }),
   date('tested', 'User acceptance testing complete', '2027-08-03', '2027-08-29'),
   date('golive', 'Go-live', '2027-08-31', '2027-09-26', { key: true }),
@@ -42,6 +42,8 @@ export const PACE: Forecast = {
   releaseChances: null,
 };
 export const TOO_EARLY: Forecast = { ...PACE, case: 'too_early', likely: null, latest: null, pace: null, needed: null, finish: PACE.earliest, against: against(PACE.earliest!) };
+/** The same with nothing linked to go-live: the contract's date alone, and the day the work ends. */
+export const UNLINKED: Forecast = { ...TOO_EARLY, case: 'unlinked', earliest: null, remaining: null, finish: null, against: null, unlinked: { workEnds: '2027-11-30', work: true } };
 
 const stretch = (i: number, doneDays: number, finish: string, beyond = false): Stretch => {
   const day = (back: number) => new Date(Date.parse('2027-03-09T00:00:00Z') - back * 7 * 86_400_000).toISOString().slice(0, 10);

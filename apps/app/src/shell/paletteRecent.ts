@@ -84,10 +84,11 @@ const PASSAGES = 2;
 
 /**
  * Rows by their groups, in the groups' order, each cut to so many unless the person asked for that group in full; `hidden` is
- * what "Show more" shows in place (docs/living-plans.md section 11).
+ * what "Show more" shows in place (docs/living-plans.md section 11). `first` comes before the others.
  */
-export function inGroups<R extends { group: Group }>(rows: readonly R[], per: number, whole: ReadonlySet<Group>): { group: Group; rows: R[]; hidden: R[] }[] {
-  return GROUPS.flatMap((group) => {
+export function inGroups<R extends { group: Group }>(rows: readonly R[], per: number, whole: ReadonlySet<Group>, first?: Group): { group: Group; rows: R[]; hidden: R[] }[] {
+  const order = first ? [first, ...GROUPS.filter((group) => group !== first)] : GROUPS;
+  return order.flatMap((group) => {
     const own = rows.filter((r) => r.group === group);
     const shown = whole.has(group) ? own.length : group === 'passages' ? Math.min(per, PASSAGES) : per;
     return own.length ? [{ group, rows: own.slice(0, shown), hidden: own.slice(shown) }] : [];
