@@ -104,12 +104,19 @@ export function wayTo(on: { frames: Frames; ms: number }, to: Ends, { soon, damp
 /** The bubble with the day, in points: how far it stands from the middle of its bar, and its neck. */
 export const BUBBLE = { away: 30, edge: 8, corner: 26, neck: { width: 56, height: 15 } } as const;
 
+/** What the hand holds, in the window: along it, its middle, and whether its day has to stand under it, where that is known already. */
+export interface Held {
+  x: number;
+  y: number;
+  under?: boolean;
+}
+
 /** Where the bubble stands for a bar at `y` that is held at `x`: over it, or under it where the window has no room above. */
-export function bubbleAt({ x, y }: { x: number; y: number }, { width, height }: { width: number; height: number }, room: { from: number; to: number; top: number }): { from: number; top: number; under: boolean } {
+export function bubbleAt({ x, y, under }: Held, { width, height }: { width: number; height: number }, room: { from: number; to: number; top: number }): { from: number; top: number; under: boolean } {
   const half = width / 2;
   const middle = Math.max(room.from + BUBBLE.edge + half, Math.min(x, room.to - BUBBLE.edge - half));
-  const under = y - BUBBLE.away - height < room.top + BUBBLE.edge;
-  return { from: middle - half, top: under ? y + BUBBLE.away : y - BUBBLE.away - height, under };
+  const below = under ?? y - BUBBLE.away - height < room.top + BUBBLE.edge;
+  return { from: middle - half, top: below ? y + BUBBLE.away : y - BUBBLE.away - height, under: below };
 }
 
 /**

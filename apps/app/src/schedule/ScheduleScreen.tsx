@@ -30,8 +30,10 @@ import { AssignPanel, KeysPanel, RemovePanel, ShiftPanel } from './Panels';
 import { useSession } from '../state/session';
 import { NameBack, NewName } from './NewName';
 import { ByDate, ByPhase } from './Phone';
+import { Slide } from './Slide';
 import { StartPanel } from './StartPanel';
 import type { Place } from './Surface';
+import type { ScheduleRow } from './work';
 import { Table, type TableHandle } from './Table';
 import { Timeline, type TimelineHandle } from './Timeline';
 import { sentenceOf, useSchedule, type SchedulePage } from './useSchedule';
@@ -216,6 +218,7 @@ function Desk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: string[]
             ) : null}
             {drawn.length ? <Rows page={page} timeline={timeline} table={table} /> : <NoneShown page={page} />}
           </View>
+          {phone && canEdit && !page.several ? <Slide page={page} area={area} /> : null}
         </>
       )}
       <Panels page={page} />
@@ -336,6 +339,8 @@ function NoneShown({ page: { w, setFilter } }: { page: SchedulePage }) {
   );
 }
 
+const NONE_MOVED: ReadonlyMap<string, ScheduleRow> = new Map();
+
 function Rows({ page, timeline, table }: { page: SchedulePage; timeline: React.RefObject<TimelineHandle | null>; table: React.RefObject<TableHandle | null> }) {
   const { w, snapshot, rows, drawn, reading, contract, lane, naming } = page;
   const every = page.every.length ? page.every : drawn;
@@ -343,7 +348,7 @@ function Rows({ page, timeline, table }: { page: SchedulePage; timeline: React.R
   const tablePlace = useHereRef<Place | null>('table', null);
   const said = sentenceOf(page);
   if (page.phone) {
-    const list = { rows, today: snapshot.today, reading, w, onOpen: page.openTask, picks: page.several ? page.chosen : null, onChoose: page.choose, detailOf: page.detailOf, saidOf: page.saidOf };
+    const list = { rows, today: snapshot.today, reading, w, onOpen: page.openTask, picks: page.several ? page.chosen : null, onChoose: page.choose, detailOf: page.detailOf, saidOf: page.saidOf, moved: page.pulling?.moved ?? NONE_MOVED };
     return page.phoneView === 'date' ? <ByDate {...list} /> : <ByPhase {...list} every={every} contract={contract} lane={lane} onFold={page.fold} />;
   }
   const field = naming ? <NewName key={naming.nth} milestone={naming.milestone} w={w} onPut={page.putName} onClose={page.stopNaming} /> : null;

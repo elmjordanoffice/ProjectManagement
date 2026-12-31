@@ -1,5 +1,6 @@
 /** The checks of what moves as the app is used, beside those of its boxes and folds (`smooth.ts`). */
 import type { Page } from '@playwright/test';
+import { finger } from './finger.ts';
 import { hold, nothingLeft, pick, settle, step, STEP, washesOf, type Check, type Lang } from './held.ts';
 
 interface Place {
@@ -321,6 +322,96 @@ const answers = (reading: 'plan' | 'today', width: number): Check => ({
     return after?.says.includes(kept.says.slice(0, 40)) ? 'it still answers once that was undone' : null;
   },
 });
+/** On a phone: a row of the list by date, and whether it is off the paper. */
+const TESTING = 'User acceptance testing';
+const phone = { story: 'moments/moving', width: 390, height: 844, touch: true };
+const listed = (page: Page) =>
+  page.evaluate(() => {
+    const said = (node: Element | null | undefined) => (node?.textContent ?? '').replace(/[\u2060\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim();
+    const rows = [...document.querySelectorAll<HTMLElement>('#main [data-row]')].map((node) => ({ id: node.dataset.row!, says: said(node), top: Math.round(node.getBoundingClientRect().top), up: !!node.closest('[data-lifted]') }));
+    return { rows, bubble: said(document.querySelector('[data-bubble="words"]')) };
+  });
+/** The row in the middle of the window, where a thumb has it. */
+async function thumb(page: Page) {
+  const row = page.locator('#main [data-row]').filter({ hasText: TESTING }).first();
+  await row.evaluate((node) => node.scrollIntoView({ block: 'center' }));
+  await page.waitForTimeout(200);
+  const { x, y, width, height } = (await row.boundingBox())!;
+  return { id: (await row.getAttribute('data-row'))!, at: { x: x + width / 2, y: y + height / 2 }, hand: await finger(page) };
+}
+const slides: Check[] = [
+  {
+    ...phone,
+    name: 'moment: on a phone a row that is held lifts, takes its new day sideways, and stays under the thumb once it is let go',
+    run: async (page, lang) => {
+      const way = lang === 'ar' ? -1 : 1;
+      const { id, at, hand } = await thumb(page);
+      const mine = (now: Awaited<ReturnType<typeof listed>>) => now.rows.find((one) => one.id === id)!;
+      const before = await listed(page);
+      await hand.down(at);
+      await page.waitForTimeout(700);
+      const up = await listed(page);
+      if (!mine(up).up || !up.bubble) return 'it isn’t lifted, or its day isn’t said';
+      if (await footOf(page)) return 'the bar answers before it has come to another day';
+      await hand.to({ x: at.x + 74 * way, y: at.y }, 8, () => page.waitForTimeout(16));
+      await page.waitForTimeout(400);
+      const slid = await listed(page);
+      const says = (await footOf(page))?.says;
+      if (slid.bubble === up.bubble || !says) return `its day is “${slid.bubble}”, and the bar says “${says}”`;
+      if (mine(slid).says === mine(before).says) return 'the row doesn’t say its new day';
+      if (slid.rows.map((one) => one.id).join() !== before.rows.map((one) => one.id).join()) return 'the list takes another order under the thumb';
+      if (!slid.rows.some((one, i) => one.id !== id && one.says !== before.rows[i]!.says)) return 'no other row says a new day';
+      await hand.to({ x: at.x + 74 * way, y: at.y - 120 }, 6, () => page.waitForTimeout(16));
+      const still = await listed(page);
+      if (mine(still).top !== mine(slid).top || still.bubble !== slid.bubble) return 'up and down moves it, or the page';
+      await hand.up();
+      await page.waitForTimeout(900);
+      const put = await listed(page);
+      if (Math.abs(mine(put).top - mine(slid).top) > 4) return `it stands ${mine(put).top - mine(slid).top} points from where the thumb left it`;
+      if (put.rows.some((one) => one.up) || put.bubble) return 'it is still off the paper';
+      if (await page.getByRole('dialog').count()) return 'something is opened';
+      await page.getByText(pick(lang, 'Saved', 'حُفظ'), { exact: true }).first().waitFor();
+      await page.getByTestId('schedule-foot').getByRole('button', { name: pick(lang, 'Undo', 'تراجع'), exact: true }).click();
+      await page.waitForTimeout(600);
+      return mine(await listed(page)).says === mine(before).says ? null : 'undone, it doesn’t say the days it had';
+    },
+  },
+  {
+    ...phone,
+    name: 'moment: on a phone a row that is held and let go without a slide asks for its new start, and one that is brought back asks nothing',
+    run: async (page, lang) => {
+      const way = lang === 'ar' ? -1 : 1;
+      const { at, hand } = await thumb(page);
+      await hand.down(at);
+      await page.waitForTimeout(700);
+      await hand.to({ x: at.x + 60 * way, y: at.y }, 6, () => page.waitForTimeout(16));
+      await hand.to(at, 6, () => page.waitForTimeout(16));
+      await hand.up();
+      await page.waitForTimeout(500);
+      if ((await page.getByRole('dialog').count()) || (await footOf(page))) return 'brought back it asks for something';
+      await hand.down(at);
+      await page.waitForTimeout(700);
+      await hand.up();
+      await page.getByRole('dialog', { name: pick(lang, 'Move the start', 'تغيير البداية') }).waitFor({ timeout: 3000 });
+      return (await listed(page)).rows.some((one) => one.up) ? 'its row is still off the paper' : null;
+    },
+  },
+  {
+    ...phone,
+    name: 'moment: on a phone a finger that goes on before a row has lifted scrolls the page',
+    run: async (page) => {
+      const { at, hand } = await thumb(page);
+      const before = await listed(page);
+      await hand.down(at);
+      await hand.to({ x: at.x, y: at.y - 160 }, 10, () => page.waitForTimeout(16));
+      await page.waitForTimeout(600);
+      const now = await listed(page);
+      await hand.up();
+      if (now.bubble || now.rows.some((one) => one.up)) return 'a row is lifted';
+      return before.rows[0]!.top - now.rows[0]!.top > 60 ? null : 'the page stays where it is';
+    },
+  },
+];
 const moving: Check[] = [
   {
     ...plan,
@@ -568,6 +659,7 @@ const moving: Check[] = [
   answers('plan', 1440),
   answers('today', 1440),
   answers('plan', 1024),
+  ...slides,
 ];
 
 /** Where the contract's mark stands in the project's line, and where the days past it begin and end. */

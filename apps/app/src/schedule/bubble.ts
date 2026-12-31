@@ -4,7 +4,7 @@
  * leans and how large it is change, a frame at a time, and at rest nothing runs.
  */
 import { LEAVING, springAt, type Going } from '../kit/frame/smooth';
-import { bubbleAt, neckAt } from './carry';
+import { bubbleAt, neckAt, type Held } from './carry';
 
 /** How soon its edges answer, in seconds: as it comes, and once it follows the hand. */
 const COMES = [0.26, 0.3] as const;
@@ -38,7 +38,7 @@ function drawnIn(node: HTMLElement): Drawn {
 
 export class Bubble {
   private drawn: Drawn | null = null;
-  private grip = { x: 0, y: 0 };
+  private grip: Held = { x: 0, y: 0 };
   private edges: Record<Edge, Going> | null = null;
   private leads: 1 | -1 = 1;
   private frame = 0;
@@ -47,7 +47,7 @@ export class Bubble {
   private still = false;
 
   /** Where in the window the hand has the bar: along it, and its middle. */
-  readonly aims = (grip: { x: number; y: number }): void => {
+  readonly aims = (grip: Held): void => {
     if (grip.x !== this.grip.x) this.leads = grip.x > this.grip.x ? 1 : -1;
     this.grip = grip;
     if (this.drawn) this.runs();
@@ -89,7 +89,7 @@ export class Bubble {
   private goal(drawn: Drawn): Record<Edge, number> & { under: boolean } {
     const { size, host } = drawn;
     const { x, y } = this.at(drawn);
-    const { from, top, under } = bubbleAt({ x, y }, size, { from: 0, to: host.width, top: -host.y });
+    const { from, top, under } = bubbleAt({ ...this.grip, x, y }, size, { from: 0, to: host.width, top: -host.y });
     return { from, to: from + size.width, top, bottom: top + size.height, under };
   }
 
