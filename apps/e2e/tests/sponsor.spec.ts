@@ -240,7 +240,7 @@ test('C8: the sponsor’s Today, on a phone: the two decisions first, the status
   await expect(tile(omar, 'Go-live').getByRole('img', { name: /31 August in the contract, 26 September if the rest goes to plan, 8 December at the pace so far\.$/ })).toBeVisible();
   await expect(tile(omar, 'Final cost').getByRole('img', { name: /is spent of a budget of SAR 3,600,000/ })).toBeVisible();
   // The contract's other dates, each with how late it lands.
-  await expect(tile(omar, 'The contract’s other dates').getByRole('listitem').filter({ hasText: 'Solution design accepted' })).toContainText(/7\s*March.*28\sdays late when it lands/);
+  await expect(tile(omar, 'The contract’s other dates').getByRole('listitem').filter({ hasText: 'Solution design accepted' })).toContainText(/4\s*April.*28\sdays late.*7\sMarch in the contract/);
   // No risk is confirmed yet, so nothing is said of any.
   await expect(tile(omar, 'What could make it worse')).toHaveCount(0);
   // The same words of the rule as on Layla's screen, and when the status last changed.
