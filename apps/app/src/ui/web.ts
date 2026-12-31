@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Platform, type TextStyle, type ViewStyle } from 'react-native';
+import { Platform, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
 
 /**
  * CSS-only style keys (transitions, backdrop filters, cursors) that react-native-web passes to the
@@ -15,6 +15,13 @@ export function domProps(props: Record<string, string | number | boolean | undef
 }
 
 export const isWeb = Platform.OS === 'web';
+
+/**
+ * A field whose words are selected as it opens, so that what is typed takes their place. In a browser the library selects them a
+ * moment after the field is there, and on a busy computer the first letters are typed by then and were selected, and lost, with them.
+ */
+export const opensSelected = (selected = true): Pick<TextInputProps, 'onFocus' | 'selectTextOnFocus'> =>
+  isWeb ? { onFocus: selected ? (e) => (e.target as unknown as HTMLInputElement).select() : undefined } : { selectTextOnFocus: selected };
 
 /** Marks what opens a record, so that the way back finds it again (`shell/usePlaces.ts`). */
 export const rowMark = (id: string): object => (isWeb ? { dataSet: { row: id } } : {});

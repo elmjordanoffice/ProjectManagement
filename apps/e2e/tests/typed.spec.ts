@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { DEMO, USERS, answerTo, projectButton, signInAs, startRegisters, trpc } from './helpers';
 import { makeProject } from './new-projects';
-import { closePanel } from './plan-pages';
+import { asTable, cell, closePanel, editCell } from './plan-pages';
 
 /**
  * What somebody typed (apps/app/src/drafts): it is there when they come back to the same thing, never in another project or for
@@ -64,6 +64,43 @@ const onDevice = (page: Page, words: string) =>
       }),
     words,
   );
+
+test('what is typed the moment a cell opens is all in it, however busy the computer is', async ({ page }) => {
+  // What waits its turn comes late, as it does where the computer has much to do.
+  const busy = () =>
+    page.evaluate(() => {
+      const wait = window.setTimeout.bind(window) as (run: () => void, ms?: number) => number;
+      window.setTimeout = ((run: () => void, ms?: number) => wait(run, ms || 500)) as typeof window.setTimeout;
+    });
+  const typedAtOnce = async (field: Locator) => {
+    await expect(field).toBeFocused();
+    await page.keyboard.type('Ask the');
+    await page.waitForTimeout(800);
+    await page.keyboard.type(' client');
+    // In the place of what stood there.
+    await expect(field).toHaveValue('Ask the client');
+    await page.keyboard.press('Escape');
+    await expect(field).toHaveCount(0);
+  };
+  await signInAs(page, USERS.layla.email, '/today');
+  await choose(page, QPP);
+  await page.goto('/plan/risks/table?show=risks');
+  const risks = page.getByRole('table', { name: 'Full table' });
+  await risks.getByRole('button', { name: /^Confirm: / }).first().click();
+  const answer = risks.getByRole('button', { name: /^What we do: \S/ }).first();
+  await expect(answer).toBeVisible();
+  await answer.click();
+  await expect(answer).toBeFocused();
+  await busy();
+  await page.keyboard.press('Enter');
+  await typedAtOnce(page.getByRole('textbox', { name: /^What we do/ }));
+
+  await asTable(page);
+  await page.goto('/plan/schedule');
+  await expect(cell(page, ONE, 'Length')).toBeVisible();
+  await busy();
+  await typedAtOnce(await editCell(page, ONE, 'Length'));
+});
 
 test('a comment that was begun is back on its own task alone, also after the app was loaded again, and is gone once it is sent', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/today');
