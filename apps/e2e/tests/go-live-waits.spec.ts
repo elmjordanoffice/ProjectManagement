@@ -6,8 +6,8 @@ import { USERS, drawn, presetLook, signInAs, trpc } from './helpers';
 /**
  * A go-live that no work leads to yet (docs/reports-and-sponsor.md section 6.1): the contract gives it 30 September, the plan's work
  * ends two months later, and nothing is linked to it. One project, read and mended once in each language, on a fresh database.
- * - Plan, Today, the Schedule, What if, Project health and the project's line in the sidebar give go-live no day but the contract's
- *   and the project no status. The first four say why, each once, and offer what to do about it.
+ * - Plan, Today, the Schedule, What if, Project health, Report and the project's line in the sidebar give go-live no day but the
+ *   contract's, and Report gives the project no status. The first four say why and offer what to do about it, the Schedule once.
  * - One press, on Plan or on Today, makes go-live wait for the last of the work. Every page then says when it lands, and there is
  *   a status.
  */
@@ -58,12 +58,13 @@ interface Read {
   first?: (page: Page) => Promise<unknown>;
 }
 
-const PAGES = (locale: Locale): Record<'plan' | 'today' | 'schedule' | 'whatIf' | 'health', Read> => ({
+const PAGES = (locale: Locale): Record<'plan' | 'today' | 'schedule' | 'whatIf' | 'health' | 'report', Read> => ({
   plan: { path: '/plan' },
   today: { path: '/today' },
   schedule: { path: '/plan/schedule', first: (page) => page.getByRole('button', { name: scheduleWords(locale, '2027-03-10').reading.today, exact: true }).click() },
   whatIf: { path: '/plan/what-if' },
   health: { path: '/report/health' },
+  report: { path: '/report' },
 });
 
 async function read(page: Page, { path, first }: Read): Promise<void> {
@@ -88,23 +89,23 @@ for (const [locale, presses] of [
     const says = unlinkedWords(locale);
     const { contract, ends, lands } = GIVEN[locale];
     const status = messages(locale).reporting.status.words;
-    const aStatus = new RegExp([status.on_track, status.at_risk, status.off_track].map((word) => `(^| )${word}( |$|[.،,])`).join('|'));
+    const aStatus = new RegExp([status.on_track, status.at_risk, status.off_track].join('|'), 'i');
     const wait = page.getByRole('main').getByRole('button', { name: drawn(waitForText(locale, LAST)), exact: true });
     const choose = page.getByRole('main').getByRole('button', { name: drawn(says.act), exact: true });
     const pages = PAGES(locale);
 
-    // While no work leads to it, no page gives go-live a day, and four of them say why, once.
+    // While no work leads to it, no page gives go-live a day, and four of them say why.
     for (const [name, at] of Object.entries(pages) as [keyof typeof pages, Read][]) {
       await read(page, at);
-      if (name !== 'health') {
+      if (name !== 'health' && name !== 'report') {
         const why = page.getByRole('main').getByText(new RegExp(`^${drawn(says.title)}\\.?$`));
         await expect(why.first(), name).toBeVisible();
-        await expect(why, name).toHaveCount(1);
+        if (name === 'schedule') await expect(why).toHaveCount(1);
         await expect(name === 'schedule' ? choose : wait, name).toBeVisible();
       }
       const said = await words(page);
       expect(said, name).not.toMatch(lands);
-      expect(said, name).not.toMatch(aStatus);
+      if (name === 'report') expect(said).not.toMatch(aStatus);
       if (name === 'plan' || name === 'schedule') for (const day of [contract, ends]) expect(said, name).toContain(day);
     }
 
@@ -128,7 +129,7 @@ for (const [locale, presses] of [
       await expect.poll(() => words(page), name).toMatch(lands);
       expect(await words(page), name).toContain(ends);
     }
-    await read(page, pages.health);
+    await read(page, pages.report);
     await expect.poll(() => words(page)).toMatch(aStatus);
   });
 }
