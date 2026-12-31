@@ -12,7 +12,7 @@
  */
 import { readDocxLayout, readPdf, readPptx, type FillValue, type ReadParagraph, type ReadTable } from '@almodeer/documents';
 import { lineDirection, type Locale } from '@almodeer/i18n';
-import { paperCharts, paperTexts, paperVersions } from './paper/versions';
+import { onSlides, paperCharts, paperTexts, paperVersions } from './paper/versions';
 import { officeSvg, type PdfRenderer } from './render';
 import type { ReportDocument, ReportFormat, ReportVersion } from './report';
 import { CHART_WIDTH, drawReportChart } from './reportCharts';
@@ -53,8 +53,9 @@ function expect(text: string, v: ReportVersion): ExpectedText {
   return { text, language: v.language, rtl: lineDirection(text, v.language === 'ar' ? 'rtl' : 'ltr') === 'rtl' };
 }
 
-/** Every text a file in Almodeer's own layout must hold, whatever its format: what its paper says, in each language. */
-export const expectedTexts = (report: ReportDocument): ExpectedText[] => paperVersions(report).flatMap((p, i) => paperTexts(p).map((text) => expect(text, report.versions[i]!)));
+/** Every text a file in Almodeer's own layout must hold: what its paper says, in each language. */
+export const expectedTexts = (report: ReportDocument, format: ReportFormat): ExpectedText[] =>
+  paperVersions(report).flatMap((p, i) => paperTexts(format === 'pptx' ? onSlides(p) : p).map((text) => expect(text, report.versions[i]!)));
 
 /** Every chart a file in Almodeer's own layout must carry, drawn afresh at the width the format gives it. */
 export async function expectedCharts(report: ReportDocument, format: ReportFormat, pdf: PdfRenderer): Promise<ExpectedChart[]> {
@@ -221,7 +222,7 @@ export async function readBackPdf(bytes: Uint8Array, html: string, texts: readon
 
 /** Reads a report in Almodeer's own layout back, whatever its format. */
 export async function readBackReport(file: { format: ReportFormat; bytes: Uint8Array; html: string | null }, report: ReportDocument, pdf: PdfRenderer): Promise<ReadBackProblem[]> {
-  const texts = expectedTexts(report);
+  const texts = expectedTexts(report, file.format);
   const charts = await expectedCharts(report, file.format, pdf);
   if (file.format === 'docx') return readBackDocx(file.bytes, texts, charts);
   if (file.format === 'pptx') return readBackPptx(file.bytes, texts, charts);

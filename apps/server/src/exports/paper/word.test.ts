@@ -29,6 +29,11 @@ const headings = (xml: string, level: number) =>
     .split('<w:p>')
     .filter((p) => p.includes(`<w:pStyle w:val="Heading${level}"/>`))
     .map((p) => plain([...p.split('</w:p>')[0]!.matchAll(/<w:t[^>]*>([^<]*)</g)].map((m) => m[1]).join('')));
+/** The file without its tables: what stands in one, Word leaves out of its list of headings. */
+const outsideTables = (xml: string): string => {
+  const less = xml.replace(/<w:tbl>(?:(?!<w:tbl>)[\s\S])*?<\/w:tbl>/g, '');
+  return less === xml ? xml : outsideTables(less);
+};
 const list = (blocks: ContentBlock[], key: ContentBlock['key']) => blocks.find((b) => b.key === key) as ListBlock;
 const long = (name: string) => `${name} for the outpatient clinics, the pharmacies and the emergency departments of every hospital in the cluster`;
 
@@ -39,14 +44,15 @@ describe('a report’s paper as a Word file', { timeout: 60_000 }, () => {
     const { layout, xml } = await file([sponsor.en!], true);
     expect(headings(xml, 1)).toEqual(['One page for Omar Saleh, sponsor']);
     expect(headings(xml, 2)).toEqual(['What we need from you', 'The dates', 'What could make it worse']);
+    // Before the tables, where Word's list of headings finds them.
+    expect(headings(outsideTables(xml), 2)).toEqual(headings(xml, 2));
     expect(headings(xml, 3)).toEqual(['Finish', 'Cost']);
     const [letterhead, ...tables] = layout.tables;
     expect(letterhead!.name).toBe('Sarab Systems');
     expect(tables.map((t) => [t.name, plain(t.description)])).toEqual([
-      // Its columns' heads aren't printed, and are still said.
       ['What we need from you', 'By; What is needed; Asked for'],
       ['The finish and the cost', 'Finish; Cost'],
-      ['The dates', 'Contract; Work; Expected if the rest goes to plan'],
+      ['The dates', 'Contract; Work; Earliest, if the rest goes to plan'],
       ['What could make it worse', 'Review by; Risk; Likelihood, impact'],
     ]);
     for (const table of layout.tables) {
@@ -95,6 +101,9 @@ describe('a report’s paper as a Word file', { timeout: 60_000 }, () => {
     const order = ['Progress report to Qamar Health Cluster', 'تقرير التقدّم إلى', 'What we need from you', 'ما نحتاجه منكم', 'Where the work stands', 'أين وصل العمل'].map(at);
     expect(order.every((n) => n >= 0)).toBe(true);
     expect(order).toEqual([...order].sort((a, b) => a - b));
+    // The headings of a part share a line over its two halves, where Word's list of headings finds both.
+    expect(headings(xml, 2)).toEqual(['What we need from you ما نحتاجه منكم', 'Where the work stands أين وصل العمل', 'A risk to the work خطر على العمل']);
+    expect(headings(outsideTables(xml), 2)).toEqual(headings(xml, 2));
     expect(xml).toMatch(/<w:pgSz [^>]*w:orient="landscape"/);
     expect(xml).not.toMatch(/<w:(?:gridSpan|vMerge)\b/);
   });

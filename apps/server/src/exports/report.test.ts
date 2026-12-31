@@ -124,7 +124,7 @@ describe('the read-back check', { timeout: 120_000 }, () => {
     const other: ReportDocument = sampleReport('en');
     const forecast = other.versions[0].blocks.find((b) => b.type === 'chart' && b.chart.kind === 'forecast')!;
     if (forecast.type === 'chart' && forecast.chart.kind === 'forecast') forecast.chart.likely = '2027-12-09';
-    const problems = readBackDocx(changed, expectedTexts(report), await expectedCharts(other, 'docx', pdf));
+    const problems = readBackDocx(changed, expectedTexts(report, 'docx'), await expectedCharts(other, 'docx', pdf));
     expect(problems).toContainEqual({ kind: 'braces', language: null, text: expect.stringContaining('{{summary}}') });
     expect(problems).toContainEqual({ kind: 'missing', language: 'en', text: 'Scope disputes because Annex A is missing.' });
     expect(problems).toContainEqual({ kind: 'chart', language: 'en', text: forecast.type === 'chart' ? forecast.chart.alt : '' });
@@ -144,7 +144,7 @@ describe('the read-back check', { timeout: 120_000 }, () => {
     const files = unzipSync(file.bytes);
     // Every paragraph's own direction taken out, as a writer that ignored direction would leave it.
     files['word/document.xml'] = strToU8(strFromU8(files['word/document.xml']!).replace(/<w:bidi\/>/g, '').replace(/<w:rtl\/>/g, ''));
-    const problems = readBackDocx(zipSync(files), expectedTexts(report), []);
+    const problems = readBackDocx(zipSync(files), expectedTexts(report, 'docx'), []);
     expect(problems.some((p) => p.kind === 'direction' && p.text === sampleVersion('ar', 'sponsor').title)).toBe(true);
   });
 });

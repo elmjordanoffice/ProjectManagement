@@ -5,10 +5,12 @@ const plural = (p: Plural): Plural => p;
 /** What a report says on its paper, whoever reads it and however it is given: the page, the link, the PDF, Word and the slides (docs/reports-and-sponsor.md section 12.4). */
 export const onPaperEn = {
   title: { client: 'Progress report to {party}', sponsor: 'One page for {name}, sponsor', sponsorAlone: 'One page for the sponsor' },
+  /** Slides are no page. */
+  onSlides: { sponsor: 'For {name}, sponsor', sponsorAlone: 'For the sponsor' },
   /** A page of one day. */
   stands: 'As it stands on {date}',
   /** The day of the report, across the dates. */
-  now: { report: 'This report', page: 'This page', todays: 'Today' },
+  now: 'This report',
   /**
    * What a report opens with while nobody has written its opening: said of the days it holds, and nothing it doesn't.
    */
@@ -50,8 +52,8 @@ export const onPaperEn = {
     contract: 'Contract',
     clause: 'Clause',
     work: 'Work',
-    expected: 'Expected',
-    plan: 'Expected if the rest goes to plan',
+    /** A day the app worked out is the earliest there is: "expected" is said only of a day its owner gave. */
+    plan: 'Earliest, if the rest goes to plan',
     by: 'By',
     needed: 'What is needed',
     asked: 'Asked for',
@@ -81,7 +83,7 @@ export const onPaperEn = {
     chosen: 'Chosen: {chosen}.',
     baseline: 'The saved plan says {date}.',
     planned: 'Planned for {date}.',
-    pace: 'Expected on {date} at the pace so far.',
+    pace: 'At the pace so far: {date}.',
     review: 'Looked at again by this day.',
     sent: 'Sent {date}.',
     nextReport: 'The next progress report',
@@ -95,7 +97,7 @@ export const onPaperEn = {
     later: plural({ one: '1 more after {date}.', other: '{count} more after {date}.' }),
     undated: plural({ one: '1 more has no day yet.', other: '{count} more have no day yet.' }),
     cut: plural({ one: '1 more by {date}.', other: '{count} more by {date}.' }),
-    risks: plural({ one: '1 more risk, rated no higher, isn’t on this page.', other: '{count} more risks, rated no higher, aren’t on this page.' }),
+    risks: plural({ one: '1 more risk, rated no higher, isn’t listed here.', other: '{count} more risks, rated no higher, aren’t listed here.' }),
     dates: plural({ one: '1 more date between', other: '{count} more dates between' }),
     milestones: plural({ one: '1 more milestone after {date}.', other: '{count} more milestones after {date}.' }),
     work: plural({ one: '1 more isn’t listed here.', other: '{count} more aren’t listed here.' }),

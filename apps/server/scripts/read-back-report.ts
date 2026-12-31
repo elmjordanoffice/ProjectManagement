@@ -77,7 +77,7 @@ async function readBack(file: Manifest['files'][number], doc: ReportDocument, te
     if (file.format === 'pptx') return { ...base, problems, omitted, slides: readPptx(bytes).map((s) => s.title) };
     return { ...base, problems, omitted, headers: readDocxLayout(bytes).headers.flat().map((p) => p.text) };
   }
-  const texts = expectedTexts(doc);
+  const texts = expectedTexts(doc, file.format);
   const charts = await expectedCharts(doc, file.format, pdf);
   // The organisation's logo is a picture of its own, and so are the marks on a Word file's line of dates.
   const { logo } = doc;

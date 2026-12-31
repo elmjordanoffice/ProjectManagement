@@ -93,6 +93,9 @@ describe('the sponsor’s one page', () => {
 
   it('says the status and why, then what it asks, the finish and the cost, the dates and the risks', () => {
     expect(plain(en.title)).toBe('One page for Omar Saleh, sponsor');
+    // Slides are no page, and nothing else that the paper says calls it one.
+    expect([en, ar].map((p) => plain(p.titleOnSlides))).toEqual(['For Omar Saleh, sponsor', 'إلى Omar Saleh، الراعي']);
+    expect([en, ar, all.both!.en, all.both!.ar].filter((p) => /\bpage\b|صفحة/i.test(JSON.stringify({ ...p, title: '' })))).toEqual([]);
     expect(plain(en.head)).toBe('At risk since 8 March: Solution design accepted is past its date in the contract.');
     expect(en.parts.map((x) => x.heading)).toEqual(['What we need from you', 'The finish and the cost', 'The dates', 'What could make it worse']);
     expect(rows(en, 'needs_from_sponsor')).toEqual([
@@ -102,9 +105,25 @@ describe('the sponsor’s one page', () => {
   });
 
   it('keeps the contract’s day in the first column as the client’s paper does, and marks only a passed one, with its word', () => {
-    expect(part(en, 'milestones')).toMatchObject({ cols: { day: 'Contract', end: 'Expected if the rest goes to plan' } });
+    expect(part(en, 'milestones')).toMatchObject({ cols: { day: 'Contract', end: 'Earliest, if the rest goes to plan' } });
+    // A day the app worked out is the earliest there is; "expected" is said only of a day its owner gave.
+    expect(part(ar, 'milestones')).toMatchObject({ cols: { end: 'أقرب موعد إذا سار باقي العمل وفق الخطة' } });
+    expect(plain(JSON.stringify([en, ar].map(outsidePaper), (key, value) => (key === 'blocks' ? undefined : value)))).not.toMatch(/expected|المتوق|متوق/i);
     expect(rows(en, 'milestones').slice(0, 3)).toEqual(['17 January | Project kick-off | Done 21 January', '7 March | Solution design accepted | Late | 4 April', '30 April | Integration complete | 30 May']);
     expect((part(en, 'milestones') as { rows: PaperRow[] }).rows.filter((r) => r.dayIs === 'passed').map((r) => plain(r.state!.text))).toEqual(['Late']);
+  });
+
+  it('ends a line with what somebody wrote in the other language by that sentence’s own stop, on its own side', () => {
+    const issue = (p: ReportPaper) => p.quiet.map((q) => q.words.text).find((t) => t.includes('booking flow'))!;
+    expect(issue(en)).toBe('Open issue: The booking flow needs a further design round with the clinicians.');
+    expect(issue(ar)).toBe('مشكلة مفتوحة: \u2068The booking flow needs a further design round with the clinicians.\u2069');
+    // One written in the paper's own language ends as the paper's own words do.
+    const own = paper(sponsorSample((_s, blocks) => (list(blocks, 'issues').rows.forEach((r) => (r.name = 'تأخّر تسليم الواجهات')), blocks)), 'ar');
+    expect(own.quiet.map((q) => q.words.text)).toContain('مشكلة مفتوحة: \u2068تأخّر تسليم الواجهات\u2069.');
+    const chosen = (source: string, locale: Locale) => paper(clientSample((s, blocks) => [...blocks, { key: 'decisions', rows: [s.row('decisions', 'd1', 'Which gateway sends the messages', { decided: '2027-03-01' }, { source, tags: ['decided'] })] }] as ContentBlock[]), locale);
+    const said = (p: ReportPaper) => (part(p, 'decisions') as { rows: PaperRow[] }).rows[0]!.note!.text;
+    expect(said(chosen('Keep the present gateway.', 'ar'))).toMatch(/: \u2068Keep the present gateway\.\u2069$/);
+    expect(said(chosen('Keep the present gateway', 'en'))).toBe('Chosen: Keep the present gateway.');
   });
 
   it('rounds the cost only as far as the passed budget still shows', () => {
@@ -126,7 +145,7 @@ describe('the sponsor’s one page', () => {
     expect(fitsOn([both!.en, both!.ar], ONE_PAGE_ACROSS)).toBe(true);
     expect(samePage(both!.en, both!.ar)).toBe(true);
     const left = 3 - rows(both!.en, 'risks').length;
-    expect(plain((part(both!.en, 'risks') as { more: string }).more)).toBe(left === 1 ? '1 more risk, rated no higher, isn’t on this page.' : `${left} more risks, rated no higher, aren’t on this page.`);
+    expect(plain((part(both!.en, 'risks') as { more: string }).more)).toBe(left === 1 ? '1 more risk, rated no higher, isn’t listed here.' : `${left} more risks, rated no higher, aren’t listed here.`);
     expect(ReportPapers.parse(all)).toEqual(all);
   });
 
@@ -144,8 +163,8 @@ describe('the sponsor’s one page', () => {
       );
     const more = (p: ReportPaper, block: string) => plain((part(p, block) as { more: string | null }).more);
     for (const [risks, words] of [
-      [2, 'خطر واحد آخر ليس أعلى تقييمًا، ولم يرد في هذه الصفحة.'],
-      [3, 'خطران آخران ليسا أعلى تقييمًا، ولم يردا في هذه الصفحة.'],
+      [2, 'خطر واحد آخر ليس أعلى تقييمًا، ولم يرد هنا.'],
+      [3, 'خطران آخران ليسا أعلى تقييمًا، ولم يردا هنا.'],
       [6, /^5 مخاطر أخرى /],
       [13, /^12 خطرًا آخر /],
     ] as const) {

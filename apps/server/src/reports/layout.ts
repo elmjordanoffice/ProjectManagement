@@ -147,8 +147,8 @@ export interface LayoutContext {
 const words = (locale: Locale) => messages(locale).reports;
 export const own = (locale: Locale, text: string) => (locale === 'ar' ? isolate(text) : text);
 
-/** A record's name that stands as a sentence of its own before what is said of it, so it ends as one. */
-export const asSentence = (name: string) => (/[.!?؟…]\u2069?$/.test(name) ? name : `${name}.`);
+/** A record's name that stands as a sentence of its own before what is said of it, so it ends as one, with its stop on its own side of the words. */
+export const asSentence = (name: string) => (/[.!?؟…]\u2069?$/.test(name) ? name : name.replace(/\u2069?$/, '.$&'));
 const day = (locale: Locale, iso: string) => formatDate(locale, iso, 'long');
 
 /** A figure's value in words. */

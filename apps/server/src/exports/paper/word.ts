@@ -4,8 +4,8 @@
  * style of its own name.
  *
  * It reads as well without being seen: the title and the parts are real headings, the points are a list, and every table has a head,
- * a name and a description of its columns. On a single page a part's heading stands in its table's head, as it is printed; on a paper
- * of more pages it stands before the table, where Word lists it for finding one's way.
+ * a name and a description of its columns. A part's heading stands before its table, where Word lists it for finding one's way, and
+ * with both languages side by side the two headings share that line.
  */
 import type { PaperPart, PaperPiece, PaperRow, ReportPaper } from '@almodeer/domain';
 import { messages, onPaperWords, type Locale } from '@almodeer/i18n';
@@ -32,12 +32,13 @@ import {
   TableCell,
   TableLayoutType,
   TableRow,
+  TabStopType,
   TextRun,
   VerticalAlignTable,
   WidthType,
   XmlComponent,
 } from 'docx';
-import { columnOf, columnsFor, inTwo, LETTERHEAD, lineWidth, type Sheet, WORD_LEADING, wordEndOf, wordSheetFor } from '../../reports/measure';
+import { columnOf, columnsFor, inTwo, LETTERHEAD, lineWidth, type Sheet, underColumnHeads, WORD_LEADING, wordEndOf, wordSheetFor, wordUnderHeading } from '../../reports/measure';
 import { accentForHeadings, officeSvg, type PdfRenderer } from '../render';
 import { CHART_WIDTH, drawReportChart } from '../reportCharts';
 import type { PaperDress } from './html';
@@ -80,6 +81,8 @@ interface Look {
   hang?: number;
   align?: 'end' | 'center';
   keepNext?: boolean;
+  /** Where its second half ends, after a tab. */
+  tab?: number;
   border?: { top?: IBorderOptions; between?: IBorderOptions };
 }
 
@@ -127,6 +130,18 @@ const picture = ({ svg, png }: Drawn, width: number, height: number, alt: string
 };
 
 type Child = Paragraph | Table;
+/** What stands under one heading, or under none. */
+interface Group {
+  heading: string | null;
+  /** The room under its heading, in millimetres. */
+  under: number;
+  children: Child[];
+  /** Short enough to go to the next page whole. */
+  short: boolean;
+}
+
+/** The rows a part may have and still stand on one page. */
+const SHORT = 8;
 
 /** One language of a paper, set on its half of the sheet or on all of it. */
 class Half {
@@ -144,8 +159,8 @@ class Half {
     private readonly sheet: Sheet,
     dress: PaperDress,
     private readonly drawings: Drawings,
-    /** The parts' headings stand before their tables. */
-    private readonly above: boolean,
+    /** It goes on to more pages, where a reader looks for a part by its heading: two or three facts said large have one there too. */
+    private readonly pages: boolean,
   ) {
     this.paper = version.paper;
     this.language = version.paper.language;
@@ -188,6 +203,7 @@ class Half {
       spacing: { before: twips(look.before ?? 0), after: twips(look.after ?? 0), line: Math.round(this.sizeOf(look) * leading * 20), lineRule: look.level ? LineRuleType.EXACT : LineRuleType.AT_LEAST },
       ...(look.start || look.end || look.hang ? { indent: { start: twips((look.start ?? 0) + (look.hang ?? 0)), end: twips(look.end ?? 0), ...(look.hang ? { hanging: twips(look.hang) } : {}) } } : {}),
       ...(look.keepNext ? { keepNext: true } : {}),
+      ...(look.tab ? { tabStops: [{ type: TabStopType.RIGHT, position: twips(look.tab) }] } : {}),
       ...(look.border ? { border: look.border } : {}),
       children: typeof children === 'string' ? this.runs(children, look) : children,
     });
@@ -231,12 +247,24 @@ class Half {
     return new Paragraph({ spacing: { before: 0, after: 0, line: Math.max(20, twips(height)), lineRule: LineRuleType.EXACT }, children: [] });
   }
 
-  private heading(part: PaperPart): Paragraph[] {
+  /**
+   * A part's heading, over all of the sheet or, with its other half's, on one line over the two of them. It stands before the part's
+   * table and never in it, for Word lists no heading that stands in a table.
+   */
+  heading(words: string, under: number, beside: { half: Half; words: string } | null = null): Paragraph[] {
     const { sheet, at } = this;
-    return [
-      this.line(part.heading, { heading: 2, before: sheet.abovePart, after: sheet.underHeading, start: at, keepNext: true }),
-      ...(part.lead ? [this.line(part.lead, { after: sheet.underHeading, start: at, keepNext: true })] : []),
-    ];
+    const look: Look = { heading: 2, before: sheet.abovePart, after: under, start: at, keepNext: true };
+    if (!beside) return [this.line(words, look)];
+    const { half } = beside;
+    const names = this.column - at;
+    const oneLine = [words, beside.words].every((w) => lineWidth(w, sheet.heading, true) <= names) && heldRuns(beside.words, 'rtl').every((r) => r.rtl);
+    // One that needs more than its half, or holds a name in the other's letters, has a line of its own.
+    if (!oneLine) return [this.line(words, { ...look, after: 0 }), half.line(beside.words, { ...look, before: 0 })];
+    return [this.line([...this.runs(words), new TextRun({ text: '\t' }), ...half.runs(beside.words)], { ...look, tab: columnOf(sheet) * 2 + sheet.between - at })];
+  }
+
+  private lead({ lead }: PaperPart): Paragraph[] {
+    return lead ? [this.line(lead, { after: this.sheet.underHeading, start: this.at, keepNext: true })] : [];
   }
 
   private rows(part: Extract<PaperPart, { kind: 'dates' | 'rows' }>): Child[] {
@@ -245,10 +273,8 @@ class Half {
     const widths = [at, this.column - at - (end ? end + sheet.gap : 0), ...(end ? [end + sheet.gap] : [])];
     const half = sheet.row / 2;
     const heads = [part.cols.day, part.cols.name, ...(end ? [part.cols.end] : [])];
-    const alone = this.above || part.lead !== null;
     const colHead = (text: string, more: Look = {}) => this.line(text, { style: 'cols', keepNext: true, ...more });
-    const seen = alone || !part.cols.quiet;
-    const pad = [0, sheet.underHeading] as const;
+    const pad = [0, underColumnHeads(sheet)] as const;
     /** The cells of a row that is no row of the table's own: no cell of it is joined with another, which whoever hears it would lose their place in. */
     const passing = (first: Paragraph, second: Paragraph, third: Paragraph | null, look: { top: IBorderOptions; pad: readonly [number, number] }) => [this.cell([first], widths[0]!, look), this.cell([second], widths[1]!, look), ...(end ? [this.cell([third ?? this.line('')], widths[2]!, look)] : [])];
     const out: ITableRowOptions[] = [
@@ -256,9 +282,9 @@ class Half {
         tableHeader: true,
         keepNext: true,
         children: [
-          this.cell([colHead(seen ? part.cols.day : '')], widths[0]!, { pad, align: 'bottom' }),
-          this.cell([alone ? colHead(part.cols.name) : this.line(part.heading, { heading: 2, keepNext: true })], widths[1]!, { pad, align: 'bottom' }),
-          ...(end ? [this.cell([colHead(seen ? inTwo(part.cols.end, end, sheet.cols) : '', { align: 'end' })], widths[2]!, { pad, align: 'bottom' })] : []),
+          this.cell([colHead(part.cols.day)], widths[0]!, { pad, align: 'bottom' }),
+          this.cell([colHead(part.cols.name)], widths[1]!, { pad, align: 'bottom' }),
+          ...(end ? [this.cell([colHead(inTwo(part.cols.end, end, sheet.cols), { align: 'end' })], widths[2]!, { pad, align: 'bottom' })] : []),
         ],
       },
     ];
@@ -287,7 +313,7 @@ class Half {
     });
     if (now && now.before >= part.rows.length) nowRow();
     return [
-      ...(alone ? this.heading(part) : [this.room(sheet.abovePart)]),
+      ...this.lead(part),
       this.table(out, widths, { name: part.heading, columns: this.said(heads), firstColumn: true }),
       ...(part.more ? [this.line(part.more, { style: 'quiet', start: at, before: 1 })] : []),
     ];
@@ -336,8 +362,7 @@ class Half {
         ),
       ];
     });
-    const lead = part.lead ? [this.line(part.lead, { before: sheet.abovePart, after: sheet.underHeading, keepNext: true })] : [];
-    return [...(this.above ? this.heading(part) : lead.length ? lead : [this.room(sheet.abovePart)]), ...tables];
+    return [...(this.pages ? [] : [this.room(sheet.abovePart)]), ...(part.lead ? [this.line(part.lead, { after: sheet.underHeading, keepNext: true })] : []), ...tables];
   }
 
   private piece(p: PaperPiece, part: PaperPart, first: boolean): Child[] {
@@ -404,27 +429,33 @@ class Half {
       case 'facts':
         return this.facts(part);
       case 'pieces':
-        return [...this.heading(part), ...part.pieces.flatMap((p, i) => this.piece(p, part, i === 0))];
+        return [...this.lead(part), ...part.pieces.flatMap((p, i) => this.piece(p, part, i === 0))];
     }
   }
 
-  /** Everything it says in the order it is read, in as many groups as its other half has: its title and opening, each part, and its last lines. */
-  groups(): Child[][] {
+  /** Everything it says in the order it is read, in as many groups as its other half has: its title and opening, each part under its heading, and its last lines. */
+  groups(): Group[] {
     const { paper, sheet, at } = this;
+    const bare = (children: Child[]): Group => ({ heading: null, under: 0, children, short: true });
     return [
-      [
+      bare([
         this.line(paper.title, { heading: 1, before: sheet.aboveTitle, start: at }),
         this.line(paper.period, { style: 'quiet', start: at }),
         ...(paper.to ? [this.line(paper.to, { style: 'quiet', start: at })] : []),
         ...(paper.head ? [this.line(paper.head, { style: 'opening', leading: 'head', before: sheet.aboveHead, start: at })] : []),
         ...(paper.sub ? [this.line(paper.sub, { style: 'sub', before: sheet.halves === 2 ? 1.6 : 3, start: at })] : []),
         ...paper.points.map((p, i) => this.line(p, { style: 'point', before: i === 0 ? 3 : 1.4, start: at, hang: 4 })),
-      ],
-      ...paper.parts.map((p) => this.part(p)),
-      [
+      ]),
+      ...paper.parts.map((p): Group => ({
+        heading: p.kind === 'facts' && !this.pages ? null : p.heading,
+        under: wordUnderHeading(p, sheet),
+        children: this.part(p),
+        short: p.kind === 'facts' || (p.kind === 'pieces' ? p.pieces : p.rows).length <= SHORT,
+      })),
+      bare([
         ...paper.quiet.map((q, i) => this.line(q.words.text, { style: 'quiet', start: at, before: i === 0 ? sheet.aboveQuiet : 1.4 })),
         ...paper.notes.map((n, i) => this.line(n, { style: 'foot', start: at, before: i === 0 ? sheet.aboveQuiet : 0.6 })),
-      ],
+      ]),
     ];
   }
 
@@ -499,7 +530,7 @@ export async function paperDocx(versions: readonly PaperVersion[], dress: PaperD
   const drawings = new Map<string, Uint8Array>();
   for (const d of drawingsOf(versions, sheet)) if (!drawings.has(d.svg)) drawings.set(d.svg, new Uint8Array(await pdf.png(d.svg, d.width, d.height)));
 
-  const [first, second] = versions.map((v) => new Half(v, sheet, dress, drawings, !single && versions.length === 1));
+  const [first, second] = versions.map((v) => new Half(v, sheet, dress, drawings, !single));
   const across = sheet.width - 2 * sheet.side;
   const made = (v: PaperVersion) => messages(v.paper.language).exports.preparedWith;
   const end = () => new Paragraph({ spacing: { before: 0, after: 0, line: 20, lineRule: LineRuleType.EXACT }, children: [] });
@@ -513,17 +544,34 @@ export async function paperDocx(versions: readonly PaperVersion[], dress: PaperD
     const cell = (children: readonly Child[], width: number) =>
       new TableCell({ width: { size: twips(width), type: WidthType.DXA }, margins: { top: 0, bottom: 0, left: 0, right: 0 }, borders: { top: NONE, bottom: NONE, left: NONE, right: NONE }, children: closed(children) });
     const widths = [columnOf(sheet), sheet.between, columnOf(sheet)];
-    body = [
-      new Table({
-        width: { size: twips(across), type: WidthType.DXA },
-        columnWidths: widths.map(twips),
-        layout: TableLayoutType.FIXED,
-        margins: { marginUnitType: WidthType.DXA, top: 0, bottom: 0, left: 0, right: 0 },
-        borders: { top: NONE, bottom: NONE, left: NONE, right: NONE, insideHorizontal: NONE, insideVertical: NONE },
-        rows: Array.from({ length: Math.max(left.length, right.length) }, (_, i) => new TableRow({ children: [cell(left[i] ?? [], widths[0]!), cell([], widths[1]!), cell(right[i] ?? [], widths[2]!)] })),
-      }),
-    ];
-  } else body = first!.groups().flat();
+    const none: Group = { heading: null, under: 0, children: [], short: true };
+    body = [];
+    let rows: TableRow[] = [];
+    const set = () => {
+      if (rows.length)
+        body.push(
+          new Table({
+            width: { size: twips(across), type: WidthType.DXA },
+            columnWidths: widths.map(twips),
+            layout: TableLayoutType.FIXED,
+            margins: { marginUnitType: WidthType.DXA, top: 0, bottom: 0, left: 0, right: 0 },
+            borders: { top: NONE, bottom: NONE, left: NONE, right: NONE, insideHorizontal: NONE, insideVertical: NONE },
+            rows,
+          }),
+        );
+      rows = [];
+    };
+    for (let i = 0; i < Math.max(left.length, right.length); i++) {
+      const [l, r] = [left[i] ?? none, right[i] ?? none];
+      if (l.heading !== null || r.heading !== null) {
+        set();
+        const under = Math.max(l.under, r.under);
+        body.push(...(l.heading === null ? second.heading(r.heading!, under) : first!.heading(l.heading, under, r.heading === null ? null : { half: second, words: r.heading })));
+      }
+      rows.push(new TableRow({ cantSplit: l.short && r.short, children: [cell(l.children, widths[0]!), cell([], widths[1]!), cell(r.children, widths[2]!)] }));
+    }
+    set();
+  } else body = first!.groups().flatMap((g) => [...(g.heading === null ? [] : first!.heading(g.heading, g.under)), ...g.children]);
 
   const feet = second
     ? [...first!.foot(versions[0]!.approved, null, !single).slice(0, 1), ...(single ? [] : first!.foot(null, null, true).slice(1)), ...second.foot(versions[1]!.approved, null, false).slice(0, 1)]

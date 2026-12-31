@@ -87,6 +87,8 @@ export type PaperRows = Extract<PaperPart, { kind: 'rows' }>;
 export const ReportPaper = z.strictObject({
   language: z.enum(['en', 'ar']),
   title: words,
+  /** What its slides are called, where the title calls the paper a page. */
+  titleOnSlides: words.optional(),
   period: words,
   /** Whom it is for, where the title doesn't say it. */
   to: words.nullable(),

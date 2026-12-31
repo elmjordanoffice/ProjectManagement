@@ -125,7 +125,7 @@ describe('the nine files of the approved client progress report (C2)', { timeout
         const file = await download(url);
         expect(file.status).toBe(200);
         const doc = await documentOf(REPORT_FILES.client, language);
-        const texts = expectedTexts(doc);
+        const texts = expectedTexts(doc, format);
         const charts = await expectedCharts(doc, format, built.pdf);
         // The client's file carries what a client report may: no internal risk, no sources, no hand-edit notes.
         expect(texts.map((t) => t.text)).toContain(language === 'ar' ? 'خلافات على النطاق لأن الملحق أ مفقود.' : 'Scope disputes because Annex A is missing.');

@@ -15,7 +15,7 @@ import { accentForHeadings, officeSvg, type PdfRenderer } from '../render';
 import { CHART_WIDTH, drawReportChart } from '../reportCharts';
 import type { PaperDress } from './html';
 import { heldRuns } from './runs';
-import { paperCharts, type PaperVersion } from './versions';
+import { onSlides, paperCharts, type PaperVersion } from './versions';
 
 const INK = '111113';
 const MUTE = '5F5F66';
@@ -422,7 +422,8 @@ class Half {
 const drawingsOf = (versions: readonly PaperVersion[]) => versions.flatMap(({ paper }) => paperCharts(paper).map((c) => drawReportChart(c, versions.length > 1 ? CHART_WIDTH.slideColumn : CHART_WIDTH.slide, paper.language)));
 
 /** The slides of a paper: `pdf` draws the pictures. */
-export async function paperPptx(versions: readonly PaperVersion[], dress: PaperDress, pdf: PdfRenderer): Promise<Uint8Array> {
+export async function paperPptx(papers: readonly PaperVersion[], dress: PaperDress, pdf: PdfRenderer): Promise<Uint8Array> {
+  const versions = papers.map(onSlides);
   const pictures = new Map<string, Uint8Array>();
   for (const d of drawingsOf(versions)) if (!pictures.has(d.svg)) pictures.set(d.svg, new Uint8Array(await pdf.png(d.svg, d.width, d.height)));
   const halves = versions.map((v, i) => new Half(v, SIDE + i * (CHART_WIDTH.slideColumn + BETWEEN), versions.length === 1, dress, pictures));
@@ -511,21 +512,15 @@ function contentSlides(halves: readonly Half[]): PptxSlide[] {
   const size = sizes.find((s) => groupsAt(s).every((g, i) => kinds[i] !== 'dates' || groupHeight(g, halves, s) <= ROOM)) ?? sizes.at(-1)!;
   const groups = groupsAt(size);
 
-  // The parts but the dates, as many to a slide as it holds, in the paper's order.
-  const together: { groups: Group[]; upTo: number; used: number }[] = [];
+  // In the paper's order, as many of its parts to a slide as it holds; the dates have slides of their own.
+  const together: { groups: Group[]; used: number }[] = [];
   groups.forEach((g, i) => {
-    if (kinds[i] === 'dates') return;
     const height = groupHeight(g, halves, size);
     const last = together.at(-1);
-    if (last && last.used + size.part + height <= ROOM) Object.assign(last, { groups: [...last.groups, g], upTo: i, used: last.used + size.part + height });
-    else if (height <= ROOM) together.push({ groups: [g], upTo: i, used: height });
-    else together.push(...cut(g, halves, size).map((c) => ({ groups: [c], upTo: i, used: groupHeight(c, halves, size) })));
-  });
-  // The dates come before the first slide that holds what the paper says after them.
-  groups.forEach((g, i) => {
-    if (kinds[i] !== 'dates') return;
-    const before = together.findIndex((t) => t.upTo > i);
-    together.splice(before < 0 ? together.length : before, 0, ...cut(g, halves, size).map((c) => ({ groups: [c], upTo: i, used: groupHeight(c, halves, size) })));
+    if (last && kinds[i] !== 'dates' && kinds[i - 1] !== 'dates' && last.used + size.part + height <= ROOM) {
+      last.groups.push(g);
+      last.used += size.part + height;
+    } else together.push(...cut(g, halves, size).map((c) => ({ groups: [c], used: groupHeight(c, halves, size) })));
   });
 
   const last = beside(halves.map((h) => h.last(size)));
@@ -533,7 +528,7 @@ function contentSlides(halves: readonly Half[]): PptxSlide[] {
     const height = bodyOf(last);
     const end = together.at(-1);
     if (end && end.used + size.part * 0.6 + height <= ROOM) end.groups.push({ headings: [], leads: [], units: last });
-    else together.push(...cut({ headings: halves.map((h) => h.paper.title), leads: halves.map(() => null), units: last }, halves, size).map((c) => ({ groups: [c], upTo: kinds.length, used: 0 })));
+    else together.push(...cut({ headings: halves.map((h) => h.paper.title), leads: halves.map(() => null), units: last }, halves, size).map((c) => ({ groups: [c], used: 0 })));
   }
   return together.map((t) => slideOf(t.groups, halves, size));
 }

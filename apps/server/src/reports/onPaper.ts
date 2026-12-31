@@ -23,6 +23,7 @@ import {
   formatForecastRange,
   formatNumber,
   interpolate,
+  isolate,
   joinList,
   messages,
   moneyText,
@@ -33,6 +34,7 @@ import {
   reasonLines,
   reportPaperWords,
   soBy,
+  textDirection,
   waitsForText,
   type Locale,
 } from '@almodeer/i18n';
@@ -92,6 +94,16 @@ class Paper {
 
   private name(r: Pick<ContentRow, 'name'>): string {
     return own(this.locale, r.name);
+  }
+
+  /** A line that ends with what people wrote. Written in the other language, that keeps its own stop, on its side of the words. */
+  private ending(written: readonly string[], line: (names: string) => string): string {
+    const all = written.map(stop);
+    const last = all.at(-1)!;
+    const text = line(joinList(this.locale, all.map((w) => own(this.locale, w))));
+    const dir = this.locale === 'ar' ? 'rtl' : 'ltr';
+    const end = `${own(this.locale, last)}.`;
+    return textDirection(last, dir) === dir || !text.endsWith(end) ? text : `${text.slice(0, -end.length)}${isolate(`${last}.`)}`;
   }
 
   /** Words with the figures that stand in them, each found by the text it is shown as. */
@@ -219,15 +231,14 @@ class Paper {
       })
       .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
     const before = rows.findIndex((r) => r.at > this.today);
-    const one = this.content.reportKind === 'sponsor_summary';
     return {
       kind: 'dates',
       blocks: blocks.map((b) => b.key),
       heading: this.client ? t.parts.stands : t.parts.dates,
       lead: this.slide(blocks),
-      cols: { day: t.cols.contract, name: t.cols.work, end: expects ? (rows.some((r) => r.row.end) ? t.cols.plan : t.cols.expected) : t.cols.clause, quiet: false },
+      cols: { day: t.cols.contract, name: t.cols.work, end: expects ? t.cols.plan : t.cols.clause, quiet: false },
       rows: rows.map((r) => r.row),
-      now: { before: before < 0 ? rows.length : before, day: this.on(this.today), words: one ? t.now.page : t.now.report },
+      now: { before: before < 0 ? rows.length : before, day: this.on(this.today), words: t.now },
       fold: null,
       more: this.left(blocks),
     };
@@ -538,7 +549,7 @@ class Paper {
                 dayIs: open && !by ? 'none' : open && by! < this.today && !this.client ? 'passed' : 'set',
                 name: stop(this.name(r)),
                 state: open ? { text: by && by < this.today && !this.client ? t.state.overdue : t.state.toDecide } : null,
-                note: this.notes(!open && r.source && interpolate(t.note.chosen, { chosen: stop(own(this.locale, r.source)) })),
+                note: this.notes(!open && r.source && this.ending([r.source], (chosen) => interpolate(t.note.chosen, { chosen }))),
               });
             }),
           }),
@@ -639,7 +650,7 @@ class Paper {
     return next.dayIs === 'none' ? interpolate(h.nextNoDate, { name: next.name }) : interpolate(h.next, { name: next.name, date: next.day.text });
   }
 
-  private title(): { title: string; to: string | null } {
+  private title(): Pick<ReportPaper, 'title' | 'titleOnSlides' | 'to'> {
     const { content, t } = this;
     const heading = this.block('heading') as Extract<ContentBlock, { key: 'heading' }> | null;
     const party = heading?.party ? own(this.locale, heading.party) : null;
@@ -649,7 +660,11 @@ class Paper {
     // A title somebody gave it stays; the name of its kind is for our own lists, and its reader's paper says whom it is for.
     if (this.laid.title !== reportTitle(this.locale, content.reportKind, content.date, milestone)) return { title: this.laid.title, to };
     if (content.reportKind === 'client_progress' && party) return { title: interpolate(t.title.client, { party }), to: null };
-    if (content.reportKind === 'sponsor_summary') return { title: heading?.sponsor ? interpolate(t.title.sponsor, { name: own(this.locale, heading.sponsor) }) : t.title.sponsorAlone, to: null };
+    if (content.reportKind === 'sponsor_summary') {
+      const { sponsor } = heading ?? {};
+      const called = (as: typeof t.onSlides) => (sponsor ? interpolate(as.sponsor, { name: own(this.locale, sponsor) }) : as.sponsorAlone);
+      return { title: called(t.title), titleOnSlides: called(t.onSlides), to: null };
+    }
     return { title: this.laid.title, to };
   }
 
@@ -690,8 +705,8 @@ class Paper {
       if ((dates && dated.includes(block as ListBlock)) || (large as readonly unknown[]).includes(block)) continue;
       if (rowless.includes(b)) inPassing(b, [...words.lines.map((l) => l.text), words.empty].filter(Boolean).join(' '));
       else if (one && block.key === 'issues' && isListBlock(block)) {
-        const names = block.rows.map((r) => stop(this.name(r)));
-        inPassing(b, pluralise(this.locale, t.issue, names.length, { names: joinList(this.locale, names) }));
+        const names = block.rows.map((r) => r.name);
+        inPassing(b, this.ending(names, (all) => pluralise(this.locale, t.issue, names.length, { names: all })));
       } else put(block.key, block.key === 'status' ? this.facts(block, null, false) : block.key === 'budget' ? this.facts(null, block, false) : this.part(block, words));
     }
     if (empty.length) quiet.push({ blocks: empty.map((b) => b.block.key), words: { text: interpolate(content.period.from === content.period.to ? t.nothingNow : t.nothing, { parts: joinParts(this.locale, empty.map((b) => b.laid.heading)) }) } });
@@ -710,12 +725,10 @@ class Paper {
       sub = [more.length ? pluralise(this.locale, t.status.more, more.length, { whys: more.join(this.locale === 'ar' ? '؛ ' : '; ') }) : null, this.noteOf(status)].filter(Boolean).join(' ') || null;
     } else head = this.openingOfDates(dates);
 
-    const { title, to } = this.title();
     return {
       language: this.locale,
-      title,
+      ...this.title(),
       period: one ? interpolate(t.stands, { date: noBreak(formatDate(this.locale, content.period.to, 'long')) }) : laid.period,
-      to,
       head,
       sub,
       points,

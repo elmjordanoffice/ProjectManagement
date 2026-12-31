@@ -49,7 +49,7 @@ const MM_PER_POINT = 25.4 / 72;
 /** The height of a line, of its letters' size: Arabic needs more, for its marks above and below. */
 export const LEADING = { en: { text: 1.45, head: 1.24, fact: 1.3 }, ar: { text: 1.55, head: 1.4, fact: 1.4 } } as const;
 /** In Word a line is never lower than its letters' own height, which Arabic ones have more of. */
-export const WORD_LEADING = { en: LEADING.en, ar: { text: 1.55, head: 1.5, fact: 1.5 } } as const;
+export const WORD_LEADING = { en: LEADING.en, ar: { text: 1.5, head: 1.5, fact: 1.5 } } as const;
 
 /** The widths of Inter's heavier letters, of their size: the letters that share one, from the narrowest to the widest. */
 const LATIN: readonly (readonly [number, string])[] = [
@@ -136,7 +136,7 @@ export function endOf(part: Extract<PaperPart, { kind: 'dates' | 'rows' }>, shee
 }
 
 /** How wide the head of a table's last column is on one line. */
-const headOf = (part: Extract<PaperPart, { kind: 'dates' | 'rows' }>, sheet: Sheet) => (part.cols.quiet ? 0 : lineWidth(part.cols.end, sheet.cols) * 1.08);
+const headOf = (part: Extract<PaperPart, { kind: 'dates' | 'rows' }>, sheet: Sheet) => lineWidth(part.cols.end, sheet.cols) * 1.08;
 /** A head that no last column is made wide enough for: it takes two lines. */
 const LONG_HEAD = 28;
 
@@ -149,6 +149,10 @@ export function wordEndOf(part: Extract<PaperPart, { kind: 'dates' | 'rows' }>, 
   const head = headOf(part, sheet);
   return end && Math.max(end, head <= LONG_HEAD ? head : head * 0.62);
 }
+
+/** In Word the heads of a table's columns have a line of their own, close under the part's heading and close over its rows. */
+export const underColumnHeads = (sheet: Sheet): number => sheet.underHeading * 0.6;
+export const wordUnderHeading = (part: PaperPart, sheet: Sheet): number => sheet.underHeading * ((part.kind === 'dates' || part.kind === 'rows') && !part.lead ? 0.2 : 1);
 
 /** Whether what stands at the end of every row has its line whole, or is wider than its column and breaks. */
 export const endWhole = (part: Extract<PaperPart, { kind: 'dates' | 'rows' }>, sheet: Sheet): boolean => endOf(part, sheet) < mostEnd(sheet);
@@ -166,7 +170,7 @@ function linesOf(paper: ReportPaper, sheet: Sheet, word: boolean): number[] {
   const words = (text: string, room: number, points = sheet.text, heavy = false) => (text ? lines(linesIn(text, room, points, heavy), points) : 0);
 
   const partOf = (part: PaperPart): number[] => {
-    const heading = [sheet.abovePart + lines(1, sheet.heading) + sheet.underHeading, ...(part.lead ? [words(part.lead, names) + sheet.underHeading] : [])];
+    const heading = [sheet.abovePart + lines(1, sheet.heading) + (word ? wordUnderHeading(part, sheet) : sheet.underHeading), ...(part.lead ? [words(part.lead, names) + sheet.underHeading] : [])];
     switch (part.kind) {
       case 'dates':
       case 'rows': {
@@ -177,8 +181,8 @@ function linesOf(paper: ReportPaper, sheet: Sheet, word: boolean): number[] {
           const name = `${r.name}${r.state ? `  ${r.state.text}` : ''}`;
           return sheet.row + 0.25 + Math.max(words(r.day.text, sheet.days, sheet.text, true), words(name, beside, sheet.text, true) + words(textOf(r.note), beside), end && !endWhole(part, sheet) ? words(textOf(r.end), end) : 0);
         };
-        // The heads of the columns stand on the heading's own line, and under what is said of the part where something is.
-        const cols = part.cols.quiet ? 0.4 : part.lead ? lines(1, sheet.cols) + sheet.underHeading : word && end && headOf(part, sheet) > LONG_HEAD ? lines(2, sheet.cols) - lines(1, sheet.heading) : 0;
+        // The heads of the columns stand on the heading's own line, and under what is said of the part where something is. In Word they have a line of their own.
+        const cols = word ? lines(end && headOf(part, sheet) > LONG_HEAD ? 2 : 1, sheet.cols) + underColumnHeads(sheet) : part.cols.quiet ? 0.4 : part.lead ? lines(1, sheet.cols) + sheet.underHeading : 0;
         const rows = part.rows.flatMap((r, i) => [
           ...(part.kind === 'dates' && part.fold?.before === i ? [sheet.row + 0.25 + lines(1, sheet.text)] : []),
           ...(part.kind === 'dates' && part.now.before === i ? [lines(1, 9, 1.25)] : []),
@@ -271,11 +275,11 @@ const smaller = (sheet: Sheet, by: number): Sheet => {
 export function wordSheetFor(papers: readonly ReportPaper[], one: boolean): { sheet: Sheet; single: boolean } {
   const IN_HAND = 0.96;
   const [wide, close] = papers.length === 2 ? [ACROSS, ONE_PAGE_ACROSS] : [PAPER, ONE_PAGE];
-  const closest: Sheet = { ...close, aboveTitle: close.aboveTitle * 0.5, abovePart: close.abovePart * 0.75, row: close.row * 0.75, aboveQuiet: close.aboveQuiet * 0.75 };
+  const closest: Sheet = { ...close, aboveTitle: close.aboveTitle * 0.4, abovePart: close.abovePart * 0.6, row: close.row * 0.65, aboveQuiet: close.aboveQuiet * 0.65 };
   const ways = [
     ...(one ? [] : [0, 0.25, 0.5, 0.75].map((way) => between(wide, close, way))),
     ...[0, 0.25, 0.5, 0.75, 1].map((way) => between(close, closest, way)),
-    ...(one ? [0.975, 0.95, 0.925, 0.9, 0.85, 0.8].map((by) => smaller(closest, by)) : []),
+    ...(one ? Array.from({ length: 40 }, (_, i) => smaller(closest, 0.995 - i / 200)) : []),
   ];
   const sheet = ways.find((way) => heightOf(papers, way, true) <= roomOf(way) * IN_HAND);
   return sheet ? { sheet, single: true } : { sheet: one ? ways.at(-1)! : wide, single: one };

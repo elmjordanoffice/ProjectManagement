@@ -98,6 +98,9 @@ const partTexts = (p: PaperPart): (PaperWords | string | null)[] => {
   }
 };
 
+/** The paper as its slides say it. */
+export const onSlides = ({ paper, approved }: PaperVersion): PaperVersion => ({ paper: { ...paper, title: paper.titleOnSlides ?? paper.title }, approved });
+
 /** Everything a paper says, for the check of the files made of it. */
 export const paperTexts = ({ paper, approved }: PaperVersion): string[] =>
   [paper.title, paper.period, paper.to, paper.head, paper.sub, ...paper.points, ...paper.parts.flatMap(partTexts), ...paper.quiet.map((q) => q.words), ...paper.notes, approved].map((w) => (typeof w === 'string' ? w : (w?.text ?? ''))).filter((w) => w.trim());

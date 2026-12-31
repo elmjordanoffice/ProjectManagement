@@ -33,19 +33,31 @@ const lowest = (xml: string) => {
 describe('a report’s paper as slides', { timeout: 60_000 }, () => {
   const [client, sponsor] = [papers(clientSample()), papers(sponsorSample())];
 
-  it('opens with what the paper opens with, gives the dates a slide of their own, and numbers every slide', async () => {
+  it('opens with what the paper opens with, goes on in its order with the dates on a slide of their own, and numbers every slide', async () => {
     const { slides } = await file([client.en!]);
-    expect(slides.map((s) => s.title)).toEqual(['Progress report to Qamar Health Cluster', 'Where the work stands', 'What we need from you']);
+    expect(slides.map((s) => s.title)).toEqual(['Progress report to Qamar Health Cluster', 'What we need from you', 'Where the work stands', 'A risk to the work']);
     const said = slides.map((s) => s.paragraphs.map((p) => plain(p.text)));
     expect(said[0]).toContain(plain(client.en!.head!));
     expect(said[0]).toContain('Approved by Layla Haddad on 10 March 2027');
     // Whose paper it is, its days and the slide's number are at the foot of each that follows, and the project's name over every one.
     for (const [i, lines] of said.entries()) {
       expect(lines).toContain('Qamar patient portal');
-      expect(lines).toContain(`${i + 1} of 3`);
+      expect(lines).toContain(`${i + 1} of 4`);
       if (i > 0) expect(lines).toEqual(expect.arrayContaining(['Progress report to Qamar Health Cluster', '10 January to 10 March 2027']));
     }
-    expect(slides[2]!.paragraphs.map((p) => p.text)).toContain('A risk to the work');
+    // Parts that follow each other share a slide where it holds them.
+    const shared = (await file([sponsor.en!])).slides;
+    expect(shared.map((s) => s.title)).toEqual(['For Omar Saleh, sponsor', 'What we need from you', 'The dates', 'What could make it worse']);
+    expect(shared[1]!.paragraphs.map((p) => p.text)).toContain('The finish and the cost');
+  });
+
+  it('is nowhere called a page, in the file’s own title neither', async () => {
+    for (const [of, title] of [[[sponsor.en!], 'For Omar Saleh, sponsor'], [[sponsor.ar!], 'إلى Omar Saleh، الراعي'], [[sponsor.both?.en ?? sponsor.en!, sponsor.both?.ar ?? sponsor.ar!], 'For Omar Saleh, sponsor']] as const) {
+      const { slides, parts } = await file([...of]);
+      expect(plain(slides[0]!.title!)).toBe(title);
+      expect(slides.flatMap((s) => s.paragraphs.map((p) => p.text)).filter((t) => /\bpage\b|صفحة/i.test(t))).toEqual([]);
+      expect(strFromU8(parts['docProps/core.xml']!)).not.toMatch(/\bpage\b|صفحة/i);
+    }
   });
 
   it('is heard as it is seen: a title for each slide, a name and a head for each table, and nothing said of its lines and marks', async () => {
@@ -55,10 +67,10 @@ describe('a report’s paper as slides', { timeout: 60_000 }, () => {
     expect(tables.map((t) => [t.name, plain(t.description)])).toEqual([
       // Its columns' heads aren't printed, and are still said.
       ['What we need from you', 'By; What is needed; Asked for'],
-      ['The dates', 'Contract; Work; Expected if the rest goes to plan'],
+      ['The dates', 'Contract; Work; Earliest, if the rest goes to plan'],
       ['What could make it worse', 'Review by; Risk; Likelihood, impact'],
     ]);
-    expect(tables.map((t) => t.head?.map((c) => plain(c.text)) ?? null)).toEqual([null, ['Contract', 'Work', 'Expected if the rest goes to plan'], ['Review by', 'Risk', 'Likelihood, impact']]);
+    expect(tables.map((t) => t.head?.map((c) => plain(c.text)) ?? null)).toEqual([null, ['Contract', 'Work', 'Earliest, if the rest goes to plan'], ['Review by', 'Risk', 'Likelihood, impact']]);
     const dates = xml[slides.findIndex((s) => s.title === 'The dates')]!;
     const drawn = [...dates.matchAll(/<p:cNvPr id="\d+" name="(?:Line|Mark|Line of dates)[^"]*"(\/>|>.*?<\/p:cNvPr>)/g)];
     expect(drawn.length).toBeGreaterThan(6);
@@ -84,10 +96,14 @@ describe('a report’s paper as slides', { timeout: 60_000 }, () => {
 
   it('sets the two languages side by side on each slide, each read through before the other', async () => {
     const { slides } = await file([client.en!, client.ar!]);
-    expect(slides.map((s) => s.title)).toEqual(['Progress report to Qamar Health Cluster', 'Where the work stands', 'What we need from you']);
-    expect(slides[1]!.tables.map((t) => t.name)).toEqual(['Where the work stands', 'أين وصل العمل']);
-    const last = slides[2]!.paragraphs.map((p) => plain(p.text));
-    const order = ['What we need from you', 'A risk to the work', 'ما نحتاجه منكم', 'خطر على العمل'].map((t) => last.indexOf(t));
+    expect(slides.map((s) => s.title)).toEqual(['Progress report to Qamar Health Cluster', 'What we need from you', 'Where the work stands', 'A risk to the work']);
+    expect(slides.slice(1).map((s) => s.tables.map((t) => t.name))).toEqual([
+      ['What we need from you', 'ما نحتاجه منكم'],
+      ['Where the work stands', 'أين وصل العمل'],
+      ['A risk to the work', 'خطر على العمل'],
+    ]);
+    const two = (await file([sponsor.en!, sponsor.ar!])).slides[1]!.paragraphs.map((p) => plain(p.text));
+    const order = ['What we need from you', 'The finish and the cost', 'ما نحتاجه منك', 'الانتهاء والتكلفة'].map((t) => two.indexOf(t));
     // The title is read first, then the rest of its language, then the other.
     expect(order.every((n) => n >= 0)).toBe(true);
     expect(order).toEqual([...order].sort((a, b) => a - b));

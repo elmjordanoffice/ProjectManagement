@@ -2,8 +2,9 @@ import type { onPaperEn } from './onPaperEn';
 
 export const onPaperAr: typeof onPaperEn = {
   title: { client: 'تقرير التقدّم إلى {party}', sponsor: 'صفحة واحدة إلى {name}، الراعي', sponsorAlone: 'صفحة واحدة إلى الراعي' },
+  onSlides: { sponsor: 'إلى {name}، الراعي', sponsorAlone: 'إلى الراعي' },
   stands: 'كما هو في {date}',
-  now: { report: 'هذا التقرير', page: 'هذه الصفحة', todays: 'اليوم' },
+  now: 'هذا التقرير',
   head: {
     passed: {
       one: 'كان موعد {name} في {date}، ولم يُنجَز بعد.',
@@ -44,8 +45,7 @@ export const onPaperAr: typeof onPaperEn = {
     contract: 'العقد',
     clause: 'البند',
     work: 'العمل',
-    expected: 'المتوقَّع',
-    plan: 'المتوقَّع إذا سار باقي العمل وفق الخطة',
+    plan: 'أقرب موعد إذا سار باقي العمل وفق الخطة',
     by: 'بحلول',
     needed: 'المطلوب',
     asked: 'ما يُطلب',
@@ -74,7 +74,7 @@ export const onPaperAr: typeof onPaperEn = {
     chosen: 'ما اختير: {chosen}.',
     baseline: 'في الخطة المحفوظة {date}.',
     planned: 'مخطَّط له في {date}.',
-    pace: 'متوقَّع في {date} بالوتيرة الحالية.',
+    pace: 'بالوتيرة الحالية: {date}.',
     review: 'تُعاد مراجعته بحلول هذا اليوم.',
     sent: 'أُرسلت في {date}.',
     nextReport: 'تقرير التقدّم التالي',
@@ -88,11 +88,11 @@ export const onPaperAr: typeof onPaperEn = {
     undated: { one: 'التزام واحد آخر بلا موعد بعد.', two: 'التزامان آخران بلا موعد بعد.', few: '{count} التزامات أخرى بلا موعد بعد.', many: '{count} التزامًا آخر بلا موعد بعد.', other: '{count} التزام آخر بلا موعد بعد.' },
     cut: { one: 'التزام واحد آخر بحلول {date}.', two: 'التزامان آخران بحلول {date}.', few: '{count} التزامات أخرى بحلول {date}.', many: '{count} التزامًا آخر بحلول {date}.', other: '{count} التزام آخر بحلول {date}.' },
     risks: {
-      one: 'خطر واحد آخر ليس أعلى تقييمًا، ولم يرد في هذه الصفحة.',
-      two: 'خطران آخران ليسا أعلى تقييمًا، ولم يردا في هذه الصفحة.',
-      few: '{count} مخاطر أخرى ليست أعلى تقييمًا، ولم ترد في هذه الصفحة.',
-      many: '{count} خطرًا آخر ليس أعلى تقييمًا، ولم يرد في هذه الصفحة.',
-      other: '{count} خطر آخر ليس أعلى تقييمًا، ولم يرد في هذه الصفحة.',
+      one: 'خطر واحد آخر ليس أعلى تقييمًا، ولم يرد هنا.',
+      two: 'خطران آخران ليسا أعلى تقييمًا، ولم يردا هنا.',
+      few: '{count} مخاطر أخرى ليست أعلى تقييمًا، ولم ترد هنا.',
+      many: '{count} خطرًا آخر ليس أعلى تقييمًا، ولم يرد هنا.',
+      other: '{count} خطر آخر ليس أعلى تقييمًا، ولم يرد هنا.',
     },
     dates: { one: 'موعد واحد آخر بينهما', two: 'موعدان آخران بينهما', few: '{count} مواعيد أخرى بينهما', many: '{count} موعدًا آخر بينهما', other: '{count} موعد آخر بينهما' },
     milestones: { one: 'مَعلَم واحد آخر بعد {date}.', two: 'مَعلَمان آخران بعد {date}.', few: '{count} معالم أخرى بعد {date}.', many: '{count} مَعلَمًا آخر بعد {date}.', other: '{count} مَعلَم آخر بعد {date}.' },
