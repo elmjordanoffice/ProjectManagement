@@ -12,6 +12,7 @@ import { AskingDeputy } from './asking';
 import type { ByPath, FrameProps, InFrame, Opened, Scroller } from './contract';
 import { DeputyButton } from './DeputyButton';
 import { barForm, isFolded } from './fold';
+import { BehindGlass, OverThePage } from './Glass';
 import { MovedContext, OpenersContext, useOpeners } from './openers';
 import { PageBar, useHeadLine } from './PageBar';
 import { Rail } from './Rail';
@@ -119,22 +120,26 @@ function Inside({ facts, opened, beside, onOpen, projects, account, deputy, sear
           <SkipLink />
           {notice ? <View style={{ paddingHorizontal: 20 }}>{notice}</View> : null}
           <View style={{ flex: 1, minHeight: 0 }}>
-            <PageInFrameContext.Provider value={inFrame}>
-              {bare ? null : phone ? (
-                <PageBar {...bars} page={page} height={bar} onHeight={setBar} small={small} />
-              ) : (
-                <>
-                  {lit ? null : <SideLight />}
-                  {folded ? <Rail {...bars} shared={page?.shared} lit={!!lit} onUnfold={layout === 'desktop' ? onFold : undefined} /> : <Sidebar {...bars} onFold={onFold} />}
-                </>
-              )}
-              <ToFrameContext.Provider value={toFrame}>
-                <View role="main" nativeID="main" {...domProps({ id: 'main', tabIndex: -1 })} style={[{ flex: 1, minWidth: 0, minHeight: 0, paddingTop: cleared ? 0 : covered }, web({ outlineStyle: 'none' })]}>
-                  {children}
-                </View>
-              </ToFrameContext.Provider>
-            </PageInFrameContext.Provider>
-            {phone && !bare && !writing ? <TabBar {...bars} scroller={scroller} small={small} onUnfold={unfold} /> : null}
+            <OverThePage>
+              <PageInFrameContext.Provider value={inFrame}>
+                {bare ? null : phone ? (
+                  <PageBar {...bars} page={page} height={bar} onHeight={setBar} small={small} />
+                ) : (
+                  <>
+                    {lit ? null : <SideLight />}
+                    {folded ? <Rail {...bars} shared={page?.shared} lit={!!lit} onUnfold={layout === 'desktop' ? onFold : undefined} /> : <Sidebar {...bars} onFold={onFold} />}
+                  </>
+                )}
+                <ToFrameContext.Provider value={toFrame}>
+                  <BehindGlass>
+                    <View role="main" nativeID="main" {...domProps({ id: 'main', tabIndex: -1 })} style={[{ flex: 1, minWidth: 0, minHeight: 0, paddingTop: cleared ? 0 : covered }, web({ outlineStyle: 'none' })]}>
+                      {children}
+                    </View>
+                  </BehindGlass>
+                </ToFrameContext.Provider>
+              </PageInFrameContext.Provider>
+              {phone && !bare && !writing ? <TabBar {...bars} scroller={scroller} small={small} onUnfold={unfold} /> : null}
+            </OverThePage>
             <StoneGoes open={!!(panel && facts.deputy)} phone={phone} still={still} />
             {panel && facts.deputy ? (
               <View {...domProps({ 'data-over': 'deputy' })} pointerEvents="box-none" style={{ position: 'absolute', inset: 0, zIndex: 30 }}>

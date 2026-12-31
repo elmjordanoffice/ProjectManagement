@@ -1,0 +1,77 @@
+/** An Android phone on a line (`adb`), a real one or the emulator. */
+import { execFileSync } from 'node:child_process';
+import { APP, bare, PAGES, wait, type Phone, type Spot } from './phone';
+
+const adb = (...args: string[]): Buffer => execFileSync('adb', args, { maxBuffer: 64_000_000, timeout: 120_000, stdio: ['ignore', 'pipe', 'pipe'] });
+const shell = (command: string): string => adb('shell', command).toString();
+
+const LETTERS: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+const plain = (text: string) => text.replace(/&(?:#(\d+)|#x([0-9a-f]+)|(\w+));/gi, (all, ten, sixteen, name) => (ten ? String.fromCodePoint(Number(ten)) : sixteen ? String.fromCodePoint(parseInt(sixteen, 16)) : (LETTERS[name] ?? all)));
+const read = (text: string) => bare(plain(text));
+
+/** What the system's own description of the screen says is on it, in the order of the page. */
+export function spots(xml: string): Spot[] {
+  return [...xml.matchAll(/<node ([^>]*)>/g)].flatMap(([, node = '']) => {
+    const said = (name: string) => new RegExp(`(?:^| )${name}="([^"]*)"`).exec(node)?.[1] ?? '';
+    const [left, top, right, bottom] = [...said('bounds').matchAll(/-?\d+/g)].map(Number);
+    const says = read(said('content-desc') || said('text'));
+    if (!says || left === undefined || !(right! > left) || !(bottom! > top!)) return [];
+    const kind = said('class').split('.').at(-1)!;
+    return [{ says, holds: kind === 'EditText' ? read(said('text')) : '', kind, x: Math.round((left + right!) / 2), y: Math.round((top! + bottom!) / 2) }];
+  });
+}
+
+/** What can be read on the screen now. The system answers only once nothing moves, so it is asked again where it doesn't. */
+async function onScreen(): Promise<Spot[]> {
+  for (let i = 0; i < 6; i++) {
+    try {
+      const xml = adb('exec-out', 'uiautomator', 'dump', '/dev/tty').toString();
+      if (xml.includes('<hierarchy')) return spots(xml);
+    } catch {
+      // Something was still moving, or the app was only just coming.
+    }
+    await wait(500);
+  }
+  return [];
+}
+
+/** The screen's height in its own points. */
+let tall = 0;
+let opened = 0;
+
+export const android: Phone = {
+  host: '10.0.2.2',
+  install: (file, { dark }) => {
+    console.log(adb('install', '-r', file).toString().trim());
+    shell(`pm clear ${APP}`);
+    shell(`cmd uimode night ${dark ? 'yes' : 'no'}`);
+    adb('logcat', '-c');
+  },
+  openApp: (address) => {
+    shell(`am force-stop ${APP}`);
+    opened = Number(shell('echo $(($(date +%s%N)/1000000))'));
+    const at = address ? `-a android.intent.action.VIEW -d '${PAGES}${address}' ` : '';
+    return `The system had the app’s first picture after ${/TotalTime: (\d+)/.exec(shell(`am start -W ${at}-n ${APP}/.MainActivity`))?.[1] ?? '?'} ms.`;
+  },
+  opened: () => opened,
+  there: () => {
+    try {
+      return adb('get-state').toString().trim() === 'device';
+    } catch {
+      return false;
+    }
+  },
+  onScreen,
+  picture: () => adb('exec-out', 'screencap', '-p'),
+  height: () => (tall ||= Number(/(?:Override|Physical) size: \d+x(\d+)\s*$/.exec(shell('wm size').trim())?.[1] ?? 2400)),
+  tap: (x, y) => void shell(`input tap ${x} ${y}`),
+  // Slowly, so that the page doesn't run on by itself for long and pass what is looked for.
+  draw: (from, to) => void shell(`input swipe 300 ${from} 300 ${to} 800`),
+  type: (words) => void shell(`input text '${words.replaceAll(' ', '%s')}'`),
+  back: () => void shell('input keyevent KEYCODE_BACK'),
+  firm: (on) => void shell(`settings put secure high_text_contrast_enabled ${on ? 1 : 0}`),
+  inFront: () => /topResumedActivity=.*? ([\w.]+)\//.exec(shell('dumpsys activity activities'))?.[1] ?? '(none)',
+  download: (from, name) => void adb('push', from, `/sdcard/Download/${name}`),
+  files: (lang) => (lang === 'ar' ? ['عرض الجذور', 'عمليات التنزيل'] : ['Show roots', 'Downloads']),
+  said: () => adb('logcat', '-d', '-v', 'brief', 'ReactNativeJS:V', 'ReactNative:W', 'AndroidRuntime:E', 'libc:F', 'DEBUG:F', '*:S').toString().trim(),
+};

@@ -44,6 +44,8 @@ describe('who gets which line (section 13)', () => {
     expect(readersOf('budget')).toEqual(['manager', 'sponsor']);
     expect(readersOf('report_prepared')).toEqual(['manager']);
     expect(readersOf('checkin')).toEqual(['manager', 'team']);
+    // Our own people, for the work that they do: never the sponsor, a client or a vendor.
+    expect(readersOf('task_moved')).toEqual(['manager', 'team']);
     expect(readersOf('question')).toEqual(['sponsor']);
     // A decision made, to whoever may read one: a guest, an observer and a leader read none.
     expect(readersOf('answer')).toEqual(['manager', 'team', 'sponsor']);

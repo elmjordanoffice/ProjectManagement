@@ -9,6 +9,7 @@ import type { StyleWeight } from '@almodeer/tokens';
 import { longestThatFits } from '../kit/cut';
 import { useLettersCame } from '../kit/lettersCame';
 import { useLook, type Look } from '../kit/look';
+import { begins, ends } from '../kit/side';
 import { wideIn, type Face } from '../kit/wide';
 import { domProps, isWeb, web } from '../ui/web';
 
@@ -64,7 +65,7 @@ export function runs(faces: Faces, text: string, style: 'note' | 'small', weight
 export const Say = memo(function Say({ parts, faces, colours, end = false, two = false }: { parts: readonly SayPart[]; faces: Faces; colours: Record<SayPart['tone'], string>; end?: boolean; two?: boolean }) {
   const face = faces.of('small', '500', faces.locale);
   return (
-    <Text numberOfLines={isWeb ? undefined : two ? 2 : 1} style={[face, { writingDirection: faces.dir, textAlign: end === (faces.dir === 'rtl') ? 'left' : 'right' }, web({ whiteSpace: two ? 'normal' : 'nowrap' })]}>
+    <Text numberOfLines={isWeb ? undefined : two ? 2 : 1} style={[face, { writingDirection: faces.dir, textAlign: (end ? ends : begins)(faces.dir === 'rtl') }, web({ whiteSpace: two ? 'normal' : 'nowrap' })]}>
       {parts.map((part, i) => (
         <Text key={i} style={{ color: colours[part.tone], fontFamily: faces.of('small', part.weight ?? '400', faces.locale).fontFamily }}>
           {runs(faces, part.words, 'small', part.weight ?? '400')}
@@ -81,7 +82,7 @@ const SHORT = 26;
 export function Parts({ of, faces, as = 'note', end = false }: { of: readonly SayPart[]; faces: Faces; as?: 'note' | 'small'; /** It ends where its column ends. */ end?: boolean }) {
   const { c } = useLook();
   return (
-    <Text style={[faces.of(as, '400', faces.locale), { textAlign: end === (faces.dir === 'rtl') ? 'left' : 'right' }]}>
+    <Text style={[faces.of(as, '400', faces.locale), { textAlign: (end ? ends : begins)(faces.dir === 'rtl') }]}>
       {of.map((part, i) => {
         const whole = part.words.length < SHORT && !(i && part.tone === 'mute');
         // The comma it begins with belongs to what stands before it: a line may end with it, and never starts with it.
@@ -109,19 +110,19 @@ export function Name({ faces, name, weight, hovered }: { faces: Faces; name: str
   return (
     <Text
       {...domProps({ dir: script === 'ar' ? 'rtl' : 'ltr', lang: script })}
-      style={[{ ...faces.of('note', weight, script), color: c.ink, textDecorationLine: hovered ? 'underline' : 'none', textAlign: faces.dir === 'rtl' ? 'right' : 'left', flexShrink: 1 }, web({ textDecorationThickness: '1.5px', textUnderlineOffset: '4px', overflowWrap: 'anywhere', textWrap: 'balance' })]}
+      style={[{ ...faces.of('note', weight, script), color: c.ink, textDecorationLine: hovered ? 'underline' : 'none', textAlign: begins(faces.dir === 'rtl'), flexShrink: 1 }, web({ textDecorationThickness: '1.5px', textUnderlineOffset: '4px', overflowWrap: 'anywhere', textWrap: 'balance' })]}
     >
       {name}
     </Text>
   );
 }
 
-/** The lines words take in a width, breaking at their ends. */
+/** The lines words take in a width, breaking where they do on the page: at their ends, and never inside a date or an amount. */
 export function linesIn(text: string, width: number, wide: (text: string) => number): number {
   let lines = 1;
   let at = 0;
   const space = wide(' ');
-  for (const word of text.split(' ')) {
+  for (const word of keepTogether(text).split(' ')) {
     const w = wide(word);
     if (at > 0 && at + space + w > width) {
       lines++;

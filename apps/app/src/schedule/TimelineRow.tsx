@@ -5,6 +5,7 @@ import Svg, { Path } from 'react-native-svg';
 import type { Shape } from '@almodeer/charts';
 import type { ScheduleWords } from '@almodeer/i18n';
 import { useLook } from '../kit/look';
+import { begins } from '../kit/side';
 import { Target } from '../kit/Target';
 import type { Wash } from '../plan/todayState';
 import { Icon } from '../ui/Icon';
@@ -133,7 +134,7 @@ export const TimelineRow = memo(function TimelineRow(p: TimelineRowProps) {
     <Text
       numberOfLines={isWeb ? undefined : phase ? 1 : lines}
       {...domProps({ dir: name.script === 'ar' ? 'rtl' : 'ltr', lang: name.script })}
-      style={[{ ...face, lineHeight: 20 * scale, color: faint ? c.mute : c.ink, textDecorationLine: hovered ? 'underline' : 'none', textAlign: faces.dir === 'rtl' ? 'right' : 'left' }, web({ textDecorationThickness: '1.5px', textUnderlineOffset: '4px' })]}
+      style={[{ ...face, lineHeight: 20 * scale, color: faint ? c.mute : c.ink, textDecorationLine: hovered ? 'underline' : 'none', textAlign: begins(faces.dir === 'rtl') }, web({ textDecorationThickness: '1.5px', textUnderlineOffset: '4px' })]}
     >
       {name.shown}
     </Text>

@@ -414,7 +414,7 @@ test('C11: Report and Project health: the status Omar sees, the stage and the wa
   await expect(checked).toContainText('One contract date is missed');
   await expect(checked).toContainText(/Five\s+more\s+land\s+late\s+if\s+the\s+rest\s+goes\s+to\s+plan/);
   await expect(checked).toContainText(drawn('At the pace so far, Go-live lands on 8 December, 99 days late'));
-  await expect(checked).toContainText('Four tasks that hold go-live are late');
+  await expect(checked).toContainText(drawn('Four tasks that hold go-live are late'));
   // Work past its date on the critical path is called late, each piece with its day, and never at risk.
   const besides = schedule.getByRole('list', { name: 'Besides the dates' }).getByRole('listitem').filter({ hasText: UX });
   await expect(besides).toContainText(/10\s+Feb/);

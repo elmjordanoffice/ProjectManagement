@@ -230,8 +230,7 @@ describe('no route takes or returns the status’s makings', () => {
       for (const input of p._def.inputs) for (const k of inputKeys(input)) if (forbidden.test(k)) found.push(`${name}: ${k}`);
     }
     // A plan file brought in holds each task's own finish, which the Schedule reads like any other task date; it is not the project's finish.
-    // A closure pack's reasons are why its milestones were delivered late, in a manager's own words, and stand in that pack alone.
-    expect(found.sort()).toEqual(['closurePack.sayWhyLate: reasons', 'transfer.applyImport: finish', 'transfer.previewImport: finish']);
+    expect(found).toEqual(['transfer.previewImport: finish', 'transfer.applyImport: finish']);
     // The status's own routes take the project, and the note its words: nothing else.
     for (const name of ['status.read', 'status.warning', 'status.health', 'status.trend', 'status.notes', 'sponsor.home']) {
       expect([name, [...inputKeys(procedures[name]!._def.inputs[0])]]).toEqual([name, ['projectId']]);

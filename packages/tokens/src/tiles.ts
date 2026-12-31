@@ -177,13 +177,17 @@ export const leadLights: readonly Light[] = [
 
 const percent = (part: number) => `${Math.round(part * 1000) / 10}%`;
 
+/** A light's middle. One that stands before the first side is measured from the other, as Android takes nothing below zero. */
+const middleOf = (x: number, y: number) =>
+  x < 0 || y < 0 ? `${x < 0 ? 'right' : 'left'} ${percent(x < 0 ? 1 - x : x)} ${y < 0 ? 'bottom' : 'top'} ${percent(y < 0 ? 1 - y : y)}` : `${percent(x)} ${percent(y)}`;
+
 /** That light as a `backgroundImage`, turned over for Arabic. None in dark, where the lead tile is a plain grey a step lighter than the rest. */
 export function leadLight(appearance: Appearance, rtl: boolean): string | undefined {
   if (appearance === 'dark') return undefined;
   return leadLights
     .map(({ x, y, rx, ry, colour, strength, out }) => {
       const [r, g, b] = colour;
-      return `radial-gradient(${percent(rx)} ${percent(ry)} at ${percent(rtl ? 1 - x : x)} ${percent(y)}, rgba(${r},${g},${b},${strength}) 0%, rgba(${r},${g},${b},0) ${percent(out)})`;
+      return `radial-gradient(${percent(rx)} ${percent(ry)} at ${middleOf(rtl ? 1 - x : x, y)}, rgba(${r},${g},${b},${strength}) 0%, rgba(${r},${g},${b},0) ${percent(out)})`;
     })
     .join(', ');
 }
@@ -263,6 +267,9 @@ export function placeColours(appearance: Appearance, on: 'side' | 'tabs', moreCo
   if (appearance === 'light' || moreContrast) return { ground: c.ink, words: c.paper };
   return { ground: on === 'side' ? '#303036' : '#45454C', words: '#FFFFFF' };
 }
+
+/** The line round that pill in a phone app's tab bar in dark: its glass may turn as grey as the pill is. In light the pill is ink, and with more contrast asked for as well. */
+export const placeEdge: Record<Appearance, string | undefined> = { light: undefined, dark: '#BBBBC1' };
 
 /** The round at the end of the orange action, the one mark on it beside its words. */
 export const actionArrow = { ground: 'rgba(27,13,5,0.92)', mark: '#FFFFFF' } as const;

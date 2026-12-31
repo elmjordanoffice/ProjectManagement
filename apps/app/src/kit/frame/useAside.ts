@@ -1,6 +1,6 @@
-import { usePathname } from 'expo-router';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { movement } from '@almodeer/tokens';
+import { usePathname } from '../../lib/here';
 import { isWeb } from '../../ui/web';
 import { useLook } from '../look';
 import { asideFor } from './aside';

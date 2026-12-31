@@ -5,7 +5,7 @@
  * (docs/prd.md section 3); an owner's word is the owner's and the project manager's.
  */
 import type { StoneState } from '@almodeer/charts';
-import { calendarDaysBetween, causeGroupOf, datedReasons, holdingUp, lateOrder, promisesOf, shouldHaveStarted, type CauseGroup, type Confidence, type Delivered, type PartyKind, type RiskReason } from '@almodeer/domain';
+import { calendarDaysBetween, causeGroupOf, datedReasons, downstreamOf, holdingUp, lateOrder, promisesOf, shouldHaveStarted, type CauseGroup, type Confidence, type Delivered, type PartyKind, type RiskReason } from '@almodeer/domain';
 import { interpolate as fill, type Awaited, type CommitmentPageWords, type DeliveredHere } from '@almodeer/i18n';
 import type { Day, Person } from '../../kit/hand';
 import type { PlanTask } from '../../plan/data';
@@ -130,6 +130,7 @@ export function piecesOf(data: CommitmentsData, tasks: readonly PlanTask[], { ma
   const waitsWith = (id: string, d: Delivered | null | undefined) => (d ? { ...d, party: partyName.get(owedTo.get(id) ?? '') ?? null } : null);
   const told = new Map(data.told.map((d) => [d.taskId, d.expectedOn]));
   const outside = new Map(data.parties.filter((p) => p.kind !== 'internal').map((p) => [p.id, p.name]));
+  const index = new Map(data.commitments.map((c) => [c.taskId, c]));
   const all = data.commitments.map((c): Piece => {
     const t = task.get(c.taskId);
     const read = dated ? { ...c, reasons: datedReasons(c.reasons) } : c;
@@ -160,7 +161,7 @@ export function piecesOf(data: CommitmentsData, tasks: readonly PlanTask[], { ma
       underway,
       reason: c.kept || c.overdue ? null : (reasons[0] ?? null),
       plannedAfter: !c.kept && !c.overdue && read.reasons.includes('lands_late') ? c.lateBy : 0,
-      downstream: c.downstream,
+      downstream: downstreamOf(index, c.taskId).length,
       before: c.waitsOn,
       owedTo: c.owedToPartyId,
       owedToName: outside.get(c.owedToPartyId ?? '') ?? null,

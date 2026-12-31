@@ -83,7 +83,7 @@ export function Menu({ of, label, width, onClose, find, children }: { of: 'proje
   const side = (phone && of === 'account') !== rtl ? 'right' : 'left';
   return (
     <Modal visible transparent {...goes} onRequestClose={onClose} {...domProps({ 'aria-label': label })}>
-      <View style={{ flex: 1, direction: dir }}>
+      <View onAccessibilityEscape={onClose} style={{ flex: 1, direction: dir }}>
         <Grown
           ref={surface}
           how="menu"

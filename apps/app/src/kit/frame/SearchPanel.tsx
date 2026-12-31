@@ -43,7 +43,7 @@ export function SearchPanel(props: SearchPanelProps) {
   useWayBack(phone, onClose);
   return (
     <Modal visible transparent {...goes} onRequestClose={onClose} {...domProps({ 'aria-label': m.nav.search })}>
-      <View style={{ flex: 1, direction: dir, alignItems: 'center' }}>
+      <View onAccessibilityEscape={onClose} style={{ flex: 1, direction: dir, alignItems: 'center' }}>
         {phone ? (
           <Grown how="menu" place="search" corner={dir === 'rtl' ? '25% 5%' : '75% 5%'} dims={dims} style={{ position: 'absolute', inset: 0 }}>
             <Glass kind="panel" radius={0} stands="whole" style={{ flex: 1 }} inner={{ paddingTop: insets.top, paddingBottom: insets.bottom }}>

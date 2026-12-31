@@ -236,7 +236,18 @@ Whatever floats over a page is liquid glass. One part makes it, `apps/app/src/ki
 5. A rim that is bright where it faces the light. The light stands up and to the left, and follows a pointer.
 6. A thin line and a soft shadow. The sidebar and the rail have neither: they are lit from behind.
 
-**On iPhone, iPad and Mac** it is the system's own Liquid Glass, through `expo-glass-effect` (`GlassView`, regular, with `GlassContainer` round the tab bar and Deputy's button, and round the two pieces at the head). A system without it gets the system's blur through `expo-blur` under the same tint and edges. **On Android** it is a tint thick enough to read on (90% in light, 92% in dark) with the same edges and no blur: `expo-blur` there needs the page wrapped as its target, which a menu or a sheet in a window of its own can't reach. Both are to be seen on devices at the store release gate.
+**On iPhone, iPad and Mac** it is the system's own Liquid Glass, through `expo-glass-effect` (`GlassView`, regular, with `GlassContainer` round the tab bar and Deputy's button, and round the two pieces at the head). A small bar of it turns dark by itself over something dark, and light over light, whatever look it was told, so our own ground lies in it, under the words. A system without it gets the system's blur through `expo-blur` under the same ground and edges.
+
+**On Android** a phone's two bars are the same ground over a blur of the page, from Android 12 on: `expo-blur` there blurs only what it is told to, so the frame wraps the page as its target (`OverThePage`, `BehindGlass`), and a page with a bar of its own does the same (`Paper`, `Workbench`). A menu or a sheet stands in a window of its own, which can't reach the page, and is solid.
+
+**The ground in the apps** (`ground` in the recipe) is as thin as what stands on it allows, over black and over white, with a little to spare: 4.5:1 for words and 3:1 for marks and lines.
+
+| | Light | Dark | What decides it |
+|---|---|---|---|
+| A phone's tab bar and Deputy's button | 58% | 72% | Only ink stands on it. The marker of the open tab has a ground of its own, and in dark a fine line round it. The number on Today and Deputy's stone have theirs too: the brand's orange can't be told from every grey |
+| The two pieces at the head | 72% | 84% | A late date in red |
+| Sidebar and rail on a tablet | 78% | 90% | Quiet words on the marked place |
+| Menus, sheets, search | 86% | 90% | Blue and orange words, and the edge of a field |
 
 **Words on glass** take their colours from the pane and not from the page: grey, red, blue, amber and orange each go a step stronger in a panel, and another in the bars, which are thinner. The names in a phone's two bars are ink. Any part put in a pane gets them from `useLook()` without being told. A drawing in a pane has no ground of its own behind its labels. `pnpm contrast` in `apps/e2e` measures every word and mark on every kind of glass, in both appearances and both languages, over the page and over solid ink, white, orange and violet: 4.5:1 for words, 3:1 for marks that carry meaning. The brand's orange has 2.99:1 on plain white. It is let off beside a word that says the same, and Deputy's stone, which stands alone, keeps at least 2.5:1.
 
