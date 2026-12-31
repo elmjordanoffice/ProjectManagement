@@ -483,3 +483,36 @@ test('older messages that can’t be read say so where they were asked for, and 
   await expect(log).not.toHaveAttribute('aria-busy');
   await layla.context().close();
 });
+
+test('on a slow line: what is sent while the page is read again stays on it, though that reading is from before it', async ({ browser }) => {
+  const hana = await open(browser, 'hana', '/run/conversation');
+  await expect(box(hana)).toBeVisible();
+  await todayLink(mainNav(hana)).click();
+  await expect(box(hana)).toHaveCount(0);
+  // Come back to, the page stands as it was while it is read again. That is answered at once, and arrives only when it is let go.
+  let answered!: () => void;
+  let arrives!: () => void;
+  const read = new Promise<void>((then) => (answered = then));
+  const letGo = new Promise<void>((then) => (arrives = then));
+  await hana.route(/\/trpc\/[^?]*conversation\.page/, async (route) => {
+    const before = await route.fetch();
+    answered();
+    await letGo;
+    await route.fulfill({ response: before });
+  });
+  await openFromSidebar(hana, 'Run', 'Conversation');
+  await read;
+  const words = 'The meeting room on the second floor is booked.';
+  const posted = hana.waitForResponse('**/trpc/conversation.post**');
+  await box(hana).fill(words);
+  await box(hana).press('Enter');
+  await posted;
+  await hana.waitForTimeout(700);
+  await expect(message(hana, words)).toHaveCount(1);
+  const late = hana.waitForResponse(/conversation\.page/);
+  arrives();
+  await late;
+  await hana.waitForTimeout(700);
+  await expect(message(hana, words)).toHaveCount(1);
+  await hana.context().close();
+});

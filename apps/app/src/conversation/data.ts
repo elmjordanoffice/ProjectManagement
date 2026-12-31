@@ -57,6 +57,8 @@ export function useChannel(projectId: string, around: string | null) {
     try {
       while (mine.again) {
         mine.again = false;
+        // The page itself may be on its way, read before what is new. It would take the place of what had joined, so it comes first.
+        if (qc.getQueryState(options.queryKey)?.fetchStatus === 'fetching') await qc.fetchQuery({ ...options, staleTime: 0 }).catch(() => {});
         const held = qc.getQueryData(options.queryKey);
         if (!held?.channel.id) {
           await qc.invalidateQueries({ queryKey: options.queryKey });
