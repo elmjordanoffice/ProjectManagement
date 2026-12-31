@@ -39,7 +39,7 @@ import {
   type Locale,
 } from '@almodeer/i18n';
 import { fitsOn, ONE_PAGE, ONE_PAGE_ACROSS } from './measure';
-import { asSentence, forecastOf, own, reasonForWords, reportTitle, Shown, withoutStatus, type LaidBlock, type LaidReport } from './layout';
+import { asSentence, forecastOf, noWorkSaid, own, reasonForWords, reportTitle, Shown, withoutStatus, type LaidBlock, type LaidReport } from './layout';
 
 type Status = Extract<ContentBlock, { key: 'status' }>;
 type Budget = Extract<ContentBlock, { key: 'budget' }>;
@@ -216,6 +216,7 @@ class Paper {
           end: expects ? (expected ? this.said(this.on(expected), r.figures.expected) : null) : contract?.clause ? { text: contract.clause } : null,
           note: this.notes(
             contract?.off,
+            noWorkSaid(this.locale, r),
             agreed && this.said(interpolate(r.tags.includes('agreed') ? t.note.agreed : t.note.planned, { date: this.on(agreed) }), r.figures.due),
             this.client && expects && contract?.clause && interpolate(t.note.clause, { clause: contract.clause }),
             pace && !expected && this.said(interpolate(t.note.pace, { date: this.on(pace) }), r.figures.atPace),

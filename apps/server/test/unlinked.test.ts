@@ -1,14 +1,14 @@
 /**
- * Go-live that no work leads to (docs/reports-and-sponsor.md sections 6.1 and 9.9), through the routes each page reads, on four
- * projects that differ only in how long the work is and whether it is linked to go-live, and on one with the contract's milestone
- * alone. The contract asks for 30 September 2027. While nothing leads to it, no reading gives it a day of its own, no status says it
+ * A milestone of the contract that no work leads to (docs/reports-and-sponsor.md sections 6.1, 6.3 and 9.9), through the routes each
+ * page reads: go-live on four projects that differ only in how long the work is and whether it is linked to go-live, and on one with
+ * the contract's milestone alone; and another milestone, on a project whose go-live the work leads to. The contract asks for 30 September 2027. While nothing leads to it, no reading gives it a day of its own, no status says it
  * is on track, and the day the work ends stands beside it. A status recorded before that rule keeps what it said, and nobody is told
  * that anything changed.
  */
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createPool, DEMO } from '@almodeer/db';
-import { STATUS_RULE } from '@almodeer/domain';
+import { STATUS_RULE, type ReportPapers } from '@almodeer/domain';
 import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
 import { roleUrl } from '../../../packages/db/scripts/env';
 import { createApp } from '../src/app';
@@ -19,7 +19,7 @@ const TODAY = '2027-03-10';
 const DUE = '2027-09-30';
 const WHO = ['layla', 'omar', 'salma', 'yousef', 'faris'] as const;
 type Who = (typeof WHO)[number];
-const PROJECTS = ['beforeAlone', 'beforeLinked', 'pastAlone', 'pastLinked', 'bare'] as const;
+const PROJECTS = ['beforeAlone', 'beforeLinked', 'pastAlone', 'pastLinked', 'bare', 'another'] as const;
 type Project = (typeof PROJECTS)[number];
 const LONGS = { before: [10, 15, 20], past: [60, 70, 60] } as const;
 
@@ -35,7 +35,7 @@ async function begin(key: Project, longs: readonly number[], linked: boolean) {
   const layla = api('layla');
   const { projectId: id } = await layla.newProject.create.mutate({
     name: `Refills ${key}`,
-    code: `R${'ABCDE'[PROJECTS.indexOf(key)]}`,
+    code: `R${'ABCDEF'[PROJECTS.indexOf(key)]}`,
     client: 'Wadi Ghaim Pharmacies',
     ourParty: null,
     startsOn: '2027-03-01',
@@ -84,6 +84,7 @@ beforeAll(async () => {
   await begin('pastAlone', LONGS.past, false);
   await begin('pastLinked', LONGS.past, true);
   await begin('bare', [], false);
+  await begin('another', LONGS.before, true);
 }, 180_000);
 
 afterAll(async () => {
@@ -234,6 +235,65 @@ describe('a report written while no work leads to go-live', () => {
     expect((await api('omar').status.read.query({ projectId: P.pastAlone.id })).noStatus).toBe('building');
     expect((await get('layla', id)).laid).toEqual(before);
     await api('layla').plan.removeLink.mutate({ linkId: linked.id, version: linked.version });
+  });
+});
+
+describe('another milestone of the contract that no work leads to, on a project whose go-live it does', () => {
+  const ASKED = '2027-05-20';
+  const NAME = 'Design accepted';
+  const plain = (text: string) => text.replace(/\u00a0/g, ' ').replace(/[\u2060\u2066-\u2069]/g, '');
+  const textOf = (value: unknown) => plain(JSON.stringify(value));
+  const of = () => ({ projectId: P.another.id });
+  /** A report as its manager reads the draft, and the paper it is given on once it is approved. */
+  const approved = async (audience: 'client' | 'sponsor' | 'team') => {
+    const { id } = await api('layla').reports.create.mutate({ ...of(), kind: audience === 'client' ? 'client_progress' : 'weekly_status', audience, language: 'both' });
+    const draft = await api('layla').reports.get.query({ ...of(), id, locale: 'en' });
+    if (draft.view !== 'manager') throw new Error('a manager reads the draft');
+    await api('layla').reports.approve.mutate({ id, version: draft.version, includeOnPurpose: true });
+    const { content } = (await owner.query<{ content: { paper: ReportPapers } }>('select content from outgoing where id = $1', [id])).rows[0]!;
+    return { draft, paper: content.paper };
+  };
+  let stone = '';
+
+  beforeAll(async () => {
+    stone = (await api('layla').plan.addTask.mutate({ ...of(), name: NAME, milestone: true, deadline: ASKED })).id;
+    // A date is the contract's once it names where the contract sets it.
+    await owner.query("update plan_task t set owed_to_party_id = g.owed_to_party_id, deadline_source = 'Annex B, M2' from plan_task g where t.id = $1 and g.id = $2", [stone, P.another.stone]);
+  });
+
+  it('is expected on no day and counted, while go-live keeps its own and the status is what it was', async () => {
+    const plan = await api('layla').plan.get.query(of());
+    expect(plan.tasks.find(({ id }) => id === stone)).toMatchObject({ unlinked: true, expected: null, atPace: null, deadlines: [{ date: ASKED }] });
+    expect(plan.counts.datesUnlinked).toBe(1);
+    expect(plan.keyDate).toMatchObject({ taskId: P.another.stone, expected: '2027-05-11' });
+    // It is no reason for the status.
+    for (const who of ['layla', 'omar'] as const) expect(await api(who).status.read.query(of()), who).toMatchObject({ shown: 'on_track', noStatus: null, reasons: [] });
+    const { milestones } = await api('omar').sponsor.home.query(of());
+    expect(milestones.find(({ id }) => id === stone)).toMatchObject({ due: ASKED, unlinked: true, restToPlan: null, atPace: null, after: false });
+  });
+
+  it('a client is given the contract’s date alone, on their page and in their report, and the manager reads why beside the draft', async () => {
+    const salma = api('salma');
+    const answers = { party: await salma.commitments.party.query(of()), project: await salma.projects.get.query(of()), home: await salma.status.reportHome.query(of()) };
+    expect(answers.party.commitments.map(({ due }) => due).sort()).toEqual([ASKED, DUE]);
+    expect(textOf(answers)).not.toMatch(/unlinked/);
+    const { draft, paper } = await approved('client');
+    expect(textOf(draft.laid)).toContain(`${NAME}: due 20 May 2027`);
+    expect(textOf(paper)).toContain(NAME);
+    expect(textOf([draft.laid, paper])).not.toMatch(/leads? to|لا عمل|unlinked/);
+    expect(textOf(draft.notes)).toContain(`No work leads to ${NAME} in the plan yet`);
+  });
+
+  it('the sponsor’s report and the team’s say it beside the contract’s date, in both languages, and give it no other', async () => {
+    for (const audience of ['sponsor', 'team'] as const) {
+      const { draft, paper } = await approved(audience);
+      expect(textOf(draft.laid), audience).toContain(`${NAME}: due 20 May 2027 (Annex B, M2). No work leads to it yet.`);
+      const rows = (['en', 'ar'] as const).map((language) => paper[language]!.parts.flatMap((part) => (part.kind === 'dates' ? part.rows : [])).find((row) => row.name.includes(NAME))!);
+      expect(rows.map(({ day, note, end }) => [day, note, end].map((words) => plain(words?.text ?? ''))), audience).toEqual([
+        ['20 May', 'No work leads to it yet.', ''],
+        ['20 مايو', 'لا عمل يوصل إليه بعد.', ''],
+      ]);
+    }
   });
 });
 

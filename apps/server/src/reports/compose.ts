@@ -333,6 +333,9 @@ function deliveredFigure(block: string, t: Pick<PlanTask, 'id' | 'name' | 'deliv
   };
 }
 
+/** That no work leads to a milestone of the contract yet, which is why no day follows its own (E185). A client reads the contract's day alone. */
+const noWorkYet = (t: Pick<PlanTask, 'unlinked'>, req: ComposeRequest): string[] => (t.unlinked && req.audience !== 'client' ? ['unlinked'] : []);
+
 /** When an open milestone is expected, as figures: if the rest goes to plan, and at the pace so far. */
 function expectedDates({ task: t, dates: d }: ReturnType<typeof milestonesOf>[number], f: Figures): Record<string, string> {
   const id = keyPart(t.id);
@@ -377,6 +380,7 @@ function milestoneList(s: ReportSources, req: ComposeRequest, f: Figures): Pick<
       m.dates.done ? 'done' : null,
       m.accepted ? (deemed.has(m.task.id) ? 'deemed' : 'accepted') : null,
       m.dates.late ? pastItsDay(req) : null,
+      ...noWorkYet(m.task, req),
     ].filter((x): x is string => x !== null);
     return { id: m.task.id, name: m.task.name, figures, tags, source: m.dates.source, ...(otherSource !== undefined ? { otherSource } : {}) };
   });
@@ -591,14 +595,14 @@ function owed(s: ReportSources, req: ComposeRequest, side: 'we' | 'they', f: Fig
       Object.assign(figures, delivered.figures);
       const row = { id: t.id, name: t.name, on, past: on < s.today && !t.delivered, figures, source: first?.source ?? null, ...(other ? { otherSource: other.source } : {}) };
       // What was delivered is owed until it is accepted, and is not late meanwhile.
-      if (t.delivered || on >= s.today) return { ...row, tags: [...agreed, ...delivered.tags] };
+      if (t.delivered || on >= s.today) return { ...row, tags: [...agreed, ...delivered.tags, ...noWorkYet(t, req)] };
       // Work of theirs that waits for earlier work is told as waiting, never as late. A client reads their own earlier pieces by name, and anything else as the project team's.
       if (side === 'they' && t.waiting) {
         if (req.audience === 'client' && !t.waitingOn.some((id) => (s.ownerParties.get(id) ?? []).some((p) => counted(p)))) return { ...row, later: true, tags: [...agreed, 'waits', 'after_ours'] };
         const theirs = t.waitingOn.filter((id) => req.audience !== 'client' || (s.ownerParties.get(id) ?? []).some((p) => counted(p)));
         return { ...row, tags: [...agreed, 'waits', ...(theirs.length < t.waitingOn.length ? ['waits_for_team'] : [])], waitsFor: theirs.map((id) => names.get(id) ?? '').filter((n) => n !== '') };
       }
-      return { ...row, tags: [...agreed, ...late] };
+      return { ...row, tags: [...agreed, ...late, ...noWorkYet(t, req)] };
     }),
     ...dates.map((d) => ({
       id: d.ruleId,
@@ -705,7 +709,7 @@ function comingUpRows(s: ReportSources, req: ComposeRequest, f: Figures): Conten
         if (m.dates.other) figures.other = f.add(`${key}_other`, `${m.task.name}: second due date`, 'date', source, m.dates.other.date);
       } else if (m.dates.restToPlan) figures.expected = f.add(key, `${m.task.name}: expected if the rest goes to plan`, 'date', { measure: 'moved_schedule', taskId: m.task.id }, m.dates.restToPlan);
       else figures.atPace = f.add(key, `${m.task.name}: expected at the pace so far`, 'date', { measure: 'forecast', taskId: m.task.id }, on);
-      return { id: m.task.id, name: m.task.name, on, figures, tags: ['milestone'], source: m.dates.source, ...(ahead && m.dates.other ? { otherSource: m.dates.other.source } : {}) };
+      return { id: m.task.id, name: m.task.name, on, figures, tags: ['milestone', ...noWorkYet(m.task, req)], source: m.dates.source, ...(ahead && m.dates.other ? { otherSource: m.dates.other.source } : {}) };
     }),
     ...dates.map((d) => ({
       id: d.ruleId,
@@ -780,7 +784,7 @@ function milestoneRow(s: ReportSources, req: ComposeRequest, f: Figures): Conten
       id: t.id,
       name: t.name,
       figures,
-      tags: [done ? 'done' : 'open', ...delivered.tags, ...(accepted && accepted.status !== 'delivered' ? [accepted.status] : [])],
+      tags: [done ? 'done' : 'open', ...delivered.tags, ...noWorkYet(t, req), ...(accepted && accepted.status !== 'delivered' ? [accepted.status] : [])],
       source: m?.dates.source ?? t.deadlineSource,
       ...(m?.dates.other ? { otherSource: m.dates.other.source } : {}),
     },

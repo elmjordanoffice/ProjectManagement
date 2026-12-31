@@ -14,7 +14,9 @@ import { useTRPC } from '../lib/trpc';
 import { usePrepareOnOpen } from '../living/data';
 import { useLetter } from '../matters/letter';
 import { askQuestion, type AskedQuestion } from '../matters/questions';
-import { usePlanLive } from '../plan/data';
+import { usePlan, usePlanLive } from '../plan/data';
+import { useWaits } from '../plan/waits';
+import { WaitsLine } from '../plan/WaitsList';
 import { PAGE_HREF } from '../shell/nav';
 import { useTurn } from '../state/goOn';
 import { useSession } from '../state/session';
@@ -337,6 +339,8 @@ function ReadContract({ name, data, clauses, checked, days, adding, onThrough }:
   const answered = useAnswering(asked);
   const undated = useUndated(view.undated);
   const settledBefore = useSettledPoints();
+  const plan = usePlan().data;
+  const waits = useWaits(plan);
   const drawn = termsOf(dates, view, w.dates);
   const rowOf = (id: string) => rows.find((r) => r.occurrence?.on && milestoneOf(r)?.id === id);
   const proofsOf = (id: string) => {
@@ -460,6 +464,11 @@ function ReadContract({ name, data, clauses, checked, days, adding, onThrough }:
             </Act>
           </View>
         ) : null}
+        {plan && waits.length ? (
+          <View style={{ marginTop: phone ? 18 : 14 }}>
+            <WaitsLine plan={plan} />
+          </View>
+        ) : null}
         <View style={{ marginTop: phone ? 36 : 26 }}>
           <Cols apart={36}>
             <Col of={7}>
@@ -519,6 +528,7 @@ function ReadContract({ name, data, clauses, checked, days, adding, onThrough }:
 
       {open?.is === 'dates' ? (
         <DatesList
+          waits={waits}
           view={dates}
           shares={view.shares}
           readOnly={readOnly}
@@ -530,7 +540,7 @@ function ReadContract({ name, data, clauses, checked, days, adding, onThrough }:
       ) : null}
       {open?.is === 'undated' ? <UndatedList promises={undated.promises} rhythm={rhythm} today={today} onOpen={(id) => setOpen({ is: 'promise', id, back: true })} onClose={shut} /> : null}
       {open?.is === 'date' && row ? (
-        <DatePanel key={open.key} row={row} view={dates} clauses={clauses} proofs={provenBy(days, row)} readOnly={readOnly} onEdit={() => row.rule && setOpen({ is: 'edit', rule: row.rule, version: dates.versions[row.rule.id]! })} onClose={fromList('dates', open.back)} />
+        <DatePanel waits={waits.find((one) => one.taskId === milestoneOf(row)?.id)} key={open.key} row={row} view={dates} clauses={clauses} proofs={provenBy(days, row)} readOnly={readOnly} onEdit={() => row.rule && setOpen({ is: 'edit', rule: row.rule, version: dates.versions[row.rule.id]! })} onClose={fromList('dates', open.back)} />
       ) : null}
       {open?.is === 'share' && share ? <SharePanel key={share.id} share={share} view={dates} clauses={clauses} readOnly={readOnly} onPrepare={() => setOpen({ is: 'event', id: share.id })} onClose={fromList('dates', true)} /> : null}
       {open?.is === 'event' && share ? <EventPanel key={share.id} factId={share.id} label={share.trigger} signed={share.signed} today={today} onClose={shut} /> : null}

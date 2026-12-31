@@ -40,6 +40,7 @@ import {
   reportKindName,
   sponsorStatusSentence,
   sprintName,
+  unlinkedItsWords,
   updatedLine,
   waitsForText,
   type DateLength,
@@ -298,6 +299,9 @@ const dueDay = (locale: Locale, r: ContentRow, shown: Shown): string => (r.off ?
 const expectedOf = (locale: Locale, r: ContentRow, shown: Shown): string | null => expectedText(locale, { restToPlan: shown.date(r.figures.expected), atPace: shown.date(r.figures.atPace) });
 
 /** A row delivered and waiting for its party (E168): the day, how late that was by the dates the row gives, and whom it waits for. A client's own report leaves the last out, being theirs, and of work of ours how late it was. Null for any other. */
+/** Why a milestone of the contract has no day of its own: "No work leads to it yet." */
+export const noWorkSaid = (locale: Locale, r: Pick<ContentRow, 'tags'>): string | null => (r.tags.includes('unlinked') ? `${unlinkedItsWords(locale).title}.` : null);
+
 function deliveredLine(locale: Locale, r: ContentRow, shown: Shown, audience: ReportAudience, side: 'we' | 'they'): string | null {
   const on = shown.date(r.figures.delivered);
   if (!on || !r.tags.includes('delivered')) return null;
@@ -330,7 +334,7 @@ function rowLines(locale: Locale, block: ListBlock, shown: Shown, content: Repor
                 ? interpolate(l.expectedNoDue, { name: name(r), expected })
                 : interpolate(l.milestoneOpenNoDate, { name: name(r) });
         const later = !r.tags.includes('done') && due && expected ? interpolate(l.expectedOn, { expected }) : null;
-        return line(r, sentences(head, r.tags.includes('late') && l.late, r.tags.includes('passed') && l.milestoneNotDone, deliveredLine(locale, r, shown, content.audience, 'we'), later, r.tags.includes('accepted') && l.accepted, r.tags.includes('deemed') && l.deemed), { measure: 'task', taskId: r.id });
+        return line(r, sentences(head, r.tags.includes('late') && l.late, r.tags.includes('passed') && l.milestoneNotDone, deliveredLine(locale, r, shown, content.audience, 'we'), later, noWorkSaid(locale, r), r.tags.includes('accepted') && l.accepted, r.tags.includes('deemed') && l.deemed), { measure: 'task', taskId: r.id });
       });
     case 'milestones_expected':
       return block.rows.map((r) => {
@@ -350,6 +354,7 @@ function rowLines(locale: Locale, block: ListBlock, shown: Shown, content: Repor
             contract ? interpolate(l.dueOn, { due: startOf(contract) }) : r.figures.contract && interpolate(l.milestoneContract, { date: withSource(locale, shown.text(r.figures.contract), shown.clause(r.figures.contract, r.source)) }),
             r.figures.done ? interpolate(l.milestoneDoneOn, { date: shown.text(r.figures.done) }) : r.tags.includes('done') ? l.milestoneDoneAlone : (deliveredLine(locale, r, shown, content.audience, 'we') ?? l.milestoneNotDone),
             expected && interpolate(l.expectedOn, { expected }),
+            noWorkSaid(locale, r),
             r.tags.includes('accepted') && l.accepted,
             r.tags.includes('deemed') && l.deemed,
           ),
@@ -395,7 +400,7 @@ function rowLines(locale: Locale, block: ListBlock, shown: Shown, content: Repor
         // Work that waits for earlier work: a client reads their own pieces by name and anything else as the project team's.
         const waits = r.tags.includes('waits') ? waitsForText(locale, (r.waitsFor ?? []).map((n) => own(locale, n)), r.tags.includes('waits_for_team')) : null;
         const due = r.tags.includes('agreed') ? interpolate(messages(locale).commitments.dueAgreed, { date: shown.text(r.figures.due) }) : dueText(locale, r, shown);
-        return line(r, sentences(interpolate(l.owe, { name: name(r), due: due ?? '–' }), waits && `${waits}.`, deliveredLine(locale, r, shown, content.audience, block.key === 'we_owe' ? 'we' : 'they'), r.tags.includes('late') && l.late, r.tags.includes('passed') && l.milestoneNotDone, r.tags.includes('overdue') && l.overdue), null);
+        return line(r, sentences(interpolate(l.owe, { name: name(r), due: due ?? '–' }), waits && `${waits}.`, deliveredLine(locale, r, shown, content.audience, block.key === 'we_owe' ? 'we' : 'they'), r.tags.includes('late') && l.late, r.tags.includes('passed') && l.milestoneNotDone, r.tags.includes('overdue') && l.overdue, noWorkSaid(locale, r)), null);
       });
     case 'deliveries':
       return block.rows.map((r) => {
@@ -424,7 +429,7 @@ function rowLines(locale: Locale, block: ListBlock, shown: Shown, content: Repor
     case 'coming_up':
       return block.rows.map((r) => {
         const on = dueText(locale, r, shown) ?? expectedOf(locale, r, shown) ?? (r.off ? offDay(locale, r.off, r.source) : withSource(locale, shown.text(r.figures.on), shown.clause(r.figures.on, r.source)));
-        return line(r, interpolate(l.comingUp, { name: r.tags.includes('next_report') ? l.nextReport : name(r), on }), null);
+        return line(r, sentences(interpolate(l.comingUp, { name: r.tags.includes('next_report') ? l.nextReport : name(r), on }), noWorkSaid(locale, r)), null);
       });
     case 'needs_from_sponsor':
       return block.rows.map((r) => {

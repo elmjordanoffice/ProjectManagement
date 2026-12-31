@@ -133,6 +133,19 @@ describe('the sponsor’s one page', () => {
     expect((part(en, 'milestones') as { rows: PaperRow[] }).rows.filter((r) => r.dayIs === 'passed').map((r) => plain(r.state!.text))).toEqual(['Late']);
   });
 
+  it('says of a milestone that no work leads to why no day stands at the end of its row', () => {
+    const apart = composed(
+      sponsorSample((_s, blocks) => {
+        const row = list(blocks, 'milestones').rows.find(({ id }) => id === 'm3')!;
+        row.tags = ['unlinked'];
+        list(blocks, 'milestones_expected').rows = list(blocks, 'milestones_expected').rows.filter(({ id }) => id !== 'm3');
+        return blocks;
+      }),
+    );
+    const its = (p: ReportPaper) => rows(p, 'milestones').find((r) => r.includes('Integration complete'));
+    expect([its(apart.en!), its(apart.ar!)]).toEqual(['30 April | Integration complete | No work leads to it yet.', '30 أبريل | Integration complete | لا عمل يوصل إليه بعد.']);
+  });
+
   it('ends a line with what somebody wrote in the other language by that sentence’s own stop, on its own side', () => {
     const issue = (p: ReportPaper) => p.quiet.map((q) => q.words.text).find((t) => t.includes('booking flow'))!;
     expect(issue(en)).toBe('Open issue: The booking flow needs a further design round with the clinicians.');
