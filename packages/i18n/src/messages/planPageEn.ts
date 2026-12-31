@@ -65,6 +65,8 @@ export const planPageEn = {
     took: 'Line {number} of “{section}” was taken out',
     add: 'Add a line',
     done: 'Done',
+    /** Under a day the contract gives twice: what is typed over it doesn't settle which holds. */
+    twoDays: 'The contract gives {first} and {second}. Both stand here until one is settled.',
     /** Someone else saved the same section. */
     meanwhile: 'Someone else changed “{section}” while you were writing in it.',
   },
@@ -82,6 +84,8 @@ export const planPageEn = {
     change: 'Change it',
     fill: plural({ one: 'Fill it in', other: 'Fill them in' }),
     register: 'Open the register',
+    /** One entry of it, which opens there. */
+    entry: 'Open it there',
     schedule: 'Open the Schedule',
     usually: 'What usually follows: {words}',
     unverified: '{values} isn’t in the plan or in what it rests on, so check it first.',

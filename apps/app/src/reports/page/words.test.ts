@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ReportListRow, ReportRule } from '../data';
 import { leadOf, type Reports } from './compose';
-import { dayCard, reportsTitle, sentToYou } from './words';
+import { answerDay, dayCard, reportsTitle, sentToYou, toAnswer, type Paper } from './words';
 
 const row = (id: string, over: Partial<ReportListRow> = {}): ReportListRow => ({ id, title: id, kind: 'client_progress', audience: 'client', party: 'Qamar', period: { from: '2027-01-10', to: '2027-03-10' }, status: 'draft', ruleId: null, occursOn: null, sentOn: null, sentBy: null, recipients: [], late: false, sharedByLink: false, approvalMatches: false, ...over });
 const rule = (over: Partial<ReportRule>): ReportRule => ({ id: 'r', version: 1, label: 'r', kind: 'client_progress', party: 'Qamar', next: null, nextReportId: null, late: [], skipped: false, ...over });
@@ -29,6 +29,22 @@ describe('what is said of the project’s reports', () => {
     expect(sentToYou('en', { sent })).toBe('1 report for you');
     expect(sentToYou('en', { sent: [] })).toBe('No report for you yet');
     expect(sentToYou('ar', { sent })).not.toBe(sentToYou('ar', { sent: [] }));
+  });
+
+  it('begins with the closure pack that the reader answers for the client, the one asked for soonest first, with its day', () => {
+    const paper = (id: string, answerBy: string | null): Paper => ({ id, kind: answerBy ? 'closure_pack' : 'payment_request', title: id, party: 'Qamar', sentOn: '2027-03-10', sentBy: 'Hana Aziz', changeRequestId: null, answerBy });
+    const asked = toAnswer([paper('later', '2027-04-02'), paper('payment', null), paper('soon', '2027-03-24')]);
+    expect(asked.map((p) => p.id)).toEqual(['soon', 'later']);
+    const sent = [row('s', { status: 'sent', sentOn: '2027-02-10' })];
+    expect(sentToYou('en', { sent }, asked)).toBe('2 closure packs wait for your answer');
+    expect(sentToYou('ar', { sent }, asked.slice(0, 1))).toBe('حزمة إغلاق بانتظار ردك');
+    expect(sentToYou('en', { sent }, toAnswer([paper('payment', null)]))).toBe('1 report for you');
+    const day = (today: string, locale: 'en' | 'ar' = 'en') => plain(answerDay({ locale, today }, asked[0]!)!);
+    expect(day('2027-03-10')).toBe('Answer by 24 March');
+    expect(day('2027-03-24')).toBe('Answer by 24 March');
+    expect(day('2027-03-25')).toBe('An answer was asked for by 24 March');
+    expect(day('2027-03-10', 'ar')).toBe('الرد مطلوب بحلول 24 مارس');
+    expect(answerDay({ locale: 'en', today: '2027-03-10' }, paper('payment', null))).toBeNull();
   });
 });
 

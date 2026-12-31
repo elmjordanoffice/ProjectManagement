@@ -5,6 +5,7 @@
  */
 import { detachWaw, setApart } from './arabicJoin';
 import { clauseLabel } from './clauseLabel';
+import { contractDateText, dueDayText } from './finishWords';
 import { formatDate, formatNumber, interpolate, intlTag, isolate, pluralise, type Locale } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
@@ -178,13 +179,15 @@ export interface PackLinesInput {
     name: string;
     dueOn: string | null;
     clause: string | null;
+    /** The contract's second date for it, while neither is settled. */
+    dueOr?: { on: string; clause: string | null } | undefined;
     done?: boolean;
     doneOn: string | null;
     acceptance: { how: 'app' | 'deemed' | 'recorded' | 'delivered' | 'none'; on: string | null; by: string | null; clause: string | null };
   }[];
   items: readonly PackItemWords[];
   payments: readonly { number: number; instalment: string; amountMinor: string; digits: number; currency: string; sentOn: string; paidOn: string | null }[];
-  open: readonly { type: 'commitment' | 'change' | 'duty' | 'entry'; text: string; on: string | null }[];
+  open: readonly { type: 'commitment' | 'change' | 'duty' | 'entry'; text: string; on: string | null; or?: string | undefined }[];
 }
 
 /** A milestone's acceptance as the pack words it (section 4.3). */
@@ -210,8 +213,9 @@ export function packMilestoneLine(locale: Locale, m: PackLinesInput['milestones'
   const w = words(locale).document;
   // Shown in Arabic, the clause reads in the reader's language, «البند 4.3»; Deputy reads it as its recorded evaluation read it.
   const clause = (c: string) => (shown && locale === 'ar' ? clauseLabel(locale, c) : own(locale, c));
+  const due = m.dueOn && (m.clause ? interpolate(w.dueUnder, { date: longDate(locale, m.dueOn), clause: clause(m.clause) }) : interpolate(w.due, { date: longDate(locale, m.dueOn) }));
   const parts = [
-    m.dueOn ? (m.clause ? interpolate(w.dueUnder, { date: longDate(locale, m.dueOn), clause: clause(m.clause) }) : interpolate(w.due, { date: longDate(locale, m.dueOn) })) : null,
+    m.dueOn && m.dueOr ? contractDateText(locale, { due: m.dueOn, source: m.clause, other: { date: m.dueOr.on, source: m.dueOr.clause } }, { sources: true }) : due,
     m.doneOn ? interpolate(w.done, { date: longDate(locale, m.doneOn) }) : m.done ? w.doneNoDate : w.notDone.replace(/[.]$/, ''),
     m.doneOn || m.done || m.acceptance.how !== 'none' ? packAcceptance(locale, m.acceptance).replace(/[.]$/, '') : null,
   ]
@@ -249,7 +253,7 @@ export function packPaymentLine(locale: Locale, p: PackLinesInput['payments'][nu
 /** A line still open and handed on. */
 export function packOpenLine(locale: Locale, l: PackLinesInput['open'][number]): string {
   const w = words(locale).document.openLine;
-  return interpolate(w[l.type], { text: own(locale, l.text), date: l.on ? longDate(locale, l.on) : '' });
+  return interpolate(w[l.type], { text: own(locale, l.text), date: l.on ? dueDayText(locale, l.on, l.or) : '' });
 }
 
 /** The heading line: who hands over to whom, under what, and the pack's number and date. */

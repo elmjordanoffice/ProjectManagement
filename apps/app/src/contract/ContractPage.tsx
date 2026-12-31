@@ -124,9 +124,15 @@ function NotReadYet({ name, stage, data, clauses, written, lost, adding, onThrou
   const alone = !state.ai.available;
   // Its own dates lead until there are facts to check. A contract that writes none is told in words alone.
   const dated = days.length > 0 && (stage === 'unread' || stage === 'failed' || (stage === 'reading' && !waits));
+  const answered = useAnswering(useAsked(data));
+  const open = answered.points.filter((p) => !p.settled || p.settled.open).length;
+  const points = (stage === 'facts' || stage === 'partly') && answered.points.length > 0;
+  // The points stand under the headline, so it counts them. The facts are counted where they are checked, and by the way there.
+  const leads = stage === 'facts' && open > 0;
   const says: Headline | null =
     stage === 'none' ? headlines.contract.contract(at)
     : stage === 'partly' ? headlines.contract.partly(at, { n: waits + (counts?.confirmed ?? 0) + (counts?.corrected ?? 0) })
+    : leads ? headlines.contract.settle(at, { n: open })
     : waits ? headlines.contract.facts(at, { n: waits })
     : dated ? headlines.contract.names(at, { n: days.length })
     : null;
@@ -139,12 +145,9 @@ function NotReadYet({ name, stage, data, clauses, written, lost, adding, onThrou
     reading: [step ?? (dated ? null : w.reading), step ? w.written.leave : null],
     failed: [w.readFailed, why],
     partly: [state.stopped === 'questions' ? w.partly.questions : w.partly.issues, why],
-    facts: [step, w.waitFacts],
+    facts: [step, leads && waits ? pluralise(locale, w.factsFirst, waits) : null, w.waitFacts],
   };
   const lines = said[stage].filter(Boolean).join(' ');
-  const answered = useAnswering(useAsked(data));
-  const open = answered.points.filter((p) => !p.settled || p.settled.open).length;
-  const points = (stage === 'facts' || stage === 'partly') && answered.points.length > 0;
   const start = (words: string) => (
     <Go wide={layout === 'phone'} waiting={reading.waiting} onPress={reading.start}>
       {words}
@@ -155,7 +158,7 @@ function NotReadYet({ name, stage, data, clauses, written, lost, adding, onThrou
   const first =
     stage === 'none' ? <Go href={`${PAGE_HREF.documents}?add=contract`}>{w.add}</Go>
     : stage === 'partly' && !alone ? start(w.partly.goOn)
-    : waits ? <Go wide={layout === 'phone'} href={check}>{w.check}</Go>
+    : waits ? <Go wide={layout === 'phone'} href={check}>{pluralise(locale, w.check, waits)}</Go>
     : stage === 'reading' ? null
     : !alone ? start(stage === 'failed' ? w.readAgain : w.startReading)
     : left ? <Go wide={layout === 'phone'} onPress={onThrough}>{w.written.through}</Go>
@@ -196,7 +199,7 @@ function NotReadYet({ name, stage, data, clauses, written, lost, adding, onThrou
               <View style={{ gap: 8 }}>
                 {first}
                 <Acts>
-                  {stage === 'partly' && !alone && waits ? <Act href={check}>{w.check}</Act> : null}
+                  {stage === 'partly' && !alone && waits ? <Act href={check}>{pluralise(locale, w.check, waits)}</Act> : null}
                   {byHand}
                   {read}
                 </Acts>
@@ -204,7 +207,7 @@ function NotReadYet({ name, stage, data, clauses, written, lost, adding, onThrou
             ) : (
               <Acts>
                 {first}
-                {stage === 'partly' && !alone && waits ? <Act href={check}>{w.check}</Act> : null}
+                {stage === 'partly' && !alone && waits ? <Act href={check}>{pluralise(locale, w.check, waits)}</Act> : null}
                 {byHand}
                 {read}
               </Acts>
@@ -217,10 +220,10 @@ function NotReadYet({ name, stage, data, clauses, written, lost, adding, onThrou
     >
       {points ? (
         <Band ground="quiet">
-          <Heading>{(open ? headlines.contract.settle(at, { n: open }) : headlines.contract.answered(at)).lines.join(' ')}</Heading>
+          <Heading>{leads ? w.leavesOpen : (open ? headlines.contract.settle(at, { n: open }) : headlines.contract.answered(at)).lines.join(' ')}</Heading>
           <View style={{ marginTop: 12 }}>
             {answered.points.map((point, i) => (
-              <Point key={point.asked.key} point={point} of={answered} shares={data.view.shares} clauses={clauses} readOnly={readOnly} last={i === answered.points.length - 1} level={3} />
+              <Point key={point.asked.key} point={point} of={answered} data={data} clauses={clauses} readOnly={readOnly} last={i === answered.points.length - 1} level={3} />
             ))}
           </View>
         </Band>
@@ -383,6 +386,7 @@ function ReadContract({ name, data, clauses, checked, days, adding, onThrough }:
   const rhythm = asked.some((q) => q.by === 'rhythm');
   const check = dates.groups.needs_a_date.filter((r) => r.rule);
   const undatedCount = view.undated.length + check.length;
+  const twice = rows.filter(({ occurrence: o }) => (o?.candidates?.length ?? 0) > 1 && !o!.mark && !o!.delivered).length;
   // Only a reading that looked for what the contract contradicts or leaves out can say that nothing is open in it.
   const unlooked = !contractId ? w.noFile : !state.stands ? w.byHand : state.stopped ? w.partly[state.stopped === 'questions' ? 'questions' : 'issues'] : null;
   const facts = (state.counts?.confirmed ?? 0) + (state.counts?.corrected ?? 0);
@@ -431,7 +435,7 @@ function ReadContract({ name, data, clauses, checked, days, adding, onThrough }:
   const points = answered.points.length ? (
     <View style={{ marginTop: phone ? 24 : 28 }}>
       {answered.points.map((point, i) => (
-        <Point key={point.asked.key} point={point} of={answered} shares={view.shares} clauses={clauses} readOnly={readOnly} last={i === answered.points.length - 1} />
+        <Point key={point.asked.key} point={point} of={answered} data={data} clauses={clauses} readOnly={readOnly} last={i === answered.points.length - 1} />
       ))}
     </View>
   ) : (
@@ -525,7 +529,7 @@ function ReadContract({ name, data, clauses, checked, days, adding, onThrough }:
             )
           }
         >
-          {undatedCount ? pluralise(locale, w.undated.title, undatedCount) : w.undated.none}
+          {undatedCount ? pluralise(locale, w.undated.title, undatedCount) : twice ? pluralise(locale, w.undated.twice, twice) : w.undated.none}
         </Heading>
         <View style={{ marginTop: phone ? 14 : 22 }}>
           <UndatedSection
@@ -566,7 +570,7 @@ function ReadContract({ name, data, clauses, checked, days, adding, onThrough }:
         <DatePanel key={open.key} row={row} view={dates} clauses={clauses} proofs={provenBy(days, row)} readOnly={readOnly} onEdit={() => row.rule && setOpen({ is: 'edit', rule: row.rule, version: dates.versions[row.rule.id]! })} onClose={fromList('dates', open.back)} />
       ) : null}
       {open?.is === 'share' && share ? <SharePanel key={share.id} share={share} view={dates} clauses={clauses} readOnly={readOnly} onPrepare={() => setOpen({ is: 'event', id: share.id })} onClose={fromList('dates', true)} /> : null}
-      {open?.is === 'event' && share ? <EventPanel key={share.id} factId={share.id} label={share.trigger} today={today} onClose={shut} /> : null}
+      {open?.is === 'event' && share ? <EventPanel key={share.id} factId={share.id} label={share.trigger} signed={share.signed} today={today} onClose={shut} /> : null}
       {open?.is === 'promise' && promise ? (
         <PromisePanel
           key={promise.id}
