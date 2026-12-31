@@ -6,7 +6,7 @@
  */
 import type { ReactNode } from 'react';
 import { Redirect, useLocalSearchParams, type Href } from 'expo-router';
-import { BackTo, Brief, Loading, NotLoaded, useInFrame, useLook, Views } from '../kit';
+import { Brief, Loading, NotLoaded, useInFrame, useLook, Views } from '../kit';
 import { useToView } from '../lib/toView';
 import { Lessons } from '../lessons/Lessons';
 import { Offered } from '../lessons/Offered';
@@ -70,12 +70,10 @@ export function Framed({ view, views, end, waiting = false, children, bands }: {
   const show = useToView();
   const w = useDecisionWords('');
   const name = view === 'log' || views.includes('log') ? w.title : w.views.lessons;
-  const back = { words: m.nav.spaces.run, href: '/run' };
-  useInFrame({ name, back });
+  useInFrame({ name, back: { words: m.nav.spaces.run, href: '/run' } });
   return (
     <Brief
       name={name}
-      back={<BackTo {...back} />}
       end={end}
       top={waiting ? null : children}
       views={<Views of={views.map((id) => ({ id, words: w.views[id] }))} shown={view} onShow={(id) => show(viewHref('decisions', id, views))} />}

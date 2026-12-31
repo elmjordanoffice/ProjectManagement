@@ -56,6 +56,14 @@ describe('how it stands, in the page’s words', () => {
     expect(said('ar')[0]).toMatch(/^لا عمل يوصل إلى التشغيل بعد\. /);
   });
 
+  it('says a missed date shortly, and one the contract sets on a day off with that day and the working day before it', () => {
+    const ready = { name: 'Production environment ready', due: '2027-05-13', source: 'Annex B, B.5', other: null, owedToParty: false };
+    const why = (off: object | null) => reasonsOf('en', status({ reasons: [{ key: 'contract_date_missed', count: 1, items: [{ ...ready, off }] }] as unknown as SponsorHome['status']['reasons'] }), { missed: (name, due) => `${name}: ${due}` });
+    expect(why(null).map(({ text, source }) => ({ text, source }))).toEqual([{ text: 'Production environment ready: 2027-05-13', source: 'Annex B, B.5' }]);
+    const [both] = why({ on: '2027-05-15', by: '2027-05-13', holiday: false });
+    expect(both!.text.replace(/[\u00a0\u2066-\u2069]/g, (c) => (c === '\u00a0' ? ' ' : ''))).toMatch(/15 May 2027 \(a Saturday, so by 13 May; Annex B, B\.5\)/);
+  });
+
   it('says a project with no plan yet has only begun, and never that it is on track', () => {
     expect(statusSaid({ status: status({ shown: null, noStatus: 'no_schedule' }), milestones: [] }, '2027-01-10')).toEqual({ kind: 'began', on: '2027-01-10' });
     expect(statusSaid({ status: status({ shown: 'on_track' }), milestones: all }, '2027-01-10')).toEqual({ kind: 'track', on: '2027-03-08' });

@@ -241,6 +241,8 @@ export interface MissedDate {
   source: string | null;
   /** The contract's second date for it, while it gives two and neither is settled: `due` is the earlier, which counts. */
   other: GivenDate | null;
+  /** The contract's own day, where that is a day off and `due` the working day before it. Given to a reader who may read the clause it is read from. */
+  off?: DayOff;
   /** A milestone owed to a party: met once done or accepted. */
   owedToParty: boolean;
 }

@@ -1,9 +1,9 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
-import { View, type LayoutChangeEvent } from 'react-native';
+import { View } from 'react-native';
 import { growthOf, styleOf, type StyleName } from '@almodeer/tokens';
 import { useLettersCame } from '../../kit/lettersCame';
 import { useLook } from '../../kit/look';
-import type { LabelSize } from '../Drawing';
+import { Measured, type Size } from '../../ui/Measured';
 
 /** Measures a drawing's words as they will be set, before it is laid out. */
 export interface Pen<P> {
@@ -28,8 +28,8 @@ interface Asked<P> {
 }
 
 export interface Laid<P, T> {
-  /** For the view the drawing takes its width from. */
-  onLayout: (e: LayoutChangeEvent) => void;
+  /** For the `Measured` the drawing takes its width from. */
+  onSize: (size: Size) => void;
   laid: T | null;
   /** The pen as `laid` was drawn with it, for what is worked out from it afterwards. */
   pen: Pen<P>;
@@ -45,7 +45,8 @@ const FIRST = { width: 90, height: 20 };
 /**
  * Lays a drawing out from the real size of its words. Whatever `lay` asks of the pen is set unseen, measured, and the
  * drawing laid out again with it, until nothing is left to ask. What it returned the last time everything was measured
- * stays until then, so a drawing is never seen on guessed sizes. `of` is everything the words are written from. For that
+ * stays until then, so a drawing is never seen on guessed sizes. In a browser all of it is done before the page is painted,
+ * so a drawing never comes after the page and pushes down what is under it. `of` is everything the words are written from. For that
  * moment the facts are newer than the drawing, and can be fewer: what is drawn with `laid` has to come from the facts it was
  * laid out from, so `lay` returns them with it.
  */
@@ -54,11 +55,19 @@ export function useLaid<P, T>(lay: (room: PenRoom, pen: Pen<P>) => T, write: (pi
   const came = useLettersCame();
   const [width, setWidth] = useState(0);
   const from = `${of}|${locale}|${layout}|${scale}|${came}`;
-  const [sizes, setSizes] = useState<{ from: string; of: Readonly<Record<string, LabelSize>> }>({ from, of: {} });
+  const [sizes, setSizes] = useState<{ from: string; of: Readonly<Record<string, Size>> }>({ from, of: {} });
   // Sizes belong to the words and the letters they were measured in, and one that comes late, from the letters before, is let go.
   if (sizes.from !== from) setSizes({ from, of: {} });
   const known = sizes.from === from ? sizes.of : null;
-  const measure = useCallback((key: string, size: LabelSize) => setSizes((was) => (was.from === from ? { from, of: { ...was.of, [key]: size } } : was)), [from]);
+  const measure = useCallback(
+    (key: string, size: Size) =>
+      setSizes((was) => {
+        const now = was.of[key];
+        if (was.from !== from || (now && now.width === size.width && now.height === size.height)) return was;
+        return { from, of: { ...was.of, [key]: { width: size.width, height: size.height } } };
+      }),
+    [from],
+  );
   const room = useMemo<PenRoom>(() => {
     const line = (name: StyleName) => styleOf(name, locale, layout).line * growthOf(name, scale);
     return { width, scale, lines: { small: line('small'), note: line('note'), name: line('name'), title: line('title') } };
@@ -78,7 +87,7 @@ export function useLaid<P, T>(lay: (room: PenRoom, pen: Pen<P>) => T, write: (pi
   const [kept, setKept] = useState(now);
   if (now.asked.length === 0 && kept !== now) setKept(now);
   return {
-    onLayout: useCallback((e: LayoutChangeEvent) => setWidth(Math.floor(e.nativeEvent.layout.width)), []),
+    onSize: useCallback((size: Size) => setWidth(Math.floor(size.width)), []),
     laid: kept.asked.length === 0 ? kept.laid : null,
     pen: kept.pen,
     unseen: now.asked.length ? (
@@ -86,9 +95,9 @@ export function useLaid<P, T>(lay: (room: PenRoom, pen: Pen<P>) => T, write: (pi
       <View key={from} aria-hidden pointerEvents="none" style={{ position: 'absolute', top: 0, start: 0, width: 0, height: 0, overflow: 'hidden', opacity: 0 }}>
         {now.asked.map((one) => (
           <View key={one.key} style={{ position: 'absolute', top: 0, start: 0, width: one.room ?? ENDLESS, alignItems: 'flex-start' }}>
-            <View onLayout={(e) => measure(one.key, { width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })} style={{ maxWidth: one.room ?? ENDLESS }}>
+            <Measured onSize={(size) => measure(one.key, size)} style={{ maxWidth: one.room ?? ENDLESS }}>
               {write(one.piece)}
-            </View>
+            </Measured>
           </View>
         ))}
       </View>
