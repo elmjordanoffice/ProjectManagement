@@ -846,9 +846,9 @@ describe('budget figures never reach the team or observers, even on purpose (sec
     await l.api('layla').budget.addCost.mutate({ projectId: P, cost: { lineId: line, amountMinor: '330000000', incurredOn: '2027-03-09', description: 'Servers bought outright', reference: null } });
     expect((await l.api('omar').status.read.query({ projectId: P })).status).toBe('off_track');
 
-    // Yousef's live view of it names no amount: they read no budget.
+    // Yousef's live view of it names no amount: they read no budget. The costs passed it on the day the servers were bought.
     const live = await l.api('yousef').reports.live.query({ projectId: P, id: early.id, locale: 'en' });
-    expect([live.paper.head, live.paper.sub].join(' ')).toMatch(/^Off track since 10\sMarch: .*more is spent than the whole budget/);
+    expect([live.paper.head, live.paper.sub].join(' ')).toMatch(/^Off track since 9\sMarch: .*more is spent than the whole budget/);
     expect(JSON.stringify(live)).not.toMatch(/SAR|ريال/);
 
     // A weekly status for the sponsor now names the amounts, so the team and observer ticks are refused, on the sheet and by the database.
