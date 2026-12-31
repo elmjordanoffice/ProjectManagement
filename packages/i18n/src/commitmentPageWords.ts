@@ -1,14 +1,15 @@
 /**
  * What *All commitments*, a party's own page and the panels beside them say (docs/commitments.md section 5); the two
- * lists' own words are `waitWords`. A commitment is masculine in Arabic, so it is «متأخر». Where a piece lands is
+ * lists' own words are `waitWords`. In Arabic a task is «متأخرة» and a milestone «متأخر», as on Today. Where a piece lands is
  * never said as a date alone: the page gives what it rests on once, under the view that uses it.
  */
 import { askDateWords } from './askDateWords';
 import { bothDays } from './bothDays';
+import { chainWords } from './chainWords';
 import { formatDate, formatNumber, formatPercent, interpolate, pluralise, textDirection, type Locale, type Plural } from './format';
 import { deliveredText, type DeliveredForWords } from './finishWords';
 import { firstName, isolateName, joinList, names, personName } from './names';
-import { landedLateness, slipLateness } from './slipWords';
+import { daysLate } from './slipWords';
 
 const plural = (p: Plural): Plural => p;
 
@@ -117,6 +118,7 @@ const atWordsEnd = (name: string) => (name.length <= NAME_IN_LINE ? name : `${na
 export function commitmentPageWords(locale: Locale, today: string) {
   const w = words[locale];
   const asks = askDateWords(locale);
+  const { late } = chainWords(locale, today);
   const near = (on: string) => on.slice(0, 4) === today.slice(0, 4);
   const day = (on: string) => formatDate(locale, on, near(on) ? 'short' : 'medium');
   const longDay = (on: string) => formatDate(locale, on, near(on) ? 'dayMonth' : 'long');
@@ -156,7 +158,7 @@ export function commitmentPageWords(locale: Locale, today: string) {
       ),
     /** "Delivered on 10 Mar, 3 days after its date, waiting for the client". */
     delivered: (d: DeliveredHere) => deliveredText(locale, d, { party: d.party, length: near(d.on) ? 'short' : 'medium' }),
-    lateBy: (days: number) => slipLateness(locale, days),
+    lateBy: late,
     ...asks,
     askedOn: (on: string) => asks.askedOn(on === today ? null : day(on)),
     percentDone: (percent: number) => interpolate(w.done, { percent: formatPercent(locale, percent / 100) }),
@@ -174,7 +176,7 @@ export function commitmentPageWords(locale: Locale, today: string) {
     /** Over what waits, by how many late pieces it waits on. */
     behindThem: (pieces: number) => pluralise(locale, w.behindThem, pieces),
     /** How far a day is past the date it is owed on, against each while the contract gives two; null where it isn't. */
-    pastDate: (on: string, dueOn: string, or: string | null) => (on > dueOn || (or !== null && on > or) ? landedLateness(locale, on, { on: dueOn, or }) : null),
+    pastDate: (on: string, { due, otherDue: or, milestone }: { due: string; otherDue: string | null; milestone: boolean }) => (on > due || (or !== null && on > or) ? late(daysLate(due, on), milestone, or === null ? undefined : daysLate(or, on)) : null),
     /** What the owner last said, and how long ago. */
     word: (confidence: keyof typeof w.confidence, on: string) => interpolate(w.said, { word: w.confidence[confidence], ago: ago(on) }),
     landAfter: (after: number, all: number) => (after === 0 ? null : after === all ? ((all === 2 && w.landAfter.all.two) || pluralise(locale, w.landAfter.all, all)) : pluralise(locale, w.landAfter.some, after, { total: count(all) })),

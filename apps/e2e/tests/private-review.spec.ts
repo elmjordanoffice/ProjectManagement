@@ -44,7 +44,7 @@ test('F8: what is private to Layla opens the review that waits to be read, which
   await expect(page).toHaveURL(new RegExp(`/today/review/${await reviewOf(page, DESIGN)}$`));
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(DESIGN);
   await expect(page.getByRole('heading', { level: 2, name: /^It passed its date\s*3 days ago$/ })).toBeVisible();
-  await expect(main.getByText('Due 7 March, looking back to 21 January', { exact: true })).toBeVisible();
+  await expect(main.getByText('Your review. Due 7 March, looking back to 21 January', { exact: true })).toBeVisible();
   await expect(main.getByText('Only you can see this', { exact: true })).toBeVisible();
   // One drawing of the first signs: a check-in of At risk 22 days after its date, and for each of the other four that no sign came and how late it is.
   await expect(page.getByRole('heading', { level: 2, name: 'When the first sign came' })).toBeVisible();

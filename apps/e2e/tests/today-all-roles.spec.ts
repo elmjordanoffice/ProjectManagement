@@ -272,6 +272,6 @@ for (const locale of ['en', 'ar'] as const)
     await why.getByRole('button', { name: rule, exact: true }).click();
     const panel = page.getByRole('dialog', { name: rule });
     await expect(panel).toContainText(en ? 'Nobody chooses it.' : 'ولا يختارها أحد');
-    await expect(panel).not.toContainText(en ? /Solution design|Go-live|Why it’s|no milestone|December 2027|September 2027/ : /Solution design|التشغيل|سبب الحالة|لا يحمل أي مَعلَم|ديسمبر 2027|سبتمبر 2027/);
+    await expect(panel).not.toContainText(en ? /Solution design|Go-\u2060?live|Why it’s|no milestone|December 2027|September 2027/ : /Solution design|التشغيل|سبب الحالة|لا يحمل أي مَعلَم|ديسمبر 2027|سبتمبر 2027/);
     await page.context().close();
   });
