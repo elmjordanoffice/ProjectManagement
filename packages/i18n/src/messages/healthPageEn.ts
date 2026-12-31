@@ -33,6 +33,10 @@ export const healthPageEn = {
   },
   /** The list of an area's measures, on its own page. */
   checked: 'The measures',
+  /** Beside a head that has said the first of them. */
+  alsoChecked: 'What else is measured',
+  /** The measures that nothing is recorded for, behind one press. */
+  unread: plural({ one: '1 with nothing recorded', other: '{count} with nothing recorded' }),
   /** An area with nothing that needs attention. */
   inOrder: {
     governance: 'Decisions and changes are in order',

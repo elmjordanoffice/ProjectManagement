@@ -83,6 +83,11 @@ describe('what is wrong in an area', () => {
     const seen = seenOf();
     const parties = linesOf(at(seen), area(seen, 'stakeholders')).filter(({ id }) => id.startsWith('party'));
     expect(parties.map(({ name }) => name)).toEqual(['Qamar Health Cluster', 'Bayan Hosting']);
+    // The one that went quiet can be written to from its row, though what it is said of first is another check. The other is only missing a message.
+    expect(parties.map(({ act }) => act && plain(act.words))).toEqual(['Write to Qamar Health Cluster', null]);
+    expect(parties[0]!.act!.opens).toEqual({ href: expect.stringMatching(/^\/run\/not-heard\?party=/) });
+    const closing = { ...seen, running: false };
+    expect(linesOf(at(closing), area(closing, 'stakeholders')).some(({ act }) => act)).toBe(false);
     expect(parties[0]!.notes.map(plain)).toContain('Last word on 17 February');
   });
 
