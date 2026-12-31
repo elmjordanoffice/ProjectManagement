@@ -636,7 +636,9 @@ export class PdfRenderer {
 
   private launch(): Promise<Browser> {
     if (this.browser) return this.browser;
-    const launching: Promise<Browser> = chromium.launch({ executablePath: this.executablePath, args: ['--no-sandbox'] }).then(
+    // Without the second switch a machine that has no settings of its own for letters, as the image, sets each one on a whole pixel:
+    // the gaps between them come out uneven, and whoever copies a heading or hears it gets its letters one by one.
+    const launching: Promise<Browser> = chromium.launch({ executablePath: this.executablePath, args: ['--no-sandbox', '--font-render-hinting=none'] }).then(
       (browser) => {
         browser.on('disconnected', () => this.forget(launching));
         return browser;

@@ -50,13 +50,13 @@ export interface Sees {
 }
 
 /**
- * What the sponsor sees of the project, in the page's large line. Before there is a plan, or while no work leads to go-live, nobody
- * sees a status, so the line is about the reports, or says so. While all is well and the last report to the sponsor is newer than the status, that report is the news.
+ * What the sponsor sees of the project, in the page's large line. Before the project has a status, nobody
+ * sees one, so the line is about the reports, or says so. While all is well and the last report to the sponsor is newer than the status, that report is the news.
  * `sent` is null where it couldn't be read: then nothing is said of it.
  */
 export function sponsorSees(at: HeadlineAt, status: Pick<StatusView, 'shown' | 'noStatus' | 'since' | 'sponsorName'> & Parameters<typeof stoodOf>[0], sent: readonly Sent[] | null, start: string | null): Sees {
   const { report } = headlines;
-  if (!status.shown) return { says: sent && !sent.length ? report.none(at) : status.noStatus === 'unlinked' ? headlines.project.none(at) : report.early(at), under: 'none' };
+  if (!status.shown) return { says: sent && !sent.length ? report.none(at) : status.noStatus === 'no_schedule' ? report.early(at) : headlines.project.none(at), under: 'none' };
   if (!status.sponsorName || status.shown === 'finished') return { says: standsSaid(at, stoodOf(status), start), under: 'since' };
   if (status.shown !== 'on_track') return { says: report.sees(at, { status: status.shown === 'at_risk' ? 'risk' : 'off' }), under: 'since' };
   const has = !!sent?.some((r) => r.audience === 'sponsor' && r.sentOn !== null && r.sentOn >= status.since);

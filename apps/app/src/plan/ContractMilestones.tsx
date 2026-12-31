@@ -20,7 +20,7 @@ import { saveErrorText } from '../lib/readErrorText';
 import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { usePlan } from './data';
-import { useGoLiveWaits } from './goLiveWaits';
+import { useGoLiveWaits } from './waits';
 import { lastWork } from './lastWork';
 import { useSaid } from './said';
 

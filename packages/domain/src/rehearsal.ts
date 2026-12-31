@@ -8,7 +8,8 @@
  * managers, and is about cover: "If {name} is away, {n} critical tasks wait."
  */
 import { moveUnfinishedWork, type Calendar, type MoveResult } from '@almodeer/schedule';
-import { calendarFor, moveInputOf, type FinishForecast, type ScheduleEvidence } from './forecast';
+import type { AgileEvidence } from './agile/likelySchedule';
+import { calendarFor, leadingPlanOf, moveInputOf, unlinkedAmong, type FinishForecast, type ScheduleEvidence } from './forecast';
 import { contractDatesOf } from './status';
 
 export const SIGN_KEYS = [
@@ -214,6 +215,8 @@ export function tryHref(name: string, change: TryChange | TryExactly | null, ite
 export interface RehearsalInput {
   today: string;
   schedule: ScheduleEvidence;
+  /** Its sprints, releases and backlog, for a project that has them (`StatusEvidence.agile`). */
+  agile?: AgileEvidence;
   forecast: FinishForecast;
   /** Who each task is assigned to, and their side. */
   assignees: readonly { taskId: string; personId: string; name: string; partyName: string; ourSide: boolean }[];
@@ -292,11 +295,15 @@ export function findSigns(input: RehearsalInput): RehearsalSign[] {
     });
   }
 
-  // A contract date's milestone with no room before it, or after it.
+  // A contract date's milestone with no room before it, or after it. One that no work leads to stands on its date whatever the plan does, which says nothing of its room.
   const tight: string[] = [];
-  for (const t of schedule.tasks) {
+  const dated = schedule.tasks.flatMap((t) => {
     const [counted] = contractDatesOf({ ...t, summary: !isLeaf(moved, t.id) });
-    if (!counted || !unfinished(t.id)) continue;
+    return counted && unfinished(t.id) ? [{ t, counted }] : [];
+  });
+  const unlinked = unlinkedAmong(dated.map(({ t }) => t.id), schedule, leadingPlanOf(schedule, input.agile));
+  for (const { t, counted } of dated) {
+    if (unlinked.has(t.id)) continue;
     const finish = after.get(t.id)!.finish;
     const room = calendar.workdaysBetween(finish, counted.date);
     if (finish <= counted.date && room >= SIGN_THRESHOLDS.room) continue;

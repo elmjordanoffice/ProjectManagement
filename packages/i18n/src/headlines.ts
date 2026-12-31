@@ -1134,16 +1134,18 @@ export const headlines = {
     ),
     /** Every project is On track. */
     all: fixed(['Every project', 'is on track'], ['المشاريع كلها', 'في المسار الصحيح']),
-    /** None is At risk or Off track, and one at least isn't On track yet. */
-    calm: fixed(['No project', 'needs attention'], ['لا مشروع', 'بحاجة إلى انتباه']),
+    /** None is At risk or Off track, and these have no status yet: something may count against one of them, so nothing is said to be well. */
+    unsaid: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'project', 'projects'), n === 1 ? 'has no status yet' : 'have no status yet'],
+      ({ n }) => [counted(n, PROJECT), 'بلا حالة بعد'],
+    ),
     /** Every one of them has finished. */
     done: fixed(['Every project', 'has finished'], ['انتهت', 'المشاريع كلها']),
-    /** The same three of the projects a filter leaves, or of the only one: nothing is said of the others. */
+    /** On track, and finished, of the projects a filter leaves, or of the only one: nothing is said of the others. */
     shownOn: form<{ n: number }>(
       ({ n }) => [atStart(n, 'project', 'projects'), n === 1 ? 'is on track' : 'are on track'],
       ({ n }) => [counted(n, PROJECT), 'في المسار الصحيح'],
     ),
-    shownCalm: fixed(['Nothing here', 'needs attention'], ['لا شيء هنا', 'بحاجة إلى انتباه']),
     shownDone: form<{ n: number }>(
       ({ n }) => [atStart(n, 'project', 'projects'), n === 1 ? 'has finished' : 'have finished'],
       ({ n }) => [pick(n, ['انتهى', 'انتهى', 'انتهت', 'انتهى']), counted(n, PROJECT)],

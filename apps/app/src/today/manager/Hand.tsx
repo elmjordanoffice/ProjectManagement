@@ -17,6 +17,7 @@ import { FactsLead, FactsTile } from './Lead';
 import { LookBackLead, LookBackTile } from './LookBack';
 import { QuestionsLead, QuestionsTile, useWaiting } from './Questions';
 import { ReplanLead, ReplanTile } from './Replan';
+import { UnlinkedLead, UnlinkedTile } from './Unlinked';
 
 /** Any matter of a manager's as the thing in hand: on the dark tile, with all it needs to be dealt with there. */
 function inHand(matter: Matter): ReactNode {
@@ -26,6 +27,8 @@ function inHand(matter: Matter): ReactNode {
       return <LateTile matter={matter} lead />;
     case 'questions':
       return <QuestionsLead matter={matter} />;
+    case 'unlinked':
+      return <UnlinkedLead matter={matter} />;
     case 'replan':
       return <ReplanLead matter={matter} />;
     case 'facts':
@@ -47,6 +50,8 @@ function behind(matter: Matter, size: TileSize): ReactNode {
       return <LateTile matter={matter} lead={false} size={size} />;
     case 'questions':
       return <QuestionsTile matter={matter} size={size} />;
+    case 'unlinked':
+      return <UnlinkedTile matter={matter} size={size} />;
     case 'replan':
       return <ReplanTile matter={matter} size={size} />;
     case 'facts':
