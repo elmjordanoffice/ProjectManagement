@@ -5,7 +5,7 @@
  * latest approval to match the document exactly, and approving and marking sent need every fact the
  * document rests on to be as it was. The product sends nothing: the project manager does.
  */
-import { ChangeRequestContent, isIsoDate, OUTCOMES_BY_KIND, OUTGOING_OUTCOMES, outgoingFactLinks, paidOnSignature, paymentDue, resolveFactLink, type OutgoingOutcome, type OutgoingStatus } from '@almodeer/domain';
+import { ChangeRequestContent, isIsoDate, OUTCOMES_BY_KIND, OUTGOING_OUTCOMES, outgoingFactLinks, paidOnSignature, paymentDue, resolveFactLink, type OutgoingContent, type OutgoingOutcome, type OutgoingStatus } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
@@ -50,6 +50,15 @@ function sourceStates(row: OutgoingRow, facts: readonly LiveFact[]) {
     under: link.id === basis.instalment.id ? ('basis' as const) : link.id === due.term.id ? ('due' as const) : ('milestone' as const),
   }));
 }
+
+/** What the plan calls the milestone of a draft, where the draft gives another name: the milestone was renamed since. */
+function renamedTo(row: OutgoingRow): string | null {
+  const now = row.milestone_now?.slice(0, 300);
+  return row.status === 'draft' && row.content.milestone && now && now !== row.content.milestone.label ? now : null;
+}
+
+/** Its line in Documents once it is composed again: the milestone's name follows the plan's, and a name somebody typed stays. */
+const titleOver = (row: OutgoingRow, again: OutgoingContent): string => (row.title === row.content.milestone?.label ? (again.milestone?.label ?? row.title) : row.title);
 
 async function requireSourcesHold(tx: Tx, row: OutgoingRow): Promise<void> {
   if (sourceStates(row, await currentFacts(tx, row.project_id)).some((s) => s.state !== 'current')) throw bad('evidenceChanged');
@@ -332,6 +341,7 @@ export const outgoingRouter = router({
         head: headOf(source, doc),
         doc,
         sources: sourceStates(row, facts),
+        renamed: renamedTo(row),
         method: row.content.basis.method,
         // A percentage and an amount that disagree: both figures, and the project manager's choice if they made one.
         methodChoice: row.status === 'draft' ? await methodChoiceFor(tx, row, facts) : null,
@@ -372,16 +382,18 @@ export const outgoingRouter = router({
         if (input.patch.method) await requireProjectManager(tx, row.project_id);
         let content = { ...row.content, note: input.patch.note ?? row.content.note };
         let trigger = linkFrom(row, 'trigger')!;
+        let title = input.patch.title ?? row.title;
         // Composed even when it names the method the draft already uses: that method may be one code worked out.
         if (input.patch.method) {
           const again = await recompose(tx, row, await currentFacts(tx, row.project_id), { method: input.patch.method, note: content.note });
           if (!again.ok) return { ok: false as const, problem: again.problem };
           content = again.content;
           trigger = again.trigger;
+          title = input.patch.title ?? titleOver(row, content);
         }
         const rows = (
           await tx.execute<{ version: number }>(sql`
-            update outgoing set title = ${input.patch.title ?? row.title}, content = ${JSON.stringify(content)}::jsonb,
+            update outgoing set title = ${title}, content = ${JSON.stringify(content)}::jsonb,
               trigger_fact_id = ${trigger.id}, trigger_fact_key = ${trigger.key}, trigger_fact_hash = ${trigger.hash}, trigger_fact_label = ${trigger.label},
               method_choice = coalesce(${input.patch.method ?? null}, method_choice), updated_at = now(), version = version + 1
             where id = ${row.id} and version = ${input.version} and status = 'draft' returning version`)
@@ -400,7 +412,7 @@ export const outgoingRouter = router({
       if (!again.ok) return { ok: false as const, problem: again.problem };
       const rows = (
         await tx.execute<{ version: number }>(sql`
-          update outgoing set content = ${JSON.stringify(again.content)}::jsonb, trigger_fact_id = ${again.trigger.id},
+          update outgoing set title = ${titleOver(row, again.content)}, content = ${JSON.stringify(again.content)}::jsonb, trigger_fact_id = ${again.trigger.id},
             trigger_fact_key = ${again.trigger.key}, trigger_fact_hash = ${again.trigger.hash}, trigger_fact_label = ${again.trigger.label},
             updated_at = now(), version = version + 1
           where id = ${row.id} and version = ${input.version} and status = 'draft' returning version`)

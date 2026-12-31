@@ -755,6 +755,31 @@ function Comes() {
   );
 }
 
+/** What opens the panel stands at the end of the page, where the last of the panel's two choices comes: it holds a whole letter, so that there is room in it all around. */
+function UnderChoice() {
+  const say = useSay();
+  const { locale } = useLook();
+  const [open, setOpen] = useState(false);
+  const [words, setWords] = useState('short');
+  const letter = [
+    say('The design was due on 7 March and is still being written. It hasn’t reached you for review yet.', 'كان موعد التصميم 7 مارس، وما زال قيد الكتابة، ولم يصلكم للمراجعة بعد.'),
+    say('Two parts of it wait for the interface of the hospital information system. The other seven are written, and you can have them now.', 'جزآن منه بانتظار مواصفات الربط مع نظام معلومات المستشفى. والأجزاء السبعة الأخرى مكتوبة، ويمكن تسليمها الآن.'),
+    say('Your review takes 10 working days from the day you have it. It is the only thing we need from you this month.', 'تستغرق مراجعتكم 10 أيام عمل من يوم استلامه، وهي كل ما نحتاج إليه منكم هذا الشهر.'),
+  ].join('\n\n');
+  return (
+    <Brief name={say('Library', 'المكتبة')} top={<LargeThing says={headlines.today.waits({ locale, today: TODAY }, { held: 19, late: 2 })} />}>
+      <Band>
+        <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginTop: 90 }}>
+          <Second onPress={() => setOpen(true)}>{say('Choose the words', 'اختيار النص')}</Second>
+        </View>
+      </Band>
+      <Panel open={open} onClose={() => setOpen(false)} title={say('What it says', 'نص الرسالة')}>
+        <Choices label={say('Words', 'النص')} whole choices={[{ id: 'short', words: say('In one line', 'في سطر واحد') }, { id: 'whole', words: say('In full', 'كاملًا'), note: letter }]} chosen={words} onChoose={setWords} />
+      </Panel>
+    </Brief>
+  );
+}
+
 function States() {
   const say = useSay();
   const { layout } = useLook();
@@ -826,6 +851,7 @@ export default {
   message: page(() => <UnderPanel of="message" />),
   mailed: page(() => <UnderPanel of="mailed" />),
   comes: page(() => <Comes />),
+  underchoice: page(() => <UnderChoice />),
   states: States,
   told: page(() => (
     <ToastProvider>

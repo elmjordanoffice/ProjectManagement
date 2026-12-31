@@ -37,7 +37,9 @@ export const healthPageEn = {
   alsoChecked: 'What else is measured',
   /** The measures that nothing is recorded for, behind one press. */
   unread: plural({ one: '1 with nothing recorded', other: '{count} with nothing recorded' }),
-  /** An area with nothing that needs attention. */
+  /** The same as a sentence, over an area where nothing needs attention: it can't be said to be in order. One such measure is said in its own words. */
+  silent: plural({ one: 'One measure has nothing recorded{yet}', other: '{word} measures have nothing recorded{yet}' }),
+  /** An area with nothing that needs attention, and something recorded for every measure. */
   inOrder: {
     governance: 'Decisions and changes are in order',
     scope: 'Deliverables and requests are in order',

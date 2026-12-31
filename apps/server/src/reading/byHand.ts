@@ -5,13 +5,14 @@
  * more waits to be looked at and, once confirmed, takes its place in the fact that was typed (takeIn), which keeps its id and with it
  * everything that hangs on it.
  */
-import { factHash, itemKey } from '@almodeer/ai';
+import { itemKey } from '@almodeer/ai';
 import { sql, type Tx } from '@almodeer/db';
 import { messages } from '@almodeer/i18n';
-import { fieldsAreValid, ITEM_FIELDS, itemTitle, parseItem, type AnyItem, type ContractItemKind, type FactLink } from '@almodeer/domain';
+import { fieldsAreValid, ITEM_FIELDS, parseItem, type AnyItem, type ContractItemKind, type FactLink } from '@almodeer/domain';
 import { TRPCError } from '@trpc/server';
 import { expectUpdated } from '../access';
 import { addCheck } from '../living/checks';
+import { factLinkOf } from '../living/load';
 import { exactQuote, passageOf } from '../living/quotes';
 import { carrying, shownRun } from './shared';
 import { compare, twinOf } from './twins';
@@ -69,7 +70,7 @@ async function thereAlready(tx: Tx, projectId: string, item: AnyItem): Promise<F
     )
   ).rows;
   const it = rows.find((r) => compare(item, parseItem(item.kind, r.fields)) !== 'other');
-  return it ? linkOf(it.id, parseItem(item.kind, it.fields), it.extracted_fields ? parseItem(item.kind, it.extracted_fields) : undefined) : null;
+  return it ? factLinkOf(it.id, parseItem(item.kind, it.fields), it.extracted_fields ? parseItem(item.kind, it.extracted_fields) : undefined) : null;
 }
 
 async function cite(tx: Tx, orgId: string, projectId: string, factId: string, clause: Clause): Promise<string> {
@@ -79,9 +80,6 @@ async function cite(tx: Tx, orgId: string, projectId: string, factId: string, cl
                                          values (app.uuidv7(), ${orgId}, ${projectId}, 'contract_item', ${factId}, ${clause.passageId}, ${quote}, ${start}, ${end}) returning id`)
   ).rows[0]!.id;
 }
-
-/** Its key is that of what it first said, so a correction keeps it (currentFacts). */
-const linkOf = (id: string, item: AnyItem, first = item): FactLink => ({ id, key: itemKey(first), hash: factHash(item), label: itemTitle(item).trim().slice(0, 200) || item.kind });
 
 async function insertFact(tx: Tx, orgId: string, projectId: string, item: AnyItem, clause: Clause | null): Promise<FactLink> {
   const id = (await tx.execute<{ id: string }>(sql`select app.uuidv7() as id`)).rows[0]!.id;
@@ -95,7 +93,7 @@ async function insertFact(tx: Tx, orgId: string, projectId: string, item: AnyIte
     await tx.execute<{ id: string; fields: unknown }>(sql`select id, fields from contract_item where run_id = ${run}::uuid and kind = ${item.kind} and review_status = 'proposed' and same_as is null order by ordinal`)
   ).rows.find((r) => compare(parseItem(item.kind, r.fields), item) !== 'other');
   if (waiting) await tx.execute(sql`update contract_item set same_as = ${id}, version = version + 1, updated_at = now() where id = ${waiting.id}`);
-  return linkOf(id, item);
+  return factLinkOf(id, item);
 }
 
 export interface Added {
@@ -142,7 +140,7 @@ export async function addPayTerm(tx: Tx, orgId: string, projectId: string, days:
     )
   ).rows[0];
   const first = row?.first ?? (await tx.execute<{ first: unknown }>(sql`select coalesce(extracted_fields, fields) as first from contract_item where id = ${there.id}`)).rows[0]!.first;
-  return linkOf(there.id, item, parseItem('payment_term', first));
+  return factLinkOf(there.id, item, parseItem('payment_term', first));
 }
 
 /** Takes back what was just added, all of it in one step. Each stays among what was left out, from where it can be put back. */

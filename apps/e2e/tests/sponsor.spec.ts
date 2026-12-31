@@ -403,7 +403,9 @@ test('C11: Report and Project health: the status Omar sees, the stage and the wa
   await expect(layla.getByRole('heading', { level: 2 }).nth(1)).toHaveText(/^99\s*days late at the pace so far$/);
   await expect(layla.getByRole('link', { name: /^See what moves the dates/ })).toHaveAttribute('href', /\/plan$/);
   await expect(layla.getByRole('main')).toContainText(/308,654\s*over the budget/);
-  await expect(layla.getByRole('heading', { name: 'Decisions and changes are in order' }).or(layla.getByText('Decisions and changes are in order'))).toBeVisible();
+  // No decision is late, and no change is recorded: that is what is known, and not that the area is in order.
+  await expect(layla.getByText('No change is recorded yet', { exact: true })).toBeVisible();
+  await expect(layla.getByRole('main')).not.toContainText('Decisions and changes are in order');
   await expect(layla.getByText('No risk is confirmed yet')).toBeVisible();
   // Our contract duties have data from journey J1, and none is late; dependencies still have none.
   await layla.getByRole('link', { name: 'Open Schedule', exact: true }).click();
@@ -453,7 +455,8 @@ test('C11: Report and Project health: the status Omar sees, the stage and the wa
   await expect(layla.getByRole('link', { name: /^Open Budget/ })).toHaveAttribute('href', /\/plan\/budget$/);
   await openArea('Governance');
   await expect(heading(layla, 'Governance')).toBeVisible();
-  await expect(layla.getByRole('main').getByText(/^Decisions and changes are in order/).first()).toBeVisible();
+  await expect(layla.getByRole('main').getByText('No change is recorded yet', { exact: true }).first()).toBeVisible();
+  await expect(layla.getByRole('main')).toContainText('No decision is past its date');
   await openArea('Risk');
   await expect(layla.getByRole('link', { name: /^Open Risks/ })).toBeVisible();
 

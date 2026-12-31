@@ -7,7 +7,7 @@ import { areasOf, countAreas, STONE } from '../health/compose';
 import type { HealthSeen } from '../health/contract';
 import { Bits } from '../health/Bits';
 import { areaPage, HOME as HEALTH } from '../health/targets';
-import { titleOf } from '../health/words';
+import { lineOf } from '../health/words';
 import { DatedRow, DayCards, PageTiles, Row, Rows, StonesKey, Tile, useLook, Words } from '../kit';
 import { WaitingRow } from '../reports/page/ReportsView';
 import { SentRow } from '../reports/page/ListOfReports';
@@ -116,13 +116,13 @@ export function Areas({ at, seen }: { at: HealthAt; seen: HealthSeen }) {
   const name = m.sponsor.report.pages.health;
   const states = (['late', 'risk', 'done', 'none'] as const).filter((state) => areas.some(({ checks }) => checks.some((check) => STONE[check.state] === state)));
   return (
-    <Tile size="lead" name={name} under={layout === 'phone' ? undefined : healthHeadline(at, countAreas(seen.rings)).lines.join(' ')} open={{ href: HEALTH, words: w.open.health }}>
+    <Tile size="lead" name={name} under={layout === 'phone' ? undefined : healthHeadline(at, countAreas(areas)).lines.join(' ')} open={{ href: HEALTH, words: w.open.health }}>
       <Rows label={name}>
         {areas.map((area) => (
           <Row
             key={area.domain}
             name={<>{area.name}</>}
-            note={<Words>{area.lead ? <Bits of={healthWhy(at, area.lead)} /> : titleOf(at, seen, area)}</Words>}
+            note={<Words>{area.lead ? <Bits of={healthWhy(at, area.lead)} /> : lineOf(at, seen, area)}</Words>}
             end={<Stones said={area.said} of={area.checks.map((check) => STONE[check.state])} />}
             open={{ href: areaPage(area.domain) }}
             caret

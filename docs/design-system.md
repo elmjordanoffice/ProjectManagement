@@ -510,7 +510,7 @@ Every component has these states designed and tested where they apply: default, 
 |---|---|---|
 | Button | primary (orange pill with an ink label), secondary (fill pill; in dark appearance a see-through grey, as sheets are the fill's own grey), quiet (text), destructive (red fill), inverse (light pill on the ink spotlight); regular, small and large sizes; optional trailing icon | The primary button is the one main action: one per screen, or one per area where a screen has several, such as one per action card. Secondary and quiet stay neutral, and destructive stays red. Hovered or pressed, the primary turns the deeper orange of `accent-hover` (the brighter one in dark appearance) and presses in to 97%. Loading keeps the width and shows a small spinner in ink in place of the label. Disabled buttons fade to 40% and say why on hover or long-press. In dark appearance a disabled primary or destructive button first takes the secondary's see-through grey, because orange or red faded over black reads as a live brown |
 | Icon button | quiet, filled | 44 touch / 32 pointer; always has an accessible name |
-| Text field and text area | default, filled, focus, error, disabled, read-only | Label above, help below, error replaces help with an icon and text |
+| Text field and text area | default, filled, focus, error, disabled, read-only | Label above, help below, error replaces help with an icon and text. A field that may be left empty says so in one word after its label, "Note (optional)" «ملاحظة (اختيارية)», which in Arabic takes the gender of what it names; never "if it helps" or "if you like". "Exceptions, if any" on an acceptance is kept, since whoever has one has to give it (`optionalWords.test.ts`) |
 | Select and menu | popover menu, phone action sheet | Glass popover on the control layer; keyboard type-ahead |
 | Switch | on, off, disabled; compact in the sidebar | Text label always; the knob slides toward the end side in either language; the whole row is the control, 44 tall on phone and 36 on pointer |
 | Avatar | photo, initials, stone; stack with "+n" | Initials on the neutral fill, or white on the party's colour where people are shown by party (section 3.5); never a colour per person |
@@ -708,7 +708,7 @@ Each visual has three drawings, chosen by the width the visual itself is given, 
 | Tablet, 820 × 1180 | About 628: 820 less the 96 rail, 24 margins and 24 padding on each side | Tablet |
 | Desktop, 1440 × 900 | About 1016: content of 1080 less 32 padding on each side | Desktop |
 
-**Exports** pick a drawing by the same rule: an A4 portrait page (about 665 px of text width at 96 per inch, with the margins of `apps/server/src/plans/export.ts`) gets the tablet drawing; A4 landscape (about 994) and a 16:9 slide (1280 by 720) get the desktop drawing.
+**Exports** pick a drawing by the same rule: a page of A4 upright (640 px of text at 96 to the inch) gets the tablet drawing; a slide (1144 of its 1280) gets the desktop drawing; one language's half of A4 across or of a slide gets the phone drawing (`CHART_WIDTH` in `apps/server/src/exports/reportCharts.ts`).
 
 A smaller drawing shows fewer things at full size, never the same things smaller: labels never go below `caption`, and touch targets never below 44 by 44.
 

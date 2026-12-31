@@ -25,6 +25,7 @@ export const healthPageAr: typeof healthPageEn = {
   checked: 'المقاييس',
   alsoChecked: 'ما يُقاس أيضًا',
   unread: plural({ one: 'مقياس واحد لم يُسجَّل له شيء', two: 'مقياسان لم يُسجَّل لهما شيء', few: '{count} مقاييس لم يُسجَّل لها شيء', many: '{count} مقياسًا لم يُسجَّل لها شيء', other: '{count} مقياس لم يُسجَّل لها شيء' }),
+  silent: plural({ one: 'مقياس واحد لم يُسجَّل له شيء{yet}', two: 'مقياسان لم يُسجَّل لهما شيء{yet}', few: '{word} مقاييس لم يُسجَّل لها شيء{yet}', many: '{word} مقياسًا لم يُسجَّل لها شيء{yet}', other: '{word} مقياس لم يُسجَّل لها شيء{yet}' }),
   inOrder: {
     governance: 'القرارات والتغييرات في وضع سليم',
     scope: 'المُخرَجات والطلبات في وضع سليم',

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Stage } from '@almodeer/domain';
 import { aheadSaid, healthHeadline, managementStage, noStatusSaid, noStatusWhy, reportHomeWords, seenSaid, type HeadlineAt, type ReasonContext } from '@almodeer/i18n';
 import { Coming, FootLinks, Go, GroupHeading, PageHead, Second, Tile, TilePage, useLook } from '../kit';
-import { countAreas, healthAt } from '../health/compose';
+import { areasOf, countAreas, healthAt } from '../health/compose';
 import { healthSeen } from '../health/useHealthPage';
 import { unanswered } from '../lib/waiting';
 import { useReadiness } from '../plans/data';
@@ -46,7 +46,7 @@ export function Managers({ stage }: { stage: Stage }) {
   const areas = seen && healthAt(locale, seen);
   const asks = home.data?.asks ?? [];
   const reports: Reports | null = drafts.data && sent.data ? { today: drafts.data.today, waiting: drafts.data.reports, sent: sent.data.reports, rules: drafts.data.rules } : null;
-  const counted = seen && countAreas(seen.rings);
+  const counted = seen && areas && countAreas(areasOf(areas, seen.rings));
   const facts: PageFacts = {
     reports: reports && { words: reportsTitle(locale, reports, leadOf(reports), projectRole === 'manager'), needs: reports.waiting.length > 0 },
     stages: { words: managementStage(locale, stage) },

@@ -259,7 +259,7 @@ export const readingRouter = router({
   findings: orgProcedure.input(projectInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
       await requireManager(tx, input.projectId);
-      const run = await latestRun(tx, input.projectId, true);
+      const run = await latestRun(tx, input.projectId);
       if (!run) return [];
       const rows = (
         await tx.execute<{ id: string; kind: FindingKind; severity: Severity; title: string; explanation: string; status: FindingStatus; resolution_note: string | null; version: number }>(
@@ -282,7 +282,7 @@ export const readingRouter = router({
   questions: orgProcedure.input(projectInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
       await requireManager(tx, input.projectId);
-      const run = await latestRun(tx, input.projectId, true);
+      const run = await latestRun(tx, input.projectId);
       if (!run) return [];
       const rows = (
         await tx.execute<{ id: string; text: string; why: string; status: QuestionStatus; answer: string | null; answered_at: Date | null; version: number }>(
