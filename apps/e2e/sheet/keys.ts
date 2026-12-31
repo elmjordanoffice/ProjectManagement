@@ -136,6 +136,18 @@ const uploadsBreak = (page: Page) =>
   });
 const noAnswer = (lang: Lang) => pick(lang, 'No answer came back.', 'لم يصل أي رد.');
 
+/** The first button or link that is called something else than the words that stand on it, so that nobody who says those words could press it. */
+const misnamed = (page: Page): Promise<string | null> =>
+  page.evaluate(() => {
+    const plain = (words: string) => words.replace(/[\u2060\u2066-\u2069]/g, '').replace(/[\s\p{P}]+/gu, ' ').trim().toLowerCase();
+    for (const el of document.querySelectorAll<HTMLElement>('button[aria-label], a[aria-label], [role="button"][aria-label], [role="link"][aria-label]')) {
+      if (el.closest('[inert]') || !el.getClientRects().length) continue;
+      const [seen, called] = [plain(el.innerText), plain(el.getAttribute('aria-label')!)];
+      if (seen && !called.startsWith(seen)) return `"${el.innerText}" is called "${el.getAttribute('aria-label')}"`;
+    }
+    return null;
+  });
+
 /** The orange action of the page, as far as it can be seen: under the bar at the head, and over the one at the foot. */
 async function firstAction(page: Page): Promise<string | null> {
   const found = await page.evaluate(() => {
@@ -1510,7 +1522,7 @@ const checks: Check[] = [
     run: async (page, lang) => {
       const panel = page.getByRole('dialog');
       const open = () => page.getByRole('button', { name: pick(lang, 'Prepare another meeting', 'التحضير لاجتماع آخر') }).first().click();
-      const [day, called] = [panel.getByRole('textbox', { name: pick(lang, 'The day', 'اليوم') }), panel.getByRole('textbox', { name: pick(lang, 'What to call it, if you like', 'اسم للاجتماع، عند الحاجة') })];
+      const [day, called] = [panel.getByRole('textbox', { name: pick(lang, 'The day', 'اليوم') }), panel.getByRole('textbox', { name: pick(lang, 'What to call it (optional)', 'اسم للاجتماع (اختياري)') })];
       const team = panel.getByRole('button', { name: pick(lang, 'The team', 'الفريق'), exact: true });
       const said = panel.getByText(pick(lang, 'You wrote this earlier. It isn’t saved yet.', 'هذا ما كتبته من قبل، ولم يُحفظ بعد.'));
       await open();
@@ -2905,6 +2917,12 @@ const checks: Check[] = [
       return on.name === told ? null : `the keyboard is at "${on.name.slice(0, 60)}"`;
     },
   },
+  ...['p4-lesson/riskHere', 'p4-knowledge/offered', 'p4-pack/gone', 'p4-pack/list'].map((story) => ({
+    name: `names: what a press is called starts with the words that stand on it, in ${story}`,
+    story,
+    width: 1440,
+    run: misnamed,
+  })),
   {
     name: 'lesson: its advice goes into the risk that is here already, after what that says, and one Undo takes both back',
     story: 'p4-lesson/riskHere',

@@ -88,11 +88,15 @@ function around(sentence: string, slot: string, late: string): SlipBit[] {
 
 /* ---------------------------------------------------------------- the top of the page */
 
-/** The page's large thing, over the areas and how many of them have anything recorded to judge by. */
-export function healthHeadline(at: HeadlineAt, areas: { of: number; troubled: number; judged: number }): HeadlineSaid {
+/**
+ * The page's large thing, over the areas: how many have anything recorded to judge by (`judged`), and how many have something
+ * recorded for every measure (`whole`). Only of these is it known that they are on track.
+ */
+export function healthHeadline(at: HeadlineAt, areas: { of: number; troubled: number; judged: number; whole: number }): HeadlineSaid {
   if (areas.troubled) return headlines.health.some(at, { n: areas.troubled, of: areas.of });
-  if (areas.judged === areas.of) return headlines.health.all(at);
-  return areas.judged * 2 > areas.of ? headlines.health.most(at, { n: areas.judged, of: areas.of }) : headlines.health.early(at);
+  if (areas.whole === areas.of) return headlines.health.all(at);
+  if (areas.whole * 2 > areas.of) return headlines.health.most(at, { n: areas.whole, of: areas.of });
+  return areas.judged * 2 > areas.of ? headlines.health.soFar(at) : headlines.health.early(at);
 }
 
 /** An area always has two measures or more. How they stand, in one line under its marks: "1 of 5 measures missed, 2 to watch". */
@@ -230,10 +234,17 @@ function finishSaid(at: HealthAt, state: Standing, item: Item | undefined, finis
   return around(interpolate(item.name ? w.bad : w.badFinish, named), 'late', finishLate(at, item));
 }
 
-/** What an open area is headed by: what is wrong in it, what the money or the week comes to, or that it is in order. Its dates aren't while no work leads to go-live. */
-export function healthTitle(at: HealthAt, domain: RingDomainWord, lead: HealthCheckSaid | null, { missed = 0 }: { missed?: number } = {}): string {
+/**
+ * What an open area is headed by: what is wrong in it, what the money or the week comes to, or that it is in order. That can be
+ * known only where something is recorded for each of its measures: `silent` are those with nothing, and it says so of them.
+ */
+export function healthTitle(at: HealthAt, domain: RingDomainWord, lead: HealthCheckSaid | null, { missed = 0, silent = [] }: { missed?: number; silent?: readonly HealthCheckSaid[] } = {}): string {
   const w = healthPageWords(at.locale);
-  if (!lead) return domain === 'schedule' && at.finish === 'unlinked' ? unlinkedWords(at.locale).title : w.inOrder[domain];
+  if (!lead) {
+    if (domain === 'schedule' && at.finish === 'unlinked') return unlinkedWords(at.locale).title;
+    if (!silent.length) return w.inOrder[domain];
+    return silent.length === 1 ? slipText(healthCheckSaid(at, silent[0]!)) : counted(at, 'dates_missed', w.silent, silent.length, { yet: at.running ? w.yet : '' });
+  }
   return lead.key === 'over_capacity' ? counted(at, lead.key, w.checks.over_capacity.title, lead.count) : slipText(healthCheckSaid(at, lead, { missed }));
 }
 

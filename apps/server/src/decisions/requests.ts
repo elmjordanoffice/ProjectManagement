@@ -62,7 +62,7 @@ export async function recordRequest(tx: Tx, who: Acting & { deputy: boolean }, i
     )
   ).rows[0]!;
   // Deputy reads the request against the contract's reading; before the first reading there is nothing to read it against.
-  if (who.deputy && (await latestRun(tx, input.projectId, true))) await queueDecisionJob(tx, who.orgId, 'check_request', decision.id, input.language);
+  if (who.deputy && (await latestRun(tx, input.projectId))) await queueDecisionJob(tx, who.orgId, 'check_request', decision.id, input.language);
   return { id: change.id, number: change.number, assessBy: assess?.on ?? null };
 }
 

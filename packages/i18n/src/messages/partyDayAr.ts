@@ -77,7 +77,7 @@ export const partyDayAr: PartyDay = {
     acceptDoes: 'بتاريخ اليوم وباسمك',
     defects: 'ذكر العيوب',
     defectsDoes: 'تصل القائمة إلى إدارة المشروع',
-    note: 'إضافة اختيارية',
+    note: 'إضافة (اختيارية)',
     wrong: 'ما العيوب فيه؟',
     needWrong: 'يلزم ذكر العيوب أولًا',
     sendAccept: 'قبول التسليم',

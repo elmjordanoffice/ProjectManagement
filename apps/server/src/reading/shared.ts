@@ -25,15 +25,26 @@ export interface CitationView {
   passageText: string;
 }
 
-/** The project's latest reading: the latest that finished, or the latest started. */
-export async function latestRun(tx: Tx, projectId: string, succeeded: boolean): Promise<string | null> {
-  const rows = await tx.execute<{ id: string }>(
-    succeeded
-      ? sql`select id from extraction_run where project_id = ${projectId} and status = 'succeeded' order by finished_at desc nulls last limit 1`
-      : sql`select id from extraction_run where project_id = ${projectId} order by created_at desc limit 1`,
-  );
-  return rows.rows[0]?.id ?? null;
+/**
+ * The reading that holds: the newest that finished. This is the one place that says so for the server; the database says the same in
+ * app.confirmed_facts, app.my_party_terms and the check of an acceptance by silence.
+ */
+const holding = (projectId: string) => sql`(select id from extraction_run where project_id = ${projectId} and status = 'succeeded' order by finished_at desc nulls last, id desc limit 1)`;
+
+/** The reading that holds, or null before any has finished. */
+export async function latestRun(tx: Tx, projectId: string): Promise<string | null> {
+  return (await tx.execute<{ id: string | null }>(sql`select ${holding(projectId)} as id`)).rows[0]!.id;
 }
+
+/**
+ * Whether an item of the contract still counts: the reading that holds found it, or somebody added it by hand. What an earlier
+ * reading found keeps its confirmation, and doesn't count: the reading that holds found the same again, or the contract no longer
+ * says it. `item` is what the query calls `contract_item`.
+ */
+export const inForce = (projectId: string, item = sql`contract_item`) => sql`(${item}.origin = 'manual' or ${item}.run_id = ${holding(projectId)})`;
+
+/** Whether an item is a fact as the contract stands: confirmed, and still in force. Every list of facts asks this. */
+export const confirmedNow = (projectId: string, item = sql`contract_item`) => sql`(${item}.review_status in ('confirmed', 'corrected') and ${inForce(projectId, item)})`;
 
 /**
  * The reading whose facts are shown and checked: the latest that finished. Before any has, it is the one under way, from

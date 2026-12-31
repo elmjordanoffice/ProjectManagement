@@ -171,7 +171,7 @@ export const changesRouter = router({
           : null,
         deputy: {
           available: ctx.ai().available,
-          read: (await latestRun(tx, row.project_id, true)) !== null,
+          read: (await latestRun(tx, row.project_id)) !== null,
           running,
           failed: lastCheck?.status === 'failed' && !reading ? (lastCheck.error ?? 'failed') : null,
         },
@@ -262,7 +262,7 @@ export const changesRouter = router({
       const { latest } = chainOf(await readDecisions(tx, row.project_id), row.id);
       if (latest?.status !== 'open') throw bad('alreadyDecided');
       if (!ctx.ai().available) throw bad('deputyOff');
-      if (!(await latestRun(tx, row.project_id, true))) throw bad('noReading');
+      if (!(await latestRun(tx, row.project_id))) throw bad('noReading');
       await queueDecisionJob(tx, ctx.orgId, 'check_request', latest.id, input.language);
       return { ok: true as const };
     }),

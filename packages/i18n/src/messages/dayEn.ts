@@ -258,7 +258,7 @@ export const dayEn = {
   },
   /** A source that opens beside the words it proves. */
   source: { read: 'Read it in the document', place: '{title}, page {page}', needed: 'Needed by {date}', dependency: 'Dependency {label}' },
-  meeting: { title: 'Prepare a meeting', with: 'Who is it with?', party: 'Which company?', day: 'The day', name: 'What to call it, if you like', prepare: 'Prepare it', prepared: 'Already prepared', example: 'Such as 24 March 2027', has: 'It already has a brief' },
+  meeting: { title: 'Prepare a meeting', with: 'Who is it with?', party: 'Which company?', day: 'The day', name: 'What to call it (optional)', prepare: 'Prepare it', prepared: 'Already prepared', example: 'Such as 24 March 2027', has: 'It already has a brief' },
   /** The letter that asks the client, or writes back what was said, in the contract's language. */
   letter: {
     ask: {

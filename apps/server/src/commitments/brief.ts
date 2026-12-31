@@ -26,7 +26,7 @@ import {
   type RiskReason,
   type TopicRule,
 } from '@almodeer/domain';
-import { latestReading } from '../plans/brief';
+import { confirmedNow, latestRun } from '../reading/shared';
 import { loadCommitments, type CommitmentsData } from './load';
 
 /**
@@ -86,7 +86,7 @@ export async function composeMeetingBrief(tx: Tx, row: BriefRow, userId: string,
   const data = await loadCommitments(tx, row.project_id, userId, pinnedToday);
   if (!data) return null;
   const { snapshot } = data;
-  const run = await latestReading(tx, row.project_id);
+  const run = await latestRun(tx, row.project_id);
 
   const sponsorIds = (
     await tx.execute<{ id: string }>(
@@ -104,8 +104,7 @@ export async function composeMeetingBrief(tx: Tx, row: BriefRow, userId: string,
                        (select p.clause_ref from citation c join passage p on p.id = c.passage_id
                         where c.subject_type = 'contract_item' and c.subject_id = ci.id order by p.ordinal, c.start_offset limit 1) as clause
                 from contract_item ci
-                where ci.project_id = ${row.project_id} and ci.kind = 'obligation' and ci.review_status in ('confirmed', 'corrected')
-                  and (ci.run_id = ${run} or ci.origin = 'manual')
+                where ci.project_id = ${row.project_id} and ci.kind = 'obligation' and ${confirmedNow(row.project_id, sql`ci`)}
                 order by ci.origin = 'manual', ci.ordinal, ci.id`,
           )
         ).rows
