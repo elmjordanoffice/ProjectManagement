@@ -114,12 +114,13 @@ export function RunView(props: RunViewProps) {
         {first && (pieces.all.length > 0 || rest.length > 0) ? <GroupHeading>{w.itStands}</GroupHeading> : null}
         {lead.kind === 'kept' ? <Kept {...props} of={lead.pieces} /> : null}
         {pieces.all.length > 0 ? <ByMonth {...props} /> : null}
-        {rest.map(tileOf)}
         {next.length > 0 ? (
           <Tile size="lead" name={w.next}>
             <DayCards none="" cards={next.map((c) => ({ id: c.id, on: c.due, tone: 'time', name: c.name, note: [c.otherDue ? w.orOn(c.otherDue) : null, whose(props, c) ?? w.nobody].filter(Boolean).join(locale === 'ar' ? '، ' : ', '), open: { onPress: () => props.onOpen(c.id) } }))} />
           </Tile>
         ) : null}
+        {rest.filter(bars).map(tileOf)}
+        {rest.filter((page) => !bars(page)).map(tileOf)}
         {moved ? <FootLinks ways={[moved]} /> : null}
         {/* On a phone the first action needs the room at the head, so when the page was read stands at its foot. */}
         {phone ? (
@@ -134,6 +135,9 @@ export function RunView(props: RunViewProps) {
     </>
   );
 }
+
+/** It stands beside the next dates, which are as tall. Beside a page with one line to say it would leave that one's tile empty. */
+const bars = ({ holds }: RunPage) => holds?.is === 'tasks';
 
 /** There is more of it to show than its line. */
 const holdsMore = ({ holds }: RunPage) => !!holds && (holds.is !== 'decisions' || holds.days.length > 0);
