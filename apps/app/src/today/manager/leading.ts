@@ -48,3 +48,7 @@ export function paymentOf(taskId: string, of: Pick<ProjectDeliveries, 'deliverie
   const waits = of?.toPrepare.find((r) => r.taskId === taskId);
   return waits ? { begin: true, sum: waits.sum } : null;
 }
+
+/** Whether the client's acceptance of a milestone is kept. One can be met with nothing delivered for it, or while its delivery waits for an answer: then there is none to read. */
+export const acceptanceOf = (taskId: string, of: Pick<ProjectDeliveries, 'deliveries'> | undefined): boolean =>
+  of?.deliveries.some((d) => d.task.id === taskId && (d.acceptedOn ?? d.deemedOn) !== null) ?? false;

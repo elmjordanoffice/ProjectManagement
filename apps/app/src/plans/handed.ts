@@ -1,5 +1,5 @@
 /** What a charter hands over and when: its deliverables and its milestones are one list of days, since a delivery is often a milestone too. */
-import { isIsoDate, type PlanMark, type PlanRef, type TableRow } from '@almodeer/domain';
+import { isIsoDate, type DayOff, type PlanMark, type PlanRef, type TableRow } from '@almodeer/domain';
 
 export interface HandedRow {
   /** The entries of the plan it stands for. */
@@ -14,6 +14,8 @@ export interface DatedRow extends HandedRow {
   or: string | null;
   /** How late it is, where the records say so. */
   late: number | null;
+  /** The working day before it, where the day is off. */
+  off: DayOff | null;
 }
 
 /** A day the contract counts, "45 days after the Start Date", and doesn't name. */
@@ -31,14 +33,15 @@ export interface Handed {
 const nameOf = (what: string) => what.trim().replace(/^M\d+[\s:.–-]+/i, '').toLowerCase();
 
 export function handedOver(deliverables: readonly TableRow[], milestones: readonly TableRow[], marks: readonly PlanMark[]): Handed {
-  const by = new Map<string, HandedRow & { days: string[]; when: string; late: number | null }>();
+  const by = new Map<string, HandedRow & { days: string[]; when: string; late: number | null; off: DayOff | null }>();
   const add = (row: TableRow, what: string, when: string) => {
     if (!what.trim() && !when.trim()) return;
     const has = by.get(nameOf(what));
     const said = marks.filter((m) => m.entryId === row.id);
     const two = said.find((m) => m.kind === 'two_dates');
     const late = said.find((m) => m.kind === 'late');
-    const days = isIsoDate(when) ? [when, ...(two ? [two.due, two.other.date] : [])] : [];
+    const closed = said.find((m) => m.kind === 'day_off');
+    const days = isIsoDate(when) ? [closed?.due ?? when, ...(two ? [two.due, two.other.date] : [])] : [];
     const refs = row.refs.filter((r) => !has?.refs.some((known) => known.id === r.id));
     by.set(nameOf(what), {
       ids: [...(has?.ids ?? []), row.id],
@@ -47,6 +50,7 @@ export function handedOver(deliverables: readonly TableRow[], milestones: readon
       days: [...new Set([...(has?.days ?? []), ...days])].sort(),
       when: has?.when || (days.length ? '' : when.trim()),
       late: has?.late ?? (late ? late.days : null),
+      off: has?.off ?? (closed ? closed.off : null),
     });
   };
   for (const row of deliverables) add(row, row.cells.deliverable ?? '', row.cells.due ?? '');
@@ -55,7 +59,7 @@ export function handedOver(deliverables: readonly TableRow[], milestones: readon
   const plain = ({ ids, what, refs }: HandedRow): HandedRow => ({ ids, what, refs });
   return {
     // Three days for one name are three records, and only the first and the last are its two.
-    dated: all.filter((r) => r.days.length).map((r) => ({ ...plain(r), on: r.days[0]!, or: r.days.length > 1 ? r.days.at(-1)! : null, late: r.late })).sort((a, b) => a.on.localeCompare(b.on)),
+    dated: all.filter((r) => r.days.length).map((r) => ({ ...plain(r), on: r.days[0]!, or: r.days.length > 1 ? r.days.at(-1)! : null, late: r.late, off: r.days.length > 1 ? null : r.off })).sort((a, b) => a.on.localeCompare(b.on)),
     counted: all.filter((r) => !r.days.length && r.when).map((r) => ({ ...plain(r), when: r.when })),
     undated: all.filter((r) => !r.days.length && !r.when).map(plain),
   };

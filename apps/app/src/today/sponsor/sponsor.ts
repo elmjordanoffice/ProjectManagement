@@ -46,11 +46,11 @@ export function standsSaid(at: HeadlineAt, home: Stood, start: string | null): H
   }
 }
 
-/** Why it stands so, a line for each cause, or why there is no status yet. A date of the contract that was missed is said shortly, with where the contract sets it. */
+/** Why it stands so, a line for each cause, or why there is no status yet. A date of the contract that was missed is said shortly, with where the contract sets it, unless it gave two days or a day off. */
 export function reasonsOf(locale: Locale, status: SponsorHome['status'], say: Pick<SponsorDayWords, 'missed'>): { key: string; text: string; source?: string | null }[] {
   if (status.noStatus) return whyLines(locale, status);
   return status.reasons.flatMap((reason) =>
-    reason.key === 'contract_date_missed' && reason.items.every((item) => item.due && !item.other)
+    reason.key === 'contract_date_missed' && reason.items.every((item) => item.due && !item.other && !item.off)
       ? reason.items.map(({ name, due, source }) => ({ key: `${reason.key}:${name}`, text: say.missed(name, due!), source }))
       : whyLines(locale, { ...status, reasons: [reason] }),
   );

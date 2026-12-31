@@ -1,7 +1,7 @@
 /** The tables of a plan: what each entry is, then the little that is said of it on a line, then its sentences. Dates against dates stand in columns. */
 import { View } from 'react-native';
 import { GAP_CELLS, isIsoDate, type ColumnDef, type Level, type PlanMark, type TableRow, type TableSection } from '@almodeer/domain';
-import { contractSource, joinList, lateByText, planCellText, planPageWords, slipDay, slipDue } from '@almodeer/i18n';
+import { contractSource, joinList, lateByText, planCellText, planPageWords, slipDay, slipDue, slipSoBy, type Locale } from '@almodeer/i18n';
 import { Noted, useLook, Words, type Tone } from '../../kit';
 import { useSheet } from '../../kit/Paper';
 import { useMargin } from '../../kit/sheet';
@@ -18,14 +18,16 @@ interface TableOf {
   names: Record<string, string>;
 }
 
-const GAPS = new Set<string>(Object.values(GAP_CELLS));
+const GAPS = new Set<string>([...Object.values(GAP_CELLS), 'contract']);
 
 interface Said {
   words: string;
   tone: Tone;
-  /** Where each of two dates stands, or how late one is. */
+  /** Where each of two dates stands, the working day before a day off, or how late one is. */
   under?: string;
 }
+
+const joined = (locale: Locale, parts: readonly (string | null)[]) => parts.filter(Boolean).join(locale === 'ar' ? '، ' : ', ');
 
 /** A cell as its reader reads it: a day in words, a level by its name, and on a draft what the records say of a date. */
 function useCell(section: string) {
@@ -38,13 +40,17 @@ function useCell(section: string) {
     const said: readonly PlanMark[] = marks.filter((x) => x.entryId === row.id && x.column === column.key && x.kind !== 'two_dates');
     const two = twoDays(marks, section, row, column.key);
     const late = said.find((x) => x.kind === 'late');
+    // As with two days: only while the line still holds the day it was said of.
+    const closed = said.find((x) => x.kind === 'day_off' && (value === x.due || value === x.off.by)) as Extract<PlanMark, { kind: 'day_off' }> | undefined;
     const at = { locale, today: asOf };
     if (two) {
       const sources = [two.source, two.other.source].filter((s): s is string => !!s).map((s) => contractSource(locale, s));
       return { words: slipDue(at, { on: two.due, or: two.other.date }), tone: 'ink', ...(sources.length ? { under: joinList(locale, sources) } : {}) };
     }
-    if (late) return { words: isIsoDate(value) ? slipDay(at, value) : value, tone: 'lateInk', under: lateByText(locale, late.days) };
-    if (said.length) return { words: planCellText(locale, value, said), tone: 'ink' };
+    const by = closed ? slipSoBy(at, closed.off) : null;
+    if (late) return { words: closed ? slipDay(at, closed.due) : isIsoDate(value) ? slipDay(at, value) : value, tone: 'lateInk', under: joined(locale, [by, lateByText(locale, late.days)]) };
+    if (closed) return { words: slipDay(at, closed.due), tone: 'ink', under: by! };
+    if (said.some((x) => x.kind === 'open_rhythm')) return { words: planCellText(locale, value, said), tone: 'ink' };
     if (!value) return { words: w[column.key] ?? w.other!, tone: 'mute' };
     if (column.type === 'level') return { words: m.plans.levels[value as Level], tone: 'ink' };
     if (isIsoDate(value)) return { words: slipDay(at, value), tone: 'ink' };
@@ -94,7 +100,7 @@ export function EntriesPart({ section, value, columns: all, names }: TableOf) {
                       <Words key={x.key} as="note" tone="mute">
                         {`${names[x.key] ?? x.key} `}
                         <Words tone={tone} weight={x.type === 'level' && tone === 'ink' ? '600' : '500'}>
-                          {under && tone === 'lateInk' ? `${words}${locale === 'ar' ? '، ' : ', '}${under}` : words}
+                          {under && tone === 'lateInk' ? joined(locale, [words, under]) : words}
                         </Words>
                         {under && tone !== 'lateInk' ? ` (${under})` : ''}
                       </Words>
@@ -166,7 +172,7 @@ export function ColumnsPart({ section, value, columns, names }: TableOf) {
             return (
               <View key={x.key} role="cell" style={size(x.key)}>
                 <Words weight={empty || x.type === 'text' ? '400' : '600'} tone={tone} figures={i > 0} balance={false}>
-                  {empty && x.type === 'when' ? '' : words}
+                  {empty && x.type === 'when' && x.key !== 'contract' ? '' : words}
                 </Words>
                 {under ? (
                   <Words as="note" tone={tone === 'lateInk' ? 'lateInk' : 'mute'}>

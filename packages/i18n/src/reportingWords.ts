@@ -8,6 +8,7 @@
  */
 import { eitherOf } from './bothDays';
 import { clauseLabel } from './clauseLabel';
+import { dayOffText, type OffDay } from './dayOff';
 import { formatDate, formatNumber, interpolate, intlTag, isolate, pluralise, type Locale } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
@@ -107,6 +108,8 @@ export interface MissedDateForWords {
   due: string;
   source: string | null;
   other?: { date: string; source: string | null } | null;
+  /** The contract's own day, where that is a day off and `due` the working day before it: both are then said. */
+  off?: OffDay | null;
   owedToParty: boolean;
   /** Its date is given with its source elsewhere on the same page, so the sentence names it alone. */
   dated?: boolean;
@@ -138,11 +141,15 @@ export interface ReasonContext {
 const backLine = (locale: Locale, template: string, from: string, back: { since: string; clearsOn: string }, contract?: string) =>
   interpolate(template, { date: longDate(locale, from), back: longDate(locale, back.since), clears: longDate(locale, back.clearsOn), contract: contract ? longDate(locale, contract) : '' });
 
+/** The day a missed date was due, with where the contract sets it: "7 March 2027 (Annex B, M2)", "15 May 2027 (a Saturday, so by 13 May; Annex B, B.5)". */
+const dayMissed = (locale: Locale, { due, source, off }: MissedDateForWords): string =>
+  off ? dayOffText(locale, off, { day: (on) => longDate(locale, on), near: (on) => formatDate(locale, on, 'dayMonth'), source: source && contractSource(locale, source) }) : dueText(locale, due, source);
+
 /** A missed date's sentence: its one day, or both days and that the contract gives two, with the earlier counting, while neither is settled. `past`, where its date stands elsewhere. */
 function missedLine(locale: Locale, i: MissedDateForWords, sentence: string, past: string): string {
   const w = words(locale);
   if (i.dated) return interpolate(past, { task: own(locale, i.name) });
-  const due = i.other ? eitherOf(locale, dueText(locale, i.due, i.source), dueText(locale, i.other.date, i.other.source)) : dueText(locale, i.due, i.source);
+  const due = i.other ? eitherOf(locale, dueText(locale, i.due, i.source), dueText(locale, i.other.date, i.other.source)) : dayMissed(locale, i);
   const line = interpolate(sentence, { key: own(locale, i.name), task: own(locale, i.name), due });
   return i.other ? `${line} ${w.reasons.two_dates}` : line;
 }

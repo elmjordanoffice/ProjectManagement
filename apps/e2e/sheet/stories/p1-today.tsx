@@ -169,6 +169,7 @@ export default {
   /** Yousef gave a day two days ago, or was asked for one and hasn't answered: it stands beside his name, and Dana is left, whom the app can't ask. */
   given: page(living(first({ expectedOn: '2027-03-24', needsDay: false }))),
   waiting: page(living(first({ askedOn: '2027-03-08', needsDay: false }))),
+  /** A contract date was met and nothing was delivered for it: the tile opens the milestone, since there is no acceptance to read. */
   good: page(good),
   /** Go-live's date in the contract is over, last week and today: the word for today stands clear of the late days it is among. */
   past: page({ ...living(matters), 'status.read': overdue('2027-03-04') }),

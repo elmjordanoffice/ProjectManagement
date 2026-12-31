@@ -41,6 +41,17 @@ describe('what a charter hands over, and when', () => {
   });
 });
 
+describe('a day off in the charter’s list', () => {
+  it('is the contract’s own day, with the working day the work is due by, for as long as the contract gives one day', () => {
+    const off = { on: '2027-05-15', by: '2027-05-13', holiday: false };
+    const mark: PlanMark = { kind: 'day_off', section: 'milestones', entryId: 'm9', column: 'date', name: 'Production environment ready', due: '2027-05-15', off };
+    const ready = (date: string) => handedOver([], [row('m9', { milestone: 'Production environment ready', date })], [mark]).dated.map((r) => [r.on, r.or, r.off]);
+    expect(ready('2027-05-15')).toEqual([['2027-05-15', null, off]]);
+    expect(ready('2027-05-13')).toEqual([['2027-05-15', null, off]]);
+    expect(handedOver([row('d9', { deliverable: 'Production environment ready', due: '2027-05-20' })], [row('m9', { milestone: 'Production environment ready', date: '2027-05-15' })], [mark]).dated).toMatchObject([{ on: '2027-05-15', or: '2027-05-20', off: null }]);
+  });
+});
+
 describe('payments', () => {
   const rows = [row('p1', { trigger: 'Signature', share: '10%' }), row('p2', { trigger: 'Go-live', share: '٩٠٪' }), row('p3', { trigger: 'Each valid invoice', share: 'Paid within 45 days' })];
   it('are a bar where they are shares of the whole fee, in either script’s digits', () => {

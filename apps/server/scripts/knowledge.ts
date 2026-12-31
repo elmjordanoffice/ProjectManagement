@@ -46,7 +46,7 @@ export const QLR_LIBRARY = {
     ].join('\n'),
   },
   terms: [
-    { title: 'Go-live', english: 'Go-live', arabic: 'التشغيل', meaning: 'The day the app is released to patients, after the client accepts the delivery.' },
+    { title: 'Go-live', english: 'Go-live', arabic: 'التشغيل', meaning: 'The day the app is delivered and patients start to use it. The client accepts the delivery after that.' },
     { title: 'Acceptance certificate', english: 'Acceptance certificate', arabic: 'شهادة القبول', meaning: 'The form the client signs to accept a delivery, which starts the final payment.' },
   ],
   contact: { name: 'Khalid Mansour', organisation: 'Qamar Health Cluster', roleTitle: 'IT lead', email: 'khalid@qamar-health.example', askAbout: 'Hosting and network access requests.' },

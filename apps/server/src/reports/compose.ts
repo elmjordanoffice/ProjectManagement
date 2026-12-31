@@ -246,11 +246,11 @@ class Figures {
  * Budget figures never reach team members or observers (section 2): a report holding any amount is
  * never shared with them (`app.share_refusals`), and a report for anyone but the sponsor holds none here.
  */
-function storedReason(r: StatusReason, amounts: boolean): StoredReasonWords {
+function storedReason(r: StatusReason, amounts: boolean, off: ReportSources['off']): StoredReasonWords {
   switch (r.key) {
     case 'key_date_missed':
     case 'contract_date_missed':
-      return { key: r.key, items: r.items.map((i) => ({ taskId: i.taskId, name: i.name, due: i.due, source: i.source, ...(i.other ? { other: i.other } : {}), owedToParty: i.owedToParty })) };
+      return { key: r.key, items: r.items.map((i) => ({ taskId: i.taskId, name: i.name, due: i.due, source: i.source, ...(i.other ? { other: i.other } : {}), ...(off.has(i.taskId) ? { off: off.get(i.taskId)! } : {}), owedToParty: i.owedToParty })) };
     case 'duty_missed':
       return { key: r.key, items: r.items.map((i) => ({ label: i.label, due: i.due, clause: i.clause })) };
     case 'payment_overdue':
@@ -428,7 +428,7 @@ function statusBlock(s: ReportSources, req: ComposeRequest, f: Figures): Content
     timeZone: s.project.timeZone,
     computedOn: s.today,
     money: { currency: s.project.currency, digits: s.project.digits },
-    reasons: st.reasons.map((r) => storedReason(r, amounts)),
+    reasons: st.reasons.map((r) => storedReason(r, amounts, s.off)),
     forecast: {
       case: fc.case,
       keyName: fc.key?.name ?? null,

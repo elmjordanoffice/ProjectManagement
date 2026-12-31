@@ -15,7 +15,7 @@ import { useDayPage, useSays } from '../day';
 import { HandEnds, HandSays } from '../hand/Parts';
 import { leaving } from '../leave';
 import { spoken } from '../says';
-import { paymentOf, type Opening } from './leading';
+import { acceptanceOf, paymentOf, type Opening } from './leading';
 import { factsByKind } from './ready';
 
 /** What the page says where nothing waits to be done: the contract date that was just met, or what the project needs first. `dark`: nothing else has the page's dark tile. */
@@ -152,7 +152,7 @@ function MetTile({ met, dark }: { met: DateMet; dark: boolean }) {
   const { layout, locale } = useLook();
   const { say, go, me, openTask, pm } = useDayPage();
   const deliveries = useDeliveries().data;
-  // The project manager prepares it: its own request, or where that is begun, the milestone's own panel beside the acceptance.
+  // The project manager prepares it: its own request, or where that is begun, the milestone's own panel, which holds the acceptance too.
   const payment = pm ? paymentOf(met.taskId, deliveries) : null;
   const begin = payment !== null && 'begin' in payment;
   const wide = layout === 'phone';
@@ -174,7 +174,7 @@ function MetTile({ met, dark }: { met: DateMet; dark: boolean }) {
         ) : null}
         {begin ? null : (
           <Second {...openTask(met.taskId)} wide={wide}>
-            {say.met.acceptance}
+            {acceptanceOf(met.taskId, deliveries) ? say.met.acceptance : say.met.milestone}
           </Second>
         )}
       </LeadFoot>

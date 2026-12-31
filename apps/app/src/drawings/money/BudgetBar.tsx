@@ -1,10 +1,10 @@
 import { useCallback, type ReactNode } from 'react';
-import { View } from 'react-native';
 import { budgetCuts, budgetFrame, type BudgetCut, type BudgetPiece } from '@almodeer/charts';
 import { budgetEnds, budgetPageWords, budgetSaid, isolate, pluralise, type BudgetMoney } from '@almodeer/i18n';
 import { useLook } from '../../kit/look';
 import { Target } from '../../kit/Target';
 import { Words } from '../../kit/Words';
+import { Measured } from '../../ui/Measured';
 import { Drawing } from '../Drawing';
 import { Shapes } from '../Shapes';
 import { useLaid, type Pen, type PenRoom } from '../slip/pen';
@@ -49,9 +49,9 @@ export function BudgetBar({ lines, plannedMinor, planMinor, paceMinor, money, on
     (piece: BudgetPiece) => <PieceWords piece={piece} ends={budgetEnds(locale, { plannedMinor, planMinor }, { currency, digits })} name={(id) => lines.find((line) => line.id === id)?.name ?? ''} rest={rest} />,
     [locale, plannedMinor, planMinor, currency, digits, lines, rest],
   );
-  const { onLayout, laid, unseen } = useLaid(lay, write, key);
+  const { onSize, laid, unseen } = useLaid(lay, write, key);
   return (
-    <View onLayout={onLayout}>
+    <Measured onSize={onSize}>
       <Drawing
         said={budgetSaid(locale, { plannedMinor, planMinor, paceMinor }, money)}
         draw={() => ({
@@ -67,7 +67,7 @@ export function BudgetBar({ lines, plannedMinor, planMinor, paceMinor, money, on
         })}
       />
       {unseen}
-    </View>
+    </Measured>
   );
 }
 
