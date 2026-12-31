@@ -240,7 +240,7 @@ test('C8: the sponsor’s Today, on a phone: the two decisions first, the status
   await expect(tile(omar, 'Go-live').getByRole('img', { name: /31 August in the contract, 26 September if the rest goes to plan, 8 December at the pace so far\.$/ })).toBeVisible();
   await expect(tile(omar, 'Final cost').getByRole('img', { name: /is spent of a budget of SAR 3,600,000/ })).toBeVisible();
   // The contract's other dates, each with how late it lands.
-  await expect(tile(omar, 'The contract’s other dates').getByRole('listitem').filter({ hasText: 'Solution design accepted' })).toContainText(/7\s*March.*28\sdays late when it lands/);
+  await expect(tile(omar, 'The contract’s other dates').getByRole('listitem').filter({ hasText: 'Solution design accepted' })).toContainText(/4\s*April.*28\sdays late.*7\sMarch in the contract/);
   // No risk is confirmed yet, so nothing is said of any.
   await expect(tile(omar, 'What could make it worse')).toHaveCount(0);
   // The same words of the rule as on Layla's screen, and when what it rests on last changed.
@@ -346,9 +346,10 @@ test('C9: on Jabal Sahr clinics booking, Layla’s Today says the day the sponso
   // Among what is coming up: the milestone's own day, and the day after it, on which the sponsor would see At risk.
   const ahead = layla.getByRole('main').getByRole('listitem');
   await expect(ahead.filter({ hasText: 'Clinic list loaded' })).toContainText(/14\s*March/);
-  const warned = ahead.filter({ hasText: 'The status the sponsor will see' });
+  const warned = ahead.filter({ hasText: 'The sponsor will see “At risk” from this day' });
   await expect(warned).toContainText(/15\s*March/);
-  await warned.getByRole('link', { name: /At risk, unless the dates come back/ }).click();
+  await expect(warned).toContainText('Unless the work is back on its dates by then');
+  await warned.getByRole('link', { name: /The sponsor will see “At risk” from this day/ }).click();
   // It opens what the sponsor sees today.
   await expect(layla).toHaveURL(/\/report\/sponsor$/);
   await expect(layla.getByRole('main').getByRole('heading', { name: /^On track since / })).toBeVisible();
@@ -358,8 +359,8 @@ test('C9: on Jabal Sahr clinics booking, Layla’s Today says the day the sponso
   // The page lists their other projects too, and only there does it say At risk: of the Qamar patient portal, which is.
   await expect(tile(omar, 'Your other two projects')).toContainText(/Qamar patient portal\s*At risk/);
   await expect(omar.getByRole('main').getByText('At risk')).toHaveCount(1);
-  await expect(omar.getByRole('main')).not.toContainText('The status the sponsor will see');
-  await expect(omar.getByRole('main')).not.toContainText('unless the dates come back');
+  await expect(omar.getByRole('main')).not.toContainText('The sponsor will see');
+  await expect(omar.getByRole('main')).not.toContainText('back on its dates');
   await Promise.all([layla, omar].map((p) => p.context().close()));
 });
 

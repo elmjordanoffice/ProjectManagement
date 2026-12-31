@@ -82,6 +82,9 @@ describe('a tile’s words', () => {
     expect(en.commitmentsAre({ done: 4, late: 0, risk: 3, due: 1 })).toMatchObject({ value: '3', tone: 'risk' });
     expect(en.commitmentsAre({ done: 4, late: 0, risk: 0, due: 1 })).toMatchObject({ value: '4', tone: 'ink' });
     expect(plain(en.commitmentsAre({ done: 4, late: 0, risk: 0, due: 1 }).said)).not.toMatch(/late|risk/);
+    // All of them done is said once, and needs no key.
+    expect(en.commitmentsAre({ done: 4, late: 0, risk: 0, due: 0 })).toMatchObject({ value: '4', words: 'commitments, all done', note: '', parts: null });
+    expect(plain(en.commitmentsAre({ done: 4, late: 0, risk: 0, due: 0 }).said)).toBe('4 commitments: 4 done.');
     expect(plain(mixed.said)).toMatch(/28.*4.*5.*3.*16/);
   });
 
