@@ -64,7 +64,7 @@ export interface UnlinkedForWords {
   unlinked?: { workEnds: string | null };
 }
 
-/** "No work leads to go-live yet", and the way on: "Choose what comes before it", or "Add a task" where there is nothing to choose from. */
+/** "No work leads to go-live yet", and the way on: "Choose what go-live waits for", or "Add a task" where there is nothing to choose from. */
 export const unlinkedWords = (locale: Locale): { title: string; act: string; add: string; until: string } => words(locale).unlinked;
 
 /** "Make go-live wait for: Train the staff", the last of the open work linked to it in one press. */

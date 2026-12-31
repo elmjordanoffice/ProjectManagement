@@ -14,7 +14,7 @@ export interface GoLiveWaits {
   dates: string;
   /** "Make go-live wait for: Train the staff", linked in one press; null where the plan holds no such work, or isn't the reader's to change. */
   wait: { words: string; onPress: () => Promise<void>; waiting: boolean } | null;
-  /** "Choose what comes before it", at the milestone's Order; or the way to add the first work. Null where the plan isn't the reader's to change. */
+  /** "Choose what go-live waits for", at the milestone's Order; or the way to add the first work. Null where the plan isn't the reader's to change. */
   way: { words: string; onPress: () => void } | { words: string; href: string } | null;
 }
 

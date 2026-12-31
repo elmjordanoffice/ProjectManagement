@@ -168,7 +168,7 @@ describe('the finish', () => {
 
   it('gives no day while no work leads to go-live, and offers the way to put that right', () => {
     const seen = seenOf({ contractDates: RECORDS.contractDates.map((d) => (d.key ? { ...d, expected: null } : { ...d, expected: d.due })) }, { forecast: UNLINKED });
-    expect(of(seen)).toMatchObject({ pace: null, plan: null, follows: [], act: { words: 'Choose what comes before it', opens: { task: 'golive', part: 'order' } } });
+    expect(of(seen)).toMatchObject({ pace: null, plan: null, follows: [], act: { words: 'Choose what go-live waits for', opens: { task: 'golive', part: 'order' } } });
     expect(plain(of(seen).said!)).toBe('No work leads to go-live yet. The contract asks for 31 August 2027 (Clause 4.1). The work ends on 30 November 2027 if the rest goes to plan.');
     expect(methodOf(at(seen), seen)).toEqual({ finish: null, chances: null });
     // The dates ahead aren't said to be kept while nothing says when go-live is.

@@ -59,7 +59,7 @@ export const finishEn = {
     contract: 'The contract asks for {date}.',
     ends: 'The work ends on {date} if the rest goes to plan.',
     /** The way on, for whoever plans the work: the milestone's own Order. */
-    act: 'Choose what comes before it',
+    act: 'Choose what go-live waits for',
     /** The same while the plan holds no work at all. */
     add: 'Add a task',
     /** The last of the open work, linked to go-live in one press. */
