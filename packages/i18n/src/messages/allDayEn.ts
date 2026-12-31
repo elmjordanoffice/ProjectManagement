@@ -21,7 +21,7 @@ export const allDayEn = {
   /** Which question is asked before the others. */
   first: 'First: {question}',
   askedBy: { today: '{name} asked today', on: '{name} asked on {date}' },
-  moves: { to: 'Moving them puts {name} on {date}', stays: 'Moving them leaves {name} on {date}' },
+  moves: { to: 'Moving them puts go-live on {date}', stays: 'Moving them leaves go-live on {date}' },
   /** A decision whose day to be looked back on has come. */
   look: 'How did a decision turn out?',
   sprint: {

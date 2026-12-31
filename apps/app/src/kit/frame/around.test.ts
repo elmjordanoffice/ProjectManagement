@@ -9,7 +9,7 @@ const every = (count: number, open: string | null) => ({ kind: 'projects', count
 describe('what is heard of the button at the head of the frame', () => {
   it('says how many projects there are and which is open, since the bar shows it', () => {
     expect(plain(headSaid(every(2, 'Qamar patient portal'), 'en', messages('en'), true))).toBe('All my projects, 2 projects, Qamar patient portal is open');
-    expect(plain(headSaid(every(2, 'Qamar patient portal'), 'ar', messages('ar'), true))).toBe('كل مشاريعي، مشروعان، المفتوح Qamar patient portal');
+    expect(plain(headSaid(every(2, 'Qamar patient portal'), 'ar', messages('ar'), true))).toBe('كل مشاريعي، مشروعان، المشروع المفتوح: Qamar patient portal');
   });
 
   it('says no project is open while none is', () => {

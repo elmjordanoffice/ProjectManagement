@@ -52,8 +52,8 @@ describe('the managers’ matters', () => {
     const chain = l.matters.filter((m) => m.kind === 'chain');
     expect(chain).toHaveLength(1);
     expect(chain[0]!.kind === 'chain' && chain[0]!.tasks.map((t) => [t.name, t.daysLate])).toEqual([
-      ['Write the solution design document', 24],
       ['UX design and clickable prototype', 28],
+      ['Write the solution design document', 24],
     ]);
     expect(new Set(l.matters.map((m) => m.key)).size).toBe(l.matters.length);
   });
@@ -232,8 +232,8 @@ describe('Ask for a date', () => {
     const chain = async () => (await list('layla')).matters.find((m) => m.kind === 'chain');
     const before = await chain();
     expect(before && 'tasks' in before && before.tasks.map((t) => [t.name, t.needsDay, t.reached])).toEqual([
-      ['Write the solution design document', true, ['Yousef Karim']],
       ['UX design and clickable prototype', false, []],
+      ['Write the solution design document', true, ['Yousef Karim']],
     ]);
     expect(await p.api('layla').notHeard.askForDate.mutate({ projectId: P, taskIds: [planId('sdd'), planId('ux')] })).toEqual({ asked: [planId('sdd')], answerIds: [expect.any(String)], notReached: [], yours: [] });
     expect(await chain()).toBeUndefined();

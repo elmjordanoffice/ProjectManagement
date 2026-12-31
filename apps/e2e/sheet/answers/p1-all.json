@@ -55,6 +55,18 @@
       ],
       "tasks": [
        {
+        "taskId": "01a2309e-b95b-73d3-8445-cad65c448e8b",
+        "name": "UX design and clickable prototype",
+        "due": "2027-02-10",
+        "otherDue": null,
+        "daysLate": 28,
+        "percent": 50,
+        "owners": [
+         {
+          "name": "Dana Yassin",
+          "side": "internal"
+         },
+       {
         "taskId": "01a2309e-04cd-7700-b18b-850f8d9db9d9",
         "name": "Write the solution design document",
         "due": "2027-02-14",
@@ -73,19 +85,7 @@
         "askedOn": null,
         "expectedOn": null,
         "needsDay": true
-       },
-       {
-        "taskId": "01a2309e-b95b-73d3-8445-cad65c448e8b",
-        "name": "UX design and clickable prototype",
-        "due": "2027-02-10",
-        "otherDue": null,
-        "daysLate": 28,
-        "percent": 50,
-        "owners": [
-         {
-          "name": "Dana Yassin",
-          "side": "internal"
-         }
+       }
         ],
         "reached": [],
         "askedOn": null,

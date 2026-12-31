@@ -10,7 +10,7 @@ import { useAsk, type LateMatter } from './ask';
 /** As many late tasks as the dark tile shows; the rest are in the list behind it. */
 const SHOWN = 2;
 
-/** The late tasks in the order of what each holds up, once the plan is here to say, and who waits behind them. */
+/** Who waits behind the late tasks, once the plan is here to say. */
 function usePath(matter: LateMatter): PathOfWork | null {
   const { from } = useDayPage();
   return matter.kind === 'chain' && from ? pathOfWork(matter, from) : null;
@@ -22,11 +22,9 @@ export function LateTile({ matter, lead, size = 'half' }: { matter: LateMatter; 
   const { acts, visit, say, today, me, openTask, open, go } = useDayPage();
   const { tasks } = matter;
   const path = usePath(matter);
-  const { ask, apart, error, isAsked, said, yours } = useAsk({ matter, acts, visit, say, today, me });
+  const { ask, apart, error, isAsked, noteOf, said, yours } = useAsk({ matter, acts, visit, say, today, me });
   const phone = layout === 'phone';
   const line = matter.kind === 'chain' ? say.waitsOn(matter.holds, tasks.length) : say.lateTasks(tasks.length);
-  const order = path?.late.map((t) => t.id) ?? [];
-  const rows = [...tasks].sort((a, b) => order.indexOf(a.taskId) - order.indexOf(b.taskId)).slice(0, SHOWN);
   const all = tasks.length === 1 ? openTask(tasks[0]!.taskId) : go({ href: `${PAGE_HREF.commitments}?view=list&filter=risk` });
   const main = said ? null : ask ? (
     <Main lead={lead} {...ask} wide={phone} />
@@ -38,7 +36,7 @@ export function LateTile({ matter, lead, size = 'half' }: { matter: LateMatter; 
   return (
     <Tile tone={lead ? 'lead' : 'late'} size={lead ? 'lead' : size}>
       <LeadLine {...line} />
-      <LateRows rows={rows.map((t) => ({ id: t.taskId, who: faceOf(t.owners[0], me), name: t.name, days: t.daysLate, late: say.late(t.daysLate, t.milestone), since: say.known(t), asked: isAsked(t), open: openTask(t.taskId) }))} />
+      <LateRows rows={tasks.slice(0, SHOWN).map((t) => ({ id: t.taskId, who: faceOf(t.owners[0], me), name: t.name, days: t.daysLate, late: say.late(t.daysLate, t.milestone), since: noteOf(t), asked: isAsked(t), open: openTask(t.taskId) }))} />
       {error ? <NotSaved error={error} /> : null}
       <LeadFoot done={said && { ...said, landing: matter.key }} apart={apart} behind={path && matter.kind === 'chain' ? behindOf(path, matter.holds, (named, more) => say.behind(tasks.length, named, more)) : undefined}>
         {main}
