@@ -39,7 +39,7 @@ const WHOLE: Partial<RingRecords> = {
   ...FINE,
   requests: [{ id: 'q1', title: 'Add a page for family members', status: 'sent', assessBy: null }],
   qualityChecks: [{ id: 'c1', name: 'The design follows clause 4.2', status: 'passed' }],
-  commitments: RECORDS.commitments.map((one) => ({ ...one, owners: [{ name: 'Dana Sabbagh', confidence: 'on_track', on: '2027-03-04' }] })),
+  commitments: RECORDS.commitments.map((one) => ({ ...one, owners: [{ name: 'Dana Sabbagh', confidence: 'sure', on: '2027-03-04' }] })),
   duties: [],
   acceptances: [{ id: 'k1', name: 'Kick-off', acceptedOn: '2027-01-21', paymentRequestSent: true }],
   payments: [{ id: 'y1', label: 'Signature', amountMinor: 96_000_000n, dueOn: '2027-03-01', paid: true }],

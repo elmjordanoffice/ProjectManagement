@@ -183,7 +183,7 @@ export async function readWhatIfPlan(tx: Tx, projectId: string, userId: string, 
   const duties = (await readRules(tx, projectId)).flatMap((r): WhatIfPlan['duties'][number][] => {
     const rule = toDueRule(r, facts);
     const { anchor, offset } = rule;
-    if (rule.status !== 'active' || (anchor?.kind !== 'task_start' && anchor?.kind !== 'task_finish') || !anchor.taskId || !offset || offset.unit === 'hours') return [];
+    if (rule.status !== 'active' || (anchor?.kind !== 'task_start' && anchor?.kind !== 'task_finish') || !anchor.taskId || (offset?.unit !== 'calendar_days' && offset?.unit !== 'working_days')) return [];
     if (ruleLinkState(rule, facts) === 'gone') return [];
     return [{ id: rule.id, label: rule.label, clause: rule.clause, taskId: anchor.taskId, from: anchor.kind === 'task_start' ? 'start' : 'finish', days: offset.n, unit: offset.unit, direction: offset.direction }];
   });
