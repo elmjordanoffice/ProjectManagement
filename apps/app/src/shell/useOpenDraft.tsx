@@ -4,7 +4,7 @@
  */
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { DEFAULT_LESSON_SCOPE, LESSON_SCOPES, type LessonScope } from '@almodeer/domain';
 import { clausePlace, deputyDraftWords, interpolate, isolateName, type DeputyDraftWords } from '@almodeer/i18n';
 import { Brought } from '../drafts/Brought';
@@ -60,6 +60,7 @@ export function useOpenDraft({ open, today, next, onOpen, onBack, onLeave, onTas
   const w = deputyDraftWords(locale, today);
   const trpc = useTRPC();
   const client = useTRPCClient();
+  const qc = useQueryClient();
   const refresh = useRefreshRegisters();
   const did = useDid();
   const id = open?.id ?? null;
@@ -88,7 +89,7 @@ export function useOpenDraft({ open, today, next, onOpen, onBack, onLeave, onTas
   /** The draft as it now is, at once; every list and count that holds it, behind it. */
   const reread = async () => {
     void refresh();
-    await read.refetch();
+    await qc.invalidateQueries(trpc.registers.entry.queryFilter({ entryId: id }));
   };
   const failed = async (error: unknown) => {
     const theirs = httpStatus(error) === 409;
@@ -128,9 +129,11 @@ export function useOpenDraft({ open, today, next, onOpen, onBack, onLeave, onTas
     try {
       await aside.mutateAsync({ ...row, reason: null });
       const undo = did(said.wasAside, async () => {
-        await client.registers.putBack.mutate({ entryId: id });
-        await reread();
+        const { version } = await client.registers.putBack.mutate({ entryId: id });
+        // It is a draft again at once, at the version it has now: what is pressed next is made against that.
+        qc.setQueryData(trpc.registers.entry.queryKey({ entryId: id }), (was) => was && { ...was, entry: { ...was.entry, state: 'draft' as const, version } });
         set(id, { did: null });
+        await reread();
       });
       set(id, { did: { how: 'aside', undo } });
       void refresh();

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { addCalendarDays, type AcceptedMilestone, type Confidence, type DecisionOutcome, type Matter, type OpenQuestion } from '@almodeer/domain';
 import type { AppRouterInputs } from '@almodeer/server/router';
 import { useCommitments } from '../commitments/data';
+import { useAsksBack } from '../commitments/page/useAsks';
 import { vibrate } from '../kit/vibrate';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { useMatters } from '../matters/data';
@@ -58,6 +59,7 @@ export function useDayActs(projectId: string, today: string) {
   const client = useTRPCClient();
   const qc = useQueryClient();
   const plan = usePlanActions();
+  const asksBack = useAsksBack();
   const rereadDecisions = useRefreshMoney();
   const rereadLiving = useRefreshLiving();
   const change = <I, O>(kind: string, run: (input: I) => Promise<O>, reread: () => unknown = () => undefined) => ({
@@ -69,7 +71,7 @@ export function useDayActs(projectId: string, today: string) {
     onSuccess: () => void reread(),
   });
   const ask = useMutation(change('ask', (input: { taskIds: string[]; inPerson: boolean }) => client.notHeard.askForDate.mutate({ projectId, ...input }), () => qc.invalidateQueries(trpc.notHeard.pathFilter())));
-  const unask = useMutation(change('unask', (answerIds: string[]) => client.notHeard.takeBack.mutate({ projectId, answerIds }), () => qc.invalidateQueries(trpc.notHeard.pathFilter())));
+  const unask = useMutation(change('unask', (answerIds: string[]) => asksBack(projectId, answerIds), () => qc.invalidateQueries(trpc.notHeard.pathFilter())));
   const answer = useMutation(
     change(
       'answer',

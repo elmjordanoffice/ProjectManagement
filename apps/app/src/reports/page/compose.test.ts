@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ReportListRow, ReportRule } from '../data';
-import { daysOf, leadOf, othersWaiting, type Reports } from './compose';
+import { daysOf, leadOf, othersWaiting, toShow, type Reports } from './compose';
 
 const row = (id: string, over: Partial<ReportListRow> = {}): ReportListRow => ({ id, title: id, kind: 'client_progress', audience: 'client', party: 'Qamar', period: { from: '2027-01-10', to: '2027-03-10' }, status: 'draft', ruleId: null, occursOn: null, sentOn: null, sentBy: null, recipients: [], late: false, sharedByLink: false, approvalMatches: false, ...over });
 const rule = (id: string, over: Partial<ReportRule> = {}): ReportRule => ({ id, version: 1, label: id, kind: 'client_progress', party: 'Qamar', next: null, nextReportId: null, late: [], skipped: false, ...over });
@@ -50,5 +50,22 @@ describe('the days of reports', () => {
 
   it('hold nothing of a rule that nobody stands behind', () => {
     expect(daysOf(of({ rules: [rule('left', { next: '2027-03-11', skipped: true })] }), 3)).toEqual([]);
+  });
+});
+
+describe('what a tile of the reports lists', () => {
+  it('is every report that waits, the one that leads first', () => {
+    const [ready, due] = [row('c', { status: 'approved' }), row('b', { occursOn: '2027-03-12' })];
+    expect(toShow(of({ waiting: [ready, due] }), 3)).toEqual({ waiting: [due, ready], days: [] });
+  });
+
+  it('is the days where none waits, and where one went by with nothing prepared', () => {
+    expect(toShow(of({ rules: [rule('r', { next: '2027-03-24' })] }), 3)).toMatchObject({ waiting: [], days: [{ on: '2027-03-24', is: 'next' }] });
+    expect(toShow(of({ waiting: [row('d')], rules: [rule('r', { late: ['2027-02-24'] })] }), 3)).toMatchObject({ waiting: [], days: [{ on: '2027-02-24', is: 'late' }] });
+  });
+
+  it('is nothing at all where none waits and none has its day', () => {
+    expect(toShow(of(), 3)).toBeNull();
+    expect(toShow(of({ rules: [rule('undated'), rule('left', { next: '2027-03-11', skipped: true })] }), 3)).toBeNull();
   });
 });

@@ -10,12 +10,14 @@ export { scope } from './Passes';
 
 /** What is said of the thing in hand has one height on a phone, whatever it is, so that what there is to do lies under the thumb each time. */
 const SAID = 247;
+/** In the lowest windows it is this much less, so that the first thing to do is whole over the tab bar there too. */
+const LOW = { under: 600, less: 36 };
 
 /** What the thing in hand says, over what can be done with it. On a page whose things keep their place it is as high as it is. */
 export function HandSays({ high = SAID, children }: { /** Of the manager's things unless the page says otherwise. */ high?: number; children: ReactNode }) {
-  const { layout } = useLook();
+  const { layout, window } = useLook();
   const { leaves } = useDayPage();
-  return <View style={leaves && layout === 'phone' ? { minHeight: high } : null}>{children}</View>;
+  return <View style={leaves && layout === 'phone' ? { minHeight: window.height < LOW.under ? high - LOW.less : high } : null}>{children}</View>;
 }
 
 /** What is left of its height stands at its foot. */

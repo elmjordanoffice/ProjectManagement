@@ -9,7 +9,7 @@ import { useReadiness } from '../plans/data';
 import { useReportsList } from '../reports/data';
 import { NewReport } from '../reports/page/NewReport';
 import { NothingOwed, Owed, useOwed } from '../reports/page/Owed';
-import { leadOf, type Reports } from '../reports/page/compose';
+import { leadOf, toShow, type Reports } from '../reports/page/compose';
 import { reportsTitle } from '../reports/page/words';
 import { PAGE_HREF } from '../shell/nav';
 import { useTurn } from '../state/goOn';
@@ -19,11 +19,11 @@ import { forWords, whyLines } from '../status/words';
 import { untilHere } from '../ui/untilHere';
 import { Against, Sums } from './Against';
 import { lanesOf, sponsorSees } from './compose';
-import { Areas, Asks, ManagedReports, PagesFirst, StagesTile, type PageFacts } from './Tiles';
+import { Areas, Asks, FEW, ManagedReports, PagesOnPhone, StagesTile, type PageFacts } from './Tiles';
 
 /** What the sponsor sees and what is owed to them, for the project manager and the co-manager. */
 export function Managers({ stage }: { stage: Stage }) {
-  const { locale, m } = useLook();
+  const { layout, locale, m } = useLook();
   const { project, projectRole } = useSession();
   const [writing, setWriting] = useState(false);
   const turn = useTurn(writing, setWriting);
@@ -56,9 +56,12 @@ export function Managers({ stage }: { stage: Stage }) {
   // The reports lead where nothing of the sponsor's stands before them.
   const second = !!unasked || asks.length > 0;
   const first = owed.nothing ? 'full' : 'lead';
+  const shows = reports && toShow(reports, FEW);
+  // On a phone the page's own tile says that there is no report to show, and a second one would hold nothing. On a wider screen this one says it, and is the way to the page.
+  const said = layout === 'phone' && !!reports && !shows;
   const theirs = (size: 'lead' | 'full') =>
-    reports ? (
-      <ManagedReports of={reports} approves={projectRole === 'manager'} size={size} />
+    said ? null : reports ? (
+      <ManagedReports of={reports} shows={shows} approves={projectRole === 'manager'} size={size} />
     ) : (
       <Tile size={size} name={m.reports.page.title}>
         {untilHere([drafts, sent], 2)}
@@ -67,7 +70,6 @@ export function Managers({ stage }: { stage: Stage }) {
   return (
     <>
       <TilePage head={<PageHead title={sees.says.lines.join(' ')} line={sees.under === 'none' ? noStatusSaid(locale, view.sponsorName, { drawn: lanes.length > 0, why: view.noStatus === 'no_schedule' ? null : whyLines(locale, view).map(({ text }) => text).join(' ') }) : lineOf(at, sees.under, view, warning.data ?? null)} />}>
-        <PagesFirst facts={facts} />
         <Against status={view} lanes={lanes} budget={budget} sums={areas && <Sums at={areas} seen={seen} />}>
           {archived ? null : (
             <Go arrow landing="new-report" onPress={() => setWriting(true)}>
@@ -76,6 +78,7 @@ export function Managers({ stage }: { stage: Stage }) {
           )}
           <Second href={PAGE_HREF.sponsorView}>{m.nav.known.sponsorView}</Second>
         </Against>
+        <PagesOnPhone facts={facts} />
         {asks.length ? <Asks asks={asks} sponsor={view.sponsorName} today={today} size={first} /> : null}
         {unasked ? (
           <Tile size={first} name={w.asks.name}>
@@ -83,7 +86,7 @@ export function Managers({ stage }: { stage: Stage }) {
           </Tile>
         ) : null}
         {second ? null : theirs(first)}
-        {owed.nothing ? <NothingOwed /> : <Owed of={owed} today={today} rules={reports?.rules ?? null} readOnly={archived} />}
+        {owed.nothing ? <NothingOwed /> : <Owed size={said && !second ? 'full' : 'beside'} of={owed} today={today} rules={reports?.rules ?? null} readOnly={archived} />}
         {second ? theirs('full') : null}
         <GroupHeading>{w.stands}</GroupHeading>
         {areas ? (

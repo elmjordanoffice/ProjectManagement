@@ -197,13 +197,13 @@ export function useActs(projectId: string, w: TalkWords, channel: Channel): Acts
     notMine: (card) => about(card, w.records.yours.not, () => client.conversationRecords.notACommitment.mutate({ projectId, proposalId: card.id })),
     pin: (said) =>
       run(said.id, async () => {
-        const turn = async (pinned: boolean) => {
-          await client.conversation.pin.mutate({ messageId: said.id, pinned });
-          await news();
-          await qc.invalidateQueries(trpc.conversation.details.pathFilter());
-        };
+        const put = (pinned: boolean) => client.conversation.pin.mutate({ messageId: said.id, pinned });
+        const fresh = () => Promise.all([news(), qc.invalidateQueries(trpc.conversation.details.pathFilter())]);
+        // The next Undo waits for the server's answer, and not for what is new to be read.
+        const turn = (pinned: boolean) => put(pinned).then(() => void fresh());
         const { pin, unpin } = w.conversation.actions;
-        await turn(!said.pinned);
+        await put(!said.pinned);
+        await fresh();
         const words = said.pinned ? unpin : pin;
         say.success(said.pinned ? w.unpinned : w.conversation.message.pinned, { label: m.plan.undo, run: did(words, () => turn(said.pinned), () => turn(!said.pinned)) });
       }),

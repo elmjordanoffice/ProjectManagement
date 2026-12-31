@@ -329,8 +329,8 @@ export const whatIfPageEn = {
     tooMany: 'Ten changes are saved, which is the most. Delete one to save another: the oldest is {name}.',
     deleteOldest: 'Delete {name}',
     missing: {
-      dependency: 'The dependency log holds none that a task waits for.',
-      assumption: 'The assumption log holds none that a task rests on.',
+      dependency: 'The dependency log holds none that work still to come waits for.',
+      assumption: 'The assumption log holds none that work still to come rests on.',
       duty: 'The contract holds no confirmed duty of the client.',
       cost: 'The budget has no line yet.',
       overlap: 'No task waits for another to finish.',

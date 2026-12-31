@@ -32,7 +32,7 @@ async function readLetters(tx: Tx, projectId: string): Promise<Row[]> {
                  r.state, r.origin, r.why, r.version
           from raci_assignment r left join plan_task t on t.id = r.task_id
           where r.project_id = ${projectId} and r.state <> 'set_aside'
-          order by array_position(array['deliverable', 'task', 'activity'], r.subject_kind), subject, array_position(array['A', 'R', 'C', 'I'], r.letter)`,
+          order by array_position(array['deliverable', 'task', 'activity'], r.subject_kind), subject, array_position(array['A', 'R', 'C', 'I'], r.letter), r.created_at, r.id`,
     )
   ).rows;
 }

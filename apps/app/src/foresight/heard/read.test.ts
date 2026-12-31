@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { NotHeardLine } from '../data';
-import { canAsk, opensOf, quietOf, saysOf, silencesOf, withSettled } from './read';
+import { canAsk, opensOf, quietOf, saysOf, silencesOf, standAgain, withSettled } from './read';
 
 const today = '2027-03-10';
 const line = (key: string, neededOn: string, over: Partial<NotHeardLine> = {}): NotHeardLine => ({
@@ -46,6 +46,16 @@ describe('the silences', () => {
     expect(keys(withSettled([], [{ ...c!, at: 2 }, { ...a!, at: 0 }]))).toEqual(['a', 'c']);
     // Before the list has been read again it still holds it.
     expect(keys(withSettled([a!, b!, c!], [{ ...b!, at: 1 }]))).toEqual(['a', 'b', 'c']);
+  });
+
+  it('has one that was taken back again where it stood, with all beneath it, before the list is read again', () => {
+    const whole = [line('a', '2027-02-01'), party, review, messaging];
+    const settled = { line: party, beneath: [review], at: 1 };
+    expect(standAgain([whole[0]!, messaging], settled)).toEqual(whole);
+    // What was asked of the company stood alone while its own line was away, and a list that was not read yet has all of it.
+    expect(standAgain([whole[0]!, { ...review, parentKey: null }, messaging], settled)).toEqual(whole);
+    expect(standAgain(whole, settled)).toEqual(whole);
+    expect(standAgain([], { ...settled, at: 0 })).toEqual([party, review]);
   });
 });
 

@@ -4,6 +4,7 @@ import { paperWords } from '@almodeer/i18n';
 import { isWeb } from '../../ui/web';
 import { Speaks, useLook } from '../look';
 import { Beside, Strip, useSheet } from '../Paper';
+import { useGrowth } from '../useGrowth';
 import { HEARD, Words, type TextNode } from '../Words';
 import { Said } from './Dotted';
 import { stretches, type Hit, type Marked, type Stretch } from './runs';
@@ -29,6 +30,8 @@ export interface ClauseProps {
   /** Its number, as the document gives it. */
   no: string | null;
   text: string;
+  /** Its words are the name of the part of the document that it opens. */
+  heading?: boolean;
   marks?: readonly Marked[];
   hits?: readonly Hit[];
   note?: ClauseNote | null;
@@ -40,7 +43,7 @@ export interface ClauseProps {
 }
 
 /** A clause of a document in its own words, its number outside them, and beside it what was taken from it. */
-export function Clause({ no, text, marks = [], hits = [], note = null, open = false, onOpen, opens, ref }: ClauseProps) {
+export function Clause({ no, text, heading = false, marks = [], hits = [], note = null, open = false, onOpen, opens, ref }: ClauseProps) {
   const { layout, letters, scale, locale } = useLook();
   const sheet = useSheet();
   const [top, setTop] = useState<number | null>(null);
@@ -50,6 +53,8 @@ export function Clause({ no, text, marks = [], hits = [], note = null, open = fa
   const over = layout === 'phone' && scale > OVER;
   const cut = useMemo(() => stretches(text, marks, hits), [text, marks, hits]);
   const { first, clause, onLayout, onTextLayout } = useFirstLine(cut, `${sheet.words} ${scale}`);
+  const as = heading ? 'name' : 'body';
+  const grows = useGrowth(sheet.words, heading ? [{ words: text, as }] : []);
   const start = outside || over || !no ? 0 : NUMBER.inside * Math.min(scale, OVER);
   const strip = beside ? null : note?.strip;
   // What asks stands open under the words already. A press on the others opens what was read from them.
@@ -62,18 +67,18 @@ export function Clause({ no, text, marks = [], hits = [], note = null, open = fa
         onLayout();
       }}
       // A card that is open stands over the clauses after its own.
-      style={{ marginTop: 14, zIndex: open ? 2 : 0 }}
+      style={{ marginTop: !heading ? 14 : layout === 'phone' ? 32 : 40, zIndex: open ? 2 : 0 }}
     >
       <View ref={clause} style={{ paddingStart: start }}>
         {no ? (
           <View style={outside ? { position: 'absolute', top: 0, end: sheet.words + NUMBER.apart } : over ? null : { position: 'absolute', top: 0, start: 0 }}>
-            <Words as="note" tone="mute" piece figures style={{ lineHeight: letters('body').lineHeight }}>
+            <Words as="note" tone="mute" piece figures style={{ lineHeight: letters(as).lineHeight }}>
               <Text style={HEARD}>{`${paperWords(locale).clauseNo} `}</Text>
               {no}
             </Words>
           </View>
         ) : null}
-        <Words onTextLayout={onTextLayout}>
+        <Words as={as} {...(heading ? { heading: sheet.title === 1 ? 2 : 3, landing: true, grows } : null)} onTextLayout={onTextLayout}>
           {cut.map((s) => (
             <Said key={s.start} of={s} lit={lit || open} setLit={setLit} press={strip && s.mark?.asks ? undefined : press} opens={beside ? undefined : opens} name={text} ref={s.mark && s === cut.find((x) => x.mark) ? first.ref : undefined} />
           ))}

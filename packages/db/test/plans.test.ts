@@ -436,7 +436,8 @@ describe('readiness', () => {
   it('the evidence holds counts and approved summaries only', async () => {
     await app.as(U.layla.id, DEMO.org, async (raw) => {
       const q = guarded(raw);
-      const before = (await q('select app.readiness_evidence($1) as e', [DEMO.project]))[0]!.e as Record<string, unknown>;
+      // On the demo's own day none of its open decisions is late yet.
+      const before = (await q("select app.readiness_evidence($1, '2027-03-10') as e", [DEMO.project]))[0]!.e as Record<string, unknown>;
       expect(before).toEqual({
         reading: { finished: true, proposed: 1, confirmed: 0 },
         findings: { open: 1, total: 1 },

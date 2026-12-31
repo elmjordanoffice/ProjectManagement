@@ -58,9 +58,12 @@ function useGeneral() {
   const refresh = useAreaRefresh();
   const kept = useKeeping<'name' | 'creating'>({ changedElsewhere: m.projects.organisation.settingsForm.changedElsewhere });
   const change = async (what: Partial<General>) => {
-    const now = qc.getQueryData(trpc.organisation.general.queryKey())!;
+    const general = trpc.organisation.general.queryKey();
+    const now = { ...qc.getQueryData(general)!, ...what };
     try {
-      await client.organisation.updateGeneral.mutate({ ...now, ...what });
+      const { version } = await client.organisation.updateGeneral.mutate(now);
+      // The next change, or its undo, is made against this and waits for no page to be read.
+      qc.setQueryData(general, (was) => was && { ...was, ...now, version });
     } finally {
       // The organisation's name stands across the app.
       await Promise.all([refresh(), qc.invalidateQueries(trpc.me.pathFilter())]);
@@ -203,7 +206,11 @@ function Keeping({ years, canSet }: AppRouterOutputs['retention']['settings']) {
   const client = useTRPCClient();
   const { keep, under } = useKeeping<'years'>();
   const sayOf = (period: Period) => (period === 'none' ? old.untilDeleted : archivePhrase(locale, 'years', Number(period)));
-  const set = (to: number | null) => client.retention.setYears.mutate({ years: to }).then(() => qc.invalidateQueries(trpc.retention.pathFilter()));
+  const set = async (to: number | null) => {
+    await client.retention.setYears.mutate({ years: to });
+    qc.setQueryData(trpc.retention.settings.queryKey(), (was) => was && { ...was, years: to });
+    await qc.invalidateQueries(trpc.retention.pathFilter());
+  };
   const now = String(years ?? 'none') as Period;
   return (
     <View style={{ gap: 10 }}>

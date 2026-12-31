@@ -41,6 +41,25 @@ const inArabic = (() => {
   } as unknown as Over;
 })();
 
+/** Headings that say something of their own, each a line of the contract too: one that a fact was read from, and one that is only a name. */
+const headings = (() => {
+  const passages = [
+    [null, 'SERVICES AGREEMENT', 'This Agreement is made on 1 December 2026 between Qamar Health Cluster (the "Client") and Sarab Systems (the "Supplier").'],
+    [null, null, 'Phase 1: Discovery'],
+    ['1', 'Phase 1: Discovery', 'The Supplier interviews the staff of every clinic and writes down how results are given today.'],
+    ['2', null, 'Completion by 31 August 2027'],
+    ['2.1', 'Completion by 31 August 2027', 'The date may be moved once, in writing, by both parties.'],
+  ].map(([clauseRef, heading, text], i) => ({ ...contract.passages[0]!, id: `h${i}`, ordinal: i + 1, page: 1, clauseRef: clauseRef ?? null, heading: heading ?? null, text: text! }));
+  const milestone = items.find((i) => i.kind === 'milestone')!;
+  const quote = '31 August 2027';
+  const at = { ...milestone.citations[0]!, passageId: 'h3', passageText: passages[3]!.text, clauseRef: '2', quote, start: passages[3]!.text.indexOf(quote), end: passages[3]!.text.length };
+  return {
+    ...unread,
+    'projects.document': { ...contract, title: 'Services agreement', pageCount: 1, passages },
+    'reading.items': [{ ...milestone, reviewStatus: 'proposed' as const, fields: { ...milestone.fields, title: 'Completion', date: '2027-08-31' }, citations: [at] }],
+  } as unknown as Over;
+})();
+
 export default {
   /** The facts are checked, and four points are open. */
   read: page(),
@@ -53,6 +72,7 @@ export default {
   settled: page({ ...closed, ...confirmed }),
   annex: page({ 'projects.document': annex as unknown as Said['projects.document'] }),
   arabic: page(inArabic),
+  headings: page(headings),
   reading: page({ ...unread, 'reading.state': { ...noneRead, run: { ...state.run!, status: 'running', step: 'extract' } } }),
   unread: page({ ...unread, 'reading.state': noneRead }),
   /** The file itself is kept beside its words. */
