@@ -69,6 +69,8 @@ for (const { on, size } of VIEWS) {
       test(`a task that was added after the plan was read opens from ${from}, and its panel waits for the plan`, async ({ browser }) => {
         const { page, plan } = await before(browser, size);
         await page.goto(at);
+        // Late work that nobody waits for comes after what holds others up. On a phone it waits as a line, which brings it into hand.
+        if (from === 'Today' && size.width < 700) await page.getByRole('main').getByRole('button', { name: 'One task is past its date', exact: true }).click();
         await expect(row(page)).toBeVisible();
         plan.hold();
         await row(page).click();

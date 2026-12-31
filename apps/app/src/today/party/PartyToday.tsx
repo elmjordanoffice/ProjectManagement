@@ -12,6 +12,7 @@ import { Calm, CalmComes, type CalmOf } from '../hand/Calm';
 import { useDone } from '../hand/done';
 import { HandPage, type Quiet, type Waiting } from '../hand/HandPage';
 import { horizonOf } from '../hand/horizon';
+import { inTurn } from '../hand/order';
 import { Kept } from '../hand/Passes';
 import { lastWord } from '../mine/mine';
 import { Morning } from '../morning/Morning';
@@ -59,29 +60,26 @@ export function PartyToday({ projectId }: { projectId: string }) {
 /** How high the thing in hand is, whatever they are asked. */
 const HIGH = { phone: 412, wide: 449 } as const;
 
-/** What waits for them: the deliveries to answer, then their own side's work, then the moments of the sprint and the values they own. */
+/** What waits for them, in turn (`hand/order.ts`): the deliveries to answer, then their own side's work, then the moments of the sprint and the values they own. */
 function useWaits(): { waits: Waiting[]; /** The one piece of theirs that is all there is. */ only: Owe | null } {
   const { hand, visit } = useDayPage();
   const { between, sides } = usePartySides();
   const party = usePartyWords();
   const says = useSays();
   const pieceOf = (key: string) => sides.youOwe.find((p) => `own:${p.taskId}` === key) ?? null;
-  const waits = visit.shown
-    .filter((matter) => !visit.gone(matter.key))
-    .flatMap((matter): (Waiting & { after: number })[] => {
-      const { key } = matter;
-      const day = matter.on === null ? null : hand.byDay(matter.on, matter.kind !== 'answer');
-      const by = { by: day?.words ?? null, late: day?.late ?? false };
-      if (matter.kind === 'answer') return [{ key, after: 0, hand: () => <DeliveryTile matter={matter} />, tile: (size) => <DeliveryNext matter={matter} size={size} />, words: party.asked(matter.delivery), ...by }];
-      if (matter.kind === 'own' || matter.kind === 'asked') {
-        const piece = pieceOf(key);
-        // Late work of somebody else on their side is shown to them, and only its own people are asked about it.
-        const of = { name: matter.kind === 'own' ? matter.commitment.name : matter.taskName, piece, mine: piece !== null && lastWord(between, piece) !== null };
-        return [{ key, after: 1, hand: () => <PieceTile {...of} />, tile: (size) => <PieceNext of={key} size={size} {...of} />, words: of.name, ...by }];
-      }
-      return isAside(matter) ? [{ key, after: 2, hand: () => <AsideTile matter={matter} lead />, tile: (size) => <AsideTile matter={matter} size={size} />, words: spoken(says(matter)), by: null, late: false }] : [];
-    })
-    .sort((a, b) => a.after - b.after);
+  const waits = inTurn(visit.shown.filter((matter) => !visit.gone(matter.key))).flatMap((matter): Waiting[] => {
+    const { key } = matter;
+    const day = matter.on === null ? null : hand.byDay(matter.on, matter.kind !== 'answer');
+    const by = { by: day?.words ?? null, late: day?.late ?? false };
+    if (matter.kind === 'answer') return [{ key, hand: () => <DeliveryTile matter={matter} />, tile: (size) => <DeliveryNext matter={matter} size={size} />, words: party.asked(matter.delivery), ...by }];
+    if (matter.kind === 'own' || matter.kind === 'asked') {
+      const piece = pieceOf(key);
+      // Late work of somebody else on their side is shown to them, and only its own people are asked about it.
+      const of = { name: matter.kind === 'own' ? matter.commitment.name : matter.taskName, piece, mine: piece !== null && lastWord(between, piece) !== null };
+      return [{ key, hand: () => <PieceTile {...of} />, tile: (size) => <PieceNext of={key} size={size} {...of} />, words: of.name, ...by }];
+    }
+    return isAside(matter) ? [{ key, hand: () => <AsideTile matter={matter} lead />, tile: (size) => <AsideTile matter={matter} size={size} />, words: spoken(says(matter)), by: null, late: false }] : [];
+  });
   return { waits, only: waits.length === 1 ? pieceOf(waits[0]!.key) : null };
 }
 

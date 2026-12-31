@@ -19,7 +19,7 @@ import { MAX_TEMPLATE_BYTES } from '@almodeer/documents';
 import { dayOnCalendar, FrozenReportContent, templateFits, templateLanguage, type ReportKind, type ReportLanguage } from '@almodeer/domain';
 import type { Locale } from '@almodeer/i18n';
 import type { Env } from '../env';
-import type { FileStore } from '../files';
+import { FileGone, type FileStore } from '../files';
 import { log } from '../logger';
 import { verifyReportLink } from '../exports/links';
 import type { PdfRenderer } from '../exports/render';
@@ -44,6 +44,7 @@ const linkFile = (token: string) => `/api/r/${token}/file`;
 export const signReportFile = (env: Pick<Env, 'FILE_SIGNING_SECRET'>, token: string, language: Locale) => signLink(env.FILE_SIGNING_SECRET, linkFile(token), { l: language }, NO_ONE);
 
 type LinkedReport = {
+  org_id: string;
   org_name: string;
   project_name: string;
   project_code: string;
@@ -55,24 +56,35 @@ type LinkedReport = {
   period_from: string | null;
   period_to: string | null;
   content: unknown;
+  time_zone: string;
   approved_by_name: string | null;
   approved_on: string;
+  replaces_on: string | null;
+  /** The PDF that is kept of it in this language, once one was made. */
+  file_key: string | null;
 };
+
+/** In a transaction acting for no one: what a live link's token opens is the only key. */
+const asNoOne = <T>(db: Db, fn: (tx: Tx) => Promise<T>): Promise<T> =>
+  db.transaction(async (tx) => {
+    await tx.execute(sql`select set_config('app.user_id', '', true), set_config('app.org_id', '', true)`);
+    return fn(tx);
+  });
 
 /** The report behind a live link that still opens, in a language it was approved in. Reading it is no opening. */
 export async function linkedReport(db: Db, token: string, language: Locale): Promise<LinkedReport | null> {
   if (!LINK_TOKEN.test(token)) return null;
-  // A transaction acting for no one: app.report_file_by_link is the only door.
-  const row = await db.transaction(async (tx) => {
-    await tx.execute(sql`select set_config('app.user_id', '', true), set_config('app.org_id', '', true)`);
-    return (
-      await tx.execute<LinkedReport>(
-        sql`select org_name, project_name, project_code, party_name, title, report_kind, audience, language::text as language, period_from::text, period_to::text, content,
-                   approved_by_name, (approved_at at time zone 'UTC')::date::text as approved_on
-            from app.report_file_by_link(${token})`,
-      )
-    ).rows[0];
-  });
+  const row = await asNoOne(
+    db,
+    async (tx) =>
+      (
+        await tx.execute<LinkedReport>(
+          sql`select org_id, org_name, project_name, project_code, party_name, title, report_kind, audience, language::text as language, period_from::text, period_to::text, content,
+                     time_zone, approved_by_name, (approved_at at time zone time_zone)::date::text as approved_on, (replaces_at at time zone time_zone)::date::text as replaces_on, file_key
+              from app.report_file_by_link(${token}, ${language}::document_language)`,
+        )
+      ).rows[0],
+  );
   return row && (row.language === 'both' || row.language === language) ? row : null;
 }
 
@@ -92,6 +104,27 @@ const isOwnerOrAdmin = async (tx: Tx) => {
   const role = (await tx.execute<{ role: string | null }>(sql`select app.org_role()::text as role`)).rows[0]?.role;
   return role === 'owner' || role === 'admin';
 };
+
+/**
+ * The file that is kept of an approval: the first one made is given again from then on, whatever the organisation, the project or
+ * whoever approved it is called by then (decision E184). `keep` writes down the one just made and says which is kept: another, where
+ * two were asked for at once. A kept file that storage has lost is made again, and that is an error of ours.
+ */
+async function keptFile(files: FileStore, orgId: string, kept: string | null, make: () => Promise<Uint8Array>, keep: (made: { key: string; sha256: string }) => Promise<string | null>): Promise<Uint8Array> {
+  if (kept) {
+    try {
+      return await files.get(kept);
+    } catch (error) {
+      if (!(error instanceof FileGone)) throw error;
+      log('error', 'report.kept_file_gone', { org: orgId });
+      return make();
+    }
+  }
+  const bytes = await make();
+  const stored = await files.put(orgId, bytes);
+  const first = await keep(stored);
+  return first && first !== stored.key ? files.get(first) : bytes;
+}
 
 /** A file's name without folders or extension, for a template's name. */
 function nameOf(file: string): string {
@@ -123,23 +156,38 @@ export function deliveryRoutes({ env, db, pdf, files, session, orgHeader }: Deps
         return { stale: true as const };
       }
       const facts = await reportFacts(tx, row, await todayOf(tx, row.project_id, env.ALMODEER_TODAY));
-      return { stale: false as const, row, facts, template: template ?? null };
+      const kept = (
+        await tx.execute<{ file_key: string }>(
+          sql`select file_key from report_file where approval_id = ${row.approval_id} and format = ${grant.format} and language = ${grant.language}::document_language
+                and template_id is not distinct from ${template?.id ?? null}::uuid and not for_link`,
+        )
+      ).rows[0];
+      return { stale: false as const, row, facts, template: template ?? null, kept: kept?.file_key ?? null };
     });
     if (!found) return refuse(c, 404, 'not_found');
     if (found.stale) return refuse(c, 409, 'approval_stale');
     const { row, facts, template } = found;
-    let bytes: Uint8Array;
-    try {
+    const make = async () => {
       const content = frozenContent(row);
       const doc = reportDocument(content, facts, grant.language, await frozenLogo(files, content.logo, facts.names.organisation));
-      if (template && grant.format !== 'pdf') {
-        bytes = (await fillReportTemplate(await files.get(template.file_key), doc, pdf)).bytes;
-      } else if (template) {
-        bytes = (await renderReport(doc, 'pdf', pdf, await templateBranding(await files.get(template.file_key), doc, pdf))).bytes;
-      } else {
-        bytes = (await renderReport(doc, grant.format, pdf)).bytes;
-      }
+      if (!template) return (await renderReport(doc, grant.format, pdf)).bytes;
+      const own = await files.get(template.file_key);
+      return (grant.format === 'pdf' ? await renderReport(doc, 'pdf', pdf, await templateBranding(own, doc, pdf)) : await fillReportTemplate(own, doc, pdf)).bytes;
+    };
+    let bytes: Uint8Array;
+    try {
+      bytes = await keptFile(files, row.org_id, found.kept, make, ({ key, sha256 }) =>
+        withContext(db, { userId: grant.userId, orgId: grant.orgId }, async (tx) =>
+          (
+            await tx.execute<{ kept: string | null }>(
+              sql`select app.keep_report_file(${row.id}, ${row.approval_id}::uuid, ${grant.format}, ${grant.language}::document_language, ${template?.id ?? null}::uuid, ${key}, ${sha256}) as kept`,
+            )
+          ).rows[0]!.kept,
+        ),
+      );
     } catch (error) {
+      // Opened again, or approved again, while its file was being made: what was made is not what stands.
+      if (error instanceof Error && ((error.cause as Error | undefined)?.message ?? error.message) === 'approvalStale') return refuse(c, 409, 'approval_stale');
       log('error', 'report.export_failed', { report: id, format: grant.format, error: error instanceof Error ? error.name : 'unknown' });
       return refuse(c, 500, 'export_failed');
     }
@@ -161,6 +209,7 @@ export function deliveryRoutes({ env, db, pdf, files, session, orgHeader }: Deps
     const row = await linkedReport(db, token, language);
     if (!row) return refuse(c, 404, 'not_found');
     const content = FrozenReportContent.parse(row.content);
+    const day = (on: string) => dayOnCalendar(on, todayIn(row.time_zone), todayIn(row.time_zone, env.ALMODEER_TODAY));
     // It names whom its page names: who approved it, and nobody else of the organisation.
     const facts = {
       kind: row.report_kind,
@@ -172,10 +221,18 @@ export function deliveryRoutes({ env, db, pdf, files, session, orgHeader }: Deps
       dated: null,
       preparedBy: null,
       approvedBy: row.approved_by_name,
-      approvedOn: dayOnCalendar(row.approved_on, todayIn('UTC'), todayIn('UTC', env.ALMODEER_TODAY)),
+      approvedOn: day(row.approved_on),
+      corrected: row.replaces_on ? { on: day(row.approved_on), earlier: day(row.replaces_on) } : null,
       names: { organisation: row.org_name, project: row.project_name, code: row.project_code, client: row.party_name, manager: null, sponsor: null },
     };
-    const { bytes } = await renderReport(reportDocument(content, facts, language, await frozenLogo(files, content.logo, row.org_name)), 'pdf', pdf);
+    const bytes = await keptFile(
+      files,
+      row.org_id,
+      row.file_key,
+      async () => (await renderReport(reportDocument(content, facts, language, await frozenLogo(files, content.logo, row.org_name)), 'pdf', pdf)).bytes,
+      ({ key, sha256 }) =>
+        asNoOne(db, async (tx) => (await tx.execute<{ kept: string | null }>(sql`select app.keep_linked_file(${token}, ${language}::document_language, ${key}, ${sha256}) as kept`)).rows[0]!.kept),
+    );
     log('info', 'report.link_file', { language });
     return c.body(new Uint8Array(bytes), 200, {
       'content-type': REPORT_MEDIA_TYPES.pdf,

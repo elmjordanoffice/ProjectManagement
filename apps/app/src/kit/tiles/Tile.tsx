@@ -177,7 +177,7 @@ const HIT = 44;
 const ROUND = 36;
 
 /** The round arrow at a tile's corner: as far from its top as from its side, however many lines the name takes. `beside` a face it stands at the face's height. */
-function CornerArrow({ way, beside = false }: { way: Way; beside?: boolean }) {
+export function CornerArrow({ way, beside = false }: { way: Way; beside?: boolean }) {
   const { c } = useLook();
   const { soft, softHover, line } = useTiled();
   const { words, said, ...to } = way;

@@ -7,7 +7,7 @@ import { titleIn } from '../../reports/frozen';
 import { layoutReport, reportTitle } from '../../reports/layout';
 import { heightOf, ONE_PAGE, ONE_PAGE_ACROSS, roomOf, wordSheetFor } from '../../reports/measure';
 import { papersOf } from '../../reports/onPaper';
-import { clientSample, sponsorSample } from '../../reports/paperSample';
+import { clientSample, corrected, sponsorSample } from '../../reports/paperSample';
 import { PdfRenderer } from '../render';
 import type { PaperDress } from './html';
 import { paperDocx } from './word';
@@ -120,6 +120,14 @@ describe('a report’s paper as a Word file', { timeout: 60_000 }, () => {
     expect(strFromU8((await file([client.en!])).parts['word/footer1.xml']!)).not.toContain('NUMPAGES');
   });
 
+  it('says under its heading that it was corrected, and which version it replaces', async () => {
+    const { layout, xml } = await file(corrected([client.en!, client.ar!]));
+    const said = layout.paragraphs.map((p) => plain(p.text));
+    expect(said).toContain('Corrected on 10 March 2027. This version replaces the one of 3 March.');
+    expect(said).toContain('نسخة مصحّحة في 10 مارس 2027، تحلّ محل نسخة 3 مارس.');
+    expect(plain(xml.replace(/<[^>]+>/g, ' ')).indexOf('Corrected on')).toBeLessThan(plain(xml.replace(/<[^>]+>/g, ' ')).indexOf('What we need from you'));
+  });
+
   it('keeps the sponsor’s to one page by its own reckoning, with long names, many dates and many risks', () => {
     const heavy = papers(
       sponsorSample((s, blocks) => {
@@ -137,6 +145,11 @@ describe('a report’s paper as a Word file', { timeout: 60_000 }, () => {
       expect(heightOf(of, sheet, true)).toBeLessThan(roomOf(sheet));
       // With as many words as this its letters are a little smaller than the printed page's, and never by more than a sixth.
       expect(sheet.text).toBeGreaterThan(((of.length === 2 ? ONE_PAGE_ACROSS : ONE_PAGE).text * 5) / 6);
+      // Corrected since, it says so in a line more, and is still one page, in letters that nobody can tell from those.
+      const again = wordSheetFor(corrected(of), true);
+      expect(again.single).toBe(true);
+      expect(heightOf(corrected(of), again.sheet, true)).toBeLessThan(roomOf(again.sheet));
+      expect(again.sheet.text).toBeGreaterThan(sheet.text * 0.96);
     }
   });
 });

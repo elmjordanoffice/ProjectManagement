@@ -140,7 +140,7 @@ function partHtml(part: PaperPart, language: Locale, sheet: Sheet): string {
 function body({ paper }: PaperVersion, sheet: Sheet): string {
   const l = paper.language;
   return [
-    `<header class="at title"><h1>${said(paper.title, l)}</h1><p>${said(paper.period, l)}</p>${paper.to ? `<p>${said(paper.to, l)}</p>` : ''}</header>`,
+    `<header class="at title"><h1>${said(paper.title, l)}</h1><p>${said(paper.period, l)}</p>${paper.to ? `<p>${said(paper.to, l)}</p>` : ''}${paper.corrected ? `<p class="corrected">${said(paper.corrected, l)}</p>` : ''}</header>`,
     `<div class="at opening">${paper.head ? `<p class="head">${said(paper.head, l)}</p>` : ''}${paper.sub ? `<p class="sub">${said(paper.sub, l)}</p>` : ''}${paper.points.length ? `<ul>${paper.points.map((p) => `<li>${said(p, l)}</li>`).join('')}</ul>` : ''}</div>`,
     ...paper.parts.map((p) => partHtml(p, l, sheet)),
     ...paper.quiet.map((q) => under('nil', words(q.words, l))),
@@ -200,7 +200,7 @@ body{color:${INK};font-family:'Paper Arabic','Paper Latin';font-feature-settings
 .top{display:flex;justify-content:space-between;align-items:center;gap:8mm;color:${MUTE};font-size:9pt;min-height:${LETTERHEAD}mm}
 .top img{display:block}.top .org{color:${INK};font-weight:600}
 .at{margin-inline-start:${at}}
-.title{margin-top:${mm(sheet.aboveTitle)}}.title h1{font-size:${sheet.text}pt;font-weight:600}.title p{color:${MUTE}}
+.title{margin-top:${mm(sheet.aboveTitle)}}.title h1{font-size:${sheet.text}pt;font-weight:600}.title p{color:${MUTE}}.title .corrected{color:${INK};font-weight:600}
 .head{margin-top:${mm(sheet.aboveHead)};font-size:${sheet.head}pt;font-weight:600;letter-spacing:-.016em;text-wrap:balance;line-height:${LEADING.en.head}}
 [lang=ar] .head bdi,[lang=ar] .head .k{display:inline-block}[lang=ar] .head{letter-spacing:0;line-height:${LEADING.ar.head}}
 .sub{margin-top:${small ? 1.6 : 3}mm;font-size:${sheet.sub}pt}

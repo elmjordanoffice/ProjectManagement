@@ -40,7 +40,7 @@ export function useAsk({ matter, projectId, acts, visit, say, today, me, onWrite
     const wrote = of.filter((t) => kept.get(letterOf(t)) === today);
     return say.askedAndWrote(askedOf(of.filter((t) => !wrote.includes(t))), askedOf(wrote));
   };
-  const send = (of: readonly MatterTask[], how: AskedHow) =>
+  const send = (of: readonly MatterTask[], how: AskedHow, by: string = how) =>
     visit.act(
       matter.key,
       async () => {
@@ -50,7 +50,7 @@ export function useAsk({ matter, projectId, acts, visit, say, today, me, onWrite
         const all = [...now, ...reached.asked];
         return { words: sayOf(tasks.filter((t) => t.askedOn === today || all.includes(t.taskId))), undo: reached.undo, asked: all, part: tasks.some((t) => t.needsDay && !all.includes(t.taskId)) };
       },
-      how,
+      by,
     );
 
   // Work that became late since the others were asked can still be asked about.
@@ -63,6 +63,8 @@ export function useAsk({ matter, projectId, acts, visit, say, today, me, onWrite
     isAsked,
     /** What is known of a piece beside whoever has it: the day they gave, that they were asked, or why the button leaves them out. */
     noteOf: (t: MatterTask) => say.known(t) ?? (!onWrite && here.length > 0 && away.includes(t) ? say.aside : undefined),
+    /** Where it was asked about today: in the app or in person, or by a letter. */
+    toldOf: (t: MatterTask) => (isAsked(t) ? say.askedToday(kept.get(letterOf(t)) === today) : null),
     /** What was said of asking, with the way back where it was done on this visit. */
     said,
     /** How many pieces of work that is. */
@@ -71,6 +73,13 @@ export function useAsk({ matter, projectId, acts, visit, say, today, me, onWrite
     ask: here.length > 0 ? ({ children: say.askFor(askedOf(here)), onPress: () => void send(here, 'here'), waiting: busy && chosen === 'here', landing: matter.key } satisfies SecondProps) : null,
     /** The letter to the first of those it can't, and to the others from there. */
     write: to && onWrite ? ({ children: say.writeTo([to.owners[0]!.name]), onPress: () => onWrite(to.taskId), waiting: busy && chosen !== 'here', landing: `${matter.key}:write` } satisfies SecondProps) : null,
+    /** What can be asked of one piece alone, in the list of them: its owner here, or by a letter. */
+    askOne: (t: MatterTask): SecondProps | null =>
+      here.includes(t)
+        ? { children: say.askFor(askedOf([t])), onPress: () => void send([t], 'here', t.taskId), waiting: busy && chosen === t.taskId }
+        : away.includes(t) && onWrite
+          ? { children: say.writeTo([t.owners[0]!.name]), onPress: () => onWrite(t.taskId) }
+          : null,
     /** Without a letter, that they were asked in person, and why. */
     inPerson: away.length > 0 && !onWrite ? inPerson : null,
     apart: (away.length > 0 && here.length === 0 && !onWrite ? { note: say.unreached(askedOf(away)), ...(said || yours.length > 0 ? { act: inPerson } : null) } : undefined) satisfies LeadFootProps['apart'],

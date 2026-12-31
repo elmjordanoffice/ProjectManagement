@@ -412,7 +412,7 @@ As benefits are read (`docs/spaces-and-registers.md` section 16), since values a
 
 ### 5.10 In reports and Ask
 
-- **The closure report's benefits block** and any report holding `{{benefits}}` carry each benefit's latest value with its period and its state in section 5.4's words. Benefits are register entries, so for a client audience only those marked safe to share outside are in by default, and others are flagged (`docs/reports-and-sponsor.md` section 12.3).
+- **The closure report's benefits block** and any report holding `{{benefits}}` carry each benefit's latest value with its period and its state in section 5.4's words. One marked as met whose values reached its target says so once, by its values; one marked as met short of its target says both. Benefits are register entries, so for a client audience only those marked safe to share outside are in by default, and others are flagged (`docs/reports-and-sponsor.md` section 12.3).
 - **Ask** may cite a benefit as it already does; values are not given to Ask in this step (section 13).
 - **"Since you last looked"** gains a benefit's verdict, for those who read the benefit.
 

@@ -81,6 +81,8 @@ export function AddPanel({ adding, first = null, parties, tags, hasContract, dep
   // What was typed under "More" is seen when it is back.
   const [more, setMore] = useState(() => [datedOn, tag].some((typed) => typed.trim() !== '') || [chosen, roles, readers].some((all) => all.length > 0));
   const [refused, setRefused] = useState<Refusal | null>(null);
+  /** The line broke before an answer about this file came, so it may be there already. */
+  const [unsure, setUnsure] = useState(false);
   const atPress = useGoOn();
   const readable = !file || WORDED.test(file.name);
   // Only words can be read, so a picture is kept whatever was chosen.
@@ -91,6 +93,7 @@ export function AddPanel({ adding, first = null, parties, tags, hasContract, dep
   const take = (picked: PickedFile | null) => {
     if (!picked) return;
     setFile(picked);
+    setUnsure(false);
     setRefused(picked.size !== null && picked.size > MOST ? { words: m.upload.tooLarge } : null);
     form.change((now) => withFile(now, picked.name, BEGINS));
     if (!isWriting()) land('chosen');
@@ -108,10 +111,10 @@ export function AddPanel({ adding, first = null, parties, tags, hasContract, dep
       const said = named ?? (title || nameFrom(file.name));
       const refuse = (why: Refusal) => (goOn(() => setRefused(why), saidOf(locale, said, why.words), 'error'), null);
       /** Whether it is there after all shows in the page behind. Sent again, one that is there already is known by the server. */
-      const lost = (unanswered: unknown) => (void reread(), refuse({ words: saveErrorText({ m }, unanswered), again: true }));
+      const lost = (unanswered: unknown) => (setUnsure(true), void reread(), refuse({ words: saveErrorText({ m }, unanswered), again: true }));
       const added = (id: string): Added => (form.letGo(), { id, name: said, read: reads });
       if (reads) {
-        const r = await uploadDocument(project.id, file, adding.is === 'contract' ? 'contract' : adding.is === 'named' ? 'annex' : kind, title, { read: true });
+        const r = await uploadDocument(project.id, file, adding.is === 'contract' ? 'contract' : adding.is === 'named' ? 'annex' : kind, title, { read: true, again: unsure });
         if (r.ok) return added(r.id);
         if (r.unanswered) return lost(r.unanswered);
         const errors = { no_file: m.upload.noFile, too_large: m.upload.tooLarge, unsupported: m.upload.unsupported, duplicate: m.upload.duplicate, not_allowed: m.common.notAllowed, failed: m.upload.failed };

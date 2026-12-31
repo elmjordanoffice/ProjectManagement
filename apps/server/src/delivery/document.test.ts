@@ -18,6 +18,7 @@ const facts: ReportFacts = {
   preparedBy: 'Layla Haddad',
   approvedBy: 'Layla Haddad',
   approvedOn: '2027-03-10',
+  corrected: null,
   names: { organisation: 'Sarab Systems', project: 'Qamar patient portal', code: 'QPP', client: 'Qamar Health Cluster', manager: 'Layla Haddad', sponsor: 'Omar Saleh' },
 };
 
@@ -63,6 +64,13 @@ describe('points drafted in each language on its own', () => {
   it('writes the sums of a report as they stood when it was approved, however the app writes them now', () => {
     const doc = reportDocument(content([{ en: 'SAR 406,500.00 is spent.', ar: 'صُرف 406,500.00 ريال.' }]), facts, 'both', null);
     expect(listsOf(doc)).toEqual([[['SAR 406,500.00 is spent.']], [['صُرف 406,500.00 ريال.']]]);
+  });
+
+  it('says in each language that it replaces a version somebody may have read, also where a template has only its period', () => {
+    const doc = reportDocument(content([{ en: 'One.', ar: 'واحد.' }]), { ...facts, corrected: { on: '2027-03-10', earlier: '2027-03-10' } }, 'both', null);
+    expect(doc.versions.map((v) => v.corrected)).toEqual(['Corrected on 10 March 2027. This version replaces the one given earlier that day.', 'نسخة مصحّحة في 10 مارس 2027، تحلّ محل النسخة السابقة في اليوم نفسه.']);
+    for (const v of doc.versions) expect(v.fields['report.period']).toBe(`${v.period}. ${v.corrected}`);
+    expect(reportDocument(content([{ en: 'One.', ar: 'واحد.' }]), facts, 'both', null).versions.map((v) => v.corrected)).toEqual([null, null]);
   });
 
   it('still refuses a language the report is not in', () => {

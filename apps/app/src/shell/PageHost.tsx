@@ -111,7 +111,9 @@ export function PageHost({ scroller, beside, children }: {
     <Ground of={ground} style={whole}>
       <ScrollView
         ref={host}
-        style={told || fills ? web({ overflow: 'hidden' }) : kept}
+        // `hidden` can still be scrolled by whatever brings a part of the page into sight, and nobody could scroll it back: an
+        // archived project's line would be gone over the top. `clip` can't be scrolled at all.
+        style={told || fills ? web({ overflow: 'clip' }) : kept}
         contentContainerStyle={told ? whole : fills ? [whole, room] : room}
       >
         <View style={told || fills ? whole : { width: '100%', maxWidth: PAGE_WIDTH }}>

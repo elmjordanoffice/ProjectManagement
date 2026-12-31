@@ -11,7 +11,7 @@ import { OnTile, useTiled } from './look';
 const RADIUS = 22;
 
 /**
- * A space's pages on a phone, right under the line at the head of its home: two to a row, and one where the letters are large.
+ * A space's pages on a phone, right after what leads its home: two to a row, and one where the letters are large.
  * Where their number is odd the first has a row to itself, so that none is left with a hole beside it.
  */
 export function PageTiles({ label, pages }: PageTilesProps) {

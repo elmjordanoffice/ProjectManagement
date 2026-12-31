@@ -296,11 +296,12 @@ test('search says nothing was found only once it has looked, looks across all pr
   // The page is about no project, so the one that is open is named.
   await expect(page.getByRole('button', { name: 'Qamar lab results app', exact: true, pressed: false })).toBeVisible();
   await field.fill('zebra crossing');
-  const none = page.getByText('Nothing here mentions “zebra crossing”');
+  const none = page.getByText(/^Nothing .*mentions “zebra crossing”$/);
   await page.waitForTimeout(1500);
   await expect(none).toHaveCount(0);
   answer();
-  await expect(none).toBeVisible();
+  // It says what it has looked through, since tasks and commitments are looked for in one project at a time.
+  await expect(none).toHaveText('Nothing in the documents, the registers or the library mentions “zebra crossing”');
   await field.fill('Who on the team is the slowest?');
   await page.getByRole('option', { name: 'Ask Deputy: Who on the team is the slowest?' }).click();
   const outcome = page.getByRole('region', { name: 'What Ask found' });

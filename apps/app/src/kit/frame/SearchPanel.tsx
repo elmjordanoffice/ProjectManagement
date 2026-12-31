@@ -12,6 +12,7 @@ import { useFollow } from '../follow';
 import type { Press } from '../hand';
 import { useLook } from '../look';
 import { Act, Acts, WayOut } from '../parts/Buttons';
+import { Layer } from '../parts/Layer';
 import { useWayBack } from '../parts/wayBack';
 import { Target } from '../Target';
 import { Words } from '../Words';
@@ -40,23 +41,33 @@ export function SearchPanel(props: SearchPanelProps) {
   const phone = layout === 'phone';
   const dims = { colour: c.scrim, onPress: onClose };
   const goes = useWindowGoes();
-  useWayBack(phone, onClose);
+  useWayBack(phone && !isWeb, onClose);
+  const shown = phone ? (
+    <Grown how="menu" place="search" corner={dir === 'rtl' ? '25% 5%' : '75% 5%'} dims={dims} style={{ position: 'absolute', inset: 0 }}>
+      <Glass kind="panel" radius={0} stands="whole" style={{ flex: 1 }} inner={{ paddingTop: insets.top, paddingBottom: insets.bottom }}>
+        <Inside {...props} />
+      </Glass>
+    </Grown>
+  ) : (
+    <Grown how="menu" place="search" corner="center top" dims={dims} style={{ marginTop: TOP, width: WIDTH, maxWidth: window.width - 48 }}>
+      <Glass kind="panel" radius={corners.card} style={{ maxHeight: window.height - TOP - 16 }}>
+        <Inside {...props} />
+      </Glass>
+    </Grown>
+  );
+  // In a browser it is one of the layers over the page: what opens in it, an answer's menu or its mark, stands over it, and Escape closes that alone.
+  if (isWeb)
+    return (
+      <Layer modal onClose={onClose}>
+        <View role="dialog" aria-modal aria-label={m.nav.search} style={[{ position: 'absolute', inset: 0, zIndex: 40, direction: dir, alignItems: 'center' }, web({ position: 'fixed' })]}>
+          {shown}
+        </View>
+      </Layer>
+    );
   return (
-    <Modal visible transparent {...goes} onRequestClose={onClose} {...domProps({ 'aria-label': m.nav.search })}>
+    <Modal visible transparent {...goes} onRequestClose={onClose}>
       <View onAccessibilityEscape={onClose} style={{ flex: 1, direction: dir, alignItems: 'center' }}>
-        {phone ? (
-          <Grown how="menu" place="search" corner={dir === 'rtl' ? '25% 5%' : '75% 5%'} dims={dims} style={{ position: 'absolute', inset: 0 }}>
-            <Glass kind="panel" radius={0} stands="whole" style={{ flex: 1 }} inner={{ paddingTop: insets.top, paddingBottom: insets.bottom }}>
-              <Inside {...props} />
-            </Glass>
-          </Grown>
-        ) : (
-          <Grown how="menu" place="search" corner="center top" dims={dims} style={{ marginTop: TOP, width: WIDTH, maxWidth: window.width - 48 }}>
-            <Glass kind="panel" radius={corners.card} style={{ maxHeight: window.height - TOP - 16 }}>
-              <Inside {...props} />
-            </Glass>
-          </Grown>
-        )}
+        {shown}
       </View>
     </Modal>
   );

@@ -76,3 +76,19 @@ export function daysOf(of: Reports, most: number): ReportDay[] {
   const last = [...of.sent].filter((r) => r.sentOn).sort((a, b) => b.sentOn!.localeCompare(a.sentOn!)).slice(0, Math.max(0, most - asked.length));
   return [...last.map((r) => asDay(r, 'sent', r.sentOn!)), ...asked].sort((a, b) => a.on.localeCompare(b.on));
 }
+
+/** What a tile of the managers' reports lists: every report that waits, or else the days they lie on. */
+export interface ToShow {
+  waiting: readonly ReportListRow[];
+  days: readonly ReportDay[];
+}
+
+/** Null while no report waits and none has its day. At the most `most` days. */
+export function toShow(of: Reports, most: number): ToShow | null {
+  const lead = leadOf(of);
+  const waiting = [...('report' in lead && lead.report ? [lead.report] : []), ...othersWaiting(of, lead)];
+  // A day that went by with nothing prepared has no report to open, so the days themselves are shown.
+  if (waiting.length > 0 && !(lead.is === 'late' && !lead.report)) return { waiting, days: [] };
+  const days = daysOf(of, most);
+  return days.length > 0 ? { waiting: [], days } : null;
+}

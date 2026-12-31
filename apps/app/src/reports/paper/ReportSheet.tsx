@@ -61,6 +61,7 @@ export function ReportSheet({ paper, from, logo, project, foot, opens, noteOf, h
                 {paper.to}
               </Words>
             ) : null}
+            {paper.corrected ? <Words weight="600">{paper.corrected}</Words> : null}
           </View>
           {head ? (
             <Noted ref={spot?.(OPENING)} notes={opening ? [{ key: OPENING, at: 'title', ...opening }] : []}>

@@ -391,8 +391,8 @@ export interface SlipsProps {
 export interface ProjectEnd {
   id: string;
   name: string;
-  /** How it stands, as a stone and its word; null where the reader isn't told, or there is no status yet. */
-  status: { stone: Extract<StoneState, 'done' | 'risk' | 'late'>; words: string } | null;
+  /** How it stands, as a stone and its word; without the stone where it has no status yet, and null where the reader isn't told. */
+  status: { stone: Extract<StoneState, 'done' | 'risk' | 'late'> | null; words: string } | null;
   /** A line under its name. */
   note?: string | null;
   start: Day | null;

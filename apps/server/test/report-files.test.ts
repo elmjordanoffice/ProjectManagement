@@ -68,8 +68,8 @@ async function upload(who: Who, route: string, name: string, bytes: Uint8Array, 
   return { status: res.status, body: (await res.json()) as Record<string, unknown> };
 }
 
-const download = async (url: string) => {
-  const res = await built.app.fetch(new Request(`http://localhost:8787${url}`));
+const download = async (url: string, { app } = built) => {
+  const res = await app.fetch(new Request(`http://localhost:8787${url}`));
   return { status: res.status, bytes: new Uint8Array(await res.arrayBuffer()), type: res.headers.get('content-type') };
 };
 
@@ -384,9 +384,10 @@ describe('the live link (C5)', { timeout: 60_000 }, () => {
     const history = await api('hana').reportDelivery.links.query({ id: REPORT_FILES.client });
     expect(history.canManage).toBe(false);
     expect(history.links[0]).toMatchObject({ madeBy: 'Layla Haddad', madeOn: TODAY, expiresOn: '2027-03-17', state: 'live', opens: 2, lastOpenedOn: TODAY });
-    // Opens are audited with ids only.
+    // Opens are audited with ids only, among them the approval that was shown.
     const audits = (await run("select details from audit_event where action = 'report_link.open' order by at, cmin::text::bigint")).rows.map((r) => r.details);
-    expect(audits.at(-1)).toEqual({ report: REPORT_FILES.client });
+    const approval = (await run('select id from outgoing_approval where outgoing_id = $1 order by approved_at desc, id desc limit 1', [REPORT_FILES.client])).rows[0].id;
+    expect(audits.at(-1)).toEqual({ report: REPORT_FILES.client, approval });
   });
 
   it('gives the report as a PDF in the language it is read in, which is no opening of the page', async () => {
@@ -436,22 +437,150 @@ describe('the live link (C5)', { timeout: 60_000 }, () => {
     expect(await api(null).liveLink.open.mutate({ token: 'not a token' })).toEqual({ available: false, organisation: null });
   });
 
-  it('opens nothing once the report was approved again with other content, and is not listed as one that opens', async () => {
-    const made = await api('layla').reportDelivery.makeLink.mutate({ id: REPORT_FILES.steering, days: 30 });
-    const stateOf = async (linkId: string) => (await api('layla').reportDelivery.links.query({ id: REPORT_FILES.steering })).links.find((l) => l.id === linkId)!.state;
+  it('shows what was approved last: while the report is open again the version before, never the draft, and once the new one is approved that, which says which it replaces', async () => {
+    const id = REPORT_FILES.steering;
+    const made = await api('layla').reportDelivery.makeLink.mutate({ id, days: 30 });
+    const links = () => api('layla').reportDelivery.links.query({ id });
+    const stateOf = async (linkId: string) => (await links()).links.find((l) => l.id === linkId)!.state;
+    const opened = async (url = made.url) => {
+      const page = await api(null).liveLink.open.mutate({ token: tokenOf(url) });
+      return page.available ? { words: JSON.stringify(page), corrected: page.versions[0]!.paper.corrected ?? null } : page;
+    };
+    const [before, after] = ['Project kick-off was completed on 17 January 2027.', 'Project kick-off was completed on 18 January 2027.'];
+    const risk = 'Scope disputes because Annex A is missing.';
     expect(await stateOf(made.linkId)).toBe('live');
+    const first = await opened();
+    expect(first).toMatchObject({ words: expect.stringContaining(before) });
+    expect(first).toMatchObject({ words: expect.stringContaining(risk) });
+
+    // Opened again and corrected, with a part left out that is for us alone.
     await asOwner(async () => {
       await run("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)", [DEMO.users.layla.id, DEMO.org]);
-      await run('select app.reopen_outgoing($1, (select version from outgoing where id = $1))', [REPORT_FILES.steering]);
-      await run("update outgoing set content = jsonb_set(content, '{blocks,1,parts,0,text,en}', $2::jsonb) where id = $1", [REPORT_FILES.steering, JSON.stringify('Project kick-off was completed on 18 January 2027.')]);
+      await run('select app.reopen_outgoing($1, (select version from outgoing where id = $1))', [id]);
+      await run(
+        `update outgoing set content = jsonb_set(jsonb_set(content, '{blocks,1,parts,0,text,en}', $2::jsonb), '{blocks}',
+           (select jsonb_agg(b order by n) from jsonb_array_elements(jsonb_set(content, '{blocks,1,parts,0,text,en}', $2::jsonb)->'blocks') with ordinality x(b, n) where b->>'key' <> 'risks')) where id = $1`,
+        [id, JSON.stringify(after)],
+      );
     });
-    expect(await stateOf(made.linkId)).toBe('older');
-    await asOwner(() => approveReport(run, REPORT_FILES.steering));
-    expect(await stateOf(made.linkId)).toBe('older');
-    expect(await api(null).liveLink.open.mutate({ token: tokenOf(made.url) })).toEqual({ available: false, organisation: 'Sarab Systems' });
-    const fresh = await api('layla').reportDelivery.makeLink.mutate({ id: REPORT_FILES.steering, days: 30 });
+    expect(await stateOf(made.linkId)).toBe('live');
+    expect(await links()).toMatchObject({ party: 'Qamar Health Cluster', approved: false, showing: TODAY });
+    expect(await opened()).toEqual(first);
+    /** The words of the PDF that the link gives, a sentence that breaks over two lines whole. */
+    const inFile = async () => {
+      const read = await readPdf((await download((await api(null).liveLink.file.mutate({ token: tokenOf(made.url), language: 'en' }))!.url)).bytes);
+      if ('refused' in read) throw new Error(read.refused);
+      return read.paragraphs.map((p) => p.text).join(' ');
+    };
+    expect(await inFile()).toContain(before);
+
+    await asOwner(() => approveReport(run, id));
+    expect(await stateOf(made.linkId)).toBe('live');
+    const second = await opened();
+    expect(second).toMatchObject({ words: expect.stringContaining(after), corrected: 'Corrected on 10 March 2027. This version replaces the one given earlier that day.' });
+    expect(second).not.toMatchObject({ words: expect.stringContaining(risk) });
+    expect(JSON.stringify(second)).not.toContain(before);
+    const corrected = await inFile();
+    expect(corrected).toContain(after);
+    expect(corrected).toContain('This version replaces the one');
+    expect(corrected).not.toContain(risk);
+
+    // Stopped, it opens neither; one made now opens what stands.
+    await api('layla').reportDelivery.revokeLink.mutate({ linkId: made.linkId });
+    expect(await opened()).toEqual({ available: false, organisation: 'Sarab Systems' });
+    const fresh = await api('layla').reportDelivery.makeLink.mutate({ id, days: 30 });
     expect(await stateOf(fresh.linkId)).toBe('live');
-    expect((await api(null).liveLink.open.mutate({ token: tokenOf(fresh.url) })).available).toBe(true);
+    expect(await opened(fresh.url)).toMatchObject({ words: expect.stringContaining(after) });
+  });
+});
+
+describe('the day a report was approved, for whoever opens its live link', { timeout: 60_000 }, () => {
+  // On the real calendar: the day comes from the project's time zone alone, and not from the date the other tests are pinned to.
+  let real: ReturnType<typeof createApp>;
+  beforeAll(() => {
+    real = createApp(loadEnv(baseEnv), pools, { ai: () => ({ available: false, reason: 'off', effort: 'high' }) });
+  });
+  afterAll(async () => {
+    await real?.pdf.stop();
+  });
+
+  it.each([
+    { place: 'Riyadh, already the next day', zone: 'Asia/Riyadh', at: '2027-03-08T23:30:00Z', day: '2027-03-09', said: '9 March 2027' },
+    { place: 'New York, still the day before', zone: 'America/New_York', at: '2027-03-09T02:30:00Z', day: '2027-03-08', said: '8 March 2027' },
+  ])('is the day it was in $place, on its page and in its PDF', async ({ zone, at, day, said }) => {
+    const id = REPORT_FILES.client;
+    const approval = (await run('select id, approved_at from outgoing_approval where outgoing_id = $1 order by approved_at desc, id desc limit 1', [id])).rows[0];
+    const was = (await run('select time_zone from project where id = $1', [DEMO.project])).rows[0].time_zone as string;
+    const setTo = async (timeZone: string, approvedAt: Date | string) => {
+      await run('update project set time_zone = $2 where id = $1', [DEMO.project, timeZone]);
+      await run('update outgoing_approval set approved_at = $2 where id = $1', [approval.id, approvedAt]);
+      // A file made of the approval is kept, and would go on saying the day it said.
+      await run('delete from report_file where report_id = $1', [id]);
+    };
+    const { url } = await api('layla').reportDelivery.makeLink.mutate({ id, days: 7 });
+    const token = url.split('/r/')[1]!;
+    const anyone = clientFor(real.app, null);
+    await setTo(zone, at);
+    try {
+      const page = await anyone.liveLink.open.mutate({ token });
+      const file = await download((await anyone.liveLink.file.mutate({ token, language: 'en' }))!.url, real);
+      const read = await readPdf(file.bytes);
+      if (!page.available || 'refused' in read) throw new Error('unavailable');
+      const words = read.paragraphs.map((p) => p.text).join(' ').replace(/\s+/g, ' ');
+      expect({ page: page.approvedOn, file: /Approved by Layla Haddad,? (?:on )?(\d+ \w+ \d{4})/.exec(words)?.[1] ?? words }).toEqual({ page: day, file: said });
+    } finally {
+      await setTo(was, approval.approved_at);
+    }
+  });
+});
+
+describe('a file that was made of an approval (decision E184)', { timeout: 120_000 }, () => {
+  const taken = async (id: string, format: ReportFormat, language: ReportLanguage = 'en') => (await download((await linkFor(id, format, language)).url)).bytes;
+  const stored = async (id: string) => (await run('select format, language, for_link, file_key from report_file where report_id = $1 order by made_at, id', [id])).rows as { format: string; language: string; for_link: boolean; file_key: string }[];
+
+  it('is given again as it was, whatever changed since, and by the link as by the manager', async () => {
+    const id = REPORT_FILES.client;
+    const first = { pdf: await taken(id, 'pdf'), docx: await taken(id, 'docx') };
+    await run("update organisation set name = 'Sarab Systems Holding' where id = $1", [DEMO.org]);
+    try {
+      expect(await taken(id, 'pdf')).toEqual(first.pdf);
+      expect(await taken(id, 'docx')).toEqual(first.docx);
+      const made = await api('layla').reportDelivery.makeLink.mutate({ id, days: 7 });
+      const byLink = async (language: 'en' | 'ar') => (await download((await api(null).liveLink.file.mutate({ token: made.url.split('/r/')[1]!, language }))!.url)).bytes;
+      expect(await byLink('en')).toEqual(first.pdf);
+      // The other way round too: what the link gave first is what the manager gives.
+      await run("delete from report_file where report_id = $1 and language = 'ar' and format = 'pdf'", [id]);
+      expect(await taken(id, 'pdf', 'ar')).toEqual(await byLink('ar'));
+      expect((await stored(id)).filter((f) => f.format === 'pdf' && f.language === 'ar')).toHaveLength(1);
+    } finally {
+      await run("update organisation set name = 'Sarab Systems' where id = $1", [DEMO.org]);
+    }
+  });
+
+  it('is one file where two ask at once, and the other leaves storage', async () => {
+    const id = REPORT_FILES.monthly;
+    await run('delete from report_file where report_id = $1', [id]);
+    const [a, b] = await Promise.all([taken(id, 'pptx'), taken(id, 'pptx')]);
+    expect(a).toEqual(b);
+    expect(await stored(id)).toHaveLength(1);
+    expect(await namedUnknown(owner)).toEqual([]);
+  });
+
+  it('goes when another version is approved in its place', async () => {
+    const id = REPORT_FILES.steering;
+    await taken(id, 'pdf');
+    const old = await stored(id);
+    expect(old.length).toBeGreaterThan(0);
+    await asOwner(async () => {
+      await run("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)", [DEMO.users.layla.id, DEMO.org]);
+      await run('select app.reopen_outgoing($1, (select version from outgoing where id = $1))', [id]);
+      await run("update outgoing set title = 'Steering committee pack, March 2027 (third)' where id = $1", [id]);
+    });
+    // While it is open again the version before is still there for its link.
+    expect(await stored(id)).toEqual(old);
+    await asOwner(() => approveReport(run, id));
+    expect(await stored(id)).toEqual([]);
+    expect((await run('select count(*)::int as n from conversation_file_removed where file_key = any($1::text[])', [old.map((f) => f.file_key)])).rows[0].n).toBe(old.length);
   });
 });
 

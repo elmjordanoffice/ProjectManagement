@@ -28,13 +28,14 @@ export function useQuestion(id: string | undefined) {
 /** What the search that Ask ran found: how many lines, or that they are still looked for or couldn't be read. */
 export type Lines = number | 'looking' | 'unread';
 
-/** Why a question has no answer, and where to look or what to do instead. Where lines were found all the same, it never says that there are none. */
-function useNone(again: () => void, lines: Lines, projectId: string | null): (q: Question) => SearchAnswerProps['none'] {
+/** Why a question has no answer, and where to look, in the project it was asked of, or what to do instead. Where lines were found all the same, it never says that there are none. */
+function useNone(again: () => void, lines: Lines, projectId: string | null, open: Open): (q: Question) => SearchAnswerProps['none'] {
   const { locale, m } = useLook();
   const { pages } = useNav();
   const w = frameWords(locale).search;
   const has = (key: string) => pages.some((p) => p.key === key);
   const { finish } = useFinish(projectId ?? undefined);
+  const to = (href: string, words: string) => ({ words, ...open(projectId, href) });
   return ({ state, answer }) => {
     if (state === 'waiting') return null;
     if (state === 'failed') return { words: m.ask.failed, way: { onPress: again, words: m.common.retry } };
@@ -43,13 +44,14 @@ function useNone(again: () => void, lines: Lines, projectId: string | null): (q:
     const refusal = answer.refusal ?? 'outside_records';
     const { words, why } = w.refused[refusal];
     // What is late stands on Commitments, for everyone alike, and the likely finish on the project's health.
-    if (refusal === 'person' && has('commitments')) return { words, why: why ?? undefined, way: { href: `${PAGE_HREF.commitments}?view=list&filter=risk`, words: m.find.palette.atRisk } };
-    if (refusal === 'not_a_question' && has('notHeard')) return { words, why: interpolate(m.ask.where.letter, { page: m.notHeard.title }), way: { href: PAGE_HREF.notHeard, words: m.notHeard.title } };
+    if (refusal === 'person' && has('commitments')) return { words, why: why ?? undefined, way: to(`${PAGE_HREF.commitments}?view=list&filter=risk`, m.find.palette.atRisk) };
+    if (refusal === 'not_a_question' && has('notHeard')) return { words, why: interpolate(m.ask.where.letter, { page: m.notHeard.title }), way: to(PAGE_HREF.notHeard, m.notHeard.title) };
     if (answer.place !== 'forecast') return { words, why: why ?? undefined };
     const page = m.sponsor.report.pages.health;
+    const health = has('health') ? to(PAGE_HREF.health, page) : undefined;
     // What is finished has no likely finish left to look for.
-    if (projectId && finish?.finished) return { words: finishedText(locale, finish.finished.on, finish.finished.days), way: has('health') ? { href: PAGE_HREF.health, words: page } : undefined };
-    return { words, why: interpolate(m.ask.where.forecast, { page }), way: has('health') ? { href: PAGE_HREF.health, words: page } : undefined };
+    if (projectId && finish?.finished) return { words: finishedText(locale, finish.finished.on, finish.finished.days), way: health };
+    return { words, why: interpolate(m.ask.where.forecast, { page }), way: health };
   };
 }
 
@@ -115,7 +117,7 @@ export function Answer({ id, lost, lines, everywhere, open, onAgain, onRemoved }
   const w = frameWords(locale).search;
   const { data: q, isError: unread, refetch } = useQuestion(id);
   const acts = useActsOf(q, onRemoved);
-  const none = useNone(onAgain, lines, q?.projectId ?? null);
+  const none = useNone(onAgain, lines, q?.projectId ?? null, open);
   const where = useWhere(everywhere);
   const unanswered = { sentences: [], language: locale, sources: [], judged: null } as const;
   if (lost) return <SearchAnswer {...unanswered} none={{ words: w.unsent, way: { onPress: onAgain, words: m.common.retry } }} />;

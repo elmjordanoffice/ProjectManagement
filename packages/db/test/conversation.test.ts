@@ -971,6 +971,8 @@ describe('writing leaves no trace', () => {
         'search_memory', 'archive_items', 'add_archive_file', 'delete_project',
         // The files of a removed comment go the way a message's do: their keys are written down for the sweep, and nothing is read (migration 0185).
         'let_removed_files_go',
+        // A report's replaced file goes the way a removed comment's does: its key is written down for the sweep, and nothing is read (migration 0210).
+        'keep_linked_file', 'keep_report_file', 'let_report_file_go',
       ].sort();
       expect((await named([...CONVERSATION_TABLES, 'conversation_file_removed', 'message_proposal'])).sort()).toEqual(STEP);
       expect(await named(['announcement_read'])).toEqual(['end_announcement', 'got_it', 'remove_message', 'sweep_conversation']);

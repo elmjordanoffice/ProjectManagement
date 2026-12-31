@@ -28,6 +28,9 @@ export const pushing = (matters: readonly Matter[], today: string): Matter[] => 
   ]),
 ];
 
+/** Whether the first thing of the day is to check what was read in the contract. All else comes after that, and not when there is time. */
+export const opensWithFacts = (matters: readonly Matter[], today: string): boolean => pushing(matters, today)[0]?.kind === 'facts';
+
 /** What the page says of itself where nothing pushes: a contract date just met, or what a project needs before anything can come due. */
 export type Opening = { kind: 'met'; met: DateMet } | { kind: 'contract' } | { kind: 'plan' };
 

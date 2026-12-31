@@ -51,10 +51,12 @@ export function DecideTile({ matter, managerName }: { matter: DecideMatter; mana
   const leave = useLeave(matter);
   const { ask } = matter;
   const phone = layout === 'phone';
+  const page = go({ href: `/run/decisions/${ask.id}` });
+  const about = say.about(words.matter.openDecision, ask.question);
   return (
     <Tile tone="lead" size="lead">
       <HandSays high={SAID}>
-        <LeadLine {...say.forDecision(ask.decideBy ? calendarDaysBetween(today, ask.decideBy) : null)} />
+        <LeadLine {...say.forDecision(ask.decideBy ? calendarDaysBetween(today, ask.decideBy) : null)} open={phone ? undefined : { ...page, words: words.matter.openDecision, said: about }} />
         <View style={{ marginTop: phone ? 12 : 18, gap: 6 }}>
           <Place id={ask.id}>
             <Words as="name" record="whole" heading={3} balance>
@@ -84,9 +86,11 @@ export function DecideTile({ matter, managerName }: { matter: DecideMatter; mana
           {say.ask}
         </Second>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-          <Third {...go({ href: `/run/decisions/${ask.id}` })} said={say.about(words.matter.openDecision, ask.question)}>
-            {words.matter.openDecision}
-          </Third>
+          {phone ? (
+            <Third {...page} said={about}>
+              {words.matter.openDecision}
+            </Third>
+          ) : null}
           {leave ? (
             <Third onPress={leave.press} landing={matter.key} said={say.about(leave.words, ask.question)}>
               {leave.words}

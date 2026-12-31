@@ -9,6 +9,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { interpolate, type Messages } from '@almodeer/i18n';
+import { readBeside } from '../lib/beside';
 import { usePathname } from '../lib/here';
 import { undoing } from '../lib/instant/naming';
 import { useChanges } from '../lib/instant/Provider';
@@ -83,7 +84,7 @@ export function UndoProvider({ keys = false, children }: { keys?: boolean; child
     /** Why a step couldn't be taken back or made again: `gone` where the record isn't as it was left. */
     const why = (error: unknown, gone: string) => (error instanceof UndoRefused ? error.message || gone : REFUSED.has(errorCode(error) ?? '') ? gone : saveErrorText({ m }, error));
 
-    /** The pages read again beside the turns: the next one waits for what the server answers to this change, and for no reading. */
+    /** The pages read again beside the turns: the next one waits for what the server answers to this change, and for no reading, the step's own neither. */
     const reread = () => void freshenFromPlan(qc, trpc);
 
     const back = async (step: KeptStep) => {
@@ -96,7 +97,7 @@ export function UndoProvider({ keys = false, children }: { keys?: boolean; child
           if (now) history.landedAgain(step.id, 'before', now);
           return;
         }
-        history.reverted(scope, step, await step.revert(step.after));
+        history.reverted(scope, step, await readBeside(() => step.revert(step.after)));
         say.success(words(step, m.feel.undone, m.plan.undone));
       } catch (error) {
         history.drop(step.id);
@@ -107,7 +108,7 @@ export function UndoProvider({ keys = false, children }: { keys?: boolean; child
 
     const forth = async (step: KeptStep) => {
       try {
-        const landing = step.reapply!(step.before);
+        const landing = step.drawn ? step.reapply!(step.before) : readBeside(() => step.reapply!(step.before));
         if (step.drawn) {
           history.reapplied(scope, step, null);
           say.success(words(step, m.feel.redone, m.plan.redone));
@@ -198,7 +199,9 @@ export const useSteps = (): Steps => useKept().steps;
 
 /**
  * For a change a page saves itself: once the server has it, `did(words, undo, redo)` keeps its step and gives the press for the
- * Undo beside those words. `undo` and `redo` call the server and throw when it refuses. Never for what was approved, sent or signed.
+ * Undo beside those words. `undo` and `redo` call the server and throw when it refuses. What they ask for again is read beside them
+ * (`lib/beside.ts`), so what comes after it in them comes with the server's answer: what the page says of the change goes then, and
+ * whatever would be missing until the page is read is put there. Never for what was approved, sent or signed.
  */
 export function useDid(): (words: string, undo: () => Promise<unknown>, redo?: () => Promise<unknown>) => () => void {
   const { keep, undoOf } = useSteps();

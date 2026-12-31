@@ -20,6 +20,7 @@ import { useDone } from '../hand/done';
 import { DoneLine } from '../hand/DoneLine';
 import { HandPage, type Quiet, type Waiting } from '../hand/HandPage';
 import { horizonOf } from '../hand/horizon';
+import { inTurn } from '../hand/order';
 import { ContractNext } from '../hand/Parts';
 import { Kept } from '../hand/Passes';
 import { Morning } from '../morning/Morning';
@@ -112,19 +113,16 @@ function useSponsorStands({ data, isError, error, refetch }: Home, { leads, prev
 /** How high the thing in hand is, whatever they are asked. */
 const HIGH = { phone: 452, wide: 486 } as const;
 
-/** What waits for them: the decisions first, and then the values of the benefits they own. */
+/** What waits for them, in turn (`hand/order.ts`): the decisions first, and then the values of the benefits they own. */
 function useWaits(managerName: string | null): Waiting[] {
   const { hand, visit } = useDayPage();
   const says = useSays();
-  return visit.shown
-    .filter((matter) => !visit.gone(matter.key))
-    .flatMap((matter): Waiting[] => {
-      const day = matter.on === null ? null : hand.byDay(matter.on);
-      if (matter.kind === 'decide') return [{ key: matter.key, hand: () => <DecideTile matter={matter} managerName={managerName} />, tile: (size) => <DecideNext matter={matter} size={size} />, words: matter.ask.question, by: day?.words ?? null, late: day?.late ?? false }];
-      if (matter.kind === 'value') return [{ key: matter.key, hand: () => <AsideTile matter={matter} lead />, tile: (size) => <AsideTile matter={matter} size={size} />, words: matter.value.title, by: spoken(says(matter)), late: false }];
-      return [];
-    })
-    .sort((a, b) => Number(a.key.startsWith('value:')) - Number(b.key.startsWith('value:')));
+  return inTurn(visit.shown.filter((matter) => !visit.gone(matter.key))).flatMap((matter): Waiting[] => {
+    const day = matter.on === null ? null : hand.byDay(matter.on);
+    if (matter.kind === 'decide') return [{ key: matter.key, hand: () => <DecideTile matter={matter} managerName={managerName} />, tile: (size) => <DecideNext matter={matter} size={size} />, words: matter.ask.question, by: day?.words ?? null, late: day?.late ?? false }];
+    if (matter.kind === 'value') return [{ key: matter.key, hand: () => <AsideTile matter={matter} lead />, tile: (size) => <AsideTile matter={matter} size={size} />, words: matter.value.title, by: spoken(says(matter)), late: false }];
+    return [];
+  });
 }
 
 /** The contract's next date for the sponsor, and the project's own line with today on it: nothing where there is none to draw, or the project has ended or is archived. */
