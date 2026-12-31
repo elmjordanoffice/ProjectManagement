@@ -78,6 +78,8 @@ export async function pulled(page: Page, lang: Lang, rate = 6): Promise<{ rests:
     for (let i = 0; i < times; i += 1) {
       x = Math.min(box.x + box.width - 4, Math.max(box.x + 4, x + by * way));
       await page.mouse.move(x, y);
+      // As fast as a hand is heard, sixty times a second, and not as fast as a script can call: that leaves no time to draw anything in between.
+      await page.waitForTimeout(16);
     }
   };
   await goes(5, 7);
