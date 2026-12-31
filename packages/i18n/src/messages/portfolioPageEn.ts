@@ -38,13 +38,14 @@ export const portfolioPageEn = {
     unlinkedWhy: 'No work leads to its go-live yet, so no date can be given for its finish.',
     see: 'See this project',
     seeSaid: 'See this project: {project}',
+    /** Under the days it is late: when it finishes, and when the contract has it. */
+    instead: '{likely} instead of {contract}',
     noManager: 'Waits for a project manager',
     noManagerWhy: 'Nothing is worked out for it until someone manages it.',
     /** Behind the first one: what of its work is late. */
     late: plural({ one: '1 commitment is past its date', other: '{count} commitments are past their dates' }),
     waits: { all: '{late}, only because earlier work is late.', some: plural({ one: '{late}. 1 of them only waits for earlier work.', other: '{late}. {count} of them only wait for earlier work.' }), none: '{late}.' },
   },
-  stands: 'How the projects stand',
   ends: { title: 'When each project finishes', one: 'When it finishes', finished: 'When it finished', drawn: 'On the calendar', said: 'Each project’s work so far, its contract date and where it is heading', oneSaid: 'Its work so far, its contract date and where it is heading', asList: 'Show as a list' },
   open: {
     title: 'What stands open',
@@ -56,6 +57,8 @@ export const portfolioPageEn = {
       none: 'No commitment is past its date',
       nothing: 'No commitment yet',
       noneOpen: 'No commitment is open',
+      /** Of a project that is finished, whose commitments are all done. */
+      over: { name: 'Commitments', done: plural({ one: 'The only one is done', other: 'All {count} are done' }) },
       /** Under the number: how many of them nobody here can hurry. */
       waits: {
         all: plural({ one: 'It only waits for earlier work', other: 'All of them only wait for earlier work' }),
@@ -85,10 +88,9 @@ export const portfolioPageEn = {
       /** Which project, or how many. */
       in: 'In {projects}',
     },
-    /** The table behind them. */
-    columns: { project: 'Project', open: 'Open commitments', late: 'Past their dates', waits: 'Only wait', risks: 'Risks that need attention', decisions: 'Open decisions', past: 'Past their day', stage: 'Management stage' },
-    note: { late: '{late} of {open} past their dates', open: plural({ one: '1 open commitment', other: '{count} open commitments' }), risks: plural({ one: '1 risk needs attention', other: '{count} risks need attention' }) },
-    moves: 'A stage changes when the project manager moves the project on, whatever its work has reached.',
+    /** The table behind them. `commitments` and `decisions` each stand over their own columns. Those that wait are the late ones that only wait for earlier work. */
+    columns: { project: 'Project', commitments: 'Commitments', open: 'Open', late: 'Late', waits: 'Only waiting', decisions: 'Decisions', risks: 'Risks that need attention', stage: 'Management stage' },
+    note: { late: plural({ one: '1 open commitment, past its date', other: '{late} of {count} commitments past their dates' }), open: plural({ one: '1 open commitment', other: '{count} open commitments' }), risks: plural({ one: '1 risk needs attention', other: '{count} risks need attention' }) },
   },
   /** The archived ones. */
   archived: {
@@ -106,17 +108,19 @@ export const portfolioPageEn = {
     stands: 'How it stands',
     rest: 'What else is recorded',
     ask: { name: 'Who to ask', manager: '{name} manages this project', none: 'This project has no project manager', open: 'Open the project' },
-    registers: { name: 'In the registers', none: 'No register entry is confirmed yet' },
+    registers: { name: 'In the registers', none: 'No register entry is confirmed yet', open: 'Open its risks and issues' },
+    decisions: 'Open its decisions',
     money: {
       name: 'Money',
       spent: 'spent',
-      worth: 'The work done is worth {sum}.',
-      forecast: 'It ends at {sum} if costs carry on as they have so far.',
-      early: 'It is too early for a forecast.',
-      without: 'The budget itself is for the project’s managers, so this doesn’t say how the forecast compares with it.',
+      worth: 'What the work done is worth',
+      ends: 'What it is likely to cost in the end',
+      early: 'Too early to say',
+      /** What the likely cost rests on, and why nothing is said of the budget. */
+      rests: 'If costs carry on as they have so far. Only the project’s managers see the budget.',
       none: 'No budget is entered yet',
     },
-    stage: { name: 'Management stage', ready: plural({ one: '{ready} of 1 check ready', other: '{ready} of {count} checks ready' }) },
+    stage: { name: 'Management stage', /** What is asked for before the project goes on to its next stage. */ ready: plural({ one: '{ready} of 1 check for the next stage ready', other: '{ready} of {count} checks for the next stage ready' }) },
     failed: 'The figures couldn’t be worked out',
   },
 };

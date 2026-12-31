@@ -17,6 +17,8 @@ const MOST = 500;
 export interface ArchivedPanelProps {
   row: ArchivedRow;
   list: Pick<ArchivedList, 'canRestore' | 'canDelete' | 'today'>;
+  /** Opens the project, which stays readable; none for someone who isn't on it. */
+  onOpen: (() => void) | null;
   onClose: () => void;
   /** Reads the archived projects again. */
   onAgain: () => Promise<unknown>;
@@ -32,7 +34,7 @@ export function ArchivedPanel(props: ArchivedPanelProps) {
   return step === 'delete' ? <Remove {...props} onBack={back} /> : <See {...props} onStep={setStep} />;
 }
 
-function See({ row, list: { canRestore, canDelete }, onClose, onAgain, onStep }: ArchivedPanelProps & { onStep: (step: Step) => void }) {
+function See({ row, list: { canRestore, canDelete }, onOpen, onClose, onAgain, onStep }: ArchivedPanelProps & { onStep: (step: Step) => void }) {
   const { locale, m } = useLook();
   const client = useTRPCClient();
   const refresh = useArchiveRefresh();
@@ -75,9 +77,10 @@ function See({ row, list: { canRestore, canDelete }, onClose, onAgain, onStep }:
         <Words>{archivedOnLine(locale, { on: row.archivedOn, by: row.archivedBy })}</Words>
         <Words>{row.keepUntil ? interpolate(w.keepUntil, { date: day(row.keepUntil) }) : w.keptUntilDeleted}</Words>
         <Words>{portfolioBenefitsLine(locale, row.benefits)}</Words>
-        {canDelete && !deletion ? (
+        {onOpen || (canDelete && !deletion) ? (
           <Acts>
-            <Act onPress={() => onStep('delete')}>{w.delete}</Act>
+            {onOpen ? <Act onPress={onOpen}>{portfolioPageWords(locale).one.ask.open}</Act> : null}
+            {canDelete && !deletion ? <Act onPress={() => onStep('delete')}>{w.delete}</Act> : null}
           </Acts>
         ) : null}
       </View>

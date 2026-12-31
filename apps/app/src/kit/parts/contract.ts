@@ -87,6 +87,8 @@ export type ActProps = Press & {
   children: string;
   /** 14 where it is tight. */
   small?: boolean;
+  /** Before its words, where the words are one of several kinds of thing in a line. */
+  icon?: IconComponent;
   /** Whether what it opens is open: a block of the page, by its id, or a `menu`. */
   opens?: { id: string; open: boolean } | { menu: true; open: boolean };
   /** One of several, and whether it is the one that holds. */
@@ -539,6 +541,8 @@ export interface OpenListProps {
 export interface Column<R> {
   id: string;
   title: string;
+  /** What it and the columns beside it are parts of: its name stands once over them, and is heard with each title. */
+  over?: string;
   width: number | 'rest';
   /** Numbers and dates stand at the end side. */
   end?: boolean;

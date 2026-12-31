@@ -13,7 +13,7 @@ import { useFootRoom } from '../Workbench';
 import { formatNumber, partsWords } from '@almodeer/i18n';
 import { ChangeCell, NotKept, Typed, type Leaving } from './Cells';
 import type { CellChange, Column, FullTableProps, TableGroup } from './contract';
-import { columnWidths, EDGE, movedOn, nextOn, pastEdge } from './columns';
+import { columnWidths, EDGE, movedOn, nextOn, partsOver, pastEdge } from './columns';
 import { useFold } from './Fold';
 import { Row, Rows } from './Rows';
 import { nextSort, sorted, type Sort } from './sort';
@@ -31,6 +31,8 @@ const MARK = 8;
 const TICK = 32;
 /** A group's head. */
 const GROUP = 48;
+/** The names over the titles, where columns are parts of one thing. */
+const OVER = 30;
 /** How much of a row the name takes at most where something spans the rest. */
 const SPANS = 0.45;
 
@@ -277,7 +279,8 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, 
     setSort(next);
     leaves({ sort: next });
   };
-  const head = (
+  const told = columns.some(({ over }) => over);
+  const titles = (
     <View role="row" style={{ flexDirection: 'row', minHeight: touch ? 44 : 40, backgroundColor: c.paper }}>
       {columns.map((column, i) => {
         const on = sort?.id === column.id;
@@ -289,7 +292,7 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, 
         return (
           <Cell key={column.id} first={i === 0} role="columnheader" slide={slide} lit={false} line={c.planned} {...domProps({ 'aria-sort': on ? (sort!.down ? 'descending' : 'ascending') : column.sort ? 'none' : undefined })} style={cells[i]!}>
             {column.sort ? (
-              <Target to={{ onPress: () => order(nextSort(sort, column.id)) }} ring="inside" style={{ flex: 1, flexDirection: column.end ? 'row-reverse' : 'row', alignItems: 'center', gap: 5, minWidth: touch ? 44 : 24 }}>
+              <Target to={{ onPress: () => order(nextSort(sort, column.id)) }} aria-label={column.over ? `${column.over}: ${column.title}` : undefined} ring="inside" style={{ flex: 1, flexDirection: column.end ? 'row-reverse' : 'row', alignItems: 'center', gap: 5, minWidth: touch ? 44 : 24 }}>
                 {({ hovered }) => (
                   <>
                     {title(hovered)}
@@ -306,6 +309,31 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, 
       <Line start={cells[0]!.width as number} colour={c.planned} />
     </View>
   );
+  // What several columns are parts of stands once over them, with a line as wide as they are. It is heard with each of their titles.
+  const head = told ? (
+    <View style={{ backgroundColor: c.paper }}>
+      <View aria-hidden style={{ flexDirection: 'row' }}>
+        {partsOver(columns).map(({ over, from, to }) => {
+          const width = cells.slice(from, to).reduce((sum, cell) => sum + (cell.width as number), 0);
+          const name = over ? (
+            <View style={{ flex: 1, justifyContent: 'flex-end', paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: c.hair }}>
+              <Words as="small" weight="600">
+                {over}
+              </Words>
+            </View>
+          ) : null;
+          return (
+            <Cell key={from} first={from === 0} role="cell" slide={slide} lit={false} line="transparent" style={{ width, minHeight: OVER * scale, paddingStart: from ? PAD : MARK, paddingEnd: PAD }}>
+              {name}
+            </Cell>
+          );
+        })}
+      </View>
+      {titles}
+    </View>
+  ) : (
+    titles
+  );
   const drawn = (row: R) => {
     const id = idOf(row);
     const its = (at: At | null) => (at?.row === id ? at : null);
@@ -313,7 +341,7 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, 
   };
   /** A group's head is as wide as the window, however wide its rows are, and stays in it while they slide. */
   const headOf = (group: TableGroup<R>) => (
-    <View key={`head:${group.id}`} role="row" style={[{ backgroundColor: c.paper, paddingStart: MARK }, web({ position: 'sticky', top: touch ? 44 : 40, zIndex: 3 })]}>
+    <View key={`head:${group.id}`} role="row" style={[{ backgroundColor: c.paper, paddingStart: MARK }, web({ position: 'sticky', top: (touch ? 44 : 40) + (told ? OVER * scale : 0), zIndex: 3 })]}>
       <View role="rowheader" style={[{ flexDirection: 'row', alignItems: 'center', gap: 16, width: wide, paddingEnd: slides ? EDGE : 0 }, web({ position: 'sticky', insetInlineStart: `${MARK}px` })]}>
         <GroupHead group={group} level={3} />
         {group.end ? <View style={{ marginStart: 'auto', flexShrink: 1 }}>{group.end}</View> : null}

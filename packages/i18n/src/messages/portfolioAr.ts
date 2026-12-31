@@ -11,7 +11,6 @@ const plural = (p: Plural): Plural => p;
  */
 export const portfolioAr: typeof portfolioEn = {
   columns: {
-    none: 'لا شيء',
     noRegister: 'لا سجل بعد',
     unknown: 'غير معروف',
   },

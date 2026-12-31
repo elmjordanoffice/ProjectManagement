@@ -314,7 +314,7 @@ export const archiveEn = {
     sentenceNone: plural({ one: '1 project archived, and it is not past the keeping period.', other: '{count} projects archived; none past the keeping period.' }),
     /** With no keeping period set, no sentence speaks of one. */
     sentenceKept: plural({ one: '1 project archived, kept until an owner deletes it.', other: '{count} projects archived, each kept until an owner deletes it.' }),
-    keptFor: 'Archived projects are kept for {period}; owners and administrators are told when one passes it.',
+    keptFor: 'Archived projects are kept for {period}. After that, an owner decides whether to delete each one.',
     keptUntilOwner: 'Archived projects are kept until an owner deletes them.',
     empty: 'No project is archived.',
     keepUntil: 'Kept until {date}',

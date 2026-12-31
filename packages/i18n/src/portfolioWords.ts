@@ -63,12 +63,11 @@ export function registerLines(locale: Locale, c: RegisterCounts): { kind: 'risks
 }
 
 /**
- * A number of the open work's columns: "None" for nought, since the heading counts what needs a look. The
+ * A number of the open work's columns, nought as well: under its heading a digit is found and compared at a glance. The
  * risks' column has no number until a risk is confirmed, and says that no register is there yet.
  */
 export function columnCount(locale: Locale, n: number | undefined): string {
-  const w = words(locale).columns;
-  return n === undefined ? w.noRegister : n === 0 ? w.none : formatNumber(locale, n);
+  return n === undefined ? words(locale).columns.noRegister : formatNumber(locale, n);
 }
 
 /** The closure counts the Closure block reads (Phase 5's join). */

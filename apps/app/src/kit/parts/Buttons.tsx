@@ -189,7 +189,7 @@ function RunningLine() {
 }
 
 /** A plain action: ink words with a line under them. */
-export function Act({ children, small = false, opens, on, said, landing, leaves, waiting = false, ends = false, ...to }: ActProps & {
+export function Act({ children, small = false, icon, opens, on, said, landing, leaves, waiting = false, ends = false, ...to }: ActProps & {
   /** It only hands its place on: "Undo". */
   leaves?: boolean;
   /** The first press is still being answered. */
@@ -213,12 +213,15 @@ export function Act({ children, small = false, opens, on, said, landing, leaves,
       style={{ flexDirection: 'row', alignItems: 'center', justifyContent: ends || beside === 'end' ? 'flex-end' : beside === 'centred' ? 'center' : 'flex-start', gap: 8, minHeight: 44, minWidth: 44, maxWidth: '100%', alignSelf: beside === 'end' ? 'flex-end' : beside ? 'auto' : 'flex-start', zIndex: 2 }}
     >
       {({ hovered }) => (
-        <View style={{ flexShrink: 1 }}>
-          <Words as={small ? 'note' : 'body'} weight="600" tight={!small} style={spins ? null : [{ textDecorationLine: 'underline', textDecorationColor: hovered ? c.ink : c.control }, web({ textDecorationThickness: '1.5px', textUnderlineOffset: rtl ? '7px' : '5px' })]}>
-            {children}
-          </Words>
-          {spins ? <RunningLine /> : null}
-        </View>
+        <>
+          {icon ? <Icon icon={icon} weight="bold" size={small ? 14 : 16} color={c.ink} /> : null}
+          <View style={{ flexShrink: 1 }}>
+            <Words as={small ? 'note' : 'body'} weight="600" tight={!small} style={spins ? null : [{ textDecorationLine: 'underline', textDecorationColor: hovered ? c.ink : c.control }, web({ textDecorationThickness: '1.5px', textUnderlineOffset: rtl ? '7px' : '5px' })]}>
+              {children}
+            </Words>
+            {spins ? <RunningLine /> : null}
+          </View>
+        </>
       )}
     </Target>
   );

@@ -40,7 +40,7 @@ describe('the archive’s words', () => {
     expect(tombstoneLine('en', { ...gone, by: null })).toBe('Portal (PRT): deleted on 3 March 2027; 12 files and 40 records went.');
     expect(tombstoneLine('ar', { ...gone, by: null }).replace(/[\u2066-\u2069]/g, '')).toBe('«Portal» (PRT): حُذف في 3 مارس 2027؛ وذهب معه 12 ملفًا و40 سجلًا.');
     expect(keepingLine('en', null)).toBe('Archived projects are kept until an owner deletes them.');
-    expect(keepingLine('en', 5)).toBe('Archived projects are kept for 5 years; owners and administrators are told when one passes it.');
+    expect(keepingLine('en', 5)).toBe('Archived projects are kept for 5 years. After that, an owner decides whether to delete each one.');
   });
 
   it('says that there is none, and never "every", where a check has nothing to look at', () => {
@@ -56,7 +56,7 @@ describe('the archive’s words', () => {
 
   it('says in Arabic how long archived projects are kept', () => {
     expect(keepingLine('ar', null)).toBe('تُحفظ المشاريع المؤرشفة إلى أن يحذفها أحد المالكين.');
-    expect(keepingLine('ar', 5)).toBe('تُحفظ المشاريع المؤرشفة 5 سنوات، ويُبلَّغ المالكون وإدارة النظام حين يتجاوزها أحدها.');
+    expect(keepingLine('ar', 5)).toBe('تُحفظ المشاريع المؤرشفة 5 سنوات. وبعدها يقرر أحد المالكين حذف كل مشروع منها أو إبقاءه.');
   });
 
   it('never calls a document’s version «إصدار», which is a release', () => {

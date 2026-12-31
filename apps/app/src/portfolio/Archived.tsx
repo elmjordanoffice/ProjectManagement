@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { formatDate, headlines, interpolate, keepingLine, portfolioPageWords, tombstoneLine } from '@almodeer/i18n';
+import { archivedOnLine, formatDate, headlines, interpolate, keepingLine, portfolioPageWords, tombstoneLine } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { Coming, PageHead, Tile, TilePage, TrackBars, useLook, useTilesInFrame, Words } from '../kit';
 import { useTRPC } from '../lib/trpc';
 import { useShut } from '../state/goOn';
+import { useSession } from '../state/session';
 import { ArchivedPanel } from './ArchivedPanel';
 import { keptShare } from './compose';
 import { Which } from './Which';
@@ -18,6 +19,7 @@ export function Archived() {
   const { locale, m } = useLook();
   const router = useRouter();
   const { data, error, refetch } = useQuery(useTRPC().retention.archived.queryOptions());
+  const { projects: mine, setProject } = useSession();
   const [open, setOpen] = useState<string | null>(null);
   const shut = useShut(open, setOpen);
   const w = portfolioPageWords(locale);
@@ -28,8 +30,8 @@ export function Archived() {
   const at = { locale, today };
   const r = m.archive.retention;
   const day = (on: string) => formatDate(locale, on, 'long');
-  const stands = ({ deletion, past, keepUntil }: ArchivedRow) =>
-    deletion ? interpolate(w.archived.goes, { date: day(deletion.after) }) : past ? r.past : keepUntil ? interpolate(r.keepUntil, { date: day(keepUntil) }) : r.keptUntilDeleted;
+  // How long it is kept stands under its bar; beside its name only what is out of the ordinary.
+  const stands = ({ deletion, past, keepUntil }: ArchivedRow) => (deletion ? interpolate(w.archived.goes, { date: day(deletion.after) }) : past ? r.past : keepUntil ? '' : r.keptUntilDeleted);
   return (
     <>
       <TilePage
@@ -50,6 +52,7 @@ export function Archived() {
               amount: stands(row),
               share: keptShare(row, today),
               is: row.deletion ? 'late' : row.past ? 'risk' : 'done',
+              ends: row.keepUntil ? [archivedOnLine(locale, { on: row.archivedOn, by: null }), interpolate(r.keepUntil, { date: day(row.keepUntil) })] : undefined,
               open: { onPress: () => setOpen(row.id) },
             }))}
           />
@@ -64,7 +67,7 @@ export function Archived() {
           </Tile>
         ) : null}
       </TilePage>
-      {projects.map((row) => (row.id === open ? <ArchivedPanel key={row.id} row={row} list={data} onClose={shut} onAgain={() => refetch()} /> : null))}
+      {projects.map((row) => (row.id === open ? <ArchivedPanel key={row.id} row={row} list={data} onOpen={mine.some(({ id }) => id === row.id) ? () => setProject(row.id) : null} onClose={shut} onAgain={() => refetch()} /> : null))}
     </>
   );
 }

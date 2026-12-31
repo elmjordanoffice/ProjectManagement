@@ -187,7 +187,7 @@ export function TrackBars({ rows, none }: TrackBarsProps) {
   );
 }
 
-function Bar({ name, amount, share, is = 'done', place, hovered = false }: Omit<TrackBarsProps['rows'][number], 'id' | 'open'> & { place: boolean; hovered?: boolean }) {
+function Bar({ name, amount, share, is = 'done', ends, place, hovered = false }: Omit<TrackBarsProps['rows'][number], 'id' | 'open'> & { place: boolean; hovered?: boolean }) {
   const states = useStates();
   const { track } = useTiled();
   return (
@@ -196,11 +196,22 @@ function Bar({ name, amount, share, is = 'done', place, hovered = false }: Omit<
         <Words as="note" weight="600" record style={[{ flexShrink: 1 }, hovered ? web({ textDecorationLine: 'underline', textUnderlineOffset: '4px' }) : null]}>
           {name}
         </Words>
-        <Words as="note" weight={is === 'late' ? '600' : '400'} tone={is === 'late' ? 'lateInk' : 'mute'} figures style={{ marginStart: 'auto' }}>
-          {amount}
-        </Words>
+        {amount ? (
+          <Words as="note" weight={is === 'late' ? '600' : '400'} tone={is === 'late' ? 'lateInk' : 'mute'} figures style={{ marginStart: 'auto' }}>
+            {amount}
+          </Words>
+        ) : null}
       </View>
       {share !== null ? <Track share={share} colour={states[is].colour} ground={track} /> : place ? <View style={{ height: TRACK }} /> : null}
+      {ends && share !== null ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 12 }}>
+          {ends.map((words, i) => (
+            <Words key={i} as="small" tone="mute" piece>
+              {words}
+            </Words>
+          ))}
+        </View>
+      ) : null}
     </View>
   );
 }
