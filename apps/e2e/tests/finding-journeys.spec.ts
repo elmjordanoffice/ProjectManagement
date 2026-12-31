@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { DEMO, USERS, answerTo, heading, presetLook, searchField, setLanguage, signInAs, trpc, expectPage } from './helpers';
+import { DEMO, USERS, answerTo, heading, notShared, presetLook, searchField, setLanguage, signInAs, trpc, expectPage } from './helpers';
 import { chosenBar } from './plan-pages';
 
 /**
@@ -311,7 +311,7 @@ test('a client representative sees a party’s people on Team but no party page,
   await page.goto(`/plan/team/${parties.parties.find((p) => p.kind === 'client')!.id}`);
   // The page keeps the head of the one it belongs to, and says it under that.
   await expectPage(page, 'Team and roles');
-  await expect(page.getByRole('heading', { level: 2, name: 'This isn’t here, or it isn’t shared with you.', exact: true })).toBeVisible();
+  await expect(notShared(page)).toBeVisible();
 });
 
 test('what an outside party owes us and what we owe them is one filter of All commitments, and stands on the party’s own page', async ({ page }) => {

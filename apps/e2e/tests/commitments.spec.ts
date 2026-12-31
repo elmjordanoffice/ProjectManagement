@@ -132,7 +132,8 @@ test('the project manager runs the week from Today: the late work others wait on
   await expect(main.getByText('Why it is hard')).toBeVisible();
   await expect(main.getByText('A way to open it')).toBeVisible();
   await expect(main.getByText(HAND_WRITTEN)).toBeVisible();
-  await expect(main.getByRole('region', { name: 'Where our work stands' }).getByRole('button', { name: new RegExp(`${SDD}.*Yousef Karim.*days late`) })).toBeVisible();
+  const ourWork = main.getByRole('region', { name: 'Where our work stands' }).getByRole('listitem');
+  await expect(ourWork.filter({ has: page.getByRole('button', { name: new RegExp(`^${SDD}, 14\\sFeb$`) }) })).toContainText(/Yousef Karim.*days late/);
   await expect(main.getByRole('region', { name: 'Where their work stands' }).getByRole('button', { name: new RegExp(REVIEW) })).toBeVisible();
 
   // Back on Today the brief stands with those prepared before; deleting it takes it away.
