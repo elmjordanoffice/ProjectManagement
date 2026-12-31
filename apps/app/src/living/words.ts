@@ -4,7 +4,7 @@
  * date comes from; and a rule as a sentence. Everything here only words what code computed.
  */
 import { weekdayOf, type CalendarRow, type DueRule, type Occurrence, type Offset, type SourceLabel } from '@almodeer/domain';
-import { clauseLabel, contractSource, dayOffText, deliveredText, doneText, formatDate, formatMoneyMinor, intlTag, interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
+import { clauseLabel, contractSource, dayOffText, deliveredText, doneText, formatDate, formatMoneyMinor, intlTag, interpolate, listFormat, pluralise, type Locale, type Messages } from '@almodeer/i18n';
 
 /** A calendar date as words with its weekday: "Wednesday 24 March 2027". */
 export function fullDay(locale: Locale, iso: string): string {
@@ -38,8 +38,7 @@ export function workingDaysWords(locale: Locale, m: Messages, weekdays: readonly
 
 /** "6.2 and B.3", "15 June 2027 or 22 June 2027": a list joined as the language joins one. */
 export function listOf(locale: Locale, items: readonly string[], type: 'conjunction' | 'disjunction'): string {
-  if (typeof Intl.ListFormat === 'function') return new Intl.ListFormat(intlTag(locale), { style: 'long', type }).format([...items]);
-  return items.join(locale === 'ar' ? '، ' : ', ');
+  return listFormat(intlTag(locale), type).format(items);
 }
 
 /**

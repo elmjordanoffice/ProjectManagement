@@ -4,6 +4,7 @@
  */
 import { startsLatin } from './arabicJoin';
 import { FSI, intlTag, PDI, type Locale } from './format';
+import { listFormat } from './intl';
 
 const RTL_LETTER = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
 const LTR_LETTER = /[A-Za-z\u00C0-\u024F]/;
@@ -72,8 +73,7 @@ export function joinList(locale: Locale, items: readonly string[], kind: 'and' |
     if (kind === 'or') return `${head} أم ${last}`;
     return `${head} و${startsLatin(last) ? ' ' : ''}${last}`;
   }
-  if (typeof Intl.ListFormat === 'function') return new Intl.ListFormat(intlTag(locale), { style: 'long', type: kind === 'or' ? 'disjunction' : 'conjunction' }).format(items);
-  return `${items.slice(0, -1).join(', ')} ${kind === 'or' ? 'or' : 'and'} ${items[items.length - 1]}`;
+  return listFormat(intlTag(locale), kind === 'or' ? 'disjunction' : 'conjunction').format(items);
 }
 
 /** People's names in a sentence: "Layla, Omar and Sara". */
