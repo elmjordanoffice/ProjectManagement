@@ -29,6 +29,15 @@ export function withSettled(open: readonly Silent[], settled: readonly Settled[]
   return all;
 }
 
+/** The lines with one that was settled here among them again, where it stood: what the page draws until it is read again. */
+export function standAgain(lines: readonly NotHeardLine[], { line, beneath, at }: Settled): NotHeardLine[] {
+  const mine = [line, ...beneath];
+  const others = lines.filter((l) => !mine.some((one) => one.key === l.key));
+  const next = notHeardAlone(others)[at];
+  const place = next ? others.indexOf(next) : others.length;
+  return [...others.slice(0, place), ...mine, ...others.slice(place)];
+}
+
 export type Says = { is: 'silent'; days: number } | { is: 'waits'; n: number; /** Those needed later. */ more: number } | { is: 'clear' };
 
 /** What the page's large thing says: how long the client has been silent, where all that is due is theirs, or how many answers are due and how many more will be. */

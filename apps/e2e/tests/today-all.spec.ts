@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { answerTo, DEMO, DESIGN_ACCEPTED, drawn, expectAccessible, expectPage, heading, mainNav, needing, presetLook, projectButton, signInAs, trpc, USERS, tile, darkTile, leads, projectsTile, openPrivate } from './helpers';
+import { answerTo, confirmDates, DEMO, DESIGN_ACCEPTED, drawn, expectAccessible, expectPage, heading, mainNav, needing, presetLook, projectButton, signInAs, trpc, USERS, tile, darkTile, leads, projectsTile, openPrivate, planTasks, recordDelivery, setUpContract } from './helpers';
 import { ensureBenefits } from './benefits-fixture';
 import { onProject } from './new-projects';
 import { ensureWadiGhaim, wadiGhaimId } from './wadi-ghaim';
@@ -18,7 +18,8 @@ import { ensureWadiGhaim, wadiGhaimId } from './wadi-ghaim';
  * person with two or more projects opens without a refusal. Lina Farouk, Rami Aoun and Reem Khatib, with one project
  * each, see their Today as before, and /today/all opens it; the organisation's leaders with no project role land on
  * the portfolio and are offered no All my projects.
- * On QPP's own Today a whole morning is dealt with, thing by thing, until nothing needs her.
+ * On QPP's own Today a whole morning is dealt with, thing by thing, until nothing needs her, and an issue, a risk and a
+ * delivery without an answer are dealt with where they stand.
  *
  * T3: the phone: the count and the first row on the first screen, the switcher's sheet with All my projects, Your
  * projects, and Plan's home naming the project open.
@@ -498,5 +499,105 @@ test('T1: a whole morning on one project: each thing leaves as it is dealt with 
   await page.reload();
   await expect(things(0)).toBeVisible();
   await expect(main.getByText(/^Not this week: /)).toHaveCount(0);
+  await page.context().close();
+});
+
+/** What the register holds of an entry now. */
+const entryOf = async (page: Page, entryId: string) =>
+  (await trpc<{ entry: { status: string; reviewOn: string | null } }>(page.request, 'registers.entry', { entryId }, 'query')).entry;
+/** How many things need whoever is signed in on QPP, and the page's own words for it. */
+const needsOn = async (page: Page) => (await trpc<{ matters: unknown[] }>(page.request, 'matters.list', { projectId: DEMO.project }, 'query')).matters.length;
+const thingsNeed = (page: Page, n: number) => heading(page, n === 1 ? '1 thing needs you' : `${n} things need you`);
+const undoOn = (page: Page) => page.getByRole('main').getByRole('button', { name: 'Undo', exact: true });
+
+test('T1: an issue past its day is answered on Today itself: it gets another day or is resolved, each with its way back, and the page is never left', async ({ browser }) => {
+  const page = await open(browser, 'layla', null);
+  await onProject(page, DEMO.project);
+  const issue = (title: string, reviewOn: string) => trpc<{ id: string }>(page.request, 'registers.create', { projectId: DEMO.project, kind: 'issue', entry: { title, description: null, ownerPersonId: null, namedPersonIds: [], reviewOn, sharing: 'internal' }, fields: { impact: null, action: null } }, 'mutation');
+  const [LATER, OVER] = ['The clinic list has two spellings of one clinic.', 'The help page opens in the wrong language.'];
+  const [later, over] = [await issue(LATER, '2027-03-04'), await issue(OVER, '2027-03-05')];
+  const needs = await needsOn(page);
+  await page.goto('/today');
+  await expect(thingsNeed(page, needs)).toBeVisible();
+  const main = page.getByRole('main');
+  const PAST = 'An issue is past its date';
+
+  // It isn't over: the day it is looked at again is asked for over the page, and nothing is kept until one is chosen.
+  await (await needing(page, PAST, LATER)).getByRole('button', { name: 'Still open', exact: true }).click();
+  const panel = page.getByRole('dialog', { name: 'When will you look at it again?' });
+  await expect(panel.getByText(LATER, { exact: true })).toBeVisible();
+  await expect(panel.getByText('Choose a day first', { exact: true })).toBeVisible();
+  await panel.getByRole('button', { name: 'Type a date', exact: true }).click();
+  await panel.getByRole('textbox').first().fill('2027-03-24');
+  await panel.getByRole('textbox').first().press('Enter');
+  await expectAccessible(page);
+  expect(await entryOf(page, later.id)).toMatchObject({ status: 'open', reviewOn: '2027-03-04' });
+  await panel.getByRole('button', { name: /^Set it to 24\sMarch$/ }).click();
+  await expect(panel).toHaveCount(0);
+  await expect(main.getByText(/^Still open, next look 24\sMarch: The clinic list has two spellings of one clinic\.$/)).toBeVisible();
+  await expect(thingsNeed(page, needs - 1)).toBeVisible();
+  await expect(main.getByText(LATER, { exact: true })).toHaveCount(0);
+  expect(await entryOf(page, later.id)).toMatchObject({ status: 'open', reviewOn: '2027-03-24' });
+  // Taken back, the register has the day that it had, and the issue is in hand.
+  await undoOn(page).click();
+  await expect(thingsNeed(page, needs)).toBeVisible();
+  await expect(darkTile(page).getByText(LATER, { exact: true })).toBeVisible();
+  expect(await entryOf(page, later.id)).toMatchObject({ status: 'open', reviewOn: '2027-03-04' });
+
+  // It is over, in one press.
+  await (await needing(page, PAST, OVER)).getByRole('button', { name: 'Mark it resolved', exact: true }).click();
+  await expect(main.getByText(`Resolved: ${OVER}`, { exact: true })).toBeVisible();
+  await expect(thingsNeed(page, needs - 1)).toBeVisible();
+  expect((await entryOf(page, over.id)).status).toBe('resolved');
+  await undoOn(page).click();
+  await expect(thingsNeed(page, needs)).toBeVisible();
+  expect(await entryOf(page, over.id)).toMatchObject({ status: 'open', reviewOn: '2027-03-05' });
+  await expect(page).toHaveURL(/\/today$/);
+  await page.context().close();
+});
+
+test('T1: a delivery nobody answered and a risk past its next look are answered on Today itself, and the page is never left', async ({ browser }) => {
+  const page = await open(browser, 'layla', null);
+  await onProject(page, DEMO.project);
+  // The contract's clause 7.1 says how long the client has to answer, and clause 11 when the next progress report is.
+  await setUpContract(page.request);
+  await confirmDates(page.request);
+  const DELIVERED = 'Integration complete';
+  const { id: delivery } = await recordDelivery(page.request, DELIVERED, '2027-02-01', null);
+  const taskId = (await planTasks(page.request)).get(DELIVERED)!.id;
+  const standing = async () => (await trpc<{ delivery: { id: string; status: string } | null }>(page.request, 'acceptance.forTask', { taskId }, 'query')).delivery;
+  const RISK = 'The clinics may change their opening hours before go live.';
+  const risk = await trpc<{ id: string }>(page.request, 'registers.create', { projectId: DEMO.project, kind: 'risk', entry: { title: RISK, description: null, ownerPersonId: null, namedPersonIds: [], reviewOn: '2027-03-04', sharing: 'internal' }, fields: { likelihood: null, impact: null, cause: null, effect: null, response: 'Ask each clinic.', earlySign: null } }, 'mutation');
+  const needs = await needsOn(page);
+  await page.goto('/today');
+  await expect(thingsNeed(page, needs)).toBeVisible();
+  const main = page.getByRole('main');
+
+  // What the client wrote back is recorded in the task's own panel, which goes once it is kept.
+  const silent = await needing(page, 'A delivery is still unanswered', DELIVERED);
+  await silent.getByRole('button', { name: 'Record the answer', exact: true }).click();
+  const answer = page.getByRole('dialog', { name: /^What did .*answer\?$/ });
+  await answer.getByRole('button', { name: 'Changes asked for', exact: true }).click();
+  await answer.getByRole('textbox', { name: 'The day of the answer' }).fill('2027-03-09');
+  await answer.getByRole('textbox', { name: 'What has to change' }).fill('The list of clinics is missing two of them.');
+  await answer.getByRole('button', { name: 'Save the answer', exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(main.getByText(`Changes asked for: ${DELIVERED}`, { exact: true })).toBeVisible();
+  await expect(thingsNeed(page, needs - 1)).toBeVisible();
+  await expect(silent).toHaveCount(0);
+  expect(await standing()).toMatchObject({ id: delivery, status: 'defects' });
+  await undoOn(page).click();
+  await expect(thingsNeed(page, needs)).toBeVisible();
+  await expect(silent).toBeVisible();
+  expect(await standing()).toMatchObject({ id: delivery, status: 'delivered' });
+
+  // A risk that is still likely is looked at again with the next progress report, in one press.
+  await (await needing(page, 'A risk is past its next look', RISK)).getByRole('button', { name: 'Still likely', exact: true }).click();
+  await expect(main.getByText(/^Still likely, next look \d+\s\w+: The clinics may change their opening hours before go live\.$/)).toBeVisible();
+  await expect(thingsNeed(page, needs - 1)).toBeVisible();
+  const { status, reviewOn } = await entryOf(page, risk.id);
+  expect(status).toBe('open');
+  expect(reviewOn! > '2027-03-10').toBe(true);
+  await expect(page).toHaveURL(/\/today$/);
   await page.context().close();
 });

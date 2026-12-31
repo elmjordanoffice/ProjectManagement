@@ -15,15 +15,9 @@ import { Label } from './Label';
 type Setup = NonNullable<ApproachView['setup']>;
 
 /** What the project manager chooses of work in sprints or flow. */
-interface Chosen {
-  sprintWeeks: Setup['sprintWeeks'];
-  estimates: Setup['estimates'];
-  clientPart: Setup['clientPart'];
-  productOwnerId: string | null;
-  teamLeadId: string | null;
-}
+type Chosen = Pick<Setup, 'sprintWeeks' | 'estimates' | 'clientPart' | 'productOwner' | 'teamLead'>;
 
-const chosenOf = (s: Setup): Chosen => ({ sprintWeeks: s.sprintWeeks, estimates: s.estimates, clientPart: s.clientPart, productOwnerId: s.productOwner?.id ?? null, teamLeadId: s.teamLead?.id ?? null });
+const sent = ({ sprintWeeks, estimates, clientPart, productOwner, teamLead }: Chosen) => ({ sprintWeeks, estimates, clientPart, productOwnerId: productOwner?.id ?? null, teamLeadId: teamLead?.id ?? null });
 
 /** Changes made against the settings as they stand when each is made. */
 function useSetupChanges() {
@@ -32,13 +26,19 @@ function useSetupChanges() {
   const client = useTRPCClient();
   const refresh = useRefreshApproach();
   const projectId = useSession().project?.id ?? '';
-  const now = () => qc.getQueryData(trpc.approach.get.queryKey({ projectId }))!.setup!;
+  const key = trpc.approach.get.queryKey({ projectId });
+  const change = async (what: Partial<Setup>, send: (to: Setup) => Promise<{ version: number }>) => {
+    try {
+      const { version } = await send({ ...qc.getQueryData(key)!.setup!, ...what });
+      // The next change, or its undo, is made against this and waits for no page to be read.
+      qc.setQueryData(key, (was) => was && { ...was, setup: was.setup && { ...was.setup, ...what, version } });
+    } finally {
+      await refresh();
+    }
+  };
   return {
-    choose: (what: Partial<Chosen>) => {
-      const setup = now();
-      return client.approach.setup.mutate({ projectId, version: setup.version, ...chosenOf(setup), ...what }).finally(refresh);
-    },
-    lines: (lines: string[]) => client.approach.definitionOfDone.mutate({ projectId, version: now().version, lines }).finally(refresh),
+    choose: (what: Partial<Chosen>) => change(what, (to) => client.approach.setup.mutate({ projectId, version: to.version, ...sent(to) })),
+    lines: (definitionOfDone: string[]) => change({ definitionOfDone }, (to) => client.approach.definitionOfDone.mutate({ projectId, version: to.version, lines: definitionOfDone })),
   };
 }
 
@@ -74,14 +74,18 @@ export function SetupOf({ data, setup }: { data: ApproachView; setup: Setup }) {
       </View>
     ));
   }
-  const was = chosenOf(setup);
   const set = <K extends keyof Chosen>(what: K, words: string, to: Chosen[K]) => {
-    if (to === was[what]) return;
+    if (to === setup[what]) return;
     // The client's representative owns the product only while the client takes part.
-    const more = what === 'clientPart' && to === 'our_side' && data.candidates?.productOwner.some((p) => p.client && p.id === was.productOwnerId) ? { productOwnerId: null } : null;
-    keep(what, words, () => changes.choose({ [what]: to, ...more }), () => changes.choose({ [what]: was[what], ...(more ? { productOwnerId: was.productOwnerId } : null) }));
+    const more = what === 'clientPart' && to === 'our_side' && data.candidates?.productOwner.some((p) => p.client && p.id === setup.productOwner?.id) ? { productOwner: null } : null;
+    keep(what, words, () => changes.choose({ [what]: to, ...more }), () => changes.choose({ [what]: setup[what], ...(more ? { productOwner: setup.productOwner } : null) }));
   };
   const { productOwner = [], teamLead = [] } = data.candidates ?? {};
+  const whose = (what: 'productOwner' | 'teamLead', words: string, id: string) => {
+    if (id === (setup[what]?.id ?? '')) return;
+    const one = (data.candidates?.[what] ?? []).find((p) => p.id === id);
+    set(what, words, one ? { id: one.id, name: one.name } : null);
+  };
   const people = (of: readonly { id: string; name: string; client?: boolean }[]) => [[{ id: '', words: none }], of.map((p) => ({ id: p.id, words: p.client ? interpolate(clientRep, { name: isolateName(locale, p.name) }) : p.name, record: !p.client }))];
   return (
     <View style={{ gap: 24, marginTop: 16 }} testID="agile-setup">
@@ -103,12 +107,12 @@ export function SetupOf({ data, setup }: { data: ApproachView; setup: Setup }) {
         {under('clientPart')}
       </View>
       <View>
-        <PickField label={w.productOwner} help={a.productOwnerLine} groups={people(productOwner.filter((p) => !p.client || setup.clientPart === 'with_client'))} chosen={was.productOwnerId ?? ''} onChoose={(id) => set('productOwnerId', w.productOwner, id || null)} />
-        {under('productOwnerId')}
+        <PickField label={w.productOwner} help={a.productOwnerLine} groups={people(productOwner.filter((p) => !p.client || setup.clientPart === 'with_client'))} chosen={setup.productOwner?.id ?? ''} onChoose={(id) => whose('productOwner', w.productOwner, id)} />
+        {under('productOwner')}
       </View>
       <View>
-        <PickField label={w.teamLead} help={sprints ? a.teamLeadLine : a.teamLeadLineFlow} groups={people(teamLead)} chosen={was.teamLeadId ?? ''} onChoose={(id) => set('teamLeadId', w.teamLead, id || null)} />
-        {under('teamLeadId')}
+        <PickField label={w.teamLead} help={sprints ? a.teamLeadLine : a.teamLeadLineFlow} groups={people(teamLead)} chosen={setup.teamLead?.id ?? ''} onChoose={(id) => whose('teamLead', w.teamLead, id)} />
+        {under('teamLead')}
       </View>
     </View>
   );

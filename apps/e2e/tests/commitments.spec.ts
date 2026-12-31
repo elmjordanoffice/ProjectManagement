@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { DEMO, USERS, darkTile, drawn, expectDemo, heading, signInAs, trpc, expectPage, tile, leads, openPrivate, viewOf } from './helpers';
+import { DEMO, USERS, darkTile, drawn, expectDemo, heading, holdReads, signInAs, trpc, expectPage, tile, leads, openPrivate, viewOf } from './helpers';
 import { closePanel, exactly, fact, mine, openTask, panelOf, typeTheDay, unfold } from './plan-pages';
 
 /**
@@ -104,8 +104,12 @@ test('the project manager runs the week from Today: the late work others wait on
   await expect(panel.getByRole('list', { name: 'What was said' }).getByText(/^At risk, /).first()).toBeVisible();
   await closePanel(page, panel);
 
-  // Everything late or at risk, worst first, is one press away.
-  await main.getByRole('link', { name: 'Open the tasks', exact: true }).click();
+  // The dark tile has the two buttons that ask, and no more: a late task opens from its row, and all that waits from the line that says who does.
+  await expect(main.getByRole('button', { name: 'Open the tasks', exact: true })).toHaveCount(0);
+  await expect(main.getByRole('button', { name: 'See what waits', exact: true })).toHaveCount(0);
+  // The list behind that line leads to everything late or at risk, worst first.
+  await main.getByRole('button', { name: /See what waits$/ }).click();
+  await page.getByRole('dialog', { name: 'What waits on two late tasks' }).getByRole('link', { name: 'Open Commitments', exact: true }).click();
   await expect(page).toHaveURL(/\/run\/commitments\?view=list&filter=risk/);
   await expect(heading(page, 'All commitments')).toBeVisible();
   // The list says that one filter is on, and its panel which.
@@ -212,9 +216,12 @@ test('two owners asked in one press are both unasked by one step back, though on
     const card = (name: string) => main.getByTestId('tile-lead').or(main.getByRole('listitem')).filter({ has: page.getByRole('button', { name, exact: true }) });
     const asked = main.getByText('Asked today', { exact: true });
     await expect(card(SDD).getByText('Asked today', { exact: true })).toBeVisible();
+    // Its words go as soon as the server has said yes, though the page has read nothing since.
+    const arrive = await holdReads(page);
     await card(UX).getByRole('button', { name: 'Undo', exact: true }).click();
     await expect(card(UX).getByRole('button', { name: `Ask Hana for a date: ${UX}`, exact: true })).toBeVisible();
     await expect(asked).toHaveCount(1);
+    arrive();
 
     // The press on Run was the last step. It is taken back from here once the page has said where it was made, and takes back what is left of it.
     await page.keyboard.press('Control+z');

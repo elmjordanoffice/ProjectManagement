@@ -50,7 +50,7 @@ const T = {
 
 type People = Record<string, string>;
 type Fact = { id: string; kind: string; reviewStatus: string; fields: Record<string, unknown> };
-type Entry = { id: string; title: string; version: number; label: string | null; reviewOn: string | null };
+type Entry = { id: string; title: string; version: number; label: string | null; reviewOn: string | null; fields: { response?: string | null } };
 
 const entriesOf = async (request: APIRequestContext, view: string) =>
   (await trpc<{ entries: Entry[] }>(request, 'registers.entries', { projectId: DEMO.project, view }, 'query')).entries;
@@ -400,11 +400,15 @@ test('One thing of an entry is changed where it stands in the full table, from t
   const name = row.getByRole('button', { name: new RegExp(`^R\\d+\\s*${escape(T.hosting)}`) });
   const cell = row.getByRole('button', { name: /^What we do:/ });
   const after = 'Get the approval in writing before the environment is ordered.';
-  // The cell shows its words, and is heard with the column's name before them.
+  // The cell shows its words, shortened where its column is narrow with the whole behind them, and is heard with the column's name before them.
   const shown = cell.locator('> [aria-hidden=true]');
-  const says = (words: string) => new RegExp(`^${escape(words).replace(/\s+/g, '\\s+')}$`);
   const heard = (words: string) => new RegExp(`^What we do: ${escape(words)}$`);
-  const before = ((await shown.textContent()) ?? '').replace(/\s+/g, ' ').trim();
+  const before = (await entriesOf(page.request, 'risks')).find((e) => e.title === T.hosting)?.fields.response ?? '';
+  await expect(cell).toHaveAccessibleName(heard(before));
+  const holds = async (words: string) => {
+    await expect(cell).toHaveAccessibleName(heard(words));
+    await expect(shown).toContainText(words);
+  };
   const retype = async (words: string) => {
     // On a row's name End is the table's end, so the arrow goes into the row first; there End is its last cell. Which one
     // that is depends on the journeys before this one: Effect has a column as soon as one entry says what came of it.
@@ -423,8 +427,7 @@ test('One thing of an entry is changed where it stands in the full table, from t
     await page.keyboard.press('Enter');
     // The keyboard is on the cell again, and its words are there in the press.
     await expect(cell).toBeFocused();
-    await expect(shown).toHaveText(says(words));
-    await expect(cell).toHaveAccessibleName(heard(words));
+    await holds(words);
   };
   const landed = () => page.waitForResponse((answer) => answer.url().includes('registers.change') && answer.ok());
 
@@ -432,18 +435,18 @@ test('One thing of an entry is changed where it stands in the full table, from t
   await retype(after);
   await kept;
   await page.reload();
-  await expect(shown).toHaveText(says(after));
+  await holds(after);
 
   kept = landed();
   await retype(before);
   await kept;
   kept = landed();
   await page.keyboard.press('Control+z');
-  await expect(shown).toHaveText(says(after));
+  await holds(after);
   await kept;
   kept = landed();
   await page.keyboard.press('Control+y');
-  await expect(shown).toHaveText(says(before));
+  await holds(before);
   await kept;
 
   // Someone else's change arrives first: theirs stands, the cell says that this one wasn't saved, and its words are in it again.
@@ -469,7 +472,7 @@ test('One thing of an entry is changed where it stands in the full table, from t
   const again = page.getByRole('textbox', { name: /^What we do/ });
   await expect(again).toHaveValue(after);
   await page.keyboard.press('Escape');
-  await expect(shown).toHaveText(says(theirs));
+  await holds(theirs);
   kept = landed();
   await retype(before);
   await kept;
@@ -597,7 +600,7 @@ test('an open issue is decided from its page: the decision opens on its page bes
   await decide.click();
   const main = page.getByRole('main');
   await expect(asked(page, T.booking)).toBeVisible();
-  await expect(page).toHaveURL(/\/plan\/decisions\/[0-9a-f-]{36}$/);
+  await expect(page).toHaveURL(/\/run\/decisions\/[0-9a-f-]{36}$/);
   const id = page.url().split('/').pop()!;
   // The issue sits beside the question, as the issue log holds it; its options come from the managers or Deputy, never from code.
   const settles = main.getByRole('list', { name: 'The issue it settles' });

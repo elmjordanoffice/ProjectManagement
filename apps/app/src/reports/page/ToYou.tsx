@@ -2,6 +2,7 @@
  * Reports for whoever they are sent to: a closure pack that they answer first, then the latest report, then the ones before
  * it. Nothing here says what is still being written.
  */
+import type { ReactNode } from 'react';
 import { interpolate, pluralise, reportsPageWords, slipDay } from '@almodeer/i18n';
 import { Go, LeadFoot, LeadLine, PageHead, Rows, Tile, TilePage, useLook, WithDrawing, Words } from '../../kit';
 import type { ReportsList } from '../data';
@@ -38,7 +39,7 @@ export function ToYou({ of, others }: { of: Reports; others: ReportsList['others
 }
 
 /** The pack that whoever reads this answers, with the day it is asked for by, and the reports beside it. Another pack stands under the first. */
-export function ToAnswer({ of, asked }: { of: Reports; asked: readonly Paper[] }) {
+export function ToAnswer({ of, asked, under }: { of: Reports; asked: readonly Paper[]; /** What stands right after the tile with the action. */ under?: ReactNode }) {
   const { locale } = useLook();
   const w = reportsPageWords(locale);
   const at = { locale, today: of.today };
@@ -58,6 +59,7 @@ export function ToAnswer({ of, asked }: { of: Reports; asked: readonly Paper[] }
           </Go>
         </LeadFoot>
       </Tile>
+      {under}
       {of.sent.length ? (
         <Tile size="beside" name={w.answer.reports} open={of.sent.length > FEW ? { href: `${REPORTS_PAGE}?view=sent`, words: w.sent.all } : undefined}>
           <Rows label={w.answer.reports}>
@@ -81,7 +83,7 @@ export function ToAnswer({ of, asked }: { of: Reports; asked: readonly Paper[] }
 }
 
 /** The latest report with its first page beside it, and the ones before it. `dated`: nothing before it has said the day it came. */
-export function SentTiles({ of, dated = true }: { of: Reports; dated?: boolean }) {
+export function SentTiles({ of, dated = true, under }: { of: Reports; dated?: boolean; /** What stands right after the tile with the action. */ under?: ReactNode }) {
   const { locale, layout } = useLook();
   const w = reportsPageWords(locale);
   const [latest, ...earlier] = of.sent;
@@ -106,6 +108,7 @@ export function SentTiles({ of, dated = true }: { of: Reports; dated?: boolean }
           </Go>
         </LeadFoot>
       </Tile>
+      {under}
       {earlier.length ? (
         <Tile size="beside" name={w.reader.earlier} open={earlier.length > FEW ? { href: `${REPORTS_PAGE}?view=sent`, words: w.sent.all } : undefined}>
           <Rows label={w.reader.earlier}>
