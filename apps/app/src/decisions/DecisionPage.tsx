@@ -49,7 +49,7 @@ export default function DecisionPage({ space }: { space: 'plan' | 'run' }) {
 
 function Framed({ name, back, children }: { name: string; back: Way; children: ReactNode }) {
   useInFrame({ name, back });
-  return <Brief name={name} back={<BackTo {...back} />} top={children} />;
+  return <Brief name={name} back={<BackTo {...back} />} waiting top={children} />;
 }
 
 const nameOf = (stage: Stage, w: DecisionPageWords) => (stage === 'back' || stage === 'turned' ? w.looked : stage === 'decided' ? w.decision : w.question);
@@ -105,6 +105,14 @@ function Open({ read, back, w }: { read: DecisionRead; back: Way; w: DecisionPag
       />
     ),
   };
+  // On the day it is looked back on, the page asks how it turned out.
+  const line =
+    stage === 'back' ? null : (
+      <>
+        <HowItStands says={headlineOf({ locale, today }, stage, decision)} late={decision.status === 'open' && !!decision.decideBy && decision.decideBy < today} />
+        {stage === 'answer' && ask ? `. ${w.asksYouOf(ask.askedBy, ask.askedOn ?? decision.raisedOn)}` : null}
+      </>
+    );
   return (
     <>
       <Brief
@@ -113,18 +121,11 @@ function Open({ read, back, w }: { read: DecisionRead; back: Way; w: DecisionPag
         end={menu.length ? <Menu label={w.more} groups={menu} button={(way) => <Tool icon={DotsThreeIcon} label={w.more} {...way} />} /> : undefined}
         top={
           <>
-            <Question of={decision} />
-            {/* On the day it is looked back on, the page asks how it turned out. */}
-            {stage === 'back' ? null : <HowItStands says={headlineOf({ locale, today }, stage, decision)} late={decision.status === 'open' && !!decision.decideBy && decision.decideBy < today} />}
-            {stage === 'answer' && ask ? (
-              <Words as="note" tone="mute" style={{ marginTop: 2 }}>
-                {w.asksYouOf(ask.askedBy, ask.askedOn ?? decision.raisedOn)}
-              </Words>
-            ) : null}
+            <Question of={decision} line={line} />
             <Refused error={acts.withdraw.error} />
-            <Body {...at} stage={stage} onPanel={setPanel} onSelf={setSelf} offered={found === 'ready'} />
           </>
         }
+        first={<Body {...at} stage={stage} onPanel={setPanel} onSelf={setSelf} offered={found === 'ready'} />}
       >
         <Band>
           <Comments of={of} w={w} />
@@ -190,7 +191,7 @@ function Body({ read, acts, w, stage, onPanel, onSelf, offered }: BodyProps) {
   const chosen = after ? <WhatWasChosen {...at} dated={stage === 'decided'} /> : null;
   if (phone || !wide)
     return (
-      <View style={{ marginTop: 24, gap: 32 }}>
+      <View style={{ gap: 32 }}>
         {left}
         {stage === 'waits' ? null : written}
         {/* What was decided comes before the day to look back on it; how it turned out, before what was chosen. */}
@@ -207,7 +208,7 @@ function Body({ read, acts, w, stage, onPanel, onSelf, offered }: BodyProps) {
   const even = stage === 'own' || stage === 'answer' || stage === 'ready';
   const beside = left || written || chosen || behind;
   return (
-    <View style={{ marginTop: 40 }}>
+    <View>
       <Cols>
         {beside ? (
           <Col of={even ? 6 : 7}>

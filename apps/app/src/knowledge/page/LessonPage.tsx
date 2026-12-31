@@ -42,6 +42,7 @@ export function LessonPage() {
     return (
       <Brief
         name={name}
+        waiting
         back={<BackTo {...back} />}
         top={
           lesson.error && errorCode(lesson.error) === 'notFound' ? (
@@ -109,15 +110,19 @@ function Read({ lesson: l, readsInProject, offer }: { lesson: OrgLesson; readsIn
             </View>
           ) : null}
           <LargeThing says={says} />
-          {cost?.how ? (
-            <Words tone="mute" record="whole" style={{ marginTop: 8, maxWidth: 640 }}>
-              {opening(cost.how)}
-            </Words>
-          ) : null}
-          <View style={{ marginTop: phone ? 24 : 32, gap: 16, maxWidth: 760 }}>
+        </>
+      }
+      first={
+        <>
+          <View style={{ gap: 16, maxWidth: 760 }}>
             <Words as="title" heading={2} record="whole">
               {l.title}
             </Words>
+            {cost?.how ? (
+              <Words tone="mute" record="whole" style={{ maxWidth: 640 }}>
+                {opening(cost.how)}
+              </Words>
+            ) : null}
             {l.nextTime ? <ThisTime large>{l.nextTime}</ThisTime> : null}
             {offer ? (
               <View style={{ gap: 10 }}>

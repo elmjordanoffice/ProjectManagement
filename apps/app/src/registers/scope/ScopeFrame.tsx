@@ -22,16 +22,16 @@ export function ScopeFrame({ views: { offered, view, onView }, says, end, top, c
     <ClauseSources>
       <Brief
         name={name}
+        first={top}
         top={
           <>
             {says ? <LargeThing says={says} /> : null}
             {offered.length > 1 || end ? (
-              <View style={[{ marginTop: phone ? 18 : 32 }, phone ? { gap: 14 } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 32, rowGap: 14 }]}>
+              <View style={[{ marginTop: 12 }, phone ? { gap: 14 } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 32, rowGap: 14 }]}>
                 {offered.length > 1 ? <Filter label={scopePageWords(locale).show} kinds={offered.map((id) => ({ id, words: m.registerPages.views[id] }))} chosen={view} onChoose={onView} /> : null}
                 {end}
               </View>
             ) : null}
-            {top}
           </>
         }
       >

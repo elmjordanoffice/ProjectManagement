@@ -292,10 +292,10 @@ export function WriteAnswer({ asked, saving, failed, onClose, onRecord }: { aske
 
 /** What was settled, once nothing is open: each point on one line. */
 export function SettledPoints({ rows }: { rows: readonly { id: string; /** What it was, by its short name. */ name: string; answer: string; end: string | null; change: (() => void) | null }[] }) {
-  const { c, locale, layout } = useLook();
+  const { c, locale } = useLook();
   const w = contractPageWords(locale);
   return (
-    <View role="list" aria-label={w.settled} style={{ marginTop: layout === 'phone' ? 10 : 18 }}>
+    <View role="list" aria-label={w.settled} style={{ marginVertical: -11 }}>
       {rows.map((row, i) => (
         <View key={row.id} role="listitem" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 16, rowGap: 2, paddingVertical: 11, borderBottomWidth: i < rows.length - 1 ? 1 : 0, borderBottomColor: c.hair }}>
           {/* Each is a record in its own language, so each reads in its own direction. */}

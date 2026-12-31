@@ -63,7 +63,7 @@ test('search finds risks, briefs, plan sections, people and parties; a person op
   await expect(page).toHaveURL(/\/plan\/plans\/charter\?focus=section-objectives|\/plan\/plans\/charter$/);
   // It isn't written yet in this journey: its page is headed by saying so, and keeps its name in the window's title.
   await expectPage(page, 'Charter');
-  await expect(page.getByRole('heading', { level: 1, name: /^It isn’t written yet\. / })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'It isn’t written yet', exact: true })).toBeVisible();
 
   // Typing the word for a kind lists that kind.
   await page.keyboard.press('Control+k');
