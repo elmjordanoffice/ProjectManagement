@@ -435,7 +435,7 @@ export const ar: Messages = {
     emailWhy: 'جاهزة للإرسال من بريدك',
     emailWorkingWhy: 'يصوغها النائب من الميثاق المعتمد.',
     progressTitle: 'التقدم في «{task}»',
-    progressWhy: 'تحديث من آخر تعليقاتك، بانتظار التأكيد',
+    progressWhy: 'تحديث للتقدم من آخر تعليقاتك، بانتظار التأكيد',
     progressWorkingWhy: 'يصوغ النائب تحديثًا للتقدم من آخر تعليقاتك.',
     registerDraftsWhy: { zero: 'لا مسودات للتأكيد', one: 'مسودة واحدة للتأكيد', two: 'مسودتان للتأكيد', few: '{count} مسودات للتأكيد', many: '{count} مسودةً للتأكيد', other: '{count} مسودة للتأكيد' },
     registerProposalsWhy: 'للتطبيق أو الاستبعاد',
