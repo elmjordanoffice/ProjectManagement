@@ -56,7 +56,7 @@ test('H8: Hana archives QLR: every space says so, offers no main action, and Sal
   await sheet.getByRole('button', { name: 'Archive it' }).click();
   const banner = drawn('Read-only. Archived on 10 March 2027 · Hana Aziz.');
   await expect(page.getByText(banner)).toBeVisible();
-  await expect(page.getByRole('heading', { level: 1, name: 'Nothing needs you today' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Archived on 10 March' })).toBeVisible();
   for (const at of ['/today', '/plan/documents', '/run/tasks', '/report']) {
     await page.goto(at);
     await expect(page.getByText(banner)).toBeVisible();
