@@ -55,6 +55,8 @@ export function PastTile({ late, asks }: { late: readonly Commitment[]; asks: re
   const seeBehind = path && held && !done ? <Third onPress={() => open('chain')}>{words.tiles.seeBehind}</Third> : null;
   const after = done && one ? startsAfter(work, one.taskId) : null;
   const behind = !done && path?.then.length ? behindOf(path, held, (named, more) => words.behind(late.length, named, more)) : undefined;
+  // On a wide page the line that says who waits is itself the way to all of them.
+  const leads = layout !== 'phone' && behind && held ? { ...behind, open: { words: words.tiles.seeBehind, onPress: () => open('chain') } } : null;
   return (
     <Tile tone="lead" size="lead">
       <LeadLine {...(done ? { words: say.allDone(late.length) } : held ? say.waitsOnYours(held, late.length) : say.pastDate(late.length))} />
@@ -70,7 +72,7 @@ export function PastTile({ late, asks }: { late: readonly Commitment[]; asks: re
           {say.nextStarts(after.name, after.others)}
         </Words>
       ) : null}
-      <LeadFoot behind={behind}>
+      <LeadFoot behind={leads ?? behind}>
         {layout === 'phone' ? (
           <AskAct of={asks} by={askerOf(work)} more={seeBehind}>
             {seeing}
@@ -78,7 +80,7 @@ export function PastTile({ late, asks }: { late: readonly Commitment[]; asks: re
         ) : (
           <>
             {seeing}
-            {seeBehind}
+            {leads ? null : seeBehind}
           </>
         )}
       </LeadFoot>

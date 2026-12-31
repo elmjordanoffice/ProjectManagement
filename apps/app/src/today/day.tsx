@@ -7,6 +7,7 @@ import { useTaskSheet } from '../plan/TaskSheet';
 import { useReadableContract } from '../screens/hooks';
 import { useDid } from '../state/history';
 import { useSession } from '../state/session';
+import type { OnAnswered } from '../task/useTask';
 import { useClientLetter, type Letter } from './letter';
 import { useVisit, type Visit } from './visit';
 import type { PathFrom } from './chain';
@@ -17,7 +18,7 @@ import type { Opens } from './manager/rows';
 import { matterSays } from './says';
 
 /** What opens over the page. One at a time. */
-export type Over = 'chain' | 'moves' | 'message' | 'people' | 'since' | 'meeting' | 'standup' | 'accept' | 'dates' | 'ends' | 'know' | 'coming' | 'spare' | 'private' | { value: string } | { decide: string } | { ask: string } | { write: string } | { letter: string };
+export type Over = 'chain' | 'late' | 'moves' | 'message' | 'people' | 'since' | 'meeting' | 'standup' | 'accept' | 'dates' | 'ends' | 'know' | 'coming' | 'spare' | 'private' | { value: string } | { decide: string } | { ask: string } | { write: string } | { letter: string; /** It was opened from the list of late tasks, which it leads back to. */ listed?: boolean } | { newDay: string } | { asked: string };
 
 export interface DayPage {
   projectId: string;
@@ -51,6 +52,8 @@ export interface DayPage {
   moves: { of: MovePreview; drawn: Moves } | null;
   keepMoves: (moved: MovePreview | null) => void;
   openTask: (taskId: string) => Press;
+  /** Opens the task's panel where a party's answer to it is written down, or its silence counted as one. The page then says what was answered. */
+  answerFor: (taskId: string, at: 'record' | 'count', onAnswered: OnAnswered) => Press;
   go: (opens: Opens) => Press;
   over: Over | null;
   open: (over: Over) => void;
@@ -90,6 +93,7 @@ export function DayProvider({ day, asked, elsewhere = null, shared = false, leav
   const say = useMemo(() => dayWords(locale, today), [locale, today]);
   const hand = useMemo(() => handWords(locale, today), [locale, today]);
   const openTask = (taskId: string): Press => ({ onPress: () => sheet.open(taskId, elsewhere ? project.id : undefined) });
+  const answerFor: DayPage['answerFor'] = (taskId, at, onAnswered) => ({ onPress: () => sheet.open(taskId, elsewhere ? project.id : undefined, at, onAnswered) });
   const goTo = (href: string): Press => {
     // A link's own press waits for the page's code; a push beside it would leave without it.
     if (!elsewhere) return { href };
@@ -142,6 +146,7 @@ export function DayProvider({ day, asked, elsewhere = null, shared = false, leav
     moves: preview && from ? { of: preview, drawn: movesOf(preview, from) } : null,
     keepMoves,
     openTask,
+    answerFor,
     go: (opens) => ('task' in opens ? openTask(opens.task) : goTo(opens.href)),
     over,
     open: setOver,

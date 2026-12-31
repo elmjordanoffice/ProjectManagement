@@ -22,11 +22,14 @@ import { useDayPage, type Over } from './day';
 import type { Letter } from './letter';
 import { DecidePanel } from './manager/Decision';
 import { isLate } from './manager/ask';
-import { ChainPanel, LateLetters } from './manager/Late';
+import { EntryDay } from './manager/Entry';
+import { ChainPanel, LateLetters, LatePanel } from './manager/Late';
 import { promptWords } from './manager/prompts';
 import { WritePanel } from './manager/Questions';
 import { MovesPanel } from './manager/Replan';
+import { RequestDay } from './manager/Request';
 import { ComingPanel, PrivatePanel, SparePanel } from './manager/Rest';
+import { AskedPanel } from './manager/Sponsor';
 import { useSince } from './useSince';
 import { standing } from './visit';
 
@@ -47,12 +50,17 @@ export function Panels() {
   const chain = visit.shown.find((matter) => matter.kind === 'chain');
   const late = visit.shown.find(isLate);
   const writes = over !== null && typeof over === 'object' && 'write' in over ? visit.questions.find((q) => q.key === over.write) : undefined;
+  const about = over !== null && typeof over === 'object' ? visit.shown.find((matter) => ('newDay' in over && matter.key === over.newDay) || ('asked' in over && matter.key === over.asked)) : undefined;
   return (
     <>
       <LetterPanel letter={letter} open={over === 'message'} onClose={shut} />
       <MovesPanel />
       {over === 'chain' && chain?.kind === 'chain' ? <ChainPanel matter={chain} /> : null}
+      {over === 'late' && late ? <LatePanel matter={late} /> : null}
       {late ? <LateLetters matter={late} /> : null}
+      {about?.kind === 'entry' ? <EntryDay key={about.key} matter={about} /> : null}
+      {about?.kind === 'request' ? <RequestDay key={about.key} matter={about} /> : null}
+      {about?.kind === 'sponsor' ? <AskedPanel key={about.key} matter={about} /> : null}
       {writes ? <WritePanel key={writes.key} question={writes} /> : null}
       {over !== null && typeof over === 'object' && 'decide' in over ? <DecidePanel key={over.decide} id={over.decide} /> : null}
       {over === 'coming' ? <ComingPanel /> : null}

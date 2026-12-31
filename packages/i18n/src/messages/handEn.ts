@@ -9,6 +9,8 @@ const plural = (p: Plural): Plural => p;
 export const handEn = {
   /** Lines that have no room, behind one press. */
   more: 'and {count} more',
+  /** Late tasks the dark tile has no row for. */
+  moreTasks: plural({ one: 'and 1 more', other: 'and {count} more' }),
   by: 'By {date}',
   today: 'Today',
   bring: 'Bring it to the front',
@@ -49,6 +51,7 @@ export const handEn = {
     dueToday: 'A decision\nto make today',
     toMake: 'A decision to make',
     decide: 'Decide',
+    page: 'Open its page',
     asked: 'Asked beforehand: {names}',
     first: 'Choose an option first',
     whyFirst: 'Write why first',
@@ -57,6 +60,23 @@ export const handEn = {
     why: 'Why, in one line',
     readers: plural({ one: '{names} can read what you decide and why, and so can the project’s managers.', other: '{names} can read what you decide and why, and so can the project’s managers.' }),
     managersOnly: 'Only the project’s managers can read what you decide and why.',
+  },
+  /** Another day for something whose day has passed. */
+  newDay: { choose: 'Set the day', first: 'Choose a day first', to: 'Set it to {date}', another: 'Set another day' },
+  /** A register's entry past its day: it is over, or it goes on. */
+  entry: {
+    goesOn: { issue: 'Still open', dependency: 'Still waiting' },
+    given: 'They have it',
+    ended: { happened: 'It happened: {name}', closed: 'Closed: {name}', resolved: 'Resolved: {name}', met: 'Delivered: {name}', given: 'They have it: {name}' },
+    /** Looked at, and due again on another day. */
+    next: { risk: 'Still likely, next look {date}: {name}', issue: 'Still open, next look {date}: {name}', dependency: 'Needed by {date}: {name}' },
+  },
+  request: { from: 'From {name}, on {date}', came: 'Received on {date}', by: 'To answer by {date}: {name}' },
+  /** A delivery whose review ended in silence, and what was written down for whoever it went to. */
+  delivery: {
+    silent: 'No answer from {party} yet',
+    said: { accepted: 'Accepted: {name}', defects: 'Changes asked for: {name}', counted: 'Counted as accepted: {name}' },
+    drafted: '{said}. Its payment request is drafted.',
   },
   next: {
     name: 'Next in the contract',

@@ -16,7 +16,7 @@ import { refreshFromPlan } from '../plan/refresh';
 import { rowsOf, standingOf, type ScheduleRow } from '../schedule/work';
 import { ReadOnlyContext } from '../ui';
 import { withRoom } from '../ui/standing';
-import type { AppRouterOutputs } from '@almodeer/server/router';
+import type { AppRouterInputs, AppRouterOutputs } from '@almodeer/server/router';
 import { useAsking, type Asking } from './asking';
 import { useHand } from './hand';
 import { leadOf, ownersOf, stoneOf, waiterOf, type Lead, type Owner } from './view';
@@ -47,8 +47,16 @@ export type Step =
 
 /** What is said in the panel, with when it was asked for: null where that wasn't noted, and nothing where it is the plan's word on the last change. */
 export type TaskSaid = PlanSaid & { askedAt?: number | null };
-/** Where a task can be opened at from elsewhere: `order`, to choose what comes before it. */
-export type TaskPart = 'order';
+/** Where a task can be opened at from elsewhere: `order`, to choose what comes before it; the party's answer to its delivery, or its silence counted as one. */
+export type TaskPart = 'order' | 'record' | 'count';
+/** What a party answered to a delivery, as it was written down, with the delivery's version since. */
+export interface PartyAnswer {
+  id: string;
+  version: number;
+  answer: AppRouterInputs['acceptance']['record']['answer'] | { kind: 'counted'; on: string };
+}
+/** For a page that says itself what was answered. `drafted`: a payment request was drafted on it. */
+export type OnAnswered = (answered: PartyAnswer, drafted: boolean) => void;
 export type FoldId = 'waits' | 'order' | 'dates' | 'sprints' | 'said' | 'conversation' | 'notes';
 
 export interface TaskPage {
@@ -77,6 +85,8 @@ export interface TaskPage {
   stoneFor: (taskId: string) => StoneState;
   /** How its delivery and acceptance stand, for the managers of what a party is owed. */
   acceptance: { data: ForTask | null; error: unknown; retry: () => void } | null;
+  /** The page it was opened from, which says what the party answered in its place. */
+  onAnswered: OnAnswered | undefined;
   /** Asking the owners of late work for a date. */
   asking: Asking;
   activity: { data: Activity | null; error: unknown; retry: () => void };
@@ -119,13 +129,13 @@ export function useTaskPage(): TaskPage {
 
 const NONE: ReadonlySet<FoldId> = new Set();
 /** What stands open at each part: the way back from choosing leads to the order it is part of. */
-const AT: Record<TaskPart, { step: Step; open: ReadonlySet<FoldId> }> = { order: { step: { at: 'addLink' }, open: new Set(['order']) } };
+const AT: Record<TaskPart, { step: Step; open: ReadonlySet<FoldId> }> = { order: { step: { at: 'addLink' }, open: new Set(['order']) }, record: { step: { at: 'record' }, open: NONE }, count: { step: { at: 'count' }, open: NONE } };
 /** What was said by the panel itself, and in which part of it. */
 type Own = TaskSaid & { at: string };
 const QUIET: readonly Own[] = [];
 
 /** The task on its page, or null while the plan at hand doesn't have it, with how it is `looked` for. */
-export function useTask(taskId: string, { see, close, part, hears = true }: { see: (taskId: string) => void; close: () => void; part?: TaskPart; /** What the plan says of a change is said in it, and not by the page it stands on. */ hears?: boolean }) {
+export function useTask(taskId: string, { see, close, part, onAnswered, hears = true }: { see: (taskId: string) => void; close: () => void; part?: TaskPart; onAnswered?: OnAnswered; /** What the plan says of a change is said in it, and not by the page it stands on. */ hears?: boolean }) {
   const { locale, m } = useLook();
   const trpc = useTRPC();
   const qc = useQueryClient();
@@ -217,6 +227,7 @@ export function useTask(taskId: string, { see, close, part, hears = true }: { se
       return its === 'late' && given && commitments && !waiterOf(given, commitments, w, snapshot.myPersonId).late ? 'open' : its;
     },
     acceptance: owed ? { data: acceptance.data ?? null, error: acceptance.error, retry: () => void acceptance.refetch() } : null,
+    onAnswered,
     asking,
     activity: { data: activity.data ?? null, error: activity.error, retry: () => void activity.refetch() },
     step,

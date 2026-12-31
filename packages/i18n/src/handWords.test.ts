@@ -29,6 +29,8 @@ describe('what stands behind the thing in hand', () => {
 describe('what was done', () => {
   it('counts what stands before the last of it, and never all of it', () => {
     expect([1, 2, 11].map(en.doneMore)).toEqual(['and 1 more', 'and 2 more', 'and 11 more']);
+    expect([1, 3].map(en.moreTasks)).toEqual(['and 1 more', 'and 3 more']);
+    expect([1, 2, 3, 11].map(ar.moreTasks)).toEqual(['ومهمة أخرى', 'ومهمتان أخريان', 'و3 مهام أخرى', 'و11 مهمة أخرى']);
     expect([1, 2, 3, 11].map(ar.doneMore)).toEqual(['وآخر قبله', 'واثنان قبله', 'و3 قبله', 'و11 قبله']);
   });
 
@@ -89,5 +91,30 @@ describe('the day when nothing needs the reader', () => {
     expect([en.calmUntil('2027-03-15', true), en.calmUntil(TODAY, true)]).toEqual([{ figure: '5', words: 'days to the next date' }, { words: 'The next date is today' }]);
     expect(plain(en.nextOn('2027-06-15', '2027-06-22').words)).toBe('days left, 15 or 22 June');
     expect(plain(en.nextOn(TODAY).words)).toBe('It is today, 10 March');
+  });
+});
+
+describe('what is past its day', () => {
+  it('says of an entry how it ended, or when it is looked at again', () => {
+    expect(plain(en.ended('resolved', 'The test server restarts'))).toBe('Resolved: The test server restarts');
+    expect(plain(en.goesOn('risk', '2027-03-17', 'Sign-in is late'))).toBe('Still likely, next look 17 March: Sign-in is late');
+    expect(plain(ar.goesOn('dependency', '2027-03-17', 'حسابات الاختبار'))).toBe('مطلوبة بحلول 17 مارس: حسابات الاختبار');
+  });
+
+  it('says whom a change request came from, or only when it came', () => {
+    expect(plain(en.cameFrom('Noura Saleh', '2027-03-05'))).toBe('From Noura Saleh, on 5 March');
+    expect(plain(en.cameFrom(null, '2027-03-05'))).toBe('Received on 5 March');
+    expect(plain(ar.cameFrom(null, '2027-03-05'))).toBe('ورد في 5 مارس');
+  });
+
+  it('names the day in the button that sets it', () => {
+    expect(plain(en.setTo('2027-03-24'))).toBe('Set it to 24 March');
+    expect(plain(ar.setTo('2027-03-24'))).toBe('تحديد 24 مارس');
+  });
+
+  it('says what was written down for a delivery, and of its payment request only where one was drafted', () => {
+    expect(plain(en.answeredFor('counted', 'The design', false))).not.toContain('payment');
+    expect(plain(en.answeredFor('counted', 'The design', true))).toBe(`${plain(en.answeredFor('counted', 'The design', false))}. Its payment request is drafted.`);
+    expect(plain(ar.answeredFor('defects', 'التصميم', false))).toContain('التصميم');
   });
 });

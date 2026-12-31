@@ -32,6 +32,7 @@ export function handWords(locale: Locale, today: string) {
     ...w,
     date,
     more: (n: number) => interpolate(w.more, { count: count(n) }),
+    moreTasks: (n: number) => plural(w.moreTasks, n),
     /** `label`: as its register numbers it; one that has no number yet goes without. */
     kindOf: (kind: LineKind, label: string | null = null) => interpolate(w.kind[kind], { label: label ?? '' }).replace(/\s+(?=[,،]|$)/, ''),
     /** The day something is due by, at the end of its line, and once that has passed, how late it is. `work`: it is a task, or anything else Arabic says "late" of as it does of one. */
@@ -70,6 +71,20 @@ export function handWords(locale: Locale, today: string) {
     deciding: (option: string) => interpolate(w.decision.choosing, { option: isolateName(locale, option) }),
     /** Who can read it, before it is made. */
     readers: (people: readonly string[]) => (people.length ? plural(w.decision.readers, people.length, { names: names(locale, people) }) : w.decision.managersOnly),
+    setTo: (on: string) => interpolate(w.newDay.to, { date: date(on) }),
+    /** A register's entry that is over, by what ended it. */
+    ended: (how: keyof typeof w.entry.ended, name: string) => interpolate(w.entry.ended[how], { name: isolateName(locale, name) }),
+    /** One that goes on, with the day it is looked at again or needed by. */
+    goesOn: (kind: keyof typeof w.entry.next, on: string, name: string) => interpolate(w.entry.next[kind], { date: date(on), name: isolateName(locale, name) }),
+    /** Whom a change request came from, and on which day. */
+    cameFrom: (name: string | null, on: string) => (name ? interpolate(w.request.from, { name: personName(locale, name), date: date(on) }) : interpolate(w.request.came, { date: date(on) })),
+    answerBy: (on: string, name: string) => interpolate(w.request.by, { date: date(on), name: isolateName(locale, name) }),
+    noAnswer: (party: string) => interpolate(w.delivery.silent, { party: isolateName(locale, party) }),
+    /** What was written down as the answer to a delivery, and that its payment request was drafted on it. */
+    answeredFor: (how: keyof typeof w.delivery.said, name: string, drafted: boolean) => {
+      const said = interpolate(w.delivery.said[how], { name: isolateName(locale, name) });
+      return drafted ? interpolate(w.delivery.drafted, { said }) : said;
+    },
     /** How far off the contract's next date is, and the day it falls on. */
     nextOn: (on: string, or?: string | null): Figured => {
       const days = daysTo(on);

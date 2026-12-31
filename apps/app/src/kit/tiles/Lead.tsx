@@ -6,12 +6,13 @@ import { lateTicks } from '@almodeer/charts';
 import { personName } from '@almodeer/i18n';
 import { Face } from '../../drawings/marks';
 import { Icon } from '../../ui/Icon';
-import { CheckIcon } from '../../ui/icons';
+import { CaretRightIcon, CheckIcon } from '../../ui/icons';
 import { domProps, isWeb } from '../../ui/web';
 import { FaceRow } from '../FaceRow';
 import { useLook } from '../look';
 import { Act, Acts, Done } from '../parts/Buttons';
 import { Facts } from '../parts/Rows';
+import type { Press } from '../hand';
 import { Target } from '../Target';
 import { Words } from '../Words';
 import type { LateRow, LeadFootProps, LeadLineProps } from './contract';
@@ -209,10 +210,31 @@ export function LeadFoot({ children, done, apart, behind }: LeadFootProps) {
   );
 }
 
-function Behind({ people = [], more, words }: NonNullable<LeadFootProps['behind']>) {
+/** Who waits, as a line that is read, or pressed where it leads to all of them. */
+function Behind({ open, ...line }: NonNullable<LeadFootProps['behind']>) {
+  const { c, locale } = useLook();
+  if (!open) return <Waiting {...line} />;
+  const { words, ...to } = open;
+  const said = [line.words].flat().join(locale === 'ar' ? '، ' : ', ').replace(/\.$/, '');
+  return (
+    <Target to={to as Press} aria-label={`${said}. ${words}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 44 }}>
+      {({ hovered }) => (
+        <>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Waiting {...line} lit={hovered} />
+          </View>
+          <Icon icon={CaretRightIcon} weight="bold" directional size={14} color={hovered ? c.ink : c.mute} />
+        </>
+      )}
+    </Target>
+  );
+}
+
+function Waiting({ people = [], more, words, lit = false }: Omit<NonNullable<LeadFootProps['behind']>, 'open'> & { lit?: boolean }) {
+  const tone = lit ? 'ink' : 'mute';
   if (!people.length && !more && typeof words === 'string')
     return (
-      <Words tone="mute" balance>
+      <Words tone={tone} balance>
         {words}
       </Words>
     );
@@ -220,13 +242,13 @@ function Behind({ people = [], more, words }: NonNullable<LeadFootProps['behind'
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
       <FaceRow people={people.map((who, i) => ({ id: `${who.name}-${i}`, ...who }))} more={more} />
       {typeof words === 'string' ? (
-        <Words as="note" tone="mute" balance style={{ flex: 1 }}>
+        <Words as="note" tone={tone} balance style={{ flex: 1 }}>
           {words}
         </Words>
       ) : (
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           {words.map((line, i) => (
-            <Words key={line} as="note" tone="mute" record={i < words.length - 1}>
+            <Words key={line} as="note" tone={tone} record={i < words.length - 1}>
               {line}
             </Words>
           ))}

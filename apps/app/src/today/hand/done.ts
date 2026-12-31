@@ -28,7 +28,9 @@ type Own = (matter: Matter, was: Handled) => Partial<Pick<DoneThing, 'words' | '
 
 /** A reminder is kept beside the matter it reminds of. */
 export const reminding = (key: string): string => `${key}:reminded`;
-const matterOf = (key: string): string => key.replace(/:reminded$/, '');
+/** So is another day by which it is to be answered. */
+export const dating = (key: string): string => `${key}:dated`;
+const matterOf = (key: string): string => key.replace(/:(reminded|dated)$/, '');
 
 /** What was done on this visit, in the order it was done. */
 export function useDone(own?: Own): DoneThing[] {

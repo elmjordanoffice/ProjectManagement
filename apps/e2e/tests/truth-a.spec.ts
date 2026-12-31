@@ -218,7 +218,7 @@ test('TA4: a date gone by stands under its own heading, and Coming up starts tod
   await page.goto('/today');
   // Today says that it has passed where it says what waits for the late work, and what is coming up starts today.
   const main = page.getByRole('main');
-  await darkTile(page).getByRole('button', { name: 'See what waits', exact: true }).click();
+  await darkTile(page).getByRole('button', { name: /See what waits$/ }).click();
   const behind = page.getByRole('dialog', { name: 'What waits on two late tasks' });
   await expect(behind.getByRole('listitem').filter({ hasText: 'Solution design accepted' })).toContainText(/7\sMar\s*3\sdays late/);
   await behind.getByRole('button', { name: 'Close', exact: true }).click();

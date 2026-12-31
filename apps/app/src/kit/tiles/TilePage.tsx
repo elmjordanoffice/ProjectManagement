@@ -88,6 +88,9 @@ export function PageHead(props: PageHeadProps) {
   );
 }
 
+/** What stands under the title may be long and come late, so it takes more lines there and never sends the field under it. The two have this much at least. */
+const BESIDE = 280;
+
 /** The head itself, without its room: a page that says one thing fills it with its large thing. */
 export function HeadRow({ on, title, record = false, stands, line, awaits = false, below, back, onAsk, end, landing, live = false }: Omit<PageHeadProps, 'title' | 'line'> & { title: ReactNode; line?: ReactNode; /** The key `useLanding` finds the title by. */ landing?: string; /** What it says changes while it is read, and is told. */ live?: boolean }) {
   const { layout, letters, locale, scale, window } = useLook();
@@ -107,7 +110,7 @@ export function HeadRow({ on, title, record = false, stands, line, awaits = fals
       {back}
       {on ? <RoundDate on={on} /> : null}
       {/* A long name takes more lines beside the way back, and never a place under it. */}
-      <View aria-live={live ? 'polite' : undefined} style={{ flexShrink: 1, flexGrow: 1, minWidth: 0, ...(own ? { flexBasis: '100%' } : record ? { flexBasis: 0, minWidth: Math.max(0, Math.min(word, width - (back ? BACK : 0))) } : typeof title === 'string' && title.length > 60 ? { flexBasis: 320 * scale } : null) }}>
+      <View aria-live={live ? 'polite' : undefined} style={{ flexShrink: 1, flexGrow: 1, minWidth: 0, ...(own ? { flexBasis: '100%' } : record ? { flexBasis: 0, minWidth: Math.max(0, Math.min(word, width - (back ? BACK : 0))) } : typeof title === 'string' && title.length > 60 ? { flexBasis: 320 * scale } : below && !phone ? { flexBasis: BESIDE * scale } : null) }}>
         <Words ref={node} as={as} heading={1} landing={!!landing} grows={window.width / scale < NARROW ? 1.25 : undefined} {...(record ? { record: 'whole' as const } : null)}>
           {title}
         </Words>
