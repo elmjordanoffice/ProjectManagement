@@ -26,6 +26,10 @@ export function daysFromToday(task: Pick<PlanTask, 'status' | 'milestone' | 'sta
   return [start < today ? (today < expected ? today : expected) : start, expected];
 }
 
+/** The days it has by the plan, or if everything unfinished starts today. */
+export const shownDays = (task: Parameters<typeof daysFromToday>[0], reading: GanttReading, today: string, calendar: Pick<Calendar, 'addWorkdays'>): readonly [start: string, finish: string] =>
+  (reading === 'today' ? daysFromToday(task, today, calendar) : null) ?? [task.start, task.finish];
+
 /** The day a piece of work ended, as far as the project holds it. */
 export const endedOn = (task: Pick<PlanTask, 'status' | 'doneOn' | 'actualFinishOn'>): string | null => (task.status === 'done' ? (task.doneOn ?? task.actualFinishOn) : null);
 

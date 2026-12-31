@@ -28,11 +28,12 @@ import type { Landing, Move } from './Bars';
 import { changeOfCell, savedOver } from './cells';
 import type { Told } from './DateBubble';
 import type { Zoom } from './layout';
-import { canPull, changeOf, fixedBy, type Pull } from './pull';
+import { canPull, changeOf, fixedBy, type Pull, type PulledOn } from './pull';
 import type { Lane } from './SprintLane';
 import { sprintDetail } from './sprintDetail';
 import type { CellAt } from './Table';
 import { useChanged } from './useChanged';
+import { contractOf } from './newDays';
 import { withNew } from './newRow';
 import { useNaming } from './useNaming';
 import { useNudge } from './useNudge';
@@ -52,13 +53,6 @@ const NO_ROWS: ReadonlyMap<string, ScheduleRow> = new Map();
 /** A bar that was put down goes on saying its days for this long after the server has them. */
 const SAYS_ITS_DAYS = 1600;
 const ZOOMS: readonly Zoom[] = ['fit', 'months', 'weeks'];
-
-/** The day the contract sets for the project, or the two it holds while they aren't settled. */
-export function contractOf(snapshot: Pick<PlanSnapshot, 'keyDate' | 'tasks' | 'contractFinish'>): { on: string; or: string | null } | null {
-  const dates = snapshot.tasks.find((x) => x.id === snapshot.keyDate?.taskId)?.deadlines ?? [];
-  const on = dates[0]?.date ?? snapshot.keyDate?.deadline ?? snapshot.contractFinish;
-  return on ? { on, or: dates[1]?.date ?? null } : null;
-}
 
 /** Where the project lands if the rest goes to plan. Null once it has, once it was delivered and waits, and while nothing says. */
 export function landingOf(snapshot: Pick<PlanSnapshot, 'keyDate' | 'planEnd' | 'counts' | 'contractFinish'>): Landing | null {
@@ -179,13 +173,14 @@ export function useSchedule(snapshot: PlanSnapshot) {
   /* ---- dragging ---- */
 
   const [pull, setPull] = useState<Pull | null>(null);
+  const on = useMemo<PulledOn>(() => ({ snapshot, calendar, reading }), [snapshot, calendar, reading]);
   const pulling = useMemo<{ pull: Pull; says: Saying[]; told: Told | null; moved: ReadonlyMap<string, ScheduleRow> } | null>(() => {
     const task = pull && snapshot.tasks.find((x) => x.id === pull.id);
     if (!task) return null;
     const only = (words: string): Saying[] => [{ parts: [{ words, tone: 'ink', weight: '600' }], state: true }];
     if (pull.kind === 'fixed') return { pull, says: only(fixedBy(task) === 'phase' ? m.feel.phaseMoves : m.feel.sprintMoves), told: null, moved: NO_ROWS };
     if (pull.kind === 'link') return { pull, says: pull.to ? only(w.named(w.dragged.from, task.name)) : [], told: null, moved: NO_ROWS };
-    const change = changeOf(snapshot, calendar, pull);
+    const change = changeOf(on, pull);
     const next = change ? withDates(snapshot, change) : snapshot;
     const at = next.tasks.find((x) => x.id === pull.id)!;
     const days: SayPart = { words: w.between(at.start, at.finish), tone: 'ink', weight: '600' };
@@ -199,7 +194,7 @@ export function useSchedule(snapshot: PlanSnapshot) {
     const others = new Set(next.tasks.filter((x, i) => x !== snapshot.tasks[i]).map((x) => x.id));
     const moved = new Map([...(others.size ? rowsOf(next) : [])].flatMap(([id, row]) => (others.has(id) ? [[id, { ...row, folded: folded.has(id) }]] : [])));
     return { pull, says: [{ parts: [days, ...ends], state: true }, { parts: [days], state: true }], told, moved };
-  }, [pull, snapshot, calendar, folded, locale, m, w]);
+  }, [pull, on, snapshot, folded, locale, m, w]);
   /** The bar that was just put down says the days it was put on, before anything else it has to say. */
   const [put, setPut] = useState<{ id: string } | null>(null);
   const daysSaid = useCallback(({ task }: ScheduleRow): Saying[] => [{ parts: [{ words: w.between(task.start, task.finish), tone: 'ink', weight: '600' }], state: true }], [w]);
@@ -216,7 +211,7 @@ export function useSchedule(snapshot: PlanSnapshot) {
         void actions.addLink({ predecessorId: done.id, successorId: to.id });
         return;
       }
-      const change = changeOf(snapshot, calendar, done);
+      const change = changeOf(on, done);
       const task = nameOf(done.id);
       if (!change || !task) return;
       const words = change.start ? interpolate(m.plan.moved, { name: task.name, date: w.day(change.start) }) : w.named(w.lengthened, task.name);
@@ -229,11 +224,10 @@ export function useSchedule(snapshot: PlanSnapshot) {
         if (end) say.success(`${words} ${end.moved ? w.count(w.dragged.took, end.moved) : w.dragged.alone}`, { label: m.plan.undo, run: undo, name: words });
       });
     },
-    [snapshot, calendar, actions, say, m, w],
+    [on, snapshot, actions, say, m, w],
   );
   const { nudge, giveUp } = useNudge({
-    snapshot,
-    calendar,
+    on,
     onPull: setPull,
     onDrop: drop,
     onRest: ({ id }) => {

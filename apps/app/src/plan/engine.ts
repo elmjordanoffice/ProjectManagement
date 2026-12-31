@@ -1,10 +1,12 @@
 /** The plan as the schedule's own engine takes it, so that a change can be tried in the app before it is saved. Apart from React, so that it can be tested. */
-import { createCalendar, schedule, type Calendar, type PlanTaskInput, type ScheduleResult } from '@almodeer/schedule';
+import { createCalendar, moveUnfinishedWork, schedule, type Calendar, type PlanTaskInput, type ScheduleResult } from '@almodeer/schedule';
 import type { PlanSnapshot } from './data';
 
 export function calendarOf(snapshot: Pick<PlanSnapshot, 'calendar'>): Calendar {
   return createCalendar({ workingWeekdays: snapshot.calendar.workingWeekdays, holidays: snapshot.calendar.holidays });
 }
+
+const workdayFrom = (calendar: Calendar, on: string) => (calendar.isWorkday(on) ? on : calendar.nextWorkday(on));
 
 /** A change to try before saving it, to see where everything would land. */
 export interface Preview {
@@ -14,7 +16,12 @@ export interface Preview {
   start?: string;
   /** What an automatic task keeps to, where a change puts it back as it was. */
   constraint?: PlanTaskInput['constraint'];
+  /** The day it ends, whatever its links and its own days would have it. */
+  lands?: string;
 }
+
+/** The phases whose first sprint has started: they stay where their sprints are. */
+const startedIn = ({ agile }: Pick<PlanSnapshot, 'agile'>) => (agile?.sprints ?? []).filter((s) => s.phaseId && (s.state === 'active' || s.state === 'closed')).map((s) => s.phaseId!);
 
 /**
  * The engine's input for the plan as it stands, with one change applied. On a plan with sprints, rows
@@ -23,12 +30,12 @@ export interface Preview {
  */
 export function inputFor(snapshot: PlanSnapshot, calendar: Calendar, preview?: Preview) {
   const fixed = new Set(snapshot.tasks.filter((t) => t.sprintDated).map((t) => t.id));
-  const started = new Set((snapshot.agile?.sprints ?? []).filter((s) => s.phaseId && (s.state === 'active' || s.state === 'closed')).map((s) => s.phaseId!));
+  const started = new Set(startedIn(snapshot));
   const tasks: PlanTaskInput[] = snapshot.tasks
     .filter((t) => !fixed.has(t.id))
     .map((t) => {
       const changed = preview?.taskId === t.id ? preview : undefined;
-      const manual = t.mode === 'manual' || started.has(t.id);
+      const manual = !changed?.lands && (t.mode === 'manual' || started.has(t.id));
       return {
         id: t.id,
         parentId: t.parentId,
@@ -36,7 +43,7 @@ export function inputFor(snapshot: PlanSnapshot, calendar: Calendar, preview?: P
         duration: t.summary && !t.inSprints ? 0 : (changed?.duration ?? t.duration),
         mode: manual ? 'manual' : 'auto',
         start: manual ? (changed?.start ?? (started.has(t.id) ? t.start : t.manualStart)) : null,
-        constraint: changed?.constraint ?? (changed?.start && !manual ? { type: 'SNET', date: changed.start } : t.constraint),
+        constraint: changed?.lands ? { type: 'MFO', date: workdayFrom(calendar, changed.lands) } : (changed?.constraint ?? (changed?.start && !manual ? { type: 'SNET', date: changed.start } : t.constraint)),
         deadline: t.deadline,
         percentComplete: t.percentComplete,
       };
@@ -56,4 +63,20 @@ export function inputFor(snapshot: PlanSnapshot, calendar: Calendar, preview?: P
 export function previewSchedule(snapshot: PlanSnapshot, calendar: Calendar, preview: Preview | null): ScheduleResult | null {
   if (!preview) return null;
   return schedule(inputFor(snapshot, calendar, preview));
+}
+
+const asItIs = new WeakMap<PlanSnapshot, ScheduleResult>();
+
+/**
+ * Where every task lands if the rest goes to plan, with one change applied: the plan with all that is unfinished moved to
+ * after today, as the server works out what it calls `expected`. A plan is worked out once as it is, however many changes are tried on it.
+ */
+export function fromToday(snapshot: PlanSnapshot, calendar: Calendar, preview: Preview | null): ScheduleResult {
+  const found = preview ? undefined : asItIs.get(snapshot);
+  if (found) return found;
+  const { projectStart, tasks, links } = inputFor(snapshot, calendar, preview ?? undefined);
+  const statusOf = new Map(snapshot.tasks.map((t) => [t.id, t.status]));
+  const { after } = moveUnfinishedWork({ projectStart, calendar, today: snapshot.today, keep: startedIn(snapshot), links, tasks: tasks.map((t) => ({ ...t, status: statusOf.get(t.id)! })) });
+  if (!preview) asItIs.set(snapshot, after);
+  return after;
 }
