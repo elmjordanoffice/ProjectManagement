@@ -22,6 +22,34 @@ async function facesAsked(page: Page, held?: RegExp) {
 
 const speaks = (page: Page, locale: 'en' | 'ar') => page.addInitScript((locale) => localStorage.setItem('almodeer.locale', locale), locale);
 
+/** What a link's page is sent with, before anything of the app has come (apps/server/src/outline.ts), and what the page draws in its place. */
+for (const [locale, colorScheme] of [['en', 'light'], ['ar', 'dark']] as const) {
+  test.describe(`a link to a paper, in ${locale}`, () => {
+    test.use({ locale: locale === 'ar' ? 'ar-SA' : 'en-GB', colorScheme });
+
+    test('shows its sheet at once, and the app draws the same one in the same place', async ({ page }) => {
+      const held = { app: () => {}, answer: () => {} };
+      const [app, answer] = [new Promise<void>((go) => (held.app = go)), new Promise<void>((go) => (held.answer = go))];
+      await page.route(/\/_expo\/.*\.js$/, async (route) => (await app, route.continue()));
+      await page.route(/\/trpc\/liveLink\.open/, async (route) => (await answer, route.continue()));
+      const drawn = async (sheet: ReturnType<Page['locator']>) => ({ at: await sheet.boundingBox(), as: await sheet.evaluate((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el).direction]) });
+
+      await page.goto('/r/no-such-link', { waitUntil: 'commit' });
+      const sent = page.locator('.outline article');
+      await expect(sent).toBeVisible();
+      const before = await drawn(sent);
+      held.app();
+      const own = page.getByRole('article');
+      await expect(own).toBeVisible();
+      await expect(sent).toHaveCount(0);
+      // The app's own picture never stands between the two.
+      expect(await drawn(own)).toEqual(before);
+      held.answer();
+      await expect(page.getByRole('heading', { level: 1, name: locale === 'ar' ? 'لم يعد هذا الرابط يفتح' : 'This link no longer opens' })).toBeVisible();
+    });
+  });
+}
+
 test('an English page waits for Inter alone, and Arabic letters come for the words that hold some', async ({ page }) => {
   await speaks(page, 'en');
   const { asked, letGo } = await facesAsked(page, /^IBMPlex/);
@@ -117,7 +145,7 @@ test('a page that is printed has its letters before the dialog opens', async ({ 
   await setLanguage(page.request, 'ar');
   const { id: briefId } = await trpc<{ id: string }>(page.request, 'briefs.create', { projectId: DEMO.project, with: 'team', meetsOn: '2027-03-16', title: 'مراجعة الواجهات', language: 'ar' }, 'mutation');
   try {
-    await page.goto(`/today/brief/${briefId}`);
+    await page.goto(`/today/brief/${briefId}?half=table`);
     await page.getByRole('main').getByRole('button', { name: 'طباعة', exact: true }).click();
     type Printed = { has: string[]; coming: number; high: number };
     const printed = () => page.evaluate(() => (window as Window & { printed?: Printed }).printed);

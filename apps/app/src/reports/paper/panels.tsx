@@ -15,7 +15,7 @@ import { useWrittenOver } from '../../registers/Stands';
 import { useGoOn } from '../../state/goOn';
 import { useDid } from '../../state/history';
 import { templatesFor } from '../delivery/words';
-import type { LaidFigure, ManagedReport, ReportWords } from '../data';
+import type { LaidBlock, LaidFigure, ManagedReport, ReportWords } from '../data';
 import { figureInputOf, readFigureInput, sourceTarget, type FigureUnit } from '../figures';
 import { useReportRefusal } from '../page/refusals';
 import { useInOrOut } from './DraftNotes';
@@ -236,7 +236,7 @@ export function WordsPanel({ page, steps, language, words, onClose }: PanelOf & 
 }
 
 /** What may be added: the parts its reader may get, a report that was kept, one risk or issue, and what comes of the sprints. */
-export function AddPanel({ page, steps, onClose }: PanelOf) {
+export function AddPanel({ page, steps, held = null, onClose }: PanelOf & { /** The parts the report has, to leave any of them out as well. */ held?: readonly LaidBlock[] | null }) {
   const { locale, m } = useLook();
   const w = reportPaperWords(locale).add;
   const refused = useReportRefusal();
@@ -256,15 +256,20 @@ export function AddPanel({ page, steps, onClose }: PanelOf) {
   const marks = [...page.addable.map((b) => b.flagged), ...sprints.map(() => true), ...page.customChoices.map((c) => c.flagged), ...page.entryChoices.map((e) => !e.safe)];
   const all = !!reason && marks.length > 0 && marks.every(Boolean);
   const mark = all ? null : aside;
+  const parts = (held ?? []).filter((b) => !b.leftOut && b.key !== 'heading');
   const groups: { title: string; rows: { id: string; name: ReactNode; said: string; note?: string | undefined; change: Change; adds?: boolean }[] }[] = [
-    { title: w.parts, rows: page.addable.map((b) => { const name = partName(m, b.key); const by = left(b.key); return { id: b.key, name: <>{name}</>, said: name, note: notes(by && interpolate(w.left, { name: personName(locale, by) }), b.flagged && mark), change: { of: 'block', key: b.key } }; }) },
+    { title: w.in, rows: parts.map((b) => { const name = partName(m, b.key); return { id: `in ${b.key}`, name: <>{name}</>, said: name, change: { of: 'block', key: b.key }, adds: false }; }) },
+    { title: held ? w.others : w.parts, rows: page.addable.map((b) => { const name = partName(m, b.key); const by = left(b.key); return { id: b.key, name: <>{name}</>, said: name, note: notes(by && interpolate(w.left, { name: personName(locale, by) }), b.flagged && mark), change: { of: 'block', key: b.key } }; }) },
     { title: w.sprints, rows: sprints.map((p) => { const on = page.parts.added.includes(p); const name = m.agilePlan.parts[p]; return { id: p, name: <>{name}</>, said: name, note: notes(mark), change: { of: 'part', key: p }, adds: !on }; }) },
     { title: w.custom, rows: page.customChoices.map((c) => ({ id: c.id, name: c.name, said: c.name, note: notes(c.flagged && mark), change: { of: 'custom', id: c.id } })) },
     { title: w.entries, rows: page.entryChoices.map((e) => ({ id: e.id, name: e.title, said: e.title, note: notes(!e.safe && mark), change: { of: 'entry', ids: [e.id] } })) },
   ];
   const full = groups.filter((g) => g.rows.length);
+  // Whose the offered ones are. Where the report's own parts come first, it is said under them, with the first that is offered.
+  const whose = reason && marks.some(Boolean) ? (all ? w.asks[reason] : w.asks.some) : page.audience === 'client' ? w.client : w.ours;
+  const offers = held ? full.find((g) => g.title !== w.in) : null;
   return (
-    <Panel open onClose={onClose} title={w.title} sub={reason && marks.some(Boolean) ? (all ? w.asks[reason] : w.asks.some) : page.audience === 'client' ? w.client : w.ours} foot={failed ? <NotSaved error={failed} why={refused(failed)} /> : undefined}>
+    <Panel open onClose={onClose} title={held ? w.all : w.title} sub={held ? undefined : whose} foot={failed ? <NotSaved error={failed} why={refused(failed)} /> : undefined}>
       <View style={{ gap: 28 }}>
         {full.length ? null : <Words tone="mute">{w.none}</Words>}
         {full.map((g) => (
@@ -272,6 +277,11 @@ export function AddPanel({ page, steps, onClose }: PanelOf) {
             <Words as="name" heading={3}>
               {g.title}
             </Words>
+            {g === offers ? (
+              <Words as="note" tone="mute">
+                {whose}
+              </Words>
+            ) : null}
             <View aria-busy={steps.set.isPending && g.rows.some((r) => r.id === pressed?.id)} style={{ marginTop: 6 }}>
               <Rows label={g.title}>
                 {g.rows.map((r) => {

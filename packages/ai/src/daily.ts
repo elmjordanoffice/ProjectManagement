@@ -15,7 +15,7 @@ import type { AiProvider, Effort, Usage } from './provider';
 
 export const DAILY_PROMPT_VERSIONS = {
   draft_progress: 'progress-draft-2026-12-06',
-  brief_topic: 'brief-topic-2026-12-06',
+  brief_topic: 'brief-topic-2026-12-31',
 } as const;
 export type DailyTask = keyof typeof DAILY_PROMPT_VERSIONS;
 
@@ -268,7 +268,7 @@ export function topicInstruction(language: 'en' | 'ar'): string {
   return `From the brief above, choose the one item that will be hardest to raise in this meeting and most costly to leave unsaid: usually something late that they are waiting for, or something they owe that holds the work up.
 - "ref": the item's number, such as W1.
 - "why": in at most two sentences, why it is the hard one.
-- "opening": one or two sentences the project manager could use to open the topic: honest, calm, and starting from a fact rather than a judgement. It is coaching for the project manager, not a script.
+- "opening": one or two sentences the project manager could use to open the topic: honest, calm, and starting from a fact rather than a judgement. It is coaching for the project manager, not a script. It promises nothing: no new day, and no day by which there will be one. It leaves out how far the work is, how many days late it is and what its owner said, which are for the project manager alone.
 Write "why" and "opening" in ${LANGUAGE_NAMES[language]}.`;
 }
 

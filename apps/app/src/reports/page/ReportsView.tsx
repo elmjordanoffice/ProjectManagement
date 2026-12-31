@@ -7,7 +7,8 @@ import { useProjectManager } from '../../living/outgoing/useOutgoingPage';
 import { PAGE_HREF } from '../../shell/nav';
 import { useSession } from '../../state/session';
 import { AsSponsor, AsSponsorBelow } from '../../status/AsSponsor';
-import type { ReportListRow, ReportsList } from '../data';
+import type { ReportListRow, ReportRule, ReportsList } from '../data';
+import { madeNow, ReportNow } from '../ReportNow';
 import { daysOf, leadOf, othersWaiting, type Lead, type Reports } from './compose';
 import { reportPage, REPORTS_PAGE } from './hrefs';
 import { NothingOwed, Owed, type useOwed } from './Owed';
@@ -21,7 +22,7 @@ const DAYS = 3;
 const FEW = 3;
 
 /** The managers' page of reports. */
-export function ReportsView({ of, others, owed, onNew }: { of: Reports; others: ReportsList['others']; owed: ReturnType<typeof useOwed>; onNew: () => void }) {
+export function ReportsView({ of, others, owed, clients, onNew }: { of: Reports; others: ReportsList['others']; owed: ReturnType<typeof useOwed>; clients: number; onNew: () => void }) {
   const { locale, layout } = useLook();
   const w = reportsPageWords(locale);
   const { project, projectRole } = useSession();
@@ -31,13 +32,19 @@ export function ReportsView({ of, others, owed, onNew }: { of: Reports; others: 
   const days = daysOf(of, DAYS);
   // While it is asked how often a report is owed there are only the answers to show: they stand across the page, under the lead.
   const beside = !owed.nothing && !owed.rhythms.length;
-  // Where a report waits, preparing another is the quieter way: in the page's own line, or on a phone under the first action.
+  // The client's own report is one press, wherever the first tile isn't about it already; any other is asked for in the panel. Both
+  // stand in the page's own line, or on a phone under the first action.
   const phone = layout === 'phone';
-  const another = readOnly || lead.is === 'first' || lead.is === 'next' || (lead.is === 'late' && !lead.report) ? null : (
-    <Second small={!phone} onPress={onNew}>
-      {w.go.prepareAnother}
-    </Second>
-  );
+  const ofClient = ('report' in lead && lead.report ? lead.report : 'rule' in lead ? lead.rule : null)?.kind === 'client_progress';
+  const another =
+    readOnly || (lead.is === 'first' && !clients) ? null : (
+      <>
+        {lead.is === 'first' || (ofClient && clients < 2) ? null : <ReportNow small={!phone} />}
+        <Second small={!phone} onPress={onNew}>
+          {w.go.another}
+        </Second>
+      </>
+    );
   return (
     <TilePage
       head={
@@ -56,7 +63,7 @@ export function ReportsView({ of, others, owed, onNew }: { of: Reports; others: 
         />
       }
     >
-      <LeadReport size={beside ? 'lead' : 'full'} lead={lead} today={of.today} approves={projectRole === 'manager'} readOnly={readOnly} onNew={onNew} another={phone ? another : null} />
+      <LeadReport size={beside ? 'lead' : 'full'} lead={lead} today={of.today} approves={projectRole === 'manager'} readOnly={readOnly} clients={clients} onNew={onNew} another={phone ? another : null} />
       {owed.nothing ? <NothingOwed /> : <Owed size={beside ? 'beside' : 'full'} of={owed} today={of.today} rules={of.rules} readOnly={readOnly} />}
       {rest.length ? <Waiting of={rest} today={of.today} /> : null}
       {days.length || of.sent.length || others.length ? (
@@ -87,7 +94,7 @@ export function ReportsView({ of, others, owed, onNew }: { of: Reports; others: 
 type LeadSize = 'lead' | 'full';
 
 /** The report that needs somebody first, or the way to the next one. */
-function LeadReport({ size, lead, today, approves, readOnly, onNew, another }: { size: LeadSize; lead: Lead; today: string; approves: boolean; readOnly: boolean; onNew: () => void; another: ReactNode }) {
+function LeadReport({ size, lead, today, approves, readOnly, clients, onNew, another }: { size: LeadSize; lead: Lead; today: string; approves: boolean; readOnly: boolean; clients: number; onNew: () => void; another: ReactNode }) {
   const { locale } = useLook();
   const w = reportsPageWords(locale);
   const at = { locale, today };
@@ -101,7 +108,7 @@ function LeadReport({ size, lead, today, approves, readOnly, onNew, another }: {
         <Words tone="mute" style={{ marginTop: 10 }}>
           {[forWhom(locale, of), interpolate(w.lead.wasDue, { date: slipDay(at, lead.on) })].filter(Boolean).join(locale === 'ar' ? '، ' : '. ')}
         </Words>
-        {report ? <Open report={report} approves={approves} beside={another} /> : readOnly ? null : <Prepare onNew={onNew}>{w.go.prepareNow}</Prepare>}
+        {report ? <Open report={report} approves={approves} beside={another} /> : readOnly ? null : <PrepareOwed rule={rule!} onNew={onNew} beside={another} />}
       </Tile>
     );
   }
@@ -113,7 +120,7 @@ function LeadReport({ size, lead, today, approves, readOnly, onNew, another }: {
           {[reportKindName(locale, lead.rule.kind), slipDay(at, lead.on)].join(locale === 'ar' ? '، ' : ', ')}
         </Words>
         <Words tone="mute">{[forWhom(locale, { party: lead.rule.party, audience: null }), w.lead.coming].filter(Boolean).join('. ')}</Words>
-        {readOnly ? null : <Prepare onNew={onNew}>{w.go.prepareNow}</Prepare>}
+        {readOnly ? null : <PrepareOwed rule={lead.rule} onNew={onNew} beside={another} />}
       </Tile>
     );
   if (lead.is === 'first')
@@ -123,7 +130,14 @@ function LeadReport({ size, lead, today, approves, readOnly, onNew, another }: {
         <Words tone="mute" style={{ marginTop: 10 }}>
           {w.lead.firstNote}
         </Words>
-        {readOnly ? null : <Prepare onNew={onNew}>{w.go.prepare}</Prepare>}
+        {readOnly ? null : clients ? (
+          <LeadFoot>
+            <ReportNow look="go" arrow />
+            {another}
+          </LeadFoot>
+        ) : (
+          <Prepare onNew={onNew}>{w.go.prepare}</Prepare>
+        )}
       </Tile>
     );
   return <OneReport size={size} report={lead.report} today={today} approves={approves} beside={another} />;
@@ -136,6 +150,19 @@ const Prepare = ({ children, onNew }: { children: string; onNew: () => void }) =
     </Go>
   </LeadFoot>
 );
+
+/** The report that a rule asks for, made in one press. One of a milestone is asked for in the panel, where the milestone is chosen. */
+const PrepareOwed = ({ rule, onNew, beside }: { rule: ReportRule; onNew: () => void; beside: ReactNode }) => {
+  const { go } = reportsPageWords(useLook().locale);
+  return madeNow(rule.kind) ? (
+    <LeadFoot>
+      <ReportNow look="go" arrow kind={rule.kind} partyId={rule.partyId} words={go.prepareNow} />
+      {beside}
+    </LeadFoot>
+  ) : (
+    <Prepare onNew={onNew}>{go.prepareNow}</Prepare>
+  );
+};
 
 const Open = ({ report, approves, beside }: { report: ReportListRow; approves: boolean; beside: ReactNode }) => {
   const { go } = reportsPageWords(useLook().locale);

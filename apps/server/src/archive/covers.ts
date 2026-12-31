@@ -5,7 +5,7 @@
  * under the reader's own access, from the items `app.archive_items` gives them.
  */
 import { sql, type Tx } from '@almodeer/db';
-import { ChangeRequestContent, ClosurePackContent, groupKindOf, isRegisterPlan, parsePlanContent, type PackItem, type MatrixRow, type PlanContent, type PlanKind, type RegisterPlanKind, type TableRow } from '@almodeer/domain';
+import { ChangeRequestContent, ClosurePackContent, groupKindOf, isRegisterPlan, paperCover, parsePlanContent, type PackItem, type MatrixRow, type PlanContent, type PlanKind, type RegisterPlanKind, type ReportPapers, type TableRow } from '@almodeer/domain';
 import { formatDate, formatMoneyMinor, formatNumber, interpolate, messages, pluralise, wordRequest, type Locale } from '@almodeer/i18n';
 import type { ExportBlock } from '../exports/render';
 import { layoutPack } from '../closure/layout';
@@ -13,7 +13,8 @@ import type { WordRequestContent } from '../foresight/wordRequestExport';
 import type { LaidOutContent } from '../living/export';
 import { languagesOf, parseContent } from '../reports/content';
 import { titleIn } from '../reports/frozen';
-import { layoutReport, outsideCopy, withoutLeftOut } from '../reports/layout';
+import { layoutReport } from '../reports/layout';
+import { papersOf } from '../reports/onPaper';
 import { layoutPlan } from '../plans/export';
 import { withoutOwn } from '../plans/fromRegisters';
 import type { ArchiveItemRow } from './items';
@@ -160,7 +161,7 @@ async function ofPlans(tx: Tx, from: string, rows: readonly Drawn[]): Promise<[s
 
 type SentRow = { id: string; kind: string; sequence: number; title: string; /** A report and a closure pack can be written in both. */ language: Locale | 'both'; content: unknown; on: string };
 
-function ofRequest(o: SentRow, from: string, guest: boolean): Cover {
+function ofRequest(o: SentRow, from: string): Cover {
   // What is written in both languages opens with its English.
   const language = languagesOf(o.language)[0]!;
   const m = messages(language);
@@ -207,23 +208,15 @@ function ofRequest(o: SentRow, from: string, guest: boolean): Cover {
   }
   const content = parseContent(o.content);
   const [locale] = languagesOf(content.language);
-  const laid = withoutLeftOut(layoutReport(content, { locale: locale!, title: titleIn(content, o.title, locale!) }));
-  const doc = guest || content.audience === 'client' ? outsideCopy(laid) : laid;
-  return cover(locale!, [
-    { as: 'title', text: doc.title },
-    on,
-    ...doc.blocks
-      .filter((b) => b.key !== 'heading')
-      .map((b) => ({ heading: b.heading, texts: [...b.lines.map((l) => l.text), ...b.figures.map((f) => `${f.label}: ${f.value}`)] }))
-      .filter((b) => b.texts.length > 0)
-      .flatMap((b): CoverLine[] => [{ as: 'heading', text: b.heading }, ...b.texts.slice(0, 3).map((text): CoverLine => ({ as: 'text', text }))]),
-  ], head('report', locale));
+  // The paper that was approved, or the one its draft would be.
+  const paper = (o.content as { paper?: ReportPapers }).paper?.[locale!] ?? papersOf(content, [layoutReport(content, { locale: locale!, title: titleIn(content, o.title, locale!) })])[locale!]!;
+  return cover(locale!, paperCover(paper), head('report', locale));
 }
 
-async function ofOutgoing(tx: Tx, projectId: string, from: string, rows: readonly Drawn[], outside: boolean): Promise<[string, Cover][]> {
+async function ofOutgoing(tx: Tx, projectId: string, from: string, rows: readonly Drawn[]): Promise<[string, Cover][]> {
   if (rows.length === 0) return [];
   const ids = sql.param(rows.map((r) => r.id));
-  const who = (await tx.execute<{ manages: boolean; guest: boolean }>(sql`select app.manages_project(${projectId}) as manages, app.org_role() = 'guest' as guest`)).rows[0]!;
+  const who = (await tx.execute<{ manages: boolean }>(sql`select app.manages_project(${projectId}) as manages`)).rows[0]!;
   const found = (
     await tx.execute<Omit<SentRow, 'on'>>(
       who.manages
@@ -231,23 +224,20 @@ async function ofOutgoing(tx: Tx, projectId: string, from: string, rows: readonl
         : sql`select id, kind::text as kind, sequence, title, language::text as language, content from app.shared_outgoing(${projectId}) where id = any(${ids}::uuid[])`,
     )
   ).rows;
-  return found.map((o) => [o.id, ofRequest({ ...o, on: rows.find((r) => r.id === o.id)!.dated_on }, from, who.guest || outside)]);
+  return found.map((o) => [o.id, ofRequest({ ...o, on: rows.find((r) => r.id === o.id)!.dated_on }, from)]);
 }
 
-async function drawn(tx: Tx, projectId: string, rows: readonly Drawn[], outside: boolean): Promise<Record<string, Cover>> {
+async function drawn(tx: Tx, projectId: string, rows: readonly Drawn[]): Promise<Record<string, Cover>> {
   if (rows.length === 0) return {};
   const from = (await tx.execute<{ name: string }>(sql`select name from organisation where id = app.org_id()`)).rows[0]?.name ?? '';
   const of = (...types: ArchiveItemRow['item_type'][]) => rows.filter((r) => types.includes(r.item_type));
-  const all = [...(await ofFiles(tx, of('source', 'file'))), ...(await ofPlans(tx, from, of('plan'))), ...(await ofOutgoing(tx, projectId, from, of('outgoing'), outside))];
+  const all = [...(await ofFiles(tx, of('source', 'file'))), ...(await ofPlans(tx, from, of('plan'))), ...(await ofOutgoing(tx, projectId, from, of('outgoing')))];
   return Object.fromEntries(all.filter(([, c]) => c.lines.length > 0));
 }
 
 /** Each record's first words, by its id. A record with none is left out, and the page draws its name alone. */
-export const coversOf = (tx: Tx, projectId: string, items: readonly ArchiveItemRow[]): Promise<Record<string, Cover>> => drawn(tx, projectId, shown(items), false);
+export const coversOf = (tx: Tx, projectId: string, items: readonly ArchiveItemRow[]): Promise<Record<string, Cover>> => drawn(tx, projectId, shown(items));
 
-/**
- * The same for what a closure pack hands over. `outside`: for whoever gets the pack, each paper as it leaves the organisation, so
- * nothing stands on its cover that isn't in the copy they are given.
- */
-export const coversOfPack = (tx: Tx, projectId: string, items: readonly Pick<PackItem, 'type' | 'id' | 'title' | 'datedOn'>[], outside: boolean): Promise<Record<string, Cover>> =>
-  drawn(tx, projectId, items.map((i) => ({ id: i.id, item_type: i.type === 'task_file' ? ('file' as const) : i.type, title: i.title, dated_on: i.datedOn })), outside);
+/** The same for what a closure pack hands over. A paper's cover holds its own first words alone, so nothing stands on it that isn't in the copy the party is given. */
+export const coversOfPack = (tx: Tx, projectId: string, items: readonly Pick<PackItem, 'type' | 'id' | 'title' | 'datedOn'>[]): Promise<Record<string, Cover>> =>
+  drawn(tx, projectId, items.map((i) => ({ id: i.id, item_type: i.type === 'task_file' ? ('file' as const) : i.type, title: i.title, dated_on: i.datedOn })));

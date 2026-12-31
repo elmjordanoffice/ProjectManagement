@@ -85,6 +85,8 @@ class Paper {
   constructor(
     private readonly content: ReportContent,
     private readonly laid: LaidReport,
+    /** Every fact in a place of its own, to be held beside another paper's: the status isn't said by the opening, nor an issue in passing. */
+    private readonly factByFact = false,
   ) {
     this.locale = laid.language;
     this.t = onPaperWords(this.locale);
@@ -493,7 +495,8 @@ class Paper {
         const [likelihood, impact] = [rating(r, 'likelihood_'), rating(r, 'impact_')];
         const rated = likelihood && impact ? { likelihood, impact } : null;
         return this.row(block.key, r, {
-          day: review ? this.said(this.on(review), r.figures.review) : { text: t.day.noReview },
+          // That nobody has set a day to look at it again is ours to know, and nothing for a client's paper.
+          day: review ? this.said(this.on(review), r.figures.review) : { text: this.client ? '' : t.day.noReview },
           dayIs: !review ? 'none' : !this.client && review < this.today ? 'passed' : 'set',
           name: stop(this.name(r)),
           state: !this.client && review && review < this.today ? { text: t.state.overdue } : null,
@@ -722,8 +725,8 @@ class Paper {
     // What the paper opens with: its written opening, else the status where its readers get one, else what its dates say.
     const summary = content.words[this.locale]?.summary?.text ?? null;
     const status = (full.find((b) => b.block.key === 'status')?.block as Status | undefined) ?? null;
-    const said = !summary && !this.client && status ? this.statusWord(status) : null;
-    const waiting = !summary && status ? this.noStatus(status) : null;
+    const said = !summary && !this.client && status && !this.factByFact ? this.statusWord(status) : null;
+    const waiting = !summary && status && !this.factByFact ? this.noStatus(status) : null;
     const parts = new Map<string, PaperPart[]>();
     const put = (key: string, part: PaperPart | PaperPart[] | null) => part && parts.set(key, [part].flat());
 
@@ -743,7 +746,7 @@ class Paper {
       const { block, laid: words } = b;
       if ((dates && dated.includes(block as ListBlock)) || (large as readonly unknown[]).includes(block)) continue;
       if (rowless.includes(b)) inPassing(b, [...words.lines.map((l) => l.text), words.empty].filter(Boolean).join(' '));
-      else if (one && block.key === 'issues' && isListBlock(block)) {
+      else if (one && !this.factByFact && block.key === 'issues' && isListBlock(block)) {
         const names = block.rows.map((r) => r.name);
         inPassing(b, this.ending(names, (all) => pluralise(this.locale, t.issue, names.length, { names: all })));
       } else put(block.key, block.key === 'status' ? this.facts(block, null, false) : block.key === 'budget' ? this.facts(null, block, false) : this.part(block, words));
@@ -807,6 +810,9 @@ export const joinParts = (locale: Locale, parts: readonly string[]): string => {
   const within = parts.some((p) => p.includes(comma!));
   return parts.map((p) => (locale === 'en' && /^[A-Z][a-z]/.test(p) ? p.charAt(0).toLowerCase() + p.slice(1) : p)).join(`${within ? semicolon : comma} `);
 };
+
+/** Everything that a report gives as a fact, as its paper words it: each in a place of its own, and nothing gives way to make it one page. */
+export const factsOnPaper = (content: ReportContent, laid: LaidReport): ReportPaper => new Paper(content, laid, true).compose();
 
 /** The report on its paper, in each language it is laid out in. The sponsor's one page is made to be one. */
 export function papersOf(content: ReportContent, layouts: readonly LaidReport[]): ReportPapers {

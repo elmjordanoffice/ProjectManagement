@@ -38,8 +38,9 @@ export const reportsPageAr: typeof reportsPageEn = {
     give: { client: 'تسليمه إلى العميل', sponsor: 'تسليمه إلى الراعي', team: 'تسليمه إلى الفريق' },
     prepare: 'إعداد تقرير',
     prepareNow: 'إعداده الآن',
-    prepareAnother: 'إعداد تقرير آخر',
+    another: 'تقرير آخر',
   },
+  now: { to: 'تقرير إلى {client}', toClient: 'تقرير إلى عميل', which: 'العميل الذي يُعَدّ له التقرير' },
   to: { party: 'إلى {party}', client: 'إلى العميل', sponsor: 'إلى الراعي', team: 'إلى الفريق' },
   period: 'من {from} إلى {to}',
   waiting: {

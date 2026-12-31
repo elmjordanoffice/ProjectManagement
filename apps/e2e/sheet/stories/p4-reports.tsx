@@ -1,5 +1,5 @@
 import { ReportsPage } from '@/reports/page/ReportsPage';
-import { as, listed, lists, project, questions, rules, rulesNone, type ListedReport, type Rule } from '../answers/reports';
+import { as, listed, lists, project, questions, rules, rulesNone, twoClients, type ListedReport, type Rule } from '../answers/reports';
 import { Refused, served, type Answers } from '../served';
 
 const page = (answers: Answers, params: Record<string, string> = {}) => served({ at: '/report/reports', params, answers: { ...project, 'reports.rules': rulesNone, ...answers } }, () => <ReportsPage />);
@@ -35,6 +35,11 @@ const setAgain = (): Answers => {
 export default {
   /** Nothing written yet, and the contract gives two rhythms. */
   first: page(listed(waiting, { waiting: [], sent: [] })),
+  /** Two clients, so the press opens a menu of them. */
+  firstOfTwo: page({ ...listed(waiting, { waiting: [], sent: [] }), ...twoClients }),
+  twoClients: page({ ...settled, ...listed(waiting, { waiting: one }), ...twoClients }),
+  /** Our own waits, and the client's is one press away. */
+  ownWaits: page({ ...settled, 'reports.rules': rules, ...listed(scheduled, { waiting: waiting.drafts.reports.filter((r) => r.kind === 'monthly'), others: papers }) }),
   /** One of the client's waits for approval, while the rhythm is still open. */
   waiting: page(listed(waiting, { waiting: one })),
   /** Six of them wait. */

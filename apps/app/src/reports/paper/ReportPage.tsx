@@ -3,20 +3,19 @@
  * settles what must be settled and the project manager approves it; then it is given to whoever it is for and never changes.
  * Whoever got it reads the same sheet with nothing beside it but the day it came.
  */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { dayNumber, isoOfDay } from '@almodeer/charts';
 import type { ReportPaper } from '@almodeer/domain';
 import { daysLate, deputyDoneWords, formatDate, interpolate, personName, pluralise, reportPaperWords, slipDay, slipLateness, type Locale } from '@almodeer/i18n';
-import { Act, Acts, BackTo, Brief, Loading, NotLoaded, NotSaved, NotShared, Panel, Paper, Tool, useInFrame, useLanding, useLook, useTell, Words } from '../../kit';
-import { PaperMore, PaperSteps, useSpots, type PaperStep } from '../../kit/sheet';
+import { Act, Acts, Loading, NotLoaded, NotSaved, Panel, Paper, Tool, useInFrame, useLanding, useLook, useTell, Words } from '../../kit';
+import { BesideCards, PaperComing, PaperMore, type PaperStep, PaperSteps, useSpots } from '../../kit/sheet';
 import { Menu } from '../../kit/parts/Menu';
 import type { MenuWay } from '../../kit/parts/contract';
 import { useSaidPanel } from '../../conversation/SaidOf';
 import { useShut } from '../../state/goOn';
 import { DotsThreeIcon } from '../../ui/icons';
-import { errorCode } from '../../lib/trpc';
 import { useProjectManager } from '../../living/outgoing/useOutgoingPage';
 import { useTaskSheet } from '../../plan/TaskSheet';
 import { useSession } from '../../state/session';
@@ -24,14 +23,15 @@ import { Talk } from '../../status/Talk';
 import { useReport, useReportLive, type LaidFigure, type LaidReport, type ManagedReport, type ReportPage as Served } from '../data';
 import { useReportLinks } from '../delivery/data';
 import { sourceTarget } from '../figures';
-import { REPORTS_PAGE, reportPage } from '../page/hrefs';
+import { AGAIN, REPORTS_PAGE, reportPage } from '../page/hrefs';
 import { useReportRefusal } from '../page/refusals';
 import { reportNamed } from '../page/words';
-import { useDraftNotes, useInOrOut, useToSettle } from './DraftNotes';
+import { useDraftNotes, useInOrOut, useToSettle, type DraftNotesProps } from './DraftNotes';
 import { ApproveGo, SendsNothing } from '../../links/ApproveGo';
 import { copied } from '../../links/giving';
 import { InLanguage } from '../../links/InLanguage';
 import { stillOpens, type Made } from '../../links/made';
+import { BeforeCard, SetUpCard } from './Before';
 import { Given, LinksPanel } from './Given';
 import { AddPanel, CancelPanel, DownloadPanel, FigurePanel, FiguresPanel, WordsPanel } from './panels';
 import { ApprovePanel, Meanwhile } from './Meanwhile';
@@ -50,23 +50,16 @@ export function ReportPage({ id }: { id: string }) {
   const read = useReport(id, locale);
   const page = read.data;
   const [chosen, setChosen] = useState<Locale | null>(null);
-  const today = useLocalSearchParams<{ view?: string }>().view === TODAY;
+  const params = useLocalSearchParams<{ view?: string; asked?: string }>();
+  const today = params.view === TODAY;
   const name = page ? reportNamed(locale, { title: page.title, kind: page.kind, occursOn: page.view === 'manager' ? page.occursOn : null, period: { to: page.view === 'manager' ? page.period.to : page.sentOn } }).name : m.reports.page.title;
-  useInFrame({ name, back, wide: !read.error, quiet: !read.error, alone: !read.error });
-  if (!page) {
-    if (read.isPending)
-      return (
-        <Paper name={name} back={back}>
-          <Loading blocks={[{ kind: 'title' }, { kind: 'words', count: 5 }]} />
-        </Paper>
-      );
-    return <Brief name={name} back={<BackTo {...back} />} waiting top={errorCode(read.error) === 'notFound' ? <NotShared back={back} /> : <NotLoaded error={read.error} onRetry={() => void read.refetch()} />} />;
-  }
+  useInFrame({ name, back, wide: true, quiet: true, alone: true });
+  if (!page) return <PaperComing name={name} back={back} read={read} />;
   const laid = page.laid.find((l) => l.language === (chosen ?? locale)) ?? page.laid[0]!;
   if (today && page.status === 'sent' && (page.view === 'manager' || page.live))
     return <Todays id={page.id} name={name} sentOn={page.sentOn ? slipDay({ locale, today: page.today }, page.sentOn) : null} language={laid.language} languages={page.laid.map((l) => l.language)} onLanguage={setChosen} />;
   const shown = { name, laid, paper: page.papers.find((p) => p.language === laid.language)!, languages: page.laid.map((l) => l.language), onLanguage: setChosen };
-  return page.view === 'manager' ? <Managed key={page.id} page={page} {...shown} /> : <ToRead page={page} {...shown} />;
+  return page.view === 'manager' ? <Managed key={page.id} page={page} again={params.asked === AGAIN} {...shown} /> : <ToRead page={page} {...shown} />;
 }
 
 interface Shown {
@@ -201,9 +194,9 @@ function stateOf(locale: Locale, page: ManagedReport): string {
   return late > 0 ? `${statuses[page.status]}${locale === 'ar' ? '، ' : ', '}${slipLateness(locale, late)}` : statuses[page.status];
 }
 
-type Open = { is: 'words' | 'add' | 'download' | 'links' | 'talk' | 'cancel' | 'approve' } | { is: 'figure'; key: string } | { is: 'figures'; of: readonly string[]; name: string };
+type Open = { is: 'words' | 'add' | 'parts' | 'download' | 'links' | 'talk' | 'cancel' | 'approve' } | { is: 'figure'; key: string } | { is: 'figures'; of: readonly string[]; name: string };
 
-function Managed({ page, name, laid, paper, languages, onLanguage }: { page: ManagedReport } & Shown) {
+function Managed({ page, again, name, laid, paper, languages, onLanguage }: { page: ManagedReport; again: boolean } & Shown) {
   const { locale, layout, scale } = useLook();
   const words = reportPaperWords(locale);
   const { org, project, projectRole } = useSession();
@@ -227,7 +220,9 @@ function Managed({ page, name, laid, paper, languages, onLanguage }: { page: Man
   // A link shows whatever is approved last, so one that was made here is still the one to give once a reopened report is approved again.
   if (made && !stillOpens(made, links)) setMade(null);
   const edits = draft && page.actions.edit && !readOnly;
-  const noteOf = useDraftNotes({ page, laid, paper, steps, settling, onWords: () => setOpen({ is: 'words' }), onAdd: () => setOpen({ is: 'add' }), onOut: (change, part) => inOrOut(change, part, false) });
+  const notes: DraftNotesProps = { page, laid, paper, steps, settling, onWords: () => setOpen({ is: 'words' }), onAdd: () => setOpen({ is: 'add' }), onOut: (change, part) => inOrOut(change, part, false) };
+  const noteOf = useDraftNotes(notes);
+  const setUp = (beside: boolean) => <SetUpCard {...notes} beside={beside} readOnly={readOnly} onParts={() => setOpen({ is: 'parts' })} />;
   const figures = figuresOf(laid);
   const date = (day: string) => slipDay({ locale, today: page.today }, day);
   const shut = useShut(open, setOpen);
@@ -321,12 +316,16 @@ function Managed({ page, name, laid, paper, languages, onLanguage }: { page: Man
             {draft && !phone ? go : null}
           </>
         }
-        aside={
+        cards
+        aside={(beside, width) =>
           draft ? (
-            <Beside page={page} steps={steps} approves={!readOnly && page.actions.approve} failed={failed} />
+            <Beside page={page} steps={steps} approves={!readOnly && page.actions.approve} failed={failed} setUp={beside ? setUp(true) : null} before={beside && page.actions.edit ? <BeforeCard {...notes} spot={spots.spot} /> : null} />
           ) : (
             <Given
               page={page}
+              again={again}
+              width={width}
+              onTaken={() => setTaken(page.version)}
               steps={steps}
               manager={manager}
               isManager={projectRole === 'manager'}
@@ -341,14 +340,19 @@ function Managed({ page, name, laid, paper, languages, onLanguage }: { page: Man
           )
         }
         foot={draft && phone && !readOnly ? go : undefined}
-        below={
-          edits ? (
-            <Acts>
-              <Act onPress={() => setOpen({ is: 'add' })} landing="add">
-                {words.menu.add}
-              </Act>
-            </Acts>
-          ) : undefined
+        below={(beside) =>
+          draft ? (
+            <View style={{ gap: 20 }}>
+              {edits ? (
+                <Acts>
+                  <Act onPress={() => setOpen({ is: 'add' })} landing="add">
+                    {words.menu.add}
+                  </Act>
+                </Acts>
+              ) : null}
+              {beside ? null : setUp(false)}
+            </View>
+          ) : null
         }
       >
         <ReportSheet
@@ -363,11 +367,12 @@ function Managed({ page, name, laid, paper, languages, onLanguage }: { page: Man
           heldOf={draft ? (key) => (settling.waits.includes(key) ? (settling.asides.get(key) ?? null) : null) : undefined}
           asideKeys={draft ? [...laid.blocks.filter((b) => b.leftOut).map((b) => b.key), ...page.removed.map((r) => r.key)] : []}
           spot={spots.spot}
+          carded={draft}
         />
       </Paper>
       {asks && meanwhile ? <ApprovePanel page={page} open={meanwhile} steps={steps} onApprove={approve} onClose={shut} /> : null}
       {open?.is === 'words' ? <WordsPanel page={page} steps={steps} language={laid.language} words={page.words[laid.language]} onClose={shut} /> : null}
-      {open?.is === 'add' ? <AddPanel page={page} steps={steps} onClose={shut} /> : null}
+      {open?.is === 'add' || open?.is === 'parts' ? <AddPanel key={open.is} page={page} steps={steps} held={open.is === 'parts' ? laid.blocks : null} onClose={shut} /> : null}
       {open?.is === 'cancel' ? <CancelPanel steps={steps} onClose={shut} /> : null}
       {open?.is === 'links' ? <LinksPanel page={page} steps={steps} made={made} onLink={link} onStopped={(id) => setMade((was) => (was?.id === id ? null : was))} onClose={shut} /> : null}
       {open?.is === 'download' ? <DownloadPanel id={page.id} language={laid.language} onClose={shut} onTaken={() => setTaken(page.version)} /> : null}
@@ -383,22 +388,30 @@ function Managed({ page, name, laid, paper, languages, onLanguage }: { page: Man
   );
 }
 
-/** At the head of a draft's column: what its reader sees meanwhile, what approving does, whose the notes are, the day its figures are from where that isn't today, and when it is due. */
-function Beside({ page, steps, approves, failed }: { page: ManagedReport; steps: ReportSteps; approves: boolean; failed: unknown }) {
+/**
+ * Beside a draft: what its reader sees meanwhile, how it is set up, what is settled or known first, what approving does and whose
+ * these notes are. With no column for them the set-up stands under the sheet, the notes under their parts, and the day its figures
+ * are from and the day it is due are said here.
+ */
+function Beside({ page, steps, approves, failed, setUp, before }: { page: ManagedReport; steps: ReportSteps; approves: boolean; failed: unknown; setUp: ReactNode; before: ReactNode }) {
   const { locale } = useLook();
   const w = reportPaperWords(locale).note;
   const refused = useReportRefusal();
   const date = (day: string) => slipDay({ locale, today: page.today }, day);
-  const lines = [w.yours, page.composedOn < page.today ? interpolate(w.from, { date: date(page.composedOn) }) : null, page.occursOn ? interpolate(page.occursOn < page.today ? w.due.was : w.due.on, { date: date(page.occursOn) }) : null].filter(Boolean);
+  const days = setUp ? [] : [page.composedOn < page.today ? interpolate(w.from, { date: date(page.composedOn) }) : null, page.occursOn ? interpolate(page.occursOn < page.today ? w.due.was : w.due.on, { date: date(page.occursOn) }) : null];
   return (
-    <View style={{ gap: 8 }}>
+    <BesideCards>
       {page.meanwhile ? <Meanwhile page={page} open={page.meanwhile} steps={steps} stops={approves} /> : null}
-      {approves ? <SendsNothing writing={page.drafting ? deputyDoneWords(locale).report.approve : null} shows={!!page.meanwhile} /> : null}
-      <Words as="note" tone="mute">
-        {lines.join(' ')}
-      </Words>
-      {failed ? <NotSaved error={failed} why={refused(failed)} /> : null}
-    </View>
+      {setUp}
+      {before}
+      <View style={{ gap: 8, paddingHorizontal: setUp ? 4 : 0 }}>
+        {approves ? <SendsNothing writing={page.drafting ? deputyDoneWords(locale).report.approve : null} shows={!!page.meanwhile} /> : null}
+        <Words as="note" tone="mute">
+          {[setUp ? w.yours.beside : w.yours.between, ...days].filter(Boolean).join(' ')}
+        </Words>
+        {failed ? <NotSaved error={failed} why={refused(failed)} /> : null}
+      </View>
+    </BesideCards>
   );
 }
 
