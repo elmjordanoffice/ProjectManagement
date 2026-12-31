@@ -1,7 +1,7 @@
 import { Redirect, useLocalSearchParams, type Href } from 'expo-router';
 import { PlanHome } from '../../../src/planHome/PlanHome';
 import { DRAFTS_PART } from '../../../src/registers/registerHref';
-import { movedTo } from '../../../src/shell/moved';
+import { movedTo, queryString } from '../../../src/shell/moved';
 import { useSession } from '../../../src/state/session';
 
 /**
@@ -13,7 +13,8 @@ import { useSession } from '../../../src/state/session';
 export default function Plan() {
   const params = useLocalSearchParams();
   const { projectRole } = useSession();
-  const own = Object.keys(params).length === 1 && params.focus === DRAFTS_PART;
-  if (Object.keys(params).length > 0 && !own) return <Redirect href={movedTo('/plan', params, projectRole) as Href} />;
+  const own = params.focus === DRAFTS_PART && !queryString(params, ['focus']);
+  const to = movedTo('/plan', params, projectRole);
+  if (to !== '/plan' && !own) return <Redirect href={to as Href} />;
   return <PlanHome />;
 }

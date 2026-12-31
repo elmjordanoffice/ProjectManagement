@@ -42,8 +42,9 @@ const first = (value: string | string[] | undefined) => (Array.isArray(value) ? 
 export function movedTo(pathname: string, query: Query, role: ProjectRole | null): string {
   if (pathname === '/') return PAGE_HREF.today;
   // Plan's own address once opened the Schedule, and the status strip's links to it carry a filter.
-  // With a parameter it is still such a link; without one it is now Plan's home.
-  if (pathname === '/plan') return Object.keys(query).length > 0 ? `${PAGE_HREF.schedule}${queryString(query)}` : '/plan';
+  // With a parameter it is still such a link; without one it is now Plan's home. One that was taken out of the address, as the
+  // project a link names is once it is open, keeps its key and has no value.
+  if (pathname === '/plan') return queryString(query) ? `${PAGE_HREF.schedule}${queryString(query)}` : '/plan';
   const space = /^\/space\/([^/]+)$/.exec(pathname);
   if (space) return `${OLD_SPACE_HOMES[space[1]!] ?? PAGE_HREF.today}${queryString(query)}`;
   if (pathname === '/tasks' && first(query.view) === 'mine') {

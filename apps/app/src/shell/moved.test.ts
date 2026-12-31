@@ -77,6 +77,11 @@ describe('every old route (docs/spaces-and-registers.md section 3.5)', () => {
     expect(queryString({})).toBe('');
   });
 
+  it('is Plan’s home once the project that a link names was taken out of the address', () => {
+    expect(movedTo('/plan', { in: undefined }, 'manager')).toBe('/plan');
+    expect(movedTo('/plan', { in: undefined, filter: 'late' }, 'manager')).toBe('/plan/schedule?filter=late');
+  });
+
   it('leaves the new addresses as they are', () => {
     for (const href of Object.values(PAGE_HREF)) expect(movedTo(href, {}, 'manager')).toBe(href);
     expect(movedTo('/run/tasks', { view: 'mine' }, 'team')).toBe('/run/tasks?view=mine');
