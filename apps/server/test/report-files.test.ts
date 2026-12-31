@@ -566,6 +566,52 @@ describe('a file that was made of an approval (decision E184)', { timeout: 120_0
     expect(await namedUnknown(owner)).toEqual([]);
   });
 
+  it('is never the earlier version’s where the next is approved while the link’s PDF is being printed', async () => {
+    const id = 'd1000000-0000-4000-8000-0000000000f4';
+    const [before, after] = ['The pilot starts on 1 March 2027.', 'The pilot starts on 20 March 2027.'];
+    const opening = (words: string) =>
+      run("update outgoing set content = jsonb_set(content, '{blocks,1,parts,0,text,en}', $2::jsonb) where id = $1", [id, JSON.stringify(words)]);
+    await asOwner(async () => {
+      await draftReport(run, { ...steering([FIXTURE.risk('annex')]), id, title: 'Steering committee pack, pilot' }, logo);
+      await opening(before);
+      await approveReport(run, id);
+    });
+    const token = (await api('layla').reportDelivery.makeLink.mutate({ id, days: 7 })).url.split('/r/')[1]!;
+    await asOwner(async () => {
+      await run("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)", [DEMO.users.layla.id, DEMO.org]);
+      await run('select app.reopen_outgoing($1, (select version from outgoing where id = $1))', [id]);
+      await opening(after);
+    });
+    const words = async (bytes: Uint8Array) => {
+      const read = await readPdf(bytes);
+      if ('refused' in read) throw new Error(read.refused);
+      return read.paragraphs.map((p) => p.text).join(' ');
+    };
+    const byLink = async () => words((await download((await api(null).liveLink.file.mutate({ token, language: 'en' }))!.url)).bytes);
+
+    // The client asks for the PDF while the first version is shown; before it is printed, the manager approves the second.
+    const print = built.pdf.paper.bind(built.pdf);
+    const printing = vi.spyOn(built.pdf, 'paper').mockImplementationOnce(async (html, scale) => {
+      const bytes = await print(html, scale);
+      await asOwner(() => approveReport(run, id));
+      return bytes;
+    });
+    expect(await byLink()).toContain(before);
+    printing.mockRestore();
+    // What was printed is kept under neither, and leaves storage.
+    expect(await stored(id)).toEqual([]);
+    expect((await run('select count(*)::int as n from conversation_file_removed where removed_at > now() - interval \'1 minute\' and file_key not in (select file_key from report_file)')).rows[0].n).toBeGreaterThan(0);
+
+    const second = await byLink();
+    expect(second).toContain(after);
+    expect(second).not.toContain(before);
+    // Whoever took the first along is told so, though they never opened the page.
+    expect(second).toContain('This version replaces the one');
+    const ours = await words(await taken(id, 'pdf'));
+    expect(ours).toContain(after);
+    expect(ours).not.toContain(before);
+  });
+
   it('goes when another version is approved in its place', async () => {
     const id = REPORT_FILES.steering;
     await taken(id, 'pdf');

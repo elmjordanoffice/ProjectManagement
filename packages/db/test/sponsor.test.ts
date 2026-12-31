@@ -190,6 +190,8 @@ const WRITES = new Set([
   'remove_line', 'put_line_back',
   // The new pages: a manager takes back their own answer to the rehearsal, the same day; anyone else reads no and is refused (foresight.test.ts).
   'take_back_rehearsal_answer', 'may_take_back_rehearsal_answer',
+  // A contract before its project: only the caller's own files, where they may start projects, opened, held and moved into the project they make (new-project-files.test.ts).
+  'open_new_project_files', 'hold_new_project_files', 'move_new_project_files',
   // Step 3f: creating projects and adding their people, the organisation's members and templates, how the work runs, the
   // backlog, sprints, releases, sharing, the client's asks and answers, the stand-up, reviews and retrospectives.
   'create_project', 'add_person', 'set_organisation_settings', 'set_member_role', 'remove_member', 'set_may_create', 'save_project_template', 'retire_project_template',

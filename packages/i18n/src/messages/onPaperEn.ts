@@ -114,6 +114,8 @@ export const onPaperEn = {
   facts: {
     status: 'Status',
     finish: 'Finish',
+    /** In place of the finish, for a client whose go-live no work of ours leads to yet. */
+    contractDate: 'Contract date',
     cost: 'Cost',
     budget: 'Budget',
     range: '{from} to {to}',
