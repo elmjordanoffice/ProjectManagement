@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { contractPageWords, contractPaperWords, formatDate, interpolate, newProjectPageWords, pluralise, slipDay, type Locale } from '@almodeer/i18n';
+import { contractPageWords, contractPaperWords, firstContractWords, formatDate, interpolate, newProjectPageWords, pluralise, slipDay, type Locale } from '@almodeer/i18n';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
 import { expectAccessible, presetLook, signInAs, trpc, USERS } from './helpers';
@@ -48,6 +48,8 @@ for (const look of LOOKS) {
     const choose = button(page, w.contract.choose);
     await expect(choose).toBeVisible();
     await expect(page.getByRole('textbox')).toHaveCount(0);
+    // The line that its dates will come onto stands there already, with the months to come.
+    await expect(page.getByTestId('tile-lead').getByRole('img', { name: firstContractWords(locale).empty })).toBeVisible();
     const chooser = page.waitForEvent('filechooser');
     await choose.click();
     await (await chooser).setFiles(path.resolve(here, '../fixtures/contracts', look.file));
