@@ -1,16 +1,16 @@
 import { marks, most } from '@almodeer/tokens';
 import { estimateTextWidth } from '../../geometry';
 import { isoOfDay, monthStarts } from '../../time';
-import { diamond, spanBar, touching } from '../marks';
+import { contractDay, diamond, spanBar, touching } from '../marks';
 import { across, dashes, dayScale, down, evenly, type Shape } from '../shapes';
 import { sizeIn, todayMark, type WorkPlace, type WorkRoom } from './room';
 
 /**
  * Several projects on one calendar, so the one that ends after its contract is seen without reading. Solid has happened,
- * the contract's date is a diamond with its day under it, and the way to a landing past it is red and dashed. A project
- * that went live after its date keeps the red of the days it took; one that was delivered and waits stops at that day, in
- * ink, with an outline. One that couldn't be read has its words and nothing
- * drawn: an old line would say something nobody knows today.
+ * the contract's day stands across its line with its date under it, and the way to a landing past it is red and dashed. A
+ * project that went live after its date keeps the red of the days it took; one that was delivered and waits stops at that
+ * day, in ink, with an outline. One that couldn't be read has its words and nothing drawn: an old line would say something
+ * nobody knows today.
  */
 export interface FinishesRow {
   id: string;
@@ -49,6 +49,8 @@ export interface FinishesLaid {
 
 const BAR = 8;
 const MARK = 6.5;
+/** How far the contract's day stands over its line and under it. */
+const REACH = 10;
 
 export const finishesForm = ({ width, scale }: Pick<WorkRoom, 'width' | 'scale'>): 0 | 1 | 2 => (width / scale < 700 ? 0 : width / scale < 940 ? 1 : 2);
 
@@ -87,7 +89,7 @@ export function layFinishes(room: WorkRoom, { today, rows: all, alone = false, q
       y = at + size(name).height + (form === 0 ? 26 : 14);
       continue;
     }
-    // The contract's own day stands under its diamond: the axis gives quarters, and a date is promised to a day.
+    // The contract's own day stands under its mark: the axis gives quarters, and a date is promised to a day.
     const dueKey = `due:${row.id}`;
     const dueW = size(dueKey).width;
     const due = row.due === null ? null : days.at(row.due);
@@ -118,14 +120,14 @@ export function layFinishes(room: WorkRoom, { today, rows: all, alone = false, q
       const late = due !== null && row.met > row.due!;
       if (start !== null) lines.push(spanBar(start, late ? Math.max(start, due) : met, middle, { height: BAR }));
       if (late) lines.push(spanBar(due, met, middle, { height: BAR, tone: 'late' }));
-      if (due !== null && !touching(due, met, 4)) lines.push(...diamond('promised', due, middle, { r: MARK }));
+      if (due !== null && !touching(due, met, 4)) lines.push(contractDay(due, middle, REACH));
       lines.push(...diamond('met', met, middle, { r: MARK }));
       continue;
     }
     if (row.delivered != null) {
       const on = days.at(row.delivered);
       if (start !== null) lines.push(spanBar(start, on, middle, { height: BAR }));
-      if (due !== null && !touching(due, on, 4)) lines.push(...diamond('promised', due, middle, { r: MARK }));
+      if (due !== null && !touching(due, on, 4)) lines.push(contractDay(due, middle, REACH));
       lines.push(...diamond('promised', on, middle, { r: MARK }));
       continue;
     }
@@ -140,7 +142,7 @@ export function layFinishes(room: WorkRoom, { today, rows: all, alone = false, q
     if (start !== null) lines.push(spanBar(start, now, middle, { height: BAR }));
     const oneMark = lands !== null && due !== null && touching(due, lands, 2);
     if (lands !== null && !oneMark) lines.push(...diamond('forecast', lands, middle, { r, tone: late ? 'late' : 'ink' }));
-    if (due !== null) lines.push(...diamond('promised', due, middle, { r }));
+    if (due !== null) lines.push(contractDay(due, middle, REACH));
   }
 
   const left = all.length - rows.length;

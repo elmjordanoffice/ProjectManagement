@@ -1,6 +1,6 @@
 import { marks } from '@almodeer/tokens';
-import { diamond, spanBar, ticks } from '../marks';
-import { across, dashes, dayScale, down, type Shape } from '../shapes';
+import { contractDay, diamond, spanBar, ticks } from '../marks';
+import { across, dashes, dayScale, type Shape } from '../shapes';
 import { canCount, sizeIn, todayMark, type WorkPlace, type WorkRoom } from './room';
 
 export interface TaskTimeData {
@@ -82,16 +82,11 @@ export function layTaskTime(room: WorkRoom, data: TaskTimeData): TaskTimeLaid {
     plan(x1, late ? Math.min(xe, xd) : xe);
     if (late) plan(xt, xe);
   }
-  if (late) shapes.push(...lost(xd + (milestone ? 7 : 0), xt, today - due, y));
+  if (late) shapes.push(...lost(xd, xt, today - due, y));
 
-  // Once it is delivered the diamond stands on that day, and its date is a tick beside it.
-  const stone = (at: number): Shape[] => (delivered === undefined ? diamond(done === undefined ? 'promised' : 'met', at, y - MIDDLE, { r: 7 }) : [{ d: down(at, y - REACH.due, y + REACH.under), line: 'ink', width: 2, round: true }]);
-  if (milestone) over.push(...stone(xd));
-  else over.push({ d: down(xd, y - REACH.due, y + REACH.under), line: 'ink', width: 2, round: true });
-  if (or !== undefined) {
-    const x = days.at(or);
-    over.push(...(milestone ? stone(x) : [{ d: down(x, y - REACH.due, y + REACH.under), line: 'ink', width: 2, round: true } as const]));
-  }
+  // Its date stands across the line, and both while the contract gives two. A milestone's diamond is only where it was met, or delivered.
+  const dated = (at: number): Shape[] => (milestone && done !== undefined && delivered === undefined ? diamond('met', at, y - MIDDLE, { r: 7 }) : [contractDay(at, y + (REACH.under - REACH.due) / 2, (REACH.due + REACH.under) / 2)]);
+  over.push(...dated(xd), ...(or === undefined ? [] : dated(days.at(or))));
 
   const put = (key: string, at: number, top: number, a: 'start' | 'end' = 'start') => places.push({ key, s: at, y: top, w, a });
   // The word of today stands at the head, wholly inside.

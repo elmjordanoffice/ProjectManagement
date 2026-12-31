@@ -4,6 +4,7 @@ import Animated from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { ganttLink, ganttTie, opensMonth, type GanttReading, type Shape } from '@almodeer/charts';
 import type { ScheduleWords } from '@almodeer/i18n';
+import { MarksKey } from '../drawings/Key';
 import { Heard } from '../kit/Heard';
 import { useLook } from '../kit/look';
 import { Words } from '../kit/Words';
@@ -27,7 +28,7 @@ import { useFaces } from './type';
 import { usePulls } from './usePulls';
 import { useWashes } from './wash';
 import { crossing } from './way';
-import type { Saying, ScheduleRow } from './work';
+import { keyOf, type Saying, type ScheduleRow } from './work';
 
 export interface TimelineHandle {
   /** Brings a row into sight, clear of the head and of the bar at the foot. */
@@ -333,7 +334,8 @@ export function Timeline(p: TimelineProps) {
     </View>
   );
   const corner = (
-    <View style={{ height: '100%', width: pane, justifyContent: 'flex-end', paddingBottom: k, backgroundColor: c.paper }}>
+    <View style={{ height: '100%', width: pane, justifyContent: 'space-between', paddingTop: 7 * k, paddingBottom: k, backgroundColor: c.paper }}>
+      <MarksKey of={keyOf(rows, reading, layers.baseline)} room={{ width: pane - 12, wide: (words) => faces.wide(words, 'small', '500') }} />
       <Words as="small" tone="mute">
         {w.task}
       </Words>

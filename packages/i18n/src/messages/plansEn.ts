@@ -110,7 +110,7 @@ export const plansEn = {
       releases: {
         title: 'Releases and sprints',
         why: 'Each release, the contract milestone it delivers, and the sprints it is planned across.',
-        columns: { release: 'Release', milestone: 'Milestone', due: 'Due', planned: 'Planned', sprints: 'Sprints', scope: 'Scope' },
+        columns: { release: 'Release', milestone: 'Milestone', due: 'Due', planned: 'Planned', sprints: 'Runs in', scope: 'Scope' },
       },
       buffer: { title: 'Time held back', why: 'Time kept before acceptance dates, so one late task does not cost a deadline.' },
       dependencies: { title: 'What the schedule waits on', why: 'Inputs from the client or others that the dates depend on.' },

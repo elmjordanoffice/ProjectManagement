@@ -39,7 +39,7 @@ export function placeOf(tasks: readonly Pick<PlanTask, 'id' | 'level'>[], { afte
 }
 
 /** The rows with the one that is being named among them, on the day it would begin. */
-export function withNew(rows: readonly ScheduleRow[], naming: Naming, plan: Pick<PlanSnapshot, 'today' | 'projectStart' | 'myPersonId'> & { tasks: readonly Pick<PlanTask, 'id' | 'parentId'>[] }, calendar: Calendar): ScheduleRow[] {
+export function withNew(rows: readonly ScheduleRow[], naming: Naming, plan: Pick<PlanSnapshot, 'today' | 'projectStart' | 'myPersonId' | 'calendar'> & { tasks: readonly Pick<PlanTask, 'id' | 'parentId'>[] }, calendar: Calendar): ScheduleRow[] {
   const { milestone, held } = naming;
   // What it comes after may have been folded away since: then it stands after the phase that holds that.
   const shown = new Set(rows.map((row) => row.task.id));
@@ -108,7 +108,7 @@ export function withNew(rows: readonly ScheduleRow[], naming: Naming, plan: Pick
     actualStartOn: null,
     actualFinishOn: null,
   };
-  const row = { ...rowsOf({ tasks: [task], people: [], parties: [], today: plan.today, myPersonId: plan.myPersonId }).get(NEW_ROW)!, folded: false };
+  const row = { ...rowsOf({ tasks: [task], people: [], parties: [], today: plan.today, myPersonId: plan.myPersonId, calendar: plan.calendar }).get(NEW_ROW)!, folded: false };
   return [...rows.slice(0, at), row, ...rows.slice(at)];
 }
 

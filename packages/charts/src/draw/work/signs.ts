@@ -1,6 +1,6 @@
 import { marks } from '@almodeer/tokens';
-import { across, box, dayScale, down, type Shape } from '../shapes';
-import { diamond, spanBar, stone, ticks } from '../marks';
+import { across, box, dayScale, type Shape } from '../shapes';
+import { contractDay, diamond, spanBar, stone, ticks } from '../marks';
 import { canCount, monthAxis, sizeIn, todayMark, type WorkPlace, type WorkRoom } from './room';
 import type { SpansLaid } from './spans';
 
@@ -100,9 +100,9 @@ export function laySigns(room: WorkRoom, { rows, from, to, today, monthName }: S
     const band = Math.max(start, days.at(row.due - SIGN_BAND));
     if (due - band > 1) under.push({ d: box(band, middle - HALF.band, due - band, HALF.band * 2, 5), fill: 'fill' });
     const lost = row.sign !== null && row.sign > row.due ? { to: at! - 9, days: row.sign - row.due } : row.late !== null && row.late > row.due ? { to: last, days: row.late - row.due } : null;
-    if (lost) over.push(...lostBetween(due + (row.milestone ? 7 : 0), lost.to, lost.days, middle));
-    if (row.milestone) over.push(...diamond(row.open ? 'promised' : 'met', due, middle, { r: 7 }));
-    else over.push({ d: down(due, middle - HALF.date, middle + HALF.date), line: 'ink', width: 2.5, round: true });
+    if (lost) over.push(...lostBetween(due, lost.to, lost.days, middle));
+    if (row.milestone && !row.open) over.push(...diamond('met', due, middle, { r: 7 }));
+    else over.push(contractDay(due, middle, HALF.date));
     if (at !== null) over.push(stone('risk', at, middle + 7, 1.1));
     // Under names that take the whole width, today stands in each row's own lane.
     if (!beside && xt !== null) over.push(todayMark(room, xt, middle - 16, middle + 16).shape);
@@ -145,11 +145,11 @@ export function layReach(room: WorkRoom, { start, due, on, today }: ReachData): 
     const now = days.at(Math.min(due, Math.max(start, today ?? start)));
     if (now > 2) shapes.push(spanBar(1, now, y, { height: marks.bar.thick }));
     if (xd - 10 > now + 3) shapes.push({ d: across(now + 3, xd - 10, y), line: 'planned', width: marks.line.contract });
-    shapes.push(...diamond('promised', xd, y, { r: 7 }));
+    shapes.push(contractDay(xd, y, HALF.date));
   } else {
     const x = days.at(on);
     if (due > start) shapes.push(spanBar(1, xd, y, { height: marks.bar.thick }));
-    shapes.push(...lostBetween(xd, x - 8, on - due, y), { d: down(xd, y - HALF.date, y + HALF.date), line: 'ink', width: 2.5, round: true }, ...diamond('met', x, y, { r: 7 }));
+    shapes.push(...lostBetween(xd, x - 8, on - due, y), contractDay(xd, y, HALF.date), ...diamond('met', x, y, { r: 7 }));
     // Where its two dates stand close, the later has a line of its own.
     if (inside(xd, size('due').width) + size('due').width + 8 > inside(x, size('on').width)) second = size('due').height + 2;
     put('on', x, under + second);
