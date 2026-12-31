@@ -176,10 +176,13 @@ const [HELD, NEXT, THEN, BESIDE] = ['Write the solution design document', 'Clien
 interface Row {
   x: number;
   end: number;
-  /** How strong its bar, its name and its words are. */
+  /** How strong its bar, its name and its words are, with all they stand in, and the colours that the two are written in. */
   marks: number;
   name: number;
   words: number;
+  inks: string;
+  /** How long its bar takes to another tone, in seconds. */
+  takes: number;
   says: string;
   /** How far its bar is off the paper. */
   up: number;
@@ -195,6 +198,8 @@ interface Carried {
 const carried = (page: Page): Promise<Carried> =>
   page.evaluate((names) => {
     const strong = (node: Element | null | undefined) => (node ? Number(getComputedStyle(node).opacity) : 0);
+    const whole = (node: Element | null): number => (node ? strong(node) * (node.parentElement ? whole(node.parentElement) : 1) : 1);
+    const inks = (nodes: (Element | null)[]) => [...new Set(nodes.flatMap((node) => [...(node?.querySelectorAll('*') ?? [])].map((part) => getComputedStyle(part).color)))].join();
     const said = (node: Element | null | undefined) => (node?.textContent ?? '').replace(/[\u2060\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim();
     const lines = [...document.querySelectorAll<HTMLElement>('[data-line]')];
     const named = (line: HTMLElement | undefined) => said(line?.querySelector('[data-row]'));
@@ -206,7 +211,8 @@ const carried = (page: Page): Promise<Carried> =>
       // The bar itself: what it is drawn in is as wide as all of the row's marks.
       const { left: x, right: end } = bar.querySelector('path')!.getBoundingClientRect();
       const up = Number(getComputedStyle(bar.querySelector('svg')!).translate.split(' ')[1]?.replace('px', '') ?? 0);
-      return [name, { x, end, marks: strong(bar), name: strong(line.querySelector('[data-row]')), words: strong(words), says: said(words), up }] as const;
+      const named = line.querySelector('[data-row]');
+      return [name, { x, end, marks: strong(bar), name: whole(named), words: words ? whole(words) : 0, inks: inks([named, words]), takes: parseFloat(getComputedStyle(bar).transitionDuration), says: said(words), up }] as const;
     });
     const ground = document.querySelector('[data-bubble="ground"]')?.getBoundingClientRect();
     const words = document.querySelector('[data-bubble="words"]');
@@ -328,7 +334,12 @@ const phone = { story: 'moments/moving', width: 390, height: 844, touch: true };
 const listed = (page: Page) =>
   page.evaluate(() => {
     const said = (node: Element | null | undefined) => (node?.textContent ?? '').replace(/[\u2060\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim();
-    const rows = [...document.querySelectorAll<HTMLElement>('#main [data-row]')].map((node) => ({ id: node.dataset.row!, says: said(node), top: Math.round(node.getBoundingClientRect().top), up: !!node.closest('[data-lifted]') }));
+    const whole = (node: Element | null): number => (node ? Number(getComputedStyle(node).opacity) * whole(node.parentElement) : 1);
+    const rows = [...document.querySelectorAll<HTMLElement>('#main [data-row]')].map((node) => {
+      const words = [...node.querySelectorAll('*')].filter((part) => [...part.childNodes].some((child) => child.nodeType === 3 && child.textContent!.trim()));
+      const bar = node.querySelector('[data-marks]');
+      return { id: node.dataset.row!, says: said(node), top: Math.round(node.getBoundingClientRect().top), up: !!node.closest('[data-lifted]'), hangs: !!node.closest('[data-hangs]'), words: Math.min(1, ...words.map(whole)), bar: bar && whole(bar) };
+    });
     return { rows, bubble: said(document.querySelector('[data-bubble="words"]')) };
   });
 /** The row in the middle of the window, where a thumb has it. */
@@ -359,6 +370,7 @@ const slides: Check[] = [
       const says = (await footOf(page))?.says;
       if (slid.bubble === up.bubble || !says) return `its day is “${slid.bubble}”, and the bar says “${says}”`;
       if (mine(slid).says === mine(before).says) return 'the row doesn’t say its new day';
+      if (slid.rows.some((one) => one.words !== 1)) return 'the words of a row are fainter than they were';
       if (slid.rows.map((one) => one.id).join() !== before.rows.map((one) => one.id).join()) return 'the list takes another order under the thumb';
       if (!slid.rows.some((one, i) => one.id !== id && one.says !== before.rows[i]!.says)) return 'no other row says a new day';
       await hand.to({ x: at.x + 74 * way, y: at.y - 120 }, 6, () => page.waitForTimeout(16));
@@ -398,6 +410,30 @@ const slides: Check[] = [
   },
   {
     ...phone,
+    name: 'moment: on a phone the bars that don’t hang on a held row are quieter, and no word is',
+    run: async (page, lang) => {
+      await page.locator('#main').getByRole('button').filter({ hasText: /28|٢٨/ }).first().click();
+      await page.getByRole('dialog').getByText(pick(lang, 'By phase', 'حسب المرحلة'), { exact: true }).click();
+      await page.keyboard.press('Escape');
+      await page.getByRole('dialog').waitFor({ state: 'detached' });
+      const { id, at, hand } = await thumb(page);
+      const lanes = async () => (await listed(page)).rows.filter((one) => one.id !== id && one.bar !== null);
+      const stood = await lanes();
+      if (!stood.length || stood.some((one) => one.bar !== 1)) return 'the bars aren’t whole before anything is held';
+      await hand.down(at);
+      await page.waitForTimeout(900);
+      const held = await lanes();
+      const [with_, beside] = [held.filter((one) => one.hangs), held.filter((one) => !one.hangs)];
+      if (!with_.length || with_.some((one) => one.bar !== 1)) return 'a bar that hangs on it is quieter too';
+      if (!beside.length || beside.some((one) => one.bar! >= 0.5)) return 'a bar that doesn’t hang on it keeps its tone';
+      if (held.some((one) => one.words !== 1)) return 'the words of a row are fainter than they were';
+      await hand.up();
+      await page.waitForTimeout(600);
+      return (await lanes()).some((one) => one.bar !== 1) ? 'a bar is still quieter once it is let go' : null;
+    },
+  },
+  {
+    ...phone,
     name: 'moment: on a phone a finger that goes on before a row has lifted scrolls the page',
     run: async (page) => {
       const { at, hand } = await thumb(page);
@@ -428,14 +464,17 @@ const moving: Check[] = [
       if (Math.min(...ups) < -12.5) return 'it goes far past its height';
       const now = all.at(-1)!;
       if (now.left.length !== 2 || now.left.some((at) => at !== 1)) return 'its days and its shadow aren’t left on the paper';
-      if (row(now, NEXT).marks !== 1 || row(now, NEXT).name !== 1) return 'what hangs on it steps back';
+      if (row(now, NEXT).marks !== 1 || row(now, NEXT).name !== 1) return 'what hangs on it is quieter too';
       if (now.ties.length < 3 || now.ties.some(({ strength }) => Math.abs(strength - 0.8) > 0.01)) return 'the links aren’t seen';
       const seen = [...new Set(all.flatMap(({ ties }) => ties.filter(({ strength }) => strength > 0).map(({ step: at }) => at)))];
       if (seen.some((at, i) => i > 0 && at < seen[i - 1]!)) return `the links are seen in the order ${seen.join(', ')}`;
       await page.waitForTimeout(900);
       const { rows, bubble } = await carried(page);
-      if (rows[BESIDE!]!.marks >= 0.5 || rows[BESIDE!]!.name > 0.75) return 'what doesn’t hang on it stays as strong as it was';
-      if (rows[BESIDE!]!.words < 0.85 || rows[BESIDE!]!.name < 0.65) return 'what doesn’t hang on it can’t be read';
+      // Only the bars that don't hang on it take a quieter tone. Every word beside them is as strong as before.
+      const beside = rows[BESIDE!]!;
+      if (beside.marks >= 0.5) return 'the bar that doesn’t hang on it keeps its tone';
+      if (beside.takes > 0.15) return `it takes ${beside.takes} seconds to the quieter tone`;
+      if (beside.name !== 1 || beside.words !== 1 || beside.inks !== before.rows[BESIDE!]!.inks || beside.says !== before.rows[BESIDE!]!.says) return 'the words of what doesn’t hang on it aren’t as strong as they were';
       if (!bubble || bubble.words !== 1) return 'its day isn’t said';
       if (Math.abs((bubble.x + bubble.end) / 2 - grip.x - 8 * grip.way) > 1) return 'its day doesn’t stand over the hand';
       if (bubble.foot > grip.y - 11 || bubble.foot < grip.y - 40) return `its day stands ${Math.round(grip.y - bubble.foot)} points over the bar`;
@@ -527,14 +566,14 @@ const moving: Check[] = [
       const then = await carried(page);
       if (row(then, HELD).up !== 0 || Math.abs(row(then, BESIDE).up + 11) > 0.01) return `they are ${row(then, HELD).up} and ${row(then, BESIDE).up} off the paper`;
       await page.waitForTimeout(250);
-      if ((await carried(page)).rows[HELD!]!.marks > 0.5) return 'the first doesn’t step back for the second';
+      if ((await carried(page)).rows[HELD!]!.marks > 0.5) return 'the first bar isn’t quieter for the second';
       await page.mouse.up();
       return allDown(page);
     },
   },
   {
     ...plan,
-    name: 'moment: while a link is drawn from a bar nothing steps back, and its day comes again with the next',
+    name: 'moment: while a link is drawn from a bar every bar keeps its tone, and its day comes again with the next',
     run: async (page, lang) => {
       await hold(page);
       const { x, y, width, height } = (await lineOf(page, HELD!).locator('[data-grip^="end:"]').boundingBox())!;
@@ -555,7 +594,7 @@ const moving: Check[] = [
       await page.waitForTimeout(250);
       const day = await carried(page);
       if (!day.bubble || row(day, HELD).words !== 0) return 'its day isn’t said once, over the hand';
-      if (row(day, BESIDE).marks > 0.5 || !day.ties.length) return 'what doesn’t hang on it doesn’t step back again';
+      if (row(day, BESIDE).marks > 0.5 || !day.ties.length) return 'the bar that doesn’t hang on it isn’t quieter again';
       await page.keyboard.press('Escape');
       await page.mouse.up();
       return allDown(page);

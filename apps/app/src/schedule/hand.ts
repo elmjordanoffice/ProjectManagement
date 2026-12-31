@@ -112,7 +112,7 @@ export class Hand {
   private hushed: string | null = null;
   private hushes: Animation | null = null;
   private readonly lifted = new Map<string, Lifted>();
-  /** What hangs on the bar in the hand, while the rest steps back. */
+  /** What hangs on the bar in the hand, while the other bars take a quieter tone. */
   private hung: HTMLElement[] = [];
   private calm: ReturnType<typeof setTimeout> | undefined;
   /** The links that are seen, and the layer they are in as it goes. */
@@ -130,7 +130,7 @@ export class Hand {
       stepsOf: (id: string) => ReadonlyMap<string, number>;
       /** The links have gone. */
       untied: () => void;
-      /** What is lifted leaves an outline and a shadow on the paper, and whether what doesn't hang on it steps back. */
+      /** What is lifted leaves an outline and a shadow on the paper, and whether the bars that don't hang on it take a quieter tone. */
       look: { outline: string; shadow: string; dims: boolean };
     },
   ) {}

@@ -21,7 +21,7 @@ const BRIEF = 150;
 
 /** On a phone's list a row is held, slid to its new day and let go: its day over the thumb, and the row off the paper. */
 export function Slide({ page, area }: { page: SchedulePage; area: RefObject<ComponentRef<typeof View> | null> }) {
-  const { c, float, rtl, still, scale } = useLook();
+  const { c, float, rtl, still, firm, scale } = useLook();
   const { snapshot, reading, every, pulling } = page;
   const calendar = useCalendar(snapshot)!;
   const faces = useFaces();
@@ -49,7 +49,7 @@ export function Slide({ page, area }: { page: SchedulePage; area: RefObject<Comp
   });
   return (
     <>
-      <SlideStyle raised={c.raised} shadow={`0 0 0 1px ${c.hair}, ${float}`} still={still} />
+      <SlideStyle raised={c.raised} shadow={`0 0 0 1px ${c.hair}, ${float}`} still={still} firm={firm} />
       <View pointerEvents="none" style={[{ zIndex: 9 }, web({ position: 'fixed', inset: 0 })]}>
         {pulling?.told ? <DateBubble key={pulling.told.id} told={pulling.told} faces={faces} bubble={bubble} /> : null}
       </View>

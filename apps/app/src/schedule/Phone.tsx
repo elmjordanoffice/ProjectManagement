@@ -325,7 +325,10 @@ const LaneRow = memo(function LaneRow({ row, wash, detail, picked, said, scale, 
           <Parts key={i} of={of} faces={faces} />
         ))}
         <View style={{ marginTop: 6 }}>
-          <Strokes ground={ground} width={wide} height={LANE} of={[...lines, ...marks.under, ...marks.over]} />
+          <Strokes ground={ground} width={wide} height={LANE} of={lines} />
+          <View {...mark({ marks: '' })} style={{ position: 'absolute', top: 0, start: 0 }}>
+            <Strokes ground={ground} width={wide} height={LANE} of={[...marks.under, ...marks.over]} />
+          </View>
         </View>
       </Press>
     </View>

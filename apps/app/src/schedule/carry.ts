@@ -37,8 +37,10 @@ const MOST = 7;
 export const TIES = { waits: 40, apart: 45, comes: 150, stays: 260, goes: 300, strength: 0.8 } as const;
 /** The words of the bar in the hand go this soon: the bubble says its day. */
 export const HUSH = 90;
-/** What doesn't hang on it steps back, and comes forward again. */
-export const DIMS = 160;
+/** The bars that don't hang on it take a quieter tone, and have their own again. */
+export const DIMS = 150;
+/** That tone. No word beside them has it: whoever reads one goes on reading. */
+export const QUIET = 0.42;
 
 /** How many steps along the links each task is from the one that is moved. What nothing leads to isn't in it. */
 export function stepsFrom(id: string, links: readonly { predecessorId: string; successorId: string }[]): Map<string, number> {
