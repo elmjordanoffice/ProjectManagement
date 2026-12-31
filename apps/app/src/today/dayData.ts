@@ -1,10 +1,12 @@
 import { useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { addCalendarDays, type AcceptedMilestone, type Confidence, type DecisionOutcome, type Matter, type OpenQuestion } from '@almodeer/domain';
+import type { AppRouterInputs } from '@almodeer/server/router';
 import { useCommitments } from '../commitments/data';
 import { vibrate } from '../kit/vibrate';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { useMatters } from '../matters/data';
+import { useRefreshMoney } from '../money/data';
 import { usePlanActions } from '../plan/actions';
 import { useCalendar, usePlan } from '../plan/data';
 import { refreshFromPlan } from '../plan/refresh';
@@ -52,6 +54,7 @@ export function useDayActs(projectId: string, today: string) {
   const client = useTRPCClient();
   const qc = useQueryClient();
   const plan = usePlanActions();
+  const rereadDecisions = useRefreshMoney();
   const change = <I, O>(kind: string, run: (input: I) => Promise<O>, reread: () => unknown = () => undefined) => ({
     // A change with a name of its own is heard on its way back, and what needs the person is read again then, once (lib/query.ts).
     mutationKey: [['today', kind]],
@@ -94,6 +97,7 @@ export function useDayActs(projectId: string, today: string) {
       () => Promise.all([trpc.sponsor, trpc.status, trpc.decisions, trpc.comments].map((part) => qc.invalidateQueries(part.pathFilter()))),
     ),
   );
+  const settle = useMutation(change('settle', (input: AppRouterInputs['decisions']['decide']) => client.decisions.decide.mutate(input), rereadDecisions));
   // What was said is progress too: the plan, the task, and what the manager is shown of either.
   const saidAgain = () => Promise.all([trpc.commitments, trpc.plan, trpc.tasks, trpc.people, trpc.briefs, trpc.notHeard].map((part) => qc.invalidateQueries(part.pathFilter())));
   const word = useMutation(
@@ -137,6 +141,8 @@ export function useDayActs(projectId: string, today: string) {
     move: (preview: MovePreview) => plan.moveUnfinished(preview.updates.map(({ taskId, version }) => ({ taskId, version }))),
     /** The sponsor's answer, with its reason where there is one. It is a decision, so it stands: there is no way back from here. */
     decide: (input: { id: string; version: number; optionId: string; reason: string | null }) => decide.mutateAsync(input),
+    /** The project's own decision, with its reason. Once it is kept it stands. */
+    settle: (input: AppRouterInputs['decisions']['decide']) => settle.mutateAsync(input),
     /** The client's answer to a delivery. It is dated and signed, so it stands: there is no way back from here. */
     accept: (input: { id: string; version: number; accept: boolean; note: string | null }) => accept.mutateAsync(input),
     /** What somebody says of their own work, and the way to take it back today. */

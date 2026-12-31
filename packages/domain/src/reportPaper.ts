@@ -43,7 +43,14 @@ export type PaperRow = z.infer<typeof PaperRow>;
  * What the column of days, the names and the end of the row hold. `quiet`: a row's own words say it already, so the line of them is
  * there for whoever hears the paper and has no use for whoever sees it.
  */
-const PaperCols = z.strictObject({ day: words, name: words, end: words, quiet: z.boolean() });
+const PaperCols = z.strictObject({
+  day: words,
+  name: words,
+  end: words,
+  quiet: z.boolean(),
+  /** What stands at the end of a row says itself what it is, a clause or an amount: under a name, where a sheet is narrow, it needs no head. */
+  endSays: z.boolean().optional(),
+});
 export type PaperCols = z.infer<typeof PaperCols>;
 
 const of = {

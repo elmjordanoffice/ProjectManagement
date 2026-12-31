@@ -12,6 +12,9 @@
  * have its middle, as long as its words still answer for it. Where a panel is open only what is in the panel is asked, and what
  * lies under a pane that a person opened beside the page is found again once it is shut. A story that covers something else on
  * purpose says so itself, by name and with the reason (`covering`); a name that nothing covers any longer is a fault too.
+ *
+ * The stories are opened in dark, where a tile isn't the colour of the page, so one more fault is seen on the way: what stays in
+ * its place in a tile while the rest goes by, or fades it out at an edge, in the page's colour and not in the tile's own.
  */
 import { chromium, type Browser, type Page } from '@playwright/test';
 import { buildSheet } from './build.ts';
@@ -93,6 +96,28 @@ const faultsOf = (page: Page): Promise<Found> =>
     return { faults: [...faults], meant: [...meant], covers };
   });
 
+const patchesOf = (page: Page): Promise<string[]> =>
+  page.evaluate(() => {
+    // The page's own colour, as a browser says it.
+    const says = document.body.appendChild(document.createElement('i'));
+    says.style.color = document.documentElement.dataset.paper!;
+    const paper = getComputedStyle(says).color;
+    says.remove();
+    const under = (el: Element | null): string | null => {
+      if (!el) return null;
+      const ground = getComputedStyle(el).backgroundColor;
+      return ground.startsWith('rgb(') ? ground : under(el.parentElement);
+    };
+    const faults = new Set<string>();
+    for (const el of document.querySelectorAll<HTMLElement>('body *')) {
+      const { position, backgroundColor, backgroundImage } = getComputedStyle(el);
+      if (!((position === 'sticky' && backgroundColor === paper) || backgroundImage.includes(paper))) continue;
+      const lies = under(el.parentElement);
+      if (lies && lies !== paper) faults.add(`"${(el.textContent || el.parentElement!.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60)}" has the page's colour behind it, on a ground of ${lies}`);
+    }
+    return [...faults];
+  });
+
 async function main() {
   const args = process.argv.slice(2);
   const { named: asked, mine } = shareOf(args);
@@ -109,15 +134,16 @@ async function main() {
     await Promise.all(
       Array.from({ length: AT_ONCE }, async () => {
         for (let job = jobs.shift(); job; job = jobs.shift()) {
-          const page = await openStory(browser, sheet, { ...job, lang: 'en', look: 'light', text: 100, height: 900, still: true, sharp: false, touch: job.width < PHONE }).catch((error: Error) => error);
+          const page = await openStory(browser, sheet, { ...job, lang: 'en', look: 'dark', text: 100, height: 900, still: true, sharp: false, touch: job.width < PHONE }).catch((error: Error) => error);
           if (page instanceof Error) {
             // What is wrong in one story is said, and the others are still asked.
             said.push(page.message);
             continue;
           }
           await atRest(page);
+          const patches = await patchesOf(page);
           const { faults, meant, covers } = await faultsOf(page);
-          for (const fault of faults) said.push(`${job.story} at ${job.width}: ${fault}`);
+          for (const fault of [...faults, ...patches]) said.push(`${job.story} at ${job.width}: ${fault}`);
           const left = waits.get(job.story) ?? new Set(covers);
           for (const name of meant) left.delete(name);
           waits.set(job.story, left);
@@ -131,7 +157,7 @@ async function main() {
   }
   for (const [story, left] of waits) for (const name of left) said.push(`${story}: it says that "${name}" is covered on purpose, and nothing lies over it`);
   for (const fault of said) console.log(fault);
-  console.log(said.length ? `${said.length} of what can be pressed is covered.` : `In ${count} pictures everything that can be pressed answers where it is drawn.`);
+  console.log(said.length ? `${said.length} things are covered, or stand on the page's colour in a tile.` : `In ${count} pictures everything that can be pressed answers where it is drawn, and nothing has the page's colour behind it in a tile.`);
   if (said.length || count === 0) process.exitCode = 1;
 }
 

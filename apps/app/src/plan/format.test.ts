@@ -83,7 +83,7 @@ describe('names inside a sentence (UX-49)', () => {
     expect(personName('ar', 'Rami Aoun')).toBe(`${FSI}Rami\u00A0Aoun${PDI}`);
     expect(personName('en', 'Rami Aoun')).toBe('Rami Aoun');
     expect(names('en', ['Layla Haddad', 'Omar Saleh', 'Sara Ali'])).toBe('Layla Haddad, Omar Saleh and Sara Ali');
-    expect(names('ar', ['Layla Haddad', 'Omar Saleh'])).toBe(`${FSI}Layla\u00A0Haddad${PDI} و ${FSI}Omar\u00A0Saleh${PDI}`);
+    expect(names('ar', ['Layla Haddad', 'Omar Saleh'])).toBe(`${FSI}Layla\u00A0Haddad${PDI} و\u00A0${FSI}Omar\u00A0Saleh${PDI}`);
     expect(names('ar', ['ليلى', 'عمر', 'سارة'])).toBe('ليلى، عمر وسارة');
   });
 

@@ -1,31 +1,22 @@
 import { useState, type ComponentRef, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { calendarDaysBetween } from '@almodeer/domain';
+import type { TileSize } from '@almodeer/tokens';
 import { sponsorDayWords } from '@almodeer/i18n';
 import { useSponsorAnswer } from '../../decisions/useSponsorAnswer';
 import { Brought } from '../../drafts/Brought';
-import { Act, Acts, Answers, Choices, Done, Field, Go, LeadFoot, LeadLine, NotSaved, Panel, Row, Rows, Second, Third, Tile, TileActs, Unfolds, useBringUp, useLook, usePlace, Words } from '../../kit';
+import { Act, Acts, Answers, Choices, Done, Field, Go, LeadFoot, LeadLine, NotSaved, Panel, Second, Third, Tile, Unfolds, useBringUp, useLook, usePlace, Words } from '../../kit';
 import { errorCode } from '../../lib/trpc';
 import { Talk } from '../../status/Talk';
-import { useDayPage, useSays } from '../day';
-import { spoken } from '../says';
+import { useDayPage } from '../day';
+import { HandEnds, HandSays, NextTile } from '../hand/Parts';
+import { leaving } from '../leave';
 import { askPlace } from '../useSince';
-import { inTurn, type DecideMatter, type InTurn, type ValueMatter } from './sponsor';
+import type { DecideMatter } from './sponsor';
 
 export function useSponsorWords() {
   const { locale } = useLook();
   return sponsorDayWords(locale, useDayPage().today);
-}
-
-interface Decisions extends InTurn<DecideMatter> {
-  pick: (key: string) => void;
-}
-
-/** The decisions of the page, one asked about at a time. */
-export function useDecisions(of: readonly DecideMatter[]): Decisions | null {
-  const { pick, picked, visit } = useDayPage();
-  const turn = inTurn(of, (key) => visit.of(key).did !== null, picked);
-  return turn && { ...turn, pick };
 }
 
 /** Whoever follows a link to a question stands on it, wherever on the page it is. */
@@ -39,49 +30,53 @@ function Place({ id, children }: { id: string; children: ReactNode }) {
 }
 
 /** Leaving it for this week. */
-function useLeave(matter: DecideMatter) {
+function useLeave(matter: DecideMatter): { words: string; press: () => void } | null {
   const { acts, say, visit } = useDayPage();
-  return () => void visit.act(matter.key, async () => ({ words: say.notNow.done, undo: await acts.putOff(matter.parts) }), LEFT);
+  const leave = leaving(matter, { acts, say });
+  return leave && { words: leave.words, press: () => void visit.act(matter.key, leave.does, LEFT) };
 }
 
 /** What "Not this week" is kept as among the answers. */
 const LEFT = 'left';
 
+/** How high what is said of a question is on a phone: three lines of it, and by when under them. */
+const SAID = 208;
+
 /** What waits for them: how many days are left for it, what is asked and why, and the answers under it. On a phone they are over the page. */
-export function DecideTile({ of: { one, waits }, alone, managerName }: { of: Decisions; /** Nothing stands beside it. */ alone: boolean; managerName: string | null }) {
+export function DecideTile({ matter, managerName }: { matter: DecideMatter; managerName: string | null }) {
   const { layout } = useLook();
-  const { go, open, say: words, today, visit } = useDayPage();
+  const { go, open, say: words, today } = useDayPage();
   const say = useSponsorWords();
   const [answering, setAnswering] = useState(false);
-  const leave = useLeave(one);
-  const { ask } = one;
+  const leave = useLeave(matter);
+  const { ask } = matter;
   const phone = layout === 'phone';
-  const { chosen, did } = visit.of(one.key);
   return (
-    <Tile tone="lead" size={alone ? 'full' : 'lead'}>
-      <LeadLine {...(waits ? say.forDecision(ask.decideBy ? calendarDaysBetween(today, ask.decideBy) : null) : { words: chosen === LEFT ? say.undated : say.isIn })} />
-      <View style={{ marginTop: phone ? 12 : 18, gap: 6 }}>
-        <Place id={ask.id}>
-          <Words as="name" record="whole" heading={3} balance>
-            {ask.question}
-          </Words>
-        </Place>
-        {ask.why && !phone ? (
-          <Words tone="mute" record="whole" balance style={{ maxWidth: 620 }}>
-            {ask.why}
-          </Words>
-        ) : null}
-        <When matter={one} />
-      </View>
-      {waits && !phone ? (
-        <View style={{ marginTop: 20, maxWidth: 520 }}>
-          <Deciding key={ask.id} matter={one} managerName={managerName} />
+    <Tile tone="lead" size="lead">
+      <HandSays high={SAID}>
+        <LeadLine {...say.forDecision(ask.decideBy ? calendarDaysBetween(today, ask.decideBy) : null)} />
+        <View style={{ marginTop: phone ? 12 : 18, gap: 6 }}>
+          <Place id={ask.id}>
+            <Words as="name" record="whole" heading={3} balance>
+              {ask.question}
+            </Words>
+          </Place>
+          {ask.why && !phone ? (
+            <Words tone="mute" record="whole" balance style={{ maxWidth: 620 }}>
+              {ask.why}
+            </Words>
+          ) : null}
+          <When matter={matter} />
         </View>
-      ) : null}
+      </HandSays>
+      {phone ? null : (
+        <View style={{ marginTop: 20, maxWidth: 520 }}>
+          <Deciding key={ask.id} matter={matter} managerName={managerName} />
+        </View>
+      )}
       <LeadFoot>
-        {did ? <Done {...did} landing={one.key} /> : null}
-        {phone && waits ? (
-          <Go arrow wide onPress={() => setAnswering(true)} said={say.about(say.decide, ask.question)} landing={one.key}>
+        {phone ? (
+          <Go arrow wide onPress={() => setAnswering(true)} said={say.about(say.decide, ask.question)} landing={matter.key}>
             {say.decide}
           </Go>
         ) : null}
@@ -92,22 +87,23 @@ export function DecideTile({ of: { one, waits }, alone, managerName }: { of: Dec
           <Third {...go({ href: `/run/decisions/${ask.id}` })} said={say.about(words.matter.openDecision, ask.question)}>
             {words.matter.openDecision}
           </Third>
-          {waits ? (
-            <Third onPress={leave} landing={one.key} said={say.about(words.notNow.act, ask.question)}>
-              {words.notNow.act}
+          {leave ? (
+            <Third onPress={leave.press} landing={matter.key} said={say.about(leave.words, ask.question)}>
+              {leave.words}
             </Third>
           ) : null}
         </View>
       </LeadFoot>
+      <HandEnds />
       {phone ? (
-        <Panel open={answering && waits} onClose={() => setAnswering(false)} title={ask.question} fills>
+        <Panel open={answering} onClose={() => setAnswering(false)} title={ask.question} fills>
           <View style={{ paddingTop: 8, gap: 16 }}>
             {ask.why ? (
               <Words tone="mute" record="whole">
                 {ask.why}
               </Words>
             ) : null}
-            <Deciding key={ask.id} matter={one} managerName={managerName} onSent={() => setAnswering(false)} />
+            <Deciding key={ask.id} matter={matter} managerName={managerName} onSent={() => setAnswering(false)} />
           </View>
         </Panel>
       ) : null}
@@ -132,84 +128,13 @@ function When({ matter: { ask } }: { matter: DecideMatter }) {
   );
 }
 
-/** What was decided on this visit about the other questions, and what else waits. The one that is asked about says its own answer. */
-const besides = ({ one, others, told }: Decisions, values: readonly ValueMatter[]) => ({ sent: told.filter((m) => m !== one), more: others.length + values.length });
-export const hasBesides = (of: Decisions, values: readonly ValueMatter[]): boolean => {
-  const { sent, more } = besides(of, values);
-  return sent.length + more > 0;
-};
-
-/** What else there is for them, beside what is asked: one by itself with why and by when, several in rows. A press asks about it in the dark tile. */
-export function BesidesTile({ of, values }: { of: Decisions; /** What is asked of them that is no decision. */ values: readonly ValueMatter[] }) {
-  const { layout } = useLook();
-  const { open, say: words, visit } = useDayPage();
-  const says = useSays();
+/** The same behind it: what it asks, why and by when, and the way to answer it now. */
+export function DecideNext({ matter: { ask, key }, size }: { matter: DecideMatter; size: TileSize }) {
+  const { hand } = useDayPage();
   const say = useSponsorWords();
-  const phone = layout === 'phone';
-  const { others, pick } = of;
-  const { sent, more } = besides(of, values);
-  if (!sent.length && !more) return null;
-  const [only] = others;
-  if (only && more === 1 && !sent.length && !phone) return <NextTile matter={only} onPick={() => pick(only.key)} />;
-  return (
-    <Tile size={phone ? 'full' : 'beside'} name={sent.length ? say.decided : words.othersNeed(more)}>
-      {sent.map((matter) => (
-        <View key={matter.key} style={{ marginTop: 10, gap: 6 }}>
-          <Words weight="600" record="whole" heading={3} balance>
-            {matter.ask.question}
-          </Words>
-          <Done {...visit.of(matter.key).did!} landing={matter.key} />
-        </View>
-      ))}
-      {more ? (
-        <View style={{ marginTop: sent.length ? 20 : 4 }}>
-          {sent.length ? (
-            <Words weight="600" heading={3}>
-              {words.othersNeed(more)}
-            </Words>
-          ) : null}
-          <Rows>
-            {others.map((matter) => (
-              <Place key={matter.key} id={matter.ask.id}>
-                <Row name={matter.ask.question} whole note={<When matter={matter} />} open={{ onPress: () => pick(matter.key) }} caret />
-              </Place>
-            ))}
-            {values.map((matter) => (
-              <Row key={matter.key} name={matter.value.title} note={spoken(says(matter))} open={{ onPress: () => open({ value: matter.value.benefitId }) }} caret />
-            ))}
-          </Rows>
-        </View>
-      ) : null}
-    </Tile>
-  );
-}
-
-/** The one other question that waits: what it asks, why and by when, and the way to answer it now. */
-function NextTile({ matter: { ask, ...matter }, onPick }: { matter: DecideMatter; onPick: () => void }) {
-  const { say: words } = useDayPage();
-  const say = useSponsorWords();
-  return (
-    <Tile size="beside" name={words.othersNeed(1)}>
-      <View style={{ marginTop: 14, gap: 6 }}>
-        <Place id={ask.id}>
-          <Words weight="600" record="whole" heading={3} balance>
-            {ask.question}
-          </Words>
-        </Place>
-        {ask.why ? (
-          <Words as="note" tone="mute" record="whole" balance>
-            {ask.why}
-          </Words>
-        ) : null}
-        <When matter={{ ask, ...matter }} />
-      </View>
-      <TileActs>
-        <Second onPress={onPick} said={say.about(say.decide, ask.question)}>
-          {say.decide}
-        </Second>
-      </TileActs>
-    </Tile>
-  );
+  // Options of its own say what the question is between. Yes and no go without saying.
+  const choices = ask.asks === 'decide' ? ask.options.map((option) => say.option(option).words) : [];
+  return <NextTile of={key} size={size} name={hand.decision.toMake} what={ask.question} why={ask.why} choices={choices} on={ask.decideBy} by={ask.decideBy && say.by(ask.decideBy)} does={say.decide} />;
 }
 
 /** The answers, of equal weight. The first press chooses, and a line of why goes with it: an approval may go without. */
@@ -278,9 +203,11 @@ export function DecideHere({ matter, managerName }: { matter: DecideMatter; mana
         <Act small {...go({ href: `/run/decisions/${ask.id}` })}>
           {words.matter.openDecision}
         </Act>
-        <Act small landing={matter.key} onPress={leave}>
-          {words.notNow.act}
-        </Act>
+        {leave ? (
+          <Act small landing={matter.key} onPress={leave.press}>
+            {leave.words}
+          </Act>
+        ) : null}
       </Acts>
     </View>
   );
