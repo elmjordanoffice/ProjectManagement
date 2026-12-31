@@ -127,7 +127,7 @@ Routes follow `docs/spaces-and-registers.md` section 3.3 and `docs/design-system
 **Pages that change.**
 - **The project switcher** gains a collapsed group "Archived" «المؤرشفة», listing the archived projects the person is on, and, from 3h-b, a row "Knowledge" at its foot, which is how a phone reaches it.
 - **Run → Decisions → Lessons** shows each lesson's cost or saving, tags and whether it is shared with the organisation.
-- **Today.** The managers' "From earlier projects" card (3h-b); on an archived project, Today reads "This project was archived on {date}. Nothing here needs you." «أُرشف هذا المشروع في {date}. لا شيء هنا يحتاج إليك.» and shows no action.
+- **Today.** The managers' "From earlier projects" card (3h-b); on an archived project, Today reads "Nothing needs you today" «لا شيء بحاجة إليك اليوم», with the way to the archive. The banner above says that the project is archived and since when, so Today doesn't say it again. A benefit's value that is due is still asked for (`docs/one-today.md`).
 - **Report → Stages, under Closing.** Closure work (`docs/reports-and-sponsor.md` section 8) gains a seventh item, "The archive checked" «فحص الأرشيف», which opens the archive check.
 - **The sponsor's home.** Archived projects leave the worst-first list and sit under a collapsed "Archived" row.
 

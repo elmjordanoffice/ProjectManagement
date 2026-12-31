@@ -1207,11 +1207,6 @@ export const headlines = {
       ({ on: day }, on) => ['Go-live delivered', `on ${on(day)}`],
       ({ on: day }, on) => ['سُلِّم التشغيل', `في ${on(day)}`],
     ),
-    /** It was closed and put in the archive. */
-    archived: form<{ on: string }>(
-      ({ on: day }, on) => ['Archived', `on ${on(day)}`],
-      ({ on: day }, on) => ['في الأرشيف', `منذ ${on(day)}`],
-    ),
     /** No status yet. */
     none: fixed(['No status yet'], ['لا حالة بعد']),
     /** For whoever isn't told the status: the contract's date for go-live. */

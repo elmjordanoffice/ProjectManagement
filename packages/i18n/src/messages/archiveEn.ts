@@ -251,11 +251,10 @@ export const archiveEn = {
     bannerBenefits: 'Values can still be recorded.',
     /** A quiet link on an archived project's Today, to its Documents. */
     readArchive: 'Read the archive',
-    today: 'This project was archived on {date}. Nothing here needs you.',
     /** Its Today, over that link, when nothing is asked of the reader. */
     kept: 'Its documents, decisions and reports are kept here to read.',
     /** The line at the head of its Today, when a benefit's value is due: the one thing that is still written down. */
-    onlyValues: 'The project is archived. Only the values of its benefits are still recorded.',
+    onlyValues: 'Only the values of this project’s benefits are still recorded.',
   },
 
   restoring: {

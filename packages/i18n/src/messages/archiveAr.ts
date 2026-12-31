@@ -271,9 +271,8 @@ export const archiveAr: typeof archiveEn = {
     bannerArchived: 'مؤرشف.',
     bannerBenefits: 'لا يزال تسجيل القيم متاحًا.',
     readArchive: 'قراءة الأرشيف',
-    today: 'أُرشف هذا المشروع في {date}. لا شيء هنا يحتاج إليك.',
     kept: 'مستنداته وقراراته وتقاريره محفوظة هنا للقراءة.',
-    onlyValues: 'المشروع مؤرشف، ولا يُسجَّل فيه إلا قيم منافعه.',
+    onlyValues: 'لا يُسجَّل في هذا المشروع إلا قيم منافعه.',
   },
 
   restoring: {
