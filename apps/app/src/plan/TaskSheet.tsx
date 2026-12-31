@@ -56,8 +56,10 @@ export function TaskSheetProvider({ children }: { children: ReactNode }) {
 function useAddressed(open: TaskSheetControls['open']) {
   const asked = useGlobalSearchParams<{ task?: string; part?: string; in?: string }>();
   const { task } = asked;
+  const { project } = useSession();
   const part = asked.part === 'order' ? asked.part : undefined;
-  const settling = projectIn(asked) !== null;
+  const named = projectIn(asked);
+  const settling = named !== null && named !== project?.id;
   const path = usePathname();
   const router = useRouter();
   const sees = useSeesPlan();

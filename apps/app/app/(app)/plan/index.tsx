@@ -13,7 +13,7 @@ import { useSession } from '../../../src/state/session';
 export default function Plan() {
   const params = useLocalSearchParams();
   const { projectRole } = useSession();
-  const own = params.focus === DRAFTS_PART && !queryString(params, ['focus']);
+  const own = params.focus === DRAFTS_PART && !queryString(params, ['focus', 'in']);
   const to = movedTo('/plan', params, projectRole);
   if (to !== '/plan' && !own) return <Redirect href={to as Href} />;
   return <PlanHome />;

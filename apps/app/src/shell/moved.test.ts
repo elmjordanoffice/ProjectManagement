@@ -80,6 +80,8 @@ describe('every old route (docs/spaces-and-registers.md section 3.5)', () => {
   it('is Plan’s home once the project that a link names was taken out of the address', () => {
     expect(movedTo('/plan', { in: undefined }, 'manager')).toBe('/plan');
     expect(movedTo('/plan', { in: undefined, filter: 'late' }, 'manager')).toBe('/plan/schedule?filter=late');
+    expect(movedTo('/plan', { in: 'a-project' }, 'manager')).toBe('/plan');
+    expect(movedTo('/plan', { in: 'a-project', filter: 'late' }, 'manager')).toBe('/plan/schedule?filter=late');
   });
 
   it('leaves the new addresses as they are', () => {

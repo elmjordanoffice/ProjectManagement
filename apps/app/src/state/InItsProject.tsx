@@ -7,7 +7,7 @@ import { useOnline } from '../lib/query';
 import { useTRPC } from '../lib/trpc';
 import { Launch } from '../shell/Launch';
 import { projectIn, recordIn } from './address';
-import { asksWhere, told, wayTo } from './itsProject';
+import { asksWhere, stillNamed, told, wayTo } from './itsProject';
 import { useSession } from './session';
 
 /** A tab that loads the page it had open is already in that page's project. */
@@ -28,7 +28,10 @@ export function InItsProject({ page, children }: { page: ReactNode; children: (p
   const asked = useGlobalSearchParams();
   const { project, setProject } = useSession();
   const [opened] = useState(Date.now);
-  const named = projectIn(asked);
+  const name = projectIn(asked);
+  const [done, setDone] = useState<string | null>(null);
+  if (name === null && done !== null) setDone(null);
+  const named = stillNamed(name, done);
   const here = recordIn(pathname, asked);
   const [first, setFirst] = useState(() => (named || loadedAgain() ? null : here));
   // Whoever goes elsewhere meanwhile doesn't look for it any more.
@@ -43,25 +46,29 @@ export function InItsProject({ page, children }: { page: ReactNode; children: (p
   const looked = useLooked(target, list.data ? list.data.some((p) => p.id === target) : null, list);
   const open = project?.id ?? null;
   const way = wayTo({ named, target, open, said, looked });
+  if (named !== null && way === 'page') setDone(named);
 
   useEffect(() => {
     if (first !== null && (record === null || way === 'page')) setFirst(null);
   }, [first, record, way]);
+  useEffect(() => {
+    if (way === 'opens') setProject(target!, { stay: true });
+  }, [way, target, setProject]);
   // The navigator round this listens only once its children's first effects have run. What is asked of the router before that
   // reaches the frame outside alone, and is lost for the page.
   const [heard, setHeard] = useState(false);
   useEffect(() => setHeard(true), []);
+  // The page is there. The name leaves its address, so that whoever loads it again or comes back to it stays where they are.
   useEffect(() => {
-    if (way !== 'opens') return;
-    if (open !== target) setProject(target!, { stay: true });
-    // The name leaves the address once it has done its work: choosing another project then stays chosen.
-    else if (heard) router.setParams({ in: undefined });
-  }, [way, open, target, router, setProject, heard]);
+    if (heard && done !== null) router.setParams({ in: undefined });
+  }, [heard, done, pathname, router]);
 
   // Before the first page there is only the mark the app starts with. Once something was said in the frame, the frame stays.
   const [framed, setFramed] = useState(false);
   if (way === 'unread' && !framed) setFramed(true);
 
+  // A page may ask something of the router as it is first drawn, such as to take the task it opened out of the address.
+  if (name !== null && !heard) return <Launch />;
   if (way === 'page') return children(page);
   if (named === null && !framed) return <Launch />;
   if (way === 'opens') return children(null);
