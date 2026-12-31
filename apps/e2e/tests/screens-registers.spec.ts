@@ -406,10 +406,15 @@ test('One thing of an entry is changed where it stands in the full table, from t
   const heard = (words: string) => new RegExp(`^What we do: ${escape(words)}$`);
   const before = ((await shown.textContent()) ?? '').replace(/\s+/g, ' ').trim();
   const retype = async (words: string) => {
-    // On a row's name End is the table's end, so the arrow goes into the row first; there End is its last cell.
+    // On a row's name End is the table's end, so the arrow goes into the row first; there End is its last cell. Which one
+    // that is depends on the journeys before this one: Effect has a column as soon as one entry says what came of it.
     await name.focus();
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('End');
+    const cells = row.locator('[data-cell]');
+    await expect(cells.last()).toBeFocused();
+    const past = await cells.evaluateAll((all) => all.length - 1 - all.findIndex((one) => (one as HTMLElement).dataset.cell === 'response'));
+    for (let i = 0; i < past; i++) await page.keyboard.press('ArrowLeft');
     await expect(cell).toBeFocused();
     await page.keyboard.press('Enter');
     const field = page.getByRole('textbox', { name: /^What we do/ });

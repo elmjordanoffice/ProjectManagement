@@ -87,8 +87,16 @@ type Raw = (key: string | undefined) => string | number | null;
 
 const tag = (tags: readonly string[], prefix: string) => tags.find((t) => t.startsWith(prefix))?.slice(prefix.length) ?? null;
 
-/** A row of the benefits block in the report's language: the benefit, then what its values show, after its verdict when it has one. */
+/** A row of the benefits block in the report's language: the benefit, then what is said of it. */
 export function benefitLine(locale: Locale, row: { name: string; figures: Record<string, string>; tags: string[] }, raw: Raw): string {
+  return `${locale === 'ar' ? isolate(row.name) : row.name} ${benefitSaid(locale, row, raw)}`;
+}
+
+/**
+ * What a report says of a benefit after its name: what its values show, after its verdict when it has one. A benefit marked as
+ * met whose values reached its target says that once, by its values.
+ */
+export function benefitSaid(locale: Locale, row: { figures: Record<string, string>; tags: string[] }, raw: Raw): string {
   const str = (role: string) => {
     const v = raw(row.figures[role]);
     return v === null ? null : String(v);
@@ -115,10 +123,9 @@ export function benefitLine(locale: Locale, row: { name: string; figures: Record
   else if (readingKey === 'missed' && latest && str('target_date')) reading = { key: 'missed', latest, target, targetDate: str('target_date')! };
   else if (readingKey === 'awaited' && latest && str('target_date') && str('awaits')) reading = { key: 'awaited', latest, target, targetDate: str('target_date')!, awaits: str('awaits')! };
   else if (readingKey === 'short' && latest) reading = { key: 'short', baseline: str('starting') !== null ? { value: str('starting')!, for: '' } : null, latest, target, targetDate: str('target_date') };
-  const name = locale === 'ar' ? isolate(row.name) : row.name;
   const values = reading ? benefitStateLine(locale, reading, m, start, str('target_date')) : null;
-  const verdict = state === 'realised' || state === 'not_realised' || state === 'stopped' ? `${benefitStateWord(locale, state as BenefitStateForWords)}.` : null;
+  const verdict = (state === 'realised' && reading?.key !== 'met') || state === 'not_realised' || state === 'stopped' ? `${benefitStateWord(locale, state as BenefitStateForWords)}.` : null;
   // Values a hand edit left unreadable as numbers still say the benefit's state in a word.
   const fallback = !values && !verdict && (BENEFIT_STATES as readonly string[]).includes(state) ? `${benefitStateWord(locale, state as BenefitStateForWords)}.` : null;
-  return [name, verdict, values, fallback].filter((p): p is string => !!p).join(' ');
+  return [verdict, values, fallback].filter((p): p is string => !!p).join(' ');
 }

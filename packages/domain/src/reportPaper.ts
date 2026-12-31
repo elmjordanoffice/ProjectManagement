@@ -99,6 +99,11 @@ export const ReportPaper = z.strictObject({
   period: words,
   /** Whom it is for, where the title doesn't say it. */
   to: words.nullable(),
+  /**
+   * That it corrects a version which somebody may have read, and which one. It is said where the paper is drawn and is never part of
+   * what is approved: the day it was approved again is the day it was corrected.
+   */
+  corrected: words.optional(),
   /** The sentence it opens with, what goes on from it, and the points Deputy or a manager gave it. */
   head: words.nullable(),
   sub: words.nullable(),

@@ -21,7 +21,7 @@ const ELSEWHERE: Record<string, string> = {
   'plans/PlanPage.tsx changes.start': 'plans/About.tsx start',
   'registers/log/OpenEntry.tsx changes.confirm': 'registers/log/EntryTop.tsx confirm',
   'reports/paper/Given.tsx steps.stop': 'links/LinksPanel.tsx stop',
-  'reports/paper/ReportPage.tsx approve': 'links/ApproveGo.tsx approve',
+  'reports/paper/ReportPage.tsx steps.approve': 'links/ApproveGo.tsx approve',
   'team/useGiving.ts give': 'team/Duties.tsx giving',
 };
 

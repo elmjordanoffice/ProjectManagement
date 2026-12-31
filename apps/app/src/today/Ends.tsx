@@ -8,6 +8,7 @@ import { Lines, ListPanel, Loading, useLook, Words } from '../kit';
 import { useTRPC } from '../lib/trpc';
 import { useMatters } from '../matters/data';
 import { useSession, type ProjectSummary } from '../state/session';
+import { readsStatus } from '../status/data';
 import { projectEnd } from './endsOf';
 
 interface EndsOf {
@@ -23,7 +24,7 @@ interface EndsOf {
 /** Where each of the projects is heading, on one calendar, the worst first. A press opens a project on its own Today. */
 export function Ends({ of, today, label, noteOf, lostOf }: EndsOf) {
   const { locale } = useLook();
-  const { setProject } = useSession();
+  const { setProject, orgRole } = useSession();
   const [listed, setListed] = useState(false);
   const read = useQuery(useTRPC().status.finishes.queryOptions());
   const needs = useMatters(of.map((p) => p.id), !noteOf);
@@ -41,7 +42,8 @@ export function Ends({ of, today, label, noteOf, lostOf }: EndsOf) {
   );
   const rows = order.map(({ projectId }): ProjectEnd => {
     const waiting = waits.get(projectId) ?? 0;
-    const row = projectEnd(locale, today, byId.get(projectId)!, stands.get(projectId), { open: { onPress: () => setProject(projectId) }, note: noteOf ? noteOf(projectId) : waiting ? say.waiting(waiting) : null });
+    const project = byId.get(projectId)!;
+    const row = projectEnd(locale, today, project, stands.get(projectId), { told: readsStatus(project.myRole, orgRole), open: { onPress: () => setProject(projectId) }, note: noteOf ? noteOf(projectId) : waiting ? say.waiting(waiting) : null });
     const onAgain = lostOf?.(projectId) ?? (read.isError && !read.data ? again : null);
     return onAgain ? { ...row, lost: { onAgain } } : row;
   });
@@ -70,7 +72,7 @@ export function EndsList({ of, today, title, open, onClose }: { of: readonly Pro
             return {
               id: p.id,
               name: p.name,
-              state: p.status?.stone,
+              state: p.status?.stone ?? undefined,
               note: <Lines of={[p.status?.words, p.note, p.due && !p.met && day.words !== say.due(p.due).words ? say.due(p.due).said : null]} />,
               end: (
                 <View style={{ alignItems: 'flex-end' }}>

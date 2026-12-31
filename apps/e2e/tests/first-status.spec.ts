@@ -1,4 +1,4 @@
-import { itWaitsForText, postLaneWords, scheduleWords, slipLateness, unlinkedAllWords, unlinkedItsWords, unlinkedLine, type Locale } from '@almodeer/i18n';
+import { headlines, itWaitsForText, postLaneWords, scheduleWords, slipLateness, unlinkedAllWords, unlinkedItsWords, unlinkedLine, type Locale } from '@almodeer/i18n';
 import { expect, test, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
 import { USERS, drawn, presetLook, signInAs, trpc } from './helpers';
@@ -90,6 +90,9 @@ for (const locale of ['en', 'ar'] as const satisfies readonly Locale[]) {
     }
     const its = unlinkedItsWords(locale);
     expect(await words(sponsor)).toContain(its.title);
+    // With two projects their first page is All my projects, which says the same of this one, beside when it lands.
+    await sponsor.goto('/sponsor');
+    await expect.poll(() => words(sponsor)).toContain(`${NAME[locale]} ${headlines.project.none({ locale, today: '2027-03-10' }).lines[0]!} `);
 
     // Today has both as one thing, which opens them, and says of neither the project nor a date that it is on track.
     const all = unlinkedAllWords(locale);

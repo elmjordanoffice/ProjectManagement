@@ -42,6 +42,8 @@ export const REPORTS = {
   },
   /** The live link's token, which the project manager is shown once: 32 random bytes as base64url. */
   token: createHash('sha256').update('almodeer-reports-fixture:token').digest('base64url'),
+  /** The PDF somebody downloaded of the client's report, and its fingerprint. */
+  fileHash: createHash('sha256').update('almodeer-reports-fixture:file').digest('hex'),
   /** The two questions the seed addresses to Omar. */
   secondDeveloper: sponsorId('decision:second-developer'),
   interfaceSpecification: sponsorId('decision:interface-specification'),
@@ -195,6 +197,9 @@ export async function insertReportFixture(c: pg.Client): Promise<void> {
       { name: 'Khalid Mansour', party: 'Qamar Health Cluster' },
     ]);
     WRITTEN.link = (await c.query('select link_id from app.make_report_link($1, $2, 7)', [REPORTS.client, REPORTS.token])).rows[0].link_id;
+    await c.query("select app.keep_report_file($1, (select id from outgoing_approval where outgoing_id = $1), 'pdf', 'en', null, $2, $3)", [
+      REPORTS.client, `${DEMO.org}/${REPORTS.fileHash}`, REPORTS.fileHash,
+    ]);
 
     // A weekly status for the team, holding only what the team and observers read.
     await draftReport(asClient(c), {
@@ -244,5 +249,7 @@ export async function insertReportFixture(c: pg.Client): Promise<void> {
   }
 }
 
-/** Every table step 3c adds. */
-export const REPORT_TABLES = ['status_snapshot', 'status_note', 'last_seen', 'report_template', 'report', 'report_figure', 'report_link', 'saved_report', 'comment'] as const;
+/** Every table step 3c adds, with the three that keep what was given of a report (migration 0210). */
+export const REPORT_TABLES = [
+  'status_snapshot', 'status_note', 'last_seen', 'report_template', 'report', 'report_figure', 'report_link', 'report_file', 'report_reopened', 'report_given', 'saved_report', 'comment',
+] as const;

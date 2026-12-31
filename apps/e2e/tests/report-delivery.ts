@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, test, type APIRequestContext, type Download, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Download, type Locator, type Page } from '@playwright/test';
 import { SERVER_ENV } from '../server-env';
 import { DEMO, confirmFacts, confirmRegisters, drawn, ensureReading, startRegisters, trpc } from './helpers';
 
@@ -103,8 +103,8 @@ export async function approveOnPage(page: Page, id: string): Promise<void> {
   await approveHere(page);
 }
 
-/** The same on the report that is open already. */
-export async function approveHere(page: Page): Promise<void> {
+/** Answers whatever must be settled before the report that is open is approved, and gives the button that approves it. */
+export async function settledHere(page: Page): Promise<Locator> {
   const approve = page.getByRole('button', { name: 'Approve the report', exact: true });
   await expect(approve.or(page.getByRole('button', { name: /^Settle \d+ parts?$/ }))).toBeVisible();
   // The head says how many wait before their notes are drawn: a note takes its place once its part has one.
@@ -113,7 +113,12 @@ export async function approveHere(page: Page): Promise<void> {
     while ((await answer.count()) > 0) await answer.first().click({ timeout: 5_000 });
     await expect(approve).toBeVisible({ timeout: 1_000 });
   }).toPass({ timeout: 30_000 });
-  await approve.click();
+  return approve;
+}
+
+/** The same on the report that is open already. */
+export async function approveHere(page: Page): Promise<void> {
+  await (await settledHere(page)).click();
   await expect(page.getByRole('button', { name: 'Download', exact: true })).toBeVisible();
 }
 

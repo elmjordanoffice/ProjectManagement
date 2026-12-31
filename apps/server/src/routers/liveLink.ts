@@ -1,9 +1,10 @@
 /**
  * The live link page, /r/[token] (docs/reports-and-sponsor.md section 12.8): anyone holding a live
- * link reads the approved, frozen report it was made for, and nothing else in the project. No session
+ * link reads what was approved last of the report it was made for, and nothing else in the project. No session
  * is needed: app.report_by_link checks the token against its stored hash, serves the report only
- * while the link has not expired or been revoked and the report still matches the approval the link
- * was made for, counts the open and audits it with ids only. An expired, revoked or unknown token
+ * while the link has not expired or been revoked and the report is still for the company and the audience
+ * the link was made for, counts the open and audits it with ids only, the approval it showed among them. While the report is
+ * open again it serves what was approved before, never a draft. An expired, revoked or unknown token
  * gives the organisation's name at most, for "Ask {organisation} for a new one". The page asks for its
  * PDF when somebody wants it (delivery/routes.ts), which is no opening.
  *
@@ -14,6 +15,7 @@ import { dayOnCalendar, FrozenReportContent, outsidePaper, type ReportKind, type
 import { sql } from '@almodeer/db';
 import { z } from 'zod';
 import type { ReportAudience } from '../exports/reportFields';
+import { correctedLine } from '../delivery/corrected';
 import { logoIn } from '../delivery/letterhead';
 import { frozenLogo } from '../delivery/load';
 import { linkedReport, signReportFile } from '../delivery/routes';
@@ -33,8 +35,10 @@ type LinkRow = {
   language: ReportLanguage | null;
   content: unknown;
   approved_by_name: string | null;
-  /** The day of its latest approval in UTC: a link holder's page knows no project, and so no project's time zone. */
+  /** The days of its approval and of the version it replaces, in the project's time zone, as its files say them. */
   approved_on: string | null;
+  replaces_on: string | null;
+  time_zone: string | null;
 };
 
 export const liveLinkRouter = router({
@@ -47,13 +51,18 @@ export const liveLinkRouter = router({
       return (
         await tx.execute<LinkRow>(
           sql`select available, org_name, project_name, party_name, title, report_kind, audience, language::text as language,
-                     content, approved_by_name, (approved_at at time zone 'UTC')::date::text as approved_on
+                     content, approved_by_name, time_zone, (approved_at at time zone time_zone)::date::text as approved_on, (replaces_at at time zone time_zone)::date::text as replaces_on
               from app.report_by_link(${input.token})`,
         )
       ).rows[0];
     });
     if (!row) return unavailable(null);
-    if (!row.available || !row.report_kind || !row.audience || !row.language || !row.approved_on) return unavailable(row.org_name);
+    if (!row.available || !row.report_kind || !row.audience || !row.language || !row.approved_on || !row.time_zone) return unavailable(row.org_name);
+    // On a clock pinned for development and tests, the approval reads as given on the pinned calendar.
+    const realToday = todayIn(row.time_zone);
+    const today = todayIn(row.time_zone, ctx.config.ALMODEER_TODAY);
+    const approvedOn = dayOnCalendar(row.approved_on, realToday, today);
+    const corrected = row.replaces_on ? { on: approvedOn, earlier: dayOnCalendar(row.replaces_on, realToday, today) } : null;
     const organisation = row.org_name ?? '';
     const content = FrozenReportContent.parse(row.content);
     const about = { kind: row.report_kind, audience: row.audience, title: row.title ?? '' };
@@ -67,12 +76,11 @@ export const liveLinkRouter = router({
       audience: row.audience,
       language: row.language,
       approvedBy: row.approved_by_name ?? '',
-      // On a clock pinned for development and tests, the approval reads as given on the pinned calendar.
-      approvedOn: dayOnCalendar(row.approved_on, todayIn('UTC'), todayIn('UTC', ctx.config.ALMODEER_TODAY)),
+      approvedOn,
       // Whoever holds a link has no way to a record, whomever its report is for; our own side's keeps its notes, as its files do.
       versions: languagesOf(row.language).map((language) => {
         const paper = frozenPaper(row.content, about, language);
-        return { language, paper: { ...outsidePaper(paper), notes: about.audience === 'client' ? [] : paper.notes } };
+        return { language, paper: { ...outsidePaper(paper), notes: about.audience === 'client' ? [] : paper.notes, ...(corrected ? { corrected: correctedLine(language, corrected) } : {}) } };
       }),
       logo: logoIn(logo),
     };

@@ -482,9 +482,16 @@ function Opening({ pack, language, steps: { write }, settling, onWords }: DraftN
   const writing = pack.letter.drafting || write.isPending ? <Quiet>{w.writing}</Quiet> : null;
   const unwritten = pack.letter.ended[language] === 'failed' ? <Quiet>{w.failed}</Quiet> : null;
   const failed = write.error ? <NotSaved error={write.error} why={refused(write.error)} /> : null;
+  const { sentences } = letter;
+  const by = sentences.find((s) => (s.origin === 'edited' || s.origin === 'added') && s.by)?.by ?? null;
+  const code = sentences.every((s) => s.origin === 'code');
+  const deputys = sentences.some((s) => s.origin === 'deputy' || s.origin === 'edited');
+  const wrote = code ? w.code : by ? interpolate(deputys ? w.deputyPart : w.own, { name: personName(locale, by) }) : w.deputy;
   if (settling.stale)
     return (
       <NoteCard id={OPENING} title={w.stale.title} body={w.stale.body}>
+        {/* Written again, the words that a person put there are gone, so whose they are is said first. */}
+        {by ? <Quiet>{wrote}</Quiet> : null}
         {writing ?? unwritten}
         <Acts>
           {writing ? null : (
@@ -513,12 +520,6 @@ function Opening({ pack, language, steps: { write }, settling, onWords }: DraftN
         </Acts>
       </View>
     );
-  const { sentences } = letter;
-  const hand = sentences.filter((s) => s.origin === 'edited' || s.origin === 'added');
-  const by = hand.find((s) => s.by)?.by ?? null;
-  const code = sentences.every((s) => s.origin === 'code');
-  const deputys = sentences.some((s) => s.origin === 'deputy' || s.origin === 'edited');
-  const wrote = code ? w.code : by ? interpolate(deputys ? w.deputyPart : w.own, { name: personName(locale, by) }) : w.deputy;
   return (
     <View>
       <Quiet>
