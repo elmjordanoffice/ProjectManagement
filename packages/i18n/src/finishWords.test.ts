@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FSI, PDI } from './format';
-import { contractDateText, deliveredText, deliveredToYouText, doneText, dueDayText, expectedText, finishBasis, finishedInFull, finishLine, noDateText, type FinishForWords } from './finishWords';
+import { acceptedOn, contractDateText, deliveredText, deliveredToYouText, doneText, dueDayText, expectedText, finishBasis, finishedInFull, finishLine, noDateText, type FinishForWords } from './finishWords';
 
 const plain = (s: string | null) => s?.replaceAll(FSI, '').replaceAll(PDI, '').replaceAll('\u00A0', ' ') ?? null;
 
@@ -33,6 +33,9 @@ describe('when a project finishes, in one set of words', () => {
     // In full, the client's acceptance is said beside it, on its own later day; on one line, the day it was done alone.
     const accepted: FinishForWords = { ...LAB, finished: { on: '2026-10-28', days: 28, accepted: '2026-11-03' } };
     expect(finishedInFull('en', LAB.finished!, LAB.contract?.date)).toBe('Finished on 28 October 2026, 28 days after its contract date, 30 September 2026.');
+    // In a line of its own it says who accepted it.
+    expect(acceptedOn('en', accepted.finished!.accepted!)).toBe('The client accepted it on 3 November 2026.');
+    expect(plain(acceptedOn('ar', accepted.finished!.accepted!))).toBe('قبله العميل في 3 نوفمبر 2026.');
     expect(finishedInFull('en', accepted.finished!, LAB.contract?.date)).toBe('Finished on 28 October 2026, 28 days after its contract date, 30 September 2026. Accepted on 3 November 2026.');
     expect(plain(finishedInFull('ar', accepted.finished!, LAB.contract?.date))).toBe('انتهى في 28 أكتوبر 2026، بعد موعد العقد 30 سبتمبر 2026 بـ28 يومًا. وقُبل في 3 نوفمبر 2026.');
     expect(finishLine('en', accepted)).toBe(finishLine('en', LAB));

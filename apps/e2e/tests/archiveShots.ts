@@ -462,7 +462,7 @@ export function archiveShots(): ArchiveShot[] {
         const { archive, nav } = wordsOf(ar).m;
         await whole(p, nav.spaces.today);
         await readOnly(p, ar);
-        await expect(tile(p, archive.archiving.readOnly)).toBeVisible();
+        await expect(tile(p, archive.archiving.kept)).toBeVisible();
       },
     },
     {

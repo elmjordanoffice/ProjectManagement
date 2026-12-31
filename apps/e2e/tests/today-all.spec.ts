@@ -96,7 +96,7 @@ test('T1: Layla lands on All my projects on a fresh browser and reads what needs
   await expect(leads(page, /^\d+ commitments wait on two late tasks$/)).toBeVisible();
   await expect(rows.first()).toContainText('Qamar patient portal');
   await expect(rows.first().getByRole('button', { name: 'Write the solution design document Yousef Karim 24 days late', exact: true })).toBeVisible();
-  await expect(rows.first().getByRole('button', { name: 'UX design and clickable prototype Dana Yassin 28 days late', exact: true })).toBeVisible();
+  await expect(rows.first().getByRole('button', { name: 'UX design and clickable prototype Dana Yassin Ask in person 28 days late', exact: true })).toBeVisible();
   await expect(rows.first().getByRole('button', { name: /^Ask Yousef for a date/ })).toBeVisible();
   for (const row of await rows.all()) await expect(row).toContainText(/Qamar patient portal|Wadi Ghaim refill app/);
   await expect(rows.filter({ hasText: 'Wadi Ghaim refill app' })).toHaveCount(each[1]!);
@@ -184,14 +184,14 @@ test('T1: on QPP’s own Today the two who are late are asked for a date, Yousef
   await expect(leads(page, /^\d+ commitments wait on two late tasks$/)).toBeVisible();
   const main = page.getByRole('main');
   await expect(main.getByRole('button', { name: 'Write the solution design document Yousef Karim 24 days late', exact: true })).toBeVisible();
-  await expect(main.getByRole('button', { name: 'UX design and clickable prototype Dana Yassin 28 days late', exact: true })).toBeVisible();
+  await expect(main.getByRole('button', { name: 'UX design and clickable prototype Dana Yassin Ask in person 28 days late', exact: true })).toBeVisible();
   // It asks Yousef, and names nobody the app can't ask: Dana has no account, so once he is asked she is left to ask in person.
   const ask = main.getByRole('button', { name: 'Ask Yousef for a date', exact: true });
   await ask.click();
   await expect(main.getByText('Asked Yousef today', { exact: true })).toBeVisible();
   await expect(main.getByText('Dana can’t be reached in the app, so ask in person.', { exact: true })).toBeVisible();
   await main.getByRole('button', { name: 'I’ve asked in person', exact: true }).click();
-  await expect(main.getByText('Asked Yousef and Dana today', { exact: true })).toBeVisible();
+  await expect(main.getByText('Asked Dana and Yousef today', { exact: true })).toBeVisible();
   await expect(main.getByRole('button', { name: 'I’ve asked in person', exact: true })).toHaveCount(0);
   // Each is taken back by itself, the last first, and the question is there again.
   const undo = main.getByRole('button', { name: 'Undo', exact: true });
@@ -288,7 +288,7 @@ test('T3: on a phone, the bar’s All my projects opens the project’s menu, an
   const rows = await allReady(page);
   // What needs her and the first row fit the first screen.
   await expect(heading(page, /^\d+ things need you$/)).toBeInViewport();
-  await expect(page.getByRole('main').getByText('on two projects', { exact: true })).toBeInViewport();
+  await expect(page.getByRole('main').getByText('on two projects · Wednesday', { exact: true })).toBeInViewport();
   await expect(rows.first().getByRole('heading')).toBeInViewport();
   await expect(rows.first().getByRole('button', { name: /^Ask Yousef for a date/ })).toBeInViewport({ ratio: 1 });
   const button = projectButton(page, 'All my projects');
@@ -310,7 +310,7 @@ test('T3: in Arabic the page counts and names each row’s project, whose Englis
   const page = await open(browser, 'layla', '/today/all', { phone: true, locale: 'ar' });
   const rows = await allReady(page, 'ar');
   await expect(heading(page, /^\d+ أمور بحاجة إليك$/)).toBeVisible();
-  await expect(page.getByRole('main').getByText('في مشروعين', { exact: true })).toBeVisible();
+  await expect(page.getByRole('main').getByText('في مشروعين · الأربعاء', { exact: true })).toBeVisible();
   await expect(rows.first()).toContainText('Qamar patient portal');
   await expectAccessible(page);
   await page.context().close();

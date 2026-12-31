@@ -28,6 +28,11 @@ describe('asking for a date', () => {
     expect([en.unreached(['Dana Yassin']), en.unreached(['Faris Omar'], true)].map(plain)).toEqual(['Dana can’t be reached in the app, so ask in person.', 'Faris works for another company, so ask in person or by email.']);
   });
 
+  it('says beside whoever the button leaves out that they are asked in person', () => {
+    expect(askDateWords('en').aside).toBe('Ask in person');
+    expect(askDateWords('ar').aside).toBe('السؤال مباشرة');
+  });
+
   it('is the same on Today, on Run and on Commitments', () => {
     for (const locale of ['en', 'ar'] as const) {
       const pages = [dayWords(locale, '2027-03-10'), runWords(locale, '2027-03-10'), commitmentPageWords(locale, '2027-03-10')];

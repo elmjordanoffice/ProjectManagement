@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { View } from 'react-native';
 import type { TileSize } from '@almodeer/tokens';
-import { clauseLabel, noteMeta, projectStatusWord, updatedLine } from '@almodeer/i18n';
+import type { Finish } from '@almodeer/domain';
+import { acceptedOn, clauseLabel, finishedText, noteMeta, projectStatusWord, updatedLine } from '@almodeer/i18n';
 import { Stone } from '../../drawings';
 import { Second, Third, Tile, TileActs, useLook, Words, type Headline } from '../../kit';
 import { useTRPC } from '../../lib/trpc';
@@ -28,15 +29,18 @@ export function useStart(): string | null {
 /** How many of the reasons stand on the page. All of them are behind "How we know". */
 const REASONS = 2;
 
+interface OfHome {
+  home: Stood;
+  /** The managers are reading the sponsor's page. */
+  preview?: boolean;
+  size: TileSize;
+}
+
 /** How the project stands and why, with the project manager's own words beside it. `leads`: how it stands is what the page itself says. */
-export function StatusTile({ home, leads, preview = false, size }: { home: Stood; leads: boolean; /** The managers are reading the sponsor's page. */ preview?: boolean; size: TileSize }) {
+export function StatusTile({ home, leads, preview = false, size }: OfHome & { leads: boolean }) {
   const { locale } = useLook();
-  const { go, open, projectId } = useDayPage();
   const say = useSponsorWords();
   const says = useStanding(home);
-  // The managers read other reports than the sponsor does, so theirs isn't offered in the preview.
-  const reports = useQuery(useTRPC().reports.list.queryOptions({ projectId, view: 'sent' }, { enabled: !preview }));
-  const latest = reports.data?.reports[0];
   const { updated, timeZone, note, reasons, shown } = home.status;
   const why = reasonsOf(locale, home.status, say).slice(0, REASONS);
   return (
@@ -67,11 +71,44 @@ export function StatusTile({ home, leads, preview = false, size }: { home: Stood
         )}
       </View>
       {note ? <TheNote note={note} /> : null}
-      <TileActs>
-        <Second onPress={() => open('know')}>{say.status.how}</Second>
-        {latest ? <Third {...go({ href: `/report/reports/${latest.id}` })}>{say.status.report}</Third> : null}
-      </TileActs>
+      <Behind preview={preview} />
     </Tile>
+  );
+}
+
+/** How a project that is live ended, once: its day against the contract's, and the day the client accepted it. */
+export function EndedTile({ home, preview = false, size, of }: OfHome & { of: NonNullable<Finish['finished']> }) {
+  const { locale } = useLook();
+  const say = useSponsorWords();
+  const { note } = home.status;
+  return (
+    <Tile size={size} name={say.status.ended}>
+      <Words as="title" heading={3} style={{ marginTop: 6 }}>
+        {finishedText(locale, of.on, of.days)}
+      </Words>
+      {of.accepted ? (
+        <Words tone="mute" style={{ marginTop: 6 }}>
+          {acceptedOn(locale, of.accepted)}
+        </Words>
+      ) : null}
+      {note ? <TheNote note={note} /> : null}
+      <Behind preview={preview} />
+    </Tile>
+  );
+}
+
+/** How it is known, and the last report the sponsor was sent. */
+function Behind({ preview }: { preview: boolean }) {
+  const { go, open, projectId } = useDayPage();
+  const say = useSponsorWords();
+  // The managers read other reports than the sponsor does, so theirs isn't offered in the preview.
+  const reports = useQuery(useTRPC().reports.list.queryOptions({ projectId, view: 'sent' }, { enabled: !preview }));
+  const latest = reports.data?.reports[0];
+  return (
+    <TileActs>
+      <Second onPress={() => open('know')}>{say.status.how}</Second>
+      {latest ? <Third {...go({ href: `/report/reports/${latest.id}` })}>{say.status.report}</Third> : null}
+    </TileActs>
   );
 }
 

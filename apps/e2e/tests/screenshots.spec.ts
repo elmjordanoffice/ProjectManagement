@@ -93,6 +93,7 @@ import { foresightBShots } from './foresightBShots';
 import { portfolioArchivedShots, portfolioShots } from './portfolioShots';
 import { benefitEndShots, benefitReportShots, benefitShots } from './benefitShots';
 import { closureShots } from './closureShots';
+import { conversationShots } from './conversationShots';
 import { todayAllShots } from './todayAllShots';
 import { forgetLastLook, lastLookedAgo, linkMadeDaysAgo } from './database-clock';
 import { ANNEX, PENALTY, TEMPLATE, createReport, organisationUploads, worded } from './report-delivery';
@@ -212,6 +213,12 @@ async function planReadyAt(page: Page, ar: boolean, kind: PlanKind) {
   const { m } = wordsOf(ar);
   await whole(page, m.planKinds[kind]);
   await expect(page.getByRole('article').getByRole('heading').first()).toBeVisible();
+}
+
+/** The brief for the client's call has composed what each side owes. */
+async function callReady(page: Page, ar: boolean) {
+  await whole(page, dayWords(localeOf(ar), DAY).questions.call);
+  await expect(page.getByRole('main').getByRole('region').first()).toBeVisible();
 }
 
 /**
@@ -645,7 +652,7 @@ function statusShots(): Shot[] {
       },
     },
     {
-      // The answer chosen, and the line that says why still to be written: in its place on a page, in a panel on a phone.
+      // An answer that needs a reason, chosen, and the line that says why still to be written: in its place on a page, in a panel on a phone.
       name: 'sponsor-answer',
       signedIn: true,
       as: 'omar',
@@ -655,7 +662,7 @@ function statusShots(): Shot[] {
         await sponsorReady(p, ar, today);
         if (phoneSized(p)) await darkTile(p).getByRole('button', { name: new RegExp(`^${w.decide}`) }).click();
         const where = phoneSized(p) ? p.getByRole('dialog') : p.getByRole('main');
-        await where.getByRole('group', { name: w.answer }).first().getByRole('button', { name: w.options.approve, exact: true }).click();
+        await where.getByRole('group', { name: w.answer }).first().getByRole('button', { name: w.options.decline, exact: true }).click();
         await expect(where.getByRole('textbox', { name: w.reason })).toBeVisible();
       },
     },
@@ -1407,6 +1414,11 @@ const SHOTS: Shot[] = [
     },
   },
   { name: 'overview-co-manager', signedIn: true, as: 'hana', path: '/today', prepare: planSet, ready: todayReady },
+  // The day of someone on the team, of the client while nothing is asked of them, of a vendor, and of an administrator with no part in the project.
+  { name: 'today-team', signedIn: true, as: 'yousef', path: '/today', prepare: planSet, ready: todayReady },
+  { name: 'today-client', signedIn: true, as: 'salma', path: '/today', prepare: planSet, ready: todayReady },
+  { name: 'today-vendor', signedIn: true, as: 'rami', path: '/today', prepare: planSet, ready: todayReady },
+  { name: 'today-administrator', signedIn: true, as: 'maha', path: '/today', project: async () => DEMO.project, prepare: planSet, ready: todayReady },
   {
     // What only the project manager may see, in the panel that the button at the foot of Today opens.
     name: 'today-private',
@@ -1432,6 +1444,22 @@ const SHOTS: Shot[] = [
       // What may lie on the table: what each side owes, and the rest closed.
       await expect(p.getByRole('heading', { level: 1, name: ar ? /علينا .+ لنا$/ : /we owe .+ owed to us$/ })).toBeVisible();
       await expect(p.getByRole('main').getByRole('button', { name: partsWords(localeOf(ar)).private, exact: true })).toBeVisible();
+    },
+  },
+  { name: 'brief-call', signedIn: true, path: '/today/brief/call', ready: callReady },
+  {
+    // The brief for the client's call today, with what is for the manager alone open.
+    name: 'brief-call-private',
+    signedIn: true,
+    path: '/today/brief/call',
+    ready: async (p, ar) => {
+      const main = p.getByRole('main');
+      await callReady(p, ar);
+      const closed = main.getByRole('button', { name: partsWords(localeOf(ar)).private, exact: true });
+      await closed.click();
+      await expect(closed).toHaveAttribute('aria-expanded', 'true');
+      await expect(main.getByTestId('loading')).toHaveCount(0);
+      await toTop(closed);
     },
   },
   {
@@ -1557,6 +1585,8 @@ const SHOTS: Shot[] = [
   ...closureShots(),
   // Phase 5b's closure report with its benefits block after everything: the report is an outgoing document every archive and pack shot would list.
   ...benefitReportShots(),
+  // The team's conversation after everything: the commitment it leads to would stand in the project's lists.
+  ...conversationShots(),
 ];
 
 // Deputy's reading has to exist before the review screens can be shot.
