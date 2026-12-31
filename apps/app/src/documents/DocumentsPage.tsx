@@ -110,7 +110,7 @@ function Kept({ name, views, data, lost, manages, sees, list }: { name: string; 
   const pages: readonly Held[] = asks.is === 'unsigned' ? [asks.file] : asks.is === 'unread' ? asks.files.slice(0, BESIDE) : small ? contracts : asks.is === 'missing' ? contracts.slice(0, 2) : [];
   const beside: readonly Gap[] = asks.is === 'unsigned' ? [{ key: 'signed', words: w.page.signed, note: w.page.needed, said: `${w.page.signed}: ${w.page.missing}. ${w.go.signed}`, onPress: manages ? () => setOpen({ is: 'signed' }) : null }] : gaps.slice(0, Math.max(1, BESIDE - pages.length));
   const facts = data.read;
-  // While a project closes, what the page asks for is a check of its archive, so the way there leads the first tile and what was read from the files steps back.
+  // While a project closes, what the page asks for is a check of its archive, so the way there stands under what it asks for and what was read from the files steps back.
   const readout =
     facts && !data.before
       ? {
@@ -284,11 +284,21 @@ function Does({ data, manages, added, pages, gaps, readout, onOpen }: {
   const shown = pages.length + gaps.length ? (
     <Pages key="pages" of={data} files={pages} gaps={gaps} end={beside && room ? <Readout {...beside} width={room} /> : null} />
   ) : null;
+  // What the page asks for comes first. Its archive's check is the way on from there, so it closes the line, or stands under it where the line is short.
+  const before = data.before ? <Before key="before" of={data.before} asked={asks.is === 'unsigned'} /> : null;
+  const foot =
+    actions && before ? (
+      <View key="foot" style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-end', columnGap: 40, rowGap: 14 }}>
+        {actions}
+        {before}
+      </View>
+    ) : (
+      (actions ?? before)
+    );
   return (
     <View style={{ gap: phone ? 22 : 26 }}>
-      {data.before ? <Before of={data.before} asked={asks.is === 'unsigned'} /> : null}
       {/* On a phone the pages take what is left of the window, so what can be done stands before them. */}
-      {phone ? [actions, shown] : [shown, actions]}
+      {phone ? [actions, shown, before] : [shown, foot]}
       {beside && !(shown && room) ? <Readout {...beside} /> : null}
     </View>
   );
