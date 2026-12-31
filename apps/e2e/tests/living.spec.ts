@@ -418,7 +418,8 @@ test('J1: the project manager confirms About the contract and every date the con
   await page.keyboard.press('Escape');
   sheet = await setDate(page, STEERING);
   await sheet.getByRole('textbox', { name: 'First date' }).fill('2027-03-31');
-  for (const day of ['Wednesday, 31 March 2027', 'Friday, 30 April 2027']) await expect(sheet.getByRole('region', { name: 'Next dates' })).toContainText(day);
+  // 30 April is a day off on the project's calendar, so the panel says the working day before it.
+  for (const day of ['Wednesday, 31 March 2027', '30 April 2027 (a Friday, so by 29 April)']) await expect(sheet.getByRole('region', { name: 'Next dates' })).toContainText(day);
   await confirmRule(sheet);
 
   // "At least ten working days before testing starts": no fact is called "testing starts", so the sheet

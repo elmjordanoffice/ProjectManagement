@@ -469,7 +469,7 @@ describe('meeting briefs', () => {
     // The team's own meeting names whose each piece is; two weeks of its work are on the table.
     expect(brief.sheet.until).toBe('2027-03-24');
     expect(brief.sheet.theyOwe.find((o) => o.name === 'Write the solution design document')?.owners).toEqual(['Yousef Karim']);
-    expect(brief.sheet.theyOwe.every((o) => o.on <= '2027-03-24')).toBe(true);
+    expect(brief.sheet.theyOwe.every((o) => o.on !== null && o.on <= '2027-03-24')).toBe(true);
     expect(brief.topic).toMatchObject({ by: 'rule', deputyFailed: false });
     expect(brief.canChoose).toBe(false);
     await expect(api('layla').briefs.chooseTopic.mutate({ briefId: id, version: brief.version, language: 'en' })).rejects.toSatisfy((e) => message(e) === 'deputyOff');
