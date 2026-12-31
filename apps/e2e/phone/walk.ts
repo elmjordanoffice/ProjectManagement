@@ -180,6 +180,7 @@ try {
   }, { at: '/today', letters: true });
 
   await step('the way back', async () => {
+    await find(task.said.write);
     if (phone.back) phone.back();
     else await press(partsWords(lang).close, { whole: true });
     await gone(task.said.write);
