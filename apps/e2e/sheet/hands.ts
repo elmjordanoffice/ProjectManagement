@@ -179,6 +179,19 @@ const answers = async (page: Page) => {
   if (first !== last) throw new Error('the refused answer is still lit');
 };
 
+/** What can be done with a delivery is known once it is read, and counting it as accepted then stands first. Until then nothing is there to press that another way would take the place of. */
+const unread: Check['run'] = async (page, lang) => {
+  const hand = main(page).getByTestId('tile-lead');
+  const counts = hand.getByRole('button', { name: pick(lang, 'Count it as accepted', 'عدّه مقبولًا'), exact: true });
+  await ready(page);
+  if (await counts.count()) return 'it is read already, so nothing is asked here';
+  const early = (await hand.getByRole('button').allInnerTexts()).filter(Boolean);
+  if (early.length) return `“${early.join('”, “')}” can be pressed before it is known what can be done`;
+  await main(page).getByRole('heading', { level: 1 }).click();
+  await counts.waitFor({ timeout: 5000 });
+  return (await go(page).innerText()) === (await counts.innerText()) ? null : 'counting it as accepted isn’t the orange button';
+};
+
 /** The last of five waits as a line, by its record's name. One press, and it asks what its own tile asks, with every answer there is. */
 const brought: Check['run'] = async (page, lang) => {
   await ready(page);
@@ -261,6 +274,7 @@ export const hands: Check[] = [
   { story: 'p1-party/morning', width: 820, name: 'morning: the client answers the deliveries in turn, on a tablet', run: client },
   { story: 'p1-sponsor/own', width: 1440, name: 'morning: the sponsor decides in turn, and records the value last', run: sponsor },
   { story: 'p1-sponsor/own', width: 820, name: 'morning: the sponsor decides in turn, on a tablet', run: sponsor },
+  { story: 'p1-morning/slow', width: 1440, name: 'morning: nothing can be pressed on a delivery before it is known what can be done with it', run: unread },
   { story: 'p1-morning/fails', width: 1440, name: 'morning: what the server refuses stays in hand, with the reason', run: refused(asks) },
   { story: 'p1-today/refused', width: 390, height: 844, name: 'morning: a question whose answer the server refuses stays in hand, with the reason, on a phone', run: refused(answers) },
 ];

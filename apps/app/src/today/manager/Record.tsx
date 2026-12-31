@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { TileSize } from '@almodeer/tokens';
-import { Go, LeadFoot, LeadLine, NotSaved, Second, Sides, Third, Tile, TileActs, useLook, Words, type LeadFootProps, type SecondProps, type Way } from '../../kit';
+import { Go, LeadFoot, LeadLine, Loading, NotSaved, Second, Sides, Third, Tile, TileActs, useLook, Words, type LeadFootProps, type SecondProps, type Way } from '../../kit';
 import { AsideBody } from '../AsideParts';
 import type { AsideMatter } from '../aside';
 import { useDayPage, useSays } from '../day';
@@ -14,8 +14,8 @@ export type Placed = { lead: true } | { lead: false; size: TileSize };
 interface RecordTileProps {
   matter: AsideMatter;
   place: Placed;
-  /** What can be done with it where it stands. The first is the page's one orange action. */
-  acts: readonly SecondProps[];
+  /** What can be done with it where it stands. The first is the page's one orange action. Null while that isn't known yet: nothing that a press could be meant for stands where another way will. */
+  acts: readonly SecondProps[] | null;
   /** The way to the record itself, which is what there is to do while there is nothing else. None where the first act is that way. */
   record?: Way;
   /** What the last press failed with, where no panel says it. */
@@ -37,7 +37,7 @@ export function RecordTile({ matter, place, acts: does, record, error, told, beh
   const says = spoken(useSays()(matter));
   const wide = layout === 'phone';
   const itself = record && recordAct(record);
-  const [first, ...more] = does.length || !itself ? does : [itself];
+  const [first, ...more] = !does ? [] : does.length || !itself ? does : [itself];
   const opens = first === itself ? undefined : itself;
   const leave = leaving(matter, { acts, say });
   const { busy } = visit.of(matter.key);
@@ -51,7 +51,7 @@ export function RecordTile({ matter, place, acts: does, record, error, told, beh
       {error ? <NotSaved error={error} /> : null}
     </>
   );
-  const later = leave ? <Third onPress={() => (busy ? undefined : void visit.act(matter.key, leave.does))}>{leave.words}</Third> : null;
+  const later = !does ? <Loading blocks={[{ kind: 'button' }]} /> : leave ? <Third onPress={() => (busy ? undefined : void visit.act(matter.key, leave.does))}>{leave.words}</Third> : null;
   if (!place.lead) {
     return (
       <Tile size={place.size} name={says} open={opens && record}>
@@ -88,7 +88,7 @@ export function RecordTile({ matter, place, acts: does, record, error, told, beh
         {more.map((act) => (
           <Second key={act.children} wide={wide} {...act} />
         ))}
-        {wide && opens ? more.length ? <Third {...opens} /> : <Second wide {...opens} /> : null}
+        {wide && does && opens ? more.length ? <Third {...opens} /> : <Second wide {...opens} /> : null}
         {later}
       </LeadFoot>
       <HandEnds />

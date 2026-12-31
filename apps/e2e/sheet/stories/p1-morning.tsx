@@ -17,6 +17,10 @@ const EMPTY: Answers = { 'kickoff.state': null, 'commitments.drafts': [], 'draft
 const list: Matters = { ...said['matters.list'], matters: said['matters.list'].matters.map((m) => (m.kind === 'chain' ? { ...m, tasks: m.tasks.map((t) => ({ ...t, reached: t.owners.map(({ name }) => name) })) } : m)) };
 const morning = (matters: Matter[], over: Answers = {}) => served({ at: '/today', answers: { ...said, ...EMPTY, ...living({ ...list, matters }), ...over } }, Today);
 
+type Answer = (input: never) => unknown;
+/** Comes only once the page is pressed somewhere, so that how it is before that can be looked at for as long as it takes. */
+const slowly = (answer: Answer) => async (input: never) => (await new Promise((go) => addEventListener('pointerdown', go, { once: true })), answer(input));
+
 const only = (...kinds: Matter['kind'][]) => list.matters.filter((m) => kinds.includes(m.kind));
 const named = (name: string) => said['commitments.list'].commitments.find((c) => c.name === name)!;
 
@@ -84,6 +88,8 @@ export default {
   request: morning([CHANGE, ...only('questions')]),
   /** A delivery that wasn't answered: what they said, or that silence counts, is written down over the page. */
   silent: morning([SILENT, ...only('questions')]),
+  /** The same, before the server has said what can be done with it. */
+  slow: morning([SILENT, ...only('questions')], { 'acceptance.forTask': slowly(living({ ...list, matters: [SILENT] })['acceptance.forTask'] as Answer) }),
   /** Three late tasks, of which the tile shows two: the list has each with what can be asked about it. */
   three: morning(only('chain').map((m) => (m.kind === 'chain' ? { ...m, tasks: [...m.tasks, { ...m.tasks[0]!, taskId: named('Set up development and test environments').taskId, name: 'Set up development and test environments', daysLate: 6, owners: [{ name: 'Tariq Habib', side: 'internal' }], reached: [], expectedOn: null }] } : m) as Matter)),
   twenty: morning(TWENTY),

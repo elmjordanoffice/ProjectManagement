@@ -24,7 +24,6 @@ export function DeliveryTile({ matter, place }: { matter: DeliveryMatter; place:
       });
     }),
     children,
-    waiting: !data,
     landing: matter.key,
   });
   const silence = data?.delivery?.actions.countAsAccepted ? data.delivery.silence : null;
@@ -33,7 +32,7 @@ export function DeliveryTile({ matter, place }: { matter: DeliveryMatter; place:
     <RecordTile
       matter={matter}
       place={place}
-      acts={isError && !data ? [] : [...(silence ? [opens('count', w.count)] : []), opens('record', w.record)]}
+      acts={data ? [...(silence ? [opens('count', w.count)] : []), opens('record', w.record)] : isError ? [] : null}
       record={{ ...openTask(taskId), words: say.matter.openTask }}
       error={visit.of(matter.key).error}
     >

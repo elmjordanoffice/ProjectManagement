@@ -12,20 +12,21 @@ type RequestMatter = Extract<Matter, { kind: 'request' }>;
 
 function useRequest({ request: { changeId } }: RequestMatter) {
   const { projectId } = useDayPage();
-  return useQuery(useTRPC().changes.get.queryOptions({ projectId, id: changeId })).data?.request ?? null;
+  const { data, isPending } = useQuery(useTRPC().changes.get.queryOptions({ projectId, id: changeId }));
+  return { request: data?.request ?? null, isPending };
 }
 
 /** A change somebody asked for. What it would do is worked out on its own page; the day it is answered by can be moved here, where no clause sets it. */
 export function RequestTile({ matter, place }: { matter: RequestMatter; place: Placed }) {
   const { locale } = useLook();
   const { go, hand, open, over, say, visit } = useDayPage();
-  const request = useRequest(matter);
+  const { request, isPending } = useRequest(matter);
   const page = { ...go({ href: `/plan/scope/changes/${matter.request.changeId}` }), children: say.matter.openRequest };
   const dated = visit.of(dating(matter.key));
   const inPanel = over !== null && typeof over === 'object' && 'newDay' in over;
   const day = { children: request?.assessBy ? hand.newDay.another : scopePageWords(locale).weigh.set, onPress: () => open({ newDay: matter.key }), landing: dating(matter.key) };
   return (
-    <RecordTile matter={matter} place={place} acts={request && !request.assessRule ? [page, day] : [page]} error={visit.of(matter.key).error ?? (inPanel ? null : dated.error)}>
+    <RecordTile matter={matter} place={place} acts={isPending ? null : request && !request.assessRule ? [page, day] : [page]} error={visit.of(matter.key).error ?? (inPanel ? null : dated.error)}>
       {request ? <Words tone="mute">{hand.cameFrom(request.from?.name ?? null, request.receivedOn)}</Words> : null}
     </RecordTile>
   );
@@ -35,7 +36,7 @@ export function RequestTile({ matter, place }: { matter: RequestMatter; place: P
 export function RequestDay({ matter }: { matter: RequestMatter }) {
   const { locale } = useLook();
   const { acts, hand, shut, visit } = useDayPage();
-  const request = useRequest(matter);
+  const { request } = useRequest(matter);
   const key = dating(matter.key);
   const { title } = matter.request;
   const give = async (on: string) => {
