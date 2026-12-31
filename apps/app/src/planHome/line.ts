@@ -9,6 +9,7 @@ import { createCalendar } from '@almodeer/schedule';
 import type { Landings, Milestone } from '../drawings/slip/contract';
 import type { Day } from '../kit/hand';
 import type { PlanSnapshot, PlanTask } from '../plan/data';
+import { contractDue } from '../plan/due';
 
 export interface PlanLine {
   today: Day;
@@ -37,7 +38,7 @@ const LANES = 2;
 const noDay = ({ unlinked }: Pick<PlanTask, 'unlinked'>): Landings[string] => ({ plan: null, pace: null, ...(unlinked ? { unlinked } : {}) });
 
 /** A milestone the contract gives no date was met on the only day there is to say of it. */
-const dueOf = (task: PlanTask): Milestone['due'] => ({ on: task.deadlines[0]?.date ?? task.doneOn!, or: task.deadlines[1]?.date ?? null });
+const dueOf = (task: PlanTask): Milestone['due'] => contractDue(task) ?? { on: task.doneOn!, or: null };
 
 /** Everything that go-live waits for, however far before it. */
 function heldBy(goLive: string, { links, tasks }: Pick<Snapshot, 'links' | 'tasks'>): Set<string> {

@@ -27,7 +27,6 @@ export const archivePageAr: typeof archivePageEn = {
   stages: 'فتح المراحل',
   others: 'مفتوح أيضًا',
   inPlace: 'مكتمل',
-  allInPlace: '{count} مكتملة',
   nothing: 'لا شيء للفحص',
   left: 'بقي مفتوحًا',
   withReason: 'بقي مفتوحًا لسبب',

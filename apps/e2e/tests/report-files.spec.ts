@@ -3,7 +3,7 @@ import { interpolate, isolate, reportPaperWords } from '@almodeer/i18n';
 import { linkMadeDaysAgo } from './database-clock';
 import { DEMO, USERS, drawn, expectAccessible, expectPage, presetLook, projectButton, setLook, signInAs, trpc } from './helpers';
 import { mine, panelOf, setState } from './plan-pages';
-import { ANNEX_ROW, TEMPLATE, approveHere, approveOnPage, copyLink, fromMore, markSentOnPage, prepareOnPage, readBack, reportsSetUp, type Downloaded, type ReportFormat, type ReportLanguage } from './report-delivery';
+import { ANNEX_ROW, TEMPLATE, approveHere, approveOnPage, copyLink, fromMore, markSentOnPage, prepareOnPage, readBack, reportsSetUp, settledHere, type Downloaded, type ReportFormat, type ReportLanguage } from './report-delivery';
 
 /**
  * Delivering reports (docs/reports-and-sponsor.md section 18.3), on reports prepared from the project
@@ -410,13 +410,35 @@ test.describe('C5: the live link', () => {
     await expect(links.getByRole('button', { name: /^Stop/ })).toHaveCount(0);
   });
 
-  test('a link that was stopped, or made before the report was opened and approved again, is not copied again as if it opened', async ({ page, browser }) => {
+  // Until 31 December 2026 a link served one approval, and this test held it shut once the report was opened again. The link follows its
+  // report's latest approval now (docs/reports-and-sponsor.md section 12.8, decision E186); one that was stopped is as shut as it was.
+  test('a link that was stopped is not copied again as if it opened; one that is out shows the approved version while the report is open again, and the new one once its manager says so', async ({ page, browser }) => {
     await presetLook(page, 'en', 'light');
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
     await signInAs(page, USERS.layla.email, `/report/reports/${ids.steering}`);
     const again = page.getByRole('button', { name: 'Copy the link again', exact: true });
     const dialog = page.getByRole('dialog', { name: 'Links to this report' });
     const links = dialog.getByRole('list', { name: 'Links made before' });
+    const words = page.getByRole('dialog', { name: 'The opening words' });
+    const meanwhile = page.getByRole('heading', { name: 'What Qamar Health Cluster sees meanwhile' });
+    const [before, after, last] = ['agree the new date of the solution design', 'agree who accepts the solution design', 'agree nothing before April'].map((what) => `The committee is asked to ${what}.`) as [string, string, string];
+    const corrected = 'Corrected on 10 March 2027. This version replaces the one given earlier that day.';
+    const reopen = () => fromMore(page, 'Reopen it');
+    const say = async (text: string) => {
+      await page.getByRole('button', { name: 'Change it', exact: true }).click();
+      await words.getByRole('textbox', { name: 'What the reader gets first' }).fill(text);
+      await words.getByRole('button', { name: 'Save the words' }).click();
+      await expect(words).toBeHidden();
+    };
+    /** What whoever holds a link sees: these words and not those, or that it no longer opens. */
+    const sees = (link: string, text: string | null, not: string[] = []) =>
+      outside(browser, async (reader) => {
+        await reader.goto(new URL(link).pathname);
+        if (text === null) return expect(reader.getByRole('heading', { level: 1, name: 'This link no longer opens' })).toBeVisible();
+        await expect(reader.getByText(text)).toBeVisible();
+        for (const other of not) await expect(reader.getByText(other)).toHaveCount(0);
+      });
+
     const first = await copyLink(page, 'Copy a link');
     expect(await copyLink(page, 'Copy the link again')).toBe(first);
 
@@ -425,33 +447,56 @@ test.describe('C5: the live link', () => {
     await expect(links.getByText(/^Stopped on/)).toBeVisible();
     await dialog.getByRole('button', { name: 'Close' }).click();
     await expect(again).toHaveCount(0);
+
+    // With no link that opens, opening the report again has nothing to say of one, and its approval asks nothing.
+    await reopen();
+    await say(before);
+    await expect(meanwhile).toHaveCount(0);
+    await approveHere(page);
+    await expect(again).toHaveCount(0);
     const second = await copyLink(page, 'Copy a link');
     expect(second).not.toBe(first);
+    await sees(second, before);
 
-    // Opened again, changed and approved again without leaving the page.
-    await fromMore(page, 'Reopen it');
-    await page.getByRole('button', { name: 'Change it', exact: true }).click();
-    const words = page.getByRole('dialog', { name: 'The opening words' });
-    await words.getByRole('textbox', { name: 'What the reader gets first' }).fill('The committee is asked to agree the new date of the solution design.');
-    await words.getByRole('button', { name: 'Save the words' }).click();
-    await expect(words).toBeHidden();
+    // Opened again and changed, without leaving the page: the link shows what was approved, and nothing of the draft.
+    await reopen();
+    await expect(meanwhile).toBeVisible();
+    await expect(page.getByText(/^The version of 10\sMarch, by the link made on 10\sMarch\. Once this one is approved, the link shows it instead\.$/)).toBeVisible();
+    await say(after);
+    await expect(page.getByRole('article').getByText(corrected)).toBeVisible();
+    await sees(second, before, [after]);
+
+    // The approval says what becomes of the link before the press.
+    await (await settledHere(page)).click();
+    const ask = page.getByRole('dialog', { name: /^The link made on 10\sMarch for Qamar Health Cluster$/ });
+    await expect(ask.getByRole('radio', { name: /^Shows this version from then on/ })).toBeChecked();
+    await expect(ask.getByRole('radio', { name: /^Stops opening/ })).not.toBeChecked();
+    await ask.getByRole('button', { name: 'Approve the report', exact: true }).click();
+    await expect(ask).toBeHidden();
+    await expect(page.getByText('It can’t change now, unless it is reopened.')).toBeVisible();
+    await sees(second, after, [before]);
+    await sees(second, corrected);
+    // It is the same link still, and the first is as shut as it was.
+    expect(await copyLink(page, 'Copy the link again')).toBe(second);
+    await sees(first, null);
+
+    // The paper was wrong: opened again, its link is taken away at once.
+    await reopen();
+    await page.getByRole('button', { name: 'Stop the link', exact: true }).click();
+    await expect(meanwhile).toHaveCount(0);
+    await sees(second, null);
+    await say(last);
     await approveHere(page);
     await expect(again).toHaveCount(0);
     const third = await copyLink(page, 'Copy a link');
     expect(third).not.toBe(second);
     await fromMore(page, 'Its links');
     await expect(links.getByRole('listitem')).toHaveCount(3);
-    await expect(links.getByText('No longer opens, since the report was approved again', { exact: true })).toHaveCount(1);
+    await expect(links.getByText(/^Stopped on/)).toHaveCount(2);
     await expect(links.getByText(/^Opens until/)).toHaveCount(1);
     await expect(links.getByRole('button', { name: /^Stop/ })).toHaveCount(1);
-    await outside(browser, async (reader) => {
-      for (const gone of [first, second]) {
-        await reader.goto(new URL(gone).pathname);
-        await expect(reader.getByRole('heading', { level: 1, name: 'This link no longer opens' })).toBeVisible();
-      }
-      await reader.goto(new URL(third).pathname);
-      await expect(reader.getByText('The committee is asked to agree the new date of the solution design.')).toBeVisible();
-    });
+    for (const gone of [first, second]) await sees(gone, null);
+    await sees(third, last, [before, after]);
   });
 });
 

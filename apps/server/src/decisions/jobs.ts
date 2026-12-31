@@ -21,7 +21,7 @@ import {
 } from '@almodeer/ai';
 import { ALL_DATES, DeputyReadingSchema, occurrences, type DecisionCite, type DecisionCiteKind, type DecisionOption } from '@almodeer/domain';
 import { recordAction, type Sent } from '../living/actions';
-import { currentFacts, loadDue } from '../living/load';
+import { currentFacts, loadDue, todayOf } from '../living/load';
 import { backoff, loadDocuments, MAX_ATTEMPTS, type ClaimedJob, type JobOutcome } from '../pipeline';
 import { latestRun } from '../reading/shared';
 import { mustReadDecision, optionsOf, readDecisions, scheduleNow } from './load';
@@ -187,7 +187,7 @@ async function options(db: Db, ai: Ready, job: ClaimedJob, today: string | undef
     const decision = await mustReadDecision(tx, job.subject_id).catch(() => null);
     if (!decision || decision.status !== 'open') return null;
     const projectId = decision.project_id;
-    const day = today ?? new Date().toISOString().slice(0, 10);
+    const day = await todayOf(tx, projectId, today);
     const refs: (OptionsRef & { cite: DecisionCite })[] = [];
     const add = (prefix: string, kind: DecisionCiteKind, id: string, label: string, text: string) => {
       const n = refs.filter((r) => r.ref.startsWith(prefix)).length + 1;

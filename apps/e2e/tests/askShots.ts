@@ -10,7 +10,7 @@ import { localeOf, wordsOf } from './shot-page';
  * with "All my projects" and its results, the files among them, and with none; an answer with its
  * sources in their own words (Q1 in English, Q9 in Arabic quoting both English sources, as Hana), in
  * "This project" too, after "It helped", and a source opened with the quoted words marked; Deputy reading, and
- * failing; the refusals (Q6 and Q7, as Layla; Q10, the forecast, as Hana); nothing found over the results Ask's
+ * failing; the refusals (Q6, Q7 and Q10, the forecast, as Layla); nothing found over the results Ask's
  * search found (Q4); and a guest's search, which offers no Ask. Deputy answers from the hand-written fixtures (apps/e2e/fixtures/demo-ask.ts),
  * and every answer they give says it is a demo written by hand. The tablet is shot as a touch screen.
  */
@@ -173,11 +173,11 @@ export function askShots(): AskShot[] {
       ready: (p, ar) => ask(p, ar, Q7, false, searching(ar).refused.not_a_question.words),
     },
     {
+      // On a project that is under way: on one that is finished the same question is told the day it finished.
       name: 'ask-refused-outside',
       signedIn: true,
-      as: 'hana',
+      as: 'layla',
       path: '/today',
-      project,
       touch: true,
       ready: (p, ar) => ask(p, ar, Q10, false, searching(ar).refused.outside_records.words),
     },

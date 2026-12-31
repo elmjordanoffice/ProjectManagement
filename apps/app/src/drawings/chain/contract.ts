@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { StoneState } from '@almodeer/charts';
 import type { Delivered, WorkCalendar } from '@almodeer/domain';
+import type { OffDay } from '@almodeer/i18n';
 import type { Day, Due, Landing, Person, Press, Span } from '../../kit/hand';
 import type { ListPanelProps } from '../../kit/parts/contract';
 
@@ -133,10 +134,10 @@ export interface WaitRow {
 /** `Wait`: what an answer does to a promised date, if it comes in time and if it takes as long as last time. */
 export interface WaitProps {
   today: Day;
-  /** The name of the thing that lands, the day the Schedule holds for it, and the clause's own date with its source. */
+  /** The name of the thing that lands, the day the Schedule holds for it, and the contract's own day where that is a day off. */
   what: string;
   due: Day;
-  clause?: { on: Day; source: ReactNode } | null;
+  off?: OffDay | null;
   rows: readonly WaitRow[];
 }
 
@@ -194,6 +195,8 @@ export interface TaskTimeProps {
   /** The day it is held to, and the later of two that the contract gives while neither is settled. */
   due: Day;
   or?: Day;
+  /** The contract's own day, where that is a day off. */
+  off?: Due['off'];
   /** Where the plan ends it. */
   to: Day;
   /** The day it was done. */
@@ -388,8 +391,8 @@ export interface SlipsProps {
 export interface ProjectEnd {
   id: string;
   name: string;
-  /** How it stands, as a stone and its word; null where the reader isn't told, or there is no status yet. */
-  status: { stone: Extract<StoneState, 'done' | 'risk' | 'late'>; words: string } | null;
+  /** How it stands, as a stone and its word; without the stone where it has no status yet, and null where the reader isn't told. */
+  status: { stone: Extract<StoneState, 'done' | 'risk' | 'late'> | null; words: string } | null;
   /** A line under its name. */
   note?: string | null;
   start: Day | null;

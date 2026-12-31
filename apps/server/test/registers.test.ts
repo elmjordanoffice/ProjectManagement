@@ -428,8 +428,10 @@ describe('the matrix, the communication plan and the quality checks', () => {
     await expect(api('yousef').matrix.setLetter.mutate({ projectId: P, subject, personId: PEOPLE.yousef, letter: 'C' })).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
     await api('hana').matrix.setLetter.mutate({ projectId: P, subject, personId: PEOPLE.yousef, letter: 'C' });
     await api('hana').matrix.setLetter.mutate({ projectId: P, subject, personId: PEOPLE.salma, letter: 'C' });
+    // People who hold the same letter stand in the order they were given it, as the plan's document lists them, also once a row was written again.
+    await owner.query("update raci_assignment set why = why where project_id = $1 and person_id = $2 and activity = 'Progress report every two weeks'", [P, PEOPLE.yousef]);
     const letters = (await api('yousef').matrix.letters.query({ projectId: P })).letters.filter((l) => l.subject === 'Progress report every two weeks');
-    expect(letters.map((l) => [l.person.name, l.letter]).sort()).toEqual([['Hana Aziz', 'R'], ['Layla Haddad', 'A'], ['Salma Rahman', 'C'], ['Yousef Karim', 'C']]);
+    expect(letters.map((l) => [l.person.name, l.letter])).toEqual([['Layla Haddad', 'A'], ['Hana Aziz', 'R'], ['Yousef Karim', 'C'], ['Salma Rahman', 'C']]);
     await api('hana').matrix.setLetter.mutate({ projectId: P, subject, personId: PEOPLE.yousef, letter: null });
     expect((await api('omar').matrix.letters.query({ projectId: P })).letters).toHaveLength(24);
   });

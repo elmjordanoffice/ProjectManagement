@@ -107,6 +107,7 @@ describe('the letter to the client', () => {
     expect(of(null, '2027-03-08')).toEqual(['Asked on 8\u00a0March', 'وُجّه السؤال في 8\u00a0مارس']);
     expect(of(null, '2027-03-10')).toEqual([undefined, undefined]);
     expect(of(null, null)).toEqual([undefined, undefined]);
+    expect([en.askedToday(false), en.askedToday(true), ar.askedToday(true)]).toEqual(['Asked today', 'Written to today', 'وُجّهت الرسالة اليوم']);
   });
 
   it('asks each question with its clauses and the day it is needed by, and reads as plain text', () => {

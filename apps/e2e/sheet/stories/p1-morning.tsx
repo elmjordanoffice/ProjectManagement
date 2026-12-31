@@ -17,6 +17,10 @@ const EMPTY: Answers = { 'kickoff.state': null, 'commitments.drafts': [], 'draft
 const list: Matters = { ...said['matters.list'], matters: said['matters.list'].matters.map((m) => (m.kind === 'chain' ? { ...m, tasks: m.tasks.map((t) => ({ ...t, reached: t.owners.map(({ name }) => name) })) } : m)) };
 const morning = (matters: Matter[], over: Answers = {}) => served({ at: '/today', answers: { ...said, ...EMPTY, ...living({ ...list, matters }), ...over } }, Today);
 
+type Answer = (input: never) => unknown;
+/** Comes only once the page is pressed somewhere, so that how it is before that can be looked at for as long as it takes. */
+const slowly = (answer: Answer) => async (input: never) => (await new Promise((go) => addEventListener('pointerdown', go, { once: true })), answer(input));
+
 const only = (...kinds: Matter['kind'][]) => list.matters.filter((m) => kinds.includes(m.kind));
 const named = (name: string) => said['commitments.list'].commitments.find((c) => c.name === name)!;
 
@@ -31,17 +35,25 @@ const HOST = decision('host', 'Which hosting company runs the production environ
 /** The sponsor was asked, and the day they were asked for has passed. */
 const ASKED = one('sponsor', 'second', '2027-03-09', { decision: { decisionId: 'second', question: 'Add a second developer to the integration for eight weeks.', decideBy: '2027-03-09' } } as never);
 
+const RISK = entry('r4', 'risk', 'R4', 'The client’s identity service may not be ready for the first release', '2027-03-04');
+const ISSUE = entry('i2', 'issue', 'I2', 'The test server restarts by itself at night', '2027-03-06');
+const NEEDED = entry('d3', 'dependency', 'D3', 'The hospital’s test accounts for the integration', '2027-03-08');
+const CHANGE = request('family', 'Add family accounts to the portal', '2027-03-09');
+/** The client had the design for its fourteen days, and didn't answer. */
+const design = named('Solution design accepted');
+const SILENT = one('delivery', 'design', '2027-03-08', { delivery: { id: 'delivery', taskId: design.taskId, taskName: design.name, round: 1, deliveredOn: '2027-02-22', reviewDue: '2027-03-08' } } as never);
+
 /** A project manager who was away for two weeks: twenty things. */
 const TWENTY: Matter[] = [
   ...only('chain', 'questions'),
   HOST,
   wont('Build secure messaging', '2027-03-21'),
-  entry('r4', 'risk', 'R4', 'The client’s identity service may not be ready for the first release', '2027-03-04'),
+  RISK,
   request('family', 'Add family accounts to the portal', '2027-03-20'),
-  entry('i2', 'issue', 'I2', 'The test server restarts by itself at night', '2027-03-06'),
+  ISSUE,
   decision('train', 'Do we train the clinic staff on site or online?', '2027-03-18'),
   ...only('replan'),
-  entry('d3', 'dependency', 'D3', 'The hospital’s test accounts for the integration', '2027-03-08'),
+  NEEDED,
   request('dark', 'Show the portal in the hospital’s own colours', '2027-03-22'),
   decision('sla', 'Who answers the patients’ calls in the first month?', '2027-03-24'),
   wont('Build appointment booking', '2027-04-11'),
@@ -68,6 +80,18 @@ export default {
   undecided: morning([HOST], { 'decisions.decide': new Refused('INTERNAL_SERVER_ERROR') }),
   /** Reminded, the sponsor's question lets the others go before it. */
   sponsor: morning([ASKED, ...only('questions', 'look_back')]),
+  /** What the registers hold past its day: over, or looked at again on another day. */
+  risk: morning([RISK, ...only('questions', 'look_back')]),
+  issue: morning([ISSUE, NEEDED, RISK, CHANGE]),
+  dependency: morning([NEEDED, ISSUE]),
+  /** A change somebody asked for, whose day can be moved here, and one whose day a clause sets. */
+  request: morning([CHANGE, ...only('questions')]),
+  /** A delivery that wasn't answered: what they said, or that silence counts, is written down over the page. */
+  silent: morning([SILENT, ...only('questions')]),
+  /** The same, before the server has said what can be done with it. */
+  slow: morning([SILENT, ...only('questions')], { 'acceptance.forTask': slowly(living({ ...list, matters: [SILENT] })['acceptance.forTask'] as Answer) }),
+  /** Three late tasks, of which the tile shows two: the list has each with what can be asked about it. */
+  three: morning(only('chain').map((m) => (m.kind === 'chain' ? { ...m, tasks: [...m.tasks, { ...m.tasks[0]!, taskId: named('Set up development and test environments').taskId, name: 'Set up development and test environments', daysLate: 6, owners: [{ name: 'Tariq Habib', side: 'internal' }], reached: [], expectedOn: null }] } : m) as Matter)),
   twenty: morning(TWENTY),
   /** Nothing needs the manager, while go-live lands after its day. */
   behind: morning([]),

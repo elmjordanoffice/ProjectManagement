@@ -28,6 +28,8 @@ interface Check {
   /** The window's height, where it isn't the usual one. */
   height?: number;
   look?: View['look'];
+  /** The reader's text size in per cent, where it isn't the usual one. */
+  text?: number;
   /** What is wrong, in words; nothing where all is well. */
   run: (page: Page, lang: Lang) => Promise<string | null>;
 }
@@ -303,7 +305,8 @@ const besidePanel = (what: string, story: string, ...opens: (readonly [en: strin
         if (at.hidden && !at.own) hidden.push(`"${at.name}" under ${at.hidden}`);
       }
       if (hidden.length) return `${hidden.length} are hidden: ${hidden.slice(0, 4).join(', ')}`;
-      if (far.size < 2) return 'the page never moved, so nothing was tried';
+      // It may move once for the first stop and stand there for all the others, where none of them comes under the bar.
+      if (![...far].some((by) => by !== 0)) return 'the page never moved, so nothing was tried';
       await panel.getByRole('button', { name: pick(lang, 'Close', 'إغلاق'), exact: true }).press('Enter');
       await panel.waitFor({ state: 'detached' });
       const closed = await slid(page);
@@ -596,6 +599,72 @@ const checks: Check[] = [
         }),
     }),
   ),
+  ...([[1440, 760, 100], [1240, 800, 130], [1440, 900, 150]] as const).map(
+    ([width, height, text]): Check => ({
+      name: `sidebar: in a window ${height} high at ${text} per cent every place stands while Plan is open, and only its pages scroll`,
+      story: 'frame/long-plan',
+      width,
+      height,
+      text,
+      run: (page, lang) =>
+        page.evaluate(
+          ([places, inPlan]) => {
+            const bar = document.querySelector('[role=navigation]')!;
+            const list = bar.querySelector(`[role=list][aria-label="${inPlan}"]`);
+            const room = list?.parentElement?.parentElement;
+            if (!list || !room || getComputedStyle(room).overflowY !== 'auto') return 'Plan’s pages have no room of their own';
+            if (room.scrollHeight <= room.clientHeight) return 'all of Plan’s pages fit, so nothing was tried';
+            /** Whether a press on each corner of a row, inside its round, is a press on that row. */
+            const stands = (row: Element) => {
+              const { left, right, top, bottom } = row.getBoundingClientRect();
+              return [left + 14, right - 14].every((x) => [top + 4, bottom - 4].every((y) => row.contains(document.elementFromPoint(x, y))));
+            };
+            const rows = [...bar.querySelectorAll('a')].filter((row) => !room.contains(row));
+            const names = rows.map((row) => row.textContent);
+            if (!places!.every((place) => names.some((name) => name!.includes(place)))) return `only ${names.join(', ')} stand outside Plan’s pages`;
+            const hidden = rows.filter((row) => !stands(row));
+            if (hidden.length) return `${hidden.map((row) => row.textContent).join(', ')} can’t be seen whole`;
+            return stands(list.querySelector('[aria-current]')!) ? null : 'the page they are on is scrolled away';
+          },
+          [pick(lang, ['Today', 'Plan', 'Run', 'Report', 'Knowledge'], ['اليوم', 'الخطة', 'التنفيذ', 'التقارير', 'المعرفة']), pick(lang, 'Pages in Plan', 'صفحات الخطة')] as const,
+        ),
+    }),
+  ),
+  {
+    name: 'sidebar: in a window too low for its places all of it scrolls, down to Knowledge',
+    story: 'frame/long-plan',
+    width: 1440,
+    height: 520,
+    run: async (page, lang) => {
+      const last = page.getByRole('navigation').getByRole('link', { name: pick(lang, 'Knowledge', 'المعرفة') }).first();
+      await last.focus();
+      await page.waitForTimeout(300);
+      return last.evaluate((row) => {
+        const { left, top, bottom } = row.getBoundingClientRect();
+        return [top + 4, bottom - 4].every((y) => row.contains(document.elementFromPoint(left + 14, y))) ? null : 'Knowledge stays behind the foot';
+      });
+    },
+  },
+  {
+    name: 'frame: an archived project’s line stays over its page, though the page were higher than its room and its foot were brought into sight',
+    story: 'p1-observer/archived',
+    width: 1440,
+    run: (page) =>
+      page.evaluate(() => {
+        const line = [...document.querySelectorAll('[role=status]')].find((el) => el.getBoundingClientRect().height && /2027/.test(el.textContent!));
+        if (!line) return 'the line isn’t there';
+        let room = line.parentElement!;
+        while (getComputedStyle(room).overflowY === 'visible') room = room.parentElement!;
+        const foot = document.createElement('div');
+        foot.style.cssText = `flex: none; height: 1px; margin-top: ${room.clientHeight + 60}px`;
+        room.firstElementChild!.append(foot);
+        if (foot.getBoundingClientRect().bottom <= room.getBoundingClientRect().bottom) return 'the page is no higher than its room, so nothing was tried';
+        const stood = line.getBoundingClientRect().top;
+        foot.scrollIntoView();
+        const moved = stood - line.getBoundingClientRect().top;
+        return moved ? `it has gone ${moved} up` : null;
+      }),
+  },
   ...['target', 'press'].map((which): Check => ({
     name: `at once: a press in the moment the ${which} changes does what it says now`,
     story: 'base/changes',
@@ -3179,6 +3248,25 @@ const checks: Check[] = [
   ...besidePanel('the conversation', 'p1-conversation/team', ['Announce', 'إعلان']),
   ...besidePanel('a list with its entry', 'p3-risks/slowOwner', ['Give it an owner', 'تعيين مسؤول']),
   {
+    name: 'Plan stands once all of it is there: the changes tried come with the drawing over them, and not under a page that can be pressed by then',
+    story: 'p2-plan/coming',
+    width: 1440,
+    run: async (page) => {
+      const main = page.getByRole('main');
+      await page.waitForFunction(() => document.documentElement.hasAttribute('data-held'), undefined, { timeout: 3000 });
+      await page.waitForTimeout(300);
+      if (await main.getByTestId('tile-lead').count()) return 'it stands without them';
+      if (!(await main.getByTestId('loading').count())) return 'nothing says that it is on its way';
+      await answers(page);
+      await main.getByTestId('tile-lead').waitFor({ timeout: 3000 });
+      return main
+        .getByRole('radiogroup')
+        .waitFor({ timeout: 1000 })
+        .then(() => null)
+        .catch(() => 'the changes aren’t there');
+    },
+  },
+  {
     name: 'a panel beside a page of tiles: a press with the pointer on what it half covers moves nothing',
     story: 'p4-reports/next',
     width: 1440,
@@ -3352,7 +3440,7 @@ async function main() {
   try {
     for (const check of checks.filter(({ name }) => asked.every((word) => name.includes(word))).filter((_, at) => mine(at))) {
       for (const lang of ['en', 'ar'] as const) {
-        const page = await openStory(browser, sheet, { story: check.story, lang, look: check.look ?? 'light', text: 100, width: check.width, height: check.height ?? HEIGHT, still: true, sharp: false }).catch((error: Error) => error);
+        const page = await openStory(browser, sheet, { story: check.story, lang, look: check.look ?? 'light', text: check.text ?? 100, width: check.width, height: check.height ?? HEIGHT, still: true, sharp: false }).catch((error: Error) => error);
         if (page instanceof Error) {
           // What is wrong in one story is said, and the others are still asked.
           done([`${check.name} (${lang}): ${page.message.split('\n')[0]!}`]);

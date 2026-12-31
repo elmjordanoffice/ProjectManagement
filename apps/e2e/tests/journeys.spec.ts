@@ -60,12 +60,16 @@ test('signs in from the sign-in screen: a manager lands on Today', async ({ page
   await expect(write).toBeVisible();
   await expect(main.getByText('Asked Dana today', { exact: true })).toHaveCount(0);
   // Everything that waits can be read as a list, from the tile itself.
-  await main.getByRole('button', { name: 'See what waits', exact: true }).click();
+  const waits = main.getByRole('button', { name: /^Waiting on them: .+ more\. See what waits$/ });
+  await waits.click();
   const list = page.getByRole('dialog');
   await expect(list.getByText('Client review of the design', { exact: true }).first()).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(list).toHaveCount(0);
-  await main.getByRole('link', { name: 'Open the tasks', exact: true }).click();
+  // Closed by the keyboard, it gives the keyboard back to the line. The list leads on to whatever is late or at risk.
+  await expect(waits).toBeFocused();
+  await page.keyboard.press('Enter');
+  await list.getByRole('link', { name: 'Open Commitments', exact: true }).click();
   await expect(page).toHaveURL(/\/run\/commitments\?view=list&filter=risk/);
 
   // The late tasks of the Schedule, which the filter in the address shows alone.
@@ -472,7 +476,11 @@ const MANAGERS_WITHIN: Partial<Record<SpaceName, readonly Within[]>> = {
   ],
   Report: [{ name: 'What the sponsor sees', in: 'Reports', path: '/report/sponsor', way: opens('See it as the sponsor') }],
 };
-const named = ({ name, in: held, asOne }: Within) => (asOne ? held : name);
+/** It is open: by its own name in the window's title, since two addresses are never called the same, and by the name of the page it is a view of at its head. */
+async function expectWithin(page: Page, { name, in: held, asOne }: Within, why: string) {
+  await expectPage(page, name, why);
+  if (asOne) await expect(page.getByRole('main').getByText(held, { exact: true }).first(), why).toBeVisible();
+}
 /** From the page that holds it, open: on a phone the Schedule's What if… is in its menu. */
 async function openWithin(page: Page, { name, way }: Within) {
   if (name !== 'What if…' || !onPhone(page)) return way(page).click();
@@ -609,7 +617,7 @@ test('everyone lands on Today, the organisation’s owner with no project role o
         // A page that stands in this one is opened from its head, and this one stays the current place, though not the page itself.
         for (const other of within(who, space).filter((at) => at.in === name)) {
           await openWithin(page, other);
-          await expectPage(page, named(other), `${who}: ${other.name} from ${name}`);
+          await expectWithin(page, other, `${who}: ${other.name} from ${name}`);
           await expect(page).toHaveURL(new RegExp(`${other.path}$`));
           await expect(mainNav(page).getByRole('link', { name, exact: true }), `${who}: ${other.name}`).toHaveAttribute('aria-current', 'true');
           for (const words of DEAD_ENDS) await expect(page.getByText(words), `${who}: ${other.name}`).toHaveCount(0);
@@ -860,7 +868,7 @@ test('one number stands in the navigation, beside Today: what needs you on the p
     for (const link of await nav.getByRole('link', { name: /^(?!Today)/ }).all()) await expect(link).not.toContainText(/\d/);
   }
   await openSpace(page, 'Run');
-  await expect(page.getByRole('main').getByText(/^1 to look back on today/)).toBeVisible();
+  await expect(page.getByRole('main').getByRole('link', { name: /^10\sMarch\s+One\sreview\sworkshop\swith\sthe\sclient\s+How\sdid\sit\sturn\sout\?$/ })).toBeVisible();
   // Layla's one commitment past its date waits for others' late work, so it stands with what is late behind them.
   const hers = page.getByRole('list', { name: 'Three more are late behind them' }).getByRole('listitem').filter({ hasText: 'Solution design accepted' });
   await expect(hers).toContainText(/You.*Waits\sfor\s.*3\s+days\s+late/s);
@@ -929,7 +937,10 @@ test('on a phone, the tab bar holds each role’s spaces with Deputy beside it, 
   await bar.getByRole('link', { name: 'Plan', exact: true }).click();
   await expectPage(page, 'Plan');
   await homeOffers(page, 'layla', 'Plan');
+  // The tile of Contract leads to what waits in it: the files that nobody has read. Its terms and dates are the page's other view.
   await homeLink(page, 'Plan', 'Contract').click();
+  await expectPage(page, 'Documents');
+  await viewOf(page, 'Terms and dates').click();
   await expectPage(page, 'Contract');
   await viewOf(page, 'Documents').click();
   await expectPage(page, 'Documents');
@@ -952,7 +963,7 @@ test('on a phone, the tab bar holds each role’s spaces with Deputy beside it, 
   await expectPage(page, 'Run');
   await homeOffers(page, 'layla', 'Run');
   // Its tiles carry what waits in them.
-  await expect(page.getByRole('main').getByText(/^1 to look back on today/)).toBeVisible();
+  await expect(page.getByRole('main').getByRole('link', { name: /^10\sMarch\s+One\sreview\sworkshop\swith\sthe\sclient\s+How\sdid\sit\sturn\sout\?$/ })).toBeVisible();
   // Report opens on its home, which leads to its pages, Reports and Health among them (docs/reports-and-sponsor.md section 3).
   await bar.getByRole('link', { name: 'Report', exact: true }).click();
   await expectPage(page, 'Report');
@@ -989,14 +1000,20 @@ test('on a phone, the tab bar holds each role’s spaces with Deputy beside it, 
           await homeLink(page, space, name).click();
           taps += 1;
         }
-        await expectPage(page, name, `${who}: ${name}`);
+        // Contract is one page with two views. While files wait to be read, its tile opens it on them, and its terms and dates are the other view.
+        const files = name === 'Contract';
+        await expectPage(page, files ? 'Documents' : name, `${who}: ${name}`);
         expect(taps, `${who}: ${name}`).toBeLessThanOrEqual(again ? 3 : 2);
+        if (files) {
+          await viewOf(page, 'Terms and dates').click();
+          await expectPage(page, name, `${who}: ${name}, its terms and dates`);
+        }
         left = name;
         // Rehearsing and trying a change lead back to the page that opens them, and a view of it to the space.
         for (const other of within(who, space).filter((at) => at.in === name)) {
           await openWithin(page, other);
           await expect(page).toHaveURL(new RegExp(`${other.path}$`));
-          await expectPage(page, named(other), `${who}: ${other.name} from ${name}`);
+          await expectWithin(page, other, `${who}: ${other.name} from ${name}`);
           // What if… has a bar of its own in the tab bar's place.
           if (other.name === 'What if…') await expect(bar).toHaveCount(0);
           else await expect(todayLink(bar)).toBeVisible();
@@ -1186,12 +1203,12 @@ test.describe('on a wide screen', () => {
     await expect(row).toBeVisible();
     expect(await tileOf(row)).toEqual(working);
 
-    // A page headed by its large thing: from the same edge, in letters larger than a title's.
+    // A page headed by what it says of its files, and not by its name: from the same edge, in the letters every title has.
     await page.goto('/plan/documents');
     const files = heading(page, /files? to read$/);
     await expect(files).toBeVisible();
     expect(Math.abs((await column(files))!.left - working.left)).toBeLessThan(1);
-    expect(await files.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThan(compact);
+    expect(await files.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBe(compact);
 
     // A paper: narrower, and in the middle of the room beside the sidebar, which folds for it.
     await page.goto(`/plan/documents/${DEMO.contract}`);

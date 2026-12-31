@@ -1,5 +1,5 @@
 /** The checks of a page that has one thing in hand: what is answered leaves, all else stays to be read, and the next one takes its place. */
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { hold, nothingLeft, pick, settle, step, type Check, type Lang } from './held.ts';
 
 /** What is in hand, by its first words, and what else of the page is there, each with how strong it is itself. */
@@ -76,7 +76,8 @@ async function goesOn(page: Page, was: Now): Promise<string | null> {
   const last = await now(page);
   if (last.moves || !(await atRest(page))) return 'it isn’t over after 0.35 seconds';
   const least = Math.min(...seen);
-  return least < (await reads(page, last.at)) * 0.2 ? `frame ${seen.indexOf(least) * 3}: there is all but nothing to read in the place of what is in hand` : null;
+  // Against what was there or what has come, whichever is less to read: the bars of a drawing are as light as words, and many more points.
+  return least < Math.min(seen[0]!, await reads(page, last.at)) * 0.2 ? `frame ${seen.indexOf(least) * 3}: there is all but nothing to read in the place of what is in hand` : null;
 }
 
 const answered: Check['run'] = async (page) => {
@@ -118,6 +119,31 @@ const twice: Check['run'] = async (page) => {
   return page.getByRole('dialog').first().waitFor({ timeout: 3000 }).then(() => null, () => 'a press of its own is lost');
 };
 
+/** By the real clock too: whatever isn't the second press of a pair is taken at once, however soon after the page went on it comes. */
+const elsewhere: Check['run'] = async (page, lang) => {
+  await ready(page);
+  const was = await now(page);
+  const goneOn = async () => {
+    await go(page).click();
+    await page.waitForFunction((says) => document.querySelector('#main [data-testid="tile-lead"] [role="heading"]')?.textContent !== says, was.says);
+  };
+  const isBack = () =>
+    page.waitForFunction((says) => document.querySelector('#main [data-testid="tile-lead"] [role="heading"]')?.textContent === says, was.says, { timeout: 3000 }).then(
+      () => true,
+      () => false,
+    );
+  // Where the way back stands is seen the first time, so that the second time nothing is waited for.
+  await goneOn();
+  const { x, y, width, height } = (await undo(page, lang).boundingBox())!;
+  await page.waitForTimeout(600);
+  await undo(page, lang).click();
+  if (!(await isBack())) return 'it isn’t in hand again';
+  await page.waitForTimeout(600);
+  await goneOn();
+  await page.mouse.click(x + width / 2, y + height / 2);
+  return (await isBack()) ? null : 'a press on something else is lost';
+};
+
 const still: Check['run'] = async (page) => {
   await ready(page);
   const was = await now(page);
@@ -153,6 +179,19 @@ const answers = async (page: Page) => {
   if (first !== last) throw new Error('the refused answer is still lit');
 };
 
+/** What can be done with a delivery is known once it is read, and counting it as accepted then stands first. Until then nothing is there to press that another way would take the place of. */
+const unread: Check['run'] = async (page, lang) => {
+  const hand = main(page).getByTestId('tile-lead');
+  const counts = hand.getByRole('button', { name: pick(lang, 'Count it as accepted', 'عدّه مقبولًا'), exact: true });
+  await ready(page);
+  if (await counts.count()) return 'it is read already, so nothing is asked here';
+  const early = (await hand.getByRole('button').allInnerTexts()).filter(Boolean);
+  if (early.length) return `“${early.join('”, “')}” can be pressed before it is known what can be done`;
+  await main(page).getByRole('heading', { level: 1 }).click();
+  await counts.waitFor({ timeout: 5000 });
+  return (await go(page).innerText()) === (await counts.innerText()) ? null : 'counting it as accepted isn’t the orange button';
+};
+
 /** The last of five waits as a line, by its record's name. One press, and it asks what its own tile asks, with every answer there is. */
 const brought: Check['run'] = async (page, lang) => {
   await ready(page);
@@ -169,6 +208,54 @@ const brought: Check['run'] = async (page, lang) => {
   return (await now(page)).says === was.says ? null : 'what was in hand before it isn’t in hand again';
 };
 
+/** What one thing of a morning is answered with: what is chosen first, and then the press that sends it. */
+interface Turn {
+  /** Words of its record, which stand in the dark tile while it is in hand. */
+  of: string;
+  chooses: (tile: Locator, lang: Lang) => Locator;
+  /** The reason it asks for. */
+  why?: string;
+  sends: (tile: Locator, lang: Lang) => Locator;
+}
+const named = (tile: Locator, words: RegExp) => tile.getByRole('button', { name: words }).or(tile.getByRole('radio', { name: words })).first();
+
+/** A morning from its first thing to its last, each answered by its own buttons: what comes is the one whose turn it is, as soon as the one before has left. */
+const inTurn = (turns: readonly Turn[], last: string): Check['run'] => async (page, lang) => {
+  const hand = main(page).getByTestId('tile-lead');
+  const isInHand = async (of: string) => ((await hand.innerText()).replace(/[\s\u2060]+/g, ' ').includes(of) ? null : `“${of}” isn’t in hand, but “${(await now(page)).says}”`);
+  await ready(page);
+  await hold(page);
+  for (const { of, chooses, why, sends } of turns) {
+    const wrong = await isInHand(of);
+    if (wrong) return wrong;
+    await chooses(hand, lang).click();
+    await sends(hand, lang).waitFor();
+    await page.waitForTimeout(100);
+    await settle(page);
+    if (why) await hand.getByRole('textbox').fill(why);
+    const was = await now(page);
+    // At a person's pace: a press on the same spot within 400 thousandths of a second of what left is held back.
+    await page.waitForTimeout(400);
+    await sends(hand, lang).click();
+    await begun(page, was);
+    const slow = await goesOn(page, was);
+    if (slow) return `after “${of}”: ${slow}`;
+    await settle(page);
+  }
+  return isInHand(last);
+};
+
+const accepts = (of: string): Turn => ({ of, chooses: (tile, lang) => named(tile, lang === 'ar' ? /^قبوله/ : /^Accept it/), sends: (tile, lang) => named(tile, lang === 'ar' ? /^قبول التسليم/ : /^Accept the delivery/) });
+const client = inTurn([accepts('Solution design'), accepts('Clickable prototype')], 'Client review of the design');
+const toLayla = (tile: Locator, lang: Lang) => named(tile, lang === 'ar' ? /^إرساله إلى/ : /^Send to Layla/);
+const sponsor = inTurn(
+  [
+    { of: 'Which release do we give the hospital', chooses: (tile) => named(tile, /^Give the whole portal on 22 June/), why: 'Messaging has to be tested once.', sends: toLayla },
+    { of: 'Add a second developer', chooses: (tile, lang) => named(tile, lang === 'ar' ? /^اعتماد/ : /^Approve/), sends: toLayla },
+  ],
+  'Fewer calls to the hospital’s desk',
+);
+
 const wide = { story: 'p1-morning/whole', width: 1440 };
 const phone = { story: 'p1-morning/whole', width: 390, height: 844 };
 
@@ -179,9 +266,15 @@ export const hands: Check[] = [
   { ...phone, name: 'morning: what is taken back comes into hand again, on a phone', run: takenBack },
   { ...wide, name: 'morning: a double press answers one thing', run: twice },
   { ...phone, touch: true, name: 'morning: a double press answers one thing, on a phone', run: twice },
+  { ...wide, name: 'morning: a press on something else is taken the moment the page has gone on', run: elsewhere },
   { ...wide, name: 'morning: how a decision turned out waits as a line, and is answered in hand', run: brought },
   { ...phone, name: 'morning: how a decision turned out waits as a line, and is answered in hand, on a phone', run: brought },
   { ...wide, still: true, name: 'morning: with less motion the page is at once what it is', run: still },
+  { story: 'p1-party/morning', width: 1440, name: 'morning: the client answers the deliveries in turn, and then says when their own work will be done', run: client },
+  { story: 'p1-party/morning', width: 820, name: 'morning: the client answers the deliveries in turn, on a tablet', run: client },
+  { story: 'p1-sponsor/own', width: 1440, name: 'morning: the sponsor decides in turn, and records the value last', run: sponsor },
+  { story: 'p1-sponsor/own', width: 820, name: 'morning: the sponsor decides in turn, on a tablet', run: sponsor },
+  { story: 'p1-morning/slow', width: 1440, name: 'morning: nothing can be pressed on a delivery before it is known what can be done with it', run: unread },
   { story: 'p1-morning/fails', width: 1440, name: 'morning: what the server refuses stays in hand, with the reason', run: refused(asks) },
   { story: 'p1-today/refused', width: 390, height: 844, name: 'morning: a question whose answer the server refuses stays in hand, with the reason, on a phone', run: refused(answers) },
 ];

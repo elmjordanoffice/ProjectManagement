@@ -75,7 +75,9 @@ for (const locale of ['en', 'ar'] as const) {
     const based = new RegExp(spaced(basis), 'i');
     /** 26 September stands beside its basis wherever it stands: in the line itself, or read out with the column of a table whose row gives it. */
     const rests = async (part: Locator, table: Locator, where: string) => {
-      const [lines, cells] = [await linesOf(part), await linesOf(table)];
+      // The table first: it is waited for, and what is read after it is read of the page that holds it.
+      const cells = await linesOf(table);
+      const lines = await linesOf(part);
       expect(lines.filter((l) => PLANNED[locale].test(l)), where).toEqual([]);
       // Its first words can stand on the page before it too, where Arabic has no capital to tell the two apart.
       const whole = lines.findIndex((_, i) => cells.every((cell, n) => lines[i + n] === cell));
@@ -218,7 +220,7 @@ test('TA4: a date gone by stands under its own heading, and Coming up starts tod
   await page.goto('/today');
   // Today says that it has passed where it says what waits for the late work, and what is coming up starts today.
   const main = page.getByRole('main');
-  await darkTile(page).getByRole('button', { name: 'See what waits', exact: true }).click();
+  await darkTile(page).getByRole('button', { name: /See what waits$/ }).click();
   const behind = page.getByRole('dialog', { name: 'What waits on two late tasks' });
   await expect(behind.getByRole('listitem').filter({ hasText: 'Solution design accepted' })).toContainText(/7\sMar\s*3\sdays late/);
   await behind.getByRole('button', { name: 'Close', exact: true }).click();

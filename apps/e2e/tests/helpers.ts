@@ -54,6 +54,8 @@ export async function expectDemo(where: Page | Locator): Promise<void> {
   await where.getByRole('button', { name: 'Demo, written by hand', exact: true }).first().click();
   const said = page.getByRole('dialog', { name: 'Demo', exact: true });
   await expect(said).toContainText('Written by hand for this demo, not by Deputy’s AI.');
+  // It is seen: nothing stands over it, whatever the mark stands in.
+  await said.click({ trial: true });
   await page.keyboard.press('Escape');
   await expect(said).toHaveCount(0);
 }
@@ -289,6 +291,21 @@ export async function answerTo(page: Page, procedure: string): Promise<{ hold: (
   );
   const from = (now: boolean) => () => ((fails = now), go());
   return { hold: () => void (held = new Promise((resolve) => (go = resolve))), fail: from(true), serve: from(false) };
+}
+
+/** From here on the server answers what this page changes, and nothing that the page reads arrives until what this gives is called. */
+export async function holdReads(page: Page): Promise<() => void> {
+  let arrive = () => undefined as void;
+  const arrives = new Promise<void>((resolve) => (arrive = resolve));
+  await page.route(
+    (url) => url.pathname.startsWith('/trpc/'),
+    async (route) => {
+      if (route.request().method() === 'GET') await arrives;
+      // What the page still reads as its test ends has nowhere to go.
+      await route.continue().catch(() => undefined);
+    },
+  );
+  return arrive;
 }
 
 /** Saves the signed-in person's language on their account, as the account menu does. */

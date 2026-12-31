@@ -13,10 +13,10 @@ import type { Owner } from './view';
 
 const TROUBLE: readonly Confidence[] = ['at_risk', 'will_miss'];
 
-/** The date a piece of work is asked about: both, while the contract gives two. */
+/** The date a piece of work is asked about: both, while the contract gives two. For one on a day off it is the working day its work is due by. */
 export const askedDate = ({ w, c, task }: Pick<ReturnType<typeof useTaskPage>, 'w' | 'c' | 'task'>): string => {
   const due = c?.due ?? task.due ?? task.finish;
-  return w.due(c?.otherDue ? [due, c.otherDue] : [due]);
+  return w.due({ on: due, or: c?.otherDue });
 };
 
 /** What would help is being asked, so there is one place to write at a time. */

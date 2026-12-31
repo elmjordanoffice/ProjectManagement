@@ -238,10 +238,13 @@ test.describe('on a phone', () => {
       await presetLook(page, locale, 'light');
       await signInAs(page, USERS.layla.email, '/today');
       const words =
-        locale === 'en' ? { nav: 'Main navigation', deputy: 'Deputy', first: 'Today', last: 'Report' } : { nav: 'التنقل الرئيسي', deputy: 'النائب', first: 'اليوم', last: 'التقارير' };
+        locale === 'en' ? { nav: 'Main navigation', deputy: 'Deputy', first: 'Today', last: 'Report' } : { nav: 'التنقل الرئيسي', deputy: 'عمل النائب', first: 'اليوم', last: 'التقارير' };
       try {
         const nav = page.getByRole('navigation', { name: words.nav });
-        const deputy = (await page.getByRole('button', { name: new RegExp(`^${words.deputy}`) }).boundingBox())!;
+        const button = page.getByRole('button', { name: new RegExp(`^${words.deputy}`) });
+        // A button that isn't there fails here, with time left to put the language back for the journeys after this one.
+        await expect(button).toBeVisible();
+        const deputy = (await button.boundingBox())!;
         const first = (await nav.getByRole('link', { name: new RegExp(`^${words.first}`) }).boundingBox())!;
         const last = (await nav.getByRole('link', { name: words.last, exact: true }).boundingBox())!;
         expect(deputy.height).toBeGreaterThanOrEqual(44);

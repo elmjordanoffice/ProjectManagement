@@ -88,10 +88,11 @@ export function LookBackLead({ matter }: { matter: LookBackMatter }) {
   const { decidedOn, question, decisionId } = matter.decision;
   const chosen = read.data?.options.find((o) => o.id === read.data.decision.chosen?.id);
   const phone = layout === 'phone';
+  const page = go({ href: `/run/decisions/${decisionId}` });
   return (
     <Tile tone="lead" size="lead">
       <HandSays>
-        <LeadLine words={say.tiles.look} />
+        <LeadLine words={say.tiles.look} open={phone ? undefined : { words: say.matter.openDecision, ...page }} />
         <Words weight="600" record="whole" style={{ marginTop: phone ? 14 : 20 }}>
           {question}
         </Words>
@@ -109,7 +110,7 @@ export function LookBackLead({ matter }: { matter: LookBackMatter }) {
           <AnswerPills answers={IN_ORDER.map((id) => ({ id, words: say.look.outcomes[id] }))} onAnswer={(id) => turned(id as DecisionOutcome)} />
         </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-          <Third {...go({ href: `/run/decisions/${decisionId}` })}>{say.matter.openDecision}</Third>
+          {phone ? <Third {...page}>{say.matter.openDecision}</Third> : null}
           {leave ? <Third onPress={() => (busy ? undefined : void visit.act(matter.key, leave.does))}>{leave.words}</Third> : null}
         </View>
       </LeadFoot>

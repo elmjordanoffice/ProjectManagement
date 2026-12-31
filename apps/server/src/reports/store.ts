@@ -10,6 +10,7 @@
 import { TRPCError } from '@trpc/server';
 import type { ReportAudience, ReportKind } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
+import { replacesAt } from '../delivery/corrected';
 import { organisationLogo } from '../delivery/letterhead';
 import { composeReport, defaultBlocks, periodFor, type ComposeRequest, type Composition } from './compose';
 import { computedOnly, contractDates, parseContent, sameFact, type ContentBlockKey, type FigureSource, type FigureSpec, type FigureUnit, type FigureValue, type ReportContent } from './content';
@@ -32,6 +33,8 @@ export interface ReportRow {
   approved_by_name: string | null;
   /** The day of its latest approval on the real calendar, in the project's time zone. */
   approved_on: string | null;
+  /** The day of the version it takes the place of, or will once approved, where somebody may have read that one. */
+  replaces_on: string | null;
   time_zone: string;
   sent_on: string | null;
   sent_by_name: string | null;
@@ -54,7 +57,8 @@ export async function readReport(tx: Tx, id: string): Promise<ReportRow | undefi
     await tx.execute<Omit<ReportRow, 'content' | 'stored'> & { content: unknown }>(
       sql`select o.id, o.project_id, o.title, o.language::text as language, o.to_party_id, o.status::text as status, o.content, o.content_hash,
                  (select ap.content_hash from outgoing_approval ap where ap.outgoing_id = o.id order by ap.approved_at desc, ap.id desc limit 1) as approved_hash,
-                 ua.name as approved_by_name, (o.approved_at at time zone pr.time_zone)::date::text as approved_on, o.sent_on::text,
+                 ua.name as approved_by_name, (o.approved_at at time zone pr.time_zone)::date::text as approved_on,
+                 (${replacesAt} at time zone pr.time_zone)::date::text as replaces_on, o.sent_on::text,
                  us.name as sent_by_name, o.recipients, o.shared_with_roles::text[], o.rule_id, o.occurs_on::text, o.period_from::text, o.period_to::text,
                  r.kind::text as kind, r.audience::text as audience, r.template_id, o.version, o.created_at, pr.time_zone
           from outgoing o join report r on r.outgoing_id = o.id join project pr on pr.id = o.project_id
@@ -69,6 +73,18 @@ export async function mustReadReport(tx: Tx, id: string): Promise<ReportRow> {
   const row = await readReport(tx, id);
   if (!row) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
   return row;
+}
+
+/** The links that open the report now, or will show its next approval: neither stopped nor past their last day, and made for the company and the audience that it is for. */
+export async function openLinks(tx: Tx, id: string): Promise<{ id: string; made_on: string }[]> {
+  return (
+    await tx.execute<{ id: string; made_on: string }>(
+      sql`select l.id, (l.created_at at time zone pr.time_zone)::date::text as made_on
+          from report_link l join outgoing o on o.id = l.report_id join report r on r.outgoing_id = o.id join project pr on pr.id = o.project_id
+          where l.report_id = ${id} and l.revoked_at is null and l.expires_at > now() and l.audience = r.audience and l.to_party_id is not distinct from o.to_party_id
+          order by l.created_at, l.id`,
+    )
+  ).rows;
 }
 
 /** A report's figure rows, with who edited each by hand. */

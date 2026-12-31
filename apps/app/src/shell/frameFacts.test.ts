@@ -44,12 +44,12 @@ describe('where the frame says a person is', () => {
     expect(here('/sponsor')).toEqual({ space: 'today' });
   });
 
-  it('marks the page that another one is a view of, and is inside the one that opened a page of its own', () => {
-    expect(here('/plan/documents')).toEqual({ space: 'plan', page: 'contract' });
+  it('is inside the page that another one stands in, a view of it as much as what its head opens, since each has an address of its own', () => {
+    expect(here('/plan/documents')).toEqual({ space: 'plan', page: 'contract', inside: true });
     expect(here('/plan/documents/0f3')).toEqual({ space: 'plan', page: 'contract', inside: true });
-    expect(here('/plan/stakeholders')).toEqual({ space: 'plan', page: 'team' });
-    expect(here('/run/lessons')).toEqual({ space: 'run', page: 'decisions' });
-    expect(here('/run/not-heard')).toEqual({ space: 'run', page: 'commitments' });
+    expect(here('/plan/stakeholders')).toEqual({ space: 'plan', page: 'team', inside: true });
+    expect(here('/run/lessons')).toEqual({ space: 'run', page: 'decisions', inside: true });
+    expect(here('/run/not-heard')).toEqual({ space: 'run', page: 'commitments', inside: true });
     expect(here('/plan/rehearsal')).toEqual({ space: 'plan', page: 'risks', inside: true });
     expect(here('/plan/rehearsal/0f3')).toEqual({ space: 'plan', page: 'risks', inside: true });
     expect(here('/plan/what-if')).toEqual({ space: 'plan', page: 'schedule', inside: true });
