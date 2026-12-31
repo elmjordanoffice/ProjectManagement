@@ -43,10 +43,9 @@ export type UploadResult =
 
 /**
  * Sends a file to the project. The server checks the role, the size and the format again. `read`
- * asks Deputy to read the project's documents once every one of them is parsed, as the New project
- * sheet does. `org`: the project's organisation, where that may not be the one open any more.
+ * asks Deputy to read the project's documents once every one of them is parsed.
  */
-export async function uploadDocument(projectId: string, picked: PickedFile, kind: string, title: string, opts: { read?: boolean; org?: string } = {}): Promise<UploadResult> {
+export async function uploadDocument(projectId: string, picked: PickedFile, kind: string, title: string, opts: { read?: boolean } = {}): Promise<UploadResult> {
   const form = new FormData();
   if (Platform.OS === 'web' && picked.file) form.append('file', picked.file, picked.name);
   // React Native's FormData reads a file part from a URI.
@@ -55,7 +54,7 @@ export async function uploadDocument(projectId: string, picked: PickedFile, kind
   if (title.trim()) form.append('title', title.trim());
   if (opts.read) form.append('read', '1');
   try {
-    const { ok, body } = await sendForm<{ id: string; documentId: string }>(`/api/projects/${projectId}/documents`, form, { org: opts.org });
+    const { ok, body } = await sendForm<{ id: string; documentId: string }>(`/api/projects/${projectId}/documents`, form);
     if (ok && body.id) return { ok: true, id: body.id };
     const known = ['no_file', 'too_large', 'unsupported', 'duplicate', 'not_allowed'] as const;
     const error = known.find((k) => k === body.error) ?? 'failed';

@@ -22,6 +22,7 @@ import { useTurn } from '../state/goOn';
 import { useSession } from '../state/session';
 import { initialsOf } from '../ui';
 import { lostOf } from '../ui/untilHere';
+import { AfterStart } from './AfterStart';
 import { useAddByHand, type AddingByHand } from './byHand/useAddByHand';
 import { Clause, ClauseSources, clauseSource } from './clauses';
 import { ContractViews } from './ContractViews';
@@ -34,6 +35,7 @@ import { BeforePayment, SetupPanel } from './Setup';
 import { milestoneOf, termsOf } from './terms';
 import { PromisePanel, UndatedList, UndatedSection, useUndated } from './Undated';
 import { KeepDates, nextWords, useWritten, WrittenDates } from './WrittenDates';
+import { WrittenLine } from './WrittenLine';
 import { provenBy, type Written, type WrittenDay } from './written';
 import { contractAsks, isReading, stepWords, undatedCount, undatedRules, type ContractStage } from './reading';
 import { useContract, useRefreshContract, useSettledPoints, useStartReading, type ContractData, type FactClauses } from './useContract';
@@ -209,11 +211,17 @@ function NotReadYet({ name, stage, data, clauses, written, lost, adding, onThrou
         </Band>
       ) : written && (days.length || written.hijri.length) ? (
         <Band ground="quiet">
+          {days.length ? (
+            <View style={{ marginBottom: layout === 'phone' ? 24 : 32 }}>
+              <WrittenLine days={days} today={today} />
+            </View>
+          ) : null}
           <WrittenDates written={written} today={today} />
         </Band>
       ) : lost ? (
         <Band ground="quiet">{lost}</Band>
       ) : null}
+      <AfterStart />
     </Brief>
   );
 }
@@ -529,6 +537,7 @@ function ReadContract({ name, data, clauses, checked, days, adding, onThrough }:
           </View>
         ) : null}
       </Band>
+      <AfterStart />
 
       {open?.is === 'dates' ? (
         <DatesList

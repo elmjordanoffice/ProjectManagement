@@ -18,6 +18,7 @@ import day from '../answers/p1-today.json';
 import talk from '../answers/p1-conversation.json';
 import { closed, noDeputy, noneRead, said, view } from '../answers/contract';
 import { portal } from '../answers/documents';
+import { invitationFor, personOf, reads as team } from '../answers/p3Team';
 import portfolio from '../answers/p5-portfolio.json';
 import project from '../answers/schedule.json';
 import captured from '../answers/whatif.json';
@@ -59,6 +60,20 @@ const unplanned: Answers = {
   'ask.offered': { offered: false },
 };
 
+/** The day a project was started: nothing is planned, nobody has chosen how the work runs, and two invitations wait to be sent. */
+const people = team();
+const begun: Answers = {
+  ...said,
+  ...unplanned,
+  'projects.get': { ...(people['projects.get'] as object), approachChoice: { choice: 'step_by_step', chosen: false } },
+  'projects.people': people['projects.people'],
+  'invitations.list': ['Dana Yassin', 'Omar Saleh'].map((name, i) => invitationFor(personOf(name), { id: `invitation-${i}` })),
+  'reading.state': { ...noneRead, ai: noDeputy },
+  'dates.view': { ...said['dates.view'], groups: Object.fromEntries(Object.keys(said['dates.view'].groups).map((key) => [key, []])) },
+  'contractPage.view': { ...view, shares: [], undated: [] },
+  ...closed,
+};
+
 const { faris } = portfolio as unknown as { faris: Answers & Record<'me.get' | 'portfolio.list', object> };
 const { organisations } = faris['me.get'] as { organisations: object[] };
 const alone: Answers = {
@@ -87,6 +102,9 @@ const stories: Stories = {
   conversation: served({ at: '/run/conversation', answers: { ...(project as unknown as Answers), ...layla, 'conversation.page': { ...layla['conversation.page'], ...unsaid }, 'conversationRecords.waiting': after['conversationRecords.waiting'] } }, Conversation),
   /** A contract whose dates were gone through by hand, and whose fee nobody has looked for: its dates stand without a share. */
   contract: served({ at: '/plan/contract', answers: { ...said, ...closed, 'reading.state': { ...noneRead, ai: noDeputy }, 'contractPage.view': { ...view, shares: [] } } }, ContractPage),
+  /** Where a project that was started a moment ago opens: with its contract, and without one. */
+  begun: served({ at: '/plan/contract', answers: begun }, ContractPage),
+  begunBare: served({ at: '/plan/contract', answers: { ...begun, 'projects.documents': [], 'reading.written': { days: [], hijri: [] }, 'reading.findings': [], 'reading.questions': [], 'matters.questions': { ...closed['matters.questions'], questions: [] } } }, ContractPage),
   /** Stages, Reports and the Rehearsal room on a copy that has no Deputy: each says what a person does there. */
   stages: whole({
     facts: manages(() => ({ here: { space: 'report', page: 'stages' } })),

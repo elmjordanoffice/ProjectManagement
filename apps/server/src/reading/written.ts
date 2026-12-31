@@ -66,11 +66,14 @@ async function saidOf(tx: Tx, projectId: string): Promise<Map<string, 'kept' | '
   return new Map(rows.map((r) => [`${r.day ?? (r.rule ? (writtenDates(r.rule)[0]?.on ?? '') : '')} ${r.passage_id}`, r.left ? 'left' : 'kept']));
 }
 
-export async function writtenIn(tx: Tx, projectId: string): Promise<{ days: WrittenDay[]; hijri: WrittenPlace[] }> {
-  const said = await saidOf(tx, projectId);
+/** A passage as its dates are looked for in it. */
+export type DatedPassage = Pick<PassageRow, 'id' | 'document_id' | 'title' | 'language' | 'clause_ref' | 'text'>;
+
+/** Every date these passages write, by its day, and those that are in the Hijri calendar. `said` is what somebody answered, by the day and its passage. */
+export function datesIn(passages: readonly DatedPassage[], said: ReadonlyMap<string, 'kept' | 'left'> = new Map()): { days: WrittenDay[]; hijri: WrittenPlace[] } {
   const days = new Map<string, WrittenDay>();
   const hijri: WrittenPlace[] = [];
-  for (const p of await passagesOf(tx, projectId)) {
+  for (const p of passages) {
     for (const date of writtenDates(p.text)) {
       const place: WrittenPlace = {
         passageId: p.id,
@@ -95,6 +98,11 @@ export async function writtenIn(tx: Tx, projectId: string): Promise<{ days: Writ
   }
   return { days: [...days.values()].sort((a, b) => (a.on < b.on ? -1 : 1)), hijri };
 }
+
+export const writtenIn = async (tx: Tx, projectId: string): Promise<{ days: WrittenDay[]; hijri: WrittenPlace[] }> => {
+  const said = await saidOf(tx, projectId);
+  return datesIn(await passagesOf(tx, projectId), said);
+};
 
 /** What a date can be kept as: a milestone, a delivery, something one side owes by then, or none of the project's. */
 export const KEEP_AS = ['milestone', 'delivery', 'owed', 'none'] as const;

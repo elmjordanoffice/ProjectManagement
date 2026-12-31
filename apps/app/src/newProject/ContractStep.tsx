@@ -1,64 +1,68 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { approachName, formatDate, headlines, interpolate, isolateName, joinList, type Locale } from '@almodeer/i18n';
+import { approachName, firstContractWords, headlines, interpolate, pluralise } from '@almodeer/i18n';
 import { WayPicture } from '../approach/WayPicture';
-import { Act, Acts, Go, Heading, LargeThing, Panel, Row, Rows, useLook, Words } from '../kit';
-import { Warning } from '../kit/parts/Warning';
-import { Icon } from '../ui/Icon';
-import { FileTextIcon, PencilSimpleIcon, StackIcon } from '../ui/icons';
-import { Spinner } from '../ui/Spinner';
+import { InItsWords, nextWords, WrittenDates, type SourceOf } from '../contract/WrittenDates';
+import { WrittenLine } from '../contract/WrittenLine';
+import { Act, Acts, Go, Heading, LargeThing, Panel, Row, Rows, useLook, usePage, Words, type Headline } from '../kit';
 import { isWeb } from '../ui/web';
-import { ClauseLink } from './clause';
-import type { File } from './draft';
-import { DETAIL_KEYS, type DetailKey } from './form';
+import { ContractFiles, KeptHere } from './ContractFiles';
+import { clauseAt, sourceOfClause, type KeptContract } from './kept';
+import type { Rising } from './rising';
 import { useStart } from './start';
-import { APART, Out, Word } from './Word';
 
-/** What a detail found in the contract says, in the reader's own way of writing a day. */
-const said = (locale: Locale, key: DetailKey, value: string) => (key === 'startsOn' || key === 'finishesOn' ? formatDate(locale, value, 'long') : value);
+/** From this width on the contract's files stand beside its dates, and not over them. */
+const BESIDE = 900;
+/** As tall as the step is before a file is chosen. */
+const LEAST = 360;
 
-/** The first step: the contract, or what to start from without one. */
+/**
+ * The first step: the contract, and the dates that come out of it before anything is filled in
+ * (docs/delivery-and-agile.md section 4.2). The line of the months to come stands there from the start, and the dates come onto it.
+ */
 export function ContractStep({ held }: { /** Files are held over the page. */ held: boolean }) {
-  const { layout, locale, touch } = useLook();
-  const { w, setup, draft, form, template, unread, choose, drop, go, set, begun, over } = useStart();
-  const [templates, setTemplates] = useState(false);
-  const phone = layout === 'phone';
-  const at = { locale, today: setup.today };
-  if (form.files.length)
-    return (
-      <>
-        <LargeThing says={(draft.reading === 'busy' ? headlines.newProject.reading : headlines.newProject.start)(at)} landing="step" />
-        <Files />
-        <Away />
-        <Reading />
-        <Acts>
-          {unread ? (
-            <Act
-              onPress={() => {
-                drop(unread);
-                go('details');
-              }}
-            >
-              {w.contract.blank}
-            </Act>
-          ) : (
-            <Act onPress={() => choose()}>{w.file.annex}</Act>
-          )}
-          <Act onPress={over}>{w.contract.over}</Act>
-        </Acts>
-      </>
-    );
+  const { kept, rising } = useStart();
+  const contract = rising.find((f) => f.kind === 'contract');
+  // The page keeps its height while a file goes up and is read.
+  return (
+    <View style={{ minHeight: LEAST }}>
+      {kept?.files.some((f) => f.kind === 'contract') ? <Found kept={kept} held={held} /> : contract ? <OnItsWay file={contract} /> : <Before held={held} />}
+    </View>
+  );
+}
+
+/** The one large line, what is said under it, and the line of time. All that a state of this step has is under these. */
+function Top({ says, children, days = [], sourceOf }: { says: Headline; children?: ReactNode; days?: KeptContract['days']; sourceOf?: SourceOf }) {
+  const { setup } = useStart();
   return (
     <>
-      <LargeThing says={headlines.newProject.start(at)} landing="step" />
-      {template ? (
-        <View style={{ marginTop: 20 }}>
-          <Words>{interpolate(w.contract.fromTemplate, { name: template.name })}</Words>
-          <Act onPress={() => set({ template: null })}>{w.contract.noTemplate}</Act>
-        </View>
-      ) : null}
-      <Away />
-      <View style={{ marginTop: phone ? 24 : 28, ...(phone ? null : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 24, rowGap: 8 }) }}>
+      <LargeThing says={says} landing="step" live />
+      <View style={{ marginTop: 14, maxWidth: 680, gap: 4 }}>{children}</View>
+      <View style={{ marginTop: 36 }}>
+        <WrittenLine today={setup.today} days={days} {...(sourceOf && { sourceOf })} />
+      </View>
+    </>
+  );
+}
+
+/** Nothing is chosen yet: one button, and a quiet line for whoever has no contract. */
+function Before({ held }: { held: boolean }) {
+  const { layout, locale, touch } = useLook();
+  const { w, template, choose, set, begun, over } = useStart();
+  const f = firstContractWords(locale);
+  const phone = layout === 'phone';
+  return (
+    <>
+      <Top says={headlines.newProject.start({ locale })}>
+        <Words tone="mute">{f.before}</Words>
+        {template ? (
+          <View>
+            <Words>{interpolate(w.contract.fromTemplate, { name: template.name })}</Words>
+            <Act onPress={() => set({ template: null })}>{w.contract.noTemplate}</Act>
+          </View>
+        ) : null}
+      </Top>
+      <View style={{ marginTop: 32, ...(phone ? { gap: 8 } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 24, rowGap: 8 }) }}>
         <Go wide={phone} onPress={() => choose()}>
           {w.contract.choose}
         </Go>
@@ -68,17 +72,27 @@ export function ContractStep({ held }: { /** Files are held over the page. */ he
           </Words>
         ) : null}
       </View>
-      <Words as="note" tone="mute" balance style={{ marginTop: 16 }}>
+      <Words as="note" tone="mute" balance style={{ marginTop: 14 }}>
         {w.contract.note}
       </Words>
-      <View style={{ marginTop: phone ? 28 : 56 }}>
-        <Rows>
-          <Row face={<Before icon={PencilSimpleIcon} />} name={<>{w.contract.blank}</>} note={w.contract.blankNote} open={{ onPress: () => go('details') }} caret />
-          {setup.templates.length ? <Row face={<Before icon={StackIcon} />} name={<>{w.contract.template}</>} note={w.contract.templateNote} open={{ onPress: () => setTemplates(true) }} caret /> : null}
-        </Rows>
-      </View>
-      {begun ? <Act onPress={over}>{w.contract.over}</Act> : null}
-      <Panel open={templates} onClose={() => setTemplates(false)} title={w.contract.templates}>
+      <Without>{begun ? <Act onPress={over}>{w.contract.over}</Act> : null}</Without>
+    </>
+  );
+}
+
+/** Going on with no contract, or from what the organisation saved. */
+function Without({ children }: { children?: ReactNode }) {
+  const { locale } = useLook();
+  const { w, setup, set, without } = useStart();
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={{ marginTop: 40 }}>
+      <Acts>
+        <Act onPress={without}>{w.contract.blank}</Act>
+        {setup.templates.length ? <Act onPress={() => setOpen(true)}>{w.contract.template}</Act> : null}
+        {children}
+      </Acts>
+      <Panel open={open} onClose={() => setOpen(false)} title={w.contract.templates}>
         <Rows label={w.contract.templates}>
           {setup.templates.map((one) => (
             <Row
@@ -89,143 +103,102 @@ export function ContractStep({ held }: { /** Files are held over the page. */ he
               open={{
                 onPress: () => {
                   set({ template: one.id });
-                  setTemplates(false);
-                  go('details');
+                  setOpen(false);
                 },
               }}
             />
           ))}
         </Rows>
       </Panel>
+    </View>
+  );
+}
+
+/** The contract is on its way, or can't be read. What it is called and how far it is stands with it. */
+function OnItsWay({ file }: { file: Rising }) {
+  const { locale } = useLook();
+  const { w, choose, again } = useStart();
+  const f = firstContractWords(locale);
+  const says = headlines.newProject[file.state === 'refused' ? file.why! : file.state === 'waiting' ? 'sending' : file.state];
+  return (
+    <>
+      <Top says={says({ locale })}>
+        {file.state === 'refused' ? <Words tone="mute">{f.refused[file.why!]}</Words> : file.state === 'lost' || file.state === 'failed' ? <Words tone="mute">{f[file.state]}</Words> : <Words tone="mute">{f.before}</Words>}
+      </Top>
+      <View style={{ marginTop: 32, maxWidth: 560 }}>
+        <ContractFiles />
+      </View>
+      {file.state === 'refused' ? (
+        <>
+          <View style={{ marginTop: 20 }}>
+            <Go onPress={() => choose(file)}>{w.file.other}</Go>
+          </View>
+          <Without />
+        </>
+      ) : file.state === 'lost' || file.state === 'failed' ? (
+        <View style={{ marginTop: 20 }}>
+          <Go onPress={() => again(file)}>{file.state === 'lost' ? f.now : f.again}</Go>
+        </View>
+      ) : null}
     </>
   );
 }
 
-function Before({ icon }: { icon: typeof PencilSimpleIcon }) {
-  const { c, scale } = useLook();
-  return <Icon icon={icon} size={20 * Math.min(scale, 1.6)} color={c.ink} />;
-}
-
-/** The files that are added, what each is, and why one can't be read. */
-function Files() {
-  const { m } = useLook();
-  const { w, draft, form, choose, drop, kindOf } = useStart();
-  const several = form.files.length > 1;
-  const kinds = (file: File) => (['contract', 'annex'] as const).map((kind) => ({ words: w.file.kinds[kind], on: file.kind === kind, onPress: () => kindOf(file, kind) }));
-  return (
-    <View style={{ marginTop: 28 }}>
-      <Rows label={w.file.list}>
-        {form.files.map((file) => {
-          const why = draft.refused[file.key];
-          return (
-            <Row
-              key={file.key}
-              // On its name's own line: what is said of a file that can't be read is several lines long.
-              mark={
-                <View style={{ top: 3 }}>
-                  <Before icon={FileTextIcon} />
-                </View>
-              }
-              name={file.name}
-              note={
-                <View style={{ gap: 4, paddingTop: several ? APART : 0 }}>
-                  {several ? (
-                    <Word said={interpolate(w.file.kind, { name: file.name })} groups={[kinds(file)]}>
-                      {w.file.kinds[file.kind]}
-                    </Word>
-                  ) : (
-                    <Words as="note" tone="mute">
-                      {w.file.kinds[file.kind]}
-                    </Words>
-                  )}
-                  {why ? <Said wrong>{m.documents.refusals[why]}</Said> : null}
-                  {why && file.kind === 'annex' ? (
-                    <Act small onPress={() => choose(file)}>
-                      {w.file.other}
-                    </Act>
-                  ) : null}
-                </View>
-              }
-              end={<Out label={interpolate(w.file.remove, { name: file.name })} onPress={() => drop(file)} />}
-            />
-          );
-        })}
-      </Rows>
+/** The contract's own dates: on their line, and under it each in its sentence, with its clause. */
+function Found({ kept, held }: { kept: KeptContract; held: boolean }) {
+  const { locale, layout } = useLook();
+  const { width } = usePage();
+  const { setup } = useStart();
+  const f = firstContractWords(locale);
+  const { today } = setup;
+  const at = { locale, today };
+  const sourceOf: SourceOf = (l, place) => sourceOfClause(l, clauseAt(kept, place));
+  const n = kept.days.length;
+  const lone = kept.hijri.length;
+  const beside = layout !== 'phone' && width >= BESIDE;
+  const files = (
+    <View style={beside ? { width: 304 } : { marginTop: 28 }}>
+      <ContractFiles held={held} />
+      <KeptHere />
     </View>
   );
-}
-
-/** The files that were here when the app was closed. */
-function Away() {
-  const { locale } = useLook();
-  const { w, draft } = useStart();
-  if (!draft.away.length) return null;
-  return (
-    <View style={{ marginTop: 20 }}>
-      <Words>{interpolate(w.file.away, { list: joinList(locale, draft.away.map(({ name }) => isolateName(locale, name))) })}</Words>
+  const dates = n ? (
+    <WrittenDates written={{ days: kept.days, hijri: kept.hijri }} today={today} sourceOf={sourceOf} />
+  ) : lone ? (
+    <View>
+      <Heading>{f.hijri.title}</Heading>
+      <View style={{ marginTop: 10, gap: 14 }}>
+        {kept.hijri.map((place) => (
+          <InItsWords key={`${place.passageId} ${place.start}`} place={place} sourceOf={sourceOf} />
+        ))}
+      </View>
     </View>
-  );
-}
-
-function Said({ wrong = false, children }: { wrong?: boolean; children: string }) {
-  return (
-    <View role={wrong ? 'alert' : undefined} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 6 }}>
-      {wrong ? <Warning beside="note" size={16} /> : null}
-      <Words as="note" tone={wrong ? 'ink' : 'mute'} style={{ flexShrink: 1 }}>
-        {children}
-      </Words>
-    </View>
-  );
-}
-
-/** How the reading of the contract stands, and what it found. */
-function Reading() {
-  const { locale } = useLook();
-  const { w, setup, draft, form, readAgain } = useStart();
-  const part = (children: ReactNode) => <View style={{ marginTop: 20, marginBottom: 12, gap: 4 }}>{children}</View>;
-  if (!setup.deputy) return part(<Said>{w.file.off}</Said>);
-  if (draft.reading === 'busy') return part(<BeingRead />);
-  if (draft.reading === 'stopped' || draft.reading === 'failed')
-    return part(
-      <>
-        <Said wrong={draft.reading === 'failed'}>{w.file[draft.reading]}</Said>
-        <Act onPress={readAgain}>{draft.reading === 'failed' ? w.file.again : w.file.read}</Act>
-      </>,
-    );
-  if (draft.reading !== 'done') return null;
-  const found = DETAIL_KEYS.flatMap((key) => (form.fromContract[key] ? [{ key, at: form.fromContract[key] }] : []));
-  const names: Record<DetailKey, string> = { name: w.details.name, client: w.client, startsOn: w.start, finishesOn: w.finish };
-  return part(
-    found.length ? (
-      <>
-        <Heading size="name">{w.file.found}</Heading>
-        <Rows>
-          {found.map(({ key, at }) => (
-            <Row key={key} name={<Words record="whole">{said(locale, key, at.value)}</Words>} note={names[key]} end={<ClauseLink of={at} />} />
-          ))}
-        </Rows>
-      </>
-    ) : (
-      <Said>{w.file.nothing}</Said>
-    ),
-  );
-}
-
-/** The contract is being read, whichever step the person is on. */
-export function BeingRead() {
-  const { w, stopReading } = useStart();
+  ) : null;
   return (
     <>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 20 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 }}>
-          <Spinner label={null} />
-          <Words weight="500" style={{ flexShrink: 1 }}>
-            {w.file.reading}
-          </Words>
+      <Top says={n ? headlines.contract.names(at, { n }) : lone ? headlines.newProject.hijri(at) : headlines.newProject.noDate(at)} days={kept.days} sourceOf={sourceOf}>
+        {n ? (
+          <>
+            <Words>{nextWords(locale, today, kept.days, sourceOf)}</Words>
+            <Words tone="mute">{setup.deputy ? f.later : f.alone}</Words>
+          </>
+        ) : lone ? (
+          <Words>{`${pluralise(locale, f.hijri.said, lone)} ${f.hijri.yours}`}</Words>
+        ) : (
+          <Words>{`${pluralise(locale, f.none.said, kept.files.reduce((sum, one) => sum + one.clauses, 0))} ${f.none.annex}`}</Words>
+        )}
+      </Top>
+      {beside ? (
+        <View style={{ marginTop: 36, flexDirection: 'row', columnGap: 48, alignItems: 'flex-start' }}>
+          <View style={{ flex: 1, minWidth: 0 }}>{dates}</View>
+          {files}
         </View>
-        <Act onPress={stopReading}>{w.file.stop}</Act>
-      </View>
-      <Said>{w.file.keeps}</Said>
+      ) : (
+        <>
+          {files}
+          {dates ? <View style={{ marginTop: 36 }}>{dates}</View> : null}
+        </>
+      )}
     </>
   );
 }

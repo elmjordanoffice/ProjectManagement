@@ -49,7 +49,6 @@ export const projectsAr: typeof projectsEn = {
 
   newProject: {
     title: 'مشروع جديد',
-    noProjectsBody: 'ابدأ مشروعًا من عقده، أو من قالب.',
   },
 
   settings: {

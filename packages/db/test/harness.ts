@@ -217,6 +217,7 @@ export async function prepareTestDatabase(): Promise<void> {
     await insertPortfolio(c);
     await insertOtherBenefits(c, { org: OTHER.org, project: OTHER.project, person: OTHER.person, userId: OTHER.pm.id });
     await insertClosure(c);
+    await insertNewProjectFile(c);
     await insertOtherConversation(c, { org: OTHER.org, project: OTHER.project, person: OTHER.person, task: OTHER.taskA, userId: OTHER.pm.id });
     const p = await c.query('select id, text from passage where document_id = $1 and length(text) > 40 order by ordinal limit 1', [DEMO.docContract]);
     READING.passage = p.rows[0].id;
@@ -693,6 +694,15 @@ async function insertClosure(c: pg.Client): Promise<void> {
   ]);
 }
 
+/** A contract somebody of the other organisation chose for a project that isn't started, so what waits there has a row to miss. */
+async function insertNewProjectFile(c: pg.Client): Promise<void> {
+  await c.query(
+    `insert into new_project_file (id, org_id, person, kind, title, file_name, file_size, file_key, sha256, language, page_count, text, page_starts, passages)
+     values (app.uuidv7(), $1, $2, 'contract', 'Other draft', 'other-draft.pdf', 10, $3, repeat('9', 64), 'en', 1, 'Other terms.', '{0}', '[]')`,
+    [OTHER.org, OTHER.pm.id, `${OTHER.org}/${'9'.repeat(64)}`],
+  );
+}
+
 export type Role = 'app' | 'auth' | 'owner';
 
 /** A connection as one of the database roles, with helpers to run statements in a request context. */
@@ -862,6 +872,8 @@ export const TENANT_TABLES = [
   // Step 3g-a: the project conversation.
   ...CONVERSATION_TABLES,
   'message_proposal',
+  // The contract chosen before its project exists (migration 0211).
+  'new_project_file',
 ] as const;
 
 export function orgColumn(table: (typeof TENANT_TABLES)[number]): string {

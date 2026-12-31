@@ -49,7 +49,8 @@ const LONGEST = 80;
 function dutyIn(name: string): string {
   const said = DUTY.exec(name)?.[0];
   if (!said) return name.replace(DUTY_AR, '');
-  const what = name.slice(said.length);
+  // "shall have the environment ready" is the environment, ready.
+  const what = name.slice(said.length).replace(/^have\s+(?!been\b)/iu, '');
   if (/^(?:be|have been)\b/iu.test(what)) return said.replace(/\s\S+(?:\s+to)?\s+$/u, '');
   return what.charAt(0).toUpperCase() + what.slice(1);
 }

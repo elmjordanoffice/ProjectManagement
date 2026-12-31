@@ -22,10 +22,12 @@ export function useWritten(on: boolean) {
   return useQuery(trpc.reading.written.queryOptions({ projectId: project?.id ?? '' }, { enabled: on && !!project }));
 }
 
-const sourceOf = (locale: Locale, p: WrittenPlace): Source | null => clauseSource(locale, wordsOf(p));
+/** Where a date's clause is read: in its document, unless the page has another way to it. */
+export type SourceOf = (locale: Locale, place: WrittenPlace) => Source | null;
+export const inDocument: SourceOf = (locale, p) => clauseSource(locale, wordsOf(p));
 
 /** A sentence with its date set apart and held on one line, and the clause it stands in. */
-function InItsWords({ place }: { place: WrittenPlace }) {
+export function InItsWords({ place, sourceOf = inDocument }: { place: WrittenPlace; sourceOf?: SourceOf | undefined }) {
   const { locale } = useLook();
   const source = sourceOf(locale, place);
   const { sentence, day, language, cut } = place;
@@ -44,7 +46,7 @@ function pressed(line: string, sources: readonly Source[]): ReactNode[] {
 }
 
 /** Under "The contract names 10 dates": which of them is next, and that nobody has added a word. */
-export function nextWords(locale: Locale, today: string, days: readonly WrittenDay[]): string {
+export function nextWords(locale: Locale, today: string, days: readonly WrittenDay[], sourceOf: SourceOf = inDocument): string {
   const w = contractPageWords(locale).written;
   const next = byDay(days, today).coming[0];
   if (!next) return `${w.allPassed} ${w.copied}`;
@@ -54,7 +56,7 @@ export function nextWords(locale: Locale, today: string, days: readonly WrittenD
 }
 
 /** The dates that weren't converted are said, never passed over. */
-function Hijri({ places }: { places: Written['hijri'] }) {
+function Hijri({ places, sourceOf }: { places: Written['hijri']; sourceOf: SourceOf }) {
   const { locale } = useLook();
   const w = contractPageWords(locale).written;
   if (!places.length) return null;
@@ -67,23 +69,25 @@ function Hijri({ places }: { places: Written['hijri'] }) {
 }
 
 /** The dates in the order they come, and under them those that have passed. */
-export function WrittenDates({ written, today }: { written: Written; today: string }) {
+export function WrittenDates({ written, today, sourceOf = inDocument }: { written: Written; today: string; sourceOf?: SourceOf }) {
   const { locale, layout } = useLook();
   const w = contractPageWords(locale).written;
   const [all, setAll] = useState(false);
   const rest = useRest();
   const { coming, passed } = byDay(written.days, today);
-  const most = layout === 'phone' ? 4 : 8;
+  // Two or three more are shown with the rest: a button for them would be as tall as they are.
+  const some = layout === 'phone' ? 4 : 8;
+  const most = written.days.length <= some + (layout === 'phone' ? 1 : 3) ? written.days.length : some;
   const first = all ? coming : coming.slice(0, most);
   const last = all ? passed : passed.slice(0, Math.max(0, most - first.length));
   return (
     <View>
       <Heading>{w.title}</Heading>
-      <Days days={first} today={today} />
+      <Days days={first} today={today} sourceOf={sourceOf} />
       {last.length ? (
         <View style={{ marginTop: 28 }}>
           <Heading size="name">{w.passed}</Heading>
-          <Days days={last} today={today} />
+          <Days days={last} today={today} sourceOf={sourceOf} />
         </View>
       ) : null}
       {first.length + last.length < written.days.length ? (
@@ -93,12 +97,12 @@ export function WrittenDates({ written, today }: { written: Written; today: stri
           </Act>
         </View>
       ) : null}
-      <Hijri places={written.hijri} />
+      <Hijri places={written.hijri} sourceOf={sourceOf} />
     </View>
   );
 }
 
-function Days({ days, today }: { days: readonly WrittenDay[]; today: string }) {
+function Days({ days, today, sourceOf }: { days: readonly WrittenDay[]; today: string; sourceOf: SourceOf }) {
   const { c, locale, scale } = useLook();
   const { width } = usePage();
   const w = contractPageWords(locale).written;
@@ -115,7 +119,7 @@ function Days({ days, today }: { days: readonly WrittenDay[]; today: string }) {
               {slipDay({ locale, today }, d.on)}
             </Words>
             <View style={beside ? { flex: 1, minWidth: 0, gap: 2 } : { gap: 2 }}>
-              <InItsWords place={place!} />
+              <InItsWords place={place!} sourceOf={sourceOf} />
               {also.length ? (
                 <Words as="note" tone="mute">
                   {pressed(interpolate(w.also, { clause: joinList(locale, also.map((s) => s.label)) }), also)}

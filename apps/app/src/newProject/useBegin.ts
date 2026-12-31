@@ -1,20 +1,20 @@
 /**
- * Starting the project that is filled in, and seeing it through (docs/delivery-and-agile.md section 4.2). What came of it stands
- * on its page while that is open. Once the page was left, it is said over whichever page the person is on by then, and the project
- * open there stays open: theirs is one press away.
+ * Starting the project that is filled in, and seeing it through (docs/delivery-and-agile.md section 4.2). It opens on its Contract,
+ * where the dates that the person has just seen go on being the page. Once this page was left, it is said over whichever page the
+ * person is on by then, and the project open there stays open: theirs is one press away.
  */
-import { useRouter } from 'expo-router';
-import { interpolate, isolateName, joinList, personName, pluralise } from '@almodeer/i18n';
+import { useRouter, type Href } from 'expo-router';
+import { interpolate, isolate, joinList, personName, pluralise } from '@almodeer/i18n';
 import { useLook } from '../kit';
 import { saveErrorText } from '../lib/readErrorText';
 import { errorCode, openOrg } from '../lib/trpc';
-import { NEW_PROJECT } from '../shell/navOrder';
+import { NEW_PROJECT, PAGE_HREF } from '../shell/navOrder';
 import { useSession } from '../state/session';
 import { useToast } from '../ui';
 import { useStartProject } from './data';
 import { draftKey, draftOf, keepDraft } from './draft';
 import { createInput } from './form';
-import { goingOf, isWatched, keepGoing, leftOf } from './going';
+import { goingOf, isWatched, keepGoing } from './going';
 import type { Made } from './project';
 import type { SoFarFacts } from './SoFar';
 import { useStart } from './start';
@@ -25,53 +25,54 @@ const NAMED = 3;
 export function useBegin(manager: SoFarFacts['manager']): { busy: boolean; refusal: string | null; error: unknown; begin: () => void } {
   const { locale, m } = useLook();
   const { org, me, setOrg, setProject } = useSession();
-  const { w, setup, draft, form, way, sprints, going } = useStart();
-  const { start } = useStartProject();
+  const { w, setup, draft, form, way, going, kept } = useStart();
+  const start = useStartProject();
   const router = useRouter();
   const toast = useToast();
   const key = draftKey(org.id, me.user.id);
-  const project = form.name.trim();
+  const project = isolate(form.name.trim());
   /** Why the server refused it, where that is a thing to put right here. */
   const refusalOf = (error: unknown): string | null =>
-    ({ notAllowed: w.refused.notAllowed, clientNeeded: w.refused.clientNeeded, duplicate: w.refused.duplicate, codeTaken: interpolate(w.details.codeTaken, { code: form.code }) })[errorCode(error) ?? ''] ?? null;
+    ({ notAllowed: w.refused.notAllowed, clientNeeded: w.refused.clientNeeded, duplicate: w.refused.duplicate, filesChanged: w.refused.filesChanged, codeTaken: interpolate(w.details.codeTaken, { code: form.code }) })[errorCode(error) ?? ''] ?? null;
 
-  /** Back to it from the page the person is on by then, which may be in another organisation. */
-  const back = () => (openOrg() === org.id ? router.push(NEW_PROJECT) : setOrg(org.id, NEW_PROJECT));
-  const open = (made: Made) => {
-    setOrg(org.id);
-    setProject(made.id);
+  /** From the page the person is on by then, which may be in another organisation. */
+  const goTo = (to: string) => (openOrg() === org.id ? router.push(to as Href) : setOrg(org.id, to as Href));
+  const open = (made: Made, page: string) => {
+    setProject(made.id, { stay: true });
+    goTo(page);
   };
 
-  const sayStarted = (made: Made) => {
-    const { files, people } = leftOf(made);
-    const count = files.length + people.length;
-    if (!count) {
-      toast.success(interpolate(w.away.started, { project }), made.joined ? { label: w.ready.open, run: () => open(made) } : undefined);
-      return;
-    }
-    const left = [...files.map((name) => isolateName(locale, name)), ...people.map((name) => interpolate(w.away.invitation, { name: personName(locale, name) }))];
-    const words = count > NAMED ? pluralise(locale, w.away.withoutMany, count, { project }) : interpolate(w.away.without, { project, list: joinList(locale, left) });
-    toast.error(words, { label: w.away.see, run: back });
+  /** `here`: the project's own page is opening. */
+  const sayStarted = (made: Made, here: boolean) => {
+    const { notInvited: names } = made;
+    if (names.length) {
+      const words = names.length > NAMED ? pluralise(locale, w.away.uninvitedMany, names.length, { project }) : interpolate(w.away.uninvited, { project, list: joinList(locale, names.map((name) => personName(locale, name))) });
+      toast.error(words, { label: w.away.people, run: () => open(made, PAGE_HREF.team) });
+    } else toast.success(interpolate(made.already ? w.away.already : w.away.started, { project }), here || !made.joined ? undefined : { label: w.away.open, run: () => open(made, PAGE_HREF.contract) });
   };
 
   const run = async () => {
-    keepGoing(key, { state: 'going', draft });
+    keepGoing(key, { state: 'going', draft, kept });
     try {
-      // The project is there from here on, so there is no draft of it to start again.
-      const made = await start(createInput(form, setup.templates, locale), form.managerId === null ? form.files : [], () => keepDraft(key, null));
+      const made = await start(createInput(form, setup.templates, locale, kept?.files.map(({ id }) => id) ?? []));
       const seen = isWatched(key);
-      const { files, people } = leftOf(made);
-      keepGoing(key, seen || files.length + people.length ? { state: 'started', started: { made, form, way, sprints, manager } } : null);
-      if (!seen) sayStarted(made);
+      // The project is there, so there is no draft of it to start again.
+      keepGoing(key, !seen ? null : made.joined ? { state: 'opens', draft, kept } : { state: 'theirs', started: { made, form, way, manager, contract: !!kept } });
+      keepDraft(key, null);
+      if (seen && made.joined) {
+        setProject(made.id, { stay: true });
+        router.replace(PAGE_HREF.contract as Href);
+      }
+      if (!seen || made.joined) sayStarted(made, seen);
     } catch (error) {
       const taken = errorCode(error) === 'codeTaken';
       const now = draftOf(key);
       if (taken && now) keepDraft(key, { ...now, taken: [...now.taken, form.code], step: 'details' });
       // Said at the code itself, where its page is open.
       keepGoing(key, taken ? null : { state: 'refused', error });
-      if (!isWatched(key)) toast.error(interpolate(w.away.refused, { project, why: refusalOf(error) ?? saveErrorText({ m }, error) }), { label: w.away.back, run: back });
+      if (!isWatched(key)) toast.error(interpolate(w.away.refused, { project, why: refusalOf(error) ?? saveErrorText({ m }, error) }), { label: w.away.back, run: () => goTo(NEW_PROJECT) });
     }
   };
   const error = going?.state === 'refused' ? going.error : null;
-  return { busy: going?.state === 'going', refusal: error ? refusalOf(error) : null, error, begin: () => void (goingOf(key)?.state === 'going' || run()) };
+  return { busy: going?.state === 'going' || going?.state === 'opens', refusal: error ? refusalOf(error) : null, error, begin: () => void (goingOf(key)?.state === 'going' || run()) };
 }

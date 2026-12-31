@@ -1254,6 +1254,24 @@ export const headlines = {
     start: fixed(['Start with', 'the contract'], ['البداية', 'من العقد']),
     /** The contract is being read. */
     reading: fixed(['Reading', 'the contract'], ['تجري قراءة', 'العقد']),
+    /** It is still on its way to the server, which can take a while on a slow line. */
+    sending: fixed(['Sending', 'the contract'], ['يُرسَل', 'العقد']),
+    /** It was read, and no day is written in it. Its dates have a form of their own (`contract.names`). */
+    noDate: fixed(['The contract', 'names no date'], ['لا يذكر العقد', 'أي موعد']),
+    /** All the days it writes are in the Hijri calendar. */
+    hijri: fixed(['Its dates are', 'in the Hijri calendar'], ['مواعيد العقد', 'بالتقويم الهجري']),
+    /** The line broke before it had arrived. */
+    lost: fixed(['The connection', 'dropped'], ['انقطع', 'الاتصال']),
+    /** It arrived, and wasn't kept. */
+    failed: fixed(['The contract', 'wasn’t added'], ['لم يُضف', 'العقد']),
+    /** Why the file that was chosen can't be read. */
+    scanned: fixed(['This file', 'is a scan'], ['هذا الملف', 'نسخة ممسوحة']),
+    password: fixed(['This file', 'has a password'], ['هذا الملف', 'محمي بكلمة مرور']),
+    too_large: fixed(['This file', 'is too large'], ['حجم الملف', 'أكبر من اللازم']),
+    too_many_pages: fixed(['This file has', 'too many pages'], ['صفحات الملف', 'أكثر من اللازم']),
+    unsupported: fixed(['This kind of file', 'can’t be read'], ['لا يمكن قراءة', 'هذا النوع']),
+    unreadable: fixed(['This file', 'can’t be opened'], ['لا يمكن فتح', 'هذا الملف']),
+    empty: fixed(['This file', 'is empty'], ['هذا الملف', 'فارغ']),
     /** The project's own facts. */
     about: fixed(['Check the name', 'and the dates'], ['مراجعة الاسم', 'والموعدين']),
     /** The same, without a contract. */

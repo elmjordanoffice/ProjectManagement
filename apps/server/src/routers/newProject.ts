@@ -3,8 +3,8 @@
  * sheet offers, creating a project, and, once the contract is read, adding its milestones to the
  * Schedule. Creating goes through app.create_project, which admits whoever the organisation allows
  * and never a guest, and writes the project, our party, the client's party and the project manager in
- * one transaction; the people of the sheet's third step are added in the same request, and their
- * invitations and the contract's upload follow as their own requests (section 4.2).
+ * one transaction. In the same one the contract that waits for it moves in (newProject/files.ts), the
+ * people of the page's third step are added, and each with an address is invited (section 4.2).
  */
 import { sql, type Tx } from '@almodeer/db';
 import {
@@ -14,6 +14,7 @@ import {
   TEMPLATE_SETTINGS,
   approachOf,
   itemTitle,
+  orgRoleForProjectInvite,
   type BuiltInTemplate,
   type DeliveryApproach,
   type ProjectRole,
@@ -23,7 +24,11 @@ import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { requireManager } from '../access';
 import { clauseOf, currentFacts } from '../living/load';
+import { fault, log } from '../logger';
+import { forgetKept, hasKept, keptContract, openKeptContract } from '../newProject/files';
 import { POSITION_GAP, todayIn } from '../plan/snapshot';
+import { queueReading } from '../reading/shared';
+import { invite } from '../team/invite';
 import { orgProcedure, router } from '../trpc';
 
 const date = z.iso.date();
@@ -59,11 +64,22 @@ const createInput = z
       .max(50),
     /** The language a built-in template's definition of done is written in: the person's own. */
     language: z.enum(['en', 'ar']),
+    /** The files that wait for this project, all of those the person has here (`kept`). */
+    files: z.array(z.uuid()).max(10).default([]),
+    /** Whether everyone with an address is invited with it. */
+    invite: z.boolean().default(false),
   })
   .refine((v) => !v.startsOn || !v.finishesOn || v.finishesOn >= v.startsOn, { message: 'finishBeforeStart', path: ['finishesOn'] });
 
 async function canCreate(tx: Tx): Promise<boolean> {
   return (await tx.execute<{ ok: boolean }>(sql`select app.can_create_project() as ok`)).rows[0]?.ok === true;
+}
+
+/** A new project's two sides, and whether whoever made it manages it. */
+async function sidesOf(tx: Tx, projectId: string): Promise<{ ourPartyId: string; clientPartyId: string | null; joined: boolean }> {
+  const parties = (await tx.execute<{ id: string; kind: 'internal' | 'client' }>(sql`select id, kind from party where project_id = ${projectId} order by created_at`)).rows;
+  const joined = (await tx.execute<{ ok: boolean }>(sql`select app.manages_project(${projectId}) as ok`)).rows[0]?.ok === true;
+  return { ourPartyId: parties.find((p) => p.kind === 'internal')!.id, clientPartyId: parties.find((p) => p.kind === 'client')?.id ?? null, joined };
 }
 
 /**
@@ -94,9 +110,12 @@ async function contractMilestones(tx: Tx, projectId: string) {
 }
 
 export const newProjectRouter = router({
-  /** Whether the person may create a project here, and may name someone else its project manager (section 4.1). */
+  /**
+   * Whether the person may create a project here, and may name someone else its project manager (section 4.1); and whether a contract
+   * of theirs waits for one, which is told without opening it.
+   */
   access: orgProcedure.query(({ ctx }) =>
-    ctx.run(async (tx) => ({ canCreate: await canCreate(tx), namesManager: ctx.orgRole === 'owner' || ctx.orgRole === 'admin' })),
+    ctx.run(async (tx) => ({ canCreate: await canCreate(tx), namesManager: ctx.orgRole === 'owner' || ctx.orgRole === 'admin', contractWaits: await hasKept(tx) })),
   ),
 
   /**
@@ -128,15 +147,30 @@ export const newProjectRouter = router({
     }),
   ),
 
+  /** The contract the person chose for their next project here, with its dates and what it says of the project. Null while there is none. */
+  kept: orgProcedure.query(({ ctx }) => ctx.run(openKeptContract)),
+
+  /** Deletes an annex of it, or with null all of it and its stored files. Returns what is left. */
+  forget: orgProcedure.input(z.object({ file: z.uuid().nullable() })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      await forgetKept(tx, input.file);
+      return keptContract(tx);
+    }),
+  ),
+
   /**
-   * Creates the project (section 4.2): app.create_project in one transaction with the people of the
-   * third step, each a person on our side or the client's, and whether the client takes part in the
-   * sprints. Only the project manager adds people, so an owner or admin who names someone else adds
-   * none: the project manager does, once it is theirs. Returns the project, its parties and its people,
-   * for the invitations and the upload that follow.
+   * Creates the project (section 4.2): app.create_project in one transaction with the contract that
+   * waits for it, the people of the third step, each a person on our side or the client's, their
+   * invitations, and whether the client takes part in the sprints. If any of it is refused there is no
+   * project, and the contract waits as before; an invitation alone may be refused and is then named.
+   * Only the project manager adds people, so an owner or admin who names someone else adds none: the
+   * project manager does, once it is theirs, and finds the contract there. Where the project was
+   * already made with these files, by a second press or in another window, that one is returned.
    */
   create: orgProcedure.input(createInput).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
+      const already = (await tx.execute<{ id: string | null }>(sql`select app.hold_new_project_files(${sql.param(input.files)}::uuid[]) as id`)).rows[0]!.id;
+      if (already) return { projectId: already, ...(await sidesOf(tx, already)), people: [], invited: [], notInvited: [], already: true };
       const builtIn = (BUILT_IN_TEMPLATES as readonly string[]).includes(input.template) ? TEMPLATE_SETTINGS[input.template as BuiltInTemplate] : null;
       const stored = input.approach === 'later' ? null : APPROACH_STORED[input.approach];
       const lines = builtIn && stored?.cadence ? builtIn.definitionOfDone.map((l) => doneLineText(input.language, l)) : null;
@@ -147,21 +181,29 @@ export const newProjectRouter = router({
                                         ${lines ? JSON.stringify(lines) : null}::jsonb, ${builtIn ? (stored?.cadence ?? null) : null}) as id`,
         )
       ).rows[0]!.id;
-      const parties = (
-        await tx.execute<{ id: string; kind: 'internal' | 'client' }>(sql`select id, kind from party where project_id = ${projectId} order by created_at`)
-      ).rows;
-      const ours = parties.find((p) => p.kind === 'internal')!.id;
-      const client = parties.find((p) => p.kind === 'client')?.id ?? null;
-      const manages = (await tx.execute<{ ok: boolean }>(sql`select app.manages_project(${projectId}) as ok`)).rows[0]?.ok === true;
-      const people: { personId: string; partyId: string; email: string | null; role: ProjectRole }[] = [];
-      if (manages) {
+      const sides = await sidesOf(tx, projectId);
+      const people: { personId: string; partyId: string; name: string; email: string | null; role: ProjectRole }[] = [];
+      const invited: string[] = [];
+      const notInvited: string[] = [];
+      if (sides.joined) {
         for (const person of input.people) {
-          const partyId = person.role === 'client_rep' ? client : ours;
+          const partyId = person.role === 'client_rep' ? sides.clientPartyId : sides.ourPartyId;
           if (!partyId) throw new TRPCError({ code: 'BAD_REQUEST', message: 'clientNeeded' });
           const personId = (
             await tx.execute<{ id: string }>(sql`select app.add_person(${projectId}, ${partyId}, ${person.name}, ${person.roleTitle}, ${person.email}) as id`)
           ).rows[0]!.id;
-          people.push({ personId, partyId, email: person.email, role: person.role });
+          people.push({ personId, partyId, name: person.name, email: person.email, role: person.role });
+        }
+        for (const { name, email, role, partyId } of input.invite ? people : []) {
+          if (!email) continue;
+          try {
+            // Each in a savepoint of its own: one that is refused leaves the project and the others as they are.
+            await tx.transaction((one) => invite(one, ctx, { email, orgRole: orgRoleForProjectInvite(role, false), projectId, projectRole: role, partyId: role === 'client_rep' ? partyId : undefined }));
+            invited.push(name);
+          } catch (error) {
+            if (!(error instanceof TRPCError)) log('warn', 'new_project.invitation_failed', fault(error));
+            notInvited.push(name);
+          }
         }
         if (stored?.cadence && input.clientPart === 'with_client') {
           const s = (await tx.execute<{ version: number; sprint_weeks: number; estimates: string }>(sql`select version, sprint_weeks, estimates from agile_setup where project_id = ${projectId}`))
@@ -171,7 +213,10 @@ export const newProjectRouter = router({
       } else if (input.people.length > 0) {
         throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
       }
-      return { projectId, ourPartyId: ours, clientPartyId: client, people, joined: manages };
+      const files = (await tx.execute<{ n: number }>(sql`select app.move_new_project_files(${projectId}) as n`)).rows[0]!.n;
+      // Deputy reads it once, here. For another manager's project that is theirs to ask for.
+      if (files > 0 && sides.joined && ctx.ai().available) await queueReading(tx, ctx.orgId, projectId);
+      return { projectId, ...sides, people, invited, notInvited, already: false };
     }),
   ),
 

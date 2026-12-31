@@ -2,27 +2,26 @@ import { describe, expect, it } from 'vitest';
 import { createInput, emptyForm, fillFromContract, typed, update, type ContractDetails } from './form';
 
 /**
- * A new project's details filled from the contract's reading (docs/delivery-and-agile.md section 4.2): the
- * reading fills what the person has not typed, with the clause it stands in, and never changes what they
- * typed; a detail the reading does not hold stays empty.
+ * A new project's details filled from its contract (docs/delivery-and-agile.md section 4.2): the contract
+ * fills what the person has not typed, with the clause it stands in, and never changes what they typed; a
+ * detail that the contract does not say stays empty.
  */
 const CODES = new Set(['QPP']);
-const contract = [{ key: 'f1', file: null, name: 'wadi-ghaim-contract.docx', kind: 'contract' as const }];
 const READ: ContractDetails = {
   name: { value: 'Wadi Ghaim refill app', clause: '1.1', quote: 'for the Wadi Ghaim refill app', text: 'for the Wadi Ghaim refill app', document: 'wadi-ghaim-contract' },
   client: { value: 'Wadi Ghaim Pharmacies', clause: '1.1', quote: 'Wadi Ghaim Pharmacies ("the Customer")', text: 'Wadi Ghaim Pharmacies ("the Customer")', document: 'wadi-ghaim-contract' },
   startsOn: { value: '2027-01-03', clause: '2.1', quote: 'The Agreement starts on 3 January 2027', text: 'The Agreement starts on 3 January 2027', document: 'wadi-ghaim-contract' },
   finishesOn: { value: '2027-07-29', clause: '3.4', quote: 'complete the rollout to every branch by 29 July 2027', text: 'complete the rollout to every branch by 29 July 2027', document: 'wadi-ghaim-contract' },
 };
-const start = () => update(emptyForm<null>('Sarab Systems'), { files: contract }, CODES);
+const start = () => emptyForm('Sarab Systems');
 
-describe('the details the reading fills (section 4.2)', () => {
+describe('the details the contract fills (section 4.2)', () => {
   it('fills every empty field, marked with its clause, and the short code follows the name', () => {
     const form = fillFromContract(start(), READ, CODES);
     expect([form.name, form.client, form.startsOn, form.finishesOn, form.code]).toEqual(['Wadi Ghaim refill app', 'Wadi Ghaim Pharmacies', '2027-01-03', '2027-07-29', 'WGR']);
     expect(Object.keys(form.fromContract).sort()).toEqual(['client', 'finishesOn', 'name', 'startsOn']);
     expect(form.fromContract.startsOn?.clause).toBe('2.1');
-    expect(createInput(form, [], 'en')).toMatchObject({ name: 'Wadi Ghaim refill app', client: 'Wadi Ghaim Pharmacies', startsOn: '2027-01-03', finishesOn: '2027-07-29', code: 'WGR' });
+    expect(createInput(form, [], 'en', [])).toMatchObject({ name: 'Wadi Ghaim refill app', client: 'Wadi Ghaim Pharmacies', startsOn: '2027-01-03', finishesOn: '2027-07-29', code: 'WGR' });
   });
 
   it('never changes what the person typed, and fills the rest', () => {
@@ -39,7 +38,7 @@ describe('the details the reading fills (section 4.2)', () => {
     expect([form.startsOn, form.typedDays.startsOn, form.finishesOn]).toEqual([null, '4 Ap', '2027-07-29']);
   });
 
-  it('leaves empty what the reading does not hold: nothing is invented', () => {
+  it('leaves empty what the contract does not say: nothing is invented', () => {
     const form = fillFromContract(start(), { ...READ, name: null, finishesOn: null }, CODES);
     expect([form.name, form.finishesOn]).toEqual(['', null]);
     expect(form.fromContract.name).toBeUndefined();
@@ -52,5 +51,15 @@ describe('the details the reading fills (section 4.2)', () => {
     expect(changed.client).toBe('Wadi Ghaim Pharmacies Co.');
     expect(changed.fromContract.client).toBeUndefined();
     expect(changed.fromContract.name).toBeDefined();
+  });
+  it('takes out again what an annex no longer lets it say, and leaves what the person wrote', () => {
+    const form = fillFromContract(start(), READ, CODES);
+    const mine = update(form, typed(form, 'client', 'Wadi Ghaim Pharmacies Co.'), CODES);
+    // The annex names another last day than the contract, so neither is the finish, and it says nothing else.
+    const after = fillFromContract(mine, { ...READ, finishesOn: null }, CODES);
+    expect([after.finishesOn, after.fromContract.finishesOn]).toEqual([null, undefined]);
+    expect([after.name, after.startsOn, after.client]).toEqual(['Wadi Ghaim refill app', '2027-01-03', 'Wadi Ghaim Pharmacies Co.']);
+    const corrected = fillFromContract(mine, { ...READ, finishesOn: { ...READ.finishesOn!, value: '2027-08-31', clause: 'B.4' } }, CODES);
+    expect([corrected.finishesOn, corrected.fromContract.finishesOn?.clause]).toEqual(['2027-08-31', 'B.4']);
   });
 });

@@ -1,17 +1,16 @@
 /**
- * Starting a project (docs/delivery-and-agile.md section 4.2): whether the person may, what the page offers, reading the
- * contract for its details, and starting it (`project.ts`).
+ * Starting a project (docs/delivery-and-agile.md section 4.2): whether the person may, what the page offers, sending its
+ * contract, and starting it (`project.ts`).
  */
-import { useMemo } from 'react';
 import { Platform } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AppRouterOutputs } from '@almodeer/server/router';
-import type { PickedFile } from '../lib/files';
 import { sendForm } from '../lib/send';
-import { useTRPC } from '../lib/trpc';
+import { errorCode, openOrg, useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
-import type { ContractClause, ContractDetails, FileRow } from './form';
-import { projectIn, type Made } from './project';
+import type { KeptContract } from './kept';
+import { startIn, type Made } from './project';
+import type { Sends } from './rising';
 
 export type NewProjectSetup = AppRouterOutputs['newProject']['setup'];
 
@@ -30,73 +29,58 @@ export function useNewProjectSetup() {
 /** Why a file can't be read, as the server names it. */
 export type Unreadable = 'scanned' | 'password' | 'too_large' | 'too_many_pages' | 'unsupported' | 'unreadable' | 'empty';
 
-export interface ReadContract {
-  details: ContractDetails;
-  /** The clauses that speak of how the work is to run. */
-  ways: ContractClause[];
-  refused: { name: string; reason: Unreadable }[];
-}
+/** Why the server couldn't take a file that has arrived. */
+const NOT_READ: ReadonlySet<string> = new Set<Unreadable>(['scanned', 'password', 'too_large', 'too_many_pages', 'unsupported', 'unreadable', 'empty']);
 
 /**
- * Reads the contract for the project's details (section 4.2), when Deputy is on: the server reads the files as they are and
- * keeps nothing; once the project exists they are uploaded and read again there. Null when it couldn't read them now.
+ * Sends a file of the contract to where the server keeps it for the person who chose it, and nobody else (`newProject/kept.ts`). It is read
+ * there at once, by code, so the answer holds its dates. All of it belongs to the organisation it was chosen in. Where another
+ * window was first the file isn't added, and the answer holds what is there.
  */
-export async function readContract(files: readonly FileRow<PickedFile>[], signal: AbortSignal): Promise<ReadContract | null> {
-  const form = new FormData();
-  for (const { file, kind } of files) {
+export const sendsTo =
+  (org: string): Sends =>
+  async ({ file, kind }, onSent, signal) => {
+    const form = new FormData();
     if (Platform.OS === 'web' && file.file) form.append('file', file.file, file.name);
+    // React Native's FormData reads a file part from a URI.
     else form.append('file', { uri: file.uri, name: file.name, type: file.mimeType ?? 'application/octet-stream' } as unknown as Blob);
     form.append('kind', kind);
-  }
-  try {
-    const { ok, body } = await sendForm<ReadContract>('/api/new-project/details', form, { signal });
-    return ok ? (body as ReadContract) : null;
-  } catch {
-    return null;
-  }
-}
+    const { ok, body } = await sendForm<KeptContract & { kept: KeptContract | null }>('/api/new-project/files', form, { org, signal, onSent });
+    if (ok) return { kept: body as KeptContract, added: true };
+    if (body.error === 'another') return { kept: body.kept ?? null, added: false };
+    return body.error && NOT_READ.has(body.error) ? { refused: body.error as Unreadable } : { failed: true };
+  };
 
-/** Starts the project, and tries again what didn't follow it. */
-export function useStartProject() {
+/** The kept contract as the server has just said it is, where the organisation it belongs to is still the one open. */
+export function useKeeps(): (kept: KeptContract | null) => void {
   const trpc = useTRPC();
   const qc = useQueryClient();
   const org = useSession().org.id;
-  return useMemo(() => {
-    const { start, invite, upload } = projectIn(org);
-    return {
-      invite,
-      upload,
-      start: async (...asked: Parameters<typeof start>): Promise<Made> => {
-        const made = await start(...asked);
-        await Promise.all([qc.invalidateQueries(trpc.projects.list.queryFilter()), qc.invalidateQueries(trpc.organisation.pathFilter()), qc.invalidateQueries(trpc.portfolio.pathFilter())]);
-        // The new one can be opened only once the person's own projects hold it.
-        await qc.refetchQueries(trpc.projects.list.queryFilter());
-        return made;
-      },
-    };
-  }, [org, qc, trpc]);
+  return (kept) => {
+    if (openOrg() !== org) return;
+    qc.setQueryData(trpc.newProject.kept.queryKey(), kept);
+    qc.setQueryData(trpc.newProject.access.queryKey(), (was) => was && { ...was, contractWaits: !!kept });
+  };
 }
 
-/** How the reading of the new project's contract stands, and how many of its facts wait to be reviewed. */
-export type ReadingStands = { kind: 'off' | 'unread' | 'reading' } | { kind: 'found'; count: number };
-
-function standsOf(state: AppRouterOutputs['reading']['state'] | undefined): ReadingStands {
-  if (!state) return { kind: 'reading' };
-  const { ai, run, counts, documents } = state;
-  if (!ai.available) return { kind: 'off' };
-  if (run?.status === 'succeeded') return { kind: 'found', count: counts?.proposed ?? 0 };
-  // Nothing is left to read when none of its files could be.
-  return run?.status === 'failed' || (!run && documents.pending === 0 && documents.parsed === 0) ? { kind: 'unread' } : { kind: 'reading' };
-}
-
-/** The same, asked again until the reading is over. */
-export function useReadingOf(made: Made): ReadingStands {
+/** Starts the project, and has it among the person's own before anybody opens it. */
+export function useStartProject(): (input: Parameters<typeof startIn>[1]) => Promise<Made> {
   const trpc = useTRPC();
-  const { data } = useQuery(
-    trpc.reading.state.queryOptions(
-      { projectId: made.id },
-      { enabled: made.joined && made.uploaded > 0, refetchInterval: ({ state }) => (standsOf(state.data).kind === 'reading' ? 2500 : false) },
-    ),
-  );
-  return standsOf(data);
+  const qc = useQueryClient();
+  const org = useSession().org.id;
+  const keeps = useKeeps();
+  return async (input) => {
+    try {
+      const made = await startIn(org, input);
+      keeps(null);
+      await Promise.all([qc.invalidateQueries(trpc.projects.list.queryFilter()), qc.invalidateQueries(trpc.organisation.pathFilter()), qc.invalidateQueries(trpc.portfolio.pathFilter())]);
+      // The new one can be opened only once the person's own projects hold it.
+      await qc.refetchQueries(trpc.projects.list.queryFilter());
+      return made;
+    } catch (error) {
+      // What the page shows is no longer what the server has.
+      if (errorCode(error) === 'filesChanged' && openOrg() === org) await qc.refetchQueries(trpc.newProject.kept.queryFilter());
+      throw error;
+    }
+  };
 }

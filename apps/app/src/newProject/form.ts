@@ -25,13 +25,6 @@ export interface PersonRow {
   role: PersonRole;
 }
 
-export interface FileRow<F> {
-  key: string;
-  file: F;
-  name: string;
-  kind: 'contract' | 'annex';
-}
-
 /** The details the reading of the contract can fill in (section 4.2). */
 export const DETAIL_KEYS = ['name', 'client', 'startsOn', 'finishesOn'] as const;
 export type DetailKey = (typeof DETAIL_KEYS)[number];
@@ -52,10 +45,9 @@ export interface ContractDetail extends ContractClause {
 
 export type ContractDetails = Record<DetailKey, ContractDetail | null>;
 
-export interface NewProjectForm<F = unknown> {
+export interface NewProjectForm {
   /** One of the organisation's templates, by id. */
   template: string | null;
-  files: FileRow<F>[];
   name: string;
   client: string;
   ourParty: string;
@@ -76,10 +68,9 @@ export interface NewProjectForm<F = unknown> {
   fromContract: Partial<Record<DetailKey, ContractDetail>>;
 }
 
-export function emptyForm<F>(ourParty: string): NewProjectForm<F> {
+export function emptyForm(ourParty: string): NewProjectForm {
   return {
     template: null,
-    files: [],
     name: '',
     client: '',
     ourParty,
@@ -108,7 +99,7 @@ export const templateOf = (form: Pick<NewProjectForm, 'template'>, templates: re
 export const wayOf = (form: Pick<NewProjectForm, 'template' | 'way'>, templates: readonly OrgTemplate[]): ApproachChoice | null => templateOf(form, templates)?.approach ?? form.way;
 
 /** Applies a change. The short code follows the name until one is typed. */
-export function update<F>(form: NewProjectForm<F>, patch: Partial<NewProjectForm<F>>, codes: ReadonlySet<string>): NewProjectForm<F> {
+export function update(form: NewProjectForm, patch: Partial<NewProjectForm>, codes: ReadonlySet<string>): NewProjectForm {
   const next = { ...form, ...patch };
   if (!next.codeTyped) next.code = projectCodeFrom(next.name, codes) ?? '';
   return next;
@@ -118,15 +109,21 @@ const isDay = (key: DetailKey): key is DayKey => key === 'startsOn' || key === '
 const isEmpty = (form: NewProjectForm, key: DetailKey) => (isDay(key) ? form[key] === null && !form.typedDays[key]?.trim() : form[key].trim() === '');
 
 /**
- * The reading's details put in: one the person has typed nothing for takes the reading's value, with the words it stands on;
- * what the person typed stays theirs. Nothing the reading does not hold is filled.
+ * The contract's details put in: one the person has typed nothing for takes the contract's value, with the words it stands on;
+ * what the person typed stays theirs. Nothing the contract does not say is filled, and what it filled goes again once it no
+ * longer says so, as when an annex gives another day.
  */
-export function fillFromContract<F>(form: NewProjectForm<F>, details: ContractDetails, codes: ReadonlySet<string>): NewProjectForm<F> {
-  const patch: Partial<NewProjectForm<F>> = {};
+export function fillFromContract(form: NewProjectForm, details: ContractDetails, codes: ReadonlySet<string>): NewProjectForm {
+  const patch: Partial<NewProjectForm> = {};
   const marks: Partial<Record<DetailKey, ContractDetail>> = { ...form.fromContract };
   for (const key of DETAIL_KEYS) {
     const found = details[key];
-    if (!found || !isEmpty(form, key)) continue;
+    const was = marks[key];
+    if (was && was.value !== found?.value) {
+      Object.assign(patch, { [key]: isDay(key) ? null : '' });
+      delete marks[key];
+    } else if (!isEmpty(form, key)) continue;
+    if (!found) continue;
     patch[key] = found.value;
     marks[key] = found;
   }
@@ -134,7 +131,7 @@ export function fillFromContract<F>(form: NewProjectForm<F>, details: ContractDe
 }
 
 /** What the person writes in a detail: it is theirs from then on, and no longer the contract's. */
-export function typed<F>(form: NewProjectForm<F>, key: DetailKey, text: string): Partial<NewProjectForm<F>> {
+export function typed(form: NewProjectForm, key: DetailKey, text: string): Partial<NewProjectForm> {
   const { [key]: _gone, ...fromContract } = form.fromContract;
   return isDay(key) ? { [key]: parseDay(text), typedDays: { ...form.typedDays, [key]: text }, fromContract } : { [key]: text, fromContract };
 }
@@ -181,9 +178,9 @@ export function peopleProblems(form: NewProjectForm, me: { email: string }): Rec
 /**
  * What is sent to create the project. A way of working is one of the built-in templates too, which brings its sprints, its
  * board and its first line of what done means. People are sent only when the person creating it manages it: someone else named
- * adds their own team.
+ * adds their own team. `files`: those that wait for it on the server, by their ids.
  */
-export function createInput(form: NewProjectForm, templates: readonly OrgTemplate[], language: 'en' | 'ar') {
+export function createInput(form: NewProjectForm, templates: readonly OrgTemplate[], language: 'en' | 'ar', files: readonly string[]) {
   const way = wayOf(form, templates);
   return {
     name: form.name.trim(),
@@ -198,5 +195,7 @@ export function createInput(form: NewProjectForm, templates: readonly OrgTemplat
     clientPart: runsInSprints(way) ? form.clientPart : ('our_side' as const),
     people: form.managerId === null ? form.people.map((p) => ({ name: p.name.trim(), email: p.email.trim().toLowerCase() || null, roleTitle: p.roleTitle.trim() || null, role: p.role })) : [],
     language,
+    files: [...files],
+    invite: true,
   };
 }

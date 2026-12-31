@@ -50,6 +50,8 @@ export default {
   archived: day(dalia, archived(dalia, [])),
   value: day(maha, archived(maha, [VALUE])),
   none: day(dalia, { 'projects.list': [], 'newProject.access': { ...(dalia['newProject.access'] as object), canCreate: false } }),
+  first: day(dalia, { 'projects.list': [], 'newProject.access': { canCreate: true, namesManager: false, contractWaits: false } }),
+  'first-waits': day(dalia, { 'projects.list': [], 'newProject.access': { canCreate: true, namesManager: false, contractWaits: true } }),
   starts: day(dalia, { 'projects.list': [] }),
   startsCheck: day(dalia, { 'projects.list': [], ...toCheck(1) }),
   parts: day(dalia, { 'status.read': unread, 'projects.documents': unread, 'projects.people': unread }),

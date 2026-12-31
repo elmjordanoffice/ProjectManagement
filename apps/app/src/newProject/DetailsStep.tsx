@@ -6,7 +6,6 @@ import { WayPicture } from '../approach/WayPicture';
 import { Act, Choices, DayField, Field, Heading, Lands, LargeThing, useLook, usePage, useRest, Words } from '../kit';
 import type { Spots } from '../task/spots';
 import { ClauseLink } from './clause';
-import { BeingRead } from './ContractStep';
 import { aboutProblems, typed, type DetailKey, type NewProjectForm } from './form';
 import { useStart, type Start } from './start';
 
@@ -33,7 +32,7 @@ export function detailsLack({ w, form, codes }: Start, locale: Locale): { why: s
 export function DetailsStep({ spot }: Pick<Spots, 'spot'>) {
   const { locale, scale } = useLook();
   const { width } = usePage();
-  const { w, setup, draft, form, codes, set } = useStart();
+  const { w, setup, form, hasContract, codes, set } = useStart();
   const [codeLeft, setCodeLeft] = useState(false);
   const d = w.details;
   const problems = aboutProblems(form, codes);
@@ -49,12 +48,7 @@ export function DetailsStep({ spot }: Pick<Spots, 'spot'>) {
   const codeError = problems.code === 'codeTaken' ? interpolate(d.codeTaken, { code: form.code }) : problems.code === 'codeShort' && codeLeft ? d.code2to5 : null;
   return (
     <>
-      <LargeThing says={(form.files.length ? headlines.newProject.about : headlines.newProject.blank)({ locale, today: setup.today })} landing="step" />
-      {draft.reading === 'busy' ? (
-        <View style={{ marginTop: 20, gap: 4 }}>
-          <BeingRead />
-        </View>
-      ) : null}
+      <LargeThing says={(hasContract ? headlines.newProject.about : headlines.newProject.blank)({ locale, today: setup.today })} landing="step" />
       <View style={{ marginTop: 28, flexDirection: 'row', flexWrap: 'wrap', columnGap: GAP - 0.1, rowGap: 24 }}>
         {cell('name', true, <Field label={d.name} beside={from('name')} value={form.name} onChange={change('name')} placeholder={d.nameHint} />)}
         {cell(
@@ -92,20 +86,21 @@ const CARD = 240;
 /** How the work will run: four ways, each drawn as it runs. It can wait, and where Deputy will suggest one from the contract it does, unless it is chosen now. */
 function Way() {
   const { locale } = useLook();
-  const { w, setup, draft, form, template, way, set } = useStart();
+  const { w, setup, kept, form, template, way, set } = useStart();
   const [now, setNow] = useState(false);
   const rest = useRest();
   const d = w.details;
-  const suggested = setup.deputy && form.files.length > 0;
+  const suggested = setup.deputy && !!kept;
+  const ways = kept?.ways ?? [];
   return (
     <View style={{ marginTop: 40, gap: 14 }}>
       <Heading size="name">{d.way}</Heading>
-      {draft.ways.length && !template ? (
+      {ways.length && !template ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 10, rowGap: 4, marginTop: -6 }}>
           <Words as="note" tone="mute">
             {d.clauses}
           </Words>
-          {draft.ways.map((at) => (
+          {ways.map((at) => (
             <ClauseLink key={`${at.clause} ${at.quote}`} of={at} />
           ))}
         </View>

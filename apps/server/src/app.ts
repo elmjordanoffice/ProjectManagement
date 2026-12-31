@@ -29,7 +29,7 @@ import { exportRoutes } from './plans/routes';
 import { outgoingRoutes } from './living/routes';
 import { transferRoutes } from './transfer/routes';
 import { backlogExportRoutes } from './agile/backlogExport';
-import { readDetailsRoutes } from './newProject/readDetails';
+import { newProjectFileRoutes } from './newProject/files';
 import { registerExportRoutes } from './registers/exportRoutes';
 import { portfolioRoutes } from './portfolio/routes';
 import { moneyRoutes } from './money/routes';
@@ -173,7 +173,7 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
   app.route('/', outgoingRoutes({ env, db, pdf }));
   app.route('/', transferRoutes({ env, db, pdf, session, orgHeader: ORG_HEADER }));
   app.route('/', backlogExportRoutes({ env, db }));
-  app.route('/', readDetailsRoutes({ env, db, ai, session, orgHeader: ORG_HEADER }));
+  app.route('/', newProjectFileRoutes({ env, db, files, session, orgHeader: ORG_HEADER }));
   app.route('/', registerExportRoutes({ env, db, pdf, caller: (grant) => appRouter.createCaller({ db, config: env, userId: grant.userId, orgId: grant.orgId, ai, files }) }));
   app.route('/', moneyRoutes({ env, db, pdf, files, session, orgHeader: ORG_HEADER }));
   app.route('/', jiraRoutes({ env, db, files, session, orgHeader: ORG_HEADER }));
