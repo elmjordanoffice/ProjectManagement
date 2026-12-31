@@ -117,6 +117,18 @@ export function glassSheen(appearance: Appearance): string {
 }
 
 /**
+ * A menu that opens from a panel stands on the panel's own colour. On white its line and its shadow part the two; on a dark
+ * panel neither is seen, so there it is a step lighter than what it stands on, as whatever is nearer is.
+ */
+export const glassStep: Record<Appearance, string | undefined> = { light: undefined, dark: 'rgba(255,255,255,0.07)' };
+
+/** The ground of a pane on the web: its tint, the light on it, and its step up where it stands `on` a panel. */
+export function glassGround(kind: GlassKind, appearance: Appearance, on?: GlassKind): string {
+  const step = kind === 'panel' && on === 'panel' ? glassStep[appearance] : undefined;
+  return [glassSheen(appearance), ...(step ? [`linear-gradient(${step} 0 0)`] : []), liquidGlass[appearance].panes[kind].tint].join(', ');
+}
+
+/**
  * The `boxShadow` of a pane: its line, the light along its edges, and the shadow it casts. The sidebar has the
  * window's side to itself, so it has neither line nor shadow: it is lit from behind, and a shadow would grey it. The rail
  * stands `beside` the page, whose white would run into it without them.

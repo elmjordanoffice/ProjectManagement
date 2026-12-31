@@ -86,11 +86,13 @@ export function tryOf(change: WhatIfChange, plan: WhatIfPlan, result: Pick<WhatI
   const cal = calendarOf(plan);
   const today = dayNumber(plan.today);
   const rowOf = (taskId: string | null | undefined) => result.tasks.find((t) => t.taskId === taskId);
-  const frame = (days: readonly number[]): Pick<Tried, 'from' | 'to' | 'today'> => {
+  /** The days that are drawn: a stretch before today and all that is to come, and further back where a handle can go there. */
+  const frame = (days: readonly number[], reach = today): Pick<Tried, 'from' | 'to' | 'today'> => {
     const to = Math.max(today + 4 * WEEK, ...days);
     const span = to - today;
     const first = Math.min(today, ...days);
-    return { from: Math.max(first - 3, today - Math.max(WEEK, Math.round(span * (phone ? 0.17 : 0.35)))), to: to + Math.max(5, Math.round(span * 0.06)), today };
+    const back = today - Math.max(WEEK, Math.round(span * (phone ? 0.17 : 0.35)));
+    return { from: reach < back ? first - 3 : Math.max(first - 3, back), to: to + Math.max(5, Math.round(span * 0.06)), today };
   };
   /** The work the change is about, over where the plan has it while it moves. */
   const moved = (id: string, taskId: string | null | undefined): TryRow | null => {
@@ -158,7 +160,7 @@ export function tryOf(change: WhatIfChange, plan: WhatIfPlan, result: Pick<WhatI
       const row = along(has, ({ from, to }) => ({ from, to: Math.max(from + 1, to + by) }));
       const far = placeOf(Math.max(task.duration + 20, Math.round(change.days * 1.4)));
       return {
-        ...frame([...daysOf([row]), far]),
+        ...frame([...daysOf([row]), far], placeOf(1)),
         rows: [row],
         holds: [{ id: 'days', row: 'task', value: change.days, min: 1, max, step: 1, fine: 1, placeOf, valueAt: (place) => nearest(placeOf, change.days, max, Math.round(place)), set: (days) => ({ ...change, days }), from: placeOf(1), to: far, at: placeOf(change.days) }],
         tie: null,
@@ -187,7 +189,7 @@ export function tryOf(change: WhatIfChange, plan: WhatIfPlan, result: Pick<WhatI
       const row = along(has, ({ from, to }) => ({ from, to: Math.max(from + 1, to + by) }));
       const far = placeOf(Math.max(30, Math.round(change.days * 1.4)));
       return {
-        ...frame([...daysOf([row]), far]),
+        ...frame([...daysOf([row]), far], placeOf(1)),
         rows: [row],
         holds: [{ id: 'days', row: 'task', value: change.days, min: 1, max: 365, step: 1, fine: 1, placeOf, valueAt: (place) => cal.workdaysBetween(t.asIsFinish, isoOfDay(Math.round(place) - 1)), set: (days) => ({ ...change, days }), from: placeOf(1), to: far, at: placeOf(change.days) }],
         tie: null,

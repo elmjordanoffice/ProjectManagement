@@ -275,7 +275,7 @@ describe('openings the rules were not written with', () => {
     ],
     [
       'a table of particulars, whose days join their month with a dash',
-      ['Rooftop Solar Installation', 'Barq Schools Group', null, null],
+      ['Rooftop Solar Installation', 'Barq Schools Group', '2027-03-03', '2027-11-30'],
       'CONTRACT PARTICULARS\n\nContract title: Rooftop Solar Installation\nOwner: Barq Schools Group\nContractor: Shams Energy Works LLC\nCommencement date: 3-Mar-2027\nCompletion date: 30-Nov-2027\nWarranty expiry: 30-Nov-2029',
     ],
     [
@@ -300,7 +300,7 @@ describe('openings the rules were not written with', () => {
     ],
     [
       'labels in Arabic, and a guarantee that ends after the work',
-      ['تطوير مركز الاتصال الموحد', 'هيئة خدمات وادي السدر', null, null],
+      ['تطوير مركز الاتصال الموحد', 'هيئة خدمات وادي السدر', '2027-02-07', null],
       'اسم المشروع: تطوير مركز الاتصال الموحد\nالجهة المالكة: هيئة خدمات وادي السدر\nالمنفّذ: شركة صدى للحلول التقنية\nتاريخ المباشرة: 7 فبراير 2027\nتاريخ الإنجاز: 5 أغسطس 2027\nنهاية الضمان: 5 أغسطس 2028',
     ],
     [

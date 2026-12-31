@@ -358,7 +358,7 @@ export class Hand {
   /** All that lies on the paper, by the row where it is in one that is in sight. */
   private *lies(seen: ReadonlySet<string>): Generator<HTMLElement> {
     const area = this.area();
-    yield* area?.parentElement?.querySelectorAll<HTMLElement>(':is([data-days-head], [data-paper], [data-lane]) [data-lies]') ?? [];
+    yield* area?.parentElement?.querySelectorAll<HTMLElement>(':scope :is([data-days-head], [data-paper], [data-lane]) [data-lies]') ?? [];
     for (const id of seen) yield* this.row(id)?.querySelectorAll<HTMLElement>('[data-lies]') ?? [];
   }
 
