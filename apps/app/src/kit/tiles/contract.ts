@@ -29,14 +29,14 @@ export interface PageHeadProps {
   line?: string;
   /** The line is on its way: its room is kept, so nothing under it moves once it has come. */
   awaits?: boolean;
+  /** What stands in the line's place where that holds more than words: what was done last, and the way back. */
+  below?: ReactNode;
   /** The way back, before the title. */
   back?: ReactNode;
   /** The question field. It opens Deputy; on a phone Deputy's own button stands beside the tab bar, so it isn't there. */
   onAsk?: () => void;
   /** In its place, on a page with small tools of its own. */
   end?: ReactNode;
-  /** Under the line: the quiet ways to what waits in the whole of the page, as `Acts`. */
-  waits?: ReactNode;
 }
 
 /** `Coming`: the page while what it shows is on its way, or couldn't come. */

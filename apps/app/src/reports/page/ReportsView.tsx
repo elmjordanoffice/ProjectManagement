@@ -6,7 +6,7 @@ import { Stone } from '../../drawings';
 import { useProjectManager } from '../../living/outgoing/useOutgoingPage';
 import { PAGE_HREF } from '../../shell/nav';
 import { useSession } from '../../state/session';
-import { AsSponsor } from '../../status/AsSponsor';
+import { AsSponsor, AsSponsorBelow } from '../../status/AsSponsor';
 import type { ReportListRow, ReportsList } from '../data';
 import { daysOf, leadOf, othersWaiting, type Lead, type Reports } from './compose';
 import { reportPage, REPORTS_PAGE } from './hrefs';
@@ -52,7 +52,7 @@ export function ReportsView({ of, others, owed, onNew }: { of: Reports; others: 
               </View>
             )
           }
-          waits={phone ? <AsSponsor /> : undefined}
+          below={phone ? <AsSponsorBelow /> : undefined}
         />
       }
     >

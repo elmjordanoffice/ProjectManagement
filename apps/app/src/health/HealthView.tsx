@@ -5,7 +5,7 @@
  */
 import { healthHeadline, healthPageWords, reportHomeWords } from '@almodeer/i18n';
 import { CountKey, GroupHeading, PageHead, TilePage, useLook, useTilesInFrame } from '../kit';
-import { AsSponsor } from '../status/AsSponsor';
+import { AsSponsor, AsSponsorBelow } from '../status/AsSponsor';
 import { AreaTile, IS, LeadArea } from './AreaTile';
 import { areasOf, countAreas, healthAt, standsFirst, tallyOf } from './compose';
 import type { HealthActs, HealthSeen } from './contract';
@@ -23,7 +23,7 @@ export function HealthView({ seen, acts }: { seen: HealthSeen; acts: HealthActs 
   const { key } = reportHomeWords(locale);
   const marks = tallyOf(areas.flatMap(({ checks }) => checks)).map(({ state }) => ({ is: IS[state], words: key[IS[state] === 'due' ? 'none' : IS[state]] }));
   return (
-    <TilePage head={<PageHead title={healthHeadline(at, countAreas(areas)).lines.join(' ')} line={`${name}. ${w.only}`} end={layout === 'phone' ? undefined : <AsSponsor />} waits={layout === 'phone' ? <AsSponsor /> : undefined} />}>
+    <TilePage head={<PageHead title={healthHeadline(at, countAreas(areas)).lines.join(' ')} line={`${name}. ${w.only}`} end={layout === 'phone' ? undefined : <AsSponsor />} below={layout === 'phone' ? <AsSponsorBelow /> : undefined} />}>
       {lead ? <LeadArea {...each} area={lead} size={next ? 'lead' : 'full'} /> : null}
       {next ? <AreaTile {...each} area={next} size="beside" asks /> : null}
       {lead ? <GroupHeading end={<CountKey parts={marks} />}>{w.others}</GroupHeading> : null}
