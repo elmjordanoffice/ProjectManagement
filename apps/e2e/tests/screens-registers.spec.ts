@@ -400,11 +400,16 @@ test('One thing of an entry is changed where it stands in the full table, from t
   const name = row.getByRole('button', { name: new RegExp(`^R\\d+\\s*${escape(T.hosting)}`) });
   const cell = row.getByRole('button', { name: /^What we do:/ });
   const after = 'Get the approval in writing before the environment is ordered.';
-  // The cell shows its words, and is heard with the column's name before them.
+  // The cell shows its words, shortened where its column is narrow with the whole behind them, and is heard with the column's name before them.
   const shown = cell.locator('> [aria-hidden=true]');
-  const says = (words: string) => new RegExp(`^${escape(words).replace(/\s+/g, '\\s+')}$`);
   const heard = (words: string) => new RegExp(`^What we do: ${escape(words)}$`);
-  const before = ((await shown.textContent()) ?? '').replace(/\s+/g, ' ').trim();
+  await expect(cell).toHaveAccessibleName(/^What we do: ./);
+  const before = ((await cell.getAttribute('aria-label')) ?? '').replace(/^What we do: /, '').trim();
+  expect(before).not.toBe('');
+  const holds = async (words: string) => {
+    await expect(cell).toHaveAccessibleName(heard(words));
+    await expect(shown).toContainText(words);
+  };
   const retype = async (words: string) => {
     // On a row's name End is the table's end, so the arrow goes into the row first; there End is its last cell. Which one
     // that is depends on the journeys before this one: Effect has a column as soon as one entry says what came of it.
@@ -423,8 +428,7 @@ test('One thing of an entry is changed where it stands in the full table, from t
     await page.keyboard.press('Enter');
     // The keyboard is on the cell again, and its words are there in the press.
     await expect(cell).toBeFocused();
-    await expect(shown).toHaveText(says(words));
-    await expect(cell).toHaveAccessibleName(heard(words));
+    await holds(words);
   };
   const landed = () => page.waitForResponse((answer) => answer.url().includes('registers.change') && answer.ok());
 
@@ -432,18 +436,18 @@ test('One thing of an entry is changed where it stands in the full table, from t
   await retype(after);
   await kept;
   await page.reload();
-  await expect(shown).toHaveText(says(after));
+  await holds(after);
 
   kept = landed();
   await retype(before);
   await kept;
   kept = landed();
   await page.keyboard.press('Control+z');
-  await expect(shown).toHaveText(says(after));
+  await holds(after);
   await kept;
   kept = landed();
   await page.keyboard.press('Control+y');
-  await expect(shown).toHaveText(says(before));
+  await holds(before);
   await kept;
 
   // Someone else's change arrives first: theirs stands, the cell says that this one wasn't saved, and its words are in it again.
@@ -469,7 +473,7 @@ test('One thing of an entry is changed where it stands in the full table, from t
   const again = page.getByRole('textbox', { name: /^What we do/ });
   await expect(again).toHaveValue(after);
   await page.keyboard.press('Escape');
-  await expect(shown).toHaveText(says(theirs));
+  await holds(theirs);
   kept = landed();
   await retype(before);
   await kept;
