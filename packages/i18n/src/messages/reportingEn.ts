@@ -47,10 +47,10 @@ export const reportingEn = {
     }),
     /** A commitment and its owners, in the list above. */
     named: '{task} ({owners})',
-    /** A reason that had to hold, still counting on days it no longer holds (section 9.4). */
     /** The likely finish while no work leads to go-live any more: that it was late, then that none is given now. */
     likelyWas: 'The likely finish was after the contract date, {contract}, from {date}.',
     likelyUnlinked: 'No work leads to go-live now, so none is given, and this stops counting from {clears} if that lasts.',
+    /** A reason that had to hold, still counting on days it no longer holds (section 9.4). */
     likelyBack: 'The likely finish was after the contract date, {contract}, from {date}. It has been on or before it since {back}, and this stops counting from {clears} if that lasts.',
     costBack: 'From {date}, the work would have cost more than the budget if costs had carried on as they were. It has been within the budget since {back}, and this stops counting from {clears} if that lasts.',
     owedBack: 'Commitments owed to another party or carrying a contract date were reported at risk from {date}. None has been since {back}, and this stops counting from {clears} if that lasts.',
