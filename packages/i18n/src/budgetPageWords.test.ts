@@ -71,7 +71,7 @@ describe('the Budget page’s sentences', () => {
     const under = (name: string) => ({ ...START, name });
     const from = (locale: 'en' | 'ar', ...lines: (typeof DESIGN)[]) => plain(budgetExtraFrom(locale, lines, MONEY));
     expect(from('en', START, DESIGN)).toBe('Design has cost SAR 33,600 more than its work is worth, and Start-up SAR 1,500 less.');
-    expect(from('ar', START, DESIGN)).toBe('تكلفة Design أعلى من قيمة عمله بمبلغ 33,600 ريال، وتكلفة Start-up أدنى من قيمة عمله بمبلغ 1,500 ريال.');
+    expect(from('ar', START, DESIGN)).toBe('تكلفة بند Design أعلى من قيمة عمله بمبلغ 33,600 ريال، وتكلفة بند Start-up أدنى من قيمة عمله بمبلغ 1,500 ريال.');
     expect(from('en', START, DESIGN, under('Testing'))).toBe('Design has cost SAR 33,600 more than its work is worth, and the other lines SAR 3,000 less.');
     expect(from('ar', START, DESIGN, under('Testing'))).toContain('وتكلفة البنود الأخرى أدنى من قيمة عملها بمبلغ 3,000 ريال');
     expect(from('en', DESIGN)).toBe('Design has cost SAR 33,600 more than its work is worth.');
