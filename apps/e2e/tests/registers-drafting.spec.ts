@@ -140,7 +140,8 @@ test('R2: gap checks run on confirmed entries only, group on Plan’s own page, 
   // The Annex A check is dismissed with a reason, which shows under Dismissed; the other stays open.
   await dismiss(page, things, two, ANNEX_REASON, [/^The assumption “Test environments/]);
   await expect(page.getByText('1 check dismissed.')).toBeVisible();
-  await expect(things.getByText(new RegExp(`^The assumption “${ENVIRONMENTS.replace('.', '\\.')}” was to be verified by .+, and it is still open\\.$`))).toBeVisible();
+  // Of the two, one is left: it stands on a line of its own, once the group that held both has folded away.
+  await expect(things.getByText(new RegExp(`^The assumption “${ENVIRONMENTS.replace('.', '\\.')}” was to be verified by .+, and it is still open\\.$`))).toHaveCount(1);
   await openDismissed(things);
   const dismissed = things.getByRole('list', { name: 'Dismissed' });
   const annex = dismissed.getByRole('listitem').filter({ hasText: `No date is set to verify the assumption “${ANNEX}”` });
@@ -257,7 +258,7 @@ test('R3: the managers confirm a draft Deputy wrote, apply a change it proposes,
   await page.goto('/plan/risks?view=raid&filter=dependencies');
   await listedEntry(page, APPROVAL).click();
   await expect(page.getByRole('heading', { name: '2 changes are proposed' })).toBeVisible();
-  await expect(page.getByText('Proposed by Deputy', { exact: true })).toHaveCount(2);
+  await expect(page.getByText(/^Proposed by Deputy(\s|$)/)).toHaveCount(2);
   const main = page.getByRole('main');
   await expect(main).toContainText('Layla Haddad is chasing the approval');
   await expect(main).toContainText('The comment names Bayan Hosting as the company waiting for the approval.');
