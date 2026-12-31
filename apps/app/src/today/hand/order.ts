@@ -1,0 +1,43 @@
+import type { Matter } from '@almodeer/domain';
+import { pushing } from '../manager/leading';
+
+/** What needs whoever runs a project, in the order it comes into hand: what can't wait, and then the rest in the list's own order. */
+export const inOrder = (matters: readonly Matter[], today: string): Matter[] => [...new Set([...pushing(matters, today), ...matters])];
+
+/** What waits, as far as its place in the queue goes. */
+interface Queued {
+  key: string;
+  /** All that can be done about it today is done, though it isn't settled: "Not yet". It lets the others go before it. */
+  rests: boolean;
+}
+export interface Held {
+  key: string;
+  rests: boolean;
+}
+
+/**
+ * Which of them is in hand: the one that was asked for, or else the one that is there, until it is settled or there is nothing more
+ * to do about it today. So nothing changes under the hand of whoever is reading it, whatever the server puts before it meanwhile.
+ */
+export function inHand<T extends Queued>(waits: readonly T[], held: Held | null, asked: string | null): T | null {
+  const wanted = waits.find((one) => one.key === asked);
+  if (wanted) return wanted;
+  const there = waits.find((one) => one.key === held?.key);
+  if (there && (!there.rests || held!.rests)) return there;
+  return waits.find((one) => !one.rests) ?? waits[0] ?? null;
+}
+
+/** What is in hand, and the last thing the reader asked to have there that has come. */
+export interface Hand<A extends { key: string }> {
+  was: Held | null;
+  met: A | null;
+}
+
+/**
+ * What is in hand now. What was asked for may still be on its way: taken back, it needs the reader again only once the list that
+ * has it was read. Until then the one that is there stays, and it comes into hand as it arrives.
+ */
+export function handOf<A extends { key: string }>(waits: readonly Queued[], { was, met }: Hand<A>, asked: A | null): Hand<A> {
+  const now = inHand(waits, was, asked === met ? null : (asked?.key ?? null));
+  return { was: now && { key: now.key, rests: now.rests }, met: now?.key === asked?.key ? asked : met };
+}

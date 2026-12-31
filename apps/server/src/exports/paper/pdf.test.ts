@@ -6,6 +6,7 @@ import { titleIn } from '../../reports/frozen';
 import { layoutReport, reportTitle } from '../../reports/layout';
 import { papersOf } from '../../reports/onPaper';
 import { clientSample, sponsorSample } from '../../reports/paperSample';
+import { readBackPdf, textsOn } from '../readBack';
 import { PdfRenderer } from '../render';
 import { pagesIn, paperPdf } from './pdf';
 
@@ -51,6 +52,18 @@ describe('a report’s paper as a PDF', () => {
       const headings = en!.parts.flatMap((p) => ('heading' in p && p.heading ? [p.heading] : []));
       expect(headings.length).toBeGreaterThan(0);
       for (const heading of [en!.title, ...headings]) expect(read).toContain(heading);
+    }
+  }, 60_000);
+
+  it('holds every word that it shows, as a reader copies or searches it: its days, clauses and amounts with their digits, a name in the other language in its own order, and the heads of columns that only a screen reader says', async () => {
+    for (const [sample, one] of [[clientSample(), false], [sponsorSample(), true]] as const) {
+      for (const of of ways(sample)) {
+        const versions = of.map((paper) => ({ paper, approved: null }));
+        const { bytes, html } = await paperPdf(versions, DRESS, one, pdf);
+        const texts = textsOn(versions);
+        expect(texts.length).toBeGreaterThan(30 * of.length);
+        expect([sample.reportKind, of.map((p) => p.language), await readBackPdf(new Uint8Array(bytes), html, texts, [], { pair: of.length > 1 })]).toEqual([sample.reportKind, of.map((p) => p.language), []]);
+      }
     }
   }, 60_000);
 

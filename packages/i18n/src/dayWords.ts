@@ -97,8 +97,6 @@ export function dayWords(locale: Locale, today: string) {
       plural(w.later[kind], n, { ...(plan ? { plan } : {}), ...(milestone ? { milestone: isolateName(locale, milestone) } : {}), ...(stage ? { stage } : {}) }),
     status: (name: string) => interpolate(w.coming.status, { status: name }),
     /** The next date by the name of what falls on it, which may be longer than its line. */
-    dateOf: (name: string) => interpolate(w.clear.named, { name: isolateName(locale, name) }),
-    inSchedule: (name: string) => interpolate(w.clear.schedule, { name: isolateName(locale, name) }),
     plannedFromDay: (on: string) => interpolate(w.plannedFrom, { date: date(on) }),
     ...tiled(locale, w.tiles, date),
   };

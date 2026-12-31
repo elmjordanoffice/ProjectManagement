@@ -340,8 +340,8 @@ const noWorkYet = (t: Pick<PlanTask, 'unlinked'>, req: ComposeRequest): string[]
 function expectedDates({ task: t, dates: d }: ReturnType<typeof milestonesOf>[number], f: Figures): Record<string, string> {
   const id = keyPart(t.id);
   const figures: Record<string, string> = {};
-  if (d.restToPlan) figures.expected = f.add(`milestones_expected.${id}.expected`, `${t.name}: expected if the rest goes to plan`, 'date', { measure: 'moved_schedule', taskId: t.id }, d.restToPlan);
-  if (d.atPace) figures.atPace = f.add(`milestones_expected.${id}.at_pace`, `${t.name}: expected at the pace so far`, 'date', { measure: 'forecast', taskId: t.id }, d.atPace);
+  if (d.restToPlan) figures.expected = f.add(`milestones_expected.${id}.expected`, `${t.name}: earliest, if the rest goes to plan`, 'date', { measure: 'moved_schedule', taskId: t.id }, d.restToPlan);
+  if (d.atPace) figures.atPace = f.add(`milestones_expected.${id}.at_pace`, `${t.name}: at the pace so far`, 'date', { measure: 'forecast', taskId: t.id }, d.atPace);
   return figures;
 }
 
@@ -515,7 +515,7 @@ function workBlock(s: ReportSources, req: ComposeRequest, f: Figures): ContentBl
       const id = keyPart(t.id);
       const figures: Record<string, string> = { due: f.add(`work.next.${id}`, `${t.name}: due`, 'date', { measure: 'task', taskId: t.id }, t.due) };
       // Expected only where that is another day than the one it is due.
-      if (t.expected !== null && t.expected > t.due!) figures.expected = f.add(`work.next.${id}_expected`, `${t.name}: expected if the rest goes to plan`, 'date', { measure: 'moved_schedule', taskId: t.id }, t.expected);
+      if (t.expected !== null && t.expected > t.due!) figures.expected = f.add(`work.next.${id}_expected`, `${t.name}: earliest, if the rest goes to plan`, 'date', { measure: 'moved_schedule', taskId: t.id }, t.expected);
       return { id: t.id, name: t.name, figures, tags: [], source: t.dueSource === 'deadline' ? (t.deadlines[0]?.source ?? null) : null };
     }),
     figures: {
@@ -531,7 +531,10 @@ function decisionRows(s: ReportSources, req: ComposeRequest, f: Figures): Conten
     req.kind === 'steering_pack'
       ? s.decisions.filter((d) => d.status === 'open' && d.kind !== 'request')
       : s.decisions.filter((d) => d.status === 'decided' && inPeriod(d.decidedOn, req.period) && d.kind !== 'request');
-  return chosen.slice(0, 8).map((d) => {
+  // The soonest first; one without a day comes after them.
+  const day = (d: (typeof chosen)[number]) => d.decidedOn ?? d.decideBy ?? '9999-12-31';
+  const inOrder = [...chosen].sort((a, b) => (day(a) < day(b) ? -1 : day(a) > day(b) ? 1 : 0));
+  return inOrder.slice(0, 8).map((d) => {
     const source: FigureSource = { measure: 'decision', decisionId: d.id };
     const figures: Record<string, string> = {};
     if (d.decidedOn) figures.decided = f.add(`decisions.${keyPart(d.id)}.decided_on`, `${d.question}: decided`, 'date', source, d.decidedOn);
@@ -708,8 +711,8 @@ function comingUpRows(s: ReportSources, req: ComposeRequest, f: Figures): Conten
       if (ahead) {
         figures.due = f.add(key, `${m.task.name}: due`, 'date', source, ahead);
         if (m.dates.other) figures.other = f.add(`${key}_other`, `${m.task.name}: second due date`, 'date', source, m.dates.other.date);
-      } else if (m.dates.restToPlan) figures.expected = f.add(key, `${m.task.name}: expected if the rest goes to plan`, 'date', { measure: 'moved_schedule', taskId: m.task.id }, m.dates.restToPlan);
-      else figures.atPace = f.add(key, `${m.task.name}: expected at the pace so far`, 'date', { measure: 'forecast', taskId: m.task.id }, on);
+      } else if (m.dates.restToPlan) figures.expected = f.add(key, `${m.task.name}: earliest, if the rest goes to plan`, 'date', { measure: 'moved_schedule', taskId: m.task.id }, m.dates.restToPlan);
+      else figures.atPace = f.add(key, `${m.task.name}: at the pace so far`, 'date', { measure: 'forecast', taskId: m.task.id }, on);
       return { id: m.task.id, name: m.task.name, on, figures, tags: ['milestone', ...noWorkYet(m.task, req)], source: m.dates.source, ...(ahead && m.dates.other ? { otherSource: m.dates.other.source } : {}) };
     }),
     ...dates.map((d) => ({
@@ -731,13 +734,13 @@ function sponsorNeedRows(s: ReportSources, f: Figures): ContentRow[] {
   return s.decisions
     .filter((d) => d.addressedToSponsor && d.status === 'open')
     .sort(byDate((d) => d.decideBy ?? '9999-12-31'))
-    .map((d): ContentRow => ({
-      id: d.id,
-      name: d.question,
-      figures: d.decideBy ? { decideBy: f.add(`needs_from_sponsor.${keyPart(d.id)}`, `${d.question}: needed by`, 'date', { measure: 'decision', decisionId: d.id }, d.decideBy) } : ({} as Record<string, string>),
-      tags: [d.asks ?? 'decide', ...(d.decideBy && d.decideBy < s.today ? ['overdue'] : [])],
-      source: null,
-    }));
+    .map((d): ContentRow => {
+      const from: FigureSource = { measure: 'decision', decisionId: d.id };
+      const figures: Record<string, string> = {};
+      if (d.decideBy) figures.decideBy = f.add(`needs_from_sponsor.${keyPart(d.id)}`, `${d.question}: needed by`, 'date', from, d.decideBy);
+      if (d.askedOn) figures.asked = f.add(`needs_from_sponsor.${keyPart(d.id)}_asked`, `${d.question}: asked`, 'date', from, d.askedOn);
+      return { id: d.id, name: d.question, figures, tags: [d.asks ?? 'decide', ...(d.decideBy && d.decideBy < s.today ? ['overdue'] : [])], source: null };
+    });
 }
 
 /** What changed since the period began: milestones done, decisions made and documents sent. */
@@ -798,7 +801,7 @@ function followUpRows(s: ReportSources, req: ComposeRequest, f: Figures): Conten
   return s.plan.tasks
     .filter((t) => after.has(t.id) && t.status !== 'done')
     .map((t) => {
-      const figures: Record<string, string> = t.expected !== null ? { expected: f.add(`follow_ups.${keyPart(t.id)}`, `${t.name}: expected if the rest goes to plan`, 'date', { measure: 'moved_schedule', taskId: t.id }, t.expected) } : {};
+      const figures: Record<string, string> = t.expected !== null ? { expected: f.add(`follow_ups.${keyPart(t.id)}`, `${t.name}: earliest, if the rest goes to plan`, 'date', { measure: 'moved_schedule', taskId: t.id }, t.expected) } : {};
       return { id: t.id, name: t.name, figures, tags: [], source: null };
     });
 }

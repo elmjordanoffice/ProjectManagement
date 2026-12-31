@@ -84,10 +84,16 @@ export const onPaperAr: typeof onPaperEn = {
   ratings: { low: 'منخفض', medium: 'متوسط', high: 'مرتفع' },
   rating: { said: 'الاحتمال {likelihood}، والأثر {impact}.', column: '{likelihood}، {impact}' },
   asks: { decide: 'قرارك', approve: 'موافقتك', escalate: 'تولّي الأمر' },
+  askedOn: 'منذ {date}',
   more: {
     later: { one: 'التزام واحد آخر بعد {date}.', two: 'التزامان آخران بعد {date}.', few: '{count} التزامات أخرى بعد {date}.', many: '{count} التزامًا آخر بعد {date}.', other: '{count} التزام آخر بعد {date}.' },
     undated: { one: 'التزام واحد آخر بلا موعد بعد.', two: 'التزامان آخران بلا موعد بعد.', few: '{count} التزامات أخرى بلا موعد بعد.', many: '{count} التزامًا آخر بلا موعد بعد.', other: '{count} التزام آخر بلا موعد بعد.' },
     cut: { one: 'التزام واحد آخر بحلول {date}.', two: 'التزامان آخران بحلول {date}.', few: '{count} التزامات أخرى بحلول {date}.', many: '{count} التزامًا آخر بحلول {date}.', other: '{count} التزام آخر بحلول {date}.' },
+    ours: {
+      later: { one: 'التزام واحد آخر علينا بعد {date}.', two: 'التزامان آخران علينا بعد {date}.', few: '{count} التزامات أخرى علينا بعد {date}.', many: '{count} التزامًا آخر علينا بعد {date}.', other: '{count} التزام آخر علينا بعد {date}.' },
+      undated: { one: 'التزام واحد آخر علينا بلا موعد بعد.', two: 'التزامان آخران علينا بلا موعد بعد.', few: '{count} التزامات أخرى علينا بلا موعد بعد.', many: '{count} التزامًا آخر علينا بلا موعد بعد.', other: '{count} التزام آخر علينا بلا موعد بعد.' },
+      cut: { one: 'التزام واحد آخر علينا بحلول {date}.', two: 'التزامان آخران علينا بحلول {date}.', few: '{count} التزامات أخرى علينا بحلول {date}.', many: '{count} التزامًا آخر علينا بحلول {date}.', other: '{count} التزام آخر علينا بحلول {date}.' },
+    },
     risks: {
       one: 'خطر واحد آخر ليس أعلى تقييمًا، ولم يرد هنا.',
       two: 'خطران آخران ليسا أعلى تقييمًا، ولم يردا هنا.',

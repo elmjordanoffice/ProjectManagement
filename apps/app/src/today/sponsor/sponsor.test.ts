@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SponsorHome } from '../../status/data';
-import { everyDate, inTurn, nextDates, otherDates, reasonsOf, standsSaid, statusSaid, stoodOf, valueDue } from './sponsor';
+import { calmDates, everyDate, nextDates, nextOf, otherDates, reasonsOf, standsSaid, statusSaid, stoodOf, valueDue } from './sponsor';
 
 type Milestone = SponsorHome['milestones'][number];
 const milestone = (over: Partial<Milestone> & Pick<Milestone, 'id'>): Milestone => ({ name: over.id, key: false, done: false, doneOn: null, due: null, source: null, other: null, restToPlan: null, atPace: null, late: false, after: false, ...over });
@@ -24,20 +24,25 @@ describe('how it stands, for someone who only follows the project', () => {
 });
 
 describe('what is asked of the sponsor', () => {
-  const [a, b, c] = ['a', 'b', 'c'].map((key) => ({ key })) as [{ key: string }, { key: string }, { key: string }];
-  const answered = (...keys: string[]) => (key: string) => keys.includes(key);
-  it('is one question at a time, the first that waits, or the one they picked', () => {
-    expect(inTurn([a, b, c], answered(), null)).toEqual({ one: a, waits: true, others: [b, c], told: [] });
-    expect(inTurn([a, b, c], answered(), 'c')).toEqual({ one: c, waits: true, others: [a, b], told: [] });
-    expect(inTurn([], answered(), null)).toBeNull();
-  });
-  it('goes on to the next once one is answered, and keeps what was sent on the page', () => {
-    expect(inTurn([a, b, c], answered('a'), 'a')).toEqual({ one: b, waits: true, others: [c], told: [a] });
-    expect(inTurn([a, b], answered('a', 'b'), 'a')).toEqual({ one: b, waits: false, others: [], told: [a, b] });
-  });
   it('can be a value due on an archived project, which there is nothing to put off of', () => {
     const due = valueDue({ benefitId: 'b', label: 'B3', title: 'Fewer calls', every: 'month', period: '2027-02-28', since: '2027-03-01', periods: 1 });
     expect(due).toMatchObject({ parts: [], state: 'open', on: '2027-03-01' });
+  });
+});
+
+describe('the project’s line on a day with nothing to decide', () => {
+  it('comes to the next date that is still ahead, neither met nor delivered', () => {
+    expect(nextOf(all, '2027-03-10')).toEqual(release);
+    expect(nextOf([live, { ...release, delivered: { on: '2027-03-09' } } as unknown as Milestone], '2027-03-10')).toEqual(live);
+    expect(nextOf([kickOff, design], '2027-03-10')).toBeNull();
+  });
+  it('has every milestone on it, one that is met without a date by the day it was met', () => {
+    expect(calmDates(all)).toEqual([
+      { id: 'live', on: '2027-08-31', or: null, name: 'live', done: false },
+      { id: 'release', on: '2027-06-15', or: '2027-06-22', name: 'release', done: false },
+      { id: 'kick-off', on: '2027-01-21', or: null, name: 'kick-off', done: true },
+      { id: 'design', on: '2027-03-07', or: null, name: 'design', done: false },
+    ]);
   });
 });
 

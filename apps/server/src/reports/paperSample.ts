@@ -82,7 +82,7 @@ export function sponsorSample(change: (s: Sample, blocks: ContentBlock[]) => Con
   const status: FigureSource = { measure: 'status', snapshotId: null };
   const forecast: FigureSource = { measure: 'forecast', taskId: 'm6' };
   const budget: FigureSource = { measure: 'budget_summary' };
-  const asked = (id: string, name: string, decideBy: string, tag: string): ContentRow => ({ id, name, figures: { decideBy: s.fig(`needs_from_sponsor.${id}`, 'date', decideBy, { measure: 'decision', decisionId: id }) }, tags: [tag], source: null });
+  const asked = (id: string, name: string, decideBy: string, tag: string): ContentRow => ({ id, name, figures: { decideBy: s.fig(`needs_from_sponsor.${id}`, 'date', decideBy, { measure: 'decision', decisionId: id }), asked: s.fig(`needs_from_sponsor.${id}_asked`, 'date', '2027-03-09', { measure: 'decision', decisionId: id }) }, tags: [tag], source: null });
   const blocks: ContentBlock[] = [
     { key: 'heading', project: 'Qamar patient portal', code: 'QPP', organisation: 'Sarab Systems', party: null, preparedBy: 'Layla Haddad', sponsor: 'Omar Saleh' },
     {

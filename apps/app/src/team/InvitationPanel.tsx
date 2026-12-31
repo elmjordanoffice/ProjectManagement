@@ -25,7 +25,7 @@ export function whoseIs(of: Invitation, parties: readonly Party[]): { person: Me
  * an email it says that nobody has been told.
  */
 export function InvitationPanel({ id, read, back, w, onClose }: { id: string; read: Pick<TeamRead, 'parties' | 'me'>; /** The way back, where it is one part of another panel. */ back?: PanelProps['back']; w: TeamPageWords; onClose: () => void }) {
-  const { c, m } = useLook();
+  const { m } = useLook();
   const tell = useTell();
   const { me, project } = useSession();
   const invitations = useInvitations();
@@ -109,13 +109,7 @@ export function InvitationPanel({ id, read, back, w, onClose }: { id: string; re
           <Words as="note" weight="600" style={{ marginBottom: 8 }}>
             {l.send}
           </Words>
-          {byHand ?? (
-            <View style={[{ borderRadius: corners.field, paddingVertical: 12, paddingHorizontal: 14 }, edge(c.control)]}>
-              <Words as="note" record="whole">
-                {of.link}
-              </Words>
-            </View>
-          )}
+          {byHand ?? <Written link={of.link} />}
           <Words as="note" tone="mute" style={{ marginTop: 8 }}>
             {w.untilOf(until)}
           </Words>
@@ -127,5 +121,16 @@ export function InvitationPanel({ id, read, back, w, onClose }: { id: string; re
         </View>
       </View>
     </Panel>
+  );
+}
+
+function Written({ link }: { link: string }) {
+  const { c } = useLook();
+  return (
+    <View style={[{ borderRadius: corners.field, paddingVertical: 12, paddingHorizontal: 14 }, edge(c.control)]}>
+      <Words as="note" record="whole">
+        {link}
+      </Words>
+    </View>
   );
 }

@@ -82,6 +82,7 @@ export { PresentationIcon } from 'phosphor-react-native/src/icons/Presentation';
 export { ArrowsClockwiseIcon } from 'phosphor-react-native/src/icons/ArrowsClockwise';
 export { MinusCircleIcon } from 'phosphor-react-native/src/icons/MinusCircle';
 export { MinusIcon } from 'phosphor-react-native/src/icons/Minus';
+export { ClockIcon } from 'phosphor-react-native/src/icons/Clock';
 export { ClockClockwiseIcon } from 'phosphor-react-native/src/icons/ClockClockwise';
 export { PrinterIcon } from 'phosphor-react-native/src/icons/Printer';
 export { ArrowUUpRightIcon } from 'phosphor-react-native/src/icons/ArrowUUpRight';

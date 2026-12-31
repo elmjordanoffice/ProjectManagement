@@ -4,6 +4,7 @@ import { Face } from '../../drawings';
 import { Act, Loading, NotLoaded, Row, Rows, Tile, useLook, Words } from '../../kit';
 import { useDayPage } from '../day';
 import { faceOf } from '../faces';
+import { Kept } from '../hand/Passes';
 import { whoToAsk, type Person } from './party';
 import { usePartyWords, type PartyReads } from './usePartyDay';
 
@@ -35,8 +36,16 @@ export function Around({ reads, placed }: { reads: Reads; placed?: 'papers' | 'p
   const size: TileSize = papers && people ? 'half' : 'full';
   return (
     <>
-      {papers ? <PapersTile reads={reads} size={size} /> : null}
-      {people ? <PeopleTile reads={reads} size={size} /> : null}
+      {papers ? (
+        <Kept key="papers" id="papers">
+          <PapersTile reads={reads} size={size} />
+        </Kept>
+      ) : null}
+      {people ? (
+        <Kept key="people" id="people">
+          <PeopleTile reads={reads} size={size} />
+        </Kept>
+      ) : null}
     </>
   );
 }

@@ -12,7 +12,7 @@
  */
 import { readDocxLayout, readPdf, readPptx, type FillValue, type ReadParagraph, type ReadTable } from '@almodeer/documents';
 import { lineDirection, type Locale } from '@almodeer/i18n';
-import { onSlides, paperCharts, paperTexts, paperVersions } from './paper/versions';
+import { onSlides, paperCharts, paperTexts, paperVersions, type PaperVersion } from './paper/versions';
 import { officeSvg, type PdfRenderer } from './render';
 import type { ReportDocument, ReportFormat, ReportVersion } from './report';
 import { CHART_WIDTH, drawReportChart } from './reportCharts';
@@ -49,13 +49,16 @@ export function comparable(text: string): string {
 
 const BRACES = /\{\{|\}\}/;
 
-function expect(text: string, v: ReportVersion): ExpectedText {
-  return { text, language: v.language, rtl: lineDirection(text, v.language === 'ar' ? 'rtl' : 'ltr') === 'rtl' };
+function expect(text: string, { language }: Pick<ReportVersion, 'language'>): ExpectedText {
+  return { text, language, rtl: lineDirection(text, language === 'ar' ? 'rtl' : 'ltr') === 'rtl' };
 }
+
+/** Every text of some papers, as a file must hold it. */
+export const textsOn = (papers: readonly PaperVersion[]): ExpectedText[] => papers.flatMap((p) => paperTexts(p).map((text) => expect(text, p.paper)));
 
 /** Every text a file in Almodeer's own layout must hold: what its paper says, in each language. */
 export const expectedTexts = (report: ReportDocument, format: ReportFormat): ExpectedText[] =>
-  paperVersions(report).flatMap((p, i) => paperTexts(format === 'pptx' ? onSlides(p) : p).map((text) => expect(text, report.versions[i]!)));
+  textsOn(paperVersions(report).map((p) => (format === 'pptx' ? onSlides(p) : p)));
 
 /** Every chart a file in Almodeer's own layout must carry, drawn afresh at the width the format gives it. */
 export async function expectedCharts(report: ReportDocument, format: ReportFormat, pdf: PdfRenderer): Promise<ExpectedChart[]> {
@@ -165,6 +168,9 @@ function holds(read: string, text: string): boolean {
   return false;
 }
 
+/** A text that is one name set apart from the words around it. */
+const NAME_ALONE = /^\u2068[^\u2068\u2069]*\u2069$/;
+
 const ENTITIES: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"' };
 
 /** How many times a PDF says something, such as a header that must be on every page: read together with the line before it or not. */
@@ -180,7 +186,10 @@ function elementsOf(html: string): { text: string; rtl: boolean }[] {
     } else if (close) {
       const at = open.findLastIndex((e) => e.tag === tag);
       if (at >= 0) found.push(...open.splice(at).map((e) => ({ text: comparable(e.text), rtl: e.rtl })));
-    } else if (!/^(?:img|br|col|meta)$/.test(tag!)) {
+    } else if (tag === 'br') {
+      // A cell of two lines reads as one text.
+      for (const e of open) e.text += ' ';
+    } else if (!/^(?:img|col|meta)$/.test(tag!)) {
       open.push({ tag: tag!, text: '', rtl: /\bdir="rtl"/.test(attributes!) || (!/\bdir="ltr"/.test(attributes!) && (open.at(-1)?.rtl ?? /^<!doctype html><html[^>]*dir="rtl"/.test(html))) });
     }
   }
@@ -209,11 +218,15 @@ export async function readBackPdf(bytes: Uint8Array, html: string, texts: readon
     const where = options.pair ? columns[e.language].join(' ') : whole;
     const paragraphs = options.pair ? columns[e.language] : read.paragraphs.map((p) => forPdf(p.text));
     if (!holds(where, forPdf(e.text)) && !holdsMixed(paragraphs, forPdf(e.text))) problems.push({ kind: 'missing', language: e.language, text: e.text });
-    // In the page printed: an element whose whole text it is, the innermost first, else one that holds it.
+    // In the page printed: the elements whose whole text it is, the innermost first, else one that holds it.
     const want = comparable(e.text);
-    const element = elements.find((x) => x.text === want) ?? elements.find((x) => x.text.includes(want));
+    const alone = elements.filter((x) => x.text === want);
+    const element = alone[0] ?? elements.find((x) => x.text.includes(want));
+    // A name set apart that is a line of its own runs its own way, and the line around it as the paper does: an English name in an
+    // Arabic row stands at the row's start with its words in their order.
+    const rightWay = NAME_ALONE.test(e.text) ? element?.rtl === (lineDirection(want, e.rtl ? 'rtl' : 'ltr') === 'rtl') && alone.some((x) => x.rtl === e.rtl) : element?.rtl === e.rtl;
     if (!element) problems.push({ kind: 'missing', language: e.language, text: `${e.text} (in the page printed)` });
-    else if (element.rtl !== e.rtl) problems.push({ kind: 'direction', language: e.language, text: e.text });
+    else if (!rightWay) problems.push({ kind: 'direction', language: e.language, text: e.text });
   }
   problems.push(...braces(read.paragraphs.map((p) => p.text)));
   problems.push(...charts.filter((c) => c.svg === null || !html.includes(c.svg)).map((c) => ({ kind: 'chart' as const, language: c.language, text: c.alt })));

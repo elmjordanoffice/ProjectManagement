@@ -23,8 +23,8 @@ export const handAr: typeof handEn = {
   done: {
     title: 'ما أنجزته اليوم',
     more: plural({ one: 'وآخر قبله', two: 'واثنان قبله', other: 'و{count} قبله' }),
-    notNow: '{what}: ليس هذا الأسبوع',
-    notToday: '{what}: ليس اليوم',
+    notNow: 'ليس هذا الأسبوع: {what}',
+    notToday: 'ليس اليوم: {what}',
     marked: 'سُجّل تحققه: {name}',
     kept: 'محفوظ مع العقد',
     answered: plural({ one: 'وصل رد {names}', two: 'وصل الرد من {names}', other: 'وصل الرد من {names}' }),
@@ -59,6 +59,8 @@ export const handAr: typeof handEn = {
   calm: {
     until: plural({ one: 'يوم واحد حتى الموعد التالي في العقد', two: 'يومان حتى الموعد التالي في العقد', few: 'أيام حتى الموعد التالي في العقد', many: 'يومًا حتى الموعد التالي في العقد', other: 'يوم حتى الموعد التالي في العقد' }),
     today: 'الموعد التالي في العقد اليوم',
+    untilAgreed: plural({ one: 'يوم واحد حتى الموعد التالي', two: 'يومان حتى الموعد التالي', few: 'أيام حتى الموعد التالي', many: 'يومًا حتى الموعد التالي', other: 'يوم حتى الموعد التالي' }),
+    todayAgreed: 'الموعد التالي اليوم',
     basis: 'في العقد',
     contract: '{date}، العقد',
     said: 'من {first} إلى {last}، واليوم {today}: {dates}.',

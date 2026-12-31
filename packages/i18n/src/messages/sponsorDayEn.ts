@@ -18,10 +18,7 @@ export const sponsorDayEn = {
   over: plural({ one: 'day since your decision was needed', other: 'days since your decision was needed' }),
   isToday: 'Your decision is needed today',
   undated: 'A decision waits for you',
-  /** The dark tile once it is sent. */
-  isIn: 'Your decision is in',
   decide: 'Give your decision',
-  decided: 'What you decided',
   /** The answers code gives, and what each is called once it is given. A question with its own options has them as they were written. */
   options: { approve: 'Approve', decline: 'Decline', take_on: 'I’ll take this on', back_to_project: 'Back to the project' },
   given: { approve: 'Approved', decline: 'Declined', take_on: 'You take this on', back_to_project: 'Back to the project' },

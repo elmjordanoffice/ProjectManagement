@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { outsidePaper, ReportPapers, samePage, type PaperPart, type PaperRow, type ReportPaper } from '@almodeer/domain';
+import { outsidePaper, ReportPapers, samePage, type PaperPart, type PaperPiece, type PaperRow, type PaperWords, type ReportPaper } from '@almodeer/domain';
 import type { Locale } from '@almodeer/i18n';
 import type { ContentBlock, ListBlock, ReportContent } from './content';
 import { titleIn } from './frozen';
@@ -65,6 +65,22 @@ describe('a client’s report on its paper', () => {
     expect(JSON.stringify(outsidePaper(en))).not.toMatch(/marks|"id"|"from"/);
   });
 
+  it('calls what it leaves out among the dates ours, and says nothing of what comes next beside them', () => {
+    const more = (locale: Locale, later: number) => plain((part(paper(clientSample((_s, blocks) => blocks.flatMap((b) => (b.key === 'we_owe' ? [{ ...b, upTo: { on: '2027-05-11', later: later + 3, undated: 0, cut: 0, besides: { later, undated: 0 } } }] : b.key === 'coming_up' ? [{ ...b, rows: [] }] : [b])) as ContentBlock[]), locale), 'milestones') as { more: string }).more);
+    expect([more('en', 2), more('en', 1), more('ar', 2), more('ar', 3)]).toEqual(['2 more commitments of ours are due after 11 May.', '1 more commitment of ours is due after 11 May.', 'التزامان آخران علينا بعد 11 مايو.', '3 التزامات أخرى علينا بعد 11 مايو.']);
+    const bare = paper(clientSample((_s, blocks) => blocks.map((b) => (b.key === 'coming_up' ? { ...b, rows: [] } : b)) as ContentBlock[]));
+    expect(plain(bare.quiet.map((q) => q.words.text).join(' '))).toBe('Nothing this period: change requests, deliveries and acceptances, payments.');
+  });
+
+  it('marks each figure once, in the line of its own record alone', () => {
+    const marks = (x: PaperPart): [string, string][] => (x.kind === 'dates' || x.kind === 'rows' ? x.rows.flatMap((r) => [r.day, r.state, r.note, r.end].flatMap((w) => (w?.marks ?? []).map((m): [string, string] => [m.id, plain(w!.text.slice(m.start, m.end))]).filter(([id]) => (expect(id).toContain(`.${r.id}.`), true)))) : []);
+    expect(marks(part(en, 'milestones')).filter(([id]) => /\.m[12]\./.test(id))).toEqual([['milestones.m1.due', '17 January'], ['milestones.m1.done', '21 January'], ['milestones.m2.due', '7 March']]);
+    for (const p of [en, ar]) {
+      const all = p.parts.flatMap(marks).map(([id]) => id);
+      expect(new Set(all).size).toBe(all.length);
+    }
+  });
+
   it('reads whole with nothing asked and nothing late', () => {
     const calm = clientSample((_s, blocks) => blocks.map((b) => (b.key === 'you_owe' ? { ...b, rows: [], upTo: undefined } : b.key === 'milestones' ? { ...b, rows: b.rows.filter((r) => r.id !== 'm2') } : b.key === 'we_owe' ? { ...b, rows: b.rows.slice(1) } : b)) as ContentBlock[]);
     const p = paper({ ...calm, words: {} });
@@ -99,8 +115,8 @@ describe('the sponsor’s one page', () => {
     expect(plain(en.head)).toBe('At risk since 8 March: Solution design accepted is past its date in the contract.');
     expect(en.parts.map((x) => x.heading)).toEqual(['What we need from you', 'The finish and the cost', 'The dates', 'What could make it worse']);
     expect(rows(en, 'needs_from_sponsor')).toEqual([
-      'By 15 March | Add a second developer to the integration with the hospital information system for eight weeks? | Your approval',
-      'By 24 March | Ask Qamar for the interface specification of the hospital information system | Escalated to you',
+      'By 15 March | Add a second developer to the integration with the hospital information system for eight weeks? | Your approval\nasked 9 March',
+      'By 24 March | Ask Qamar for the interface specification of the hospital information system | Escalated to you\nasked 9 March',
     ]);
   });
 
@@ -159,16 +175,47 @@ describe('the sponsor’s one page', () => {
     expect(said(chosen('Keep the present gateway', 'en'))).toBe('Chosen: Keep the present gateway.');
   });
 
+  it('says no figure of the finish and the cost twice', () => {
+    for (const p of [en, ar]) {
+      const { facts } = part(p, 'budget') as Extract<PaperPart, { kind: 'facts' }>;
+      const all = facts.flatMap((f) => [f.value, f.note].flatMap((w) => (w?.marks ?? []).map((m) => m.id)));
+      expect(all.length).toBeGreaterThan(2);
+      expect(new Set(all).size).toBe(all.length);
+    }
+  });
+
   it('rounds the cost only as far as the passed budget still shows', () => {
     const cost = (p: ReportPaper) => (part(p, 'budget') as Extract<PaperPart, { kind: 'facts' }>).facts[1]!;
     expect(plain(cost(en).value.text)).toBe('SAR 3.63 to 3.91 million');
     expect(plain(cost(ar).value.text)).toBe('من 3.63 إلى 3.91 مليون ريال');
     expect(plain(cost(en).note!.text)).toBe('The budget is SAR 3.6 million. By 28 February SAR 406,500 was spent for work worth SAR 374,400.');
     expect(plain(cost(ar).note!.text)).toMatch(/^الميزانية 3\.6 مليون ريال\. /);
+    // Rounded, each amount still opens as the figure that it stands for.
+    const marks = (words: PaperWords) => words.marks!.map((m) => [m.id, plain(words.text.slice(m.start, m.end))]);
+    for (const p of [en, ar]) expect(marks(cost(p).value)).toEqual([['budget.as_budgeted', '3.63'], ['budget.forecast', '3.91']]);
+    expect([marks(cost(en).note!)[0], marks(cost(ar).note!)[0]]).toEqual([['budget.total', 'SAR 3.6 million'], ['budget.total', '3.6 مليون ريال']]);
     // One riyal over the budget is told apart from it as well, and the two are said in one unit there too.
     const justOver = cost(paper(sponsorSample((s, blocks) => (s.fig('budget.as_budgeted', 'minor', '360000100', { measure: 'budget_summary' }), blocks))));
     expect(plain(justOver.value.text)).toMatch(/^SAR 3,600,001 to /);
     expect(plain(justOver.note!.text)).toMatch(/^The budget is SAR 3,600,000\. /);
+  });
+
+  it('sets the name of a benefit and what a lesson says apart from what follows, and marks their figures', () => {
+    const p = paper(
+      sponsorSample((s, blocks) => {
+        const from = { measure: 'register_entry' as const, entryId: 'b1' };
+        const fig = (role: string, unit: 'date' | 'text', value: string) => s.fig(`benefits.b1.${role}`, unit, value, from);
+        return [
+          ...blocks,
+          { key: 'benefits', rows: [{ id: 'b1', name: 'Patients see their results sooner', figures: { latest: fig('latest', 'text', '2.0'), target: fig('target', 'text', '2.0'), unit: fig('unit', 'text', 'days'), met_on: fig('met_on', 'date', '2026-12-31'), met_value: fig('met_value', 'text', '2.0') }, tags: ['state_met', 'reading_met', 'quantity'], source: null }] },
+          { key: 'lessons', rows: [{ id: 'l1', name: 'The interface was asked for late', figures: {}, tags: [], source: null, nextTime: 'ask in the first week' }] },
+        ] as ContentBlock[];
+      }),
+    );
+    const line = (block: string) => (part(p, block) as Extract<PaperPart, { kind: 'pieces' }>).pieces[0] as Extract<PaperPiece, { kind: 'line' }>;
+    expect(line('benefits')).toMatchObject({ lead: 'Patients see their results sooner', id: 'b1' });
+    expect(line('benefits').words.marks!.map((m) => plain(line('benefits').words.text.slice(m.start, m.end)))).toContain('31 December 2026');
+    expect([line('lessons').lead, line('lessons').words.text]).toEqual(['The interface was asked for late.', 'ask in the first week.']);
   });
 
   it('is one page in each language with everything on it, and says what the sheet of both leaves out', () => {

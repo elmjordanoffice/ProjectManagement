@@ -140,6 +140,15 @@ describe('visualToLogical', () => {
     expect(visualToLogical(`${visual('المورد')} Sarab Systems ${visual('شركة')}`)).toBe('شركة Sarab Systems المورد');
   });
 
+  it('leaves the mark that closes a Latin name with it, and the Arabic line its own', () => {
+    // An English question that is a name of its own, at the start of an Arabic row; one inside a line; and a name before an Arabic comma or stop.
+    expect(visualToLogical(`${visual('موافقتك')} for eight weeks?`)).toBe('for eight weeks? موافقتك');
+    expect(visualToLogical(`${visual('المورد')} Acme Inc. ${visual('شركة')}`)).toBe('شركة Acme Inc. المورد');
+    expect(visualToLogical(`${visual('في')} ،Layla Haddad`)).toBe('Layla Haddad، في');
+    expect(visualToLogical(`.Go-live ${visual('موعد')}`)).toBe('موعد Go-live.');
+    expect(visualToLogical(`Go-live:${visual('المعلم')}`)).toBe('المعلم:Go-live');
+  });
+
   it('mirrors brackets and keeps Arabic-Indic clause numbers in order', () => {
     expect(visualToLogical(`(${visual('المقاول')})`)).toBe('(المقاول)');
     expect(visualToLogical(`${visual('نطاق العمل')} ٢-١`)).toBe('١-٢ نطاق العمل');

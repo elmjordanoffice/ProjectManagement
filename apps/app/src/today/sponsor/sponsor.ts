@@ -4,29 +4,13 @@ import type { ContractDay } from '../../drawings/chain/contract';
 import type { Landings, Milestone } from '../../drawings/slip/contract';
 import type { SponsorHome } from '../../status/data';
 import { whyLines } from '../../status/words';
+import type { CalmDate } from '../hand/horizon';
 
 export type DecideMatter = Extract<Matter, { kind: 'decide' }>;
 export type ValueMatter = Extract<Matter, { kind: 'value' }>;
 
 /** A value due that didn't come among the matters: an archived project has none, and a manager's own aren't the sponsor's. It has nothing that could be put off. */
 export const valueDue = (value: ValueMatter['value']): ValueMatter => ({ kind: 'value', key: `value:${value.benefitId}`, parts: [], state: 'open', on: value.since, value });
-
-/** Questions asked one at a time: which one that is, which others wait, and what was answered on this visit. */
-export interface InTurn<T> {
-  /** The one that is asked about, or the last that was answered. */
-  one: T;
-  waits: boolean;
-  others: T[];
-  told: T[];
-}
-
-export function inTurn<T extends { key: string }>(of: readonly T[], answered: (key: string) => boolean, picked: string | null): InTurn<T> | null {
-  const waiting = of.filter((q) => !answered(q.key));
-  const told = of.filter((q) => answered(q.key));
-  const current = waiting.find((q) => q.key === picked) ?? waiting[0];
-  const one = current ?? told.at(-1);
-  return one ? { one, waits: current !== undefined, others: waiting.filter((q) => q !== current), told } : null;
-}
 
 /** What the page knows of how the project stands. The sponsor's own read holds all of it; whoever only follows the project reads the status. */
 export interface Stood extends Pick<SponsorHome, 'status' | 'milestones'> {
@@ -98,3 +82,14 @@ export function everyDate(milestones: SponsorHome['milestones']): { milestones: 
     lands: Object.fromEntries(dated.map((m) => [m.id, { plan: m.restToPlan, pace: m.atPace, ...(m.unlinked ? { unlinked: m.unlinked } : {}) }])),
   };
 }
+
+/** The next of the contract's dates, go-live among them: neither met nor delivered, and still ahead. */
+export const nextOf = (milestones: SponsorHome['milestones'], today: string): SponsorHome['milestones'][number] | null =>
+  milestones.filter((m) => !m.done && !m.delivered && m.due && m.due >= today).sort((a, b) => a.due!.localeCompare(b.due!) || a.name.localeCompare(b.name))[0] ?? null;
+
+/** Every milestone as a day on the project's line. What was met without a date in the contract stands by the day it was met. */
+export const calmDates = (milestones: SponsorHome['milestones']): CalmDate[] =>
+  milestones.flatMap((m) => {
+    const on = m.due ?? m.doneOn;
+    return on ? [{ id: m.id, on, or: m.other?.date ?? null, name: m.name, done: m.done }] : [];
+  });

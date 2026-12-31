@@ -1,6 +1,6 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useRouter, type Href } from 'expo-router';
-import { dayWords, type DayWords } from '@almodeer/i18n';
+import { dayWords, handWords, type DayWords, type HandWords } from '@almodeer/i18n';
 import type { Matter } from '@almodeer/domain';
 import { useLook, type Headline, type Press } from '../kit';
 import { useTaskSheet } from '../plan/TaskSheet';
@@ -17,7 +17,7 @@ import type { Opens } from './manager/rows';
 import { matterSays } from './says';
 
 /** What opens over the page. One at a time. */
-export type Over = 'chain' | 'moves' | 'message' | 'people' | 'since' | 'meeting' | 'standup' | 'accept' | 'dates' | 'ends' | 'know' | 'coming' | 'spare' | 'private' | { value: string } | { ask: string } | { write: string };
+export type Over = 'chain' | 'moves' | 'message' | 'people' | 'since' | 'meeting' | 'standup' | 'accept' | 'dates' | 'ends' | 'know' | 'coming' | 'spare' | 'private' | { value: string } | { decide: string } | { ask: string } | { write: string };
 
 export interface DayPage {
   projectId: string;
@@ -33,9 +33,16 @@ export interface DayPage {
   visit: Visit;
   /** It stands on a page of several projects, so what it opens makes its own project the one open first. */
   away: boolean;
+  /** What was done leaves the page, and is said under the page's own line (hand/HandPage.tsx). Elsewhere it is said where it was done, in its place. */
+  leaves: boolean;
   /** Someone else may be reading along, so the page counts nobody's days late. */
   shared: boolean;
   say: DayWords;
+  /** What the page says of the thing in hand, of those behind it and of what was done. */
+  hand: HandWords;
+  /** The matter asked for as the thing in hand, by a press on its line or its tile, or because it was taken back. */
+  front: { key: string } | null;
+  bring: (key: string) => void;
   /** To the client, about what the contract leaves open. */
   letter: Letter;
   /** Late work and what waits behind it, once the plan is here to say. */
@@ -43,9 +50,6 @@ export interface DayPage {
   /** The unfinished work and where it would go. Once it was moved there is nothing left to show, so what the move showed is kept. */
   moves: { of: MovePreview; drawn: Moves } | null;
   keepMoves: (moved: MovePreview | null) => void;
-  /** Of the questions asked one at a time, the one the reader chose. */
-  picked: string | null;
-  pick: (key: string) => void;
   openTask: (taskId: string) => Press;
   go: (opens: Opens) => Press;
   over: Over | null;
@@ -64,14 +68,16 @@ export function useDayPage(): DayPage {
 const NONE: Matter[] = [];
 
 /** One project's Today: what it read, what was done on this visit, and what stands open over it. */
-export function DayProvider({ day, asked, elsewhere = null, shared = false, children }: { day: Day; /** What the address asks to open. */ asked: Over | null; shared?: boolean; /** What was done with this project's matters on a page of several projects, which keeps it for all of them. */ elsewhere?: Visit | null; children: ReactNode }) {
+export function DayProvider({ day, asked, elsewhere = null, shared = false, leaves = false, children }: { day: Day; /** What the address asks to open. */ asked: Over | null; shared?: boolean; /** What is done leaves the page. */ leaves?: boolean; /** What was done with this project's matters on a page of several projects, which keeps it for all of them. */ elsewhere?: Visit | null; children: ReactNode }) {
   const { locale } = useLook();
   const { me, setProject } = useSession();
   const router = useRouter();
   const sheet = useTaskSheet();
   const { project, today, role, matters } = day.list!;
   const acts = useDayActs(project.id, today);
-  const here = useVisit(matters ?? NONE, useDid());
+  const [front, setFront] = useState<DayPage['front']>(null);
+  const bring = useCallback((key: string) => setFront({ key }), []);
+  const here = useVisit(matters ?? NONE, useDid(), bring);
   const visit = elsewhere ?? here;
   const [over, setOver] = useState<Over | null>(null);
   // It opens once for each time it is asked for, so the same address opens it again.
@@ -81,8 +87,8 @@ export function DayProvider({ day, asked, elsewhere = null, shared = false, chil
     router.setParams({ people: undefined, accept: undefined, brief: undefined, moves: undefined });
   }, [asked, router]);
   const [moved, keepMoves] = useState<MovePreview | null>(null);
-  const [picked, pick] = useState<string | null>(null);
   const say = useMemo(() => dayWords(locale, today), [locale, today]);
+  const hand = useMemo(() => handWords(locale, today), [locale, today]);
   const openTask = (taskId: string): Press => ({ onPress: () => sheet.open(taskId, elsewhere ? project.id : undefined) });
   const goTo = (href: string): Press => {
     // A link's own press waits for the page's code; a push beside it would leave without it.
@@ -125,14 +131,16 @@ export function DayProvider({ day, asked, elsewhere = null, shared = false, chil
     acts,
     visit,
     away: elsewhere !== null,
+    leaves,
     shared,
     say,
+    hand,
+    front,
+    bring,
     letter,
     from,
     moves: preview && from ? { of: preview, drawn: movesOf(preview, from) } : null,
     keepMoves,
-    picked,
-    pick,
     openTask,
     go: (opens) => ('task' in opens ? openTask(opens.task) : goTo(opens.href)),
     over,

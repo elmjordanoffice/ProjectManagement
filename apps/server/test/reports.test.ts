@@ -100,12 +100,12 @@ describe('the six reports, for each audience they allow (section 12.2)', { timeo
     expect(page.party).toBe('Qamar Health Cluster');
     // The manager reads beside the draft that it is now expected after its due date, in the interface's language, and that the client does not.
     expect(page.notes.blocks.find((n) => n.block === 'milestones')!.notes).toEqual([
-      'Solution design accepted is due 7 March 2027 and is now expected 4 April 2027 if the rest goes to plan.',
-      'Integration complete is due 30 April 2027 and is now expected 30 May 2027 if the rest goes to plan.',
-      'Release for user acceptance testing is due 15 June 2027 and is now expected 11 July 2027 if the rest goes to plan.',
+      'Solution design accepted is due 7 March 2027 and now comes 4 April 2027 if the rest goes to plan.',
+      'Integration complete is due 30 April 2027 and now comes 30 May 2027 if the rest goes to plan.',
+      'Release for user acceptance testing is due 15 June 2027 and now comes 11 July 2027 if the rest goes to plan.',
       'The contract gives two dates for Release for user acceptance testing, 15 June 2027 and 22 June 2027, and the report gives both.',
-      'User acceptance testing complete is due 3 August 2027 and is now expected 29 August 2027 if the rest goes to plan.',
-      'Go-live is due 31 August 2027 and is now expected 26 September 2027 if the rest goes to plan.',
+      'User acceptance testing complete is due 3 August 2027 and now comes 29 August 2027 if the rest goes to plan.',
+      'Go-live is due 31 August 2027 and now comes 26 September 2027 if the rest goes to plan.',
       'This note is not in the report.',
     ]);
     expect((await get(id, 'ar')).notes.blocks.find((n) => n.block === 'milestones')!.notes.at(-1)).toBe('هذه الملاحظة ليست في التقرير.');
@@ -175,8 +175,8 @@ describe('the six reports, for each audience they allow (section 12.2)', { timeo
   it('gives our own side and the sponsor when each open milestone is expected, with what the date rests on', async () => {
     const { id } = await create({ kind: 'milestone_closure', audience: 'sponsor' });
     const lines = (await get(id)).laid[0]!.blocks.find((b) => b.key === 'milestones')!.lines.map((x) => x.text);
-    expect(lines).toContain('Integration complete: due 30 April 2027 (Annex B, M3). Expected 30 May 2027 if the rest goes to plan.');
-    expect(lines).toContain('Go-live: due 31 August 2027 (Clause 4.4). Expected 26 September 2027 if the rest goes to plan, or 8 December 2027 at the pace so far.');
+    expect(lines).toContain('Integration complete: due 30 April 2027 (Annex B, M3). Now 30 May 2027 if the rest goes to plan.');
+    expect(lines).toContain('Go-live: due 31 August 2027 (Clause 4.4). Now 26 September 2027 if the rest goes to plan, or 8 December 2027 at the pace so far.');
   });
 
   it('reads the same a month after it was composed, words and drawings alike, for the manager and for whoever it was shared with', async () => {
@@ -232,7 +232,7 @@ describe('the six reports, for each audience they allow (section 12.2)', { timeo
     const both = await linesOf();
     expect(both.get('status')).toContain('Solution design accepted is past its date in the contract and is not done or accepted.');
     expect(both.get('milestones')![0]).toBe('Solution design accepted: due 7 March 2027 (Annex B, M2). Late.');
-    expect(both.get('milestones_expected')![0]).toBe('Solution design accepted: expected 4 April 2027 if the rest goes to plan.');
+    expect(both.get('milestones_expected')![0]).toBe('Solution design accepted: now 4 April 2027 if the rest goes to plan.');
     // Its Milestones reach go-live, so no other heading gives a due date again.
     for (const clause of ['Annex B, M2', 'Annex B, M3', 'Annex B, M5']) expect([...both.values()].flat().filter((x) => x.includes(clause)), clause).toHaveLength(1);
     // The team's reach the next two: one that comes after them keeps its due date beside the day it is expected.
@@ -245,7 +245,7 @@ describe('the six reports, for each audience they allow (section 12.2)', { timeo
     await l.api('layla').reports.setBlocks.mutate({ id, version, add: [], remove: ['milestones'] });
     const left = await linesOf();
     expect(left.get('status')).toContain('Solution design accepted was due on 7 March 2027 (Annex B, M2) and is not done or accepted.');
-    expect(left.get('milestones_expected')![0]).toBe('Solution design accepted: expected 4 April 2027 if the rest goes to plan. Due 7 March 2027 (Annex B, M2).');
+    expect(left.get('milestones_expected')![0]).toBe('Solution design accepted: now 4 April 2027 if the rest goes to plan. Due 7 March 2027 (Annex B, M2).');
   });
 
   it('carries the same figures for the client and for the team, worded for each', async () => {
@@ -715,7 +715,8 @@ describe('who may do what, and the live view (sections 12.8 and 15)', { timeout:
     expect(shared).not.toHaveProperty('ended');
     const live = await l.api('yousef').reports.live.query({ projectId: P, id, locale: 'ar' });
     expect(live.sentOn).toBe('2027-03-10');
-    expect(live.laid.blocks.map((b) => b.key)).not.toContain('budget');
+    expect(live.paper.parts.flatMap((p) => p.blocks)).toContain('status');
+    expect(live.paper.parts.flatMap((p) => p.blocks)).not.toContain('budget');
     // Observers read the frozen copy only.
     const frozen = await observer.reports.get.query({ projectId: P, id, locale: 'en' });
     expect(frozen).toMatchObject({ view: 'shared', live: false });
@@ -805,7 +806,7 @@ describe('what a client report says we owe (section 12.3)', { timeout: 60_000 },
       [P, FIXTURE.risk('penalty')],
     );
     await l.owner.query('commit');
-    expect(await noted('en')).toEqual(['“A late go-live triggers the delay penalty” is rated as unlikely. Go-live is due 31 August 2027 and is now expected 26 September 2027 if the rest goes to plan. Does the rating still hold?']);
+    expect(await noted('en')).toEqual(['“A late go-live triggers the delay penalty” is rated as unlikely. Go-live is due 31 August 2027 and now comes 26 September 2027 if the rest goes to plan. Does the rating still hold?']);
     expect((await noted('ar'))[0]).toMatch(/^احتمال “A late go-live triggers the delay penalty” مقدَّر بأنه منخفض، واستحقاق Go-live في 31 أغسطس 2027،/);
   });
 });
@@ -845,9 +846,9 @@ describe('budget figures never reach the team or observers, even on purpose (sec
     await l.api('layla').budget.addCost.mutate({ projectId: P, cost: { lineId: line, amountMinor: '330000000', incurredOn: '2027-03-09', description: 'Servers bought outright', reference: null } });
     expect((await l.api('omar').status.read.query({ projectId: P })).status).toBe('off_track');
 
-    // Yousef's live view of it names no amount: they read no budget.
+    // Yousef's live view of it names no amount: they read no budget. The costs passed it on the day the servers were bought.
     const live = await l.api('yousef').reports.live.query({ projectId: P, id: early.id, locale: 'en' });
-    expect(live.laid.blocks.find((b) => b.key === 'status')!.lines.map((x) => x.text)).toContain(plain);
+    expect([live.paper.head, live.paper.sub].join(' ')).toMatch(/^Off track since 9\sMarch: .*more is spent than the whole budget/);
     expect(JSON.stringify(live)).not.toMatch(/SAR|ريال/);
 
     // A weekly status for the sponsor now names the amounts, so the team and observer ticks are refused, on the sheet and by the database.
