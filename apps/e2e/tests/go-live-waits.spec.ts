@@ -4,7 +4,7 @@ import { resetDatabase } from '../global-setup';
 import { USERS, drawn, presetLook, signInAs, trpc } from './helpers';
 
 /**
- * A go-live that no work leads to yet (docs/reports-and-sponsor.md section 6.1): the contract gives it 30 September, the plan's work
+ * A go-live that no work leads to yet (docs/reports-and-sponsor.md section 6.3): the contract gives it 30 September, the plan's work
  * ends two months later, and nothing is linked to it. One project, read and mended once in each language, on a fresh database.
  * - Plan, Today, the Schedule, What if, Project health, Report and the project's line in the sidebar give go-live no day but the
  *   contract's, and Report gives the project no status. Each says why, the Schedule once, and the first four offer what to do about it.

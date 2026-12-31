@@ -72,7 +72,7 @@ export default defineConfig({
     // What the contract says, typed by the project manager in a project with no contract file, from the first deliverable to its
     // acceptance (docs/living-plans.md section 4.5). It makes the database afresh too, so it runs third under the same name.
     { name: 'projects', testMatch: /\/by-hand\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
-    // A go-live that no work leads to yet, in both languages (docs/reports-and-sponsor.md section 6.1), on a project of its own and a
+    // A go-live that no work leads to yet, in both languages (docs/reports-and-sponsor.md section 6.3), on a project of its own and a
     // database this file makes afresh, so it runs fourth under the same name.
     { name: 'projects', testMatch: /\/go-live-waits\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     // Step 3f-a's journeys of work in sprints (docs/delivery-and-agile.md section 22.3), on Wadi Ghaim refill app as its fixture
