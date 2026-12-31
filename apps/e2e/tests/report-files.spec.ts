@@ -126,10 +126,10 @@ async function download(page: Page, report: string, format: ReportFormat, langua
   return { download: downloaded, report, format, language, template: template?.id ?? null };
 }
 
-/** The organisation template offered for a report, by its file name, with the label its option carries. */
-async function templateFor(page: Page, report: string, name: string, kind: 'Word' | 'PowerPoint') {
+/** The organisation template offered for a report, by its file name, which is the label its option carries: only those of the kind of file chosen are offered. */
+async function templateFor(page: Page, report: string, name: string) {
   const options = await trpc<{ templates: { id: string; name: string }[] }>(page.request, 'reportDelivery.exportOptions', { id: report }, 'query');
-  return { id: options.templates.find((t) => t.name === name)!.id, label: `${name} (${kind})` };
+  return { id: options.templates.find((t) => t.name === name)!.id, label: name };
 }
 
 /** The live link's page, opened by someone with no session in a browser of their own. */
@@ -250,7 +250,7 @@ test('C4: Layla exports the monthly report with the Word template, in Word and a
   const monthly = await prepareOnPage(page, 'monthly');
   ids.monthly = monthly.id;
   await approveOnPage(page, monthly.id);
-  const word = await templateFor(page, monthly.id, 'sarab-report', 'Word');
+  const word = await templateFor(page, monthly.id, 'sarab-report');
   const filled = await download(page, monthly.id, 'docx', 'en', word);
   const printed = await download(page, monthly.id, 'pdf', 'en', word);
 
@@ -258,7 +258,7 @@ test('C4: Layla exports the monthly report with the Word template, in Word and a
   const steering = await prepareOnPage(page, 'steering_pack', { audience: 'Client' });
   ids.steering = steering.id;
   await approveOnPage(page, steering.id);
-  const deck = await download(page, ids.steering, 'pptx', 'en', await templateFor(page, ids.steering, 'sarab-steering', 'PowerPoint'));
+  const deck = await download(page, ids.steering, 'pptx', 'en', await templateFor(page, ids.steering, 'sarab-steering'));
 
   const [doc, pdf, slides] = await readBack(page.request, [filled, printed, deck]);
   // Every field the sponsor's monthly report may carry is filled, and the template's header is kept.

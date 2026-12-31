@@ -172,6 +172,8 @@ function Said({ data, manages, added, pages, gaps, readout, onOpen }: {
   onOpen: (open: Open) => void;
 }) {
   const { locale, layout, m } = useLook();
+  const { projectRole } = useSession();
+  const theirs = projectRole === 'client_rep' || projectRole === 'vendor_rep';
   const room = useRoomBeside(pages.length + gaps.length);
   const w = documentsPageWords(locale);
   const phone = layout === 'phone';
@@ -183,7 +185,7 @@ function Said({ data, manages, added, pages, gaps, readout, onOpen }: {
     none: () => h.none(at),
     open: () => (asks.is === 'open' && asks.n ? h.open(at, { n: asks.n }) : h.closed(at)),
     contract: () => headlines.contract.contract(at),
-    missing: () => h.missing(at),
+    missing: () => h.missing(at, asks.is === 'missing' ? { n: asks.files.length, file: clauseLabel(locale, asks.files[0]!.name) } : { n: 1, file: null }),
     unread: () => h.read(at, { n: asks.is === 'unread' ? asks.files.length : 0 }),
     unsigned: () => h.unsigned(at),
     full: () => h.full(at, { n: asks.is === 'full' ? asks.n : 0 }),
@@ -193,7 +195,7 @@ function Said({ data, manages, added, pages, gaps, readout, onOpen }: {
   const arrived = added ? interpolate(added.read ? w.line.arrived : w.line.arrivedKept, { file: isolate(added.name) }) : null;
   const line = {
     none: null,
-    open: asks.is !== 'open' ? null : asks.sent === 'all' ? pluralise(locale, w.line.openSent, asks.n) : asks.sent ? pluralise(locale, w.line.openMore, asks.sent) : w.line.open,
+    open: asks.is !== 'open' ? null : asks.sent === 'all' ? pluralise(locale, w.line.openSent, asks.n) : [theirs ? null : w.line.open, asks.sent ? pluralise(locale, w.line.openMore, asks.sent) : null].filter(Boolean).join(' '),
     contract: w.line.noContract,
     missing: asks.is === 'missing' ? missingLine(locale, asks.files.map((f) => f.name)) : null,
     unread: data.canRead ? w.line.unread : m.reading.notConfigured,
@@ -209,7 +211,7 @@ function Said({ data, manages, added, pages, gaps, readout, onOpen }: {
     asks.is === 'missing' ? (
       <>
         <Go wide={phone} landing="add" onPress={() => onOpen({ is: 'add', adding: { is: 'named', file: asks.files[0]!.name } })}>
-          {interpolate(w.go.add, { file: clauseLabel(locale, asks.files[0]!.name) })}
+          {one ? w.go.addIt : interpolate(w.go.add, { file: clauseLabel(locale, asks.files[0]!.name) })}
         </Go>
         <AskForIt file={asks.files[0]!} data={data} />
       </>
@@ -334,7 +336,7 @@ function Rest({ data, small, sees, gaps, list, open, files, beside, onAdd, onExp
     return () => clearTimeout(wait);
   }, [sent, goTo]);
   const listed = only !== null || (as === 'list' && !phone) || (list && phone);
-  const names: Record<string, string> = { ...w.kinds, ...w.stages };
+  const names: Record<string, string> = { ...w.kinds, ...(sees ? null : { outgoing: w.kinds.got }), ...w.stages };
   const isWhole = !isNarrowed(narrow);
   const orders = { label: w.order.label, kinds: (['kind', 'stage', 'new'] as const).map((id) => ({ id, words: w.order[id] })), chosen: order };
   const sort = (to: Order) => {

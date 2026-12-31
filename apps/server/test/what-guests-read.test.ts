@@ -148,8 +148,8 @@ describe('a client and a vendor', () => {
     const { id } = await layla.create.mutate({ projectId: P, language: 'both', kind: 'client_progress', audience: 'client', milestoneTaskId: null });
     const page = await layla.get.query({ projectId: P, id, locale: 'en' });
     const lines = (at: 0 | 1, key: string) => page.laid![at]!.blocks.find((b) => b.key === key)!.lines.map((x) => x.text);
-    // Owed to them and past its date: it is in the report by its date, in both lists.
-    for (const key of ['milestones', 'we_owe']) expect(lines(0, key)).toContain('Solution design accepted: due 7 March 2027 (Annex B, M2).');
+    // Owed to them and past its date: it is in the report by its date, in both lists, and said not to be done yet, by no number of days.
+    for (const key of ['milestones', 'we_owe']) expect(lines(0, key)).toContain('Solution design accepted: due 7 March 2027 (Annex B, M2). Not done yet.');
     expect([0, 1].flatMap((at) => ['milestones', 'we_owe'].flatMap((key) => lines(at as 0 | 1, key))).filter((x) => /\blate\b|متأخر/i.test(x))).toEqual([]);
     // Nor by a mark in what is stored, or in the drawing of the milestones.
     const { content } = (await owner.query<{ content: { blocks: { key: string }[] } }>('select content from outgoing where id = $1', [id])).rows[0]!;

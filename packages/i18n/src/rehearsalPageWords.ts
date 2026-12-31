@@ -3,6 +3,7 @@
  * to fail bites, what it moves and what could change it, the four answers, and the letters a person sends. Deputy's
  * sentences are the record's and stand as they are; `rehearsalWords.ts` has code's own sentence for each sign.
  */
+import { bothDays } from './bothDays';
 import { formatDate, formatNumber, interpolate, isolate, pluralise, type Locale, type Plural } from './format';
 import { dueDayText } from './finishWords';
 import { ar as arabic } from './messages/ar';
@@ -99,7 +100,6 @@ const words = {
       need: { past: 'Now. Dependency {number} was needed by {date}.', ahead: '{in}. Dependency {number} is needed by {date}.' },
       asked: { past: 'Now. Needed by {date}: {title}', ahead: '{in}. Needed by {date}: {title}' },
       two: '{dates}. The contract holds both.',
-      either: '{one} or {two}',
       holidays: 'No date. The Schedule holds no holidays.',
       leftOut: ['No date. The contract leaves public holidays out of its working days', ' and the Schedule holds none.'],
       penalised: 'A delay penalty applies.',
@@ -215,7 +215,6 @@ const words = {
       need: { past: 'الآن، فقد كانت الاعتمادية {number} مطلوبة بحلول {date}.', ahead: '{in}، فالاعتمادية {number} مطلوبة بحلول {date}.' },
       asked: { past: 'الآن. كان مطلوبًا بحلول {date}: {title}', ahead: '{in}. مطلوب بحلول {date}: {title}' },
       two: '{dates}، والموعدان كلاهما في العقد.',
-      either: '{one} أو {two}',
       holidays: 'بلا موعد، فالجدول الزمني لا يتضمن أي عطلة.',
       leftOut: ['بلا موعد. لا يحسب العقد العطل الرسمية من أيام العمل', ' ولا يتضمن الجدول الزمني أي عطلة.'],
       penalised: 'وعليه غرامة تأخير.',
@@ -265,10 +264,8 @@ export function rehearsalPageWords(locale: Locale, today: string) {
     const n = daysTo(today, on);
     return n <= 0 ? w.in.today : n === 1 ? w.in.tomorrow : pluralise(locale, w.in.days, n);
   };
-  /** "15 or 22 June": the month once where the two share it. */
-  const either = (one: string, two: string) => interpolate(w.when.either, { one: one.slice(0, 7) === two.slice(0, 7) ? count(Number(one.slice(8))) : day(one), two: day(two) });
-  /** The day the contract gives, or both while it gives two. */
-  const dated = ({ date, altDate }: SignWordsInput['facts']) => (!date ? '' : !altDate ? day(date) : date < altDate ? either(date, altDate) : either(altDate, date));
+  /** The day the contract gives, or both while it gives two: "15 or 22 June". */
+  const dated = ({ date, altDate }: SignWordsInput['facts']) => (date ? bothDays(locale, date, altDate, { day }) : '');
   /** How far past that a day is; null where it isn't. */
   const lateOf = ({ date, altDate }: SignWordsInput['facts'], on: string | undefined) => (date && on && (on > date || (!!altDate && on > altDate)) ? landedLateness(locale, on, { on: date, or: altDate }) : null);
   /** When it bites, in a line. `named`: the name over it already says which work it is. */

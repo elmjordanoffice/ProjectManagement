@@ -196,19 +196,24 @@ describe('the report blocks of work in sprints (section 17.5)', () => {
   it('gives the client their party\u2019s releases with no likely date until added, flagged, and approved only when included on purpose', async () => {
     const report = await blocksOf('client_progress', 'client', wg.partyClient);
     const releases = report.page.laid[0]!.blocks.find((b) => b.key === 'releases')!;
-    expect(releases.lines[0]!.text).toBe('Release 1: 60 of 96 points done. Planned for 8 April 2027. Its milestone is due on 29 April 2027.');
+    // The client reads how many of the items are done: points are the team's own measure.
+    expect(releases.lines[0]!.text).toBe('Release 1: 17 of 26 items done. Planned for 8 April 2027. Its milestone is due on 29 April 2027.');
     expect(releases.chart).toBeNull();
     expect(report.page.flagged.blocks).not.toContain('releases');
     // The sprint that ended in the period, Sprint 3, with only the items shared with Wadi Ghaim Pharmacies, and no burndown.
     const sprints = report.page.laid[0]!.blocks.find((b) => b.key === 'sprints')!;
-    expect(sprints.lines[0]!.text).toBe('Sprint 3, 14 Feb to 25 Feb 2027, closed with 17 of 20 points done.');
+    expect(sprints.lines[0]!.text).toBe('Sprint 3, 14 Feb to 25 Feb 2027, closed with 5 of 6 items done.');
     expect(sprints.lines.some((l) => l.text === 'Choose a branch for pick-up: not done, carried over.')).toBe(true);
     expect(sprints.chart).toBeNull();
+    expect(JSON.stringify(report.page.laid)).not.toMatch(/\d points?\b/);
     const added = await api('layla').reports.setParts.mutate({ id: report.id, version: report.page.version, add: ['forecast'], remove: [] });
     const flagged = await api('layla').reports.get.query({ projectId: wg.project, id: report.id, locale: 'en' });
     if (flagged.view !== 'manager') throw new Error('Layla manages the project');
     expect(flagged.flagged.blocks).toContain('releases');
-    expect(flagged.laid[0]!.blocks.find((b) => b.key === 'releases')!.chart?.title).toBe('Release 1 is likely done by 22 April 2027 at the pace so far, before its due date, 29 April 2027.');
+    // Counted in items, and still the one likely date that the project's own pages give.
+    const drawn = flagged.laid[0]!.blocks.find((b) => b.key === 'releases')!.chart!;
+    expect(drawn.title).toBe('Release 1 is likely done by 22 April 2027 at the pace so far, before its due date, 29 April 2027.');
+    expect(JSON.stringify(drawn)).not.toMatch(/\d points?\b/);
     await expect(api('layla').reports.approve.mutate({ id: report.id, version: added.version, includeOnPurpose: false })).rejects.toThrow();
     await expect(api('layla').reports.approve.mutate({ id: report.id, version: added.version, includeOnPurpose: true })).resolves.toMatchObject({ version: expect.any(Number) });
   });

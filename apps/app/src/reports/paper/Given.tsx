@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { LIVE_LINK_DAYS } from '@almodeer/domain';
-import { alsoReads, interpolate, isolateName, joinList, outgoingPageWords, personName, reportPaperWords, slipDay } from '@almodeer/i18n';
+import { interpolate, isolateName, joinList, outgoingPageWords, personName, reportPaperWords, slipDay } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { Act, Acts, Go, NotSaved, Second, useLanding, useLook, useTell } from '../../kit';
 import { useTRPC } from '../../lib/trpc';
@@ -115,13 +115,17 @@ function Take({ go, steps, made, isManager, readOnly, onLink, onDownload }: Give
   );
 }
 
-/** Whoever at its reader's side reads reports like it: the client's representative, or the sponsor. A person says anyone else. */
-function useFirst(page: ManagedReport, sending: Sending | undefined): string[] {
+/**
+ * Whoever at its reader's side reads reports like it, the client's representative or the sponsor, is ticked beforehand. Near are
+ * all it is written for: everybody at the client, or the sponsor. A person says anyone else.
+ */
+function useFirst(page: ManagedReport, sending: Sending | undefined): { ticked: string[]; near: string[] } {
   const people = usePeople().data;
   const role = page.audience === 'client' ? 'client_rep' : page.audience === 'sponsor' ? 'sponsor' : null;
   const names = role ? (people?.parties ?? []).flatMap((p) => p.people.filter((x) => x.projectRole === role).map((x) => x.name)) : [];
-  const first = sending?.recipients.find((r) => names.includes(r.name) && (page.audience !== 'client' || r.party === page.party));
-  return first ? [first.key] : [];
+  const theirs = (sending?.recipients ?? []).filter((r) => page.audience !== 'client' || r.party === page.party);
+  const first = theirs.find((r) => names.includes(r.name));
+  return { ticked: first ? [first.key] : [], near: (page.audience === 'client' ? theirs : theirs.filter((r) => names.includes(r.name))).map((r) => r.key) };
 }
 
 function ToGive(props: GivenProps) {
@@ -140,7 +144,7 @@ function ToGive(props: GivenProps) {
   const [kept, setKept] = useState<HowSent | null>(null);
   const [open, setOpen] = useState(false);
   const { today } = page;
-  const how = kept ?? { on: today, share: [], to: first };
+  const how = kept ?? { on: today, share: [], to: first.ticked };
   const to = sending?.recipients.filter((r) => how.to.includes(r.key)) ?? [];
   const day = slipDay({ locale, today }, how.on);
   const mark = () => {
@@ -166,7 +170,7 @@ function ToGive(props: GivenProps) {
             </Mark>
           </Acts>
           {steps.markSent.error ? <NotSaved error={steps.markSent.error} why={refused(steps.markSent.error)} /> : null}
-          {how.share.length ? <Note>{alsoReads(locale, how.share)}</Note> : null}
+          {how.share.length ? <Note>{interpolate(words.has.readers, { who: joinList(locale, how.share.map((r) => outgoingPageWords(locale).give.readsToo[r])) })}</Note> : null}
           {to.length ? (
             <Acts>
               <Act small landing="how" onPress={() => setOpen(true)}>
@@ -186,7 +190,7 @@ function ToGive(props: GivenProps) {
           today={today}
           approved={sending.approvedOn ?? today}
           how={how}
-          people={sending.recipients.map((r) => ({ id: r.key, name: r.name, note: r.party }))}
+          people={sending.recipients.map((r) => ({ id: r.key, name: r.name, note: r.party, near: first.near.includes(r.key) }))}
           roles={shareTicks(locale, sending.refusals).map(({ role, reasons }) => ({ id: role, words: m.outgoing.shareRoles[role], why: reasons.join(' ') || null }))}
           onClose={() => setOpen(false)}
           onKeep={(next) => {
