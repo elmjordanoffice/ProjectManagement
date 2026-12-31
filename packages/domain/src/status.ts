@@ -24,7 +24,7 @@ import { currencyDigits } from './budget';
 import { budgetForecast, type BudgetForecast } from './budgetForecast';
 import type { DayOff } from './dayOff';
 import { deadlinesOf, type GivenDate } from './deadlines';
-import { calendarFor, finishedOf, finishForecast, moveInputOf, type FinishForecast, type ScheduleEvidence, type ScheduleTaskEvidence } from './forecast';
+import { calendarFor, finishedOf, finishForecast, leadingPlanOf, moveInputOf, unlinkedAmong, type FinishForecast, type ScheduleEvidence, type ScheduleTaskEvidence } from './forecast';
 import { deliveredOf, type Delivered } from './trouble';
 import { addCalendarDays } from './workCalendar';
 
@@ -508,7 +508,7 @@ export interface ContractDate {
   met: boolean;
   /** Delivered, and waiting for its party (`isDelivered` in trouble.ts): its date is neither missed nor going to be. */
   delivered?: Delivered;
-  /** Its finish with unfinished work moved after today; null for the key date while no work leads to it, when the plan says nothing of it. */
+  /** Its finish with unfinished work moved after today; null for a milestone while no work leads to it (`unlinkedAmong` in forecast.ts), when the plan says nothing of it. */
   expected: string | null;
 }
 
@@ -536,10 +536,9 @@ export function contractDatesOf(t: DatedTask, key = false): GivenDate[] {
 
 /**
  * The dates the contract sets (`isContractDate`), each with its second date while two are open as an
- * issue. The earlier one counts, as the reminder does. `forecast` names the key date, and by its case whether the plan
- * says anything of it: whoever leaves the case out reads no `expected`.
+ * issue. The earlier one counts, as the reminder does. `forecast` names the key date.
  */
-export function contractDates(evidence: Pick<StatusEvidence, 'schedule' | 'accepted'>, forecast: Pick<FinishForecast, 'key'> & Partial<Pick<FinishForecast, 'case'>>, moved: { before: { tasks: readonly { id: string; percentComplete: number }[] }; after: { tasks: readonly { id: string; finish: string }[] } }): ContractDate[] {
+export function contractDates(evidence: Pick<StatusEvidence, 'schedule' | 'accepted' | 'agile'>, forecast: Pick<FinishForecast, 'key'>, moved: { before: { tasks: readonly { id: string; percentComplete: number }[] }; after: { tasks: readonly { id: string; finish: string }[] } }): ContractDate[] {
   const accepted = new Set(evidence.accepted);
   const percent = new Map(moved.before.tasks.map((t) => [t.id, t.percentComplete]));
   const expected = new Map(moved.after.tasks.map((t) => [t.id, t.finish]));
@@ -565,10 +564,15 @@ export function contractDates(evidence: Pick<StatusEvidence, 'schedule' | 'accep
       accepted: isAccepted,
       met,
       ...(delivered ? { delivered } : {}),
-      expected: key && forecast.case === 'unlinked' ? null : expected.get(t.id)!,
+      expected: expected.get(t.id)!,
     });
   }
-  return out;
+  const unlinked = unlinkedAmong(
+    out.filter((d) => !d.met && !d.delivered).map((d) => d.taskId),
+    evidence.schedule,
+    leadingPlanOf(evidence.schedule, evidence.agile),
+  );
+  return out.map((d) => (unlinked.has(d.taskId) ? { ...d, expected: null } : d));
 }
 
 // ---------------------------------------------------------------------------------------------

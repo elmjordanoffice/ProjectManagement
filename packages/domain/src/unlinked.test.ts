@@ -2,7 +2,7 @@ import { createCalendar, moveUnfinishedWork, SAUDI_WEEK } from '@almodeer/schedu
 import { describe, expect, it } from 'vitest';
 import { likelySchedule, type AgileEvidence } from './agile/likelySchedule';
 import { finishOf, milestoneDates } from './finish';
-import { finishForecast, moveInputOf, type ScheduleEvidence, type ScheduleTaskEvidence } from './forecast';
+import { finishForecast, leadingPlanOf, moveInputOf, unlinkedAmong, type ScheduleEvidence, type ScheduleTaskEvidence } from './forecast';
 import { contractDates, firstStatuses, foreseeStatus, projectStatus, type StatusEvidence, type StatusInput, type StoredStatus } from './status';
 import { wadiGhaim, WG_FINISH, WG_TODAY } from './test/wadiGhaim';
 import { compareFacts, workOutScenario, type WhatIfChange, type WhatIfPlan } from './whatIf';
@@ -106,6 +106,56 @@ describe('a go-live that no work leads to', () => {
     expect(finishForecast(plan(LONG, { service: { deliveredOn: '2027-03-08', deliveredTo: 'client' } }), TODAY).delivered).toMatchObject({ on: '2027-03-08' });
     expect(caseOf(plan([1, 1, 1], { done: all }))).not.toBe('unlinked');
     expect(caseOf(plan([1, 1, 1], { done: ['design', 'search'] }))).toBe('unlinked');
+  });
+});
+
+describe('a milestone of the contract that no work leads to, go-live or not', () => {
+  const MIDDLE = task('ready', 0, { name: 'Ready to test', deadline: '2027-06-30', deadlineSource: 'Clause 3' });
+  /** Go-live waits for the training here, and the milestone before it for what each case gives it. */
+  const middle = (links: [string, string][] = [], over: Partial<ScheduleTaskEvidence> = {}, done: string[] = []) => plan(LONG, { more: [{ ...MIDDLE, ...over }], links: [['training', 'service'], ...links], done });
+  const expected = (schedule: ScheduleEvidence, agile?: AgileEvidence) => {
+    const forecast = finishForecast(schedule, TODAY);
+    return Object.fromEntries(contractDates({ schedule, accepted: [], ...(agile ? { agile } : {}) }, forecast, moveUnfinishedWork(moveInputOf(schedule, TODAY))).map((d) => [d.taskId, d.expected]));
+  };
+
+  it('is expected on no day, whatever go-live has', () => {
+    expect(expected(middle())).toEqual({ ready: null, service: '2027-11-30' });
+    expect(expected(middle([['search', 'ready']]))).toEqual({ ready: expect.stringMatching(/^2027-/), service: '2027-11-30' });
+    // A link from the phase it stands under, or from another milestone alone, brings it nothing.
+    expect(expected(plan(LONG, { more: [MIDDLE, task('kickoff', 0)], links: [['kickoff', 'ready']] }))).toEqual({ ready: null, service: null });
+  });
+
+  it('keeps its own day while it waits for nothing and the contract sets no date for it', () => {
+    expect(unlinkedAmong(['ready', 'service'], middle(), middle())).toEqual(new Set(['ready']));
+    expect(expected(middle([], { deadline: null, deadlineSource: null }))).toEqual({ service: '2027-11-30' });
+  });
+
+  it('is left alone once it is met or delivered, and once all the work there was is done', () => {
+    const on = expected(middle([], { status: 'done', percentComplete: 100, finishedOn: '2027-03-08' }));
+    expect(on.ready).not.toBeNull();
+    expect(expected(middle([], { deliveredOn: '2027-03-08', deliveredTo: 'client' })).ready).not.toBeNull();
+    expect(expected(middle([], {}, ['design', 'search', 'training'])).ready).not.toBeNull();
+  });
+
+  it('is led to by the work of a sprint, and by no row that the Schedule leaves out', () => {
+    const agile = { phases: [{ id: 'build' }], items: [{ id: 'form' }], releases: [{ milestoneId: 'shown' }] } as unknown as AgileEvidence;
+    const rows = [task('build', 20), task('inside', 3, { parentId: 'build' }), task('form', 0), task('shown', 0, { deadline: '2027-05-31', deadlineSource: 'Clause 5' })];
+    const of = (from: string) => plan(LONG, { more: [MIDDLE, ...rows], links: [[from, 'ready']] });
+    const among = (from: string) => unlinkedAmong(['ready', 'shown'], of(from), leadingPlanOf(of(from), agile));
+    expect(among('build')).toEqual(new Set());
+    expect(among('inside')).toEqual(new Set(['ready']));
+    expect(among('form')).toEqual(new Set(['ready']));
+    expect(among('shown')).toEqual(new Set());
+  });
+
+  it('is no reason for the status, and has no day and no word of being on time', () => {
+    const alone = projectStatus({ day: TODAY, evidence: evidence(middle()), previous: null });
+    const led = projectStatus({ day: TODAY, evidence: evidence(middle([['design', 'ready']])), previous: null });
+    expect([alone.status, alone.noStatus, alone.reasons]).toEqual([led.status, led.noStatus, led.reasons]);
+    const dates = milestoneDates({ done: false, doneOn: null, due: '2027-06-30', source: 'Clause 3', other: null, moved: '2027-06-30', unlinked: true, release: null, finish: null }, TODAY);
+    expect(dates).toMatchObject({ unlinked: true, restToPlan: null, atPace: null, late: false, after: false });
+    // Its own date still counts once it has passed.
+    expect(milestoneDates({ done: false, doneOn: null, due: '2027-03-09', source: 'Clause 3', other: null, moved: '2027-03-09', unlinked: true, release: null, finish: null }, TODAY)).toMatchObject({ late: true, unlinked: true });
   });
 });
 

@@ -296,6 +296,7 @@ function milestonesOf(s: ReportSources): { task: PlanTask; dates: MilestoneDates
           source: d?.source ?? t.deadlines[0]?.source ?? null,
           other: d ? d.other : (t.deadlines[1] ?? null),
           moved: t.expected,
+          unlinked: t.unlinked,
           release: t.atPace,
           finish: forecast && forecast.key?.taskId === t.id ? finishOf(forecast) : null,
         },
