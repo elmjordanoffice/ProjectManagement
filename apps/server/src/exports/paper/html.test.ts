@@ -61,6 +61,11 @@ describe('a report’s paper for the PDF', () => {
     expect(now(page([client.en!]))).toEqual({ line: '#111113', words: '#111113' });
   });
 
+  it('keeps what closes a clause on the line of the name before it', () => {
+    const calm = { ...client.ar!, head: 'المَعلَم التالي \u2068Integration complete\u2069، وموعده 30\u00a0أبريل.' };
+    expect(body(page([calm]))).toContain('<span class="k"><bdi dir="ltr" lang="en">Integration complete</bdi>،</span> وموعده');
+  });
+
   it('fetches nothing, and writes what people wrote as words', () => {
     const paper = { ...client.en!, head: 'Is <b>5 > 4</b> & "so"?' };
     const html = page([paper]);

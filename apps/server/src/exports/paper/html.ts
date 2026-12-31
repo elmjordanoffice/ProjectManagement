@@ -44,8 +44,16 @@ function said(text: string, language: Locale): string {
   const piece = (part: string, dir: 'ltr' | 'rtl') => (dir === base ? printed(part) : `<bdi dir="${dir}" lang="${dir === 'rtl' ? 'ar' : 'en'}">${printed(part)}</bdi>`);
   const line = lineDirection(text, base);
   if (line !== base) return piece(isolatedParts(text).map((p) => p.text).join(''), line);
-  return isolatedParts(text)
-    .map((p) => (p.isolated ? piece(p.text, lineDirection(p.text, base)) : printed(p.text)))
+  const parts = isolatedParts(text);
+  return parts
+    .map((p, i) => {
+      // What closes a clause right after a name stays on the name's line.
+      const [closes] = (parts[i - 1]?.isolated && !p.isolated && /^[,.:;!?)»”،؛؟]+/.exec(p.text)) || [''];
+      if (!p.isolated) return printed(p.text.slice(closes.length));
+      const [after] = (!parts[i + 1]?.isolated && /^[,.:;!?)»”،؛؟]+/.exec(parts[i + 1]?.text ?? '')) || [''];
+      const name = piece(p.text, lineDirection(p.text, base));
+      return after ? `<span class="k">${name}${escape(after)}</span>` : name;
+    })
     .join('');
 }
 
@@ -194,7 +202,7 @@ body{color:${INK};font-family:'Paper Arabic','Paper Latin';font-feature-settings
 .at{margin-inline-start:${at}}
 .title{margin-top:${mm(sheet.aboveTitle)}}.title h1{font-size:${sheet.text}pt;font-weight:600}.title p{color:${MUTE}}
 .head{margin-top:${mm(sheet.aboveHead)};font-size:${sheet.head}pt;font-weight:600;letter-spacing:-.016em;text-wrap:balance;line-height:${LEADING.en.head}}
-[lang=ar] .head bdi{display:inline-block}[lang=ar] .head{letter-spacing:0;line-height:${LEADING.ar.head}}
+[lang=ar] .head bdi,[lang=ar] .head .k{display:inline-block}[lang=ar] .head{letter-spacing:0;line-height:${LEADING.ar.head}}
 .sub{margin-top:${small ? 1.6 : 3}mm;font-size:${sheet.sub}pt}
 .opening ul{margin-top:${small ? 1.6 : 3}mm;list-style:none}.opening li{margin-top:1.4mm;padding-inline-start:4mm;position:relative}
 .opening li::before{content:'';position:absolute;inset-inline-start:0;top:${mm(lineOf(sheet.text, 1.5) / 2 - 0.15)};width:2.2mm;height:.3mm;background:${MUTE}}
