@@ -38,17 +38,17 @@ export function Stakeholders() {
   if (reach.data && !viewsOffered('stakeholders', projectRole, reach.data.views).length) return <Redirect href="/plan" />;
   if (read) return <Loaded read={read} />;
   return (
-    <Framed large={error ? <NotLoaded error={error} onRetry={retry} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 4 }]} />} />
+    <Framed waiting large={error ? <NotLoaded error={error} onRetry={retry} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 4 }]} />} />
   );
 }
 
-function Framed({ large, locked, children }: { large: ReactNode; locked?: ReactNode; children?: ReactNode }) {
+function Framed({ large, locked, waiting, children }: { large: ReactNode; locked?: ReactNode; waiting?: boolean; children?: ReactNode }) {
   const { m } = useLook();
   const back = { words: m.nav.spaces.plan, href: '/plan' };
   const name = m.registerPages.pages.stakeholders;
   useInFrame({ name, back });
   return (
-    <Brief name={name} end={locked} top={large}>
+    <Brief name={name} end={locked} waiting={waiting} top={large}>
       {children}
     </Brief>
   );

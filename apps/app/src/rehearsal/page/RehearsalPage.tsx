@@ -120,6 +120,7 @@ function Held({ rehearsal, page, acts, w, onRehearse, onBeside }: { rehearsal: R
   ) : null;
   const byHand = byWays && rehearsal.handWritten ? w.byHand : null;
   const held = w.heldBy(rehearsal.heldOn, rehearsal.heldBy);
+  const line = rehearsal.readOnly ? w.keptAs(rehearsal.heldBy) : !items.length ? `${held} ${w.checks}` : phone ? undefined : [byHand, held].filter(Boolean).join(' ');
   const quiet = (words: string) => (
     <Words as="note" tone="mute" style={{ maxWidth: 640 }}>
       {words}
@@ -131,13 +132,15 @@ function Held({ rehearsal, page, acts, w, onRehearse, onBeside }: { rehearsal: R
       end={phone ? undefined : state}
       top={
         <>
-          <LargeThing says={large} />
+          <LargeThing says={large} line={line} />
           <View style={{ marginTop: phone ? 4 : 8, gap: 10 }}>
             {phone && left < items.length ? state : null}
-            {rehearsal.readOnly ? quiet(w.keptAs(rehearsal.heldBy)) : phone || !items.length ? null : quiet([byHand, held].filter(Boolean).join(' '))}
             {page.live ? <Deputy of={rehearsal} w={w} /> : null}
-            {items.length ? null : quiet(`${held} ${w.checks}`)}
           </View>
+        </>
+      }
+      first={
+        <>
           {/* Once Deputy has written its ways, they are asked about in the signs' place. */}
           <Asked key={byWays ? 'ways' : 'signs'} items={items} page={page} acts={acts} w={w} first={page.live} />
           {phone && items.length && !rehearsal.readOnly ? <View style={{ marginTop: 20 }}>{quiet([byHand, held].filter(Boolean).join(' '))}</View> : null}
@@ -193,14 +196,14 @@ const placeOf = (id: string) => `way:${id}`;
 
 /** What is asked about, one open at a time: the first that has no answer, when the page opens. A long list folds, unless `whole` of it was asked for. */
 function Asked({ items, page, acts, w, first, whole = false }: { items: readonly Item[]; page: RoomPage; acts: RoomActs; w: RehearsalPageWords; first: boolean; whole?: boolean }) {
-  const { locale, layout } = useLook();
+  const { locale } = useLook();
   const [open, setOpen] = useState(() => (first ? (items.find((x) => !x.answer)?.id ?? null) : null));
   const { shown, more } = useFold(items, whole, placeOf);
   if (!items.length) return null;
   return (
-    <View style={{ marginTop: layout === 'phone' ? 14 : 24 }}>
+    <View style={{ marginTop: whole ? 14 : 0 }}>
       <View role="list">
-        {shown.map((item) => {
+        {shown.map((item, i) => {
           const name = item.way ? shownWords(locale, item.way.title) : item.lead ? w.nameOf(item.lead) : '';
           return (
             <ItemRow
@@ -208,6 +211,7 @@ function Asked({ items, page, acts, w, first, whole = false }: { items: readonly
               name={name}
               note={item.answer ? [w.said[item.answer.answer], ...(item.answer.reason ? [isolate(item.answer.reason)] : [])].join(': ') : item.lead ? w.whenOf(item.lead, !item.way) : ''}
               answered={!!item.answer}
+              first={!whole && !i}
               open={open === item.id}
               onToggle={() => setOpen(open === item.id ? null : item.id)}
               landing={placeOf(item.id)}
