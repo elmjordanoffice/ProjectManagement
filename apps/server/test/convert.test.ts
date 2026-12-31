@@ -138,7 +138,8 @@ describe('Jabal Sahr clinics booking, from Step by step to Mixed and back (gate 
     expect(v.rule.version).toBe(2);
     const since = await api('layla').since.list.query({ projectId: J, space: 'today' });
     const line = since.lines.find((l) => l.kind === 'rule_changed');
-    expect(line && agileSinceLineText('en', line as never)).toBe('How the status is set changed on 10 March 2027: version 2 of the rule.');
+    expect(line).toMatchObject({ on: '2027-03-10', version: 2 });
+    expect(line && agileSinceLineText('en', line as never)).toBe('The rule that sets the status changed.');
   });
 
   it('converts back to Step by step: every task, name, assignee, comment, check-in, link and duration as it was, and the status as it was', async () => {
@@ -157,10 +158,8 @@ describe('Jabal Sahr clinics booking, from Step by step to Mixed and back (gate 
     }
     expect(after.layla.rule.version).toBe(1);
     const since = await api('layla').since.list.query({ projectId: J, space: 'today' });
-    expect(since.lines.filter((l) => l.kind === 'rule_changed').map((l) => agileSinceLineText('en', l as never))).toEqual([
-      'How the status is set changed on 10 March 2027: version 1 of the rule.',
-      'How the status is set changed on 10 March 2027: version 2 of the rule.',
-    ]);
+    // Changed twice since the last look, it is said once, by the rule that holds now.
+    expect(since.lines.filter((l) => l.kind === 'rule_changed')).toMatchObject([{ on: '2027-03-10', version: 1 }]);
     expect((await owner.query('select count(*)::int as n from agile_setup where project_id = $1', [J])).rows[0].n).toBe(0);
   });
 

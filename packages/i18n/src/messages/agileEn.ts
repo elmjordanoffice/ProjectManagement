@@ -323,7 +323,7 @@ export const agileEn = {
     clientAsked: 'A request for something new: {text}',
     newlyShared: { item: 'Shared with you: {name}.', epic: 'Shared with you: {name} and the stories in it.', release: 'Shared with you: {name} and the items in it.' },
     itemStuck: 'Stuck on the stand-up: {item}.',
-    ruleChanged: 'How the status is set changed on {date}: version {version} of the rule.',
+    ruleChanged: 'The rule that sets the status changed.',
   },
 
   readiness: {
