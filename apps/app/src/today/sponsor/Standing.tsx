@@ -32,12 +32,12 @@ const REASONS = 2;
 interface OfHome {
   home: Stood;
   /** The managers are reading the sponsor's page. */
-  preview: boolean;
+  preview?: boolean;
   size: TileSize;
 }
 
 /** How the project stands and why, with the project manager's own words beside it. `leads`: how it stands is what the page itself says. */
-export function StatusTile({ home, leads, preview, size }: OfHome & { leads: boolean }) {
+export function StatusTile({ home, leads, preview = false, size }: OfHome & { leads: boolean }) {
   const { locale } = useLook();
   const say = useSponsorWords();
   const says = useStanding(home);
@@ -77,7 +77,7 @@ export function StatusTile({ home, leads, preview, size }: OfHome & { leads: boo
 }
 
 /** How a project that is live ended, once: its day against the contract's, and the day the client accepted it. */
-export function EndedTile({ home, preview, size, of }: OfHome & { of: NonNullable<Finish['finished']> }) {
+export function EndedTile({ home, preview = false, size, of }: OfHome & { of: NonNullable<Finish['finished']> }) {
   const { locale } = useLook();
   const say = useSponsorWords();
   const { note } = home.status;
@@ -98,7 +98,7 @@ export function EndedTile({ home, preview, size, of }: OfHome & { of: NonNullabl
 }
 
 /** How it is known, and the last report the sponsor was sent. */
-function Behind({ preview }: Pick<OfHome, 'preview'>) {
+function Behind({ preview }: { preview: boolean }) {
   const { go, open, projectId } = useDayPage();
   const say = useSponsorWords();
   // The managers read other reports than the sponsor does, so theirs isn't offered in the preview.
