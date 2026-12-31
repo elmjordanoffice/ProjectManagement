@@ -23,7 +23,7 @@ describe('what an answer rests on', () => {
 
   it('opens each kind of record in its own place', () => {
     expect(sourceHref(source('a'), 'ten & more')).toBe('/plan/documents/doc-1?passage=a&quote=ten%20%26%20more');
-    expect(sourceHref(source('d', { kind: 'decision' }), '')).toBe('/plan/decisions/d');
+    expect(sourceHref(source('d', { kind: 'decision' }), '')).toBe('/run/decisions/d');
     expect(sourceHref(source('r', { kind: 'change_request' }), '')).toBe('/plan/scope/changes/r');
     expect(['report', 'closure_pack', 'letter'].map((sub) => sourceHref(source('o', { kind: 'outgoing', sub }), ''))).toEqual(['/report/reports/o', '/report/stages/closure/o', '/plan/documents/outgoing/o']);
     expect(sourceHref(source('l', { kind: 'org_lesson' }), '')).toBe('/knowledge/lessons/l');

@@ -39,6 +39,8 @@ import {
 import {
   benefitsSentence,
   checksSentence,
+  clauseLabel,
+  clausePlace,
   communicationSentence,
   deliverablesSentence,
   formatDate,
@@ -139,9 +141,9 @@ function linksOf(links: Links, id: string, pick: (other: Links[number]['to'], re
   });
 }
 
-/** Sources by clause number and task, never by quote. */
-function entrySources(m: Messages, language: Locale, e: RegisterEntryView, clauses: Record<string, string[]>): string {
-  return join(language, [...(clauses[e.id] ?? []).map((c) => interpolate(m.outgoingDoc.clause, { clause: c })), ...e.refs.map((r) => sourceLabel(language, r))]);
+/** Sources by where their clause stands and by task, never by quote. */
+function entrySources(language: Locale, e: RegisterEntryView, clauses: Record<string, string[]>): string {
+  return join(language, [...(clauses[e.id] ?? []).map((c) => clauseLabel(language, c)), ...e.refs.map((r) => sourceLabel(language, r))]);
 }
 
 function visual(svg: SvgVisual, alt: string): SvgVisual & { alt: string } {
@@ -182,7 +184,7 @@ function entriesLayout(register: Extract<RegisterExport, 'risks' | 'raid' | 'iss
   // Every count and sentence below is of what the file holds, so a file of chosen entries never counts the others.
   const all = data.entries.entries.filter((e) => (!externalOnly || e.sharing === 'external_safe') && (!chosen || chosen.includes(e.id)));
   const today = data.entries.today ?? '';
-  const sources = (e: RegisterEntryView) => entrySources(m, language, e, data.clauses);
+  const sources = (e: RegisterEntryView) => entrySources(language, e, data.clauses);
   const status = (e: RegisterEntryView) => (p.statuses[e.kind] as Record<string, string>)[e.status] ?? e.status;
   const shared = (e: RegisterEntryView) => (e.sharing === 'external_safe' ? p.yes : p.no);
   const label = (e: RegisterEntryView) => e.label ?? '';
@@ -523,8 +525,11 @@ function communicationLayout(data: Extract<RegisterData, { kind: 'communication'
   const items = data.items.items.filter((i) => !externalOnly || i.sharing === 'external_safe');
   const audience = (i: Items['items'][number]) => i.audiencePartyName ?? i.audienceGroup ?? '';
   const nextOn = (i: Items['items'][number]) => data.dates.dates[i.id]?.nextOn ?? null;
-  // The clause of the obligation a message answers, by number only (the managers read it; nobody else gets the obligation).
-  const clauseOfItem = (i: Items['items'][number]) => data.dates.obligations.find((o) => o.factId === data.dates.dates[i.id]?.obligationFactId)?.clause ?? null;
+  // The clause of the obligation a message answers, by where it stands only (the managers read it; nobody else gets the obligation).
+  const clauseOfItem = (i: Items['items'][number]) => {
+    const duty = data.dates.obligations.find((o) => o.factId === data.dates.dates[i.id]?.obligationFactId);
+    return duty?.clause ? clausePlace(language, duty.clause, duty.file) : null;
+  };
   const counts = data.dates.managed ? messageCounts(items, data.dates.dates) : { total: items.length, notices: null, unscheduled: 0 };
   const reached = new Set(items.map((i) => i.audiencePartyId).filter(Boolean));
   // A team member reads only their own messages, so who the plan misses is not theirs to say.
@@ -549,7 +554,7 @@ function communicationLayout(data: Extract<RegisterData, { kind: 'communication'
       i.language ? p.communication.languages[i.language] : '',
       i.obligation ?? '',
       date(nextOn(i)),
-      clauseOfItem(i) ? interpolate(m.outgoingDoc.clause, { clause: clauseOfItem(i)! }) : '',
+      clauseOfItem(i) ?? '',
     ]),
     widths: [36, 24, 30, 18, 16, 20, 14, 12, 30, 12, 20],
     sources: [] as [string, string][],

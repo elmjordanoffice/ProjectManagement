@@ -30,6 +30,7 @@ import {
   signatureRequest,
   startRegisters,
   trpc,
+  viewOf,
 } from './helpers';
 import { exactly, show, shownBy } from './plan-pages';
 
@@ -65,18 +66,19 @@ const SCREENS: ({ path: string } & ({ title: { en: string | RegExp; ar: string |
   { path: '/run/commitments', title: { en: 'Commitments', ar: 'الالتزامات' } },
   { path: '/run/commitments?view=list', title: { en: 'All commitments', ar: 'كل الالتزامات' } },
   { path: '/plan/contract?view=dates', page: { en: 'Contract', ar: 'العقد' } },
-  { path: '/plan/team', page: { en: 'Team and roles', ar: 'الفريق والأدوار' } },
+  { path: '/plan/team', page: { en: 'People', ar: 'الأشخاص' } },
   // The register pages and their views (docs/spaces-and-registers.md section 3.3).
-  { path: '/plan/team?view=responsibilities', page: { en: 'Team and roles', ar: 'الفريق والأدوار' } },
+  { path: '/plan/team?view=responsibilities', page: { en: 'People', ar: 'الأشخاص' } },
   { path: '/plan/team/table', title: { en: 'Responsibilities', ar: 'المسؤوليات' } },
   { path: '/plan/scope', title: DELIVERED },
   { path: '/plan/scope?view=benefits', title: { en: /^(Benefits are measured after go-\u2060?live|No benefits yet)$/, ar: /^(تُقاس المنافع بعد التشغيل|لا منافع بعد)$/ } },
   { path: '/plan/stakeholders', page: { en: 'Stakeholders', ar: 'أصحاب المصلحة' } },
   { path: '/plan/stakeholders/table', title: { en: 'Stakeholders', ar: 'أصحاب المصلحة' } },
   { path: '/plan/stakeholders/table?view=messages', title: { en: 'Communication plan', ar: 'خطة التواصل' } },
-  { path: '/plan/decisions?view=lessons', page: { en: 'Decisions and lessons', ar: 'القرارات والدروس' } },
-  { path: '/plan/decisions?view=from-others', page: { en: 'Decisions and lessons', ar: 'القرارات والدروس' } },
-  { path: '/plan/decisions/table', title: { en: 'Decisions and lessons', ar: 'القرارات والدروس' } },
+  { path: '/run/lessons', page: { en: 'Decisions', ar: 'القرارات' } },
+  { path: '/run/lessons?view=from-others', page: { en: 'Decisions', ar: 'القرارات' } },
+  { path: '/run/lessons/table', title: { en: 'Decisions', ar: 'القرارات' } },
+  { path: '/run/decisions/table', title: { en: 'Decisions', ar: 'القرارات' } },
   { path: '/plan/documents', page: { en: 'Documents', ar: 'المستندات' } },
   { path: '/plan/documents?view=reading', page: { en: 'Documents', ar: 'المستندات' } },
   { path: '/plan/documents?view=outgoing', page: { en: 'Documents', ar: 'المستندات' } },
@@ -279,7 +281,7 @@ for (const locale of ['en', 'ar'] as const) {
       test('search’s results, the shortcuts sheet, a person’s sheet, a party’s page and the filter menu', async ({ page }) => {
         const en = locale === 'en';
         await signInAs(page, USERS.layla.email, '/plan/team');
-        await expectPage(page, en ? 'Team and roles' : 'الفريق والأدوار');
+        await expectPage(page, en ? 'People' : 'الأشخاص');
         await page.keyboard.press('Control+k');
         await page.getByRole('combobox').fill('design');
         await expect(page.getByRole('option').first()).toBeVisible();
@@ -793,11 +795,13 @@ for (const locale of ['en', 'ar'] as const) {
         await signInAs(page, USERS.layla.email, '/plan/documents');
         const plan = page.getByRole('navigation', { name: m.nav.mainNavigation }).getByRole('link', { name: m.nav.spaces.plan, exact: true });
         await expect(plan).toHaveAttribute('aria-current', 'true');
+        // The files are the second view of Contract.
+        await expect(page.getByRole('main').getByRole('group', { name: m.nav.views, exact: true }).getByRole('button', { name: m.nav.documents, exact: true })).toHaveAttribute('aria-pressed', 'true');
         await check(page);
         // The rail holds the spaces, and a space's own screen its pages.
         await plan.click();
-        await expect(plansPages(page, locale)).toHaveCount(3);
-        await expect(plansPages(page, locale).getByRole('link', { name: m.nav.documents, exact: true })).toBeVisible();
+        await expect(plansPages(page, locale)).toHaveCount(2);
+        await expect(plansPages(page, locale).getByRole('link', { name: m.nav.contract, exact: true })).toBeVisible();
         await check(page);
         await page.setViewportSize({ width: 390, height: 844 });
         await page.goto('/plan/documents?view=reading');
@@ -949,7 +953,6 @@ const MONEY_SCREENS: { path: string; title: (m: typeof en) => string | RegExp }[
   { path: '/plan/budget?view=table', title: (m) => (m === ar ? 'سبعة بنود' : 'Seven lines') },
   { path: '/plan/scope', title: (m) => (m === ar ? DELIVERED.ar : DELIVERED.en) },
   { path: '/plan/scope?view=changes', title: (m) => (m === ar ? /طلب|تغيير/ : /request|change/i) },
-  { path: '/plan/decisions', title: (m) => m.registerPages.pages.decisions },
   { path: '/run/decisions', title: (m) => m.money.nav.decisions },
   { path: '/run/decisions?view=lookback', title: (m) => m.money.nav.decisions },
 ];
@@ -1005,7 +1008,7 @@ for (const locale of ['en', 'ar'] as const) {
         await signInAs(page, USERS.layla.email, null);
         const log = await trpc<{ decisions: { id: string; question: string }[] }>(page.request, 'decisions.list', { projectId: DEMO.project }, 'query');
         const seeded = log.decisions.find((d) => d.question === 'How do we run the client’s design review?')!;
-        await page.goto(`/plan/decisions/${seeded.id}`);
+        await page.goto(`/run/decisions/${seeded.id}`);
         await expect(asked(page, seeded.question)).toBeVisible();
         await check(page);
       });
@@ -1060,7 +1063,7 @@ for (const locale of ['en', 'ar'] as const) {
       test('a decided issue of the reading, with the settle and raise-a-risk sheets open', async ({ page }) => {
         await signInAs(page, USERS.layla.email, null);
         const id = await decidedIssue(page.request);
-        await page.goto(`/plan/decisions/${id}`);
+        await page.goto(`/run/decisions/${id}`);
         await expect(asked(page, RELEASE_ISSUE)).toBeVisible();
         await page.getByRole('button', { name: d.settle.act, exact: true }).click();
         const settle = page.getByRole('dialog', { name: d.settle.title });
@@ -1168,7 +1171,7 @@ for (const locale of ['en', 'ar'] as const) {
 
       test('Not heard yet', async ({ page }) => {
         await signInAs(page, USERS.layla.email, '/run/not-heard');
-        await expect(page.getByRole('main').getByText(m.notHeard.title, { exact: true })).toBeVisible();
+        await expect(viewOf(page, m.notHeard.title, m.nav.views)).toHaveAttribute('aria-pressed', 'true');
         await check(page);
       });
 

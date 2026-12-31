@@ -9,6 +9,7 @@
  */
 import { attachedCriteria, occurrences, suggestedMilestone, unattachedCriteria, waitsForEvent, type DueRule, type ItemFields } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
+import { clauseIn } from '@almodeer/i18n';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { orgProcedure, router } from '../trpc';
@@ -135,8 +136,8 @@ export const registerPagesRouter = router({
       const role = await registerRole(tx, input.projectId);
       if (role !== 'manager') return { clauses: {} as Record<string, string[]> };
       const rows = (
-        await tx.execute<{ subject_id: string; clause_ref: string | null }>(
-          sql`select c.subject_id, p.clause_ref from citation c join passage p on p.id = c.passage_id
+        await tx.execute<{ subject_id: string; clause_ref: string | null; title: string }>(
+          sql`select c.subject_id, p.clause_ref, d.title from citation c join passage p on p.id = c.passage_id join source_document d on d.id = p.document_id
               where c.subject_type in ('register_entry', 'stakeholder', 'communication_item')
                 and c.subject_id in (select id from register_entry where project_id = ${input.projectId}
                                      union all select id from stakeholder where project_id = ${input.projectId}
@@ -148,7 +149,8 @@ export const registerPagesRouter = router({
       for (const r of rows) {
         if (!r.clause_ref) continue;
         const list = (clauses[r.subject_id] ??= []);
-        if (!list.includes(r.clause_ref)) list.push(r.clause_ref);
+        const ref = clauseIn(r.clause_ref, r.title);
+        if (!list.includes(ref)) list.push(ref);
       }
       return { clauses };
     }),

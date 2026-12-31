@@ -16,12 +16,12 @@ import { useLessonActs, useLessons, useLessonWords, type LessonsRead } from './u
 
 type Views = Parameters<typeof Framed>[0]['views'];
 
-/** Plan → Decisions and lessons → Lessons: what this project learned, newest first, with the drafts that wait for a manager over them. */
+/** Run → Decisions → Lessons: what this project learned, newest first, with the drafts that wait for a manager over them. */
 export function Lessons({ views }: { views: Views }) {
   const { read, error, retry } = useLessons();
   if (read) return <Loaded read={read} views={views} />;
   return (
-    <Framed waiting space="plan" view="lessons" views={views}>
+    <Framed waiting view="lessons" views={views}>
       {error ? <NotLoaded error={error} onRetry={retry} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 4 }]} />}
     </Framed>
   );
@@ -52,7 +52,6 @@ function Loaded({ read, views }: { read: LessonsRead; views: Views }) {
   return (
     <>
       <Framed
-        space="plan"
         view="lessons"
         views={views}
         end={edits && some ? layout === 'phone' ? <Tool icon={PlusIcon} label={w.add} onPress={add} /> : <Go onPress={add}>{w.add}</Go> : null}
@@ -98,7 +97,7 @@ function Loaded({ read, views }: { read: LessonsRead; views: Views }) {
                   </Rows>
                   <View style={{ marginTop: 28 }}>
                     <Acts>
-                      <Act href="/plan/decisions/table?view=lessons">{w.openAll}</Act>
+                      <Act href="/run/lessons/table">{w.openAll}</Act>
                       <Act onPress={() => setPanel('export')}>{log.export}</Act>
                     </Acts>
                   </View>

@@ -314,7 +314,7 @@ test('C8: the sponsor’s Today, on a phone: the two decisions first, the status
   await omar.goto('/report');
   await expect(omar).toHaveURL(/\/report\/stages$/);
   await expectPage(omar, 'Stages');
-  await expect(omar.getByRole('link', { name: /^(Project health|Reports|What the sponsor sees)$/ })).toHaveCount(0);
+  await expect(omar.getByRole('link', { name: /^(Project health|Reports|What the sponsor sees|See it as the sponsor)$/ })).toHaveCount(0);
   await expect(areasTile(omar)).toHaveCount(0);
   await omar.goto('/report/health');
   await expect(omar).toHaveURL(/\/report\/stages$/);
@@ -460,7 +460,7 @@ test('C11: Report and Project health: the status Omar sees, the stage and the wa
   await expect(layla.getByRole('main').getByText('No change is recorded yet', { exact: true }).first()).toBeVisible();
   await expect(layla.getByRole('main')).toContainText('No decision is past its date');
   await openArea('Risk');
-  await expect(layla.getByRole('link', { name: /^Open Risks and issues/ })).toBeVisible();
+  await expect(layla.getByRole('link', { name: /^Open Risks/ })).toBeVisible();
 
   // On the empty project each says what is missing in words, and draws nothing.
   const empty = await open(browser, 'layla', '/report/health', { project: EMPTY_PROJECT.project });

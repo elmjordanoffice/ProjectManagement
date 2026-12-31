@@ -68,8 +68,10 @@ export const en = {
     documents: 'Documents',
     plans: 'Charter and plans',
     commitments: 'Commitments',
-    team: 'Team and roles',
+    team: 'People',
     stages: 'Stages',
+    /** Other names that search finds a page by: the one it had, or the one on the button that opens it. */
+    known: { team: 'Team and roles', risks: 'Risks and issues', decisions: 'Decisions and lessons', rehearsal: 'How could it fail?', sponsorView: 'See it as the sponsor' },
     /** The four spaces (docs/design-system.md section 8): the tabs, the rail and the sidebar. */
     spaces: {
       today: 'Today',
@@ -194,53 +196,27 @@ export const en = {
     dueAgreed: '{date}, as first agreed',
     dueSource: { deadline: 'the date in the contract', baseline: 'the date first agreed', plan: 'the date in the plan' },
     dueLine: 'Due {date}, {source}',
-    /** A task's own finish with unfinished work moved to after today; when no such day can be given, the day it was planned for. */
-    finishesIf: 'If the rest goes to plan, {date}',
-    finishWasPlanned: 'It was planned for {date} and is not done.',
     overdue: 'Late',
-    othersWait: 'Others wait on this',
     owedTo: 'Owed to {party}',
     waitedOnBy: 'Waited on by {names}',
     partyGroups: { owes: 'What your side owes', owed: 'What is owed to your side' },
     partyEmptyBody: 'Commitments your people owe, or that are owed to your organisation, appear here.',
-    /** How the commitments on a client's or vendor's page wait on one another; only rows on their page are named. */
-    linkWaitsOnYours: 'After your part: {items}',
-    /** What comes after their own piece: held up by it once it is late, and only waiting its turn before that. */
-    linkHoldsUp: 'Holds up: {items}',
-    linkWaitsForThis: 'Waits for this: {items}',
     linkOverdue: '{name} (late)',
     linkDue: '{name} (due {date})',
     linkDelivered: '{name} (delivered on {date})',
     linkAgreed: '{name} ({date}, as first agreed)',
     /** Their own piece that our side's unfinished work keeps from starting. */
     linkWaitsForTeam: '{name} (it waits for the project team first)',
-    /** An empty group on a client's or vendor's page says so, so it cannot be mistaken for a page that failed. */
-    partyNothing: {
-      owes: 'Nothing is owed by {party} in the plan yet.',
-      owed: 'Nothing is owed to {party} in the plan yet.',
-    },
-    yourSide: 'your side',
     percentDone: '{percent} done',
     howSure: 'How sure are you it lands by {date}?',
-    howSureFor: 'How sure is {name} it lands by {date}?',
-    tapToSave: 'One tap saves it.',
-    tapToSaveDraft: 'Tap how sure you are to save this update.',
-    levelFor: '{level}, {name}',
     saved: 'Saved: {level}.',
     thanks: 'Thank you for saying so early. {name} will see it.',
     thanksManager: 'Thank you for saying so early.',
-    recordFor: 'Record an update for {name}',
     doneSoFar: 'Done so far',
     lower: 'Lower to {percent}',
-    raise: 'Raise to {percent}',
-    draftTitle: 'Deputy drafted this from your comments',
-    draftWorking: 'Deputy is drafting an update from your comments…',
-    draftCited: plural({ one: 'From 1 of your comments', other: 'From {count} of your comments' }),
-    draftNoPercent: 'Your comments do not say how much is done.',
     change: 'Change',
     setAside: 'Set aside',
     setAsideDone: 'Set aside. It will not come back for the same comments.',
-    noteLabel: 'Progress note',
     noHistory: 'No check-ins yet.',
     fromDraft: 'Drafted by Deputy, confirmed before saving',
     ownerSays: '{level}, said on {date}',
@@ -250,19 +226,9 @@ export const en = {
     expectedNote: 'Note (optional)',
     expectedSaved: 'Saved: expected {date}. {name} will see it.',
     expectedSavedManager: 'Saved: expected {date}.',
-    expectedPast: 'Choose today or a later day.',
-    /** The percent is saved only with a confidence, so once it changes the check-in says so (UX-05). */
-    tapToSavePercent: 'Tap how sure you are to save {percent}.',
-    tapToSaveMark: 'Tap to save',
-    pendingLevel: '{level}, tap to save {percent}',
     setThenTap: 'Set how much is done, then tap how sure you are.',
-    setPercent: 'Set to {percent}',
     saveAs: 'Save as {level}',
     notSaved: 'Not saved: {percent} done on {name}.',
-    notSavedHow: 'Not saved: {percent} done on {name}. Tap how sure you are to save it.',
-    /** When the manager records what someone without an account told them (UX-26). */
-    tapToRecord: 'One tap records it for {name}.',
-    savedFor: 'Saved for {name}: {level}, as told to you today.',
     /** A client's or vendor's one line when they lower their confidence (UX-57). */
     whatHelps: 'What would help? (optional)',
     whatHelpsFor: '{name} will see it beside your check-in.',
@@ -354,7 +320,7 @@ export const en = {
     notNow: 'Not now',
   },
   team: {
-    title: 'Team and roles',
+    title: 'People',
     intro: 'Everyone on the project, by party.',
     add: 'Add someone',
     invite: 'Invite someone',
@@ -1321,12 +1287,11 @@ export const en = {
    * table, the entry's sheet, drafts and proposed changes, and the exports.
    */
   registerPages: {
-    pages: { scope: 'Scope and quality', risks: 'Risks and issues', stakeholders: 'Stakeholders', decisions: 'Decisions and lessons' },
+    pages: { scope: 'Scope and quality', risks: 'Risks', stakeholders: 'Stakeholders' },
     pageLines: {
       scope: 'Each deliverable on its way to acceptance, and the benefits they bring.',
       risks: 'Risks, assumptions, issues and dependencies, with what needs attention first.',
       stakeholders: 'Who has a stake in the project, and how each hears from us.',
-      decisions: 'What the project learned, written down while it is fresh.',
     },
     views: {
       deliverables: 'Deliverables',
@@ -1595,7 +1560,7 @@ export const en = {
     },
     yes: 'Yes',
     no: 'No',
-    /** Risks and issues → Risks (sections 6.2 and 12). */
+    /** Risks → its first view (sections 6.2 and 12). */
     risks: {
       sentence: plural({ one: '1 risk needs attention.', other: '{count} risks need attention.' }),
       none: 'No risk needs attention.',
@@ -1612,7 +1577,7 @@ export const en = {
       line: '{likelihood} · {impact}',
       unrated: 'Not rated yet',
     },
-    /** Risks and issues → RAID log and its filters (sections 6.2 and 6.4). */
+    /** Risks → RAID log and its filters (sections 6.2 and 6.4). */
     raid: {
       sentence: plural({ one: '1 entry needs attention.', other: '{count} entries need attention.' }),
       none: 'No entry needs attention.',
@@ -1664,7 +1629,7 @@ export const en = {
       /** Beside the assumption log's date line: the open assumptions with no date to verify them by. */
       undated: 'No verify-by date',
     },
-    /** Decisions and lessons → Lessons (section 6.7). */
+    /** Decisions → Lessons (section 6.7). */
     lessons: {
       sentence: plural({ one: '1 lesson recorded; the latest on {date}.', other: '{count} lessons recorded; the latest on {date}.' }),
       empty: 'No lesson recorded yet.',
@@ -1747,7 +1712,7 @@ export const en = {
       notice: 'Notice',
       languages: { en: 'English', ar: 'Arabic' },
     },
-    /** Team and roles → Responsibilities (section 6.1). */
+    /** People → Responsibilities (section 6.1). */
     matrix: {
       sentenceAll: 'Every deliverable has one person accountable.',
       /** Before the matrix holds its first letter. */

@@ -509,7 +509,7 @@ test('R7: looking back on the seeded decision, the hosting decision with Deputyâ
   await expect(main.getByText(HOSTING_TASK, { exact: true })).toBeVisible();
 
   // Yousef, who is involved, reads it; Rami, of the hosting company, reads no decision.
-  await switchTo(page, 'yousef', '/plan/decisions');
+  await switchTo(page, 'yousef', '/run/decisions');
   await main.getByRole('list', { name: 'Decided', exact: true }).getByRole('link', { name: HOSTING }).click();
   await expect(asked(page, HOSTING)).toBeVisible();
   await expect(main.getByRole('button', { name: 'Record the decision', exact: true })).toHaveCount(0);
@@ -599,7 +599,7 @@ test('R7, continued: the rhythms decided from the options code words, a slip fro
   await expect(main.getByText(/The new date is 14\sMay\./)).toBeVisible();
   await expect(main.getByText(/^Look back on it on 15\sMay$/)).toBeVisible();
   // Its owner reads it.
-  await switchTo(page, 'yousef', `/plan/decisions/${slipId}`);
+  await switchTo(page, 'yousef', `/run/decisions/${slipId}`);
   await expect(asked(page, slipName)).toBeVisible();
 
   // A risk raised from what the hosting decision leads to is a draft until a manager confirms it.

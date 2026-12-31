@@ -125,8 +125,8 @@ export interface LeadFootProps {
   children: ReactNode;
   /** One line of faces with the sentence that says who they are, or a sentence alone. Several: the names a line each, and last what is said of them. */
   behind?: { people?: readonly Person[]; more?: number; words: string | readonly string[] };
-  /** What the action did, on a line of its own over what else there is to press, so that its words can grow and move nothing. */
-  done?: DoneProps | null;
+  /** What was done, each on a line of its own over what else there is to press, so that its words can grow and move nothing. */
+  done?: DoneProps | readonly DoneProps[] | null;
   /** Whoever the action doesn't reach, in a line of its own after what it did, and what can still be done about them. */
   apart?: { note: string; act?: ActProps & { waiting?: boolean } };
 }
@@ -198,6 +198,24 @@ export interface FrontPlaceProps {
   /** It can be taken along by a thumb. */
   lifts: boolean;
   children: ReactNode;
+}
+
+/** One page of a space, with the one thing to know about it. */
+export interface PageTile {
+  key: string;
+  name: string;
+  href: string;
+  /** What the page itself says at its head, in a few words, or what it holds. */
+  fact: string | null;
+  /** Something of it waits for the reader. */
+  needs?: boolean;
+}
+
+/** `PageTiles`: the pages of a space, first on its home on a phone. */
+export interface PageTilesProps {
+  /** What they are together, heard and not seen. */
+  label: string;
+  pages: readonly PageTile[];
 }
 
 /** `Sides`: what a tile says, and its `TileActs` or `AnswerPills`, which stand beside it in a tile that has a row to itself. */

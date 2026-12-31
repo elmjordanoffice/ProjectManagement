@@ -7,7 +7,7 @@ import { HowWeKnow } from '../../status/HowWeKnow';
 import { useBenefits, useBenefitsDue } from '../../benefits/data';
 import { useSponsorHome, type SponsorHome } from '../../status/data';
 import { useNoteTile } from '../../status/WriteNote';
-import { SPACE_HOME } from '../../shell/navOrder';
+import { PAGE_HREF } from '../../shell/navOrder';
 import { useAsk } from '../../shell/useAsk';
 import { useSession } from '../../state/session';
 import { domProps } from '../../ui/web';
@@ -146,7 +146,7 @@ function TheDay({ home, preview }: { home: Home; /** What the managers' view of 
   const say = useSponsorWords();
   const { data } = home;
   const read = preview !== undefined;
-  const back = read ? { words: m.nav.spaces.report, href: SPACE_HOME.report! } : null;
+  const back = read ? { words: m.reports.page.title, href: PAGE_HREF.reports } : null;
   useTilesInFrame({ name: preview ?? m.nav.spaces.today, back });
   const ask = useAsk();
   const waits = useWaits(data?.managerName ?? null);

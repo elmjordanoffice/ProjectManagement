@@ -11,7 +11,7 @@ import { useShut } from '../state/goOn';
 import { DotsThreeIcon } from '../ui/icons';
 import { DutyPanel } from './DutyPanel';
 import { useDuties, type DutiesRead } from './Duties';
-import { useTeamViews } from './TeamPage';
+import { useDutiesOffered } from './PeopleViews';
 import { useGiving } from './useGiving';
 import { useLetters } from './useLetters';
 import { useTeam, useTeamWords, type TeamRead } from './useTeam';
@@ -30,9 +30,9 @@ const AS_READ: readonly RaciLetter[] = ['A', 'R', 'C', 'I'];
 /** Who does what, a piece of work a row and a person a column: for reading across, and for taking it out as a file. */
 export default function TablePage() {
   const { read, error, retry } = useTeam();
-  const { offered, waits, failed } = useTeamViews();
+  const { offered, waits, failed } = useDutiesOffered();
   if (!read || waits || failed) return <Framed>{error ? <NotLoaded error={error} onRetry={retry} /> : failed ? <NotLoaded error={failed.error} onRetry={failed.retry} /> : <Loading blocks={[{ kind: 'rows', count: 8 }]} />}</Framed>;
-  if (offered.length < 2) return <NotTheirs />;
+  if (!offered) return <NotTheirs />;
   return <Lettered read={read} />;
 }
 

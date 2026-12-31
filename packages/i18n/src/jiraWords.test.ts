@@ -77,7 +77,7 @@ describe('the words of section 16.3', () => {
   it('writes an imported item’s history: its key, its Jira sprints and the day Jira says it was done', () => {
     const lines = (l: Locale) => jiraHistoryLines(l, { key: 'WGA-4', sprints: ['WGA Sprint 7', 'WGA Sprint 8'], doneOn: '2026-10-07', importedOn: '2027-03-10' }).map(plain);
     expect(lines('en')).toEqual(['Imported as WGA-4 on 10 March 2027', 'In Jira: WGA Sprint 7 and WGA Sprint 8', 'Done on 7 October 2026, from Jira. It counts in no sprint here.']);
-    expect(lines('ar')[1]).toBe('في Jira: WGA Sprint 7 و WGA Sprint 8');
+    expect(lines('ar')[1]).toBe('في Jira: WGA Sprint 7 و\u00A0WGA Sprint 8');
     expect(lines('ar')[0]).toBe('استُورد من Jira في 10 مارس 2027 · المفتاح WGA-4');
     expect(jiraHistoryLines('en', { key: 'WGA-7', sprints: [], doneOn: null, importedOn: '2027-03-10' })).toHaveLength(1);
   });
@@ -86,9 +86,9 @@ describe('the words of section 16.3', () => {
     expect(jiraList('en', ['a'])).toBe('a');
     expect(jiraList('en', ['a', 'b'])).toBe('a and b');
     expect(jiraList('ar', ['أ', 'ب', 'ج'])).toBe('أ، ب وج');
-    // «و» takes a space before a number or a name in Latin letters, isolated or not.
+    // «و» takes a space before a name in Latin letters, isolated or not, and no line breaks at it.
     expect(jiraList('ar', ['3 محاور', '4 أعطال'])).toBe('3 محاور و4 أعطال');
-    expect(jiraList('ar', ['\u2068WGA Sprint 7\u2069', '\u2068WGA Sprint 8\u2069'])).toBe('\u2068WGA Sprint 7\u2069 و \u2068WGA Sprint 8\u2069');
+    expect(jiraList('ar', ['\u2068WGA Sprint 7\u2069', '\u2068WGA Sprint 8\u2069'])).toBe('\u2068WGA Sprint 7\u2069 و\u00A0\u2068WGA Sprint 8\u2069');
   });
 });
 

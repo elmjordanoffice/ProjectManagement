@@ -57,7 +57,7 @@ export const healthPageEn = {
     budget: { says: 'The budget has no lines{yet}', ask: 'Add budget lines' },
     communication: { says: 'No message to anyone outside is planned{yet}', ask: 'Open Stakeholders' },
     responsibilities: { says: 'Nobody has been given responsibilities{yet}', ask: 'Open Responsibilities' },
-    risk_register: { says: 'No risk is confirmed{yet}', ask: 'Open Risks and issues' },
+    risk_register: { says: 'No risk is confirmed{yet}', ask: 'Open Risks' },
   },
   checks: {
     decisions_late: {

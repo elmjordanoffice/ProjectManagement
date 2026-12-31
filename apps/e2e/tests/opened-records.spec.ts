@@ -7,7 +7,7 @@ import { lateReading, leave, type LateReading } from './late-reading';
 
 /**
  * What a press or a link names may be newer than the reading it is looked for in (`src/lib/looked.ts`). A person, an entry of
- * Risks and issues, a change in What if and somebody's promises are each asked for once more, with nothing said meanwhile but
+ * Risks, a change in What if and somebody's promises are each asked for once more, with nothing said meanwhile but
  * that they are on their way. Only that answer says that one isn't here, and Commitments never shows somebody else instead. The
  * file makes the database afresh.
  */

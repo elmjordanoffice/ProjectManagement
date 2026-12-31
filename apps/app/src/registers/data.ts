@@ -85,7 +85,7 @@ export function usePageViews(page: RegisterPage): PageViews {
 }
 
 /**
- * The views of Decisions and lessons the person is offered: the decision log while a decision involves
+ * The views of Decisions the person is offered: the decision log while a decision involves
  * them (every decision for the managers), and Lessons while it holds a lesson they may read.
  */
 export function useDecisionsViews(): PageViews {

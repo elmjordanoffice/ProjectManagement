@@ -134,7 +134,7 @@ export function Shell({ children }: { children: ReactNode }) {
                 <AboutPanel open={sheet === 'about' || sheet === 'how'} back={sheet === 'how' ? { words: m.deputy.title, onPress: toDeputy } : undefined} onClose={shut} />
                 {sheet === 'shortcuts' ? <ShortcutsPanel open onClose={shut} /> : null}
                 {sheet === 'risk' ? <AddRisk onClose={shut} /> : null}
-                {sheet === 'decision' ? <AddDecision space="plan" onClose={shut} /> : null}
+                {sheet === 'decision' ? <AddDecision onClose={shut} /> : null}
                 <PersonSheetHost />
                 <SendsWaiting />
               </TaskSheetProvider>
@@ -161,7 +161,7 @@ function Framed({ scroller, frame, onAdd, onHow, children }: { scroller: { curre
   const byPath = useByPath();
   // From a phone's bar every space is one press away; beside a desktop's page, the pages of its own space are.
   const own = facts.spaces.find((space) => space.id === facts.here.space);
-  const pagesOf = (space: (typeof facts.spaces)[number]) => space.groups.flat().flatMap(({ href }) => href ?? []);
+  const pagesOf = (space: (typeof facts.spaces)[number]) => space.pages.flatMap(({ href }) => href ?? []);
   const likely = layout === 'phone' || !own ? facts.spaces.map((space) => space.href) : pagesOf(own);
   // From Today the late days go along to the Schedule (`between.tsx`), so it is there before the first way to it is pressed.
   const crossed = own?.id === 'today' && facts.spaces.some((space) => pagesOf(space).includes(PAGE_HREF.schedule)) ? [PAGE_HREF.schedule] : [];
