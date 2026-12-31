@@ -6,7 +6,7 @@ import { LastWord } from '../drawings';
 import { Act, Acts, Done, Facts, Go, Lines, NotSaved, Row, Rows, useLook, usePage, Words } from '../kit';
 import type { Item, OpenGap } from '../registers/data';
 import type { StakesRead } from './useStakes';
-import { lacks, outside, soonest, toDate, undatedAs, type Audience } from './view';
+import { lacks, leading, outside, soonest, toDate, undatedAs, type Audience } from './view';
 import { oftenOf } from './words';
 
 export interface ToldActs {
@@ -29,8 +29,10 @@ const PARTS = [5, 3, 4].map((of) => `${(of / 12) * 100}%` as const);
 export function Told({ read, w, acts }: { read: StakesRead; w: StakeholderPageWords; acts: ToldActs }) {
   const { c, layout, scale } = useLook();
   const { wide } = usePage();
-  const { audiences, manages } = read;
+  const { manages } = read;
   const columns = manages && wide && layout !== 'phone' && scale < 1.4;
+  // What the page's own line is about stands under it: whom nothing is planned for yet.
+  const audiences = manages ? leading(read.audiences) : read.audiences;
   const missing = audiences.find(lacks);
   const row = (a: Audience, i: number) => {
     const first = a === missing;
