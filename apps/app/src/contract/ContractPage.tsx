@@ -57,11 +57,11 @@ export default function ContractPage() {
   const turn = useTurn(through, setThrough);
   const written = useWritten(!!data?.contractId);
   const adding = useAddByHand(data?.deliverables ?? []);
-  if (!manages) return <Brief name={name} top={<NotShared back={{ words: m.nav.spaces.plan, href: '/plan' }} />} />;
-  if (failed) return <Brief name={name} top={<NotLoaded error={failed.error} onRetry={failed.retry} />} />;
+  if (!manages) return <Brief name={name} waiting top={<NotShared back={{ words: m.nav.spaces.plan, href: '/plan' }} />} />;
+  if (failed) return <Brief name={name} waiting top={<NotLoaded error={failed.error} onRetry={failed.retry} />} />;
   // They lead the page until facts do, so it waits for them. Where they don't come it does without.
   const dated = !!data && (data.stage === 'unread' || data.stage === 'reading' || data.stage === 'failed');
-  if (!data || (dated && written.isLoading)) return <Brief name={name} top={<Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 4 }, { kind: 'button' }]} />} />;
+  if (!data || (dated && written.isLoading)) return <Brief name={name} waiting top={<Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 4 }, { kind: 'button' }]} />} />;
   const days = written.data?.days ?? [];
   return (
     <ClauseSources>
@@ -83,26 +83,6 @@ function useAsked({ dates, questions, view }: ContractData): AskedQuestion[] {
   const rows = rowsOf(dates);
   const nameOf = (taskId: string) => rows.flatMap((r) => milestoneOf(r) ?? []).find((t) => t.id === taskId)?.name ?? null;
   return questions.questions.map((q) => askQuestion(locale, dates.today, q, { missing: view.missing, nameOf }));
-}
-
-/** What the page says, and beside it, where the page is wide, what comes first and the way there: neither leaves half of it empty. */
-function Beside({ says, fills, children }: { says: ReactNode; /** Whether there are words to stand beside it, and not a button alone. */ fills: boolean; children: ReactNode }) {
-  const { wide } = usePage();
-  if (!wide || !says || !fills)
-    return (
-      <View>
-        {says}
-        {children}
-      </View>
-    );
-  return (
-    <Cols>
-      <Col of={7}>{says}</Col>
-      <Col of={5}>
-        <View style={{ flexGrow: 1, justifyContent: 'flex-end' }}>{children}</View>
-      </Col>
-    </Cols>
-  );
 }
 
 /**
@@ -163,56 +143,51 @@ function NotReadYet({ name, stage, data, clauses, written, lost, adding, onThrou
   const read = data.contractId ? <Act href={`${PAGE_HREF.documents}/${data.contractId}`}>{w.read}</Act> : null;
   // Nobody has to wait for the file, or for Deputy, to write down what they know of it.
   const byHand = stage === 'none' || stage === 'unread' || stage === 'failed' ? adding.way : null;
+  const does = (
+    <View style={{ gap: 12 }}>
+      {readOnly ? (
+        read
+      ) : layout === 'phone' ? (
+        <View style={{ gap: 8 }}>
+          {first}
+          <Acts>
+            {stage === 'partly' && !alone && waits ? <Act href={check}>{w.check}</Act> : null}
+            {byHand}
+            {read}
+          </Acts>
+        </View>
+      ) : (
+        <Acts>
+          {first}
+          {stage === 'partly' && !alone && waits ? <Act href={check}>{w.check}</Act> : null}
+          {byHand}
+          {read}
+        </Acts>
+      )}
+      {reading.error ? <NotSaved error={reading.error} /> : null}
+      {adding.said}
+    </View>
+  );
+  // Words that would stand alone under the name are what the page says.
+  const alongside = !!says && !!lines;
   return (
     <Brief
       name={name}
       top={
-        <Beside
-          fills={!!lines}
-          says={
-            says ? (
-              <>
-                <LargeThing says={says} />
-                {dated ? (
-                  <Words tone="mute" style={{ marginTop: 8, maxWidth: 640 }}>
-                    {nextWords(locale, today, days)}
-                  </Words>
-                ) : null}
-              </>
-            ) : null
-          }
-        >
-          {lines ? (
-            <View aria-live="polite" style={{ marginTop: says ? (dated ? 14 : 8) : 0, maxWidth: 640 }}>
-              <Words as={says ? 'body' : 'title'} heading={says ? undefined : 1} tone={says && !dated ? 'mute' : 'ink'}>
-                {lines}
-              </Words>
+        <>
+          <LargeThing says={says ?? { lines: [lines] }} line={says && dated ? nextWords(locale, today, days) : undefined} live />
+          {alongside ? null : <View style={{ marginTop: layout === 'phone' ? 14 : 18 }}>{does}</View>}
+        </>
+      }
+      first={
+        alongside ? (
+          <>
+            <View aria-live="polite" style={{ marginBottom: 14, maxWidth: 640 }}>
+              <Words>{lines}</Words>
             </View>
-          ) : null}
-          <View style={{ marginTop: layout === 'phone' ? 18 : 24, gap: 12 }}>
-            {readOnly ? (
-              read
-            ) : layout === 'phone' ? (
-              <View style={{ gap: 8 }}>
-                {first}
-                <Acts>
-                  {stage === 'partly' && !alone && waits ? <Act href={check}>{w.check}</Act> : null}
-                  {byHand}
-                  {read}
-                </Acts>
-              </View>
-            ) : (
-              <Acts>
-                {first}
-                {stage === 'partly' && !alone && waits ? <Act href={check}>{w.check}</Act> : null}
-                {byHand}
-                {read}
-              </Acts>
-            )}
-            {reading.error ? <NotSaved error={reading.error} /> : null}
-            {adding.said}
-          </View>
-        </Beside>
+            {does}
+          </>
+        ) : null
       }
     >
       {points ? (
@@ -358,6 +333,7 @@ function ReadContract({ name, data, clauses, checked, days, adding, onThrough }:
   const asked = useAsked(data);
   const answered = useAnswering(asked);
   const undated = useUndated(view.undated);
+  const settledBefore = useSettledPoints();
   const drawn = termsOf(dates, view, w.dates);
   const rowOf = (id: string) => rows.find((r) => r.occurrence?.on && milestoneOf(r)?.id === id);
   const proofsOf = (id: string) => {
@@ -405,8 +381,9 @@ function ReadContract({ name, data, clauses, checked, days, adding, onThrough }:
   // What the page asks for first is the one orange action; the rest of the reading leads only where nothing waits for an answer.
   const goOn = onward ? goesOn(onward, !ask, phone) : null;
   const byHand = readOnly ? null : adding.way;
+  const above = answered.points.length + settledBefore.length > 0;
   const actions = (
-    <View style={{ marginTop: phone ? 20 : 24 }}>
+    <View style={{ marginTop: (phone && asked.length) || !above ? 0 : phone ? 20 : 24 }}>
       {phone ? (
         <View style={{ gap: 8 }}>
           {ask}
@@ -429,7 +406,7 @@ function ReadContract({ name, data, clauses, checked, days, adding, onThrough }:
     </View>
   );
   const points = answered.points.length ? (
-    <View style={{ marginTop: phone ? 24 : 28 }}>
+    <View style={{ marginTop: phone && asked.length ? 24 : 0 }}>
       {answered.points.map((point, i) => (
         <Point key={point.asked.key} point={point} of={answered} shares={view.shares} clauses={clauses} readOnly={readOnly} last={i === answered.points.length - 1} />
       ))}
@@ -462,25 +439,20 @@ function ReadContract({ name, data, clauses, checked, days, adding, onThrough }:
         )
       }
       top={
-        <>
-          <LargeThing says={says} />
-          {now ? (
-            <View aria-live="polite" style={{ marginTop: 8, maxWidth: 640 }}>
-              <Words tone="mute">{now}</Words>
-            </View>
-          ) : null}
-          {phone && asked.length ? (
-            <>
-              {actions}
-              {points}
-            </>
-          ) : (
-            <>
-              {points}
-              {actions}
-            </>
-          )}
-        </>
+        <LargeThing says={says} line={now} live />
+      }
+      first={
+        !above && readOnly && !read ? null : phone && asked.length ? (
+          <>
+            {actions}
+            {points}
+          </>
+        ) : (
+          <>
+            {points}
+            {actions}
+          </>
+        )
       }
     >
       <Band ground="quiet">
