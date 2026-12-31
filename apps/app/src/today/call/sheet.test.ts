@@ -37,7 +37,7 @@ describe('the sheet of a meeting brief, printed or copied', () => {
         '',
         'What we owe Qamar Health Cluster',
         '12 February  Integration test sign-off. In the contract (Annex B, M3)',
-        '15 June or 22 June  Release. The contract holds both dates',
+        '15 or 22 June  Release. The contract holds both dates',
         '',
         'What Qamar Health Cluster owes us',
         '15 March  Written approval of the host. Dependency D1',
