@@ -1,9 +1,8 @@
 import { readFileSync } from 'node:fs';
-import { newProjectPageWords } from '@almodeer/i18n';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { DEMO, expectAccessible, heading, presetLook, projectButton, signInAs, trpc, USERS } from './helpers';
-import { confirmMilestones, onProject, WADI_CONTRACT_PATH } from './new-projects';
+import { DEMO, expectAccessible, heading, presetLook, signInAs, trpc, USERS } from './helpers';
+import { confirmMilestones, onProject, toNewDetails } from './new-projects';
 import { more } from './agile-pages';
 import { moveDay, playWadiGhaim, wadiGhaimId } from './wadi-ghaim';
 import { makeSprintsProject, readContractInto } from './agilePlanShots';
@@ -15,7 +14,7 @@ import { approveOnPage } from './report-delivery';
  * 17.8, step 3f-a), on Wadi Ghaim refill app as its fixture plays it through the server's routes to
  * Wednesday 10 March 2027, on a database made afresh before they start. Deputy answers from the
  * HAND-WRITTEN fixtures of fixtures/wadi-ghaim-reading.ts; none of it is model output.
- * - The New project page's details filled from the contract's reading, each marked with its clause.
+ * - The New project page's details filled from the contract, each marked with its clause.
  * - Plan → Schedule: Build as one block of its planned sprints, items dated by their sprint, the lane of
  *   sprints opening Run → Sprint, the backlog items in no sprint counted; sprint rows on a phone.
  * - "Runs in sprints" on a top-level row's task sheet, and back.
@@ -65,22 +64,10 @@ test.afterAll(async ({ browser }) => {
   await ctx.close();
 });
 
-/** Starts a new project from the project's menu with the Wadi Ghaim contract, which leads on to the details once it is read. */
-async function toDetails(page: Page, locale: 'en' | 'ar') {
-  const w = newProjectPageWords(locale);
-  await projectButton(page, 'Wadi Ghaim refill app').click();
-  await page.getByRole('menuitem', { name: locale === 'ar' ? 'مشروع جديد' : 'New project' }).click();
-  const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: w.contract.choose }).click();
-  await (await chooser).setFiles(WADI_CONTRACT_PATH);
-  await expect(page.getByRole('textbox', { name: w.details.name })).toHaveValue('Wadi Ghaim refill app', { timeout: 30_000 });
-  return w;
-}
-
-test('the reading fills a new project’s details from the contract, each with its clause, and they stay the person’s to change', async ({ browser }) => {
+test('the contract fills a new project’s details from its own words, each with its clause, and they stay the person’s to change', async ({ browser }) => {
   test.setTimeout(180_000);
   const page = await open(browser, 'layla', '/today');
-  await toDetails(page, 'en');
+  await toNewDetails(page, 'en');
   await expect(page.getByRole('textbox', { name: 'Client' })).toHaveValue('Wadi Ghaim Pharmacies');
   await expect(page.getByRole('textbox', { name: 'Start' })).toHaveValue('3 January 2027');
   await expect(page.getByRole('textbox', { name: 'Contract date' })).toHaveValue('29 July 2027');
@@ -98,14 +85,14 @@ test('the reading fills a new project’s details from the contract, each with i
   await expect(page.getByRole('button', { name: /^Clause 1\.1/ })).toHaveCount(1);
   await page.getByRole('button', { name: 'Go on to people' }).click();
   await page.getByRole('button', { name: 'Start the project' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Your project is ready' })).toBeVisible();
+  await expect(page).toHaveURL(/\/plan\/contract$/);
   const made = (await trpc<{ code: string; startsOn: string | null; finishesOn: string | null; clientName: string | null }[]>(page.request, 'projects.list', undefined, 'query')).find((p) => p.code === 'WGRA')!;
   expect([made.startsOn, made.finishesOn, made.clientName]).toEqual(['2027-01-03', '2027-07-29', 'Wadi Ghaim Pharmacies Co.']);
   await page.context().close();
 
   // In Arabic and dark, the same details and clauses pass axe.
   const ar = await open(browser, 'layla', '/today', { look: ['ar', 'dark'] });
-  const w = await toDetails(ar, 'ar');
+  const w = await toNewDetails(ar, 'ar');
   await expect(ar.getByRole('textbox', { name: w.finish })).toHaveValue('29 يوليو 2027');
   await expect(ar.getByRole('button', { name: /البند\s*3\.4/ }).first()).toBeVisible();
   await expectAccessible(ar);

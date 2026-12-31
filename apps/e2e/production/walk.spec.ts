@@ -345,7 +345,7 @@ for (const { name, managed } of [
       await shot(page, '1-sign-in');
       await signIn(page, provider, OWNER);
       // An owner with no project lands where the first one starts, and so does any page that only a project fills.
-      const start = main.getByRole('link', { name: 'New project' }).or(main.getByRole('button', { name: 'New project' })).first();
+      const start = main.getByRole('button', { name: 'Choose the contract' });
       await expect(page).toHaveURL(`${origin}/organisation/projects`);
       await expect(start).toBeVisible();
       await shot(page, '2-first');
@@ -355,14 +355,20 @@ for (const { name, managed } of [
       provider.person = HELPER;
       await phone.getByRole('button', { name: /^المتابعة عبر/ }).click();
       await expect(phone).toHaveURL(`${origin}/organisation/projects`);
-      const begin = phone.getByRole('main').getByRole('link', { name: 'مشروع جديد', exact: true });
+      const begin = phone.getByRole('main').getByRole('button', { name: 'اختيار ملف العقد', exact: true });
       await expect(begin).toBeInViewport({ ratio: 1 });
       await expect(phone.locator('html')).toHaveAttribute('dir', 'rtl');
       await shot(phone, '2-phone');
+      const theirs = phone.waitForEvent('filechooser');
       await begin.click();
+      await (await theirs).setFiles(CONTRACT);
       await expect(phone).toHaveURL(`${origin}/projects/new`);
-      await says(phone, 'البداية من العقد');
+      await says(phone, 'يذكر العقد موعدين');
       await shot(phone, '2-phone-new');
+      // Whoever starts over has deleted it.
+      await phone.getByRole('button', { name: 'البدء من جديد', exact: true }).click();
+      await phone.getByRole('button', { name: 'الحذف والبدء من جديد', exact: true }).click();
+      await says(phone, 'البداية من العقد');
       // The same person at another computer, who has no project yet there either.
       const elsewhere = await open();
       await elsewhere.goto(origin);
@@ -380,22 +386,24 @@ for (const { name, managed } of [
       await shot(page, '3-named');
 
       await page.goto(origin);
-      await start.click();
-      await says(page, 'Start with the contract');
+      // Two presses and the file: its dates are there before anything is filled in, and they are its own.
       const chooser = page.waitForEvent('filechooser');
-      await page.getByRole('button', { name: 'Choose the contract' }).click();
+      await start.click();
       await (await chooser).setFiles(CONTRACT);
-      await expect(page.getByText('Deputy is off, so you type the details.')).toBeVisible();
+      await says(page, 'The contract names 2 dates');
+      await expect(page.getByText('They are the contract’s own dates and nothing more, because Deputy isn’t set up here.')).toBeVisible();
       await shot(page, '4-new-project');
       await page.getByRole('button', { name: 'Go on to the details' }).click();
       await says(page, 'Check the name and the dates');
       await page.getByRole('textbox', { name: 'Name' }).fill('Lab move');
-      await page.getByRole('textbox', { name: 'Client' }).fill('Qamar Health Cluster');
+      await expect(page.getByRole('textbox', { name: 'Client' })).toHaveValue('Qamar Health Cluster');
       await shot(page, '5-details');
       await page.getByRole('button', { name: 'Go on to people' }).click();
       await says(page, 'Who is on it?');
       await page.getByRole('button', { name: 'Start the project' }).click();
-      await says(page, 'Your project is ready');
+      await expect(page).toHaveURL(`${origin}/plan/contract`);
+      await says(page, 'The contract names 2 dates');
+      await shot(page, '6-contract');
       await page.goto(`${origin}/plan/documents`);
       await expect(page.getByText('qamar-lab-contract', { exact: false }).first()).toBeVisible();
       await shot(page, '6-documents');

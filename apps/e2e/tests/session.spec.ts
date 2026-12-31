@@ -286,11 +286,8 @@ test('a project that is still being made when another organisation is opened bel
     await new Promise<void>((done) => (make = done));
     await route.continue();
   });
-  const sent: (string | undefined)[] = [];
-  await page.route('**/api/projects/*/documents', (route) => {
-    sent.push(route.request().headers()['x-almodeer-org']);
-    return sent.length === 1 ? route.abort() : route.continue();
-  });
+  const sent: string[] = [];
+  page.on('request', (request) => void (/new-project\/files|newProject\.create/.test(request.url()) && sent.push(request.headers()['x-almodeer-org'] ?? '')));
   /** `open`: what the project's button says there, once the page is left. */
   const start = async (name: string, code: string, open: string) => {
     await page.getByRole('textbox', { name: 'Name' }).fill(name);
@@ -305,23 +302,26 @@ test('a project that is still being made when another organisation is opened bel
     make();
   };
 
-  // One with a contract, which is lost on its way.
+  // One with a contract, which waits in that organisation and in no other.
   await choose('Qamar patient portal', 'Personal');
   await choose('Personal', 'New project');
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Choose the contract' }).click();
   await (await chooser).setFiles(WADI_CONTRACT_PATH);
-  await expect(heading(page, 'Check the name and the dates')).toBeVisible({ timeout: 30_000 });
+  await expect(heading(page, 'The contract names 4 dates')).toBeVisible({ timeout: 30_000 });
+  const there = await page.request.get('/trpc/newProject.kept', { headers: { 'x-almodeer-org': DEMO.org } });
+  expect(((await there.json()) as { result: { data: { json: unknown } } }).result.data.json).toBeNull();
+  await page.getByRole('button', { name: 'Go on to the details' }).click();
   await start('Pharmacy kiosks', 'PHK', 'Personal');
-  await expect(page.getByText(/^\u2068?Pharmacy kiosks\u2069? has started without /)).toBeVisible();
+  const started = page.getByText(/^\u2068?Pharmacy kiosks\u2069? has started$/);
+  await expect(started).toBeVisible();
   await expect(projectButton(page, 'Qamar patient portal')).toBeVisible();
-  expect(sent).toEqual([own]);
-  await page.getByRole('button', { name: 'See what’s left' }).click();
-  await expect(heading(page, 'Your project is ready')).toBeVisible();
-  const left = page.getByRole('main').getByRole('alert');
-  await left.getByRole('button', { name: 'Try again' }).click();
-  await expect(left).toHaveCount(0);
   expect(sent).toEqual([own, own]);
+  await page.getByRole('button', { name: 'Open the project' }).click();
+  await expect(projectButton(page, 'Pharmacy kiosks')).toBeVisible();
+  await expect(page).toHaveURL(/\/plan\/contract$/);
+  await expect(page.getByRole('main').getByText('29 July 2027').first()).toBeVisible({ timeout: 30_000 });
+  await expect(started).toBeHidden({ timeout: 15_000 });
 
   // One without, which opens from where it is said.
   await page.goto('/projects/new');
@@ -330,7 +330,7 @@ test('a project that is still being made when another organisation is opened bel
   await expect(page.getByText(/^\u2068?Delivery vans\u2069? has started$/)).toBeVisible();
   await page.getByRole('button', { name: 'Open the project' }).click();
   await expect(projectButton(page, 'Delivery vans')).toBeVisible();
-  await expectPage(page, 'Today');
+  await expect(heading(page, 'No contract added yet')).toBeVisible();
 });
 
 test('a failed check of who is signed in never falls back to what was kept for the person before', async ({ page }) => {

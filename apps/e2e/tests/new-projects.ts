@@ -8,8 +8,9 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
+import { newProjectPageWords } from '@almodeer/i18n';
 import { DEMO as SEED } from '../../../packages/db/seed/demo';
-import { DEMO, trpc } from './helpers';
+import { DEMO, projectButton, trpc } from './helpers';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -80,6 +81,23 @@ export async function suggested(request: APIRequestContext, projectId: string): 
 export async function onProject(page: Page, projectId: string): Promise<void> {
   const people = Object.values(SEED.users).map((user) => user.id);
   await page.addInitScript(([org, id, people]) => people.forEach((person) => localStorage.setItem(`almodeer.kept.${person}.${org}.project`, id)), [DEMO.org, projectId, people] as const);
+}
+
+/**
+ * From the menu of the project that is open to the details of a new one, which the Wadi Ghaim contract fills. What an earlier
+ * run left there of the same person is deleted first, as "Start over" does.
+ */
+export async function toNewDetails(page: Page, locale: 'en' | 'ar'): Promise<ReturnType<typeof newProjectPageWords>> {
+  const w = newProjectPageWords(locale);
+  await trpc(page.request, 'newProject.forget', { file: null }, 'mutation');
+  await projectButton(page, 'Wadi Ghaim refill app').click();
+  await page.getByRole('menuitem', { name: locale === 'ar' ? 'مشروع جديد' : 'New project' }).click();
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: w.contract.choose }).click();
+  await (await chooser).setFiles(WADI_CONTRACT_PATH);
+  await page.getByRole('button', { name: w.contract.next }).click({ timeout: 30_000 });
+  await expect(page.getByRole('textbox', { name: w.details.name })).toHaveValue('Wadi Ghaim refill app');
+  return w;
 }
 
 type ReadingItem = { id: string; version: number; kind: string; reviewStatus: string };
