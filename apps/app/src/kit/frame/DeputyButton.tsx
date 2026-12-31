@@ -24,7 +24,7 @@ export const DEPUTY_KEYS = 'Meta+J Control+J';
 const EDGE = 1.5;
 const EDGE_RADIUS = 22;
 
-/** The dot of a round one stands with its middle on the circle's own edge, up at the line's end, in a thin ring of the glass. */
+/** The dot stands with its middle on the button's own edge, up at the line's end, in a thin ring of the glass: so it takes no room from the row's words. */
 const DOT = 10;
 const RING = 2;
 const onEdge = (size: number) => (size / 2) * (1 - Math.SQRT1_2) - DOT / 2;
@@ -88,18 +88,18 @@ export function DeputyButton({ form, waiting, opened, onOpen }: { form: 'row' | 
       {row ? (
         <>
           {heard.words}
-          <View aria-hidden={heard.hidden} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+          <View aria-hidden={heard.hidden} style={{ flex: 1 }}>
             <Words tight weight="600" grows={SIDE_GROWS}>
-              {frameWords(locale).deputyName}
+              {frameWords(locale).deputyWork}
             </Words>
-            {waiting ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.ink }} /> : null}
           </View>
           <Keys of={DEPUTY_KEYS} />
         </>
       ) : null}
     </Target>
   );
-  if (row) return button;
+  // The row's ends are round too, with a radius of their own.
+  const at = onEdge(row ? 2 * EDGE_RADIUS : size);
   return (
     <View>
       {form === 'dock' ? (
@@ -109,7 +109,7 @@ export function DeputyButton({ form, waiting, opened, onOpen }: { form: 'row' | 
       ) : (
         button
       )}
-      {waiting ? <View pointerEvents="none" style={{ position: 'absolute', top: onEdge(size), end: onEdge(size), width: DOT, height: DOT, borderRadius: DOT / 2, backgroundColor: c.ink, boxShadow: `0px 0px 0px ${RING}px ${c.glassPlain}` }} /> : null}
+      {waiting ? <View pointerEvents="none" style={{ position: 'absolute', top: at, end: at, width: DOT, height: DOT, borderRadius: DOT / 2, backgroundColor: c.ink, boxShadow: `0px 0px 0px ${RING}px ${c.glassPlain}` }} /> : null}
     </View>
   );
 }

@@ -8,7 +8,7 @@ import { Linking, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { deputyDoneWords, interpolate, isolate, kickoffHeld, kickoffPageWords, kickoffStands, partsWords, personName, planPageWords, plansPageWords, slipDay, type Locale } from '@almodeer/i18n';
 import { ClauseSources } from '../contract/clauses';
-import { Act, Acts, BackTo, Brief, ByHand, Go, Loading, NotLoaded, NotSaved, NotShared, Panel, Paper, Part, Second, useEnded, useInFrame, useLanding, useLook, useTell, Views, Words, type LineNote, type MenuWay } from '../kit';
+import { Act, Acts, BackTo, Brief, ByHand, Demo, Go, Loading, NotLoaded, NotSaved, NotShared, Panel, Paper, Part, Second, useEnded, useInFrame, useLanding, useLook, useTell, Views, Words, type LineNote, type MenuWay } from '../kit';
 import { Letterhead, OnFoot, PaperMore, SheetTitle, useSpots } from '../kit/sheet';
 import { copied as copies } from '../lib/copied';
 import { InLanguage } from '../links/InLanguage';
@@ -316,7 +316,7 @@ function Written({ of, one, changes, which, readOnly, draft }: PaperOf & { draft
   const more = refs.length ? <Stands refs={refs} /> : null;
   const hand = draft.handWritten ? (
     <Words as="note" tone="mute">
-      {m.plans.handWritten}
+      {m.plans.withDeputy} <Demo />
     </Words>
   ) : null;
 

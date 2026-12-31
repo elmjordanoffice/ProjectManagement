@@ -1,14 +1,17 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { frameWords, interpolate, type Locale } from '@almodeer/i18n';
 import { Icon } from '../../ui/Icon';
-import { CaretRightIcon } from '../../ui/icons';
+import { CaretRightIcon, CheckIcon, DotsThreeIcon } from '../../ui/icons';
 import { Spinner } from '../../ui/Spinner';
 import { domProps, isWeb, web } from '../../ui/web';
 import type { Press, Way } from '../hand';
 import { useLook } from '../look';
 import { Act, Acts, Second } from '../parts/Buttons';
+import { Demo } from '../parts/Demo';
+import { Menu } from '../parts/Menu';
 import { useTell } from '../parts/tell';
+import { Tool } from '../parts/Tools';
 import { Target } from '../Target';
 import { Words } from '../Words';
 import { AnswerComes, underlined } from './AnswerComes';
@@ -18,7 +21,7 @@ import { heardAs } from '../Heard';
 const QUOTES = { en: ['“', '”'], ar: ['«', '»'] } as const;
 
 /** Deputy's answer, under the question in the field: its sentences large, each with the numbers of the records it rests on, then those records in their own words. */
-export function SearchAnswer({ reading, none, sentences, language, sources, judged, onJudge, onRemove, unsaved = false, notice }: SearchAnswerProps) {
+export function SearchAnswer({ reading, none, sentences, language, sources, judged, onJudge, onRemove, unsaved = false, demo = false }: SearchAnswerProps) {
   const { c, layout, locale, m, scale, still } = useLook();
   const w = frameWords(locale).search;
   const phone = layout === 'phone';
@@ -76,14 +79,14 @@ export function SearchAnswer({ reading, none, sentences, language, sources, judg
           ))}
         </View>
       ) : null}
-      <AnswerActs judged={judged} onJudge={onJudge} onRemove={onRemove} unsaved={unsaved} notice={notice} />
+      <AnswerActs judged={judged} onJudge={onJudge} onRemove={onRemove} unsaved={unsaved} demo={demo} />
     </AnswerComes>
   );
 }
 
-/** Whether an answer helped, and removing the question; and that an answer was written by hand. */
-export function AnswerActs({ judged = null, onJudge, onRemove, unsaved = false, notice }: Partial<Pick<SearchAnswerProps, 'judged' | 'onJudge' | 'onRemove' | 'unsaved' | 'notice'>>) {
-  const { c, locale } = useLook();
+/** Whether an answer helped, removing the question, and that its answer was written by hand. */
+export function AnswerActs({ judged = null, onJudge, onRemove, unsaved = false, demo = false }: Partial<Pick<SearchAnswerProps, 'judged' | 'onJudge' | 'onRemove' | 'unsaved' | 'demo'>>) {
+  const { c, locale, scale } = useLook();
   const w = frameWords(locale).search;
   const tell = useTell();
   const noted = unsaved ? w.unsaved : judged ? w.noted : null;
@@ -92,44 +95,51 @@ export function AnswerActs({ judged = null, onJudge, onRemove, unsaved = false, 
     if (noted && noted !== before.current) tell(noted);
     before.current = noted;
   }, [tell, noted]);
+  // What was said stands alone, until it is to be changed: `changing` is what it is changed from, so another answer closes it.
+  const [changing, setChanging] = useState<typeof judged>(null);
+  const says = { helped: w.helped, wrong: w.wrong } as const;
+  const choose = (how: 'helped' | 'wrong') => {
+    setChanging(null);
+    if (how !== judged) onJudge?.(how);
+  };
+  if (!onJudge && !onRemove && !demo) return null;
   return (
-    <>
-      {onJudge || onRemove ? (
-        <View style={{ marginTop: 12 }}>
-          <Acts>
-            {onJudge ? (
-              <>
-                <Act small on={judged === 'helped'} onPress={() => onJudge('helped')}>
-                  {w.helped}
-                </Act>
-                <Act small on={judged === 'wrong'} onPress={() => onJudge('wrong')}>
-                  {w.wrong}
-                </Act>
-              </>
-            ) : null}
-            {onRemove ? (
-              <Act small onPress={onRemove}>
-                {w.remove}
-              </Act>
-            ) : null}
-            {noted ? (
-              <View style={{ minHeight: 44, justifyContent: 'center' }}>
-                <Words as="note" tone="mute">
-                  {noted}
-                </Words>
-              </View>
-            ) : null}
-          </Acts>
-        </View>
-      ) : null}
-      {notice ? (
-        <View testID="ask-demo-notice" style={{ marginTop: 6, paddingTop: 10, borderTopWidth: 1, borderColor: c.hair }}>
-          <Words as="small" weight="500" tone="mute">
-            {notice}
-          </Words>
-        </View>
-      ) : null}
-    </>
+    <View style={{ marginTop: 12 }}>
+      <Acts>
+        {onJudge && judged && changing !== judged ? (
+          <>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}>
+              <Icon icon={CheckIcon} weight="bold" size={16 * scale} color={c.ink} />
+              <Words weight="600">{says[judged]}</Words>
+            </View>
+            <Act small onPress={() => setChanging(judged)} landing="ask-judged">
+              {w.change}
+            </Act>
+          </>
+        ) : onJudge ? (
+          (['helped', 'wrong'] as const).map((how) => (
+            <Act key={how} small on={judged === how} onPress={() => choose(how)} landing="ask-judged" leaves={judged !== how}>
+              {says[how]}
+            </Act>
+          ))
+        ) : null}
+        {onRemove && onJudge ? (
+          <Menu label={w.more} button={(way) => <Tool icon={DotsThreeIcon} label={w.more} {...way} />} groups={[[{ words: w.remove, onPress: onRemove }]]} />
+        ) : onRemove ? (
+          <Act small onPress={onRemove}>
+            {w.remove}
+          </Act>
+        ) : null}
+        {unsaved ? (
+          <View style={{ minHeight: 44, justifyContent: 'center' }}>
+            <Words as="note" tone="mute">
+              {w.unsaved}
+            </Words>
+          </View>
+        ) : null}
+        {demo ? <Demo /> : null}
+      </Acts>
+    </View>
   );
 }
 
@@ -159,12 +169,12 @@ function Number({ n }: { n: number }) {
   );
 }
 
-function Source({ n, quote, where, open }: SearchAnswerProps['sources'][number] & { n: number }) {
+function Source({ n, quote, where, names = [], open }: SearchAnswerProps['sources'][number] & { n: number }) {
   const { c, m } = useLook();
   const script: Locale = /[\u0590-\u08FF]/.test(quote) ? 'ar' : 'en';
   const [start, end] = QUOTES[script];
   const words = `${start}${quote}${end}`;
-  const from = `${interpolate(m.ask.quotedFrom, { source: where })}:`;
+  const from = `${interpolate(m.ask.quotedFrom, { source: [where, ...names].join(' · ') })}:`;
   const heard = heardAs(`${from} ${words}`, from);
   return (
     <View role="listitem" style={{ borderTopWidth: 1, borderColor: c.hair }}>
@@ -182,6 +192,11 @@ function Source({ n, quote, where, open }: SearchAnswerProps['sources'][number] 
           <Words as="note" tone="mute" hidden={heard.hidden}>
             {where}
           </Words>
+          {names.map((name) => (
+            <Words key={name} as="note" tone="mute" record="longer" hidden={heard.hidden}>
+              {name}
+            </Words>
+          ))}
         </View>
         <View style={{ alignSelf: 'center' }}>
           <Icon icon={CaretRightIcon} directional weight="bold" size={14} color={c.mute} />

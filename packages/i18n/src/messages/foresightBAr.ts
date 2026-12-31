@@ -1,4 +1,7 @@
+import type { Plural } from '../format';
 import type { notHeardEn, privateReviewEn } from './foresightBEn';
+
+const plural = (p: Plural): Plural => p;
 
 /**
  * لم يصلنا بعد والمراجعة الخاصة (docs/foresight.md sections 8, 9 and 16)، بالعربية، بشكل
@@ -14,6 +17,14 @@ export const notHeardAr: typeof notHeardEn = {
   messageIntro: 'لم تصلنا بعد إفادة عن الأمور التالية، ونرجو موافاتنا بما استجدّ:',
   messageLine: '«{name}»: مطلوب بحلول {date}',
   messageLineSince: '«{name}»: مطلوب بحلول {date}، وآخر ما سجّلناه كان في {last}',
+  letter: {
+    subject: plural({ one: 'أمر واحد نحتاجه منكم لمشروع {project}', two: 'أمران نحتاجهما منكم لمشروع {project}', few: '{count} أمور نحتاجها منكم لمشروع {project}', many: '{count} أمرًا نحتاجها منكم لمشروع {project}', other: '{count} أمر نحتاجها منكم لمشروع {project}' }),
+    hello: 'السلام عليكم،',
+    opens: 'ما زلنا بانتظار ما يلي من جانبكم:',
+    since: '«{name}»: مطلوب بحلول {date}، وآخر ما وصلنا عنه كان في {last}.',
+    closes: plural({ one: 'نرجو إفادتنا بما وصل إليه وبالموعد المتوقع له.', two: 'نرجو إفادتنا بما وصل إليه كل منهما وبالموعد المتوقع له.', few: 'نرجو إفادتنا بما وصل إليه كل منها وبالموعد المتوقع له.', other: 'نرجو إفادتنا بما وصل إليه كل منها وبالموعد المتوقع له.' }),
+    thanks: 'مع الشكر،',
+  },
 };
 
 export const privateReviewAr: typeof privateReviewEn = {
@@ -54,8 +65,7 @@ export const privateReviewAr: typeof privateReviewEn = {
   },
   suggest: {
     failed: 'تعذّر على النائب اقتراح عادة هذه المرة. يمكن المحاولة مرة أخرى بعد قليل.',
-    dropped: 'حمل اقتراح النائب تاريخًا أو رقمًا أو اسمًا لا تحمله وقائع المراجعة، فلم يُعرض. يمكن طلب اقتراح آخر، أو اختيار عادة أو كتابتها.',
-    handWritten: 'اقتراح تجريبي مكتوب يدويًا إلى أن يُربط النائب.',
+    dropped: 'ذكر اقتراح النائب شيئًا ليس في هذه المراجعة، فاستُبعد. يمكن طلب اقتراح آخر، أو اختيار عادة أو كتابتها.',
     notAsked: 'تعذّر سؤال النائب الآن. يمكن المحاولة مرة أخرى بعد قليل.',
   },
 };

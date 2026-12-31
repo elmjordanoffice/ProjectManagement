@@ -27,6 +27,8 @@ export interface Context {
  */
 const NAMED_REFUSALS = new Set<string>([
   'alreadyAsked',
+  'beforeItBegan',
+  'dateInFuture',
   'noteRequired',
   'notOurSide',
   'notAParty',

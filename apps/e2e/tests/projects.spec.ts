@@ -1,7 +1,7 @@
 import { ar, en, newProjectPageWords } from '@almodeer/i18n';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { DEMO, USERS, drawn, expectAccessible, heading, mainNav, presetLook, projectButton, signInAs, trpc, expectPage, spareOnToday } from './helpers';
+import { DEMO, USERS, drawn, expectAccessible, expectDemo, heading, mainNav, presetLook, projectButton, signInAs, trpc, expectPage, spareOnToday } from './helpers';
 import { told, undoBeside } from './plan-pages';
 import { choose, confirmMilestones, makeProject, onProject, suggested, WADI_CONTRACT_PATH } from './new-projects';
 
@@ -137,7 +137,7 @@ test('F1: Today sends Layla to choose how the work will run, with Deputy’s Mix
   await expect(card.getByText('Deputy suggests: Mixed.')).toBeVisible();
   await expect(card.getByText(drawn('The contract asks for each release to be built in two-week iterations with the customer’s product owner (Clause 3.1).'))).toBeVisible();
   await expect(card.getByText('It also fixes acceptance dates for each release and a rollout to every branch by 29 July 2027 (Clauses 3.2 and 3.4).')).toBeVisible();
-  await expect(card.getByText(/Hand-\u2060?written test answer$/)).toBeVisible();
+  await expectDemo(card);
   // Each clause that a sentence names opens its passage from there, with the document it stands in, the quote marked. It isn't named a second time.
   await expect(card.getByRole('button', { name: /^Clause / })).toHaveText(['Clause 3.1', '3.2', '3.4']);
   await card.getByRole('button', { name: 'Clause 3.4', exact: true }).click();

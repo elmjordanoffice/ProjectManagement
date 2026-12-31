@@ -245,7 +245,6 @@ export const moneyAr: typeof moneyEn = {
       replaces: 'يحلّ محل',
     },
     deputyNever: 'لا يوصي النائب بأي خيار.',
-    handWritten: 'إجابة اختبار مكتوبة يدويًا',
     cites: 'يستند إلى: {list}',
     decide: 'البتّ',
     choose: 'الخيار المختار',

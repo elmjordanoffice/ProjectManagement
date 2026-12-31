@@ -114,6 +114,8 @@ export async function loadNotHeard(tx: Tx, projectId: string, userId: string, pi
         lineKey: String(r.facts.lineKey),
         answer: r.facts.answer as 'asked' | 'heard' | 'not_needed',
         note: str(r.facts.note),
+        how: str(r.facts.how) as NotHeardInput['answers'][number]['how'],
+        heardOn: str(r.facts.heardOn),
         answeredOn: String(r.facts.answeredOn),
         quietUntil: str(r.facts.quietUntil),
         recordOn: str(r.facts.recordOn),
