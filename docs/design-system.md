@@ -697,7 +697,7 @@ Each visual has three drawings, chosen by the width the visual itself is given, 
 | Tablet, 820 × 1180 | About 628: 820 less the 96 rail, 24 margins and 24 padding on each side | Tablet |
 | Desktop, 1440 × 900 | About 1016: content of 1080 less 32 padding on each side | Desktop |
 
-**Exports** pick a drawing by the same rule: an A4 portrait page (about 665 px of text width at 96 per inch, with the margins of `apps/server/src/plans/export.ts`) gets the tablet drawing; A4 landscape (about 994) and a 16:9 slide (1280 by 720) get the desktop drawing.
+**Exports** pick a drawing by the same rule: a page of A4 upright (640 px of text at 96 to the inch) gets the tablet drawing; a slide (1144 of its 1280) gets the desktop drawing; one language's half of A4 across or of a slide gets the phone drawing (`CHART_WIDTH` in `apps/server/src/exports/reportCharts.ts`).
 
 A smaller drawing shows fewer things at full size, never the same things smaller: labels never go below `caption`, and touch targets never below 44 by 44.
 
