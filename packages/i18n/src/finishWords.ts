@@ -75,6 +75,9 @@ export function finishedInFull(locale: Locale, f: NonNullable<FinishForWords['fi
   return f.accepted ? `${said} ${interpolate(words(locale).accepted, { date: formatDate(locale, f.accepted, 'long') })}` : said;
 }
 
+/** The day the client accepted it, in a line of its own. */
+export const acceptedOn = (locale: Locale, on: string): string => interpolate(words(locale).clientAccepted, { date: formatDate(locale, on, 'long') });
+
 /**
  * A milestone delivered and waiting for its party (E168), for every page, file and report: "Delivered on 10 March
  * 2027, waiting for the client", or "Delivered on 20 March 2027, 5 days after its date, waiting for the client" when

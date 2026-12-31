@@ -42,18 +42,21 @@ function TheDay({ on }: { on: string }) {
   const n = visit.open.length;
   // The reader's own private reviews stay theirs to read and delete (docs/foresight.md section 9.5).
   const foot = useOutWays();
+  const archive = go({ href: PAGE_HREF.documents });
   return (
-    <TilePage head={<PageHead on={today} title={n ? partsWords(locale).needs(n) : spoken(headlines.project.archived({ locale, today }, { on }))} line={layout === 'phone' ? date : say.under(say.greet(new Date().getHours(), me), date)} onAsk={useAsk()} />}>
+    <TilePage head={<PageHead on={today} title={n ? partsWords(locale).needs(n) : spoken(headlines.project.archived({ locale, today }, { on }))} line={n ? m.archive.archiving.onlyValues : layout === 'phone' ? date : say.under(say.greet(new Date().getHours(), me), date)} onAsk={useAsk()} />}>
       {first ? <AsideTile matter={first} lead size={more.length ? undefined : 'full'} /> : null}
       {more.map((matter, i) => (
         <AsideTile key={matter.key} matter={matter} size={i ? undefined : 'beside'} />
       ))}
-      <Tile size="full" name={m.archive.archiving.readOnly}>
-        <TileActs>
-          <Second {...go({ href: PAGE_HREF.documents })}>{m.archive.archiving.readArchive}</Second>
-        </TileActs>
-      </Tile>
-      <FootWays ways={foot} />
+      {first ? null : (
+        <Tile size="full" name={m.archive.archiving.kept}>
+          <TileActs>
+            <Second {...archive}>{m.archive.archiving.readArchive}</Second>
+          </TileActs>
+        </Tile>
+      )}
+      <FootWays ways={[first ? { words: m.archive.archiving.readArchive, ...archive } : null, ...foot]} />
     </TilePage>
   );
 }

@@ -25,6 +25,7 @@ export const finishEn = {
   finished: 'Finished on {date}{distance}',
   /** After it, where the finish is told in full: the client's acceptance, a later day of its own. */
   accepted: 'Accepted on {date}.',
+  clientAccepted: 'The client accepted it on {date}.',
   /** A delivery that waits (E168; `isDelivered` in packages/domain/src/trouble.ts): its day, how late that was, and whom it waits for. */
   delivered: {
     on: 'Delivered on {date}{after}',

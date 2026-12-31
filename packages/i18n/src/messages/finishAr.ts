@@ -30,6 +30,7 @@ export const finishAr: typeof finishEn = {
   },
   finished: 'انتهى في {date}{distance}',
   accepted: 'وقُبل في {date}.',
+  clientAccepted: 'قبله العميل في {date}.',
   delivered: {
     on: 'سُلِّم في {date}{after}',
     after: plural({ one: '، بعد موعده بيوم واحد', two: '، بعد موعده بيومين', few: '، بعد موعده بـ{count} أيام', many: '، بعد موعده بـ{count} يومًا', other: '، بعد موعده بـ{count} يوم' }),
