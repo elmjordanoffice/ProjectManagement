@@ -279,7 +279,7 @@ A fixed set, so every result can be explained (decision E95):
 | A task takes longer or shorter | Slider and stepper, in working days | Changes its duration |
 | A task starts later or earlier | Date picker or stepper | Adds a start-no-earlier-than date |
 | A dependency arrives on a date | Date picker, from the dependency log | Holds the task it is needed for until that date |
-| An assumption proves wrong | Toggle, then "How many working days would {task} slip?" stepper | Adds that delay to the task that rests on it |
+| An assumption proves wrong | Toggle, then "How many working days would {task} slip?" stepper | Adds that delay to the task that rests on it. Only assumptions that work still to come rests on are offered |
 | A client duty from the contract arrives late | Date picker, from the contract's obligations owed to us | Holds the task that waits on it |
 | Run two tasks side by side | Choose a link; "Start when {task} is {n}% done" stepper, the task being the link's predecessor or work it waits on | Changes the finish-to-start link to start-to-start from that task, with a lag of n% of its duration (as built: "Start the build while the design is reviewed" chooses the link from Solution design accepted to Build appointment booking and starts it from UX design and clickable prototype, since a milestone has no duration to be half done) |
 | Days off | Two dates, typed | Adds them as holidays to the calendar copy |

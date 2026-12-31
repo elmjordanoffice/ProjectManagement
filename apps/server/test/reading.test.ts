@@ -3,6 +3,7 @@
  * test fixture (fixture-provider.ts); what it returns is never presented as Deputy's work.
  */
 import pg from 'pg';
+import { strToU8, zipSync } from 'fflate';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,7 +17,7 @@ import { loadEnv } from '../src/env';
 import { LINK_LIFETIME_MS, LocalEncryptedStore, sha256, signFileLink, verifyFileLink } from '../src/files';
 import { titleFromFileName } from '../src/uploads';
 import { Worker } from '../src/worker';
-import { DEMO_ANSWERS, FixtureProvider } from './fixture-provider';
+import { DEMO_ANSWERS, FixtureProvider, passageWith } from './fixture-provider';
 import { baseEnv, client as clientFor, code, message, signIn as signInTo } from './helpers';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -683,5 +684,65 @@ describe('while a reading runs', () => {
   it('a worker that has lost its job does not stop the reading of the worker that took it', async () => {
     const runId = await overtaken(true);
     expect((await owner.query('select status, step, error_code from extraction_run where id = $1', [runId])).rows[0]).toEqual({ status: 'succeeded', step: 'done', error_code: null });
+  });
+});
+
+describe('a file is cut into passages once, when it is read in', () => {
+  const texts = async (documentId: string) => (await owner.query<{ id: string; text: string }>('select id, text from passage where document_id = $1 order by ordinal', [documentId])).rows;
+  const added = async (file: Buffer, name: string) => {
+    const { id } = (await (await upload(layla, file, name)).json()) as { id: string };
+    await built.worker.drain();
+    return id;
+  };
+
+  it('a project read before titles were passages keeps what its facts point to, and a file added since has them', async () => {
+    const old = await added(fixture('contract-ar.pdf'), 'عقد قديم.pdf');
+    // As it was cut before: its first line, a title that nothing comes under, stood in no passage.
+    const title = (await texts(old))[0]!;
+    expect(title.text).toBe('Confidential');
+    await owner.query('delete from passage where id = $1', [title.id]);
+    for (const p of await texts(old)) await owner.query('update passage set ordinal = ordinal - 1 where id = $1', [p.id]);
+    const before = await texts(old);
+
+    const fee = 'قيمة العقد الإجمالية 250,000 ريال سعودي';
+    provider = new FixtureProvider({
+      ...DEMO_ANSWERS,
+      extract_contract: (d, request) => {
+        const read = DEMO_ANSWERS.extract_contract!(d, request) as { payment_terms: unknown[] };
+        return { ...read, payment_terms: [{ fields: { trigger: 'الدفعات', amount: 250_000, currency: 'SAR', percentage: null, daysToPay: null }, citations: [{ passage: passageWith(d, fee), quote: fee }] }] };
+      },
+    });
+    ai = { available: true, provider, effort: 'high' };
+    const cited = async () => {
+      await api(layla).reading.start.mutate({ projectId: DEMO.project });
+      await built.worker.drain();
+      const items = await api(layla).reading.items.query({ projectId: DEMO.project });
+      return items.flatMap((i) => i.citations).filter((c) => c.documentId === old).map((c) => [c.passageId, c.clauseRef, c.passageText.slice(c.start, c.end)]);
+    };
+    const first = await cited();
+    expect(first).toEqual([[before.find((p) => p.text.startsWith(fee))!.id, '٢-١', fee]]);
+
+    // Asked to be read in again, and read by Deputy again.
+    await owner.query("insert into job (id, org_id, kind, subject_id, requested_by) values (app.uuidv7(), $1, 'parse_document', $2, $3)", [DEMO.org, old, DEMO.users.layla.id]);
+    await built.worker.drain();
+    expect(await cited()).toEqual(first);
+    expect(await texts(old)).toEqual(before);
+
+    const since = await added(fixture('marks-ar.pdf'), 'عقد جديد.pdf');
+    expect((await texts(since)).map((p) => p.text)).toEqual(expect.arrayContaining(['عقد توريد أجهزة حاسب']));
+    expect(await texts(old)).toEqual(before);
+  });
+
+  it('a day that a numbered heading writes is among the dates of the contract, in both languages', async () => {
+    const lines = ['1. Fees', '1.1 The fee is fixed.', '2. Completion by 30 November 2028', '2.1 It may be moved once.', '٣. الإنجاز بحلول ٣١ ديسمبر ٢٠٢٨', '٣-١ يجوز تأجيله مرة واحدة.'];
+    const document = lines.map((line) => `<w:p><w:r><w:t>${line}</w:t></w:r></w:p>`).join('');
+    const word = zipSync({ 'word/document.xml': strToU8(`<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${document}</w:body></w:document>`) });
+    const id = await added(Buffer.from(word), 'Dates.docx');
+    const { days } = await api(layla).reading.written.query({ projectId: DEMO.project });
+    const here = days.flatMap((d) => d.places.filter((p) => p.documentId === id).map((p) => [d.on, p.clauseRef, p.sentence]));
+    expect(here).toEqual([
+      ['2028-11-30', '2', 'Completion by 30 November 2028'],
+      ['2028-12-31', '٣', 'الإنجاز بحلول ٣١ ديسمبر ٢٠٢٨'],
+    ]);
   });
 });
