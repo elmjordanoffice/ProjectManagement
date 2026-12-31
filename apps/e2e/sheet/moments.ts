@@ -367,8 +367,9 @@ interface Laid {
   contract: number;
   today: number;
   bar: number;
-  /** How many movements aren't at their end yet. */
+  /** How many movements aren't at their end yet, and how many of them are the bar's at the foot. */
   runs: number;
+  foot: number;
 }
 /** The paper as it lies in this frame. Words that have no room beside a line stand on it, on a ground of their own, which is over the line. */
 const laid = (page: Page): Promise<Laid> =>
@@ -396,7 +397,8 @@ const laid = (page: Page): Promise<Laid> =>
     const row = lines.find((line) => said(line.querySelector('[data-row]')).endsWith(stays))!;
     const [contract, today] = uprights(row).map((one) => (one.getBoundingClientRect().left + one.getBoundingClientRect().right) / 2);
     const runs = document.getAnimations().filter((one) => !(one instanceof CSSTransition) && one.playState !== 'finished' && one.effect?.getComputedTiming().iterations !== Infinity);
-    return { over: over.find(Boolean) ?? through, contract: contract!, today: today!, bar: row.querySelector('[data-marks] path')!.getBoundingClientRect().left, runs: runs.length };
+    const atFoot = runs.filter((one) => (one.effect as KeyframeEffect).target?.closest('[data-testid="schedule-foot"], [data-leaving]:not(:has([data-bubble]))'));
+    return { over: over.find(Boolean) ?? through, contract: contract!, today: today!, bar: row.querySelector('[data-marks] path')!.getBoundingClientRect().left, runs: runs.length, foot: atFoot.length };
   }, STAYS);
 /** The plan's last work is put so far on that the paper takes another scale once it is let go. Gives the paper as it stood before. */
 const past = async (page: Page, lang: Lang): Promise<Laid> => {
@@ -420,14 +422,27 @@ const until = async (page: Page): Promise<Laid[]> => {
   }
   return all;
 };
-/** What is wrong on the way: words with something on them, a bar that isn't on its day of the paper, or something that still runs at the end. */
-const asOne = (all: Laid[]): string | null => {
+/** What is wrong on the way: words with something on them, a bar that isn't on its day of the paper, or something that still runs at the end. `foot`: the bar at the foot has to stand by then too. */
+const asOne = (all: Laid[], foot = true): string | null => {
   const over = all.findIndex((at) => at.over);
   if (over >= 0) return `after ${over} frames ${all[over]!.over}`;
   const last = all.at(-1)!;
   const off = all.findIndex(({ bar, today, contract }) => Math.abs(bar - today - ((last.bar - last.today) * (contract - today)) / (last.contract - last.today)) > 1);
   if (off >= 0) return `after ${off} frames a bar isn’t on its day of the paper`;
-  return last.runs ? `${last.runs} movements still run after ${all.length - 1} frames` : null;
+  const runs = foot ? last.runs : last.runs - last.foot;
+  return runs ? `${runs} movements still run after ${all.length - 1} frames` : null;
+};
+/** The same of what is undone. That it is undone is said at the foot by a message, which comes up as any other does and so takes longer than the paper; then that stands too, and everything is as it was. */
+const undoneAsOne = async (page: Page, all: Laid[]): Promise<string | null> => {
+  const wrong = asOne(all, false);
+  if (wrong) return wrong;
+  let runs = 1;
+  for (let i = 0; i < 20 && runs; i += 1) {
+    await settle(page);
+    await page.waitForTimeout(100);
+    ({ runs } = await laid(page));
+  }
+  return runs ? `${runs} movements never end` : allDown(page);
 };
 /** What stays goes whole, with its words, and nothing passes over words, from the hand's letting go until all of it stands. */
 const lets = (width: number): Check => ({
@@ -451,7 +466,7 @@ const lets = (width: number): Check => ({
     await drawn(page);
     const back = await until(page);
     if (Math.abs(back.at(-1)!.contract - stood.contract) > 1) return 'undone, the paper doesn’t come back to its scale';
-    const undone = asOne(back);
+    const undone = await undoneAsOne(page, back);
     return undone && `undone, ${undone}`;
   },
 });
@@ -473,7 +488,7 @@ const turnsBack: Check = {
     if (Math.abs(there.contract - stood.contract) < 5) return 'the paper hadn’t set out';
     if (all.slice(1).some((at, i) => Math.abs(at.contract - all[i]!.contract) > STEP.desktop)) return 'it jumps on the way back';
     if (Math.abs(all.at(-1)!.contract - stood.contract) > 1) return 'the paper doesn’t come back to its scale';
-    return asOne(all);
+    return undoneAsOne(page, all);
   },
 };
 /** With less motion the paper has its new scale at once, and every word stands. */
