@@ -20,6 +20,8 @@ const LOOKS: { locale: Locale; appearance: 'light' | 'dark'; file: string; title
   { locale: 'ar', appearance: 'dark', file: 'rimal-clinic-fit-out-ar.docx', title: 'اتفاقية تجهيز الطابق الثاني في عيادة الرمال', client: 'عيادات الرمال', names: /^يذكر العقد\s7\sمواعيد$/, open: 'نهاية سبتمبر ٢٠٢٧' },
 ];
 
+const chosen = (file: string) => path.resolve(here, '../fixtures/contracts', file);
+
 /** A browser that knows nothing of any before it. */
 async function open(browser: Browser, { locale, appearance }: (typeof LOOKS)[number], at: string): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -57,7 +59,7 @@ for (const look of LOOKS) {
     await expect(tile.getByText(drawn(formatDate(locale, '2027-03-01', 'month')), { exact: true })).toHaveCount(0);
     const chooser = page.waitForEvent('filechooser');
     await choose.click();
-    await (await chooser).setFiles(path.resolve(here, '../fixtures/contracts', look.file));
+    await (await chooser).setFiles(chosen(look.file));
     await expect(page).toHaveURL(/\/projects\/new$/);
     await expect(says(page)).toHaveText(look.names, { timeout: 30_000 });
     await expect(page.getByText(interpolate(c.open.settlesBoth, { some: pluralise(locale, c.open.twoWays, 2) }), { exact: false })).toBeVisible();
@@ -128,3 +130,43 @@ for (const look of LOOKS) {
     await page.context().close();
   });
 }
+
+test('on a slow line: the contract is read before the page has heard that there was none, and its dates stay', async ({ browser }) => {
+  resetDatabase();
+  const [look] = LOOKS;
+  const w = newProjectPageWords(look!.locale);
+  const page = await open(browser, look!, '/today');
+  // What the page asks for as it opens is answered at once, while nothing is kept yet, and comes only after the file's own answer.
+  const read = page.waitForResponse('**/api/new-project/files');
+  let late: Promise<void> | undefined;
+  await page.route(/\/trpc\/[^?]*newProject\.kept/, (route) => {
+    late ??= (async () => {
+      const before = await route.fetch();
+      expect(await before.text()).not.toContain('rimal-clinic-fit-out');
+      await read;
+      await page.waitForTimeout(300);
+      await route.fulfill({ response: before });
+    })();
+    return late;
+  });
+  // The file leaves once that question was answered, as it does where it takes longer to go up.
+  let asked!: () => void;
+  const first = new Promise<void>((then) => (asked = then));
+  page.on('request', (one) => /newProject\.kept/.test(one.url()) && asked());
+  await page.route('**/api/new-project/files', async (route) => {
+    await first;
+    await page.waitForTimeout(700);
+    await route.continue();
+  });
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('main').getByRole('button', { name: w.contract.choose, exact: true }).click();
+  await (await chooser).setFiles(chosen(look!.file));
+  await read;
+  await late;
+  const says = page.getByRole('main').getByRole('heading', { level: 1 });
+  await expect(says).toHaveText(look!.names);
+  // And they are what stays there, once everything that was on its way has come.
+  await page.waitForLoadState('networkidle');
+  await expect(says).toHaveText(look!.names);
+  await page.context().close();
+});
