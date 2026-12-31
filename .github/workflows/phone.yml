@@ -6,6 +6,7 @@ name: Phone
 #
 # What happened is said in the log in words: each step of the walk, and all that a screen reader finds on the screen. The
 # pictures are in the log too, as text, also where a step failed: apps/e2e/phone/pictures.ts makes files of them again.
+# With [glass] beside it only one small job runs: what Apple's own glass does to the words on it (apps/e2e/phone/glass.ts).
 on:
   push:
 
@@ -27,7 +28,7 @@ jobs:
   # Two files of the same app. The one for the walk knows the address at which the emulator finds the machine it runs on, and may
   # ask it over plain http. The one for a phone knows no address: it asks for one at its first opening, and takes only https.
   android:
-    if: contains(github.event.head_commit.message, '[phone]')
+    if: contains(github.event.head_commit.message, '[phone]') && !contains(github.event.head_commit.message, '[glass]')
     name: Android, for ${{ matrix.for.name }}
     strategy:
       fail-fast: false
@@ -116,7 +117,7 @@ jobs:
     name: Walk, ${{ matrix.look.name }}
     needs: android
     # The file for a phone may have failed alone.
-    if: ${{ !cancelled() && contains(github.event.head_commit.message, '[phone]') }}
+    if: ${{ !cancelled() && contains(github.event.head_commit.message, '[phone]') && !contains(github.event.head_commit.message, '[glass]') }}
     strategy:
       fail-fast: false
       matrix:
@@ -199,7 +200,7 @@ jobs:
   pictures:
     name: Pictures, ${{ matrix.lang }}, larger
     needs: walk
-    if: ${{ !cancelled() && contains(github.event.head_commit.message, '[phone]') }}
+    if: ${{ !cancelled() && contains(github.event.head_commit.message, '[phone]') && !contains(github.event.head_commit.message, '[glass]') }}
     strategy:
       fail-fast: false
       matrix:
@@ -220,7 +221,7 @@ jobs:
 
   # Apple lets nobody have a file for a real iPhone without an account, so this one is for the simulator alone.
   iphone:
-    if: contains(github.event.head_commit.message, '[phone]')
+    if: contains(github.event.head_commit.message, '[phone]') && !contains(github.event.head_commit.message, '[glass]')
     name: iPhone
     runs-on: macos-26
     timeout-minutes: 100
@@ -302,3 +303,21 @@ jobs:
             [ -d "pictures-$lang" ] || continue
             pnpm exec tsx apps/e2e/phone/pictures.ts print "pictures-$lang" --width 360 --prefix "iphone-$lang-360-" --last-first
           done
+
+  glass:
+    if: contains(github.event.head_commit.message, '[phone]') && contains(github.event.head_commit.message, '[glass]')
+    name: Apple's glass
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          browser: 'true'
+      - name: Read it
+        run: |
+          bash apps/e2e/phone/simulator.sh 'iPhone 17' en-US
+          pnpm exec tsx apps/e2e/phone/glass.ts glass
+      - name: Pictures
+        if: ${{ !cancelled() }}
+        run: pnpm exec tsx apps/e2e/phone/pictures.ts print glass --width 402 --prefix glass-
