@@ -164,12 +164,11 @@ function TheReview({ review }: { review: PrivateReview }) {
   );
 }
 
-/** When the first sign of each thing came, against its own date, and once, in words, which had none. */
+/** When the first sign of each thing came, against its own date, and of what had none, that it had none and how late it was. */
 function FirstSigns({ rows, today, w }: { rows: readonly SignRow[]; today: string; w: ReviewPageWords }) {
-  const { c, locale } = useLook();
+  const { locale } = useLook();
   const [all, setAll] = useState(false);
   const shown = all ? rows : firstRows(rows);
-  const without = w.without(rows.filter((r) => !r.sign).length, rows.length);
   const span = spanOf(shown, today);
   return (
     <View>
@@ -184,27 +183,20 @@ function FirstSigns({ rows, today, w }: { rows: readonly SignRow[]; today: strin
           from={span.from}
           to={span.to}
           label={w.signs.title}
-          noSign={w.signs.noSign}
-          rows={shown.map(({ fact, came, sign, milestone, open }) => {
+          marks={w.signs.key}
+          rows={shown.map(({ fact, came, sign, late, milestone, open }) => {
             const name = recordName(locale, fact);
-            return { id: fact.id, name, on: fact.eventOn, said: w.row(name, fact.eventOn, came), sign: sign && { on: sign.on, ...w.sign({ ...sign, came }) }, milestone, open };
+            return { id: fact.id, name, on: fact.eventOn, said: w.row(name, fact.eventOn, came), sign: sign && { on: sign.on, ...w.sign({ ...sign, came }) }, none: { ...w.noSign(late, milestone), until: late?.on ?? null }, milestone, open };
           })}
         />
       </View>
-      <View style={{ marginTop: 14, gap: 6 }}>
-        {shown.length < rows.length ? (
+      {shown.length < rows.length ? (
+        <View style={{ marginTop: 14 }}>
           <Act small onPress={() => setAll(true)}>
             {w.allOf(rows.length)}
           </Act>
-        ) : null}
-        {without ? <Words weight="500">{without}</Words> : null}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <View style={{ width: 28, height: 14, borderRadius: 5, backgroundColor: c.fill }} />
-          <Words as="note" tone="mute" style={{ flexShrink: 1 }}>
-            {w.signs.band}
-          </Words>
         </View>
-      </View>
+      ) : null}
     </View>
   );
 }

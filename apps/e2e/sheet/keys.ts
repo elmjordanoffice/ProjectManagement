@@ -680,7 +680,7 @@ const checks: Check[] = [
     story: 'p2-whatif/slowly',
     width: 1440,
     run: async (page, lang) => {
-      const [hand, keep] = [page.getByRole('slider').first(), page.getByRole('button', { name: pick(lang, 'Keep it', 'حفظه'), exact: true })];
+      const [hand, keep] = [page.getByRole('slider').first(), page.getByRole('button', { name: pick(lang, 'Save it', 'حفظه'), exact: true })];
       const at = () => hand.getAttribute('aria-valuenow');
       const on = pick(lang, 'ArrowRight', 'ArrowLeft');
       await hand.press(on);
@@ -1279,6 +1279,7 @@ const checks: Check[] = [
         for (const name of [one, other]) {
           // By keyboard: the panel that is open lies over the ends of the rows, at every width, and a pointer doesn't reach them.
           await named(name).press('Enter');
+          await menuOnScreen(page);
           await page.getByRole('menuitem', { name: does === 'leave' ? pick(lang, 'It isn’t in the ', 'ليست في ') : pick(lang, 'Change it', 'تعديلها') }).press('Enter');
           await panel.waitFor();
           await page.waitForTimeout(400);
@@ -1329,7 +1330,7 @@ const checks: Check[] = [
         const field = panel.getByRole('textbox', { name: pick(lang, 'Name', 'الاسم'), exact: true });
         if ((await field.inputValue()) !== name) return `pressed ${name}, and the panel holds ${await field.inputValue()}`;
       }
-      await panel.getByRole('button', { name: pick(lang, 'Keep the changes', 'حفظ التعديل') }).click();
+      await panel.getByRole('button', { name: pick(lang, 'Save the changes', 'حفظ التعديل') }).click();
       await panel.waitFor({ state: 'detached' });
       for (const name of names) if ((await main.getByRole('button', { name, exact: true }).count()) !== 1) return `${name} is on the list ${await main.getByRole('button', { name, exact: true }).count()} times`;
       return null;
@@ -1578,7 +1579,7 @@ const checks: Check[] = [
         await open(name);
         await said.waitFor();
       };
-      const [event, paper] = [pick(lang, 'Prepare', 'جهّز'), pick(lang, 'Keep the scan in the archive', 'حفظ النسخة الممسوحة ضوئيًا في الأرشيف')];
+      const [event, paper] = [pick(lang, 'Prepare', 'جهّز'), pick(lang, 'Save the scan in the archive', 'حفظ النسخة الممسوحة ضوئيًا في الأرشيف')];
       const [day, note] = [panel.getByRole('textbox', { name: pick(lang, 'It happened on', 'وقع في') }), panel.getByRole('textbox', { name: pick(lang, 'What happened', 'ما حدث') })];
       await open(event);
       await day.fill('9/3/2027');
@@ -1595,7 +1596,7 @@ const checks: Check[] = [
       if (await said.count()) return 'the paper’s panel says that something was written in it';
       await letter.click();
       await words.fill('The letter of award');
-      await panel.getByRole('button', { name: pick(lang, 'Keep in the archive', 'حفظه في الأرشيف') }).click();
+      await panel.getByRole('button', { name: pick(lang, 'Save in the archive', 'حفظه في الأرشيف') }).click();
       await again(paper);
       return (await letter.getAttribute('aria-checked')) === 'true' && (await words.inputValue()) === 'The letter of award' ? null : `the paper holds "${await words.inputValue()}"`;
     },
@@ -1671,7 +1672,7 @@ const checks: Check[] = [
       const words = 'The list of interfaces from the hospital';
       await open();
       await days.nth(3).click();
-      await panel.getByRole('button', { name: pick(lang, 'Say what would help', 'ما الذي قد يساعد؟') }).click();
+      await panel.getByRole('button', { name: pick(lang, 'I need help', 'طلب مساعدة') }).click();
       await field.fill(words);
       await page.keyboard.press('Escape');
       await panel.waitFor({ state: 'hidden' });
@@ -1697,7 +1698,7 @@ const checks: Check[] = [
       await open();
       if (await chosen.count()) return 'a day is chosen before anybody chose one';
       await days.getByRole('radio').nth(1).click();
-      await panel.getByRole('button', { name: pick(lang, 'Say what would help', 'ما الذي قد يساعد؟') }).click();
+      await panel.getByRole('button', { name: pick(lang, 'I need help', 'طلب مساعدة') }).click();
       await field.fill(words);
       if ((await chosen.count()) !== 1) return 'the day that was chosen isn’t';
       await page.keyboard.press('Escape');
@@ -1948,7 +1949,7 @@ const checks: Check[] = [
     },
   },
   {
-    name: 'facts: a change that is refused once its panel was closed is told by its name alone, and not where the fact stands as well',
+    name: 'facts: a change that is refused once its panel was closed is told by the fact’s own name, and not where the fact stands as well',
     story: 'p4-facts/checkedLate',
     width: 1440,
     run: async (page, lang) => {
@@ -1963,8 +1964,10 @@ const checks: Check[] = [
       const wrong = pick(lang, 'It wasn’t saved.', 'لم يُحفظ.');
       const refused = await answered(page, wrong);
       if (refused) return refused;
-      const told = asWritten(await page.locator('body').innerText()).split(wrong).length - 1;
+      const said = asWritten(await page.locator('body').innerText());
+      const told = said.split(wrong).length - 1;
       if (told !== 1) return `it is said ${told} times that it wasn’t saved`;
+      if (said.includes(`${pick(lang, 'Change the fact', 'تعديل المعلومة')}: ${wrong}`)) return 'it is told by what was done, not by which fact it was done to';
       await page.getByRole('button', { name: pick(lang, 'Try again', 'إعادة المحاولة'), exact: true }).click();
       return answered(page, pick(lang, 'It’s saved now.', 'حُفظ الآن.'));
     },
@@ -2311,7 +2314,7 @@ const checks: Check[] = [
       if (wrong) return wrong;
       const mute = rows.find((said) => said.split('. ').length < 3 || !/\d/.test(said.split('. ').slice(1).join()));
       if (!rows.length || mute !== undefined) return `of ${rows.length} rows one is heard as "${mute}"`;
-      const never = pick(lang, 'Done/Waiting/late', 'مكتملة/بانتظار غيرها/متأخر').split('/').find((state) => !rows.some((said) => said.includes(state)));
+      const never = pick(lang, 'Done/Waits for/late', 'مكتملة/بانتظار/متأخر').split('/').find((state) => !rows.some((said) => said.includes(state)));
       return never ? `no row is heard as "${never}"` : null;
     },
   },
@@ -2371,7 +2374,7 @@ const checks: Check[] = [
       const why = pick(lang, 'The client signs it with the contract.', 'يوقّعه العميل مع العقد.');
       const reason = main.getByRole('textbox', { name: pick(lang, 'Why doesn’t it apply?', 'لماذا لا تنطبق؟') });
       await reason.fill(why);
-      const keep = main.getByRole('button', { name: pick(lang, 'Keep the reason', 'حفظ السبب'), exact: true });
+      const keep = main.getByRole('button', { name: pick(lang, 'Save the reason', 'حفظ السبب'), exact: true });
       await keep.click();
       await lost.waitFor({ timeout: 3000 });
       if ((await reason.inputValue()) !== why) return 'the reason that was typed is gone';
@@ -2438,7 +2441,7 @@ const checks: Check[] = [
       await ways.nth(0).click();
       await why.fill(pick(lang, 'The client has the plan', 'الخطة لدى العميل'));
       await listen(page);
-      await panel.getByRole('button', { name: pick(lang, 'Keep the answer', 'حفظ السبب'), exact: true }).click();
+      await panel.getByRole('button', { name: pick(lang, 'Save the answer', 'حفظ السبب'), exact: true }).click();
       await ways.nth(1).click();
       if ((await why.inputValue()) !== '') return `the second panel opened with "${await why.inputValue()}"`;
       await why.fill(words);
@@ -2888,6 +2891,7 @@ const checks: Check[] = [
         await page.waitForFunction(() => document.activeElement?.closest('[role=dialog]'));
         if (byMenu) {
           await panel.locator('[aria-haspopup=menu]').press('Enter');
+          await menuOnScreen(page);
           await page.getByRole('menuitem', { name: pick(lang, 'Take it out', 'إزالته'), exact: true }).press('Enter');
         } else await page.keyboard.press('Escape');
         await panel.waitFor({ state: 'detached' });

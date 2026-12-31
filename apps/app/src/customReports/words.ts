@@ -118,7 +118,7 @@ export function describeQuery(w: Words, query: ReportQueryDraft, names: Readonly
   return [upperFirst(w, what), ...filters, ...(query.period ? [periodText(w, query.period, range)] : [])].join(r.joiner);
 }
 
-/** A value with its measure: "1 late task", "17 days late at the finish", "SAR 960,000.00 requested". */
+/** A value with its measure: "1 late task", "17 days late at the finish", "SAR 960,000 requested". */
 export function valueText(w: Words, measure: Measure, value: number, money: { currency: string; digits: number }): string {
   const phrase = w.m.customReports.values[measure];
   if (MEASURE_INFO[measure].unit === 'amount') return pluralise(w.locale, phrase, 0, { amount: moneyText(w.locale, BigInt(Math.round(value)), money) });

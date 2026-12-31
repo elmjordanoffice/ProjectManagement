@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Platform, Text, View } from 'react-native';
 import { FIGURE_GROWS, figureOf, LIGHT_FROM, type FigureSize } from '@almodeer/tokens';
 import { figureFamily } from '../../theme/fonts';
@@ -11,6 +12,22 @@ import { useTileRoom } from './Tile';
 
 /** How far a large digit's own side bearing is taken back, so that it starts where the words over it do. */
 const BEARING = 0.045;
+
+/** A sum and its currency in the order that the language says them: "SAR 960,000", «960,000 ريال». */
+export function Beside({ unit, children }: { unit: ReactNode; children: ReactNode }) {
+  const { locale } = useLook();
+  return locale === 'ar' ? (
+    <>
+      {children}
+      {unit}
+    </>
+  ) : (
+    <>
+      {unit}
+      {children}
+    </>
+  );
+}
 
 /** A figure's letters in the reader's appearance, size and window, and never wider than the tile they are in. */
 function useFigure(size: FigureSize, value: string) {
@@ -36,7 +53,7 @@ export function Digits({ children, size, colour }: { children: string; size: Fig
   );
 }
 
-/** A large light number, in full ink to its last digit. A sum's currency stands small before it. */
+/** A large light number, in full ink to its last digit. A sum's currency stands small beside it, where the language says it. */
 export function Figure(props: FigureProps) {
   return (
     <View style={{ marginTop: props.size === 'sum' ? 12 : 8 }}>
@@ -46,19 +63,25 @@ export function Figure(props: FigureProps) {
 }
 
 function Said({ value, unit, size = 'tile' }: FigureProps) {
+  const { locale } = useLook();
   const { fontSize } = useFigure(size, value);
-  // A sum is drawn in pieces and heard as one: "SAR 3,908,654".
-  const heard = heardAs(size === 'sum' ? [unit, value].filter(Boolean).join(' ') : null);
+  // A sum is drawn in pieces and heard as one: "SAR 3,908,654", «3,908,654 ريالًا».
+  const heard = heardAs(size === 'sum' ? (locale === 'ar' ? [value, unit] : [unit, value]).filter(Boolean).join(' ') : null);
   return (
     <View accessible={heard.label ? true : undefined} aria-label={heard.label}>
       {heard.words}
       <View aria-hidden={heard.hidden} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', columnGap: 8 }}>
-        {unit ? (
-          <Words as="note" weight="500" tone="mute" style={{ marginTop: fontSize * 0.06 }}>
-            {unit}
-          </Words>
-        ) : null}
-        <Digits size={size}>{value}</Digits>
+        <Beside
+          unit={
+            unit ? (
+              <Words as="note" weight="500" tone="mute" style={{ marginTop: fontSize * 0.06 }}>
+                {unit}
+              </Words>
+            ) : null
+          }
+        >
+          <Digits size={size}>{value}</Digits>
+        </Beside>
       </View>
     </View>
   );

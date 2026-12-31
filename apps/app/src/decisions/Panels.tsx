@@ -169,7 +169,7 @@ export function SettlePanel({ read, acts, w, onClose }: Props) {
   const { decision, issue } = read.of;
   const chosen = decision.chosen;
   const [note, setNote] = useState(
-    interpolate(m.money.decisions.settleNote, { date: formatDate(locale, decision.decidedOn!, 'long'), option: chosen ? optionLabel(locale, chosen).replace(/[.]$/, '') : '', reason: decision.reason ?? '' }).slice(0, 1000),
+    interpolate(m.money.decisions.settleNote, { date: formatDate(locale, decision.decidedOn!, 'long'), option: chosen ? optionLabel(locale, chosen).replace(/[.]$/, '') : '', reason: decision.reason ?? '' }).trim().slice(0, 1000),
   );
   const { settle } = acts;
   const save = () => note.trim() && !settle.isPending && settle.mutate({ findingId: issue!.id, version: issue!.version, note: note.trim() }, { onSuccess: () => (tell(w.settle.done), onClose()) });

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { isContractDay } from './test/laws';
 import { headingOf, projectLine, projectsCalendar, type ProjectDates } from './projects';
 
 const TODAY = '2027-03-10';
@@ -67,22 +68,22 @@ describe('projects on one calendar', () => {
   it('keep both dates of a contract that gives two inside the width', () => {
     const two: ProjectDates = { ...early, due: { on: '2027-07-29', or: '2027-12-20' } };
     const drawn = place(296, two, [late, two]);
-    const outlined = drawn.shapes.filter((s) => s.fill === 'ground' && s.line === 'ink');
-    expect(outlined).toHaveLength(2);
-    for (const { d } of outlined) expect(numbers(d)[0]).toBeLessThanOrEqual(296);
+    const given = drawn.shapes.filter(isContractDay);
+    expect(given).toHaveLength(2);
+    for (const { d } of given) expect(numbers(d)[0]).toBeLessThanOrEqual(296);
   });
 
-  it('break the heavy line round an open diamond, which ink on ink would hide', () => {
+  it('break the heavy line round the contract’s day, which ink on ink would hide', () => {
     const overdue: ProjectDates = { ...late, due: { on: '2027-02-20' } };
     const drawn = place(344, overdue, [overdue]);
     const bars = drawn.shapes.filter((s) => s.fill === 'ink');
     expect(bars).toHaveLength(2);
     const wide = (d: string) => numbers(d.split(/[A-Za-z]/)[1]!)[0]!;
-    expect(wide(bars[1]!.d)).toBeGreaterThan(drawn.due + 5.5);
+    expect(wide(bars[1]!.d)).toBeGreaterThan(drawn.due + 3);
   });
 
-  it('draw one diamond where two would lie on each other', () => {
-    const outlines = (dates: ProjectDates) => place(344, dates, [late, dates]).shapes.filter((s) => s.fill === 'ground').length;
+  it('draw one mark where two would lie on each other', () => {
+    const outlines = (dates: ProjectDates) => place(344, dates, [late, dates]).shapes.filter((s) => s.fill === 'ground' || isContractDay(s)).length;
     expect(outlines({ ...early, lands: { plan: null, pace: '2027-07-24' } })).toBe(1);
     expect(outlines({ ...early, due: { on: '2027-07-29', or: '2027-08-02' }, lands: null })).toBe(1);
     expect(outlines({ ...late, metOn: '2027-08-31' })).toBe(0);

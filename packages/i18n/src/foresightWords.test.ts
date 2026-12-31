@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chancesLine, chancesMethod, outsideCard, outsideLine, releaseChancesLine, stretchRows, type ChancesForWords } from './foresightWords';
+import { chancesLine, chancesMethod, chancesSaid, outsideCard, outsideLine, releaseChancesLine, stretchRows, type ChancesForWords } from './foresightWords';
 
 const stretch = (to: string, finish: string, beyond = false) => ({ from: '2027-02-07', to, doneDays: 13.5, plannedDays: 40, pace: 0.34, finish, beyond });
 const chances = (over: Partial<ChancesForWords> = {}): ChancesForWords => ({
@@ -32,28 +32,34 @@ describe('the chances in words (docs/foresight.md sections 5.2 to 5.4)', () => {
   });
 
   it('gives m of k by the contract date and the slowest date', () => {
-    expect(chancesLine('en', chances())).toBe('If the rest went like each of the 8 four-week stretches so far, 3 would finish by the contract date, 31 August 2027, and the slowest on 3 February 2028.');
-    expect(chancesLine('en', chances({ m: 0 }))).toBe('If the rest went like each of the 8 four-week stretches so far, none would finish by the contract date, 31 August 2027; the slowest would finish on 3 February 2028.');
-    expect(chancesLine('en', chances({ m: 8 }))).toBe('If the rest went like each of the 8 four-week stretches so far, all would finish by the contract date, 31 August 2027; the slowest on 3 February 2028.');
-    expect(chancesLine('en', chances({ m: null, contract: null }))).toBe('If the rest went like each of the 8 four-week stretches so far, the fastest would finish on 20 August 2027 and the slowest on 3 February 2028.');
-    expect(chancesLine('en', chances({ k: 20, m: 13, percent: { value: 65, bound: 'about' } }))).toMatch(/\(about 65% of them\)$/);
-    expect(chancesLine('en', chances({ slowestBeyond: true }))).toBe(
-      'If the rest went like each of the 8 four-week stretches so far, 3 would finish by the contract date, 31 August 2027, and the slowest would take more than five times as long as planned.',
-    );
-    expect(chancesLine('ar', chances())).toContain('في 3 منها');
+    const EACH = 'Each is the rest of the plan at the pace of one of the 8 four-week stretches so far.';
+    const line = (over: Partial<ChancesForWords> = {}) => chancesSaid('en', chances(over));
+    expect(line()).toEqual({ said: '3 of 8 make 31 August 2027. Slowest: 3 February 2028.', each: EACH });
+    expect(line({ m: 1 })!.said).toBe('1 of 8 makes 31 August 2027. Slowest: 3 February 2028.');
+    expect(line({ m: 0 })!.said).toBe('None of 8 makes 31 August 2027. Slowest: 3 February 2028.');
+    expect(line({ m: 8 })!.said).toBe('All 8 make 31 August 2027. Slowest: 3 February 2028.');
+    expect(line({ m: null, contract: null })!.said).toBe('Fastest: 20 August 2027. Slowest: 3 February 2028.');
+    expect(line({ k: 20, m: 13, percent: { value: 65, bound: 'about' } })!.said).toBe('13 of 20 make 31 August 2027 (about 65%). Slowest: 3 February 2028.');
+    expect(line({ slowestBeyond: true })!.said).toBe('3 of 8 make 31 August 2027. Slowest: more than five times as long as planned.');
+    expect(line({ m: null, contract: null, slowestBeyond: true })!.said).toBe('Fastest: 20 August 2027. Slowest: more than five times as long as planned.');
+    expect(chancesLine('en', chances())).toBe(`3 of 8 make 31 August 2027. Slowest: 3 February 2028. ${EACH}`);
   });
 
   it('gives its dates short, each on one line, for a screen that writes every date short, as What if does', () => {
-    expect(chancesLine('en', chances({ m: 0 }), { dates: 'short' })).toBe(
-      'If the rest went like each of the 8 four-week stretches so far, none would finish by the contract date, 31\u00a0Aug\u00a02027; the slowest would finish on 3\u00a0Feb\u00a02028.',
-    );
+    expect(chancesSaid('en', chances({ m: 0 }), { dates: 'short' })!.said).toBe('None of 8 makes 31\u00a0Aug\u00a02027. Slowest: 3\u00a0Feb\u00a02028.');
     expect(chancesLine('en', chances({ m: 0 }))).toContain('31 August 2027');
   });
 
-  it('says in Arabic "each of the four-week stretches so far", never "the last four weeks", with their count once', () => {
-    expect(chancesLine('ar', chances({ m: 0 }))).toBe(
-      'لو سار باقي العمل كما سارت كل واحدة من فترات الأسابيع الأربعة حتى الآن، وعددها 8، لما انتهى بحلول موعد العقد 31 أغسطس 2027 في أيٍّ منها، ولانتهى في أبطئها يوم 3 فبراير 2028.',
-    );
+  it('says in Arabic "each of the four-week stretches so far", never "the last four weeks", with their count once in each sentence', () => {
+    const { said, each } = chancesSaid('ar', chances({ m: 0 }))!;
+    expect(said).toBe('ولا واحدة من 8 تنتهي بحلول 31 أغسطس 2027. أبطؤها: 3 فبراير 2028.');
+    expect(each).toBe('كل واحدة منها هي باقي الخطة بوتيرة إحدى فترات الأسابيع الأربعة حتى الآن، وعددها 8.');
+    expect([1, 2, 3, 8].map((m) => chancesSaid('ar', chances({ m }))!.said.split('. ')[0])).toEqual([
+      'واحدة من 8 تنتهي بحلول 31 أغسطس 2027',
+      'اثنتان من 8 تنتهيان بحلول 31 أغسطس 2027',
+      '3 من 8 تنتهي بحلول 31 أغسطس 2027',
+      'كلها تنتهي بحلول 31 أغسطس 2027، وعددها 8',
+    ]);
     expect(chancesLine('ar', chances())).not.toContain('الماضية');
   });
 
@@ -65,8 +71,8 @@ describe('the chances in words (docs/foresight.md sections 5.2 to 5.4)', () => {
     expect(chancesMethod('ar', chances(), 'Go-live', 'manager')!.stretchesTitle).toBe('8 فترات من أربعة أسابيع.');
     expect(chancesMethod('ar', chances({ k: 2 }), 'Go-live', 'manager')!.stretchesTitle).toBe('فترتان من أربعة أسابيع.');
     expect(m.replayBody).toContain('when Go-live would finish. 1 of the 8 finish by the contract date.');
-    expect(m.stretchesBody).toContain('It ran from 34 to 59 days done in every 100 owed; in the last four weeks, 34 in every 100.');
-    expect(m.critical).toBe('since the baseline: 73 days done in every 100 planned, against 73 for all work free to go ahead.');
+    expect(m.stretchesBody).toContain('from 34 to 59 days in every 100, and 34 in the last four weeks.');
+    expect(m.critical).toBe('Since the baseline, 73 days got done in every 100 planned, against 73 for all work free to go ahead.');
     expect(chancesMethod('en', chances({ critical: null }), 'Go-live', 'manager')!.critical).toBe('The critical path has had too little planned work to measure yet.');
     const rows = stretchRows('en', chances());
     expect(rows.show).toBe('Show the 2 stretches');
@@ -96,7 +102,7 @@ describe('the chances in words (docs/foresight.md sections 5.2 to 5.4)', () => {
     const early = chances({ case: 'too_early', k: 5, m: null, fastest: null, slowest: null });
     const m = chancesMethod('en', early, 'Go-live', 'manager')!;
     expect(m.replayBody).toBe(
-      "Once the project has eight stretches, Almodeer plays the rest of the Schedule at each one's pace, keeping the links and the project's working days, and reads when Go-live would finish. It has 5 so far, so no date is worked out from them yet.",
+      "Once the project has eight stretches, the rest of the Schedule is worked out once at each one’s pace, with its links and the project’s working days, to see when Go-live would finish. It has 5 so far, so no date is worked out from them yet.",
     );
     expect(m.replayBody).not.toMatch(/of the 5|by the contract date/);
     expect(chancesMethod('ar', early, 'Go-live', 'manager')!.replayBody).not.toMatch(/من أصل/);
@@ -106,11 +112,11 @@ describe('the chances in words (docs/foresight.md sections 5.2 to 5.4)', () => {
   });
 
   it('tells the managers that check-ins are left out, and tells the sponsor, who is given none, nothing of them', () => {
-    expect(chancesMethod('en', chances(), 'Go-live', 'manager')!.limits).toMatch(/^Owners' check-ins are not used, so saying "at risk" never moves these dates\. A stretch/);
+    expect(chancesMethod('en', chances(), 'Go-live', 'manager')!.limits).toMatch(/^Owners’ check-ins are not used, so saying “at risk” never moves these dates\. A stretch/);
     expect(chancesMethod('en', chances(), 'Go-live', 'other')!.limits).toMatch(/^A stretch in which less than 5 days/);
     for (const locale of ['en', 'ar'] as const) {
       const theirs = Object.values(chancesMethod(locale, chances(), 'Go-live', 'other')!).join(' ');
-      expect(theirs).not.toMatch(/check-in|at risk|تقديرات المسؤولين|في خطر/);
+      expect(theirs).not.toMatch(/check-in|at risk|تقديرات المسؤولين|في خطر|للخطر/);
     }
   });
 });
@@ -136,9 +142,9 @@ describe('a release\'s chances (section 5.5)', () => {
 describe('the outside view (section 5.6)', () => {
   it('says too few below three, and gives counts and a range from three', () => {
     expect(outsideLine('en', { approach: 'step_by_step', n: 1 })).toBe('Too few finished projects to compare with: 3 are needed, and the organisation has 1 other finished project run step by step.');
-    expect(outsideLine('en', { approach: 'step_by_step', n: 3, late: 3, min: 13, max: 45 })).toBe("Of our 3 other finished step-by-step projects, 3 finished after their first baseline's date, by 13 to 45 days.");
+    expect(outsideLine('en', { approach: 'step_by_step', n: 3, late: 3, min: 13, max: 45 })).toBe("Of our 3 other finished step-by-step projects, 3 finished after their first baseline’s date, by 13 to 45 days.");
     expect(outsideLine('ar', { approach: 'step_by_step', n: 3, late: 3, min: 13, max: 45 })).toContain('بفارق بين 13 و45 يومًا');
-    expect(outsideLine('en', { approach: 'step_by_step', n: 3, late: 1, min: 34, max: 34 })).toBe("Of our 3 other finished step-by-step projects, 1 finished after their first baseline's date, by 34 days.");
+    expect(outsideLine('en', { approach: 'step_by_step', n: 3, late: 1, min: 34, max: 34 })).toBe("Of our 3 other finished step-by-step projects, 1 finished after their first baseline’s date, by 34 days.");
   });
 
   it('counts two days as Arabic does after «بفارق» and «بين»', () => {
@@ -153,7 +159,7 @@ describe('the outside view (section 5.6)', () => {
     expect(outsideCard('en', { approach: 'mixed', n: 0 }).body).toBe('3 are needed, and the organisation has no other finished project run with a mixed approach.');
     expect(outsideCard('ar', { approach: 'step_by_step', n: 0 }).body).toBe('يلزم 3 مشاريع، ولا مشروع منتهٍ آخر لدى المؤسسة سار خطوة بخطوة.');
     expect(outsideCard('ar', { approach: 'step_by_step', n: 2 }).body).toBe('يلزم 3 مشاريع، ولدى المؤسسة مشروعان منتهيان آخران سارا خطوة بخطوة.');
-    expect(outsideCard('en', { approach: 'step_by_step', n: 3, late: 3, min: 13, max: 45 })).toMatchObject({ title: "Of our 3 other finished step-by-step projects, 3 finished after their first baseline's date, by 13 to 45 days.", body: null });
+    expect(outsideCard('en', { approach: 'step_by_step', n: 3, late: 3, min: 13, max: 45 })).toMatchObject({ title: "Of our 3 other finished step-by-step projects, 3 finished after their first baseline’s date, by 13 to 45 days.", body: null });
   });
 });
 

@@ -27,7 +27,7 @@ function Lit({ children }: { children: ReactNode }) {
   const light = plain ? undefined : pageLight(appearance, window, rtl);
   return (
     <View style={{ flex: 1, backgroundColor: under, direction: dir }}>
-      {light ? <View aria-hidden pointerEvents="none" style={{ position: 'absolute', top: 0, start: 0, width: window.width, height: window.height, backgroundImage: light }} /> : null}
+      {light ? <View aria-hidden pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, start: 0, end: 0, backgroundImage: light }} /> : null}
       {children}
     </View>
   );

@@ -7,8 +7,7 @@ describe('a change in two or three words', () => {
     expect([changeShortName('ar', { kind: 'overlap' }), changeShortName('ar', { kind: 'daysOff', from: '2027-05-16' }), changeShortName('ar', { kind: 'defer' })]).toEqual(['بدء أبكر', 'عطلة في مايو', 'بعد التشغيل']);
   });
 
-  it('counts a week’s days in each language’s own plural, and says when it holds more than one change', () => {
+  it('counts a week’s days in each language’s own plural', () => {
     expect([changeShortName('en', { kind: 'weekdays', days: 6 }), changeShortName('ar', { kind: 'weekdays', days: 6 }), changeShortName('ar', { kind: 'weekdays', days: 2 })]).toEqual(['6-day week', 'أسبوع من 6 أيام', 'أسبوع من يومين']);
-    expect([changeShortName('en', { kind: 'longer' }, 2), changeShortName('ar', { kind: 'longer' }, 2)]).toEqual(['Longer task and more', 'مهمة أطول وغير ذلك']);
   });
 });

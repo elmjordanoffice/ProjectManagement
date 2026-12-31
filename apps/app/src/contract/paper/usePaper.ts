@@ -1,7 +1,7 @@
 /** What a contract that is being read is made of, put together from the server's own answers. The sheet is there as soon as its words are; what stands beside them comes after. */
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { sumWords } from '@almodeer/i18n';
+import { formatMoneyMinor } from '@almodeer/i18n';
 import { useLook } from '../../kit';
 import { useTRPC } from '../../lib/trpc';
 import { useManages } from '../../living/data';
@@ -47,7 +47,7 @@ export function useBeside(document: NonNullable<ReturnType<typeof usePaperDocume
     const { setup } = data.setup;
     const found = data.proposal?.fees[0];
     const fee = setup?.fee?.quote
-      ? { passageId: setup.fee.quote.passageId, quote: setup.fee.quote.quote, sum: sumWords(locale, setup.fee.minor, setup.fee.digits, setup.fee.currency), confirmed: true }
+      ? { passageId: setup.fee.quote.passageId, quote: setup.fee.quote.quote, sum: formatMoneyMinor(locale, setup.fee.minor, setup.fee.digits, setup.fee.currency), confirmed: true }
       : found && !setup
         ? { passageId: found.passageId, quote: found.quote, sum: moneyWords(locale, found.amount, found.currency), confirmed: false }
         : null;

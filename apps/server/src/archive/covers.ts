@@ -6,7 +6,7 @@
  */
 import { sql, type Tx } from '@almodeer/db';
 import { ChangeRequestContent, ClosurePackContent, groupKindOf, parsePlanContent, type PackItem, type PlanKind } from '@almodeer/domain';
-import { formatDate, sumWords, formatNumber, interpolate, messages, type Locale } from '@almodeer/i18n';
+import { formatDate, formatMoneyMinor, formatNumber, interpolate, messages, type Locale } from '@almodeer/i18n';
 import type { ExportBlock } from '../exports/render';
 import { layoutPack } from '../closure/layout';
 import { wordRequestLine, type WordRequestContent } from '../foresight/wordRequestExport';
@@ -161,7 +161,7 @@ function ofRequest(o: SentRow, from: string, guest: boolean): Cover {
     const page = cover(language, [
       { as: 'title', text: interpolate(m.outgoingDoc.paymentRequest, { number: formatNumber(language, o.sequence) }) },
       on,
-      { as: 'large', text: sumWords(language, sum.minor, sum.digits, sum.currency) },
+      { as: 'large', text: formatMoneyMinor(language, sum.minor, sum.digits, sum.currency) },
       { as: 'text', text: c.milestone?.label ?? c.event?.note ?? '' },
       { as: 'text', text: c.note },
     ], head('payment_request'));

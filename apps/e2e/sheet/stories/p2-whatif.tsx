@@ -1,4 +1,4 @@
-import { APPLIES_TO_SCHEDULE, changeDates, changeFacts, workOutScenario, type WhatIfBase, type WhatIfChange, type WhatIfPlan } from '@almodeer/domain';
+import { APPLIES_TO_SCHEDULE, changeDates, workOutScenario, type WhatIfBase, type WhatIfChange, type WhatIfPlan } from '@almodeer/domain';
 import { whatIfPageWords, type WhatIfPageWords } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import type { View } from '@/whatIf/useWhatIf';
@@ -38,7 +38,6 @@ const view = (of: WhatIfPlan, id: string, name: string, changes: WhatIfChange[],
   version: 1,
   stale: false,
   applies: changes.some((c) => APPLIES_TO_SCHEDULE.has(c.kind)),
-  facts: changeFacts(of, changes),
   dates: changeDates(of, changes, workOutScenario(of, changes, 'plan', undefined, { chances: false })),
   ...over,
 });

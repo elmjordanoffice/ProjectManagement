@@ -28,7 +28,7 @@ function Under({ of, after = false }: { of: readonly SlipBit[]; after?: boolean 
 }
 
 /** Several projects on one calendar: what has passed of each, its contract's date and where it is heading, each opened by its own row. */
-export function Finishes({ today, label, projects, onList }: FinishesProps) {
+export function Finishes({ today, label, projects, alone = false, onList }: FinishesProps) {
   const { locale, keyboard } = useLook();
   const say = landsWords(locale, today);
   const axis = useAxisWords(today);
@@ -54,7 +54,7 @@ export function Finishes({ today, label, projects, onList }: FinishesProps) {
       said={label}
       draw={(room) => {
         const phone = finishesForm(room) === 0;
-        const laid = layFinishes(roomOf(room), { today: dayNumber(today), rows, quarterName: (day, year) => say.quarter(isoOfDay(day), year) });
+        const laid = layFinishes(roomOf(room), { today: dayNumber(today), rows, alone: !!alone, quarterName: (day, year) => say.quarter(isoOfDay(day), year) });
         const words = (key: string): ReactNode => {
           const [kind, id = '', year] = key.split(':');
           if (kind === 'quarter')
@@ -80,7 +80,9 @@ export function Finishes({ today, label, projects, onList }: FinishesProps) {
               )
             );
           if (kind === 'end') {
-            const { day, under } = say.projectEnds(p);
+            const { day, under: stands } = say.projectEnds(p);
+            // What the page over the drawing has said of it isn't said again; what stands under a name goes here where there is none.
+            const under = alone === 'told' ? stands.filter((bit) => !bit.strong) : alone && p.note ? [...stands, { words: p.note }] : stands;
             if (phone)
               return (
                 <Words as="note" weight="600" tone={day.late ? 'lateInk' : 'ink'}>

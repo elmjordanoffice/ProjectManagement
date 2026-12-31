@@ -5,7 +5,7 @@
  * whole minor units code computed, never from a floating-point number.
  */
 import type { OutgoingContent } from '@almodeer/domain';
-import { formatDate, formatMoneyMinor, interpolate, intlTag, isolate, messages, pluralise, sumWords, type Locale } from '@almodeer/i18n';
+import { formatDate, formatMoneyMinor, interpolate, intlTag, isolate, messages, pluralise, type Locale } from '@almodeer/i18n';
 import type { ExportBlock, ExportDoc } from '../exports/render';
 
 export interface QuoteView {
@@ -68,7 +68,7 @@ function statusLine(src: Pick<OutgoingSource, 'status' | 'approvedBy' | 'approve
 /** What the request asks, in one sentence: how much, and by when. Its reader needs nothing else to act on it. */
 function asked({ content, dueOn, invoiceReceivedOn }: OutgoingSource, language: Locale): string {
   const { sum, by, within, withinWorking } = messages(language).outgoingDoc.ask;
-  const amount = sumWords(language, content.amountMinor, content.basis.digits, content.basis.currency);
+  const amount = formatMoneyMinor(language, content.amountMinor, content.basis.digits, content.basis.currency);
   const how = { sum: interpolate(sum[content.vat.basis], { amount }) };
   if (dueOn && invoiceReceivedOn) return interpolate(by, { ...how, date: formatDate(language, dueOn, 'long') });
   return pluralise(language, content.due.unit === 'working_days' ? withinWorking : within, content.due.days, how);

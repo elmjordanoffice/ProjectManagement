@@ -9,7 +9,7 @@ import { View } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { AppRouterInputs } from '@almodeer/server/router';
 import { currencyDigits, minorToDecimal } from '@almodeer/domain';
-import { clausePlace, contractPageWords, formatDate, inMarks, interpolate, isolate, personName, pluralise, sumWords, type Locale } from '@almodeer/i18n';
+import { clausePlace, contractPageWords, formatDate, formatMoneyMinor, inMarks, interpolate, isolate, personName, pluralise, type Locale } from '@almodeer/i18n';
 import { Brought } from '../drafts/Brought';
 import { Act, Acts, Choices, Done, Field, Go, Loading, NotLoaded, NotSaved, Panel, Second, useLook, useTell, Words } from '../kit';
 import { useProjectCurrency } from '../knowledge/cost';
@@ -111,7 +111,7 @@ export function BeforePayment({ setup, proposal, noFile, readOnly, documentIdOf,
       value: s ? (
         s.fee ? (
           <>
-            {sumWords(locale, s.fee.minor, s.fee.digits, s.fee.currency)}
+            {formatMoneyMinor(locale, s.fee.minor, s.fee.digits, s.fee.currency)}
             {quoted(s.fee.quote)}
           </>
         ) : (
@@ -258,7 +258,7 @@ function Choosing({ setup, proposal, noFile, onClose }: { setup: ContractSetup; 
   };
   const form = useWrittenOver<Four>('contractTerms', 'four', s?.version ?? 0, now, {
     party: { label: w.client, said: proposal.clientParties.find((p) => p.id === now.party)?.name ?? null },
-    fee: { label: w.fee, said: s?.fee ? sumWords(locale, s.fee.minor, s.fee.digits, s.fee.currency) : null },
+    fee: { label: w.fee, said: s?.fee ? formatMoneyMinor(locale, s.fee.minor, s.fee.digits, s.fee.currency) : null },
     vat: { label: w.vat, said: s ? w.vatIs[s.vat.basis] : null },
     pay: { label: w.paid, said: s?.payment?.daysToPay ? daysWords(locale, s.payment.daysToPay, s.payment.unit) : null },
     amount: { label: w.write.sum, said: now.amount || null },

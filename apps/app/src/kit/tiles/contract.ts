@@ -72,7 +72,7 @@ export interface TileProps {
 export interface FigureProps {
   /** Written out in the reader's language: "99", "3,908,654". */
   value: string;
-  /** The currency, small before a sum. */
+  /** The currency, small beside a sum: before it in English, after it in Arabic. */
   unit?: string;
   size?: 'lead' | 'tile' | 'sum';
 }
@@ -117,8 +117,8 @@ export interface LateRow {
 export interface LeadFootProps {
   /** A `Go` with its `arrow`, and a `Second`. */
   children: ReactNode;
-  /** One line of faces with the sentence that says who they are, or a sentence alone. */
-  behind?: { people?: readonly Person[]; more?: number; words: string };
+  /** One line of faces with the sentence that says who they are, or a sentence alone. Several: the names a line each, and last what is said of them. */
+  behind?: { people?: readonly Person[]; more?: number; words: string | readonly string[] };
   /** What the action did, on a line of its own over what else there is to press, so that its words can grow and move nothing. */
   done?: DoneProps | null;
   /** Whoever the action doesn't reach, in a line of its own after what it did, and what can still be done about them. */
@@ -233,7 +233,7 @@ export interface SumBarProps {
 
 /** `TrackBars`: how much of each there is, on a track of the whole. Two stand beside each other where the tile is wide. */
 export interface TrackBarsProps {
-  rows: readonly { id: string; name: string; /** "288,000 of 480,000". */ amount: string; /** Of the whole, 1 being all of it. */ share: number; is?: 'done' | 'late' | 'risk'; open?: Press }[];
+  rows: readonly { id: string; name: string; /** "288,000 of 480,000". */ amount: string; /** Of the whole, 1 being all of it; null where it has no end, and then there is no bar. */ share: number | null; is?: 'done' | 'late' | 'risk'; open?: Press }[];
   none: string;
 }
 

@@ -27,7 +27,7 @@ export const planPageEn = {
     /** The opinion had this one alone. */
     only: 'Settle the point',
     approve: 'Approve version {number}',
-    without: 'Approve without it',
+    without: 'Approve without a second opinion',
     waits: '{name} approves it',
     waitsAnyone: 'The project manager approves it',
   },
@@ -70,7 +70,7 @@ export const planPageEn = {
   },
   point: {
     add: 'Add it',
-    keep: 'Keep the words',
+    keep: 'Save the words',
     no: 'Doesn’t apply',
     why: 'Why',
     hide: 'Hide why',
@@ -90,7 +90,7 @@ export const planPageEn = {
       label: 'Why doesn’t it apply?',
       stays: 'Why does it stay as it is?',
       help: 'Kept with the plan, so it isn’t raised again.',
-      keep: 'Keep the reason',
+      keep: 'Save the reason',
       back: 'Go back',
     },
     leave: 'Leave it as it is',
@@ -114,7 +114,7 @@ export const planPageEn = {
     from: 'The contract says',
     use: 'Use these words',
     skip: 'Leave it out',
-    keep: 'Keep them',
+    keep: 'Save',
     first: 'Write at least one first.',
   },
   opinion: {

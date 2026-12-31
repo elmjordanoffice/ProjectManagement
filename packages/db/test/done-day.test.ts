@@ -6,7 +6,8 @@
  * - a delivery the client sent back gives no day until it is delivered again;
  * - a release that delivers a milestone owed to nobody is a delivery of it too.
  *
- * What did not change with it: when a benefit is measured from. On the demo's Qamar patient portal, whose go-live
+ * What did not change with it: when a benefit is measured from, but for a release's day where nothing else gives one
+ * (migration 0202). On the demo's Qamar patient portal, whose go-live
  * is not done as seeded.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -117,5 +118,19 @@ describe('when a benefit is measured from', () => {
       await answer(q, "status = 'delivered', accepted_on = null, evidence = null");
       await markDone(q, null);
       expect(await from()).toBe('2027-02-20');
+    }));
+
+  it('is the day of the release that delivered it, where the plan marks it done with no day of its own', () =>
+    played(async (q) => {
+      const from = async () => (await q("select app.benefit_start_day($1, jsonb_build_object('measureFrom', jsonb_build_object('milestone', $2::text)))::text as on", [P, MILESTONE]))[0]!.on;
+      await markDone(q, null);
+      expect(await from()).toBeNull();
+      await q("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)", [U.layla.id, DEMO.org]);
+      await q("insert into agile_setup (project_id, org_id, cadence) values ($1, $2, 'sprints')", [P, DEMO.org]);
+      await q(
+        "insert into release (id, org_id, project_id, number, name, milestone_id, delivered_on, delivered_at, delivered_by, created_by) values (app.uuidv7(), $1, $2, 91, 'Release 91', $3, '2027-02-18', now(), $4, $4)",
+        [DEMO.org, P, MILESTONE, U.layla.id],
+      );
+      expect([await from(), await doneDay(q)]).toEqual(['2027-02-18', '2027-02-18']);
     }));
 });

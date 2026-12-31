@@ -6,7 +6,7 @@
  */
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { changeStands, interpolate, isolateName, scopePageWords, slipDay, weighTold } from '@almodeer/i18n';
+import { changeStands, interpolate, isolateName, requestName, scopePageWords, slipDay, weighTold } from '@almodeer/i18n';
 import { Act, Acts, Band, Brief, Go, Heading, useInFrame, useLook, Words } from '../../../kit';
 import { useSaving } from '../../../lib/useSaving';
 import { useShut } from '../../../state/goOn';
@@ -45,7 +45,7 @@ export function ChangeView({ seen, acts, opens = null, attach, talk = null }: Ch
   const { page, readOnly, edge, language } = seen;
   const { today, request, document } = page;
   const w = scopePageWords(locale);
-  const name = interpolate(w.change.name, { label: request.label });
+  const name = requestName(locale, request.label);
   useInFrame({ name, back: { words: m.registerPages.views.changes, href: CHANGES } });
   const [open, setOpen] = useState<ChangeOpen>(opens);
   const { tell, said } = useSaid('change-said');
@@ -143,6 +143,7 @@ export function ChangeView({ seen, acts, opens = null, attach, talk = null }: Ch
       {open === 'day' ? (
         <DayPanel
           title={w.weigh.setTitle}
+          about={name}
           action={w.weigh.keep}
           from={request.receivedOn}
           onSave={async (day) => {

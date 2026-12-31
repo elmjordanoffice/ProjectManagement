@@ -34,7 +34,7 @@ export interface Space {
  * open; or the organisation, in its own area and where there is no project yet.
  */
 export type Around =
-  | { kind: 'project'; name: string; initials: string; goLive: GoLiveProps | null }
+  | { kind: 'project'; name: string; initials: string; goLive: GoLiveProps | null; /** Its dates are on their way, and what stands under them keeps its place meanwhile. */ coming?: boolean }
   | { kind: 'projects'; count: number; open: string | null }
   | { kind: 'organisation'; name: string; count: number | null };
 
@@ -269,8 +269,9 @@ export interface SearchPanelProps {
   onAsk: (() => void) | null;
   /** That nothing was found and what wasn't looked through, or why it couldn't be looked for. */
   status?: { words: string; why?: string; ways?: readonly Way[] } | null;
-  /** `SearchAnswer`, over what was found, and the line at its foot. */
+  /** `SearchAnswer`, over what was found, and the line at its foot. `under` stands beneath what was found: what to do with a question that lines were found for and no answer. */
   answer?: ReactNode;
+  under?: ReactNode;
   foot?: string;
 }
 
@@ -278,8 +279,8 @@ export interface SearchPanelProps {
 export interface SearchAnswerProps {
   /** Said while it is being answered. */
   reading?: string | null;
-  /** Why there is no answer: nothing supports one, or it was refused. What can be asked instead stands under it. */
-  none?: { words: string; why?: string; way?: Way } | null;
+  /** Why there is no answer: nothing supports one, or it was refused. What can be asked instead stands under it. `over`: lines that match stand right beneath it and are what is read, so it is only their title. */
+  none?: { words: string; why?: string; way?: Way; over?: boolean } | null;
   /** `answers` is the part of a sentence that is read at a glance, as it stands in it: how long, how much or when. */
   sentences: readonly { words: string; answers?: string | null; rests: readonly number[] }[];
   /** The language it was answered in. */

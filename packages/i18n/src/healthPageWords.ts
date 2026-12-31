@@ -3,14 +3,15 @@
  * same way wherever it stands: as an area's one reason, in the list of the area's measures, and over what is wrong. Which area
  * and which check come first is the domain's (`ringOrder.ts`).
  */
-import { amountPhrase, defaultColumnName, releaseNameOf, sprintName, type ReleaseForWords } from './agileWords';
-import { budgetAmounts, moneyUnit } from './budgetPageWords';
+import { defaultColumnName, releaseNameOf, sprintName, workPhrase, type ReleaseForWords } from './agileWords';
+import { budgetAmounts } from './budgetPageWords';
 import { secondCount } from './counts';
 import { asHeading, formatDate, formatNumber, interpolate, intlTag, pluralise, type Locale, type Plural } from './format';
 import type { OutsideView } from './foresightWords';
 import { headlines, type HeadlineAt, type HeadlineSaid } from './headlines';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
+import { currencyName } from './moneyFormat';
 import { isolateName, joinList, personName } from './names';
 import { earlyReasons, paceText, type AgileForWords, type RingDomainWord } from './reportingWords';
 import { daysLate, landedLateness, slipDay, slipSum, slipText, type SlipBit, type SlipReader } from './slipWords';
@@ -150,7 +151,8 @@ export function healthWhyFigure(at: HealthAt, lead: HealthCheckSaid | null): Hea
     const { currency, digits } = at.money;
     // Without its small change, as every sentence of the page has it.
     const over = first?.amountMinor ?? 0n;
-    return { figure: budgetAmounts(at.locale, digits, [])(over), unit: moneyUnit(at.locale, currency), words: w.over, note: w.costs, late: true };
+    const figure = budgetAmounts(at.locale, digits, [])(over);
+    return { figure, unit: currencyName(at.locale, currency, figure), words: w.over, note: w.costs, late: true };
   }
   if (lead.key === 'finish_after_contract' && first?.expected && first.date) {
     const days = daysLate(first.date, first.expected);
@@ -352,24 +354,25 @@ const joinedReasons = (locale: Locale, item: Item): string => {
 /** Days of work as they were counted: to the half day, and hours beyond it to two places. */
 export const workDays = (locale: Locale, n: number): string => new Intl.NumberFormat(intlTag(locale), { maximumFractionDigits: 2 }).format(n);
 
-/** The sum of the finish: "142 × 50 ÷ 36.5 = 194.5", as its terms and what it comes to. Null when the work has kept to its plan, which leaves nothing to stretch. */
+/** The sum of the finish: "142 × 50 ÷ 36.5 = 194.5 working days", as its terms and what it comes to. Null when the work has kept to its plan, which leaves nothing to stretch. */
 export function finishSum(locale: Locale, of: { remaining: number; planned: number; done: number }): { terms: string; comes: string } | null {
   if (!of.remaining || of.done >= of.planned || of.done <= 0) return null;
   const n = (value: number) => workDays(locale, value);
-  return { terms: `${n(of.remaining)} × ${n(of.planned)} ÷ ${n(of.done)}`, comes: new Intl.NumberFormat(intlTag(locale), { maximumFractionDigits: 1 }).format((of.remaining * of.planned) / of.done) };
+  const comes = (of.remaining * of.planned) / of.done;
+  return { terms: `${n(of.remaining)} × ${n(of.planned)} ÷ ${n(of.done)}`, comes: interpolate(pluralise(locale, messages(locale).reporting.phrases.workingDays, comes, { count: '{count}' }), { count: new Intl.NumberFormat(intlTag(locale), { maximumFractionDigits: 1 }).format(comes) }) };
 }
 
 /** What the sum rests on and where it ends: "142 working days of work remain, and 36.5 of the 50 planned by today are done. That is 195 working days from today, to 8 December, 99 days late." */
 export function finishTold(at: SlipReader, of: { remaining: number; planned: number; done: number; needed: number; on: string; due: string | null }): SlipBit[] {
   const { locale } = at;
   const w = healthPageWords(locale).finish;
-  const first = interpolate(w.done, { left: pluralise(locale, w.left, of.remaining), done: workDays(locale, of.done), planned: workDays(locale, of.planned) });
-  const kept = of.done >= of.planned ? `${w.kept} ` : '';
+  const kept = of.done >= of.planned;
+  const first = interpolate(kept ? w.kept : w.done, { left: pluralise(locale, w.left, of.remaining), done: workDays(locale, of.done), planned: workDays(locale, of.planned) });
   const date = slipDay(at, of.on);
-  if (!of.due) return [{ words: `${first} ${kept}${pluralise(locale, w.takesOnly, of.needed, { date })}` }];
+  if (!of.due) return [{ words: `${first} ${pluralise(locale, w.takesOnly, of.needed, { date })}` }];
   const late = of.on > of.due;
   const stands = late ? landedLateness(locale, of.on, { on: of.due }) : w.inTime;
-  const said = `${first} ${kept}${pluralise(locale, w.takes, of.needed, { date, stands: '{stands}' })}`;
+  const said = `${first} ${kept && late ? `${w.keptLate} ` : ''}${pluralise(locale, w.takes, of.needed, { date, stands: '{stands}' })}`;
   return late ? around(said, 'stands', stands) : [{ words: said.replace('{stands}', stands) }];
 }
 
@@ -387,7 +390,7 @@ export function finishRelease(at: SlipReader, release: ReleaseForWords & { flow?
   const { flow } = release;
   const average = flow ? flow.perWeek : release.perSprint;
   if (release.case !== 'forecast' || !release.likely || average === null) return null;
-  return interpolate(flow ? w.releaseFlow : w.release, { release: own(at.locale, releaseNameOf(at.locale, release)), date: slipDay(at, release.likely), average: amountPhrase(at.locale, flow ? 'items' : release.unit, average, 'of') });
+  return interpolate(flow ? w.releaseFlow : w.release, { release: own(at.locale, releaseNameOf(at.locale, release)), date: slipDay(at, release.likely), average: workPhrase(at.locale, flow ? 'items' : release.unit, average, 'of') });
 }
 
 /** What the days left beside the releases are counted at: the pace of the work done step by step, with what it comes from, and what stays as planned while it is too early to measure. */
@@ -412,7 +415,7 @@ export function releaseStands(at: SlipReader, release: Pick<ReleaseForWords, 'ca
 /** How much of a release is done, and the day it was planned for where that is not the day it is due. */
 export function releaseSoFar(at: SlipReader, { done, scope, unit, plannedOn }: Pick<ReleaseForWords, 'done' | 'scope' | 'unit' | 'plannedOn'>, due: string): string[] {
   const w = healthPageWords(at.locale).releases;
-  return [interpolate(w.done, { done: formatNumber(at.locale, done), scope: amountPhrase(at.locale, unit, scope, 'of') }), ...(plannedOn && plannedOn !== due ? [interpolate(w.planned, { date: slipDay(at, plannedOn) })] : [])];
+  return [interpolate(w.done, { done: formatNumber(at.locale, done), scope: workPhrase(at.locale, unit, scope, 'of') }), ...(plannedOn && plannedOn !== due ? [interpolate(w.planned, { date: slipDay(at, plannedOn) })] : [])];
 }
 
 /** What a view still needs before it says anything: "Needs 8 stretches of four weeks; five have passed". */

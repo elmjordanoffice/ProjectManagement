@@ -187,7 +187,7 @@ describe('the six reports, for each audience they allow (section 12.2)', { timeo
     expect(status.lines[0]!.text).toBe('At risk, since 8 March 2027.');
     expect(status.lines.map((x) => x.text)).toContain('Solution design accepted is past its date in the contract and is not done or accepted.');
     const budget = (await get(id)).laid[0]!.blocks.find((b) => b.key === 'budget')!;
-    expect(budget.lines[0]!.text).toBe('SAR 406,500.00 spent for work worth SAR 374,400.00. If costs carry on as they have so far, the work will cost SAR 3,908,653.85, against a budget of SAR 3,600,000.00.');
+    expect(budget.lines[0]!.text).toBe('SAR\u00a0406,500 spent for work worth SAR\u00a0374,400. If costs carry on as they have so far, the work will cost SAR\u00a03,908,653.85, against a budget of SAR\u00a03,600,000.');
   });
 
   it('gives each date of a milestone once: when it is due under Milestones, when it is expected under its own heading, and its name alone in the status', async () => {
@@ -283,8 +283,8 @@ describe('hand edits (section 12.4)', { timeout: 60_000 }, () => {
       computedValue: '40650000',
       editedBy: 'Layla Haddad',
       label: { en: 'Spent', ar: expect.any(String) },
-      shown: { en: 'SAR 410,000.00', ar: expect.stringContaining('410,000.00') },
-      computed: { en: 'SAR 406,500.00', ar: expect.stringContaining('406,500.00') },
+      shown: { en: 'SAR\u00a0410,000', ar: expect.stringContaining('410,000\u00a0ريال') },
+      computed: { en: 'SAR\u00a0406,500', ar: expect.stringContaining('406,500\u00a0ريال') },
       source: { en: 'Budget lines and the costs entered', ar: 'بنود الميزانية والتكاليف المسجّلة' },
     });
     expect(stored.title).toEqual({ en: expect.stringMatching(/^Monthly report, /), ar: expect.stringMatching(/^التقرير الشهري، /) });
@@ -714,7 +714,7 @@ describe('budget figures never reach the team or observers, even on purpose (sec
   const sponsorOnly = ['risks', 'issues', 'decisions', 'changes', 'needs_from_sponsor'] as const;
   const statusWords = (page: Managed) => page.laid[0]!.blocks.find((b) => b.key === 'status')!.lines.map((x) => x.text);
   const plain = 'The costs entered are more than the whole budget.';
-  const amounts = 'Costs entered, SAR 3,706,500.00, are more than the whole budget, SAR 3,600,000.00.';
+  const amounts = 'Costs entered, SAR\u00a03,706,500, are more than the whole budget, SAR\u00a03,600,000.';
   const recipient = async (id: string, name: string) => (await l.api('layla').reportDelivery.sendOptions.query({ id })).recipients.find((r) => r.name === name)!.pick;
   /** Every key that names an amount in a document's content as a reader's own session reads it. */
   const amountKeys = async (who: string, id: string) => {

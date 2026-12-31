@@ -117,7 +117,7 @@ test('M1: Benefits answers first at three widths and as a list; B1’s page says
   const sheet = page.getByRole('dialog', { name: 'How it is measured' });
   await sheet.getByRole('textbox', { name: 'Where the figures come from' }).fill('Qamar’s call centre dashboard');
   await expectAccessible(page);
-  await sheet.getByRole('button', { name: 'Keep it' }).click();
+  await sheet.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(measureOf(page, 'Read from')).toContainText(words('Set on 10 March · Hana Aziz … Qamar’s call centre dashboard'));
   await expect(page.getByText(words('The rest set on 20 October 2026 · Hana Aziz'))).toBeVisible();
   // Yousef reads no benefit; Omar and Yousef are offered no way to change how it is measured, and a direct call is refused.
@@ -163,11 +163,13 @@ test('M3: B3 too early, one value of three; B2 met; a verdict without a reason r
   const page = await open(browser, 'hana', `/plan/scope/benefits/${ids.B3}`);
   await expect(stands(page, /^Too\s+early\s+to\s+say/)).toBeVisible();
   await expect(page.getByText('1 value since measuring started on 1 February. 3 are needed.')).toBeVisible();
+  // The head says it whole, so the page doesn't say it again.
+  await expect(page.getByRole('main').getByText(/Too early to say/)).toHaveCount(1);
   await expect(page.getByRole('img', { name: /February: 7,400/ })).toBeVisible();
   await page.goto(`/plan/scope/benefits/${ids.B2}`);
   await expect(titled(page, B2)).toBeVisible();
   await expect(stands(page, 'Met on 8 February')).toBeVisible();
-  await expect(page.getByText('8 February, Hana Aziz')).toBeVisible();
+  await expect(page.getByText('8 February · Hana Aziz')).toBeVisible();
   await expect(page.getByText('Met its target in December and held in January.')).toBeVisible();
   // Met, it asks for no value until it is measured again.
   await expect(page.getByRole('button', { name: /value$/ })).toHaveCount(0);
@@ -286,12 +288,12 @@ test('M7: how a benefit is measured is changed by two people at once: whoever ke
   await sheet.getByRole('textbox', { name: 'The target, as a figure' }).fill('1600');
   // From another window the target is changed first, and where the values come from with it.
   await set({ targetValue: 1400, valuesFrom: 'The clinics’ own count' });
-  await sheet.getByRole('button', { name: 'Keep it' }).click();
+  await sheet.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(sheet.getByRole('alert')).toContainText('Someone changed “The target, as a figure” while you were writing.');
   await expect(sheet.getByText('Now: 1,400')).toBeVisible();
   await expect(sheet.getByRole('textbox', { name: 'Where the figures come from' })).toHaveValue('The clinics’ own count');
   expect((await read()).measure).toMatchObject({ targetValue: 1400 });
-  await sheet.getByRole('button', { name: 'Keep it' }).click();
+  await sheet.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(sheet).toHaveCount(0);
   expect((await read()).measure).toMatchObject({ targetValue: 1600, valuesFrom: 'The clinics’ own count' });
   await set({ targetValue: before.targetValue, valuesFrom: before.valuesFrom });

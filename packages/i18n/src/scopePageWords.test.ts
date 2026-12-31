@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aroundClause, changesHeadline, changeStands, checkSaid, deliverableStands, feeShare, inMarks, offerDone, offerSaid, offerTitle, quotesMatched, scopeCount, scopeHeadline, scopePageWords, scopeWithin, weighBy, type DeliverableStanding } from './scopePageWords';
+import { aroundClause, changesHeadline, changeStands, checkSaid, deliverableStands, feeShare, inMarks, offerDone, offerSaid, offerTitle, quotesMatched, requestName, scopeCount, scopeHeadline, scopePageWords, scopeWithin, weighBy, type DeliverableStanding } from './scopePageWords';
 
 const TODAY = '2027-03-10';
 const plain = (text: string) => text.replaceAll('\u00a0', ' ').replace(/[\u2066-\u2069]/g, '');
@@ -16,6 +16,10 @@ describe('the words of Scope and quality', () => {
     expect(said({ total: 5, lacking: 0, excused: 1, accepted: 0, found: 0 })).toBe('No deliverable lacks acceptance criteria');
     expect(said({ total: 0, lacking: 0, excused: 0, accepted: 0, found: 5 })).toBe('5 deliverables in the contract');
     expect(said({ total: 0, lacking: 0, excused: 0, accepted: 0, found: 0 })).toBe('No deliverables yet');
+  });
+
+  it('call a request by its number, in its page’s head and wherever it is spoken of', () => {
+    expect([requestName('en', 'CR-3'), requestName('ar', 'CR-3')].map(plain)).toEqual(['Request CR-3', 'الطلب CR-3']);
   });
 
   it('offer the contract’s own test by name to one deliverable, and by count to several', () => {

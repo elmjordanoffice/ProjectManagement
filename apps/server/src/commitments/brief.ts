@@ -20,6 +20,7 @@ import {
   type BriefSection,
   type Commitment,
   type Delivered,
+  type MeetingInput,
   type MeetingWith,
   type HeldUpBy,
   type RiskReason,
@@ -63,6 +64,8 @@ export async function readBrief(tx: Tx, briefId: string): Promise<BriefRow | und
 export interface ComposedBrief {
   row: BriefRow;
   data: CommitmentsData;
+  /** What it was composed from, which its sheet is too (`composeSheet`, ../matters/call.ts). */
+  input: MeetingInput;
   content: BriefContent;
   /**
    * Who the meeting is with, by name: the party, or the project's sponsors. Empty for the team, or
@@ -123,7 +126,7 @@ export async function composeMeetingBrief(tx: Tx, row: BriefRow, userId: string,
     : [];
   const findings = new Map(findingRows.map((f) => [f.id, f]));
 
-  const content = composeBrief({
+  const input: MeetingInput = {
     with: row.with_kind,
     partyId: row.party_id,
     today: snapshot.today,
@@ -134,7 +137,8 @@ export async function composeMeetingBrief(tx: Tx, row: BriefRow, userId: string,
     commitments: data.commitments,
     obligations: [...obligations.values()],
     findings: findingRows,
-  });
+  };
+  const content = composeBrief(input);
 
   const nameOf = new Map(snapshot.people.map((p) => [p.id, p.name]));
   const index = new Map(data.commitments.map((c) => [c.taskId, c]));
@@ -179,7 +183,7 @@ export async function composeMeetingBrief(tx: Tx, row: BriefRow, userId: string,
   };
   const lines = [...renderTopicInput(topicInput).items.values()].join('\n');
   const fingerprint = createHash('sha256').update(lines).digest('hex');
-  return { row, data, content, whoNames, who, obligations, findings, topicInput, fingerprint };
+  return { row, data, input, content, whoNames, who, obligations, findings, topicInput, fingerprint };
 }
 
 /** Whether there is anything in the brief to choose a topic from. */
@@ -225,7 +229,7 @@ export type BriefTopic =
   | { by: 'rule'; ref: string; rule: TopicRule; deputyFailed: boolean }
   | null;
 
-/** The brief as the app shows it: every item with what it needs to read, and the topic. */
+/** The brief as its manager alone reads it: every item with what it needs to read, and the topic. What may lie on the table is its sheet. */
 export function briefView(composed: ComposedBrief, deputyAvailable: boolean) {
   const { row, content, data } = composed;
   const nameOf = new Map(data.snapshot.people.map((p) => [p.id, p.name]));
@@ -292,14 +296,6 @@ export function briefView(composed: ComposedBrief, deputyAvailable: boolean) {
     with: row.with_kind,
     partyId: row.party_id,
     who: composed.whoNames,
-    /**
-     * The two sides of the contract by name, so "Owed by" names a party instead of the contract's
-     * role words: our organisation for "Supplier", the client party for "Client" (UX-07).
-     */
-    sides: {
-      supplier: data.snapshot.parties.find((p) => p.kind === 'internal')?.name ?? null,
-      client: (row.with_kind === 'client' ? row.party_name : null) ?? data.snapshot.parties.find((p) => p.kind === 'client')?.name ?? null,
-    },
     meetsOn: row.meets_on,
     title: row.title,
     version: row.version,

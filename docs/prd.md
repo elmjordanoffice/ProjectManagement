@@ -499,8 +499,9 @@ Use these words in the product, in both languages. No PMI process numbers or jar
 | Commitment | التزام | Something one person or party owes another, with a date and a source. This document calls it a promise; the interface says commitment (owner request, 6 December 2026) |
 | Owner (of a commitment) | المسؤول | Who owes it |
 | Waiting on it | المنتظِر | Who receives it |
+| Project manager, Co-manager, Portfolio lead, Admin | إدارة المشروع، إدارة مشاركة، قيادة المحفظة، إدارة النظام | A role is named for what it is, never for the man who might have it («مدير المشروع» is turned down). A sentence about whoever has the role fits anyone |
 | Confidence | الثقة | The owner's own estimate that it will land on time: sure, likely, at risk, will miss |
-| Done, on track, at risk, late | منجز، في موعده، في خطر، فات موعده | The four parts of the work bar, and the words for how one piece of work stands. Only two have an attention colour: amber, "at risk", covers both work that is held up and work that is behind; red covers work that is past its due date (`docs/design-system.md` section 14.2) |
+| Done, on track, at risk, late | منجز، في موعده، معرّض للخطر، فات موعده | The four parts of the work bar, and the words for how one piece of work stands. Only two have an attention colour: amber, "at risk", covers both work that is held up and work that is behind; red covers work that is past its due date (`docs/design-system.md` section 14.2) |
 | Source | المصدر | The passage, meeting or message a fact came from |
 | Today | اليوم | The space that answers "What needs me now?": decisions, approvals, commitments at risk, the next meeting. Everyone's home (was "Overview" «نظرة عامة»). A team member's Today is headed "What matters now" «ما يهم الآن», which was their My tasks page |
 | Plan | الخطة | The space that answers "What did we commit to, and how will we deliver it?": the contract and commitments, the Schedule, the budget, the team and roles, every register, Charter and plans, and Documents |
@@ -511,6 +512,7 @@ Use these words in the product, in both languages. No PMI process numbers or jar
 | Charter and plans | الميثاق والخطط | The Phase 1b plan documents, each drafted, challenged, approved and exported. In Plan |
 | Tasks | المهام | Who does what: my tasks, all tasks, the board, the workload. In Run |
 | Documents | المستندات | The contract and other files, and Deputy's reading. In Plan (was "Sources") |
+| Clause | البند | A numbered place in a contract: «البند 6.2». Never «المادة» |
 | Commitments | الالتزامات | Who owes what to whom. What was committed is in Plan; how each is going is in Run (was "Promises" as a page name) |
 | Team | الفريق | The people and parties on the project, and their roles. In Plan (was "People") |
 | Stages | المراحل | The project's lifecycle and where it is now, shown as the path in Report (was "Path"). The four stages are Starting up «الانطلاق», Planning «التخطيط», Delivering «التسليم» (E23) and Closing «الإغلاق», with Keeping on course «الحفاظ على المسار» running beneath Planning and Delivering |
@@ -524,6 +526,7 @@ Use these words in the product, in both languages. No PMI process numbers or jar
 | Issue log | سجل المشكلات | Problems that have happened and need handling. Not the issues found in the contract's reading, which are gaps and contradictions in the documents («المسائل») |
 | Assumption log | سجل الافتراضات | What the plan takes as true, and whether each has been confirmed |
 | Dependency log | سجل الاعتماديات | What the project waits on, inside or outside it |
+| Dependency | اعتمادية (اعتماديات) | One thing the project waits on. Never «تبعية» |
 | Change log | سجل التغييرات | Every change request and what became of it |
 | Change request | طلب تغيير | A client request treated as a change, with its effect on scope, dates and fee |
 | Decision log | سجل القرارات | Every decision with its options, the choice, the reason and how it turned out. Open decisions also show in Run and on Today |
@@ -541,9 +544,10 @@ Use these words in the product, in both languages. No PMI process numbers or jar
 | How the work runs | طريقة العمل | The project's delivery approach, one of Step by step «خطوة بخطوة», Sprints «دورات قصيرة», Mixed «مختلط» (D10) or Continuous flow «تدفّق مستمر» (E46). Replaces "Delivery approach" «نهج التنفيذ» |
 | Sprint | دورة (دورات) | A fixed time box of one to four weeks with a goal, in which the team builds items from the backlog. Not «سبرنت» |
 | Backlog | قائمة العمل | The ordered list of what is still to build. Its items «بنود» are stories «قصص», bugs «أعطال» and tasks; an epic «محور» groups stories |
+| Item, where a clause can stand | بند عمل (بنود عمل) | An item of the backlog by its full name, on every page where a clause of the contract, «البند», can stand beside it: a release and its forecast, Project health, and a report. A sentence that has said the full name may say «بند» after it. On the backlog, the board and in a sprint it is «بند». Never «عنصر» |
 | Release | إصدار | Items handed over together, usually for a contract milestone |
 | Points | نقاط | The team's estimate of an item's size. Used only for estimates; second-opinion points stay «ملاحظات» |
-| Product owner, Team lead, Team | مالك المنتج، قائد الفريق، الفريق | The agile responsibilities (D10): who orders and accepts the work, who keeps the sprints and the board, and who builds |
+| Product owner, Team lead, Team | مالك المنتج، قيادة الفريق، الفريق | The agile responsibilities (D10): who orders and accepts the work, who keeps the sprints and the board, and who builds |
 | Stand-up | الوقفة اليومية | Each person's short daily answer on their items, in the app |
 | Stuck | متعثّر | Something holds an item up (D10, for impediment) |
 | Sprint review | مراجعة الدورة | The record of what a sprint delivered and the feedback on it |
@@ -602,6 +606,8 @@ Use these words in the product, in both languages. No PMI process numbers or jar
 | Accept the handover, Return it with comments | قبول التسليم، إعادته مع ملاحظات | The party's two answers to a closure pack in the app |
 | Package | الملف المضغوط | The ZIP of a closure pack and its files |
 | Go-live | التشغيل | The day the product goes into use; one word on every page («الإطلاق» is turned down) |
+| Save, Keep | حفظ، إبقاء | "Save" is the button that saves a change. "Keep" leaves a thing as it is |
+| A sum of money | 960,000 ريال | English "SAR 960,000". The currency has its Arabic name and stands after the figure; minor digits only where there are some. One formatter: `packages/i18n/src/moneyFormat.ts` |
 | How it is measured | طريقة القياس | A benefit's unit, which way is better, target number, start and frequency (E118) |
 | Starting value, Target value | القيمة الابتدائية، القيمة المستهدفة | A benefit's recorded value before measuring starts, and the number it aims for |
 | Value, Record a value, Correct the value | قيمة (قيم)، تسجيل قيمة، تصحيح القيمة | A measured number for a period that has ended; a correction keeps the earlier one (E119) |

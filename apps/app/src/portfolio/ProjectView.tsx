@@ -7,17 +7,18 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import {
   budgetAmounts,
-  budgetIn,
   closureLines,
+  currencyName,
   formatNumber,
   interpolate,
   isolateName,
-  moneyUnit,
+  landsWords,
   pluralise,
   portfolioBenefitsLine,
   portfolioPageWords,
   registerLines,
   updatedLine,
+  withCurrency,
   type BenefitStateForWords,
 } from '@almodeer/i18n';
 import { Finishes } from '../drawings';
@@ -25,7 +26,7 @@ import { CountStones, Figure, FootLinks, Go, GroupHeading, LeadFoot, LeadLine, P
 import { BackTo } from '../kit/parts/BackTo';
 import { initialsOf } from '../ui/initials';
 import { EndsList } from '../today/Ends';
-import { endOf, lateWork, needsAttention, openThings, projectHeadline } from './compose';
+import { daysLate, daysPast, endOf, endsTitle, lateWork, needsAttention, openThings, projectHeadline } from './compose';
 import type { PortfolioProject } from './data';
 import { PROJECTS } from './hrefs';
 import { standsNow } from './Needs';
@@ -62,12 +63,18 @@ export function ProjectView({ data, onOpen, onAgain }: ProjectViewProps) {
       {attention ? <Lead {...{ row, today, manager, onOpen }} /> : null}
       {attention ? late : null}
       {attention ? <GroupHeading>{w.one.stands}</GroupHeading> : null}
-      <When {...{ data, onAgain }} drawn={attention} />
       {row.figuresFailed ? (
-        <Tile size="half">
-          <Words>{w.one.failed}</Words>
+        <Tile size="full" name={w.ends.one}>
+          <View role="alert">
+            <Says>{w.one.failed}</Says>
+          </View>
+          <TileActs>
+            <Second onPress={onAgain}>{landsWords(locale, today).again}</Second>
+          </TileActs>
         </Tile>
-      ) : null}
+      ) : (
+        <When {...{ data, onAgain }} told={attention} />
+      )}
       {attention ? null : late}
       {counts ? <Stage row={row} counts={counts} /> : null}
       {counts && attention ? <Money budget={budget} /> : null}
@@ -92,7 +99,7 @@ function Lead({ row, today, manager, onOpen }: Pick<ProjectViewProps, 'onOpen'> 
   const { ends, needs, one } = portfolioPageWords(locale);
   const { ask } = one;
   return (
-    <Tile tone="lead" size="lead" name={row.needsManager ? undefined : ends.one}>
+    <Tile tone="lead" size="lead" name={daysPast(row, today) || daysLate(row) ? ends.one : undefined}>
       <LeadLine {...standsNow(locale, today, row).says} />
       <LeadFoot behind={{ people: manager ? [personOf(manager)] : [], words: row.needsManager ? needs.noManagerWhy : manager ? interpolate(ask.manager, { name: isolateName(locale, manager) }) : ask.none }}>
         {onOpen ? (
@@ -106,16 +113,17 @@ function Lead({ row, today, manager, onOpen }: Pick<ProjectViewProps, 'onOpen'> 
 }
 
 /** Where it is heading, by itself on the calendar the portfolio draws. */
-function When({ data: { row, today }, onAgain, drawn }: Pick<ProjectViewProps, 'data' | 'onAgain'> & { /** The tile over it already says when the project finishes. */ drawn: boolean }) {
+function When({ data: { row, today }, onAgain, told }: Pick<ProjectViewProps, 'data' | 'onAgain'> & { /** The tile over it already says what is wrong. */ told: boolean }) {
   const { locale } = useLook();
   const { ends } = portfolioPageWords(locale);
+  const title = endsTitle(locale, [row]);
   const [listed, setListed] = useState(false);
   const list = () => setListed(true);
   const of = [endOf(locale, today, row, { open: { onPress: list }, onAgain })];
   return (
-    <Tile size="full" name={drawn ? ends.drawn : ends.one}>
-      <Finishes today={today} label={ends.oneSaid} projects={of} onList={list} />
-      <EndsList of={of} today={today} title={ends.one} open={listed} onClose={() => setListed(false)} />
+    <Tile size="full" name={told ? ends.drawn : title}>
+      <Finishes today={today} label={ends.oneSaid} projects={of} alone={told ? 'told' : true} onList={list} />
+      <EndsList of={of} today={today} title={title} open={listed} onClose={() => setListed(false)} />
     </Tile>
   );
 }
@@ -161,10 +169,10 @@ function Money({ budget }: Pick<PortfolioProject, 'budget'>) {
   }
   const { spentMinor, workDoneMinor, forecastMinor, currency, digits } = budget;
   const sum = budgetAmounts(locale, digits, [spentMinor, workDoneMinor]);
-  const inFull = (minor: bigint) => budgetIn(locale, sum(minor), currency);
+  const inFull = (minor: bigint) => withCurrency(locale, sum(minor), currency);
   return (
     <Tile name={w.name}>
-      <Figure size="sum" value={sum(spentMinor)} unit={moneyUnit(locale, currency)} />
+      <Figure size="sum" value={sum(spentMinor)} unit={currencyName(locale, currency, sum(spentMinor))} />
       <Words as="note" weight="600" style={{ marginTop: 6 }}>
         {w.spent}
       </Words>
@@ -191,7 +199,7 @@ function Registers({ counts }: { counts: Counts }) {
   );
 }
 
-const STATES: Record<BenefitStateForWords, PartState> = { realised: 'done', met: 'done', short: 'late', missed: 'late', not_realised: 'late', too_early: 'due', no_value: 'due', not_started: 'due', stopped: 'due' };
+const STATES: Record<BenefitStateForWords, PartState> = { realised: 'done', met: 'done', short: 'risk', missed: 'late', awaited: 'risk', not_realised: 'late', too_early: 'due', no_value: 'due', not_started: 'due', stopped: 'due' };
 
 /** Its benefits by how they came out. Which they are is for the project to say. */
 function Benefits({ of }: { of: Row['benefits'] }) {
@@ -200,7 +208,7 @@ function Benefits({ of }: { of: Row['benefits'] }) {
   const total = (is: PartState) => of.reduce((sum, { key, count }) => sum + (STATES[key] === is ? count : 0), 0);
   return (
     <Tile name={m.portfolio.project.benefits.title}>
-      {of.length ? <CountStones tells none="" said={said} parts={(['late', 'done', 'due'] as const).map((is) => ({ is, count: total(is) }))} /> : <Says>{said.replace(/\.$/, '')}</Says>}
+      {of.length ? <CountStones tells none="" said={said} parts={(['late', 'risk', 'done', 'due'] as const).map((is) => ({ is, count: total(is) }))} /> : <Says>{said.replace(/\.$/, '')}</Says>}
     </Tile>
   );
 }

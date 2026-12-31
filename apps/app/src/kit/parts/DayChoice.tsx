@@ -20,7 +20,7 @@ const GAP = 2;
  * arrows go from day to day. The names of the days grow shorter as letters grow, so seven of them always fit.
  */
 export function DayChoice({ label, today, chosen, onChoose, weeks, row = false, calendar }: DayChoiceProps) {
-  const { c, locale, rtl, scale } = useLook();
+  const { c, layout, locale, rtl, scale } = useLook();
   const say = partsWords(locale);
   const [room, setRoom] = useState(0);
   const names = [say.week.long, say.week.short, say.week.letter] as const;
@@ -61,6 +61,8 @@ export function DayChoice({ label, today, chosen, onChoose, weeks, row = false, 
           {days.slice(week * 7, week * 7 + 7).map((day, i) => {
             if (day === null) return <View key={i} style={{ flex: 1 }} />;
             const on = day === chosen;
+            // A finger rests on nothing, so on a phone a filled day is always the one that was chosen.
+            const rested = (hovered: boolean) => hovered && layout !== 'phone';
             const off = !calendar.isWorkday(day);
             const first = day.endsWith('-01') && day !== today;
             return (
@@ -72,7 +74,7 @@ export function DayChoice({ label, today, chosen, onChoose, weeks, row = false, 
                 aria-label={say.wholeDay(day)}
                 tabIndex={day === stop ? 0 : -1}
                 {...(isWeb ? ({ dataSet: { day } } as object) : null)}
-                style={({ hovered }) => ({ flex: 1, minWidth: 0, height: 44 * Math.max(1, growthOf('body', scale) * 0.9), alignItems: 'center', justifyContent: 'center', borderRadius: corners.field, backgroundColor: on ? c.ink : hovered ? c.hover : 'transparent' })}
+                style={({ hovered }) => ({ flex: 1, minWidth: 0, height: 44 * Math.max(1, growthOf('body', scale) * 0.9), alignItems: 'center', justifyContent: 'center', borderRadius: corners.field, backgroundColor: on ? c.ink : rested(hovered) ? c.hover : 'transparent' })}
               >
                 <Words as="body" tight weight={off && !on ? '400' : '600'} tone={on ? 'paper' : off ? 'mute' : 'ink'} figures piece>
                   {formatNumber(locale, Number(day.slice(8)))}

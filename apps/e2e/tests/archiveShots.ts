@@ -5,7 +5,7 @@ import { DEMO, drawn, projectButton, tile, trpc, USERS, whole } from './helpers'
 import { ensureKnowledge } from './knowledge-fixture';
 import { show, shownBy } from './plan-pages';
 import { forms, like, localeOf, tableOf, toTop, wordsOf } from './shot-page';
-import { moveDay } from './wadi-ghaim';
+import { dayIs } from './wadi-ghaim';
 
 /**
  * The screenshot matrix's shots of step 3h-a's archive (docs/knowledge-and-archive.md sections 3 to 12),
@@ -33,7 +33,7 @@ export interface ArchiveShot {
 /** QLR, played once, as Hana, its project manager, reads the project list. */
 async function project(request: APIRequestContext): Promise<string> {
   await request.post('/api/auth/dev/sign-in', { data: { email: USERS.hana.email } });
-  await moveDay(request, '2027-03-10');
+  await dayIs(request, '2027-03-10');
   return ensureKnowledge(request);
 }
 
@@ -99,7 +99,7 @@ async function pastKeeping(request: APIRequestContext): Promise<string> {
   const qlr = await archived(request);
   await request.post('/api/auth/dev/sign-in', { data: { email: USERS.faris.email } });
   await trpc(request, 'retention.setYears', { years: 1 }, 'mutation');
-  await moveDay(request, '2028-06-01');
+  await dayIs(request, '2028-06-01');
   return qlr;
 }
 

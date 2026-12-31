@@ -658,6 +658,18 @@ export async function prepareWaitingDesign(request: APIRequestContext): Promise<
   if (delivery.actions.share) await trpc(request, 'acceptance.share', { id: delivery.id, version: delivery.version }, 'mutation');
 }
 
+/** The deliverable that the milestone hands over, by its name in clause 4.2. */
+export const DESIGN_DOCUMENT = 'Solution design document';
+
+/** Ties the two as the project manager does on Scope, once: the client then reads what was delivered by its own name. */
+export async function tieDesign(request: APIRequestContext): Promise<void> {
+  type Deliverables = { deliverables: { factId: string; label: string; taskName: string | null }[] };
+  const { deliverables } = await trpc<Deliverables>(request, 'registerPages.deliverables', { projectId: DEMO.project }, 'query');
+  const design = deliverables.find((d) => d.label === DESIGN_DOCUMENT)!;
+  if (design.taskName) return;
+  await trpc(request, 'registers.link', { projectId: DEMO.project, from: { type: 'deliverable', factId: design.factId }, to: { type: 'plan_task', id: (await planTasks(request)).get(DESIGN_ACCEPTED)!.id }, relation: 'related' }, 'mutation');
+}
+
 /**
  * Journey J2 through the API, for a run that starts from the seeded demo: the solution design
  * delivered and the client asked (prepareWaitingDesign), the client accepting it in Almodeer, and the

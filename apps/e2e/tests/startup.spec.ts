@@ -40,7 +40,7 @@ async function settleTheRest(page: Page) {
     const before = await openPoints(page).count();
     await page.getByRole('button', { name: 'Doesn’t apply' }).first().click();
     await page.getByLabel('Why doesn’t it apply?').fill('Agreed with the client at the kick-off, and written into the next version.');
-    await page.getByRole('button', { name: 'Keep the reason' }).click();
+    await page.getByRole('button', { name: 'Save the reason' }).click();
     await expect(openPoints(page)).toHaveCount(before - 1);
     await expect(page.getByLabel('Why doesn’t it apply?')).toHaveCount(0);
   }
@@ -63,14 +63,14 @@ async function fillAcceptance(page: Page) {
   const fields = panel.getByRole('textbox', { name: 'Accepted when', exact: true });
   await expect(fields).toHaveCount(5);
   // Keeping nothing isn't offered: the gaps would still be there. The button says what it waits for.
-  await expect(panel.getByRole('button', { name: 'Keep them' })).toBeDisabled();
-  await expect(panel.getByRole('button', { name: 'Keep them' })).toHaveAccessibleDescription('Write at least one first.');
+  await expect(panel.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+  await expect(panel.getByRole('button', { name: 'Save', exact: true })).toHaveAccessibleDescription('Write at least one first.');
   // The contract's own words are offered, and say where they stand.
   await expect(panel.getByText(/^The contract says, /).first()).toBeVisible();
   await panel.getByRole('button', { name: 'Use these words: Solution design document' }).click();
   await expect(fields.first()).toHaveValue('A deliverable is deemed accepted if the Client does not respond within the review period');
   for (let i = 0; i < 5; i++) await fields.nth(i).fill('The client signs the acceptance form within its review period.');
-  await panel.getByRole('button', { name: 'Keep them' }).click();
+  await panel.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(panel).toBeHidden();
   await expect(page.getByRole('button', { name: 'Settle the last point' })).toBeVisible();
   await expect(page.getByRole('article').getByText('The client signs the acceptance form within its review period.')).toHaveCount(5);
@@ -240,10 +240,10 @@ test('the project manager drafts the plan set, answers each second opinion and a
   const risks = page.getByRole('note').filter({ hasText: 'The risks leave out the client’s review periods' });
   await risks.getByRole('button', { name: 'Doesn’t apply' }).click();
   const asked = page.getByLabel('Why doesn’t it apply?');
-  await page.getByRole('button', { name: 'Keep the reason' }).click();
+  await page.getByRole('button', { name: 'Save the reason' }).click();
   await expect(page.getByText('Say why, so the reason is kept with the plan.')).toBeVisible();
   await asked.fill('The review periods are already planned as tasks in the Schedule.');
-  await page.getByRole('button', { name: 'Keep the reason' }).click();
+  await page.getByRole('button', { name: 'Save the reason' }).click();
   await expect(asked).toHaveCount(0);
   await expect(page.getByRole('note').filter({ hasText: 'The review periods are already planned as tasks in the Schedule.' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Settle the last point' })).toBeVisible();
@@ -754,7 +754,7 @@ test('a schedule whose milestones have moved in the Schedule is brought up to da
     await expect(page.getByText('The milestones show the Schedule’s dates').first()).toBeAttached();
     await expect(notice).toHaveCount(0);
     await expect(page.getByRole('article')).toContainText('10 August');
-    await expect(page.getByRole('button', { name: 'Approve without it' })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Approve without a second opinion' })).toBeEnabled();
   } finally {
     // The Schedule gets its date back, and the schedule is approved showing it, as it was.
     const after = await milestone();
@@ -779,7 +779,7 @@ test('an edit the co-manager saves while the project manager confirms the approv
   if (plan.version.status !== 'draft') await trpc(page.request, 'plans.newVersion', { documentId: plan.documentId }, 'mutation');
   await page.goto('/plan/plans/charter');
   await expect(heading(page, 'Charter')).toBeVisible();
-  await page.getByRole('button', { name: 'Approve without it' }).click();
+  await page.getByRole('button', { name: 'Approve without a second opinion' }).click();
   const dialog = page.getByRole('dialog', { name: /^Approve version \d+$/ });
   await expect(dialog.getByText('It hasn’t had a second opinion.')).toBeVisible();
 
@@ -799,7 +799,7 @@ test('an edit the co-manager saves while the project manager confirms the approv
   // Having seen the change, the project manager approves it.
   await dialog.getByRole('button', { name: 'Go back' }).click();
   await expect(dialog).toBeHidden();
-  await page.getByRole('button', { name: 'Approve without it' }).click();
+  await page.getByRole('button', { name: 'Approve without a second opinion' }).click();
   await dialog.getByRole('button', { name: 'Approve it' }).click();
   await expect(page.getByText('Approved. The team and the sponsor can read it').first()).toBeAttached();
   await expect(page.getByRole('heading', { name: 'Approved', exact: true })).toBeVisible();
@@ -880,7 +880,7 @@ test('what a colleague writes in a plan meanwhile is shown under a gap that is f
     },
   );
   await fill([theirs, '']);
-  const keep = panel.getByRole('button', { name: 'Keep them' });
+  const keep = panel.getByRole('button', { name: 'Save', exact: true });
   await keep.click();
   hold = false;
   await expect(panel.getByRole('alert')).toContainText('Someone changed “Solution design document” while you were writing.');
@@ -902,7 +902,7 @@ test('what a colleague writes in a plan meanwhile is shown under a gap that is f
   const there = `${was} Hana’s: the date the client confirms holds.`;
   await elsewhere('acceptance', (now: object) => ({ ...now, text: there }));
   await expect(card.getByText(`Now: ${there}`, { exact: true })).toBeVisible();
-  const change = card.getByRole('button', { name: 'Keep the words' });
+  const change = card.getByRole('button', { name: 'Save the words' });
   await change.click();
   await expect(card.getByRole('alert')).toContainText('Someone changed “How acceptance works” while you were writing.');
   expect((await sections()).acceptance!.text).toBe(there);

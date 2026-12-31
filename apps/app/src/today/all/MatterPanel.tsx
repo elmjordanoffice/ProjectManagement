@@ -24,7 +24,7 @@ export function OverTheList({ over, visitOf, onClose }: { over: OverList | null;
   if (!last) return null;
   return (
     <InProject projectId={last.projectId}>
-      {'form' in last ? <Forms over={over && last.form} onClose={onClose} /> : <OneMatter key={`${last.projectId} ${last.matter}`} projectId={last.projectId} matter={last.matter} name={last.name} open={over !== null} visit={visitOf(last.projectId)} onClose={onClose} />}
+      {'form' in last ? <Forms over={over && last.form} onClose={onClose} /> : <OneMatter key={`${last.projectId} ${last.matter}`} projectId={last.projectId} matter={last.matter} name={last.name} leaves={last.leaves} open={over !== null} visit={visitOf(last.projectId)} onClose={onClose} />}
     </InProject>
   );
 }
@@ -32,6 +32,7 @@ export function OverTheList({ over, visitOf, onClose }: { over: OverList | null;
 interface OneOf {
   matter: string;
   name: string;
+  leaves: boolean;
   open: boolean;
   onClose: () => void;
 }
@@ -48,7 +49,7 @@ function OneMatter({ projectId, visit, ...one }: OneOf & { projectId: string; vi
   );
 }
 
-function Answered({ of, name, open, onClose }: OneOf & { of: Matter }) {
+function Answered({ of, name, leaves, open, onClose }: OneOf & { of: Matter }) {
   const { over, visit } = useDayPage();
   const kept = visit.of(of.key).did !== null;
   // What it did is said in the row, in the place of its button.
@@ -67,14 +68,14 @@ function Answered({ of, name, open, onClose }: OneOf & { of: Matter }) {
   }
   return (
     <Panel open={open} onClose={onClose} title={name} fills>
-      <View style={{ paddingTop: 8 }}>{of.kind === 'look_back' ? <LookBack of={of} /> : of.kind === 'own' || of.kind === 'asked' ? <OwnWork taskId={of.kind === 'own' ? of.commitment.taskId : of.taskId} onClose={onClose} /> : null}</View>
+      <View style={{ paddingTop: 8 }}>{of.kind === 'look_back' ? <LookBack of={of} /> : of.kind === 'own' || of.kind === 'asked' ? <OwnWork taskId={of.kind === 'own' ? of.commitment.taskId : of.taskId} leaves={leaves} onClose={onClose} /> : null}</View>
     </Panel>
   );
 }
 
 const COMING = [{ kind: 'title' }, { kind: 'drawing', height: 160 }, { kind: 'button' }] as const;
 
-function OwnWork({ taskId, onClose }: { taskId: string; onClose: () => void }) {
+function OwnWork({ taskId, leaves, onClose }: { taskId: string; leaves: boolean; onClose: () => void }) {
   const { locale } = useLook();
   const { day } = useDayPage();
   const { plan } = day;
@@ -86,7 +87,7 @@ function OwnWork({ taskId, onClose }: { taskId: string; onClose: () => void }) {
   if (failed) return <NotLoaded error={failed.error} onRetry={() => void failed.refetch()} />;
   if (!work.data || !c) return <Awaited looked={looked} reading={work} blocks={COMING} />;
   if (!day.calendar) return <Loading blocks={COMING} />;
-  return <Question c={c} by={askerOf(work.data)} onSent={onClose} />;
+  return <Question c={c} by={askerOf(work.data)} leaves={leaves} onSent={onClose} />;
 }
 
 function Decide({ of }: { of: Extract<Matter, { kind: 'decide' }> }) {

@@ -97,6 +97,7 @@ export function pathOfMine(work: Work, late: readonly Commitment[], from: PathFr
   const tasks = late.map((c): MatterTask => ({
     taskId: c.taskId,
     name: c.name,
+    milestone: c.milestone,
     due: c.due,
     otherDue: c.otherDue,
     daysLate: calendarDaysBetween(c.due, work.today),
