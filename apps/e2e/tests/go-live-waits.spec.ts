@@ -119,12 +119,13 @@ for (const [locale, presses] of [
     await lastOpen();
     expect(await words(page)).not.toMatch(holds);
 
-    // What comes before it is chosen in the milestone's own panel.
+    // What comes before it is chosen in the milestone's own panel, which opens where a task is found and says whose it is.
     await read(page, pages.plan);
     await choose.click();
-    await expect(page.getByRole('dialog', { name: STONE })).toBeVisible();
+    const panel = page.getByRole('dialog').filter({ hasText: STONE });
+    await expect(panel.getByRole('textbox').or(panel.getByRole('searchbox')).or(panel.getByRole('combobox')).first()).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(page.getByRole('dialog', { name: STONE })).toHaveCount(0);
+    await expect(panel).toHaveCount(0);
 
     // One press, and it waits for the last of the work.
     await read(page, pages[presses]);

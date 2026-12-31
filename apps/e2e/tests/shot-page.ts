@@ -52,6 +52,14 @@ export async function todayReady(page: Page, ar: boolean): Promise<void> {
   await expect(darkTile(page).getByRole('heading', { level: 2 }).first()).toBeVisible();
 }
 
+/** The same for a day that has no dark tile: nothing is asked of its reader yet, and the page opens with what comes next. */
+export async function quietToday(page: Page, ar: boolean): Promise<void> {
+  await whole(page, wordsOf(ar).m.nav.spaces.today);
+  await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('heading', { level: 2 }).first()).toBeVisible();
+  await expect(darkTile(page)).toHaveCount(0);
+}
+
 /** Opens one of the panels that the foot of Today leads to. */
 export async function fromFoot(page: Page, ar: boolean, button: string, title = button): Promise<Locator> {
   await todayReady(page, ar);
