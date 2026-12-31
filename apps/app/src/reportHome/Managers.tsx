@@ -9,7 +9,7 @@ import { useReadiness } from '../plans/data';
 import { useReportsList } from '../reports/data';
 import { NewReport } from '../reports/page/NewReport';
 import { NothingOwed, Owed, useOwed } from '../reports/page/Owed';
-import { leadOf, type Reports } from '../reports/page/compose';
+import { leadOf, toShow, type Reports } from '../reports/page/compose';
 import { reportsTitle } from '../reports/page/words';
 import { PAGE_HREF } from '../shell/nav';
 import { useTurn } from '../state/goOn';
@@ -19,7 +19,7 @@ import { forWords, whyLines } from '../status/words';
 import { untilHere } from '../ui/untilHere';
 import { Against, Sums } from './Against';
 import { lanesOf, sponsorSees } from './compose';
-import { Areas, Asks, ManagedReports, PagesOnPhone, reportsToShow, StagesTile, type PageFacts } from './Tiles';
+import { Areas, Asks, FEW, ManagedReports, PagesOnPhone, StagesTile, type PageFacts } from './Tiles';
 
 /** What the sponsor sees and what is owed to them, for the project manager and the co-manager. */
 export function Managers({ stage }: { stage: Stage }) {
@@ -56,7 +56,7 @@ export function Managers({ stage }: { stage: Stage }) {
   // The reports lead where nothing of the sponsor's stands before them.
   const second = !!unasked || asks.length > 0;
   const first = owed.nothing ? 'full' : 'lead';
-  const shows = reports && reportsToShow(reports);
+  const shows = reports && toShow(reports, FEW);
   const theirs = (size: 'lead' | 'full') =>
     shows ? (
       <ManagedReports of={reports} shows={shows} approves={projectRole === 'manager'} size={size} />

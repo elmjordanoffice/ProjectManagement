@@ -11,7 +11,7 @@ import { lineOf } from '../health/words';
 import { DatedRow, DayCards, PageTiles, Row, Rows, StonesKey, Tile, useLook, Words } from '../kit';
 import { WaitingRow } from '../reports/page/ReportsView';
 import { SentRow } from '../reports/page/ListOfReports';
-import { daysOf, leadOf, othersWaiting, type Reports } from '../reports/page/compose';
+import type { Reports, ToShow } from '../reports/page/compose';
 import { REPORTS_PAGE } from '../reports/page/hrefs';
 import { dayCard, reportsTitle, sentToYou } from '../reports/page/words';
 import { useReadiness } from '../plans/data';
@@ -25,7 +25,7 @@ import { initialsOf } from '../ui/initials';
 import { untilHere } from '../ui/untilHere';
 
 /** What stands on a tile that opens a page: a few of them, and the rest there. */
-const FEW = 3;
+export const FEW = 3;
 
 /** What each page of Report says at its own head, in a few words. `needs`: something of it waits for the reader. */
 export type PageFacts = Partial<Record<string, { words: string; needs?: boolean } | null>>;
@@ -69,18 +69,8 @@ export function Asks({ asks, sponsor, today, size }: { asks: readonly SponsorAsk
   );
 }
 
-/** What there is to show of the managers' reports: the ones that wait, or else the days of the last and the next. Null while there is neither. */
-export function reportsToShow(of: Reports) {
-  const lead = leadOf(of);
-  const waiting = [...('report' in lead && lead.report ? [lead.report] : []), ...othersWaiting(of, lead)];
-  // A day that went by with nothing prepared has no report to open, so the days themselves are shown.
-  if (waiting.length > 0 && !(lead.is === 'late' && !lead.report)) return { lead, waiting, days: [] };
-  const days = daysOf(of, FEW);
-  return days.length > 0 ? { lead, waiting: [], days } : null;
-}
-
 /** The managers' reports: how many wait and for what, or the day of the next. White, so that only the decisions that wait for the sponsor are in yellow. */
-export function ManagedReports({ of, shows: { lead, waiting, days }, approves, size }: { of: Reports; shows: NonNullable<ReturnType<typeof reportsToShow>>; approves: boolean; size: TileSize }) {
+export function ManagedReports({ of, shows: { lead, waiting, days }, approves, size }: { of: Reports; shows: ToShow; approves: boolean; size: TileSize }) {
   const { layout, locale, m } = useLook();
   const title = m.reports.page.title;
   return (
