@@ -208,7 +208,9 @@ test('a client or vendor representative sees the stage strip alone, never the pr
 test('shows the parties and people on the project', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/plan/team');
   await expectPage(page, 'Team and roles');
-  await expect(heading(page, /people\s*in three parties$/)).toBeVisible();
+  // The page opens with what waits for her: who can't sign in yet. How many are on it, and for how many parties, stands beside it.
+  await expect(heading(page, /people\s*can’t sign in yet$/)).toBeVisible();
+  await expect(page.getByText(/^\d+ people, 3 parties$/)).toBeVisible();
   for (const party of ['Sarab Systems', 'Qamar Health Cluster', 'Bayan Hosting']) {
     await expect(page.getByRole('heading', { name: party })).toBeVisible();
   }

@@ -11,7 +11,7 @@ import { piecesOf, standing, type Shown } from '@/commitments/page/view';
 import type { OwnCommitment, PartyData } from '@/commitments/data';
 import { oweRows } from '@/commitments/party';
 import { Loading, Nothing, NotLoaded, useLook, Workbench } from '@/kit';
-import { NO_FILTERS, type Filters } from '@/tasks/filters';
+import { activeCount, filterNames, NO_FILTERS, type Filters } from '@/tasks/filters';
 import { useSay, type Stories } from '../story';
 import { useAsksOf } from './p3Asks';
 import { inFrame } from './p3Frame';
@@ -32,13 +32,15 @@ interface At extends PlanAs {
   asked?: boolean;
   saying?: string;
   filtering?: boolean;
+  /** Whose, chosen in the filter before the list is opened. */
+  narrowed?: boolean;
   exportFailed?: string;
   exporting?: boolean;
   trend?: TrendPanelProps['read'];
 }
 
-function Commitments({ view: first = 'people', who: whom, show: kind = 'all', manages = true, dated = false, asked = false, saying = undefined, filtering = false, exportFailed, exporting = false, trend, ...as }: At) {
-  const { locale } = useLook();
+function Commitments({ view: first = 'people', who: whom, show: kind = 'all', manages = true, dated = false, asked = false, saying = undefined, filtering = false, narrowed = filtering, exportFailed, exporting = false, trend, ...as }: At) {
+  const { locale, m } = useLook();
   const w = commitmentPageWords(locale, TODAY);
   const data = commitmentsOf(as);
   const plan = planOf(as);
@@ -48,9 +50,10 @@ function Commitments({ view: first = 'people', who: whom, show: kind = 'all', ma
   const [show, setShow] = useState(kind);
   const [open, setOpen] = useState(saying ?? null);
   const [filter, setFilter] = useState(filtering);
-  const [filters, setFilters] = useState<Filters>(filtering ? { ...NO_FILTERS, people: ['tariq'] } : NO_FILTERS);
+  const [filters, setFilters] = useState<Filters>(narrowed ? { ...NO_FILTERS, people: ['tariq'] } : NO_FILTERS);
   const asks = useAsksOf(manages, asked ? ['7'] : []);
   const piece = open ? pieces.byId.get(open)! : null;
+  const choices = { people: data.people.map((p) => ({ id: p.id, name: p.name })), parties: data.parties.map((p) => ({ id: p.id, name: p.name })), phases: plan.filter((t) => t.summary).map((t) => ({ id: t.id, name: t.name })), myPersonId: data.myPersonId };
   return (
     <CommitmentsView
       w={w}
@@ -64,7 +67,7 @@ function Commitments({ view: first = 'people', who: whom, show: kind = 'all', ma
       }}
       show={show}
       onShow={setShow}
-      filtered={{ rows: pieces.all.filter((c) => !filters.people.length || c.owners.some((p) => filters.people.includes(p.id))), on: filters.people.length, open: filter, onOpen: () => setFilter(true), onClear: () => setFilters(NO_FILTERS) }}
+      filtered={{ rows: pieces.all.filter((c) => !filters.people.length || c.owners.some((p) => filters.people.includes(p.id))), on: activeCount(filters), names: filterNames(filters, choices, { m, locale }), open: filter, onOpen: () => setFilter(true), onClear: () => setFilters(NO_FILTERS) }}
       asks={asks}
       sayFor={(c) => (c.state === 'late' && c.group === 'own' ? (c.owners.find((p) => p.id === data.myPersonId || (manages && !p.account))?.id ?? null) : null)}
       onSay={setOpen}
@@ -94,7 +97,7 @@ function Commitments({ view: first = 'people', who: whom, show: kind = 'all', ma
         w={w}
         open={filter}
         onClose={() => setFilter(false)}
-        choices={{ people: data.people.map((p) => ({ id: p.id, name: p.name })), parties: data.parties.map((p) => ({ id: p.id, name: p.name })), phases: plan.filter((t) => t.summary).map((t) => ({ id: t.id, name: t.name })), myPersonId: data.myPersonId }}
+        choices={choices}
         filters={filters}
         onChange={setFilters}
         saved={[]}
@@ -204,6 +207,7 @@ const stories: Stories = {
   list: at({ view: 'list' }),
   late: at({ view: 'list', show: 'late' }),
   filters: at({ view: 'list', filtering: true }),
+  narrowed: at({ view: 'list', narrowed: true }),
   parties: at({ view: 'parties' }),
   finished: at({ view: 'list', finished: true }),
   long: at({ who: 'yousef', long: LONG }),

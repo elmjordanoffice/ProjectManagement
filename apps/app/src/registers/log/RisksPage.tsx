@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, usePathname, useRouter, type Href } from 'expo-router';
-import { entryLabel, RAID_KINDS, type RaidKind } from '@almodeer/domain';
+import { calendarDaysBetween, entryLabel, RAID_KINDS, type RaidKind } from '@almodeer/domain';
 import { interpolate, riskPageWords, type RiskPageWords } from '@almodeer/i18n';
 import { Act, Acts, Awaited, Brief, Facts, Filter, Loading, Nothing, NotLoaded, NotShared, OpenList, Showing, StonesKey, useInFrame, useLook, useTell, Words } from '../../kit';
 import { Round } from '../../kit/parts/Choosing';
 import { land } from '../../kit/parts/landing';
+import { Bits } from '../../health/Bits';
 import { useLooked } from '../../lib/looked';
 import { PlusIcon } from '../../ui/icons';
 import { useTaskSheet } from '../../plan/TaskSheet';
@@ -194,7 +195,7 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
       <OpenList
         open={open}
         onOpen={openAt}
-        groups={groups.map((g) => ({ id: g.id, title: w.groups[g.id], entries: g.entries.map((x) => listed(x, w)) }))}
+        groups={groups.map((g) => ({ id: g.id, title: w.groups[g.id], entries: g.entries.map((x) => listed(x, w, page.log.today)) }))}
         above={
           <View>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
@@ -271,13 +272,13 @@ const addressOf = (show: Show, entry?: string): string => {
 };
 const tableHref = (show: Show) => (show === 'all' ? TABLE : `${TABLE}?show=${show}`);
 
-const listed = ({ entry: e, date }: Dated, w: RiskPageWords) => {
+const listed = ({ entry: e, date }: Dated, w: RiskPageWords, today: string) => {
   const state = stoneOf(e);
   return {
     id: e.id,
     name: e.title,
     state,
     said: state === 'done' ? w.groups.closed : state === 'none' ? w.key.open : w.key[state],
-    note: e.state === 'draft' ? w.unconfirmed[e.kind as RaidKind] : e.open ? <Facts of={w.entryNote({ lacks: lacksWho(e), on: date.on, for: date.for, asks: e.asksIfHeld })} /> : e.closedOn ? w.day(e.closedOn) : w.groups.closed,
+    note: e.state === 'draft' ? w.unconfirmed[e.kind as RaidKind] : e.open ? <Facts of={w.entryNote({ lacks: lacksWho(e), on: date.on, for: date.for, past: date.on ? calendarDaysBetween(date.on, today) : 0, asks: e.asksIfHeld }).map((said, i) => <Bits key={i} of={said} />)} /> : e.closedOn ? w.day(e.closedOn) : w.groups.closed,
   };
 };

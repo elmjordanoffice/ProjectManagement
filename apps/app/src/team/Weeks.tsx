@@ -43,7 +43,7 @@ export const NothingPlanned = ({ w }: { w: TeamPageWords }) => (
 );
 
 /** Somebody's planned work in the weeks ahead, or that there is none: an empty chart would read as free time. What is over the days there are is said in words, never in a colour. */
-export function Weeks({ of, starts, tasks, today, w, onTask }: { of: LoadPerson; starts: readonly string[]; tasks: Parameters<typeof leftOut>[0]; today: string; w: TeamPageWords; onTask: (id: string) => void }) {
+export function Weeks({ of, starts, tasks, today, told = false, w, onTask }: { of: LoadPerson; starts: readonly string[]; tasks: Parameters<typeof leftOut>[0]; today: string; /** The page has said already that they are too full. */ told?: boolean; w: TeamPageWords; onTask: (id: string) => void }) {
   const weeks = weeksOf(of);
   const over = overOf(weeks, starts);
   const [first, ...rest] = leftOut(tasks, of.personId, today);
@@ -62,7 +62,7 @@ export function Weeks({ of, starts, tasks, today, w, onTask }: { of: LoadPerson;
       ) : (
         <NothingPlanned w={w} />
       )}
-      {over ? <Words as="small">{w.overOf(over)}</Words> : null}
+      {over && !told ? <Words as="small">{w.overOf(over)}</Words> : null}
       {first ? (
         <View>
           <Words as="note" weight="600" record>

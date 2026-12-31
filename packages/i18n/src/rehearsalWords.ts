@@ -58,6 +58,8 @@ export function signSentence(locale: Locale, sign: SignWordsInput, { forReader =
     case 'party_task_on_critical_path':
       return (f.workingDays ?? 0) > 0 ? pluralise(locale, w.party_task_near_critical_path, f.workingDays!, base) : interpolate(w.party_task_on_critical_path, base);
     case 'no_room_before_date':
+      // While the contract gives two dates, neither is the one it is counted against.
+      if (forReader && f.altDate) return interpolate(w.no_room_two_dates, { ...base, altDate: d(f.altDate) });
       if (f.side === 'on') return interpolate(w.no_room_on_date, base);
       return pluralise(locale, f.side === 'after' ? w.no_room_after_date : w.no_room_before_date, f.workingDays ?? 0, base);
     case 'penalty_on_tight_date':

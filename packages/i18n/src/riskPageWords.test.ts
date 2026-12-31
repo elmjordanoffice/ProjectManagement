@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dependencyLetter, riskPageWords } from './riskPageWords';
+import { slipText } from './slipWords';
 
 const TODAY = '2027-03-10';
 const en = riskPageWords('en', TODAY);
@@ -20,11 +21,15 @@ describe('the words of Risks and issues', () => {
   });
 
   it('say what an entry lacks before its date, and start with a capital whichever comes first', () => {
-    expect(en.entryNote({ lacks: 'owner', on: '2027-03-15', for: 'need', asks: false })).toEqual(['No owner', 'needed by 15 March']);
-    expect(en.entryNote({ lacks: null, on: '2027-03-15', for: 'act', asks: false })).toEqual(['To act on by 15 March']);
-    expect(en.entryNote({ lacks: null, on: null, for: 'review', asks: false })).toEqual(['No review date']);
-    expect(en.entryNote({ lacks: null, on: '2027-03-01', for: 'check', asks: true })).toEqual(['The work on it is done: did it hold?']);
-    expect(ar.entryNote({ lacks: 'verifier', on: '2027-01-10', for: 'check', asks: false })).toEqual(['لم يُسمَّ من يتحقق منه', 'للتحقق بحلول 10 يناير']);
+    const note = (w: typeof en, of: Partial<Parameters<typeof en.entryNote>[0]>) => w.entryNote({ lacks: null, on: null, for: 'check', past: 0, asks: false, ...of });
+    expect(note(en, { lacks: 'owner', on: '2027-03-15', for: 'need' }).map(slipText)).toEqual(['Needed by 15 March', 'No owner']);
+    expect(note(en, { on: '2027-03-15', for: 'act' }).map(slipText)).toEqual(['To act on by 15 March']);
+    expect(note(en, { for: 'review' }).map(slipText)).toEqual(['No review date']);
+    expect(note(en, { on: '2027-03-01', past: 9, asks: true }).map(slipText)).toEqual(['The work on it is done']);
+    // How long ago it was to be done stands out, and agrees in Arabic with what is late.
+    expect(note(en, { on: '2027-03-01', past: 9 })).toEqual([[{ words: 'To check by 1 March, ' }, { words: '9 days late', strong: true, late: true }]]);
+    expect(note(ar, { lacks: 'verifier', on: '2027-01-10', past: 59 }).map(slipText)).toEqual(['للتحقق بحلول 10 يناير، متأخر 59 يومًا', 'لم يُسمَّ من يتحقق منه']);
+    expect(note(ar, { on: '2027-01-25', for: 'need', past: 44 }).map(slipText)).toEqual(['مطلوبة بحلول 25 يناير، متأخرة 44 يومًا']);
   });
 
   it('say a stretch of days in weeks where it is whole weeks', () => {
@@ -46,7 +51,7 @@ describe('the words of Risks and issues', () => {
   });
 
   it('say how late an entry is and what an earlier project’s lesson cost', () => {
-    expect([en.lateBy(1), en.lateBy(59), ar.lateBy(2), ar.lateBy(59)]).toEqual(['1 day late', '59 days late', 'متأخر يومين', 'متأخر 59 يومًا']);
+    expect([en.pastBy('check', 1), en.pastBy('need', 59), ar.pastBy('check', 2), ar.pastBy('check', 59), ar.pastBy('review', 2)]).toEqual(['1 day late', '59 days late', 'متأخر يومين', 'متأخر 59 يومًا', 'متأخرة يومين']);
     expect([en.lessonSaid({ kind: 'cost', sum: 'SAR 64,000' }), en.lessonSaid(null)]).toEqual(['Last time this cost SAR 64,000', 'An earlier project learned from this']);
   });
 });

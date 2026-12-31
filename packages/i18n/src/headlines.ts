@@ -567,7 +567,7 @@ export const headlines = {
     /** Decisions due within two weeks. The date is the last of them. */
     due: form<{ n: number; by: string }>(
       ({ n, by }, on) => [`${opening(word(n))}${NB}${n === 1 ? 'decision' : 'decisions'} due`, `by ${on(by)}`],
-      ({ n, by }, on) => [counted(n, ['قرار مطلوب', 'قراران مطلوبان', 'قرارات مطلوبة', 'قرارًا مطلوبًا', 'قرار مطلوب']), `حتى ${on(by)}`],
+      ({ n, by }, on) => [counted(n, ['قرار مطلوب', 'قراران مطلوبان', 'قرارات مطلوبة', 'قرارًا مطلوبًا', 'قرار مطلوب']), `بحلول ${on(by)}`],
     ),
     /** None is past or due soon, and the day to look back on some has come. */
     back: form<{ n: number }>(
@@ -678,6 +678,16 @@ export const headlines = {
     who: form<{ people: number; parties: number }>(
       ({ people, parties }) => [atStart(people, 'person', 'people'), `in ${word(parties)} ${parties === 1 ? 'party' : 'parties'}`],
       ({ people, parties }) => [counted(people, PERSON), `في ${spelt(parties, PARTY_OF)}`],
+    ),
+    /** For whoever brings people in: some of the project can't open it yet. */
+    shut: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'person', 'people'), 'can’t sign in yet'],
+      ({ n }) => [counted(n, PERSON), `لا ${pick(n, ['يمكنه', 'يمكنهما', 'يمكنهم', 'يمكنهم'])} الدخول بعد`],
+    ),
+    /** For the managers: some have more planned than their weeks hold. */
+    over: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'person has', 'people have'), 'too much planned'],
+      ({ n }) => [counted(n, PERSON), 'بعمل يفوق أيام الأسبوع'],
     ),
     /** Nobody else is on the project. */
     alone: fixed(['Only you so far'], ['لا أحد غيرك بعد']),

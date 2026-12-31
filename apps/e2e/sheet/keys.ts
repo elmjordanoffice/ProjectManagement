@@ -904,7 +904,7 @@ const checks: Check[] = [
     story: 'p3-decisions/demo',
     width: 390,
     run: async (page, lang) => {
-      const add = page.getByRole('button', { name: pick(lang, 'A question to decide', 'سؤال للبتّ فيه'), exact: true });
+      const add = page.getByRole('button', { name: pick(lang, 'Add a question', 'إضافة سؤال'), exact: true });
       const named = page.getByRole('tooltip', { includeHidden: true });
       const lies = async (press: () => Promise<unknown>) => {
         await press();
@@ -929,7 +929,7 @@ const checks: Check[] = [
       await add.focus();
       if (await lies(() => page.keyboard.press('Enter'))) return 'the keyboard opens the panel under the name of what it pressed';
       const back = asWritten((await focused(page)).name);
-      if (back !== pick(lang, 'A question to decide', 'سؤال للبتّ فيه')) return `the keyboard is on "${back}" once the panel is shut`;
+      if (back !== pick(lang, 'Add a question', 'إضافة سؤال')) return `the keyboard is on "${back}" once the panel is shut`;
       return (await drawn()) ? null : 'its name isn’t drawn when the keyboard is back on it';
     },
   },
@@ -2445,7 +2445,7 @@ const checks: Check[] = [
       await ways.nth(1).click();
       if ((await why.inputValue()) !== '') return `the second panel opened with "${await why.inputValue()}"`;
       await why.fill(words);
-      const unsaid = await answered(page, pick(lang, 'The answer is kept', 'حُفظ السبب'));
+      const unsaid = await answered(page, pick(lang, 'The answer is saved', 'حُفظ السبب'));
       if (unsaid) return unsaid;
       await page.waitForTimeout(700);
       if (!(await panel.count())) return 'the panel that was opened since is gone';
@@ -2551,6 +2551,32 @@ const checks: Check[] = [
       await main.getByRole('group', { name: pick(lang, 'Which paper', 'أي الورقتين') }).getByRole('button', { name: pick(lang, 'First email', 'أول رسالة'), exact: true }).click();
       await main.getByRole('button', { name: pick(lang, 'Only the email', 'الرسالة فقط'), exact: true }).waitFor();
       return (await main.getByRole('alert').count()) ? `the page of the email says: ${await main.getByRole('alert').first().innerText()}` : null;
+    },
+  },
+  {
+    name: 'one panel in the place of another: what went with the first never leaves the keyboard on the page under the second, where Escape isn’t the panel’s',
+    story: 'p3-team/corrected',
+    width: 1440,
+    run: async (page, lang) => {
+      const panel = page.getByRole('dialog');
+      await panel.getByRole('button', { name: pick(lang, /^Correct /, /^تصحيح بيانات /) }).click();
+      await panel.getByRole('textbox').first().fill('Zain Haddad');
+      // As a quick press on Undo in the message over it does, which goes with that press: the keyboard is nowhere while the button that saved still looks for a place.
+      await page.evaluate(() => {
+        const step = () => {
+          const at = document.activeElement;
+          if (at?.closest('[role="dialog"]') && at.matches('h2')) (at as HTMLElement).blur();
+          else requestAnimationFrame(step);
+        };
+        step();
+      });
+      await panel.getByRole('button', { name: pick(lang, 'Save', 'حفظ'), exact: true }).click();
+      await page.waitForFunction(() => document.activeElement !== document.body && !document.activeElement?.matches('button'), undefined, { timeout: 8000 });
+      const under = await page.evaluate(() => (document.activeElement?.closest('[role="dialog"]') ? null : document.activeElement?.textContent));
+      if (under !== null) return `the keyboard is on "${under}", under the panel`;
+      await page.keyboard.press('Escape');
+      await panel.waitFor({ state: 'detached', timeout: 3000 }).catch(() => undefined);
+      return (await panel.count()) ? 'Escape leaves the panel open' : null;
     },
   },
   {

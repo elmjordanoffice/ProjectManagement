@@ -195,11 +195,13 @@ function Body({ read, acts, w, stage, onPanel, onSelf, offered }: BodyProps) {
         {stage === 'waits' ? null : written}
         {/* What was decided comes before the day to look back on it; how it turned out, before what was chosen. */}
         {stage === 'decided' ? chosen : null}
+        {/* What is late, and by how much, is read before it is answered. */}
+        {of.slip && !after ? behind : null}
         {does}
         {stage === 'decided' ? null : chosen}
         {stage === 'waits' ? written : null}
         {ifs}
-        {behind}
+        {of.slip && !after ? null : behind}
       </View>
     );
   const even = stage === 'own' || stage === 'answer' || stage === 'ready';
