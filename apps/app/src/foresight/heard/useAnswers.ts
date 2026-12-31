@@ -6,7 +6,7 @@ import { freshen } from '../../lib/freshen';
 import { rereadMatters } from '../../lib/reread';
 import { useTRPC, useTRPCClient } from '../../lib/trpc';
 import { useDid } from '../../state/history';
-import type { Settled, Silent } from './read';
+import { standAgain, type Settled, type Silent } from './read';
 
 /** What was done about a silence here: its words, and the way back. */
 export interface Did {
@@ -86,8 +86,8 @@ export function useAnswers(projectId: string, w: HeardWords): Answers {
       async () => {
         await keeping;
         await client.notHeard.takeBack.mutate({ projectId, answerIds: ids! });
-        await fresh();
         hide();
+        await fresh();
       },
       async () => {
         ids = await answer();
@@ -129,7 +129,10 @@ export function useAnswers(projectId: string, w: HeardWords): Answers {
           };
           show();
         },
-        () => setSettled(others),
+        () => {
+          qc.setQueryData(trpc.notHeard.list.queryKey({ projectId }), (was) => was && { ...was, lines: standAgain(was.lines, { ...silent, at }) });
+          setSettled(others);
+        },
       );
     },
     askOwners: (key) =>
