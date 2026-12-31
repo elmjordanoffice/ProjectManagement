@@ -5,6 +5,20 @@
 import { springAt } from '../kit/frame/smooth';
 import type { Ends } from './hand';
 
+/** What puts a bar drawn at `drawn` where the eye should have it: how much longer it is, and how far its box goes, counted from the reading side. */
+export function over(drawn: Ends, eye: Ends, box: { x: number; width: number }): { scale: number; shift: number } {
+  const long = drawn[1] - drawn[0];
+  const scale = long > 0 ? (eye[1] - eye[0]) / long : 1;
+  const middle = box.x + box.width / 2;
+  return { scale, shift: eye[0] - middle - scale * (drawn[0] - middle) };
+}
+
+/** A bar's two ends as an element that is drawn at `drawn` has to stand for the eye to have them at `eye`. */
+export const looks = (drawn: Ends, eye: Ends, box: { x: number; width: number }, way: 1 | -1) => {
+  const { scale, shift } = over(drawn, eye, box);
+  return { translate: `${(way * shift).toFixed(2)}px`, scale: `${scale.toFixed(4)} 1` };
+};
+
 export interface Spring {
   /** How soon it answers, in seconds. */
   soon: number;
@@ -34,9 +48,11 @@ export const LIFT = 11;
 const APART = 28;
 const MOST = 7;
 /** The links are seen one step after the other. */
-export const TIES = { waits: 40, apart: 45, comes: 150, stays: 260, goes: 300, strength: 0.8 } as const;
+export const TIES = { waits: 40, apart: 45, comes: 150, stays: 100, goes: 200, strength: 0.8 } as const;
 /** The words of the bar in the hand go this soon: the bubble says its day. */
 export const HUSH = 90;
+/** Words that were away while their bar went elsewhere come back this soon once it stands. */
+export const BACK = 90;
 /** The bars that don't hang on it take a quieter tone, and have their own again. */
 export const DIMS = 150;
 /** That tone. No word beside them has it: whoever reads one goes on reading. */

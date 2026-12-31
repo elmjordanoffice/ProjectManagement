@@ -23,7 +23,7 @@ export const Ties = memo(function Ties({ of }: { of: readonly Tie[] }) {
   return (
     <View {...mark({ ties: '' })} style={{ position: 'absolute', top: 0, start: 0, opacity: TIES.strength }}>
       {of.map(({ id, to, end, step, at: { x, y, width, height, d } }) => (
-        <View key={id} {...mark({ tie: id, to, end, step: String(step) })} style={{ position: 'absolute', top: y, start: x, width, height, transform: rtl ? [{ scaleX: -1 }] : undefined }}>
+        <View key={id} {...mark({ tie: id, to, end, step: String(step), lies: `${x} ${x + width}` })} style={{ position: 'absolute', top: y, start: x, width, height, transform: rtl ? [{ scaleX: -1 }] : undefined }}>
           <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
             <Path d={d} fill="none" stroke={c.planned} strokeWidth={1.5} strokeLinecap="round" />
           </Svg>

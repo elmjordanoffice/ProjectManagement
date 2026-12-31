@@ -79,7 +79,7 @@ export const whatIfPageEn = {
     inTime: 'It is needed by {date}, so it would come in time.',
     noNeed: 'The plan gives no day it is needed by.',
     clause: 'The contract asks for it in {clause}.',
-    slips: 'That task starts {days} later than it would.',
+    slips: 'That task ends {days} later than it would.',
     off: plural({ one: 'It takes 1 working day out of the plan.', other: 'It takes {count} working days out of the plan.' }),
     offNone: 'Nobody works on those days in the plan, so nothing moves.',
     week: 'The plan works {days}.',

@@ -340,7 +340,9 @@ const DAY_FIELDS: readonly string[] = ['dates', 'duration', 'constraint'];
 async function movedLine(r: Reading): Promise<{ line: SinceLine | null; causes: Set<string> }> {
   const rows = (
     await r.tx.execute<{ task_id: string; start_was: string; finish_was: string; cause_id: string | null; at: Date }>(
-      sql`select task_id, start_was::text, finish_was::text, cause_id, at from app.my_moves(${r.projectId}, ${r.seenAt})`,
+      // A list is cleared to the millisecond, and what was in it is behind the reader to the last microsecond of that one: the days
+      // that work had are those it had when they last looked.
+      sql`select task_id, start_was::text, finish_was::text, cause_id, at from app.my_moves(${r.projectId}, ${r.seenAt}::timestamptz + interval '999 microseconds')`,
     )
   ).rows;
   const moved = rows
