@@ -849,7 +849,8 @@ test.describe('the way back on a phone', () => {
   });
 
   test('Knowledge is in no tab, so a phone’s bar keeps its tabs there while the page is read', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 664 });
+    // Short enough for this short page to be read down.
+    await page.setViewportSize({ width: 390, height: 480 });
     await signInAs(page, USERS.layla.email, '/knowledge');
     const bar = page.getByRole('navigation');
     await expect(page.getByRole('main').getByRole('heading').first()).toBeVisible();
