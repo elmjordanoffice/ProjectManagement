@@ -167,11 +167,11 @@ describe('sign-in from the phone app', () => {
     const app = copy(everyone);
     const at = await comeBack(app, { sub: 'phone', email: 'phone@own.example', email_verified: true, name: 'Somebody Travelling' });
     expect(at.href.startsWith(`${PHONE.back}?`)).toBe(true);
-    const cookie = /almodeer\.session_token=[^;]+/.exec(at.searchParams.get('cookie')!)![0];
+    const cookie = /(?:__Secure-)?almodeer\.session_token=[^;]+/.exec(at.searchParams.get('cookie')!)![0];
     expect((await who(app, cookie)).user).toMatchObject({ email: 'phone@own.example' });
     const out = await app.fetch(new Request('http://localhost:8787/api/auth/sign-out', { method: 'POST', headers: { 'content-type': 'application/json', cookie, ...PHONE.headers }, body: '{}' }));
     expect(out.status).toBe(200);
-    expect(await client(app, cookie, null).me.get.query()).toBeNull();
+    await expect(who(app, cookie)).rejects.toThrow('signInRequired');
   });
 
   it('says why not, and hands over no session', async () => {

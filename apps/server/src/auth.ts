@@ -140,6 +140,9 @@ export function createAuth(env: Env, authPool: pg.Pool) {
       database: { generateId: () => uuidv7() },
       cookiePrefix: 'almodeer',
       useSecureCookies: env.NODE_ENV === 'production' || new URL(env.BETTER_AUTH_URL).protocol === 'https:',
+      // Where a sign-in may lead back to, and from where it may be asked for: only this copy's address and the phone app. The
+      // library leaves the question out by its own reading too, wherever a host has a variable named TEST.
+      ...(env.NODE_ENV === 'test' ? {} : { disableOriginCheck: false }),
     },
     databaseHooks: {
       user: {
