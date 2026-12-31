@@ -613,7 +613,7 @@ test('R7, continued: the rhythms decided from the options code words, a slip fro
   await expect(main.getByText(/The new date is 14\sMay\./)).toBeVisible();
   await expect(main.getByText(/^Look back on it on 15\sMay$/)).toBeVisible();
   // Its owner reads it.
-  await switchTo(page, 'yousef', `/plan/decisions/${slipId}`);
+  await switchTo(page, 'yousef', `/run/decisions/${slipId}`);
   await expect(asked(page, slipName)).toBeVisible();
 
   // A risk raised from what the hosting decision leads to is a draft until a manager confirms it.

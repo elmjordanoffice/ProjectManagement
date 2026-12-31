@@ -84,8 +84,9 @@ export const commitments = ({ params, press = NONE, ...of }: Of = {}) =>
   });
 
 const HEARD: AppRouterOutputs['notHeard']['list'] = { today: TODAY, clientId: null, lines: [], next: [] };
+const QUIET: AppRouterOutputs['conversation']['marks'] = { channelId: 'team', mentions: { count: 0, first: null }, announcements: [], fresh: false, waiting: 0 };
 
 export const runHome = ({ press = NONE, over, ...of }: Omit<Of, 'params'> = {}) =>
-  served({ at: '/run', answers: keeps({ ...of, over: { 'notHeard.list': HEARD, 'decisions.list': listOf('demo'), ...over } }) }, function Page() {
+  served({ at: '/run', answers: keeps({ ...of, over: { 'notHeard.list': HEARD, 'decisions.list': listOf('demo'), 'conversation.marks': QUIET, ...over } }) }, function Page() {
     return createElement(Pressed, { each: press, children: createElement(RunHome) });
   });
