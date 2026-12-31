@@ -100,7 +100,7 @@ async function datesOf(tx: Tx, rows: readonly Found[]): Promise<Map<string, stri
     for (const r of (await tx.execute<{ id: string; on: string | null }>(query)).rows) if (r.on) out.set(r.id, r.on);
   };
   const entries = ids('entry');
-  if (entries.length) await read(sql`select id, coalesce(raised_on, confirmed_at::date)::text as on from register_entry where id = any(${sql.param(entries)}::uuid[])`);
+  if (entries.length) await read(sql`select id, raised_on::text as on from register_entry where id = any(${sql.param(entries)}::uuid[])`);
   const decisions = ids('decision');
   if (decisions.length) await read(sql`select id, coalesce(decided_on, raised_on)::text as on from decision where id = any(${sql.param(decisions)}::uuid[])`);
   const requests = ids('change_request');
