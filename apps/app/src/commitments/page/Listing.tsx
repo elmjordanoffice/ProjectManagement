@@ -24,8 +24,8 @@ interface ListingProps {
 const LINE = 20;
 const GROUPS: readonly CauseGroup[] = CAUSE_GROUPS;
 
-/** What comes first in a group: of what is late by itself the piece that the most waits for, as the two lists and Today have it; of what was kept the last; and of the rest whatever is due first. */
-const orderOf = (key: CauseGroup) => (a: Piece, b: Piece) => (key === 'kept' ? (b.doneOn ?? b.due).localeCompare(a.doneOn ?? a.due) : (key === 'own' ? b.downstream - a.downstream : 0) || a.due.localeCompare(b.due)) || a.row - b.row;
+/** What comes first in a group: whatever is due first, so of late work the latest, as Today and the two lists have it; and of what was kept the last. */
+const orderOf = (key: CauseGroup) => (a: Piece, b: Piece) => (key === 'kept' ? (b.doneOn ?? b.due).localeCompare(a.doneOn ?? a.due) : a.due.localeCompare(b.due)) || a.row - b.row;
 /** What its owner last said, how long ago, and to whom, where somebody wrote it down for them. */
 const saidOf = (w: CommitmentPageWords, c: Piece) => (c.word ? [w.word(c.word.confidence, c.word.on), c.word.toldTo ? interpolate(w.toldBy, { name: w.name(c.word.toldTo) }) : null].filter(Boolean).join(comma(w)) : null);
 /** How many wait for it, where that matters: something is wrong with it. */
