@@ -1041,7 +1041,7 @@ test('a client representative is not shown the plan, and is pointed to Today', a
   await expectPage(page, 'Today');
   // Their Plan lists the Team and the documents shared with them, never the Schedule.
   await openSpace(page, 'Plan');
-  await expect(mainNav(page).getByRole('link', { name: 'Team and roles', exact: true })).toBeVisible();
+  await expect(mainNav(page).getByRole('link', { name: 'People', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Schedule' })).toHaveCount(0);
   await page.goto('/plan/schedule');
   await expect(page.getByRole('heading', { name: 'This isn’t here, or it isn’t shared with you.' })).toBeVisible();
@@ -1198,7 +1198,7 @@ test('Today offers the project manager to move unfinished work, says where Go-li
   const main = page.getByRole('main');
   const offer = tile(page, /^\d+ tasks are still planned before today$/);
   // What the Schedule says of Go-live now, and what it would say.
-  await expect(offer).toContainText(/takes go-\u2060?live from 22\sAugust to 26\sSeptember\./);
+  await expect(offer).toContainText(/takes go-\u2060?live in the plan from 22\sAugust to 26\sSeptember\./);
   await offer.getByRole('button', { name: /^See all \d+$/ }).click();
   const list = page.getByRole('dialog', { name: /^\d+ tasks that would move$/ });
   await expect(list.getByRole('heading', { name: /^Planned before today/ })).toBeVisible();

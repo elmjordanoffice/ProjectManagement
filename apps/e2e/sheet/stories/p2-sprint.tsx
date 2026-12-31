@@ -178,7 +178,9 @@ const stuckToday: Mine = {
   items: mine.items.map((i, at) => (at ? { ...i, confidence: null, name: LONG } : i)),
   answer: { id: 'a', todayLine: 'Finishing the branch choice on the map.', stuck: [{ taskId: HOURS.id, line: 'Waiting for the branch hours from Wadi Ghaim.' }], version: 2 },
 };
-const idle = { ...current, sprint: null, burndown: null, items: [], next: { ...current.next!, startsOn: '2027-03-14' } } as Current;
+/** The sprint before came to more than was planned for it. */
+const grown = current.past.map((s, i) => (i ? s : { ...s, count: { unit: 'points' as const, done: 7, total: 21, added: 2, planned: 19 } }));
+const idle = { ...current, sprint: null, count: null, burndown: null, past: grown, items: [], next: { ...current.next!, startsOn: '2027-03-14' } } as Current;
 
 /** The columns as the server keeps them. A colleague lets the second hold four while the person names it. */
 const columns = board.columns.map((column, i) => keeping({ ...column }, i === 1 ? { limit: 4 } : undefined));
@@ -232,7 +234,7 @@ const stories: Stories = {
     { press: [MORE, its((w) => w.menu.columns)] },
   ),
   add: page({}, { press: [MORE, its((w) => w.menu.add)] }),
-  pastList: page({}, { press: [MORE, its((w) => w.menu.past)] }),
+  pastList: page({ 'sprints.current': { ...current, past: grown } }, { press: [MORE, its((w) => w.menu.past)] }),
   cancel: page({}, { press: [MORE, its((w) => w.menu.cancel)] }),
   close: page(noted, { press: [its((w) => w.of(w.close, sprint))] }),
   empty: page(with_(() => ({}), () => ({ items: [], count: 0 }))),
@@ -240,6 +242,7 @@ const stories: Stories = {
   loading: page({ 'sprints.current': undefined }),
   failed: page({ 'sprints.board': new Refused('INTERNAL_SERVER_ERROR') }),
   past: past(),
+  pastGrown: past({ 'sprints.one': { ...base['sprints.one'], count: grown[0]!.count } }),
   cancelled: past({ 'sprints.one': { ...base['sprints.one'], sprint: { ...base['sprints.one'].sprint, state: 'cancelled', cancelReason: 'The client asked to stop until the new licence is signed.' } } }),
   formStandup: form(StandupPanel, {}),
   formStuck: form(StandupPanel, {}, [[en.standup.levels.stuck, ar.standup.levels.stuck]]),

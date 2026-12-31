@@ -161,7 +161,7 @@ function Read({ lesson: l, readsInProject, offer }: { lesson: OrgLesson; readsIn
                 </Words>
                 {readsInProject ? (
                   <Acts>
-                    <Act href={`/plan/decisions?view=lessons&entry=${l.id}`} before={() => setProject(l.projectId, { stay: true })}>
+                    <Act href={`/run/lessons?entry=${l.id}`} before={() => setProject(l.projectId, { stay: true })}>
                       {interpolate(w.lesson.openIn, { project })}
                     </Act>
                   </Acts>

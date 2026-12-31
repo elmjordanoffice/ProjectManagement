@@ -110,11 +110,11 @@ describe('where a person was', () => {
 
   it('keeps what was pressed, and what the page keeps of itself, where a table fills the page and nothing scrolls it as a whole', () => {
     const { places, open, go } = visit();
-    const { here } = open('/plan/decisions/table');
+    const { here } = open('/run/decisions/table');
     here.own.set('table', { sort: 'question' });
     places.keep(null, { find: '[data-row="d3"]', nth: 0, top: 300 });
     places.keep(null);
-    open('/plan/decisions/d3');
+    open('/run/decisions/d3');
     const back = go(-1);
     expect(back).toMatchObject({ y: 0, back: true, pressed: { find: '[data-row="d3"]', top: 300 } });
     expect(back.own.get('table')).toEqual({ sort: 'question' });
@@ -142,7 +142,7 @@ describe('where a person was', () => {
     expect(places.cameFrom('/plan/risks')).toBe(true);
     go(-1);
     expect(places.cameFrom('/plan')).toBe(true);
-    sendOn('/plan/decisions');
+    sendOn('/run/decisions');
     expect(places.cameFrom('/plan')).toBe(true);
     expect(places.cameFrom('/plan/risks')).toBe(false);
   });

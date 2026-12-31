@@ -51,7 +51,7 @@ const course = (): Answers => {
   return {
     'closurePack.get': () => ({ ...at }),
     'closurePack.setItems': ({ items }: { items: { id: string }[] }) => to({ ...at, version: at.version + 1, sheet: { ...at.sheet, items: at.sheet.items.filter((i) => items.some((x) => x.id === i.id)) } }),
-    'closurePack.sayWhyLate': ({ reasons }: { reasons: { milestoneId: string; why: string }[] }) => to({ ...at, version: at.version + 1, sheet: { ...at.sheet, milestones: at.sheet.milestones.map((m) => ({ ...m, lateWhy: reasons.find((r) => r.milestoneId === m.id)?.why || undefined })) } }),
+    'closurePack.sayWhyLate': ({ late }: { late: { milestoneId: string; why: string }[] }) => to({ ...at, version: at.version + 1, sheet: { ...at.sheet, milestones: at.sheet.milestones.map((m) => ({ ...m, lateWhy: late.find((l) => l.milestoneId === m.id)?.why || undefined })) } }),
     'closurePack.approve': () => to(approved),
     'closurePack.reopen': () => ({ ...to(draft), composed: true }),
     'closurePack.cancel': () => to({ ...draft, state: 'cancelled', actions: nothing }),
@@ -136,7 +136,7 @@ export default {
   linkLate: link({ 'closurePack.openLink': { ...pack.link, today: '2027-04-02' } as typeof pack.link }),
   linkComing: link({ 'closurePack.openLink': undefined }),
   /** What they press to take the pack doesn't come. */
-  linkFails: link({ 'closurePack.openLink': pack.link, 'closurePack.linkFile': new Refused('INTERNAL_SERVER_ERROR', 500) }, DOWNLOAD.slice(1)),
+  linkFails: link({ 'closurePack.openLink': pack.link, 'closurePack.linkFile': new Refused('INTERNAL_SERVER_ERROR', 500) }, [['Download the pack', 'تنزيل الحزمة']]),
   linkGone: link({ 'closurePack.openLink': { available: false, organisation: 'Sarab Systems' } }),
   loading: page({}),
   notShared: page({ ...client, 'closurePack.get': new Refused('notFound', 404) }),

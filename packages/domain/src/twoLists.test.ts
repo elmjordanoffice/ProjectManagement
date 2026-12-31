@@ -12,11 +12,11 @@ function task(id: string, over: Partial<CommitmentTaskInput> = {}): CommitmentTa
 type Link = readonly [before: string, after: string, type?: CommitmentLinkInput['type']];
 
 /** The lists of one person, from a plan as the server builds it. `ends`: where the plan has a piece land. */
-function lists(who: string, tasks: CommitmentTaskInput[], between: readonly Link[], ends: Record<string, string> = {}, given: readonly string[] = []) {
+function lists(who: string, tasks: CommitmentTaskInput[], between: readonly Link[], ends: Record<string, string> = {}, given: readonly string[] = [], withheld: readonly string[] = []) {
   const links = between.map(([predecessorId, successorId, type = 'FS']) => ({ predecessorId, successorId, type }));
   const status = new Map(tasks.map((t) => [t.id, t.status]));
   const all = buildCommitments({ today: TODAY, links, checkins: [], managerPersonId: 'layla', tasks: tasks.map((t) => ({ ...t, waitingOn: waitingOnOf(links.filter((l) => l.successorId === t.id), (id) => status.get(id)) })) });
-  return twoListsOf(all, links, new Map(Object.entries(ends)), who, TODAY, new Set(given));
+  return twoListsOf(all.filter((c) => !withheld.includes(c.taskId)), links, new Map(Object.entries(ends)), who, TODAY, new Set(given));
 }
 const said = (rows: readonly WaitRow[]) => rows.map((r) => `${r.taskId} ${r.stands}`);
 
@@ -101,6 +101,33 @@ describe('whom somebody waits for', () => {
   it('says nobody where all is done', () => {
     const done = PLAN.map((t) => ({ ...t, status: 'done' as const, percentComplete: 100, progress: 'done' as const }));
     expect(lists('layla', done, LINKS)).toEqual({ waitsFor: [], waitedOn: [] });
+  });
+});
+
+describe('a list that names pieces it doesn’t hold', () => {
+  const ENDS = { d: '2027-04-04', e: '2027-05-16' };
+  const PEOPLE = ['layla', 'yousef', 'dana', 'salma', 'tariq'];
+
+  it('is read without them, whichever pieces are left out, in the lists of everybody', () => {
+    for (let left = 0; left < 2 ** PLAN.length; left++) {
+      const withheld = PLAN.filter((_, i) => left & (1 << i)).map((t) => t.id);
+      for (const who of PEOPLE) {
+        const { waitsFor, waitedOn } = lists(who, PLAN, LINKS, ENDS, ['e'], withheld);
+        const named = [...waitsFor, ...waitedOn].flatMap((r) => [r.taskId, ...r.told, ...r.behind]);
+        expect([who, withheld, named.filter((id) => withheld.includes(id))]).toEqual([who, withheld, []]);
+      }
+    }
+  });
+
+  it('keeps the rows of the pieces it holds as they were, and counts none of the others behind them', () => {
+    const { waitsFor } = lists('layla', PLAN, LINKS, ENDS, [], ['b', 'e']);
+    expect(waitsFor).toEqual([{ taskId: 'a', stands: 'late', told: ['c'], behind: ['c', 'd'], waiting: ['salma'] }]);
+    expect(said(lists('layla', PLAN, LINKS, ENDS, [], ['e']).waitsFor)).toEqual(['b late', 'a late']);
+  });
+
+  it('asks nobody about work whose only cause is left out: it stands by its date alone', () => {
+    const { waitsFor } = lists('layla', PLAN, LINKS, ENDS, [], ['a', 'b']);
+    expect(said(waitsFor)).toEqual(['c moved', 'e moved']);
   });
 });
 

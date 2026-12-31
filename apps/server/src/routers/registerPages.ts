@@ -9,11 +9,12 @@
  */
 import { attachedCriteria, occurrences, suggestedMilestone, unattachedCriteria, waitsForEvent, type DueRule, type ItemFields } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
+import { clauseIn } from '@almodeer/i18n';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { orgProcedure, router } from '../trpc';
 import { projectToday } from '../commitments/load';
-import { clauseOf, currentFacts, loadDue, todayOf } from '../living/load';
+import { clauseOf, currentFacts, loadDue, namedNow, todayOf } from '../living/load';
 import { registerRole } from '../registers/load';
 import { MOST_CHOSEN, REGISTER_EXPORTS, REGISTER_EXPORT_FORMATS, chosenParam, isEntryExport, registerExportPath, sharesOutside } from '../registers/exportNames';
 import { signLink } from '../transfer/links';
@@ -135,8 +136,8 @@ export const registerPagesRouter = router({
       const role = await registerRole(tx, input.projectId);
       if (role !== 'manager') return { clauses: {} as Record<string, string[]> };
       const rows = (
-        await tx.execute<{ subject_id: string; clause_ref: string | null }>(
-          sql`select c.subject_id, p.clause_ref from citation c join passage p on p.id = c.passage_id
+        await tx.execute<{ subject_id: string; clause_ref: string | null; title: string }>(
+          sql`select c.subject_id, p.clause_ref, d.title from citation c join passage p on p.id = c.passage_id join source_document d on d.id = p.document_id
               where c.subject_type in ('register_entry', 'stakeholder', 'communication_item')
                 and c.subject_id in (select id from register_entry where project_id = ${input.projectId}
                                      union all select id from stakeholder where project_id = ${input.projectId}
@@ -148,7 +149,8 @@ export const registerPagesRouter = router({
       for (const r of rows) {
         if (!r.clause_ref) continue;
         const list = (clauses[r.subject_id] ??= []);
-        if (!list.includes(r.clause_ref)) list.push(r.clause_ref);
+        const ref = clauseIn(r.clause_ref, r.title);
+        if (!list.includes(ref)) list.push(ref);
       }
       return { clauses };
     }),
@@ -213,9 +215,11 @@ export const registerPagesRouter = router({
       const today = await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       const all = await currentFacts(tx, input.projectId);
       const facts = all.filter((f) => f.kind === 'deliverable');
-      const tied = new Set(
-        (await tx.execute<{ id: string }>(sql`select criterion_fact_id as id from quality_check where project_id = ${input.projectId} and criterion_fact_id is not null and state = 'confirmed'`)).rows.map((q) => q.id),
+      const { rows: checks } = await tx.execute<{ id: string }>(
+        sql`select id, criterion_fact_id, criterion_fact_key, criterion_fact_hash, criterion_fact_label from quality_check
+            where project_id = ${input.projectId} and criterion_fact_id is not null and state = 'confirmed'`,
       );
+      const tied = new Set(namedNow(checks, 'criterion', all).values());
       const named = facts.map((f) => ({ id: f.id, fields: f.item.fields as ItemFields<'deliverable'> }));
       const criteria = all.filter((f) => f.kind === 'acceptance_criterion').map((f) => ({ id: f.id, fields: f.item.fields as ItemFields<'acceptance_criterion'>, clause: clauseOf(f) }));
       const unattached = unattachedCriteria(named, criteria, tied);

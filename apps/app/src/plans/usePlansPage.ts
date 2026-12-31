@@ -11,6 +11,7 @@ import { useSession } from '../state/session';
 import { planErrorText, useKickoff, usePlanList, type KickoffState, type PlanItem } from './data';
 import { useFirstFact } from './FirstFact';
 import { nextOf, planAction, type FirstFact, type PlanAction } from './nextAction';
+import { isUnwritten, plansStand, type PlansStand } from './stands';
 
 export interface Plan {
   of: PlanItem;
@@ -30,6 +31,8 @@ export interface Plans {
   missing: Plan[];
   approved: number;
   newer: number;
+  /** What the page says of them all. */
+  stand: PlansStand;
   facts: number;
   canManage: boolean;
   deputy: boolean;
@@ -74,9 +77,10 @@ export function usePlansPage() {
     return {
       plans,
       next,
-      missing: plans.filter((p) => !p.of.current && p.action.key !== 'drafting'),
+      missing: plans.filter((p) => isUnwritten(p.of, of, archived)),
       approved: plans.filter((p) => p.of.approved).length,
       newer: plans.filter((p) => p.of.status === 'changes').length,
+      stand: plansStand(of, archived),
       facts: of.factCount,
       canManage: of.canManage,
       deputy: of.ai.available,

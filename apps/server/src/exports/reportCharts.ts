@@ -23,7 +23,6 @@ import {
   type TrackMilestoneInput,
 } from '@almodeer/charts';
 import type { ReportChartData } from '@almodeer/domain';
-import { columnWidth } from '@almodeer/documents';
 import { burndownWordsOf, formatDate, velocityWordsOf, type Locale } from '@almodeer/i18n';
 import { PAIR_COLUMN_WIDTH } from './render';
 
@@ -68,7 +67,7 @@ export const CHART_FIELD: Record<ReportChartKind, `chart.${string}`> = {
  * an A4 page upright gets the tablet drawing, a language's column on A4 across or on a slide the
  * phone drawing, a full slide the desktop drawing.
  */
-export const CHART_WIDTH = { page: 640, pageColumn: PAIR_COLUMN_WIDTH, slide: columnWidth(1), slideColumn: columnWidth(2) } as const;
+export const CHART_WIDTH = { page: 640, pageColumn: PAIR_COLUMN_WIDTH, slide: 1144, slideColumn: 556 } as const;
 
 /** Draws a report's visual at a width, in the version's language. */
 export function drawReportChart(chart: ReportChart, width: number, language: Locale): SvgVisual {

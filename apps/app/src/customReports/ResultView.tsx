@@ -244,7 +244,7 @@ function hrefOf(item: ReportItem, measure: Measure): string | null {
     case 'entry':
       return registerHref(measure === 'issues_open' ? 'issues' : 'risks', item.id) as string;
     case 'decision':
-      return `/plan/decisions/${item.id}`;
+      return `/run/decisions/${item.id}`;
     case 'change_request':
       return `/plan/scope/changes/${item.id}`;
     case 'outgoing':

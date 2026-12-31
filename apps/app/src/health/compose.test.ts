@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { chancesSaid, slipText, type SlipBit } from '@almodeer/i18n';
 import { areasOf, askOf, checkedOf, countAreas, datesOf, finishOf, healthAt, heldOver, isDated, linesOf, methodOf, releasesOf, standsFirst, viewsOf } from './compose';
 import type { HealthSeen } from './contract';
+import { lineOf, titleOf } from './words';
 import { budgetOf, CHANCES, empty, LOAD, MIXED_EARLY, MIXED_FORECAST, OUTSIDE, PACE, PAST, RECORDS, seenOf, SPRINT_FORECAST, SPRINTS, RELEASES, TOO_EARLY, UNLINKED } from './test/portal';
 
 /** The words alone: spaces that hold a pair together and the marks that isolate a name are not read. */
@@ -24,8 +25,22 @@ describe('the seven areas', () => {
   });
 
   it('are counted by those that need attention', () => {
-    const { of, troubled, judged } = countAreas(seen.rings);
-    expect([of, troubled, judged]).toEqual([7, 6, 7]);
+    expect(countAreas(areasOf(at(seen), seen.rings))).toEqual({ of: 7, troubled: 6, judged: 7, whole: 0 });
+  });
+
+  it('are said to be in order only with something recorded for each of their measures', () => {
+    const governance = area(seen, 'governance');
+    expect(governance).toMatchObject({ lead: null, little: false, said: '1 of 2 measures is fine' });
+    expect(governance.silent.map(({ key }) => key)).toEqual(['changes_unsent']);
+    expect([titleOf(at(seen), seen, governance), lineOf(at(seen), seen, governance)]).toEqual(['No change is recorded yet', '1 of 2 measures is fine. No change is recorded yet']);
+    const whole = seenOf({ requests: [{ id: 'q1', title: 'Add a page for family members', status: 'sent', assessBy: null }] });
+    const ordered = area(whole, 'governance');
+    expect(ordered.silent).toEqual([]);
+    expect([titleOf(at(whole), whole, ordered), lineOf(at(whole), whole, ordered)]).toEqual(Array(2).fill('Decisions and changes are in order'));
+    expect(countAreas(areasOf(at(whole), whole.rings)).whole).toBe(1);
+    // One with nothing recorded at all says so once.
+    const none = empty();
+    expect(lineOf(at(none), none, area(none, 'governance'))).toBe('No decision is recorded yet');
   });
 
   it('stand with the two worst before the others, and with none of them first while none needs attention', () => {
@@ -110,7 +125,7 @@ describe('what is wrong in an area', () => {
   it('asks nothing of an archived project, and a closing one for no date to set', () => {
     const risks = { assumptions: null, risks: RECORDS.risks!.map((one) => ({ ...one, hasResponse: true })) };
     const closing = seenOf(risks, { running: false });
-    expect(askOf(at(closing), area(closing, 'risk'), closing)).toEqual({ words: 'Open Risks and issues', opens: { href: '/plan/risks' } });
+    expect(askOf(at(closing), area(closing, 'risk'), closing)).toEqual({ words: 'Open Risks', opens: { href: '/plan/risks' } });
     const running = seenOf(risks);
     expect(askOf(at(running), area(running, 'risk'), running)?.words).toBe('Complete the first one');
     const archived = seenOf(risks, { running: false, archived: true });

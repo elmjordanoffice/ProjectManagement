@@ -5,6 +5,7 @@
  * file opened again and read back. The registers are the HAND-WRITTEN fixture of the database tests
  * (packages/db/test/registers-fixture.ts), never Deputy's work.
  */
+import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { strFromU8, unzipSync } from 'fflate';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -239,6 +240,29 @@ describe('exporting the registers', () => {
     // The set-aside duplicate and the draft never travel.
     expect(rows.some((r) => String(r[1]).includes('(again)'))).toBe(false);
   }, 120_000);
+
+  it('names a clause of an annex with its annex, which a reader can open, and a clause of the contract by its number', async () => {
+    const hosting = (await api('layla').registers.entries.query({ projectId: P, view: 'risks' })).entries.find((e) => e.title === TITLES.hosting)!;
+    const cited = [randomUUID(), randomUUID()];
+    try {
+      for (const [i, clause] of ['4.1', 'B.5'].entries())
+        await owner.query(
+          `insert into citation (id, org_id, project_id, subject_type, subject_id, passage_id, quote, start_offset, end_offset)
+           select $1, p.org_id, $2, 'register_entry', $3, p.id, left(p.text, 8), 0, 8 from passage p join source_document d on d.id = p.document_id where d.project_id = $2 and p.clause_ref = $4`,
+          [cited[i], P, hosting.id, clause],
+        );
+      expect((await api('layla').registerPages.clauses.query({ projectId: P })).clauses[hosting.id]).toEqual(expect.arrayContaining(['4.1', 'Annex B, B.5']));
+      for (const [language, contract, annex] of [['en', 'Clause 4.1', 'Annex B, B.5'], ['ar', 'البند 4.1', 'الملحق ب، B.5']] as const) {
+        const read = readXlsx(new Uint8Array(await (await download((await link('layla', 'risks', 'xlsx', language)).url)).arrayBuffer()));
+        if (!read.ok) throw new Error(read.reason);
+        const [header, ...rows] = read.sheets[0]!.rows.map((r) => r.map((c) => c.value));
+        const sources = rows.find((r) => r[1] === TITLES.hosting)![header!.indexOf(messages(language).registerPages.columns.sources)];
+        for (const where of [contract, annex]) expect(String(sources).replace(/[\u2068\u2069]/g, '')).toContain(where);
+      }
+    } finally {
+      await owner.query('delete from citation where id = any($1)', [cited]);
+    }
+  });
 
   it('opens on the sentence its page opens on', async () => {
     const ids = await contractScope();

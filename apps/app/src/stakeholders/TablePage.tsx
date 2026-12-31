@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { formatNumber, type StakeholderPageWords } from '@almodeer/i18n';
-import { BackTo, Either, FullTable, Loading, Menu, NotLoaded, Nothing, NotShared, Showing, Tool, useInFrame, useLook, Words, Workbench } from '../kit';
+import { BackTo, FullTable, Loading, Menu, NotLoaded, Nothing, NotShared, Tool, useInFrame, useLook, Views, Words, Workbench } from '../kit';
 import type { Column } from '../kit/parts/contract';
 import { own } from '../knowledge/words';
 import type { Item, StakeholderRow } from '../registers/data';
@@ -38,19 +38,13 @@ function Framed({ at = 'people', offered = [], count, onExport, children }: { at
   const name = at === 'people' ? stakeholders : m.registerPages.names.communication;
   const back = { words: stakeholders, href: PAGE };
   useInFrame({ name, back });
-  const ways = offered.map((id) => ({ id, words: w.views[id] }));
   const choose = (id: Table) => router.setParams({ view: id === 'people' ? undefined : id });
   return (
     <Workbench
       name={name}
       {...(count ? { count } : null)}
       back={<BackTo {...back} />}
-      {...(ways.length > 1
-        ? {
-            views: <Either label={w.views.label} ways={ways} chosen={at} onChoose={choose} />,
-            one: <Showing groups={[{ label: w.views.label, kinds: ways, chosen: at, onChoose: (id) => choose(id as Table) }]} />,
-          }
-        : null)}
+      views={offered.length > 1 ? <Views at="line" label={w.views.label} of={offered.map((id) => ({ id, words: w.views[id] }))} shown={at} onShow={choose} /> : undefined}
       end={onExport ? <Menu label={w.views.more} groups={[[{ words: w.export, onPress: onExport }]]} button={(way) => <Tool icon={DotsThreeIcon} label={w.views.more} {...way} />} /> : null}
       flow={!count}
     >

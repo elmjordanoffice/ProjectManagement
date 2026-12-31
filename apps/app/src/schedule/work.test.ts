@@ -3,7 +3,7 @@ import { scheduleWords } from '@almodeer/i18n';
 import { createCalendar, SAUDI_WEEK } from '@almodeer/schedule';
 import type { PlanSnapshot, PlanTask } from '../plan/data';
 import { washOf, washOver } from '../plan/todayState';
-import { byDate, conflictsOf, countsOf, daysFromToday, daysOf, heardRow, keyOf, onlyToStart, owes, pastDates, rowsOf, sayingsOf, standingOf, standingToday, type ScheduleRow } from './work';
+import { byDate, conflictsOf, countsOf, daysFromToday, daysOf, heardRow, keptRows, keyOf, onlyToStart, owes, pastDates, rowsOf, sayingsOf, standingOf, standingToday, type ScheduleRow } from './work';
 
 const today = '2027-03-10';
 const task = (more: Partial<PlanTask>): PlanTask =>
@@ -41,6 +41,29 @@ const plan = (tasks: PlanTask[], more: Partial<PlanSnapshot> = {}) => ({ tasks, 
 const only = (more: Partial<PlanTask>): ScheduleRow => ({ ...rowsOf(plan([task(more)])).get('a')!, folded: false });
 const says = (more: Partial<PlanTask>, reading: 'plan' | 'today' = 'plan', locale: 'en' | 'ar' = 'en') =>
   sayingsOf(only(more), reading, today, scheduleWords(locale, today), { names: true }).map((s) => s.parts.map((p) => p.words).join(''));
+
+describe('the rows after a change', () => {
+  const tasks = [task({ id: 'phase', summary: true }), task({ id: 'design', parentId: 'phase' }), task({ id: 'review', parentId: 'phase', waiting: true, waitingOn: ['design'] }), task({ id: 'other' })];
+  const was = rowsOf(plan(tasks));
+  /** The plan as it is read again: every task of it is another object. */
+  const again = (done?: string) => keptRows(was, rowsOf(plan(structuredClone(tasks).map((x) => (x.id === done ? { ...x, status: 'done' as const } : x)))));
+
+  it('are the same rows where nothing has changed', () => {
+    for (const [id, row] of again()) expect(row, id).toBe(was.get(id));
+  });
+
+  it('are other rows only where they say something else', () => {
+    const now = again('design');
+    expect([...now].filter(([id, row]) => row !== was.get(id)).map(([id]) => id)).toEqual(['phase', 'design']);
+    expect(now.get('design')!.task.status).toBe('done');
+    expect(now.get('phase')!.phase).toEqual({ done: 1, all: 2 });
+  });
+
+  it('are those of the plan as it is now, in its order', () => {
+    const fewer = keptRows(was, rowsOf(plan([tasks[3]!, tasks[1]!])));
+    expect([...fewer.keys()]).toEqual(['other', 'design']);
+  });
+});
 
 describe('from today', () => {
   const calendar = createCalendar({ workingWeekdays: SAUDI_WEEK });

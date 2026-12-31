@@ -135,6 +135,22 @@ describe('days to a date', () => {
     }
   });
 
+  it('has names under its days while each fits whole under its own, and none at all where one does not', () => {
+    const name = (key: string): Said => (key.startsWith('note') ? [{ text: 'Omar Saleh', size: 15, line: 22 }] : say(key));
+    const named = (width: number, scale: number, notes: readonly string[]) => {
+      const days = notes.map(d);
+      const { laid, room } = settle(width, scale, name, (r) => layCountdown(r, { ...data, until: days.at(-1)!, notes: days, named: true }));
+      const all = setWords(laid.places, room);
+      expect(overlapping(all), `${width} ${scale} ${notes.join()}`).toEqual([]);
+      expect(outside(all, width, laid.height), `${width} ${scale} ${notes.join()}`).toEqual([]);
+      return laid.places.filter((p) => p.key.startsWith('note')).length;
+    };
+    const [apart, beside] = [['2027-04-22', '2027-05-02'], ['2027-04-22', '2027-04-23', '2027-05-02']];
+    expect([named(1064, 1, apart), named(350, 1, apart), named(1064, 1, beside)]).toEqual([2, 2, 3]);
+    // Two days side by side on a phone have their dates alone, and so has any width where larger text leaves no room.
+    expect([named(350, 1, beside), named(350, 2, beside), named(500, 2, beside)]).toEqual([0, 0, 0]);
+  });
+
   it('is a bar once nobody would count the days', () => {
     const { laid } = settle(1064, 1, say, (r) => layCountdown(r, { ...data, until: d('2027-08-31'), notes: [d('2027-08-31')] }));
     expect(laid.shapes.filter((s) => s.width === 2)).toHaveLength(0);

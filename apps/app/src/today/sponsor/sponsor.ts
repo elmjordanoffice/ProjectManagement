@@ -29,15 +29,18 @@ export function inTurn<T extends { key: string }>(of: readonly T[], answered: (k
 }
 
 /** What the page knows of how the project stands. The sponsor's own read holds all of it; whoever only follows the project reads the status. */
-export type Stood = Pick<SponsorHome, 'status' | 'milestones'>;
+export interface Stood extends Pick<SponsorHome, 'status' | 'milestones'> {
+  /** The day it went live, for someone who isn't given the milestones. */
+  liveOn?: string | null;
+}
 
 /** The same from the status alone, for someone who isn't given the milestones. */
-export const stoodOf = (status: SponsorHome['status']): Stood => ({ status, milestones: [] });
+export const stoodOf = (status: SponsorHome['status'], liveOn: string | null = null): Stood => ({ status, milestones: [], liveOn });
 
 /** How the status is said large. Without one yet, a project whose plan isn't in has only begun; where no work leads to go-live, there is none to say. */
-export function statusSaid({ status, milestones }: Stood, start: string | null): { kind: 'began' | 'live' | 'track'; on: string } | { kind: 'none' } | { kind: 'trouble'; status: 'risk' | 'off'; on: string } {
+export function statusSaid({ status, milestones, liveOn }: Stood, start: string | null): { kind: 'began' | 'live' | 'track'; on: string } | { kind: 'none' } | { kind: 'trouble'; status: 'risk' | 'off'; on: string } {
   if (!status.shown) return start && status.noStatus === 'no_schedule' ? { kind: 'began', on: start } : { kind: 'none' };
-  if (status.shown === 'finished') return { kind: 'live', on: status.forecast?.done?.on ?? milestones.find((m) => m.key)?.doneOn ?? status.since };
+  if (status.shown === 'finished') return { kind: 'live', on: status.forecast?.done?.on ?? milestones.find((m) => m.key)?.doneOn ?? liveOn ?? status.since };
   if (status.shown !== 'on_track') return { kind: 'trouble', status: status.shown === 'at_risk' ? 'risk' : 'off', on: status.since };
   return { kind: 'track', on: status.since };
 }

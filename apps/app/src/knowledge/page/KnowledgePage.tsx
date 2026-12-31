@@ -124,7 +124,7 @@ function Kept({ lessons: org, library, offers, at }: { lessons: OrgLessons; libr
             {!org.lessons.length && manages ? (
               <View style={{ marginTop: 20 }}>
                 <Acts>
-                  <Go wide={phone} href="/plan/decisions?view=lessons">
+                  <Go wide={phone} href="/run/lessons">
                     {w.write}
                   </Go>
                 </Acts>

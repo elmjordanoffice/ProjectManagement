@@ -4,9 +4,10 @@
  * the page says is the first that is true, in the order `headlines.run` gives them.
  */
 import type { StoneState } from '@almodeer/charts';
-import { decisionCounts, inDecisionFilter, shouldHaveStarted, sponsorAsked, type Commitment, type LoggedDecision } from '@almodeer/domain';
+import { canBeAsked, decisionCounts, inDecisionFilter, shouldHaveStarted, sponsorAsked, type Commitment, type LoggedDecision } from '@almodeer/domain';
 import type { RunCounts } from '@almodeer/i18n';
 import type { Day } from '../kit/hand';
+import type { Asks, SayFor } from '../commitments/page/asks';
 import type { Piece, Pieces } from '../commitments/page/view';
 import type { PlanTask } from '../plan/data';
 import { rowState } from '../plan/todayState';
@@ -28,6 +29,35 @@ export function pastTheirDates({ all, lateOrder }: Pick<Pieces, 'all' | 'lateOrd
   const late = all.filter((c) => c.state === 'late');
   return { first: late.filter((c) => c.group === 'own').sort(lateOrder), behind: late.filter((c) => c.group !== 'own').sort(byDue) };
 }
+
+/** What the tile of late work can do about it, and what was done today. Each list in the order of the page. */
+export interface Asking {
+  /** Whoever has it can be asked here, all of them with one press. */
+  here: readonly Piece[];
+  /** The app can't reach whoever has it, so they are written to, or asked in person. */
+  away: readonly Piece[];
+  /** Asked today, in the app or in person. Those in the app are said once nobody there is left to ask. */
+  asked: readonly Piece[];
+  wrote: readonly Piece[];
+  /** The first of the reader's own that they can say a day for. */
+  mine: Piece | undefined;
+}
+
+const reached = (c: Piece) => c.owners.some(canBeAsked);
+
+export function askingOf(first: readonly Piece[], { me, today }: Pick<Pieces, 'me' | 'today'>, asks: Pick<Asks, 'asked'> | null, sayFor: SayFor): Asking {
+  const isMine = (c: Piece) => c.owners.some((p) => p.id === me);
+  // A day that was given and is still to come leaves nothing to ask.
+  const others = asks ? first.filter((c) => !isMine(c) && c.owners.length > 0 && !(c.word?.expected && c.word.expected >= today)) : [];
+  const left = others.filter((c) => !asks!.asked.has(c.id));
+  const here = left.filter(reached);
+  const said = others.filter((c) => asks!.asked.get(c.id)?.on === today);
+  const wrote = said.filter((c) => asks!.asked.get(c.id)!.wrote);
+  return { here, away: left.filter((c) => !reached(c)), asked: said.filter((c) => !wrote.includes(c) && (here.length === 0 || !reached(c))), wrote, mine: first.find((c) => isMine(c) && sayFor(c) !== null) };
+}
+
+/** Whoever each piece is asked of: the first who can be asked here, or else its first owner, each once. */
+export const askedOf = (list: readonly Piece[]): string[] => [...new Set(list.map((c) => (c.owners.find(canBeAsked) ?? c.owners[0]!).name))];
 
 export type RunLead =
   | { kind: 'late'; n: number }

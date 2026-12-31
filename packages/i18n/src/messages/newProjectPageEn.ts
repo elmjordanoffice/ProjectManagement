@@ -103,7 +103,7 @@ export const newProjectPageEn = {
     partOn: 'The client plans them with you',
     partOff: 'Only your company plans them now',
     tookOff: '{name} is off the project.',
-    quiet: 'Nobody hears about it yet. Their invitations wait for you on Team and roles.',
+    quiet: 'Nobody hears about it yet. Their invitations wait for you on the People page.',
     next: 'Start the project',
     needs: { one: 'One person above needs a change.', other: '{count} people above need a change.' } as Plural,
   },

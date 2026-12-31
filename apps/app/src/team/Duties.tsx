@@ -58,8 +58,8 @@ export function useDuties(read: Pick<TeamRead, 'parties' | 'today'>): { of: Duti
         const by = near.get(key);
         // One that no milestone is linked to yet is owed when the milestone it is suggested to hang on is, as Scope and quality says.
         const c = due.get(taskId ?? by?.taskId ?? '');
-        if (c) return { on: c.due, or: c.otherDue, lateBy: c.overdue ? c.lateBy : 0 };
-        return by?.due ? { on: by.due, or: by.or, lateBy: 0 } : null;
+        if (c) return { on: c.due, or: c.otherDue, lateBy: c.overdue ? c.lateBy : 0, milestone: c.milestone };
+        return by?.due ? { on: by.due, or: by.or, lateBy: 0, milestone: true } : null;
       },
     };
   }, [letters.data, deliverables.data, gaps.data, owed.data, owed.isLoading, manages, edits, parties]);
@@ -71,12 +71,13 @@ export function useDuties(read: Pick<TeamRead, 'parties' | 'today'>): { of: Duti
 type Beside = { what: 'change'; key: string } | { what: 'aside'; draft: Letter } | { what: 'export' };
 
 /** Who answers for each deliverable, and a press away who does it, who is asked and who is told. */
-export function Duties({ read, w, tools }: { read: TeamRead; w: TeamPageWords; tools: ReactNode }) {
+export function Duties({ read, w, views }: { read: TeamRead; w: TeamPageWords; views: ReactNode }) {
   const { of, error, retry } = useDuties(read);
-  if (of) return <Shown read={read} of={of} w={w} tools={tools} />;
+  if (of) return <Shown read={read} of={of} w={w} views={views} />;
   return (
     <Framed
       waiting
+      views={views}
       top={
         error ? <NotLoaded error={error} onRetry={retry} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 5 }]} />
       }
@@ -84,7 +85,7 @@ export function Duties({ read, w, tools }: { read: TeamRead; w: TeamPageWords; t
   );
 }
 
-function Shown({ read, of, w, tools }: { read: TeamRead; of: DutiesRead; w: TeamPageWords; tools: ReactNode }) {
+function Shown({ read, of, w, views }: { read: TeamRead; of: DutiesRead; w: TeamPageWords; views: ReactNode }) {
   const { locale, m } = useLook();
   const tell = useTell();
   const did = useDid();
@@ -128,14 +129,7 @@ function Shown({ read, of, w, tools }: { read: TeamRead; of: DutiesRead; w: Team
   );
   return (
     <>
-      <Framed
-        top={
-          <>
-            <LargeThing says={dutiesHeadline({ locale, today: read.today }, of.duties, of.manages)} />
-            {tools}
-          </>
-        }
-      >
+      <Framed top={<LargeThing says={dutiesHeadline({ locale, today: read.today }, of.duties, of.manages)} />} views={views}>
         <Band>
           {work.length ? list(work, w.views.duties, true) : <Nothing words={w.duties.none} {...(of.edits ? { start: { words: w.duties.contract, href: '/plan/contract' } } : null)} />}
           {of.duties.length ? (

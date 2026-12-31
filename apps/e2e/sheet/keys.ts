@@ -136,6 +136,18 @@ const uploadsBreak = (page: Page) =>
   });
 const noAnswer = (lang: Lang) => pick(lang, 'No answer came back.', 'لم يصل أي رد.');
 
+/** The first button or link that is called something else than the words that stand on it, so that nobody who says those words could press it. */
+const misnamed = (page: Page): Promise<string | null> =>
+  page.evaluate(() => {
+    const plain = (words: string) => words.replace(/[\u2060\u2066-\u2069]/g, '').replace(/[\s\p{P}]+/gu, ' ').trim().toLowerCase();
+    for (const el of document.querySelectorAll<HTMLElement>('button[aria-label], a[aria-label], [role="button"][aria-label], [role="link"][aria-label]')) {
+      if (el.closest('[inert]') || !el.getClientRects().length) continue;
+      const [seen, called] = [plain(el.innerText), plain(el.getAttribute('aria-label')!)];
+      if (seen && !called.startsWith(seen)) return `"${el.innerText}" is called "${el.getAttribute('aria-label')}"`;
+    }
+    return null;
+  });
+
 /** The orange action of the page, as far as it can be seen: under the bar at the head, and over the one at the foot. */
 async function firstAction(page: Page): Promise<string | null> {
   const found = await page.evaluate(() => {
@@ -1510,7 +1522,7 @@ const checks: Check[] = [
     run: async (page, lang) => {
       const panel = page.getByRole('dialog');
       const open = () => page.getByRole('button', { name: pick(lang, 'Prepare another meeting', 'التحضير لاجتماع آخر') }).first().click();
-      const [day, called] = [panel.getByRole('textbox', { name: pick(lang, 'The day', 'اليوم') }), panel.getByRole('textbox', { name: pick(lang, 'What to call it, if you like', 'اسم للاجتماع، عند الحاجة') })];
+      const [day, called] = [panel.getByRole('textbox', { name: pick(lang, 'The day', 'اليوم') }), panel.getByRole('textbox', { name: pick(lang, 'What to call it (optional)', 'اسم للاجتماع (اختياري)') })];
       const team = panel.getByRole('button', { name: pick(lang, 'The team', 'الفريق'), exact: true });
       const said = panel.getByText(pick(lang, 'You wrote this earlier. It isn’t saved yet.', 'هذا ما كتبته من قبل، ولم يُحفظ بعد.'));
       await open();
@@ -1874,6 +1886,40 @@ const checks: Check[] = [
       if ((await row.count()) !== 1) return `${await row.count()} rows are called by the review and whose it is`;
       const ask = main.getByRole('button', { name: pick(lang, /^Ask Yousef for a date: Write the solution design document$/, /^سؤال .?Yousef.? عن موعد الإنجاز: Write the solution design document$/) });
       return (await ask.count()) === 1 ? null : `${await ask.count()} buttons are called by the question and what it is about`;
+    },
+  },
+  {
+    name: 'run: a letter to whoever the app can’t reach gives the keyboard back to its button, and once it went to what says so, and Undo to the button again',
+    story: 'p3-run/home',
+    width: 1440,
+    run: async (page, lang) => {
+      const main = page.locator('main');
+      const write = main.getByRole('button', { name: pick(lang, /^Write to Dana$/, /^رسالة إلى .?Dana.?$/) });
+      const letter = page.getByRole('dialog', { name: pick(lang, 'Message', 'رسالة'), exact: true });
+      const on = async () => asWritten((await focused(page)).name).replace(/[\u2066-\u2069]/g, '');
+      await write.focus();
+      await page.keyboard.press('Enter');
+      await letter.waitFor();
+      await page.keyboard.press('Escape');
+      await letter.waitFor({ state: 'detached' });
+      const back = pick(lang, 'Write to Dana', 'رسالة إلى Dana');
+      if ((await on()) !== back) return `closed, the keyboard is on "${await on()}"`;
+      await page.keyboard.press('Enter');
+      await letter.getByRole('button', { name: pick(lang, 'Open in your email', 'فتحها في بريدك'), exact: true }).press('Enter');
+      const sent = letter.getByRole('button', { name: pick(lang, 'Mark as sent', 'تأكيد الإرسال'), exact: true });
+      await sent.waitFor();
+      // A second press this soon was meant for what stood there before.
+      await page.waitForTimeout(700);
+      await sent.press('Enter');
+      const said = pick(lang, 'Wrote to Dana today', 'وُجّهت اليوم رسالة إلى Dana');
+      await main.getByText(said).waitFor({ timeout: 3000 }).catch(() => undefined);
+      await page.waitForTimeout(700);
+      if ((await on()) !== said) return `sent, the keyboard is on "${await on()}"`;
+      if (!(await main.getByRole('button', { name: pick(lang, /^Ask Yousef for a date$/, /^سؤال .?Yousef.? عن موعد الإنجاز$/) }).count())) return 'the question to Yousef is gone';
+      await main.getByRole('button', { name: pick(lang, 'Undo', 'تراجع'), exact: true }).press('Enter');
+      await write.waitFor({ timeout: 3000 }).catch(() => undefined);
+      await page.waitForTimeout(700);
+      return (await on()) === back ? null : `taken back, the keyboard is on "${await on()}"`;
     },
   },
   {
@@ -2879,7 +2925,7 @@ const checks: Check[] = [
       if ((await made()) !== 'Hosting approval may take weeks longer than clause 4.1 gives') return `it was made a risk called "${await made()}"`;
       await page.waitForFunction(() => document.activeElement !== document.body, null, { timeout: 3000 });
       const says = asWritten(await main.innerText());
-      return says.includes(pick(lang, 'A draft of the risk waits in Risks and issues', 'مسودة الخطر في المخاطر والمشكلات')) ? null : 'the page doesn’t say what became of it';
+      return says.includes(pick(lang, 'A draft of the risk waits in Risks', 'مسودة الخطر في «المخاطر»')) ? null : 'the page doesn’t say what became of it';
     },
   },
   {
@@ -2905,6 +2951,12 @@ const checks: Check[] = [
       return on.name === told ? null : `the keyboard is at "${on.name.slice(0, 60)}"`;
     },
   },
+  ...['p4-lesson/riskHere', 'p4-knowledge/offered', 'p4-pack/gone', 'p4-pack/list'].map((story) => ({
+    name: `names: what a press is called starts with the words that stand on it, in ${story}`,
+    story,
+    width: 1440,
+    run: misnamed,
+  })),
   {
     name: 'lesson: its advice goes into the risk that is here already, after what that says, and one Undo takes both back',
     story: 'p4-lesson/riskHere',
@@ -2912,7 +2964,7 @@ const checks: Check[] = [
     run: async (page, lang) => {
       const [before, advice] = ['Layla asks the client’s IT office for a date.', 'Send the hosting form'];
       const panel = page.getByRole('dialog');
-      await panel.getByRole('button', { name: lang === 'ar' ? /^إضافة النصيحة إلى/ : /^Add the advice to/ }).click();
+      await panel.getByRole('button', { name: lang === 'ar' ? /^إضافة النصيحة إليه: / : /^Add the advice to it: / }).click();
       await panel.waitFor({ state: 'detached', timeout: 3000 });
       const response = () => page.evaluate(() => document.documentElement.dataset.response ?? '');
       if (!(await response()).startsWith(`${before}\n${advice}`)) return `the risk says "${await response()}"`;

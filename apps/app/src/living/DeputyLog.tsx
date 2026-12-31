@@ -46,7 +46,7 @@ function hrefFor(subject: DeputyAction['subject'], task: DeputyAction['task']): 
       return '/plan';
     // Options for a decision, or the reading of a client request, open the decision; a request's decision links on to its request.
     case 'decision':
-      return `/plan/decisions/${subject.id}`;
+      return `/run/decisions/${subject.id}`;
     // The words of a report open the report.
     case 'outgoing':
       return `/report/reports/${subject.id}`;

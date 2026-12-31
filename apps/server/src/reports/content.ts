@@ -12,7 +12,7 @@
  * the shape its files and live link page read (`FrozenReportContent`, packages/domain).
  */
 import { z } from 'zod';
-import { ReportContentLogo, type Burndown, type CountUnit, type DayOff, type Delivered, type Dimension, type Measure, type ReportAudience, type ReportContentPart, type ReportKind, type ReportWords } from '@almodeer/domain';
+import { ReportContentLogo, type Burndown, type CountUnit, type DayOff, type Delivered, type Dimension, type Measure, type ReportAudience, type ReportContentPart, type ReportKind, type ReportPapers, type ReportWords } from '@almodeer/domain';
 import type { AgileForWords } from '@almodeer/i18n';
 import type { BurndownInput, BurnupInput, VelocityInput } from '@almodeer/charts';
 
@@ -197,9 +197,12 @@ export interface ListBlock {
   noneConfirmed?: true;
   /**
    * What each side owes the other: the day the list goes up to, and how many open commitments of that side it
-   * leaves out, because they are due later, have no date, or come after the most a list holds.
+   * leaves out, because they are due later, have no date, or come after the most a list holds. `besides`: the first two
+   * without the milestones that the report gives with their dates, for a paper that holds them all on one line of dates.
    */
-  upTo?: { on: string; later: number; undated: number; cut: number };
+  upTo?: { on: string; later: number; undated: number; cut: number; besides?: { later: number; undated: number } };
+  /** Milestones: how many open ones it leaves out, and the last day it gives. */
+  more?: { count: number; after: string };
 }
 export const isListBlock = (b: ContentBlock): b is ListBlock => (LIST_BLOCKS as readonly string[]).includes(b.key);
 
@@ -223,7 +226,7 @@ export function contractDates(blocks: readonly ContentBlock[]): Set<string> {
 }
 
 export type ContentBlock =
-  | { key: 'heading'; project: string; code: string; organisation: string; party: string | null; preparedBy: string }
+  | { key: 'heading'; project: string; code: string; organisation: string; party: string | null; preparedBy: string; /** The sponsor by name, on a paper for the sponsor. */ sponsor?: string | null }
   | { key: 'summary' }
   | {
       key: 'status';
@@ -285,7 +288,7 @@ export interface SprintsBlock {
   key: 'sprints';
   sprint: { id: string; number: number; name: string | null; goal: string | null; startsOn: string; endsOn: string; state: 'active' | 'closed' };
   unit: CountUnit;
-  /** Figure keys: done, scope, carried, accepted, returned. */
+  /** Figure keys: done, scope, carried, accepted, returned; and added, of a sprint that closed with something that came in after its start. */
   figures: Record<string, string>;
   /** The sprint's items for this audience, with their tags: done, carried, accepted, returned, added. */
   rows: ContentRow[];
@@ -402,6 +405,8 @@ export interface StoredContent extends Omit<ReportContent, 'blocks' | 'figures'>
   figures: Record<string, ContentFigure & FigureWords>;
   /** The status's sentences an organisation template fills besides the figures, in each language. */
   fields: Record<string, ReportWords>;
+  /** The report as it is set on its sheet, in each of its languages. */
+  paper: ReportPapers;
 }
 
 const figureValue = z.union([z.string(), z.number(), z.null()]);

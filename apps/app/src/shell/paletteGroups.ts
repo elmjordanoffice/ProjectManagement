@@ -218,7 +218,7 @@ const HIT_ROWS: { [K in HitKind]: HitRow<K> } = {
     state: { words: h.decided ? m.memory.decided : m.memory.toDecide },
     detail: join(h.snippet && isolate(locale, h.snippet)),
     mark: { icon: FlagIcon },
-    target: { kind: 'href', href: `/plan/decisions/${h.id}` },
+    target: { kind: 'href', href: `/run/decisions/${h.id}` },
   }),
   stakeholder: (h, { m, locale }) => ({
     id: `stakeholder-${h.id}`,

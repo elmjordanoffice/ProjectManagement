@@ -4,10 +4,13 @@ import { Face } from '../../drawings';
 import { Act, Loading, NotLoaded, Row, Rows, Tile, useLook, Words } from '../../kit';
 import { useDayPage } from '../day';
 import { faceOf } from '../faces';
-import { whoToAsk } from './party';
+import { whoToAsk, type Person } from './party';
 import { usePartyWords, type PartyReads } from './usePartyDay';
 
 const FEW = 4;
+
+/** A message of their own to one of them, in the reader's mail. */
+export const writeTo = ({ email }: Person): void => void Linking.openURL(`mailto:${email}`);
 
 type Reads = Pick<PartyReads, 'papers' | 'people'>;
 
@@ -83,7 +86,7 @@ export function PeopleTile({ reads, size }: { reads: Reads; size: TileSize }) {
                 note={p.roleTitle ? <Words record>{p.roleTitle}</Words> : undefined}
                 end={
                   p.email ? (
-                    <Act small said={say.messageTo(p.name)} onPress={() => void Linking.openURL(`mailto:${p.email}`)}>
+                    <Act small said={say.messageTo(p.name)} onPress={() => writeTo(p)}>
                       {say.people.message}
                     </Act>
                   ) : undefined

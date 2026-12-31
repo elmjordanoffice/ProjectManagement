@@ -5,6 +5,7 @@ const plural = (p: Plural): Plural => p;
 
 /** The same words in Arabic. */
 export const contractPageAr: typeof contractPageEn = {
+  terms: 'الشروط والمواعيد',
   checked: plural({ one: 'معلومة واحدة مقروءة ومراجَعة', two: 'معلومتان مقروءتان ومراجَعتان', few: '{count} معلومات مقروءة ومراجَعة', many: '{count} معلومة مقروءة ومراجَعة', other: '{count} معلومة مقروءة ومراجَعة' }),
   read: 'قراءة العقد',
   add: 'إضافة العقد',

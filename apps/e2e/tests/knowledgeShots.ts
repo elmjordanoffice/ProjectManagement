@@ -10,9 +10,9 @@ import { anyCount, DAY, like, localeOf, todayReady, toTop, within, wordsOf } fro
  * its knowledge leave it on Wednesday 10 March 2027, with the Qamar patient portal's registers confirmed
  * so lessons are offered to it: Knowledge before any lesson is shared, then as Lina Farouk reads it, a
  * lesson's page, the Library, a word it doesn't have, one kind of thing at a time, one of them beside the page
- * and adding a contact, as Hana Aziz has them; Plan → Decisions and lessons → Lessons on QLR, one of them open with
+ * and adding a contact, as Hana Aziz has them; Run → Decisions → Lessons on QLR, one of them open with
  * who may learn from it, and From other projects with none (QLR). On the Qamar patient portal: From other projects,
- * the lessons counted at the foot of Today, a new risk naming what an earlier project learned, and a team
+ * Knowledge with the lessons to answer, the lessons counted at the foot of Today, a new risk naming what an earlier project learned, and a team
  * member's Today, which offers none; then the guide marked still right, and the offers answered, with the draft risk
  * that "Make it a risk" made. QLR and its knowledge are played the first time a shot needs them.
  */
@@ -43,8 +43,8 @@ async function library(page: Page, ar: boolean): Promise<void> {
   await whole(page, wordsOf(ar).m.knowledge.title);
   await toTop(main(page).getByRole('heading', { level: 2, name: words(ar).library.title }));
 }
-/** The view of Decisions and lessons that holds what a project learned, or what was offered to it. */
-const lessons = (page: Page, ar: boolean) => whole(page, wordsOf(ar).m.registerPages.pages.decisions);
+/** The view of Decisions that holds what a project learned, or what was offered to it. */
+const lessons = (page: Page, ar: boolean) => whole(page, wordsOf(ar).m.money.nav.decisions);
 
 const qlr = (request: APIRequestContext) => ensureKnowledge(request);
 
@@ -119,7 +119,7 @@ function libraryKind(kind: 'guide' | 'term' | 'contact' | 'client_question' | 't
 async function l1Entry(request: APIRequestContext): Promise<string> {
   const project = await ensureKnowledge(request);
   const lessons = await trpc<{ entries: { id: string; title: string }[] }>(request, 'registers.entries', { projectId: project, view: 'lessons' }, 'query');
-  return `/plan/decisions?view=lessons&entry=${lessons.entries.find((e) => e.title === L1)!.id}`;
+  return `/run/lessons?entry=${lessons.entries.find((e) => e.title === L1)!.id}`;
 }
 
 export function knowledgeShots(): KnowledgeShot[] {
@@ -208,7 +208,7 @@ export function knowledgeShots(): KnowledgeShot[] {
       signedIn: true,
       as: 'hana',
       project: qlr,
-      path: '/plan/decisions?view=from-others',
+      path: '/run/lessons?view=from-others',
       ready: async (p, ar) => {
         await lessons(p, ar);
         await expect(main(p).getByText(lessonWords(ar).offered.none)).toBeVisible();
@@ -219,7 +219,7 @@ export function knowledgeShots(): KnowledgeShot[] {
       signedIn: true,
       as: 'hana',
       project: qlr,
-      path: '/plan/decisions?view=lessons',
+      path: '/run/lessons',
       ready: async (p, ar) => {
         await lessons(p, ar);
         const written = main(p).getByRole('list', { name: lessonWords(ar).written, exact: true });
@@ -243,12 +243,27 @@ export function knowledgeShots(): KnowledgeShot[] {
       signedIn: true,
       as: 'layla',
       prepare: offered,
-      path: '/plan/decisions?view=from-others',
+      path: '/run/lessons?view=from-others',
       project: async () => DEMO.project,
       ready: async (p, ar) => {
         await lessons(p, ar);
-        const fits = main(p).getByRole('list', { name: lessonWords(ar).offered.fits, exact: true });
-        await expect(fits.getByRole('listitem').filter({ hasText: L1 }).getByRole('button', { name: wordsOf(ar).m.knowledge.offers.answers.made_risk })).toBeVisible();
+        const { offered: w } = lessonWords(ar);
+        await expect(main(p).getByRole('list', { name: w.waits, exact: true }).getByRole('listitem').filter({ hasText: L1 })).toBeVisible();
+        await expect(main(p).getByRole('link', { name: w.answer, exact: true })).toBeVisible();
+      },
+    },
+    {
+      // Where they are answered: each with what it cost or saved, and what to do this time.
+      name: 'knowledge-offers',
+      signedIn: true,
+      as: 'layla',
+      prepare: offered,
+      path: '/knowledge',
+      project: async () => DEMO.project,
+      ready: async (p, ar) => {
+        await whole(p, wordsOf(ar).m.knowledge.title);
+        await says(p, (n) => headlines.knowledge.fit(at(ar), { n }));
+        await expect(main(p).getByRole('listitem').filter({ hasText: L1 }).getByRole('button', { name: words(ar).notHere, exact: true })).toBeVisible();
       },
     },
     {
@@ -316,14 +331,14 @@ export function answeredOfferShots(): KnowledgeShot[] {
       signedIn: true,
       as: 'layla',
       prepare: answered,
-      path: '/plan/decisions?view=from-others',
+      path: '/run/lessons?view=from-others',
       project: async () => DEMO.project,
       ready: async (p, ar) => {
-        const { answered: given } = wordsOf(ar).m.knowledge.offers;
+        const { offered: w } = lessonWords(ar);
         await lessons(p, ar);
-        const past = main(p).getByRole('list', { name: lessonWords(ar).offered.answered, exact: true });
-        await expect(past.getByRole('listitem').filter({ hasText: L1 })).toContainText(given.made_risk);
-        await expect(past.getByRole('listitem').filter({ hasText: L2 })).toContainText(given.not_relevant);
+        const of = (name: string, title: string) => main(p).getByRole('list', { name, exact: true }).getByRole('listitem').filter({ hasText: title });
+        await expect(of(w.used, L1)).toContainText(wordsOf(ar).m.knowledge.offers.answered.made_risk);
+        await expect(of(w.left, L2)).toBeVisible();
       },
     },
     {

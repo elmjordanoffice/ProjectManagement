@@ -6,8 +6,10 @@
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { View, type TextInput } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
+import { runsProject } from '@almodeer/domain';
 import { clauseLabel, contractPageWords, contractPaperWords, documentsPageWords, firstName, formatNumber, headlines, interpolate, isolate, isolateName, missingLine, paperWords, pluralise, questionLetter, questionWords } from '@almodeer/i18n';
 import { Clause, ClauseSources } from '../contract/clauses';
+import { ContractViews } from '../contract/ContractViews';
 import { useStartReading } from '../contract/useContract';
 import { Act, Acts, Band, Brief, Done, Filter, Go, LargeThing, Loading, Menu, NotLoaded, NotSaved, Showing, Tool, Words, useInFrame, useLanding, useLook, type Headline, type Press } from '../kit';
 import { DropPlace, FindBox, useSpots } from '../kit/sheet';
@@ -45,20 +47,23 @@ const ASKING: ReadonlySet<Shelved['asks']['is']> = new Set(['missing', 'unsigned
 
 export default function DocumentsPage({ list = false }: { list?: boolean }) {
   const { m } = useLook();
-  const name = m.nav.documents;
+  const { projectRole } = useSession();
+  // Whoever reads the contract has its files as the second view of its page. For everyone else they are the page.
+  const name = runsProject(projectRole) ? m.nav.contract : m.nav.documents;
   useInFrame({ name, back: { words: m.nav.spaces.plan, href: '/plan' } });
   const { manages, data, lost, failed } = useShelf();
-  if (failed) return <Brief name={name} waiting top={<NotLoaded error={failed.error} onRetry={failed.retry} />} />;
-  if (!data) return <Brief name={name} waiting top={<Loading blocks={[{ kind: 'large' }, { kind: 'drawing', height: 330 }, { kind: 'button' }]} />} />;
+  const views = <ContractViews shown="documents" />;
+  if (failed) return <Brief name={name} views={views} waiting top={<NotLoaded error={failed.error} onRetry={failed.retry} />} />;
+  if (!data) return <Brief name={name} views={views} waiting top={<Loading blocks={[{ kind: 'large' }, { kind: 'drawing', height: 330 }, { kind: 'button' }]} />} />;
   return (
     <ClauseSources>
-      <Kept name={name} data={data} lost={lost} manages={manages && !data.archived} sees={manages} list={list} />
+      <Kept name={name} views={views} data={data} lost={lost} manages={manages && !data.archived} sees={manages} list={list} />
     </ClauseSources>
   );
 }
 
 /** `manages`: they can change something here. `sees`: they are told what is missing and what was read. `lost`: the points to settle didn't come. */
-function Kept({ name, data, lost, manages, sees, list }: { name: string; data: Shelved; lost: ReactNode; manages: boolean; sees: boolean; list: boolean }) {
+function Kept({ name, views, data, lost, manages, sees, list }: { name: string; views: ReactNode; data: Shelved; lost: ReactNode; manages: boolean; sees: boolean; list: boolean }) {
   const { locale, layout } = useLook();
   const w = documentsPageWords(locale);
   const phone = layout === 'phone';
@@ -92,7 +97,7 @@ function Kept({ name, data, lost, manages, sees, list }: { name: string; data: S
 
   if (asks.is === 'none') {
     return (
-      <Brief name={name} top={<FirstDay manages={manages} today={data.today} onAdd={add} />}>
+      <Brief name={name} views={views} top={<FirstDay manages={manages} today={data.today} onAdd={add} />}>
         {panel}
       </Brief>
     );
@@ -140,6 +145,7 @@ function Kept({ name, data, lost, manages, sees, list }: { name: string; data: S
   return (
     <Brief
       name={name}
+      views={views}
       end={phone ? undefined : more}
       top={
         <>

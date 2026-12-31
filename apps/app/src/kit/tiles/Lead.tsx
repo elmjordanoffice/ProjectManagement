@@ -8,7 +8,7 @@ import { Face } from '../../drawings/marks';
 import { Icon } from '../../ui/Icon';
 import { CheckIcon } from '../../ui/icons';
 import { domProps, isWeb } from '../../ui/web';
-import { useGround } from '../Ground';
+import { FaceRow } from '../FaceRow';
 import { useLook } from '../look';
 import { Act, Acts, Done } from '../parts/Buttons';
 import { Facts } from '../parts/Rows';
@@ -170,13 +170,14 @@ export function LeadFoot({ children, done, apart, behind }: LeadFootProps) {
   const phone = layout === 'phone';
   const short = useShort();
   const rest = Children.toArray(children);
+  const did = done ? [done].flat() : [];
   const acts = (
     <View style={{ gap: 4 }}>
-      {done ? (
-        <View {...settles('part')}>
-          <Done {...done} />
+      {did.map((one) => (
+        <View key={one.landing ?? one.words} {...settles('part')}>
+          <Done {...one} />
         </View>
-      ) : null}
+      ))}
       {apart ? (
         <View {...settles('part')}>
           <Acts>
@@ -188,7 +189,7 @@ export function LeadFoot({ children, done, apart, behind }: LeadFootProps) {
         </View>
       ) : null}
       {rest.length ? (
-        <View {...settles('each')} style={[phone ? { gap: 8 } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }, done || apart ? { marginTop: 8 } : null]}>
+        <View {...settles('each')} style={[phone ? { gap: 8 } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }, did.length || apart ? { marginTop: 8 } : null]}>
           {children}
         </View>
       ) : null}
@@ -200,7 +201,7 @@ export function LeadFoot({ children, done, apart, behind }: LeadFootProps) {
     </View>
   ) : null;
   return (
-    <Settles when={[done?.words, done?.undo && 'undo', apart?.note, apart?.act && 'act', rest.length].join('|')} still={still} colour={c.accent} rtl={rtl} style={{ marginTop: 'auto', paddingTop: short ? 8 : phone ? 14 : behind ? 8 : 22, gap: phone ? 16 : 22 }}>
+    <Settles when={[...did.flatMap((one) => [one.words, one.undo && 'undo']), apart?.note, apart?.act && 'act', rest.length].join('|')} still={still} colour={c.accent} rtl={rtl} style={{ marginTop: 'auto', paddingTop: short ? 8 : phone ? 14 : behind ? 8 : 22, gap: phone ? 16 : 22 }}>
       {phone ? acts : null}
       {who}
       {phone ? null : acts}
@@ -208,13 +209,7 @@ export function LeadFoot({ children, done, apart, behind }: LeadFootProps) {
   );
 }
 
-const OVER = 5;
-
 function Behind({ people = [], more, words }: NonNullable<LeadFootProps['behind']>) {
-  const { c, letters } = useLook();
-  const ground = useGround();
-  // The line of the tile's own colour that keeps two faces apart where one stands over the other.
-  const apart = { borderRadius: 20, boxShadow: `0px 0px 0px 2px ${ground}` } as const;
   if (!people.length && !more && typeof words === 'string')
     return (
       <Words tone="mute" balance>
@@ -223,20 +218,7 @@ function Behind({ people = [], more, words }: NonNullable<LeadFootProps['behind'
     );
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-      <View aria-hidden style={{ flexDirection: 'row' }}>
-        {people.map((who, i) => (
-          <View key={`${who.name}-${i}`} style={[apart, i ? { marginStart: -OVER } : null]}>
-            <Face {...who} size="close" />
-          </View>
-        ))}
-        {more ? (
-          <View style={[apart, people.length ? { marginStart: -OVER } : null, { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', backgroundColor: c.faceUs }]}>
-            <Words hidden as="small" weight="600" grows={1} style={{ color: c.onFaceUs, fontFamily: letters('small', { weight: '600', script: 'en' }).fontFamily, fontSize: 13, lineHeight: 16, writingDirection: 'ltr' }}>
-              {`+${more}`}
-            </Words>
-          </View>
-        ) : null}
-      </View>
+      <FaceRow people={people.map((who, i) => ({ id: `${who.name}-${i}`, ...who }))} more={more} />
       {typeof words === 'string' ? (
         <Words as="note" tone="mute" balance style={{ flex: 1 }}>
           {words}

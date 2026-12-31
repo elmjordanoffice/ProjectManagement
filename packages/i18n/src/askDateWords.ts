@@ -13,6 +13,10 @@ const WORDS = {
     all: 'Ask all {count} for a date',
     asked: 'Asked {names} today',
     on: { today: 'Asked today', day: 'Asked on {date}' },
+    write: 'Write to {names}',
+    wrote: 'Wrote to {names} today',
+    wroteOn: { today: 'Written to today', day: 'Written to on {date}' },
+    others: 'Other late work the app can’t ask about',
     unreached: '{names} can’t be reached in the app, so ask in person.',
     elsewhere: '{names} works for another company, so ask in person or by email.',
     inPerson: 'I’ve asked in person',
@@ -24,6 +28,10 @@ const WORDS = {
     all: 'سؤالهم عن موعد الإنجاز، وعددهم {count}',
     asked: 'وُجّه السؤال اليوم إلى {names}',
     on: { today: 'وُجّه السؤال اليوم', day: 'وُجّه السؤال في {date}' },
+    write: 'رسالة إلى {names}',
+    wrote: 'وُجّهت اليوم رسالة إلى {names}',
+    wroteOn: { today: 'وُجّهت الرسالة اليوم', day: 'وُجّهت الرسالة في {date}' },
+    others: 'أعمال متأخرة أخرى لا يصل السؤال عنها من هنا',
     unreached: 'لا يصل السؤال من هنا إلى {names}، فيكون مباشرة.',
     elsewhere: 'يعمل {names} في جهة أخرى، فيكون السؤال مباشرة أو بالبريد.',
     inPerson: 'طُرح السؤال مباشرة',
@@ -40,8 +48,16 @@ export function askDateWords(locale: Locale) {
       named || people.length === 1 ? interpolate(w.one, { names: called(people) }) : people.length === 2 ? w.both : interpolate(w.all, { count: secondCount(locale, people.length) }),
     /** What stands in the button's place. */
     asked: (people: readonly string[]) => interpolate(w.asked, { names: called(people) }),
-    /** Beside a name that is said already: asked on this day, or today where there is none. */
-    askedOn: (date: string | null) => (date === null ? w.on.today : interpolate(w.on.day, { date })),
+    /** Beside a name that is said already: asked on this day, or today where there is none; `wrote` where it went in a letter. */
+    askedOn: (date: string | null, wrote = false) => {
+      const on = wrote ? w.wroteOn : w.on;
+      return date === null ? on.today : interpolate(on.day, { date });
+    },
+    /** The button for whoever the app can't reach, and what stands in its place once the letter went. */
+    writeTo: (people: readonly string[]) => interpolate(w.write, { names: called(people) }),
+    wroteTo: (people: readonly string[]) => interpolate(w.wrote, { names: called(people) }),
+    /** Over the rest of them, in the panel of one letter. */
+    others: w.others,
     /** Who the app can't ask; `elsewhere` where they work for another company. */
     unreached: (people: readonly string[], elsewhere = false) => interpolate(elsewhere ? w.elsewhere : w.unreached, { names: called(people) }),
     inPerson: w.inPerson,

@@ -32,19 +32,13 @@ import {
 } from '@almodeer/domain';
 import { amountPhrase, formatMoney, formatPercent, interpolate, messages, pluralise, type Locale } from '@almodeer/i18n';
 import { backlogItems, loadAgile } from '../agile/load';
+import { currentFacts, namedNow } from '../living/load';
+import { confirmedNow, latestRun } from '../reading/shared';
 import { loadSnapshot } from '../routers/plan';
 import type { PlanSnapshot } from '../plan/snapshot';
 
 /** Ids for entries inside a plan. */
 export const newEntryId = () => randomUUID();
-
-/** The latest completed reading: the one under review. */
-export async function latestReading(tx: Tx, projectId: string): Promise<string | null> {
-  const rows = await tx.execute<{ id: string }>(
-    sql`select id from extraction_run where project_id = ${projectId} and status = 'succeeded' order by finished_at desc nulls last, id desc limit 1`,
-  );
-  return rows.rows[0]?.id ?? null;
-}
 
 interface FactSource {
   clause: string | null;
@@ -67,11 +61,7 @@ const PARTY_ORDER: PartyKind[] = ['internal', 'sponsor', 'client', 'vendor', 'pa
 
 /** How many confirmed facts the plans can be drafted from. */
 export async function confirmedFactCount(tx: Tx, projectId: string): Promise<number> {
-  const run = await latestReading(tx, projectId);
-  const rows = await tx.execute<{ n: number }>(
-    sql`select count(*)::int as n from contract_item
-        where project_id = ${projectId} and review_status in ('confirmed', 'corrected') and (run_id = ${run} or origin = 'manual')`,
-  );
+  const rows = await tx.execute<{ n: number }>(sql`select count(*)::int as n from contract_item where project_id = ${projectId} and ${confirmedNow(projectId)}`);
   return rows.rows[0]?.n ?? 0;
 }
 
@@ -97,13 +87,11 @@ export interface AcceptanceFact {
  * until they choose it and save.
  */
 export async function acceptanceFacts(tx: Tx, projectId: string, language: Locale): Promise<AcceptanceFact[]> {
-  const run = await latestReading(tx, projectId);
   const rows = (
     await tx.execute<{ id: string; fields: unknown; source: FactSource | null }>(
       sql`select ci.id, ci.fields, ${factSource} as source
           from contract_item ci
-          where ci.project_id = ${projectId} and ci.kind = 'acceptance_criterion' and ci.review_status in ('confirmed', 'corrected')
-            and (ci.run_id = ${run} or ci.origin = 'manual')
+          where ci.project_id = ${projectId} and ci.kind = 'acceptance_criterion' and ${confirmedNow(projectId, sql`ci`)}
           order by ci.origin = 'manual', ci.ordinal, ci.id`,
     )
   ).rows;
@@ -147,24 +135,31 @@ export async function planMarks(tx: Tx, projectId: string, userId: string, kind:
 async function openRhythms(tx: Tx, projectId: string, content: PlanContent): Promise<PlanMark[]> {
   const section = content.sections.plan;
   if (section?.block !== 'table' || section.rows.length === 0) return [];
-  const run = await latestReading(tx, projectId);
+  const run = await latestRun(tx, projectId);
   const rows = (
     await tx.execute<{ finding: string; fact: string; ordinal: number; rhythm: string; source: FactSource | null }>(
       sql`select distinct on (f.id, ci.id) f.id as finding, ci.id as fact, ci.ordinal, ci.fields->>'recurrence' as rhythm, ${factSource} as source
           from finding f
           join citation fc on fc.subject_type = 'finding' and fc.subject_id = f.id
           join citation cc on cc.subject_type = 'contract_item' and cc.passage_id = fc.passage_id and cc.start_offset < fc.end_offset and fc.start_offset < cc.end_offset
-          join contract_item ci on ci.id = cc.subject_id and ci.kind = 'obligation' and ci.run_id = ${run} and ci.review_status in ('confirmed', 'corrected')
+          join contract_item ci on ci.id = cc.subject_id and ci.kind = 'obligation' and ${confirmedNow(projectId, sql`ci`)}
           where f.run_id = ${run} and f.project_id = ${projectId} and f.status = 'open' and f.kind in ('contradiction', 'ambiguity')
             and btrim(coalesce(ci.fields->>'recurrence', '')) <> ''
           order by f.id, ci.id`,
     )
   ).rows;
-  const items = (
-    await tx.execute<{ id: string; fact: string }>(sql`select id, obligation_fact_id as fact from communication_item where project_id = ${projectId} and obligation_fact_id is not null`)
-  ).rows;
+  if (!rows.length) return [];
+  const items = namedNow(
+    (
+      await tx.execute<{ id: string }>(
+        sql`select id, obligation_fact_id, obligation_fact_key, obligation_fact_hash, obligation_fact_label from communication_item where project_id = ${projectId} and obligation_fact_id is not null`,
+      )
+    ).rows,
+    'obligation',
+    await currentFacts(tx, projectId),
+  );
   return section.rows.flatMap((r) => {
-    const fact = items.find((i) => i.id === r.id)?.fact;
+    const fact = items.get(r.id);
     const finding = rows.find((x) => x.fact === fact)?.finding;
     const given = rows.filter((x) => x.finding === finding).sort((a, b) => a.ordinal - b.ordinal);
     if (!finding || new Set(given.map((x) => x.rhythm.trim().toLowerCase())).size < 2) return [];
@@ -182,7 +177,7 @@ async function openRhythms(tx: Tx, projectId: string, content: PlanContent): Pro
 }
 
 export async function loadBrief(tx: Tx, projectId: string, userId: string, language: Locale, pinnedToday: string | undefined): Promise<DeputyBrief> {
-  const run = await latestReading(tx, projectId);
+  const run = await latestRun(tx, projectId);
   const project = (
     await tx.execute<{ name: string; code: string; starts_on: string | null; finishes_on: string | null; currency: string; client: string | null }>(
       sql`select p.name, p.code, p.starts_on::text, p.finishes_on::text, p.currency,
@@ -196,7 +191,7 @@ export async function loadBrief(tx: Tx, projectId: string, userId: string, langu
     await tx.execute<{ id: string; kind: ContractItemKind; fields: unknown; source: FactSource | null }>(
       sql`select ci.id, ci.kind, ci.fields, ${factSource} as source
           from contract_item ci
-          where ci.project_id = ${projectId} and ci.review_status in ('confirmed', 'corrected') and (ci.run_id = ${run} or ci.origin = 'manual')
+          where ci.project_id = ${projectId} and ${confirmedNow(projectId, sql`ci`)}
           order by array_position(${sql.param(CONTRACT_ITEM_KINDS)}::text[], ci.kind::text), ci.origin = 'manual', ci.ordinal, ci.id`,
     )
   ).rows;

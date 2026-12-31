@@ -104,6 +104,15 @@ export interface AgileRecords {
 
 const iso = (at: Date | string | null) => (at === null ? null : new Date(at).toISOString());
 
+/** What happened to a project's items, change by change: what each chart and each sprint's count is worked out from. */
+export async function itemHistory(tx: Tx, projectId: string): Promise<ItemStateRow[]> {
+  const { rows } = await tx.execute<{ task_id: string; on_day: string; at: Date; sprint_id: string | null; release_id: string | null; status: ColumnCategory; estimate: string | null }>(
+    sql`select task_id, on_day::text, at, sprint_id, release_id, status, estimate::text from item_state
+        where project_id = ${projectId} and kind <> 'epic' order by at, id`,
+  );
+  return rows.map((r) => ({ itemId: r.task_id, on: r.on_day, at: new Date(r.at).toISOString(), sprintId: r.sprint_id, releaseId: r.release_id, category: r.status, estimateTenths: tenthsOf(r.estimate) }));
+}
+
 /** Every record of work in sprints the reader reads; null when the project's work does not run in sprints or the reader does not read its plan. */
 export async function readAgile(tx: Tx, projectId: string, pinned: string | undefined): Promise<AgileRecords | null> {
   const setupRow = (
@@ -243,12 +252,7 @@ export async function readAgile(tx: Tx, projectId: string, pinned: string | unde
     );
   const epics = rows.rows.filter((r) => r.kind === 'epic').map((r) => ({ id: r.id, name: r.name, parentId: r.parent_id }));
 
-  const history = (
-    await tx.execute<{ task_id: string; on_day: string; at: Date; sprint_id: string | null; release_id: string | null; status: ColumnCategory; estimate: string | null }>(
-      sql`select task_id, on_day::text, at, sprint_id, release_id, status, estimate::text from item_state
-          where project_id = ${projectId} and kind <> 'epic' order by at, id`,
-    )
-  ).rows.map((r): ItemStateRow => ({ itemId: r.task_id, on: r.on_day, at: new Date(r.at).toISOString(), sprintId: r.sprint_id, releaseId: r.release_id, category: r.status, estimateTenths: tenthsOf(r.estimate) }));
+  const history = await itemHistory(tx, projectId);
 
   const columns = (
     await tx.execute<{ id: string; position: number; name: string | null; preset: ColumnRecord['preset']; category: ColumnCategory; item_limit: number | null }>(

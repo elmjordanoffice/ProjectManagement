@@ -11,9 +11,9 @@ type Got = ReturnType<typeof decisionOf>;
 function page(state: State, { who = 'layla', change, over = {}, press = [] }: { who?: Reader; change?: (of: Got) => Got; over?: Answers; press?: readonly RegExp[] } = {}) {
   const of = decisionOf(state, who);
   const answers = { ...readBy(who), ...changes, 'decisions.get': change ? change(of) : of, ...over };
-  return served({ at: `/plan/decisions/${of.decision.id}`, params: { id: of.decision.id }, answers }, function Pressed() {
+  return served({ at: `/run/decisions/${of.decision.id}`, params: { id: of.decision.id }, answers }, function Pressed() {
     usePressed(press);
-    return <DecisionPage space="plan" />;
+    return <DecisionPage />;
   });
 }
 

@@ -29,6 +29,6 @@ describe('lists of names', () => {
   });
 
   it('keeps a space after the Arabic "and" before a name in Latin letters', () => {
-    expect(joinList('ar', ['Design', 'UX prototype'])).toBe('Design و UX prototype');
+    expect(joinList('ar', ['Design', 'UX prototype'])).toBe('Design و\u00A0UX prototype');
   });
 });

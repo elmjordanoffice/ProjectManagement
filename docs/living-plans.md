@@ -109,7 +109,7 @@ A failure in any of these fails the build.
 
 ## 3. Where it lives
 
-> **Where this now lives.** The 3a rows stand, and their pages move into the spaces in step 3b (`docs/spaces-and-registers.md` section 3.4). The rows marked 3b, and the navigation below, are superseded by the four spaces: there is no Decisions page, open decisions are on Run → Decisions and the whole log on Plan → Decisions and lessons (`docs/spaces-and-registers.md` sections 3.3, 3.4 and 10). The Overview becomes Today. The Minutes block is on the meeting page from step 3e (`docs/meetings-and-minutes.md` sections 3 and 10.2), and "Schedule this row" comes with reports in step 3c (`docs/reports-and-sponsor.md` sections 3 and 12.9).
+> **Where this now lives.** The 3a rows stand, and their pages move into the spaces in step 3b (`docs/spaces-and-registers.md` section 3.4). The rows marked 3b, and the navigation below, are superseded by the four spaces: there is no Decisions page, every decision is on Run → Decisions (`docs/spaces-and-registers.md` sections 3.3, 3.4 and 10). The Overview becomes Today. The Minutes block is on the meeting page from step 3e (`docs/meetings-and-minutes.md` sections 3 and 10.2), and "Schedule this row" comes with reports in step 3c (`docs/reports-and-sponsor.md` sections 3 and 12.9).
 
 | Where | Who | What | Gate |
 |---|---|---|---|
@@ -122,9 +122,9 @@ A failure in any of these fails the build.
 | **Documents → Sent** (`/documents?view=sent`) | Everyone else on the project | The sent documents they may read. A guest sees those addressed to their organisation. | 3a |
 | **Document page** (`/documents/outgoing/[id]`) | As the lists | Draft, approve, export, copy, mark sent, outcome | 3a |
 | **Deputy panel → What Deputy did** | Everyone, filtered by RLS | The log of Deputy's jobs | 3a |
-| **Decisions** (`/decisions`) and the **decision page** (`/decisions/[id]`) | Manager, co-manager, team member, sponsor | Open decisions, client requests, slips, the log | 3b; superseded in step 3b: Run → Decisions, Plan → Decisions and lessons, and Plan → Scope and quality → Changes |
+| **Decisions** (`/decisions`) and the **decision page** (`/decisions/[id]`) | Manager, co-manager, team member, sponsor | Open decisions, client requests, slips, the log | 3b; superseded in step 3b: Run → Decisions, and Plan → Scope and quality → Changes |
 | **Meeting brief** | Manager, co-manager | A Minutes block | 3b; superseded: the meeting page's Minutes block in step 3e |
-| **Charter and plans → Communication plan** | Manager, co-manager | "Schedule this row" | 3b; superseded: Plan → Stakeholders → Communication plan in step 3c |
+| **Charter and plans → Communication plan** | Manager, co-manager | "Schedule this row" | 3b; superseded: Plan → People → Stakeholders, its communication plan in step 3c |
 | **Command palette** | Everyone, filtered by RLS | Memory results; "Check a client request" and "Record a decision" for managers | 3b |
 
 **Navigation.**
@@ -251,6 +251,7 @@ A deliverable with no date in the contract can be dated by **"Follows the Projec
   - **current:** the same fact, unchanged;
   - **changed:** found again by key, but its fields differ. The row shows "Check again" and keeps its reminder, because a dropped reminder is worse than a doubtful one;
   - **gone:** not among the confirmed facts. The rule moves to the group not sorted yet with "Needs a new source".
+- **Which reading holds.** The newest one that finished, and what somebody added by hand. An earlier reading's facts keep their confirmation, so that nobody confirms twice, but they no longer count: the newest found the same again, or the contract no longer says it. `reading/shared.ts` is the one place of the server that says so (`latestRun`, `inForce`, `confirmedNow`), as `app.confirmed_facts` is in the database, and `reading/inForce.test.ts` fails on a file that asks for confirmed facts by itself. A record that rests on a fact (a delivery and the payment it releases, a penalty and the date it counts from, a criterion, a message's duty) finds it by its link, as above, and never by the id alone, which every reading gives anew.
 - **Holidays.** Clause 1.3 of the demo excludes Saudi public holidays from working days. Holidays count only once entered on the plan's calendar, and the header says how many are entered.
 
 ### 4.5 About the contract
@@ -388,7 +389,9 @@ The signature, Go-live and end-of-warranty instalments have no acceptance. The p
 
 Draft → approved → sent (with the invoice receipt date, now or later) → paid on a date. Or cancelled.
 
-**An accepted delivery whose payment nothing asks for** (`unrequested` in `apps/server/src/living/payments.ts`) says why where a manager meets it: on the milestone's way to its acceptance, on its share in Contract, and on the page of a request that was cancelled. The request couldn't be drafted, the clause gives two sums, or the project manager cancelled the last one. The project manager chooses the sum or drafts a new one there, and it is a draft like any other. A term that was corrected since the delivery counts as it stands now, since they ask for it by hand and read it before they approve it; for the co-manager it waits. Today names the milestone for the project manager when code can't draft its request (`requestsToPrepare`), and opens it: in the list of what can wait, or in the dark tile when the milestone was just met. A request they cancelled isn't named there.
+**An accepted delivery whose payment nothing asks for** (`unrequested` in `apps/server/src/living/payments.ts`) says why where a manager meets it: on the milestone's way to its acceptance, on its share in Contract, and on the page of a request that was cancelled. The request couldn't be drafted, the clause gives two sums, or the project manager cancelled the last one. The project manager chooses the sum or drafts a new one there, and it is a draft like any other. A term that was corrected since the delivery counts as it stands now, since they ask for it by hand and read it before they approve it; for the co-manager it waits. Today names the milestone for the project manager when code can't draft its request (`requestsToPrepare`), and opens it: in the list of what can wait, or in the dark tile when the milestone was just met. A request they cancelled isn't named there. In that tile "Prepare the payment request" opens the milestone's own draft, or its own panel where one is begun (`paymentOf` in `apps/app/src/today/manager/leading.ts`), and never another draft of the project: with nothing of its own left to prepare, the tile doesn't offer it.
+
+**A draft names its own milestone.** It is tied to one delivery, and the database refuses to approve it for another. It keeps the milestone's name as it was when it was composed, so where the plan has renamed the milestone since, the draft's page says so beside that name (`renamed`) and offers the plan's. That changes the paper and its line in Documents, unless somebody typed that line. It doesn't hold the approval back: the client may know the milestone by the name that was there.
 
 **A cancelled request for a day given by hand** is made again from its own page, with the day and the note as they were given, or from its share in Contract. Once another request stands for the same share, the cancelled one says so and leads to it. A share that a recorded delivery releases is no longer asked for by hand.
 
@@ -549,7 +552,7 @@ The project manager approves. In the same step:
 
 ## 10. Decisions: the log, support and follow-up (3b)
 
-> **Where this now lives: step 3b**, `docs/spaces-and-registers.md` section 10, which reuses this section and supersedes it where they differ. Superseded here: the Decisions page, because open decisions are on Run → Decisions and the whole log on Plan → Decisions and lessons; the slip row, which now opens the slip decision's page; and decisions from approved minutes, with the "From minutes" row of 10.6, which come with step 3e (`docs/meetings-and-minutes.md` section 12.5).
+> **Where this now lives: step 3b**, `docs/spaces-and-registers.md` section 10, which reuses this section and supersedes it where they differ. Superseded here: the Decisions page, because every decision is on Run → Decisions; the slip row, which now opens the slip decision's page; and decisions from approved minutes, with the "From minutes" row of 10.6, which come with step 3e (`docs/meetings-and-minutes.md` section 12.5).
 
 ### 10.1 What a decision holds
 

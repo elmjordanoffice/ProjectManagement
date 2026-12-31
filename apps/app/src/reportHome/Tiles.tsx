@@ -7,14 +7,15 @@ import { areasOf, countAreas, STONE } from '../health/compose';
 import type { HealthSeen } from '../health/contract';
 import { Bits } from '../health/Bits';
 import { areaPage, HOME as HEALTH } from '../health/targets';
-import { titleOf } from '../health/words';
-import { DatedRow, DayCards, Row, Rows, StonesKey, Tile, useLook, Words } from '../kit';
+import { lineOf } from '../health/words';
+import { DatedRow, DayCards, PageTiles, Row, Rows, StonesKey, Tile, useLook, Words } from '../kit';
 import { WaitingRow } from '../reports/page/ReportsView';
 import { SentRow } from '../reports/page/ListOfReports';
 import { daysOf, leadOf, othersWaiting, type Reports } from '../reports/page/compose';
 import { REPORTS_PAGE } from '../reports/page/hrefs';
 import { dayCard, reportsTitle, sentToYou } from '../reports/page/words';
 import { useReadiness } from '../plans/data';
+import { useNav } from '../shell/nav';
 import { itemsOf, standingOf } from '../stages/compose';
 import type { Checks, Shown } from '../stages/contract';
 import { Path, PathDown } from '../stages/Path';
@@ -25,6 +26,18 @@ import { untilHere } from '../ui/untilHere';
 
 /** What stands on a tile that opens a page: a few of them, and the rest there. */
 const FEW = 3;
+
+/** What each page of Report says at its own head, in a few words. `needs`: something of it waits for the reader. */
+export type PageFacts = Partial<Record<string, { words: string; needs?: boolean } | null>>;
+
+/** Report's pages on a phone, first on its home. What they say isn't said again on the tiles under them. */
+export function PagesFirst({ facts }: { facts: PageFacts }) {
+  const { layout, m } = useLook();
+  const { spaces } = useNav();
+  if (layout !== 'phone') return null;
+  const lines = spaces.find(({ key }) => key === 'report')?.lines ?? [];
+  return <PageTiles label={m.nav.spaces.report} pages={lines.map((line) => ({ key: line.key, name: line.label(m), href: line.href, fact: facts[line.key]?.words ?? null, needs: facts[line.key]?.needs }))} />;
+}
 
 /** The questions the sponsor was asked and hasn't answered, the one with the nearest day first. */
 export function Asks({ asks, sponsor, today, size }: { asks: readonly SponsorAsk[]; sponsor: string | null; today: string; /** The whole width where nothing stands beside it. */ size: 'lead' | 'full' }) {
@@ -58,7 +71,7 @@ export function Asks({ asks, sponsor, today, size }: { asks: readonly SponsorAsk
 
 /** The managers' reports: how many wait and for what, or the day of the next. White, so that only the decisions that wait for the sponsor are in yellow. */
 export function ManagedReports({ of, approves, size }: { of: Reports; approves: boolean; size: TileSize }) {
-  const { locale, m } = useLook();
+  const { layout, locale, m } = useLook();
   const lead = leadOf(of);
   const waiting = [...('report' in lead && lead.report ? [lead.report] : []), ...othersWaiting(of, lead)];
   // A day that went by with nothing prepared has no report to open, so the days themselves are shown.
@@ -66,7 +79,7 @@ export function ManagedReports({ of, approves, size }: { of: Reports; approves: 
   const days = daysOf(of, FEW);
   const title = m.reports.page.title;
   return (
-    <Tile size={size} name={title} under={reportsTitle(locale, of, lead, approves)} open={{ href: REPORTS_PAGE, words: reportHomeWords(locale).open.reports }}>
+    <Tile size={size} name={title} under={layout === 'phone' ? undefined : reportsTitle(locale, of, lead, approves)} open={{ href: REPORTS_PAGE, words: reportHomeWords(locale).open.reports }}>
       {listed ? (
         <Rows label={title}>
           {waiting.slice(0, FEW).map((r) => (
@@ -82,10 +95,10 @@ export function ManagedReports({ of, approves, size }: { of: Reports; approves: 
 
 /** The reports that were sent to the reader, the latest first. */
 export function SentReports({ of, size }: { of: Reports; size: TileSize }) {
-  const { locale, m } = useLook();
+  const { layout, locale, m } = useLook();
   const title = m.reports.page.title;
   return (
-    <Tile size={size} name={title} under={sentToYou(locale, of)} open={{ href: REPORTS_PAGE, words: reportHomeWords(locale).open.reports }}>
+    <Tile size={size} name={title} under={layout === 'phone' ? undefined : sentToYou(locale, of)} open={{ href: REPORTS_PAGE, words: reportHomeWords(locale).open.reports }}>
       <Rows label={title}>
         {of.sent.slice(0, FEW).map((r) => (
           <SentRow key={r.id} of={r} today={of.today} brief />
@@ -97,19 +110,19 @@ export function SentReports({ of, size }: { of: Reports; size: TileSize }) {
 
 /** The seven areas in one line each, the worst first: a stone for each of its checks, and its one reason, as Project health says them. */
 export function Areas({ at, seen }: { at: HealthAt; seen: HealthSeen }) {
-  const { locale, m } = useLook();
+  const { layout, locale, m } = useLook();
   const w = reportHomeWords(locale);
   const areas = areasOf(at, seen.rings);
   const name = m.sponsor.report.pages.health;
   const states = (['late', 'risk', 'done', 'none'] as const).filter((state) => areas.some(({ checks }) => checks.some((check) => STONE[check.state] === state)));
   return (
-    <Tile size="lead" name={name} under={healthHeadline(at, countAreas(seen.rings)).lines.join(' ')} open={{ href: HEALTH, words: w.open.health }}>
+    <Tile size="lead" name={name} under={layout === 'phone' ? undefined : healthHeadline(at, countAreas(areas)).lines.join(' ')} open={{ href: HEALTH, words: w.open.health }}>
       <Rows label={name}>
         {areas.map((area) => (
           <Row
             key={area.domain}
             name={<>{area.name}</>}
-            note={<Words>{area.lead ? <Bits of={healthWhy(at, area.lead)} /> : titleOf(at, seen, area)}</Words>}
+            note={<Words>{area.lead ? <Bits of={healthWhy(at, area.lead)} /> : lineOf(at, seen, area)}</Words>}
             end={<Stones said={area.said} of={area.checks.map((check) => STONE[check.state])} />}
             open={{ href: areaPage(area.domain) }}
             caret
@@ -125,12 +138,12 @@ const pageOf = (stage: Shown) => `${STAGES}?stage=${stage}`;
 
 /** The way from start to close, with the stage the project is in, and how much of each is ready for whoever may read it. */
 export function StagesTile({ stage, today, size }: { stage: Stage; today: string; size: 'beside' | 'full' }) {
-  const { locale, m } = useLook();
+  const { layout, locale, m } = useLook();
   const readiness = useReadiness();
   const checks = checksOf(readiness.data);
   const way = { now: stage, today, checks, pageOf, here: false };
   return (
-    <Tile size={size} name={m.stagesPage.title} under={managementStage(locale, stage)} open={{ href: STAGES, words: reportHomeWords(locale).open.stages }}>
+    <Tile size={size} name={m.stagesPage.title} under={layout === 'phone' ? undefined : managementStage(locale, stage)} open={{ href: STAGES, words: reportHomeWords(locale).open.stages }}>
       {untilHere(readiness, 4) ?? (
         <View style={{ marginTop: 14, flexGrow: 1 }}>{size === 'full' ? <Path {...way} /> : <PathDown {...way} tall />}</View>
       )}

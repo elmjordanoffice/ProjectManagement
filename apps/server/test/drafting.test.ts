@@ -204,4 +204,23 @@ describe('keeping the registers current', () => {
     // Nobody else's opening drafts anything.
     expect(await api('yousef').drafting.prepare.mutate({ projectId: P, language: 'en' })).toEqual({ drafted: 0, asked: false });
   });
+
+  it('knows after a second reading, which gives every fact another id, what was composed from the contract and which criteria are tied', async () => {
+    const page = () => api('layla').registerPages.deliverables.query({ projectId: P });
+    const criterion = (await page()).unattached[0]!;
+    const deliverable = (await page()).deliverables[0]!;
+    await api('layla').quality.add.mutate({
+      projectId: P, subject: { kind: 'deliverable', factId: deliverable.factId }, criterionFactId: criterion.factId, check: 'As the clause asks',
+    });
+    const left = (await page()).unattached.map((c) => c.criterion);
+    expect(left).not.toContain(criterion.criterion);
+    deputyOn();
+    await api('layla').reading.start.mutate({ projectId: P });
+    await built.worker.drain();
+    ai = { available: false, reason: 'off', effort: 'high' };
+    const again = await page();
+    expect(again.deliverables.map((d) => d.factId)).not.toContain(deliverable.factId);
+    expect(again.unattached.map((c) => c.criterion)).toEqual(left);
+    expect(await api('layla').drafting.start.mutate({ projectId: P, language: 'en' })).toEqual({ stakeholders: 0, messages: 0, checks: 0, deputy: false });
+  });
 });

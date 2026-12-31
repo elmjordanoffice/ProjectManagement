@@ -254,7 +254,7 @@ function Turned({ read, acts, w, onSettle }: Props & { onSettle: () => void }) {
                   {w.lesson.confirm}
                 </Go>
               ) : null}
-              <Act href={`/plan/decisions?view=lessons&entry=${lesson.id}`} landing="lesson">
+              <Act href={`/run/lessons?entry=${lesson.id}`} landing="lesson">
                 {waits ? w.lesson.open : w.lesson.read}
               </Act>
             </Acts>

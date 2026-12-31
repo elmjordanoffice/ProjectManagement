@@ -6,7 +6,7 @@ import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { solidPng } from '../test/png';
 import { readDocxLayout, readPptx } from './officeRead';
-import { writePptx, type PptxParagraph } from './pptx';
+import { writePptx, type PptxParagraph, type PptxSlide } from './pptx';
 import { fillPlainText, fillTemplate, MAX_TEMPLATE_BYTES, readTemplate, type FillValue, type TemplateInfo } from './templates';
 import { applyEdits, parseXml, textContent } from './xmlTree';
 
@@ -169,17 +169,18 @@ describe('filling a Word template', () => {
   });
 });
 
-const p = (t: string, extra: Partial<PptxParagraph> = {}): PptxParagraph => ({ runs: [{ text: t, rtl: false }], rtl: false, ...extra });
+const p = (t: string): PptxParagraph => ({ runs: [{ text: t, rtl: false }], rtl: false });
+/** A slide with its title, and a text box under it as far down as the slide goes. */
+const slide = (title: string, body: string): PptxSlide => ({ title: { paragraph: p(title), box: { x: 48, y: 32, width: 1184, height: 72 } }, shapes: [{ kind: 'text', box: { x: 48, y: 124, width: 1184, height: 548 }, paragraphs: [p(body)] }] });
 
 function deck(): Uint8Array {
   const bytes = writePptx({
     title: 'Steering',
-    continued: (t) => t,
     slides: [
-      { title: p('{{project.name}}'), columns: [[{ type: 'text', paragraphs: [p('Steering committee, {{report.date}}')] }]] },
-      { title: p('Top risks'), columns: [[{ type: 'text', paragraphs: [p('{{risks.top}}')] }]] },
-      { title: p('Milestones'), columns: [[{ type: 'text', paragraphs: [p('{{chart.milestones}}')] }]] },
-      { title: p('Budget forecast'), columns: [[{ type: 'text', paragraphs: [p('{{budget.forecast}}')] }]] },
+      slide('{{project.name}}', 'Steering committee, {{report.date}}'),
+      slide('Top risks', '{{risks.top}}'),
+      slide('Milestones', '{{chart.milestones}}'),
+      slide('Budget forecast', '{{budget.forecast}}'),
     ],
   });
   const files = unzipSync(bytes);

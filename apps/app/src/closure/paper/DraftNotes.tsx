@@ -353,7 +353,7 @@ function TakenOut({ lines, whole = false, steps }: { lines: readonly { id: strin
             </Words>
             <Quiet>{interpolate(words.sheet.taken, { name: personName(locale, l.out ?? '') })}</Quiet>
             <Acts>
-              <Act small waiting={steps.line.isPending && steps.line.variables?.id === l.id} said={interpolate(words.menu.back, { what: name })} onPress={() => inOrOut.line(l.id, name, true)}>
+              <Act small waiting={steps.line.isPending && steps.line.variables?.id === l.id} said={`${words.note.putBack}: ${name}`} onPress={() => inOrOut.line(l.id, name, true)}>
                 {words.note.putBack}
               </Act>
             </Acts>
