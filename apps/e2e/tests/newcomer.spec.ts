@@ -48,8 +48,13 @@ for (const look of LOOKS) {
     const choose = button(page, w.contract.choose);
     await expect(choose).toBeVisible();
     await expect(page.getByRole('textbox')).toHaveCount(0);
-    // The line that its dates will come onto stands there already, with the months to come.
-    await expect(page.getByTestId('tile-lead').getByRole('img', { name: firstContractWords(locale).empty })).toBeVisible();
+    // The page's day is the server's, and not the browser's, which is another one here. The line that the contract's dates will come
+    // onto stands there already and begins on that same day: the first month after it is April.
+    await expect(page.getByText(formatDate(locale, at.today, 'full'), { exact: true })).toBeVisible();
+    const tile = page.getByTestId('tile-lead');
+    await expect(tile.getByRole('img', { name: firstContractWords(locale).empty })).toBeVisible();
+    await expect(tile.getByText(formatDate(locale, '2027-04-01', 'month'), { exact: true })).toBeVisible();
+    await expect(tile.getByText(formatDate(locale, '2027-03-01', 'month'), { exact: true })).toHaveCount(0);
     const chooser = page.waitForEvent('filechooser');
     await choose.click();
     await (await chooser).setFiles(path.resolve(here, '../fixtures/contracts', look.file));

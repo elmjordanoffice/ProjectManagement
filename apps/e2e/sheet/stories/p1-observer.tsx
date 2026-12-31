@@ -31,10 +31,13 @@ const archived = (said: Said, lines: AppRouterOutputs['benefits']['due']['lines'
 });
 const VALUE = { benefitId: 'b1', label: 'B1', title: 'Fewer calls to the appointments desk', every: 'quarter' as const, period: '2027-07-01', since: '2027-10-01', periods: 1 };
 
-/** Today for whoever follows the project without working on it, on an archived project, and for someone on none. */
-/** On no project yet, for whoever may start one, whose contract may wait for it. */
-const starts = (contractWaits: boolean, more: Answers = {}) => day(dalia, { 'projects.list': [], 'newProject.access': { canCreate: true, namesManager: false, contractWaits, today: '2027-03-10' }, ...more });
+type Access = AppRouterOutputs['newProject']['access'];
 
+/** On no project yet: what the person may start, and whether a contract of theirs waits for one. */
+const starts = (access: Partial<Access>, more: Answers = {}) =>
+  day(dalia, { 'projects.list': [], 'newProject.access': { canCreate: true, namesManager: false, contractWaits: false, today: '2027-03-10', ...access }, ...more });
+
+/** Today for whoever follows the project without working on it, on an archived project, and for someone on none. */
 export default {
   ours: day(dalia, { ...status({ note: NOTE }), 'projects.documents': PAPERS }),
   bare: day(dalia),
@@ -52,11 +55,12 @@ export default {
   undated: day(karim, { ...project(karim, { startsOn: null, finishesOn: null }), 'projects.list': karim['projects.list'].map((p) => ({ ...p, startsOn: null, finishesOn: null })), 'projects.documents': [] }),
   archived: day(dalia, archived(dalia, [])),
   value: day(maha, archived(maha, [VALUE])),
-  none: day(dalia, { 'projects.list': [], 'newProject.access': { ...(dalia['newProject.access'] as object), canCreate: false } }),
-  first: starts(false),
-  'first-waits': starts(true),
-  starts: starts(false),
-  startsCheck: starts(false, toCheck(1)),
+  none: starts({ canCreate: false }),
+  first: starts({}),
+  'first-waits': starts({ contractWaits: true }),
+  'first-loading': starts({}, { 'newProject.access': undefined }),
+  starts: starts({}),
+  startsCheck: starts({}, toCheck(1)),
   parts: day(dalia, { 'status.read': unread, 'projects.documents': unread, 'projects.people': unread }),
   failed: day(karim, { 'projects.get': unread }),
   loading: day(dalia, { 'status.read': undefined }),
