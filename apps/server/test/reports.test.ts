@@ -1117,6 +1117,38 @@ describe('one press makes the report from today’s facts (section 12.3), and wh
     await expect(l.api('yousef').reports.now.mutate({ projectId: P, kind: 'client_progress', language: 'en' })).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
   });
 
+  it('makes the next one where the last was given, opened again and left: that one stays what it is, and its link shows what was given', async () => {
+    await clear();
+    const { id } = await now();
+    await approve(id);
+    const token = (await l.api('layla').reportDelivery.makeLink.mutate({ id, days: 30 })).url.split('/').at(-1)!;
+    const given = async () => (await l.owner.query<{ day: string; content: { composedOn?: string } }>('select s.period_to::text as day, s.content from app.linked_report($1) s', [token])).rows[0]!;
+    const first = await given();
+    await l.api('layla').reports.reopen.mutate({ id, version: (await get(id)).version });
+    // On the same day the press opens it again: it is today's report still.
+    expect(await now()).toEqual({ id, approved: false });
+    const left = await get(id);
+    // Four weeks later.
+    await l.owner.query("update outgoing_approval set approved_at = approved_at - interval '28 days' where outgoing_id = $1", [id]);
+    l.setToday('2027-04-07');
+    try {
+      const next = await now();
+      expect(next).toEqual({ id: expect.not.stringContaining(id), approved: false });
+      expect(await get(next.id)).toMatchObject({ status: 'draft', period: { to: '2027-04-07' } });
+      expect(await get(id)).toMatchObject({ status: 'draft', version: left.version, period: left.period });
+      await approve(next.id);
+      expect(await given()).toEqual(first);
+    } finally {
+      l.setToday('2027-03-10');
+    }
+  });
+
+  it('makes one of two presses at the same moment', async () => {
+    await clear();
+    const [mine, theirs] = await Promise.all([now(), l.api('hana').reports.now.mutate({ projectId: P, kind: 'client_progress', language: 'en' })]);
+    expect(theirs.id).toBe(mine.id);
+  });
+
   it('is set up on the paper: the days it covers, never ahead of today, and never for a company that is no client of the project', async () => {
     await clear();
     const { id } = await now();

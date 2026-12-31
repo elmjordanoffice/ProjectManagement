@@ -30,9 +30,9 @@ export async function keptContract(tx: Tx): Promise<ContractSays | null> {
   return contractSays(files, ours, saidOfFiles(files));
 }
 
-/** Whether there are any. */
+/** Whether there are any that opening them would show. */
 export const hasKept = async (tx: Tx): Promise<boolean> =>
-  (await tx.execute<{ any: boolean }>(sql`select exists (select 1 from new_project_file where org_id = app.org_id() and person = app.user_id()) as any`)).rows[0]!.any;
+  (await tx.execute<{ any: boolean }>(sql`select exists (select 1 from new_project_file where org_id = app.org_id() and person = app.user_id() and not app.new_project_file_over(opened_at)) as any`)).rows[0]!.any;
 
 /** The same as their person opens them, which keeps them for another 14 days (app.open_new_project_files). */
 export async function openKeptContract(tx: Tx): Promise<ContractSays | null> {

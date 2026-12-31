@@ -7,7 +7,7 @@
  */
 import { itemKey } from '@almodeer/ai';
 import { sql, type Tx } from '@almodeer/db';
-import { messages } from '@almodeer/i18n';
+import { LOCALES, messages, type Locale } from '@almodeer/i18n';
 import { fieldsAreValid, ITEM_FIELDS, parseItem, type AnyItem, type ContractItemKind, type FactLink } from '@almodeer/domain';
 import { TRPCError } from '@trpc/server';
 import { expectUpdated } from '../access';
@@ -128,10 +128,14 @@ export async function addFact(tx: Tx, orgId: string, input: { projectId: string;
 /** The days to pay, typed with the contract's other terms (routers/contract.ts): a payment term like any other. There is one, which says the days given last. */
 export async function addPayTerm(tx: Tx, orgId: string, projectId: string, days: number): Promise<FactLink> {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${projectId} || ':reading', 0))`);
-  const language = (await tx.execute<{ locale: 'en' | 'ar' }>(sql`select locale from app_user where id = app.user_id()`)).rows[0]?.locale ?? 'en';
-  const item = typedItem('payment_term', { trigger: messages(language).contractSetup.typedTerm, amount: null, currency: null, percentage: null, daysToPay: days });
-  const there = (await typedFacts(tx, projectId)).find((t) => compare(item, t.item) !== 'other');
-  if (!there) return insertFact(tx, orgId, projectId, item, null);
+  const typed = (language: Locale) => typedItem('payment_term', { trigger: messages(language).contractSetup.typedTerm, amount: null, currency: null, percentage: null, daysToPay: days });
+  // It is named in the language of whoever typed it first, and is the same term to whoever types the next days in another.
+  const there = (await typedFacts(tx, projectId)).find((t) => LOCALES.some((language) => compare(typed(language), t.item) !== 'other'));
+  if (!there) {
+    const language = (await tx.execute<{ locale: Locale }>(sql`select locale from app_user where id = app.user_id()`)).rows[0]?.locale ?? 'en';
+    return insertFact(tx, orgId, projectId, typed(language), null);
+  }
+  const item = typedItem('payment_term', { ...there.item.fields, daysToPay: days });
   const row = (
     await tx.execute<{ first: unknown }>(
       sql`update contract_item set review_status = 'corrected', extracted_fields = coalesce(extracted_fields, fields), fields = ${JSON.stringify(item.fields)}::jsonb,

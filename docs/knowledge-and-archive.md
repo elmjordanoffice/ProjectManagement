@@ -364,6 +364,7 @@ The command palette's search gains a scope: the project open, named ("In Qamar p
 - **Registers:** every register as its Excel export on the export's date, the managers' version, labelled "Internal: managers only" (`docs/architecture.md` section 8.1).
 - **The index:** `Index.xlsx` and `Index.pdf`, listing every item: number, title, kind, stage, lifecycle, date, version, who added or approved it, its SHA-256, and its path in the package; headed with the organisation, the project, the export's date and "Internal".
 - **Language:** English, Arabic or both, for the index and the folder names; files keep their own language.
+- **Whole or not at all:** a manager may keep the copy in place of the project, so where one paper or register can't be made the job is tried again, twice, and then says that the export wasn't made. It is never ready with one missing.
 
 **On screen** a copy that is ready stands first in its panel, with how many files it holds, the language of its list, the day it is kept until and its download; "Prepare another" comes after it, and copies made before that one are under "Earlier copies".
 

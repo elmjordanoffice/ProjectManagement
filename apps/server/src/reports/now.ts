@@ -46,6 +46,7 @@ export async function companiesOffered(tx: Tx, report: Pick<ReportRow, 'id' | 'p
 /**
  * Makes the report, or opens the one that waits: a draft of the same kind for the same readers is brought up to today, with
  * everything that its managers changed in it kept, and one approved today is that report already, which is said to whoever asked again.
+ * One that was approved on an earlier day and opened again is no draft of today's: its readers may have it, so it stays that day's report.
  */
 export async function reportNow(tx: Tx, userId: string, pinnedToday: string | undefined, ai: AiSetup, asked: AskedNow): Promise<{ id: string; approved: boolean }> {
   const { projectId, kind } = asked;
@@ -57,21 +58,25 @@ export async function reportNow(tx: Tx, userId: string, pinnedToday: string | un
     partyId = asked.partyId ?? clients[0]?.id ?? null;
     if (!partyId) throw refused('noClientParty');
   }
+  // Two presses at once: the second waits here, and then opens what the first made.
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(concat_ws(':', ${projectId}::text, 'report-now', ${kind}::text, ${partyId}::text), 0))`);
   const { rows } = await tx.execute<{ id: string; status: string; language: ReportContent['language']; approved_on: string | null; zone: string }>(
-    sql`select o.id, o.status::text as status, o.language::text as language, (o.approved_at at time zone pr.time_zone)::date::text as approved_on, pr.time_zone as zone
+    sql`select o.id, o.status::text as status, o.language::text as language, pr.time_zone as zone,
+               (select (max(a.approved_at) at time zone pr.time_zone)::date::text from outgoing_approval a where a.outgoing_id = o.id) as approved_on
         from outgoing o join report r on r.outgoing_id = o.id join project pr on pr.id = o.project_id
         where o.project_id = ${projectId} and o.status <> 'cancelled' and r.kind = ${kind}::report_kind and r.audience = ${audience}::report_audience and o.to_party_id is not distinct from ${partyId}::uuid
         order by o.created_at desc`,
   );
   const today = await todayOf(tx, projectId, pinnedToday);
-  const draft = rows.find((r) => r.status === 'draft');
+  const approvedToday = (r: (typeof rows)[number]) => r.approved_on !== null && dayOnCalendar(r.approved_on, todayIn(r.zone), today) === today;
+  const draft = rows.find((r) => r.status === 'draft' && (r.approved_on === null || approvedToday(r)));
   if (draft) {
     const report = await mustReadReport(tx, draft.id);
     await composeAgain(tx, userId, pinnedToday, report, report.version, daysUpTo(report, today));
     await wordsAfresh(tx, ai, draft.id);
     return { id: draft.id, approved: false };
   }
-  const approved = rows.find((r) => r.status === 'approved' && r.approved_on !== null && dayOnCalendar(r.approved_on, todayIn(r.zone), today) === today);
+  const approved = rows.find((r) => r.status === 'approved' && approvedToday(r));
   if (approved) return { id: approved.id, approved: true };
   const created = await createReport(tx, userId, pinnedToday, { projectId, kind, audience, language: rows[0]?.language ?? asked.language, partyId, milestoneTaskId: null, rule: null });
   if (!created) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
