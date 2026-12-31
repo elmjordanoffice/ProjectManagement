@@ -179,6 +179,11 @@ export function burndownTextEquivalent(locale: Locale, b: BurndownForWords, toda
   return `${parts.join(w.textJoin)}.`;
 }
 
+/** What came into a sprint after its start, said once beside its count: "2 points were added on the way"; null when nothing did. */
+export function onTheWayText(locale: Locale, unit: CountUnitWord, added: number, phrase = amountPhrase): string | null {
+  return added > 0 ? pluralise(locale, words(locale).burndown.onTheWay[unit], added, { added: phrase(locale, unit, added) }) : null;
+}
+
 // ---------------------------------------------------------------------------------------------
 // Done per sprint
 // ---------------------------------------------------------------------------------------------

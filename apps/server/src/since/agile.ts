@@ -10,8 +10,7 @@
  * packages/domain's (`agileSinceKindsFor`). No line counts anything by person.
  */
 import { sql, type Tx } from '@almodeer/db';
-import { agileSinceKindsFor, likelyAfterDue, releaseForecasts, type AgileSinceKind, type SinceReader } from '@almodeer/domain';
-import { burndownOf } from '../sprintRecords/charts';
+import { agileSinceKindsFor, likelyAfterDue, releaseForecasts, sprintCount, type AgileSinceKind, type SinceReader } from '@almodeer/domain';
 import { readAgile, type AgileRecords } from '../sprintRecords/load';
 import { lineId, type SinceLine } from './compose';
 
@@ -99,8 +98,9 @@ export async function agileLines(r: AgileReading): Promise<SinceLine[]> {
       if (row.action === 'sprint.start') {
         lines.push({ kind: 'sprint_started', number: s.number, goal: s.goal, id: lineId(`sprint_started:${id}`), ...base, opens: { sprint: s.number } });
       } else {
-        const b = burndownOf(records!, s);
-        lines.push({ kind: 'sprint_closed', number: s.number, unit: b.unit, done: b.done ?? 0, scope: b.scope ?? 0, id: lineId(`sprint_closed:${id}`), ...base, opens: { sprint: s.number } });
+        const count = sprintCount(records!.rows, s, records!.setup.estimates);
+        if (!count) continue;
+        lines.push({ kind: 'sprint_closed', number: s.number, unit: count.unit, done: count.done, scope: count.total, id: lineId(`sprint_closed:${id}`), ...base, opens: { sprint: s.number } });
       }
     } else if (row.action.startsWith('item_acceptance.') && kinds.has('item_answered')) {
       const outcome = row.action === 'item_acceptance.accepted' ? 'accepted' : 'returned';

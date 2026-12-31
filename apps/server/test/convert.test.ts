@@ -213,7 +213,7 @@ describe('a spell in sprints on Jabal Sahr: its records kept read-only once the 
     expect(story).toEqual({ kind: 'task', parent_id: booking, duration: 10, constraint_type: 'SNET', constraint_date: '2027-03-14', backlog_rank: null });
 
     const kept = (await api('layla').flow.keptSprints.query({ projectId: J })).sprints.find((s) => s.number === 4)!;
-    expect(kept).toMatchObject({ state: 'closed', unit: 'items', planned: 1, done: 1, review: { heldOn: '2027-03-25', feedback: [] }, retrospective: { heldOn: '2027-03-25', notes: [{ list: 'helped', text: 'Short sprints kept the clinics close.' }] } });
+    expect(kept).toMatchObject({ state: 'closed', count: { unit: 'items', done: 1, total: 1, added: 0, planned: 1 }, review: { heldOn: '2027-03-25', feedback: [] }, retrospective: { heldOn: '2027-03-25', notes: [{ list: 'helped', text: 'Short sprints kept the clinics close.' }] } });
     // The sponsor reads the records but never the retrospective.
     expect((await api('omar').flow.keptSprints.query({ projectId: J })).sprints.find((s) => s.number === 4)!.retrospective).toBeNull();
     await expect(api('layla').retrospective.addNote.mutate({ projectId: J, retrospectiveId: retro.id, list: 'try', text: 'Another note.' })).rejects.toSatisfy((e) => /recordsReadOnly/.test(message(e) ?? ''));
@@ -255,7 +255,7 @@ describe('a spell in sprints on Jabal Sahr: its records kept read-only once the 
     day('2027-03-10');
     // The story of Sprint 4, done then, came with the conversion.
     expect(kept.items.map((i) => [i.name, i.done])).toEqual([['Book an evening slot', true], ['Remind patients by message', true], ['Cancel a booking', false]]);
-    expect(kept).toMatchObject({ state: 'closed', planned: 3, done: 2, accepted: 1, returned: 0 });
+    expect(kept).toMatchObject({ state: 'closed', count: { unit: 'items', done: 2, total: 3, added: 0, planned: 3 }, accepted: 1, returned: 0 });
   });
 });
 
