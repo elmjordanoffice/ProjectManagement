@@ -48,6 +48,33 @@ export function reaches({ today, start, finish }: { today: string; start: string
   return share <= done ? from : cal.addWorkdays(from, Math.ceil((left * (share - done)) / (100 - done)));
 }
 
+/**
+ * Where a task ends for each length it is given, from the day the result has it end on for `days`. Under way, what is left of
+ * its length goes on from today, so it ends where its bar does and not where its length alone would put it.
+ */
+function endsBy({ percentComplete: done }: { percentComplete: number }, { start, finish }: { start: string; finish: string }, days: number, today: string, cal: Calendar): (days: number) => number {
+  const end = (length: number): string => {
+    const all = cal.addWorkdays(start, length - 1);
+    if (done <= 0 || done >= 100 || start >= today) return all;
+    const left = cal.addWorkdays(cal.addWorkdays(today, 0), Math.max(1, Math.ceil((length * (100 - done)) / 100)) - 1);
+    return left > all ? left : all;
+  };
+  const held = cal.workdaysBetween(end(days), finish);
+  return (length) => dayNumber(cal.addWorkdays(end(Math.max(1, length)), held)) + 1;
+}
+
+/** The length that ends nearest a place: the one it has where that ends there, for a day more or less may end on the same day. */
+function nearest(placeOf: (days: number) => number, has: number, max: number, place: number): number {
+  if (placeOf(has) === place) return has;
+  let [low, high] = [1, max];
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    if (placeOf(middle) < place) low = middle + 1;
+    else high = middle;
+  }
+  return low > 1 && place - placeOf(low - 1) < placeOf(low) - place ? low - 1 : low;
+}
+
 const bar = (kind: 'now' | 'was', from: string, finish: string, done?: number) => ({ kind, from: dayNumber(from), to: dayNumber(finish) + 1, ...(done === undefined ? {} : { done }) });
 
 /**
@@ -126,14 +153,14 @@ export function tryOf(change: WhatIfChange, plan: WhatIfPlan, result: Pick<WhatI
       const t = rowOf(change.taskId);
       if (!has || !task || !t) return null;
       const max = Math.max(task.duration * 3, task.duration + 20, change.days);
-      const placeOf = (days: number) => dayNumber(days < 1 ? t.start : cal.addWorkdays(t.start, days - 1)) + 1;
+      const placeOf = endsBy(task, t, worked.kind === 'duration' ? worked.days : change.days, plan.today, cal);
       const by = worked.kind === 'duration' ? placeOf(change.days) - placeOf(worked.days) : 0;
       const row = along(has, ({ from, to }) => ({ from, to: Math.max(from + 1, to + by) }));
       const far = placeOf(Math.max(task.duration + 20, Math.round(change.days * 1.4)));
       return {
         ...frame([...daysOf([row]), far]),
         rows: [row],
-        holds: [{ id: 'days', row: 'task', value: change.days, min: 1, max, step: 1, fine: 1, placeOf, valueAt: (place) => cal.workdaysBetween(t.start, isoOfDay(Math.round(place))), set: (days) => ({ ...change, days }), from: placeOf(1), to: far, at: placeOf(change.days) }],
+        holds: [{ id: 'days', row: 'task', value: change.days, min: 1, max, step: 1, fine: 1, placeOf, valueAt: (place) => nearest(placeOf, change.days, max, Math.round(place)), set: (days) => ({ ...change, days }), from: placeOf(1), to: far, at: placeOf(change.days) }],
         tie: null,
         line: null,
       };
