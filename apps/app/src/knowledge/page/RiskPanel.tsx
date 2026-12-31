@@ -9,7 +9,7 @@ import { ENTRY_WORDS } from '@almodeer/domain';
 import { interpolate, isolateName, knowledgePageWords, pluralise, riskPageWords } from '@almodeer/i18n';
 import { Brought } from '../../drafts/Brought';
 import { useForm } from '../../drafts/useDraft';
-import { Act, Acts, Field, Go, NotSaved, Panel, Row, Rows, useLook, Words } from '../../kit';
+import { Act, Acts, Field, Go, NotSaved, Panel, Row, Rows, useLook, Words, type PanelProps } from '../../kit';
 import { useTRPCClient } from '../../lib/trpc';
 import { useRefreshKnowledge } from '../data';
 import { useAddAdvice } from './useOfferSteps';
@@ -23,13 +23,15 @@ export interface RiskPanelProps {
   of: { lessonId: string; title: string; nextTime: string | null; projectName: string; touches?: readonly Touch[] | undefined };
   /** The project it becomes a risk of. */
   projectId: string;
+  /** The way back to the panel whose place it took. */
+  back?: PanelProps['back'];
   onClose: () => void;
   onMade: (riskId: string) => void;
   /** Its advice went to a risk that was here already. */
   onAdded?: () => void;
 }
 
-export function RiskPanel({ of, projectId, onClose, onMade, onAdded }: RiskPanelProps) {
+export function RiskPanel({ of, projectId, back, onClose, onMade, onAdded }: RiskPanelProps) {
   const { locale } = useLook();
   const words = knowledgePageWords(locale);
   const w = words.risk;
@@ -56,6 +58,7 @@ export function RiskPanel({ of, projectId, onClose, onMade, onAdded }: RiskPanel
     <Panel
       open
       fills
+      back={back}
       onClose={onClose}
       title={words.makeRisk}
       foot={

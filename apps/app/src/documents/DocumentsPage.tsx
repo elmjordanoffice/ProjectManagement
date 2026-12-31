@@ -133,7 +133,7 @@ function Kept({ name, data, lost, manages, sees, list }: { name: string; data: S
     />
   ) : null;
 
-  const under = !!data.before || pages.length + beside.length > 0 || !!readout?.rows.length || (manages && (!!added || ASKING.has(asks.is)));
+  const under = pages.length + beside.length > 0 || !!readout?.rows.length || (manages && (!!added || ASKING.has(asks.is)));
   // Whoever is shown two files under the large thing and no more needs no shelf to look on.
   const rest = sees || !small || files.some((f) => !contracts.includes(f));
 
@@ -141,7 +141,17 @@ function Kept({ name, data, lost, manages, sees, list }: { name: string; data: S
     <Brief
       name={name}
       end={phone ? undefined : more}
-      top={<Says data={data} added={added} />}
+      top={
+        <>
+          <Says data={data} added={added} />
+          {/* Where nothing else is asked or shown under it, the ways there are the page's own. */}
+          {data.before && !under ? (
+            <View style={{ marginTop: 14 }}>
+              <Before of={data.before} asked={false} />
+            </View>
+          ) : null}
+        </>
+      }
       first={under ? <Does data={data} manages={manages} added={added} pages={pages} gaps={beside} readout={readout} onOpen={setOpen} /> : null}
     >
       {rest ? (

@@ -2880,6 +2880,29 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'lesson: pressed in the list of them on All my projects, it is made a risk in a panel that leads back there, and the list is there again at its answer',
+    story: 'p1-all/day',
+    width: 1440,
+    run: async (page, lang) => {
+      const all = pick(lang, 'From earlier projects', 'من مشاريع سابقة');
+      const risk = pick(lang, 'Make it a risk', 'تحويله إلى خطر');
+      const list = page.getByRole('dialog', { name: all, exact: true });
+      const panel = page.getByRole('dialog', { name: risk, exact: true });
+      await page.getByRole('main').getByRole('button', { name: lang === 'ar' ? /^درسان آخران/ : /^Two more/ }).click();
+      await list.getByRole('button', { name: risk, exact: true }).first().click();
+      await panel.getByRole('textbox').first().waitFor({ timeout: 3000 });
+      await panel.getByRole('button', { name: all, exact: true }).click();
+      await list.getByRole('button', { name: risk, exact: true }).first().click();
+      await panel.getByRole('textbox').first().fill('The test data may come later than the design needs it');
+      await panel.getByRole('button', { name: pick(lang, 'Add the risk', 'إضافة الخطر'), exact: true }).click();
+      const told = pick(lang, 'Now a risk', 'أصبح خطرًا مسجّلًا');
+      await list.getByText(told, { exact: true }).waitFor({ timeout: 3000 });
+      await page.waitForFunction((words) => document.activeElement?.textContent === words, told, { timeout: 3000 }).catch(() => null);
+      const on = await focused(page);
+      return on.name === told ? null : `the keyboard is at "${on.name.slice(0, 60)}"`;
+    },
+  },
+  {
     name: 'lesson: its advice goes into the risk that is here already, after what that says, and one Undo takes both back',
     story: 'p4-lesson/riskHere',
     width: 1440,

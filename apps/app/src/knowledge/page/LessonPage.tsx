@@ -95,7 +95,9 @@ function Read({ lesson: l, readsInProject, offer }: { lesson: OrgLesson; readsIn
         <Words record="whole">{text}</Words>
       </View>
     ) : null;
-  const why = offer?.touches.length ? offer.why.filter((r) => r.kind !== 'term') : (offer?.why ?? []);
+  // The line over the answers says the first reason, so only what it leaves out stands further down.
+  const fits = offer && !offer.answer ? whyFits(at, offer) : null;
+  const why = whyLines(locale, offer?.touches.length ? offer.why.filter((r) => r.kind !== 'term') : (offer?.why ?? [])).filter((line) => line !== fits);
   return (
     <Brief
       name={w.lesson.name}
@@ -130,11 +132,11 @@ function Read({ lesson: l, readsInProject, offer }: { lesson: OrgLesson; readsIn
             {l.nextTime ? <ThisTime large>{l.nextTime}</ThisTime> : null}
             {offer ? (
               <View style={{ gap: 10 }}>
-                {offer.answer ? null : (
+                {fits ? (
                   <Words as="note" tone="mute">
-                    {whyFits(at, offer)}
+                    {fits}
                   </Words>
-                )}
+                ) : null}
                 <Answers offer={offer} cost={cost} leads onOwner={(of) => setOpen({ is: 'owner', of })} onRisk={() => setOpen({ is: 'risk' })} />
               </View>
             ) : null}
@@ -176,12 +178,12 @@ function Read({ lesson: l, readsInProject, offer }: { lesson: OrgLesson; readsIn
               </View>
             </View>
           </Col>
-          {offer ? (
+          {offer && (why.length || offer.touches.length) ? (
             <Col of={6}>
               <Heading>{w.lesson.fits}</Heading>
               {why.length ? (
                 <View style={{ marginTop: 4 }}>
-                  {whyLines(locale, why).map((line) => (
+                  {why.map((line) => (
                     <Words key={line} as="note" tone="mute">
                       {line}
                     </Words>

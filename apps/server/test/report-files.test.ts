@@ -494,7 +494,7 @@ describe('a report’s logo', () => {
     const made = async () => (await api('layla').reports.create.mutate({ projectId: DEMO.project, kind: 'monthly', language: 'en' })).id;
     const [draft, given] = [await made(), await made()];
     for (const id of [draft, given]) expect((await sheet(id)).logo).toMatchObject({ width: 600, height: 200 });
-    await api('layla').reports.approve.mutate({ id: given, version: (await sheet(given)).version, includeOnPurpose: true });
+    await api('layla').reports.approve.mutate({ id: given, version: (await sheet(given)).version!, includeOnPurpose: true });
     const { id: commentId } = await api('hana').tasks.addComment.mutate({ taskId: planId('sdd'), body: 'For the cover.', files: [attached.body.id as string] });
     await api('maha').organisation.removeLogo.mutate();
     await api('hana').tasks.deleteComment.mutate({ commentId });

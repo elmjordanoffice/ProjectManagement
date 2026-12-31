@@ -145,9 +145,9 @@ export const closurePaperEn = {
     none: 'Everything that can go with the pack is in it.',
   },
   entries: { title: 'Add an entry from the registers', body: 'It stands under “{part}”.', ours: 'Ours alone so far', none: 'No risk, issue or dependency is still open.' },
-  words: { title: 'The opening words', body: 'What {party} reads first.', line: 'Sentence {n}', add: 'Add a sentence', out: 'Take out sentence {n}', keep: 'Save the words', language: 'In which language' },
-  why: { title: 'Why it was late', body: '{party} reads it under the dates.', field: 'The reason', of: 'The reason for {what}', keep: 'Save' },
-  by: { title: 'When should {party} answer?', field: 'The day', keep: 'Save', past: 'That day has passed.' },
+  words: { title: 'The opening words', body: 'What {party} reads first.', line: 'Sentence {n}', first: 'Write a sentence first.', add: 'Add a sentence', out: 'Take out sentence {n}', keep: 'Save the words', language: 'In which language' },
+  why: { title: 'Why it was late', body: '{party} reads it under the dates.', field: 'The reason', of: 'The reason for {what}', first: 'Say why first.', same: 'Nothing has changed yet.', keep: 'Save' },
+  by: { title: 'When should {party} answer?', field: 'The day', first: 'Choose a day from today on.', keep: 'Save', past: 'That day has passed.' },
   /** Once it is approved. */
   give: {
     title: 'Give it to {party}',
@@ -241,6 +241,7 @@ export const closurePaperEn = {
     signed: 'Signed',
     returned: 'Returned',
     on: 'On which day',
+    dayFirst: 'Choose the day first.',
     exceptions: 'Exceptions, if any',
     exceptionsHelp: 'As they stand on the certificate.',
     reason: 'What should change',

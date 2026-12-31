@@ -73,7 +73,7 @@ export function WordsPanel({ pack, steps, language: first, onClose }: PanelOf & 
       foot={
         <>
           <Acts>
-            <Go waiting={letter.isPending} notYet={kept.length ? null : interpolate(w.line, { n: 1 })} onPress={keep}>
+            <Go waiting={letter.isPending} notYet={kept.length ? null : w.first} onPress={keep}>
               {w.keep}
             </Go>
           </Acts>
@@ -134,7 +134,7 @@ export function WhyPanel({ pack, steps: { why }, onClose }: PanelOf) {
       foot={
         <>
           <Acts>
-            <Go waiting={why.isPending} notYet={same ? w.field : null} onPress={keep}>
+            <Go waiting={why.isPending} notYet={!same ? null : late.some((m) => m.lateWhy) ? w.same : w.first} onPress={keep}>
               {w.keep}
             </Go>
           </Acts>
@@ -310,7 +310,7 @@ export function ByPanel({ pack, steps, onClose }: PanelOf) {
       foot={
         <>
           <Acts>
-            <Go waiting={answerBy.isPending} notYet={day && !past ? null : w.field} onPress={keep}>
+            <Go waiting={answerBy.isPending} notYet={day && !past ? null : w.first} onPress={keep}>
               {w.keep}
             </Go>
           </Acts>
@@ -448,7 +448,7 @@ export function RecordPanel({ pack, steps, onClose }: PanelOf) {
   const { record } = steps;
   // What it lacks first is the panel's own question, so that isn't asked again beside the button.
   const choice = useId();
-  const lacks = !how ? w.title : how === 'returned' && !said.trim() ? w.reasonFirst : day ? null : w.on;
+  const lacks = !how ? w.title : how === 'returned' && !said.trim() ? w.reasonFirst : day ? null : w.dayFirst;
   return (
     <Panel
       open
