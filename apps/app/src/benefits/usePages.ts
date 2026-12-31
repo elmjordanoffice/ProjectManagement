@@ -1,5 +1,5 @@
 /** What Benefits, one benefit and importing their values read from the server, and what their buttons do there. */
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ENTRY_LIMITS } from '@almodeer/domain';
 import { useTheme } from '../theme/ThemeProvider';
@@ -10,6 +10,7 @@ import { waiting } from '../lib/waiting';
 import { citedAt } from '../registers/clauseAt';
 import { linksOf } from '../registers/compute';
 import { useClauses, useEntries, useEntry, useGaps, useLinks, useRefreshRegisters, type Entry, type OpenGap } from '../registers/data';
+import { useFinish } from '../plan/finish';
 import { usePeople } from '../screens/hooks';
 import { useDid } from '../state/history';
 import { useSession } from '../state/session';
@@ -54,6 +55,14 @@ function useRows() {
   return { rowOf, links, clauses, entries };
 }
 
+/** The day go-live is due, as the frame round the page says it, while that is still to come. */
+function useLiveBy(): (today: string) => string | null {
+  const { finish } = useFinish();
+  const { project } = useSession();
+  const due = finish?.contract?.date ?? project?.finishesOn ?? null;
+  return useCallback((today) => (due && due >= today ? due : null), [due]);
+}
+
 function useImports(enabled: boolean) {
   const trpc = useTRPC();
   const { project } = useSession();
@@ -61,12 +70,12 @@ function useImports(enabled: boolean) {
 }
 
 export function useBenefitsSeen(manages: boolean): { seen: BenefitsSeen | null; failed: unknown; retry: () => void } {
-  const [list, gaps, imports] = [useBenefits(), useGaps(), useImports(manages)];
+  const [list, gaps, liveBy] = [useBenefits(), useGaps(), useLiveBy()];
   const { rowOf, links, clauses, entries } = useRows();
   const { people, everyone, answerers } = useAnswerers();
   const seen = useMemo(
     () =>
-      list.data?.today && links.data && entries.data && (!manages || (gaps.data && imports.data && clauses.data && everyone))
+      list.data?.today && links.data && entries.data && (!manages || (gaps.data && clauses.data && everyone))
         ? {
             today: list.data.today,
             manages: list.data.manages,
@@ -75,12 +84,12 @@ export function useBenefitsSeen(manages: boolean): { seen: BenefitsSeen | null; 
             drafts: entries.data.drafts,
             gaps: gaps.data?.open.filter(({ check, target }) => check === LACKS && target.kind === 'entry' && list.data.benefits.some(({ id }) => id === target.id)) ?? [],
             answerers,
-            lastImport: imports.data?.find(({ undone }) => !undone) ?? null,
+            liveBy: liveBy(list.data.today),
           }
         : null,
-    [manages, list.data, links.data, entries.data, gaps.data, imports.data, clauses.data, everyone, rowOf, answerers],
+    [manages, list.data, links.data, entries.data, gaps.data, clauses.data, everyone, rowOf, answerers, liveBy],
   );
-  return { seen, ...waiting([list, links, entries, ...(manages ? [gaps, imports, clauses, people] : [])], !!seen) };
+  return { seen, ...waiting([list, links, entries, ...(manages ? [gaps, clauses, people] : [])], !!seen) };
 }
 
 /** Everything that reads a benefit: its values, and its place in the registers. */
@@ -161,6 +170,7 @@ export function useBenefitSeen(id: string | null, manages: boolean): { seen: Ben
   const { rowOf, links } = useRows();
   const { people, everyone, answerers } = useAnswerers();
   const letterKept = useKeptKey(`letter.benefit.${id}`);
+  const liveBy = useLiveBy();
   const data = page.data;
   const { data: kept, isFetched, isError, error, refetch } = record;
   const seen = useMemo(() => {
@@ -178,8 +188,9 @@ export function useBenefitSeen(id: string | null, manages: boolean): { seen: Ben
       gap: gaps.data?.open.find(isAbout(benefit.id)) ?? null,
       excused: gaps.data?.dismissed.find(isAbout(benefit.id)) ?? null,
       letterKept,
+      liveBy: liveBy(data.today),
     };
-  }, [letterKept, data, links.data, kept, isFetched, isError, error, refetch, gaps.data, everyone, answerers, manages, rowOf]);
+  }, [letterKept, liveBy, data, links.data, kept, isFetched, isError, error, refetch, gaps.data, everyone, answerers, manages, rowOf]);
   return { seen, ...waiting([page, links, people, ...(manages ? [gaps] : [])], !!seen) };
 }
 

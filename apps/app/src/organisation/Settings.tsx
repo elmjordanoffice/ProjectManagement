@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Image, View } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { archivePhrase, interpolate, isolateName, keepingLine, organisationPageWords } from '@almodeer/i18n';
+import { archivePhrase, interpolate, isolateName, organisationPageWords } from '@almodeer/i18n';
 import { brand, corners } from '@almodeer/tokens';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { Act, Acts, Choices, Field, Go, NotSaved, Panel, PickField, useLook, Words } from '../kit';
@@ -213,10 +213,12 @@ function Keeping({ years, canSet }: AppRouterOutputs['retention']['settings']) {
         <Words weight="500">{`${w.keep}: ${sayOf(now)}`}</Words>
       )}
       {under('years')}
-      {/* A period is spoken of only once one is chosen. */}
-      <Words as="note" tone="mute">
-        {years === null ? keepingLine(locale, null) : old.settingsNote}
-      </Words>
+      {/* A period is spoken of only once one is chosen: without one, what is chosen says it all. */}
+      {years === null ? null : (
+        <Words as="note" tone="mute">
+          {old.settingsNote}
+        </Words>
+      )}
     </View>
   );
 }

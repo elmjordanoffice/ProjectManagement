@@ -2,6 +2,7 @@
 export { Alone, AloneHead, type AloneProps } from './Alone';
 export { Band, Brief } from './Brief';
 export { edge } from './edge';
+export { Pictured } from './pictured';
 export { useFollow } from './follow';
 export { closing } from './MenuRow';
 export { Ground, useGround, type GroundRole } from './Ground';

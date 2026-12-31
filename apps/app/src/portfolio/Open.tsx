@@ -17,13 +17,23 @@ interface LateTileProps {
   name?: string;
   /** Said of one project, whose open commitments are counted with it. */
   one?: boolean;
+  /** That project is finished: with none of its commitments open, nothing in it can be late any more. */
+  over?: boolean;
   open?: Way;
 }
 
 /** What is past its date, and how much of it only waits for earlier work. */
-export function LateTile({ of, size, name, one = false, open }: LateTileProps) {
+export function LateTile({ of, size, name, one = false, over = false, open }: LateTileProps) {
   const { locale } = useLook();
   const w = portfolioPageWords(locale).open.late;
+  if (over && of.open === 0 && of.done) {
+    return (
+      <Tile size={size} name={w.over.name} open={open}>
+        <Says>{pluralise(locale, w.over.done, of.done)}</Says>
+        <CountStones none="" said={pluralise(locale, w.key.done, of.done)} parts={[{ is: 'done', count: of.done }]} />
+      </Tile>
+    );
+  }
   const none = of.open + of.done === 0 ? w.nothing : of.open === 0 ? w.noneOpen : w.none;
   return (
     <Tile size={size} name={name ?? w.name} open={open}>

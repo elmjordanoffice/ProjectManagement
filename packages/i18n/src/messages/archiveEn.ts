@@ -246,6 +246,9 @@ export const archiveEn = {
     banner: 'Archived on {date} · {name}.',
     /** For a reader who isn't told by whom. */
     bannerAlone: 'Archived on {date}.',
+    /** The same line over the project's benefits. */
+    bannerArchived: 'Archived.',
+    bannerBenefits: 'Values can still be recorded.',
     /** A quiet link on an archived project's Today, to its Documents. */
     readArchive: 'Read the archive',
     today: 'This project was archived on {date}. Nothing here needs you.',
@@ -304,31 +307,37 @@ export const archiveEn = {
 
   retention: {
     settingsNote: 'When an archived project passes this period, owners and administrators are told. Nothing is deleted without an owner’s request.',
-    untilDeleted: 'Until deleted',
+    untilDeleted: 'Until an owner deletes them',
     viewsLabel: 'Which projects',
     question: 'Which archived projects need a decision?',
     sentence: plural({ one: '1 project archived, and it is past the keeping period.', other: '{count} projects archived; {past} past the keeping period.' }),
     sentenceNone: plural({ one: '1 project archived, and it is not past the keeping period.', other: '{count} projects archived; none past the keeping period.' }),
     /** With no keeping period set, no sentence speaks of one. */
     sentenceKept: plural({ one: '1 project archived, kept until an owner deletes it.', other: '{count} projects archived, each kept until an owner deletes it.' }),
-    keptFor: 'Archived projects are kept for {period}; owners and administrators are told when one passes it.',
+    keptFor: 'Archived projects are kept for {period}. After that, an owner decides whether to delete each one.',
     keptUntilOwner: 'Archived projects are kept until an owner deletes them.',
     empty: 'No project is archived.',
     keepUntil: 'Kept until {date}',
     keptUntilDeleted: 'Kept until deleted',
     past: 'Past the keeping period',
+    /** What that means for one of them, and how to keep them all for longer. */
+    pastOn: 'It was to be kept until {date}. It stays until an owner asks for its deletion.',
+    longer: 'Change how long projects are kept',
     archivedOn: 'Archived on {date} by {name}',
     /** Whoever did it isn't known any more. */
     archivedAlone: 'Archived on {date}',
     today: 'Today',
     delete: 'Delete this project for good',
     deleteTitle: 'Delete {project} for good',
-    deleteNote: 'Deleting cannot be undone. The request waits 30 days, and any owner can cancel it. Then the project and everything in it is deleted, and a record keeps its name, code, dates and who asked.',
-    exportFirst: 'Export its archive first, from the project’s Documents.',
+    deleteNote: 'The request waits 30 days, and any owner can cancel it until then. After that the project and everything in it is deleted, and that can’t be undone. A record keeps its name, code, dates and who asked.',
+    /** The way there for a manager of the project, and who can for anybody else. */
+    exportFirst: 'Export its archive first',
+    exportAsk: 'The project’s managers can export its archive first, from its Documents.',
     typeCode: 'Type the project’s code, {code}, to confirm',
     reason: 'Why delete it?',
     confirmDelete: 'Ask for the deletion',
-    requested: 'Deletion asked for on {date}; it happens on {after}.',
+    requested: '{name} asked for its deletion on {date}. It is deleted on {after} unless an owner cancels that.',
+    requestedAlone: 'Its deletion was asked for on {date}. It is deleted on {after} unless an owner cancels that.',
     requestedToast: 'Deletion asked for. It happens in 30 days unless an owner cancels it.',
     cancel: 'Cancel the deletion',
     cancelled: 'Deletion cancelled.',

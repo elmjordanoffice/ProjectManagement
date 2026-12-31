@@ -332,7 +332,7 @@ test('the organisation’s pages: a withdrawn invitation, a leader with no role,
   await expect(maha.getByText(/this period/)).toHaveCount(0);
   await trpc(maha.request, 'retention.setYears', { years: 5 }, 'mutation');
   await maha.reload();
-  await expect(maha.getByText('Archived projects are kept for 5 years; owners and administrators are told when one passes it.')).toBeVisible();
+  await expect(maha.getByText('Archived projects are kept for 5 years. After that, an owner decides whether to delete each one.')).toBeVisible();
   await trpc(maha.request, 'retention.setYears', { years: null }, 'mutation');
   await maha.context().close();
 });

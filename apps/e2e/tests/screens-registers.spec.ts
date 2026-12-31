@@ -641,8 +641,7 @@ test('R10: the risk register exports to Excel, Word and PDF in English and Arabi
   await page.keyboard.press('Escape');
   // Nor do the responsibility matrix and the quality checklist, whose rows nothing marks safe to share outside.
   await page.goto('/plan/scope');
-  await page.getByRole('button', { name: 'More', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Export', exact: true }).click();
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
   const checklist = page.getByRole('dialog', { name: 'Export the deliverables' });
   await expect(checklist.getByRole('button', { name: 'Excel', exact: true })).toBeVisible();
   await expect(checklist.getByText('Only entries safe to share outside')).toHaveCount(0);

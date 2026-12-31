@@ -22,7 +22,7 @@ export const stoneOf = (b: Pick<BenefitItem, 'state' | 'measure'>): StoneState =
 export const metOn = ({ reading }: Pick<BenefitItem, 'reading'>): string | null => (reading.key === 'met' ? reading.on : null);
 
 /** Where one benefit stands, for its page's large thing. */
-export function standingOf(b: Pick<BenefitItem, 'state' | 'reading' | 'measure' | 'measureReady' | 'latest' | 'targetDate' | 'verdict' | 'start'>): BenefitStanding {
+export function standingOf(b: Pick<BenefitItem, 'state' | 'reading' | 'measure' | 'measureReady' | 'latest' | 'targetDate' | 'verdict' | 'start'>, /** The day go-live is due, while that is to come. */ liveBy: string | null = null): BenefitStanding {
   const still = b.latest ? stillToGo(b.latest.value, b.measure) : null;
   switch (b.state) {
     case 'realised':
@@ -44,10 +44,11 @@ export function standingOf(b: Pick<BenefitItem, 'state' | 'reading' | 'measure' 
       return { is: 'empty' };
     case 'not_started': {
       const { start } = b;
+      // Before go-live that is what its measuring waits for, set or not.
+      if (start?.kind === 'go_live' && !start.on && !start.undated) return { is: 'live', by: liveBy };
       if (!b.measureReady || !start) return { is: 'unset' };
       if (start.kind === 'date') return { is: 'starts', on: start.date };
-      if (start.undated) return { is: 'undated' };
-      return { is: start.kind === 'go_live' ? 'live' : 'after' };
+      return { is: start.undated ? 'undated' : 'after' };
     }
   }
 }
@@ -100,14 +101,16 @@ export function composeNext(benefits: readonly BenefitItem[], today: string): Ne
   return [...due.sort(byDay), ...[...soon.values(), ...days].sort(byDay)];
 }
 
-/** What needs the reader first: benefits nobody has confirmed, then a value that waits for them, then what a benefit still lacks. */
-export type LeadIs = { is: 'drafts' } | { is: 'due'; next: Extract<NextUp, { is: 'due' }> } | { is: 'gap'; key: string } | { is: 'begin' } | null;
+/** What needs the reader first: benefits nobody has confirmed, then a value that waits for them, then what a benefit still lacks, then how those are measured that nobody has said it of. */
+export type LeadIs = { is: 'drafts' } | { is: 'due'; next: Extract<NextUp, { is: 'due' }> } | { is: 'gap'; key: string } | { is: 'unset'; first: BenefitItem; count: number } | { is: 'begin' } | null;
 
 export function leadOf(of: { benefits: readonly BenefitItem[]; drafts: number; gaps: readonly { key: string }[]; changes: boolean; today: string }): LeadIs {
   if (of.drafts) return { is: 'drafts' };
   const next = composeNext(of.benefits, of.today).find((one) => one.is === 'due' && one.benefit.canRecord);
   if (next?.is === 'due') return { is: 'due', next };
   if (of.gaps[0]) return { is: 'gap', key: of.gaps[0].key };
+  const unset = of.changes ? of.benefits.filter((b) => !b.measureReady && !closed(b)) : [];
+  if (unset[0]) return { is: 'unset', first: unset[0], count: unset.length };
   return of.changes && !of.benefits.length ? { is: 'begin' } : null;
 }
 

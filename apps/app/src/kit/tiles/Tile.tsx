@@ -162,7 +162,7 @@ function Inside({ name, record, under, who, open, tone = 'plain', band = false, 
                 </Words>
               ) : null}
             </View>
-            {open ? apart ? <View style={{ position: 'absolute', top: 0, end: 0 }}><CornerArrow way={open} /></View> : <CornerArrow way={open} /> : null}
+            {open ? apart ? <View style={{ position: 'absolute', top: 0, end: 0 }}><CornerArrow way={open} /></View> : <CornerArrow way={open} beside={!!who} /> : null}
           </View>
         ) : null}
         <PageArea page={page}>{children}</PageArea>
@@ -175,13 +175,13 @@ function Inside({ name, record, under, who, open, tone = 'plain', band = false, 
 const HIT = 44;
 const ROUND = 36;
 
-/** The round arrow at a tile's corner. */
-function CornerArrow({ way }: { way: Way }) {
+/** The round arrow at a tile's corner: as far from its top as from its side, however many lines the name takes. `beside` a face it stands at the face's height. */
+function CornerArrow({ way, beside = false }: { way: Way; beside?: boolean }) {
   const { c } = useLook();
   const { soft, softHover, line } = useTiled();
   const { words, said, ...to } = way;
   return (
-    <Target to={to as Press} aria-label={said ?? words} ring="none" style={{ width: HIT, height: HIT, margin: (ROUND - HIT) / 2 - 4, alignItems: 'center', justifyContent: 'center' }}>
+    <Target to={to as Press} aria-label={said ?? words} ring="none" style={{ width: HIT, height: HIT, margin: (ROUND - HIT) / 2 - 4, alignSelf: beside ? 'center' : 'flex-start', alignItems: 'center', justifyContent: 'center' }}>
       {({ hovered, focused, named }) => (
         <>
           <View style={[{ width: ROUND, height: ROUND, borderRadius: ROUND / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: hovered ? softHover : soft }, line ? edge(line) : null, focused ? edge(c.focus, 3) : null]}>

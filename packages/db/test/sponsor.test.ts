@@ -312,6 +312,10 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     runs_project: one('select app.runs_project($1) as r', [project]),
     sees_plan: one('select app.sees_plan($1) as r', [project]),
     sees_readiness: one('select app.sees_readiness($1) as r', [project]),
+    // The day each stage behind the project was left, which stands with the stages' checks (migration 0207).
+    stages_left: one('select * from app.stages_left($1)', [project]),
+    // The task each deliverable is handed over with, read as whoever asks: a manager's rows (migration 0207).
+    deliverable_tasks: one('select * from app.deliverable_tasks($1)', [project]),
     shared_outgoing: one('select * from app.shared_outgoing($1)', [project]),
     shared_stakeholders: one('select * from app.shared_stakeholders($1)', [project]),
     task_history: each('select * from app.task_history($1)', tasks),

@@ -243,10 +243,10 @@ test('C8: the sponsor’s Today, on a phone: the two decisions first, the status
   await expect(tile(omar, 'The contract’s other dates').getByRole('listitem').filter({ hasText: 'Solution design accepted' })).toContainText(/4\s*April.*28\sdays late.*7\sMarch in the contract/);
   // No risk is confirmed yet, so nothing is said of any.
   await expect(tile(omar, 'What could make it worse')).toHaveCount(0);
-  // The same words of the rule as on Layla's screen, and when the status last changed.
+  // The same words of the rule as on Layla's screen, and when what it rests on last changed.
   expect(await ruleWords(omar)).toBe(laylaRule);
   let panel = await howWeKnow(omar);
-  await expect(panel).toContainText('Last changed 10 March 2027, 09:00');
+  await expect(panel).toContainText('The dates and reasons behind it last changed 10 March 2027, 09:00');
   await panel.getByRole('button', { name: 'Close', exact: true }).click();
 
   // Omar approves the second developer, and takes the escalation on, each with a line of why, where the question stands.
@@ -414,7 +414,7 @@ test('C11: Report and Project health: the status Omar sees, the stage and the wa
   await expect(checked).toContainText('One contract date is missed');
   await expect(checked).toContainText(/Five\s+more\s+land\s+late\s+if\s+the\s+rest\s+goes\s+to\s+plan/);
   await expect(checked).toContainText(drawn('At the pace so far, Go-live lands on 8 December, 99 days late'));
-  await expect(checked).toContainText('Four tasks that decide the end are late');
+  await expect(checked).toContainText('Four tasks that hold go-live are late');
   // Work past its date on the critical path is called late, each piece with its day, and never at risk.
   const besides = schedule.getByRole('list', { name: 'Besides the dates' }).getByRole('listitem').filter({ hasText: UX });
   await expect(besides).toContainText(/10\s+Feb/);

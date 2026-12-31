@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
-import { scopePageWords, type HeadlineSaid } from '@almodeer/i18n';
-import { View } from 'react-native';
-import { Brief, Filter, LargeThing, useInFrame, useLook } from '../../kit';
+import type { HeadlineSaid } from '@almodeer/i18n';
+import { Coming, PageHead, TilePage, useLook, useTilesInFrame } from '../../kit';
 import { ClauseSources } from '../clauses';
 import type { RegisterView } from '../views';
+import { ViewsBar } from './ViewsBar';
 
 /** The views the reader is offered, and the way to another. */
 export interface ScopeViews {
@@ -12,31 +12,36 @@ export interface ScopeViews {
   onView: (view: RegisterView) => void;
 }
 
-/** What the page's three views share: its name, its large thing, and the way from one view to the next. */
-export function ScopeFrame({ views: { offered, view, onView }, says, end, top, children }: { views: ScopeViews; says?: HeadlineSaid; /** At the end of the views' line, or under it on a phone. */ end?: ReactNode; top: ReactNode; children?: ReactNode }) {
-  const { locale, m, layout } = useLook();
-  const phone = layout === 'phone';
+function useScopeName(): string {
+  const { m } = useLook();
   const name = m.registerPages.pages.scope;
-  useInFrame({ name, back: { words: m.nav.spaces.plan, href: '/plan' } });
+  useTilesInFrame({ name, back: { words: m.nav.spaces.plan, href: '/plan' } });
+  return name;
+}
+
+/** What the page's three views share: what the view says, the page's name under it, and the way from one view to the next, each in the same place on all three. */
+export function ScopeFrame({ views, says, children }: { views: ScopeViews; says: HeadlineSaid | string; /** `Tile`s. */ children: ReactNode }) {
+  const name = useScopeName();
   return (
     <ClauseSources>
-      <Brief
-        name={name}
-        first={top}
-        top={
+      <TilePage
+        head={
           <>
-            {says ? <LargeThing says={says} /> : null}
-            {offered.length > 1 || end ? (
-              <View style={[{ marginTop: 12 }, phone ? { gap: 14 } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 32, rowGap: 14 }]}>
-                {offered.length > 1 ? <Filter label={scopePageWords(locale).show} kinds={offered.map((id) => ({ id, words: m.registerPages.views[id] }))} chosen={view} onChoose={onView} /> : null}
-                {end}
-              </View>
-            ) : null}
+            <PageHead title={typeof says === 'string' ? says : says.lines.join(' ')} line={name} />
+            <ViewsBar {...views} />
           </>
         }
       >
         {children}
-      </Brief>
+      </TilePage>
     </ClauseSources>
   );
+}
+
+/** Benefits stand three to a row over the days that come. */
+const BENEFITS = [...Array.from({ length: 3 }, () => ({ size: 'third', height: 170 }) as const), { size: 'full', height: 100 } as const];
+
+/** The page before the view asked for has come, or when it couldn't, with the way to the others. */
+export function ScopeWaiting({ views, failed, onRetry }: { views: ScopeViews; failed: unknown; onRetry: () => void }) {
+  return <Coming title={useScopeName()} views={<ViewsBar {...views} />} tiles={views.view === 'benefits' ? BENEFITS : undefined} failed={failed} onRetry={onRetry} />;
 }

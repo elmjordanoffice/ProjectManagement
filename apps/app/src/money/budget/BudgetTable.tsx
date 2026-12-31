@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { budgetLinesTitle, budgetPageWords, budgetSpentLeft, budgetUnit, interpolate, slipShare } from '@almodeer/i18n';
+import { budgetLinesTitle, budgetPageWords, budgetSpentLeft, budgetUnit, interpolate } from '@almodeer/i18n';
 import { Act, Acts, Done, Facts, FullTable, useInFrame, useLook, Workbench, Words, type Column } from '../../kit';
 import { BackTo } from '../../kit/parts/BackTo';
 import type { BudgetActs, BudgetLine, BudgetSeen } from './contract';
@@ -10,12 +10,12 @@ import { DONE, usePanels } from './usePanels';
 /** Every line with everything it has, a row each. A name opens its sheet, as it does on the page. */
 export function BudgetTable({ seen, acts, back }: { seen: BudgetSeen; acts: BudgetActs; back: string }) {
   const { locale, m, layout } = useLook();
-  const { page, readOnly } = seen;
+  const { page, forecast, readOnly } = seen;
   const { open, did, panels } = usePanels(seen, acts, null);
   const w = budgetPageWords(locale);
   const b = m.money.budget;
   const { table } = useSums(page);
-  const amounts = useMemo(() => page.lines.flatMap((line) => [line.plannedMinor, line.spentMinor].map(table)), [page.lines, table]);
+  const amounts = useMemo(() => page.lines.flatMap((line) => [line.plannedMinor, line.spentMinor, line.earnedMinor]).concat(page.plannedMinor, page.spentMinor).map(table), [page, table]);
   const { gauge, amount } = useColumn(amounts, { bold: true });
   const title = budgetLinesTitle(locale, page.lines.length);
   const home = { words: b.title, href: back };
@@ -51,13 +51,21 @@ export function BudgetTable({ seen, acts, back }: { seen: BudgetSeen; acts: Budg
       { id: 'name', title: w.lines.line, width: 'rest', cell: (line) => line.name, sort: (line) => line.name },
       sum('budget', b.columns.budget, planned),
       sum('spent', b.columns.spent, spent, (line) => spent(line) > planned(line)),
-      sum('left', b.columns.left, (line) => planned(line) - spent(line), (line) => spent(line) > planned(line)),
-      sum('worth', b.columns.earned, (line) => BigInt(line.earnedMinor)),
+      sum('remaining', b.columns.left, (line) => planned(line) - spent(line), (line) => spent(line) > planned(line)),
+      { ...sum('worth', w.line.worth, (line) => BigInt(line.earnedMinor)), width: 156 },
       ...words('category', b.columns.category, 150, (line) => line.category),
       ...words('role', b.columns.role, 170, (line) => line.role),
       ...words('counts', b.columns.counts, 240, (line) => (line.countsRest ? b.countsRest : line.taskName)),
     ];
   }, [b, w, table, amount, page.lines]);
+  const [planned, spent] = [BigInt(page.plannedMinor), BigInt(page.spentMinor)];
+  const bold = (minor: bigint) => amount(table(minor), { bold: true });
+  const total = {
+    name: w.lines.total,
+    sums: { budget: bold(planned), spent: bold(spent), remaining: amount(table(planned - spent), { bold: true, late: spent > planned }), worth: bold(forecast.earnedMinor) },
+    note: <Facts of={[budgetSpentLeft(locale, page, table), interpolate(w.lines.worth, { worth: table(forecast.earnedMinor) })]} />,
+    end: <Amount>{table(planned)}</Amount>,
+  };
   return (
     <>
       {gauge}
@@ -85,9 +93,10 @@ export function BudgetTable({ seen, acts, back }: { seen: BudgetSeen; acts: Budg
           rows={page.lines}
           idOf={idOf}
           entry={(line) => ({
-            note: <Facts of={[budgetSpentLeft(locale, line, table), line.percent > 0 ? interpolate(b.percentDone, { percent: slipShare(locale, line.percent / 100) }) : '']} />,
+            note: <Facts of={[budgetSpentLeft(locale, line, table), line.earnedMinor === '0' ? null : interpolate(w.lines.worth, { worth: table(line.earnedMinor) })]} />,
             end: <Amount>{table(line.plannedMinor)}</Amount>,
           })}
+          total={page.lines.length > 1 ? total : undefined}
           onOpen={(line) => open({ is: 'line', id: line.id })}
         />
       </Workbench>

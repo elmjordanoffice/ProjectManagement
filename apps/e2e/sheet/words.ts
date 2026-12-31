@@ -19,8 +19,8 @@ import { atRest, openStory, steady, storyNames } from './picture.ts';
 const TRACKS = ['slip/', 'chain/', 'look-parts/'];
 const WIDTHS = [1240, 1000, 820, 680, 390, 320] as const;
 const TEXTS = [100, 200] as const;
-/** Drawings with no word in them. Of any other story that shows none, the page didn't come. */
-const WORDLESS: ReadonlySet<string> = new Set(['base/lines']);
+/** Stories with no word in them: a drawing of lines, and the logo alone while the app opens. Of any other story that shows none, the page didn't come. */
+const WORDLESS: ReadonlySet<string> = new Set(['base/lines', 'p5-sign-in/opening']);
 /** Quick steps over the edges between a phone, a tablet and a desktop, each ending at a width that a fresh page is held to. */
 const PULLS: readonly (readonly number[])[] = [
   [1240, 1080, 760, 390],

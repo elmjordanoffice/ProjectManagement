@@ -58,7 +58,8 @@ describe('what is wrong in an area', () => {
   it('draws every contract date that lands late, by its day', () => {
     const dates = datesOf(area(seenOf(), 'schedule'));
     expect(dates.map(({ id }) => id)).toEqual(['design', 'integration', 'hosting', 'uat', 'tested', 'golive']);
-    expect(dates[3]!.due).toEqual({ on: '2027-06-15', or: '2027-06-22' });
+    expect(dates[3]!.due).toEqual({ on: '2027-06-15', or: '2027-06-22', off: null });
+    expect(dates[2]!.due, 'the contract’s own day, a Saturday').toEqual({ on: '2027-05-13', or: null, off: { on: '2027-05-15', by: '2027-05-13', holiday: false } });
   });
 
   it('leaves out a milestone that was delivered and waits for its answer: it is not late', () => {

@@ -13,7 +13,7 @@ import { useFootRoom } from '../Workbench';
 import { formatNumber, partsWords } from '@almodeer/i18n';
 import { ChangeCell, NotKept, Typed, type Leaving } from './Cells';
 import type { CellChange, Column, FullTableProps, TableGroup } from './contract';
-import { columnWidths, EDGE, movedOn, nextOn, pastEdge } from './columns';
+import { columnWidths, EDGE, movedOn, nextOn, partsOver, pastEdge } from './columns';
 import { useFold } from './Fold';
 import { Row, Rows } from './Rows';
 import { nextSort, sorted, type Sort } from './sort';
@@ -31,6 +31,8 @@ const MARK = 8;
 const TICK = 32;
 /** A group's head. */
 const GROUP = 48;
+/** The names over the titles, where columns are parts of one thing. */
+const OVER = 30;
 /** How much of a row the name takes at most where something spans the rest. */
 const SPANS = 0.45;
 
@@ -46,8 +48,15 @@ export function FullTable<R>(props: FullTableProps<R>) {
 
 /** Each row as a phone shows it: its name, with what the page says of it there. */
 function AsList<R>(props: FullTableProps<R>) {
-  const { groups, foot } = props;
-  if (!groups) return <ListRows {...props} />;
+  const { groups, foot, total } = props;
+  const all = total ? <Total {...total} /> : null;
+  if (!groups)
+    return (
+      <>
+        <ListRows {...props} />
+        {all}
+      </>
+    );
   return (
     <>
       {groups.map((group) => (
@@ -61,8 +70,21 @@ function AsList<R>(props: FullTableProps<R>) {
           )}
         </View>
       ))}
+      {all}
       {foot}
     </>
+  );
+}
+
+/** What all the rows of a phone's list come to, under a line of ink. */
+function Total({ name, note, end }: NonNullable<FullTableProps<unknown>['total']>) {
+  const { c } = useLook();
+  return (
+    <View style={{ borderTopWidth: 1, borderColor: c.planned }}>
+      <Rows label={name}>
+        <Row name={name} note={note} end={end} />
+      </Rows>
+    </View>
   );
 }
 
@@ -113,7 +135,7 @@ function GroupHead<R>({ group: { name, rows, fold, end }, level }: { group: Tabl
 /** What rolls, as the browser has it. */
 const nodeOf = (roller: ComponentRef<typeof ScrollView> | null) => (isWeb && roller ? (roller.getScrollableNode() as unknown as HTMLElement) : null);
 
-function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, groups, ticks, span, foot: under, beyond: called, hold }: FullTableProps<R>) {
+function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, groups, ticks, span, total, foot: under, beyond: called, hold }: FullTableProps<R>) {
   const { c, dir, layout, locale, rtl, scale, still } = useLook();
   const foot = useFootRoom();
   const [room, setRoom] = useState<number | null>(null);
@@ -259,8 +281,11 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, 
     setSort(next);
     leaves({ sort: next });
   };
-  const head = (
-    <View role="row" style={[{ flexDirection: 'row', minHeight: touch ? 44 : 40, backgroundColor: c.paper }, web({ position: 'sticky', top: 0, zIndex: 10 })]}>
+  const told = columns.some(({ over }) => over);
+  // What stands over the rows stays at the window's top while they go by under it.
+  const stays = web({ position: 'sticky', top: 0, zIndex: 10 });
+  const titles = (
+    <View role="row" style={[{ flexDirection: 'row', minHeight: touch ? 44 : 40, backgroundColor: c.paper }, told ? null : stays]}>
       {columns.map((column, i) => {
         const on = sort?.id === column.id;
         const title = (hovered: boolean) => (
@@ -271,7 +296,7 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, 
         return (
           <Cell key={column.id} first={i === 0} role="columnheader" slide={slide} lit={false} line={c.planned} {...domProps({ 'aria-sort': on ? (sort!.down ? 'descending' : 'ascending') : column.sort ? 'none' : undefined })} style={cells[i]!}>
             {column.sort ? (
-              <Target to={{ onPress: () => order(nextSort(sort, column.id)) }} ring="inside" style={{ flex: 1, flexDirection: column.end ? 'row-reverse' : 'row', alignItems: 'center', gap: 5, minWidth: touch ? 44 : 24 }}>
+              <Target to={{ onPress: () => order(nextSort(sort, column.id)) }} aria-label={column.over ? `${column.over}: ${column.title}` : undefined} ring="inside" style={{ flex: 1, flexDirection: column.end ? 'row-reverse' : 'row', alignItems: 'center', gap: 5, minWidth: touch ? 44 : 24 }}>
                 {({ hovered }) => (
                   <>
                     {title(hovered)}
@@ -288,6 +313,31 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, 
       <Line start={cells[0]!.width as number} colour={c.planned} />
     </View>
   );
+  // What several columns are parts of stands once over them, with a line as wide as they are. It is heard with each of their titles.
+  const head = told ? (
+    <View style={[{ backgroundColor: c.paper }, stays]}>
+      <View aria-hidden style={{ flexDirection: 'row' }}>
+        {partsOver(columns).map(({ over, from, to }) => {
+          const width = cells.slice(from, to).reduce((sum, cell) => sum + (cell.width as number), 0);
+          const name = over ? (
+            <View style={{ flex: 1, justifyContent: 'flex-end', paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: c.hair }}>
+              <Words as="small" weight="600">
+                {over}
+              </Words>
+            </View>
+          ) : null;
+          return (
+            <Cell key={from} first={from === 0} role="cell" slide={slide} lit={false} line="transparent" style={{ width, minHeight: OVER * scale, paddingStart: from ? PAD : MARK, paddingEnd: PAD }}>
+              {name}
+            </Cell>
+          );
+        })}
+      </View>
+      {titles}
+    </View>
+  ) : (
+    titles
+  );
   const drawn = (row: R) => {
     const id = idOf(row);
     const its = (at: At | null) => (at?.row === id ? at : null);
@@ -295,7 +345,7 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, 
   };
   /** A group's head is as wide as the window, however wide its rows are, and stays in it while they slide. */
   const headOf = (group: TableGroup<R>) => (
-    <View key={`head:${group.id}`} role="row" style={[{ backgroundColor: c.paper, paddingStart: MARK }, web({ position: 'sticky', top: touch ? 44 : 40, zIndex: 3 })]}>
+    <View key={`head:${group.id}`} role="row" style={[{ backgroundColor: c.paper, paddingStart: MARK }, web({ position: 'sticky', top: (touch ? 44 : 40) + (told ? OVER * scale : 0), zIndex: 3 })]}>
       <View role="rowheader" style={[{ flexDirection: 'row', alignItems: 'center', gap: 16, width: wide, paddingEnd: slides ? EDGE : 0 }, web({ position: 'sticky', insetInlineStart: `${MARK}px` })]}>
         <GroupHead group={group} level={3} />
         {group.end ? <View style={{ marginStart: 'auto', flexShrink: 1 }}>{group.end}</View> : null}
@@ -303,13 +353,28 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, 
       <Line start={MARK} colour={c.hair} />
     </View>
   );
+  const sums = total ? (
+    <View role="row" style={{ flexDirection: 'row', minHeight: touch ? 52 : 44 }}>
+      {columns.map((column, i) => (
+        <Cell key={column.id} first={i === 0} role={i ? 'cell' : 'rowheader'} slide={slide} lit={false} line="transparent" style={cells[i]!}>
+          {i ? (
+            total.sums[column.id]
+          ) : (
+            <Words as="note" weight="600">
+              {total.name}
+            </Words>
+          )}
+        </Cell>
+      ))}
+    </View>
+  ) : null;
   // What stands under the rows is no row of the table, so nobody hears one too many: it is the table's description.
   const last = under ? (
     <View id={beneath} style={[{ paddingStart: MARK, paddingTop: 14, width: wide }, web({ position: 'sticky', insetInlineStart: 0 })]}>
       {under}
     </View>
   ) : null;
-  const count = heads ? heads.reduce((sum, { rows: all }) => sum + all.length + 1, 0) : rows.length;
+  const count = (heads ? heads.reduce((sum, { rows: all }) => sum + all.length + 1, 0) : rows.length) + (total ? 1 : 0);
   const worked = !!onOpen;
   const table = { role: 'table' as const, 'aria-label': label, ...domProps({ 'aria-rowcount': count + 1, 'aria-describedby': [worked ? about : null, under ? beneath : null].filter(Boolean).join(' ') || undefined }) };
   return (
@@ -367,12 +432,13 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, 
                   </View>
                 ))
               : shown.map(drawn)}
+            {sums}
           </View>
           {last}
         </ScrollView>
       ) : (
         <Animated.ScrollView ref={slider} horizontal scrollEnabled={slides} bounces={false} overScrollMode="never" showsHorizontalScrollIndicator={slides} onScroll={along} scrollEventThrottle={16} style={{ flex: 1, marginStart: -MARK }}>
-          <FlatList {...table} style={{ width: slides ? least : wide + MARK }} contentContainerStyle={{ paddingBottom: foot }} data={(heads ? heads.flatMap(({ group, rows: all }) => [{ group }, ...all.map((row) => ({ row }))]) : shown.map((row) => ({ row }))) as Listed<R>[]} keyExtractor={(item) => ('group' in item ? `head:${item.group.id}` : idOf(item.row))} renderItem={({ item }) => ('group' in item ? headOf(item.group) : drawn(item.row))} ListHeaderComponent={head} ListFooterComponent={last ?? undefined} stickyHeaderIndices={[0]} />
+          <FlatList {...table} style={{ width: slides ? least : wide + MARK }} contentContainerStyle={{ paddingBottom: foot }} data={(heads ? heads.flatMap(({ group, rows: all }) => [{ group }, ...all.map((row) => ({ row }))]) : shown.map((row) => ({ row }))) as Listed<R>[]} keyExtractor={(item) => ('group' in item ? `head:${item.group.id}` : idOf(item.row))} renderItem={({ item }) => ('group' in item ? headOf(item.group) : drawn(item.row))} ListHeaderComponent={head} ListFooterComponent={sums || last ? <>{sums}{last}</> : undefined} stickyHeaderIndices={[0]} />
         </Animated.ScrollView>
       )}
       {slides ? <Animated.View aria-hidden pointerEvents="none" style={[{ position: 'absolute', top: strip, bottom: 0, end: 0, width: EDGE, zIndex: 6, backgroundImage: `linear-gradient(${rtl ? 270 : 90}deg, ${c.paper}00, ${c.paper})` }, beyond]} /> : null}

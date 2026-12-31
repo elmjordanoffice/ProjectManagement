@@ -350,11 +350,10 @@ for (const locale of ['en', 'ar'] as const) {
         await check(page);
         await page.keyboard.press('Escape');
         await page.goto('/report/stages');
-        // What a manager says of a check: the two answers, then the words that go with one.
-        const { mark, ready, shows } = MESSAGES[locale].stagesView;
+        // What a manager says of a check: one of the two answers, which asks for the words that go with it.
+        const { mark, shows } = MESSAGES[locale].stagesView;
         await page.getByRole('link', { name: new RegExp(`^${MESSAGES[locale].stages.monitoring}`) }).click();
         await page.getByRole('button', { name: new RegExp(`^${mark}`) }).first().click();
-        await page.getByRole('button', { name: ready, exact: true }).click();
         await expect(page.getByRole('textbox', { name: shows })).toBeFocused();
         await check(page);
       });
