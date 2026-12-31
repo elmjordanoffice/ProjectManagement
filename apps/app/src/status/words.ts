@@ -31,7 +31,7 @@ export function forWords(r: ReasonView): ReasonForWords {
     case 'spent_over_budget':
       return { key: r.key, spentMinor: r.spentMinor ?? 0n, plannedMinor: r.plannedMinor ?? 0n, currency: r.currency, digits: r.digits };
     case 'likely_after_contract':
-      return { key: r.key, firstOn: r.firstOn, likely: r.likely, contract: r.contract, back: r.back, ...(r.unlinked ? { unlinked: r.unlinked } : {}) };
+      return { key: r.key, firstOn: r.firstOn, likely: r.likely, contract: r.contract, off: r.off, back: r.back, ...(r.unlinked ? { unlinked: r.unlinked } : {}) };
     case 'cost_forecast_over':
       return { key: r.key, firstOn: r.firstOn, forecastMinor: r.forecastMinor, plannedMinor: r.plannedMinor ?? 0n, currency: r.currency, digits: r.digits, back: r.back };
     case 'owed_work_at_risk':

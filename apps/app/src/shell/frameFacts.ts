@@ -3,7 +3,7 @@
  * hold. Kept free of icons and components so it can be checked on its own; `useFrameFacts` reads what goes in.
  */
 import type { StoneState } from '@almodeer/charts';
-import { goLiveLands, type Finish, type ProjectStatus } from '@almodeer/domain';
+import { goLiveLands, withOff, type Finish, type ProjectStatus } from '@almodeer/domain';
 import type { GoLiveProps } from '../drawings/slip/contract';
 import type { Around, FrameFacts } from '../kit/frame/contract';
 import { inKnowledge, KNOWLEDGE_HOME } from '../knowledge/place';
@@ -96,7 +96,7 @@ export function goLiveOf(finish: Finish | null, live: WentLive, project: { today
   const due = finish?.contract?.date ?? project.finishesOn;
   if (!due) return null;
   const went: WentLive = finish ? { done: finish.finished !== null, on: finish.finished?.on ?? null } : live;
-  const dates = { today: finish?.today ?? project.today, start: project.startsOn, due: { on: due } };
+  const dates = { today: finish?.today ?? project.today, start: project.startsOn, due: { on: due, ...withOff(finish?.contract ?? {}) } };
   if (went?.done && went.on) return { ...dates, lands: null, metOn: went.on };
   const waits = finish ? !!finish.delivered : !!live?.deliveredOn;
   if (!went || went.done || waits) return { ...dates, lands: null, metOn: null, untold: true };

@@ -12,7 +12,7 @@
 import type { BudgetForecast } from './budgetForecast';
 import { lowerConfidence, type Confidence, type RiskReason } from './commitments';
 import type { ChangeStatus } from './decisions';
-import type { DayOff } from './dayOff';
+import { withOff, type DayOff } from './dayOff';
 import type { FinishForecast } from './forecast';
 import { lacks, type QualityStatus } from './registers';
 import type { ContractDate } from './status';
@@ -83,7 +83,7 @@ export interface RingItem {
   date?: string | null;
   /** Where the contract sets the date. */
   source?: string | null;
-  /** For a contract date: the day off it falls on, `date` being the working day before it. */
+  /** For a contract date: the day off it falls on, `date` (or a release's `due`) being the working day before it, or for a duty that day itself. */
   off?: DayOff;
   /** For a contract date: the second date the contract gives for it, until the two are settled. */
   other?: { date: string; source: string | null } | null;
@@ -161,13 +161,13 @@ export interface RingRecords {
   contractDates: readonly ContractDate[];
   /** The critical path of the Schedule with unfinished work moved after today, as task ids. */
   criticalPath: readonly string[];
-  /** Commitments: each owner's latest answer, whether the task is done, whether it is late (`isLate`), and when it is due, with the contract's second date while neither is settled. */
-  commitments: readonly { taskId: string; name: string; done: boolean; late: boolean; due: string; otherDue: string | null; owners: { name: string; confidence: Confidence | null; on: string | null }[] }[];
+  /** Commitments: each owner's latest answer, whether the task is done, whether it is late (`isLate`), and when it is due, with the contract's second date while neither is settled, or its own day where that is a day off. */
+  commitments: readonly { taskId: string; name: string; done: boolean; late: boolean; due: string; otherDue: string | null; off?: DayOff; owners: { name: string; confidence: Confidence | null; on: string | null }[] }[];
   forecast: FinishForecast;
   /** Confirmed dependencies; null when none is confirmed. */
   dependencies: readonly { id: string; title: string; open: boolean; neededBy: string | null }[] | null;
   /** Our duties not under "Earlier" and not marked done; null when no contract rule is confirmed. */
-  duties: readonly { id: string; label: string; on: string; clause: string | null }[] | null;
+  duties: readonly { id: string; label: string; on: string; clause: string | null; off?: DayOff }[] | null;
   lines: readonly { id: string; name: string; plannedMinor: bigint; spentMinor: bigint }[];
   budget: BudgetForecast | null;
   /** Milestones accepted, or counted as accepted, and whether their payment request is sent. */
@@ -175,9 +175,9 @@ export interface RingRecords {
   /** Payment requests sent. */
   payments: readonly { id: string; label: string; amountMinor: bigint; dueOn: string; paid: boolean }[];
   /** Report rules: how many are confirmed, and the reports due and not sent. */
-  reports: { rules: number; late: readonly { id: string; name: string; due: string }[] };
-  /** Commitments owed to the client: whether each is late, why it is late or at risk, and when it is due, with the contract's second date while neither is settled. */
-  owedToClient: readonly { taskId: string; name: string; late: boolean; due: string; otherDue: string | null; reasons: readonly RiskReason[] }[];
+  reports: { rules: number; late: readonly { id: string; name: string; due: string; off?: DayOff }[] };
+  /** Commitments owed to the client: whether each is late, why it is late or at risk, and when it is due, as the commitments have it. */
+  owedToClient: readonly { taskId: string; name: string; late: boolean; due: string; otherDue: string | null; off?: DayOff; reasons: readonly RiskReason[] }[];
   /** Communication items confirmed, and the parties none of them reaches. */
   communication: { items: number; unreached: readonly { id: string; name: string }[] };
   /**
@@ -220,7 +220,7 @@ function countCheck(key: RingCheckKey, count: number | null, when: 'attention' |
 }
 
 /** Work past its due date, with that date. */
-const pastDue = ({ due, otherDue }: { due: string; otherDue: string | null }) => ({ late: true as const, date: due, other: otherDue ? { date: otherDue, source: null } : null });
+const pastDue = ({ due, otherDue, off }: { due: string; otherDue: string | null; off?: DayOff }) => ({ late: true as const, date: due, ...withOff({ off }), other: otherDue ? { date: otherDue, source: null } : null });
 
 const byDate = (a: RingItem, b: RingItem) => (a.date ?? '').localeCompare(b.date ?? '') || a.name.localeCompare(b.name);
 
@@ -249,7 +249,7 @@ export function scopeChecks(r: RingRecords): RingCheck[] {
 
 export function scheduleChecks(r: RingRecords): RingCheck[] {
   const dated = r.contractDates.length > 0;
-  const dateItem = (d: ContractDate): RingItem => ({ kind: 'task', id: d.taskId, name: d.name, date: d.due, source: d.source, ...(d.off ? { off: d.off } : {}), other: d.other, expected: d.expected });
+  const dateItem = (d: ContractDate): RingItem => ({ kind: 'task', id: d.taskId, name: d.name, date: d.due, source: d.source, ...withOff(d), other: d.other, expected: d.expected });
   const open = r.contractDates.filter((d) => !d.met && !d.delivered);
   const missed = open.filter((d) => d.due < r.today).map(dateItem).sort(byDate);
   const ahead = open.filter((d) => d.due >= r.today);
@@ -278,9 +278,9 @@ export function scheduleChecks(r: RingRecords): RingCheck[] {
   const f = r.forecast;
   const measured = f.contract !== null && !f.delivered && (f.case === 'range' || f.case === 'too_slow');
   // The finish forecast's card: what it measures, the contract date, and the likely date (none at a pace below 0.2).
-  const after: RingItem[] = f.against?.side === 'after' ? [{ kind: 'forecast', id: f.key?.taskId ?? 'finish', name: f.key?.name ?? '', date: f.contract!.date, source: f.contract!.source, expected: f.likely }] : [];
+  const after: RingItem[] = f.against?.side === 'after' ? [{ kind: 'forecast', id: f.key?.taskId ?? 'finish', name: f.key?.name ?? '', date: f.contract!.date, source: f.contract!.source, ...withOff(f.contract!), expected: f.likely }] : [];
   const lateDependencies = r.dependencies && r.dependencies.filter((d) => d.open && d.neededBy !== null && d.neededBy < r.today).map((d): RingItem => ({ kind: 'entry', id: d.id, name: d.title, date: d.neededBy })).sort(byDate);
-  const lateDuties = r.duties && r.duties.filter((d) => d.on < r.today).map((d): RingItem => ({ kind: 'duty', id: d.id, name: d.label, date: d.on, source: d.clause })).sort(byDate);
+  const lateDuties = r.duties && r.duties.filter((d) => d.on < r.today).map((d): RingItem => ({ kind: 'duty', id: d.id, name: d.label, date: d.on, source: d.clause, ...withOff(d) })).sort(byDate);
   return [
     check('dates_missed', dated ? missed : null, 'late'),
     check('dates_expected_missed', dated && !untold ? expected : null, 'attention'),
@@ -308,7 +308,7 @@ export function financeChecks(r: RingRecords): RingCheck[] {
 }
 
 export function stakeholderChecks(r: RingRecords): RingCheck[] {
-  const late = r.reports.late.map((x): RingItem => ({ kind: 'report', id: x.id, name: x.name, date: x.due })).sort(byDate);
+  const late = r.reports.late.map((x): RingItem => ({ kind: 'report', id: x.id, name: x.name, date: x.due, ...withOff(x) })).sort(byDate);
   const owed = r.owedToClient.filter((c) => c.reasons.length > 0).map((c): RingItem => ({ kind: 'task', id: c.taskId, name: c.name, ...(c.late ? pastDue(c) : {}), reasons: [...c.reasons] }));
   const unreached = r.communication.unreached.map((p): RingItem => ({ kind: 'party', id: p.id, name: p.name }));
   return [

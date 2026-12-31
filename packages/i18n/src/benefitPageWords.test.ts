@@ -119,6 +119,12 @@ describe('the large things', () => {
     expect(plain(benefitHead(ar, { is: 'live', by: null }, calls))).toBe('تُقاس بعد التشغيل');
   });
 
+  it('gives that day as the contract does where it is a day off, with the working day before it', () => {
+    const due = { on: '2027-05-13', from: 'contract', off: { on: '2027-05-15', by: '2027-05-13', holiday: false } } as const;
+    expect(plain(benefitsHead(en, { not_started: 3 }, none, due))).toBe('Benefits are measured after go-live, due 15 May (a Saturday, so by 13 May)');
+    expect(plain(benefitHead(ar, { is: 'live', by: due }, calls))).toBe('تُقاس بعد التشغيل، وموعده في العقد 15 مايو (يوم السبت، أي بحلول 13 مايو)');
+  });
+
   it('says one benefit’s own standing', () => {
     expect(lines(benefitHeadline(en, { is: 'short', still: 850, by: '2027-04-30' }, calls))).toBe('850 to go / by 30 April');
     expect(lines(benefitHeadline(en, { is: 'short', still: 850, by: null }, calls))).toBe('850 to go');

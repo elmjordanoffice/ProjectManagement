@@ -4,7 +4,7 @@
  * and the sums that show it.
  */
 import type { StoneState } from '@almodeer/charts';
-import { areasWorstFirst, checksWorstFirst, leadCheck, overCapacity, REPLAY, type CheckState } from '@almodeer/domain';
+import { areasWorstFirst, checksWorstFirst, leadCheck, overCapacity, REPLAY, withOff, type CheckState, type DayOff } from '@almodeer/domain';
 import {
   chancesMethod,
   earlySaid,
@@ -30,6 +30,7 @@ import {
   ringTitle,
   slipBasis,
   slipDay,
+  slipDue,
   slipText,
   stretchRows,
   unlinkedWords,
@@ -136,6 +137,9 @@ export interface HealthLine extends Omit<HealthRowSaid, 'note'> {
   act: { words: string; opens: Opens } | null;
 }
 
+/** A row's day, with the contract's own beside it where that is a day off. */
+const dayOf = ({ on, off }: Pick<HealthLine, 'on' | 'off'>): Pick<HealthLine, 'on' | 'off'> => ({ on, ...withOff({ off }) });
+
 /** Checks that are drawn, or said whole by the heading over them. */
 const DRAWN: ReadonlySet<HealthCheckKey> = new Set<HealthCheckKey>(['dates_missed', 'dates_expected_missed', 'finish_after_contract', 'forecast_over', 'over_capacity']);
 /** What these say of a record is what the area's own heading says of all of them. */
@@ -157,7 +161,7 @@ export function linesOf(at: HealthAt, area: Area): HealthLine[] {
       const opens = itemOpens(check.key, item);
       const act = check.key === 'parties_quiet' && at.running && opens ? { words: heardWords(at.locale, at.today).writeTo(item.name), opens } : null;
       const had = lines.get(id);
-      if (had) lines.set(id, { ...had, on: had.on ?? said.on, late: had.late ?? said.late, notes: [...had.notes, ...notes], act: had.act ?? act });
+      if (had) lines.set(id, { ...had, ...(had.on ? {} : dayOf(said)), late: had.late ?? said.late, notes: [...had.notes, ...notes], act: had.act ?? act });
       else lines.set(id, { ...said, id, notes, opens, act });
     }
   }
@@ -306,6 +310,8 @@ export interface ReleaseLine {
   name: string;
   href: string;
   due: string;
+  /** The contract's own day, where that is a day off and `due` the working day before it. */
+  off?: DayOff;
   /** How much of it is done, and the day it was planned for where that is another. */
   soFar: string[];
   /** How many of the sprints or stretches so far make its date, with a stone for each, filled where it does. */
@@ -321,14 +327,16 @@ export function releasesOf(at: HealthAt, { releases, forecast }: Pick<HealthSeen
   return releases.flatMap((release) => {
     if (!release.milestone?.due) return [];
     const name = releaseNameOf(at.locale, release);
+    const { off } = release.milestone;
     const c = forecast.releaseChances?.find(({ releaseId }) => releaseId === release.id);
-    const chances = c ? releaseChancesSaid(at.locale, c, (day) => slipDay(at, day)) : null;
+    const chances = c ? releaseChancesSaid(at.locale, c, (day) => slipDay(at, day), slipDue(at, { on: release.milestone.due, off })) : null;
     return [
       {
         id: release.id,
         name,
         href: `/plan/backlog/releases/${release.number}`,
         due: release.milestone.due,
+        ...withOff({ off }),
         soFar: releaseSoFar(at, release.forecast, release.milestone.due),
         chances: c && chances?.count ? { said: chances.count, stones: Array.from({ length: c.m === null ? 0 : c.k }, (_, i) => (i < c.m! ? 'done' : 'open')) } : null,
         basis: chances?.basis ?? null,

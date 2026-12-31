@@ -7,6 +7,7 @@
  * among them: with work late, it is not when anything will happen. The words are in
  * packages/i18n/src/finishWords.ts.
  */
+import type { DayOff } from './dayOff';
 import type { FinishForecast } from './forecast';
 import { deliveredOf, type Delivered, type DeliveredTo } from './trouble';
 import { calendarDaysBetween } from './workCalendar';
@@ -31,7 +32,7 @@ export interface Finish {
   today: string;
   /** The milestone that carries the contract's finish date; null when none does. */
   key: { taskId: string; name: string } | null;
-  contract: { date: string; source: string | null } | null;
+  contract: { date: string; source: string | null; off?: DayOff } | null;
   /**
    * Once it is done: the day, which is the day it was delivered where a delivery is recorded and stands (E164),
    * and its calendar days from the contract date, and then nothing below. The day is null when none is recorded.

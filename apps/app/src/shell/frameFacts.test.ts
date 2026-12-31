@@ -136,6 +136,13 @@ describe('go-live in the frame', () => {
     expect(goLiveOf(finish, null, project)).toEqual({ today: '2027-03-10', start: '2026-11-01', due: { on: '2027-08-31' }, lands: { plan: '2027-10-05', pace: '2027-12-08' }, metOn: null });
   });
 
+  it('keeps the contract’s own day beside it where that is a day off', () => {
+    const off = { on: '2027-05-15', by: '2027-05-13', holiday: false };
+    const contract = { date: '2027-05-13', source: 'Annex B, B.5', off };
+    expect(goLiveOf({ ...finish, contract }, null, project)!.due).toEqual({ on: '2027-05-13', off });
+    expect(goLiveOf(null, running, { ...project, finishesOn: '2027-05-13' })!.due).toEqual({ on: '2027-05-13' });
+  });
+
   it('ends on the day it went live, and forecasts nothing after it', () => {
     const live = { today: '2027-03-10', start: '2026-11-01', due: { on: '2027-08-31' }, lands: null, metOn: '2027-08-20' };
     expect(goLiveOf({ ...finish, finished: { on: '2027-08-20', days: -11 }, restToPlan: null, atPace: null }, null, project)).toEqual(live);
