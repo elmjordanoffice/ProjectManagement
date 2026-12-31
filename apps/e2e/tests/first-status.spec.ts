@@ -8,8 +8,8 @@ import { USERS, drawn, presetLook, signInAs, trpc } from './helpers';
  * of its own: its contract sets three milestones, its work ends two months after go-live is due, and only go-live has work before it.
  * - It has no status yet. The project manager and the sponsor read why, by when that counts, and what the status becomes; nowhere does it say
  *   that the project is on track.
- * - The two other milestones look on time nowhere: the Schedule, the contract's dates and the sponsor's page say that no work leads to
- *   them, and Today has the two as one thing to do. One press links the work that fits one of them, and the other is left to a person.
+ * - The two other milestones look on time nowhere: the Schedule and the sponsor's page say that no work leads to them, and Today has
+ *   the two as one thing to do. One press links the work that fits one of them, and the other is left to a person.
  * - Once the plan ends in time the project is on track at once, and once it doesn't again, there is no status again.
  */
 
@@ -70,8 +70,9 @@ for (const locale of ['en', 'ar'] as const satisfies readonly Locale[]) {
     const { id: invited } = await trpc<{ id: string }>(page.request, 'invitations.create', { email: USERS.omar.email, orgRole: 'member', projectId, projectRole: 'sponsor' }, 'mutation');
     await trpc(sponsor.request, 'invitations.accept', { id: invited }, 'mutation');
 
+    // The sponsor's own page names its project itself: they have two, and without one it opens on both.
     const read = async (on: Page, path: string) => {
-      await on.goto(`${path}${path.includes('?') ? '&' : '?'}in=${projectId}`);
+      await on.goto(`${path}?${path === '/sponsor' ? 'project' : 'in'}=${projectId}`);
       await expect(on.getByRole('heading', { level: 1 }).first()).toBeVisible();
       await expect(on.getByRole('main').getByTestId('loading')).toHaveCount(0);
     };
@@ -102,18 +103,15 @@ for (const locale of ['en', 'ar'] as const satisfies readonly Locale[]) {
     await page.keyboard.press('Escape');
     await expect(both).toHaveCount(0);
 
-    // The Schedule says it once for both, and the contract's dates beside each of them.
+    // The Schedule says it once for both.
     const line = page.getByRole('main').getByTestId('milestones-without-work');
     await read(page, '/plan/schedule');
     await expect(line).toContainText(drawn(unlinkedLine(locale, [FITS, NONE])));
-    await read(page, '/plan/contract');
-    await expect(line).toBeVisible();
-    await read(page, '/plan/schedule');
 
     // One press links the work that fits one of them; for the other a person chooses.
     await line.getByRole('button', { name: drawn(all.act), exact: true }).click();
     const list = page.getByRole('dialog');
-    await expect(list.getByRole('button', { name: drawn(its.act), exact: true })).toHaveCount(2);
+    await expect(list.getByRole('button', { name: drawn(its.act), exact: true })).toHaveCount(1);
     const wait = list.getByRole('button', { name: new RegExp(`^${itWaitsForText(locale, WORK[0][0]).replace(/[\u2068\u2069]/g, '').replace(WORK[0][0], `\u2068?${WORK[0][0]}\u2069?`)}$`) });
     await expect(wait).toHaveCount(1);
     await wait.click();
@@ -157,7 +155,7 @@ async function lastChangedOn(page: Page, on: string): Promise<void> {
   );
 }
 
-test('Report counts its days from today, not from the day the status last changed, for the project manager and the sponsor', async ({ page, browser }) => {
+test('Report counts its days from today, not from the day the status last changed, for the project manager and the team', async ({ page, browser }) => {
   test.setTimeout(120_000);
   await presetLook(page, 'en', 'light');
   await signInAs(page, USERS.layla.email, null);
@@ -168,12 +166,13 @@ test('Report counts its days from today, not from the day the status last change
   const made = await trpc<{ id: string; version: number }>(page.request, 'decisions.create', { projectId, question, context: null, decideBy: '2027-03-08', taskId: null, involved: [], options: [], ask: { personId: omar!.personId, asks: 'approve' } }, 'mutation');
   await trpc(page.request, 'decisions.addressSponsor', { id: made.id, version: made.version, personId: omar!.personId, asks: 'approve', decideBy: '2027-03-08', ask: true }, 'mutation');
 
-  const sponsor = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
-  await presetLook(sponsor, 'en', 'light');
-  await signInAs(sponsor, USERS.omar.email, null);
+  // The sponsor's Report is Stages alone until one is sent to them, and is then the page that the team has.
+  const team = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+  await presetLook(team, 'en', 'light');
+  await signInAs(team, USERS.yousef.email, null);
   // From 10 January to 31 August, a quarter is used on 10 March, and two weeks before a fifth was.
   const used = (today: string) => postLaneWords('en', { kind: 'time', start: '2027-01-10', today, due: { on: '2027-08-31' }, lands: { plan: '2027-08-31', pace: null } }).used;
-  for (const on of [page, sponsor]) {
+  for (const on of [page, team]) {
     await lastChangedOn(on, '2027-02-24');
     await on.goto(`/report?in=${projectId}`);
     await expect(on.getByRole('main').getByTestId('tile-lead')).toBeVisible();
@@ -182,5 +181,5 @@ test('Report counts its days from today, not from the day the status last change
   }
   await expect(page.getByRole('main').getByText(question).first()).toBeVisible();
   await expect(page.getByRole('main').getByText(drawn(slipLateness('en', 2)), { exact: true })).toBeVisible();
-  await sponsor.context().close();
+  await team.context().close();
 });

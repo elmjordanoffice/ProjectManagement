@@ -6,17 +6,16 @@
 import type { GanttReading } from '@almodeer/charts';
 import type { NewDay, NewDaysOf, NewDaysPerson } from '@almodeer/i18n';
 import type { Calendar } from '@almodeer/schedule';
+import type { Due } from '../kit/hand';
 import type { PlanSnapshot, PlanTask } from '../plan/data';
+import { contractDue, dueFrom } from '../plan/due';
 import { shownDays } from './work';
 
-/** The day or the two days that the contract holds for a milestone of its own. */
-const dueOf = ({ deadlines: [on, or] }: Pick<PlanTask, 'deadlines'>) => (on ? { on: on.date, or: or?.date ?? null } : null);
-
 /** The day the contract sets for the project, or the two it holds while they aren't settled. */
-export function contractOf(snapshot: Pick<PlanSnapshot, 'keyDate' | 'tasks' | 'contractFinish'>): { on: string; or: string | null } | null {
+export function contractOf(snapshot: Pick<PlanSnapshot, 'keyDate' | 'tasks' | 'contractFinish'>): Due | null {
   const own = snapshot.tasks.find((x) => x.id === snapshot.keyDate?.taskId);
   const on = snapshot.keyDate?.deadline ?? snapshot.contractFinish;
-  return (own && dueOf(own)) ?? (on ? { on, or: null } : null);
+  return (own && contractDue(own)) ?? dueFrom(on ? [on] : []);
 }
 
 /** Whether nothing moves it any more: it is done, or was delivered and waits for its party. */
@@ -48,7 +47,7 @@ export function newDays({ was, now, taskId, reading, calendar }: { was: PlanSnap
   });
   const dates = moved
     .flatMap(({ task, day }) => {
-      const due = task.contractDate && task.id !== keyDate?.taskId ? dueOf(task) : null;
+      const due = task.contractDate && task.id !== keyDate?.taskId ? contractDue(task) : null;
       return due ? [{ ...day, due, was: day.was[1], now: day.now[1] }] : [];
     })
     .sort((a, b) => a.now.localeCompare(b.now));

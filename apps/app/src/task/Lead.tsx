@@ -89,6 +89,7 @@ export function Time() {
       started={done || task.actualStartOn !== null || task.status === 'in_progress'}
       due={first?.date ?? task.due ?? task.finish}
       or={second?.date}
+      off={task.off}
       to={task.finish}
       done={done ? (task.doneOn ?? undefined) : undefined}
       delivered={delivered}

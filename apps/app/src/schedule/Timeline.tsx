@@ -5,6 +5,7 @@ import Svg, { Path } from 'react-native-svg';
 import { ganttLink, ganttTie, opensMonth, type GanttReading, type Shape } from '@almodeer/charts';
 import type { ScheduleWords } from '@almodeer/i18n';
 import { MarksKey } from '../drawings/Key';
+import type { Due } from '../kit/hand';
 import { Heard } from '../kit/Heard';
 import { useLook } from '../kit/look';
 import { Words } from '../kit/Words';
@@ -44,7 +45,7 @@ export interface TimelineProps {
   every: readonly ScheduleRow[];
   links: PlanSnapshot['links'];
   today: string;
-  contract: { on: string; or?: string | null } | null;
+  contract: Due | null;
   reading: GanttReading;
   zoom: Zoom;
   layers: { path: boolean; links: boolean; names: boolean; baseline: boolean };
@@ -318,12 +319,12 @@ export function Timeline(p: TimelineProps) {
   };
 
   // Beside today's word the contract's date says what it is, or stands alone where larger letters leave no room for more.
-  const contractDay = p.contract ? w.dueDays(p.contract.or ? [p.contract.on, p.contract.or] : [p.contract.on]) : null;
+  const contractDay = p.contract && w.dueDays(p.contract);
   const clear = (words: string) => {
     const [mine, todays] = [words, w.axis.today].map((x) => faces.wide(x, 'small', '600'));
     return ground.contractX !== null && Math.abs(axisStart(ground.contractX, ground.width, mine!) + mine! / 2 - axisStart(ground.todayX, ground.width, todays!) - todays! / 2) > (mine! + todays!) / 2 + 12;
   };
-  const said = contractDay === null ? undefined : [w.fill(w.axis.contract, { date: contractDay }), contractDay].find(clear);
+  const said = contractDay ? [w.fill(w.axis.contract, { date: w.dueDays(p.contract!, true) }), w.fill(w.axis.contract, { date: contractDay }), contractDay].find(clear) : undefined;
   const axis = (
     <View style={[{ width: ground.width, height: head }, web({ overflowX: 'clip' })]}>
       <AxisWord x={ground.todayX} width={ground.width} wide={faces.wide(w.axis.today, 'small', '600')} top={7 * k} words={w.axis.today} tone="today" />

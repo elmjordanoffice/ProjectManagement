@@ -259,7 +259,7 @@ function Phase({ group, page, shape, faces, first }: { group: Group; page: Tasks
 
 /** The milestone a folded phase ends with: met or still promised, never late here, because the rows say that. */
 function Closing({ row, page: { w } }: { row: Row; page: TasksPage }) {
-  const due = dueOf(row, w);
+  const due = dueOf(row, w, true);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
       <MilestoneOf row={row} />
@@ -375,6 +375,7 @@ const ListRow = memo(function ListRow({ row, waits, first, shape, w, today, face
     due: (
       <View style={{ alignItems: 'flex-end' }}>
         {due ? <Parts of={[{ words: due, tone: 'ink' }]} faces={faces} /> : null}
+        {task.off ? quiet(w.schedule.workingBy(task.off)) : null}
         {planned ? <Parts of={planned} faces={faces} as="small" end /> : task.status !== 'done' && !task.delivered && (own || !due) ? quiet(w.fill(w.list.planned, { date: w.day(task.finish) })) : null}
       </View>
     ),

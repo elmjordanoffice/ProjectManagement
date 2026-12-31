@@ -113,6 +113,8 @@ export function planOf({ finished = false, calm = false, delivered = false, long
       finish,
       expected: past || deliveredOn ? null : calm ? finish : expected,
       due,
+      // Annex B, B.5 gives the production environment Saturday 15 May.
+      off: row === 18 ? { on: '2027-05-15', by: '2027-05-13', holiday: false } : null,
       deadline,
       altDeadline: row === 22 ? { date: '2027-06-22', source: 'Annex B, M4' } : null,
       deadlines: deadline ? [{ date: deadline, source: null }, ...(row === 22 ? [{ date: '2027-06-22', source: null }] : [])] : [],

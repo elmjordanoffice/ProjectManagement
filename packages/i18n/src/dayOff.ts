@@ -13,15 +13,18 @@ export interface OffDay {
 }
 
 const WORDS = {
-  en: { weekend: 'a {weekday}, so by {by}', holiday: 'a holiday, so by {by}', whole: '{on} ({so})', cited: '{on} ({so}; {source})' },
-  ar: { weekend: 'يوم {weekday}، أي بحلول {by}', holiday: 'يوم عطلة، أي بحلول {by}', whole: '{on} ({so})', cited: '{on} ({so}؛ {source})' },
+  en: { by: 'so by {by}', weekend: 'a {weekday}, {so}', holiday: 'a holiday, {so}', whole: '{on} ({so})', cited: '{on} ({so}; {source})' },
+  ar: { by: 'أي بحلول {by}', weekend: 'يوم {weekday}، {so}', holiday: 'يوم عطلة، {so}', whole: '{on} ({so})', cited: '{on} ({so}؛ {source})' },
 } as const;
 
 const weekdayOf = (locale: Locale, on: string): string => new Intl.DateTimeFormat(intlTag(locale), { weekday: 'long', timeZone: 'UTC' }).format(new Date(`${on}T00:00:00Z`));
 
-/** What follows the contract's day: "a Saturday, so by 13 May". `day` writes the working day. */
+/** The working day alone, for a line under the contract's day in a column: "so by 13 May". `day` writes it. */
+export const workingBy = (locale: Locale, off: OffDay, day: (on: string) => string): string => interpolate(WORDS[locale].by, { by: day(off.by) });
+
+/** What follows the contract's day: "a Saturday, so by 13 May". */
 export const soBy = (locale: Locale, off: OffDay, day: (on: string) => string): string =>
-  interpolate(WORDS[locale][off.holiday ? 'holiday' : 'weekend'], { weekday: weekdayOf(locale, off.on), by: day(off.by) });
+  interpolate(WORDS[locale][off.holiday ? 'holiday' : 'weekend'], { weekday: weekdayOf(locale, off.on), so: workingBy(locale, off, day) });
 
 /** Both: "15 May (a Saturday, so by 13 May)", and with where the contract gives it: "15 May (a Saturday, so by 13 May; Annex B, B.5)". */
 export function dayOffText(locale: Locale, off: OffDay, { day, near = day, source }: { day: (on: string) => string; /** The second of them, without the year they share. */ near?: (on: string) => string; source?: string | null }): string {

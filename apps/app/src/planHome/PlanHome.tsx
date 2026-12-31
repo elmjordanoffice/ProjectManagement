@@ -90,7 +90,7 @@ function Planned({ pages, lines }: OfPlan) {
   const tries = useMemo(() => (kept.data && !unlinked ? triesFrom(locale, w, kept.data, asks ? (first.data?.plan ?? null) : null) : null), [locale, w, kept.data, unlinked, asks, first.data]);
   // Once it stands it stays: a part that couldn't come is asked for again by the page itself, and that may not take the page away.
   const [stands, setStands] = useState(false);
-  const ready = !!plan.data && !(status.isLoading || coming || drafting.isLoading || proposals.isLoading || (asks && first.isLoading));
+  const ready = !!plan.data && !(status.isLoading || coming || kept.isLoading || drafting.isLoading || proposals.isLoading || (asks && first.isLoading));
   if (ready && !stands) setStands(true);
   if (plan.isError && !plan.data) return <Waiting failed={plan.error} retry={() => void plan.refetch()} />;
   if (!plan.data || !(ready || stands)) return <Waiting />;

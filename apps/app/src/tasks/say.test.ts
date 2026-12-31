@@ -50,6 +50,9 @@ describe('what a piece of work says of itself', () => {
         .replace(/\u00a0/g, ' '),
     ).toBe('15 or 22 Jun');
     expect(dueOf({ task: task('a', { due: null }) }, w)).toBeNull();
+    // On a day off it is the contract's own, and with the working day before it in a sentence.
+    const off = task('a', { due: '2027-05-13', deadlines: [{ date: '2027-05-13' }] as never, off: { on: '2027-05-15', by: '2027-05-13', holiday: false } });
+    expect([dueOf({ task: off }, w), dueOf({ task: off }, w, true)]).toEqual(['15 May', '15 May (a Saturday, so by 13 May)']);
   });
 
   it('says in red how many days after its day the plan ends it, the contract’s day or its own, and not of what was delivered', () => {

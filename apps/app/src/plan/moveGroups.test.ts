@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDate, messages, type Locale } from '@almodeer/i18n';
+import { formatDate, messages, scheduleWords, type Locale } from '@almodeer/i18n';
 import { movedEnd, moveGroups } from './moveGroups';
 
 type Missed = Parameters<typeof moveGroups>[1]['missed'];
@@ -28,8 +28,8 @@ describe('what the list of the move says over the tasks', () => {
 });
 
 describe('what the list of the move says under the tasks', () => {
-  const goLive: Missed[number] = { taskId: 'live', name: 'Go-live', deadline: '2027-08-31', finish: '2027-09-26', newly: true };
-  const design: Missed[number] = { taskId: 'design', name: 'Solution design accepted', deadline: '2027-03-07', finish: '2027-04-04', newly: false };
+  const goLive: Missed[number] = { taskId: 'live', name: 'Go-live', deadline: '2027-08-31', off: null, finish: '2027-09-26', newly: true };
+  const design: Missed[number] = { taskId: 'design', name: 'Solution design accepted', deadline: '2027-03-07', off: null, finish: '2027-04-04', newly: false };
 
   it('says of a contract date that the move misses when it is due and when it would finish', () => {
     expect(listed('en', [goLive])).toEqual([['Deadlines missed after the move', 'Go-live: Due 31 Aug · planned 26 Sep']]);
@@ -39,6 +39,14 @@ describe('what the list of the move says under the tasks', () => {
   it('says which of them is missed already', () => {
     expect(listed('en', [design])).toEqual([['Deadlines missed after the move', 'Solution design accepted: Due 7 Mar · planned 4 Apr · Already missed']]);
     expect(listed('ar', [design])).toEqual([['مواعيد نهائية تفوت بعد النقل', 'Solution design accepted: الاستحقاق 7 مارس · المخطط 4 أبريل · فائت من قبل']]);
+  });
+
+  it('gives the contract\u2019s own day where that is a day off, as the page says it', () => {
+    const w = scheduleWords('en', '2027-03-10');
+    const off = { on: '2027-05-15', by: '2027-05-13', holiday: false };
+    const ready = { taskId: 'env', name: 'Production environment ready', deadline: off.by, off, finish: '2027-05-30', newly: true };
+    const [group] = moveGroups(messages('en'), { missed: [ready], kept: [] }, () => ({ onPress: () => undefined }), (on, day) => (day ? w.dueDays({ on, off: day }, true) : w.day(on)))!;
+    expect(String(group!.items[0]!.note).replaceAll('\u00A0', ' ')).toBe('Due 15 May (a Saturday, so by 13 May) · planned 30 May');
   });
 
   it('gives the work that a date of its own holds a group of its own, and says which rule holds it', () => {

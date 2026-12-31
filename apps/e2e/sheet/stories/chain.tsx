@@ -243,7 +243,7 @@ function Waits() {
   return (
     <>
       <Sheet name={say('what an answer does to a promised date', 'أثر الرد في موعد متفق عليه')}>
-        <Wait today={TODAY} what={what} due="2027-05-13" clause={{ on: '2027-05-15', source: <From>{say('Annex B, B.5', 'الملحق B، البند B.5')}</From> }} rows={[inTime, again]} />
+        <Wait today={TODAY} what={what} due="2027-05-13" off={{ on: '2027-05-15', by: '2027-05-13', holiday: false }} rows={[inTime, again]} />
       </Sheet>
       <Sheet name={say('one answer, and the work is in time', 'رد واحد والعمل في موعده')}>
         <Wait today={TODAY} what={what} due="2027-06-15" rows={[inTime]} />

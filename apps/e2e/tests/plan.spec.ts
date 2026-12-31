@@ -1171,7 +1171,7 @@ test('the project manager reads the plan with unfinished work from today, moves 
   // All of it by name: each task with how it goes on and its new finish, where the plan then ends, and the contract dates missed, those already missed said to be.
   await foot.getByRole('button', { name: 'See the tasks', exact: true }).click();
   const list = page.getByRole('dialog', { name: /^\d+ tasks that would move$/ });
-  await expect(list).toContainText(/Plan ends 26\sSep, now 31\sOct/);
+  await expect(list).toContainText(/The work after go-\u2060?live ends 26\sSep now, 31\sOct once moved\./);
   const named = (name: string) => list.getByRole('listitem').filter({ hasText: name });
   await expect(named(SDD).first()).toContainText(/What is left starts 10\sMar/);
   await expect(named('Solution design accepted').first()).toContainText('Moves with what it waits for');
@@ -1305,18 +1305,20 @@ test('a team member exports the plan as a PDF for chosen dates in Arabic, and as
   const pdfDownload = page.waitForEvent('download');
   await pick('Download').click();
   const pdf = await pdfDownload;
-  await expect(sheet).toBeHidden();
+  await expect(sheet.getByRole('status')).toHaveText('PDF downloaded');
   expect(pdf.suggestedFilename()).toBe('QPP الجدول الزمني.pdf');
   expect((await readFile((await pdf.path())!)).subarray(0, 5).toString()).toBe('%PDF-');
 
-  await (await openMore(page)).getByRole('menuitem', { name: 'Export as PDF or Excel' }).click();
+  // The panel stays, so the other kind of file is one more press.
   await pick('Excel').click();
   await expect(sheet.getByText('Every row of the plan with its dates, links and people, to work on in a spreadsheet.')).toBeVisible();
   // The PDF's own choices are not offered for a spreadsheet.
   await expect(pick('Weeks')).toHaveCount(0);
+  await pick('English').click();
   const xlsxDownload = page.waitForEvent('download');
   await pick('Download').click();
   const xlsx = await xlsxDownload;
+  await expect(sheet.getByRole('status')).toHaveText('Excel file downloaded');
   expect(xlsx.suggestedFilename()).toBe('QPP Schedule.xlsx');
   expect((await readFile((await xlsx.path())!)).subarray(0, 2).toString()).toBe('PK');
 });
