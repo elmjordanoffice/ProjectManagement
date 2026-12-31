@@ -848,6 +848,22 @@ test.describe('the way back on a phone', () => {
     await expect.poll(() => placeOf(page)).toBe(0);
   });
 
+  test('Knowledge is in no tab, so a phone’s bar keeps its tabs there while the page is read', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 664 });
+    await signInAs(page, USERS.layla.email, '/knowledge');
+    const bar = page.getByRole('navigation');
+    await expect(page.getByRole('main').getByRole('heading').first()).toBeVisible();
+    await expect.poll(async () => {
+      await page.mouse.move(195, 300);
+      await page.mouse.wheel(0, 300);
+      return placeOf(page);
+    }).toBeGreaterThan(200);
+    await page.waitForTimeout(600);
+    for (const name of ['Today', 'Plan', 'Run', 'Report']) await expect(bar.getByRole('link', { name: new RegExp(`^${name}`) })).toHaveCSS('opacity', '1');
+    await bar.getByRole('link', { name: 'Run', exact: true }).click();
+    await expect(page).toHaveURL(/\/run$/);
+  });
+
   test('a tab pressed again while a page of its space is still coming leads to the tab’s own page, and what was coming doesn’t open over it', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 664 });
     let come = () => {};

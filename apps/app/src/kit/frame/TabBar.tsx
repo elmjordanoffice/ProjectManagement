@@ -29,11 +29,13 @@ const ROOM = { on: 16, round: 8, off: 2 } as const;
  * so it isn't there. While the page has its room it is a round of the tab you are in, and a press on it opens it again; the
  * others stay where a screen reader and the keyboard find them, and the keyboard opens it by coming there.
  */
-export function TabBar({ facts, opened, onOpen, scroller, small = false, onUnfold }: TabBarProps) {
+export function TabBar({ facts, opened, onOpen, scroller, small: folded = false, onUnfold }: TabBarProps) {
   const { m, locale, still, window } = useLook();
   const insets = useSafeAreaInsets();
   const { spaces, here, needs: waiting, deputy } = facts;
   const bar = useRef<TargetNode>(null);
+  // Knowledge, a person's page or settings are in no tab: folded, the bar would be a round with nothing in it, so it stays open there.
+  const small = folded && spaces.some(({ id }) => id === here.space);
   // On a narrow phone with large letters some names need more than an even share.
   const [wide, setWide] = useState<Partial<Record<string, number>>>({});
   if (spaces.length < 2) return null;
