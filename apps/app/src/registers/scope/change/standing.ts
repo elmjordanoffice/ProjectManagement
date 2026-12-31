@@ -22,17 +22,19 @@ export function standingOf({ today, request, document, daysLeft }: Pick<ChangePa
   }
 }
 
-/** The step of its way that a request stands on, or -1 where nothing is left of it: asked, weighed, answered, signed. */
-export function stepOf(status: ChangePage['request']['status']): number {
+/** How far a request is on its way, asked, weighed, answered, signed: how many of them it has behind it, and the one it stands on, or -1 where nothing is left to do. */
+export function wayOf(status: ChangePage['request']['status']): { done: number; now: number } {
   switch (status) {
     case 'assessing':
-      return 1;
+      return { done: 1, now: 1 };
     case 'waiting':
-      return 2;
+      return { done: 2, now: 2 };
     case 'drafted':
     case 'sent':
-      return 3;
+      return { done: 3, now: 3 };
+    case 'signed':
+      return { done: 4, now: -1 };
     default:
-      return -1;
+      return { done: 3, now: -1 };
   }
 }

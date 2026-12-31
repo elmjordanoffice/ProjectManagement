@@ -16,6 +16,3 @@ export function fileNameFrom(disposition: string | null): string | null {
   const plain = /filename\s*=\s*"([^"]*)"/i.exec(disposition)?.[1] ?? /filename\s*=\s*([^;"]+)/i.exec(disposition)?.[1];
   return plain?.trim() || null;
 }
-
-/** A file's name as it stands between the quotes of a form's part, the way browsers write it: its letters as they are, and what would end the name or the line in its place. */
-export const fileNameTo = (name: string): string => name.replaceAll('"', '%22').replaceAll('\r', '%0D').replaceAll('\n', '%0A');

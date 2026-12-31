@@ -10,7 +10,7 @@ import { settingsOf } from './compose';
 import type { BenefitSeen } from './contract';
 
 /** How a benefit is measured, and who said so. */
-export function Measured({ seen: { benefit, measureSet, archivedOn }, at, onChange }: { seen: BenefitSeen; at: SlipReader; onChange: (() => void) | undefined }) {
+export function Measured({ seen: { benefit, measureSet, archivedOn }, at, asked, onChange }: { seen: BenefitSeen; at: SlipReader; /** The page asks for it already. */ asked: boolean; onChange: (() => void) | undefined }) {
   const { locale } = at;
   const { measure: w, written } = benefitPageWords(locale);
   const stacked = useStacked();
@@ -28,6 +28,7 @@ export function Measured({ seen: { benefit, measureSet, archivedOn }, at, onChan
     { name: w.form.decimals, field: 'decimals', says: again('decimals') && measure.decimals !== undefined ? formatNumber(locale, measure.decimals) : null },
   ];
   const told = facts.filter(({ says }) => says);
+  if (asked && !told.length) return null;
   return (
     <Tile name={w.title}>
       <View style={{ marginTop: 4, gap: 14 }}>
@@ -39,7 +40,7 @@ export function Measured({ seen: { benefit, measureSet, archivedOn }, at, onChan
             })}
           </Rows>
         ) : null}
-        {benefit.measureReady ? null : <Words tone="mute">{w.notSet}</Words>}
+        {benefit.measureReady || asked ? null : <Words tone="mute">{w.notSet}</Words>}
         {usual ? (
           <Words as="note" tone="mute">
             {setAt(usual, apart.length ? w.restSet : w.setOn)}
@@ -61,11 +62,12 @@ export function Measured({ seen: { benefit, measureSet, archivedOn }, at, onChan
 }
 
 /** The benefit in the words somebody wrote or the contract holds, with the clause that says so. */
-export function Written({ seen: { benefit, entry, entryLost, written, manages }, at, children }: { seen: BenefitSeen; at: SlipReader; /** What its words still lack. */ children: ReactNode }) {
+export function Written({ seen: { benefit, entry, entryLost, written, manages }, at, alone, children }: { seen: BenefitSeen; at: SlipReader; /** Nothing else on the page says what is measured. */ alone: boolean; /** What its words still lack. */ children: ReactNode }) {
   const { locale } = at;
   const { written: w, form } = benefitPageWords(locale);
   const { words, targetDate, sharing, refs } = benefit;
   const said = [
+    { name: w.measure, words: alone ? words.measure : null },
     { name: w.target, words: words.target },
     { name: w.starting, words: words.startingValue },
     { name: w.by, words: targetDate && slipDay(at, targetDate) },

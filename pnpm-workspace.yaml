@@ -2,14 +2,5 @@ packages:
   - 'apps/*'
   - 'packages/*'
 
-# The server uses the half of this package that is for servers. What the other half may use of Expo stays out of the server's
-# install, which would otherwise bring all of Expo and React Native with it. The app doesn't take the package.
-overrides:
-  '@better-auth/expo>expo-constants': '-'
-  '@better-auth/expo>expo-linking': '-'
-  '@better-auth/expo>expo-network': '-'
-  '@better-auth/expo>expo-secure-store': '-'
-  '@better-auth/expo>expo-web-browser': '-'
-
 onlyBuiltDependencies:
   - esbuild

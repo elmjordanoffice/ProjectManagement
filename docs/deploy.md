@@ -190,16 +190,6 @@ App Runner, which older guides name, [takes no new customers](https://docs.aws.a
 - **Files that nothing needs any more** go by themselves. Those that this copy's database doesn't know of stay, since they may be another copy's. `unused-files` says how many there are and how large: on one machine, `docker compose run --rm app unused-files`. `unused-files remove` takes them out, and that can't be undone.
 - **To another host.** Back up here, restore there, with the same `FILE_ENCRYPTION_KEY`. Then point the address at the new host.
 
-## The phone app, before anybody outside the team has it
-
-There is a test version for Android, made by the *Phone* workflow (`.github/workflows/phone.yml`), for trying only. Three things come first:
-
-- **A key of our own to sign it with.** The test version is signed with the public debug key that every such project has. Android then can't tell the next version of ours from one that somebody else made. The key goes into a safe place with a second copy: a new version signed with another one doesn't go over the old one.
-- **An address of our own for the way back from signing in.** After signing in, the browser hands the session to the app at `almodeer://`. On Android another app on the same phone could claim that name and be offered the session instead. An `https` address on a domain of ours, confirmed by a file that names the app and its key (Android App Links), can't be claimed. The iPhone's own sign-in window gives the answer only to the app that opened it.
-- **Notices, crash reports and the stores' forms**, none of which is there.
-
-A phone takes only `https`, so the copy it opens needs a certificate that phones trust.
-
 ## What was tried, and what was not
 
 On 24 December 2026:
@@ -208,5 +198,5 @@ On 24 December 2026:
 - **Tried once:** the uploaded files on two S3-compatible servers, Versity's gateway and SeaweedFS.
 - **Tried once by hand, on 25 December 2026:** way B from an empty database, with stand-ins for the sign-in provider, the bucket and the load balancer. A first person signed in, named the organisation, made a project from a contract, planned it, invited a second person, downloaded a report and archived a project. Both servers and the worker were restarted, and the copy was then backed up and restored as above. Every row and the contract's file came back the same.
 - **Not tried:** any real host, AWS and Render included, so nobody has followed these steps on one; a build on a machine as small as in A; Amazon S3, and a role as its key; any real sign-in provider; a certificate for a real address; how many people one server carries.
-- **Not there yet:** a phone app that others may have (see above).
+- **Not there yet:** a phone app for a copy of your own.
 - **Not read:** most pages of AWS, Google, Render, Docker and Caddy could not be opened. What is said of them comes from search results, documentation on GitHub and memory, so a button may have another name by now.

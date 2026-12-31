@@ -280,7 +280,10 @@ describe('the cost forecast holds 10 working days in a row (section 1, item 15)'
       expect([day, result.status]).toEqual([day, day < '2027-03-24' ? 'on_track' : 'at_risk']);
     }
     const first = days[0]!.result;
-    expect(first.building).toEqual([expect.objectContaining({ key: 'cost_forecast_over', since: '2027-03-10', countsFrom: '2027-03-24', forecastMinor: 15000000n, plannedMinor: 10000000n })]);
+    expect(first.building).toEqual([expect.objectContaining({ key: 'cost_forecast_over', since: '2027-03-10', countsFrom: '2027-03-24', held: { days: 1, of: 10 }, forecastMinor: 15000000n, plannedMinor: 10000000n })]);
+    // Friday and Saturday are no days of it.
+    const held = (day: string) => projectStatus({ day, evidence: costHold('3000000'), previous: first.stored }).building[0]!.held;
+    expect(['2027-03-11', '2027-03-12', '2027-03-13', '2027-03-14', '2027-03-23'].map(held)).toEqual([2, 2, 2, 3, 10].map((n) => ({ days: n, of: 10 })));
     expect(days.find((d) => d.day === '2027-03-24')!.result).toMatchObject({ since: '2027-03-24', reasons: [expect.objectContaining({ key: 'cost_forecast_over', counting: true, since: '2027-03-24', firstOn: '2027-03-10' })] });
   });
 

@@ -1,12 +1,12 @@
 /**
- * Commitments (docs/commitments.md): the list, chains and who waits on whom; one person's What
+ * Commitments (docs/commitments.md): the list and its chains; one person's What
  * matters now; check-ins; progress drafts from an owner's comments; and, for client and vendor
  * representatives, the commitments between their party and ours. Row-level security decides who
  * sees and does what (migration 0006); these procedures check first so a refusal reads clearly.
  */
 import { sql } from '@almodeer/db';
 import { FIXTURE_MODEL } from '@almodeer/ai';
-import { blockedChains, CONFIDENCE_LEVELS, peopleLinks, whatMattersNow } from '@almodeer/domain';
+import { blockedChains, CONFIDENCE_LEVELS, whatMattersNow } from '@almodeer/domain';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { expectUpdated } from '../access';
@@ -14,14 +14,16 @@ import { orgProcedure, router } from '../trpc';
 import { recordEvent } from '../living/actions';
 import { loadCommitments, myEvidence, projectToday } from '../commitments/load';
 import { partyCommitments, partyHead, partyTerms, saidBy } from '../commitments/party';
+import { keepsItsDate, mayBeTold, tellLanding, toldDays, whoRuns } from '../commitments/told';
 import { given, keepGiven, waitedInput } from '../commitments/waited';
+import { contractLanguage } from '../reading/language';
 
 const projectInput = z.object({ projectId: z.uuid() });
 
 export const commitmentsRouter = router({
   /**
-   * Every commitment on the project, with its owners' confidence, the blocked chains, who waits on
-   * whom, and the caller's own What matters now. For everyone who sees the Project plan.
+   * Every commitment on the project, with its owners' confidence, the blocked chains and the
+   * caller's own What matters now. For everyone who sees the Project plan.
    */
   list: orgProcedure.input(projectInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
@@ -29,17 +31,24 @@ export const commitmentsRouter = router({
       if (!data) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
       const { snapshot, commitments } = data;
       const me = snapshot.myPersonId;
+      const may = new Set(await mayBeTold(tx, input.projectId));
       return {
         today: snapshot.today,
         myPersonId: me,
         managerPersonId: snapshot.managerPersonId,
         /** The manager and co-manager record what someone without an account said. */
         canRecordFor: snapshot.canEdit,
-        people: snapshot.people,
+        /** `told`: a day somebody gives can be given to them here (app.may_be_told). */
+        people: snapshot.people.map((p) => ({ ...p, told: may.has(p.id) })),
+        /** Who reads every owner's word, the project manager first. */
+        managers: await whoRuns(tx, input.projectId),
         parties: snapshot.parties,
         commitments,
+        /** The days whoever has the work gave to the reader, who waits for it. */
+        told: await toldDays(tx, input.projectId, snapshot.today),
+        /** What a letter to the client or a vendor is written in; only a manager writes one. */
+        letterLanguage: snapshot.canEdit ? await contractLanguage(tx, input.projectId) : null,
         chains: blockedChains(commitments),
-        links: peopleLinks(commitments),
         mine: me ? whatMattersNow(commitments, me) : null,
       };
     }),
@@ -98,6 +107,8 @@ export const commitmentsRouter = router({
         note: z.string().trim().max(500).nullable().optional(),
         /** The progress draft this confirms, as a check-in does. */
         draftId: z.uuid().nullable().optional(),
+        /** Whoever waits for it and was named as reading this day, before it was saved. */
+        tell: z.array(z.uuid()).max(200).optional(),
         waited: waitedInput.optional(),
       }),
     )
@@ -105,15 +116,18 @@ export const commitmentsRouter = router({
       ctx.run(async (tx) => {
         const today = await projectToday(tx, input.projectId, ctx.config.ALMODEER_TODAY);
         if (!today) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
-        const said = input.waited ? await given(tx, ctx.userId, { ...input, waited: input.waited, confidence: 'will_miss' }, today, ctx.config.ALMODEER_TODAY) : { on: today };
+        const said = input.waited ? await given(tx, ctx.userId, { ...input, waited: input.waited, confidence: null }, today, ctx.config.ALMODEER_TODAY) : { on: today };
         if ('checkinId' in said) return said;
         if (input.expectedOn < today) throw new TRPCError({ code: 'BAD_REQUEST', message: 'expectedInPast' });
+        // Null for a client or a vendor, who says it of late work alone.
+        const work = await loadCommitments(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY);
         const row = (
           await tx.execute<{ checkin_id: string; task_version: number }>(
             sql`select checkin_id, task_version from app.expect_landing(${input.taskId}, ${input.personId}, ${input.expectedOn}::date,
-                  ${input.percent ?? null}::smallint, ${input.note || null}, ${input.draftId ?? null}::uuid, ${said.on}::date)`,
+                  ${input.percent ?? null}::smallint, ${input.note || null}, ${input.draftId ?? null}::uuid, ${said.on}::date, ${keepsItsDate(work, input.taskId, input.expectedOn)})`,
           )
         ).rows[0]!;
+        if (work && input.tell?.length) await tellLanding(tx, work, { taskId: input.taskId, personId: input.personId, checkinId: row.checkin_id, people: input.tell });
         if ('at' in said) await keepGiven(tx, row.checkin_id, said.at);
         if (input.draftId) await recordEvent(tx, { type: 'progress_draft', id: input.draftId }, 'approved');
         return { checkinId: row.checkin_id, taskVersion: row.task_version };

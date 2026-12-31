@@ -7,7 +7,7 @@
 import { Platform } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AppRouterOutputs } from '@almodeer/server/router';
-import { apiUrl } from '../lib/config';
+import { API_URL } from '../lib/config';
 import type { PickedFile } from '../lib/files';
 import { sendForm } from '../lib/send';
 import { useTRPC } from '../lib/trpc';
@@ -21,10 +21,10 @@ export type ArchiveCheck = AppRouterOutputs['archive']['check'];
 /** Links are signed for five minutes; anything holding one is fetched again well before. */
 const LINKS_MS = 4 * 60 * 1000;
 
-export function useArchiveItems() {
+export function useArchiveItems(wanted = true) {
   const trpc = useTRPC();
   const { project } = useSession();
-  return useQuery(trpc.archive.items.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project }));
+  return useQuery(trpc.archive.items.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && wanted }));
 }
 
 export function useThumbnails() {
@@ -78,7 +78,7 @@ export function useArchiveRefresh() {
 }
 
 /** A signed path as a full address for the picture or download it names. */
-export const fileUrl = (path: string) => `${apiUrl()}${path}`;
+export const fileUrl = (path: string) => `${API_URL}${path}`;
 
 export interface AddFields {
   kind?: string;

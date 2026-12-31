@@ -71,7 +71,7 @@ function List({ label, of, onOpen }: { label: string; of: readonly Template[]; o
   return (
     <Rows label={label}>
       {of.map(({ id, name, approach, holds }) => (
-        <Row key={id} name={name} note={<Facts of={[approachName(locale, approach), holdsLine(locale, holds), holds.milestones ? pluralise(locale, milestones, holds.milestones) : '']} />} open={{ onPress: () => onOpen(id) }} />
+        <Row key={id} name={name} note={<Facts of={[approachName(locale, approach), holdsLine(locale, holds), holds.milestones ? pluralise(locale, milestones, holds.milestones) : '']} />} open={{ onPress: () => onOpen(id) }} caret />
       ))}
     </Rows>
   );

@@ -220,18 +220,7 @@ export const registerPagesRouter = router({
       const criteria = all.filter((f) => f.kind === 'acceptance_criterion').map((f) => ({ id: f.id, fields: f.item.fields as ItemFields<'acceptance_criterion'>, clause: clauseOf(f) }));
       const unattached = unattachedCriteria(named, criteria, tied);
       const withCriteria = new Set(attachedCriteria(named, criteria).map((c) => c.deliverableFactId));
-      const rules = (
-        await tx.execute<{ fact_fact_key: string; anchor_task_id: string | null }>(
-          sql`select fact_fact_key, anchor_task_id from due_rule where project_id = ${input.projectId} and status = 'active' and fact_fact_key is not null`,
-        )
-      ).rows;
-      const linked = (
-        await tx.execute<{ fact_key: string; task_id: string }>(
-          sql`select coalesce(from_fact_key, to_fact_key) as fact_key, case when from_type = 'plan_task' then from_id else to_id end as task_id
-              from record_link where project_id = ${input.projectId}
-                and ((from_type = 'deliverable' and to_type = 'plan_task') or (from_type = 'plan_task' and to_type = 'deliverable'))`,
-        )
-      ).rows;
+      const tasksOf = new Map((await tx.execute<{ fact_key: string; task_id: string }>(sql`select fact_key, task_id from app.deliverable_tasks(${input.projectId})`)).rows.map((d) => [d.fact_key, d.task_id]));
       const acceptances = new Map(
         (
           await tx.execute<{ task_id: string; task_name: string; delivered_on: string; review_due: string | null; status: string; accepted_on: string | null; deemed_on: string | null; answered_by: string | null }>(
@@ -251,7 +240,7 @@ export const registerPagesRouter = router({
         managed: true,
         today,
         deliverables: facts.map((f) => {
-          const taskId = linked.find((l) => l.fact_key === f.key)?.task_id ?? rules.find((r) => r.fact_fact_key === f.key)?.anchor_task_id ?? null;
+          const taskId = tasksOf.get(f.key) ?? null;
           const a = taskId ? acceptances.get(taskId) : undefined;
           const near = taskId ? null : suggestedMilestone(f.link.label, milestones);
           return {

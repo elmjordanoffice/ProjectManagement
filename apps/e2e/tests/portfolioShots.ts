@@ -111,8 +111,8 @@ async function project(page: Page, ar: boolean, name: string, part?: string | ((
   await whole(page, name);
   await expect(main(page).getByRole('heading', { level: 1 })).toBeVisible();
   if (!part) {
-    // Where it is heading is one tile, and a second beside it where that needs attention.
-    const heading = tile(page, w.ends.one).first();
+    // Where it is heading is one tile, and a second beside it where that needs attention. Qamar lab results app is live, so there it says when it finished.
+    const heading = tile(page, name === QLR ? w.ends.finished : w.ends.one).first();
     await expect(heading).toBeVisible();
     return heading;
   }
@@ -169,7 +169,8 @@ export function portfolioShots(): PortfolioShot[] {
       path: '/organisation/projects?stage=closing',
       ready: async (p, ar) => {
         await whole(p, words(ar).title);
-        await expect(tile(p, words(ar).ends.one)).toBeVisible();
+        // The one that is closing is live already.
+        await expect(tile(p, words(ar).ends.finished)).toBeVisible();
         await expect(main(p).getByText(QPP)).toHaveCount(0);
       },
     },

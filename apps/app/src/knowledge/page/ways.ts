@@ -22,6 +22,20 @@ export function stepOf(touches: readonly Touch[], cost: Cost): Step {
   return !touches.length && cost?.kind !== 'saving' ? { is: 'risk' } : { is: 'useful' };
 }
 
+/** Whether a title is only the lesson's own said again: that is what happened in another project, and no risk of this one. */
+export const sameTitle = (a: string, b: string): boolean => {
+  const bare = (words: string) => fold(words).replace(/[.\s]+$/, '');
+  return bare(a) === bare(b);
+};
+
+/** Whether words say something that isn't said already: a lesson whose story is its title, or its advice, isn't told twice. */
+export const saysMore = (words: string | null | undefined, ...already: (string | null | undefined)[]): words is string => !!words?.trim() && !already.some((said) => said && sameTitle(words, said));
+
+/** What a risk says of what will be done about it, with a lesson's advice after it. Advice that stands there already isn't written twice. */
+export const withAdvice = (response: string, advice: string): string => (response.includes(advice) ? response : [response.trimEnd(), advice].filter(Boolean).join('\n'));
+/** The same without the advice, whatever was written there meanwhile. */
+export const withoutAdvice = (response: string, advice: string): string => (response.includes(`\n${advice}`) ? response.replace(`\n${advice}`, '') : response.replace(advice, '').trimStart());
+
 const weight = (cost: Cost) => (cost ? (cost.kind === 'cost' ? 2 : 1) : 0);
 
 /** What cost the most first, then what saved the most, then those that kept no amount, which stay as they came. */

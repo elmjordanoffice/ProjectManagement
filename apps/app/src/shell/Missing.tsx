@@ -14,7 +14,6 @@ import { useWaited, Waited } from '../kit/longWait';
 import { changesAnswered, changesGoing, useChangesGoing } from '../lib/heard';
 import { lostBy, statusAt, type PartLost } from '../lib/part';
 import { loadAgain, renew, wouldLose } from '../lib/renew';
-import { isWeb } from '../ui/web';
 import { Centered } from './Launch';
 
 /** From here on a wait is said in words. */
@@ -111,8 +110,7 @@ export class Whole extends Component<{ children: ReactNode }, { broken: boolean;
     const { broken, lost } = this.state;
     if (!broken) return this.props.children;
     // What failed to load is not asked for a second time by whoever draws it, so trying again is loading again, once that can work.
-    // A phone has the whole app, and needs nobody for it.
-    const again = () => (isWeb ? void statusAt('/').then((status) => status === null || loadAgain()) : loadAgain());
+    const again = () => void statusAt('/').then((status) => status === null || loadAgain());
     return <Centered>{lost ? <PartMissing lost={lost} onRetry={again} /> : <Loading blocks={BLOCKS} />}</Centered>;
   }
 }

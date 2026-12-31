@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daysLate, daysPast, endOf, keptShare, lateWork, needsAttention, noFinish, openThings, portfolioHeadline, projectHeadline, stonesOf, type Row } from './compose';
+import { benefitStones, daysLate, daysPast, endOf, insteadOf, keptShare, lateWork, needsAttention, noFinish, openThings, portfolioHeadline, projectHeadline, stonesOf, type Row } from './compose';
 
 const TODAY = '2027-03-10';
 const at = { locale: 'en', today: TODAY } as const;
@@ -135,6 +135,22 @@ describe('one project', () => {
     expect(said(live)).toBe('Live since 28 Oct 2026');
     expect(said(row({ status: 'on_track', deliveredOn: '2027-03-05', deliveredTo: 'client' }))).toBe('Go-live delivered on 5 March');
     expect(said(row({ status: null, since: null }))).toBe('No status yet');
+  });
+
+  it('says when a late one finishes instead of the day in its contract, and nothing of one that isn’t late', () => {
+    expect(read([insteadOf(at, row())!])).toBe('8 December instead of 31 August');
+    expect(read([insteadOf(at, row({ likely: '2028-01-12' }))!])).toBe('12 January 2028 instead of 31 August');
+    expect(read([insteadOf({ ...at, locale: 'ar' }, row())!])).toBe('8 ديسمبر بدلًا من 31 أغسطس');
+    expect([onTrack, live, row({ likely: null }), row({ contract: null })].map((one) => insteadOf(at, one))).toEqual([null, null, null, null]);
+  });
+
+  it('draws its benefits in the order the sentence under them names them', () => {
+    expect(benefitStones([{ key: 'met', count: 1 }, { key: 'short', count: 2 }, { key: 'missed', count: 0 }, { key: 'too_early', count: 1 }, { key: 'not_started', count: 3 }])).toEqual([
+      { is: 'done', count: 1 },
+      { is: 'risk', count: 2 },
+      { is: 'due', count: 4 },
+    ]);
+    expect(benefitStones([])).toEqual([]);
   });
 
   it('is drawn with its days, and one nobody manages with neither a status nor a forecast', () => {

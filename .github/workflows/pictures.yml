@@ -14,14 +14,13 @@ env:
   GIT_HTTP_LOW_SPEED_LIMIT: '1000'
   GIT_HTTP_LOW_SPEED_TIME: '60'
 
-# A commit whose message holds [phone] is for phone.yml alone.
 concurrency:
-  group: pictures-${{ github.ref }}${{ contains(github.event.head_commit.message, '[phone]') && '-phone' || '' }}
+  group: pictures-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   web:
-    if: ${{ !contains(github.event.head_commit.message, '[phone]') && (contains(github.event.head_commit.message, '[pictures]') || contains(github.event.head_commit.message, '[all pictures]')) }}
+    if: contains(github.event.head_commit.message, '[pictures]') || contains(github.event.head_commit.message, '[all pictures]')
     name: The web app
     runs-on: ubuntu-latest
     timeout-minutes: 15

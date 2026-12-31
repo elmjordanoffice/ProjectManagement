@@ -129,6 +129,15 @@ describe('the health rings', () => {
     expect([of([work('a', true, null)]).state, of([work('a', false, null)]).state]).toEqual(['late', 'no_data']);
   });
 
+  it('schedule: a contract date on a day off keeps the contract’s own day beside the one it counts by', () => {
+    const off = { on: '2027-05-15', by: '2027-05-13', holiday: false };
+    const day = { taskId: 'env', name: 'Production environment ready', due: '2027-05-13', source: 'Annex B, B.5', off, other: null, owedToParty: false, key: false, done: false, accepted: false, met: false, expected: '2027-05-30' };
+    const { off: _, ...plain } = day;
+    const [missed, ahead] = ring(healthRings({ ...empty(), contractDates: [day, { ...plain, taskId: 'other' }] }), 'schedule').checks;
+    expect(missed!.items).toEqual([]);
+    expect(ahead!.items.map((item) => [item.date, item.off])).toEqual([['2027-05-13', off], ['2027-05-13', undefined]]);
+  });
+
   it('schedule: while no work leads to go-live, nothing is said to be in order for want of a day', () => {
     const base = empty();
     const date = (taskId: string, due: string, expected: string | null, key = false) => ({ taskId, name: taskId, due, source: null, other: null, owedToParty: true, key, done: false, accepted: false, met: false, expected });

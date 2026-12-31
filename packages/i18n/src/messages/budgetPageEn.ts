@@ -27,7 +27,10 @@ export const budgetPageEn = {
   tiles: {
     /** Under the lead tile's sum: "SAR 308,654 over the budget if costs carry on as they have so far". */
     over: 'over the budget if costs carry on as they have so far',
-    extraIn: 'The extra so far is all in {line}. It cost {more} more than its work is worth.',
+    extraIn: '{line} has cost {more} more than its work is worth.',
+    /** With what the other lines cost less than theirs, since the page's sums count both. */
+    extraBut: '{line} has cost {more} more than its work is worth, and {other} {less} less.',
+    extraButMany: '{line} has cost {more} more than its work is worth, and the other lines {less} less.',
     open: 'Open the {line} line',
     /** Where the line's name is too long for a button. */
     openLine: 'Open that line',
@@ -43,10 +46,11 @@ export const budgetPageEn = {
     soFar: 'spent so far',
     costsEach: 'Every cost',
     costsByLine: 'Spent on each line',
+    ofAll: 'of {total} in all, {unit}',
     final: 'Final cost',
     ifSo: 'If costs carry on as they have so far',
-    /** The same, where the lead tile has said it in full. */
-    atPace: 'At the pace so far',
+    /** The same, with how little of the work it is read from. */
+    atPace: 'At the pace of the first {percent} of the work',
     openForecast: 'Open the forecast',
     inside: '{amount} inside the budget',
     onBudget: 'On the budget',
@@ -95,6 +99,8 @@ export const budgetPageEn = {
     spentLeft: '{spent} spent, {left} left',
     spentOver: '{spent} spent, {over} over its budget',
     notStarted: 'Nothing spent yet',
+    worth: 'work worth {worth}',
+    total: 'Total',
     more: plural({ one: '1 more line', other: '{count} more lines' }),
     export: 'Export',
   },

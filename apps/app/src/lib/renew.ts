@@ -5,9 +5,6 @@
  */
 import { draftsAlone, isDraft } from '../drafts/store';
 import { changesGoing } from './heard';
-import { loadAgain } from './loadAgain';
-
-export { loadAgain };
 
 const DID = 'almodeer.renewed';
 /** By itself no more than once in this long. */
@@ -54,6 +51,12 @@ const lastTime = (): number => {
     return Infinity;
   }
 };
+
+/** Loads the app again at this address, or another of its own. A person may ask for that at any time. */
+export function loadAgain(address?: string): void {
+  if (address === undefined) window.location.reload();
+  else window.location.assign(address);
+}
 
 /** Loads the app again for its new version, and says whether it does: not if it just did, and not over words or a change that would be lost. */
 export function renew(address?: string): boolean {

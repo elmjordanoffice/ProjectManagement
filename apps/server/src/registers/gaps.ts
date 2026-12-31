@@ -51,11 +51,8 @@ export async function gapInput(tx: Tx, projectId: string, today: string): Promis
                  exists (select 1 from acceptance a where a.id = q.evidence_acceptance_id and a.status in ('accepted', 'deemed')) as accepted
           from quality_check q where q.project_id = ${projectId} and q.state = 'confirmed'`,
     ),
-    tx.execute<{ fact_id: string }>(
-      sql`select coalesce(l.from_fact_id, l.to_fact_id) as fact_id from record_link l
-          join acceptance a on a.task_id = case when l.from_type = 'plan_task' then l.from_id else l.to_id end and a.status in ('accepted', 'deemed')
-          where l.project_id = ${projectId}
-            and ((l.from_type = 'deliverable' and l.to_type = 'plan_task') or (l.from_type = 'plan_task' and l.to_type = 'deliverable'))`,
+    tx.execute<{ fact_key: string }>(
+      sql`select d.fact_key from app.deliverable_tasks(${projectId}) d join acceptance a on a.task_id = d.task_id and a.project_id = ${projectId} and a.status in ('accepted', 'deemed')`,
     ),
     tx.execute<{ subject_key: string; subject_kind: RaciSubjectKind; subject: string; deliverable_fact_id: string | null; person_id: string; letter: RaciLetter }>(
       sql`select r.subject_key, r.subject_kind, coalesce(r.deliverable_fact_label, t.name, r.activity) as subject, r.deliverable_fact_id, r.person_id, r.letter
@@ -79,8 +76,8 @@ export async function gapInput(tx: Tx, projectId: string, today: string): Promis
     .filter((f) => f.kind === 'acceptance_criterion')
     .map((f) => (f.item.fields as ItemFields<'acceptance_criterion'>).deliverable)
     .map((named) => (named === null ? null : deliverableOfCriterion(named, titles)));
-  // A deliverable counts as accepted under step 3a when an accepted delivery is linked to it, through a check's evidence or a link to its task.
-  const linkedAccepted = new Set(linked.map((r) => r.fact_id));
+  // A deliverable counts as accepted under step 3a when an accepted delivery is linked to it, through a check's evidence or by the task it is handed over with.
+  const linkedAccepted = new Set(linked.map((r) => r.fact_key));
   return {
     today,
     people: new Map([...people].map(([id, p]) => [id, p.name])),
@@ -96,7 +93,7 @@ export async function gapInput(tx: Tx, projectId: string, today: string): Promis
         name,
         hash: d.hash,
         criteria: assigned + own.length,
-        accepted: own.some((c) => c.accepted) || linkedAccepted.has(d.id),
+        accepted: own.some((c) => c.accepted) || linkedAccepted.has(key),
       };
     }),
     letters: letters.map((l) => ({ subjectKey: l.subject_key, subjectKind: l.subject_kind, subject: l.subject, factId: l.deliverable_fact_id, personId: l.person_id, letter: l.letter })),

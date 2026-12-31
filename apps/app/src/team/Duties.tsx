@@ -55,9 +55,10 @@ export function useDuties(read: Pick<TeamRead, 'parties' | 'today'>): { of: Duti
       edits,
       who: (id) => named.get(id) ?? null,
       dueOf: ({ key, taskId }) => {
-        const c = taskId ? due.get(taskId) : undefined;
-        if (c) return { on: c.due, or: c.otherDue, lateBy: c.overdue ? c.lateBy : 0 };
         const by = near.get(key);
+        // One that no milestone is linked to yet is owed when the milestone it is suggested to hang on is, as Scope and quality says.
+        const c = due.get(taskId ?? by?.taskId ?? '');
+        if (c) return { on: c.due, or: c.otherDue, lateBy: c.overdue ? c.lateBy : 0 };
         return by?.due ? { on: by.due, or: by.or, lateBy: 0 } : null;
       },
     };

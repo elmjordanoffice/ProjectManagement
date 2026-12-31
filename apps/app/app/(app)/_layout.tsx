@@ -10,7 +10,6 @@ import { httpStatus, setRequestOrg } from '../../src/lib/trpc';
 import { withOverPage } from '../../src/plan/overPage';
 import { Centered, Launch } from '../../src/shell/Launch';
 import { Shell } from '../../src/shell/Shell';
-import { WhichServer } from '../../src/phone/OnPhone';
 import { InItsProject } from '../../src/state/InItsProject';
 import { SessionProvider } from '../../src/state/session';
 import { useWho } from '../../src/state/who';
@@ -95,7 +94,6 @@ export default function SignedInLayout() {
     return (
       <Centered>
         <NotLoaded error={me.error} onRetry={() => void me.refetch()} />
-        <WhichServer at="trouble" />
       </Centered>
     );
   }

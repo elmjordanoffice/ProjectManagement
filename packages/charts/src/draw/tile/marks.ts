@@ -30,6 +30,21 @@ export function lateTicks(days: number, width: number): { ticks: LateTick[]; tic
   };
 }
 
+const WAITS = { stone: 8, gap: 3, closest: 4 } as const;
+
+/**
+ * One small stone for each task that waits, in the reading direction. `most` is the most of any row on the page, so that
+ * rows are told apart by their length before their number is read. More of them stand closer; past what can be told apart
+ * each row is one bar, as long as its share of the longest.
+ */
+export function waitStones(count: number, most: number, width: number): { xs: number[]; stone: number; length: number; bar: boolean } {
+  const pitch = Math.min(WAITS.stone + WAITS.gap, width / Math.max(1, most));
+  if (count <= 0) return { xs: [], stone: 0, length: 0, bar: false };
+  if (pitch < WAITS.closest) return { xs: [], stone: 0, length: round(Math.max(SEEN, count * pitch)), bar: true };
+  const stone = round((pitch * WAITS.stone) / (WAITS.stone + WAITS.gap));
+  return { xs: Array.from({ length: count }, (_, i) => round(i * pitch)), stone, length: round((count - 1) * pitch + stone), bar: false };
+}
+
 /** The least of a bar in parts that is still seen as a part. */
 const SEEN = 6;
 

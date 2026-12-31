@@ -111,7 +111,8 @@ test('the plans: what the scope statement lacks is named before anyone approves 
   await preparePlanSet(page.request, { approve: ['charter'] });
   await page.reload();
   await expect(heading(page, '6 plans are not approved yet')).toBeVisible();
-  await expect(page.getByText(/^5 deliverables have no acceptance criteria\./)).toBeVisible();
+  // The line under the title opens with the page's name, and then says what is missing before it says who can check it.
+  await expect(page.getByText(/^Charter and plans\. 5 deliverables have no acceptance criteria\. Before the scope statement is approved, /)).toBeVisible();
   await page.getByRole('list', { name: 'The plans' }).getByRole('link', { name: /^Scope statement/ }).click();
   await expect(page.getByText('5 deliverables have no acceptance criteria.', { exact: true })).toBeVisible();
   await expect(page.getByRole('article').getByText('Not written yet', { exact: true })).toHaveCount(5);
@@ -202,8 +203,9 @@ test('the closure pack on a phone: its signature boxes stand apart, in the app a
   await phone.context().close();
 
   // Deputy's covering letter goes into the draft first, so that the pack is approved with it.
-  await expect(page.getByText(/^(One line|\d+ lines) that no record bears out/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('What no record bears out was left out of it.')).toBeVisible({ timeout: 30_000 });
   await page.getByRole('button', { name: 'Go without it' }).click();
+  await page.getByRole('button', { name: 'None to record' }).click();
   await page.getByRole('button', { name: 'Approve the pack' }).click();
   await expect(page.getByRole('heading', { name: 'Give it to Qamar Health Cluster' })).toBeVisible();
   await fromMore(page, 'Its links');
@@ -331,7 +333,7 @@ test('the organisation’s pages: a withdrawn invitation, a leader with no role,
   await expect(maha.getByText(/this period/)).toHaveCount(0);
   await trpc(maha.request, 'retention.setYears', { years: 5 }, 'mutation');
   await maha.reload();
-  await expect(maha.getByText('Archived projects are kept for 5 years; owners and administrators are told when one passes it.')).toBeVisible();
+  await expect(maha.getByText('Archived projects are kept for 5 years. After that, an owner decides whether to delete each one.')).toBeVisible();
   await trpc(maha.request, 'retention.setYears', { years: null }, 'mutation');
   await maha.context().close();
 });

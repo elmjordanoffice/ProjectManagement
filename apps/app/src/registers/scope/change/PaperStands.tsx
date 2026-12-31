@@ -24,8 +24,7 @@ type Tell = (words: string) => void;
 /** How far the change request has come, and the one thing to do next with it. */
 export function PaperStands({ seen: { page, readOnly, signed }, acts, onOpen, tell }: { seen: ChangeSeen; acts: ChangeActs; onOpen: (open: PaperOpen) => void; tell: Tell }) {
   const { locale, m, layout } = useLook();
-  const words = scopePageWords(locale);
-  const w = words.change;
+  const w = scopePageWords(locale).change;
   const o = m.outgoing;
   const { busy, error, save } = useSaving();
   const { copy, byHand } = useCopy();
@@ -93,7 +92,7 @@ export function PaperStands({ seen: { page, readOnly, signed }, acts, onOpen, te
         ) : signed.canAttach && !readOnly ? (
           <Act onPress={() => onOpen('signed')}>{m.archive.signedCopy.action}</Act>
         ) : null}
-        {less.length ? <Menu label={words.more} button={(way) => <Act {...way}>{words.more}</Act>} groups={[less]} /> : null}
+        {less.length ? <Menu label={w.menu} button={(way) => <Act {...way}>{w.menu}</Act>} groups={[less]} /> : null}
       </Acts>
       {byHand}
       {error ? <Refused error={error} /> : null}

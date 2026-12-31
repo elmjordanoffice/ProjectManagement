@@ -1023,6 +1023,21 @@ describe('the client answers in the app', () => {
       );
       await actAs(q, U.salma.id);
       expect(await asks()).toEqual([{ ...told, things: ['Solution design document'] }]);
+      // So is one that nobody tied but whose own date is the milestone's end, and not one that is due some days after it.
+      await actAs(q, U.layla.id);
+      for (const [title, days] of [['Annex B, completed', 0], ['Lessons of the design', 5]] as const) {
+        const due = await fact(q, 'deliverable', { title }, { quote: null });
+        await q(
+          `insert into due_rule (id, org_id, project_id, mode, label, owed_by, source, fact_fact_id, fact_fact_key, fact_fact_hash, fact_fact_label,
+             anchor, anchor_task_id, offset_n, offset_unit, offset_direction, confirmed_by, confirmed_on)
+           values (app.uuidv7(), $1, $2, 'once', $7, 'supplier', 'fact', $3, $4, $5, $7, 'task_finish', $6, $8, 'calendar_days', 'after', app.user_id(), $9)`,
+          [DEMO.org, DEMO.project, due.id, due.key, due.hash, planId('m2'), title, days, TODAY],
+        );
+      }
+      await actAs(q, U.salma.id);
+      expect(await asks()).toEqual([{ ...told, things: ['Annex B, completed', 'Solution design document'] }]);
+      // The rule itself, which Scope and quality reads by, tells her nothing.
+      expect(await q('select * from app.deliverable_tasks($1)', [DEMO.project])).toEqual([]);
       // An answer cannot come before the delivery.
       await expect(answer(q, id, 2, true, null, '2027-03-09')).rejects.toThrow(/check constraint/);
       expect((await answer(q, id, 2, true, 'Accepted at the steering meeting.', '2027-03-12'))[0]!.v).toBe(3);

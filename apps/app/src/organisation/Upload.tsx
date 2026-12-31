@@ -48,9 +48,11 @@ export function useUpload(kind: 'templates' | 'logo', types: string[]) {
   return { busy, refused, upload };
 }
 
-/** A file that wasn't taken: every reason in words, and what to do about it. */
+/** A file that wasn't taken: every reason in words, and what to do about it, where the reason doesn't say that itself. */
 export function RefusedFile({ file, reasons, inFile, unsure = false }: Refused) {
   const { c, locale, m } = useLook();
+  const { pdf, macros, encrypted, tooLarge, unsupported, unreadable, noFields } = m.reportFiles.templates;
+  const told = new Set([pdf, macros, encrypted, tooLarge, unsupported, unreadable, noFields]);
   return (
     <View role="alert" style={[{ gap: 6, padding: 16, borderRadius: corners.choice }, edge(c.late, 2)]}>
       <Words weight="600" record={unsure ? 'whole' : undefined}>
@@ -61,7 +63,7 @@ export function RefusedFile({ file, reasons, inFile, unsure = false }: Refused) 
           {reason}
         </Words>
       ))}
-      {inFile ? (
+      {inFile && !reasons.every((reason) => told.has(reason)) ? (
         <Words as="note" tone="mute">
           {organisationPageWords(locale).reports.fix}
         </Words>

@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AppRouterOutputs } from '@almodeer/server/router';
+import { API_URL } from '../lib/config';
 import { listen } from '../lib/stream';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
@@ -80,7 +81,7 @@ export function useChannel(projectId: string, around: string | null) {
   const heldProposals = useCallback(() => void qc.invalidateQueries(trpc.conversationRecords.pathFilter()), [qc, trpc]);
   useEffect(
     () =>
-      listen(`/api/projects/${projectId}/conversation/events?org=${org.id}`, {
+      listen(`${API_URL}/api/projects/${projectId}/conversation/events?org=${org.id}`, {
         again: () => {
           void news();
           heldProposals();

@@ -24,7 +24,7 @@ export const closureEn = {
     noParty: 'No party is owed a milestone on this project, so there is no one to hand over to.',
     prepare: 'Prepare the closure pack',
     open: 'Open the closure pack',
-    openAll: 'Open the closure packs',
+    earlier: 'Earlier closure packs',
     failed: 'The closure pack couldn’t load.',
     loading: 'Loading the closure pack',
   },
@@ -81,7 +81,7 @@ export const closureEn = {
     agreement: 'Under {agreement}',
     /** H1 as Deputy reads it in its recorded evaluation; the document shows `packNumbered`. */
     numbered: 'Pack {k} · {date}',
-    packNumbered: 'Pack {k} · {date}',
+    packNumbered: 'Closure pack {k} · {date}',
     preparedBy: 'Prepared by {name}',
     sections: {
       summary: 'Summary',
@@ -104,6 +104,25 @@ export const closureEn = {
       delivered: 'Delivered on {date}; no acceptance recorded.',
       none: 'No acceptance recorded.',
     },
+    /** The same as its party reads it, on the page and in its files: whether something is recorded with us is said to the managers alone. */
+    shown: {
+      delivered: 'Delivered on {date}',
+      deliveredNoDate: 'Delivered',
+      notDelivered: 'Not delivered yet',
+      accepted: 'Accepted on {date}',
+      acceptedBy: 'Accepted on {date} by {name}',
+      request: 'Payment request {n}',
+    },
+    /** How far from its day a milestone was delivered. */
+    gap: {
+      after: plural({ one: '1 day after {of}', other: '{count} days after {of}' }),
+      before: plural({ one: '1 day before {of}', other: '{count} days before {of}' }),
+      on: 'on {of}',
+      contract: 'its contract date',
+      own: 'its date',
+    },
+    /** What its files are for, in this order. */
+    groups: { use: 'To use', signed: 'Agreed and signed', billed: 'Payment requests', sent: 'Reports and letters' },
     itemLine: '{name} ({kind}), {lifecycle} on {date}',
     itemVersion: 'Version {k} of {n}',
     payment: '{instalment}: {amount}, sent on {date}',
@@ -123,7 +142,7 @@ export const closureEn = {
     date: 'Date',
     /** On a certificate that was answered. */
     accepted: 'Accepted',
-    signedOff: { app: 'in Almodeer, {date}', paper: 'on paper, {date}' },
+    signedOff: { app: '{date}', paper: 'on paper, {date}' },
     noExceptions: 'none',
     handedFor: 'Handed over for {org}',
   },
@@ -141,17 +160,10 @@ export const closureEn = {
     history: 'Link made by {name} on {date}, expires {expires}; {opens}, last on {last}.',
     historyUnopened: 'Link made by {name} on {date}, expires {expires}; not opened yet.',
   },
-  send: {
-    unread: {
-      team: 'Holds {items}, which the team does not read on its own.',
-      observer: 'Holds {items}, which observers do not read on their own.',
-    },
-  },
   answer: {
     archived: 'This project is archived. An answer can be recorded once it is restored.',
   },
   errors: {
-    itemChanged: 'An item changed since the pack was approved: {item}. Reopen the pack and read it again.',
     packLive: 'A closure pack to {party} is still open. Finish it before preparing another.',
     notOwed: 'No milestone is owed to {party}, so there is nothing to hand over to it.',
     reasonNeeded: 'Say what should change.',

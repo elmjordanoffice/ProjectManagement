@@ -2,7 +2,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
 import { confirmRegisters, DEMO, drawn, expectAccessible, expectPage, heading, openSlip, presetLook, signInAs, spareOnToday, startRegisters, trpc, trpcStatus, USERS } from './helpers';
 import { onProject } from './new-projects';
-import { ensureKnowledge, GUIDE, L1, L2, orgLessonIds } from './knowledge-fixture';
+import { ensureKnowledge, GUIDE, L1, L1_RISK, L2, orgLessonIds } from './knowledge-fixture';
 
 /**
  * Step 3h-b's journeys of lessons across the organisation and the Library (docs/knowledge-and-archive.md
@@ -13,8 +13,8 @@ import { ensureKnowledge, GUIDE, L1, L2, orgLessonIds } from './knowledge-fixtur
  *   L3 shared and L4 and the new one kept to the project.
  * - H13: Lina, who is not on QLR, opens Knowledge: how many lessons there are, which project and stage
  *   they came from, and L1's page with its source closed; Salma, a guest, is offered no Knowledge and a direct call is refused.
- * - H14: Layla's Qamar patient portal Today offers L1 with why; "Make it a risk" makes a draft risk
- *   naming L1; "Not for this project" on L2 keeps it from being offered again; Yousef's Today has no card.
+ * - H14: Layla's Qamar patient portal Today offers L1 with why; "Make it a risk" asks what could go wrong
+ *   there, and makes a draft risk of her words naming L1; "Not for this project" on L2 keeps it from being offered again; Yousef's Today has no card.
  * - H15: a slip decided on the Qamar patient portal drafts a lesson whose words code wrote; confirming it
  *   asks who may learn from it, the whole organisation first, with what the organisation will read.
  * - H16: Hana adds one Library item of each kind; Lina reads them and changes nothing of Hana's; the
@@ -97,12 +97,14 @@ test('H13: Lina reads the organisation’s lessons, where they come from and L1 
   await by.getByRole('list', { name: 'Stages' }).getByRole('button', { name: /Delivering/ }).click();
   await expect(by).toHaveCount(0);
   await expect(page).toHaveURL(/kind=lesson/);
-  const lessons = page.getByRole('list', { name: 'Lessons' });
+  const lessons = page.getByRole('list', { name: 'Lessons', exact: true });
   await expect(lessons.getByRole('link')).toHaveCount(3);
   await expect(lessons).toContainText('SAR\u00a064,000 cost last time');
   await lessons.getByRole('link', { name: new RegExp(`^${L1}`) }).click();
-  await expect(page.getByRole('heading', { level: 1, name: /^Last time this cost\s+SAR\s64,000$/ })).toBeVisible();
-  await expect(page.getByRole('heading', { level: 2, name: L1 })).toBeVisible();
+  // The lesson itself first, then what it cost.
+  await expect(page.getByRole('heading', { level: 1, name: L1.slice(0, -1) })).toBeVisible();
+  await expect(page.getByText('SAR 64,000', { exact: true })).toBeVisible();
+  await expect(page.getByText('cost last time', { exact: true })).toBeVisible();
   await expect(page.getByTestId('lesson-source-closed')).toHaveText('You aren’t on that project, so who wrote it, the people in it and its records aren’t shown.');
   await expect(page.getByText('Four weeks of the test environment and the team on standby', { exact: true })).toBeVisible();
   await expect(page.getByText('Hana Aziz')).toHaveCount(0);
@@ -134,7 +136,16 @@ test('H14: Layla’s Today counts the lessons offered and opens them, L1 with wh
   await expect(card).toContainText('From Qamar lab results app');
   await expect(card.getByText('Same client, Qamar Health Cluster.')).toBeVisible();
   await expect(card.getByText('Mentions hosting, like the risk “The production environment is late because hosting is not approved”.')).toBeVisible();
+  // What happened in the other project isn't written down here as a risk: Layla says what may happen in this one.
   await card.getByRole('button', { name: 'Make it a risk' }).click();
+  const panel = page.getByRole('dialog', { name: 'Make it a risk' });
+  await expect(panel.getByText('What Qamar lab results app learned', { exact: true })).toBeVisible();
+  const goesWrong = panel.getByRole('textbox', { name: 'What could go wrong?' });
+  await expect(goesWrong).toHaveValue(`It could happen here too: ${L1}`);
+  await expect(panel.getByRole('textbox', { name: 'What we’ll do about it' })).toHaveValue(/^Send the hosting form/);
+  await expectAccessible(page);
+  await goesWrong.fill(L1_RISK);
+  await panel.getByRole('button', { name: 'Add the risk', exact: true }).click();
   await expect(card).toContainText('Made a draft risk');
   const l2 = offers.filter({ hasText: L2 });
   await l2.getByRole('button', { name: 'Not for this project' }).click();
@@ -150,7 +161,7 @@ test('H14: Layla’s Today counts the lessons offered and opens them, L1 with wh
 
   // The risk names the lesson it came from, and L1's own page stays closed to Layla, who is not on QLR.
   await page.getByRole('main').getByRole('listitem').filter({ hasText: L1 }).getByRole('link', { name: 'Open the risk' }).click();
-  await expect(heading(page, L1)).toBeVisible();
+  await expect(heading(page, L1_RISK)).toBeVisible();
   await expect(page.getByText('What Qamar lab results app learned', { exact: true })).toBeVisible();
   await page.getByRole('main').getByRole('link', { name: L1, exact: true }).click();
   await expect(page.getByTestId('lesson-source-closed')).toHaveText(/^You aren’t on that project/);

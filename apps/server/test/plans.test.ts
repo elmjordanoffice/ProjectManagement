@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AiError, type AiSetup } from '@almodeer/ai';
 import { createPool, DEMO } from '@almodeer/db';
 import { parseDocument } from '@almodeer/documents';
-import { PLAN_KINDS } from '@almodeer/domain';
+import { dayIn, PLAN_KINDS } from '@almodeer/domain';
 import { messages, textDirection } from '@almodeer/i18n';
 import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
 import { roleUrl } from '../../../packages/db/scripts/env';
@@ -621,7 +621,9 @@ describe('readiness', () => {
     await expect(api('layla').readiness.moveStage.mutate({ projectId: P, stage: 'planning', rowVersion: r.rowVersion - 1 })).rejects.toSatisfy((e) => code(e) === 'CONFLICT');
     await api('layla').readiness.moveStage.mutate({ projectId: P, stage: 'planning', rowVersion: r.rowVersion });
     const after = await api('layla').readiness.get.query({ projectId: P });
-    expect(after.visible && after).toMatchObject({ stage: 'planning', monitoring: true });
+    // Starting up is behind it, with the project's day it was moved on.
+    expect(r.stagesLeft).toEqual([]);
+    expect(after.visible && after).toMatchObject({ stage: 'planning', monitoring: true, stagesLeft: [{ stage: 'initiating', on: dayIn('Asia/Riyadh', new Date()) }] });
     expect(await ready('layla')).toEqual([]);
   });
 });

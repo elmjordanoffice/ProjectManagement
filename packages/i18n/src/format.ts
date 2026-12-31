@@ -1,5 +1,3 @@
-import { pluralRules } from './intl';
-
 export type Locale = 'en' | 'ar';
 
 export const LOCALES: readonly Locale[] = ['en', 'ar'];
@@ -179,12 +177,12 @@ function onceEach<K, T>(make: (key: K) => T): (key: K) => T {
   };
 }
 
-const counting = onceEach((locale: Locale) => pluralRules(intlTag(locale)));
+const pluralRules = onceEach((locale: Locale) => new Intl.PluralRules(intlTag(locale)));
 const numbers = onceEach((locale: Locale) => new Intl.NumberFormat(intlTag(locale)));
 const percents = onceEach((locale: Locale) => new Intl.NumberFormat(intlTag(locale), { style: 'percent', maximumFractionDigits: 0 }));
 
 export function pluralise(locale: Locale, message: Plural, count: number, params: Record<string, string | number> = {}): string {
-  const rule = counting(locale).select(count);
+  const rule = pluralRules(locale).select(count);
   const template = message[rule] ?? message.other;
   return interpolate(template, { count: formatNumber(locale, count), ...params });
 }

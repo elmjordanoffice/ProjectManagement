@@ -3,7 +3,7 @@
  * thing that helps it most, and everything that was checked. Schedule's has when the project ends and how that is worked out.
  */
 import { useState, type ReactNode } from 'react';
-import { healthDatesTitle, healthPageWords, interpolate, landsWords, partsWords, slipBasis, type HealthAt } from '@almodeer/i18n';
+import { healthDatesTitle, healthPageWords, interpolate, landsWords, partsWords, slipBasis, slipText, type HealthAt } from '@almodeer/i18n';
 import { Slips } from '../drawings';
 import { Act, DatedRow, Facts, GroupHeading, ListPanel, NotLoaded, PageHead, Row, Rows, Second, Tile, TileActs, TilePage, TileStack, useLook, useRest, useTilesInFrame, Words, type Press } from '../kit';
 import { BackTo } from '../kit/parts/BackTo';
@@ -41,16 +41,25 @@ export function AreaView({ seen, acts, area, opens }: AreaViewProps) {
   const budget = area.domain === 'finance' && seen.budget && (seen.budget.forecast.spentMinor > 0n || seen.budget.forecast.earnedMinor > 0n) ? seen.budget : null;
   // With nothing in the money to settle, the one thing left to do in it is to look.
   const to = ask ? { words: ask.words, press: press(ask.opens) } : budget ? { words: w.checks.forecast_over.ask, press: { href: '/plan/budget' } } : null;
-  const act = to ? (
-    <TileActs>
-      <Second {...to.press} said={`${to.words}: ${title}`}>
-        {to.words}
-      </Second>
-    </TileActs>
-  ) : null;
-  const wrong = wrongIn({ at, seen, area, acts, budget, press, list: !!opens?.list, words: w });
+  const lines = linesOf(at, area);
+  // What stands in the list is opened there, by its own name.
+  const listed = !!ask && lines.slice(0, MOST).some(({ opens }) => opens && whereOf(opens) === whereOf(ask.opens));
+  const act =
+    to && !listed ? (
+      <TileActs>
+        <Second {...to.press} said={`${to.words}: ${title}`}>
+          {to.words}
+        </Second>
+      </TileActs>
+    ) : null;
+  const wrong = wrongIn({ at, seen, area, lines, acts, budget, press, list: !!opens?.list, words: w });
   const [first, ...rest] = wrong;
-  const measures = <Checked of={checkedOf(at, area, seen)} label={w.checked} />;
+  // What the head has said of a measure isn't said again beside it.
+  const all = checkedOf(at, area, seen);
+  const others = all.filter(({ words }) => slipText(words) !== title);
+  const said = others.length > 0 && others.length < all.length;
+  const checked = said ? w.alsoChecked : w.checked;
+  const measures = <Checked of={said ? others : all} label={checked} />;
   const basis = datesOf(area).some(({ lands }) => lands) ? opening(slipBasis(locale, ['plan'])) : null;
   return (
     <TilePage head={<PageHead back={<BackTo {...home} />} title={area.name} stands={title} line={basis ?? undefined} />}>
@@ -62,7 +71,7 @@ export function AreaView({ seen, acts, area, opens }: AreaViewProps) {
       ) : null}
       {rest.length ? (
         <TileStack size="beside">
-          <Tile name={w.checked}>{measures}</Tile>
+          <Tile name={checked}>{measures}</Tile>
           {rest.map(({ name, shows }) => (
             <Tile key={name} name={name}>
               {shows}
@@ -70,7 +79,7 @@ export function AreaView({ seen, acts, area, opens }: AreaViewProps) {
           ))}
         </TileStack>
       ) : (
-        <Tile size={first ? 'beside' : 'full'} fits={!!first?.long} name={w.checked}>
+        <Tile size={first ? 'beside' : 'full'} fits={!!first?.long} name={checked}>
           {measures}
           {first ? null : act}
         </Tile>
@@ -85,6 +94,7 @@ export function AreaView({ seen, acts, area, opens }: AreaViewProps) {
   );
 }
 
+const whereOf = (opens: Opens) => ('task' in opens ? opens.task : opens.href);
 const opening = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 
 interface Wrong {
@@ -95,12 +105,11 @@ interface Wrong {
 }
 
 /** What is wrong, a tile each: the dates on one calendar, the cost beside what it is worth, the weeks somebody holds, and every other record. */
-function wrongIn({ at, seen, area, acts, budget, press, list, words: w }: { at: HealthAt; seen: HealthSeen; area: Area; acts: HealthActs; budget: HealthSeen['budget']; press: (opens: Opens) => Press; list: boolean; words: ReturnType<typeof healthPageWords> }): Wrong[] {
+function wrongIn({ at, seen, area, lines, acts, budget, press, list, words: w }: { at: HealthAt; seen: HealthSeen; area: Area; lines: readonly HealthLine[]; acts: HealthActs; budget: HealthSeen['budget']; press: (opens: Opens) => Press; list: boolean; words: ReturnType<typeof healthPageWords> }): Wrong[] {
   const { load } = seen;
   const dates = datesOf(area);
   const over = area.checks.some(({ key, state }) => key === 'over_capacity' && state === 'attention');
   const held = over && load && load !== 'unread' ? heldOver(load) : [];
-  const lines = linesOf(at, area);
   const others = dates.length ? w.dates.besides : w.tiles.wrong;
   return [
     dates.length ? { name: w.tiles.dates, long: dates.length > SHORT, shows: <Dates {...{ at, seen, acts, dates, list }} /> } : null,
@@ -153,7 +162,8 @@ function Dates({ at, seen, acts, dates, list }: { at: HealthAt; seen: HealthSeen
 }
 
 function Records({ lines, today, press, label }: { lines: readonly HealthLine[]; today: string; press: (opens: Opens) => Press; label: string }) {
-  const { locale } = useLook();
+  const { layout, locale } = useLook();
+  const phone = layout === 'phone';
   const [all, setAll] = useState(false);
   const rest = useRest();
   const shown = all ? lines : lines.slice(0, MOST);
@@ -163,6 +173,11 @@ function Records({ lines, today, press, label }: { lines: readonly HealthLine[];
     <>
       <Rows label={label}>
         {shown.map((line) => {
+          const act = line.act ? (
+            <Act small {...press(line.act.opens)}>
+              {line.act.words}
+            </Act>
+          ) : undefined;
           const said = {
             name: line.name,
             note: line.notes.length > 1 ? <Facts of={line.notes} /> : line.notes[0],
@@ -170,8 +185,12 @@ function Records({ lines, today, press, label }: { lines: readonly HealthLine[];
               <Words as="note" weight="600" tone="lateInk">
                 {line.late}
               </Words>
-            ) : undefined,
-            open: line.opens ? press(line.opens) : undefined,
+            ) : phone ? undefined : (
+              act
+            ),
+            acts: phone && act,
+            // Two ways to one place would be one too many.
+            open: line.opens && !(line.act && whereOf(line.act.opens) === whereOf(line.opens)) ? press(line.opens) : undefined,
             landing: `record:${line.id}`,
           };
           return isDated(line) ? <DatedRow key={line.id} {...said} when={line.on ? { on: line.on } : null} today={today} two={far} /> : <Row key={line.id} {...said} plain />;

@@ -261,7 +261,7 @@ export interface PostLaneWords {
   /** What is used, and the same for a phone. */
   used: string;
   usedBrief: string;
-  /** Where it lands, large, with how that stands to the promise, then the other forecast. */
+  /** Where it lands, large, with how that stands to the promise, then the other forecast. Only how late or how far over it is has the colour of trouble, never the day or the sum itself. */
   large: SlipBit;
   says: SlipBit[];
   /** On a phone the work's worth says it already. */
@@ -288,7 +288,7 @@ export function postLaneWords(locale: Locale, lane: PostLane): PostLaneWords {
     const says = (on: string, of: SlipBasis[]): SlipBit[] => [{ words: landedLateness(locale, on, lane.due), strong: true, ...(late(on) ? { late: true } : {}) }, { words: ` ${slipBasis(locale, of)}` }];
     const also = (on: string, brief: boolean): SlipBit[] => {
       const by = late(on) ? `${locale === 'ar' ? '، ' : ', '}${landedLateness(locale, on, lane.due)}` : '';
-      return [{ words: `${slipDay(at, on, brief)}${by}`, strong: true, ...(late(on) ? { late: true } : {}) }, { words: ` ${slipBasis(locale, ['plan'], brief)}` }];
+      return [{ words: slipDay(at, on, brief), strong: true }, ...(by ? [{ words: by, strong: true, late: true }] : []), { words: ` ${slipBasis(locale, ['plan'], brief)}` }];
     };
     const second = pace && plan && plan !== pace ? plan : null;
     const against = says(first, pace ? (plan === pace ? ['plan', 'pace'] : ['pace']) : ['plan']);
@@ -296,7 +296,7 @@ export function postLaneWords(locale: Locale, lane: PostLane): PostLaneWords {
       ...time,
       used: share,
       usedBrief: share,
-      large: { words: slipDay(at, first), ...(late(first) ? { late: true } : {}) },
+      large: { words: slipDay(at, first) },
       says: against,
       saysBrief: against,
       also: second ? also(second, false) : [],
@@ -326,12 +326,12 @@ export function postLaneWords(locale: Locale, lane: PostLane): PostLaneWords {
     const apart = BigInt(minor) - budget;
     return apart === 0n ? '' : `${locale === 'ar' ? '، ' : ', '}${interpolate(apart > 0n ? w.over : w.under, { amount: formatNumber(locale, Math.round(Math.abs(unitsOf(apart, digits)))) })}`;
   };
-  const also: SlipBit[] = second === null ? [] : [{ words: `${slipLargeSum(locale, second, digits, currency, budget)}${moreBy(second)}`, strong: true, ...(over(second) ? { late: true } : {}) }, { words: ` ${w.plan}` }];
+  const also: SlipBit[] = second === null ? [] : [{ words: slipLargeSum(locale, second, digits, currency, budget), strong: true }, ...(moreBy(second) ? [{ words: moreBy(second), strong: true, ...(over(second) ? { late: true } : {}) }] : []), { words: ` ${w.plan}` }];
   const says: SlipBit[] = [{ words: amount, strong: true, ...(over(first) ? { late: true } : {}) }, { words: ` ${pace === null ? w.plan : plan === pace ? w.both : w.pace}` }];
   return {
     ...money,
     // With large text on a phone its currency may take a line of its own.
-    large: { words: slipLargeSum(locale, first, digits, currency, budget).replace(/\u00A0(?=[^\d\u00A0]+$)/, ' '), ...(over(first) ? { late: true } : {}) },
+    large: { words: slipLargeSum(locale, first, digits, currency, budget).replace(/\u00A0(?=[^\d\u00A0]+$)/, ' ') },
     says,
     saysBrief: says,
     also,

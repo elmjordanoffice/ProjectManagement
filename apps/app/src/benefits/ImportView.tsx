@@ -296,17 +296,29 @@ function Reading({ name, read, at, refused, choosing, onChoose, onApply }: Readi
           </View>
           {changes.length ? (
             <View style={{ marginTop: phone ? 26 : 32, gap: 14, maxWidth: 760 }}>
-              <Heading size="name">{pluralise(locale, w.changes, changes.length)}</Heading>
+              {/* Where the file adds nothing, the page's head has said it. */}
+              {adds.length ? <Heading size="name">{pluralise(locale, w.changes, changes.length)}</Heading> : null}
               <Some of={changes} label={pluralise(locale, w.changes, changes.length)}>
-                {(row, landing) => (
-                  <Row
-                    key={row.index}
-                    landing={landing}
-                    name={benefitName(row.title ?? row.benefitText)}
-                    note={<Facts of={[...whose(row), row.replaces && interpolate(w.now, { value: value(row, row.replaces.value) })]} />}
-                    end={<Words weight="600">{value(row, row.value!)}</Words>}
-                  />
-                )}
+                {(row, landing) => {
+                  const facts = <Facts of={whose(row)} />;
+                  const both = (
+                    <Both
+                      of={[
+                        { name: w.recorded, value: row.replaces && value(row, row.replaces.value) },
+                        { name: w.inFile, value: value(row, row.value!), next: true },
+                      ]}
+                    />
+                  );
+                  const under = (
+                    <View style={{ gap: 10 }}>
+                      <Words as="note" tone="mute">
+                        {facts}
+                      </Words>
+                      {both}
+                    </View>
+                  );
+                  return <Row key={row.index} landing={landing} name={benefitName(row.title ?? row.benefitText)} note={phone ? under : facts} end={phone ? undefined : both} />;
+                }}
               </Some>
               <Answers
                 label={pluralise(locale, w.changes, changes.length)}
@@ -346,6 +358,27 @@ function Reading({ name, read, at, refused, choosing, onChoose, onApply }: Readi
         </Band>
       ) : null}
     </Brief>
+  );
+}
+
+/** What is recorded and what the file holds, beside each other. */
+function Both({ of }: { of: readonly { name: string; value: string | null | undefined; next?: boolean }[] }) {
+  const { scale } = useLook();
+  return (
+    <View style={{ flexDirection: 'row', gap: 20 }}>
+      {of.map(({ name, value, next = false }) =>
+        value ? (
+          <View key={name} style={{ minWidth: 72 * scale }}>
+            <Words as="note" tone="mute">
+              {name}
+            </Words>
+            <Words weight={next ? '600' : '400'} tone={next ? 'ink' : 'mute'}>
+              {value}
+            </Words>
+          </View>
+        ) : null,
+      )}
+    </View>
   );
 }
 

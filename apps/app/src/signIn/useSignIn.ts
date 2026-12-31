@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { devSignIn, fetchServerConfig, settleSignOut } from '../lib/auth';
-import { isSignedIn, signInWith } from '../lib/authClient';
+import { authClient, devSignIn, fetchServerConfig, settleSignOut } from '../lib/auth';
 import { sessionEnded } from '../lib/owner';
 import { clearLocalData } from '../lib/query';
 import { signingIn, type WayIn } from '../lib/wayIn';
@@ -30,7 +29,7 @@ export function useSignIn() {
   const next = insideApp(asked);
   const config = useQuery({ queryKey: ['serverConfig'], queryFn: fetchServerConfig, staleTime: 60_000 });
   // The check answers "no session" without an error, and a sign-out that is still owed is finished before it.
-  const session = useQuery({ queryKey: ['session'], queryFn: () => settleSignOut().then(isSignedIn), retry: false, gcTime: 0 });
+  const session = useQuery({ queryKey: ['session'], queryFn: () => settleSignOut().then(() => authClient.getSession()), retry: false, gcTime: 0 });
   const [ended] = useState(sessionEnded);
   const [wrong, setWrong] = useState<Wrong | null>(() => (error ? cameBack(error) : null));
   /** The way that was pressed, or the address of the person that was chosen. */
@@ -48,9 +47,9 @@ export function useSignIn() {
       // Whatever this device kept is forgotten before the sign-in starts, so it is never shown to whoever signs in next.
       await clearLocalData();
       signingIn(way);
-      const end = await signInWith(way, next);
-      if (end.error !== null) stay(cameBack(end.error));
-      else if (end.here) router.replace(next as Href);
+      const origin = typeof window === 'undefined' ? '' : window.location.origin;
+      const { error: refused } = await authClient.signIn.social({ provider: way, callbackURL: `${origin}${next}`, errorCallbackURL: `${origin}/sign-in?next=${encodeURIComponent(next)}` });
+      if (refused) stay({ why: 'failed' });
     } catch {
       stay({ why: 'failed' });
     }
@@ -70,5 +69,5 @@ export function useSignIn() {
     }
   };
 
-  return { next, ended, config, signedIn: !!session.data, wrong, going, withAccount, asPerson };
+  return { next, ended, config, signedIn: !!session.data?.data?.user, wrong, going, withAccount, asPerson };
 }

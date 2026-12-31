@@ -6,14 +6,13 @@ import { interpolate, isolate, names, partsWords, removingRecordLine } from '@al
 import { corner, corners } from '@almodeer/tokens';
 import { Brought } from '../drafts/Brought';
 import { Act, Acts, Answers, DayField, Field, Go, Loading, NotLoaded, NotSaved, Panel, PickField, Second, Target, Tool, useFound, useLook, Words } from '../kit';
-import { apiUrl } from '../lib/config';
+import { API_URL } from '../lib/config';
 import { parseDay } from '../lib/dates';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { useCalendar, usePlan } from '../plan/data';
 import { FaceOf } from '../task/parts';
 import { useSpots } from '../task/spots';
 import { DownloadSimpleIcon } from '../ui/icons';
-import { isWeb } from '../ui/web';
 import type { Details } from './data';
 import { ByWhen, ByWhom, Over } from './Giving';
 import type { Said } from './hold';
@@ -380,7 +379,7 @@ export function Photo({ file, onClose }: { file: Said['files'][number]; onClose:
   // Its link is this person's alone, and ends in five minutes.
   const link = useQuery({ queryKey: ['conversation photo', file.id], queryFn: () => client.conversation.fileLink.mutate({ fileId: file.id }), staleTime: 240_000, gcTime: 0 });
   const [ratio, setRatio] = useState(4 / 3);
-  const uri = link.data && `${apiUrl()}${link.data.url}`;
+  const uri = link.data && `${API_URL}${link.data.url}`;
   useEffect(() => {
     if (uri) Image.getSize(uri, (width, height) => height && setRatio(width / height), () => undefined);
   }, [uri]);
@@ -396,8 +395,7 @@ export function Photo({ file, onClose }: { file: Said['files'][number]; onClose:
           </View>
           {why ? <NotSaved {...why} /> : null}
           <Acts>
-            {/* On a phone, keeping it is opening it: the system shows it, and has the ways to keep it. */}
-            {uri && isWeb ? (
+            {uri ? (
               <Act small onPress={() => void Linking.openURL(uri)}>
                 {w.files.openIt}
               </Act>

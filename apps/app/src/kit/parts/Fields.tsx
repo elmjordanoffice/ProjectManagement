@@ -22,7 +22,6 @@ const KINDS: Record<NonNullable<FieldProps['kind']>, TextInputProps> = {
   search: { inputMode: 'search', enterKeyHint: 'search', autoCorrect: false },
   number: { inputMode: 'decimal' },
   email: { inputMode: 'email', autoCapitalize: 'none', autoCorrect: false, autoComplete: 'email' },
-  address: { inputMode: 'url', autoCapitalize: 'none', autoCorrect: false },
   password: { secureTextEntry: true, autoCapitalize: 'none', autoCorrect: false, autoComplete: 'current-password' },
 };
 
@@ -38,7 +37,7 @@ export function Field({ label, beside, value, onChange, onSubmit, kind = 'text',
   const under = useId();
   const unit = typeof end === 'string' ? `${under}-unit` : null;
   // A figure and an address read from the left in both languages; other words by the language they are typed in.
-  const ltr = kind === 'number' || kind === 'email' || kind === 'address' || kind === 'password' || (value !== '' && textDirection(value, dir) === 'ltr');
+  const ltr = kind === 'number' || kind === 'email' || kind === 'password' || (value !== '' && textDirection(value, dir) === 'ltr');
   const lines = kind === 'lines';
   const wraps = lines || grows;
   const text = letters('body');

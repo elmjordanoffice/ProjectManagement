@@ -19,13 +19,15 @@ export interface Checks {
   canMark: boolean;
   canMove: boolean;
   lists: readonly { stage: Shown; items: readonly ReadinessItem[] }[];
+  /** The stages behind the project, each with the last day a manager moved it on; one that was skipped isn't here. */
+  stagesLeft: readonly { stage: Stage; on: string }[];
   marks: readonly Mark[];
   /** Tasks that have started, whatever stage a manager has set. */
   begun: number;
 }
 
-/** A check whose question stands open: with what the reader says of it, or before they say. */
-export type CheckOpen = { key: string; as: ReadinessMarkStatus | 'ask' };
+/** A check whose question stands open, with what the reader says of it. */
+export type CheckOpen = { key: string; as: ReadinessMarkStatus };
 
 export type Packs = Extract<ClosureCardData, { visible: true }>;
 export type Pack = Packs['packs'][number];

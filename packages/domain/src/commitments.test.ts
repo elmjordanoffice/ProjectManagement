@@ -8,7 +8,6 @@ import {
   lowerConfidence,
   isOwnCause,
   lowNote,
-  peopleLinks,
   whatMattersNow,
   type CheckinInput,
   type CommitmentLinkInput,
@@ -126,8 +125,6 @@ describe('commitments from the plan', () => {
       ['s', ['lina'], 'linked'],
       ['t', ['layla'], 'manager'],
     ]);
-    // Said on the item, and no line of the map of who waits on whom.
-    expect(peopleLinks(list).map((p) => [p.personId, p.waitsOn])).toEqual([['sami', []], ['reem', []], ['lina', ['sami']]]);
   });
 
   it('is due on the contract deadline, else the baseline, else the plan', () => {
@@ -156,7 +153,6 @@ describe('commitments from the plan', () => {
     const x = list.find((c) => c.taskId === 'x')!;
     expect([x.waiting, x.waitingSource, x.waitedOnBy]).toEqual([['layla'], 'manager', []]);
     expect(whatMattersNow(list, 'yousef')).toMatchObject({ focus: [], waitingOnMe: [] });
-    expect(peopleLinks(list).find((p) => p.personId === 'salma')?.waitsOn ?? []).toEqual([]);
   });
 
   it('is at risk while its owner is stuck, as of today’s stand-up, and not once it is done', () => {
@@ -355,9 +351,6 @@ describe('a milestone delivered and waiting for its party (E168)', () => {
     expect(checkInReason(plan(null)[0]!, 'layla', TODAY)).toBe('overdue');
     expect(whatMattersNow(list, 'layla')).toMatchObject({ next: null, focus: [], waitingOnMe: [] });
     expect(whatMattersNow(plan(null), 'layla')).toMatchObject({ next: 'm', focus: ['m'], waitingOnMe: [{ personId: 'yousef', taskIds: ['m'] }] });
-    // It is still theirs, and listed.
-    expect(peopleLinks(list).find((p) => p.personId === 'layla')).toMatchObject({ owes: ['m'], waitedOnBy: [], late: 0, atRisk: 0 });
-    expect(peopleLinks(list).find((p) => p.personId === 'yousef')?.waitsOn).toEqual([]);
   });
 
   it('is still what the next piece waits for, said with the delivery, and no step of its owner’s', () => {
@@ -532,13 +525,6 @@ describe('what matters now', () => {
         ],
       ),
     ).toMatchObject({ blocked: null, begun: 'waited_on' });
-  });
-
-  it('maps who waits on whom, person by person', () => {
-    const salma = peopleLinks(list).find((p) => p.personId === 'salma')!;
-    expect(salma).toEqual({ personId: 'salma', owes: ['b'], waitedOnBy: ['layla'], waitsOn: ['yousef'], late: 0, atRisk: 1 });
-    const layla = peopleLinks(list).find((p) => p.personId === 'layla')!;
-    expect(layla.waitsOn).toEqual(['salma']);
   });
 });
 

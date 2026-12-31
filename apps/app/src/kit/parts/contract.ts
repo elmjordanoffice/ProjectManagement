@@ -87,6 +87,8 @@ export type ActProps = Press & {
   children: string;
   /** 14 where it is tight. */
   small?: boolean;
+  /** Before its words, where the words are one of several kinds of thing in a line. */
+  icon?: IconComponent;
   /** Whether what it opens is open: a block of the page, by its id, or a `menu`. */
   opens?: { id: string; open: boolean } | { menu: true; open: boolean };
   /** One of several, and whether it is the one that holds. */
@@ -198,8 +200,8 @@ export interface ChoicesProps<Id extends string = string> {
   choices: readonly { id: Id; words: string; /** Its source, its size, whose it is. */ note?: ReactNode; date?: boolean; /** Over its words, where it is known by how it looks too. */ picture?: ReactNode }[];
   chosen: Id | null;
   onChoose: (id: Id) => void;
-  /** Side by side, they share the width they stand in. */
-  across?: boolean;
+  /** Side by side, they share the width they stand in. A number is the least that each needs, for cards that say a line. */
+  across?: boolean | number;
   /** One under the other, each as wide as the place they stand in: for choices that take a sentence or more. */
   whole?: boolean;
 }
@@ -331,7 +333,7 @@ export interface FieldProps {
   value: string;
   onChange: (value: string) => void;
   onSubmit?: () => void;
-  kind?: 'text' | 'lines' | 'search' | 'number' | 'email' | 'address' | 'password';
+  kind?: 'text' | 'lines' | 'search' | 'number' | 'email' | 'password';
   /** With `lines`: it begins as one line and grows with what is typed. */
   low?: boolean;
   placeholder?: string;
@@ -353,7 +355,10 @@ export interface FieldProps {
 }
 
 /** `DayField`: a day typed as a person writes it and read by code. What was read is said in words under it. */
-export type DayFieldProps = Pick<FieldProps, 'label' | 'beside' | 'value' | 'onChange' | 'help' | 'error'>;
+export type DayFieldProps = Pick<FieldProps, 'label' | 'beside' | 'value' | 'onChange' | 'help' | 'error'> & {
+  /** False beside a day whose field gives the example already. */
+  example?: boolean;
+};
 
 /** `PickField`: one of many, where `Answers` and `Choices` have no room for all of them. */
 export interface PickFieldProps<Id extends string = string> {
@@ -539,6 +544,8 @@ export interface OpenListProps {
 export interface Column<R> {
   id: string;
   title: string;
+  /** What it and the columns beside it are parts of: its name stands once over them, and is heard with each title. */
+  over?: string;
   width: number | 'rest';
   /** Numbers and dates stand at the end side. */
   end?: boolean;
@@ -592,6 +599,8 @@ export interface FullTableProps<R> {
   ticks?: { chosen: ReadonlySet<string>; onChoose: (chosen: ReadonlySet<string>) => void; /** "Choose Penalty for delay". */ label: (row: R) => string };
   /** One thing across every column but the first: what to do with a record that isn't one yet. */
   span?: (row: R) => ReactNode;
+  /** What all the rows come to, under the last of them: its name, and each column's sum by the column's id. On a phone it is the list's last line, with the note and the end that a row of it has. */
+  total?: { name: string; sums: Readonly<Record<string, ReactNode>> } & Pick<RowProps, 'note' | 'end'>;
   /** Under the last row: which columns have nothing in them yet, and so aren't drawn. */
   foot?: ReactNode;
   /** What to call the columns that wait past the window's edge, where missing one would mislead: "2 more people". Pressed, the rows go on to them. */
@@ -757,6 +766,8 @@ export interface EmptyProps {
 /** `NotShared`: the same words whether it doesn't exist or isn't theirs. */
 export interface NotSharedProps {
   back: Way;
+  /** Where the usual words say too little of why. They still don't say which of the reasons it is. */
+  words?: string;
 }
 /** `ChangedMeanwhile`: someone else changed what was being edited: both values, as two choices. */
 export interface ChangedMeanwhileProps {

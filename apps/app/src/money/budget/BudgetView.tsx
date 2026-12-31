@@ -5,7 +5,7 @@
  */
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
-import { budgetCostsTo, budgetLinesTitle, budgetPageWords, budgetUnit, interpolate } from '@almodeer/i18n';
+import { budgetCostsTo, budgetLinesTitle, budgetPageWords, budgetUnit, headlines, interpolate } from '@almodeer/i18n';
 import { Done, FootLinks, GroupHeading, PageHead, Second, Tile, TileActs, TilePage, TrackBars, useLook, useTilesInFrame } from '../../kit';
 import type { BudgetActs, BudgetLine, BudgetOpen, BudgetPages, BudgetSeen } from './contract';
 import { CostsTile, useBehind } from './CostsTile';
@@ -37,7 +37,15 @@ export function BudgetView({ seen, acts, opens = null, pages }: BudgetViewProps)
   const costs = <CostsTile {...{ seen, open }} enters={lead !== 'behind'} fits={!lead && page.lines.length > LOW} href={pages.costs} told={told('costs')} />;
   return (
     <>
-      <TilePage head={<PageHead title={name} line={begun ? [lead ? null : w.tiles.calm, budgetCostsTo(locale, forecast.costsTo, today)].filter(Boolean).join('. ') : undefined} />}>
+      <TilePage
+        head={
+          begun ? (
+            <PageHead title={name} line={[lead ? null : w.tiles.calm, budgetCostsTo(locale, forecast.costsTo, today)].filter(Boolean).join('. ')} />
+          ) : (
+            <PageHead title={headlines.budget.none({ locale, today }).lines.join(' ')} line={name} />
+          )
+        }
+      >
         {lead ? <Lead {...{ seen, open, behind, pages }} is={lead} /> : null}
         {begun ? (
           <>

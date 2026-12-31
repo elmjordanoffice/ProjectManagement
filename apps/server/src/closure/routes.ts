@@ -22,12 +22,13 @@ import type { Locale } from '@almodeer/i18n';
 import type { Env } from '../env';
 import { FileGone, type FileStore } from '../files';
 import { fault, log } from '../logger';
-import { renderDocx, renderDocxPair, renderHtml, renderHtmlPair, type PdfRenderer } from '../exports/render';
+import { renderDocx, renderDocxPair, type PdfRenderer } from '../exports/render';
+import { frozenLogo } from '../delivery/load';
 import { MEDIA_TYPES } from '../exports/links';
 import { signLink, verifyLink } from '../transfer/links';
 import type { ExportFetch } from '../archive/export';
-import { itemPdf, packFileName } from './jobs';
-import { packExportDoc, type PackAnswered } from './layout';
+import { itemPdf, packFileName, packPdf } from './jobs';
+import { packExportDoc, type PackFileWith } from './layout';
 import { ownAnswer, packApprovalMatches, readPack, readSharedPacks, sharedAnswer } from './store';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -77,11 +78,10 @@ const ITEM_REFUSALS: Record<string, { status: 404 | 409 | 410; error: string }> 
 };
 
 /** The pack's own file: PDF printed by headless Chromium, or Word, one language or both side by side. */
-export async function renderPack(pdf: PdfRenderer, content: ClosurePackContent, format: PackFormat, language: PackLanguage, answered: PackAnswered | null = null): Promise<Uint8Array> {
-  const doc = (l: Locale) => packExportDoc(content, l, answered);
-  if (format === 'docx') return new Uint8Array(language === 'both' ? await renderDocxPair(doc('en'), doc('ar')) : await renderDocx(doc(language)));
-  const html = language === 'both' ? renderHtmlPair(doc('en'), doc('ar')) : renderHtml(doc(language));
-  return new Uint8Array(await pdf.render(html));
+export async function renderPack(pdf: PdfRenderer, content: ClosurePackContent, format: PackFormat, language: PackLanguage, made: PackFileWith = {}): Promise<Uint8Array> {
+  if (format === 'pdf') return packPdf(pdf, content, language, made);
+  const doc = (l: Locale) => packExportDoc(content, l, made);
+  return new Uint8Array(language === 'both' ? await renderDocxPair(doc('en'), doc('ar')) : await renderDocx(doc(language)));
 }
 
 const attachment = (name: string) => `attachment; filename="file"; filename*=UTF-8''${encodeURIComponent(name)}`;
@@ -91,6 +91,8 @@ export function closureRoutes({ env, db, files, pdf, fetch }: { env: Env; db: Db
   const refuse = (c: HonoContext, status: 403 | 404 | 409 | 410 | 422 | 500 | 503, error: string, extra: Record<string, unknown> = {}) => c.json({ error, ...extra }, status);
   const send = (c: HonoContext, bytes: Uint8Array, type: string, name: string) =>
     c.body(Buffer.from(bytes), 200, { 'content-type': type, 'content-disposition': attachment(name), 'x-content-type-options': 'nosniff', 'cache-control': 'private, no-store' });
+
+  const logoOf = (content: ClosurePackContent) => frozenLogo(files, content.logo, content.organisation);
 
   /** An item's bytes: a stored file as it is, or a plan version's or sent document's frozen copy as the approver prints it. */
   const itemBytes = async (found: { item_type: PackItem['type']; item_id: string; file_key: string | null; title: string }, kind: string, approver: string, org: string, locale: Locale) => {
@@ -138,7 +140,7 @@ export function closureRoutes({ env, db, files, pdf, fetch }: { env: Env; db: Db
     if (!languagesFor(found.language).includes(l)) return refuse(c, 404, 'not_found');
     let bytes: Uint8Array;
     try {
-      bytes = await renderPack(pdf, found.content, f, l, found.answered);
+      bytes = await renderPack(pdf, found.content, f, l, { answered: found.answered, logo: await logoOf(found.content) });
     } catch (error) {
       log('error', 'closure.export_failed', { format: f, error: error instanceof Error ? error.name : 'unknown' });
       return refuse(c, 500, 'export_failed');
@@ -213,7 +215,7 @@ export function closureRoutes({ env, db, files, pdf, fetch }: { env: Env; db: Db
     });
     if (!found || !languagesFor(found.language).includes(l)) return refuse(c, 404, 'not_found');
     const content = ClosurePackContent.parse(found.content);
-    const bytes = await renderPack(pdf, content, 'pdf', l);
+    const bytes = await renderPack(pdf, content, 'pdf', l, { logo: await logoOf(content) });
     log('info', 'closure.link_file', { language: l });
     return send(c, bytes, 'application/pdf', `${found.project_code} ${packFileName(l).replace(/\.pdf$/, '')} ${content.number}.pdf`);
   });

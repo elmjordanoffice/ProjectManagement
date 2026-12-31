@@ -4,7 +4,6 @@ import { announcementStands } from '@almodeer/domain';
 import { removedMessageLine, saidElsewhereName } from '@almodeer/i18n';
 import { corner, corners } from '@almodeer/tokens';
 import { Act, Acts, Menu, NotSaved, Target, Tool, useCopy, useLook, Words, type MenuWay } from '../kit';
-import { siteUrl } from '../lib/config';
 import { useSaid } from '../plan/said';
 import { linkTo } from '../state/address';
 import { FaceOf } from '../task/parts';
@@ -65,7 +64,7 @@ export function Message({ said, answers, fresh, day, place }: { said: Said; answ
   const ways = useWays(
     said,
     () =>
-      void copy(linkTo(siteUrl(), projectId, '/run/conversation', { message: said.id })).then((ok) => {
+      void copy(linkTo(window.location.origin, projectId, '/run/conversation', { message: said.id })).then((ok) => {
         if (ok) say.success(w.copied);
       }),
   );

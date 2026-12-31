@@ -24,7 +24,7 @@ import { ContractSays } from './ContractSays';
 import { DocSheet } from './DocSheet';
 import { PaperStands, usePaperPanels, type Attach, type PaperOpen } from './PaperStands';
 import { Reading } from './Reading';
-import { standingOf, stepOf } from './standing';
+import { standingOf } from './standing';
 
 export type ChangeOpen = 'words' | 'day' | PaperOpen;
 
@@ -124,7 +124,7 @@ export function ChangeView({ seen, acts, opens = null, attach, talk = null }: Ch
         <Band ground={document ? undefined : 'quiet'}>
           <Heading>{w.change.where}</Heading>
           <View style={{ marginTop: 20 }}>
-            <RequestSteps edge={edge ?? NO_CLAUSES} now={stepOf(request.status)} />
+            <RequestSteps edge={edge ?? NO_CLAUSES} at={request.status} />
           </View>
         </Band>
       </Brief>

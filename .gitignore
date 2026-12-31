@@ -13,9 +13,6 @@ apps/app/dist/
 .env
 .env.*
 !.env.example
-# The phones' projects are made afresh from apps/app/app.json (`expo prebuild`).
-apps/app/android/
-apps/app/ios/
 .DS_Store
 *.log
 playwright-report/
