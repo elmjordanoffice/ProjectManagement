@@ -105,6 +105,15 @@ describe('what new days do to the plan', () => {
     expect(tried({ taskId: 'test', start: '2027-04-04' }, 'today', was)).toMatchObject({ live: null, others: 2 });
   });
 
+  it('gives go-live no day while no work leads to it, and still says who has new days', () => {
+    const was = snapshot();
+    const apart = { ...was, links: was.links.filter((one) => one.successorId !== 'live'), keyDate: { ...was.keyDate!, unlinked: { workEnds: '2027-04-06', work: true } } as PlanSnapshot['keyDate'] };
+    const of = tried({ taskId: 'test', start: '2027-03-31' }, 'today', apart);
+    expect(of).toMatchObject({ live: null, fromToday: null, others: 2 });
+    expect(of.people.map((x) => x.id)).toEqual(['salma', 'lina', 'dana']);
+    expect(tried({ taskId: 'test', start: '2027-03-31' }, 'plan', apart)).toMatchObject({ live: null, fromToday: null });
+  });
+
   it('is measured to the last day of the work where no milestone carries go-live', () => {
     const was = { ...snapshot(), keyDate: null };
     expect(tried({ taskId: 'test', start: '2027-03-31' }, 'today', was).live).toEqual({ was: '2027-04-06', now: '2027-04-13', milestone: false, due: { on: '2027-04-08', or: null } });

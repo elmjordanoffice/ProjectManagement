@@ -43,7 +43,7 @@ export interface ChangesViewProps {
 }
 
 export function ChangesView({ seen, acts, views, tableHref, opens = null, recorded = null }: ChangesViewProps) {
-  const { locale, m, layout } = useLook();
+  const { locale, m } = useLook();
   const { today, readOnly, log, askers, edge } = seen;
   const w = scopePageWords(locale);
   const land = useLanding();
@@ -58,7 +58,6 @@ export function ChangesView({ seen, acts, views, tableHref, opens = null, record
   const now = standingRequest(log, just);
   const boxed = !readOnly && (asking || !now);
   const waiting = log.filter(({ status }) => status === 'assessing').length;
-  const phone = layout === 'phone';
   const record = async (input: RequestInput) => {
     const { id } = await acts.record(input);
     setAsking(false);
@@ -72,7 +71,7 @@ export function ChangesView({ seen, acts, views, tableHref, opens = null, record
         says={changesHeadline({ locale, today }, { total: log.length, waiting })}
         top={
           <>
-            <View style={{ marginTop: phone ? 20 : 28 }}>
+            <View>
               <Two apart={44}>
                 {boxed ? (
                   <Ask of={written} today={today} onRecord={record} onMore={() => setOpen('new')} onBack={now ? () => setAsking(false) : undefined} />

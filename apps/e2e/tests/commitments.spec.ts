@@ -92,8 +92,8 @@ test('the project manager runs the week from Today: the late work others wait on
   await expect(main.getByRole('button', { name: new RegExp(`^${SDD} Yousef Karim \\d+ days late$`) })).toBeVisible();
 
   // A commitment opens in the task panel with who owns it, what waits on it and what was said of it. Nothing
-  // holds it up, so the panel names nothing that does (UX-56).
-  await main.getByRole('button', { name: new RegExp(`^${UX} Dana Yassin \\d+ days late$`) }).click();
+  // holds it up, so the panel names nothing that does (UX-56). Dana isn't in the app, so the row says to ask her in person.
+  await main.getByRole('button', { name: new RegExp(`^${UX} Dana Yassin Ask in person \\d+ days late$`) }).click();
   const panel = panelOf(page, UX);
   await expect(panel.getByRole('button', { name: 'Dana Yassin. Press to change who does it' })).toBeVisible();
   await expect(panel.getByRole('list', { name: /^\d+ commitments wait on it$/ }).getByRole('button', { name: REVIEW, exact: true })).toBeVisible();
@@ -120,8 +120,8 @@ test('the project manager runs the week from Today: the late work others wait on
   await expectPage(page, 'Meeting with Qamar Health Cluster');
   // What stands open may lie on the table: what each side owes, by which day, and nobody's name, lateness or share done.
   await expect(heading(page, /^\d+ things we owe (one|two|three) owed to us$/)).toBeVisible();
-  await expect(main.getByRole('region', { name: 'What we owe Qamar Health Cluster' }).getByRole('button', { name: /^7 Mar Solution design accepted/ })).toBeVisible();
-  await expect(main.getByRole('region', { name: 'What Qamar Health Cluster owes us' }).getByRole('button', { name: /^23 May Anonymised test data from the client/ })).toBeVisible();
+  await expect(main.getByRole('region', { name: 'What we owe Qamar Health Cluster' }).getByRole('button', { name: /^Solution design accepted, 7\sMar$/ })).toBeVisible();
+  await expect(main.getByRole('region', { name: 'What Qamar Health Cluster owes us' }).getByRole('button', { name: /^Anonymised test data from the client, 23\sMay$/ })).toBeVisible();
   for (const ours of [/days late/, /% done/, 'Yousef Karim', 'Dana Yassin', 'Why it is hard']) await expect(main.getByText(ours)).toHaveCount(0);
   // The rest is theirs alone, closed until they open it: the topic, why it is hard and words to open it with, then whose each piece is and how late.
   await main.getByRole('button', { name: 'Private to you', exact: true }).click();
@@ -773,9 +773,9 @@ test('a meeting brief prints and copies as its sheet alone, without Deputy’s c
     await expect(page.getByRole('main').getByText('Copied', { exact: true })).toBeVisible();
     const text = await page.evaluate(() => navigator.clipboard.readText());
     expect(text.startsWith('Meeting with Qamar Health Cluster\nMonday 15 March\nAs it stands on 10 March\n\nWhat we owe Qamar Health Cluster\n7 March  Solution design accepted. In the contract (Annex B, M2)\n')).toBe(true);
-    expect(text).toContain('15 June or 22 June  Release for user acceptance testing. The contract holds both dates');
+    expect(text).toContain('15 or 22 June  Release for user acceptance testing. The contract holds both dates');
     expect(text).toContain('What Qamar Health Cluster owes us\n');
-    expect(text).toContain('23 May  Anonymised test data from the client. In the Schedule');
+    expect(text).toContain('23 May  Anonymised test data from the client. As first agreed');
     for (const ours of PRIVATE) expect(text).not.toContain(ours);
 
     await page.getByRole('button', { name: 'Print', exact: true }).click();

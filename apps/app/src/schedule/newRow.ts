@@ -75,6 +75,7 @@ export function withNew(rows: readonly ScheduleRow[], naming: Naming, plan: Pick
     ...NO_DAYS,
     canStartOn: null,
     notInSprint: null,
+    holds: null,
     atPace: null,
     doneOn: null,
     lateStart: start,

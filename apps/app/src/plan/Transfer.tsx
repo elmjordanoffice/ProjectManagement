@@ -220,7 +220,8 @@ export function PreviewBody({ heading, where, preview }: { heading: string; wher
     pluralise(locale, w.found.people, preview.counts.people),
   ].filter((x): x is string => x !== null);
   const warnings = WARNINGS.filter((k) => preview.warnings[k] > 0);
-  const later = preview.finish.after > preview.finish.before;
+  const { before, after } = preview.finish;
+  const later = before === null || after > before;
   const { inTeam, notInTeam } = preview.people;
   return (
     <View style={{ gap: 26 }} testID="import-preview">
@@ -231,7 +232,7 @@ export function PreviewBody({ heading, where, preview }: { heading: string; wher
         <Quiet>{found.join(' · ')}</Quiet>
         {preview.fileDates ? <Quiet>{interpolate(w.fileDates, { start: d(preview.fileDates.start), finish: d(preview.fileDates.finish) })}</Quiet> : null}
         <Words>{where}</Words>
-        <Words weight={later ? '600' : '400'}>{later ? interpolate(w.planFinish, { after: d(preview.finish.after), before: d(preview.finish.before) }) : interpolate(w.planFinishSame, { date: d(preview.finish.before) })}</Words>
+        <Words weight={later ? '600' : '400'}>{before === null ? interpolate(w.planFinishFirst, { after: d(after) }) : interpolate(later ? w.planFinish : w.planFinishSame, { after: d(after), before: d(before), date: d(before) })}</Words>
         {preview.keptStarts > 0 ? <Quiet>{pluralise(locale, w.keptStarts, preview.keptStarts)}</Quiet> : null}
         {preview.progress > 0 ? <Quiet>{pluralise(locale, w.progressFound, preview.progress)}</Quiet> : null}
       </View>

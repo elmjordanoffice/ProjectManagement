@@ -28,22 +28,22 @@ describe('the brief for a call', () => {
     expect(b.answered).toEqual([]);
   });
 
-  it('says what we owe them and what they owe us, each with the contract’s date, the Schedule’s or the register’s', async () => {
+  it('says what we owe them and what they owe us, each with the contract’s date, the one first agreed or the register’s', async () => {
     const b = await brief();
     const rows = (list: typeof b.weOwe) => list.map((r) => [r.on, r.other?.on ?? null, r.name, r.from.kind === 'contract' ? r.from.source : r.from.kind]);
     expect(rows(b.weOwe)).toEqual([
       ['2027-03-07', null, 'Solution design accepted', 'Annex B, M2'],
       ['2027-04-30', null, 'Integration complete', 'Annex B, M3'],
       ['2027-06-15', '2027-06-22', 'Release for user acceptance testing', 'Clause 4.3'],
-      ['2027-07-18', null, 'Train forty client staff as trainers', 'schedule'],
+      ['2027-07-18', null, 'Train forty client staff as trainers', 'agreed'],
       ['2027-08-03', null, 'User acceptance testing complete', 'Annex B, M5'],
       ['2027-08-31', null, 'Go-live', 'Clause 4.4'],
-      ['2027-09-26', null, 'Hand over and close the project', 'schedule'],
+      ['2027-09-26', null, 'Hand over and close the project', 'agreed'],
     ]);
     // Their review of the design is not owed yet: it waits for late work of ours.
     expect(rows(b.theyOwe)).toEqual([
       ['2027-03-15', null, 'The client’s written approval of the hosting company.', 'register'],
-      ['2027-05-23', null, 'Anonymised test data from the client', 'schedule'],
+      ['2027-05-23', null, 'Anonymised test data from the client', 'agreed'],
     ]);
   });
 

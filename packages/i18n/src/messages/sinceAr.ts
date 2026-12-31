@@ -51,6 +51,7 @@ export const sinceAr: typeof sinceEn = {
     baseline: 'حُفظ خط الأساس.',
     baselineAgain: 'حُفظ خط الأساس مجددًا.',
     status: 'حالة المشروع الآن «{status}» منذ {date}.',
+    statusNone: 'لم يعد شيء يُحتسب على المشروع، ولا حالة له بعد.',
     finishMoved: 'بالوتيرة الحالية، انتقل موعد الانتهاء من {before} إلى {likely}.',
     finishNow: 'بالوتيرة الحالية، موعد الانتهاء الآن {likely}.',
     finishedNoDate: 'انتهى المشروع.',

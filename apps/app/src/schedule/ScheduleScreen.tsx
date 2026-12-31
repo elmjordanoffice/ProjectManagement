@@ -145,7 +145,7 @@ function Desk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: string[]
         w={w}
       />
     ) : answer || (!phone && reading === 'today') ? (
-      <MoveBar {...answers} landing={page.landing} move={page.move} />
+      <MoveBar {...answers} landing={page.landing} waits={page.goLiveWaits} move={page.move} />
     ) : reading === 'today' ? (
       page.move?.count ? (
         <HeldBar landing={page.landing} move={page.move} w={w} gone={gone} />
@@ -195,7 +195,7 @@ function Desk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: string[]
           <Stays asked={!!answer?.made?.saved} held={open !== null || page.taskOpen} onGone={forgetMade}>
             <View style={{ gap: 8 }}>
               {/* One of them at a time. Over the tools of what is chosen, which stay for the next press. */}
-              {answer ? picks || page.moved ? <MoveBar {...answers} place="said" landing={null} move={null} /> : null : said ? <SaidBar said={said} w={w} onGone={hush} onBack={() => page.setReturnTo(page.current)} /> : slow ? <PlanningBar /> : null}
+              {answer ? picks || page.moved ? <MoveBar {...answers} place="said" landing={null} waits={null} move={null} /> : null : said ? <SaidBar said={said} w={w} onGone={hush} onBack={() => page.setReturnTo(page.current)} /> : slow ? <PlanningBar /> : null}
               {bar}
             </View>
           </Stays>
@@ -213,7 +213,7 @@ function Desk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: string[]
           <View ref={area} style={phone ? null : { flex: 1, minHeight: 0 }}>
             {answering ? (
               <View ref={top}>
-                <PhoneAnswer landing={page.landing} move={page.move} w={w} whatIf={whatIf} />
+                <PhoneAnswer landing={page.landing} waits={page.goLiveWaits} move={page.move} w={w} whatIf={whatIf} />
               </View>
             ) : null}
             {drawn.length ? <Rows page={page} timeline={timeline} table={table} /> : <NoneShown page={page} />}
@@ -447,7 +447,7 @@ function Panels({ page }: { page: SchedulePage }) {
           {starting ? <StartPanel key={starting.task.id} row={starting} snapshot={snapshot} reading={page.reading} w={w} onStart={(day) => page.startOn(starting.task, day)} onClose={page.stopStarting} /> : null}
         </>
       ) : null}
-      {open === 'sprints' && agile ? <AddSprintsSheet weeks={agile.sprintWeeks} lastEndsOn={page.lane?.sprints.map((s) => s.endsOn).sort().at(-1) ?? null} today={snapshot.today} weekStart={snapshot.calendar.workingWeekdays.includes(0) ? 0 : 1} onClose={close} /> : null}
+      {open === 'sprints' && agile ? <AddSprintsSheet weeks={agile.sprintWeeks} onClose={close} /> : null}
     </>
   );
 }

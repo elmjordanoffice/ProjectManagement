@@ -31,6 +31,7 @@ import {
   likelyToMissLabel,
   messages,
   moneyText,
+  noStatusSaid,
   pluralise,
   projectStatusWord,
   reasonLines,
@@ -614,6 +615,7 @@ function forecastOf(block: Extract<ContentBlock, { key: 'status' }>, shown: Show
     oneDate: f.oneDate,
     done: f.done ?? null,
     ...(f.delivered ? { delivered: f.delivered } : {}),
+    ...(f.unlinked ? { unlinked: f.unlinked } : {}),
     agile: f.agile ?? null,
   };
 }
@@ -630,19 +632,22 @@ function statusLines(
   const rule = shown.raw(block.figures.word) as ProjectStatus | null;
   const status: ProjectStatusWord | null = rule ? shownStatus(rule, forecast.case === 'finished') : null;
   const since = shown.date(block.figures.since);
+  const reader = content.audience === 'client' ? ('client' as const) : ('other' as const);
   const lines: LaidLine[] = [];
   const statusSource: FigureSource = { measure: 'status', snapshotId: block.snapshotId };
+  // With no status yet, that: the forecast under it says why. A client's report says nothing of a status that isn't there.
+  if (!status && reader !== 'client') lines.push({ text: noStatusSaid(locale, null), recordId: null, source: statusSource, flagged: false });
   if (status && since) lines.push({ text: interpolate(l.statusLine, { status: projectStatusWord(locale, status), since: day(locale, since) }), recordId: null, source: statusSource, flagged: false });
   for (const r of block.reasons) {
     const { reason, reader } = reasonForWords(r, content.audience, block.money);
     for (const text of reasonLines(locale, reason, reader, { money: block.money })) lines.push({ text, recordId: null, source: statusSource, flagged: false });
   }
-  lines.push({ text: forecastSentence(locale, forecast, 'other'), recordId: null, source: { measure: 'forecast', taskId: null }, flagged: false });
+  lines.push({ text: forecastSentence(locale, forecast, reader), recordId: null, source: { measure: 'forecast', taskId: null }, flagged: false });
   const note = block.note ? interpolate(l.noteLine, { name: own(locale, block.note.by), date: day(locale, block.note.on), body: own(locale, block.note.body) }) : null;
   if (note) lines.push({ text: note, recordId: null, source: null, flagged: false });
   // The status's sentence as everyone but the managers reads it, with the likely finish; its time on the day it was composed for.
   const fields: Partial<Record<StatusTextField, string>> = {
-    ...(status ? { 'status.sentence': sponsorStatusSentence(locale, status, forecast) } : {}),
+    'status.sentence': sponsorStatusSentence(locale, status, forecast, reader),
     ...(block.updatedAt ? { 'status.updated': updatedLine(locale, block.updatedAt, block.timeZone, block.computedOn) } : {}),
     ...(note ? { 'status.note': note } : {}),
   };

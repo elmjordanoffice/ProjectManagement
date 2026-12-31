@@ -12,6 +12,7 @@ import { useTRPC } from '../lib/trpc';
 import { useKept } from '../lib/useKept';
 import { incomingLinks, usePlanActions, type PredecessorsEdit } from '../plan/actions';
 import { useCalendar, usePlan, type PlanSnapshot, type PlanTask, type Preview } from '../plan/data';
+import { useGoLiveWaits } from '../plan/goLiveWaits';
 import { visibleRows, type PlanFilter } from '../plan/visibleRows';
 import { useSaid } from '../plan/said';
 import { tasksIn, toggled } from '../plan/selection';
@@ -56,15 +57,17 @@ const NO_ROWS: ReadonlyMap<string, ScheduleRow> = new Map();
 const SAYS_ITS_DAYS = 1600;
 const ZOOMS: readonly Zoom[] = ['fit', 'months', 'weeks'];
 
-/** Where the project lands if the rest goes to plan. Null once it has, once it was delivered and waits, and while nothing says. */
+/** Where the project lands if the rest goes to plan, with no day while no work leads to go-live. Null once it has, once it was delivered and waits, and while nothing says. */
 export function landingOf(snapshot: Pick<PlanSnapshot, 'keyDate' | 'planEnd' | 'counts' | 'contractFinish'>): Landing | null {
   const { keyDate: key, planEnd: end, counts } = snapshot;
   if (key?.doneOn || key?.delivered) return null;
+  const [missed, more] = [counts.datesExpectedMissed, counts.datesMissed > 0];
+  if (key?.unlinked) return { on: null, late: false, planned: null, missed, more };
   const on = key ? key.expected : end.expected;
   if (!on) return null;
   const contract = key?.deadline ?? snapshot.contractFinish;
   const planned = key?.planned ?? end.finish;
-  return { on, late: !!contract && on > contract, planned: planned === on ? null : planned, missed: counts.datesExpectedMissed, more: counts.datesMissed > 0 };
+  return { on, late: !!contract && on > contract, planned: planned === on ? null : planned, missed, more };
 }
 
 export type SchedulePage = ReturnType<typeof useSchedule>;
@@ -129,14 +132,16 @@ export function useSchedule(snapshot: PlanSnapshot) {
   /* ---- how it is read ---- */
 
   const landing = useMemo(() => landingOf(snapshot), [snapshot]);
+  const goLiveWaits = useGoLiveWaits(snapshot);
+  const waitsSaid = goLiveWaits && `${goLiveWaits.title}. ${goLiveWaits.dates}`;
   const setReading = useCallback(
     (next: GanttReading) => {
       setReadingTo(next);
       setMoved(null);
       setMade(null);
-      tell(next === 'plan' ? w.readingTold.plan : [w.readingTold.today, landing ? `${w.foot.lands}${w.long(landing.on)} ${w.foot.basis}.` : null].filter(Boolean).join(' '));
+      tell(next === 'plan' ? w.readingTold.plan : [w.readingTold.today, landing?.on ? `${w.foot.lands}${w.long(landing.on)} ${w.foot.basis}.` : waitsSaid].filter(Boolean).join(' '));
     },
-    [tell, w, landing],
+    [tell, w, landing, waitsSaid],
   );
   const setFilter = useCallback(
     (next: PlanFilter) => {
@@ -511,6 +516,8 @@ export function useSchedule(snapshot: PlanSnapshot) {
     save,
     landing: reading === 'today' ? landing : null,
     lands: landing,
+    /** What stands in the place of go-live's day while no work leads to it. */
+    goLiveWaits,
     move,
     /** What the move would do, task by task. */
     preview: what,
@@ -546,8 +553,8 @@ export function useSchedule(snapshot: PlanSnapshot) {
 }
 
 /** What the drawing shows, for someone who can't see it. */
-export function sentenceOf(page: Pick<SchedulePage, 'w' | 'reading' | 'snapshot' | 'lands'>): string {
-  const { w, reading, snapshot, lands } = page;
+export function sentenceOf(page: Pick<SchedulePage, 'w' | 'reading' | 'snapshot' | 'lands' | 'goLiveWaits'>): string {
+  const { w, reading, snapshot, lands, goLiveWaits } = page;
   const head = reading === 'today' ? w.drawing.today : w.fill(w.drawing.plan, { from: w.long(snapshot.projectStart), to: w.long(snapshot.projectFinish) });
-  return `${head}${lands ? w.fill(w.drawing.lands, { date: w.long(lands.on) }) : ''}.`;
+  return `${head}${lands?.on ? w.fill(w.drawing.lands, { date: w.long(lands.on) }) : ''}.${goLiveWaits ? ` ${goLiveWaits.title}.` : ''}`;
 }

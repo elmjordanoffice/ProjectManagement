@@ -94,10 +94,9 @@ function TheCall({ call }: { call: Call }) {
         }
         top={
           <>
-            <LargeThing says={says} />
-            <WithWhom call={call} />
+            <LargeThing says={says} line={useWithWhom(call)} />
             {asked && !toAnswer ? (
-              <View style={{ marginTop: phone ? 16 : 20, flexDirection: phone ? 'column' : 'row', flexWrap: 'wrap', alignItems: phone ? 'stretch' : 'center', columnGap: 24, rowGap: 10 }}>
+              <View style={{ marginTop: phone ? 14 : 18, flexDirection: phone ? 'column' : 'row', flexWrap: 'wrap', alignItems: phone ? 'stretch' : 'center', columnGap: 24, rowGap: 10 }}>
                 <MessageButton
                   name={say.messageTo(person)}
                   step={letter.step}
@@ -131,29 +130,15 @@ function TheCall({ call }: { call: Call }) {
 }
 
 /** Whom the call is with, and what was last heard from them. It follows the answers given on the page. */
-function WithWhom({ call }: { call: Call }) {
-  const { layout, locale, rtl } = useLook();
+function useWithWhom(call: Call): string | null {
+  const { locale } = useLook();
   const { say, today, visit } = useDayPage();
   const who = call.for;
   if (!who) return null;
   const heardNow = visit.questions.some((q) => visit.of(q.key).did);
   const heard = say.heard({ on: heardNow ? today : call.lastHeardOn, party: who.partyName, client: who.side === 'client', short: true });
   const names = [who.person?.name, who.partyName].filter((name) => !!name);
-  // On an Arabic page a name in Latin letters has a line of its own, and never stands inside a sentence. So it has on a phone, where the line would break anywhere.
-  return (
-    <View style={{ marginTop: 8 }}>
-      {rtl || layout === 'phone' ? (
-        <>
-          <Words weight={rtl ? '500' : undefined} tone="mute" record="longer">
-            {rtl ? names.join('، ') : `${names.join(', ')}.`}
-          </Words>
-          <Words tone="mute">{heard}</Words>
-        </>
-      ) : (
-        <Words tone="mute">{`${names.map((name) => personName(locale, name!)).join(', ')}. ${heard}`}</Words>
-      )}
-    </View>
-  );
+  return `${names.map((name) => personName(locale, name!)).join(locale === 'ar' ? '، ' : ', ')}. ${heard}`;
 }
 
 /** The questions, numbered as they are asked, beside what each side owes. Without a question, what is owed is the page. */

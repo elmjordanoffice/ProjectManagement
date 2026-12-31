@@ -7,5 +7,5 @@ import { BackTo } from '../kit/parts/BackTo';
  */
 export function NoPage({ name, back }: { /** The page's own name, as its links give it. */ name: string; back: { words: string; href: string } }) {
   useInFrame({ name, back });
-  return <Brief name={name} back={<BackTo {...back} />} top={<NotShared back={back} />} />;
+  return <Brief name={name} back={<BackTo {...back} />} waiting top={<NotShared back={back} />} />;
 }

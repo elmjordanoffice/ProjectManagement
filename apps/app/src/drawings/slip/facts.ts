@@ -59,7 +59,7 @@ export function useSlip({ today, start, tried = null, ...given }: Omit<SlipProps
   if (beside && JSON.stringify(beside) !== JSON.stringify(own)) setOwn(beside);
   const changes = useMemo(() => (own && !listed.some(({ id }) => id === own.id) ? [...listed, own] : listed), [listed, own]);
   const shown = tried ? Math.max(0, changes.findIndex(({ id }) => id === tried.id) + 1) : 0;
-  const key = JSON.stringify([locale, today, milestones]);
+  const key = JSON.stringify([locale, today, milestones, [lands, ...changes.map((change) => change.lands)].map((of) => !!landingOf(of, goLiveIn(milestones)).unlinked)]);
   const hand = useMemo(() => {
     const goLive = goLiveIn(milestones);
     const [line, apart] = [milestones.filter((one) => !one.apart), milestones.filter((one) => one.apart && !one.metOn)];

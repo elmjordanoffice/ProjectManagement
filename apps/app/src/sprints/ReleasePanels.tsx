@@ -29,7 +29,7 @@ export interface ReleaseFields {
 }
 
 export function ReleasePanel({ w, milestones, failed, release, nextNumber, onClose }: { w: SprintPageWords; /** Nothing while they are on their way. */ milestones: readonly { id: string; name: string; due: string | null }[] | undefined; /** They couldn't be loaded. */ failed?: { error: unknown; onRetry: () => void } | undefined; /** The one to change; nothing to add one. */ release: ReleaseFields | null; nextNumber: number; onClose: () => void }) {
-  const { locale } = useLook();
+  const { locale, m } = useLook();
   const client = useTRPCClient();
   const { project } = useSession();
   const save = useSave();
@@ -61,7 +61,7 @@ export function ReleasePanel({ w, milestones, failed, release, nextNumber, onClo
       foot={
         <>
           {save.why ? <NotSaved why={stands.why ?? save.why} /> : null}
-          <Go wide waiting={save.busy} notYet={wrong ? one.plannedOn : null} onPress={keep}>
+          <Go wide waiting={save.busy} notYet={wrong ? m.dates.rule.errors.anchorDate : null} onPress={keep}>
             {release ? one.save : w.add.add}
           </Go>
         </>

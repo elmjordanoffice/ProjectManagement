@@ -43,7 +43,8 @@ describe('a delivery that waits for the reader', () => {
   const design = { taskName: 'Solution design accepted', things: ['Solution design document'] };
 
   it('is called by the deliverable it hands over, and never by what its answer would make of it', () => {
-    expect([plain(en.asked(design)), plain(ar.asked(design))]).toEqual(['Solution design document', 'Solution design document']);
+    // The name alone is the name as it is written, with no mark of a sentence round it.
+    expect([en.asked(design), ar.asked(design)]).toEqual(['Solution design document', 'Solution design document']);
     expect(plain(en.asked({ ...design, things: ['Solution design document', 'UX design'] }))).toBe('Solution design document and UX design');
     expect([plain(en.asked({ ...design, things: [] })), plain(ar.asked({ ...design, things: [] }))]).toEqual(['What the milestone “Solution design accepted” hands over', 'ما يسلّمه المَعلَم «Solution design accepted»']);
     expect([design, { ...design, things: [] }].map((d) => plain(en.thing(d)))).toEqual(['Solution design document', 'Solution design accepted']);

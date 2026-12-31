@@ -165,7 +165,7 @@ function AddColumn({ page, onDone }: { page: Work; onDone: () => void }) {
       <PickField label={w.columns.after} groups={[places.map((c) => ({ id: c.id, words: w.column(c) }))]} chosen={after} onChoose={(next) => form.set({ after: next })} />
       {save.why ? <NotSaved why={save.why} /> : null}
       <Acts>
-        <Go waiting={save.busy} notYet={name.trim() ? null : w.columns.newName} onPress={add}>
+        <Go waiting={save.busy} notYet={name.trim() ? null : w.add.nameIt} onPress={add}>
           {w.columns.add}
         </Go>
         <Act small landing="add-column" onPress={onDone}>

@@ -87,7 +87,10 @@ test('C4: Hana marks Pack 1 given with the team refused and the sponsor ticked; 
   await expect(page.getByText('Their answer is due by 24 March.')).toBeVisible();
 
   const salma = await open(browser, 'salma', '/report/reports');
-  await salma.getByRole('main').getByRole('link', { name: /Closure pack 1/ }).first().click();
+  // The pack that waits for her answer is the first thing on Reports, with one button.
+  const asked = salma.getByTestId('tile-lead');
+  await expect(asked).toContainText('Closure pack 1');
+  await asked.getByRole('link', { name: 'Read and answer' }).click();
   // The party gets the one question, by when, and the sheet it was given, and goes back to Reports.
   await expect(salma.getByRole('heading', { name: 'Do you accept the handover?' })).toBeVisible();
   await expect(salma.getByText('Please answer by 24 March.', { exact: true })).toBeVisible();

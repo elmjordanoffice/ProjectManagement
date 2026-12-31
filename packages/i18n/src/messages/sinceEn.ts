@@ -51,6 +51,7 @@ export const sinceEn = {
     baseline: 'The baseline was saved.',
     baselineAgain: 'The baseline was saved again.',
     status: 'The status is now {status}, since {date}.',
+    statusNone: 'Nothing counts against the project any more, and it has no status yet.',
     finishMoved: 'At the pace so far, the finish moved from {before} to {likely}.',
     finishNow: 'At the pace so far, the finish is now {likely}.',
     /** A project that finished with no day recorded; with one, finishWords says it. */

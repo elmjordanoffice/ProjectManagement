@@ -1,15 +1,18 @@
 import { View } from 'react-native';
 import { isoOfDay, type SlipLabel, type SlipOf, type SlipPiece } from '@almodeer/charts';
-import { formatDate, interpolate, landedLateness, slipBasis, slipDated, slipDay, slipDue, slipLanded, slipLive, slipMore, slipRoom, slipText, slipWords, type SlipBasis, type SlipBit } from '@almodeer/i18n';
+import { formatDate, interpolate, landedLateness, slipBasis, slipDated, slipDay, slipDue, slipLanded, slipLive, slipMore, slipNoDay, slipRoom, slipText, slipWords, type SlipBasis, type SlipBit } from '@almodeer/i18n';
 import { useLook } from '../../kit/look';
 import { Act } from '../../kit/parts/Buttons';
 import { Words } from '../../kit/Words';
 import type { Label } from '../Drawing';
 import { Fades } from './bend';
-import type { SlipHand } from './facts';
+import { landingOf, type SlipHand } from './facts';
 import { Bits, Said } from './said';
 
 const quiet = (words: string): SlipBit => ({ words });
+
+/** Why go-live has no day at the pace so far. */
+const noDay = ({ at, goLive, plans, shown }: SlipHand): string => slipNoDay(at.locale, landingOf(plans[shown]!.lands, goLive));
 
 /** A day of go-live with all it rests on, as the drawing's ends and its short form say it. */
 function dayOf({ at, goLive }: SlipHand, on: string, of: readonly SlipOf[], brief: boolean): SlipBit[] {
@@ -46,7 +49,7 @@ function rowLines(hand: SlipHand, i: number, lands: readonly [number | null, num
     ...(pace && pace !== plan ? [paceOf.length === 1 ? slipLanded(at, pace, one.due, true) : dayOf(hand, pace, paceOf, true)] : []),
     ...(plan ? [dayOf(hand, plan, planOf, true)] : []),
     ...(alone ? [plan || pace ? [due] : contract] : []),
-    ...(pace ? [] : [[quiet(w.tooEarly)]]),
+    ...(pace ? [] : [[quiet(noDay(hand))]]),
   ];
 }
 
@@ -134,7 +137,7 @@ export function SlipWords({ piece, of: hand, onList }: { piece: SlipPiece; of: S
             {piece.block ? null : beside(after)}
           </Words>
           {piece.block ? <Bits as="note" balance of={after.map((bit) => ({ ...bit, words: bit.words.trim() }))} /> : null}
-          {piece.early ? <Words as="note">{w.tooEarly}</Words> : null}
+          {piece.early ? <Words as="note">{noDay(hand)}</Words> : null}
         </View>
       );
     }

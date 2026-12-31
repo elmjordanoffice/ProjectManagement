@@ -1,7 +1,7 @@
 /**
  * What the managers read beside a draft and its readers never do (docs/reports-and-sponsor.md section
  * 12.3): why a section is not in the report, that a milestone a client reads by its due date is now
- * expected after it, and that the contract gives two dates for one. They are worked out from the
+ * expected after it or that no work leads to it yet, and that the contract gives two dates for one. They are worked out from the
  * Schedule each time the draft is read, are kept nowhere in the report's content, and so are in no
  * copy of it. They are in the language of the manager who reads them, whatever the report's. And what
  * its opening words leave out, which the managers settle before it goes.
@@ -39,12 +39,18 @@ export async function clausesOfRisks(tx: Tx, content: ReportContent): Promise<Ma
   return out;
 }
 
-export function draftNotes(content: ReportContent, laid: LaidReport, plan: Pick<PlanSnapshot, 'tasks'>, locale: Locale, clauses: ReadonlyMap<string, readonly string[]> = new Map()): DraftNotes[] {
+export function draftNotes(content: ReportContent, laid: LaidReport, plan: Pick<PlanSnapshot, 'tasks' | 'keyDate'>, locale: Locale, clauses: ReadonlyMap<string, readonly string[]> = new Map()): DraftNotes[] {
   const w = messages(locale).reports.report.draftNotes;
   const long = (day: string) => formatDate(locale, day, 'long');
   const tasks = new Map(plan.tasks.map((t) => [t.id, t]));
   // Each piece of work is noted once, in the first list that names it.
   const said = new Set<string>();
+  // A client reads the contract's date alone while no work leads to go-live, and their manager why.
+  const goLive = plan.keyDate?.unlinked ? plan.keyDate : null;
+  const unlinked = (of: { taskId: string; name: string }) => {
+    said.add(of.taskId);
+    return interpolate(w.unlinked, { name: own(locale, of.name) });
+  };
   const out: DraftNotes[] = [];
   const blocks = [...laid.blocks].sort((a, b) => order(a.key) - order(b.key));
   for (const block of blocks) {
@@ -60,10 +66,12 @@ export function draftNotes(content: ReportContent, laid: LaidReport, plan: Pick<
         if (expected) notes.push(interpolate(w.expectedLater, { name, due: long(t.due), expected }));
         const [first, other] = t.deadlines;
         if (first && other) notes.push(interpolate(w.twoDates, { name, first: long(first.date), second: long(other.date) }));
+        if (t.id === goLive?.taskId) notes.push(unlinked(goLive));
         if (expected || other) said.add(t.id);
       }
       if (notes.length > 0) notes.push(w.notInReport);
     }
+    if (content.audience === 'client' && held?.key === 'status' && goLive && !said.has(goLive.taskId)) notes.push(unlinked(goLive), w.notInReport);
     // A risk rated as unlikely, whose own clause sets a day that the plan is now expected to miss.
     if (held?.key === 'risks' && isListBlock(held)) {
       for (const r of held.rows.filter((r) => r.tags.includes('likelihood_low'))) {

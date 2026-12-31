@@ -37,14 +37,14 @@ export interface Gives {
   decide: string[];
 }
 
-/** What could give in the weeks somebody is over the line, or that nothing can. */
-export function whatGives(load: Load, tasks: ReadonlyMap<string, Pick<PlanTask, 'id' | 'name' | 'status' | 'critical' | 'totalSlack' | 'start' | 'lateStart' | 'row'>>, today: string): Gives | null {
+/** What could give in the weeks somebody is over the line, or that nothing can. `leads`: some work leads to go-live, so there is work that holds it. */
+export function whatGives(load: Load, tasks: ReadonlyMap<string, Pick<PlanTask, 'id' | 'name' | 'status' | 'critical' | 'totalSlack' | 'start' | 'lateStart' | 'row'>>, today: string, leads = true): Gives | null {
   if (!load.worst) return null;
   const over = new Set(overRuns(load.weeks).flatMap((run) => load.person.cells.slice(run.from, run.to + 1).flatMap((cell) => cell.taskIds)));
   const work = [...over].flatMap((id) => tasks.get(id) ?? []);
   const free = work.filter((x) => x.status === 'not_started' && !x.critical && x.lateStart > today && x.lateStart > x.start).sort((a, b) => b.totalSlack - a.totalSlack || a.row - b.row)[0];
   if (free) return { canWait: { name: free.name, until: free.lateStart }, decide: [] };
-  const decide = work.filter((x) => x.critical).sort((a, b) => a.row - b.row);
+  const decide = work.filter((x) => leads && x.critical).sort((a, b) => a.row - b.row);
   return decide.length ? { canWait: null, decide: decide.slice(0, 3).map((x) => x.name) } : null;
 }
 

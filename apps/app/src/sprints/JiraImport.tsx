@@ -1,13 +1,14 @@
 /**
  * Bringing a Jira export into the backlog (docs/delivery-and-agile.md section 16.3), for the managers. A file, CSV or XML, is
- * read first and shown as it would come in: its issues by kind, each status with its column, each fix version with its
- * release, the people found and those not, the first items, and what is left out, counted. What still needs a choice is said
- * at the head and beside the action, which waits for it. It comes in as one change that one undo takes back out.
+ * read first and shown as it would come in: its issues by kind, then what is chosen (a column for each status, a release
+ * for each fix version, what becomes of the due dates), then the people found and those not, what is left out, counted, and
+ * the first items. What still needs a choice is said at the head, and the action waits for it. It comes in as one change
+ * that one undo takes back out.
  */
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { formatNumber, interpolate, isolateName, jiraAlreadyHereText, jiraChoicesLeft, jiraChoicesLeftText, jiraImportLabel, jiraIssuesFoundText, jiraLeftOutText, jiraList, names, pluralise, type JiraChoicesLeft } from '@almodeer/i18n';
+import { formatNumber, interpolate, isolateName, jiraAlreadyHereText, jiraChoicesLeft, jiraChoicesLeftText, jiraImportedText, jiraImportLabel, jiraIssuesFoundText, jiraLeftOutText, jiraList, names, pluralise, type JiraChoicesLeft } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
 import { edge } from '../kit/edge';
 import { Ground } from '../kit/Ground';
@@ -93,7 +94,7 @@ export function JiraPanel({ onClose }: { onClose: () => void }) {
   const limit = { size: formatNumber(locale, MAX_JIRA_MB), max: formatNumber(locale, MAX_JIRA_ISSUES) };
   const preview = step.at === 'preview' ? step.preview : null;
   const left = preview ? undecided(preview, choices) : null;
-  const waits = left ? jiraChoicesLeftText(locale, left) : '';
+  const waits = !!left && jiraChoicesLeftText(locale, left) !== '';
   return (
     <Panel
       open
@@ -116,7 +117,7 @@ export function JiraPanel({ onClose }: { onClose: () => void }) {
         ) : preview.issues ? (
           <>
             {bringIn.isError ? <NotSaved why={sprintsErrorText({ m }, bringIn.error)} /> : null}
-            <Go wide={layout === 'phone'} waiting={bringIn.isPending} notYet={waits || null} onPress={() => bringIn.mutate()}>
+            <Go wide={layout === 'phone'} waiting={bringIn.isPending} notYet={waits ? w.choicesWait : null} onPress={() => bringIn.mutate()}>
               {jiraImportLabel(locale, preview.issues)}
             </Go>
           </>
@@ -322,26 +323,6 @@ function Preview({ step, choices, onChoices, onAnother, undecided: still }: { st
       <Part title={w.versionsTitle} note={versions.length ? w.versionsLine : w.noVersions}>
         {versions.length ? <Matched label={w.versionsTitle} rows={versions} first={FIRST.versions} testID="jira-version" onChoose={(name, id) => onChoices({ ...choices, versions: { ...choices.versions, [name]: id } })} /> : null}
       </Part>
-      <Part title={w.sprintsTitle} note={p.sprints.length ? w.sprintsLine : w.noSprints}>
-        {p.sprints.length ? <Words as="note">{list(p.sprints)}</Words> : null}
-      </Part>
-      <Part title={w.peopleTitle} note={p.people.found.length + p.people.notFound.length ? null : w.noPeople}>
-        {p.people.found.length ? note(interpolate(w.inTeam, { names: names(locale, p.people.found) })) : null}
-        {p.people.notFound.length ? note(interpolate(w.notInTeam, { names: names(locale, p.people.notFound) }), 'jira-not-in-team') : null}
-      </Part>
-      <Part title={w.itemsTitle}>
-        <View role="list" aria-label={w.itemsTitle}>
-          {p.rows.map((r, i) => (
-            <View key={r.key} role="listitem" testID="jira-item" style={{ paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderColor: c.hair }}>
-              <Words as="note" weight="600" record="whole">
-                {r.name}
-              </Words>
-              <Facts of={[r.key, r.kind ? m.agile.kinds[r.kind] : r.type, r.epic, r.estimate === null ? null : pluralise(locale, m.agile.phrases.points, r.estimate), r.status, r.owner]} />
-            </View>
-          ))}
-        </View>
-        {p.more > 0 ? note(pluralise(locale, w.moreItems, p.more)) : null}
-      </Part>
       <Part title={w.dueTitle} note={p.dueDates > 0 ? pluralise(locale, w.dueCount, p.dueDates) : w.dueNone}>
         {p.dueDates > 0 ? (
           <View style={{ gap: 8, paddingTop: 6 }}>
@@ -359,12 +340,32 @@ function Preview({ step, choices, onChoices, onAnother, undecided: still }: { st
           </View>
         ) : null}
       </Part>
+      <Part title={w.sprintsTitle} note={p.sprints.length ? w.sprintsLine : w.noSprints}>
+        {p.sprints.length ? <Words as="note">{list(p.sprints)}</Words> : null}
+      </Part>
+      <Part title={w.peopleTitle} note={p.people.found.length + p.people.notFound.length ? null : w.noPeople}>
+        {p.people.found.length ? note(interpolate(w.inTeam, { names: names(locale, p.people.found) })) : null}
+        {p.people.notFound.length ? note(interpolate(w.notInTeam, { names: names(locale, p.people.notFound) }), 'jira-not-in-team') : null}
+      </Part>
       <Part title={w.leftOutTitle}>
         <View testID="jira-left-out">
           <Words as="note">{jiraLeftOutText(locale, p.leftOut)}</Words>
         </View>
         {Object.values(p.leftOut).some((n) => n > 0) ? note(w.leftOutWhy) : null}
         {warnings.map((words) => note(words))}
+      </Part>
+      <Part title={w.itemsTitle}>
+        <View role="list" aria-label={w.itemsTitle}>
+          {p.rows.map((r, i) => (
+            <View key={r.key} role="listitem" testID="jira-item" style={{ paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderColor: c.hair }}>
+              <Words as="note" weight="600" record="whole">
+                {r.name}
+              </Words>
+              <Facts of={[r.key, r.kind ? m.agile.kinds[r.kind] : r.type, r.epic, r.estimate === null ? null : pluralise(locale, m.agile.phrases.points, r.estimate), r.status, r.owner]} />
+            </View>
+          ))}
+        </View>
+        {p.more > 0 ? note(pluralise(locale, w.moreItems, p.more)) : null}
       </Part>
     </View>
   );
@@ -401,9 +402,12 @@ export function JiraBanner({ projectId }: { projectId: string }) {
   if (!latest.data || !importId || dismissed[importId] || kept.get(dismissedKey(me.user.id, projectId, importId)) === '1') return null;
   return (
     <Ground of="quiet" testID="jira-banner" style={{ borderRadius: corners.field, paddingVertical: 4, paddingStart: 16, paddingEnd: 6, marginTop: 8, marginBottom: 6, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-      <Words weight="600" style={{ flex: 1 }}>
-        {pluralise(locale, w.imported, latest.data.imported)}
-      </Words>
+      <View style={{ flex: 1, paddingVertical: 8 }}>
+        <Words weight="600">{pluralise(locale, w.imported, latest.data.imported)}</Words>
+        <Words as="note" tone="mute">
+          {jiraImportedText(locale, latest.data)}
+        </Words>
+      </View>
       <Acts>
         <Act waiting={undo.isPending} onPress={() => undo.mutate()}>
           {m.plan.undo}

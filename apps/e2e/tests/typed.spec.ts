@@ -185,6 +185,25 @@ test('words of a private review are there while the app is open, and never on th
   await expect(field).toHaveValue(words);
 });
 
+test('a link to the project that is open already opens its page, and leaves no trace of the project in the address', async ({ page }) => {
+  await signInAs(page, USERS.layla.email, '/today');
+  await choose(page, QPP);
+  const { id } = (await tasks(page)).find((t) => t.name === ONE)!;
+  // Each is a tab that starts anew with what this device kept, so the project is known at the first drawing.
+  for (const [path, shows] of [
+    ['/today', () => page.getByRole('heading', { level: 1 }).first()],
+    ['/plan', () => page.getByRole('heading', { level: 1 }).first()],
+    ['/plan/schedule', () => page.getByRole('heading', { level: 1, name: 'Schedule' })],
+    [`/run/tasks?task=${id}`, () => page.getByRole('dialog', { name: ONE })],
+  ] as const) {
+    await page.goto(`${path}${path.includes('?') ? '&' : '?'}in=${DEMO.project}`);
+    await expect(shows(), path).toBeVisible();
+    await expect.poll(() => new URL(page.url()).searchParams.get('in'), path).toBeNull();
+    expect(new URL(page.url()).pathname, path).toBe(path.split('?')[0]);
+    await expect(projectButton(page, QPP)).toBeVisible();
+  }
+});
+
 test('a link opens in the project it is about, whether the app copied it or the browser did, and says so where it isn’t shared', async ({ page, browser }) => {
   await signInAs(page, USERS.layla.email, '/today');
   await choose(page, SECOND);

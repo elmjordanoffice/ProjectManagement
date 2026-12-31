@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { settingsPageWords } from '@almodeer/i18n';
 import { useLook } from '../kit/look';
-import { PageArea } from '../kit/Brief';
+import { PageArea } from '../kit/Page';
 import { Panel } from '../kit/parts';
 import { Words } from '../kit/Words';
 import { useOne } from '../settings/project/useOne';

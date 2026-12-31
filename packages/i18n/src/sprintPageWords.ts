@@ -52,6 +52,8 @@ export function sprintPageWords(locale: Locale, today: string) {
     first: (text: string, name: string) => interpolate(text, { name: personName(locale, firstName(name)) }),
     own: (name: string) => isolateName(locale, name),
     names: (list: readonly string[]) => nameList(locale, list),
+    /** Parties in a sentence. Their names are longer than people's, so one may go on to the next line. */
+    parties: (list: readonly string[]) => joinList(locale, list.map((name) => isolateName(locale, name))),
     join: (list: readonly string[]) => joinList(locale, list),
     /** "Sprint 4", or the name its team gave it. */
     sprint,

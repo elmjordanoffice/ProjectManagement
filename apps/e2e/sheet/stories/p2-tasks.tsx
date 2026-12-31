@@ -124,6 +124,10 @@ const sprints: Out['flow']['keptSprints'] = {
   sprints: [
     kept(1, { goal: 'Patients can see their next appointment' }),
     kept(2, { startsOn: '2027-01-31', endsOn: '2027-02-11', planned: 20, done: 20, returned: 0 }),
+    // Two that the change ended before they started: one row, with nothing to open.
+    ...[['2027-02-14', '2027-02-25'], ['2027-02-28', '2027-03-11']].map(([startsOn, endsOn], i) =>
+      kept(3 + i, { startsOn: startsOn!, endsOn: endsOn!, state: 'cancelled', started: false, planned: null, done: null, accepted: 0, returned: 0, cancelReason: 'The work changed to Step by step.', cancelledOn: '2027-02-12' }),
+    ),
   ],
 };
 

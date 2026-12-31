@@ -249,7 +249,10 @@ export const archiveEn = {
     /** A quiet link on an archived project's Today, to its Documents. */
     readArchive: 'Read the archive',
     today: 'This project was archived on {date}. Nothing here needs you.',
-    readOnly: 'This project is archived and read-only.',
+    /** Its Today, over that link, when nothing is asked of the reader. */
+    kept: 'Its documents, decisions and reports are kept here to read.',
+    /** The line at the head of its Today, when a benefit's value is due: the one thing that is still written down. */
+    onlyValues: 'The project is archived. Only the values of its benefits are still recorded.',
   },
 
   restoring: {

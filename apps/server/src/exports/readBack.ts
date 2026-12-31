@@ -11,8 +11,8 @@
  * paragraphs; the PDF itself must hold every text, read back in logical order.
  */
 import { readDocxLayout, readPdf, readPptx, type FillValue, type ReadParagraph } from '@almodeer/documents';
-import type { Locale } from '@almodeer/i18n';
-import { directionOf, officeSvg, type PdfRenderer } from './render';
+import { lineDirection, type Locale } from '@almodeer/i18n';
+import { officeSvg, type PdfRenderer } from './render';
 import { editedNote, periodLine, type ReportDocument, type ReportFormat, type ReportVersion } from './report';
 import { CHART_WIDTH, drawReportChart } from './reportCharts';
 
@@ -49,7 +49,7 @@ export function comparable(text: string): string {
 const BRACES = /\{\{|\}\}/;
 
 function expect(text: string, v: ReportVersion): ExpectedText {
-  return { text, language: v.language, rtl: directionOf(text, v.language === 'ar' ? 'rtl' : 'ltr') === 'rtl' };
+  return { text, language: v.language, rtl: lineDirection(text, v.language === 'ar' ? 'rtl' : 'ltr') === 'rtl' };
 }
 
 /** Every text a file in Almodeer's own layout must hold, for each version. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asHeading, detailLine, direction, formatAmountMinor, formatDate, interpolate, isolate, pluralise, splitIsolates, textDirection } from './format';
+import { asHeading, detailLine, direction, formatAmountMinor, formatDate, interpolate, isolate, lineDirection, pluralise, splitIsolates, textDirection } from './format';
 import { arabicMillions, formatMoney, formatMoneyMinor } from './moneyFormat';
 import { budgetSentence, changeSentence, codeOptionText, decisionQuestion, decisionSentence } from './moneyWords';
 
@@ -196,5 +196,16 @@ describe('the money sentences', () => {
     expect(asHeading('نرجو تدريب 60 من موظفينا قبل التشغيل. ')).toBe('نرجو تدريب 60 من موظفينا قبل التشغيل');
     expect(asHeading('Train 60 staff. Then 40 more.')).toBe('Train 60 staff. Then 40 more');
     for (const kept of ['Can you train 60 of our staff?', 'هل يمكن تدريب 60 من موظفينا؟', 'And the reports…', 'And the reports...', 'Go-live']) expect(asHeading(kept)).toBe(kept);
+  });
+});
+
+describe('a line of an Arabic document', () => {
+  it('runs right to left also where it opens with an English name, and a line that is English does not', () => {
+    expect(lineDirection('Integration complete هو المَعلَم التالي، وموعده 30 أبريل 2027.', 'rtl')).toBe('rtl');
+    expect(lineDirection('The Supplier shall deliver the portal.', 'rtl')).toBe('ltr');
+    expect(lineDirection(`Clause 8.2: ${isolate('عند قبول وثيقة تصميم الحل')}`, 'rtl')).toBe('ltr');
+    // In an English document the words themselves decide, as before.
+    expect(lineDirection('HL7 هو المعيار', 'ltr')).toBe('ltr');
+    expect(lineDirection('يلتزم المورّد بمعيار HL7', 'ltr')).toBe('rtl');
   });
 });

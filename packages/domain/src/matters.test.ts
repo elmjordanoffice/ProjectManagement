@@ -73,7 +73,7 @@ describe('managerMatters', () => {
       ['look_back', 'open', TODAY],
     ]);
     const chain = list[0]!;
-    expect(chain.kind === 'chain' && [chain.tasks.map((t) => [t.name, t.daysLate, t.owners.map((o) => o.name)]), chain.holds]).toEqual([[['document', 24, ['Yousef']], ['prototype', 28, ['Dana']]], 2]);
+    expect(chain.kind === 'chain' && [chain.tasks.map((t) => [t.name, t.daysLate, t.owners.map((o) => o.name)]), chain.holds]).toEqual([[['prototype', 28, ['Dana']], ['document', 24, ['Yousef']]], 2]);
   });
 
   it('is settled for a late task once its owner has given a day, or has been asked for one', () => {
@@ -107,7 +107,7 @@ describe('managerMatters', () => {
 
   it('says nothing of work that waits for something late: nothing can be asked of its owner yet', () => {
     const list = managerMatters(sources({ commitments: design() }));
-    expect(JSON.stringify(list.map((m) => ('tasks' in m ? m.tasks.map((t) => t.taskId) : [])))).toBe('[["document","prototype"]]');
+    expect(JSON.stringify(list.map((m) => ('tasks' in m ? m.tasks.map((t) => t.taskId) : [])))).toBe('[["prototype","document"]]');
   });
 
   it('joins a slip already being decided with the work its owner says will miss', () => {
