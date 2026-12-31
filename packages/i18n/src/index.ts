@@ -88,6 +88,7 @@ export * from './stakeholderPageWords';
 export * from './teamPageWords';
 export * from './partyPageWords';
 export * from './invitedPageWords';
+export * from './serverPageWords';
 export * from './rehearsalPageWords';
 export * from './clausePlace';
 export * from './contractPageWords';

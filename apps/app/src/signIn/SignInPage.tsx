@@ -8,11 +8,11 @@ import { Act, Acts } from '../kit/parts/Buttons';
 import { LargeThing } from '../kit/parts/LargeThing';
 import { Loading, NotLoaded } from '../kit/parts/States';
 import { Words } from '../kit/Words';
-import { Logo } from '../shell/Logo';
-import { useTurns } from '../theme/useTurns';
+import { WhichServer } from '../phone/OnPhone';
 import { domProps, useDocumentTitle, web } from '../ui/web';
 import { Development } from './Development';
 import { Example } from './Example';
+import { Top } from './Top';
 import { useSignIn } from './useSignIn';
 import { WaysIn } from './WaysIn';
 import { WhatWentWrong } from './WhatWentWrong';
@@ -72,6 +72,7 @@ export function SignInPage() {
               <Development people={config.data.devUsers} only={noAccount} going={going} wrong={wrong} onChoose={(email) => void asPerson(email)} />
             </View>
           ) : null}
+          <WhichServer />
         </View>
       </View>
     </View>
@@ -110,23 +111,6 @@ function NoWayIn({ asking, onAgain }: { asking: boolean; onAgain: () => void }) 
           {again}
         </Act>
       </Acts>
-    </View>
-  );
-}
-
-/** Whose page it is, and the other language: nobody who isn't in yet has settings to change it in. */
-function Top() {
-  const { layout, locale } = useLook();
-  const { setLocale } = useTurns();
-  const other = locale === 'ar' ? 'en' : 'ar';
-  return (
-    <View role="banner" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 20, minHeight: 44 }}>
-      <Logo width={(locale === 'ar' ? 112 : 176) * (layout === 'phone' ? 0.8 : 1)} />
-      <View {...domProps({ lang: other })}>
-        <Act small ends onPress={() => setLocale(other)}>
-          {other === 'ar' ? 'العربية' : 'English'}
-        </Act>
-      </View>
     </View>
   );
 }
