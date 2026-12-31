@@ -69,6 +69,8 @@ let pictures = 0;
 const fails: string[] = [];
 /** The step before this one failed, so the phone may stand anywhere: this one began at its own page. */
 let lost = false;
+/** How often the system had ended the app by the step before. */
+let ends = 0;
 interface How {
   /** The page it begins on, where the steps before it don't lead there. */
   at?: string | (() => Promise<string>);
@@ -88,6 +90,10 @@ async function step(name: string, does: () => Promise<unknown>, { at, letters = 
     .then(does)
     .catch((error: unknown) => (failed = error));
   const took = ((Date.now() - from) / 1000).toFixed(1);
+  const ended = phone.there() ? (phone.ended?.() ?? 0) : ends;
+  // Whatever stood on the screen before that.
+  if (ended > ends) failed = new Error(`The system ended the app, and says why at the end of this log.${failed instanceof Error ? ` ${failed.message}` : ''}`);
+  ends = ended;
   if (failed && !phone.there()) throw new Error(`The phone is gone, at “${name}” after ${took} s.`);
   // What was coming has come.
   await wait(700);
@@ -160,6 +166,17 @@ async function theTask() {
   return { hana, ...tasks.find(({ name }) => name.startsWith(TASK))! };
 }
 
+/** Whether her words stand in the field. */
+const drafted = async () => (await find(task.said.write)).holds.includes(DRAFT);
+/** Writes them there, and waits until they are all in it. */
+async function draft(): Promise<void> {
+  await write(task.said.write, DRAFT);
+  for (let i = 0; !(await drafted()); i++) {
+    if (i > 15) throw new Error(`After it was written the field holds “${(await find(task.said.write)).holds}”`);
+    await wait(1_000);
+  }
+}
+
 /** From Today to the task, as a person goes. */
 async function toTask(): Promise<void> {
   await press(m.nav.spaces.plan, { whole: true });
@@ -227,8 +244,7 @@ try {
 
   await step('a draft', async () => {
     await press(TASK);
-    await write(task.said.write, DRAFT);
-    await wait(2_000);
+    await draft();
   }, { at: SCHEDULE, letters: true });
 
   await step('the app is stopped and opened again', async () => {
@@ -258,20 +274,31 @@ try {
     await toFiles();
   }, { at: atTask });
 
+  let chosen = false;
   await step('a file is chosen', async () => {
     if (lost) await toFiles();
     await press(FILE_THERE, { further: false });
     await find(task.said.write);
     await find(FILE);
+    chosen = true;
   }, { at: atTask });
 
+  // What went wrong before says so itself. Here it is about the sending, with words and with whatever file there is.
   await step('the comment is sent with it', async () => {
+    if (!(await drafted())) {
+      console.log('Her words weren’t in the field, and are written again.');
+      await draft();
+    }
     await press(task.said.send);
     await find(DRAFT, { further: true });
-    await find(FILE, { further: true });
+    if (chosen) await find(FILE, { further: true });
+    else console.log('No file was with it.');
   }, { at: atTask, letters: true });
 
   await step('the file is opened', async () => {
+    if (!chosen) throw new Error('No file was sent.');
+    // A task that was only just opened keeps what was said folded.
+    if (lost) await press(task.said.title);
     await press(interpolate(m.task.activity.download, { name: FILE, size: '' }).trim());
     await wait(4_000);
     console.log(`In front now: ${await phone.inFront()}`);

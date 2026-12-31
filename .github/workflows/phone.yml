@@ -121,9 +121,11 @@ jobs:
       fail-fast: false
       matrix:
         look:
-          - { name: English in light, lang: en, look: light, phone: en-US 1080x2400 420 }
+          # Half as many dots each way as such phones have. Without a graphics chip this machine works out every one of them, and the app
+          # would be ended for not answering in time.
+          - { name: English in light, lang: en, look: light, phone: en-US 540x1200 210 }
           # A phone set to Arabic, as small as they are still sold: 360 by 640 points.
-          - { name: Arabic in dark, lang: ar, look: dark, phone: ar-SA 1080x1920 480 }
+          - { name: Arabic in dark, lang: ar, look: dark, phone: ar-SA 540x960 240 }
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     services:

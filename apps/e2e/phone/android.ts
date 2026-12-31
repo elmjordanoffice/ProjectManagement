@@ -51,6 +51,8 @@ export const android: Phone = {
     console.log(adb('install', '-r', file).toString().trim());
     shell(`pm clear ${APP}`);
     shell(`cmd uimode night ${dark ? 'yes' : 'no'}`);
+    // The whole walk, and not its end alone.
+    adb('logcat', '-G', '16M');
     adb('logcat', '-c');
   },
   openApp: (address) => {
@@ -82,6 +84,7 @@ export const android: Phone = {
   draw: (from, to) => void shell(`input swipe 300 ${from} 300 ${to} 800`),
   type: (words) => void shell(`input text '${words.replaceAll(' ', '%s')}'`),
   back: () => void shell('input keyevent KEYCODE_BACK'),
+  keyboard: () => shell('dumpsys input_method').includes('mInputShown=true'),
   firm: (on) => void shell(`settings put secure high_text_contrast_enabled ${on ? 1 : 0}`),
   run: () => {
     const [low, high] = [0.75, 0.3].map((part) => Math.round(android.height() * part)) as [number, number];
@@ -93,7 +96,16 @@ export const android: Phone = {
   download: (from, name) => void adb('push', from, `/sdcard/Download/${name}`),
   files: (lang) => (lang === 'ar' ? ['عرض الجذور', 'عمليات التنزيل'] : ['Show roots', 'Downloads']),
   said: () => {
-    const lines = adb('logcat', '-d', '-v', 'brief', 'ReactNativeJS:V', 'ReactNative:W', 'AndroidRuntime:E', 'libc:F', 'DEBUG:F', 'ActivityManager:E', '*:S').toString().trim().split('\n');
-    return lines.filter((line) => !line.includes('ActivityManager') || line.includes(`ANR in ${APP}`)).join('\n');
+    const lines = adb('logcat', '-d', '-v', 'time', 'ReactNativeJS:V', 'ReactNative:W', 'AndroidRuntime:E', 'libc:F', 'DEBUG:F', 'ActivityManager:E', '*:S').toString().trim().split('\n');
+    // Where the app didn't answer, the system says in the lines after it what it waited for, and what kept the phone busy.
+    let more = 0;
+    return lines
+      .filter((line) => {
+        if (!line.includes('ActivityManager')) return true;
+        more = line.includes('ANR in ') ? (line.includes(`ANR in ${APP}`) ? 40 : 0) : more - 1;
+        return more > 0;
+      })
+      .join('\n');
   },
+  ended: () => adb('logcat', '-d', '-v', 'brief', 'AndroidRuntime:E', 'ActivityManager:E', '*:S').toString().split(new RegExp(`ANR in ${APP}|Process: ${APP}`)).length - 1,
 };

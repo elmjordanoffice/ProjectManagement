@@ -47,6 +47,8 @@ export interface Phone {
   type(words: string): void | Promise<void>;
   /** The system's own way back, where the phone has one that needs nothing on the page. */
   back?(): void;
+  /** Whether the system's keyboard stands open, where that can be told. */
+  keyboard?(): boolean;
   /** The system's own switch for more contrast, which makes the glass solid. */
   firm(on: boolean): void;
   /** Runs a finger quickly down the page and up again, and says how the app kept pace, where the phone counts that. */
@@ -61,6 +63,8 @@ export interface Phone {
   done?(lang: 'en' | 'ar'): string;
   /** What the app itself had to say, its errors above all, and why the system ended it if it did. */
   said(): string;
+  /** How often the system ended the app since it was installed, because it broke off or didn't answer, where that can be told at once. */
+  ended?(): number;
   /** Lets go of the phone. */
   end?(): void;
 }
@@ -75,7 +79,13 @@ const same = (one: Spot[], other: Spot[]) => one.map(({ says, y }) => says + y).
 /** What a person does with a phone. */
 export function hands(phone: Phone) {
   /** Moves the page by a part of the screen: up, to read on, or down again. */
-  const move = (down: boolean, part = 0.5) => {
+  const move = async (down: boolean, part = 0.5) => {
+    // Over the page's lower half a finger would write. It's said, as nobody asked for a keyboard who only reads on.
+    if (phone.back && phone.keyboard?.()) {
+      console.log('The keyboard stood open where the page was to be moved, and was put away.');
+      phone.back();
+      await wait(500);
+    }
     const [low, high] = [0.68, 0.68 - part].map((y) => Math.round(phone.height() * y)) as [number, number];
     return down ? phone.draw(high, low) : phone.draw(low, high);
   };
@@ -85,7 +95,7 @@ export function hands(phone: Phone) {
    * end meanwhile, and then back to its head, for which a long page needs its time. `whole`: they stand there alone, and not in a
    * longer line.
    */
-  async function find(words: string, { further = false, within = further ? 90_000 : 30_000, whole = false }: { further?: boolean; within?: number; whole?: boolean } = {}): Promise<Spot> {
+  async function find(words: string, { further = false, within = further ? 120_000 : 30_000, whole = false }: { further?: boolean; within?: number; whole?: boolean } = {}): Promise<Spot> {
     const until = Date.now() + within;
     let down = false;
     let before: Spot[] = [];
