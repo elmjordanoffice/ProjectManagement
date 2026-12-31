@@ -591,10 +591,10 @@ As `docs/architecture.md` section 3.9 sets it:
 
 ### 9.6 How the rule is shown
 
-- **Beside the status,** on the sponsor's home, Today, Report and What the sponsor sees: the word and its stone, "Since {date}" «منذ {date}», "Last changed {date}, {time}" «آخر تغيير في {date}، {time}», and "Why" «لماذا». Under the reasons themselves, where the status's own day is already said, the line is "The dates and reasons behind it last changed {date}, {time}" «آخر تغيير في المواعيد والأسباب التي تستند إليها: {date}، {time}».
+- **Beside the status,** on the sponsor's home, Today, Report and What the sponsor sees: the word and its stone, "Since {date}" «منذ {date}», and "Why" «لماذا». Where nothing counts against the project, Today says "Nothing counts against it today" «لا يُحتسب عليه شيء اليوم». "Last changed {date}, {time}" «آخر تغيير في {date}، {time}» stands on the portfolio's page of a project, beside the day it was worked out: the day a finish date or a reason last changed is not the day the status did. Under the reasons themselves, for whoever reads them, where the status's own day is already said, the line is "The dates and reasons behind it last changed {date}, {time}" «آخر تغيير في المواعيد والأسباب التي تستند إليها: {date}، {time}».
 - **"Why"** lists the reasons that count, in the reader's words of section 9.2. For the managers it also lists, in a second group headed "Not counting yet" «لم تُحتسب بعد», the reasons that hold but have not held long enough, each with the day it counts from and how far it is: "Counts from {date} if it still holds: 3 of 10 working days so far." «يُحتسب من {date} إذا استمر، ومضت منه 3 أيام عمل من أصل 10.»
 - **"How this status is set"** opens the wording of section 9.3, the same for every reader.
-- The organisation's leaders without a project role see the status only: its word and stone, "Since" and "Last changed" (`docs/prd.md` section 3.2).
+- The organisation's leaders without a project role see the status only: its word and stone, and "Since" (`docs/prd.md` section 3.2). Their Today says that the project's own people read the reasons, offers a message to the project manager, and sets the contract's date for go-live beside it. "How this status is set" «كيف تُحدَّد هذه الحالة» opens the rule alone, without the milestone's name: they are given no reason and no forecast.
 
 ### 9.7 The project manager's note
 
@@ -1090,7 +1090,8 @@ UX-39 merges here: what changed since each person's last visit, for the sponsor 
 | The status changed, or the likely finish moved | `status_snapshot` | Everyone who reads the status; the organisation's leaders without a project role read the status word only |
 | The project manager's note | `status_note` | Those who read the note (section 9.7) |
 | A risk added or closed, or its likelihood or impact changed | The register's audit rows, through `app.changes_since` | Managers; the sponsor; team members, for risks they own or are named in |
-| A question addressed to them; an answer to a question | `decision` (addressed to, raised on, decided by and on) | The sponsor, for questions to them; the managers, for the sponsor's answers |
+| A question addressed to them | `decision` (addressed to, raised on) | The sponsor, for questions to them |
+| A decision made, the sponsor's answers among them: what was decided, by whom and why | `decision` (chosen option, reason, decided by and at) | Whoever may read the decision, by the table's own rule: the managers every one; team members and the sponsor those that name them; no one else |
 | A report prepared | `outgoing` drafts | Managers |
 | A document or report sent or shared to them | `outgoing`, through `app.shared_outgoing` | Each reader, as it is shared with them |
 | Costs entered or budget lines changed, as totals | The budget's audit rows, summed through `app.changes_since` | Managers; the sponsor |

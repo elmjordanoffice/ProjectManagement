@@ -104,7 +104,7 @@ function Here({ risks, lessonId, projectId, advice, onAdded }: { risks: readonly
             plain
             name={risk.title}
             acts={
-              <Act small said={`${w.addTo}: ${isolateName(locale, risk.title)}`} waiting={add.isPending && add.variables === risk.entryId} onPress={() => !add.isPending && add.mutate(risk.entryId)}>
+              <Act small said={interpolate(w.addToSaid, { title: isolateName(locale, risk.title) })} waiting={add.isPending && add.variables === risk.entryId} onPress={() => !add.isPending && add.mutate(risk.entryId)}>
                 {w.addTo}
               </Act>
             }

@@ -27,7 +27,7 @@ import {
   recordSprintFacts,
   recordSprintLine,
   recordSprintsLine,
-  sprintEndedText,
+  sprintsEndedTexts,
   sprintsAddedText,
   type FlowReleaseForWords,
 } from './flowWords';
@@ -185,8 +185,17 @@ describe('converting (section 15)', () => {
     expect(both((l) => stayInBacklogText(l, 4))).toEqual(['4 items not in progress stay in the backlog, as they are.', 'تبقى 4 بنود في قائمة العمل كما هي، لأنها ليست قيد التنفيذ.']);
     expect(stayInBacklogText('en', 0)).toBeNull();
     expect(sprintsAddedText('en', [])).toBeNull();
-    expect(both((l) => sprintEndedText(l, { number: 4, becomes: 'closed' }))).toEqual(['Sprint 4 closes today, as on its last day.', 'تُغلق الدورة 4 اليوم، كما تُغلق في آخر أيامها.']);
-    expect(both((l) => sprintEndedText(l, { number: 5, becomes: 'cancelled' }))).toEqual(['Sprint 5 ends before it starts.', 'تنتهي الدورة 5 قبل أن تبدأ.']);
+    const ends = (...of: [number, 'closed' | 'cancelled'][]) => (['en', 'ar'] as const).map((l) => sprintsEndedTexts(l, of.map(([number, becomes]) => ({ number, becomes }))));
+    expect(ends([4, 'closed'], [5, 'cancelled'])).toEqual([
+      ['Sprint 4 closes today, as on its last day.', 'Sprint 5 ends before it starts.'],
+      ['تُغلق الدورة 4 اليوم، كما تُغلق في آخر أيامها.', 'تنتهي الدورة 5 قبل أن تبدأ.'],
+    ]);
+    // Those that never started are one line for as long as they follow each other.
+    expect(ends([5, 'cancelled'], [6, 'cancelled'])).toEqual([['Sprints 5 to 6 end before they start.'], ['تنتهي الدورتان 5 و6 قبل أن تبدآ.']]);
+    expect(ends([4, 'closed'], [5, 'cancelled'], [6, 'cancelled'], [7, 'cancelled'], [9, 'cancelled'])).toEqual([
+      ['Sprint 4 closes today, as on its last day.', 'Sprints 5 to 7 end before they start.', 'Sprint 9 ends before it starts.'],
+      ['تُغلق الدورة 4 اليوم، كما تُغلق في آخر أيامها.', 'تنتهي الدورات من 5 إلى 7 قبل أن تبدأ.', 'تنتهي الدورة 9 قبل أن تبدأ.'],
+    ]);
     expect(both((l) => milestonesStayText(l, 2))).toEqual(['2 milestones at the top stay where they are.', 'يبقى مَعلَمان في مكانهما أعلى الجدول الزمني.']);
     expect(milestonesStayText('en', 0)).toBeNull();
     expect(both((l) => conversionSummary(l, 3))).toEqual(['3 rows of the plan change. Nothing is deleted.', 'تتغيّر 3 صفوف في الخطة، ولا يُحذف شيء.']);
@@ -218,20 +227,24 @@ describe('converting (section 15)', () => {
       'الدورة 3 · 14–25 فبراير 2027',
     ]);
     // A sprint a conversion ended before it started says so, with the conversion's day; one ended once started says it ended.
-    const never = { state: 'cancelled' as const, unit: 'items' as const, planned: null, done: null, accepted: 0, returned: 0, started: false, cancelledOn: '2027-03-10' };
+    const never = { state: 'cancelled' as const, count: null, accepted: 0, returned: 0, started: false, cancelledOn: '2027-03-10' };
     expect(both((l) => recordSprintFacts(l, { ...never, cancelReason: endedReason('en', 'step_by_step') }).join(' · '))).toEqual([
       'Not started: the work changed to Step by step on 10 March 2027.',
       `لم تبدأ: تغيّرت طريقة العمل إلى «${iso('خطوة بخطوة')}» في 10 مارس 2027.`,
     ]);
     expect(recordSprintFacts('en', { ...never, started: true, cancelReason: endedReason('ar', 'flow') })).toEqual(['Ended: the work changed to Continuous flow on 10 March 2027.']);
     expect(recordSprintFacts('en', { ...never, cancelReason: 'The client paused the work.' })).toEqual(['Not started: The client paused the work.']);
-    expect(recordSprintFacts('en', { state: 'closed', unit: 'points', planned: 20, done: 17, cancelReason: null, accepted: 3, returned: 1 })).toEqual(['Done: 17 of 20 points', '3 accepted, 1 returned']);
-    expect(recordSprintFacts('ar', { state: 'cancelled', unit: 'items', planned: null, done: null, cancelReason: 'The work changed to Step by step.', accepted: 0, returned: 0 })).toEqual([
+    expect(recordSprintFacts('en', { state: 'closed', count: { unit: 'points', done: 17, total: 20, added: 0 }, cancelReason: null, accepted: 3, returned: 1 })).toEqual(['Done: 17 of 20 points', '3 accepted, 1 returned']);
+    expect((['en', 'ar'] as const).map((l) => recordSprintFacts(l, { state: 'closed', count: { unit: 'points', done: 7, total: 21, added: 2 }, cancelReason: null, accepted: 0, returned: 0 }))).toEqual([
+      ['Done: 7 of 21 points', '2 points were added on the way'],
+      ['المنجز: 7 من 21 نقطة', 'أُضيفت نقطتان في أثناء الدورة'],
+    ]);
+    expect(recordSprintFacts('ar', { state: 'cancelled', count: null, cancelReason: 'The work changed to Step by step.', accepted: 0, returned: 0 })).toEqual([
       `انتهت: ${iso(endedReason('ar', 'step_by_step'))}`,
     ]);
     expect(endedReason('ar', 'step_by_step')).toBe(`تغيّرت طريقة العمل إلى «${FSI}خطوة بخطوة${PDI}».`);
     // Written by a conversion in one language, it reads in the reader's; a reason a person typed stays as typed.
-    const ended = (reason: string) => ({ state: 'cancelled' as const, unit: 'items' as const, planned: null, done: null, cancelReason: reason, accepted: 0, returned: 0 });
+    const ended = (reason: string) => ({ state: 'cancelled' as const, count: null, cancelReason: reason, accepted: 0, returned: 0 });
     expect(recordSprintFacts('ar', ended(endedReason('en', 'flow')))).toEqual([`انتهت: ${iso(endedReason('ar', 'flow'))}`]);
     expect(recordSprintFacts('en', ended(endedReason('ar', 'mixed')))).toEqual(['Ended: The work changed to Mixed.']);
     expect(recordSprintFacts('ar', ended('The client paused the work.'))).toEqual([`انتهت: ${iso('The client paused the work.')}`]);

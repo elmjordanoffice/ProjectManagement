@@ -285,7 +285,7 @@ export interface SprintsBlock {
   key: 'sprints';
   sprint: { id: string; number: number; name: string | null; goal: string | null; startsOn: string; endsOn: string; state: 'active' | 'closed' };
   unit: CountUnit;
-  /** Figure keys: done, scope, carried, accepted, returned. */
+  /** Figure keys: done, scope, carried, accepted, returned; and added, of a sprint that closed with something that came in after its start. */
   figures: Record<string, string>;
   /** The sprint's items for this audience, with their tags: done, carried, accepted, returned, added. */
   rows: ContentRow[];

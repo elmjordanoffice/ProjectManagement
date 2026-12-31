@@ -1,6 +1,6 @@
 /** An Android phone on a line (`adb`), a real one or the emulator. */
 import { execFileSync } from 'node:child_process';
-import { APP, bare, PAGES, wait, type Phone, type Spot } from './phone';
+import { APP, bare, PAGES, wait, type Frames, type Phone, type Spot } from './phone';
 
 const adb = (...args: string[]): Buffer => execFileSync('adb', args, { maxBuffer: 64_000_000, timeout: 120_000, stdio: ['ignore', 'pipe', 'pipe'] });
 const shell = (command: string): string => adb('shell', command).toString();
@@ -35,6 +35,12 @@ async function onScreen(): Promise<Spot[]> {
   return [];
 }
 
+/** The system's own count of the app's pictures since it was last told to forget them. The first count is the whole app's, those after it one window's. */
+export function frames(text: string): Frames {
+  const took = [...(/^HISTOGRAM:(.*)$/m.exec(text)?.[1] ?? '').matchAll(/(\d+)ms=(\d+)/g)].map(([, ms, many]) => [Number(ms), Number(many)] as const);
+  return { took: new Map(took.filter(([, many]) => many)), late: Number(/^Janky frames: (\d+)/m.exec(text)?.[1] ?? 0) };
+}
+
 /** The screen's height in its own points. */
 let tall = 0;
 let opened = 0;
@@ -49,7 +55,14 @@ export const android: Phone = {
   },
   openApp: (address) => {
     shell(`am force-stop ${APP}`);
-    opened = Number(shell('echo $(($(date +%s%N)/1000000))'));
+    // Whatever else on the phone doesn't answer has a window of the system's over ours, which goes with it.
+    const hung = /mCurrentFocus=.*Application Not Responding: ([\w.]+)/.exec(shell('dumpsys window displays'))?.[1];
+    if (hung) {
+      console.log(`${hung} didn’t answer, and was stopped.`);
+      shell(`am force-stop ${hung}`);
+    }
+    // The phone's own shell counts no further than 32 bits.
+    opened = Number(shell('date +%s%N').trim().slice(0, 13));
     const at = address ? `-a android.intent.action.VIEW -d '${PAGES}${address}' ` : '';
     return `The system had the app’s first picture after ${/TotalTime: (\d+)/.exec(shell(`am start -W ${at}-n ${APP}/.MainActivity`))?.[1] ?? '?'} ms.`;
   },
@@ -69,8 +82,18 @@ export const android: Phone = {
   draw: (from, to) => void shell(`input swipe 300 ${from} 300 ${to} 800`),
   type: (words) => void shell(`input text '${words.replaceAll(' ', '%s')}'`),
   back: () => void shell('input keyevent KEYCODE_BACK'),
+  firm: (on) => void shell(`settings put secure high_text_contrast_enabled ${on ? 1 : 0}`),
+  run: () => {
+    const [low, high] = [0.75, 0.3].map((part) => Math.round(android.height() * part)) as [number, number];
+    shell(`dumpsys gfxinfo ${APP} reset`);
+    for (const [from, to] of [[low, high], [high, low]] as const) shell(`for i in 1 2 3 4 5; do input swipe 300 ${from} 300 ${to} 250; done`);
+    return frames(shell(`dumpsys gfxinfo ${APP}`));
+  },
   inFront: () => /topResumedActivity=.*? ([\w.]+)\//.exec(shell('dumpsys activity activities'))?.[1] ?? '(none)',
   download: (from, name) => void adb('push', from, `/sdcard/Download/${name}`),
   files: (lang) => (lang === 'ar' ? ['عرض الجذور', 'عمليات التنزيل'] : ['Show roots', 'Downloads']),
-  said: () => adb('logcat', '-d', '-v', 'brief', 'ReactNativeJS:V', 'ReactNative:W', 'AndroidRuntime:E', 'libc:F', 'DEBUG:F', '*:S').toString().trim(),
+  said: () => {
+    const lines = adb('logcat', '-d', '-v', 'brief', 'ReactNativeJS:V', 'ReactNative:W', 'AndroidRuntime:E', 'libc:F', 'DEBUG:F', 'ActivityManager:E', '*:S').toString().trim().split('\n');
+    return lines.filter((line) => !line.includes('ActivityManager') || line.includes(`ANR in ${APP}`)).join('\n');
+  },
 };

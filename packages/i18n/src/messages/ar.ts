@@ -28,6 +28,7 @@ import { scopePageAr } from './scopePageAr';
 import { stagesViewAr } from './stagesViewAr';
 import { closureAr } from './closureAr';
 import { dayAr } from './dayAr';
+import { handAr } from './handAr';
 import { allDayAr } from './allDayAr';
 import { callDayAr } from './callDayAr';
 import { mineDayAr } from './mineDayAr';
@@ -2504,6 +2505,7 @@ export const ar: Messages = {
   benefits: benefitsAr,
   closure: closureAr,
   day: dayAr,
+  hand: handAr,
   allDay: allDayAr,
   callDay: callDayAr,
   mineDay: mineDayAr,

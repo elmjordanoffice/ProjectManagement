@@ -26,7 +26,7 @@ export function sidesOf(between: Between, byId: ReadonlyMap<string, Piece>, w: P
   const stands = (p: Piece, mine: boolean): SidesPiece['stands'] => {
     if (p.state === 'done') return { words: w.done, tone: 'mute' };
     if (p.delivered) return { words: w.delivered, tone: 'mute' };
-    if (mine) return p.state === 'late' ? { words: cw.lateBy(p.lateBy), tone: 'late' } : null;
+    if (mine) return p.state === 'late' ? { words: cw.lateBy(p.lateBy, p.milestone), tone: 'late' } : null;
     const n = behindUs(p, byId);
     return n ? { words: w.waitsOf(n), tone: 'risk' } : null;
   };

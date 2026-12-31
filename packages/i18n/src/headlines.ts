@@ -1085,6 +1085,11 @@ export const headlines = {
       ({ n }) => [atStart(n, 'lesson fits', 'lessons fit'), 'this project'],
       ({ n }) => [`${counted(n, ['درس', 'درسان', 'دروس', 'درسًا', 'درس'])} ${pick(n, ['يناسب', 'يناسبان', 'تناسب', 'تناسب'])}`, 'هذا المشروع'],
     ),
+    /** Lessons of other projects that no manager has answered yet. */
+    toAnswer: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'lesson waits', 'lessons wait'), 'for an answer'],
+      ({ n }) => [counted(n, LESSON), 'بانتظار الرد'],
+    ),
     /** Every lesson that fits has been used or answered. */
     used: form<{ n: number }>(
       ({ n }) => [atStart(n, 'lesson used', 'lessons used'), 'on this project'],

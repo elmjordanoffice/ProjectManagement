@@ -1,4 +1,4 @@
-import { ar, asHeading, commitmentPageWords, contractPageWords, contractPaperWords, dayWords, decisionPageWords, documentsPageWords, en, factsPageWords, frameWords, interpolate, isolate, kickoffPageWords, outgoingPageWords, paperWords, partsWords, planHomeWords, planPageWords, questionWords, reviewPageWords, riskPageWords, runWords, scheduleWords, sponsorDayWords, taskPanelWords, tasksWords, waitWords, whatIfPageWords } from '@almodeer/i18n';
+import { ar, asHeading, budgetPageWords, commitmentPageWords, contractPageWords, contractPaperWords, dayWords, decisionPageWords, documentsPageWords, en, factsPageWords, frameWords, interpolate, isolate, kickoffPageWords, outgoingPageWords, paperWords, partsWords, planHomeWords, planPageWords, questionWords, reviewPageWords, riskPageWords, runWords, scheduleWords, sponsorDayWords, taskPanelWords, tasksWords, waitWords, whatIfPageWords } from '@almodeer/i18n';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -975,7 +975,8 @@ for (const locale of ['en', 'ar'] as const) {
 
       test('the finance import, with a row that matches no line', async ({ page }) => {
         await signInAs(page, USERS.layla.email, '/plan/budget?view=costs');
-        await page.getByRole('button', { name: m.money.budget.importCosts, exact: true }).click();
+        // The month that is awaited has the import on its own row.
+        await page.getByRole('button', { name: budgetPageWords(locale).costs.importSaid.split('{month}')[0]! }).click();
         const sheet = page.getByRole('dialog', { name: m.money.budget.importTitle });
         const chooser = page.waitForEvent('filechooser');
         await sheet.getByRole('button', { name: m.money.budget.chooseFile, exact: true }).click();

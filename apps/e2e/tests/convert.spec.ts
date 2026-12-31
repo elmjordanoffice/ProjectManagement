@@ -76,7 +76,7 @@ test('F18: Jabal Sahr from Step by step to Mixed and back, everything as it was,
   sheet = page.getByRole('dialog', { name: 'Way of working' });
   await sheet.getByRole('radio', { name: /^Step by step/ }).check();
   await expect(sheet.getByTestId('convert-preview').getByText(BOOKING, { exact: true })).toBeVisible();
-  await expect(sheet.getByText('Sprint 1 ends before it starts.')).toBeVisible();
+  await expect(sheet.getByText('Sprints 1 to 3 end before they start.')).toBeVisible();
   await sheet.getByRole('button', { name: 'Change to Step by step' }).click();
   await expect(page.getByText(/^From Mixed to Step by step, on 10\sMarch\s2027 by Layla Haddad/)).toBeVisible();
 
