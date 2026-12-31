@@ -11,11 +11,10 @@ import { useScroller } from './frame/FrameTop';
 import { PIECE, TOP_BAR, TopBar, useHeadGrowth } from './frame/TopBar';
 import { PageInFrameContext, useKeptClear } from './frame/room';
 import { Fade } from './Fade';
-import { Ground, useGround } from './Ground';
-import { Veil } from './frame/Glass';
+import { Ground } from './Ground';
 import type { Way } from './hand';
 import { Speaks, useLook, type Look } from './look';
-import { PageGround } from './PageGround';
+import { GroundBehind, PageGround } from './PageGround';
 import { AsPage } from './tiles/look';
 import { useHeadRoom } from './tiles/TilePage';
 import { useEdges } from './tiles/useEdges';
@@ -145,7 +144,6 @@ function OnGround({ name, state, steps, version, back, end, outline, language, l
   const { width, ...measured } = useRealWidth(window.width - start - far);
   const page = useMemo<Page>(() => ({ width, wide: width / scale >= WIDE, pad: bandPad[layout] }), [width, scale, layout]);
   const scroller = useScroller(scrollRef);
-  const ground = useGround();
   const frame = useContext(PageInFrameContext);
   const dock = footAlone ? null : frame.dock;
   const kept = useKeptClear();
@@ -194,7 +192,7 @@ function OnGround({ name, state, steps, version, back, end, outline, language, l
     <TopBar back={back ? <PhoneBack {...back} /> : null} head={<PaperHead name={name} state={state} />} end={end} height={bar} onHeight={setBar} within />
   ) : (
     <View style={web({ position: 'sticky', top: -HEAD.under, zIndex: 12 })}>
-      {passes ? <Veil ground={ground} height={HEAD.height} /> : null}
+      {passes ? <GroundBehind above={HEAD.under} /> : null}
       <View {...slides} style={{ paddingStart: start + sides, paddingEnd: far + sides, direction: dir }}>
         <View style={{ width: '100%', minHeight: HEAD.height, paddingTop: 17, flexDirection: 'row', alignItems: 'center', columnGap: layout === 'desktop' ? 20 : 12, ...(large ? { flexWrap: 'wrap', rowGap: 4, paddingBottom: 8 } : null) }}>
           {back ? <BackTo {...back} /> : null}
