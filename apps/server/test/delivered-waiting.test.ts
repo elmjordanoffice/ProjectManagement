@@ -7,6 +7,7 @@
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { strFromU8, unzipSync } from 'fflate';
+import { DEMO } from '@almodeer/db';
 import { playedToday, type Person, type PlayedToday } from './today-all-setup';
 
 const NAME = 'Solution design accepted';
@@ -220,6 +221,8 @@ describe('the sheet for a meeting with the client, and the brief for a call', ()
     await layla.plan.addTask.mutate({ projectId: P, name: EXTRA, duration: 3 });
     const extra = await planned(EXTRA);
     await layla.plan.updateTask.mutate({ taskId: extra.id, version: extra.version, owedToPartyId: (await layla.commitments.list.query({ projectId: P })).commitments.find((c) => c.taskId === taskId)!.owedToPartyId });
+    // Somebody has it: work with no owner is no commitment of ours yet.
+    await layla.plan.assign.mutate({ taskId: extra.id, assignees: [{ personId: DEMO.people.yousef, allocation: 100 }], expected: [] });
     try {
       const page = await theirPage();
       const none = { or: null, delivery: null };
