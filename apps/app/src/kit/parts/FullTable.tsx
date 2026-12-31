@@ -245,8 +245,12 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, 
   const slider = useAnimatedRef<Animated.ScrollView>();
   const goOn = () => {
     const next = nextOn(wides, past, far);
-    if (isWeb) nodeOf(roller.current)?.scrollTo({ left: rtl ? -next : next, behavior: still ? 'auto' : 'smooth' });
-    else slider.current?.scrollTo({ x: rtl ? far - next : next, animated: !still });
+    const node = isWeb ? nodeOf(roller.current) : null;
+    if (!node) return slider.current?.scrollTo({ x: rtl ? far - next : next, animated: !still });
+    // Only this press goes there smoothly: what puts the table back in its place does it at once.
+    node.style.scrollBehavior = still ? '' : 'smooth';
+    node.scrollLeft = rtl ? -next : next;
+    node.style.scrollBehavior = '';
   };
 
   const order = (next: Sort | null) => {
