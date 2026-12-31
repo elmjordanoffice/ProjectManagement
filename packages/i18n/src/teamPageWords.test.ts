@@ -26,3 +26,8 @@ it('counts the people whose columns lie past the edge, in each language’s own 
   expect([en.morePeopleOf(1), en.morePeopleOf(3)]).toEqual(['1 more person', '3 more people']);
   expect([1, 2, 3, 11].map(ar.morePeopleOf)).toEqual(['شخص آخر', 'شخصان آخران', '3 أشخاص آخرين', '11 شخصًا آخر']);
 });
+
+it('counts who is on the project after the page’s name, People, without saying it again', () => {
+  expect([en.crewOf(11, 3), en.crewOf(1, 1)]).toEqual(['11 in 3 parties', '1 in 1 party']);
+  expect([ar.crewOf(11, 3), ar.crewOf(2, 2)]).toEqual(['11 في 3 أطراف', '2 في طرفين']);
+});

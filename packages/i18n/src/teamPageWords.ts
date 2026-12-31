@@ -13,9 +13,8 @@ const plural = (p: Plural): Plural => p;
 
 const words = {
   en: {
-    /** Who is on it, where the page's own line says what waits. */
-    crew: '{people}, {parties}',
-    crewPeople: plural({ one: '1 person', other: '{count} people' }),
+    /** How many are on it, right after the page's name, "People", where what it says first is what waits. */
+    crew: '{people} in {parties}',
     crewParties: plural({ one: '1 party', other: '{count} parties' }),
     many: 'More planned than their weeks hold',
     noAccount: 'Can’t sign in yet',
@@ -216,9 +215,8 @@ const words = {
     },
   },
   ar: {
-    crew: '{people}، {parties}',
-    crewPeople: plural({ one: 'شخص واحد', two: 'شخصان', few: '{count} أشخاص', many: '{count} شخصًا', other: '{count} شخص' }),
-    crewParties: plural({ one: 'طرف واحد', two: 'طرفان', few: '{count} أطراف', many: '{count} طرفًا', other: '{count} طرف' }),
+    crew: '{people} في {parties}',
+    crewParties: plural({ one: 'طرف واحد', two: 'طرفين', few: '{count} أطراف', many: '{count} طرفًا', other: '{count} طرف' }),
     many: 'عمل يفوق أيام أسابيعهم',
     noAccount: 'الدخول غير متاح بعد',
     you: 'أنت',
@@ -442,7 +440,7 @@ export function teamPageWords(locale: Locale, today: string) {
     day,
     /** Over a drawing's weeks, where a month's whole name has no room. */
     shortDay: (on: string) => formatDate(locale, on, 'short'),
-    crewOf: (people: number, parties: number) => interpolate(w.crew, { people: pluralise(locale, w.crewPeople, people), parties: pluralise(locale, w.crewParties, parties) }),
+    crewOf: (people: number, parties: number) => interpolate(w.crew, { people: formatNumber(locale, people), parties: pluralise(locale, w.crewParties, parties) }),
     sideOf: (side: string, people: string) => interpolate(w.side, { side, people }),
     actOf: (act: string, name: string) => interpolate(w.of, { act, name: isolateName(locale, name) }),
     messageToOf: (name: string) => named(w.messageTo, name),

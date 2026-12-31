@@ -65,9 +65,9 @@ const SCREENS: ({ path: string } & ({ title: { en: string | RegExp; ar: string |
   { path: '/run/commitments', title: { en: 'Commitments', ar: 'الالتزامات' } },
   { path: '/run/commitments?view=list', title: { en: 'All commitments', ar: 'كل الالتزامات' } },
   { path: '/plan/contract?view=dates', page: { en: 'Contract', ar: 'العقد' } },
-  { path: '/plan/team', page: { en: 'Team and roles', ar: 'الفريق والأدوار' } },
+  { path: '/plan/team', page: { en: 'People', ar: 'الأشخاص' } },
   // The register pages and their views (docs/spaces-and-registers.md section 3.3).
-  { path: '/plan/team?view=responsibilities', page: { en: 'Team and roles', ar: 'الفريق والأدوار' } },
+  { path: '/plan/team?view=responsibilities', page: { en: 'People', ar: 'الأشخاص' } },
   { path: '/plan/team/table', title: { en: 'Responsibilities', ar: 'المسؤوليات' } },
   { path: '/plan/scope', title: DELIVERED },
   { path: '/plan/scope?view=benefits', title: { en: /^(Benefits are measured after go-\u2060?live|No benefits yet)$/, ar: /^(تُقاس المنافع بعد التشغيل|لا منافع بعد)$/ } },
@@ -279,7 +279,7 @@ for (const locale of ['en', 'ar'] as const) {
       test('search’s results, the shortcuts sheet, a person’s sheet, a party’s page and the filter menu', async ({ page }) => {
         const en = locale === 'en';
         await signInAs(page, USERS.layla.email, '/plan/team');
-        await expectPage(page, en ? 'Team and roles' : 'الفريق والأدوار');
+        await expectPage(page, en ? 'People' : 'الأشخاص');
         await page.keyboard.press('Control+k');
         await page.getByRole('combobox').fill('design');
         await expect(page.getByRole('option').first()).toBeVisible();
@@ -793,11 +793,13 @@ for (const locale of ['en', 'ar'] as const) {
         await signInAs(page, USERS.layla.email, '/plan/documents');
         const plan = page.getByRole('navigation', { name: m.nav.mainNavigation }).getByRole('link', { name: m.nav.spaces.plan, exact: true });
         await expect(plan).toHaveAttribute('aria-current', 'true');
+        // The files are the second view of Contract.
+        await expect(page.getByRole('main').getByRole('group', { name: m.nav.views, exact: true }).getByRole('button', { name: m.nav.documents, exact: true })).toHaveAttribute('aria-pressed', 'true');
         await check(page);
         // The rail holds the spaces, and a space's own screen its pages.
         await plan.click();
-        await expect(plansPages(page, locale)).toHaveCount(3);
-        await expect(plansPages(page, locale).getByRole('link', { name: m.nav.documents, exact: true })).toBeVisible();
+        await expect(plansPages(page, locale)).toHaveCount(2);
+        await expect(plansPages(page, locale).getByRole('link', { name: m.nav.contract, exact: true })).toBeVisible();
         await check(page);
         await page.setViewportSize({ width: 390, height: 844 });
         await page.goto('/plan/documents?view=reading');

@@ -179,13 +179,20 @@ export function plansPages(page: Page, locale: Locale = 'en'): Locator {
   return page.getByRole('main').getByRole('list', { name: planHomeWords(locale, '2027-01-01').rests.title, exact: true });
 }
 
-/** Their names, in the order they stand in. */
-export async function plansPageNames(page: Page): Promise<string[]> {
-  const lists = plansPages(page);
-  await expect(lists.getByRole('link').first()).toBeVisible();
-  const said = await Promise.all((await lists.all()).map((list) => list.ariaSnapshot()));
-  return said.flatMap((list) => [...list.matchAll(/- link "([^"]+)"/g)].map(([, name]) => name!));
+/** A page's way in such a list, by the page's name. On a phone the way is a tile, which says one fact of the page under its name. */
+export const pageIn = (list: Locator, name: string): Locator => list.getByRole('link').filter({ has: list.page().getByText(name, { exact: true }) });
+
+/** The names in such a list, in the order they stand in: the first line of each way. */
+export async function namesOfPages(list: Locator): Promise<string[]> {
+  await expect(list.getByRole('link').first()).toBeVisible();
+  return (await list.getByRole('link').allInnerTexts()).map((said) => said.split('\n')[0]!.replaceAll('\u00a0', ' ').replaceAll('\u2060', '').trim());
 }
+
+/** Plan's pages by their names. */
+export const plansPageNames = (page: Page): Promise<string[]> => namesOfPages(plansPages(page));
+
+/** Another view of the page that is open, by its name: the underlined words under what the page says. */
+export const viewOf = (page: Page, name: string): Locator => page.getByRole('main').getByRole('group', { name: 'Views', exact: true }).getByRole('button', { name, exact: true });
 
 /** The button at the head of the frame, named after what the person is in: a project, all of theirs, or an organisation. Its menu holds their projects. */
 export function projectButton(page: Page, name: string): Locator {
@@ -839,7 +846,7 @@ export async function exportFromPanel(page: Page, open: Locator, format: 'Excel'
   return { name: done.suggestedFilename(), bytes: await readFile((await done.path())!) };
 }
 
-/** An entry in the list of Risks and issues, by its title; in one group of it, by when it bites. */
+/** An entry in the list of Risks, by its title; in one group of it, by when it bites. */
 export function listedEntry(page: Page, title: string, group?: string): Locator {
   const within = group ? page.getByRole('region', { name: group, exact: true }) : page.getByRole('region').getByRole('list');
   return within.getByRole('button').filter({ hasText: title }).first();
