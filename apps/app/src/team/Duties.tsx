@@ -6,7 +6,7 @@ import { Face } from '../drawings';
 import { Act, Acts, AtEnd, Band, Done, Facts, Field, Go, Heading, LargeThing, Lines, Loading, Nothing, NotLoaded, NotSaved, Panel, Row, Rows, Second, Target, Unfolds, useLanding, useLook, usePage, useTell, Words } from '../kit';
 import { useCommitments } from '../commitments/data';
 import { toChoose } from '../lib/toChoose';
-import { useDeliverables, useGaps, useLetters, useManagesRegisters, type Letter } from '../registers/data';
+import { useDeliverables, useGaps, useLetters, useManagesRegisters, type DeliverablesData, type Letter } from '../registers/data';
 import { ExportOf } from '../registers/log/ExportOf';
 import { useShut } from '../state/goOn';
 import { useDid } from '../state/history';
@@ -47,7 +47,7 @@ export function useDuties(read: Pick<TeamRead, 'parties' | 'today'>): { of: Duti
     const named = new Map(parties.flatMap((party) => party.people.map((person) => [person.id, { person, party }] as const)));
     const onProject = new Set([...parties.flatMap((party) => toChoose(party.people)).map((p) => p.id), ...letters.data.letters.filter((l) => l.person.onProject).map((l) => l.person.id)]);
     const due = new Map((owed.data?.commitments ?? []).map((c) => [c.taskId, c]));
-    const near = new Map((deliverables.data?.deliverables ?? []).map((d) => [`deliverable:${d.key}`, d.suggested] as const));
+    const near = new Map<string, DeliverablesData['deliverables'][number]['suggested']>((deliverables.data?.deliverables ?? []).map((d) => [`deliverable:${d.key}`, d.suggested] as const));
     return {
       duties: dutiesOf({ deliverables: manages ? deliverables.data!.deliverables : null, letters: letters.data.letters, onProject, gaps: gaps.data ?? null }),
       drafts: letters.data.drafts,
@@ -70,12 +70,11 @@ export function useDuties(read: Pick<TeamRead, 'parties' | 'today'>): { of: Duti
 type Beside = { what: 'change'; key: string } | { what: 'aside'; draft: Letter } | { what: 'export' };
 
 /** Who answers for each deliverable, and a press away who does it, who is asked and who is told. */
-export function Duties({ read, w, end, tools }: { read: TeamRead; w: TeamPageWords; end: ReactNode; tools: ReactNode }) {
+export function Duties({ read, w, tools }: { read: TeamRead; w: TeamPageWords; tools: ReactNode }) {
   const { of, error, retry } = useDuties(read);
-  if (of) return <Shown read={read} of={of} w={w} end={end} tools={tools} />;
+  if (of) return <Shown read={read} of={of} w={w} tools={tools} />;
   return (
     <Framed
-      end={end}
       top={
         error ? <NotLoaded error={error} onRetry={retry} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 5 }]} />
       }
@@ -83,7 +82,7 @@ export function Duties({ read, w, end, tools }: { read: TeamRead; w: TeamPageWor
   );
 }
 
-function Shown({ read, of, w, end, tools }: { read: TeamRead; of: DutiesRead; w: TeamPageWords; end: ReactNode; tools: ReactNode }) {
+function Shown({ read, of, w, tools }: { read: TeamRead; of: DutiesRead; w: TeamPageWords; tools: ReactNode }) {
   const { locale, m } = useLook();
   const tell = useTell();
   const did = useDid();
@@ -128,7 +127,6 @@ function Shown({ read, of, w, end, tools }: { read: TeamRead; of: DutiesRead; w:
   return (
     <>
       <Framed
-        end={end}
         top={
           <>
             <LargeThing says={dutiesHeadline({ locale, today: read.today }, of.duties, of.manages)} />

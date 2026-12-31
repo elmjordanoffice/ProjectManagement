@@ -13,7 +13,11 @@ const plural = (p: Plural): Plural => p;
 
 const words = {
   en: {
-    shut: plural({ one: 'One can’t sign in yet', other: '{count} can’t sign in yet' }),
+    /** Who is on it, where the page's own line says what waits. */
+    crew: '{people}, {parties}',
+    crewPeople: plural({ one: '1 person', other: '{count} people' }),
+    crewParties: plural({ one: '1 party', other: '{count} parties' }),
+    many: 'More planned than their weeks hold',
     noAccount: 'Can’t sign in yet',
     you: 'You',
     views: { label: 'What is shown', team: 'Team', duties: 'Responsibilities', more: 'More' },
@@ -213,7 +217,10 @@ const words = {
     },
   },
   ar: {
-    shut: plural({ one: 'شخص واحد لا يمكنه الدخول بعد', two: 'شخصان لا يمكنهما الدخول بعد', few: '{count} أشخاص لا يمكنهم الدخول بعد', many: '{count} شخصًا لا يمكنهم الدخول بعد', other: '{count} شخص لا يمكنهم الدخول بعد' }),
+    crew: '{people}، {parties}',
+    crewPeople: plural({ one: 'شخص واحد', two: 'شخصان', few: '{count} أشخاص', many: '{count} شخصًا', other: '{count} شخص' }),
+    crewParties: plural({ one: 'طرف واحد', two: 'طرفان', few: '{count} أطراف', many: '{count} طرفًا', other: '{count} طرف' }),
+    many: 'عمل يفوق أيام أسابيعهم',
     noAccount: 'الدخول غير متاح بعد',
     you: 'أنت',
     views: { label: 'ما يظهر', team: 'الفريق', duties: 'المسؤوليات', more: 'المزيد' },
@@ -235,7 +242,7 @@ const words = {
       title: 'العمل المخطط كل أسبوع، مقابل {line}',
       line: plural({ one: 'يوم واحد', two: 'يومين', few: '{count} أيام', many: '{count} يومًا', other: '{count} يوم' }),
       varied: 'الأيام المتاحة',
-      none: 'لا عمل مخططًا',
+      none: 'لا مهام مخططة',
       over: plural({
         one: 'أكثر من {line} في أسبوع واحد: {most} في أسبوع {date}',
         two: 'أكثر من {line} في أسبوعين، وأقصاها {most} في أسبوع {date}',
@@ -243,7 +250,7 @@ const words = {
         many: 'أكثر من {line} في {count} أسبوعًا، وأقصاها {most} في أسبوع {date}',
         other: 'أكثر من {line} في {count} أسبوع، وأقصاها {most} في أسبوع {date}',
       }),
-      days: plural({ one: 'متأخر يومًا واحدًا', two: 'متأخر يومين', few: 'متأخر {count} أيام', many: 'متأخر {count} يومًا', other: 'متأخر {count} يوم' }),
+      days: plural({ one: 'متأخرة يومًا واحدًا', two: 'متأخرة يومين', few: 'متأخرة {count} أيام', many: 'متأخرة {count} يومًا', other: 'متأخرة {count} يوم' }),
       late: '، ولم يُخطط له من جديد.',
       undated: 'لم يُخطط له من جديد.',
       more: plural({ one: 'ومثله عمل آخر', two: 'ومثله عملان آخران', few: 'ومثله {count} أعمال أخرى', many: 'ومثله {count} عملًا آخر', other: 'ومثله {count} عمل آخر' }),
@@ -437,7 +444,7 @@ export function teamPageWords(locale: Locale, today: string) {
     day,
     /** Over a drawing's weeks, where a month's whole name has no room. */
     shortDay: (on: string) => formatDate(locale, on, 'short'),
-    shutOf: (n: number) => pluralise(locale, w.shut, n),
+    crewOf: (people: number, parties: number) => interpolate(w.crew, { people: pluralise(locale, w.crewPeople, people), parties: pluralise(locale, w.crewParties, parties) }),
     sideOf: (side: string, people: string) => interpolate(w.side, { side, people }),
     actOf: (act: string, name: string) => interpolate(w.of, { act, name: isolateName(locale, name) }),
     messageToOf: (name: string) => named(w.messageTo, name),
