@@ -68,8 +68,8 @@ async function upload(who: Who, route: string, name: string, bytes: Uint8Array, 
   return { status: res.status, body: (await res.json()) as Record<string, unknown> };
 }
 
-const download = async (url: string) => {
-  const res = await built.app.fetch(new Request(`http://localhost:8787${url}`));
+const download = async (url: string, { app } = built) => {
+  const res = await app.fetch(new Request(`http://localhost:8787${url}`));
   return { status: res.status, bytes: new Uint8Array(await res.arrayBuffer()), type: res.headers.get('content-type') };
 };
 
@@ -491,6 +491,46 @@ describe('the live link (C5)', { timeout: 60_000 }, () => {
     const fresh = await api('layla').reportDelivery.makeLink.mutate({ id, days: 30 });
     expect(await stateOf(fresh.linkId)).toBe('live');
     expect(await opened(fresh.url)).toMatchObject({ words: expect.stringContaining(after) });
+  });
+});
+
+describe('the day a report was approved, for whoever opens its live link', { timeout: 60_000 }, () => {
+  // On the real calendar: the day comes from the project's time zone alone, and not from the date the other tests are pinned to.
+  let real: ReturnType<typeof createApp>;
+  beforeAll(() => {
+    real = createApp(loadEnv(baseEnv), pools, { ai: () => ({ available: false, reason: 'off', effort: 'high' }) });
+  });
+  afterAll(async () => {
+    await real?.pdf.stop();
+  });
+
+  it.each([
+    { place: 'Riyadh, already the next day', zone: 'Asia/Riyadh', at: '2027-03-08T23:30:00Z', day: '2027-03-09', said: '9 March 2027' },
+    { place: 'New York, still the day before', zone: 'America/New_York', at: '2027-03-09T02:30:00Z', day: '2027-03-08', said: '8 March 2027' },
+  ])('is the day it was in $place, on its page and in its PDF', async ({ zone, at, day, said }) => {
+    const id = REPORT_FILES.client;
+    const approval = (await run('select id, approved_at from outgoing_approval where outgoing_id = $1 order by approved_at desc, id desc limit 1', [id])).rows[0];
+    const was = (await run('select time_zone from project where id = $1', [DEMO.project])).rows[0].time_zone as string;
+    const setTo = async (timeZone: string, approvedAt: Date | string) => {
+      await run('update project set time_zone = $2 where id = $1', [DEMO.project, timeZone]);
+      await run('update outgoing_approval set approved_at = $2 where id = $1', [approval.id, approvedAt]);
+      // A file made of the approval is kept, and would go on saying the day it said.
+      await run('delete from report_file where report_id = $1', [id]);
+    };
+    const { url } = await api('layla').reportDelivery.makeLink.mutate({ id, days: 7 });
+    const token = url.split('/r/')[1]!;
+    const anyone = clientFor(real.app, null);
+    await setTo(zone, at);
+    try {
+      const page = await anyone.liveLink.open.mutate({ token });
+      const file = await download((await anyone.liveLink.file.mutate({ token, language: 'en' }))!.url, real);
+      const read = await readPdf(file.bytes);
+      if (!page.available || 'refused' in read) throw new Error('unavailable');
+      const words = read.paragraphs.map((p) => p.text).join(' ').replace(/\s+/g, ' ');
+      expect({ page: page.approvedOn, file: /Approved by Layla Haddad,? (?:on )?(\d+ \w+ \d{4})/.exec(words)?.[1] ?? words }).toEqual({ page: day, file: said });
+    } finally {
+      await setTo(was, approval.approved_at);
+    }
   });
 });
 

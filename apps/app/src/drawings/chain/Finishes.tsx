@@ -120,8 +120,8 @@ export function Finishes({ today, label, projects, alone = false, onList }: Fini
               ) : null}
               {!p.lost && p.status ? (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 }}>
-                  <Stone state={p.status.stone} />
-                  <Words as="note" weight={p.status.stone === 'done' ? undefined : '500'} tone={p.status.stone === 'risk' ? 'riskInk' : p.status.stone === 'late' ? 'lateInk' : 'ink'} style={{ flexShrink: 1 }}>
+                  {p.status.stone ? <Stone state={p.status.stone} /> : null}
+                  <Words as="note" weight={p.status.stone === 'risk' || p.status.stone === 'late' ? '500' : undefined} tone={p.status.stone === 'risk' ? 'riskInk' : p.status.stone === 'late' ? 'lateInk' : p.status.stone ? 'ink' : 'mute'} style={{ flexShrink: 1 }}>
                     {p.status.words}
                   </Words>
                 </View>
