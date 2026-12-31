@@ -3,7 +3,7 @@ import { interpolate, isolate, reportPaperWords } from '@almodeer/i18n';
 import { linkMadeDaysAgo } from './database-clock';
 import { DEMO, USERS, drawn, expectAccessible, expectPage, presetLook, projectButton, setLook, signInAs, trpc } from './helpers';
 import { mine, panelOf, setState } from './plan-pages';
-import { ANNEX_ROW, TEMPLATE, approveHere, approveOnPage, copyLink, fromMore, markSentOnPage, prepareOnPage, readBack, reportsSetUp, type Downloaded, type ReportFormat, type ReportLanguage } from './report-delivery';
+import { ANNEX_ROW, TEMPLATE, approveHere, approveOnPage, copyLink, fromMore, markSentOnPage, prepareOnPage, readBack, reportsSetUp, settledHere, type Downloaded, type ReportFormat, type ReportLanguage } from './report-delivery';
 
 /**
  * Delivering reports (docs/reports-and-sponsor.md section 18.3), on reports prepared from the project
@@ -467,7 +467,7 @@ test.describe('C5: the live link', () => {
     await sees(second, before, [after]);
 
     // The approval says what becomes of the link before the press.
-    await page.getByRole('button', { name: 'Approve the report', exact: true }).click();
+    await (await settledHere(page)).click();
     const ask = page.getByRole('dialog', { name: /^The link made on 10\sMarch for Qamar Health Cluster$/ });
     await expect(ask.getByRole('radio', { name: /^Shows this version from then on/ })).toBeChecked();
     await expect(ask.getByRole('radio', { name: /^Stops opening/ })).not.toBeChecked();

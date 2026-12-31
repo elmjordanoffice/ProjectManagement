@@ -926,7 +926,10 @@ test('on a phone, the tab bar holds each role’s spaces with Deputy beside it, 
   await bar.getByRole('link', { name: 'Plan', exact: true }).click();
   await expectPage(page, 'Plan');
   await homeOffers(page, 'layla', 'Plan');
+  // The tile of Contract leads to what waits in it: the files that nobody has read. Its terms and dates are the page's other view.
   await homeLink(page, 'Plan', 'Contract').click();
+  await expectPage(page, 'Documents');
+  await viewOf(page, 'Terms and dates').click();
   await expectPage(page, 'Contract');
   await viewOf(page, 'Documents').click();
   await expectPage(page, 'Documents');
