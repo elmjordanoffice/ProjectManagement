@@ -247,6 +247,19 @@ try {
     await draft();
   }, { at: SCHEDULE, letters: true });
 
+  await step('the sheet over the keyboard', async () => {
+    phone.keys?.(true);
+    await press(task.said.write, { further: false });
+    await wait(1_500);
+    const [{ head, keys, dense }, handle, field] = [await phone.kept(), await find(partsWords(lang).taller), await find(task.said.write)];
+    const at = (y: number) => Math.round((y / dense) * 10) / 10;
+    console.log(`The clock's place ends at ${at(head)}, the sheet begins at ${at(handle.top)}, its field ends at ${at(field.foot)}, and the keyboard begins at ${keys === null ? 'no height, as it is closed' : at(keys)}.`);
+    if (keys === null) throw new Error('No keyboard came');
+    if (at(handle.top - head) < 7) throw new Error('The sheet stands higher than under the clock');
+    if (field.foot > keys) throw new Error('The keyboard covers the field that is written in');
+  }, { at: atTask, letters: true });
+  phone.keys?.(false);
+
   await step('the app is stopped and opened again', async () => {
     const from = Date.now();
     console.log(await phone.openApp());

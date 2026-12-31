@@ -7,6 +7,8 @@ import { isWeb } from '../../ui/web';
 import type { Thrown } from '../frame/moving';
 import { letGo, pulls, takes, type Rest } from './pull';
 
+/** What an app leaves free between a sheet at its tallest and the phone's clock, so that the page is still seen behind it. A browser's window ends under the clock. */
+const UNDER_CLOCK = isWeb ? 0 : 8;
 /** A finger that stood still this long before it let go threw nothing. */
 const STOOD = 80;
 /** A browser sends a click after a pull that ends on the handle. Within this long of letting go, it isn't a press. */
@@ -39,6 +41,8 @@ export interface Pull {
   whole: boolean;
   /** How much of the window it opens on. */
   part: number;
+  /** What it leaves free over it at its tallest, whatever takes the room under it. */
+  free: number;
   /** How a finger left it, for what takes it out of the window. */
   thrown: () => Thrown | null;
   /** To the whole screen and back, without a pull. */
@@ -52,7 +56,7 @@ export interface Pull {
 export function usePull(share: number, onClose: () => void, body: RefObject<ComponentRef<typeof ScrollView> | null>): Pull {
   const { window, still, layout } = useLook();
   const on = layout === 'phone';
-  const top = useContext(SafeAreaInsetsContext)?.top ?? 0;
+  const top = (useContext(SafeAreaInsetsContext)?.top ?? 0) + UNDER_CLOCK;
   const whole = window.height - top;
   const part = Math.min(window.height * share, whole);
   const [rest, setRest] = useState<Exclude<Rest, 'closed'>>('part');
@@ -188,6 +192,7 @@ export function usePull(share: number, onClose: () => void, body: RefObject<Comp
     handlers: pan.panHandlers,
     whole: rest === 'whole',
     part,
+    free: top,
     thrown,
     turn: () => {
       if (performance.now() - leftAt.current > CLICK) goTo(rest === 'whole' ? 'part' : 'whole');

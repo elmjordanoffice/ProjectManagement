@@ -171,7 +171,7 @@ export function Opened({ onClose: leave, title, named = false, about = title, on
   );
   return (
     <Layer modal={over} here={here} onClose={onClose}>
-      <KeyboardAvoidingView behavior={isWeb ? undefined : 'padding'} pointerEvents="box-none" style={[{ position: 'absolute', inset: 0, zIndex: 30, direction: dir }, here ? null : web({ position: 'fixed' }), keys.behind ? { paddingBottom: keys.behind } : null]}>
+      <KeyboardAvoidingView behavior={isWeb ? undefined : 'padding'} pointerEvents="box-none" style={[{ position: 'absolute', inset: 0, zIndex: 30, direction: dir }, here ? null : web({ position: 'fixed' }), phone && pull.free ? { paddingTop: pull.free } : null, keys.behind ? { paddingBottom: keys.behind } : null]}>
         <Grown
           how={phone ? 'sheet' : 'panel'}
           place="panel"

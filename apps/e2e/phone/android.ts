@@ -1,6 +1,6 @@
 /** An Android phone on a line (`adb`), a real one or the emulator. */
 import { execFileSync } from 'node:child_process';
-import { APP, bare, PAGES, wait, type Frames, type Phone, type Spot } from './phone';
+import { APP, bare, PAGES, wait, type Frames, type Kept, type Phone, type Spot } from './phone';
 
 const adb = (...args: string[]): Buffer => execFileSync('adb', args, { maxBuffer: 64_000_000, timeout: 120_000, stdio: ['ignore', 'pipe', 'pipe'] });
 const shell = (command: string): string => adb('shell', command).toString();
@@ -17,7 +17,7 @@ export function spots(xml: string): Spot[] {
     const says = read(said('content-desc') || said('text'));
     if (!says || left === undefined || !(right! > left) || !(bottom! > top!)) return [];
     const kind = said('class').split('.').at(-1)!;
-    return [{ says, holds: kind === 'EditText' ? read(said('text')) : '', kind, x: Math.round((left + right!) / 2), y: Math.round((top! + bottom!) / 2) }];
+    return [{ says, holds: kind === 'EditText' ? read(said('text')) : '', kind, x: Math.round((left + right!) / 2), y: Math.round((top! + bottom!) / 2), top: top!, foot: bottom! }];
   });
 }
 
@@ -59,6 +59,17 @@ function stood(): string[] {
   }
 }
 
+/** The system's own list of what it keeps of the screen: a line for its clock's place and one for its keyboard's. */
+export function kept(windows: string, density: string): Kept {
+  const place = (what: string) => {
+    const [, top, foot, seen] = new RegExp(`InsetsSource id=\\w+ type=${what} frame=\\[-?\\d+,(-?\\d+)\\]\\[-?\\d+,(-?\\d+)\\].*? visible=(true|false)`).exec(windows) ?? [];
+    return seen === 'true' ? { top: Number(top), foot: Number(foot) } : null;
+  };
+  const head = place('statusBars');
+  if (!head) throw new Error('The system doesn’t say where its clock stands.');
+  return { head: head.foot, keys: place('ime')?.top ?? null, dense: Number([...density.matchAll(/(\d+)\s*$/gm)].at(-1)?.[1] ?? 160) / 160 };
+}
+
 /** The screen's height in its own points. */
 let tall = 0;
 let opened = 0;
@@ -97,6 +108,8 @@ export const android: Phone = {
   onScreen,
   picture: () => adb('exec-out', 'screencap', '-p'),
   height: () => (tall ||= Number(/(?:Override|Physical) size: \d+x(\d+)\s*$/.exec(shell('wm size').trim())?.[1] ?? 2400)),
+  kept: () => kept(shell('dumpsys window displays'), shell('wm density')),
+  keys: (on) => void shell(`settings put secure show_ime_with_hard_keyboard ${on ? 1 : 0}`),
   tap: (x, y) => void shell(`input tap ${x} ${y}`),
   // Slowly, so that the page doesn't run on by itself for long and pass what is looked for.
   draw: (from, to) => void shell(`input swipe 300 ${from} 300 ${to} 800`),

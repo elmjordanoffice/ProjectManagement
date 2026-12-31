@@ -8,7 +8,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSyn
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { APP, bare, PAGES, wait, type Phone, type Spot } from './phone';
+import { APP, bare, PAGES, wait, type Kept, type Phone, type Spot } from './phone';
 
 const simctl = (...args: string[]): string => execFileSync('xcrun', ['simctl', ...args], { maxBuffer: 64_000_000, timeout: 180_000, stdio: ['ignore', 'pipe', 'pipe'] }).toString();
 const quietly = (...args: string[]): void => {
@@ -39,7 +39,7 @@ function start(): void {
 }
 
 interface Wish {
-  does: 'look' | 'tap' | 'draw' | 'type' | 'open' | 'front' | 'end';
+  does: 'look' | 'tap' | 'draw' | 'type' | 'open' | 'front' | 'kept' | 'end';
   x?: number;
   y?: number;
   to?: number;
@@ -47,7 +47,7 @@ interface Wish {
 }
 interface Seen {
   height: number;
-  things: { label: string; value: string; kind: string; x: number; y: number }[];
+  things: { label: string; value: string; kind: string; x: number; y: number; top: number; foot: number }[];
 }
 
 async function ask<T>(wish: Wish, within = 120_000): Promise<T> {
@@ -83,12 +83,12 @@ async function onScreen(): Promise<Spot[]> {
     try {
       const { height, things } = await ask<Seen>({ does: 'look' });
       tall = height;
-      return things.flatMap(({ label, value, kind, x, y }, at): Spot[] => {
+      return things.flatMap(({ label, value, kind, x, y, top, foot }, at): Spot[] => {
         const says = bare(label || value);
         // A frame says what the one thing in it says.
         const again = things[at + 1];
         if (!says || (kind === 'other' && again && bare(again.label || again.value) === says)) return [];
-        return [{ says, holds: kind === 'field' ? bare(value) : '', kind, x: Math.round(x), y: Math.round(y) }];
+        return [{ says, holds: kind === 'field' ? bare(value) : '', kind, x: Math.round(x), y: Math.round(y), top, foot }];
       });
     } catch (error) {
       if (i === 5 || hand?.exitCode !== null) throw error;
@@ -137,6 +137,7 @@ export const iphone: Phone = {
     return readFileSync(file);
   },
   height: () => tall,
+  kept: async () => ({ ...(await ask<Omit<Kept, 'dense'>>({ does: 'kept' })), dense: 1 }),
   tap: (x, y) => ask<void>({ does: 'tap', x, y }),
   draw: (from, to) => ask<void>({ does: 'draw', x: 100, y: from, to }),
   type: (words) => ask<void>({ does: 'type', words }),

@@ -13,6 +13,19 @@ export interface Spot {
   kind: string;
   x: number;
   y: number;
+  /** Its upper and its lower edge. */
+  top: number;
+  foot: number;
+}
+
+/** What the system keeps of the screen for itself, counted as the spots are. */
+export interface Kept {
+  /** Down to here stand the clock and the battery, and nothing of ours. */
+  head: number;
+  /** The keyboard begins here, while it is open. */
+  keys: number | null;
+  /** So many make one point of our own pages. */
+  dense: number;
 }
 
 /** How long the app took over each picture it drew while the page moved, in milliseconds. */
@@ -41,6 +54,9 @@ export interface Phone {
   /** The screen as a PNG. */
   picture(): Buffer;
   height(): number;
+  kept(): Kept | Promise<Kept>;
+  /** Lets the system's keyboard come as well while words are written from outside, where the phone else leaves it away. */
+  keys?(on: boolean): void;
   tap(x: number, y: number): void | Promise<void>;
   /** Draws a finger over the page, from one height to another. */
   draw(from: number, to: number): void | Promise<void>;

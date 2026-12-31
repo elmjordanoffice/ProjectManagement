@@ -60,6 +60,12 @@ final class Hand: XCTestCase {
       app.typeText(wish.words ?? "")
     case "open":
       app.open(try XCTUnwrap(URL(string: wish.words ?? "")))
+    case "kept":
+      // The clock's own place, and what this program, which is on the same phone, has to leave free at its head.
+      let clock = XCUIApplication(bundleIdentifier: "com.apple.springboard").statusBars.firstMatch
+      let own = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.windows.first?.safeAreaInsets.top }.max() ?? 0
+      let keys = app.keyboards.firstMatch
+      return ["head": max(clock.exists ? clock.frame.maxY : 0, own), "keys": keys.exists ? keys.frame.minY as Any : NSNull()]
     case "front":
       return app.state == .runningForeground
     default:
@@ -75,7 +81,7 @@ final class Hand: XCTestCase {
     let seen = part.frame.intersection(screen)
     let value = part.value as? String ?? ""
     if part.elementType != .application, !(part.label.isEmpty && value.isEmpty), !seen.isNull, seen.width > 1, seen.height > 1, screen.contains(CGPoint(x: part.frame.midX, y: part.frame.midY)) {
-      all.append(["label": part.label, "value": value, "kind": kind(of: part), "x": seen.midX, "y": seen.midY])
+      all.append(["label": part.label, "value": value, "kind": kind(of: part), "x": seen.midX, "y": seen.midY, "top": seen.minY, "foot": seen.maxY])
     }
     for child in part.children {
       all += things(of: child, on: screen)
