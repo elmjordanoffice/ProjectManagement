@@ -1,7 +1,7 @@
 /**
  * Pictures as text, for whoever can read a run's log and not fetch its files.
  *
- *   pnpm exec tsx apps/e2e/phone/pictures.ts print <folder> --width 360     writes every PNG of the folder into the log, smaller
+ *   pnpm exec tsx apps/e2e/phone/pictures.ts print <folder> --width 360     writes every PNG of the folder into the log, smaller (--last-first)
  *   pnpm exec tsx apps/e2e/phone/pictures.ts read <log> <folder>            makes files of them again from a log that was kept
  *
  * Each line is `@@ <name> <line>/<lines> <text>`, so what the log puts before a line doesn't matter, nor in which order the lines
@@ -15,14 +15,17 @@ import { parseArgs } from 'node:util';
 const LINE = 2000;
 const sumOf = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex').slice(0, 16);
 
-const { positionals, values } = parseArgs({ allowPositionals: true, options: { width: { type: 'string', default: '360' }, prefix: { type: 'string', default: '' } } });
+const { positionals, values } = parseArgs({ allowPositionals: true, options: { width: { type: 'string', default: '360' }, prefix: { type: 'string', default: '' }, 'last-first': { type: 'boolean', default: false } } });
 const [what, from, to] = positionals;
 
 async function print(folder: string, width: number): Promise<void> {
   const { chromium } = await import('@playwright/test');
   const browser = await chromium.launch();
   const page = await browser.newPage();
-  for (const file of readdirSync(folder).filter((name) => name.endsWith('.png')).sort()) {
+  const files = readdirSync(folder)
+    .filter((name) => name.endsWith('.png'))
+    .sort();
+  for (const file of values['last-first'] ? files.reverse() : files) {
     const small = await page.evaluate(
       async ({ png, width }) => {
         const drawn = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());

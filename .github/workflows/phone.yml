@@ -4,7 +4,7 @@ name: Phone
 # (ci.yml and pictures.yml say so). The Android project is made afresh from apps/app/app.json each time and is in no commit.
 #
 # What happened is said in the log in words: each step of the walk, and all that a screen reader finds on the screen. The
-# pictures are in the log too, as text, in jobs of their own: apps/e2e/phone/pictures.ts makes files of them again.
+# pictures are in the log too, as text, also where a step failed: apps/e2e/phone/pictures.ts makes files of them again.
 on:
   push:
 
@@ -106,10 +106,11 @@ jobs:
       fail-fast: false
       matrix:
         look:
-          - { name: English in light, lang: en, look: light }
-          - { name: Arabic in dark, lang: ar, look: dark }
+          - { name: English in light, lang: en, look: light, phone: en-US 1080x2400 420 }
+          # A phone set to Arabic, as small as they are still sold: 360 by 640 points.
+          - { name: Arabic in dark, lang: ar, look: dark, phone: ar-SA 1080x1920 480 }
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     services:
       postgres:
         image: postgres:16
@@ -125,37 +126,50 @@ jobs:
     env:
       PG_SUPERUSER_URL: postgres://postgres:postgres@localhost:5432/postgres
       PG_HOST: localhost:5432
-      ANDROID_AVD_HOME: ${{ github.workspace }}/../avd
-      IMAGE: system-images;android-36;google_apis;x86_64
     steps:
       - uses: actions/checkout@v4
+      # The browser makes the pictures smaller.
       - uses: ./.github/actions/setup
+        with:
+          browser: 'true'
       - uses: actions/download-artifact@v4
         with:
           name: app-for-the-walk
           path: app/
 
-      - name: Start a phone
-        timeout-minutes: 15
+      - name: Let the emulator use the machine's own processor
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-          tools=$ANDROID_HOME/cmdline-tools/latest/bin
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-          export PATH=$ANDROID_HOME/platform-tools:$PATH
-          (yes || true) | "$tools/sdkmanager" --licenses > /dev/null
-          "$tools/sdkmanager" --install platform-tools emulator "$IMAGE" > /dev/null
-          mkdir -p "$ANDROID_AVD_HOME"
-          echo no | "$tools/avdmanager" create avd --force --name phone --package "$IMAGE" --device pixel_6
-          printf 'hw.cpu.ncore=4\nhw.ramSize=4096\nhw.keyboard=yes\ndisk.dataPartition.size=4096M\n' >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
-          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim > emulator.log 2>&1 &
-          timeout 600 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -40 emulator.log; exit 1; }
-          adb shell settings put secure show_ime_with_hard_keyboard 0
-          adb shell getprop ro.build.version.release
 
+      # A step of the app that fails is never tried again. Only where the emulator itself ends (the walk says so with 3) is it started
+      # once more, with other graphics, and the walk goes from the start.
       - name: Walk
-        run: pnpm exec tsx apps/e2e/phone/walk.ts app/almodeer.apk --lang ${{ matrix.look.lang }} --look ${{ matrix.look.look }} --to pictures
+        run: |
+          (while sleep 5; do echo "$(date +%T) $(awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo) MB free"; done > memory.log 2>&1) &
+          for graphics in swiftshader lavapipe; do
+            bash apps/e2e/phone/emulator.sh "$graphics" ${{ matrix.look.phone }}
+            code=0
+            pnpm exec tsx apps/e2e/phone/walk.ts app/almodeer.apk --lang ${{ matrix.look.lang }} --look ${{ matrix.look.look }} --to pictures || code=$?
+            [ "$code" = 3 ] || exit "$code"
+            echo "::warning::The emulator ended by itself, with graphics by $graphics. The last it said:"
+            tail -60 emulator.log
+          done
+          exit 1
+
+      - name: What the emulator and its machine say
+        if: always()
+        run: |
+          tail -80 emulator.log || true
+          echo; echo "The least memory that was free: $(sort -k2 -n memory.log | head -1). At the end: $(tail -1 memory.log)"
+          sudo dmesg | tail -20
+
+      # In the log as text, for whoever can read a log and not fetch a file; the last one first, as it is the one that tells why.
+      - name: Pictures
+        if: always()
+        run: pnpm exec tsx apps/e2e/phone/pictures.ts print pictures --width 360 --prefix ${{ matrix.look.lang }}-360- --last-first
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -164,18 +178,15 @@ jobs:
           path: pictures/
           retention-days: 14
 
-  # The pictures as text, for whoever can read a log and not fetch a file: all of them small, and a few larger, for the letters.
+  # A few of them larger, for the letters.
   pictures:
-    name: Pictures, ${{ matrix.lang }}, ${{ matrix.size.name }}
+    name: Pictures, ${{ matrix.lang }}, larger
     needs: walk
     if: ${{ !cancelled() && contains(github.event.head_commit.message, '[phone]') }}
     strategy:
       fail-fast: false
       matrix:
         lang: [en, ar]
-        size:
-          - { name: all of them, folder: pictures, width: 360 }
-          - { name: larger, folder: pictures/letters, width: 540 }
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -188,4 +199,4 @@ jobs:
           name: pictures-${{ matrix.lang }}
           path: pictures/
       - name: Write them down
-        run: pnpm exec tsx apps/e2e/phone/pictures.ts print ${{ matrix.size.folder }} --width ${{ matrix.size.width }} --prefix ${{ matrix.lang }}-${{ matrix.size.width }}-
+        run: pnpm exec tsx apps/e2e/phone/pictures.ts print pictures/letters --width 540 --prefix ${{ matrix.lang }}-540-

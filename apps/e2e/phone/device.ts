@@ -11,6 +11,17 @@ export const shell = (command: string): string => adb('shell', command).toString
 export const install = (apk: string): string => adb('install', '-r', apk).toString();
 export const picture = (): Buffer => adb('exec-out', 'screencap', '-p');
 
+export const wait = (ms: number) => new Promise((then) => setTimeout(then, ms));
+
+/** Whether the phone still answers. The emulator can end by itself, which says nothing of the app. */
+export function there(): boolean {
+  try {
+    return adb('get-state').toString().trim() === 'device';
+  } catch {
+    return false;
+  }
+}
+
 /** One thing on the screen: its words, what it is, and where. `holds`: what is written in it, where it is a field. */
 export interface Spot {
   says: string;
@@ -51,17 +62,34 @@ export async function onScreen(): Promise<Spot[]> {
   return [];
 }
 
-export const wait = (ms: number) => new Promise((then) => setTimeout(then, ms));
+/** The screen's height in its own points. */
+let tall = 0;
+const height = (): number => (tall ||= Number(/(?:Override|Physical) size: \d+x(\d+)\s*$/.exec(shell('wm size').trim())?.[1] ?? 2400));
+/** Moves the page by a part of the screen: up, to read on, or down again. */
+function move(down: boolean, part = 0.3): void {
+  const [from, to] = [0.62, 0.62 - part].map((y) => Math.round(height() * y));
+  shell(`input swipe 300 ${down ? to : from} 300 ${down ? from : to} 300`);
+}
+const same = (one: Spot[], other: Spot[]) => one.map(({ says, y }) => says + y).join() === other.map(({ says, y }) => says + y).join();
 
-/** Waits for words to be on the screen, and gives them. `further`: they may stand further down the page, which is moved up meanwhile. `whole`: they stand there alone, and not in a longer line. */
+/**
+ * Waits for words to be on the screen, and gives them. `further`: they may stand anywhere on the page, which is read on to its
+ * end meanwhile, and then back to its head. `whole`: they stand there alone, and not in a longer line.
+ */
 export async function find(words: string, { within = 30_000, further = false, whole = false } = {}): Promise<Spot> {
   const until = Date.now() + within;
+  let down = false;
+  let before: Spot[] = [];
   for (let i = 1; ; i++) {
     const all = await onScreen();
     const spot = all.find(({ says }) => says === words) ?? (whole ? undefined : all.find(({ says }) => says.includes(words)));
     if (spot) return spot;
     if (Date.now() > until) throw new Error(`“${words}” didn't come within ${within / 1000} seconds`);
-    if (further && i % 3 === 0) shell('input swipe 540 1500 540 900 300');
+    if (further && i % 2 === 0) {
+      if (before.length && same(before, all)) down = !down;
+      before = all;
+      move(down);
+    }
     await wait(300);
   }
 }
@@ -74,6 +102,12 @@ export async function press(words: string, { whole = false } = {}): Promise<void
     const now = await find(words, { further: true, whole });
     if (now.x === at.x && now.y === at.y) break;
     at = now;
+  }
+  // What stands near an edge may lie under a bar there. If the page can move it away, it does; a bar's own words stay where they are.
+  if (at.y > height() * 0.84 || at.y < height() * 0.12) {
+    move(at.y < height() * 0.5, 0.2);
+    await wait(600);
+    at = await find(words, { further: true, whole });
   }
   shell(`input tap ${at.x} ${at.y}`);
 }

@@ -12,11 +12,11 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { interpolate, messages, serverPageWords, taskPanelWords } from '@almodeer/i18n';
+import { headlines, interpolate, messages, serverPageWords, taskPanelWords } from '@almodeer/i18n';
 import { resetDatabase } from '../global-setup';
 import { PORT, SERVER_ENV } from '../server-env';
 import { DEMO } from '../tests/helpers';
-import { APP, back, download, find, forget, gone, inFront, install, onScreen, openApp, picture, press, said, shell, wait, write } from './device';
+import { APP, back, download, find, forget, gone, inFront, install, onScreen, openApp, picture, press, said, shell, there, wait, write } from './device';
 
 const { positionals, values } = parseArgs({ allowPositionals: true, options: { lang: { type: 'string', default: 'en' }, look: { type: 'string', default: 'light' }, to: { type: 'string', default: 'pictures' } } });
 const [apk] = positionals;
@@ -56,6 +56,7 @@ async function step(name: string, does: () => Promise<unknown>, { letters = fals
   let failed: unknown = null;
   await does().catch((error: unknown) => (failed = error));
   const took = ((Date.now() - from) / 1000).toFixed(1);
+  if (failed && !there()) throw new Error(`The phone is gone, at “${name}” after ${took} s.`);
   // What was coming has come.
   await wait(700);
   const file = `${String(++pictures).padStart(2, '0')}-${name.replaceAll(' ', '-')}.png`;
@@ -88,6 +89,8 @@ async function other(email: string) {
 
 const w = serverPageWords(lang);
 const m = messages(lang);
+/** The first of the large words of sign-in. */
+const headline = headlines.signIn.always({ locale: lang }).lines[0]!;
 const task = taskPanelWords(lang, SERVER_ENV.ALMODEER_TODAY!);
 
 /** From Today to the task, as a person goes. */
@@ -109,9 +112,16 @@ try {
 
   await step('sign in', async () => {
     console.log(`The system had the app’s first picture after ${openApp()} ms.`);
-    await find(HERE, { within: 60_000, further: true });
-    // The app begins in the phone's language, which is English here.
-    if (lang === 'ar') await press('العربية');
+    // The app begins in the phone's own language, and the way to the other one stands on the first screen, with nothing moved.
+    await find(lang === 'ar' ? 'English' : 'العربية', { within: 60_000 });
+    await find(headline);
+  }, { letters: true });
+
+  await step('the other language and back', async () => {
+    await press(lang === 'ar' ? 'English' : 'العربية');
+    await press(lang === 'ar' ? 'العربية' : 'English');
+    await find(headline);
+    await find(HERE, { further: true });
     await find(w.another, { further: true });
   }, { letters: true });
 
@@ -173,8 +183,8 @@ try {
     await press(task.said.attach);
     // The system's own window, in the phone's language. A file that has only just come may stand among the downloads alone.
     await find(FILE, { within: 10_000 }).catch(async () => {
-      await press('Show roots');
-      await press('Downloads');
+      await press(lang === 'ar' ? 'عرض الجذور' : 'Show roots');
+      await press(lang === 'ar' ? 'عمليات التنزيل' : 'Downloads');
     });
     await press(FILE);
     await find(task.said.write);
@@ -211,7 +221,7 @@ try {
 } catch (error) {
   console.error(`\n${error instanceof Error ? error.message : String(error)}`);
 } finally {
-  console.log(`\nWhat the app itself said:\n${said() || '(nothing)'}`);
+  if (there()) console.log(`\nWhat the app itself said:\n${said() || '(nothing)'}`);
   stop();
 }
-process.exit(well ? 0 : 1);
+process.exit(well ? 0 : there() ? 1 : 3);
