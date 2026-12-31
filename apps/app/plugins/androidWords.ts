@@ -5,7 +5,7 @@ const NAME = 'WordsAsMeasured';
 /**
  * Android 15 and later give a line of words more room than its letters take, for those that reach out of their own place, as a ر
  * at the end of an Arabic word does. React Native measures without that, so the last word of such a line went to a line of its own,
- * out of sight. What reaches out is still drawn: React Native doesn't cut at the edge of a text.
+ * out of sight. The tail itself, 0.06 of the letters' size, is drawn wherever the words' box is wider than they are.
  * https://developer.android.com/about/versions/15/behavior-changes-15 (TextView width)
  */
 const androidWords: ConfigPlugin = (config) =>

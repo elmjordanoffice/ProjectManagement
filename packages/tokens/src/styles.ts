@@ -56,6 +56,18 @@ export function leadAir(script: Script, layout: LayoutClass): number {
   return script === 'ar' && layout !== 'phone' ? 8 : 0;
 }
 
+/**
+ * From the middle of a line down to the end of its lowest letter, in parts of the letters' size: the dots of a ي at the end of a word
+ * (0.45 under what the letters stand on), or a g (0.21). A line's middle stands over that by half of what the font has above it less
+ * what it has below (1.085 and 0.415 in Arabic, 0.969 and 0.241 in Inter).
+ */
+const LOWEST: Record<Script, number> = { ar: 0.785, en: 0.574 };
+
+/** How far the lowest letters reach out under a line of that height. A browser draws them there; a phone draws nothing outside the words' own box, and cut the dots of the ي in a headline. */
+export function underLine(script: Script, size: number, line: number): number {
+  return Math.max(0, Math.ceil(LOWEST[script] * size - line / 2));
+}
+
 /** The lines a record's name may take before it is cut: two, and more when the letters are larger. */
 export function recordLines(scale: number): number {
   return scale >= 1.6 ? 4 : scale > 1.15 ? 3 : 2;

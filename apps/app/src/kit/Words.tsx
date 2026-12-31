@@ -1,7 +1,7 @@
 import { Children, createContext, createElement, Fragment, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref, type RefObject } from 'react';
-import { Platform, Text, type TextLayoutEvent, type TextProps } from 'react-native';
+import { Platform, StyleSheet, Text, type StyleProp, type TextLayoutEvent, type TextProps, type TextStyle } from 'react-native';
 import { addressParts, isolate, keepTogether, lineDirection, scriptRuns, type Locale } from '@almodeer/i18n';
-import { recordLines, typeStyles, type Role, type StyleName, type StyleWeight } from '@almodeer/tokens';
+import { growthOf, recordLines, typeStyles, underLine, type Role, type StyleName, type StyleWeight } from '@almodeer/tokens';
 import { domProps, web } from '../ui/web';
 import { cutAsTold, cutOnPage, hear, roomOf, UNTOLD, type Cut } from './cut';
 import { useLettersCame } from './lettersCame';
@@ -69,6 +69,12 @@ export function OwnWords({ children }: { children: ReactNode }) {
 const TIGHT: Record<'row' | 'panel', Record<Locale, number>> = { row: { en: 22, ar: 27 }, panel: { en: 20, ar: 25 } };
 /** The arm of a kaf reaches past the edge its line starts on, so a heading that begins with one starts that much further in. */
 const KAF = 0.14;
+
+/** The words' own box, longer by what reaches out under its last line, and what comes after it where it was. */
+function longer(style: StyleProp<TextStyle>, by: number): TextStyle {
+  const { padding, paddingVertical = padding, paddingBottom = paddingVertical, margin, marginVertical = margin, marginBottom = marginVertical } = StyleSheet.flatten(style) ?? {};
+  return { paddingBottom: (Number(paddingBottom) || 0) + by, marginBottom: (Number(marginBottom) || 0) - by };
+}
 
 const inOnePiece = (text: string) => text.replaceAll(' ', '\u00A0').replace(/-(?!\u2060)/g, '-\u2060');
 
@@ -164,6 +170,7 @@ function Line({ children, as = 'body', weight, tone = 'ink', heading, record, on
   // The page's own sides, because a name's direction can differ from the page's and it still starts at the reading side.
   const side = align === 'center' ? 'center' : (align === 'start' ? begins : ends)(look.rtl);
   const ownDir = script === 'ar' ? 'rtl' : 'ltr';
+  const under = onWeb ? 0 : underLine(script, letters.fontSize, line) * growthOf(as, look.scale);
 
   return (
     <InWords.Provider value={own}>
@@ -189,6 +196,7 @@ function Line({ children, as = 'body', weight, tone = 'ink', heading, record, on
           web({ outlineStyle: landing ? 'none' : undefined, textWrap: even ? 'balance' : undefined, textIndent: startsWithKaf ? `${KAF}em` : undefined }),
           cut.is ? (onWeb ? web({ width: `min(100%, ${cut.is.whole}px)` }) : roomOf(cut.is)) : null,
           style,
+          under ? longer(style, under) : null,
         ]}
       >
         {name === null || parts ? runs(children) : cut.is === null ? withBreaks(held(look, name)) : <CutName shown={cut.is.shown} whole={name} />}

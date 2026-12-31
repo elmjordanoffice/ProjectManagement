@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LayoutClass } from './shape';
-import { growthOf, leadAir, recordLines, styleOf, typeStyles, type StyleName } from './styles';
+import { growthOf, leadAir, recordLines, styleOf, typeStyles, underLine, type StyleName } from './styles';
 
 const names = Object.keys(typeStyles) as StyleName[];
 const sizes: LayoutClass[] = ['desktop', 'tablet', 'phone'];
@@ -31,6 +31,21 @@ describe('the six type styles', () => {
     expect(growthOf('body', 2)).toBe(2);
     expect(growthOf('lead', 1.15)).toBe(1.15);
     expect(growthOf('note', 0.85)).toBe(0.85);
+  });
+
+  it('leave room under a line for the dots of a ي where the line is tight, and nowhere else', () => {
+    const under = (name: StyleName, script: 'en' | 'ar') => {
+      const { size, line } = styleOf(name, script, 'phone');
+      return underLine(script, size, line);
+    };
+    expect(names.map((name) => [name, under(name, 'ar'), under(name, 'en')])).toEqual([
+      ['lead', 3, 1],
+      ['title', 1, 0],
+      ['name', 0, 0],
+      ['body', 0, 0],
+      ['note', 0, 0],
+      ['small', 0, 0],
+    ]);
   });
 
   it('give a record’s name two lines, and more when the letters are larger', () => {
