@@ -21,6 +21,13 @@ const SUMMARY = {
 };
 const written = (of: Both<Managed>, over: Partial<NonNullable<Managed['words']['en']>> = {}): Partial<Managed> => ({ words: { en: { ...of.en.words.en!, ...SUMMARY.en, handWritten: false, dropped: 0, stale: false, ...over }, ar: { ...of.en.words.ar!, ...SUMMARY.ar, handWritten: false, dropped: 0, stale: false, ...over } } });
 
+const silent = ((all: Partial<Managed>): Partial<Managed> => ({
+  words: {
+    en: { ...all.words!.en!, summary: deputyWrote('The solution design is still being written. It hasn’t reached you for review yet.') },
+    ar: { ...all.words!.ar!, summary: deputyWrote('ما زال تصميم الحل قيد الكتابة، ولم يصلكم للمراجعة بعد.') },
+  },
+}))(written(draft));
+
 /** The whole course of one report: what is pressed is kept, as the server would. */
 const course = (): Answers => {
   let at: Both<Managed> = flagged;
@@ -51,7 +58,7 @@ export default {
   /** While Deputy is off, only what is written by rule stands there. Its opening is silent on the day that has passed. */
   byHand: page(got(draft)),
   /** Deputy's opening tells of the work and not of its day, which has passed. */
-  silent: page(got(draft, written(draft, { summary: deputyWrote('The solution design is still being written. It hasn’t reached you for review yet.') }), true)),
+  silent: page(got(draft, silent, true)),
   /** Pressing goes all the way: settle, approve, take it, mark it as sent. */
   course: page(course()),
   /** Something of ours is in it, and the opening was written before the records changed. */
