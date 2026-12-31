@@ -102,29 +102,41 @@ export const reportDeliveryRouter = router({
           last_opened_on: string | null;
           open_count: number;
           expired: boolean;
-          serves: boolean;
+          theirs: boolean;
         }>(
           sql`select l.id, u.name as made_by, (l.created_at at time zone ${row.time_zone})::date::text as made_on,
                      (l.expires_at at time zone ${row.time_zone})::date::text as expires_on,
                      (l.revoked_at at time zone ${row.time_zone})::date::text as revoked_on,
                      (l.last_opened_at at time zone ${row.time_zone})::date::text as last_opened_on,
-                     l.open_count, l.expires_at <= now() as expired, l.approval_hash = ${row.content_hash} as serves
-              from report_link l left join app_user u on u.id = l.created_by
+                     l.open_count, l.expires_at <= now() as expired,
+                     coalesce(l.audience = r.audience and l.to_party_id is not distinct from o.to_party_id, false) as theirs
+              from report_link l join outgoing o on o.id = l.report_id join report r on r.outgoing_id = o.id left join app_user u on u.id = l.created_by
               where l.report_id = ${row.id} order by l.created_at desc, l.id desc`,
         )
       ).rows;
+      // While the report is open again its links show what was approved before.
+      const meanwhile = (
+        await tx.execute<{ on: string }>(
+          sql`select (a.approved_at at time zone ${row.time_zone})::date::text as "on" from report_reopened b join outgoing_approval a on a.id = b.approval_id where b.report_id = ${row.id}`,
+        )
+      ).rows[0];
+      const showing = meanwhile ? on(meanwhile.on) : reportApproved(row) ? approvalDay(row, today) : null;
       return {
         canManage: (await tx.execute<{ ok: boolean }>(sql`select app.is_project_manager(${row.project_id}) as ok`)).rows[0]?.ok ?? false,
         status: row.status,
         approved: reportApproved(row),
+        /** Whom its links were made for, where it is for a company. */
+        party: row.to_party_name,
+        /** The day of the version that its links show now; null while they show none. */
+        showing,
         links: links.map((l) => ({
           id: l.id,
           madeBy: l.made_by ?? '',
           madeOn: on(l.made_on)!,
           expiresOn: on(l.expires_on)!,
           revokedOn: on(l.revoked_on),
-          // A link opens the approval it was made for, and nothing once the report was approved again with other content.
-          state: l.revoked_on ? ('revoked' as const) : l.expired ? ('expired' as const) : l.serves && reportApproved(row) ? ('live' as const) : ('older' as const),
+          // A link shows whatever was approved last, for the company and the audience it was made for (section 12.8).
+          state: l.revoked_on ? ('revoked' as const) : l.expired ? ('expired' as const) : l.theirs && showing !== null ? ('live' as const) : ('older' as const),
           opens: l.open_count,
           lastOpenedOn: on(l.last_opened_on),
         })),

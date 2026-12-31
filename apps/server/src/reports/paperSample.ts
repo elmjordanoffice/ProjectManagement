@@ -2,6 +2,8 @@
  * Two reports of the sample project as they are composed on 10 March 2027, for the tests of the paper: what a client is given,
  * and the sponsor's one page. The names, days and amounts are the sample contract's (packages/db, the demo).
  */
+import type { ReportPaper } from '@almodeer/domain';
+import { correctedLine } from '../delivery/corrected';
 import type { ContentBlock, ContentFigure, ContentRow, FigureSource, FigureValue, ReportContent, Words } from './content';
 
 const TODAY = '2027-03-10';
@@ -139,3 +141,6 @@ export function sponsorSample(change: (s: Sample, blocks: ContentBlock[]) => Con
   ];
   return { ...base(s, change(s, blocks)), reportKind: 'sponsor_summary', audience: 'sponsor', period: { from: TODAY, to: TODAY }, words: {} };
 }
+
+/** The same papers approved again, after somebody may have read the version of 3 March. */
+export const corrected = (of: readonly ReportPaper[]): ReportPaper[] => of.map((paper) => ({ ...paper, corrected: correctedLine(paper.language, { on: '2027-03-10', earlier: '2027-03-03' }) }));

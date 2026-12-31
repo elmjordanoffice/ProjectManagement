@@ -8,6 +8,9 @@ export const reportFilesEn = {
   preparedOn: 'Prepared on {date}',
   preparedBy: 'Prepared by {name}',
   approvedBy: 'Approved by {name} on {date}',
+  /** On a paper that takes the place of one that somebody may have read. Its day is the day it was approved. */
+  corrected: 'Corrected on {date}. This version replaces the one of {earlier}.',
+  correctedSameDay: 'Corrected on {date}. This version replaces the one given earlier that day.',
   /** Beside a figure a manager changed, in exports to our own side (section 12.4). */
   editedNote: 'Edited by hand by {name}. Almodeer computed {value}.',
   /** The title of a slide that carries on a list or table too long for the one before it. */
@@ -42,6 +45,8 @@ export const reportFilesAr: typeof reportFilesEn = {
   preparedOn: 'أُعدّ في {date}',
   preparedBy: 'من إعداد {name}',
   approvedBy: 'الاعتماد: {name}، في {date}',
+  corrected: 'نسخة مصحّحة في {date}، تحلّ محل نسخة {earlier}.',
+  correctedSameDay: 'نسخة مصحّحة في {date}، تحلّ محل النسخة السابقة في اليوم نفسه.',
   editedNote: 'تعديل يدوي بيد {name}. والقيمة المحسوبة {value}.',
   continued: '{title} (تتمة)',
   templates: {
