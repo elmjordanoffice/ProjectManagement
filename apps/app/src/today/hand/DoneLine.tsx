@@ -12,7 +12,8 @@ const ROOM = { phone: 48, wide: 24 } as const;
 
 /**
  * Under the page's own line: the day, until something was done, and then what was done last, with the way back. What was done
- * before it is one press away. Nothing is counted beyond this visit, and nobody else sees it.
+ * before it is one press away, in a panel beside the line: only the line is read out as it changes. Nothing is counted beyond this
+ * visit, and nobody else sees it.
  */
 export function DoneLine({ first, done }: { first: string; done: readonly DoneThing[] }) {
   const { layout, locale } = useLook();
@@ -25,25 +26,27 @@ export function DoneLine({ first, done }: { first: string; done: readonly DoneTh
     if (!several) setOpen(false);
   }, [several]);
   return (
-    <View aria-live="polite" {...{ dataSet: { said: last?.key ?? '' } }} style={{ marginTop: 3, flexDirection: phone ? 'column' : 'row', flexWrap: phone ? 'nowrap' : 'wrap', columnGap: 14, minHeight: phone ? ROOM.phone : ROOM.wide }}>
-      {last ? (
-        <>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
-            <Mark later={last.later} />
-            <Words weight="500" record style={{ flexShrink: 1 }}>
-              {last.words}
-            </Words>
-          </View>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14, minHeight: 22 }}>
-            <Back of={last} />
-            {several ? <Small onPress={() => setOpen(true)}>{hand.doneMore(done.length - 1)}</Small> : null}
-          </View>
-        </>
-      ) : (
-        <Words tone="mute" balance>
-          {first}
-        </Words>
-      )}
+    <>
+      <View aria-live="polite" {...{ dataSet: { said: last?.key ?? '' } }} style={{ marginTop: 3, flexDirection: phone ? 'column' : 'row', flexWrap: phone ? 'nowrap' : 'wrap', columnGap: 14, minHeight: phone ? ROOM.phone : ROOM.wide }}>
+        {last ? (
+          <>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
+              <Mark later={last.later} />
+              <Words weight="500" record style={{ flexShrink: 1 }}>
+                {last.words}
+              </Words>
+            </View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14, minHeight: 22 }}>
+              <Back of={last} />
+              {several ? <Small onPress={() => setOpen(true)}>{hand.doneMore(done.length - 1)}</Small> : null}
+            </View>
+          </>
+        ) : (
+          <Words tone="mute" balance>
+            {first}
+          </Words>
+        )}
+      </View>
       <Panel open={open} onClose={() => setOpen(false)} title={hand.done.title}>
         <Rows>
           {[...done].reverse().map((one) => (
@@ -63,7 +66,7 @@ export function DoneLine({ first, done }: { first: string; done: readonly DoneTh
           ))}
         </Rows>
       </Panel>
-    </View>
+    </>
   );
 }
 
