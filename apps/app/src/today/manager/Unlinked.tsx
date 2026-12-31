@@ -48,7 +48,7 @@ function Which({ matter }: { matter: UnlinkedMatter }) {
     </Words>
   );
   if (!others.length) {
-    const dates = said.find(({ taskId }) => taskId === one!.taskId)?.dates ?? unlinkedDates(locale, { contract: { date: one!.due, source: one!.source, other: one!.otherDue } });
+    const dates = said.find(({ taskId }) => taskId === one!.taskId)?.dates ?? unlinkedDates(locale, { contract: { date: one!.due, source: one!.source, other: one!.otherDue } }, today);
     return (
       <View style={{ marginTop: 12, gap: 6 }}>
         <Words>{dates}</Words>

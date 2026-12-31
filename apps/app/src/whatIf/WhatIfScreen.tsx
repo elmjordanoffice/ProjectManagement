@@ -229,9 +229,9 @@ function Desk({ dates, plan, view }: { dates: WhatIfDates; plan: WhatIfPlan; vie
   );
 }
 
-/** "The contract asks for 30 September 2027.", or the two days it gives. When the work ends is what each change answers. */
+/** "The contract asks for 30 September.", or the two days it gives. When the work ends is what each change answers. */
 const contractAsks = (locale: Locale, plan: WhatIfPlan, { taskId, contract, source }: WhatIfUnlinked): string =>
-  unlinkedDates(locale, { contract: { date: contract, source, other: plan.schedule.tasks.find(({ id }) => id === taskId)?.altDeadline } });
+  unlinkedDates(locale, { contract: { date: contract, source, other: plan.schedule.tasks.find(({ id }) => id === taskId)?.altDeadline } }, plan.today);
 
 /** While no work leads to go-live: why nothing here gives it a day, once, over all that is tried. */
 function Unlinked({ words, waits }: { words: string; /** Null where only the change leaves go-live with no work before it. */ waits: Waits | null }) {

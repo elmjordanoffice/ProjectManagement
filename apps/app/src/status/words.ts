@@ -49,9 +49,9 @@ export function whyLines(locale: Locale, view: Pick<StatusView, 'reader' | 'reas
   const reader = wordsReader(view);
   if (view.noStatus === 'building') {
     const ahead = view.first.map((day) => ({ ...day, reasons: day.reasons.map(forWords) }));
-    return firstStatusLines(locale, ahead, view.forecast ?? { case: 'too_early', key: null, against: null }, reader, view).map((text, i) => ({ key: `first-${i}`, text }));
+    return firstStatusLines(locale, ahead, view.forecast ?? { case: 'too_early', key: null, against: null }, reader, { ...view, today: view.forecast?.today }).map((text, i) => ({ key: `first-${i}`, text }));
   }
-  if (view.noStatus) return [{ key: view.noStatus, text: noStatusWhy(locale, view.noStatus, view.forecast) }];
+  if (view.noStatus) return [{ key: view.noStatus, text: noStatusWhy(locale, view.noStatus, view.forecast, view.forecast?.today) }];
   return view.reasons.flatMap((r) => reasonLines(locale, forWords(r), reader, { money: view.money, owedNames: view.owedNames }).map((text, i) => ({ key: `${r.key}-${i}`, text })));
 }
 

@@ -12,7 +12,7 @@ export interface Waits {
   name: string;
   /** "No work leads to go-live yet"; of any other, whose name stands beside it, "No work leads to it yet". */
   title: string;
-  /** "The contract asks for 30 September 2027. The work ends on 30 November 2027 if the rest goes to plan.", the second of go-live alone. */
+  /** "The contract asks for 30 September. The work ends on 30 November if the rest goes to plan.", the second of go-live alone. */
   dates: string;
   /** "Make go-live wait for: Train the staff", linked in one press; null where no work is the one that fits, or the plan isn't the reader's to change. */
   wait: { words: string; onPress: () => Promise<void>; waiting: boolean; /** The same press for a page that says itself what it did, with the way back. Null where it was refused. */ quietly: () => Promise<{ words: string; step: () => void } | null> } | null;
@@ -20,7 +20,7 @@ export interface Waits {
   way: { words: string; onPress: () => void } | { words: string; href: string } | null;
 }
 
-type Plan = Pick<PlanSnapshot, 'keyDate' | 'tasks' | 'links' | 'canEdit'>;
+type Plan = Pick<PlanSnapshot, 'keyDate' | 'tasks' | 'links' | 'canEdit' | 'today'>;
 
 /** The milestones of the contract that no work leads to, in the order they are due. */
 export function unlinkedIn({ tasks }: Pick<Plan, 'tasks'>): PlanTask[] {
@@ -52,7 +52,7 @@ function useWaitsOf(projectId: string | undefined): (plan: Plan, task: PlanTask)
       taskId: id,
       name,
       title: w.title,
-      dates: unlinkedDates(locale, { contract: contract ? { ...contract, other: deadlines[1]?.date } : null, unlinked: goLive?.unlinked }),
+      dates: unlinkedDates(locale, { contract: contract ? { ...contract, other: deadlines[1]?.date } : null, unlinked: goLive?.unlinked }, plan.today),
       wait: fits && {
         words: (goLive ? waitForText : itWaitsForText)(locale, fits.name),
         onPress: () => link(fits.id, id),

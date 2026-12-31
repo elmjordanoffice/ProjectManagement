@@ -26,12 +26,12 @@ const WORK = [
 const SAYS = {
   en: {
     none: /no status (yet|for)/i,
-    lands: `${GO_LIVE} lands 61 days after its contract date. If that stays so, the status is Off track from 24 March 2027.`,
+    lands: `${GO_LIVE} lands 61 days after its contract date. If that stays so, the status is Off track from 24 March.`,
     track: /on track/i,
   },
   ar: {
     none: /لا حالة/,
-    lands: `يقع موعد ${GO_LIVE} بعد موعد العقد بـ61 يومًا. وإذا بقي الأمر كذلك، تصبح الحالة «خارج المسار» من 24 مارس 2027.`,
+    lands: `يقع موعد ${GO_LIVE} بعد موعد العقد بـ61 يومًا. وإذا بقي الأمر كذلك، تصبح الحالة «خارج المسار» من 24 مارس.`,
     track: /في المسار الصحيح/,
   },
 } as const;

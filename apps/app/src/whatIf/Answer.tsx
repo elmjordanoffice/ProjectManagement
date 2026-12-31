@@ -214,7 +214,7 @@ export function ContractDates({ page }: { page: WhatIf }) {
   return (
     <View aria-busy={!settled}>
       {rows.length ? drawn : null}
-      {unlinked.length ? <Apart of={unlinked} /> : null}
+      {unlinked.length ? <Apart of={unlinked} today={result.today} /> : null}
       {met.length ? (
         <View style={{ marginTop: 10 }}>
           <Words as="note" tone="mute">
@@ -228,7 +228,7 @@ export function ContractDates({ page }: { page: WhatIf }) {
 }
 
 /** The milestones that no work leads to, each with the contract's date and what whoever plans the work can do about it. One that only the change leaves so has nothing to be done in the plan. */
-function Apart({ of }: { of: readonly WhatIfMilestone[] }) {
+function Apart({ of, today }: { of: readonly WhatIfMilestone[]; today: string }) {
   const { locale } = useLook();
   const { open } = useTaskSheet();
   const waits = new Map(useWaits(usePlan().data).map((one) => [one.taskId, one]));
@@ -236,7 +236,7 @@ function Apart({ of }: { of: readonly WhatIfMilestone[] }) {
     <Rows label={unlinkedLine(locale, of.map(({ name }) => name))}>
       {of.map((m) => {
         const one = waits.get(m.taskId);
-        const contract = unlinkedDates(locale, { contract: { date: m.deadline, source: m.source, other: m.other?.date } });
+        const contract = unlinkedDates(locale, { contract: { date: m.deadline, source: m.source, other: m.other?.date } }, today);
         return <Row key={m.taskId} name={m.name} note={`${unlinkedItsWords(locale).title}. ${contract}`} open={{ onPress: () => open(m.taskId) }} acts={one ? <WaitsAct waits={one} /> : undefined} />;
       })}
     </Rows>

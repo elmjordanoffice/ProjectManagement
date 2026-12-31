@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FSI, PDI } from './format';
-import { acceptedOn, contractDateText, deliveredText, deliveredToYouText, doneText, dueDayText, expectedText, finishBasis, finishedInFull, finishLine, itWaitsForText, noDateText, unlinkedAllWords, unlinkedItsWords, unlinkedLine, unlinkedOfThem, type FinishForWords } from './finishWords';
+import { acceptedOn, contractDateText, deliveredText, deliveredToYouText, doneText, dueDayText, expectedText, finishBasis, finishedInFull, finishLine, itWaitsForText, noDateText, unlinkedAllWords, unlinkedDates, unlinkedItsWords, unlinkedLine, unlinkedOfThem, type FinishForWords } from './finishWords';
 
 const plain = (s: string | null) => s?.replaceAll(FSI, '').replaceAll(PDI, '').replaceAll('\u00A0', ' ') ?? null;
 
@@ -153,6 +153,11 @@ describe('the milestones of the contract that no work leads to', () => {
     expect(plain(itWaitsForText('en', 'Test the forms'))).toBe('Make it wait for: Test the forms');
     expect(plain(itWaitsForText('ar', 'اختبار النماذج'))).toBe('جعله ينتظر: اختبار النماذج');
     expect(unlinkedAllWords('en').act).toBe('Choose what they wait for');
+    // A page leaves out the year that today has, and a report, which is kept, never does.
+    const asked = { contract: { date: '2027-06-15', other: '2027-06-22' }, unlinked: { workEnds: '2028-01-31' } };
+    expect(unlinkedDates('en', asked, '2027-03-10')).toBe('The contract asks for 15 or 22 June. The work ends on 31 January 2028 if the rest goes to plan.');
+    expect(unlinkedDates('en', asked)).toBe('The contract asks for 15 or 22 June 2027. The work ends on 31 January 2028 if the rest goes to plan.');
+    expect(plain(unlinkedDates('ar', { contract: { date: '2027-06-28', other: '2027-07-05' } }, '2027-03-10'))).toBe('موعده في العقد 28 يونيو أو 5 يوليو.');
     // As one thing on Today: go-live alone has words of its own, and is counted with the others where there are some.
     const [goLive, design] = [{ name: 'Service in use', goLive: true }, { name: 'Design accepted', goLive: false }];
     const saidOf = (...them: { name: string; goLive: boolean }[]) => [unlinkedOfThem('en', them)].flatMap(({ title, act }) => [plain(title), act]);

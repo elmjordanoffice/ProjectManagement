@@ -14,7 +14,7 @@ import { ar } from './messages/ar';
 import { en } from './messages/en';
 import { currencyName, formatMoneyMinor } from './moneyFormat';
 import { nameList } from './registerWords';
-import { deliveredText, dueDayText, expectedText, finishedInFull, unlinkedDates, unlinkedWords, type DeliveredForWords } from './finishWords';
+import { deliveredText, dueDayText, expectedText, finishedInFull, unlinkedDates, unlinkedWords, yearlessOn, type DeliveredForWords } from './finishWords';
 
 const all = (locale: Locale) => (locale === 'ar' ? ar : en);
 const words = (locale: Locale) => all(locale).reporting;
@@ -136,6 +136,8 @@ export interface ReasonContext {
   money: { currency: string; digits: number };
   /** For the managers: the commitments behind the confidence reason, each with its owners, worded on the server from the check-ins they read. */
   owedNames?: readonly { task: string; owners: readonly string[] }[];
+  /** On a page: its today, whose year isn't said in the day a first status may come. A report, which is kept, gives none. */
+  today?: string;
 }
 
 const backLine = (locale: Locale, template: string, from: string, back: { since: string; clearsOn: string }, contract?: string) =>
@@ -238,7 +240,7 @@ export function firstStatusLines(locale: Locale, ahead: readonly FirstStatusForW
   return ahead.map(({ on, status, reasons }, i) =>
     [
       ...reasons.flatMap((reason) => firstLine(locale, reason, forecast, reader, context)),
-      ...(status === ahead[i - 1]?.status ? [] : [interpolate(w.ahead, { status: projectStatusWord(locale, status), date: longDate(locale, on) })]),
+      ...(status === ahead[i - 1]?.status ? [] : [interpolate(w.ahead, { status: projectStatusWord(locale, status), date: formatDate(locale, on, yearlessOn(context.today, on)) })]),
     ].join(' '),
   );
 }
