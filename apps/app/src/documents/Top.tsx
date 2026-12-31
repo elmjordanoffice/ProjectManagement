@@ -7,7 +7,7 @@ import { Cover, coverHeight, Filed, NoCover } from '../kit/sheet';
 import type { Held } from './held';
 import type { Shelved } from './useShelf';
 
-const WIDE = { desktop: [232, 168], tablet: [212, 150], phone: [132, 92] } as const;
+const WIDE = { desktop: [232, 168], tablet: [212, 150], phone: [120, 96] } as const;
 const GAP = 32;
 /** The least a readout needs beside the pages, and the most it takes. */
 const READOUT = [288, 340] as const;
@@ -36,7 +36,7 @@ export function Pages({ of, files, gaps, end }: { of: Shelved; files: readonly H
   const { width } = usePage();
   const w = documentsPageWords(locale);
   const phone = layout === 'phone';
-  const gap = phone ? 14 : GAP;
+  const gap = phone ? 12 : GAP;
   const n = files.length + gaps.length;
   // One page is the larger. Where they don't fit beside each other they are all as wide as the line allows.
   const [first, rest] = WIDE[layout];
