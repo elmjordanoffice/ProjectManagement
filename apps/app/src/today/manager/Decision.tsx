@@ -12,7 +12,6 @@ import type { DecisionPage } from '../../money/data';
 import { optionConsequence, optionLabel } from '../../money/decisionWords';
 import { faceOf } from '../faces';
 import { useDayPage } from '../day';
-import { spoken } from '../says';
 import { HandEnds, HandSays, NextTile } from '../hand/Parts';
 import { leaving } from '../leave';
 
@@ -93,14 +92,14 @@ export function DecisionTile({ matter, size }: { matter: DecisionMatter; size: T
 /** What each option leads to, why it is the one, and who can read that, before the press that decides. Once it is kept it stands. */
 export function DecidePanel({ id }: { id: string }) {
   const { m } = useLook();
-  const { go, say, shut } = useDayPage();
+  const { go, hand, say, shut } = useDayPage();
   const read = useRead(id);
   if (read.data && isMadeHere(read.data)) return <Deciding of={read.data} />;
   return (
     <Panel open onClose={shut} title={read.data?.decision.question ?? say.matter.openDecision} named={!!read.data}>
       {read.data ? (
         <>
-          <Words>{read.data.decision.status === 'decided' ? m.money.errors.alreadyDecided : read.data.ask?.askedAt ? m.money.errors.askedOfSponsor : spoken(say.lead.decision)}</Words>
+          <Words>{read.data.decision.status === 'decided' ? m.money.errors.alreadyDecided : read.data.ask?.askedAt ? m.money.errors.askedOfSponsor : hand.decision.toMake}</Words>
           <Act {...go({ href: hrefOf(id) })}>{say.matter.openDecision}</Act>
         </>
       ) : read.isError ? (

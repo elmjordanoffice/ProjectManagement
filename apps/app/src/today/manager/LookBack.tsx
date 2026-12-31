@@ -9,6 +9,7 @@ import { Icon } from '../../ui/Icon';
 import { CheckIcon } from '../../ui/icons';
 import { useDayPage } from '../day';
 import { HandEnds, HandSays } from '../hand/Parts';
+import { leaving } from '../leave';
 
 /** From the best to the worst, two to a row. */
 const IN_ORDER: readonly DecisionOutcome[] = ['better', 'as_expected', 'mixed', 'worse'];
@@ -79,10 +80,11 @@ export function LookBackTile({ matter, size }: { matter: LookBackMatter; size?: 
 /** The same as the thing in hand: its four answers are what there is to do. */
 export function LookBackLead({ matter }: { matter: LookBackMatter }) {
   const { layout, locale } = useLook();
-  const { go, visit, say } = useDayPage();
+  const { acts, go, visit, say } = useDayPage();
   const read = useDecision(matter);
   const turned = useTurned(matter);
-  const { error } = visit.of(matter.key);
+  const { busy, error } = visit.of(matter.key);
+  const leave = leaving(matter, { acts, say });
   const { decidedOn, question, decisionId } = matter.decision;
   const chosen = read.data?.options.find((o) => o.id === read.data.decision.chosen?.id);
   const phone = layout === 'phone';
@@ -106,7 +108,10 @@ export function LookBackLead({ matter }: { matter: LookBackMatter }) {
         <View style={phone ? { marginTop: -8 } : { flexBasis: '100%', maxWidth: 560 }}>
           <AnswerPills answers={IN_ORDER.map((id) => ({ id, words: say.look.outcomes[id] }))} onAnswer={(id) => turned(id as DecisionOutcome)} />
         </View>
-        <Third {...go({ href: `/run/decisions/${decisionId}` })}>{say.matter.openDecision}</Third>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+          <Third {...go({ href: `/run/decisions/${decisionId}` })}>{say.matter.openDecision}</Third>
+          {leave ? <Third onPress={() => (busy ? undefined : void visit.act(matter.key, leave.does))}>{leave.words}</Third> : null}
+        </View>
       </LeadFoot>
       <HandEnds />
     </Tile>

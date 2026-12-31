@@ -160,6 +160,8 @@ export default {
   offered: page(offering(SPARE.slice(0, 2))),
   offeredMany: page(offering([...SPARE, { key: 'gaps', kind: 'gaps', count: 2 }, { key: 'drafts', kind: 'drafts', count: 7 }])),
   new: page(fresh),
+  /** The same before anything of the contract is confirmed: nothing else is known of the project, so nothing stands beside it. */
+  first: page({ ...fresh, 'commitments.list': { ...work, commitments: [] }, 'budget.forecast': { ...BUDGET, forecast: { ...BUDGET.forecast, case: 'no_lines' } }, 'status.read': { ...said['status.read'], forecast: null } }),
   /** The contract read while two pieces of work are late: the facts to check stand among the other matters. */
   facts: page({ ...living({ ...matters, matters: [...matters.matters.filter((m) => m.kind !== 'questions'), ...(fresh['matters.list'] as Matters).matters] }), 'reading.items': fresh['reading.items'] }),
   /** What was said in the conversation and isn't recorded is among what can wait. */

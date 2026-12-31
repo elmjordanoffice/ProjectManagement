@@ -195,13 +195,16 @@ function useLastSaid(c: Owe) {
 /** What they last said of a piece that can't start yet, where the contract's days aren't known: it can still be said again. */
 export function SaidTile({ next, size }: { next: Owe; size: TileSize }) {
   const { locale } = useLook();
+  const { today } = useDayPage();
   const say = usePartyWords();
   const mine = useMineWords();
   const said = useLastSaid(next);
   const piece = isolateName(locale, next.name);
+  // Its day can have passed while it waited for what it needs, and isn't asked about then.
+  const past = (next.otherDue ?? next.due) < today;
   return (
     <Tile size={size} name={said ? say.time.last : piece} under={said ? piece : undefined}>
-      <Sides acts={<Give c={next} words={said ? say.time.change : say.time.say} />}>{said ? <Facts of={said} /> : <Words tone="mute">{mine.holds(next.due, next.otherDue)}</Words>}</Sides>
+      <Sides acts={<Give c={next} words={said ? say.time.change : past ? say.time.give : say.time.say} />}>{said ? <Facts of={said} /> : <Words tone="mute">{past ? mine.ask.when : mine.holds(next.due, next.otherDue)}</Words>}</Sides>
     </Tile>
   );
 }

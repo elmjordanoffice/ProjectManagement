@@ -32,8 +32,8 @@ import { nextInContract } from './ready';
 import { ComingTile, Foot, GoesOnTile, SpareTile, useComing, useGoesOn, useSpareBeside } from './Rest';
 import { comingBeside } from './rows';
 
-/** How high the thing in hand is, whatever it is: as high as the highest of them. */
-const HIGH = { phone: 531, wide: 470 } as const;
+/** How high the thing in hand is, whatever it is: as high as the highest of them, which says what waits on late work in a line more in Arabic. */
+const HIGH = { en: { phone: 531, wide: 470 }, ar: { phone: 547, wide: 470 } } as const;
 
 /**
  * Today for the people who run a project (docs/design-system.md section 15): what needs them, one thing in hand on the dark
@@ -83,7 +83,7 @@ function useCalm(): CalmOf | null {
 }
 
 function TheDay() {
-  const { layout, m } = useLook();
+  const { layout, locale, m } = useLook();
   const { day, me, say, today, visit } = useDayPage();
   useTilesInFrame({ name: m.nav.spaces.today });
   const { matters, waits } = useWaits();
@@ -106,6 +106,8 @@ function TheDay() {
   const waiting = spares.length > 0;
   const next = day.work.data ? nextInContract(day.work.data.commitments, today) : null;
   const awaits = stands.some((one) => one.waits);
+  // What waits to be marked met says itself that its milestone was accepted, and its date that was met is said once it is marked.
+  const beside = opening && !(opening.kind === 'met' && matters.some((matter) => matter.kind === 'accepted' && matter.milestone.taskId === opening.met.taskId)) ? opening : null;
 
   let instead: Quiet | null = null;
   if (quiet && opening) instead = { id: opening.kind, alone: unplanned, tile: <OpeningTile of={opening} dark /> };
@@ -142,11 +144,11 @@ function TheDay() {
         // The one tile of a project that hasn't begun says what is needed, so the head doesn't say that nothing is.
         title={unplanned && quiet ? greeting : undefined}
         line={phone || (unplanned && quiet) ? date : say.under(greeting, date)}
-        height={HIGH}
+        height={HIGH[locale]}
         first={announced.length ? <AnnouncedTile of={announced} /> : null}
         beside={stands.find((one) => one.key === 'goLive') ?? null}
         next={dated && !drawn ? <ContractNext name={dated.name} on={dated.due} or={dated.otherDue} /> : null}
-        also={!quiet && opening ? [{ key: 'opening', tile: () => <OpeningTile of={opening} dark={false} /> }] : []}
+        also={!quiet && beside ? [{ key: 'opening', tile: () => <OpeningTile of={beside} dark={false} /> }] : []}
         stands={{ name: awaits ? null : say.tiles.stands, of: group }}
       >
         {rest.map(([id, tile]) =>

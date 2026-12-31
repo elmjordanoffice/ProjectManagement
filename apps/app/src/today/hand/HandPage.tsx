@@ -49,7 +49,7 @@ interface HandPageProps {
   shows?: ((tile: ReactNode) => ReactNode) | undefined;
   /** Before everything, until its reader says they have it. */
   first?: ReactNode;
-  /** Beside the one thing there is, on a desktop, each under the other: one of the group below, and the contract's next date. */
+  /** Beside the one thing there is, on a desktop, each under the other: one of the group below, the first of it unless it is said which, and the contract's next date. */
   beside: Standing | null;
   next?: ReactNode;
   /** What has no place in the order and still has something to do: a contract date just met, while other things wait. */
@@ -79,7 +79,7 @@ function useInHand(waits: readonly Waiting[]): Waiting | null {
  * height never change; those behind it, as tiles beside and under it and then as lines, and on a phone as lines alone; and what was
  * done, in words, under the page's own line. What is answered leaves the page, and the next one is in hand.
  */
-export function HandPage({ waits, done, quiet, line: first, title, height, head, shows = (tile) => tile, first: before, beside, next, also = [], stands, children }: HandPageProps) {
+export function HandPage({ waits, done, quiet, line: first, title, height, head, shows = (tile) => tile, first: before, beside: chosen, next, also = [], stands, children }: HandPageProps) {
   const { layout, locale, still } = useLook();
   const { say } = useDayPage();
   const ask = useAsk();
@@ -90,9 +90,15 @@ export function HandPage({ waits, done, quiet, line: first, title, height, head,
   const lines = phone ? others : others.slice(TILES);
   // What stands beside is out of the group below.
   const alone = !phone && (held ? !tiles.length : quiet !== null && !quiet.alone);
-  const group = alone && beside ? stands.of.filter((one) => one.key !== beside.key) : stands.of;
+  const beside = alone ? (chosen ?? stands.of.find((one) => !one.waits) ?? null) : null;
+  const group = beside ? stands.of.filter((one) => one.key !== beside.key) : stands.of;
   const size: TileSize = group.length === 1 ? 'full' : group.length === 3 ? 'third' : 'half';
   const stacked = alone || (tiles.length === 1 && !!next && !tiles[0]!.high);
+  const hand = held ? (
+    <Kept key="hand" id={held.key} as="hand">
+      {shows(held.hand())}
+    </Kept>
+  ) : null;
   // On a phone the next date comes after what was just met, and not between things that wait.
   const after = phone && !held && quiet !== null && !quiet.alone ? next : null;
   return (
@@ -106,9 +112,14 @@ export function HandPage({ waits, done, quiet, line: first, title, height, head,
         {held ? (
           <>
             <Strut {...height} />
-            <Kept key="hand" id={held.key} as="hand">
-              {shows(held.hand())}
-            </Kept>
+            {alone && !beside && !next ? (
+              // A project of which nothing else is known yet has nothing to stand beside it.
+              <TileStack key="lone" size="full" fills>
+                {hand}
+              </TileStack>
+            ) : (
+              hand
+            )}
           </>
         ) : quiet ? (
           <Kept key="quiet" id={quiet.id} as="calm">

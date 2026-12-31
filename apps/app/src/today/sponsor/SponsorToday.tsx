@@ -127,15 +127,15 @@ function useWaits(managerName: string | null): Waiting[] {
     .sort((a, b) => Number(a.key.startsWith('value:')) - Number(b.key.startsWith('value:')));
 }
 
-/** The contract's next date for the sponsor, and the project's own line with today on it: nothing where there is none to draw, or the project has ended. */
-function useAhead({ data }: Home): { next: SponsorHome['milestones'][number] | null; calm: CalmOf | null } {
+/** The contract's next date for the sponsor, and the project's own line with today on it: nothing where there is none to draw, or the project has ended or is archived. */
+function useAhead({ data }: Home, archived: boolean): { next: SponsorHome['milestones'][number] | null; calm: CalmOf | null } {
   const { today } = useDayPage();
-  if (!data) return { next: null, calm: null };
-  const finish = data.status.forecast ? finishOf(data.status.forecast) : null;
-  const goLive = finish?.finished ? null : goLiveOf(finish);
+  const finish = data?.status.forecast ? finishOf(data.status.forecast) : null;
+  if (!data || archived || finish?.finished) return { next: null, calm: null };
+  const goLive = goLiveOf(finish);
   const next = nextOf(data.milestones, today);
   const dates = calmDates(data.milestones);
-  const line = finish?.finished ? null : horizonOf(dates, goLive, today);
+  const line = horizonOf(dates, goLive, today);
   return { next, calm: line && { line, dates, goLive, next: next && { on: next.due!, or: next.other?.date ?? null, name: next.name }, ours: true } };
 }
 
@@ -151,7 +151,8 @@ function TheDay({ home, preview }: { home: Home; /** What the managers' view of 
   const ask = useAsk();
   const waits = useWaits(data?.managerName ?? null);
   const done = useDone();
-  const { next, calm } = useAhead(home);
+  const archived = !!projects.find((p) => p.id === projectId)?.archivedOn;
+  const { next, calm } = useAhead(home, archived);
   const n = waits.length;
   // Once nothing waits and there is no line to draw, how the project stands is what the page says.
   const leads = !read && !n && !calm && data !== undefined;
@@ -165,7 +166,6 @@ function TheDay({ home, preview }: { home: Home; /** What the managers' view of 
   const ways = [useToCheckWay(), news.length ? null : since, useStandupWay(), ...useOutWays(false)];
   const half: TileSize = risks.length && news.length ? 'half' : 'full';
   const date = words.day(today);
-  const archived = !!projects.find((p) => p.id === projectId)?.archivedOn;
   const line = archived && n ? m.archive.archiving.onlyValues : layout === 'phone' ? date : words.under(words.greet(new Date().getHours(), me), date);
   const rest: [string, ReactNode][] = [
     ['note', note],
