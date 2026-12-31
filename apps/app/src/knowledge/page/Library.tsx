@@ -81,7 +81,8 @@ export function Library({ lessons, items, above, named, today, address, onOpen, 
   if (looking) {
     body = (
       <View style={{ marginTop: phone ? 32 : 44, gap: 24 }}>
-        <Words as="title" heading={1}>
+        {/* The page keeps its name over it while something is looked for. */}
+        <Words as="title" heading={2}>
           {says}
         </Words>
         {hits.length ? <Grid of={hits} label={says} labelled {...shape} /> : <Words tone="mute">{words.found.noneHow}</Words>}
