@@ -89,8 +89,8 @@ export function ItemRows({ items, page, label, column = false, went, on }: { ite
               <OwnersOf names={item.owners} page={page} />
               {wide ? null : where}
             </View>
-            {/* Where it stands, and under it what its owner last said, in the words and whose they are. */}
-            {wide && (column || went) ? (
+            {/* Where it stands, and under it what its owner last said, in the words and whose they are. A past sprint's lists keep one line of columns. */}
+            {wide && (column || on !== undefined) ? (
               <View style={{ width: 216, alignItems: 'flex-end' }}>
                 {where}
                 {column ? <SaidOf item={item} page={page} /> : null}
