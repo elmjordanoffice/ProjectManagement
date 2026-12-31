@@ -61,16 +61,18 @@ export interface AroundFacts {
   held: number;
   project: { name: string; initials: string } | null;
   goLive: GoLiveProps | null;
+  /** Those dates are still being read. */
+  coming: boolean;
   /** Its projects are null when they couldn't be read: then no number is said. */
   org: { name: string; projects: number | null };
 }
 
-export function aroundOf({ loading, inOrganisation: inArea, allShown, held, project, goLive, org }: AroundFacts): Around | null {
+export function aroundOf({ loading, inOrganisation: inArea, allShown, held, project, goLive, coming, org }: AroundFacts): Around | null {
   if (inArea) return { kind: 'organisation', name: org.name, count: loading ? null : org.projects };
   if (loading) return null;
   if (!project) return { kind: 'organisation', name: org.name, count: null };
   if (allShown) return { kind: 'projects', count: held, open: project.name };
-  return { kind: 'project', ...project, goLive };
+  return { kind: 'project', ...project, goLive, coming };
 }
 
 /**

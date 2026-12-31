@@ -25,13 +25,13 @@ import { spoken } from '../says';
 import { CostTile, GoLiveTile, Stands, Waits, type Standing } from '../Stands';
 import { costOf, goLiveOf } from '../standing';
 import { useToCheckWay } from '../toCheck';
-import { AnswerTile, AskFirst, DecideTile, useDecisions, useSponsorWords } from './Decide';
+import { AskFirst, BesidesTile, DecideTile, hasBesides, useDecisions, useSponsorWords } from './Decide';
 import { DatesTile, NewsTile, RisksTile, useNews, useRisks } from './Rest';
 import { otherDates, valueDue, type DecideMatter, type ValueMatter } from './sponsor';
 import { StatusTile, useStanding } from './Standing';
 
 /**
- * Today for the sponsor: what waits for their decision, one asked at a time and answered beside it; how the project
+ * Today for the sponsor: what waits for their decision, one asked at a time and answered under it; how the project
  * stands against what was promised; the contract's other dates and what could move them; then their other projects.
  */
 export function SponsorToday({ projectId }: { projectId: string }) {
@@ -144,8 +144,8 @@ function TheDay({ home, preview }: { home: Home; /** What the managers' view of 
         <Inert on={read}>
           {decisions ? (
             <>
-              <DecideTile of={decisions} managerName={data?.managerName ?? null} />
-              <AnswerTile of={decisions} values={values} managerName={data?.managerName ?? null} />
+              <DecideTile of={decisions} alone={!hasBesides(decisions, values)} managerName={data?.managerName ?? null} />
+              <BesidesTile of={decisions} values={values} />
             </>
           ) : value ? (
             <>

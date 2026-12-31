@@ -34,3 +34,18 @@ export function owedNote(locale: Locale, today: string, o: CallOwed): { words: s
   const words = o.on >= today ? needed(calendarDaysBetween(today, o.on)) : say.neededOn(o.on);
   return { words, source: o.label && dayWords(locale, today).fill(source.dependency, { label: o.label }) };
 }
+
+/**
+ * The same on the sheet for a meeting on another day: a dependency says which one it is, since how many days it is to its
+ * date would be wrong by then, and the date stands beside it.
+ */
+export function sheetNote(locale: Locale, today: string, o: CallOwed): { words: string; source: string | null } {
+  if (o.delivered || o.from.kind !== 'register') return owedNote(locale, today, o);
+  return { words: owedNote(locale, today, o).source ?? callDayWords(locale, today).neededOn(o.on), source: null };
+}
+
+/** One thing owed as a line on paper. */
+export function owedOnPaper(locale: Locale, today: string, { o, on, or, words, source, who }: { o: Pick<CallOwed, 'name'>; on: string; or: string | null; words: string; source: string | null; who?: string | null }): { day: string; name: string; note: string } {
+  const note = source ? `${words} (${source})` : words;
+  return { day: callDayWords(locale, today).dayOf(on, or), name: o.name, note: who ? `${who}. ${note}` : note };
+}

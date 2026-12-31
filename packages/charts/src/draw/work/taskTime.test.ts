@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { dayNumber } from '../../time';
 import type { Shape } from '../shapes';
-import { broken, crossed, outside, overlapping, pieces, setWords, settle, type Said } from '../test/laws';
+import { broken, crossed, isContractDay, outside, overlapping, pieces, settle, setWords, type Said } from '../test/laws';
 import { layTaskTime, type TaskTimeData } from './index';
 
 const d = dayNumber;
@@ -108,9 +108,10 @@ describe('one task in time', () => {
     expect(places.map((p) => p.key).sort()).toEqual(['delivered', 'due', 'today']);
   });
 
-  it('has the plain diamond of a promise where a milestone was due, and the full one once it is met', () => {
+  it('has the contract’s day where a milestone is due, and the full diamond once it is met', () => {
     const at = { milestone: true, from: d('2027-03-07'), due: d('2027-03-07'), to: d('2027-03-07'), started: false };
-    expect(lay(at).laid.shapes.some((s) => s.fill === 'ground' && s.line === 'ink')).toBe(true);
+    expect(lay(at).laid.shapes.filter(isContractDay)).toHaveLength(1);
+    expect(lay(at).laid.shapes.some((s) => s.fill === 'ink')).toBe(false);
     expect(lay({ ...at, done: d('2027-03-07') }).laid.shapes.some((s) => s.fill === 'ink')).toBe(true);
   });
 });

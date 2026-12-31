@@ -73,7 +73,7 @@ export function stoneRow(states: readonly StoneState[], k = 1): StoneRow {
 }
 
 /**
- * How a milestone stands. Solid is only for what has been met; an outline is a date that is promised or planned; four
+ * How a milestone stands. Solid is only for what has been met; an outline is a day that is planned or promised; four
  * corners are a forecast; eight dots are the place it has left.
  */
 export type DiamondState = 'met' | 'promised' | 'forecast' | 'left';
@@ -125,6 +125,15 @@ export function diamond(state: DiamondState, x: number, y: number, { r = 6, tone
     { d: diamondPath(x, y, r), fill: 'ground' },
     { d: cornersPath(x, y, r), line: tone, width: 1.9 },
   ];
+}
+
+/**
+ * The contract's day: a line in ink across the line of days, taller than what stands on it. It looks the same on every line
+ * of days, so that a diamond beside it is always the milestone itself, as planned, met or where it lands. `reach` is how far
+ * it stands over the line and under it.
+ */
+export function contractDay(x: number, y: number, reach = 9): Shape {
+  return { d: `M${round(x)} ${round(y - reach)}V${round(y + reach)}`, line: 'ink', width: 2, round: true };
 }
 
 /** Whether two milestones would lie on each other, at the smaller size drawn where they stand close. Then one is drawn, and the words say both. */

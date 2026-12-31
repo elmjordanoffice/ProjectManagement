@@ -3,6 +3,7 @@ import { ScheduleScreen } from '@/schedule/ScheduleScreen';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import captured from '../answers/schedule.json';
 import task from '../answers/task.json';
+import settings from '../answers/p5-settings.json';
 import { bare, form, Pressed, type Name } from '../pressed';
 import { Refused, served, type Answers } from '../served';
 import type { Stories, Story } from '../story';
@@ -203,6 +204,8 @@ const stories: Stories = {
   keys: page({ press: KEYS }),
   keysQuiet: page({ over: { 'me.get': { ...me, user: { ...me.user, oneKeyShortcuts: false } } }, press: KEYS }),
   days: page({ press: [MORE, its((w) => w.workingDays)] }),
+  // A working day fewer, with what it moves, before it is made.
+  daysMoved: page({ over: { 'whatIf.get': settings.qamar['whatIf.get'] }, press: [MORE, its((w) => w.workingDays), /(Thursday|الخميس)$/] }),
   export: page({ press: [MORE, its((w) => w.export)] }),
   import: page({ press: [MORE, its((w) => w.import)] }),
   loading: page({ over: { 'plan.get': undefined } }),

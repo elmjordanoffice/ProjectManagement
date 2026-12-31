@@ -25,32 +25,6 @@ export function Asked({ name, note, children }: { name: string; note?: string; c
   );
 }
 
-/** Several of a few, each on or off by itself. */
-export function Toggles<Id extends string | number>({ label, all, on, onToggle }: { label: string; all: readonly { id: Id; words: string }[]; on: ReadonlySet<Id>; onToggle: (id: Id) => void }) {
-  const { c } = useLook();
-  return (
-    <View role="group" aria-label={label} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-      {all.map(({ id, words }) => {
-        const is = on.has(id);
-        return (
-          <Target
-            key={id}
-            to={{ onPress: () => onToggle(id) }}
-            role="checkbox"
-            aria-checked={is}
-            style={({ hovered }) => [{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 14, borderRadius: corners.field, backgroundColor: is ? c.ink : hovered ? c.hover : undefined }, is ? null : edge(c.control)]}
-          >
-            {is ? <Icon icon={CheckIcon} weight="bold" size={14} color={c.paper} /> : null}
-            <Words as="note" weight="600" tone={is ? 'paper' : 'ink'} piece>
-              {words}
-            </Words>
-          </Target>
-        );
-      })}
-    </View>
-  );
-}
-
 /** One thing that is on or off, in words. */
 export function Tick({ words, on, onChange }: { words: string; on: boolean; onChange: (on: boolean) => void }) {
   const { c } = useLook();

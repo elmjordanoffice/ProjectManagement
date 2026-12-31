@@ -18,8 +18,12 @@ export function callDayWords(locale: Locale, today: string) {
     ...w,
     toAnswerOf: (n: number) => plural(w.toAnswer, n),
     writeBackOf: (n: number) => plural(w.writeBack, n, { count: locale === 'en' ? secondCount(locale, n) : ARABIC.feminine[n] ? `ال${ARABIC.feminine[n]}` : String(n) }),
-    weOweOf: (name: string) => interpolate(w.weOwe, { party: party(name, true) }),
-    theyOweOf: (name: string) => interpolate(w.theyOwe, { party: party(name, true) }),
+    /** `client`: that is who they are, so an Arabic page may say «العميل» for them. */
+    weOweOf: (name: string, client = true) => interpolate(w.weOwe, { party: party(name, client) }),
+    theyOweOf: (name: string, client = true) => interpolate(w.theyOwe, { party: party(name, client) }),
+    asksThemOf: (name: string) => interpolate(w.meeting.asksThem, { party: party(name, true) }),
+    asOfOf: (on: string) => interpolate(w.meeting.asOf, { date: date(on) }),
+    teamOwesOf: (until: string) => interpolate(w.meeting.teamOwes, { date: date(until) }),
     allOf: (n: number, last: string) => interpolate(w.all, { count: String(n), date: date(last) }),
     neededOn: (on: string) => interpolate(w.neededBy, { date: date(on) }),
     /** A day, or the two the contract holds. */

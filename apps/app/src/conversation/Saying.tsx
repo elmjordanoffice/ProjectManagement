@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode } from 'react';
 import { Image, Linking, Text, View } from 'react-native';
-import { interpolate, isolate, keepTogether, slipLateness, textDirection } from '@almodeer/i18n';
+import { dayWords, interpolate, isolate, keepTogether, textDirection } from '@almodeer/i18n';
 import { messageRuns, type MessageRun } from '@almodeer/domain';
 import { corner, corners } from '@almodeer/tokens';
 import { Stone } from '../drawings/marks';
@@ -100,7 +100,7 @@ export function RecordLine({ record, plain = false }: { record: RecordCard | Rec
         </Words>
       </View>
     );
-  const { stone, words, late } = recordStands(locale, m, w, record, held.today, (days) => slipLateness(locale, days));
+  const { stone, words, late } = recordStands(locale, m, w, record, held.today, dayWords(locale, held.today).late);
   const inside = (hovered: boolean) => (
     <>
       <View style={{ paddingTop: 4 }}>
@@ -112,13 +112,13 @@ export function RecordLine({ record, plain = false }: { record: RecordCard | Rec
         </Words>
         {words || late ? (
           <Words as="note" tone="mute">
-            {words}
-            {words && late ? ' · ' : null}
             {late ? (
               <Words weight="600" tone="lateInk">
                 {late}
               </Words>
             ) : null}
+            {words && late ? ' · ' : null}
+            {words}
           </Words>
         ) : null}
       </View>

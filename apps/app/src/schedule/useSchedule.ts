@@ -36,7 +36,7 @@ import { useChanged } from './useChanged';
 import { withNew } from './newRow';
 import { useNaming } from './useNaming';
 import { useNudge } from './useNudge';
-import { conflictsOf, countsOf, daysOf, onlyToStart, owes, pastFromToday, rowsOf, sayingsOf, standingToday, type Saying, type ScheduleRow } from './work';
+import { conflictsOf, countsOf, daysOf, endsLate, onlyToStart, owes, rowsOf, sayingsOf, standingToday, type Saying, type ScheduleRow } from './work';
 
 export type View = 'timeline' | 'table';
 export type PhoneView = 'date' | 'phase';
@@ -163,7 +163,7 @@ export function useSchedule(snapshot: PlanSnapshot) {
         task.milestone ? w.milestone : null,
         w.between(from, to),
         due.length ? w.fill(w.dueStart, { date: w.dueDays(due) }) : null,
-        reading === 'today' ? pastFromToday(row, w) : null,
+        endsLate(row, reading, w),
         ...(typeof stands === 'string' ? [stands] : [[stands.words, stands.why].filter(Boolean).join(w.comma), stands.also]),
         why ? w.conflict[why.why] : null,
         detailOf?.(row) ?? null,

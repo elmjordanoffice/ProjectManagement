@@ -187,12 +187,15 @@ test('T2: Omar’s Today holds the questions across his projects, the earliest f
   await expect(rows.nth(1)).toContainText('Qamar patient portal');
   await expect(rows.nth(1)).toContainText(/24\sMar/);
   await expectAccessible(page);
-  // The answer is given here, over the list.
+  // The answer is given here, over the list. An approval goes without a reason; a decline asks for one.
   await rows.nth(0).getByRole('button', { name: /^Give your answer/ }).click();
   const panel = page.getByRole('dialog', { name: /^Add a second developer/ });
+  const send = panel.getByRole('button', { name: /^Send to Layla/ });
+  await panel.getByRole('button', { name: 'Decline', exact: true }).click();
+  await expect(send).toBeDisabled();
   await panel.getByRole('button', { name: 'Approve', exact: true }).click();
-  await panel.getByRole('textbox', { name: 'Your reason, in one line' }).fill('Agreed for the eight weeks of the integration.');
-  await panel.getByRole('button', { name: /^Send to Layla/ }).click();
+  await expect(panel.getByRole('textbox', { name: 'Add a note (optional)' })).toHaveValue('');
+  await send.click();
   await expect(page.getByRole('main').getByText('Approved. Sent to Layla', { exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\/sponsor$/);
   await expect(heading(page, 'One thing needs you on one project')).toBeVisible();
