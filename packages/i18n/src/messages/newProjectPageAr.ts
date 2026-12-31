@@ -114,7 +114,7 @@ export const newProjectPageAr: typeof newProjectPageEn = {
   person: {
     name: 'الاسم',
     email: 'البريد الإلكتروني',
-    emailHelp: 'مع البريد تُجهَّز له دعوة ترسلها أنت. ومن دونه يكون على المشروع بلا حساب.',
+    emailHelp: 'مع البريد تُجهَّز له دعوة، ويكون تسليمها من جهتك. ومن دونه يكون على المشروع بلا حساب.',
     job: 'المسمّى الوظيفي',
     role: 'دوره هنا',
     add: 'إضافته',
@@ -125,7 +125,7 @@ export const newProjectPageAr: typeof newProjectPageEn = {
   },
   ready: {
     when: 'عند الاستعداد',
-    invite: { zero: 'لا دعوات للإرسال', one: 'إرسال دعوة واحدة', two: 'إرسال دعوتين', few: 'إرسال {count} دعوات', many: 'إرسال {count} دعوة', other: 'إرسال {count} دعوة' },
+    invite: { zero: 'لا دعوات بانتظار التسليم', one: 'دعوة واحدة بانتظار تسليمها', two: 'دعوتان بانتظار تسليمهما', few: '{count} دعوات بانتظار تسليمها', many: '{count} دعوة بانتظار تسليمها', other: '{count} دعوة بانتظار تسليمها' },
     uninvited: { zero: 'لا أحد بلا دعوة', one: 'شخص واحد بلا دعوة حتى الآن', two: 'شخصان بلا دعوة حتى الآن', few: '{count} أشخاص بلا دعوة حتى الآن', many: '{count} شخصًا بلا دعوة حتى الآن', other: '{count} شخص بلا دعوة حتى الآن' },
     choose: 'اختيار طريقة العمل',
     chooseNote: 'وإلى ذلك الحين يسير خطوة بخطوة',
@@ -135,7 +135,7 @@ export const newProjectPageAr: typeof newProjectPageEn = {
     planNote: 'بكتابتها، أو بنقلها من Microsoft Project أو Excel',
   },
   theirs: {
-    contract: 'المشروع الآن لدى {name} ومعه عقده، وتبقى إضافة أشخاصه.',
+    contract: 'المشروع الآن لدى {name}، ومعه عقده.',
     bare: 'المشروع الآن لدى {name}، وتبقى إضافة أشخاصه وعقده.',
     projects: 'عرض المشاريع',
   },

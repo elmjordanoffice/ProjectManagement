@@ -119,7 +119,7 @@ export const newProjectPageEn = {
   person: {
     name: 'Name',
     email: 'Email',
-    emailHelp: 'With an email they get an invitation for you to send. Without one they are on the project and have no account.',
+    emailHelp: 'With an email they get an invitation, which you hand over yourself. Without one they are on the project and have no account.',
     job: 'Job title',
     role: 'What they do here',
     add: 'Add them',
@@ -131,7 +131,8 @@ export const newProjectPageEn = {
   /** What waits once the project is there, on its Contract, until there is a plan. */
   ready: {
     when: 'When you are ready',
-    invite: { one: 'Send 1 invitation', other: 'Send {count} invitations' } as Plural,
+    /** The app sends nothing: whoever presses it copies each invitation there and hands it over. */
+    invite: { one: '1 invitation to hand over', other: '{count} invitations to hand over' } as Plural,
     uninvited: { one: '1 person has no invitation yet', other: '{count} people have no invitation yet' } as Plural,
     choose: 'Choose how you will work',
     chooseNote: 'Until you do, it runs step by step',
@@ -142,7 +143,7 @@ export const newProjectPageEn = {
   },
   /** Somebody else manages it. */
   theirs: {
-    contract: '{name} manages it, has its contract now, and adds its people.',
+    contract: '{name} manages it from here. The contract is with them.',
     bare: '{name} manages it, and adds its people and its contract.',
     projects: 'See the projects',
   },
