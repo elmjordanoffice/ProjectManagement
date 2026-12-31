@@ -5,7 +5,7 @@
  * reader only the parts their words read; a part a reader's words never read is not sent, and is
  * filled here only so the shared words can be called with one shape.
  */
-import { countsFromLine, messages, noStatusWhy, reasonLines, type Locale, type ReasonForWords, type StatusReader } from '@almodeer/i18n';
+import { countsFromLine, firstStatusLines, messages, noStatusWhy, reasonLines, type Locale, type ReasonForWords, type StatusReader } from '@almodeer/i18n';
 import { type RiskRating } from '@almodeer/domain';
 import type { ReasonView, StatusView } from './data';
 
@@ -45,9 +45,13 @@ export interface WhyLine {
 }
 
 /** "Why": the reasons that count, one sentence each, in the reader's words; without a status yet, why there is none. */
-export function whyLines(locale: Locale, view: Pick<StatusView, 'reader' | 'reasons' | 'money' | 'owedNames' | 'noStatus' | 'forecast'>): WhyLine[] {
-  if (view.noStatus) return [{ key: view.noStatus, text: noStatusWhy(locale, view.noStatus, view.forecast) }];
+export function whyLines(locale: Locale, view: Pick<StatusView, 'reader' | 'reasons' | 'first' | 'money' | 'owedNames' | 'noStatus' | 'forecast'>): WhyLine[] {
   const reader = wordsReader(view);
+  if (view.noStatus === 'building') {
+    const ahead = view.first.map((day) => ({ ...day, reasons: day.reasons.map(forWords) }));
+    return firstStatusLines(locale, ahead, view.forecast ?? { case: 'too_early', key: null, against: null }, reader, view).map((text, i) => ({ key: `first-${i}`, text }));
+  }
+  if (view.noStatus) return [{ key: view.noStatus, text: noStatusWhy(locale, view.noStatus, view.forecast) }];
   return view.reasons.flatMap((r) => reasonLines(locale, forWords(r), reader, { money: view.money, owedNames: view.owedNames }).map((text, i) => ({ key: `${r.key}-${i}`, text })));
 }
 

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Stage } from '@almodeer/domain';
-import { aheadSaid, noStatusSaid, noStatusWhy, reportHomeWords, seenSaid, type HeadlineAt, type ReasonContext } from '@almodeer/i18n';
+import { aheadSaid, noStatusSaid, reportHomeWords, seenSaid, type HeadlineAt, type ReasonContext } from '@almodeer/i18n';
 import { Coming, FootLinks, Go, GroupHeading, PageHead, Second, Tile, TilePage, useLook } from '../kit';
 import { healthAt } from '../health/compose';
 import { healthSeen } from '../health/useHealthPage';
@@ -14,7 +14,7 @@ import { PAGE_HREF } from '../shell/nav';
 import { useTurn } from '../state/goOn';
 import { useSession } from '../state/session';
 import { useHealth, useSponsorHome, useStatus, useWarning, type StatusView, type Warning } from '../status/data';
-import { forWords } from '../status/words';
+import { forWords, whyLines } from '../status/words';
 import { untilHere } from '../ui/untilHere';
 import { Against, Sums } from './Against';
 import { lanesOf, sponsorSees } from './compose';
@@ -59,7 +59,7 @@ export function Managers({ stage }: { stage: Stage }) {
     );
   return (
     <>
-      <TilePage head={<PageHead title={sees.says.lines.join(' ')} line={sees.under === 'none' ? noStatusSaid(locale, view.sponsorName, { drawn: lanes.length > 0, why: view.noStatus === 'unlinked' ? noStatusWhy(locale, view.noStatus, view.forecast) : null }) : lineOf(at, sees.under, view, warning.data ?? null)} />}>
+      <TilePage head={<PageHead title={sees.says.lines.join(' ')} line={sees.under === 'none' ? noStatusSaid(locale, view.sponsorName, { drawn: lanes.length > 0, why: view.noStatus === 'no_schedule' ? null : whyLines(locale, view).map(({ text }) => text).join(' ') }) : lineOf(at, sees.under, view, warning.data ?? null)} />}>
         <Against status={view} lanes={lanes} budget={budget} sums={areas && <Sums at={areas} seen={seen} />}>
           {archived ? null : (
             <Go arrow landing="new-report" onPress={() => setWriting(true)}>

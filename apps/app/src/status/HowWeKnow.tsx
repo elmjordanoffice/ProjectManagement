@@ -97,6 +97,7 @@ function Rule({ view }: { view: StatusView }) {
       ))}
       <Para>{rule.onTrack}</Para>
       <Para>{rule.noneYet}</Para>
+      <Para>{rule.first}</Para>
       {agile ? (
         <Told title={agile.heading} part={false}>
           <Para>{agile.body}</Para>

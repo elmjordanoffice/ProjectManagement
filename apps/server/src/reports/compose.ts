@@ -25,7 +25,6 @@ import {
   foldRating,
   milestoneDates,
   MEASURE_INFO,
-  noStatusYet,
   REPORT_KIND_INFO,
   riskNeedsAttention,
   type AgileFinishForecast,
@@ -404,7 +403,7 @@ function statusBlock(s: ReportSources, req: ComposeRequest, f: Figures): Content
   const forecastSource: FigureSource = { measure: 'forecast', taskId: fc.key?.taskId ?? null };
   const figures: Record<string, string> = {};
   // With no status yet the block says so, and why, in place of a word (`statusLines`).
-  if (!noStatusYet(st.status, fc.case)) {
+  if (!st.noStatus) {
     figures.word = f.add('status.word', 'Status', 'status', statusSource, st.status);
     figures.since = f.add('status.since', 'Status since', 'date', statusSource, st.since);
   }
@@ -421,6 +420,7 @@ function statusBlock(s: ReportSources, req: ComposeRequest, f: Figures): Content
     computedOn: s.today,
     money: { currency: s.project.currency, digits: s.project.digits },
     reasons: st.reasons.map((r) => storedReason(r, amounts)),
+    ...(st.first.length && req.audience === 'sponsor' ? { first: st.first.map(({ on, status, reasons }) => ({ on, status, reasons: reasons.map((r) => storedReason(r, amounts)) })) } : {}),
     forecast: {
       case: fc.case,
       keyName: fc.key?.name ?? null,

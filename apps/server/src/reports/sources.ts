@@ -16,6 +16,7 @@ import {
   budgetForecast,
   contractDates,
   currencyDigits,
+  firstStatusAhead,
   moveInputOf,
   occurrences,
   projectDayOf,
@@ -24,9 +25,11 @@ import {
   type ContractDate,
   type DayOff,
   type FinishForecast,
+  type NoStatusReason,
   type ProjectStatus,
   type RiskRating,
   type ScheduleEvidence,
+  type StatusChangeAhead,
   type StatusReason,
 } from '@almodeer/domain';
 import { clausePlace } from '@almodeer/i18n';
@@ -48,6 +51,9 @@ export interface StatusSource {
   updatedAt: string | null;
   /** The reasons that count, as the rule words them. */
   reasons: StatusReason[];
+  /** Why there is no status yet, and what builds up where that is why. */
+  noStatus: NoStatusReason | null;
+  first: StatusChangeAhead[];
   forecast: FinishForecast;
   note: { body: string; by: string; on: string } | null;
 }
@@ -256,8 +262,12 @@ async function statusOf(tx: Tx, projectId: string, userId: string, pinnedToday: 
     recorded?.note && recorded.note_by_name && recorded.note_at
       ? { body: recorded.note, by: recorded.note_by_name, on: projectDayOf(clockIn(calendar.timeZone, calendar.today), recorded.note_at) }
       : null;
+  const none = (status: ProjectStatus) => {
+    const noStatus = status === 'on_track' ? computed.noStatus : null;
+    return { noStatus, first: noStatus === 'building' ? firstStatusAhead(computed.building) : [] };
+  };
   if (!recorded?.snapshot_id) {
-    return { status: computed.status, since: computed.since, snapshotId: null, updatedAt: null, reasons: computed.reasons, forecast: computed.forecast, note };
+    return { status: computed.status, since: computed.since, snapshotId: null, updatedAt: null, reasons: computed.reasons, ...none(computed.status), forecast: computed.forecast, note };
   }
   // The recorded snapshot says which reasons count; the rule's run gives their words.
   const counting = new Set((recorded.reasons ?? []).filter((r) => r.counting).map((r) => r.key));
@@ -267,6 +277,7 @@ async function statusOf(tx: Tx, projectId: string, userId: string, pinnedToday: 
     snapshotId: recorded.snapshot_id,
     updatedAt: new Date(recorded.updated_at).toISOString(),
     reasons: [...computed.reasons, ...computed.building].filter((r) => counting.has(r.key)),
+    ...none(recorded.status),
     forecast: computed.forecast,
     note,
   };

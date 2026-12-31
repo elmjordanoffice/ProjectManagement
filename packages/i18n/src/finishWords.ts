@@ -77,7 +77,7 @@ export function unlinkedDates(locale: Locale, { contract, unlinked }: UnlinkedFo
   return [day ? interpolate(w.contract, { date: day }) : null, unlinked?.workEnds ? interpolate(w.ends, { date: dateOf(locale, unlinked.workEnds, length) }) : null].filter(Boolean).join(' ');
 }
 
-/** Why a project has no status yet (packages/domain `NoStatusReason`): its Schedule has no task, or no work in it leads to go-live. */
+/** Why a project has no status yet while its plan can't say when it finishes: its Schedule has no task, or no work in it leads to go-live. What builds up against it is said by `firstStatusLines`. */
 export const noStatusWhy = (locale: Locale, reason: 'no_schedule' | 'unlinked', forecast: UnlinkedForWords | null): string =>
   reason === 'unlinked' && forecast ? [`${unlinkedWords(locale).title}.`, unlinkedDates(locale, forecast)].filter(Boolean).join(' ') : noDateText(locale, reason);
 

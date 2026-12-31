@@ -9,7 +9,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDb, DEMO, sql, withContext, type Db } from '@almodeer/db';
-import { STATUS_RULE, STATUS_RULE_V2 } from '@almodeer/domain';
+import { STATUS_RULE, STATUS_RULE_SPRINTS } from '@almodeer/domain';
 import { agileSinceLineText, aheadSaid, sinceLineText, type ReasonForWords } from '@almodeer/i18n';
 import { burndownSvg, burnupSvg, velocitySvg } from '@almodeer/charts';
 import { readDocxLayout } from '@almodeer/documents';
@@ -43,12 +43,12 @@ const read = (who: Who, projectId: string) => api(who).status.read.query({ proje
 const keys = (rs: readonly { key: string }[]) => rs.map((r) => r.key);
 
 describe('Wadi Ghaim refill app on 10 March 2027', () => {
-  it('reads On track for Layla and for Omar, the same, at the rule’s version 2', async () => {
+  it('reads On track for Layla and for Omar, the same, at the version of the rule for work in sprints', async () => {
     t.day('2027-03-10');
     const layla = await read('layla', wg.project);
     const omar = await read('omar', wg.project);
     for (const v of [layla, omar]) {
-      expect(v).toMatchObject({ status: 'on_track', reasons: [], rule: { version: STATUS_RULE_V2.version, since: STATUS_RULE_V2.since } });
+      expect(v).toMatchObject({ status: 'on_track', reasons: [], rule: { version: STATUS_RULE_SPRINTS.version, since: STATUS_RULE_SPRINTS.since } });
     }
     expect(omar.since).toBe(layla.since);
     expect(layla.building).toEqual([]);
@@ -65,7 +65,7 @@ describe('Wadi Ghaim refill app on 10 March 2027', () => {
     expect(layla.forecast!.agile!.releases[0]!.perSprint).toBe(16);
   });
 
-  it('keeps the Qamar patient portal at version 1, its status unchanged', async () => {
+  it('keeps the Qamar patient portal at the version for work step by step, its status unchanged', async () => {
     const qamar = await read('layla', DEMO.project);
     expect(qamar).toMatchObject({ status: 'at_risk', since: '2027-03-08', rule: { version: STATUS_RULE.version } });
     expect(qamar.forecast!.agile).toBeNull();
@@ -74,20 +74,22 @@ describe('Wadi Ghaim refill app on 10 March 2027', () => {
 
 describe('the slow fixture, read day by day', () => {
   const DAYS = ['2027-02-25', '2027-02-28', '2027-03-01', '2027-03-02', '2027-03-03', '2027-03-04', '2027-03-07', '2027-03-08', '2027-03-09', '2027-03-10', '2027-03-11', '2027-03-14', '2027-03-15'];
-  const seen: { day: string; status: string; since: string; building: string[]; reasons: string[]; likely: string | null; warning: string | null }[] = [];
+  const seen: { day: string; status: string; shown: string | null; since: string; building: string[]; reasons: string[]; likely: string | null; warning: string | null }[] = [];
 
   it('reads the same for Layla and Omar on each working day from 25 February to 15 March', async () => {
     for (const day of DAYS) {
       t.day(day);
       const layla = await read('layla', slow.project);
       const omar = await read('omar', slow.project);
-      expect({ day, status: omar.status, since: omar.since, updated: omar.updated, reasons: keys(omar.reasons) }).toEqual({ day, status: layla.status, since: layla.since, updated: layla.updated, reasons: keys(layla.reasons) });
-      expect(omar.building, day).toEqual([]);
+      const same = (v: typeof omar) => ({ day, status: v.status, shown: v.shown, since: v.since, updated: v.updated, reasons: keys(v.reasons) });
+      expect(same(omar)).toEqual(same(layla));
+      expect([omar.building, omar.first, layla.first], day).toEqual([[], [], []]);
       const w = await api('layla').status.warning.query({ projectId: slow.project });
       const toWords = (r: (typeof layla.reasons)[number]) => r as unknown as ReasonForWords;
       seen.push({
         day,
         status: layla.status,
+        shown: layla.shown,
         since: layla.since,
         building: keys(layla.building),
         reasons: keys(layla.reasons),
@@ -99,8 +101,9 @@ describe('the slow fixture, read day by day', () => {
 
   it('records the reason on 25 February, when Sprint 3 closed, and counts it from 11 March 2027', () => {
     const on = (day: string) => seen.find((s) => s.day === day)!;
-    expect(on('2027-02-25')).toMatchObject({ status: 'on_track', building: ['likely_after_contract'] });
-    expect(on('2027-03-10')).toMatchObject({ status: 'on_track', building: ['likely_after_contract'], likely: '2027-12-02' });
+    // On track had stood for more than ten working days by then, so the reason changes nothing before it counts (E24, E185).
+    expect(on('2027-02-25')).toMatchObject({ shown: 'on_track', building: ['likely_after_contract'] });
+    expect(on('2027-03-10')).toMatchObject({ shown: 'on_track', building: ['likely_after_contract'], likely: '2027-12-02' });
   });
 
   it('warns Layla on 10 March of Off track from Thursday 11 March 2027', () => {

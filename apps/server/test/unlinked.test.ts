@@ -8,6 +8,7 @@
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createPool, DEMO } from '@almodeer/db';
+import { STATUS_RULE } from '@almodeer/domain';
 import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
 import { roleUrl } from '../../../packages/db/scripts/env';
 import { createApp } from '../src/app';
@@ -186,9 +187,8 @@ describe('once work leads to go-live', () => {
   it('it lands where that work ends, before the contract’s date or 61 days after it', async () => {
     const read = async (key: Project) => (await api('omar').status.read.query({ projectId: P[key].id }));
     expect(await read('beforeLinked')).toMatchObject({ shown: 'on_track', noStatus: null, forecast: { earliest: '2027-05-11', against: { days: 142, side: 'before' } } });
-    expect(await read('pastLinked')).toMatchObject({ shown: 'on_track', forecast: { earliest: '2027-11-30', against: { days: 61, side: 'after' } } });
-    // The team and the sponsor are told why it isn't counted yet only by the managers, who read what builds up.
-    expect((await api('layla').status.read.query({ projectId: P.pastLinked.id })).building.map(({ key }) => key)).toEqual(['likely_after_contract']);
+    // Its first status waits for the ten working days that lateness must hold (apps/server/test/first-status.test.ts).
+    expect(await read('pastLinked')).toMatchObject({ shown: null, noStatus: 'building', forecast: { earliest: '2027-11-30', against: { days: 61, side: 'after' } } });
     const move = await api('layla').plan.moveUnfinishedPreview.query({ projectId: P.pastLinked.id });
     expect(move.keyDate).toMatchObject({ deadline: DUE });
     expect(move).not.toHaveProperty('unlinked');
@@ -231,7 +231,7 @@ describe('a report written while no work leads to go-live', () => {
     await api('layla').reports.approve.mutate({ id, version: draft.version, includeOnPurpose: true });
     const before = (await get('layla', id)).laid;
     const linked = await api('layla').plan.addLink.mutate({ predecessorId: P.pastAlone.last, successorId: P.pastAlone.stone, type: 'FS', lag: 0, lagUnit: 'd' });
-    expect((await api('omar').status.read.query({ projectId: P.pastAlone.id })).shown).toBe('on_track');
+    expect((await api('omar').status.read.query({ projectId: P.pastAlone.id })).noStatus).toBe('building');
     expect((await get('layla', id)).laid).toEqual(before);
     await api('layla').plan.removeLink.mutate({ linkId: linked.id, version: linked.version });
   });
@@ -267,12 +267,13 @@ describe('a status recorded before this rule', () => {
     // The first reading wrote one row of its own, and left those that stood as they were.
     const after = await rows();
     expect(after.slice(0, -1)).toEqual(before);
-    expect(after.at(-1)).toMatchObject({ status: 'on_track', likely_on: null, earliest_on: null, rule_version: 1 });
+    expect(after.at(-1)).toMatchObject({ status: 'on_track', likely_on: null, earliest_on: null, rule_version: STATUS_RULE.version });
   });
 
   it('is on track once the work leads to go-live, which is no news either: it is what everyone last read', async () => {
     await api('layla').plan.addLink.mutate({ predecessorId: P.beforeAlone.last, successorId: P.beforeAlone.stone, type: 'FS', lag: 0, lagUnit: 'd' });
-    expect(await api('omar').status.read.query(of())).toMatchObject({ shown: 'on_track', since: '2027-03-09', forecast: { earliest: '2027-05-11' } });
+    // Its first status is there from the day it is shown: the one before it had stood for no ten working days.
+    expect(await api('omar').status.read.query(of())).toMatchObject({ shown: 'on_track', since: TODAY, forecast: { earliest: '2027-05-11' } });
     expect((await api('omar').since.list.query({ ...of(), space: 'today' })).lines.filter(({ kind }) => kind === 'status')).toEqual([]);
   });
 });

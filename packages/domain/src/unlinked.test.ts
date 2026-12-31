@@ -1,9 +1,9 @@
-import { moveUnfinishedWork, SAUDI_WEEK } from '@almodeer/schedule';
+import { createCalendar, moveUnfinishedWork, SAUDI_WEEK } from '@almodeer/schedule';
 import { describe, expect, it } from 'vitest';
 import { likelySchedule, type AgileEvidence } from './agile/likelySchedule';
 import { finishOf, milestoneDates } from './finish';
 import { finishForecast, moveInputOf, type ScheduleEvidence, type ScheduleTaskEvidence } from './forecast';
-import { contractDates, foreseeStatus, hadNoStatus, noStatusYet, projectStatus, type StatusEvidence, type StoredStatus } from './status';
+import { contractDates, firstStatuses, foreseeStatus, projectStatus, type StatusEvidence, type StatusInput, type StoredStatus } from './status';
 import { wadiGhaim, WG_FINISH, WG_TODAY } from './test/wadiGhaim';
 import { compareFacts, workOutScenario, type WhatIfChange, type WhatIfPlan } from './whatIf';
 import { brings, changeDates, whyStays } from './whatIfDates';
@@ -78,7 +78,7 @@ describe('a go-live that no work leads to', () => {
   it('is the same while the plan holds milestones alone, with no work to end', () => {
     const alone = finishForecast(plan([], { more: [task('kickoff', 0, { deadline: '2027-04-01', deadlineSource: 'Clause 2' })], links: [['kickoff', 'service']] }), TODAY);
     expect(alone).toMatchObject({ case: 'unlinked', earliest: null, unlinked: { workEnds: null, work: false } });
-    expect(noStatusYet('on_track', alone.case)).toBe('unlinked');
+    expect(projectStatus({ day: TODAY, evidence: evidence(plan([], { more: [task('kickoff', 0)] })), previous: null }).noStatus).toBe('unlinked');
   });
 
   it('counts the work that comes through another milestone, and no chain of milestones alone', () => {
@@ -110,22 +110,24 @@ describe('a go-live that no work leads to', () => {
 });
 
 describe('the status while no work leads to go-live', () => {
-  const read = (schedule: ScheduleEvidence, previous: StoredStatus | null = null, over: Partial<StatusEvidence> = {}, day = TODAY) => {
-    const r = projectStatus({ day, evidence: evidence(schedule, over), previous });
-    return { ...r, none: noStatusYet(r.status, r.forecast.case) };
-  };
+  const read = (schedule: ScheduleEvidence, previous: StatusInput['previous'] = null, over: Partial<StatusEvidence> = {}, day = TODAY) => projectStatus({ day, evidence: evidence(schedule, over), previous });
+  /** A snapshot as the server reads it again, recorded on a day before. */
+  const recorded = (stored: StoredStatus, day = '2027-03-08'): StatusInput['previous'] => ({
+    stored,
+    first: firstStatuses([{ day, ...stored, building: stored.reasons.some((r) => !r.counting) }], createCalendar({ workingWeekdays: SAUDI_WEEK }))[0]!,
+  });
 
   it('is none yet, and "On track" or worse once the work leads to it', () => {
-    expect(read(plan())).toMatchObject({ status: 'on_track', none: 'unlinked', reasons: [], building: [] });
-    expect(read(plan([10, 15, 20], { links: [['training', 'service']] }))).toMatchObject({ status: 'on_track', none: null });
+    expect(read(plan())).toMatchObject({ status: 'on_track', noStatus: 'unlinked', reasons: [], building: [] });
+    expect(read(plan([10, 15, 20], { links: [['training', 'service']] }))).toMatchObject({ status: 'on_track', noStatus: null });
     // Linked, the likely finish after the contract date begins to hold, and counts after ten working days.
     expect(read(plan(LONG, { links: [['training', 'service']] })).building).toEqual([expect.objectContaining({ key: 'likely_after_contract', likely: '2027-11-30' })]);
   });
 
   it('keeps a reason that stands without go-live’s date, and its word', () => {
     const owed = { payments: [{ id: 'p1', label: 'Payment request 1', amountMinor: '100', dueOn: '2027-03-02', paid: false }] };
-    expect(read(plan(), null, owed)).toMatchObject({ status: 'at_risk', none: null, reasons: [{ key: 'payment_overdue' }] });
-    expect(read(plan(), null, {}, '2027-10-03')).toMatchObject({ status: 'off_track', none: null, reasons: [{ key: 'key_date_missed' }] });
+    expect(read(plan(), null, owed)).toMatchObject({ status: 'at_risk', noStatus: null, reasons: [{ key: 'payment_overdue' }] });
+    expect(read(plan(), null, {}, '2027-10-03')).toMatchObject({ status: 'off_track', noStatus: null, reasons: [{ key: 'key_date_missed' }] });
   });
 
   it('leaves the contract’s date without a day it is expected on', () => {
@@ -137,20 +139,20 @@ describe('the status while no work leads to go-live', () => {
   const stored: StoredStatus = { ruleVersion: 1, status: 'on_track', since: '2027-03-01', finish: { earliest: DUE, likely: null, latest: null }, reasons: [] };
 
   it('is read on a snapshot from before as no status yet, and no day of the past changes', () => {
-    const next = read(plan(), stored);
-    expect(next).toMatchObject({ status: 'on_track', since: '2027-03-01', none: 'unlinked' });
-    expect(next.stored).toEqual({ ...stored, finish: { earliest: null, likely: null, latest: null } });
-    expect([hadNoStatus(stored), hadNoStatus(next.stored)]).toEqual([false, true]);
+    const [before, next] = [recorded(stored)!, read(plan(), recorded(stored))];
+    expect(next).toMatchObject({ status: 'on_track', since: '2027-03-01', noStatus: 'unlinked' });
+    expect(next.stored).toEqual({ ...stored, ruleVersion: next.ruleVersion, finish: { earliest: null, likely: null, latest: null } });
+    expect([before.first.none, next.first.none]).toEqual([false, true]);
   });
 
   it('keeps a likely finish after the contract that was counting, without a date, until it clears in its own time', () => {
     const counting: StoredStatus = { ...stored, status: 'off_track', since: '2027-03-08', finish: { earliest: '2027-11-30', likely: null, latest: null }, reasons: [{ key: 'likely_after_contract', counting: true, count: 1, since: '2027-03-08', firstOn: '2027-02-22', absentSince: null }] };
-    const first = read(plan(), counting);
-    expect(first).toMatchObject({ status: 'off_track', none: null, reasons: [{ key: 'likely_after_contract', likely: null, unlinked: true, back: { since: TODAY } }] });
+    const first = read(plan(), recorded(counting));
+    expect(first).toMatchObject({ status: 'off_track', noStatus: null, reasons: [{ key: 'likely_after_contract', likely: null, unlinked: true, back: { since: TODAY } }] });
     const clears = first.reasons[0]!.key === 'likely_after_contract' ? first.reasons[0]!.back!.clearsOn : '';
-    expect(read(plan(), first.stored, {}, clears)).toMatchObject({ status: 'on_track', none: 'unlinked' });
+    expect(read(plan(), first, {}, clears)).toMatchObject({ status: 'on_track', noStatus: 'unlinked' });
     // The warning of the days ahead calls no status none "better".
-    expect(foreseeStatus({ day: TODAY, evidence: evidence(plan()), previous: counting }).better).toBeNull();
+    expect(foreseeStatus({ day: TODAY, evidence: evidence(plan()), previous: recorded(counting) }).better).toBeNull();
   });
 });
 

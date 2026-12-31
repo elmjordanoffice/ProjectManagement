@@ -22,6 +22,7 @@ import {
   deliveredText,
   dueDayText,
   forecastSentence,
+  firstStatusLines,
   forecastTitle,
   formatDate,
   formatNumber,
@@ -635,8 +636,15 @@ function statusLines(
   const reader = content.audience === 'client' ? ('client' as const) : ('other' as const);
   const lines: LaidLine[] = [];
   const statusSource: FigureSource = { measure: 'status', snapshotId: block.snapshotId };
-  // With no status yet, that: the forecast under it says why. A client's report says nothing of a status that isn't there.
-  if (!status && reader !== 'client') lines.push({ text: noStatusSaid(locale, null), recordId: null, source: statusSource, flagged: false });
+  // With no status yet, that, and what builds up against it; else the forecast under it says why. A client's report says nothing of a status that isn't there.
+  if (!status && reader !== 'client') {
+    const said = [noStatusSaid(locale, null)];
+    if (forecast.case !== 'no_schedule' && forecast.case !== 'unlinked') {
+      const ahead = (block.first ?? []).map((of) => ({ ...of, reasons: of.reasons.map((r) => reasonForWords(r, content.audience, block.money).reason) }));
+      said.push(...firstStatusLines(locale, ahead, forecast, content.audience === 'sponsor' ? 'sponsor' : 'other', { money: block.money }));
+    }
+    for (const text of said) lines.push({ text, recordId: null, source: statusSource, flagged: false });
+  }
   if (status && since) lines.push({ text: interpolate(l.statusLine, { status: projectStatusWord(locale, status), since: day(locale, since) }), recordId: null, source: statusSource, flagged: false });
   for (const r of block.reasons) {
     const { reason, reader } = reasonForWords(r, content.audience, block.money);

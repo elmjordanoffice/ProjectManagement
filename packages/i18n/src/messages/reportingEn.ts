@@ -68,6 +68,24 @@ export const reportingEn = {
     spent_over_budget: 'The costs entered are more than the whole budget.',
     cost_forecast_over: 'Since {date}, the work would cost more than the budget if costs carry on as they have so far.',
   },
+  /** What keeps a project's first status back while it builds up, and what becomes of the status if it lasts (section 9.3, "No status yet"). */
+  first: {
+    lands: plural({ one: '{key} lands 1 day after its contract date.', other: '{key} lands {count} days after its contract date.' }),
+    landsAtPace: plural({ one: '{key} lands 1 day after its contract date at the pace so far.', other: '{key} lands {count} days after its contract date at the pace so far.' }),
+    /** A pace below 0.2 gives no day to count from. */
+    tooSlow: 'At the pace so far the work would take more than five times as long as planned, so {key} lands after its contract date.',
+    /** In place of the milestone's name, where none is due on the contract's date. */
+    finish: 'The finish',
+    cost: 'The work would cost {forecast} if costs carry on as they have so far, above the budget of {budget}.',
+    costPlain: 'The work would cost more than the budget if costs carry on as they have so far.',
+    owed: plural({
+      one: '1 commitment owed to another party or carrying a contract date has been reported at risk.',
+      other: '{count} commitments owed to another party or carrying a contract date have been reported at risk.',
+    }),
+    ahead: 'If that stays so, the status is {status} from {date}.',
+    /** For whoever isn't told what it is. */
+    untold: 'Something may count against it, but it hasn’t lasted long enough yet. If it lasts, it sets the project’s first status.',
+  },
   /** "How this status is set", the same on every screen (section 9.3). */
   rule: {
     title: 'How this status is set',
@@ -89,6 +107,8 @@ export const reportingEn = {
     },
     onTrack: '{status} when none of these applies.',
     noneYet: 'While the project has no Schedule, or no work in it leads to go-live yet, and none of these applies, there is no status yet.',
+    first:
+      'A new project has none either while something that must hold for some days is building up. Once a reason has applied, or {status} has stood for 10 working days in a row, the project keeps its status until such a reason has held for all its days.',
     closing:
       'The worst status that applies is shown. A milestone delivered and waiting to be accepted counts for none of these reasons unless it is sent back. A reason that comes from a date counts from the day after it. A reason that must hold for some days stops counting once it has not held for 5 working days in a row. Days are working days on the project’s calendar, in {zone}.',
     version: 'Rule version {version}, in use since {date}.',
