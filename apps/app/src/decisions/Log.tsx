@@ -117,16 +117,23 @@ function Groups({ groups, log, w }: { groups: Group[]; log: DecisionLog; w: Deci
 
 function Decided({ group, log, w }: { group: Group; log: DecisionLog; w: DecisionPageWords }) {
   const { layout, locale } = useLook();
+  const { me } = useSession();
   const phone = layout === 'phone';
   const dated = group.decisions.filter((d) => dayOf(d) !== null);
   const rest = group.decisions.filter((d) => dayOf(d) === null);
-  const row = (d: DecisionItem) => ({ name: questionOf(locale, d), whole: true, note: noteOf(d, log, w, locale), end: d.status === 'open' && (d.late || !phone) ? <EndOf d={d} log={log} w={w} /> : null, open: { href: decisionHref(d) as string }, caret: true });
+  const row = (d: DecisionItem) => ({ name: questionOf(locale, d), whole: true, note: noteOf(d, log, w, locale), open: { href: decisionHref(d) as string }, caret: true });
+  /** Who holds it. On a phone the line under the question says who, and the question has their room. */
+  const holder = (d: DecisionItem) => {
+    if (d.status !== 'open' || phone) return null;
+    const name = d.askedOf ? d.askedOf.name : log.canDecide ? me?.user.name : null;
+    return name ? <Face size="small" initials={initialsOf(name)} side={(d.askedOf ? d.askedOf.me : log.canDecide) ? 'you' : 'us'} /> : null;
+  };
   return (
     <View>
       <Heading size="title">{w.groups[group.id]}</Heading>
       <Rows label={w.groups[group.id]}>
         {dated.map((d) => (
-          <DatedRow key={d.id} when={{ on: dayOf(d)! }} today={log.today} {...row(d)} />
+          <DatedRow key={d.id} when={{ on: dayOf(d)! }} today={log.today} {...row(d)} end={d.status === 'open' && d.late ? <LateBy d={d} log={log} w={w} /> : null} face={holder(d)} />
         ))}
       </Rows>
       {rest.length ? (
@@ -136,7 +143,7 @@ function Decided({ group, log, w }: { group: Group; log: DecisionLog; w: Decisio
           </Words>
           <Rows label={w.groups.undated}>
             {rest.map((d) => (
-              <Row key={d.id} {...row(d)} />
+              <Row key={d.id} {...row(d)} end={holder(d)} />
             ))}
           </Rows>
         </View>
@@ -158,21 +165,9 @@ function noteOf(d: DecisionItem, log: DecisionLog, w: DecisionPageWords, locale:
   return <Lines of={[d.chosen ? w.choseOf(optionLabel(locale, d.chosen)) : null, instead, then]} />;
 }
 
-/** Who holds it, or that its date has passed. */
-function EndOf({ d, log, w }: { d: DecisionItem; log: DecisionLog; w: DecisionPageWords }) {
-  const { me } = useSession();
-  const { layout } = useLook();
-  // On a phone the line under the question says who, and the question has their room.
-  const name = layout === 'phone' ? null : d.askedOf ? d.askedOf.name : log.canDecide ? (me?.user.name ?? null) : null;
-  const mine = d.askedOf ? d.askedOf.me : log.canDecide;
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-      {d.late ? (
-        <Words as="note" weight="600" tone="lateInk">
-          {w.lateOf(calendarDaysBetween(d.decideBy!, log.today))}
-        </Words>
-      ) : null}
-      {name ? <Face size="small" initials={initialsOf(name)} side={mine ? 'you' : 'us'} /> : null}
-    </View>
-  );
-}
+/** That the day it was wanted by has passed. */
+const LateBy = ({ d, log, w }: { d: DecisionItem; log: DecisionLog; w: DecisionPageWords }) => (
+  <Words as="note" weight="600" tone="lateInk">
+    {w.lateOf(calendarDaysBetween(d.decideBy!, log.today))}
+  </Words>
+);

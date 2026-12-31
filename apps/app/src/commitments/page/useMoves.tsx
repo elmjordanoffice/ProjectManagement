@@ -1,12 +1,12 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { canBeAsked } from '@almodeer/domain';
-import { askLetter, dayLetter, type CommitmentPageWords, type WaitWords } from '@almodeer/i18n';
+import { dayLetter, type CommitmentPageWords, type WaitWords } from '@almodeer/i18n';
 import { useLook, type Person } from '../../kit';
-import type { Letter } from '../../matters/letter';
 import type { PlanSnapshot } from '../../plan/data';
 import { initialsOf } from '../../ui/initials';
 import type { CommitmentsData } from '../data';
 import { AskInstead } from './AskInstead';
+import { dateLetter } from './dateLetter';
 import { waitsOf, type Wait } from './lists';
 import { Say } from './Say';
 import type { Move } from './TwoLists';
@@ -80,19 +80,14 @@ export function useMoves({ w, t, data, pieces, plan }: MovesOf): { move: (wait: 
     if (!asks || piece.group === 'behind') return null;
     const failed = asks.failed?.ids.includes(piece.id) ? asks.failed.error : null;
     const on = asks.asked.get(piece.id);
-    if (on) return { did: { words: w.askedOn(on.on), ...(on.mayTakeBack ? { undo: () => asks.takeBack([piece.id]) } : null) }, failed };
+    if (on) return { did: { words: w.askedOn(on), ...(on.mayTakeBack ? { undo: () => asks.takeBack([piece.id]) } : null) }, failed };
     const reached = piece.owners.filter(canBeAsked);
-    return { words: w.askFor((reached.length > 0 ? reached : piece.owners).map((p) => p.name), true), onPress: reached.length > 0 ? () => asks.ask([piece.id], false) : () => setAsking(piece.id), waiting: asks.waiting.includes(piece.id), failed };
+    return { words: w.askFor((reached.length > 0 ? reached : piece.owners).map((p) => p.name), true), onPress: reached.length > 0 ? () => asks.ask([piece.id], 'here') : () => setAsking(piece.id), waiting: asks.waiting.includes(piece.id), failed };
   };
 
   // Once they were asked, the row says so and the panel has nothing more to do.
   if (asking && asks?.asked.has(asking)) setAsking(null);
   const about = asking ? pieces.byId.get(asking) : undefined;
-  const letterTo = (piece: Piece): Letter => {
-    const [to] = piece.owners;
-    const language = to!.ours ? locale : (data.letterLanguage ?? locale);
-    return { to: to!, language, ...askLetter(language, today, to!.name, { title: piece.name, due: piece.due, or: piece.otherDue, held: piece.downstream > 0 }) };
-  };
   return {
     move,
     panels: (
@@ -100,10 +95,10 @@ export function useMoves({ w, t, data, pieces, plan }: MovesOf): { move: (wait: 
         <AskInstead
           w={w}
           t={t}
-          about={about ? { id: about.id, name: about.name, owners: about.owners, elsewhere: about.owners.every((p) => !p.ours), state: <Say of={standing(w, about, { brief: true })} />, letter: letterTo(about) } : null}
+          about={about ? { id: about.id, name: about.name, owners: about.owners, elsewhere: about.owners.every((p) => !p.ours), state: <Say of={standing(w, about, { brief: true })} />, letter: dateLetter(about, { locale, language: data.letterLanguage, today }) } : null}
           saving={!!asking && !!asks?.waiting.includes(asking)}
           error={asking && asks?.failed?.ids.includes(asking) ? asks.failed.error : null}
-          onAsked={() => asking && asks?.ask([asking], true)}
+          onAsked={(how) => asking && asks?.ask([asking], how)}
           onDay={
             about && say.wordOf(about) !== null
               ? () => {
