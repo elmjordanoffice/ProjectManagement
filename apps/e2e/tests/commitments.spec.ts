@@ -517,10 +517,17 @@ test('Commitments opens on whom the reader waits for and who waits for them, and
   await expect(page).toHaveURL(/who=/);
   await expect(tile(page, 'Who is Tariq waiting for?')).toBeVisible();
   await expect(tile(page, 'Who is waiting for Tariq?')).toBeVisible();
-  // Tariq waits on the design document, which is Yousef's: so it is Yousef who is asked, not Tariq.
+  // Tariq waits on the design document, which is Yousef's, so it is Yousef who is named, and not Tariq. In the journey before he
+  // gave a day for it: that is what is expected, in his own word, and nothing is left to ask him about it.
   await expect(tile(page, 'Who is Tariq waiting for?').getByRole('button', { name: UX, exact: true })).toBeVisible();
-  await expect(page.getByRole('main').getByRole('button', { name: SDD, exact: true })).toBeVisible();
-  const ask = page.getByRole('button', { name: `Ask Yousef for a date: ${SDD}`, exact: true });
+  const row = (name: string | RegExp) => page.getByRole('main').getByRole('listitem').filter({ has: page.getByRole('button', { name, exact: true }) });
+  await expect(row(SDD)).toContainText('Yousef Karim');
+  await expect(row(SDD)).toContainText(/expected\s21\sMar/);
+  await expect(page.getByRole('button', { name: `Ask Yousef for a date: ${SDD}`, exact: true })).toHaveCount(0);
+  // Of what nobody gave a day for, the row says the earliest there is, and its owner can be asked.
+  const MOVE = 'Migrate data and rehearse go-live';
+  await expect(row(drawn(MOVE))).toContainText(/Due\s22\sAug, earliest\s26\sSep/);
+  const ask = page.getByRole('button', { name: `Ask Yousef for a date: ${MOVE}`, exact: true });
   await expect(ask).toBeVisible();
   // One press asks. Taken back on the same day, he was never asked, and the button is there again under the keyboard.
   await ask.click();
