@@ -130,7 +130,7 @@ function RestsOn({ names, demo, w }: { names: readonly string[]; demo: boolean; 
   if (!names.length && !demo) return null;
   return (
     <View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14 }}>
         {names.length ? (
           <Act small opens={{ id: 'habit-rests', open }} onPress={() => setOpen(!open)}>
             {w.next.rests}
