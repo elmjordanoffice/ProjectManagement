@@ -296,7 +296,8 @@ export function healthRow(at: HealthAt, check: HealthCheckSaid, item: Item): Hea
     case 'critical_at_risk':
       return past(ownersSay(at, item));
     case 'owed_to_client_at_risk':
-      return item.late ? past(joinedReasons(locale, item)) : row(joinedReasons(locale, item));
+      // How late it is says that it is past its date.
+      return item.late ? past(joinedReasons(locale, item, 'overdue') || null) : row(joinedReasons(locale, item));
     case 'risks_incomplete': {
       const lacks = (item.lacks ?? []).flatMap((lack) => (lack in w.lack ? [w.lack[lack as keyof typeof w.lack]] : []));
       const review = item.lacks?.includes('review_date') ?? false;
@@ -353,10 +354,10 @@ function ownersSay(at: HealthAt, item: Item): string | null {
   return last ? interpolate(miss.length ? w.willMiss : w.said, { name: joinList(at.locale, saying.map((owner) => personName(at.locale, owner.name))), date: slipDay(at, last) }) : null;
 }
 
-const joinedReasons = (locale: Locale, item: Item): string => {
+const joinedReasons = (locale: Locale, item: Item, said?: string): string => {
   const { riskReasons } = messages(locale);
-  const said = (item.reasons ?? []).map((reason) => (reason in riskReasons ? riskReasons[reason as keyof typeof riskReasons] : reason));
-  return said.map((words, i) => (i ? words.charAt(0).toLowerCase() + words.slice(1) : words)).join(locale === 'ar' ? '، ' : '; ');
+  const others = (item.reasons ?? []).filter((reason) => reason !== said).map((reason) => (reason in riskReasons ? riskReasons[reason as keyof typeof riskReasons] : reason));
+  return others.map((words, i) => (i ? words.charAt(0).toLowerCase() + words.slice(1) : words)).join(locale === 'ar' ? '، ' : '; ');
 };
 
 /* ---------------------------------------------------------------- the finish */

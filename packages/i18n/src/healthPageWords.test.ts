@@ -172,6 +172,12 @@ describe('what is wrong, record by record', () => {
     expect(healthRow(at('en'), check('critical_at_risk', 'late'), { name: 'Prototype', date: '2027-03-08', late: true })).toMatchObject({ on: '2027-03-08', late: '2 days late', note: null });
   });
 
+  it('says of what is owed to the client that it is past its date once, and what else holds it up', () => {
+    const late = { name: 'Solution design accepted', date: '2027-03-07', late: true };
+    expect(healthRow(at('en'), check('owed_to_client_at_risk', 'late'), { ...late, reasons: ['overdue'] })).toMatchObject({ late: '3 days late', note: null });
+    expect(healthRow(at('en'), check('owed_to_client_at_risk', 'late'), { ...late, reasons: ['overdue', 'behind'] })).toMatchObject({ late: '3 days late', note: en.riskReasons.behind });
+  });
+
   it('names a board’s own columns and a sprint in the reader’s language', () => {
     expect(healthRow(at('ar'), check('columns_over_limit', 'attention'), { name: 'in_review', count: 5, limit: 3 }).name).toBe(ar.agile.board.columns.in_review);
     expect(healthRow(at('en'), check('sprints_unrecorded', 'attention'), { name: '', number: 4, lacks: ['review', 'retrospective'] })).toMatchObject({ name: 'Sprint 4', note: 'No review and no retrospective' });
