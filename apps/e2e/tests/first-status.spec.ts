@@ -1,0 +1,128 @@
+import { itWaitsForText, scheduleWords, unlinkedAllWords, unlinkedItsWords, unlinkedLine, type Locale } from '@almodeer/i18n';
+import { expect, test, type Page } from '@playwright/test';
+import { resetDatabase } from '../global-setup';
+import { USERS, drawn, presetLook, signInAs, trpc } from './helpers';
+
+/**
+ * A project as it is first made (docs/reports-and-sponsor.md sections 6.3 and 9.3, E185), once in each language, each on a project
+ * of its own: its contract sets three milestones, its work ends two months after go-live is due, and only go-live has work before it.
+ * - It has no status yet. The project manager and the sponsor read why, by when that counts, and what the status becomes; nowhere does it say
+ *   that the project is on track.
+ * - The two other milestones look on time nowhere: the Schedule, the contract's dates and the sponsor's page say that no work leads to
+ *   them. One press links the work that fits one of them, and the other is left to a person.
+ * - Once the plan ends in time the project is on track at once, and once it doesn't again, there is no status again.
+ */
+
+const NAME = { en: 'Clinic search', ar: 'Clinic search two' } as const;
+const GO_LIVE = 'Service in use';
+const FITS = 'Solution design accepted';
+const NONE = 'First clinics live';
+const WORK = [
+  ['Solution design', 60],
+  ['Build the search', 70],
+  ['Train the staff', 60],
+] as const;
+
+const SAYS = {
+  en: {
+    none: /no status (yet|for)/i,
+    lands: `${GO_LIVE} lands 61 days after its contract date. If that stays so, the status is Off track from 24 March 2027.`,
+    track: /on track/i,
+  },
+  ar: {
+    none: /لا حالة/,
+    lands: `يقع موعد ${GO_LIVE} بعد موعد العقد بـ61 يومًا. وإذا بقي الأمر كذلك، تصبح الحالة «خارج المسار» من 24 مارس 2027.`,
+    track: /في المسار الصحيح/,
+  },
+} as const;
+
+/** All that the page says, as it is read: without the marks that hold a name or a hyphen together. */
+const words = async (page: Page) => (await page.locator('body').innerText()).replace(/[\u2060\u2066-\u2069\u200e\u200f]/g, '').replace(/\s+/g, ' ');
+
+test.beforeAll(() => {
+  test.setTimeout(180_000);
+  resetDatabase();
+});
+
+for (const locale of ['en', 'ar'] as const satisfies readonly Locale[]) {
+  test(`A new project has no status while its go-live lands late, and no milestone without work looks on time, in ${locale === 'en' ? 'English' : 'Arabic'}`, async ({ page, browser }) => {
+    test.setTimeout(240_000);
+    const { none, lands, track } = SAYS[locale];
+    await presetLook(page, locale, 'light');
+    await signInAs(page, USERS.layla.email, null);
+    const about = { name: NAME[locale], code: locale === 'en' ? 'CSA' : 'CSB', client: 'Wadi Ghaim Pharmacies', ourParty: null, startsOn: '2027-03-01', finishesOn: '2027-09-30', template: 'blank', approach: 'step_by_step', managerId: null, clientPart: 'our_side', people: [], language: locale };
+    const { projectId } = await trpc<{ projectId: string }>(page.request, 'newProject.create', about, 'mutation');
+    const add = async (task: object) => (await trpc<{ id: string }>(page.request, 'plan.addTask', { projectId, ...task }, 'mutation')).id;
+    const taskNow = async (id: string) => (await trpc<{ tasks: { id: string; version: number }[] }>(page.request, 'plan.get', { projectId }, 'query')).tasks.find((task) => task.id === id)!;
+    const change = async (id: string, to: object) => trpc(page.request, 'plan.updateTask', { taskId: id, version: (await taskNow(id)).version, ...to }, 'mutation');
+    for (const [name, deadline, deadlineSource] of [
+      [FITS, '2027-05-20', 'Annex B, M2'],
+      [NONE, '2027-07-15', 'Annex B, M3'],
+    ] as const) await change(await add({ name, milestone: true, deadline }), { deadlineSource });
+    const goLive = await add({ name: GO_LIVE, milestone: true, deadline: '2027-09-30' });
+    const work: string[] = [];
+    for (const [name, duration] of WORK) work.push(await add({ name, duration }));
+    for (const [i, before] of work.entries()) await trpc(page.request, 'plan.addLink', { predecessorId: before, successorId: work[i + 1] ?? goLive }, 'mutation');
+
+    const sponsor = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+    await presetLook(sponsor, locale, 'light');
+    await signInAs(sponsor, USERS.omar.email, null);
+    const { id: invited } = await trpc<{ id: string }>(page.request, 'invitations.create', { email: USERS.omar.email, orgRole: 'member', projectId, projectRole: 'sponsor' }, 'mutation');
+    await trpc(sponsor.request, 'invitations.accept', { id: invited }, 'mutation');
+
+    const read = async (on: Page, path: string) => {
+      await on.goto(`${path}${path.includes('?') ? '&' : '?'}in=${projectId}`);
+      await expect(on.getByRole('heading', { level: 1 }).first()).toBeVisible();
+      await expect(on.getByRole('main').getByTestId('loading')).toHaveCount(0);
+    };
+
+    // The manager and the sponsor read the same: no status, why, and the day that would bring one.
+    for (const [on, path] of [
+      [page, '/report'],
+      [sponsor, '/sponsor'],
+    ] as const) {
+      await read(on, path);
+      await expect.poll(() => words(on), path).toContain(lands);
+      const said = await words(on);
+      expect(said, path).toMatch(none);
+      expect(said, path).not.toMatch(track);
+    }
+    const its = unlinkedItsWords(locale);
+    expect(await words(sponsor)).toContain(its.title);
+
+    // The Schedule says it once for both, and the contract's dates beside each of them.
+    const line = page.getByRole('main').getByTestId('milestones-without-work');
+    await read(page, '/plan/schedule');
+    await expect(line).toContainText(drawn(unlinkedLine(locale, [FITS, NONE])));
+    await read(page, '/plan/contract');
+    await expect(line).toBeVisible();
+    await read(page, '/plan/schedule');
+
+    // One press links the work that fits one of them; for the other a person chooses.
+    await line.getByRole('button', { name: drawn(unlinkedAllWords(locale).act), exact: true }).click();
+    const list = page.getByRole('dialog');
+    await expect(list.getByRole('button', { name: drawn(its.act), exact: true })).toHaveCount(2);
+    const wait = list.getByRole('button', { name: new RegExp(`^${itWaitsForText(locale, WORK[0][0]).replace(/[\u2068\u2069]/g, '').replace(WORK[0][0], `\u2068?${WORK[0][0]}\u2069?`)}$`) });
+    await expect(wait).toHaveCount(1);
+    await wait.click();
+    await expect(wait).toHaveCount(0);
+    const plan = await trpc<{ tasks: { name: string; unlinked?: boolean; expected: string | null }[] }>(page.request, 'plan.get', { projectId }, 'query');
+    expect(plan.tasks.filter((task) => task.unlinked).map((task) => [task.name, task.expected])).toEqual([[NONE, null]]);
+    await read(page, '/plan/schedule');
+    await expect(line).toContainText(NONE);
+    await expect(line).not.toContainText(FITS);
+    await page.getByRole('button', { name: scheduleWords(locale, '2027-03-10').reading.today, exact: true }).click();
+    await expect(line).toContainText(NONE);
+
+    // A plan that ends in time is on track at once, for both; one that doesn't again has no status again.
+    await change(work[1]!, { duration: 5 });
+    await read(sponsor, '/sponsor');
+    await expect.poll(() => words(sponsor)).toMatch(track);
+    expect(await words(sponsor)).not.toContain(lands);
+    await change(work[1]!, { duration: 70 });
+    await read(sponsor, '/sponsor');
+    await expect.poll(() => words(sponsor)).toContain(lands);
+    expect(await words(sponsor)).not.toMatch(track);
+    await sponsor.context().close();
+  });
+}
