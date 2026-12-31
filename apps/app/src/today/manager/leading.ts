@@ -1,5 +1,6 @@
 import { calendarDaysBetween, type Matter } from '@almodeer/domain';
 import type { DateMet } from '../chain';
+import type { ProjectDeliveries } from '../../living/data';
 
 /** A decision or a request due this soon is the day's one large thing. */
 const SOON = 7;
@@ -40,3 +41,14 @@ export function leadOf({ matters, today, met, hasContract, hasPlan }: { matters:
 
 /** The matter the dark tile is about, which has no second tile further down. */
 export const leads = (lead: Lead | null, matter: Matter): boolean => lead !== null && 'key' in lead && lead.key === matter.key;
+
+/**
+ * Where the payment that a milestone releases is asked for: its own request while that is a draft, or its own panel, where one is
+ * begun because it couldn't be drafted. Null when nothing of it is left to prepare, whatever else of the project is a draft.
+ */
+export function paymentOf(taskId: string, of: Pick<ProjectDeliveries, 'deliveries' | 'toPrepare'> | undefined): { draft: string } | { begin: true; sum: boolean } | null {
+  const request = of?.deliveries.find((d) => d.task.id === taskId)?.request;
+  if (request) return request.status === 'draft' ? { draft: request.id } : null;
+  const waits = of?.toPrepare.find((r) => r.taskId === taskId);
+  return waits ? { begin: true, sum: waits.sum } : null;
+}
