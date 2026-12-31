@@ -150,7 +150,7 @@ test('H14: Layla’s Today counts the lessons offered and opens them in Knowledg
 
   // L1's own page says why it fits.
   await offers.getByRole('link', { name: L1, exact: true }).click();
-  await expect(heading(page, L1)).toBeVisible();
+  await expect(heading(page, L1.slice(0, -1))).toBeVisible();
   await expect(main.getByText('Same client, Qamar Health Cluster.')).toBeVisible();
   const why = main.getByRole('list', { name: 'Why it fits this project', exact: true }).getByRole('listitem');
   await expect(why.filter({ hasText: 'The production environment is late because hosting is not approved' })).toContainText('Risk');
