@@ -28,7 +28,7 @@ export const slipEn = {
   },
   tooEarly: 'Too early to forecast',
   /** Said in its place while no work leads to go-live: no day of the plan's is go-live's then. */
-  unlinked: 'No work leads to it yet',
+  unlinked: finishEn.unlinked.it,
   /** What stands before the day it went live. */
   live: 'Live since',
   due: 'due {date}',

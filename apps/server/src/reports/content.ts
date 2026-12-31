@@ -12,7 +12,7 @@
  * the shape its files and live link page read (`FrozenReportContent`, packages/domain).
  */
 import { z } from 'zod';
-import { ReportContentLogo, type Burndown, type CountUnit, type DayOff, type Delivered, type Dimension, type Measure, type ReportAudience, type ReportContentPart, type ReportKind, type ReportPapers, type ReportWords } from '@almodeer/domain';
+import { ReportContentLogo, type Burndown, type CountUnit, type DayOff, type Delivered, type Dimension, type Measure, type ProjectStatus, type ReportAudience, type ReportContentPart, type ReportKind, type ReportPapers, type ReportWords } from '@almodeer/domain';
 import type { AgileForWords } from '@almodeer/i18n';
 import type { BurndownInput, BurnupInput, VelocityInput } from '@almodeer/charts';
 
@@ -232,18 +232,22 @@ export type ContentBlock =
       key: 'status';
       /**
        * Figure keys: status.word, status.since, forecast.likely, forecast.earliest, forecast.contract_date. No status.word and
-       * no status.since while the project has no status yet (packages/domain `noStatusYet`).
+       * no status.since while the project has no status yet (packages/domain `NoStatusReason`).
        */
       figures: Record<string, string>;
       snapshotId: string | null;
-      /** When the status was last recorded; null while the status pipeline has recorded none and code computed it here. */
+      /** When the status last changed; null while the status pipeline has recorded none and code computed it here. */
       updatedAt: string | null;
+      /** The project's day of that; a report composed before it was kept named the day it was composed. */
+      updatedOn?: string;
       timeZone: string;
       /** The day the forecast was worked out, the today line of its visual. */
       computedOn: string;
       /** The project's currency, for the amounts some reasons name. */
       money: { currency: string; digits: number };
       reasons: StoredReasonWords[];
+      /** Only in the sponsor's report, while what builds up keeps the first status back: what that is, by the day it counts from, and the status that day brings. */
+      first?: { on: string; status: ProjectStatus; reasons: StoredReasonWords[] }[];
       forecast: {
         case: 'range' | 'no_baseline' | 'too_early' | 'too_slow' | 'no_schedule' | 'unlinked' | 'finished';
         keyName: string | null;

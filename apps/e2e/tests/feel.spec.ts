@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 import { en, interpolate, isolate, scheduleWords } from '@almodeer/i18n';
-import { DEMO, USERS, drawn, expectAccessible, heading, openFromSidebar, projectButton, setLanguage, signInAs, trpc } from './helpers';
+import { DEMO, USERS, drawn, expectAccessible, heading, openFromSidebar, plansPages, projectButton, setLanguage, signInAs, trpc } from './helpers';
 
 /** How the app feels in the hand (docs/architecture.md section 7), on the demo as seeded. */
 
@@ -1435,8 +1435,13 @@ test.describe('a page that is there before it is asked for', () => {
       await new Promise((then) => setTimeout(then, 150));
       await route.continue().catch(() => undefined);
     });
+    test.setTimeout(120_000);
     const blank: Record<string, number> = {};
-    for (const href of ['/plan/budget', '/plan/stakeholders', '/plan/plans', '/plan/documents', '/plan/risks', '/plan/what-if']) {
+    const pages = ['/plan/schedule', '/plan/contract', '/plan/scope', '/plan/plans', '/plan/budget', '/plan/team', '/plan/risks'];
+    await signInAs(page, USERS.layla.email, '/plan');
+    await expect(plansPages(page).getByRole('link')).toHaveCount(pages.length);
+    expect(await plansPages(page).getByRole('link').evaluateAll((links) => links.map((link) => link.getAttribute('href')))).toEqual(pages);
+    for (const href of pages) {
       await signInAs(page, USERS.layla.email, '/plan');
       const row = page.locator(`#main a[href="${href}"]`).first();
       await expect(row).toBeVisible();

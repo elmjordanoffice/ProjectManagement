@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { allDayWords, headlines, mineDayWords } from '@almodeer/i18n';
-import { projectButton, projectsTile, USERS, whole } from './helpers';
+import { plansPages, projectButton, projectsTile, USERS, whole } from './helpers';
 import { ensureBenefits } from './benefits-fixture';
 import { anyCount, DAY, like, loads, localeOf, phoneSized, toTop, within, wordsOf } from './shot-page';
 import { rewriteAnswer } from './shot-states';
@@ -158,7 +158,8 @@ export function todayAllShots(): TodayAllShot[] {
       path: '/plan',
       prepare: demo,
       ready: async (p, ar) => {
-        await expect(p.getByRole('heading', { level: 2, name: ar ? 'ما تقوم عليه الخطة' : 'What the plan rests on' })).toBeVisible({ timeout: 30_000 });
+        // On a phone they come first and stand under no heading: their list has its words.
+        await expect(plansPages(p, localeOf(ar)).first()).toBeVisible({ timeout: 30_000 });
       },
     },
     {

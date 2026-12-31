@@ -68,6 +68,7 @@ describe('what the sponsor sees', () => {
   it('is none either while no work leads to go-live, and nothing is said to land', () => {
     const unlinked = { ...first, noStatus: 'unlinked', forecast: UNLINKED as StatusView['forecast'] } as const;
     expect(said(unlinked)).toEqual(['Nothing reported yet', 'none']);
+    for (const noStatus of ['unlinked', 'building'] as const) expect(said({ ...unlinked, noStatus }, [{ audience: 'client', sentOn: '2027-03-09' }])).toEqual(['No status yet', 'none']);
     expect(lanesOf({ ...at, forecast: UNLINKED as ForecastView })[0]).toMatchObject({ kind: 'time', lands: { plan: null, pace: null, unlinked: true } });
     expect(landsSaid('en', lanesOf({ ...at, forecast: UNLINKED as ForecastView, budget: null }))).toBe('No forecast yet');
   });

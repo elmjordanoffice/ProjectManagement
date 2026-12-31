@@ -25,7 +25,7 @@ export type RingDomain = (typeof RING_DOMAINS)[number];
 export const RING_CHECKS = {
   governance: ['decisions_late', 'changes_unsent'],
   scope: ['no_criteria', 'checks_not_passed', 'requests_late'],
-  schedule: ['dates_missed', 'dates_expected_missed', 'critical_at_risk', 'finish_after_contract', 'dependencies_late', 'duties_late'],
+  schedule: ['dates_missed', 'dates_expected_missed', 'dates_unlinked', 'critical_at_risk', 'finish_after_contract', 'dependencies_late', 'duties_late'],
   finance: ['lines_over', 'forecast_over', 'acceptances_unbilled', 'payments_overdue'],
   stakeholders: ['reports_late', 'owed_to_client_at_risk', 'parties_unreached', 'engagement_gaps', 'parties_quiet'],
   resources: ['over_capacity', 'unassigned', 'accountability'],
@@ -254,8 +254,9 @@ export function scheduleChecks(r: RingRecords): RingCheck[] {
   const missed = open.filter((d) => d.due < r.today).map(dateItem).sort(byDate);
   const ahead = open.filter((d) => d.due >= r.today);
   const expected = ahead.filter((d) => d.expected !== null && d.expected > d.due).map(dateItem).sort(byDate);
-  // A date the plan says nothing of (go-live while no work leads to it) isn't one that is kept.
-  const untold = !expected.length && ahead.some((d) => d.expected === null);
+  // A date the plan says nothing of, since no work leads to its milestone, isn't one that is kept.
+  const unlinked = ahead.filter((d) => d.expected === null).map(dateItem).sort(byDate);
+  const untold = !expected.length && unlinked.length > 0;
   // While no work leads to go-live its milestone can be all there is on the path, and says nothing of the work.
   const critical = new Set(r.forecast.case === 'unlinked' ? r.criticalPath.filter((id) => id !== r.forecast.key?.taskId) : r.criticalPath);
   const onPath = r.commitments.filter((c) => critical.has(c.taskId) && !c.done);
@@ -283,6 +284,7 @@ export function scheduleChecks(r: RingRecords): RingCheck[] {
   return [
     check('dates_missed', dated ? missed : null, 'late'),
     check('dates_expected_missed', dated && !untold ? expected : null, 'attention'),
+    check('dates_unlinked', dated ? unlinked : null, 'attention'),
     troubleCheck('critical_at_risk', anyCheckin || inTrouble.length > 0 ? inTrouble : null),
     check('finish_after_contract', measured ? after : null, 'late'),
     check('dependencies_late', r.dependencies && r.dependencies.length > 0 ? lateDependencies : null, 'late'),

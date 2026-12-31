@@ -83,6 +83,14 @@ describe('the signs of section 7.2', () => {
     expect(keys(input({}, schedule({ goLive: '2027-07-30' })))).not.toContain('no_room_before_date');
   });
 
+  it('says nothing of the room before a milestone that no work leads to, which stands on its date whatever the plan does', () => {
+    const plan = schedule();
+    const accepted = task('Accepted', { position: 5, duration: 0, deadline: '2027-05-20', deadlineSource: 'Clause 5' });
+    const tight = (links: ScheduleEvidence['links']) => findSigns(input({}, { ...plan, tasks: [...plan.tasks, accepted], links })).flatMap((s) => (s.key === 'no_room_before_date' ? s.facts.taskIds : []));
+    expect(tight(plan.links)).toEqual(['Go-live']);
+    expect(tight([...plan.links, { id: 'l4', predecessorId: 'Build', successorId: 'Accepted', type: 'FS', lag: 20, lagUnit: 'd' }])).toEqual(['Go-live', 'Accepted']);
+  });
+
   it('puts a confirmed delay penalty on the key date when it has no room, and nowhere else', () => {
     const penalty = { id: 'f1', label: 'Clause 9.1' };
     expect(findSigns(input({ penalties: [penalty] })).find((s) => s.key === 'penalty_on_tight_date')!.facts).toMatchObject({ task: 'Go-live', penalty: 'Clause 9.1' });

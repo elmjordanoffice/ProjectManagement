@@ -169,7 +169,7 @@ function TheDay({ home, preview }: { home: Home; /** What the managers' view of 
   const line = archived && n ? m.archive.archiving.onlyValues : layout === 'phone' ? date : words.under(words.greet(new Date().getHours(), me), date);
   const rest: [string, ReactNode][] = [
     ['note', note],
-    ['dates', data && otherDates(data.milestones, '').length ? <DatesTile home={data} /> : null],
+    ['dates', data && otherDates(data.milestones, '', '').length ? <DatesTile home={data} /> : null],
     ['risks', risks.length ? <RisksTile of={risks} size={half} /> : null],
     ['news', news.length ? <NewsTile of={news} size={half} /> : null],
     [

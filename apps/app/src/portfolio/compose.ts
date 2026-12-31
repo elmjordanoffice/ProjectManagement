@@ -61,7 +61,7 @@ export function portfolioHeadline(at: HeadlineAt, rows: readonly Row[], total: n
   const shown = rows.map(portfolioStatus);
   if (shown.every((status) => status === 'finished')) return every ? portfolio.done(at) : portfolio.shownDone(at, { n });
   if (shown.every((status) => status === 'on_track' || status === 'finished')) return every ? portfolio.all(at) : portfolio.shownOn(at, { n });
-  return every ? portfolio.calm(at) : portfolio.shownCalm(at);
+  return portfolio.unsaid(at, { n: shown.filter((status) => status === null).length });
 }
 
 /** One project's one line: how it stands, and since when. */
@@ -130,7 +130,7 @@ export function noFinish(locale: Locale, row: Plans & Pick<Row, 'doneOn' | 'deli
   return row.deliveredOn ? null : { words: needs.unlinked, why: needs.unlinkedWhy };
 }
 
-/** A project on the calendar they share. Its finish stands with its days, and one nobody manages, or whose plan says nothing of its finish, says that. */
+/** A project on the calendar they share. Its finish stands with its days, and one nobody manages, whose plan says nothing of its finish, or that has no status yet, says that. */
 export function endOf(locale: Locale, today: string, row: Row, more: { open: Press; onAgain: () => void; note?: string | null }): ProjectEnd {
   const { needs } = portfolioPageWords(locale);
   const shown = portfolioStatus(row);
@@ -140,7 +140,7 @@ export function endOf(locale: Locale, today: string, row: Row, more: { open: Pre
     id: row.id,
     name: row.name,
     status: shown && row.status ? { stone: stateStone(shown), words: shown === 'finished' ? landsWords(locale, today).wentLive : projectStatusWord(locale, shown) } : null,
-    note: row.needsManager ? needs.noManager : (noFinish(locale, row)?.words ?? more.note ?? null),
+    note: row.needsManager ? needs.noManager : (noFinish(locale, row)?.words ?? (shown || delivered ? more.note : projectHeadline({ locale, today }, row).lines.join(' ')) ?? null),
     start: row.startsOn,
     due: row.contract ? { on: row.contract } : null,
     delivered,

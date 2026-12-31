@@ -1,4 +1,5 @@
 import type { BenefitVerdictKey, MeasureChange, Sharing } from '@almodeer/domain';
+import type { LiveBy } from '@almodeer/i18n';
 import type { DismissedGap, Entry, OpenGap } from '../registers/data';
 import type { ExportAsked } from '../registers/ExportPanel';
 import type { KeptKey } from '../lib/local';
@@ -66,8 +67,8 @@ export interface BenefitsSeen {
   /** What a benefit still lacks, with nobody having said that it is fine. For the managers. */
   gaps: readonly OpenGap[];
   answerers: readonly Answerer[];
-  /** The day go-live is due, while that is still to come. */
-  liveBy: string | null;
+  /** The day go-live is due or planned, while that is still to come. */
+  liveBy: LiveBy | null;
 }
 
 export interface RecordActs {
@@ -101,8 +102,8 @@ export interface BenefitSeen extends Omit<BenefitPage, 'benefit'> {
   excused: DismissedGap | null;
   /** Where this device keeps that the letter to whoever answers for it went. */
   letterKept: KeptKey;
-  /** The day go-live is due, while that is still to come. */
-  liveBy: string | null;
+  /** The day go-live is due or planned, while that is still to come. */
+  liveBy: LiveBy | null;
 }
 
 export interface BenefitActs extends RecordActs {

@@ -14,6 +14,7 @@ import { Act, Acts, Answers, Done, Field, Go, Heading, Loading, MessagePanel, No
 import { parseDay } from '../lib/dates';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { lineWords, shownLines } from '../since/lines';
+import { WaitsPanel } from '../plan/WaitsList';
 import { AcceptPanel } from '../sprints/Panels';
 import { StandupPanel } from '../sprints/StandupView';
 import { useGoOn } from '../state/goOn';
@@ -43,7 +44,7 @@ export function Forms({ over, onClose }: { over: Over | null; onClose: () => voi
 
 /** Whatever stands open over the day, one at a time. */
 export function Panels() {
-  const { letter, over, pm, shut, visit } = useDayPage();
+  const { day, letter, over, pm, shut, visit } = useDayPage();
   const chain = visit.shown.find((matter) => matter.kind === 'chain');
   const late = visit.shown.find(isLate);
   const writes = over !== null && typeof over === 'object' && 'write' in over ? visit.questions.find((q) => q.key === over.write) : undefined;
@@ -51,6 +52,7 @@ export function Panels() {
     <>
       <LetterPanel letter={letter} open={over === 'message'} onClose={shut} />
       <MovesPanel />
+      {over === 'waits' ? <WaitsPanel plan={day.plan.data} onClose={shut} /> : null}
       {over === 'chain' && chain?.kind === 'chain' ? <ChainPanel matter={chain} /> : null}
       {late ? <LateLetters matter={late} /> : null}
       {writes ? <WritePanel key={writes.key} question={writes} /> : null}

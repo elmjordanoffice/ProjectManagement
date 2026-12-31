@@ -139,3 +139,18 @@ export function sponsorSample(change: (s: Sample, blocks: ContentBlock[]) => Con
   ];
   return { ...base(s, change(s, blocks)), reportKind: 'sponsor_summary', audience: 'sponsor', period: { from: TODAY, to: TODAY }, words: {} };
 }
+
+/** The same project in its first days: no status yet, and a go-live that lands after its contract date. As a change of the sponsor's one page. */
+export function inItsFirstDays(_s: Sample, blocks: ContentBlock[]): ContentBlock[] {
+  return blocks.map((b): ContentBlock => {
+    if (b.key !== 'status') return b;
+    const { word: _word, since: _since, likely: _likely, ...figures } = b.figures;
+    return {
+      ...b,
+      figures,
+      reasons: [],
+      first: [{ on: '2027-03-24', status: 'at_risk', reasons: [{ key: 'likely_after_contract', firstOn: TODAY, likely: '2027-09-26', contract: '2027-08-31' }] }],
+      forecast: { ...b.forecast, case: 'too_early', pace: null, remaining: null, against: { side: 'after', days: 26, workingDays: 18 } },
+    };
+  });
+}

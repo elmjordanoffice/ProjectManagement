@@ -28,7 +28,7 @@ export const handAr: typeof handEn = {
     marked: 'سُجّل تحققه: {name}',
     kept: 'محفوظ مع العقد',
     answered: plural({ one: 'وصل رد {names}', two: 'وصل الرد من {names}', other: 'وصل الرد من {names}' }),
-    short: { questions: 'أسئلة {name}', questionsClient: 'أسئلة العميل', replan: 'المهام المخططة قبل اليوم', late: 'المهام التي فات موعدها' },
+    short: { questions: 'أسئلة {name}', questionsClient: 'أسئلة العميل', unlinked: 'معالم لا عمل قبلها', replan: 'المهام المخططة قبل اليوم', late: 'المهام التي فات موعدها' },
   },
   questions: { of: plural({ one: 'سؤال واحد\n{for}', two: 'سؤالان\n{for}', few: 'أسئلة\n{for}', many: 'سؤالًا\n{for}', other: 'سؤال\n{for}' }), named: 'إلى {name}', client: 'إلى العميل' },
   replan: {
