@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useLayoutEffect, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { serverPageWords } from '@almodeer/i18n';
 import { useLook } from '../kit/look';
@@ -6,13 +6,15 @@ import { Act } from '../kit/parts/Buttons';
 import { Words } from '../kit/Words';
 import { shown } from './address';
 import './awake.native';
-import { useSaysOpened } from './opened.native';
+import { passed, useSaysOpened } from './opened.native';
 import { chooseAnother, useServer } from './server.native';
 import { ServerPage } from './ServerPage.native';
 
 /** Stands round every page of the phone app. Before the first of them it has to know which server to ask, as every organisation may have its own. */
 export function OnPhone({ children }: { children: ReactNode }): ReactNode {
   const { server, choosing } = useServer();
+  // Nothing of ours is drawn before the letters are read.
+  useLayoutEffect(() => passed('the letters were read'), []);
   return server && !choosing ? children : <ServerPage now={server} />;
 }
 
