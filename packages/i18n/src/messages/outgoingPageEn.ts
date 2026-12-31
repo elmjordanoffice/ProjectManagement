@@ -25,7 +25,7 @@ export const outgoingPageEn = {
     add: 'Add a note',
     own: { change: 'Change it', out: 'Take it out' },
     field: 'A note to the client',
-    keep: 'Keep the note',
+    keep: 'Save the note',
   },
   /** After approval. */
   give: {
@@ -59,7 +59,7 @@ export const outgoingPageEn = {
     first: 'the day it was approved',
     readers: 'Who else reads it in Almodeer',
     readersNote: 'The managers always can, and everyone at the client once it is sent.',
-    keep: 'Keep these',
+    keep: 'Save',
     early: 'It was approved on {date}, so it can’t have gone earlier.',
   },
   day: { today: 'Today', yesterday: 'Yesterday', other: 'Another date', choose: 'Choose the day first', save: 'Save the day' },

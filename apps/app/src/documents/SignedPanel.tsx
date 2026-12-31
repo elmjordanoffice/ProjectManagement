@@ -10,9 +10,11 @@ import { useForm } from '../drafts/useDraft';
 import { Acts, Field, Go, NotSaved, Panel, useLanding, useLook, useTell, Words } from '../kit';
 import { Chosen, DropPlace } from '../kit/sheet';
 import { pickDocument, type PickedFile } from '../lib/files';
+import { saveErrorText } from '../lib/readErrorText';
 import { useTRPC } from '../lib/trpc';
 import { useGoOn } from '../state/goOn';
 import { useSession } from '../state/session';
+import { saidOf } from '../state/useLost';
 import { untilHere } from '../ui/untilHere';
 import { dropped } from './AddPanel';
 import { ReaderFields, useKeptFields, WordsField } from './FileFields';
@@ -49,8 +51,10 @@ export function SignedPanel({ id, name, onDone, onClose }: { id: string; name: s
         form.letGo();
         return true;
       }
-      const words = m.archive.add.errors[r.error];
-      goOn(() => setRefused({ words, again: r.error === 'failed' }), words, 'error');
+      const words = r.unanswered ? saveErrorText({ m }, r.unanswered) : m.archive.add.errors[r.error];
+      goOn(() => setRefused({ words, again: r.error === 'failed' }), saidOf(locale, w.page.signed, words), 'error');
+      // Whether it is there after all shows in the page behind.
+      if (r.unanswered) await refresh();
       return false;
     },
     onMutate: atPress,
@@ -70,6 +74,7 @@ export function SignedPanel({ id, name, onDone, onClose }: { id: string; name: s
       fills
       onClose={onClose}
       title={w.add.signedTitle}
+      about={name}
       foot={
         <>
           {send.error ? <NotSaved error={send.error} /> : null}

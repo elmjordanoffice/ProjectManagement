@@ -732,9 +732,10 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
   await page.goto('/today');
   await expect(heading(page, '1 thing needs you')).toBeVisible();
   await expect(leads(page, '14 days left to answer')).toBeVisible();
-  await expect(darkTile(page).getByRole('heading', { name: M2, exact: true })).toBeVisible();
+  // No manager tied the milestone to its deliverable here, so it is told as what the milestone hands over: its own name says "accepted" already.
+  await expect(darkTile(page).getByRole('heading', { name: `What the milestone “${M2}” hands over`, exact: true })).toBeVisible();
   await expect(darkTile(page)).toContainText('Delivered on 10 March');
-  await expect(darkTile(page)).toContainText('Answer by 24 March');
+  await expect(darkTile(page)).toContainText('Answer by 24 March, 10 working days from the delivery');
   const delivery = page.getByRole('main');
   await delivery.getByRole('group', { name: 'Your answer' }).getByRole('button', { name: /^Accept it/ }).click();
   await delivery.getByRole('textbox', { name: 'Anything to add, if you like' }).fill('Thank you.');
@@ -761,9 +762,9 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
     'Draft, not approved',
     'Accepted on 10 March 2027 in Almodeer by Salma Rahman',
     'Total fee',
-    'SAR 4,800,000.00',
+    'SAR 4,800,000',
     'Amount requested',
-    'SAR 960,000.00',
+    'SAR 960,000',
     'Not included; the invoice adds it (clause 8.1)',
     `Clause 8.2: “${isolate(SHARE_QUOTE)}”`,
     `Clause 8.1: “${isolate(FEE_QUOTE)}”`,
@@ -826,7 +827,7 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
   const how = page.getByRole('dialog', { name: 'How it was sent' });
   await expect(how).toContainText('Today, 10 March');
   await how.getByRole('checkbox', { name: 'The team' }).click();
-  await how.getByRole('button', { name: 'Keep these' }).click();
+  await how.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(how).toBeHidden();
   await page.getByRole('button', { name: 'Mark as sent today', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'The client has it' })).toBeVisible();
@@ -910,12 +911,12 @@ test('the payment request in the Arabic interface, and shown in Arabic', async (
   await expect(page.getByRole('heading', { name: 'تم السداد في 10 مارس' })).toBeVisible();
   await expect(page.getByText('كان مستحقًا في 24 أبريل.')).toBeVisible();
   // The document keeps the language it was composed in, English, until the project manager shows it in Arabic.
-  await expect(page.getByText('SAR 960,000.00').first()).toBeVisible();
+  await expect(page.getByText('SAR 960,000').first()).toBeVisible();
   await page.getByRole('group', { name: 'لغة الطلب' }).getByRole('button', { name: 'العربية', exact: true }).click();
-  const doc = page.locator('[lang="ar"][dir="rtl"]').filter({ hasText: '960,000.00 SAR' }).last();
+  const doc = page.locator('[lang="ar"][dir="rtl"]').filter({ hasText: '960,000 ريال' }).last();
   await expect(doc).toBeVisible();
   await expect(page.getByText('طلب دفعة رقم 1').filter({ visible: true }).first()).toBeVisible();
-  await expect(page.getByText('SAR 960,000.00')).toHaveCount(0);
+  await expect(page.getByText('SAR 960,000')).toHaveCount(0);
   await expect(page.getByText('يستحق في موعد أقصاه السبت، 24 أبريل 2027 (ليس يوم عمل)').filter({ visible: true }).first()).toBeVisible();
   // Each English quote keeps its own order inside its Arabic line: the share's percent sign stays after
   // its number, and the fee's full stop at the end of its sentence.
@@ -952,7 +953,7 @@ test('the project manager prepares a payment request for an event, with the day 
   await expect(page).toHaveURL(/\/plan\/documents\/outgoing\/[0-9a-f-]+$/);
   eventRequestId = page.url().split('/').pop()!;
   await expect(page.getByText('Payment request 2').filter({ visible: true }).first()).toBeVisible();
-  await expect(page.getByText('SAR 480,000.00').first()).toBeVisible();
+  await expect(page.getByText('SAR 480,000').first()).toBeVisible();
   await expect(page.getByText('The agreement was signed.').filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByText('On 1 December 2026').filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByText('10 January 2027')).toHaveCount(0);
@@ -976,7 +977,7 @@ test('J3: the co-manager changes a rule and edits a draft; approving and marking
   await expect(steps).toHaveText([/^Prepared/, /^Approve/, /^Send/]);
   await page.getByRole('button', { name: 'Add a note' }).click();
   await page.getByRole('textbox', { name: 'A note to the client' }).fill(PAYMENT_NOTE);
-  await page.getByRole('button', { name: 'Keep the note' }).click();
+  await page.getByRole('button', { name: 'Save the note' }).click();
   await expect(page.getByText('Saved', { exact: true }).first()).toBeAttached();
   await expect(page.getByText(PAYMENT_NOTE).filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByText('Draft, not approved').filter({ visible: true }).first()).toBeVisible();
@@ -1325,7 +1326,7 @@ test('a payment request that was cancelled is made again where the project manag
   expect(await waitsForSum()).toBe(0);
   await panel.getByRole('button', { name: 'Open the payment request' }).click();
   await expect(heading(page, 'Payment request 4')).toBeVisible();
-  await expect(page.getByText('SAR 1,000,000.00').first()).toBeVisible();
+  await expect(page.getByText('SAR 1,000,000').first()).toBeVisible();
 
   // Cancelled, its own page asks which sum the new one asks for, and the milestone and the share in the contract say what became of it.
   await cancelIt();
@@ -1334,12 +1335,12 @@ test('a payment request that was cancelled is made again where the project manag
   await expect(way(panel, 'Invoiced')).toContainText('Payment request 4, cancelled');
   await page.goto('/plan/contract?view=dates');
   await expectPage(page, 'Contract');
-  await dateRow(await datesList(page), 'The fee, share by share', GO_LIVE).getByRole('button').first().click();
+  await dateRow(await datesList(page), 'The fee, share by share', drawn(GO_LIVE)).getByRole('button').first().click();
   const share = page.getByRole('dialog', { name: GO_LIVE, exact: true });
   await expect(share.getByText('Payment request 4: Cancelled')).toBeVisible();
   await expect(share.getByRole('button', { name: 'Prepare the payment request' })).toHaveCount(0);
   await sums(share).getByRole('button', { name: /^30% of the fee/ }).click();
   await share.getByRole('link', { name: 'Open the payment request' }).click();
   await expect(heading(page, 'Payment request 5')).toBeVisible();
-  await expect(page.getByText('SAR 1,440,000.00').first()).toBeVisible();
+  await expect(page.getByText('SAR 1,440,000').first()).toBeVisible();
 });

@@ -21,6 +21,9 @@ export function GoLiveDay({ of }: { of: readonly SlipBit[] }) {
   );
 }
 
+/** How high the line is drawn. */
+const LINE = 16;
+
 /** Go-live's small line, at the head of the sidebar, with its two dates in words under it. */
 export function GoLiveLine(props: GoLiveProps) {
   const { locale, rtl, still } = useLook();
@@ -50,6 +53,16 @@ export function GoLiveLine(props: GoLiveProps) {
           <GoLiveDay key={i} of={bits} />
         ))}
       </View>
+    </View>
+  );
+}
+
+/** The room that line and its two dates will take, while they are on their way. */
+export function GoLiveRoom() {
+  const { c, letters } = useLook();
+  return (
+    <View style={{ height: LINE + 8 + 2 * letters('small').lineHeight, paddingTop: LINE / 2 - 2 }}>
+      <View style={{ height: 4, borderRadius: 2, backgroundColor: c.fill }} />
     </View>
   );
 }

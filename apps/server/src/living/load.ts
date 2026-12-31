@@ -75,6 +75,8 @@ export interface LiveFact extends DueFact {
   link: FactLink;
   /** Its quotes, in reading order. */
   citationIds: string[];
+  /** The file that its first numbered clause stands in: "B.3" alone doesn't say that it is an annex's. */
+  file: string | null;
   /** The language of the document its first quote is in, which its words are read in; that of its own words where it was typed without one. */
   language: 'en' | 'ar';
 }
@@ -92,8 +94,8 @@ export async function currentFacts(tx: Tx, projectId: string): Promise<LiveFact[
   ).rows;
   if (rows.length === 0) return [];
   const quotes = (
-    await tx.execute<{ id: string; subject_id: string; passage_id: string; clause_ref: string | null; language: 'en' | 'ar' }>(
-      sql`select c.id, c.subject_id, c.passage_id, p.clause_ref, d.language
+    await tx.execute<{ id: string; subject_id: string; passage_id: string; clause_ref: string | null; title: string; language: 'en' | 'ar' }>(
+      sql`select c.id, c.subject_id, c.passage_id, p.clause_ref, d.title, d.language
           from citation c join passage p on p.id = c.passage_id join source_document d on d.id = p.document_id
           where c.subject_type = 'contract_item' and c.subject_id = any(${sql.param(rows.map((r) => r.id))}::uuid[])
           order by array_position(array['contract','annex','rfp','proposal','minutes','message','other','answer']::document_kind[], d.kind),
@@ -118,6 +120,7 @@ export async function currentFacts(tx: Tx, projectId: string): Promise<LiveFact[
       spans: own.map((q) => ({ passageId: q.passage_id, clause: q.clause_ref })),
       link: { id: r.id, key, hash, label },
       citationIds: own.map((q) => q.id),
+      file: own.find((q) => q.clause_ref)?.title ?? null,
       language: own[0]?.language ?? detectLanguage(label),
     };
   });

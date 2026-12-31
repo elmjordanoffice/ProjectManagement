@@ -1,4 +1,5 @@
 export * from './format';
+export * from './moneyFormat';
 export * from './lines';
 export * from './headlines';
 export * from './partsWords';
@@ -16,7 +17,7 @@ export function messages(locale: Locale) {
   return locale === 'ar' ? ar : en;
 }
 export { openCountsText, openIssuesText } from './readinessWords';
-export { budgetAmount, budgetSentence, codeOptionText, decisionQuestion, changeSentence, decisionSentence, type ChangeStatusKey, type DecisionReader } from './moneyWords';
+export { budgetSentence, codeOptionText, decisionQuestion, changeSentence, decisionSentence, type ChangeStatusKey, type DecisionReader } from './moneyWords';
 export * from './reportingWords';
 export * from './reportPaperWords';
 export * from './closurePaperWords';

@@ -102,11 +102,11 @@ export const reportPaperEn = {
     openContract: 'Open the contract',
     source: 'Open where it comes from',
     other: 'Say something else',
-    keep: 'Keep this',
+    keep: 'Save',
     back: 'Go back to the records',
     told: { changed: 'The report says {value} now', back: 'It follows the records again' },
   },
-  words: { title: 'The opening words', summary: 'What the reader gets first', points: 'Points under it', point: 'Point {n}', add: 'Add a point', out: 'Take out point {n}', keep: 'Keep the words' },
+  words: { title: 'The opening words', summary: 'What the reader gets first', points: 'Points under it', point: 'Point {n}', add: 'Add a point', out: 'Take out point {n}', keep: 'Save the words' },
   add: {
     title: 'Add a part',
     client: 'What a client may see.',
@@ -197,7 +197,7 @@ export const reportPaperEn = {
     readers: 'Who else reads it in Almodeer',
     readersNote: 'The managers always can, and the client once it is given to them.',
     readersOurs: 'The managers always can.',
-    keep: 'Keep these',
+    keep: 'Save',
   },
   download: {
     title: 'Download the report',

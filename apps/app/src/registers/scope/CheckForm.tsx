@@ -37,6 +37,7 @@ export function CheckForm({ seen, on, acts, onClose, onDone }: { seen: ScopeSeen
       fills
       onClose={onClose}
       title={criteria && on ? w.criteria : w.check}
+      about={on?.name}
       foot={
         <>
           {error ? <Refused error={error} /> : null}

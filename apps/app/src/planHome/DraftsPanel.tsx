@@ -180,6 +180,7 @@ function One({ open, proposal, byHand, onClose, onBack }: { open: boolean; propo
         ) : (
           <Change proposal={proposal} />
         )}
+        {proposal.ofReader ? <Words tone="mute">{p.ofReader}</Words> : null}
         {proposal.refs.map((ref) => (
           <Words key={`${ref.kind}${ref.id}`} as="note" tone="mute" record="whole">
             {sourceLabel(locale, ref)}

@@ -106,7 +106,7 @@ describe('the six reports, for each audience they allow (section 12.2)', { timeo
   it('says of our own work past its day that it isn’t done yet, in both lists and languages, and asks the manager about an opening that is silent on it', async () => {
     const { id } = await create({ kind: 'client_progress', language: 'both' });
     let page = await get(id);
-    const line = (language: number, key: string) => page.laid[language]!.blocks.find((b) => b.key === key)!.lines.map((x) => x.text).find((x) => x.startsWith('Solution design accepted'));
+    const line = (language: number, key: string) => page.laid[language]!.blocks.find((b) => b.key === key)!.lines.map((x) => x.text.replace(/[\u2066-\u2069]/g, '')).find((x) => x.startsWith('Solution design accepted'));
     for (const key of ['milestones', 'we_owe']) {
       expect(line(0, key)).toBe('Solution design accepted: due 7 March 2027 (Annex B, M2). Not done yet.');
       expect(line(1, key)).toMatch(/^Solution design accepted: .*7 مارس 2027.* لم يُنجَز بعد\.$/);
@@ -192,14 +192,15 @@ describe('the six reports, for each audience they allow (section 12.2)', { timeo
     }
   });
 
-  it('names a date’s clause in the report’s own language, and any other source as the contract has it', async () => {
+  it('names a date’s clause and its annex in the report’s own language, with the numbers as the contract has them', async () => {
     const { id } = await create({ kind: 'monthly', language: 'both' });
     const [en, ar] = (await get(id)).laid;
-    const text = (laid: typeof en) => laid!.blocks.flatMap((b) => b.lines.map((x) => x.text)).join('\n');
+    const text = (laid: typeof en) => laid!.blocks.flatMap((b) => b.lines.map((x) => x.text.replace(/[\u2066-\u2069]/g, ''))).join('\n');
     expect(text(en)).toContain('(Clause 4.4)');
+    expect(text(en)).toContain('(Annex B, M2)');
     expect(text(ar)).toContain('(البند 4.4)');
-    expect(text(ar)).not.toContain('Clause');
-    expect(text(ar)).toContain('Annex B, M2');
+    expect(text(ar)).toContain('(الملحق ب، M2)');
+    expect(text(ar)).not.toMatch(/Clause|Annex/);
   });
 
   it('opens each figure’s source: a milestone its task, the status its reasons, the budget the budget summary', async () => {
@@ -213,7 +214,7 @@ describe('the six reports, for each audience they allow (section 12.2)', { timeo
     expect(status.lines[0]!.text).toBe('At risk, since 8 March 2027.');
     expect(status.lines.map((x) => x.text)).toContain('Solution design accepted is past its date in the contract and is not done or accepted.');
     const budget = (await get(id)).laid[0]!.blocks.find((b) => b.key === 'budget')!;
-    expect(budget.lines[0]!.text).toBe('SAR 406,500.00 spent for work worth SAR 374,400.00. If costs carry on as they have so far, the work will cost SAR 3,908,653.85, against a budget of SAR 3,600,000.00.');
+    expect(budget.lines[0]!.text).toBe('SAR\u00a0406,500 spent for work worth SAR\u00a0374,400. If costs carry on as they have so far, the work will cost SAR\u00a03,908,653.85, against a budget of SAR\u00a03,600,000.');
   });
 
   it('gives each date of a milestone once: when it is due under Milestones, when it is expected under its own heading, and its name alone in the status', async () => {
@@ -256,7 +257,7 @@ describe('hand edits (section 12.4)', { timeout: 60_000 }, () => {
   it('shows a figure Hana changes as edited by hand, with the value Almodeer computed, and keeps it through Compose again', async () => {
     const { id } = await create({ kind: 'client_progress' }, 'hana');
     let page = await get(id, 'en', 'hana');
-    const key = `milestones.${planId('m1').replace(/-/g, '_')}.done_on`;
+    const key = `milestones.${planId('kickoff').replace(/-/g, '_')}.done_on`;
     const before = page.laid[0]!.blocks.flatMap((b) => b.figures).find((f) => f.key === key)!;
     const version = (await l.api('hana').reports.editFigure.mutate({ id, version: page.version, key, value: '2027-01-24' })).version;
     page = await get(id, 'en', 'hana');
@@ -336,8 +337,8 @@ describe('hand edits (section 12.4)', { timeout: 60_000 }, () => {
       computedValue: '40650000',
       editedBy: 'Layla Haddad',
       label: { en: 'Spent', ar: expect.any(String) },
-      shown: { en: 'SAR 410,000.00', ar: expect.stringContaining('410,000.00') },
-      computed: { en: 'SAR 406,500.00', ar: expect.stringContaining('406,500.00') },
+      shown: { en: 'SAR\u00a0410,000', ar: expect.stringContaining('410,000\u00a0ريال') },
+      computed: { en: 'SAR\u00a0406,500', ar: expect.stringContaining('406,500\u00a0ريال') },
       source: { en: 'Budget lines and the costs entered', ar: 'بنود الميزانية والتكاليف المسجّلة' },
     });
     expect(stored.title).toEqual({ en: expect.stringMatching(/^Monthly report, /), ar: expect.stringMatching(/^التقرير الشهري، /) });
@@ -430,7 +431,7 @@ describe('Deputy’s words (section 14)', { timeout: 60_000 }, () => {
     expect(after.words.en?.summary).toMatchObject({ origin: 'added', by: 'Hana Aziz' });
     expect(after.words.en?.points.at(-1)).toMatchObject({ origin: 'added', by: 'Hana Aziz' });
     // Composed again with other figures, Deputy's words offer "Draft again".
-    await l.api('hana').reports.editFigure.mutate({ id, version: after.version, key: `milestones.${planId('m1').replace(/-/g, '_')}.done_on`, value: '2027-01-24' });
+    await l.api('hana').reports.editFigure.mutate({ id, version: after.version, key: `milestones.${planId('kickoff').replace(/-/g, '_')}.done_on`, value: '2027-01-24' });
     expect((await get(id)).words.ar?.stale).toBe(true);
   });
 
@@ -813,7 +814,7 @@ describe('budget figures never reach the team or observers, even on purpose (sec
   const sponsorOnly = ['risks', 'issues', 'decisions', 'changes', 'needs_from_sponsor'] as const;
   const statusWords = (page: Managed) => page.laid[0]!.blocks.find((b) => b.key === 'status')!.lines.map((x) => x.text);
   const plain = 'The costs entered are more than the whole budget.';
-  const amounts = 'Costs entered, SAR 3,706,500.00, are more than the whole budget, SAR 3,600,000.00.';
+  const amounts = 'Costs entered, SAR\u00a03,706,500, are more than the whole budget, SAR\u00a03,600,000.';
   const recipient = async (id: string, name: string) => (await l.api('layla').reportDelivery.sendOptions.query({ id })).recipients.find((r) => r.name === name)!.pick;
   /** Every key that names an amount in a document's content as a reader's own session reads it. */
   const amountKeys = async (who: string, id: string) => {

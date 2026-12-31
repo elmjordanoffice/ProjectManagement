@@ -5,6 +5,7 @@ import { GAP_CELLS, LIMITS } from '@almodeer/domain';
 import { clausePlace, correctionWords, interpolate, partsWords, planPageWords, pluralise } from '@almodeer/i18n';
 import { Brought } from '../drafts/Brought';
 import { Act, Acts, Field, Go, NotSaved, Panel, Quote, useLook, Words } from '../kit';
+import { ofThisPress } from '../lib/fromPanel';
 import { useStands } from '../registers/Stands';
 import { useCorrections, type Correction } from '../registers/useCorrection';
 import type { Point } from './data';
@@ -48,6 +49,7 @@ export function FillPanel({ card, desk, why, onClose, onDone }: { card: PointCar
     // What somebody else wrote in a gap is shown to whoever fills it before it is written over.
     const late = filled.find((p) => forms.of(p.id).version < desk.version.rowVersion);
     if (late) return forms.of(late.id).refused();
+    const own = ofThisPress();
     setBusy(true);
     setError(null);
     try {
@@ -59,11 +61,12 @@ export function FillPanel({ card, desk, why, onClose, onDone }: { card: PointCar
             const mine = filled.find((p) => forms.of(p.id).changed.words);
             if (mine) forms.of(mine.id).refused();
           }
-          return;
+          // The table may read differently by now, so it is filled again from what stands there then.
+          return own.stops(false);
         }
-        if (filled.some(waits)) await desk.answer.mutateAsync({ points: filled.filter(waits), response: 'accepted' });
+        if (filled.some(waits)) await own.sends(() => desk.answer.mutateAsync({ points: filled.filter(waits), response: 'accepted' }));
       }
-      for (const p of left.filter(waits)) await desk.answer.mutateAsync({ points: [p], response: 'dismissed', reason: given[p.id]!.out!.trim() });
+      for (const p of left.filter(waits)) await own.sends(() => desk.answer.mutateAsync({ points: [p], response: 'dismissed', reason: given[p.id]!.out!.trim() }));
       forms.done();
       onDone();
     } catch (e) {

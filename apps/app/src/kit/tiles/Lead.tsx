@@ -1,4 +1,4 @@
-import { Children, Fragment } from 'react';
+import { Children } from 'react';
 import { View } from 'react-native';
 import Svg, { Rect } from 'react-native-svg';
 import { FIGURE_GROWS } from '@almodeer/tokens';
@@ -15,7 +15,7 @@ import { Facts } from '../parts/Rows';
 import { Target } from '../Target';
 import { Words } from '../Words';
 import type { LateRow, LeadFootProps, LeadLineProps } from './contract';
-import { Digits } from './Figure';
+import { Beside, Digits } from './Figure';
 import { Settles, settles } from './Settles';
 import { useTileRoom } from './Tile';
 
@@ -41,14 +41,19 @@ export function LeadLine({ figure, unit, words }: LeadLineProps) {
   );
 }
 
-/** The currency stands small at the sum's start. Both are in the heading's one sentence, so neither is heard apart. */
+/** The currency stands small beside the sum, where the language says it. Both are in the heading's one sentence, so neither is heard apart. */
 function LeadSum({ value, unit }: { value: string; unit: string }) {
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', columnGap: 10, maxWidth: '100%' }}>
-      <Words weight="500" tone="mute" style={{ marginTop: 6 }}>
-        {unit}
-      </Words>
-      <Digits size="lead">{value}</Digits>
+      <Beside
+        unit={
+          <Words weight="500" tone="mute" style={{ marginTop: 6 }}>
+            {unit}
+          </Words>
+        }
+      >
+        <Digits size="lead">{value}</Digits>
+      </Beside>
     </View>
   );
 }
@@ -88,6 +93,12 @@ const TICK = 20;
 function Late({ row: { id, who, name, days, late, note, since, asked, open }, wide }: { row: LateRow; wide: boolean }) {
   const { layout, locale } = useLook();
   const style = { flexDirection: 'row', alignItems: 'center', gap: wide ? 14 : 12, minHeight: 44, paddingVertical: layout === 'phone' ? 9 : 13 } as const;
+  // The work is late, never whoever has it: it stands at the row's own end, or on a line of its own, and not after their name.
+  const said = late ? (
+    <Words as="note" weight="600" tone="lateInk" align={wide ? 'end' : undefined} piece style={wide ? { minWidth: 100 } : undefined}>
+      {late}
+    </Words>
+  ) : null;
   const inside = (
     <>
       <View>
@@ -98,28 +109,15 @@ function Late({ row: { id, who, name, days, late, note, since, asked, open }, wi
         <Words weight="600" record tight>
           {name}
         </Words>
-        <Facts
-          of={[
-            <Fragment key="who">
-              {/* The name stands by itself, so one in the other language keeps its place beside the face, and its comma after it. */}
-              {note ?? personName(locale, who.name)}
-              {wide || !late ? null : locale === 'ar' ? '، ' : ', '}
-              {wide || !late ? null : (
-                <Words weight="600" tone="lateInk" piece>
-                  {late}
-                </Words>
-              )}
-            </Fragment>,
-            since,
-          ]}
-        />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14 }}>
+          <View style={{ flexGrow: 1, flexShrink: 1 }}>
+            <Facts of={[note ?? personName(locale, who.name), since]} />
+          </View>
+          {wide ? null : said}
+        </View>
       </View>
       {wide && late ? <DayTicks of={id} days={days} /> : null}
-      {wide && late ? (
-        <Words as="note" weight="600" tone="lateInk" align="end" piece style={{ minWidth: 100 }}>
-          {late}
-        </Words>
-      ) : null}
+      {wide ? said : null}
     </>
   );
   return open ? (
@@ -197,7 +195,7 @@ function Behind({ people = [], more, words }: NonNullable<LeadFootProps['behind'
   const ground = useGround();
   // The line of the tile's own colour that keeps two faces apart where one stands over the other.
   const apart = { borderRadius: 20, boxShadow: `0px 0px 0px 2px ${ground}` } as const;
-  if (!people.length && !more)
+  if (!people.length && !more && typeof words === 'string')
     return (
       <Words tone="mute" balance>
         {words}
@@ -219,9 +217,19 @@ function Behind({ people = [], more, words }: NonNullable<LeadFootProps['behind'
           </View>
         ) : null}
       </View>
-      <Words as="note" tone="mute" balance style={{ flex: 1 }}>
-        {words}
-      </Words>
+      {typeof words === 'string' ? (
+        <Words as="note" tone="mute" balance style={{ flex: 1 }}>
+          {words}
+        </Words>
+      ) : (
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          {words.map((line, i) => (
+            <Words key={line} as="note" tone="mute" record={i < words.length - 1}>
+              {line}
+            </Words>
+          ))}
+        </View>
+      )}
     </View>
   );
 }

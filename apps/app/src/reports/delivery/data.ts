@@ -38,7 +38,8 @@ export type UploadOutcome =
   | { ok: true; name: string | null }
   /** Refused by its content, with the reasons in both languages. */
   | { ok: false; reasons: { en: string[]; ar: string[] } }
-  | { ok: false; reasons: null; error: 'too_large' | 'not_allowed' | 'failed' };
+  /** `unanswered`: the line broke before an answer came, so it may have been kept. */
+  | { ok: false; reasons: null; error: 'too_large' | 'not_allowed' | 'failed'; unanswered?: unknown };
 
 /** Sends a template or the logo to Organisation settings. The server checks the role and the file again. */
 export async function uploadOrganisationFile(kind: 'templates' | 'logo', picked: PickedFile, fields: Record<string, string> = {}): Promise<UploadOutcome> {
@@ -52,7 +53,7 @@ export async function uploadOrganisationFile(kind: 'templates' | 'logo', picked:
     if (body.error === 'refused' && body.reasons) return { ok: false, reasons: body.reasons };
     if (body.error === 'too_large' || body.error === 'not_allowed') return { ok: false, reasons: null, error: body.error };
     return { ok: false, reasons: null, error: 'failed' };
-  } catch {
-    return { ok: false, reasons: null, error: 'failed' };
+  } catch (unanswered) {
+    return { ok: false, reasons: null, error: 'failed', unanswered };
   }
 }

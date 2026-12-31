@@ -40,12 +40,20 @@ export function readinessName(locale: Locale, key: string): string {
 }
 
 /** What there is to do about it while it is open: "Give each of the top risks an owner". */
-export const readinessTodo = (locale: Locale, key: string): string => stagesPageWords(locale).todo[key as keyof typeof en.stagesView.todo];
+export function readinessTodo(locale: Locale, { key, reason }: Pick<CheckSaid, 'key' | 'reason'>): string {
+  const w = stagesPageWords(locale);
+  const byHand = key === 'contractUnderstood' && (reason === 'contract_by_hand' || reason === 'facts_by_hand');
+  return byHand ? w.readByHand : w.todo[key as keyof typeof en.stagesView.todo];
+}
+
+/** What only a person can say: Almodeer sees nothing of it, or has no Deputy to read the contract it would see it in. */
+const THEIR_WORD = ['needs_your_mark', 'contract_by_hand'];
 
 /** Why it stands where it does: a count, a plan's name, the first release's, or the party that accepted. Only a person can tell where Almodeer can't see: `yours` says whether that is the reader. */
 export function readinessReason(locale: Locale, item: CheckSaid, yours: boolean): string {
   const m = messages(locale);
-  if (item.reason === 'needs_your_mark') return yours ? m.stagesView.yours : m.stagesView.theirs;
+  if (THEIR_WORD.includes(item.reason) && !yours) return m.stagesView.theirs;
+  if (item.reason === 'needs_your_mark') return m.stagesView.yours;
   if (item.reason === 'issues_open') return asLine(openIssuesText(locale, { issues: item.count ?? 0, questions: item.questions ?? 0 }));
   if (item.reason === 'handover_met' && item.handover) return handoverMetLine(locale, item.handover);
   if (item.reason in m.agile.readiness.reasons && !(item.reason in m.readinessReasons)) {

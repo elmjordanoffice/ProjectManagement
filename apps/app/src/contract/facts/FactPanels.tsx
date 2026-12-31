@@ -1,7 +1,7 @@
 /** Changing a fact, and leaving one out: each in a panel of its own, with the document's words over it. */
 import { useState } from 'react';
 import { View } from 'react-native';
-import { REVIEW_REJECTION_REASONS, type AnyItem, type ReviewRejectionReason } from '@almodeer/domain';
+import { itemTitle, REVIEW_REJECTION_REASONS, type AnyItem, type ReviewRejectionReason } from '@almodeer/domain';
 import { byHandWords, contractPaperWords } from '@almodeer/i18n';
 import { Brought } from '../../drafts/Brought';
 import { useForm } from '../../drafts/useDraft';
@@ -18,6 +18,9 @@ import { askedOf, typedFields } from './typed';
 import type { Fact, Facts } from './useFacts';
 
 export const asItem = (fact: Pick<Fact, 'kind' | 'fields'>): AnyItem => ({ kind: fact.kind, fields: fact.fields }) as AnyItem;
+
+/** What a message calls it once its panel has gone; an agreement may have no subject. */
+const nameOf = (fact: Fact): string | undefined => itemTitle(asItem(fact)) || undefined;
 
 /** The words that a fact was read from. */
 function From({ fact }: { fact: Fact }) {
@@ -66,6 +69,7 @@ export function ChangeFact({ fact, of, title, find = null, onClose, onDone }: { 
       open
       fills
       onClose={onClose}
+      about={title ?? nameOf(fact)}
       {...(clause.step ?? {
         title: called,
         foot: (
@@ -126,6 +130,7 @@ export function LeaveOut({ fact, of, onClose, onDone }: { fact: Fact; of: Facts;
       fills
       onClose={onClose}
       title={w.title}
+      about={nameOf(fact)}
       foot={
         <>
           {of.failed?.id === fact.id ? <NotSaved error={of.failed.error} why={of.elsewhere ? contractPaperWords(locale).elsewhere : undefined} /> : null}

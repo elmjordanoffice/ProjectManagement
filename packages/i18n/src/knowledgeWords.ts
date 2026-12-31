@@ -5,10 +5,10 @@
  * line, and no line guesses anyone's gender.
  */
 import { clauseLabel } from './clauseLabel';
-import { budgetAmount } from './moneyWords';
 import { formatDate, formatNumber, interpolate, isolate, type Locale } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
+import { formatMoneyMinor } from './moneyFormat';
 
 const words = (locale: Locale) => (locale === 'ar' ? ar : en).knowledge;
 // The stages' own words, as the archive names them: «التنفيذ» for Delivering, the word of the Run space.
@@ -24,13 +24,18 @@ export function recordedLine(locale: Locale, on: string, stage: KnowledgeStage |
   return stage ? interpolate(w.recorded, { date: longDate(locale, on), stage: stages(locale)[stage] }) : longDate(locale, on);
 }
 
+/** What a lesson cost or saved, as it was typed: "SAR 64,000", and its halalas only where it has some. */
+export function lessonSum(locale: Locale, c: { amountMinor: number; currency: string }, digits: number): string {
+  return formatMoneyMinor(locale, String(c.amountMinor), digits, c.currency);
+}
+
 /**
- * The cost or saving without how it was worked out: "Saving: SAR 18,000.00". Where the note may be in
+ * The cost or saving without how it was worked out: "Saving: SAR 18,000". Where the note may be in
  * another language than the page, it goes on a line of its own, in its own direction, rather than
  * after a comma in the middle of a line.
  */
 export function costOrSavingAmount(locale: Locale, c: { kind: 'cost' | 'saving'; amountMinor: number; currency: string }, digits: number): string {
-  return interpolate(words(locale).costOrSaving.line[c.kind], { amount: budgetAmount(locale, String(c.amountMinor), digits, c.currency) });
+  return interpolate(words(locale).costOrSaving.line[c.kind], { amount: lessonSum(locale, c, digits) });
 }
 
 /** What matched, kept as keys by the server, in the reader's language. */

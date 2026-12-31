@@ -25,8 +25,8 @@ export interface WordsProps {
   /**
    * A name a person typed, on a line of its own: it keeps its own language's direction and letters, starts at the
    * reading side, and takes two lines (more with larger text) before it is cut at a word's end, the whole name still
-   * read aloud. `longer` gives it one line more, in a narrow list. A number is the lines it may take where a drawing has
-   * no more room for it: one, on the flag of a date. `whole` is the same name on the page it belongs to, or where someone
+   * read aloud. `longer` gives it one line more, in a narrow list. A number is the lines it may take where that is
+   * settled by the room it has: one, on the flag of a date. `whole` is the same name on the page it belongs to, or where someone
    * has to decide on it: never cut. Only there may a part of it be set apart, as a person named in a comment is.
    */
   record?: boolean | 'longer' | 'whole' | number;

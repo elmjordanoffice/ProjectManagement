@@ -40,5 +40,7 @@ export function paperState(at: SlipReader, of: PaperGone): string {
 /** Everyone who reads it here, in one sentence: "Everyone at the client, the managers and the sponsor read it here.", or once it is marked as sent. */
 export function whoReads(locale: Locale, roles: readonly (keyof typeof outgoingPageEn.give.readsToo)[], sent: boolean): string {
   const w = outgoingPageWords(locale).give;
-  return interpolate(sent ? w.readNow : w.reads, { who: joinList(locale, [...w.readsAlways, ...roles.map((r) => w.readsToo[r])]) });
+  const who = [...w.readsAlways, ...roles.map((r) => w.readsToo[r])];
+  // In Arabic each is joined with «و»: after a comma, the second would read as another name for the first.
+  return interpolate(sent ? w.readNow : w.reads, { who: locale === 'ar' ? who.join(' و') : joinList(locale, who) });
 }

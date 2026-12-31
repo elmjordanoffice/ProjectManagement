@@ -119,6 +119,24 @@ describe('milestones', () => {
     expect(span(r, 'B')).toEqual(['2027-01-03', '2027-01-04']);
   });
 
+  it('stands on its deadline while nothing leads to it, and what follows it starts after that', () => {
+    const r = plan([task('M', 0, { deadline: '2027-01-13' }), task('B', 2), task('A', 3)], [link('M', 'B')]);
+    expect(get(r, 'M')).toMatchObject({ start: '2027-01-13', finish: '2027-01-13', deadlineMissed: false, totalSlack: 0 });
+    expect(span(r, 'B')).toEqual(['2027-01-14', '2027-01-17']);
+    expect(r.projectFinish).toBe('2027-01-17');
+    // On a day off it stands on the working day before, as every date rule does; never before the project starts.
+    expect(span(plan([task('M', 0, { deadline: '2027-01-15' })]), 'M')).toEqual(['2027-01-14', '2027-01-14']);
+    expect(get(plan([task('M', 0, { deadline: '2026-12-20' })]), 'M')).toMatchObject({ start: START, deadlineMissed: true });
+  });
+
+  it('goes where its links or its own date rule put it once it has either, and a task with a deadline is never moved to it', () => {
+    const due = { deadline: '2027-01-13' };
+    expect(span(plan([task('A', 2), task('M', 0, due)], [link('A', 'M')]), 'M')).toEqual(['2027-01-04', '2027-01-04']);
+    expect(span(plan([task('M', 0, { ...due, constraint: { type: 'SNET', date: '2027-01-06' } })]), 'M')).toEqual(['2027-01-06', '2027-01-06']);
+    expect(span(plan([task('M', 0, { ...due, mode: 'manual', start: '2027-01-05' })]), 'M')).toEqual(['2027-01-05', '2027-01-05']);
+    expect(span(plan([task('A', 2, due)]), 'A')).toEqual(['2027-01-03', '2027-01-04']);
+  });
+
   it('shows a milestone after a task on that task finish date', () => {
     const r = plan([task('A', 5), task('M', 0)], [link('A', 'M')]);
     expect(span(r, 'A')).toEqual(['2027-01-03', '2027-01-07']);

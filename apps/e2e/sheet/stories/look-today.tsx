@@ -184,15 +184,15 @@ function Today({ long = false, done = false }: { long?: boolean; done?: boolean 
           parts={[
             { is: 'done', count: 4, words: say('4 done', '4 مكتملة') },
             { is: 'late', count: 5, words: say('5 late', '5 متأخرة') },
-            { is: 'risk', count: 3, words: say('3 at risk', '3 في خطر') },
+            { is: 'risk', count: 3, words: say('3 at risk', '3 معرّضة للخطر') },
             { is: 'due', count: 16 },
           ]}
-          said={say('28 commitments: 4 done, 5 late, 3 at risk, 16 not due yet', '28 التزامًا: 4 مكتملة، 5 متأخرة، 3 في خطر، 16 لم يحن موعدها')}
+          said={say('28 commitments: 4 done, 5 late, 3 at risk, 16 not due yet', '28 التزامًا: 4 مكتملة، 5 متأخرة، 3 معرّضة للخطر، 16 لم يحن موعدها')}
           none={say('No commitment is recorded yet.', 'لا التزام مسجّل بعد.')}
         />
       </Tile>
       <Tile size="third" name={say('Final cost', 'الكلفة النهائية')} open={{ ...press, words: say('Open Budget', 'فتح الميزانية') }}>
-        <Figure size="sum" value="3,908,654" unit={say('SAR', 'ر.س')} />
+        <Figure size="sum" value="3,908,654" unit={say('SAR', 'ريالًا')} />
         <Words as="note" weight="600" tone="lateInk" style={{ marginTop: 6 }}>
           {say('308,654 over the budget', '308,654 فوق الميزانية')}
         </Words>

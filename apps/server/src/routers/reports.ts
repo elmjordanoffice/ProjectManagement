@@ -42,10 +42,11 @@ import { composedDay, CONTENT_BLOCKS, parseContent, type ContentBlockKey, type F
 import { draftEnded, draftingNow, holdsSummary, queueDraftWords } from '../reports/jobs';
 import { clausesOfRisks, draftNotes, unsaidInOpening, type PassedWork } from '../reports/draftNotes';
 import { titleIn } from '../reports/frozen';
-import { deputyLines, layoutReport, outsideCopy, withoutLeftOut, type LaidReport } from '../reports/layout';
+import { layoutReport, outsideCopy, withoutLeftOut } from '../reports/layout';
 import { loadSources } from '../reports/sources';
 import { composeAgain, composedFigures, createReport, customIdsOf, editFigure, mustReadReport, readyForApproval, recompose, requestOf, writeWords, type ReportRow } from '../reports/store';
 import { queueRuleDates } from '../reports/sweep';
+import { wordsView } from '../reports/wordsView';
 import { refreshStatus } from '../status/pipeline';
 import { readSharedPacks } from '../closure/store';
 
@@ -132,30 +133,6 @@ async function readSharedReports(tx: Tx, projectId: string, id?: string): Promis
           from app.shared_outgoing(${projectId}) where kind = 'report' ${id ? sql`and id = ${id}` : sql``} order by sent_on desc, id desc`,
     )
   ).rows;
-}
-
-/** A part of the words as a page shows it: with who wrote it, or, outside our organisation, with no mark at all. */
-type ShownWord = Omit<Word, 'origin'> & { origin: Word['origin'] | null };
-type ShownWords = Omit<Words, 'summary' | 'points' | 'slides'> & { summary: ShownWord | null; points: ShownWord[]; slides: (ShownWord & { slide: string })[]; stale: boolean };
-
-/**
- * The words of each language the report is in, as the page shows them, with whether their lines
- * changed since. Outside our organisation they read as the client's files do (section 12.4): the
- * words alone, with no mark of who drafted or edited them and no count of Deputy's parts.
- */
-function wordsView(content: ReportContent, laid: LaidReport[], linesKeys: Partial<Record<'en' | 'ar', string>>, outside = false) {
-  const plain = <T extends Word>(w: T): T & ShownWord => ({ ...w, refs: [], origin: null, by: null });
-  return Object.fromEntries(
-    laid.map((l) => {
-      const w: Words | undefined = content.words[l.language];
-      if (!w) return [l.language, null];
-      const stale = w.linesKey !== null && linesKeys[l.language] !== undefined && w.linesKey !== linesKeys[l.language];
-      const shown: ShownWords = outside
-        ? { ...w, summary: w.summary && plain(w.summary), points: w.points.map(plain), slides: w.slides.map(plain), kept: 0, dropped: 0, stale }
-        : { ...w, stale };
-      return [l.language, shown];
-    }),
-  ) as Partial<Record<'en' | 'ar', ShownWords | null>>;
 }
 
 export const reportsRouter = router({
@@ -425,7 +402,7 @@ export const reportsRouter = router({
           status: 'sent' as const,
           sentOn: shared.sent_on,
           laid,
-          words: wordsView(content, laid, {}, outside),
+          words: wordsView(content, laid, { draft: false, outside }),
           // Observers and guests read the frozen copy; members of our organisation who read it may open the live view.
           live: who?.org !== 'guest' && (who?.role === 'team' || who?.role === 'sponsor'),
           // Who reads its comments besides the managers, for the comment box's words (section 11.2).
@@ -447,7 +424,6 @@ export const reportsRouter = router({
       const laid = languages.map((locale) => layoutReport(c, { locale, title: titleIn(c, report.title, locale) })).map((l) => (draft ? l : withoutLeftOut(l)));
       // What the managers read beside a draft and its readers never do, from the Schedule as it stands now.
       const notes = { language: input.locale, blocks: draft ? draftNotes(c, laid[0]!, (await loadDue(tx, report.project_id, ctx.userId, ctx.config.ALMODEER_TODAY)).snapshot, input.locale, await clausesOfRisks(tx, c)) : [], unsaid: Object.fromEntries(languages.map((l) => [l, draft ? unsaidInOpening(c, l) : []])) as Partial<Record<'en' | 'ar', PassedWork[]>> };
-      const linesKeys: Partial<Record<'en' | 'ar', string>> = Object.fromEntries(laid.map((l) => [l.language, deputyLines(c, l).key]));
       const pm = await isProjectManager(tx, report.project_id);
       const flagged = flaggedItems(c.audience, c.blocks);
       const present = new Set(c.blocks.map((b) => b.key));
@@ -495,7 +471,7 @@ export const reportsRouter = router({
         recipients: report.recipients ?? [],
         laid,
         notes,
-        words: wordsView(c, laid, linesKeys),
+        words: wordsView(c, laid, { draft }),
         // Approved or archived while Deputy was at work, it stays as it is: nothing is on its way to it any more.
         drafting: changes && drafting,
         /** How Deputy's last run for its words ended, in each of its languages. */

@@ -84,7 +84,7 @@ function TaskPanel() {
           <Rows>
             <Fact name="Client review of the design" note="Salma Rahman" end={say('waits for both', 'بانتظارهما')} mark={<Stone state="open" />} />
             <Fact name="Set up development and test environments" note="Tariq Habib" end={say('17 days late', 'متأخرة 17 يومًا')} tone="lateInk" mark={<Stone state="late" />} />
-            <Fact name="Hosting approved in writing" note="Rami Aoun" end={say('at risk', 'في خطر')} tone="riskInk" mark={<Stone state="risk" />} />
+            <Fact name="Hosting approved in writing" note="Rami Aoun" end={say('at risk', 'معرّض للخطر')} tone="riskInk" mark={<Stone state="risk" />} />
             <Fact name="Solution design accepted" note="Layla Haddad" end={say('yours', 'عليك')} tone="accentInk" mark={<Stone state="open" />} />
           </Rows>
         </View>

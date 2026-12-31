@@ -32,6 +32,7 @@ import { Act, Acts, Field, Go, Menu, NotSaved, Panel, Row, Rows, Second, Target,
 import { Heard } from '../../kit/Heard';
 import { Round } from '../../kit/parts/Choosing';
 import { usePlace } from '../../kit/parts/landing';
+import { ofThisPress } from '../../lib/fromPanel';
 import { useTRPC } from '../../lib/trpc';
 import type { AskedQuestion } from '../../matters/questions';
 import { fieldRows } from '../../screens/reading/fields';
@@ -262,9 +263,10 @@ function Aside({ asked, onClose, onDone }: { asked: AskedQuestion; onClose: () =
   const setFinding = useMutation(trpc.reading.setFinding.mutationOptions());
   const setQuestion = useMutation(trpc.reading.setQuestion.mutationOptions());
   const save = async () => {
+    const own = ofThisPress();
     const { question, findings } = asked.of;
-    for (const f of findings) await setFinding.mutateAsync({ findingId: f.id, version: f.version, status: 'dismissed', note: why.trim() });
-    if (question) await setQuestion.mutateAsync({ questionId: question.id, version: question.version, status: 'dismissed' });
+    for (const f of findings) await own.sends(() => setFinding.mutateAsync({ findingId: f.id, version: f.version, status: 'dismissed', note: why.trim() }));
+    if (question) await own.sends(() => setQuestion.mutateAsync({ questionId: question.id, version: question.version, status: 'dismissed' }));
     tell(w.asideDone);
     onClose();
     onDone();

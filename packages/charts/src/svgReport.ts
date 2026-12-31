@@ -39,10 +39,13 @@ const labelAnchor = (dir: Dir) => (dir === 'rtl' ? 'end' : 'start');
 const alignedX = (box: { x: number; width: number; align: LabelAlign }) => (box.align === 'left' ? box.x : box.align === 'right' ? box.x + box.width : box.x + box.width / 2);
 const alignedAnchor = (box: { align: LabelAlign }) => (box.align === 'left' ? 'start' : box.align === 'right' ? 'end' : 'middle');
 
-/** Each month's name in the box the layout gave it beside its gridline; a name with no box is left out. */
+/** The card's colour behind a label that a line would run through. */
+const behind = (box: { x: number; width: number }, y: number, lines: number, c: ColorRoles) => `<rect x="${round(box.x)}" y="${round(y)}" width="${round(box.width)}" height="${lines * LINE}" fill="${c.card}"/>`;
+
 /** A month's name, with its year where the axis runs past a year and the tick carries it (each January and the ends). */
 const withYear = (month: (day: number) => string, day: number, year: boolean) => (year ? `${month(day)} ${new Date(day * 86_400_000).getUTCFullYear()}` : month(day));
 
+/** Each month's name in the box the layout gave it beside its gridline; a name with no box is left out. */
 function monthLabels(ticks: readonly MonthTick[], y: number, dir: Dir, month: (day: number) => string, c: ColorRoles): string[] {
   return ticks.flatMap((t) => (t.label ? [text(labelX(t.label, dir), y, withYear(month, t.day, !!t.year), { anchor: labelAnchor(dir), fill: c.inkMuted })] : []));
 }
@@ -118,10 +121,15 @@ export function finishForecastSvg(o: FinishForecastInput & { width: number; word
   const belowY = (row: number) => below + row * rowHeight;
   if (layout.likely?.label && o.words.likely) {
     const l = layout.likely.label;
+    parts.push(behind(l, belowY(l.row), missing ? 2 : 1, c));
     parts.push(text(alignedX(l), belowY(l.row), o.words.likely, { anchor: alignedAnchor(l), fill: missing ? c.red : c.ink, weight: 600 }));
     if (missing) parts.push(text(alignedX(l), belowY(l.row) + LINE, o.words.miss, { anchor: alignedAnchor(l), fill: c.red }));
   }
-  if (layout.earliest.label) parts.push(text(alignedX(layout.earliest.label), belowY(layout.earliest.label.row), o.words.earliest, { anchor: alignedAnchor(layout.earliest.label), fill: c.inkMuted }));
+  if (layout.earliest.label) {
+    const l = layout.earliest.label;
+    parts.push(behind(l, belowY(l.row), 1, c));
+    parts.push(text(alignedX(l), belowY(l.row), o.words.earliest, { anchor: alignedAnchor(l), fill: c.inkMuted }));
+  }
   parts.push(...monthLabels(layout.ticks, ticksY, o.dir, o.month, c));
   return doc(o.width, height, parts.join(''), o.title, c);
 }
@@ -130,11 +138,11 @@ export function finishForecastSvg(o: FinishForecastInput & { width: number; word
 // Budget against work done, with the forecast to completion.
 
 export interface BudgetForecastWords {
-  /** "SAR 406,500.00 spent". */
+  /** "SAR 406,500 spent". */
   spent: string;
-  /** "SAR 374,400.00 of work done". */
+  /** "SAR 374,400 of work done". */
   earned: string;
-  /** "Budget SAR 3,600,000.00". */
+  /** "Budget SAR 3,600,000". */
   budget: string;
   /** "If costs carry on: SAR 3,908,653.85"; null without a forecast. */
   forecast: string | null;
@@ -196,6 +204,7 @@ export function budgetForecastSvg(o: {
   parts.push(`<line x1="${round(b.x)}" x2="${round(b.x)}" y1="${round(b.y1)}" y2="${round(b.y2)}" stroke="${c.inkMuted}" stroke-width="${STROKE.reference}"/>`);
   const words = { spent: o.words.spent, earned: o.words.earned, budget: o.words.budget, forecast: o.words.forecast ?? '', over: o.words.over ?? '' };
   for (const l of chart.labels) {
+    if (l.x < b.x && l.x + l.width > b.x && l.y >= b.y1 && l.y < b.y2) parts.push(behind(l, l.y, l.lines.length, c));
     l.lines.forEach((key, i) => {
       const fill = key === 'over' ? c.red : key === 'spent' || key === 'earned' ? c.ink : c.inkMuted;
       parts.push(text(alignedX(l), l.y + i * LINE, words[key], { size: key === 'spent' || key === 'earned' ? FOOTNOTE : CAPTION, fill, anchor: alignedAnchor(l) }));
@@ -283,7 +292,7 @@ function milestonesAcross(o: Parameters<typeof milestoneTrackSvg>[0]): SvgVisual
   if (layout.today?.label) parts.push(text(labelX(layout.today.label, o.dir), topLabelY(layout.today.label.row), o.words.today, { anchor: labelAnchor(o.dir), fill: c.link }));
   if (layout.contract?.label && o.words.contract) {
     const l = layout.contract.label;
-    parts.push(`<rect x="${l.x}" y="${round(topLabelY(l.row))}" width="${l.width}" height="${cap}" fill="${c.card}"/>`);
+    parts.push(behind(l, topLabelY(l.row), 1, c));
     parts.push(text(labelX(l, o.dir), topLabelY(l.row), o.words.contract, { anchor: labelAnchor(o.dir), fill: c.inkMuted }));
   }
   for (const m of layout.marks) {

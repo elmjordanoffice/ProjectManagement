@@ -348,7 +348,7 @@ test('R6: a client request read as a change, decided, approved, sent and signed;
   await edit.getByRole('textbox', { name: 'Effect on scope' }).fill('Twenty more Client staff trained as trainers, in a second round.');
   await edit.getByRole('textbox', { name: 'Effect on dates' }).fill('The second round ends before go-live. No contract date moves.');
   await edit.getByRole('textbox', { name: 'Effect on the fee' }).fill('SAR 96,000.00, excluding VAT.');
-  await edit.getByRole('button', { name: 'Keep it', exact: true }).click();
+  await edit.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(edit).toBeHidden();
   await expect(stands(page, 'Its change request waits for approval')).toBeVisible();
   await expect(page.getByText('SAR 96,000.00, excluding VAT.')).toBeVisible();
@@ -516,6 +516,31 @@ const RHYTHMS = 'Two reporting rhythms';
 const M3 = 'Integration complete';
 const slipName = new RegExp(`^[\\u2068]?${M3}[\\u2069]? will miss its date\\. What now\\?`);
 
+/**
+ * Opens the decision about the piece that will miss its date from the manager's Today: from its own tile, or, where the journeys
+ * before this one have left more matters than Today has tiles for, from its card in the pile, brought to the front first.
+ */
+async function openSlipFromToday(page: Page) {
+  const NAME = 'A task will miss its date';
+  const own = tile(page, NAME).filter({ hasText: M3 });
+  const pile = tile(page, /^\d+ more things need you$/);
+  await expect(own.or(pile).first()).toBeVisible();
+  if (await own.count()) {
+    await own.getByRole('link', { name: 'Open the decision', exact: true }).click();
+    return;
+  }
+  const card = pile.getByRole('heading', { level: 3, name: drawn(M3) });
+  await expect(async () => {
+    if (await card.isVisible()) return;
+    const behind = pile.getByRole('button', { name: /^Show it first: / });
+    const about = behind.filter({ hasText: drawn(M3) });
+    await ((await about.count()) ? about : behind.first()).first().click({ timeout: 2000 });
+    await expect(card).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await expect(pile.getByText(new RegExp(`^${NAME}`))).toBeVisible();
+  await pile.getByRole('button', { name: 'Open the decision', exact: true }).click();
+}
+
 test('R7, continued: the rhythms decided from the options code words, a slip from a will-miss check-in, and a risk raised from a consequence', async ({ page }) => {
   // The reading journey settled the rhythms issue; J7 decides it, so it is opened again first (docs/living-plans.md J1).
   await switchTo(page, 'layla', null);
@@ -559,8 +584,7 @@ test('R7, continued: the rhythms decided from the options code words, a slip fro
   await trpc(page.request, 'commitments.checkIn', { projectId: DEMO.project, taskId: m3.taskId, personId: mine.myPersonId, confidence: 'will_miss' }, 'mutation');
   await switchTo(page, 'layla', '/today');
   // Once the slip is open, its part on Today opens the decision, not the task.
-  const willMiss = tile(page, 'A task will miss its date').filter({ hasText: M3 });
-  await willMiss.getByRole('link', { name: 'Open the decision', exact: true }).click();
+  await openSlipFromToday(page);
   await expect(asked(page, slipName)).toBeVisible();
   const slipId = page.url().split('/').pop()!;
   await expect(main.getByText(/^Yousef Karim said on 10\sMarch that it will miss its date\.$/)).toBeVisible();

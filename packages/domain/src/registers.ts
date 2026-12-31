@@ -767,6 +767,8 @@ export interface ProposalView {
   subjectId: string;
   /** The row's title, the stakeholder's name, the letter's subject, the message or the check, as it reads now. */
   subject: string;
+  /** It is about the reader's own place among the stakeholders: neither what it says of that nor why it was proposed is told to them. */
+  ofReader: boolean;
   readVersion: number;
   /** The row has changed since the proposal read it: applying it would mark it out of date. */
   outOfDate: boolean;

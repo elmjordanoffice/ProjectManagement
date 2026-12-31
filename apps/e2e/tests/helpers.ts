@@ -48,13 +48,13 @@ export async function expectAccessible(page: Page): Promise<void> {
   expect(serious.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).slice(0, 3).join(' | ')}`)).toEqual([]);
 }
 
-/** Sets the language and appearance before the app starts, as a returning person would have them. */
+/** Sets the language and appearance before the app starts, as somebody who chose them in this tab a moment ago has them. */
 export async function presetLook(page: Page, locale: 'en' | 'ar', appearance: 'light' | 'dark'): Promise<void> {
   await page.addInitScript(
     ([l, a]) => {
       localStorage.setItem('almodeer.locale', l);
       localStorage.setItem('almodeer.appearance', a);
-      localStorage.setItem('almodeer.justSignedIn', '1');
+      sessionStorage.setItem('almodeer.chosen', JSON.stringify({ locale: l, appearance: a }));
     },
     [locale, appearance] as const,
   );
@@ -656,6 +656,18 @@ export async function prepareWaitingDesign(request: APIRequestContext): Promise<
   await confirmDates(request);
   const delivery = await recordDelivery(request, DESIGN_ACCEPTED, '2027-03-10', (await instalment(request, DESIGN_SHARE)).fact.id);
   if (delivery.actions.share) await trpc(request, 'acceptance.share', { id: delivery.id, version: delivery.version }, 'mutation');
+}
+
+/** The deliverable that the milestone hands over, by its name in clause 4.2. */
+export const DESIGN_DOCUMENT = 'Solution design document';
+
+/** Ties the two as the project manager does on Scope, once: the client then reads what was delivered by its own name. */
+export async function tieDesign(request: APIRequestContext): Promise<void> {
+  type Deliverables = { deliverables: { factId: string; label: string; taskName: string | null }[] };
+  const { deliverables } = await trpc<Deliverables>(request, 'registerPages.deliverables', { projectId: DEMO.project }, 'query');
+  const design = deliverables.find((d) => d.label === DESIGN_DOCUMENT)!;
+  if (design.taskName) return;
+  await trpc(request, 'registers.link', { projectId: DEMO.project, from: { type: 'deliverable', factId: design.factId }, to: { type: 'plan_task', id: (await planTasks(request)).get(DESIGN_ACCEPTED)!.id }, relation: 'related' }, 'mutation');
 }
 
 /**

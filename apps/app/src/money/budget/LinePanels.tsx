@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { budgetDay, budgetExtra, budgetPageWords, interpolate, isolate, slipShare } from '@almodeer/i18n';
+import { budgetDay, budgetExtra, budgetPageWords, currencyName, interpolate, isolate, slipShare } from '@almodeer/i18n';
 import { Brought } from '../../drafts/Brought';
 import { Act, Acts, Field, Go, Heading, NotSaved, Panel, PickField, Row, Rows, Second, useLook, Words } from '../../kit';
 import type { BudgetActs, BudgetLine, BudgetSeen, OnDone } from './contract';
@@ -161,6 +161,7 @@ export function LineForm({ seen: { page }, line, acts, onClose, onDone }: LineFo
       fills
       onClose={onClose}
       title={line ? b.editLine : b.addLine}
+      about={line?.name}
       foot={
         <>
           {error ? <NotSaved error={error} why={stands.why ?? whyNot(m, error)} /> : null}
@@ -201,7 +202,7 @@ export function LineForm({ seen: { page }, line, acts, onClose, onDone }: LineFo
           {stands.under('name', true)}
         </View>
         <View>
-          <Field label={b.planned} kind="number" end={page.currency} help={stands.help('planned')} value={planned} onChange={(text) => set({ planned: text })} />
+          <Field label={b.planned} kind="number" end={currencyName(locale, page.currency)} help={stands.help('planned')} value={planned} onChange={(text) => set({ planned: text })} />
           {stands.under('planned', true)}
         </View>
         <View>

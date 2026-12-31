@@ -510,7 +510,7 @@ export default {
     open: 'search',
     search: (say) => ({
       words: say('Who on the team is the slowest?', 'من الأبطأ في الفريق؟'),
-      answer: <SearchAnswer {...none} language="en" none={{ words: refused(say).words, why: refused(say).why, way: { ...open, words: say('Commitments late or at risk', 'التزامات فات موعدها أو في خطر') } }} />,
+      answer: <SearchAnswer {...none} language="en" none={{ words: refused(say).words, why: refused(say).why, way: { ...open, words: say('Commitments late or at risk', 'التزامات فات موعدها أو معرّضة للخطر') } }} />,
       foot: say('Answers come from the project’s records only.', 'الإجابات من سجلات المشروع وحدها.'),
     }),
   }),

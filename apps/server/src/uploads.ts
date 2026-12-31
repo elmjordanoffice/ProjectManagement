@@ -108,7 +108,7 @@ export function fileRoutes({ env, db, files, session, orgHeader }: Deps) {
         const id = (await tx.execute<{ id: string }>(sql`select app.uuidv7() as id`)).rows[0]!.id;
         await tx.execute(sql`insert into source_document (id, org_id, project_id, kind, title, language, file_key, sha256, file_name, file_size, uploaded_by)
                              values (${id}, ${orgId}, ${projectId}, ${kind}, ${title},
-                                     (select locale from app_user where id = app.user_id()), ${stored.key}, ${stored.sha256}, ${fileName}, ${bytes.byteLength}, app.user_id())`);
+                                     coalesce((select locale from app_user where id = app.user_id()), 'en'), ${stored.key}, ${stored.sha256}, ${fileName}, ${bytes.byteLength}, app.user_id())`);
         await tx.execute(sql`insert into job (id, org_id, kind, subject_id, requested_by, payload) values (app.uuidv7(), ${orgId}, 'parse_document', ${id}, app.user_id(), ${parse}::jsonb)`);
         return { id };
       });

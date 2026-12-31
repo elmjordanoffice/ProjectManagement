@@ -51,7 +51,7 @@ function AsList<R>(props: FullTableProps<R>) {
     <>
       {groups.map((group) => (
         <View key={group.id} style={{ marginTop: 26 }}>
-          <GroupHead group={group} level={2} />
+          <GroupHead group={group} level={2} folds={false} />
           {group.fold?.open === false ? null : (
             <>
               {group.end}
@@ -83,7 +83,7 @@ function ListRows<R>({ label, columns, rows, idOf, entry, onOpen, opens, chosen 
 }
 
 /** A group's name and how many it holds. One that folds is pressed anywhere on them. */
-function GroupHead<R>({ group: { name, rows, fold }, level }: { group: TableGroup<R>; level: 2 | 3 }) {
+function GroupHead<R>({ group: { name, rows, fold }, level, folds }: { group: TableGroup<R>; level: 2 | 3; /** Others beside it fold, so its name stands where theirs do. */ folds: boolean }) {
   const { c, layout, locale, rtl } = useLook();
   const phone = layout === 'phone';
   const words = (
@@ -97,7 +97,7 @@ function GroupHead<R>({ group: { name, rows, fold }, level }: { group: TableGrou
     </>
   );
   const line = { flexDirection: 'row', alignItems: 'center', gap: phone ? 10 : 14, minHeight: phone ? 44 : GROUP, flexShrink: 1 } as const;
-  if (!fold) return <View style={[line, phone ? null : { paddingStart: 20 }]}>{words}</View>;
+  if (!fold) return <View style={[line, folds ? { paddingStart: 20 } : null]}>{words}</View>;
   return (
     <Target to={{ onPress: fold.onFold }} aria-expanded={fold.open} ring="inside" style={line}>
       <View style={{ width: phone ? 14 : 12, marginEnd: phone ? 0 : -6, transform: rtl && !fold.open ? [{ scaleX: -1 }] : undefined }}>
@@ -160,6 +160,7 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, 
     },
     [own, place],
   );
+  const folds = !!groups?.some((group) => group.fold);
   const by = columns.find((column) => column.id === sort?.id)?.sort;
   const { shown, heads } = useMemo(() => {
     const inOrder = (all: readonly R[]) => (sort && by ? sorted(all, by, sort.down, locale) : all);
@@ -239,7 +240,7 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, 
       {columns.map((column, i) => {
         const on = sort?.id === column.id;
         const title = (hovered: boolean) => (
-          <Words as="small" weight={on ? '600' : '500'} tone={on || hovered ? 'ink' : 'mute'}>
+          <Words as="small" weight={on ? '600' : '500'} tone={on || hovered ? 'ink' : 'mute'} align={column.end ? 'end' : 'start'}>
             {column.title}
           </Words>
         );
@@ -272,7 +273,7 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, 
   const headOf = (group: TableGroup<R>) => (
     <View key={`head:${group.id}`} role="row" style={[{ backgroundColor: c.paper, paddingStart: MARK }, web({ position: 'sticky', top: touch ? 44 : 40, zIndex: 3 })]}>
       <View role="rowheader" style={[{ flexDirection: 'row', alignItems: 'center', gap: 16, width: wide, paddingEnd: slides ? EDGE : 0 }, web({ position: 'sticky', insetInlineStart: `${MARK}px` })]}>
-        <GroupHead group={group} level={3} />
+        <GroupHead group={group} level={3} folds={folds} />
         {group.end ? <View style={{ marginStart: 'auto', flexShrink: 1 }}>{group.end}</View> : null}
       </View>
       <Line start={MARK} colour={c.hair} />

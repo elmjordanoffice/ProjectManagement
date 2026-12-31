@@ -126,7 +126,7 @@ function draft(brief: string, kind: Kind, lang: Lang) {
           lang,
           {
             en: 'The project manager runs the plan, the team and the day-to-day contact with the client. Changes to scope, dates or cost, and anything that could trigger a penalty, go to the sponsor before they are agreed.',
-            ar: 'تدير مديرة المشروع الخطة والفريق والتواصل اليومي مع العميل. أما أي تغيير في النطاق أو المواعيد أو التكلفة، وأي أمر قد يترتب عليه غرامة، فيُعرض على الراعي قبل الموافقة عليه.',
+            ar: 'تتولى إدارة المشروع الخطة والفريق والتواصل اليومي مع العميل. أما أي تغيير في النطاق أو المواعيد أو التكلفة، وأي أمر قد يترتب عليه غرامة، فيُعرض على الراعي قبل الموافقة عليه.',
           },
           [],
         ),
@@ -440,7 +440,7 @@ function challenge(brief: string, kind: Kind, lang: Lang) {
           { en: 'The risks leave out the client’s review periods.', ar: 'تغفل المخاطر مُدد مراجعة العميل.' },
           { en: 'Each review can take ten working days, and five deliverables pass through review.', ar: 'قد تستغرق كل مراجعة عشرة أيام عمل، وتمر خمسة مُخرَجات بالمراجعة.' },
           { en: 'Reviews stack up near the end and squeeze testing.', ar: 'تتراكم المراجعات قرب النهاية فتضغط وقت الاختبار.' },
-          { en: 'Add the review periods as a risk owned by the project manager, and plan them as tasks.', ar: 'إضافة مُدد المراجعة خطرًا تتولاه مديرة المشروع، وجدولتها مهامَّ في الخطة.' },
+          { en: 'Add the review periods as a risk owned by the project manager, and plan them as tasks.', ar: 'إضافة مُدد المراجعة خطرًا تتولاه إدارة المشروع، وجدولتها مهامَّ في الخطة.' },
           { en: 'The client’s reviews take longer than the ten working days the contract gives them.', ar: 'تستغرق مراجعات العميل أكثر من عشرة أيام العمل التي يحددها العقد.' },
           [b.fact('obligation', 'Review each deliverable')],
         ),
@@ -523,7 +523,7 @@ function outline(brief: string, lang: Lang) {
         [b.fact('obligation', 'Review each deliverable')],
       ),
       slide({ en: 'Who decides what', ar: 'من يقرر ماذا' }, [
-        { en: 'Day to day: the project managers', ar: 'الشؤون اليومية: مديرو المشروع' },
+        { en: 'Day to day: the project managers', ar: 'الشؤون اليومية: إدارة المشروع' },
         { en: 'Scope, dates and cost: the steering committee', ar: 'النطاق والمواعيد والتكلفة: اللجنة التوجيهية' },
       ]),
       slide(

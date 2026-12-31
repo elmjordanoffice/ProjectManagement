@@ -162,7 +162,7 @@ export const contractPageAr: typeof contractPageEn = {
     },
     confirmed: 'تم التأكيد',
     changeOne: 'تغيير إحداها',
-    readOnly: 'التأكيد لمدير المشروع.',
+    readOnly: 'التأكيد لإدارة المشروع.',
     check: 'تغيّر هذا في آخر قراءة، ويلزم التحقق منه.',
   },
   readingClause: 'جارٍ قراءة البند',

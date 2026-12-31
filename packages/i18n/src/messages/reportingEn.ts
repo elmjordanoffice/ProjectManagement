@@ -150,17 +150,21 @@ export const reportingEn = {
     method: {
       title: 'How this forecast is worked out',
       earliest: 'If the rest goes to plan: {earliest}.',
-      earliestBody: 'This is the Schedule with the unfinished work moved to start from today, as “Move unfinished work to after today” would show it.',
+      earliestBody: 'The unfinished work starts from today, and the rest of the plan stays as it is.',
       likely: 'At the pace so far: {likely}.',
-      likelyBody:
-        'Since the baseline was saved on {baselineDate}, the work free to go ahead got {done} done, of the {planned} the baseline planned by today: a pace of {pace}. At that pace, the {remaining} working days left take {needed}.',
+      likelyBody: 'Of the {planned} planned by today, {done} got done. At that pace, the {remaining} working days left take {needed}.',
       /** On work in sprints or in a flow with steps of its own beside it, in place of `likelyBody`: the releases decide as well as the pace. */
-      likelyMixed:
-        'Since the baseline was saved on {baselineDate}, the step-by-step work free to go ahead got {done} done, of the {planned} the baseline planned by today: a pace of {pace}. Each step-by-step task left takes its days divided by the pace.',
+      likelyMixed: 'Of the {planned} planned by today in step-by-step work, {done} got done. Each step-by-step task left goes at that pace.',
+      /** As much got done as was planned, or more: the rest is counted as planned. */
+      likelyKept: 'By today {planned} were planned and {done} got done, so the rest is counted as planned.',
+      likelyMixedKept: 'By today {planned} were planned in step-by-step work and {done} got done, so each of its tasks left is counted as planned.',
       releaseLikely: 'The work in each release lasts until that release is likely done.',
       releasePlanned: 'Each release is counted on the day planned for it.',
-      closing:
-        'The likely finish is the date at the pace so far, because nothing yet shows that the pace will change. Neither date says how likely it is. Work that waits for something unfinished is left out of the pace, and work that no longer waits counts only from the day it could go ahead, because the first date already counts the delay before that.',
+      paceTitle: 'How the pace is counted',
+      /** Folded away: what the pace is, which not every reader asks for. */
+      paceBody:
+        'The pace counts the work that was free to go ahead since the baseline was saved on {baselineDate}. Work that waits for something unfinished is left out, and work that no longer waits counts only from the day it could go ahead, because the date to plan already counts the delay before that.',
+      closing: 'The likely finish is the date at the pace so far, because nothing yet shows that the pace will change. Neither date says how likely it is.',
       basis: 'Worked out from the baseline saved on {baselineDate}, the Schedule as it is today, the progress recorded on each task, and the project calendar: {week}, {holidays}.',
       noHolidays: 'with no holidays entered',
       holidays: plural({ one: 'with 1 holiday entered', other: 'with {count} holidays entered' }),
@@ -177,7 +181,7 @@ export const reportingEn = {
     forecastOver: 'If costs carry on as they have so far, the work will cost {forecast}, {over} over the budget.',
     forecastWithin: 'If costs carry on as they have so far, the work will cost {forecast}, within the budget of {budget}.',
     asBudgeted: '{amount} if the rest goes as budgeted',
-    /** {one} is one whole unit of the currency as an amount ("SAR 1.00"); in Arabic, the currency's word ("ريال"). */
+    /** {one} is one whole unit of the currency as an amount ("SAR 1"); in Arabic, the currency's word ("ريال"). */
     rate: '{one} of work has cost {rate}',
     costsTo: 'Costs entered up to {date}',
     noLinesManagers: 'Add budget lines, or import them from finance’s spreadsheet, to compare spending with work done.',

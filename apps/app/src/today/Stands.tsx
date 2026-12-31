@@ -29,11 +29,14 @@ interface OwnStands {
 export interface Standing {
   key: string;
   tile: (size: TileSize) => ReactNode;
+  /** Stands for the whole group until it is known what is in it. */
+  waits?: boolean;
 }
 
 /**
- * How the project stands: when it goes live, its commitments and what it will cost, for what is known of each. `own` is
- * for someone on the team: the commitments are theirs alone, and nothing is said of the money.
+ * How the project stands: when it goes live, its commitments and what it will cost, for what is known of each. A project may
+ * have no go-live date yet, or no budget, so the tiles come together once each is known: none is named and then goes.
+ * `own` is for someone on the team: the commitments are theirs alone, and nothing is said of the money.
  */
 export function useStands(own: OwnStands | null = null): Standing[] {
   const { day, go, projectId, say } = useDayPage();
@@ -47,9 +50,9 @@ export function useStands(own: OwnStands | null = null): Standing[] {
   const cost = costOf(budget.data ?? null);
   const standing = (key: string, read: Read, name: string, known: ((size: TileSize) => ReactNode) | null): Standing[] => {
     if (known) return [{ key, tile: known }];
-    if (read.isError && !read.data) return [{ key, tile: (size) => <Waits key={key} size={size} name={name} read={read} /> }];
-    return read.isLoading ? [{ key, tile: (size) => <Waits key={key} size={size} name={name} /> }] : [];
+    return read.isError && !read.data ? [{ key, tile: (size) => <Waits key={key} size={size} name={name} read={read} /> }] : [];
   };
+  if ([status, day.work, budget].some((read) => read.isLoading)) return [{ key: 'stands', waits: true, tile: (size) => <Waits key="stands" size={size} /> }];
   return [
     ...standing('goLive', status, t.goLive, goLive && ((size) => <GoLiveTile key="goLive" size={size} of={goLive} open={own ? undefined : { words: t.openForecast, href: PAGE_HREF.health }} />)),
     ...standing('commitments', day.work, name, counts && ((size) => {
@@ -77,7 +80,7 @@ export function Stands({ of, name, beside, first }: { of: readonly Standing[]; /
   const size: TileSize = count === 1 ? 'full' : count === 3 ? 'third' : 'half';
   return (
     <>
-      {first ? null : <GroupHeading>{name ?? say.tiles.stands}</GroupHeading>}
+      {first || of.some((one) => one.waits) ? null : <GroupHeading>{name ?? say.tiles.stands}</GroupHeading>}
       {of.map((one) => one.tile(size))}
       {beside ? <NextDate size={size} {...beside} /> : null}
     </>
@@ -85,7 +88,7 @@ export function Stands({ of, name, beside, first }: { of: readonly Standing[]; /
 }
 
 /** One of them that isn't here: on its way, or not to be had. */
-export function Waits({ size, name, read }: { size: TileSize; name: string; read?: Read }) {
+export function Waits({ size, name, read }: { size: TileSize; name?: string; read?: Read }) {
   return (
     <Tile size={size} name={name}>
       {read ? <NotLoaded error={read.error} onRetry={() => void read.refetch()} /> : <Loading blocks={[{ kind: 'title' }, { kind: 'drawing', height: 110 }]} />}
@@ -102,7 +105,7 @@ export function CostTile({ size, of: { ends, budget, spent, over, inside, begun 
   const against = over > 0n ? interpolate(t.costOver, { amount: say.amount(over, digits) }) : ends === null ? (begun ? t.costEarly : t.costNone) : inside > 0n ? interpolate(t.costInside, { amount: say.amount(inside, digits) }) : t.costOn;
   return (
     <Tile size={size} name={ends === null ? t.budget : t.cost} open={open}>
-      <Figure size="sum" value={say.amount(ends ?? budget, digits)} unit={say.currency(currency)} />
+      <Figure size="sum" value={say.amount(ends ?? budget, digits)} unit={say.currency(currency, say.amount(ends ?? budget, digits))} />
       <Words as="note" weight={over > 0n ? '600' : undefined} tone={over > 0n ? 'lateInk' : 'mute'} style={{ marginTop: 6 }}>
         {against}
       </Words>

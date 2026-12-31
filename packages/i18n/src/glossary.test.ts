@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { ar, en } from './index';
+import { ar, en, releaseLeftText, releaseMethod, releaseSoFar, releaseUnderLine, sprintPageWords, workPhrase } from './index';
+import { backlogPageAr } from './messages/backlogPageAr';
+import { healthPageAr } from './messages/healthPageAr';
+import { allFiles, ARABIC, strings } from './test/allStrings';
 
 /**
  * One Arabic word for each idea, on every page (UX-28). The glossary itself is in docs/prd.md
@@ -28,9 +31,6 @@ interface Rule {
   /** Where the turned-down word is right after all: another idea that shares it. */
   allowed?: (key: string, value: string) => boolean;
 }
-
-/** Facts Deputy reads in the recorded habit set, in the words they were recorded with. */
-const RECORDED_AT_RISK = new Set(['privateReview.facts.at_risk', 'privateReview.facts.at_risk_late', 'privateReview.facts.overdue_no_sign']);
 
 const RULES: Rule[] = [
   // The forecast's chances are counted from the project's own stretches; «احتمالية» reads as a stated probability (docs/foresight.md section 16.2).
@@ -104,14 +104,6 @@ const RULES: Rule[] = [
   { idea: 'due date', use: 'موعد الاستحقاق', rejects: /تاريخ (?:ال)?استحقاق/ },
   { idea: 'due line', use: 'الاستحقاق {date}', rejects: /موعد استحقاق «\{name\}» \{/ },
   { idea: 'needed by', use: 'مطلوب بحلول', rejects: /الموعد المطلوب/ },
-  // A project's status is «معرّض للخطر»; a commitment is «في خطر». The three facts of the private review are read by
-  // Deputy in the recorded habit set, so they stay as recorded until a live run records them again.
-  {
-    idea: 'commitment at risk',
-    use: 'في خطر',
-    rejects: /معرّ?ض/,
-    allowed: (key) => key === 'reporting.status.words.at_risk' || key.startsWith('portfolio.sentence.') || RECORDED_AT_RISK.has(key),
-  },
   // «وفق الخطة» alone is the plan's own date; a forecast from it is said in full, or its reader takes it for the plan's.
   {
     idea: 'a date if the rest goes to plan',
@@ -249,7 +241,6 @@ describe('the Arabic glossary', () => {
       ['handheld.quickAdd.due', 'تاريخ الاستحقاق'],
       ['overview.guestDue', 'موعد استحقاق «{name}» {date}.'],
       ['notHeard.messageLine', '«{name}»: الموعد المطلوب {date}'],
-      ['sponsor.trend.none', 'لا التزام معرّضًا للخطر هذا الأسبوع ولا في الأسبوع الماضي.'],
       ['visuals.workBar.trouble', 'متعثّر {late}'],
       ['readiness.earlyWarning', 'إنذار مبكر بالالتزامات المتعثرة'],
       // What the conversation's words turn down (docs/conversation.md section 16.2).
@@ -275,5 +266,135 @@ describe('the Arabic glossary', () => {
     expect(GENDERED.test('انتهت صلاحية هذا الرابط. اطلب رابطًا جديدًا من Sarab Systems.')).toBe(true);
     expect(GENDERED.test('هذه المنفعة غير موجودة، أو لا تملك صلاحية الوصول إليها.')).toBe(true);
     expect(GENDERED.test('ويمكن طلب رابط جديد من Sarab Systems.')).toBe(false);
+  });
+});
+
+/** The words of `RULES` that a page's own words outside the shared messages could bring back, so they are looked for in every string of the app and the server. */
+const EVERYWHERE: Pick<Rule, 'idea' | 'use' | 'rejects'>[] = [
+  // «مواد» is what a kickoff or a training is held with; one «مادة» with its number is a clause under another name.
+  { idea: 'clause', use: 'البند', rejects: /(?<![\u0621-\u064A])[وفبك]?(?:ال|لل)?مادة(?![\u0621-\u064A])/ },
+  { idea: 'Documents', use: 'المستندات', rejects: /وثائق|وثيقة/ },
+  { idea: 'dependency', use: 'اعتمادية', rejects: /(?<![\u0621-\u064A])[وفبك]?(?:ال|لل)?تبعي(?:ة|ات)/ },
+  // One word for at risk, of a project, a commitment or a task (decision of 27 December 2026): «معرّض», «معرّضة», «معرّضان للخطر».
+  { idea: 'at risk', use: 'معرّض للخطر', rejects: /(?<![\u0621-\u064A])[وف]?في خطر(?![\u0621-\u064A]| ?[«{])/ },
+  { idea: 'go-live', use: 'التشغيل', rejects: /(?<![\u0621-\u064A])[وفبكل]?(?:ال)?إطلاق|بدء (?:ال)?تشغيل/ },
+];
+
+describe('one word for each idea, in every string of the app, the server and the messages', () => {
+  it.each(EVERYWHERE)('calls a $idea "$use"', { timeout: 30_000 }, ({ rejects }) => {
+    const wrong = allFiles()
+      .filter(({ text }) => rejects.test(text))
+      .flatMap(({ file, text }) => strings(file, text))
+      .filter(({ said }) => rejects.test(said));
+    expect(wrong.map(({ at, said }) => `${at} ${said}`)).toEqual([]);
+  });
+
+  it('and the other word for each is found', () => {
+    expect(['المادة 6.2', 'فتح الوثائق', 'كما تذكره التبعية «أ»', '{count} في خطر', 'موعد بدء التشغيل'].map((said) => EVERYWHERE.find(({ rejects }) => rejects.test(said))?.idea)).toEqual(['clause', 'Documents', 'dependency', 'at risk', 'go-live']);
+    expect(['صاغ مواد الانطلاق', 'المستندات', 'الاعتماديات', 'بعد التشغيل', 'لا مستند بعد', 'معرّض للخطر', 'خطر جديد', 'في المخاطر', 'ذُكر في خطر «{title}»'].filter((said) => EVERYWHERE.some(({ rejects }) => rejects.test(said)))).toEqual([]);
+  });
+});
+
+/**
+ * Late is said of the work, never of whoever has it (decision of 27 December 2026): «يوسف كريم، متأخر 24 يومًا» says that the man
+ * is late. So no line puts how late a thing is after a person's name and a comma, in the words themselves or where they are joined.
+ */
+const AFTER_WHO = /\{(?:who|person|owner|first|holder)\}[»\u2069”]?[,،] [^'"`]{0,20}(?:متأخ|\{late|[^'"`,،]* late\b)/;
+const JOINED = /\bpersonName\([^;]{0,160}?['"`}][،,] ?['"`$][^;]{0,160}?\b(?:late\b|[a-z]*Lateness\(|lateBy\()/;
+const FILLED = /interpolate\([^;]{0,40}?late[^;]{0,60}?personName\([^;]{0,80}?late/i;
+const saysSomebodyIsLate = (text: string) => [AFTER_WHO, JOINED, FILLED].some((pattern) => pattern.test(text));
+
+describe('how late a thing is', () => {
+  it('never stands after a person’s name and a comma', () => {
+    expect(allFiles().filter(({ text }) => saysSomebodyIsLate(text)).map(({ file }) => file)).toEqual([]);
+  });
+
+  it('and a line that says so of a person is found, and one that says it of the work is not', () => {
+    const wrong = ["who: '{who}، متأخر {days}'", "late: '{owner}, {late}'", "<>{personName(locale, who.name)}{locale === 'ar' ? '، ' : ', '}{late}</>", 'interpolate(w.lateBy, { name: personName(locale, name), late: slipLateness(locale, days) })'];
+    expect(wrong.filter((text) => !saysSomebodyIsLate(text))).toEqual([]);
+    expect(["late: '{date}، {late}'", "row: '{name} · {late}'", "names: '{who}، {role}'"].filter(saysSomebodyIsLate)).toEqual([]);
+  });
+});
+
+/**
+ * «البند» is a clause of the contract. An item of the backlog is «بند عمل» wherever a clause can stand on the page: a release and
+ * its forecast, project health, and the sprints and releases of a report. On the backlog, the board and in a sprint, where no
+ * clause stands, it is «بند» (decision of 27 December 2026). A sentence that has said the full name may say «بند» after it. It is
+ * never «عنصر».
+ */
+const BESIDE_A_CLAUSE: Record<string, unknown> = {
+  'foresight.releases': ar.foresight.releases,
+  'flow.forecast': ar.flow.forecast,
+  'agile.phrases': [ar.agile.phrases.workItems, ar.agile.phrases.workItemsOf],
+  'agile.release.left': [ar.agile.release.left.notDone, ar.agile.release.left.waiting],
+  'agile.release.method': ar.agile.release.method,
+  'rituals.reports': ar.rituals.reports,
+  'backlogPage.one': backlogPageAr.one,
+  'healthPage.checks': [healthPageAr.checks.items_unanswered, healthPageAr.checks.items_without_criteria],
+};
+const SHORT_ITEM = /(?<![\u0621-\u064A])[وفبكل]?(?:ال|لل)?(?:بند|بندان|بندين|بندا|بنود|بنودا|عنصر|عنصران|عنصرين|عنصرا|عناصر)(?![\u0621-\u064A])(?! (?:ال)?عمل(?![\u0621-\u064A]))/;
+const FULL_ITEM = /(?<![\u0621-\u064A])[وفبكل]?(?:ال|لل)?(?:بند|بندا|بندي|بنود) (?:ال)?عمل(?![\u0621-\u064A])/;
+/** A sentence with a short name before any full one. */
+const saysItemShort = (said: string) =>
+  said
+    .replace(/[\u064B-\u0652]/g, '')
+    .split(/(?<=\.) /)
+    .some((sentence) => SHORT_ITEM.test(sentence.split(FULL_ITEM)[0]!));
+
+describe('an item of the backlog where a clause can stand', () => {
+  it('has its full name, «بند عمل»', () => {
+    expect(leaves(BESIDE_A_CLAUSE).filter(([, said]) => saysItemShort(said)).map(([key, said]) => `${key}: ${said}`)).toEqual([]);
+  });
+
+  it('is counted so, in each number', () => {
+    expect([1, 2, 5, 11, 100].map((n) => workPhrase('ar', 'items', n))).toEqual(['بند عمل واحد', 'بندا عمل', '5 بنود عمل', '11 بند عمل', '100 بند عمل']);
+    expect(workPhrase('ar', 'items', 2, 'of')).toBe('بندَي عمل');
+    expect([workPhrase('ar', 'points', 5), workPhrase('en', 'items', 5)]).toEqual(['5 نقاط', '5 items']);
+  });
+
+  it('in the lines of a release', () => {
+    const release = { name: '', number: 1, case: 'forecast' as const, unit: 'items' as const, scope: 12, done: 3, leftWithBefore: 9, perSprint: 3, lastThree: [2, 3, 4], sprintsNeeded: 3, likely: '2027-04-22', plannedOn: '2027-04-08', deliveredOn: null };
+    const w = sprintPageWords('ar', '2027-03-10');
+    const how = releaseMethod('ar', release)!;
+    const said = [
+      releaseUnderLine('ar', release),
+      releaseLeftText('ar', { notDone: 9, waiting: 4 })!,
+      ...releaseSoFar({ locale: 'ar', today: '2027-03-10' }, release, '2027-04-30'),
+      ...how.lines.flatMap(({ lead, body }) => [lead, body]),
+      how.closing,
+      w.workDone('items', 3, 12),
+      w.workSize('items', 5),
+    ];
+    expect(said.filter(saysItemShort)).toEqual([]);
+    expect(said.join(' ')).toContain('12 بند عمل');
+  });
+
+  it('and a short name there is found', () => {
+    expect(['5 بنود', 'بند واحد لم يكتمل', 'بندًا منجزًا', 'من فترات العناصر المنجزة', 'البنود المتبقية'].filter((said) => !saysItemShort(said))).toEqual([]);
+    expect(['5 بنود عمل', 'بندا عمل', 'بندَي عمل', 'بنود العمل المتبقية', 'في بند العمل نفسه'].filter(saysItemShort)).toEqual([]);
+  });
+});
+
+/**
+ * A role is named for what it is, never for the man who might have it: «إدارة المشروع», «إدارة مشاركة», «قيادة المحفظة»,
+ * «إدارة النظام», «قيادة الفريق» (decision of 27 December 2026). «المدير» between its marks is the app's own name.
+ */
+const A_MAN = /(?<![\u0621-\u064A])[وفبلك]?(?:ال|لل)?(?:مدير(?:و|ي|ا|ة|ان|ين|ون)?|مدراء|قائدة?|قادة|مشرف(?:و|ي|ة|ون|ين)?)(?![\u0621-\u064A])|مسؤول[\u0621-\u064A]* (?:ال)?نظام/;
+const namesAMan = (said: string) => said !== 'المدير' && A_MAN.test(said.replaceAll('«المدير»', '').replace(/[\u064B-\u0652]/g, ''));
+
+describe('a role in Arabic', () => {
+  it('is named for the role in every string of the app, the server and the messages', { timeout: 30_000 }, () => {
+    const wrong = allFiles()
+      // What somebody typed as a job title is compared with these words there; nothing says them.
+      .filter(({ file, text }) => ARABIC.test(text) && !file.endsWith('people/roleLine.ts'))
+      .filter(({ text }) => A_MAN.test(text.replace(/[\u064B-\u0652]/g, '')))
+      .flatMap(({ file, text }) => strings(file, text))
+      .filter(({ said }) => namesAMan(said));
+    expect(wrong.map(({ at, said }) => `${at} ${said}`)).toEqual([]);
+  });
+
+  it('and one that names a man is found', () => {
+    expect(['مدير المشروع', 'مدير مشارك', 'لدى مديرَي المشروع', 'قائد المحفظة', 'مسؤول النظام', 'لمديري المشروع', 'لا يقرؤه إلا المديرون'].filter((said) => !namesAMan(said))).toEqual([]);
+    expect(['إدارة المشروع', 'إدارة مشاركة', 'قيادة المحفظة', 'إدارة النظام', 'المسؤول عنه', 'لا يصل شيء إلى «المدير»', 'المدير'].filter(namesAMan)).toEqual([]);
   });
 });

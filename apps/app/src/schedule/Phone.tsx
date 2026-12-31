@@ -3,6 +3,7 @@ import { Text, View, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { dayScale, ganttMarks, ganttRange, type DayScale, type GanttReading, type Shape } from '@almodeer/charts';
 import type { SayPart, ScheduleWords } from '@almodeer/i18n';
+import { MarksKey } from '../drawings/Key';
 import { Diamond, Face } from '../drawings/marks';
 import { useLook } from '../kit/look';
 import { Act, Unfolds } from '../kit/parts';
@@ -21,7 +22,7 @@ import type { Lane } from './SprintLane';
 import { heightIn, linesIn, nameIn, Parts, runs, useFaces, type Faces } from './type';
 import { RingMark } from './TimelineRow';
 import { useWashes } from './wash';
-import { askedOf, byDate, daysOf, endedOn, heardRow, lateParts, owes, pastFromToday, type DateSection, type ScheduleRow } from './work';
+import { askedOf, byDate, daysOf, endedOn, endsLate, heardRow, keyOf, lateParts, owes, type DateSection, type ScheduleRow } from './work';
 
 interface PhoneProps {
   rows: readonly ScheduleRow[];
@@ -64,15 +65,16 @@ function noteOf(row: ScheduleRow, section: DateSection['id'], { reading, today, 
   const waits = row.waits.length > 0;
   if (section === 'done') return [[who]];
   if (task.delivered) return [[ink(w.delivered(task.delivered, row.party))]];
-  if (section === 'late') return waits ? [lateParts(row, today, w), [who]] : [[...lateParts(row, today, w), DOT, who]];
+  const past = endsLate(row, reading, w);
+  if (task.late && !past) return waits ? [lateParts(row, today, w), [who]] : [[...lateParts(row, today, w), DOT, who]];
+  const end = ink(w.fill(w.to, { date: w.day(daysOf(row, reading)[1]) }));
+  if (section === 'waiting' && past) return [[ink(w.because(row.waits, true))], [end, quiet(w.comma), bad(past)], [who]];
   if (section === 'waiting') return [[ink(w.because(row.waits, true)), ...(due ? [ink(`${w.comma}${w.fill(w.due, { date: due })}`)] : [])], [who]];
-  if (section === 'progress') return [[...(reading === 'plan' && rowState(task, today) === 'behind' ? [ink(w.behind), DOT] : []), ink(w.share(task.percentComplete)), DOT, who]];
-  const past = reading === 'today' ? pastFromToday(row, w) : null;
+  if (section === 'progress') return [[...(past ? [bad(past), DOT] : []), ...(reading === 'plan' && rowState(task, today) === 'behind' ? [ink(w.behind), DOT] : []), ink(w.share(task.percentComplete)), DOT, who]];
   if (task.milestone) {
     if (past) return [[bad(past), ...(due ? [quiet(`${w.comma}${w.fill(w.due, { date: due })}`)] : [])]];
     return [[reading === 'plan' && dueToday(task, today) ? ink(w.dueToday) : due ? quiet(w.fill(w.dueStart, { date: due })) : who]];
   }
-  const end = ink(w.fill(w.to, { date: w.day(daysOf(row, reading)[1]) }));
   if (past || due) return [[end, ink(w.comma), past ? bad(past) : ink(w.fill(w.due, { date: due! }))], [who]];
   return [[end, DOT, who]];
 }
@@ -125,12 +127,11 @@ function Press({ row, picked, said, lines, inner, w, onOpen, onChoose, children,
 /** Letters this large leave no room beside a name: what stood there goes under it, and the name takes the lines it needs. */
 const BIG = 1.4;
 
-const DayRow = memo(function DayRow({ row, wash, picked, said, on, what, note, first, late, day, wide, w, faces, big, onOpen, onChoose }: { row: ScheduleRow; picked: boolean | null; said: string | null; on: string; what: DateSection['rows'][number]['what']; note: SayPart[][]; wash: Wash | null; first: boolean; late: boolean; day: 'met' | 'promised' | 'late' | 'forecast'; wide: number; w: ScheduleWords; faces: Faces; big: boolean; onOpen: (id: string) => void; onChoose: PhoneProps['onChoose'] }) {
+const DayRow = memo(function DayRow({ row, wash, picked, said, on, what, note, first, late, day, column, wide, w, faces, big, onOpen, onChoose }: { row: ScheduleRow; picked: boolean | null; said: string | null; on: string; what: DateSection['rows'][number]['what']; note: SayPart[][]; wash: Wash | null; first: boolean; late: boolean; day: 'met' | 'promised' | 'late' | 'forecast'; /** What the days take, the longest of them whole. */ column: number; wide: number; w: ScheduleWords; faces: Faces; big: boolean; onOpen: (id: string) => void; onChoose: PhoneProps['onChoose'] }) {
   const { c, scale, locale, columns } = useLook();
   const washes = useWashes();
   const reach = useReach();
   const { task } = row;
-  const column = (locale === 'ar' ? 68 : 52) * scale;
   const [owner] = row.owners;
   const room = wide - (big ? 0 : column + 12 + 44 + (picked === null ? 0 : PICK));
   const name = nameIn(faces, task.name, 'note', '600', room, big ? Infinity : 2);
@@ -183,10 +184,14 @@ const DayRow = memo(function DayRow({ row, wash, picked, said, on, what, note, f
 export function ByDate(p: PhoneProps) {
   const { rows, reading, today, w } = p;
   const faces = useFaces();
-  const { scale } = useLook();
+  const { scale, locale } = useLook();
   const [wide, setWide] = useState(0);
   const [doneOpen, setDoneOpen] = useState(false);
   const sections = useMemo(() => byDate(rows, reading, today), [rows, reading, today]);
+  const column = useMemo(() => {
+    const days = new Set(sections.flatMap((section) => section.rows.map(({ on }) => w.day(on))));
+    return Math.ceil(Math.max((locale === 'ar' ? 68 : 52) * scale, ...[...days].map((day) => faces.wide(day, 'note', '600')))) + 1;
+  }, [sections, faces, w, locale, scale]);
   const title = (section: DateSection) => {
     if (section.month) return section.month.slice(0, 4) === today.slice(0, 4) ? w.month(section.month, true) : `${w.month(section.month, true)} ${section.month.slice(0, 4)}`;
     return { late: w.phone.late, toStart: w.phone.toStart, waiting: w.state.waiting, progress: w.phone.progress }[section.id as 'late'] ?? '';
@@ -216,7 +221,7 @@ export function ByDate(p: PhoneProps) {
                 )}
                 <Unfolds open={!past || doneOpen} role="list" id={past ? 'schedule-done' : undefined} style={{ marginTop: washOf(section.rows[0]!.row.task, today) ? 6 : 0 }}>
                   {section.rows.map(({ row, on, what }, n) => {
-                    const over = reading === 'today' && !!pastFromToday(row, w);
+                    const over = reading === 'today' && !!endsLate(row, reading, w);
                     return (
                       <DayRow
                         key={row.task.id}
@@ -230,6 +235,7 @@ export function ByDate(p: PhoneProps) {
                         first={n === 0}
                         late={section.id === 'late'}
                         day={past ? 'met' : over ? 'late' : reading === 'today' && !row.task.delivered ? 'forecast' : 'promised'}
+                        column={column}
                         wide={wide}
                         w={w}
                         faces={faces}
@@ -271,13 +277,13 @@ const upright = (x: number, height: number, line: 'ink' | 'today', width: number
 function laneSays(row: ScheduleRow, { reading, today, w }: Pick<PhoneProps, 'reading' | 'today' | 'w'>): { end: string | null; under: SayPart[] } {
   const { task } = row;
   const to = daysOf(row, reading)[1];
-  const past = reading === 'today' ? pastFromToday(row, w) : null;
+  const past = endsLate(row, reading, w);
   const due = dueOf(row, w);
-  if (endedOn(task)) return { end: w.day(to), under: [] };
+  if (endedOn(task)) return { end: w.fill(w.state.doneOn, { date: w.day(to) }), under: [] };
   if (task.delivered) return { end: null, under: [ink(w.delivered(task.delivered, row.party))] };
-  if (past) return { end: null, under: [ink(w.day(to), '600'), ink(w.comma), bad(past)] };
-  if (task.late && reading === 'plan') return { end: null, under: [...lateParts(row, today, w), ...(task.percentComplete ? [DOT, quiet(w.share(task.percentComplete))] : [])] };
   const asked = reading === 'plan' ? askedOf(task, today, w) : null;
+  if (past) return { end: null, under: [ink(w.day(to), '600'), ink(w.comma), bad(past), ...(asked ? [DOT, ink(asked)] : [])] };
+  if (task.late) return { end: null, under: [...lateParts(row, today, w), ...(task.percentComplete ? [DOT, quiet(w.share(task.percentComplete))] : [])] };
   const by = due ? quiet(`${w.comma}${w.fill(w.due, { date: due })}`) : null;
   if (asked) return { end: w.day(to), under: [ink(asked), ...(by && !dueToday(task, today) ? [by] : [])] };
   if (by) return { end: null, under: [ink(w.day(to)), by] };
@@ -383,8 +389,12 @@ export function ByPhase(p: PhoneProps & { every: readonly ScheduleRow[]; contrac
   }
   return (
     <View onLayout={(e) => setWide(e.nativeEvent.layout.width)}>
-      {head}
+      {/* The sprints are a list of days in words, so the days drawn begin after them. */}
       {lane?.sprints.length ? <SprintRows lane={lane} w={w} /> : null}
+      <View style={{ paddingTop: 4, paddingBottom: 6 }}>
+        <MarksKey of={keyOf(rows, reading, false)} />
+      </View>
+      {head}
       {wide
         ? groups.map(({ phase, rows: under }) => (
             <View key={phase?.task.id ?? 'none'} role="group" aria-label={phase?.task.name}>

@@ -12,6 +12,7 @@ import { ARABIC, secondCount } from './counts';
 import { formatDate, formatNumber, type Locale } from './format';
 import { ar as arabic } from './messages/ar';
 import { en as english } from './messages/en';
+import { arabicMillions } from './moneyFormat';
 import { isolateName } from './names';
 import { slipSum } from './slipWords';
 
@@ -81,6 +82,7 @@ const DAY_LONG: Noun = ['يومًا واحدًا', 'يومين', 'أيام', 'ي
 /** After «بانتظار». */
 const LATE_TASK_OF: Noun = ['مهمة متأخرة', 'مهمتين متأخرتين', 'مهام متأخرة', 'مهمة متأخرة'];
 const COMMITMENT: Noun = ['التزام واحد', 'التزامان', 'التزامات', 'التزامًا', 'التزام'];
+const WORK: Noun = ['عمل واحد', 'عملان', 'أعمال', 'عملًا', 'عمل'];
 const CHECK: Noun = ['فحص واحد', 'فحصان', 'فحوص', 'فحصًا', 'فحص'];
 const DELIVERABLE: Noun = ['مُخرَج واحد', 'مُخرَجان', 'مُخرَجات', 'مُخرَجًا', 'مُخرَج'];
 const MATTER: Noun = ['أمر واحد', 'أمران', 'أمور', 'أمرًا', 'أمر'];
@@ -106,7 +108,6 @@ const inside = (at: HeadlineAt): On => (iso) => formatDate(at.locale, iso, sameY
 /** A date that is the whole form. */
 const alone = (at: HeadlineAt, iso: string) => formatDate(at.locale, iso, sameYear(at, iso) ? 'dayMonth' : 'long').replaceAll(' ', NB);
 
-const currencyWord = (code: string) => (arabic.money.budget.currency as Record<string, string>)[code] ?? code;
 const whole = ({ minor, digits }: HeadlineSum) => Math.round(Number(BigInt(minor)) / 10 ** digits);
 const amount = (locale: Locale, { minor, digits, currency }: HeadlineSum) => slipSum(locale, minor, digits, currency);
 /** A sum as the large thing: in millions from one million on, whole below it. */
@@ -114,7 +115,7 @@ const large = (locale: Locale, sum: HeadlineSum) => {
   const units = whole(sum);
   if (Math.abs(units) < 1e6) return amount(locale, sum);
   const figure = formatNumber(locale, Math.round(units / 1e4) / 100);
-  return (locale === 'ar' ? [figure, 'مليون', currencyWord(sum.currency)] : [sum.currency, figure, 'million']).join(NB);
+  return locale === 'ar' ? arabicMillions(figure, sum.currency) : [sum.currency, figure, 'million'].join(NB);
 };
 
 /* ---------------------------------------------------------------- how a form is made */
@@ -232,6 +233,23 @@ export const headlines = {
     done: fixed(['Every answer', 'is recorded'], ['كل الإجابات', 'مسجّلة']),
     /** No question to this party is open: what each side owes is the page. */
     none: fixed(['Nothing to ask', 'on this call'], ['لا أسئلة', 'لهذه المكالمة']),
+  },
+  /** The sheet of a brief for any other meeting: what lies on the table, which each side may read. */
+  meeting: {
+    /** Each side owes the other something with a date. */
+    both: form<{ we: number; they: number }>(
+      ({ we, they }) => [atStart(we, 'thing we owe', 'things we owe'), `${word(they)} owed to us`],
+      ({ we, they }) => [`${counted(we, COMMITMENT)} علينا`, `و${secondCount('ar', they)} لنا`],
+    ),
+    /** Only one side does. */
+    we: form<{ n: number }>(({ n }) => [atStart(n, 'thing we owe', 'things we owe'), 'nothing owed to us'], ({ n }) => [`${counted(n, COMMITMENT)} علينا`, 'ولا شيء لنا']),
+    they: form<{ n: number }>(({ n }) => [atStart(n, 'thing owed to us', 'things owed to us'), 'nothing we owe'], ({ n }) => [`${counted(n, COMMITMENT)} لنا`, 'ولا شيء علينا']),
+    /** The contract asks things of them, and none has a date. */
+    undated: fixed(['Nothing with a date', 'either way'], ['لا التزام بموعد', 'على أي من الطرفين']),
+    none: fixed(['Nothing owed', 'either way'], ['لا شيء مستحق', 'على أي من الطرفين']),
+    /** The team's own: its work of the next two weeks, and none of it. */
+    team: form<{ n: number; by: string }>(({ n, by }, on) => [atStart(n, 'thing to finish', 'things to finish'), `by ${on(by)}`], ({ n, by }, on) => [`${counted(n, WORK)} للإنجاز`, `حتى ${on(by)}`]),
+    teamFree: form<{ by: string }>(({ by }, on) => ['Nothing to finish', `by ${on(by)}`], ({ by }, on) => ['لا شيء للإنجاز', `حتى ${on(by)}`]),
   },
   plan: {
     /** The pace so far lands after the contract. `tried`: a change is being tried, and this is the plan as it is. */
@@ -392,6 +410,8 @@ export const headlines = {
     clear: fixed(['No risk needs', 'you now'], ['لا خطر بحاجة', 'إليك الآن']),
     /** Nothing recorded. */
     none: fixed(['No risks', 'recorded yet'], ['لم يُسجَّل', 'أي خطر بعد']),
+    /** The same of a project that is archived: nothing is to come. */
+    noneEver: fixed(['No risks', 'were recorded'], ['لم يُسجَّل', 'أي خطر']),
   },
   contract: {
     facts,
@@ -944,6 +964,11 @@ export const headlines = {
       ({ n }) => [atStart(n, 'benefit missed', 'benefits missed'), n === 1 ? 'its target date' : 'their target dates'],
       ({ n }) => [counted(n, BENEFIT), 'دون المستهدف في موعده'],
     ),
+    /** A benefit's target date came, and the value that says whether it was reached isn't recorded. */
+    awaited: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'benefit waits', 'benefits wait'), n === 1 ? 'for its value' : 'for their values'],
+      ({ n }) => [counted(n, BENEFIT), n === 1 ? 'بانتظار قيمتها' : n === 2 ? 'بانتظار قيمتيهما' : 'بانتظار قيمها'],
+    ),
     /** The only ones with an answer were marked as not met. */
     notRealised: form<{ n: number }>(
       ({ n }) => [atStart(n, 'benefit', 'benefits'), 'not met'],
@@ -991,6 +1016,11 @@ export const headlines = {
       ({ left, by }, on) => [`${left} short`, `on ${on(by)}`],
       ({ left, by }, on) => [`ينقصها ${left}`, `في موعدها ${on(by)}`],
     ),
+    /** Its target date came, and the last value is from before it: `when` is that value's own month or day, "in February". */
+    awaited: form<{ left: string; when: string }>(
+      ({ left, when }) => [`${left} short`, when],
+      ({ left, when }) => [`ينقصها ${left}`, when],
+    ),
     /** The same where its target has no figure to be short of. */
     passed: fixed(['Its target date', 'has passed'], ['مضى الموعد', 'المحدد للمستهدف']),
     /** It is measured, and nothing says what it should reach. */
@@ -1020,7 +1050,7 @@ export const headlines = {
     /** Fewer than three values. */
     early: form<{ n: 1 | 2 | 3 }>(
       ({ n }) => ['Too early to say:', `${word(n)} more ${n === 1 ? 'value' : 'values'}`],
-      ({ n }) => ['من المبكر الحكم', `بقيت ${pick(n, ['قيمة واحدة', 'قيمتان', 'ثلاث قيم', ''])}`],
+      ({ n }) => ['من المبكر الحكم،', `بقيت ${pick(n, ['قيمة واحدة', 'قيمتان', 'ثلاث قيم', ''])}`],
     ),
     /** Measuring has started, and it has no value. */
     empty: fixed(['No value', 'recorded yet'], ['لم تُسجَّل', 'أي قيمة بعد']),
@@ -1103,6 +1133,16 @@ export const headlines = {
     calm: fixed(['No project', 'needs attention'], ['لا مشروع', 'بحاجة إلى انتباه']),
     /** Every one of them has finished. */
     done: fixed(['Every project', 'has finished'], ['انتهت', 'المشاريع كلها']),
+    /** The same three of the projects a filter leaves, or of the only one: nothing is said of the others. */
+    shownOn: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'project', 'projects'), n === 1 ? 'is on track' : 'are on track'],
+      ({ n }) => [counted(n, PROJECT), 'في المسار الصحيح'],
+    ),
+    shownCalm: fixed(['Nothing here', 'needs attention'], ['لا شيء هنا', 'بحاجة إلى انتباه']),
+    shownDone: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'project', 'projects'), n === 1 ? 'has finished' : 'have finished'],
+      ({ n }) => [pick(n, ['انتهى', 'انتهى', 'انتهت', 'انتهى']), counted(n, PROJECT)],
+    ),
     /** The first project began this week. */
     began: fixed(['The first project', 'began this week'], ['بدأ أول مشروع', 'هذا الأسبوع']),
     /** No projects. */
@@ -1170,10 +1210,10 @@ export const headlines = {
     /** For whoever isn't told the status: the contract's date for go-live. */
     goLive: form<{ on: string }>(
       ({ on: day }, on) => ['Go-live is', `on ${on(day)}`],
-      ({ on: day }, on) => ['بدء التشغيل', `في ${on(day)}`],
+      ({ on: day }, on) => ['التشغيل', `في ${on(day)}`],
     ),
     /** The same, before the contract's date is known. */
-    undated: fixed(['Go-live has', 'no date yet'], ['لم يُحدَّد بعد', 'موعد بدء التشغيل']),
+    undated: fixed(['Go-live has', 'no date yet'], ['لم يُحدَّد بعد', 'موعد التشغيل']),
   },
   /** A milestone looked back on in private. Its name stands over the form. */
   review: {
@@ -1230,7 +1270,7 @@ export const headlines = {
     shut: fixed(['This invitation', 'can’t be opened'], ['لا يمكن فتح', 'هذه الدعوة']),
   },
   signIn: {
-    always: fixed(['Every project', 'needs a manager'], ['كل مشروع', 'يحتاج مديرًا']),
+    always: fixed(['Every project', 'needs a manager'], ['كل مشروع', 'يحتاج إلى من يديره']),
   },
   /** In the place of a page. */
   states: {

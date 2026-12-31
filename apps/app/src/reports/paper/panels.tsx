@@ -18,7 +18,8 @@ import { templatesFor } from '../delivery/words';
 import type { LaidFigure, ManagedReport, ReportWords } from '../data';
 import { figureInputOf, readFigureInput, sourceTarget, type FigureUnit } from '../figures';
 import { useReportRefusal } from '../page/refusals';
-import { partName, useInOrOut } from './DraftNotes';
+import { useInOrOut } from './DraftNotes';
+import { partName } from './parts';
 import { putOf, type Change, type ReportSteps } from './useReportSteps';
 
 interface PanelOf {

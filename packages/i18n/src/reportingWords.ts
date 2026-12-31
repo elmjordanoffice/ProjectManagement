@@ -8,9 +8,10 @@
  */
 import { eitherOf } from './bothDays';
 import { clauseLabel } from './clauseLabel';
-import { formatAmountMinor, formatDate, formatNumber, interpolate, intlTag, isolate, pluralise, type Locale } from './format';
+import { formatDate, formatNumber, interpolate, intlTag, isolate, pluralise, type Locale } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
+import { currencyName, formatMoneyMinor } from './moneyFormat';
 import { nameList } from './registerWords';
 import { deliveredText, dueDayText, expectedText, finishedInFull, type DeliveredForWords } from './finishWords';
 
@@ -41,11 +42,8 @@ export function weekdayDate(locale: Locale, date: string): string {
   return `${weekday} ${longDate(locale, date)}`;
 }
 
-/** An amount in whole minor units with its currency, as the budget writes it: "SAR 406,500.00", «406,500.00 ريال». */
-export function moneyText(locale: Locale, minor: bigint, money: { currency: string; digits: number }): string {
-  const b = all(locale).money.budget;
-  return interpolate(b.figure, { amount: formatAmountMinor(locale, minor, money.digits), currency: (b.currency as Record<string, string>)[money.currency] ?? money.currency });
-}
+/** An amount in whole minor units of the project's money: "SAR 406,500", «406,500 ريال». */
+export const moneyText = (locale: Locale, minor: bigint, money: { currency: string; digits: number }): string => formatMoneyMinor(locale, minor, money.digits, money.currency);
 
 /** A date with where the contract sets it: "7 March 2027 (Annex B, M2)", or the date alone. */
 function dueText(locale: Locale, date: string, source: string | null, form: 'withSource' | 'comma' = 'withSource'): string {
@@ -384,14 +382,14 @@ export const paceText = (locale: Locale, pace: number): string => new Intl.Numbe
 const weekdayName = (locale: Locale, weekday: number) => new Intl.DateTimeFormat(intlTag(locale), { weekday: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2023, 0, 1 + weekday)));
 
 /**
- * "How this forecast is worked out": the two dates, each from its assumption, with the pace's
- * figures, and the basis it rests on. Null unless the forecast has a range.
+ * "How this forecast is worked out": the two dates, each with what it assumes and what it comes from in a sentence, the
+ * basis, and how the pace is counted for whoever asks. Null unless the forecast has a range.
  */
 export function forecastMethod(
   locale: Locale,
   f: ForecastForWords,
   calendar: { workingWeekdays: readonly number[]; holidays: readonly string[] },
-): { title: string; earliest: string; earliestBody: string; likely: string; likelyBody: string; closing: string; basis: string } | null {
+): { title: string; likely: string; likelyBody: string; earliest: string; earliestBody: string; closing: string; basis: string; paceTitle: string; paceBody: string } | null {
   if (f.case !== 'range' || !f.pace || f.baselineSavedOn === null) return null;
   const m = words(locale).forecast.method;
   const baselineDate = longDate(locale, f.baselineSavedOn);
@@ -402,17 +400,16 @@ export function forecastMethod(
   const week = interpolate(m.week, { first: weekdayName(locale, ordered[0]!), last: weekdayName(locale, ordered.at(-1)!) });
   const holidays = calendar.holidays.length === 0 ? m.noHolidays : pluralise(locale, m.holidays, calendar.holidays.length);
   const released = f.agile?.releases.some((r) => r.case !== 'delivered');
+  const { doneDays, plannedDays } = f.pace;
   return {
     title: m.title,
     earliest: interpolate(m.earliest, { earliest: longDate(locale, f.earliest!) }),
     earliestBody: released ? `${m.earliestBody} ${m.releasePlanned}` : m.earliestBody,
     likely: interpolate(m.likely, { likely: longDate(locale, f.likely!) }),
     likelyBody: [
-      interpolate(f.agile ? m.likelyMixed : m.likelyBody, {
-        baselineDate,
-        done: days(locale, f.pace.doneDays, 'daysOfWork'),
-        planned: days(locale, f.pace.plannedDays, 'daysOfWork'),
-        pace: paceText(locale, f.pace.value),
+      interpolate(doneDays >= plannedDays ? (f.agile ? m.likelyMixedKept : m.likelyKept) : f.agile ? m.likelyMixed : m.likelyBody, {
+        done: new Intl.NumberFormat(intlTag(locale), { maximumFractionDigits: 2 }).format(doneDays),
+        planned: days(locale, plannedDays, 'daysOfWork'),
         remaining: formatNumber(locale, f.remaining ?? 0),
         needed: days(locale, f.needed ?? 0, 'workingDays'),
       }),
@@ -420,6 +417,8 @@ export function forecastMethod(
     ].join(' '),
     closing: m.closing,
     basis: interpolate(m.basis, { baselineDate, week, holidays }),
+    paceTitle: m.paceTitle,
+    paceBody: interpolate(m.paceBody, { baselineDate }),
   };
 }
 
@@ -460,9 +459,8 @@ export function budgetWords(
   if (b.case === 'no_lines') return { sentence: reader === 'manager' ? w.noLinesManagers : w.noLinesSponsor, ...none, costsTo: null };
   if (b.case === 'no_costs') return { sentence: w.noCosts, ...none };
   const asBudgeted = interpolate(w.asBudgeted, { amount: amount(b.asBudgetedMinor) });
-  // "SAR 1.00 of work has cost SAR 1.09"; Arabic says «كلّف كل ريال من العمل 1.09 ريال».
-  const currencyWord = (all(locale).money.budget.currency as Record<string, string>)[money.currency] ?? money.currency;
-  const one = locale === 'ar' ? currencyWord : amount(10n ** BigInt(money.digits));
+  // "SAR 1 of work has cost SAR 1.09"; Arabic says «كلّف كل ريال من العمل 1.09 ريال».
+  const one = locale === 'ar' ? currencyName(locale, money.currency) : amount(10n ** BigInt(money.digits));
   const rate = b.rateMinor !== null ? interpolate(w.rate, { one, rate: amount(b.rateMinor) }) : null;
   const plain = interpolate(w.sentenceAsBudgeted, { spent: amount(b.spentMinor), earned: amount(b.earnedMinor), budget: amount(b.plannedMinor) });
   if (b.case === 'too_early') return { sentence: `${plain} ${w.tooEarly}`, forecastLine: null, overBy, asBudgeted, rate, costsTo };

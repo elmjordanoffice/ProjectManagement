@@ -20,6 +20,21 @@ describe('the dates a contract writes', () => {
     expect(nameIn(at('31 May 2027: end of the pilot.', '31 May 2027'))).toBe('end of the pilot');
   });
 
+  it('are named by what is to be done, not by the clause’s whole sentence', () => {
+    expect(nameIn(at('The Supplier shall deliver the lab results app to the Client’s patients by 30 September 2027.', '30 September 2027'))).toBe('Deliver the lab results app to the Client’s patients');
+    expect(nameIn(at('The Supplier shall complete the whole of the works, including the training, no later than 30 September 2027.', '30 September 2027'))).toBe('Complete the whole of the works');
+    expect(nameIn(at('Subject to clause 9, the Client must provide the test environment in accordance with Annex C by 3 May 2027.', '3 May 2027'))).toBe('Provide the test environment');
+    expect(nameIn(at('The training plan shall be delivered by 3 May 2027.', '3 May 2027'))).toBe('The training plan');
+    expect(nameIn(at('يلتزم المورّد بتسليم التطبيق بحلول 30 سبتمبر 2027.', '30 سبتمبر 2027'))).toBe('تسليم التطبيق');
+    expect(nameIn(at('يجب على الطرف الثاني تسليم التقرير النهائي وفق الملحق ب قبل 30 سبتمبر 2027.', '30 سبتمبر 2027'))).toBe('تسليم التقرير النهائي');
+  });
+
+  it('keep who it is about where nothing else would be left to say, and what must not be done', () => {
+    expect(nameIn(at('This Agreement will start on 3 May 2027.', '3 May 2027'))).toBe('This Agreement will start');
+    expect(nameIn(at('The Client shall not withhold a payment after 3 May 2027.', '3 May 2027'))).toBe('The Client shall not withhold a payment after');
+    expect(nameIn(at('على العميل أن يوفّر بيئة الاختبار قبل 30 سبتمبر 2027.', '30 سبتمبر 2027'))).toBe('على العميل أن يوفّر بيئة الاختبار');
+  });
+
   it('are left for a person to name where the sentence is too long to be a name', () => {
     expect(nameIn(at(`${'and everything that the Client reasonably asks for '.repeat(3)}by 3 May 2027`, '3 May 2027'))).toBe('');
   });

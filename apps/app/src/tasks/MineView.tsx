@@ -23,7 +23,7 @@ import type { Owner } from '../task/view';
 import type { Row } from './board';
 import { chainOf, waitersOf, type Asks } from './mine';
 import { PieceRow, Unfold } from './pieces';
-import { dueOf, lineOf } from './say';
+import { dueOf, landsLate, lineOf } from './say';
 import { LEAD, type TasksPage } from './useTasks';
 
 /** How far ahead a day can be given. */
@@ -257,13 +257,24 @@ function Day({ page, mine, told = false, earliest, waits, beside }: { page: Task
   );
 }
 
-/** Pieces before or behind one, between two hairlines: whose each is, and when it ends. */
-function Chain({ page, rows, first = rows.length, open = false }: { page: TasksPage; rows: readonly Row[]; /** How many of them are always there. */ first?: number; open?: boolean }) {
+/** Pieces before or behind one, between two hairlines: whose each is, and the day it lands. */
+function Chain({ page, rows, based = false, first = rows.length, open = false }: { page: TasksPage; rows: readonly Row[]; /** What the days rest on is said right over them, with the day of the piece they stand under. */ based?: boolean; /** How many of them are always there. */ first?: number; open?: boolean }) {
   const { w, today, openTask } = page;
   const { c } = useLook();
   const faces = useFaces();
   const drawn = (row: Row, i: number) => {
-    const says = row.task.late || row.task.delivered ? lineOf(row, today, w) : null;
+    const { expected, finish } = row.task;
+    const past = landsLate(row, w);
+    // The day it lands, wherever that isn't the plan's own.
+    const lands: SayPart[] | null =
+      expected && expected !== finish
+        ? [
+            { words: w.fill(w.mine.landsStart, { date: w.day(expected) }), tone: 'ink' },
+            ...(past ? [{ words: w.comma, tone: 'mute' } as const, { words: past, tone: 'lateInk', weight: '600' } as const] : []),
+            ...(based ? [] : [{ words: ` ${w.mine.basis}`, tone: 'mute' } as const]),
+          ]
+        : null;
+    const says = row.task.late || row.task.delivered ? lineOf(row, today, w) : lands;
     return (
       <PieceRow
         key={row.task.id}
@@ -275,7 +286,7 @@ function Chain({ page, rows, first = rows.length, open = false }: { page: TasksP
         end={
           says ? null : (
             <Words as="note" tone="mute" piece>
-              {row.task.status === 'done' ? w.schedule.statuses.done : w.fill(w.mine.upTo, { date: w.day(row.task.finish) })}
+              {row.task.status === 'done' ? w.schedule.statuses.done : w.fill(w.mine.upTo, { date: w.day(finish) })}
             </Words>
           )
         }
@@ -409,18 +420,19 @@ function Piece({ page, row, first }: { page: TasksPage; row: Row; first: boolean
           </Words>
         ))}
       </Words>
-      {before.length ? <Chain page={page} rows={before} /> : null}
+      {before.length ? <Chain page={page} rows={before} based={!!landsLate(row, w)} /> : null}
     </View>
   );
 }
 
-/** Where one's own piece stands. What only waits for others is told as waiting, never as late; a date after its own is said with what it rests on. */
+/** Where one's own piece stands. What only waits for others is told as waiting, never as late; a day after its own is said with how many days after, and what that rests on. */
 function saysOf(row: Row, today: string, w: TasksPage['w']): SayPart[] {
   const { task } = row;
   const due = dueOf(row, w);
   const quiet = (words: string): SayPart => ({ words, tone: 'mute' });
   if (deliveredOn(task)) return lineOf(row, today, w);
-  if (task.expected && task.due && task.expected > task.due) return [quiet(`${w.fill(w.list.dueStart, { date: due! })}${w.comma}`), { words: w.fill(w.mine.lands, { date: w.day(task.expected) }), tone: 'ink' }, quiet(` ${w.mine.basis}`)];
+  const past = landsLate(row, w);
+  if (past) return [quiet(`${w.fill(w.list.dueStart, { date: due! })}${w.comma}`), { words: w.fill(w.mine.lands, { date: w.day(task.expected!) }), tone: 'ink' }, quiet(w.comma), { words: past, tone: 'lateInk', weight: '600' }, quiet(` ${w.mine.basis}`)];
   if (task.late) return due ? [quiet(w.fill(w.list.dueStart, { date: due }))] : [];
   return lineOf(row, today, w);
 }

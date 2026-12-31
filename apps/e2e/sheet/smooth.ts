@@ -183,7 +183,10 @@ const turnedRound: Check[] = Object.entries(boxes).map(([name, of]) => ({
     await there(page);
     const again = await watched(page, most, 'opens', before);
     if (again) return again;
-    return (await nothingLeft(page)) ? null : 'what it took over from is still there';
+    // Deputy's stone may still be on its way to the panel by then, and is gone when it has arrived.
+    if (await page.locator('[data-leaving]').locator('[data-glass], [data-solid]').count()) return 'what it took over from is still there';
+    await settle(page);
+    return (await nothingLeft(page)) ? null : 'something is still on its way out';
   },
 }));
 
@@ -640,13 +643,14 @@ const foldChecks: Check[] = Object.entries(folds).map(([name, of]) => ({
   },
 }));
 
-/** How far down the first tile of a page is seen, and where what stands under its row begins. */
+/** How far down the tile beside the first one of a page is seen, and where what stands under their row begins. */
 const row = (page: Page) =>
   page.evaluate(() => {
-    const [first, ...others] = [...document.querySelectorAll('[data-testid^="tile"]')];
-    const { top, bottom } = first!.getBoundingClientRect();
+    const [first, next, ...others] = [...document.querySelectorAll('[data-testid^="tile"]')];
+    const { top, bottom } = next!.getBoundingClientRect();
+    if (Math.abs(first!.getBoundingClientRect().top - top) > 2) throw new Error('nothing stands beside the first tile');
     const under = Math.min(...others.map((one) => one.getBoundingClientRect().top).filter((at) => at > top + 40));
-    const cut = [first!, ...first!.querySelectorAll('*'), first!.parentElement!].filter((one) => one.getAnimations().length > 0 && Math.abs(one.getBoundingClientRect().bottom - bottom) < 1).map((one) => parseFloat(getComputedStyle(one).clipPath.split(' ')[2] ?? '0'));
+    const cut = [next!, ...next!.querySelectorAll('*'), next!.parentElement!].filter((one) => one.getAnimations().length > 0 && Math.abs(one.getBoundingClientRect().bottom - bottom) < 1).map((one) => parseFloat(getComputedStyle(one).clipPath.split(' ')[2] ?? '0'));
     return { foot: bottom - Math.max(0, ...cut), under };
   });
 
@@ -687,7 +691,7 @@ const held = ([1440, 390] as const).flatMap((width) =>
       const help = pick(lang, 'The interface specification.', 'مواصفات الواجهات.');
       if (touched) {
         if (phone) await way.click();
-        await where.getByRole('button', { name: pick(lang, 'Say what would help', 'ما الذي قد يساعد؟') }).click();
+        await where.getByRole('button', { name: pick(lang, 'I need help', 'طلب مساعدة') }).click();
         await box.fill(help);
       }
       await page.evaluate(() => window.dispatchEvent(new Event('news')));

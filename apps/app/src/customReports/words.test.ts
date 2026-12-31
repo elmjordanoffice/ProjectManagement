@@ -66,8 +66,8 @@ describe('what a report counts, in words', () => {
     expect([1, 2, 3, 25].map((n) => valueText(AR, 'working_days_late', n, money))).toEqual(['تأخّر بيوم واحد عند الإنجاز', 'تأخّر بيومين عند الإنجاز', 'تأخّر بـ3 أيام عند الإنجاز', 'تأخّر بـ25 يومًا عند الإنجاز']);
     expect([1, 2, 3, 11].map((n) => valueText(AR, 'tasks_late', n, money))).toEqual(['مهمة واحدة تنتهي بعد موعدها', 'مهمتان تنتهيان بعد موعدهما', '3 مهام تنتهي بعد موعدها', '11 مهمة تنتهي بعد موعدها']);
     expect(valueText(AR, 'risks_open', 0, money)).toBe('لا مخاطر مفتوحة');
-    expect(valueText(EN, 'amount_requested', 96000000, money)).toBe('SAR 960,000.00 requested');
-    expect(cellText(EN, 'budget', 360000000, money)).toBe('SAR 3,600,000.00');
+    expect(valueText(EN, 'amount_requested', 96000000, money)).toBe('SAR\u00a0960,000 requested');
+    expect(cellText(EN, 'budget', 360000000, money)).toBe('SAR\u00a03,600,000');
     expect(cellText(EN, 'work_done_days', 36.5, money)).toBe('36.5');
     expect(cellText(EN, 'tasks', null, money)).toBe('');
   });

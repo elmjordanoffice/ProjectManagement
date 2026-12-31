@@ -13,6 +13,7 @@ const en = {
   needs: plural({ one: 'Today, {count} thing needs you', other: 'Today, {count} things need you' }),
   waits: plural({ one: 'Deputy, {count} thing waiting for you', other: 'Deputy, {count} things waiting for you' }),
   projects: plural({ one: '{count} project', other: '{count} projects' }),
+  noProjects: 'No projects',
   /** On a phone, whose Plan, Run and Report the tabs open while all of a person's projects are shown. */
   isOpen: '{name} is open',
   openProject: 'The open project:',
@@ -120,6 +121,7 @@ const ar: FrameWords = {
     other: 'النائب، {count} أمر ينتظرك',
   }),
   projects: plural({ one: 'مشروع واحد', two: 'مشروعان', few: '{count} مشاريع', many: '{count} مشروعًا', other: '{count} مشروع' }),
+  noProjects: 'لا مشاريع',
   isOpen: 'المفتوح {name}',
   openProject: 'المشروع المفتوح:',
   menu: {
@@ -211,6 +213,12 @@ export function spokenCount(locale: Locale, of: 'today' | 'deputy', count: numbe
   const w = frameWords(locale);
   if (count === 0) return of === 'today' ? w.today : w.deputyName;
   return pluralise(locale, of === 'today' ? w.needs : w.waits, count);
+}
+
+/** How many projects a person has; none of them is said, not counted. */
+export function projectCount(locale: Locale, count: number): string {
+  const w = frameWords(locale);
+  return count === 0 ? w.noProjects : pluralise(locale, w.projects, count);
 }
 
 /** What a question starts with. A word alone is never one: "What" may be the start of a name. */

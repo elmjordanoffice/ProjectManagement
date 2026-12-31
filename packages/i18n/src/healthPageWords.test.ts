@@ -80,7 +80,7 @@ describe('what was checked', () => {
   it('counts what is late and what is at risk apart', () => {
     const items = [{ name: 'a', late: true as const }, { name: 'b' }, { name: 'c' }];
     expect(said(healthCheckSaid(at('en'), check('owed_to_client_at_risk', 'late', items)))).toBe('One thing owed to the client is late, and two more are at risk');
-    expect(said(healthCheckSaid(at('ar'), check('critical_at_risk', 'late', items)))).toBe('مهمة واحدة تحدد موعد الانتهاء فات موعدها، ومهمتان أخريان قيل إنهما في خطر');
+    expect(said(healthCheckSaid(at('ar'), check('critical_at_risk', 'late', items)))).toBe('مهمة واحدة تحدد موعد الانتهاء فات موعدها، ومهمتان أخريان قيل إنهما معرّضتان للخطر');
     expect(said(healthCheckSaid(at('en'), check('critical_at_risk', 'attention', names('a'))))).toBe('One task that decides the end is said to be at risk');
   });
 
@@ -175,17 +175,24 @@ describe('what is wrong, record by record', () => {
 describe('the finish', () => {
   const sum = { remaining: 142, planned: 50, done: 36.5, needed: 195, on: '2027-12-08', due: '2027-08-31' };
   it('is worked out in the open', () => {
-    expect(finishSum('en', sum)).toEqual({ terms: '142 × 50 ÷ 36.5', comes: '194.5' });
+    expect(finishSum('en', sum)).toEqual({ terms: '142 × 50 ÷ 36.5', comes: '194.5 working days' });
+    expect(finishSum('ar', sum)!.comes).toBe('194.5 يوم عمل');
     expect(said(finishTold(at('en'), sum))).toBe('142 working days of work remain, and 36.5 of the 50 planned by today are done. That is 195 working days from today, to 8 December, 99 days late.');
     expect(red(finishTold(at('en'), sum))).toBe('99 days late');
-    expect(said(finishTold(at('ar'), sum))).toBe('بقي 142 يوم عمل، وأُنجز 36.5 من أصل 50 كانت مخططة حتى اليوم. أي 195 يوم عمل من اليوم، حتى 8 ديسمبر، متأخر 99 يومًا.');
+    expect(said(finishTold(at('ar'), sum))).toBe('بقي 142 يوم عمل. وكان المخطط حتى اليوم 50، وأُنجز منه 36.5. أي 195 يوم عمل من اليوم، حتى 8 ديسمبر، متأخر 99 يومًا.');
     expect(said(finishDay(at('en'), '2027-09-26', '2027-08-31'))).toBe('26 September, 26 days late');
     expect(said(finishDay(at('en'), '2027-08-20', '2027-08-31'))).toBe('20 August, in time');
   });
 
   it('has no sum when the work has kept to its plan', () => {
     expect(finishSum('en', { ...sum, done: 50 })).toBeNull();
-    expect(said(finishTold(at('en'), { ...sum, done: 50, needed: 142, on: '2027-08-20' }))).toContain('The work has kept to its plan so far, so the rest is counted as planned. That is 142 working days from today, to 20 August, in time.');
+    expect(said(finishTold(at('en'), { ...sum, done: 50, needed: 142, on: '2027-08-20' }))).toBe('142 working days of work remain. By today 50 were planned and 50 got done, so the rest is counted as planned. That is 142 working days from today, to 20 August, in time.');
+    // More may be done than was planned and the end late all the same, which is said.
+    const late = { ...sum, remaining: 134, done: 52, needed: 134, on: '2027-09-30' };
+    expect(said(finishTold(at('en'), late))).toBe(
+      "134 working days of work remain. By today 50 were planned and 52 got done, so the rest is counted as planned. That counts all the work together: the tasks that hold go-live still end after the contract’s date. That is 134 working days from today, to 30 September, 30 days late.",
+    );
+    expect(red(finishTold(at('en'), late))).toBe('30 days late');
   });
 
   it('says what the chances and past projects still need', () => {

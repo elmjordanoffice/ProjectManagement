@@ -15,6 +15,7 @@ const row = (over: Partial<OwesRow> & Named): OwesRow => ({
   overdue: false,
   waitsToStart: false,
   heldUpBy: [],
+  freed: null,
   needs: 0,
   waiting: [],
   teamWaits: false,

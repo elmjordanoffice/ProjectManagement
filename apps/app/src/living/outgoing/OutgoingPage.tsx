@@ -157,7 +157,7 @@ function Managed({ page, ...shown }: { page: ManagerPage } & Shown) {
         <RequestSheet page={page} noteOf={noteOf} spot={spots.spot} />
       </Paper>
       {open === 'name' ? <Rename page={page} steps={steps} onClose={shut} /> : null}
-      {open === 'cancel' ? <Cancel steps={steps} onClose={shut} /> : null}
+      {open === 'cancel' ? <Cancel page={page} steps={steps} onClose={shut} /> : null}
       {talk.panel}
       <ExportPanel
         open={open === 'download'}
@@ -248,6 +248,7 @@ function Rename({ page, steps: { edit, why }, onClose }: { page: ManagerPage; st
       open
       onClose={onClose}
       title={w.name.title}
+      about={page.title}
       foot={
         <>
           <Acts>
@@ -277,7 +278,7 @@ function Rename({ page, steps: { edit, why }, onClose }: { page: ManagerPage; st
   );
 }
 
-function Cancel({ steps: { cancel, why }, onClose }: { steps: Steps; onClose: () => void }) {
+function Cancel({ page, steps: { cancel, why }, onClose }: { page: ManagerPage; steps: Steps; onClose: () => void }) {
   const { locale } = useLook();
   const w = outgoingPageWords(locale);
   const tell = useTell();
@@ -286,6 +287,7 @@ function Cancel({ steps: { cancel, why }, onClose }: { steps: Steps; onClose: ()
       open
       onClose={onClose}
       title={w.cancel.title}
+      about={page.title}
       foot={
         <>
           <Acts>

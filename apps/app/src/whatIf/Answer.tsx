@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import Svg from 'react-native-svg';
 import { calendarDaysBetween, whyStays, type ChangeDates, type TwoDates, type WhatIfBase, type WhatIfMilestone } from '@almodeer/domain';
 import { dayNumber, isoOfDay, landingAxis, layLanding } from '@almodeer/charts';
-import { chancesLine, formatNumber, sentenceBits, type WhatIfPageWords } from '@almodeer/i18n';
+import { chancesSaid, formatNumber, sentenceBits, type WhatIfPageWords } from '@almodeer/i18n';
 import { styleOf } from '@almodeer/tokens';
 import { Shapes } from '../drawings/Shapes';
 import { monthOf } from '../drawings/chain/shared';
@@ -12,6 +12,7 @@ import { useLook } from '../kit/look';
 import { Either } from '../kit/parts';
 import { Words } from '../kit/Words';
 import { useTaskSheet } from '../plan/TaskSheet';
+import { Chances as ChancesOf } from '../status/Chances';
 import { useFaces } from '../schedule/type';
 import { Target } from '../kit/Target';
 import { Measured } from '../ui/Measured';
@@ -27,25 +28,27 @@ export function Headline({ page }: { page: WhatIf }) {
 }
 
 function Answered({ page, answer, result }: { page: WhatIf; answer: ChangeDates; result: NonNullable<WhatIf['result']> }) {
-  const { w, base, setBase, settled, plan } = page;
+  const { w, base, setBase, settled, plan, failed } = page;
   const { layout, scale } = useLook();
   const { key } = answer;
   const at = base === 'pace' ? 'likely' : 'earliest';
   const [now, was] = [key.dates[at], key.asIs[at]];
   const phone = layout === 'phone';
   const stays = now === was;
-  const says = stays ? (key.name ? w.answer.stays : w.answer.staysEnd) : key.name ? w.answer.moves : w.answer.movesEnd;
+  const placed = page.chosen?.state === 'moved';
+  const says = stays ? (key.name ? w.answer.stays : w.answer.staysEnd) : placed ? (key.name ? w.answer.moved : w.answer.movedEnd) : key.name ? w.answer.moves : w.answer.movesEnd;
   const stands = now ? standsOf(w, answer, now) : null;
   const tone = stands?.late ? 'lateInk' : 'ink';
-  const why = stays && base === 'plan' && page.chosen?.state !== 'moved' ? whyStays(plan, result) : null;
+  const why = stays && base === 'plan' && !placed ? whyStays(plan, result) : null;
   const line = now ? sentenceBits(w.keyed(says, key.name)) : [];
-  const before = now && was && !stays ? w.fill(w.answer.was, { date: w.long(was) }) : null;
+  const before = now && was && !stays ? w.fill(w.answer.instead, { date: w.long(was) }) : null;
   // Whoever moves the change without seeing the page hears what it comes to, once it is worked out.
-  useToldChange(now ? [line.map((bit) => ('part' in bit ? w.long(now) : bit.words)).join(''), stands?.words, before].filter(Boolean).join(w.comma) : w.answer.noPace, settled);
+  const comesTo = now ? [line.map((bit) => ('part' in bit ? w.long(now) : bit.words)).join(''), stands?.words, before].filter(Boolean).join(w.comma) : w.answer.noPace;
+  useToldChange(failed ? `${comesTo}${now ? '. ' : ' '}${w.answer.failed}` : comesTo, settled);
   return (
     <View style={{ gap: phone ? 14 : 8 }}>
       <View aria-busy={!settled} style={{ gap: 4 }}>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 12 }}>
+        <View>
           <Words as="title" heading={2}>
             {now ? (
               <>
@@ -76,8 +79,9 @@ function Answered({ page, answer, result }: { page: WhatIf; answer: ChangeDates;
             {w.answer.noPace}
           </Words>
         ) : why ? (
-          <Words tone="mute">{why.why === 'still' ? w.answer.why.still : w.count(w.answer.why[why.why], why.tasks)}</Words>
+          <Words tone="mute">{why.why === 'still' ? w.answer.why[answer.deferred.length ? 'stillElse' : 'still'] : w.count(w.answer.why[why.why], why.tasks)}</Words>
         ) : null}
+        {failed ? <Words as="note">{w.answer.failed}</Words> : null}
       </View>
       {plan.pace || base === 'pace' ? (
         <View style={phone || scale >= 1.6 ? null : { alignSelf: 'flex-start' }}>
@@ -110,7 +114,7 @@ function standsOf(w: WhatIfPageWords, { key, milestones }: Pick<ChangeDates, 'ke
 }
 
 /** How many of the contract's dates would be missed, and how many commitments land after their days. */
-export const missedWords = (w: WhatIfPageWords, count: number) => (count ? w.count(w.answer.missed, count) : w.answer.missedNone);
+export const missedWords = (w: WhatIfPageWords, count: number, /** The change is in the Schedule already. */ placed = false) => (placed ? (count ? w.count(w.answer.leaves, count) : w.answer.leavesNone) : count ? w.count(w.answer.missed, count) : w.answer.missedNone);
 export const lateWords = (w: WhatIfPageWords, count: number, all: number) => (!count ? w.answer.lateNone : count < all ? w.count(w.answer.late, count, { all }) : all === 1 ? w.answer.lateOne : w.fill(w.answer.lateAll, { count: all }));
 
 /** How many contract dates and commitments the change leaves after their days, each with what it was. */
@@ -121,7 +125,7 @@ export function Counts({ page }: { page: WhatIf }) {
   const all = result.commitments.dates?.length ?? 0;
   const asIs = countAsIs(result, milestones, base);
   const lines = [
-    missed[base] === null || !milestones.length ? null : { now: missed[base], was: asIs.missed, words: missedWords(w, missed[base]), all: 0 },
+    missed[base] === null || !milestones.length ? null : { now: missed[base], was: asIs.missed, words: missedWords(w, missed[base], page.chosen?.state === 'moved'), all: 0 },
     late[base] === null || !all ? null : { now: late[base], was: asIs.late, words: lateWords(w, late[base], all), all },
   ].filter((line) => line !== null);
   return (
@@ -261,20 +265,19 @@ function Chances({ page: { result, w } }: { page: WhatIf }) {
   const { locale, m } = useLook();
   const r = m.whatIf.results;
   const chances = result!.chances!;
-  const line = chancesLine(locale, chances.now, { dates: 'short' });
-  if (!line) return null;
+  if (chances.now.case === 'none') return null;
   const was = chances.asIs;
   const asIs =
     chances.now.case !== 'chances'
       ? null
       : was.m !== null && was.contract !== null
-        ? w.fill(was.m === 0 ? r.chancesAsIsNone : was.m === was.k ? r.chancesAsIsAll : r.chancesAsIs, { m: formatNumber(locale, was.m), k: formatNumber(locale, was.k) })
-        : w.fill(r.chancesAsIsLine, { line: chancesLine(locale, was, { dates: 'short' }) ?? '' });
+        ? was.m === 0 || was.m === was.k
+          ? w.fill(was.m === 0 ? r.chancesAsIsNone : r.chancesAsIsAll, { k: formatNumber(locale, was.k) })
+          : w.count(r.chancesAsIs, was.m, { k: formatNumber(locale, was.k) })
+        : w.fill(r.chancesAsIsLine, { line: chancesSaid(locale, was, { dates: 'short' })?.said ?? '' });
   return (
-    <View style={{ marginTop: 12, gap: 2 }}>
-      <Words as="note" tone="mute">
-        {line}
-      </Words>
+    <View style={{ marginTop: 14, gap: 8 }}>
+      <ChancesOf of={chances.now} dates="short" small />
       {asIs ? (
         <Words as="note" tone="mute">
           {asIs}

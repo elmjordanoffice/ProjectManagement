@@ -81,7 +81,7 @@ describe('who holds up whom', () => {
 
 describe('the words of a place', () => {
   it('has one word for each, and keeps "stuck" for what a person said', () => {
-    expect([placeLabel('en', 'late'), placeLabel('en', 'at_risk'), placeLabel('ar', 'late'), placeLabel('ar', 'at_risk')]).toEqual(['Late', 'At risk', 'فات موعده', 'في خطر']);
+    expect([placeLabel('en', 'late'), placeLabel('en', 'at_risk'), placeLabel('ar', 'late'), placeLabel('ar', 'at_risk')]).toEqual(['Late', 'At risk', 'فات موعده', 'معرّض للخطر']);
     expect([troubleLabel('en', 'stuck'), troubleLabel('ar', 'stuck'), troubleLabel('en', 'pastPlannedDay'), troubleLabel('en', 'shouldHaveStarted')]).toEqual(['Stuck', 'متعثّر', 'Past its planned day', 'Should have started']);
     expect([lateByText('en', 1), lateByText('en', 24), lateByText('ar', 2)]).toEqual(['1 day late', '24 days late', 'فات موعده قبل يومين']);
   });

@@ -11,7 +11,7 @@ import { useSaid } from '../../plan/said';
 import { useDid } from '../../state/history';
 import type { LaidBlock, LaidReport, ManagedReport } from '../data';
 import { useReportRefusal } from '../page/refusals';
-import { arranged, type SheetOf } from './parts';
+import { arranged, partName, type SheetOf } from './parts';
 import { OPENING } from './ReportSheet';
 import { putOf, type BlockKey, type Change, type ReportSteps } from './useReportSteps';
 
@@ -51,12 +51,6 @@ export function useToSettle(page: ManagedReport, laid: LaidReport, sheet: SheetO
   return { waits, stale, unsaid, leaveUnsaid: () => settle(silence), asides, isSettled, settle, send: (key: string) => { const of = asides.get(key); if (of) settle(signed(key, of)); } };
 }
 export type ToSettle = ReturnType<typeof useToSettle>;
-
-/** A part's name as the reader's language calls it. */
-export const partName = (m: Messages, key: string): string => {
-  const agile = m.agile.reports.blocks as Record<string, string>;
-  return agile[key] ?? (m.reports.blocks as Record<string, string>)[key] ?? key;
-};
 
 /** Why it couldn't be taken out, if this is what was to go. The note of another part doesn't say it as well. */
 const stays = (set: ReportSteps['set'], ...changes: Change[]) => changes.map((c) => set.of(putOf(c, false)).error).find(Boolean) ?? null;

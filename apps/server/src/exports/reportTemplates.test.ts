@@ -133,6 +133,8 @@ describe('filling the PowerPoint fixture', { timeout: 120_000 }, () => {
     expect(readBackTemplate({ format: 'pptx', bytes }, values, 'ar')).toEqual([]);
     const slides = readPptx(bytes);
     expect(slides.map((s) => s.title)).toContain('Budget forecast');
+    // The template's one drawing, of the milestones, is a picture alone here too, since its words are Arabic.
+    expect(slides.flatMap((s) => s.pictures).filter((p) => p.alt !== 'Sarab Systems').map((p) => [p.svg, p.png!.length > 1000])).toEqual([[null, true]]);
     expect(slides[0]!.paragraphs[0]).toMatchObject({ text: 'بوابة قمر للمرضى', rtl: true });
   });
 });
@@ -148,7 +150,7 @@ describe('a PDF made with the Word template chosen', { timeout: 120_000 }, () =>
     if ('refused' in read) throw new Error('refused');
     expect(read.paragraphs.filter((p) => p.text === 'Sarab Systems: Monthly report').length).toBe(read.pageCount);
     expect(await countPdfImages(file.bytes)).toBeGreaterThanOrEqual(1);
-    expect(await readBackReport({ format: 'pdf', ...file }, report)).toEqual([]);
+    expect(await readBackReport({ format: 'pdf', ...file }, report, pdf)).toEqual([]);
   });
 });
 

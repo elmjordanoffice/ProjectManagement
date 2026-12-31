@@ -28,7 +28,7 @@ describe('who else reads it', () => {
     expect(whoReads('en', [], true)).toBe('Everyone at the client and the managers read it here.');
     expect(whoReads('en', ['sponsor'], false)).toBe('Everyone at the client, the managers and the sponsor read it here once it is marked as sent.');
     expect(whoReads('en', ['sponsor', 'team', 'observer'], true)).toBe('Everyone at the client, the managers, the sponsor, the team and the observers read it here.');
-    expect(whoReads('ar', ['sponsor', 'team'], true)).toBe('يقرؤه هنا كل من لدى العميل، مديرو المشروع، الراعي والفريق.');
+    expect(whoReads('ar', ['sponsor', 'team'], true)).toBe('يقرؤه هنا كل من لدى العميل وإدارة المشروع والراعي والفريق.');
   });
 });
 

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { costMonths } from '@almodeer/domain';
-import { budgetMonth, budgetPageWords, interpolate, moneyUnit } from '@almodeer/i18n';
+import { budgetMonth, budgetPageWords, currencyName, interpolate } from '@almodeer/i18n';
 import { Figure, Second, Third, Tile, TileActs, TrackBars, useLook, Words } from '../../kit';
 import type { BudgetOpen, BudgetSeen } from './contract';
 import { monthsBehind } from './leads';
@@ -33,7 +33,7 @@ export function CostsTile({ seen, open, enters, fits, href, told }: { seen: Budg
     <Tile size="beside" fits={fits} name={tiles.costs} under={behind && enters ? interpolate(tiles.behind, { months: behind }) : undefined} open={shown.length ? { href, words: tiles.costsAll } : undefined}>
       {shown.length ? (
         <>
-          <Figure size="sum" value={table(page.spentMinor)} unit={moneyUnit(locale, page.currency)} />
+          <Figure size="sum" value={table(page.spentMinor)} unit={currencyName(locale, page.currency, table(page.spentMinor))} />
           <Words as="note" tone="mute" style={{ marginTop: 4, marginBottom: 8 }}>
             {tiles.soFar}
           </Words>

@@ -14,6 +14,7 @@ import { DEMO } from '@almodeer/db';
 import { benefitsStatesSentence, benefitSentence, benefitStateLine } from '@almodeer/i18n';
 import { stateCounts } from '@almodeer/domain';
 import { ORG_HEADER } from '../src/app';
+import { benefitLine } from '../src/benefits/report';
 import { playBenefits, QLR_BENEFIT_VALUES, type BenefitIds } from '../scripts/benefits';
 import { code, message, signIn } from './helpers';
 import { playedQamarLab, type PlayedQlr } from './qamar-lab-setup';
@@ -53,7 +54,9 @@ describe('how it is measured (gate item 13)', () => {
   it('B1 reads its unit, direction, target, start, frequency and source, each set on 20 October 2026 by Hana Aziz', async () => {
     const b1 = await p.api('hana').benefits.get.query({ id: ids.benefits.B1 });
     expect(b1.benefit.measure).toEqual({ unit: 'calls a month', better: 'down', decimals: 0, targetValue: 1500, measureFrom: expect.objectContaining({ milestone: expect.any(String) }), every: 'month', valuesFrom: 'Qamar’s monthly call centre report' });
-    expect(b1.benefit.start).toEqual({ kind: 'go_live' });
+    // It went live on the day it was delivered, for everyone who reads it, and is measured from the day that was accepted (E164).
+    expect([b1.benefit.start, b1.benefit.startedOn]).toEqual([{ kind: 'go_live', on: '2026-10-28' }, '2026-11-03']);
+    expect((await p.api('omar').benefits.get.query({ id: ids.benefits.B1 })).benefit.start).toEqual({ kind: 'go_live', on: '2026-10-28' });
     expect(b1.measureSet.map((s) => [s.field, s.on, s.by])).toEqual(
       ['unit', 'better', 'decimals', 'targetValue', 'measureFrom', 'every', 'valuesFrom'].map((f) => [f, '2026-10-20', 'Hana Aziz']),
     );
@@ -212,6 +215,12 @@ describe('in reports (gate item 22)', () => {
     expect(figures.filter(([label]) => label!.startsWith('Patients see')).map(([label, value]) => `${label!.split(': ')[1]} ${value}`)).toContain('value that reached its target 2.0');
   });
 
+  it('a report that was approved before a target waited for its own month keeps what it said', () => {
+    const said: Record<string, string> = { latest: '2350', period: '2027-02-28', target: '1500', target_date: '2027-04-30', unit: 'calls a month' };
+    const kept = { name: 'Fewer calls.', figures: Object.fromEntries(Object.keys(said).map((k) => [k, k])), tags: ['state_missed', 'reading_missed', 'decimals_0', 'every_month', 'start_go_live'] };
+    expect(benefitLine('en', kept, (key) => said[key!] ?? null)).toBe('Fewer calls. Short of its target at its date, 30 April 2027: 2,350 calls a month against 1,500.');
+  });
+
   it('a report addressed to Qamar holds only B2, marked safe to share outside, and adding B1 flags it', async () => {
     const hana = p.api('hana');
     const report = await hana.reports.create.mutate({ projectId: P(), kind: 'milestone_closure', audience: 'client', language: 'en', milestoneTaskId: null });
@@ -238,6 +247,31 @@ describe('values due (gate item 19)', () => {
       await p.api('omar').benefits.recordValue.mutate({ id: ids.benefits.B1, kind: 'value', for: '2027-03-31', value: '2100', fromWords: 'Qamar’s call centre report for March 2027' });
       expect((await p.api('omar').benefits.due.query({ projectId: P() })).lines).toEqual([]);
       expect((await p.api('hana').benefits.due.query({ projectId: P() })).lines).toHaveLength(1);
+    } finally {
+      p.day('2027-03-10');
+    }
+  });
+});
+
+describe('a target whose date has passed', () => {
+  it('waits for that month’s value: nobody reads that B1 missed it by March’s, whoever records it is still asked, and April’s tells', async () => {
+    p.day('2027-05-03');
+    try {
+      const b1 = await byLabel('B1');
+      expect([b1.state, b1.latest, b1.due]).toEqual(['awaited', { for: '2027-03-31', value: '2100.00' }, ['2027-04-30']]);
+      expect((await p.api('omar').benefits.due.query({ projectId: P() })).lines.map((l) => [l.label, l.period])).toEqual([['B1', '2027-04-30']]);
+      const { benefits } = await list();
+      expect(benefitsStatesSentence('en', stateCounts(benefits.map((b) => b.state)))).toBe('3 benefits: 1 met, 1 waiting for its value, 1 too early to say.');
+      // A report made that day says it with the same words, and counts it as neither fine nor missed.
+      const report = await p.api('hana').reports.create.mutate({ projectId: P(), kind: 'milestone_closure', language: 'en', milestoneTaskId: null });
+      const page = await p.api('hana').reports.get.query({ projectId: P(), id: report.id, locale: 'en' });
+      expect(page.laid[0]!.blocks.find((b) => b.key === 'benefits')!.lines[0]!.text).toBe(
+        'Fewer calls to clinics asking for results. 2,100 calls a month for March 2027, the last value recorded. The target was 1,500 by 30 April 2027, and April 2027 is not recorded yet.',
+      );
+      await p.api('omar').benefits.recordValue.mutate({ id: ids.benefits.B1, kind: 'value', for: '2027-04-30', value: '1700', fromWords: 'Qamar’s call centre report for April 2027' });
+      const after = await byLabel('B1');
+      expect([after.state, after.due]).toEqual(['missed', []]);
+      expect(benefitStateLine('en', after.reading, after.measure, after.start, after.targetDate)).toBe('Short of its target at its date, 30 April 2027: 1,700 calls a month against 1,500.');
     } finally {
       p.day('2027-03-10');
     }

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { minorToDecimal, toMinor, WHAT_IF_LIMITS, type WhatIfChange, type WhatIfChangeKind } from '@almodeer/domain';
 import { isoOfDay, dayNumber } from '@almodeer/charts';
+import { currencyName } from '@almodeer/i18n';
 import { DayRuler } from '../drawings/chain';
 import { useLook } from '../kit/look';
 import { Field, Go, ListPanel, NotSaved, Panel, Row, Rows, Second } from '../kit/parts';
@@ -16,7 +17,7 @@ const FAR = 730;
 
 /** The ten kinds of change, in three groups. One is worked out as soon as it is chosen. */
 export function TryPanel({ page, onClose, onPick, adding }: { page: WhatIf; onClose: () => void; onPick: (change: WhatIfChange) => void; /** A second change of the same option. */ adding: boolean }) {
-  const { w, plan, full, oldest } = page;
+  const { w, plan, full, oldest, options } = page;
   const { m } = useLook();
   const row = (kind: WhatIfChangeKind) => {
     const change = newChange(kind, plan);
@@ -34,9 +35,12 @@ export function TryPanel({ page, onClose, onPick, adding }: { page: WhatIf; onCl
             <Rows label={w.trying[id]}>{kinds.map(row)}</Rows>
           </View>
         ))}
-        <Words as="note" tone="mute">
-          {w.trying.foot}
-        </Words>
+        {/* The page under it says so itself while nothing is kept. */}
+        {adding || options.length ? (
+          <Words as="note" tone="mute">
+            {w.trying.foot}
+          </Words>
+        ) : null}
       </View>
     </Panel>
   );
@@ -122,6 +126,7 @@ function DaysPanel({ page: { w, plan }, change, onClose, onChange }: PartPanelPr
 }
 
 function AmountPanel({ page: { w, plan }, change, onClose, onChange }: PartPanelProps & { change: Extract<WhatIfChange, { kind: 'cost' }> }) {
+  const { locale } = useLook();
   const digits = plan.money?.digits ?? 2;
   const [text, setText] = useState(minorToDecimal(BigInt(change.amountMinor), digits));
   const [wrong, setWrong] = useState<string | null>(null);
@@ -132,7 +137,7 @@ function AmountPanel({ page: { w, plan }, change, onClose, onChange }: PartPanel
     onChange({ ...change, amountMinor: String(minor) });
     onClose();
   };
-  const label = w.fill(w.choose.amount, { currency: plan.money?.currency ?? '' }).replace(' ()', '');
+  const label = w.fill(w.choose.amount, { currency: plan.money ? currencyName(locale, plan.money.currency) : '' }).replace(' ()', '');
   return (
     <Panel open fills onClose={onClose} title={label} foot={<Go wide onPress={use}>{w.choose.use}</Go>}>
       <Field label={label} unlabelled focused kind="number" value={text} onChange={(next) => (setText(next), setWrong(null))} onSubmit={use} error={wrong} />
@@ -249,6 +254,7 @@ export function RenamePanel({ page, option, onClose }: { page: WhatIf; option: O
       fills
       onClose={onClose}
       title={w.menu.renameTitle}
+      about={option.name}
       foot={
         <>
           {failed ? <NotSaved /> : null}

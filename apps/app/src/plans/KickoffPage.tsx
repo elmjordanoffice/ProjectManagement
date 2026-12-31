@@ -12,6 +12,7 @@ import { Act, Acts, BackTo, Brief, ByHand, Either, Go, Loading, NotLoaded, NotSa
 import { Letterhead, OnFoot, PaperMore, SheetTitle, useSpots } from '../kit/sheet';
 import { copied as copies } from '../lib/copied';
 import { InLanguage } from '../links/InLanguage';
+import { ofThisPress } from '../lib/fromPanel';
 import { ForClient } from '../living/outgoing/ForClient';
 import { useProjectManager } from '../living/outgoing/useOutgoingPage';
 import { usePlanLive } from '../plan/data';
@@ -550,14 +551,17 @@ function Again({ desk, language, changes: { have, why }, onClose }: { desk: Kick
   const tell = useTell();
   const land = useLanding();
   const write = async () => {
+    const own = ofThisPress();
     // What is on its way would come back as a change to the new one.
     await desk.flush();
-    have.mutate({ kinds: [desk.kind], language }, {
-      onSuccess: () => {
-        tell(w.told.writing);
-        if (onClose()) land('about');
-      },
-    });
+    own.sends(() =>
+      have.mutate({ kinds: [desk.kind], language }, {
+        onSuccess: () => {
+          tell(w.told.writing);
+          if (onClose()) land('about');
+        },
+      }),
+    );
   };
   return (
     <Panel
@@ -588,16 +592,19 @@ function Sent({ desk, changes: { sent, why }, lacks, to, onClose }: { desk: Kick
   const land = useLanding();
   const [unkept, setUnkept] = useState(false);
   const mark = async () => {
+    const own = ofThisPress();
     // It is frozen with the words that stand here now, so what was typed is kept first.
     const kept = await desk.flush();
     setUnkept(!kept);
-    if (!kept) return;
-    sent.mutate(desk.rowVersion(), {
-      onSuccess: () => {
-        tell(w.told.sent);
-        if (onClose()) land(to);
-      },
-    });
+    if (!kept) return own.stops();
+    own.sends(() =>
+      sent.mutate(desk.rowVersion(), {
+        onSuccess: () => {
+          tell(w.told.sent);
+          if (onClose()) land(to);
+        },
+      }),
+    );
   };
   return (
     <Panel

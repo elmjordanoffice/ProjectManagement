@@ -58,6 +58,7 @@ export function LookBackPanel({ read, acts, w, onClose }: Props) {
       open
       onClose={onClose}
       title={w.look.label}
+      about={read.of.decision.question}
       foot={
         <Foot error={lookBack.error}>
           <Go wide onPress={() => void save()} waiting={lookBack.isPending} notYet={!look.which || (look.which === 'day' && !look.day) ? w.look.missing : null}>
@@ -95,6 +96,7 @@ export function AskPanel({ read, acts, w, onClose }: Props) {
       fills
       onClose={onClose}
       title={w.askPanel.title}
+      about={read.of.decision.question}
       foot={
         <Foot error={ask.error}>
           <Go wide onPress={() => save(read.leads)} waiting={ask.isPending && ask.variables?.ask === read.leads} notYet={missing}>
@@ -144,6 +146,7 @@ export function RiskPanel({ read, acts, w, onClose }: Props) {
       open
       onClose={onClose}
       title={w.riskPanel.title}
+      about={read.of.decision.question}
       foot={
         <Foot error={raise.error}>
           <Go wide onPress={save} waiting={raise.isPending} notYet={title.trim() ? null : w.riskPanel.missing}>
@@ -166,7 +169,7 @@ export function SettlePanel({ read, acts, w, onClose }: Props) {
   const { decision, issue } = read.of;
   const chosen = decision.chosen;
   const [note, setNote] = useState(
-    interpolate(m.money.decisions.settleNote, { date: formatDate(locale, decision.decidedOn!, 'long'), option: chosen ? optionLabel(locale, chosen).replace(/[.]$/, '') : '', reason: decision.reason ?? '' }).slice(0, 1000),
+    interpolate(m.money.decisions.settleNote, { date: formatDate(locale, decision.decidedOn!, 'long'), option: chosen ? optionLabel(locale, chosen).replace(/[.]$/, '') : '', reason: decision.reason ?? '' }).trim().slice(0, 1000),
   );
   const { settle } = acts;
   const save = () => note.trim() && !settle.isPending && settle.mutate({ findingId: issue!.id, version: issue!.version, note: note.trim() }, { onSuccess: () => (tell(w.settle.done), onClose()) });
@@ -175,6 +178,7 @@ export function SettlePanel({ read, acts, w, onClose }: Props) {
       open
       onClose={onClose}
       title={w.settle.title}
+      about={read.of.decision.question}
       foot={
         <Foot error={settle.error}>
           <Go wide onPress={save} waiting={settle.isPending} notYet={note.trim() ? null : w.settle.missing}>
@@ -200,7 +204,7 @@ export function DropPanel({ read, acts, w, onClose }: Props) {
   const options = read.of.options.filter((o) => o.origin !== 'code');
   const { removeOption } = acts;
   return (
-    <Panel open onClose={onClose} title={w.menu.drop}>
+    <Panel open onClose={onClose} title={w.menu.drop} about={read.of.decision.question}>
       <View role="list" style={{ paddingBottom: 12, gap: 14 }}>
         {options.map((o) => (
           <View key={o.id} role="listitem" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -219,13 +223,14 @@ export function DropPanel({ read, acts, w, onClose }: Props) {
 }
 
 /** A question that isn't needed after all. It is asked once more, because nothing brings it back. */
-export function RemovePanel({ acts, w, onClose, onGone }: Omit<Props, 'read'> & { onGone: () => void }) {
+export function RemovePanel({ read, acts, w, onClose, onGone }: Props & { onGone: () => void }) {
   const { remove } = acts;
   return (
     <Panel
       open
       onClose={onClose}
       title={w.removeAsk.title}
+      about={read.of.decision.question}
       foot={
         <Foot error={remove.error}>
           <Go wide waiting={remove.isPending} onPress={() => remove.mutate(undefined, { onSuccess: onGone })}>

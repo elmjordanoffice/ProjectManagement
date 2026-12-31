@@ -120,7 +120,7 @@ export function WaitsWeb({ promises, pieces, head, words, onPerson }: WaitsWebPr
                     <Words weight="600" record tight>
                       {p.name}
                     </Words>
-                    <Words as="note">
+                    <Words as="note" balance>
                       {p.state}
                       {first && !follows && own.has(first) ? <Words tone="mute">{words.afterOf(nameOf(first))}</Words> : null}
                     </Words>

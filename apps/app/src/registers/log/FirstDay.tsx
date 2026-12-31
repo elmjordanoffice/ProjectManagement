@@ -25,6 +25,8 @@ export function FirstDay({ page, w, onAdd }: { page: LogPage; w: RiskPageWords; 
   );
   const running = page.drafting || start.isPending;
   const phone = layout === 'phone';
+  // Nothing more comes into an archived project, so nothing is promised of it.
+  if (project?.archivedOn) return <Brief name={w.title} top={<LargeThing says={headlines.risks.noneEver({ locale, today: page.log.today })} />} />;
   return (
     <Brief
       name={w.title}

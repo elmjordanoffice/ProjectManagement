@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
 import { E2E_DB, SERVER_ENV } from '../server-env';
-import { answerTo, DEMO, USERS, expectAccessible, expectPage, heading, mainNav, openFromSidebar, presetLook, said, signedIn, signInAs, tile, todayLink, trpc } from './helpers';
+import { answerTo, confirmRegisters, DEMO, USERS, expectAccessible, expectPage, heading, mainNav, openFromSidebar, presetLook, said, signedIn, signInAs, startRegisters, tile, todayLink, trpc } from './helpers';
 
 /**
  * The team's conversation on the Qamar patient portal (docs/conversation.md section 14.3: CV1 to CV3, CV5 and CV6), on
@@ -257,6 +257,8 @@ test('what the conversation says of a record stands on the record’s own page f
   await expect(message(layla, 'This is what holds messaging up')).toBeInViewport();
 
   // Yousef's own risk, linked to Sami's words, says so to Yousef, and nothing at all to the sponsor, who reads it too.
+  await startRegisters(layla.request);
+  await confirmRegisters(layla.request, ['risks']);
   const { entries } = await trpc<{ entries: { id: string; title: string }[] }>(layla.request, 'registers.entries', { projectId: DEMO.project, view: 'risks' }, 'query');
   const risk = entries.find((e) => e.title === 'The production environment is late because hosting is not approved.')!;
   const { messages } = await trpc<{ messages: { id: string; words: string | null }[] }>(layla.request, 'conversation.page', { projectId: DEMO.project }, 'query');
@@ -302,8 +304,138 @@ test('Layla takes the words a commitment was made from off it, once she is asked
   await layla.context().close();
 });
 
+test('a file that goes up is told as it starts and once it is there, and one that couldn’t go up says so', async ({ browser }) => {
+  const hana = await open(browser, 'hana', '/run/conversation');
+  const told = (words: RegExp) => hana.getByRole('status').filter({ hasText: words });
+  const attach = async () => {
+    const chooser = hana.waitForEvent('filechooser');
+    await hana.getByRole('button', { name: 'Attach a file or a photo' }).click();
+    await (await chooser).setFiles({ name: 'clinics.txt', mimeType: 'text/plain', buffer: Buffer.from('Zarqa, Irbid, Amman') });
+  };
+  await expect(box(hana)).toBeVisible();
+  await hana.route('**/conversation/files', (route) => route.abort());
+  await attach();
+  await expect(hana.getByRole('alert').filter({ hasText: 'couldn’t be sent' })).toContainText('clinics.txt');
+  await expect(told(/clinics\.txt/)).toHaveCount(0);
+  await hana.unroute('**/conversation/files');
+
+  let go = () => undefined as void;
+  const held = new Promise<void>((resolve) => (go = resolve));
+  await hana.route('**/conversation/files', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await attach();
+  await expect(told(/Uploading .?clinics\.txt/)).toHaveCount(1);
+  go();
+  await expect(told(/clinics\.txt.? is attached\./)).toHaveCount(1);
+  await hana.getByRole('button', { name: /^Take .?clinics\.txt.? out$/ }).click();
+  await expect(hana.getByRole('main').getByText('clinics.txt')).toHaveCount(0);
+  await hana.context().close();
+});
+
+test('Layla keeps the whiteboard’s photo with the project from its message, once; its page leads back to the message for who reads both, and tells the sponsor nothing of it', async ({ browser }) => {
+  const KEEP = 'Save in the archive';
+  const photo = (page: Page) => message(page, 'The whiteboard from this morning');
+  const ways = async (page: Page, of: Locator) => {
+    await of.hover();
+    await of.getByRole('button', { name: 'More' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Copy the link' })).toBeVisible();
+  };
+  // The team is offered neither.
+  const yousef = await open(browser, 'yousef', '/run/conversation');
+  await ways(yousef, photo(yousef));
+  await expect(yousef.getByRole('menuitem', { name: KEEP })).toHaveCount(0);
+  await yousef.keyboard.press('Escape');
+  await photo(yousef).getByRole('button', { name: /^Photo: / }).click();
+  await expect(yousef.getByRole('dialog').getByRole('button', { name: 'Download' })).toBeVisible();
+  await expect(yousef.getByRole('dialog').getByRole('button', { name: KEEP })).toHaveCount(0);
+  await yousef.context().close();
+
+  const layla = await open(browser, 'layla', '/run/conversation');
+  await ways(layla, photo(layla));
+  await layla.getByRole('menuitem', { name: KEEP }).click();
+  const panel = layla.getByRole('dialog', { name: KEEP });
+  await expect(panel).toContainText('A copy of its own in Documents, which stays if the message is removed.');
+  // A picture is found by what is said of it alone.
+  await expect(panel.getByRole('button', { name: 'Save', exact: true })).toHaveAccessibleDescription('Say in a few words what it is first');
+  await panel.getByRole('textbox', { name: 'Its name' }).fill('The booking flow on the whiteboard');
+  await panel.getByRole('textbox', { name: 'In a few words, what is it?' }).fill('The booking flow as it was drawn with the clinicians.');
+  await panel.getByRole('checkbox', { name: 'The sponsor' }).click();
+  await expectAccessible(layla);
+  await panel.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(panel).toHaveCount(0);
+  await expect(said(layla, 'Saved in the archive.').first()).toBeVisible();
+
+  // Asked for again, from the photo itself, it is there already: nothing is filled in, and it opens.
+  await photo(layla).getByRole('button', { name: /^Photo: / }).click();
+  await layla.getByRole('dialog').getByRole('button', { name: KEEP }).click();
+  await expect(panel).toContainText('This file is in the archive already.');
+  await expect(panel.getByRole('textbox')).toHaveCount(0);
+  await panel.getByRole('link', { name: 'Open it' }).click();
+  await expectPage(layla, 'The booking flow on the whiteboard');
+  const kept = new URL(layla.url()).pathname;
+  const from = (page: Page) => page.getByRole('main').getByRole('link', { name: 'From the team channel · 9 March 2027' });
+  await expect(from(layla)).toBeVisible();
+
+  const omar = await open(browser, 'omar', kept);
+  await expectPage(omar, 'The booking flow on the whiteboard');
+  await expect(omar.getByRole('main')).toContainText('The booking flow as it was drawn with the clinicians.');
+  await expect(from(omar)).toHaveCount(0);
+  await expect(omar.getByRole('main')).not.toContainText(/conversation|team channel/i);
+  await omar.context().close();
+
+  await from(layla).click();
+  await expect(layla).toHaveURL(/\/run\/conversation\?message=/);
+  await expect(photo(layla)).toBeInViewport();
+  await layla.context().close();
+});
+
+test('of a message with several files, Layla says which one she keeps', async ({ browser }) => {
+  const layla = await open(browser, 'layla', '/run/conversation');
+  for (const name of ['clinics', 'wards']) {
+    const chooser = layla.waitForEvent('filechooser');
+    await layla.getByRole('button', { name: 'Attach a file or a photo' }).click();
+    await (await chooser).setFiles({ name: `${name}.txt`, mimeType: 'text/plain', buffer: Buffer.from(`The ${name} of the pilot`) });
+    await expect(layla.getByRole('button', { name: new RegExp(`^Take .?${name}\\.txt.? out$`) })).toBeVisible();
+  }
+  await box(layla).fill('The two lists for the pilot.');
+  await layla.getByRole('button', { name: 'Send', exact: true }).click();
+  const lists = message(layla, 'The two lists for the pilot.');
+  await expect(lists.getByRole('button', { name: /^Download .?wards\.txt/ })).toBeVisible();
+  await lists.hover();
+  await lists.getByRole('button', { name: 'More' }).click();
+  await layla.getByRole('menuitem', { name: 'Save a file in the archive' }).click();
+  const panel = layla.getByRole('dialog', { name: 'Save in the archive' });
+  await expect(panel.getByRole('textbox', { name: 'Its name' })).toHaveValue('clinics');
+  await panel.getByRole('button', { name: /^Which file: / }).click();
+  await layla.getByRole('menuitemradio', { name: 'wards.txt' }).click();
+  await expect(panel.getByRole('textbox', { name: 'Its name' })).toHaveValue('wards');
+  await panel.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(panel).toHaveCount(0);
+  const { items, conversationFiles } = await trpc<{ items: { title: string }[]; conversationFiles: { fileName: string | null }[] }>(layla.request, 'archive.items', { projectId: DEMO.project }, 'query');
+  expect([items.filter((i) => ['clinics', 'wards'].includes(i.title)).map((i) => i.title), conversationFiles.map((f) => f.fileName).filter((n) => /clinics|wards/.test(n ?? ''))]).toEqual([['wards'], ['clinics.txt']]);
+  await layla.context().close();
+});
+
+test('an announcement that ends with a record and holds an address is read whole on Today', async ({ browser }) => {
+  const yousef = await open(browser, 'yousef', '/today');
+  await expect(heading(yousef, /needs? you/)).toBeVisible();
+  const ctx = await browser.newContext();
+  const layla = await signedIn(ctx.request, USERS.layla.email);
+  const { tasks } = await trpc<{ tasks: { id: string; name: string }[] }>(layla, 'plan.get', { projectId: DEMO.project }, 'query');
+  const { id, name } = tasks.find((t) => t.name === 'Set up development and test environments')!;
+  await trpc(layla, 'conversation.announce', { projectId: DEMO.project, id: randomUUID(), words: `The steps are on https://qamar.example/environments. Everything waits for this: ${RECORD_MARK}`, records: [{ type: 'plan_task', id }] }, 'mutation');
+  await ctx.close();
+  await yousef.reload();
+  const announced = yousef.getByRole('region', { name: 'Announcement' }).filter({ hasText: 'The steps are on' });
+  await expect(announced).toContainText(`Everything waits for this: ${name}`);
+  await expect(announced.getByRole('link', { name: /^https:\/\/qamar\.example\/environments/ })).toHaveAttribute('href', 'https://qamar.example/environments');
+  await yousef.context().close();
+});
+
 test('older messages that can’t be read say so where they were asked for, and the same button then reads them without a word of them read out', async ({ browser }) => {
-  // One person sends at most twenty in a minute, and a page holds fifty.
+  // One person sends at most twenty in a minute, and a page holds fifty, so what the other journeys read is further back after this one.
   for (const who of ['yousef', 'hana', 'layla'] as const) {
     const ctx = await browser.newContext();
     const request = await signedIn(ctx.request, USERS[who].email);
@@ -350,134 +482,4 @@ test('older messages that can’t be read say so where they were asked for, and 
   await expect(why).toHaveCount(0);
   await expect(log).not.toHaveAttribute('aria-busy');
   await layla.context().close();
-});
-
-test('a file that goes up is told as it starts and once it is there, and one that couldn’t go up says so', async ({ browser }) => {
-  const hana = await open(browser, 'hana', '/run/conversation');
-  const told = (words: RegExp) => hana.getByRole('status').filter({ hasText: words });
-  const attach = async () => {
-    const chooser = hana.waitForEvent('filechooser');
-    await hana.getByRole('button', { name: 'Attach a file or a photo' }).click();
-    await (await chooser).setFiles({ name: 'clinics.txt', mimeType: 'text/plain', buffer: Buffer.from('Zarqa, Irbid, Amman') });
-  };
-  await expect(box(hana)).toBeVisible();
-  await hana.route('**/conversation/files', (route) => route.abort());
-  await attach();
-  await expect(hana.getByRole('alert').filter({ hasText: 'couldn’t be sent' })).toContainText('clinics.txt');
-  await expect(told(/clinics\.txt/)).toHaveCount(0);
-  await hana.unroute('**/conversation/files');
-
-  let go = () => undefined as void;
-  const held = new Promise<void>((resolve) => (go = resolve));
-  await hana.route('**/conversation/files', async (route) => {
-    await held;
-    await route.continue();
-  });
-  await attach();
-  await expect(told(/Uploading .?clinics\.txt/)).toHaveCount(1);
-  go();
-  await expect(told(/clinics\.txt.? is attached\./)).toHaveCount(1);
-  await hana.getByRole('button', { name: /^Take .?clinics\.txt.? out$/ }).click();
-  await expect(hana.getByRole('main').getByText('clinics.txt')).toHaveCount(0);
-  await hana.context().close();
-});
-
-test('Layla keeps the whiteboard’s photo with the project from its message, once; its page leads back to the message for who reads both, and tells the sponsor nothing of it', async ({ browser }) => {
-  const KEEP = 'Keep in the archive';
-  const photo = (page: Page) => message(page, 'The whiteboard from this morning');
-  const ways = async (page: Page, of: Locator) => {
-    await of.hover();
-    await of.getByRole('button', { name: 'More' }).click();
-    await expect(page.getByRole('menuitem', { name: 'Copy the link' })).toBeVisible();
-  };
-  // The team is offered neither.
-  const yousef = await open(browser, 'yousef', '/run/conversation');
-  await ways(yousef, photo(yousef));
-  await expect(yousef.getByRole('menuitem', { name: KEEP })).toHaveCount(0);
-  await yousef.keyboard.press('Escape');
-  await photo(yousef).getByRole('button', { name: /^Photo: / }).click();
-  await expect(yousef.getByRole('dialog').getByRole('button', { name: 'Download' })).toBeVisible();
-  await expect(yousef.getByRole('dialog').getByRole('button', { name: KEEP })).toHaveCount(0);
-  await yousef.context().close();
-
-  const layla = await open(browser, 'layla', '/run/conversation');
-  await ways(layla, photo(layla));
-  await layla.getByRole('menuitem', { name: KEEP }).click();
-  const panel = layla.getByRole('dialog', { name: KEEP });
-  await expect(panel).toContainText('A copy of its own in Documents, which stays if the message is removed.');
-  // A picture is found by what is said of it alone.
-  await expect(panel.getByRole('button', { name: 'Keep it' })).toHaveAccessibleDescription('Say in a few words what it is first');
-  await panel.getByRole('textbox', { name: 'Its name' }).fill('The booking flow on the whiteboard');
-  await panel.getByRole('textbox', { name: 'In a few words, what is it?' }).fill('The booking flow as it was drawn with the clinicians.');
-  await panel.getByRole('checkbox', { name: 'The sponsor' }).click();
-  await expectAccessible(layla);
-  await panel.getByRole('button', { name: 'Keep it' }).click();
-  await expect(panel).toHaveCount(0);
-  await expect(said(layla, 'Kept in the archive.').first()).toBeVisible();
-
-  // Asked for again, from the photo itself, it is there already: nothing is filled in, and it opens.
-  await photo(layla).getByRole('button', { name: /^Photo: / }).click();
-  await layla.getByRole('dialog').getByRole('button', { name: KEEP }).click();
-  await expect(panel).toContainText('This file is in the archive already.');
-  await expect(panel.getByRole('textbox')).toHaveCount(0);
-  await panel.getByRole('link', { name: 'Open it' }).click();
-  await expectPage(layla, 'The booking flow on the whiteboard');
-  const kept = new URL(layla.url()).pathname;
-  const from = (page: Page) => page.getByRole('main').getByRole('link', { name: 'From the team channel · 9 March 2027' });
-  await expect(from(layla)).toBeVisible();
-
-  const omar = await open(browser, 'omar', kept);
-  await expectPage(omar, 'The booking flow on the whiteboard');
-  await expect(omar.getByRole('main')).toContainText('The booking flow as it was drawn with the clinicians.');
-  await expect(from(omar)).toHaveCount(0);
-  await expect(omar.getByRole('main')).not.toContainText(/conversation|team channel/i);
-  await omar.context().close();
-
-  await from(layla).click();
-  await expect(layla).toHaveURL(/\/run\/conversation\?message=/);
-  await expect(photo(layla)).toBeInViewport();
-  await layla.context().close();
-});
-
-test('of a message with several files, Layla says which one she keeps', async ({ browser }) => {
-  const layla = await open(browser, 'layla', '/run/conversation');
-  for (const name of ['clinics', 'wards']) {
-    const chooser = layla.waitForEvent('filechooser');
-    await layla.getByRole('button', { name: 'Attach a file or a photo' }).click();
-    await (await chooser).setFiles({ name: `${name}.txt`, mimeType: 'text/plain', buffer: Buffer.from(`The ${name} of the pilot`) });
-    await expect(layla.getByRole('button', { name: new RegExp(`^Take .?${name}\\.txt.? out$`) })).toBeVisible();
-  }
-  await box(layla).fill('The two lists for the pilot.');
-  await layla.getByRole('button', { name: 'Send', exact: true }).click();
-  const lists = message(layla, 'The two lists for the pilot.');
-  await expect(lists.getByRole('button', { name: /^Download .?wards\.txt/ })).toBeVisible();
-  await lists.hover();
-  await lists.getByRole('button', { name: 'More' }).click();
-  await layla.getByRole('menuitem', { name: 'Keep a file in the archive' }).click();
-  const panel = layla.getByRole('dialog', { name: 'Keep in the archive' });
-  await expect(panel.getByRole('textbox', { name: 'Its name' })).toHaveValue('clinics');
-  await panel.getByRole('button', { name: /^Which file: / }).click();
-  await layla.getByRole('menuitemradio', { name: 'wards.txt' }).click();
-  await expect(panel.getByRole('textbox', { name: 'Its name' })).toHaveValue('wards');
-  await panel.getByRole('button', { name: 'Keep it' }).click();
-  await expect(panel).toHaveCount(0);
-  const { items, conversationFiles } = await trpc<{ items: { title: string }[]; conversationFiles: { fileName: string | null }[] }>(layla.request, 'archive.items', { projectId: DEMO.project }, 'query');
-  expect([items.filter((i) => ['clinics', 'wards'].includes(i.title)).map((i) => i.title), conversationFiles.map((f) => f.fileName).filter((n) => /clinics|wards/.test(n ?? ''))]).toEqual([['wards'], ['clinics.txt']]);
-  await layla.context().close();
-});
-
-test('an announcement that ends with a record and holds an address is read whole on Today', async ({ browser }) => {
-  const yousef = await open(browser, 'yousef', '/today');
-  await expect(heading(yousef, /needs? you/)).toBeVisible();
-  const ctx = await browser.newContext();
-  const layla = await signedIn(ctx.request, USERS.layla.email);
-  const { tasks } = await trpc<{ tasks: { id: string; name: string }[] }>(layla, 'plan.get', { projectId: DEMO.project }, 'query');
-  const { id, name } = tasks.find((t) => t.name === 'Set up development and test environments')!;
-  await trpc(layla, 'conversation.announce', { projectId: DEMO.project, id: randomUUID(), words: `The steps are on https://qamar.example/environments. Everything waits for this: ${RECORD_MARK}`, records: [{ type: 'plan_task', id }] }, 'mutation');
-  await ctx.close();
-  await yousef.reload();
-  const announced = yousef.getByRole('region', { name: 'Announcement' });
-  await expect(announced).toContainText(`Everything waits for this: ${name}`);
-  await expect(announced.getByRole('link', { name: /^https:\/\/qamar\.example\/environments/ })).toHaveAttribute('href', 'https://qamar.example/environments');
-  await yousef.context().close();
 });

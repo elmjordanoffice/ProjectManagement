@@ -1,12 +1,13 @@
 import { callDayWords, isolate, type Locale } from '@almodeer/i18n';
 import type { StyleWeight } from '@almodeer/tokens';
 
-/** What leaves a brief for a call, on paper or as text: what is asked and answered, and what each side owes. Nothing about a colleague, no forecast, and nothing that is the manager's alone. */
+/** What leaves a brief, on paper or as text: what is asked and answered on a call, and what each side owes. No lateness, no forecast, and nothing that is the manager's alone. */
 export interface CallPaper {
   title: string;
   day: string;
   who: string;
   questions: { title: string; from: readonly string[]; answer: string | null }[];
+  /** `day` is what a row stands on: its date, or the clause of what has none. Either it or the note may be empty. */
   lists: { title: string; rows: { day: string; name: string; note: string }[] }[];
 }
 
@@ -20,7 +21,7 @@ const joined = (locale: Locale, from: readonly string[]) => from.join(locale ===
 export function callText(locale: Locale, of: CallPaper): string {
   const w = callDayWords(locale, '');
   const questions = of.questions.map((q, i) => `${i + 1}. ${q.title}${q.from.length ? ` (${joined(locale, q.from)})` : ''}${q.answer ? ` ${w.answered(q.answer)}.` : ''}`);
-  const lists = of.lists.flatMap((list) => ['', list.title, ...list.rows.map((row) => `${row.day}  ${named(row.name)}. ${row.note}`)]);
+  const lists = of.lists.flatMap((list) => ['', list.title, ...list.rows.map((row) => `${row.day ? `${row.day}  ` : ''}${named(row.name)}.${row.note ? ` ${row.note}` : ''}`)]);
   return plain([of.title, of.day, ...(of.who ? [of.who] : []), ...(questions.length ? ['', ...questions] : []), ...lists].join('\n'));
 }
 
@@ -34,7 +35,7 @@ export function callHtml(locale: Locale, of: CallPaper, family: (script: Locale,
     .map((q, i) => `<li><span class="n">${i + 1}</span><div>${line(q.title)}${q.from.length ? `<p class="mute">${escape(joined(locale, q.from))}</p>` : ''}${q.answer ? `<p class="b">${escape(w.answered(isolate(q.answer)))}</p>` : ''}</div></li>`)
     .join('');
   const lists = of.lists
-    .map((list) => `<h2>${escape(list.title)}</h2><ul class="days">${list.rows.map((row) => `<li><span class="b">${escape(row.day)}</span><div>${line(named(row.name))}<p class="mute">${escape(row.note)}</p></div></li>`).join('')}</ul>`)
+    .map((list) => `<h2>${escape(list.title)}</h2><ul class="days">${list.rows.map((row) => `<li><span class="b">${escape(row.day)}</span><div>${line(named(row.name))}${row.note ? `<p class="mute">${escape(row.note)}</p>` : ''}</div></li>`).join('')}</ul>`)
     .join('');
   return `<!doctype html>
 <html lang="${locale}" dir="${ar ? 'rtl' : 'ltr'}">

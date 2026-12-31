@@ -5,7 +5,7 @@ import { around, kickoff, lists, type Kickoff } from '../answers/plans';
 import sources from '../answers/planSources.json';
 import { portal } from '../answers/documents';
 import { said } from '../answers/contract';
-import { Refused, served, type Answers } from '../served';
+import { onceAsked, Refused, served, type Answers } from '../served';
 
 type One = Kickoff['drafts'][number];
 type Kind = One['kind'];
@@ -49,6 +49,12 @@ const kept = (from: Kickoff): Answers => {
   };
 };
 
+/** Each answer to marking it waits to be let through: it is refused once, and then taken. */
+const refusedOnce = () => {
+  let asked = 0;
+  return onceAsked(() => ((asked += 1) === 1 ? new Refused('INTERNAL_SERVER_ERROR') : { ok: true }));
+};
+
 const sent = inDraft(both, 'client_email', { sentOn: '2027-01-18', sentBy: 'Layla Haddad' });
 const failed = (of: Kickoff, kind: Kind) => put(of, kind, (d) => ({ ...d, run: { status: 'failed', errorCode: 'unavailable' } }));
 const running = (of: Kickoff) => ({ ...of, drafts: of.drafts.map((d) => ({ ...d, run: { status: 'running' as const, errorCode: null } })) });
@@ -87,6 +93,7 @@ export default {
   slides: page(kept(both)),
   email: page(kept(both), true),
   sent: page(got(sent), true),
+  sentLate: page({ ...kept(both), 'kickoff.markSent': refusedOnce() }, true),
   arabic: page(kept(arabic)),
   arabicEmail: page(kept(arabic), true),
   /** Deputy wrote a value that no source gives. */

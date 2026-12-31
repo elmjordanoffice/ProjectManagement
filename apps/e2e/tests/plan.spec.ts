@@ -1175,7 +1175,7 @@ test('the project manager reads the plan with unfinished work from today, moves 
   const named = (name: string) => list.getByRole('listitem').filter({ hasText: name });
   await expect(named(SDD).first()).toContainText(/What is left starts 10\sMar/);
   await expect(named('Solution design accepted').first()).toContainText('Moves with what it waits for');
-  await expect(named('Solution design accepted').last()).toContainText(/Due 7\sMar · planned 4\sApr · Already missed/);
+  await expect(named('Solution design accepted').last()).toContainText(/Due 7\sMar\s· planned 4\sApr\s· Already missed/);
   await list.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(list).toHaveCount(0);
   // Nothing changes until the move is made.
@@ -1246,7 +1246,7 @@ test('the sponsor sees Go-live’s forecast but is not offered the move; a clien
   await expect(owed.getByRole('listitem').filter({ hasText: /^Go-\u2060?live/ })).toHaveText(/^Go-\u2060?live\s*31\sAug$/);
   await expect(owed).not.toContainText(/8\sDec/);
   // What is done stands apart from what is still owed, so the count in the page's words is the list's.
-  await expect(owed.getByRole('list', { name: 'Sarab Systems owes you' }).getByRole('listitem')).toHaveCount(7);
+  await expect(owed.getByRole('list', { name: 'From Sarab Systems' }).getByRole('listitem')).toHaveCount(7);
   await expect(owed.getByRole('list', { name: 'Done' })).toContainText(/Project kick-\u2060?off\s*17\sJan/);
 });
 

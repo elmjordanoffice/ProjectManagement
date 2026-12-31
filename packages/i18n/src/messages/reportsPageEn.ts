@@ -110,7 +110,9 @@ export const reportsPageEn = {
   own: {
     name: 'A report of your own',
     ask: 'Ask in your own words, and it becomes a table that you can keep.',
-    go: 'Ask for one',
+    /** Without Deputy, and while the kept ones couldn't be read. */
+    choose: 'Choose what it counts, and it becomes a table that you can keep.',
+    go: 'Make one',
     all: 'See the reports kept',
     reader: 'Tables that the project manager kept for the team.',
     by: 'Kept by {name}',

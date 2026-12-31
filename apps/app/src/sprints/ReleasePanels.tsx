@@ -56,6 +56,7 @@ export function ReleasePanel({ w, milestones, failed, release, nextNumber, onClo
       open
       onClose={onClose}
       title={release ? one.change : addRelease}
+      about={release ? releaseLabel(locale, release) : undefined}
       fills
       foot={
         <>

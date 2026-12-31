@@ -3,27 +3,31 @@ import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { calendarDaysBetween, type BriefSection } from '@almodeer/domain';
-import { callDayWords, clauseLabel, dayWords, deliveryWords, formatPercent, interpolate, isolate, madeWords, names, pluralise, slipLateness } from '@almodeer/i18n';
-import { Act, Acts, BackTo, Band, Brief, Col, Cols, DatedRow, Facts, Heading, LargeThing, Lines, Loading, NotLoaded, NotSaved, Pile, Row, Rows, Second, useInFrame, useLook, usePage, Words } from '../../kit';
-import { itemDetails } from '../../commitments/briefDetails';
-import { briefDocument, briefHtml, briefText, itemName } from '../../commitments/briefText';
-import { briefTitle, briefWho } from '../../commitments/briefWords';
+import { callDayWords, dayWords, deliveryWords, formatPercent, headlines, interpolate, isolate, madeWords, names, pluralise, slipLateness, type HeadlineSaid } from '@almodeer/i18n';
+import { Act, Acts, BackTo, Band, Brief, Col, Cols, DatedRow, Facts, Heading, LargeThing, Lines, Loading, Locked, NotLoaded, NotSaved, Row, Rows, Second, useInFrame, useLook, usePage, Words } from '../../kit';
+import { briefTitle, itemName } from '../../commitments/briefWords';
 import { isManagerRole, type Brief as Meeting, type BriefItem } from '../../commitments/data';
-import { estimateStatus, reasonText } from '../../commitments/estimate';
+import { estimateStatus, reasonText } from '../../commitments/estimateWords';
 import { useTRPC, useTRPCClient } from '../../lib/trpc';
 import { usePlanLive } from '../../plan/data';
 import { useTaskSheet } from '../../plan/TaskSheet';
+import { ENTRY_PLACE, registerHref } from '../../registers/registerHref';
 import { PAGE_HREF } from '../../shell/navOrder';
 import { useGoOn } from '../../state/goOn';
 import { useSession } from '../../state/session';
+import { lookFamily } from '../../theme/fonts';
 import { NotYours, useToToday } from './CallBrief';
+import { Beside, OwedList, roomForTwo } from './Owed';
+import { callHtml, callText } from './paper';
+import { meetingSheet, sheetPaper, type Asked } from './sheet';
 import { Tools } from './Tools';
 import { TopicBody, useMeeting } from './Topic';
 
 /**
- * The brief for a meeting (docs/commitments.md section 7), composed from the project as it is now: the one difficult topic
- * first, as its large thing, then what each side waits for and owes, and what is still to decide. It names colleagues and
- * says what is late, so it is for the managers' own eyes.
+ * The brief for a meeting (docs/commitments.md section 7), composed from the project as it is now. What stands open is a
+ * sheet that may lie on the table: what each side owes and by which day, and what the contract asks of each. Print and Copy
+ * take that and nothing else. The one difficult topic, whose each piece is, how far it is and what is late are the
+ * manager's, behind the closed row. As on a call, the sidebar is folded and a phone's bar has no forecast.
  */
 export function MeetingBrief({ id }: { id: string }) {
   const { projectRole } = useSession();
@@ -38,23 +42,38 @@ export function MeetingBrief({ id }: { id: string }) {
 }
 
 function NoMeeting({ name, back, read }: { name: string; back: ReturnType<typeof useToToday>; read: ReturnType<typeof useMeeting> }) {
-  useInFrame({ name, back: { words: back.words, href: back.href! } });
+  useInFrame({ name, back: { words: back.words, href: back.href! }, shared: true });
   return <Brief name={name} waiting back={<BackTo {...back} />} top={read.isError ? <NotLoaded error={read.error} onRetry={() => void read.refetch()} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'title' }, { kind: 'drawing', height: 160 }, { kind: 'rows', count: 4 }]} />} />;
+}
+
+/** What the sheet comes to: how many each side owes, or how much of the team's own work ends soon. */
+function sheetSays({ sheet, today }: Meeting, locale: 'en' | 'ar'): HeadlineSaid {
+  const at = { locale, today };
+  const [we, they] = [sheet.weOwe.length, sheet.theyOwe.length];
+  const says = headlines.meeting;
+  if (sheet.until) return they ? says.team(at, { n: they, by: sheet.until }) : says.teamFree(at, { by: sheet.until });
+  if (we && they) return says.both(at, { we, they });
+  if (we) return says.we(at, { n: we });
+  if (they) return says.they(at, { n: they });
+  return sheet.asks.ours.length + sheet.asks.theirs.length ? says.undated(at) : says.none(at);
 }
 
 function TheMeeting({ brief }: { brief: Meeting }) {
   const { layout, locale, m } = useLook();
   const { today } = brief;
   const w = callDayWords(locale, today);
+  const say = dayWords(locale, today);
   const back = useToToday();
   const phone = layout === 'phone';
   const name = briefTitle(locale, m, brief);
-  useInFrame({ name, back: { words: back.words, href: back.href! } });
-  const { topic } = brief;
-  const says = topic === null ? w.meeting.none : topic.by === 'deputy' && topic.state === 'working' ? w.meeting.working : w.meeting.topic;
-  const document = () => briefDocument(locale, m, brief, (item) => itemDetails(locale, m, item, brief.sides, today));
-  const tools = <Tools title={name} text={() => briefText(document())} html={() => briefHtml(document())} />;
-  const say = dayWords(locale, today);
+  useInFrame({ name, back: { words: back.words, href: back.href! }, shared: true });
+  const sheet = meetingSheet(locale, m, brief);
+  const paper = sheetPaper(locale, m, brief);
+  const tools = <Tools title={name} text={() => callText(locale, paper)} html={() => callHtml(locale, paper, lookFamily)} />;
+  const two = roomForTwo(today, sheet.first.of, sheet.second.of);
+  const owed = [sheet.first, sheet.second].map(({ title, of }) => (of.length ? <Owes key={title} title={title} of={of} two={two} today={today} /> : null));
+  const asks = sheet.asks.map(({ title, of }) => (of.length ? <Asks key={title} title={title} of={of} /> : null));
+  const rows = [owed, asks].filter((pair) => pair.some((part) => part !== null));
   return (
     <Brief
       name={name}
@@ -71,67 +90,110 @@ function TheMeeting({ brief }: { brief: Meeting }) {
       }
       top={
         <>
-          <LargeThing says={{ lines: [says.one, says.two] }} />
-          <View style={{ marginTop: phone ? 20 : 28 }}>
-            <TopicBody brief={brief} size="title" />
-          </View>
+          <LargeThing says={sheetSays(brief, locale)} />
+          <Words tone="mute" style={{ marginTop: 8 }}>
+            {w.asOfOf(today)}
+          </Words>
         </>
       }
     >
-      <Band>
-        <Sections brief={brief} />
-        <Foot brief={brief} tools={phone ? tools : null} />
+      <Band close>
+        {rows.map(([one, other], i) => (
+          <View key={i} style={{ marginTop: phone ? 28 : 40 }}>
+            <Beside one={one} other={other} />
+          </View>
+        ))}
+        <Private brief={brief} tools={phone ? tools : null} first={!rows.length} />
       </Band>
     </Brief>
   );
 }
 
-/** What they wait for and what the reader owes them, beside what they owe and what is still open. A part with nothing in it isn't there. */
-function Sections({ brief }: { brief: Meeting }) {
-  const { locale } = useLook();
-  const { wide } = usePage();
-  const has = (section: BriefSection) => brief.sections[section].length > 0;
-  const ours = (['waiting', 'owe'] as const).filter(has);
-  const theirs = (['theyOwe', 'decisions'] as const).filter(has);
-  if (!ours.length && !theirs.length) return <Words tone="mute">{callDayWords(locale, brief.today).meeting.empty}</Words>;
-  const pile = (sections: readonly BriefSection[]) => (
-    <Pile>
-      {sections.map((section) => (
-        <Section key={section} brief={brief} section={section} />
-      ))}
-    </Pile>
-  );
+/** One side's list on the sheet. Each opens where it is kept. */
+function Owes({ title, of, two, today }: { title: string; of: Parameters<typeof OwedList>[0]['of']; two: boolean; today: string }) {
+  const sheet = useTaskSheet();
+  return <OwedList title={title} of={of} two={two} today={today} to={(o) => (o.kind === 'task' ? { onPress: () => sheet.open(o.id) } : { href: registerHref(ENTRY_PLACE.dependency, o.id) })} />;
+}
+
+/** What the contract asks of one side with no day of its own, in its own words. */
+function Asks({ title, of }: { title: string; of: readonly Asked[] }) {
   return (
-    <Cols>
-      {ours.length ? <Col of={theirs.length ? 7 : 8}>{pile(ours)}</Col> : null}
-      {theirs.length ? (
-        <Col of={ours.length ? 5 : 8}>
-          <View style={{ paddingStart: wide && ours.length ? 40 : 0 }}>{pile(theirs)}</View>
-        </Col>
-      ) : null}
-    </Cols>
+    <View role="region" aria-label={title}>
+      <Heading size="name">{title}</Heading>
+      <Rows>
+        {of.map(({ id, name, when, clause }) => (
+          <Row key={id} plain name={name} note={<Facts of={[when && isolate(when), clause]} />} />
+        ))}
+      </Rows>
+    </View>
   );
 }
 
-function Section({ brief, section }: { brief: Meeting; section: BriefSection }) {
+/** The manager's own part: the one difficult topic, then where each thing stands. Closed each time the page opens. */
+function Private({ brief, tools, first }: { brief: Meeting; tools: ReactNode; /** Nothing stands over it. */ first: boolean }) {
+  const { c, layout } = useLook();
+  const phone = layout === 'phone';
+  return (
+    <View style={{ marginTop: phone ? 20 : 28 }}>
+      <View style={{ borderTopWidth: first ? 0 : 1, borderColor: c.hair }}>
+        <Locked>
+          <View style={{ paddingTop: 4, paddingBottom: 8, gap: phone ? 28 : 36 }}>
+            <TopicBody brief={brief} size="title" />
+            <Stands brief={brief} />
+          </View>
+        </Locked>
+      </View>
+      <Foot brief={brief} tools={tools} />
+    </View>
+  );
+}
+
+/** Whose each piece is, how far it is and what holds it up: ours beside theirs, then what is still open. */
+function Stands({ brief }: { brief: Meeting }) {
+  const { locale } = useLook();
+  const { wide } = usePage();
+  const w = callDayWords(locale, brief.today).meeting;
+  const parts = [
+    <Section key="ours" brief={brief} title={w.stands.ours} of={['waiting', 'owe']} />,
+    <Section key="theirs" brief={brief} title={brief.with === 'team' ? w.stands.team : w.stands.theirs} of={['theyOwe']} />,
+  ].filter(({ props }) => itemsOf(brief, props.of).length > 0);
+  const open = itemsOf(brief, ['decisions']).length > 0;
+  return (
+    <>
+      {parts.length ? (
+        <Cols>
+          {parts.map((part, i) => (
+            <Col key={part.key} of={parts.length > 1 ? 6 : 8} narrow={12}>
+              <View style={{ paddingStart: wide && i ? 40 : 0 }}>{part}</View>
+            </Col>
+          ))}
+        </Cols>
+      ) : null}
+      {open ? <Section brief={brief} title={w.open} of={['decisions']} /> : null}
+    </>
+  );
+}
+
+/** What of these parts has something of ours to say. What the contract asks stands on the sheet. */
+const itemsOf = (brief: Meeting, sections: readonly BriefSection[]) => sections.flatMap((section) => brief.sections[section]).filter((item) => item.source !== 'obligation');
+
+function Section({ brief, title, of }: { brief: Meeting; title: string; of: readonly BriefSection[] }) {
   const { locale, m } = useLook();
-  const heading = interpolate(m.brief.sections[section], { who: briefWho(locale, m, brief) });
-  const items = brief.sections[section];
-  const more = brief.more[section];
+  const items = itemsOf(brief, of);
+  const more = of.reduce((sum, section) => sum + brief.more[section], 0);
   // What has a day comes first, soonest at the top; the server has already chosen what is worth raising.
   const dated = items.filter((item) => item.source === 'commitment').sort((a, b) => dayOf(a).localeCompare(dayOf(b)));
+  const issues = items.filter((item) => item.source === 'finding');
   return (
-    <View role="region" aria-label={heading}>
-      <Heading size="name">{heading}</Heading>
+    <View role="region" aria-label={title}>
+      <Heading size="name">{title}</Heading>
       <Rows>
         {dated.map((item) => (
-          <Owes key={item.ref} item={item} today={brief.today} two={dated.some((one) => one.otherDue && !one.delivered)} />
+          <StandsRow key={item.ref} item={item} today={brief.today} two={dated.some((one) => one.otherDue && !one.delivered)} />
         ))}
-        {items
-          .filter((item) => item.source !== 'commitment')
-          .map((item) => (
-            <Undated key={item.ref} item={item} />
-          ))}
+        {issues.map((item) => (
+          <Row key={item.ref} plain name={itemName(item)} note={<Facts of={[m.findings.kinds[item.kind], m.findings.severity[item.severity]]} />} open={{ href: `${PAGE_HREF.documents}/review?tab=issues` }} />
+        ))}
       </Rows>
       {more > 0 ? (
         <Words as="note" tone="mute" style={{ marginTop: 10 }}>
@@ -142,13 +204,13 @@ function Section({ brief, section }: { brief: Meeting; section: BriefSection }) 
   );
 }
 
-type Owed = Extract<BriefItem, { source: 'commitment' }>;
+type Piece = Extract<BriefItem, { source: 'commitment' }>;
 
 /** The day a piece stands on: when it is due, or when it was handed over. */
-const dayOf = (item: Owed) => item.delivered?.on ?? item.due;
+const dayOf = (item: Piece) => item.delivered?.on ?? item.due;
 
 /** Someone's piece of work: when it is due, whose it is, and what its owner last said of it. */
-function Owes({ item, today, two }: { item: Owed; today: string; two: boolean }) {
+function StandsRow({ item, today, two }: { item: Piece; today: string; two: boolean }) {
   const { locale, m } = useLook();
   const sheet = useTaskSheet();
   const { delivered } = item;
@@ -179,19 +241,9 @@ function Owes({ item, today, two }: { item: Owed; today: string; two: boolean })
   );
 }
 
-/** What the contract asks of one side with no day of its own, or an issue still open. */
-function Undated({ item }: { item: Exclude<BriefItem, Owed> }) {
-  const { locale, m } = useLook();
-  if (item.source === 'finding') {
-    const href = `${PAGE_HREF.documents}/review?tab=issues` as const;
-    return <Row plain name={itemName(item)} note={<Facts of={[m.findings.kinds[item.kind], m.findings.severity[item.severity]]} />} open={{ href }} />;
-  }
-  return <Row plain name={itemName(item)} note={<Lines of={[item.dueRule && isolate(item.dueRule), item.clause && clauseLabel(locale, item.clause)]} />} />;
-}
-
 /** The small ways at the foot. Deleting asks once more in its own place; a brief is composed from the project, so nothing else goes with it. */
 function Foot({ brief, tools }: { brief: Meeting; tools: ReactNode }) {
-  const { c, layout, locale, m } = useLook();
+  const { locale, m } = useLook();
   const trpc = useTRPC();
   const client = useTRPCClient();
   const qc = useQueryClient();
@@ -209,7 +261,7 @@ function Foot({ brief, tools }: { brief: Meeting; tools: ReactNode }) {
     },
   });
   return (
-    <View style={{ marginTop: layout === 'phone' ? 28 : 36, paddingTop: 12, borderTopWidth: 1, borderColor: c.hair, gap: 4 }}>
+    <View style={{ marginTop: 8, gap: 4 }}>
       {tools}
       {asked ? (
         <View role="group" aria-label={m.brief.deleteTitle}>

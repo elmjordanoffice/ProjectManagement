@@ -7,9 +7,9 @@
 import { bothDays } from './bothDays';
 import { dayOffText, soBy, type OffDay } from './dayOff';
 import { formatDate, formatNumber, interpolate, pluralise, type Locale } from './format';
-import { ar } from './messages/ar';
 import { slipAr } from './messages/slipAr';
 import { slipEn } from './messages/slipEn';
+import { arabicMillions, withCurrency } from './moneyFormat';
 import { isolateName, joinList } from './names';
 
 /** The same words, in the reader's language. */
@@ -214,20 +214,11 @@ export function slipMore(locale: Locale, count: number): { words: string; said: 
 
 /* ---------------------------------------------------------------- the post */
 
-/** A currency beside a whole figure, as Arabic counts it: «60,000 ريال», «308,654 ريالًا». */
-const COUNTED: Record<string, { few: string; many: string }> = { SAR: { few: 'ريالات', many: 'ريالًا' } };
-
 const unitsOf = (minor: bigint | string, digits: number) => Math.round(Number(BigInt(minor)) / 10 ** digits);
 
 /** A sum to the whole unit, with its currency: "SAR 406,500", «406,500 ريال». */
 export function slipSum(locale: Locale, minor: bigint | string, digits: number, currency: string): string {
-  const units = unitsOf(minor, digits);
-  const figure = formatNumber(locale, units);
-  if (locale === 'en') return `${currency}${NBSP}${figure}`;
-  const rule = new Intl.PluralRules('ar').select(Math.abs(units));
-  const counted = COUNTED[currency];
-  const word = (rule === 'few' && counted?.few) || (rule === 'many' && counted?.many) || (ar.money.budget.currency as Record<string, string>)[currency] || currency;
-  return `${figure}${NBSP}${word}`;
+  return withCurrency(locale, formatNumber(locale, unitsOf(minor, digits)), currency);
 }
 
 /** The same rounded where it is a million or more: "SAR 3.91M", «3.91 مليون ريال». `against` is what it is read beside: two sums that differ are never written alike. */
@@ -236,7 +227,7 @@ export function slipLargeSum(locale: Locale, minor: bigint | string, digits: num
   if (Math.abs(unitsOf(minor, digits)) < 1_000_000) return slipSum(locale, minor, digits, currency);
   if (against !== undefined && round(minor) === round(against) && unitsOf(minor, digits) !== unitsOf(against, digits)) return slipSum(locale, minor, digits, currency);
   const figure = formatNumber(locale, round(minor));
-  return locale === 'en' ? `${currency}${NBSP}${figure}M` : `${figure}${NBSP}مليون${NBSP}${(ar.money.budget.currency as Record<string, string>)[currency] ?? currency}`;
+  return locale === 'en' ? `${currency}${NBSP}${figure}M` : arabicMillions(figure, currency);
 }
 
 /**

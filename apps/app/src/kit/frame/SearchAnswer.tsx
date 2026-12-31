@@ -32,12 +32,6 @@ export function SearchAnswer({ reading, none, sentences, language, sources, judg
   useEffect(() => {
     if (came) tell(came, inApp ? undefined : language);
   }, [tell, came, inApp, language]);
-  const noted = unsaved ? w.unsaved : judged ? w.noted : null;
-  const before = useRef(noted);
-  useEffect(() => {
-    if (noted && noted !== before.current) tell(noted);
-    before.current = noted;
-  }, [tell, noted]);
   return (
     // Why there is no answer is in the app's own words, so it isn't said to be Deputy's.
     <AnswerComes when={reading ? null : came} still={still} role="region" aria-label={none ? w.outcome : m.ask.answerLabel} aria-busy={reading ? true : undefined} style={{ paddingTop: phone ? 18 : 14, paddingHorizontal: 12, paddingBottom: 6 }}>
@@ -51,7 +45,7 @@ export function SearchAnswer({ reading, none, sentences, language, sources, judg
       ) : null}
       {none ? (
         <>
-          <Words as="title" heading={2}>
+          <Words as={none.over ? 'name' : 'title'} heading={2}>
             {none.words}
           </Words>
           {none.why ? (
@@ -82,6 +76,24 @@ export function SearchAnswer({ reading, none, sentences, language, sources, judg
           ))}
         </View>
       ) : null}
+      <AnswerActs judged={judged} onJudge={onJudge} onRemove={onRemove} unsaved={unsaved} notice={notice} />
+    </AnswerComes>
+  );
+}
+
+/** Whether an answer helped, and removing the question; and that an answer was written by hand. */
+export function AnswerActs({ judged = null, onJudge, onRemove, unsaved = false, notice }: Partial<Pick<SearchAnswerProps, 'judged' | 'onJudge' | 'onRemove' | 'unsaved' | 'notice'>>) {
+  const { c, locale } = useLook();
+  const w = frameWords(locale).search;
+  const tell = useTell();
+  const noted = unsaved ? w.unsaved : judged ? w.noted : null;
+  const before = useRef(noted);
+  useEffect(() => {
+    if (noted && noted !== before.current) tell(noted);
+    before.current = noted;
+  }, [tell, noted]);
+  return (
+    <>
       {onJudge || onRemove ? (
         <View style={{ marginTop: 12 }}>
           <Acts>
@@ -117,7 +129,7 @@ export function SearchAnswer({ reading, none, sentences, language, sources, judg
           </Words>
         </View>
       ) : null}
-    </AnswerComes>
+    </>
   );
 }
 

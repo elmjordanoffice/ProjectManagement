@@ -41,6 +41,7 @@ import {
   CHANGE_QUOTE,
   DEMO,
   DESIGN_ACCEPTED,
+  DESIGN_DOCUMENT,
   USERS,
   confirmDates,
   confirmFacts,
@@ -63,6 +64,7 @@ import {
   signInAs,
   signatureRequest,
   startRegisters,
+  tieDesign,
   tile,
   trpc,
   whole,
@@ -87,6 +89,7 @@ import { archiveShots } from './archiveShots';
 import { forecastShots, releaseChancesShots } from './forecastShots';
 import { undoApplied, whatIfChancesShot, whatIfShots } from './whatIfShots';
 import { rehearsalShots } from './rehearsalShots';
+import { scheduleShots } from './scheduleShots';
 import { foresightBShots } from './foresightBShots';
 import { portfolioArchivedShots, portfolioShots } from './portfolioShots';
 import { benefitEndShots, benefitReportShots, benefitShots } from './benefitShots';
@@ -865,11 +868,15 @@ function contractShots(): Shot[] {
       '/today',
       async (p, ar) => {
         await at(p, ar, (m) => m.nav.spaces.today);
-        // What waits for the client's own answer leads their page, with the milestone it is about.
-        await expect(darkTile(p).getByText(drawn(DESIGN_ACCEPTED)).first()).toBeVisible();
+        // What waits for the client's own answer leads their page, by the deliverable it is, and their review of it waits for nothing.
+        await expect(darkTile(p).getByRole('heading', { name: DESIGN_DOCUMENT, exact: true })).toBeVisible();
+        await expect(p.getByRole('main')).toContainText(drawn(wordsOf(ar).m.partyDay.owed.freed));
       },
       'salma',
-      prepareWaitingDesign,
+      async (request) => {
+        await prepareWaitingDesign(request);
+        await tieDesign(request);
+      },
     ),
     // Its top, once every fact is checked and nothing that the contract leaves open waits.
     {
@@ -1421,11 +1428,24 @@ const SHOTS: Shot[] = [
     signedIn: true,
     path: briefPath,
     ready: async (p, ar) => {
-      const { m } = wordsOf(ar);
       await whole(p, ar ? 'اجتماع مع Qamar Health Cluster' : 'Meeting with Qamar Health Cluster');
-      // It opens with the one hard topic: what it is about, once Deputy has chosen it.
-      await expect(p.getByRole('heading', { level: 1, name: new RegExp(`^${m.callDay.meeting.topic.one}`) })).toBeVisible();
-      await expect(p.getByRole('main').getByRole('heading', { level: 2, name: REVIEW })).toBeVisible();
+      // What may lie on the table: what each side owes, and the rest closed.
+      await expect(p.getByRole('heading', { level: 1, name: ar ? /علينا .+ لنا$/ : /we owe .+ owed to us$/ })).toBeVisible();
+      await expect(p.getByRole('main').getByRole('button', { name: partsWords(localeOf(ar)).private, exact: true })).toBeVisible();
+    },
+  },
+  {
+    // The same with the manager's own part open: the hard topic by its name, once Deputy has chosen it, then where each thing stands.
+    name: 'brief-private',
+    signedIn: true,
+    path: briefPath,
+    ready: async (p, ar) => {
+      const main = p.getByRole('main');
+      const closed = main.getByRole('button', { name: partsWords(localeOf(ar)).private, exact: true });
+      await closed.click();
+      await expect(main.getByRole('heading', { level: 2, name: REVIEW })).toBeVisible();
+      await expect(main.getByRole('region', { name: wordsOf(ar).m.callDay.meeting.stands.ours })).toBeVisible();
+      await toTop(closed);
     },
   },
   {
@@ -1504,10 +1524,11 @@ const SHOTS: Shot[] = [
   ...answeredOfferShots(),
   // Phase 5c's portfolio, with Qamar lab results app still active, before the archive's last shots archive it.
   ...portfolioShots(),
-  // Phase 5b's benefits on Qamar lab results app, before the archive's shots archive it (docs/closure-and-portfolio.md section 5).
-  ...benefitShots(),
   // One Today across a person's projects, on the three projects as `pnpm db:seed` leaves them, before the archive's shots archive Qamar lab results app.
   ...todayAllShots(),
+  // Phase 5b's benefits on Qamar lab results app, before the archive's shots archive it (docs/closure-and-portfolio.md section 5). Some are of April:
+  // `dayIs` brings the day back and forgets what April recorded, so the shots after them still read the projects as they stand on 10 March.
+  ...benefitShots(),
   // The archive (step 3h-a) last of all: its fixture adds Qamar lab results app, which no shot before shows, and its last shots archive it.
   ...archiveShots(),
   // Phase 5's join: the Archived view with Qamar lab results app's benefits, once the archive's shots have archived it.
@@ -1519,6 +1540,8 @@ const SHOTS: Shot[] = [
   ...rehearsalShots(),
   // Phase 4b's Not heard yet and the private review, on the Qamar patient portal on 10 March 2027 (docs/foresight.md sections 8 and 9).
   ...foresightBShots(),
+  // The Schedule at work, and a task's panel, while the plan is still as seeded: a task is added and deleted again by the last of them.
+  ...scheduleShots(),
   // Phase 4a's What if after every shot of the Qamar patient portal's Schedule as seeded: its last shot applies a scenario.
   ...whatIfShots(),
   // Then the forecast's chances drawn: the scenario applied above undone, so the Schedule is as seeded, and the Qamar patient

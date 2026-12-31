@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { corner, placeColours } from '@almodeer/tokens';
-import { frameWords, interpolate, pluralise, spokenCount } from '@almodeer/i18n';
+import { frameWords, interpolate, projectCount, spokenCount } from '@almodeer/i18n';
 import { Face } from '../../drawings/marks';
-import { GoLiveLine } from '../../drawings/slip/GoLive';
+import { GoLiveLine, GoLiveRoom } from '../../drawings/slip/GoLive';
 import { Tooltip } from '../../ui';
 import { Icon, type IconComponent } from '../../ui/Icon';
 import { CaretUpDownIcon, MagnifyingGlassIcon, SidebarSimpleIcon } from '../../ui/icons';
@@ -110,6 +110,7 @@ function Head({ facts: { around }, opened, onOpen }: Pick<SidebarProps, 'facts' 
   const { words, record } = headOf(around, m);
   const count = around.kind === 'project' ? null : around.count;
   const dates = around.kind === 'project' ? around.goLive : null;
+  const coming = around.kind === 'project' && !!around.coming;
   const heard = heardAs(headSaid(around, locale, m, true));
   return (
     <Target
@@ -133,13 +134,13 @@ function Head({ facts: { around }, opened, onOpen }: Pick<SidebarProps, 'facts' 
       {count === null ? null : (
         <View aria-hidden style={{ marginTop: 2 }}>
           <Words as="small" weight="400" tone="mute">
-            {pluralise(locale, frameWords(locale).projects, count)}
+            {projectCount(locale, count)}
           </Words>
         </View>
       )}
-      {dates ? (
+      {dates || coming ? (
         <View aria-hidden style={{ marginTop: 12 }}>
-          <GoLiveLine {...dates} />
+          {dates ? <GoLiveLine {...dates} /> : <GoLiveRoom />}
         </View>
       ) : null}
     </Target>
