@@ -23,6 +23,8 @@ const Q6 = 'Who on the team is the slowest?';
 const Q7 = 'Write the client an email about the delay.';
 const Q8 = 'What do we know about scope disputes?';
 
+const DEMO_MARK = 'Demo, written by hand';
+
 let qlr = '';
 
 async function open(browser: Browser, who: keyof typeof USERS, project: string): Promise<Page> {
@@ -98,6 +100,8 @@ test('H18: where Deputy gives no answer, the lines the search Ask ran found lead
   // It never says that there is nothing, over what it found, and nobody is asked whether that helped: it isn't Deputy's.
   await expect(page.getByText('Nothing in the records you can read supports an answer.')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'It helped' })).toHaveCount(0);
+  // The mark of an answer written by hand for the demo stands over an answer only.
+  await expect(page.getByRole('button', { name: DEMO_MARK })).toHaveCount(0);
   // Beneath it, the results of the search Ask ran with Deputy's terms ("penalty", "late delivery"…), which the question's own words do not find.
   await expect(page.getByRole('option').filter({ hasText: 'Penalties under this clause shall not exceed 10% of the total fee.' })).toBeVisible();
   await expectAccessible(page);
@@ -113,6 +117,7 @@ test('H19: Ask refuses to compare or rate people, and to draft, in the words cod
   const page = await open(browser, 'layla', DEMO.project);
   const person = await ask(page, Q6, 'This project', 'outcome');
   await expect(person.getByText('Almodeer doesn’t compare people')).toBeVisible();
+  await expect(page.getByRole('button', { name: DEMO_MARK })).toHaveCount(0);
   await expectAccessible(page);
   await page.keyboard.press('Escape');
   const draft = await ask(page, Q7, 'This project', 'outcome');

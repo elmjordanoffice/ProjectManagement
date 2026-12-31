@@ -72,8 +72,9 @@ export function DeputyLog({ onOpen }: { onOpen?: () => void }) {
     return outcome === null ? null : outcome === 'failed' ? d.failed : outcome === 'waiting' ? d.waiting : d.outcomes[outcome];
   };
   const note = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join(' · ');
-  // Where every answer was written by hand, the log says so once.
-  const demo = actions.length > 0 && actions.every((a) => a.handWritten);
+  // Where every answer was written by hand, the log says so once. What failed has none.
+  const gave = actions.filter((a) => a.status === 'succeeded');
+  const demo = gave.length > 0 && gave.every((a) => a.handWritten);
   /** `among`: it stands in a row of several of its kind, so it is known by what it was about; who asked is said there where one person asked for them all. */
   const deed = (a: DeputyAction, { among = false, by = true } = {}): Deed => {
     const href = a.status === 'succeeded' ? hrefFor(a.subject, a.task) : null;
@@ -83,7 +84,7 @@ export function DeputyLog({ onOpen }: { onOpen?: () => void }) {
       words: (among && about) || d.tasks[a.task],
       note: note(by ? asked(a.requestedBy) : null, became(a), a.kept + a.dropped > 0 ? keptOf(locale, a.kept, a.dropped) : null),
       open: href ? { href, before: onOpen } : null,
-      demo: a.handWritten && !demo,
+      demo: a.handWritten && a.status === 'succeeded' && !demo,
     };
   };
   const row = (did: readonly DeputyAction[]): Deed => {

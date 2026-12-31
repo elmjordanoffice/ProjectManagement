@@ -94,7 +94,8 @@ function useActsOf(q: Question | undefined, onRemoved: () => void): Omit<SearchA
     onJudge: q.answer?.outcome === 'answer' ? (how) => judge.mutate({ id: q.id, event: how === 'helped' ? 'helpful' : 'wrong' }) : undefined,
     onRemove: () => remove.mutate({ id: q.id }),
     unsaved: [judge, remove].some((sent) => sent.isError && sent.variables.id === q.id),
-    demo: q.handWritten,
+    // Why there is no answer is worded by code, and the lines that match are records, so neither was written by hand.
+    demo: q.handWritten && q.answer?.outcome === 'answer',
   };
 }
 
