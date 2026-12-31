@@ -11,9 +11,10 @@ export const shell = (command: string): string => adb('shell', command).toString
 export const install = (apk: string): string => adb('install', '-r', apk).toString();
 export const picture = (): Buffer => adb('exec-out', 'screencap', '-p');
 
-/** One thing on the screen: its words, what it is, and where. */
+/** One thing on the screen: its words, what it is, and where. `holds`: what is written in it, where it is a field. */
 export interface Spot {
   says: string;
+  holds: string;
   kind: string;
   x: number;
   y: number;
@@ -31,7 +32,8 @@ export function spots(xml: string): Spot[] {
     const [left, top, right, bottom] = [...said('bounds').matchAll(/-?\d+/g)].map(Number);
     const says = read(said('content-desc') || said('text'));
     if (!says || left === undefined || !(right! > left) || !(bottom! > top!)) return [];
-    return [{ says, kind: said('class').split('.').at(-1)!, x: Math.round((left + right!) / 2), y: Math.round((top! + bottom!) / 2) }];
+    const kind = said('class').split('.').at(-1)!;
+    return [{ says, holds: kind === 'EditText' ? read(said('text')) : '', kind, x: Math.round((left + right!) / 2), y: Math.round((top! + bottom!) / 2) }];
   });
 }
 
@@ -51,12 +53,12 @@ export async function onScreen(): Promise<Spot[]> {
 
 export const wait = (ms: number) => new Promise((then) => setTimeout(then, ms));
 
-/** Waits for words to be on the screen, and gives them. `further`: they may stand further down the page, which is moved up meanwhile. */
-export async function find(words: string, { within = 30_000, further = false } = {}): Promise<Spot> {
+/** Waits for words to be on the screen, and gives them. `further`: they may stand further down the page, which is moved up meanwhile. `whole`: they stand there alone, and not in a longer line. */
+export async function find(words: string, { within = 30_000, further = false, whole = false } = {}): Promise<Spot> {
   const until = Date.now() + within;
   for (let i = 1; ; i++) {
     const all = await onScreen();
-    const spot = all.find(({ says }) => says === words) ?? all.find(({ says }) => says.includes(words));
+    const spot = all.find(({ says }) => says === words) ?? (whole ? undefined : all.find(({ says }) => says.includes(words)));
     if (spot) return spot;
     if (Date.now() > until) throw new Error(`“${words}” didn't come within ${within / 1000} seconds`);
     if (further && i % 3 === 0) shell('input swipe 540 1500 540 900 300');
@@ -64,10 +66,42 @@ export async function find(words: string, { within = 30_000, further = false } =
   }
 }
 
-export async function press(words: string): Promise<void> {
-  const { x, y } = await find(words, { further: true });
-  shell(`input tap ${x} ${y}`);
+/** Presses words, once they stand still: what comes above them while the page is filled moves them down. */
+export async function press(words: string, { whole = false } = {}): Promise<void> {
+  let at = await find(words, { further: true, whole });
+  for (let i = 0; i < 10; i++) {
+    await wait(250);
+    const now = await find(words, { further: true, whole });
+    if (now.x === at.x && now.y === at.y) break;
+    at = now;
+  }
+  shell(`input tap ${at.x} ${at.y}`);
 }
+
+/** Waits until words are off the screen. */
+export async function gone(words: string, within = 10_000): Promise<void> {
+  const until = Date.now() + within;
+  while ((await onScreen()).some(({ says }) => says.includes(words))) {
+    if (Date.now() > until) throw new Error(`“${words}” is still there after ${within / 1000} seconds`);
+    await wait(300);
+  }
+}
+
+/** Writes in the field with this name. The system's own command takes only the letters of English. */
+export async function write(field: string, words: string): Promise<void> {
+  await press(field);
+  await wait(800);
+  shell(`input text '${words.replaceAll(' ', '%s')}'`);
+}
+
+/** The system's way back: the button, or a swipe from the edge. */
+export const back = (): string => shell('input keyevent KEYCODE_BACK');
+/** Opens an address that belongs to the app, as a link in an email does. */
+export const openAt = (address: string): string => shell(`am start -W -a android.intent.action.VIEW -d '${address}' ${APP}`);
+/** Which app is in front, as the system names it. */
+export const inFront = (): string => /topResumedActivity=.*? ([\w.]+)\//.exec(shell('dumpsys activity activities'))?.[1] ?? '(none)';
+/** Puts a file among the phone's downloads. */
+export const download = (from: string, name: string): string => adb('push', from, `/sdcard/Download/${name}`).toString();
 
 /** Opens the app from nothing, and gives how long the system took to have its first picture. */
 export function openApp(): number {
