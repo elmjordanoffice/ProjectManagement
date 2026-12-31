@@ -118,10 +118,11 @@ export class Fetched {
   /**
    * A page is open. That ends the press on its way, unless it is only where the press before it led, or where the app itself
    * led someone from an address that only leads on (`leadsOn`): a press made while that page was still to come is not taken
-   * back by it.
+   * back by it. Nor is it by the page it was made on, which writes in its own address what was typed on it (`lib/typed.ts`).
    */
   arrive(page: string | null, own = false): void {
     const landed = this.landing && !own;
+    const same = page !== null && page === (this.led ?? this.open);
     this.open = page;
     this.landing = own;
     if (landed && this.going && !this.going.gone) {
@@ -131,7 +132,7 @@ export class Fetched {
       leave?.();
       return;
     }
-    if (page === null || page !== this.led) this.led = null;
+    if (!same) this.led = null;
     else if (this.going && !this.going.gone) return;
     this.stay();
   }

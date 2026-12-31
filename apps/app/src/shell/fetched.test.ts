@@ -122,6 +122,27 @@ describe('the way to a page', () => {
     expect(gone.map(([page]) => page)).toEqual(['/run', '/report', '/run']);
   });
 
+  it('keeps a press while the page it was made on, opened by its address, writes there what was typed', async () => {
+    const { pages, end, gone, press } = site();
+    pages.arrive('/documents');
+    press('/file');
+    pages.arrive('/documents');
+    expect(pages.onTheWay()).toBe('/file');
+    end('/file').come();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(gone).toEqual([['/file', true]]);
+    pages.arrive('/file');
+    expect(pages.onTheWay()).toBeNull();
+    // One that leads to the page that is open is over once its address says so.
+    void pages.fetch('/documents');
+    end('/documents').come();
+    await pages.fetch('/documents');
+    pages.arrive('/documents');
+    press('/documents');
+    pages.arrive('/documents');
+    expect(pages.onTheWay()).toBeNull();
+  });
+
   it('keeps a press that was made before the app had opened its first page', async () => {
     const { pages, end, gone, press } = site();
     pages.arrive(null, true);
