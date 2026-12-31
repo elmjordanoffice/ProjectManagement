@@ -25,25 +25,28 @@ export function DoneLine({ first, done }: { first: string; done: readonly DoneTh
     if (!several) setOpen(false);
   }, [several]);
   return (
-    <View aria-live="polite" {...{ dataSet: { said: last?.key ?? '' } }} style={{ marginTop: 3, flexDirection: phone ? 'column' : 'row', flexWrap: phone ? 'nowrap' : 'wrap', columnGap: 14, minHeight: phone ? ROOM.phone : ROOM.wide }}>
-      {last ? (
-        <>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
-            <Mark later={last.later} />
-            <Words weight="500" record style={{ flexShrink: 1 }}>
-              {last.words}
-            </Words>
-          </View>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14, minHeight: 22 }}>
-            <Back of={last} />
-            {several ? <Small onPress={() => setOpen(true)}>{hand.doneMore(done.length - 1)}</Small> : null}
-          </View>
-        </>
-      ) : (
-        <Words tone="mute" balance>
-          {first}
-        </Words>
-      )}
+    <>
+      <View aria-live="polite" {...{ dataSet: { said: last?.key ?? '' } }} style={{ marginTop: 3, flexDirection: phone ? 'column' : 'row', flexWrap: phone ? 'nowrap' : 'wrap', columnGap: 14, minHeight: phone ? ROOM.phone : ROOM.wide }}>
+        {last ? (
+          <>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
+              <Mark later={last.later} />
+              <Words weight="500" record style={{ flexShrink: 1 }}>
+                {last.words}
+              </Words>
+            </View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14, minHeight: 22 }}>
+              <Back of={last} />
+              {several ? <Small onPress={() => setOpen(true)}>{hand.doneMore(done.length - 1)}</Small> : null}
+            </View>
+          </>
+        ) : (
+          <Words tone="mute" balance>
+            {first}
+          </Words>
+        )}
+      </View>
+      {/* Beside what is read out, not in it: all of the list would be read with every thing that is done. */}
       <Panel open={open} onClose={() => setOpen(false)} title={hand.done.title}>
         <Rows>
           {[...done].reverse().map((one) => (
@@ -63,7 +66,7 @@ export function DoneLine({ first, done }: { first: string; done: readonly DoneTh
           ))}
         </Rows>
       </Panel>
-    </View>
+    </>
   );
 }
 
