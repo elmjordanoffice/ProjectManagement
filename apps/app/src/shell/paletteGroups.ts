@@ -9,7 +9,7 @@
  * this way: register entries, decisions, stakeholders, change requests, the reading's issues, task
  * comments and documents sent, each a group of its own.
  */
-import { clauseLabel, decisionQuestion, doneText, dueDayText, frameWords, interpolate, termName, textDirection, type Locale, type Messages } from '@almodeer/i18n';
+import { clauseLabel, decisionQuestion, doneText, dueDays, frameWords, interpolate, termName, textDirection, type Locale, type Messages } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import type { Found } from '../kit';
 import type { IconComponent } from '../ui';
@@ -35,6 +35,7 @@ import {
 } from '../ui/icons';
 import { day, isolate, names } from '../plan/format';
 import { ENTRY_PLACE, registerHref } from '../registers/registerHref';
+import { dueDay } from '../today/due';
 import type { Group, Target } from './paletteRecent';
 
 export type SearchHit = AppRouterOutputs['search']['find']['hits'][number];
@@ -176,7 +177,7 @@ const HIT_ROWS: { [K in HitKind]: HitRow<K> } = {
     state: h.kept ? { words: doneText(locale, h.doneOn, 'medium') } : h.overdue ? { words: m.commitments.overdue, late: true } : undefined,
     detail: join(
       names(locale, h.owners),
-      h.due && interpolate(h.agreed ? m.commitments.dueAgreed : m.commitments.due, { date: dueDayText(locale, h.due, h.otherDue, 'short') }),
+      h.due && interpolate(h.agreed ? m.commitments.dueAgreed : m.commitments.due, { date: dueDays(locale, dueDay({ ...h, due: h.due }), (on) => day(locale, on, 'short').replaceAll(' ', '\u00A0')) }),
       h.owedTo && interpolate(m.commitments.owedTo, { party: h.owedTo }),
       !h.opensTask && m.find.palette.onTheirPage,
     ),

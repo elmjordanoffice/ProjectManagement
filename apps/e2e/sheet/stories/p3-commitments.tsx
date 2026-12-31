@@ -31,6 +31,7 @@ const exported = (link: unknown) => all({ over: { 'transfer.commitmentsExportLin
 
 const client = (rows: typeof SALMA, press?: readonly Name[]) => commitments({ reader: 'salma', over: { 'commitments.party': { ...PARTY, commitments: rows } }, press });
 
+const archived = (reads('layla')['projects.list'] as AppRouterOutputs['projects']['list']).map((p) => ({ ...p, archivedOn: '2027-03-01', archivedBy: 'Hana Aziz' }));
 /** Somebody who only watches: the page isn't for them. */
 const observer = (reads('salma')['projects.list'] as AppRouterOutputs['projects']['list']).map((p) => ({ ...p, myRole: 'observer' }));
 
@@ -62,10 +63,13 @@ const stories: Stories = {
   /** Their own side's milestone, which our side counts as delivered and which they weren't asked about: nothing is said, and nothing is asked. */
   clientOwn: client(SALMA.map((r) => (r.relation === 'owes' && r.taskId === '35' ? { ...r, overdue: false, delivered: { on: null, daysAfter: null, answerBy: null } } : r))),
   clientHow: client([owes('21', 'Anonymised test data from the client', '2027-05-23', { agreed: true })], [['Say how sure you are: Anonymised test data from the client', 'تحديد مدى الثقة: Anonymised test data from the client']]),
+  /** One of theirs is due on a Saturday in a clause they can read. */
+  clientDayOff: client([...SALMA, owes('18', 'Production environment ready', '2027-05-13', { off: { on: '2027-05-15', by: '2027-05-13', holiday: false } })]),
   clientWhen: client(SALMA, [/^(Give the team a date|إبلاغ الفريق بموعد الإنجاز): /]),
   loading: all({ over: { 'commitments.list': undefined } }),
   failed: all({ over: { 'commitments.list': new Refused('INTERNAL_SERVER_ERROR') } }),
   empty: commitments({ plan: { tasks: [], links: [] } }),
+  emptyFinished: commitments({ plan: { tasks: [], links: [] }, over: { 'projects.list': archived } }),
   hidden: commitments({ reader: 'salma', over: { 'projects.list': observer } }),
 };
 

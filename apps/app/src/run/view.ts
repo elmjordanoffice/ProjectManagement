@@ -4,13 +4,14 @@
  * the page says is the first that is true, in the order `headlines.run` gives them.
  */
 import type { StoneState } from '@almodeer/charts';
-import { canBeAsked, decisionCounts, inDecisionFilter, shouldHaveStarted, sponsorAsked, type Commitment, type LoggedDecision } from '@almodeer/domain';
-import type { RunCounts } from '@almodeer/i18n';
+import { canBeAsked, decisionCounts, inDecisionFilter, shouldHaveStarted, sponsorAsked, type Commitment, type DayOff, type LoggedDecision } from '@almodeer/domain';
+import { ownDay, type RunCounts } from '@almodeer/i18n';
 import type { Day } from '../kit/hand';
 import type { Asks, SayFor } from '../commitments/page/asks';
 import type { Piece, Pieces } from '../commitments/page/view';
 import type { PlanTask } from '../plan/data';
 import { rowState } from '../plan/todayState';
+import { dueDay } from '../today/due';
 
 /** What was finished in the last seven days is this week's. */
 const WEEK = 7;
@@ -121,7 +122,7 @@ export function byMonth({ all }: Pick<Pieces, 'all'>): { stones: { on: Day; stat
   const dated = all.filter((c) => !c.owesNoDay);
   const of = (state: StoneState) => dated.filter((c) => c.state === state);
   return {
-    stones: dated.map((c) => ({ on: c.due, state: c.state })),
+    stones: dated.map((c) => ({ on: ownDay(dueDay(c)), state: c.state })),
     count: { done: of('done').length, late: of('late').length, risk: of('risk').length, open: of('open').filter((c) => !c.delivered).length, delivered: dated.filter((c) => c.delivered).length },
     held: of('risk').every((c) => c.group === 'behind'),
   };
@@ -160,12 +161,14 @@ export function startedCounts(tasks: readonly PlanTask[], commitments: readonly 
   return counts;
 }
 
-/** The days the contract gives, by their month. A date given twice stays one date with two days. */
-export function contractDays(tasks: readonly { deadlines: readonly { date: Day }[] }[]): Map<string, { on: Day; or: Day | null }[]> {
+/** The days the contract gives, by their month, each its own where that is a day off. A date given twice stays one date with two days. */
+export function contractDays(tasks: readonly { deadlines: readonly { date: Day }[]; off?: DayOff | null }[]): Map<string, { on: Day; or: Day | null }[]> {
   const given = new Map<string, { on: Day; or: Day | null }>();
-  for (const { deadlines } of tasks) {
+  for (const { deadlines, off } of tasks) {
     const [first, ...rest] = deadlines;
-    if (first) given.set(`${first.date}|${rest.at(-1)?.date ?? ''}`, { on: first.date, or: rest.at(-1)?.date ?? null });
+    if (!first) continue;
+    const [on, or] = [off?.on ?? first.date, rest.at(-1)?.date ?? null];
+    given.set(`${on}|${or ?? ''}`, { on, or });
   }
   const months = new Map<string, { on: Day; or: Day | null }[]>();
   for (const day of [...given.values()].sort((a, b) => a.on.localeCompare(b.on))) months.set(day.on.slice(0, 7), [...(months.get(day.on.slice(0, 7)) ?? []), day]);

@@ -28,10 +28,16 @@ describe('the words of the Commitments page', () => {
   });
 
   it('gives both days while the contract gives two', () => {
-    expect(en.due('2027-06-15', '2027-06-22')).toBe('15 or 22 Jun');
-    expect(ar.due('2027-06-15', '2027-06-22')).toBe('15 أو 22 يونيو');
-    expect(en.due('2027-05-30', '2027-06-02')).toBe('30 May or 2 Jun');
-    expect(en.due('2027-06-15', null)).toBe('15 Jun');
+    expect(en.due({ on: '2027-06-15', or: '2027-06-22' })).toBe('15 or 22 Jun');
+    expect(ar.due({ on: '2027-06-15', or: '2027-06-22' })).toBe('15 أو 22 يونيو');
+    expect(en.due({ on: '2027-05-30', or: '2027-06-02' })).toBe('30 May or 2 Jun');
+    expect(en.due({ on: '2027-06-15' })).toBe('15 Jun');
+  });
+
+  it('gives the contract’s own day where that is a day off, with the working day its work is due by, and the two apart in a narrow column', () => {
+    const due = { on: '2027-05-13', off: { on: '2027-05-15', by: '2027-05-13', holiday: false } };
+    expect([en.due(due), en.workingBy(due.off)]).toEqual(['15 May (a Saturday, so by 13 May)', 'so by 13 May']);
+    expect([ar.due(due), ar.workingBy(due.off)]).toEqual(['15 مايو (يوم السبت، أي بحلول 13 مايو)', 'أي بحلول 13 مايو']);
   });
 
   it('waits for the answer to what was delivered, never for its owner', () => {

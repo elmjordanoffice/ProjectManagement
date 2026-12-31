@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { formatNumber, headlines, interpolate, partsWords, type CommitmentPageWords, type HeadlineSaid, type RunCounts, type RunWords } from '@almodeer/i18n';
+import { formatNumber, headlines, interpolate, ownDay, partsWords, type CommitmentPageWords, type HeadlineSaid, type RunCounts, type RunWords } from '@almodeer/i18n';
 import type { Asks, SayFor } from '../commitments/page/asks';
 import type { Piece, Pieces } from '../commitments/page/view';
 import { Face, Months } from '../drawings';
@@ -37,6 +37,7 @@ import {
   type Person,
   type Way,
 } from '../kit';
+import { dueDay } from '../today/due';
 import { askedOf, askingOf, byMonth, nextDates, pastTheirDates, type DecisionDay, type RunLead } from './view';
 
 
@@ -94,7 +95,7 @@ export function RunView(props: RunViewProps) {
     lead.kind === 'late' || lead.kind === 'unheard' || lead.kind === 'kept'
       ? headlines.run[lead.kind](at, { n: lead.n })
       : lead.kind === 'first'
-        ? headlines.run.first(at, { on: lead.piece.due })
+        ? headlines.run.first(at, { on: ownDay(dueDay(lead.piece)) })
         : headlines.run[lead.kind](at);
   const waits = (page: RunPage) => page.holds?.is === 'heard' || (page.holds?.is === 'decisions' && page.holds.asks);
   const needs = pages.filter(waits);
@@ -115,7 +116,7 @@ export function RunView(props: RunViewProps) {
         {pieces.all.length > 0 ? <ByMonth {...props} /> : null}
         {next.length > 0 ? (
           <Tile size="lead" name={w.next}>
-            <DayCards none="" cards={next.map((c) => ({ id: c.id, on: c.due, tone: 'time', name: c.name, note: [c.otherDue ? w.orOn(c.otherDue) : null, whose(props, c) ?? w.nobody].filter(Boolean).join(locale === 'ar' ? '، ' : ', '), open: { onPress: () => props.onOpen(c.id) } }))} />
+            <DayCards none="" cards={next.map((c) => ({ id: c.id, on: ownDay(dueDay(c)), tone: 'time', name: c.name, note: [c.otherDue ? w.orOn(c.otherDue) : c.off ? w.soBy(c.off) : null, whose(props, c) ?? w.nobody].filter(Boolean).join(locale === 'ar' ? '، ' : ', '), open: { onPress: () => props.onOpen(c.id) } }))} />
           </Tile>
         ) : null}
         {rest.filter(bars).map(tileOf)}
@@ -264,7 +265,7 @@ const item = (props: RunViewProps, c: Piece) => ({
   id: c.id,
   name: c.name,
   note: whose(props, c) ?? props.w.nobody,
-  end: c.doneOn ? props.w.day(c.doneOn) : c.delivered ? props.w.day(c.delivered.on) : c.owesNoDay ? undefined : props.cw.due(c.due, c.otherDue),
+  end: c.doneOn ? props.w.day(c.doneOn) : c.delivered ? props.w.day(c.delivered.on) : c.owesNoDay ? undefined : props.cw.due(dueDay(c)),
   state: c.state,
   open: { onPress: () => props.onOpen(c.id) },
 });
@@ -317,7 +318,7 @@ function Unheard(props: RunViewProps) {
       <View style={{ marginTop: 14 }}>
         <Rows label={w.unheard.said}>
           {unheard.slice(0, MOST).map((c) => (
-            <DatedRow key={c.id} when={{ on: c.due, or: c.otherDue }} today={pieces.today} two={unheard.some((x) => x.otherDue)} name={c.name} note={whose(props, c) ?? w.nobody} open={{ onPress: () => onOpen(c.id) }} />
+            <DatedRow key={c.id} when={dueDay(c)} today={pieces.today} two={unheard.some((x) => x.otherDue)} name={c.name} note={whose(props, c) ?? w.nobody} open={{ onPress: () => onOpen(c.id) }} />
           ))}
         </Rows>
       </View>

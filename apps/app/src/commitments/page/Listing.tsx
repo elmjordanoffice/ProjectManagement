@@ -5,6 +5,7 @@ import { View } from 'react-native';
 import { Face, Stone } from '../../drawings';
 import { Act, FullTable, useLook, Words, type Column } from '../../kit';
 import type { TableGroup } from '../../kit/parts/contract';
+import { dueDay } from '../../today/due';
 import { Say } from './Say';
 import { comma, isShown, landsLate, listLines, listState, type Piece, type Shown } from './view';
 
@@ -101,6 +102,20 @@ export function Listing({ w, t, kept, show, onOpen, fromToday, onClear }: Listin
         </View>
       );
     };
+    const due = (c: Piece) => {
+      if (c.owesNoDay) return '';
+      if (!c.off || c.otherDue) return w.due(dueDay(c));
+      return (
+        <>
+          <Words as="note" figures align="end">
+            {w.day(c.off.on)}
+          </Words>
+          <Words as="note" tone="mute" align="end" balance>
+            {w.workingBy(c.off)}
+          </Words>
+        </>
+      );
+    };
     const lands = (c: Piece) => {
       const past = c.lands ? landsLate(w, c) : null;
       return c.lands ? (
@@ -153,7 +168,7 @@ export function Listing({ w, t, kept, show, onOpen, fromToday, onClear }: Listin
           );
         },
       },
-      due: { id: 'due', title: w.list.due, width: 116, end: true, sort: (c) => c.due, cell: (c) => (c.owesNoDay ? '' : w.due(c.due, c.otherDue)) },
+      due: { id: 'due', title: w.list.due, width: 116, end: true, sort: (c) => c.due, cell: due },
       lands: { id: 'lands', title: w.list.lands, width: 116, end: true, sort: (c) => c.lands, cell: lands },
       state: { id: 'state', title: w.list.state, width: tablet ? 244 : 264, sort: (c) => ({ late: 0, risk: 1, open: 2, forecast: 2, none: 2, done: 3 })[c.state] * 10_000 - c.lateBy, cell: state },
       word: {

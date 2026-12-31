@@ -5,10 +5,11 @@
  * (docs/prd.md section 3); an owner's word is the owner's and the project manager's.
  */
 import type { StoneState } from '@almodeer/charts';
-import { calendarDaysBetween, causeGroupOf, datedReasons, downstreamOf, holdingUp, lateOrder, promisesOf, shouldHaveStarted, type CauseGroup, type Confidence, type Delivered, type PartyKind, type RiskReason } from '@almodeer/domain';
+import { calendarDaysBetween, causeGroupOf, datedReasons, downstreamOf, holdingUp, lateOrder, promisesOf, shouldHaveStarted, type CauseGroup, type Confidence, type DayOff, type Delivered, type PartyKind, type RiskReason } from '@almodeer/domain';
 import { interpolate as fill, type Awaited, type CommitmentPageWords, type DeliveredHere } from '@almodeer/i18n';
 import type { Day, Person } from '../../kit/hand';
 import type { PlanTask } from '../../plan/data';
+import { dueDay } from '../../today/due';
 import { initialsOf } from '../../ui/initials';
 import type { CommitmentsData } from '../data';
 
@@ -46,6 +47,8 @@ export interface Piece {
   owners: readonly PagePerson[];
   due: Day;
   otherDue: Day | null;
+  /** The contract's own day, where that is a day off and `due` the working day before it. */
+  off?: DayOff;
   /** An item of continuous flow owes no day. */
   owesNoDay: boolean;
   lands: Day | null;
@@ -146,6 +149,7 @@ export function piecesOf(data: CommitmentsData, tasks: readonly PlanTask[], { ma
       owners: c.owners.flatMap((o) => people.get(o.personId) ?? []),
       due: c.due,
       otherDue: c.otherDue,
+      ...(c.off ? { off: c.off } : {}),
       owesNoDay: !!c.inProgressSince,
       lands: c.kept ? null : (t?.expected ?? null),
       doneOn: c.doneOn,
@@ -217,6 +221,7 @@ function unowned(t: PlanTask, today: Day, party: string, delivered: DeliveredHer
     owners: [],
     due,
     otherDue: t.deadlines.length > 1 ? t.deadlines.at(-1)!.date : null,
+    ...(t.off ? { off: t.off } : {}),
     owesNoDay: false,
     lands: kept ? null : t.expected,
     doneOn: t.doneOn,
@@ -305,7 +310,7 @@ export function standing(w: CommitmentPageWords, c: Piece, { brief = false, tied
   const reason = c.state === 'risk' && !(tied && c.group === 'behind') ? why(w, c, brief) : null;
   if (reason) return landsLate(w, c) ? [{ words: reason }, mute(comma(w)), ...ends] : [{ words: reason }];
   if (c.owesNoDay) return [mute(c.underway ? w.underway : w.canStart)];
-  const due = fill(w.dueLine, { due: w.due(c.due, c.otherDue) });
+  const due = fill(w.dueLine, { due: w.due(dueDay(c)) });
   return ends.length ? [mute(due + comma(w)), ...ends] : [mute(due)];
 }
 

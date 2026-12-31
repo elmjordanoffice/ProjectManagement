@@ -4,7 +4,7 @@
  * is told both (docs/living-plans.md 4.4). The day is read from the clause that the due date names, and never guessed.
  */
 import { sql, type Tx } from '@almodeer/db';
-import { addCalendarDays, dayOffBehind, namesClause, type DayOff, type WorkCalendar } from '@almodeer/domain';
+import { addCalendarDays, clauseRow, dayOffBehind, isClauseOf, namesClause, type DayOff, type WorkCalendar } from '@almodeer/domain';
 import { datesRead } from '../reading/openDates';
 
 /** A due date of the Schedule, and the clause it was entered with: "Annex B, B.5". */
@@ -14,17 +14,39 @@ export interface DatedBy {
   deadlineSource: string | null;
 }
 
+/** The clauses that these name ("Annex B, B.5"), of those in the contract and its annexes that this reader may read; `as`, that a sponsor may. */
+export async function clausesNamed(tx: Tx, projectId: string, sources: readonly string[], as?: 'sponsor'): Promise<{ clause: string; text: string; document_id: string }[]> {
+  return (
+    await tx.execute<{ clause: string; text: string; document_id: string }>(
+      sql`select p.clause_ref as clause, p.text, p.document_id from passage p join source_document d on d.id = p.document_id
+          where d.project_id = ${projectId} and d.kind in ('contract', 'annex')${as ? sql` and ${as}::project_role = any (d.shared_with_roles)` : sql``} and p.clause_ref = any(${sql.param(sources.map((s) => s.trim().split(/\s+/).at(-1)!))}::text[])`,
+    )
+  ).rows;
+}
+
+/** Those of these ("Clause 4.4", "Annex B, M2") that this reader can read in the contract or an annex. */
+export async function clausesRead(tx: Tx, projectId: string, sources: readonly string[]): Promise<Set<string>> {
+  const rows = sources.flatMap((s) => clauseRow(s) ?? []);
+  const clauses = await clausesNamed(tx, projectId, sources);
+  if (rows.length)
+    clauses.push(
+      ...(
+        await tx.execute<{ clause: string; text: string; document_id: string }>(
+          sql`select p.clause_ref as clause, p.text, p.document_id from passage p join source_document d on d.id = p.document_id
+              where d.project_id = ${projectId} and d.kind in ('contract', 'annex') and p.clause_ref is not null
+                and exists (select 1 from unnest(${sql.param(rows)}::text[]) as r(label) where strpos(p.text, r.label) > 0)`,
+        )
+      ).rows,
+    );
+  return new Set(sources.filter((source) => clauses.some((c) => isClauseOf(source, c))));
+}
+
 /** The day off behind each due date that stands for one, by its task, from the clauses this reader may read; `as`, from those a sponsor may. */
 export async function daysOff(tx: Tx, projectId: string, tasks: readonly DatedBy[], cal: WorkCalendar, as?: 'sponsor'): Promise<Map<string, DayOff>> {
   // Only a day with a day off after it can stand for one, and only a clause that is named can be read.
   const asked = tasks.flatMap((t) => (t.deadline && t.deadlineSource && !cal.isWorkday(addCalendarDays(t.deadline, 1)) ? [{ id: t.id, due: t.deadline, source: t.deadlineSource }] : []));
   if (!asked.length) return new Map();
-  const clauses = (
-    await tx.execute<{ clause: string; text: string; document_id: string }>(
-      sql`select p.clause_ref as clause, p.text, p.document_id from passage p join source_document d on d.id = p.document_id
-          where d.project_id = ${projectId} and d.kind in ('contract', 'annex')${as ? sql` and ${as}::project_role = any (d.shared_with_roles)` : sql``} and p.clause_ref = any(${sql.param(asked.map((a) => a.source.trim().split(/\s+/).at(-1)!))}::text[])`,
-    )
-  ).rows;
+  const clauses = await clausesNamed(tx, projectId, asked.map((a) => a.source), as);
   const read = await datesRead(tx, projectId, clauses);
   return new Map(
     asked.flatMap(({ id, due, source }): [string, DayOff][] => {

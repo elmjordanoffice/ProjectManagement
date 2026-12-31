@@ -157,6 +157,15 @@ describe('how a piece stands, in words', () => {
     expect(listLines(en, one({ ...held, ...said })).map(read)).toEqual(['17 days late', 'Waits for Write the design', 'Expected on 30 Apr', '60% done', '“We need the hardware.”']);
   });
 
+  it('gives the contract’s own day where that is a day off, of what somebody has and of what nobody has yet', () => {
+    const off = { on: '2027-05-15', by: '2027-05-13', holiday: false };
+    const dated = { due: '2027-05-13', finish: '2027-05-13' };
+    const said = (c: Parameters<typeof standing>[1]) => read(standing(en, c)).replace(/\u00a0/g, ' ');
+    expect([said(one({ ...dated, off })), said(one(dated))]).toEqual(['Due 15 May (a Saturday, so by 13 May)', 'Due 13 May']);
+    const free = (over: Partial<PlanTask>) => piecesOf(data([]), [task('site', { ...dated, owedToPartyId: 'qamar', ...over })], manager).unowned[0]!;
+    expect([said(free({ off })), said(free({ off: null }))]).toEqual(['Due 15 May (a Saturday, so by 13 May)', 'Due 13 May']);
+  });
+
   it('says in red how far past its date it lands, and against each date while the contract gives two', () => {
     const c = one({}, { expected: '2027-05-30' });
     expect(read(standing(en, c))).toBe('Due 25 Apr, lands 30 May, 35 days late');
