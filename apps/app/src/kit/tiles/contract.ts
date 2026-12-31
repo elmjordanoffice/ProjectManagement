@@ -227,8 +227,12 @@ export interface SidesProps {
 /** `AnswerPills`: a question's answers, two to a row. A press answers. */
 export interface AnswerPillsProps {
   answers: readonly { id: string; words: string }[];
+  /** The one that was given, on its way or kept. */
+  chosen?: string | null;
   onAnswer: (id: string) => void;
   landing?: string;
+  /** What they answer leaves the room over them itself. */
+  close?: boolean;
 }
 
 /** What a stone, or a part of a bar, says of what it stands for. */

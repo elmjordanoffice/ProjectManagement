@@ -742,9 +742,10 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
   await delivery.getByRole('group', { name: 'Your answer' }).getByRole('button', { name: /^Accept it/ }).click();
   await delivery.getByRole('textbox', { name: 'Anything to add (optional)' }).fill('Thank you.');
   await delivery.getByRole('button', { name: 'Accept the delivery' }).click();
-  await expect(delivery.getByText('Accepted today')).toBeVisible();
+  await expect(delivery.getByText(`Accepted: ${M2}`, { exact: true })).toBeVisible();
+  await expect(delivery.getByText('Sarab Systems has it', { exact: true })).toBeVisible();
   await expect(delivery.getByRole('group', { name: 'Your answer' })).toHaveCount(0);
-  // What was answered stands in its place only until the page is opened again, so it is checked here, in English and light.
+  // What was done is said under the page's name only until the page is opened again, so it is checked here, in English and light.
   await expectAccessible(page);
 
   // Opening the project composes the request once, and it waits for the project manager's approval.

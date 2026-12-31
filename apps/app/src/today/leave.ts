@@ -11,5 +11,5 @@ export function leaving(matter: Matter, { acts, say }: { acts: Pick<DayActs, 'pu
   if (!matter.parts.length) return null;
   const daily = isDaily(matter);
   const words = daily ? say.notToday : say.notNow;
-  return { words: words.act, does: async () => ({ words: words.done, undo: await acts.putOff(matter.parts, daily ? 1 : undefined) }) };
+  return { words: words.act, does: async () => ({ words: words.done, undo: await acts.putOff(matter.parts, daily ? 1 : undefined), later: daily ? 'day' : 'week' }) };
 }

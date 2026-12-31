@@ -241,7 +241,7 @@ export const cards: Check[] = [
   { ...phone, name: 'moment: a card behind comes to the front as it is pressed, and turns round on its way, on a phone', run: brought },
   { ...desktop, name: 'moment: an answered card that is taken back turns round where it is', run: back },
   { ...phone, name: 'moment: an answered card that is taken back turns round where it is, on a phone', run: back },
-  { story: 'p1-today/refused', width: 390, height: 844, name: 'moment: a card whose answer the server refuses comes back, with the reason', run: refused },
+  { story: 'p1-today/refusedBeside', width: 1440, name: 'moment: a card whose answer the server refuses comes back, with the reason', run: refused },
   { ...phone, name: 'moment: a thumb takes the front card along, back or to the end', run: taken },
   { ...desktop, name: 'moment: a mouse leaves the front card where it is', run: mouse },
   { ...desktop, still: true, name: 'moment: an answered card gives its place to the next one in one short fade, with less motion', run: calm },

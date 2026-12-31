@@ -5,6 +5,7 @@ import { PAGE_HREF } from '../../shell/navOrder';
 import { faceOf } from '../faces';
 import { pathOfWork, type PathOfWork } from '../chain';
 import { useDayPage } from '../day';
+import { HandEnds, HandSays } from '../hand/Parts';
 import { useAsk, type LateMatter } from './ask';
 
 /** As many late tasks as the dark tile shows; the rest are in the list behind it. */
@@ -33,10 +34,15 @@ export function LateTile({ matter, lead, size = 'half' }: { matter: LateMatter; 
       {say.ask.yours}
     </Main>
   ) : null;
-  return (
-    <Tile tone={lead ? 'lead' : 'late'} size={lead ? 'lead' : size}>
+  const says = (
+    <>
       <LeadLine {...line} />
       <LateRows rows={tasks.slice(0, SHOWN).map((t) => ({ id: t.taskId, who: faceOf(t.owners[0], me), name: t.name, days: t.daysLate, late: say.late(t.daysLate, t.milestone), since: noteOf(t), asked: isAsked(t), open: openTask(t.taskId) }))} />
+    </>
+  );
+  return (
+    <Tile tone={lead ? 'lead' : 'late'} size={lead ? 'lead' : size}>
+      {lead ? <HandSays>{says}</HandSays> : says}
       {error ? <NotSaved error={error} /> : null}
       <LeadFoot done={said && { ...said, landing: matter.key }} apart={apart} behind={path && matter.kind === 'chain' ? behindOf(path, matter.holds, (named, more) => say.behind(tasks.length, named, more)) : undefined}>
         {main}
@@ -45,6 +51,7 @@ export function LateTile({ matter, lead, size = 'half' }: { matter: LateMatter; 
         </Second>
         {matter.kind === 'chain' ? <Third onPress={() => open('chain')}>{say.tiles.seeBehind}</Third> : null}
       </LeadFoot>
+      {lead ? <HandEnds /> : null}
     </Tile>
   );
 }

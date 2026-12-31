@@ -118,6 +118,31 @@ export const darkTile = (page: Page): Locator => page.getByRole('main').getByTes
 /** What the dark tile says, as its heading. */
 export const leads = (page: Page, name: string | RegExp): Locator => darkTile(page).getByRole('heading', { level: 2, name });
 
+/** Those that wait on a person's own Today behind what has a tile of its own, a line each. */
+const BEHIND = /^\d+ more things? needs? you$/;
+
+/**
+ * The tile in which one thing that needs the reader is dealt with, on their own Today: `title` is what it is headed by, in hand and
+ * on a tile of its own, and `record` what it is about: a name as it was written, or the words its line has where the thing has no
+ * name of its own. One that waits as a line is brought to the dark tile as a person does it, by its line, which is in the panel of
+ * all that wait where the page has no room for it.
+ */
+export async function needing(page: Page, title: string | RegExp, record: string | RegExp): Promise<Locator> {
+  const own = typeof record === 'string' ? tile(page, title).filter({ hasText: drawn(record) }) : tile(page, title);
+  const list = tile(page, BEHIND);
+  const line = (at: Locator) => at.getByRole('button', { name: typeof record === 'string' ? drawn(record) : record, exact: true });
+  const more = list.getByRole('button', { name: /^and \d+ more$/ });
+  await expect(own.or(line(list)).or(more).first()).toBeVisible();
+  if (await own.count()) return own;
+  if (await line(list).count()) await line(list).click();
+  else {
+    await more.click();
+    await line(page.getByRole('dialog', { name: BEHIND })).click();
+  }
+  await expect(darkTile(page).and(own)).toBeVisible();
+  return own;
+}
+
 /** What only the reader may see, closed each time Today opens, in the panel that the button at the page's foot opens. */
 export async function openPrivate(page: Page): Promise<Locator> {
   await page.getByRole('main').getByRole('button', { name: 'Private to you', exact: true }).click();
