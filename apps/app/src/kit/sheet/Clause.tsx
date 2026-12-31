@@ -4,6 +4,7 @@ import { paperWords } from '@almodeer/i18n';
 import { isWeb } from '../../ui/web';
 import { Speaks, useLook } from '../look';
 import { Beside, Strip, useSheet } from '../Paper';
+import { useGrowth } from '../useGrowth';
 import { HEARD, Words, type TextNode } from '../Words';
 import { Said } from './Dotted';
 import { stretches, type Hit, type Marked, type Stretch } from './runs';
@@ -53,6 +54,7 @@ export function Clause({ no, text, heading = false, marks = [], hits = [], note 
   const cut = useMemo(() => stretches(text, marks, hits), [text, marks, hits]);
   const { first, clause, onLayout, onTextLayout } = useFirstLine(cut, `${sheet.words} ${scale}`);
   const as = heading ? 'name' : 'body';
+  const grows = useGrowth(sheet.words, heading ? [{ words: text, as }] : []);
   const start = outside || over || !no ? 0 : NUMBER.inside * Math.min(scale, OVER);
   const strip = beside ? null : note?.strip;
   // What asks stands open under the words already. A press on the others opens what was read from them.
@@ -76,7 +78,7 @@ export function Clause({ no, text, heading = false, marks = [], hits = [], note 
             </Words>
           </View>
         ) : null}
-        <Words as={as} heading={!heading ? undefined : sheet.title === 1 ? 2 : 3} onTextLayout={onTextLayout}>
+        <Words as={as} {...(heading ? { heading: sheet.title === 1 ? 2 : 3, landing: true, grows } : null)} onTextLayout={onTextLayout}>
           {cut.map((s) => (
             <Said key={s.start} of={s} lit={lit || open} setLit={setLit} press={strip && s.mark?.asks ? undefined : press} opens={beside ? undefined : opens} name={text} ref={s.mark && s === cut.find((x) => x.mark) ? first.ref : undefined} />
           ))}
