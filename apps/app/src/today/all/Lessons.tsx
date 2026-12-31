@@ -57,6 +57,7 @@ export function LessonTile({ digests, at, size }: { digests: readonly TodayDiges
       </Panel>
       {risk ? (
         <RiskPanel
+          key={landingOf(risk.of)}
           of={{ lessonId: risk.of.lessonId, title: risk.of.title, nextTime: risk.of.nextTime, projectName: risk.of.from }}
           projectId={risk.of.project.id}
           back={risk.listed ? { words: all.lesson.all, onPress: () => (setRisk(null), setEvery({ at: null })) } : undefined}

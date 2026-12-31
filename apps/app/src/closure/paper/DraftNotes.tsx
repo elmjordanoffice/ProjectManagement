@@ -285,12 +285,13 @@ export function useInOrOut(steps: PackSteps) {
 }
 
 /** What was asked for and isn't recorded as paid. The pack says nothing of it, so a manager records it first or says that there is none. */
-function Unpaid({ settling, steps: { fresh } }: DraftNotesProps) {
+function Unpaid({ settling, steps: { withPaid } }: DraftNotesProps) {
   const { locale } = useLook();
   const words = closurePaperWords(locale);
   const w = words.note.payments;
   const land = useLanding();
   const tell = useTell();
+  const refused = usePackRefusal();
   const { unpaid, paid } = settling;
   const of = paid.length ? paid : unpaid;
   const names = of.map((p) => lineName(locale, p));
@@ -309,7 +310,7 @@ function Unpaid({ settling, steps: { fresh } }: DraftNotesProps) {
         : null}
       <Acts>
         {paid.length ? (
-          <Second small waiting={fresh.isPending} onPress={() => fresh.mutate(undefined, { onSuccess: () => tell(words.told.fresh) })}>
+          <Second small waiting={withPaid.isPending} onPress={() => withPaid.mutate(undefined, { onSuccess: () => tell(words.told.fresh) })}>
             {words.menu.fresh}
           </Second>
         ) : of.length === 1 ? (
@@ -327,6 +328,7 @@ function Unpaid({ settling, steps: { fresh } }: DraftNotesProps) {
           {paid.length ? words.note.leave : w.none}
         </Act>
       </Acts>
+      {withPaid.error ? <NotSaved error={withPaid.error} why={refused(withPaid.error)} /> : null}
     </NoteCard>
   );
 }

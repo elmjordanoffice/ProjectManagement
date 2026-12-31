@@ -55,12 +55,15 @@ export function usePackSteps(pack: ManagerPack) {
   const line = (lineId: string, restore: boolean) => (on: { id: string; version: number }) => client.removeLine.mutate({ ...on, lineId, restore });
   // Where another change came first, the page reads what it is now, for the reader to look at before they try again.
   const said = { onSuccess: refresh, onError: () => void refresh(), meta: { saysWhy: true } } as const;
+  const fresh = { mutationFn: () => onNow((on) => client.composeAgain.mutate(on)), ...said };
   return {
     refresh,
     approve: useMutation({ mutationFn: async (includeOnPurpose: boolean) => held(pack, await client.approve.mutate({ ...at, includeOnPurpose })), ...said }),
     reopen: useMutation({ mutationFn: () => client.reopen.mutate(at), ...said }),
     cancel: useMutation({ mutationFn: () => client.cancel.mutate(at), ...said }),
-    fresh: useMutation({ mutationFn: () => onNow((on) => client.composeAgain.mutate(on)), ...said }),
+    fresh: useMutation(fresh),
+    /** The same, pressed at the note of what has been paid since, so that one that fails says so there. */
+    withPaid: useMutation(fresh),
     write: useMutation({ mutationFn: () => client.draftLetter.mutate({ id: pack.id }), ...said }),
     /** `version`: the one it was written over. */
     letter: useMutation({ mutationFn: (of: { language: Locale; sentences: Sentences; version: number }) => client.editLetter.mutate({ id: pack.id, ...of }), ...said }),
