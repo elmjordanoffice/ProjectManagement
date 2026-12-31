@@ -563,7 +563,7 @@ test('F11: closing Sprint 4 on Thursday 11 March 2027: closing comes prepared, a
     await expect(page.getByRole('heading', { name: 'No sprint is running' })).toBeVisible();
     await expect(page.getByText(spaced('Sprint 5 can start on 14 March.'))).toBeVisible();
     await expect(page.getByRole('img', { name: spaced('The last three sprints finished 18, 17 and 7 points: 14 on average.') })).toBeVisible();
-    await expect(page.getByRole('main').getByRole('button', { name: 'Plan Sprint 5', exact: true })).toBeVisible();
+    await expect(page.getByRole('main').getByRole('link', { name: 'Plan Sprint 5', exact: true })).toBeVisible();
 
     // The backlog: the carried items in Sprint 5, each marked, and the opening hours back in "Not in a sprint".
     await page.goto('/plan/backlog');
