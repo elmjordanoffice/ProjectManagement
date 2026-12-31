@@ -126,6 +126,21 @@ describe('the handle', () => {
     expect(read(meansOf({ w, locale: 'en', plan, result: of({ kind: 'assumption', entryId: plan.assumptions[1]!.id, days: 10 }) }, { kind: 'assumption', entryId: plan.assumptions[1]!.id, days: 10 }))).toBe('That task ends 14 days later than it would.');
   });
 
+  it('stands at the end of work under way too, where what is left of it ends from today', () => {
+    const begun = plan.schedule.tasks.filter((t) => t.percentComplete > 0 && t.percentComplete < 100 && t.duration > 0 && !plan.schedule.tasks.some((x) => x.parentId === t.id));
+    expect(begun.length).toBeGreaterThan(1);
+    for (const { id, name, duration } of begun) {
+      const at = (days: number): WhatIfChange => ({ kind: 'duration', taskId: id, days });
+      const end = (made: ReturnType<typeof tried>) => made.rows[0]!.bars.find(({ kind }) => kind === 'now')!.to;
+      for (const days of [1, duration, duration + 4, duration + 15]) {
+        const [there, ahead] = [tried(at(days)), tryOf(at(days), plan, of(at(duration)), { worked: at(duration) })!];
+        expect(there.holds[0]!.at, `${name}, ${days}`).toBe(end(there));
+        expect([ahead.holds[0]!.at, end(ahead)], `${name}, ${days}, before it is worked out`).toEqual([end(there), end(there)]);
+        expect(there.holds[0]!.valueAt(there.holds[0]!.at), `${name}, ${days}`).toBe(days);
+      }
+    }
+  });
+
   it('takes the work under it along before the days are worked out, to where they are then', () => {
     const [review, booking] = [taskOf('Client review of the design').id, taskOf('Build appointment booking').id];
     const pairs: [WhatIfChange, WhatIfChange][] = [
