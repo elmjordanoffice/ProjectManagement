@@ -311,12 +311,10 @@ const everyProject = (say: Say): Partial<FrameFacts> => {
     spaces: [
       {
         ...today!,
-        groups: [
-          [
-            { id: 'qamar', words: 'Qamar patient portal', href: '/', record: true },
-            { id: 'wadi', words: 'Wadi Ghaim refill app', href: '/', record: true },
-            { id: 'long', words: say(LONG, LONG_AR), href: '/', record: true },
-          ],
+        pages: [
+          { id: 'qamar', words: 'Qamar patient portal', href: '/', record: true },
+          { id: 'wadi', words: 'Wadi Ghaim refill app', href: '/', record: true },
+          { id: 'long', words: say(LONG, LONG_AR), href: '/', record: true },
         ],
       },
       ...rest,
