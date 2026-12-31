@@ -56,7 +56,7 @@ export function PackPage({ id }: { id: string }) {
           <Loading blocks={[{ kind: 'title' }, { kind: 'words', count: 5 }]} />
         </Paper>
       );
-    return <Brief name={name} back={<BackTo {...back} />} top={errorCode(read.error) === 'notFound' ? <NotHere back={back} /> : <NotLoaded error={read.error} onRetry={() => void read.refetch()} />} />;
+    return <Brief name={name} back={<BackTo {...back} />} waiting top={errorCode(read.error) === 'notFound' ? <NotHere back={back} /> : <NotLoaded error={read.error} onRetry={() => void read.refetch()} />} />;
   }
   const languages = pack.documents.map((d) => d.language as Locale);
   const language = languages.find((l) => l === (chosen ?? locale)) ?? languages[0]!;

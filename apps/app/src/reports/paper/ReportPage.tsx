@@ -58,7 +58,7 @@ export function ReportPage({ id }: { id: string }) {
           <Loading blocks={[{ kind: 'title' }, { kind: 'words', count: 5 }]} />
         </Paper>
       );
-    return <Brief name={name} back={<BackTo {...back} />} top={errorCode(read.error) === 'notFound' ? <NotShared back={back} /> : <NotLoaded error={read.error} onRetry={() => void read.refetch()} />} />;
+    return <Brief name={name} back={<BackTo {...back} />} waiting top={errorCode(read.error) === 'notFound' ? <NotShared back={back} /> : <NotLoaded error={read.error} onRetry={() => void read.refetch()} />} />;
   }
   const laid = page.laid.find((l) => l.language === (chosen ?? locale)) ?? page.laid[0]!;
   if (today && page.status === 'sent' && (page.view === 'manager' || page.live))

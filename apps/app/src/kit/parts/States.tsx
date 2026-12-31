@@ -10,6 +10,7 @@ import { edge } from '../edge';
 import { useLongWait } from '../longWait';
 import { useLook } from '../look';
 import { Target } from '../Target';
+import { useInTile } from '../tiles/look';
 import { Words } from '../Words';
 import { Act, Acts, Go, WayOut } from './Buttons';
 import type { ChangedMeanwhileProps, LoadingProps, NothingProps, NotLoadedProps, NotSavedProps, NotSharedProps } from './contract';
@@ -18,9 +19,14 @@ import { Warning } from './Warning';
 
 const breath = { from: { opacity: 0.6 }, to: { opacity: 1 } };
 
-/** Blocks the size of what is coming, so nothing moves when it is there. */
-export function Loading({ blocks }: LoadingProps) {
+/** On a tile, so the page over it has its heading already. */
+const useUnderHeading = () => (useInTile()?.within ?? 'ground') !== 'ground';
+
+/** Blocks the size of what is coming, so nothing moves when it is there. What a page says in large stands over its tiles, so on one no room is kept for it. */
+export function Loading({ blocks: all }: LoadingProps) {
   const { locale, still, layout, letters, scale } = useLook();
+  const under = useUnderHeading();
+  const blocks = under && all.length > 1 ? all.filter((block) => block.kind !== 'large') : all;
   const long = useLongWait();
   const line = Math.round(letters('lead').lineHeight * 0.62);
   const height = (block: LoadingProps['blocks'][number]) => {
@@ -169,11 +175,12 @@ export function Nothing({ words, start }: NothingProps) {
 /** What this person can't open. The same words whether it doesn't exist or isn't theirs, so nothing leaks. */
 export function NotShared({ back }: NotSharedProps) {
   const { c, locale, scale } = useLook();
+  const under = useUnderHeading();
   return (
     <View style={{ alignSelf: 'stretch', paddingVertical: 8 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <Icon icon={LockSimpleIcon} size={20 * Math.min(scale, 1.6)} color={c.ink} />
-        <Words weight="600" heading={1} landing balance={false} style={{ flexShrink: 1 }}>
+        <Words weight="600" heading={under ? 2 : 1} landing balance={false} style={{ flexShrink: 1 }}>
           {partsWords(locale).notShared}
         </Words>
       </View>

@@ -455,16 +455,17 @@ The phone follows the phone's own conventions (`docs/redesign.md` section 4, aft
 
 ### 8.4.1 A page that stands alone
 
-Starting a project, signing in and an invitation are pages with none of the bars round them (`kit/Alone.tsx`, `Alone` and `AloneHead`), at every size of window. Each does one thing:
+Starting a project, signing in and an invitation are pages with none of the bars round them (`kit/Alone.tsx`, `Alone` and `AloneHead`), at every size of window. They stand on the ground every page has (section 15.2), and what is done on them is on one raised tile; on a phone that tile is a sheet from edge to edge. Each does one thing:
 - **Its own line** stands where the bars would be: a cross or a way back at the start, the steps in the middle where there are steps, and at the end what is kept. It goes with the page as it scrolls.
-- **What the words make stands beside them** from 1,000 wide, 368 across; on a tablet and a phone the page says it itself, in one line or under its words.
-- **The one action is held at the foot**, over a fade so that no line is cut through. It follows the words where the letters are at 200% and while a phone's keys are up, so it never covers what is being written.
+- **What the words make stands beside them** from 1,000 wide, on a tile of its own, 368 across; on a tablet and a phone the page says it itself, in one line or under its words.
+- **The one action is held at the tile's foot**, over a fade so that no line is cut through. It follows the words where the letters are at 200% and while a phone's keys are up, so it never covers what is being written.
 - A step more begins at the top of the page, with the keyboard on its large words.
 
 ### 8.4.2 Signing in, and what stands in place of a page
 
-- **Sign-in** (`apps/app/src/signIn`) says one thing, "Every project needs a manager", and offers the two ways in under it, of equal weight, so neither is orange. The one last used on this device stands first and says so; a way counts as used only once the sign-in worked (`lib/wayIn.ts`). What went wrong opens under the ways in, so the headline never moves. Beside it from a width of 1,000, and under it on a narrower one, stands one small drawing of what the app does, marked as an example. The development people stand folded.
+- **Sign-in** (`apps/app/src/signIn`) says one thing, "Every project needs a manager", and offers the two ways in under it, of equal weight, so neither is orange. The one last used on this device stands first and says so; a way counts as used only once the sign-in worked (`lib/wayIn.ts`). What went wrong opens under the ways in, so the headline never moves. The words are on one tile, and beside it from a width of 900, or under it on a narrower one, a second tile holds one small drawing of what the app does, marked as an example. The development people stand folded.
 - **A link opened by somebody who isn't signed in** leads to its page once they are. After signing out, sign-in keeps no address, since the next person at the device may be another.
+- **While the app opens** (`shell/Launch.tsx`) the logo stands alone on the ground every page has. Where it can't be opened, one tile under the logo says why and tries again.
 - **An address that is no page** (`shell/Nowhere.tsx`) stays inside the app: "This page doesn't exist", a search for it, and up to three pages the person had open last in this project, from what the navigation offers them now (`shell/lastPages.ts`; kept on the device under the person and forgotten when they sign out). With none kept, one way back to Today.
 - **A page that isn't theirs, or is gone**, gets one sentence and one way back, which never says whether it exists.
 
@@ -894,7 +895,7 @@ The additions ask for each platform's native charting where it meets this standa
 
 ## 15. Pages of tiles
 
-The settled look of a **brief page**, one that says how things stand and what to do next: Today, a space's home, Health, a person's own page. It replaces the bands and the lit canvas there. A **workbench** (the Schedule, a table, the Board) and **paper** (a contract, a document) keep their calmer layout and take only the colours. The parts are in `apps/app/src/kit/tiles`, their colours, sizes and letters in `packages/tokens/src/tiles.ts`, their geometry in `packages/charts/src/draw/tile`. The page they add up to, with the sample project's own figures, is the story `look-today/page` in `apps/e2e/sheet`; each part by itself, with little, with much and with nothing in it, is in `look-parts/`.
+The settled look of a **brief page**, one that says how things stand and what to do next: Today, a space's home, Health, a person's own page. It replaces the bands and the lit canvas there. **Every other page wears the same dress:** the same ground, the same edges and the same head, so going from one page to another moves nothing. How much of it is tiles depends on what the page is for (section 15.7). A **workbench** (the Schedule, a table, the Board) and **paper** (a contract, a document) keep their calmer layout, because people work and read there. The parts are in `apps/app/src/kit/tiles`, their colours, sizes and letters in `packages/tokens/src/tiles.ts`, their geometry in `packages/charts/src/draw/tile`. The page they add up to, with the sample project's own figures, is the story `look-today/page` in `apps/e2e/sheet`; each part by itself, with little, with much and with nothing in it, is in `look-parts/`.
 
 ### 15.1 Easy to follow comes first
 
@@ -978,7 +979,25 @@ Every drawing is one sentence to a screen reader, and that sentence says what th
 
 **With more contrast asked for** every tile, card and quiet button has a line of 3:1 round it, fainter digits are not faint and the lights are gone. **With less transparency** the lights are gone and nothing else changes, since nothing on the page is glass.
 
-### 15.7 Refused
+### 15.7 Every other page
+
+One place works out where a page starts and ends across its window (`kit/tiles/useEdges.ts`), one draws its ground (`kit/PageGround.tsx`) and one says how much room its head has (`useHeadRoom`). No page writes these itself, and no part of a page runs from one side of the window to the other.
+
+| Page | On the ground | On tiles |
+|---|---|---|
+| `Brief` with `Band`: Contract, Documents, Knowledge, Scope, Reports, Team, Not heard yet, a review | Its large thing, in `lead`; under it one quiet line that begins with the page's name; the ways to look at the page; an action that has nothing else to stand with | `first`: whatever is drawn, listed or asked under the large thing, with its action. Then each `Band` is a tile |
+| `Workbench`: Schedule, Tasks, the tables, Settings, the organisation's pages, the conversation | Its line: the name in `lead`, how many, the views and the tools | One solid tile with the whole tool on it. It scrolls inside where the tool is a surface, and grows with it where the page scrolls (`flow`) |
+| `OpenList`: Risks and issues | The page's name (`head`), the filter and the list | The open entry |
+| `Paper`: a report, a plan, the contract's words, a pack | Its line at the head, the outline and the notes beside the sheet | None. The sheet stays a white page with square corners and the letters of a document |
+| `Alone`: a new project, an invitation; sign-in | Its own line | What is done, and beside it what the words make |
+
+- **A fact is said once.** What the large thing says isn't said again in the line under it, nor at the head of the first tile.
+- **While a page is on its way, or can't be had,** it already stands on its ground with its name in the head, and the tile holds the shape of what comes, or what went wrong and the way to try again (`waiting` on a `Brief`).
+- **What is held at the head while a page scrolls** hides what passes under it. On a paper it is the page's own ground, drawn once more in its place (`GroundBehind`), so it has no edge. A veil that lets letters through is only for a phone's bars, whose words stand on glass.
+- **On a phone** a tool, a list and what is done alone are a sheet from edge to edge under the head, so they keep the whole width. The first action stands no lower than it did before the page was dressed.
+- **In dark** all of this is the same three greys as section 15.3: ground, tile and card.
+
+### 15.8 Refused
 
 - **Achievements, "involvement", hours worked, or any score of a person.** A page says what work needs, never how good somebody is. A person's face stands beside their work and nothing is counted under it.
 - **Coloured tiles, light and glow in dark.** Section 15.3.

@@ -20,7 +20,7 @@ export function ReaderChecks({ checks, today, views, exportLink }: { checks: rea
         views={views}
         says={headlines.scope.checks({ locale, today }, { n: checks.length, passed })}
         top={
-          <View style={{ marginTop: 28, gap: 32 }}>
+          <View style={{ gap: 32 }}>
             {checksBySubject(checks).map((group) => (
               <View key={group.key}>
                 <Heading size="name">{group.subject}</Heading>
