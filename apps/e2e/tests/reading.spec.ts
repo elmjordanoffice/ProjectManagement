@@ -33,7 +33,7 @@ test('before anybody has read the contract, its page answers with the dates it w
   await setLanguage(page.request, 'en');
   await page.goto('/plan/contract');
   await expect(heading(page, 'The contract names 10 dates')).toBeVisible();
-  await expect(page.getByText(/^The next is 30\sApril, .*B\.1\. Copied from the text as it stands\.$/)).toBeVisible();
+  await expect(page.getByText(/^Contract\. The next is 30\sApril, .*B\.1\. Copied from the text as it stands\.$/)).toBeVisible();
   const goLive = page.getByRole('listitem').filter({ hasText: /Go-\u2060?live shall take place no later than 31\sAugust\s2027/ });
   await goLive.getByRole('button', { name: 'Clause 4.4', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Clause 4.4' }).getByRole('link', { name: 'Read it in the document' })).toBeVisible();

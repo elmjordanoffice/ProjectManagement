@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { layMoveBars, lateTicks, MOST_MOVES, moveBarsHeight, MOST_STONES, partWidths, stonesAcross, trackWidth, type MoveBarInput } from '.';
+import { layMoveBars, lateTicks, MOST_MOVES, moveBarsHeight, MOST_STONES, partWidths, stonesAcross, trackWidth, waitStones, type MoveBarInput } from '.';
 import { layPins } from './pins';
 
 /** The figures are the sample project's, on 10 March 2027. */
@@ -11,6 +11,24 @@ const GO_LIVE = { today: '2027-03-10', pins: [{ id: 'contract', on: '2027-08-31'
 describe('counting stones', () => {
   it('stand fourteen to a row, and twenty once there are more than four rows of them', () => {
     expect([1, 14, 28, 56, 57, MOST_STONES].map(stonesAcross)).toEqual([14, 14, 14, 14, 20, 20]);
+  });
+});
+
+describe('the stones of what waits', () => {
+  it('are one a task, on one scale, so that the longer row is the one more waits for', () => {
+    const rows = [19, 17, 8].map((count) => waitStones(count, 19, 209));
+    expect(rows.map((r) => r.xs.length)).toEqual([19, 17, 8]);
+    expect(rows.map((r) => r.length)).toEqual([206, 184, 85]);
+    expect(new Set(rows.map((r) => r.stone)).size).toBe(1);
+  });
+
+  it('stand closer where there are more, and are one bar past what can be told apart', () => {
+    const many = waitStones(40, 40, 190);
+    expect(many.bar).toBe(false);
+    expect(many.length).toBeLessThanOrEqual(190);
+    expect(waitStones(150, 150, 190)).toEqual({ xs: [], stone: 0, length: 190, bar: true });
+    expect(waitStones(1, 150, 190).length).toBeGreaterThan(5);
+    expect(waitStones(0, 19, 190)).toMatchObject({ xs: [], length: 0 });
   });
 });
 

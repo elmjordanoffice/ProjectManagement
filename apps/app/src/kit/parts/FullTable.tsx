@@ -106,8 +106,8 @@ function ListRows<R>({ label, columns, rows, idOf, entry, onOpen, opens, chosen 
 }
 
 /** A group's name and how many it holds, on the same line down the page whether it folds or not. One that folds is pressed anywhere on them. */
-function GroupHead<R>({ group: { name, rows, fold }, level }: { group: TableGroup<R>; level: 2 | 3 }) {
-  const { c, layout, locale, rtl } = useLook();
+function GroupHead<R>({ group: { name, rows, fold, end }, level }: { group: TableGroup<R>; level: 2 | 3 }) {
+  const { c, layout, locale, rtl, scale } = useLook();
   const phone = layout === 'phone';
   const words = (
     <>
@@ -119,7 +119,8 @@ function GroupHead<R>({ group: { name, rows, fold }, level }: { group: TableGrou
       </Words>
     </>
   );
-  const line = { flexDirection: 'row', alignItems: 'center', gap: phone ? 10 : 14, minHeight: phone ? 44 : GROUP, flexShrink: 1 } as const;
+  // Beside what stands at the line's other end, the name keeps its one line and the other gives way.
+  const line = { flexDirection: 'row', alignItems: 'center', gap: phone ? 10 : 14, minHeight: phone ? 44 : GROUP, flexShrink: end && !phone && scale < 1.3 ? 0 : 1 } as const;
   if (!fold) return <View style={line}>{words}</View>;
   return (
     <Target to={{ onPress: fold.onFold }} aria-expanded={fold.open} ring="inside" style={line}>
@@ -225,6 +226,7 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, 
     [seen, leave],
   );
   const about = useId();
+  const beneath = useId();
   const { page } = usePageWidth();
   const touch = layout !== 'desktop';
   const wide = room ?? page.width;
@@ -280,8 +282,10 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, 
     leaves({ sort: next });
   };
   const told = columns.some(({ over }) => over);
+  // What stands over the rows stays at the window's top while they go by under it.
+  const stays = web({ position: 'sticky', top: 0, zIndex: 10 });
   const titles = (
-    <View role="row" style={{ flexDirection: 'row', minHeight: touch ? 44 : 40, backgroundColor: c.paper }}>
+    <View role="row" style={[{ flexDirection: 'row', minHeight: touch ? 44 : 40, backgroundColor: c.paper }, told ? null : stays]}>
       {columns.map((column, i) => {
         const on = sort?.id === column.id;
         const title = (hovered: boolean) => (
@@ -311,7 +315,7 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, 
   );
   // What several columns are parts of stands once over them, with a line as wide as they are. It is heard with each of their titles.
   const head = told ? (
-    <View style={{ backgroundColor: c.paper }}>
+    <View style={[{ backgroundColor: c.paper }, stays]}>
       <View aria-hidden style={{ flexDirection: 'row' }}>
         {partsOver(columns).map(({ over, from, to }) => {
           const width = cells.slice(from, to).reduce((sum, cell) => sum + (cell.width as number), 0);
@@ -364,17 +368,15 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, 
       ))}
     </View>
   ) : null;
-  // What stands under the rows is a row too, of one cell as wide as the window: a table holds nothing else.
+  // What stands under the rows is no row of the table, so nobody hears one too many: it is the table's description.
   const last = under ? (
-    <View role="row">
-      <View role="cell" {...domProps({ 'aria-colspan': columns.length })} style={[{ paddingStart: MARK, paddingTop: 14, width: wide }, web({ position: 'sticky', insetInlineStart: 0 })]}>
-        {under}
-      </View>
+    <View id={beneath} style={[{ paddingStart: MARK, paddingTop: 14, width: wide }, web({ position: 'sticky', insetInlineStart: 0 })]}>
+      {under}
     </View>
   ) : null;
-  const count = (heads ? heads.reduce((sum, { rows: all }) => sum + all.length + 1, 0) : rows.length) + (total ? 1 : 0) + (under ? 1 : 0);
+  const count = (heads ? heads.reduce((sum, { rows: all }) => sum + all.length + 1, 0) : rows.length) + (total ? 1 : 0);
   const worked = !!onOpen;
-  const table = { role: 'table' as const, 'aria-label': label, ...domProps({ 'aria-rowcount': count + 1, 'aria-describedby': worked ? about : undefined }) };
+  const table = { role: 'table' as const, 'aria-label': label, ...domProps({ 'aria-rowcount': count + 1, 'aria-describedby': [worked ? about : null, under ? beneath : null].filter(Boolean).join(' ') || undefined }) };
   return (
     <View
       ref={area}
@@ -409,10 +411,8 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, 
       {isWeb ? (
         // Every row stands in the page, so a browser finds a word in any of them.
         <ScrollView
-          {...table}
           style={[{ flex: 1, marginStart: -MARK }, web({ overflowX: 'auto', scrollPaddingInlineStart: slides ? `${cells[0]!.width as number}px` : undefined })]}
           contentContainerStyle={{ width: slides ? least : '100%', paddingBottom: foot }}
-          stickyHeaderIndices={[0]}
           ref={roller}
           onContentSizeChange={comes}
           onScroll={({ nativeEvent: { contentOffset: { x, y } } }) => {
@@ -422,16 +422,18 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, 
           }}
           scrollEventThrottle={16}
         >
-          {head}
-          {heads
-            ? heads.map(({ group, rows: all }) => (
-                <View key={group.id} role="rowgroup">
-                  {headOf(group)}
-                  {all.map(drawn)}
-                </View>
-              ))
-            : shown.map(drawn)}
-          {sums}
+          <View {...table}>
+            {head}
+            {heads
+              ? heads.map(({ group, rows: all }) => (
+                  <View key={group.id} role="rowgroup">
+                    {headOf(group)}
+                    {all.map(drawn)}
+                  </View>
+                ))
+              : shown.map(drawn)}
+            {sums}
+          </View>
           {last}
         </ScrollView>
       ) : (

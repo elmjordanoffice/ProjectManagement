@@ -1,4 +1,4 @@
-import { ar, asHeading, commitmentPageWords, contractPageWords, contractPaperWords, dayWords, decisionPageWords, documentsPageWords, en, factsPageWords, frameWords, interpolate, isolate, kickoffPageWords, outgoingPageWords, paperWords, partsWords, planHomeWords, planPageWords, questionWords, reviewPageWords, riskPageWords, runWords, scheduleWords, sponsorDayWords, taskPanelWords, tasksWords, whatIfPageWords } from '@almodeer/i18n';
+import { ar, asHeading, commitmentPageWords, contractPageWords, contractPaperWords, dayWords, decisionPageWords, documentsPageWords, en, factsPageWords, frameWords, interpolate, isolate, kickoffPageWords, outgoingPageWords, paperWords, partsWords, planHomeWords, planPageWords, questionWords, reviewPageWords, riskPageWords, runWords, scheduleWords, sponsorDayWords, taskPanelWords, tasksWords, waitWords, whatIfPageWords } from '@almodeer/i18n';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,6 +18,7 @@ import {
   expectAccessible as check,
   expectPage,
   heading,
+  leads,
   openIssueEntry,
   openSlip,
   plansPages,
@@ -62,8 +63,7 @@ const SCREENS: ({ path: string } & ({ title: { en: string | RegExp; ar: string |
   { path: '/today/brief/call', page: { en: 'Brief for the call', ar: 'إحاطة المكالمة' } },
   { path: '/report/stages', page: { en: 'Stages', ar: 'المراحل' } },
   { path: '/run/commitments', title: { en: 'Commitments', ar: 'الالتزامات' } },
-  { path: '/run/commitments?view=list', title: { en: 'Commitments', ar: 'الالتزامات' } },
-  { path: '/run/commitments?view=people', title: { en: 'Commitments', ar: 'الالتزامات' } },
+  { path: '/run/commitments?view=list', title: { en: 'All commitments', ar: 'كل الالتزامات' } },
   { path: '/plan/contract?view=dates', page: { en: 'Contract', ar: 'العقد' } },
   { path: '/plan/team', page: { en: 'Team and roles', ar: 'الفريق والأدوار' } },
   // The register pages and their views (docs/spaces-and-registers.md section 3.3).
@@ -73,7 +73,7 @@ const SCREENS: ({ path: string } & ({ title: { en: string | RegExp; ar: string |
   { path: '/plan/scope?view=benefits', title: { en: /^(Benefits are measured after go-\u2060?live|No benefits yet)$/, ar: /^(تُقاس المنافع بعد التشغيل|لا منافع بعد)$/ } },
   { path: '/plan/stakeholders', page: { en: 'Stakeholders', ar: 'أصحاب المصلحة' } },
   { path: '/plan/stakeholders/table', title: { en: 'Stakeholders', ar: 'أصحاب المصلحة' } },
-  { path: '/plan/stakeholders/table?view=messages', title: { en: 'Stakeholders', ar: 'أصحاب المصلحة' } },
+  { path: '/plan/stakeholders/table?view=messages', title: { en: 'Communication plan', ar: 'خطة التواصل' } },
   { path: '/plan/decisions?view=lessons', page: { en: 'Decisions and lessons', ar: 'القرارات والدروس' } },
   { path: '/plan/decisions?view=from-others', page: { en: 'Decisions and lessons', ar: 'القرارات والدروس' } },
   { path: '/plan/decisions/table', title: { en: 'Decisions and lessons', ar: 'القرارات والدروس' } },
@@ -242,6 +242,31 @@ for (const locale of ['en', 'ar'] as const) {
         await check(page);
       });
 
+      test('the two lists of Commitments: what waits for a piece, whose lists they are, a date given to whoever waits, and the message that asks for one', async ({ page }) => {
+        const w = waitWords(locale, '2027-03-10');
+        await signInAs(page, USERS.layla.email, '/run/commitments');
+        const main = page.getByRole('main');
+        await expect(leads(page, w.waitsFor.me)).toBeVisible();
+        const behind = darkTile(page).locator('[aria-expanded="false"]');
+        await behind.click();
+        await expect(darkTile(page).getByRole('list').getByRole('button').first()).toBeVisible();
+        await check(page);
+        await main.getByRole('button', { name: new RegExp(`^${w.whose}`) }).click();
+        await expect(page.getByRole('menu', { name: w.whose })).toBeVisible();
+        await check(page);
+        await page.keyboard.press('Escape');
+        // The day that is given says who will read it before it is saved.
+        // Dana has no account: her button opens a message to her.
+        const give = w.give(['Tariq', 'Sami', 'Yousef'].map((name) => ({ name, ours: true })), []);
+        for (const name of [new RegExp(`^${give}`), /Dana/]) {
+          await main.getByRole('button', { name }).first().click();
+          await settled(page.getByRole('dialog'));
+          await check(page);
+          await page.keyboard.press('Escape');
+          await expect(page.getByRole('dialog')).toHaveCount(0);
+        }
+      });
+
       test('a commitment in the task panel', async ({ page }) => {
         await signInAs(page, USERS.layla.email, '/run/commitments?view=list');
         await page.getByRole('button', { name: new RegExp(UX) }).first().click();
@@ -288,10 +313,6 @@ for (const locale of ['en', 'ar'] as const) {
         const owed = page.getByRole('dialog', { name: /Qamar Health Cluster/ });
         await expect(owed).toBeVisible();
         await settled(owed);
-        await check(page);
-
-        await page.goto('/run/commitments?view=parties');
-        await expect(page.getByRole('region', { name: /Qamar Health Cluster/ })).toBeVisible();
         await check(page);
 
         await page.goto('/run/tasks?view=list');
@@ -811,7 +832,7 @@ for (const locale of ['en', 'ar'] as const) {
           await check(page);
         }
         await page.goto('/run/commitments?view=list');
-        await expect(heading(page, m.nav.commitments)).toBeVisible();
+        await expect(heading(page, waitWords(locale, '2027-03-10').all)).toBeVisible();
         await shownBy(page).click();
         await settled(page.getByRole('dialog', { name: m.feel.showing }));
         await check(page);

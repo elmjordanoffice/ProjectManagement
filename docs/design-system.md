@@ -364,7 +364,7 @@ Each sub-page opens on its own sentence, visual and detail (section 14.1). Where
 | Sub-page | Views |
 |---|---|
 | Tasks «المهام» | All tasks «كل المهام»; Board «اللوحة»; Workload «عبء العمل». "Mine" «مهامي» is a filter, and a team member's own tasks are their Today |
-| Commitments «الالتزامات» | Blocked chains «السلاسل المتعثّرة»; All «الكل»; Who waits on whom «من ينتظر من» |
+| Commitments «الالتزامات» | Who am I waiting for? «من أنتظر؟» and Who is waiting for me? «من ينتظرني؟» on one page; All commitments «كل الالتزامات» behind one link |
 | Decisions «القرارات» | Open «المفتوحة»; To look back on «للمراجعة» |
 | Meetings «الاجتماعات» | From step 3d, and not offered before then: Coming up «القادمة»; Being arranged «قيد الترتيب»; Past «السابقة»; from step 3e, Glossary «مسرد المصطلحات», for the managers (`docs/meetings-and-minutes.md` section 3). Offered to everyone who may propose a meeting, and to an observer only once they are invited to one (`docs/spaces-and-registers.md` section 3.6) |
 

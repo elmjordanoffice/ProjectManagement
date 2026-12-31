@@ -255,7 +255,8 @@ test('a full table is found again as it was left, once a decision was opened fro
   const last = table.locator('[data-row]').last();
   const named = await last.innerText();
   await last.scrollIntoViewIfNeeded();
-  const down = () => table.evaluate((x) => x.scrollTop);
+  // The table stands in what scrolls, with the line under it.
+  const down = () => table.evaluate((x) => x.parentElement!.parentElement!.scrollTop);
   const left = await down();
   expect(left).toBeGreaterThan(0);
   // Pressed at once, while the browser still tells of the scroll.
@@ -475,7 +476,7 @@ test('R4: the risk’s owner records “Still likely” in one tap, and its revi
   await listedEntry(page, T.testing).click();
   const main = page.getByRole('main');
   const answers = main.getByRole('group', { name: 'Where it stands today' });
-  const moves = main.getByText('Still likely moves its review to 11 March, the next progress report.', { exact: true });
+  const moves = main.getByText('“Still likely” moves its review to 11 March, the next progress report.', { exact: true });
   await expect(moves).toBeVisible();
   await answers.getByRole('button', { name: 'Still likely', exact: true }).click();
   // What was said stands in the question's place.

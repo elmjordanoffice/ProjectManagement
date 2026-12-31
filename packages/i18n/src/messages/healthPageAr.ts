@@ -23,6 +23,8 @@ export const healthPageAr: typeof healthPageEn = {
     none: 'لا بيانات بعد لأي مقياس',
   },
   checked: 'المقاييس',
+  alsoChecked: 'ما يُقاس أيضًا',
+  unread: plural({ one: 'مقياس واحد لم يُسجَّل له شيء', two: 'مقياسان لم يُسجَّل لهما شيء', few: '{count} مقاييس لم يُسجَّل لها شيء', many: '{count} مقياسًا لم يُسجَّل لها شيء', other: '{count} مقياس لم يُسجَّل لها شيء' }),
   inOrder: {
     governance: 'القرارات والتغييرات في وضع سليم',
     scope: 'المُخرَجات والطلبات في وضع سليم',

@@ -121,7 +121,7 @@ test.describe('accessibility of the new screens', () => {
     { who: 'omar', path: '/sponsor', title: (m) => m.nav.spaces.today, ready: dates },
     { who: 'yousef', path: '/report', title: (m) => m.nav.spaces.report, ready: 'tile-lead' },
     { who: 'salma', path: '/report', title: (m) => m.nav.spaces.report, ready: 'tile' },
-    { who: 'layla', path: '/run/commitments', title: (m) => m.nav.commitments, ready: 'project-trend', trend: true },
+    { who: 'layla', path: '/run/commitments?view=list', title: () => /^(All commitments|كل الالتزامات)$/, ready: 'project-trend', trend: true },
     { who: 'layla', path: '/plan/budget?view=forecast', title: () => /^(Final cost|التكلفة النهائية)$/, ready: 'budget-forecast' },
   ];
   for (const locale of ['en', 'ar'] as const) {
@@ -474,8 +474,8 @@ test('C11: Report and Project health: the status Omar sees, the stage and the wa
   for (const name of ['The contract’s other dates', 'Go-live', 'Final cost']) await expect(tile(omarEmpty, name), name).toHaveCount(0);
   await expect((await howWeKnow(omarEmpty))).toContainText('no finish can be forecast');
 
-  // The confidence trend on Run → Commitments, for the managers.
-  await layla.goto('/run/commitments');
+  // The confidence trend on Run → Commitments → All commitments, for the managers.
+  await layla.goto('/run/commitments?view=list');
   await openTrend(layla);
   await expect(layla.getByTestId('project-trend-few')).toHaveText(drawn('Not enough check-ins yet to show a trend: 5 check-ins over 2 weeks.'));
   const ux = (await tasksOf(layla)).get(UX)!;
@@ -486,8 +486,8 @@ test('C11: Report and Project health: the status Omar sees, the stage and the wa
   await expect(layla.getByTestId('project-trend-few')).toHaveCount(0);
 
   // Yousef and Omar get no project trend, no Health, and none of the areas on Report's home.
-  const yousef = await open(browser, 'yousef', '/run/commitments', { project: DEMO.project });
-  await expect(heading(yousef, 'Commitments')).toBeVisible();
+  const yousef = await open(browser, 'yousef', '/run/commitments?view=list', { project: DEMO.project });
+  await expect(heading(yousef, 'All commitments')).toBeVisible();
   await yousef.getByRole('main').getByRole('button', { name: 'More', exact: true }).click();
   await expect(yousef.getByRole('menuitem')).toHaveText(['Export to Excel']);
   refused(await trpcStatus(yousef.request, 'status.trend', { projectId: DEMO.project }, 'query'));
@@ -495,8 +495,8 @@ test('C11: Report and Project health: the status Omar sees, the stage and the wa
   await expect(heading(yousef, /^At risk since\s+8\s+March$/)).toBeVisible();
   await expect(areasTile(yousef)).toHaveCount(0);
   await expect(yousef.getByRole('link', { name: /^Project health$/ })).toHaveCount(0);
-  const omar = await open(browser, 'omar', '/run/commitments', { project: DEMO.project });
-  await expect(heading(omar, 'Commitments')).toBeVisible();
+  const omar = await open(browser, 'omar', '/run/commitments?view=list', { project: DEMO.project });
+  await expect(heading(omar, 'All commitments')).toBeVisible();
   await omar.getByRole('main').getByRole('button', { name: 'More', exact: true }).click();
   await expect(omar.getByRole('menuitem')).toHaveText(['Export to Excel']);
   refused(await trpcStatus(omar.request, 'status.trend', { projectId: DEMO.project }, 'query'));
