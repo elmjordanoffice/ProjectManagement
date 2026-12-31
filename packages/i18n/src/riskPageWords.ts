@@ -111,7 +111,7 @@ const words = {
       open: 'Open again',
     },
     closedNow: { closed: 'Closed on {date}.', happened: 'It happened on {date}.', resolved: 'Resolved on {date}.', confirmed: 'Checked on {date}, and it held.', proved_wrong: 'Proved wrong on {date}.', met: 'We had it on {date}.', dropped: 'Dropped on {date}.' },
-    stillMoves: 'Still likely moves its review to {date}, the next progress report.',
+    stillMoves: '“Still likely” moves its review to {date}, the next progress report.',
     stillAsks: 'When will you look at it again?',
     note: { label: 'Say more, if it helps', help: 'It stays on the entry.' },
     rating: { title: 'How likely, and how much', none: 'Not rated yet', three: 'Rated on three levels: {likelihood} likelihood, {impact} impact', saved: 'Rating saved' },
