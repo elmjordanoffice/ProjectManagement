@@ -34,7 +34,7 @@ export function projectIn(org: string) {
     client.invitations.create
       .mutate({ email: email!, orgRole: orgRoleForProjectInvite(role, false), projectId, projectRole: role, partyId: role === 'client_rep' ? partyId : undefined })
       .then(() => true, () => false);
-  const uploads = async (projectId: string, { file, kind }: FileRow<PickedFile>) => (await uploadDocument(projectId, file, kind, '', { read: true, org })).ok;
+  const uploads = async (projectId: string, { file, kind }: FileRow<PickedFile>, again = false) => (await uploadDocument(projectId, file, kind, '', { read: true, org, again })).ok;
   return {
     /** `onExists`: the project is there, whatever comes of its invitations and files. */
     start: async (input: AppRouterInputs['newProject']['create'], files: readonly FileRow<PickedFile>[], onExists: () => void): Promise<Made> => {
@@ -63,6 +63,6 @@ export function projectIn(org: string) {
     invite: async (made: Made, person: Invited): Promise<Made> =>
       (await invites(made.id, person)) ? { ...made, invited: [...made.invited, person.name], notInvited: made.notInvited.filter((p) => p !== person) } : made,
     upload: async (made: Made, file: FileRow<PickedFile>): Promise<Made> =>
-      (await uploads(made.id, file)) ? { ...made, uploaded: made.uploaded + 1, notUploaded: made.notUploaded.filter((f) => f !== file) } : made,
+      (await uploads(made.id, file, true)) ? { ...made, uploaded: made.uploaded + 1, notUploaded: made.notUploaded.filter((f) => f !== file) } : made,
   };
 }

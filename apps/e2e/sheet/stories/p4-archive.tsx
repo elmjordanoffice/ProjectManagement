@@ -59,6 +59,8 @@ const COPIES = {
 export default {
   /** One thing is open, and a link of the pack still opens. */
   one: page({}),
+  /** The checks that are in place, opened from the row that counts them. */
+  opened: page({}, {}, [/^9 of 10 checks are in place$|^اكتمل 9 من 10 فحوص$/]),
   several: page({ ...several, packs, links }),
   six: page(six),
   /** The server takes an answer once it is asked to. */
