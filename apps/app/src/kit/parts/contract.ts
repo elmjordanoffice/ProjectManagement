@@ -505,6 +505,8 @@ export interface DatedRowProps extends Omit<RowProps, 'mark' | 'face' | 'plain'>
   two?: boolean;
   /** Whose it is, first in its note. */
   who?: readonly Person[];
+  /** Whose it is, by their face: at the row's middle, beside the caret, so that a row with one starts level with a row without. */
+  face?: ReactNode;
 }
 
 /** `CountRow`: undated work: a number, what it is, the way in. */
@@ -721,6 +723,8 @@ export interface MessagePanelProps extends Pick<PanelProps, 'open' | 'onClose'> 
   mailed: boolean;
   onMail: () => void;
   onSent: () => void;
+  /** Under the letter: another way to say the same, or another to write to. */
+  children?: ReactNode;
 }
 
 /** `ByHand`: words the browser wouldn't copy, chosen, to copy by hand. */

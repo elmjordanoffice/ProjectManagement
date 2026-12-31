@@ -22,7 +22,7 @@ const TWICE = 600;
  * their own email and then says so here; the ways to open it again and to copy it stay, for the window that was closed
  * by mistake.
  */
-export function MessagePanel({ open, onClose, to, subject, body, language, onChange, mailed, onMail, onSent }: MessagePanelProps) {
+export function MessagePanel({ open, onClose, to, subject, body, language, onChange, mailed, onMail, onSent, children }: MessagePanelProps) {
   const { locale } = useLook();
   const w = partsWords(locale).message;
   const tell = useTell();
@@ -68,6 +68,7 @@ export function MessagePanel({ open, onClose, to, subject, body, language, onCha
         </View>
       </View>
       <Letter subject={subject} body={body} language={language} onChange={onChange} labels={{ subject: w.subject, body: w.body }} />
+      {children ? <View style={{ marginTop: 18, gap: 20 }}>{children}</View> : null}
     </Panel>
   );
 }

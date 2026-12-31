@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { decisionCounts, readsTeamChannel, runsProject, sponsorAsked } from '@almodeer/domain';
 import { commitmentPageWords, runWords, todayTalkWords } from '@almodeer/i18n';
 import { useCommitments, type CommitmentsData } from '../commitments/data';
+import { dateLetter } from '../commitments/page/dateLetter';
 import { useAsks } from '../commitments/page/useAsks';
 import { later, useSayWhen } from '../commitments/page/useSayWhen';
 import { piecesOf } from '../commitments/page/view';
@@ -21,8 +22,9 @@ import { LANDING, useNav, type PageItem } from '../shell/nav';
 import { MovedPanel, useMoved } from '../since/MovedPanel';
 import { useSession } from '../state/session';
 import { useManages } from '../status/data';
+import { Letters } from './Letters';
 import { RunView, type RunPage } from './RunView';
-import { contractDays, decisionDays, leadOf, startedCounts } from './view';
+import { askingOf, contractDays, decisionDays, leadOf, pastTheirDates, startedCounts } from './view';
 
 /** How far ahead a commitment nobody has said anything of is asked about. */
 const SOON = 7;
@@ -75,6 +77,8 @@ function Loaded({ data, plan, readAt, lines, silences }: Pages & { data: Commitm
   const { query: heard } = useNotHeard();
   const moved = useMoved('run');
   const [looking, setLooking] = useState(false);
+  const [writing, setWriting] = useState<string | null>(null);
+  const { away } = askingOf(pastTheirDates(pieces).first, pieces, asks, say.sayFor);
   const soon = later(data.today, SOON);
   const unheard = (heard.data?.lines ?? []).flatMap((l) => (l.kind === 'commitment' && l.neededOn <= soon && !l.asked ? (pieces.byId.get(l.recordId) ?? []) : [])).filter((c) => c.state !== 'late' && c.state !== 'done');
   const pageOf = usePageOf(data, plan.tasks, pieces, cw);
@@ -89,6 +93,7 @@ function Loaded({ data, plan, readAt, lines, silences }: Pages & { data: Commitm
       lead={lead}
       unheard={unheard}
       asks={asks}
+      onWrite={setWriting}
       sayFor={say.sayFor}
       onSay={say.onSay}
       onOpen={task.open}
@@ -100,6 +105,7 @@ function Loaded({ data, plan, readAt, lines, silences }: Pages & { data: Commitm
       moved={moved ? { words: w.movedSince(moved.count, moved.since), onPress: () => setLooking(true) } : null}
     >
       {say.panel}
+      {asks ? <Letters cw={cw} asks={asks} away={away} letterTo={(piece) => dateLetter(piece, { locale, language: data.letterLanguage, today: data.today })} reading={writing} onReading={setWriting} /> : null}
       {looking && moved ? <MovedPanel space="run" view={moved.view} onClose={() => setLooking(false)} /> : null}
     </RunView>
   );

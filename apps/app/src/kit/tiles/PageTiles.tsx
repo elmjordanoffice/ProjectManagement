@@ -21,8 +21,8 @@ export function PageTiles({ label, pages }: PageTilesProps) {
   const odd = pages.length % 2 === 1;
   return (
     <View role="list" aria-label={label} style={{ width: '100%', flexDirection: 'row', flexWrap: 'wrap', gap: space.gap - 2 }}>
-      {pages.map((page, i) => (
-        <View key={page.key} role="listitem" style={{ flexBasis: single || (odd && i === 0) ? '100%' : '45%', flexGrow: 1, flexShrink: 1, minWidth: 0 }}>
+      {pages.map(({ key, ...page }, i) => (
+        <View key={key} role="listitem" style={{ flexBasis: single || (odd && i === 0) ? '100%' : '45%', flexGrow: 1, flexShrink: 1, minWidth: 0 }}>
           <OnTile tone="plain">
             <One {...page} />
           </OnTile>
@@ -32,7 +32,7 @@ export function PageTiles({ label, pages }: PageTilesProps) {
   );
 }
 
-function One({ name, href, fact, needs = false }: PageTile) {
+function One({ name, href, fact, needs = false }: Omit<PageTile, 'key'>) {
   const { appearance } = useLook();
   const { soft, line } = useTiled();
   return (

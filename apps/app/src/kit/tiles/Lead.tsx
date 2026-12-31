@@ -170,13 +170,14 @@ export function LeadFoot({ children, done, apart, behind }: LeadFootProps) {
   const phone = layout === 'phone';
   const short = useShort();
   const rest = Children.toArray(children);
+  const did = done ? [done].flat() : [];
   const acts = (
     <View style={{ gap: 4 }}>
-      {done ? (
-        <View {...settles('part')}>
-          <Done {...done} />
+      {did.map((one) => (
+        <View key={one.landing ?? one.words} {...settles('part')}>
+          <Done {...one} />
         </View>
-      ) : null}
+      ))}
       {apart ? (
         <View {...settles('part')}>
           <Acts>
@@ -188,7 +189,7 @@ export function LeadFoot({ children, done, apart, behind }: LeadFootProps) {
         </View>
       ) : null}
       {rest.length ? (
-        <View {...settles('each')} style={[phone ? { gap: 8 } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }, done || apart ? { marginTop: 8 } : null]}>
+        <View {...settles('each')} style={[phone ? { gap: 8 } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }, did.length || apart ? { marginTop: 8 } : null]}>
           {children}
         </View>
       ) : null}
@@ -200,7 +201,7 @@ export function LeadFoot({ children, done, apart, behind }: LeadFootProps) {
     </View>
   ) : null;
   return (
-    <Settles when={[done?.words, done?.undo && 'undo', apart?.note, apart?.act && 'act', rest.length].join('|')} still={still} colour={c.accent} rtl={rtl} style={{ marginTop: 'auto', paddingTop: short ? 8 : phone ? 14 : behind ? 8 : 22, gap: phone ? 16 : 22 }}>
+    <Settles when={[...did.flatMap((one) => [one.words, one.undo && 'undo']), apart?.note, apart?.act && 'act', rest.length].join('|')} still={still} colour={c.accent} rtl={rtl} style={{ marginTop: 'auto', paddingTop: short ? 8 : phone ? 14 : behind ? 8 : 22, gap: phone ? 16 : 22 }}>
       {phone ? acts : null}
       {who}
       {phone ? null : acts}
