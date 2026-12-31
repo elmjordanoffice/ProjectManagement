@@ -1005,6 +1005,7 @@ One place works out where a page starts and ends across its window (`kit/tiles/u
 - **A fact is said once.** What the large thing says isn't said again in the line under it, nor at the head of the first tile.
 - **While a page is on its way, or can't be had,** it already stands on its ground with its name in the head, and the tile holds the shape of what comes, or what went wrong and the way to try again (`waiting` on a `Brief`).
 - **What is held at the head while a page scrolls** hides what passes under it. On a paper it is the page's own ground, drawn once more in its place (`GroundBehind`), so it has no edge. A veil that lets letters through is only for a phone's bars, whose words stand on glass.
+- **What is held inside a tile** has the tile's own ground. A tile and a pane of glass give the parts in them their colours (`OnTile`, `OnGlass`), and a page reads its look outside the tile it opens, so what it painted in there itself had the page's colour: a black patch on a tile, in dark. It lays a `Ground` instead, or a part of its own that reads the look where it stands. `kit/ownGround.test.ts` finds the colours that are read outside, and `sheet/covered.ts` the patches on the pages as they are drawn.
 - **On a phone** a tool, a list and what is done alone are a sheet from edge to edge under the head, so they keep the whole width. The first action stands no lower than it did before the page was dressed.
 - **In dark** all of this is the same three greys as section 15.3: ground, tile and card.
 
