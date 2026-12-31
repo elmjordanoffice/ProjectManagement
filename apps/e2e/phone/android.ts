@@ -1,6 +1,6 @@
 /** An Android phone on a line (`adb`), a real one or the emulator. */
 import { execFileSync } from 'node:child_process';
-import { APP, bare, PAGES, wait, type Phone, type Spot } from './phone';
+import { APP, bare, PAGES, wait, type Frames, type Phone, type Spot } from './phone';
 
 const adb = (...args: string[]): Buffer => execFileSync('adb', args, { maxBuffer: 64_000_000, timeout: 120_000, stdio: ['ignore', 'pipe', 'pipe'] });
 const shell = (command: string): string => adb('shell', command).toString();
@@ -33,6 +33,12 @@ async function onScreen(): Promise<Spot[]> {
     await wait(500);
   }
   return [];
+}
+
+/** The system's own count of the app's pictures since it was last told to forget them. The first count is the whole app's, those after it one window's. */
+export function frames(text: string): Frames {
+  const took = [...(/^HISTOGRAM:(.*)$/m.exec(text)?.[1] ?? '').matchAll(/(\d+)ms=(\d+)/g)].map(([, ms, many]) => [Number(ms), Number(many)] as const);
+  return { took: new Map(took.filter(([, many]) => many)), late: Number(/^Janky frames: (\d+)/m.exec(text)?.[1] ?? 0) };
 }
 
 /** The screen's height in its own points. */
@@ -70,6 +76,12 @@ export const android: Phone = {
   type: (words) => void shell(`input text '${words.replaceAll(' ', '%s')}'`),
   back: () => void shell('input keyevent KEYCODE_BACK'),
   firm: (on) => void shell(`settings put secure high_text_contrast_enabled ${on ? 1 : 0}`),
+  run: () => {
+    const [low, high] = [0.75, 0.3].map((part) => Math.round(android.height() * part)) as [number, number];
+    shell(`dumpsys gfxinfo ${APP} reset`);
+    for (const [from, to] of [[low, high], [high, low]] as const) shell(`for i in 1 2 3 4 5; do input swipe 300 ${from} 300 ${to} 250; done`);
+    return frames(shell(`dumpsys gfxinfo ${APP}`));
+  },
   inFront: () => /topResumedActivity=.*? ([\w.]+)\//.exec(shell('dumpsys activity activities'))?.[1] ?? '(none)',
   download: (from, name) => void adb('push', from, `/sdcard/Download/${name}`),
   files: (lang) => (lang === 'ar' ? ['عرض الجذور', 'عمليات التنزيل'] : ['Show roots', 'Downloads']),
