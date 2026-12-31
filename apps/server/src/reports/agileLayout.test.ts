@@ -1,10 +1,11 @@
 /**
  * The release chart's marks in a report's files: a project in sprints names its periods by sprint, and one
- * in continuous flow, which has no sprints, by the day each week ends, as the app does (section 14.4).
+ * in continuous flow, which has no sprints, by the day each week ends, as the app does (section 14.4). And the one count of a
+ * sprint that closed, as its own page gives it.
  */
 import { describe, expect, it } from 'vitest';
-import { releasesLines, type ShownFigures } from './agileLayout';
-import type { ReleasesBlock } from './content';
+import { releasesLines, sprintsLines, type ShownFigures } from './agileLayout';
+import type { ReleasesBlock, SprintsBlock } from './content';
 
 /** The names of the periods a release chart's marks give, from the first chart the lines draw. */
 function periods(locale: 'en' | 'ar', flow: boolean): string[] {
@@ -40,5 +41,21 @@ describe('a release chart’s periods in a report', () => {
     expect(periods('en', false).every((name) => /^Sprint \d+$/.test(name))).toBe(true);
     expect(periods('en', true)).toEqual(['11 Mar', '18 Mar']);
     expect(periods('ar', true)).toEqual(['11 مارس', '18 مارس']);
+  });
+});
+
+describe('a sprint that closed, in a report', () => {
+  const figures: Record<string, number> = { done: 7, scope: 21, added: 2, carried: 0, accepted: 0, returned: 0 };
+  const given: ShownFigures = { raw: (key) => figures[key ?? ''] ?? null, text: (key) => String(figures[key ?? ''] ?? '') };
+  const first = (locale: 'en' | 'ar', keys: readonly string[]) => {
+    const sprint: SprintsBlock['sprint'] = { id: 's4', number: 4, name: null, goal: null, startsOn: '2027-02-28', endsOn: '2027-03-11', state: 'closed' };
+    return sprintsLines(locale, { key: 'sprints', sprint, unit: 'points', figures: Object.fromEntries(keys.map((key) => [key, key])), rows: [] }, given).lines[0]!.text;
+  };
+  const counted = ['done', 'scope', 'carried', 'accepted', 'returned'];
+
+  it('gives what was done of what was in it, and once beside it what was added on the way', () => {
+    expect(first('en', counted)).toBe('Sprint 4, 28 Feb to 11 Mar 2027, closed with 7 of 21 points done.');
+    expect(first('en', [...counted, 'added'])).toBe('Sprint 4, 28 Feb to 11 Mar 2027, closed with 7 of 21 points done. 2 points were added on the way.');
+    expect(first('ar', [...counted, 'added'])).toBe('الدورة 4، من 28 فبراير إلى 11 مارس 2027، أُغلقت وقد أُنجز 7 من 21 نقطة. أُضيفت نقطتان في أثناء الدورة.');
   });
 });

@@ -14,14 +14,12 @@ import { benefitRows } from '../benefits/report';
 import {
   addCalendarDays,
   AGILE_REPORT_BLOCKS,
-  amountOf,
   BLOCK_RULES,
   inSprint,
   latestAnswers,
   likelyAfterDue,
+  sprintCount,
   statesBefore,
-  wholeOf,
-  countUnit,
   customBlockRule,
   finishOf,
   foldRating,
@@ -873,7 +871,8 @@ function sprintsBlock(s: ReportSources, req: ComposeRequest, f: Figures): Sprint
   const states = closed ? inSprint(statesBefore(a.rows, sprint.closedAt!), sprint.id) : a.items.filter((i) => i.sprintId === sprint.id).map((i) => ({ itemId: i.id, category: i.category, estimateTenths: i.estimateTenths }));
   const forAudience = (id: string) => req.audience !== 'client' || (req.partyId !== null && (a.sharedWith.get(id) ?? []).includes(req.partyId));
   const held = states.filter((x) => forAudience(x.itemId));
-  const unit = countUnit(held, a.setup.estimates);
+  const count = sprintCount(a.rows.filter((r) => forAudience(r.itemId)), sprint, a.setup.estimates)!;
+  const { unit } = count;
   const done = held.filter((x) => x.category === 'done');
   const answers = latestAnswers(a.acceptances.filter((x) => done.some((d) => d.itemId === x.itemId)));
   // Carried over: for a closed sprint, what it moved on unfinished; for the current one, what came into it unfinished from an earlier sprint.
@@ -884,8 +883,9 @@ function sprintsBlock(s: ReportSources, req: ComposeRequest, f: Figures): Sprint
   const source: FigureSource = { measure: 'sprint', sprintId: sprint.id };
   const k = keyPart(sprint.id);
   const figures = {
-    done: f.add(`sprints.${k}.done`, `Sprint ${sprint.number}: done`, amountUnit(unit), source, amountOf(wholeOf(done, unit), unit)),
-    scope: f.add(`sprints.${k}.scope`, `Sprint ${sprint.number}: scope`, amountUnit(unit), source, amountOf(wholeOf(held, unit), unit)),
+    done: f.add(`sprints.${k}.done`, `Sprint ${sprint.number}: done`, amountUnit(unit), source, count.done),
+    scope: f.add(`sprints.${k}.scope`, `Sprint ${sprint.number}: scope`, amountUnit(unit), source, count.total),
+    ...(closed && count.added > 0 ? { added: f.add(`sprints.${k}.added`, `Sprint ${sprint.number}: added after the start`, amountUnit(unit), source, count.added) } : {}),
     carried: f.add(`sprints.${k}.carried`, `Sprint ${sprint.number}: carried over`, 'count', source, carried.length),
     accepted: f.add(`sprints.${k}.accepted`, `Sprint ${sprint.number}: accepted`, 'count', source, [...answers.values()].filter((x) => x.outcome === 'accepted').length),
     returned: f.add(`sprints.${k}.returned`, `Sprint ${sprint.number}: returned`, 'count', source, [...answers.values()].filter((x) => x.outcome === 'returned').length),

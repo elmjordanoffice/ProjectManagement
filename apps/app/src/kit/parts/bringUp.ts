@@ -10,18 +10,19 @@ import { missing } from './cut';
 const HANDS = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
 
 /** What scrolls the part of the page a node stands in. */
-function scrollerOf(node: HTMLElement): HTMLElement | null {
+export function scrollerOf(node: HTMLElement): HTMLElement | null {
   for (let up = node.parentElement; up; up = up.parentElement) if (up.scrollHeight > up.clientHeight && /auto|scroll/.test(getComputedStyle(up).overflowY)) return up;
   return null;
 }
 
 /** Scrolls by so much, and stops at once where a hand takes the page. Gives the way to stop it. */
-function glide(scroller: HTMLElement, by: number, still: boolean): () => void {
+export function glide(scroller: HTMLElement, by: number, still: boolean): () => void {
   if (still) {
     scroller.scrollTop += by;
     return () => undefined;
   }
-  const [from, start] = [scroller.scrollTop, performance.now()];
+  const start = performance.now();
+  let gone = 0;
   let frame = 0;
   const stop = () => {
     cancelAnimationFrame(frame);
@@ -29,7 +30,10 @@ function glide(scroller: HTMLElement, by: number, still: boolean): () => void {
   };
   const step = (now: number) => {
     const t = Math.min(1, Math.max(0, now - start) / movement.standard);
-    scroller.scrollTop = from + by * (1 - (1 - t) ** 3);
+    // Step by step from where it is: what else moves the page meanwhile is kept.
+    const from = scroller.scrollTop;
+    scroller.scrollTop = from + by * (1 - (1 - t) ** 3) - gone;
+    gone += scroller.scrollTop - from;
     if (t < 1) frame = requestAnimationFrame(step);
     else stop();
   };

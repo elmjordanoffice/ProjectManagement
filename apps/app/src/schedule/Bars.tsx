@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { View, type ViewStyle } from 'react-native';
+import { useEffect, useRef, useState, type ComponentProps } from 'react';
+import { View, type LayoutChangeEvent, type ViewStyle } from 'react-native';
 import type { ScheduleWords } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
 import { Grown } from '../kit/frame/Grown';
@@ -18,6 +18,7 @@ import { Icon, type IconComponent } from '../ui/Icon';
 import { ArrowDownIcon, ArrowUpIcon, CalendarDotsIcon, CheckCircleIcon, LinkSimpleIcon, TextIndentIcon, TextOutdentIcon, TrashIcon, UserPlusIcon, XIcon } from '../ui/icons';
 import { domProps } from '../ui/web';
 import { outlineKeys } from './keys';
+import { NewDaysEnd, NewDaysLines, NewDaysOnPhone, NewDaysStacked, type Answer } from './NewDaysBar';
 
 /** Where the project's own milestone lands if everything unfinished starts today, and what the plan would lose by it. */
 export interface Landing {
@@ -101,14 +102,36 @@ function under(landing: Landing | null, waits: GoLiveWaits | null, move: Move | 
   return said.filter(Boolean).join(' ');
 }
 
-/** The dates from today, and the one action that makes them the plan's. */
-export function MoveBar({ landing, waits, move, w, whatIf }: Answers & { move: Move | null }) {
-  const { layout } = useLook();
+/** In a window narrower than this for its text what a change does has no room beside who has new days. */
+const STACKS = 900;
+
+/** The dates from today, and the one action that makes them the plan's. What a bar in the hand does to the plan is said in the same bar, by either reading, and stands still there while the paper moves. */
+export function MoveBar({ landing, waits, move, w, whatIf, answer, place, ...on }: Answers & { move: Move | null; answer: Answer | null; place?: 'said' } & Omit<ComponentProps<typeof NewDaysEnd>, 'answer' | 'w' | 'named'>) {
+  const { layout, scale, window } = useLook();
   const note = under(landing, waits, move, w, layout === 'tablet');
+  // In the hand the words change with each day. The bar keeps the most room that they took, and its first line its place.
+  const [tall, setTall] = useState(0);
+  if (!answer && tall) setTall(0);
+  const keeps = { flex: 1, minWidth: 0, minHeight: tall };
+  // Its height is told in whole points, and the lines may be a part of one higher.
+  const grows = answer && !answer.made ? ({ nativeEvent: { layout: now } }: LayoutChangeEvent) => setTall((was) => (now.height > was ? now.height + 1 : was)) : undefined;
+  if (answer && (layout === 'phone' || window.width < STACKS * scale)) {
+    const All = layout === 'phone' ? NewDaysOnPhone : NewDaysStacked;
+    return (
+      <FootBar {...(place ? { place } : {})}>
+        <View style={keeps} onLayout={grows}>
+          <All answer={answer} w={w} {...on} />
+        </View>
+      </FootBar>
+    );
+  }
   return (
     <FootBar
+      {...(place ? { place } : {})}
       acts={
-        move ? (
+        answer ? (
+          <NewDaysEnd answer={answer} w={w} named={layout === 'desktop'} {...on} />
+        ) : move ? (
           <>
             {move.see ? (
               <Act onPress={move.see} landing="schedule-moves">
@@ -125,9 +148,10 @@ export function MoveBar({ landing, waits, move, w, whatIf }: Answers & { move: M
         ) : undefined
       }
     >
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Lands landing={landing} waits={waits} w={w} />
-        {note ? (
+      {/* Whether a part's size is heard is settled as it comes, so what answers is a part of its own. */}
+      <View key={answer ? 'answer' : 'lands'} style={keeps} onLayout={grows}>
+        {answer ? <NewDaysLines said={answer.said} /> : <Lands landing={landing} waits={waits} w={w} />}
+        {note && !answer ? (
           <Words as="note" tone="mute">
             {note}
           </Words>
@@ -377,15 +401,17 @@ export function PickBar({ snapshot, chosen, w, outline, onAssign, onShift, onDel
   }
   return (
     <FootBar tight>
-      {count}
-      <Rule />
-      <View role="toolbar" aria-label={b.label} style={{ flex: 1, flexDirection: 'row', flexWrap: small ? 'wrap' : 'nowrap', alignItems: 'center' }}>
-        {change}
-        <View style={end}>
-          {place}
-          {place ? <Rule /> : null}
-          {remove}
-          {letGo}
+      <View role="toolbar" aria-label={b.label} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', columnGap: 6 }}>
+        {count}
+        <Rule />
+        <View style={{ flex: 1, flexDirection: 'row', flexWrap: small ? 'wrap' : 'nowrap', alignItems: 'center' }}>
+          {change}
+          <View style={end}>
+            {place}
+            {place ? <Rule /> : null}
+            {remove}
+            {letGo}
+          </View>
         </View>
       </View>
     </FootBar>

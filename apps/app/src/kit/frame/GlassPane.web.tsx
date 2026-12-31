@@ -1,4 +1,4 @@
-import { useContext, useEffect, useLayoutEffect, useRef, type ComponentRef, type CSSProperties } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, type ComponentRef, type CSSProperties, type ReactNode } from 'react';
 import { View, type ViewProps } from 'react-native';
 import { glassBend, glassEdges, glassFilter, glassRim, glassSheen, liquidGlass } from '@almodeer/tokens';
 import { useLook } from '../look';
@@ -81,3 +81,7 @@ export function Veil({ ground, height }: VeilProps) {
   const fade = 'linear-gradient(#000 55%, transparent)';
   return <div aria-hidden data-glass="veil" style={{ ...across, height: height + 16, background: `linear-gradient(${ground} 10%, transparent)`, opacity: liquidGlass[appearance].veil, WebkitBackdropFilter: 'blur(6px)', backdropFilter: 'blur(6px)', WebkitMaskImage: fade, maskImage: fade }} />;
 }
+
+/** A browser finds by itself what is behind a pane. */
+export const OverThePage = ({ children }: { children: ReactNode }) => children;
+export const BehindGlass = OverThePage;

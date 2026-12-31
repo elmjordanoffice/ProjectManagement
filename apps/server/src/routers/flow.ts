@@ -13,13 +13,14 @@
  * `sprints.setColumn`, …), which work the same on a board of continuous flow.
  */
 import { sql } from '@almodeer/db';
-import { FLOW, finishedOn, flowOverTime, flowRetrospectiveDue, itemAges, limitState, onFlowBoard, projectDayOf } from '@almodeer/domain';
+import { FLOW, finishedOn, flowOverTime, flowRetrospectiveDue, itemAges, limitState, onFlowBoard, projectDayOf, sprintCount, type EstimateMode } from '@almodeer/domain';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { backlogItems, forecastsOf, loadAgile, releaseChartOf, requireSprints, type AgileData } from '../agile/load';
 import { presenter, stuckToday } from '../agile/present';
 import { caller, notAllowed, projectDay } from '../ceremonies/shared';
 import { keptDay, projectClock } from '../plan/clock';
+import { itemHistory } from '../sprintRecords/load';
 import { orgProcedure, router } from '../trpc';
 import { acceptanceOf } from './backlog';
 
@@ -148,10 +149,8 @@ export const flowRouter = router({
       const sprints = (
         await tx.execute<{
           id: string; number: number; name: string | null; goal: string | null; starts_on: string; ends_on: string; state: 'planned' | 'active' | 'closed' | 'cancelled';
-          planned_items: number | null; planned_points: string | null; planned_unestimated: number | null; done_items: number | null; done_points: string | null;
-          done_unestimated: number | null; cancel_reason: string | null; started: boolean; cancelled_on: string | null; cancelled_at: Date | null;
-        }>(sql`select s.id, s.number, s.name, s.goal, s.starts_on::text, s.ends_on::text, s.state, s.planned_items, s.planned_points, s.planned_unestimated, s.done_items,
-                      s.done_points, s.done_unestimated, s.cancel_reason, s.started_at is not null as started,
+          cancel_reason: string | null; started_at: Date | null; closed_at: Date | null; cancelled_on: string | null; cancelled_at: Date | null;
+        }>(sql`select s.id, s.number, s.name, s.goal, s.starts_on::text, s.ends_on::text, s.state, s.cancel_reason, s.started_at, s.closed_at,
                       -- The day it was ended: a conversion's own day, else the day it was cancelled on.
                       (select c.on_day from approach_change c where c.project_id = s.project_id and c.converted_at = s.cancelled_at limit 1)::text as cancelled_on, s.cancelled_at
                from sprint s where s.project_id = ${input.projectId} order by s.starts_on, s.number`)
@@ -194,9 +193,12 @@ export const flowRouter = router({
           ).rows
         : [];
       const clock = await projectClock(tx, input.projectId, ctx.config.ALMODEER_TODAY);
+      const history = await itemHistory(tx, input.projectId);
+      // A project whose work is Step by step again keeps no way of estimating: its sprints count points where every item had them.
+      const estimates = (await tx.execute<{ estimates: EstimateMode }>(sql`select estimates from agile_setup where project_id = ${input.projectId}`)).rows[0]?.estimates ?? 'points';
+      const at = (moment: Date | null) => (moment === null ? null : new Date(moment).toISOString());
       return {
         sprints: sprints.map((s) => {
-          const points = (s.planned_unestimated ?? 0) === 0 && (s.done_unestimated ?? 0) === 0 && s.planned_points !== null && s.planned_items !== 0;
           const review = reviews.find((r) => r.sprint_id === s.id) ?? null;
           const retro = retros.find((r) => r.sprint_id === s.id) ?? null;
           const items = held.filter((h) => h.sprint_id === s.id);
@@ -208,11 +210,10 @@ export const flowRouter = router({
             startsOn: s.starts_on,
             endsOn: s.ends_on,
             state: s.state,
-            unit: points ? ('points' as const) : ('items' as const),
-            planned: s.planned_items === null ? null : points ? Number(s.planned_points) : s.planned_items,
-            done: s.done_items === null ? null : points ? Number(s.done_points) : s.done_items,
+            /** What it came to, as its own page said while the work ran in sprints. */
+            count: sprintCount(history, { id: s.id, state: s.state, startedAt: at(s.started_at), closedAt: at(s.closed_at) }, estimates),
             cancelReason: s.cancel_reason,
-            started: s.started,
+            started: s.started_at !== null,
             cancelledOn: keptDay(clock, s.cancelled_on, s.cancelled_at),
             items: items.map((h) => ({ id: h.task_id, name: h.name, done: h.done })),
             accepted: items.filter((h) => h.answer === 'accepted').length,

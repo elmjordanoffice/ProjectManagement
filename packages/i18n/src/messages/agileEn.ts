@@ -111,7 +111,11 @@ export const agileEn = {
       closed: 'Sprint {number} closed with {done} of {scope} done.',
     },
     straightLine: 'A straight line from the start would leave {ideal} by now.',
-    addedAfter: plural({ one: '{added} was added after the start.', other: '{added} were added after the start.' }),
+    /** Beside the count of a sprint that came to more than was planned: "2 points were added on the way". */
+    onTheWay: {
+      points: plural({ one: '{added} was added on the way', other: '{added} were added on the way' }),
+      items: plural({ one: '{added} was added on the way', other: '{added} were added on the way' }),
+    },
     notStarted: 'The burndown starts when the sprint starts.',
     noItems: 'No item in this sprint yet.',
     added: '+{amount} added {date}',

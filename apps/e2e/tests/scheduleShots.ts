@@ -2,7 +2,7 @@ import { expect, type APIRequestContext, type Locator, type Page } from '@playwr
 import { scheduleWords, settingsPageWords, taskPanelWords, tasksWords } from '@almodeer/i18n';
 import { DEMO, trpc, whole } from './helpers';
 import { exactly, show, shownBy } from './plan-pages';
-import { anyCount, DAY, loads, localeOf, notLoaded, openTaskPanel, phoneSized, planReady, wordsOf } from './shot-page';
+import { anyCount, DAY, loads, localeOf, notLoaded, openTaskPanel, phoneSized, planReady, SDD, wordsOf } from './shot-page';
 import { failAnswer, rewriteAnswer } from './shot-states';
 
 /**
@@ -24,6 +24,9 @@ export interface ScheduleShot {
 const HOME = '/plan/schedule';
 const CHOSEN = ['Build appointment booking', 'Build test results and prescription renewals'] as const;
 const GONE = 'Order the interface licences';
+/** Waits for the environments, which are late, in every picture of the demo; and what nothing late or at risk stands before yet. */
+const HELD = 'Build secure messaging';
+const AHEAD = 'System testing';
 
 const main = (p: Page) => p.getByRole('main');
 const words = (ar: boolean) => scheduleWords(localeOf(ar), DAY);
@@ -79,7 +82,8 @@ export function scheduleShots(): ScheduleShot[] {
         await planReady(p, ar);
         if (phoneSized(p)) {
           await show(p, w.filters.late);
-          return expect(main(p).getByText('Integration complete').first()).toBeVisible();
+          await expect(main(p).getByText(SDD).first()).toBeVisible();
+          return expect(main(p).getByText(AHEAD)).toHaveCount(0);
         }
         const menu = (p.viewportSize()?.width ?? 0) < 1100 ? w.more : w.show;
         const layer = (name: string) => p.getByRole('menu', { name: menu }).getByRole('menuitemcheckbox').filter({ hasText: new RegExp(`^${exactly(name)}`) });
@@ -226,7 +230,9 @@ export function scheduleShots(): ScheduleShot[] {
       path: '/run/tasks?view=list&filter=risk',
       ready: async (p, ar) => {
         await whole(p, wordsOf(ar).m.nav.tasks);
-        await expect(main(p).getByText('Integration complete').first()).toBeVisible();
+        // One that is late, one that is at risk because it waits for late work, and none of what is well ahead.
+        for (const name of [SDD, HELD]) await expect(main(p).getByText(name).first()).toBeVisible();
+        await expect(main(p).getByText(AHEAD)).toHaveCount(0);
       },
     },
     {

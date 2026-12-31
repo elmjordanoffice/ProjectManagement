@@ -9,6 +9,7 @@ import {
   burndownMarkWords,
   burndownTextEquivalent,
   burndownTitle,
+  onTheWayText,
   burnupMarkWords,
   formatDate,
   interpolate,
@@ -64,7 +65,9 @@ export function sprintsLines(locale: Locale, block: SprintsBlock, shown: ShownFi
     // A report names clauses, so an item of the backlog has its full name in it.
     scope: workPhrase(locale, block.unit, scope, 'of'),
   });
-  const lines: Line[] = [line(head)];
+  // A figure of a sprint that closed, where something came in after its start.
+  const added = block.figures.added ? onTheWayText(locale, block.unit, num(shown.raw(block.figures.added)), workPhrase) : null;
+  const lines: Line[] = [line(added ? `${head} ${added}.` : head)];
   if (block.sprint.goal) lines.push(line(interpolate(w.goal, { goal: own(locale, block.sprint.goal) })));
   const carried = num(shown.raw(block.figures.carried));
   if (carried > 0) lines.push(line(pluralise(locale, block.sprint.state === 'closed' ? w.carriedOn : w.carriedIn, carried)));
