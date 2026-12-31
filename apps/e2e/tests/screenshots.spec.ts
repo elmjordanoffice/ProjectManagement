@@ -1,7 +1,6 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { ReportKind } from '@almodeer/domain';
 import {
   asHeading,
   commitmentPageWords,
@@ -337,6 +336,7 @@ const reportDraft = (request: APIRequestContext) =>
     return created.id;
   })());
 
+type ReportKind = keyof Messages['reporting']['reportKinds'];
 const kindWork = new Map<ReportKind, Promise<string>>();
 /** A draft of a kind in both languages, with the hand-written answers' words where the kind has words, made once for the run. */
 const ofKind = (request: APIRequestContext, kind: ReportKind) => {
