@@ -144,6 +144,16 @@ function OnItsWay({ file }: { file: Rising }) {
   );
 }
 
+/** The way on from the dates. */
+export function OnToDetails({ wide = true }: { wide?: boolean }) {
+  const { w, go } = useStart();
+  return (
+    <Go wide={wide} onPress={() => go('details')}>
+      {w.contract.next}
+    </Go>
+  );
+}
+
 /** The contract's own dates: on their line, and under it each in its sentence, with its clause. */
 function Found({ kept, held }: { kept: KeptContract; held: boolean }) {
   const { locale, layout } = useLook();
@@ -155,11 +165,15 @@ function Found({ kept, held }: { kept: KeptContract; held: boolean }) {
   const sourceOf: SourceOf = (l, place) => sourceOfClause(l, clauseAt(kept, place));
   const n = kept.days.length;
   const lone = kept.hijri.length;
-  const beside = layout !== 'phone' && width >= BESIDE;
+  const phone = layout === 'phone';
+  const beside = !phone && width >= BESIDE && n + lone > 0;
   const files = (
-    <View style={beside ? { width: 304 } : { marginTop: 28 }}>
-      <ContractFiles held={held} />
-      <KeptHere />
+    <View style={beside ? { width: 304, gap: 20 } : { marginTop: 28, gap: 24 }}>
+      {phone ? null : <OnToDetails wide={beside} />}
+      <View>
+        <ContractFiles held={held} />
+        <KeptHere />
+      </View>
     </View>
   );
   const dates = n ? (

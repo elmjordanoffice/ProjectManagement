@@ -35,11 +35,11 @@ export function Word({ children, said, groups }: { children: string; /** What a 
   );
 }
 
-/** Takes its row off the list. Its cross ends where the row does. */
+/** Takes its row off the list. Its cross ends where the row does, and the room round it takes none of the row's. */
 export function Out({ label, onPress }: { label: string; onPress: () => void }) {
   const { touch } = useLook();
   return (
-    <View style={{ zIndex: 2, marginEnd: touch ? -13 : -11 }}>
+    <View style={{ zIndex: 2, marginEnd: touch ? -13 : -11, marginTop: touch ? -14 : -12 }}>
       <Tool icon={XIcon} label={label} onPress={onPress} />
     </View>
   );

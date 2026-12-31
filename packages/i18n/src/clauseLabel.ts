@@ -17,7 +17,7 @@ const WORDS = {
   ar: { clause: 'البند {ref}', annex: 'الملحق {ref}', annexPart: 'الملحق {ref}، {part}' },
 } as const;
 
-/** A clause's number: "4.4", "10", "5-2", "12.1(b)". */
+/** A clause's number: "4.4", "10", "5-2", "12.1(b)", and «٥-٢» in the digits of an Arabic contract, which the app writes as it writes every number. */
 const NUMBER = /^\d+(?:[.\-]\d+)*(?:\s?\([a-z0-9]+\)|[a-z])?$/i;
 /** A clause numbered within its annex: "B.3". */
 const ANNEXED = /^[A-J]\.\d+(?:\.\d+)*$/i;
@@ -45,7 +45,7 @@ function own(locale: Locale, text: string): string {
  * English. Anything else is returned as written, set apart when it runs against the reader's language.
  */
 export function clauseLabel(locale: Locale, ref: string): string {
-  const text = ref.trim();
+  const text = ref.trim().replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x0660));
   const w = WORDS[locale];
   if (NUMBER.test(text)) return interpolate(w.clause, { ref: text });
   for (const pattern of CLAUSE) {

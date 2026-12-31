@@ -15,7 +15,7 @@ import { useSession } from '../state/session';
 import { useSpots } from '../task/spots';
 import { CaretLeftIcon, XIcon } from '../ui/icons';
 import { ContractClauses } from './clause';
-import { ContractStep } from './ContractStep';
+import { ContractStep, OnToDetails } from './ContractStep';
 import { useNewProjectSetup, type NewProjectSetup } from './data';
 import { DetailsStep, detailsLack } from './DetailsStep';
 import { peopleProblems } from './form';
@@ -130,11 +130,8 @@ function Filling() {
   const wrong = Object.keys(form.managerId === null ? peopleProblems(form, session.me.user) : {}).length;
 
   const foot = {
-    contract: start.hasContract ? (
-      <Go wide={phone} onPress={() => go('details')}>
-        {w.contract.next}
-      </Go>
-    ) : null,
+    // Where there is no foot to hold it, it stands beside the first of the dates, before anybody has to scroll.
+    contract: phone && start.hasContract ? <OnToDetails /> : null,
     details: (
       <Go wide={phone} notYet={lack?.why ?? null} missing={() => lack && goTo(lack.at)} onPress={() => go('people')}>
         {w.details.next}

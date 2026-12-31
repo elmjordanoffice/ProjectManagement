@@ -157,11 +157,6 @@ const facts = form<{ n: number }>(
 );
 /** Whether a file's name fits a line of the large thing. */
 export const inHeadline = (file: string): boolean => file.length <= 16;
-/** The same facts on the page that checks them, which goes through them by what they are. */
-const factsByKind = form<{ n: number }>(
-  ({ n }) => (n === 1 ? ['One fact', 'to check'] : [atStart(n, 'fact to check', 'facts to check'), 'kind by kind']),
-  ({ n }) => (n === 1 ? ['معلومة واحدة', 'بانتظار المراجعة'] : [`${counted(n, ['معلومة واحدة', 'معلومتان', 'معلومات', 'معلومة'])} للمراجعة`, 'نوعًا بعد نوع']),
-);
 /** No contract, no plan. */
 const noContract = fixed(['No contract', 'added yet'], ['لم يُضَف', 'العقد بعد']);
 /** Too little recorded to say anything. */
@@ -416,7 +411,6 @@ export const headlines = {
   },
   contract: {
     facts,
-    factsByKind,
     /** Questions the documents can't answer. */
     ask: form<{ n: number }>(
       ({ n }) => (n < 100 ? [`${atStart(n, 'question', 'questions')} only the`, 'client can answer'] : [`${atStart(n, 'question', 'questions')} only`, 'the client can answer']),
