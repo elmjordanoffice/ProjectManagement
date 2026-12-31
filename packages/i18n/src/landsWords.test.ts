@@ -20,6 +20,9 @@ describe('how one date of the contract stands', () => {
   it('says how late it lands, and of a date already gone that it means the day it lands', () => {
     expect(stands(en, '2027-04-30', '2027-05-30')).toEqual(['30 days late', true]);
     expect(stands(en, '2027-03-07', '2027-04-04')).toEqual(['28 days late when it lands', true]);
+    // Where the day it lands is what stands large, the contract's day is said under it.
+    expect(plain(en.lateFrom({ on: '2027-03-07' }, '2027-04-04'))).toBe('28 days late. 7 March in the contract');
+    expect(plain(ar.lateFrom({ on: '2027-03-07' }, '2027-04-04'))).toBe('متأخر 28 يومًا. 7 مارس في العقد');
     expect(stands(en, '2027-06-15', '2027-07-11', { or: '2027-06-22' })).toEqual(['19 or 26 days late', true]);
   });
 

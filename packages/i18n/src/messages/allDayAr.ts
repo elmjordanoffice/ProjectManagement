@@ -8,7 +8,7 @@ const plural = (p: Plural): Plural => p;
  * that marks one.
  */
 export const allDayAr = {
-  when: { late: 'فات موعده', today: 'اليوم', any: 'أي يوم' },
+  when: { late: 'فات موعده', today: 'اليوم', by: 'بحلول {date}', byDay: 'بحلول {date}', any: 'أي يوم' },
   /** The names have a line of their own. */
   lost: plural({
     one: '{names}\nتعذّر تحميله، وما يحتاج إليك فيه غير محسوب هنا.',

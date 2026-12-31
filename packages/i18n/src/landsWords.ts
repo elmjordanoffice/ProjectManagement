@@ -67,6 +67,8 @@ export function landsWords(locale: Locale, today: string) {
       const isLate = lands > due.on;
       return { words: isLate && due.on < today && !due.or ? interpolate(w.whenItLands, { late: said }) : said, ...(isLate ? { late: true } : {}) };
     },
+    /** Under the day it lands: "28 days late. 7 March in the contract". */
+    lateFrom: (due: SlipDue, lands: string) => `${late(lands, due)}. ${interpolate(w.contract, { date: slipDue(at, due) })}`,
     /** "7 Mar → 4 Apr": from the date promised to the day it lands. The arrow is for the eye; `said` is for the ear. */
     fromTo(due: SlipDue, lands: string): { from: string; to: string; said: string } {
       const [from, to] = [slipDue(at, due, true), day(lands, true)];

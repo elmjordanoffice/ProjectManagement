@@ -250,7 +250,7 @@ export interface PinGridProps {
 /** `MoveBars`: tasks where they stood, and where they go. The first ones are the ones that hold the rest. */
 export interface MoveBarsProps {
   today: Day;
-  rows: readonly { id: string; was: Span; now: Span; holds?: boolean }[];
+  rows: readonly { id: string; was: Span; now: Span }[];
   said: string;
 }
 

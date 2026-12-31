@@ -52,7 +52,7 @@ const MOVES = [
   ['2027-02-28', '2027-02-28', '2027-04-04', '2027-04-04'],
   ['2027-03-01', '2027-04-11', '2027-04-05', '2027-05-16'],
   ['2027-03-01', '2027-04-25', '2027-04-05', '2027-05-30'],
-].map(([a, b, c, d], i) => ({ id: String(i), was: [a!, b!] as const, now: [c!, d!] as const, holds: i < 2 }));
+].map(([a, b, c, d], i) => ({ id: String(i), was: [a!, b!] as const, now: [c!, d!] as const }));
 
 const press = { onPress: () => undefined };
 
@@ -138,7 +138,7 @@ function Today({ long = false, done = false }: { long?: boolean; done?: boolean 
       <Tile name={say('8 tasks are still planned before today', '8 مهام ما زالت مخططة قبل اليوم')} open={{ ...press, words: say('See all 24', 'عرض الـ24 كلها') }}>
         <WithDrawing drawing={<MoveBars today={TODAY} rows={MOVES} said={say('Eight tasks, each where it stood before today and where moving it puts it', 'ثماني مهام، كل منها حيث كانت قبل اليوم وحيث ينقلها النقل')} />}>
           <Words tone="mute">
-            {say('Moving them, and what follows, takes go-live from 22 August to ', 'نقلها مع ما يليها ينقل التشغيل من 22 أغسطس إلى ')}
+            {say('Moving them, and what follows, takes go-live in the plan from 22 August to ', 'نقلها مع ما يليها ينقل التشغيل في الخطة من 22 أغسطس إلى ')}
             <Words tone="ink" weight="600" piece>
               {say('26 September', '26 سبتمبر')}
             </Words>

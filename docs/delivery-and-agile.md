@@ -1059,7 +1059,7 @@ New lines, each composed under the reader's access through `app.changes_since` a
 | {name} reordered {n} shared items; {name} asked for something new | Managers |
 | An item, epic or release newly shared with their party | The party's representatives |
 | A stuck item on the stand-up | The team lead, the managers |
-| How the status is set changed, with the rule's version | Everyone who reads the status |
+| That the rule that sets the status changed, once, however often it did | Everyone who reads the status |
 
 ### 17.7 Readiness and the lifecycle
 
