@@ -856,7 +856,8 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
   await expect(dateRow(await datesList(page), 'April 2027', `Payment for ${M2}`)).toContainText('24 Apr');
   const payment = await openDate(page, 'April 2027', `Payment for ${M2}`);
   await expect(payment).toContainText('Saturday, 24 April 2027 (a Saturday, not a working day)');
-  await expect(payment).toContainText('from 15 Apr 2027');
+  // This year's day is said without its year.
+  await expect(payment).toContainText(/from\s15\sApr(?!\s\d)/);
 
   // The client reads the sent request with its clause numbers, never the contract's words.
   await switchTo(page, 'salma', '/plan/documents?view=sent');
@@ -1229,7 +1230,7 @@ test('J3: a sent request reaches the client and those it was shared with, and no
   await signInAs(page, USERS.salma.email, '/plan/documents?view=sent');
   const row = page.locator('#main').getByRole('row').filter({ hasText: M2 });
   // Its number, what it asks for and when it went, in words that are heard too, not only drawn on its small cover.
-  await expect(row).toHaveAccessibleName(/^Payment request 1 SAR\s960,000 · .?Solution design accepted.? Payment request Sent 10\sMar$/);
+  await expect(row).toHaveAccessibleName(/^Payment request 1 SAR\s960,000\s· .?Solution design accepted.? Payment request Sent 10\sMar$/);
   await (await requestIn(page, M2)).click();
   await expect(page.getByText('Paid today').filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByText('The full text is in the copy Layla Haddad sent you.').first()).toBeVisible();

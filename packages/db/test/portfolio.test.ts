@@ -282,8 +282,9 @@ describe('what the portfolio’s functions read, from the catalogue', () => {
       }
     });
     // What counting reads in turn: the leaders' check, each project's today, and when each benefit's measuring started,
-    // from the day its milestone was recorded as done (its actual finish, else its acceptance's or delivery's day), a milestone its party has accepted among them (0127).
-    expect([...sources.keys()].sort()).toEqual(['benefit_key_milestone', 'benefit_measured_from', 'benefit_start_day', 'leads_organisation', 'milestone_met', 'org_id', 'org_role', 'portfolio_benefits', 'project_day', 'user_id'].sort());
+    // from the day its milestone was done, which is the day it was delivered where it was (0142), a milestone its party has accepted among them (0127);
+    // and the end of the period a value is asked for, since a target waits for its value until then (0202).
+    expect([...sources.keys()].sort()).toEqual(['benefit_key_milestone', 'benefit_measured_from', 'benefit_period_end', 'benefit_start_day', 'leads_organisation', 'milestone_delivered_day', 'milestone_done_day', 'milestone_met', 'org_id', 'org_role', 'portfolio_benefits', 'project_day', 'user_id'].sort());
     for (const [name, src] of sources) for (const table of NEVER) expect([name, table, new RegExp(`\\b${table}\\b`).test(src)]).toEqual([name, table, false]);
   });
 

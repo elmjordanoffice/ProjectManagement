@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { commitmentPageWords } from '@almodeer/i18n';
 import type { PlanTask } from '../../plan/data';
 import type { Commitment, CommitmentsData } from '../data';
-import { counted, countOf, isShown, listState, piecesOf, standing, type Bit } from './view';
+import { counted, countOf, isShown, landsLate, listLines, listState, piecesOf, standing, type Bit } from './view';
 
 const TODAY = '2027-03-10';
 const owner = (personId: string, said: Partial<Commitment['owners'][number]> = {}) => ({ personId, confidence: null, checkedOn: null, note: null, expectedOn: null, stale: false, recordedBy: null, ...said }) as Commitment['owners'][number];
@@ -110,9 +110,25 @@ describe('a milestone delivered and waiting for its party', () => {
 });
 
 describe('how a piece stands, in words', () => {
-  it('opens with a capital where the plan has it end after its date and nothing else is said', () => {
+  it('says in red how many days after its date the plan has it end, also after another reason', () => {
     const c = one({ due: '2027-04-18', reasons: ['lands_late'], lateBy: 7 });
-    expect(read(standing(en, c))).toBe('Planned 7 days after its date');
+    expect(read(standing(en, c))).toBe('Due 18 Apr, planned 25 Apr, 7 days late');
+    expect(standing(en, c).at(-1)).toMatchObject({ tone: 'late', strong: true });
+    expect(listState(en, c)).toMatchObject({ first: { words: 'At risk' }, under: [[{ words: 'Planned 25 Apr' }, {}, { words: '7 days late', tone: 'late' }]] });
+    const both = one({ due: '2027-04-18', reasons: ['stuck_today', 'lands_late'], lateBy: 7 }, { expected: '2027-05-30' });
+    expect(read(standing(en, both, { brief: true }))).toBe('Its owner is stuck, as of today’s stand-up, lands 30 May, 42 days late');
+    // Where it lands has a column of its own in the list.
+    expect(listState(en, both)).toMatchObject({ first: { words: 'At risk' }, under: [[{ words: 'Its owner is stuck, as of today’s stand-up' }]] });
+  });
+
+  it('says in the list that it is at risk before it says why, and gives its owner’s own words where there are some', () => {
+    const under = (facts: Partial<Commitment>) => listState(en, one({ reasons: ['at_risk'], ...facts })).under.map(read);
+    expect(under({ owners: [owner('tariq', { confidence: 'at_risk', checkedOn: '2027-03-01', note: 'We need the hardware.' })] })).toEqual(['“We need the hardware.”']);
+    expect(under({ owners: [owner('tariq', { confidence: 'at_risk', checkedOn: '2027-03-01' })] })).toEqual(['Its owner says so']);
+    expect(listState(en, one({ reasons: ['held_up'], heldUp: true, waitsFor: held.waitsFor }))).toMatchObject({ first: { words: 'At risk' } });
+    // A phone's list has no columns, so its row says where that lands too; what isn't at risk stays one line.
+    expect(listLines(en, one({ reasons: ['held_up'], heldUp: true, waitsFor: held.waitsFor }, { expected: '2027-05-30' })).map(read)).toEqual(['At risk', 'Waits for Write the design', 'Lands 30 May, 35 days late']);
+    expect(listLines(en, one({}, { expected: '2027-05-30' })).map(read)).toEqual(['Due 25 Apr, lands 30 May, 35 days late']);
   });
 
   const held = { overdue: true, lateBy: 17, reasons: ['overdue', 'held_up'] as Commitment['reasons'], heldUp: true, waitsFor: [{ taskId: 'x', name: 'Write the design' }, { taskId: 'y', name: 'Draw the screens' }] as unknown as Commitment['waitsFor'] };
@@ -122,14 +138,19 @@ describe('how a piece stands, in words', () => {
     expect(read(standing(en, c))).toBe('17 days late, waits for Write the design and Draw the screens');
     expect(read(standing(en, c, { brief: true }))).toBe('17 days late, waits for Write the design');
     expect(standing(en, c)[0]).toMatchObject({ tone: 'late', strong: true });
-    expect(listState(en, c)).toMatchObject({ first: { words: '17 days late', tone: 'late' }, under: 'waits for Write the design' });
+    expect(listState(en, c)).toMatchObject({ first: { words: '17 days late', tone: 'late' }, under: [[{ words: 'Waits for Write the design' }]] });
   });
 
-  it('never says when it lands without what that rests on', () => {
+  it('says in red how far past its date it lands, and against each date while the contract gives two', () => {
     const c = one({}, { expected: '2027-05-30' });
-    expect(read(standing(en, c, { ownLine: true }))).toBe('Due 25 Apr, lands 30 May\nif the rest goes to plan');
-    expect(read(standing(en, c, { brief: true }))).toBe('Due 25 Apr, lands 30 May');
-    expect(read(standing(ar, c, { ownLine: true }))).toContain('إن سار الباقي حسب الخطة');
+    expect(read(standing(en, c))).toBe('Due 25 Apr, lands 30 May, 35 days late');
+    expect(standing(en, c, { brief: true })).toEqual(standing(en, c));
+    expect(standing(en, c).at(-1)).toMatchObject({ words: '35 days late', tone: 'late', strong: true });
+    expect(read(standing(ar, c))).toContain('متأخر 35 يومًا');
+    expect(landsLate(en, one({ otherDue: '2027-05-02' }, { expected: '2027-05-30' }))).toBe('28 or 35 days late');
+    // What is late already is said as that, and what lands before its date isn't late.
+    expect(landsLate(en, one({ overdue: true, lateBy: 3, reasons: ['overdue'] }, { expected: '2027-05-30' }))).toBeNull();
+    expect(read(standing(en, one({}, { expected: '2027-04-20' })))).toBe('Due 25 Apr, lands 20 Apr');
   });
 
   it('says a day it keeps once, and no day for work that owes none', () => {

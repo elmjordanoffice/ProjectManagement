@@ -21,7 +21,7 @@ const places = new Map<string, Node[]>();
 const holders = new WeakSet<object>();
 const REACHED = 'a[href], button, input, textarea, select, [tabindex="0"]';
 /** Where the keyboard is on its way to, what it was on, and the headings it falls back to, the nearest first. */
-let wanted: { key: string | undefined; from: HTMLElement | null; headings: HTMLElement[]; asked: boolean } | null = null;
+let wanted: { key: string | undefined; from: HTMLElement | null; headings: HTMLElement[]; asked: boolean; /** It was in a panel. */ over: boolean } | null = null;
 let falling: ReturnType<typeof setTimeout> | undefined;
 /** How long something may take to come in the place of what went, such as an answer the server keeps. */
 const COMES = 600;
@@ -93,14 +93,25 @@ function arrive(): boolean {
 }
 
 function want(key: string | undefined, from: HTMLElement | null, asked: boolean): void {
-  wanted = { key, from, headings: headingsBefore(from), asked };
+  wanted = { key, from, headings: headingsBefore(from), asked, over: !!from?.closest('[data-layer]') };
   clearTimeout(falling);
   falling = setTimeout(fall, COMES);
 }
 
+/**
+ * Where the keyboard falls to: the nearest heading before what went. One panel may have taken the place of another by then,
+ * and what went in the first never leaves the keyboard on the page under the second, where Escape isn't heard as the panel's.
+ */
+function heads(): HTMLElement | undefined {
+  const left = wanted?.headings.filter(stands) ?? [];
+  const panel = wanted?.over ? Array.from(document.querySelectorAll('[data-layer] [role="dialog"]')).findLast(stands) : undefined;
+  if (panel) return left.find((heading) => panel.contains(heading)) ?? Array.from(panel.querySelectorAll<HTMLElement>('h1, h2, h3, [role="heading"]')).find(stands);
+  return left[0] ?? firstHeading();
+}
+
 /** Nothing came with its key. While a page is read again it has no heading at all, so its first is waited for. */
 function fall(): void {
-  const heading = isWeb && lost() ? (wanted?.headings.find(stands) ?? firstHeading()) : null;
+  const heading = isWeb && lost() ? heads() : null;
   if (isWeb && lost() && !heading) {
     falling = setTimeout(fall, COMES);
     return;
