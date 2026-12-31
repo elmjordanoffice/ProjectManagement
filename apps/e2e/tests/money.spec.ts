@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { asHeading } from '@almodeer/i18n';
 import { anotherDay, asked, chooseDay, more, option } from './decision-pages';
-import { DEMO, USERS, confirmDates, drawn, expectPage, heading, openFromSidebar, openSpace, setIssue, setLanguage, setUpContract, signInAs, tile, trpc, trpcRefusal, zipEntry } from './helpers';
+import { DEMO, USERS, confirmDates, drawn, expectPage, heading, openFromSidebar, openSpace, setIssue, setLanguage, setUpContract, signInAs, tile, trpc, trpcRefusal, zipEntry, notShared } from './helpers';
 
 /**
  * Step 3b, the budget, the decision log and the change log (docs/spaces-and-registers.md section
@@ -164,7 +164,7 @@ test('R5: the budget, a finance import left out where it matches no line, and it
 
   // Omar opens a link to it: he is told it isn't shared with him, and no figure of it stands there.
   await switchTo(page, 'omar', '/plan/budget');
-  await expect(heading(page, 'This isn’t here, or it isn’t shared with you.')).toBeVisible();
+  await expect(notShared(page)).toBeVisible();
   await expect(page.getByRole('main').getByText('Budget', { exact: true })).toBeVisible();
   await expect(page.getByRole('main').getByText(/SAR/)).toHaveCount(0);
 

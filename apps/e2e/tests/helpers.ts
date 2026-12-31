@@ -67,6 +67,10 @@ export function heading(page: Page, name: string | RegExp) {
   return page.getByRole('heading', { level: 1, name: typeof name === 'string' ? asWritten(name) : name });
 }
 
+/** A page that isn't this person's, which says so under its own name and shows nothing of itself. */
+export const notShared = (page: Page, locale: 'en' | 'ar' = 'en') =>
+  page.getByRole('main').getByRole('heading', { level: 2, name: asWritten(locale === 'ar' ? 'هذا العنصر غير موجود، أو لم يُشارَك معك.' : 'This isn’t here, or it isn’t shared with you.') });
+
 /**
  * The page of that name is open and has said what it has to say. A page's heading is its name or, where the page is headed
  * by its large thing, its name stands first in the window's title.

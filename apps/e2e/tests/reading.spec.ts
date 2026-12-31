@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEMO, USERS, confirmFacts, drawn, ensureReading, expectPage, heading, openFromSidebar, setLanguage, signInAs, tile, trpc, twoLateLead } from './helpers';
+import { DEMO, USERS, confirmFacts, drawn, ensureReading, expectPage, heading, openFromSidebar, setLanguage, signInAs, tile, trpc, twoLateLead, notShared } from './helpers';
 
 /**
  * Phase 1a journeys: the project manager asks Deputy to read the documents, reviews the facts,
@@ -33,7 +33,7 @@ test('before anybody has read the contract, its page answers with the dates it w
   await setLanguage(page.request, 'en');
   await page.goto('/plan/contract');
   await expect(heading(page, 'The contract names 10 dates')).toBeVisible();
-  await expect(page.getByText(/^The next is 30\sApril, .*B\.1\. Copied from the text as it stands\.$/)).toBeVisible();
+  await expect(page.getByText(/^Contract\. The next is 30\sApril, .*B\.1\. Copied from the text as it stands\.$/)).toBeVisible();
   const goLive = page.getByRole('listitem').filter({ hasText: /Go-\u2060?live shall take place no later than 31\sAugust\s2027/ });
   await goLive.getByRole('button', { name: 'Clause 4.4', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Clause 4.4' }).getByRole('link', { name: 'Read it in the document' })).toBeVisible();
@@ -270,7 +270,7 @@ test('only the project manager and co-manager see Deputy’s reading', async ({ 
   await expect(page.getByRole('list', { name: 'ما قُرئ منها' })).toHaveCount(0);
   await expect(page.getByText(/للمراجعة/)).toHaveCount(0);
   await page.goto('/plan/documents/review');
-  await expect(heading(page, 'هذا العنصر غير موجود، أو لم يُشارَك معك.')).toBeVisible();
+  await expect(notShared(page, 'ar')).toBeVisible();
 
   // The server refuses too, whatever the app shows.
   const res = await page.request.get(`/trpc/reading.items?input=${encodeURIComponent(JSON.stringify({ json: { projectId: DEMO.project } }))}`, {
