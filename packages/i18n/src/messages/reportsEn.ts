@@ -39,6 +39,7 @@ export const reportsEn = {
   errors: {
     notDraft: 'Only a draft changes. Reopen the report first.',
     flagsNotIncluded: 'Tick “Include these on purpose” to approve a report that holds flagged items.',
+    linksOpen: 'A link to this report still opens. Choose what it shows, then approve the report.',
     flaggedNotIncluded: 'The report holds flagged items not included on purpose.',
     notForAudience: 'This report holds something that isn’t for its readers. Bringing its figures up to today leaves out what is no longer shared with them.',
     unknownItem: 'An item in this report was deleted from the project. Bring its figures up to today, then approve it.',

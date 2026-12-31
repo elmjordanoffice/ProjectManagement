@@ -104,8 +104,8 @@ export default {
   one: day([first]),
   /** The sponsor keeps something in Knowledge, and a colleague asked whether it's still right. */
   check: day([first], undefined, toCheck(1)),
-  /** One with options of its own, past its day, and a value of a benefit the sponsor owns. */
-  own: day([LATE, first, VALUE]),
+  /** One with options of its own, past its day, and a value of a benefit the sponsor owns, which comes last wherever the server has it. */
+  own: day([VALUE, LATE, first]),
   value: day([VALUE]),
   clear: day([]),
   off: day([], { ...status({ status: 'off_track', shown: 'off_track', since: '2027-03-24' }), today: '2027-03-25' }),

@@ -45,7 +45,7 @@ export function DecisionLead({ matter }: { matter: DecisionMatter }) {
   return (
     <Tile tone="lead" size="lead">
       <HandSays>
-        <LeadLine {...hand.toDecide(decideBy)} />
+        <LeadLine {...hand.toDecide(decideBy)} open={here && !phone ? { words: say.matter.openDecision, ...page } : undefined} />
         <Words as="name" record="whole" heading={3} balance style={{ marginTop: phone ? 14 : 22 }}>
           {question}
         </Words>
@@ -66,8 +66,8 @@ export function DecisionLead({ matter }: { matter: DecisionMatter }) {
         <Go arrow wide={phone} {...(here ? { onPress: () => open({ decide: decisionId }) } : page)}>
           {here ? hand.decision.decide : say.matter.openDecision}
         </Go>
-        {here ? (
-          <Second wide={phone} {...page}>
+        {here && phone ? (
+          <Second wide {...page}>
             {say.matter.openDecision}
           </Second>
         ) : null}

@@ -4,7 +4,7 @@
  * still matches it exactly; the names it is shown with; the organisation template chosen; and the logo
  * file its content names.
  */
-import { FrozenReportContent, type ReportContentLogo, type ReportKind, type ReportLanguage, type ReportWords, type TemplateType } from '@almodeer/domain';
+import { dayOnCalendar, FrozenReportContent, type ReportContentLogo, type ReportKind, type ReportLanguage, type ReportWords, type TemplateType } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 import { sha256, type FileStore } from '../files';
@@ -12,6 +12,7 @@ import { approvalDay, approvalMatches } from '../living/outgoing';
 import type { ReportLogo } from '../exports/report';
 import { audienceMayCarry, type ReportAudience } from '../exports/reportFields';
 import { checkLogo } from '../exports/reportTemplates';
+import { replacesAt } from './corrected';
 import type { ReportFacts } from './document';
 
 export type ReportRow = {
@@ -26,6 +27,10 @@ export type ReportRow = {
   approved_hash: string | null;
   approved_by_name: string | null;
   approved_on: string | null;
+  /** The approval that stands or stood last, which a file made of it is kept under. */
+  approval_id: string | null;
+  /** The day of the version it takes the place of, where somebody may have read that one. */
+  replaces_on: string | null;
   /** The real day where the project is, which a stored approval's day is placed on the project's calendar from. */
   real_today: string;
   sent_on: string | null;
@@ -50,6 +55,8 @@ export async function readReport(tx: Tx, id: string): Promise<ReportRow | undefi
                  (select ap.content_hash from outgoing_approval ap where ap.outgoing_id = o.id order by ap.approved_at desc, ap.id desc limit 1) as approved_hash,
                  au.name as approved_by_name,
                  (o.approved_at at time zone pr.time_zone)::date::text as approved_on,
+                 (select ap.id from outgoing_approval ap where ap.outgoing_id = o.id order by ap.approved_at desc, ap.id desc limit 1) as approval_id,
+                 (${replacesAt} at time zone pr.time_zone)::date::text as replaces_on,
                  (now() at time zone pr.time_zone)::date::text as real_today,
                  o.sent_on::text, cu.name as created_by_name, o.period_from::text, o.period_to::text, o.occurs_on::text,
                  o.to_party_id, pa.name as to_party_name, r.kind, r.audience, r.template_id, o.version, pr.time_zone
@@ -113,6 +120,7 @@ export async function reportFacts(tx: Tx, row: ReportRow, today: string): Promis
     preparedBy: row.created_by_name,
     approvedBy: row.approved_by_name,
     approvedOn: approvalDay(row, today),
+    corrected: row.replaces_on && row.approved_on ? { on: approvalDay(row, today)!, earlier: dayOnCalendar(row.replaces_on, row.real_today, today) } : null,
     names,
   };
 }

@@ -190,6 +190,10 @@ describe('the sponsor’s one page', () => {
     expect(plain(cost(ar).value.text)).toBe('من 3.63 إلى 3.91 مليون ريال');
     expect(plain(cost(en).note!.text)).toBe('The budget is SAR 3.6 million. By 28 February SAR 406,500 was spent for work worth SAR 374,400.');
     expect(plain(cost(ar).note!.text)).toMatch(/^الميزانية 3\.6 مليون ريال\. /);
+    // The larger reports also say what each riyal of work has cost.
+    const [monthly, itsArabic] = (['en', 'ar'] as const).map((locale) => paper({ ...sponsorSample(), reportKind: 'monthly' }, locale));
+    expect(plain(cost(monthly!).note!.text)).toBe('The budget is SAR 3.6 million. By 28 February SAR 406,500 was spent for work worth SAR 374,400. SAR 1 of work has cost SAR 1.09.');
+    expect(plain(cost(itsArabic!).note!.text)).toBe('الميزانية 3.6 مليون ريال. أُنفق حتى 28 فبراير 406,500 ريال مقابل عمل قيمته 374,400 ريال. كلّف كل ريال من العمل 1.09 ريال.');
     // Rounded, each amount still opens as the figure that it stands for.
     const marks = (words: PaperWords) => words.marks!.map((m) => [m.id, plain(words.text.slice(m.start, m.end))]);
     for (const p of [en, ar]) expect(marks(cost(p).value)).toEqual([['budget.as_budgeted', '3.63'], ['budget.forecast', '3.91']]);
@@ -201,21 +205,32 @@ describe('the sponsor’s one page', () => {
   });
 
   it('sets the name of a benefit and what a lesson says apart from what follows, and marks their figures', () => {
-    const p = paper(
+    const [p, inArabic] = (['en', 'ar'] as const).map((locale) => paper(
       sponsorSample((s, blocks) => {
         const from = { measure: 'register_entry' as const, entryId: 'b1' };
         const fig = (role: string, unit: 'date' | 'text', value: string) => s.fig(`benefits.b1.${role}`, unit, value, from);
         return [
           ...blocks,
-          { key: 'benefits', rows: [{ id: 'b1', name: 'Patients see their results sooner', figures: { latest: fig('latest', 'text', '2.0'), target: fig('target', 'text', '2.0'), unit: fig('unit', 'text', 'days'), met_on: fig('met_on', 'date', '2026-12-31'), met_value: fig('met_value', 'text', '2.0') }, tags: ['state_met', 'reading_met', 'quantity'], source: null }] },
-          { key: 'lessons', rows: [{ id: 'l1', name: 'The interface was asked for late', figures: {}, tags: [], source: null, nextTime: 'ask in the first week' }] },
+          { key: 'benefits', rows: [{ id: 'b1', name: 'Patients see their results sooner', figures: { latest: fig('latest', 'text', '2.0'), target: fig('target', 'text', '2.0'), unit: fig('unit', 'text', 'days'), met_on: fig('met_on', 'date', '2026-12-31'), met_value: fig('met_value', 'text', '2.0') }, tags: ['state_met', 'reading_met', 'quantity', 'decimals_1'], source: null }] },
+          { key: 'lessons', rows: [{ id: 'l1', name: 'The interface was asked for late', figures: {}, tags: [], source: null, nextTime: 'ask in the first week' }, { id: 'l2', name: 'طُلبت الواجهة متأخرة.', figures: {}, tags: [], source: null, nextTime: null }] },
         ] as ContentBlock[];
       }),
-    );
-    const line = (block: string) => (part(p, block) as Extract<PaperPart, { kind: 'pieces' }>).pieces[0] as Extract<PaperPiece, { kind: 'line' }>;
-    expect(line('benefits')).toMatchObject({ lead: 'Patients see their results sooner', id: 'b1' });
+      locale,
+    ));
+    const line = (block: string, of = p!, i = 0) => (part(of, block) as Extract<PaperPart, { kind: 'pieces' }>).pieces[i] as Extract<PaperPiece, { kind: 'line' }>;
+    expect(line('benefits')).toMatchObject({ lead: 'Patients see their results sooner.', id: 'b1' });
     expect(line('benefits').words.marks!.map((m) => plain(line('benefits').words.text.slice(m.start, m.end)))).toContain('31 December 2026');
-    expect([line('lessons').lead, line('lessons').words.text]).toEqual(['The interface was asked for late.', 'ask in the first week.']);
+    expect([line('lessons').lead, line('lessons').words.text]).toEqual(['The interface was asked for late.', ' ask in the first week.']);
+    // The sheet and the files set the two side by side as they are, so what is read has its space, and a figure is marked where it stands.
+    for (const [of, benefit, lesson, on] of [
+      [p!, 'Patients see their results sooner. Reached its target on 31 December 2026: 2.0 days against 2.0.', 'The interface was asked for late. ask in the first week.', '31 December 2026'],
+      [inArabic!, 'Patients see their results sooner. بلغت المستهدف في 31 ديسمبر 2026: 2.0 days مقابل 2.0.', 'The interface was asked for late. ask in the first week.', '31 ديسمبر 2026'],
+    ] as const) {
+      const read = ({ lead, words }: Extract<PaperPiece, { kind: 'line' }>) => plain(`${lead}${words.text}`).replace(/[\u2068\u2069]/g, '');
+      expect([read(line('benefits', of)), read(line('lessons', of)), read(line('lessons', of, 1))]).toEqual([benefit, lesson, 'طُلبت الواجهة متأخرة.']);
+      const { text, marks } = line('benefits', of).words;
+      expect(marks!.map((m) => plain(text.slice(m.start, m.end)))).toContain(on);
+    }
   });
 
   it('is one page in each language with everything on it, and says what the sheet of both leaves out', () => {

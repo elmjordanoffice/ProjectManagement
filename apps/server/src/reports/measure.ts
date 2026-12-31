@@ -217,7 +217,7 @@ function linesOf(paper: ReportPaper, sheet: Sheet, word: boolean): number[] {
   };
 
   return [
-    sheet.aboveTitle + words(paper.title, names, sheet.text, true) + words(paper.period, names) + words(paper.to ?? '', names),
+    sheet.aboveTitle + words(paper.title, names, sheet.text, true) + words(paper.period, names) + words(paper.to ?? '', names) + words(paper.corrected ?? '', names, sheet.text, true),
     (paper.head ? sheet.aboveHead + lines(linesIn(paper.head, names, sheet.head, true), sheet.head, leading.head) : 0) +
       (paper.sub ? 3 + words(paper.sub, names, sheet.sub) : 0) +
       paper.points.reduce((sum, p) => sum + 1.4 + words(p, names - 4), paper.points.length ? 3 : 0),
@@ -258,7 +258,8 @@ const between = (wide: Sheet, close: Sheet, way: number): Sheet => {
  */
 export function sheetFor(papers: readonly ReportPaper[], one: boolean): Sheet {
   const [wide, close] = papers.length === 2 ? [ACROSS, ONE_PAGE_ACROSS] : [PAPER, ONE_PAGE];
-  if (one) return close;
+  // One that has a line more than it was approved with, which says what it corrects, is still one page.
+  if (one) return [1, 0.99, 0.98, 0.97].map((by) => (by === 1 ? close : smaller(close, by))).find((sheet) => fitsOn(papers, sheet)) ?? close;
   return [0, 0.25, 0.5, 0.75, 1].map((way) => between(wide, close, way)).find((sheet) => fitsOn(papers, sheet)) ?? wide;
 }
 

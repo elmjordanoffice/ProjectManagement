@@ -17,6 +17,7 @@ import type { PaperVersion } from '../exports/paper/versions';
 import type { ReportBlock, ReportDocument, ReportFigure, ReportLogo, ReportVersion } from '../exports/report';
 import { BLOCK_FIELDS, TEXT_FIELDS, type BlockField, type ReportAudience, type TextField } from '../exports/reportFields';
 import { own } from '../reports/layout';
+import { correctedLine, type Corrected } from './corrected';
 
 /** What a report is shown with besides its content: its document's columns and the names read now. */
 export interface ReportFacts {
@@ -32,6 +33,8 @@ export interface ReportFacts {
   approvedBy: string | null;
   /** The day of its latest approval, on the project's calendar. */
   approvedOn: string | null;
+  /** The version that it takes the place of, where somebody may have read that one. */
+  corrected: Corrected | null;
   names: { organisation: string; project: string; code: string; client: string | null; manager: string | null; sponsor: string | null };
 }
 
@@ -104,6 +107,7 @@ function versionOf(content: FrozenReportContent, facts: ReportFacts, language: L
     }
   }
   const long = (day: string | null) => (day ? formatDate(language, day, 'long') : '');
+  const corrected = facts.corrected ? correctedLine(language, facts.corrected) : null;
   const period = facts.periodFrom && facts.periodTo ? periodWords(language, facts.periodFrom, facts.periodTo) : long(facts.dated);
   const names: Partial<Record<TextField, string>> = {
     'org.name': facts.names.organisation,
@@ -115,7 +119,8 @@ function versionOf(content: FrozenReportContent, facts: ReportFacts, language: L
     'report.title': title,
     'report.kind': reportKindName(language, facts.kind),
     'report.audience': audienceName(language, facts.audience),
-    ...(period ? { 'report.period': period } : {}),
+    // An organisation's own template has no other place that every paper fills under its title.
+    ...(period || corrected ? { 'report.period': [period, corrected].filter(Boolean).join('. ') } : {}),
     ...(facts.dated ? { 'report.date': long(facts.dated) } : {}),
     ...(facts.preparedBy ? { 'report.prepared_by': facts.preparedBy } : {}),
     ...(facts.approvedBy ? { 'report.approved_by': facts.approvedBy } : {}),
@@ -133,7 +138,7 @@ function versionOf(content: FrozenReportContent, facts: ReportFacts, language: L
     ...(facts.preparedBy ? [interpolate(m.reportFiles.preparedBy, { name: facts.preparedBy })] : []),
     ...(facts.approvedBy && facts.approvedOn ? [interpolate(m.reportFiles.approvedBy, { name: facts.approvedBy, date: long(facts.approvedOn) })] : []),
   ];
-  return { language, title, period, meta, blocks, footer: m.exports.preparedWith, fields: { ...names, ...shown } };
+  return { language, title, period, meta, corrected, blocks, footer: m.exports.preparedWith, fields: { ...names, ...shown } };
 }
 
 /** Who approved it and when; on our own side's papers also who prepared it, where that was somebody else. */

@@ -99,7 +99,7 @@ function byHand(language: Locale, width: number): string[] {
 function report(language: Locale): ReportDocument {
   return {
     audience: 'sponsor',
-    versions: [{ language, title: language === 'ar' ? 'التقرير الشهري' : 'Monthly report', period: '1 to 10 March 2027', meta: [], blocks: charts(language).map((chart) => ({ type: 'chart', chart })), footer: 'Almodeer', fields: {} }],
+    versions: [{ language, title: language === 'ar' ? 'التقرير الشهري' : 'Monthly report', period: '1 to 10 March 2027', meta: [], corrected: null, blocks: charts(language).map((chart) => ({ type: 'chart', chart })), footer: 'Almodeer', fields: {} }],
     logo: null,
   };
 }

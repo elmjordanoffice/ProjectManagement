@@ -44,7 +44,7 @@ import { UnsentAnswers } from './Unsent';
 import { Share } from './Share';
 import { useSpots } from './spots';
 import { SprintsFold } from './Sprints';
-import { TaskPageProvider, useTask, useTaskPage, type TaskPage, type TaskPart } from './useTask';
+import { TaskPageProvider, useTask, useTaskPage, type OnAnswered, type TaskPage, type TaskPart } from './useTask';
 import { canUpdateProgress, troubled } from './view';
 import { Voices } from './Voices';
 import { WaitsFold, WaitsList, WaitsOn } from './Waits';
@@ -54,8 +54,8 @@ import { Who } from './Who';
 const STONE = 1.25;
 const FORMS = ['deliver', 'again', 'record', 'count', 'undeliver'] as const;
 
-export function TaskPanel({ taskId, part, onSee, onClose }: { taskId: string; /** Where it opens; by itself, at its top. */ part?: TaskPart; onSee: (taskId: string) => void; onClose: () => void }) {
-  const { plan, w, page, looked: inPlan, said, change } = useTask(taskId, { see: onSee, close: onClose, part });
+export function TaskPanel({ taskId, part, onAnswered, onSee, onClose }: { taskId: string; /** Where it opens; by itself, at its top. */ part?: TaskPart; /** Told what the party answered to its delivery, and the panel closes on it. */ onAnswered?: OnAnswered; onSee: (taskId: string) => void; onClose: () => void }) {
+  const { plan, w, page, looked: inPlan, said, change } = useTask(taskId, { see: onSee, close: onClose, part, onAnswered });
   const { isItem, asTask, looked, reading } = useInBacklog(taskId, inPlan, plan, !page && !!plan.data?.agile);
   if (isItem) return <ItemPanel itemId={taskId} onClose={onClose} onTask={asTask} />;
   // In neither of the two: it may have been deleted.

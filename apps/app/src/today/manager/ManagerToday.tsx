@@ -27,7 +27,7 @@ import { useRetrospective } from '../Retrospective';
 import { AnnouncedTile, useMarks } from '../Talk';
 import { useWaits } from './Hand';
 import { OpeningTile } from './Lead';
-import { openingOf, type Opening } from './leading';
+import { openingOf, opensWithFacts, type Opening } from './leading';
 import { nextInContract } from './ready';
 import { ComingTile, Foot, GoesOnTile, SpareTile, useComing, useGoesOn, useSpareBeside } from './Rest';
 import { comingBeside } from './rows';
@@ -101,8 +101,8 @@ function TheDay() {
   const quiet = n === 0;
   // A project's first days have nothing that comes or waits yet, and say nothing of it.
   const unplanned = opening?.kind === 'contract' || opening?.kind === 'plan';
-  const facts = matters.some((matter) => matter.kind === 'facts');
-  const begun = !unplanned && !facts;
+  // With what was answered on this visit, so that no tile is named otherwise while the reader goes on.
+  const begun = !unplanned && !opensWithFacts(visit.shown, today);
   const waiting = spares.length > 0;
   const next = day.work.data ? nextInContract(day.work.data.commitments, today) : null;
   const awaits = stands.some((one) => one.waits);

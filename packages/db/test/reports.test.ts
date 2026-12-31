@@ -19,6 +19,8 @@ import { BUDGET_FIGURES, MILESTONE_FIGURES, NOTE, REPORTS, REPORT_TABLES, SNAPSH
 
 let app: Conn;
 let owner: pg.Client;
+/** The table owner again, for what a test writes beside a person's own acts and doesn't keep. */
+let kept: Conn;
 
 /** An auditor from outside, invited to the project as an observer: an organisation guest. */
 const AUDITOR = { id: '01a230a2-0000-7000-8000-0000000000c2', email: 'auditor@outside.example', name: 'Outside auditor' } as const;
@@ -37,10 +39,12 @@ beforeAll(async () => {
   await insertRegisterFixture(owner);
   await insertReportFixture(owner);
   app = await Conn.open('app');
+  kept = await Conn.open('owner');
 }, 60_000);
 
 afterAll(async () => {
   await app?.close();
+  await kept?.close();
   await owner?.end();
 });
 
@@ -89,6 +93,10 @@ const READS: Record<(typeof REPORT_TABLES)[number], Partial<Record<Who, number>>
   report: { 'Layla Haddad (project manager)': 4, 'Hana Aziz (co-manager)': 4 },
   report_figure: { 'Layla Haddad (project manager)': 5, 'Hana Aziz (co-manager)': 5 },
   report_link: { 'Layla Haddad (project manager)': 1, 'Hana Aziz (co-manager)': 1 },
+  report_file: { 'Layla Haddad (project manager)': 1, 'Hana Aziz (co-manager)': 1 },
+  // None is open again in the fixture; who reads one is in "live links".
+  report_reopened: {},
+  report_given: { 'Layla Haddad (project manager)': 1, 'Hana Aziz (co-manager)': 1 },
   saved_report: { 'Layla Haddad (project manager)': 1, 'Hana Aziz (co-manager)': 1, 'Yousef Karim (team member)': 1, 'Omar Saleh (sponsor)': 1 },
   comment: { 'Layla Haddad (project manager)': 8, 'Hana Aziz (co-manager)': 8, 'Yousef Karim (team member)': 4, 'Omar Saleh (sponsor)': 6 },
 };
@@ -850,7 +858,9 @@ describe('live links', () => {
       await actAs(q, U.faris.id);
       const audit = await q("select actor_user_id, details from audit_event where action = 'report_link.open' and subject_id = $1", [WRITTEN.link]);
       expect(audit).toHaveLength(2);
-      for (const a of audit) expect(a).toEqual({ actor_user_id: null, details: { report: REPORTS.client } });
+      // Which version each opening showed is in the log.
+      const [{ id: approval }] = (await owner.query('select id from outgoing_approval where outgoing_id = $1', [REPORTS.client])).rows as [{ id: string }];
+      for (const a of audit) expect(a).toEqual({ actor_user_id: null, details: { report: REPORTS.client, approval } });
     });
   });
 
@@ -875,7 +885,7 @@ describe('live links', () => {
     });
   });
 
-  it('an expired, revoked or unknown link serves nothing, and one whose report was reopened serves nothing until approved as it was', async () => {
+  it('an expired, revoked or unknown link serves nothing', async () => {
     const read = () => anonymous((q) => q('select available, org_name, title, content from app.report_by_link($1)', [REPORTS.token]));
     const closed = [{ available: false, org_name: 'Sarab Systems', title: null, content: null }];
     // Expired: the link was made 8 days ago for 7 days.
@@ -893,25 +903,187 @@ describe('live links', () => {
     });
     expect(await anonymous((q) => q('select * from app.report_by_link($1)', ['Z'.repeat(43)]))).toEqual([]);
     expect(await anonymous((q) => q('select * from app.report_by_link($1)', ['not a token']))).toEqual([]);
-    // Approved again on other content after reopening, the link made for the first approval serves nothing.
-    await app.as(U.layla.id, DEMO.org, async (q) => {
-      const id = '01a2309f-0000-7000-8000-0000000000e8';
-      await draftReport(q, { id, kind: 'monthly', audience: 'sponsor', title: 'Monthly', blocks: ['heading'], by: U.layla.id });
-      await q('select app.approve_outgoing($1, 1)', [id]);
-      await q('select * from app.make_report_link($1, $2, 7)', [id, token]);
-      expect((await q('select available from app.report_by_link($1)', [token]))[0]!.available).toBe(true);
-      await q('select app.reopen_outgoing($1, 2)', [id]);
-      expect((await q('select available from app.report_by_link($1)', [token]))[0]!.available).toBe(false);
-      // A new title is not part of the fingerprint, so the same content approved again serves again; new content does not.
-      await q("update outgoing set title = 'Monthly report, March', version = version + 1 where id = $1", [id]);
-      await q('select app.approve_outgoing($1, 4)', [id]);
-      expect((await q('select available from app.report_by_link($1)', [token]))[0]!.available).toBe(true);
-      await q('select app.reopen_outgoing($1, 5)', [id]);
-      await q(`update outgoing set content = content || '{"blocks": [{"key": "heading"}, {"key": "summary"}]}', version = version + 1 where id = $1`, [id]);
-      await q('select app.approve_outgoing($1, 7)', [id]);
-      expect((await q('select available from app.report_by_link($1)', [token]))[0]!.available).toBe(false);
-    });
     expect(await read()).toEqual([{ available: true, org_name: 'Sarab Systems', title: 'Progress report 1', content: expect.objectContaining({ kind: 'report' }) }]);
+  });
+
+  /** Reads a link as whoever holds it does, inside the transaction of a test that is not kept. */
+  const shown = async (q: Query, by = token) => (await q('select available, title, content, approved_at, replaces_at from app.report_by_link($1)', [by]))[0]!;
+  const blocksOf = (r: Record<string, unknown>) => (r.content as { blocks: { key: string }[] } | null)?.blocks.map((b) => b.key) ?? null;
+  const ID = '01a2309f-0000-7000-8000-0000000000e8';
+  const version = async (q: Query) => (await q('select version from outgoing where id = $1', [ID]))[0]!.version as number;
+  const approve = async (q: Query) => q('select app.approve_outgoing($1, $2)', [ID, await version(q)]);
+  const reopen = async (q: Query) => q('select app.reopen_outgoing($1, $2)', [ID, await version(q)]);
+  const say = (q: Query, blocks: string[], title = 'Monthly') =>
+    q('update outgoing set title = $2, content = content || $3::jsonb, version = version + 1 where id = $1', [ID, title, JSON.stringify({ blocks: blocks.map((key) => ({ key })) })]);
+
+  it('a link shows whatever was approved last: never a draft, while its report is open again what was approved before, and then what is approved next', async () => {
+    await app.as(U.layla.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      await draftReport(q, { id: ID, kind: 'monthly', audience: 'sponsor', title: 'Monthly', blocks: ['heading', 'budget'], by: U.layla.id });
+      await approve(q);
+      await q('select * from app.make_report_link($1, $2, 7)', [ID, token]);
+      expect(await shown(q)).toMatchObject({ available: true, title: 'Monthly' });
+      await reopen(q);
+      await say(q, ['heading', 'summary'], 'Monthly report, March');
+      // Not a word of the draft, neither its title nor its parts.
+      const meanwhile = await shown(q);
+      expect([meanwhile.available, meanwhile.title, blocksOf(meanwhile)]).toEqual([true, 'Monthly', ['heading', 'budget']]);
+      // Its managers read what is kept of it, and nobody else does.
+      for (const [who, id] of EVERYONE) {
+        await actAs(q, id);
+        expect([who, await rows(q, 'report_reopened')]).toEqual([who, who.startsWith('Layla') || who.startsWith('Hana') ? 1 : 0]);
+      }
+      await actAs(q, U.layla.id);
+      await approve(q);
+      // A part left out of the second approval is not in the link's answer either.
+      const after = await shown(q);
+      expect([after.available, after.title, blocksOf(after)]).toEqual([true, 'Monthly report, March', ['heading', 'summary']]);
+      expect(JSON.stringify(after)).not.toContain('budget');
+      expect(await rows(q, 'report_reopened')).toBe(0);
+      // The log says which version each opening showed.
+      const approvals = (await q('select id from outgoing_approval where outgoing_id = $1 order by approved_at, id', [ID])).map((a) => a.id);
+      expect(approvals).toHaveLength(2);
+      await actAs(q, U.faris.id);
+      const log = await q("select details->>'approval' as approval from audit_event where action = 'report_link.open' and details->>'report' = $1 order by at, id", [ID]);
+      expect(log.map((l) => l.approval)).toEqual([approvals[0], approvals[0], approvals[1]]);
+    });
+  });
+
+  it('a version says which one it replaces: the last before it that somebody may have read, where it said something else', async () => {
+    await kept.as(U.layla.id, DEMO.org, async (q) => {
+      await draftReport(q, { id: ID, kind: 'monthly', audience: 'sponsor', title: 'Monthly', blocks: ['heading'], by: U.layla.id });
+      // Three approvals, on 10, 12 and 14 March; `on` puts the latest on its day.
+      const on = (day: string) => q('update outgoing_approval set approved_at = $2 where id = (select id from outgoing_approval where outgoing_id = $1 order by approved_at desc, id desc limit 1)', [ID, `2026-03-${day}T09:00:00Z`]);
+      const replaces = async () => ((await shown(q)).replaces_at as Date | null)?.toISOString().slice(0, 10) ?? null;
+      await approve(q);
+      await on('10');
+      await q('select * from app.make_report_link($1, $2, 7)', [ID, token]);
+      expect(await replaces()).toBeNull();
+      // Approved again as it was, it replaces nothing.
+      await reopen(q);
+      await approve(q);
+      await on('11');
+      expect(await replaces()).toBeNull();
+      // Nobody has read the one of 12 March, so the one of 14 March replaces that of 11 March.
+      await reopen(q);
+      await say(q, ['heading', 'summary']);
+      await approve(q);
+      await on('12');
+      await reopen(q);
+      await say(q, ['heading', 'budget']);
+      await approve(q);
+      await on('14');
+      expect(await replaces()).toBe('2026-03-11');
+      // Whoever reads it in the app is told the same, and nobody else is told anything.
+      const told = async (id: string) => {
+        await actAs(q, id);
+        return (await q('select * from app.report_corrected($1)', [ID])).length;
+      };
+      expect([await told(U.layla.id), await told(U.hana.id), await told(U.omar.id), await told(U.salma.id)]).toEqual([1, 1, 0, 0]);
+      await actAs(q, U.layla.id);
+      await q("select app.mark_outgoing_sent($1, $2, current_date, '{sponsor}'::project_role[], null, null, $3)", [ID, await version(q), JSON.stringify([{ name: 'Omar Saleh', party: 'Sarab Systems' }])]);
+      expect([await told(U.omar.id), await told(U.yousef.id), await told(U.salma.id)]).toEqual([1, 0, 0]);
+    });
+  });
+
+  it('a link that was stopped or is past its last day shows nothing, whatever is approved next', async () => {
+    for (const end of ['stopped', 'expired']) {
+      await kept.as(U.layla.id, DEMO.org, async (q) => {
+        await draftReport(q, { id: ID, kind: 'monthly', audience: 'sponsor', title: 'Monthly', blocks: ['heading'], by: U.layla.id });
+        await approve(q);
+        const [{ link_id: link }] = (await q('select * from app.make_report_link($1, $2, 7)', [ID, token])) as [{ link_id: string }];
+        await reopen(q);
+        if (end === 'stopped') await q('select app.revoke_report_link($1)', [link]);
+        else await q("update report_link set created_at = now() - interval '8 days', expires_at = now() - interval '1 day' where id = $1", [link]);
+        expect([end, (await shown(q)).available]).toEqual([end, false]);
+        await say(q, ['heading', 'summary']);
+        await approve(q);
+        expect([end, (await shown(q)).available]).toEqual([end, false]);
+      });
+    }
+  });
+
+  it('a link never opens a report for another company or another audience than it was made for, nor one that was cancelled', async () => {
+    const second = '01a2309f-0000-7000-8000-0000000000e7';
+    const other: [string, { kind: string; audience: string; toParty?: string }, (q: Query) => Promise<unknown>][] = [
+      [
+        'another company',
+        { kind: 'client_progress', audience: 'client', toParty: DEMO.partyClient },
+        async (q) => {
+          await q("insert into party (id, org_id, project_id, name, kind) values ($1, $2, $3, 'Second Health Cluster', 'client')", [second, DEMO.org, DEMO.project]);
+          await q('update outgoing set to_party_id = $2 where id = $1', [ID, second]);
+        },
+      ],
+      ['another audience', { kind: 'weekly_status', audience: 'sponsor' }, (q) => q("update report set audience = 'team' where outgoing_id = $1", [ID])],
+    ];
+    for (const [what, made, change] of other) {
+      await kept.as(U.layla.id, DEMO.org, async (q) => {
+        await draftReport(q, { id: ID, ...made, title: 'Progress', blocks: ['heading'], by: U.layla.id });
+        await approve(q);
+        await q('select * from app.make_report_link($1, $2, 7)', [ID, token]);
+        expect([what, (await shown(q)).available]).toEqual([what, true]);
+        await reopen(q);
+        await change(q);
+        expect([what, (await shown(q)).available]).toEqual([what, false]);
+        await approve(q);
+        expect([what, (await shown(q)).available]).toEqual([what, false]);
+      });
+    }
+    await kept.as(U.layla.id, DEMO.org, async (q) => {
+      await draftReport(q, { id: ID, kind: 'monthly', audience: 'sponsor', title: 'Monthly', blocks: ['heading'], by: U.layla.id });
+      await approve(q);
+      await q('select * from app.make_report_link($1, $2, 7)', [ID, token]);
+      await reopen(q);
+      await q('select app.cancel_outgoing($1, $2)', [ID, await version(q)]);
+      expect((await shown(q)).available).toBe(false);
+      expect(await count(q, 'select count(*) as n from report_reopened where report_id = $1', [ID])).toBe(0);
+    });
+  });
+
+  it('the first file made of an approval is the one that is kept, in each format and language, until something else is approved', async () => {
+    const key = (c: string) => `${DEMO.org}/${c.repeat(64)}`;
+    await kept.as(U.layla.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      await draftReport(q, { id: ID, kind: 'monthly', audience: 'sponsor', title: 'Monthly', blocks: ['heading'], by: U.layla.id });
+      const latest = async () => (await q('select id from outgoing_approval where outgoing_id = $1 order by approved_at desc, id desc limit 1', [ID]))[0]?.id as string;
+      const keep = async (c: string, format = 'pdf', language = 'en', approval?: string) =>
+        (await q('select app.keep_report_file($1, $2, $3, $4::document_language, null, $5, $6) as key', [ID, approval ?? (await latest()), format, language, key(c), c.repeat(64)]))[0]!.key;
+      await approve(q);
+      const first = await latest();
+      expect(await keep('1')).toBe(key('1'));
+      expect(await keep('2')).toBe(key('1'));
+      // The second, which nothing holds, leaves storage.
+      expect(await q('select file_key from conversation_file_removed where file_key = any($1)', [[key('1'), key('2')]])).toEqual([{ file_key: key('2') }]);
+      expect(await keep('3', 'docx')).toBe(key('3'));
+      expect(await keep('4', 'pdf', 'ar')).toBe(key('4'));
+      // Whoever has only a link is given a file of its own on our own side's papers, since ours says who prepared it.
+      await q('select * from app.make_report_link($1, $2, 7)', [ID, token]);
+      const byLink = async (c: string) => (await q("select app.keep_linked_file($1, 'en', $2, $3) as key", [token, key(c), c.repeat(64)]))[0]!.key;
+      expect((await q("select file_key from app.report_file_by_link($1, 'en')", [token]))[0]!.file_key).toBeNull();
+      expect(await byLink('5')).toBe(key('5'));
+      expect((await q("select file_key from app.report_file_by_link($1, 'en')", [token]))[0]!.file_key).toBe(key('5'));
+      // None is kept of a draft, of an approval that another has replaced, or under another organisation's key.
+      await expect(q("select app.keep_report_file($1, $2, 'pdf', 'en', null, $3, $4)", [ID, first, `${OTHER.org}/${'6'.repeat(64)}`, '6'.repeat(64)])).rejects.toThrow(/not a file of this organisation/);
+      await reopen(q);
+      await expect(keep('7')).rejects.toThrow(/approvalStale/);
+      // Open again, whoever has the link still reads the file of what was approved.
+      expect((await q("select file_key from app.report_file_by_link($1, 'en')", [token]))[0]!.file_key).toBe(key('5'));
+      const files = () => count(q, 'select count(*) as n from report_file where report_id = $1', [ID]);
+      expect(await files()).toBe(4);
+      await say(q, ['heading', 'summary']);
+      await approve(q);
+      expect(await files()).toBe(0);
+      await expect(keep('8', 'pdf', 'en', first)).rejects.toThrow(/approvalStale/);
+      expect(await keep('9')).toBe(key('9'));
+      // The files that went leave storage once nothing holds them.
+      const gone = (await q('select file_key from conversation_file_removed where file_key like $1 order by file_key', [`${DEMO.org}/%`])).map((r) => r.file_key);
+      expect(gone).toEqual(expect.arrayContaining([key('1'), key('3'), key('4'), key('5')]));
+      expect(gone).not.toContain(key('9'));
+    });
+    for (const id of [U.omar.id, U.yousef.id, U.salma.id])
+      await expect(
+        app.as(id, DEMO.org, (q) => q("select app.keep_report_file($1, app.uuidv7(), 'pdf', 'en', null, $2, $3)", [REPORTS.client, key('1'), '1'.repeat(64)])),
+      ).rejects.toThrow(/report not found/);
   });
 
   it('only the project manager revokes a link', async () => {

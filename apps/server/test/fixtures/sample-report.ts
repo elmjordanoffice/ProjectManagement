@@ -146,6 +146,7 @@ export function sampleVersion(language: Locale, audience: ReportAudience): Repor
     title,
     period: w.period,
     meta: [interpolate(f.preparedOn, { date: date(language, '2027-03-10') }), interpolate(f.preparedBy, { name: 'Hana Aziz' }), interpolate(f.approvedBy, { name: 'Layla Haddad', date: date(language, '2027-03-10') })],
+    corrected: null,
     blocks,
     footer: w.footer,
     fields: {

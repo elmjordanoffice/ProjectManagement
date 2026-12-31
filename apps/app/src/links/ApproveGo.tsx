@@ -16,16 +16,19 @@ interface ApproveGoProps {
 
 /**
  * What approving does, said before it is pressed to whoever may: under the button on a wide window, and over the sheet on a phone,
- * whose button floats. `writing`: what is approved while Deputy is still at work on it.
+ * whose button floats. `writing`: what is approved while Deputy is still at work on it. `shows`: a link that is out already will show it,
+ * which is said over this.
  */
-export function SendsNothing({ writing }: { writing?: string | null }) {
+export function SendsNothing({ writing, shows = false }: { writing?: string | null; shows?: boolean }) {
   const { before } = reportPaperWords(useLook().locale).go;
   return (
     <>
       {writing ? <Words as="note">{writing}</Words> : null}
-      <Words as="note" tone="mute">
-        {before}
-      </Words>
+      {shows ? null : (
+        <Words as="note" tone="mute">
+          {before}
+        </Words>
+      )}
     </>
   );
 }

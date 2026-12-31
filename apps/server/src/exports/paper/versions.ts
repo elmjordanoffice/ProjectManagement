@@ -71,7 +71,11 @@ function fromParts(v: ReportVersion): ReportPaper {
   };
 }
 
-export const paperVersions = (report: ReportDocument): PaperVersion[] => report.papers ?? report.versions.map((v) => ({ paper: fromParts(v), approved: v.meta.join(' · ') || null }));
+export const paperVersions = (report: ReportDocument): PaperVersion[] =>
+  (report.papers ?? report.versions.map((v) => ({ paper: fromParts(v), approved: v.meta.join(' · ') || null }))).map((v, i) => {
+    const corrected = report.versions[i]?.corrected;
+    return corrected ? { ...v, paper: { ...v.paper, corrected } } : v;
+  });
 
 /**
  * A frozen report's paper in one of its languages, for a page that shows one at a time: the paper its approval covers, or the
@@ -83,7 +87,7 @@ export function frozenPaper(raw: unknown, facts: Pick<ReportFacts, 'kind' | 'aud
   if (kept) return kept;
   const { period } = content as { period?: { from: string; to: string } };
   const names = { organisation: '', project: '', code: '', client: null, manager: null, sponsor: null };
-  return fromParts(reportDocument(content, { ...facts, language, periodFrom: period?.from ?? null, periodTo: period?.to ?? null, dated: null, preparedBy: null, approvedBy: null, approvedOn: null, names }, language, null).versions[0]);
+  return fromParts(reportDocument(content, { ...facts, language, periodFrom: period?.from ?? null, periodTo: period?.to ?? null, dated: null, preparedBy: null, approvedBy: null, approvedOn: null, corrected: null, names }, language, null).versions[0]);
 }
 
 const rowTexts = (r: PaperRow): (PaperWords | string | null)[] => [r.day, r.name, r.state, r.note, r.end];
@@ -117,7 +121,7 @@ export const onSlides = ({ paper, approved }: PaperVersion): PaperVersion => ({ 
 
 /** Everything a paper says, for the check of the files made of it. */
 export const paperTexts = ({ paper, approved }: PaperVersion): string[] =>
-  [paper.title, paper.period, paper.to, paper.head, paper.sub, ...paper.points, ...paper.parts.flatMap(partTexts), ...paper.quiet.map((q) => q.words), ...paper.notes, approved].map((w) => (typeof w === 'string' ? w : (w?.text ?? ''))).filter((w) => w.trim());
+  [paper.title, paper.period, paper.to, paper.corrected ?? null, paper.head, paper.sub, ...paper.points, ...paper.parts.flatMap(partTexts), ...paper.quiet.map((q) => q.words), ...paper.notes, approved].map((w) => (typeof w === 'string' ? w : (w?.text ?? ''))).filter((w) => w.trim());
 
 /** The drawings on a paper. */
 export const paperCharts = (paper: ReportPaper): ReportChart[] => paper.parts.flatMap((p) => (p.kind === 'pieces' ? p.pieces.flatMap((x) => (x.kind === 'chart' ? [x.chart] : [])) : []));
