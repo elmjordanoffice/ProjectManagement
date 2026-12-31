@@ -67,8 +67,15 @@ export function NewDaysLines({ said }: { said: NewDaysSaid }) {
 /** The most faces beside the words that count them. */
 const FACES = 3;
 
-/** Who has new days: their faces, how many they are, and some by name. Once the change is made a press names them all. */
-export function NewDaysPeople({ answer: { of, said }, names = true, onPress }: { answer: Pick<Answer, 'of' | 'said'>; names?: boolean; onPress?: (() => void) | undefined }) {
+const Names = ({ children }: { children: string | null }) =>
+  children ? (
+    <Words as="note" tone="mute">
+      {children}
+    </Words>
+  ) : null;
+
+/** Who has new days: their faces, how many they are, and under that some by name, or what a bar has to say there. Once the change is made a press names them all. */
+export function NewDaysPeople({ answer: { of, said }, under, onPress }: { answer: Pick<Answer, 'of' | 'said'>; under?: ReactNode; onPress?: (() => void) | undefined }) {
   const { c } = useLook();
   if (!said.people) return null;
   const words = (hovered: boolean) => (
@@ -84,17 +91,13 @@ export function NewDaysPeople({ answer: { of, said }, names = true, onPress }: {
         <Words as="note" weight="600" style={onPress ? { textDecorationLine: 'underline', textDecorationColor: hovered ? c.ink : c.control } : undefined}>
           {said.people}
         </Words>
-        {names && said.names ? (
-          <Words as="note" tone="mute">
-            {said.names}
-          </Words>
-        ) : null}
+        {under === undefined ? <Names>{said.names}</Names> : under}
       </View>
     </>
   );
   const style = { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44, flexShrink: 1 } as const;
   return onPress ? (
-    <Target to={{ onPress }} style={style}>
+    <Target to={{ onPress }} aria-label={said.people} style={style}>
       {({ hovered }) => words(hovered)}
     </Target>
   ) : (
@@ -132,30 +135,28 @@ interface EndProps {
   onGone: () => void;
 }
 
-/** Once the hand let go: that it is saved, the way back, and the press that takes the bar away. */
-function Made({ saved, w, onUndo, onGone }: { saved: boolean } & Pick<EndProps, 'w' | 'onUndo' | 'onGone'>) {
-  const { m, layout } = useLook();
+/** The way back from a change that was made, and the press that takes the bar away. */
+function Back({ w, onUndo, onGone }: Pick<EndProps, 'w' | 'onUndo' | 'onGone'>) {
+  const { m } = useLook();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 14, flexShrink: 0 }}>
-      <Kept saved={saved} />
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, ...(layout === 'phone' ? { marginStart: 'auto' } : null) }}>
-        <Act small onPress={onUndo}>
-          {m.plan.undo}
-        </Act>
-        <Tool icon={XIcon} label={w.letGo} onPress={onGone} />
-      </View>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, flexShrink: 0, marginStart: 'auto' }}>
+      <Act small onPress={onUndo}>
+        {m.plan.undo}
+      </Act>
+      <Tool icon={XIcon} label={w.letGo} onPress={onGone} />
     </View>
   );
 }
 
-/** At the bar's end: who has new days, and what there is to press once the change is made. */
+/** At the bar's end: who has new days, and once the change is made that it is saved, in the place of their names, so that the words beside it keep their room. */
 export function NewDaysEnd({ answer, onPeople, ...on }: EndProps) {
   const { layout } = useLook();
-  const { made } = answer;
+  const { made, said } = answer;
+  const kept = made ? <Kept saved={made.saved} /> : null;
   return (
     <>
-      <NewDaysPeople answer={answer} names={layout === 'desktop'} onPress={made ? onPeople : undefined} />
-      {made ? <Made saved={made.saved} {...on} /> : null}
+      {said.people ? <NewDaysPeople answer={answer} under={made ? kept : layout === 'desktop' ? <Names>{said.firstNames}</Names> : null} onPress={made?.saved ? onPeople : undefined} /> : kept}
+      {made ? <Back {...on} /> : null}
     </>
   );
 }
@@ -166,8 +167,13 @@ export function NewDaysOnPhone({ answer, onPeople, ...on }: EndProps) {
   return (
     <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
       <NewDaysLines said={answer.said} />
-      <NewDaysPeople answer={answer} names={false} onPress={made ? onPeople : undefined} />
-      {made ? <Made saved={made.saved} {...on} /> : null}
+      <NewDaysPeople answer={answer} under={null} onPress={made?.saved ? onPeople : undefined} />
+      {made ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+          <Kept saved={made.saved} />
+          <Back {...on} />
+        </View>
+      ) : null}
     </View>
   );
 }

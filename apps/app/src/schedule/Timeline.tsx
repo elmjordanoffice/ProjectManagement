@@ -83,8 +83,8 @@ export interface TimelineProps {
 }
 
 const HEAD = 48;
-/** What the bar that says what a pull does takes of the foot. */
-const ANSWER = 104;
+/** What the bar that says what a pull does takes of the foot, with the paper that fades over it: a row in the hand stands clear of both. */
+const ANSWER = 140;
 
 /** Rows out of sight are drawn this long after those that are seen, so many at a time. */
 const LATER = 400;

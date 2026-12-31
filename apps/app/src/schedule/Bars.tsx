@@ -77,6 +77,10 @@ function under(landing: Landing | null, move: Move | null, w: ScheduleWords, sho
 export function MoveBar({ landing, move, w, whatIf, answer, place, ...on }: { landing: Landing | null; move: Move | null; w: ScheduleWords; whatIf: string | null; answer: Answer | null; place?: 'said' } & Omit<ComponentProps<typeof NewDaysEnd>, 'answer' | 'w'>) {
   const { layout } = useLook();
   const note = under(landing, move, w, layout === 'tablet');
+  // In the hand the words change with each day, and the bar never shrinks under them.
+  const [tall, setTall] = useState(0);
+  const inHand = !!answer && !answer.made;
+  if (!inHand && tall) setTall(0);
   if (answer && layout === 'phone')
     return (
       <FootBar {...(place ? { place } : {})}>
@@ -106,7 +110,7 @@ export function MoveBar({ landing, move, w, whatIf, answer, place, ...on }: { la
         ) : undefined
       }
     >
-      <View style={{ flex: 1, minWidth: 0 }}>
+      <View style={{ flex: 1, minWidth: 0, minHeight: tall, justifyContent: 'center' }} onLayout={inHand ? ({ nativeEvent: { layout: now } }) => setTall((was) => Math.max(was, now.height)) : undefined}>
         {answer ? <NewDaysLines said={answer.said} /> : landing ? <Lands landing={landing} w={w} /> : null}
         {note && !answer ? (
           <Words as="note" tone="mute">

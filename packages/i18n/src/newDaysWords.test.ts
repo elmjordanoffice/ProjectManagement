@@ -85,9 +85,9 @@ describe('what new days do, said', () => {
 
   it('names who has new days, those of another company with it, and counts nobody’s work', () => {
     const people = [person('Salma Rahman', 'Qamar Health'), person('Lina Farouk'), person('Dana Yassin'), person('Hana Aziz'), person('Rami Aoun'), person('Yousef Karim')];
-    expect(en.said(of({ people }))).toMatchObject({ people: 'New days for 6 people', names: 'Salma (Qamar Health), Lina, Dana and 3 others' });
+    expect(en.said(of({ people }))).toMatchObject({ people: 'New days for 6 people', names: 'Salma (Qamar Health), Lina, Dana and 3 others', firstNames: 'Salma, Lina, Dana and 3 others' });
     expect(en.said(of({ people: people.slice(1, 5) })).names).toBe('Lina, Dana, Hana and Rami');
-    expect(en.said(of({ people: people.slice(1, 2) }))).toMatchObject({ people: 'New days for Lina Farouk', names: null });
+    expect(en.said(of({ people: people.slice(1, 2) }))).toMatchObject({ people: 'New days for Lina Farouk', names: null, firstNames: null });
     expect(en.said(of())).toMatchObject({ people: null, names: null });
     expect(ar.said(of({ people })).people).toBe('مواعيد جديدة لـ6 أشخاص');
     expect(ar.said(of({ people: people.slice(1, 3) })).people).toBe('مواعيد جديدة لشخصين');

@@ -77,7 +77,7 @@ const words = {
     more: plural({ one: '1 other', other: '{count} others' }),
     of: '{name} ({company})',
     title: 'New days',
-    note: 'Nothing was sent to anyone.',
+    note: 'Your own people who sign in read theirs on Today. Tell the others yourself: nothing is sent.',
     saved: 'Saved',
     span: '{from} to {to}',
     was: 'was {days}',
@@ -101,7 +101,7 @@ const words = {
     more: plural({ one: 'شخص آخر', two: 'شخصان آخران', few: '{count} آخرون', many: '{count} آخرون', other: '{count} آخرون' }),
     of: '{name} ({company})',
     title: 'مواعيد جديدة',
-    note: 'لم يُرسل شيء إلى أحد.',
+    note: 'أعضاء فريقنا الذين لديهم حسابات يقرؤون مواعيدهم في «اليوم». إخبار غيرهم عليك، ولا يُرسل شيء.',
     saved: 'حُفظ',
     span: 'من {from} إلى {to}',
     was: 'بعد أن كان {days}',
@@ -127,8 +127,10 @@ export interface NewDaysSaid {
   fromToday: string | null;
   /** "New days for 6 people", or for the one by name. Null where nobody has to be told. */
   people: string | null;
-  /** Some of them by name. Null beside the one who is named already. */
+  /** Some of them by name, and their company where it isn't ours. Null beside the one who is named already. */
   names: string | null;
+  /** The same without the company, where the faces stand beside it and there is one line. */
+  firstNames: string | null;
   /** All of it in sentences, for someone who can't see it. */
   heard: string;
 }
@@ -141,9 +143,9 @@ export function newDaysWords(locale: Locale, today: string) {
     const by = daysLate(was, now);
     return interpolate(by === 0 ? w.stays : by > 0 ? w.later : w.sooner, { what: w[what], days: pluralise(locale, w.days, Math.abs(by)), date: day(now) });
   };
-  const called = ({ name, company }: NewDaysPerson, whole = false) => {
+  const called = ({ name, company }: NewDaysPerson, whole = false, alone = false) => {
     const said = personName(locale, whole ? name : firstName(name));
-    return company ? interpolate(w.of, { name: said, company: isolateName(locale, company) }) : said;
+    return company && !alone ? interpolate(w.of, { name: said, company: isolateName(locale, company) }) : said;
   };
   const span = ([from, to]: readonly [string, string]) => (from === to ? day(from) : interpolate(w.span, { from: day(from), to: day(to) }));
   const dated = ({ name, now, due }: NewDaysDate): SlipBit[] => [
@@ -176,7 +178,8 @@ export function newDaysWords(locale: Locale, today: string) {
       const [first] = people;
       const one = people.length === 1 ? first : undefined;
       const named = people.length <= NAMED ? people : people.slice(0, NAMED - 1);
-      const who = one ? null : joinList(locale, [...named.map((person) => called(person)), ...(people.length > named.length ? [pluralise(locale, w.more, people.length - named.length)] : [])]);
+      const some = (alone: boolean) => (one ? null : joinList(locale, [...named.map((person) => called(person, false, alone)), ...(people.length > named.length ? [pluralise(locale, w.more, people.length - named.length)] : [])])) || null;
+      const who = some(false);
       const said = {
         change,
         against,
@@ -184,7 +187,8 @@ export function newDaysWords(locale: Locale, today: string) {
         dates,
         fromToday,
         people: one ? interpolate(w.person, { name: called(one, true) }) : first ? pluralise(locale, w.people, people.length) : null,
-        names: who || null,
+        names: who,
+        firstNames: some(true),
       };
       const head = [change, against?.words, basis].filter(Boolean).join(w.comma);
       return { ...said, heard: slipSentences([head, ...dates.map(slipText), fromToday, said.people && (who ? `${said.people}${locale === 'ar' ? ': ' : ', '}${who}` : said.people)].filter((line): line is string => !!line)) };
