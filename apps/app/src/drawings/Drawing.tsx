@@ -5,6 +5,7 @@ import Svg from 'react-native-svg';
 import { wordsAt } from '@almodeer/charts/draw/marks';
 import { useGround } from '../kit/Ground';
 import { useLook } from '../kit/look';
+import { RoomForWords } from '../kit/Words';
 import { Measured, type Size } from '../ui/Measured';
 import { isWeb } from '../ui/web';
 
@@ -142,7 +143,7 @@ function Placed({ label, across, size, measure, clock }: PlacedProps) {
       onSize={({ width, height }) => measure(key, { width: width - PATCH * 2, height })}
       style={{ position: 'relative', start: start - room, backgroundColor: bare ? undefined : ground, paddingHorizontal: PATCH, marginHorizontal: -PATCH, maxWidth: w + PATCH * 2, opacity: size ? 1 : 0 }}
     >
-      {words}
+      <RoomForWords.Provider value={w}>{words}</RoomForWords.Provider>
     </Measured>
   );
   const place: ViewStyle = { position: 'absolute', start: room, top: y, width: w, alignItems: 'flex-start', ...(mid ? { height: 0, justifyContent: 'center' } : {}) };

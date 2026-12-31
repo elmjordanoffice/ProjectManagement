@@ -27,6 +27,8 @@ const PULLS: readonly (readonly number[])[] = [
   [390, 720, 1000, 1240],
   [820, 1240, 640, 820],
 ];
+/** And one pulled wide by a hand that rests on the way, so that all it had at a narrower width was drawn there: what was cut must come back. */
+const WIDENED: readonly number[] = [390, 820, 1240];
 /** How many views are read at a time. */
 const AT_ONCE = 4;
 /** How long a pulled window has to end as the fresh one: a drawing of two hundred dates takes a second to measure on a busy machine. */
@@ -200,11 +202,14 @@ function jobsFor(browser: Browser, sheet: string, story: string, large: boolean)
       })),
     );
     if (large) return still;
-    const pulled = PULLS.map((steps): Job => ({
-      view: `${story} ${lang}, pulled ${steps.join(' to ')}`,
+    const pulled = [...PULLS, WIDENED].map((steps): Job => ({
+      view: `${story} ${lang}, ${steps === WIDENED ? 'widened' : 'pulled'} ${steps.join(' to ')}`,
       read: async () => {
         const [page, fresh] = await Promise.all([open(steps[0]!, 100, true), open(steps.at(-1)!, 100, true)]);
-        for (const width of steps.slice(1)) await page.setViewportSize({ width, height: HEIGHT });
+        for (const width of steps.slice(1)) {
+          await page.setViewportSize({ width, height: HEIGHT });
+          if (steps === WIDENED) await atRest(page);
+        }
         await atRest(page);
         const should = await lines(fresh);
         const until = Date.now() + ENDS_WITHIN;
