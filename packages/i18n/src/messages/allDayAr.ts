@@ -23,7 +23,7 @@ export const allDayAr = {
   moreThings: plural({ one: 'أمر آخر', two: 'أمران آخران', few: '{count} أمور أخرى', many: '{count} أمرًا آخر', other: '{count} أمر آخر' }),
   first: 'أولها: {question}',
   askedBy: { today: 'وصلك السؤال اليوم من {name}', on: 'وصلك السؤال في {date} من {name}' },
-  moves: { to: 'نقلها يجعل موعد {name} في {date}', stays: 'نقلها لا يغيّر موعد {name}: {date}' },
+  moves: { to: 'نقلها يجعل موعد التشغيل في {date}', stays: 'نقلها لا يغيّر موعد التشغيل: {date}' },
   look: 'كيف كانت نتيجة أحد القرارات؟',
   sprint: {
     ends: { today: 'تنتهي الدورة {number} اليوم', tomorrow: 'تنتهي الدورة {number} غدًا', on: 'تنتهي الدورة {number} {day}', past: 'انتهت الدورة {number} {day}' },

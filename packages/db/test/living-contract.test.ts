@@ -1015,10 +1015,11 @@ describe('the client answers in the app', () => {
       expect(await asks()).toEqual([{ ...told, things: [] }]);
       await actAs(q, U.layla.id);
       expect(await asks()).toEqual([]);
+      const handed = await fact(q, 'deliverable', { title: 'Solution design document' }, { quote: null });
       await q(
         `insert into record_link (id, org_id, project_id, from_type, from_fact_id, from_fact_key, from_fact_hash, from_fact_label, to_type, to_id, relation, created_by)
          values (gen_random_uuid(), $1, $2, 'deliverable', $3, 'k', $4, 'Solution design document', 'plan_task', $5, 'related', $6)`,
-        [DEMO.org, DEMO.project, f.criterion.id, 'a'.repeat(64), planId('m2'), U.layla.id],
+        [DEMO.org, DEMO.project, handed.id, handed.hash, planId('m2'), U.layla.id],
       );
       await actAs(q, U.salma.id);
       expect(await asks()).toEqual([{ ...told, things: ['Solution design document'] }]);

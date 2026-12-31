@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ar, en, jiraLeftOutText, sprintPageWords, type Messages } from '@almodeer/i18n';
 import { resetDatabase } from '../global-setup';
-import { drawn, expectAccessible, presetLook, signInAs, trpc, USERS } from './helpers';
+import { drawn, expectAccessible, fromMenu, presetLook, signInAs, trpc, USERS } from './helpers';
 import { onProject } from './new-projects';
 import { moveDay, playWadiGhaim, wadiGhaimId } from './wadi-ghaim';
 import { E2E_DB } from '../server-env';
@@ -124,7 +124,7 @@ async function chooseFile(page: Page, file: string, m: Messages = en): Promise<L
   await expect(page.getByTestId('backlog-list')).toBeVisible();
   const w = sprintPageWords(m === ar ? 'ar' : 'en', '2027-03-10');
   await page.getByRole('main').getByRole('button', { name: w.more, exact: true }).click();
-  await page.getByRole('menuitem', { name: w.backlog.menu.jira }).click();
+  await fromMenu(page.getByRole('menuitem', { name: w.backlog.menu.jira }));
   const sheet = page.getByRole('dialog', { name: m.jira.title });
   await expect(sheet.getByText(m.jira.body)).toBeVisible();
   const chooser = page.waitForEvent('filechooser');
@@ -137,7 +137,7 @@ async function chooseFile(page: Page, file: string, m: Messages = en): Promise<L
 /** Chooses from one of the preview's rows, as a menu on a desktop and an action sheet on a phone. */
 async function choose(page: Page, sheet: Locator, row: string, option: string): Promise<void> {
   await sheet.getByRole('button', { name: row }).click();
-  await page.getByRole('menuitemradio', { name: option }).click();
+  await fromMenu(page.getByRole('menuitemradio', { name: option }));
 }
 
 /** F14's choices: Waiting for client into In progress, and 2.1 left without a release. */
@@ -171,10 +171,10 @@ test.describe('the import sheet', () => {
     const box = (await sheet.boundingBox())!;
     expect(box.height).toBeGreaterThanOrEqual(PHONE.height * 0.87);
     expect(Math.round(box.y + box.height)).toBeGreaterThanOrEqual(PHONE.height);
-    await expect(sheet.getByRole('button', { name: 'Import 24 items' })).toBeDisabled();
+    await expect(sheet.getByRole('button', { name: 'Import 24 issues' })).toBeDisabled();
     await expectAccessible(phone);
     await matchAsF14(phone, sheet);
-    const main = sheet.getByRole('button', { name: 'Import 24 items' });
+    const main = sheet.getByRole('button', { name: 'Import 24 issues' });
     await expect(main).toBeVisible();
     // In the sheet's foot, under the preview, with Cancel beneath it; Choose another file sits by the file's name.
     const at = (await main.boundingBox())!;
@@ -223,26 +223,26 @@ test.describe('F14 and F15', () => {
     await expect(receipt).toContainText('0.5 points');
     // Each status but one matched by name; Waiting for client waits for a column, so importing is not offered yet.
     await expect(sheet.getByRole('button', { name: 'Column for “To Do”: To do' })).toBeVisible();
-    // What is left to choose, each part a link to its row; "Import 24 items" is shown, and waits.
+    // What is left to choose, each part a link to its row; "Import 24 issues" is shown, and waits.
     await expect(sheet.getByTestId('jira-choose-first')).toContainText('2 choices left: 1 status and 1 fix version.');
-    await expect(sheet.getByRole('button', { name: 'Import 24 items' })).toBeDisabled();
+    await expect(sheet.getByRole('button', { name: 'Import 24 issues' })).toBeDisabled();
     await sheet.getByRole('button', { name: 'Go to: 1 fix version' }).click();
     await expect(sheet.getByRole('button', { name: 'Choose a release: 2.1' })).toBeFocused();
     await expect(sheet.getByRole('button', { name: 'Choose another file' })).toBeVisible();
     await choose(page, sheet, 'Choose a column: Waiting for client', 'In progress');
     await expect(sheet.getByRole('button', { name: 'Column for “Waiting for client”: In progress' })).toBeVisible();
     await expect(sheet.getByTestId('jira-choose-first')).toContainText('1 choice left: 1 fix version.');
-    await expect(sheet.getByRole('button', { name: 'Import 24 items' })).toBeDisabled();
+    await expect(sheet.getByRole('button', { name: 'Import 24 issues' })).toBeDisabled();
     // 2.1 is left without a release, so no forecast moves.
     await choose(page, sheet, 'Choose a release: 2.1', 'Leave without a release');
     await expect(sheet.getByTestId('jira-choose-first')).toHaveCount(0);
-    await sheet.getByRole('button', { name: 'Import 24 items' }).click();
+    await sheet.getByRole('button', { name: 'Import 24 issues' }).click();
     // A banner says what came in and offers its undo until it is dismissed; each imported row says it is from Jira.
-    await expect(page.getByTestId('jira-banner')).toContainText('24 items imported from Jira.');
+    await expect(page.getByTestId('jira-banner')).toContainText('24 issues imported from Jira.');
     await expect(sheet).toBeHidden();
     await expect(page.getByText(drawn('From Jira, WGA-6'), { exact: true })).toBeVisible();
     await page.reload();
-    await expect(page.getByTestId('jira-banner')).toContainText('24 items imported from Jira.');
+    await expect(page.getByTestId('jira-banner')).toContainText('24 issues imported from Jira.');
 
     // The items, at the foot of the backlog in Jira's order, outside any sprint; the sprint holds what it held.
     const after = await importedFrom(page);
@@ -271,12 +271,12 @@ test.describe('F14 and F15', () => {
     // Importing again brings them back; importing once more adds nothing.
     let again = await chooseFile(page, CSV);
     await matchAsF14(page, again);
-    await again.getByRole('button', { name: 'Import 24 items' }).click();
-    await expect(page.getByTestId('jira-banner')).toContainText('24 items imported from Jira.');
+    await again.getByRole('button', { name: 'Import 24 issues' }).click();
+    await expect(page.getByTestId('jira-banner')).toContainText('24 issues imported from Jira.');
     expect((await importedFrom(page)).items).toEqual(ITEMS);
     again = await chooseFile(page, CSV);
     await expect(again.getByTestId('jira-already-here')).toHaveText('24 issues are already here.');
-    await expect(again.getByRole('button', { name: /^Import \d+ items?$/ })).toHaveCount(0);
+    await expect(again.getByRole('button', { name: /^Import \d+ issues?$/ })).toHaveCount(0);
     await again.getByRole('button', { name: 'Close' }).last().click();
     await expect(again).toBeHidden();
     // Dismissed, the banner stays away, after a reload too.
@@ -299,8 +299,8 @@ test.describe('F14 and F15', () => {
     await expect(sheet.getByTestId('jira-found')).toHaveText(drawn('24 issues: 3 epics, 15 stories, 4 bugs and 2 sub-tasks.'));
     await expect(sheet.getByTestId('jira-left-out')).toHaveText(jiraLeftOutText('en', { comments: 12, attachments: 3, labels: 40, components: 0, priorities: 0, timeTracking: 0, watchers: 0 }));
     await matchAsF14(page, sheet);
-    await sheet.getByRole('button', { name: 'Import 24 items' }).click();
-    await expect(page.getByTestId('jira-banner')).toContainText('24 items imported from Jira.');
+    await sheet.getByRole('button', { name: 'Import 24 issues' }).click();
+    await expect(page.getByTestId('jira-banner')).toContainText('24 issues imported from Jira.');
     const after = await importedFrom(page);
     expect(after.items).toEqual(ITEMS);
     expect(after.inSprint).toBe(0);

@@ -13,7 +13,7 @@ import { ar } from './messages/ar';
 import { en } from './messages/en';
 import { currencyName, formatMoneyMinor } from './moneyFormat';
 import { nameList } from './registerWords';
-import { deliveredText, dueDayText, expectedText, finishedInFull, type DeliveredForWords } from './finishWords';
+import { deliveredText, dueDayText, expectedText, finishedInFull, unlinkedDates, unlinkedWords, type DeliveredForWords } from './finishWords';
 
 const all = (locale: Locale) => (locale === 'ar' ? ar : en);
 const words = (locale: Locale) => all(locale).reporting;
@@ -100,7 +100,7 @@ export type ReasonForWords =
   | { key: 'duty_missed'; items: readonly { label: string; due: string; clause: string | null }[] }
   | { key: 'payment_overdue'; items: readonly { label: string; due: string; amountMinor: bigint }[] }
   | { key: 'spent_over_budget'; spentMinor: bigint; plannedMinor: bigint; currency: string; digits: number }
-  | { key: 'likely_after_contract'; firstOn: string; likely: string | null; contract: string; back: Back }
+  | { key: 'likely_after_contract'; firstOn: string; likely: string | null; contract: string; back: Back; /** No work leads to go-live any more, so there is no likely finish now (packages/domain `StatusReason`). */ unlinked?: boolean }
   | { key: 'cost_forecast_over'; firstOn: string; forecastMinor: bigint | null; plannedMinor: bigint; currency: string; digits: number; back: Back }
   | { key: 'owed_work_at_risk'; firstOn: string; count: number; back: Back };
 
@@ -152,6 +152,11 @@ export function reasonLines(locale: Locale, reason: ReasonForWords, reader: Stat
       if (reader === 'other') return [plain.spent_over_budget];
       return [interpolate(r.spent_over_budget, { spent: moneyText(locale, reason.spentMinor, reason), budget: moneyText(locale, reason.plannedMinor, reason) })];
     case 'likely_after_contract':
+      if (reason.unlinked) {
+        const was = backLine(locale, r.likelyWas, reason.firstOn, reason.back ?? { since: reason.firstOn, clearsOn: reason.firstOn }, reason.contract);
+        // A client's report says only that it was: how our plan stands is never told there.
+        return [reason.back ? `${was} ${interpolate(r.likelyUnlinked, { clears: longDate(locale, reason.back.clearsOn) })}` : was];
+      }
       if (reason.back) return [backLine(locale, r.likelyBack, reason.firstOn, reason.back, reason.contract)];
       return [
         reason.likely
@@ -182,6 +187,8 @@ export interface RuleWording {
   offTrack: { heading: string; lines: string[] };
   atRisk: { heading: string; lines: string[] };
   onTrack: string;
+  /** When it has no status yet (packages/domain `noStatusYet`). */
+  noneYet: string;
   closing: string;
   version: string;
 }
@@ -213,6 +220,7 @@ export function ruleWording(locale: Locale, input: { key: { name: string; due: s
     offTrack: { heading: w.status.words.off_track, lines: [keyLine, r.offTrack.spent, r.offTrack.likely] },
     atRisk: { heading: w.status.words.at_risk, lines: [r.atRisk.contractDate, r.atRisk.duty, r.atRisk.payment, r.atRisk.cost, r.atRisk.confidence] },
     onTrack: interpolate(r.onTrack, { status: w.status.words.on_track }),
+    noneYet: r.noneYet,
     closing: interpolate(r.closing, { zone: zoneName(locale, input.timeZone) }),
     version: interpolate(r.version, { version: formatNumber(locale, input.rule.version), date: longDate(locale, input.rule.since) }),
   };
@@ -266,7 +274,7 @@ export function conditionsSaid(locale: Locale, reasons: readonly ReasonForWords[
 
 /** The parts of the finish forecast its words read (packages/domain `FinishForecast`). */
 export interface ForecastForWords {
-  case: 'range' | 'no_baseline' | 'too_early' | 'too_slow' | 'no_schedule' | 'finished';
+  case: 'range' | 'no_baseline' | 'too_early' | 'too_slow' | 'no_schedule' | 'unlinked' | 'finished';
   key: { name: string } | null;
   contract: { date: string; source: string | null } | null;
   earliest: string | null;
@@ -284,6 +292,8 @@ export interface ForecastForWords {
   delivered?: DeliveredForWords;
   /** Work in sprints or in a flow, all of it or part: its releases decide the dates too, and `pace` is that of the work done step by step (packages/domain `AgileForecast`). */
   agile?: AgileForWords | null;
+  /** While no work leads to go-live (case `unlinked`): the day the open work ends, never given as the finish (packages/domain `FinishForecast`). */
+  unlinked?: { workEnds: string | null };
 }
 
 export interface AgileForWords {
@@ -299,8 +309,11 @@ export function earlyReasons(locale: Locale, of: AgileForWords): Partial<Record<
   return Object.fromEntries(of.tooEarly.map((what) => [what, said[what]]));
 }
 
-/** Whether the reader can act on a missing piece: the managers are told what to do; everyone else, the sponsor included, what is missing. */
-export type ForecastReader = 'manager' | 'other';
+/**
+ * Whether the reader can act on a missing piece: the managers are told what to do; everyone else, the sponsor included, what is
+ * missing. A client, in a report a manager put the forecast into, is never told that our plan has no work leading to go-live.
+ */
+export type ForecastReader = 'manager' | 'other' | 'client';
 
 const days = (locale: Locale, n: number, phrase: 'days' | 'workingDays' | 'daysOfWork') => pluralise(locale, words(locale).phrases[phrase], n);
 
@@ -316,6 +329,9 @@ function tooLittle(locale: Locale, f: ForecastForWords, reader: ForecastReader):
       return f.agile?.tooEarly.length ? Object.values(earlyReasons(locale, f.agile)).join(' ') : w.tooEarly;
     case 'too_slow':
       return w.tooSlow;
+    case 'unlinked':
+      if (reader === 'client') return f.contract ? interpolate(w.contractAlone, { contract: dueText(locale, f.contract.date, f.contract.source) }) : w.noContract;
+      return `${unlinkedWords(locale).title}. ${unlinkedDates(locale, f)}`;
     case 'no_schedule':
       return reader === 'manager' ? w.noScheduleManagers : w.noScheduleOthers;
     case 'finished':
@@ -346,6 +362,7 @@ const atPaceText = (locale: Locale, on: string): string => expectedText(locale, 
 export function forecastTitle(locale: Locale, f: ForecastForWords, reader: ForecastReader): string {
   if (f.delivered) return `${deliveredText(locale, f.delivered)}.`;
   const missing = tooLittle(locale, f, reader);
+  if (f.case === 'unlinked' && reader !== 'client') return `${unlinkedWords(locale).title}.`;
   if (missing) return missing;
   if (f.case === 'finished') {
     const t = words(locale).forecast.finished.title;

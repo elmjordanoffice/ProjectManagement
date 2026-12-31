@@ -25,6 +25,12 @@ describe('what the page says of go-live', () => {
     expect(of({ atPace: null, restToPlan: null, contract: null, noDate: 'no_schedule' }).head).toEqual({ is: 'none' });
   });
 
+  it('says that no work leads to go-live, with the day the work ends and no day for go-live', () => {
+    const none = { atPace: null, restToPlan: null, noDate: 'unlinked' } as const;
+    expect(of({ ...none, unlinked: { workEnds: '2027-11-30', work: true } })).toEqual({ head: { is: 'unlinked', workEnds: '2027-11-30' }, days: null, met: null, why: null });
+    expect(of({ ...none, unlinked: { workEnds: null, work: false } }).head).toEqual({ is: 'unlinked', workEnds: null });
+  });
+
   it('gives no lateness where the contract sets no date', () => {
     expect(of({ contract: null, atPace: { on: '2027-12-08', days: null } }).days).toBeNull();
   });
@@ -46,9 +52,12 @@ describe('what the page says of go-live', () => {
 });
 
 describe('the first thing to do', () => {
-  const act = (over: Partial<Parameters<typeof firstAct>[0]> = {}) => firstAct({ manages: true, over: false, tasks: 28, contract: true, toCheck: 33, ...over });
+  const act = (over: Partial<Parameters<typeof firstAct>[0]> = {}) => firstAct({ manages: true, over: false, tasks: 28, unlinked: null, contract: true, toCheck: 33, ...over });
   it('is trying a change once there is a plan, and before that what the plan waits for', () => {
     expect([act(), act({ tasks: 0 }), act({ tasks: 0, toCheck: 0 }), act({ tasks: 0, contract: false })]).toEqual(['try', 'facts', 'schedule', 'contract']);
+  });
+  it('is what comes before go-live while no work leads to it, and the work itself where there are milestones alone', () => {
+    expect([act({ unlinked: { work: true } }), act({ unlinked: { work: false }, tasks: 3 }), act({ unlinked: { work: true }, manages: false })]).toEqual(['order', 'task', null]);
   });
   it('never asks for a contract that may be there: the documents couldn’t be read', () => {
     expect([act({ tasks: 0, contract: null }), act({ tasks: 0, contract: null, toCheck: 0 })]).toEqual(['facts', 'schedule']);

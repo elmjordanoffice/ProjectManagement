@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CallOwed } from '@almodeer/domain';
-import { dayOf, owedNote, shortOf } from './owedLines';
+import { dayOf, owedNote, owedOnPaper, shortOf } from './owedLines';
 
 const today = '2027-03-10';
 const owed = (id: string, on: string, over: Partial<CallOwed> = {}): CallOwed => ({ id, kind: 'task', name: id, label: null, on, other: null, from: { kind: 'contract', source: 'Annex B, M2' }, ...over });
@@ -40,7 +40,23 @@ describe('what each side owes, on the brief for a call', () => {
     expect(bare(owedNote('ar', today, entry('2027-03-05')).words)).toBe('مطلوب بحلول 5 مارس');
   });
 
-  it('puts what was delivered on its delivery day, waiting for the client, and doesn’t count the days after its date', () => {
+  it('says a day that isn’t the contract’s as first agreed, and nothing under what has no day', () => {
+    expect([owedNote('en', today, owed('a', '2027-07-18', { from: { kind: 'agreed' } })).words, owedNote('ar', today, owed('a', '2027-07-18', { from: { kind: 'agreed' } })).words]).toEqual(['As first agreed', 'وفق الاتفاق الأول']);
+    const undated = owed('a', '', { on: null, from: { kind: 'undated' } });
+    const { words, source } = owedNote('en', today, undated);
+    expect([dayOf(undated), words, source]).toEqual([{ on: null, or: null }, '', null]);
+    expect(owedOnPaper('en', today, { o: undated, on: null, or: null, words, source })).toEqual({ day: 'No date', name: 'a', note: '' });
+    expect(owedOnPaper('ar', today, { o: undated, on: null, or: null, words, source, who: 'Dana Yassin' })).toEqual({ day: 'بلا موعد', name: 'a', note: 'Dana Yassin' });
+  });
+
+  it('says to the client that it was delivered and by when to answer, on the contract’s own day', () => {
+    const o = owed('a', '2027-03-07', { asked: { on: '2027-03-10', answerBy: '2027-03-24' } });
+    expect(dayOf(o)).toEqual({ on: '2027-03-07', or: null });
+    expect(['en', 'ar'].map((l) => bare(owedNote(l as 'en' | 'ar', today, o).words))).toEqual(['Delivered on 10 March, answer by 24 March', 'سُلِّم في 10 مارس، والرد بحلول 24 مارس']);
+    expect(bare(owedNote('en', today, { ...o, asked: { on: '2027-03-10', answerBy: null } }).words)).toBe('Delivered on 10 March');
+  });
+
+  it('puts what was delivered, among ourselves, on its delivery day, waiting for the client, and doesn’t count the days after its date', () => {
     const o = owed('a', '2027-03-07', { delivered: { on: '2027-03-10', daysAfter: 3, to: 'client' } });
     expect(dayOf(o)).toEqual({ on: '2027-03-10', or: null });
     expect(bare(owedNote('en', today, o).words)).toBe('Delivered 10 Mar, waiting for the client');

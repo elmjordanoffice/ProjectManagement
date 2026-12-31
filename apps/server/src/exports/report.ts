@@ -15,8 +15,8 @@
  * side do, a client's export does not (section 12.4).
  */
 import { type PptxBlock, type PptxDeck, type PptxParagraph, type PptxSlide, writePptx } from '@almodeer/documents';
-import { interpolate, messages, type Locale } from '@almodeer/i18n';
-import { directionOf, isolatedParts, officeSvg, renderDocx, renderDocxPair, renderHtml, renderHtmlPair, withPngs, type ExportBlock, type ExportBranding, type ExportDoc, type PdfRenderer } from './render';
+import { interpolate, lineDirection, messages, type Locale } from '@almodeer/i18n';
+import { directedRuns, officeSvg, renderDocx, renderDocxPair, renderHtml, renderHtmlPair, withPngs, type ExportBlock, type ExportBranding, type ExportDoc, type PdfRenderer } from './render';
 import { CHART_FIELD, CHART_WIDTH, drawReportChart, type ReportChart } from './reportCharts';
 import { audienceMayCarry, type BlockField, type ReportAudience, type TextField } from './reportFields';
 
@@ -162,12 +162,7 @@ export function exportDocOf(v: ReportVersion, options: { chartWidth: number; lan
 
 /** A paragraph in the direction of its own text, an isolated part in its own as a run of its own. */
 export function slideParagraph(text: string, base: 'ltr' | 'rtl', extra: Partial<PptxParagraph> = {}): PptxParagraph {
-  const dir = directionOf(text, base);
-  return {
-    runs: isolatedParts(text).map((part) => ({ text: part.text, rtl: (part.isolated ? directionOf(part.text, dir) : dir) === 'rtl' })),
-    rtl: dir === 'rtl',
-    ...extra,
-  };
+  return { runs: directedRuns(text, base), rtl: lineDirection(text, base) === 'rtl', ...extra };
 }
 
 /** The slide blocks of a version's blocks, its charts' PNGs looked up by their SVG. */
@@ -196,7 +191,7 @@ function slideBlocks(blocks: readonly ReportBlock[], v: ReportVersion, chartWidt
             // The value is a run of its own, in its own direction, so an amount reads right in either language.
             const line: PptxParagraph = {
               ...label,
-              runs: [...label.runs, { text: f.value, rtl: directionOf(f.value, base) === 'rtl', bold: true }, ...(ref ? [{ text: ` [${ref}]`, rtl: label.rtl }] : [])],
+              runs: [...label.runs, { text: f.value, rtl: lineDirection(f.value, base) === 'rtl', bold: true }, ...(ref ? [{ text: ` [${ref}]`, rtl: label.rtl }] : [])],
             };
             return f.edited ? [line, slideParagraph(editedNote(v.language, f.edited), base, { size: 12, color: '5B5B66' })] : [line];
           }),
@@ -269,7 +264,7 @@ export function reportDeck(report: ReportDocument, pngs: ReadonlyMap<string, Uin
 /** A slide's title in one language, or both joined, each part in its own direction. */
 function titleParagraph(texts: string[], versions: readonly ReportVersion[]): PptxParagraph {
   if (texts.length === 1) return slideParagraph(texts[0]!, versions[0]!.language === 'ar' ? 'rtl' : 'ltr');
-  return { runs: texts.flatMap((t, i) => [...(i > 0 ? [{ text: ' · ', rtl: false }] : []), { text: t, rtl: directionOf(t, versions[i]!.language === 'ar' ? 'rtl' : 'ltr') === 'rtl' }]), rtl: false };
+  return { runs: texts.flatMap((t, i) => [...(i > 0 ? [{ text: ' · ', rtl: false }] : []), { text: t, rtl: lineDirection(t, versions[i]!.language === 'ar' ? 'rtl' : 'ltr') === 'rtl' }]), rtl: false };
 }
 
 // ---------------------------------------------------------------------------------------------

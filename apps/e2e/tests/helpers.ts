@@ -91,6 +91,13 @@ export const drawn = holdHyphens;
 /** Whatever has just opened has been on the screen. Until then a press on it does nothing, since nobody can mean it. */
 export const onScreen = (page: Page): Promise<void> => page.evaluate(() => new Promise<void>((then) => requestAnimationFrame(() => requestAnimationFrame(() => then()))));
 
+/** Presses one way of a menu that has just opened. A journey is quicker than a person: its press would come before the menu has been on the screen, and do nothing. */
+export async function fromMenu(way: Locator): Promise<void> {
+  await expect(way).toBeVisible();
+  await onScreen(way.page());
+  await way.click();
+}
+
 /** A short message the page says. A panel that is on its way out keeps the words it had, and nobody can read them there. */
 export const said = (page: Page, words: string, exact = false): Locator => page.getByText(words, { exact }).and(page.locator(':not([data-leaving] *)'));
 
@@ -127,15 +134,16 @@ export const spareOnToday = (page: Page, name: string | RegExp) => page.getByRol
 
 /**
  * The manager's Today on the demo leads with the two late designs, each with who has it and how late it is, and what waits for them.
- * Between the two stands the day its owner expects, once an earlier journey has given one.
+ * Between the two stands the day its owner expects, once an earlier journey has given one, and beside Dana, who isn't in the
+ * app, that she is asked in person while the button asks Yousef alone.
  */
 export async function twoLateLead(page: Page): Promise<void> {
   await expect(leads(page, /^\d+ commitments wait on two late tasks$/)).toBeVisible();
-  for (const [task, owner] of [
-    ['Write the solution design document', 'Yousef Karim'],
-    ['UX design and clickable prototype', 'Dana Yassin'],
+  for (const [task, owner, note] of [
+    ['Write the solution design document', 'Yousef Karim', 'Expected\\s\\d+\\s\\w+'],
+    ['UX design and clickable prototype', 'Dana Yassin', 'Expected\\s\\d+\\s\\w+|Ask in person'],
   ]) {
-    await expect(darkTile(page).getByRole('button', { name: new RegExp(`^${task} ${owner}( Expected\\s\\d+\\s\\w+)? \\d+ days late$`) })).toBeVisible();
+    await expect(darkTile(page).getByRole('button', { name: new RegExp(`^${task} ${owner}( (${note}))? \\d+ days late$`) })).toBeVisible();
   }
 }
 

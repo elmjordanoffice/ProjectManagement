@@ -5,7 +5,7 @@
  * reader only the parts their words read; a part a reader's words never read is not sent, and is
  * filled here only so the shared words can be called with one shape.
  */
-import { countsFromLine, reasonLines, type Locale, type ReasonForWords, type StatusReader } from '@almodeer/i18n';
+import { countsFromLine, noStatusWhy, reasonLines, type Locale, type ReasonForWords, type StatusReader } from '@almodeer/i18n';
 import { type RiskRating } from '@almodeer/domain';
 import type { ReasonView, StatusView } from './data';
 
@@ -28,7 +28,7 @@ export function forWords(r: ReasonView): ReasonForWords {
     case 'spent_over_budget':
       return { key: r.key, spentMinor: r.spentMinor ?? 0n, plannedMinor: r.plannedMinor ?? 0n, currency: r.currency, digits: r.digits };
     case 'likely_after_contract':
-      return { key: r.key, firstOn: r.firstOn, likely: r.likely, contract: r.contract, back: r.back };
+      return { key: r.key, firstOn: r.firstOn, likely: r.likely, contract: r.contract, back: r.back, ...(r.unlinked ? { unlinked: r.unlinked } : {}) };
     case 'cost_forecast_over':
       return { key: r.key, firstOn: r.firstOn, forecastMinor: r.forecastMinor, plannedMinor: r.plannedMinor ?? 0n, currency: r.currency, digits: r.digits, back: r.back };
     case 'owed_work_at_risk':
@@ -41,8 +41,9 @@ export interface WhyLine {
   text: string;
 }
 
-/** "Why": the reasons that count, one sentence each, in the reader's words. */
-export function whyLines(locale: Locale, view: Pick<StatusView, 'reader' | 'reasons' | 'money' | 'owedNames'>): WhyLine[] {
+/** "Why": the reasons that count, one sentence each, in the reader's words; without a status yet, why there is none. */
+export function whyLines(locale: Locale, view: Pick<StatusView, 'reader' | 'reasons' | 'money' | 'owedNames' | 'noStatus' | 'forecast'>): WhyLine[] {
+  if (view.noStatus) return [{ key: view.noStatus, text: noStatusWhy(locale, view.noStatus, view.forecast) }];
   const reader = wordsReader(view);
   return view.reasons.flatMap((r) => reasonLines(locale, forWords(r), reader, { money: view.money, owedNames: view.owedNames }).map((text, i) => ({ key: `${r.key}-${i}`, text })));
 }

@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { callOwed, callQuestion, callTopics, type OwedInput, type TopicsInput } from './callBrief';
+import { byOwedDay, callOwed, callQuestion, callTopics, type AskedDelivery, type OwedInput, type TopicsInput } from './callBrief';
 import type { OpenQuestion } from './matters';
 import type { CommitmentOwner } from './commitments';
 
 const QAMAR = 'qamar';
 const owner = (personId: string): CommitmentOwner => ({ personId, confidence: 'at_risk', checkedOn: '2027-03-01', raisedOn: null, expectedOn: null, stale: false, note: 'Waiting for the interfaces', recordedBy: null });
 const work = (taskId: string, due: string, over: Partial<OwedInput['commitments'][number]> = {}): OwedInput['commitments'][number] => ({
-  taskId, name: taskId, due, overdue: false, heldUp: false, kept: false, owners: [owner('yousef')], owedToPartyId: QAMAR, ...over,
+  taskId, name: taskId, due, dueSource: 'baseline', otherDue: null, overdue: false, heldUp: false, kept: false, inProgressSince: null, owners: [owner('yousef')], owedToPartyId: QAMAR, ...over,
 });
 const owed = (over: Partial<OwedInput> = {}) =>
   callOwed({ owedTo: new Set([QAMAR]), parties: new Set([QAMAR]), people: new Set(['salma']), commitments: [], contractDates: new Map(), dependencies: [], ...over });
@@ -36,6 +36,42 @@ describe('what each side owes, on the brief for a call', () => {
     });
     expect(weOwe.map((r) => [r.name, r.delivered])).toEqual([['Design accepted', delivered], ['Handover', undefined]]);
     expect(theyOwe).toEqual([]);
+  });
+
+  it('says to the client what their own page says: the contract’s day or both, the day first agreed, and no day where all we have is our plan of today', () => {
+    const commitments = [
+      work('Handover', '2027-09-26'),
+      work('Extra report', '2027-04-01', { dueSource: 'plan' }),
+      work('Release', '2027-06-15', { dueSource: 'deadline', otherDue: '2027-06-22' }),
+      work('Security statement', '2027-05-02', { dueSource: 'deadline' }),
+    ];
+    const contractDates = new Map([['Release', [{ date: '2027-06-15', source: 'Clause 4.3' }, { date: '2027-06-22', source: 'Annex B, M4' }]], ['Security statement', []], ['Handover', []], ['Extra report', []]]);
+    const rows = (over: Partial<OwedInput>) => owed({ commitments, contractDates, asked: new Map(), ...over }).weOwe.map((r) => [r.name, r.on, r.other?.on ?? null, r.from]);
+    expect(rows({})).toEqual([
+      ['Security statement', '2027-05-02', null, { kind: 'contract', source: null }],
+      ['Release', '2027-06-15', '2027-06-22', { kind: 'contract', source: 'Clause 4.3' }],
+      ['Handover', '2027-09-26', null, { kind: 'agreed' }],
+      ['Extra report', null, null, { kind: 'undated' }],
+    ]);
+    // A vendor reads the same days, and isn't told that the client's contract sets them.
+    expect(rows({ contractDates: null }).map(([name, on, , from]) => [name, on, from])).toEqual([
+      ['Security statement', '2027-05-02', { kind: 'schedule' }],
+      ['Release', '2027-06-15', { kind: 'schedule' }],
+      ['Handover', '2027-09-26', { kind: 'agreed' }],
+      ['Extra report', null, { kind: 'undated' }],
+    ]);
+  });
+
+  it('tells the client of a delivery only once they were asked to answer it, and of the last day to answer, never how late it was', () => {
+    const commitments = [work('Design accepted', '2027-03-07', { delivered: { on: '2027-03-09', daysAfter: 2, to: 'client' } })];
+    const told = (asked: ReadonlyMap<string, AskedDelivery>) => owed({ commitments, asked }).weOwe[0]!;
+    expect(told(new Map())).toEqual({ kind: 'task', id: 'Design accepted', name: 'Design accepted', label: null, on: '2027-03-07', other: null, from: { kind: 'agreed' } });
+    expect(told(new Map([['Design accepted', { on: '2027-03-09', answerBy: '2027-03-23' }]]))).toMatchObject({ on: '2027-03-07', asked: { on: '2027-03-09', answerBy: '2027-03-23' } });
+  });
+
+  it('gives an item of continuous flow with no date of its own no day, and puts what has none last', () => {
+    const { weOwe } = owed({ commitments: [work('Answer the questions', '2027-03-10', { dueSource: 'plan', inProgressSince: '2027-03-02' }), work('Handover', '2027-09-26')] });
+    expect([...weOwe].reverse().sort(byOwedDay).map((r) => [r.name, r.on])).toEqual([['Handover', '2027-09-26'], ['Answer the questions', null]]);
   });
 
   it('holds the client’s own work and the dependencies on them, and leaves out what waits for late work of ours', () => {
@@ -102,9 +138,11 @@ describe('what the client is likely to raise', () => {
     callTopics({
       clientName: 'Qamar Health Cluster',
       clientPeople: new Set(['salma']),
+      clientPartyId: QAMAR,
+      asked: new Map(),
       commitments: [
         {
-          taskId: 'review', name: 'Client review of the design', overdue: true, heldUp: true, kept: false, owners: [owner('salma')],
+          taskId: 'review', name: 'Client review of the design', overdue: true, heldUp: true, kept: false, owners: [owner('salma')], owedToPartyId: null,
           heldUpBy: [{ taskId: 'prototype', name: 'Prototype', owners: ['noor'], daysLate: 24 }, { taskId: 'design', name: 'Solution design', owners: ['yousef'], daysLate: 28 }],
         },
       ],
@@ -128,6 +166,16 @@ describe('what the client is likely to raise', () => {
     ]);
     // A review the plan gives other days than the contract does cites no clause.
     expect(topics({ reviewPeriods: [{ days: 5, clause: '7.1' }] }).reviews[0]!.clause).toBeNull();
+  });
+
+  it('says what was delivered to them and waits, with its day, and whether they were asked in the app to answer it', () => {
+    const delivered = { on: '2027-03-09', daysAfter: 2, to: 'client' as const };
+    const piece = (taskId: string, over: Partial<TopicsInput['commitments'][number]> = {}): TopicsInput['commitments'][number] => ({ taskId, name: taskId, overdue: false, heldUp: false, heldUpBy: [], kept: false, owners: [owner('yousef')], owedToPartyId: QAMAR, ...over });
+    const commitments = [piece('Manuals', { delivered }), piece('Design', { delivered: { ...delivered, on: '2027-03-05' } }), piece('Go-live'), piece('Servers', { delivered, owedToPartyId: 'bayan' }), piece('Kick-off', { delivered, kept: true })];
+    expect(topics({ commitments, asked: new Map([['Manuals', { on: '2027-03-09', answerBy: '2027-03-23' }]]) }).delivered).toEqual([
+      { taskId: 'Design', name: 'Design', on: '2027-03-05', asked: null },
+      { taskId: 'Manuals', name: 'Manuals', on: '2027-03-09', asked: { on: '2027-03-09', answerBy: '2027-03-23' } },
+    ]);
   });
 
   it('names the decision with the sponsor that is about the client, and the kept change that brings the key date back', () => {

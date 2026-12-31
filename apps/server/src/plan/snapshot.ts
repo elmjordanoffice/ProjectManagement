@@ -7,7 +7,7 @@ import { sql, type Tx } from '@almodeer/db';
 import { sprintTotals, tenthsOf } from '../agile/totals';
 import { acceptedMilestones, deliveredMilestones, doneDays } from '../status/doneDays';
 import { sharedLoad } from '../today/shared';
-import { contractDatesOf, contractDateState, countedDeadline, deadlinesOf, deliveredOf, dueOf, flowReleaseForecasts, isLate, isWaiting, projectDayOf, releaseForecasts, waitingOnOf, type ContractDateState, type Delivered, type DeliveredTo, type DueSource, type GivenDate, type PartyKind, type SprintTotals } from '@almodeer/domain';
+import { contractDatesOf, contractDateState, countedDeadline, deadlinesOf, deliveredOf, dueOf, flowReleaseForecasts, isLate, isUnlinked, isWaiting, projectDayOf, releaseForecasts, unlinkedOf, waitingOnOf, type ContractDateState, type Delivered, type DeliveredTo, type DueSource, type FinishForecast, type GivenDate, type PartyKind, type SprintTotals } from '@almodeer/domain';
 import {
   createCalendar,
   formatPredecessors,
@@ -336,6 +336,7 @@ export interface PlanTaskView {
   finish: string;
   /**
    * When it is expected if the rest goes to plan: its finish once unfinished work is moved to after today.
+   * Null for the key date while no work leads to it (`PlanSnapshot.keyDate.unlinked`).
    * An item dated by its sprint takes its sprint's last day. Null once done, and when the plan holds it to a
    * day that has passed.
    */
@@ -355,6 +356,12 @@ export interface PlanTaskView {
   canStartOn: string | null;
   /** An epic's items that are in no sprint yet, so have no dates and no rows here, though its progress counts them; null for any other row. */
   notInSprint: number | null;
+  /**
+   * What a phase that runs in sprints and an epic hold: whether their percent counts points or items, and how many of their
+   * items have no row here, as they are in no sprint. Whoever counts their pieces adds those, so that nothing reads as done
+   * while some of it waits in the backlog. Null for any other row.
+   */
+  holds: { by: 'points' | 'items'; out: { all: number; done: number } } | null;
   /** The milestone of a release: when the release is likely to be finished at the pace so far; null for any other row, and with no forecast. */
   atPace: string | null;
   /** The day it was done (`doneDays`); null while it is not, and when no day is recorded. A summary's is its last task's. */
@@ -477,10 +484,11 @@ export interface PlanSnapshot {
    * the Schedule's cells and the move of unfinished work alone; `expected` is its date if the rest goes to
    * plan, and `doneOn` the day it was done, never the planned day (E144); `delivered`, the day it was delivered
    * while it waits for its party (E168). Its date at the pace so far is
-   * the finish forecast's, which `status.read` returns.
+   * the finish forecast's, which `status.read` returns. `unlinked`: no work leads to it (`isUnlinked` in packages/domain),
+   * so `planned` is only the date it was given and it is expected on no day; it says when the open work ends instead.
    */
-  keyDate: { taskId: string; name: string; deadline: string; source: string | null; planned: string; late: boolean; expected: string | null; doneOn: string | null; delivered?: Delivered } | null;
-  /** Where the plan's own work ends, and the top-level phase that ends last there; `expected`: where it ends if the rest goes to plan, null once nothing is left. */
+  keyDate: { taskId: string; name: string; deadline: string; source: string | null; planned: string; late: boolean; expected: string | null; doneOn: string | null; delivered?: Delivered; unlinked?: NonNullable<FinishForecast['unlinked']> } | null;
+  /** Where the plan's own work ends, whatever day a go-live that no work leads to was given, and the top-level phase that ends last there; `expected`: where it ends if the rest goes to plan, null once nothing is left. */
   planEnd: { finish: string; phase: string | null; expected: string | null };
   /**
    * `late`: past the due date, as `isLate` tells it. `behind`: less done than planned on work that is
@@ -542,10 +550,11 @@ export function sprintPartsOf(data: PlanData, agile: NonNullable<PlanData['agile
   };
   const items = data.tasks.filter(isBacklogRow);
   const work = items.filter((t) => t.kind !== 'epic' && t.backlog_rank !== null);
+  const countedBy = (list: readonly TaskRow[]): 'points' | 'items' => (agile.estimates === 'items' || list.some((i) => i.estimate === null) ? 'items' : 'points');
   /** Points done of scope, or items done of all when one has no estimate or the project counts items (decision E48). */
   const doneShare = (list: TaskRow[]): number => {
     if (list.length === 0) return 0;
-    const byItems = agile.estimates === 'items' || list.some((i) => i.estimate === null);
+    const byItems = countedBy(list) === 'items';
     const size = (i: TaskRow) => (byItems ? 1 : Number(i.estimate));
     const total = list.reduce((n, i) => n + size(i), 0);
     return total === 0 ? 0 : (100 * list.filter((i) => i.status === 'done').reduce((n, i) => n + size(i), 0)) / total;
@@ -557,6 +566,7 @@ export function sprintPartsOf(data: PlanData, agile: NonNullable<PlanData['agile
     /** A phase's progress: its items' points done of their scope (section 5.3). */
     percentOf,
     doneShare,
+    countedBy,
   };
 }
 
@@ -611,8 +621,8 @@ function releaseMarks(data: PlanData, agile: NonNullable<PlanData['agile']>): No
  * items' sprints; an item in no sprint has no dates and is not on the Schedule. The rows it returns are
  * in the outline's order, with the outline's numbers over the rows shown.
  */
-function sprintPlan(data: PlanData, agile: NonNullable<PlanData['agile']>, calendar: Calendar, projectStart: string, today: string): { result: ScheduleResult; dated: Set<string>; sprintOf: Map<string, string | null> } {
-  const { parts, percentOf, doneShare } = sprintPartsOf(data, agile);
+function sprintPlan(data: PlanData, agile: NonNullable<PlanData['agile']>, calendar: Calendar, projectStart: string, today: string): { result: ScheduleResult; dated: Set<string>; sprintOf: Map<string, string | null>; countedBy: (list: readonly TaskRow[]) => 'points' | 'items' } {
+  const { parts, percentOf, doneShare, countedBy } = sprintPartsOf(data, agile);
   const holds = releaseHolds(data);
   const result = sprintSchedule({
     projectStart,
@@ -686,6 +696,7 @@ function sprintPlan(data: PlanData, agile: NonNullable<PlanData['agile']>, calen
     result: { ...result.schedule, projectFinish: [result.schedule.projectFinish, finishes.at(-1) ?? result.schedule.projectFinish].sort().at(-1)!, tasks },
     dated: new Set(shown.filter((t) => datedRows.has(t.id)).map((t) => t.id)),
     sprintOf: new Map(result.dated.map((d) => [d.id, d.sprintId])),
+    countedBy,
   };
 }
 
@@ -734,6 +745,18 @@ function releaseDates(data: PlanData, calendar: Calendar, today: string): Map<st
       ? flowReleaseForecasts({ today, releases, items, finished: agile.finished, calendar })
       : releaseForecasts({ today, releases, items, sprints: agile.sprints.map((x) => ({ ...x, done: agile.done.get(x.id) ?? null })), estimates: agile.estimates, sprintWeeks: agile.sprint_weeks, calendar });
   return new Map(forecasts.flatMap((f) => (f.milestoneId && f.likely ? [[f.milestoneId, f.likely] as const] : [])));
+}
+
+/** What is known of the key date's milestone while no work leads to it, or null once some does, by the same rule as the finish forecast. */
+function unlinkedKey(data: PlanData, key: string, plan: Pick<MoveInput, 'tasks' | 'links'>, open: readonly PlanTaskView[], today: string): NonNullable<FinishForecast['unlinked']> | null {
+  const work = { tasks: data.tasks.map((t) => ({ id: t.id, parentId: t.parent_id, duration: t.duration, status: t.status, percentComplete: t.percent_complete, deliveredOn: data.delivered.get(t.id)?.deliveredOn })) };
+  const items = data.tasks.filter((t) => t.backlog_rank !== null && t.kind !== 'epic');
+  const inSprints = data.agile ? new Set([...data.tasks.filter((t) => t.in_sprints), ...items].map((t) => t.id).concat(data.agile.releases.flatMap((r) => r.milestone_id ?? []))) : undefined;
+  if (!isUnlinked(key, work, { ...plan, inSprints })) return null;
+  // Work of a backlog with no sprint yet is dated by its release.
+  const waiting = (data.agile?.releases ?? []).filter((r) => items.some((i) => i.release_id === r.id && i.status !== 'done')).map((r) => r.planned_on);
+  const ends = [...open.filter((t) => !t.milestone).map((t) => t.expected), ...waiting].filter((d): d is string => d !== null && d >= today);
+  return unlinkedOf(work, ends.sort().at(-1) ?? null, inSprints);
 }
 
 /** A plan worked out for a day: what the screens show, the schedule under it, and the same plan with its unfinished work moved to after today. */
@@ -789,6 +812,12 @@ function computePlanNow(data: PlanData, today: string): ComputedPlan {
   const parents = sprinted ? new Set(result.tasks.filter((t) => t.summary).map((t) => t.id)) : new Set(data.tasks.map((t) => t.parent_id).filter((p): p is string => p !== null));
 
   const rowOf = new Map(result.tasks.map((t, i) => [t.id, i + 1]));
+  const holds = (row: TaskRow): PlanTaskView['holds'] => {
+    if (!sprinted || !(row.kind === 'epic' || row.in_sprints)) return null;
+    const items = itemsOf(data.tasks, row.id);
+    const out = items.filter((t) => !rowOf.has(t.id));
+    return { by: sprinted.countedBy(items), out: { all: out.length, done: out.filter((t) => t.status === 'done').length } };
+  };
   const byId = new Map(data.tasks.map((t) => [t.id, t]));
   const incoming = new Map<string, LinkRow[]>();
   for (const link of data.links) {
@@ -804,7 +833,8 @@ function computePlanNow(data: PlanData, today: string): ComputedPlan {
   }
 
   // The plan once unfinished work is moved to after today, and each release at its pace: when things are expected.
-  const move = moveUnfinishedWork({ ...moveInput(data, today), before: sprinted ? undefined : result });
+  const input = moveInput(data, today);
+  const move = moveUnfinishedWork({ ...input, before: sprinted ? undefined : result });
   const moved = move.after;
   const movedDates = new Map(moved.tasks.map((t) => [t.id, { start: t.start, finish: t.finish }]));
   // Where the unfinished work whose dates have passed goes; what follows it keeps its own planned dates here.
@@ -894,6 +924,7 @@ function computePlanNow(data: PlanData, today: string): ComputedPlan {
       version: row.version,
       kind: row.kind,
       notInSprint: row.kind === 'epic' && data.agile?.runs_sprints ? itemsOf(data.tasks, s.id).filter((t) => t.sprint_id === null && t.status !== 'done').length : null,
+      holds: holds(row),
       inSprints: row.in_sprints,
       plannedSprints: row.planned_sprints,
       sprintId: sprinted?.sprintOf.get(s.id) ?? null,
@@ -925,22 +956,26 @@ function computePlanNow(data: PlanData, today: string): ComputedPlan {
   }
 
   const leaves = tasks.filter((t) => !t.summary);
-  // Where the work ends if the rest goes to plan: the moved plan's end, or an item's sprint when that is later.
   const open = leaves.filter((t) => t.status !== 'done');
-  const expectedEnd = open.length === 0 ? null : ahead([moved.projectFinish, ...open.flatMap((t) => (t.expected ? [t.expected] : []))].sort().at(-1));
   const me = data.people.find((p) => p.user_id === data.myUserId);
   const contractFinish = data.project.finishes_on;
   // The last-planned milestone due on the contract's finish date, when there are several.
   const key = contractFinish
     ? leaves.filter((t) => t.milestone && t.deadline === contractFinish).sort((a, b) => b.finish.localeCompare(a.finish))[0]
     : undefined;
+  const unlinked = key ? unlinkedKey(data, key.id, input, open, today) : null;
+  if (key && unlinked) key.expected = null;
+  // Where the work ends if the rest goes to plan: the moved plan's end, or an item's sprint when that is later. A key date no work leads to ends nothing.
+  const ends = [...(unlinked ? [] : [moved.projectFinish]), ...open.flatMap((t) => (t.expected ? [t.expected] : []))];
+  const expectedEnd = open.length === 0 ? null : ahead(ends.sort().at(-1));
   // A contract date with two dates open counts by the earlier, as the reminder and the status rule do.
   const datesFor = (t: PlanTaskView) => contractDatesOf({ ...t, altDeadline: t.altDeadline?.date ?? null, altDeadlineSource: t.altDeadline?.source ?? null }, t.id === key?.id).map((d) => d.date);
   for (const t of leaves) t.contractDate = datesFor(t).length > 0;
   const dated = leaves.filter((t) => t.contractDate).map((t) => ({ task: t, due: datesFor(t)[0]!, state: contractDateState({ done: t.status === 'done', doneOn: t.doneOn, deliveredOn: t.delivered?.on, dates: datesFor(t) }, today) }));
   const standing = (state: ContractDateState) => dated.filter((d) => d.state === state);
   const expectedMissed = standing('ahead').filter((d) => d.task.expected !== null && d.task.expected > d.due);
-  const lastPhase = tasks.filter((t) => t.parentId === null && t.finish === result.projectFinish).at(-1);
+  const planned = (unlinked && leaves.flatMap((t) => (t.id === key!.id ? [] : [t.finish])).sort().at(-1)) || result.projectFinish;
+  const lastPhase = tasks.filter((t) => t.parentId === null && t.finish === planned && !(unlinked && t.id === key!.id)).at(-1);
   const snapshot: PlanSnapshot = {
     projectId: data.projectId,
     today,
@@ -985,9 +1020,9 @@ function computePlanNow(data: PlanData, today: string): ComputedPlan {
     issues: result.issues,
     baseline: data.baseline ? { savedOn: projectDayOf({ today, timeZone: data.project.time_zone, now: new Date() }, data.baseline.saved_at), savedBy: data.baseline.saved_by } : null,
     keyDate: key
-      ? { taskId: key.id, name: key.name, deadline: key.deadline!, source: key.deadlineSource, planned: key.finish, late: key.finish > key.deadline! && !key.delivered, expected: key.expected, doneOn: key.doneOn, ...(key.delivered ? { delivered: key.delivered } : {}) }
+      ? { taskId: key.id, name: key.name, deadline: key.deadline!, source: key.deadlineSource, planned: key.finish, late: key.finish > key.deadline! && !key.delivered, expected: key.expected, doneOn: key.doneOn, ...(key.delivered ? { delivered: key.delivered } : {}), ...(unlinked ? { unlinked } : {}) }
       : null,
-    planEnd: { finish: result.projectFinish, phase: lastPhase?.name ?? null, expected: expectedEnd },
+    planEnd: { finish: planned, phase: lastPhase?.name ?? null, expected: expectedEnd },
     counts: {
       tasks: leaves.length,
       late: leaves.filter((t) => t.late).length,

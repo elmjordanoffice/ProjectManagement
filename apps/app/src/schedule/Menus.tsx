@@ -53,12 +53,12 @@ export function weekOf({ workingWeekdays, holidays }: PlanSnapshot['calendar'], 
 }
 
 /** What can be drawn over the days besides the work. */
-function layersOf({ w, layers, toggleLayer, counts, snapshot, every }: SchedulePage, desktop: boolean): MenuWay[] {
+function layersOf({ w, layers, toggleLayer, counts, snapshot, every, goLiveWaits }: SchedulePage, desktop: boolean): MenuWay[] {
   const { baseline } = snapshot;
   const moved = every.filter((row) => row.work.baseline).length;
   const l = w.layers;
   return [
-    { words: l.path, note: counts.critical ? w.count(l.pathNote, counts.critical) : l.pathDone, icon: PathIcon, on: layers.path, onPress: () => toggleLayer('path') },
+    { words: l.path, note: goLiveWaits ? goLiveWaits.title : counts.critical ? w.count(l.pathNote, counts.critical) : l.pathDone, icon: PathIcon, on: layers.path, onPress: () => toggleLayer('path') },
     { words: l.links, note: l.linksNote, icon: LinkSimpleIcon, on: layers.links, onPress: () => toggleLayer('links') },
     ...(desktop ? [{ words: l.names, note: l.namesNote, icon: UserPlusIcon, on: layers.names, onPress: () => toggleLayer('names') }] : []),
     baseline

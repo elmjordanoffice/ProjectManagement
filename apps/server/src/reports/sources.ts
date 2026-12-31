@@ -147,7 +147,7 @@ export interface ReportSources {
   plan: PlanSnapshot;
   schedule: ScheduleEvidence;
   /** The dates the contract sets on the Schedule, with where their work stands and the second date while two are open. */
-  dates: ContractDate[];
+  dates: Omit<ContractDate, 'expected'>[];
   status: StatusSource | null;
   /** The budget as `app.budget_summary` gives it to the reader; null for every reader it gives nothing, team members and observers among them. */
   budget: (BudgetForecast & { currency: string; digits: number; lines: number }) | null;

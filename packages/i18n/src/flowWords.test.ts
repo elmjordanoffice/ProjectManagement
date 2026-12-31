@@ -26,6 +26,7 @@ import {
   milestonesStayText,
   recordSprintFacts,
   recordSprintLine,
+  recordSprintsLine,
   sprintEndedText,
   sprintsAddedText,
   type FlowReleaseForWords,
@@ -55,7 +56,7 @@ describe('the words of continuous flow (sections 5.1, 4.3 and 24.2)', () => {
 
   it('give a count that can be nought a sentence of its own in both languages', () => {
     expect(both((l) => countOrNone(l, (l === 'ar' ? ar : en).flow.convert.summary, 0))).toEqual(['No row of the plan changes.', 'لا يتغيّر أي صف في الخطة.']);
-    expect(both((l) => flowOverTimeSoFar(l, 0))).toEqual(['No working day holds a move yet.', 'لا يوم عمل فيه نقل بند بعد.']);
+    expect(both((l) => flowOverTimeSoFar(l, 0))).toEqual(['This chart starts after five working days on which an item moved. None so far.', 'يبدأ هذا الرسم بعد خمسة أيام عمل انتقل فيها بند. ولم يمضِ منها يوم بعد.']);
     expect(both((l) => flowWeeksSoFar(l, [0, 0, 0, 0, 0, 0]))).toEqual(['None of the last six weeks holds a finished item yet.', 'لا أسبوع من آخر ستة فيه بند عمل منجز بعد.']);
   });
 });
@@ -68,10 +69,10 @@ describe('Run → Flow (section 14)', () => {
     ]);
     expect(both((l) => flowOverTimeTitle(l, { drawn: true, growth: null }))).toEqual(['No column has grown in two weeks.', 'لم يزد ما في أي عمود خلال أسبوعين.']);
     expect(both((l) => flowOverTimeTitle(l, { drawn: false, growth: null }))).toEqual([
-      'Flow over time shows once five working days hold a move.',
-      'يظهر التدفّق عبر الزمن بعد خمسة أيام عمل فيها نقل بند.',
+      'Too few days to draw yet',
+      'الأيام أقل من أن تُرسم بعد',
     ]);
-    expect(both((l) => flowOverTimeSoFar(l, 2))).toEqual(['So far, 2 working days hold a move.', 'أيام العمل التي فيها نقل بند حتى الآن: يوما عمل.']);
+    expect(both((l) => flowOverTimeSoFar(l, 2))).toEqual(['This chart starts after five working days on which an item moved. 2 so far.', 'يبدأ هذا الرسم بعد خمسة أيام عمل انتقل فيها بند. ومضى منها يومان.']);
     expect(flowPart('en', 'Done', 4)).toBe('Done 4');
     expect(flowOverTimeRows('en', [{ day: '2027-03-09', parts: [{ column: 'To do', count: 2 }] }, { day: '2027-03-10', parts: [{ column: 'To do', count: 1 }, { column: 'Done', count: 1 }] }])).toEqual([
       '10 Mar 2027: To do 1, Done 1',
@@ -89,11 +90,11 @@ describe('Run → Flow (section 14)', () => {
       // The quotation marks inside the name's own direction, so an English name that wraps keeps them at its ends.
       `البند ${iso('«Load the clinic list»')} قيد التنفيذ منذ يومَي عمل، وهو الأطول.`,
     ]);
-    expect(both((l) => itemAgeTitle(l, null))).toEqual(['Nothing is in progress.', 'لا شيء قيد التنفيذ.']);
-    expect(both((l) => itemAgeLine(l, 6, 12))).toEqual(['85 of 100 finished items took 6 working days or less.', 'استغرق إنجاز 85 من كل 100 بند 6 أيام عمل أو أقل.']);
+    expect(both((l) => itemAgeTitle(l, null))).toEqual(['Nothing is in progress', 'لا شيء قيد التنفيذ']);
+    expect(both((l) => itemAgeLine(l, 6, 12))).toEqual(['Most finished items, 85 of every 100, took 6 working days or less.', 'أُنجز أغلب البنود، 85 من كل 100، في 6 أيام عمل أو أقل.']);
     expect(both((l) => itemAgeLine(l, null, 3))).toEqual([
-      'The line for 85 of every 100 finished items shows once ten items have finished. 3 have so far.',
-      'يظهر خط 85 من كل 100 بند منجز بعد إنجاز عشرة بنود. والمنجز حتى الآن: 3 بنود.',
+      'Once ten items have finished, a line here shows how long most of them took. 3 so far.',
+      'بعد إنجاز عشرة بنود يظهر هنا خط يبيّن المدة التي استغرقها أغلبها. والمنجز حتى الآن 3 بنود.',
     ]);
     expect(itemAgeRows('en', [{ name: 'A', days: 9, column: 'In review', olderThanMost: true }])).toEqual(['A: 9 working days, In review · Older than most']);
   });
@@ -154,13 +155,13 @@ describe('converting (section 15)', () => {
   it('says what happens to each row as a noun phrase, agreeing with no one', () => {
     expect(both((l) => changeText(l, { change: 'item', sprint: 2 }))).toEqual(['To the backlog, in Sprint 2', 'إلى قائمة العمل، في الدورة 2']);
     expect(both((l) => changeText(l, { change: 'phase_in_sprints', sprints: 3 }))).toEqual(['In sprints: 3 sprints', 'بالدورات: 3 دورات']);
-    expect(both((l) => changeText(l, { change: 'task', duration: 2, startsNoEarlier: '2027-03-14', unscheduled: false }))).toEqual([
+    expect(both((l) => changeText(l, { change: 'task', duration: 2, startsNoEarlier: '2027-03-14' }))).toEqual([
       'A task of 2 working days, starting no earlier than 14 March 2027',
       'مهمة مدتها يوما عمل، لا تبدأ قبل 14 مارس 2027',
     ]);
-    expect(both((l) => changeText(l, { change: 'task', duration: 1, startsNoEarlier: null, unscheduled: true }))).toEqual([
-      'A task of 1 working day, under “Not yet scheduled”',
-      'مهمة مدتها يوم عمل واحد، تحت «لم تُجدوَل بعد»',
+    expect(both((l) => changeText(l, { change: 'task', duration: 1, startsNoEarlier: null }))).toEqual([
+      'A task of 1 working day',
+      'مهمة مدتها يوم عمل واحد',
     ]);
     expect(both((l) => changeText(l, { change: 'epic' }))).toEqual(['An epic, holding what is under it', 'محور يضم ما تحته']);
     expect(both((l) => changeText(l, { change: 'milestone_out' }))).toEqual(['Out of its phase, right after it', 'خارج مرحلته، بعدها مباشرة']);
@@ -209,6 +210,9 @@ describe('converting (section 15)', () => {
   it('keeps the sprint records read-only under their own heading', () => {
     expect([en.flow.records.heading, ar.flow.records.heading]).toEqual(['From when the project worked in sprints', 'من فترة العمل في دورات']);
     expect([en.flow.convert.unscheduledName, ar.flow.convert.unscheduledName]).toEqual(['Not yet scheduled', 'لم تُجدوَل بعد']);
+    const [first, second] = [{ number: 1, startsOn: '2027-03-14', endsOn: '2027-03-25' }, { number: 2, startsOn: '2027-03-28', endsOn: '2027-04-08' }];
+    expect(both((l) => recordSprintsLine(l, [first, second]))).toEqual(['Sprints 1 to 2 · 14 March – 8 April 2027', 'الدورات من 1 إلى 2 · 14 مارس – 8 أبريل 2027']);
+    expect(both((l) => recordSprintsLine(l, [first]))).toEqual(both((l) => recordSprintLine(l, first)));
     expect(both((l) => recordSprintLine(l, { number: 3, startsOn: '2027-02-14', endsOn: '2027-02-25' }))).toEqual([
       'Sprint 3 · 14–25 February 2027',
       'الدورة 3 · 14–25 فبراير 2027',
