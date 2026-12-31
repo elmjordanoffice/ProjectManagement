@@ -100,6 +100,13 @@ function places(value: unknown, wanted: (leaf: unknown) => boolean, at: string[]
   return wanted(value) ? [at.join('.')] : [];
 }
 
+type Health = Awaited<ReturnType<ReturnType<typeof api>['status']['health']['query']>>;
+/** Project health, with the date of each milestone that no work leads to under the name of what it is there: the contract's. */
+const askedFor = ({ rings, ...health }: Health) => ({
+  ...health,
+  rings: rings.map((ring) => ({ ...ring, checks: ring.checks.map((check) => (check.key === 'dates_unlinked' ? { ...check, items: check.items.map(({ date, ...item }) => ({ ...item, due: date })) } : check)) })),
+});
+
 /** What each reader's pages ask of a project. */
 const readings = (projectId: string): Record<string, () => Promise<unknown>> => {
   const [layla, omar, yousef, faris] = [api('layla'), api('omar'), api('yousef'), api('faris')];
@@ -149,11 +156,13 @@ describe('while no work leads to go-live', () => {
       for (const [name, read] of Object.entries(readings(P[key].id))) {
         // A plan of milestones alone has nothing to change, and What if… says only that.
         if (key === 'bare' && name.startsWith('What if')) continue;
-        const other = places(await read(), (leaf) => leaf === DUE).filter((at) => !contract.test(at) && !((name === 'the Schedule' || name === 'the commitments') && (cells.test(at) || (key === 'bare' && at === 'planEnd.finish'))) && !(name.startsWith('What if') && compared.test(at)));
+        const other = places(name === 'Project health' ? askedFor((await read()) as Health) : await read(), (leaf) => leaf === DUE).filter((at) => !contract.test(at) && !((name === 'the Schedule' || name === 'the commitments') && (cells.test(at) || (key === 'bare' && at === 'planEnd.finish'))) && !(name.startsWith('What if') && compared.test(at)));
         expect(other, `${key}: ${name}`).toEqual([]);
       }
       const { keyDate, tasks } = await api('layla').plan.get.query({ projectId: P[key].id });
       expect([keyDate!.expected, tasks.find(({ id }) => id === P[key].stone)!.expected, keyDate!.unlinked?.work], key).toEqual([null, null, key !== 'bare']);
+      const { rings } = await api('layla').status.health.query({ projectId: P[key].id });
+      expect(rings.flatMap(({ checks }) => checks).find((check) => check.key === 'dates_unlinked'), key).toMatchObject({ count: 1, items: [{ id: P[key].stone, date: DUE, expected: null }] });
       const { result } = await api('layla').whatIf.get.query({ projectId: P[key].id, id: null });
       expect(result.key, key).toMatchObject({ taskId: null, name: null, contract: null, unlinked: { taskId: P[key].stone, contract: DUE } });
       const row = (await api('faris').portfolio.list.query()).rows.find(({ id }) => id === P[key].id)!;
