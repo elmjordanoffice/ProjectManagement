@@ -69,6 +69,10 @@ const WORDS = {
 const FORMATS: Record<ReportFormat, string> = { pdf: 'PDF', docx: 'Word', pptx: 'PowerPoint' };
 const LANGUAGES: Record<ReportLanguage, string> = { en: 'English', ar: 'Arabic', both: 'Both' };
 const DESIGN = 'Solution design accepted';
+/** What the client's paper is called: it says whom it is for. */
+const TO_QAMAR = 'Progress report to Qamar Health Cluster';
+/** The design among the dates of a report's sheet. */
+const rowOf = (page: Page) => page.getByRole('article').getByRole('row').filter({ hasText: DESIGN });
 
 /** The reports the journeys prepare, with the live link's token once it is made. */
 const ids: { client?: string; clientTitle?: string; monthly?: string; steering?: string; token?: string } = {};
@@ -293,7 +297,7 @@ test.describe('C5: the live link', () => {
 
     await outside(browser, async (reader) => {
       await reader.goto(`/r/${ids.token}`);
-      await expect(reader.getByRole('heading', { level: 1, name: ids.clientTitle })).toBeVisible();
+      await expect(reader.getByRole('heading', { level: 1, name: TO_QAMAR })).toBeVisible();
       await expect(reader.getByText('Approved by Layla Haddad, 10 March 2027')).toBeVisible();
       await expect(reader.getByText(ANNEX).first()).toBeVisible();
       await expect(reader.getByRole('img', { name: 'Sarab Systems' })).toBeVisible();
@@ -326,7 +330,7 @@ test.describe('C5: the live link', () => {
           await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
           // The Arabic version, opened in the reader's language: the risk keeps its title as the register holds it, in English.
           await expect(page.getByRole('button', { name: 'English' })).toBeVisible();
-          await expect(page.getByRole('heading', { level: 1, name: 'تقرير التقدّم للعميل، 10 مارس 2027' })).toBeVisible();
+          await expect(page.getByRole('heading', { level: 1, name: /^تقرير التقدّم إلى\s[\u2068]?Qamar Health Cluster/ })).toBeVisible();
           await expect(page.getByRole('article').getByText(ANNEX)).toBeVisible();
           await expect(page.getByRole('article').getByText('الاحتمال متوسط، والأثر مرتفع.')).toBeVisible();
         }
@@ -348,10 +352,11 @@ test.describe('C5: the live link', () => {
 
     await outside(browser, async (reader) => {
       await reader.goto(`/r/${ids.token}`);
-      // Under Milestones and under what we owe them, in the same words: its date, and that it isn't done. A client is never told that work of ours is late.
-      await expect(reader.getByText(/^Due 7\sMarch\s2027 \(Annex\sB,\sM2\)\. Not done yet\.$/)).toHaveCount(2);
-      await expect(reader.getByText(/\bLate\./)).toHaveCount(0);
-      await expect(reader.getByText(/^Done on 10\sMarch\s2027\.$/)).toHaveCount(0);
+      // Among the dates, once: its day in the contract, that it isn't done, and where that is written. A client is never told that work of ours is late.
+      await expect(rowOf(reader)).toHaveCount(1);
+      await expect(rowOf(reader)).toContainText(/^7\sMarch\s*Solution design accepted\s*Not\sdone\syet\s*Annex\sB,\sM2$/);
+      await expect(reader.getByRole('article').getByText(/\bLate\b/)).toHaveCount(0);
+      await expect(reader.getByRole('article').getByText(/Done\s10\sMarch/)).toHaveCount(0);
     });
 
     const hana = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -363,12 +368,12 @@ test.describe('C5: the live link', () => {
       await expect(co.getByRole('heading', { name: 'Today’s figures' })).toBeVisible();
       await expect(co.getByText(/^What the records say now\. The copy that was given on 10\sMarch stands as it was/)).toBeVisible();
       // Done on the day Layla marked it, not on the day the plan had for it, and no line calls it due or late any more.
-      await expect(co.getByText(/^Done on 10\sMarch\s2027\.$/).first()).toBeVisible();
-      await expect(co.getByText(/^Due 7\sMarch\s2027 \(Annex\sB,\sM2\)/)).toHaveCount(0);
+      await expect(rowOf(co)).toContainText(/Done\s10\sMarch/);
+      await expect(rowOf(co)).not.toContainText(/Not\sdone\syet|\bLate\b|\bDue\b/);
       // Going back leads to the copy that was given.
       // The page's own way back, the arrow before its name, leads there as well; this is the one in words.
       await co.getByRole('link', { name: 'Back to the copy' }).filter({ hasText: 'Back to the copy' }).click();
-      await expect(co.getByText(/^Due 7\sMarch\s2027 \(Annex\sB,\sM2\)\. Not done yet\.$/).first()).toBeVisible();
+      await expect(rowOf(co)).toContainText(/^7\sMarch\s*Solution design accepted\s*Not\sdone\syet\s*Annex\sB,\sM2$/);
     } finally {
       await hana.close();
     }
@@ -388,7 +393,7 @@ test.describe('C5: the live link', () => {
         await expect(asks).toBeVisible();
         // An English name in an Arabic sentence is kept apart by an element of its own, without marks among its letters.
         if (look.locale === 'ar') await expect(asks.locator('[dir="ltr"]')).toHaveText('Sarab Systems');
-        await expect(reader.getByText(ids.clientTitle!)).toHaveCount(0);
+        for (const title of [ids.clientTitle!, TO_QAMAR]) await expect(reader.getByText(title)).toHaveCount(0);
         await expectAccessible(reader);
       } finally {
         await ctx.close();
