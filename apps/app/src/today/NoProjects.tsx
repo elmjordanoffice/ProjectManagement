@@ -6,8 +6,8 @@ import { spoken } from './says';
 import { useToCheckWay } from './toCheck';
 
 /**
- * Today for someone who is on no project yet: how the first one starts, for whoever may start it. Its day is the server's, as is the one
- * its line of months begins on. Until the server has said it, the day's line and the tile keep their room.
+ * Today for someone who is on no project yet: how the first one starts, for whoever may start it. Its day is the one
+ * its line of months begins on. Until it is known, the day's line and the tile keep their room.
  */
 export function NoProjects() {
   const { locale, m } = useLook();
