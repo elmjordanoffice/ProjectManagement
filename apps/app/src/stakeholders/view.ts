@@ -98,13 +98,14 @@ export const lacks = (a: Audience): boolean => !!a.party && outside(a.party) && 
 export const leading = (audiences: readonly Audience[]): Audience[] => [...audiences.filter(lacks), ...audiences.filter((a) => !lacks(a))];
 
 /** For whoever keeps the page: which parties no message is planned for. For whoever reads it: who has a stake, or what goes out with their name. */
-export function headlineFor(at: HeadlineAt, { manages, audiences, people, messages }: { manages: boolean; audiences: readonly Audience[]; people: number; messages: number }): HeadlineSaid {
+export function headlineFor(at: HeadlineAt, { manages, audiences, people, messages, archived = false }: { manages: boolean; audiences: readonly Audience[]; people: number; messages: number; /** Nobody more is to come. */ archived?: boolean }): HeadlineSaid {
   const say = headlines.stakeholders;
-  if (!manages) return people ? say.people(at, { n: people }) : messages ? say.messages(at, { n: messages }) : say.none(at);
+  const none = archived ? say.noneEver(at) : say.none(at);
+  if (!manages) return people ? say.people(at, { n: people }) : messages ? say.messages(at, { n: messages }) : none;
   const n = audiences.filter(lacks).length;
   if (n) return say.unreached(at, { n });
   const parties = audiences.filter((a) => a.party && outside(a.party));
-  if (!parties.length) return people ? say.people(at, { n: people }) : say.none(at);
+  if (!parties.length) return people ? say.people(at, { n: people }) : none;
   if (parties.every((a) => a.messages.length)) return say.reached(at);
   return parties.some((a) => a.messages.length) ? say.settled(at) : say.unneeded(at);
 }

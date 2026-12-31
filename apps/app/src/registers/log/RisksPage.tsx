@@ -12,6 +12,7 @@ import { useLooked } from '../../lib/looked';
 import { PlusIcon } from '../../ui/icons';
 import { useTaskSheet } from '../../plan/TaskSheet';
 import { useShut } from '../../state/goOn';
+import { useSession } from '../../state/session';
 import { ExportOf, REGISTER_OF } from './ExportOf';
 import { useEntries, useGaps, usePageViews } from '../data';
 import { EntryPanel, type EntryAsked } from './EntryPanel';
@@ -101,6 +102,7 @@ const latest: { added: Added | null } = { added: null };
 
 function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
   const { m, layout } = useLook();
+  const { project } = useSession();
   const router = useRouter();
   const tell = useTell();
   const params = useLocalSearchParams<{ show?: string; view?: string; filter?: string; entry?: string; add?: string; task?: string }>();
@@ -224,7 +226,7 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
             {phone ? null : <Filter label={w.show.label} kinds={kinds} chosen={show} onChoose={choose} />}
             {groups.length || waits ? null : (
               <Words tone="mute" style={{ marginTop: 20 }}>
-                {w.noneOf[show]}
+                {w.noneIn(show, !!project?.archivedOn)}
               </Words>
             )}
           </View>

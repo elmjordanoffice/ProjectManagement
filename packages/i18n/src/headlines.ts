@@ -592,6 +592,8 @@ export const headlines = {
     clear: fixed(['No decision', 'is waiting'], ['لا قرار', 'بالانتظار']),
     /** Nothing recorded. */
     none: fixed(['No decisions yet'], ['لا قرارات بعد']),
+    /** The same of a project that is archived: nothing is to come. */
+    noneEver: fixed(['No decisions', 'were recorded'], ['لم يُسجَّل', 'أي قرار']),
   },
   /** One decision. */
   decision: {
@@ -736,6 +738,8 @@ export const headlines = {
     unneeded: fixed(['No party needs', 'a message from us'], ['لا طرف يحتاج', 'إلى رسالة منّا']),
     /** Nobody recorded. */
     none: fixed(['No stakeholders yet'], ['لا أصحاب مصلحة', 'حتى الآن']),
+    /** The same of a project that is archived: nobody is to come. */
+    noneEver: fixed(['No stakeholders', 'were recorded'], ['لم يُسجَّل', 'أي من أصحاب المصلحة']),
     /** For someone who reads the page without keeping it: who has a stake. */
     people: form<{ n: number }>(
       ({ n }) => [atStart(n, 'person has', 'people have'), 'a stake in this'],
@@ -1106,6 +1110,8 @@ export const headlines = {
     ),
     /** No lessons. */
     none: fixed(['No lessons yet'], ['لا دروس بعد']),
+    /** The same of a project that is archived: none is to come. */
+    noneEver: fixed(['No lessons', 'were recorded'], ['لم يُسجَّل', 'أي درس']),
     /** Lessons of the project's own wait to be confirmed. */
     toConfirm: form<{ n: number }>(
       ({ n }) => [atStart(n, 'lesson', 'lessons'), n === 1 ? 'waits to be confirmed' : 'wait to be confirmed'],

@@ -113,7 +113,7 @@ function DecisionTable({ log, offered }: { log: DecisionLog; offered: readonly R
             })}
           />
         ) : (
-          <Nothing words={w.noneIn.all} />
+          <Nothing words={project?.archivedOn ? w.noneEver : w.noneIn.all} />
         )}
       </Framed>
       <ExportPanel open={exporting} onClose={() => setExporting(false)} title={w.export} link={({ format, language }) => client.decisions.exportLink.mutate({ projectId: project!.id, format, language })} />
@@ -173,6 +173,7 @@ function useDecisionColumns(decisions: readonly DecisionItem[], w: DecisionPageW
 
 function Lessons({ offered }: { offered: readonly Register[] }) {
   const { locale, m } = useLook();
+  const { project } = useSession();
   const router = useRouter();
   const { read, error, retry } = useLessons();
   const [exporting, setExporting] = useState(false);
@@ -204,7 +205,7 @@ function Lessons({ offered }: { offered: readonly Register[] }) {
             })}
           />
         ) : (
-          <Nothing words={w.emptyReader} />
+          <Nothing words={project?.archivedOn ? w.noneEver : w.emptyReader} />
         )}
       </Framed>
       <ExportOf open={exporting} register="lessons" name={m.registerPages.names.lessons} onClose={() => setExporting(false)} />

@@ -123,6 +123,14 @@ describe('the one large thing', () => {
     expect(of({ manages: false })).toBe('No stakeholders yet');
   });
 
+  it('says of an archived project that nobody was recorded, since nobody is to come', () => {
+    for (const manages of [true, false]) {
+      expect(of({ manages, archived: true })).toBe('No stakeholders were recorded');
+      expect(of({ manages, archived: true, people: 3 })).toBe('3 people have a stake in this');
+    }
+    expect(said(headlineFor({ ...at, locale: 'ar' }, { manages: true, audiences: [], people: 0, messages: 0, archived: true }))).toBe('لم يُسجَّل أي من أصحاب المصلحة');
+  });
+
   it('says nothing of parties where there is nobody outside our own', () => {
     expect(of({ audiences: audiencesOf([standUp], [PARTIES[0]!], null), people: 4 })).toBe('4 people have a stake in this');
   });

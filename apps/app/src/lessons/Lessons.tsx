@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { headlines, type HeadlineAt, type LessonPageWords, type Locale, type Messages } from '@almodeer/i18n';
+import { type HeadlineAt, type LessonPageWords, type Locale, type Messages } from '@almodeer/i18n';
 import { Framed } from '../decisions/LogPage';
 import { useDecisionWords } from '../decisions/parts';
 import { Act, Acts, Band, DatedRow, Facts, Go, Heading, LargeThing, Lines, Loading, Nothing, NotLoaded, Rows, Tool, useLook, useTell, Words } from '../kit';
@@ -9,9 +9,10 @@ import { costLines, own } from '../knowledge/words';
 import { ExportOf } from '../registers/log/ExportOf';
 import type { Entry } from '../registers/data';
 import { useShut } from '../state/goOn';
+import { useSession } from '../state/session';
 import { PlusIcon } from '../ui/icons';
 import { ConfirmLesson, LessonAside, LessonForm, OpenLesson } from './LessonPanel';
-import { costOf, written } from './read';
+import { costOf, lessonsHeadline, written } from './read';
 import { useLessonActs, useLessons, useLessonWords, type LessonsRead } from './useLessons';
 
 type Views = Parameters<typeof Framed>[0]['views'];
@@ -42,7 +43,8 @@ function Loaded({ read, views }: { read: LessonsRead; views: Views }) {
   const asked = pressed && { ...pressed, of: [...read.drafts, ...read.lessons].find((e) => e.id === pressed.of.id) ?? pressed.of };
   const at: HeadlineAt = { locale, today };
   const waiting = edits ? drafts : [];
-  const says = waiting.length ? headlines.knowledge.toConfirm(at, { n: waiting.length }) : lessons.length ? headlines.knowledge.kept(at, { n: lessons.length }) : headlines.knowledge.none(at);
+  const archived = !!useSession().project?.archivedOn;
+  const says = lessonsHeadline(at, { waiting: waiting.length, kept: lessons.length }, archived);
   const open = (id: string | undefined) => router.setParams({ entry: id });
   const shut = useShut(panel, setPanel);
   const shutAsked = useShut(pressed, setAsked);
@@ -55,7 +57,8 @@ function Loaded({ read, views }: { read: LessonsRead; views: Views }) {
         view="lessons"
         views={views}
         end={edits && some ? layout === 'phone' ? <Tool icon={PlusIcon} label={w.add} onPress={add} /> : <Go onPress={add}>{w.add}</Go> : null}
-        bands={
+        // None is written down any more in an archived project, so what it says of having none is all there is.
+        bands={archived && !some ? null : (
           <Band>
             {some ? null : <Nothing words={edits ? w.empty : w.emptyReader} {...(edits ? { start: { words: w.add, onPress: add } } : null)} />}
             <View style={{ gap: 40, maxWidth: 820 }}>
@@ -105,7 +108,7 @@ function Loaded({ read, views }: { read: LessonsRead; views: Views }) {
               ) : null}
             </View>
           </Band>
-        }
+        )}
       >
         <LargeThing says={says} level={1} />
       </Framed>

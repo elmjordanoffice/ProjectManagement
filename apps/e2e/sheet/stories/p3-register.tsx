@@ -32,6 +32,7 @@ export default {
   owner: page(undefined, as('yousef')),
   client: page(undefined, as('salma')),
   finished: page(undefined, finished),
+  noneFinished: page(undefined, { ...nothing, ...finished }),
   loading: page(undefined, { 'registers.entries': undefined }),
   failed: page(undefined, { 'registers.entries': new Refused('INTERNAL_SERVER_ERROR') }),
   coManager: page(undefined, { 'projects.list': [{ ...project, myRole: 'co_manager' }], 'registers.entries': with_((e) => (e.id === idOf('R5') ? { status: 'closed', open: false, closedOn: '2027-03-02', needsAttention: false } : {})) }),
