@@ -11,7 +11,7 @@ import { DEMO } from '@almodeer/db';
 import { workOutScenario, type WhatIfChange, type WhatIfResult } from '@almodeer/domain';
 import { planId } from '../../../packages/db/seed/plan';
 import { whatIfScenarios, WHAT_IF_NAMES, type WhatIfKey } from '../../e2e/fixtures/what-if';
-import { confirmContract, confirmJ1Rules, fact, instalment, P, readAndConfirm, startLiving, stopLiving, WHO, type J1, type Living, type Who } from './living-setup';
+import { confirmContract, confirmProposed, fact, instalment, P, readAndConfirm, startLiving, stopLiving, WHO, type Living, type Who } from './living-setup';
 import { message } from './helpers';
 
 let l: Living;
@@ -312,15 +312,19 @@ describe('the contract as its newest reading has it', () => {
     };
   };
   let before: Awaited<ReturnType<typeof said>>;
-  let rules: J1;
+  let release: Awaited<ReturnType<typeof confirmProposed>>;
 
   it('counts every payment, penalty and duty once after a second reading, and still knows what the penalty counts from', async () => {
-    rules = await confirmJ1Rules(l);
+    // Two duties dated from the plan: test data before testing starts, and the production release with the work that ends in it.
+    await confirmProposed(l, 'hana', (await fact(l, 'obligation', 'anonymised test data')).id, { anchor: { kind: 'task_start', taskId: planId('uat') } });
+    const dated = { mode: 'once', every: null, firstOn: null, event: null, anchor: { kind: 'task_finish', taskId: planId('cutover') }, offset: { n: 0, unit: 'calendar_days', direction: 'after' } } as const;
+    release = await confirmProposed(l, 'layla', (await fact(l, 'deliverable', 'Production release')).id, { label: 'Production release', ...dated });
     before = await said();
     expect(before.payments.length).toBeGreaterThan(0);
     expect(before.payments.every(([, , due]) => due)).toBe(true);
     expect(before.penalties).toEqual([['Go-live', '2400000']]);
     expect(before.duties.map(([, clause]) => clause)).toContain('5.3');
+    expect(before.duties.map(([label]) => label)).toContain('Production release');
     await layla().reading.start.mutate({ projectId: P });
     await l.built.worker.drain();
     expect(await said()).toEqual(before);
@@ -334,11 +338,9 @@ describe('the contract as its newest reading has it', () => {
     expect(now.payments.map(([l]) => l)).not.toContain(label);
     expect(now.payments).toHaveLength(before.payments.length - 1);
     expect(now.duties.map(([, clause]) => clause)).not.toContain('5.3');
-    const other = now.duties[0]![0] as string;
-    const { id, version } = (await l.owner.query<{ id: string; version: number }>('select id, version from due_rule where project_id = $1 and label = $2', [P, other])).rows[0]!;
-    expect(Object.values(rules)).not.toContain(id);
-    await layla().dates.stop.mutate({ id, version });
-    expect((await said()).duties.map(([l]) => l)).toEqual(now.duties.map(([l]) => l).filter((l) => l !== other));
+    expect(now.duties.map(([label]) => label)).toContain('Production release');
+    await layla().dates.stop.mutate({ id: release.id, version: release.version });
+    expect((await said()).duties.map(([label]) => label)).not.toContain('Production release');
   });
 });
 
