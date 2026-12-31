@@ -1,4 +1,5 @@
 export * from './format';
+export { listFormat } from './intl';
 export * from './moneyFormat';
 export * from './lines';
 export * from './headlines';
