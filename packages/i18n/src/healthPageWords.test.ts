@@ -80,8 +80,12 @@ describe('what was checked', () => {
   it('counts what is late and what is at risk apart', () => {
     const items = [{ name: 'a', late: true as const }, { name: 'b' }, { name: 'c' }];
     expect(said(healthCheckSaid(at('en'), check('owed_to_client_at_risk', 'late', items)))).toBe('One thing owed to the client is late, and two more are at risk');
-    expect(said(healthCheckSaid(at('ar'), check('critical_at_risk', 'late', items)))).toBe('مهمة واحدة تحدد موعد الانتهاء فات موعدها، ومهمتان أخريان قيل إنهما معرّضتان للخطر');
-    expect(said(healthCheckSaid(at('en'), check('critical_at_risk', 'attention', names('a'))))).toBe('One task that decides the end is said to be at risk');
+    expect(said(healthCheckSaid(at('ar'), check('critical_at_risk', 'late', items)))).toBe('مهمة واحدة تحدد موعد التشغيل فات موعدها، ومهمتان أخريان قيل إنهما معرّضتان للخطر');
+    expect(said(healthCheckSaid(at('en'), check('critical_at_risk', 'attention', names('a'))))).toBe('One task that holds go-live is said to be at risk');
+    // While no work leads to go-live, what the last of the work rests on holds the end of it, and is said to hold nothing more.
+    const unlinked = { ...at('en'), finish: 'unlinked' as const };
+    expect(said(healthCheckSaid(unlinked, check('critical_at_risk', 'attention', names('a'))))).toBe('One task that holds the end of the work is said to be at risk');
+    expect(said(healthCheckSaid(unlinked, check('critical_at_risk', 'fine')))).toBe('No task that holds the end of the work is late or at risk');
   });
 
   it('is exact about what a risk lacks and which assumptions have no date', () => {
@@ -165,7 +169,7 @@ describe('what is wrong, record by record', () => {
   it('says who sees the worst, and when they said it', () => {
     const owners = [{ name: 'Sami Khalil', confidence: 'at_risk' as const, on: '2027-03-04' }, { name: 'Tariq Mansour', confidence: 'will_miss' as const, on: '2027-03-02' }];
     expect(plain(healthRow(at('en'), check('critical_at_risk', 'attention'), { name: 'Prototype', owners }).note!)).toBe('Tariq Mansour said on 2 March that it will miss its date');
-    expect(healthRow(at('en'), check('critical_at_risk', 'late'), { name: 'Prototype', date: '2027-03-08', late: true })).toMatchObject({ on: '2027-03-08', late: '2 days late', note: 'It decides the end' });
+    expect(healthRow(at('en'), check('critical_at_risk', 'late'), { name: 'Prototype', date: '2027-03-08', late: true })).toMatchObject({ on: '2027-03-08', late: '2 days late', note: null });
   });
 
   it('names a board’s own columns and a sprint in the reader’s language', () => {

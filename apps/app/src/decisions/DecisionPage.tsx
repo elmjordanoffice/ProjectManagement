@@ -240,7 +240,7 @@ function Slip({ of, w }: { of: Page; w: DecisionPageWords }) {
   const lines = [
     f.saidBy && f.saidOn ? w.slipSaid(f.saidBy, f.saidOn) : null,
     f.waiting > 0 ? pluralise(locale, say.slipWaiting, f.waiting) : say.slipNoneWaiting,
-    f.critical ? say.slipCritical : say.slipNotCritical,
+    f.critical === null ? null : f.critical ? say.slipCritical : say.slipNotCritical,
     f.deadline ? interpolate(f.deadline.source ? say.slipDeadline : say.slipDeadlineNoSource, { date: day(f.deadline.on), source: f.deadline.source ?? '' }) : f.due ? interpolate(say.slipDue, { date: day(f.due) }) : null,
   ].filter((line): line is string => !!line);
   return (

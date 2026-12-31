@@ -6,6 +6,7 @@
 import { defaultColumnName, releaseNameOf, sprintName, workPhrase, type ReleaseForWords } from './agileWords';
 import { budgetAmounts } from './budgetPageWords';
 import { secondCount } from './counts';
+import type { OffDay } from './dayOff';
 import { unlinkedWords } from './finishWords';
 import { asHeading, formatDate, formatNumber, interpolate, intlTag, pluralise, type Locale, type Plural } from './format';
 import type { OutsideView } from './foresightWords';
@@ -34,6 +35,8 @@ export interface HealthCheckSaid {
     date?: string | null;
     /** The contract's clause that sets it. */
     source?: string | null;
+    /** The day off a contract date falls on, `date` being the working day before it. */
+    off?: OffDay;
     other?: { date: string; source: string | null } | null;
     expected?: string | null;
     late?: true;
@@ -108,6 +111,12 @@ export function healthMeasured(locale: Locale, states: readonly Standing[]): str
   return fine === 2 ? w.both : interpolate(w.fine, params);
 }
 
+/** What the work on the longest chain holds: go-live, or the end of the work while none of it leads there. */
+const heldBy = (at: HealthAt): { end: string } => {
+  const { end } = healthPageWords(at.locale).checks.critical_at_risk;
+  return { end: at.finish === 'unlinked' ? end.work : end.goLive };
+};
+
 /** An area's one reason, short; what is late or over in it is red. */
 export function healthWhy(at: HealthAt, lead: HealthCheckSaid): SlipBit[] {
   const { checks: c } = healthPageWords(at.locale);
@@ -126,7 +135,7 @@ export function healthWhy(at: HealthAt, lead: HealthCheckSaid): SlipBit[] {
     case 'critical_at_risk':
     case 'owed_to_client_at_risk': {
       const late = lead.items.filter((item) => item.late).length;
-      return [late ? { words: pluralise(at.locale, c[lead.key].why, late), strong: true, late: true } : { words: pluralise(at.locale, c[lead.key].whyRisk, lead.count) }];
+      return [late ? { words: pluralise(at.locale, c[lead.key].why, late, heldBy(at)), strong: true, late: true } : { words: pluralise(at.locale, c[lead.key].whyRisk, lead.count, heldBy(at)) }];
     }
   }
   const said = pluralise(at.locale, (c[lead.key] as { why: Plural }).why, lead.count);
@@ -183,9 +192,9 @@ export function healthCheckSaid(at: HealthAt, check: HealthCheckSaid, { missed =
   const w = c[check.key];
   const [first] = check.items;
   if (check.key === 'finish_after_contract') return finishSaid(at, check.state, first, finish);
-  if (check.state === 'no_data') return [{ words: yet(at, w.none as string) }];
-  if (check.state === 'fine') return [{ words: w.fine }];
-  const say = (plural: Plural, n = check.count, params = {}) => counted(at, check.key, plural, n, params);
+  if (check.state === 'no_data') return [{ words: yet(at, w.none as string, heldBy(at)) }];
+  if (check.state === 'fine') return [{ words: interpolate(w.fine, heldBy(at)) }];
+  const say = (plural: Plural, n = check.count, params = {}) => counted(at, check.key, plural, n, { ...heldBy(at), ...params });
   switch (check.key) {
     case 'forecast_over':
       return around(c.forecast_over.bad, 'over', overBudget(at, first));
@@ -285,7 +294,7 @@ export function healthRow(at: HealthAt, check: HealthCheckSaid, item: Item): Hea
     case 'acceptances_unbilled':
       return row(w.accepted, item.date ?? null);
     case 'critical_at_risk':
-      return past(ownersSay(at, item) ?? w.decidesEnd);
+      return past(ownersSay(at, item));
     case 'owed_to_client_at_risk':
       return item.late ? past(joinedReasons(locale, item)) : row(joinedReasons(locale, item));
     case 'risks_incomplete': {
