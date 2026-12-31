@@ -3,8 +3,7 @@ import type { Plural } from '../format';
 const plural = (p: Plural): Plural => p;
 
 /**
- * The words of delivering an approved report (docs/reports-and-sponsor.md sections 12.5 to 12.8):
- * the export sheet with its formats, languages and organisation templates; the live link sheet and
+ * The words of delivering an approved report (docs/reports-and-sponsor.md sections 12.5 to 12.8): the live link sheet and
  * each link's history line; the live link page a reader outside opens; "Mark as sent" with who a
  * report went to; and Organisation settings with its report templates and logo. English first; the
  * Arabic has exactly the same shape.
@@ -12,25 +11,6 @@ const plural = (p: Plural): Plural => p;
 export const reportDeliveryEn = {
   /** A report's period: "1 to 10 March 2027", "25 February to 10 March 2027". */
   period: '{from} to {to}',
-  export: {
-    title: 'Download “{title}”',
-    format: 'Format',
-    formats: { pdf: 'PDF', docx: 'Word', pptx: 'PowerPoint' },
-    language: 'Language',
-    languages: { en: 'English', ar: 'Arabic', both: 'Both, side by side' },
-    template: 'Template',
-    ownLayout: 'Almodeer’s own layout',
-    /** Under the template list when the PDF is chosen with an organisation template (section 12.7). */
-    pdfWithTemplate: 'The PDF uses Almodeer’s layout with your logo, colours, header and footer. The Word file uses your template.',
-    noTemplate: 'No organisation template fits this format, language and audience, so Almodeer’s own layout is used.',
-    templateKind: { docx: 'Word', pptx: 'PowerPoint', potx: 'PowerPoint template' },
-    templateOption: '{name} ({kind})',
-    /** For a client audience, said once above the options. */
-    clientNote: 'For the client, the file leaves out what a client report does not carry, the sources and the hand-edit notes.',
-    download: 'Download',
-    preparing: 'Preparing the file',
-    failed: 'The file wasn’t prepared. Try again.',
-  },
   links: {
     title: 'Live link',
     intro: 'Anyone holding the link reads the approved version of this report, and nothing else in the project. It needs no account, and you can revoke it at any time.',
@@ -120,23 +100,6 @@ export const reportDeliveryEn = {
 
 export const reportDeliveryAr: typeof reportDeliveryEn = {
   period: 'من {from} إلى {to}',
-  export: {
-    title: 'تنزيل «{title}»',
-    format: 'الصيغة',
-    formats: { pdf: 'PDF', docx: 'Word', pptx: 'PowerPoint' },
-    language: 'اللغة',
-    languages: { en: 'الإنجليزية', ar: 'العربية', both: 'كلتاهما جنبًا إلى جنب' },
-    template: 'القالب',
-    ownLayout: 'تنسيق التطبيق',
-    pdfWithTemplate: 'يُطبع ملف PDF بتنسيق التطبيق مع شعار مؤسستك وألوان قالبك وترويسته وتذييله، ويُستخدم قالبك في ملف Word.',
-    noTemplate: 'لا يناسب هذه الصيغة واللغة والجمهور أيُّ قالب من قوالب المؤسسة، فيُستخدم تنسيق التطبيق.',
-    templateKind: { docx: 'Word', pptx: 'PowerPoint', potx: 'قالب PowerPoint' },
-    templateOption: '{name} ({kind})',
-    clientNote: 'يُستبعد من ملف العميل ما لا يتضمنه تقرير العميل، والمصادر، وملاحظات التعديل اليدوي.',
-    download: 'تنزيل',
-    preparing: 'يجري إعداد الملف',
-    failed: 'لم يُعَدّ الملف. يمكن إعادة المحاولة.',
-  },
   links: {
     title: 'الرابط الحي',
     intro: 'يقرأ كلُّ من لديه الرابط النسخةَ المعتمدة من هذا التقرير، ولا شيء غيرها من المشروع. لا يحتاج إلى حساب، ويمكنك إلغاؤه متى شئت.',

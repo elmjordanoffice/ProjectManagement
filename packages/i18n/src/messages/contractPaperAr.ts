@@ -8,8 +8,8 @@ export const contractPaperAr: typeof contractPaperEn = {
   state: {
     confirmed: plural({ one: 'معلومة مؤكدة', two: 'معلومتان مؤكدتان', few: '{count} مؤكدة', many: '{count} مؤكدة', other: '{count} مؤكدة' }),
     toCheck: plural({ one: 'معلومة للمراجعة', two: 'معلومتان للمراجعة', few: '{count} للمراجعة', many: '{count} للمراجعة', other: '{count} للمراجعة' }),
-    toSettle: plural({ one: 'أمر للحسم', two: 'أمران للحسم', few: '{count} أمور للحسم', many: '{count} أمرًا للحسم', other: '{count} أمر للحسم' }),
-    settled: plural({ one: 'حُسم أمر واحد', two: 'حُسم أمران', few: 'حُسمت {count} أمور', many: 'حُسم {count} أمرًا', other: 'حُسم {count} أمر' }),
+    toSettle: plural({ one: 'مسألة للحسم', two: 'مسألتان للحسم', few: '{count} مسائل للحسم', many: '{count} مسألة للحسم', other: '{count} مسألة للحسم' }),
+    settled: plural({ one: 'حُسمت مسألة واحدة', two: 'حُسمت مسألتان', few: 'حُسمت {count} مسائل', many: 'حُسمت {count} مسألة', other: 'حُسمت {count} مسألة' }),
     reading: 'يقرؤه النائب الآن',
     notRead: 'لم يُقرأ بعد',
     preparing: 'جارٍ استخراج نصه',
@@ -17,7 +17,7 @@ export const contractPaperAr: typeof contractPaperEn = {
   },
   go: {
     check: plural({ one: 'مراجعة آخر معلومة', two: 'مراجعة معلومتين', few: 'مراجعة {count} معلومات', many: 'مراجعة {count} معلومة', other: 'مراجعة {count} معلومة' }),
-    settle: plural({ one: 'حسم آخر أمر', two: 'حسم أمرين', few: 'حسم {count} أمور', many: 'حسم {count} أمرًا', other: 'حسم {count} أمر' }),
+    settle: plural({ one: 'حسم آخر مسألة', two: 'حسم مسألتين', few: 'حسم {count} مسائل', many: 'حسم {count} مسألة', other: 'حسم {count} مسألة' }),
   },
   done: 'لم يبق ما يلزم حسمه',
   page: 'صفحة {page}',

@@ -28,7 +28,7 @@ import { NotHere } from './NotHere';
 import { partName, partsOf, partWith, type PlanPart } from './parts';
 import { canAct, PlanAction, SaveState, saysMore, useVersions, VersionChip } from './PlanLine';
 import { NoteName, PointNote } from './PointNote';
-import { theNumber, type PointCard } from './points';
+import { theNumber, toRegister, type PointCard } from './points';
 import { Meanwhile, SectionPanel, type OpenSection } from './SectionPanel';
 import { ClausesFrom } from './sheet/Cites';
 import { OnSheetContext, type OnSheet } from './sheet/onSheet';
@@ -221,7 +221,8 @@ function Written({ desk, name, named, refresh, why, focus }: { desk: Desk; name:
     if (to) setTimeout(() => goTo(to, true), 0);
   }, [focus, parts, cards, goTo]);
 
-  const noteWords = (card: PointCard) => <PointNote card={card} desk={desk} points={points} why={why} onChange={change} onFill={(of) => setOpen({ is: 'fill', card: of })} />;
+  const leads = toRegister(kind, cards);
+  const noteWords = (card: PointCard) => <PointNote card={card} desk={desk} points={points} leads={card.id === leads} why={why} onChange={change} onFill={(of) => setOpen({ is: 'fill', card: of })} />;
   const notes = (section: string) => {
     const by = new Map<string | null, LineNote[]>();
     const add = (at: string | null, note: LineNote) => by.set(at, [...(by.get(at) ?? []), note]);
@@ -300,7 +301,7 @@ function Written({ desk, name, named, refresh, why, focus }: { desk: Desk; name:
             foot={phone && hasAction ? action : undefined}
             outline={outlined.length ? <Outline {...about} here={here ?? outlined[0]!.id} /> : undefined}
             above={(hasOutline) => (hasOutline || !outlined.length ? null : <Jump chip={<OutlineChip {...about} words={pluralise(locale, w.parts.count, outlined.length)} />} remains={phone && saysMore(desk) ? <SaveState desk={desk} onBoth={toBoth} /> : answers && (page.review || moved) ? <Words as="note" tone="mute">{waits ? pluralise(locale, w.parts.left, waits) : w.parts.none}</Words> : null} />)}
-            aside={aboutPlan({ desk, named, waits, changes, deputy, why, onShow: show, onAgain: () => setOpen({ is: 'again' }) })}
+            aside={aboutPlan({ desk, named, waits, noted: leads !== null, changes, deputy, why, onShow: show, onAgain: () => setOpen({ is: 'again' }) })}
             below={
               version.handWritten ? (
                 <Words as="note" tone="mute">

@@ -4,10 +4,11 @@
  * never said as a date alone: the page gives what it rests on once, under the view that uses it.
  */
 import { askDateWords } from './askDateWords';
+import { bothDays } from './bothDays';
 import { formatDate, formatNumber, formatPercent, interpolate, pluralise, textDirection, type Locale, type Plural } from './format';
 import { deliveredText, type DeliveredForWords } from './finishWords';
 import { firstName, isolateName, joinList, names, personName } from './names';
-import { slipLateness } from './slipWords';
+import { landedLateness, slipLateness } from './slipWords';
 
 const plural = (p: Plural): Plural => p;
 
@@ -28,12 +29,11 @@ const words = {
     say: 'Say when it will land',
     started: 'Should have started {date}',
     dueLine: 'Due {due}',
-    dueAndLands: 'Due {due}, lands {lands}',
     lands: 'lands {date}',
-    ifPlan: 'if the rest goes to plan',
+    plannedOn: 'planned {date}',
     waitsOn: 'waits for {what}',
     waitsOnAlone: 'Waits for {what}',
-    late: { before: plural({ one: 'planned {count} day after its date', other: 'planned {count} days after its date' }), miss: 'Its owner says it will miss its date', risk: 'Its owner says it is at risk', stuck: 'Its owner is stuck, as of today’s stand-up', behind: 'Less is done than planned by now' },
+    late: { miss: 'Its owner says it will miss its date', risk: 'Its owner says it is at risk', theirs: 'Its owner says so', stuck: 'Its owner is stuck, as of today’s stand-up', behind: 'Less is done than planned by now' },
     /** What waits for a piece that was delivered waits for the answer to it. */
     answer: { client: 'the client’s answer on {name}', party: '{party}’s answer on {name}', any: 'an answer on {name}' },
     kept: 'Kept {date}',
@@ -44,6 +44,8 @@ const words = {
     afterAlone: 'After {name}',
     more: plural({ one: '1 more, due {date}', other: '{count} more, the last due {date}' }),
     basis: 'Links come from the Schedule. Where each lands is worked out from today, if the rest goes to plan.',
+    /** The same, where no links are drawn. */
+    basisOfDays: 'Where each lands is worked out from today, if the rest goes to plan.',
     nothingOpen: '{name} has nothing open.',
     done: '{percent} done',
     behind: plural({ one: '{count} waits on it', other: '{count} wait on it' }),
@@ -59,7 +61,7 @@ const words = {
     list: { label: 'Commitments, by cause', name: 'Commitment', owner: 'Owner', due: 'Due', lands: 'Lands', state: 'State', word: 'Owner’s word', owed: 'Owed to', noOwner: 'No one yet' },
     groups: { own: 'Late on their own', behind: 'Held up by earlier work', risk: 'At risk', delivered: 'Delivered, waiting to be accepted', open: 'Not due yet', kept: 'Kept' },
     filters: { label: 'Show', all: 'All', late: 'Late', risk: 'At risk', delivered: 'Delivered', open: 'Not due yet', kept: 'Kept' },
-    filter: { button: 'Filter', on: 'Filter, {count} on', none: 'No commitment is left with these filters.', remove: 'Remove', unnamed: 'Give it a name first' },
+    filter: { button: 'Filter', on: 'Filter, {count} on', left: '{shown} of {all}', none: 'No commitment is left with these filters.', remove: 'Remove', unnamed: 'Give it a name first' },
     landAfter: { all: plural({ one: 'It lands after its date if the rest goes to plan', two: 'Both land after their dates if the rest goes to plan', other: 'All {count} land after their dates if the rest goes to plan' }), some: plural({ one: '{count} of {total} lands after its date if the rest goes to plan', other: '{count} of {total} land after their dates if the rest goes to plan' }) },
     fromToday: 'See them from today',
     theyOwe: 'They owe',
@@ -90,12 +92,11 @@ const words = {
     say: 'تسجيل موعد الإنجاز',
     started: 'كان بدؤه مقررًا في {date}',
     dueLine: 'الاستحقاق {due}',
-    dueAndLands: 'الاستحقاق {due}، والمتوقع {lands}',
     lands: 'المتوقع {date}',
-    ifPlan: 'إن سار الباقي حسب الخطة',
+    plannedOn: 'المخطط {date}',
     waitsOn: 'بانتظار {what}',
     waitsOnAlone: 'بانتظار {what}',
-    late: { before: plural({ one: 'خُطط له بعد موعده بيوم واحد', two: 'خُطط له بعد موعده بيومين', few: 'خُطط له بعد موعده بـ{count} أيام', many: 'خُطط له بعد موعده بـ{count} يومًا', other: 'خُطط له بعد موعده بـ{count} يوم' }), miss: 'بتقدير المسؤول، لن يُنجز في موعده', risk: 'بتقدير المسؤول، هو معرّض للخطر', stuck: 'متعثّر بحسب الوقفة اليومية', behind: 'المنجز أقل من المخطط له حتى الآن' },
+    late: { miss: 'بتقدير المسؤول، لن يُنجز في موعده', risk: 'بتقدير المسؤول، هو معرّض للخطر', theirs: 'بتقدير المسؤول', stuck: 'متعثّر بحسب الوقفة اليومية', behind: 'المنجز أقل من المخطط له حتى الآن' },
     answer: { client: 'رد العميل على {name}', party: 'رد {party} على {name}', any: 'الرد على {name}' },
     kept: 'أُوفي به {date}',
     keptAlone: 'أُوفي به',
@@ -104,7 +105,8 @@ const words = {
     after: '، بعد {name}',
     afterAlone: 'بعد {name}',
     more: plural({ one: 'التزام آخر، استحقاقه {date}', two: 'التزامان آخران، آخرهما {date}', few: '{count} أخرى، آخرها {date}', many: '{count} أخرى، آخرها {date}', other: '{count} أخرى، آخرها {date}' }),
-    basis: 'الروابط من الجدول الزمني، والمتوقع محسوب من اليوم إن سار الباقي حسب الخطة.',
+    basis: 'الروابط من الجدول الزمني، والمتوقع محسوب على أن يسير الباقي من اليوم حسب الخطة.',
+    basisOfDays: 'المتوقع محسوب على أن يسير الباقي من اليوم حسب الخطة.',
     nothingOpen: 'لا التزامات مفتوحة باسم {name}.',
     done: 'اكتمل {percent}',
     behind: plural({ zero: 'لا التزام بانتظاره', one: 'التزام واحد بانتظاره', two: 'التزامان بانتظاره', few: '{count} التزامات بانتظاره', many: '{count} التزامًا بانتظاره', other: '{count} التزام بانتظاره' }),
@@ -120,7 +122,7 @@ const words = {
     list: { label: 'الالتزامات حسب السبب', name: 'الالتزام', owner: 'المسؤول', due: 'الاستحقاق', lands: 'المتوقع', state: 'الحالة', word: 'تقدير المسؤول', owed: 'لصالح', noOwner: 'بلا مسؤول بعد' },
     groups: { own: 'متأخرة لا بسبب غيرها', behind: 'معطّلة بعمل قبلها', risk: 'معرّضة للخطر', delivered: 'سُلِّمت وتنتظر القبول', open: 'لم يحن موعدها', kept: 'أُوفي بها' },
     filters: { label: 'العرض', all: 'الكل', late: 'متأخرة', risk: 'معرّضة للخطر', delivered: 'سُلِّمت', open: 'لم يحن موعدها', kept: 'أُوفي بها' },
-    filter: { button: 'تصفية', on: 'التصفية، عددها {count}', none: 'لا يبقى أي التزام مع هذه التصفية.', remove: 'إزالة', unnamed: 'يلزم اسم أولًا' },
+    filter: { button: 'تصفية', on: 'التصفية، عددها {count}', left: '{shown} من {all}', none: 'لا يبقى أي التزام مع هذه التصفية.', remove: 'إزالة', unnamed: 'يلزم اسم أولًا' },
     landAfter: { all: plural({ one: 'يقع بعد موعده إن سار الباقي حسب الخطة', two: 'يقعان بعد موعديهما إن سار الباقي حسب الخطة', few: 'تقع الـ{count} كلها بعد مواعيدها إن سار الباقي حسب الخطة', many: 'تقع الـ{count} كلها بعد مواعيدها إن سار الباقي حسب الخطة', other: 'تقع الـ{count} كلها بعد مواعيدها إن سار الباقي حسب الخطة' }), some: plural({ one: 'واحد من {total} يقع بعد موعده إن سار الباقي حسب الخطة', two: 'اثنان من {total} يقعان بعد موعديهما إن سار الباقي حسب الخطة', few: '{count} من {total} تقع بعد مواعيدها إن سار الباقي حسب الخطة', many: '{count} من {total} تقع بعد مواعيدها إن سار الباقي حسب الخطة', other: '{count} من {total} تقع بعد مواعيدها إن سار الباقي حسب الخطة' }) },
     fromToday: 'عرضها من اليوم',
     theyOwe: 'ما عليهم',
@@ -169,7 +171,7 @@ export function commitmentPageWords(locale: Locale, today: string) {
     return since <= 0 ? w.ago.today : since === 1 ? w.ago.yesterday : pluralise(locale, w.ago.days, since);
   };
   /** The day it is due; both while the contract gives two. */
-  const due = (on: string, or: string | null) => (or ? (on.slice(0, 7) === or.slice(0, 7) ? interpolate(locale === 'ar' ? '{a} أو {b}' : '{a} or {b}', { a: count(Number(on.slice(8))), b: day(or) }) : interpolate(locale === 'ar' ? '{a} أو {b}' : '{a} or {b}', { a: day(on), b: day(or) })) : day(on));
+  const due = (on: string, or: string | null) => bothDays(locale, on, or, { day });
   const works = (all: readonly string[]) => joinList(locale, all.map((text) => isolateName(locale, atWordsEnd(text))));
   return {
     ...w,
@@ -209,12 +211,15 @@ export function commitmentPageWords(locale: Locale, today: string) {
       if (late && risk) return interpolate(w.counts.both, of);
       return late || risk ? interpolate(w.counts.one, { ...of, some: late ? of.late : of.risk }) : pluralise(locale, w.counts.none, open, of);
     },
+    /** "8 of 24: late or at risk": how many a filter leaves, and what it is. */
+    left: (shown: number, all: number, by: readonly string[]) => [interpolate(w.filter.left, { shown: count(shown), all: count(all) }), by.join(locale === 'ar' ? '، ' : ', ')].filter(Boolean).join(': '),
     more: (n: number, last: string) => pluralise(locale, w.more, n, { date: day(last) }),
     behindIt: (n: number) => pluralise(locale, w.behind, n),
     /** Over what waits, by how many late pieces it waits on. */
     behindThem: (pieces: number) => pluralise(locale, w.behindThem, pieces),
     alsoLate: (n: number) => pluralise(locale, w.alsoLate, n),
-    planned: (days: number) => pluralise(locale, w.late.before, days),
+    /** How far a day is past the date it is owed on, against each while the contract gives two; null where it isn't. */
+    pastDate: (on: string, dueOn: string, or: string | null) => (on > dueOn || (or !== null && on > or) ? landedLateness(locale, on, { on: dueOn, or }) : null),
     /** What the owner last said, and how long ago. */
     word: (confidence: keyof typeof w.confidence, on: string) => interpolate(w.said, { word: w.confidence[confidence], ago: ago(on) }),
     landAfter: (after: number, all: number) => (after === 0 ? null : after === all ? ((all === 2 && w.landAfter.all.two) || pluralise(locale, w.landAfter.all, all)) : pluralise(locale, w.landAfter.some, after, { total: count(all) })),

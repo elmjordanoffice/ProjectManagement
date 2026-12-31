@@ -5,11 +5,12 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { isIsoDate, LIMITS, type ColumnDef, type EntryCheck, type EntryOrigin, type ListItem, type PlanRef, type SectionValue, type TableRow } from '@almodeer/domain';
-import { formatDate, interpolate, type Locale, planPageWords } from '@almodeer/i18n';
+import { clauseLabel, dueDayText, formatDate, interpolate, type Locale, planPageWords } from '@almodeer/i18n';
 import { Act, Acts, ChangedMeanwhile, DayField, Field, NotSaved, Panel, Second, useLanding, useLook, useTell, Words } from '../kit';
 import { parseDay } from '../lib/dates';
 import { Named } from '../documents/FileFields';
 import { newId } from './data';
+import { twoDays, type TwoDays } from './marks';
 import { sectionWordsIn, type PlanPart } from './parts';
 import { CitesList, useCites } from './sheet/Cites';
 import { newItem } from './sheet/Lines';
@@ -169,7 +170,7 @@ function Form({ section, title, columns, names, value, entryId, column }: FormPr
                 <Field label={name} unlabelled kind="lines" focused={here} value={entry.text} onChange={(text) => put({ ...entry, text: text.slice(0, LIMITS.item) })} />
               ) : (
                 columns.map((c, at) => (
-                  <Cell key={c.key} column={c} label={names[c.key] ?? c.key} focused={here && (column ? column === c.key : at === 0)} value={entry.cells[c.key] ?? ''} onChange={(said) => put({ ...entry, cells: { ...entry.cells, [c.key]: said } })} />
+                  <Cell key={c.key} column={c} label={names[c.key] ?? c.key} focused={here && (column ? column === c.key : at === 0)} value={entry.cells[c.key] ?? ''} two={twoDays(desk.page.marks, section, entry, c.key)} onChange={(said) => put({ ...entry, cells: { ...entry.cells, [c.key]: said } })} />
                 ))
               )}
               <From refs={entry.refs} origin={entry.origin} check={entry.check} why={entry.why}>
@@ -235,9 +236,12 @@ function From({ refs, origin, check, why, children }: { refs: readonly PlanRef[]
   );
 }
 
-function Cell({ column, label, value, focused, onChange }: { column: ColumnDef; label: string; value: string; focused: boolean; onChange: (said: string) => void }) {
+/** "15 June 2027 (Clause 4.3)". */
+const givenOn = (locale: Locale, on: string, source: string | null) => (source ? `${formatDate(locale, on, 'long')} (${clauseLabel(locale, source)})` : formatDate(locale, on, 'long'));
+
+function Cell({ column, label, value, two, focused, onChange }: { column: ColumnDef; label: string; value: string; two: TwoDays | null; focused: boolean; onChange: (said: string) => void }) {
   const { locale } = useLook();
-  const [typed, setTyped] = useState(() => (isIsoDate(value) ? formatDate(locale, value) : value));
+  const [typed, setTyped] = useState(() => (two ? dueDayText(locale, two.due, two.other.date, 'medium') : isIsoDate(value) ? formatDate(locale, value) : value));
   if (column.type === 'date') {
     return (
       <DayField
@@ -257,6 +261,7 @@ function Cell({ column, label, value, focused, onChange }: { column: ColumnDef; 
     return (
       <Field
         label={label}
+        help={two ? interpolate(planPageWords(locale).edit.twoDays, { first: givenOn(locale, two.due, two.source), second: givenOn(locale, two.other.date, two.other.source) }) : undefined}
         focused={focused}
         value={typed}
         onChange={(said) => {

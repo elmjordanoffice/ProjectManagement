@@ -5,7 +5,7 @@ import { contractDay, diamond, spanBar } from './marks';
 import { across, box, dayScale, down, evenly, type Shape } from './shapes';
 
 /**
- * What waits behind a late piece, on its days (docs/ui/pages/workbench.md section 5): a row for each piece, its days as
+ * A late piece and what waits behind it, on their days (docs/ui/pages/workbench.md section 5): a row for each piece, its days as
  * an outline, what is done of them solid, the days lost in red up to today, and an elbow from each piece to the one that
  * can't start without it. The words of a row stand at its bar's end, or before it where they would run out of the window
  * or through today or the contract's day.
@@ -30,8 +30,8 @@ export interface WaitingData {
   /** The day the contract gives the project, where it gives one. */
   contract: number | null;
   rows: readonly WaitingRow[];
-  /** What waits for what, by the rows' ids. A line from outside the rows comes in from the top. */
-  links: readonly { from: string | null; to: string; ends: 'FS' | 'SS' | 'FF' | 'SF' }[];
+  /** What waits for what, by the rows' ids. */
+  links: readonly { from: string; to: string; ends: 'FS' | 'SS' | 'FF' | 'SF' }[];
   monthWidth: (day: number) => number;
 }
 
@@ -125,23 +125,18 @@ export function layWaiting({ width, head, row }: { width: number; /** The room o
 
   const seen = new Set<string>();
   for (const { from: first, to: then, ends } of links) {
-    const b = at.get(then);
-    if (!b) continue;
-    const a = first === null ? null : at.get(first);
-    if (first !== null && !a) continue;
+    const [a, b] = [at.get(first), at.get(then)];
+    if (!a || !b) continue;
     const key = `${first}>${then}`;
     if (seen.has(key)) continue;
     seen.add(key);
     const goes = b.stone ? b.x1 : ends.endsWith('F') ? b.x2 - 6 : b.x1 + 6;
-    const sign = a && b.y < a.y ? -1 : 1;
+    const sign = b.y < a.y ? -1 : 1;
     const land = b.y - sign * (b.stone ? 10 : 8);
     const arrow = `M${round(goes - 3.5)} ${round(land - sign * 4)}L${round(goes)} ${round(land)}L${round(goes + 3.5)} ${round(land - sign * 4)}`;
-    let path = `M${round(goes)} ${round(head)}V${round(land)}`;
-    if (a) {
-      const leaves = a.stone ? a.x1 : ends.startsWith('F') ? a.x2 - 6 : a.x1 + 6;
-      const turn = b.y - sign * (row / 2);
-      path = `M${round(leaves)} ${round(a.y + sign * (a.stone ? 8 : 6))}${Math.abs(leaves - goes) < 1 ? '' : `V${round(turn)}H${round(goes)}`}V${round(land)}`;
-    }
+    const leaves = a.stone ? a.x1 : ends.startsWith('F') ? a.x2 - 6 : a.x1 + 6;
+    const turn = b.y - sign * (row / 2);
+    const path = `M${round(leaves)} ${round(a.y + sign * (a.stone ? 8 : 6))}${Math.abs(leaves - goes) < 1 ? '' : `V${round(turn)}H${round(goes)}`}V${round(land)}`;
     under.push({ d: path, line: 'planned', width: 1.5 }, { d: arrow, line: 'planned', width: 1.5, round: true });
   }
   return { height: foot, under, over, months: months.map(({ day, x, w }) => ({ day, s: x + 5, w })), todayAt: now, contractAt: due, rows: laid, crowded };

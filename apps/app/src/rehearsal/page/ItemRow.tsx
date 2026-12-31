@@ -16,7 +16,7 @@ export const isApart = (width: number, scale: number) => width / scale < 200;
  * One thing the room asks about. Closed it is a line that says when it bites, or how it was answered; open, its words are a
  * heading and all of it stands under them. The stone says whether it has an answer.
  */
-export function ItemRow({ name, note, answered, open, onToggle, landing, children }: { name: string; note: string; answered: boolean; open: boolean; onToggle: () => void; landing: string; children?: ReactNode }) {
+export function ItemRow({ name, note, answered, open, onToggle, landing, children }: { name: string; note: ReactNode; answered: boolean; open: boolean; onToggle: () => void; landing: string; children?: ReactNode }) {
   const { c, layout, scale } = useLook();
   const node = usePlace<TargetNode>(landing);
   const phone = layout === 'phone';

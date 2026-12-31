@@ -84,6 +84,8 @@ export const PackMilestone = z.object({
   name: z.string().min(1).max(300),
   dueOn: day.nullable(),
   clause: z.string().max(200).nullable(),
+  /** The contract's second date for it and where it stands, for as long as nobody has settled which holds. */
+  dueOr: z.object({ on: day, clause: z.string().max(200).nullable() }).optional(),
   /** Whether it is done; a pack kept before this was recorded says so by its day alone. */
   done: z.boolean().optional(),
   /** The day it was done; null while it is not, and when no day is recorded. */
@@ -136,6 +138,8 @@ export const PackOpenLine = z.object({
   id,
   text: z.string().min(1).max(500),
   on: day.nullable(),
+  /** The contract's second date for it, while neither is settled. */
+  or: day.optional(),
   /** An entry not marked safe to share outside: flagged until included on purpose. */
   flagged: z.boolean(),
 });

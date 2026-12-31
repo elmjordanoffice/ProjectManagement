@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { calendarDaysBetween } from '@almodeer/domain';
-import { isolate, type SayPart } from '@almodeer/i18n';
+import { clauseLabel, type SayPart } from '@almodeer/i18n';
 import { DayRuler } from '../drawings/chain';
 import { Stone } from '../drawings/marks';
 import { Brought } from '../drafts/Brought';
@@ -119,13 +119,14 @@ function Lead({ page, id, asks }: { page: TasksPage; id: string; asks: Asks }) {
 function InHand({ page, asks, mine }: { page: TasksPage; asks: Asks; mine: Owner }) {
   const { w, every, snapshot, may, move, openTask } = page;
   const own = useTaskPage();
+  const { locale } = useLook();
   const { task, c, today, step } = own;
   const title = usePlace<TargetNode>(LEAD);
   const row = every.get(task.id)!;
   const late = task.late ? lateParts({ task, waits: [] }, today, w.schedule)[0]!.words : null;
   const due = dueOf(row, w);
   const source = task.deadlines[0]?.source;
-  const facts = [due ? w.fill(late ? w.list.due : w.list.dueStart, { date: due }) : '', source ? isolate(source) : ''].filter(Boolean).join(w.comma);
+  const facts = [due ? w.fill(late ? w.list.due : w.list.dueStart, { date: due }) : '', source ? clauseLabel(locale, source) : ''].filter(Boolean).join(w.comma);
   const [open, setOpen] = useState(false);
   const before = chainOf(task, c?.heldUpBy ?? [], own.byId);
   const behind = before.length ? [] : waitersOf(task.id, snapshot.tasks);

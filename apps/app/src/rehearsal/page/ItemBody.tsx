@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { clauseLabel, isolate, type RehearsalPageWords } from '@almodeer/i18n';
+import { clauseLabel, isolate, slipText, type RehearsalPageWords } from '@almodeer/i18n';
 import { Clause } from '../../contract/clauses';
+import { Bits } from '../../health/Bits';
 import { Act, useLook, usePage, Words, type Person } from '../../kit';
 import { sideOf } from '../../registers/log/who';
 import { initialsOf } from '../../ui/initials';
@@ -27,6 +28,7 @@ export function ItemBody({ item, name, page, acts, w }: { item: Item; name: stri
     const all = new Map(page.parties.flatMap((party) => party.people.map((p): [string, Person] => [p.id, { name: p.name, initials: initialsOf(p.name), side: sideOf(party.kind) }])));
     return (id: string) => all.get(id) ?? null;
   }, [page.parties]);
+  const rested = !!item.lead && slipText(w.wholeWhen(item.lead, !item.way).before).includes(w.toPlan);
   // What a press on "Open in What if…" opens with is what the drawing shows: the exact change, where it found one.
   const tries = (picture?.kind === 'reach' && picture.sooner?.change) || item.tries;
   const changes = item.changes.length ? (
@@ -41,7 +43,7 @@ export function ItemBody({ item, name, page, acts, w }: { item: Item; name: stri
     <>
       {item.lead ? <When item={item} page={page} w={w} /> : null}
       <View style={{ marginTop: phone ? 14 : 24, ...(beside ? { flexDirection: 'row', columnGap: 48 } : { gap: 24 }) }}>
-        <View style={beside ? { flex: 2.1, minWidth: 0 } : null}>{picture ? <Moves of={picture} tried={tried} page={page} w={w} who={who} /> : <Why item={item} page={page} w={w} />}</View>
+        <View style={beside ? { flex: 2.1, minWidth: 0 } : null}>{picture ? <Moves of={picture} tried={tried} rested={rested} page={page} w={w} who={who} /> : <Why item={item} page={page} w={w} />}</View>
         {changes ? <View style={beside ? { flex: 1, minWidth: 0 } : null}>{changes}</View> : null}
       </View>
       {picture ? (
@@ -72,7 +74,7 @@ function When({ item, page, w }: { item: Item; page: RoomPage; w: RehearsalPageW
   const at = clauseNamed(source, page.quotes);
   return (
     <Words as={phone ? 'note' : 'body'} tone="mute" style={{ maxWidth: 760, ...(under ? { paddingStart: STONE * scale + AFTER } : null) }}>
-      {before}
+      <Bits of={before} />
       {at ? <Clause at={at} after={after} /> : `${source ? ` (${isolate(clauseLabel(locale, source))})` : ''}${after}`}
     </Words>
   );

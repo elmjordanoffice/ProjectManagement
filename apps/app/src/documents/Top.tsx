@@ -24,9 +24,10 @@ export function useRoomBeside(pages: number): number | null {
 /** A place for a file that isn't here, with what asks for it. */
 export interface Gap {
   key: string;
-  /** Written on it. */
+  /** What it would be. */
   words: string;
-  note: string;
+  /** What the page's first words don't say of it already. */
+  note: string | null;
   said: string;
   onPress: (() => void) | null;
 }
@@ -62,7 +63,7 @@ export function Pages({ of, files, gaps, end }: { of: Shelved; files: readonly H
       ))}
       {gaps.map((g, i) => {
         const w1 = wide(files.length + i);
-        return <Filed key={g.key} width={w1} tall={tall} cover={(on) => <NoCover heard width={w1} strong={on}>{g.words}</NoCover>} name={w.page.missing} notes={[g.note]} to={g.onPress ? { onPress: g.onPress } : null} />;
+        return <Filed key={g.key} width={w1} tall={tall} cover={(on) => <NoCover width={w1} strong={on} />} name={g.words} heard={g.note === w.page.missing ? null : w.page.missing} notes={g.note ? [g.note] : []} to={g.onPress ? { onPress: g.onPress } : null} />;
       })}
       {end}
     </View>
@@ -91,10 +92,12 @@ export function Readout({ title, rows, lost, width }: { title: string; rows: rea
 
 /** What the contract names and nobody has added. */
 export function useGaps(of: Shelved, onAdd: ((file: string) => void) | null): Gap[] {
+  // Where a file is missing the page leads with it, so its place doesn't say it again.
+  const told = of.asks.is === 'missing';
   const { locale } = useLook();
   const w = documentsPageWords(locale);
   return of.missing.map((f) => {
     const words = clauseLabel(locale, f.name);
-    return { key: f.name, words, note: w.page.asked, said: interpolate(w.go.add, { file: words }), onPress: onAdd ? () => onAdd(f.name) : null };
+    return { key: f.name, words, note: told ? null : w.page.missing, said: interpolate(w.go.add, { file: words }), onPress: onAdd ? () => onAdd(f.name) : null };
   });
 }

@@ -37,6 +37,8 @@ export interface ReportSheetProps {
   noteOf?: ((keys: readonly string[]) => PartNote | undefined) | undefined;
   /** Beside a part's heading: what may be done with it. */
   headOf?: ((part: { key: string; heading: string }) => ReactNode) | undefined;
+  /** What a part holds back until a manager says that it goes: the whole of it, or the lines of these records. */
+  heldOf?: ((key: string) => Held | null) | undefined;
   /** The parts that are left out are said beside this one, which holds nothing else. */
   asideKeys?: readonly string[];
   spot?: Spots['spot'];
@@ -44,13 +46,18 @@ export interface ReportSheetProps {
 
 export const OPENING = 'opening';
 
+export interface Held {
+  whole: boolean;
+  entries: readonly { id: string }[];
+}
+
 /** Who the sheet says it is for, in its own language. Whoever a client's report was given to knows who they are. */
 export function toOf(language: Locale, { party, audience }: { party?: string | null; audience: ReportAudience }): string {
   const { for: to } = reportPaperWords(language).sheet;
   return audience === 'client' ? (party ? interpolate(to.party, { name: isolateName(language, party) }) : '') : to[audience];
 }
 
-export function ReportSheet({ sheet, from, logo, project, to, foot, opens, noteOf, headOf, asideKeys = [], spot }: ReportSheetProps) {
+export function ReportSheet({ sheet, from, logo, project, to, foot, opens, noteOf, headOf, heldOf, asideKeys = [], spot }: ReportSheetProps) {
   const { layout } = useLook();
   const { language, nothing } = sheet;
   const w = reportPaperWords(language).sheet;
@@ -58,7 +65,7 @@ export function ReportSheet({ sheet, from, logo, project, to, foot, opens, noteO
   const [first, ...points] = sheet.opening.summary ? [sheet.opening.summary, ...sheet.opening.points] : sheet.opening.points;
   const opening = noteOf?.([OPENING]);
   const keys = [...nothing.map((n) => n.key), ...asideKeys];
-  const shown = { language, opens, headOf };
+  const shown = { language, opens, headOf, held: null };
   return (
     <>
       <Part first note={first ? undefined : opening}>
@@ -99,8 +106,17 @@ export function ReportSheet({ sheet, from, logo, project, to, foot, opens, noteO
       {rest.map((part) => (
         <Part key={part.key} note={noteOf?.([part.key])}>
           <View ref={spot?.(part.key)}>
-            <Head of={part} headOf={headOf} />
-            <Pieces of={part} {...shown} />
+            {heldOf?.(part.key)?.whole ? (
+              <HeldBack language={language}>
+                <Head of={part} headOf={headOf} />
+                <Pieces of={part} {...shown} held="whole" />
+              </HeldBack>
+            ) : (
+              <>
+                <Head of={part} headOf={headOf} />
+                <Pieces of={part} {...shown} held={heldOf?.(part.key)?.entries.map((e) => e.id) ?? null} />
+              </>
+            )}
           </View>
         </Part>
       ))}
@@ -129,6 +145,20 @@ interface Shown {
   language: Locale;
   opens: Opens | undefined;
   headOf: ReportSheetProps['headOf'];
+  held: 'whole' | readonly string[] | null;
+}
+
+/** What its reader doesn't get until a manager says so: in grey, within the dashes of what isn't there. */
+function HeldBack({ language, children }: { language: Locale; children: ReactNode }) {
+  const { c } = useLook();
+  return (
+    <View style={{ marginHorizontal: -14, paddingHorizontal: 13, paddingVertical: 11, borderWidth: 1, borderStyle: 'dashed', borderColor: c.planned, borderRadius: 8 }}>
+      {children}
+      <Words as="note" weight="600" tone="mute" style={{ marginTop: 6 }}>
+        {reportPaperWords(language).sheet.held}
+      </Words>
+    </View>
+  );
 }
 
 function Head({ of, headOf }: { of: SheetPart; headOf: Shown['headOf'] }) {
@@ -146,11 +176,11 @@ function Head({ of, headOf }: { of: SheetPart; headOf: Shown['headOf'] }) {
 }
 
 /** A sentence, its figures dotted where they open. */
-function Sentence({ of, opens, language, apart = false, late = false }: Pick<Shown, 'opens' | 'language'> & { of: SheetLine; /** The name stands over the rest, not before it. */ apart?: boolean; late?: boolean }) {
+function Sentence({ of, opens, language, apart = false, late = false, grey = false }: Pick<Shown, 'opens' | 'language'> & { of: SheetLine; /** The name stands over the rest, not before it. */ apart?: boolean; late?: boolean; /** Not in the report yet. */ grey?: boolean }) {
   const { locale } = useLook();
   const said = (words: string) => interpolate(reportPaperWords(locale).sheet.opens, { words });
   const marks = opens ? of.marks.filter((m) => opens.can(m.id)) : [];
-  if (!apart || !of.lead) return <Dotted lead={of.lead} text={of.text} marks={marks} onOpen={opens?.open} opens={said} {...(of.lead ? {} : { tone: 'ink' as const })} />;
+  if (!apart || !of.lead) return <Dotted lead={of.lead} text={of.text} marks={marks} onOpen={opens?.open} opens={said} {...(grey ? { tone: 'mute' as const } : of.lead ? {} : { tone: 'ink' as const })} />;
   const skip = /^[:.]?\s*/.exec(of.text)![0].length;
   const rest = of.text.slice(skip);
   return (
@@ -206,7 +236,7 @@ function Owed({ of, spot, ...shown }: Shown & { of: readonly SheetPart[]; spot: 
 /** What a part says, in its own order. Its milestones stand on one line of days, each with the sentence that says it whole. */
 function Pieces({ of, ...shown }: Shown & { of: SheetPart }) {
   const { words } = useSheet();
-  const { language, opens } = shown;
+  const { language, opens, held } = shown;
   const w = reportPaperWords(language).sheet;
   const chart = of.pieces.flatMap((p) => (p.kind === 'chart' && p.chart.kind === 'milestones' ? [p.chart] : []))[0];
   const line = chart ? onLine(chart, of.pieces.flatMap((p) => (p.kind === 'line' ? [p.of] : []))) : null;
@@ -244,7 +274,7 @@ function Pieces({ of, ...shown }: Shown & { of: SheetPart }) {
           case 'chart':
             return <ReportChart key={i} chart={piece.chart} language={language} />;
           case 'line':
-            return <Sentence key={i} of={piece.of} opens={opens} language={language} />;
+            return <Sentence key={i} of={piece.of} opens={opens} language={language} grey={!!held} />;
         }
       })}
     </View>
@@ -263,12 +293,18 @@ function grouped(pieces: readonly Piece[]): (Piece | SheetLine[])[] {
   return out;
 }
 
-function Lines({ of, opens, language }: Pick<Shown, 'opens' | 'language'> & { of: readonly SheetLine[] }) {
+function Lines({ of, opens, language, held }: Pick<Shown, 'opens' | 'language' | 'held'> & { of: readonly SheetLine[] }) {
   return (
     <View role="list" style={{ rowGap: 10 }}>
       {of.map((line, i) => (
         <View key={i} role="listitem">
-          <Sentence of={line} opens={opens} language={language} />
+          {held !== 'whole' && line.id && held?.includes(line.id) ? (
+            <HeldBack language={language}>
+              <Sentence of={line} opens={opens} language={language} grey />
+            </HeldBack>
+          ) : (
+            <Sentence of={line} opens={opens} language={language} grey={held === 'whole'} />
+          )}
         </View>
       ))}
     </View>
