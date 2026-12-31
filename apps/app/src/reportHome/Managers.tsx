@@ -19,7 +19,7 @@ import { forWords, whyLines } from '../status/words';
 import { untilHere } from '../ui/untilHere';
 import { Against, Sums } from './Against';
 import { lanesOf, sponsorSees } from './compose';
-import { Areas, Asks, ManagedReports, PagesOnPhone, StagesTile, type PageFacts } from './Tiles';
+import { Areas, Asks, ManagedReports, PagesOnPhone, reportsToShow, StagesTile, type PageFacts } from './Tiles';
 
 /** What the sponsor sees and what is owed to them, for the project manager and the co-manager. */
 export function Managers({ stage }: { stage: Stage }) {
@@ -56,10 +56,11 @@ export function Managers({ stage }: { stage: Stage }) {
   // The reports lead where nothing of the sponsor's stands before them.
   const second = !!unasked || asks.length > 0;
   const first = owed.nothing ? 'full' : 'lead';
+  const shows = reports && reportsToShow(reports);
   const theirs = (size: 'lead' | 'full') =>
-    reports ? (
-      <ManagedReports of={reports} approves={projectRole === 'manager'} size={size} />
-    ) : (
+    shows ? (
+      <ManagedReports of={reports} shows={shows} approves={projectRole === 'manager'} size={size} />
+    ) : reports ? null : (
       <Tile size={size} name={m.reports.page.title}>
         {untilHere([drafts, sent], 2)}
       </Tile>
@@ -83,7 +84,7 @@ export function Managers({ stage }: { stage: Stage }) {
           </Tile>
         ) : null}
         {second ? null : theirs(first)}
-        {owed.nothing ? <NothingOwed /> : <Owed of={owed} today={today} rules={reports?.rules ?? null} readOnly={archived} />}
+        {owed.nothing ? <NothingOwed /> : <Owed size={second || shows || !reports ? 'beside' : 'full'} of={owed} today={today} rules={reports?.rules ?? null} readOnly={archived} />}
         {second ? theirs('full') : null}
         <GroupHeading>{w.stands}</GroupHeading>
         {areas ? (

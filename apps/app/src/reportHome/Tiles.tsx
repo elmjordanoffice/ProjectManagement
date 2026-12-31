@@ -69,26 +69,31 @@ export function Asks({ asks, sponsor, today, size }: { asks: readonly SponsorAsk
   );
 }
 
-/** The managers' reports: how many wait and for what, or the day of the next. White, so that only the decisions that wait for the sponsor are in yellow. */
-export function ManagedReports({ of, approves, size }: { of: Reports; approves: boolean; size: TileSize }) {
-  const { layout, locale, m } = useLook();
+/** What there is to show of the managers' reports: the ones that wait, or else the days of the last and the next. Null while there is neither. */
+export function reportsToShow(of: Reports) {
   const lead = leadOf(of);
   const waiting = [...('report' in lead && lead.report ? [lead.report] : []), ...othersWaiting(of, lead)];
   // A day that went by with nothing prepared has no report to open, so the days themselves are shown.
-  const listed = waiting.length > 0 && !(lead.is === 'late' && !lead.report);
+  if (waiting.length > 0 && !(lead.is === 'late' && !lead.report)) return { lead, waiting, days: [] };
   const days = daysOf(of, FEW);
+  return days.length > 0 ? { lead, waiting: [], days } : null;
+}
+
+/** The managers' reports: how many wait and for what, or the day of the next. White, so that only the decisions that wait for the sponsor are in yellow. */
+export function ManagedReports({ of, shows: { lead, waiting, days }, approves, size }: { of: Reports; shows: NonNullable<ReturnType<typeof reportsToShow>>; approves: boolean; size: TileSize }) {
+  const { layout, locale, m } = useLook();
   const title = m.reports.page.title;
   return (
     <Tile size={size} name={title} under={layout === 'phone' ? undefined : reportsTitle(locale, of, lead, approves)} open={{ href: REPORTS_PAGE, words: reportHomeWords(locale).open.reports }}>
-      {listed ? (
+      {waiting.length > 0 ? (
         <Rows label={title}>
           {waiting.slice(0, FEW).map((r) => (
             <WaitingRow key={r.id} of={r} today={of.today} />
           ))}
         </Rows>
-      ) : days.length ? (
+      ) : (
         <DayCards none={reportsPageWords(locale).days.none} cards={days.map((day) => dayCard(locale, day))} />
-      ) : null}
+      )}
     </Tile>
   );
 }
