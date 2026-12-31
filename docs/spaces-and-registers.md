@@ -309,7 +309,7 @@ A decision's page has one address. Its back button returns to the list, or to wh
 
 | Sub-page | Arabic | From | Route |
 |---|---|---|---|
-| Reports | تقارير المشروع | Step 3c. For the managers its button *See it as the sponsor* «عرضه كما يراه الراعي» opens the sponsor's home (`/sponsor`) as the sponsor sees it |  `/report/reports` |
+| Reports | تقارير المشروع | Step 3c. For the managers its button *See it as the sponsor* «عرضه كما يراه الراعي» opens the sponsor's home (`/sponsor`) as the sponsor sees it | `/report/reports`; `/report/sponsor` |
 | Stages | المراحل | This step: the lifecycle track with the current stage marked, and readiness; closure work from step 3c (`docs/reports-and-sponsor.md` section 8) | `/report/stages` |
 | Health | صحة المشروع | Step 3c, for the managers only (E30): the health rings «حلقات صحة المشروع», the finish forecast and budget against work done | `/report/health` |
 

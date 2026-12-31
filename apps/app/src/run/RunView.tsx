@@ -76,6 +76,8 @@ export interface RunViewProps {
 const COMMITMENTS = '/run/commitments';
 /** The most rows a tile holds before the rest go behind it. */
 const MOST = 3;
+/** The pages that two rows of tiles hold on a phone. */
+const TWO_ROWS = 4;
 
 /**
  * Run's home as a page of tiles: the late work and the one action that would move it, what else waits for the reader, and
@@ -98,12 +100,16 @@ export function RunView(props: RunViewProps) {
   const rest = pages.filter((page) => !waits(page) && !(phone && !holdsMore(page)));
   const next = nextDates(pieces);
   const first = lead.kind === 'late' || lead.kind === 'unheard' || lead.kind === 'none' || needs.length > 0;
+  const spacePages = phone ? <PageTiles label={m.nav.spaces.run} pages={lines.map(({ key, name, href, fact }) => ({ key, name, href, fact: fact?.words ?? null, needs: fact?.needs }))} /> : null;
+  // Two rows of pages leave the action whole over a phone's tab bar. With a third, which work in sprints or a flow adds, they stand under it.
+  const under = lines.length > TWO_ROWS ? spacePages : null;
   const tileOf = (page: RunPage) => <PageTile key={page.key} {...props} page={page} />;
   return (
     <>
       <TilePage head={<PageHead title={says.lines.join(' ')} {...(phone ? {} : { line: updated })} />}>
-        {phone ? <PageTiles label={m.nav.spaces.run} pages={lines.map(({ key, name, href, fact }) => ({ key, name, href, fact: fact?.words ?? null, needs: fact?.needs }))} /> : null}
-        {lead.kind === 'late' ? <Late {...props} /> : lead.kind === 'unheard' ? <Unheard {...props} /> : lead.kind === 'none' ? <NoneYet {...props} /> : null}
+        {under ? null : spacePages}
+        {lead.kind === 'late' ? <Late {...props} under={under} /> : lead.kind === 'unheard' ? <Unheard {...props} /> : lead.kind === 'none' ? <NoneYet {...props} /> : null}
+        {lead.kind === 'late' ? null : under}
         {needs.map(tileOf)}
         {first && (pieces.all.length > 0 || rest.length > 0) ? <GroupHeading>{w.itStands}</GroupHeading> : null}
         {lead.kind === 'kept' ? <Kept {...props} of={lead.pieces} /> : null}
@@ -175,7 +181,7 @@ function PageTile({ page, w }: RunViewProps & { page: RunPage }) {
 }
 
 /** What is past its date, whose it is and what would move it. What is late only behind it stands on a tile beside. */
-function Late(props: RunViewProps) {
+function Late(props: RunViewProps & { /** What stands right after the tile with the action. */ under: ReactNode }) {
   const { w, cw, pieces, asks, lead, onOpen } = props;
   const { layout } = useLook();
   const [listed, setListed] = useState(false);
@@ -209,6 +215,7 @@ function Late(props: RunViewProps) {
           {more ? seeAll(first.length > 0 ? first.length : all) : null}
         </Asking>
       </Tile>
+      {props.under}
       {beside ? (
         <Tile size="beside" name={heading} under={ahead.length > 0 ? w.stillAhead(ahead.length, true) : undefined}>
           <Rows label={heading!}>
