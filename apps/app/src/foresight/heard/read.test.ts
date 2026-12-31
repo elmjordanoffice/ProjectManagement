@@ -54,15 +54,15 @@ describe('what the page says first', () => {
 
   it('says how long the client has been silent, where all that is due is theirs', () => {
     expect(says([party, review, messaging])).toEqual({ is: 'silent', days: 21 });
-    expect(says([party, review], 'another')).toEqual({ is: 'waits', n: 1, more: null });
-    expect(says([party, review, line('commitment:late', '2027-03-04')])).toEqual({ is: 'waits', n: 2, more: null });
-    expect(says([{ ...party, lastWordOn: null }])).toEqual({ is: 'waits', n: 1, more: null });
+    expect(says([party, review], 'another')).toEqual({ is: 'waits', n: 1, more: 0 });
+    expect(says([party, review, line('commitment:late', '2027-03-04')])).toEqual({ is: 'waits', n: 2, more: 0 });
+    expect(says([{ ...party, lastWordOn: null }])).toEqual({ is: 'waits', n: 1, more: 0 });
   });
 
   it('counts what was needed by today, and apart from it what is needed later; and says when nothing is due', () => {
     expect(says([messaging])).toEqual({ is: 'clear' });
-    expect(says([line('commitment:t', today), messaging])).toEqual({ is: 'waits', n: 1, more: { n: 1, by: '2027-03-21' } });
-    expect(says([line('commitment:t', today), messaging, line('commitment:u', '2027-03-15')])).toEqual({ is: 'waits', n: 1, more: { n: 2, by: '2027-03-21' } });
+    expect(says([line('commitment:t', today), messaging])).toEqual({ is: 'waits', n: 1, more: 1 });
+    expect(says([line('commitment:t', today), messaging, line('commitment:u', '2027-03-15')])).toEqual({ is: 'waits', n: 1, more: 2 });
     expect(says([])).toEqual({ is: 'clear' });
   });
 });

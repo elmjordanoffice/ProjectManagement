@@ -8,7 +8,7 @@ import { CommitmentsViews } from '../../commitments/page/CommitmentsViews';
 import { Silence } from '../../drawings';
 import { Brought } from '../../drafts/Brought';
 import { useForm } from '../../drafts/useDraft';
-import { Act, Acts, Answers, Band, Brief, Col, Cols, DatedRow, DayField, Done, Field, Go, Heading, LargeThing, Loading, NotLoaded, NotSaved, Reason, Row, Rows, Second, useInFrame, useLanding, useLook, usePage, usePlace, Words, type Press } from '../../kit';
+import { Act, Acts, Answers, Band, Brief, DatedRow, DayField, Done, Field, Go, Heading, LargeThing, Loading, NotLoaded, NotSaved, Reason, Row, Rows, Second, useInFrame, useLanding, useLook, usePage, usePlace, Words, type Press } from '../../kit';
 import { enteredDay } from '../../lib/dates';
 import { errorCode } from '../../lib/trpc';
 import { useTaskSheet } from '../../plan/TaskSheet';
@@ -100,7 +100,7 @@ function TheSilences({ list, name }: { list: List; name: string }) {
   };
   const { unheard } = headlines;
   const said =
-    says.is === 'silent' ? unheard.silent(words, { days: says.days }) : says.is === 'clear' ? unheard.clear(words) : says.more ? unheard.waitsMore(words, { n: says.n, more: says.more.n, by: says.more.by }) : unheard.waits(words, { n: says.n });
+    says.is === 'silent' ? unheard.silent(words, { days: says.days }) : says.is === 'clear' ? unheard.clear(words) : says.more ? unheard.waitsMore(words, { n: says.n, more: says.more }) : unheard.waits(words, { n: says.n });
   return (
     <Brief name={name} top={<LargeThing says={said} />} views={<CommitmentsViews shown="heard" />}>
       <Matters all={all} page={page} leads={leads} />

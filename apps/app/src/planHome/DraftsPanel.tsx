@@ -7,7 +7,7 @@ import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import { formatNumber, keptDroppedText, pluralise, sourceLabel, type Messages } from '@almodeer/i18n';
-import { Demo, Facts, Field, Go, Heading, Lines, Loading, NotLoaded, NotSaved, Panel, Row, Rows, Second, useLook, useTell, Words } from '../kit';
+import { Demo, Field, Go, Heading, Lines, Loading, NotLoaded, NotSaved, Panel, Row, Rows, Second, useLook, useTell, Words } from '../kit';
 import { httpStatus, useTRPC } from '../lib/trpc';
 import { useEntry, useRefreshRegisters, type DraftKind, type Proposal, type VisibleDraftingState } from '../registers/data';
 import { DRAFT_HREF, DRAFT_PLACES, type DraftPlace } from '../registers/registerHref';

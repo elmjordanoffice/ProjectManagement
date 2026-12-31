@@ -5,10 +5,11 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { usePathname, useRouter, type Href } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import { isGuestProjectRole, rowNumberIn, textMatches } from '@almodeer/domain';
 import { frameWords, interpolate, joinList, pluralise } from '@almodeer/i18n';
 import { SearchPanel, useLook, Words, type Found, type FoundGroup, type Press } from '../kit';
+import { usePathname } from '../lib/here';
 import { kept, keptKey } from '../lib/kept';
 import { useTRPC } from '../lib/trpc';
 import { usePersonSheet } from '../people/PersonSheet';

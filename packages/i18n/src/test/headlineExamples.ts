@@ -71,7 +71,7 @@ export const headlineExamples: Examples = {
   sponsor: { decide: [{ n: 2 }], status: [{ status: 'risk' }, { status: 'off' }], began: [{ on: '2027-01-10' }] },
   mine: { past: [{ n: 1 }], first: [{ on: '2027-03-21' }] },
   client: { answer: [{ n: 1 }], ours: [{ n: 2 }], first: [{ on: '2027-02-28' }], next: [{ on: '2027-05-23' }] },
-  unheard: { silent: [{ days: 21 }], waits: [{ n: 2 }], waitsMore: [{ n: 2, more: 1, by: '2027-03-15' }, { n: 1, more: 4, by: '2027-03-28' }], none: [{ on: '2027-01-17' }] },
+  unheard: { silent: [{ days: 21 }], waits: [{ n: 2 }], waitsMore: [{ n: 2, more: 1 }, { n: 1, more: 4 }], none: [{ on: '2027-01-17' }] },
   benefits: { short: [{ n: 1 }], met: [{ n: 2 }], missed: [{ n: 1 }], awaited: [{ n: 1 }, { n: 2 }], notRealised: [{ n: 1 }], adds: [{ n: 2 }], differs: [{ n: 1 }, { n: 2 }] },
   benefit: { short: [{ left: '850', by: '2027-04-30' }, { left: isolate('12.5%'), by: '2027-04-30' }], no: [{ left: '850' }, { left: isolate('12.5%') }], met: [{ on: '2026-12-31' }], early: [{ n: 2 }, { n: 1 }, { n: 3 }], open: [{ left: '850' }], awaited: [{ left: '850', when: 'in February' }], missed: [{ left: '850', by: '2027-04-30' }], realised: [{ on: '2027-02-08' }], stopped: [{ on: '2027-02-08' }], starts: [{ on: '2027-05-01' }] },
   knowledge: { fit: [{ n: 3 }], toAnswer: [{ n: 1 }, { n: 3 }], used: [{ n: 2 }], clear: [{ n: 42 }], toConfirm: [{ n: 1 }, { n: 3 }], kept: [{ n: 1 }, { n: 4 }], own: [{ n: 3 }] },

@@ -29,7 +29,7 @@ export function withSettled(open: readonly Silent[], settled: readonly Settled[]
   return all;
 }
 
-export type Says = { is: 'silent'; days: number } | { is: 'waits'; n: number; /** Those needed later, and the last day of them. */ more: { n: number; by: string } | null } | { is: 'clear' };
+export type Says = { is: 'silent'; days: number } | { is: 'waits'; n: number; /** Those needed later. */ more: number } | { is: 'clear' };
 
 /** What the page's large thing says: how long the client has been silent, where all that is due is theirs, or how many answers are due and how many more will be. */
 export function saysOf(silences: readonly Silent[], { today, clientId }: { today: string; clientId: string | null }): Says {
@@ -37,8 +37,7 @@ export function saysOf(silences: readonly Silent[], { today, clientId }: { today
   if (!due.length) return { is: 'clear' };
   const client = due.find(({ line }) => line.kind === 'party' && line.recordId === clientId)?.line;
   if (client?.lastWordOn && client.lastWordOn < today && due.every(({ line }) => line.party?.id === clientId)) return { is: 'silent', days: calendarDaysBetween(client.lastWordOn, today) };
-  const later = silences.filter(({ line }) => line.neededOn > today).map(({ line }) => line.neededOn).sort();
-  return { is: 'waits', n: due.length, more: later.length ? { n: later.length, by: later.at(-1)! } : null };
+  return { is: 'waits', n: due.length, more: silences.length - due.length };
 }
 
 /** The days without a word on a line: since its last word, or since a document went out; and how many of them it is late. */

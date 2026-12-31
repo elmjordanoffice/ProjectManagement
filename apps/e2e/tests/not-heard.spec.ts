@@ -64,7 +64,7 @@ test('F7: the silences on 10 March 2027 name records, the soonest needed first, 
   await setLanguage(page.request, 'en');
   await openNotHeard(page);
   // Two of them were needed by today, the contract's duties under clauses 5.1 and 5.2; the dependency is needed on 15 March.
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Two\sanswers\sare\sdue,\s*another by 15\sMarch$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Two\sanswers\sare\sdue\s*and one more later$/);
   // The days under a record say when it was needed and that nothing says it was done, in the drawing and to whoever listens to the page.
   const days = (of: Locator, words: string) => expect(of.getByRole('img', { name: words, exact: true })).toBeVisible();
   const first = page.getByRole('main').getByRole('group').filter({ hasText: 'Contract duty, clause 5.1' });

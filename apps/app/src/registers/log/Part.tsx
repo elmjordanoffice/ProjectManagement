@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import type { RiskPageWords } from '@almodeer/i18n';
-import { Demo, Facts, Heading, HEARD, NotSaved, useLook, Words } from '../../kit';
+import { Demo, Heading, HEARD, NotSaved, useLook, Words } from '../../kit';
 import { DeputyStone } from '../../ui';
 import { httpStatus } from '../../lib/trpc';
 import { useDraftingState } from '../data';
