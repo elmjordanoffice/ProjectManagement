@@ -64,6 +64,11 @@ for (const who of ['yousef', 'omar', 'salma', 'rami'] as const) {
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
     await expect(page.getByRole('link', { name: /What if…/ })).toHaveCount(0);
     await expect(page.getByText('What if…')).toHaveCount(0);
+    // Nor does Today, where a manager is offered it beside the day of go-live.
+    await page.goto('/today');
+    await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+    await expect(page.getByRole('main').getByTestId('loading')).toHaveCount(0);
+    await expect(page.getByText('What if…')).toHaveCount(0);
     // Its address sends them back.
     await page.goto(`/plan/what-if/${scenario}`);
     await expect(page).not.toHaveURL(/what-if/);
@@ -71,6 +76,8 @@ for (const who of ['yousef', 'omar', 'salma', 'rami'] as const) {
     // The Schedule's More menu, for those who read the Schedule, holds no way to it.
     if (who === 'yousef' || who === 'omar') {
       await page.goto('/plan/schedule');
+      await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+      await expect(page.getByText('What if…')).toHaveCount(0);
       await openMore(page);
       await expect(page.getByRole('menuitem', { name: 'Export as PDF or Excel' })).toBeVisible();
       await expect(page.getByRole('menuitem', { name: /What if|Try something else/ })).toHaveCount(0);

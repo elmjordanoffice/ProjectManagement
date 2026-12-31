@@ -44,7 +44,7 @@ export const taskPanelEn = {
     adding: 'Add someone',
     fresh: 'Someone who isn’t on the project yet',
     find: 'Find a name',
-    none: 'Nobody is on the project yet. People are added on Team and roles.',
+    none: 'Nobody is on the project yet. People are added on the People page.',
     on: 'Does it now',
     off: 'Take {name} off it',
     put: 'Give it to {name}',

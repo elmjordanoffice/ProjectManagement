@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { formatNumber, type DecisionPageWords, type LessonPageWords } from '@almodeer/i18n';
 import { Stone } from '../drawings';
-import { BackTo, Either, FullTable, Loading, Menu, NotLoaded, Nothing, NotShared, Showing, Tool, useInFrame, useLook, Words, Workbench } from '../kit';
+import { BackTo, FullTable, Loading, Menu, NotLoaded, Nothing, NotShared, Tool, useInFrame, useLook, Views, Words, Workbench } from '../kit';
 import type { Column } from '../kit/parts/contract';
 import { costLines, own } from '../knowledge/words';
 import { useTRPCClient } from '../lib/trpc';
@@ -51,20 +51,13 @@ function Framed({ back, at = 'log', offered = [], count, onExport, children }: F
   const w = useDecisionWords('');
   const to = back ?? { words: w.title, href: at === 'lessons' ? `${LOG}?view=lessons` : LOG };
   useInFrame({ name: w.title, back: to });
-  const ways = offered.map((id) => ({ id, words: w.views[id] }));
   const choose = (id: Register) => router.setParams({ view: id === 'log' ? undefined : id });
-  const several = ways.length > 1;
   return (
     <Workbench
       name={w.title}
       {...(count ? { count } : null)}
       back={<BackTo {...to} />}
-      {...(several
-        ? {
-            views: <Either label={w.views.label} ways={ways} chosen={at} onChoose={choose} />,
-            one: <Showing groups={[{ label: w.views.label, kinds: ways, chosen: at, onChoose: (id) => choose(id as Register) }]} />,
-          }
-        : null)}
+      views={offered.length > 1 ? <Views at="line" label={w.views.label} of={offered.map((id) => ({ id, words: w.views[id] }))} shown={at} onShow={choose} /> : undefined}
       end={onExport ? <Menu label={w.more} groups={[[{ words: w.export, onPress: onExport }]]} button={(way) => <Tool icon={DotsThreeIcon} label={w.more} {...way} />} /> : null}
       flow={!count}
     >

@@ -71,60 +71,53 @@ const link = (id: string, words: string): PageLink => ({ id, words, href: `/plan
 const wordsOf = (say: Say) => messages(say('en', 'ar') as 'en' | 'ar');
 
 const planPages = (say: Say) => {
-  const { nav, money, registerPages, rehearsal, whatIf } = wordsOf(say);
+  const { nav, money, registerPages } = wordsOf(say);
   return {
+    schedule: link('schedule', nav.plan),
     contract: link('contract', nav.contract),
+    documents: link('documents', nav.documents),
     scope: link('scope', registerPages.pages.scope),
     plans: link('plans', nav.plans),
-    documents: link('documents', nav.documents),
-    schedule: link('schedule', nav.plan),
     budget: link('budget', money.nav.budget),
-    stakeholders: link('stakeholders', registerPages.pages.stakeholders),
     team: link('team', nav.team),
     risks: link('risks', registerPages.pages.risks),
-    rehearsal: link('rehearsal', rehearsal.title),
     decisions: link('decisions', registerPages.pages.decisions),
-    whatIf: link('whatIf', whatIf.title),
   };
 };
 
-/** What each has in the demo project: the pages of Plan, and of Run and Report. */
+/** What each has a line for in the demo project: the pages of Plan, and of Run and Report. */
 interface Offered {
-  plan: (keyof ReturnType<typeof planPages>)[][];
-  run: ('tasks' | 'commitments' | 'decisions' | 'notHeard')[];
-  report: ('stages' | 'reports' | 'health' | 'sponsor')[];
+  plan: (keyof ReturnType<typeof planPages>)[];
+  run: ('tasks' | 'commitments' | 'conversation' | 'decisions')[];
+  report: ('reports' | 'stages' | 'health')[];
 }
 const MANAGER: Offered = {
-  plan: [
-    ['contract', 'scope', 'plans', 'documents'],
-    ['schedule', 'budget', 'stakeholders', 'team'],
-    ['risks', 'rehearsal', 'decisions', 'whatIf'],
-  ],
-  run: ['tasks', 'commitments', 'decisions', 'notHeard'],
-  report: ['stages', 'reports', 'health', 'sponsor'],
+  plan: ['schedule', 'contract', 'scope', 'plans', 'budget', 'team', 'risks', 'decisions'],
+  run: ['tasks', 'commitments', 'conversation', 'decisions'],
+  report: ['reports', 'stages', 'health'],
 };
-export const TEAM: Offered = { plan: [['plans', 'documents'], ['schedule', 'team'], ['decisions']], run: ['tasks', 'commitments', 'decisions'], report: ['stages'] };
+export const TEAM: Offered = { plan: ['schedule', 'documents', 'plans', 'team', 'decisions'], run: ['tasks', 'commitments', 'conversation', 'decisions'], report: ['stages'] };
 export const SPONSOR: Offered = { ...TEAM, run: ['commitments', 'decisions'] };
-export const GUEST: Offered = { plan: [['documents'], ['team']], run: ['commitments'], report: ['stages'] };
+export const GUEST: Offered = { plan: ['documents', 'team'], run: ['commitments'], report: ['stages'] };
 
 export function factsOf(say: Say, { plan, run, report }: Offered, more: Partial<FrameFacts> = {}): FrameFacts {
   const m = wordsOf(say);
   const pages = planPages(say);
-  const running = { tasks: m.nav.tasks, commitments: m.nav.commitments, decisions: m.money.nav.decisions, notHeard: m.notHeard.title };
-  const reporting = { stages: m.nav.stages, reports: m.reports.page.title, health: m.sponsor.report.pages.health, sponsor: m.sponsor.report.pages.sponsorView };
+  const running = { tasks: m.nav.tasks, commitments: m.nav.commitments, conversation: m.conversation.title, decisions: m.money.nav.decisions };
+  const reporting = { stages: m.nav.stages, reports: m.reports.page.title, health: m.sponsor.report.pages.health };
   return {
     around: { kind: 'project', name: 'Qamar patient portal', initials: 'QP', goLive: QAMAR },
     spaces: [
-      { id: 'today', words: say('Today', 'اليوم'), href: '/', icon: SunHorizonIcon, groups: [] },
-      { id: 'plan', words: say('Plan', 'الخطة'), href: '/plan', icon: MapTrifoldIcon, groups: plan.map((group) => group.map((id) => pages[id])) },
+      { id: 'today', words: say('Today', 'اليوم'), href: '/', icon: SunHorizonIcon, pages: [] },
+      { id: 'plan', words: say('Plan', 'الخطة'), href: '/plan', icon: MapTrifoldIcon, pages: plan.map((id) => pages[id]) },
       {
         id: 'run',
         words: say('Run', 'التنفيذ'),
         href: '/run',
         icon: KanbanIcon,
-        groups: [run.map((id) => link(id, running[id]))],
+        pages: run.map((id) => link(id, running[id])),
       },
-      { id: 'report', words: say('Report', 'التقارير'), href: '/report', icon: PresentationChartIcon, groups: [report.map((id) => link(id, reporting[id]))] },
+      { id: 'report', words: say('Report', 'التقارير'), href: '/report', icon: PresentationChartIcon, pages: report.map((id) => link(id, reporting[id])) },
     ],
     others: [{ id: 'knowledge', words: say('Knowledge', 'المعرفة'), href: '/knowledge', icon: BookOpenTextIcon }],
     here: { space: 'today' },
@@ -439,9 +432,9 @@ export default {
   /** Today, open and folded; every space opens its own pages. */
   today: whole({ facts: manager() }),
   plan: whole({ facts: manager(() => ({ here: { space: 'plan', page: 'risks' } })), is: { back: { words: 'Plan', href: '/plan' } } }),
-  /** The longest name of a page in the sidebar, and it is the one that is open. */
-  report: whole({ facts: manager(() => ({ here: { space: 'report', page: 'sponsor' } })), is: { back: { words: 'Report', href: '/report' } } }),
-  document: whole({ facts: manager(() => ({ here: { space: 'plan', page: 'documents', inside: true } })), is: { back: { words: 'Documents', href: '/plan/documents' }, quiet: true } }),
+  /** The longest name of a page of Report in the sidebar, and it is the one that is open. */
+  report: whole({ facts: manager(() => ({ here: { space: 'report', page: 'health' } })), is: { back: { words: 'Report', href: '/report' } } }),
+  document: whole({ facts: manager(() => ({ here: { space: 'plan', page: 'contract', inside: true } })), is: { back: { words: 'Documents', href: '/plan/documents' }, quiet: true } }),
   folded: whole({ facts: manager(), kept: 'rail' }),
   /** The brief for a call: read beside someone, so no forecast and no project’s name. */
   shared: whole({ facts: manager(), kept: 'open', is: { shared: true, back: { words: 'Today', href: '/' } } }),
@@ -455,8 +448,8 @@ export default {
       factsOf(say, MANAGER, {
         around: { kind: 'organisation', name: 'Sarab Systems', count: 3 },
         spaces: [
-          { id: 'projects', words: say('Projects', 'المشاريع'), href: '/organisation/projects', icon: SquaresFourIcon, groups: [projectsOf(say).map((p) => ({ id: p.id, words: p.name, href: `/organisation/projects/${p.id}`, record: true }))] },
-          { id: 'organisation', words: say('Organisation', 'المؤسسة'), href: '/organisation', icon: BuildingsIcon, groups: [] },
+          { id: 'projects', words: say('Projects', 'المشاريع'), href: '/organisation/projects', icon: SquaresFourIcon, pages: projectsOf(say).map((p) => ({ id: p.id, words: p.name, href: `/organisation/projects/${p.id}`, record: true })) },
+          { id: 'organisation', words: say('Organisation', 'المؤسسة'), href: '/organisation', icon: BuildingsIcon, pages: [] },
         ],
         here: { space: 'projects' },
         needs: 0,

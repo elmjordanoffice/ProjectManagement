@@ -7,7 +7,7 @@ import { finished } from '../answers/p3Risks';
 import { usePressed } from '../pressed';
 import { Refused, served, type Answers } from '../served';
 
-/** Team and roles, who does what, one person's panel and the invitation, as each person who may finds them. */
+/** People: the team, who does what, one person's panel and the invitation, as each person who may finds them. */
 interface Of {
   who?: Reader;
   params?: Record<string, string>;

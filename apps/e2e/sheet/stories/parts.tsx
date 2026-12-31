@@ -344,7 +344,7 @@ function Judging() {
           label={say('What do we do about it?', 'ما الذي نفعله حياله؟')}
           choices={[
             { id: 'covered', words: say('We have this covered', 'لدينا ما يعالج ذلك') },
-            { id: 'risk', words: say('Make it a risk', 'تحويله إلى خطر'), note: say('In Risks and issues', 'في المخاطر والمشكلات') },
+            { id: 'risk', words: say('Make it a risk', 'تحويله إلى خطر'), note: say('In Risks', 'في المخاطر') },
             { id: 'no', words: say('Not likely here', 'مستبعد هنا') },
           ]}
           chosen={way}
@@ -520,7 +520,7 @@ function Register({ many = false }: { many?: boolean }) {
       onOpen={setOpen}
       head={
         <>
-          <Words as={layout === 'desktop' || phone ? 'lead' : 'title'} heading={2}>{say('Risks and issues', 'المخاطر والمشكلات')}</Words>
+          <Words as={layout === 'desktop' || phone ? 'lead' : 'title'} heading={2}>{say('Risks', 'المخاطر')}</Words>
           <Words tone="mute">{say('6 entries, 5 need attention', '6 بنود، 5 منها بحاجة إلى انتباه')}</Words>
         </>
       }
