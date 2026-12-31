@@ -190,7 +190,9 @@ export function askShots(): AskShot[] {
       touch: true,
       ready: async (p, ar) => {
         // What Ask's own search found all the same, and that Deputy gave no answer over it.
-        await ask(p, ar, Q4, true, wordsOf(ar).m.ask.matching.other);
+        // Arabic counts two lines, a few and many each in words of their own.
+        const { one, two, few, many, other } = wordsOf(ar).m.ask.matching;
+        await ask(p, ar, Q4, true, new RegExp([one, two, few, many, other].filter(Boolean).join('|')));
         await expect(p.locator('[id^="palette-all-"]').first()).toBeVisible();
       },
     },
