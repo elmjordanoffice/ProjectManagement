@@ -8,6 +8,7 @@ import { USERS, drawn, presetLook, signInAs, trpc } from './helpers';
  * ends two months later, and nothing is linked to it. One project, read and mended once in each language, on a fresh database.
  * - Plan, Today, the Schedule, What if, Project health, Report and the project's line in the sidebar give go-live no day but the
  *   contract's, and Report gives the project no status. The first four say why and offer what to do about it, the Schedule once.
+ *   No work is said to hold go-live, on the Schedule or in the panel of the last of it.
  * - One press, on Plan or on Today, makes go-live wait for the last of the work. Every page then says when it lands, and there is
  *   a status.
  */
@@ -20,13 +21,13 @@ const WORK = [
 ] as const;
 const LAST = WORK.at(-1)![0];
 
-/** What a page says of go-live's day where it has one, and of a status, in each language: none of it while nothing leads there, and all of it after. */
+/** What a page says of go-live's day where it has one (`lands`), and of the work it rests on (`holds`): neither while nothing leads there, and both after. */
 const GIVEN = {
-  en: { contract: '30 September', ends: '30 November', lands: /go-live (lands|stays|will be)|stays where it is|on the day the contract asks|on the contract’s date/i },
-  ar: { contract: '30 سبتمبر', ends: '30 نوفمبر', lands: /موعد التشغيل \d|فموعد التشغيل|يبقى التشغيل|في الموعد الذي يطلبه العقد|في موعد العقد/ },
+  en: { contract: '30 September', ends: '30 November', lands: /go-live (lands|stays|will be)|stays where it is|on the day the contract asks|on the contract’s date/i, holds: /holds? go-live/i },
+  ar: { contract: '30 سبتمبر', ends: '30 نوفمبر', lands: /موعد التشغيل \d|فموعد التشغيل|يبقى التشغيل|في الموعد الذي يطلبه العقد|في موعد العقد/, holds: /(تحدد|تحددان) موعد التشغيل/ },
 } as const;
 
-let project: { id: string; stone: string };
+let project: { id: string; stone: string; last: string };
 
 test.beforeAll(async ({ browser }) => {
   test.setTimeout(180_000);
@@ -43,7 +44,7 @@ test.beforeAll(async ({ browser }) => {
     if (before) await trpc(page.request, 'plan.addLink', { predecessorId: before, successorId: id }, 'mutation');
     before = id;
   }
-  project = { id: projectId, stone };
+  project = { id: projectId, stone, last: before! };
   await page.close();
 });
 
@@ -87,7 +88,7 @@ for (const [locale, presses] of [
     for (const { id, version } of links.filter(({ successorId }) => successorId === project.stone)) await trpc(page.request, 'plan.removeLink', { linkId: id, version }, 'mutation');
 
     const says = unlinkedWords(locale);
-    const { contract, ends, lands } = GIVEN[locale];
+    const { contract, ends, lands, holds } = GIVEN[locale];
     const status = messages(locale).reporting.status.words;
     const aStatus = new RegExp([status.on_track, status.at_risk, status.off_track].join('|'), 'i');
     const wait = page.getByRole('main').getByRole('button', { name: drawn(waitForText(locale, LAST)), exact: true });
@@ -105,9 +106,14 @@ for (const [locale, presses] of [
       }
       const said = await words(page);
       expect(said, name).not.toMatch(lands);
+      expect(said, name).not.toMatch(holds);
       if (name === 'report') expect(said).not.toMatch(aStatus);
       if (name === 'plan' || name === 'schedule') for (const day of [contract, ends]) expect(said, name).toContain(day);
     }
+
+    const last = { path: `/plan/schedule?task=${project.last}`, first: (page: Page) => expect(page.getByRole('dialog', { name: LAST })).toBeVisible() };
+    await read(page, last);
+    expect(await words(page)).not.toMatch(holds);
 
     // What comes before it is chosen in the milestone's own panel.
     await read(page, pages.plan);
@@ -129,6 +135,8 @@ for (const [locale, presses] of [
       await expect.poll(() => words(page), name).toMatch(lands);
       expect(await words(page), name).toContain(ends);
     }
+    await read(page, last);
+    await expect.poll(() => words(page)).toMatch(holds);
     await read(page, pages.report);
     await expect.poll(() => words(page)).toMatch(aStatus);
   });
