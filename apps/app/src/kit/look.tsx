@@ -22,6 +22,8 @@ export interface Look {
   m: Messages;
   /** The colour roles, in the reader's appearance and contrast. */
   c: Roles;
+  /** The pane of glass it is in. */
+  glass?: GlassKind;
   /** The `boxShadow` of a thing to pick up or choose. */
   lift: string;
   /** The `boxShadow` of what floats without being glass. Glass casts its own, and nothing else has a shadow. */
@@ -108,7 +110,7 @@ export function LookProvider({ railed = false, alone = false, children }: { rail
 /** Inside a pane of glass every part takes the colours that are read on it, without being told. */
 export function OnGlass({ kind, children }: { kind: GlassKind; children: ReactNode }) {
   const look = useLook();
-  const inside = useMemo<Look>(() => ({ ...look, c: rolesFor(look.appearance, look.firm, kind) }), [look, kind]);
+  const inside = useMemo<Look>(() => ({ ...look, glass: kind, c: rolesFor(look.appearance, look.firm, kind) }), [look, kind]);
   return <LookContext.Provider value={inside}>{children}</LookContext.Provider>;
 }
 
