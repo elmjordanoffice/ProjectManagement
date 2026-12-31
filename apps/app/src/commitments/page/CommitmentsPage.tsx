@@ -3,7 +3,7 @@ import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { calendarDaysBetween } from '@almodeer/domain';
 import { commitmentPageWords, interpolate, teamPageWords, waitWords } from '@almodeer/i18n';
-import { Awaited, Loading, Nothing, NotLoaded, PageHead, Tile, TilePage, useInFrame, useLook, useTell, Workbench } from '../../kit';
+import { Awaited, Loading, Nothing, NotLoaded, Tile, TilePage, useInFrame, useLook, useTell, Workbench } from '../../kit';
 import { openFileLink } from '../../lib/files';
 import { useLooked } from '../../lib/looked';
 import { asksForFile } from '../../lib/query';
@@ -18,6 +18,7 @@ import { activeCount, filterChoices, filterFacts, filterNames, filtersFrom, keep
 import { useFilters } from '../../tasks/useFilters';
 import { lowersConfidence, useCommitments, usePartyCommitments, useRefreshCommitments, type CommitmentsData, type OwnCommitment, type PartyData } from '../data';
 import { AllCommitments, useAllHead } from './AllCommitments';
+import { WaitsHead } from './CommitmentsViews';
 import { FilterPanel } from './FilterPanel';
 import { waitsOf } from './lists';
 import { PartyLists } from './PartyLists';
@@ -125,8 +126,8 @@ function Team() {
 }
 
 function Named({ children }: { children: ReactNode }) {
-  const { locale } = useLook();
-  useInFrame({ name: waitWords(locale, '').title });
+  const { locale, m } = useLook();
+  useInFrame({ name: waitWords(locale, '').title, back: { words: m.nav.spaces.run, href: '/run' } });
   return children;
 }
 
@@ -162,7 +163,7 @@ function Loaded({ data, plan }: LoadedProps) {
       {looked === 'here' ? (
         <Lists data={data} plan={plan} pieces={pieces} asked={who} />
       ) : (
-        <TilePage head={<PageHead title={waitWords(locale, data.today).title} />}>
+        <TilePage head={<WaitsHead />}>
           <Tile size="full">
             <Awaited looked={looked} reading={reading} blocks={[{ kind: 'rows', count: 3 }]} />
           </Tile>
@@ -175,11 +176,14 @@ function Loaded({ data, plan }: LoadedProps) {
 function Empty() {
   const { locale } = useLook();
   const w = commitmentPageWords(locale, '');
-  useInFrame({ name: w.title });
   return (
-    <Workbench name={w.title} flow>
-      <Nothing words={`${w.empty.title}. ${w.empty.body}`} start={{ words: w.empty.start, href: '/plan/schedule' }} />
-    </Workbench>
+    <Named>
+      <TilePage head={<WaitsHead />}>
+        <Tile size="full">
+          <Nothing words={`${w.empty.title}. ${w.empty.body}`} start={{ words: w.empty.start, href: '/plan/schedule' }} />
+        </Tile>
+      </TilePage>
+    </Named>
   );
 }
 

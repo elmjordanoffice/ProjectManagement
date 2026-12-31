@@ -48,6 +48,7 @@ describe('where the frame says a person is', () => {
     expect(here('/plan/documents')).toEqual({ space: 'plan', page: 'contract' });
     expect(here('/plan/documents/0f3')).toEqual({ space: 'plan', page: 'contract', inside: true });
     expect(here('/plan/stakeholders')).toEqual({ space: 'plan', page: 'team' });
+    expect(here('/run/not-heard')).toEqual({ space: 'run', page: 'commitments' });
     expect(here('/plan/rehearsal')).toEqual({ space: 'plan', page: 'risks', inside: true });
     expect(here('/plan/rehearsal/0f3')).toEqual({ space: 'plan', page: 'risks', inside: true });
     expect(here('/plan/what-if')).toEqual({ space: 'plan', page: 'schedule', inside: true });

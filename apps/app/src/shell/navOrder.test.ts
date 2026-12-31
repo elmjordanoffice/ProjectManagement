@@ -29,8 +29,8 @@ const menu = (role: NavRole, facts: NavFacts = reads) => spacesFor(asRole(role),
  */
 const BY_ROLE: Record<NavRole, string[]> = {
   // Report → Reports is the managers' always; Health and What the sponsor sees are theirs alone (decision E30; docs/reports-and-sponsor.md section 3).
-  manager: ['today', 'plan: schedule, whatIf, contract, documents, scope, plans, budget, team, stakeholders, risks, rehearsal, decisions', 'run: tasks, commitments, conversation, runDecisions, notHeard', 'report: reports, sponsorView, stages, health'],
-  co_manager: ['today', 'plan: schedule, whatIf, contract, documents, scope, plans, budget, team, stakeholders, risks, rehearsal, decisions', 'run: tasks, commitments, conversation, runDecisions, notHeard', 'report: reports, sponsorView, stages, health'],
+  manager: ['today', 'plan: schedule, whatIf, contract, documents, scope, plans, budget, team, stakeholders, risks, rehearsal, decisions', 'run: tasks, commitments, notHeard, conversation, runDecisions', 'report: reports, sponsorView, stages, health'],
+  co_manager: ['today', 'plan: schedule, whatIf, contract, documents, scope, plans, budget, team, stakeholders, risks, rehearsal, decisions', 'run: tasks, commitments, notHeard, conversation, runDecisions', 'report: reports, sponsorView, stages, health'],
   team: ['today', 'plan: schedule, documents, plans, team', 'run: tasks, commitments, conversation', 'report: stages'],
   // The sponsor is assigned no work, so their Run holds Commitments alone.
   sponsor: ['today', 'plan: schedule, documents, plans, team', 'run: commitments', 'report: stages'],
@@ -204,7 +204,7 @@ describe('Today across a person’s projects (docs/one-today.md sections 4.1 and
 describe('the lines of the menu (docs/spaces-and-registers.md section 3.3)', () => {
   it('are the pages that stand in no other one, in the order of the spaces', () => {
     for (const role of ['manager', 'co_manager'] as const) {
-      expect(menu(role), role).toEqual(['today', 'plan: schedule, contract, scope, plans, budget, team, risks, decisions', 'run: tasks, commitments, conversation, runDecisions, notHeard', 'report: reports, stages, health']);
+      expect(menu(role), role).toEqual(['today', 'plan: schedule, contract, scope, plans, budget, team, risks, decisions', 'run: tasks, commitments, conversation, runDecisions', 'report: reports, stages, health']);
     }
     // Whoever reads no Contract has Documents as a line of its own.
     expect(menu('team')).toEqual(['today', 'plan: schedule, documents, plans, team', 'run: tasks, commitments, conversation', 'report: stages']);
@@ -221,8 +221,8 @@ describe('the lines of the menu (docs/spaces-and-registers.md section 3.3)', () 
     }
   });
 
-  it('offer the rehearsal room, What if… and what the sponsor sees to the managers alone', () => {
-    for (const page of ['rehearsal', 'whatIf', 'sponsorView'] as const) for (const role of ROLES) expect(pagesFor(asRole(role), reads).includes(page), `${role}: ${page}`).toBe(role === 'manager' || role === 'co_manager');
+  it('offer the rehearsal room, What if…, what no word has come on and what the sponsor sees to the managers alone', () => {
+    for (const page of ['rehearsal', 'whatIf', 'notHeard', 'sponsorView'] as const) for (const role of ROLES) expect(pagesFor(asRole(role), reads).includes(page), `${role}: ${page}`).toBe(role === 'manager' || role === 'co_manager');
   });
 });
 
@@ -391,7 +391,7 @@ describe('Backlog and Sprint, by approach and by role', () => {
     for (const role of ['manager', 'co_manager', 'team', 'sponsor'] as const) expect(flowPages(role), role).toEqual(['backlog', 'flow']);
     for (const role of ['observer', 'none', 'client_rep', 'vendor_rep'] as const) expect(flowPages(role), role).toEqual([]);
     const run = spacesFor('manager', facts('flow', 'manager', {}, false)).find((s) => s.key === 'run')!;
-    expect(run.pages).toEqual(['flow', 'tasks', 'commitments', 'conversation', 'runDecisions', 'notHeard']);
+    expect(run.pages).toEqual(['flow', 'tasks', 'commitments', 'notHeard', 'conversation', 'runDecisions']);
     // On a project in sprints or step by step, no role is offered Flow.
     for (const choice of ['sprints', 'mixed', 'step_by_step'] as const) {
       for (const role of ROLES) expect(pagesFor(asRole(role), facts(choice, asRole(role))).includes('flow'), `${choice} ${role}`).toBe(false);
@@ -419,7 +419,7 @@ describe('Backlog and Sprint, by approach and by role', () => {
     expect(outline('manager', facts('sprints', 'manager'))).toEqual([
       'today',
       'plan: schedule, whatIf, backlog, contract, documents, scope, plans, budget, team, stakeholders, risks, rehearsal, decisions',
-      'run: sprint, tasks, commitments, conversation, runDecisions, notHeard',
+      'run: sprint, tasks, commitments, notHeard, conversation, runDecisions',
       'report: reports, sponsorView, stages, health',
     ]);
     expect(outline('team', facts('sprints', 'team'))).toEqual(['today', 'plan: schedule, backlog, documents, plans, team', 'run: sprint, tasks, commitments, conversation', 'report: stages']);

@@ -88,12 +88,12 @@ const planPages = (say: Say) => {
 /** What each has a line for in the demo project: the pages of Plan, and of Run and Report. */
 interface Offered {
   plan: (keyof ReturnType<typeof planPages>)[];
-  run: ('tasks' | 'commitments' | 'conversation' | 'decisions' | 'notHeard')[];
+  run: ('tasks' | 'commitments' | 'conversation' | 'decisions')[];
   report: ('reports' | 'stages' | 'health')[];
 }
 const MANAGER: Offered = {
   plan: ['schedule', 'contract', 'scope', 'plans', 'budget', 'team', 'risks', 'decisions'],
-  run: ['tasks', 'commitments', 'conversation', 'decisions', 'notHeard'],
+  run: ['tasks', 'commitments', 'conversation', 'decisions'],
   report: ['reports', 'stages', 'health'],
 };
 export const TEAM: Offered = { plan: ['schedule', 'documents', 'plans', 'team', 'decisions'], run: ['tasks', 'commitments', 'conversation', 'decisions'], report: ['stages'] };
@@ -103,7 +103,7 @@ export const GUEST: Offered = { plan: ['documents', 'team'], run: ['commitments'
 export function factsOf(say: Say, { plan, run, report }: Offered, more: Partial<FrameFacts> = {}): FrameFacts {
   const m = wordsOf(say);
   const pages = planPages(say);
-  const running = { tasks: m.nav.tasks, commitments: m.nav.commitments, conversation: m.conversation.title, decisions: m.money.nav.decisions, notHeard: m.notHeard.title };
+  const running = { tasks: m.nav.tasks, commitments: m.nav.commitments, conversation: m.conversation.title, decisions: m.money.nav.decisions };
   const reporting = { stages: m.nav.stages, reports: m.reports.page.title, health: m.sponsor.report.pages.health };
   return {
     around: { kind: 'project', name: 'Qamar patient portal', initials: 'QP', goLive: QAMAR },

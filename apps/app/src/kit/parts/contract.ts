@@ -244,7 +244,7 @@ export interface FilterProps<Id extends string = string> {
 export interface ViewsProps<Id extends string = string> {
   /** What they are, for a screen reader; "Views" where nothing better names them. */
   label?: string;
-  of: readonly { id: Id; words: string }[];
+  of: readonly { id: Id; words: string; /** How many wait in it. */ count?: number }[];
   shown: Id;
   onShow: (id: Id) => void;
   /** Under what a brief says, under the head of a page of tiles, or on a tool's one line beside its name. */

@@ -9,6 +9,7 @@ import { later, useSayWhen } from '../commitments/page/useSayWhen';
 import { piecesOf } from '../commitments/page/view';
 import { groupOf, logHeadline } from '../decisions/view';
 import { useNotHeard } from '../foresight/data';
+import { silencesOf } from '../foresight/heard/read';
 import { Loading, NotLoaded, PageHead, Tile, TilePage, useLook, useTilesInFrame } from '../kit';
 import { useTRPC } from '../lib/trpc';
 import { useDecisionLog } from '../money/data';
@@ -32,10 +33,16 @@ export function RunHome() {
   const run = spaces.find((s) => s.key === 'run');
   if (!run) return <Redirect href={LANDING as never} />;
   if (!run.home) return <Redirect href={run.href as never} />;
-  return <Home lines={run.lines} />;
+  return <Home lines={run.lines} silences={run.pages.find((page) => page.key === 'notHeard')} />;
 }
 
-function Home({ lines }: { lines: readonly PageItem[] }) {
+interface Pages {
+  lines: readonly PageItem[];
+  /** The view of Commitments that says what no word has come on, for whoever is offered it. */
+  silences: PageItem | undefined;
+}
+
+function Home(pages: Pages) {
   const { m } = useLook();
   const list = useCommitments();
   const plan = usePlan();
@@ -47,7 +54,7 @@ function Home({ lines }: { lines: readonly PageItem[] }) {
   const decisions = useDecisionLog();
   const { query: heard } = useNotHeard();
   const failed = [list, plan].find((q) => q.isError && !q.data);
-  if (list.data && plan.data && !decisions.isLoading && !heard.isLoading) return <Loaded data={list.data} plan={plan.data} readAt={new Date(list.dataUpdatedAt)} lines={lines} />;
+  if (list.data && plan.data && !decisions.isLoading && !heard.isLoading) return <Loaded data={list.data} plan={plan.data} readAt={new Date(list.dataUpdatedAt)} {...pages} />;
   return (
     <TilePage head={<PageHead title={m.nav.spaces.run} />}>
       <Tile size="full">{failed ? <NotLoaded error={failed.error} onRetry={() => void failed.refetch()} /> : <Loading blocks={[{ kind: 'title' }, { kind: 'drawing', height: 340 }, { kind: 'button' }]} />}</Tile>
@@ -55,7 +62,7 @@ function Home({ lines }: { lines: readonly PageItem[] }) {
   );
 }
 
-function Loaded({ data, plan, readAt, lines }: { data: CommitmentsData; plan: PlanSnapshot; readAt: Date; lines: readonly PageItem[] }) {
+function Loaded({ data, plan, readAt, lines, silences }: Pages & { data: CommitmentsData; plan: PlanSnapshot; readAt: Date }) {
   const { locale } = useLook();
   const { projectRole } = useSession();
   const manages = useManages();
@@ -70,7 +77,9 @@ function Loaded({ data, plan, readAt, lines }: { data: CommitmentsData; plan: Pl
   const [looking, setLooking] = useState(false);
   const soon = later(data.today, SOON);
   const unheard = (heard.data?.lines ?? []).flatMap((l) => (l.kind === 'commitment' && l.neededOn <= soon && !l.asked ? (pieces.byId.get(l.recordId) ?? []) : [])).filter((c) => c.state !== 'late' && c.state !== 'done');
-  const all = lines.map(usePageOf(data, plan.tasks, pieces, cw));
+  const pageOf = usePageOf(data, plan.tasks, pieces, cw);
+  const all = lines.map(pageOf);
+  const silent = silences && pageOf(silences);
   const lead = leadOf(pieces, unheard.length);
   return (
     <RunView
@@ -86,7 +95,7 @@ function Loaded({ data, plan, readAt, lines }: { data: CommitmentsData; plan: Pl
       contract={contractDays(plan.tasks)}
       // Commitments is behind the tile that draws them, so only a project with none has it among the other pages.
       lines={all}
-      pages={all.filter((p) => p.key !== 'commitments' || lead.kind === 'none')}
+      pages={[...all.filter((p) => p.key !== 'commitments' || lead.kind === 'none'), ...(silent?.holds ? [silent] : [])]}
       updated={w.updatedAt(readAt)}
       moved={moved ? { words: w.movedSince(moved.count, moved.since), onPress: () => setLooking(true) } : null}
     >
@@ -105,6 +114,7 @@ function usePageOf(data: CommitmentsData, tasks: PlanSnapshot['tasks'], pieces: 
   const marks = useQuery(useTRPC().conversation.marks.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && readsTeamChannel({ orgRole, projectRole }) })).data;
   const decisions = useDecisionLog().data;
   const { query: heard } = useNotHeard();
+  const silences = silencesOf(heard.data?.lines ?? []);
   return (page) => {
     const line = page.line?.(m, locale, { approves: projectRole === 'manager' }) ?? null;
     const at: RunPage = { key: page.key, name: page.label(m), href: page.href, line, fact: line ? { words: line, needs: false } : null };
@@ -112,7 +122,7 @@ function usePageOf(data: CommitmentsData, tasks: PlanSnapshot['tasks'], pieces: 
       const counts = startedCounts(tasks, data.commitments, pieces);
       return { ...at, fact: { words: w.startedLine(w.startedParts(counts).count), needs: false }, holds: { is: 'tasks', counts } };
     }
-    if (page.key === 'commitments') return { ...at, fact: { words: cw.openOf(pieces.all.filter((c) => c.state !== 'done').length), needs: false } };
+    if (page.key === 'commitments') return { ...at, fact: silences.length ? { words: w.heardCount(silences.length), needs: true } : { words: cw.openOf(pieces.all.filter((c) => c.state !== 'done').length), needs: false } };
     if (page.key === 'conversation') {
       if (!marks) return { ...at, fact: null };
       const { mentions, waiting } = marks;
@@ -126,10 +136,7 @@ function usePageOf(data: CommitmentsData, tasks: PlanSnapshot['tasks'], pieces: 
       const fact = { words: logHeadline({ locale, today: decisions.today }, waiting).lines.join(' '), needs: waiting.length > 0 };
       return { ...at, line, fact, holds: { is: 'decisions', ...decisionDays(decisions.decisions.map((d) => ({ ...d, question: questionOf(locale, d), chosen: d.chosen && optionLabel(locale, d.chosen) })), decisions.today, decisions.canDecide) } };
     }
-    if (page.key === 'notHeard' && heard.data) {
-      const lines = heard.data.lines.map((l) => ({ key: l.key, name: l.kind === 'party' && l.party ? l.party.name : l.name, last: l.lastWordOn }));
-      return { ...at, line: w.notHeard(lines), fact: { words: w.heardCount(lines.length), needs: lines.length > 0 }, holds: { is: 'heard', lines } };
-    }
+    if (page.key === 'notHeard' && silences.length) return { ...at, holds: { is: 'heard', lines: silences.map(({ line: l }) => ({ key: l.key, name: l.kind === 'party' && l.party ? l.party.name : l.name, last: l.lastWordOn })) } };
     return at;
   };
 }

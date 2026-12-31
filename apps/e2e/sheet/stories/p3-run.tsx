@@ -49,13 +49,13 @@ function Run({ manages = true, dated = false, asked = [], unheard = 0, moved = f
   const pages: RunPage[] = [
     ...(sprint ? [{ key: 'sprint', name: m.agile.pages.sprint, line: m.agile.sprint.question, fact: quiet(m.agile.sprint.question), href: '/run/sprint' }] : []),
     { key: 'tasks', name: m.nav.tasks, line: null, fact: quiet(w.startedLine(w.startedParts(counts).count)), href: '/run/tasks', holds: { is: 'tasks', counts } },
-    { key: 'commitments', name: m.nav.commitments, line: m.nav.pageLines.commitments, fact: quiet(cw.openOf(pieces.all.filter((c) => c.state !== 'done').length)), href: '/run/commitments' },
+    { key: 'commitments', name: m.nav.commitments, line: m.nav.pageLines.commitments, fact: manages ? { words: w.heardCount(lines.length), needs: true } : quiet(cw.openOf(pieces.all.filter((c) => c.state !== 'done').length)), href: '/run/commitments' },
     { key: 'conversation', name: m.conversation.title, line: m.conversation.pageLine, fact: manages ? { words: todayTalkWords(locale, TODAY).lineOf('waits', 3), needs: true } : quiet(todayTalkWords(locale, TODAY).nothing), href: '/run/conversation' },
     { key: 'runDecisions', name: m.money.nav.decisions, line: w.decisionsOf({ lookBack: 1, open: 0, decides: manages, withSponsor: 2, sponsor: omar }), fact: { words: headlines.decisions.due({ locale, today: TODAY }, { n: 2, by: '2027-03-24' }).lines.join(' '), needs: true }, href: '/run/decisions', holds: { is: 'decisions', days, asks: manages || dated } },
-    { key: 'notHeard', name: m.notHeard.title, line: w.notHeard(lines), fact: { words: w.heardCount(lines.length), needs: true }, href: '/run/not-heard', holds: { is: 'heard', lines } },
   ];
-  // The team hears nothing of who has said nothing, and the sponsor has no tasks and no team channel.
-  const offered = pages.filter(({ key }) => (manages ? true : dated ? key === 'commitments' || key === 'runDecisions' : key !== 'notHeard'));
+  // The sponsor has no tasks and no team channel, and the managers alone hear of who has said nothing: a view of Commitments, with a tile of its own.
+  const offered = pages.filter(({ key }) => !dated || key === 'commitments' || key === 'runDecisions');
+  const silences: RunPage[] = manages ? [{ key: 'notHeard', name: m.notHeard.title, line: m.notHeard.question, fact: null, href: '/run/not-heard', holds: { is: 'heard', lines } }] : [];
   useTilesInFrame({ name: m.nav.spaces.run });
   return (
     <RunView
@@ -70,7 +70,7 @@ function Run({ manages = true, dated = false, asked = [], unheard = 0, moved = f
       onOpen={() => undefined}
       contract={contractDays(plan)}
       lines={offered}
-      pages={offered.filter(({ key }) => key !== 'commitments')}
+      pages={[...offered.filter(({ key }) => key !== 'commitments'), ...silences]}
       updated={w.updatedAt(new Date())}
       moved={moved ? { words: w.movedSince(2, '2027-03-05'), onPress: () => undefined } : null}
     />

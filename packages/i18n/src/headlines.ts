@@ -945,7 +945,7 @@ export const headlines = {
   unheard: {
     /** All of it is due from the client's side, and nothing is recorded from it for that many days. */
     silent: form<{ days: number }>(
-      ({ days }) => [days === 1 ? 'No word for a day' : `No word for ${inLine(days, 'day', 'days')}`, 'from the client'],
+      ({ days }) => ['Client silent', days === 1 ? 'for a day' : `for ${inLine(days, 'day', 'days')}`],
       ({ days }) => ['لا خبر من العميل', `منذ ${counted(days, DAY_OF)}`],
     ),
     /** Word was expected by now and none is recorded. */

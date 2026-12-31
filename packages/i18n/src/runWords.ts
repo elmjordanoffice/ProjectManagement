@@ -5,7 +5,7 @@
 import { askDateWords } from './askDateWords';
 import { secondCount } from './counts';
 import { formatDate, formatNumber, interpolate, intlTag, pluralise, type Locale, type Plural } from './format';
-import { firstName, isolateName, joinList, personName } from './names';
+import { firstName, joinList, personName } from './names';
 
 const plural = (p: Plural): Plural => p;
 
@@ -37,7 +37,7 @@ const words = {
     next: 'Next dates',
     tasks: { planned: plural({ one: 'was planned to start by now', other: 'were planned to start by now' }), line: plural({ one: '1 planned to start by now', other: '{count} planned to start by now' }), none: 'None was planned to start by now', parts: { done: 'Done', onTrack: 'On track', late: 'Past their dates', held: 'Held up', risk: 'At risk' } },
     decisions: { lookBack: plural({ one: '{count} to look back on today', other: '{count} to look back on today' }), make: '{count} to make', open: '{count} still open', yours: '{count} for you to answer', with: '{count} with {name}', sponsor: '{count} with the sponsor', none: 'None is waiting', note: { lookBack: 'How did it turn out?', make: 'Yours to decide', open: 'Still open', mine: 'Yours to answer', named: '{name} decides', sponsor: 'The sponsor decides' } },
-    heard: { since: '{name} since {date}', never: '{name}, no word yet', and: plural({ one: '{first}, and 1 more', other: '{first}, and {count} more' }), none: 'Nothing is waiting for word', count: plural({ one: '{count} waits for word', other: '{count} wait for word' }), last: 'Last word on {date}' },
+    heard: { count: plural({ one: '{count} waits for word', other: '{count} wait for word' }), last: 'Last word on {date}' },
     unheard: { said: 'No word yet', why: plural({ one: 'Nobody has said when it will land', other: 'Nobody has said when they will land' }), go: 'See what to ask about' },
     kept: 'Kept {date}',
     none: { body: 'A task with an owner and a date is a commitment. They come from the Schedule.', go: 'Open the Schedule' },
@@ -68,7 +68,7 @@ const words = {
     next: 'المواعيد التالية',
     tasks: { line: plural({ one: 'مهمة خُطط لبدئها حتى الآن', two: 'مهمتان خُطط لبدئهما حتى الآن', few: '{count} مهام خُطط لبدئها حتى الآن', many: '{count} مهمة خُطط لبدئها حتى الآن', other: '{count} مهمة خُطط لبدئها حتى الآن' }), planned: plural({ one: 'التزام خُطط لبدئه حتى الآن', two: 'التزامان خُطط لبدئهما حتى الآن', few: 'التزامات خُطط لبدئها حتى الآن', many: 'التزامًا خُطط لبدئها حتى الآن', other: 'التزام خُطط لبدئها حتى الآن' }), none: 'لم يحن بدء أي منها بعد', parts: { done: 'المنجزة', onTrack: 'حسب الخطة', late: 'تجاوزت مواعيدها', held: 'المعطّلة', risk: 'المعرّضة للخطر' } },
     decisions: { lookBack: plural({ one: 'قرار واحد للمراجعة اليوم', two: 'قراران للمراجعة اليوم', few: '{count} قرارات للمراجعة اليوم', many: '{count} قرارًا للمراجعة اليوم', other: '{count} قرار للمراجعة اليوم' }), make: '{count} بانتظار اتخاذها', open: '{count} لم تُحسم بعد', yours: '{count} بانتظار ردك', with: '{count} لدى {name}', sponsor: '{count} لدى الراعي', none: 'لا قرارات منتظرة', note: { lookBack: 'كيف كانت نتيجته؟', make: 'بانتظار قرارك', open: 'لم يُحسم بعد', mine: 'بانتظار ردك', named: 'القرار لدى {name}', sponsor: 'القرار لدى الراعي' } },
-    heard: { since: '{name} منذ {date}', never: '{name} بلا خبر بعد', and: plural({ one: '{first}، وواحد آخر', two: '{first}، واثنان آخران', few: '{first}، و{count} أخرى', many: '{first}، و{count} أخرى', other: '{first}، و{count} أخرى' }), none: 'لا شيء ينتظر خبرًا', count: plural({ one: 'واحد بانتظار خبر', two: 'اثنان بانتظار خبر', other: '{count} بانتظار خبر' }), last: 'آخر خبر {date}' },
+    heard: { count: plural({ one: 'واحد بانتظار خبر', two: 'اثنان بانتظار خبر', other: '{count} بانتظار خبر' }), last: 'آخر خبر {date}' },
     unheard: { said: 'لا خبر بعد', why: plural({ one: 'لم يُعرف بعد متى يُنجَز', two: 'لم يُعرف بعد متى يُنجَزان', other: 'لم يُعرف بعد متى تُنجَز' }), go: 'عرض ما يُسأل عنه' },
     kept: 'أُوفي به {date}',
     none: { body: 'كل مهمة لها مسؤول وموعد التزام، ومصدرها الجدول الزمني.', go: 'فتح الجدول الزمني' },
@@ -176,7 +176,7 @@ export function runWords(locale: Locale, today: string) {
     decisionNote: (is: 'lookBack' | 'make' | 'open' | 'asked', of: { name: string; me: boolean } | null) =>
       is !== 'asked' ? w.decisions.note[is] : of?.me ? w.decisions.note.mine : of ? interpolate(w.decisions.note.named, { name: personName(locale, firstName(of.name)) }) : w.decisions.note.sponsor,
     nobodySaid: (n: number) => pluralise(locale, w.unheard.why, n),
-    heardCount: (n: number) => (n ? pluralise(locale, w.heard.count, n) : w.heard.none),
+    heardCount: (n: number) => pluralise(locale, w.heard.count, n),
     lastWord: (on: string | null) => (on ? interpolate(w.heard.last, { date: day(on) }) : w.unheard.said),
     decisionsOf: ({ lookBack, open, decides, withSponsor, sponsor }: { lookBack: number; open: number; /** The reader decides them. */ decides: boolean; withSponsor: number; sponsor: { name: string | null; me: boolean } | null }) =>
       some([
@@ -184,13 +184,6 @@ export function runWords(locale: Locale, today: string) {
         open > 0 && of(decides ? w.decisions.make : w.decisions.open, open),
         withSponsor > 0 && (sponsor?.me ? of(w.decisions.yours, withSponsor) : sponsor?.name ? interpolate(w.decisions.with, { count: count(withSponsor), name: personName(locale, firstName(sponsor.name)) }) : of(w.decisions.sponsor, withSponsor)),
       ]) || w.decisions.none,
-    /** Who or what nothing has been heard of, the first by name and how many more. */
-    notHeard: (lines: readonly { name: string; last: string | null }[]) => {
-      const [first] = lines;
-      if (!first) return w.heard.none;
-      const said = first.last ? interpolate(w.heard.since, { name: isolateName(locale, first.name), date: day(first.last) }) : interpolate(w.heard.never, { name: isolateName(locale, first.name) });
-      return lines.length === 1 ? said : pluralise(locale, w.heard.and, lines.length - 1, { first: said });
-    },
   };
 }
 

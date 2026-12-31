@@ -88,7 +88,7 @@ export const PAGE_HREF: Record<Section, string> = {
 const IN_SPACE: Record<Space, readonly Section[]> = {
   today: ['today', 'sponsorHome'],
   plan: ['schedule', 'whatIf', 'backlog', 'contract', 'documents', 'scope', 'plans', 'budget', 'team', 'stakeholders', 'risks', 'rehearsal', 'decisions'],
-  run: ['sprint', 'flow', 'tasks', 'commitments', 'conversation', 'runDecisions', 'notHeard'],
+  run: ['sprint', 'flow', 'tasks', 'commitments', 'notHeard', 'conversation', 'runDecisions'],
   report: ['reports', 'sponsorView', 'stages', 'health'],
 };
 
@@ -102,6 +102,7 @@ const HELD: Partial<Record<Section, { in: Section; as: 'view' | 'opens' }>> = {
   documents: { in: 'contract', as: 'view' },
   stakeholders: { in: 'team', as: 'view' },
   rehearsal: { in: 'risks', as: 'opens' },
+  notHeard: { in: 'commitments', as: 'view' },
   sponsorView: { in: 'reports', as: 'opens' },
 };
 
