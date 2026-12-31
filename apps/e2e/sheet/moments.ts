@@ -78,6 +78,8 @@ const leftOver = async (page: Page, css: string) => {
   if (!(await nothingLeft(page)) || (await crossing(page)).comes !== 1) return 'something of it is left';
   return (await late(page, css)).every(({ seen }) => seen) ? null : 'the late days are not seen where they landed';
 };
+/** Each late task on Today in its order there, and how many days of it are drawn. */
+const lateTasks = (page: Page) => page.locator('#main [data-late-days]').evaluateAll((all) => all.map((one) => ({ id: (one as HTMLElement).dataset.lateDays!, days: one.querySelectorAll('rect').length })));
 /** All the ticks of a task together, from the first to the last of them. */
 const together = (ticks: Place[]): Place => ({ x: Math.min(...ticks.map(({ x }) => x)), y: Math.min(...ticks.map(({ y }) => y)), end: Math.max(...ticks.map(({ end }) => end)), foot: Math.max(...ticks.map(({ foot }) => foot)) });
 
@@ -90,15 +92,22 @@ const between: Check[] = [
       await hold(page);
       const days = await late(page, TICKS);
       if (days.length < 20) return `Today has ${days.length} late days`;
+      const tasks = await lateTasks(page);
       await goTo(page, '/plan');
       const there = await crosses(page);
       if ('wrong' in there) return `there, ${there.wrong}`;
       if (furthest(there.first.ticks, days) > 1) return 'they don’t start where they stand on Today';
       const over = await leftOver(page, ENDS);
       if (over) return `there, ${over}`;
-      const ends = await late(page, ENDS);
-      const [one, two] = [there.last.ticks.slice(0, 24), there.last.ticks.slice(24)].map(together);
-      if (furthest([one!, two!], ends.slice(0, 2)) > 1.5) return 'they don’t lie where their bars end';
+      if (there.last.ticks.length !== days.length) return `${days.length} days leave Today, and ${there.last.ticks.length} come`;
+      let from = 0;
+      for (const task of tasks) {
+        const mine = there.last.ticks.slice(from, (from += task.days));
+        const [end] = await late(page, `[data-line="${task.id}"] ${ENDS}`);
+        if (!end) return `the bar of ${task.id} has no late end`;
+        const off = furthest([together(mine)], [end]);
+        if (off > 1.5) return `the ${task.days} days of ${task.id} lie ${off.toFixed(1)} points from where its bar ends`;
+      }
       await goTo(page, '/today');
       const back = await crosses(page);
       if ('wrong' in back) return `back, ${back.wrong}`;
@@ -297,7 +306,11 @@ const answers = (reading: 'plan' | 'today', width: number): Check => ({
     if (reading === 'today') await read(pick(lang, 'From today', 'من اليوم'));
     await page.waitForTimeout(600);
     const grip = await gripOf(page, lang);
-    await takes(page, grip);
+    // Taken up without a day to either side.
+    await page.mouse.move(grip.x, grip.y);
+    await page.mouse.down();
+    await page.mouse.move(grip.x, grip.y + 6);
+    await page.waitForTimeout(600);
     if (reading === 'plan' && (await footOf(page))) return 'it answers before the bar has come to another day';
     await brings(page, grip, 44);
     await page.waitForTimeout(600);
@@ -432,6 +445,32 @@ const slides: Check[] = [
       return (await lanes()).some((one) => one.bar !== 1) ? 'a bar is still quieter once it is let go' : null;
     },
   },
+  ...[100, 200].map((text): Check => ({
+    ...phone,
+    text,
+    name: `moment: on a phone the row in the hand keeps its place, clear of the bar and of its own day, while the rows over it say theirs, text at ${text}%`,
+    run: async (page, lang) => {
+      const way = lang === 'ar' ? -1 : 1;
+      const { at, hand } = await thumb(page);
+      const stands = () =>
+        page.evaluate(() => {
+          const [row, day] = ['[data-lifted]', '[data-bubble="words"]'].map((one) => document.querySelector(one)!.getBoundingClientRect());
+          return { top: Math.round(row!.top), foot: Math.round(row!.bottom), day: Math.round(day!.top), dayFoot: Math.round(day!.bottom) };
+        });
+      await hand.down(at);
+      await page.waitForTimeout(1200);
+      const up = await stands();
+      await hand.to({ x: at.x + 142 * way, y: at.y }, 10, () => page.waitForTimeout(16));
+      await page.waitForTimeout(900);
+      const now = await stands();
+      const bar = await footOf(page);
+      if (Math.abs(now.top - up.top) > 1) return `it goes from ${up.top} to ${now.top}`;
+      if (!bar || now.foot > bar.y) return `it ends at ${now.foot}, and the bar begins at ${bar?.y}`;
+      if (now.day < 0 || (now.dayFoot > now.top + 2 && now.day < now.foot - 2) || now.dayFoot > bar.y) return `its day stands from ${now.day} to ${now.dayFoot}, the row from ${now.top} to ${now.foot} and the bar from ${bar.y}`;
+      await hand.up();
+      return null;
+    },
+  })),
   {
     ...phone,
     name: 'moment: on a phone a finger that goes on before a row has lifted scrolls the page',
@@ -485,6 +524,33 @@ const moving: Check[] = [
       if (put[HELD!]!.says !== words || put[HELD!]!.words !== 1) return `put down it says “${put[HELD!]!.says}”, and in the hand “${words}”`;
       if (put[HELD!]!.says === before.rows[HELD!]!.says) return 'nothing was moved';
       return allDown(page);
+    },
+  },
+  {
+    ...plan,
+    name: 'moment: a bar that is pulled to the paper’s end stays in sight, and the paper ends there',
+    run: async (page, lang) => {
+      const paper = () =>
+        page.evaluate(() => {
+          const surface = document.querySelector<HTMLElement>('[data-line]')!.closest<HTMLElement>('[role="region"]')!;
+          const { left, right } = surface.getBoundingClientRect();
+          return { left, right, wide: surface.scrollWidth };
+        });
+      await page.waitForTimeout(600);
+      const grip = await gripOf(page, lang);
+      const { left, right, wide } = await paper();
+      await takes(page, grip);
+      await brings(page, grip, grip.way > 0 ? right - 6 - grip.x : grip.x - left - 6);
+      await page.waitForTimeout(1500);
+      const now = await paper();
+      if (now.wide > wide + 1) return `the paper was ${wide} wide and is ${now.wide}`;
+      const { x, end } = row(await carried(page), HELD);
+      if (Math.min(end, right) - Math.max(x, left) < 8) return `the bar stands from ${Math.round(x)} to ${Math.round(end)}, and the paper from ${Math.round(left)} to ${Math.round(right)}`;
+      await page.keyboard.press('Escape');
+      await page.mouse.up();
+      await page.waitForTimeout(900);
+      const over = await nothingHeld(page);
+      return over && `this is left: ${over}`;
     },
   },
   {
