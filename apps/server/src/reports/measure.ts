@@ -48,6 +48,8 @@ export const ONE_PAGE_ACROSS: Sheet = { ...ACROSS, top: 9, side: 13, bottom: 8, 
 const MM_PER_POINT = 25.4 / 72;
 /** The height of a line, of its letters' size: Arabic needs more, for its marks above and below. */
 export const LEADING = { en: { text: 1.45, head: 1.24, fact: 1.3 }, ar: { text: 1.55, head: 1.4, fact: 1.4 } } as const;
+/** In Word a line is never lower than its letters' own height, which Arabic ones have more of. */
+export const WORD_LEADING = { en: LEADING.en, ar: { text: 1.55, head: 1.5, fact: 1.5 } } as const;
 
 /** The widths of Inter's heavier letters, of their size: the letters that share one, from the narrowest to the widest. */
 const LATIN: readonly (readonly [number, string])[] = [
@@ -112,6 +114,21 @@ export function endOf(part: Extract<PaperPart, { kind: 'dates' | 'rows' }>, shee
   return Math.min(widest, mostEnd(sheet));
 }
 
+/** How wide the head of a table's last column is on one line. */
+const headOf = (part: Extract<PaperPart, { kind: 'dates' | 'rows' }>, sheet: Sheet) => (part.cols.quiet ? 0 : lineWidth(part.cols.end, sheet.cols) * 1.08);
+/** A head that no last column is made wide enough for: it takes two lines. */
+const LONG_HEAD = 28;
+
+/**
+ * The same column in Word, whose cells hold their words where the browser lets a head run past its own: it is as wide as its head
+ * too, or as half of one that would take too much from the names.
+ */
+export function wordEndOf(part: Extract<PaperPart, { kind: 'dates' | 'rows' }>, sheet: Sheet): number {
+  const end = endOf(part, sheet);
+  const head = headOf(part, sheet);
+  return end && Math.max(end, head <= LONG_HEAD ? head : head * 0.62);
+}
+
 /** Whether what stands at the end of every row has its line whole, or is wider than its column and breaks. */
 export const endWhole = (part: Extract<PaperPart, { kind: 'dates' | 'rows' }>, sheet: Sheet): boolean => endOf(part, sheet) < mostEnd(sheet);
 
@@ -119,8 +136,9 @@ export const endWhole = (part: Extract<PaperPart, { kind: 'dates' | 'rows' }>, s
  * The height of each line across the sheet's grid that a paper takes, in the order they come: its title, its opening, and of every
  * part its heading, the heads of its columns, its rows and what stands under them (exports/paper/html.ts sets them the same way).
  */
-function linesOf(paper: ReportPaper, sheet: Sheet): number[] {
-  const leading = LEADING[paper.language];
+function linesOf(paper: ReportPaper, sheet: Sheet, word: boolean): number[] {
+  // Side by side in Word the two languages have lines of one height.
+  const leading = word ? WORD_LEADING[sheet.halves === 2 ? 'ar' : paper.language] : LEADING[paper.language];
   const column = columnOf(sheet);
   const names = column - sheet.days - sheet.gap;
   const lines = (n: number, points: number, by: number = leading.text) => n * points * MM_PER_POINT * by;
@@ -132,14 +150,14 @@ function linesOf(paper: ReportPaper, sheet: Sheet): number[] {
       case 'dates':
       case 'rows': {
         const inset = part.kind === 'dates' ? sheet.line : 0;
-        const end = endOf(part, sheet);
+        const end = (word ? wordEndOf : endOf)(part, sheet);
         const beside = names - inset - (end ? end + sheet.gap : 0);
         const row = (r: PaperRow) => {
           const name = `${r.name}${r.state ? `  ${r.state.text}` : ''}`;
           return sheet.row + 0.25 + Math.max(words(r.day.text, sheet.days, sheet.text, true), words(name, beside, sheet.text, true) + words(textOf(r.note), beside), end && !endWhole(part, sheet) ? words(textOf(r.end), end) : 0);
         };
         // The heads of the columns stand on the heading's own line, and under what is said of the part where something is.
-        const cols = part.cols.quiet ? 0.4 : part.lead ? lines(1, sheet.cols) + sheet.underHeading : 0;
+        const cols = part.cols.quiet ? 0.4 : part.lead ? lines(1, sheet.cols) + sheet.underHeading : word && end && headOf(part, sheet) > LONG_HEAD ? lines(2, sheet.cols) - lines(1, sheet.heading) : 0;
         const rows = part.rows.flatMap((r, i) => [
           ...(part.kind === 'dates' && part.fold?.before === i ? [sheet.row + 0.25 + lines(1, sheet.text)] : []),
           ...(part.kind === 'dates' && part.now.before === i ? [lines(1, 9, 1.25)] : []),
@@ -184,8 +202,8 @@ function linesOf(paper: ReportPaper, sheet: Sheet): number[] {
 }
 
 /** The height of a paper on a sheet, or of both languages side by side: each of their lines is as high as the higher half. */
-export function heightOf(papers: readonly ReportPaper[], sheet: Sheet): number {
-  const halves = papers.map((p) => linesOf(p, sheet));
+export function heightOf(papers: readonly ReportPaper[], sheet: Sheet, word = false): number {
+  const halves = papers.map((p) => linesOf(p, sheet, word));
   const [one, two] = halves;
   const sum = (n: readonly number[]) => n.reduce((a, b) => a + b, 0);
   const content = two && one!.length === two.length ? sum(one!.map((h, i) => Math.max(h, two[i]!))) : Math.max(...halves.map(sum));
@@ -216,4 +234,28 @@ export function sheetFor(papers: readonly ReportPaper[], one: boolean): Sheet {
   const [wide, close] = papers.length === 2 ? [ACROSS, ONE_PAGE_ACROSS] : [PAPER, ONE_PAGE];
   if (one) return close;
   return [0, 0.25, 0.5, 0.75, 1].map((way) => between(wide, close, way)).find((sheet) => fitsOn(papers, sheet)) ?? wide;
+}
+
+/** Everything on a sheet smaller by one part, but for its margins. */
+const smaller = (sheet: Sheet, by: number): Sheet => {
+  const { width, height, top, side, bottom, halves, between: apart, ...rest } = sheet;
+  return { width, height, top, side, bottom, halves, between: apart, ...(Object.fromEntries(Object.entries(rest).map(([key, n]) => [key, n * by])) as typeof rest) };
+};
+
+/**
+ * The sheet that a paper is set on in Word, and whether that is a single page. Nobody sees Word's pages before they are opened, so
+ * a part of the page is kept in hand: a paper is set closer, and one that must be a single page smaller, until it fits with that
+ * much to spare.
+ */
+export function wordSheetFor(papers: readonly ReportPaper[], one: boolean): { sheet: Sheet; single: boolean } {
+  const IN_HAND = 0.96;
+  const [wide, close] = papers.length === 2 ? [ACROSS, ONE_PAGE_ACROSS] : [PAPER, ONE_PAGE];
+  const closest: Sheet = { ...close, aboveTitle: close.aboveTitle * 0.5, abovePart: close.abovePart * 0.75, row: close.row * 0.75, aboveQuiet: close.aboveQuiet * 0.75 };
+  const ways = [
+    ...(one ? [] : [0, 0.25, 0.5, 0.75].map((way) => between(wide, close, way))),
+    ...[0, 0.25, 0.5, 0.75, 1].map((way) => between(close, closest, way)),
+    ...(one ? [0.975, 0.95, 0.925, 0.9, 0.85, 0.8].map((by) => smaller(closest, by)) : []),
+  ];
+  const sheet = ways.find((way) => heightOf(papers, way, true) <= roomOf(way) * IN_HAND);
+  return sheet ? { sheet, single: true } : { sheet: one ? ways.at(-1)! : wide, single: one };
 }

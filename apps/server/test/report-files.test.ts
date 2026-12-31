@@ -160,7 +160,9 @@ describe('the nine files of the approved client progress report (C2)', { timeout
     const layout = readDocxLayout((await download(url)).bytes);
     const text = layout.paragraphs.map((p) => p.text).join('\n');
     expect(text).toContain('Edited by hand by Hana Aziz. Almodeer computed SAR\u00a0374,400.');
-    expect(text).toContain('Sources');
+    // Every source once, in one sentence at the foot of the paper.
+    expect(text.match(/The figures come from: /g)).toHaveLength(1);
+    for (const source of ['the Schedule and its contract dates', 'the finish forecast of 10 March 2027', 'budget lines and the Schedule’s progress']) expect(text.toLowerCase()).toContain(source.toLowerCase());
     // The logo heads it; its drawings are the forecast, the milestone track and the budget: no ring.
     expect(layout.pictures.map((p) => p.alt)).toEqual([
       'Sarab Systems',

@@ -4,10 +4,8 @@
  * charts) in one language, or in English and Arabic block by block for "both side by side". Report
  * composition maps a report's content onto this; this module turns it into files:
  *
- * - PDF from the report's paper (exports/paper), the sheet its page in the app and its live link show;
- *   it carries a chosen template's branding;
- * - Word in Almodeer's own layout, through the same ExportDoc pipeline as every other export
- *   (`exportDocOf`), side by side on A4 across for both languages;
+ * - PDF and Word from the report's paper (exports/paper), the sheet its page in the app and its live link
+ *   show, side by side on A4 across for both languages; they carry a chosen template's branding;
  * - PowerPoint, one slide per heading, two columns for both languages (`reportDeck`);
  * - an organisation's Word or PowerPoint template, filled (reportTemplates.ts).
  *
@@ -18,8 +16,9 @@
 import { type PptxBlock, type PptxDeck, type PptxParagraph, type PptxSlide, writePptx } from '@almodeer/documents';
 import { interpolate, lineDirection, messages, type Locale } from '@almodeer/i18n';
 import { paperPdf } from './paper/pdf';
+import { paperDocx } from './paper/word';
 import { namesOn, paperVersions, type PaperVersion } from './paper/versions';
-import { directedRuns, officeSvg, renderDocx, renderDocxPair, withPngs, type ExportBlock, type ExportBranding, type ExportDoc, type PdfRenderer } from './render';
+import { directedRuns, officeSvg, type ExportBranding, type PdfRenderer } from './render';
 import { CHART_FIELD, CHART_WIDTH, drawReportChart, type ReportChart } from './reportCharts';
 import { audienceMayCarry, type BlockField, type ReportAudience, type TextField } from './reportFields';
 
@@ -125,47 +124,6 @@ export const editedNote = (language: Locale, edited: NonNullable<ReportFigure['e
 
 /** The period line under the title. */
 export const periodLine = (v: ReportVersion) => interpolate(messages(v.language).reportFiles.period, { period: v.period });
-
-/**
- * A version as an ExportDoc for Word and PDF: a section per heading, figures with their notes and
- * end-note numbers, charts drawn at `chartWidth`, and the end notes as a last section.
- */
-export function exportDocOf(v: ReportVersion, options: { chartWidth: number; landscape: boolean; branding: ExportBranding | null }): ExportDoc {
-  const notes = noteNumbers(v);
-  const sections: ExportDoc['sections'] = [];
-  let current: ExportDoc['sections'][number] = { heading: '', blocks: [] };
-  const push = (b: ExportBlock) => current.blocks.push(b);
-  for (const b of v.blocks) {
-    switch (b.type) {
-      case 'heading':
-        if (current.heading || current.blocks.length > 0) sections.push(current);
-        current = { heading: b.text, blocks: [] };
-        break;
-      case 'paragraph':
-        push({ type: 'paragraph', text: b.text, sources: null });
-        break;
-      case 'list':
-        push({ type: 'list', items: b.items.map((text) => ({ text, sources: null })) });
-        break;
-      case 'table':
-        push({ type: 'table', header: b.header, rows: b.rows });
-        break;
-      case 'figures':
-        push({ type: 'figures', rows: b.figures.map((f) => ({ label: f.label, value: f.value, note: f.edited ? editedNote(v.language, f.edited) : null, ref: notes.get(f) ?? null })) });
-        break;
-      case 'chart': {
-        const drawn = drawReportChart(b.chart, options.chartWidth, v.language);
-        push({ type: 'visual', svg: drawn.svg, alt: b.chart.alt, width: drawn.width, height: drawn.height });
-        break;
-      }
-    }
-  }
-  if (current.heading || current.blocks.length > 0) sections.push(current);
-  if (notes.size > 0) {
-    sections.push({ heading: messages(v.language).reportFiles.sources, blocks: [{ type: 'list', items: [...notes].map(([f, n]) => ({ text: `[${n}] ${f.source}`, sources: null })) }] });
-  }
-  return { language: v.language, title: v.title, meta: [periodLine(v), ...v.meta], sections, footer: v.footer, landscape: options.landscape, branding: options.branding };
-}
 
 // ---------------------------------------------------------------------------------------------
 // PowerPoint.
@@ -286,7 +244,7 @@ export interface RenderedReport {
   html: string | null;
 }
 
-/** The organisation's logo as an ExportDoc's branding, with a template's colour, header and footer when one is chosen. */
+/** The organisation's logo, with a template's colour, header and footer when one is chosen. */
 export function brandingOf(report: ReportDocument, template: { accent: string | null; header: string | null; footer: string | null } | null): ExportBranding | null {
   if (!report.logo && !template) return null;
   return { logo: report.logo, accent: template?.accent ?? null, header: template?.header ?? null, footer: template?.footer ?? null };
@@ -294,24 +252,18 @@ export function brandingOf(report: ReportDocument, template: { accent: string | 
 
 /**
  * Writes a report in Almodeer's own layout. `branding` carries a chosen template's colour, header and
- * footer onto the PDF; Word and PowerPoint in Almodeer's layout show the logo only.
+ * footer onto the PDF and the Word file; slides in Almodeer's layout show the logo only.
  */
 export async function renderReport(report: ReportDocument, format: ReportFormat, pdf: PdfRenderer, branding: ExportBranding | null = brandingOf(report, null)): Promise<RenderedReport> {
   assertAudience(report);
-  const pair = report.versions.length > 1;
   if (format === 'pptx') {
     const charts = deckCharts(report);
     const pngs = new Map<string, Uint8Array>();
     for (const c of charts) if (!pngs.has(c.svg)) pngs.set(c.svg, new Uint8Array(await pdf.png(c.svg, c.width, c.height)));
     return { bytes: writePptx(reportDeck(report, pngs)), html: null };
   }
-  if (format === 'docx') {
-    const docs = report.versions.map((v) => exportDocOf(v, { chartWidth: pair ? CHART_WIDTH.pageColumn : CHART_WIDTH.page, landscape: pair, branding: brandingOf(report, null) }));
-    const drawn = await Promise.all(docs.map((d) => withPngs(d, pdf)));
-    const bytes = pair ? await renderDocxPair(drawn[0]!, drawn[1]!) : await renderDocx(drawn[0]!);
-    return { bytes: new Uint8Array(bytes), html: null };
-  }
   const dress = { ...namesOn(report), logo: report.logo, accent: branding?.accent ?? null, header: branding?.header ?? null, footer: branding?.footer ?? null };
+  if (format === 'docx') return { bytes: new Uint8Array(await paperDocx(paperVersions(report), dress, report.onePage ?? false, pdf)), html: null };
   const { bytes, html } = await paperPdf(paperVersions(report), dress, report.onePage ?? false, pdf);
   return { bytes: new Uint8Array(bytes), html };
 }

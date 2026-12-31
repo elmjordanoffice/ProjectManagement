@@ -112,7 +112,7 @@ export const onPaperEn = {
     bothFaster: 'The first at the pace so far, the second if the rest goes to plan.',
     unknown: 'Not known yet',
     budgetIs: 'The budget is {budget}.',
-    spentTo: 'By {date} {spent} was spent for work worth {work}.',
+    spentTo: 'By\u00a0{date} {spent} was spent for work worth {work}.',
     spent: '{spent} was spent for work worth {work}.',
     /** Only on papers of more than one page. */
     rate: '{unit} of work has cost {cost}.',

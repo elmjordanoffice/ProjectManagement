@@ -141,12 +141,20 @@ export function readPptx(bytes: Uint8Array): ReadSlide[] {
 // ---------------------------------------------------------------------------------------------
 // Word.
 
+/** A table's own name and what is said of its columns, which only whoever hears the file meets, and its first row where the table has a head. */
+export interface ReadWordTable extends ReadTable {
+  name: string;
+  description: string;
+  head: ReadParagraph[] | null;
+}
+
 export interface ReadDocxLayout {
   /** Every paragraph of the body in document order, those in tables and text boxes included. */
   paragraphs: ReadParagraph[];
   headers: ReadParagraph[][];
   footers: ReadParagraph[][];
   pictures: ReadPicture[];
+  tables: ReadWordTable[];
 }
 
 function wordParagraph(p: XmlElement): ReadParagraph {
@@ -167,7 +175,22 @@ function wordParagraph(p: XmlElement): ReadParagraph {
   return { text: runs.map((r) => r.text).join(''), rtl: bidi ? on(bidi.attrs['w:val']) : false, runs };
 }
 
-/** A Word file's paragraphs with their direction, its headers and footers, and its pictures. */
+/** One paragraph for each cell, a table inside a cell left out. */
+function wordTable(table: XmlElement): ReadWordTable {
+  const properties = firstChild(table, 'w:tblPr');
+  const said = (name: string) => firstChild(properties, name)?.attrs['w:val'] ?? '';
+  const bidi = firstChild(properties, 'w:bidiVisual');
+  const rows = childElements(table, 'w:tr');
+  const cells = (row: XmlElement) =>
+    childElements(row, 'w:tc').map((cell) => {
+      const paragraphs = childElements(cell, 'w:p').map(wordParagraph);
+      return { text: paragraphs.map((p) => p.text).join('\n'), rtl: paragraphs.some((p) => p.rtl), runs: paragraphs.flatMap((p) => p.runs) };
+    });
+  const head = rows[0] && firstChild(firstChild(rows[0], 'w:trPr'), 'w:tblHeader');
+  return { rtl: bidi ? on(bidi.attrs['w:val']) : false, name: said('w:tblCaption'), description: said('w:tblDescription'), rows: rows.map(cells), head: head && on(head.attrs['w:val']) ? cells(rows[0]!) : null };
+}
+
+/** A Word file's paragraphs with their direction, its headers and footers, its pictures and its tables. */
 export function readDocxLayout(bytes: Uint8Array): ReadDocxLayout {
   const files = unzipSync(bytes);
   const main = 'word/document.xml';
@@ -185,5 +208,5 @@ export function readDocxLayout(bytes: Uint8Array): ReadDocxLayout {
     const described = docPr ? firstChild(docPr, 'wp:docPr')?.attrs.descr : undefined;
     return { ...read, alt: described ?? read.alt };
   });
-  return { paragraphs, headers: partParagraphs('header'), footers: partParagraphs('footer'), pictures };
+  return { paragraphs, headers: partParagraphs('header'), footers: partParagraphs('footer'), pictures, tables: descendants(root, 'w:tbl').map(wordTable) };
 }

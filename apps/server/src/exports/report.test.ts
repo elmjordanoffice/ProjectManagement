@@ -12,8 +12,9 @@ import { countPdfImages, readDocxLayout, readPdf, readPptx } from '@almodeer/doc
 import { formatDate, formatMoneyMinor } from '@almodeer/i18n';
 import { sampleReport, sampleVersion } from '../../test/fixtures/sample-report';
 import { readBackDocx, readBackReport, expectedCharts, expectedTexts, timesSaid } from './readBack';
-import { PdfRenderer, renderHtml } from './render';
-import { assertAudience, exportDocOf, renderReport, type ReportDocument, type ReportFormat } from './report';
+import { paperVersions, type PaperVersion } from './paper/versions';
+import { PdfRenderer } from './render';
+import { assertAudience, renderReport, type ReportDocument, type ReportFormat } from './report';
 import { CHART_WIDTH, type ReportChart } from './reportCharts';
 
 const pdf = new PdfRenderer();
@@ -148,22 +149,28 @@ describe('the read-back check', { timeout: 120_000 }, () => {
   });
 });
 
-describe('figures, notes and the audience', () => {
-  it('prints a figure edited by hand with the value Almodeer computed beside it, and sources as numbered end notes', () => {
-    const doc = exportDocOf(sampleVersion('en', 'sponsor'), { chartWidth: CHART_WIDTH.page, landscape: false, branding: null });
-    const figures = doc.sections.flatMap((s) => s.blocks).find((b) => b.type === 'figures');
+describe('figures, notes and the audience', { timeout: 60_000 }, () => {
+  it('prints a figure edited by hand with the value Almodeer computed beside it, and says what the figures are from', async () => {
+    const report = sampleReport('en');
+    const [{ paper }] = paperVersions(report) as [PaperVersion];
+    const figures = paper.parts.flatMap((p) => (p.kind === 'pieces' ? p.pieces : [])).find((p) => p.kind === 'figures');
     const sar = (minor: string) => formatMoneyMinor('en', minor, 2, 'SAR');
+    const edited = `Edited by hand by Hana Aziz. Almodeer computed ${sar('37440000')}.`;
     expect(figures).toMatchObject({
       rows: [
-        { label: 'Budget', value: sar('360000000'), note: null, ref: 1 },
-        { label: 'Spent', value: sar('40650000'), note: null, ref: 2 },
-        { label: 'Work done', value: sar('38000000'), note: `Edited by hand by Hana Aziz. Almodeer computed ${sar('37440000')}.`, ref: 3 },
-        { label: 'If costs carry on', value: sar('390865385'), note: null, ref: 4 },
+        { label: 'Budget', value: { text: sar('360000000') }, note: null },
+        { label: 'Spent', value: { text: sar('40650000') }, note: null },
+        { label: 'Work done', value: { text: sar('38000000') }, note: edited },
+        { label: 'If costs carry on', value: { text: sar('390865385') }, note: null },
       ],
     });
-    expect(doc.sections.at(-1)).toEqual({ heading: 'Sources', blocks: [{ type: 'list', items: expect.arrayContaining([{ text: '[3] Budget lines and the Schedule’s progress', sources: null }]) }] });
-    expect(doc.meta[0]).toBe('Period: 1 to 10 March 2027');
-    expect(renderHtml(doc)).toContain(`Edited by hand by Hana Aziz. Almodeer computed ${sar('37440000')}.`);
+    expect(paper.notes).toHaveLength(1);
+    expect(paper.notes[0]).toMatch(/budget lines and the Schedule’s progress/i);
+    expect(paper.period).toBe('1 to 10 March 2027');
+    for (const text of [edited, paper.notes[0]!, paper.period]) {
+      expect(timesSaid(readDocxLayout((await renderReport(report, 'docx', pdf)).bytes).paragraphs, text), text).toBe(1);
+      expect((await renderReport(report, 'pdf', pdf)).html!.replaceAll('&nbsp;', ' '), text).toContain(text);
+    }
   });
 
   it('refuses a team report that carries the budget, and two languages whose blocks differ', () => {

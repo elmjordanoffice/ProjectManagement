@@ -53,9 +53,9 @@ function expect(text: string, v: ReportVersion): ExpectedText {
   return { text, language: v.language, rtl: lineDirection(text, v.language === 'ar' ? 'rtl' : 'ltr') === 'rtl' };
 }
 
-/** Every text a file in Almodeer's own layout must hold, for each version: a PDF its paper's, Word and PowerPoint their blocks'. */
+/** Every text a file in Almodeer's own layout must hold, for each version: a PDF and a Word file their paper's, slides their blocks'. */
 export function expectedTexts(report: ReportDocument, format: ReportFormat): ExpectedText[] {
-  if (format === 'pdf') return paperVersions(report).flatMap((p, i) => paperTexts(p).map((text) => expect(text, report.versions[i]!)));
+  if (format !== 'pptx') return paperVersions(report).flatMap((p, i) => paperTexts(p).map((text) => expect(text, report.versions[i]!)));
   return report.versions.flatMap((v) => {
     const out = [expect(v.title, v), expect(periodLine(v), v), ...v.meta.map((m) => expect(m, v))];
     for (const b of v.blocks) {
@@ -86,7 +86,7 @@ export async function expectedCharts(report: ReportDocument, format: ReportForma
   const pair = report.versions.length > 1;
   const width = format === 'pptx' ? (pair ? CHART_WIDTH.slideColumn : CHART_WIDTH.slide) : pair ? CHART_WIDTH.pageColumn : CHART_WIDTH.page;
   const charts: ExpectedChart[] = [];
-  const papers = format === 'pdf' ? paperVersions(report) : null;
+  const papers = format === 'pptx' ? null : paperVersions(report);
   for (const [i, v] of report.versions.entries()) {
     for (const chart of papers ? paperCharts(papers[i]!.paper) : v.blocks.flatMap((b) => (b.type === 'chart' ? [b.chart] : []))) {
       const drawn = drawReportChart(chart, width, v.language);
@@ -128,7 +128,9 @@ const braces = (texts: readonly string[]): ReadBackProblem[] => texts.filter((t)
 /** Reads a Word file back against what it must hold. */
 export function readBackDocx(bytes: Uint8Array, texts: readonly ExpectedText[], charts: readonly ExpectedChart[]): ReadBackProblem[] {
   const layout = readDocxLayout(bytes);
-  const all = [...layout.paragraphs, ...layout.headers.flat(), ...layout.footers.flat()];
+  // A table's name and what its columns hold are there for whoever hears it, in the table's own direction.
+  const heard = layout.tables.flatMap((t) => [t.name, t.description].filter(Boolean).map((text) => ({ text, rtl: t.rtl, runs: [] })));
+  const all = [...layout.paragraphs, ...layout.headers.flat(), ...layout.footers.flat(), ...heard];
   return [...checkParagraphs(all, texts), ...braces(all.map((p) => p.text)), ...checkPictures(layout.pictures, charts)];
 }
 

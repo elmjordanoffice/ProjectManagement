@@ -10,11 +10,12 @@ const packages = createRequire(import.meta.url);
 
 /** One face of one of the two families, as the file a document embeds. */
 const FILES = {
-  latin: { 400: 'inter/400Regular/Inter_400Regular.ttf', 500: 'inter/500Medium/Inter_500Medium.ttf', 600: 'inter/600SemiBold/Inter_600SemiBold.ttf' },
+  latin: { 400: 'inter/400Regular/Inter_400Regular.ttf', 500: 'inter/500Medium/Inter_500Medium.ttf', 600: 'inter/600SemiBold/Inter_600SemiBold.ttf', 700: 'inter/700Bold/Inter_700Bold.ttf' },
   arabic: {
     400: 'ibm-plex-sans-arabic/400Regular/IBMPlexSansArabic_400Regular.ttf',
     500: 'ibm-plex-sans-arabic/500Medium/IBMPlexSansArabic_500Medium.ttf',
     600: 'ibm-plex-sans-arabic/600SemiBold/IBMPlexSansArabic_600SemiBold.ttf',
+    700: 'ibm-plex-sans-arabic/700Bold/IBMPlexSansArabic_700Bold.ttf',
   },
 } as const;
 export type Script = keyof typeof FILES;
