@@ -971,6 +971,8 @@ describe('writing leaves no trace', () => {
         'search_memory', 'archive_items', 'add_archive_file', 'delete_project',
         // The files of a removed comment go the way a message's do: their keys are written down for the sweep, and nothing is read (migration 0185).
         'let_removed_files_go',
+        // A report's replaced file goes the way a removed comment's does: its key is written down for the sweep, and nothing is read (migration 0210).
+        'keep_linked_file', 'keep_report_file', 'let_report_file_go',
         // So do those of a project that was never started (migration 0211).
         'let_new_project_file_go',
       ].sort();

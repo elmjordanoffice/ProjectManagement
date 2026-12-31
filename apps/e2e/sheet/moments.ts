@@ -1287,7 +1287,7 @@ const questions: Check[] = [
       await hold(page);
       await asks(page);
       for (let i = 0; i < 8; i += 1) await step(page);
-      await page.locator('#main').getByRole('button', { name: pick(lang, 'See what waits', 'عرض ما ينتظر') }).first().click();
+      await page.locator('#main').getByRole('button', { name: lang === 'ar' ? /عرض ما ينتظر$/ : /See what waits$/ }).first().click();
       return page.waitForSelector('[role="dialog"], [role="complementary"]', { timeout: 3000 }).then(() => null, () => 'the press is lost');
     },
   },

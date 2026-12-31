@@ -3,13 +3,18 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { addCalendarDays, type AcceptedMilestone, type Confidence, type DecisionOutcome, type Matter, type OpenQuestion } from '@almodeer/domain';
 import type { AppRouterInputs } from '@almodeer/server/router';
 import { useCommitments } from '../commitments/data';
+import { useAsksBack } from '../commitments/page/useAsks';
 import { vibrate } from '../kit/vibrate';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { useMatters } from '../matters/data';
-import { useRefreshMoney } from '../money/data';
+import { useRefreshLiving } from '../living/data';
+import { useRefreshMoney, type ChangeItem } from '../money/data';
 import { usePlanActions } from '../plan/actions';
 import { useCalendar, usePlan } from '../plan/data';
 import { refreshFromPlan } from '../plan/refresh';
+import type { Entry } from '../registers/data';
+import { refreshRegisters } from '../registers/refresh';
+import type { PartyAnswer } from '../task/useTask';
 import type { MovePreview } from './manager/moves';
 
 /** What an answer to a question sends besides its words. */
@@ -54,7 +59,9 @@ export function useDayActs(projectId: string, today: string) {
   const client = useTRPCClient();
   const qc = useQueryClient();
   const plan = usePlanActions();
+  const asksBack = useAsksBack();
   const rereadDecisions = useRefreshMoney();
+  const rereadLiving = useRefreshLiving();
   const change = <I, O>(kind: string, run: (input: I) => Promise<O>, reread: () => unknown = () => undefined) => ({
     // A change with a name of its own is heard on its way back, and what needs the person is read again then, once (lib/query.ts).
     mutationKey: [['today', kind]],
@@ -64,7 +71,7 @@ export function useDayActs(projectId: string, today: string) {
     onSuccess: () => void reread(),
   });
   const ask = useMutation(change('ask', (input: { taskIds: string[]; inPerson: boolean }) => client.notHeard.askForDate.mutate({ projectId, ...input }), () => qc.invalidateQueries(trpc.notHeard.pathFilter())));
-  const unask = useMutation(change('unask', (answerIds: string[]) => client.notHeard.takeBack.mutate({ projectId, answerIds }), () => qc.invalidateQueries(trpc.notHeard.pathFilter())));
+  const unask = useMutation(change('unask', (answerIds: string[]) => asksBack(projectId, answerIds), () => qc.invalidateQueries(trpc.notHeard.pathFilter())));
   const answer = useMutation(
     change(
       'answer',
@@ -122,6 +129,13 @@ export function useDayActs(projectId: string, today: string) {
   );
   const progress = useMutation(change('progress', (input: { taskId: string; version: number; status: AcceptedMilestone['recorded']['status'] | 'done'; percent?: number }) => client.tasks.updateProgress.mutate(input), () => refreshFromPlan(qc, trpc)));
   const offer = useMutation(change('offer', (stands: boolean) => (stands ? client.rehearsal.offerAgain : client.rehearsal.dismissOffer).mutate({ projectId }), () => qc.invalidateQueries(trpc.rehearsal.pathFilter())));
+  const rereadRegisters = () => refreshRegisters(qc, trpc);
+  const entryStands = useMutation(change('entryStands', (input: Omit<AppRouterInputs['registers']['setStatus'], 'note'>) => client.registers.setStatus.mutate({ ...input, note: null }), rereadRegisters));
+  const entryDay = useMutation(change('entryDay', (input: Pick<AppRouterInputs['registers']['change'], 'entryId' | 'version' | 'entry' | 'fields'>) => client.registers.change.mutate(input), rereadRegisters));
+  const rereadDelivery = () => Promise.all([rereadLiving(), refreshFromPlan(qc, trpc)]);
+  const partySaid = useMutation(change('partySaid', (input: AppRouterInputs['acceptance']['record']) => client.acceptance.record.mutate(input), rereadDelivery));
+  const partyUnsaid = useMutation(change('partyUnsaid', (input: { id: string; version: number }) => client.acceptance.takeBack.mutate({ ...input, what: 'answer' }), rereadDelivery));
+  const answerBy = useMutation(change('answerBy', (input: AppRouterInputs['changes']['setAssessBy']) => client.changes.setAssessBy.mutate(input), rereadDecisions));
   const remind = useMutation(change('remind', (input: { id: string; on: boolean }) => client.decisions.remind.mutate(input), () => qc.invalidateQueries(trpc.decisions.pathFilter())));
 
   return {
@@ -166,6 +180,61 @@ export function useDayActs(projectId: string, today: string) {
     dismissRehearsal: async () => {
       await offer.mutateAsync(false);
       return () => offer.mutateAsync(true);
+    },
+    /** Says that an entry is over, as often as it is done again, and gives the way back each time. */
+    endEntry: ({ id, version: seen, status }: Entry, over: string) => {
+      let version = seen;
+      const set = async (to: string) => {
+        ({ version } = await entryStands.mutateAsync({ entryId: id, version, status: to, reviewed: false, reviewOn: null }));
+      };
+      return async () => {
+        await set(over);
+        return () => set(status);
+      };
+    },
+    /** Says that a risk was looked at today, and when it is next. A review is kept with its day, so there is no way back from here. */
+    reviewEntry: async ({ id, version }: Entry, next: string) => {
+      await entryStands.mutateAsync({ entryId: id, version, status: null, reviewed: true, reviewOn: next });
+      return null;
+    },
+    /** Gives an issue or a dependency another day, as often as it is done again, and gives the way back each time. */
+    moveEntry: ({ id, version: seen, kind, dueOn }: Entry, day: string) => {
+      let version = seen;
+      const set = async (on: string | null) => {
+        ({ version } = await entryDay.mutateAsync({ entryId: id, version, ...(kind === 'dependency' ? { fields: { neededBy: on } } : { entry: { reviewOn: on } }) }));
+      };
+      return async () => {
+        await set(day);
+        return () => set(dueOn);
+      };
+    },
+    /** Gives a request another day to be answered by, as often as it is done again, and gives the way back each time. One that had no day keeps the one it was given. */
+    moveRequest: ({ id, version: seen, assessBy: was }: Pick<ChangeItem, 'id' | 'version' | 'assessBy'>, day: string) => {
+      let version = seen;
+      const set = async (on: string) => {
+        ({ version } = await answerBy.mutateAsync({ id, version, assessBy: on }));
+      };
+      return async () => {
+        await set(day);
+        return was ? () => set(was) : null;
+      };
+    },
+    /**
+     * What a party answered to a delivery, which was written down in the task's panel: gives the way back, as often as it is done
+     * again. A delivery that was accepted stands, so it has none.
+     */
+    partyAnswered: ({ id, version: since, answer: said }: PartyAnswer) => {
+      let version = since;
+      let written = true;
+      return async () => {
+        if (said.kind !== 'defects') return null;
+        if (!written) ({ version } = await partySaid.mutateAsync({ id, version, answer: said }));
+        written = true;
+        return async () => {
+          ({ version } = await partyUnsaid.mutateAsync({ id, version }));
+          written = false;
+        };
+      };
     },
     outcome: (id: string, version: number, turned: DecisionOutcome) => outcome.mutateAsync({ id, version, outcome: turned }),
     remind: async (id: string) => {

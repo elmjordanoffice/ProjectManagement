@@ -1,5 +1,5 @@
 import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
-import { archivePageWords, asLine, closurePaperWords, interpolate, paperWords, reportPaperWords } from '@almodeer/i18n';
+import { archivePageWords, asLine, closurePaperWords, interpolate, paperWords, partsWords, reportPaperWords } from '@almodeer/i18n';
 import { restored } from './benefits-fixture';
 import { approvedDaysAgo } from './database-clock';
 import { drawn, trpc, USERS, whole } from './helpers';
@@ -242,10 +242,10 @@ const noted = (says: (w: ReturnType<typeof words>) => string) => async (p: Page,
   await toTop(note);
 };
 /** The words the pack opens with, once their stale note is settled, as a manager does who keeps the words. */
-const opening = (says: (w: ReturnType<typeof words>) => string) => async (p: Page, ar: boolean) => {
+const opening = (says: (w: ReturnType<typeof words>, demo: string) => string) => async (p: Page, ar: boolean) => {
   await pack(1)(p, ar);
   await main(p).getByRole('button', { name: words(ar).note.stale.keep, exact: true }).click();
-  await expect(beside(p, says(words(ar)))).toBeVisible();
+  await expect(beside(p, says(words(ar), partsWords(localeOf(ar)).demo.mark))).toBeVisible();
 };
 /** Opens a panel of the pack's by its button, and gives it. */
 async function panel(p: Page, ar: boolean, button: string, title: string): Promise<Locator> {
@@ -441,7 +441,15 @@ export function closureShots(): ClosureShot[] {
       before: (p) => rewriteAnswer(p, 'closurePack.get', (d) => ({ ...(d as object), letter: { ...((d as { letter: object }).letter ?? {}), drafting: false, ended: { en: 'failed', ar: 'failed' } } })),
       ready: opening((w) => w.note.failed),
     },
-    { name: 'pack-letter-edited', signedIn: true, as: 'hana', path: editedLetter, project: at('draft'), ready: opening((w) => w.note.deputyPart) },
+    {
+      name: 'pack-letter-edited',
+      signedIn: true,
+      as: 'hana',
+      path: editedLetter,
+      project: at('draft'),
+      // The line ends with the mark of what was written by hand for the demo.
+      ready: opening((w, demo) => `${w.note.deputyPart} ${demo}`),
+    },
     // Approved: the sheet with how it is given beside it, its lower parts, and each of the panels.
     { name: 'pack-approved', signedIn: true, as: 'hana', path: pagePath('approved'), project: at('approved'), ready: pack(1, given) },
     { name: 'pack-document-payments', signedIn: true, as: 'hana', path: pagePath('approved'), project: at('approved'), ready: section('payments') },

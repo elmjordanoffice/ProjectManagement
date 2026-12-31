@@ -1,10 +1,11 @@
-import { MutationCache, QueryCache, QueryClient, onlineManager, type Query } from '@tanstack/react-query';
+import { MutationCache, QueryCache, QueryClient, onlineManager, type InvalidateOptions, type InvalidateQueryFilters, type Query, type QueryKey } from '@tanstack/react-query';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 import type { PersistedClient, Persister } from '@tanstack/react-query-persist-client';
 import { useSyncExternalStore } from 'react';
 import superjson from 'superjson';
 import { forgetDrafts } from '../drafts/store';
 import { ends, failed, kept, sentBy, unseen, type PressIn } from './fromPanel';
+import { beside } from './beside';
 import { onChangeEnded } from './heard';
 import { forgetAllButWaiting, forgetKept, forgetOthers, isKeptFor } from './kept';
 import { kv } from './kv';
@@ -36,7 +37,14 @@ const SETTLES_MS = 5_000;
 /** The press in a panel that sent a change. */
 const presses = new WeakMap<object, PressIn>();
 
-export const queryClient: QueryClient = new QueryClient({
+/** Whoever asks for something again waits until it is there, except inside a turn of Undo (`beside.ts`). */
+class Answers extends QueryClient {
+  override invalidateQueries<TaggedQueryKey extends QueryKey = QueryKey>(filters?: InvalidateQueryFilters<TaggedQueryKey>, options?: InvalidateOptions): Promise<void> {
+    return beside(super.invalidateQueries(filters, options));
+  }
+}
+
+export const queryClient: QueryClient = new Answers({
   queryCache: new QueryCache({ onError: staysRead }),
   mutationCache: new MutationCache({
     onError: (error, _variables, _context, mutation) => {

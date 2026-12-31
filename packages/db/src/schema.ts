@@ -1467,7 +1467,10 @@ export const reportFigure = pgTable('report_figure', {
   ...versioned,
 });
 
-/** A live link to a report. `token_hash` has no select grant for the app role. */
+/**
+ * A live link to a report, for the company and the audience it was made for: it shows whatever was approved last. `token_hash` has
+ * no select grant for the app role, and neither has the approval its last opening showed, which is for the log.
+ */
 export const reportLink = pgTable('report_link', {
   id: uuid('id').primaryKey(),
   orgId: uuid('org_id').notNull(),
@@ -1483,6 +1486,48 @@ export const reportLink = pgTable('report_link', {
   openCount: integer('open_count').notNull().default(0),
   firstOpenedAt: ts('first_opened_at'),
   lastOpenedAt: ts('last_opened_at'),
+  audience: reportAudience('audience'),
+  toPartyId: uuid('to_party_id'),
+  shownApprovalId: uuid('shown_approval_id'),
+});
+
+/** The first file made of an approved report in one format and language, given again from then on (decision E184). */
+export const reportFile = pgTable('report_file', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  reportId: uuid('report_id').notNull(),
+  approvalId: uuid('approval_id').notNull(),
+  format: text('format').notNull(),
+  language: documentLanguage('language').notNull(),
+  templateId: uuid('template_id'),
+  forLink: boolean('for_link').notNull().default(false),
+  fileKey: text('file_key').notNull(),
+  sha256: char('sha256', { length: 64 }).notNull(),
+  madeAt: ts('made_at').notNull().defaultNow(),
+});
+
+/** What a report said when it was approved, while it is open again: what its live links show meanwhile. */
+export const reportReopened = pgTable('report_reopened', {
+  reportId: uuid('report_id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  approvalId: uuid('approval_id').notNull(),
+  title: text('title').notNull(),
+  language: documentLanguage('language').notNull(),
+  periodFrom: date('period_from'),
+  periodTo: date('period_to'),
+  content: jsonb('content').notNull(),
+  logoKey: text('logo_key'),
+});
+
+/** An approval that somebody may have read, by a file or by a live link: the version after it says that it replaces it. */
+export const reportGiven = pgTable('report_given', {
+  approvalId: uuid('approval_id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  reportId: uuid('report_id').notNull(),
+  firstAt: ts('first_at').notNull().defaultNow(),
 });
 
 /** A custom report saved by a manager, run under the access of whoever opens it. */

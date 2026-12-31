@@ -4,6 +4,7 @@ import { askDateWords, type Locale, type TaskPanelWords } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import type { AskedHow } from '../commitments/page/asks';
 import { wroteKey } from '../commitments/page/dateLetter';
+import { useAsksBack } from '../commitments/page/useAsks';
 import { kept } from '../lib/kept';
 import { useTRPCClient } from '../lib/trpc';
 import { useDid } from '../state/history';
@@ -29,6 +30,7 @@ interface AskingOf {
 /** Asking the owners of late work for the day it lands: in the app, by a letter, or in person. Kept with the task's panel, whichever part of it is shown. */
 export function useAsking({ projectId, today, locale, w, standing, refresh }: AskingOf) {
   const client = useTRPCClient();
+  const takeBack = useAsksBack();
   const did = useDid();
   const { user } = useSession().me;
   const says = askDateWords(locale);
@@ -56,7 +58,7 @@ export function useAsking({ projectId, today, locale, w, standing, refresh }: As
       const press = did(
         saidOf(list),
         async () => {
-          await client.notHeard.takeBack.mutate({ projectId, answerIds });
+          await takeBack(projectId, answerIds);
           setUndo(null);
         },
         async () => {

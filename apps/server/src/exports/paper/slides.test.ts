@@ -6,7 +6,7 @@ import type { ContentBlock, ListBlock, ReportContent } from '../../reports/conte
 import { titleIn } from '../../reports/frozen';
 import { layoutReport, reportTitle } from '../../reports/layout';
 import { papersOf } from '../../reports/onPaper';
-import { clientSample, sponsorSample } from '../../reports/paperSample';
+import { clientSample, corrected, sponsorSample } from '../../reports/paperSample';
 import { PdfRenderer } from '../render';
 import type { PaperDress } from './html';
 import { paperPptx } from './slides';
@@ -49,6 +49,16 @@ describe('a report’s paper as slides', { timeout: 60_000 }, () => {
     const shared = (await file([sponsor.en!])).slides;
     expect(shared.map((s) => s.title)).toEqual(['For Omar Saleh, sponsor', 'What we need from you', 'The dates', 'What could make it worse']);
     expect(shared[1]!.paragraphs.map((p) => p.text)).toContain('The finish and the cost');
+  });
+
+  it('says on its first slide that it was corrected, and which version it replaces', async () => {
+    for (const of of [[client.en!], [client.ar!], [client.en!, client.ar!], [sponsor.en!]]) {
+      const { slides, xml } = await file(corrected(of));
+      const said = slides[0]!.paragraphs.map((p) => plain(p.text));
+      for (const { language } of of) expect(said).toContain(language === 'ar' ? 'نسخة مصحّحة في 10 مارس 2027، تحلّ محل نسخة 3 مارس.' : 'Corrected on 10 March 2027. This version replaces the one of 3 March.');
+      expect(slides).toHaveLength((await file(of)).slides.length);
+      expect(lowest(xml[0]!)).toBeLessThanOrEqual(640);
+    }
   });
 
   it('is nowhere called a page, in the file’s own title neither', async () => {

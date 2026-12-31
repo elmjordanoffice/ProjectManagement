@@ -17,6 +17,9 @@ export type Recipient = Parameters<Client['reportDelivery']['markSent']['mutate'
 /** Something added to the report, or taken out of it. */
 export type Change = { of: 'block'; key: BlockKey } | { of: 'entry'; ids: string[] } | { of: 'custom'; id: string } | { of: 'part'; key: SprintPart };
 
+/** What the links of a reopened report do once it is approved: they show it, or they are stopped with the same press. */
+export type LinksThen = NonNullable<Parameters<Client['reports']['approve']['mutate']>[0]['links']>;
+
 /** What became of putting it in the report, or of taking it out, is kept by this. */
 export const putOf = (change: Change, adds: boolean) => `${adds ? 'in' : 'out'} ${JSON.stringify(change)}`;
 
@@ -43,7 +46,8 @@ export function useReportSteps(page: ManagedReport) {
   // Where another change came first, the page reads what it is now, for the reader to look at before they try again.
   const said = { onSuccess: refresh, onError: () => void refresh(), meta: { saysWhy: true } } as const;
   return {
-    approve: useMutation({ mutationFn: (includeOnPurpose: boolean) => client.reports.approve.mutate({ ...at, includeOnPurpose }), ...said }),
+    /** `links`: where one was given before the report was reopened and still opens. */
+    approve: useMutation({ mutationFn: (how: { includeOnPurpose: boolean; links?: LinksThen | undefined }) => client.reports.approve.mutate({ ...at, ...how }), ...said }),
     reopen: useMutation({ mutationFn: () => client.reports.reopen.mutate(at), ...said }),
     cancel: useMutation({ mutationFn: () => client.reports.cancel.mutate(at), ...said }),
     fresh: useMutation({ mutationFn: () => client.reports.composeAgain.mutate(at), ...said }),
@@ -56,6 +60,7 @@ export function useReportSteps(page: ManagedReport) {
     markSent: useMutation({ mutationFn: (how: { sentOn: string; share: ShareRole[]; recipients: Recipient[] }) => client.reportDelivery.markSent.mutate({ ...at, ...how }), ...said }),
     link: useMutation({ mutationFn: (days: number) => client.reportDelivery.makeLink.mutate({ id: page.id, days }), ...said }),
     stop: useMutation({ mutationFn: (linkId: string) => client.reportDelivery.revokeLink.mutate({ linkId }), ...said }),
+    stopAll: useMutation({ mutationFn: async (ids: readonly string[]) => { for (const linkId of ids) await client.reportDelivery.revokeLink.mutate({ linkId }); }, ...said }),
     /** The same, made again later from the words that say what was done. */
     later: {
       figure: async (key: string, value: FigureValue) => (await client.reports.editFigure.mutate({ ...(await now()), key, value }), await refresh()),

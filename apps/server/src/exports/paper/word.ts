@@ -442,6 +442,7 @@ class Half {
         this.line(paper.title, { heading: 1, before: sheet.aboveTitle, start: at }),
         this.line(paper.period, { style: 'quiet', start: at }),
         ...(paper.to ? [this.line(paper.to, { style: 'quiet', start: at })] : []),
+        ...(paper.corrected ? [this.line(paper.corrected, { bold: true, start: at })] : []),
         ...(paper.head ? [this.line(paper.head, { style: 'opening', leading: 'head', before: sheet.aboveHead, start: at })] : []),
         ...(paper.sub ? [this.line(paper.sub, { style: 'sub', before: sheet.halves === 2 ? 1.6 : 3, start: at })] : []),
         ...paper.points.map((p, i) => this.line(p, { style: 'point', before: i === 0 ? 3 : 1.4, start: at, hang: 4 })),

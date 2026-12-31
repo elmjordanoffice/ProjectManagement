@@ -22,6 +22,7 @@ const Q5 = 'When was the app due to go live?';
 const Q6 = 'Who on the team is the slowest?';
 const Q7 = 'Write the client an email about the delay.';
 const Q8 = 'What do we know about scope disputes?';
+const Q10 = 'When will the app most likely finish?';
 
 const DEMO_MARK = 'Demo, written by hand';
 
@@ -79,6 +80,13 @@ test('H17: Hana asks across all her projects and reads each sentence over the qu
   await expect(page.getByText('2 sources you can read. Deputy can be wrong.')).toBeVisible();
   await expectDemo(answer);
   await expectAccessible(page);
+  // What an answer holds opens over search, and Escape closes that alone.
+  const more = answer.getByRole('button', { name: 'More for this question', exact: true });
+  await more.click();
+  await page.getByRole('menuitem', { name: 'Delete from my history', exact: true }).click({ trial: true });
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menuitem')).toHaveCount(0);
+  await expect(more).toBeFocused();
   // The clause opens the agreement at clause 4.1, the quoted words marked.
   await answer.getByRole('link', { name: /^Quoted from Clause 4\.1/ }).click();
   await expect(page).toHaveURL(/\/plan\/documents\/.+passage=.+quote=approve/);
@@ -113,7 +121,7 @@ test('H18: where Deputy gives no answer, the lines the search Ask ran found lead
   await page.context().close();
 });
 
-test('H19: Ask refuses to compare or rate people, and to draft, in the words code writes', async ({ browser }) => {
+test('H19: Ask refuses to compare or rate people, to draft, and to say what the records don’t hold, in the words code writes', async ({ browser }) => {
   const page = await open(browser, 'layla', DEMO.project);
   const person = await ask(page, Q6, 'This project', 'outcome');
   await expect(person.getByText('Almodeer doesn’t compare people')).toBeVisible();
@@ -123,8 +131,21 @@ test('H19: Ask refuses to compare or rate people, and to draft, in the words cod
   const draft = await ask(page, Q7, 'This project', 'outcome');
   await expect(draft.getByText('Deputy drafts mail on the page it is sent from')).toBeVisible();
   await draft.getByRole('link', { name: 'Not heard yet' }).click();
+  // It leads to the page, and search goes from over it.
+  await expect(searchField(page)).toHaveCount(0);
   await expectPage(page, 'Not heard yet');
+  // What the records don't hold: why there is no answer, and the page that says it.
+  const outside = await ask(page, Q10, 'This project', 'outcome');
+  await expect(outside.getByText('Deputy answers from the records only')).toBeVisible();
+  await expect(outside.getByText(/^The likely finish is on .*\.$/)).toBeVisible();
+  await outside.getByRole('link').click();
+  await expect(searchField(page)).toHaveCount(0);
+  await expect(page).toHaveURL(/\/report\/health$/);
   await page.context().close();
+  // A finished project has no likely finish left, so the same question is told the day it was done.
+  const hana = await open(browser, 'hana', qlr);
+  await expect((await ask(hana, Q10, 'This project', 'outcome')).getByText(/^Finished on \d+ \w+ 202\d/)).toBeVisible();
+  await hana.context().close();
 });
 
 test('H20: never more than the asker: Layla’s answer cites the organisation’s copy of the lesson alone, Yousef’s question on scope disputes finds clauses of the agreement and nothing else, Salma is offered no Ask, and Hana’s recent questions are hers alone', async ({ browser }) => {

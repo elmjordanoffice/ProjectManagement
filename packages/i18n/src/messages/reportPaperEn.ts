@@ -28,6 +28,26 @@ export const reportPaperEn = {
     waits: '{name} approves it',
     waitsAnyone: 'The project manager approves it',
   },
+  /**
+   * A link that was given before the report was reopened: what it shows until this version is approved, and from then on. `name` is whom
+   * the report is for, `who` where it is for no company.
+   */
+  link: {
+    who: { client: 'the client', sponsor: 'the sponsor', team: 'the team' },
+    title: 'What {name} sees meanwhile',
+    now: plural({
+      one: 'The version of {date}, by the link made on {made}. Once this one is approved, the link shows it instead.',
+      other: 'The version of {date}, by the {count} links made so far. Once this one is approved, they show it instead.',
+    }),
+    stop: plural({ one: 'Stop the link', other: 'Stop the links' }),
+    done: plural({ one: 'The link is stopped', other: 'The links are stopped' }),
+    /** Asked with the approval, over the two answers. */
+    ask: plural({ one: 'The link made on {made} for {name}', other: 'The {count} links made for {name}' }),
+    choices: { show: plural({ one: 'Shows this version from then on', other: 'Show this version from then on' }), stop: plural({ one: 'Stops opening', other: 'Stop opening' }) },
+    stopped: 'Whoever tries is told to ask {organisation} for a new one.',
+    /** Beside an approved report whose link was made before, and whose address is no longer known here. */
+    shows: plural({ one: 'The link made on {made} shows this version already.', other: 'The {count} links made before show this version already.' }),
+  },
   told: {
     approved: 'Approved. It can’t change now.',
     reopened: 'It’s a draft again',
@@ -164,7 +184,7 @@ export const reportPaperEn = {
   todays: { title: 'Today’s figures', body: 'What the records say now. The copy that was given on {date} stands as it was, and its opening words belong to it.', bodyNone: 'What the records say now. The opening words belong to the copy.', copy: 'the copy', back: 'Back to the copy' },
   links: {
     title: 'Links to this report',
-    body: 'A link opens the report as it was approved, for whoever has it, without an account. It opens nothing else.',
+    body: 'A link shows the version approved last, for whoever has it, without an account. It opens nothing else.',
     days: 'How many days it opens',
     choices: { 7: 'A week', 30: '30 days', 90: '90 days', other: 'Another number' },
     range: 'From 1 to 90 days.',

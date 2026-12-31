@@ -140,6 +140,9 @@ const person = (said: Said, base: unknown, Page: () => React.ReactNode, at: stri
 /** The refill app was handed over and waits for the pharmacies to accept it. */
 const handedOver = there['status.finishes'].map((one) => (one.projectId === WADI ? { ...one, finish: { ...one.finish!, delivered: { on: '2027-03-08', daysAfter: 0 } }, live: { ...one.live!, deliveredOn: '2027-03-08', deliveredTo: 'client' } } : one));
 
+/** The refill app has a plan and no status yet. */
+const unsaid = there['status.finishes'].map((one) => (one.projectId === WADI ? { ...one, status: null, since: null } : one));
+
 /** Nothing has been finished yet, so nothing is forecast. */
 const tooSoon = there['status.finishes'].map((one) => ({ ...one, status: 'on_track' as const, finish: { ...one.finish!, restToPlan: null, atPace: null } }));
 
@@ -166,6 +169,7 @@ export default {
     { ...lists, ...Object.fromEntries(MORE.map((p) => [p.id, { ...layla['matters.list'][WADI]!, project: { ...layla['matters.list'][WADI]!.project, id: p.id, name: p.name } }])) },
   ),
   delivered: manager({ 'status.finishes': handedOver }),
+  unsaid: manager({ 'status.finishes': unsaid }),
   /** Colleagues asked the reader to check what they keep in Knowledge, which is of no project. */
   check: manager(toCheck(2)),
   sprintsNear: manager({}, { ...lists, [WADI]: { ...lists[WADI]!, matters: sprintsNear } }),
