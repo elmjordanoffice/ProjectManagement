@@ -88,6 +88,10 @@ describe('the six reports, for each audience they allow (section 12.2)', { timeo
       // Its day has passed: the client is told that it isn't done, and neither by how much nor when it is now expected.
       'Solution design accepted: due 7 March 2027 (Annex B, M2). Not done yet.',
       'Integration complete: due 30 April 2027 (Annex B, M3).',
+      // The paper's dates reach go-live, so that whoever reads it has the whole contract before them.
+      'Release for user acceptance testing: due 15 June 2027 (Clause 4.3) or 22 June 2027 (Annex B, M4); the contract gives two dates.',
+      'User acceptance testing complete: due 3 August 2027 (Annex B, M5).',
+      'Go-live: due 31 August 2027 (Clause 4.4).',
     ]);
     // Neither the planned 25 April nor the expected 30 May is in what the client gets: what is laid out, what is stored and what its words read.
     const stored = JSON.stringify((await l.owner.query('select content from outgoing where id = $1', [id])).rows[0].content);
@@ -98,6 +102,10 @@ describe('the six reports, for each audience they allow (section 12.2)', { timeo
     expect(page.notes.blocks.find((n) => n.block === 'milestones')!.notes).toEqual([
       'Solution design accepted is due 7 March 2027 and is now expected 4 April 2027 if the rest goes to plan.',
       'Integration complete is due 30 April 2027 and is now expected 30 May 2027 if the rest goes to plan.',
+      'Release for user acceptance testing is due 15 June 2027 and is now expected 11 July 2027 if the rest goes to plan.',
+      'The contract gives two dates for Release for user acceptance testing, 15 June 2027 and 22 June 2027, and the report gives both.',
+      'User acceptance testing complete is due 3 August 2027 and is now expected 29 August 2027 if the rest goes to plan.',
+      'Go-live is due 31 August 2027 and is now expected 26 September 2027 if the rest goes to plan.',
       'This note is not in the report.',
     ]);
     expect((await get(id, 'ar')).notes.blocks.find((n) => n.block === 'milestones')!.notes.at(-1)).toBe('هذه الملاحظة ليست في التقرير.');
@@ -225,9 +233,13 @@ describe('the six reports, for each audience they allow (section 12.2)', { timeo
     expect(both.get('status')).toContain('Solution design accepted is past its date in the contract and is not done or accepted.');
     expect(both.get('milestones')![0]).toBe('Solution design accepted: due 7 March 2027 (Annex B, M2). Late.');
     expect(both.get('milestones_expected')![0]).toBe('Solution design accepted: expected 4 April 2027 if the rest goes to plan.');
-    // One that Milestones doesn't reach keeps its due date beside the day it is expected.
-    expect(both.get('milestones_expected')!.at(-1)).toContain('(Annex B, M5)');
-    expect([...both.values()].flat().filter((x) => x.includes('Annex B, M2'))).toHaveLength(1);
+    // Its Milestones reach go-live, so no other heading gives a due date again.
+    for (const clause of ['Annex B, M2', 'Annex B, M3', 'Annex B, M5']) expect([...both.values()].flat().filter((x) => x.includes(clause)), clause).toHaveLength(1);
+    // The team's reach the next two: one that comes after them keeps its due date beside the day it is expected.
+    const team = await create({ kind: 'weekly_status', audience: 'team' });
+    const next = new Map((await get(team.id)).laid[0]!.blocks.map((b) => [b.key as string, b.lines.map((x) => x.text)]));
+    expect(next.get('milestones')!.join(' ')).not.toContain('Annex B, M5');
+    expect(next.get('milestones_expected')!.at(-1)).toContain('(Annex B, M5)');
     // Without Milestones the dates stand where they are left.
     const { version } = await get(id);
     await l.api('layla').reports.setBlocks.mutate({ id, version, add: [], remove: ['milestones'] });

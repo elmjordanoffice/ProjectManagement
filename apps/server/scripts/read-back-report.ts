@@ -19,7 +19,8 @@ import { readDocxLayout, readPdf, readPptx } from '@almodeer/documents';
 import type { ReportLanguage } from '@almodeer/domain';
 import { reportDocument } from '../src/delivery/document';
 import { frozenContent, frozenLogo, readReport, readTemplates, reportFacts } from '../src/delivery/load';
-import { expectedCharts, expectedTexts, isDrawing, readBackDocx, readBackPdf, readBackPptx, readBackTemplate, type Drawing, type ReadBackProblem } from '../src/exports/readBack';
+import { DATE_MARKS } from '../src/exports/paper/word';
+import { expectedCharts, expectedTexts, isDrawing, readBackDocx, readBackPdf, readBackPptx, readBackTemplate, timesSaid, type Drawing, type ReadBackProblem } from '../src/exports/readBack';
 import { renderReport, type ReportDocument, type ReportFormat } from '../src/exports/report';
 import { fillReportTemplate, templateBranding } from '../src/exports/reportTemplates';
 import { PdfRenderer } from '../src/exports/render';
@@ -76,12 +77,12 @@ async function readBack(file: Manifest['files'][number], doc: ReportDocument, te
     if (file.format === 'pptx') return { ...base, problems, omitted, slides: readPptx(bytes).map((s) => s.title) };
     return { ...base, problems, omitted, headers: readDocxLayout(bytes).headers.flat().map((p) => p.text) };
   }
-  const texts = expectedTexts(doc);
+  const texts = expectedTexts(doc, file.format);
   const charts = await expectedCharts(doc, file.format, pdf);
-  // The organisation's logo is a picture of its own.
+  // The organisation's logo is a picture of its own, and so are the marks on a Word file's line of dates.
   const { logo } = doc;
   const drawings = <P extends { svg: string | null; png: Uint8Array | null }>(pictures: readonly P[]) => pictures.filter((p) => !logo || !isDrawing(p, { svg: null, png: logo.data }));
-  if (file.format === 'docx') return { ...base, problems: [...readBackDocx(bytes, texts, charts), ...stray(drawings(readDocxLayout(bytes).pictures), charts)] };
+  if (file.format === 'docx') return { ...base, problems: [...readBackDocx(bytes, texts, charts), ...stray(drawings(readDocxLayout(bytes).pictures).filter((p) => p.svg === null || !DATE_MARKS.includes(p.svg)), charts)] };
   if (file.format === 'pptx') return { ...base, problems: [...readBackPptx(bytes, texts, charts), ...stray(drawings(readPptx(bytes).flatMap((s) => s.pictures)), charts)] };
   // The page Chromium printed is the same for the same report and branding; the PDF itself must hold every text.
   const branding = template ? await templateBranding(template, doc, pdf) : undefined;
@@ -89,7 +90,7 @@ async function readBack(file: Manifest['files'][number], doc: ReportDocument, te
   const problems = [...(await readBackPdf(bytes, html, texts, charts, { pair: doc.versions.length > 1 })), ...stray([...html.matchAll(/<svg[\s\S]*?<\/svg>/g)].map((m) => ({ svg: m[0], png: null })), charts)];
   if (!branding) return { ...base, problems };
   const read = await readPdf(bytes, { runningLines: true });
-  const everyPage = !('refused' in read) && branding.header !== null && read.paragraphs.filter((p) => p.text === branding.header).length === read.pageCount;
+  const everyPage = !('refused' in read) && branding.header !== null && timesSaid(read.paragraphs, branding.header) === read.pageCount;
   return { ...base, problems, header: { text: branding.header, everyPage, logo: branding.logo !== null && html.includes('data:image/') } };
 }
 
