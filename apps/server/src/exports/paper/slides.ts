@@ -58,7 +58,17 @@ interface Size {
 }
 const WHOLE: Size = { text: 18, quiet: 16, cols: 12, heading: 27, title: 18, head: 42, sub: 21, fact: 30, foot: 11, days: 216, line: 38, gap: 28, row: 12, part: 40 };
 const HALF: Size = { text: 13, quiet: 12, cols: 10.5, heading: 19, title: 13, head: 25, sub: 15, fact: 18, foot: 10.5, days: 130, line: 24, gap: 16, row: 9, part: 28 };
+/** Up to so many things to say are said large: twice as large as the rest, a step less where a name would take a third line, and less again until all of it fits. */
+const FEW = 3;
+const LARGER = [
+  { by: 2, lines: 2 },
+  { by: 1.65, lines: 3 },
+  { by: 1.35, lines: 3 },
+] as const;
 const smaller = (size: Size, by: number): Size => ({ ...(Object.fromEntries(Object.entries(size).map(([key, n]) => [key, n * by])) as unknown as Size), foot: size.foot });
+
+/** The rows by so much larger, under a heading that stays as it is on every slide. */
+const larger = (size: Size, by: number): Size => ({ ...smaller(size, by), heading: size.heading, cols: size.cols * ((1 + by) / 2), part: size.part });
 
 /** A box is a little higher than its words, so that no program sets them smaller to fit. */
 const SPARE = 8;
@@ -99,6 +109,13 @@ interface Group {
 const wide = (text: string, points: number, bold = false): number => lineWidth(text, points, bold) * PX_PER_MM * letters(text);
 const letters = (text: string) => (/[\u0600-\u06ff]/.test(text) ? 1.1 : 0.98);
 const lines = (text: string, room: number, points: number, bold = false): number => linesIn(text.replaceAll('\u2002', ' '), room / PX_PER_MM / letters(text), points, bold);
+
+/** How many things a part says one under another: its rows, what stands under one, and how many more there are. What isn't a list says too much. */
+const saidIn = (part: PaperPart): number => {
+  if (part.kind === 'facts') return Infinity;
+  if (part.kind === 'pieces') return part.pieces.every((p) => p.kind === 'line') ? part.pieces.length : Infinity;
+  return part.rows.length + part.rows.filter((r) => r.note).length + (part.more ? 1 : 0) + (part.kind === 'dates' && part.fold ? 1 : 0);
+};
 
 const heightOf = (unit: Unit): number => Math.max(0, ...unit.map((p) => p?.height ?? 0));
 const headsOf = (unit: Unit): (TableOf | null)[] => unit.map((p) => (p?.kind === 'row' ? p.table : null));
@@ -293,9 +310,14 @@ class Half {
     }
   }
 
-  /** The widest day that stands on its slides. */
-  days(size: Size): number {
-    return Math.max(0, ...this.paper.parts.flatMap((p) => (p.kind === 'dates' || p.kind === 'rows' ? p.rows : [])).map((r) => wide(r.day.text, size.text, true)));
+  /** The most lines that a name takes in these pieces. */
+  winds(pieces: readonly Piece[]): number {
+    return Math.max(0, ...pieces.flatMap((p) => (p.kind === 'row' && p.row.cells[1] ? [this.height(p.row.cells[1].paragraphs[0]!, p.table.widths[1]!) / (p.row.cells[1].paragraphs[0]!.line! * PX_PER_POINT)] : [])));
+  }
+
+  /** The widest day that stands in these parts, or on any of its slides. */
+  days(size: Size, parts: readonly PaperPart[] = this.paper.parts): number {
+    return Math.max(0, ...parts.flatMap((p) => (p.kind === 'dates' || p.kind === 'rows' ? p.rows : [])).map((r) => wide(r.day.text, size.text, true)));
   }
 
   part(part: PaperPart, size: Size): PartOf {
@@ -427,7 +449,8 @@ export async function paperPptx(papers: readonly PaperVersion[], dress: PaperDre
   const pictures = new Map<string, Uint8Array>();
   for (const d of drawingsOf(versions)) if (!pictures.has(d.svg)) pictures.set(d.svg, new Uint8Array(await pdf.png(d.svg, d.width, d.height)));
   const halves = versions.map((v, i) => new Half(v, SIDE + i * (CHART_WIDTH.slideColumn + BETWEEN), versions.length === 1, dress, pictures));
-  const slides = [openingSlides(halves), contentSlides(halves)].flat();
+  const opening = openingSlides(halves);
+  const slides = [...opening.slides, ...contentSlides(halves, opening.at)];
   return writePptx({
     title: versions.map((v) => v.paper.title).join(' · '),
     ...(dress.accent ? { accent: dress.accent } : {}),
@@ -440,8 +463,8 @@ export async function paperPptx(papers: readonly PaperVersion[], dress: PaperDre
 /** Pieces of two languages side by side, one beside the other in the order they come. */
 const beside = (pieces: readonly (readonly Piece[])[]): Unit[] => Array.from({ length: Math.max(...pieces.map((p) => p.length)) }, (_, i) => pieces.map((p) => p[i] ?? null));
 
-/** The first slide: the paper's title over what it opens with, in letters as large as its words leave room for. */
-function openingSlides(halves: readonly Half[]): PptxSlide[] {
+/** The first slide: the paper's title over what it opens with, in letters as large as its words leave room for; and where its headline starts. */
+function openingSlides(halves: readonly Half[]): { slides: PptxSlide[]; at: number } {
   const base = halves[0]!.whole ? WHOLE : HALF;
   const large = halves.some((h) => h.paper.head) ? 1 : 1.9;
   const at = (by: number) => {
@@ -466,9 +489,18 @@ function openingSlides(halves: readonly Half[]): PptxSlide[] {
       ...others.flatMap((h, i): PptxShape[] => [{ kind: 'text', box: box(h), paragraphs: [titles[i + 1]!] }, ...h.draw(units.slice(0, fitting), i + 1, y + top)]),
     ],
   };
+  const over = halves[0]!.paper.head ? [halves[0]!.paper.period, halves[0]!.paper.to].filter(Boolean).length : 0;
+  const starts = y + (halves[0]!.paper.head ? top + units.slice(0, over).reduce((sum, u) => sum + heightOf(u), 0) + size.head * 0.6 : 0);
   // What it has no room for goes on to a slide of its own.
-  return fitting < units.length ? [slide, ...cut({ headings: halves.map((h) => h.paper.title), leads: halves.map(() => null), units: units.slice(fitting) }, halves, size, true).map((g) => slideOf([g], halves, size))] : [slide];
+  return { at: starts, slides: fitting < units.length ? [slide, ...cut({ headings: halves.map((h) => h.paper.title), leads: halves.map(() => null), units: units.slice(fitting) }, halves, size, true).map((g) => slideOf([g], halves, size))] : [slide] };
 }
+
+/** A piece without the rule over it, which stands somewhere else. */
+const unruled = (p: Piece | null): Piece | null => {
+  if (p?.kind === 'words') return { ...p, rule: null };
+  if (p?.kind !== 'row' || p.table.head) return p;
+  return { ...p, row: { ...p.row, cells: p.row.cells.map(({ top: _, ...cell }) => cell) } };
+};
 
 /** A group's heading and what is said of it before its rows, in pixels. */
 const overOf = (g: Pick<Group, 'headings' | 'leads'>, halves: readonly Half[], size: Size): number =>
@@ -494,15 +526,17 @@ function cut(group: Group, halves: readonly Half[], size: Size, goesOn = false):
   return out;
 }
 
-/** The slides after the first. */
-function contentSlides(halves: readonly Half[]): PptxSlide[] {
+/** The slides after the first, whose headline starts at `from`. */
+function contentSlides(halves: readonly Half[], from: number): PptxSlide[] {
   const base = halves[0]!.whole ? WHOLE : HALF;
-  const kinds = halves[0]!.paper.parts.map((p) => p.kind);
-  const groupsAt = (size: Size): Group[] =>
-    kinds.map((_, i) => {
-      const parts = halves.map((h) => (h.paper.parts[i] ? h.part(h.paper.parts[i]!, size) : { heading: '', lead: null, pieces: [] }));
-      return { headings: parts.map((p) => p.heading), leads: parts.map((p) => p.lead), units: beside(parts.map((p) => p.pieces)) };
-    });
+  const { parts: ofPaper, quiet, notes } = halves[0]!.paper;
+  const kinds = ofPaper.map((p) => p.kind);
+  const groupAt = (size: Size, i: number): Group => {
+    const parts = halves.map((h) => (h.paper.parts[i] ? h.part(h.paper.parts[i]!, size) : { heading: '', lead: null, pieces: [] }));
+    return { headings: parts.map((p) => p.heading), leads: parts.map((p) => p.lead), units: beside(parts.map((p) => p.pieces)) };
+  };
+  const groupsAt = (size: Size): Group[] => kinds.map((_, i) => groupAt(size, i));
+  const closing = (size: Size): Group => ({ headings: [], leads: [], units: beside(halves.map((h) => h.last(size))) });
   // One size of letters for them all: the largest at which the line of dates is whole on its slide.
   const sizes = [1, 0.93, 0.86, 0.8].map((by) => {
     const size = smaller(base, by);
@@ -513,28 +547,55 @@ function contentSlides(halves: readonly Half[]): PptxSlide[] {
   const groups = groupsAt(size);
 
   // In the paper's order, as many of its parts to a slide as it holds; the dates have slides of their own.
-  const together: { groups: Group[]; used: number }[] = [];
+  const together: { groups: Group[]; used: number; whole: number[]; closes?: true }[] = [];
   groups.forEach((g, i) => {
     const height = groupHeight(g, halves, size);
     const last = together.at(-1);
     if (last && kinds[i] !== 'dates' && kinds[i - 1] !== 'dates' && last.used + size.part + height <= ROOM) {
       last.groups.push(g);
+      last.whole.push(i);
       last.used += size.part + height;
-    } else together.push(...cut(g, halves, size).map((c) => ({ groups: [c], used: groupHeight(c, halves, size) })));
+    } else together.push(...cut(g, halves, size).map((c, _, all) => ({ groups: [c], used: groupHeight(c, halves, size), whole: all.length > 1 ? [] : [i] })));
   });
 
-  const last = beside(halves.map((h) => h.last(size)));
-  if (last.length > 0) {
-    const height = bodyOf(last);
+  const last = closing(size);
+  if (last.units.length > 0) {
+    const height = bodyOf(last.units);
     const end = together.at(-1);
-    if (end && end.used + size.part * 0.6 + height <= ROOM) end.groups.push({ headings: [], leads: [], units: last });
-    else together.push(...cut({ headings: halves.map((h) => h.paper.title), leads: halves.map(() => null), units: last }, halves, size).map((c) => ({ groups: [c], used: 0 })));
+    if (end && end.used + size.part * 0.6 + height <= ROOM) {
+      end.groups.push(last);
+      end.closes = true;
+    } else together.push(...cut({ ...last, headings: halves.map((h) => h.paper.title), leads: halves.map(() => null) }, halves, size).map((c) => ({ groups: [c], used: 0, whole: [] })));
   }
-  return together.map((t) => slideOf(t.groups, halves, size));
+
+  // A slide with few things to say would stand almost empty in the letters of the others.
+  const large = ({ whole, closes }: (typeof together)[number]): PptxSlide | null => {
+    if (whole.length === 0 || whole.reduce((sum, i) => sum + saidIn(ofPaper[i]!), closes ? quiet.length + notes.length : 0) > FEW) return null;
+    const ways = LARGER.flatMap(({ by, lines: most }) => {
+      const at = larger(size, by);
+      const own = { ...at, days: Math.max(...halves.map((h) => h.days(at, whole.flatMap((i) => h.paper.parts[i] ?? [])))) + at.gap };
+      const groups = [...whole.map((i) => groupAt(own, i)), ...(closes ? [closing(own)] : [])];
+      const winds = Math.max(...halves.map((h, i) => h.winds(groups.flatMap((g) => g.units.flatMap((u) => u[i] ?? [])))));
+      return winds > most ? [] : [{ own, groups, starts: startOf(groups, halves, own, from) }];
+    });
+    // Its words start as far down as the headline of the first slide, or, where no size of them has room under that, higher up.
+    const way = ways.find((w) => w.starts.asked) ?? ways.find((w) => w.starts.fits);
+    return way ? slideOf(way.groups, halves, way.own, way.starts.at) : null;
+  };
+  return together.map((t) => large(t) ?? slideOf(t.groups, halves, size));
 }
 
-/** One slide of groups under each other, each language read through before the next. */
-function slideOf(groups: readonly Group[], halves: readonly Half[], size: Size): PptxSlide {
+/** Where the rows of a slide start whose words start at `from`, or as far over it as they need: whether that is where they were asked to, and whether they have room under its heading at all. */
+function startOf(groups: readonly Group[], halves: readonly Half[], size: Size, from: number): { at: number; asked: boolean; fits: boolean } {
+  const [first, ...others] = groups;
+  const height = bodyOf(first!.units) + others.reduce((sum, g) => sum + (g.headings.length ? size.part : size.part * 0.6) + groupHeight(g, halves, size), 0);
+  const asked = from - size.row;
+  const at = Math.min(asked, BOTTOM - height);
+  return { at, asked: at === asked, fits: at >= TOP + overOf(first!, halves, size) };
+}
+
+/** One slide of groups under each other, each language read through before the next. The rows of the first start under its heading, or `starts` pixels down with a rule in their place. */
+function slideOf(groups: readonly Group[], halves: readonly Half[], size: Size, starts: number | null = null): PptxSlide {
   const heading = (h: Half, i: number, g: Group, y: number) => {
     const paragraph = h.heading(g.headings[i]!, size);
     return { paragraph, box: h.box(0, y, h.width, h.height(paragraph, h.width) + SPARE) };
@@ -544,15 +605,18 @@ function slideOf(groups: readonly Group[], halves: readonly Half[], size: Size):
     return groups.flatMap((g, n): PptxShape[] => {
       if (n > 0) y += g.headings.length ? size.part : size.part * 0.6;
       const at = y;
-      y += groupHeight(g, halves, size);
       const over = overOf(g, halves, size);
+      const apart = n === 0 && starts !== null;
+      const body = apart ? starts : at + over;
+      y = body + bodyOf(g.units);
       const title = g.headings.length ? heading(h, i, g, at) : null;
       const lead = g.leads[i];
       return [
         // The first heading in the first language is the slide's own title.
         ...(title && !(n === 0 && i === 0) ? [{ kind: 'text' as const, box: title.box, paragraphs: [title.paragraph] }] : []),
         ...(title && lead ? [{ kind: 'text' as const, box: h.box(0, at + title.box.height - SPARE, h.width, h.height(lead, h.width) + SPARE), paragraphs: [lead] }] : []),
-        ...h.draw(g.units, i, at + over),
+        ...(apart ? [{ kind: 'drawing' as const, name: 'Line', marks: [{ shape: 'line' as const, box: h.box(0, at + over, h.width, 0), edge: hair }] }] : []),
+        ...h.draw(apart ? [g.units[0]!.map(unruled), ...g.units.slice(1)] : g.units, i, body),
       ];
     });
   });
