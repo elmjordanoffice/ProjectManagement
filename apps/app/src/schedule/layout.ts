@@ -1,6 +1,6 @@
 /** Where everything of the Schedule's drawing stands, worked out for all its rows before any is drawn. */
 import { dayScale, ganttAxis, ganttRange, ganttUntil, ganttWords, type DayScale, type GanttAxis, type GanttMarks, type GanttReading, type GanttTold, type GanttWords, type Shape } from '@almodeer/charts';
-import type { SayPart } from '@almodeer/i18n';
+import { keepTogether, type SayPart } from '@almodeer/i18n';
 import { barMarks } from './barMarks';
 import { linesIn, type Faces } from './type';
 import type { Saying, ScheduleRow } from './work';
@@ -78,7 +78,8 @@ export function toldOf(row: ScheduleRow, { reading, today, faces, sayings }: Pic
 export function drawRow(row: ScheduleRow, { ground, height, reading, path, baseline, faces, sayings }: Drawing): Drawn {
   const { scale, width, contractX, todayX, today } = ground;
   const { marks, stays } = barMarks(row.work, row.task.proposed ?? false, scale, height / 2, { reading, today, path, baseline, reach: Math.min(9, height / 4) });
-  const says = sayings(row);
+  // On two lines "9 days late" goes to the second whole, after its date.
+  const says = sayings(row).map((one) => ({ ...one, parts: one.parts.map((part) => (part.tone === 'lateInk' ? { ...part, words: part.words.replaceAll(' ', '\u00A0') } : part)) }));
   if (!says.length) return { marks, stays, words: null };
   const wide = (text: string) => faces.wide(text, 'small', '600');
   const line = faces.of('small', '500', faces.locale).lineHeight;
@@ -86,7 +87,7 @@ export function drawRow(row: ScheduleRow, { ground, height, reading, path, basel
   const measured = says.map(({ parts, state }) => {
     const whole = wideIn(faces, parts);
     if (!tall || !state) return { width: whole, narrow: whole, state };
-    const text = parts.map((part) => part.words).join('');
+    const text = keepTogether(parts.map((part) => part.words).join(''));
     const least = Math.max(...text.split(' ').map(wide)) + 6;
     const pair = [whole * 0.58, whole * 0.66, whole * 0.75].find((w) => w >= least && linesIn(text, w - 6, wide) <= 2);
     return { width: whole, narrow: pair ?? whole, state };

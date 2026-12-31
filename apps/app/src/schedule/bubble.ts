@@ -1,7 +1,8 @@
 /**
  * The day in a bubble over the hand, in a browser. It comes from the bar that is taken up, on a neck that keeps hold of it,
- * and follows the hand a little behind: the edge that leads sooner than the one that follows. Only where it stands, how it
- * leans and how large it is change, a frame at a time, and at rest nothing runs.
+ * and follows the hand a little behind: the edge that leads sooner than the one that follows. Its day grows with it, so it
+ * is never seen empty. Only where it stands, how it leans and how large it is change, a frame at a time, and at rest
+ * nothing runs.
  */
 import { LEAVING, springAt, type Going } from '../kit/frame/smooth';
 import { bubbleAt, neckAt, type Held } from './carry';
@@ -12,7 +13,6 @@ const RISES = [0.22, 0.3] as const;
 const FOLLOWS = [0.18, 0.24] as const;
 /** The drop on the bar that it comes from is this large, in points. */
 const DROP = 22;
-const SAID = { waits: 130, comes: 110 } as const;
 const GOES = 130;
 const FALLS = 10;
 const NEAR = 0.1;
@@ -63,7 +63,6 @@ export class Bubble {
       const goal = this.goal(this.drawn);
       this.came = still;
       this.edges = still ? { from: rest(goal.from), to: rest(goal.to), top: rest(goal.top), bottom: rest(goal.bottom) } : { from: rest(x - half), to: rest(x + half), top: rest(y - half), bottom: rest(y + half) };
-      if (!still) this.drawn.words.animate([{ opacity: 0 }, { opacity: 1 }], { delay: SAID.waits, duration: SAID.comes, easing: 'linear', fill: 'backwards' });
       this.put(this.drawn, this.edges);
     }
     this.runs();
@@ -129,8 +128,10 @@ export class Bubble {
     const { ground, neck, words, size } = drawn;
     const [from, to, top, bottom] = EDGES.map((edge) => edges[edge].way) as [number, number, number, number];
     const px = (n: number) => `${n.toFixed(2)}px`;
-    Object.assign(ground.style, { translate: `${px(from)} ${px(top)}`, scale: `${((to - from) / size.width).toFixed(4)} ${((bottom - top) / size.height).toFixed(4)}` });
-    words.style.translate = `${px((from + to - size.width) / 2)} ${px((top + bottom - size.height) / 2)}`;
+    const [across, down] = [(to - from) / size.width, (bottom - top) / size.height];
+    Object.assign(ground.style, { translate: `${px(from)} ${px(top)}`, scale: `${across.toFixed(4)} ${down.toFixed(4)}` });
+    const whole = Math.min(1, across, down);
+    Object.assign(words.style, { translate: `${px((from + to - size.width * whole) / 2)} ${px((top + bottom - size.height * whole) / 2)}`, scale: whole.toFixed(4) });
     const held = neckAt({ from, to, top, bottom }, this.at(drawn)).map((n) => n.toFixed(4));
     Object.assign(neck.style, { transform: `matrix(${held.join(', ')})` });
   }

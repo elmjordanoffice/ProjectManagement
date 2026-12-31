@@ -202,7 +202,8 @@ interface Carried {
   left: number[];
   outline: number | null;
   ties: { to: string; step: number; x: number; end: number; strength: number }[];
-  bubble: { x: number; end: number; y: number; foot: number; days: string; words: number } | null;
+  /** `holds`: its day is in it and as strong as it, so it isn't seen empty. */
+  bubble: { x: number; end: number; y: number; foot: number; days: string; words: number; holds: boolean } | null;
 }
 const carried = (page: Page): Promise<Carried> =>
   page.evaluate((names) => {
@@ -225,6 +226,8 @@ const carried = (page: Page): Promise<Carried> =>
     });
     const ground = document.querySelector('[data-bubble="ground"]')?.getBoundingClientRect();
     const words = document.querySelector('[data-bubble="words"]');
+    const day = words?.getBoundingClientRect();
+    const within = (a: DOMRect, b: DOMRect) => a.left > b.left - 1 && a.right < b.right + 1 && a.top > b.top - 1 && a.bottom < b.bottom + 1;
     const layer = strong(document.querySelector('[data-ties]'));
     return {
       rows: Object.fromEntries(rows),
@@ -234,7 +237,7 @@ const carried = (page: Page): Promise<Carried> =>
         const { left: x, right: end } = tie.getBoundingClientRect();
         return { to: called(tie.dataset.to!), step: Number(tie.dataset.step), x, end, strength: strong(tie) * layer };
       }),
-      bubble: ground && words ? { x: ground.left, end: ground.right, y: ground.top, foot: ground.bottom, days: said(words.firstElementChild), words: strong(words) } : null,
+      bubble: ground && words ? { x: ground.left, end: ground.right, y: ground.top, foot: ground.bottom, days: said(words.firstElementChild), words: strong(words), holds: strong(words) === 1 && within(day!, ground) && (day!.width > ground.width * 0.9 || day!.height > ground.height * 0.9) } : null,
     };
   }, [HELD, NEXT, THEN, BESIDE] as string[]);
 
@@ -297,6 +300,12 @@ const footOf = (page: Page) =>
 
 const plan = { story: 'moments/moving', width: 1440 };
 /** Pulled day after day, brought back and let go, the bar at the foot keeps its place, and answers what the hand does. */
+/** The words beside a bar that are taller than their row, so that they lie on another row's. */
+const crowded = (page: Page) =>
+  page.evaluate(() => {
+    const over = [...document.querySelectorAll<HTMLElement>('[data-line] [data-patch]')].find((node) => node.getBoundingClientRect().height > node.closest('[data-line]')!.getBoundingClientRect().height + 1);
+    return over ? `“${over.textContent}” is taller than its row` : null;
+  });
 const answers = (reading: 'plan' | 'today', width: number): Check => ({
   ...plan,
   width,
@@ -317,6 +326,8 @@ const answers = (reading: 'plan' | 'today', width: number): Check => ({
     const near = await footOf(page);
     await brings(page, grip, 132);
     const far = await footOf(page);
+    const full = await crowded(page);
+    if (full) return full;
     await brings(page, grip, 0);
     const back = await footOf(page);
     await brings(page, grip, 132);
@@ -326,7 +337,10 @@ const answers = (reading: 'plan' | 'today', width: number): Check => ({
     if ([far, back].some(({ y, end }) => y !== near.y || end !== near.end)) return `it stands from ${[near, far, back].map(({ y, end }) => `${y} to ${end}`).join(', then ')}`;
     await page.mouse.up();
     await page.getByText(pick(lang, 'Saved', 'حُفظ'), { exact: true }).first().waitFor();
+    await page.waitForTimeout(600);
     const kept = (await footOf(page))!;
+    const wide = await crowded(page);
+    if (wide) return `let go, ${wide}`;
     if (kept.y !== near.y || kept.end !== near.end) return `let go it stands from ${kept.y} to ${kept.end}, and in the hand from ${near.y} to ${near.end}`;
     if (!kept.says.startsWith(far.says.slice(0, 40))) return `let go it says “${kept.says}”, and in the hand “${far.says}”`;
     const foot = page.getByTestId('schedule-foot');
@@ -501,6 +515,7 @@ const moving: Check[] = [
       if (ups[0] !== 0 || Math.abs(ups.at(-1)! + 11) > 0.01) return `it goes from ${ups[0]} to ${ups.at(-1)}`;
       if (Math.max(...ups.slice(1).map((up, i) => Math.abs(up - ups[i]!))) > 4) return 'it leaps off the paper';
       if (Math.min(...ups) < -12.5) return 'it goes far past its height';
+      if (all.some(({ bubble: its }) => its && !its.holds)) return 'the bubble comes before its day, so it is seen empty';
       const now = all.at(-1)!;
       if (now.left.length !== 2 || now.left.some((at) => at !== 1)) return 'its days and its shadow aren’t left on the paper';
       if (row(now, NEXT).marks !== 1 || row(now, NEXT).name !== 1) return 'what hangs on it is quieter too';
