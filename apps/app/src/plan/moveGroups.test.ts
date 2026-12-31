@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatDate, messages, type Locale } from '@almodeer/i18n';
-import { moveGroups } from './moveGroups';
+import { movedEnd, moveGroups } from './moveGroups';
 
 type Missed = Parameters<typeof moveGroups>[1]['missed'];
 
@@ -9,6 +9,23 @@ function listed(locale: Locale, missed: Missed, kept: Parameters<typeof moveGrou
   const groups = moveGroups(messages(locale), { missed, kept }, () => ({ onPress: () => undefined }), (iso) => formatDate(locale, iso, 'short'));
   return groups!.map(({ title, items }) => [title, ...items.map(({ name, note }) => `${name}: ${note}`)]);
 }
+
+describe('what the list of the move says over the tasks', () => {
+  const goLive = { name: 'Go-live', deadline: '2027-08-31', before: '2027-08-22', after: '2027-09-26' };
+  const ends = (locale: Locale, before: string, after: string, keyDate: typeof goLive | null = goLive) => movedEnd(messages(locale), { planEnd: { before, after }, keyDate }, (iso) => formatDate(locale, iso, 'short'));
+
+  it('tells the end of the work after go-live apart from go-live’s day', () => {
+    expect(ends('en', '2027-09-26', '2027-10-31')).toBe('The work after go-live ends 26 Sep now, 31 Oct once moved.');
+    expect(ends('ar', '2027-09-26', '2027-10-31')).toBe('ينتهي العمل الذي يلي التشغيل في 26 سبتمبر الآن، وفي 31 أكتوبر بعد النقل.');
+  });
+
+  it('names go-live where the plan ends with it, and the plan where nothing goes live', () => {
+    expect(ends('en', '2027-08-22', '2027-09-26')).toBe('Go-live is on 22 Aug now, 26 Sep once moved.');
+    expect(ends('en', '2027-08-22', '2027-09-26', null)).toBe('The plan ends 22 Aug now, 26 Sep once moved.');
+    expect(ends('en', '2027-08-22', '2027-10-31')).toBe('The plan ends 22 Aug now, 31 Oct once moved.');
+    expect(ends('en', '2027-09-26', '2027-09-26')).toBeNull();
+  });
+});
 
 describe('what the list of the move says under the tasks', () => {
   const goLive: Missed[number] = { taskId: 'live', name: 'Go-live', deadline: '2027-08-31', finish: '2027-09-26', newly: true };
