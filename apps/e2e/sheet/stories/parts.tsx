@@ -755,7 +755,7 @@ function Comes() {
   );
 }
 
-/** What opens the panel stands at the end of the page, where the last of the panel's two choices comes: it holds a whole letter, so it has room there however the two move. */
+/** What opens the panel stands at the end of the page, where the last of the panel's two choices comes: it holds a whole letter, so that there is room in it all around. */
 function UnderChoice() {
   const say = useSay();
   const { locale } = useLook();
@@ -768,9 +768,11 @@ function UnderChoice() {
   ].join('\n\n');
   return (
     <Brief name={say('Library', 'المكتبة')} top={<LargeThing says={headlines.today.waits({ locale, today: TODAY }, { held: 19, late: 2 })} />}>
-      <View style={{ alignItems: 'flex-end' }}>
-        <Second onPress={() => setOpen(true)}>{say('Choose the words', 'اختيار النص')}</Second>
-      </View>
+      <Band>
+        <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginTop: 90 }}>
+          <Second onPress={() => setOpen(true)}>{say('Choose the words', 'اختيار النص')}</Second>
+        </View>
+      </Band>
       <Panel open={open} onClose={() => setOpen(false)} title={say('What it says', 'نص الرسالة')}>
         <Choices label={say('Words', 'النص')} whole choices={[{ id: 'short', words: say('In one line', 'في سطر واحد') }, { id: 'whole', words: say('In full', 'كاملًا'), note: letter }]} chosen={words} onChoose={setWords} />
       </Panel>
