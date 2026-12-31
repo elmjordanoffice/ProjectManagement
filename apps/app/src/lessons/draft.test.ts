@@ -22,7 +22,7 @@ describe('the one large thing over the lessons', () => {
   const said = (count: { waiting: number; kept: number }, archived = false, locale: 'en' | 'ar' = 'en') => lessonsHeadline({ locale, today: '2027-03-10' }, count, archived).lines.join(' ').replaceAll('\u00a0', ' ');
 
   it('is what waits to be confirmed, then what was kept, then that there is none yet', () => {
-    expect([said({ waiting: 2, kept: 3 }), said({ waiting: 0, kept: 3 }), said({ waiting: 0, kept: 0 })]).toEqual(['Two lessons wait to be confirmed', '3 lessons from this project', 'No lessons yet']);
+    expect([said({ waiting: 2, kept: 3 }), said({ waiting: 0, kept: 3 }), said({ waiting: 0, kept: 0 })]).toEqual(['2 lessons wait to be confirmed', '3 lessons from this project', 'No lessons yet']);
   });
 
   it('says of an archived project that none was recorded, since none is to come', () => {
