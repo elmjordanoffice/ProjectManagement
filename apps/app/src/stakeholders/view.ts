@@ -94,6 +94,9 @@ export const reaching = (row: Pick<StakeholderRow, 'partyId' | 'person'>, items:
 /** Outside our own organisation, told nothing, and nobody has said that nothing is needed. */
 export const lacks = (a: Audience): boolean => !!a.party && outside(a.party) && !a.messages.length && !a.unneeded;
 
+/** Those first, for whoever plans the messages; the rest in their own order. */
+export const leading = (audiences: readonly Audience[]): Audience[] => [...audiences.filter(lacks), ...audiences.filter((a) => !lacks(a))];
+
 /** For whoever keeps the page: which parties no message is planned for. For whoever reads it: who has a stake, or what goes out with their name. */
 export function headlineFor(at: HeadlineAt, { manages, audiences, people, messages }: { manages: boolean; audiences: readonly Audience[]; people: number; messages: number }): HeadlineSaid {
   const say = headlines.stakeholders;

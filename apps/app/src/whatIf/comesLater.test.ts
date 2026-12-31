@@ -30,7 +30,7 @@ describe('what an answer that takes as long as last time does', () => {
   it('leaves the work where the plan has it if it comes in time, and moves it by what it waits', () => {
     const out = comesLater(plan, 'approval', '2027-05-03')!;
     expect(out).toMatchObject({ task: { id: 'env', name: 'Production environment ready' }, neededBy: '2027-03-15', inTime: { comes: '2027-03-15', work: ['2027-03-24', '2027-05-04'], days: 30 } });
-    expect(out.again).toEqual({ comes: '2027-05-03', waited: 49, work: ['2027-05-03', '2027-06-13'], days: 30 });
+    expect(out.again).toEqual({ comes: '2027-05-03', waited: 49, supposed: false, work: ['2027-05-03', '2027-06-13'], days: 30 });
     // The build takes longer than both, so go-live stands.
     expect(out.goLive!.to).toBe(out.goLive!.from);
   });
@@ -40,8 +40,9 @@ describe('what an answer that takes as long as last time does', () => {
     expect(goLive!.to > goLive!.from).toBe(true);
   });
 
-  it('has one landing where nothing says how long it took before, and none for what holds back no work or is already late', () => {
-    expect(comesLater(plan, 'approval', null)).toMatchObject({ again: null, goLive: null });
+  it('says what a week costs where nothing records how long it took before, and nothing of what holds back no work or is already late', () => {
+    // The work can't start before 24 March in any case, so a week later moves nothing.
+    expect(comesLater(plan, 'approval', null)!.again).toMatchObject({ comes: '2027-03-22', waited: 7, supposed: true, work: ['2027-03-24', '2027-05-04'] });
     expect([comesLater(plan, 'untied', null), comesLater(plan, 'gone', null), comesLater(plan, 'other', null)]).toEqual([null, null, null]);
   });
 });
