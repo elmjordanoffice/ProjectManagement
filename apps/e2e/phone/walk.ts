@@ -263,7 +263,7 @@ try {
     console.log(`In front now: ${await phone.inFront()}`);
   }, { at: atTask });
 
-  await step('the file is closed, then the task', async () => {
+  await step('the file is closed and then the task', async () => {
     if (!lost) {
       if (phone.done) await press(phone.done(lang), { whole: true });
       else if ((await phone.inFront()) !== APP) phone.back!();
