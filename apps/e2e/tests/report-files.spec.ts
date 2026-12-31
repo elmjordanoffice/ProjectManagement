@@ -348,8 +348,8 @@ test.describe('C5: the live link', () => {
 
     await outside(browser, async (reader) => {
       await reader.goto(`/r/${ids.token}`);
-      // Under Milestones and under what we owe them, in the same words, by its date alone: a client is never told that work of ours is late.
-      await expect(reader.getByText(/^Due 7\sMarch\s2027 \(Annex\sB,\sM2\)\.$/)).toHaveCount(2);
+      // Under Milestones and under what we owe them, in the same words: its date, and that it isn't done. A client is never told that work of ours is late.
+      await expect(reader.getByText(/^Due 7\sMarch\s2027 \(Annex\sB,\sM2\)\. Not done yet\.$/)).toHaveCount(2);
       await expect(reader.getByText(/\bLate\./)).toHaveCount(0);
       await expect(reader.getByText(/^Done on 10\sMarch\s2027\.$/)).toHaveCount(0);
     });
@@ -368,7 +368,7 @@ test.describe('C5: the live link', () => {
       // Going back leads to the copy that was given.
       // The page's own way back, the arrow before its name, leads there as well; this is the one in words.
       await co.getByRole('link', { name: 'Back to the copy' }).filter({ hasText: 'Back to the copy' }).click();
-      await expect(co.getByText(/^Due 7\sMarch\s2027 \(Annex\sB,\sM2\)\.$/).first()).toBeVisible();
+      await expect(co.getByText(/^Due 7\sMarch\s2027 \(Annex\sB,\sM2\)\. Not done yet\.$/).first()).toBeVisible();
     } finally {
       await hana.close();
     }
