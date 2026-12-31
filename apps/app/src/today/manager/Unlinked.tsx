@@ -42,7 +42,11 @@ function Which({ matter }: { matter: UnlinkedMatter }) {
   const { day, today } = useDayPage();
   const said = useWaits(day.plan.data);
   const [one, ...others] = matter.milestones;
-  const until = <Words tone="mute">{unlinkedOfThem(locale, matter.milestones).until}</Words>;
+  const until = (
+    <Words tone="mute" balance>
+      {unlinkedOfThem(locale, matter.milestones).until}
+    </Words>
+  );
   if (!others.length) {
     const dates = said.find(({ taskId }) => taskId === one!.taskId)?.dates ?? unlinkedDates(locale, { contract: { date: one!.due, source: one!.source, other: one!.otherDue } });
     return (

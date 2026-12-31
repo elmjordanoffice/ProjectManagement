@@ -139,6 +139,7 @@ function today(names: readonly string[], kinds: readonly Matter['kind'][] = []) 
         'matters.list': { ...day['matters.list'], matters: [...matters.filter(({ kind }) => kind === 'questions' && kinds.includes(kind)), unlinked, ...matters.filter(({ kind }) => kind !== 'questions' && kinds.includes(kind))] },
         'status.read': { ...day['status.read'], status: 'on_track', shown: null, noStatus: 'building', since: TODAY, reasons: [], first: status.first },
         'ask.offered': { offered: false },
+        'budget.forecast': { money: { currency: 'SAR', digits: 2 }, forecast: { case: 'no_lines' } },
       },
     },
     Today,
