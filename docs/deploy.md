@@ -14,6 +14,7 @@ In the examples, `pm.example.com` stands for your address and `you@example.com` 
 | **A place for files**: a disk that lasts, or object storage that speaks the S3 interface, such as Amazon S3 | The uploaded files, encrypted before they are stored |
 | About 2 GB of memory for each copy of the server | An estimate |
 | *If you want Deputy*, the AI assistant that reads contracts and drafts plans: a key from Anthropic | Everything else works without it |
+| *If your people are to have the phone app*, once there is one for others: an app that was built with your address written into it | Only then does the way back from signing in belong to the app alone. See *The phone app* below |
 
 No email service is needed: an invitation is a link you copy and send yourself.
 
