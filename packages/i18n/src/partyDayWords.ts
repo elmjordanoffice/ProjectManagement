@@ -9,12 +9,18 @@ import { dayWords, figured, type Figured } from './dayWords';
 import { formatNumber, formatPercent, interpolate, isolate, pluralise, type Locale } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
-import { firstName, isolateName, personName } from './names';
+import { firstName, isolateName, joinList, personName } from './names';
 
 const ARABIC_LETTER = /[\u0600-\u06FF]/;
 
+/** A delivery that waits for the reader, by what it hands over. */
+interface Delivered {
+  taskName: string;
+  things: readonly string[];
+}
+
 export function partyDayWords(locale: Locale, today: string) {
-  const w = (locale === 'ar' ? ar : en).partyDay;
+  const { partyDay: w, flow } = locale === 'ar' ? ar : en;
   const { date } = dayWords(locale, today);
   const { workLate } = chainWords(locale, today);
   const calls = (name: string | null) => (name !== null && (locale === 'en' || ARABIC_LETTER.test(name)) ? personName(locale, firstName(name)) : null);
@@ -22,6 +28,7 @@ export function partyDayWords(locale: Locale, today: string) {
   const party = (name: string) => isolateName(locale, name);
   /** So many commitments: a word up to nine. Arabic counts them by name. */
   const owed = (n: number) => (locale === 'en' ? secondCount(locale, n) : n === 1 ? 'التزام واحد' : n === 2 ? 'التزامان' : n <= 10 ? `${ARABIC.masculine[n]} التزامات` : `${formatNumber(locale, n)} التزامًا`);
+  const nameOf = (d: Delivered) => (d.things.length ? joinList(locale, d.things.map((name) => isolateName(locale, name))) : d.taskName);
   const spelt = (n: number) => (locale === 'en' ? { count: secondCount(locale, n) } : undefined);
   return {
     ...w,
@@ -51,13 +58,21 @@ export function partyDayWords(locale: Locale, today: string) {
     ],
     seen: (manager: string | null) => (calls(manager) === null ? w.time.seesManager : interpolate(w.time.sees, { name: calls(manager)! })),
     /** Both sides' open pieces in one line, and only the side that has any. */
-    owes: (mine: number, theirs: number, by: string) =>
-      mine + theirs === 0 ? w.owed.done : interpolate(mine && theirs ? w.owed.both : mine ? w.owed.mine : w.owed.theirs, { mine: owed(mine), theirs: owed(theirs), party: party(by) }),
+    owes: (mine: number, theirs: number, by: string) => {
+      if (mine + theirs === 0) return w.owed.done;
+      const line = interpolate(mine && theirs ? w.owed.both : mine ? w.owed.mine : w.owed.theirs, { mine: owed(mine), theirs: owed(theirs), party: party(by) });
+      return `${line.charAt(0).toUpperCase()}${line.slice(1)}`;
+    },
     them: (by: string) => interpolate(w.owed.them, { party: party(by) }),
     between: (by: string) => interpolate(w.owed.listTitle, { party: party(by) }),
     late: workLate,
     delivered: (on: string, round: number) => pluralise(locale, w.delivery.round, round, { date: date(on) }),
-    answerBy: (on: string) => interpolate(w.delivery.by, { date: date(on) }),
+    /** By when to answer, with the working days the contract gives for it where it counts them. */
+    answerBy: (on: string, days: number | null = null) => (days === null ? interpolate(w.delivery.by, { date: date(on) }) : interpolate(w.delivery.byDays, { date: date(on), days: pluralise(locale, flow.phrases.workingDaysOf, days) })),
+    /** What was delivered: the deliverables of the contract by their names, or what a milestone hands over, never that it is accepted. */
+    asked: (d: Delivered) => (d.things.length ? nameOf(d) : interpolate(w.delivery.milestone, { name: isolateName(locale, d.taskName) })),
+    /** The same inside a sentence that says already that it was delivered. */
+    thing: nameOf,
     /** How far the end of their review is: before the day, on it and after it, or none that the contract sets. */
     forAnswer: (days: number | null): Figured =>
       days === null ? { words: w.delivery.undated } : days === 0 ? { words: w.delivery.today } : figured(locale, Math.abs(days), pluralise(locale, days > 0 ? w.delivery.left : w.delivery.over, Math.abs(days))),

@@ -136,6 +136,7 @@ const promised = (taskId: string, name: string, due: string) => ({ taskId, name,
 const owes = (taskId: string, name: string, due: string, more: Partial<OwnCommitment> = {}): OwnCommitment => ({
   ...promised(taskId, name, due),
   relation: 'owes',
+  freed: null,
   percentComplete: 0,
   overdue: false,
   waitsToStart: false,

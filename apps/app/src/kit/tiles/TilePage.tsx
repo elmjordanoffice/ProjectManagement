@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { ScrollView, View } from 'react-native';
-import { corner, pageLight, tilePlace, TILES_MOST, WIDE } from '@almodeer/tokens';
-import { formatNumber, tileWords } from '@almodeer/i18n';
+import { corner, FIGURE_GROWS, pageLight, tilePlace, TILES_MOST, WIDE } from '@almodeer/tokens';
+import { formatDate, formatNumber, tileWords } from '@almodeer/i18n';
 import { DeputyStone } from '../../ui/DeputyStone';
 import { domProps } from '../../ui/web';
 import { PageArea, usePage, type Page } from '../Brief';
@@ -105,14 +105,18 @@ export function PageHead({ on, title, record = false, stands, line, back, onAsk,
   );
 }
 
-/** The day of the month in a round. The line beside it says the whole date, so a screen reader passes over it. */
+/** The day in a round, with its month, so that it is never read as one more count. The line beside it says the whole date, so a screen reader passes over it. */
 export function RoundDate({ on }: { on: string }) {
   const { layout, locale, c } = useLook();
   const { line } = useTiled();
-  const across = layout === 'phone' ? 54 : 64;
+  const phone = layout === 'phone';
+  const across = phone ? 54 : 64;
   return (
     <View aria-hidden style={[{ width: across, height: across, borderRadius: across / 2, flexShrink: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: c.paper }, line ? edge(line) : null]}>
       <Digits size="round">{formatNumber(locale, Number(on.slice(8, 10)))}</Digits>
+      <Words as="small" tone="mute" grows={FIGURE_GROWS} align="center" style={{ marginTop: phone ? -4 : -2 }}>
+        {formatDate(locale, on, 'month')}
+      </Words>
     </View>
   );
 }

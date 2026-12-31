@@ -118,7 +118,7 @@ describe('QPP played forward to Sunday 28 March 2027', () => {
     });
     const overlap = (await workOut(scenarios.overlap.changes)).chances!.now;
     expect(chancesLine('en', overlap)).toBe(
-      'If the rest went like each of the 8 four-week stretches so far, none would finish by the contract date, 31 August 2027; the slowest would finish on 17 December 2028.',
+      'None of 8 makes 31 August 2027. Slowest: 17 December 2028. Each is the rest of the plan at the pace of one of the 8 four-week stretches so far.',
     );
   });
 

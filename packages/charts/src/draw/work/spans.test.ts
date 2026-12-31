@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dayNumber } from '../../time';
-import { broken, crossed, outside, overlapping, pieces, setWords, settle, type Said } from '../test/laws';
+import { broken, crossed, isContractDay, outside, overlapping, pieces, settle, setWords, type Said } from '../test/laws';
 import { layCountdown, layHowFar, layTwoWaits } from './index';
 
 const d = dayNumber;
@@ -184,11 +184,12 @@ describe('how far from a date', () => {
     }
   });
 
-  it('keeps its ticks and its dashes clear of the diamonds, and every dash whole', () => {
+  it('keeps its ticks and its dashes clear of the marks, and every dash whole', () => {
     const { laid } = settle(500, 1, say, (r) => layHowFar(r, live));
     const lines = laid.shapes.filter((s) => s.width === 1.5).map((s) => pieces(s.d));
     const foot = lines[0]![0]!;
-    const ticks = laid.shapes.filter((s) => s.width === 2).flatMap((s) => pieces(s.d));
+    const ticks = laid.shapes.filter((s) => s.width === 2 && !isContractDay(s)).flatMap((s) => pieces(s.d));
+    expect(laid.shapes.filter(isContractDay)).toHaveLength(1);
     expect(ticks).toHaveLength(33);
     expect(Math.max(...ticks.map(([, a]) => a))).toBeCloseTo(foot[1] - 12, 1);
     const pitch = ticks[1]![0] - ticks[0]![0];

@@ -1672,7 +1672,7 @@ const checks: Check[] = [
       const words = 'The list of interfaces from the hospital';
       await open();
       await days.nth(3).click();
-      await panel.getByRole('button', { name: pick(lang, 'Say what would help', 'ما الذي قد يساعد؟') }).click();
+      await panel.getByRole('button', { name: pick(lang, 'I need help', 'طلب مساعدة') }).click();
       await field.fill(words);
       await page.keyboard.press('Escape');
       await panel.waitFor({ state: 'hidden' });
@@ -1698,7 +1698,7 @@ const checks: Check[] = [
       await open();
       if (await chosen.count()) return 'a day is chosen before anybody chose one';
       await days.getByRole('radio').nth(1).click();
-      await panel.getByRole('button', { name: pick(lang, 'Say what would help', 'ما الذي قد يساعد؟') }).click();
+      await panel.getByRole('button', { name: pick(lang, 'I need help', 'طلب مساعدة') }).click();
       await field.fill(words);
       if ((await chosen.count()) !== 1) return 'the day that was chosen isn’t';
       await page.keyboard.press('Escape');
@@ -2314,7 +2314,7 @@ const checks: Check[] = [
       if (wrong) return wrong;
       const mute = rows.find((said) => said.split('. ').length < 3 || !/\d/.test(said.split('. ').slice(1).join()));
       if (!rows.length || mute !== undefined) return `of ${rows.length} rows one is heard as "${mute}"`;
-      const never = pick(lang, 'Done/Waiting/late', 'مكتملة/بانتظار غيرها/متأخر').split('/').find((state) => !rows.some((said) => said.includes(state)));
+      const never = pick(lang, 'Done/Waits for/late', 'مكتملة/بانتظار/متأخر').split('/').find((state) => !rows.some((said) => said.includes(state)));
       return never ? `no row is heard as "${never}"` : null;
     },
   },

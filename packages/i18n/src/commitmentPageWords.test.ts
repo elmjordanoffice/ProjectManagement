@@ -47,8 +47,8 @@ describe('the words of the Commitments page', () => {
 
   it('says how old the owner’s word is', () => {
     expect(en.word('at_risk', '2027-03-04')).toBe('At risk, 6 days ago');
-    expect(en.word('sure', TODAY)).toBe('Sure, today');
-    expect(ar.word('likely', '2027-03-08')).toBe('مرجّح، قبل يومين');
+    expect(en.word('sure', TODAY)).toBe('Sure of its date, today');
+    expect(ar.word('likely', '2027-03-08')).toBe('في موعده على الأرجح، قبل يومين');
   });
 
   it('says what waits on one late piece, on two and on more, and how many others are late', () => {

@@ -15,6 +15,7 @@ export const headlineExamples: Examples = {
   today: { waits: [{ held: 19, late: 2 }], late: [{ n: 3 }], due: [{ n: 5 }, { n: 0 }], facts: [{ n: 33 }], met: [{ early: 7 }, { early: 0 }], open: [{ n: 3 }] },
   matters: { questions: [{ n: 4, who: 'Salma' }, { n: 3, who: null }, { n: 2, who: 'Abdulrahman-Muhammad' }], moves: [{ n: 8 }] },
   call: { open: [{ n: 4 }] },
+  meeting: { both: [{ we: 7, they: 2 }], we: [{ n: 7 }], they: [{ n: 2 }], team: [{ n: 5, by: '2027-03-24' }], teamFree: [{ by: '2027-03-24' }] },
   plan: {
     pace: [{ on: '2027-12-08', late: 99 }, { on: '2027-12-08', late: 99, tried: true }],
     early: [{ on: '2027-08-24', early: 7 }],

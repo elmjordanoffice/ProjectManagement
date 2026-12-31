@@ -70,6 +70,8 @@ export interface MatterPerson {
 export interface MatterTask {
   taskId: string;
   name: string;
+  /** A milestone is a date of the contract, and in Arabic its lateness has a form of its own. */
+  milestone: boolean;
   due: string;
   /** The contract's second date for it while neither is settled: `due`, the earlier, is then never said alone. */
   otherDue: string | null;
@@ -229,6 +231,7 @@ export function managerMatters(s: ManagerSources): Matter[] {
     return {
       taskId: c.taskId,
       name: c.name,
+      milestone: c.milestone,
       due: c.due,
       otherDue: c.otherDue,
       daysLate: c.overdue ? calendarDaysBetween(c.due, s.today) : 0,

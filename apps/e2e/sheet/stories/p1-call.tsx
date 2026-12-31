@@ -58,14 +58,16 @@ const LONG = 'Integrate the appointment, prescription and test-result services w
 const handedOver: CallBrief = { ...call, weOwe: call.weOwe.map((o) => (o.name === 'Solution design accepted' ? { ...o, delivered: { on: '2027-03-10', daysAfter: 3, to: 'client' } } : o)) };
 
 const meeting = said['briefs.get'];
-const obligations: Meeting['sections']['theyOwe'] = [
-  { ref: 'T3', source: 'obligation', itemId: 'o1', owedBy: 'client', description: 'The Client reviews each deliverable and answers in writing.', dueRule: 'within ten working days of delivery', clause: '7.1' },
-];
 const issues: Meeting['sections']['decisions'] = [
   { ref: 'D1', source: 'finding', findingId: 'f1', kind: 'contradiction', severity: 'high', title: 'Two dates for the testing release' },
   { ref: 'D2', source: 'finding', findingId: 'f2', kind: 'gap', severity: 'medium', title: 'Annex A is mentioned but is not here' },
 ];
-const full: Meeting = { ...meeting, sections: { ...meeting.sections, theyOwe: [...meeting.sections.theyOwe, ...obligations], decisions: issues }, more: { ...meeting.more, waiting: 2 } };
+/** What the contract asks of each side with no day of its own. */
+const asks: Meeting['sheet']['asks'] = {
+  ours: [{ id: 'o2', description: 'The Supplier reports on progress in writing.', dueRule: 'every month', clause: '6.2' }],
+  theirs: [{ id: 'o1', description: 'The Client reviews each deliverable and answers in writing.', dueRule: 'within ten working days of delivery', clause: '7.1' }],
+};
+const full: Meeting = { ...meeting, sheet: { ...meeting.sheet, asks }, sections: { ...meeting.sections, decisions: issues }, more: { ...meeting.more, waiting: 2 } };
 
 const day = page(onCall(call));
 /** Two were answered earlier today, on another device. */
@@ -108,8 +110,21 @@ const met = (brief: Meeting | Refused | undefined) => page({ ...today, 'briefs.g
 const other = met(full);
 const rule = met({ ...full, title: 'Steering committee', topic: { by: 'rule', ref: 'W2', rule: 'owed_late', deputyFailed: false }, canChoose: true });
 const choosing = met({ ...full, topic: { by: 'deputy', state: 'working' }, canChoose: false });
-const quiet = met({ ...full, topic: null, sections: { waiting: [], owe: [], theyOwe: [], decisions: [] }, more: { waiting: 0, owe: 0, theyOwe: 0, decisions: 0 } });
+/** With the team, whose own work comes first, each piece with its owner. */
+const team = met({
+  ...full,
+  with: 'team',
+  partyId: null,
+  who: [],
+  sheet: {
+    weOwe: meeting.sheet.theyOwe.slice(-1).map((o) => ({ ...o, owners: ['Salma Rahman'] })),
+    theyOwe: meeting.sections.waiting.flatMap((i) => (i.source === 'commitment' && i.overdue ? [{ kind: 'task' as const, id: i.taskId, name: i.name, label: null, on: i.due, other: null, from: { kind: 'schedule' as const }, owners: i.owners }] : [])).sort((a, b) => a.on.localeCompare(b.on)),
+    asks: { ours: [], theirs: [] },
+    until: '2027-03-24',
+  },
+});
+const quiet = met({ ...full, topic: null, sheet: { weOwe: [], theyOwe: [], asks: { ours: [], theirs: [] }, until: null }, sections: { waiting: [], owe: [], theyOwe: [], decisions: [] }, more: { waiting: 0, owe: 0, theyOwe: 0, decisions: 0 } });
 const gone = met(new Refused('NOT_FOUND', 404));
 const coming = met(undefined);
 
-export default { day, some, none, nothing, handed, long, loading, failed, other, rule, choosing, quiet, gone, coming };
+export default { day, some, none, nothing, handed, long, loading, failed, other, rule, choosing, team, quiet, gone, coming };

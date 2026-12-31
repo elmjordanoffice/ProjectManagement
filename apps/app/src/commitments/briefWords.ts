@@ -5,7 +5,8 @@
  */
 import { interpolate, type Locale, type Messages } from '@almodeer/i18n';
 import type { MeetingWith } from '@almodeer/domain';
-import { isolate, joinList, names } from '../plan/format';
+import { joinList, names } from '../plan/format';
+import type { BriefItem } from './data';
 
 export interface BriefNaming {
   title: string | null;
@@ -31,19 +32,7 @@ export function briefTitle(locale: Locale, m: Messages, b: BriefNaming): string 
   return interpolate(m.brief.titleWith, { who: briefWho(locale, m, b) });
 }
 
-/** The two sides of a contract by name; null where the project has no such party. */
-export interface BriefSides {
-  supplier: string | null;
-  client: string | null;
-}
-
-/**
- * Who owes an obligation, as a party's name: our organisation for "Supplier" and "Client (name)"
- * for the client, so the vendor's Arabic word never stands for our side (UX-07). The contract's
- * own role word is the fallback when the project has no such party.
- */
-export function owedBySide(locale: Locale, m: Messages, owedBy: 'client' | 'supplier' | 'both' | 'other', sides: BriefSides): string {
-  if (owedBy === 'supplier' && sides.supplier) return isolate(locale, sides.supplier);
-  if (owedBy === 'client' && sides.client) return interpolate(m.brief.clientParty, { name: isolate(locale, sides.client) });
-  return m.itemValues.owedBy[owedBy];
+/** The words an item is known by: the commitment's name, the obligation, or the issue's title. */
+export function itemName(item: BriefItem): string {
+  return item.source === 'commitment' ? item.name : item.source === 'obligation' ? item.description : item.title;
 }

@@ -43,16 +43,17 @@ async function record(question: string, opts: { options?: string[]; ask?: 'decid
 
 const read = (who: Who, id: string) => api(who).decisions.get.query({ projectId: P, id });
 
-/** Runs statements as Hana Aziz through the app's own role, under row-level security, and undoes them. */
-async function asHana(fn: () => Promise<void>): Promise<void> {
+/** Runs statements as someone through the app's own role, under row-level security, and undoes them. */
+async function straight(who: keyof typeof DEMO.users, fn: () => Promise<void>): Promise<void> {
   await app.query('begin');
   try {
-    await app.query("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)", [DEMO.users.hana.id, DEMO.org]);
+    await app.query("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)", [DEMO.users[who].id, DEMO.org]);
     await fn();
   } finally {
     await app.query('rollback');
   }
 }
+const asHana = (fn: () => Promise<void>) => straight('hana', fn);
 
 beforeAll(async () => {
   await prepareTestDatabase();
@@ -225,5 +226,31 @@ describe('asking it', () => {
     await api('omar').sponsor.answer.mutate({ id, version: page.decision.version, optionId: 'approve', reason: 'Yes, for four weeks.' });
     const decided = await read('layla', id);
     expect([decided.decision.status, decided.decision.chosen?.id, decided.decision.reason]).toEqual(['decided', 'approve', 'Yes, for four weeks.']);
+  });
+
+  it('the sponsor approves without a reason, and gives one for every other answer', async () => {
+    const asked = async (ask: 'approve' | 'escalate' | 'decide', question: string, options: string[] = []) => {
+      const made = await record(question, { ask, options });
+      const { version } = (await read('layla', made.id)).decision;
+      await api('layla').decisions.addressSponsor.mutate({ id: made.id, version, personId: OMAR, asks: ask, decideBy: null, ask: true });
+      return { id: made.id, version: (await read('omar', made.id)).decision.version };
+    };
+    const approval = await asked('approve', 'Approve the move to the new training room.');
+    // Refused by the server, and by the database for whoever asks it past the server.
+    await expect(api('omar').sponsor.answer.mutate({ ...approval, optionId: 'decline', reason: null })).rejects.toSatisfy(said('reasonNeeded'));
+    await straight('omar', async () => {
+      const decline = app.query("select app.decide_decision($1, $2, 'decline', null, '{}', null, null, '{}'::jsonb, '2027-03-10')", [approval.id, approval.version]);
+      await expect(decline).rejects.toThrow('a decision is made with its reason');
+    });
+    for (const other of [
+      { ...(await asked('escalate', 'Ask Qamar for a second clinician for the pilot.')), optionId: 'take_on' },
+      { ...(await asked('escalate', 'Ask Qamar to open the test clinic on Saturdays.')), optionId: 'back_to_project' },
+      { ...(await asked('decide', 'Which clinic trains first?', ['Al Noor clinic', 'Al Safa clinic'])), optionId: 'o1' },
+    ])
+      await expect(api('omar').sponsor.answer.mutate({ ...other, reason: null }), other.optionId).rejects.toSatisfy(said('reasonNeeded'));
+
+    await api('omar').sponsor.answer.mutate({ ...approval, optionId: 'approve', reason: null });
+    const { decision } = await read('layla', approval.id);
+    expect([decision.status, decision.chosen?.id, decision.reason]).toEqual(['decided', 'approve', null]);
   });
 });
