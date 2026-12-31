@@ -485,7 +485,7 @@ test('F5: Layla adds the contract’s confirmed milestones to the Schedule, take
     await offer.click();
     await sheet.getByRole('button', { name: 'Add 3 milestones' }).click();
     await expect(missing.getByText('3 milestones added.', { exact: true })).toBeVisible();
-    await expect(missing).toContainText(/The contract asks for 29\s+July\s+2027/);
+    await expect(missing).toContainText('The contract asks for 29 July (Clause 3.4).');
     // Nothing is linked before it is pressed.
     expect(await keyDate()).toMatchObject({ name: 'Rollout complete', expected: null, unlinked: { work: true } });
     await missing.getByRole('button', { name: answer, exact: true }).click();

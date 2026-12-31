@@ -7,6 +7,7 @@
 import { useId, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
+import type { StoneState } from '@almodeer/charts';
 import { archiveCheckLine, archivePageWords, documentsPageWords, firstName, formatNumber, interpolate, isolate, isolateName, packTitle, personName, pluralise, slipDay, thingsSaidOnToday } from '@almodeer/i18n';
 import { ExportAll } from '../../documents/ExportAll';
 import { heldOf } from '../../documents/held';
@@ -121,12 +122,11 @@ function Checked({ of, today, back }: { of: ArchiveCheck; today: string; back: R
       {first?.answer ? <Came of={first} /> : null}
       {first ? lost(first) : null}
       {acts ? <Acts>{acts}</Acts> : null}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 6, marginTop: 4 }}>
-        <Stones of={[...Array.from({ length: of.summary.met }, () => 'done' as const), ...answered.map(() => 'forecast' as const), ...open.map(() => 'open' as const)]} size={1.2} fixed level />
-        <Words as="note" tone="mute">
-          {interpolate(w.counted, { met: num(of.summary.met), total: num(of.summary.total) })}
-        </Words>
-      </View>
+      <Counted
+        stones={[...Array.from({ length: of.summary.met }, () => 'done' as const), ...answered.map(() => 'forecast' as const), ...open.map(() => 'open' as const)]}
+        words={interpolate(w.counted, { met: num(of.summary.met), total: num(of.summary.total) })}
+        folded={first ? had : []}
+      />
     </View>
   );
 
@@ -204,7 +204,13 @@ function Checked({ of, today, back }: { of: ArchiveCheck; today: string; back: R
     </View>
   ) : null;
   // A check that had nothing of its kind to look at is neither in place nor counted.
-  const inPlace = had.length ? <InPlace key="inPlace" of={had} folds={!!first} /> : null;
+  const inPlace =
+    had.length && !first ? (
+      <View key="inPlace">
+        <Heading>{w.inPlace}</Heading>
+        <InPlace of={had} />
+      </View>
+    ) : null;
   const nothing = none.length ? (
     <View key="nothing">
       <Heading>{w.nothing}</Heading>
@@ -257,37 +263,39 @@ function Checked({ of, today, back }: { of: ArchiveCheck; today: string; back: R
   );
 }
 
-/** What is in place. While another check is still open it is one line, and the checks open under it. */
-function InPlace({ of, folds }: { of: readonly CheckLine[]; folds: boolean }) {
-  const { locale } = useLook();
-  const w = archivePageWords(locale);
+/** A mark for each check, and how many of them are in place. While another one is still open, those are folded into these words. */
+function Counted({ stones, words, folded }: { stones: readonly StoneState[]; words: string; folded: readonly CheckLine[] }) {
   const [open, setOpen] = useState(false);
   const id = useId();
-  const rows = (
-    <Rows label={w.inPlace}>
+  return (
+    <View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, minHeight: 44 }}>
+        <Stones of={stones} size={1.2} fixed level />
+        {folded.length ? (
+          <Act small opens={{ id, open }} onPress={() => setOpen(!open)}>
+            {words}
+          </Act>
+        ) : (
+          <Words as="note" tone="mute">
+            {words}
+          </Words>
+        )}
+      </View>
+      <Unfolds open={open && folded.length > 0} id={id} style={{ maxWidth: 640 }}>
+        <InPlace of={folded} />
+      </Unfolds>
+    </View>
+  );
+}
+
+function InPlace({ of }: { of: readonly CheckLine[] }) {
+  const { locale } = useLook();
+  return (
+    <Rows label={archivePageWords(locale).inPlace}>
       {of.map((l) => (
         <Row key={l.check} plain mark={<Stone state="done" />} name={<>{archiveCheckLine(locale, l)}</>} />
       ))}
     </Rows>
-  );
-  if (!folds)
-    return (
-      <View>
-        <Heading>{w.inPlace}</Heading>
-        {rows}
-      </View>
-    );
-  return (
-    <View>
-      <Acts>
-        <Act opens={{ id, open }} onPress={() => setOpen(!open)}>
-          {interpolate(w.allInPlace, { count: formatNumber(locale, of.length) })}
-        </Act>
-      </Acts>
-      <Unfolds open={open} id={id}>
-        {rows}
-      </Unfolds>
-    </View>
   );
 }
 

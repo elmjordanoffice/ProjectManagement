@@ -6,14 +6,14 @@ import pg from 'pg';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { AiError, type AiSetup } from '@almodeer/ai';
 import { createDb, createPool, DEMO } from '@almodeer/db';
 import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
 import { roleUrl } from '../../../packages/db/scripts/env';
 import { createApp, ORG_HEADER } from '../src/app';
 import { loadEnv } from '../src/env';
-import { LINK_LIFETIME_MS, LocalEncryptedStore, signFileLink, verifyFileLink } from '../src/files';
+import { LINK_LIFETIME_MS, LocalEncryptedStore, sha256, signFileLink, verifyFileLink } from '../src/files';
 import { titleFromFileName } from '../src/uploads';
 import { Worker } from '../src/worker';
 import { DEMO_ANSWERS, FixtureProvider } from './fixture-provider';
@@ -53,10 +53,11 @@ afterAll(async () => {
 
 const api = (cookie: string) => clientFor(built.app, cookie);
 
-function upload(cookie: string | null, file: Buffer, name: string, kind = 'contract', headers: Record<string, string> = {}) {
+function upload(cookie: string | null, file: Buffer, name: string, kind = 'contract', headers: Record<string, string> = {}, fields: Record<string, string> = {}) {
   const form = new FormData();
   form.set('file', new Blob([new Uint8Array(file)]), name);
   form.set('kind', kind);
+  for (const [k, v] of Object.entries(fields)) form.set(k, v);
   return built.app.fetch(
     new Request(`http://localhost:8787/api/projects/${DEMO.project}/documents`, {
       method: 'POST',
@@ -128,6 +129,60 @@ describe('uploading and parsing', () => {
     const res = await upload(layla, fixture('contract-en.pdf'), 'again.pdf');
     expect(res.status).toBe(409);
     expect(await res.json()).toEqual({ error: 'duplicate', documentId: uploaded });
+  });
+
+  describe('a contract that is sent more than once', () => {
+    /** The same agreement with a remark after its end: another file each. */
+    const agreement = (n: number) => Buffer.concat([fixture('contract-en.pdf'), Buffer.from(`\n% ${n}\n`)]);
+    const press = async (file: Buffer, fields: Record<string, string> = {}, name = 'Support agreement.pdf', who = layla) => {
+      const res = await upload(who, file, name, 'contract', {}, { read: '1', ...fields });
+      return { status: res.status, body: (await res.json()) as { id?: string; error?: string; documentId?: string } };
+    };
+    /** Each one that is there, and how often it was given out to be read. */
+    const there = async () =>
+      (await owner.query("select d.id, (select count(*)::int from job j where j.subject_id = d.id) as readings from source_document d where d.project_id = $1 and d.title = 'Support agreement'", [DEMO.project])).rows as { id: string; readings: number }[];
+
+    afterEach(async () => {
+      const ids = (await there()).map((d) => d.id);
+      await owner.query('delete from job where subject_id = any($1)', [ids]);
+      await owner.query('delete from source_document where id = any($1)', [ids]);
+    });
+
+    it('is there once and read once where two presses meet, and both get it', async () => {
+      const presses = await Promise.all([press(agreement(1), { again: '1' }), press(agreement(1), { again: '1' })]);
+      const [one, ...more] = await there();
+      expect([more, one!.readings]).toEqual([[], 1]);
+      expect(presses.map((p) => p.status).sort()).toEqual([200, 201]);
+      expect(presses.map((p) => p.body)).toEqual([{ id: one!.id }, { id: one!.id }]);
+    });
+
+    it('is given back to a second press after the answer to the first was lost, and nobody else’s press or name is taken for it', async () => {
+      const first = await press(agreement(1));
+      expect(first.status).toBe(201);
+      expect(await press(agreement(1), { again: '1' })).toEqual({ status: 200, body: first.body });
+      const already = { status: 409, body: { error: 'duplicate', documentId: first.body.id } };
+      expect(await press(agreement(1))).toEqual(already);
+      expect(await press(agreement(1), { again: '1' }, 'Another name.pdf')).toEqual(already);
+      expect(await press(agreement(1), { again: '1' }, undefined, await signInTo(built.app, DEMO.users.hana.email))).toEqual(already);
+      expect(await there()).toEqual([{ id: first.body.id, readings: 1 }]);
+    });
+
+    it('holds back no other file that is sent at the same moment', async () => {
+      let waits: ReturnType<typeof press> | undefined;
+      let answered = false;
+      await owner.query('begin');
+      try {
+        // As if the first press for this file were still on its way.
+        await owner.query('select pg_advisory_xact_lock(hashtextextended($1, 0))', [`${DEMO.project}:${sha256(agreement(1))}`]);
+        waits = press(agreement(1)).finally(() => (answered = true));
+        expect((await press(agreement(2))).status).toBe(201);
+        expect(answered).toBe(false);
+      } finally {
+        await owner.query('commit');
+      }
+      expect((await waits)!.status).toBe(201);
+      expect((await there()).map((d) => d.readings)).toEqual([1, 1]);
+    });
   });
 
   it('a file whose processing failed can be added again, and is processed afresh', async () => {

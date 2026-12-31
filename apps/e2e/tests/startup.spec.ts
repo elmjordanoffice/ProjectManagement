@@ -129,13 +129,13 @@ test('the project manager drafts the plan set, answers each second opinion and a
   const waiting = drafts.getByRole('list', { name: /drafts to confirm$/ });
   /** The row of one kind of draft, with how many of it wait. */
   const kind = (name: string) => waiting.getByRole('listitem').filter({ has: page.getByRole('link', { name, exact: true }) });
-  await expect(kind('Assumptions')).toHaveText(/\D4$/);
-  await expect(kind('Risks')).toHaveText(/\D5$/);
+  await expect(kind('Assumptions')).toHaveText(/^Assumptions(Kept 4, dropped 1)?4$/);
+  await expect(kind('Risks')).toHaveText(/^Risks(Kept 5)?5$/);
   // Confirming happens in each register; the four plans' rows are confirmed here as the project manager would there.
   await confirmRegisters(page.request, ['risks', 'stakeholders', 'matrix', 'communication']);
   await page.reload();
   await waits.click();
-  await expect(kind('Assumptions')).toHaveText(/\D4$/);
+  await expect(kind('Assumptions')).toHaveText(/^Assumptions(Kept 4, dropped 1)?4$/);
   await expect(kind('Risks')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(drafts).toHaveCount(0);

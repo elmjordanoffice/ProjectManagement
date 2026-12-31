@@ -11,7 +11,7 @@ import type { Env } from './env';
 import { verifyFileLink, type FileStore } from './files';
 import { log } from './logger';
 import { verifyLink } from './transfer/links';
-import { pinDay } from './archive/routes';
+import { oneUploadOf, pinDay } from './archive/routes';
 
 /** What a person can upload; answers are written by the app when the PM answers a question. */
 export const UPLOAD_KINDS = DOCUMENT_KINDS.filter((k): k is Exclude<DocumentKind, 'answer'> => k !== 'answer');
@@ -83,13 +83,16 @@ export function fileRoutes({ env, db, files, session, orgHeader }: Deps) {
       const title = typeof body.title === 'string' && body.title.trim() ? body.title.trim().slice(0, 200) : titleFromFileName(fileName);
       // From the New project page: Deputy reads the documents once every one of them is parsed (docs/delivery-and-agile.md section 4.2).
       const parse = body.read === '1' ? JSON.stringify({ read: true }) : null;
+      // The answer to an earlier press was lost, so the document may be here already, and that press has asked for its reading.
+      const again = body.again === '1';
       const stored = await files.put(orgId, bytes);
 
       const result = await withContext(db, ctx, async (tx) => {
         await pinDay(tx, env);
+        await oneUploadOf(tx, projectId, stored.sha256);
         const same = (
-          await tx.execute<{ id: string; status: string }>(
-            sql`select id, status from source_document where project_id = ${projectId} and sha256 = ${stored.sha256} and kind <> 'answer' limit 1`,
+          await tx.execute<{ id: string; status: string; pressed: boolean }>(
+            sql`select id, status, uploaded_by = app.user_id() and kind = ${kind} and title = ${title} as pressed from source_document where project_id = ${projectId} and sha256 = ${stored.sha256} and kind <> 'answer' limit 1`,
           )
         ).rows[0];
         // A copy whose processing failed is processed again, as its card asks the PM to add it again.
@@ -104,7 +107,7 @@ export function fileRoutes({ env, db, files, session, orgHeader }: Deps) {
             return { id: same.id };
           }
         }
-        if (same) return { duplicate: same.id };
+        if (same) return again && same.pressed ? { kept: same.id } : { duplicate: same.id };
         const id = (await tx.execute<{ id: string }>(sql`select app.uuidv7() as id`)).rows[0]!.id;
         await tx.execute(sql`insert into source_document (id, org_id, project_id, kind, title, language, file_key, sha256, file_name, file_size, uploaded_by)
                              values (${id}, ${orgId}, ${projectId}, ${kind}, ${title},
@@ -113,6 +116,7 @@ export function fileRoutes({ env, db, files, session, orgHeader }: Deps) {
         return { id };
       });
       if ('duplicate' in result) return refuse(c, 409, 'duplicate', { documentId: result.duplicate });
+      if ('kept' in result) return c.json({ id: result.kept });
       log('info', 'document.upload', { document: result.id, format, bytes: bytes.byteLength });
       return c.json({ id: result.id }, 201);
     },
