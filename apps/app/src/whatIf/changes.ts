@@ -32,6 +32,12 @@ export function dated(plan: Pick<WhatIfPlan, 'schedule' | 'agile'>): PlanTask[] 
   return leaves(plan).filter((t) => !inSprints.has(t.id) && t.status !== 'done');
 }
 
+/** The entries of a log that work still to come rests on: what turns out otherwise for finished work moves no day. */
+export function ahead<T extends { taskId: string | null }>({ schedule }: Pick<WhatIfPlan, 'schedule'>, entries: readonly T[]): T[] {
+  const open = new Set(schedule.tasks.filter((t) => t.status !== 'done').map((t) => t.id));
+  return entries.filter((x) => x.taskId !== null && open.has(x.taskId));
+}
+
 /** The link's predecessor and the work it waits on, nearest first: the tasks a side-by-side start can follow. */
 export function upstream(plan: Pick<WhatIfPlan, 'schedule'>, from: string | null): PlanTask[] {
   if (!from) return [];
@@ -110,11 +116,11 @@ export function newChange(kind: WhatIfChangeKind, plan: WhatIfPlan): WhatIfChang
       return work ? { kind, taskId: work.id, on: cal.addWorkdays(today, 5) } : null;
     }
     case 'dependency': {
-      const entry = plan.dependencies.find((x) => x.taskId);
+      const [entry] = ahead(plan, plan.dependencies);
       return entry ? { kind, entryId: entry.id, on: later(entry.neededBy, today, 14) } : null;
     }
     case 'assumption': {
-      const entry = plan.assumptions.find((x) => x.taskId);
+      const [entry] = ahead(plan, plan.assumptions);
       return entry ? { kind, entryId: entry.id, days: 5 } : null;
     }
     case 'duty': {
