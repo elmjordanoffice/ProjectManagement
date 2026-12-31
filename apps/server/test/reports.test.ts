@@ -796,20 +796,6 @@ describe('what a client report says we owe (section 12.3)', { timeout: 60_000 },
     expect(await noted('en')).toEqual(['“A late go-live triggers the delay penalty” is rated as unlikely. Go-live is due 31 August 2027 and is now expected 26 September 2027 if the rest goes to plan. Does the rating still hold?']);
     expect((await noted('ar'))[0]).toMatch(/^احتمال “A late go-live triggers the delay penalty” مقدَّر بأنه منخفض، واستحقاق Go-live في 31 أغسطس 2027،/);
   });
-
-  it('still owes a progress report that never came, besides the one in the client’s hand', async () => {
-    l.setToday('2027-03-27');
-    try {
-      const { id } = await l.api('layla').reports.create.mutate({ projectId: P, kind: 'client_progress', language: 'en', milestoneTaskId: null });
-      const page = await l.api('layla').reports.get.query({ projectId: P, id, locale: 'en' });
-      if (page.view !== 'manager') throw new Error('Expected the managers’ page');
-      const lines = (key: string) => (page.laid[0]!.blocks.find((b) => b.key === key)?.lines ?? []).map((x) => x.text).filter((x) => /written progress report|Next progress report/.test(x));
-      expect(lines('we_owe')).toEqual(['Send the Client a written progress report: due 11 March 2027 (Clause 6.2). Not done yet.']);
-      expect(lines('coming_up')).toEqual(['Next progress report: 8 April 2027 (Clause 6.2).']);
-    } finally {
-      l.setToday('2027-03-10');
-    }
-  });
 });
 
 describe('budget figures never reach the team or observers, even on purpose (sections 2 and 12.5)', { timeout: 120_000 }, () => {
@@ -1010,5 +996,22 @@ describe('one fact that a report gives in two places (section 12.4)', { timeout:
     await l.api('hana').reports.editFigure.mutate({ id, version: v, key: `decisions.${record}.decided_on`, value: null });
     page = await get(id, 'en', 'hana');
     expect(at()).toMatchObject([{ value: '10 March 2027', edited: null }, { value: '10 March 2027', edited: null }]);
+  });
+});
+
+/** Last in the file: the status recorded for a later day stands for the days before it too. */
+describe('a client’s report on a later day (section 12.3)', { timeout: 60_000 }, () => {
+  it('still owes a progress report that never came, besides the one in the client’s hand', async () => {
+    l.setToday('2027-03-27');
+    try {
+      const { id } = await l.api('layla').reports.create.mutate({ projectId: P, kind: 'client_progress', language: 'en', milestoneTaskId: null });
+      const page = await l.api('layla').reports.get.query({ projectId: P, id, locale: 'en' });
+      if (page.view !== 'manager') throw new Error('Expected the managers’ page');
+      const lines = (key: string) => (page.laid[0]!.blocks.find((b) => b.key === key)?.lines ?? []).map((x) => x.text).filter((x) => /written progress report|Next progress report/.test(x));
+      expect(lines('we_owe')).toEqual(['Send the Client a written progress report: due 11 March 2027 (Clause 6.2). Not done yet.']);
+      expect(lines('coming_up')).toEqual(['Next progress report: 8 April 2027 (Clause 6.2).']);
+    } finally {
+      l.setToday('2027-03-10');
+    }
   });
 });
