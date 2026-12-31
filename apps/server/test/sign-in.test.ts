@@ -140,6 +140,66 @@ describe('sign-in with a provider the settings name', () => {
   });
 });
 
+describe('sign-in from the phone app', () => {
+  const PHONE = { headers: { 'expo-origin': 'almodeer://' }, back: 'almodeer://signed-in' };
+  /** What the app asks before it opens the system's browser. It sends no `Origin`, as only a browser does. */
+  const ask = (app: App, way: string, back = PHONE.back, headers: Record<string, string> = PHONE.headers) =>
+    app.fetch(
+      new Request('http://localhost:8787/api/auth/sign-in/social', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', ...headers },
+        body: JSON.stringify({ provider: way, callbackURL: back, errorCallbackURL: back, disableRedirect: true }),
+      }),
+      { incoming: { socket: { remoteAddress: `198.51.100.${++turn}` } } },
+    );
+  /** Goes through it as that browser does, and gives the address it hands to the app. */
+  const comeBack = async (app: App, person: Person | null) => {
+    provider.person = person;
+    const start = await ask(app, 'oidc');
+    const { url, redirect } = (await start.json()) as { url: string; redirect: boolean };
+    expect(redirect).toBe(false);
+    const there = await fetch(url, { redirect: 'manual' });
+    const back = await app.fetch(new Request(there.headers.get('location')!, { headers: { cookie: cookies(start) }, redirect: 'manual' }));
+    return new URL(back.headers.get('location')!);
+  };
+
+  it('hands the session to the app, which signs out with it too', async () => {
+    const app = copy(everyone);
+    const at = await comeBack(app, { sub: 'phone', email: 'phone@own.example', email_verified: true, name: 'Somebody Travelling' });
+    expect(at.href.startsWith(`${PHONE.back}?`)).toBe(true);
+    const cookie = /almodeer\.session_token=[^;]+/.exec(at.searchParams.get('cookie')!)![0];
+    expect((await who(app, cookie)).user).toMatchObject({ email: 'phone@own.example' });
+    const out = await app.fetch(new Request('http://localhost:8787/api/auth/sign-out', { method: 'POST', headers: { 'content-type': 'application/json', cookie, ...PHONE.headers }, body: '{}' }));
+    expect(out.status).toBe(200);
+    expect(await client(app, cookie, null).me.get.query()).toBeNull();
+  });
+
+  it('says why not, and hands over no session', async () => {
+    const cancelled = await comeBack(copy(), null);
+    expect(cancelled.searchParams.get('error')).toBe('access_denied');
+    const stranger = await comeBack(copy(), { sub: 'stranger', email: 'stranger@elsewhere.example', email_verified: true, name: 'Someone New' });
+    expect(stranger.searchParams.get('error')).toBe('not_invited');
+    for (const at of [cancelled, stranger]) expect(at.searchParams.get('cookie') ?? '').not.toMatch(/session_token=[^;]/);
+  });
+
+  it('starts in the browser at the provider and nowhere else', async () => {
+    const app = copy({ GOOGLE_CLIENT_ID: 'g', GOOGLE_CLIENT_SECRET: 's' });
+    const { url } = (await (await ask(app, 'google')).json()) as { url: string };
+    const through = (to: string) => app.fetch(new Request(`http://localhost:8787/api/auth/expo-authorization-proxy?authorizationURL=${encodeURIComponent(to)}`));
+    const on = await through(url);
+    expect([on.status, on.headers.get('location')]).toEqual([302, url]);
+    // The browser has the state by itself then, as if the sign-in had begun in it.
+    expect(cookies(on)).toMatch(/almodeer\.state=/);
+    expect((await through(url.replace('accounts.google.com', 'accounts.example'))).status).toBe(400);
+  });
+
+  it('gives a session to no other app, and to no page of another site', async () => {
+    const app = copy(everyone);
+    expect((await ask(app, 'oidc', 'another://signed-in')).status).toBe(403);
+    expect((await ask(app, 'oidc', PHONE.back, { ...PHONE.headers, origin: 'https://elsewhere.example', cookie: 'almodeer.session_token=x' })).status).toBe(403);
+  });
+});
+
 describe('the first person of an empty copy', () => {
   it('gets one space of their own, however many pages ask at once, and names it for everyone', async () => {
     const app = copy({ ALMODEER_SIGN_UP_EMAILS: 'first@home.example' });
