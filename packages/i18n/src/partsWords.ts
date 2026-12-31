@@ -34,6 +34,8 @@ const words = {
     more: plural({ one: 'Show 1 more', other: 'Show {count} more' }),
     /** In a column of dates, where one should stand. */
     noDate: 'No date',
+    /** Under an empty day's field that is narrow: one way to write it. */
+    dayLike: 'For example 24 March 2027',
     /** The marks on a line of days, where no words beside them say what they are. */
     key: { contract: 'Contract date', planned: 'Planned', done: 'Done', left: 'Planned', lands: 'Lands', baseline: 'Baseline' },
     ways: 'More',
@@ -101,6 +103,7 @@ const words = {
     deck: { label: 'ما يحتاج إليك', which: 'أيها', of: '{n} من {count}: {words}' },
     more: plural({ one: 'عرض واحد آخر', two: 'عرض اثنين آخرين', other: 'عرض {count} أخرى' }),
     noDate: 'بلا موعد',
+    dayLike: 'مثلًا: 24 مارس 2027',
     key: { contract: 'موعد العقد', planned: 'المخطط', done: 'المنجز', left: 'المخطط', lands: 'المتوقع', baseline: 'خط الأساس' },
     ways: 'المزيد',
     find: 'البحث عن اسم',

@@ -1,6 +1,6 @@
 import { apiUrl } from './config.native';
 import { fileNameTo } from './disposition';
-import type { FormAnswer } from './postForm';
+import { sendByRequest, type FormAnswer, type SendsForm } from './formRequest';
 import { signedInAs } from './safe.native';
 
 interface Part {
@@ -17,32 +17,11 @@ function byTheirNames(form: FormData): FormData {
   return form;
 }
 
-const read = (text: string): unknown => {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return null;
-  }
-};
-
 /**
  * Sends a form with files in the phone apps. It goes through React Native's own request, not `fetch`: that is Expo's, which doesn't
  * take a file by its place on the phone, and would read the whole of it into memory first.
  */
-export async function postForm(path: string, form: FormData, { headers, signal }: { headers: Record<string, string>; signal?: AbortSignal }): Promise<FormAnswer> {
-  const all = { ...headers, ...(await signedInAs()) };
-  return new Promise((resolve, reject) => {
-    const letGo = () => reject(Object.assign(new Error('Aborted'), { name: 'AbortError' }));
-    if (signal?.aborted) return letGo();
-    const asks = new XMLHttpRequest();
-    asks.open('POST', `${apiUrl()}${path}`);
-    // The session is in the head of it. The system's own cookies stay out.
-    asks.withCredentials = false;
-    for (const [name, value] of Object.entries(all)) asks.setRequestHeader(name, value);
-    asks.onload = () => resolve({ ok: asks.status >= 200 && asks.status < 300, body: read(asks.responseText) });
-    asks.onerror = asks.ontimeout = () => reject(new TypeError('Failed to fetch'));
-    asks.onabort = letGo;
-    signal?.addEventListener('abort', () => asks.abort());
-    asks.send(byTheirNames(form));
-  });
+export async function postForm(path: string, form: FormData, how: SendsForm): Promise<FormAnswer> {
+  // The session is in the head of it. The system's own cookies stay out.
+  return sendByRequest(`${apiUrl()}${path}`, byTheirNames(form), { ...how, headers: { ...how.headers, ...(await signedInAs()) }, cookies: false });
 }

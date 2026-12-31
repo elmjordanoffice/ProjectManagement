@@ -74,6 +74,7 @@ export * from './healthPageWords';
 export * from './organisationPageWords';
 export * from './portfolioPageWords';
 export * from './newProjectPageWords';
+export * from './firstContractWords';
 export * from './settingsPageWords';
 export * from './signInWords';
 export * from './scopePageWords';

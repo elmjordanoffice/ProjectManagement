@@ -9,7 +9,10 @@ describe('a contract reference in the reader’s language', () => {
       expect(clauseLabel('ar', ref)).toBe('البند 4.4');
     }
     expect(clauseLabel('ar', '10')).toBe('البند 10');
-    expect(clauseLabel('ar', '5-2')).toBe('البند 5-2');
+    for (const ref of ['5-2', '٥-٢', 'البند ٥-٢']) {
+      expect(clauseLabel('ar', ref)).toBe('البند 5-2');
+      expect(clauseLabel('en', ref)).toBe('Clause 5-2');
+    }
   });
 
   it('writes an annex with its Arabic letter, and keeps what follows the comma as the contract writes it', () => {

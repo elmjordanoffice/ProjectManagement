@@ -3,18 +3,20 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
 import { DEMO, USERS, drawn, expectAccessible, expectDemo, heading, mainNav, presetLook, projectButton, signInAs, trpc, expectPage, spareOnToday } from './helpers';
 import { told, undoBeside } from './plan-pages';
-import { choose, confirmMilestones, makeProject, onProject, suggested, WADI_CONTRACT_PATH } from './new-projects';
+import { choose, confirmMilestones, makeProject, onProject, suggested, RIMAL_CONTRACT_PATH, WADI_CONTRACT_PATH } from './new-projects';
 
 /**
  * New projects and how the work runs (docs/delivery-and-agile.md section 22.3, step 3f-a), on a fresh
  * database with the demo seed. Deputy answers from the HAND-WRITTEN fixtures of
  * fixtures/wadi-ghaim-reading.ts; none of it is model output.
- * - F1: Layla Haddad starts Wadi Ghaim refill app from the project's menu, with the contract, which fills
- *   the details in, and is told the project is ready and what waits; Today then asks how the work will
- *   run, with Deputy's Mixed in two sentences whose clauses open their passages; Layla chooses Mixed and
+ * - F1: Layla Haddad starts Wadi Ghaim refill app from the project's menu, with the contract, whose dates
+ *   stand there before anything is filled in and which fills the details in; the project opens on its
+ *   Contract with the same dates and what can follow; Today then asks how the work will run, with Deputy's Mixed in two sentences whose clauses open their passages; Layla chooses Mixed and
  *   Backlog appears. On a 390-wide phone the page keeps its main action at its foot, and what is written
- *   is there again after leaving it. Left while its contract is still on its way, it goes on without
- *   changing the project that is open, and what didn't follow is said wherever the person is.
+ *   is there again after leaving it. Left while it is still being made, it goes on without changing the
+ *   project that is open, and is said wherever the person is.
+ * - Whose contract it is before the project starts: kept for Layla across a reload and gone once Layla starts over,
+ *   and nothing of it for Hana.
  * - F2: before Deputy has read the contract, as with Deputy off, the card lists the passages code finds,
  *   clauses 3.1, 3.2, 3.3, 5.1 and 7.1, and nothing is chosen.
  * - F3: who may create a project: Maha lists the members who may; Yousef, not listed, is offered no
@@ -68,7 +70,7 @@ test.beforeAll(() => {
   resetDatabase();
 });
 
-test('F1: Layla starts Wadi Ghaim refill app in three steps, its contract filling the details in, and is told what waits', async ({ browser }) => {
+test('F1: Layla starts Wadi Ghaim refill app from its contract, whose dates come first and which fills the details in, and the project opens on the same dates', async ({ browser }) => {
   test.setTimeout(120_000);
   const page = await open(browser, 'layla', '/today');
   await expectPage(page, 'Today');
@@ -80,14 +82,31 @@ test('F1: Layla starts Wadi Ghaim refill app in three steps, its contract fillin
   // A page of its own: none of the app's bars.
   await expect(mainNav(page)).toHaveCount(0);
 
-  // Step 1: the contract. It is read, and the page goes on to the details with what it says.
+  // Step 1: the contract. Its dates stand there before anything is filled in, each with its clause.
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Choose the contract' }).click();
   await (await chooser).setFiles(WADI_CONTRACT_PATH);
-  await expect(step(page, 'Check the name and the dates')).toBeVisible({ timeout: 30_000 });
+  await expect(step(page, 'The contract names 4 dates')).toBeVisible({ timeout: 30_000 });
+  // Those to come stand first, and the one that has passed by itself under them.
+  const written = page.getByRole('main').getByRole('list').filter({ hasText: 'complete the rollout' });
+  await expect(written.getByRole('listitem')).toHaveCount(3);
+  await expect(page.getByRole('main').getByRole('listitem').filter({ hasText: 'The Agreement starts on 3 January 2027.' })).toHaveCount(1);
+  await written.getByRole('button', { name: 'Clause 3.4', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Clause 3.4', exact: true })).toContainText('complete the rollout to every branch by 29 July 2027');
+  await page.keyboard.press('Escape');
+  await expect(page.getByText('Only you can open this. It is deleted when you start over, or 14 days after you last opened it.')).toBeVisible();
+  await page.getByRole('button', { name: 'Go on to the details' }).click();
+  await expect(step(page, 'Check the name and the dates')).toBeVisible();
 
   // Step 2: the details, the short code made from the name, and the way of working left for later.
-  await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Wadi Ghaim refill app');
+  // No label says its name, so the contract's own title is offered and can be cut short.
+  const name = page.getByRole('textbox', { name: 'Name' });
+  await expect(name).toHaveValue('');
+  await page.getByRole('button', { name: 'Use it: Services agreement: Wadi Ghaim refill app' }).click();
+  await expect(name).toHaveValue('Services agreement: Wadi Ghaim refill app');
+  await expect(name).toBeFocused();
+  await name.fill('Wadi Ghaim refill app');
+  await expect(page.getByRole('button', { name: /^Use it/ })).toHaveCount(0);
   await expect(page.getByRole('textbox', { name: 'Client' })).toHaveValue('Wadi Ghaim Pharmacies');
   await expect(page.getByRole('textbox', { name: 'Start' })).toHaveValue('3 January 2027');
   await expect(page.getByRole('textbox', { name: 'Contract date' })).toHaveValue('29 July 2027');
@@ -112,19 +131,25 @@ test('F1: Layla starts Wadi Ghaim refill app in three steps, its contract fillin
   await expect(page.getByRole('list', { name: 'Wadi Ghaim Pharmacies' }).getByRole('listitem')).toHaveCount(2);
   await page.getByRole('button', { name: 'Start the project' }).click();
 
-  await expect(step(page, 'Your project is ready')).toBeVisible();
-  const next = page.getByRole('region', { name: 'When you are ready' });
-  await expect(next.getByRole('link', { name: 'Send 2 invitations' })).toBeVisible();
+  // It opens on its Contract, which goes on with what the person has just seen.
+  await expect(page).toHaveURL(/\/plan\/contract$/);
+  await expect(projectButton(page, 'Wadi Ghaim refill app')).toBeVisible();
+  await expect(page.getByText(/^\u2068?Wadi Ghaim refill app\u2069? has started$/)).toBeVisible();
+  const next = page.getByRole('main').getByRole('list', { name: 'When you are ready' });
+  await expect(next.getByRole('link', { name: '2 invitations to hand over' })).toBeVisible();
   await expect(next.getByText('Hana and Reem')).toBeVisible();
   await expect(next.getByRole('link', { name: 'Choose how you will work' })).toBeVisible();
   const project = (await trpc<{ id: string; code: string; myRole: string }[]>(page.request, 'projects.list', undefined, 'query')).find((p) => p.code === 'WGR')!;
   expect(project.myRole).toBe('manager');
   wadi = project.id;
   await suggested(page.request, wadi);
-  // Read, the contract waits for its review, which opens on the new project.
-  await page.getByRole('link', { name: 'Review the contract' }).click({ timeout: 30_000 });
+  // Read by Deputy, the same page leads to the facts to check. The contract went up once: it is the project's one document.
+  await page.getByRole('main').getByRole('link', { name: /^Check \d+ facts$/ }).click({ timeout: 30_000 });
   await expect(page).toHaveURL(/\/plan\/documents\/review$/);
-  await expect(projectButton(page, 'Wadi Ghaim refill app')).toBeVisible();
+  expect(await trpc<{ kind: string; status: string }[]>(page.request, 'projects.documents', { projectId: wadi }, 'query')).toMatchObject([{ kind: 'contract', status: 'parsed' }]);
+  // Nothing of it waits on the New project page any more.
+  await page.goto('/projects/new');
+  await expect(step(page, 'Start with the contract')).toBeVisible();
   await page.context().close();
 });
 
@@ -209,26 +234,65 @@ test('F1 on a 390-wide phone: a page of its own with its main action at its foot
   await expect(page.getByRole('button', { name: 'Set the contract date' })).toBeVisible();
   await expect(page.getByRole('switch', { name: 'Takes part in the sprints' })).toHaveAttribute('aria-checked', 'false');
   await page.getByRole('button', { name: 'Start the project' }).click();
-  await expect(step(page, 'Your project is ready')).toBeVisible();
-  await expect(page.getByText('It has no contract yet. When you add one, its dates and duties come with it.')).toBeVisible();
-  await page.getByRole('link', { name: 'Set the first sprint' }).click();
+  await expect(page).toHaveURL(/\/plan\/contract$/);
+  await expect(heading(page, 'No contract added yet')).toBeVisible();
+  await page.getByRole('list', { name: 'When you are ready' }).getByRole('link', { name: 'Set the first sprint' }).click();
   await expect(page).toHaveURL(/\/run\/sprint/);
   await expect(projectButton(page, 'Pharmacy kiosk pilot')).toBeVisible();
   await page.context().close();
 });
 
-test('F1, left before it is through: the project that is open stays open, what didn’t follow the new one is said there, and nothing starts it a second time', async ({ browser }) => {
+test('a contract that has no project yet is there again for Layla after a reload, is nothing to Hana, and is gone once Layla starts over', async ({ browser }) => {
+  const page = await open(browser, 'layla', '/projects/new');
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Choose the contract' }).click();
+  await (await chooser).setFiles(WADI_CONTRACT_PATH);
+  await expect(step(page, 'The contract names 4 dates')).toBeVisible({ timeout: 30_000 });
+  await page.reload();
+  await expect(step(page, 'The contract names 4 dates')).toBeVisible();
+  const files = page.getByRole('list', { name: 'The contract and its annexes' });
+  await expect(files.getByRole('listitem')).toHaveCount(1);
+
+  // An annex brings its own dates onto the line, and takes them with it when it is taken out.
+  const more = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Add an annex' }).click();
+  await (await more).setFiles(RIMAL_CONTRACT_PATH);
+  await expect(files.getByRole('listitem')).toHaveCount(2);
+  await expect(step(page, 'The contract names 4 dates')).toHaveCount(0);
+  await files.getByRole('button', { name: 'Take rimal-clinic-fit-out.docx out' }).click();
+  await expect(step(page, 'The contract names 4 dates')).toBeVisible();
+  await expect(files.getByRole('listitem')).toHaveCount(1);
+
+  // Another person who may start projects here finds the page as it is at first, and no word of it in the search.
+  const hana = await open(browser, 'hana', '/projects/new');
+  await expect(step(hana, 'Start with the contract')).toBeVisible();
+  expect(await trpc(hana.request, 'newProject.kept', undefined, 'query')).toBeNull();
+  await hana.context().close();
+
+  // Starting over deletes it, so it asks first, in the same place.
+  await page.getByRole('button', { name: 'Start over' }).click();
+  await expect(page.getByText('This deletes the contract and all that was filled in here. It can’t be undone.')).toBeVisible();
+  await page.getByRole('button', { name: 'Keep it' }).click();
+  await expect(files).toBeVisible();
+  await page.getByRole('button', { name: 'Start over' }).click();
+  await page.getByRole('button', { name: 'Delete it, and start over' }).click();
+  await expect(step(page, 'Start with the contract')).toBeVisible();
+  await page.reload();
+  await expect(step(page, 'Start with the contract')).toBeVisible();
+  await page.context().close();
+});
+
+test('F1, left before it is through: the project that is open stays open, the new one is said there, and nothing starts it a second time', async ({ browser }) => {
   test.setTimeout(120_000);
   const page = await open(browser, 'layla', '/today', { project: wadi });
-  // Its contract is on its way for as long as this waits, and then is lost. Tried again, it arrives.
-  let lose = () => {};
-  const waits = new Promise<void>((done) => (lose = done));
-  let lost = false;
-  await page.route('**/api/projects/*/documents', async (route) => {
-    if (lost) return route.continue();
-    lost = true;
+  // It is being made for as long as this waits.
+  let make = () => {};
+  const waits = new Promise<void>((done) => (make = done));
+  const asked: string[] = [];
+  await page.route('**/trpc/newProject.create**', async (route) => {
+    asked.push(route.request().url());
     await waits;
-    return route.abort();
+    return route.continue();
   });
   const newProject = async () => {
     await projectButton(page, 'Wadi Ghaim refill app').click();
@@ -238,15 +302,14 @@ test('F1, left before it is through: the project that is open stays open, what d
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Choose the contract' }).click();
   await (await chooser).setFiles(WADI_CONTRACT_PATH);
-  await expect(step(page, 'Check the name and the dates')).toBeVisible({ timeout: 30_000 });
+  await expect(step(page, 'The contract names 4 dates')).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Go on to the details' }).click();
   await page.getByRole('textbox', { name: 'Name' }).fill('Wadi Ghaim kiosks');
   await page.getByRole('textbox', { name: 'Short code' }).fill('WGK');
   await page.getByRole('button', { name: 'Go on to people' }).click();
   const start = page.getByRole('button', { name: 'Start the project' });
-  const asked: string[] = [];
-  page.on('request', (request) => void (request.url().includes('newProject.create') && asked.push(request.url())));
   await start.click();
-  await expect.poll(() => lost).toBe(true);
+  await expect.poll(() => asked.length).toBe(1);
 
   // Left meanwhile, it goes on: the project that was open is still the one open, and New project shows the one on its way.
   await page.getByRole('button', { name: 'Close, and keep what is here' }).click();
@@ -256,22 +319,17 @@ test('F1, left before it is through: the project that is open stays open, what d
   await expect(start).toHaveAttribute('aria-busy', 'true');
   await page.getByRole('button', { name: 'Close, and keep what is here' }).click();
   await expectPage(page, 'Today');
-  lose();
-  await expect(page.getByText(/^\u2068?Wadi Ghaim kiosks\u2069? has started without \u2068?wadi-\u2060?ghaim-\u2060?contract/)).toBeVisible();
+  make();
+  await expect(page.getByText(/^\u2068?Wadi Ghaim kiosks\u2069? has started$/)).toBeVisible();
   await expect(projectButton(page, 'Wadi Ghaim refill app')).toBeVisible();
   expect(asked).toHaveLength(1);
 
-  // From there, what is left is one press away, and can be tried again.
-  await page.getByRole('button', { name: 'See what’s left' }).click();
-  await expect(step(page, 'Your project is ready')).toBeVisible();
-  const left = page.getByRole('main').getByRole('alert');
-  await expect(left).toContainText('wasn’t added');
-  await left.getByRole('button', { name: 'Try again' }).click();
-  await expect(left).toHaveCount(0);
-  await page.getByRole('link', { name: 'Review the contract' }).click({ timeout: 30_000 });
+  // It is one press away, with the contract that waited for it.
+  await page.getByRole('button', { name: 'Open the project' }).click();
   await expect(projectButton(page, 'Wadi Ghaim kiosks')).toBeVisible();
-  // It has been seen, so the next one begins anew.
-  await page.goBack();
+  await expect(page).toHaveURL(/\/plan\/contract$/);
+  await expect(page.getByRole('main').getByText('29 July 2027').first()).toBeVisible({ timeout: 30_000 });
+  // The next one begins anew.
   await page.goto('/projects/new');
   await expect(step(page, 'Start with the contract')).toBeVisible();
   await page.context().close();

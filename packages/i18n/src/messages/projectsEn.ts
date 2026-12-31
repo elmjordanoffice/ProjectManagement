@@ -56,7 +56,6 @@ export const projectsEn = {
   /** The way to a new project, whose page has words of its own (newProjectPageEn.ts). */
   newProject: {
     title: 'New project',
-    noProjectsBody: 'Start a project from its contract, or from a template.',
   },
 
   /** How the work runs, in Project settings (section 5.4); the settings' own names are in agile.settings. */

@@ -11,6 +11,17 @@ export const factsPageEn = {
   settle: plural({ one: 'Settle the point', other: 'Settle {count} points' }),
   none: 'Deputy found no date, sum or promise in these files.',
   reading: 'Deputy is reading the files again.',
+  /** What checking is for, where no date was read. */
+  why: 'Dates and money in the project rest only on what you have confirmed.',
+  /** The dates that were read, whichever kind of fact each is. */
+  dates: {
+    title: 'Dates',
+    why: 'Deputy found what each date is for. Compare it with the contract’s own words, and confirm what is right. Dates and money in the project rest only on what you have confirmed.',
+    done: 'Every date is confirmed. The rest can wait: nothing on this page has to be finished before you go on.',
+    confirm: plural({ one: 'Confirm this date', other: 'Confirm these {count} dates' }),
+  },
+  /** The facts that name no day, by kind: after the dates, and where there are none. */
+  rest: { title: 'What else it says', all: 'What it says' },
   /** What a fact is, as its group is named. */
   kinds: {
     milestone: 'Milestones',

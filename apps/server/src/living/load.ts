@@ -4,7 +4,7 @@
  * plan, the rules, the deliveries, the marks and the payment requests marked sent
  * (docs/living-plans.md 4). Dates are computed from these on every read and never stored.
  */
-import { datesIn, detectLanguage } from '@almodeer/documents';
+import { detectLanguage } from '@almodeer/documents';
 import { factHash, itemKey } from '@almodeer/ai';
 import {
   candidateDocument,
@@ -42,6 +42,7 @@ import type { Calendar } from '@almodeer/schedule';
 import { TRPCError } from '@trpc/server';
 import { projectToday } from '../commitments/load';
 import { calendarOf, computePlan, readPlan, todayIn, type PlanSnapshot, type PlanTaskView } from '../plan/snapshot';
+import { datesRead } from '../reading/openDates';
 import { confirmedNow, latestRun } from '../reading/shared';
 import { sharedLoad } from '../today/shared';
 import { daysOff } from './daysOff';
@@ -256,22 +257,23 @@ async function openIssues(tx: Tx, projectId: string): Promise<OpenIssue[]> {
   ).rows;
   if (findings.length === 0) return [];
   const quotes = (
-    await tx.execute<{ subject_id: string; passage_id: string; clause_ref: string | null; quote: string; kind: string; title: string }>(
-      sql`select c.subject_id, c.passage_id, p.clause_ref, c.quote, d.kind, d.title
+    await tx.execute<{ subject_id: string; passage_id: string; document_id: string; clause_ref: string | null; text: string; kind: string; title: string }>(
+      sql`select c.subject_id, c.passage_id, p.document_id, p.clause_ref, c.quote as text, d.kind, d.title
           from citation c join passage p on p.id = c.passage_id join source_document d on d.id = p.document_id
           where c.subject_type = 'finding' and c.subject_id = any(${sql.param(findings.map((f) => f.id))}::uuid[])
           order by p.ordinal, c.start_offset`,
     )
   ).rows;
+  const read = await datesRead(tx, projectId, quotes);
   return findings.map((f) => {
-    const own = quotes.filter((q) => q.subject_id === f.id);
+    const own = quotes.flatMap((q, i) => (q.subject_id === f.id ? [{ ...q, dates: new Set(read[i]!.flatMap((d) => d.on ?? [])) }] : []));
     return {
       findingId: f.id,
       title: f.title,
       kind: f.kind,
       spans: own.map((q) => ({ passageId: q.passage_id, clause: q.clause_ref })),
       // A date quoted from an annex names it, so a disputed date reads "22 June 2027 (Annex B, B.2)".
-      quoteDates: own.flatMap((q) => [...datesIn(q.quote)].map((date) => ({ date, clause: q.clause_ref, document: candidateDocument(q.kind, q.title) }))),
+      quoteDates: own.flatMap((q) => [...q.dates].map((date) => ({ date, clause: q.clause_ref, document: candidateDocument(q.kind, q.title) }))),
     };
   });
 }

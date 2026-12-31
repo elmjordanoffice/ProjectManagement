@@ -37,6 +37,9 @@ export function useSourceLine(): TextStyle {
 /** The room round a source's words that answers too, 44 high for a finger. It lies under them: over them is the line before, and a press on that line's own source would open this one. */
 const ROOM = { finger: { top: 4, bottom: 21 }, pointer: { top: 2, bottom: 4 } } as const;
 
+/** A browser takes no `hitSlop`, so the room round the words is laid out. */
+const Room = ({ top, bottom }: { top: number; bottom: number }) => <View style={{ position: 'absolute', top: -top, bottom: -bottom, start: -4, end: -4 }} />;
+
 /** Where the words just before it stand, a press away from the document's own. It stands inside a sentence. */
 export function SourceLink({ source, after, short, named }: SourceLinkProps & {
   /** What it shows in a margin, where its place says the rest: "4.3". */
@@ -61,8 +64,7 @@ export function SourceLink({ source, after, short, named }: SourceLinkProps & {
     >
       {({ hovered }) => (
         <>
-          {/* A browser takes no `hitSlop`, so the room round the words is laid out. */}
-          <View style={{ position: 'absolute', top: -top, bottom: -bottom, start: -4, end: -4 }} />
+          <Room top={top} bottom={bottom} />
           <Words as={named ? 'body' : 'small'} tone={hovered || named ? 'ink' : 'mute'} piece style={line}>
             {shown}
           </Words>
@@ -132,19 +134,42 @@ export function SourceCard({ source, place, quote, note, ways, loading = false, 
 }
 
 /** The document's words on the page itself: quiet, in its marks, with the part that matters in ink and where they stand after them. */
-export function Quote({ of, source }: QuoteProps) {
+export function Quote({ of, source, way }: QuoteProps) {
   const { rtl } = useLook();
   // Where the page reads the other way the source has a line of its own, so it is never taken for the document's words.
   const inside = (of.language === 'ar') === rtl;
+  const after =
+    source || way ? (
+      <>
+        {source ? <SourceLink source={source} /> : null}
+        {/* Spaces and no margin, so on a line of its own it starts where the line does. */}
+        {source && way ? '    ' : null}
+        {way ? <QuietWay {...way} /> : null}
+      </>
+    ) : null;
   return (
     <View style={{ alignSelf: 'stretch' }}>
-      <Said of={of} marked after={source && inside ? <SourceLink source={source} /> : null} />
-      {source && !inside ? (
-        <Words>
-          <SourceLink source={source} />
-        </Words>
-      ) : null}
+      <Said of={of} marked after={inside ? after : null} />
+      {after && !inside ? <Words>{after}</Words> : null}
     </View>
+  );
+}
+
+/** A way that is as quiet as the source it follows, inside a line of words. */
+export function QuietWay({ words, said, onPress, waiting = false }: NonNullable<QuoteProps['way']>) {
+  const { c, touch } = useLook();
+  const { top, bottom } = ROOM[touch ? 'finger' : 'pointer'];
+  return (
+    <Target to={{ onPress: waiting ? () => undefined : onPress }} aria-label={said} aria-busy={waiting || undefined} hitSlop={{ top, bottom }} style={{ borderRadius: 6, zIndex: 2 }}>
+      {({ hovered }) => (
+        <>
+          <Room top={top} bottom={bottom} />
+          <Words as="small" tone={hovered ? 'ink' : 'mute'} piece style={isWeb ? { borderBottomWidth: 1, borderColor: c.control } : { textDecorationLine: 'underline', textDecorationColor: c.control }}>
+            {words}
+          </Words>
+        </>
+      )}
+    </Target>
   );
 }
 

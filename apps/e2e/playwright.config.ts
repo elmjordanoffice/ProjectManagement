@@ -78,6 +78,9 @@ export default defineConfig({
     // A new project before its first status, and the contract's milestones that no work leads to, in both languages (the same note's
     // sections 6.3 and 9.3), on a database this file makes afresh, so it runs fifth under the same name.
     { name: 'projects', testMatch: /\/first-status\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
+    // Somebody's first project, from Today without one to its Contract (docs/delivery-and-agile.md section 4.2), in both languages. Each
+    // language begins on a database made afresh, so it runs last under the same name.
+    { name: 'projects', testMatch: /\/newcomer\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     // Step 3f-a's journeys of work in sprints (docs/delivery-and-agile.md section 22.3), on Wadi Ghaim refill app as its fixture
     // plays its history and its ceremonies through the server's routes. Each file makes the database afresh and plays the fixture
     // before it starts, and its journeys run in order, each building on what the one before leaves. The status, the charts and the

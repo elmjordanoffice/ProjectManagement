@@ -32,6 +32,9 @@ const archived = (said: Said, lines: AppRouterOutputs['benefits']['due']['lines'
 const VALUE = { benefitId: 'b1', label: 'B1', title: 'Fewer calls to the appointments desk', every: 'quarter' as const, period: '2027-07-01', since: '2027-10-01', periods: 1 };
 
 /** Today for whoever follows the project without working on it, on an archived project, and for someone on none. */
+/** On no project yet, for whoever may start one, whose contract may wait for it. */
+const starts = (contractWaits: boolean, more: Answers = {}) => day(dalia, { 'projects.list': [], 'newProject.access': { canCreate: true, namesManager: false, contractWaits, today: '2027-03-10' }, ...more });
+
 export default {
   ours: day(dalia, { ...status({ note: NOTE }), 'projects.documents': PAPERS }),
   bare: day(dalia),
@@ -50,8 +53,10 @@ export default {
   archived: day(dalia, archived(dalia, [])),
   value: day(maha, archived(maha, [VALUE])),
   none: day(dalia, { 'projects.list': [], 'newProject.access': { ...(dalia['newProject.access'] as object), canCreate: false } }),
-  starts: day(dalia, { 'projects.list': [] }),
-  startsCheck: day(dalia, { 'projects.list': [], ...toCheck(1) }),
+  first: starts(false),
+  'first-waits': starts(true),
+  starts: starts(false),
+  startsCheck: starts(false, toCheck(1)),
   parts: day(dalia, { 'status.read': unread, 'projects.documents': unread, 'projects.people': unread }),
   failed: day(karim, { 'projects.get': unread }),
   loading: day(dalia, { 'status.read': undefined }),

@@ -12,7 +12,8 @@
     "typecheck": "tsc -p tsconfig.json",
     "fixtures": "tsx scripts/fixtures.ts",
     "template-fixtures": "tsx scripts/templateFixtures.ts",
-    "archive-fixtures": "tsx scripts/archiveFixtures.ts"
+    "archive-fixtures": "tsx scripts/archiveFixtures.ts",
+    "open-dates-fixtures": "tsx scripts/openDatesFixtures.ts"
   },
   "dependencies": {
     "fast-xml-parser": "^5.12.1",

@@ -7,7 +7,7 @@ const TEMPLATES: OrgTemplate[] = [
   { id: '01a2309e-0000-7000-8000-00000000c002', name: 'Support, item by item', line: null, approach: 'flow' },
 ];
 const CODES = new Set(['QPP']);
-const start = () => emptyForm<null>('Sarab Systems');
+const start = () => emptyForm('Sarab Systems');
 
 describe('a new project as it is filled in (docs/delivery-and-agile.md section 4.2)', () => {
   it('runs as its template does, or as the person chose, and waits while neither says it', () => {
@@ -37,7 +37,7 @@ describe('a new project as it is filled in (docs/delivery-and-agile.md section 4
   });
 
   it('reads a day as it is typed, keeps what was typed, and never drops one that it can’t read', () => {
-    const change = (form: NewProjectForm<null>, text: string) => update(form, typed(form, 'startsOn', text), CODES);
+    const change = (form: NewProjectForm, text: string) => update(form, typed(form, 'startsOn', text), CODES);
     const half = change({ ...start(), name: 'Refill app', code: 'RA', codeTyped: true }, '4 Apr');
     expect([half.startsOn, half.typedDays.startsOn, aboutProblems(half, CODES).startsOn]).toEqual([null, '4 Apr', 'dayUnread']);
     const whole = change(half, '4 April 2027');
@@ -66,7 +66,7 @@ describe('a new project as it is filled in (docs/delivery-and-agile.md section 4
   });
 
   it('sends the project with its people, and none when someone else is named the project manager; the client’s part only for work in sprints', () => {
-    const form: NewProjectForm<null> = {
+    const form: NewProjectForm = {
       ...start(),
       name: ' Wadi Ghaim refill app ',
       code: 'WGR',
@@ -76,7 +76,7 @@ describe('a new project as it is filled in (docs/delivery-and-agile.md section 4
       clientPart: 'with_client',
       people: [{ key: 'b', name: 'Bilal Saad', email: '', roleTitle: 'Pharmacy operations lead', role: 'client_rep' }],
     };
-    expect(createInput(form, TEMPLATES, 'en')).toEqual({
+    expect(createInput(form, TEMPLATES, 'en', ['contract', 'annex'])).toEqual({
       name: 'Wadi Ghaim refill app',
       code: 'WGR',
       client: 'Wadi Ghaim Pharmacies',
@@ -89,10 +89,12 @@ describe('a new project as it is filled in (docs/delivery-and-agile.md section 4
       clientPart: 'our_side',
       people: [{ name: 'Bilal Saad', email: null, roleTitle: 'Pharmacy operations lead', role: 'client_rep' }],
       language: 'en',
+      files: ['contract', 'annex'],
+      invite: true,
     });
     // A way that is chosen brings its built-in template with it, and an organisation's own template brings its way.
-    expect(createInput({ ...form, way: 'mixed' }, TEMPLATES, 'ar')).toMatchObject({ template: 'mixed', approach: 'mixed', clientPart: 'with_client' });
-    expect(createInput({ ...form, way: 'mixed', template: TEMPLATES[1]!.id }, TEMPLATES, 'ar')).toMatchObject({ template: TEMPLATES[1]!.id, approach: 'flow', clientPart: 'our_side' });
-    expect(createInput({ ...form, managerId: '01a2309e-3f58-7912-b3c2-0ce960fb1f33' }, TEMPLATES, 'en').people).toEqual([]);
+    expect(createInput({ ...form, way: 'mixed' }, TEMPLATES, 'ar', [])).toMatchObject({ template: 'mixed', approach: 'mixed', clientPart: 'with_client' });
+    expect(createInput({ ...form, way: 'mixed', template: TEMPLATES[1]!.id }, TEMPLATES, 'ar', [])).toMatchObject({ template: TEMPLATES[1]!.id, approach: 'flow', clientPart: 'our_side' });
+    expect(createInput({ ...form, managerId: '01a2309e-3f58-7912-b3c2-0ce960fb1f33' }, TEMPLATES, 'en', []).people).toEqual([]);
   });
 });

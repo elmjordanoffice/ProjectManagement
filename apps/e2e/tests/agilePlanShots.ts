@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
-import { newProjectPageWords, reportPaperWords, scheduleWords, sprintPageWords, taskPanelWords } from '@almodeer/i18n';
+import { reportPaperWords, scheduleWords, sprintPageWords, taskPanelWords } from '@almodeer/i18n';
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
-import { DEMO, projectButton, trpc, USERS, whole } from './helpers';
-import { confirmMilestones, WADI_CONTRACT_PATH } from './new-projects';
+import { DEMO, trpc, USERS, whole } from './helpers';
+import { confirmMilestones, toNewDetails, WADI_CONTRACT_PATH } from './new-projects';
 import { exactly, show } from './plan-pages';
 import { DAY, localeOf, wordsOf } from './shot-page';
 import { ensureWadiGhaim } from './wadi-ghaim';
@@ -163,13 +163,7 @@ export function agilePlanShots(): AgilePlanShot[] {
       path: '/today',
       project: wadi,
       ready: async (p, ar) => {
-        await projectButton(p, 'Wadi Ghaim refill app').click();
-        await p.getByRole('menuitem', { name: ar ? 'مشروع جديد' : 'New project' }).click();
-        const w = newProjectPageWords(localeOf(ar));
-        const chooser = p.waitForEvent('filechooser');
-        await p.getByRole('button', { name: w.contract.choose }).click();
-        await (await chooser).setFiles(WADI_CONTRACT_PATH);
-        await expect(p.getByRole('textbox', { name: w.details.name })).toHaveValue('Wadi Ghaim refill app', { timeout: 30_000 });
+        await toNewDetails(p, localeOf(ar));
       },
     },
     {

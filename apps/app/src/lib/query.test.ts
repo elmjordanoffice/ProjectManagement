@@ -46,6 +46,12 @@ it('keeps no answer to a question that was asked with the words somebody is writ
   }
 });
 
+it('keeps no copy of a contract whose project doesn’t exist yet', () => {
+  const key = [['newProject', 'kept'], { type: 'query' }];
+  queryClient.setQueryData(key, { files: [{ id: 'f1', name: 'contract.docx' }] });
+  expect(shouldPersist(queryClient.getQueryCache().find({ queryKey: key })!)).toBe(false);
+});
+
 it('leaves a read that has just failed alone when another part of the page is drawn from it, and asks again when the page is opened later', async () => {
   vi.useFakeTimers({ toFake: ['Date'] });
   const ask = vi.fn(lost);

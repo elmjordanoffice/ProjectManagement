@@ -168,8 +168,11 @@ const NEVER_KEPT: ReadonlySet<unknown> = new Set(['session', 'serverConfig', 'pr
 const sentAway = ({ queryKey: [root], state: { data } }: Query) => Array.isArray(root) && root.join('.') === 'projects.list' && Array.isArray(data) && data.length === 0;
 
 /** Asked with what somebody is writing, at every letter: the draft alone holds their words, and goes when it is sent (`drafts/`). */
-const ASKED_BY_WORDS: ReadonlySet<string> = new Set(['lessons.forRisk', 'conversation.recordable']);
-const byWords = ({ queryKey: [root] }: Query) => Array.isArray(root) && ASKED_BY_WORDS.has(root.join('.'));
+const ASKED_BY_WORDS = ['lessons.forRisk', 'conversation.recordable'];
+/** The contract of a project that doesn't exist yet: its person alone reaches it, on the server, and once it is deleted there it is nowhere. */
+const UNTOLD = ['newProject.kept'];
+const STAY_AWAY: ReadonlySet<string> = new Set([...ASKED_BY_WORDS, ...UNTOLD]);
+const staysAway = ({ queryKey: [root] }: Query) => Array.isArray(root) && STAY_AWAY.has(root.join('.'));
 
 /** An answer that is let go as soon as its place is closed, such as a message as it is turned into a record, isn't for reading later either. */
 const forNow = (query: Query) => query.gcTime === 0;
@@ -183,7 +186,7 @@ const answered = ({ state: { status, data, error }, queryKey }: Query) => status
 /** Only project answers are kept for offline reading. A question to the server names its router first in its key. */
 export function shouldPersist(query: Query): boolean {
   const root = query.queryKey[0];
-  return answered(query) && !NEVER_KEPT.has(Array.isArray(root) ? root[0] : root) && !sentAway(query) && !byWords(query) && !forNow(query);
+  return answered(query) && !NEVER_KEPT.has(Array.isArray(root) ? root[0] : root) && !sentAway(query) && !staysAway(query) && !forNow(query);
 }
 
 export const PERSIST_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
@@ -198,7 +201,7 @@ export function refreshKept(): void {
   void queryClient.invalidateQueries();
 }
 /** Raised when the shape of cached answers changes, so an old cache is discarded rather than misread. */
-export const CACHE_VERSION = 'new-look-2';
+export const CACHE_VERSION = 'new-look-3';
 
 const leaving = new Set<() => void>();
 

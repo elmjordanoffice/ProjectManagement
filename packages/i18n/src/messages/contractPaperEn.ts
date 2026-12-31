@@ -79,7 +79,7 @@ export const contractPaperEn = {
     was: 'Deputy read: {values}',
     answer: 'It comes from an answer.',
     owes: { client: 'They owe it', supplier: 'We owe it', both: 'Both owe it', other: 'Another party owes it' },
-    look: { date_not_in_quote: 'Its date isn’t in these words. Look at both before you confirm it.', number_not_in_quote: 'Its number isn’t in these words. Look at both before you confirm it.' },
+    look: { date_not_in_quote: 'Its date isn’t in these words. Look at both before you confirm it.', number_not_in_quote: 'Its number isn’t in these words. Look at both before you confirm it.', date_two_ways: 'Its date can be read two ways.' },
     confirm: 'Confirm',
     confirmAll: plural({ one: 'Confirm it', other: 'Confirm these {count}' }),
     change: 'Change it',

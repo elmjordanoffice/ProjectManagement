@@ -4,8 +4,8 @@
  * is told both (docs/living-plans.md 4.4). The day is read from the clause that the due date names, and never guessed.
  */
 import { sql, type Tx } from '@almodeer/db';
-import { datesIn } from '@almodeer/documents';
 import { addCalendarDays, dayOffBehind, namesClause, type DayOff, type WorkCalendar } from '@almodeer/domain';
+import { datesRead } from '../reading/openDates';
 
 /** A due date of the Schedule, and the clause it was entered with: "Annex B, B.5". */
 export interface DatedBy {
@@ -20,14 +20,15 @@ export async function daysOff(tx: Tx, projectId: string, tasks: readonly DatedBy
   const asked = tasks.flatMap((t) => (t.deadline && t.deadlineSource && !cal.isWorkday(addCalendarDays(t.deadline, 1)) ? [{ id: t.id, due: t.deadline, source: t.deadlineSource }] : []));
   if (!asked.length) return new Map();
   const clauses = (
-    await tx.execute<{ clause: string; text: string }>(
-      sql`select p.clause_ref as clause, p.text from passage p join source_document d on d.id = p.document_id
+    await tx.execute<{ clause: string; text: string; document_id: string }>(
+      sql`select p.clause_ref as clause, p.text, p.document_id from passage p join source_document d on d.id = p.document_id
           where d.project_id = ${projectId} and d.kind in ('contract', 'annex')${as ? sql` and ${as}::project_role = any (d.shared_with_roles)` : sql``} and p.clause_ref = any(${sql.param(asked.map((a) => a.source.trim().split(/\s+/).at(-1)!))}::text[])`,
     )
   ).rows;
+  const read = await datesRead(tx, projectId, clauses);
   return new Map(
     asked.flatMap(({ id, due, source }): [string, DayOff][] => {
-      const off = dayOffBehind(due, clauses.filter((c) => namesClause(source, c.clause)).flatMap((c) => [...datesIn(c.text)]), cal);
+      const off = dayOffBehind(due, clauses.flatMap((c, i) => (namesClause(source, c.clause) ? read[i]!.flatMap((d) => d.on ?? []) : [])), cal);
       return off ? [[id, off]] : [];
     }),
   );
