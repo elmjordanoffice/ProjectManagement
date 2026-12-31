@@ -238,7 +238,7 @@ Whatever floats over a page is liquid glass. One part makes it, `apps/app/src/ki
 
 **On iPhone, iPad and Mac** it is the system's own Liquid Glass, through `expo-glass-effect` (`GlassView`, regular, with `GlassContainer` round the tab bar and Deputy's button, and round the two pieces at the head). A small bar of it turns dark by itself over something dark, and light over light, whatever look it was told, so our own ground lies in it, under the words. A system without it gets the system's blur through `expo-blur` under the same ground and edges.
 
-**On Android** a phone's two bars are the same ground over a blur of the page, from Android 12 on: `expo-blur` there blurs only what it is told to, so the frame wraps the page as its target (`OverThePage`, `BehindGlass`). A menu or a sheet stands in a window of its own, which can't reach the page, and is solid.
+**On Android** a phone's two bars are the same ground over a blur of the page, from Android 12 on: `expo-blur` there blurs only what it is told to, so the frame wraps the page as its target (`OverThePage`, `BehindGlass`), and a page with a bar of its own does the same (`Paper`, `Workbench`). A menu or a sheet stands in a window of its own, which can't reach the page, and is solid.
 
 **The ground in the apps** (`ground` in the recipe) is as thin as what stands on it allows, over black and over white, with a little to spare: 4.5:1 for words and 3:1 for marks and lines.
 
