@@ -6,6 +6,7 @@ import { useSession } from '../state/session';
 import { letterOf } from '../ui/keys';
 import { isWeb } from '../ui/web';
 import { outlineKeys, turnBack, typing } from './keys';
+import { byItsEnd } from './pull';
 import type { SchedulePage } from './useSchedule';
 
 /**
@@ -101,9 +102,9 @@ export function useScheduleKeys(page: SchedulePage, area: RefObject<ComponentRef
     const { task } = rows[index]!;
     // The two keys are known by their place, so they are there on an Arabic keyboard too, and each moves the bar to its own side.
     // Pressed with the keyboard nowhere in particular they are shortcuts of one key, which a person can turn off.
-    if (canEdit && (oneKeyShortcuts || onRow(target)) && (e.code === 'BracketLeft' || e.code === 'BracketRight') && page.view === 'timeline' && page.reading === 'plan' && !page.phone) {
+    if (canEdit && (oneKeyShortcuts || onRow(target)) && (e.code === 'BracketLeft' || e.code === 'BracketRight') && page.view === 'timeline' && !page.phone) {
       take();
-      page.step(task, e.shiftKey ? 'length' : 'start', (e.code === 'BracketRight') !== rtl ? 1 : -1);
+      page.step(task, e.shiftKey || byItsEnd(task, page.reading) ? 'length' : 'start', (e.code === 'BracketRight') !== rtl ? 1 : -1);
       return;
     }
     // A ring, a link or a caret inside a row does its own work.

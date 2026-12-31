@@ -1198,7 +1198,7 @@ test('Today offers the project manager to move unfinished work, says where Go-li
   const main = page.getByRole('main');
   const offer = tile(page, /^\d+ tasks are still planned before today$/);
   // What the Schedule says of Go-live now, and what it would say.
-  await expect(offer).toContainText(/takes go-\u2060?live from 22\sAugust to 26\sSeptember\./);
+  await expect(offer).toContainText(/takes go-\u2060?live in the plan from 22\sAugust to 26\sSeptember\./);
   await offer.getByRole('button', { name: /^See all \d+$/ }).click();
   const list = page.getByRole('dialog', { name: /^\d+ tasks that would move$/ });
   await expect(list.getByRole('heading', { name: /^Planned before today/ })).toBeVisible();

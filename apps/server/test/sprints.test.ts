@@ -141,7 +141,10 @@ describe('closing Sprint 4 (journey F11, section 7.3)', () => {
   it('prepares each unfinished item for Sprint 5, lists the done items waiting for an answer, and closes with one change on 11 March', async () => {
     t.day('2027-03-11');
     const sheet = await t.api('yousef').sprints.closeSheet.query({ projectId: t.wg.project });
-    expect(sheet.sheet).toMatchObject({ canClose: true, nextSprintId: t.wg.sprints[5], held: { pointsTenths: 210, items: 7 }, done: { pointsTenths: 120, items: 4 } });
+    expect(sheet.sheet).toMatchObject({ canClose: true, nextSprintId: t.wg.sprints[5] });
+    // 19 points were planned and 2 came in after the start; what passed through it the day before is in none of the count.
+    const count = { unit: 'points', done: 12, total: 21, added: 2, planned: 19 };
+    expect([sheet.count, (await current('yousef')).count]).toEqual([count, count]);
     expect(sheet.next).toMatchObject({ number: 5 });
     expect(sheet.unfinished.map((u) => [u.item.name, u.choice])).toEqual([
       ['Choose a branch for pick-up', 'next'],
@@ -159,6 +162,11 @@ describe('closing Sprint 4 (journey F11, section 7.3)', () => {
     const closed = await t.api('yousef').sprints.one.query({ projectId: t.wg.project, number: 4 });
     expect(burndownTitle('en', closed.burndown!, closed.sprint.endsOn)).toBe('Sprint 4 closed with 12 of 21 points done.');
     expect(closed.burndown!.left.at(-1)).toEqual({ day: '2027-03-11', left: 9 });
+    // One count on every page: the closing panel's, the sprint's own, the list of past sprints' and its review's.
+    const review = await t.api('yousef').sprintReview.get.query({ projectId: t.wg.project, number: 4 });
+    expect([closed.count, after.past[0]!.count]).toEqual([count, count]);
+    expect([review.unit, review.figures]).toEqual(['points', expect.objectContaining({ done: 12, scope: 21, added: 2 })]);
+    expect(after.past.map((s) => [s.number, s.count!.done, s.count!.total, s.count!.added])).toEqual([[4, 12, 21, 2], [3, 17, 20, 0], [2, 18, 18, 0], [1, 13, 16, 0]]);
     const page = await t.api('layla').backlog.page.query({ projectId: t.wg.project });
     expect(page.velocity).toMatchObject({ closed: 4, lastThree: [18, 17, 12] });
     expect(page.velocity.sprints.at(-1)).toMatchObject({ number: 4, planned: 19, done: 12 });
@@ -187,6 +195,7 @@ describe('closing Sprint 4 (journey F11, section 7.3)', () => {
     expect(page.groups.notInSprint.find((i) => i.id === ready.id)).toMatchObject({ sprint: null, status: 'in_progress', answer: { outcome: 'returned' } });
     const after = await t.api('lina').sprints.one.query({ projectId: t.wg.project, number: 4 });
     expect(burndownTitle('en', after.burndown!, after.sprint.endsOn)).toBe('Sprint 4 closed with 12 of 21 points done.');
+    expect(after.count).toEqual(before.count);
     expect(after.done.map((i) => i.name).sort()).toEqual(before.done.map((i) => i.name).sort());
     expect(after.done.find((i) => i.id === ready.id)).toMatchObject({ answer: { outcome: 'returned' } });
     expect((await t.api('layla').backlog.page.query({ projectId: t.wg.project })).velocity.sprints.at(-1)).toMatchObject({ number: 4, done: 12 });

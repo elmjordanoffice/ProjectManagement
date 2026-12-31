@@ -4,7 +4,7 @@
  */
 import net from 'node:net';
 import pg from 'pg';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { createPool, DEMO } from '@almodeer/db';
 import { emptySection, sectionsOf } from '@almodeer/domain';
 import { messages } from '@almodeer/i18n';
@@ -271,20 +271,30 @@ describe('editing the plan', () => {
     expect((await plan(api)).projectFinish).toBe('2027-09-26');
   });
 
-  it('counts the tasks that took other days with one, without the phases over them', async () => {
+  it('keeps the days that others’ work had when a task moves it, without the phases over it, and tells whoever does it', async () => {
     const api = await as('layla');
     const before = await plan(api);
     const review = await taskIn(api, 'review');
-    const { version, moved } = await api.plan.updateTask.mutate({ taskId: review.id, version: review.version, duration: 13 });
+    const owner = new pg.Client({ connectionString: roleUrl('owner', TEST_DB) });
+    onTestFinished(() => owner.end());
+    await owner.connect();
+    const kept = async () => (await owner.query<{ task_id: string; start: string; finish: string; cause_id: string }>('select task_id, start_was::text as start, finish_was::text as finish, cause_id from task_move where project_id = $1 order by moved_at, task_id', [DEMO.project])).rows;
+    const first = (await kept()).length;
+    const { version } = await api.plan.updateTask.mutate({ taskId: review.id, version: review.version, duration: 13 });
     const was = new Map(before.tasks.map((t) => [t.id, t]));
     const others = (await plan(api)).tasks.filter((t) => t.id !== review.id && (t.start !== was.get(t.id)!.start || t.finish !== was.get(t.id)!.finish));
     expect(others.some((t) => t.summary)).toBe(true);
-    expect(moved).toBe(others.filter((t) => !t.summary).length);
-    expect(moved).toBeGreaterThan(3);
+    // Of ours with an account who isn't the one who moves it: Hana and Yousef, not Layla, the client, the vendor or someone who doesn't sign in.
+    const theirs: string[] = [DEMO.people.hana, DEMO.people.yousef];
+    const told = others.filter((t) => !t.summary && t.assignees.some((a) => theirs.includes(a.personId)));
+    expect(told.length).toBeGreaterThan(3);
+    const rows = (await kept()).slice(first);
+    expect(rows.map((r) => [r.task_id, r.start, r.finish, r.cause_id]).sort()).toEqual(told.map((t) => [t.id, was.get(t.id)!.start, was.get(t.id)!.finish, review.id]).sort());
     // Another name moves nothing, and the way back moves as many again.
     const named = await api.plan.updateTask.mutate({ taskId: review.id, version, name: review.name });
-    expect(named.moved).toBe(0);
-    expect((await api.plan.updateTask.mutate({ taskId: review.id, version: named.version, duration: review.duration })).moved).toBe(moved);
+    expect(await kept()).toHaveLength(first + told.length);
+    await api.plan.updateTask.mutate({ taskId: review.id, version: named.version, duration: review.duration });
+    expect(await kept()).toHaveLength(first + 2 * told.length);
     expect((await plan(api)).tasks.map((t) => [t.id, t.start, t.finish])).toEqual(before.tasks.map((t) => [t.id, t.start, t.finish]));
   });
 

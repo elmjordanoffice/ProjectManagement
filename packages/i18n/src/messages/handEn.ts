@@ -1,0 +1,77 @@
+import type { Plural } from '../format';
+
+const plural = (p: Plural): Plural => p;
+
+/**
+ * The thing in hand on Today, what was done with those before it, and the page when nothing is left (docs/one-today.md
+ * section 5.3), in English. `handAr.ts` has exactly the same shape; every count, name and date is filled by handWords.ts.
+ */
+export const handEn = {
+  /** Lines that have no room, behind one press. */
+  more: 'and {count} more',
+  by: 'By {date}',
+  today: 'Today',
+  bring: 'Bring it to the front',
+  /** What kind of record a line names. */
+  kind: {
+    decision: 'Decision',
+    request: 'Change request',
+    will_miss: 'Will miss its date',
+    delivery: 'Delivery, still unanswered',
+    sponsor: 'Waits for the sponsor’s answer',
+    accepted: 'Accepted, still open in the Schedule',
+    risk: 'Risk {label}, to look at again',
+    issue: 'Issue {label}',
+    dependency: 'Dependency {label}',
+  },
+  done: {
+    title: 'What you did today',
+    more: plural({ one: 'and 1 more', other: 'and {count} more' }),
+    notNow: '{what}: not this week',
+    notToday: '{what}: not today',
+    marked: 'Marked met: {name}',
+    /** An answer the contract had left open is a paper of the project's now. */
+    kept: 'Kept with the contract',
+    answered: plural({ one: '{names} has answered', other: '{names} have answered' }),
+    /** What was put off, by a short name of its own. */
+    short: { questions: 'Questions for {name}', questionsClient: 'Questions for the client', replan: 'Tasks planned before today', late: 'The late tasks' },
+  },
+  /** Under or beside the figure, in one sentence with it. */
+  questions: { of: plural({ one: 'One question\n{for}', other: 'questions\n{for}' }), named: 'for {name}', client: 'for the client' },
+  replan: {
+    planned: plural({ one: 'task is still\nplanned before today', other: 'tasks are still\nplanned before today' }),
+    people: 'New days for {names}',
+    peopleMore: plural({ one: '{names} and 1 other', other: '{names} and {count} others' }),
+    see: 'See what moves',
+  },
+  decision: {
+    left: plural({ one: 'day left for\nyour decision', other: 'days left for\nyour decision' }),
+    dueToday: 'A decision\nto make today',
+    toMake: 'A decision to make',
+    decide: 'Decide',
+    asked: 'Asked beforehand: {names}',
+    first: 'Choose an option first',
+    whyFirst: 'Write why first',
+    decided: 'Decided: {option}',
+    choosing: 'Decide: {option}',
+    why: 'Why, in one line',
+    readers: plural({ one: '{names} can read what you decide and why, and so can the project’s managers.', other: '{names} can read what you decide and why, and so can the project’s managers.' }),
+    managersOnly: 'Only the project’s managers can read what you decide and why.',
+  },
+  next: {
+    name: 'Next in the contract',
+    left: plural({ one: 'day left, {date}', other: 'days left, {date}' }),
+    today: 'It is today, {date}',
+  },
+  /** The page when nothing needs the reader. */
+  calm: {
+    until: plural({ one: 'day to the next date in the contract', other: 'days to the next date in the contract' }),
+    today: 'The next date in the contract is today',
+    basis: 'in the contract',
+    /** Under the line, where the contract's day isn't the one it goes live on. */
+    contract: '{date}, contract',
+    said: 'From {first} to {last}, today on {today}: {dates}.',
+    dated: '{name}, {date}',
+  },
+  accepted: { named: 'Accepted: {name}', has: '{party} has it', acceptedHas: 'Accepted. {party} has it' },
+};

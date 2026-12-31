@@ -291,7 +291,15 @@ try {
     await find(frameWords(lang).menu.settings);
   }, { at: over.page, letters: true });
 
+  await step('the bars with more contrast asked for', async () => {
+    phone.firm(true);
+    await phone.openApp(over.page);
+    await find(over.first, { within: 60_000 });
+    await bring(over.foot, 0.93);
+  }, { letters: true });
+
   await step('signed out', async () => {
+    phone.firm(false);
     if (!lost) await phone.openApp('/today');
     // The button at the head of the page, and not a task of hers.
     await press(lang === 'ar' ? 'LH، Layla Haddad' : 'LH, Layla Haddad');
