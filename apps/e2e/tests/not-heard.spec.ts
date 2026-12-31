@@ -155,7 +155,7 @@ test('F7: once both designs are done, project health counts Qamar among the part
     await expect(stakeholders).toContainText(/Last\s+word\s+on\s+17\s+February/);
     await stakeholders.getByRole('link', { name: /Qamar Health Cluster/ }).first().click();
     await expect(page).toHaveURL(/\/run\/not-heard\?party=/);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^No word for 21\sdays\s*from the client$/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Client silent\s*for 21\sdays$/);
     const party = page.getByRole('main').getByRole('group').first();
     await expect(party.getByRole('heading', { level: 2, name: QAMAR })).toBeVisible();
     await expect(party).toContainText('The client');

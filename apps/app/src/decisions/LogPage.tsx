@@ -5,9 +5,8 @@
  * on. Someone who reads none of it is sent to the space's home.
  */
 import type { ReactNode } from 'react';
-import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { BackTo, Brief, Either, Loading, NotLoaded, Showing, useInFrame, useLook } from '../kit';
+import { BackTo, Brief, Loading, NotLoaded, useInFrame, useLook, Views } from '../kit';
 import { Lessons } from '../lessons/Lessons';
 import { Offered } from '../lessons/Offered';
 import { useDecisionLog } from '../money/data';
@@ -61,38 +60,22 @@ function Coming({ space }: { space: 'plan' | 'run' }) {
   );
 }
 
-/** The page's own line, with its views in it, and what stands first under it. On a phone and a tablet the views have a line of their own. */
+/** The page's own line, what it says, and its views under that. */
 export function Framed({ space, view, views, end, waiting = false, children, bands }: { space: 'plan' | 'run'; view: LogView; views: readonly LogView[]; end?: ReactNode; /** Nothing of it is here yet, and `children` stand in its place. */ waiting?: boolean; children: ReactNode; bands?: ReactNode }) {
-  const { m, layout } = useLook();
+  const { m } = useLook();
   const router = useRouter();
   const w = useDecisionWords('');
   const name = space === 'plan' ? w.title : w.runTitle;
   const back = { words: m.nav.spaces[space], href: `/${space}` };
   useInFrame({ name, back });
-  const desktop = layout === 'desktop';
-  const ways = views.map((id) => ({ id, words: w.views[id] }));
   const choose = (id: LogView) => router.push(viewHref('decisions', id as RegisterView, views as readonly RegisterView[]) as Href);
-  const several = ways.length > 1;
   return (
     <Brief
       name={name}
       back={<BackTo {...back} />}
-      end={
-        <>
-          {desktop && several ? <Either label={w.views.label} ways={ways} chosen={view} onChoose={choose} /> : null}
-          {end}
-        </>
-      }
-      top={
-        <>
-          {waiting ? null : children}
-          {several && !desktop ? (
-            <View style={{ marginTop: 12 }}>
-              <Showing groups={[{ label: w.views.label, kinds: ways, chosen: view, onChoose: (id) => choose(id as LogView) }]} />
-            </View>
-          ) : null}
-        </>
-      }
+      end={end}
+      top={waiting ? null : children}
+      views={<Views label={w.views.label} of={views.map((id) => ({ id, words: w.views[id] }))} shown={view} onShow={choose} />}
       first={waiting ? children : null}
     >
       {bands}

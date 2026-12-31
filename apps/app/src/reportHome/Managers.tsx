@@ -1,15 +1,16 @@
 import { useState } from 'react';
 import type { Stage } from '@almodeer/domain';
-import { aheadSaid, noStatusSaid, reportHomeWords, seenSaid, type HeadlineAt, type ReasonContext } from '@almodeer/i18n';
+import { aheadSaid, healthHeadline, managementStage, noStatusSaid, reportHomeWords, seenSaid, type HeadlineAt, type ReasonContext } from '@almodeer/i18n';
 import { Coming, FootLinks, Go, GroupHeading, PageHead, Second, Tile, TilePage, useLook } from '../kit';
-import { healthAt } from '../health/compose';
+import { areasOf, countAreas, healthAt } from '../health/compose';
 import { healthSeen } from '../health/useHealthPage';
 import { unanswered } from '../lib/waiting';
 import { useReadiness } from '../plans/data';
 import { useReportsList } from '../reports/data';
 import { NewReport } from '../reports/page/NewReport';
 import { NothingOwed, Owed, useOwed } from '../reports/page/Owed';
-import type { Reports } from '../reports/page/compose';
+import { leadOf, type Reports } from '../reports/page/compose';
+import { reportsTitle } from '../reports/page/words';
 import { PAGE_HREF } from '../shell/nav';
 import { useTurn } from '../state/goOn';
 import { useSession } from '../state/session';
@@ -18,7 +19,7 @@ import { forWords, whyLines } from '../status/words';
 import { untilHere } from '../ui/untilHere';
 import { Against, Sums } from './Against';
 import { lanesOf, sponsorSees } from './compose';
-import { Areas, Asks, ManagedReports, StagesTile } from './Tiles';
+import { Areas, Asks, ManagedReports, PagesFirst, StagesTile, type PageFacts } from './Tiles';
 
 /** What the sponsor sees and what is owed to them, for the project manager and the co-manager. */
 export function Managers({ stage }: { stage: Stage }) {
@@ -45,6 +46,12 @@ export function Managers({ stage }: { stage: Stage }) {
   const areas = seen && healthAt(locale, seen);
   const asks = home.data?.asks ?? [];
   const reports: Reports | null = drafts.data && sent.data ? { today: drafts.data.today, waiting: drafts.data.reports, sent: sent.data.reports, rules: drafts.data.rules } : null;
+  const counted = seen && areas && countAreas(areasOf(areas, seen.rings));
+  const facts: PageFacts = {
+    reports: reports && { words: reportsTitle(locale, reports, leadOf(reports), projectRole === 'manager'), needs: reports.waiting.length > 0 },
+    stages: { words: managementStage(locale, stage) },
+    health: areas && counted && { words: healthHeadline(areas, counted).lines.join(' '), needs: counted.troubled > 0 },
+  };
   const unasked = untilHere(home, 2);
   // The reports lead where nothing of the sponsor's stands before them.
   const second = !!unasked || asks.length > 0;
@@ -60,13 +67,14 @@ export function Managers({ stage }: { stage: Stage }) {
   return (
     <>
       <TilePage head={<PageHead title={sees.says.lines.join(' ')} line={sees.under === 'none' ? noStatusSaid(locale, view.sponsorName, { drawn: lanes.length > 0, why: view.noStatus === 'no_schedule' ? null : whyLines(locale, view).map(({ text }) => text).join(' ') }) : lineOf(at, sees.under, view, warning.data ?? null)} />}>
+        <PagesFirst facts={facts} />
         <Against status={view} lanes={lanes} budget={budget} sums={areas && <Sums at={areas} seen={seen} />}>
           {archived ? null : (
             <Go arrow landing="new-report" onPress={() => setWriting(true)}>
               {w.write}
             </Go>
           )}
-          <Second href={PAGE_HREF.sponsorView}>{m.sponsor.report.pages.sponsorView}</Second>
+          <Second href={PAGE_HREF.sponsorView}>{m.nav.known.sponsorView}</Second>
         </Against>
         {asks.length ? <Asks asks={asks} sponsor={view.sponsorName} today={today} size={first} /> : null}
         {unasked ? (

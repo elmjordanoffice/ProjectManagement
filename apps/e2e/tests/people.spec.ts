@@ -54,7 +54,7 @@ for (const [where, phone, made] of [
 ] as const) {
   test(`a vendor’s company comes onto the project ${where} with somebody who won’t sign in, who is given a task and has their word written down`, async ({ browser }) => {
     const page = await open(browser, USERS.layla.email, '/plan/team', phone);
-    await expectPage(page, 'Team and roles');
+    await expectPage(page, 'People');
     const add = async () => {
       await page.getByRole('button', { name: 'Add someone', exact: true }).click();
       const panel = page.getByRole('dialog', { name: 'Add someone' });

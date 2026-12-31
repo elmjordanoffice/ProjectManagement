@@ -3,8 +3,11 @@ import { planHomeWords, type PlanHomeWords } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { PlanHome } from '@/planHome/PlanHome';
 import { whatIfScenarios, type WhatIfKey } from '../../fixtures/what-if';
+import { view } from '../answers/contract';
+import { portal } from '../answers/documents';
 import captured from '../answers/p2-plan.json';
 import project from '../answers/schedule.json';
+import weeks from '../answers/tasks.json';
 import scenarios from '../answers/whatif.json';
 import { bare, Pressed, type Name } from '../pressed';
 import { Refused, served, type Answers } from '../served';
@@ -52,7 +55,9 @@ const whatIf = (kept: Kept[], over: Answers = {}): Answers => ({
 const budget = those.manager['budget.forecast'] as { money: unknown; forecast: Record<string, unknown> };
 const exact = { ...budget, forecast: Object.fromEntries(Object.entries(budget.forecast).map(([key, of]) => [key, /Minor$/.test(key) && of !== null ? BigInt(of as string) : of])) };
 
-const manager: Answers = { ...said, ...those.manager, 'budget.forecast': exact, ...whatIf(FOUR) };
+const manager: Answers = { ...said, ...those.manager, 'budget.forecast': exact, 'contractPage.view': view, 'tasks.workload': weeks['tasks.workload'], ...whatIf(FOUR) };
+/** The files somebody who doesn't keep the documents is shown there. */
+const files: Answers = { 'archive.items': portal['archive.items'] };
 const at = (answers: Answers, press?: readonly Name[], params?: Record<string, string>): Story =>
   served({ at: '/plan', params, answers }, () =>
     press ? (
@@ -167,11 +172,11 @@ const stories: Stories = {
   live: page(live),
   archived: page({ ...archived, ...whatIf(FOUR) }),
   moved: page({ 'since.list': { ...(those.manager['since.list'] as object), lines, newest: lines[0]!.at } }),
-  team: at({ ...said, ...those.team, 'projects.people': those.manager['projects.people'], 'since.list': those.manager['since.list'], 'plan.get': { ...plan, ...(those.team['plan.get'] as object) } }),
-  sponsor: at({ ...said, ...those.sponsor, 'projects.people': those.manager['projects.people'], 'since.list': those.manager['since.list'], 'plan.get': { ...plan, ...(those.sponsor['plan.get'] as object) } }),
-  observer: at({ ...those.observer, 'projects.people': those.manager['projects.people'], 'ask.offered': said['ask.offered'] }),
-  client: at({ ...those.client, 'ask.offered': said['ask.offered'] }),
-  vendor: at({ ...those.vendor, 'ask.offered': said['ask.offered'] }),
+  team: at({ ...said, ...files, ...those.team, 'projects.people': those.manager['projects.people'], 'since.list': those.manager['since.list'], 'plan.get': { ...plan, ...(those.team['plan.get'] as object) } }),
+  sponsor: at({ ...said, ...files, ...those.sponsor, 'projects.people': those.manager['projects.people'], 'since.list': those.manager['since.list'], 'plan.get': { ...plan, ...(those.sponsor['plan.get'] as object) } }),
+  observer: at({ ...files, ...those.observer, 'projects.people': those.manager['projects.people'], 'ask.offered': said['ask.offered'] }),
+  client: at({ ...files, ...those.client, 'ask.offered': said['ask.offered'] }),
+  vendor: at({ ...files, ...those.vendor, 'ask.offered': said['ask.offered'] }),
   loading: at({ 'me.get': said['me.get'], 'projects.list': said['projects.list'] }),
   failed: page({ 'plan.get': refused }),
   noChanges: page({ 'whatIf.dates': refused, 'dates.view': refused }),

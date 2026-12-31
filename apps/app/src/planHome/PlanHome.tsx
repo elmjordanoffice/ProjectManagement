@@ -41,10 +41,16 @@ export function PlanHome() {
   const plan = spaces.find(({ key }) => key === 'plan');
   if (!plan) return <Redirect href={LANDING as Href} />;
   if (!plan.home) return <Redirect href={plan.href as Href} />;
-  return <Home pages={plan.pages} />;
+  return <Home pages={plan.pages} lines={plan.lines} />;
 }
 
-function Home({ pages }: { pages: readonly PageItem[] }) {
+/** All the pages the person may read, and those of them with a line of their own: the others stand in one of these. */
+interface OfPlan {
+  pages: readonly PageItem[];
+  lines: readonly PageItem[];
+}
+
+function Home(of: OfPlan) {
   const { m } = useLook();
   const { project } = useSession();
   const sees = useSeesPlan();
@@ -52,7 +58,7 @@ function Home({ pages }: { pages: readonly PageItem[] }) {
   // Opening Plan keeps the registers current, for the managers (docs/spaces-and-registers.md section 8).
   usePrepareRegisters();
   useTilesInFrame({ name: m.nav.spaces.plan });
-  return sees ? <Planned key={project?.id} pages={pages} /> : <Told pages={pages} />;
+  return sees ? <Planned key={project?.id} {...of} /> : <Told {...of} />;
 }
 
 /** The page before it is there, and the way to ask again where it couldn't come. */
@@ -66,7 +72,7 @@ function Waiting({ failed, retry }: { failed?: unknown; retry?: () => void }) {
 }
 
 /** For whoever reads the Schedule. Nothing on it can be pressed until all of it is there, so nothing moves away from a press. */
-function Planned({ pages }: { pages: readonly PageItem[] }) {
+function Planned({ pages, lines }: OfPlan) {
   const { locale } = useLook();
   const { project } = useSession();
   const plan = usePlan();
@@ -88,23 +94,22 @@ function Planned({ pages }: { pages: readonly PageItem[] }) {
   if (ready && !stands) setStands(true);
   if (plan.isError && !plan.data) return <Waiting failed={plan.error} retry={() => void plan.refetch()} />;
   if (!plan.data || !(ready || stands)) return <Waiting />;
-  return <Loaded w={w} plan={plan.data} status={status.data} reads={reads} pages={pages} tries={tries} failed={kept.isError && !kept.data ? { error: kept.error, retry: () => void kept.refetch() } : null} over={over} moved={moved} />;
+  return <Loaded w={w} plan={plan.data} status={status.data} reads={reads} pages={pages} lines={lines} tries={tries} failed={kept.isError && !kept.data ? { error: kept.error, retry: () => void kept.refetch() } : null} over={over} moved={moved} />;
 }
 
-interface LoadedProps {
+interface LoadedProps extends OfPlan {
   w: PlanHomeWords;
   plan: PlanSnapshot;
   status: ReturnType<typeof useStatus>['data'];
   reads: ReturnType<typeof useRests>['reads'];
-  pages: readonly PageItem[];
   tries: Tries | null;
   failed: { error: unknown; retry: () => void } | null;
   over: boolean;
   moved: ReturnType<typeof useMoved>;
 }
 
-function Loaded({ w, plan, status, reads, pages, tries, failed, over, moved }: LoadedProps) {
-  const { locale, m } = useLook();
+function Loaded({ w, plan, status, reads, pages, lines, tries, failed, over, moved }: LoadedProps) {
+  const { layout, locale, m } = useLook();
   const manages = useManages();
   const router = useRouter();
   const sheet = useTaskSheet();
@@ -121,7 +126,7 @@ function Loaded({ w, plan, status, reads, pages, tries, failed, over, moved }: L
   const method = manages && forecast ? methodOf({ locale }, { forecast }) : { finish: null, chances: null };
   const client = people.data?.parties.find(({ kind }) => kind === 'client') ?? null;
   const unlinked = finish?.unlinked ?? null;
-  const act = firstAct({ manages, over, tasks: plan.counts.tasks, unlinked, contract: reads.documents ? reads.documents.some(({ kind }) => kind === 'contract') : null, toCheck: reads.reading?.counts?.proposed ?? 0 });
+  const act = firstAct({ manages, over, tasks: plan.counts.tasks, unlinked, contract: reads.documents ? reads.documents.some(({ kind }) => kind === 'contract') : null, toCheck: reads.contract?.proposed ?? 0 });
 
   // Today's "drafts to confirm" and Deputy's panel open the page at them.
   const atDrafts = focus === DRAFTS_PART && !!state?.started;
@@ -132,7 +137,7 @@ function Loaded({ w, plan, status, reads, pages, tries, failed, over, moved }: L
   const waits: Way[] = [];
   if (state?.started) {
     const drafts = waitingIn(state);
-    if (gaps.data && (gaps.data.open.length || gaps.data.dismissed.length)) waits.push({ words: w.gaps(gaps.data.open.length), onPress: () => setOpen('gaps') });
+    if (gaps.data && (gaps.data.open.length || gaps.data.dismissed.length)) waits.push({ words: w.gaps(gaps.data.open.length, layout === 'phone'), onPress: () => setOpen('gaps') });
     if (drafts || state.deputy.running || state.deputy.failed) waits.push({ words: drafts ? w.drafts(drafts) : m.drafting.waitingTitle, onPress: () => setOpen('drafts') });
     if (proposals.data?.proposals.length) waits.push({ words: w.proposals(proposals.data.proposals.length), onPress: () => setOpen('drafts') });
   }
@@ -160,6 +165,7 @@ function Loaded({ w, plan, status, reads, pages, tries, failed, over, moved }: L
     waits,
     lost,
     pages,
+    lines,
     reads,
     onMethod: method.finish || method.chances ? () => setOpen('method') : null,
     moved: moved ? { words: movedText(locale, 'plan', moved.count, moved.since), onPress: () => setOpen('moved') } : null,
@@ -175,7 +181,7 @@ function Loaded({ w, plan, status, reads, pages, tries, failed, over, moved }: L
 }
 
 /** For whoever reads no Schedule: what is owed between a guest's side and ours, or for an observer when it is due and who is on it. */
-function Told({ pages }: { pages: readonly PageItem[] }) {
+function Told({ pages, lines }: OfPlan) {
   const { locale, m } = useLook();
   const { projectRole } = useSession();
   const guest = projectRole === 'client_rep' || projectRole === 'vendor_rep';
@@ -190,5 +196,5 @@ function Told({ pages }: { pages: readonly PageItem[] }) {
   const said = guest
     ? party.data && guestPlanSentence(m, locale, party.data)
     : project.data && people.data && teamPlanSentence(m, locale, project.data.finishesOn, parties.flat().length, parties.length);
-  return <Reader w={planHomeWords(locale, party.data?.today ?? '2027-01-01')} said={said || null} pages={pages} reads={reads} />;
+  return <Reader w={planHomeWords(locale, party.data?.today ?? '2027-01-01')} said={said || null} pages={pages} lines={lines} reads={reads} />;
 }

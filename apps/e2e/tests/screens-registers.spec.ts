@@ -2,7 +2,7 @@ import { ar, en, formatDate, riskPageWords, type Messages } from '@almodeer/i18n
 import { expect, test, type APIRequestContext, type Browser, type Locator, type Page } from '@playwright/test';
 import { asked, more } from './decision-pages';
 import { show, shownBy } from './plan-pages';
-import { CONTRACT_ISSUES, DEMO, USERS, confirmDates, confirmFacts, drawn, ensureReading, expectAccessible, expectPage, exportFromPanel, heading, listedEntry, mainNav, presetLook, setIssue, setLanguage, sheetWords, signInAs, trpc, zipEntry, plansPageNames, plansPages } from './helpers';
+import { CONTRACT_ISSUES, DEMO, USERS, confirmDates, confirmFacts, drawn, ensureReading, expectAccessible, expectPage, exportFromPanel, heading, listedEntry, mainNav, presetLook, setIssue, setLanguage, sheetWords, signInAs, trpc, zipEntry, pageIn, plansPageNames, plansPages, viewOf } from './helpers';
 
 /**
  * The register pages of Plan (docs/spaces-and-registers.md sections 3.3, 6, 12, 14, 16 and 18.3): every
@@ -702,14 +702,22 @@ test('S2 and R11: each role is offered only the register pages and views that ho
     return plansPageNames(page);
   };
   await switchTo(page, 'layla', '/today');
-  const all = ['Scope and quality', 'Risks and issues', 'Team and roles', 'Stakeholders', 'Decisions and lessons'];
+  /** Whoever has a stake is a view of People, which stands beside the team only where there is somebody or a message for them to read. */
+  const stakeholders = async () => {
+    await page.goto('/plan/team');
+    await expectPage(page, 'People');
+    await expect(viewOf(page, 'Stakeholders')).toBeVisible();
+  };
+  const all = ['Scope and quality', 'Risks', 'People', 'Decisions and lessons'];
   expect(await planPages(all)).toEqual(expect.arrayContaining(all));
+  await stakeholders();
 
   // Yousef owns a risk and a dependency, is named in the lesson and the stand-up, and holds R on two deliverables.
   await switchTo(page, 'yousef', '/today');
-  const yousef = await planPages(['Risks and issues', 'Team and roles', 'Stakeholders', 'Decisions and lessons']);
-  expect(yousef).toEqual(expect.arrayContaining(['Risks and issues', 'Team and roles', 'Stakeholders', 'Decisions and lessons']));
+  const yousef = await planPages(['Risks', 'People', 'Decisions and lessons']);
+  expect(yousef).toEqual(expect.arrayContaining(['Risks', 'People', 'Decisions and lessons']));
   expect(yousef).not.toContain('Scope and quality');
+  await stakeholders();
   await page.goto('/plan/stakeholders');
   // He reads no stakeholder row (decision E37): the page holds the communication plan alone, and only his messages.
   await expect(heading(page, /^One message goes out\s*with your name$/)).toBeVisible();
@@ -722,7 +730,7 @@ test('S2 and R11: each role is offered only the register pages and views that ho
   await expect(page.getByRole('group', { name: 'What to show' }).getByRole('button', { name: 'Issues', exact: true })).toHaveCount(0);
   // He reads the whole matrix, and gives no letter.
   await page.goto('/plan/team?view=responsibilities');
-  await expectPage(page, 'Team and roles');
+  await expectPage(page, 'People');
   const design = page.getByRole('list', { name: 'Responsibilities' }).getByRole('listitem').filter({ hasText: 'Solution design document' });
   await design.getByRole('button', { name: /^Solution design document/ }).click();
   await expect(design).toContainText(/Does the work\s*Yousef\sKarim/);
@@ -732,6 +740,7 @@ test('S2 and R11: each role is offered only the register pages and views that ho
   await switchTo(page, 'omar', '/today');
   const omar = await planPages(all);
   expect(omar).toEqual(expect.arrayContaining(all));
+  await stakeholders();
   await page.goto('/plan/stakeholders');
   // No assessment and no rating of our side reaches the sponsor: Hana is listed without a place, and nobody's silence is counted.
   const people = page.getByRole('list', { name: 'Who has a stake in it' });
@@ -749,7 +758,11 @@ test('S2 and R11: each role is offered only the register pages and views that ho
   for (const who of ['salma', 'rami', 'faris'] as const) {
     await switchTo(page, who, '/today');
     const pages = await planPages();
-    for (const name of ['Scope and quality', 'Risks and issues', 'Stakeholders', 'Decisions and lessons']) expect(pages, who).not.toContain(name);
+    for (const name of ['Scope and quality', 'Risks', 'Decisions and lessons']) expect(pages, who).not.toContain(name);
+    // People is the team alone for them, so it has no other views.
+    await page.goto('/plan/team');
+    await expectPage(page, 'People', who);
+    await expect(page.getByRole('main').getByRole('group', { name: 'Views', exact: true }), who).toHaveCount(0);
     await page.goto('/plan/risks');
     const main = page.getByRole('main');
     await expect(main.getByText('This isn’t here, or it isn’t shared with you.'), who).toBeVisible();
@@ -767,8 +780,8 @@ test('on a phone, the list is a page and so is each entry, and the one control o
   await page.setViewportSize({ width: 390, height: 844 });
   await switchTo(page, 'layla', '/today');
   await mainNav(page).getByRole('link', { name: 'Plan', exact: true }).click();
-  await plansPages(page).getByRole('link', { name: 'Risks and issues', exact: true }).click();
-  await expect(heading(page, 'Risks and issues')).toBeVisible();
+  await pageIn(plansPages(page), 'Risks').click();
+  await expect(heading(page, 'Risks')).toBeVisible();
   // What it holds and the first entries fit the first screen, and no entry is open.
   await expect(inHand(page, '12 entries, 7 need attention')).toBeInViewport();
   await expect(listedEntry(page, T.interface, 'Past their date')).toBeInViewport();
@@ -780,7 +793,7 @@ test('on a phone, the list is a page and so is each entry, and the one control o
   // An entry takes the page, and the way back gives the list as it was.
   await listedEntry(page, T.booking).click();
   await expect(heading(page, T.booking)).toBeVisible();
-  await expect(heading(page, 'Risks and issues')).toHaveCount(0);
+  await expect(heading(page, 'Risks')).toHaveCount(0);
   await page.goBack();
   await expect(inHand(page, '1 entry, none needs attention')).toBeVisible();
   // The keyboard is back on the entry it came from.

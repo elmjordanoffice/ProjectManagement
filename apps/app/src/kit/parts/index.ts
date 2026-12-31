@@ -32,4 +32,5 @@ export { useFound } from './found';
 export { Drop, Either, FootBar, Tool } from './Tools';
 export { Toggle } from './Toggle';
 export { Unfolds, useGrows } from './Unfolds';
+export { Views } from './Views';
 export { Writing, type Offer, type WritingProps } from './Writing';

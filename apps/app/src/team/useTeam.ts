@@ -1,5 +1,5 @@
 /**
- * What Team and roles reads, and what a manager changes on it (docs/spaces-and-registers.md sections 3.3 and 6.1). The
+ * What People reads, and what a manager changes on it (docs/spaces-and-registers.md sections 3.3 and 6.1). The
  * server decides who reads what: everyone the people of the parties they see; whoever invites the open invitations; the
  * managers everybody's weeks; the managers, the team and the sponsor who does what.
  */
@@ -64,7 +64,7 @@ export function useInvitations() {
   return useQuery(trpc.invitations.list.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && !project.archivedOn && !!about.data?.can.invite }));
 }
 
-/** `ahead`: with the weeks ahead of our own people, which Team and roles alone draws. */
+/** `ahead`: with the weeks ahead of our own people, which People alone draws. */
 export function useTeam({ ahead = true }: { ahead?: boolean } = {}): { read: TeamRead | null; missing: TeamMissed; error: unknown; retry: () => void } {
   const trpc = useTRPC();
   const { project, me, orgRole } = useSession();

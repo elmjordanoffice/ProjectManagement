@@ -8,7 +8,7 @@ import { Redirect, type Href } from 'expo-router';
 import { sponsorDayWords } from '@almodeer/i18n';
 import { useSession } from '../state/session';
 import { BackTo, Go, LeadFoot, LeadLine, PageHead, Tile, TilePage, useLook, useTilesInFrame } from '../kit';
-import { ALL_TODAY, landingFor, PAGE_HREF, SPACE_HOME } from '../shell/navOrder';
+import { ALL_TODAY, landingFor, PAGE_HREF } from '../shell/navOrder';
 import { useManages, useSponsorChoice, useSponsorHome } from './data';
 import { AllDay } from '../today/all/AllDay';
 import { SponsorPreview, SponsorToday } from '../today/sponsor/SponsorToday';
@@ -41,7 +41,7 @@ export function SponsorPreviewScreen() {
 /** Nobody is the sponsor yet, so there is no view of theirs to show. */
 function NoSponsor({ name }: { name: string }) {
   const { layout, locale, m } = useLook();
-  const back = { words: m.nav.spaces.report, href: SPACE_HOME.report! };
+  const back = { words: m.reports.page.title, href: PAGE_HREF.reports };
   const w = sponsorDayWords(locale, '').preview;
   useTilesInFrame({ name, back });
   return (

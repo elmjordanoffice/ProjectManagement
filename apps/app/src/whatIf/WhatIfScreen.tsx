@@ -61,7 +61,7 @@ export default function WhatIfScreen({ view = 'one' }: { view?: Shown }) {
   usePlanLive();
   const w = useMemo(() => whatIfPageWords(locale, dates.data?.today ?? '2027-01-01'), [locale, dates.data?.today]);
   // On a phone what is tried has the window to itself: its action stands in the tab bar's place.
-  useInFrame({ name: w.name, back: { words: m.nav.spaces.plan, href: '/plan' }, alone: true });
+  useInFrame({ name: w.name, back: { words: m.nav.plan, href: '/plan/schedule' }, alone: true });
   if (!manages) return <Redirect href="/plan" />;
   if (dates.data && plan.data) return <Desk dates={dates.data} plan={plan.data.plan} view={view} />;
   const failed = dates.isError ? dates : plan.isError ? plan : null;

@@ -165,7 +165,7 @@ test('H14: Layla’s Today counts the lessons offered and opens them in Knowledg
   await expectAccessible(page);
   await goesWrong.fill(L1_RISK);
   await panel.getByRole('button', { name: 'Add the risk', exact: true }).click();
-  await expect(main.getByText('A draft of the risk waits in Risks and issues', { exact: true })).toBeVisible();
+  await expect(main.getByText('A draft of the risk waits in Risks', { exact: true })).toBeVisible();
   await page.goto('/knowledge');
   const l2 = offers.filter({ hasText: L2 });
   await l2.getByRole('button', { name: 'Not for this project' }).click();
