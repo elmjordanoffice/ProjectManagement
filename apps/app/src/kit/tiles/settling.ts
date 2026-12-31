@@ -117,7 +117,8 @@ export class Settling {
       // What goes down does so with the foot of the tile, which makes room for it. Where the button was is free once that has parted.
       const lowers = framesOf({ way: 0, speed: 0 }, 1, folds.opens);
       for (const { node, x, y } of moved(was, now)) {
-        const moves = (p: number, i: number) => shifted(x, y, gently(part(p, ...(Math.abs(x) > PAST ? FREE : ASIDE))), y < 0 ? (lowers[i] ?? 1) : undefined);
+        const [from, to] = Math.abs(x) > PAST ? FREE : ASIDE;
+        const moves = (p: number, i: number) => shifted(x, y, gently(part(p, from, to)), y < 0 ? (lowers[i] ?? 1) : undefined);
         this.plays(node, ways.map(moves), lasts(ways.length));
       }
       came.forEach(({ node }, i) => this.plays(node, ways.map((p) => ({ opacity: tickAt(p, i) })), lasts(ways.length)));
@@ -128,9 +129,10 @@ export class Settling {
     const back = now.button && others && went.length ? now.button : null;
     const ways = framesOf({ way: 0, speed: 0 }, 1, folds.opens);
     const along = others && was.button ? ALONG.gone : others && now.button ? ALONG.back : null;
+    const [leaves, there] = along ?? [0, 0];
     const past = moved(was, now).filter(({ node, x, y }) => {
       const passes = !!along && Math.abs(x) > PAST;
-      this.plays(node, ways.map((way, i) => shifted(x, y, passes ? gently(part(lasts(i + 1), ...along)) : way, way)), lasts(ways.length));
+      this.plays(node, ways.map((way, i) => shifted(x, y, passes ? gently(part(lasts(i + 1), leaves, there)) : way, way)), lasts(ways.length));
       return passes;
     });
     if (back) {
