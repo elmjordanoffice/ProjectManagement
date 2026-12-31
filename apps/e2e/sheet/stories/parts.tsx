@@ -503,7 +503,7 @@ function useRegister() {
   return register.map((group, i) => ({ id: `g${i}`, title: group.title[at], entries: group.entries.map((entry) => ({ ...entry, note: <Facts of={entry.note[at].split(' · ')} />, said: says[entry.state][at]! })) }));
 }
 
-/** The register as its page has it: the list on the grey, its open entry beside it. */
+/** The register as its page has it: the list on the page's ground, its open entry on a tile beside it. */
 function Register({ many = false }: { many?: boolean }) {
   const say = useSay();
   const { layout } = useLook();
@@ -518,12 +518,14 @@ function Register({ many = false }: { many?: boolean }) {
       groups={[...groups, ...later]}
       open={open}
       onOpen={setOpen}
+      head={
+        <>
+          <Words as={layout === 'desktop' || phone ? 'lead' : 'title'} heading={2}>{say('Risks and issues', 'المخاطر والمشكلات')}</Words>
+          <Words tone="mute">{say('6 entries, 5 need attention', '6 بنود، 5 منها بحاجة إلى انتباه')}</Words>
+        </>
+      }
       above={
         <>
-          <Heading size={layout === 'desktop' || phone ? 'title' : 'name'}>{say('Risks and issues', 'المخاطر والمشكلات')}</Heading>
-          <Words as="note" tone="mute" style={{ marginBottom: 8 }}>
-            {say('6 entries, 5 need attention', '6 بنود، 5 منها بحاجة إلى انتباه')}
-          </Words>
           <Filter label={say('Show', 'عرض')} kinds={[{ id: 'all', words: say('All', 'الكل') }, { id: 'risks', words: say('Risks', 'المخاطر') }, { id: 'relied', words: say('Relied on', 'ما نعتمد عليه') }]} chosen={kind} onChoose={setKind} />
         </>
       }

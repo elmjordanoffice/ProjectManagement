@@ -69,15 +69,17 @@ function Coming({ name, back }: { name: string; back: { words: string; href: str
       open={null}
       onOpen={() => undefined}
       groups={[]}
-      above={
-        <>
-          <Words as="title" heading={1}>
+      head={
+        <View style={{ minHeight: 44, justifyContent: 'center' }}>
+          <Words as="lead" heading={1}>
             {name}
           </Words>
-          <View style={{ marginTop: 28 }}>
-            <Loading blocks={[{ kind: 'rows', count: 6 }]} />
-          </View>
-        </>
+        </View>
+      }
+      above={
+        <View style={{ marginTop: 16 }}>
+          <Loading blocks={[{ kind: 'rows', count: 6 }]} />
+        </View>
       }
     >
       <Loading blocks={ENTRY} />
@@ -195,11 +197,11 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
         open={open}
         onOpen={openAt}
         groups={groups.map((g) => ({ id: g.id, title: w.groups[g.id], entries: g.entries.map((x) => listed(x, w)) }))}
-        above={
-          <View>
+        head={
+          <>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
               {/* Beside an open entry the entry's own words are the page's first heading. */}
-              <Words as={layout === 'tablet' ? 'name' : 'title'} heading={phone || !entry ? 1 : 2} style={{ flexShrink: 1 }}>
+              <Words as={layout === 'tablet' ? 'title' : 'lead'} heading={phone || !entry ? 1 : 2} style={{ flexShrink: 1 }}>
                 {w.title}
               </Words>
               {page.edits ? (
@@ -208,9 +210,13 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
                 </View>
               ) : null}
             </View>
-            <Words as="note" tone="mute" style={{ marginTop: 2, marginBottom: 6 }}>
+            <Words tone="mute" style={{ marginTop: 2 }}>
               {[w.inHand(counts.all, counts.attention), ...(counts.drafts ? [w.confirmOf(counts.drafts)] : [])].join(' · ')}
             </Words>
+          </>
+        }
+        above={
+          <View style={phone ? null : { marginTop: 8 }}>
             {phone ? null : <Filter label={w.show.label} kinds={kinds} chosen={show} onChoose={choose} />}
             {groups.length || waits ? null : (
               <Words tone="mute" style={{ marginTop: 20 }}>

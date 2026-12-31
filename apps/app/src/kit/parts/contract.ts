@@ -523,7 +523,9 @@ export interface OpenListProps {
   groups: readonly { id: string; title: string; entries: readonly Entry[] }[];
   open: string | null;
   onOpen: (id: string | null) => void;
-  /** Over the list: its filter, its way to add. */
+  /** The page's name and its way to add. It stands on the page's ground, over the list. */
+  head: ReactNode;
+  /** Over the list: its filter. */
   above?: ReactNode;
   /** On a phone, the one control in its filter's place (`Showing`). It stays under the bar as the list scrolls. */
   one?: ReactNode;
