@@ -359,6 +359,9 @@ describe('sending and reading (gate item 8)', () => {
   it('gives Salma the pack from Reports → Sent, with the photo through it, while Documents still does not list it and its own file stays hers to be refused', async () => {
     const sent = await p.api('salma').reports.list.query({ projectId: p.qlr.project, view: 'sent' });
     expect(sent.others.map((o) => [o.kind, o.title])).toEqual([['closure_pack', 'Closure pack 1 to Qamar Health Cluster']]);
+    // She answers it, so the list says by which day; the sponsor, who only reads it, is asked for nothing.
+    expect(sent.others[0]!.answerBy).toBe((await get('salma')).answerBy);
+    expect((await p.api('omar').reports.list.query({ projectId: p.qlr.project, view: 'sent' })).others.map((o) => [o.kind, o.answerBy])).toEqual([['closure_pack', null]]);
     const v = await get('salma');
     if (v.view !== 'shared') throw new Error('Salma reads the sent pack');
     // Her own name and role stand on the certificate before she answers; which files were new to her stays ours.
@@ -405,6 +408,7 @@ describe('the answer (gate item 9, first run)', () => {
     const own = await get('salma');
     if (own.view !== 'shared') throw new Error('Salma reads the sent pack');
     expect([own.state, own.answer]).toEqual(['accepted', answer]);
+    expect((await p.api('salma').reports.list.query({ projectId: p.qlr.project, view: 'sent' })).others.map((o) => [o.kind, o.answerBy])).toEqual([['closure_pack', null]]);
     const readiness = await p.api('hana').readiness.get.query({ projectId: p.qlr.project });
     if (!readiness.visible) throw new Error('Hana reads readiness');
     const handover = readiness.lists.find((l) => l.stage === 'closing')!.items.find((i) => i.key === 'handover')!;

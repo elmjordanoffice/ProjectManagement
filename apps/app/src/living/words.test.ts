@@ -87,7 +87,7 @@ describe('dates in words', () => {
     expect(occurrenceWords('en', en, release)).toBe('15 June 2027 (clause 4.3) or 22 June 2027 (Annex B, B.2), not settled');
     const arabic = occurrenceWords('ar', ar, release)!;
     expect(arabic).toContain('(البند 4.3)');
-    expect(arabic).toContain('(Annex B، B.2)');
+    expect(arabic).toContain('(الملحق ب، B.2)');
     const unnumbered = { ...release, candidates: [release.candidates[0]!, { ...release.candidates[1]!, clause: null }] };
     expect(occurrenceWords('en', en, unnumbered)).toBe('15 June 2027 (clause 4.3) or 22 June 2027 (Annex B), not settled');
   });

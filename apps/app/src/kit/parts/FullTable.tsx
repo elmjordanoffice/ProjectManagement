@@ -1,10 +1,11 @@
 import { memo, useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { FlatList, Pressable, ScrollView, View, type ViewStyle } from 'react-native';
-import Animated, { useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import Animated, { useAnimatedReaction, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { Icon } from '../../ui/Icon';
 import { ArrowDownIcon, ArrowUpIcon, CaretDownIcon, CaretRightIcon, CheckIcon } from '../../ui/icons';
 import { domProps, isWeb, rowMark, web } from '../../ui/web';
-import { usePageWidth } from '../Brief';
+import { usePageWidth } from '../Page';
 import { useLook } from '../look';
 import { ByArrows, Target, type TargetNode } from '../Target';
 import { HEARD, Words } from '../Words';
@@ -12,7 +13,7 @@ import { useFootRoom } from '../Workbench';
 import { formatNumber, partsWords } from '@almodeer/i18n';
 import { ChangeCell, NotKept, Typed, type Leaving } from './Cells';
 import type { CellChange, Column, FullTableProps, TableGroup } from './contract';
-import { columnWidths, EDGE, movedOn } from './columns';
+import { columnWidths, EDGE, movedOn, nextOn, pastEdge } from './columns';
 import { useFold } from './Fold';
 import { Row, Rows } from './Rows';
 import { nextSort, sorted, type Sort } from './sort';
@@ -51,7 +52,7 @@ function AsList<R>(props: FullTableProps<R>) {
     <>
       {groups.map((group) => (
         <View key={group.id} style={{ marginTop: 26 }}>
-          <GroupHead group={group} level={2} folds={false} />
+          <GroupHead group={group} level={2} />
           {group.fold?.open === false ? null : (
             <>
               {group.end}
@@ -82,8 +83,8 @@ function ListRows<R>({ label, columns, rows, idOf, entry, onOpen, opens, chosen 
   );
 }
 
-/** A group's name and how many it holds. One that folds is pressed anywhere on them. */
-function GroupHead<R>({ group: { name, rows, fold }, level, folds }: { group: TableGroup<R>; level: 2 | 3; /** Others beside it fold, so its name stands where theirs do. */ folds: boolean }) {
+/** A group's name and how many it holds, on the same line down the page whether it folds or not. One that folds is pressed anywhere on them. */
+function GroupHead<R>({ group: { name, rows, fold }, level }: { group: TableGroup<R>; level: 2 | 3 }) {
   const { c, layout, locale, rtl } = useLook();
   const phone = layout === 'phone';
   const words = (
@@ -97,13 +98,13 @@ function GroupHead<R>({ group: { name, rows, fold }, level, folds }: { group: Ta
     </>
   );
   const line = { flexDirection: 'row', alignItems: 'center', gap: phone ? 10 : 14, minHeight: phone ? 44 : GROUP, flexShrink: 1 } as const;
-  if (!fold) return <View style={[line, folds ? { paddingStart: 20 } : null]}>{words}</View>;
+  if (!fold) return <View style={line}>{words}</View>;
   return (
     <Target to={{ onPress: fold.onFold }} aria-expanded={fold.open} ring="inside" style={line}>
-      <View style={{ width: phone ? 14 : 12, marginEnd: phone ? 0 : -6, transform: rtl && !fold.open ? [{ scaleX: -1 }] : undefined }}>
+      {words}
+      <View style={rtl && !fold.open ? { transform: [{ scaleX: -1 }] } : undefined}>
         <Icon icon={fold.open ? CaretDownIcon : CaretRightIcon} weight="bold" size={phone ? 14 : 12} color={c.ink} />
       </View>
-      {words}
     </Target>
   );
 }
@@ -111,8 +112,8 @@ function GroupHead<R>({ group: { name, rows, fold }, level, folds }: { group: Ta
 /** What rolls, as the browser has it. */
 const nodeOf = (roller: ComponentRef<typeof ScrollView> | null) => (isWeb && roller ? (roller.getScrollableNode() as unknown as HTMLElement) : null);
 
-function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, groups, ticks, span, foot: under, hold }: FullTableProps<R>) {
-  const { c, dir, layout, locale, rtl, scale } = useLook();
+function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, groups, ticks, span, foot: under, beyond: called, hold }: FullTableProps<R>) {
+  const { c, dir, layout, locale, rtl, scale, still } = useLook();
   const foot = useFootRoom();
   const [room, setRoom] = useState<number | null>(null);
   // Come back to from a row's own page, it is in the order it was left in, with the same rows in sight.
@@ -160,7 +161,6 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, 
     },
     [own, place],
   );
-  const folds = !!groups?.some((group) => group.fold);
   const by = columns.find((column) => column.id === sort?.id)?.sort;
   const { shown, heads } = useMemo(() => {
     const inOrder = (all: readonly R[]) => (sort && by ? sorted(all, by, sort.down, locale) : all);
@@ -207,10 +207,11 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, 
   const touch = layout !== 'desktop';
   const wide = room ?? page.width;
   const ticked = !!ticks;
-  const { least, slides, cells } = useMemo(() => {
+  const { least, slides, cells, wides } = useMemo(() => {
     const { widths, slides, under } = columnWidths(columns.map((column, i) => (ticked && i === 0 && column.width !== 'rest' ? column.width + TICK : column.width)), wide, scale);
     return {
       slides,
+      wides: widths,
       least: widths.reduce((sum, width) => sum + width, MARK),
       cells: columns.map((column, i): ViewStyle => ({
         width: widths[i]! + (i ? 0 : MARK),
@@ -230,6 +231,27 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, 
     moved.set(movedOn(e.contentOffset.x, e.contentSize.width - e.layoutMeasurement.width, rtl));
   });
   const beyond = useAnimatedStyle(() => ({ opacity: moved.get() < far - 1 ? 1 : 0 }));
+  const [past, setPast] = useState(0);
+  const says = !!called && slides;
+  /** The line over the head that says it. */
+  const strip = says ? (touch ? 44 : 32) : 0;
+  useAnimatedReaction(
+    () => (says ? pastEdge(wides, moved.get(), wide) : 0),
+    (now, was) => {
+      if (now !== was) scheduleOnRN(setPast, now);
+    },
+    [says, wides, wide],
+  );
+  const slider = useAnimatedRef<Animated.ScrollView>();
+  const goOn = () => {
+    const next = nextOn(wides, past, far);
+    const node = isWeb ? nodeOf(roller.current) : null;
+    if (!node) return slider.current?.scrollTo({ x: rtl ? far - next : next, animated: !still });
+    // Only this press goes there smoothly: what puts the table back in its place does it at once.
+    node.style.scrollBehavior = still ? '' : 'smooth';
+    node.scrollLeft = rtl ? -next : next;
+    node.style.scrollBehavior = '';
+  };
 
   const order = (next: Sort | null) => {
     setSort(next);
@@ -273,7 +295,7 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, 
   const headOf = (group: TableGroup<R>) => (
     <View key={`head:${group.id}`} role="row" style={[{ backgroundColor: c.paper, paddingStart: MARK }, web({ position: 'sticky', top: touch ? 44 : 40, zIndex: 3 })]}>
       <View role="rowheader" style={[{ flexDirection: 'row', alignItems: 'center', gap: 16, width: wide, paddingEnd: slides ? EDGE : 0 }, web({ position: 'sticky', insetInlineStart: `${MARK}px` })]}>
-        <GroupHead group={group} level={3} folds={folds} />
+        <GroupHead group={group} level={3} />
         {group.end ? <View style={{ marginStart: 'auto', flexShrink: 1 }}>{group.end}</View> : null}
       </View>
       <Line start={MARK} colour={c.hair} />
@@ -303,6 +325,24 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, 
           {w.keys({ changes: columns.some((column) => column.change), chooses: ticked })}
         </Words>
       ) : null}
+      {says ? (
+        <View style={{ minHeight: strip, alignItems: 'flex-end', justifyContent: 'center' }}>
+          {past ? (
+            <Target to={{ onPress: goOn }} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: strip }}>
+              {({ hovered }) => (
+                <>
+                  <Words as="note" weight="600" balance={false} style={hovered ? { textDecorationLine: 'underline' } : undefined}>
+                    {called(past)}
+                  </Words>
+                  <View style={rtl ? { transform: [{ scaleX: -1 }] } : undefined}>
+                    <Icon icon={CaretRightIcon} weight="bold" size={12} color={c.ink} />
+                  </View>
+                </>
+              )}
+            </Target>
+          ) : null}
+        </View>
+      ) : null}
       {isWeb ? (
         // Every row stands in the page, so a browser finds a word in any of them.
         <ScrollView
@@ -331,11 +371,11 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, 
           {last}
         </ScrollView>
       ) : (
-        <Animated.ScrollView horizontal scrollEnabled={slides} bounces={false} overScrollMode="never" showsHorizontalScrollIndicator={slides} onScroll={along} scrollEventThrottle={16} style={{ flex: 1, marginStart: -MARK }}>
+        <Animated.ScrollView ref={slider} horizontal scrollEnabled={slides} bounces={false} overScrollMode="never" showsHorizontalScrollIndicator={slides} onScroll={along} scrollEventThrottle={16} style={{ flex: 1, marginStart: -MARK }}>
           <FlatList {...table} style={{ width: slides ? least : wide + MARK }} contentContainerStyle={{ paddingBottom: foot }} data={(heads ? heads.flatMap(({ group, rows: all }) => [{ group }, ...all.map((row) => ({ row }))]) : shown.map((row) => ({ row }))) as Listed<R>[]} keyExtractor={(item) => ('group' in item ? `head:${item.group.id}` : idOf(item.row))} renderItem={({ item }) => ('group' in item ? headOf(item.group) : drawn(item.row))} ListHeaderComponent={head} ListFooterComponent={last ?? undefined} stickyHeaderIndices={[0]} />
         </Animated.ScrollView>
       )}
-      {slides ? <Animated.View aria-hidden pointerEvents="none" style={[{ position: 'absolute', top: 0, bottom: 0, end: 0, width: EDGE, zIndex: 6, backgroundImage: `linear-gradient(${rtl ? 270 : 90}deg, ${c.paper}00, ${c.paper})` }, beyond]} /> : null}
+      {slides ? <Animated.View aria-hidden pointerEvents="none" style={[{ position: 'absolute', top: strip, bottom: 0, end: 0, width: EDGE, zIndex: 6, backgroundImage: `linear-gradient(${rtl ? 270 : 90}deg, ${c.paper}00, ${c.paper})` }, beyond]} /> : null}
     </View>
   );
 }
@@ -564,14 +604,14 @@ function GonePast({ id, stop, children }: { id: string; stop: boolean; children:
   );
 }
 
-/** Whether a row is chosen. Its place is the cell's start, so the names stay under each other. */
+/** Whether a row is chosen. Square, since a round one marks a task done. Its place is the cell's start, so the names stay under each other. */
 function TickBox({ on, label, onPress }: { on: boolean; label: string; onPress: () => void }) {
   const { c } = useLook();
   return (
     <View style={{ position: 'absolute', top: 0, bottom: 0, start: MARK - 8, width: TICK + 4, justifyContent: 'center' }}>
       <Target to={{ onPress }} role="checkbox" aria-checked={on} aria-label={label} ring="inside" style={{ flex: 1, maxHeight: 60, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
         {({ hovered }) => (
-          <View style={{ width: 16, height: 16, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.ink : undefined, borderWidth: 1.5, borderColor: on || hovered ? c.ink : c.control }}>
+          <View style={{ width: 16, height: 16, borderRadius: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.ink : undefined, borderWidth: 1.5, borderColor: on || hovered ? c.ink : c.control }}>
             {on ? <Icon icon={CheckIcon} weight="bold" size={10} color={c.paper} /> : null}
           </View>
         )}

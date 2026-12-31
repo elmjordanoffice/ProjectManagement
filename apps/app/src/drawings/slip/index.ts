@@ -2,7 +2,7 @@
 export type * from './contract';
 export { Changes } from './Changes';
 export { RoomLine, ShortSlip } from './Flat';
-export { GoLiveLine, GoLiveWords } from './GoLive';
+export { GoLiveLine, GoLiveRoom, GoLiveWords } from './GoLive';
 export { useSlipList } from './list';
 export { Offers } from './Offers';
 export { Post } from './Post';

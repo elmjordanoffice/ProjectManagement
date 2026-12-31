@@ -24,7 +24,7 @@ Eight audits found pages that gave different answers to one question, and senten
 | "Overdue" to the client and in search, "Late" to the team, for one fact | "Late" to everyone. "Overdue" is kept for a payment, for news that has not come by the day it was needed, and for a risk past its review date |
 | To the client, our late milestone "waits on your review" | Our milestone has passed its date, said first |
 | "Kept", for work done 28 days late | "Done 28 October 2026" |
-| "Late tasks: 27" in a custom report, most of them only expected to finish late | "Late tasks" is the Schedule's count. The wider one is "Tasks finished late or expected to" |
+| "Late tasks: 27" in a custom report, most of them only expected to finish late | "Late tasks" is the Schedule's count. The wider one is "Tasks that finish late", and the report says that it holds what is expected to |
 | A milestone the client had accepted: done in one paragraph of a report and late in the next | Done, from the day it was accepted |
 | "Sami Odeh has 10 days of work in the week of 7 March" | The same, and "10 days of it wait for earlier work." |
 

@@ -241,8 +241,8 @@ export const registerPagesRouter = router({
         ).rows.map((a) => [a.task_id, a]),
       );
       const tasks = (
-        await tx.execute<{ id: string; name: string; deadline: string | null; milestone: boolean }>(
-          sql`select t.id, t.name, t.deadline::text, t.duration = 0 and not exists (select 1 from plan_task c where c.parent_id = t.id) as milestone from plan_task t where t.project_id = ${input.projectId} order by t.position, t.id`,
+        await tx.execute<{ id: string; name: string; deadline: string | null; alt_deadline: string | null; milestone: boolean }>(
+          sql`select t.id, t.name, t.deadline::text, t.alt_deadline::text, t.duration = 0 and not exists (select 1 from plan_task c where c.parent_id = t.id) as milestone from plan_task t where t.project_id = ${input.projectId} order by t.position, t.id`,
         )
       ).rows;
       const taskNames = new Map(tasks.map((t) => [t.id, t.name]));
@@ -262,8 +262,8 @@ export const registerPagesRouter = router({
             hasCriteria: withCriteria.has(f.id),
             taskId,
             taskName: taskId ? (taskNames.get(taskId) ?? null) : null,
-            /** The milestone it would hang on, by its name, until a person links it to one. */
-            suggested: near ? { taskId: near.id, name: near.name, due: near.deadline } : null,
+            /** The milestone it would hang on, by its name, until a person links it to one, with both its dates where the contract gives two. */
+            suggested: near ? { taskId: near.id, name: near.name, due: near.deadline, or: near.alt_deadline } : null,
             deliveredOn: a?.delivered_on ?? null,
             reviewEnds: a?.review_due ?? null,
             acceptedOn: a ? (a.status === 'accepted' ? a.accepted_on : a.status === 'deemed' ? a.deemed_on : null) : null,

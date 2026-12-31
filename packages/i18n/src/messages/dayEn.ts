@@ -85,6 +85,8 @@ export const dayEn = {
     nothing: 'Nothing would move.',
   },
   notNow: { act: 'Not this week', done: 'Not this week' },
+  /** Of what is asked for afresh every day. */
+  notToday: { act: 'Not today', done: 'Not today' },
   look: {
     because: 'Decided {date}, because',
     decided: 'Decided {date}',
@@ -104,7 +106,6 @@ export const dayEn = {
     acceptItems: 'Look at them',
     says: '{name} says {date}',
     due: 'Due {date}',
-    dueOr: 'Due {date} or {other}',
     delivered: 'Delivered {date}',
     reviewEnded: 'Its review ended {date}',
     decideBy: 'Decide by {date}',
@@ -198,6 +199,9 @@ export const dayEn = {
     met: plural({ one: 'day early, a contract date is met', other: 'days early, a contract date is met' }),
     metOnDay: 'A contract date is met, on its day',
     behind: plural({ one: 'Waiting on it: {what}.', other: 'Waiting on them: {what}.' }),
+    /** The same with each name on a line of its own over it, where the names run the other way than the sentence would. */
+    behindUnder: plural({ one: 'Waiting on it', other: 'Waiting on them' }),
+    behindMore: 'and {more}. {waiting}',
     more: plural({ one: '1 more', other: '{count} more' }),
     seeBehind: 'See what waits',
     worked: 'Done by {names}.',
@@ -253,7 +257,7 @@ export const dayEn = {
   },
   /** A source that opens beside the words it proves. */
   source: { read: 'Read it in the document', place: '{title}, page {page}', needed: 'Needed by {date}', dependency: 'Dependency {label}' },
-  meeting: { title: 'Prepare a meeting', with: 'Who is it with?', party: 'Which company?', day: 'The day', name: 'What to call it, if you like', prepare: 'Prepare it', prepared: 'Prepared before', example: 'Such as 24 March 2027', has: 'It already has a brief' },
+  meeting: { title: 'Prepare a meeting', with: 'Who is it with?', party: 'Which company?', day: 'The day', name: 'What to call it, if you like', prepare: 'Prepare it', prepared: 'Already prepared', example: 'Such as 24 March 2027', has: 'It already has a brief' },
   /** The letter that asks the client, or writes back what was said, in the contract's language. */
   letter: {
     ask: {

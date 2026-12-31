@@ -5,7 +5,7 @@
  * latest approval to match the document exactly, and approving and marking sent need every fact the
  * document rests on to be as it was. The product sends nothing: the project manager does.
  */
-import { ChangeRequestContent, isIsoDate, OUTCOMES_BY_KIND, OUTGOING_OUTCOMES, outgoingFactLinks, paymentDue, resolveFactLink, type OutgoingOutcome, type OutgoingStatus } from '@almodeer/domain';
+import { ChangeRequestContent, isIsoDate, OUTCOMES_BY_KIND, OUTGOING_OUTCOMES, outgoingFactLinks, paidOnSignature, paymentDue, resolveFactLink, type OutgoingOutcome, type OutgoingStatus } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
@@ -17,6 +17,7 @@ import { currentFacts, factById, linkFrom, projectCalendar, todayOf, type LiveFa
 import { approvalDay, approvalMatches, readOutgoing, readShared, sharedSource, sourceFor, type OutgoingRow } from '../living/outgoing';
 import { composeFromAcceptance, composeFromEvent, instalmentClaimed, methodChoiceFor, recompose, unrequested } from '../living/payments';
 import { refreshLinks } from '../living/prepare';
+import { agreementDaysOf } from '../reading/agreement';
 import { changeApprovalMatches, layoutChangeRequest, readChangeDocs } from '../decisions/changes';
 import { layoutWordRequest, readWordRequest, type WordRequestContent } from '../foresight/wordRequestExport';
 
@@ -95,7 +96,7 @@ async function insteadOf(tx: Tx, row: OutgoingRow, facts: readonly LiveFact[], i
   if (request) return { request, delivery: null, event: null };
   const delivery = row.acceptance_id ? await unrequested(tx, row.acceptance_id, facts, isManager) : null;
   const byDay = !row.acceptance_id && row.trigger_on !== null && fact && !(await instalmentClaimed(tx, row.project_id, fact.link, null));
-  return { request: null, delivery, event: byDay && fact.item.kind === 'payment_term' ? { factId: fact.id, trigger: fact.item.fields.trigger, on: row.trigger_on!, note: row.trigger_note ?? '' } : null };
+  return { request: null, delivery, event: byDay && fact.item.kind === 'payment_term' ? { factId: fact.id, trigger: fact.item.fields.trigger, on: row.trigger_on!, note: row.trigger_note ?? '', signed: paidOnSignature(fact.item.fields.trigger) ? await agreementDaysOf(tx, row.project_id) : null } : null };
 }
 
 /** The due date, computed from the invoice receipt, the payment period and the project's calendar. */
@@ -538,7 +539,7 @@ export const paymentsRouter = router({
    * delivery releases, or a live request already claims, is refused.
    */
   fromEvent: orgProcedure
-    .input(z.object({ projectId: z.uuid(), payFactId: z.uuid(), on: isoDate, note: z.string().trim().min(1).max(500), method: methodInput.optional() }))
+    .input(z.object({ projectId: z.uuid(), payFactId: z.uuid(), on: isoDate, note: z.string().trim().min(1).max(500), method: methodInput.optional(), signedAtStart: z.boolean().default(false) }))
     .mutation(({ ctx, input }) =>
       ctx.run(async (tx) => {
         await requireProjectManager(tx, input.projectId);
@@ -546,6 +547,11 @@ export const paymentsRouter = router({
         const facts = await currentFacts(tx, input.projectId);
         const instalment = factById(facts, input.payFactId, ['payment_term']);
         if (await instalmentClaimed(tx, input.projectId, instalment.link, null)) throw new TRPCError({ code: 'CONFLICT', message: 'instalmentClaimed' });
+        // The day the work starts isn't the day the agreement was signed: the contract's own day stands, and where it gives none a person says that the two are one.
+        if (instalment.item.kind === 'payment_term' && paidOnSignature(instalment.item.fields.trigger)) {
+          const { made, starts } = await agreementDaysOf(tx, input.projectId);
+          if (starts?.on === input.on && made?.on !== input.on && (made || !input.signedAtStart)) throw bad('dayItStarts');
+        }
         return composeFromEvent(tx, input.projectId, instalment, { on: input.on, note: input.note }, facts, input.method);
       }),
     ),

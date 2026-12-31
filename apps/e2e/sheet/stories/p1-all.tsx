@@ -48,7 +48,7 @@ const SILENT = [
   silence({ key: 'messaging', name: 'Build secure messaging', neededOn: '2027-03-21' }),
 ];
 const digest = (said: Said, projectId: string, over: Partial<TodayDigest> = {}): TodayDigest => ({ ...said['today.project'][projectId]!, ...over });
-const own = (over: Partial<TodayDigest['own'][number]>): TodayDigest['own'][number] => ({ taskId: 't', name: '', due: null, otherDue: null, overdue: false, lateBy: 0, reasons: [], heldUp: false, heldUpBy: [], forProjectTeam: false, waiting: 0, teamWaits: false, downstream: 0, row: 0, checkedToday: false, ...over });
+const own = (over: Partial<TodayDigest['own'][number]>): TodayDigest['own'][number] => ({ taskId: 't', name: '', milestone: false, due: null, otherDue: null, overdue: false, lateBy: 0, reasons: [], heldUp: false, heldUpBy: [], forProjectTeam: false, waiting: 0, teamWaits: false, downstream: 0, row: 0, checkedToday: false, ...over });
 const digests: Record<string, TodayDigest> = {
   [QAMAR]: digest(layla, QAMAR, {
     own: [own({ taskId: 'accepted', name: 'Getting the solution design accepted', due: '2027-03-07', overdue: true, lateBy: 3, waiting: 3 })],

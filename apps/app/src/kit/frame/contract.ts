@@ -34,7 +34,7 @@ export interface Space {
  * open; or the organisation, in its own area and where there is no project yet.
  */
 export type Around =
-  | { kind: 'project'; name: string; initials: string; goLive: GoLiveProps | null }
+  | { kind: 'project'; name: string; initials: string; goLive: GoLiveProps | null; /** Its dates are on their way, and what stands under them keeps its place meanwhile. */ coming?: boolean }
   | { kind: 'projects'; count: number; open: string | null }
   | { kind: 'organisation'; name: string; count: number | null };
 
@@ -68,8 +68,6 @@ export interface InFrame {
   wide?: boolean;
   /** The page starts on the grey, so a phone's bar does too. */
   quiet?: boolean;
-  /** It is a page of tiles, whose light is behind the bars as well. */
-  lit?: boolean;
   /** A paper: on a phone it is a page of its own, with a bar and a foot of its own in the place of the frame's. `always`: at every size, with no sidebar either (`Alone`). */
   alone?: boolean | 'always';
 }

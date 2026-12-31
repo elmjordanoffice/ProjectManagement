@@ -77,19 +77,45 @@ export const callQuestion = (q: OpenQuestion): CallQuestion => ({
   dated: q.dated,
 });
 
+/** What a thing owed is read from. */
+export type OwedCommitment = Pick<Commitment, 'taskId' | 'name' | 'due' | 'overdue' | 'heldUp' | 'kept' | 'owners' | 'owedToPartyId' | 'delivered'>;
+/** Each task's dates in the contract, the earlier first (`contractDatesOf`). */
+export type ContractDates = ReadonlyMap<string, readonly { date: string; source: string | null }[]>;
+
 export interface OwedInput {
-  clientPartyId: string;
-  /** The person records of the client's people. */
-  clientPeople: ReadonlySet<string>;
-  commitments: readonly Pick<Commitment, 'taskId' | 'name' | 'due' | 'dueSource' | 'overdue' | 'heldUp' | 'kept' | 'owners' | 'owedToPartyId' | 'delivered'>[];
-  /** Each task's dates in the contract, the earlier first (`contractDatesOf`). */
-  contractDates: ReadonlyMap<string, readonly { date: string; source: string | null }[]>;
+  /** The companies that what we owe is owed to. */
+  owedTo: ReadonlySet<string>;
+  /** Whose own work and answers we wait for: a company, and the person records of its people. */
+  parties: ReadonlySet<string>;
+  people: ReadonlySet<string>;
+  commitments: readonly OwedCommitment[];
+  contractDates: ContractDates;
   /** The open dependencies we wait for someone else on, dated. */
   dependencies: readonly { id: string; label: string | null; title: string; neededBy: string; partyId: string | null; personId: string | null }[];
 }
 
-const byDay = (a: CallOwed, b: CallOwed) => a.on.localeCompare(b.on) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
 const isTheirs = (c: Pick<Commitment, 'owners'>, people: ReadonlySet<string>) => c.owners.some((o) => people.has(o.personId));
+
+export const byOwedDay = (a: CallOwed, b: CallOwed): number => a.on.localeCompare(b.on) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
+
+/** A piece of work as something owed: the contract's day or days where the contract sets it, and the Schedule's own otherwise. */
+export function owedTask(c: OwedCommitment, contractDates: ContractDates): CallOwed {
+  const [first, second] = contractDates.get(c.taskId) ?? [];
+  const contract = first !== undefined && (first.date === c.due || second?.date === c.due);
+  return {
+    kind: 'task',
+    id: c.taskId,
+    name: c.name,
+    label: null,
+    on: contract ? first.date : c.due,
+    other: contract && second ? { on: second.date, source: second.source } : null,
+    from: contract ? { kind: 'contract', source: first.source } : { kind: 'schedule' },
+    ...(c.delivered ? { delivered: c.delivered } : {}),
+  };
+}
+
+/** Whether these people still owe it, and can do it: what they delivered waits for someone else, and so does what is held up past its day. */
+export const stillTheirs = (c: OwedCommitment, people: ReadonlySet<string>): boolean => !c.kept && isTheirs(c, people) && !c.delivered && !(c.heldUp && c.overdue);
 
 /**
  * What each side owes the other, the soonest first. Work of the client's that cannot start until late
@@ -98,29 +124,18 @@ const isTheirs = (c: Pick<Commitment, 'owners'>, people: ReadonlySet<string>) =>
  * the day it was delivered.
  */
 export function callOwed(input: OwedInput): { weOwe: CallOwed[]; theyOwe: CallOwed[] } {
-  const task = (c: OwedInput['commitments'][number]): CallOwed => {
-    const [first, second] = input.contractDates.get(c.taskId) ?? [];
-    const contract = first !== undefined && (first.date === c.due || second?.date === c.due);
-    return {
-      kind: 'task',
-      id: c.taskId,
-      name: c.name,
-      label: null,
-      on: contract ? first.date : c.due,
-      other: contract && second ? { on: second.date, source: second.source } : null,
-      from: contract ? { kind: 'contract', source: first.source } : { kind: 'schedule' },
-      ...(c.delivered ? { delivered: c.delivered } : {}),
-    };
-  };
-  const open = input.commitments.filter((c) => !c.kept);
+  const { commitments, contractDates, owedTo, parties, people } = input;
   return {
-    weOwe: open.filter((c) => c.owedToPartyId === input.clientPartyId && !isTheirs(c, input.clientPeople)).map(task).sort(byDay),
+    weOwe: commitments
+      .filter((c) => !c.kept && c.owedToPartyId !== null && owedTo.has(c.owedToPartyId) && !isTheirs(c, people))
+      .map((c) => owedTask(c, contractDates))
+      .sort(byOwedDay),
     theyOwe: [
-      ...open.filter((c) => isTheirs(c, input.clientPeople) && !c.delivered && !(c.heldUp && c.overdue)).map(task),
+      ...commitments.filter((c) => stillTheirs(c, people)).map((c) => owedTask(c, contractDates)),
       ...input.dependencies
-        .filter((d) => d.partyId === input.clientPartyId || (d.personId !== null && input.clientPeople.has(d.personId)))
+        .filter((d) => (d.partyId !== null && parties.has(d.partyId)) || (d.personId !== null && people.has(d.personId)))
         .map((d): CallOwed => ({ kind: 'entry', id: d.id, name: d.title, label: d.label, on: d.neededBy, other: null, from: { kind: 'register' } })),
-    ].sort(byDay),
+    ].sort(byOwedDay),
   };
 }
 

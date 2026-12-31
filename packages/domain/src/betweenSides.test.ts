@@ -21,7 +21,7 @@ describe('what two sides owe each other, as the other side reads it', () => {
   it('says how much of our work theirs needs first, and never which, nor that any of it is late', () => {
     const told = betweenSides(rows, links, TODAY);
     // Its own date has passed too, and it can't start, so it waits and is not late.
-    expect(told.youOwe).toEqual([{ taskId: 'review', name: 'review', due: '2027-02-28', agreed: true, otherDue: null, kept: false, doneOn: null, overdue: false, waitsToStart: true, needs: 2, heldUpBy: [] }]);
+    expect(told.youOwe).toEqual([{ taskId: 'review', name: 'review', due: '2027-02-28', agreed: true, otherDue: null, kept: false, doneOn: null, overdue: false, waitsToStart: true, needs: 2, heldUpBy: [], freed: null }]);
     expect(JSON.stringify(told)).not.toMatch(/prototype|design/);
   });
 
@@ -97,6 +97,26 @@ describe('their own work', () => {
     expect(owe(rows.slice(1), links, 'review').heldUpBy).toEqual([{ taskId: 'names', name: 'names', daysLate: 0 }]);
     // Never ours, late or not.
     expect(owe(rows.slice(2), links, 'review')).toMatchObject({ needs: 1, heldUpBy: [] });
+  });
+
+  it('waits for nothing of ours, and is not late, once what it comes before has come to them', () => {
+    const rows = (over: Partial<SidesRow>) => [row('design', 'waits_on'), row('review', 'owes', { due: '2027-02-28' }), row('accepted', 'owed', { due: '2027-03-07', ...over })];
+    const links = [link('design', 'review'), link('review', 'accepted', false)];
+    expect(owe(rows({}), links, 'review')).toMatchObject({ waitsToStart: true, needs: 1, freed: null });
+    // Our own plan still holds the design open: that is ours to put right, and the review waits for a delivery that came.
+    const came = { waitsToStart: false, overdue: false, needs: 0, heldUpBy: [] };
+    expect(owe(rows({ delivered: { on: TODAY, daysAfter: null, answerBy: '2027-03-24' } }), links, 'review')).toMatchObject({ ...came, freed: 'delivered' });
+    expect(owe(rows({ kept: true, doneOn: TODAY }), links, 'review')).toMatchObject({ ...came, freed: 'accepted' });
+  });
+
+  it('is freed through another piece of theirs, and not while anything else on the page still needs it', () => {
+    const accepted = row('accepted', 'owed', { delivered: { on: TODAY, daysAfter: null, answerBy: null } });
+    const rows = [row('notes', 'owes', { due: '2027-03-01' }), row('review', 'owes'), accepted, row('go-live', 'owed')];
+    const links = [link('notes', 'review'), link('review', 'accepted', false)];
+    expect(owe(rows, links, 'notes')).toMatchObject({ freed: 'delivered', overdue: false });
+    expect(owe(rows, [...links, link('notes', 'go-live')], 'notes')).toMatchObject({ freed: null, overdue: true });
+    // What it waits for of their own no longer holds it either.
+    expect(owe(rows, links, 'review').heldUpBy).toEqual([]);
   });
 
   it('is asked after once, whatever goes round in a circle', () => {

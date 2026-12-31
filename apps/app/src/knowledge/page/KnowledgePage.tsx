@@ -8,7 +8,7 @@ import { View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { KNOWLEDGE_KINDS, type KnowledgeKind } from '@almodeer/domain';
 import { formatNumber, headlines, interpolate, knowledgePageWords, lessonsFrom } from '@almodeer/i18n';
-import { Act, Acts, Band, Brief, Go, LargeThing, Loading, Menu, NotLoaded, Tool, useInFrame, useLanding, useLook, useTell, Words, type Headline } from '../../kit';
+import { Act, Acts, Band, Brief, Go, LargeThing, Loading, Menu, NotLoaded, Tool, useInFrame, useLanding, useLook, useTell, type Headline } from '../../kit';
 import { useSpots } from '../../kit/sheet';
 import { useShut } from '../../state/goOn';
 import { useSession } from '../../state/session';
@@ -44,7 +44,7 @@ export function KnowledgePage({ at }: { at?: 'item' | 'new' }) {
   const failed = [lessons, library].find((q) => q.error && !q.data);
   // The lessons that fit decide what the page says first, so it waits for them where there are any to wait for.
   if (!lessons.data || !library.data || (offers.isLoading && !offers.data))
-    return <Brief name={name} top={failed ? <NotLoaded error={failed.error} onRetry={() => (void lessons.refetch(), void library.refetch())} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 4 }]} />} />;
+    return <Brief name={name} waiting top={failed ? <NotLoaded error={failed.error} onRetry={() => (void lessons.refetch(), void library.refetch())} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 4 }]} />} />;
   return <Kept key={project?.id} lessons={lessons.data} library={library.data} offers={offers.data?.canManage ? offers.data.offers : null} at={at} />;
 }
 
@@ -90,8 +90,6 @@ function Kept({ lessons: org, library, offers, at }: { lessons: OrgLessons; libr
   const line = waiting.length ? from(waiting) : used.length ? from(used) : !org.lessons.length ? w.first : offers && others ? w.clear : w.open;
   const manages = offers !== null;
   const phone = layout === 'phone';
-  // A phone has the first lesson and its answer in sight, so where the lessons come from is said under them.
-  const below = phone && rows.length > 0;
 
   // A page that sends its reader to the Library brings them to it, and one that starts looking begins at the field.
   const sent = params.view === 'library';
@@ -118,17 +116,11 @@ function Kept({ lessons: org, library, offers, at }: { lessons: OrgLessons; libr
   return (
     <Brief
       name={m.knowledge.title}
-      starts={looking ? 'quiet' : 'paper'}
       end={ways.length ? <Menu label={w.more.label} button={({ opens, onPress }) => <Tool icon={DotsThreeIcon} label={w.more.label} opens={opens} onPress={onPress} />} groups={[ways]} /> : undefined}
       top={
         looking ? null : (
           <>
-            <LargeThing says={says} />
-            {below ? null : (
-              <Words tone="mute" style={{ marginTop: 8, maxWidth: 640 }}>
-                {line}
-              </Words>
-            )}
+            <LargeThing says={says} line={line} />
             {!org.lessons.length && manages ? (
               <View style={{ marginTop: 20 }}>
                 <Acts>
@@ -138,48 +130,49 @@ function Kept({ lessons: org, library, offers, at }: { lessons: OrgLessons; libr
                 </Acts>
               </View>
             ) : null}
-            {rows.length ? (
-              <View role="list" aria-label={says.lines.join(' ')} style={{ marginTop: phone ? 20 : 36 }}>
-                {rows.map((offer, i) => (
-                  <OfferRow
-                    key={offer.lessonId}
-                    offer={offer}
-                    lesson={lessonOf.get(offer.lessonId) ?? null}
-                    all={rows.map(costOf)}
-                    today={today}
-                    first={!i}
-                    leads={offer === lead}
-                    onOwner={(of) => setOpen({ is: 'owner', of })}
-                    onRisk={() => setOpen({ is: 'risk', of: offer })}
-                    onAnswered={() => stays(offer.lessonId)}
-                  />
-                ))}
-              </View>
-            ) : null}
-            {below ? <Words tone="mute">{line}</Words> : null}
-            {named.length ? (
-              <View style={{ marginTop: phone ? 16 : 28 }}>
-                <LessonRows of={named.slice(0, SHOWN)} label={says.lines.join(' ')} today={today} />
-                {named.length > SHOWN ? (
-                  <Acts>
-                    <Act
-                      small
-                      onPress={() => {
-                        put({ kind: 'lesson', narrow: WHOLE });
-                        requestAnimationFrame(() => goTo('library'));
-                      }}
-                    >
-                      {interpolate(w.library.all, { count: formatNumber(locale, named.length) })}
-                    </Act>
-                  </Acts>
-                ) : null}
-              </View>
-            ) : null}
           </>
         )
       }
     >
-      <Band ground="quiet" close={looking}>
+      {rows.length && !looking ? (
+        <Band>
+          <View role="list" aria-label={says.lines.join(' ')}>
+            {rows.map((offer, i) => (
+              <OfferRow
+                key={offer.lessonId}
+                offer={offer}
+                lesson={lessonOf.get(offer.lessonId) ?? null}
+                all={rows.map(costOf)}
+                today={today}
+                first={!i}
+                leads={offer === lead}
+                onOwner={(of) => setOpen({ is: 'owner', of })}
+                onRisk={() => setOpen({ is: 'risk', of: offer })}
+                onAnswered={() => stays(offer.lessonId)}
+              />
+            ))}
+          </View>
+        </Band>
+      ) : null}
+      {named.length && !looking ? (
+        <Band>
+          <LessonRows of={named.slice(0, SHOWN)} label={says.lines.join(' ')} today={today} />
+          {named.length > SHOWN ? (
+            <Acts>
+              <Act
+                small
+                onPress={() => {
+                  put({ kind: 'lesson', narrow: WHOLE });
+                  requestAnimationFrame(() => goTo('library'));
+                }}
+              >
+                {interpolate(w.library.all, { count: formatNumber(locale, named.length) })}
+              </Act>
+            </Acts>
+          ) : null}
+        </Band>
+      ) : null}
+      <Band>
         <View ref={spot('library')}>
           <Library lessons={org.lessons} items={library.items} above={new Set(rows.map((o) => o.lessonId))} named={new Set(named.map((l) => l.id))} today={today} address={address} onOpen={show} onAdd={(kind) => setOpen({ is: 'add', kind })} />
         </View>

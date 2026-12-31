@@ -1,5 +1,4 @@
 import type { TileSize } from '@almodeer/tokens';
-import { slipLateness } from '@almodeer/i18n';
 import { useChainList } from '../../drawings';
 import { Go, LateRows, LeadFoot, LeadLine, ListPanel, Loading, NotLoaded, NotSaved, Panel, Second, Third, Tile, useLook, type Person, type SecondProps } from '../../kit';
 import { PAGE_HREF } from '../../shell/navOrder';
@@ -19,7 +18,7 @@ function usePath(matter: LateMatter): PathOfWork | null {
 
 /** Late work: how much waits on it, who has it, and the one question that would move it. */
 export function LateTile({ matter, lead, size = 'half' }: { matter: LateMatter; lead: boolean; size?: TileSize }) {
-  const { layout, locale } = useLook();
+  const { layout } = useLook();
   const { acts, visit, say, today, me, openTask, open, go } = useDayPage();
   const { tasks } = matter;
   const path = usePath(matter);
@@ -39,7 +38,7 @@ export function LateTile({ matter, lead, size = 'half' }: { matter: LateMatter; 
   return (
     <Tile tone={lead ? 'lead' : 'late'} size={lead ? 'lead' : size}>
       <LeadLine {...line} />
-      <LateRows rows={rows.map((t) => ({ id: t.taskId, who: faceOf(t.owners[0], me), name: t.name, days: t.daysLate, late: slipLateness(locale, t.daysLate), since: say.known(t), asked: isAsked(t), open: openTask(t.taskId) }))} />
+      <LateRows rows={rows.map((t) => ({ id: t.taskId, who: faceOf(t.owners[0], me), name: t.name, days: t.daysLate, late: say.late(t.daysLate, t.milestone), since: say.known(t), asked: isAsked(t), open: openTask(t.taskId) }))} />
       {error ? <NotSaved error={error} /> : null}
       <LeadFoot done={said && { ...said, landing: matter.key }} apart={apart} behind={path && matter.kind === 'chain' ? behindOf(path, matter.holds, (named, more) => say.behind(tasks.length, named, more)) : undefined}>
         {main}
@@ -56,7 +55,7 @@ export function LateTile({ matter, lead, size = 'half' }: { matter: LateMatter; 
 const Main = ({ lead, ...props }: SecondProps & { lead: boolean }) => (lead ? <Go arrow {...props} /> : <Second {...props} />);
 
 /** The first steps that wait, by who has them, and how many more there are. */
-export function behindOf(path: PathOfWork, held: number, words: (named: readonly string[], more: number) => string): { people: Person[]; more: number; words: string } | undefined {
+export function behindOf(path: PathOfWork, held: number, words: (named: readonly string[], more: number) => string | string[]): { people: Person[]; more: number; words: string | string[] } | undefined {
   const waiting = path.then.filter((step) => !step.delivered);
   const more = Math.max(0, held - waiting.length);
   if (!waiting.length && !more) return undefined;

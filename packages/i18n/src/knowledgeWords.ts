@@ -4,6 +4,7 @@
  * nought has a sentence of its own. Names written in English keep their own direction in an Arabic
  * line, and no line guesses anyone's gender.
  */
+import { clauseLabel } from './clauseLabel';
 import { formatDate, formatNumber, interpolate, isolate, type Locale } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
@@ -77,7 +78,7 @@ const sentenceEnd = (text: string) => {
 export const momentWords = {
   missedDate(locale: Locale, f: { milestone: string; date: string; clause: string | null }): string {
     const w = words(locale).moments;
-    const params = { milestone: f.milestone, date: longDate(locale, f.date), clause: f.clause ? own(locale, f.clause) : '' };
+    const params = { milestone: f.milestone, date: longDate(locale, f.date), clause: f.clause ? clauseLabel(locale, f.clause) : '' };
     return interpolate(f.clause ? w.missedDate : w.missedDateNoClause, params);
   },
   /** A duty the contract set on our side, past its date and not marked done; `clause` is the clause's own reference, such as "6.2". */

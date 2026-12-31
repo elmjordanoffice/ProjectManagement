@@ -9,7 +9,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { interpolate, isolateName, joinList, knowledgePageWords, opening, recordedLine, slipDay, slipSum } from '@almodeer/i18n';
 import { Act, Acts, BackTo, Band, Brief, Col, Cols, Facts, Heading, LargeThing, Loading, Menu, NotLoaded, NotShared, Row, Rows, Tool, useCopy, useInFrame, useLanding, useLook, useTell, Words, type MenuProps } from '../../kit';
 import { errorCode } from '../../lib/trpc';
-import { Subject } from '../../registers/Subject';
+import { Subject, SubjectWhole } from '../../registers/Subject';
 import { useShut } from '../../state/goOn';
 import { useSession } from '../../state/session';
 import { Icon } from '../../ui/Icon';
@@ -43,6 +43,7 @@ export function LessonPage() {
     return (
       <Brief
         name={name}
+        waiting
         back={<BackTo {...back} />}
         top={
           lesson.error && errorCode(lesson.error) === 'notFound' ? (
@@ -104,8 +105,13 @@ function Read({ lesson: l, readsInProject, offer }: { lesson: OrgLesson; readsIn
       top={
         <>
           {byHand ? <View style={{ marginBottom: 20, maxWidth: 560 }}>{byHand}</View> : null}
-          <Subject words={l.title} />
-          <View style={{ marginTop: phone ? 16 : 20, gap: 16, maxWidth: 760 }}>
+          <Subject words={l.title} name={w.lesson.name} line={null} />
+        </>
+      }
+      first={
+        <>
+          <SubjectWhole words={l.title} />
+          <View style={{ gap: 16, maxWidth: 760 }}>
             {cost ? (
               <View style={{ gap: 2 }}>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 10 }}>

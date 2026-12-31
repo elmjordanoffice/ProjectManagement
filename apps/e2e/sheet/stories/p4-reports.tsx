@@ -10,7 +10,8 @@ const settled: Answers = { 'matters.questions': { ...questions, questions: quest
 const [every, committee] = scheduled.drafts.rules as [Rule, Rule];
 const gone = sent.sent.reports;
 const kept = { canManage: true, deputy: true, reports: [{ id: 'k1', name: 'Overdue work by person', request: 'Which tasks are late, by person?', owner: 'Layla Haddad', mine: true, version: 1 }, { id: 'k2', name: 'المهام المتأخرة حسب المرحلة', request: null, owner: 'Hana Aziz', mine: false, version: 1 }] };
-const papers = [{ id: 'o1', kind: 'payment_request', title: 'Solution design accepted', party: 'Qamar Health Cluster', sentOn: '2027-03-10', sentBy: 'Layla Haddad', changeRequestId: null }];
+const papers = [{ id: 'o1', kind: 'payment_request', title: 'Solution design accepted', party: 'Qamar Health Cluster', sentOn: '2027-03-10', sentBy: 'Layla Haddad', changeRequestId: null, answerBy: null }];
+const pack = { id: 'o2', kind: 'closure_pack', title: 'Closure pack 1 to Qamar Health Cluster', party: 'Qamar Health Cluster', sentOn: '2027-03-10', sentBy: 'Hana Aziz', changeRequestId: null, answerBy: '2027-03-24' };
 const earlier: ListedReport[] = ['2027-02-24', '2027-02-10', '2027-01-27', '2027-01-20', '2027-01-13', '2027-01-06'].map((on, i) => ({ ...gone[0]!, id: `s${i}`, title: `Client progress report, ${Number(on.slice(8))} ${on.slice(5, 7) === '02' ? 'February' : 'January'} 2027`, period: { from: '2027-01-01', to: on }, sentOn: on }));
 const missed: Rule = { ...every, late: ['2027-02-24'] };
 
@@ -60,6 +61,12 @@ export default {
   making: page(listed(waiting, { waiting: [], sent: [] }), { new: '1' }),
   /** Whoever a report was sent to. */
   client: page({ ...as({ myRole: 'client_rep' }), ...listed(salma), 'reports.reach': { offered: true, manages: false } }),
+  /** She answers a closure pack too: it stands before a report from last month. */
+  clientAsked: page({ ...as({ myRole: 'client_rep' }), ...listed(salma, { others: [pack] }), 'reports.reach': { offered: true, manages: false } }),
+  /** The day that she was to answer by has gone by. */
+  clientAskedLate: page({ ...as({ myRole: 'client_rep' }), ...listed(salma, { others: [{ ...pack, answerBy: '2027-03-08' }] }), 'reports.reach': { offered: true, manages: false } }),
+  /** Nothing has a day yet, and a report was only opened by its link. */
+  opened: page(listed(waiting, { waiting: one, sent: [{ ...one[0]!, status: 'approved', sharedByLink: true }] })),
   sponsor: page({ ...as({ myRole: 'sponsor' }), ...listed(omar, { sent: [...gone, ...earlier], others: papers }), 'reports.reach': { offered: true, manages: false } }),
   team: page({ ...as({ myRole: 'team' }), ...listed(salma, { sent: [] }), 'customReports.saved': { ...kept, canManage: false }, 'reports.reach': { offered: false, manages: false } }),
   loading: page({}),

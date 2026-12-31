@@ -3,6 +3,7 @@
  * messages/callDayEn.ts and callDayAr.ts: what each side owes the other, and, for the manager alone, what the client may
  * raise. A company is named as Today names it: an Arabic page says «العميل» for a client whose name is in Latin letters.
  */
+import { bothDays } from './bothDays';
 import { ARABIC, secondCount } from './counts';
 import { dayWords } from './dayWords';
 import { interpolate, pluralise, type Locale, type Plural } from './format';
@@ -18,12 +19,16 @@ export function callDayWords(locale: Locale, today: string) {
     ...w,
     toAnswerOf: (n: number) => plural(w.toAnswer, n),
     writeBackOf: (n: number) => plural(w.writeBack, n, { count: locale === 'en' ? secondCount(locale, n) : ARABIC.feminine[n] ? `ال${ARABIC.feminine[n]}` : String(n) }),
-    weOweOf: (name: string) => interpolate(w.weOwe, { party: party(name, true) }),
-    theyOweOf: (name: string) => interpolate(w.theyOwe, { party: party(name, true) }),
+    /** `client`: that is who they are, so an Arabic page may say «العميل» for them. */
+    weOweOf: (name: string, client = true) => interpolate(w.weOwe, { party: party(name, client) }),
+    theyOweOf: (name: string, client = true) => interpolate(w.theyOwe, { party: party(name, client) }),
+    asksThemOf: (name: string) => interpolate(w.meeting.asksThem, { party: party(name, true) }),
+    asOfOf: (on: string) => interpolate(w.meeting.asOf, { date: date(on) }),
+    teamOwesOf: (until: string) => interpolate(w.meeting.teamOwes, { date: date(until) }),
     allOf: (n: number, last: string) => interpolate(w.all, { count: String(n), date: date(last) }),
     neededOn: (on: string) => interpolate(w.neededBy, { date: date(on) }),
     /** A day, or the two the contract holds. */
-    dayOf: (on: string, or: string | null) => (or ? interpolate(w.or, { date: date(on), other: date(or) }) : date(on)),
+    dayOf: (on: string, or: string | null) => bothDays(locale, on, or, { day: date }),
     answered: (answer: string) => interpolate(w.answer, { answer }),
     namedOf: (name: string) => interpolate(w.alone.named, { name: isolateName(locale, name) }),
     /** The client's own review, to be read out: its days, and what they rest on. */

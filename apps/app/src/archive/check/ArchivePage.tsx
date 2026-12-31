@@ -49,9 +49,9 @@ export function ArchivePage() {
   const files = useArchiveItems();
   const project = useProject();
   const today = project.data?.today;
-  if (!manages) return <Brief name={name} back={<BackTo {...back} />} top={<NotShared back={back} />} />;
+  if (!manages) return <Brief name={name} back={<BackTo {...back} />} waiting top={<NotShared back={back} />} />;
   // The list of files says where each paper is read. Without it the rest of the page still stands.
-  if (!check.data || !today || (!files.data && !files.isError)) return <Brief name={name} back={<BackTo {...back} />} top={lostOf(check) ?? lostOf(project) ?? <Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 4 }]} />} />;
+  if (!check.data || !today || (!files.data && !files.isError)) return <Brief name={name} back={<BackTo {...back} />} waiting top={lostOf(check) ?? lostOf(project) ?? <Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 4 }]} />} />;
   return <Checked of={check.data} today={today} back={<BackTo {...back} />} />;
 }
 
@@ -114,10 +114,10 @@ function Checked({ of, today, back }: { of: ArchiveCheck; today: string; back: R
   ) : (
     <Act href={CLOSING}>{w.stages}</Act>
   );
-  const top = (
+  const top = <LargeThing says={{ lines: says }} line={first ? undefined : about} />;
+  const next = (
     <View style={{ gap: 16 }}>
-      <LargeThing says={{ lines: says }} />
-      {about ? <Words style={{ maxWidth: 640 }}>{about}</Words> : null}
+      {first && about ? <Words style={{ maxWidth: 640 }}>{about}</Words> : null}
       {first?.answer ? <Came of={first} /> : null}
       {first ? lost(first) : null}
       {acts ? <Acts>{acts}</Acts> : null}
@@ -237,7 +237,7 @@ function Checked({ of, today, back }: { of: ArchiveCheck; today: string; back: R
   const [lead, beside] = asks.length || first ? [[...asks, all, anyway], [left, withReason, inPlace, nothing, past]] : [[left, withReason, inPlace, nothing], [all, anyway, past]];
 
   return (
-    <Brief name={w.name} back={back} top={top}>
+    <Brief name={w.name} back={back} top={top} first={next}>
       <Band ground="quiet">
         <Cols>
           <Col of={7}>

@@ -239,84 +239,91 @@ export function counted(words: string): Bit[] {
   return number ? [{ words: before }, { words: number, strong: true }, { words: after }].filter((bit) => bit.words) : [{ words }];
 }
 
-/** When a piece is due and where it lands, for the eye that reads them together. A date nobody can work out yet is left out. */
-function dates(w: CommitmentPageWords, c: Piece): string | null {
-  if (c.owesNoDay) return null;
-  const due = w.due(c.due, c.otherDue);
-  return c.lands && c.lands !== c.due ? fill(w.dueAndLands, { due, lands: w.day(c.lands) }) : fill(w.dueLine, { due });
-}
-
 /** Words that follow others elsewhere, where they open the line. */
 const startOf = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 
-const REASONS = { will_miss: 'miss', at_risk: 'risk', stuck_today: 'stuck', behind: 'behind' } as const;
-
-/** Why a piece that isn't late needs a look: what it waits for, that it should have begun, what its owner said, or where the plan has it end. */
-function why(w: CommitmentPageWords, c: Piece): Bit[] {
-  const past: Bit[] = c.plannedAfter > 0 ? [{ words: w.planned(c.plannedAfter), tone: 'mute' }] : [];
-  if (c.group === 'behind') return [{ words: fill(w.waitsOnAlone, { what: w.awaited(c.waitsFor.slice(0, 2)) }) }, ...past];
-  if (c.should) return [{ words: fill(w.started, { date: w.day(c.start) }) }, ...past];
-  const reason = c.reason && c.reason in REASONS ? w.late[REASONS[c.reason as keyof typeof REASONS]] : null;
-  return reason ? [{ words: reason }, ...past] : past.map((bit) => ({ words: startOf(bit.words) }));
-}
+/** A line of its own opens as a sentence does. */
+export const opened = (line: Bit[]): Bit[] => line.map((bit, i) => (i ? bit : { ...bit, words: startOf(bit.words) }));
 
 /** Between two parts of a line, as the language has it. */
 export const comma = (w: CommitmentPageWords) => w.after.slice(0, 1) + ' ';
 
+const mute = (words: string): Bit => ({ words, tone: 'mute' });
+
+/** The day it ends, where that is known: the day it lands if the rest goes to plan, or the plan's own while that comes after its date. */
+const endOf = (c: Piece): { on: Day; planned: boolean } | null => (c.lands ? { on: c.lands, planned: false } : c.plannedAfter > 0 ? { on: c.finish, planned: true } : null);
+
+/** How far past its date a piece lands that isn't late yet: "42 days late". Null while it keeps it, and where it is late already, which is said as that. */
+export function landsLate(w: CommitmentPageWords, c: Piece): string | null {
+  const end = c.state === 'open' || c.state === 'risk' ? endOf(c) : null;
+  return end && !c.delivered && !c.owesNoDay ? w.pastDate(end.on, c.due, c.otherDue) : null;
+}
+
+/** Where a piece ends, with how far past its date that is: "lands 30 May, 42 days late". What the day rests on is said once, beside the whole. */
+export function landing(w: CommitmentPageWords, c: Piece): Bit[] {
+  const end = endOf(c);
+  if (!end || c.owesNoDay || (end.on === c.due && !c.otherDue)) return [];
+  const past = landsLate(w, c);
+  const day: Bit = { words: fill(end.planned ? w.plannedOn : w.lands, { date: w.day(end.on) }), tone: past ? 'ink' : 'mute' };
+  return past ? [day, mute(comma(w)), { words: past, tone: 'late', strong: true }] : [day];
+}
+
+const REASONS = { will_miss: 'miss', at_risk: 'risk', stuck_today: 'stuck', behind: 'behind' } as const;
+
+/** Why a piece that isn't late needs a look: what it waits for, that it should have begun, or what its owner said. Null where only its day says it. */
+function why(w: CommitmentPageWords, c: Piece, brief: boolean): string | null {
+  if (c.group === 'behind') return fill(w.waitsOnAlone, { what: w.awaited(c.waitsFor.slice(0, brief ? 1 : 2)) });
+  if (c.should) return fill(w.started, { date: w.day(c.start) });
+  return c.reason && c.reason in REASONS ? w.late[REASONS[c.reason as keyof typeof REASONS]] : null;
+}
+
 interface Standing {
-  /** Beside others in a drawing, where what they rest on is said once under them. */
+  /** Beside others in a drawing or a list: one thing it waits for, and no more. */
   brief?: boolean;
-  /** The basis is said right here. */
-  ownLine?: boolean;
   /** What it waits for is drawn beside it, so its dates are said and not that. */
   tied?: boolean;
 }
 
-/** How a piece stands, in a line of words: how late it is and what it waits for; why it needs a look; or its date and where it lands. */
-export function standing(w: CommitmentPageWords, c: Piece, { brief = false, ownLine = false, tied = false }: Standing = {}): Bit[] {
-  const mute = (words: string): Bit => ({ words, tone: 'mute' });
+/** How a piece stands, in a line of words: how late it is and what it waits for; why it needs a look; or its date. Where it lands after that, how far after is said with it. */
+export function standing(w: CommitmentPageWords, c: Piece, { brief = false, tied = false }: Standing = {}): Bit[] {
   if (c.group === 'kept') return [mute(c.doneOn ? fill(w.kept, { date: w.day(c.doneOn) }) : w.keptAlone)];
   if (c.delivered) return [{ words: w.delivered(c.delivered) }];
   if (c.state === 'late') {
     const late: Bit = { words: w.lateBy(c.lateBy), tone: 'late', strong: true };
     return c.group === 'behind' && c.waitsFor.length > 0 ? [late, mute(comma(w) + fill(w.waitsOn, { what: w.awaited(c.waitsFor.slice(0, brief ? 1 : 2)) }))] : [late];
   }
-  if (c.state === 'risk' && !(tied && c.group === 'behind')) {
-    const [first, ...rest] = why(w, c);
-    if (first) return [first, ...(brief ? [] : rest.map((bit) => ({ ...bit, words: comma(w) + bit.words })))];
-  }
-  const said = dates(w, c);
-  if (!said) return [mute(c.underway ? w.underway : w.canStart)];
-  if (brief || !c.lands || c.lands === c.due) return [mute(said)];
-  const [due, lands] = splitLands(w, c);
-  return [mute(due), { words: lands }, ...(ownLine ? [mute(`\n${w.ifPlan}`)] : [])];
+  const ends = landing(w, c);
+  const reason = c.state === 'risk' && !(tied && c.group === 'behind') ? why(w, c, brief) : null;
+  if (reason) return landsLate(w, c) ? [{ words: reason }, mute(comma(w)), ...ends] : [{ words: reason }];
+  if (c.owesNoDay) return [mute(c.underway ? w.underway : w.canStart)];
+  const due = fill(w.dueLine, { due: w.due(c.due, c.otherDue) });
+  return ends.length ? [mute(due + comma(w)), ...ends] : [mute(due)];
 }
 
-/** The two halves of "Due 31 Aug, lands 26 Sep": the day it lands stands out. */
-function splitLands(w: CommitmentPageWords, c: Piece): [string, string] {
-  const whole = w.dueAndLands;
-  const at = whole.indexOf('{due}') + '{due}'.length;
-  // The comma belongs to the first half.
-  const cut = whole.slice(at).search(/\s/) + at + 1;
-  const params = { due: w.due(c.due, c.otherDue), lands: w.day(c.lands!) };
-  return [fill(whole.slice(0, cut), params), fill(whole.slice(cut), params)];
-}
-
-/** What the list's own column of state says under the word: the same reasons, and for the rest whether it can start. */
-export function listState(w: CommitmentPageWords, c: Piece): { first: Bit; under: string | null } {
-  const mute = (words: string): Bit => ({ words, tone: 'mute' });
-  if (c.group === 'kept' || c.delivered) return { first: standing(w, c)[0]!, under: null };
-  if (c.state === 'late') return { first: { words: w.lateBy(c.lateBy), tone: 'late', strong: true }, under: c.group === 'behind' && c.waitsFor.length > 0 ? fill(w.waitsOn, { what: w.awaited(c.waitsFor.slice(0, 1)) }) : null };
+/** What the list's own column of state says: the word for how it stands, and under it why. */
+export function listState(w: CommitmentPageWords, c: Piece): { first: Bit; under: readonly Bit[][] } {
+  if (c.group === 'kept' || c.delivered) return { first: standing(w, c)[0]!, under: [] };
+  if (c.state === 'late') return { first: { words: w.lateBy(c.lateBy), tone: 'late', strong: true }, under: c.group === 'behind' && c.waitsFor.length > 0 ? [[mute(startOf(fill(w.waitsOn, { what: w.awaited(c.waitsFor.slice(0, 1)) })))]] : [] };
   if (c.state === 'risk') {
-    const [first, second] = why(w, c);
     // Where its owner's word is the reason, what they wrote with it says the most.
-    const theirs = c.reason === 'at_risk' || c.reason === 'will_miss' ? c.word?.note : null;
-    if (first) return { first, under: second?.words ?? (theirs ? w.quoted(theirs) : null) };
+    const note = c.reason === 'at_risk' || c.reason === 'will_miss' ? c.word?.note : null;
+    const theirs = c.reason === 'at_risk' && c.group !== 'behind' && !c.should;
+    const reason = theirs ? (note ? null : w.late.theirs) : why(w, c, true);
+    // Where it lands has a column of its own; the plan's day, where that is all there is, has none.
+    const ends = c.lands ? [] : opened(landing(w, c));
+    return { first: { words: w.filters.risk, strong: true }, under: [...(reason ? [[mute(reason)]] : []), ...(note ? [[mute(w.quoted(note))]] : []), ...(ends.length ? [ends] : [])] };
   }
-  if (c.underway) return { first: { words: w.underway }, under: null };
+  if (c.underway) return { first: { words: w.underway }, under: [] };
   const [first] = c.waitsFor;
-  if (first) return { first: mute(first.delivered ? fill(w.waitsOnAlone, { what: w.awaited([first]) }) : fill(w.afterAlone, { name: w.awaited([first]) })), under: null };
-  return { first: { words: w.canStart }, under: null };
+  if (first) return { first: mute(first.delivered ? fill(w.waitsOnAlone, { what: w.awaited([first]) }) : fill(w.afterAlone, { name: w.awaited([first]) })), under: [] };
+  return { first: { words: w.canStart }, under: [] };
+}
+
+/** The same on a phone, where the list has no columns: one line, or for what is at risk the word for it, why, and where it lands. */
+export function listLines(w: CommitmentPageWords, c: Piece): readonly Bit[][] {
+  if (c.state !== 'risk') return [standing(w, c, { brief: true })];
+  const { first, under } = listState(w, c);
+  return [[first], ...under, ...(c.lands ? [opened(landing(w, c))] : [])].filter((line) => line.length > 0);
 }
 
 /** The list's kinds, as its words say them. */

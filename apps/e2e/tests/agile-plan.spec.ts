@@ -161,7 +161,7 @@ test('a top-level row of a Mixed project runs in sprints from its task sheet, wi
   const panel = await openTask(page, 'Pharmacy kiosk pilot');
   await panel.getByRole('button', { name: /^Runs in sprints\b/ }).click();
   const part = panel.getByTestId('runs-in-sprints');
-  await expect(part.getByText('On the Schedule it is one block of its planned sprints, and its stories and bugs are planned on the backlog.')).toBeVisible();
+  await expect(part.getByText('It lasts as long as its planned sprints, and its stories and bugs are planned on the backlog.')).toBeVisible();
   await part.getByRole('button', { name: 'Planned sprints: higher' }).click();
   await expect(part.getByText('2 sprints', { exact: true })).toBeVisible();
   await expectAccessible(page);
@@ -279,9 +279,9 @@ test('a client report leaves the releases’ likely dates out until added, flagg
     await expectAccessible(page);
     await add.click();
     const panel = page.getByRole('dialog', { name: ar ? 'إضافة جزء' : 'Add a part' });
-    // Offered among what comes of the sprints, and said to be ours alone.
+    // Offered among what comes of the sprints, and said to be ours alone: on its row, or once of all that may be added.
     const offered = panel.getByRole('list', { name: ar ? 'من العمل على دورات' : 'From the work in sprints' }).getByRole('listitem').filter({ hasText: likely });
-    await expect(offered).toContainText(ar ? 'لنا وحدنا' : 'Ours alone');
+    await expect(offered.getByText(ar ? 'لنا وحدنا' : 'Ours alone', { exact: true }).or(panel.getByText(ar ? /^هذه لنا وحدنا\./ : /^These are ours alone\./))).toBeVisible();
     await expectAccessible(page);
     if (!ar) {
       await offered.getByRole('button').click();

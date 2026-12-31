@@ -2,7 +2,7 @@
  * What a task's panel says of it, from what the project holds: how it stands for the person who opened it, the one thing
  * to do about it, and what waits on it. Apart from React, so that it can be tested.
  */
-import { calendarDaysBetween, type Confidence } from '@almodeer/domain';
+import type { Confidence } from '@almodeer/domain';
 import type { TaskPanelWords } from '@almodeer/i18n';
 import type { StoneState } from '@almodeer/charts';
 import type { Commitment, CommitmentsData } from '../commitments/data';
@@ -139,6 +139,8 @@ export interface Waiter {
   state: StoneState;
   end: string;
   late: boolean;
+  /** What it waits for, where the piece is another company's and only waits for us: under how late it is. */
+  waits: string | null;
   /** How many pieces of late work it waits for. */
   roots: number;
 }
@@ -161,8 +163,8 @@ export function after(taskId: string, list: readonly Pick<Commitment, 'taskId' |
   return found;
 }
 
-/** How a piece that waits on others is told: late in red, unless its owner is another company's and it only waits for us. */
-export function waiterOf(c: CommitmentsData['commitments'][number], data: Listed & Pick<CommitmentsData, 'parties'>, w: TaskPanelWords): Waiter {
+/** How a piece that waits on others is told: how late it is, and beside that whom it waits for where its owner is another company's and it only waits for us. */
+export function waiterOf(c: CommitmentsData['commitments'][number], data: Listed & Pick<CommitmentsData, 'parties'>, w: TaskPanelWords, me: string | null): Waiter {
   const people = new Map(data.people.map((p) => [p.id, p]));
   const outside = (id: string) => {
     const kind = data.parties.find((p) => p.id === people.get(id)?.partyId)?.kind;
@@ -170,7 +172,8 @@ export function waiterOf(c: CommitmentsData['commitments'][number], data: Listed
   };
   const roots = c.heldUpBy.length;
   const theirs = c.owners.length > 0 && c.owners.every((o) => outside(o.personId));
-  const late = c.overdue && !(theirs && roots > 0);
+  // Nobody outside is told that their own side's work is late while it only waits for ours.
+  const late = c.overdue && !(theirs && roots > 0 && me !== null && outside(me));
   const waits = roots > 2 ? w.waits.several : roots === 2 ? w.waits.both : w.waits.it;
   const given = c.kept ? null : (c.delivered ?? null);
   const due = w.schedule.fill(w.schedule.dueStart, { date: w.schedule.dueDays(c.otherDue ? [c.due, c.otherDue] : [c.due]) });
@@ -181,6 +184,7 @@ export function waiterOf(c: CommitmentsData['commitments'][number], data: Listed
     state: c.kept ? 'done' : late ? 'late' : 'open',
     end: c.kept ? w.done.plain : given ? w.schedule.deliveredOn(given.on) : late ? w.late(c.lateBy, undefined, c.milestone) : theirs && roots > 0 ? waits : due,
     late,
+    waits: late && theirs && roots > 0 ? waits : null,
     roots,
   };
 }
@@ -188,11 +192,4 @@ export function waiterOf(c: CommitmentsData['commitments'][number], data: Listed
 /** The other late work that what waits on this one waits for as well. */
 export function alsoHolding(taskId: string, waiters: readonly Pick<Commitment, 'heldUpBy'>[]): number {
   return new Set(waiters.flatMap((c) => c.heldUpBy.map((h) => h.taskId)).filter((id) => id !== taskId)).size;
-}
-
-/** How a day in the plan stands to the date something is owed on. */
-export function pastDates(on: string, dates: readonly string[], w: Pick<TaskPanelWords, 'late'>, milestone: boolean): string | null {
-  const [first, second] = dates;
-  if (first === undefined || on <= first) return null;
-  return w.late(calendarDaysBetween(first, on), second !== undefined && on > second ? calendarDaysBetween(second, on) : undefined, milestone);
 }

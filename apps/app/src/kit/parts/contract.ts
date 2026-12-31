@@ -27,6 +27,10 @@ export interface LargeThingProps {
   record?: boolean;
   /** The page's own heading is of the first level; one inside a part of the page is of the second. */
   level?: 1 | 2;
+  /** At the head of a brief: one more thing said in the quiet line under it, after the page's name. */
+  line?: ReactNode;
+  /** There as well: what it says follows work that is going on, and each change of it is told. */
+  live?: boolean;
   /** Small ways on from it, at the end of the line under it: "Show as a list". */
   end?: ReactNode;
   /** The key `useLanding` finds it by, where a press leads to it. */
@@ -246,8 +250,8 @@ export interface ShowingProps {
     /** The kind that goes without saying: the control doesn't name it. */
     usual?: string;
   }[];
-  /** The way to everything else the list can be narrowed by, and how many of those are on. */
-  more?: { words: string; on: number; onPress: () => void };
+  /** The way to everything else the list can be narrowed by, and how many of those are on where nothing beside the control names them. */
+  more?: { words: string; on?: number; onPress: () => void };
 }
 
 /** `Pills`: in a panel, what a list can be narrowed by, one kind of it together under its name. Any number of `Pill`s may be on. */
@@ -519,7 +523,9 @@ export interface OpenListProps {
   groups: readonly { id: string; title: string; entries: readonly Entry[] }[];
   open: string | null;
   onOpen: (id: string | null) => void;
-  /** Over the list: its filter, its way to add. */
+  /** The page's name and its way to add. It stands on the page's ground, over the list. */
+  head: ReactNode;
+  /** Over the list: its filter. */
   above?: ReactNode;
   /** On a phone, the one control in its filter's place (`Showing`). It stays under the bar as the list scrolls. */
   one?: ReactNode;
@@ -588,6 +594,8 @@ export interface FullTableProps<R> {
   span?: (row: R) => ReactNode;
   /** Under the last row: which columns have nothing in them yet, and so aren't drawn. */
   foot?: ReactNode;
+  /** What to call the columns that wait past the window's edge, where missing one would mislead: "2 more people". Pressed, the rows go on to them. */
+  beyond?: (count: number) => string;
   /** For what stands outside it and took the keyboard: gives it back. */
   hold?: Ref<TableHold>;
 }

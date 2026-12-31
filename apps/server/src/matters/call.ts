@@ -2,10 +2,12 @@
  * The brief for a call with the client (docs/ui/house-style.md sections 19 and 20; the rule is
  * packages/domain/src/callBrief.ts), for the managers. Unlike a meeting brief it is kept nowhere: it is
  * the questions open now and what each side owes now, read again as each answer is recorded. Composed
- * through the routes the pages read, called as the person, as `composeMatters` is.
+ * through the routes the pages read, called as the person, as `composeMatters` is. A meeting brief's
+ * sheet is read the same way (`composeSheet`), so both say the same of what is owed.
  */
-import { callOwed, callQuestion, callTopics, contractDatesOf, type CallAnswer, type CallBrief, type CallTopics, type RegisterEntryView } from '@almodeer/domain';
+import { callOwed, callQuestion, callTopics, contractDatesOf, meetingSheet, type CallAnswer, type CallBrief, type CallOwed, type CallTopics, type RegisterEntryView, type BriefObligation } from '@almodeer/domain';
 import { TRPCError } from '@trpc/server';
+import type { ComposedBrief } from '../commitments/brief';
 import { loadNotHeard } from '../foresight/notHeard';
 import { clauseOf, currentFacts } from '../living/load';
 import { asPerson, callerFor, type DigestContext } from '../today/digest';
@@ -25,6 +27,30 @@ function waitedFor(e: RegisterEntryView): { id: string; label: string | null; ti
   return { id: e.id, label: e.label, title: e.title, neededBy: e.dueOn, partyId: f.onPartyId ?? null, personId: f.onPersonId ?? null };
 }
 
+/** What the lists of a brief stand on, beside the commitments: each task's dates in the contract, and what we wait for someone else on. `keys` are the tasks that carry the contract's finish date. */
+async function owedFrom(call: Caller, projectId: string, keys: ReadonlySet<string>, raid: readonly RegisterEntryView[]) {
+  const plan = await call.plan.get({ projectId });
+  return {
+    contractDates: new Map(plan.tasks.map((t) => [t.id, contractDatesOf({ ...t, altDeadline: t.altDeadline?.date ?? null, altDeadlineSource: t.altDeadline?.source ?? null }, keys.has(t.id))])),
+    dependencies: raid.map(waitedFor).filter((d) => d !== null),
+  };
+}
+const keysOf = (commitments: readonly { key: boolean; taskId: string }[]): ReadonlySet<string> => new Set(commitments.filter((c) => c.key).map((c) => c.taskId));
+
+/** What of a meeting's brief may lie on the table. It names whose each piece is only where the meeting is the team's own. */
+export function composeSheet(ctx: DigestContext, { row, input, data }: ComposedBrief) {
+  return withSharedLoads(ctx, async () => {
+    const call = await callerFor(ctx);
+    const raid = (await call.registers.entries({ projectId: row.project_id, view: 'raid' })).entries;
+    const sheet = meetingSheet({ ...input, ...(await owedFrom(call, row.project_id, keysOf(data.commitments), raid)) });
+    const owners = new Map(row.with_kind === 'team' ? data.commitments.map((c) => [c.taskId, c.owners.map((o) => o.personId)]) : []);
+    const nameOf = new Map(data.snapshot.people.map((p) => [p.id, p.name]));
+    const named = (o: CallOwed) => ({ ...o, owners: (owners.get(o.id) ?? []).flatMap((id) => nameOf.get(id) ?? []) });
+    const asked = ({ id, description, dueRule, clause }: BriefObligation) => ({ id, description, dueRule, clause });
+    return { weOwe: sheet.weOwe.map(named), theyOwe: sheet.theyOwe.map(named), asks: { ours: sheet.asks.ours.map(asked), theirs: sheet.asks.theirs.map(asked) }, until: sheet.until };
+  });
+}
+
 export function composeCall(ctx: DigestContext, projectId: string): Promise<CallBrief> {
   return withSharedLoads(ctx, async () => {
     const call = await callerFor(ctx);
@@ -38,16 +64,9 @@ export function composeCall(ctx: DigestContext, projectId: string): Promise<Call
         : [],
     );
     const lastHeardOn = client ? await asPerson(ctx, async (tx) => (await loadNotHeard(tx, projectId, ctx.userId, ctx.config.ALMODEER_TODAY)).lastWords.get(client.partyId) ?? null) : null;
-    const plan = await call.plan.get({ projectId });
-    const keys = new Set(list.commitments.filter((c) => c.key).map((c) => c.taskId));
+    const theirs = new Set(client ? [client.partyId] : []);
     const owed = client
-      ? callOwed({
-          clientPartyId: client.partyId,
-          clientPeople: peopleOf(list, client.partyId),
-          commitments: list.commitments,
-          contractDates: new Map(plan.tasks.map((t) => [t.id, contractDatesOf({ ...t, altDeadline: t.altDeadline?.date ?? null, altDeadlineSource: t.altDeadline?.source ?? null }, keys.has(t.id))])),
-          dependencies: raid.map(waitedFor).filter((d) => d !== null),
-        })
+      ? callOwed({ owedTo: theirs, parties: theirs, people: peopleOf(list, client.partyId), commitments: list.commitments, ...(await owedFrom(call, projectId, keysOf(list.commitments), raid)) })
       : { weOwe: [], theyOwe: [] };
     return { today: list.today, for: client, lastHeardOn, questions: questions.map(callQuestion), answered, ...owed };
   });

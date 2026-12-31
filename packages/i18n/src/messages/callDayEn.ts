@@ -24,7 +24,6 @@ export const callDayEn = {
   both: 'The contract holds both dates',
   recorded: 'Recorded today',
   neededBy: 'Needed by {date}',
-  or: '{date} or {other}',
   questions: 'Questions',
   answer: 'Answer: {answer}',
   alone: {
@@ -42,16 +41,26 @@ export const callDayEn = {
     topic: 'Let Deputy choose the one difficult topic',
     whole: 'Everything for this meeting',
   },
-  /** The brief for any other meeting. Its large thing is the one difficult topic. */
+  /**
+   * The brief for any other meeting. What stands open is the sheet: what each side owes, and nothing that is ours alone.
+   * `stands` and what follows it are the manager's, behind the closed row.
+   */
   meeting: {
     /** While the brief is on its way, and when it isn't there. */
     name: 'Meeting brief',
-    topic: { one: 'One hard topic', two: 'to open with' },
-    working: { one: 'Deputy is choosing', two: 'the hard topic' },
-    none: { one: 'Nothing here', two: 'looks hard to raise' },
+    asOf: 'As it stands on {date}',
+    /** With the sponsor, who answers to the client: what is owed to either. */
+    deliver: 'Still to deliver',
+    /** With the team: its own work of the next two weeks, and what it waits for. */
+    teamOwes: 'The team’s work to {date}',
+    teamWaits: 'What the team is waiting for',
+    /** What the contract asks of one side with no day of its own. */
+    asksUs: 'The contract also asks of us',
+    asksThem: 'The contract also asks of {party}',
+    stands: { ours: 'Where our work stands', theirs: 'Where their work stands', team: 'Where the team’s work stands' },
+    open: 'Still open',
     delete: 'Delete this brief',
     sure: 'Nothing else goes with it.',
     keep: 'Keep it',
-    empty: 'Nothing owed either way, and nothing to decide.',
   },
 };

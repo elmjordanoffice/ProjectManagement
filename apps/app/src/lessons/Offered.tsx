@@ -24,7 +24,7 @@ export function Offered({ views }: { views: Parameters<typeof Framed>[0]['views'
   const [answered, setAnswered] = useState<ReadonlySet<string>>(new Set());
   if (!offers.data)
     return (
-      <Framed space="plan" view="from-others" views={views}>
+      <Framed waiting space="plan" view="from-others" views={views}>
         {offers.error ? <NotLoaded error={offers.error} onRetry={() => void offers.refetch()} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 3 }]} />}
       </Framed>
     );
@@ -90,7 +90,7 @@ function One({ offer, under, first, w, onAnswered }: { offer: Offer; /** Its lis
   const press = (answer: 'useful' | 'not_relevant') => () => !give.isPending && give.mutate(answer);
   const landing = `offer:${offer.lessonId}`;
   return (
-    <View role="listitem" style={{ paddingVertical: 24, gap: 10, borderTopWidth: first ? 0 : 1, borderColor: c.hair }}>
+    <View role="listitem" style={{ paddingTop: first ? 0 : 24, paddingBottom: 24, gap: 10, borderTopWidth: first ? 0 : 1, borderColor: c.hair }}>
       <View style={{ gap: 2 }}>
         <Words as="name" heading={under ? 3 : 2} record="whole">
           {offer.title}

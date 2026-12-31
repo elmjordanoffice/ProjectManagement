@@ -40,17 +40,17 @@ test('C6: "What did we tell Qamar in March 2027?" lists the client progress repo
 
   await page.goto(CUSTOM);
   await ask(page, 'What did we tell Qamar in March 2027?');
-  await expect(page.getByText(/Documents sent · Party: Qamar Health Cluster · March\s2027/)).toBeVisible();
+  await expect(page.getByText(/Documents sent\s· Party: Qamar Health Cluster\s· March\s2027/)).toBeVisible();
   const documents = page.getByTestId('custom-documents');
   const reports = documents.getByRole('list', { name: 'Reports' });
   await expect(reports.getByRole('link', { name: new RegExp(`^${progress.title}`) })).toBeVisible();
   // A report is given, as its own button says; a request is sent.
-  await expect(reports.getByText(/Client progress report · given on 10\sMarch\s2027/).first()).toBeVisible();
+  await expect(reports.getByText(/Client progress report\s· given on 10\sMarch\s2027/).first()).toBeVisible();
   // Both recipients, in the order the sheet offered them, by name.
   await expect(reports.getByText(/To Khalid Mansour \(Qamar Health Cluster\), Salma Rahman \(Qamar Health Cluster\)/).first()).toBeVisible();
   await expect(documents.getByText(weekly.title)).toHaveCount(0);
   const other = documents.getByRole('list', { name: 'Other documents' });
   await expect(other.getByRole('link', { name: /Payment request 1/ })).toBeVisible();
-  await expect(other.getByText(/Solution design accepted · sent on 10\sMarch\s2027/).first()).toBeVisible();
+  await expect(other.getByText(/Solution design accepted\s· sent on 10\sMarch\s2027/).first()).toBeVisible();
   await expect(other.getByText(/To Qamar Health Cluster/).first()).toBeVisible();
 });

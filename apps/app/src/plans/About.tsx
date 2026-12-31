@@ -19,6 +19,8 @@ export interface AboutProps {
   named: string;
   /** Points that a person has yet to answer. */
   waits: number;
+  /** One of them has the way to the register. */
+  noted: boolean;
   changes: PlanChanges;
   deputy: boolean;
   why: (error: unknown) => string;
@@ -66,7 +68,7 @@ function DraftFailed({ desk, onAgain }: AboutProps) {
   );
 }
 
-function FromRegister({ desk }: AboutProps) {
+function FromRegister({ desk, noted }: AboutProps) {
   const { locale } = useLook();
   const { kind } = desk.page;
   const w = planPageWords(locale).register;
@@ -74,11 +76,13 @@ function FromRegister({ desk }: AboutProps) {
   return (
     <Head title={w.title}>
       <Say>{w.body}</Say>
-      <Ways>
-        <Act small href={registerHref(PLAN_REGISTER[kind])}>
-          {w.go}
-        </Act>
-      </Ways>
+      {noted ? null : (
+        <Ways>
+          <Act small href={registerHref(PLAN_REGISTER[kind])}>
+            {w.go}
+          </Act>
+        </Ways>
+      )}
     </Head>
   );
 }

@@ -29,13 +29,30 @@ describe('what a guest may be told', () => {
 
 describe('both sides in a line', () => {
   it('counts each side in words, and leaves out one that owes nothing', () => {
-    expect([en.owes(2, 7, 'Sarab'), en.owes(1, 0, 'Sarab'), en.owes(0, 12, 'Sarab'), en.owes(0, 0, 'Sarab')]).toEqual(['You owe two, Sarab owes you seven', 'You owe one', 'Sarab owes you 12', 'All of it is done']);
-    expect([ar.owes(2, 7, 'سراب'), ar.owes(1, 0, 'سراب'), ar.owes(0, 12, 'سراب')]).toEqual(['عليك التزامان، ولك على سراب سبعة التزامات', 'عليك التزام واحد', 'لك على سراب 12 التزامًا']);
+    expect([en.owes(2, 7, 'Sarab'), en.owes(1, 0, 'Sarab'), en.owes(0, 12, 'Sarab'), en.owes(0, 0, 'Sarab')]).toEqual(['Two from you, seven from Sarab', 'One from you', '12 from Sarab', 'All of it is done']);
+    expect([ar.owes(2, 7, 'سراب'), ar.owes(1, 0, 'سراب'), ar.owes(0, 12, 'سراب')]).toEqual(['التزامان منك، وسبعة التزامات من سراب', 'التزام واحد منك', '12 التزامًا من سراب']);
   });
 
   it('counts what a piece waits for as a person would', () => {
     expect([en.waits(1), en.waits(2), en.waits(2, true), en.needs(1), en.needs(2), en.needs(12)]).toEqual(['Waits for one delivery', 'Waits for two deliveries', 'Waits for both', 'The delivery you need first', 'The two deliveries you need first', 'The 12 deliveries you need first']);
     expect([1, 2, 3, 11].map((n) => plain(ar.waits(n)))).toEqual(['بانتظار تسليم واحد', 'بانتظار تسليمين', 'بانتظار 3 تسليمات', 'بانتظار 11 تسليمًا']);
+  });
+});
+
+describe('a delivery that waits for the reader', () => {
+  const design = { taskName: 'Solution design accepted', things: ['Solution design document'] };
+
+  it('is called by the deliverable it hands over, and never by what its answer would make of it', () => {
+    expect([plain(en.asked(design)), plain(ar.asked(design))]).toEqual(['Solution design document', 'Solution design document']);
+    expect(plain(en.asked({ ...design, things: ['Solution design document', 'UX design'] }))).toBe('Solution design document and UX design');
+    expect([plain(en.asked({ ...design, things: [] })), plain(ar.asked({ ...design, things: [] }))]).toEqual(['What the milestone “Solution design accepted” hands over', 'ما يسلّمه المَعلَم «Solution design accepted»']);
+    expect([design, { ...design, things: [] }].map((d) => plain(en.thing(d)))).toEqual(['Solution design document', 'Solution design accepted']);
+  });
+
+  it('says by when, with the working days the contract gives for it where it counts them', () => {
+    expect([en.answerBy('2027-03-24'), en.answerBy('2027-03-24', 10)].map(plain)).toEqual(['Answer by 24 March', 'Answer by 24 March, 10 working days from the delivery']);
+    expect([ar.answerBy('2027-03-24'), ar.answerBy('2027-03-24', 10)].map(plain)).toEqual(['الرد بحلول 24 مارس', 'الرد بحلول 24 مارس، بعد 10 أيام عمل من التسليم']);
+    expect(plain(ar.answerBy('2027-03-14', 2))).toBe('الرد بحلول 14 مارس، بعد يومَي عمل من التسليم');
   });
 });
 

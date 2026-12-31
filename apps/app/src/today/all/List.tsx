@@ -1,7 +1,7 @@
 import { isValidElement, useState, type ReactElement, type ReactNode } from 'react';
 import { View } from 'react-native';
 import type { Matter, OpenQuestion, ProjectRole } from '@almodeer/domain';
-import { interpolate, mineDayWords, slipLateness } from '@almodeer/i18n';
+import { interpolate, mineDayWords, personName } from '@almodeer/i18n';
 import type { TileSize } from '@almodeer/tokens';
 import { Act, Acts, Done, Facts, Go, LateRows, LeadFoot, LeadLine, Lines, NotSaved, Row, Rows, Second, SourceLink, Third, Tile, useLook, usePage, useRest, Words, type LeadLineProps, type Press, type SecondProps } from '../../kit';
 import { PAGE_HREF } from '../../shell/navOrder';
@@ -10,13 +10,14 @@ import { useDayActs } from '../dayData';
 import { faceOf } from '../faces';
 import { useAsk, type LateMatter } from '../manager/ask';
 import { questionTitle, sourcesOf } from '../manager/asking';
+import { leaving } from '../leave';
 import { matterSays, spoken } from '../says';
 import type { Visit } from '../visit';
 import { rowActs, rowSaid, type RowAt, type RowNote, type RowOpens } from './across';
 import { useOpens } from './useOpens';
 
-/** What a row opens over the list, for its own project. */
-export type OverList = { projectId: string } & ({ matter: string; name: string } | { form: Over });
+/** What a row opens over the list, for its own project. `leaves`: the matter can be left for this week there, where the way in doesn't offer it. */
+export type OverList = { projectId: string } & ({ matter: string; name: string; leaves: boolean } | { form: Over });
 
 export interface MatterOf {
   matter: Matter;
@@ -62,7 +63,7 @@ function lineOf(matter: Matter, at: RowAt, waiting: number): LeadLineProps {
 
 /** Late work: who has it, how late it is, and the question that would move it. */
 function LateFirst({ matter, project, visit, at, me }: MatterOf & { matter: LateMatter }) {
-  const { layout, locale } = useLook();
+  const { layout } = useLook();
   const { say } = at;
   const opens = useOpens()(project.id);
   const late = useLate({ matter, project, visit, at, me });
@@ -71,7 +72,7 @@ function LateFirst({ matter, project, visit, at, me }: MatterOf & { matter: Late
   return (
     <>
       <LeadLine {...lineOf(matter, at, 0)} />
-      <LateRows rows={tasks.slice(0, PROVED).map((t) => ({ id: t.taskId, who: faceOf(t.owners[0], me), name: t.name, days: t.daysLate, late: slipLateness(locale, t.daysLate), since: say.known(t), open: opens.task(t.taskId) }))} />
+      <LateRows rows={tasks.slice(0, PROVED).map((t) => ({ id: t.taskId, who: faceOf(t.owners[0], me), name: t.name, days: t.daysLate, late: say.late(t.daysLate, t.milestone), since: say.known(t), open: opens.task(t.taskId) }))} />
       {late.failed}
       <LeadFoot done={late.said && { ...late.said, landing: matter.key }} apart={late.apart}>
         {late.said ? null : <Go arrow {...late.act} wide={phone} />}
@@ -88,7 +89,8 @@ function PlainFirst(of: MatterOf) {
   const { layout, rtl } = useLook();
   const { say } = at;
   const acts = useDayActs(project.id, at.today);
-  const { said, waiting, ways, did, error } = useMatter(of);
+  const { said, waiting, ways, did, error } = useMatter(of, { leaves: false });
+  const leave = leaving(matter, { acts, say });
   const phone = layout === 'phone';
   const [first, ...more] = ways;
   return (
@@ -118,9 +120,9 @@ function PlainFirst(of: MatterOf) {
                 {words}
               </Second>
             ))}
-            {matter.parts.length ? (
-              <Third landing={first ? undefined : matter.key} onPress={() => void visit.act(matter.key, async () => ({ words: say.notNow.done, undo: await acts.putOff(matter.parts) }))}>
-                {say.notNow.act}
+            {leave ? (
+              <Third landing={first ? undefined : matter.key} onPress={() => void visit.act(matter.key, leave.does)}>
+                {leave.words}
               </Third>
             ) : null}
           </>
@@ -202,7 +204,7 @@ function Laid({ of: { matter, project, at }, name, notes, acts, under }: { of: M
 
 function PlainRow(of: MatterOf) {
   const { matter, at } = of;
-  const { said, waiting, ways, did, error } = useMatter(of);
+  const { said, waiting, ways, did, error } = useMatter(of, { leaves: true });
   return (
     <Laid
       of={of}
@@ -229,13 +231,24 @@ function PlainRow(of: MatterOf) {
 /** Late work on another project: asked about from the row itself. */
 function LateRow(of: MatterOf & { matter: LateMatter }) {
   const { matter, at } = of;
-  const { all } = at;
+  const { all, say } = at;
   const { locale } = useLook();
   const { said, saidOf, act, apart, failed } = useLate(of);
   const { name } = rowSaid(matter, at);
   const { tasks } = matter;
-  const late = tasks.slice(0, PROVED).map((t) => ({ words: t.owners[0] ? all.lateOf(t.owners[0].name, t.daysLate) : slipLateness(locale, t.daysLate) }));
-  const notes: RowNote[] = said ? [{ words: all.askedOf(saidOf) }] : [...late, ...(tasks.length > late.length ? [{ words: all.moreOf(tasks.length - late.length) }] : [])];
+  // Each on a line of its own, how late it is before who has it: the work is late, not they.
+  const late = tasks.slice(0, PROVED).map((t) => (
+    <Facts
+      key={t.taskId}
+      of={[
+        <Words key="late" as="note" weight="600" tone="lateInk" piece>
+          {say.late(t.daysLate, t.milestone)}
+        </Words>,
+        t.owners[0] && personName(locale, t.owners[0].name),
+      ]}
+    />
+  ));
+  const notes = said ? [{ words: all.askedOf(saidOf) }] : <Lines of={[...late, tasks.length > late.length ? all.moreOf(tasks.length - late.length) : null]} />;
   return (
     <Laid
       of={of}
@@ -266,7 +279,7 @@ function LateRow(of: MatterOf & { matter: LateMatter }) {
 }
 
 /** What is said of a matter that isn't late work, the ways to deal with it, and what was done. */
-function useMatter({ matter, project, visit, at, open }: MatterOf) {
+function useMatter({ matter, project, visit, at, open }: MatterOf, { leaves }: { leaves: boolean }) {
   const opens = useOpens()(project.id);
   const waiting = matter.kind === 'questions' ? visit.questions.filter((q) => !visit.settled(q.key)) : [];
   const said = rowSaid(matter, at, waiting.length);
@@ -275,7 +288,7 @@ function useMatter({ matter, project, visit, at, open }: MatterOf) {
     if ('today' in to) return opens.today(to.today);
     if ('href' in to) return opens.href(to.href);
     if ('task' in to) return opens.task(to.task);
-    return { onPress: () => open({ projectId: project.id, ...('form' in to ? { form: to.form === 'value' ? { value: to.benefitId } : to.form } : { matter: matter.key, name: said.name }) }) };
+    return { onPress: () => open({ projectId: project.id, ...('form' in to ? { form: to.form === 'value' ? { value: to.benefitId } : to.form } : { matter: matter.key, name: said.name, leaves }) }) };
   };
   const ways = rowActs(matter, at, project.role, { late: mine.sayWhen, open: mine.asIs }).map(({ words, opens: to }) => ({ words, to: does(to) }));
   return { said, waiting, ways, ...visit.of(matter.key) };

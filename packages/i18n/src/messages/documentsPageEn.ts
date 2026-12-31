@@ -6,7 +6,9 @@ const plural = (p: Plural): Plural => p;
 export const documentsPageEn = {
   /** Under the large thing. */
   line: {
-    missing: plural({ one: 'The contract names {file}, and nobody has added it here.', other: 'The contract names {count} files that nobody has added here: {files}.' }),
+    /** Under the headline that names the only missing file. Where it doesn't, or there are more, `missing` names them. */
+    named: 'The contract names it.',
+    missing: plural({ one: 'It is {files}.', other: 'They are {files}.' }),
     unsigned: '{name} is signed, and only the unsigned copy is kept here.',
     here: 'Every file that a record asks for is here.',
     arrived: 'Deputy is reading {file}. What it finds waits for you to check it.',
@@ -14,9 +16,10 @@ export const documentsPageEn = {
     reading: 'Deputy is reading them now. What it finds waits for you to check it.',
     unread: 'Deputy hasn’t read them yet. It takes the dates, the money and the promises out of them, for you to confirm.',
     noContract: 'Start with the contract. Deputy reads its dates, money and promises, and you confirm each one.',
+    /** To a colleague on the project. Whoever is there for the client or a vendor is told nothing of who decides. */
     open: 'The project’s managers decide who reads each file.',
-    /** The same, where some were sent in the project's conversation: beside the ones counted, or all of them. */
-    openMore: plural({ one: 'The project’s managers decide who reads each file. 1 more was sent in the conversation, for everyone who reads it.', other: 'The project’s managers decide who reads each file. {count} more were sent in the conversation, for everyone who reads it.' }),
+    /** Some were sent in the project's conversation: beside the ones counted, or all of them. */
+    openMore: plural({ one: '1 more was sent in the conversation, for everyone who reads it.', other: '{count} more were sent in the conversation, for everyone who reads it.' }),
     openSent: plural({ one: 'It was sent in the conversation, and everyone who reads it can open it.', other: 'They were sent in the conversation, and everyone who reads it can open them.' }),
     noneYet: 'The project’s files stand here once a manager shares them with you.',
   },
@@ -24,12 +27,13 @@ export const documentsPageEn = {
   page: {
     pages: plural({ one: '1 page', other: '{count} pages' }),
     missing: 'Not received',
-    asked: 'Asked for by the contract',
     signed: 'Signed copy',
     needed: 'Needed before archiving',
   },
   go: {
     add: 'Add {file}',
+    /** The headline has just named it. */
+    addIt: 'Add it',
     signed: 'Add the signed copy',
     contract: 'Add the contract',
     read: 'Have Deputy read them',
@@ -78,7 +82,7 @@ export const documentsPageEn = {
     waiting: 'Waiting to go out',
     other: 'Letters and other files',
   },
-  kinds: { agreed: 'Contract and changes', paid: 'Payments', plans: 'Plans', out: 'Delivery', other: 'Other files', talk: 'In the conversation', outgoing: 'What goes out' },
+  kinds: { agreed: 'Contract and changes', paid: 'Payments', plans: 'Plans', out: 'Delivery', other: 'Other files', talk: 'In the conversation', outgoing: 'What goes out', /** The same files, to whoever they were sent or given to. */ got: 'What came to you' },
   stages: { initiating: 'Starting up', planning: 'Planning', executing: 'Delivering', closing: 'Closing' },
   nothing: 'Nothing yet',
   all: 'All {count}',

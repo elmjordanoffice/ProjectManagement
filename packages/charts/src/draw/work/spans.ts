@@ -1,5 +1,5 @@
 import { formOf, marks } from '@almodeer/tokens';
-import { diamond, spanBar, ticks, touching } from '../marks';
+import { contractDay, diamond, spanBar, ticks, touching } from '../marks';
 import { dashes, down, type Shape } from '../shapes';
 import { canCount, livedBar, sizeIn, apart, type WorkPlace, type WorkRoom } from './room';
 
@@ -150,7 +150,7 @@ export function layHowFar(room: WorkRoom, data: HowFarData): SpansLaid {
     const run = (from: number, to: number, clear: readonly [number, number]) => line(Math.min(from, to), Math.max(from, to), clear, to > r.due ? 'late' : 'ink', foot);
     run(r.due, one, one > r.due ? [6, 7] : [7, 6]);
     if (two !== undefined) run(one, two, [7, 7]);
-    shapes.push(...diamond('promised', x, foot, { r: 6 }));
+    shapes.push(contractDay(x, foot));
     for (const land of r.lands) shapes.push(...diamond('forecast', at(land), foot, { r: 7, tone: land > r.due ? 'late' : 'ink' }));
 
     places.push({ key: `due:${r.id}`, s: Math.max(0, Math.min(x - 7, w - dueWords.width)), y, w: two === undefined ? w : w * 0.4 - 10 });

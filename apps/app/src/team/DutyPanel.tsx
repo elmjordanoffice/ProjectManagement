@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { RACI, type RaciLetter } from '@almodeer/domain';
-import { interpolate, type TeamPageWords } from '@almodeer/i18n';
+import type { TeamOwed, TeamPageWords } from '@almodeer/i18n';
+import { Bits } from '../health/Bits';
 import { Go, NotSaved, Panel, Words } from '../kit';
 import { WhoPick, WhoPicks, type Pickable } from '../registers/log/WhoPick';
 import { Asks } from '../stakeholders/panelParts';
@@ -11,7 +12,7 @@ import { changesOf, inOrder, withPart, type Duty, type Party } from './view';
 const SIDES: readonly Party['kind'][] = ['internal', 'sponsor', 'client', 'vendor', 'partner'];
 
 /** Who answers for a piece of work, who does it, who is asked and who is told: one part a person, all kept with one press. */
-export function DutyPanel({ of: duty, due, parties, me, w, saving, error, onSave, onClose }: { of: Duty; due: string | null; parties: readonly Party[]; me: string; w: TeamPageWords; saving: boolean; error: unknown; onSave: (parts: Record<RaciLetter, readonly string[]>) => void; onClose: () => void }) {
+export function DutyPanel({ of: duty, due, parties, me, w, saving, error, onSave, onClose }: { of: Duty; due: TeamOwed | null; parties: readonly Party[]; me: string; w: TeamPageWords; saving: boolean; error: unknown; onSave: (parts: Record<RaciLetter, readonly string[]>) => void; onClose: () => void }) {
   const [parts, setParts] = useState<Record<RaciLetter, string[]>>(() => Object.fromEntries(RACI.map((l) => [l, duty.parts[l].map((p) => p.id)])) as Record<RaciLetter, string[]>);
   const people = useMemo((): Pickable[] => {
     const all = [...parties].sort((a, b) => SIDES.indexOf(a.kind) - SIDES.indexOf(b.kind)).flatMap((party) => inOrder(party.people).map((p) => ({ id: p.id, onProject: p.onProject, ...faceOf(p, party.kind, me) })));
@@ -29,7 +30,7 @@ export function DutyPanel({ of: duty, due, parties, me, w, saving, error, onSave
       onClose={onClose}
       title={duty.name}
       named
-      sub={due ? interpolate(d.due, { date: due }) : undefined}
+      sub={due ? <Bits of={w.owedOf(due).line} /> : undefined}
       foot={
         <View style={{ gap: 10 }}>
           {error ? <NotSaved error={error} /> : null}

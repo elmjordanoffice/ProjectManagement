@@ -3,11 +3,11 @@
  * `/plan/what-if/new`), and several side by side (`/plan/what-if/compare`). It holds what is kept, what was tried and
  * isn't kept yet, which one is open, and what is done with it. Nothing here changes the plan but `move` and `undo`.
  */
-import { useCallback, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { APPLIES_TO_SCHEDULE, calendarDaysBetween, changeDates, WHAT_IF_LIMITS, workOutPlanAsIs, workOutScenario, type ChangeDates, type WhatIfBase, type WhatIfChange, type WhatIfPlan, type WhatIfResult } from '@almodeer/domain';
-import { changeShortName, madeWords, whatIfPageWords, type WhatIfPageWords } from '@almodeer/i18n';
+import { madeWords, whatIfPageWords, type WhatIfPageWords } from '@almodeer/i18n';
 import { useLook } from '../kit/look';
 import { useLanding, useTell } from '../kit/parts';
 import { useLooked } from '../lib/looked';
@@ -31,8 +31,6 @@ export interface Option {
   /** Its record, once it is kept. */
   id: string | null;
   name: string;
-  /** In two or three words, for the head of a column. */
-  short: string;
   state: 'kept' | 'edited' | 'fresh' | 'moved';
   changes: WhatIfChange[];
   dates: ChangeDates | null;
@@ -90,21 +88,20 @@ export function useWhatIf(dates: WhatIfDates, plan: WhatIfPlan, view: View) {
     return [...tries.drafts, { key: arriving, changes: preset.changes, name: preset.name || null, rehearsal: preset.rehearsal }];
   }, [tries.drafts, arriving, preset]);
 
-  const short = useCallback((of: Pick<KeptChange, 'facts' | 'name'>) => (of.facts ? changeShortName(locale, of.facts.facts, of.facts.more) : of.name), [locale]);
   const options = useMemo<Option[]>(() => {
     const kept = dates.kept.map((k): Option => {
       const edit = tries.edits[k.id];
       const edited = !!edit && edit.version === k.version && !sameChanges(edit.changes, k.changes);
       const changes = edited ? edit.changes : k.changes;
-      return { key: k.id, id: k.id, name: k.name, short: short(k), state: edited ? 'edited' : 'kept', changes, dates: edited ? changeDates(plan, changes, locally(changes)) : k.dates, kept: k, record: null, draft: null };
+      return { key: k.id, id: k.id, name: k.name, state: edited ? 'edited' : 'kept', changes, dates: edited ? changeDates(plan, changes, locally(changes)) : k.dates, kept: k, record: null, draft: null };
     });
     const fresh = drafts.map((d): Option => {
       const name = d.name ?? nameOf(locale, w, d.changes, plan);
-      return { key: d.key, id: null, name, short: name, state: 'fresh', changes: d.changes, dates: changeDates(plan, d.changes, locally(d.changes)), kept: null, record: null, draft: d };
+      return { key: d.key, id: null, name, state: 'fresh', changes: d.changes, dates: changeDates(plan, d.changes, locally(d.changes)), kept: null, record: null, draft: d };
     });
-    const moved = dates.applied.map((r): Option => ({ key: r.id, id: r.id, name: r.name, short: r.name, state: 'moved', changes: r.changes, dates: null, kept: null, record: r, draft: null }));
+    const moved = dates.applied.map((r): Option => ({ key: r.id, id: r.id, name: r.name, state: 'moved', changes: r.changes, dates: null, kept: null, record: r, draft: null }));
     return [...kept, ...fresh, ...moved];
-  }, [dates, tries.edits, drafts, plan, locally, locale, w, short]);
+  }, [dates, tries.edits, drafts, plan, locally, locale, w]);
 
   const chosen = view === 'side' ? null : scenario === undefined ? (options[0] ?? null) : arriving !== null ? (options.find((o) => o.state === 'fresh' && o.key === arriving) ?? null) : (options.find((o) => o.id === scenario) ?? null);
   // One that is kept is looked for in what is kept, and what a new one is about in the plan.

@@ -13,6 +13,7 @@ import { formatDate, formatNumber, type Locale } from './format';
 import { ar as arabic } from './messages/ar';
 import { en as english } from './messages/en';
 import { arabicMillions } from './moneyFormat';
+import { isolateName } from './names';
 import { slipSum } from './slipWords';
 
 /** Who reads it, and the project's own today (YYYY-MM-DD): a date says its year only when it isn't this one. */
@@ -81,6 +82,7 @@ const DAY_LONG: Noun = ['يومًا واحدًا', 'يومين', 'أيام', 'ي
 /** After «بانتظار». */
 const LATE_TASK_OF: Noun = ['مهمة متأخرة', 'مهمتين متأخرتين', 'مهام متأخرة', 'مهمة متأخرة'];
 const COMMITMENT: Noun = ['التزام واحد', 'التزامان', 'التزامات', 'التزامًا', 'التزام'];
+const WORK: Noun = ['عمل واحد', 'عملان', 'أعمال', 'عملًا', 'عمل'];
 const CHECK: Noun = ['فحص واحد', 'فحصان', 'فحوص', 'فحصًا', 'فحص'];
 const DELIVERABLE: Noun = ['مُخرَج واحد', 'مُخرَجان', 'مُخرَجات', 'مُخرَجًا', 'مُخرَج'];
 const MATTER: Noun = ['أمر واحد', 'أمران', 'أمور', 'أمرًا', 'أمر'];
@@ -151,6 +153,13 @@ const stoneAt = (line: number) => ({ status }: Trouble) => ({ stone: STATUS[stat
 const facts = form<{ n: number }>(
   ({ n }) => [atStart(n, 'fact to check', 'facts to check'), 'in the contract'],
   ({ n }) => [`${counted(n, ['معلومة واحدة', 'معلومتان', 'معلومات', 'معلومة'])} من العقد`, 'بانتظار المراجعة'],
+);
+/** Whether a file's name fits a line of the large thing. */
+export const inHeadline = (file: string): boolean => file.length <= 16;
+/** The same facts on the page that checks them, which goes through them by what they are. */
+const factsByKind = form<{ n: number }>(
+  ({ n }) => (n === 1 ? ['One fact', 'to check'] : [atStart(n, 'fact to check', 'facts to check'), 'kind by kind']),
+  ({ n }) => (n === 1 ? ['معلومة واحدة', 'بانتظار المراجعة'] : [`${counted(n, ['معلومة واحدة', 'معلومتان', 'معلومات', 'معلومة'])} للمراجعة`, 'نوعًا بعد نوع']),
 );
 /** No contract, no plan. */
 const noContract = fixed(['No contract', 'added yet'], ['لم يُضَف', 'العقد بعد']);
@@ -224,6 +233,23 @@ export const headlines = {
     done: fixed(['Every answer', 'is recorded'], ['كل الإجابات', 'مسجّلة']),
     /** No question to this party is open: what each side owes is the page. */
     none: fixed(['Nothing to ask', 'on this call'], ['لا أسئلة', 'لهذه المكالمة']),
+  },
+  /** The sheet of a brief for any other meeting: what lies on the table, which each side may read. */
+  meeting: {
+    /** Each side owes the other something with a date. */
+    both: form<{ we: number; they: number }>(
+      ({ we, they }) => [atStart(we, 'thing we owe', 'things we owe'), `${word(they)} owed to us`],
+      ({ we, they }) => [`${counted(we, COMMITMENT)} علينا`, `و${secondCount('ar', they)} لنا`],
+    ),
+    /** Only one side does. */
+    we: form<{ n: number }>(({ n }) => [atStart(n, 'thing we owe', 'things we owe'), 'nothing owed to us'], ({ n }) => [`${counted(n, COMMITMENT)} علينا`, 'ولا شيء لنا']),
+    they: form<{ n: number }>(({ n }) => [atStart(n, 'thing owed to us', 'things owed to us'), 'nothing we owe'], ({ n }) => [`${counted(n, COMMITMENT)} لنا`, 'ولا شيء علينا']),
+    /** The contract asks things of them, and none has a date. */
+    undated: fixed(['Nothing with a date', 'either way'], ['لا التزام بموعد', 'على أي من الطرفين']),
+    none: fixed(['Nothing owed', 'either way'], ['لا شيء مستحق', 'على أي من الطرفين']),
+    /** The team's own: its work of the next two weeks, and none of it. */
+    team: form<{ n: number; by: string }>(({ n, by }, on) => [atStart(n, 'thing to finish', 'things to finish'), `by ${on(by)}`], ({ n, by }, on) => [`${counted(n, WORK)} للإنجاز`, `حتى ${on(by)}`]),
+    teamFree: form<{ by: string }>(({ by }, on) => ['Nothing to finish', `by ${on(by)}`], ({ by }, on) => ['لا شيء للإنجاز', `حتى ${on(by)}`]),
   },
   plan: {
     /** The pace so far lands after the contract. `tried`: a change is being tried, and this is the plan as it is. */
@@ -389,6 +415,7 @@ export const headlines = {
   },
   contract: {
     facts,
+    factsByKind,
     /** Questions the documents can't answer. */
     ask: form<{ n: number }>(
       ({ n }) => (n < 100 ? [`${atStart(n, 'question', 'questions')} only the`, 'client can answer'] : [`${atStart(n, 'question', 'questions')} only`, 'the client can answer']),
@@ -549,7 +576,7 @@ export const headlines = {
     /** Decisions due within two weeks. The date is the last of them. */
     due: form<{ n: number; by: string }>(
       ({ n, by }, on) => [`${opening(word(n))}${NB}${n === 1 ? 'decision' : 'decisions'} due`, `by ${on(by)}`],
-      ({ n, by }, on) => [counted(n, ['قرار مطلوب', 'قراران مطلوبان', 'قرارات مطلوبة', 'قرارًا مطلوبًا', 'قرار مطلوب']), `حتى ${on(by)}`],
+      ({ n, by }, on) => [counted(n, ['قرار مطلوب', 'قراران مطلوبان', 'قرارات مطلوبة', 'قرارًا مطلوبًا', 'قرار مطلوب']), `بحلول ${on(by)}`],
     ),
     /** None is past or due soon, and the day to look back on some has come. */
     back: form<{ n: number }>(
@@ -661,6 +688,16 @@ export const headlines = {
       ({ people, parties }) => [atStart(people, 'person', 'people'), `in ${word(parties)} ${parties === 1 ? 'party' : 'parties'}`],
       ({ people, parties }) => [counted(people, PERSON), `في ${spelt(parties, PARTY_OF)}`],
     ),
+    /** For whoever brings people in: some of the project can't open it yet. */
+    shut: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'person', 'people'), 'can’t sign in yet'],
+      ({ n }) => [counted(n, PERSON), `لا ${pick(n, ['يمكنه', 'يمكنهما', 'يمكنهم', 'يمكنهم'])} الدخول بعد`],
+    ),
+    /** For the managers: some have more planned than their weeks hold. */
+    over: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'person has', 'people have'), 'too much planned'],
+      ({ n }) => [counted(n, PERSON), 'بعمل يفوق أيام الأسبوع'],
+    ),
     /** Nobody else is on the project. */
     alone: fixed(['Only you so far'], ['لا أحد غيرك بعد']),
   },
@@ -739,7 +776,13 @@ export const headlines = {
   },
   documents: {
     /** The contract names a file the project doesn't hold. */
-    missing: fixed(['A file the contract', 'names is missing'], ['ملف يذكره العقد', 'غير موجود هنا']),
+    missing: form<{ n: number; /** Its name, where it is the only one. */ file: string | null }>(
+      ({ n, file }) => (n > 99 ? [atStart(n, 'file', 'files'), 'are missing here'] : n > 1 ? [`${atStart(n, 'file', 'files')} the contract`, 'names are missing'] : file && inHeadline(file) ? [file, 'is missing'] : ['A file the contract', 'names is missing']),
+      ({ n, file }) =>
+        n > 1
+          ? [`${counted(n, ['ملف', 'ملفان', 'ملفات', 'ملفًا', 'ملف'])} ${n === 2 ? 'يذكرهما' : 'يذكرها'} العقد`, `${n === 2 ? 'غير موجودين' : 'غير موجودة'} هنا`]
+          : [file && inHeadline(file) ? isolateName('ar', file) : 'ملف يذكره العقد', 'غير موجود هنا'],
+    ),
     /** A finished project where a signed paper's signed copy isn't here. */
     unsigned: fixed(['A signed copy', 'is missing'], ['نسخة موقّعة', 'غير موجودة هنا']),
     /** A finished project that holds every file it should. */

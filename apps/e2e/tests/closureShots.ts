@@ -8,7 +8,7 @@ import { makeJabalSahr } from './jabal-sahr';
 import { ensureKnowledge } from './knowledge-fixture';
 import { like, loads, localeOf, notLoaded, toTop, wordsOf } from './shot-page';
 import { failAnswer, rewriteAnswer } from './shot-states';
-import { moveDay } from './wadi-ghaim';
+import { dayIs } from './wadi-ghaim';
 
 /**
  * The screenshot matrix's shots of Phase 5a's closure pack (docs/closure-and-portfolio.md sections 3 and 4), on
@@ -50,7 +50,7 @@ const as = async (request: APIRequestContext, who: keyof typeof USERS) => {
 /** QLR, played once and live: restored, as Hana, if an earlier shot archived it, its deletion cancelled first. */
 async function project(request: APIRequestContext): Promise<string> {
   await as(request, 'hana');
-  await moveDay(request, '2027-03-10');
+  await dayIs(request, '2027-03-10');
   const qlr = await ensureKnowledge(request);
   await restored(request, qlr, 'Reopened to hand over the closure pack.');
   return qlr;
@@ -100,7 +100,7 @@ async function packAt(request: APIRequestContext, level: Level): Promise<{ qlr: 
   if (reach('returned')) {
     // The day moves on five days for Salma's answer; the approval, made on 10 March, keeps its own day.
     await approvedDaysAgo(pack1.id, 5);
-    await moveDay(request, '2027-03-15');
+    await dayIs(request, '2027-03-15');
     if ((await trpc<Pack>(request, 'closurePack.get', { projectId: qlr, id: pack1.id }, 'query')).state === 'sent') {
       await as(request, 'salma');
       await trpc(request, 'closurePack.answer', { projectId: qlr, id: pack1.id, accept: false, reason: 'The user guide has no Arabic edition.' }, 'mutation');

@@ -41,7 +41,7 @@ import { blocksOffered, composeReport, flaggedItems, flagOf } from '../reports/c
 import { worksInSprints } from '../sprintRecords/load';
 import { composedDay, CONTENT_BLOCKS, parseContent, type ContentBlockKey, type FigureValue, type ReportContent, type Word, type Words } from '../reports/content';
 import { draftEnded, draftingNow, holdsSummary, queueDraftWords } from '../reports/jobs';
-import { draftNotes } from '../reports/draftNotes';
+import { clausesOfRisks, draftNotes, unsaidInOpening, type PassedWork } from '../reports/draftNotes';
 import { titleIn } from '../reports/frozen';
 import { layoutReport, outsideCopy, withoutLeftOut } from '../reports/layout';
 import { loadSources } from '../reports/sources';
@@ -162,6 +162,9 @@ export const reportsRouter = router({
       if (!managing) {
         if (input.view !== 'sent') throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
         const shared = await readSharedReports(tx, input.projectId);
+        const packs = await readSharedPacks(tx, input.projectId);
+        // Who answers for a party is asked by a day; whoever else reads the pack isn't.
+        const answersFor = packs.length ? (await tx.execute<{ party: string | null }>(sql`select app.guest_party(${input.projectId}) as party where not app.project_archived(${input.projectId})`)).rows[0]?.party : null;
         return {
           view: 'shared' as const,
           today,
@@ -185,7 +188,7 @@ export const reportsRouter = router({
           })),
           rules: [],
           // Closure packs shared with them (docs/closure-and-portfolio.md section 4.7): "What did we hand Qamar?" has one answer.
-          others: (await readSharedPacks(tx, input.projectId)).map((p) => ({
+          others: packs.map((p) => ({
             id: p.id,
             kind: 'closure_pack',
             title: p.title,
@@ -193,6 +196,8 @@ export const reportsRouter = router({
             sentOn: p.sent_on,
             sentBy: p.sent_by_name,
             changeRequestId: null as string | null,
+            /** The day by which whoever reads this is to answer it, while it is open. */
+            answerBy: p.outcome === null && p.to_party_id === answersFor ? p.content.answerBy : null,
           })),
         };
       }
@@ -291,6 +296,7 @@ export const reportsRouter = router({
               sentBy: o.sent_by,
               // A change request opens its request's page.
               changeRequestId: o.change_request_id,
+              answerBy: null as string | null,
             }))
           : [];
       const shown =
@@ -419,7 +425,7 @@ export const reportsRouter = router({
       const changes = draft && !isArchived;
       const laid = languages.map((locale) => layoutReport(c, { locale, title: titleIn(c, report.title, locale) })).map((l) => (draft ? l : withoutLeftOut(l)));
       // What the managers read beside a draft and its readers never do, from the Schedule as it stands now.
-      const notes = { language: input.locale, blocks: draft ? draftNotes(c, laid[0]!, (await loadDue(tx, report.project_id, ctx.userId, ctx.config.ALMODEER_TODAY)).snapshot, input.locale) : [] };
+      const notes = { language: input.locale, blocks: draft ? draftNotes(c, laid[0]!, (await loadDue(tx, report.project_id, ctx.userId, ctx.config.ALMODEER_TODAY)).snapshot, input.locale, await clausesOfRisks(tx, c)) : [], unsaid: Object.fromEntries(languages.map((l) => [l, draft ? unsaidInOpening(c, l) : []])) as Partial<Record<'en' | 'ar', PassedWork[]>> };
       const pm = await isProjectManager(tx, report.project_id);
       const flagged = flaggedItems(c.audience, c.blocks);
       const present = new Set(c.blocks.map((b) => b.key));

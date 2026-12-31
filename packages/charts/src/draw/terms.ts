@@ -1,6 +1,6 @@
 import { round } from '../geometry';
 import { monthStarts } from '../time';
-import { diamond, touching } from './marks';
+import { contractDay, diamond, touching } from './marks';
 import { across, box, dayScale, down, evenly, type Shape } from './shapes';
 import { nameSteps } from './nameSteps';
 
@@ -124,8 +124,8 @@ export function terms(facts: TermFacts, room: TermRoom): TermsDrawn {
   dates.forEach((date, i) => {
     const second = date.or === null ? null : X.at(date.or);
     if (date.left != null) over.push(...diamond('left', X.at(date.left), Y, { r: 5 }));
-    if (second !== null && !touching(at[i]!, second)) over.push(...diamond('promised', second, Y));
-    over.push(...diamond(date.met ? 'met' : 'promised', at[i]!, Y));
+    if (second !== null && !touching(at[i]!, second)) over.push(contractDay(second, Y));
+    over.push(...(date.met ? diamond('met', at[i]!, Y) : [contractDay(at[i]!, Y)]));
   });
   over.push({ d: down(T, Y - 12, Y + 14), line: 'today', width: 2.5, round: true });
 

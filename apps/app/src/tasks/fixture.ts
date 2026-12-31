@@ -48,4 +48,4 @@ export const task = (id: string, more: Partial<PlanTask> = {}): PlanTask => {
     ...more,
   } as unknown as PlanTask;
 };
-export const plan = (tasks: PlanTask[], more: Partial<PlanSnapshot> = {}) => ({ tasks, people: [], parties: [], today, myPersonId: null, canEdit: false, ...more }) as unknown as PlanSnapshot;
+export const plan = (tasks: PlanTask[], more: Partial<PlanSnapshot> = {}) => ({ tasks, people: [], parties: [], today, myPersonId: null, canEdit: false, calendar: { workingWeekdays: [0, 1, 2, 3, 4], holidays: [], timeZone: 'Asia/Riyadh', version: 1 }, ...more }) as unknown as PlanSnapshot;

@@ -7,9 +7,11 @@ import type { ComesLater } from '../../whatIf/comesLater';
 /** What a finger gets over and under the project's name. */
 const ROOM = 13;
 
-/** What the work does if what it waits for comes in time, and if it takes as long as it did on an earlier project. On its entry, and on the way to fail that rests on it. */
+/** What the work does if what it waits for comes in time, and if it takes as long as it did on an earlier project, or a week longer where nothing says how long that was. On its entry, and on the way to fail that rests on it. */
 export function LateAgain({ of, lesson, due, today, w }: { of: ComesLater; lesson: { id: string; project: string } | null; /** The day the work is due. */ due: string | null; today: string; w: RiskPageWords }) {
   const { c } = useLook();
+  // A week that moves nothing is said, and not drawn as a second row like the first.
+  const again = of.again && (!of.again.supposed || of.again.work[1] > of.inTime.work[1]) ? of.again : null;
   const idle = (work: readonly [string, string], from: string) => (work[0] > from ? { over: [from, work[0]] as const, words: w.startsOn(work[0]) } : null);
   return (
     <Wait
@@ -18,12 +20,12 @@ export function LateAgain({ of, lesson, due, today, w }: { of: ComesLater; lesso
       due={due ?? of.inTime.work[1]}
       rows={[
         { id: 'time', words: w.onTime(of.neededBy), idle: idle(of.inTime.work, of.neededBy), work: { over: of.inTime.work, days: of.inTime.days } },
-        ...(of.again
+        ...(again
           ? [
               {
                 id: 'again',
-                words: w.takesAgain(of.again.waited),
-                source: lesson ? (
+                words: again.supposed ? w.wait.week : w.takesAgain(again.waited),
+                source: lesson && !again.supposed ? (
                   <Target to={{ href: `/knowledge/lessons/${lesson.id}` }} aria-label={interpolate(w.record.lesson, { project: lesson.project })} hitSlop={ROOM} style={{ borderRadius: 6 }}>
                     {/* A browser takes no `hitSlop`, so the room round the words is laid out. */}
                     <View style={{ position: 'absolute', top: -ROOM, bottom: -ROOM, start: -4, end: -4 }} />
@@ -32,9 +34,9 @@ export function LateAgain({ of, lesson, due, today, w }: { of: ComesLater; lesso
                     </Words>
                   </Target>
                 ) : undefined,
-                wait: { over: [of.neededBy, of.again.comes] as const, words: w.longAlone(of.again.waited) },
-                idle: idle(of.again.work, of.again.comes),
-                work: { over: of.again.work, days: of.again.days },
+                wait: { over: [of.neededBy, again.comes] as const, words: w.longAlone(again.waited) },
+                idle: idle(again.work, again.comes),
+                work: { over: again.work, days: again.days },
               },
             ]
           : []),
@@ -43,6 +45,6 @@ export function LateAgain({ of, lesson, due, today, w }: { of: ComesLater; lesso
   );
 }
 
-/** The same in a sentence, with what it does to go-live. Null where nothing says how long it took before. */
+/** The same in a sentence, with what it does to go-live. */
 export const againSaid = (of: ComesLater | null, w: RiskPageWords): string | null =>
-  of?.again ? w.again({ days: of.again.waited, task: of.task.name, now: of.inTime.work[1], then: of.again.work[1], goLive: of.goLive }) : null;
+  of?.again ? w.again({ days: of.again.supposed ? null : of.again.waited, task: of.task.name, now: of.inTime.work[1], then: of.again.work[1], goLive: of.goLive }) : null;

@@ -51,7 +51,7 @@ export function useComesLater({ page, e, date }: Top): { of: ComesLater | null; 
 }
 
 /** What stands over an open entry: what it is, how long is left to its date, what waiting does, and the one thing to do about it. */
-export function EntryTop({ page, e, date, w, changes, onGive, onAside, onConfirm, menu }: Top & { changes: EntryChanges; onGive: () => void; onAside: () => void; onConfirm: () => void; menu: Parameters<typeof Menu>[0]['groups'] }) {
+export function EntryTop({ page, e, date, w, changes, answers, onGive, onAside, onConfirm, menu }: Top & { changes: EntryChanges; /** Under the question its headline asks; the one thing to do is then to answer it. */ answers: ReactNode; onGive: () => void; onAside: () => void; onConfirm: () => void; menu: Parameters<typeof Menu>[0]['groups'] }) {
   const { locale, layout } = useLook();
   const phone = layout === 'phone';
   const kind = e.kind as RaidKind;
@@ -88,7 +88,7 @@ export function EntryTop({ page, e, date, w, changes, onGive, onAside, onConfirm
       )}
       <Told date={date} e={e} w={w} task={task} proof={date.by ? questionsOf(date.by, page.log)[0] : undefined} today={page.log.today} again={phone ? null : again} large={!!ahead} />
       <Drawn page={page} e={e} date={date} w={w} wait={wait} near={!!ahead} />
-      {draft ? <Confirming e={e} w={w} page={page} changes={changes} onAside={onAside} onConfirm={onConfirm} /> : <Doing page={page} e={e} date={date} w={w} onGive={onGive} />}
+      {draft ? <Confirming e={e} w={w} page={page} changes={changes} onAside={onAside} onConfirm={onConfirm} /> : (answers ?? <Doing page={page} e={e} date={date} w={w} onGive={onGive} />)}
       {phone && again ? <Words style={{ marginTop: 14 }}>{again}</Words> : null}
     </>
   );

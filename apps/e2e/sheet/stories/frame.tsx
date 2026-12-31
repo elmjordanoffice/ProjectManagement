@@ -169,7 +169,6 @@ function Behind({ is }: { is: InFrame }) {
     <Brief
       name={say('Good morning, Layla', 'صباح الخير، Layla')}
       beside={say('Wednesday 10 March', 'الأربعاء 10 مارس')}
-      home
       top={
         <Words as="lead" heading={1}>
           {say('19 commitments wait on two late tasks', '19 التزامًا تنتظر مهمتين متأخرتين')}

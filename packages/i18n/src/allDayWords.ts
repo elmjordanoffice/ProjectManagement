@@ -3,13 +3,13 @@
  * from messages/allDayEn.ts and allDayAr.ts. Who waits is a number here and never a name: nothing on this page joins one
  * person's records on two projects (docs/one-today.md section 7).
  */
+import { bothDays } from './bothDays';
 import { secondCount } from './counts';
 import { dayWords } from './dayWords';
 import { formatDate, interpolate, intlTag, pluralise, type Locale, type Plural } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
 import { isolateName, names, personName } from './names';
-import { slipLateness } from './slipWords';
 
 const DAY = 86_400_000;
 const daysTo = (today: string, on: string) => Math.round((Date.parse(on) - Date.parse(today)) / DAY);
@@ -36,13 +36,13 @@ export function allDayWords(locale: Locale, today: string) {
     ...w,
     /** The column of days: what is late, what is for today or was before it, and the rest by its date. */
     day: ({ state, on }: { state: 'late' | 'open'; on: string | null }): string => (state === 'late' ? w.when.late : on === null ? w.when.any : on <= today ? w.when.today : formatDate(locale, on, on.slice(0, 4) === today.slice(0, 4) ? 'short' : 'medium')),
+    /** Which couldn't be loaded, where there is room for no more. */
+    notLoaded: (list: readonly string[]) => interpolate(w.notLoaded, { names: names(locale, list) }),
     /** What couldn't be read, and what follows from it, a line each. */
     lostOf: (list: readonly string[]): string[] => plural(w.lost, list.length, { names: names(locale, list) }).split('\n'),
     projectsOf: (n: number) => plural(w.projects, n, { count: secondCount(locale, n) }),
     askedOf: (tasks: number) => plural(w.asked, tasks),
-    /** "Yousef Karim, 24 days late". */
-    lateOf: (name: string, days: number) => interpolate(w.lateBy, { name: personName(locale, name), late: slipLateness(locale, days) }),
-    dueOf: (on: string, or: string | null) => interpolate(or ? w.due.or : w.due.on, { date: date(on), other: or ? date(or) : '' }),
+    dueOf: (on: string, or: string | null) => interpolate(w.due, { date: bothDays(locale, on, or, { day: date }) }),
     moreOf: (n: number) => plural(w.more, n),
     askedByOf: (name: string, on: string) => interpolate(on >= today ? w.askedBy.today : w.askedBy.on, { name: personName(locale, name), date: date(on) }),
     /** Where moving the unfinished work puts the date the contract turns on. */

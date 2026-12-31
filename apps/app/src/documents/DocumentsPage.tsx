@@ -40,14 +40,16 @@ type Open = { is: 'add'; adding: Adding; first?: PickedFile | null } | { is: 'si
 const SMALL = 9;
 /** The contract's files that stand under the large thing. */
 const BESIDE = 3;
+/** What the page asks for that a press answers. */
+const ASKING: ReadonlySet<Shelved['asks']['is']> = new Set(['missing', 'unsigned', 'contract', 'unread', 'reading']);
 
 export default function DocumentsPage({ list = false }: { list?: boolean }) {
   const { m } = useLook();
   const name = m.nav.documents;
   useInFrame({ name, back: { words: m.nav.spaces.plan, href: '/plan' } });
   const { manages, data, lost, failed } = useShelf();
-  if (failed) return <Brief name={name} top={<NotLoaded error={failed.error} onRetry={failed.retry} />} />;
-  if (!data) return <Brief name={name} top={<Loading blocks={[{ kind: 'large' }, { kind: 'drawing', height: 330 }, { kind: 'button' }]} />} />;
+  if (failed) return <Brief name={name} waiting top={<NotLoaded error={failed.error} onRetry={failed.retry} />} />;
+  if (!data) return <Brief name={name} waiting top={<Loading blocks={[{ kind: 'large' }, { kind: 'drawing', height: 330 }, { kind: 'button' }]} />} />;
   return (
     <ClauseSources>
       <Kept name={name} data={data} lost={lost} manages={manages && !data.archived} sees={manages} list={list} />
@@ -131,6 +133,7 @@ function Kept({ name, data, lost, manages, sees, list }: { name: string; data: S
     />
   ) : null;
 
+  const under = pages.length + beside.length > 0 || !!readout?.rows.length || (manages && (!!added || ASKING.has(asks.is)));
   // Whoever is shown two files under the large thing and no more needs no shelf to look on.
   const rest = sees || !small || files.some((f) => !contracts.includes(f));
 
@@ -138,7 +141,13 @@ function Kept({ name, data, lost, manages, sees, list }: { name: string; data: S
     <Brief
       name={name}
       end={phone ? undefined : more}
-      top={<Said data={data} manages={manages} added={added} pages={pages} gaps={beside} readout={readout} onOpen={setOpen} />}
+      top={
+        <>
+          <Says data={data} added={added} />
+          {data.before ? <Before of={data.before} asked={asks.is === 'unsigned'} /> : null}
+        </>
+      }
+      first={under ? <Does data={data} manages={manages} added={added} pages={pages} gaps={beside} readout={readout} onOpen={setOpen} /> : null}
     >
       {rest ? (
         <Band ground="quiet">
@@ -155,29 +164,20 @@ function Kept({ name, data, lost, manages, sees, list }: { name: string; data: S
   );
 }
 
-/** What the page says first, the files it is about, and what can be done about them. */
-function Said({ data, manages, added, pages, gaps, readout, onOpen }: {
-  data: Shelved;
-  manages: boolean;
-  added: Added | null;
-  pages: readonly Held[];
-  gaps: readonly Gap[];
-  readout: Parameters<typeof Readout>[0] | null;
-  onOpen: (open: Open) => void;
-}) {
-  const { locale, layout, m } = useLook();
-  const room = useRoomBeside(pages.length + gaps.length);
+/** What the page says first. */
+function Says({ data, added }: { data: Shelved; added: Added | null }) {
+  const { locale, m } = useLook();
+  const { projectRole } = useSession();
+  const theirs = projectRole === 'client_rep' || projectRole === 'vendor_rep';
   const w = documentsPageWords(locale);
-  const phone = layout === 'phone';
   const { asks } = data;
-  const reading = useStartReading();
   const at = { locale, today: data.today };
   const h = headlines.documents;
   const says: Headline = {
     none: () => h.none(at),
     open: () => (asks.is === 'open' && asks.n ? h.open(at, { n: asks.n }) : h.closed(at)),
     contract: () => headlines.contract.contract(at),
-    missing: () => h.missing(at),
+    missing: () => h.missing(at, asks.is === 'missing' ? { n: asks.files.length, file: clauseLabel(locale, asks.files[0]!.name) } : { n: 1, file: null }),
     unread: () => h.read(at, { n: asks.is === 'unread' ? asks.files.length : 0 }),
     unsigned: () => h.unsigned(at),
     full: () => h.full(at, { n: asks.is === 'full' ? asks.n : 0 }),
@@ -187,7 +187,7 @@ function Said({ data, manages, added, pages, gaps, readout, onOpen }: {
   const arrived = added ? interpolate(added.read ? w.line.arrived : w.line.arrivedKept, { file: isolate(added.name) }) : null;
   const line = {
     none: null,
-    open: asks.is !== 'open' ? null : asks.sent === 'all' ? pluralise(locale, w.line.openSent, asks.n) : asks.sent ? pluralise(locale, w.line.openMore, asks.sent) : w.line.open,
+    open: asks.is !== 'open' ? null : asks.sent === 'all' ? pluralise(locale, w.line.openSent, asks.n) : [theirs ? null : w.line.open, asks.sent ? pluralise(locale, w.line.openMore, asks.sent) : null].filter(Boolean).join(' '),
     contract: w.line.noContract,
     missing: asks.is === 'missing' ? missingLine(locale, asks.files.map((f) => f.name)) : null,
     unread: data.canRead ? w.line.unread : m.reading.notConfigured,
@@ -198,12 +198,43 @@ function Said({ data, manages, added, pages, gaps, readout, onOpen }: {
   }[asks.is];
   const one = asks.is === 'missing' && asks.files.length === 1 ? asks.files[0]! : null;
   const contract = one ? data.sources.find((s) => s.file.id === one.documentId) : undefined;
+  return (
+    <LargeThing
+      says={says}
+      line={
+        arrived ??
+        (line ? (
+          <>
+            {line}
+            {one ? <Clause at={{ documentId: one.documentId, passageId: one.passageId, documentTitle: contract?.file.name ?? '', clause: one.clause, quote: one.name }} /> : null}
+          </>
+        ) : undefined)
+      }
+    />
+  );
+}
 
+/** The files it is about, and what can be done about them. */
+function Does({ data, manages, added, pages, gaps, readout, onOpen }: {
+  data: Shelved;
+  manages: boolean;
+  added: Added | null;
+  pages: readonly Held[];
+  gaps: readonly Gap[];
+  readout: Parameters<typeof Readout>[0] | null;
+  onOpen: (open: Open) => void;
+}) {
+  const { locale, layout } = useLook();
+  const room = useRoomBeside(pages.length + gaps.length);
+  const w = documentsPageWords(locale);
+  const phone = layout === 'phone';
+  const { asks } = data;
+  const reading = useStartReading();
   const main =
     asks.is === 'missing' ? (
       <>
         <Go wide={phone} landing="add" onPress={() => onOpen({ is: 'add', adding: { is: 'named', file: asks.files[0]!.name } })}>
-          {interpolate(w.go.add, { file: clauseLabel(locale, asks.files[0]!.name) })}
+          {asks.files.length === 1 ? w.go.addIt : interpolate(w.go.add, { file: clauseLabel(locale, asks.files[0]!.name) })}
         </Go>
         <AskForIt file={asks.files[0]!} data={data} />
       </>
@@ -232,7 +263,7 @@ function Said({ data, manages, added, pages, gaps, readout, onOpen }: {
     ) : null;
   const actions =
     manages && (main || added) ? (
-      <View key="acts" style={{ marginTop: phone ? 18 : 24, gap: 12 }}>
+      <View key="acts" style={{ gap: 12 }}>
         {added ? <Done words={interpolate(w.go.added, { file: isolate(added.name) })} landing="add" /> : null}
         {main ? phone ? <View style={{ gap: 8 }}>{main}</View> : <Acts>{main}</Acts> : null}
         {reading.error ? <NotSaved error={reading.error} /> : null}
@@ -243,19 +274,11 @@ function Said({ data, manages, added, pages, gaps, readout, onOpen }: {
     <Pages key="pages" of={data} files={pages} gaps={gaps} end={beside && room ? <Readout {...beside} width={room} /> : null} />
   ) : null;
   return (
-    <>
-      <LargeThing says={says} />
-      {arrived || line ? (
-        <Words tone="mute" style={{ marginTop: 8, maxWidth: 640 }}>
-          {arrived ?? line}
-          {!arrived && one ? <Clause at={{ documentId: one.documentId, passageId: one.passageId, documentTitle: contract?.file.name ?? '', clause: one.clause, quote: one.name }} /> : null}
-        </Words>
-      ) : null}
-      {data.before ? <Before of={data.before} asked={asks.is === 'unsigned'} /> : null}
+    <View style={{ gap: phone ? 22 : 26 }}>
       {/* On a phone the pages take what is left of the window, so what can be done stands before them. */}
       {phone ? [actions, shown] : [shown, actions]}
       {beside && !(shown && room) ? <Readout {...beside} /> : null}
-    </>
+    </View>
   );
 }
 
@@ -352,7 +375,7 @@ function Rest({ data, small, sees, gaps, list, open, files, beside, onAdd, onExp
     return () => clearTimeout(wait);
   }, [sent, goTo]);
   const listed = only !== null || (phone ? flat : as === 'list');
-  const names: Record<string, string> = { ...w.kinds, ...w.stages };
+  const names: Record<string, string> = { ...w.kinds, ...(sees ? null : { outgoing: w.kinds.got }), ...w.stages };
   const isWhole = !isNarrowed(narrow);
   const orders = { label: w.order.label, kinds: (['kind', 'stage', 'new'] as const).map((id) => ({ id, words: w.order[id] })), chosen: phone && flat ? 'new' : order } as const;
   const sort = (to: Order) => {
@@ -446,10 +469,7 @@ function FirstDay({ manages, today, onAdd }: { manages: boolean; today: string; 
   const grown = Math.min(scale, 1.4);
   return (
     <>
-      <LargeThing says={headlines.documents.none({ locale, today })} />
-      <Words tone="mute" style={{ marginTop: 8, maxWidth: 600 }}>
-        {manages ? w.line.noContract : w.line.noneYet}
-      </Words>
+      <LargeThing says={headlines.documents.none({ locale, today })} line={manages ? w.line.noContract : w.line.noneYet} />
       {onAdd ? (
         <>
           <View style={{ marginTop: layout === 'phone' ? 22 : 32 }}>

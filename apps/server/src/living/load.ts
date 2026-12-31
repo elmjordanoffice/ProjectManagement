@@ -18,6 +18,7 @@ import {
   clauseIn,
   type DateCandidate,
   type ContractItemKind,
+  type DayOff,
   type DueAnchor,
   type DueFact,
   type DueContext,
@@ -43,6 +44,7 @@ import { projectToday } from '../commitments/load';
 import { calendarOf, computePlan, readPlan, todayIn, type PlanSnapshot, type PlanTaskView } from '../plan/snapshot';
 import { latestRun } from '../reading/shared';
 import { sharedLoad } from '../today/shared';
+import { daysOff } from './daysOff';
 
 /**
  * The project's today, in its time zone, which every date a person enters is checked against;
@@ -311,6 +313,8 @@ export interface DueData {
   rows: RuleRow[];
   rules: DueRule[];
   unplaced: UnplacedFact[];
+  /** The contract's own day behind a task's due date, where that day is off. */
+  off: ReadonlyMap<string, DayOff>;
   ctx: DueContext;
 }
 
@@ -328,7 +332,7 @@ async function loadDueNow(tx: Tx, projectId: string, userId: string, pinnedToday
   const today = todayIn(plan.project.time_zone, pinnedToday);
   const { snapshot, calendar } = computePlan(plan, today);
   // Asked for together, in as few trips to the database as the longest of them needs.
-  const [facts, issues, rows, deliveries, marked, payments] = await Promise.all([
+  const [facts, issues, rows, deliveries, marked, payments, off] = await Promise.all([
     currentFacts(tx, projectId),
     openIssues(tx, projectId),
     readRules(tx, projectId),
@@ -348,6 +352,7 @@ async function loadDueNow(tx: Tx, projectId: string, userId: string, pinnedToday
           where o.project_id = ${projectId} and o.kind = 'payment_request' and o.status = 'sent' and o.due_on is not null
           order by o.due_on, o.sequence`,
     ),
+    daysOff(tx, projectId, snapshot.tasks, calendar),
   ]);
   const rules = rows.map((r) => toDueRule(r, facts));
 
@@ -369,6 +374,7 @@ async function loadDueNow(tx: Tx, projectId: string, userId: string, pinnedToday
       source: 'plan',
       id: t.id,
       ...contractDays(t, issues),
+      off: t.altDeadline ? null : off.get(t.id),
       label: t.name,
       owedBy: owingSide(t, snapshot),
       sourceLabel: t.deadline && t.deadlineSource ? { kind: 'written', source: t.deadlineSource } : { kind: 'plan', taskName: t.name },
@@ -418,5 +424,5 @@ async function loadDueNow(tx: Tx, projectId: string, userId: string, pinnedToday
     marks,
     extra,
   };
-  return { today, calendar, snapshot, facts, rows, rules, unplaced, ctx };
+  return { today, calendar, snapshot, facts, rows, rules, unplaced, off, ctx };
 }

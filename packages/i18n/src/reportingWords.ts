@@ -6,6 +6,8 @@
  * result as it is (the types below are the parts the words read); nothing here computes a figure.
  * In an Arabic sentence, names, clauses and other words written in English keep their own direction.
  */
+import { eitherOf } from './bothDays';
+import { clauseLabel } from './clauseLabel';
 import { formatDate, formatNumber, interpolate, intlTag, isolate, pluralise, type Locale } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
@@ -20,22 +22,11 @@ const words = (locale: Locale) => all(locale).reporting;
 const own = (locale: Locale, text: string) => (locale === 'ar' ? isolate(text) : text);
 const longDate = (locale: Locale, date: string) => formatDate(locale, date, 'long');
 
-/** A deadline's source that names a clause, in either language: "Clause 4.4", «البند 4.4». */
-const CLAUSE_SOURCE = [/^clause\s+(\S+)$/i, /^البند\s+(\S+)$/];
-
 /**
- * Where the contract sets a date, in the reader's own words: a clause as the reader's language names
- * it ("Clause 4.4", «البند 4.4»), and any other source as the contract has it ("Annex B, M2"), set
- * apart from an Arabic sentence. A report keeps an annex's reference as the contract writes it; the
- * screens of Phase 4 name it in the reader's language with clauseLabel.
+ * Where the contract sets a date, as the reader's language names it, on a page and on a paper alike:
+ * "Clause 4.4" «البند 4.4», "Annex B, M2" «الملحق ب، M2».
  */
-export function contractSource(locale: Locale, source: string): string {
-  for (const pattern of CLAUSE_SOURCE) {
-    const clause = pattern.exec(source.trim())?.[1];
-    if (clause) return interpolate(all(locale).plans.labels.clause, { ref: clause });
-  }
-  return own(locale, source);
-}
+export const contractSource = clauseLabel;
 
 /**
  * Words on a visual kept on one line: a date, or a clause, never broken between its parts, so "31 Aug"
@@ -133,7 +124,7 @@ const backLine = (locale: Locale, template: string, from: string, back: { since:
 function missedLine(locale: Locale, i: MissedDateForWords, sentence: string, past: string): string {
   const w = words(locale);
   if (i.dated) return interpolate(past, { task: own(locale, i.name) });
-  const due = i.other ? interpolate(w.due.either, { first: dueText(locale, i.due, i.source), second: dueText(locale, i.other.date, i.other.source) }) : dueText(locale, i.due, i.source);
+  const due = i.other ? eitherOf(locale, dueText(locale, i.due, i.source), dueText(locale, i.other.date, i.other.source)) : dueText(locale, i.due, i.source);
   const line = interpolate(sentence, { key: own(locale, i.name), task: own(locale, i.name), due });
   return i.other ? `${line} ${w.reasons.two_dates}` : line;
 }
@@ -391,14 +382,14 @@ export const paceText = (locale: Locale, pace: number): string => new Intl.Numbe
 const weekdayName = (locale: Locale, weekday: number) => new Intl.DateTimeFormat(intlTag(locale), { weekday: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2023, 0, 1 + weekday)));
 
 /**
- * "How this forecast is worked out": the two dates, each from its assumption, with the pace's
- * figures, and the basis it rests on. Null unless the forecast has a range.
+ * "How this forecast is worked out": the two dates, each with what it assumes and what it comes from in a sentence, the
+ * basis, and how the pace is counted for whoever asks. Null unless the forecast has a range.
  */
 export function forecastMethod(
   locale: Locale,
   f: ForecastForWords,
   calendar: { workingWeekdays: readonly number[]; holidays: readonly string[] },
-): { title: string; earliest: string; earliestBody: string; likely: string; likelyBody: string; closing: string; basis: string } | null {
+): { title: string; likely: string; likelyBody: string; earliest: string; earliestBody: string; closing: string; basis: string; paceTitle: string; paceBody: string } | null {
   if (f.case !== 'range' || !f.pace || f.baselineSavedOn === null) return null;
   const m = words(locale).forecast.method;
   const baselineDate = longDate(locale, f.baselineSavedOn);
@@ -409,17 +400,16 @@ export function forecastMethod(
   const week = interpolate(m.week, { first: weekdayName(locale, ordered[0]!), last: weekdayName(locale, ordered.at(-1)!) });
   const holidays = calendar.holidays.length === 0 ? m.noHolidays : pluralise(locale, m.holidays, calendar.holidays.length);
   const released = f.agile?.releases.some((r) => r.case !== 'delivered');
+  const { doneDays, plannedDays } = f.pace;
   return {
     title: m.title,
     earliest: interpolate(m.earliest, { earliest: longDate(locale, f.earliest!) }),
     earliestBody: released ? `${m.earliestBody} ${m.releasePlanned}` : m.earliestBody,
     likely: interpolate(m.likely, { likely: longDate(locale, f.likely!) }),
     likelyBody: [
-      interpolate(f.agile ? m.likelyMixed : m.likelyBody, {
-        baselineDate,
-        done: days(locale, f.pace.doneDays, 'daysOfWork'),
-        planned: days(locale, f.pace.plannedDays, 'daysOfWork'),
-        pace: paceText(locale, f.pace.value),
+      interpolate(doneDays >= plannedDays ? (f.agile ? m.likelyMixedKept : m.likelyKept) : f.agile ? m.likelyMixed : m.likelyBody, {
+        done: new Intl.NumberFormat(intlTag(locale), { maximumFractionDigits: 2 }).format(doneDays),
+        planned: days(locale, plannedDays, 'daysOfWork'),
         remaining: formatNumber(locale, f.remaining ?? 0),
         needed: days(locale, f.needed ?? 0, 'workingDays'),
       }),
@@ -427,6 +417,8 @@ export function forecastMethod(
     ].join(' '),
     closing: m.closing,
     basis: interpolate(m.basis, { baselineDate, week, holidays }),
+    paceTitle: m.paceTitle,
+    paceBody: interpolate(m.paceBody, { baselineDate }),
   };
 }
 
