@@ -251,6 +251,7 @@ A deliverable with no date in the contract can be dated by **"Follows the Projec
   - **current:** the same fact, unchanged;
   - **changed:** found again by key, but its fields differ. The row shows "Check again" and keeps its reminder, because a dropped reminder is worse than a doubtful one;
   - **gone:** not among the confirmed facts. The rule moves to the group not sorted yet with "Needs a new source".
+- **Which reading holds.** The newest one that finished, and what somebody added by hand. An earlier reading's facts keep their confirmation, so that nobody confirms twice, but they no longer count: the newest found the same again, or the contract no longer says it. `reading/shared.ts` is the one place of the server that says so (`latestRun`, `inForce`, `confirmedNow`), as `app.confirmed_facts` is in the database, and `reading/inForce.test.ts` fails on a file that asks for confirmed facts by itself. A record that rests on a fact (a delivery and the payment it releases, a penalty and the date it counts from, a criterion, a message's duty) finds it by its link, as above, and never by the id alone, which every reading gives anew.
 - **Holidays.** Clause 1.3 of the demo excludes Saudi public holidays from working days. Holidays count only once entered on the plan's calendar, and the header says how many are entered.
 
 ### 4.5 About the contract

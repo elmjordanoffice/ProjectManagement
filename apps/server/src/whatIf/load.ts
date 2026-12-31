@@ -9,9 +9,28 @@
  * (packages/domain/src/whatIf.ts) works the scenario out from it, here and in the app alike.
  */
 import { sql, type Tx } from '@almodeer/db';
-import { calendarFor, dueUnitFromQuote, finishedOf, finishForecast, finishOf, likelySchedule, moveInputOf, paceSoFar, percentOf, type FinishForecast, type WhatIfPlan } from '@almodeer/domain';
+import {
+  calendarFor,
+  finishedOf,
+  finishForecast,
+  finishOf,
+  likelySchedule,
+  moveInputOf,
+  paceSoFar,
+  parseItem,
+  percentOf,
+  resolveFactLink,
+  ruleLinkState,
+  type ContractItemKind,
+  type FinishForecast,
+  type ItemFields,
+  type WhatIfPlan,
+} from '@almodeer/domain';
 import { moveUnfinishedWork } from '@almodeer/schedule';
 import { TRPCError } from '@trpc/server';
+import { clauseOf, currentFacts, factLinkOf, linkFrom, namedNow, readRules, toDueRule } from '../living/load';
+import { dueUnitOf } from '../living/payments';
+import { citationsFor } from '../reading/shared';
 import { readStatusEvidence } from '../status/evidence';
 import { readBudgetSummary } from '../routers/status';
 import { finishChancesOnce, readHistory } from '../status/replay';
@@ -19,10 +38,6 @@ import { finishChancesOnce, readHistory } from '../status/replay';
 /** The parties on our side: a task owed to any other is owed to a party. */
 const OUR_SIDE = new Set(['internal', 'sponsor']);
 
-type Fact = { id: string; kind: string; fields: Record<string, unknown>; clauses: (string | null)[]; quotes: string[] };
-
-const clauseOf = (clauses: readonly (string | null)[], at: 'first' | 'last') => (at === 'first' ? clauses.find((c) => c) : [...clauses].reverse().find((c) => c)) ?? null;
-const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null);
 
 /**
@@ -82,110 +97,96 @@ export async function readWhatIfPlan(tx: Tx, projectId: string, userId: string, 
   const dependencies = entries.filter((e) => e.kind === 'dependency').map((e) => ({ id: e.id, title: e.title, taskId: e.task_id, neededBy: str(e.fields.neededBy) }));
   const assumptions = entries.filter((e) => e.kind === 'assumption').map((e) => ({ id: e.id, title: e.title, taskId: e.task_id, verifyBy: str(e.fields.confirmBy) }));
 
-  // The contract's confirmed facts What if reads, with the clauses and quotes they rest on.
-  const facts = (
-    await tx.execute<Fact>(
-      sql`select ci.id, ci.kind::text as kind, ci.fields,
-                 coalesce((select array_agg(p.clause_ref order by p.ordinal, c.start_offset, c.id) from citation c join passage p on p.id = c.passage_id
-                           where c.subject_type = 'contract_item' and c.subject_id = ci.id), '{}') as clauses,
-                 coalesce((select array_agg(c.quote order by p.ordinal, c.start_offset, c.id) from citation c join passage p on p.id = c.passage_id
-                           where c.subject_type = 'contract_item' and c.subject_id = ci.id), '{}') as quotes
-          from contract_item ci
-          where ci.project_id = ${projectId} and ci.review_status in ('confirmed', 'corrected') and ci.kind in ('payment_term', 'penalty', 'obligation')
-          order by ci.ordinal, ci.created_at`,
-    )
-  ).rows;
-  const clientDuties = facts
-    .filter((f) => f.kind === 'obligation' && f.fields.owedBy === 'client')
-    .map((f) => ({ id: f.id, label: str(f.fields.description) ?? '', clause: clauseOf(f.clauses, 'first') }));
+  // The contract as it stands: what an earlier reading found and the newest doesn't is no longer in it. What was tied to a fact
+  // before that reading is found again by its key, as everywhere (`resolveFactLink`).
+  const facts = await currentFacts(tx, projectId);
+  const ofKind = <K extends ContractItemKind>(kind: K) =>
+    facts.flatMap((f) => (f.item.kind === kind ? [{ id: f.id, fields: f.item.fields as ItemFields<K>, clauses: f.spans.flatMap((s) => s.clause ?? []) }] : []));
+  const clientDuties = ofKind('obligation')
+    .filter((f) => f.fields.owedBy === 'client')
+    .map((f) => ({ id: f.id, label: f.fields.description.trim(), clause: f.clauses[0] ?? null }));
 
   // "About the contract": the fee, its currency, and the payment period of the term it names.
   const setup = (
-    await tx.execute<{ fee_minor: string | null; currency: string | null; minor_digits: number | null; pay_fact_id: string | null; pay_unit: 'calendar_days' | 'working_days' | null; client_party_id: string }>(
-      sql`select fee_minor::text, currency, minor_digits, pay_fact_id, pay_unit, client_party_id from contract_setup where project_id = ${projectId}`,
-    )
+    await tx.execute<{
+      fee_minor: string | null; currency: string | null; minor_digits: number | null; pay_unit: 'calendar_days' | 'working_days' | null;
+      pay_fact_id: string | null; pay_fact_key: string | null; pay_fact_hash: string | null; pay_fact_label: string | null;
+    }>(sql`select fee_minor::text, currency, minor_digits, pay_unit, pay_fact_id, pay_fact_key, pay_fact_hash, pay_fact_label from contract_setup where project_id = ${projectId}`)
   ).rows[0];
   const fee = setup?.fee_minor ? BigInt(setup.fee_minor) : null;
-  const payFact = setup?.pay_fact_id ? facts.find((f) => f.id === setup.pay_fact_id) : undefined;
-  const days = payFact ? num(payFact.fields.daysToPay) : null;
-  const unit = payFact && days !== null ? (dueUnitFromQuote(payFact.quotes.join(' '), days) ?? setup!.pay_unit) : null;
-  const payPeriod = payFact && days !== null && unit ? { days, unit, clause: clauseOf(payFact.clauses, 'first') } : null;
+  const payLink = setup ? linkFrom(setup, 'pay') : null;
+  const payFact = payLink ? resolveFactLink(payLink, facts).fact : null;
+  const days = payFact?.item.kind === 'payment_term' ? payFact.item.fields.daysToPay : null;
+  const payQuotes = payFact && days !== null ? ((await citationsFor(tx, 'contract_item', [payFact.id])).get(payFact.id) ?? []).map((q) => q.quote) : [];
+  const unit = days !== null ? (dueUnitOf(payQuotes, days) ?? setup!.pay_unit) : null;
+  const payPeriod = days !== null && unit ? { days, unit, clause: clauseOf(payFact) } : null;
 
   // Instalments: a share of the fee, paid on a milestone. The milestone is the one a delivery already
   // released it on, or the one whose name the payment term's trigger holds, as the contract words it.
   const milestones = schedule.tasks.filter((t) => t.duration === 0 && !schedule.tasks.some((c) => c.parentId === t.id));
-  const released = new Map(
-    (await tx.execute<{ pay_fact_id: string; task_id: string }>(sql`select pay_fact_id, task_id from acceptance where project_id = ${projectId} and pay_fact_id is not null`)).rows.map((r) => [
-      r.pay_fact_id,
-      r.task_id,
-    ]),
-  );
+  const deliveries = (
+    await tx.execute<{ id: string; task_id: string }>(
+      sql`select id, task_id, pay_fact_id, pay_fact_key, pay_fact_hash, pay_fact_label from acceptance where project_id = ${projectId} and pay_fact_id is not null order by delivered_on, id`,
+    )
+  ).rows;
+  const pays = namedNow(deliveries, 'pay', facts);
+  const released = new Map(deliveries.flatMap((d) => (pays.has(d.id) ? [[pays.get(d.id)!, d.task_id] as const] : [])));
   const payments: WhatIfPlan['payments'][number][] = [];
   // Those the records give no milestone or no share for are named, so that silence is never read as "it does not move".
   const uncompared: string[] = [];
   // A term with no share and no amount, such as the days allowed to pay an invoice, is no instalment.
-  const terms = facts.filter((x) => x.kind === 'payment_term' && (num(x.fields.percentage) !== null || num(x.fields.amount) !== null));
+  const terms = ofKind('payment_term').filter((x) => x.fields.percentage !== null || x.fields.amount !== null);
   for (const f of fee === null ? [] : terms) {
-    const percentage = num(f.fields.percentage);
-    const trigger = str(f.fields.trigger);
-    const said = trigger?.toLowerCase() ?? '';
+    const { percentage } = f.fields;
+    const trigger = f.fields.trigger.trim();
+    const said = trigger.toLowerCase();
     const taskId = released.get(f.id) ?? milestones.find((m) => said === m.name.toLowerCase() || said.includes(m.name.toLowerCase()))?.id;
     if (percentage === null || !trigger || !taskId) {
-      uncompared.push(trigger ?? clauseOf(f.clauses, 'first') ?? '');
+      uncompared.push(trigger || (f.clauses[0] ?? ''));
       continue;
     }
-    payments.push({ id: f.id, label: trigger, clause: clauseOf(f.clauses, 'first'), amountMinor: percentOf(fee!, percentage).minor.toString(), taskId });
+    payments.push({ id: f.id, label: trigger, clause: f.clauses[0] ?? null, amountMinor: percentOf(fee!, percentage).minor.toString(), taskId });
   }
 
   // The confirmed delay penalties: a rate per week of the total fee, with its cap, counted from the milestone a manager named.
-  const anchors = new Map(
-    (await tx.execute<{ penalty_id: string; task_id: string }>(sql`select penalty_id, task_id from penalty_anchor where project_id = ${projectId}`)).rows.map((r) => [r.penalty_id, r.task_id]),
-  );
+  // Asked once, and still answered after a new reading that found the same penalty: the last answer counts.
+  const anchors = new Map<string, string>();
+  for (const a of (
+    await tx.execute<{ penalty_id: string; task_id: string; fields: unknown; extracted_fields: unknown }>(
+      sql`select a.penalty_id, a.task_id, ci.fields, ci.extracted_fields from penalty_anchor a join contract_item ci on ci.id = a.penalty_id where a.project_id = ${projectId} order by a.set_at, a.id`,
+    )
+  ).rows) {
+    const { fact } = resolveFactLink(factLinkOf(a.penalty_id, parseItem('penalty', a.fields), a.extracted_fields ? parseItem('penalty', a.extracted_fields) : undefined), facts);
+    if (fact) anchors.set(fact.id, a.task_id);
+  }
   const owedToClient = schedule.tasks.filter((t) => t.duration === 0 && t.deadline && t.owedToParty).map((t) => t.id);
   const penalties: WhatIfPlan['penalties'][number][] = [];
-  const delays = facts.filter((x) => x.kind === 'penalty' && x.fields.kind === 'delay' && x.fields.ratePer === 'week');
+  const delays = ofKind('penalty').filter((x) => x.fields.kind === 'delay' && x.fields.ratePer === 'week');
   for (const f of delays) {
-    const rate = num(f.fields.ratePercent);
-    const base = str(f.fields.rateBase)?.toLowerCase() ?? '';
-    if (fee === null || rate === null || !base.includes('fee')) continue;
-    const capPercent = num(f.fields.capPercent);
-    const capAmount = num(f.fields.capAmount);
+    const { ratePercent: rate, capPercent, capAmount } = f.fields;
+    if (fee === null || rate === null || !f.fields.rateBase?.toLowerCase().includes('fee')) continue;
     const capMinor = capPercent !== null ? percentOf(fee, capPercent).minor.toString() : capAmount !== null && setup?.minor_digits != null ? (BigInt(Math.round(capAmount * 10 ** setup.minor_digits))).toString() : null;
     penalties.push({
       id: f.id,
       ratePercent: rate,
       baseMinor: fee.toString(),
       capMinor,
-      rateClause: clauseOf(f.clauses, 'first'),
-      capClause: capMinor === null ? null : clauseOf(f.clauses, 'last'),
+      rateClause: f.clauses[0] ?? null,
+      capClause: capMinor === null ? null : (f.clauses.at(-1) ?? null),
       milestoneIds: owedToClient,
       anchorTaskId: anchors.get(f.id) ?? null,
     });
   }
 
-  // The contract's duties dated from a task's start or finish, in days.
-  const duties = (
-    await tx.execute<{ id: string; label: string; clause: string | null; anchor: 'task_start' | 'task_finish'; anchor_task_id: string; offset_n: number; offset_unit: string; offset_direction: 'before' | 'after' }>(
-      sql`select r.id, r.label,
-                 (select p.clause_ref from citation c join passage p on p.id = c.passage_id
-                  where c.id = r.citation_id or (c.subject_type = 'contract_item' and c.subject_id = r.fact_fact_id)
-                  order by (c.id = r.citation_id) desc, c.start_offset limit 1) as clause,
-                 r.anchor::text as anchor, r.anchor_task_id, r.offset_n, r.offset_unit::text as offset_unit, r.offset_direction::text as offset_direction
-          from due_rule r
-          where r.project_id = ${projectId} and r.anchor in ('task_start', 'task_finish') and r.anchor_task_id is not null and r.offset_n is not null
-            and r.offset_unit in ('calendar_days', 'working_days') and r.offset_direction is not null
-          order by r.label`,
-    )
-  ).rows.map((r) => ({
-    id: r.id,
-    label: r.label,
-    clause: r.clause,
-    taskId: r.anchor_task_id,
-    from: r.anchor === 'task_start' ? ('start' as const) : ('finish' as const),
-    days: r.offset_n,
-    unit: r.offset_unit as 'calendar_days' | 'working_days',
-    direction: r.offset_direction,
-  }));
+  // The contract's duties dated from a task's start or finish, in days, as its calendar counts them: not one that was stopped or is
+  // kept off it, nor one whose clause the contract no longer has.
+  const duties = (await readRules(tx, projectId)).flatMap((r): WhatIfPlan['duties'][number][] => {
+    const rule = toDueRule(r, facts);
+    const { anchor, offset } = rule;
+    if (rule.status !== 'active' || (anchor?.kind !== 'task_start' && anchor?.kind !== 'task_finish') || !anchor.taskId || !offset || offset.unit === 'hours') return [];
+    if (ruleLinkState(rule, facts) === 'gone') return [];
+    return [{ id: rule.id, label: rule.label, clause: rule.clause, taskId: anchor.taskId, from: anchor.kind === 'task_start' ? 'start' : 'finish', days: offset.n, unit: offset.unit, direction: offset.direction }];
+  });
 
   const budget = await readBudgetSummary(tx, projectId);
   const lines = (await tx.execute<{ id: string; name: string; planned_minor: string }>(sql`select id, name, planned_minor::text from budget_line where project_id = ${projectId} order by created_at, name`)).rows;
