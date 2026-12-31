@@ -3,6 +3,8 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { Act, Acts, Go, NotSaved, Panel, Words, type Person } from '../../kit';
 import { useLetter, type Letter } from '../../matters/letter';
+import type { AskedHow } from './asks';
+import { letterKey } from './dateLetter';
 import { PieceHead } from './PieceHead';
 
 export interface AskedInstead {
@@ -25,7 +27,7 @@ interface AskInsteadProps {
   saving: boolean;
   error: unknown;
   /** They were asked: by a message that was sent, or in person. */
-  onAsked: () => void;
+  onAsked: (how: Exclude<AskedHow, 'here'>) => void;
   /** Writes down the day they gave; null where that is theirs to do in the app. */
   onDay: (() => void) | null;
   onClose: () => void;
@@ -38,7 +40,7 @@ export function AskInstead({ about, ...rest }: AskInsteadProps) {
 
 function Open({ w, t, about, saving, error, onAsked, onDay, onClose }: AskInsteadProps & { about: AskedInstead }) {
   const names = about.owners.map((p) => p.name);
-  const { button, panel, reading } = useLetter(`date:${about.id}`, about.letter, onAsked);
+  const { button, panel, reading } = useLetter(letterKey(about), about.letter, () => onAsked('letter'));
   return (
     <>
       <Panel
@@ -48,7 +50,7 @@ function Open({ w, t, about, saving, error, onAsked, onDay, onClose }: AskInstea
         about={about.name}
         foot={
           <>
-            <Go wide onPress={onAsked} waiting={saving}>
+            <Go wide onPress={() => onAsked('person')} waiting={saving}>
               {w.inPerson}
             </Go>
             {error ? <NotSaved error={error} /> : null}

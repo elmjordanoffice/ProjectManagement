@@ -109,7 +109,7 @@ A failure in any of these fails the build.
 
 ## 3. Where it lives
 
-> **Where this now lives.** The 3a rows stand, and their pages move into the spaces in step 3b (`docs/spaces-and-registers.md` section 3.4). The rows marked 3b, and the navigation below, are superseded by the four spaces: there is no Decisions page, open decisions are on Run → Decisions and the whole log on Plan → Decisions and lessons (`docs/spaces-and-registers.md` sections 3.3, 3.4 and 10). The Overview becomes Today. The Minutes block is on the meeting page from step 3e (`docs/meetings-and-minutes.md` sections 3 and 10.2), and "Schedule this row" comes with reports in step 3c (`docs/reports-and-sponsor.md` sections 3 and 12.9).
+> **Where this now lives.** The 3a rows stand, and their pages move into the spaces in step 3b (`docs/spaces-and-registers.md` section 3.4). The rows marked 3b, and the navigation below, are superseded by the four spaces: there is no Decisions page, every decision is on Run → Decisions (`docs/spaces-and-registers.md` sections 3.3, 3.4 and 10). The Overview becomes Today. The Minutes block is on the meeting page from step 3e (`docs/meetings-and-minutes.md` sections 3 and 10.2), and "Schedule this row" comes with reports in step 3c (`docs/reports-and-sponsor.md` sections 3 and 12.9).
 
 | Where | Who | What | Gate |
 |---|---|---|---|
@@ -122,9 +122,9 @@ A failure in any of these fails the build.
 | **Documents → Sent** (`/documents?view=sent`) | Everyone else on the project | The sent documents they may read. A guest sees those addressed to their organisation. | 3a |
 | **Document page** (`/documents/outgoing/[id]`) | As the lists | Draft, approve, export, copy, mark sent, outcome | 3a |
 | **Deputy panel → What Deputy did** | Everyone, filtered by RLS | The log of Deputy's jobs | 3a |
-| **Decisions** (`/decisions`) and the **decision page** (`/decisions/[id]`) | Manager, co-manager, team member, sponsor | Open decisions, client requests, slips, the log | 3b; superseded in step 3b: Run → Decisions, Plan → Decisions and lessons, and Plan → Scope and quality → Changes |
+| **Decisions** (`/decisions`) and the **decision page** (`/decisions/[id]`) | Manager, co-manager, team member, sponsor | Open decisions, client requests, slips, the log | 3b; superseded in step 3b: Run → Decisions, and Plan → Scope and quality → Changes |
 | **Meeting brief** | Manager, co-manager | A Minutes block | 3b; superseded: the meeting page's Minutes block in step 3e |
-| **Charter and plans → Communication plan** | Manager, co-manager | "Schedule this row" | 3b; superseded: Plan → Stakeholders → Communication plan in step 3c |
+| **Charter and plans → Communication plan** | Manager, co-manager | "Schedule this row" | 3b; superseded: Plan → People → Stakeholders, its communication plan in step 3c |
 | **Command palette** | Everyone, filtered by RLS | Memory results; "Check a client request" and "Record a decision" for managers | 3b |
 
 **Navigation.**
@@ -552,7 +552,7 @@ The project manager approves. In the same step:
 
 ## 10. Decisions: the log, support and follow-up (3b)
 
-> **Where this now lives: step 3b**, `docs/spaces-and-registers.md` section 10, which reuses this section and supersedes it where they differ. Superseded here: the Decisions page, because open decisions are on Run → Decisions and the whole log on Plan → Decisions and lessons; the slip row, which now opens the slip decision's page; and decisions from approved minutes, with the "From minutes" row of 10.6, which come with step 3e (`docs/meetings-and-minutes.md` section 12.5).
+> **Where this now lives: step 3b**, `docs/spaces-and-registers.md` section 10, which reuses this section and supersedes it where they differ. Superseded here: the Decisions page, because every decision is on Run → Decisions; the slip row, which now opens the slip decision's page; and decisions from approved minutes, with the "From minutes" row of 10.6, which come with step 3e (`docs/meetings-and-minutes.md` section 12.5).
 
 ### 10.1 What a decision holds
 

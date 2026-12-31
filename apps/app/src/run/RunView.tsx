@@ -1,6 +1,5 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { canBeAsked } from '@almodeer/domain';
 import { formatNumber, headlines, interpolate, partsWords, type CommitmentPageWords, type HeadlineSaid, type RunCounts, type RunWords } from '@almodeer/i18n';
 import type { Asks, SayFor } from '../commitments/page/asks';
 import type { Piece, Pieces } from '../commitments/page/view';
@@ -32,11 +31,14 @@ import {
   useLook,
   Words,
   type Day,
+  type DoneProps,
   type LateRow,
+  type LeadFootProps,
   type Person,
   type Way,
 } from '../kit';
-import { byMonth, nextDates, pastTheirDates, type DecisionDay, type RunLead } from './view';
+import { askedOf, askingOf, byMonth, nextDates, pastTheirDates, type DecisionDay, type RunLead } from './view';
+
 
 /** A page of the space, and what of it stands on its tile. One that holds nothing to count is there by what it is for. */
 export interface RunPage {
@@ -58,6 +60,8 @@ export interface RunViewProps {
   /** Due within a week and nobody has said anything of them; for the managers. */
   unheard: readonly Piece[];
   asks: Asks | null;
+  /** Opens the letter to whoever has a late piece and can't be asked in the app. */
+  onWrite: (id: string) => void;
   sayFor: SayFor;
   onSay: (id: string) => void;
   onOpen: (id: string) => void;
@@ -76,6 +80,8 @@ export interface RunViewProps {
 const COMMITMENTS = '/run/commitments';
 /** The most rows a tile holds before the rest go behind it. */
 const MOST = 3;
+/** The pages that two rows of tiles hold on a phone. */
+const TWO_ROWS = 4;
 
 /**
  * Run's home as a page of tiles: the late work and the one action that would move it, what else waits for the reader, and
@@ -92,18 +98,22 @@ export function RunView(props: RunViewProps) {
       : lead.kind === 'first'
         ? headlines.run.first(at, { on: lead.piece.due })
         : headlines.run[lead.kind](at);
-  const waits = (page: RunPage) => (page.holds?.is === 'decisions' && page.holds.asks) || (page.holds?.is === 'heard' && page.holds.lines.length > 0);
+  const waits = (page: RunPage) => page.holds?.is === 'heard' || (page.holds?.is === 'decisions' && page.holds.asks);
   const needs = pages.filter(waits);
   // On a phone the space's pages stand first, so one that has nothing more to show isn't there twice.
   const rest = pages.filter((page) => !waits(page) && !(phone && !holdsMore(page)));
   const next = nextDates(pieces);
   const first = lead.kind === 'late' || lead.kind === 'unheard' || lead.kind === 'none' || needs.length > 0;
+  const spacePages = phone ? <PageTiles label={m.nav.spaces.run} pages={lines.map(({ key, name, href, fact }) => ({ key, name, href, fact: fact?.words ?? null, needs: fact?.needs }))} /> : null;
+  // Two rows of pages leave the action whole over a phone's tab bar. With a third, which work in sprints or a flow adds, they stand under it.
+  const under = lines.length > TWO_ROWS ? spacePages : null;
   const tileOf = (page: RunPage) => <PageTile key={page.key} {...props} page={page} />;
   return (
     <>
       <TilePage head={<PageHead title={says.lines.join(' ')} {...(phone ? {} : { line: updated })} />}>
-        {phone ? <PageTiles label={m.nav.spaces.run} pages={lines.map(({ key, name, href, fact }) => ({ key, name, href, fact: fact?.words ?? null, needs: fact?.needs }))} /> : null}
-        {lead.kind === 'late' ? <Late {...props} /> : lead.kind === 'unheard' ? <Unheard {...props} /> : lead.kind === 'none' ? <NoneYet {...props} /> : null}
+        {under ? null : spacePages}
+        {lead.kind === 'late' ? <Late {...props} under={under} /> : lead.kind === 'unheard' ? <Unheard {...props} /> : lead.kind === 'none' ? <NoneYet {...props} /> : null}
+        {lead.kind === 'late' ? null : under}
         {needs.map(tileOf)}
         {first && (pieces.all.length > 0 || rest.length > 0) ? <GroupHeading>{w.itStands}</GroupHeading> : null}
         {lead.kind === 'kept' ? <Kept {...props} of={lead.pieces} /> : null}
@@ -130,7 +140,7 @@ export function RunView(props: RunViewProps) {
 }
 
 /** There is more of it to show than its line. */
-const holdsMore = ({ holds }: RunPage) => holds?.is === 'tasks' || (holds?.is === 'decisions' ? holds.days.length > 0 : !!holds?.lines.length);
+const holdsMore = ({ holds }: RunPage) => !!holds && (holds.is !== 'decisions' || holds.days.length > 0);
 
 type Seen = Pick<RunViewProps, 'w' | 'cw' | 'pieces'>;
 const whose = ({ w, cw, pieces }: Seen, c: Piece) => (c.owners.length === 0 ? null : c.owners.length === 1 && c.owners[0]!.id === pieces.me ? w.you : cw.names(c.owners.map((p) => p.name)));
@@ -148,7 +158,7 @@ function PageTile({ page, w }: RunViewProps & { page: RunPage }) {
         <DayCards none="" cards={holds.days.map((d) => ({ id: d.id, on: d.on, tone: d.late ? 'late' : d.is === 'lookBack' ? 'time' : 'risk', name: d.name, note: w.decisionNote(d.is, d.of), open: { href: `/run/decisions/${d.id}` } }))} />
       </Tile>
     );
-  if (holds?.is === 'heard' && holds.lines.length > 0)
+  if (holds?.is === 'heard')
     return (
       <Tile size="beside" name={name} under={phone ? undefined : w.heardCount(holds.lines.length)} open={open}>
         <Rows label={name}>
@@ -175,7 +185,7 @@ function PageTile({ page, w }: RunViewProps & { page: RunPage }) {
 }
 
 /** What is past its date, whose it is and what would move it. What is late only behind it stands on a tile beside. */
-function Late(props: RunViewProps) {
+function Late(props: RunViewProps & { /** What stands right after the tile with the action. */ under: ReactNode }) {
   const { w, cw, pieces, asks, lead, onOpen } = props;
   const { layout } = useLook();
   const [listed, setListed] = useState(false);
@@ -188,7 +198,7 @@ function Late(props: RunViewProps) {
   const since = (c: Piece) => {
     const asked = asks?.asked.get(c.id);
     if (c.word?.expected && c.word.expected >= pieces.today) return interpolate(w.expected, { date: w.day(c.word.expected) });
-    if (asked) return cw.askedOn(asked.on);
+    if (asked) return cw.askedOn(asked);
     return c.owners.length === 0 || phone ? undefined : w.noDate;
   };
   const person = (c: Piece): Person => (c.owners[0] ? { ...c.owners[0], name: whose(props, c)! } : { name: w.nobody, initials: '?', side: 'none' });
@@ -209,6 +219,7 @@ function Late(props: RunViewProps) {
           {more ? seeAll(first.length > 0 ? first.length : all) : null}
         </Asking>
       </Tile>
+      {props.under}
       {beside ? (
         <Tile size="beside" name={heading} under={ahead.length > 0 ? w.stillAhead(ahead.length, true) : undefined}>
           <Rows label={heading!}>
@@ -261,45 +272,36 @@ const item = (props: RunViewProps, c: Piece) => ({
 
 /**
  * One question to whoever holds the rest up. Those the app can reach read it at once, and what was asked stands in the
- * button's place, with its way back that day; the rest are asked in person, and that is kept too. Someone whose own work is late
+ * button's place, with its way back that day; beside it the first of the rest is written to. Someone whose own work is late
  * says when it will land, and whoever can do neither is led to the commitments themselves.
  */
-function Asking({ w, cw, pieces, asks, sayFor, onSay, first, behind, children }: RunViewProps & { first: readonly Piece[]; behind: Parameters<typeof LeadFoot>[0]['behind']; children: ReactNode }) {
-  const isMine = (c: Piece) => c.owners.some((p) => p.id === pieces.me);
-  const others = first.filter((c) => !isMine(c) && c.owners.length > 0 && !(c.word?.expected && c.word.expected >= pieces.today));
-  const reached = (c: Piece) => c.owners.some(canBeAsked);
-  /** Whoever has each piece and can be asked here, or else its first owner, each once. */
-  const askedOf = (list: readonly Piece[]) => [...new Set(list.map((c) => (c.owners.find(canBeAsked) ?? c.owners[0]!).name))];
-  const left = asks ? others.filter((c) => !asks.asked.has(c.id)) : [];
-  const canAsk = left.filter(reached);
-  const inPerson = left.filter((c) => !reached(c));
-  const askedToday = asks ? others.filter((c) => asks.asked.get(c.id)?.on === pieces.today) : [];
-  const back = askedToday.filter((c) => asks!.asked.get(c.id)?.mayTakeBack).map((c) => c.id);
-  const mine = first.find((c) => isMine(c) && sayFor(c) !== null);
-  const waiting = (asks?.waiting.length ?? 0) > 0;
+function Asking({ w, cw, pieces, asks, sayFor, onSay, onWrite, first, behind, children }: RunViewProps & { first: readonly Piece[]; behind: LeadFootProps['behind']; children: ReactNode }) {
+  const { here, away, asked, wrote, mine } = askingOf(first, pieces, asks, sayFor);
+  const did = (list: readonly Piece[], words: (names: readonly string[]) => string, landing: string): DoneProps[] => {
+    const back = list.filter((c) => asks!.asked.get(c.id)?.mayTakeBack).map((c) => c.id);
+    return list.length > 0 ? [{ words: words(askedOf(list)), landing, ...(back.length > 0 ? { undo: () => asks!.takeBack(back) } : null) }] : [];
+  };
+  const done = [...did(asked, w.asked, 'run:ask'), ...did(wrote, w.wroteTo, 'run:write')];
   const say = mine ? { children: mine.word?.expected ? cw.land.change : w.say, onPress: () => onSay(mine.id), landing: 'run:say' } : null;
-  const done = canAsk.length === 0 && askedToday.length > 0 ? { words: w.asked(askedOf(askedToday)), landing: 'run:ask', ...(back.length > 0 ? { undo: () => asks!.takeBack(back) } : null) } : undefined;
-  const person = { children: w.inPerson, waiting, landing: 'run:ask', onPress: () => asks!.ask(inPerson.map((c) => c.id), true) };
-  const apart = inPerson.length > 0 && canAsk.length === 0 ? { note: w.unreached(askedOf(inPerson)), ...(done || say ? { act: person } : null) } : undefined;
+  const sayFirst = here.length === 0 && done.length === 0;
+  const [to] = away;
+  const write = to && asks ? { children: w.writeTo([to.owners[0]!.name]), waiting: away.some((c) => asks.waiting.includes(c.id)), onPress: () => onWrite(to.id), landing: 'run:write' } : null;
   return (
     <>
-      <LeadFoot behind={behind} done={done} apart={apart}>
-        {canAsk.length > 0 && asks ? (
-          <Go arrow waiting={waiting} landing="run:ask" onPress={() => asks.ask(canAsk.map((c) => c.id), false)}>
-            {w.askFor(askedOf(canAsk))}
+      <LeadFoot behind={behind} done={done}>
+        {here.length > 0 && asks ? (
+          <Go arrow waiting={here.some((c) => asks.waiting.includes(c.id))} landing="run:ask" onPress={() => asks.ask(here.map((c) => c.id), 'here')}>
+            {w.askFor(askedOf(here))}
           </Go>
         ) : null}
-        {canAsk.length > 0 || done ? (
-          say && <Second {...say} />
-        ) : say ? (
-          <Go arrow {...say} />
-        ) : apart ? (
-          <Go arrow {...person} />
-        ) : (
+        {say && sayFirst ? <Go arrow {...say} /> : null}
+        {write ? here.length === 0 && !(say && sayFirst) ? <Go arrow {...write} /> : <Second {...write} /> : null}
+        {say && !sayFirst ? <Second {...say} /> : null}
+        {!say && sayFirst && !write ? (
           <Go arrow href={COMMITMENTS}>
             {w.open}
           </Go>
-        )}
+        ) : null}
         {children}
       </LeadFoot>
       {asks?.failed ? <NotSaved error={asks.failed.error} /> : null}

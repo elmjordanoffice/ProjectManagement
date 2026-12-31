@@ -1,7 +1,7 @@
 /**
  * The decision log (docs/living-plans.md section 10; docs/spaces-and-registers.md sections 6.6 and
- * 10): Plan → Decisions and lessons holds every decision the reader may read, Run → Decisions those
- * open and those to look back on, and Today counts both. The managers record decisions, prepare
+ * 10): Run → Decisions holds every decision the reader may read, and Today counts those open and those
+ * to look back on. The managers record decisions, prepare
  * options (their own, and Deputy's on request) and record how a decision turned out; only the project
  * manager decides, through app.decide_decision, with a reason, and the evidence as it stands is kept.
  * A team member or the sponsor reads the decisions that involve them, never one on a client request.

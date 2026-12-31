@@ -160,6 +160,13 @@ test('the project manager runs the week from Today: the late work others wait on
   await expect(people.getByRole('listitem').filter({ hasText: 'Dana Yassin' })).toHaveCount(0);
 });
 
+const asksOf = (page: Page) => trpc<{ taskId: string; answerId: string | null }[]>(page.request, 'notHeard.askedForDate', { projectId: DEMO.project }, 'query');
+/** Where a step failed first, somebody still stands asked, and the journeys after it ask Yousef themselves. */
+async function askNobody(page: Page): Promise<void> {
+  const answerIds = (await asksOf(page)).flatMap((ask) => ask.answerId ?? []);
+  if (answerIds.length) await trpc(page.request, 'notHeard.takeBack', { projectId: DEMO.project, answerIds }, 'mutation');
+}
+
 test('two owners asked in one press are both unasked by one step back, though one of the two was taken back before it', async ({ page }) => {
   await signInAs(page, USERS.layla.email, null);
   type Assignees = { personId: string; allocation: number }[];
@@ -171,7 +178,7 @@ test('two owners asked in one press are both unasked by one step back, though on
     const now = (await plan()).tasks.find((t) => t.id === design.id)!;
     await trpc(page.request, 'plan.assign', { taskId: design.id, assignees: to, expected: now.assignees }, 'mutation');
   };
-  const asks = () => trpc<{ answerId: string | null }[]>(page.request, 'notHeard.askedForDate', { projectId: DEMO.project }, 'query');
+  const asks = () => asksOf(page);
   // Dana has no account, so for this once the second late piece is Hana's, who can be asked in the app as Yousef can.
   await give([{ personId: before.people.find((p) => p.name === USERS.hana.name)!.id, allocation: 100 }]);
   try {
@@ -199,10 +206,53 @@ test('two owners asked in one press are both unasked by one step back, though on
     await expect(asked).toHaveCount(0);
     expect(await asks()).toEqual([]);
   } finally {
-    // Where a step failed first, somebody still stands asked, and the journeys after this one ask Yousef themselves.
-    const answerIds = (await asks()).flatMap((ask) => ask.answerId ?? []);
-    if (answerIds.length) await trpc(page.request, 'notHeard.takeBack', { projectId: DEMO.project, answerIds }, 'mutation');
+    await askNobody(page);
     await give(design.assignees);
+  }
+});
+
+test('on Run whoever the app reaches is asked with one press and whoever it can’t is written to, and the tile says which was which', async ({ page }) => {
+  await signInAs(page, USERS.layla.email, '/run');
+  const main = page.getByRole('main');
+  const ask = main.getByRole('button', { name: 'Ask Yousef for a date', exact: true });
+  const write = main.getByRole('button', { name: 'Write to Dana', exact: true });
+  const row = (name: string, says: string) => main.getByRole('button', { name: new RegExp(`^${name}\\s*(Dana Yassin|Yousef Karim)\\W*${says}`) });
+  await expect(ask).toBeVisible();
+  try {
+    // Dana has no account: the letter that Commitments has for her opens at once, and says why it is one.
+    await write.click();
+    const letter = page.getByRole('dialog', { name: 'Message' });
+    await expect(letter.getByText('Dana Yassin', { exact: true })).toBeVisible();
+    await expect(letter.getByRole('textbox', { name: 'Subject' })).toHaveValue(new RegExp(UX));
+    await expect(letter.getByText('Dana can’t be reached in the app, so ask in person.', { exact: true })).toBeVisible();
+    await letter.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(letter).toHaveCount(0);
+    expect(await asksOf(page)).toEqual([]);
+
+    await write.click();
+    await letter.getByRole('button', { name: 'Open in your email', exact: true }).click();
+    // The app sends nothing, so she was written to once Layla says that it went.
+    await letter.getByRole('button', { name: 'Mark as sent', exact: true }).click({ delay: 700 });
+    await expect(main.getByText('Wrote to Dana today', { exact: true })).toBeVisible();
+    await expect(write).toHaveCount(0);
+    await expect(row(UX, 'Written to today')).toBeVisible();
+    await ask.click();
+    await expect(main.getByText('Asked Yousef today', { exact: true })).toBeVisible();
+    await expect(row(SDD, 'Asked today')).toBeVisible();
+    await expect(main.getByText('Wrote to Dana today', { exact: true })).toBeVisible();
+
+    // It is still said apart after the page is read again, and each is taken back by itself.
+    await page.reload();
+    await expect(main.getByText('Wrote to Dana today', { exact: true })).toBeVisible();
+    await expect(main.getByText('Asked Yousef today', { exact: true })).toBeVisible();
+    await main.getByRole('button', { name: 'Undo', exact: true }).first().click();
+    await expect(ask).toBeVisible();
+    await expect(main.getByText('Wrote to Dana today', { exact: true })).toBeVisible();
+    await main.getByRole('button', { name: 'Undo', exact: true }).click();
+    await expect(write).toBeVisible();
+    expect(await asksOf(page)).toEqual([]);
+  } finally {
+    await askNobody(page);
   }
 });
 

@@ -1889,6 +1889,40 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'run: a letter to whoever the app can’t reach gives the keyboard back to its button, and once it went to what says so, and Undo to the button again',
+    story: 'p3-run/home',
+    width: 1440,
+    run: async (page, lang) => {
+      const main = page.locator('main');
+      const write = main.getByRole('button', { name: pick(lang, /^Write to Dana$/, /^رسالة إلى .?Dana.?$/) });
+      const letter = page.getByRole('dialog', { name: pick(lang, 'Message', 'رسالة'), exact: true });
+      const on = async () => asWritten((await focused(page)).name).replace(/[\u2066-\u2069]/g, '');
+      await write.focus();
+      await page.keyboard.press('Enter');
+      await letter.waitFor();
+      await page.keyboard.press('Escape');
+      await letter.waitFor({ state: 'detached' });
+      const back = pick(lang, 'Write to Dana', 'رسالة إلى Dana');
+      if ((await on()) !== back) return `closed, the keyboard is on "${await on()}"`;
+      await page.keyboard.press('Enter');
+      await letter.getByRole('button', { name: pick(lang, 'Open in your email', 'فتحها في بريدك'), exact: true }).press('Enter');
+      const sent = letter.getByRole('button', { name: pick(lang, 'Mark as sent', 'تأكيد الإرسال'), exact: true });
+      await sent.waitFor();
+      // A second press this soon was meant for what stood there before.
+      await page.waitForTimeout(700);
+      await sent.press('Enter');
+      const said = pick(lang, 'Wrote to Dana today', 'وُجّهت اليوم رسالة إلى Dana');
+      await main.getByText(said).waitFor({ timeout: 3000 }).catch(() => undefined);
+      await page.waitForTimeout(700);
+      if ((await on()) !== said) return `sent, the keyboard is on "${await on()}"`;
+      if (!(await main.getByRole('button', { name: pick(lang, /^Ask Yousef for a date$/, /^سؤال .?Yousef.? عن موعد الإنجاز$/) }).count())) return 'the question to Yousef is gone';
+      await main.getByRole('button', { name: pick(lang, 'Undo', 'تراجع'), exact: true }).press('Enter');
+      await write.waitFor({ timeout: 3000 }).catch(() => undefined);
+      await page.waitForTimeout(700);
+      return (await on()) === back ? null : `taken back, the keyboard is on "${await on()}"`;
+    },
+  },
+  {
     name: 'table: everything that waits is confirmed at its own head, which says there what stopped it',
     story: 'p3-register/unconfirmed',
     width: 1440,

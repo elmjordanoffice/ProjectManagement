@@ -11,7 +11,7 @@ import { useSession } from '../state/session';
 import { useLessonWords } from './useLessons';
 
 /**
- * Plan → Decisions and lessons → From other projects: what this project made of the organisation's lessons that fit it, and
+ * Run → Decisions → From other projects: what this project made of the organisation's lessons that fit it, and
  * which still wait (docs/knowledge-and-archive.md section 14). They are read and answered in one place, Knowledge, so here
  * each is a line that leads there. Only the managers are offered them.
  */
@@ -22,7 +22,7 @@ export function Offered({ views }: { views: Parameters<typeof Framed>[0]['views'
   const w = useLessonWords('');
   if (!offers.data)
     return (
-      <Framed waiting space="plan" view="from-others" views={views}>
+      <Framed waiting view="from-others" views={views}>
         {offers.error ? <NotLoaded error={offers.error} onRetry={() => void offers.refetch()} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 3 }]} />}
       </Framed>
     );
@@ -61,7 +61,6 @@ export function Offered({ views }: { views: Parameters<typeof Framed>[0]['views'
     ) : null;
   return (
     <Framed
-      space="plan"
       view="from-others"
       views={views}
       bands={

@@ -80,7 +80,6 @@ export const PAGES: Record<Section, PageItem> = {
     line: (m) => m.registerPages.pageLines.stakeholders,
   },
   budget: { key: 'budget', href: PAGE_HREF.budget, label: (m) => m.money.nav.budget, icon: WalletIcon, line: (m) => m.money.nav.lines.budget },
-  decisions: { key: 'decisions', href: PAGE_HREF.decisions, label: (m) => m.registerPages.pages.decisions, icon: LightbulbIcon, line: (m) => m.registerPages.pageLines.decisions },
   team: { key: 'team', href: PAGE_HREF.team, label: (m) => m.nav.team, icon: UsersThreeIcon, line: (m) => m.team.intro, known: (m) => [m.nav.known.team] },
   plans: {
     key: 'plans',
@@ -94,7 +93,8 @@ export const PAGES: Record<Section, PageItem> = {
   tasks: { key: 'tasks', href: PAGE_HREF.tasks, label: (m) => m.nav.tasks, icon: CheckSquareOffsetIcon, line: (m) => m.nav.pageLines.tasks },
   commitments: { key: 'commitments', href: PAGE_HREF.commitments, label: (m) => m.nav.commitments, icon: HandshakeIcon, line: (m) => m.nav.pageLines.commitments },
   conversation: { key: 'conversation', href: PAGE_HREF.conversation, label: (m) => m.conversation.title, icon: ChatCircleTextIcon, line: (m) => m.conversation.pageLine },
-  runDecisions: { key: 'runDecisions', href: PAGE_HREF.runDecisions, label: (m) => m.money.nav.decisions, icon: SignpostIcon, line: (m) => m.money.nav.lines.decisions },
+  decisions: { key: 'decisions', href: PAGE_HREF.decisions, label: (m) => m.money.nav.decisions, icon: SignpostIcon, line: (m) => m.money.nav.lines.decisions, known: (m) => [m.nav.known.decisions, m.registerPages.views.log] },
+  lessons: { key: 'lessons', href: PAGE_HREF.lessons, label: (m) => m.money.nav.lessons, icon: LightbulbIcon, line: (m) => m.money.nav.lines.lessons, known: (m) => [m.nav.known.decisions, m.registerPages.names.lessons] },
   notHeard: { key: 'notHeard', href: PAGE_HREF.notHeard, label: (m) => m.notHeard.title, icon: HourglassIcon, line: (m) => m.notHeard.question },
   stages: { key: 'stages', href: PAGE_HREF.stages, label: (m) => m.nav.stages, icon: PathIcon, line: (m) => m.stagesPage.intro },
   reports: { key: 'reports', href: PAGE_HREF.reports, label: (m) => m.reports.page.title, icon: NotepadIcon, line: (m) => m.reports.page.line },
@@ -154,7 +154,7 @@ function useNavFacts(): NavFacts {
   const reports = useReportsReach();
   const readsDecisions = runsProject(projectRole) ? true : decisions.data ? decisions.data.decisions.length > 0 : null;
   const readsReports = reports.data ? reports.data.offered : null;
-  // The decision log is a view of Decisions and lessons, held while a decision involves the person.
+  // The decision log is held while a decision involves the person.
   const registers = reach.data ? { ...reach.data.views, log: readsDecisions === true } : null;
   const readsChannel = readsTeamChannel({ orgRole, projectRole });
   if (runsProject(projectRole)) return { readsDocuments: true, registers, readsDecisions, readsReports, agile, readsChannel };

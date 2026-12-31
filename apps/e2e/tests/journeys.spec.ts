@@ -407,31 +407,30 @@ type Who = 'layla' | 'hana' | 'yousef' | 'omar' | 'salma' | 'rami' | 'faris';
  * one of them (`WITHIN`). The managers have every register page,
  * empty or not; a team member and the sponsor have one only once it holds an entry they may read, and
  * no register is entered before these journeys (screens-registers.spec.ts checks them with entries).
- * Budget and the change log are the managers'; Decisions and lessons and Decisions in Run are offered
- * to a team member or the sponsor while a decision involves them.
+ * Budget and the change log are the managers'; Decisions is offered to a team member or the sponsor while
+ * a decision involves them.
  */
 const SPACES: Record<Who, Partial<Record<SpaceName, string[]>>> = {
   // The managers always have Reports (step 3c); everyone else is offered it once a report is sent to them, and the seed sends none.
-  // Not heard yet is the managers', last in Run (decision E102; docs/foresight.md section 3.1).
   layla: {
     Today: [],
-    Plan: ['Schedule', 'Contract', 'Scope and quality', 'Charter and plans', 'Budget', 'People', 'Risks', 'Decisions and lessons'],
-    Run: ['Tasks', 'Commitments', 'Conversation', 'Decisions', 'Not heard yet'],
+    Plan: ['Schedule', 'Contract', 'Scope and quality', 'Charter and plans', 'Budget', 'People', 'Risks'],
+    Run: ['Tasks', 'Commitments', 'Conversation', 'Decisions'],
     // Report → Reports is the managers' always, and Health is theirs alone (decision E30; docs/reports-and-sponsor.md section 3).
     Report: ['Reports', 'Stages', 'Project health'],
   },
   hana: {
     Today: [],
-    Plan: ['Schedule', 'Contract', 'Scope and quality', 'Charter and plans', 'Budget', 'People', 'Risks', 'Decisions and lessons'],
-    Run: ['Tasks', 'Commitments', 'Conversation', 'Decisions', 'Not heard yet'],
+    Plan: ['Schedule', 'Contract', 'Scope and quality', 'Charter and plans', 'Budget', 'People', 'Risks'],
+    Run: ['Tasks', 'Commitments', 'Conversation', 'Decisions'],
     Report: ['Reports', 'Stages', 'Project health'],
   },
   // The contract's dates and About the contract, the change log and the budget are the managers' (steps 3a and 3b). The
-  // decision pages are offered while a decision involves them: the seeded one does (docs/living-plans.md section 15).
-  yousef: { Today: [], Plan: ['Schedule', 'Documents', 'Charter and plans', 'People', 'Decisions and lessons'], Run: ['Tasks', 'Commitments', 'Conversation', 'Decisions'], Report: ['Stages'] },
+  // decisions are offered while one involves them: the seeded one does (docs/living-plans.md section 15).
+  yousef: { Today: [], Plan: ['Schedule', 'Documents', 'Charter and plans', 'People'], Run: ['Tasks', 'Commitments', 'Conversation', 'Decisions'], Report: ['Stages'] },
   // The sponsor is assigned no work, so their Run holds no Tasks. They read the two questions the seed asks of them
-  // (docs/reports-and-sponsor.md section 18.1), so the decision pages are theirs.
-  omar: { Today: [], Plan: ['Schedule', 'Documents', 'Charter and plans', 'People', 'Decisions and lessons'], Run: ['Commitments', 'Decisions'], Report: ['Stages'] },
+  // (docs/reports-and-sponsor.md section 18.1), so Decisions is theirs.
+  omar: { Today: [], Plan: ['Schedule', 'Documents', 'Charter and plans', 'People'], Run: ['Commitments', 'Decisions'], Report: ['Stages'] },
   salma: { Today: [], Plan: ['Documents', 'People'], Run: ['Commitments'], Report: ['Stages'] },
   rami: { Today: [], Plan: ['Documents', 'People'], Run: ['Commitments'], Report: ['Stages'] },
   // No text is shared with the owner and they have no project role: no Documents and no Run; Stages, since they see readiness.
@@ -450,6 +449,8 @@ interface Within {
   way: (page: Page) => Locator;
   /** Another view of it, beside its own; a page that it opens leads back to it. */
   view?: boolean;
+  /** Its head has the name of the page it is a view of, and not its own. */
+  asOne?: boolean;
 }
 const onPhone = (page: Page) => page.viewportSize()!.width < 600;
 const opens = (name: string) => (page: Page) => page.getByRole('main').getByRole('link', { name, exact: true });
@@ -461,8 +462,14 @@ const MANAGERS_WITHIN: Partial<Record<SpaceName, readonly Within[]>> = {
     { name: 'Stakeholders', in: 'People', path: '/plan/stakeholders', way: views('Stakeholders'), view: true },
     { name: 'Rehearsal room', in: 'Risks', path: '/plan/rehearsal', way: opens('How could it fail?') },
   ],
+  // What no word has come on is the managers' alone (decision E102; docs/foresight.md section 8.4).
+  Run: [
+    { name: 'Not heard yet', in: 'Commitments', path: '/run/not-heard', way: views('Not heard yet'), view: true, asOne: true },
+    { name: 'Lessons', in: 'Decisions', path: '/run/lessons', way: views('Lessons'), view: true, asOne: true },
+  ],
   Report: [{ name: 'What the sponsor sees', in: 'Reports', path: '/report/sponsor', way: opens('See it as the sponsor') }],
 };
+const named = ({ name, in: held, asOne }: Within) => (asOne ? held : name);
 /** From the page that holds it, open: on a phone the Schedule's What if… is in its menu. */
 async function openWithin(page: Page, { name, way }: Within) {
   if (name !== 'What if…' || !onPhone(page)) return way(page).click();
@@ -531,7 +538,9 @@ async function homeOffers(page: Page, who: Who, space: SpaceName) {
     return expect(offered.sort(), `${who}: ${space} home`).toEqual([...pages.map((name) => REPORT_WAYS[name]![1]), ...within(who, space).map(({ path }) => path)].sort());
   }
   const offered = [...new Set((await namesIn(page.getByRole('main'), 'link')).flatMap((name) => /^Open (.+)$/.exec(name)?.[1] ?? []))];
-  expect(offered.sort(), `${who}: ${space} home`).toEqual([...pages].sort());
+  // What no word has come on has a part of its own there while there is any, for the managers.
+  const silent = within(who, space).map(({ name }) => name).filter((name) => name === 'Not heard yet' && offered.includes(name));
+  expect(offered.sort(), `${who}: ${space} home`).toEqual([...pages, ...silent].sort());
 }
 
 /** What a page says when it is not for the person: none of these may greet anyone from their own navigation. */
@@ -597,7 +606,7 @@ test('everyone lands on Today, the organisation’s owner with no project role o
         // A page that stands in this one is opened from its head, and this one stays the current place.
         for (const other of within(who, space).filter((at) => at.in === name)) {
           await openWithin(page, other);
-          await expectPage(page, other.name, `${who}: ${other.name} from ${name}`);
+          await expectPage(page, named(other), `${who}: ${other.name} from ${name}`);
           await expect(page).toHaveURL(new RegExp(`${other.path}$`));
           await expect(mainNav(page).getByRole('link', { name, exact: true }), `${who}: ${other.name}`).toHaveAttribute('aria-current', 'page');
           for (const words of DEAD_ENDS) await expect(page.getByText(words), `${who}: ${other.name}`).toHaveCount(0);
@@ -640,6 +649,11 @@ test('search finds a page by the name it had before, or by the words of the butt
       ['What if', 'whatIf', '/plan/what-if'],
       ['What the sponsor sees', 'sponsorView', '/report/sponsor'],
       ['See it as the sponsor', 'sponsorView', '/report/sponsor'],
+      ['Not heard yet', 'notHeard', '/run/not-heard'],
+      ['Decisions and lessons', 'decisions', '/run/decisions'],
+      ['Decision log', 'decisions', '/run/decisions'],
+      ['Lessons learned', 'lessons', '/run/lessons'],
+      ['Decisions and lessons', 'lessons', '/run/lessons'],
     ],
     ar: [
       ['الفريق والأدوار', 'team', '/plan/team'],
@@ -651,6 +665,10 @@ test('search finds a page by the name it had before, or by the words of the butt
       ['ماذا لو', 'whatIf', '/plan/what-if'],
       ['ما يراه الراعي', 'sponsorView', '/report/sponsor'],
       ['كما يراه الراعي', 'sponsorView', '/report/sponsor'],
+      ['لم يصلنا بعد', 'notHeard', '/run/not-heard'],
+      ['القرارات والدروس', 'decisions', '/run/decisions'],
+      ['سجل القرارات', 'decisions', '/run/decisions'],
+      ['الدروس المستفادة', 'lessons', '/run/lessons'],
     ],
   };
   try {
@@ -972,7 +990,8 @@ test('on a phone, the tab bar holds each role’s spaces with Deputy beside it, 
         // Rehearsing and trying a change lead back to the page that opens them, and a view of it to the space.
         for (const other of within(who, space).filter((at) => at.in === name)) {
           await openWithin(page, other);
-          await expectPage(page, other.name, `${who}: ${other.name} from ${name}`);
+          await expect(page).toHaveURL(new RegExp(`${other.path}$`));
+          await expectPage(page, named(other), `${who}: ${other.name} from ${name}`);
           // What if… has a bar of its own in the tab bar's place.
           if (other.name === 'What if…') await expect(bar).toHaveCount(0);
           else await expect(todayLink(bar)).toBeVisible();

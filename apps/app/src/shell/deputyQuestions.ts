@@ -15,7 +15,6 @@ const TOPIC: Partial<Record<Section, { of: keyof Questions; inDocuments: boolean
   risks: { of: 'risks', inDocuments: false },
   rehearsal: { of: 'risks', inDocuments: false },
   decisions: { of: 'decisions', inDocuments: false },
-  runDecisions: { of: 'decisions', inDocuments: false },
   budget: { of: 'payment', inDocuments: true },
   stages: { of: 'acceptance', inDocuments: true },
 };

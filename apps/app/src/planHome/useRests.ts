@@ -7,7 +7,7 @@ import { useArchiveItems } from '../archive/data';
 import { isReading, stageOf, undatedCount } from '../contract/reading';
 import { useTRPC } from '../lib/trpc';
 import { useDatesView } from '../living/data';
-import { useChangeLog, useDecisionLog } from '../money/data';
+import { useChangeLog } from '../money/data';
 import { usePlan } from '../plan/data';
 import { usePlanList } from '../plans/data';
 import { plansStand } from '../plans/stands';
@@ -33,8 +33,8 @@ export function useRests(pages: readonly PageItem[]): { reads: PlanReads; coming
   const [plans, documents, items] = [usePlanList(), useDocuments(), useArchiveItems(!manages && has('documents'))];
   const [plan, gaps, changes, budget, room] = [usePlan(), useGaps(), useChangeLog(), useBudgetSummary(), useRoom(null)];
   const team = useTeam({ ahead: has('team') });
-  const [entries, decisions] = [useEntries('raid', has('risks')), useDecisionLog(has('decisions'))];
-  const all: readonly UseQueryResult<unknown, unknown>[] = [reading, dates, questions, view, plans, documents, items, plan, gaps, changes, budget, room, entries, decisions];
+  const entries = useEntries('raid', has('risks'));
+  const all: readonly UseQueryResult<unknown, unknown>[] = [reading, dates, questions, view, plans, documents, items, plan, gaps, changes, budget, room, entries];
   const files = documents.data;
   const state = reading.data?.canManage ? reading.data : null;
   const unread = state && files && state.ai.available && !isReading(state) ? files.filter((d) => d.status === 'parsed' && d.access === 'content' && !d.readOn) : [];
@@ -61,7 +61,6 @@ export function useRests(pages: readonly PageItem[]): { reads: PlanReads; coming
       crew: team.read ?? undefined,
       entries: entries.data,
       rehearsal: heldOf(room.data),
-      decisions: decisions.data?.decisions,
     },
   };
 }

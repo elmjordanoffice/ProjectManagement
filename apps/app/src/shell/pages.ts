@@ -64,7 +64,6 @@ const planHome = (t: Trpc, reader: Reader) => {
     t.projects.documents.queryOptions(of),
     t.plans.list.queryOptions(of),
     t.since.list.queryOptions({ ...of, space: 'plan' }),
-    ...decisions(t, reader),
     ...log(t, reader),
     ...room(t, reader),
     ...(manages(reader)
@@ -118,6 +117,8 @@ const party = (t: Trpc, reader: Reader) => {
     ...(manages(reader) ? [t.invitations.list.queryOptions(of), t.notHeard.lastWords.queryOptions(of), t.briefs.forCall.queryOptions(of), t.projects.documents.queryOptions(of)] : []),
   ];
 };
+/** The project's lessons, and the decisions that say whether they have a page beside them. */
+const lessons = (t: Trpc, reader: Reader) => [...decisions(t, reader), ...log(t, reader)];
 const decisions = (t: Trpc, { projectId, role }: Reader) => (role && PLAN_ROLES.includes(role) ? [t.decisions.list.queryOptions({ projectId })] : []);
 
 export const PAGES: Readonly<Record<string, PageNeeds>> = {
@@ -155,9 +156,6 @@ export const PAGES: Readonly<Record<string, PageNeeds>> = {
   '/plan/risks/table': { code: () => import('../../app/(app)/plan/risks/table'), asks: log },
   '/plan/rehearsal': { code: () => import('../../app/(app)/plan/rehearsal/index'), asks: room },
   '/plan/rehearsal/[id]': { code: () => import('../../app/(app)/plan/rehearsal/[id]') },
-  '/plan/decisions': { code: () => import('../../app/(app)/plan/decisions'), asks: decisions },
-  '/plan/decisions/table': { code: () => import('../../app/(app)/plan/decisions/table'), asks: decisions },
-  '/plan/decisions/[id]': { code: () => import('../../app/(app)/plan/decisions/[id]') },
   '/plan/what-if': { code: () => import('../../app/(app)/plan/what-if/index'), asks: (t, reader) => (manages(reader) ? [t.whatIf.dates.queryOptions({ projectId: reader.projectId }), t.whatIf.get.queryOptions({ projectId: reader.projectId, id: null })] : []) },
   '/plan/what-if/compare': { code: () => import('../../app/(app)/plan/what-if/compare') },
   '/plan/what-if/[scenario]': { code: () => import('../../app/(app)/plan/what-if/[scenario]') },
@@ -167,7 +165,10 @@ export const PAGES: Readonly<Record<string, PageNeeds>> = {
   '/run/commitments': { code: () => import('../../app/(app)/run/commitments'), asks: (t, reader) => [...commitments(t, reader), ...plan(t, reader), ...asked(t, reader)] },
   '/run/conversation': { code: () => import('../../app/(app)/run/conversation'), asks: conversation },
   '/run/decisions': { code: () => import('../../app/(app)/run/decisions/index'), asks: decisions },
+  '/run/decisions/table': { code: () => import('../../app/(app)/run/decisions/table'), asks: decisions },
   '/run/decisions/[id]': { code: () => import('../../app/(app)/run/decisions/[id]') },
+  '/run/lessons': { code: () => import('../../app/(app)/run/lessons/index'), asks: lessons },
+  '/run/lessons/table': { code: () => import('../../app/(app)/run/lessons/table'), asks: lessons },
   '/run/not-heard': { code: () => import('../../app/(app)/run/not-heard') },
   '/run/flow': { code: () => import('../../app/(app)/run/flow/index') },
   '/run/flow/retrospective/[number]': { code: () => import('../../app/(app)/run/flow/retrospective/[number]') },

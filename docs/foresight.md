@@ -103,8 +103,8 @@ Checked on the seeded demo, with today pinned to Wednesday 10 March 2027 and Dep
 | Report | Health and Report's home: the forecast card gains its chances, the critical path's pace and the outside view | `/projects/:id/report/health` | 4a | Chances: everyone who reads the finish forecast; the outside view: the managers |
 | Plan | Schedule → "What if…", the list of scenarios | `/projects/:id/plan/what-if` | 4a | Managers |
 | Plan | A scenario, its changes and results; "Compare" | `/projects/:id/plan/what-if/:scenario`, `…/what-if/compare?ids=` | 4a | Managers |
-| Plan | Rehearsal room | `/projects/:id/plan/rehearsal` and `…/rehearsal/:rehearsal` | 4b | Managers |
-| Run | Not heard yet | `/projects/:id/run/not-heard` | 4b | Managers |
+| Plan | Rehearsal room, opened from Risks (*How could it fail?*) | `/projects/:id/plan/rehearsal` and `…/rehearsal/:rehearsal` | 4b | Managers |
+| Run | Commitments → Not heard yet, a view beside Who waits for whom | `/projects/:id/run/not-heard` | 4b | Managers |
 | Today | Up to three Not heard yet lines; the rehearsal offer in Starting up and Planning; the way to the private reviews | `/projects/:id/today` | 4b | Lines and offer: managers; review: the project manager |
 | (Today) | The private review, with the others at its foot (section 9.6) | `/today/review/:review`, `/today/review` | 4b | The project manager who holds it |
 | Report | Stages: Starting up's readiness gains "Rehearse how the project could fail" | `/projects/:id/report/stages` | 4b | As readiness (`docs/prd.md` section 3.2) |

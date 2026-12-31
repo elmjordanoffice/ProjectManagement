@@ -98,7 +98,7 @@ export function PlanView(props: PlanViewProps) {
     <>
       <TilePage
         // On a phone what waits in the whole of the plan stands in the head, and says what it is of.
-        head={<PageHead title={w.title(head)} line={w.under({ due, plan: finish?.restToPlan?.on ?? null, title: head, days: !table }) || undefined} waits={phone && waits.length ? <Waits ways={waits} /> : undefined} />}
+        head={<PageHead title={w.title(head)} line={w.under({ due, plan: finish?.restToPlan?.on ?? null, title: head, days: !table }) || undefined} below={phone && waits.length ? <Waits ways={waits} /> : undefined} />}
       >
         {phone ? <OnPhone w={w} pages={pages} lines={lines} reads={reads} /> : null}
         <Lead {...props} tried={tried} />

@@ -54,6 +54,15 @@ export function movedTo(pathname: string, query: Query, role: ProjectRole | null
   }
   // The contract's dates were a view of Commitments, and are now the Dates view of Plan → Contract.
   if (pathname === '/commitments' && first(query.view) === 'dates') return `${PAGE_HREF.contract}${asks}`;
+  // Plan's Decisions and lessons is Run's Decisions, whose filter was always `view`, and the lessons beside it have an address of their own.
+  const decisions = /^\/plan\/decisions(\/.+)?$/.exec(pathname);
+  if (decisions) {
+    const { filter, view, in: _, ...rest } = query;
+    const inside = decisions[1] ?? '';
+    if (first(view) === 'lessons') return `/run/lessons${inside}${queryString(rest)}`;
+    if (first(view) === 'from-others') return `/run/lessons${inside}${queryString({ view, ...rest })}`;
+    return `/run/decisions${inside}${queryString({ view: filter ?? view, ...rest })}`;
+  }
   for (const [from, to] of MOVED) {
     if (pathname === from || pathname.startsWith(`${from}/`)) return `${to}${pathname.slice(from.length)}${asks}`;
   }
