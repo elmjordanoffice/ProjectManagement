@@ -199,8 +199,9 @@ describe('what a row says', () => {
     expect(says(m)[0]).toBe('25 Apr, due 30 Apr');
     expect(says(m, 'today', 'ar')[0]).toMatch(/^30 مايو، متأخر /);
     // One that no work leads to lands on no day: the contract's is said, and why there is no other, as it is planned and from today alike.
+    // With room for one of the two, the reason stays: the contract's day has its mark on the line.
     const apart = { ...m, start: '2027-04-30', finish: '2027-04-30', expected: null, unlinked: true };
-    const [en, ar] = [['Due 30 Apr · No work leads to it yet', 'Due 30 Apr'], ['الاستحقاق 30 أبريل · لا عمل يوصل إليه بعد', 'الاستحقاق 30 أبريل']];
+    const [en, ar] = [['Due 30 Apr · No work leads to it yet', 'No work leads to it yet'], ['الاستحقاق 30 أبريل · لا عمل يوصل إليه بعد', 'لا عمل يوصل إليه بعد']];
     expect([says(apart), says(apart, 'today'), says(apart, 'today', 'ar')]).toEqual([en, en, ar]);
     const own = { start: '2027-03-01', finish: '2027-04-25', expected: '2027-05-30', due: '2027-04-18', dueSource: 'baseline' } as Partial<PlanTask>;
     expect(says(own, 'today')).toEqual(['30 May, 42 days late']);

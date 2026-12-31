@@ -294,9 +294,11 @@ export function sayingsOf(row: ScheduleRow, reading: GanttReading, today: string
     state = [ink(`${asked}${how === 'startsToday' || how === 'dueToday' ? '' : andDue}`)];
     if (how === 'shouldHaveStarted') brief = [ink(`${w.notStarted}${andDue}`)];
   } else if (due.length) {
-    brief = [ink(w.fill(w.dueStart, { date: w.dueDays(due) }))];
+    const owed = [ink(w.fill(w.dueStart, { date: w.dueDays(due) }))];
     // A milestone that no work leads to is expected on no day, and stands in the plan on the day it was given: only the contract's date is said of it.
-    state = task.unlinked ? [...brief, DOT, quiet(w.unlinked)] : [ink(`${w.day(task.finish)}${andDue}`)];
+    // Where there is room for one of the two, the date has its mark on the line already.
+    state = task.unlinked ? [...owed, DOT, quiet(w.unlinked)] : [ink(`${w.day(task.finish)}${andDue}`)];
+    brief = task.unlinked ? [quiet(w.unlinked)] : owed;
   }
   const share = task.status !== 'done' && task.percentComplete > 0 && reading === 'plan' && (task.late || how === 'behind') ? [quiet(w.share(task.percentComplete))] : null;
   // One that runs in sprints, before it holds anything, says that much wherever it stands.
