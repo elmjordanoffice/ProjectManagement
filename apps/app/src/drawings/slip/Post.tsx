@@ -126,7 +126,7 @@ function LaneWords({ piece, words }: { piece: Piece; words: readonly PostLaneWor
       const [says, also] = brief ? [lane.saysBrief, lane.alsoBrief] : [lane.says, lane.also];
       return (
         <View>
-          <Words as="title" tone={lane.large.late ? 'lateInk' : 'ink'}>
+          <Words as="title">
             {lane.large.words}
           </Words>
           {says.length ? <Apart as="note" of={says} rest={says.some(({ strong }) => strong) ? 'ink' : 'mute'} /> : null}
@@ -139,10 +139,11 @@ function LaneWords({ piece, words }: { piece: Piece; words: readonly PostLaneWor
 
 /** A figure and what it rests on: on one line while both fit, and else what it rests on starts the next. */
 function Apart({ of, as, rest }: { of: readonly SlipBit[]; as: 'note' | 'small'; rest?: 'ink' | 'mute' }) {
+  const parts = [of.filter(({ strong }) => strong), of.filter(({ strong }) => !strong).map((bit) => ({ ...bit, words: bit.words.trim() }))].filter((part) => part.length);
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 4, alignItems: 'baseline' }}>
-      {of.map((bit, i) => (
-        <Bits key={i} as={as} rest={rest} of={[{ ...bit, words: bit.words.trim() }]} balance />
+      {parts.map((part, i) => (
+        <Bits key={i} as={as} rest={rest} of={part} balance />
       ))}
     </View>
   );

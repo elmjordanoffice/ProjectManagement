@@ -27,6 +27,7 @@ import {
   foldRating,
   milestoneDates,
   MEASURE_INFO,
+  noStatusYet,
   REPORT_KIND_INFO,
   riskNeedsAttention,
   type AgileFinishForecast,
@@ -259,7 +260,7 @@ function storedReason(r: StatusReason, amounts: boolean): StoredReasonWords {
     case 'spent_over_budget':
       return { key: r.key, amounts: amounts ? { spentMinor: String(r.spentMinor), plannedMinor: String(r.plannedMinor), currency: r.currency, digits: r.digits } : null };
     case 'likely_after_contract':
-      return { key: r.key, firstOn: r.firstOn, likely: r.likely, contract: r.contract };
+      return { key: r.key, firstOn: r.firstOn, likely: r.likely, contract: r.contract, ...(r.unlinked ? { unlinked: r.unlinked } : {}) };
     case 'cost_forecast_over':
       return {
         key: r.key,
@@ -411,10 +412,12 @@ function statusBlock(s: ReportSources, req: ComposeRequest, f: Figures): Content
   const fc = st.forecast;
   const statusSource: FigureSource = { measure: 'status', snapshotId: st.snapshotId };
   const forecastSource: FigureSource = { measure: 'forecast', taskId: fc.key?.taskId ?? null };
-  const figures: Record<string, string> = {
-    word: f.add('status.word', 'Status', 'status', statusSource, st.status),
-    since: f.add('status.since', 'Status since', 'date', statusSource, st.since),
-  };
+  const figures: Record<string, string> = {};
+  // With no status yet the block says so, and why, in place of a word (`statusLines`).
+  if (!noStatusYet(st.status, fc.case)) {
+    figures.word = f.add('status.word', 'Status', 'status', statusSource, st.status);
+    figures.since = f.add('status.since', 'Status since', 'date', statusSource, st.since);
+  }
   if (fc.earliest) figures.earliest = f.add('forecast.earliest', 'Finish if the rest goes to plan', 'date', forecastSource, fc.earliest);
   if (fc.likely) figures.likely = f.add('forecast.likely', 'Likely finish', 'date', forecastSource, fc.likely);
   if (fc.contract) figures.contractDate = f.add('forecast.contract_date', 'Contract date', 'date', forecastSource, fc.contract.date);
@@ -440,6 +443,7 @@ function statusBlock(s: ReportSources, req: ComposeRequest, f: Figures): Content
       oneDate: fc.oneDate,
       ...(fc.case === 'finished' && fc.done ? { done: fc.done } : {}),
       ...(fc.delivered ? { delivered: fc.delivered } : {}),
+      ...(fc.unlinked && req.audience !== 'client' ? { unlinked: { workEnds: fc.unlinked.workEnds } } : {}),
       ...(early ? { agile: { tooEarly: early.tooEarly, releases: early.releases.map((r) => ({ case: r.case, ...('flow' in r ? { flow: true } : {}) })) } } : {}),
     },
     note: st.note,

@@ -3,7 +3,7 @@
  * - `card`, `list`, `get`: everyone on the project, each seeing only what they may read: the managers every
  *   pack, everyone else a sent pack shared with them through `app.shared_outgoing`, and nothing otherwise;
  * - `prepare`, `offers`, `setItems`, `useNewerVersion`, `setAnswerBy`, `removeLine`, `includeEntry`,
- *   `composeAgain`, `draftLetter`, `editLetter`, `prepareFrom`: the project manager and the co-manager, on a draft;
+ *   `sayWhyLate`, `composeAgain`, `draftLetter`, `editLetter`, `prepareFrom`: the project manager and the co-manager, on a draft;
  * - `approve`, `reopen`, `cancel`, `exportLink`, `requestPackage`, `makeLink`, `revokeLink`, `sendOptions`,
  *   `markSent`, `recordAnswer`: the project manager alone; `packages` and `links`: the managers;
  * - `answer`: a representative of the party the pack is addressed to, while sent and not archived;
@@ -17,10 +17,13 @@ import { randomBytes } from 'node:crypto';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { sql, withContext, type Db, type Tx } from '@almodeer/db';
-import { ClosurePackContent, dayOnCalendar, isIsoDate, PACK_LINK_DAYS, PackReasonSchema, packFlags, packLive, packMilestoneDone, SHARE_ROLES, type PackItem, type RoleRefusal } from '@almodeer/domain';
+import { ClosurePackContent, dayOnCalendar, isIsoDate, PACK_LATE_WHY, PACK_LINK_DAYS, PackReasonSchema, packFlags, packLive, packMilestoneDone, SHARE_ROLES, type PackItem, type RoleRefusal } from '@almodeer/domain';
 import { packTitle, type Locale } from '@almodeer/i18n';
 import { requireManager, requireProjectManager } from '../access';
 import { coversOfPack } from '../archive/covers';
+import { logoFor, logoIn, organisationLogo } from '../delivery/letterhead';
+import { frozenLogo } from '../delivery/load';
+import { fault, log } from '../logger';
 import { orgProcedure, publicProcedure, router } from '../trpc';
 import { apart } from '../living/apart';
 import { todayOf } from '../living/load';
@@ -158,6 +161,9 @@ async function rewrite(tx: Tx, pack: PackRow, ctx: { userId: string; config: { A
   return recompose(tx, pack, { userId: ctx.userId, pinned: ctx.config.ALMODEER_TODAY, today });
 }
 
+/** A register's entry that somebody still has to do something about, as the archive check counts them too. */
+const STILL_OPEN = sql`kind::text in ('risk', 'issue', 'dependency') and status = 'open'`;
+
 export const closurePackRouter = router({
   /**
    * The closure card on Report → Stages → Closing (section 3.1): for the managers, the parties a pack can go
@@ -245,6 +251,7 @@ export const closurePackRouter = router({
           answerBy: shared.content.answerBy,
           answer,
           me,
+          logo: await logoFor(ctx, shared.content.logo),
           sheet: packSheet(shared.content, { outside: true }),
           documents: languagesOf(shared.language).map((l) => layoutPack(shared.content, l, { outside: true, draft: false })),
           items: items.map((i) => ({
@@ -313,7 +320,10 @@ export const closurePackRouter = router({
         preparedOn: pack.content.preparedOn,
         preparedBy: pack.content.preparedBy,
         preparedFrom: pack.prepared_from_number,
+        // A draft is approved with the logo that the organisation has now, and keeps it from then on.
+        logo: await logoFor(ctx, draft ? await organisationLogo(tx) : pack.content.logo),
         sheet: packSheet(pack.content, { outside: false }),
+        paidSince: draft ? await paidSince(tx, pack.content) : [],
         documents: languagesOf(pack.language).map((l) => layoutPack(pack.content, l, { outside: false, draft })),
         // A change request's document opens its request's page, the managers' home for it.
         changeRequests: Object.fromEntries(
@@ -436,20 +446,22 @@ export const closurePackRouter = router({
   ),
 
   /**
-   * A confirmed register entry added to "Still open" by a manager; one not marked safe to share
-   * outside is flagged, and goes only when included on purpose (section 4.3).
+   * A risk, an issue or a dependency that is still open, added to "Still open" by a manager; one not marked safe to
+   * share outside is flagged, and goes only when included on purpose (section 4.3). A lesson, a decision or an
+   * assumption is nothing that the party takes on, so it is never added.
    */
   includeEntry: orgProcedure.input(rowInput.extend({ entryId: z.uuid() })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const pack = await draftOf(tx, input.id);
       const entry = (
-        await tx.execute<{ id: string; title: string; sharing: string; review_on: string | null }>(
-          sql`select id, title, sharing::text as sharing, review_on::text from register_entry where id = ${input.entryId} and project_id = ${pack.project_id} and state = 'confirmed'`,
+        await tx.execute<{ id: string; title: string; sharing: string; review_on: string | null; open: boolean }>(
+          sql`select id, title, sharing::text as sharing, review_on::text, ${STILL_OPEN} as open from register_entry
+              where id = ${input.entryId} and project_id = ${pack.project_id} and state = 'confirmed'`,
         )
       ).rows[0];
-      if (!entry) throw bad('unknownEntry');
       const c = pack.content;
-      const there = c.open.some((l) => l.id === entry.id);
+      const there = c.open.some((l) => l.id === input.entryId);
+      if (!entry || (!there && !entry.open)) throw bad('unknownEntry');
       // Added again after it was removed, it is put back.
       const removed = c.removed.filter((r) => r.id !== entry.id);
       if (there && removed.length === c.removed.length) return { version: pack.version };
@@ -459,7 +471,7 @@ export const closurePackRouter = router({
     }),
   ),
 
-  /** The confirmed register entries a manager may add to a pack, each with whether it would be flagged. */
+  /** The register entries that are still open, which a manager may add to a pack, each with whether it would be flagged. */
   entries: orgProcedure.input(z.object({ id: z.uuid() })).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const pack = await mustReadPack(tx, input.id);
@@ -467,12 +479,26 @@ export const closurePackRouter = router({
       const held = new Set(heldEntries(pack.content));
       return (
         await tx.execute<{ id: string; title: string; kind: string; sharing: string }>(
-          sql`select id, title, kind::text as kind, sharing::text as sharing from register_entry where project_id = ${pack.project_id} and state = 'confirmed'
-              order by kind, title`,
+          sql`select id, title, kind::text as kind, sharing::text as sharing from register_entry
+              where project_id = ${pack.project_id} and state = 'confirmed' and ${STILL_OPEN} order by kind, title`,
         )
       ).rows
         .filter((e) => !held.has(e.id))
         .map((e) => ({ id: e.id, title: e.title, kind: e.kind, flagged: e.sharing === 'internal' }));
+    }),
+  ),
+
+  /** Why milestones were delivered after their day, as a manager words it for the party: under their days, in the pack and its files. No words take the reason out. */
+  sayWhyLate: orgProcedure.input(rowInput.extend({ reasons: z.array(z.object({ milestoneId: z.uuid(), why: z.string().trim().max(PACK_LATE_WHY) })).min(1).max(200) })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const pack = await draftOf(tx, input.id);
+      const said = new Map(input.reasons.map((r) => [r.milestoneId, r.why]));
+      if ([...said.keys()].some((id) => !pack.content.milestones.some((m) => m.id === id))) throw bad('unknownItem');
+      const milestones = pack.content.milestones.map(({ lateWhy, ...m }) => {
+        const why = said.has(m.id) ? said.get(m.id) : lateWhy;
+        return why ? { ...m, lateWhy: why } : m;
+      });
+      return { version: await writeContent(tx, pack.id, input.version, { ...pack.content, milestones }) };
     }),
   ),
 
@@ -523,7 +549,7 @@ export const closurePackRouter = router({
    * The project manager approves. Every flagged item and entry must be included on purpose, which ticking
    * "Include these on purpose" writes into the content first; the database then checks every item's
    * identity as picked, and the approval's fingerprint covers them (E111). An item changed since it was
-   * picked is named.
+   * picked is named. The organisation's logo is written with it, so the pack keeps the one it was approved with.
    */
   approve: orgProcedure.input(rowInput.extend({ includeOnPurpose: z.boolean() })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
@@ -532,12 +558,10 @@ export const closurePackRouter = router({
       if (pack.status !== 'draft') throw bad('notDraft');
       const changed = await changedItem(tx, pack.id);
       if (changed) return { ok: false as const, problem: 'itemChanged' as const, item: changed };
-      let version = input.version;
       const flags = packFlags(pack.content);
-      if (flags.length > 0) {
-        if (!input.includeOnPurpose) return { ok: false as const, problem: 'flaggedNotIncluded' as const, item: null };
-        version = await writeContent(tx, pack.id, input.version, { ...pack.content, includedOnPurpose: [...new Set([...pack.content.includedOnPurpose, ...flags.map((f) => f.id)])] });
-      }
+      if (flags.length > 0 && !input.includeOnPurpose) return { ok: false as const, problem: 'flaggedNotIncluded' as const, item: null };
+      const includedOnPurpose = [...new Set([...pack.content.includedOnPurpose, ...flags.map((f) => f.id)])];
+      const version = await writeContent(tx, pack.id, input.version, { ...pack.content, includedOnPurpose, logo: await organisationLogo(tx) });
       const v = (await tx.execute<{ v: number }>(sql`select app.approve_outgoing(${pack.id}, ${version}) as v`)).rows[0]!.v;
       return { ok: true as const, version: v };
     }),
@@ -802,6 +826,7 @@ export const closurePackRouter = router({
     const languages: PackLanguage[] = row.language === 'both' ? ['en', 'ar', 'both'] : [row.language];
     const itemLanguage: PackLanguage = row.language === 'ar' ? 'ar' : 'en';
     const sheet = packSheet(content, { outside: true });
+    const logo = await frozenLogo(ctx.files, content.logo, content.organisation).catch((error: unknown) => (log('error', 'files.not_read', fault(error)), null));
     return {
       available: true as const,
       id: held.pack_id,
@@ -814,6 +839,8 @@ export const closurePackRouter = router({
       approvedOn: dayOnCalendar(row.approved_on, realToday, today),
       expiresOn: dayOnCalendar(row.expires_on, realToday, today),
       today,
+      // A link signed for a member would open nothing for whoever has no account, so the picture itself goes with the page.
+      logo: logoIn(logo),
       sheet,
       covers: held.approver ? await handedCovers(ctx.db, { userId: held.approver, orgId: held.org_id }, held.project_id, sheet.items) : {},
       documents: languagesOf(row.language).map((l) => layoutPack(content, l, { outside: true, draft: false })),
@@ -843,6 +870,13 @@ async function linkHolds(tx: Tx, token: string) {
       sql`select org_id, project_id, pack_id, language::text as language, items, approver from app.pack_link_holds(${token})`,
     )
   ).rows[0];
+}
+
+/** The payment requests that a draft holds as not paid, and that a payment was recorded for since it was put together. */
+async function paidSince(tx: Tx, content: ClosurePackContent): Promise<string[]> {
+  const unpaid = content.payments.filter((p) => !p.paidOn).map((p) => p.id);
+  if (!unpaid.length) return [];
+  return (await tx.execute<{ id: string }>(sql`select id from outgoing where id = any(${sql.param(unpaid)}::uuid[]) and outcome = 'paid' order by sequence`)).rows.map((r) => r.id);
 }
 
 type Covers = Awaited<ReturnType<typeof coversOfPack>>;

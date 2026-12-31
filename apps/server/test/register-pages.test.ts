@@ -170,6 +170,31 @@ describe('what only the managers read', () => {
     await forget(ids);
   });
 
+  it('counts a deliverable as handed over with the task whose end its own date is, until a person links it to another', async () => {
+    const ids = await contractScope();
+    const mine = async () => (await api('layla').registerPages.deliverables.query({ projectId: P })).deliverables.find((d) => d.factId === ids[0])!;
+    const { key, label } = await mine();
+    const rule = (
+      await owner.query<{ id: string }>(
+        `insert into due_rule (id, org_id, project_id, mode, label, owed_by, source, fact_fact_id, fact_fact_key, fact_fact_hash, fact_fact_label,
+           anchor, anchor_task_id, offset_n, offset_unit, offset_direction, confirmed_by, confirmed_on)
+         values (app.uuidv7(), $1, $2, 'once', $5, 'supplier', 'fact', $3, $4, repeat('a', 64), $5, 'task_finish', $6, 0, 'calendar_days', 'after', $7, $8) returning id`,
+        [DEMO.org, P, ids[0], key, label, planId('m3'), DEMO.users.layla.id, TODAY],
+      )
+    ).rows[0]!.id;
+    expect(await mine()).toMatchObject({ taskId: planId('m3') });
+    // It has one, so none is made for it.
+    await expect(api('layla').registers.milestoneFor.mutate({ projectId: P, factId: ids[0] })).rejects.toThrow('changedElsewhere');
+    await api('layla').registers.link.mutate({ projectId: P, from: { type: 'deliverable', factId: ids[0] }, to: { type: 'plan_task', id: planId('m2') }, relation: 'related' });
+    expect(await mine()).toMatchObject({ taskId: planId('m2') });
+    // Due some days after a task, it has a day of its own, and that task's delivery says nothing of it.
+    await owner.query('delete from record_link where from_fact_key = $1', [key]);
+    await owner.query('update due_rule set offset_n = 5 where id = $1', [rule]);
+    expect(await mine()).toMatchObject({ taskId: null, deliveredOn: null });
+    await owner.query('delete from due_rule where id = $1', [rule]);
+    await forget(ids);
+  });
+
   it('names both ends of each link the reader may read', async () => {
     const layla = (await api('layla').registerPages.links.query({ projectId: P })).links;
     const hosting = layla.find((l) => l.from.id === FIXTURE.risk('hosting'))!;

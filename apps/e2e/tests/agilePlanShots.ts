@@ -153,7 +153,7 @@ export function agilePlanShots(): AgilePlanShot[] {
         await until.fill('2027-06-30');
         await until.blur();
         await expect(sheet.getByTestId('add-sprints-preview')).toBeVisible();
-        await expect(sheet.getByRole('button', { name: ar ? /^إضافة دورات حتى / : /^Add sprints until / })).toBeEnabled();
+        await expect(sheet.getByRole('button', { name: ar ? /^إضافة 8 دورات$/ : /^Add 8 sprints$/ })).toBeEnabled();
       },
     },
     {

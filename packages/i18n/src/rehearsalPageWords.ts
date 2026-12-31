@@ -82,8 +82,8 @@ const words = {
     },
     /** When it bites. */
     when: {
-      critical: 'On the critical path.',
-      near: plural({ one: '1 working day from the critical path.', other: '{count} working days from the critical path.' }),
+      critical: 'Holds go-live.',
+      near: plural({ one: '1 working day from holding go-live.', other: '{count} working days from holding go-live.' }),
       wasDue: 'Now. {task} was due on {date}.',
       wasLate: 'Now. {task} was due on {date} and lands on {finish}, {late}, if the rest goes to plan.',
       due: '{task} is due on {date} and lands on {finish} if the rest goes to plan.',
@@ -197,8 +197,8 @@ const words = {
       finish_after_date: 'الانتهاء بعد موعد العقد بالوتيرة الحالية',
     },
     when: {
-      critical: 'على المسار الحرج.',
-      near: plural({ one: 'على بُعد يوم عمل واحد من المسار الحرج.', two: 'على بُعد يومَي عمل من المسار الحرج.', few: 'على بُعد {count} أيام عمل من المسار الحرج.', many: 'على بُعد {count} يوم عمل من المسار الحرج.', other: 'على بُعد {count} يوم عمل من المسار الحرج.' }),
+      critical: 'يحدد موعد التشغيل.',
+      near: plural({ one: 'على بُعد يوم عمل واحد من تحديد موعد التشغيل.', two: 'على بُعد يومَي عمل من تحديد موعد التشغيل.', few: 'على بُعد {count} أيام عمل من تحديد موعد التشغيل.', many: 'على بُعد {count} يوم عمل من تحديد موعد التشغيل.', other: 'على بُعد {count} يوم عمل من تحديد موعد التشغيل.' }),
       wasDue: 'الآن، فقد كان موعد «{task}» {date}.',
       wasLate: 'الآن، فقد كان موعد «{task}» {date}، والمتوقّع {finish}، {late} إن سار الباقي حسب الخطة.',
       due: 'موعد «{task}» {date}، والمتوقّع {finish} إن سار الباقي حسب الخطة.',

@@ -8,7 +8,7 @@ const plural = (p: Plural): Plural => p;
  * shape. A matter is said in the words of its own project's Today (dayEn.ts); only what a row needs beside them is here.
  */
 export const allDayEn = {
-  when: { late: 'Late', today: 'Today', any: 'Any day' },
+  when: { late: 'Late', today: 'Today', by: 'By {date}', byDay: 'by {date}', any: 'Any day' },
   /** What wasn't counted, under the large thing. */
   lost: plural({ one: '{names} couldn’t be loaded, so what needs you there isn’t counted.', other: '{names} couldn’t be loaded, so what needs you there isn’t counted.' }),
   notLoaded: '{names} couldn’t be loaded',
@@ -21,7 +21,7 @@ export const allDayEn = {
   /** Which question is asked before the others. */
   first: 'First: {question}',
   askedBy: { today: '{name} asked today', on: '{name} asked on {date}' },
-  moves: { to: 'Moving them puts {name} on {date}', stays: 'Moving them leaves {name} on {date}' },
+  moves: { to: 'Moving them puts go-live on {date}', stays: 'Moving them leaves go-live on {date}' },
   /** A decision whose day to be looked back on has come. */
   look: 'How did a decision turn out?',
   sprint: {
@@ -63,8 +63,8 @@ export const allDayEn = {
     from: 'From {from}, for {to}',
     label: 'Does this lesson fit?',
     fits: 'Say if it fits',
-    answers: { useful: 'Useful', risk: 'Make it a risk', not_relevant: 'Not here' },
-    told: { useful: 'Kept as useful', risk: 'Now a risk', not_relevant: 'Won’t show here again' },
+    answers: { useful: 'Keep it', risk: 'Make it a risk', not_relevant: 'Not here' },
+    told: { useful: 'Kept for this project', risk: 'Now a risk', not_relevant: 'Won’t show here again' },
     openRisk: 'Open the risk',
   },
   archived: 'Due on an archived project',

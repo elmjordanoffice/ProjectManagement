@@ -52,8 +52,8 @@ describe('the managers’ matters', () => {
     const chain = l.matters.filter((m) => m.kind === 'chain');
     expect(chain).toHaveLength(1);
     expect(chain[0]!.kind === 'chain' && chain[0]!.tasks.map((t) => [t.name, t.daysLate])).toEqual([
-      ['Write the solution design document', 24],
       ['UX design and clickable prototype', 28],
+      ['Write the solution design document', 24],
     ]);
     expect(new Set(l.matters.map((m) => m.key)).size).toBe(l.matters.length);
   });
@@ -232,8 +232,8 @@ describe('Ask for a date', () => {
     const chain = async () => (await list('layla')).matters.find((m) => m.kind === 'chain');
     const before = await chain();
     expect(before && 'tasks' in before && before.tasks.map((t) => [t.name, t.needsDay, t.reached])).toEqual([
-      ['Write the solution design document', true, ['Yousef Karim']],
       ['UX design and clickable prototype', false, []],
+      ['Write the solution design document', true, ['Yousef Karim']],
     ]);
     expect(await p.api('layla').notHeard.askForDate.mutate({ projectId: P, taskIds: [planId('sdd'), planId('ux')] })).toEqual({ asked: [planId('sdd')], answerIds: [expect.any(String)], notReached: [], yours: [] });
     expect(await chain()).toBeUndefined();
@@ -270,11 +270,22 @@ describe('Ask for a date', () => {
     expect(await p.api('layla').notHeard.askForDate.mutate({ projectId: P, taskIds: [sdd] })).toEqual({ asked: [sdd], answerIds: [expect.any(String)], notReached: [], yours: [] });
   });
 
-  it('is the managers’ alone, and passes over work that is not late or is held up', async () => {
+  it('asks about work that is expected to miss its day too, before it is late', async () => {
+    const data = planId('data');
+    const piece = (await p.api('layla').commitments.list.query({ projectId: P })).commitments.find((c) => c.taskId === data)!;
+    expect([piece.overdue, piece.due < (await p.api('layla').plan.get.query({ projectId: P })).tasks.find((t) => t.id === data)!.expected!]).toEqual([false, true]);
+    // It is the client's to bring, so nobody is asked here until the manager says that they have asked.
+    expect(await p.api('layla').notHeard.askForDate.mutate({ projectId: P, taskIds: [data] })).toEqual({ asked: [], answerIds: [], notReached: [{ taskId: data, name: piece.name, owners: [{ name: 'Salma Rahman', ours: false }] }], yours: [] });
+    const { asked, answerIds } = await p.api('layla').notHeard.askForDate.mutate({ projectId: P, taskIds: [data], inPerson: true });
+    expect(asked).toEqual([data]);
+    await p.api('layla').notHeard.takeBack.mutate({ projectId: P, answerIds });
+  });
+
+  it('is the managers’ alone, and passes over work that is done or held up', async () => {
     for (const who of [...NOT_THE_MANAGERS, 'faris'] as const) {
       expect([who, await refusal(p.api(who).notHeard.askForDate.mutate({ projectId: P, taskIds: [planId('sdd')] }))]).toEqual([who, 'FORBIDDEN notAllowed']);
       expect([who, await refusal(p.api(who).notHeard.askedForDate.query({ projectId: P }))]).toEqual([who, 'FORBIDDEN notAllowed']);
     }
-    expect(await p.api('layla').notHeard.askForDate.mutate({ projectId: P, taskIds: [planId('review')], inPerson: true })).toEqual({ asked: [], answerIds: [], notReached: [], yours: [] });
+    expect(await p.api('layla').notHeard.askForDate.mutate({ projectId: P, taskIds: [planId('review'), planId('sponsor')], inPerson: true })).toEqual({ asked: [], answerIds: [], notReached: [], yours: [] });
   });
 });

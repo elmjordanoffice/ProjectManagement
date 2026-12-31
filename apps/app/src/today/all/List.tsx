@@ -1,9 +1,9 @@
 import { isValidElement, useState, type ReactElement, type ReactNode } from 'react';
 import { View } from 'react-native';
-import type { Matter, OpenQuestion, ProjectRole } from '@almodeer/domain';
+import { GUEST_PROJECT_ROLES, type Matter, type MatterPerson, type OpenQuestion, type ProjectRole } from '@almodeer/domain';
 import { interpolate, mineDayWords, personName } from '@almodeer/i18n';
 import type { TileSize } from '@almodeer/tokens';
-import { Act, Acts, Done, Facts, Go, LateRows, LeadFoot, LeadLine, Lines, NotSaved, Row, Rows, Second, SourceLink, Third, Tile, useLook, usePage, useRest, Words, type LeadLineProps, type Press, type SecondProps } from '../../kit';
+import { Act, Acts, Done, Facts, Go, LateRows, LeadFoot, LeadLine, Lines, NotSaved, Row, Rows, Second, SourceLink, Third, Tile, useLook, usePage, useRest, Words, type LateRow as LateLine, type LeadLineProps, type Press, type SecondProps } from '../../kit';
 import { PAGE_HREF } from '../../shell/navOrder';
 import type { Over } from '../day';
 import { useDayActs } from '../dayData';
@@ -40,14 +40,15 @@ export function FirstTile({ of, size }: { of: MatterOf; size: TileSize }) {
   const phone = layout === 'phone';
   const { matter, at, project } = of;
   // How late a thing is, it says itself; a day that is still to come stands beside whose it is.
-  const day: RowNote[] = matter.on && matter.state !== 'late' ? [{ words: at.all.day(matter) }] : [];
-  const whose = <View style={phone ? { marginTop: 14 } : { marginBottom: 8 }}>{notesOf([{ words: project.name, record: true }, ...day], rtl)}</View>;
+  const day: RowNote[] = matter.on && matter.state !== 'late' ? [{ words: at.all.byDay(matter.on) }] : [];
+  // Over a small phone's late tasks it would push the action under the tab bar.
+  const over = !phone || !isLate(matter);
+  const whose = <View style={over ? { marginBottom: phone ? 2 : 8 } : { marginTop: 14 }}>{notesOf([{ words: project.name, record: true }, ...day], rtl)}</View>;
   return (
     <Tile tone="lead" size={size}>
-      {phone ? null : whose}
+      {over ? whose : null}
       {isLate(matter) ? <LateFirst {...of} matter={matter} /> : <PlainFirst {...of} />}
-      {/* Over the rest it would push the action under a small phone's tab bar. */}
-      {phone ? whose : null}
+      {over ? null : whose}
     </Tile>
   );
 }
@@ -72,7 +73,7 @@ function LateFirst({ matter, project, visit, at, me }: MatterOf & { matter: Late
   return (
     <>
       <LeadLine {...lineOf(matter, at, 0)} />
-      <LateRows rows={tasks.slice(0, PROVED).map((t) => ({ id: t.taskId, who: faceOf(t.owners[0], me), name: t.name, days: t.daysLate, late: say.late(t.daysLate, t.milestone), since: say.known(t), open: opens.task(t.taskId) }))} />
+      <LateRows rows={tasks.slice(0, PROVED).map((t) => ({ id: t.taskId, who: faceOf(t.owners[0], me), name: t.name, days: t.daysLate, late: say.late(t.daysLate, t.milestone), since: phone ? say.known(t) : late.noteOf(t), open: opens.task(t.taskId) }))} />
       {late.failed}
       <LeadFoot done={late.said && { ...late.said, landing: matter.key }} apart={late.apart}>
         {late.said ? null : <Go arrow {...late.act} wide={phone} />}
@@ -85,25 +86,33 @@ function LateFirst({ matter, project, visit, at, me }: MatterOf & { matter: Late
 }
 
 function PlainFirst(of: MatterOf) {
-  const { matter, project, visit, at } = of;
+  const { matter, project, visit, at, me } = of;
   const { layout, rtl } = useLook();
-  const { say } = at;
+  const { all, say } = at;
+  const opens = useOpens()(project.id);
   const acts = useDayActs(project.id, at.today);
   const { said, waiting, ways, did, error } = useMatter(of, { leaves: false });
   const leave = leaving(matter, { acts, say });
   const phone = layout === 'phone';
   const [first, ...more] = ways;
+  const late = matter.kind === 'own' && matter.state === 'late' ? matter : null;
+  const guest = project.role !== null && GUEST_PROJECT_ROLES.includes(project.role);
   return (
     <>
       <LeadLine {...lineOf(matter, at, waiting.length)} />
-      <View style={{ marginTop: 14, gap: 2 }}>
-        {said.record ? (
-          <Words as="name" record="whole" heading={3} balance>
-            {said.name}
-          </Words>
-        ) : null}
-        {waiting[0] ? <FirstQuestion of={waiting[0]} at={at} /> : notesOf(said.notes, rtl)}
-      </View>
+      {late ? (
+        // Whoever is asked from outside doesn't read the plan, so the work itself opens where they answer.
+        <LateRows rows={[ownRow(late, { all, say, me, side: project.role === 'client_rep' ? 'client' : guest ? 'vendor' : 'internal', open: guest && first ? first.to : opens.task(late.commitment.taskId) })]} />
+      ) : (
+        <View style={{ marginTop: 14, gap: 2 }}>
+          {said.record ? (
+            <Words as="name" record="whole" heading={3} balance>
+              {said.name}
+            </Words>
+          ) : null}
+          {waiting[0] ? <FirstQuestion of={waiting[0]} at={at} /> : notesOf(said.notes, rtl)}
+        </View>
+      )}
       {error ? <NotSaved error={error} /> : null}
       <LeadFoot>
         {did ? (
@@ -131,6 +140,18 @@ function PlainFirst(of: MatterOf) {
     </>
   );
 }
+
+/** The reader's own late work, as the dark tile draws anybody's: the days it is late, who waits on it and who asked. */
+const ownRow = ({ commitment, askedBy, askedOn }: Extract<Matter, { kind: 'own' }>, { all, say, me, side, open }: Pick<RowAt, 'all' | 'say'> & { me: string; side: MatterPerson['side']; open: Press }): LateLine => ({
+  id: commitment.taskId,
+  who: faceOf({ name: me, side }, me),
+  name: commitment.name,
+  days: commitment.lateBy,
+  late: say.late(commitment.lateBy, commitment.milestone),
+  note: commitment.waiting ? all.waiting(commitment.waiting) : all.dueOf(commitment.due!, commitment.otherDue),
+  since: askedBy && askedOn ? all.askedByOf(askedBy, askedOn) : undefined,
+  open,
+});
 
 /** How many rows stand before the rest are asked for. */
 const SHOWN = 3;

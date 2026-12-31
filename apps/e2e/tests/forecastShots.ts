@@ -155,10 +155,10 @@ async function jabalSahrEightStretches(request: APIRequestContext): Promise<stri
 export function releaseChancesShots(): (ForecastShot & { project: (request: APIRequestContext) => Promise<string> })[] {
   const shows = (of: 'sprints' | 'flow') => async (page: Page, ar: boolean) => {
     const releases = page.getByTestId('health-releases');
-    // The sentence says of each sprint or stretch what it would mean; before there are enough of them it says that they are too few.
-    const [each] = wordsOf(ar).m.foresight.releases[of].split('{');
+    // What the chances assume stands once under the releases; before there are enough sprints or stretches it says that they are too few.
+    const [each] = wordsOf(ar).m.foresight.releases[of === 'flow' ? 'ifFlow' : 'ifSprints'].split('{');
     await finishReady(page);
-    await expect(releases.getByRole('listitem').filter({ hasText: within(each!) }).first()).toBeVisible();
+    await expect(releases.getByText(within(each!))).toBeVisible();
     await toTop(releases);
   };
   return [

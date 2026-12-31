@@ -11,7 +11,7 @@ import { likelyAfterDue, type ReleaseForecast } from './releaseForecast';
 export interface AgileRingRecords {
   /** Each release not delivered, with its forecast and its milestone's name, due date and clause (null for a release no milestone names). */
   releases: readonly { forecast: Pick<ReleaseForecast, 'releaseId' | 'name' | 'case' | 'likely' | 'milestoneId'>; due: string | null; source: string | null }[];
-  /** How many sprints have closed. */
+  /** How many sprints have closed; none in continuous flow. */
   closedSprints: number;
   /** Done items of closed sprints the product owner has neither accepted nor returned. */
   unanswered: readonly { id: string; name: string }[];
@@ -33,8 +33,10 @@ export function agileRingChecks(r: AgileRingRecords): Record<keyof typeof AGILE_
   const late = tied
     .filter((x) => likelyAfterDue(x.forecast, x.due))
     .map((x): RingItem => ({ kind: 'release', id: x.forecast.releaseId, name: x.forecast.name, likely: x.forecast.likely, due: x.due, source: x.source }));
+  // Whether anything can be said is the forecast's own answer: in continuous flow no sprint ever closes.
+  const unknown = tied.every((x) => x.forecast.case === 'too_early');
   return {
-    schedule: [check('releases_after_due', tied.length === 0 || r.closedSprints < 3 ? null : late, 'late')],
+    schedule: [check('releases_after_due', unknown ? null : late, 'late')],
     scope: [
       check('items_unanswered', r.closedSprints === 0 ? null : r.unanswered.map((i) => ({ kind: 'item', id: i.id, name: i.name })), 'attention'),
       check('items_without_criteria', r.activeSprint ? r.withoutCriteria.map((i) => ({ kind: 'item', id: i.id, name: i.name })) : null, 'attention'),

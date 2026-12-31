@@ -114,11 +114,13 @@ export const jiraEn = {
     other: '{count} dates couldn’t be read, such as “{example}”. Their items come in without them.',
   }),
 
-  /** "Import 24 items", the sheet's main action. */
-  import: plural({ one: 'Import 1 item', other: 'Import {count} items' }),
+  /** "Import 24 issues", the sheet's main action: epics and sub-tasks are among them, so they aren't all items. */
+  import: plural({ one: 'Import 1 issue', other: 'Import {count} issues' }),
   /** Under the main action while a choice is still to be made. */
   chooseFirst: 'Choose a column for each status, a release for each fix version and a kind for each other type first.',
   /** "2 choices left: 1 status and 1 fix version.", each part a link to its first row (jiraWords.ts). */
+  /** Beside the main action while it waits for them. */
+  choicesWait: 'It needs the choices above first',
   choicesLeft: plural({ one: '1 choice left:', other: '{count} choices left:' }),
   left: {
     statuses: plural({ one: '1 status', other: '{count} statuses' }),
@@ -127,7 +129,10 @@ export const jiraEn = {
   },
   /** The backlog's banner after an import, until it is dismissed or undone. */
   bannerDismiss: 'Dismiss',
-  imported: plural({ one: '1 item imported from Jira.', other: '{count} items imported from Jira.' }),
+  imported: plural({ one: '1 issue imported from Jira.', other: '{count} issues imported from Jira.' }),
+  /** Under it: what they are, and why the backlog's count grew by less. */
+  importedKinds: '{kinds}.',
+  importedToDo: plural({ zero: 'The backlog has no more to do than before.', one: 'The backlog has 1 more to do.', other: 'The backlog has {count} more to do.' }),
   undone: 'The import is undone.',
   cannotUndo: 'That import can no longer be undone: someone has worked on what it brought in since.',
   alreadyUndone: 'That import is undone already.',

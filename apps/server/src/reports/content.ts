@@ -143,7 +143,7 @@ export type StoredReasonWords =
   | { key: 'duty_missed'; items: { label: string; due: string; clause: string | null }[] }
   | { key: 'payment_overdue'; items: { due: string }[] }
   | { key: 'spent_over_budget'; amounts: { spentMinor: string; plannedMinor: string; currency: string; digits: number } | null }
-  | { key: 'likely_after_contract'; firstOn: string; likely: string | null; contract: string }
+  | { key: 'likely_after_contract'; firstOn: string; likely: string | null; contract: string; /** Counting from before, while no work leads to go-live: it was late, and has no likely finish now. */ unlinked?: true }
   | { key: 'cost_forecast_over'; firstOn: string; amounts: { forecastMinor: string; plannedMinor: string; currency: string; digits: number } | null }
   | { key: 'owed_work_at_risk'; firstOn: string; count: number };
 
@@ -230,7 +230,10 @@ export type ContentBlock =
   | { key: 'summary' }
   | {
       key: 'status';
-      /** Figure keys: status.word, status.since, forecast.likely, forecast.earliest, forecast.contract_date. */
+      /**
+       * Figure keys: status.word, status.since, forecast.likely, forecast.earliest, forecast.contract_date. No status.word and
+       * no status.since while the project has no status yet (packages/domain `noStatusYet`).
+       */
       figures: Record<string, string>;
       snapshotId: string | null;
       /** When the status was last recorded; null while the status pipeline has recorded none and code computed it here. */
@@ -242,7 +245,7 @@ export type ContentBlock =
       money: { currency: string; digits: number };
       reasons: StoredReasonWords[];
       forecast: {
-        case: 'range' | 'no_baseline' | 'too_early' | 'too_slow' | 'no_schedule' | 'finished';
+        case: 'range' | 'no_baseline' | 'too_early' | 'too_slow' | 'no_schedule' | 'unlinked' | 'finished';
         keyName: string | null;
         contractSource: string | null;
         pace: { doneDays: number; plannedDays: number; value: number } | null;
@@ -256,6 +259,8 @@ export type ContentBlock =
         done?: { on: string | null; days: number | null };
         /** Only while that milestone is delivered and waits for its party: the day, how many calendar days after its date, and whom it waits for. */
         delivered?: Delivered;
+        /** Only while no work leads to go-live: the day the open work ends. A client's report never says it. */
+        unlinked?: { workEnds: string | null };
         /** Only on work in sprints or in a flow that is too early to forecast: what can't be measured yet. */
         agile?: AgileForWords;
       };

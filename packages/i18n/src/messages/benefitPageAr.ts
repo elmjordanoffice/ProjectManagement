@@ -5,6 +5,7 @@ const plural = (p: Plural): Plural => p;
 
 /** The words of Benefits, of one benefit and of importing their values, in Arabic. */
 export const benefitPageAr: typeof benefitPageEn = {
+  liveBy: 'تُقاس المنافع بعد التشغيل المقرر في {date}',
   asList: 'عرضها كقائمة',
   all: plural({ one: 'منفعة واحدة', two: 'منفعتان', few: '{count} منافع', many: '{count} منفعةً', other: '{count} منفعة' }),
   more: plural({ one: 'منفعة أخرى', two: 'منفعتان أخريان', few: '{count} منافع أخرى', many: '{count} منفعةً أخرى', other: '{count} منفعة أخرى' }),
@@ -60,7 +61,13 @@ export const benefitPageAr: typeof benefitPageEn = {
     }),
   },
   add: 'إضافة منفعة',
-  first: 'تُسجَّل كل قيمة بعد انتهاء شهرها أو ربعها، ابتداءً من التشغيل.',
+  unset: plural({
+    one: 'لم تُحدَّد طريقة قياسها بعد',
+    two: 'لم تُحدَّد بعد طريقة قياس منفعتين',
+    few: 'لم تُحدَّد بعد طريقة قياس {count} منافع',
+    many: 'لم تُحدَّد بعد طريقة قياس {count} منفعةً',
+    other: 'لم تُحدَّد بعد طريقة قياس {count} منفعة',
+  }),
   none: 'هنا ما أُقيم المشروع من أجله: ما الذي يتحسن، وبأي قدر، ومتى. ويُقاس بعد التشغيل.',
   noneRead: 'تظهر المنفعة هنا متى أضافتها إدارة المشروع أو اعتمدتها.',
   next: {
@@ -79,20 +86,9 @@ export const benefitPageAr: typeof benefitPageEn = {
     several: plural({ one: 'منفعة واحدة', two: 'منفعتان', few: '{count} منافع', many: '{count} منفعةً', other: '{count} منفعة' }),
     record: 'تسجيلها',
     recordSaid: 'تسجيلها: {benefit}، {period}',
-    none: 'لا قيمة ولا مستهدف يحلّ موعده قريبًا.',
     more: plural({ one: 'موعد آخر في الجدول الكامل', two: 'موعدان آخران في الجدول الكامل', few: '{count} مواعيد أخرى في الجدول الكامل', many: '{count} موعدًا آخر في الجدول الكامل', other: '{count} موعد آخر في الجدول الكامل' }),
   },
   values: {
-    title: 'القيم',
-    last: plural({
-      one: 'آخر استيراد أضاف قيمة واحدة في {date} من {file}.',
-      two: 'آخر استيراد أضاف قيمتين في {date} من {file}.',
-      few: 'آخر استيراد أضاف {count} قيم في {date} من {file}.',
-      many: 'آخر استيراد أضاف {count} قيمةً في {date} من {file}.',
-      other: 'آخر استيراد أضاف {count} قيمة في {date} من {file}.',
-    }),
-    none: 'تُسجَّل القيم واحدةً واحدةً في صفحة كل منفعة، أو تُستورد من ملف.',
-    readers: 'يسجّل قيمَ المنفعة المسؤولُ عنها وإدارةُ المشروع.',
     import: 'استيراد القيم',
     table: 'الجدول الكامل',
     export: 'تصدير',
@@ -115,7 +111,6 @@ export const benefitPageAr: typeof benefitPageEn = {
     ask: 'السؤال عنها من جديد',
   },
   tiles: {
-    begin: 'ما الذي سيتحسن؟',
     stands: 'وضع كل منفعة',
     next: 'ما يأتي بعد ذلك',
     dates: 'المواعيد',
@@ -128,6 +123,7 @@ export const benefitPageAr: typeof benefitPageEn = {
 
   page: {
     name: 'المنفعة {label}',
+    liveBy: 'تُقاس بعد التشغيل المقرر في {date}',
     markedToday: 'سُجّلت اليوم · {name}',
     record: 'تسجيل قيمة {period}',
     recordOne: 'تسجيل قيمة',
@@ -168,7 +164,6 @@ export const benefitPageAr: typeof benefitPageEn = {
   },
   history: {
     title: 'مصدر كل قيمة',
-    none: 'لم تُسجَّل أي قيمة بعد.',
     before: '{period}، قبل بدء القياس',
     recorded: 'سُجّلت في {date}',
     imported: 'استُوردت في {date}',
@@ -337,12 +332,14 @@ export const benefitPageAr: typeof benefitPageEn = {
     before: 'استُورد هذا الملف من قبل في {date} · {name}.',
     adds: 'يُسجَّل من هذا الملف',
     changes: plural({
-      one: 'لإحدى فتراته قيمة أخرى مسجَّلة',
-      two: 'لفترتين منه قيمتان أخريان مسجَّلتان',
-      few: 'لـ{count} فترات منه قيم أخرى مسجَّلة',
-      many: 'لـ{count} فترةً منه قيم أخرى مسجَّلة',
-      other: 'لـ{count} فترة منه قيم أخرى مسجَّلة',
+      one: 'توجد قيمة مسجَّلة لإحدى الفترات',
+      two: 'توجد قيمتان مسجَّلتان لفترتين',
+      few: 'توجد قيم مسجَّلة لـ{count} فترات',
+      many: 'توجد قيم مسجَّلة لـ{count} فترةً',
+      other: 'توجد قيم مسجَّلة لـ{count} فترة',
     }),
+    recorded: 'المسجَّلة',
+    inFile: 'في الملف',
     same: plural({
       one: 'صف واحد مطابق لما سُجّل.',
       two: 'صفان مطابقان لما سُجّل.',
@@ -355,7 +352,6 @@ export const benefitPageAr: typeof benefitPageEn = {
     why: 'سبب التصحيح',
     whyMissing: 'يُذكر سبب التصحيح',
     left: 'لم يؤخذ به',
-    now: '{value} الآن',
     row: 'الصف {n}',
     more: plural({ one: 'عرض صف آخر', two: 'عرض صفين آخرين', few: 'عرض {count} صفوف أخرى', many: 'عرض {count} صفًا آخر', other: 'عرض {count} صف آخر' }),
     apply: plural({ one: 'استيراد قيمة واحدة', two: 'استيراد قيمتين', few: 'استيراد {count} قيم', many: 'استيراد {count} قيمةً', other: 'استيراد {count} قيمة' }),

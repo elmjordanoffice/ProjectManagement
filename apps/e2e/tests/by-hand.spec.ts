@@ -234,5 +234,6 @@ test('a deliverable that was added without its clause is given it from the full 
   await expect(form).toHaveCount(0);
   await expect(row).toContainText('4.1');
   const [fact] = await trpc<{ reviewStatus: string; added: { by: string | null } | null; citations: { clauseRef: string | null; quote: string }[] }[]>(page.request, 'reading.items', { projectId: DEMO.project }, 'query');
-  expect(fact).toMatchObject({ reviewStatus: 'corrected', added: { by: 'Layla Haddad' }, citations: [{ clauseRef: '4.1', quote: expect.stringContaining('the training materials') }] });
+  // Its clause was given and its words are as they were first typed, so it is confirmed, not corrected.
+  expect(fact).toMatchObject({ reviewStatus: 'confirmed', added: { by: 'Layla Haddad' }, citations: [{ clauseRef: '4.1', quote: expect.stringContaining('the training materials') }] });
 });

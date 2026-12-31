@@ -8,6 +8,7 @@ import { useLook } from '../kit/look';
 import { Target } from '../kit/Target';
 import { useFootRoom } from '../kit/Workbench';
 import { Heard, heardAs } from '../kit/Heard';
+import { begins } from '../kit/side';
 import { Words } from '../kit/Words';
 import { dayNumber } from '../plan/scale';
 import { washOf } from '../plan/todayState';
@@ -434,7 +435,7 @@ const TableRow = memo(function TableRow(p: TableRowProps) {
         return task.milestone ? said(w.milestone, 'mute') : said(w.count(w.days, task.duration));
       case 'after':
         return task.predecessors ? (
-          <Text {...domProps({ dir: 'ltr' })} style={{ ...faces.of('note', '400', 'en'), color: c.ink, textAlign: faces.dir === 'rtl' ? 'right' : 'left', fontVariant: ['tabular-nums'] }}>
+          <Text {...domProps({ dir: 'ltr' })} style={{ ...faces.of('note', '400', 'en'), color: c.ink, textAlign: begins(faces.dir === 'rtl'), fontVariant: ['tabular-nums'] }}>
             {task.predecessors}
           </Text>
         ) : null;

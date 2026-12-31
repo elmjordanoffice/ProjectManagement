@@ -1,6 +1,6 @@
 /** Where each check of the archive is settled: the paper it names, the task whose acceptance is missing, the page that holds the rest. */
 import type { ArchiveCheck as Check } from '@almodeer/domain';
-import { archivePageWords, interpolate, isolate, type Locale, type Messages } from '@almodeer/i18n';
+import { archivePageWords, interpolate, isolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
 import type { ArchiveCheck } from '../data';
 import { registerHref } from '../../registers/registerHref';
 
@@ -46,8 +46,15 @@ export function waysOf({ locale, m, hrefOf }: Of, { check, items }: CheckLine): 
   return ways[check]();
 }
 
-/** The checks as the page tells them: what is open, what is in place, answered ones first, and at the end what there was nothing of. */
-export function sorted(lines: readonly CheckLine[]): { open: CheckLine[]; settled: CheckLine[] } {
+/** The checks as the page tells them: what is open, what was left open with a reason, what is in place, and what there was nothing of. */
+export function sorted(lines: readonly CheckLine[]): { open: CheckLine[]; answered: CheckLine[]; inPlace: CheckLine[]; none: CheckLine[] } {
   const of = (state: CheckLine['state']) => lines.filter((l) => l.state === state);
-  return { open: of('gap'), settled: [...of('answered'), ...of('in_place'), ...of('nothing')] };
+  return { open: of('gap'), answered: of('answered'), inPlace: of('in_place'), none: of('nothing') };
+}
+
+/** What is still not kept though nothing is open, in the page's first words: signed copies by their number, or how many things in all. */
+export function leftWith(locale: Locale, answered: readonly CheckLine[]): string {
+  const { but } = archivePageWords(locale);
+  const [one, more] = answered;
+  return one?.check === 'signed_copy_missing' && !more ? pluralise(locale, but.signed_copy_missing, one.items.length) : pluralise(locale, but.other, answered.length);
 }

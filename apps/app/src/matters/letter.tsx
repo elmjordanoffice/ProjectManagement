@@ -18,7 +18,8 @@ export interface Letter {
   body: string;
 }
 
-export function useLetter(key: string, letter: Letter): { button: (as: Pick<MessageButtonProps, 'name' | 'as' | 'wide' | 'small'>) => ReactNode; panel: ReactNode } {
+/** `onSent`: what else is true once somebody has said that it went. */
+export function useLetter(key: string, letter: Letter, onSent?: () => void): { button: (as: Pick<MessageButtonProps, 'name' | 'as' | 'wide' | 'small'>) => ReactNode; panel: ReactNode; /** It is being read, in the place of whatever panel its button is in. */ reading: boolean } {
   const place = useKeptKey(`letter.${key}`);
   const written = JSON.stringify([letter.subject, letter.body]);
   const [mine, setMine] = useState<{ from: string; subject: string; body: string } | null>(null);
@@ -37,6 +38,7 @@ export function useLetter(key: string, letter: Letter): { button: (as: Pick<Mess
     setOpen(true);
   };
   return {
+    reading: open,
     button: (as) => (
       <MessageButton
         {...as}
@@ -67,6 +69,7 @@ export function useLetter(key: string, letter: Letter): { button: (as: Pick<Mess
         onSent={() => {
           keep(written);
           setOpen(false);
+          onSent?.();
         }}
       />
     ),

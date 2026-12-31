@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { benefitAmount, benefitCame, benefitPageWords, benefitWhen, interpolate, isolate, isolateName, pluralise, slipDay, type SlipReader } from '@almodeer/i18n';
-import { Act, Acts, Lines, Row, Rows, Second, Tile, TileActs, useRest, Words } from '../kit';
+import { Act, Acts, Lines, Row, Rows, Second, Tile, TileActs, useRest } from '../kit';
 import { composeStory, timelineOf, type Happened } from './compose';
 import type { BenefitSeen } from './contract';
 
@@ -29,7 +29,6 @@ export function Came({ seen: { today, benefit, history }, at, onCorrect }: { see
   return (
     <Tile name={w.title}>
       <View style={{ marginTop: 4, gap: 14 }}>
-        {story.length ? (
           <Rows label={w.title}>
             {shown.map(({ id, kind, for: on, value, happened }) => {
               const period = benefitWhen(at, measure.every, on);
@@ -45,9 +44,6 @@ export function Came({ seen: { today, benefit, history }, at, onCorrect }: { see
               );
             })}
           </Rows>
-        ) : (
-          <Words tone="mute">{w.none}</Words>
-        )}
         {shown.length < story.length ? (
           <Acts>
             <Act small onPress={() => rest(`came:${story[shown.length]!.id}`, () => setAll(true))}>

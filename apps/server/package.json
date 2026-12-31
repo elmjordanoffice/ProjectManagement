@@ -10,6 +10,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@better-auth/expo": "1.7.29",
     "@almodeer/ai": "workspace:*",
     "@almodeer/charts": "workspace:*",
     "@almodeer/db": "workspace:*",

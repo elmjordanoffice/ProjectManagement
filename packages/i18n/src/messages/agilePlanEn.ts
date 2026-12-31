@@ -33,10 +33,12 @@ export const agilePlanEn = {
     open: 'Add sprints',
     title: 'Add sprints',
     until: 'Until',
-    help: 'Sprints of {weeks} are laid back to back up to the day chosen.',
-    lastEnds: 'The last sprint laid out ends on {date}; the next starts with the week after it.',
-    lastEnded: 'The last sprint laid out ended on {date}; the next starts with the first week that begins on or after today.',
-    noneYet: 'No sprint is laid out yet; the first starts with the first week that begins on or after today.',
+    /** Beside the button while no day is chosen. */
+    dayFirst: 'Choose the day first',
+    /** The next one laid out, and how long each takes. */
+    help: '{sprint} starts on {date}. Each takes {weeks}, one after the other.',
+    whole: 'A sprint that starts by then is added whole.',
+    go: plural({ one: 'Add 1 sprint', other: 'Add {count} sprints' }),
     added: plural({ one: '1 sprint added.', other: '{count} sprints added.' }),
     noneFits: 'No sprint starts on or before {date}. Choose a later day.',
     /** Above the button, once a day is chosen: how many sprints it adds and where the first and last fall. */

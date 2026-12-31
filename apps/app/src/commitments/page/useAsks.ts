@@ -11,6 +11,14 @@ import type { Pieces } from './view';
 
 const together = (ids: readonly string[]) => [...ids].sort().join(' ');
 
+/** Which owners were asked for a day already, as whoever runs the project reads it. */
+export function useAskedForDate() {
+  const trpc = useTRPC();
+  const { project } = useSession();
+  const manages = useManages();
+  return useQuery(trpc.notHeard.askedForDate.queryOptions({ projectId: project?.id ?? '' }, { enabled: manages && !!project }));
+}
+
 /** Asking the owners of late work for a day, for the project manager and the co-manager. Null for anyone else, and on an archived project. */
 export function useAsks(w: CommitmentPageWords, pieces: Pieces): Asks | null {
   const trpc = useTRPC();
@@ -23,7 +31,7 @@ export function useAsks(w: CommitmentPageWords, pieces: Pieces): Asks | null {
   const { project } = useSession();
   const manages = useManages();
   const projectId = project?.id ?? '';
-  const askedFor = useQuery(trpc.notHeard.askedForDate.queryOptions({ projectId }, { enabled: manages && !!project }));
+  const askedFor = useAskedForDate();
   // What it failed with is said beside the button that was pressed, and what was asked is read again before the press ends.
   const kept = { meta: { saysWhy: true }, onSuccess: () => askedFor.refetch() };
   const ask = useMutation(trpc.notHeard.askForDate.mutationOptions(kept));
@@ -44,7 +52,9 @@ export function useAsks(w: CommitmentPageWords, pieces: Pieces): Asks | null {
       takeBack.reset();
       const input = { projectId, taskIds: [...ids], inPerson };
       void ask.mutateAsync(input).then(
-        ({ asked, answerIds }) => {
+        ({ asked: reached, answerIds }) => {
+          // Named in the order of the button that was pressed, as the page beside it names them.
+          const asked = ids.filter((id) => reached.includes(id));
           if (asked.length === 0) return;
           // Asked again after an Undo, it is another ask: the next Undo takes that one back.
           let written = answerIds;

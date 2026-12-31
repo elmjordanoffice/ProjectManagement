@@ -63,7 +63,9 @@ export const agileEn = {
     productOwnerLine: 'Orders the backlog and accepts finished work.',
     teamLead: 'Team lead',
     teamLeadLine: 'Keeps the sprints, the board and the team’s meetings going.',
-    client: 'The client in the sprints',
+    /** In continuous flow, which has no sprints. */
+    teamLeadLineFlow: 'Keeps the board and the team’s meetings going.',
+    client: 'The client’s part',
     clientTakesPart: 'The client takes part',
     ourSideOnly: 'Our side only',
     definitionOfDone: 'Definition of done',
@@ -87,7 +89,6 @@ export const agileEn = {
     /** "21 points chosen". */
     chosen: '{points} chosen',
     moreThanBest: 'More than any of the last three sprints finished.',
-    addSprintsUntil: 'Add sprints until {date}',
     runsInSprints: 'Runs in sprints',
     addPhaseInSprints: 'Add a phase that runs in sprints',
     plannedSprints: 'Planned sprints: {count}',
@@ -249,7 +250,7 @@ export const agileEn = {
     yours: 'Yours',
     makeTask: 'Make it a task in Sprint {number}',
     makeLesson: 'Make it a lesson',
-    lastTries: 'Last time’s tries',
+    lastTries: 'To try, from last time',
     tryStates: { done: 'Done', not_done: 'Not done yet', not_made: 'Not made a task' },
     sentence: '{helped} helped, {heldBack} held us back, {try} to try.',
   },
@@ -318,7 +319,7 @@ export const agileEn = {
     clientAsked: 'A request for something new: {text}',
     newlyShared: { item: 'Shared with you: {name}.', epic: 'Shared with you: {name} and the stories in it.', release: 'Shared with you: {name} and the items in it.' },
     itemStuck: 'Stuck on the stand-up: {item}.',
-    ruleChanged: 'How the status is set changed on {date}: version {version} of the rule.',
+    ruleChanged: 'The rule that sets the status changed.',
   },
 
   readiness: {

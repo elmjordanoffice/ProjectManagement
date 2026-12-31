@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { usePathname } from 'expo-router';
+import { usePathname } from '../lib/here';
 import { useLook } from '../kit/look';
 import { useSaid } from '../plan/said';
 import { useToast } from '../ui';

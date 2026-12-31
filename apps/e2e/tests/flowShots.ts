@@ -1,5 +1,5 @@
 import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
-import { approachName, dayWords, flowOverTimeSoFar, flowOverTimeTitle, healthPageWords, itemAgeTitle, settingsPageWords, sprintPageWords } from '@almodeer/i18n';
+import { approachName, dayWords, flowOverTimeSoFar, flowOverTimeTitle, flowRetrospectiveName, healthPageWords, itemAgeTitle, settingsPageWords, sprintPageWords } from '@almodeer/i18n';
 import { lastLookedAgo } from './database-clock';
 import { trpc, USERS, whole } from './helpers';
 import { DEMO_DAY, ensureJabalFlow, FLOW_MOVES, JABAL_SAHR, moveItem } from './jabal-sahr';
@@ -9,9 +9,8 @@ import { moveDay } from './wadi-ghaim';
 /**
  * The screenshot matrix's shots of step 3f-b's continuous flow and converting (docs/delivery-and-agile.md
  * sections 14 and 15), on Jabal Sahr clinics booking as the journeys leave it on Wednesday 17 March
- * 2027: Run → Flow's board, what each column held and what has been in progress longest; the project's
- * way of working and what changing it would move; and, on Run → Tasks, the sprints kept read-only "From when the project worked in sprints",
- * one of them opened. The project is made the first time a shot needs it. The views' states before
+ * 2027: Run → Flow's board, what each column held and what has been in progress longest; and the project's
+ * way of working and what changing it would move. The project is made the first time a shot needs it. The views' states before
  * enough has moved are on two projects of their own, in continuous flow from the start.
  */
 export interface FlowShot {
@@ -53,15 +52,6 @@ async function changeOpened(page: Page, ar: boolean): Promise<Locator> {
   const panel = page.getByRole('dialog', { name: settingsPageWords(localeOf(ar)).way.title });
   await expect(panel.getByRole('radio').first()).toBeVisible();
   return panel;
-}
-
-/** What a sprint kept from before looks like in the list of tasks, at the middle of the picture. */
-async function keptSprints(page: Page, ar: boolean): Promise<Locator> {
-  await whole(page, wordsOf(ar).m.nav.tasks);
-  const kept = page.getByTestId('kept-sprints');
-  await expect(kept.getByRole('listitem').first()).toBeVisible();
-  await toCentre(kept);
-  return kept;
 }
 
 const project = (request: APIRequestContext) => ensureJabalFlow(request);
@@ -165,6 +155,23 @@ async function historyProject(request: APIRequestContext): Promise<string> {
 
 const history = (request: APIRequestContext) => historyProject(request);
 
+/** The same project with its first retrospective of continuous flow started and three notes in it, once. */
+async function withRetrospective(request: APIRequestContext): Promise<string> {
+  const projectId = await historyProject(request);
+  type Retro = { retrospective: { id: string }; counts: unknown };
+  const first = () => trpc<Retro>(request, 'retrospective.flowGet', { projectId, number: 1 }, 'query');
+  if (await first().catch(() => null)) return projectId;
+  await trpc(request, 'flow.startRetrospective', { projectId }, 'mutation');
+  const { retrospective } = await first();
+  for (const [list, text] of [
+    ['helped', 'One screen at a time, finished before the next is begun.'],
+    ['held_back', 'The insurer answers questions once a week.'],
+    ['try', 'Send the insurer every open question on Sunday.'],
+  ] as const)
+    await trpc(request, 'retrospective.addNote', { projectId, retrospectiveId: retrospective.id, list, text }, 'mutation');
+  return projectId;
+}
+
 /** Qamar patient portal, the demo's project run step by step, for the preview of converting to Mixed; nothing is converted. */
 async function qamar(request: APIRequestContext): Promise<string> {
   await ensureJabalFlow(request);
@@ -238,19 +245,6 @@ export function flowShots(): FlowShot[] {
         await expect(panel.getByTestId('convert-preview')).toBeVisible();
       },
     },
-    { name: 'kept-sprints', signedIn: true, as: 'layla', path: '/run/tasks?view=list', project, ready: async (p, ar) => void (await keptSprints(p, ar)) },
-    {
-      // One of the sprints kept, opened: what it planned and did, its review and its retrospective, read-only.
-      name: 'kept-sprint-record',
-      signedIn: true,
-      as: 'layla',
-      path: '/run/tasks?view=list',
-      project,
-      ready: async (p, ar) => {
-        await (await keptSprints(p, ar)).getByText(ar ? /^الدورة 1/ : /^Sprint 1/).first().click();
-        await expect(p.getByRole('dialog').getByTestId('kept-sprint-record')).toBeVisible();
-      },
-    },
     // The three views before anything has moved, on a project made in continuous flow: nothing on the board yet.
     {
       name: 'flow-board-empty',
@@ -258,7 +252,7 @@ export function flowShots(): FlowShot[] {
       as: 'layla',
       path: '/run/flow',
       project: empty,
-      ready: (p, ar) => flow(p, ar, (main) => main.getByText(wordsOf(ar).m.flow.board.empty, { exact: true })),
+      ready: (p, ar) => flow(p, ar, (main) => main.getByText(wordsOf(ar).m.flow.board.empty.title, { exact: true })),
     },
     { name: 'flow-over-time-empty', signedIn: true, as: 'layla', path: '/run/flow?view=over-time', project: empty, ready: (p, ar) => notDrawn(p, ar, 0) },
     {
@@ -287,6 +281,20 @@ export function flowShots(): FlowShot[] {
       path: '/run/flow?view=age',
       project: history,
       ready: (p, ar) => flow(p, ar, (main) => main.getByRole('listitem').filter({ hasText: wordsOf(ar).m.flow.age.older })),
+    },
+    // The stand-up of work in continuous flow, a tab of the page itself.
+    { name: 'flow-standup', signedIn: true, as: 'layla', path: '/run/flow?view=standup', project, ready: (p, ar) => flow(p, ar, (main) => main.getByRole('heading', { level: 2 })) },
+    // A retrospective of continuous flow, which is held every four weeks and belongs to no sprint.
+    {
+      name: 'flow-retrospective',
+      signedIn: true,
+      as: 'layla',
+      path: '/run/flow/retrospective/1',
+      project: withRetrospective,
+      ready: async (p, ar) => {
+        await whole(p, flowRetrospectiveName(localeOf(ar), 1));
+        await expect(p.getByRole('main').getByText('The insurer answers questions once a week.')).toBeVisible();
+      },
     },
     // The forecast by the week (section 14.4): drawn with five weeks of finished items, and too early on Jabal Sahr clinics booking.
     { name: 'flow-forecast', signedIn: true, as: 'layla', path: '/report/health?ring=schedule', project: history, ready: (p, ar) => releases(p, ar, false) },

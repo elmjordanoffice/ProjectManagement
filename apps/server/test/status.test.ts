@@ -292,6 +292,9 @@ describe('the rings and the confidence trend stay with the managers', () => {
     expect({ attention: by.governance!.attention, noData: by.governance!.noData }).toEqual({ attention: 0, noData: 1 });
     expect({ attention: by.scope!.attention, noData: by.scope!.noData }).toEqual({ attention: 0, noData: 3 });
     expect({ attention: by.schedule!.attention, noData: by.schedule!.noData }).toEqual({ attention: 4, noData: 2 });
+    // Annex B says 15 May, a Saturday: the date counts by the working day before it, and says both.
+    const dates = by.schedule!.checks.find((c) => c.key === 'dates_expected_missed')!.items;
+    expect(dates.flatMap((d) => (d.off ? [[d.name, d.date, d.off]] : []))).toEqual([['Production environment ready', '2027-05-13', { on: '2027-05-15', by: '2027-05-13', holiday: false }]]);
     expect(states('schedule')).toEqual({
       dates_missed: 'late',
       dates_expected_missed: 'attention',

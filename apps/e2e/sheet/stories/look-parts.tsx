@@ -326,15 +326,15 @@ function Times() {
             <MoveBars
               today={TODAY}
               rows={[
-                { id: 'a', was: ['2027-01-21', '2027-02-10'], now: ['2027-03-10', '2027-03-21'], holds: true },
-                { id: 'b', was: ['2027-01-25', '2027-02-14'], now: ['2027-03-10', '2027-03-17'], holds: true },
+                { id: 'a', was: ['2027-01-21', '2027-02-10'], now: ['2027-03-10', '2027-03-21'] },
+                { id: 'b', was: ['2027-01-25', '2027-02-14'], now: ['2027-03-10', '2027-03-17'] },
                 { id: 'c', was: ['2027-02-28', '2027-02-28'], now: ['2027-04-04', '2027-04-04'] },
               ]}
               said={say('Three tasks, before and after they are moved', 'ثلاث مهام، قبل نقلها وبعده')}
             />
           }
         >
-          <Words tone="mute">{say('Moving them, and what follows, takes go-live from 22 August to 26 September.', 'نقلها مع ما يليها ينقل التشغيل من 22 أغسطس إلى 26 سبتمبر.')}</Words>
+          <Words tone="mute">{say('Moving them, and what follows, takes go-live in the plan from 22 August to 26 September.', 'نقلها مع ما يليها ينقل التشغيل في الخطة من 22 أغسطس إلى 26 سبتمبر.')}</Words>
         </WithDrawing>
         <TileActs>
           <Second {...press}>{say('Move 24 tasks', 'نقل 24 مهمة')}</Second>

@@ -10,10 +10,11 @@ const piece = (id: string, over: Partial<Piece> = {}): Piece =>
   ({ id, name: id, row: Number(id), milestone: false, owners: [], due: '2027-04-01', otherDue: null, owesNoDay: false, lands: null, doneOn: null, start: '2027-03-01', finish: '2027-04-01', percent: 0, group: 'open', state: 'open', lateBy: 0, waitsFor: [], delivered: null, should: false, underway: false, reason: null, plannedAfter: 0, downstream: 0, before: [], after: [], owedTo: null, word: null, ...over }) as Piece;
 const late = (id: string, downstream: number, over: Partial<Piece> = {}) => piece(id, { state: 'late', group: 'own', due: '2027-02-14', lateBy: 24, downstream, ...over });
 const done = (id: string, doneOn: string | null) => piece(id, { state: 'done', group: 'kept', due: doneOn ?? '2027-01-20', doneOn });
-const at = (all: Piece[]) => ({ all, today: TODAY, byId: new Map(all.map((c) => [c.id, c])) });
+/** Today's order of late work is the domain's; here the pieces stand in it with the last number first. */
+const at = (all: Piece[]) => ({ all, today: TODAY, byId: new Map(all.map((c) => [c.id, c])), lateOrder: (a: { id: string }, b: { id: string }) => b.id.localeCompare(a.id) });
 
 describe('what Run opens with', () => {
-  it('puts first what holds the most, never what is the latest, and apart what is only late behind it', () => {
+  it('puts first what is late by itself, in the order that Today names it, and apart what is only late behind it', () => {
     const past = pastTheirDates(at([late('1', 2, { lateBy: 90 }), late('2', 19), late('3', 4, { group: 'behind', due: '2027-02-28' }), late('5', 0, { group: 'behind', due: '2027-02-21' }), piece('4')]));
     expect(past.first.map((c) => c.id)).toEqual(['2', '1']);
     expect(past.behind.map((c) => c.id)).toEqual(['5', '3']);

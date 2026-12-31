@@ -1015,13 +1015,29 @@ describe('the client answers in the app', () => {
       expect(await asks()).toEqual([{ ...told, things: [] }]);
       await actAs(q, U.layla.id);
       expect(await asks()).toEqual([]);
+      const handed = await fact(q, 'deliverable', { title: 'Solution design document' }, { quote: null });
       await q(
         `insert into record_link (id, org_id, project_id, from_type, from_fact_id, from_fact_key, from_fact_hash, from_fact_label, to_type, to_id, relation, created_by)
          values (gen_random_uuid(), $1, $2, 'deliverable', $3, 'k', $4, 'Solution design document', 'plan_task', $5, 'related', $6)`,
-        [DEMO.org, DEMO.project, f.criterion.id, 'a'.repeat(64), planId('m2'), U.layla.id],
+        [DEMO.org, DEMO.project, handed.id, handed.hash, planId('m2'), U.layla.id],
       );
       await actAs(q, U.salma.id);
       expect(await asks()).toEqual([{ ...told, things: ['Solution design document'] }]);
+      // So is one that nobody tied but whose own date is the milestone's end, and not one that is due some days after it.
+      await actAs(q, U.layla.id);
+      for (const [title, days] of [['Annex B, completed', 0], ['Lessons of the design', 5]] as const) {
+        const due = await fact(q, 'deliverable', { title }, { quote: null });
+        await q(
+          `insert into due_rule (id, org_id, project_id, mode, label, owed_by, source, fact_fact_id, fact_fact_key, fact_fact_hash, fact_fact_label,
+             anchor, anchor_task_id, offset_n, offset_unit, offset_direction, confirmed_by, confirmed_on)
+           values (app.uuidv7(), $1, $2, 'once', $7, 'supplier', 'fact', $3, $4, $5, $7, 'task_finish', $6, $8, 'calendar_days', 'after', app.user_id(), $9)`,
+          [DEMO.org, DEMO.project, due.id, due.key, due.hash, planId('m2'), title, days, TODAY],
+        );
+      }
+      await actAs(q, U.salma.id);
+      expect(await asks()).toEqual([{ ...told, things: ['Annex B, completed', 'Solution design document'] }]);
+      // The rule itself, which Scope and quality reads by, tells her nothing.
+      expect(await q('select * from app.deliverable_tasks($1)', [DEMO.project])).toEqual([]);
       // An answer cannot come before the delivery.
       await expect(answer(q, id, 2, true, null, '2027-03-09')).rejects.toThrow(/check constraint/);
       expect((await answer(q, id, 2, true, 'Accepted at the steering meeting.', '2027-03-12'))[0]!.v).toBe(3);

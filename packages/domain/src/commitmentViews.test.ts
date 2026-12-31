@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { holdingUp, inTheWayOf, promisesOf, shouldHaveStarted } from './commitmentViews';
+import { holdingUp, promisesOf, shouldHaveStarted } from './commitmentViews';
 import { buildCommitments, type CommitmentLinkInput, type CommitmentTaskInput } from './commitments';
 import { waitingOnOf } from './trouble';
 
@@ -42,27 +42,8 @@ describe('a milestone delivered and waiting for its party', () => {
     ],
     [['a', 'd'], ['d', 'e']],
   );
-  it('asks nobody for a day', () => {
-    expect(inTheWayOf(waiting, 'tariq')).toBeNull();
-  });
   it('is not held up by the work before it, and what waits for it waits for an answer', () => {
     expect(ids(holdingUp(waiting).behind)).toEqual([]);
-  });
-});
-
-describe('whom to ask', () => {
-  it('asks whoever holds the first late task on the way, never the person who waits for it', () => {
-    expect(inTheWayOf(list, 'layla')).toMatchObject({ taskId: 'a', owners: ['yousef'], own: false });
-    expect(inTheWayOf(list, 'tariq')).toMatchObject({ taskId: 'a', own: false });
-  });
-
-  it('says a person’s own late work is theirs', () => {
-    expect(inTheWayOf(list, 'dana')).toMatchObject({ taskId: 'b', owners: ['dana'], daysLate: 28, own: true });
-  });
-
-  it('asks nobody for a person with nothing late before them', () => {
-    expect(inTheWayOf(list, 'lina')).toBeNull();
-    expect(inTheWayOf(list, 'hana')).toBeNull();
   });
 });
 

@@ -12,10 +12,10 @@ import { Act, Acts, Go, NotSaved, Paper, useLook, Words } from '../../kit';
 import { openFileLink } from '../../lib/files';
 import { asksForFile } from '../../lib/query';
 import { useTRPCClient } from '../../lib/trpc';
+import { Arriving } from '../../links/Arriving';
 import { Gone, OtherLanguage } from '../../links/Gone';
 import { Note } from '../../links/giving';
 import { useOpenOnce } from '../../links/useOpenOnce';
-import { Launch } from '../../shell/Launch';
 import { useDocumentTitle } from '../../ui';
 import { downloadProblem, whyNoFile } from './fileProblem';
 import { packHref } from './Given';
@@ -29,7 +29,7 @@ export function PackLink({ token }: { token: string }) {
   const { data, failed, waits, again } = useOpenOnce(() => client.closurePack.openLink.mutate({ token }));
   const shown = data?.available ? data : null;
   useDocumentTitle(shown && messages(locale).closure.document.heading, data?.organisation);
-  if (waits) return <Launch />;
+  if (waits) return <Arriving />;
   if (!shown) return <Gone organisation={data?.organisation ?? null} failed={failed} onAgain={again} />;
   return <Handed token={token} shown={shown} />;
 }
@@ -99,6 +99,7 @@ function Handed({ token, shown }: { token: string; shown: Shown }) {
     >
       <PackSheet
         sheet={shown.sheet}
+        logo={shown.logo}
         covers={shown.covers}
         language={language}
         letter={shown.documents.find((d) => d.language === language)?.letter.sentences.map((s) => s.text) ?? []}

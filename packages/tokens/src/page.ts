@@ -81,7 +81,7 @@ export const marks = {
   tick: { pitch: 6, width: 2, tall: 22, short: 14, off: 7, most: 45 },
   stone: { flat: [16, 10], risen: [13, 14], upright: [10, 16], gap: 5 },
   /** `tile` is for a row of a tile, `close` for those that stand over each other in one. */
-  face: { large: 64, medium: 48, tile: 44, phone: 40, close: 36, small: 32 },
+  face: { large: 64, medium: 48, tile: 44, phone: 40, close: 36, small: 32, pair: 26 },
   bar: { height: 6, thick: 10 },
   line: { past: 5, pace: 4, plan: 2.25, contract: 1.5, hair: 1 },
 } as const;

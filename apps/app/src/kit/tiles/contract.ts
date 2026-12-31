@@ -27,6 +27,8 @@ export interface PageHeadProps {
   stands?: string;
   /** Quieter, under it: the greeting and the date, or what a forecast rests on. */
   line?: string;
+  /** The line is on its way: its room is kept, so nothing under it moves once it has come. */
+  awaits?: boolean;
   /** The way back, before the title. */
   back?: ReactNode;
   /** The question field. It opens Deputy; on a phone Deputy's own button stands beside the tab bar, so it isn't there. */
@@ -41,6 +43,8 @@ export interface ComingProps {
   back?: ReactNode;
   /** Under the title: the way to the page's other views, which is there whether this one comes or not. */
   views?: ReactNode;
+  /** The tiles it will have, where they aren't one large with one beside it and two under them. */
+  tiles?: readonly { size: TileSize; height: number }[];
   /** What went wrong. */
   failed: unknown;
   onRetry: () => void;
@@ -233,7 +237,7 @@ export interface SumBarProps {
 
 /** `TrackBars`: how much of each there is, on a track of the whole. Two stand beside each other where the tile is wide. */
 export interface TrackBarsProps {
-  rows: readonly { id: string; name: string; /** "288,000 of 480,000". */ amount: string; /** Of the whole, 1 being all of it; null where it has no end, and then there is no bar. */ share: number | null; is?: 'done' | 'late' | 'risk'; open?: Press }[];
+  rows: readonly { id: string; name: string; /** "288,000 of 480,000". */ amount: string; /** Of the whole, 1 being all of it; null where it has no end, and then there is no bar. */ share: number | null; is?: 'done' | 'late' | 'risk'; /** What the bar runs between, under its two ends. */ ends?: readonly [from: string, to: string]; open?: Press }[];
   none: string;
 }
 
@@ -250,7 +254,7 @@ export interface PinGridProps {
 /** `MoveBars`: tasks where they stood, and where they go. The first ones are the ones that hold the rest. */
 export interface MoveBarsProps {
   today: Day;
-  rows: readonly { id: string; was: Span; now: Span; holds?: boolean }[];
+  rows: readonly { id: string; was: Span; now: Span }[];
   said: string;
 }
 

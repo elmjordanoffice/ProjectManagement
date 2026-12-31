@@ -6,6 +6,7 @@
  */
 import { z } from 'zod';
 import type { ArchiveItemType } from './archive';
+import { ReportContentLogo } from './reportDelivery';
 
 /** An item's type in a pack: the archive index's types, a task's file counted once it is kept in the archive. */
 export const PACK_ITEM_TYPES = ['source', 'file', 'plan', 'outgoing', 'task_file'] as const;
@@ -79,6 +80,9 @@ export const PackAcceptance = z.object({
 });
 export type PackAcceptance = z.infer<typeof PackAcceptance>;
 
+/** The longest reason for a late milestone, in characters. */
+export const PACK_LATE_WHY = 500;
+
 export const PackMilestone = z.object({
   id,
   name: z.string().min(1).max(300),
@@ -90,12 +94,23 @@ export const PackMilestone = z.object({
   done: z.boolean().optional(),
   /** The day it was done; null while it is not, and when no day is recorded. */
   doneOn: day.nullable(),
+  /** Why it was delivered after its day, as a manager words it for the party. */
+  lateWhy: z.string().min(1).max(PACK_LATE_WHY).optional(),
   acceptance: PackAcceptance,
 });
 export type PackMilestone = z.infer<typeof PackMilestone>;
 
 /** Whether a pack's milestone is done, with or without a day recorded for it. */
 export const packMilestoneDone = (m: Pick<PackMilestone, 'done' | 'doneOn'>): boolean => m.done ?? m.doneOn !== null;
+
+/**
+ * Days from the day a milestone was due to the day it was delivered: more than none is late, fewer is early. Nothing where a day is
+ * missing, or where the contract gives two and nobody has settled which it is late against. It is counted to the day it was
+ * delivered, never to the day it was accepted.
+ */
+export function packLateBy(m: { dueOn: string | null; dueOr?: unknown; doneOn: string | null }): number | null {
+  return m.dueOn && !m.dueOr && m.doneOn ? Math.round((Date.parse(m.doneOn) - Date.parse(m.dueOn)) / 86_400_000) : null;
+}
 
 export const PackItem = z.object({
   type: z.enum(PACK_ITEM_TYPES),
@@ -173,6 +188,8 @@ export const ClosurePackContent = z.object({
   kind: z.literal('closure_pack'),
   number: z.number().int().positive(),
   organisation: z.string().min(1).max(300),
+  /** The organisation's logo as it was when the pack was approved. A draft has none of its own: it is shown with the one there now. */
+  logo: ReportContentLogo.nullable().optional(),
   project: z.object({ name: z.string().min(1).max(300), code: z.string().max(40) }),
   party: z.object({ id, name: z.string().min(1).max(300) }),
   /** The agreement's title, as the contract source is titled. */

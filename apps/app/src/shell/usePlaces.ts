@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import type { ScrollView } from 'react-native';
-import { useGlobalSearchParams, usePathname } from 'expo-router';
+import { useGlobalSearchParams, usePathname } from '../lib/here';
 import { PUT } from '../kit/frame/folding';
 import { AT_LAST, COMES, FRAMES, onHand, stays } from '../kit/parts/stays';
 import { cameFrom } from '../kit/parts/wayBack';

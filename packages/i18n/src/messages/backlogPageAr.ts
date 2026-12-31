@@ -19,9 +19,17 @@ export const backlogPageAr: typeof backlogPageEn = {
   empty: { title: 'قائمة العمل فارغة', words: 'ينتظر هنا ما سيعمل عليه الفريق، بالترتيب الذي سيُنجز به.', add: 'إضافة أول بند' },
   release: { early: 'من المبكر تحديد موعده', due: 'الاستحقاق {date}', dueBy: 'الاستحقاق {date}، {clause}', after: 'المتوقَّع بعد موعده' },
 
-  groups: { notInSprint: 'خارج الدورات', all: 'بالترتيب', done: 'المنجز', none: 'لا شيء فيها بعد' },
-  seen: 'يراها {party}',
-  seenMostly: 'يراها {party}، إلا ما كُتب عنده غير ذلك',
+  groups: {
+    notInSprint: 'خارج الدورات',
+    all: 'بالترتيب',
+    done: 'المنجز',
+    none: 'لا شيء فيها بعد',
+    left: plural({ one: 'بقي بند واحد', two: 'بقي بندان', few: 'بقيت {count} بنود', many: 'بقي {count} بندًا', other: 'بقي {count} بند' }),
+  },
+  noRelease: 'لا إصدار بعد.',
+  sizes: 'الرقم على البند هو تقديره بالنقاط.',
+  seen: 'البنود ظاهرة لدى {party}',
+  seenMostly: 'البنود ظاهرة لدى {party}، إلا ما كُتب عنده غير ذلك',
   typing: {
     name: 'اسم البند',
     bug: 'ما الذي لا يعمل',
@@ -48,7 +56,6 @@ export const backlogPageAr: typeof backlogPageEn = {
     moved: 'نُقل: {name}',
     put: 'في {sprint}: {name}',
     taken: 'أصبح خارج الدورات: {name}',
-    seen: 'يراه {party}',
     unseen: 'لا يراه {party}',
     jira: 'من Jira، {key}',
     accepted: 'مقبول',
@@ -56,6 +63,7 @@ export const backlogPageAr: typeof backlogPageEn = {
 
   epics: {
     most: 'معظمه في {release}',
+    all: 'كله في {release}',
     none: { title: 'لا محور بعد', words: 'المحور عمل كبير يُقسَّم إلى بنود.' },
     empty: 'لا شيء فيه بعد.',
     name: 'اسم المحور',
@@ -75,12 +83,13 @@ export const backlogPageAr: typeof backlogPageEn = {
     likelyOnly: 'المتوقَّع {date}',
   },
 
-  jira: { jump: 'الذهاب إلى', dates: { deadlines: 'تصبح مواعيد نهائية', left: 'تُترك' } },
+  jira: { jump: 'الذهاب إلى', dates: { deadlines: 'تصبح مواعيد نهائية', left: 'تبقى في Jira' } },
 
   one: {
     back: 'الإصدارات',
     change: 'تغيير الإصدار',
     deliver: 'تسجيل تسليم {release}',
+    nothingDone: 'لم يُنجز شيء منه بعد',
     title: { points: 'النقاط المنجزة', items: 'بنود العمل المنجزة' },
     done: 'أُنجز {n}',
     changed: '{now}، بدلًا من {was}',
@@ -88,8 +97,11 @@ export const backlogPageAr: typeof backlogPageEn = {
     today: 'اليوم',
     outline: 'المفرَّغ: ما بقي بالوتيرة الحالية.',
     how: 'كيف حُسب هذا',
-    facts: { milestone: 'المَعلَم', due: 'الاستحقاق', planned: 'المخطَّط', owed: 'مستحق لـ', done: 'المنجز', left: 'ما زال مفتوحًا', delivered: 'سُلِّم في' },
+    facts: { milestone: 'المَعلَم', due: 'الاستحقاق', planned: 'المخطَّط', owed: 'يُسلَّم إلى', done: 'المنجز', left: 'ما زال مفتوحًا', delivered: 'سُلِّم في' },
     noDay: 'بلا موعد بعد',
+    plannedAfter: plural({ one: '{date}، والمتوقَّع بعده بيوم واحد', two: '{date}، والمتوقَّع بعده بيومين', few: '{date}، والمتوقَّع بعده بـ{count} أيام', many: '{date}، والمتوقَّع بعده بـ{count} يومًا', other: '{date}، والمتوقَّع بعده بـ{count} يوم' }),
+    plannedBefore: plural({ one: '{date}، والمتوقَّع قبله بيوم واحد', two: '{date}، والمتوقَّع قبله بيومين', few: '{date}، والمتوقَّع قبله بـ{count} أيام', many: '{date}، والمتوقَّع قبله بـ{count} يومًا', other: '{date}، والمتوقَّع قبله بـ{count} يوم' }),
+    amount: '{done} من {total}',
     epics: 'ما فيه',
     noEpic: 'خارج المحاور',
     none: 'لم يُخطَّط له شيء بعد. يُختار الإصدار في بند العمل نفسه.',
@@ -116,10 +128,11 @@ export const backlogPageAr: typeof backlogPageEn = {
   shared: {
     line: 'ما يراه {party}',
     none: { title: 'لم يُشارَك شيء مع {party} بعد', words: 'تظهر البنود هنا حين تعرضها عليك إدارة المشروع.' },
-    order: 'ترتيبك ينقل هذه البنود بين أماكنها نفسها.',
+    order: 'ترتيبها هنا هو الترتيب المطلوب لإنجازها.',
     done: 'أُنجز {done} من {scope}',
     ask: 'طلب شيء جديد',
     what: 'ما الذي تودّه؟',
+    sayWhat: 'يلزم أولًا كتابة المطلوب',
     goes: 'يصل إلى إدارة المشروع، ويُقارَن بالعقد قبل أن يُضاف شيء.',
     send: 'إرسال',
     sent: 'أُرسل إلى إدارة المشروع',

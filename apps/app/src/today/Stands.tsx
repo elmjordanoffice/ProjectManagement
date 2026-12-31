@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { TileSize } from '@almodeer/tokens';
 import { calendarDaysBetween } from '@almodeer/domain';
-import { deliveryWords, finishedText, goLiveSaid, interpolate, slipDay, slipSum, slipWords } from '@almodeer/i18n';
+import { deliveryWords, finishedText, goLiveSaid, interpolate, slipDay, slipNoDay, slipSum, slipWords } from '@almodeer/i18n';
 import { Figure, FigureLine, GroupHeading, Loading, NotLoaded, PinGrid, SumBar, Tile, CountStones, useLook, Words, type Way } from '../kit';
 import { useFinish } from '../plan/finish';
 import { PAGE_HREF } from '../shell/navOrder';
@@ -59,11 +59,11 @@ export function useStands(own: OwnStands | null = null): Standing[] {
       const { value, words, tone, note, parts, said } = say.commitmentsAre(counts);
       return (
         <Tile key="commitments" size={size} name={name} open={listed}>
-          <FigureLine value={value} words={words} tone={tone} note={note} />
+          <FigureLine value={value} words={words} tone={tone} {...(note ? { note } : null)} />
           <CountStones
             none=""
             said={said}
-            parts={(['done', 'late', 'risk', 'due'] as const).flatMap((is) => (counts[is] ? [{ is, count: counts[is], ...(is === 'due' ? null : { words: parts[is] }) }] : []))}
+            parts={(['done', 'late', 'risk', 'due'] as const).flatMap((is) => (counts[is] ? [{ is, count: counts[is], ...(is === 'due' || !parts ? null : { words: parts[is] }) }] : []))}
           />
         </Tile>
       );
@@ -166,9 +166,9 @@ export function GoLiveTile({ size, of, open }: { size: TileSize; of: GoLive; ope
     return (
       <Tile size={size} name={t.goLive} open={open}>
         <Words tone="mute" style={{ marginTop: 6 }}>
-          {slipWords(locale).tooEarly}
+          {slipNoDay(locale, of)}
         </Words>
-        <PinGrid today={today} pins={[{ id: 'contract', on: of.contract, words: say.pinContract(of.contract) }]} said={goLiveSaid(at, { on: of.contract }, { plan: null, pace: null })} />
+        <PinGrid today={today} pins={[{ id: 'contract', on: of.contract, words: say.pinContract(of.contract) }]} said={goLiveSaid(at, { on: of.contract }, { plan: null, pace: null, unlinked: of.unlinked })} />
       </Tile>
     );
   }

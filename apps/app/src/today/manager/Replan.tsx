@@ -1,9 +1,11 @@
 import { View } from 'react-native';
-import { interpolate } from '@almodeer/i18n';
+import { interpolate, unlinkedWords } from '@almodeer/i18n';
 import type { TileSize } from '@almodeer/tokens';
 import type { Matter } from '@almodeer/domain';
 import { useMovingWorkList } from '../../drawings';
 import { Done, ListPanel, Loading, MoveBars, NotLoaded, NotSaved, Second, Third, Tile, TileActs, useLook, Words } from '../../kit';
+import { GoLiveAct } from '../../plan/GoLiveAct';
+import { useGoLiveWaits } from '../../plan/goLiveWaits';
 import { useMoveGroups } from '../../plan/moveGroups';
 import { PAGE_HREF } from '../../shell/navOrder';
 import { sprintLabel } from '../../sprints/words';
@@ -18,7 +20,9 @@ const DRAWN = 8;
 
 /** Unfinished work planned before today: where it stood, where it would go, and what that does to go-live. */
 export function ReplanTile({ matter, size }: { matter: ReplanMatter; size?: TileSize }) {
-  const { day, moves, open, say } = useDayPage();
+  const { locale } = useLook();
+  const { day, moves, open, say, projectId, away } = useDayPage();
+  const waits = useGoLiveWaits(day.plan.data, away ? projectId : undefined);
   const name = spoken(useSays()(matter));
   if (!moves) {
     const failed = [day.moves, day.work].find((read) => read.isError && !read.data);
@@ -26,21 +30,26 @@ export function ReplanTile({ matter, size }: { matter: ReplanMatter; size?: Tile
   }
   const { drawn, count } = moves.drawn;
   const rows = drawn.rows.slice(0, DRAWN);
-  const [before, after] = drawn.goLive ? say.movingTakes(matter.replan.plannedBeforeToday, drawn.goLive.from) : [say.tiles.movingStays, ''];
+  // What a move showed is kept once it is done, and go-live may have been linked since.
+  const linked = !!moves.of.unlinked && !!day.plan.data && !waits;
+  const [before, after] = drawn.goLive ? say.movingTakes(matter.replan.plannedBeforeToday, drawn.goLive.from) : [moves.of.unlinked ? `${unlinkedWords(locale).title}.` : say.tiles.movingStays, ''];
   return (
     <Tile name={name} size={size} open={{ words: say.seeAll(count), onPress: () => open('moves') }}>
-      <Words tone="mute">
-        {before}
-        {drawn.goLive ? (
-          <Words tone="ink" weight="600" piece>
-            {say.date(drawn.goLive.to)}
-          </Words>
-        ) : null}
-        {after}
-      </Words>
+      {linked ? null : (
+        <Words tone="mute">
+          {before}
+          {drawn.goLive ? (
+            <Words tone="ink" weight="600" piece>
+              {say.date(drawn.goLive.to)}
+            </Words>
+          ) : null}
+          {after}
+        </Words>
+      )}
+      {moves.of.unlinked && waits ? <GoLiveAct waits={waits} /> : null}
       <First closing={moves.of.closeFirst} />
       <View style={{ flexGrow: 1, marginTop: 18 }}>
-        <MoveBars today={drawn.today} rows={rows.map((r) => ({ id: r.id, was: r.planned, now: r.moves, holds: r.drives }))} said={say.movingSaid(rows.length)} />
+        <MoveBars today={drawn.today} rows={rows.map((r) => ({ id: r.id, was: r.planned, now: r.moves }))} said={say.movingSaid(rows.length)} />
       </View>
       <ReplanActs matter={matter} moves={moves} />
     </Tile>

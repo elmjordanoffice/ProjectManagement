@@ -222,12 +222,20 @@ export function layBurn(room: WorkRoom, data: BurnData, scale: PointsScale): Poi
     if (held1 >= steadyAt(m)) put('steady', X(m) - said.width - 8, y + 5, said);
     else put('steady', X(m) + 8, y - said.height - 5, said);
   }
+  // A sprint that closed with something left says how much where its line ends, as far as its last level reaches.
+  const last = data.now === null ? data.remaining.at(-1) : undefined;
+  if (last) {
+    const said = size('left', 48);
+    const flat = steps.findLast(({ to }, n) => to !== (steps[n - 1]?.to ?? data.start))?.i ?? 0;
+    if (X(end) - said.width > X(flat) + 4) put('left', X(end) - said.width, at(last) - said.height - 5, said);
+  }
+  // A day's name stands under where the day begins: the line steps over the name of the day it stepped on, and today's line is over today.
   const days = Array.from({ length: span }, (_, i) => i);
   const full = days.every((i) => size(`day:${i}`, 20).width + 4 <= pitch);
   const some = full ? days : [...new Set([0, Math.floor((data.days - 1) / 2), data.days - 1])].filter((i, n, all) => n !== 1 || all.length < 3 || pitch * (all[1]! - all[0]!) > size(`day:${all[0]!}`, 44).width + 10);
   for (const i of some) {
     const wide = size(`day:${i}`, 20).width;
-    places.push({ key: `day:${i}`, s: Math.min(Math.max(wide / 2, X(i) + pitch / 2), width - wide / 2), y: foot, w: width, a: 'mid', silent: true });
+    places.push({ key: `day:${i}`, s: Math.min(Math.max(wide / 2, X(i)), width - wide / 2), y: foot, w: width, a: 'mid', silent: true });
   }
   return { height: scale.height, shapes: [...under, ...over], places, unsaid };
 }

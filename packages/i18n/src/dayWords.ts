@@ -36,6 +36,7 @@ export function dayWords(locale: Locale, today: string) {
   const messages = locale === 'ar' ? ar : en;
   const w = messages.day;
   const date = (on: string) => formatDate(locale, on, on.slice(0, 4) === today.slice(0, 4) ? 'dayMonth' : 'long').replaceAll(' ', NB);
+  const weekday = (on: string) => new Intl.DateTimeFormat(intlTag(locale), { weekday: 'long', timeZone: 'UTC' }).format(new Date(on));
   const { askedOn: askedBefore, ...asks } = askDateWords(locale);
   const { stands, workLate } = chainWords(locale, today);
   /** A company as a sentence names it. An Arabic one says «العميل» where the name is in Latin letters. */
@@ -59,7 +60,9 @@ export function dayWords(locale: Locale, today: string) {
       return first && inOwnLetters(locale, first) ? interpolate(w.greeting.named, { greeting, name: first }) : greeting;
     },
     /** "Wednesday 10 March", «الأربعاء 10 مارس». */
-    day: (on: string) => `${new Intl.DateTimeFormat(intlTag(locale), { weekday: 'long', timeZone: 'UTC' }).format(new Date(on))} ${date(on)}`,
+    day: (on: string) => `${weekday(on)} ${date(on)}`,
+    /** Beside the round day, which has said the date. */
+    weekday,
     /** Asking whoever has late work for a date. */
     ...asks,
     askNote: (people: number) => (people === 2 ? w.ask.questionBoth : w.ask.question),
@@ -152,7 +155,10 @@ function tiled(locale: Locale, t: typeof en.day.tiles, date: (on: string) => str
       const [n, forms, tone] = late ? ([late, t.lateOf, 'late'] as const) : risk ? ([risk, t.riskOf, 'risk'] as const) : ([done, t.doneOf, 'ink'] as const);
       const parts = { done: key(done, t.doneOf), late: key(late, t.lateOf), risk: key(risk, t.riskOf) };
       const told = [...(['done', 'late', 'risk'] as const).flatMap((is) => ({ done, late, risk })[is] ? [parts[is]] : []), ...(due ? [plural(t.notDue, due)] : [])];
-      return { value: formatNumber(locale, n), words: plural(forms, n), tone, note: plural(t.of, all), parts, said: plural(t.counted, all, { parts: joinList(locale, told) }) };
+      const said = plural(t.counted, all, { parts: joinList(locale, told) });
+      // With all of them done there is one thing to say, and one kind of stone, which needs no key.
+      if (all && done === all) return { value: formatNumber(locale, all), words: plural(t.allDone, all), tone, note: '', parts: null, said };
+      return { value: formatNumber(locale, n), words: plural(forms, n), tone, note: plural(t.of, all), parts, said };
     },
   };
 }

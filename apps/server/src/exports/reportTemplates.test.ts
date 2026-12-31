@@ -49,10 +49,10 @@ describe('checking an uploaded template', () => {
     expect(check).toEqual({ ok: false, problems: [{ kind: 'pdf' }] });
     if (check.ok) return;
     expect(templateProblemWords(check.problems[0]!, 'en')).toBe(
-      'PDF templates cannot be filled reliably. Upload the Word or PowerPoint file the PDF was made from. PDFs are then printed in Almodeer’s own layout, with your logo, your template’s colours and its header and footer.',
+      'A PDF can’t be filled in. Upload the Word or PowerPoint file it was made from.',
     );
     expect(templateProblemWords(check.problems[0]!, 'ar')).toBe(
-      'لا يمكن تعبئة قوالب PDF بصورة موثوقة. ارفع ملف Word أو PowerPoint الذي صُنع منه. وتُطبع ملفات PDF عندئذٍ بالتنسيق المعتمد في التطبيق، مع شعار مؤسستك وألوان قالبك وترويسته وتذييله.',
+      'لا يمكن ملء حقول ملف PDF. ارفع ملف Word أو PowerPoint الذي صُنع منه.',
     );
   });
 

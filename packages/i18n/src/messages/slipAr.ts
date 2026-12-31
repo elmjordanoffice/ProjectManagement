@@ -1,4 +1,5 @@
 import type { Plural } from '../format';
+import { finishAr } from './finishAr';
 import type { slipEn } from './slipEn';
 
 const plural = (p: Plural): Plural => p;
@@ -25,6 +26,7 @@ export const slipAr: typeof slipEn = {
     'due plan pace': 'في العقد وإن سار الباقي حسب الخطة، وبالوتيرة الحالية',
   },
   tooEarly: 'من المبكر توقّع الموعد',
+  unlinked: 'لا عمل يوصل إليه بعد',
   live: 'التشغيل منذ',
   due: 'الموعد {date}',
   dueRow: 'الموعد {date}',
@@ -45,6 +47,7 @@ export const slipAr: typeof slipEn = {
   asItIs: 'في الخطة كما هي',
   withChange: 'مع هذا التغيير:',
   fixed: 'لا يتغيّر موعد التشغيل',
+  fixedUnlinked: finishAr.unlinked.title,
   goLive: 'التشغيل',
   then: '، و',
   comma: '، ',
@@ -89,6 +92,7 @@ export const slipAr: typeof slipEn = {
     both: 'إذا التزم باقي العمل بالميزانية، أو استمرت التكاليف هكذا',
     noForecast: 'لا توقّع بعد',
     starts: 'يبدأ بعد أربعة أسابيع عمل',
+    unlinked: 'لا عمل يوصل إلى التشغيل بعد',
     said: '{name}. ما التزمنا به: {promise}. {used}. {lands}.',
   },
   changes: {

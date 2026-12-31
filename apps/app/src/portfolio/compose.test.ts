@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daysLate, daysPast, endOf, keptShare, lateWork, needsAttention, openThings, portfolioHeadline, projectHeadline, stonesOf, type Row } from './compose';
+import { benefitStones, daysLate, daysPast, endOf, insteadOf, keptShare, lateWork, needsAttention, noFinish, openThings, portfolioHeadline, projectHeadline, stonesOf, type Row } from './compose';
 
 const TODAY = '2027-03-10';
 const at = { locale: 'en', today: TODAY } as const;
@@ -33,6 +33,7 @@ const row = (over: Partial<Row> = {}): Row => ({
   status: 'at_risk',
   since: '2027-03-08',
   planned: true,
+  unlinked: false,
   startsOn: '2027-01-10',
   contract: '2027-08-31',
   likely: '2027-12-08',
@@ -62,6 +63,12 @@ describe('what needs attention', () => {
       [null, false],
     ]);
     expect(daysPast({ ...unplanned, planned: true }, TODAY)).toBeNull();
+  });
+
+  it('is one past its contract date with no work that leads to go-live, for the same reason', () => {
+    const unlinked = { ...unplanned, planned: true, unlinked: true };
+    expect([daysPast(unlinked, TODAY), needsAttention(unlinked, TODAY), needsAttention({ ...unlinked, contract: '2027-08-31' }, TODAY)]).toEqual([84, true, false]);
+    expect(noFinish('en', unlinked)!.why).toBe('No work leads to its go-live yet, so no date can be given for its finish.');
   });
 
   it('is said over every project shown', () => {
@@ -130,12 +137,30 @@ describe('one project', () => {
     expect(said(row({ status: null, since: null }))).toBe('No status yet');
   });
 
+  it('says when a late one finishes instead of the day in its contract, and nothing of one that isn’t late', () => {
+    expect(read([insteadOf(at, row())!])).toBe('8 December instead of 31 August');
+    expect(read([insteadOf(at, row({ likely: '2028-01-12' }))!])).toBe('12 January 2028 instead of 31 August');
+    expect(read([insteadOf({ ...at, locale: 'ar' }, row())!])).toBe('8 ديسمبر بدلًا من 31 أغسطس');
+    expect([onTrack, live, row({ likely: null }), row({ contract: null })].map((one) => insteadOf(at, one))).toEqual([null, null, null, null]);
+  });
+
+  it('draws its benefits in the order the sentence under them names them', () => {
+    expect(benefitStones([{ key: 'met', count: 1 }, { key: 'short', count: 2 }, { key: 'missed', count: 0 }, { key: 'too_early', count: 1 }, { key: 'not_started', count: 3 }])).toEqual([
+      { is: 'done', count: 1 },
+      { is: 'risk', count: 2 },
+      { is: 'due', count: 4 },
+    ]);
+    expect(benefitStones([])).toEqual([]);
+  });
+
   it('is drawn with its days, and one nobody manages with neither a status nor a forecast', () => {
     expect(endOf('en', TODAY, row(), ends)).toMatchObject({ status: { stone: 'risk', words: 'At risk' }, due: { on: '2027-08-31' }, lands: { plan: null, pace: '2027-12-08' }, met: false });
     expect(endOf('en', TODAY, live, ends)).toMatchObject({ status: { stone: 'done' }, lands: null, met: true, metOn: '2026-10-28' });
     expect(endOf('en', TODAY, row({ status: null, needsManager: true, counts: null }), ends)).toMatchObject({ status: null, note: 'Waits for a project manager', lands: null });
     // One with no plan says that, and never that it is too early to forecast, which an old contract date would make untrue.
     expect(endOf('en', TODAY, unplanned, { ...ends, note: 'Hail Cluster' })).toMatchObject({ status: null, note: 'No plan yet', due: { on: '2026-12-16' }, lands: null });
+    // Nor does one whose go-live no work leads to: it says so, beside a status that stands without it.
+    expect(endOf('en', TODAY, row({ unlinked: true, likely: null }), { ...ends, note: 'Hail Cluster' })).toMatchObject({ status: { words: 'At risk' }, note: 'No work leads to go-live yet', lands: null });
   });
 
   it('draws one that was delivered on that day, waiting for whoever is to accept it', () => {

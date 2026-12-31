@@ -7,13 +7,14 @@ import { faultOf, readErrorText, saveErrorText } from '../../lib/readErrorText';
 import { Icon } from '../../ui/Icon';
 import { LockSimpleIcon, WifiSlashIcon } from '../../ui/icons';
 import { edge } from '../edge';
+import type { Way } from '../hand';
 import { useLongWait } from '../longWait';
 import { useLook } from '../look';
 import { Target } from '../Target';
 import { useInTile } from '../tiles/look';
 import { Words } from '../Words';
 import { Act, Acts, Go, WayOut } from './Buttons';
-import type { ChangedMeanwhileProps, LoadingProps, NothingProps, NotLoadedProps, NotSavedProps, NotSharedProps } from './contract';
+import type { ChangedMeanwhileProps, EmptyProps, LoadingProps, NothingProps, NotLoadedProps, NotSavedProps, NotSharedProps } from './contract';
 import { useTell } from './tell';
 import { Warning } from './Warning';
 
@@ -69,7 +70,7 @@ function Blocks({ of: block, line, height }: { of: LoadingProps['blocks'][number
   if (block.kind === 'rows') {
     return Array.from({ length: block.count }, (_, i) => (
       <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 50 * scale }}>
-        <Bar width={32} height={32} round={16} />
+        <Bar width={32} height={32} round={block.boxed ? 8 : 16} />
         <Bar width={ROWS[i % ROWS.length]!} height={12} />
       </View>
     ));
@@ -89,9 +90,18 @@ function Blocks({ of: block, line, height }: { of: LoadingProps['blocks'][number
       </View>
     );
   }
+  if (block.kind === 'drawing') {
+    const drawing = <Bar width="100%" height={height} round={corners.choice} />;
+    if (!block.beside) return drawing;
+    return (
+      <View style={{ flexDirection: 'row', gap: 40 }}>
+        <View style={{ flex: 1 }}>{drawing}</View>
+        <Bar width={block.beside} height={height} round={corners.choice} />
+      </View>
+    );
+  }
   if (block.kind === 'title') return <Bar width="44%" height={height} />;
-  if (block.kind === 'button') return <Bar width={168 * scale} height={height} round={corners.full} />;
-  return <Bar width="100%" height={height} round={corners.choice} />;
+  return <Bar width={168 * scale} height={height} round={corners.full} />;
 }
 
 function Bar({ width, most = '100%', height, round = corners.field }: { width: DimensionValue; most?: DimensionValue; height: number; round?: number }) {
@@ -158,14 +168,36 @@ export function NotSaved({ error, why, asked }: NotSavedProps) {
   );
 }
 
-/** A list with nothing in it: what belongs here, and the one way to start. */
+const Start = ({ way }: { way: Way }) => <Go {...(way.href === undefined ? { onPress: way.onPress } : { href: way.href, before: way.before })}>{way.words}</Go>;
+
+/** A page or a view with nothing in it yet: what is missing, as its headline, one line on what belongs there, and the one way to begin. */
+export function Empty({ title, words, start }: EmptyProps) {
+  const { layout } = useLook();
+  return (
+    <View testID="empty" style={{ alignSelf: 'stretch', maxWidth: 520, gap: 18, paddingTop: layout === 'phone' ? 16 : 24, paddingBottom: 8 }}>
+      <View style={{ gap: 6 }}>
+        <Words as="title" heading={2}>
+          {title}
+        </Words>
+        <Words tone="mute">{words}</Words>
+      </View>
+      {start ? (
+        <View style={{ flexDirection: 'row' }}>
+          <Start way={start} />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** A list with nothing in it, on a page that holds more: what belongs here, and the one way to start. A page that holds nothing is `Empty`. */
 export function Nothing({ words, start }: NothingProps) {
   return (
     <View style={{ alignSelf: 'stretch', paddingVertical: 8 }}>
       <Words tone="mute">{words}</Words>
       {start ? (
         <View style={{ marginTop: 14 }}>
-          <Go {...(start.href === undefined ? { onPress: start.onPress } : { href: start.href, before: start.before })}>{start.words}</Go>
+          <Start way={start} />
         </View>
       ) : null}
     </View>
@@ -173,7 +205,7 @@ export function Nothing({ words, start }: NothingProps) {
 }
 
 /** What this person can't open. The same words whether it doesn't exist or isn't theirs, so nothing leaks. */
-export function NotShared({ back }: NotSharedProps) {
+export function NotShared({ back, words }: NotSharedProps) {
   const { c, locale, scale } = useLook();
   const under = useUnderHeading();
   return (
@@ -181,7 +213,7 @@ export function NotShared({ back }: NotSharedProps) {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <Icon icon={LockSimpleIcon} size={20 * Math.min(scale, 1.6)} color={c.ink} />
         <Words weight="600" heading={under ? 2 : 1} landing balance={false} style={{ flexShrink: 1 }}>
-          {partsWords(locale).notShared}
+          {words ?? partsWords(locale).notShared}
         </Words>
       </View>
       <Acts>

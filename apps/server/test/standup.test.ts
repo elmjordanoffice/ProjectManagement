@@ -298,6 +298,12 @@ describe('Sprint 4’s review, on 11 March 2027', () => {
   it('records who took part, Reem’s answers and the feedback, and reads its sentence', async () => {
     t.day('2027-03-11');
     const page = await api('yousef').sprintReview.get.query({ ...P(), number: 4 });
+    // What is counted and wasn't done stands there too: 21 points in the sprint, 12 of them done, and 9 in what is left.
+    const tenths = (items: readonly { estimateTenths: number | null }[]) => items.reduce((sum, i) => sum + (i.estimateTenths ?? 0), 0);
+    expect(tenths(page.done) + tenths(page.left)).toBe(page.figures.scope * 10);
+    expect(page.left.map((i) => [i.here, i.to])).toEqual(page.left.map(() => [true, null]));
+    const before = await api('yousef').sprintReview.get.query({ ...P(), number: 3 });
+    expect(before.left).toEqual([expect.objectContaining({ name: 'Choose a branch for pick-up', estimateTenths: 30, here: false, to: { number: 4, name: null } })]);
     const person = (name: string) => page.people.find((p) => p.name === name)!.id;
     // Held on is a day from the sprint's last day (its default) to today.
     for (const heldOn of ['2027-02-28', '2027-03-10', '2027-03-12']) {

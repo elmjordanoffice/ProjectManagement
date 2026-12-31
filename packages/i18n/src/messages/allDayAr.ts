@@ -8,7 +8,7 @@ const plural = (p: Plural): Plural => p;
  * that marks one.
  */
 export const allDayAr = {
-  when: { late: 'فات موعده', today: 'اليوم', any: 'أي يوم' },
+  when: { late: 'فات موعده', today: 'اليوم', by: 'بحلول {date}', byDay: 'بحلول {date}', any: 'أي يوم' },
   /** The names have a line of their own. */
   lost: plural({
     one: '{names}\nتعذّر تحميله، وما يحتاج إليك فيه غير محسوب هنا.',
@@ -23,7 +23,7 @@ export const allDayAr = {
   moreThings: plural({ one: 'أمر آخر', two: 'أمران آخران', few: '{count} أمور أخرى', many: '{count} أمرًا آخر', other: '{count} أمر آخر' }),
   first: 'أولها: {question}',
   askedBy: { today: 'وصلك السؤال اليوم من {name}', on: 'وصلك السؤال في {date} من {name}' },
-  moves: { to: 'نقلها يجعل موعد {name} في {date}', stays: 'نقلها لا يغيّر موعد {name}: {date}' },
+  moves: { to: 'نقلها يجعل موعد التشغيل في {date}', stays: 'نقلها لا يغيّر موعد التشغيل: {date}' },
   look: 'كيف كانت نتيجة أحد القرارات؟',
   sprint: {
     ends: { today: 'تنتهي الدورة {number} اليوم', tomorrow: 'تنتهي الدورة {number} غدًا', on: 'تنتهي الدورة {number} {day}', past: 'انتهت الدورة {number} {day}' },
@@ -63,8 +63,8 @@ export const allDayAr = {
     from: 'من {from}، ويفيد {to}',
     label: 'هل يناسب هذا الدرس المشروع؟',
     fits: 'هل يناسب المشروع؟',
-    answers: { useful: 'مفيد', risk: 'تحويله إلى خطر', not_relevant: 'لا يناسب المشروع' },
-    told: { useful: 'سُجّل مفيدًا', risk: 'أصبح خطرًا مسجّلًا', not_relevant: 'لن يظهر هنا مجددًا' },
+    answers: { useful: 'حفظه', risk: 'تحويله إلى خطر', not_relevant: 'لا يناسب المشروع' },
+    told: { useful: 'حُفظ لهذا المشروع', risk: 'أصبح خطرًا مسجّلًا', not_relevant: 'لن يظهر هنا مجددًا' },
     openRisk: 'فتح الخطر',
   },
   archived: 'مطلوب من مشروع مؤرشف',

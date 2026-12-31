@@ -22,6 +22,8 @@ export interface Due {
 export interface Landing {
   plan: Day | null;
   pace: Day | null;
+  /** No work leads to go-live yet, so neither day is there. */
+  unlinked?: boolean;
 }
 
 /** Someone by name, with what their face needs. */
@@ -33,9 +35,10 @@ export interface Person extends Required<Pick<FaceProps, 'initials' | 'side'>>, 
  * What a press does (`Target`): it goes to a page, a real link with an address, or it does something here. `before` is what is
  * done first on the way to an address. An address has no `onPress`: the type refuses to be given one, and to have it called,
  * because code that calls it would go nowhere. `useFollow` follows a `Press` from code. `back` is the way back to the page above: where
- * that is the page the person came from, it is the browser's own way back, to the place they left.
+ * that is the page the person came from, it is the browser's own way back, to the place they left. `tab` is a space's own tab: in the apps
+ * it takes off all the pages that were opened on each other.
  */
-export type Press = { href: string; before?: () => void; back?: boolean; onPress?: 'use `before`, or `useFollow`' } | { onPress: () => void; href?: undefined };
+export type Press = { href: string; before?: () => void; back?: boolean; tab?: boolean; onPress?: 'use `before`, or `useFollow`' } | { onPress: () => void; href?: undefined };
 
 /** A small way to something, under its own words. */
 export type Way = Press & {

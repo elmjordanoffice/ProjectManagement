@@ -12,7 +12,7 @@ import { ClauseLink } from './clause';
 import type { File } from './draft';
 import { DETAIL_KEYS, type DetailKey } from './form';
 import { useStart } from './start';
-import { Out, Word } from './Word';
+import { APART, Out, Word } from './Word';
 
 /** What a detail found in the contract says, in the reader's own way of writing a day. */
 const said = (locale: Locale, key: DetailKey, value: string) => (key === 'startsOn' || key === 'finishesOn' ? formatDate(locale, value, 'long') : value);
@@ -128,7 +128,7 @@ function Files() {
               }
               name={file.name}
               note={
-                <View style={{ gap: 4 }}>
+                <View style={{ gap: 4, paddingTop: several ? APART : 0 }}>
                   {several ? (
                     <Word said={interpolate(w.file.kind, { name: file.name })} groups={[kinds(file)]}>
                       {w.file.kinds[file.kind]}

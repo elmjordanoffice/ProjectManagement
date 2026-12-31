@@ -61,7 +61,7 @@ export interface GoLiveProps {
   /** The project's first day. Null while nobody has given it: the line then has no part that is over. */
   start: Day | null;
   due: Due;
-  /** Both null while it is too early to forecast. Null where the reader reads no forecast: nothing then says there is one. */
+  /** Both null while it is too early to forecast, or no work leads to it yet (`unlinked`). Null where the reader reads no forecast: nothing then says there is one. */
   lands: Landing | null;
   /** The day it went live. Nothing is forecast after it. */
   metOn?: Day | null;

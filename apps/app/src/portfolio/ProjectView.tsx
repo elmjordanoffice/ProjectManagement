@@ -19,14 +19,14 @@ import {
   registerLines,
   updatedLine,
   withCurrency,
-  type BenefitStateForWords,
 } from '@almodeer/i18n';
+import type { TileSize } from '@almodeer/tokens';
 import { Finishes } from '../drawings';
-import { CountStones, Figure, FootLinks, Go, GroupHeading, LeadFoot, LeadLine, PageHead, Second, Tile, TileActs, TilePage, useLook, useTilesInFrame, Words, type PartState, type Person } from '../kit';
+import { CountStones, Figure, FootLinks, Go, GroupHeading, LeadFoot, LeadLine, PageHead, Second, Tile, TileActs, TilePage, useLook, useTilesInFrame, Words, type Person, type Way } from '../kit';
 import { BackTo } from '../kit/parts/BackTo';
 import { initialsOf } from '../ui/initials';
 import { EndsList } from '../today/Ends';
-import { daysLate, daysPast, endOf, endsTitle, lateWork, needsAttention, openThings, projectHeadline } from './compose';
+import { benefitStones, daysLate, daysPast, endOf, endsTitle, insteadOf, lateWork, needsAttention, openThings, projectHeadline } from './compose';
 import type { PortfolioProject } from './data';
 import { PROJECTS } from './hrefs';
 import { standsNow } from './Needs';
@@ -35,12 +35,13 @@ import { workedOutOn } from './workedOut';
 
 export interface ProjectViewProps {
   data: PortfolioProject;
-  /** Opens the project itself; none for someone who isn't on it. */
+  /** Opens the project itself, or a page of it; none for someone who isn't on it. */
   onOpen: (() => void) | null;
+  onEnter: (() => void) | null;
   onAgain: () => void;
 }
 
-export function ProjectView({ data, onOpen, onAgain }: ProjectViewProps) {
+export function ProjectView({ data, onOpen, onEnter, onAgain }: ProjectViewProps) {
   const { locale } = useLook();
   const { row, today, manager, budget } = data;
   const w = portfolioPageWords(locale);
@@ -49,19 +50,24 @@ export function ProjectView({ data, onOpen, onAgain }: ProjectViewProps) {
   const { counts } = row;
   const attention = needsAttention(row, today);
   const closing = !!counts && (row.stage === 'closing' || counts.packsSent > 0);
-  const late = counts ? <LateTile one of={lateWork([row])} size={attention ? 'beside' : 'half'} /> : null;
+  const work = lateWork([row]);
+  // A project with no commitment has nothing to stand beside what is wrong with it.
+  const beside = attention && !!counts && work.open + work.done > 0;
+  const late = counts ? <LateTile key="late" one over={row.doneOn !== null} of={work} size={beside ? 'beside' : 'half'} /> : null;
+  const into = (page: string, name: string): Way | undefined => (onEnter ? { href: page, before: onEnter, words: name } : undefined);
   const tiles: ReactNode[] = [
+    counts && attention && !beside ? late : null,
     counts && !attention ? <Money key="money" budget={budget} /> : null,
-    counts ? <Registers key="registers" counts={counts} /> : null,
-    counts ? <DecisionsTile key="decisions" of={{ ...openThings([row]).decisions, in: [] }} size="half" /> : null,
+    counts ? <Registers key="registers" counts={counts} open={into('/plan/risks', w.one.registers.open)} /> : null,
+    counts ? <DecisionsTile key="decisions" of={{ ...openThings([row]).decisions, in: [] }} size="half" open={into('/plan/decisions', w.one.decisions)} /> : null,
     <Benefits key="benefits" of={row.benefits} />,
     closing ? <Closure key="closure" counts={counts} /> : null,
     attention ? null : <Ask key="ask" {...{ manager, onOpen }} />,
   ].filter(Boolean);
   return (
-    <TilePage head={<PageHead back={<BackTo {...back} />} title={row.name} record stands={projectHeadline({ locale, today }, row).lines.join(' ')} line={row.client ? interpolate(w.one.for, { client: isolateName(locale, row.client) }) : undefined} />}>
-      {attention ? <Lead {...{ row, today, manager, onOpen }} /> : null}
-      {attention ? late : null}
+    <TilePage head={<PageHead back={<BackTo {...back} />} title={row.name} record stands={row.doneOn ? undefined : projectHeadline({ locale, today }, row).lines.join(' ')} line={row.client ? interpolate(w.one.for, { client: isolateName(locale, row.client) }) : undefined} />}>
+      {attention ? <Lead {...{ row, today, manager, onOpen }} size={beside ? 'lead' : 'full'} /> : null}
+      {beside ? late : null}
       {attention ? <GroupHeading>{w.one.stands}</GroupHeading> : null}
       {row.figuresFailed ? (
         <Tile size="full" name={w.ends.one}>
@@ -76,7 +82,7 @@ export function ProjectView({ data, onOpen, onAgain }: ProjectViewProps) {
         <When {...{ data, onAgain }} told={attention} />
       )}
       {attention ? null : late}
-      {counts ? <Stage row={row} counts={counts} /> : null}
+      {counts ? <Stage row={row} counts={counts} closing={closing} /> : null}
       {counts && attention ? <Money budget={budget} /> : null}
       <GroupHeading>{w.one.rest}</GroupHeading>
       {tiles}
@@ -94,12 +100,12 @@ type Row = PortfolioProject['row'];
 type Counts = NonNullable<Row['counts']>;
 
 /** What is wrong, and who to ask about it. */
-function Lead({ row, today, manager, onOpen }: Pick<ProjectViewProps, 'onOpen'> & Pick<PortfolioProject, 'row' | 'today' | 'manager'>) {
+function Lead({ row, today, manager, onOpen, size }: Pick<ProjectViewProps, 'onOpen'> & Pick<PortfolioProject, 'row' | 'today' | 'manager'> & { size: TileSize }) {
   const { locale } = useLook();
   const { ends, needs, one } = portfolioPageWords(locale);
   const { ask } = one;
   return (
-    <Tile tone="lead" size="lead" name={daysPast(row, today) || daysLate(row) ? ends.one : undefined}>
+    <Tile tone="lead" size={size} name={daysPast(row, today) || daysLate(row) ? ends.one : undefined} under={insteadOf({ locale, today }, row) ?? undefined}>
       <LeadLine {...standsNow(locale, today, row).says} />
       <LeadFoot behind={{ people: manager ? [personOf(manager)] : [], words: row.needsManager ? needs.noManagerWhy : manager ? interpolate(ask.manager, { name: isolateName(locale, manager) }) : ask.none }}>
         {onOpen ? (
@@ -128,14 +134,14 @@ function When({ data: { row, today }, onAgain, told }: Pick<ProjectViewProps, 'd
   );
 }
 
-/** The stage the project manager has it in, and how much of what that stage asks for is ready. */
-function Stage({ row, counts: { readyNow, readyTotal } }: { row: Row; counts: Counts }) {
+/** The stage the project manager has it in, and how much of what the next one asks for is ready. While it closes that is the work of closing it, which has a tile of its own. */
+function Stage({ row, counts: { readyNow, readyTotal }, closing }: { row: Row; counts: Counts; closing: boolean }) {
   const { locale, m } = useLook();
   const w = portfolioPageWords(locale).one.stage;
   return (
     <Tile name={w.name}>
       <Says>{m.stages[row.stage]}</Says>
-      {readyTotal ? (
+      {readyTotal && !(closing && row.stage === 'closing') ? (
         <CountStones
           tells
           none=""
@@ -176,39 +182,40 @@ function Money({ budget }: Pick<PortfolioProject, 'budget'>) {
       <Words as="note" weight="600" style={{ marginTop: 6 }}>
         {w.spent}
       </Words>
-      <View style={{ gap: 6, marginTop: 12 }}>
-        <Words as="note">{interpolate(w.worth, { sum: inFull(workDoneMinor) })}</Words>
-        <Words as="note">{forecastMinor === null ? w.early : interpolate(w.forecast, { sum: inFull(toWhole(forecastMinor, digits)) })}</Words>
-        <Words as="note" tone="mute">
-          {w.without}
+      <Pairs
+        of={[
+          [w.worth, inFull(workDoneMinor)],
+          [w.ends, forecastMinor === null ? w.early : inFull(toWhole(forecastMinor, digits))],
+        ]}
+      />
+      {forecastMinor === null ? null : (
+        <Words as="note" tone="mute" style={{ marginTop: 12 }}>
+          {w.rests}
         </Words>
-      </View>
+      )}
     </Tile>
   );
 }
 
 /** Each kind of entry, with how many are open and how many of those are past their day. */
-function Registers({ counts }: { counts: Counts }) {
+function Registers({ counts, open }: { counts: Counts; open?: Way }) {
   const { locale } = useLook();
   const w = portfolioPageWords(locale).one.registers;
   const lines = registerLines(locale, counts);
   return (
-    <Tile name={w.name}>
+    <Tile name={w.name} open={open}>
       {lines ? <Pairs of={lines.map(({ label, text }) => [label, text])} /> : <Says>{w.none}</Says>}
     </Tile>
   );
 }
 
-const STATES: Record<BenefitStateForWords, PartState> = { realised: 'done', met: 'done', short: 'risk', missed: 'late', awaited: 'risk', not_realised: 'late', too_early: 'due', no_value: 'due', not_started: 'due', stopped: 'due' };
-
 /** Its benefits by how they came out. Which they are is for the project to say. */
 function Benefits({ of }: { of: Row['benefits'] }) {
   const { locale, m } = useLook();
   const said = portfolioBenefitsLine(locale, of);
-  const total = (is: PartState) => of.reduce((sum, { key, count }) => sum + (STATES[key] === is ? count : 0), 0);
   return (
     <Tile name={m.portfolio.project.benefits.title}>
-      {of.length ? <CountStones tells none="" said={said} parts={(['late', 'risk', 'done', 'due'] as const).map((is) => ({ is, count: total(is) }))} /> : <Says>{said.replace(/\.$/, '')}</Says>}
+      {of.length ? <CountStones tells none="" said={said} parts={benefitStones(of)} /> : <Says>{said.replace(/\.$/, '')}</Says>}
     </Tile>
   );
 }

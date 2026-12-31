@@ -66,8 +66,8 @@ export interface BenefitsSeen {
   /** What a benefit still lacks, with nobody having said that it is fine. For the managers. */
   gaps: readonly OpenGap[];
   answerers: readonly Answerer[];
-  /** The last import that wasn't undone. For the managers. */
-  lastImport: ImportsData[number] | null;
+  /** The day go-live is due, while that is still to come. */
+  liveBy: string | null;
 }
 
 export interface RecordActs {
@@ -101,6 +101,8 @@ export interface BenefitSeen extends Omit<BenefitPage, 'benefit'> {
   excused: DismissedGap | null;
   /** Where this device keeps that the letter to whoever answers for it went. */
   letterKept: KeptKey;
+  /** The day go-live is due, while that is still to come. */
+  liveBy: string | null;
 }
 
 export interface BenefitActs extends RecordActs {

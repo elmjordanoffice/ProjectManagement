@@ -1,7 +1,7 @@
 /**
- * What the project's files hold of the words that were typed. A file whose words can be read answers with the sentence,
- * and the contract's with its clause; a paper we wrote with the line it stands in; any other file by its name and what is
- * said of it.
+ * What the project's files hold of the words that were typed: first the files that are called so, then what they say. A file
+ * whose words can be read answers with the sentence, and the contract's with its clause; a paper we wrote with the line it
+ * stands in; any other file by its name and what is said of it.
  */
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
@@ -47,9 +47,9 @@ export function Found({ words, of, files, open, onClear }: { words: string; of: 
   const places = said.reduce((n, h) => n + placesOf(h.text, term).length, 0);
   const none = !search.isFetching && !said.length && !wrote.length && !byName.length;
   const titles = {
+    named: byName.length ? pluralise(locale, w.found.named, byName.length, { word: isolate(term) }) : null,
     said: said.length ? saysLine(locale, term, new Set(said.map((h) => h.file.id)).size, places, said.every((h) => h.file.item.type === 'source')) : null,
     wrote: wrote.length ? pluralise(locale, w.found.records, wrote.length, { word: isolate(term) }) : null,
-    named: byName.length ? pluralise(locale, w.found.named, byName.length, { word: isolate(term) }) : null,
   };
   const nothing = w.found.none.replace('{word}', isolate(term));
   useFound(term, search.isFetching || search.isError ? null : Object.values(titles).filter(Boolean).join('. ') || nothing, '');
@@ -70,6 +70,11 @@ export function Found({ words, of, files, open, onClear }: { words: string; of: 
   const cover = (f: Held) => () => <Cover {...of.cover(f)} photo={f.photo} width={56} />;
   return (
     <View aria-busy={search.isFetching} style={{ marginTop: 28, gap: 32 }}>
+      {/* A file that is called what was typed is what most people look for, so the names stand before the sentences. */}
+      {part(
+        titles.named,
+        byName.map((f, i) => row(f.id, i, <FiledRow cover={cover(f)} name={f.name} record={f.record} notes={[f.what]} to={open(f)} />)),
+      )}
       {part(
         titles.said,
         said.map((h, i) =>
@@ -94,10 +99,6 @@ export function Found({ words, of, files, open, onClear }: { words: string; of: 
             </FiledRow>,
           ),
         ),
-      )}
-      {part(
-        titles.named,
-        byName.map((f, i) => row(f.id, i, <FiledRow cover={cover(f)} name={f.name} record={f.record} notes={[f.what]} to={open(f)} />)),
       )}
       {search.isError && !search.data ? <NotLoaded error={search.error} onRetry={() => void search.refetch()} /> : null}
       {!none || search.isError ? null : <Words as="name" heading={2}>{nothing}</Words>}

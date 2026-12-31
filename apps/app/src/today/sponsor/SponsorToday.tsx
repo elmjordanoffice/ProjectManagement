@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { partsWords } from '@almodeer/i18n';
 import { dueSince, finishOf, type Matter } from '@almodeer/domain';
 import type { TileSize } from '@almodeer/tokens';
-import { BackTo, PageHead, Tile, TilePage, useLook, useTilesInFrame } from '../../kit';
+import { BackTo, PageHead, Pictured, Tile, TilePage, useLook, useTilesInFrame } from '../../kit';
 import { HowWeKnow } from '../../status/HowWeKnow';
 import { useBenefits, useBenefitsDue } from '../../benefits/data';
 import { useSponsorHome, type SponsorHome } from '../../status/data';
@@ -28,7 +28,7 @@ import { useToCheckWay } from '../toCheck';
 import { AskFirst, BesidesTile, DecideTile, hasBesides, useDecisions, useSponsorWords } from './Decide';
 import { DatesTile, NewsTile, RisksTile, useNews, useRisks } from './Rest';
 import { otherDates, valueDue, type DecideMatter, type ValueMatter } from './sponsor';
-import { StatusTile, useStanding } from './Standing';
+import { EndedTile, StatusTile, useStanding } from './Standing';
 
 /**
  * Today for the sponsor: what waits for their decision, one asked at a time and answered under it; how the project
@@ -77,12 +77,14 @@ export function SponsorPreview({ projectId }: { projectId: string }) {
   );
 }
 
-/** What is there to be read and not pressed. */
+/** What is there to be read and not pressed: the sponsor's page as a picture, its buttons faded. */
 const Inert = ({ on, children }: { on: boolean; children: ReactNode }) =>
   on ? (
-    <View {...domProps({ inert: true })} pointerEvents="none" style={{ display: 'contents' }}>
-      {children}
-    </View>
+    <Pictured.Provider value={true}>
+      <View {...domProps({ inert: true })} pointerEvents="none" style={{ display: 'contents' }}>
+        {children}
+      </View>
+    </Pictured.Provider>
   ) : (
     children
   );
@@ -93,10 +95,13 @@ type Home = ReturnType<typeof useSponsorHome>;
 function useSponsorStands({ data, isError, error, refetch }: Home, { leads, preview }: { leads: boolean; preview: boolean }): Standing[] {
   const say = useSponsorWords();
   if (!data) return [{ key: 'status', tile: (size) => <Waits key="status" size={size} name={say.status.title} read={isError ? { data, isLoading: false, isError, error, refetch } : undefined} /> }];
-  const goLive = goLiveOf(data.status.forecast ? finishOf(data.status.forecast) : null);
+  const finish = data.status.forecast ? finishOf(data.status.forecast) : null;
+  const ended = finish?.finished;
+  const goLive = ended ? null : goLiveOf(finish);
   const cost = costOf(data.budget);
   return [
-    { key: 'status', tile: (size) => <StatusTile key="status" size={size} home={data} leads={leads} preview={preview} /> },
+    // Once it is live, that and how it stands are one thing, said once.
+    { key: 'status', tile: (size) => (ended ? <EndedTile key="status" size={size} home={data} of={ended} preview={preview} /> : <StatusTile key="status" size={size} home={data} leads={leads} preview={preview} />) },
     ...(goLive ? [{ key: 'goLive', tile: (size: TileSize) => <GoLiveTile key="goLive" size={size} of={goLive} /> }] : []),
     ...(cost ? [{ key: 'cost', tile: (size: TileSize) => <CostTile key="cost" size={size} of={cost} money={data.budget!.money} /> }] : []),
   ];
@@ -105,7 +110,7 @@ function useSponsorStands({ data, isError, error, refetch }: Home, { leads, prev
 function TheDay({ home, preview }: { home: Home; /** What the managers' view of it is called. */ preview?: string }) {
   const { layout, locale, m } = useLook();
   const { me, over, projectId, say: words, shut, today, visit } = useDayPage();
-  const { held, projectRole } = useSession();
+  const { held, projectRole, projects } = useSession();
   const say = useSponsorWords();
   const { data } = home;
   const read = preview !== undefined;
@@ -127,13 +132,14 @@ function TheDay({ home, preview }: { home: Home; /** What the managers' view of 
   const ways = [useToCheckWay(), news.length ? null : since, useStandupWay(), ...useOutWays(false)];
   const half: TileSize = risks.length && news.length ? 'half' : 'full';
   const date = words.day(today);
-  const line = layout === 'phone' ? date : words.under(words.greet(new Date().getHours(), me), date);
+  const archived = !!projects.find((p) => p.id === projectId)?.archivedOn;
+  const line = archived && n ? m.archive.archiving.onlyValues : layout === 'phone' ? date : words.under(words.greet(new Date().getHours(), me), date);
   return (
     <>
       <TilePage
         head={
           preview !== undefined ? (
-            <PageHead title={preview} line={say.preview.inert} back={<BackTo {...back!} />} onAsk={ask} />
+            <PageHead title={preview} line={decisions || value ? say.preview.inert : undefined} back={<BackTo {...back!} />} onAsk={ask} />
           ) : n || !data ? (
             <PageHead on={today} title={n ? partsWords(locale).needs(n) : words.tiles.clear} line={line} onAsk={ask} />
           ) : (

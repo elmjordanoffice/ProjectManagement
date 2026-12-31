@@ -7,6 +7,7 @@ import { MarksKey } from '../drawings/Key';
 import { Diamond, Face } from '../drawings/marks';
 import { useLook } from '../kit/look';
 import { Act, Unfolds } from '../kit/parts';
+import { begins } from '../kit/side';
 import { Target } from '../kit/Target';
 import { HEARD, Words } from '../kit/Words';
 import { dayNumber, isoOf } from '../plan/scale';
@@ -166,7 +167,7 @@ const DayRow = memo(function DayRow({ row, wash, picked, said, on, what, note, f
           )}
         </View>
         <View style={{ flex: big ? undefined : 1, minWidth: 0 }}>
-          <Text {...domProps({ dir: name.script === 'ar' ? 'rtl' : 'ltr', lang: name.script })} style={{ ...faces.of('note', '600', name.script), lineHeight: line, color: c.ink, textAlign: faces.dir === 'rtl' ? 'right' : 'left' }}>
+          <Text {...domProps({ dir: name.script === 'ar' ? 'rtl' : 'ltr', lang: name.script })} style={{ ...faces.of('note', '600', name.script), lineHeight: line, color: c.ink, textAlign: begins(faces.dir === 'rtl') }}>
             {name.shown}
           </Text>
           {note.map((line, i) => (
@@ -234,7 +235,7 @@ export function ByDate(p: PhoneProps) {
                         note={[...noteOf(row, section.id, p), ...lineOf(p.detailOf?.(row))]}
                         first={n === 0}
                         late={section.id === 'late'}
-                        day={past ? 'met' : over ? 'late' : reading === 'today' && !row.task.delivered ? 'forecast' : 'promised'}
+                        day={past ? 'met' : over ? 'late' : reading === 'today' && !row.task.delivered && row.task.expected !== null ? 'forecast' : 'promised'}
                         column={column}
                         wide={wide}
                         w={w}
@@ -311,7 +312,7 @@ const LaneRow = memo(function LaneRow({ row, wash, detail, picked, said, scale, 
               <RingMark on={picked} />
             </View>
           )}
-          <Text {...domProps({ dir: name.script === 'ar' ? 'rtl' : 'ltr', lang: name.script })} style={{ ...faces.of('note', '500', name.script), color: c.ink, flex: 1, textAlign: faces.dir === 'rtl' ? 'right' : 'left' }}>
+          <Text {...domProps({ dir: name.script === 'ar' ? 'rtl' : 'ltr', lang: name.script })} style={{ ...faces.of('note', '500', name.script), color: c.ink, flex: 1, textAlign: begins(faces.dir === 'rtl') }}>
             {name.shown}
           </Text>
           {end && !big ? <Text style={{ ...faces.of('note', '400', locale), color: c.mute }}>{runs(faces, end, 'note', '400')}</Text> : null}

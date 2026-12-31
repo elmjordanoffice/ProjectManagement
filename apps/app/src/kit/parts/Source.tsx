@@ -4,6 +4,7 @@ import { isolate, keepTogether, partsWords } from '@almodeer/i18n';
 import { domProps, isWeb, web } from '../../ui/web';
 import type { Source } from '../hand';
 import { useLook } from '../look';
+import { begins } from '../side';
 import { Target, type TargetNode } from '../Target';
 import { Words } from '../Words';
 import { Acts, WayOut } from './Buttons';
@@ -156,7 +157,7 @@ function Said({ of, marked = false, after }: { of: Quoted; marked?: boolean; aft
   return (
     <Text
       {...domProps({ lang: language, dir: own })}
-      style={[letters('body', { script: language }), { color: marked ? c.mute : c.ink, textAlign: rtl ? 'right' : 'left', writingDirection: own }]}
+      style={[letters('body', { script: language }), { color: marked ? c.mute : c.ink, textAlign: begins(rtl), writingDirection: own }]}
     >
       {opening}
       {keepTogether(of.before)}

@@ -158,6 +158,8 @@ export const backlogRouter = router({
             scope: amountOf(wholeOf(own, unit), unit),
             unestimated: own.filter((i) => i.estimateTenths === null).length,
             release: most ? releaseRefOf(releaseOf.get(most[0])!) : null,
+            // Whether nothing of it is in another release, or in none.
+            wholeInRelease: !!most && most[1] === own.length,
             items: own.map((i) => out.get(i.id)!),
           };
         });

@@ -1,4 +1,5 @@
 import type { Plural } from '../format';
+import { finishEn } from './finishEn';
 
 const plural = (p: Plural): Plural => p;
 
@@ -32,6 +33,10 @@ export const healthPageEn = {
   },
   /** The list of an area's measures, on its own page. */
   checked: 'The measures',
+  /** Beside a head that has said the first of them. */
+  alsoChecked: 'What else is measured',
+  /** The measures that nothing is recorded for, behind one press. */
+  unread: plural({ one: '1 with nothing recorded', other: '{count} with nothing recorded' }),
   /** An area with nothing that needs attention. */
   inOrder: {
     governance: 'Decisions and changes are in order',
@@ -125,16 +130,18 @@ export const healthPageEn = {
       none: 'Nothing says{yet} which dates would land late',
       ask: plural({ one: 'See what moves the date', other: 'See what moves the dates' }),
     },
+    /** `{end}`: what they hold, go-live or, while no work leads to it, the end of the work. */
     critical_at_risk: {
-      bad: plural({ one: 'One task that decides the end is said to be at risk', other: '{word} tasks that decide the end are said to be at risk' }),
-      late: plural({ one: 'One task that decides the end is late', other: '{word} tasks that decide the end are late' }),
+      bad: plural({ one: 'One task that holds {end} is said to be at risk', other: '{word} tasks that hold {end} are said to be at risk' }),
+      late: plural({ one: 'One task that holds {end} is late', other: '{word} tasks that hold {end} are late' }),
       both: plural({ one: '{late}, and one more is said to be at risk', other: '{late}, and {word} more are said to be at risk' }),
       /** Those that are late; where none is, those said to be at risk. */
-      why: plural({ one: '1 task that decides the end is late', other: '{count} tasks that decide the end are late' }),
-      whyRisk: plural({ one: '1 task that decides the end is said to be at risk', other: '{count} tasks that decide the end are said to be at risk' }),
-      fine: 'No task that decides the end is late or at risk',
-      none: 'Nobody has said{yet} how the tasks that decide the end are going',
+      why: plural({ one: '1 task that holds {end} is late', other: '{count} tasks that hold {end} are late' }),
+      whyRisk: plural({ one: '1 task that holds {end} is said to be at risk', other: '{count} tasks that hold {end} are said to be at risk' }),
+      fine: 'No task that holds {end} is late or at risk',
+      none: 'Nobody has said{yet} how the tasks that hold {end} are going',
       ask: plural({ one: 'Open the task', other: 'Open the first one' }),
+      end: { goLive: 'go-live', work: 'the end of the work' },
     },
     finish_after_contract: {
       bad: 'At the pace so far, {name} lands on {date}, {late}',
@@ -150,6 +157,7 @@ export const healthPageEn = {
         no_baseline: 'The pace isn’t measured{yet}, as no baseline is saved',
         too_early: 'It is too early to measure the pace',
         no_schedule: 'There is no Schedule{yet}',
+        unlinked: finishEn.unlinked.title,
         no_contract: 'The contract gives no date to measure the finish against',
         finished: 'It has finished, so its finish is no longer forecast',
         delivered: 'It was delivered and waits for an answer, so its finish is no longer forecast',
@@ -172,7 +180,7 @@ export const healthPageEn = {
     releases_after_due: {
       bad: plural({ one: 'One release is likely after its milestone’s date', other: '{word} releases are likely after their milestones’ dates' }),
       why: plural({ one: '1 release likely after its date', other: '{count} releases likely after their dates' }),
-      fine: 'No release is likely after its milestone’s date',
+      fine: 'Every release is likely by its milestone’s date',
       none: 'No release can be forecast{yet}',
       ask: plural({ one: 'Open the releases', other: 'Open the releases' }),
     },
@@ -334,7 +342,6 @@ export const healthPageEn = {
     lackLast: ' and ',
     said: '{name} said on {date} that it is at risk',
     willMiss: '{name} said on {date} that it will miss its date',
-    decidesEnd: 'It decides the end',
     noMessage: 'No message planned',
     lastWord: 'Last word on {date}',
     noWord: 'Nothing recorded{yet}',
@@ -393,7 +400,15 @@ export const healthPageEn = {
     title: 'Each release',
     open: 'Open the releases',
     done: '{done} of {scope} done',
+    empty: 'Nothing is in it yet',
+    /** The day before it is the day it is due. */
+    likely: 'Likely {date}',
+    before: plural({ one: '1 day before it is due', other: '{count} days before it is due' }),
+    onDue: 'the day it is due',
     planned: 'Planned for {date}',
+    /** The likely day against the day the plan gave it. */
+    plannedAfter: plural({ one: '1 day after the plan, {date}', other: '{count} days after the plan, {date}' }),
+    plannedBefore: plural({ one: '1 day before the plan, {date}', other: '{count} days before the plan, {date}' }),
     delivered: 'Delivered on {date}',
     early: 'Too early for a likely date',
     nothing: 'Nothing was finished lately, so it has no likely date',

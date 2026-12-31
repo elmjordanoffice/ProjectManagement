@@ -6,7 +6,7 @@ import {
   contractDatesOf,
   evidenceText,
   foreseeStatus,
-  hasStanding,
+  noStatusYet,
   projectStatus,
   shownStatus,
   snapshotChanged,
@@ -133,7 +133,7 @@ describe('a contract date', () => {
       task('load', 5, { parentId: 'phase', name: 'Load the clinic list', deadline: '2027-03-14', deadlineSource: 'Clause 3.2', altDeadline: '2027-03-10', altDeadlineSource: 'Annex A' }),
     ]);
     const moved = moveUnfinishedWork(moveInputOf(evidence.schedule, '2027-03-08'));
-    expect(contractDates(evidence, { key: null }, moved)).toEqual([
+    expect(contractDates(evidence, { key: null, case: 'no_baseline' }, moved)).toEqual([
       expect.objectContaining({ taskId: 'load', due: '2027-03-10', source: 'Annex A', other: { date: '2027-03-14', source: 'Clause 3.2' } }),
     ]);
   });
@@ -240,10 +240,10 @@ describe('reasons from a dated record count at once, from the day after the date
   it('a project with no plan has no status to give, until a reason counts: it is on no track', () => {
     const none = (over: Partial<StatusEvidence> = {}) => projectStatus({ day: '2027-09-22', evidence: jabalSahr(over, []), previous: null });
     const empty = none();
-    expect([empty.status, empty.forecast.case, hasStanding(empty.status, empty.forecast.case)]).toEqual(['on_track', 'no_schedule', false]);
+    expect([empty.status, empty.forecast.case, noStatusYet(empty.status, empty.forecast.case)]).toEqual(['on_track', 'no_schedule', 'no_schedule']);
     const owed = none({ payments: [{ id: 'p1', label: 'Payment request 1', amountMinor: '100', dueOn: '2027-08-10', paid: false }] });
-    expect([owed.status, hasStanding(owed.status, owed.forecast.case)]).toEqual(['at_risk', true]);
-    expect(hasStanding('on_track', projectStatus({ day: '2027-03-10', evidence: jabalSahr(), previous: null }).forecast.case)).toBe(true);
+    expect([owed.status, noStatusYet(owed.status, owed.forecast.case)]).toEqual(['at_risk', null]);
+    expect(noStatusYet('on_track', projectStatus({ day: '2027-03-10', evidence: jabalSahr(), previous: null }).forecast.case)).toBeNull();
   });
 
   it('a duty of ours, until it is marked done', () => {
@@ -280,7 +280,10 @@ describe('the cost forecast holds 10 working days in a row (section 1, item 15)'
       expect([day, result.status]).toEqual([day, day < '2027-03-24' ? 'on_track' : 'at_risk']);
     }
     const first = days[0]!.result;
-    expect(first.building).toEqual([expect.objectContaining({ key: 'cost_forecast_over', since: '2027-03-10', countsFrom: '2027-03-24', forecastMinor: 15000000n, plannedMinor: 10000000n })]);
+    expect(first.building).toEqual([expect.objectContaining({ key: 'cost_forecast_over', since: '2027-03-10', countsFrom: '2027-03-24', held: { days: 1, of: 10 }, forecastMinor: 15000000n, plannedMinor: 10000000n })]);
+    // Friday and Saturday are no days of it.
+    const held = (day: string) => projectStatus({ day, evidence: costHold('3000000'), previous: first.stored }).building[0]!.held;
+    expect(['2027-03-11', '2027-03-12', '2027-03-13', '2027-03-14', '2027-03-23'].map(held)).toEqual([2, 2, 2, 3, 10].map((n) => ({ days: n, of: 10 })));
     expect(days.find((d) => d.day === '2027-03-24')!.result).toMatchObject({ since: '2027-03-24', reasons: [expect.objectContaining({ key: 'cost_forecast_over', counting: true, since: '2027-03-24', firstOn: '2027-03-10' })] });
   });
 

@@ -12,7 +12,7 @@ import { Field } from './Fields';
  * The day that was read stays under it after that: were its line taken away as they left, everything below would move up
  * as it is pressed, and a list opened there would stand a line away from its field. What the day is has a line of its own.
  */
-export function DayField({ label, beside, value, onChange, help, error }: DayFieldProps) {
+export function DayField({ label, beside, value, onChange, help, example = true, error }: DayFieldProps) {
   const { locale, m } = useLook();
   const [typed, setTyped] = useState(false);
   const [changed, setChanged] = useState(false);
@@ -33,7 +33,7 @@ export function DayField({ label, beside, value, onChange, help, error }: DayFie
         setTyped(false);
         setLeft(true);
       }}
-      help={[day ? (changed ? formatDate(locale, day, 'full') : null) : m.common.dateHint, help].filter(Boolean).join('\n')}
+      help={[day ? (changed ? formatDate(locale, day, 'full') : null) : example ? m.common.dateHint : null, help].filter(Boolean).join('\n')}
       error={error ?? (left && value.trim() && !day ? m.dates.rule.errors.anchorDate : null)}
     />
   );

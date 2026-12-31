@@ -6,18 +6,18 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { clauseLabel, closurePaperWords, dueDayText, formatDate, formatMoneyMinor, formatNumber, formatPercent, interpolate, isolateName, joinList, messages, packItemGiven, personName, pluralise, type Locale } from '@almodeer/i18n';
+import { packGroups, packLateBy } from '@almodeer/domain';
+import { clauseLabel, closurePaperWords, dueDayText, formatDate, formatMoneyMinor, formatNumber, formatPercent, interpolate, isolateName, joinList, messages, packGapText, packItemGiven, personName, type Locale } from '@almodeer/i18n';
 import { Diamond } from '../../drawings/marks';
-import { LateDays } from '../../drawings/terms';
 import { Noted, Part, Target, useLook, Words, type LineNote, type PartNote, type Press } from '../../kit';
 import { useSheet } from '../../kit/Paper';
-import { Cover, coverHeight, Filed, FiledRow, fit, Letterhead, SheetFoot, SheetTitle, type Spots } from '../../kit/sheet';
+import { Cover, FiledRow, Letterhead, SheetFoot, SheetTitle, type Spots } from '../../kit/sheet';
 import { TEXT_ROOM } from '../../kit/sheet/room';
 import { Icon } from '../../ui/Icon';
 import { CheckIcon } from '../../ui/icons';
 import { plainCover } from '../../documents/held';
 import type { ManagerPack } from '../data';
-import { askedInAll, itemName, lateBy, partOf, type Covers, type OpenLine, type Sheet, type SheetItem, type SheetMilestone, type SheetPayment } from './facts';
+import { askedInAll, itemName, partOf, type Covers, type OpenLine, type Sheet, type SheetItem, type SheetMilestone, type SheetPayment } from './facts';
 
 export type PartKey = 'delivered' | 'handed' | 'payments' | 'open' | 'certificate';
 
@@ -32,6 +32,8 @@ export interface FileOnSheet {
 
 export interface PackSheetProps {
   sheet: Sheet;
+  /** The logo of whoever hands over, as it is on the pack's own files. */
+  logo: ManagerPack['logo'];
   covers: Covers;
   language: Locale;
   letter: readonly string[];
@@ -54,7 +56,7 @@ const day = (language: Locale, on: string, brief = false) => formatDate(language
 /** A clause inside a sentence. */
 const under = (language: Locale, clause: string) => (language === 'en' ? clauseLabel(language, clause).replace(/^[A-Z]/, (c) => c.toLowerCase()) : clauseLabel(language, clause));
 
-export function PackSheet({ sheet, covers, language, letter, answer, approval, signing = null, file, notes = {}, noteOfFile, noteOfLine, noteOfGone, menuOf, spot }: PackSheetProps) {
+export function PackSheet({ sheet, logo, covers, language, letter, answer, approval, signing = null, file, notes = {}, noteOfFile, noteOfLine, noteOfGone, menuOf, spot }: PackSheetProps) {
   const { layout } = useLook();
   const w = closurePaperWords(language).sheet;
   const headings = messages(language).closure.document;
@@ -63,14 +65,14 @@ export function PackSheet({ sheet, covers, language, letter, answer, approval, s
   const parts: { key: PartKey; inside: ReactNode }[] = [
     { key: 'delivered', inside: <Delivered of={sheet.milestones} language={language} /> },
     { key: 'handed', inside: <Handed of={sheet.items} covers={covers} language={language} file={file} noteOf={noteOfFile} spot={spot} /> },
-    ...(payments.there ? [{ key: 'payments' as const, inside: <Payments of={payments.shown} language={language} manager={sheet.manager?.name ?? null} /> }] : []),
+    ...(payments.there ? [{ key: 'payments' as const, inside: <Payments of={payments.shown} language={language} /> }] : []),
     ...(open.there ? [{ key: 'open' as const, inside: <Open of={open.shown} language={language} noteOf={noteOfLine} spot={spot} /> }] : []),
     { key: 'certificate', inside: <Certificate sheet={sheet} language={language} answer={answer} approval={approval} signing={signing} /> },
   ];
   const gone = (['payments', 'open'] as const).filter((key) => !(key === 'payments' ? payments : open).there).flatMap((key) => noteOfGone?.(key) ?? []);
   return (
     <>
-      <Letterhead from={sheet.from} project={sheet.project} />
+      <Letterhead from={sheet.from} project={sheet.project} logo={logo} />
       <SheetTitle>{headings.heading}</SheetTitle>
       <View style={{ marginTop: 6 }}>
         <Words tone="mute">{interpolate(w.numbered, { k: formatNumber(language, sheet.number), date: day(language, sheet.preparedOn) })}</Words>
@@ -129,39 +131,38 @@ function Heading({ n, end, children }: { n: string; end?: ReactNode; children: s
   );
 }
 
-/** How late a thing was: counted to the day it was delivered, never to the day it was accepted. */
-function lateWords(language: Locale, late: number): string {
-  const w = closurePaperWords(language).sheet;
-  return late === 0 ? w.onTime : pluralise(language, late > 0 ? w.late : w.early, Math.abs(late));
-}
-
 /** Where the contract gives a day, or each of its two. */
 const places = (language: Locale, clauses: readonly (string | null | undefined)[]): string | null => joinList(language, clauses.flatMap((c) => (c ? [clauseLabel(language, c)] : []))) || null;
 
+/**
+ * What was delivered: each with the day it was due, the day it came and the day it was accepted. What isn't recorded with us stands in
+ * no line of a paper that leaves; the draft's notes ask the managers about it.
+ */
 function Delivered({ of, language }: { of: readonly SheetMilestone[]; language: Locale }) {
   const w = closurePaperWords(language).sheet;
   return (
     <View style={{ rowGap: 28 }}>
       {of.map((m) => {
-        const late = lateBy(m);
-        const accepted = m.acceptance.how !== 'delivered' && m.acceptance.how !== 'none' ? m.acceptance : null;
+        const late = packLateBy(m);
+        const { how, on, by, clause } = m.acceptance;
+        const accepted = how !== 'delivered' && how !== 'none';
         return (
           <View key={m.id}>
             <Words weight="600" record style={{ marginBottom: 6 }}>
               {m.name}
             </Words>
-            {late !== null ? (
-              <View style={{ marginBottom: 8 }}>
-                <LateDays due={m.dueOn!} done={m.doneOn!} accepted={accepted?.on ?? null} words={lateWords(language, late)} said={interpolate(w.said, { name: isolateName(language, m.name), late: lateWords(language, late) })} />
-              </View>
-            ) : null}
             <Key
               of={[
                 ...(m.dueOn ? [{ mark: 'due' as const, words: w.due, lines: [dueDayText(language, m.dueOn, m.dueOr?.on).replaceAll(' ', '\u00a0'), places(language, [m.clause, m.dueOr?.clause])] }] : []),
-                m.doneOn ? { mark: 'live' as const, words: w.live, lines: [day(language, m.doneOn)] } : { mark: null, words: m.done ? w.noDay : w.notDone, lines: [] },
-                ...(accepted ? [{ mark: 'accepted' as const, words: accepted.how === 'deemed' ? w.deemed : w.accepted, lines: [accepted.on ? day(language, accepted.on) : null, accepted.clause ? clauseLabel(language, accepted.clause) : null, accepted.by ? personName(language, accepted.by) : null] }] : m.doneOn || m.done ? [{ mark: null, words: w.noAcceptance, lines: [] }] : []),
+                m.doneOn ? { mark: 'live' as const, words: w.live, lines: [day(language, m.doneOn), late === null ? null : packGapText(language, late, !!m.clause)] } : { mark: null, words: m.done ? w.live : w.notDone, lines: [] },
+                ...(accepted ? [{ mark: 'accepted' as const, words: how === 'deemed' ? w.deemed : w.accepted, lines: [on ? day(language, on) : null, clause ? clauseLabel(language, clause) : null, how === 'app' && by ? personName(language, by) : null] }] : []),
               ]}
             />
+            {m.lateWhy ? (
+              <Words record="whole" balance={false} style={{ marginTop: 8 }}>
+                {m.lateWhy}
+              </Words>
+            ) : null}
           </View>
         );
       })}
@@ -211,86 +212,63 @@ function Key({ of }: { of: readonly KeyItem[] }) {
   );
 }
 
-const WANT = 128;
-const GAP = 16;
-/** A page's width where files are rows, and the tick that says it goes with the pack. */
+/** A file's first page beside its name, and the tick that says it goes with the pack. */
 const SMALL = 56;
 const TICK = 26;
 
+/** What is handed over, by what it is for: what the party can use, what both sides signed, what was billed, and what was written. */
 function Handed({ of, covers, language, file, noteOf, spot }: { of: readonly SheetItem[]; covers: Covers; language: Locale; file: PackSheetProps['file']; noteOf: PackSheetProps['noteOfFile']; spot: PackSheetProps['spot'] }) {
-  const { c, layout, scale } = useLook();
-  const { words } = useSheet();
+  const { c } = useLook();
+  const { title } = useSheet();
   const w = closurePaperWords(language).sheet;
+  const doc = messages(language).closure.document;
   if (of.length === 0) return <Words>{w.noFiles}</Words>;
   const states = { ...messages(language).archive.lifecycle, ...w.lifecycle } as Record<string, string>;
-  const shown = of.map((item) => {
-    const cover = covers[item.id];
+  const row = (item: SheetItem, first: boolean) => {
     const held = file(item);
-    const missing = item.copyHeld === false;
+    const note = noteOf?.(item);
+    const name = itemName(language, item, covers[item.id]);
     const state = item.kind === 'signed_copy' ? w.lifecycle.signedCopy : packItemGiven(item) ? w.lifecycle.given : (states[item.lifecycle] ?? '');
-    return {
-      item,
-      held,
-      name: itemName(language, item, cover),
-      cover: cover ?? plainCover(language, { name: itemName(language, item, cover) }),
-      notes: [
-        interpolate(w.day, { state, date: day(language, item.datedOn, true) }),
-        ...(item.version && item.versions && item.versions > 1 ? [interpolate(messages(language).closure.document.itemVersion, { k: formatNumber(language, item.version), n: formatNumber(language, item.versions) })] : []),
-        ...(missing ? [w.copyMissing] : []),
-      ],
-      note: noteOf?.(item) ?? null,
-    };
-  });
-  if (layout === 'phone' || scale >= 1.5)
+    const notes = [
+      interpolate(w.day, { state, date: day(language, item.datedOn, true) }),
+      ...(item.version && item.versions && item.versions > 1 ? [interpolate(doc.itemVersion, { k: formatNumber(language, item.version), n: formatNumber(language, item.versions) })] : []),
+    ];
     return (
-      <Noted role="list">
-        {shown.map(({ item, held, name, cover, notes, note }, i) => (
-          <Noted key={item.id} ref={spot?.(`file:${item.id}`)} role="listitem" notes={note ? [note] : []} style={i ? { borderTopWidth: 1, borderColor: c.hair } : undefined}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', columnGap: 12 }}>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <FiledRow cover={() => <Cover of={cover} width={SMALL} peek />} name={name} record notes={notes} waits={held.waits} to={held.to} />
-              </View>
-              {held.leave ? <Tick name={name} onPress={held.leave} /> : null}
-            </View>
-          </Noted>
-        ))}
+      <Noted key={item.id} ref={spot?.(`file:${item.id}`)} role="listitem" notes={note ? [note] : []} style={first ? undefined : { borderTopWidth: 1, borderColor: c.hair }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', columnGap: 12 }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <FiledRow cover={() => <Cover of={covers[item.id] ?? plainCover(language, { name })} width={SMALL} peek />} name={name} record notes={notes} waits={held.waits} to={held.to} />
+          </View>
+          {held.leave ? <Tick name={name} onPress={held.leave} /> : null}
+        </View>
       </Noted>
     );
-  const { n, width } = fit(words, WANT, GAP);
-  const lines = Array.from({ length: Math.ceil(shown.length / n) }, (_, i) => shown.slice(i * n, i * n + n));
+  };
+  const groups = packGroups(of);
   return (
-    <Noted role="list" style={{ paddingTop: 6, rowGap: 22 }}>
-      {lines.map((line) => (
-        <Noted key={line[0]!.item.id} listed notes={line.flatMap((f) => (f.note ? [{ at: coverHeight(width, true) + 12 + 10, ...f.note }] : []))}>
-          <View style={{ flexDirection: 'row', columnGap: GAP }}>
-            {line.map(({ item, held, name, cover, notes }) => (
-              <View key={item.id} ref={spot?.(`file:${item.id}`)} role="listitem" style={{ width }}>
-                <Filed cover={() => <Cover of={cover} width={width} peek />} name={name} record notes={notes} waits={held.waits} to={held.to} width={width} />
-                {held.leave ? (
-                  <View style={{ position: 'absolute', top: 0, start: 0 }}>
-                    <Tick name={name} onPress={held.leave} over={{ width, height: coverHeight(width, true), side: cover.language === language ? 'end' : 'start' }} />
-                  </View>
-                ) : null}
-              </View>
-            ))}
-          </View>
+    <Noted>
+      {groups.map(({ group, items }, i) => (
+        <Noted key={group} style={{ marginTop: i ? 24 : 0 }}>
+          {groups.length > 1 ? (
+            <Words as="note" weight="600" tone="mute" heading={title === 1 ? 3 : 4}>
+              {doc.groups[group]}
+            </Words>
+          ) : null}
+          <Noted role="list">{items.map((item, j) => row(item, j === 0))}</Noted>
         </Noted>
       ))}
     </Noted>
   );
 }
 
-/** A file that goes with the pack. Pressed, it stays out. Over a page the whole page is pressed. */
-function Tick({ name, onPress, over }: { name: string; onPress: () => void; over?: { width: number; height: number; /** Clear of the page's first words, which start on the other side. */ side: 'start' | 'end' } }) {
+/** A file that goes with the pack. Pressed, it stays out. */
+function Tick({ name, onPress }: { name: string; onPress: () => void }) {
   const { c } = useLook();
-  const mark = (
-    <View style={{ width: TICK, height: TICK, borderRadius: TICK / 2, backgroundColor: c.ink, alignItems: 'center', justifyContent: 'center', ...(over ? { position: 'absolute', top: -9, ...(over.side === 'end' ? { end: -9 } : { start: -9 }) } : null) }}>
-      <Icon icon={CheckIcon} size={14} weight="bold" color={c.paper} />
-    </View>
-  );
   return (
-    <Target to={{ onPress }} role="checkbox" aria-checked aria-label={name} style={over ? { width: over.width, height: over.height } : { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-      {mark}
+    <Target to={{ onPress }} role="checkbox" aria-checked aria-label={name} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: TICK, height: TICK, borderRadius: TICK / 2, backgroundColor: c.ink, alignItems: 'center', justifyContent: 'center' }}>
+        <Icon icon={CheckIcon} size={14} weight="bold" color={c.paper} />
+      </View>
     </Target>
   );
 }
@@ -301,7 +279,8 @@ const Amount = ({ language, minor, digits, currency }: { language: Locale; minor
   </Words>
 );
 
-function Payments({ of, language, manager }: { of: readonly SheetPayment[]; language: Locale; manager: string | null }) {
+/** What was asked for. One that is recorded as paid says so. Of another nothing is said: the party may well have paid it. */
+function Payments({ of, language }: { of: readonly SheetPayment[]; language: Locale }) {
   const { c, scale } = useLook();
   const w = closurePaperWords(language).sheet;
   if (of.length === 0) return <Words>{w.noPayments}</Words>;
@@ -323,7 +302,7 @@ function Payments({ of, language, manager }: { of: readonly SheetPayment[]; lang
                 <Words as="note" tone="mute">
                   {p.clause ? interpolate(w.requestedUnder, { date, clause: under(language, p.clause) }) : interpolate(w.requested, { date })}
                 </Words>
-                <Words as="note">{p.paidOn ? interpolate(w.paid, { date: day(language, p.paidOn) }) : w.notPaid}</Words>
+                {p.paidOn ? <Words as="note">{interpolate(w.paid, { date: day(language, p.paidOn) })}</Words> : null}
               </View>
               <Amount language={language} minor={p.amountMinor} digits={p.digits} currency={p.currency} />
             </View>
@@ -337,11 +316,6 @@ function Payments({ of, language, manager }: { of: readonly SheetPayment[]; lang
           </Words>
           <Amount language={language} {...all} />
         </View>
-      ) : null}
-      {of.some((p) => !p.paidOn) ? (
-        <Words as="note" tone="mute" style={{ marginTop: 8 }}>
-          {manager ? interpolate(w.ifPaid, { name: personName(language, manager) }) : w.ifPaidAnyone}
-        </Words>
       ) : null}
     </View>
   );

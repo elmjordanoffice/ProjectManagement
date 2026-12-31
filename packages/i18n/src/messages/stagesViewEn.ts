@@ -19,6 +19,9 @@ export const stagesViewEn = {
     ready: '{ready} of {total} ready',
     now: 'the management stage now',
     passed: 'passed',
+    passedOn: 'passed on {date}',
+    /** What a stage was left with. */
+    stillOpen: plural({ one: '1 still open', other: '{count} still open' }),
   },
   /** What there is to do while a check is still open, on the tile that leads the page. Its name in the list says what is there once it is ready. */
   todo: {
@@ -65,16 +68,14 @@ export const stagesViewEn = {
   stands: { open: 'Open', ready: 'Ready', out: 'Not needed here' },
   yours: 'Yours to confirm',
   theirs: 'The project manager confirms it',
-  mark: 'Mark as ready or not needed',
-  markSaid: 'Mark as ready or not needed: {check}',
+  mark: 'Mark it ready',
+  markSaid: 'Mark it ready: {check}',
   out: 'Not needed here',
   outSaid: 'Not needed here: {check}',
-  ready: 'Ready',
   shows: 'What shows that it is ready?',
   why: 'Why is it not needed here?',
   missing: 'A few words first',
-  keepReady: 'Mark it ready',
-  keepOut: 'Leave it out',
+  keep: 'Save',
   marked: {
     readyToday: 'Marked ready by you today',
     readyBy: 'Marked ready by {name} on {date}',

@@ -1,4 +1,4 @@
-import { Children } from 'react';
+import { Children, type ReactNode } from 'react';
 import { View } from 'react-native';
 import Svg, { Rect } from 'react-native-svg';
 import { FIGURE_GROWS } from '@almodeer/tokens';
@@ -17,7 +17,7 @@ import { Words } from '../Words';
 import type { LateRow, LeadFootProps, LeadLineProps } from './contract';
 import { Beside, Digits } from './Figure';
 import { Settles, settles } from './Settles';
-import { useTileRoom } from './Tile';
+import { Tile, useTileRoom } from './Tile';
 
 /** The lead tile's figure and the sentence it begins. It is the tile's heading, read as one: "19 commitments wait on two late tasks". */
 export function LeadLine({ figure, unit, words }: LeadLineProps) {
@@ -60,6 +60,13 @@ function LeadSum({ value, unit }: { value: string; unit: string }) {
 
 const TICKS = { width: 140, height: 18 } as const;
 
+/** On the smallest phones the dark tile stands closer, so that its action is whole over the tab bar. */
+const SHORT = 600;
+function useShort(): boolean {
+  const { layout, window } = useLook();
+  return layout === 'phone' && window.height < SHORT;
+}
+
 /**
  * The one or two late things a lead tile is about: who has it, what it is, and how late, a tick for each day. On a phone
  * the days stand after the person's name, and their number says what the ticks did.
@@ -67,9 +74,10 @@ const TICKS = { width: 140, height: 18 } as const;
 export function LateRows({ rows }: { rows: readonly LateRow[] }) {
   const { layout, scale } = useLook();
   const { width } = useTileRoom();
+  const short = useShort();
   const wide = width / scale >= 480;
   return (
-    <View role="list" style={{ marginTop: layout === 'phone' ? 8 : 14 }}>
+    <View role="list" style={{ marginTop: short ? 2 : layout === 'phone' ? 8 : 14 }}>
       {rows.map((row) => (
         <View key={row.id} role="listitem">
           <Late row={row} wide={wide} />
@@ -92,7 +100,8 @@ const TICK = 20;
 
 function Late({ row: { id, who, name, days, late, note, since, asked, open }, wide }: { row: LateRow; wide: boolean }) {
   const { layout, locale } = useLook();
-  const style = { flexDirection: 'row', alignItems: 'center', gap: wide ? 14 : 12, minHeight: 44, paddingVertical: layout === 'phone' ? 9 : 13 } as const;
+  const short = useShort();
+  const style = { flexDirection: 'row', alignItems: 'center', gap: wide ? 14 : 12, minHeight: 44, paddingVertical: short ? 5 : layout === 'phone' ? 9 : 13 } as const;
   // The work is late, never whoever has it: it stands at the row's own end, or on a line of its own, and not after their name.
   const said = late ? (
     <Words as="note" weight="600" tone="lateInk" align={wide ? 'end' : undefined} piece style={wide ? { minWidth: 100 } : undefined}>
@@ -145,10 +154,21 @@ function DayTicks({ of, days }: { of: string; days: number }) {
   );
 }
 
+/** The one tile of a page with nothing on it yet, whose title says what is missing: a line on what belongs there, and the way to begin. */
+export function BeginTile({ words, children }: { words: string; children?: ReactNode }) {
+  return (
+    <Tile tone="lead" size="full">
+      <Words balance style={{ maxWidth: 620 }}>{words}</Words>
+      {children ? <LeadFoot>{children}</LeadFoot> : null}
+    </Tile>
+  );
+}
+
 /** The lead tile's action, whole and early: on a phone it stands before the line of who waits, or the tab bar would cover it. */
 export function LeadFoot({ children, done, apart, behind }: LeadFootProps) {
   const { c, layout, rtl, still } = useLook();
   const phone = layout === 'phone';
+  const short = useShort();
   const rest = Children.toArray(children);
   const acts = (
     <View style={{ gap: 4 }}>
@@ -180,7 +200,7 @@ export function LeadFoot({ children, done, apart, behind }: LeadFootProps) {
     </View>
   ) : null;
   return (
-    <Settles when={[done?.words, done?.undo && 'undo', apart?.note, apart?.act && 'act', rest.length].join('|')} still={still} colour={c.accent} rtl={rtl} style={{ marginTop: 'auto', paddingTop: phone ? 14 : behind ? 8 : 22, gap: phone ? 16 : 22 }}>
+    <Settles when={[done?.words, done?.undo && 'undo', apart?.note, apart?.act && 'act', rest.length].join('|')} still={still} colour={c.accent} rtl={rtl} style={{ marginTop: 'auto', paddingTop: short ? 8 : phone ? 14 : behind ? 8 : 22, gap: phone ? 16 : 22 }}>
       {phone ? acts : null}
       {who}
       {phone ? null : acts}

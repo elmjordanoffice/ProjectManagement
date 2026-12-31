@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import {
+  behindUpdatedLine,
   budgetWords,
   chancesMethod,
   finishSteps,
@@ -17,7 +18,6 @@ import {
   sponsorDayWords,
   sprintRuleParagraph,
   stretchRows,
-  updatedLine,
   type FlowReleaseForWords,
 } from '@almodeer/i18n';
 import { Panel, Row, Rows, useLook, Words } from '../kit';
@@ -51,11 +51,13 @@ function Why({ view }: { view: StatusView }) {
   const agile = view.rule.agile === 'flow' ? flowRuleParagraph(locale) : view.rule.agile === 'sprints' ? sprintRuleParagraph(locale) : null;
   return (
     <View style={{ gap: 6 }}>
-      <Told title={say.why(projectStatusWord(locale, view.shown))}>
+      <Told title={view.shown ? say.why(projectStatusWord(locale, view.shown)) : say.know.whyNone}>
         {why.length ? why.map((line) => <Para key={line.key}>{line.text}</Para>) : <Para>{rule.onTrack}</Para>}
-        <Words as="note" tone="mute">
-          {updatedLine(locale, view.updated.at, view.timeZone, view.updated.on)}
-        </Words>
+        {view.shown ? (
+          <Words as="note" tone="mute">
+            {behindUpdatedLine(locale, view.updated.at, view.timeZone, view.updated.on)}
+          </Words>
+        ) : null}
       </Told>
       {building.length ? (
         <Told title={m.reporting.status.notCountingYet} part={false}>
@@ -78,6 +80,7 @@ function Why({ view }: { view: StatusView }) {
           </Told>
         ))}
         <Para>{rule.onTrack}</Para>
+        <Para>{rule.noneYet}</Para>
         {agile ? (
           <Told title={agile.heading} part={false}>
             <Para>{agile.body}</Para>

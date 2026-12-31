@@ -117,7 +117,7 @@ describe('Jabal Sahr clinics booking, from Step by step to Mixed and back (gate 
     const preview = await convert(J, 'mixed', [booking]);
     expect(preview.from).toBe('step_by_step');
     expect(preview.candidates.map((c) => c.name)).toEqual(['Load the clinic list', 'Open booking to patients']);
-    expect(preview.groups).toEqual([{ phaseId: booking, name: 'Open booking to patients', changes: [{ change: 'phase_in_sprints', id: booking, name: 'Open booking to patients', sprints: 3 }] }]);
+    expect(preview.groups).toEqual([{ phaseId: booking, name: 'Open booking to patients', changes: [{ change: 'phase_in_sprints', id: booking, name: 'Open booking to patients', done: false, sprints: 3 }] }]);
     expect(preview.sprintsAdded.map((s) => [s.number, s.startsOn, s.endsOn])).toEqual([
       [1, '2027-03-14', '2027-03-25'],
       [2, '2027-03-28', '2027-04-08'],
@@ -138,13 +138,14 @@ describe('Jabal Sahr clinics booking, from Step by step to Mixed and back (gate 
     expect(v.rule.version).toBe(2);
     const since = await api('layla').since.list.query({ projectId: J, space: 'today' });
     const line = since.lines.find((l) => l.kind === 'rule_changed');
-    expect(line && agileSinceLineText('en', line as never)).toBe('How the status is set changed on 10 March 2027: version 2 of the rule.');
+    expect(line).toMatchObject({ on: '2027-03-10', version: 2 });
+    expect(line && agileSinceLineText('en', line as never)).toBe('The rule that sets the status changed.');
   });
 
   it('converts back to Step by step: every task, name, assignee, comment, check-in, link and duration as it was, and the status as it was', async () => {
     const preview = await convert(J, 'step_by_step');
     const booking = await taskId(J, 'Open booking to patients');
-    expect(preview.groups.flatMap((g) => g.changes)).toEqual([{ change: 'phase', id: booking, name: 'Open booking to patients', duration: 20 }]);
+    expect(preview.groups.flatMap((g) => g.changes)).toEqual([{ change: 'phase', id: booking, name: 'Open booking to patients', done: false, duration: 20 }]);
     expect(preview.sprintsEnded).toEqual([
       { number: 1, becomes: 'cancelled' },
       { number: 2, becomes: 'cancelled' },
@@ -157,10 +158,8 @@ describe('Jabal Sahr clinics booking, from Step by step to Mixed and back (gate 
     }
     expect(after.layla.rule.version).toBe(1);
     const since = await api('layla').since.list.query({ projectId: J, space: 'today' });
-    expect(since.lines.filter((l) => l.kind === 'rule_changed').map((l) => agileSinceLineText('en', l as never))).toEqual([
-      'How the status is set changed on 10 March 2027: version 1 of the rule.',
-      'How the status is set changed on 10 March 2027: version 2 of the rule.',
-    ]);
+    // Changed twice since the last look, it is said once, by the rule that holds now.
+    expect(since.lines.filter((l) => l.kind === 'rule_changed')).toMatchObject([{ on: '2027-03-10', version: 1 }]);
     expect((await owner.query('select count(*)::int as n from agile_setup where project_id = $1', [J])).rows[0].n).toBe(0);
   });
 
@@ -208,7 +207,7 @@ describe('a spell in sprints on Jabal Sahr: its records kept read-only once the 
 
     const preview = await convert(J, 'step_by_step');
     expect(preview.groups.flatMap((g) => g.changes.map((c) => c.change))).toEqual(['phase', 'task']);
-    expect(preview.groups.flatMap((g) => g.changes).find((c) => c.change === 'task')).toEqual({ change: 'task', id: added.id, name: 'Book an evening slot', duration: 10, startsNoEarlier: '2027-03-14', unscheduled: false });
+    expect(preview.groups.flatMap((g) => g.changes).find((c) => c.change === 'task')).toEqual({ change: 'task', id: added.id, name: 'Book an evening slot', duration: 10, startsNoEarlier: '2027-03-14', unscheduled: false, done: true });
     const story = (await owner.query('select kind, parent_id, duration, constraint_type, constraint_date::text, backlog_rank from plan_task where id = $1', [added.id])).rows[0];
     expect(story).toEqual({ kind: 'task', parent_id: booking, duration: 10, constraint_type: 'SNET', constraint_date: '2027-03-14', backlog_rank: null });
 

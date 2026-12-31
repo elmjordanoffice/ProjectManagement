@@ -13,9 +13,9 @@ import { Words } from '../../kit/Words';
 import { openFileLink } from '../../lib/files';
 import { asksForFile } from '../../lib/query';
 import { useTRPCClient } from '../../lib/trpc';
+import { Arriving } from '../../links/Arriving';
 import { Gone, OtherLanguage } from '../../links/Gone';
 import { useOpenOnce } from '../../links/useOpenOnce';
-import { Launch } from '../../shell/Launch';
 import { useDocumentTitle } from '../../ui/web';
 import { sheetOfLink } from './parts';
 import { ReportSheet, toOf } from './ReportSheet';
@@ -29,7 +29,7 @@ export function LivePage({ token }: { token: string }) {
   const shown = data?.available ? data : null;
   const version = shown && (shown.versions.find((v) => v.language === locale) ?? shown.versions[0]);
   useDocumentTitle(version?.title, data?.organisation);
-  if (waits) return <Launch />;
+  if (waits) return <Arriving />;
   if (!shown || !version) return <Gone organisation={data?.organisation ?? null} failed={failed} onAgain={again} />;
   return <Report token={token} shown={shown} version={version} />;
 }

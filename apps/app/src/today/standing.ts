@@ -8,8 +8,8 @@ export type GoLive =
   | { is: 'live'; on: string | null; days: number | null }
   | { is: 'delivered'; delivered: Delivered }
   | { is: 'lands'; on: string; days: number | null; basis: 'pace' | 'plan'; contract: string | null; plan: string | null; pace: string | null }
-  /** Nothing says when: too little is done, or the plan is. The contract's own day is all there is. */
-  | { is: 'asked'; contract: string };
+  /** Nothing says when: too little is done, or no work leads to it yet (`unlinked`). The contract's own day is all there is. */
+  | { is: 'asked'; contract: string; unlinked?: true };
 
 /** The pace so far says more than the plan does, so it is the day that is said wherever there is one. */
 export function goLiveOf(finish: Finish | null): GoLive | null {
@@ -20,7 +20,7 @@ export function goLiveOf(finish: Finish | null): GoLive | null {
   if (delivered) return { is: 'delivered', delivered };
   const lands = atPace ?? restToPlan;
   if (lands) return { is: 'lands', ...lands, basis: atPace ? 'pace' : 'plan', contract, plan: restToPlan?.on ?? null, pace: atPace?.on ?? null };
-  return contract ? { is: 'asked', contract } : null;
+  return contract ? { is: 'asked', contract, ...(finish.noDate === 'unlinked' ? { unlinked: true as const } : {}) } : null;
 }
 
 export interface Counted {

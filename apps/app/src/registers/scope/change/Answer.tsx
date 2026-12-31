@@ -13,13 +13,11 @@ import { Said } from './Said';
 const LONGEST = 2000;
 
 /**
- * The answer, given here: one of the three with what follows from each, then why. On a phone the three stand by their names alone,
- * under a page whose large thing asks for the answer already, so they are seen together; what follows is under the one that is chosen.
+ * The answer, given here: one of the three with what follows from each, then why.
  * The project manager gives it; the others read what it can be.
  */
 export function AnswerIt({ page: { canDecide, decisions, currentDecisionId }, readOnly, onAnswer }: { page: ChangePage; readOnly: boolean; onAnswer: (optionId: string, reason: string) => Promise<void> }) {
   const { locale, layout } = useLook();
-  const phone = layout === 'phone';
   const w = scopePageWords(locale).change;
   const form = useForm('requestReason', currentDecisionId, { option: null as string | null, reason: '' });
   const { reason } = form.written;
@@ -44,13 +42,13 @@ export function AnswerIt({ page: { canDecide, decisions, currentDecisionId }, re
     );
   return (
     <View style={{ gap: 14 }}>
-      {phone ? null : <Heading size="name">{w.answer}</Heading>}
-      <Answers label={w.answer} answers={phone ? options.map((one) => (one.id === option ? one : { ...one, does: undefined })) : options} chosen={option} onAnswer={(id) => form.set({ option: id })} />
+      <Heading size="name">{w.answer}</Heading>
+      <Answers label={w.answer} answers={options} chosen={option} onAnswer={(id) => form.set({ option: id })} />
       <Unfolds open={!!option} style={{ gap: 14 }}>
         <Brought of={form} />
         <Field label={w.why} kind="lines" help={w.whyHelp} value={reason} onChange={(words) => form.set({ reason: words.slice(0, LONGEST) })} />
         {error ? <Refused error={error} /> : null}
-        <Go wide={phone} waiting={busy} notYet={reason.trim() ? null : w.whyMissing} onPress={() => save(() => onAnswer(option!, reason.trim()).then(form.letGo))}>
+        <Go wide={layout === 'phone'} waiting={busy} notYet={reason.trim() ? null : w.whyMissing} onPress={() => save(() => onAnswer(option!, reason.trim()).then(form.letGo))}>
           {w.save}
         </Go>
       </Unfolds>

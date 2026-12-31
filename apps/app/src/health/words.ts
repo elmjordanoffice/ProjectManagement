@@ -15,4 +15,4 @@ export function titleOf(at: HealthAt, { budget }: Pick<HealthSeen, 'budget'>, ar
 }
 
 /** What a press leads to: a task beside the page, or a page. */
-export const useOpens = (acts: HealthActs) => (opens: Opens): Press => ('task' in opens ? { onPress: () => acts.task(opens.task) } : { href: opens.href });
+export const useOpens = (acts: HealthActs) => (opens: Opens): Press => ('task' in opens ? { onPress: () => acts.task(opens.task, opens.part) } : { href: opens.href });

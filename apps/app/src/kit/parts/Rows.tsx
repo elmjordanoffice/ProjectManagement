@@ -8,6 +8,7 @@ import { CaretDownIcon, CaretRightIcon, CaretUpIcon, LockSimpleIcon } from '../.
 import { domProps, web } from '../../ui/web';
 import { InPanel } from '../inPanel';
 import { useLook } from '../look';
+import { useFaded } from '../pictured';
 import { Target, type TargetNode } from '../Target';
 import { Words, type TextNode, type WordsProps } from '../Words';
 import type { CountRowProps, DatedRowProps, FactsProps, LockedProps, RowProps, RowsProps, StonesKeyProps } from './contract';
@@ -118,6 +119,7 @@ const frame = (phone: boolean) => ({ minHeight: phone ? 52 : 50, paddingVertical
 /** One record: its mark, its name with what is said of it, and what stands at its end. A stone and what is at the end stand on the name's own line, a face and the caret at the row's middle. */
 export function Row({ mark, face, name, whole, plain = false, note, acts, end, open, caret = false, here = false, landing }: RowProps) {
   const { c, layout, scale } = useLook();
+  const faded = useFaded();
   const stacked = useStacked();
   const gap = useContext(InPanel) ? 12 : 16;
   return (
@@ -134,7 +136,11 @@ export function Row({ mark, face, name, whole, plain = false, note, acts, end, o
         </View>
         {stacked ? null : <End>{end}</End>}
       </View>
-      {caret ? <Icon icon={CaretRightIcon} weight="bold" directional size={14} color={c.mute} /> : null}
+      {caret ? (
+        <View style={faded}>
+          <Icon icon={CaretRightIcon} weight="bold" directional size={14} color={c.mute} />
+        </View>
+      ) : null}
     </View>
   );
 }

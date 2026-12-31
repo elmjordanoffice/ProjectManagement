@@ -10,6 +10,7 @@ import { aheadSaid, type ChangeAhead } from './reportHomeWords';
 import {
   budgetWords,
   contractSource,
+  behindUpdatedLine,
   countsFromLine,
   datesWhole,
   forecastMethod,
@@ -83,7 +84,10 @@ describe('the status words', () => {
   it('say since when, and when it was updated, in the project’s time zone', () => {
     expect(updatedLine('en', '2027-03-10T06:00:00Z', 'Asia/Riyadh')).toBe('Last changed 10 March 2027, 09:00');
     expect(updatedLine('ar', '2027-03-10T06:00:00Z', 'Asia/Riyadh')).toBe('آخر تغيير في 10 مارس 2027، 09:00');
-    expect(countsFromLine('en', '2027-03-24')).toBe('Counts from 24 March 2027 if it still holds.');
+    expect(behindUpdatedLine('en', '2027-03-10T06:00:00Z', 'Asia/Riyadh')).toBe('The dates and reasons behind it last changed 10 March 2027, 09:00');
+    expect([null, { days: 0, of: 10 }].map((held) => countsFromLine('en', '2027-03-24', held))).toEqual(Array(2).fill('Counts from 24 March 2027 if it still holds.'));
+    expect([1, 3].map((days) => countsFromLine('en', '2027-03-24', { days, of: 10 }))).toEqual(['Counts from 24 March 2027 if it still holds: 1 of 10 working days so far.', 'Counts from 24 March 2027 if it still holds: 3 of 10 working days so far.']);
+    expect([1, 2, 3].map((days) => countsFromLine('ar', '2027-03-24', { days, of: 10 }))).toEqual(['ومضى منه يوم عمل واحد', 'ومضى منه يوما عمل', 'ومضت منه 3 أيام عمل'].map((so) => `يُحتسب من 24 مارس 2027 إذا استمر، ${so} من أصل 10.`));
   });
 });
 

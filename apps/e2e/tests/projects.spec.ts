@@ -21,7 +21,8 @@ import { choose, confirmMilestones, makeProject, onProject, suggested, WADI_CONT
  *   "New project" and a direct call is refused; a guest is always refused; Maha creates a project for
  *   Layla and holds no role on it.
  * - F4: the Organisation area for Faris and Maha, Projects alone for Noura, nothing for Layla.
- * - F5: the contract's milestones into the Schedule, with one undo.
+ * - F5: the contract's milestones into the Schedule, with one undo; once there is work and none of it leads to go-live, the same
+ *   panel offers what go-live could wait for, and links it when that is pressed.
  * - F6: Layla, the Qamar patient portal's project manager, saves its outline as a template from Project
  *   settings; Maha finds it under Organisation → Templates; Hana makes a project from it.
  * - Navigation follows the approach: on the Qamar patient portal no role is offered Backlog or Sprint.
@@ -92,7 +93,13 @@ test('F1: Layla starts Wadi Ghaim refill app in three steps, its contract fillin
   await expect(page.getByRole('textbox', { name: 'Contract date' })).toHaveValue('29 July 2027');
   await expect(page.getByRole('textbox', { name: 'Short code' })).toHaveValue('WGR');
   await expect(page.getByRole('radio', { checked: true })).toHaveCount(0);
-  await expect(page.getByText('You choose once the contract is read. Deputy then says what it suggests, and why.')).toBeVisible();
+  await expect(page.getByText('Once the project starts, Deputy suggests a way from the contract and says why. You choose then.')).toBeVisible();
+  // It can be chosen now all the same, and put off again.
+  await expect(page.getByRole('radio')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Choose it now' }).click();
+  await expect(page.getByRole('radio')).toHaveCount(4);
+  await page.getByRole('button', { name: 'Decide later' }).click();
+  await expect(page.getByRole('radio')).toHaveCount(0);
   await page.getByRole('button', { name: 'Go on to people' }).click();
 
   // Step 3: Layla manages it; Hana, Reem for the client, and Bilal, who has no email.
@@ -197,6 +204,9 @@ test('F1 on a 390-wide phone: a page of its own with its main action at its foot
   await expect(page.getByRole('radio', { name: /^Sprints\b/ })).toHaveAttribute('aria-checked', 'true');
   await next.click();
   await expect(step(page, 'Who is on it?')).toBeVisible();
+  // Without the contract's date it says what that means, with the way back to it.
+  await expect(page.getByText('There is no contract date yet. Until there is, nobody can tell whether the project will finish late.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Set the contract date' })).toBeVisible();
   await expect(page.getByRole('switch', { name: 'Takes part in the sprints' })).toHaveAttribute('aria-checked', 'false');
   await page.getByRole('button', { name: 'Start the project' }).click();
   await expect(step(page, 'Your project is ready')).toBeVisible();
@@ -465,10 +475,27 @@ test('F5: Layla adds the contract’s confirmed milestones to the Schedule, take
   // The Undo beside it takes the three back out as one change.
   await undoBeside(page, '3 milestones added.').click();
   await expect(told(page, 'The milestones were taken out again.')).toBeVisible();
-  await offer.click();
-  await page.getByRole('dialog', { name: 'Add the contract’s milestones' }).getByRole('button', { name: 'Add 3 milestones' }).click();
-  await expect(told(page, '3 milestones added.')).toBeVisible();
+
+  // With work on the Schedule and none of it leading to the last of them, the same panel says what was added and what is missing.
+  await trpc(page.request, 'plan.addTask', { projectId: wadi, name: 'Train the pharmacists', duration: 100 }, 'mutation');
+  await page.reload();
+  const missing = page.getByRole('dialog', { name: 'No work leads to go-live yet', exact: true });
+  const keyDate = async () => (await trpc<{ keyDate: { name: string; expected: string | null; unlinked?: object } | null }>(page.request, 'plan.get', { projectId: wadi }, 'query')).keyDate;
+  for (const answer of ['Undo', drawn('Make go-live wait for: Train the pharmacists')]) {
+    await offer.click();
+    await sheet.getByRole('button', { name: 'Add 3 milestones' }).click();
+    await expect(missing.getByText('3 milestones added.', { exact: true })).toBeVisible();
+    await expect(missing).toContainText(/The contract asks for 29\s+July\s+2027/);
+    // Nothing is linked before it is pressed.
+    expect(await keyDate()).toMatchObject({ name: 'Rollout complete', expected: null, unlinked: { work: true } });
+    await missing.getByRole('button', { name: answer, exact: true }).click();
+    await expect(missing).toHaveCount(0);
+    if (answer === 'Undo') await expect(told(page, 'The milestones were taken out again.')).toBeVisible();
+  }
   await expect(offer).toHaveCount(0);
+  const linked = await keyDate();
+  expect(linked).toMatchObject({ name: 'Rollout complete', expected: expect.stringMatching(/^2027-/) });
+  expect(linked).not.toHaveProperty('unlinked');
   await page.context().close();
 });
 

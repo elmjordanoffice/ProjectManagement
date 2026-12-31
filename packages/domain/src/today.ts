@@ -44,8 +44,8 @@ export interface TodayProject {
 export interface TodayStatus {
   /** The rule's own status, which orders the projects and is not shown (E144). */
   status: ProjectStatus;
-  /** The status as shown: "Finished" once the key date's milestone is done with nothing counting against the project. */
-  shown: ShownStatus;
+  /** The status as shown: "Finished" once the key date's milestone is done with nothing counting against the project; null while there is none yet (`noStatusYet`). */
+  shown: ShownStatus | null;
   since: string;
   /** The project's day the rule ran for, and the moment it was recorded. */
   updated: { on: string; at: string };
@@ -295,6 +295,8 @@ export interface TodayLessonOffer {
   why: FitReason[];
   answer: OfferAnswer | null;
   riskId: string | null;
+  /** It is something that worked, so it isn't offered as a risk. */
+  saved: boolean;
   /** The open risks and dependencies of this project it is about. */
   touches: TouchedRecord[];
 }

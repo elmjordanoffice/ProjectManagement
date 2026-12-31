@@ -6,7 +6,7 @@ import { deliveryWords } from './deliveryWords';
 import type { DeliveredForWords } from './finishWords';
 import { formatDate, interpolate, pluralise, type Locale, type Plural } from './format';
 import { isolateName } from './names';
-import { slipBasis, slipDay, slipDue, slipLateness, slipWords, type SlipBasis, type SlipBit, type SlipDue } from './slipWords';
+import { slipBasis, slipDay, slipDue, slipLateness, slipNoDay, slipWords, type SlipBasis, type SlipBit, type SlipDue, type SlipLands } from './slipWords';
 
 const plural = (p: Plural): Plural => p;
 
@@ -67,6 +67,8 @@ export function landsWords(locale: Locale, today: string) {
       const isLate = lands > due.on;
       return { words: isLate && due.on < today && !due.or ? interpolate(w.whenItLands, { late: said }) : said, ...(isLate ? { late: true } : {}) };
     },
+    /** Under the day it lands: "28 days late. 7 March in the contract". */
+    lateFrom: (due: SlipDue, lands: string) => `${late(lands, due)}. ${interpolate(w.contract, { date: slipDue(at, due) })}`,
     /** "7 Mar → 4 Apr": from the date promised to the day it lands. The arrow is for the eye; `said` is for the ear. */
     fromTo(due: SlipDue, lands: string): { from: string; to: string; said: string } {
       const [from, to] = [slipDue(at, due, true), day(lands, true)];
@@ -78,7 +80,7 @@ export function landsWords(locale: Locale, today: string) {
     notLoaded: w.notLoaded,
     again: w.again,
     /** What a project's line says at its end: the day, and under it how that stands to the contract and what it rests on. */
-    projectEnds({ due, lands, met, metOn, delivered }: { due: SlipDue | null; lands: { plan: string | null; pace: string | null } | null; met: boolean; metOn: string | null; delivered?: DeliveredForWords | null }): { day: SlipBit; under: SlipBit[] } {
+    projectEnds({ due, lands, met, metOn, delivered }: { due: SlipDue | null; lands: SlipLands | null; met: boolean; metOn: string | null; delivered?: DeliveredForWords | null }): { day: SlipBit; under: SlipBit[] } {
       if (met) {
         const isLate = !!metOn && !!due && metOn > due.on;
         return { day: { words: metOn ? interpolate(w.live, { date: day(metOn, true) }) : w.wentLive }, under: metOn && due ? [isLate ? { words: late(metOn, due), strong: true, late: true } : { words: w.inTime }] : [] };
@@ -88,7 +90,7 @@ export function landsWords(locale: Locale, today: string) {
         return { day: { words: said.on }, under: [...(said.after ? [{ words: said.after }] : []), { words: said.waits }] };
       }
       const on = lands?.pace ?? lands?.plan ?? null;
-      if (!on) return { day: { words: due ? interpolate(w.contract, { date: slipDue(at, due) }) : '' }, under: lands ? [{ words: slipWords(locale).tooEarly }] : [] };
+      if (!on) return { day: { words: due ? interpolate(w.contract, { date: slipDue(at, due) }) : '' }, under: lands ? [{ words: slipNoDay(locale, lands) }] : [] };
       const basis: SlipBasis[] = [...(lands?.plan === on ? (['plan'] as const) : []), ...(lands?.pace === on ? (['pace'] as const) : [])];
       const rests = slipBasis(locale, lands?.pace ? ['pace'] : basis);
       if (!due) return { day: { words: day(on) }, under: [{ words: rests }] };

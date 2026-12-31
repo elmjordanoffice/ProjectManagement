@@ -63,7 +63,8 @@ export const agileAr: typeof agileEn = {
     productOwnerLine: 'ترتيب قائمة العمل وقبول العمل المنجز.',
     teamLead: 'قيادة الفريق',
     teamLeadLine: 'إدارة الدورات واللوحة ولقاءات الفريق.',
-    client: 'مشاركة العميل في الدورات',
+    teamLeadLineFlow: 'إدارة اللوحة ولقاءات الفريق.',
+    client: 'مشاركة العميل',
     clientTakesPart: 'يشارك العميل',
     ourSideOnly: 'من جانبنا فقط',
     definitionOfDone: 'تعريف الإنجاز',
@@ -86,7 +87,6 @@ export const agileAr: typeof agileEn = {
     addedAfterStart: 'أُضيف بعد البدء',
     chosen: 'المختار: {points}',
     moreThanBest: 'أكثر مما أنجزته أي دورة من آخر ثلاث.',
-    addSprintsUntil: 'إضافة دورات حتى {date}',
     runsInSprints: 'تُنفَّذ في دورات',
     addPhaseInSprints: 'إضافة مرحلة تُنفَّذ في دورات',
     plannedSprints: 'الدورات المخطَّطة: {count}',
@@ -382,7 +382,7 @@ export const agileAr: typeof agileEn = {
     clientAsked: 'طلبُ شيءٍ جديد: {text}',
     newlyShared: { item: 'مُشارَك معك الآن: «{name}».', epic: 'مُشارَك معك الآن: «{name}» وقصصه.', release: 'مُشارَك معك الآن: «{name}» وبنوده.' },
     itemStuck: 'متعثّر في الوقفة اليومية: «{item}».',
-    ruleChanged: 'تغيّرت طريقة تحديد الحالة في {date}: النسخة {version} من القاعدة.',
+    ruleChanged: 'تغيّرت القاعدة التي تحدد الحالة.',
   },
 
   readiness: {

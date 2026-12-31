@@ -116,6 +116,10 @@ describe('the lead tile', () => {
   it('is lit in light, turned over for Arabic, and a plain grey in dark', () => {
     expect(leadLight('light', false)).toContain('at 0% 110%, rgba(255,95,26,0.46) 0%, rgba(255,95,26,0) 62%');
     expect(leadLight('light', true)).toContain('at 100% 110%, rgba(255,95,26,0.46)');
+    // Above the tile, and past its side: from the other one, as an Android phone takes no place below zero.
+    expect(leadLight('light', false)).toContain('at left 46% bottom 120%, rgba(40,92,220,0.45)');
+    expect(leadLight('light', true)).toContain('at right 104% bottom 110%, rgba(112,76,226,0.6)');
+    for (const rtl of [false, true]) expect(leadLight('light', rtl)).not.toMatch(/-\d/);
     expect(leadLight('dark', false)).toBeUndefined();
     expect(pageLight('dark', { width: 1440, height: 900 }, false)).toBeUndefined();
   });

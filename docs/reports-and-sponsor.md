@@ -89,7 +89,7 @@ Routes follow `docs/spaces-and-registers.md` section 3.3 and `docs/design-system
 | **Live link page** | `/r/[token]` | Anyone holding a live link | The approved, frozen report and nothing else (section 12.8) |
 | **Plan → Budget** | `/plan/budget` | Project manager, co-manager | Step 3b's page gains the forecast to completion (section 7) |
 | **Plan → Stakeholders → Communication plan** | `/plan/stakeholders?view=communication` | Project manager, co-manager | "Schedule this row" gains the report kind, audience, languages and template (section 12.9) |
-| **Run → Commitments** | `/run/commitments` | Project manager, co-manager | The project's confidence trend, which step 3b left to this step (section 5.5) |
+| **Run → Commitments** | `/run/commitments` | Project manager, co-manager | The project's confidence trend, which step 3b left to this step (section 5.5), in the menu of All commitments |
 | **Organisation settings** «إعدادات المؤسسة» | A sheet in the account menu, with no project needed | Organisation owners and admins | Report templates «قوالب التقارير» and the organisation's logo «شعار المؤسسة» (section 12.6) |
 
 **Navigation.**
@@ -182,7 +182,7 @@ Every source exists by the end of step 3b, or step 3a where named.
 | Scope | Client requests past their assessment date | – | Any | No request recorded | Change log (3b) |
 | Schedule | Dates the contract sets that have passed, with their work not done (or, for a milestone owed to a party, neither done nor accepted, nor delivered and waiting to be: E168) | – | Any | No task carries a contract deadline | Schedule deadlines and their sources; acceptances (3a) |
 | Schedule | Dates the contract sets that the Schedule expects to miss | Any | – | As above | The Schedule with unfinished work moved after today (section 6.1) |
-| Schedule | Work on the critical path that is late, or whose owner says it is at risk or will miss; the two are counted apart, and late work is never counted at risk (`packages/domain/src/trouble.ts`) | At risk | Late | No check-in on critical-path work, and none of it late | Due dates; check-ins; the critical path of the moved Schedule |
+| Schedule | Work on the critical path, said as work that holds go-live «تحدد موعد التشغيل», or the end of the work while no work leads to go-live, that is late, or whose owner says it is at risk or will miss; the two are counted apart, and late work is never counted at risk (`packages/domain/src/trouble.ts`) | At risk | Late | No check-in on critical-path work, and none of it late | Due dates; check-ins; the critical path of the moved Schedule |
 | Schedule | The likely finish against the contract date | – | After it | The forecast has too little data (section 6.3) | Section 6 |
 | Schedule | Dependencies past their needed-by date | – | Any | No dependency confirmed | Dependency log (3b) |
 | Schedule | Our contract duties past their date and not marked done | – | Any | No contract rule confirmed | Contract dates (3a); those under "Earlier" are left out |
@@ -328,8 +328,17 @@ The forecast never draws a band it cannot support. In each case the sentence say
 | Fewer than 20 working days since the baseline's first task started, or the baseline planned less than 5% of its work by today | The earliest date alone: "The pace is measured only after four weeks of work, once the baseline has planned 5% of the work by today." | «لا تُقاس الوتيرة قبل مضيّ أربعة أسابيع عمل، وقبل أن يبلغ ما خطّط له خط الأساس حتى اليوم 5% من العمل.» |
 | A pace below 0.2 | The earliest date, and "At the pace so far the work would take more than five times as long as planned, so no date is given." No likely dot. The status rule counts this as a likely finish after the contract date (section 9.2) | «بالوتيرة الحالية يستغرق العمل أكثر من خمسة أضعاف المدة المخطط لها، لذا لا يُعطى موعد.» |
 | No key date and no project finish date | "There is no contract date to measure against." The dates show without a reference line | «لا يوجد موعد في العقد للمقارنة به.» |
+| No work leads to go-live yet (E181), with work on the Schedule | "No work leads to go-live yet", "The contract asks for {contract}. The work ends on {day} if the rest goes to plan." No day is given for go-live, no band and no likely dot. The managers are offered "Choose what go-live waits for" | «لا عمل يوصل إلى التشغيل بعد»، «موعده في العقد {contract}. ينتهي العمل في {day} إذا سار باقيه وفق الخطة.» |
+| The same on a plan of milestones alone | The same without the day the work ends, and "Add a task" for the managers | The same |
 | No Schedule, for the managers | The empty state: "Add the Schedule to see when the project will finish." | «أضف الجدول الزمني لترى متى ينتهي المشروع.» |
 | No Schedule, for everyone else | "The project has no Schedule yet, so no finish can be forecast." | «لم يُعَدّ للمشروع جدول زمني بعد، فلا يمكن توقّع موعد انتهائه.» |
+
+**A go-live that no work leads to (E181, 31 December 2026).** The Schedule puts a milestone with a deadline and nothing before it on its contract date, whatever happens to the rest. Read as a forecast, that day promised a go-live on time while the work ended two months later, and the project was "On track". So the forecast answers `unlinked` (`isUnlinked` in `packages/domain/src/forecast.ts`), with no date for go-live and, beside it and never in its place, the day the open work ends (`unlinked.workEnds`) and whether there is any work at all (`unlinked.work`).
+- **What leads to it** is what the Schedule itself follows: a link to the milestone, straight or through other pieces, from a task with a length or an item in a sprint, and a release or a phase in sprints that delivers it. A link to or from a phase is ignored there, so it doesn't count here, and the page says so where a phase was linked. A chain of milestones alone doesn't count either.
+- **It is silent** once go-live is done, or delivered and waiting, and when all the work there was is done. Work that ends after go-live although some work does lead to it, such as training or a warranty, is not this case.
+- **Every page says the same**, from `unlinkedWords` and `unlinkedDates` in `packages/i18n/src/finishWords.ts`: Plan, Today's tile for work that fell behind, the Schedule read from today, What if, Project health, the portfolio, the sponsor's page and a report. "Make go-live wait for: {the last of the open work}" links it in one press (`useGoLiveWaits` in `apps/app/src/plan/goLiveWaits.ts`), on Plan, on Today, in What if, and in the panel that has just added the contract's milestones. It is never linked by itself.
+- **No work is said to hold go-live** while none leads to it: the Schedule's and the tasks' filter, a task's own panel, who could give in a busy week and What if's list of what else moves leave it out. The Schedule still draws the path to the end of the work, and go-live's own row gives the contract's date alone.
+- **A client is never told that our plan isn't linked.** They read the contract's date alone, and the draft of their report tells the manager why the likely day is missing.
 
 ### 6.4 The demo
 
@@ -426,7 +435,7 @@ Stages, moved into Report by step 3b, is redrawn and gains closure work. Report 
   6. **Prepare the closure report**, the milestone and closure report for the whole project (section 12.2).
 
   The closure pack (handover and acceptance) is Phase 5.
-- **Who sees what:** as step 3b. Client and vendor representatives see the track alone.
+- **Who sees what:** as step 3b. Client and vendor representatives see the four stages alone, without Keeping on course, which is our own work on the project.
 - A project always has a stage, so the track always draws. With no readiness visible to the reader, the track shows alone.
 
 **The track meets every rule for a visual** (`docs/prd.md` section 11, rows 7.17 to 7.26; `docs/design-system.md` sections 14.4 and 14.5):
@@ -553,6 +562,10 @@ Arabic:
 
 The time zone is the project's, the one `todayIn` already uses.
 
+**No status yet.** The rule starts at "On track" and looks for what counts against it, so where the plan can't say when the project finishes, finding nothing is no ground for that word. `noStatusYet` in `packages/domain/src/status.ts` keeps it back for every reader alike, with the reason: the Schedule has no task (`no_schedule`), or no work leads to go-live (`unlinked`, section 6.3, E181). A reason that counts without go-live's date, such as a date missed or a payment overdue, keeps its status and shows. A likely finish after the contract that had begun to count clears as any reason does, after 5 working days.
+- **It is no new version of the rule.** What counts, and after how long, is as it was; the snapshot goes on holding the rule's own status, as it does for a finished project, and only what is shown is kept back.
+- **It is no event.** A project whose stored "On track" reads "no status yet" from now on gets no line in "Since you last looked", no entry in what changed and no message to anyone, and none once the work is linked. The days already stored keep the word and the dates they had (`hadNoStatus`).
+
 ### 9.4 How long a reason holds
 
 - **At once.** A reason from a dated record counts from the day after its date, whatever day it is first computed. "Since" is that day, so a status computed late is still dated correctly.
@@ -576,8 +589,8 @@ As `docs/architecture.md` section 3.9 sets it:
 
 ### 9.6 How the rule is shown
 
-- **Beside the status,** on the sponsor's home, Today, Report and What the sponsor sees: the word and its stone, "Since {date}" «منذ {date}», "Last changed {date}, {time}" «آخر تغيير في {date}، {time}», and "Why" «لماذا».
-- **"Why"** lists the reasons that count, in the reader's words of section 9.2. For the managers it also lists, in a second group headed "Not counting yet" «لم تُحتسب بعد», the reasons that hold but have not held long enough, each with "Counts from {date} if it still holds." «يُحتسب من {date} إذا استمر.»
+- **Beside the status,** on the sponsor's home, Today, Report and What the sponsor sees: the word and its stone, "Since {date}" «منذ {date}», "Last changed {date}, {time}" «آخر تغيير في {date}، {time}», and "Why" «لماذا». Under the reasons themselves, where the status's own day is already said, the line is "The dates and reasons behind it last changed {date}, {time}" «آخر تغيير في المواعيد والأسباب التي تستند إليها: {date}، {time}».
+- **"Why"** lists the reasons that count, in the reader's words of section 9.2. For the managers it also lists, in a second group headed "Not counting yet" «لم تُحتسب بعد», the reasons that hold but have not held long enough, each with the day it counts from and how far it is: "Counts from {date} if it still holds: 3 of 10 working days so far." «يُحتسب من {date} إذا استمر، ومضت منه 3 أيام عمل من أصل 10.»
 - **"How this status is set"** opens the wording of section 9.3, the same for every reader.
 - The organisation's leaders without a project role see the status only: its word and stone, "Since" and "Last changed" (`docs/prd.md` section 3.2).
 
@@ -879,7 +892,7 @@ An organisation can upload its own report templates and branding (E16, `docs/prd
 - a file with no named field, or with a name not in the list below. The refusal lists each unknown name: "{{project.margin}} is not a field Almodeer fills.";
 - a list, table or chart field that is not alone in its paragraph or text box, with the page or slide where it sits.
 
-**The organisation's logo** is uploaded in the same sheet: PNG or JPEG, checked by content, at most 1 MB, and between 64 and 2,000 pixels on its longer side. It is stored like every other file, in S3-compatible storage in me-central-1 (`docs/architecture.md` section 2), with its key, SHA-256 and type on the organisation's row. Only owners and admins change it; the organisation's members read it. It fills `{{org.logo}}`, heads Almodeer's own layouts and the live link page, and leaves approved reports unchanged: an approved report's content names the logo file it used, and replaced logo files are kept, so an export of it uses the same logo.
+**The organisation's logo** is uploaded in the same sheet: PNG or JPEG, checked by content, at most 1 MB, and between 64 and 2,000 pixels on its longer side. It is stored like every other file, in S3-compatible storage in me-central-1 (`docs/architecture.md` section 2), with its key, SHA-256 and type on the organisation's row. Only owners and admins change it; the organisation's members read it. It fills `{{org.logo}}` and stands at the head of every paper that leaves, beside the organisation's name: Almodeer's own layouts in every format, the live link page, and the sheet the manager reads and approves, so that what is approved is what is sent (`apps/server/src/delivery/letterhead.ts` gives it to all of them). A draft shows the logo as it is now; approving writes it into the content. A new logo leaves approved reports unchanged: an approved report's content names the logo file it used, and replaced logo files are kept, so an export of it uses the same logo.
 
 **Named fields.** A field is its name in double braces, typed as text anywhere in the template, and it is found even when its characters carry different formatting. A name ending in `.en` or `.ar` fills in that language only; a template that holds both is offered for "both side by side", and any other for one language.
 

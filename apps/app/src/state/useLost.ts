@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { usePathname, useRouter, type Href } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import { interpolate, isolateName, partsWords, type Locale } from '@almodeer/i18n';
+import { usePathname } from '../lib/here';
 import { useLook } from '../kit/look';
 import { tellLost, type Lost, type Standing } from '../lib/fromPanel';
 import { queryClient } from '../lib/query';

@@ -14,13 +14,14 @@ env:
   GIT_HTTP_LOW_SPEED_LIMIT: '1000'
   GIT_HTTP_LOW_SPEED_TIME: '60'
 
+# A commit whose message holds [phone] is for phone.yml alone.
 concurrency:
-  group: pictures-${{ github.ref }}
+  group: pictures-${{ github.ref }}${{ contains(github.event.head_commit.message, '[phone]') && '-phone' || '' }}
   cancel-in-progress: true
 
 jobs:
   web:
-    if: contains(github.event.head_commit.message, '[pictures]') || contains(github.event.head_commit.message, '[all pictures]')
+    if: ${{ !contains(github.event.head_commit.message, '[phone]') && (contains(github.event.head_commit.message, '[pictures]') || contains(github.event.head_commit.message, '[all pictures]')) }}
     name: The web app
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -74,6 +75,13 @@ jobs:
           path: apps/app/dist/
       - name: Take them
         run: pnpm --filter @almodeer/e2e exec playwright test --project=screenshots --grep "$WHICH" --trace off
+      # For whoever can read this log and not fetch its files: `tsx apps/e2e/phone/pictures.ts read <log> <folder>`.
+      - name: The pictures as text
+        if: always()
+        run: |
+          mkdir -p flat
+          find pictures -mindepth 2 -name '*.png' 2> /dev/null | while read -r file; do cp "$file" "flat/$(basename "$(dirname "$file")")--$(basename "$file")"; done
+          pnpm exec tsx apps/e2e/phone/pictures.ts print flat --width 900
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -8,7 +8,6 @@ import {
   lowerConfidence,
   isOwnCause,
   lowNote,
-  peopleLinks,
   whatMattersNow,
   type CheckinInput,
   type CommitmentLinkInput,
@@ -126,8 +125,6 @@ describe('commitments from the plan', () => {
       ['s', ['lina'], 'linked'],
       ['t', ['layla'], 'manager'],
     ]);
-    // Said on the item, and no line of the map of who waits on whom.
-    expect(peopleLinks(list).map((p) => [p.personId, p.waitsOn])).toEqual([['sami', []], ['reem', []], ['lina', ['sami']]]);
   });
 
   it('is due on the contract deadline, else the baseline, else the plan', () => {
@@ -156,7 +153,6 @@ describe('commitments from the plan', () => {
     const x = list.find((c) => c.taskId === 'x')!;
     expect([x.waiting, x.waitingSource, x.waitedOnBy]).toEqual([['layla'], 'manager', []]);
     expect(whatMattersNow(list, 'yousef')).toMatchObject({ focus: [], waitingOnMe: [] });
-    expect(peopleLinks(list).find((p) => p.personId === 'salma')?.waitsOn ?? []).toEqual([]);
   });
 
   it('is at risk while its owner is stuck, as of today’s stand-up, and not once it is done', () => {
@@ -355,9 +351,6 @@ describe('a milestone delivered and waiting for its party (E168)', () => {
     expect(checkInReason(plan(null)[0]!, 'layla', TODAY)).toBe('overdue');
     expect(whatMattersNow(list, 'layla')).toMatchObject({ next: null, focus: [], waitingOnMe: [] });
     expect(whatMattersNow(plan(null), 'layla')).toMatchObject({ next: 'm', focus: ['m'], waitingOnMe: [{ personId: 'yousef', taskIds: ['m'] }] });
-    // It is still theirs, and listed.
-    expect(peopleLinks(list).find((p) => p.personId === 'layla')).toMatchObject({ owes: ['m'], waitedOnBy: [], late: 0, atRisk: 0 });
-    expect(peopleLinks(list).find((p) => p.personId === 'yousef')?.waitsOn).toEqual([]);
   });
 
   it('is still what the next piece waits for, said with the delivery, and no step of its owner’s', () => {
@@ -533,13 +526,6 @@ describe('what matters now', () => {
       ),
     ).toMatchObject({ blocked: null, begun: 'waited_on' });
   });
-
-  it('maps who waits on whom, person by person', () => {
-    const salma = peopleLinks(list).find((p) => p.personId === 'salma')!;
-    expect(salma).toEqual({ personId: 'salma', owes: ['b'], waitedOnBy: ['layla'], waitsOn: ['yousef'], late: 0, atRisk: 1 });
-    const layla = peopleLinks(list).find((p) => p.personId === 'layla')!;
-    expect(layla.waitsOn).toEqual(['salma']);
-  });
 });
 
 describe('the meeting brief', () => {
@@ -651,7 +637,7 @@ describe('the meeting brief', () => {
       { id: 'd1', label: 'D1', title: 'Written approval of the host', neededBy: '2027-03-15', partyId: CLIENT, personId: null },
       { id: 'd2', label: 'D2', title: 'The servers', neededBy: '2027-03-12', partyId: 'party-vendor', personId: null },
     ];
-    const sheet = (over: Partial<Parameters<typeof meetingSheet>[0]>) => meetingSheet({ ...base, with: 'client', partyId: CLIENT, contractDates: contract, dependencies, ...over });
+    const sheet = (over: Partial<Parameters<typeof meetingSheet>[0]>) => meetingSheet({ ...base, with: 'client', partyId: CLIENT, contractDates: contract, dependencies, asked: new Map(), ...over });
     const ids = (owed: readonly { id: string }[]) => owed.map((o) => o.id);
 
     it('for the client: what is owed to them, what they owe with the dependencies on them, and what the contract asks of each side', () => {
@@ -676,7 +662,10 @@ describe('the meeting brief', () => {
       const servers = task('s', { assignees: ['yousef'], finish: '2027-04-05', owedToPartyId: 'party-vendor' });
       const commitments = built({ today: TODAY, tasks: [...TASKS, servers], links: LINKS, checkins: CHECKINS, managerPersonId: 'layla' });
       const { weOwe, theyOwe, asks } = sheet({ with: 'vendor', partyId: 'party-vendor', commitments, contractDates: new Map([['s', [{ date: commitments.find((c) => c.taskId === 's')!.due, source: 'Clause 4.3' }]]]) });
-      expect(weOwe.map((o) => [o.id, o.from])).toEqual([['s', { kind: 'schedule' }]]);
+      // Nothing but our plan of today dates it, so their page gives no day and neither does this.
+      expect(weOwe.map((o) => [o.id, o.on, o.from])).toEqual([['s', null, { kind: 'undated' }]]);
+      const dated = commitments.map((c) => (c.taskId === 's' ? { ...c, dueSource: 'deadline' as const } : c));
+      expect(sheet({ with: 'vendor', partyId: 'party-vendor', commitments: dated }).weOwe.map((o) => [o.id, o.on, o.from])).toEqual([['s', '2027-04-05', { kind: 'schedule' }]]);
       expect(ids(theyOwe)).toEqual(['d2']);
       expect(asks).toEqual({ ours: [], theirs: [] });
     });
@@ -694,7 +683,7 @@ describe('the meeting brief', () => {
       expect(until).toBe('2027-03-24');
       expect(ids(weOwe)).toEqual(['c']);
       expect(theyOwe.length).toBeGreaterThan(0);
-      for (const o of theyOwe) expect(o.on <= '2027-03-24').toBe(true);
+      for (const o of theyOwe) expect(o.on !== null && o.on <= '2027-03-24').toBe(true);
     });
   });
 

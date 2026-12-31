@@ -33,7 +33,15 @@ export interface SlipDue {
 export interface SlipLands {
   plan: string | null;
   pace: string | null;
+  /** No work leads to go-live yet, so neither day is there (packages/domain `goLiveLands`). */
+  unlinked?: boolean;
 }
+
+/** Why there is no day for go-live: no work leads to it yet, or it is too early to say. */
+export const slipNoDay = (locale: Locale, lands: Pick<SlipLands, 'unlinked'> | null): string => slipWords(locale)[lands?.unlinked ? 'unlinked' : 'tooEarly'];
+
+/** What is said of go-live beside a change that leaves it where it is: that it doesn’t move, or that no work leads to it yet. */
+export const slipFixed = (locale: Locale, lands: Pick<SlipLands, 'unlinked'>): string => slipWords(locale)[lands.unlinked ? 'fixedUnlinked' : 'fixed'];
 
 export type SlipBasis = 'due' | 'plan' | 'pace';
 
@@ -134,7 +142,7 @@ export function goLiveDays(at: SlipReader, due: SlipDue, lands: SlipLands | null
   const contract: SlipBit[] = [{ words: slipDue(at, due, true) }, { words: ` ${slipBasis(at.locale, ['due'], true)}` }];
   if (metOn) return [contract, slipLive(at, metOn, true)];
   if (!lands) return [contract];
-  if (!lands.pace) return [contract, [{ words: slipWords(at.locale).tooEarly }]];
+  if (!lands.pace) return [contract, [{ words: slipNoDay(at.locale, lands) }]];
   if (!due.or && lands.pace === due.on) return slipByDay(due.on, { plan: null, pace: lands.pace }).map((day) => slipDated(at, day.on, day.of, { brief: true }));
   return [contract, slipDated(at, lands.pace, ['pace'], { brief: true, late: lands.pace > due.on })];
 }
@@ -157,7 +165,7 @@ export function goLiveSaid(at: SlipReader, due: SlipDue, lands: SlipLands, metOn
   // A date the contract gives twice is said with both, so no landing is joined to one of them.
   const entries = due.or ? [contract, ...slipByDay('', lands).filter((e) => e.on).map((e) => slipText(slipDated(at, e.on, e.of)))] : slipByDay(due.on, lands).map((e) => slipText(slipDated(at, e.on, e.of)));
   const said = interpolate(w.said.goLive, { dates: entries.join(w.then) });
-  return lands.pace ? said : `${said} ${w.tooEarly}.`;
+  return lands.pace ? said : `${said} ${slipNoDay(at.locale, lands)}.`;
 }
 
 /** The result of a change, as the drawing's caption gives it. A narrow drawing gives one of its two dates, because its own words give the other. */
@@ -253,7 +261,7 @@ export interface PostLaneWords {
   /** What is used, and the same for a phone. */
   used: string;
   usedBrief: string;
-  /** Where it lands, large, with how that stands to the promise, then the other forecast. */
+  /** Where it lands, large, with how that stands to the promise, then the other forecast. Only how late or how far over it is has the colour of trouble, never the day or the sum itself. */
   large: SlipBit;
   says: SlipBit[];
   /** On a phone the work's worth says it already. */
@@ -269,17 +277,18 @@ export function postLaneWords(locale: Locale, lane: PostLane): PostLaneWords {
   if (lane.kind === 'time') {
     const at: SlipReader = { locale, today: lane.today };
     const [whole, used] = [days(lane.start, lane.due.on), days(lane.start, lane.today)];
-    const { plan, pace } = lane.lands;
+    const { plan, pace, unlinked } = lane.lands;
     const counted = pluralise(locale, w.usedDays, Math.max(0, used), { whole: formatNumber(locale, whole) });
     const first = pace ?? plan;
     const time = { ...base, promise: slipDue(at, lane.due) };
-    if (!first) return { ...time, used: counted, usedBrief: counted, large: { words: w.noForecast }, says: [{ words: w.starts }], saysBrief: [{ words: w.starts }] };
+    const none = [{ words: unlinked ? w.unlinked : w.starts }];
+    if (!first) return { ...time, used: counted, usedBrief: counted, large: { words: w.noForecast }, says: none, saysBrief: none };
     const share = interpolate(w.used, { percent: slipShare(locale, whole > 0 ? used / whole : 1) });
     const late = (on: string) => on > lane.due.on;
     const says = (on: string, of: SlipBasis[]): SlipBit[] => [{ words: landedLateness(locale, on, lane.due), strong: true, ...(late(on) ? { late: true } : {}) }, { words: ` ${slipBasis(locale, of)}` }];
     const also = (on: string, brief: boolean): SlipBit[] => {
       const by = late(on) ? `${locale === 'ar' ? '، ' : ', '}${landedLateness(locale, on, lane.due)}` : '';
-      return [{ words: `${slipDay(at, on, brief)}${by}`, strong: true, ...(late(on) ? { late: true } : {}) }, { words: ` ${slipBasis(locale, ['plan'], brief)}` }];
+      return [{ words: slipDay(at, on, brief), strong: true }, ...(by ? [{ words: by, strong: true, late: true }] : []), { words: ` ${slipBasis(locale, ['plan'], brief)}` }];
     };
     const second = pace && plan && plan !== pace ? plan : null;
     const against = says(first, pace ? (plan === pace ? ['plan', 'pace'] : ['pace']) : ['plan']);
@@ -287,7 +296,7 @@ export function postLaneWords(locale: Locale, lane: PostLane): PostLaneWords {
       ...time,
       used: share,
       usedBrief: share,
-      large: { words: slipDay(at, first), ...(late(first) ? { late: true } : {}) },
+      large: { words: slipDay(at, first) },
       says: against,
       saysBrief: against,
       also: second ? also(second, false) : [],
@@ -317,12 +326,12 @@ export function postLaneWords(locale: Locale, lane: PostLane): PostLaneWords {
     const apart = BigInt(minor) - budget;
     return apart === 0n ? '' : `${locale === 'ar' ? '، ' : ', '}${interpolate(apart > 0n ? w.over : w.under, { amount: formatNumber(locale, Math.round(Math.abs(unitsOf(apart, digits)))) })}`;
   };
-  const also: SlipBit[] = second === null ? [] : [{ words: `${slipLargeSum(locale, second, digits, currency, budget)}${moreBy(second)}`, strong: true, ...(over(second) ? { late: true } : {}) }, { words: ` ${w.plan}` }];
+  const also: SlipBit[] = second === null ? [] : [{ words: slipLargeSum(locale, second, digits, currency, budget), strong: true }, ...(moreBy(second) ? [{ words: moreBy(second), strong: true, ...(over(second) ? { late: true } : {}) }] : []), { words: ` ${w.plan}` }];
   const says: SlipBit[] = [{ words: amount, strong: true, ...(over(first) ? { late: true } : {}) }, { words: ` ${pace === null ? w.plan : plan === pace ? w.both : w.pace}` }];
   return {
     ...money,
     // With large text on a phone its currency may take a line of its own.
-    large: { words: slipLargeSum(locale, first, digits, currency, budget).replace(/\u00A0(?=[^\d\u00A0]+$)/, ' '), ...(over(first) ? { late: true } : {}) },
+    large: { words: slipLargeSum(locale, first, digits, currency, budget).replace(/\u00A0(?=[^\d\u00A0]+$)/, ' ') },
     says,
     saysBrief: says,
     also,
