@@ -1,4 +1,5 @@
 import { calendarDaysBetween } from '@almodeer/domain';
+import { ownDay } from '@almodeer/i18n';
 import type { GoLive } from '../standing';
 
 export interface CalmDate {
@@ -28,7 +29,7 @@ export function horizonOf(dates: readonly CalmDate[], goLive: GoLive | null, tod
   const inOrder = [...dates].sort((a, b) => a.on.localeCompare(b.on));
   const marks = inOrder.flatMap(({ id, on, or, done }) => [{ id, on, done }, ...(or ? [{ id: `${id}-or`, on: or, done }] : [])]);
   const end = marks.reduce<string | null>((most, { on }) => (most === null ? on : later(most, on)), null);
-  const asked = goLive?.is === 'lands' || goLive?.is === 'asked' ? goLive.contract : null;
+  const asked = (goLive?.is === 'lands' || goLive?.is === 'asked') && goLive.contract ? ownDay({ on: goLive.contract, off: goLive.off }) : null;
   const lands = goLive?.is === 'lands' ? goLive.on : null;
   const contract = asked ?? end ?? lands;
   if (contract === null) return null;

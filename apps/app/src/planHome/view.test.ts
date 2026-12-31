@@ -22,6 +22,8 @@ describe('what the page says of go-live', () => {
 
   it('says the contract’s date alone where nothing can be forecast', () => {
     expect(of({ atPace: null, restToPlan: null, noDate: 'held_before_today' })).toEqual({ head: { is: 'asked', on: '2027-08-31' }, days: null, met: null, why: 'held_before_today' });
+    const off = { on: '2027-05-15', by: '2027-05-13', holiday: false };
+    expect(of({ atPace: null, restToPlan: null, contract: { date: off.by, source: null, off } }).head).toEqual({ is: 'asked', on: off.by, off });
     expect(of({ atPace: null, restToPlan: null, contract: null, noDate: 'no_schedule' }).head).toEqual({ is: 'none' });
   });
 

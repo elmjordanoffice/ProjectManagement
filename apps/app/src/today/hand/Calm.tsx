@@ -95,7 +95,7 @@ function Lands({ of, leads, named }: { of: GoLive | null; leads: boolean; named:
       : of.is === 'delivered'
         ? { on: deliveryWords(locale, today, of.delivered).on, note: deliveryWords(locale, today, of.delivered).waits }
         : of.is === 'asked'
-          ? { on: say.date(of.contract), note: of.unlinked ? slipNoDay(locale, of) : named ? hand.calm.basis : null }
+          ? { on: dueDays(locale, { on: of.contract, off: of.off }, say.date), note: of.unlinked ? slipNoDay(locale, of) : named ? hand.calm.basis : null }
           : { on: say.date(of.on), note: slipWords(locale).basis[of.basis] };
   return (
     <View style={{ alignItems: start ? 'flex-start' : 'flex-end', paddingTop: start ? 0 : 6, flexShrink: 1, maxWidth: 360 }}>
