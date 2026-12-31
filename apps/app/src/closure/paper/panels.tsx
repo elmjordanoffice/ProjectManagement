@@ -123,7 +123,7 @@ export function WhyPanel({ pack, steps: { why }, onClose }: PanelOf) {
   const same = late.every((m) => (lines[m.id] ?? '').trim() === stands[m.id]);
   const keep = () =>
     void why
-      .mutateAsync({ reasons: late.map((m) => ({ milestoneId: m.id, why: (lines[m.id] ?? '').trim() })), version: form.version, over: form.clashes.length ? null : form.stands.lines }, { onError: form.failed, onSuccess: () => { tell(all.told.saved); onClose(); } })
+      .mutateAsync({ late: late.map((m) => ({ milestoneId: m.id, why: (lines[m.id] ?? '').trim() })), version: form.version, over: form.clashes.length ? null : form.stands.lines }, { onError: form.failed, onSuccess: () => { tell(all.told.saved); onClose(); } })
       .then(form.done, () => undefined);
   return (
     <Panel
