@@ -80,6 +80,7 @@ const alone: Answers = {
   ...faris,
   'me.get': { ...faris['me.get'], organisations: [{ ...organisations[0], name: 'Faris Nasser', kind: 'personal' }] },
   'projects.list': [],
+  'newProject.access': { canCreate: true, namesManager: true, contractWaits: false, today: '2027-03-10' },
   'portfolio.list': { ...faris['portfolio.list'], rows: [], total: 0, options: { stages: [], clients: [], approaches: [], statuses: [] } },
 };
 

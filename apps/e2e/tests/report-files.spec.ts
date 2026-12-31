@@ -513,6 +513,11 @@ test.describe('C5: the live link', () => {
 test('one press on Reports makes the client’s report, which is set up on its own page; the same press opens the one that waits; and what changed after it was approved is taken over in one press', async ({ page }) => {
   await presetLook(page, 'en', 'light');
   await signInAs(page, USERS.layla.email, '/report/reports');
+  // Where one to the client waits already, the page leads to that one. Those that the journeys before this one left are cancelled.
+  type Waiting = { reports: { id: string; kind: string; version: number }[] };
+  const left = (await trpc<Waiting>(page.request, 'reports.list', { projectId: DEMO.project, view: 'drafts' }, 'query')).reports.filter((r) => r.kind === 'client_progress');
+  for (const { id, version } of left) await trpc(page.request, 'reports.cancel', { id, version }, 'mutation');
+  await page.reload();
   const press = page.getByRole('button', { name: 'Report to Qamar Health Cluster', exact: true });
   const get = (id: string) => trpc<{ status: string; period: { from: string; to: string }; papers: { language: string }[] }>(page.request, 'reports.get', { projectId: DEMO.project, id, locale: 'en' }, 'query');
   const sheet = page.getByRole('article');
