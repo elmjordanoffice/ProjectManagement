@@ -8,7 +8,7 @@
  */
 import { framesOf, lasts, type Going } from '../kit/frame/smooth';
 import { Bubble } from './bubble';
-import { afterAll, along, DIMS, FRAME, later, LIFT, SPRINGS, TIES, wayTo, WORDS, type Spring } from './carry';
+import { afterAll, along, DIMS, FRAME, HUSH, later, LIFT, SPRINGS, TIES, wayTo, type Spring } from './carry';
 import type { Drawn } from './layout';
 
 /** A bar's two ends along the drawing, from the reading side. */
@@ -108,9 +108,9 @@ export class Hand {
   /** Let go, and on its way to the day it was put on, or back to its own. */
   private gone: { id: string; ends: Ends } | null = null;
   private readonly going = new Map<string, Way>();
-  /** The words that are out of sight while their bars move, and those that come or go. */
-  private readonly hushed = new Set<string>();
-  private readonly fades = new Map<string, { run: Animation; at: (ms: number) => number }>();
+  /** The bar whose own words are out of sight, because the bubble says its day. */
+  private hushed: string | null = null;
+  private hushes: Animation | null = null;
   private readonly lifted = new Map<string, Lifted>();
   /** What hangs on the bar in the hand, while the rest steps back. */
   private hung: HTMLElement[] = [];
@@ -217,7 +217,7 @@ export class Hand {
       if (held?.id === id) {
         this.put(id, held.ends);
         this.snap(id);
-        if (this.hushed.has(id)) this.quiet(id);
+        if (this.hushed === id) this.hush(id, true);
         continue;
       }
       const goal = now.marks.grip;
@@ -236,26 +236,19 @@ export class Hand {
           : id === live
             ? [SPRINGS.live, step ? goLive : 0]
             : [SPRINGS.follows, later(step)];
-      const says = mine || (moving && speaks && step === 0);
-      const way = this.go(id, wayTo(path, goal, spring, waits), says || !this.hushed.has(id));
-      if (!way) continue;
-      set.set(id, way);
-      if (!says) this.hush(id, as === 'reading');
+      const way = this.go(id, wayTo(path, goal, spring, waits));
+      if (way) set.set(id, way);
     }
     if (held && moving && speaks === this.moves) {
       if (speaks) {
         this.moves = false;
-        this.speak(held.id, 0);
+        this.speak();
         this.stepForward();
         this.untie();
       } else this.bears(held.id);
     }
     this.tie(set);
-    if (moving) return;
-    for (const id of [...this.hushed]) {
-      const way = gone?.id === id ? undefined : this.going.get(id);
-      this.speak(id, way ? way.lasts - msOf(way.runs[0]) : 0);
-    }
+    if (!moving) this.speak();
   }
 
   /* ---- what hangs on it ---- */
@@ -350,13 +343,13 @@ export class Hand {
     if (words) Object.assign(words.style, look?.words ?? { translate: '' });
   }
 
-  /** `read`: its words are seen, and go along. Those that nobody sees stay where they will be read. */
-  private go(id: string, frames: Ends[], read: boolean): Way | null {
+  /** Its words go along, and say from the start where it goes to. */
+  private go(id: string, frames: Ends[]): Way | null {
     const { bar, words } = this.parts(id);
     if (!bar) return null;
     const all = frames.map((eye) => this.look(id, eye));
     const timing = { duration: lasts(frames.length), easing: LINEAR };
-    const runs = [bar.animate(all.map((look) => look.bar), timing), ...(read && words ? [words.animate(all.map((look) => look.words), timing)] : [])];
+    const runs = [bar.animate(all.map((look) => look.bar), timing), ...(words ? [words.animate(all.map((look) => look.words), timing)] : [])];
     const way: Way = { frames, runs, lasts: timing.duration };
     this.going.set(id, way);
     runs[0]!.onfinish = () => {
@@ -370,60 +363,24 @@ export class Hand {
     this.going.delete(id);
   }
 
-  /* ---- the words of what moves ---- */
+  /* ---- the words of what is held ---- */
 
-  /** How much of them is seen now. */
-  private strength(id: string): number {
-    const fade = this.fades.get(id);
-    return fade && fade.run.playState !== 'finished' ? fade.at(msOf(fade.run)) : this.hushed.has(id) ? 0 : 1;
-  }
-
-  private fade(id: string, words: HTMLElement, points: readonly (readonly [ms: number, strength: number])[]): void {
-    const long = points.at(-1)![0];
-    const run = words.animate(points.map(([ms, opacity]) => ({ opacity, offset: ms / long })), { duration: long, easing: LINEAR });
-    const at = (ms: number) => {
-      const i = Math.max(1, points.findIndex(([end]) => end >= ms));
-      const [[from, a], [to, b]] = [points[i - 1]!, points[i]!];
-      return a + (b - a) * Math.min(1, Math.max(0, (ms - from) / Math.max(1, to - from)));
-    };
-    this.fades.set(id, { run, at });
-  }
-
-  private settle(id: string): number {
-    const from = this.strength(id);
-    this.fades.get(id)?.run.cancel();
-    this.fades.delete(id);
-    return from;
-  }
-
-  /** Its words go; at `once` where they already say something else. */
-  private hush(id: string, once = false): void {
-    if (this.hushed.has(id)) return void this.quiet(id);
-    const from = once ? 0 : this.settle(id);
-    if (once) this.settle(id);
-    this.hushed.add(id);
-    const words = this.quiet(id);
-    if (words && from > 0 && !this.still) this.fade(id, words, [[0, from], [WORDS.goes, 0]]);
-  }
-
-  /** What draws the words may be another element by now. */
-  private quiet(id: string): HTMLElement | null {
+  /** Its day stands over it in the bubble, so its own words go; `at once` where another element draws them by now. */
+  private hush(id: string, atOnce = false): void {
+    if (this.hushed !== id) this.speak();
     const { words } = this.parts(id);
-    if (words) words.style.opacity = '0';
-    return words;
-  }
-
-  /** They are written again once their bar stands, so many milliseconds from now. */
-  private speak(id: string, waits: number): void {
-    if (!this.hushed.has(id)) return;
-    const from = this.settle(id);
-    this.hushed.delete(id);
-    const { words } = this.parts(id);
+    this.hushed = id;
     if (!words) return;
-    words.style.opacity = '';
-    if (this.still || !waits) return;
-    const gone = WORDS.goes * from;
-    this.fade(id, words, [[0, from], [gone, 0], [Math.max(gone, waits), 0], [Math.max(gone, waits) + WORDS.comes, 1]]);
+    words.style.opacity = '0';
+    if (!atOnce && !this.still) this.hushes = words.animate([{ opacity: 1 }, { opacity: 0 }], { duration: HUSH, easing: LINEAR });
+  }
+
+  /** It says its days itself again, at once. */
+  private speak(): void {
+    const { words } = this.hushed ? this.parts(this.hushed) : { words: null };
+    this.hushes?.cancel();
+    if (words) words.style.opacity = '';
+    this.hushed = this.hushes = null;
   }
 
   /* ---- off the paper ---- */

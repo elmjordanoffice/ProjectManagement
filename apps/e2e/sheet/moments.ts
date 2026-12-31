@@ -464,7 +464,9 @@ const moving: Check[] = [
         const gone = (row(all.at(-1)!, name).x - row(all[0]!, name).x) * grip.way;
         if (gone < 20) return `${name} goes ${Math.round(gone)} points`;
         if (jumps(all, name) > STEP.desktop) return `${name} jumps ${Math.round(jumps(all, name))} points`;
-        if (all.some((at) => row(at, name).words > 0)) return `the words of ${name} are read on the way`;
+        // Nothing is drawn empty while it moves: the words go along, and say from the start the day that their bar goes to.
+        if (all.some((at) => row(at, name).words !== 1)) return `the words of ${name} are gone on the way`;
+        if (all.slice(1).some((at) => row(at, name).says !== row(all.at(-1)!, name).says)) return `the words of ${name} change on the way`;
       }
       if (jumps(all, HELD) > 0.5) return 'the bar in the hand doesn’t keep to the hand';
       if (all.some((at) => row(at, BESIDE).x !== row(all[0]!, BESIDE).x)) return 'what doesn’t hang on it moves';
@@ -623,6 +625,7 @@ const moving: Check[] = [
       for (const name of [HELD, NEXT, THEN]) {
 // What is left of a task may be shorter than the task was, so its line is drawn out at first, and with it the point it stands inside its days.
         if (Math.abs(row(all[0]!, name).x - row(before, name).x) > 2) return `${name} isn’t where it stood`;
+        if (all.some((at) => row(at, name).words !== 1)) return `the words of ${name} are gone on the way`;
         if ((row(all.at(-1)!, name).x - row(before, name).x) * way < 5) return `${name} stays where it stood`;
       }
       await read(planned);

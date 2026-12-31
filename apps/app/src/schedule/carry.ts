@@ -35,8 +35,8 @@ const APART = 28;
 const MOST = 7;
 /** The links are seen one step after the other. */
 export const TIES = { waits: 40, apart: 45, comes: 150, stays: 260, goes: 300, strength: 0.8 } as const;
-/** The words of what moves go at once, and are written again where it stands. */
-export const WORDS = { goes: 90, comes: 180 } as const;
+/** The words of the bar in the hand go this soon: the bubble says its day. */
+export const HUSH = 90;
 /** What doesn't hang on it steps back, and comes forward again. */
 export const DIMS = 160;
 
