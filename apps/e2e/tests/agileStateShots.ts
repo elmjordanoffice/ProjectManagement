@@ -1,6 +1,6 @@
 import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { interpolate, sprintPageWords } from '@almodeer/i18n';
-import { drawn, trpc, USERS, whole } from './helpers';
+import { drawn, startProject, trpc, USERS, whole } from './helpers';
 import { openStandup } from './ritualShots';
 import { DAY, like, localeOf, toTop, wordsOf } from './shot-page';
 import { ensureWadiGhaim, moveDay } from './wadi-ghaim';
@@ -56,12 +56,7 @@ async function projectId(request: APIRequestContext, code: string): Promise<stri
 async function kiosk(request: APIRequestContext, code: string, name: string): Promise<{ id: string; made: boolean }> {
   const known = await projectId(request, code);
   if (known) return { id: known, made: false };
-  const made = await trpc<{ projectId: string }>(
-    request,
-    'newProject.create',
-    { name, code, client: 'Wadi Ghaim Pharmacies', ourParty: null, startsOn: '2027-03-14', finishesOn: '2027-07-29', template: 'sprints', approach: 'sprints', managerId: null, clientPart: 'our_side', people: [], language: 'en' },
-    'mutation',
-  );
+  const made = await startProject(request, { name, code, client: 'Wadi Ghaim Pharmacies', ourParty: null, startsOn: '2027-03-14', finishesOn: '2027-07-29', template: 'sprints', approach: 'sprints', managerId: null, clientPart: 'our_side', people: [], language: 'en' });
   return { id: made.projectId, made: true };
 }
 

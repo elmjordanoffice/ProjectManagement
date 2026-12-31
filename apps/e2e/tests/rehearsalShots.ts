@@ -1,6 +1,6 @@
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
 import { dayWords, rehearsalPageWords, stagesPageWords, whatIfPageWords } from '@almodeer/i18n';
-import { DEMO, spareOnToday, trpc, USERS, whole } from './helpers';
+import { DEMO, spareOnToday, startProject, trpc, USERS, whole } from './helpers';
 import { ensureRehearsalRecords, rehearseQpp } from './rehearsal-fixture';
 import { anyCount, DAY, localeOf, notLoaded, phoneSized, todayReady, toTop, within } from './shot-page';
 import { failAnswer, rewriteAnswer } from './shot-states';
@@ -65,12 +65,7 @@ async function newProject(request: APIRequestContext): Promise<string> {
   expect(maha.ok()).toBe(true);
   const { members } = await trpc<{ members: { userId: string; email: string }[] }>(request, 'organisation.members', undefined, 'query');
   const layla = members.find((m) => m.email === USERS.layla.email)!.userId;
-  const created = await trpc<{ projectId: string }>(
-    request,
-    'newProject.create',
-    { name: 'Harbour clinic booking', code: NEW_CODE, client: null, ourParty: null, startsOn: null, finishesOn: null, template: 'blank', approach: 'step_by_step', managerId: layla, clientPart: 'our_side', people: [], language: 'en' },
-    'mutation',
-  );
+  const created = await startProject(request, { name: 'Harbour clinic booking', code: NEW_CODE, client: null, ourParty: null, startsOn: null, finishesOn: null, template: 'blank', approach: 'step_by_step', managerId: layla, clientPart: 'our_side', people: [], language: 'en' });
   const back = await request.post('/api/auth/dev/sign-in', { data: { email: USERS.layla.email } });
   expect(back.ok()).toBe(true);
   return created.projectId;
