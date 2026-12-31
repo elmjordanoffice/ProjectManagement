@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { DEMO, DESIGN_ACCEPTED, drawn, expectAccessible, expectPage, heading, mainNav, presetLook, projectButton, signInAs, trpc, USERS, tile, darkTile, leads, projectsTile, openPrivate } from './helpers';
+import { DEMO, DESIGN_ACCEPTED, drawn, expectAccessible, expectPage, heading, mainNav, needing, presetLook, projectButton, signInAs, trpc, USERS, tile, darkTile, leads, projectsTile, openPrivate } from './helpers';
 import { ensureBenefits } from './benefits-fixture';
 import { ensureWadiGhaim, wadiGhaimId } from './wadi-ghaim';
 
@@ -325,7 +325,7 @@ for (const locale of ['en', 'ar'] as const)
       await page.context().close();
     });
 
-test('T1: on a project’s own Today what has no tile of its own stands in one pile, and the first answer of the card in front opens its page', async ({ browser }) => {
+test('T1: on a project’s own Today one thing is in hand, three more have a tile and the rest a line each, and a press on a line brings it to the front, where it opens its page', async ({ browser }) => {
   const page = await open(browser, 'layla', '/today/all');
   await allReady(page);
   // Four issues that are past their review date are more than Wadi Ghaim's Today has tiles for.
@@ -340,10 +340,18 @@ test('T1: on a project’s own Today what has no tile of its own stands in one p
   await projectButton(page, 'All my projects').click();
   await page.getByRole('menu', { name: 'Projects' }).getByRole('menuitemradio', { name: /^Wadi Ghaim refill app/ }).click();
   await expect(page).toHaveURL(/\/today$/);
-  const pile = tile(page, /^\d+ more things need you$/);
-  // The three that are due longer have the tiles, and the last of the four is the card in front.
-  await expect(pile.getByText(LAST, { exact: true })).toBeVisible();
-  await pile.getByRole('button', { name: 'Open the issue', exact: true }).click();
+  const { length: needs } = (await trpc<{ matters: unknown[] }>(page.request, 'matters.list', { projectId }, 'query')).matters;
+  await expect(heading(page, `${needs} things need you`)).toBeVisible();
+  // Those that are due longer come first, so the last of the four waits as a line.
+  const rest = needs - 4;
+  const lines = tile(page, rest === 1 ? '1 more thing needs you' : `${rest} more things need you`);
+  await lines.getByRole('button', { name: LAST, exact: true }).click();
+  await expect(darkTile(page).getByText(LAST, { exact: true })).toBeVisible();
+  // It was brought to the front, not dealt with: as many need Layla as before, and it waits as a line no more.
+  await expect(heading(page, `${needs} things need you`)).toBeVisible();
+  await expect(lines).toBeVisible();
+  await expect(lines.getByRole('button', { name: LAST, exact: true })).toHaveCount(0);
+  await darkTile(page).getByRole('link', { name: 'Open the issue', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`entry=${id}`));
   await page.context().close();
 });
@@ -365,18 +373,22 @@ test('T1: an accepted milestone nobody marked met is asked for on Today, is mark
   const needs = (await trpc<{ matters: unknown[] }>(page.request, 'matters.list', { projectId: DEMO.project }, 'query')).matters.length;
   const things = (n: number) => heading(page, n === 1 ? '1 thing needs you' : `${n} things need you`);
   await expect(things(needs)).toBeVisible();
-  // It has a tile of its own, or stands in front of what has none.
-  const asked = tile(page, 'An accepted milestone still open in the Schedule').or(tile(page, /^\d+ more things? needs? you$/));
+  const asked = await needing(page, 'An accepted milestone still open in the Schedule', DESIGN_ACCEPTED);
   await expect(asked.getByText(DESIGN_ACCEPTED, { exact: true })).toBeVisible();
   await expect(asked.getByText(/Accepted 9\sMarch/)).toBeVisible();
   await asked.getByRole('button', { name: 'Mark it met', exact: true }).click();
-  await expect(asked.getByText('Marked met', { exact: true })).toBeVisible();
+  // Dealt with, it leaves the page, whose own line says what was done and has the way back.
+  const main = page.getByRole('main');
+  await expect(main.getByText(`Marked met: ${DESIGN_ACCEPTED}`, { exact: true })).toBeVisible();
+  await expect(asked).toHaveCount(0);
   await expect(things(needs - 1)).toBeVisible();
   expect(await inPlan()).toMatchObject({ status: 'done', recorded: null });
-  await asked.getByRole('button', { name: 'Undo', exact: true }).click();
+  await main.getByRole('button', { name: 'Undo', exact: true }).click();
+  // Taken back, it is the thing in hand again.
   await expect(things(needs)).toBeVisible();
+  await expect(darkTile(page).and(asked)).toBeVisible();
   expect(await inPlan()).toMatchObject({ recorded: { status: 'not_started', percent: 0 } });
   await asked.getByRole('button', { name: 'Mark it met', exact: true }).click();
-  await expect(asked.getByText('Marked met', { exact: true })).toBeVisible();
+  await expect(main.getByText(`Marked met: ${DESIGN_ACCEPTED}`, { exact: true })).toBeVisible();
   await page.context().close();
 });

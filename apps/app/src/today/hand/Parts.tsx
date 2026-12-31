@@ -69,7 +69,9 @@ export function NextTile({ of, size, name, what, why, choices = [], on, by, does
         ) : null}
       </View>
       <TileActs>
-        <Second onPress={() => bring(of)}>{does}</Second>
+        <Second onPress={() => bring(of)} said={`${does}: ${what}`}>
+          {does}
+        </Second>
       </TileActs>
     </Tile>
   );

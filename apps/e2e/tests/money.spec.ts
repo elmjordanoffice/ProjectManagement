@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { asHeading } from '@almodeer/i18n';
 import { anotherDay, asked, chooseDay, more, option } from './decision-pages';
-import { DEMO, USERS, confirmDates, drawn, expectPage, heading, openFromSidebar, openSpace, setIssue, setLanguage, setUpContract, signInAs, tile, trpc, trpcRefusal, zipEntry, notShared } from './helpers';
+import { DEMO, USERS, confirmDates, darkTile, drawn, expectPage, heading, needing, openFromSidebar, openSpace, setIssue, setLanguage, setUpContract, signInAs, trpc, trpcRefusal, zipEntry, notShared } from './helpers';
 
 /**
  * Step 3b, the budget, the decision log and the change log (docs/spaces-and-registers.md section
@@ -418,8 +418,10 @@ test('R6: a client request read as a change, decided, approved, sent and signed;
 
 test('R7: looking back on the seeded decision, the hosting decision with Deputy’s options, and who reads it', async ({ page }) => {
   await switchTo(page, 'layla', '/today');
-  // Today asks how it turned out, in one press, and opens the decision itself for a note beside the answer.
-  const lookBack = tile(page, 'How did this decision turn out?');
+  // Today asks how it turned out, in one press, and opens the decision itself for a note beside the answer. The journeys before
+  // this one leave more that needs Layla than Today has tiles for, so it may wait as a line until it is brought to the front.
+  const lookBack = await needing(page, 'How did this decision turn out?', SEEDED);
+  await expect(lookBack.getByRole('heading', { level: 2, name: 'How did this decision turn out?', exact: true })).toBeVisible();
   await expect(lookBack).toContainText(SEEDED);
   for (const outcome of ['Better', 'As expected', 'Mixed', 'Worse']) await expect(lookBack.getByRole('button', { name: outcome, exact: true })).toBeVisible();
   await lookBack.getByRole('link', { name: 'Open the decision', exact: true }).click();
@@ -473,12 +475,17 @@ test('R7: looking back on the seeded decision, the hosting decision with Deputy�
   await expect(main.getByText(/Deputy never recommends an option/)).toBeVisible();
   await expect(page.getByText(drawn('Hand-written test answer')).first()).toBeVisible();
 
-  // Open, it is in sight on Today with the day it is needed by, and stands in Run → Decisions, each opening its page. Its day is
-  // five days off, so it has a tile of its own, or is the card in front where more needs Layla than the page has tiles for.
+  // Open, it needs Layla on Today, with how long there is and the day it is needed by, and stands in Run → Decisions, each
+  // opening its page.
   await page.goto('/today');
-  const toMake = main.getByTestId(/^tile/).filter({ hasText: HOSTING }).filter({ hasText: 'A decision to make' });
-  await expect(toMake).toContainText('Decide by 15 March');
-  await toMake.getByRole('link', { name: 'Open the decision', exact: true }).or(toMake.getByRole('button', { name: 'Open the decision', exact: true })).click();
+  const waits = await needing(page, /^A decision to make$|left for your decision$/, HOSTING);
+  // On its own tile the button brings it to the front, where it can be made or opened.
+  const front = darkTile(page).filter({ hasText: HOSTING });
+  if (!(await front.count())) await waits.getByRole('button', { name: `Decide: ${HOSTING}`, exact: true }).click();
+  await expect(front.getByRole('heading', { level: 2, name: '5 days left for your decision', exact: true })).toBeVisible();
+  await expect(front).toContainText('By 15 March');
+  await expect(front.getByRole('button', { name: 'Decide', exact: true })).toBeVisible();
+  await front.getByRole('link', { name: 'Open the decision', exact: true }).click();
   await expect(asked(page, HOSTING)).toBeVisible();
   await page.goto('/run/decisions');
   await expectPage(page, 'Decisions');
@@ -516,31 +523,6 @@ const RHYTHMS = 'Two reporting rhythms';
 /** A milestone Yousef owns, owed to the client by Annex B, M3: its owner says it will miss. */
 const M3 = 'Integration complete';
 const slipName = new RegExp(`^[\\u2068]?${M3}[\\u2069]? will miss its date\\. What now\\?`);
-
-/**
- * Opens the decision about the piece that will miss its date from the manager's Today: from its own tile, or, where the journeys
- * before this one have left more matters than Today has tiles for, from its card in the pile, brought to the front first.
- */
-async function openSlipFromToday(page: Page) {
-  const NAME = 'A task will miss its date';
-  const own = tile(page, NAME).filter({ hasText: M3 });
-  const pile = tile(page, /^\d+ more things need you$/);
-  await expect(own.or(pile).first()).toBeVisible();
-  if (await own.count()) {
-    await own.getByRole('link', { name: 'Open the decision', exact: true }).click();
-    return;
-  }
-  const card = pile.getByRole('heading', { level: 3, name: drawn(M3) });
-  await expect(async () => {
-    if (await card.isVisible()) return;
-    const behind = pile.getByRole('button', { name: /^Show it first: / });
-    const about = behind.filter({ hasText: drawn(M3) });
-    await ((await about.count()) ? about : behind.first()).first().click({ timeout: 2000 });
-    await expect(card).toBeVisible({ timeout: 1000 });
-  }).toPass();
-  await expect(pile.getByText(new RegExp(`^${NAME}`))).toBeVisible();
-  await pile.getByRole('button', { name: 'Open the decision', exact: true }).click();
-}
 
 test('R7, continued: the rhythms decided from the options code words, a slip from a will-miss check-in, and a risk raised from a consequence', async ({ page }) => {
   // The reading journey settled the rhythms issue; J7 decides it, so it is opened again first (docs/living-plans.md J1).
@@ -584,8 +566,12 @@ test('R7, continued: the rhythms decided from the options code words, a slip fro
   const m3 = mine.commitments.find((c) => c.name === M3)!;
   await trpc(page.request, 'commitments.checkIn', { projectId: DEMO.project, taskId: m3.taskId, personId: mine.myPersonId, confidence: 'will_miss' }, 'mutation');
   await switchTo(page, 'layla', '/today');
-  // Once the slip is open, its part on Today opens the decision, not the task.
-  await openSlipFromToday(page);
+  // Once the slip is open, its part on Today opens the decision, not the task. The journeys before this one may have left more
+  // that needs Layla than Today has tiles for, so it may be a line that is brought to the front first.
+  const NAME = 'A task will miss its date';
+  const misses = await needing(page, NAME, M3);
+  await expect(misses.getByRole('heading', { level: 2, name: NAME, exact: true })).toBeVisible();
+  await misses.getByRole('link', { name: 'Open the decision', exact: true }).click();
   await expect(asked(page, slipName)).toBeVisible();
   const slipId = page.url().split('/').pop()!;
   await expect(main.getByText(/^Yousef Karim said on 10\sMarch that it will miss its date\.$/)).toBeVisible();
