@@ -4,6 +4,7 @@
  * reads in two ways.
  */
 import { formatAmountMinor, isolate, type Locale } from './format';
+import { pluralRules } from './intl';
 
 const NBSP = '\u00a0';
 
@@ -22,7 +23,7 @@ const ARABIC: Readonly<Record<string, { one: string; few: string; many: string }
   JOD: { one: 'دينار أردني', few: 'دنانير أردنية', many: 'دينارًا أردنيًا' },
 };
 
-const counts = new Intl.PluralRules('ar');
+const counts = pluralRules('ar');
 
 /**
  * A currency's name beside `figure`, or alone: "SAR", «ريال». Arabic counts it by the figure as it is written; one that ends in minor

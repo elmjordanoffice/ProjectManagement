@@ -33,9 +33,18 @@ export default tseslint.config(
   {
     // The library answers "copied" in a browser whatever the browser did, so one part of the app's own copies and says so.
     files: ['apps/app/**/*.{ts,tsx}'],
-    ignores: ['apps/app/src/lib/copied.ts'],
+    ignores: ['apps/app/src/lib/copied.ts', 'apps/app/src/lib/here.ts', 'apps/app/src/lib/here.native.ts'],
     rules: {
-      'no-restricted-imports': ['error', { paths: [{ name: 'expo-clipboard', message: "Copy with `copied` of 'src/lib/copied' or the kit's `useCopy`, which say whether it was copied." }] }],
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            { name: 'expo-clipboard', message: "Copy with `copied` of 'src/lib/copied' or the kit's `useCopy`, which say whether it was copied." },
+            // On a phone the page before stays drawn under the open one, and reads its own address.
+            { name: 'expo-router', importNames: ['usePathname', 'useGlobalSearchParams'], message: "Take it from 'src/lib/here': on a phone a page that lies under another has an address of its own." },
+          ],
+        },
+      ],
     },
   },
   {
