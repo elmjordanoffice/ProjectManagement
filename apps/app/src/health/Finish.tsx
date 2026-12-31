@@ -135,11 +135,32 @@ function Releases({ releases, today }: { releases: readonly ReleaseLine[]; today
   return (
     <View testID="health-releases">
       {releases.length ? (
-        <Rows label={w.title}>
-          {releases.map(({ id, name, href, due, soFar, chances, stands }) => (
-            <DatedRow key={id} when={{ on: due }} today={today} name={name} note={<Lines of={[<Bits key="stands" of={stands} />, ...soFar, chances]} />} open={{ href }} />
-          ))}
-        </Rows>
+        <>
+          <Rows label={w.title}>
+            {releases.map(({ id, name, href, due, soFar, chances, stands }) => (
+              <DatedRow
+                key={id}
+                when={{ on: due }}
+                today={today}
+                name={name}
+                note={
+                  <View style={{ alignSelf: 'stretch', gap: 8 }}>
+                    <Lines of={[<Bits key="stands" of={stands} />, ...soFar, chances?.said]} />
+                    {chances?.stones.length ? <Stones of={chances.stones} /> : null}
+                  </View>
+                }
+                open={{ href }}
+              />
+            ))}
+          </Rows>
+          {[...new Set(releases.map(({ basis }) => basis))].map((basis) =>
+            basis ? (
+              <Words key={basis} as="note" tone="mute" style={{ marginTop: 10 }}>
+                {basis}
+              </Words>
+            ) : null,
+          )}
+        </>
       ) : (
         <Words style={{ marginTop: 6 }}>{w.none}</Words>
       )}

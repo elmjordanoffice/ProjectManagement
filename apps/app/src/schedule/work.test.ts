@@ -72,6 +72,12 @@ describe('from today', () => {
     expect(phase).toEqual({ done: 1, all: 2 });
     expect(work.now).toEqual([rows.get('x')!.work.began, rows.get('y')!.work.now![1]]);
   });
+  it('counts among an epic’s pieces those in no sprint, which have no row, so that it isn’t done while they wait', () => {
+    const epic = (out: { all: number; done: number }) => rowsOf(plan([task({ id: 'epic', kind: 'epic', summary: true, holds: { by: 'points', out } }), task({ id: 'x', parentId: 'epic', status: 'done', expected: null })])).get('epic')!.phase!;
+    expect(epic({ all: 2, done: 0 })).toEqual({ done: 1, all: 3 });
+    expect(scheduleWords('en', today).phase(1, 3)).not.toBe(scheduleWords('en', today).phase(1, 1));
+    expect(epic({ all: 0, done: 0 })).toEqual({ done: 1, all: 1 });
+  });
 });
 
 describe('what the key explains', () => {

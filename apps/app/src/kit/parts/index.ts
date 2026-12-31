@@ -25,7 +25,7 @@ export { Question } from './Question';
 export { CountRow, DatedRow, Facts, Lines, Locked, Row, Rows, StonesKey } from './Rows';
 export { Showing } from './Showing';
 export { Quote, SourceCard, SourceLink, Sources, SourceSpot, useSourceLine } from './Source';
-export { ChangedMeanwhile, Loading, NoConnection, Nothing, NotLoaded, NotSaved, NotShared } from './States';
+export { ChangedMeanwhile, Empty, Loading, NoConnection, Nothing, NotLoaded, NotSaved, NotShared } from './States';
 export { useTell } from './tell';
 export { useEnded } from './ended';
 export { useFound } from './found';

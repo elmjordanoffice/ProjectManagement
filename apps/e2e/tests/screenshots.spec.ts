@@ -49,6 +49,7 @@ import {
   decidedIssue,
   drawn,
   ensureReading,
+  fromMenu,
   listedEntry,
   openIssueEntry,
   openSlip,
@@ -551,6 +552,19 @@ function sprintShots(): Shot[] {
       await expect(p.getByTestId('velocity').getByRole('img').first()).toBeVisible();
       await expect(p.getByTestId('releases')).toBeVisible();
     } },
+    // What adds an item with its conditions, an epic and a release.
+    { name: 'backlog-add-item', signedIn: true, project: wg, path: '/plan/backlog', ready: async (p, ar) => {
+      await backlog(p, ar);
+      await main(p).getByRole('button', { name: words(ar).more, exact: true }).click();
+      await fromMenu(p.getByRole('menuitem', { name: words(ar).backlog.menu.whole }));
+      await expect(p.getByRole('dialog').getByRole('textbox').first()).toBeVisible();
+    } },
+    ...(['epics', 'releases'] as const).map((view): Shot => ({ name: view === 'epics' ? 'backlog-add-epic' : 'backlog-add-release', signedIn: true, project: wg, path: `/plan/backlog?view=${view}`, ready: async (p, ar) => {
+      const { addEpic, addRelease, title } = words(ar).backlog;
+      await whole(p, title);
+      await main(p).getByRole('button', { name: view === 'epics' ? addEpic : addRelease, exact: true }).click();
+      await expect(p.getByRole('dialog').getByRole('textbox').first()).toBeVisible();
+    } })),
     { name: 'release', signedIn: true, project: wg, path: '/plan/backlog/releases/1', ready: async (p, ar) => {
       await whole(p, ar ? 'الإصدار 1' : 'Release 1');
       await expect(p.getByTestId('release-days')).toBeVisible();
@@ -584,6 +598,12 @@ function sprintShots(): Shot[] {
     { name: 'client-backlog', signedIn: true, as: 'reem', project: wg, prepare: day('2027-03-10'), path: '/plan/backlog', ready: async (p, ar) => {
       await backlog(p, ar);
       await expect(p.getByText(drawn(BRANCH), { exact: true })).toBeVisible();
+    } },
+    // What the client asks for that isn't in the list yet.
+    { name: 'client-ask', signedIn: true, as: 'reem', project: wg, path: '/plan/backlog', ready: async (p, ar) => {
+      await backlog(p, ar);
+      await main(p).getByRole('button', { name: words(ar).backlog.shared.ask, exact: true }).click();
+      await expect(p.getByRole('dialog').getByRole('textbox').first()).toBeVisible();
     } },
   ];
 }

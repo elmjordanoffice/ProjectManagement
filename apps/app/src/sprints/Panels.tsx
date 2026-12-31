@@ -55,7 +55,6 @@ export function FullPanel({ page, item, to }: { page: Work; item: BoardItem; to:
 /** Accept with one press, or return with a reason. The product owner answers; for a client's own, a manager writes down what was said. */
 export function AnswerActs({ page, item }: { page: Pick<Work, 'w' | 'projectId'>; item: Pick<Item, 'id' | 'name'> & { can: 'answer' | 'record' } }) {
   const { w, projectId } = page;
-  const { m } = useLook();
   const client = useTRPCClient();
   const save = useSave();
   const [reason, setReason] = useState<string | null>(null);
@@ -79,7 +78,7 @@ export function AnswerActs({ page, item }: { page: Pick<Work, 'w' | 'projectId'>
         <View style={{ gap: 10 }}>
           <Field label={w.waiting.why} kind="lines" value={reason} onChange={(v) => setReason(v.slice(0, 500))} focused />
           <Acts>
-            <Go waiting={save.busy} notYet={reason.trim() ? null : m.rituals.errors.reasonRequired} onPress={() => send('returned')}>
+            <Go waiting={save.busy} notYet={reason.trim() ? null : w.waiting.needsReason} onPress={() => send('returned')}>
               {w.waiting.returnIt}
             </Go>
             <Act small onPress={() => setReason(null)}>
@@ -89,6 +88,26 @@ export function AnswerActs({ page, item }: { page: Pick<Work, 'w' | 'projectId'>
         </View>
       )}
       {save.why ? <NotSaved why={save.why} /> : null}
+    </View>
+  );
+}
+
+/** What a finished item had to do, under its name where it is accepted or returned: the first condition, and the others once asked for. */
+function HadTo({ item, w }: { item: Pick<Item, 'name' | 'criteria'>; w: Work['w'] }) {
+  const [all, setAll] = useState(false);
+  const { criteria } = item;
+  const rest = criteria.length - 1;
+  if (all) return <Lines of={criteria} label={w.item.criteria} />;
+  return (
+    <View style={{ alignItems: 'flex-start', gap: 2 }}>
+      <Words as="note" tone="mute" record={criteria.length ? 'whole' : undefined} weight="400" balance={false}>
+        {criteria[0] ?? w.item.noCriteria}
+      </Words>
+      {rest > 0 ? (
+        <Act small said={`${w.item.criteria}: ${item.name}`} onPress={() => setAll(true)}>
+          {w.count(w.item.moreCriteria, rest)}
+        </Act>
+      ) : null}
     </View>
   );
 }
@@ -116,6 +135,7 @@ export function AnswersPanel({ page }: { page: Work }) {
                 {item.name}
               </Words>
               <SizeRow item={item} w={w} />
+              <HadTo item={item} w={w} />
               <AnswerActs page={page} item={{ ...item, can }} />
             </View>
           ))}
@@ -144,6 +164,7 @@ export function AcceptPanel({ onClose }: { onClose: () => void }) {
               <Words weight="600" record="whole" heading={3}>
                 {item.name}
               </Words>
+              <HadTo item={item} w={w} />
               <AnswerActs page={{ w, projectId }} item={{ ...item, can: 'answer' }} />
             </View>
           ))}
@@ -224,7 +245,7 @@ export function CancelPanel({ page, sprint }: { page: Work; sprint: NonNullable<
       foot={
         <>
           {save.why ? <NotSaved why={save.why} /> : null}
-          <Go wide waiting={save.busy} notYet={reason.trim() ? null : w.cancelling.why} onPress={() => save.run(() => client.sprints.cancel.mutate({ projectId, sprintId: sprint.id, version: sprint.version, reason: reason.trim() }), w.of(w.cancelling.cancelled, sprint), close)}>
+          <Go wide waiting={save.busy} notYet={reason.trim() ? null : w.waiting.needsReason} onPress={() => save.run(() => client.sprints.cancel.mutate({ projectId, sprintId: sprint.id, version: sprint.version, reason: reason.trim() }), w.of(w.cancelling.cancelled, sprint), close)}>
             {title}
           </Go>
         </>
@@ -276,7 +297,7 @@ export function AddItemPanel({ w, projectId, backlog, bug = false, name: typed =
       foot={
         <>
           {save.why ? <NotSaved why={save.why} /> : null}
-          <Go wide waiting={save.busy} notYet={name.trim() ? null : w.add.name} onPress={add}>
+          <Go wide waiting={save.busy} notYet={name.trim() ? null : w.add.nameIt} onPress={add}>
             {w.add.add}
           </Go>
         </>

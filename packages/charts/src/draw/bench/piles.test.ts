@@ -12,14 +12,17 @@ const columns = [
 const days = Array.from({ length: 60 }, (_, i) => new Date(Date.UTC(2027, 0, 10 + i)))
   .filter((d) => d.getUTCDay() < 5)
   .map((d, i) => ({ day: d.toISOString().slice(0, 10), counts: [12 - Math.floor(i / 5), 3, Math.floor(i / 3)] }));
-const data: PilesData = { columns, days, emphasis: 'doing', since: null, today: '2027-03-10' };
+const data: PilesData = { columns, days, since: null, today: '2027-03-10' };
 
 describe('work in flow over time', () => {
-  it('has a part for each column on each day it shows, the one named in ink', () => {
+  it('has a part for each column on each day it shows: done full, in progress an outline, to do light', () => {
     const laid = layPiles(room(900), data, 360);
     expect(laid.days.at(-1)).toBe('2027-03-10');
-    const ink = laid.shapes.filter((s) => s.fill === 'ink');
-    expect(ink).toHaveLength(laid.days.length);
+    const of = (look: (s: (typeof laid.shapes)[number]) => boolean) => laid.shapes.filter(look).length;
+    const held = (i: number) => days.filter((d) => laid.days.includes(d.day) && d.counts[i]! > 0).length;
+    expect(of((s) => s.fill === 'ink')).toBe(held(2));
+    expect(of((s) => s.line === 'ink')).toBe(held(1));
+    expect(of((s) => s.fill === 'hair')).toBe(held(0));
     expect(laid.shapes.some((s) => s.line === 'today')).toBe(true);
   });
 

@@ -416,7 +416,7 @@ function Panels({ page }: { page: SchedulePage }) {
           {starting ? <StartPanel key={starting.task.id} row={starting} snapshot={snapshot} w={w} onClose={page.stopStarting} /> : null}
         </>
       ) : null}
-      {open === 'sprints' && agile ? <AddSprintsSheet weeks={agile.sprintWeeks} lastEndsOn={page.lane?.sprints.map((s) => s.endsOn).sort().at(-1) ?? null} today={snapshot.today} weekStart={snapshot.calendar.workingWeekdays.includes(0) ? 0 : 1} onClose={close} /> : null}
+      {open === 'sprints' && agile ? <AddSprintsSheet weeks={agile.sprintWeeks} onClose={close} /> : null}
     </>
   );
 }

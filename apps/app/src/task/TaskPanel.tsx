@@ -150,7 +150,7 @@ function Sub() {
   const s = w.sub;
   if (row.phase) {
     const { done, all } = row.phase;
-    return `${w.count(s.phase, all)}${all ? `${w.comma}${w.fill(s.phaseDone, { done: w.number(done), all: w.number(all) })}` : ''}`;
+    return `${w.count(s.phase, all)}${all ? `${w.comma}${w.fill(s.phaseDone, { done: w.number(done) })}` : ''}`;
   }
   if (mine && lead !== 'path') {
     const others = owners.filter((o) => !o.me).map((o) => o.name);

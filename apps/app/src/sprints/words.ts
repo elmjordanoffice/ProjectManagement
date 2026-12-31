@@ -48,6 +48,17 @@ export function estimateChipName(locale: Locale, estimate: number): string {
   return phrase.includes(String(estimate)) ? phrase : `${estimate} · ${phrase}`;
 }
 
+/**
+ * The parties outside the team that read the backlog, the one most of it is shown to first, and whether they read all of it.
+ * It is said once over the list, and a row says only that somebody does not see it, never that they do: a line that is
+ * missing by mistake then hides nothing from the team and gives nothing away.
+ */
+export function seenBy(items: readonly { sharedWith: readonly string[] }[]): { parties: string[]; all: boolean } {
+  const counts = new Map<string, number>();
+  for (const party of items.flatMap((i) => i.sharedWith)) counts.set(party, (counts.get(party) ?? 0) + 1);
+  return { parties: [...counts].sort((a, b) => b[1] - a[1]).map(([party]) => party), all: [...counts.values()].every((n) => n === items.length) };
+}
+
 export interface ItemAnswer {
   outcome: 'accepted' | 'returned';
   reason: string | null;

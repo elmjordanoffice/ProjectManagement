@@ -117,7 +117,7 @@ describe('Jabal Sahr clinics booking, from Step by step to Mixed and back (gate 
     const preview = await convert(J, 'mixed', [booking]);
     expect(preview.from).toBe('step_by_step');
     expect(preview.candidates.map((c) => c.name)).toEqual(['Load the clinic list', 'Open booking to patients']);
-    expect(preview.groups).toEqual([{ phaseId: booking, name: 'Open booking to patients', changes: [{ change: 'phase_in_sprints', id: booking, name: 'Open booking to patients', sprints: 3 }] }]);
+    expect(preview.groups).toEqual([{ phaseId: booking, name: 'Open booking to patients', changes: [{ change: 'phase_in_sprints', id: booking, name: 'Open booking to patients', done: false, sprints: 3 }] }]);
     expect(preview.sprintsAdded.map((s) => [s.number, s.startsOn, s.endsOn])).toEqual([
       [1, '2027-03-14', '2027-03-25'],
       [2, '2027-03-28', '2027-04-08'],
@@ -144,7 +144,7 @@ describe('Jabal Sahr clinics booking, from Step by step to Mixed and back (gate 
   it('converts back to Step by step: every task, name, assignee, comment, check-in, link and duration as it was, and the status as it was', async () => {
     const preview = await convert(J, 'step_by_step');
     const booking = await taskId(J, 'Open booking to patients');
-    expect(preview.groups.flatMap((g) => g.changes)).toEqual([{ change: 'phase', id: booking, name: 'Open booking to patients', duration: 20 }]);
+    expect(preview.groups.flatMap((g) => g.changes)).toEqual([{ change: 'phase', id: booking, name: 'Open booking to patients', done: false, duration: 20 }]);
     expect(preview.sprintsEnded).toEqual([
       { number: 1, becomes: 'cancelled' },
       { number: 2, becomes: 'cancelled' },
@@ -208,7 +208,7 @@ describe('a spell in sprints on Jabal Sahr: its records kept read-only once the 
 
     const preview = await convert(J, 'step_by_step');
     expect(preview.groups.flatMap((g) => g.changes.map((c) => c.change))).toEqual(['phase', 'task']);
-    expect(preview.groups.flatMap((g) => g.changes).find((c) => c.change === 'task')).toEqual({ change: 'task', id: added.id, name: 'Book an evening slot', duration: 10, startsNoEarlier: '2027-03-14', unscheduled: false });
+    expect(preview.groups.flatMap((g) => g.changes).find((c) => c.change === 'task')).toEqual({ change: 'task', id: added.id, name: 'Book an evening slot', duration: 10, startsNoEarlier: '2027-03-14', unscheduled: false, done: true });
     const story = (await owner.query('select kind, parent_id, duration, constraint_type, constraint_date::text, backlog_rank from plan_task where id = $1', [added.id])).rows[0];
     expect(story).toEqual({ kind: 'task', parent_id: booking, duration: 10, constraint_type: 'SNET', constraint_date: '2027-03-14', backlog_rank: null });
 

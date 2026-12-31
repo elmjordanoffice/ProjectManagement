@@ -356,6 +356,12 @@ export interface PlanTaskView {
   canStartOn: string | null;
   /** An epic's items that are in no sprint yet, so have no dates and no rows here, though its progress counts them; null for any other row. */
   notInSprint: number | null;
+  /**
+   * What a phase that runs in sprints and an epic hold: whether their percent counts points or items, and how many of their
+   * items have no row here, as they are in no sprint. Whoever counts their pieces adds those, so that nothing reads as done
+   * while some of it waits in the backlog. Null for any other row.
+   */
+  holds: { by: 'points' | 'items'; out: { all: number; done: number } } | null;
   /** The milestone of a release: when the release is likely to be finished at the pace so far; null for any other row, and with no forecast. */
   atPace: string | null;
   /** The day it was done (`doneDays`); null while it is not, and when no day is recorded. A summary's is its last task's. */
@@ -544,10 +550,11 @@ export function sprintPartsOf(data: PlanData, agile: NonNullable<PlanData['agile
   };
   const items = data.tasks.filter(isBacklogRow);
   const work = items.filter((t) => t.kind !== 'epic' && t.backlog_rank !== null);
+  const countedBy = (list: readonly TaskRow[]): 'points' | 'items' => (agile.estimates === 'items' || list.some((i) => i.estimate === null) ? 'items' : 'points');
   /** Points done of scope, or items done of all when one has no estimate or the project counts items (decision E48). */
   const doneShare = (list: TaskRow[]): number => {
     if (list.length === 0) return 0;
-    const byItems = agile.estimates === 'items' || list.some((i) => i.estimate === null);
+    const byItems = countedBy(list) === 'items';
     const size = (i: TaskRow) => (byItems ? 1 : Number(i.estimate));
     const total = list.reduce((n, i) => n + size(i), 0);
     return total === 0 ? 0 : (100 * list.filter((i) => i.status === 'done').reduce((n, i) => n + size(i), 0)) / total;
@@ -559,6 +566,7 @@ export function sprintPartsOf(data: PlanData, agile: NonNullable<PlanData['agile
     /** A phase's progress: its items' points done of their scope (section 5.3). */
     percentOf,
     doneShare,
+    countedBy,
   };
 }
 
@@ -613,8 +621,8 @@ function releaseMarks(data: PlanData, agile: NonNullable<PlanData['agile']>): No
  * items' sprints; an item in no sprint has no dates and is not on the Schedule. The rows it returns are
  * in the outline's order, with the outline's numbers over the rows shown.
  */
-function sprintPlan(data: PlanData, agile: NonNullable<PlanData['agile']>, calendar: Calendar, projectStart: string, today: string): { result: ScheduleResult; dated: Set<string>; sprintOf: Map<string, string | null> } {
-  const { parts, percentOf, doneShare } = sprintPartsOf(data, agile);
+function sprintPlan(data: PlanData, agile: NonNullable<PlanData['agile']>, calendar: Calendar, projectStart: string, today: string): { result: ScheduleResult; dated: Set<string>; sprintOf: Map<string, string | null>; countedBy: (list: readonly TaskRow[]) => 'points' | 'items' } {
+  const { parts, percentOf, doneShare, countedBy } = sprintPartsOf(data, agile);
   const holds = releaseHolds(data);
   const result = sprintSchedule({
     projectStart,
@@ -688,6 +696,7 @@ function sprintPlan(data: PlanData, agile: NonNullable<PlanData['agile']>, calen
     result: { ...result.schedule, projectFinish: [result.schedule.projectFinish, finishes.at(-1) ?? result.schedule.projectFinish].sort().at(-1)!, tasks },
     dated: new Set(shown.filter((t) => datedRows.has(t.id)).map((t) => t.id)),
     sprintOf: new Map(result.dated.map((d) => [d.id, d.sprintId])),
+    countedBy,
   };
 }
 
@@ -803,6 +812,12 @@ function computePlanNow(data: PlanData, today: string): ComputedPlan {
   const parents = sprinted ? new Set(result.tasks.filter((t) => t.summary).map((t) => t.id)) : new Set(data.tasks.map((t) => t.parent_id).filter((p): p is string => p !== null));
 
   const rowOf = new Map(result.tasks.map((t, i) => [t.id, i + 1]));
+  const holds = (row: TaskRow): PlanTaskView['holds'] => {
+    if (!sprinted || !(row.kind === 'epic' || row.in_sprints)) return null;
+    const items = itemsOf(data.tasks, row.id);
+    const out = items.filter((t) => !rowOf.has(t.id));
+    return { by: sprinted.countedBy(items), out: { all: out.length, done: out.filter((t) => t.status === 'done').length } };
+  };
   const byId = new Map(data.tasks.map((t) => [t.id, t]));
   const incoming = new Map<string, LinkRow[]>();
   for (const link of data.links) {
@@ -909,6 +924,7 @@ function computePlanNow(data: PlanData, today: string): ComputedPlan {
       version: row.version,
       kind: row.kind,
       notInSprint: row.kind === 'epic' && data.agile?.runs_sprints ? itemsOf(data.tasks, s.id).filter((t) => t.sprint_id === null && t.status !== 'done').length : null,
+      holds: holds(row),
       inSprints: row.in_sprints,
       plannedSprints: row.planned_sprints,
       sprintId: sprinted?.sprintOf.get(s.id) ?? null,

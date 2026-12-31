@@ -848,17 +848,17 @@ Continuous flow is agile work with no sprints: items are pulled through the boar
 
 **Its question:** "Is work piling up anywhere?"
 - **What it counts:** for each working day of the last eight weeks, how many items were in each column at the day's end, the done column counting every item done since the start of the eight weeks.
-- **Drawn as:** one stacked bar per working day, its parts the columns from done at the base upward, each part `ink` for done and steps of `ink-muted` and `fill` above, with 2 px gaps between parts. This is the cumulative flow diagram, drawn as bars because the visual language draws no filled areas (`docs/design-system.md` section 14.5; decision E60). Each column's name sits at the end of its part on the last bar. A widening part is work piling up in that column.
+- **Drawn as:** one stacked bar per working day, its parts the columns from done at the base upward, what is done full (`ink`), what is in progress an outline (`ink`), what is still to do light (`hair`), with 2 px gaps between parts. This is the cumulative flow diagram, drawn as bars because the visual language draws no filled areas (`docs/design-system.md` section 14.5; decision E60). Each column's name sits at the end of its part on the last bar. A widening part is work piling up in that column.
 - **The title:** "{column} has grown from {a} to {b} items in two weeks." «زاد ما في «{column}» من {a} إلى {b} خلال أسبوعين.» naming the column whose count grew most over the last ten working days; with none grown, "No column has grown in two weeks." «لم يزد ما في أي عمود خلال أسبوعين.»
-- **Too little data:** fewer than five working days with a move: not drawn, "Flow over time shows once five working days hold a move." «يظهر التدفّق عبر الزمن بعد خمسة أيام عمل فيها نقل بند.»
+- **Too little data:** fewer than five working days with a move: not drawn, "This chart starts after five working days on which an item moved. 2 so far." «يبدأ هذا الرسم بعد خمسة أيام عمل انتقل فيها بند. ومضى منها يومان.»
 - **Drawings:** phone, the last two weeks, bars 8 wide; tablet, the last four weeks; desktop, the last eight weeks. The words a screen reader hears for the picture say how many weeks it shows; the list beside it holds all eight at every width.
 
 ### 14.3 Item age «عمر البنود»
 
 **Its question:** "What has been in progress too long?"
 - **What it counts:** for each item in a column of category `in_progress`, the working days since it first entered such a column.
-- **Drawn as:** one bar per item, oldest first, in `ink`, labelled "{n} working days" «{n يوم عمل}» with its column. Once ten items have finished, a reference line (`ink-muted`, 1.5) at the age by which 85 of every 100 finished items were done, labelled "85 of 100 finished items took {d} working days or less." «استغرق إنجاز 85 من كل 100 بند {d يوم عمل} أو أقل.» An item older than that line has its part past it in amber, with "Older than most" «أقدم من أغلب البنود». The 85 is the line Kanban practice commonly uses; it is recorded as decision E60, and the screen says what it means.
-- **The title:** "{name} has been in progress for {n} working days, the longest." «البند «{name}» قيد التنفيذ منذ {n يوم عمل}، وهو الأطول.» With nothing in progress: "Nothing is in progress." «لا شيء قيد التنفيذ.»
+- **Drawn as:** one bar per item, oldest first, in `ink`, labelled "{n} working days" «{n يوم عمل}» with its column. Once ten items have finished, a reference line (`ink-muted`, 1.5) at the age by which 85 of every 100 finished items were done, labelled "Most finished items, 85 of every 100, took {d} working days or less." «أُنجز أغلب البنود، 85 من كل 100، في {d يوم عمل} أو أقل.» An item older than that line has its part past it in amber, with "Older than most" «أقدم من أغلب البنود». The 85 is the line Kanban practice commonly uses; it is recorded as decision E60, and the screen says what it means.
+- **The title:** "{name} has been in progress for {n} working days, the longest." «البند «{name}» قيد التنفيذ منذ {n يوم عمل}، وهو الأطول.» With nothing in progress: "Nothing is in progress" «لا شيء قيد التنفيذ»
 - **Never by person.** Bars are items. Grouping by person is not offered.
 
 ### 14.4 The forecast in continuous flow

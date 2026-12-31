@@ -4,8 +4,8 @@
  */
 import { useState } from 'react';
 import { View } from 'react-native';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { interpolate, pluralise, sprintName, type Locale } from '@almodeer/i18n';
+import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
+import { formatDate, interpolate, pluralise, sprintName, type Locale, type Messages } from '@almodeer/i18n';
 import { DayField, Go, NotSaved, Panel } from '../kit/parts';
 import { useLook } from '../kit/look';
 import { Words } from '../kit/Words';
@@ -14,9 +14,8 @@ import { sprintsErrorText, useRefreshSprints } from '../sprints/data';
 import { useSession } from '../state/session';
 import { day, parseDay } from './format';
 import { useSaid } from './said';
-import { nextSprintStart } from './sprintRows';
 
-export function AddSprintsSheet({ weeks, lastEndsOn, today, onClose }: { weeks: number; lastEndsOn: string | null; today: string; weekStart: number; onClose: () => void }) {
+export function AddSprintsSheet({ weeks, onClose }: { weeks: number; onClose: () => void }) {
   const { locale, m } = useLook();
   const w = m.agilePlan.addSprints;
   const client = useTRPCClient();
@@ -27,9 +26,11 @@ export function AddSprintsSheet({ weeks, lastEndsOn, today, onClose }: { weeks: 
   const projectId = project?.id ?? '';
   const [text, setText] = useState('');
   const until = text.trim() ? parseDay(text) : null;
-  // What the button would add, before it is pressed: how many sprints, and where the first and last fall.
-  const preview = useQuery(trpc.sprints.addPreview.queryOptions({ projectId, until: until ?? '' }, { enabled: !!project && !!until }));
-  const none = preview.data?.sprints.length === 0;
+  // Which sprint comes next and when it starts, and what the button would add before it is pressed: how many, and where the first and last fall.
+  const preview = useQuery(trpc.sprints.addPreview.queryOptions({ projectId, until }, { enabled: !!project, placeholderData: keepPreviousData }));
+  const next = preview.data?.next;
+  const adds = until && !preview.isPlaceholderData ? preview.data?.sprints : undefined;
+  const none = adds?.length === 0;
   const add = useMutation({
     mutationFn: (date: string) => client.sprints.addUntil.mutate({ projectId, until: date }),
     meta: { saysWhy: true },
@@ -49,26 +50,28 @@ export function AddSprintsSheet({ weeks, lastEndsOn, today, onClose }: { weeks: 
       foot={
         <>
           {add.error ? <NotSaved error={add.error} why={sprintsErrorText({ m }, add.error)} /> : null}
-          <Go wide waiting={add.isPending} notYet={!until ? w.until : none ? interpolate(w.noneFits, { date: day(locale, until) }) : undefined} onPress={() => until && add.mutate(until)}>
-            {until ? interpolate(m.agile.sprint.addSprintsUntil, { date: day(locale, until) }) : w.title}
+          <Go wide waiting={add.isPending} notYet={until ? (none ? interpolate(w.noneFits, { date: day(locale, until) }) : null) : text.trim() ? m.dates.rule.errors.anchorDate : w.dayFirst} onPress={() => until && add.mutate(until)}>
+            {adds?.length ? pluralise(locale, w.go, adds.length) : w.title}
           </Go>
         </>
       }
     >
       <View style={{ gap: 18 }} testID="add-sprints">
-        <Words>{interpolate(w.help, { weeks: pluralise(locale, m.agile.phrases.weeks, weeks) })}</Words>
-        <Words as="note" tone="mute">
-          {nextSprintLine(w, lastEndsOn, today, (d) => day(locale, d))}
-        </Words>
-        <DayField label={w.until} value={text} onChange={setText} />
-        {until && preview.data ? (
+        {next ? <Words>{nextLine(locale, m, next, weeks)}</Words> : null}
+        <DayField label={w.until} value={text} onChange={setText} help={w.whole} />
+        {until && adds ? (
           <View role="status" testID="add-sprints-preview">
-            <Words weight="600">{previewLine(locale, w, preview.data.sprints, until)}</Words>
+            <Words weight="600">{previewLine(locale, w, adds, until)}</Words>
           </View>
         ) : null}
       </View>
     </Panel>
   );
+}
+
+/** "Sprint 1 starts on Sunday, 14 March 2027. Each takes 2 weeks, one after the other." */
+export function nextLine(locale: Locale, m: Messages, next: { number: number; startsOn: string }, weeks: number): string {
+  return interpolate(m.agilePlan.addSprints.help, { sprint: sprintName(locale, next.number), date: formatDate(locale, next.startsOn, 'full'), weeks: pluralise(locale, m.agile.phrases.weeks, weeks) });
 }
 
 /**
@@ -98,11 +101,4 @@ export function previewLine(
     last: whole(sprintName(locale, last.number)),
     lastDates: span(last, true),
   });
-}
-
-/** Where the sprints to add start: after the last one laid out, or from today (sprints.addUntil). */
-export function nextSprintLine(w: { lastEnds: string; lastEnded: string; noneYet: string }, lastEndsOn: string | null, today: string, date: (d: string) => string): string {
-  const at = nextSprintStart(lastEndsOn, today);
-  if (at === 'first' || !lastEndsOn) return w.noneYet;
-  return interpolate(at === 'afterLast' ? w.lastEnds : w.lastEnded, { date: date(lastEndsOn) });
 }
