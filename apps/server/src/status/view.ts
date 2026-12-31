@@ -66,7 +66,7 @@ export interface StatusView {
   shown: ShownStatus | null;
   noStatus: NoStatusReason | null;
   since: string;
-  /** "Last changed": the project's day the rule ran for, and the moment it was recorded. */
+  /** "Last changed": the project's day the rule first read it as it stands, and the moment that was recorded. */
   updated: { on: string; at: string };
   timeZone: string;
   /** The snapshot a comment on the status is about; null for the leaders, who read no comment. */
