@@ -245,10 +245,13 @@ test('on Run whoever the app reaches is asked with one press and whoever it canâ
     await page.reload();
     await expect(main.getByText('Wrote to Dana today', { exact: true })).toBeVisible();
     await expect(main.getByText('Asked Yousef today', { exact: true })).toBeVisible();
-    await main.getByRole('button', { name: 'Undo', exact: true }).first().click();
+    const undo = main.getByRole('button', { name: 'Undo', exact: true });
+    await expect(undo.first()).toHaveAccessibleDescription('Asked Yousef today');
+    await expect(undo.last()).toHaveAccessibleDescription('Wrote to Dana today');
+    await undo.first().click();
     await expect(ask).toBeVisible();
     await expect(main.getByText('Wrote to Dana today', { exact: true })).toBeVisible();
-    await main.getByRole('button', { name: 'Undo', exact: true }).click();
+    await undo.click();
     await expect(write).toBeVisible();
     expect(await asksOf(page)).toEqual([]);
   } finally {

@@ -45,7 +45,9 @@ const nothing = () => undefined;
 export const pressedIn = (on: boolean) => (isWeb ? { 'aria-pressed': on } : { 'aria-selected': on }) as object;
 
 /** The one action: orange, and never more than one of it on the screen. */
-export function Go({ notYet, ...rest }: GoProps) {
+export function Go({ notYet: lacks, ...rest }: GoProps) {
+  // While its press is being answered nothing is asked for: what was saved may have come back already, and then nothing seems changed.
+  const notYet = rest.waiting ? null : lacks;
   const inPanel = useContext(InPanel);
   const other = useSyncExternalStore(watch, () => held > 0, () => false);
   const orange = !notYet;
@@ -189,9 +191,11 @@ function RunningLine() {
 }
 
 /** A plain action: ink words with a line under them. */
-export function Act({ children, small = false, icon, opens, on, said, landing, leaves, waiting = false, ends = false, ...to }: ActProps & {
+export function Act({ children, small = false, icon, opens, on, said, landing, leaves, about, waiting = false, ends = false, ...to }: ActProps & {
   /** It only hands its place on: "Undo". */
   leaves?: boolean;
+  /** What it is about, heard after its own word where several stand together, with the id those words have on the page. */
+  about?: { id: string; words: string };
   /** The first press is still being answered. */
   waiting?: boolean;
   /** It stands at the end of a line, so a word shorter than its target ends where the line does. */
@@ -208,7 +212,8 @@ export function Act({ children, small = false, icon, opens, on, said, landing, l
       aria-label={said}
       aria-busy={waiting || undefined}
       aria-expanded={opens?.open}
-      {...domProps({ 'aria-haspopup': opens && 'menu' in opens ? 'menu' : undefined, 'aria-controls': opens?.open && 'id' in opens ? opens.id : undefined })}
+      accessibilityHint={about?.words}
+      {...domProps({ 'aria-describedby': about?.id, 'aria-haspopup': opens && 'menu' in opens ? 'menu' : undefined, 'aria-controls': opens?.open && 'id' in opens ? opens.id : undefined })}
       {...(on === undefined ? null : pressedIn(on))}
       style={{ flexDirection: 'row', alignItems: 'center', justifyContent: ends || beside === 'end' ? 'flex-end' : beside === 'centred' ? 'center' : 'flex-start', gap: 8, minHeight: 44, minWidth: 44, maxWidth: '100%', alignSelf: beside === 'end' ? 'flex-end' : beside ? 'auto' : 'flex-start', zIndex: 2 }}
     >
@@ -263,16 +268,17 @@ export const AtEnd = ({ children }: { children: ReactNode }) => (
 export function Done({ words, undo, landing }: DoneProps) {
   const { c, locale, scale } = useLook();
   const node = usePlace<TextNode>(landing);
+  const about = { id: useId(), words };
   return (
     <Acts>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, flexShrink: 1 }}>
         <Icon icon={CheckIcon} weight="bold" size={16 * scale} color={c.ink} />
-        <Words weight="600" landing ref={node} style={{ flexShrink: 1 }}>
+        <Words weight="600" landing ref={node} id={about.id} style={{ flexShrink: 1 }}>
           {words}
         </Words>
       </View>
       {undo ? (
-        <Act small onPress={undo} landing={landing} leaves>
+        <Act small onPress={undo} landing={landing} leaves about={about}>
           {partsWords(locale).undo}
         </Act>
       ) : null}
