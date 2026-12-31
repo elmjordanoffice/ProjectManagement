@@ -15,6 +15,7 @@ import {
   bothDays,
   datesWhole,
   contractSource,
+  currencyName,
   deliveredText,
   eitherOf,
   forecastSentence,
@@ -443,7 +444,9 @@ class Paper {
     );
     const unit = 10n ** BigInt(block.digits);
     const one = this.content.reportKind === 'sponsor_summary';
-    const rate = !one && work > 0n && spent > 0n ? interpolate(t.facts.rate, { unit: full(unit), cost: full((spent * unit * 2n + work) / (work * 2n)) }) : null;
+    // "SAR 1 of work has cost SAR 1.09"; Arabic says «كلّف كل ريال من العمل 1.09 ريال», as the app does (`reportBudget`).
+    const each = this.locale === 'ar' ? currencyName('ar', block.currency) : full(unit);
+    const rate = !one && work > 0n && spent > 0n ? interpolate(t.facts.rate, { unit: each, cost: full((spent * unit * 2n + work) / (work * 2n)) }) : null;
     const ends = [f.asBudgeted, f.forecast]
       .flatMap((key) => {
         const minor = amount(key);
