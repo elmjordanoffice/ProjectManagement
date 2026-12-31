@@ -234,10 +234,11 @@ export async function composeStatus(tx: Tx, projectId: string, run: StatusRun | 
   const clock = clockIn(timeZone, pinned);
   const currency = project.currency.trim();
   const at = new Date(row.updated_at).toISOString();
-  // The project's day the snapshot was computed for, which the pipeline's run knows; screens name "Last changed" on it.
-  const on = run?.snapshot && run.snapshot.computedAt === at ? run.snapshot.computedOn : projectDayOf(clock, at);
+  // The project's day it was worked out for, which the pipeline's run knows; screens name "Last changed" on it. A snapshot that
+  // only names another version of the rule changed nothing of what is shown.
+  const updated = (run?.snapshot?.computedAt === at && run.changed) || { on: projectDayOf(clock, at), at };
   const noStatus = row.status === 'on_track' ? (run?.result.noStatus ?? null) : null;
-  const base = { projectId, reader, status: row.status, shown: noStatus ? null : shownStatus(row.status, run?.result.forecast.case === 'finished'), noStatus, since: row.since_on, updated: { on, at }, timeZone, money: { currency, digits: currencyDigits(currency) } };
+  const base = { projectId, reader, status: row.status, shown: noStatus ? null : shownStatus(row.status, run?.result.forecast.case === 'finished'), noStatus, since: row.since_on, updated, timeZone, money: { currency, digits: currencyDigits(currency) } };
   // "How this status is set": version 2 on a project whose work runs in sprints, version 1 otherwise (docs/delivery-and-agile.md section 17.3).
   const used = run ? statusRuleFor(run.read.evidence, run.day) : STATUS_RULE;
   const rule: StatusView['rule'] = { key: null, version: used.version, since: used.since, agile: run?.read.evidence.agile ? (run.read.evidence.agile.cadence === 'flow' ? 'flow' : 'sprints') : null };

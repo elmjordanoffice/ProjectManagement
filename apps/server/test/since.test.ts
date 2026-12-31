@@ -12,7 +12,7 @@
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createPool, DEMO } from '@almodeer/db';
-import { SINCE_KINDS_FOR, sinceReader, type SinceKind, type SinceSpace } from '@almodeer/domain';
+import { SINCE_KINDS_FOR, sinceReader, STATUS_RULE, type SinceKind, type SinceSpace } from '@almodeer/domain';
 import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
 import { addObserver, FIXTURE, insertRegisterFixture, OBSERVER, TITLES } from '../../../packages/db/test/registers-fixture';
 import { draftReport, MILESTONE_FIGURES, SNAPSHOT } from '../../../packages/db/test/reports-fixture';
@@ -95,8 +95,8 @@ async function lookedAgo(who: Who, space: SinceSpace, interval: string): Promise
 async function recordStatus(status: string, likely: string): Promise<void> {
   await as('layla', async (q) => {
     const [{ fingerprint }] = (await q('select fingerprint from app.status_evidence($1, $2)', [P, TODAY])).rows as [{ fingerprint: string }];
-    await q('select * from app.record_status($1, $2, $3, $4, $5, $6, $7, $8, $9, 1)', [
-      P, TODAY, fingerprint, status, SNAPSHOT.since, likely, SNAPSHOT.earliest, likely, JSON.stringify(SNAPSHOT.reasons),
+    await q('select * from app.record_status($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)', [
+      P, TODAY, fingerprint, status, SNAPSHOT.since, likely, SNAPSHOT.earliest, likely, JSON.stringify(SNAPSHOT.reasons), STATUS_RULE.version,
     ]);
   });
 }
