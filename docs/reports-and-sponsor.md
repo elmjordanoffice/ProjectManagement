@@ -836,7 +836,7 @@ It follows step 3a's lifecycle: draft, approved, sent, or cancelled (`docs/livin
 - with several clients the press asks which one, and with none it isn't offered;
 - "Prepare it now" on a report that the communication plan owes makes that report the same way. A milestone report asks first which milestone it is about.
 
-**A draft is set up on its own page,** in a card beside the sheet: the client, where the project has several, the period, the parts and the language. Each has its answer already, and a change writes the draft again at once. The period ends today at the latest. A report that a rule asks for keeps its company, and so does one that was approved before: a paper approved for one client is never another's.
+**A draft is set up on its own page,** in a card beside the sheet: the client, where the project has several, the period, the parts and the language. Each has its answer already, and a change writes the draft again at once. Where Deputy's new words came between two changes, the second is taken all the same; only what a colleague changed meanwhile is shown first. The period ends today at the latest. A report that a rule asks for keeps its company, and so does one that was approved before: a paper approved for one client is never another's.
 
 The project manager or co-manager creates any other from Reports → "Another report" «تقرير آخر», or from a communication plan row (section 12.9). The milestone report is also offered on a milestone's task sheet once its acceptance is recorded, and the closure report on Stages.
 

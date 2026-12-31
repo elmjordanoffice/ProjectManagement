@@ -537,7 +537,7 @@ test('one press on Reports makes the client’s report, which is set up on its o
   await days.getByRole('textbox', { name: 'From' }).fill('1 February 2027');
   await days.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(days).toBeHidden();
-  await expect(sheet.getByText(/^1\sFebruary to 10\sMarch 2027$/)).toBeVisible();
+  await expect(sheet.getByText(/^1\sFebruary to 10\sMarch\s2027$/)).toBeVisible();
   await spoken.getByRole('button', { name: 'English', exact: true }).click();
   await expect.poll(async () => (await get(id)).papers.map((p) => p.language)).toEqual(['en']);
   await page.getByRole('button', { name: 'Change its parts', exact: true }).click();
