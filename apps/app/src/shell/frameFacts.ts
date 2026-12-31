@@ -32,8 +32,9 @@ function placeOf(pathname: string): Here {
 const within = (here: Here, inside: boolean): Here => (inside ? { ...here, inside } : here);
 
 /**
- * Where a person is in the frame. A page without a line of its own is at the line of the page it stands in: a view of it is that
- * page, and what its head opens is inside it. What stands nowhere is inside its space, so that something always says where they are.
+ * Where a person is in the frame. A page without a line of its own is inside the page whose line it stands under, whether it is a
+ * view of that page or opened from its head: it has an address of its own, and the line leads to another. What stands nowhere is
+ * inside its space, so that something always says where they are.
  */
 export function hereOf(pathname: string, spaces: readonly { id: string; pages: readonly { id: string }[] }[]): Here {
   const here = placeOf(pathname);
@@ -42,7 +43,7 @@ export function hereOf(pathname: string, spaces: readonly { id: string; pages: r
   if (lines.includes(here.page)) return here;
   const section = sectionFor(pathname);
   const held = section && heldIn(section, lines);
-  return held ? within({ space: here.space, page: held.in }, !!here.inside || held.as === 'opens') : { space: here.space, inside: true };
+  return held ? { space: here.space, page: held.in, inside: true } : { space: here.space, inside: true };
 }
 
 /**
