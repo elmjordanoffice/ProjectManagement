@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { DEMO, PLAN_KINDS, USERS, confirmFacts, confirmRegisters, drawn, ensureReading, expectPage, heading, listedEntry, openFromSidebar, searchField, setLanguage, settleDocuments, signInAs, spareOnToday, trpc, twoLateLead, tile, expectDemo } from './helpers';
+import { DEMO, PLAN_KINDS, USERS, confirmFacts, confirmRegisters, drawn, ensureReading, expectPage, heading, listedEntry, openFromSidebar, searchField, setLanguage, settleDocuments, signInAs, spareOnToday, trpc, twoLateLead, tile, notShared, expectDemo } from './helpers';
 
 /**
  * Phase 1b journeys: the demo contract becomes an approved plan set. The project manager drafts the
@@ -379,8 +379,9 @@ test('after the kick-off its page is a record: the drafts are still written, edi
   await chooseKickoff(page, 'First email');
   const email = page.getByRole('article', { name: 'First email to the client' });
   await expect(email.getByText(/^Dear Salma,/)).toBeVisible({ timeout: 60_000 });
-  // The page says that it never went, in one line, and offers no letter about a meeting that is over.
+  // The page says that it never went, in one line with the way to say that it did, and offers no letter about a meeting that is over.
   await expect(page.getByText('Nobody marked this email as sent.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Mark as sent', exact: true })).toBeVisible();
   await expect(email.getByRole('textbox')).toHaveCount(0);
 
   // It is still written where it stands once someone asks to change it, and kept without being asked.
@@ -399,7 +400,7 @@ test('after the kick-off its page is a record: the drafts are still written, edi
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('Qamar patient portal: our team and the kickoff');
 
   // Almodeer sends nothing: the project manager marks the email as sent from their own mail.
-  await fromMore(page, 'Mark as sent');
+  await page.getByRole('button', { name: 'Mark as sent', exact: true }).click();
   const mark = page.getByRole('dialog', { name: 'Mark the email as sent' });
   await expect(mark.getByText('Do this once it has gone from your own email.')).toBeVisible();
   await mark.getByRole('button', { name: 'Mark as sent' }).click();
@@ -455,6 +456,18 @@ test('drafting a kickoff draft again asks first, since Deputy’s new draft repl
   // Deputy's new draft takes the old one's place once the job is done.
   await expect.poll(async () => (await outline()).rowVersion, { timeout: 60_000 }).toBeGreaterThan(before.rowVersion);
   await expect(first).toBeVisible();
+
+  // It stands in one language at a time, so the other one is asked for the same way.
+  await page.getByRole('group', { name: 'The language it is written in' }).getByRole('button', { name: 'العربية' }).click();
+  const inArabic = page.getByRole('dialog', { name: 'Have it written in Arabic' });
+  await expect(inArabic.getByText('Deputy writes it anew in Arabic, from the approved charter. This one isn’t kept.')).toBeVisible();
+  await inArabic.getByRole('button', { name: 'Write it in Arabic' }).click();
+  await expect(inArabic).toBeHidden();
+  await expect(first).toBeHidden({ timeout: 60_000 });
+  await expect(page.getByRole('article', { name: 'Outline for the slides' }).getByText(/[\u0600-\u06ff]/).first()).toBeVisible();
+  await page.getByRole('group', { name: 'The language it is written in' }).getByRole('button', { name: 'English' }).click();
+  await page.getByRole('dialog', { name: 'Have it written in English' }).getByRole('button', { name: 'Write it in English' }).click();
+  await expect(first).toBeVisible({ timeout: 60_000 });
 });
 
 test('readiness follows the approved plans, the manager marks what Almodeer cannot see, and the stage moves', async ({ page }) => {
@@ -501,14 +514,13 @@ test('readiness follows the approved plans, the manager marks what Almodeer cann
   await path.getByRole('link', { name: /^Delivering, / }).click();
   await expect(page.getByText('1 decision recorded with its reason, and none is past its date', { exact: true })).toBeVisible();
   const CHECK = 'Commitments tracked with honest confidence';
-  await page.getByRole('button', { name: `Mark as ready or not needed: ${CHECK}` }).click();
-  await page.getByRole('button', { name: 'Ready', exact: true }).click();
+  await page.getByRole('button', { name: `Mark it ready: ${CHECK}`, exact: true }).click();
   const shows = page.getByRole('textbox', { name: 'What shows that it is ready?' });
-  await page.getByRole('button', { name: 'Mark it ready' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('A few words first')).toBeVisible();
   await expect(shows).toBeFocused();
   await shows.fill('Owners check in on their commitments every week.');
-  await page.getByRole('button', { name: 'Mark it ready' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   // On its row; whoever can't see the row hears the same words once more.
   await expect(page.getByRole('list', { name: 'Delivering' }).getByText('Marked ready by you today', { exact: true })).toBeVisible();
   // Its form folds away, and the words stay on the row.
@@ -519,7 +531,7 @@ test('readiness follows the approved plans, the manager marks what Almodeer cann
   await expect(undo).toBeFocused();
   await undo.press('Enter');
   await expect(page.getByText('Owners check in on their commitments every week.')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: `Mark as ready or not needed: ${CHECK}` })).toBeFocused();
+  await expect(page.getByRole('button', { name: `Mark it ready: ${CHECK}`, exact: true })).toBeFocused();
   await expect(shows).toHaveCount(0);
 
   // The project manager moves the project on to planning, takes it back, and moves it on again.
@@ -649,13 +661,13 @@ test('a client representative is not shown the plans, and is sent nothing of the
   page.on('request', (request) => void (request.url().includes('/trpc/') && (asked += 1)));
   page.on('response', (response) => void (response.url().includes('/trpc/') && answers.push(response.text())));
   // Neither on the list of the plans, nor on a plan's own page, nor among the documents, which have a shelf for them.
-  for (const [path, says] of [
-    ['/plan/plans', 'This isn’t here, or it isn’t shared with you.'],
-    ['/plan/plans/charter', 'This isn’t here, or it isn’t shared with you.'],
-    ['/plan/documents', null],
+  for (const [path, theirs] of [
+    ['/plan/plans', false],
+    ['/plan/plans/charter', false],
+    ['/plan/documents', true],
   ] as const) {
     await page.goto(path);
-    if (says) await expect(heading(page, says)).toBeVisible();
+    if (!theirs) await expect(notShared(page)).toBeVisible();
     else await expectPage(page, 'Documents');
     await expect(page.getByText(/Charter Approved|Scope statement/)).toHaveCount(0);
     // Everything the page asked for is answered, and read before the next page is opened.
@@ -755,7 +767,7 @@ test('a schedule whose milestones have moved in the Schedule is brought up to da
     await expect(page.getByText('The milestones show the Schedule’s dates').first()).toBeAttached();
     await expect(notice).toHaveCount(0);
     await expect(page.getByRole('article')).toContainText('10 August');
-    await expect(page.getByRole('button', { name: 'Approve without it' })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Approve without a second opinion' })).toBeEnabled();
   } finally {
     // The Schedule gets its date back, and the schedule is approved showing it, as it was.
     const after = await milestone();
@@ -780,7 +792,7 @@ test('an edit the co-manager saves while the project manager confirms the approv
   if (plan.version.status !== 'draft') await trpc(page.request, 'plans.newVersion', { documentId: plan.documentId }, 'mutation');
   await page.goto('/plan/plans/charter');
   await expect(heading(page, 'Charter')).toBeVisible();
-  await page.getByRole('button', { name: 'Approve without it' }).click();
+  await page.getByRole('button', { name: 'Approve without a second opinion' }).click();
   const dialog = page.getByRole('dialog', { name: /^Approve version \d+$/ });
   await expect(dialog.getByText('It hasn’t had a second opinion.')).toBeVisible();
 
@@ -800,7 +812,7 @@ test('an edit the co-manager saves while the project manager confirms the approv
   // Having seen the change, the project manager approves it.
   await dialog.getByRole('button', { name: 'Go back' }).click();
   await expect(dialog).toBeHidden();
-  await page.getByRole('button', { name: 'Approve without it' }).click();
+  await page.getByRole('button', { name: 'Approve without a second opinion' }).click();
   await dialog.getByRole('button', { name: 'Approve it' }).click();
   await expect(page.getByText('Approved. The team and the sponsor can read it').first()).toBeAttached();
   await expect(page.getByRole('heading', { name: 'Approved', exact: true })).toBeVisible();

@@ -7,7 +7,7 @@ import { finished } from '../answers/p3Risks';
 import { usePressed } from '../pressed';
 import { Refused, served, type Answers } from '../served';
 
-/** Team and roles, who does what, one person's panel and the invitation, as each person who may finds them. */
+/** People: the team, who does what, one person's panel and the invitation, as each person who may finds them. */
 interface Of {
   who?: Reader;
   params?: Record<string, string>;
@@ -42,6 +42,21 @@ const everyone: Answers = { 'projects.people': { parties: people.parties.map((p)
 /** Yousef was removed: his work is still his by name, he isn't counted, and he can be invited again. */
 const removed: Answers = {
   'projects.people': { parties: people.parties.map((p) => ({ ...p, people: p.people.map((x) => (x.name === 'Yousef Karim' ? { ...x, hasAccount: false, onProject: false, projectRole: null } : x)) })) },
+};
+/** What is written of Dana is saved, and read again as it was written. */
+const corrects = (): Answers => {
+  let now = dana;
+  return {
+    // A save waits until all that is read from the plan was read again.
+    ...Object.fromEntries(['plans.list', 'kickoff.state', 'status.read'].map((name) => [name, new Refused('FORBIDDEN', 403)])),
+    'briefs.list': [],
+    'commitments.drafts': [],
+    'projects.people': () => ({ parties: people.parties.map((p) => ({ ...p, people: p.people.map((x) => (x.id === dana.id ? now : x)) })) }),
+    'team.correct': ({ name, roleTitle, email }: { name: string; roleTitle: string | null; email: string | null }) => {
+      now = { ...now, name, roleTitle, email, version: now.version + 1 };
+      return { version: now.version, withdrew: false };
+    },
+  };
 };
 /** Two people answer for the handbook, and nobody for the training. */
 const unsettled: Answers = {
@@ -111,6 +126,7 @@ export default {
   addingInvited: page({ params: { invite: '1' }, press: [/^Sarab Systems/, SIGNS] }),
   addingCompanyInvited: page({ params: { invite: '1' }, press: [ANOTHER, SIGNS] }),
   correcting: page({ person: 'Dana Yassin', press: [correct('Dana Yassin')], over: waiting }),
+  corrected: page({ person: 'Dana Yassin', over: corrects() }),
   correctingOwn: page({ person: 'Yousef Karim', press: [correct('Yousef Karim')] }),
   renaming: page({ press: [/^Change the name: |^تغيير الاسم: /] }),
 

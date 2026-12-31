@@ -182,6 +182,8 @@ const WRITES = new Set([
   'take_back_checkin',
   // An answer given without a connection is recorded with the moment it was given: only by whoever gave it, in the act that records it, and nothing comes back.
   'checkin_given',
+  // The two lists of Commitments: the day somebody gives is given to whoever they name, in the act that records it; nothing comes back (told-days.test.ts).
+  'tell_landing',
   // A comment, a note or a line of feedback is removed and put back by whoever may; nothing comes back, and nobody else's is found (removed-lines.test.ts).
   'remove_line', 'put_line_back',
   // The new pages: a manager takes back their own answer to the rehearsal, the same day; anyone else reads no and is refused (foresight.test.ts).
@@ -235,6 +237,8 @@ const WRITES = new Set([
   // Migration 0195: a manager's own file is written down before it is imported, nothing comes back, and the sponsor is refused; and
   // which stored files nothing here names, for an operator outside any request: it refuses anyone signed in (kept-files.test.ts).
   'expect_import', 'unheld_file_keys',
+  // The days that others' work had until a manager moved it: written by the managers, and the sponsor is refused (since.test.ts, migration 0209).
+  'keep_moves',
 ]);
 
 /** How each reading function is called: with every project, task, entry, decision, person or document it takes. */
@@ -276,7 +280,10 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     // The names of the migration files the database has had, for the server's own check that it is ready (0166): never a row of anyone's.
     migrations_applied: one('select * from app.migrations_applied() as name'),
     my_org_ids: one('select * from app.my_org_ids()'),
+    // Their own work that others' new days moved: our own team's and managers' alone, so nothing for the sponsor (migration 0209).
+    my_moves: one("select * from app.my_moves($1, now() - interval '30 days')", [project]),
     my_party_acceptances: one('select * from app.my_party_acceptances($1)', [project]),
+    my_party_asked: one('select * from app.my_party_asked($1)', [project]),
     // The number a paper carries, worked out from what it is given: it reads no table (migration 0173).
     paper_number: one('select app.paper_number($1, $2, 1) as r', ['change_request', JSON.stringify({ request: { number: 3 } })]),
     my_party_commitments: one('select * from app.my_party_commitments($1)', [project]),
@@ -290,6 +297,8 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     my_pending_invitations: one('select * from app.my_pending_invitations()'),
     // Whether an invitation sent to their own confirmed address was withdrawn, and of anybody else's only no (migration 0186).
     invitation_withdrawn: one('select app.invitation_withdrawn($1) as r', [project]),
+    // Whether a day may be given to somebody, for the panel that says who will read it (migration 0208, told-days.test.ts).
+    may_be_told: each('select app.may_be_told($1) as r', people),
     names_me: one('select app.names_me($1, $2) as r', [P.yousef, [P.dana]]),
     // The next progress report's date, for the owner's "Still likely" (migration 0024): a date, nothing of the rules behind it.
     next_report_date: one('select app.next_report_date($1, $2) as r', [project, TODAY]),
@@ -307,9 +316,15 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     runs_project: one('select app.runs_project($1) as r', [project]),
     sees_plan: one('select app.sees_plan($1) as r', [project]),
     sees_readiness: one('select app.sees_readiness($1) as r', [project]),
+    // The day each stage behind the project was left, which stands with the stages' checks (migration 0207).
+    stages_left: one('select * from app.stages_left($1)', [project]),
+    // The task each deliverable is handed over with, read as whoever asks: a manager's rows (migration 0207).
+    deliverable_tasks: one('select * from app.deliverable_tasks($1)', [project]),
     shared_outgoing: one('select * from app.shared_outgoing($1)', [project]),
     shared_stakeholders: one('select * from app.shared_stakeholders($1)', [project]),
     task_history: each('select * from app.task_history($1)', tasks),
+    // The days that were given to the caller, and never to the sponsor (migration 0208, told-days.test.ts).
+    told_days: one('select * from app.told_days($1)', [project]),
     decision_runs: each('select app.decision_runs($1) as r', decisions),
     entry_checkin_source: each('select * from app.entry_checkin_source($1)', entries),
     decision_checkin_source: each('select * from app.decision_checkin_source($1)', decisions),
@@ -634,6 +649,28 @@ describe('the sponsor reads no one else’s confidence', () => {
       const text = JSON.stringify(await q('select * from app.changes_since($1, null)', [DEMO.project]));
       for (const id of forbidden.checkinIds) expect(text).not.toContain(id);
       expect(text).not.toMatch(/commitment|check_in/);
+    });
+  });
+
+  it('Omar approves without a reason, and nothing else is decided without one (migration 0203)', async () => {
+    const answer = (q: Query, id: string, option: string, reason: string | null) =>
+      q("select app.decide_decision($1, (select version from decision where id = $1), $2, $3, '{}', null, null, '{}', $4)", [id, option, reason, TODAY]);
+    await app.as(U.omar.id, DEMO.org, async (q) => {
+      const [escalated] = await q('select asks, options from decision where id = $1', [REPORTS.interfaceSpecification]);
+      expect(escalated!.asks).toBe('escalate');
+      for (const [id, option] of [[REPORTS.secondDeveloper, 'decline'], [REPORTS.interfaceSpecification, 'take_on'], [REPORTS.interfaceSpecification, 'back_to_project']] as const) {
+        await q('savepoint s');
+        await expect(answer(q, id, option, null), option).rejects.toThrow(/with its reason/);
+        await q('rollback to savepoint s');
+        await expect(answer(q, id, option, '  '), option).rejects.toThrow(/with its reason/);
+        await q('rollback to savepoint s');
+      }
+      await answer(q, REPORTS.secondDeveloper, 'approve', null);
+      expect(await q('select status, chosen_option, reason from decision where id = $1', [REPORTS.secondDeveloper])).toEqual([{ status: 'decided', chosen_option: 'approve', reason: null }]);
+    });
+    // The project manager records an approval for the sponsor with its reason, as ever.
+    await app.as(U.layla.id, DEMO.org, async (q) => {
+      await expect(answer(q, REPORTS.secondDeveloper, 'approve', null)).rejects.toThrow(/with its reason/);
     });
   });
 

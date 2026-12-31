@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ar, en, FSI, PDI } from '@almodeer/i18n';
-import { answerText, clauseLabel, columnLabel, criteriaLines, estimateChipName, jiraUndoRefusal, linesOf, movesAt, parseEstimate, releaseLabel, sprintLabel } from './words';
+import { answerText, clauseLabel, columnLabel, criteriaLines, estimateChipName, jiraUndoRefusal, linesOf, movesAt, parseEstimate, releaseLabel, seenBy, sprintLabel } from './words';
 
 describe('names the team left to the reader’s language', () => {
   it('says "Sprint 4" and "Release 1" unless the team named them', () => {
@@ -90,5 +90,17 @@ describe('why undoing a Jira import was refused (section 16.3)', () => {
     expect(jiraUndoRefusal(en, null)).toBe(en.common.errorBody);
     expect(jiraUndoRefusal(ar, 'INTERNAL_SERVER_ERROR')).toBe(ar.jira.undoFailed);
     expect(jiraUndoRefusal(ar, null)).not.toBe(ar.jira.cannotUndo);
+  });
+});
+
+describe('who reads the backlog', () => {
+  const item = (...sharedWith: string[]) => ({ sharedWith });
+  it('is said over the list however few of its items they read, so that a row only ever says who does not', () => {
+    expect(seenBy([item('Wadi'), item('Wadi'), item()])).toEqual({ parties: ['Wadi'], all: false });
+    // After an import most of the backlog is the team's alone: still the same side is marked.
+    expect(seenBy([item('Wadi'), item(), item(), item()])).toEqual({ parties: ['Wadi'], all: false });
+    expect(seenBy([item('Wadi'), item('Bayan', 'Wadi')])).toEqual({ parties: ['Wadi', 'Bayan'], all: false });
+    expect(seenBy([item('Wadi'), item('Wadi')])).toEqual({ parties: ['Wadi'], all: true });
+    expect(seenBy([item(), item()]).parties).toEqual([]);
   });
 });

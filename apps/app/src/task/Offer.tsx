@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useDrafts } from '../commitments/data';
 import { useForm } from '../drafts/useDraft';
 import { useLook } from '../kit/look';
-import { Act, Demo, Field, NotSaved } from '../kit/parts';
+import { Act, Acts, Demo, Field, NotSaved } from '../kit/parts';
 import { Words } from '../kit/Words';
 import { useTRPC } from '../lib/trpc';
 import { DeputyStone } from '../ui';
@@ -56,19 +56,25 @@ export function WhyField({ why, label, help, placeholder }: { why: Why; label: s
   return (
     <View>
       <Field kind="lines" label={label} value={why.words} onChange={why.setWords} help={help} placeholder={placeholder} />
-      <OfferLine why={why} />
+      <OfferLine why={why} field />
     </View>
   );
 }
 
-/** Deputy's offer: that it can write the words, the words themselves, and the ways to take or leave them. */
-export function OfferLine({ why }: { why: Why }) {
-  const { c, m } = useLook();
+/** Deputy's offer: what its words are for, the words themselves, and the ways to take or leave them, beside each other. `field`: once taken they stand in the field over it. */
+export function OfferLine({ why, field = false }: { why: Why; field?: boolean }) {
+  const { c } = useLook();
   const { w } = useTaskPage();
   const { offer, used } = why;
   const g = w.give;
   if (!offer) return null;
   const share = offer.percent === null ? null : w.fill(g.done, { percent: w.percent(offer.percent) });
+  const quoted = offer.state === 'ready' && !(used && field);
+  const leave = (
+    <Act small onPress={why.leave}>
+      {g.leave}
+    </Act>
+  );
   return (
     <View>
       {/* The words begin on the line of what is pressed beside them. */}
@@ -79,14 +85,10 @@ export function OfferLine({ why }: { why: Why }) {
         <Words as="note" tone="mute" style={{ flex: 1, paddingTop: 12 }}>
           {offer.state === 'working' ? g.writing : used ? g.taken : g.write} {offer.state === 'ready' && offer.handWritten ? <Demo /> : null}
         </Words>
-        {offer.state === 'ready' ? (
-          <Act small onPress={used ? why.leave : why.use}>
-            {used ? g.leave : g.use}
-          </Act>
-        ) : null}
+        {offer.state === 'ready' && !quoted ? leave : null}
       </View>
-      {offer.state === 'ready' && !used ? (
-        <View style={{ marginTop: 2, marginStart: 26, paddingStart: 14, borderStartWidth: 2, borderColor: c.hair, gap: 2, alignItems: 'flex-start' }}>
+      {quoted ? (
+        <View style={{ marginTop: 6, marginStart: 26, paddingStart: 14, borderStartWidth: 2, borderColor: c.hair, gap: 2, alignItems: 'flex-start' }}>
           {offer.note ? (
             <Words as="note" record="whole" weight="400" balance={false}>
               {offer.note}
@@ -97,9 +99,14 @@ export function OfferLine({ why }: { why: Why }) {
               {share}
             </Words>
           ) : null}
-          <Act small onPress={why.leave}>
-            {g.leave}
-          </Act>
+          <Acts>
+            {used ? null : (
+              <Act small onPress={why.use}>
+                {g.use}
+              </Act>
+            )}
+            {leave}
+          </Acts>
         </View>
       ) : null}
       {why.error ? <NotSaved error={why.error} /> : null}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { changeStands } from '@almodeer/i18n';
 import type { ChangePage } from '../../../money/data';
-import { standingOf, stepOf } from './standing';
+import { standingOf, wayOf } from './standing';
 
 const said = (request: Partial<ChangePage['request']>, document: Partial<NonNullable<ChangePage['document']>> | null = null, daysLeft: ChangePage['daysLeft'] = null) => {
   const page = { today: '2027-03-10', request: { assessBy: null, receivedOn: '2027-03-01', ...request }, document, daysLeft } as ChangePage;
@@ -25,6 +25,6 @@ describe('a request on its own page', () => {
     expect(said({ status: 'signed' }, { status: 'sent', gaps: [], outcomeOn: '2027-03-08' })).toBe('Signed on 8 March');
   });
   it('stands on one step of its way until nothing is left of it', () => {
-    expect((['assessing', 'waiting', 'drafted', 'sent', 'signed', 'in_scope', 'declined'] as const).map(stepOf)).toEqual([1, 2, 3, 3, -1, -1, -1]);
+    expect((['assessing', 'waiting', 'drafted', 'sent', 'signed', 'in_scope', 'declined'] as const).map(wayOf).map(({ done, now }) => `${done} ${now}`)).toEqual(['1 1', '2 2', '3 3', '3 3', '4 -1', '3 -1', '3 -1']);
   });
 });

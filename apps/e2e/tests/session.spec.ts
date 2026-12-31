@@ -252,8 +252,8 @@ test('two tabs of one browser stay in different organisations without undoing ea
 
   // The first tab then writes the offline copy, with the company's projects in it. The second tab,
   // reloaded in the personal organisation, never shows them, even for a moment.
-  await openFromSidebar(page, 'Plan', 'Team and roles');
-  await expectPage(page, 'Team and roles');
+  await openFromSidebar(page, 'Plan', 'People');
+  await expectPage(page, 'People');
   await expect.poll(() => keptCopy(page), { timeout: 10_000 }).toContain('Qamar patient portal');
   await other.addInitScript(() => {
     const w = window as unknown as { sawCompany: boolean };
@@ -572,8 +572,8 @@ test('every page has its own title, in the interface language', async ({ page, b
   await page.goto('/run/tasks');
   await expect(heading(page, 'Tasks')).toBeVisible();
   await expect(page).toHaveTitle('Tasks · Qamar patient portal · Almodeer');
-  await openFromSidebar(page, 'Plan', 'Team and roles');
-  await expect(page).toHaveTitle('Team and roles · Qamar patient portal · Almodeer');
+  await openFromSidebar(page, 'Plan', 'People');
+  await expect(page).toHaveTitle('People · Qamar patient portal · Almodeer');
   // A page inside a section takes its own name, not the section's. The team reads the charter once it is approved, and the page says so.
   await page.goto('/plan/plans/charter');
   await expect(heading(page, /^You read it here once .*Layla Haddad.* approves it\.$/)).toBeVisible();
@@ -590,6 +590,6 @@ test('every page has its own title, in the interface language', async ({ page, b
   await expect(page).toHaveTitle('الإعدادات · المدير');
   await page.goto('/plan/plans/charter');
   await expect(page).toHaveTitle('ميثاق المشروع · Qamar patient portal · المدير');
-  await page.getByRole('link', { name: 'الفريق والأدوار', exact: true }).click();
-  await expect(page).toHaveTitle('الفريق والأدوار · Qamar patient portal · المدير');
+  await page.getByRole('link', { name: 'الأشخاص', exact: true }).click();
+  await expect(page).toHaveTitle('الأشخاص · Qamar patient portal · المدير');
 });

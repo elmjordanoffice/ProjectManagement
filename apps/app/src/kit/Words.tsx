@@ -1,11 +1,12 @@
 import { Children, createContext, createElement, Fragment, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref, type RefObject } from 'react';
 import { Platform, Text, type TextLayoutEvent, type TextProps } from 'react-native';
-import { addressParts, isolate, keepTogether, scriptRuns, textDirection, type Locale } from '@almodeer/i18n';
+import { addressParts, isolate, keepTogether, lineDirection, scriptRuns, type Locale } from '@almodeer/i18n';
 import { recordLines, typeStyles, type Role, type StyleName, type StyleWeight } from '@almodeer/tokens';
 import { domProps, web } from '../ui/web';
 import { cutAsTold, cutOnPage, hear, roomOf, UNTOLD, type Cut } from './cut';
 import { useLettersCame } from './lettersCame';
 import { useLook, type Look } from './look';
+import { begins, ends } from './side';
 import { ByArrows } from './Target';
 
 const onWeb = Platform.OS === 'web';
@@ -72,7 +73,7 @@ const KAF = 0.14;
 const inOnePiece = (text: string) => text.replaceAll(' ', '\u00A0').replace(/-(?!\u2060)/g, '-\u2060');
 
 /** The letters a name of a person's own is set in: those of its language, whichever the page is in. */
-export const scriptOf = (name: string, { dir, locale }: Pick<ReturnType<typeof useLook>, 'dir' | 'locale'>): Locale => (textDirection(name, dir) === dir ? locale : locale === 'ar' ? 'en' : 'ar');
+export const scriptOf = (name: string, { dir, locale }: Pick<ReturnType<typeof useLook>, 'dir' | 'locale'>): Locale => (lineDirection(name, dir) === dir ? locale : locale === 'ar' ? 'en' : 'ar');
 
 /**
  * Every word of the new look goes through here. It sets them in their style, keeps a number with its unit and a date
@@ -160,8 +161,8 @@ function Line({ children, as = 'body', weight, tone = 'ink', heading, record, on
 
   const even = balance ?? (!!heading || !!record || as === 'title' || as === 'name');
   const startsWithKaf = script === 'ar' && (!!heading || as === 'lead' || as === 'title' || as === 'name') && typeof children === 'string' && children.startsWith('ك');
-  // The two sides are physical here, because a name's own direction can differ from the page's and it still starts at the reading side.
-  const side = align === 'center' ? 'center' : (align === 'start') === look.rtl ? 'right' : 'left';
+  // The page's own sides, because a name's direction can differ from the page's and it still starts at the reading side.
+  const side = align === 'center' ? 'center' : (align === 'start' ? begins : ends)(look.rtl);
   const ownDir = script === 'ar' ? 'rtl' : 'ltr';
 
   return (

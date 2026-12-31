@@ -1,12 +1,13 @@
 /**
  * What Run's home shows, as plain data (docs/ui/pages/roles.md section 7), from the pieces Commitments reads: what is
- * past its date in the order of what it holds up, every commitment by its month, and what comes next. Which large thing
+ * past its date in Today's order, every commitment by its month, and what comes next. Which large thing
  * the page says is the first that is true, in the order `headlines.run` gives them.
  */
 import type { StoneState } from '@almodeer/charts';
-import { decisionCounts, inDecisionFilter, shouldHaveStarted, sponsorAsked, type Commitment, type LoggedDecision } from '@almodeer/domain';
+import { canBeAsked, decisionCounts, inDecisionFilter, shouldHaveStarted, sponsorAsked, type Commitment, type LoggedDecision } from '@almodeer/domain';
 import type { RunCounts } from '@almodeer/i18n';
 import type { Day } from '../kit/hand';
+import type { Asks, SayFor } from '../commitments/page/asks';
 import type { Piece, Pieces } from '../commitments/page/view';
 import type { PlanTask } from '../plan/data';
 import { rowState } from '../plan/todayState';
@@ -16,20 +17,47 @@ const WEEK = 7;
 const daysFrom = (from: Day, to: Day) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 
 export interface PastTheirDates {
-  /** Late by themselves, so a date for each would help. */
+  /** Late by themselves, so a date for each would help; named in the order that Today and the two lists name them. */
   first: readonly Piece[];
   /** Late because of earlier work, in the order it falls due, which is how one waits for the next. */
   behind: readonly Piece[];
 }
 
-/** By what each holds up, and by the plan's order where that is the same. Never by days: that would rank people. */
-const byHold = (a: Piece, b: Piece) => b.downstream - a.downstream || a.row - b.row;
 const byDue = (a: Piece, b: Piece) => a.due.localeCompare(b.due) || a.row - b.row;
 
-export function pastTheirDates({ all }: Pick<Pieces, 'all'>): PastTheirDates {
+export function pastTheirDates({ all, lateOrder }: Pick<Pieces, 'all' | 'lateOrder'>): PastTheirDates {
   const late = all.filter((c) => c.state === 'late');
-  return { first: late.filter((c) => c.group === 'own').sort(byHold), behind: late.filter((c) => c.group !== 'own').sort(byDue) };
+  return { first: late.filter((c) => c.group === 'own').sort(lateOrder), behind: late.filter((c) => c.group !== 'own').sort(byDue) };
 }
+
+/** What the tile of late work can do about it, and what was done today. Each list in the order of the page. */
+export interface Asking {
+  /** Whoever has it can be asked here, all of them with one press. */
+  here: readonly Piece[];
+  /** The app can't reach whoever has it, so they are written to, or asked in person. */
+  away: readonly Piece[];
+  /** Asked today, in the app or in person. Those in the app are said once nobody there is left to ask. */
+  asked: readonly Piece[];
+  wrote: readonly Piece[];
+  /** The first of the reader's own that they can say a day for. */
+  mine: Piece | undefined;
+}
+
+const reached = (c: Piece) => c.owners.some(canBeAsked);
+
+export function askingOf(first: readonly Piece[], { me, today }: Pick<Pieces, 'me' | 'today'>, asks: Pick<Asks, 'asked'> | null, sayFor: SayFor): Asking {
+  const isMine = (c: Piece) => c.owners.some((p) => p.id === me);
+  // A day that was given and is still to come leaves nothing to ask.
+  const others = asks ? first.filter((c) => !isMine(c) && c.owners.length > 0 && !(c.word?.expected && c.word.expected >= today)) : [];
+  const left = others.filter((c) => !asks!.asked.has(c.id));
+  const here = left.filter(reached);
+  const said = others.filter((c) => asks!.asked.get(c.id)?.on === today);
+  const wrote = said.filter((c) => asks!.asked.get(c.id)!.wrote);
+  return { here, away: left.filter((c) => !reached(c)), asked: said.filter((c) => !wrote.includes(c) && (here.length === 0 || !reached(c))), wrote, mine: first.find((c) => isMine(c) && sayFor(c) !== null) };
+}
+
+/** Whoever each piece is asked of: the first who can be asked here, or else its first owner, each once. */
+export const askedOf = (list: readonly Piece[]): string[] => [...new Set(list.map((c) => (c.owners.find(canBeAsked) ?? c.owners[0]!).name))];
 
 export type RunLead =
   | { kind: 'late'; n: number }

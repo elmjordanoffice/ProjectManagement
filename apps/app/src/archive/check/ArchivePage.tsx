@@ -7,24 +7,27 @@
 import { useId, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { archiveCheckLine, archivePageWords, documentsPageWords, formatNumber, interpolate, isolate, packTitle, pluralise, slipDay, thingsSaidOnToday } from '@almodeer/i18n';
+import { archiveCheckLine, archivePageWords, documentsPageWords, firstName, formatNumber, interpolate, isolate, isolateName, packTitle, personName, pluralise, slipDay, thingsSaidOnToday } from '@almodeer/i18n';
 import { ExportAll } from '../../documents/ExportAll';
 import { heldOf } from '../../documents/held';
 import { SignedPanel } from '../../documents/SignedPanel';
 import { Stone, Stones } from '../../drawings';
-import { Act, Acts, BackTo, Band, Brief, Col, Cols, Go, Heading, LargeThing, Lines, Loading, NotSaved, NotShared, Pile, Row, Rows, Second, useInFrame, useLanding, useLook, useRest, useTell, Words } from '../../kit';
+import { Act, Acts, BackTo, Band, Brief, Col, Cols, Go, Heading, LargeThing, Lines, Loading, NotSaved, NotShared, Pile, Row, Rows, Second, Unfolds, useInFrame, useLanding, useLook, useRest, useTell, Words } from '../../kit';
 import { useSpots } from '../../kit/sheet';
 import { useTRPC } from '../../lib/trpc';
 import { useManages } from '../../living/data';
+import { useProjectManager } from '../../living/outgoing/useOutgoingPage';
+import { useLetter } from '../../matters/letter';
 import { useTaskSheet } from '../../plan/TaskSheet';
 import { useProject } from '../../screens/hooks';
 import { PAGE_HREF } from '../../shell/nav';
 import { useShut } from '../../state/goOn';
 import { useSession } from '../../state/session';
+import { initialsOf } from '../../ui';
 import { lostOf } from '../../ui/untilHere';
 import { useArchiveCheck, useArchiveItems, useArchiveRefresh, type ArchiveCheck } from '../data';
 import { AnswerPanel, ArchivePanel, RestorePanel } from './panels';
-import { namedLine, sorted, waysOf, type CheckLine, type WayTo } from './ways';
+import { leftWith, namedLine, sorted, waysOf, type CheckLine, type WayTo } from './ways';
 
 const STAGES = PAGE_HREF.stages;
 /** Where a project is moved to its last stage, the one it is archived from. */
@@ -46,9 +49,9 @@ export function ArchivePage() {
   const files = useArchiveItems();
   const project = useProject();
   const today = project.data?.today;
-  if (!manages) return <Brief name={name} back={<BackTo {...back} />} top={<NotShared back={back} />} />;
+  if (!manages) return <Brief name={name} back={<BackTo {...back} />} waiting top={<NotShared back={back} />} />;
   // The list of files says where each paper is read. Without it the rest of the page still stands.
-  if (!check.data || !today || (!files.data && !files.isError)) return <Brief name={name} back={<BackTo {...back} />} top={lostOf(check) ?? lostOf(project) ?? <Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 4 }]} />} />;
+  if (!check.data || !today || (!files.data && !files.isError)) return <Brief name={name} back={<BackTo {...back} />} waiting top={lostOf(check) ?? lostOf(project) ?? <Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 4 }]} />} />;
   return <Checked of={check.data} today={today} back={<BackTo {...back} />} />;
 }
 
@@ -66,9 +69,8 @@ function Checked({ of, today, back }: { of: ArchiveCheck; today: string; back: R
   const date = (on: string) => slipDay({ locale, today }, on);
   const num = (n: number) => formatNumber(locale, n);
   const manager = projectRole === 'manager';
-  const { open, settled } = sorted(of.lines.map((l) => namedLine(m, l)));
-  // A reason settles a check without what it asks for, so that one is never said to be kept or in place.
-  const answered = settled.filter((l) => l.state === 'answered');
+  const leads = useProjectManager();
+  const { open, answered, inPlace: had, none } = sorted(of.lines.map((l) => namedLine(m, l)));
   const hrefOf = (id: string) => {
     const item = files.data?.items.find((i) => i.id === id);
     return (item && heldOf(locale, m, item).href) ?? `/plan/documents/outgoing/${id}`;
@@ -90,8 +92,8 @@ function Checked({ of, today, back }: { of: ArchiveCheck; today: string; back: R
   const answer = (line: CheckLine) => setPanel({ is: 'answer', line });
   const archive = () => setPanel({ is: 'archive' });
 
-  const says = of.archived ? [interpolate(w.archived, { date: date(project?.archivedOn ?? today) })] : first ? [pluralise(locale, w.open[0], open.length), w.open[1]] : of.stage === 'closing' ? [...(answered.length ? w.clear : w.kept)] : [...(answered.length ? w.clearSoFar : w.soFar)];
-  const about = of.archived ? w.onlyRead : first ? archiveCheckLine(locale, first) : of.canArchive ? null : of.stage === 'closing' ? m.archive.archiving.onlyPm : w.notYet;
+  const says = of.archived ? [interpolate(w.archived, { date: date(project?.archivedOn ?? today) })] : first ? [pluralise(locale, w.open[0], open.length), w.open[1]] : answered.length ? [of.stage === 'closing' ? w.readyBut : w.soFarBut, leftWith(locale, answered)] : of.stage === 'closing' ? [...w.kept] : [...w.soFar];
+  const about = of.archived ? w.onlyRead : first ? archiveCheckLine(locale, first) : of.canArchive ? null : of.stage === 'closing' ? (leads ? interpolate(w.tell.by, { name: personName(locale, leads) }) : m.archive.archiving.onlyPm) : w.notYet;
   const acts = of.archived ? (
     manager ? (
       <Second landing="restore" onPress={() => setPanel({ is: 'restore' })}>
@@ -107,20 +109,22 @@ function Checked({ of, today, back }: { of: ArchiveCheck; today: string; back: R
     <Go landing="archive" onPress={archive}>
       {w.archive}
     </Go>
-  ) : of.stage === 'closing' ? null : (
+  ) : of.stage === 'closing' ? (
+    leads ? <TellReady name={leads} of={of} /> : null
+  ) : (
     <Act href={CLOSING}>{w.stages}</Act>
   );
-  const top = (
+  const top = <LargeThing says={{ lines: says }} line={first ? undefined : about} />;
+  const next = (
     <View style={{ gap: 16 }}>
-      <LargeThing says={{ lines: says }} />
-      {about ? <Words style={{ maxWidth: 640 }}>{about}</Words> : null}
+      {first && about ? <Words style={{ maxWidth: 640 }}>{about}</Words> : null}
       {first?.answer ? <Came of={first} /> : null}
       {first ? lost(first) : null}
       {acts ? <Acts>{acts}</Acts> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 6, marginTop: 4 }}>
-        <Stones of={[...Array.from({ length: of.summary.met }, () => 'done' as const), ...Array.from({ length: of.summary.total - of.summary.met }, () => 'open' as const)]} size={1.2} fixed level />
+        <Stones of={[...Array.from({ length: of.summary.met }, () => 'done' as const), ...answered.map(() => 'forecast' as const), ...open.map(() => 'open' as const)]} size={1.2} fixed level />
         <Words as="note" tone="mute">
-          {[interpolate(w.counted, { met: num(of.summary.met - answered.length), total: num(of.summary.total) }), ...(answered.length ? [pluralise(locale, w.countedAnswered, answered.length)] : [])].join(locale === 'ar' ? '، ' : ', ')}
+          {interpolate(w.counted, { met: num(of.summary.met), total: num(of.summary.total) })}
         </Words>
       </View>
     </View>
@@ -172,35 +176,35 @@ function Checked({ of, today, back }: { of: ArchiveCheck; today: string; back: R
       </Acts>
     </View>
   );
-  // A check that had nothing of its kind to look at is neither in place nor counted.
-  const had = settled.filter((l) => l.state === 'in_place');
-  const none = settled.filter((l) => l.state === 'nothing');
-  const reasons = answered.length ? (
-    <View key="reasons">
+  // What was answered with a reason still isn't kept: it stands over what is, with the way to settle it once it comes.
+  const withReason = answered.length ? (
+    <View key="withReason">
       <Heading>{w.withReason}</Heading>
       <Rows label={w.withReason}>
-        {answered.map((l) => (
-          <Row
-            key={l.check}
-            plain
-            mark={<Stone state="done" />}
-            name={<>{archiveCheckLine(locale, l)}</>}
-            note={l.answer ? interpolate(w.answered, { name: isolate(l.answer.by), reason: isolate(l.answer.reason) }) : undefined}
-          />
-        ))}
+        {answered.map((l) => {
+          const to = of.archived ? [] : ways(l);
+          return (
+            <Row
+              key={l.check}
+              plain
+              mark={<Stone state="forecast" />}
+              name={<>{archiveCheckLine(locale, l)}</>}
+              note={l.answer ? interpolate(w.answered, { name: isolate(l.answer.by), reason: isolate(l.answer.reason) }) : undefined}
+              acts={
+                to.length === 1 ? (
+                  <Act small {...press(to[0]!)}>
+                    {to[0]!.words}
+                  </Act>
+                ) : undefined
+              }
+            />
+          );
+        })}
       </Rows>
     </View>
   ) : null;
-  const inPlace = had.length ? (
-    <View key="inPlace">
-      <Heading>{w.inPlace}</Heading>
-      <Rows label={w.inPlace}>
-        {had.map((l) => (
-          <Row key={l.check} plain mark={<Stone state="done" />} name={<>{archiveCheckLine(locale, l)}</>} />
-        ))}
-      </Rows>
-    </View>
-  ) : null;
+  // A check that had nothing of its kind to look at is neither in place nor counted.
+  const inPlace = had.length ? <InPlace key="inPlace" of={had} folds={!!first} /> : null;
   const nothing = none.length ? (
     <View key="nothing">
       <Heading>{w.nothing}</Heading>
@@ -230,10 +234,10 @@ function Checked({ of, today, back }: { of: ArchiveCheck; today: string; back: R
     ) : null;
   const past = <Past key="past" date={date} />;
   // What is asked leads. With nothing to ask, what is in place takes the room.
-  const [lead, beside] = asks.length ? [[...asks, all, anyway], [left, reasons, inPlace, nothing, past]] : [[left, reasons, inPlace, nothing], [all, anyway, past]];
+  const [lead, beside] = asks.length || first ? [[...asks, all, anyway], [left, withReason, inPlace, nothing, past]] : [[left, withReason, inPlace, nothing], [all, anyway, past]];
 
   return (
-    <Brief name={w.name} back={back} top={top}>
+    <Brief name={w.name} back={back} top={top} first={next}>
       <Band ground="quiet">
         <Cols>
           <Col of={7}>
@@ -250,6 +254,56 @@ function Checked({ of, today, back }: { of: ArchiveCheck; today: string; back: R
       {panel?.is === 'restore' ? <RestorePanel onClose={shut} /> : null}
       {panel?.is === 'export' ? <ExportAll onClose={shut} /> : null}
     </Brief>
+  );
+}
+
+/** What is in place. While another check is still open it is one line, and the checks open under it. */
+function InPlace({ of, folds }: { of: readonly CheckLine[]; folds: boolean }) {
+  const { locale } = useLook();
+  const w = archivePageWords(locale);
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const rows = (
+    <Rows label={w.inPlace}>
+      {of.map((l) => (
+        <Row key={l.check} plain mark={<Stone state="done" />} name={<>{archiveCheckLine(locale, l)}</>} />
+      ))}
+    </Rows>
+  );
+  if (!folds)
+    return (
+      <View>
+        <Heading>{w.inPlace}</Heading>
+        {rows}
+      </View>
+    );
+  return (
+    <View>
+      <Acts>
+        <Act opens={{ id, open }} onPress={() => setOpen(!open)}>
+          {interpolate(w.allInPlace, { count: formatNumber(locale, of.length) })}
+        </Act>
+      </Acts>
+      <Unfolds open={open} id={id}>
+        {rows}
+      </Unfolds>
+    </View>
+  );
+}
+
+/** For a manager who can't archive it: a message to the one who does, from their own email. */
+function TellReady({ name, of }: { name: string; of: ArchiveCheck }) {
+  const { locale } = useLook();
+  const { me, project } = useSession();
+  const w = archivePageWords(locale);
+  const num = (n: number) => formatNumber(locale, n);
+  const at = { name: firstName(name), project: project!.name, met: num(of.summary.met), total: num(of.summary.total), page: w.name, me: me.user.name };
+  const { button, panel } = useLetter(`archive:${project!.id}`, { to: { name, initials: initialsOf(name), side: 'us' }, language: locale, subject: interpolate(w.tell.subject, at), body: interpolate(w.tell.body, at) });
+  return (
+    <>
+      {button({ as: 'second', name: interpolate(w.tell.go, { name: isolateName(locale, firstName(name)) }) })}
+      {panel}
+    </>
   );
 }
 

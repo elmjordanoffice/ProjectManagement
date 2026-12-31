@@ -10,8 +10,7 @@
  * packages/domain's (`agileSinceKindsFor`). No line counts anything by person.
  */
 import { sql, type Tx } from '@almodeer/db';
-import { agileSinceKindsFor, likelyAfterDue, releaseForecasts, type AgileSinceKind, type SinceReader } from '@almodeer/domain';
-import { burndownOf } from '../sprintRecords/charts';
+import { agileSinceKindsFor, likelyAfterDue, releaseForecasts, sprintCount, type AgileSinceKind, type SinceReader } from '@almodeer/domain';
 import { readAgile, type AgileRecords } from '../sprintRecords/load';
 import { lineId, type SinceLine } from './compose';
 
@@ -99,8 +98,9 @@ export async function agileLines(r: AgileReading): Promise<SinceLine[]> {
       if (row.action === 'sprint.start') {
         lines.push({ kind: 'sprint_started', number: s.number, goal: s.goal, id: lineId(`sprint_started:${id}`), ...base, opens: { sprint: s.number } });
       } else {
-        const b = burndownOf(records!, s);
-        lines.push({ kind: 'sprint_closed', number: s.number, unit: b.unit, done: b.done ?? 0, scope: b.scope ?? 0, id: lineId(`sprint_closed:${id}`), ...base, opens: { sprint: s.number } });
+        const count = sprintCount(records!.rows, s, records!.setup.estimates);
+        if (!count) continue;
+        lines.push({ kind: 'sprint_closed', number: s.number, unit: count.unit, done: count.done, scope: count.total, id: lineId(`sprint_closed:${id}`), ...base, opens: { sprint: s.number } });
       }
     } else if (row.action.startsWith('item_acceptance.') && kinds.has('item_answered')) {
       const outcome = row.action === 'item_acceptance.accepted' ? 'accepted' : 'returned';
@@ -167,12 +167,12 @@ export async function agileLines(r: AgileReading): Promise<SinceLine[]> {
   return lines;
 }
 
-/** How the status is set changed: a snapshot recorded since the last look under another version of the rule than the one before it. */
+/**
+ * How the status is set changed: a snapshot recorded since the last look under another version of the rule than the one before
+ * it. However often it changed, the reader is told once, by the last time: the rule that holds is the one they can open.
+ */
 async function ruleChangedLines(r: AgileReading): Promise<SinceLine[]> {
   const snaps = (await r.tx.execute<{ computed_on: string; updated_at: Date; rule_version: number }>(sql`select computed_on::text, updated_at, rule_version from app.status_changes(${r.projectId}, null)`)).rows.reverse();
-  return snaps.flatMap((s, i): SinceLine[] => {
-    const before = snaps[i - 1];
-    if (!before || before.rule_version === s.rule_version || new Date(s.updated_at).getTime() <= r.floor.getTime()) return [];
-    return [{ kind: 'rule_changed', on: s.computed_on, version: s.rule_version, id: lineId(`rule_changed:${s.rule_version}:${s.computed_on}`), at: iso(s.updated_at), day: s.computed_on, who: null, opens: { status: true } }];
-  });
+  const last = snaps.findLast((s, i) => i > 0 && snaps[i - 1]!.rule_version !== s.rule_version && new Date(s.updated_at).getTime() > r.floor.getTime());
+  return last ? [{ kind: 'rule_changed', on: last.computed_on, version: last.rule_version, id: lineId(`rule_changed:${last.rule_version}:${last.computed_on}`), at: iso(last.updated_at), day: last.computed_on, who: null, opens: { status: true } }] : [];
 }

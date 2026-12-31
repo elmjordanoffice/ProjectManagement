@@ -54,10 +54,11 @@ function gapLine(locale: Locale, check: ArchiveCheckKey, items: { label: string 
 
 /**
  * The banner every space of an archived project carries (section 10.2): "Read-only." first, which the
- * banner sets in bold, then when and by whom.
+ * banner sets in bold, then when and by whom. Its benefits' values are still recorded, so their pages say that instead.
  */
-export function archivedBanner(locale: Locale, a: { on: string; by: string | null }): { readOnly: string; rest: string } {
+export function archivedBanner(locale: Locale, a: { on: string; by: string | null }, inBenefits = false): { readOnly: string; rest: string } {
   const w = words(locale).archiving;
+  if (inBenefits) return { readOnly: w.bannerArchived, rest: w.bannerBenefits };
   return { readOnly: w.bannerReadOnly, rest: a.by ? interpolate(w.banner, { date: longDate(locale, a.on), name: own(locale, a.by) }) : interpolate(w.bannerAlone, { date: longDate(locale, a.on) }) };
 }
 

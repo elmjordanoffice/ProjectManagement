@@ -14,7 +14,8 @@ import { Asked } from '../manager/Questions';
 import { LetterPanel } from '../Panels';
 import { TodaySources } from '../TodaySources';
 import { Alone } from './Alone';
-import { Owed, useOwed, type OwedThing } from './Owed';
+import { Beside, Owed, roomForTwo, useOwed, type OwedThing } from './Owed';
+import { owedOnPaper } from './owedLines';
 import { callHtml, callText, type CallPaper } from './paper';
 import { Tools } from './Tools';
 import { useCall } from './useCall';
@@ -93,10 +94,9 @@ function TheCall({ call }: { call: Call }) {
         }
         top={
           <>
-            <LargeThing says={says} />
-            <WithWhom call={call} />
+            <LargeThing says={says} line={useWithWhom(call)} />
             {asked && !toAnswer ? (
-              <View style={{ marginTop: phone ? 16 : 20, flexDirection: phone ? 'column' : 'row', flexWrap: 'wrap', alignItems: phone ? 'stretch' : 'center', columnGap: 24, rowGap: 10 }}>
+              <View style={{ marginTop: phone ? 14 : 18, flexDirection: phone ? 'column' : 'row', flexWrap: 'wrap', alignItems: phone ? 'stretch' : 'center', columnGap: 24, rowGap: 10 }}>
                 <MessageButton
                   name={say.messageTo(person)}
                   step={letter.step}
@@ -130,29 +130,15 @@ function TheCall({ call }: { call: Call }) {
 }
 
 /** Whom the call is with, and what was last heard from them. It follows the answers given on the page. */
-function WithWhom({ call }: { call: Call }) {
-  const { layout, locale, rtl } = useLook();
+function useWithWhom(call: Call): string | null {
+  const { locale } = useLook();
   const { say, today, visit } = useDayPage();
   const who = call.for;
   if (!who) return null;
   const heardNow = visit.questions.some((q) => visit.of(q.key).did);
   const heard = say.heard({ on: heardNow ? today : call.lastHeardOn, party: who.partyName, client: who.side === 'client', short: true });
   const names = [who.person?.name, who.partyName].filter((name) => !!name);
-  // On an Arabic page a name in Latin letters has a line of its own, and never stands inside a sentence. So it has on a phone, where the line would break anywhere.
-  return (
-    <View style={{ marginTop: 8 }}>
-      {rtl || layout === 'phone' ? (
-        <>
-          <Words weight={rtl ? '500' : undefined} tone="mute" record="longer">
-            {rtl ? names.join('، ') : `${names.join(', ')}.`}
-          </Words>
-          <Words tone="mute">{heard}</Words>
-        </>
-      ) : (
-        <Words tone="mute">{`${names.map((name) => personName(locale, name!)).join(', ')}. ${heard}`}</Words>
-      )}
-    </View>
-  );
+  return `${names.map((name) => personName(locale, name!)).join(locale === 'ar' ? '، ' : ', ')}. ${heard}`;
 }
 
 /** The questions, numbered as they are asked, beside what each side owes. Without a question, what is owed is the page. */
@@ -163,22 +149,14 @@ function Talk({ call, owed, before, asked }: { call: Call; owed: ReturnType<type
   const phone = layout === 'phone';
   const w = callDayWords(locale, today);
   const party = call.for?.partyName ?? '';
-  // One column of days down both lists: as wide as its widest needs, two of them or one in another year.
-  const two = [...owed.we, ...owed.they].some(({ on, or }) => or !== null || on.slice(0, 4) !== today.slice(0, 4));
+  const two = roomForTwo(today, owed.we, owed.they);
   const we = owed.we.length ? <Owed title={w.weOweOf(party)} of={owed.we} two={two} /> : null;
   const they = owed.they.length ? <Owed title={w.theyOweOf(party)} of={owed.they} two={two} /> : null;
   const both = we || they;
   if (!asked) {
     return both ? (
       <View style={{ marginTop: phone ? 28 : 40 }}>
-        <Cols>
-          {we ? <Col of={they ? 6 : 8} narrow={12}>{we}</Col> : null}
-          {they ? (
-            <Col of={we ? 6 : 8} narrow={12}>
-              <View style={{ paddingStart: wide && we ? 40 : 0 }}>{they}</View>
-            </Col>
-          ) : null}
-        </Cols>
+        <Beside one={we} other={they} />
       </View>
     ) : null;
   }
@@ -275,7 +253,7 @@ function usePaper(call: Call, owed: ReturnType<typeof useOwed>, before: readonly
   const { say, today, visit } = useDayPage();
   const w = callDayWords(locale, today);
   const party = call.for?.partyName ?? '';
-  const row = ({ o, on, or, words, source }: OwedThing) => ({ day: w.dayOf(on, or), name: o.name, note: source ? `${words} (${source})` : words });
+  const row = (thing: OwedThing) => owedOnPaper(locale, today, thing);
   return {
     title: say.questions.call,
     day: say.day(today),

@@ -26,7 +26,7 @@ import { loadEnv } from '../src/env';
 import { reportDocument } from '../src/delivery/document';
 import { frozenLogo, readReport, reportFacts } from '../src/delivery/load';
 import { LocalEncryptedStore } from '../src/files';
-import { expectedCharts, expectedTexts, isDrawing, readBackDocx, readBackPdf, readBackPptx, readBackTemplate } from '../src/exports/readBack';
+import { expectedCharts, expectedTexts, isDrawing, readBackDocx, readBackPdf, readBackPptx, readBackTemplate, timesSaid } from '../src/exports/readBack';
 import { renderReport, type ReportDocument } from '../src/exports/report';
 import { fillReportTemplate, templateBranding } from '../src/exports/reportTemplates';
 import { baseEnv, client as clientFor, code, message, signIn } from './helpers';
@@ -125,7 +125,7 @@ describe('the nine files of the approved client progress report (C2)', { timeout
         const file = await download(url);
         expect(file.status).toBe(200);
         const doc = await documentOf(REPORT_FILES.client, language);
-        const texts = expectedTexts(doc);
+        const texts = expectedTexts(doc, format);
         const charts = await expectedCharts(doc, format, built.pdf);
         // The client's file carries what a client report may: no internal risk, no sources, no hand-edit notes.
         expect(texts.map((t) => t.text)).toContain(language === 'ar' ? 'خلافات على النطاق لأن الملحق أ مفقود.' : 'Scope disputes because Annex A is missing.');
@@ -160,7 +160,11 @@ describe('the nine files of the approved client progress report (C2)', { timeout
     const layout = readDocxLayout((await download(url)).bytes);
     const text = layout.paragraphs.map((p) => p.text).join('\n');
     expect(text).toContain('Edited by hand by Hana Aziz. Almodeer computed SAR\u00a0374,400.');
-    expect(text).toContain('Sources');
+    // Every source once, in one sentence at the foot of the paper.
+    expect(text.match(/The figures come from: /g)).toHaveLength(1);
+    expect(text).toContain(
+      'The figures come from: the status snapshot of 10 March 2027, the Schedule and its contract dates, budget lines, costs entered up to 28 February 2027, budget lines and the Schedule’s progress, spent and work done.',
+    );
     // The logo heads it; its drawings are the forecast, the milestone track and the budget: no ring.
     expect(layout.pictures.map((p) => p.alt)).toEqual([
       'Sarab Systems',
@@ -252,7 +256,7 @@ describe('organisation templates and the logo (C4)', { timeout: 180_000 }, () =>
     ]);
     expect(settings.templates[1]).toMatchObject({ uploadedBy: 'Maha Qasim', uploadedOn: TODAY });
     expect(settings.logo).toMatchObject({ width: 600, height: 200 });
-    const image = await download(settings.logo!.url);
+    const image = await download(settings.logo!.uri);
     expect(image).toMatchObject({ status: 200, type: 'image/png' });
   });
 
@@ -260,8 +264,8 @@ describe('organisation templates and the logo (C4)', { timeout: 180_000 }, () =>
     const pdfFile = await upload('maha', '/api/organisation/templates', 'sarab-report.pdf', fixture('sarab-report.pdf'));
     expect(pdfFile.status).toBe(422);
     expect(pdfFile.body.reasons).toEqual({
-      en: ['PDF templates cannot be filled reliably. Upload the Word or PowerPoint file the PDF was made from. PDFs are then printed in Almodeer’s own layout, with your logo, your template’s colours and its header and footer.'],
-      ar: ['لا يمكن تعبئة قوالب PDF بصورة موثوقة. ارفع ملف Word أو PowerPoint الذي صُنع منه. وتُطبع ملفات PDF عندئذٍ بالتنسيق المعتمد في التطبيق، مع شعار مؤسستك وألوان قالبك وترويسته وتذييله.'],
+      en: ['A PDF can’t be filled in. Upload the Word or PowerPoint file it was made from.'],
+      ar: ['لا يمكن ملء حقول ملف PDF. ارفع ملف Word أو PowerPoint الذي صُنع منه.'],
     });
     const unknown = await upload('maha', '/api/organisation/templates', 'sarab-unknown.docx', fixture('sarab-unknown.docx'));
     expect(unknown.status).toBe(422);
@@ -295,7 +299,7 @@ describe('organisation templates and the logo (C4)', { timeout: 180_000 }, () =>
     expect(file.status).toBe(200);
     const read = await readPdf(file.bytes, { runningLines: true });
     if ('refused' in read) throw new Error('refused');
-    expect(read.paragraphs.filter((p) => p.text === 'Sarab Systems: Monthly report, March 2027').length).toBe(read.pageCount);
+    expect(timesSaid(read.paragraphs, 'Sarab Systems: Monthly report, March 2027')).toBe(read.pageCount);
     const doc = await documentOf(REPORT_FILES.monthly, 'en');
     const branding = await templateBranding(fixture('sarab-report.docx'), doc, built.pdf);
     expect(branding).toMatchObject({ accent: '0F6E6E', header: 'Sarab Systems: Monthly report, March 2027' });
@@ -489,6 +493,12 @@ describe('a report’s logo', () => {
   it('stays with the approved report, though the organisation took it down and the same picture was deleted elsewhere', async () => {
     const attached = await upload('hana', `/api/tasks/${planId('sdd')}/attachments`, 'our-logo.png', fixture('sarab-logo.png'));
     expect(attached.status).toBe(201);
+    // Two reports that the app prepared itself: whoever approves one sees the logo it will be sent with.
+    const sheet = async (id: string) => await api('layla').reports.get.query({ projectId: DEMO.project, id, locale: 'en' });
+    const made = async () => (await api('layla').reports.create.mutate({ projectId: DEMO.project, kind: 'monthly', language: 'en' })).id;
+    const [draft, given] = [await made(), await made()];
+    for (const id of [draft, given]) expect((await sheet(id)).logo).toMatchObject({ width: 600, height: 200 });
+    await api('layla').reports.approve.mutate({ id: given, version: (await sheet(given)).version!, includeOnPurpose: true });
     const { id: commentId } = await api('hana').tasks.addComment.mutate({ taskId: planId('sdd'), body: 'For the cover.', files: [attached.body.id as string] });
     await api('maha').organisation.removeLogo.mutate();
     await api('hana').tasks.deleteComment.mutate({ commentId });
@@ -504,6 +514,12 @@ describe('a report’s logo', () => {
     const pdf = await download((await linkFor(REPORT_FILES.client, 'pdf', 'en')).url);
     expect([pdf.status, pdf.type]).toEqual([200, 'application/pdf']);
     expect((await documentOf(REPORT_FILES.client, 'en')).logo!.data).toEqual(fixture('sarab-logo.png'));
+    // The sheet its manager reads has it too, as its files do; a draft has the logo as it is now, and there is none.
+    const { logo: approved } = await sheet(given);
+    expect(approved).toMatchObject({ width: 600, height: 200 });
+    expect(await download(approved!.uri)).toMatchObject({ status: 200, type: 'image/png' });
+    expect((await download(approved!.uri.replace(/k=[^&]+/, 'k=another'))).status).toBe(403);
+    expect((await sheet(draft)).logo).toBeNull();
     // And no other place names a stored file that the database doesn’t know of.
     expect(await namedUnknown(owner)).toEqual([]);
   });

@@ -57,6 +57,12 @@ export interface YouOwe extends Promised {
   needs: number;
   /** Their own side's earlier pieces it waits for: the late ones that can move, or with none late, the ones straight before it. */
   heldUpBy: { taskId: string; name: string; daysLate: number }[];
+  /**
+   * What it comes before was delivered to them, or is accepted already. Nothing of ours stands before it any more then,
+   * whatever our own plan still holds open: a review waits for no delivery that has come. Its day passed while it
+   * waited for us, so it isn't late by it either: from a delivery on, the day that counts is the last one to answer.
+   */
+  freed: 'delivered' | 'accepted' | null;
 }
 
 export interface YouAreOwed extends Promised {
@@ -71,6 +77,7 @@ const SOON_DAYS = 14;
 function needsThem(p: YouOwe, today: string): number {
   if (p.kept || p.delivered) return 4;
   if (p.overdue) return 0;
+  if (p.freed) return p.freed === 'delivered' ? 1 : 3;
   if (!p.waitsToStart && p.due !== null && calendarDaysBetween(today, p.due) <= SOON_DAYS) return 1;
   return p.waitsToStart && p.needs > 0 ? 2 : 3;
 }
@@ -80,10 +87,19 @@ export function betweenSides(rows: readonly SidesRow[], links: readonly SidesLin
   const byId = new Map(rows.map((r) => [r.taskId, r]));
   // What was delivered needs nothing before it any more: it waits for their answer, or for nothing.
   const open = (r: SidesRow) => !r.kept && !r.delivered;
+  /** All that their piece comes before on the page has come to them, straight or by way of other pieces of theirs. */
+  const freed = (r: SidesRow, seen: ReadonlySet<SidesRow> = new Set()): YouOwe['freed'] => {
+    if (r.relation !== 'owes' || !open(r) || seen.has(r)) return null;
+    const next = links.flatMap((l) => (l.predecessorId === r.taskId ? [byId.get(l.successorId)] : [])).filter((n): n is SidesRow => n !== undefined && !(n.relation === 'owes' && n.kept));
+    const came = next.map((n) => (n.relation === 'owed' && !open(n) ? (n.kept ? 'accepted' : 'delivered') : freed(n, new Set([...seen, r]))));
+    return !came.length || came.includes(null) ? null : came.includes('delivered') ? 'delivered' : 'accepted';
+  };
+  const waiting = (r: SidesRow) => open(r) && !freed(r);
   const before = (r: SidesRow, held = false) =>
-    open(r) ? [...new Set(links.flatMap((l) => (l.successorId === r.taskId && (l.holds || !held) ? [byId.get(l.predecessorId)] : [])))].filter((b): b is SidesRow => b !== undefined && !b.kept) : [];
-  const waits = (r: SidesRow) => open(r) && links.some((l) => l.holds && l.successorId === r.taskId);
-  const overdue = (r: SidesRow) => r.relation === 'owes' && open(r) && r.due !== null && r.due < today && !waits(r);
+    waiting(r) ? [...new Set(links.flatMap((l) => (l.successorId === r.taskId && (l.holds || !held) ? [byId.get(l.predecessorId)] : [])))].filter((b): b is SidesRow => b !== undefined && !b.kept) : [];
+  // A link to work that isn't among the rows holds nothing here: they are told neither which work that is nor that there is any.
+  const waits = (r: SidesRow) => waiting(r) && links.some((l) => l.holds && l.successorId === r.taskId && byId.has(l.predecessorId));
+  const overdue = (r: SidesRow) => r.relation === 'owes' && waiting(r) && r.due !== null && r.due < today && !waits(r);
   const behind = (r: SidesRow) => {
     const seen = new Set<SidesRow>();
     for (const queue = before(r, true); queue.length > 0; ) {
@@ -104,7 +120,7 @@ export function betweenSides(rows: readonly SidesRow[], links: readonly SidesLin
   return {
     youOwe: rows
       .filter((r) => r.relation === 'owes')
-      .map((r) => ({ ...promised(r), overdue: overdue(r), waitsToStart: waits(r), needs: before(r).filter((b) => b.relation !== 'owes').length, heldUpBy: holdingUp(r) }))
+      .map((r) => ({ ...promised(r), overdue: overdue(r), waitsToStart: waits(r), needs: before(r).filter((b) => b.relation !== 'owes').length, heldUpBy: holdingUp(r), freed: freed(r) }))
       .sort((a, b) => needsThem(a, today) - needsThem(b, today)),
     youAreOwed: rows
       .filter((r) => r.relation === 'owed')

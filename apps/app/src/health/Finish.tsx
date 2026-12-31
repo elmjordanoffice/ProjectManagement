@@ -2,13 +2,16 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { healthPageWords, formatNumber, interpolate, type HealthAt } from '@almodeer/i18n';
 import { Stones } from '../drawings';
-import { DatedRow, Heading, Lines, Panel, Rows, Second, Third, Tile, TileActs, useLook, Words } from '../kit';
+import { DatedRow, Heading, Lines, Panel, Rows, Second, Third, Tile, TileActs, useLook, Words, type Press } from '../kit';
+import { Chances } from '../status/Chances';
+import { More } from '../status/More';
 import { finishOf, methodOf, releasesOf, viewsOf, type ChancesMethod, type FinishMethod, type FinishPart, type ReleaseLine } from './compose';
 import type { HealthSeen } from './contract';
+import type { Opens } from './targets';
 import { Bits } from './Bits';
 
 /** When the project ends, a tile each: how each date is worked out, and what else can be said of it, or how much is missing before it can. */
-export function Finish({ at, seen, opens }: { at: HealthAt; seen: HealthSeen; opens?: { method?: boolean } | undefined }) {
+export function Finish({ at, seen, press, opens }: { at: HealthAt; seen: HealthSeen; press: (opens: Opens) => Press; opens?: { method?: boolean } | undefined }) {
   const { locale } = useLook();
   const w = healthPageWords(locale);
   const [open, setOpen] = useState(!!opens?.method);
@@ -17,7 +20,7 @@ export function Finish({ at, seen, opens }: { at: HealthAt; seen: HealthSeen; op
   return (
     <>
       <Tile name={finish.title}>
-        <Worked of={finish} rests={show && method.finish ? show : null} />
+        <Worked of={finish} press={press} rests={show && method.finish ? show : null} />
         <Method open={open} onClose={() => setOpen(false)} {...method} />
       </Tile>
       {releases.length || (seen.forecast.agile && seen.running) ? (
@@ -27,9 +30,8 @@ export function Finish({ at, seen, opens }: { at: HealthAt; seen: HealthSeen; op
       ) : null}
       {views.chances ? (
         <Tile name={w.chances.title}>
-          <View testID="health-chances" style={{ marginTop: 6, gap: 14 }}>
-            <Words>{views.chances.line}</Words>
-            <Stones of={views.chances.stones} />
+          <View testID="health-chances" style={{ marginTop: 6 }}>
+            <Chances of={views.chances.of} />
           </View>
           {show ? (
             <TileActs>
@@ -71,7 +73,7 @@ export function Finish({ at, seen, opens }: { at: HealthAt; seen: HealthSeen; op
   );
 }
 
-function Worked({ of: { said, pace, plan, follows }, rests }: { of: FinishPart; rests: (() => void) | null }) {
+function Worked({ of: { said, pace, plan, act, follows }, press, rests }: { of: FinishPart; press: (opens: Opens) => Press; rests: (() => void) | null }) {
   const { locale } = useLook();
   const w = healthPageWords(locale).finish;
   return (
@@ -99,7 +101,7 @@ function Worked({ of: { said, pace, plan, follows }, rests }: { of: FinishPart; 
         ) : null}
       </View>
       <TileActs>
-        <Second href="/plan/schedule">{w.open}</Second>
+        {act ? <Second {...press(act.opens)}>{act.words}</Second> : <Second href="/plan/schedule">{w.open}</Second>}
         {rests ? <Third onPress={rests}>{w.rests}</Third> : null}
       </TileActs>
     </>
@@ -133,11 +135,32 @@ function Releases({ releases, today }: { releases: readonly ReleaseLine[]; today
   return (
     <View testID="health-releases">
       {releases.length ? (
-        <Rows label={w.title}>
-          {releases.map(({ id, name, href, due, soFar, chances, stands }) => (
-            <DatedRow key={id} when={{ on: due }} today={today} name={name} note={<Lines of={[<Bits key="stands" of={stands} />, ...soFar, chances]} />} open={{ href }} />
-          ))}
-        </Rows>
+        <>
+          <Rows label={w.title}>
+            {releases.map(({ id, name, href, due, soFar, chances, stands }) => (
+              <DatedRow
+                key={id}
+                when={{ on: due }}
+                today={today}
+                name={name}
+                note={
+                  <View style={{ alignSelf: 'stretch', gap: 8 }}>
+                    <Lines of={[<Bits key="stands" of={stands} />, ...soFar, chances?.said]} />
+                    {chances?.stones.length ? <Stones of={chances.stones} /> : null}
+                  </View>
+                }
+                open={{ href }}
+              />
+            ))}
+          </Rows>
+          {[...new Set(releases.map(({ basis }) => basis))].map((basis) =>
+            basis ? (
+              <Words key={basis} as="note" tone="mute" style={{ marginTop: 10 }}>
+                {basis}
+              </Words>
+            ) : null,
+          )}
+        </>
       ) : (
         <Words style={{ marginTop: 6 }}>{w.none}</Words>
       )}
@@ -145,26 +168,32 @@ function Releases({ releases, today }: { releases: readonly ReleaseLine[]; today
   );
 }
 
-/** How the dates and their chances are worked out, in full. Plan's own page opens it too. */
+/** The dates and their chances first, with what they rest on; how each is worked out unfolds. Plan's own page opens it too. */
 export function Method({ open, onClose, finish, chances }: { open: boolean; onClose: () => void; finish: FinishMethod | null; chances: ChancesMethod | null }) {
   const { m } = useLook();
   return (
     <Panel open={open} onClose={onClose} title={(finish ?? chances)?.title ?? ''}>
-      <View testID="forecast-method" style={{ gap: 14 }}>
+      <View testID="forecast-method" style={{ gap: 18 }}>
         {finish ? (
           <>
             <Parts of={finish.parts} />
-            <Words>{finish.after}</Words>
             <Words as="note" tone="mute">
               {finish.basis}
             </Words>
+            <More words={finish.pace.title}>
+              <Words tone="mute">{finish.pace.body}</Words>
+              <Words tone="mute">{finish.after}</Words>
+            </More>
           </>
         ) : null}
         {chances ? (
           <View testID="forecast-chances-method" style={{ gap: 14, marginTop: finish ? 14 : 0 }}>
-            {finish ? <Heading size="name">{chances.title}</Heading> : null}
-            <Parts of={chances.parts} />
-            <Words>{chances.after}</Words>
+            {finish ? <Heading size="name">{chances.name}</Heading> : null}
+            <Chances of={chances.of} />
+            <More words={chances.title}>
+              <Parts of={chances.parts} />
+              <Words tone="mute">{chances.after}</Words>
+            </More>
             {chances.stretches.length ? (
               <View>
                 <Words as="note" tone="mute">
@@ -192,12 +221,12 @@ export function Method({ open, onClose, finish, chances }: { open: boolean; onCl
   );
 }
 
-/** Paragraphs that each open with what they are about. */
+/** What each part comes to, and under it what that is. */
 function Parts({ of }: { of: readonly { title: string; body: string }[] }) {
   return of.map(({ title, body }) => (
-    <Words key={title}>
-      <Words weight="600">{title}</Words>
-      {` ${body}`}
-    </Words>
+    <View key={title} style={{ gap: 4 }}>
+      <Words weight="600">{title.replace(/\.$/, '')}</Words>
+      <Words tone="mute">{body}</Words>
+    </View>
   ));
 }

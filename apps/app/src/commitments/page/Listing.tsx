@@ -1,15 +1,16 @@
-import type { CommitmentPageWords } from '@almodeer/i18n';
+import { interpolate, type CommitmentPageWords, type WaitWords } from '@almodeer/i18n';
 import { CAUSE_GROUPS, type CauseGroup } from '@almodeer/domain';
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { Face, Stone } from '../../drawings';
 import { Act, FullTable, useLook, Words, type Column } from '../../kit';
 import type { TableGroup } from '../../kit/parts/contract';
 import { Say } from './Say';
-import { comma, isShown, listState, standing, type Piece, type Shown } from './view';
+import { comma, isShown, landsLate, listLines, listState, type Piece, type Shown } from './view';
 
 interface ListingProps {
   w: CommitmentPageWords;
+  t: WaitWords;
   /** What the filters leave, in no order. */
   kept: readonly Piece[];
   show: Shown;
@@ -23,8 +24,15 @@ interface ListingProps {
 const LINE = 20;
 const GROUPS: readonly CauseGroup[] = CAUSE_GROUPS;
 
+/** What comes first in a group: whatever is due first, so of late work the latest, as Today and the two lists have it; and of what was kept the last. */
+const orderOf = (key: CauseGroup) => (a: Piece, b: Piece) => (key === 'kept' ? (b.doneOn ?? b.due).localeCompare(a.doneOn ?? a.due) : a.due.localeCompare(b.due)) || a.row - b.row;
+/** What its owner last said, how long ago, and to whom, where somebody wrote it down for them. */
+const saidOf = (w: CommitmentPageWords, c: Piece) => (c.word ? [w.word(c.word.confidence, c.word.on), c.word.toldTo ? interpolate(w.toldBy, { name: w.name(c.word.toldTo) }) : null].filter(Boolean).join(comma(w)) : null);
+/** How many wait for it, where that matters: something is wrong with it. */
+const heldBy = (t: WaitWords, c: Piece) => (c.downstream > 0 && (c.state === 'late' || c.state === 'risk') ? t.held(c.downstream) : null);
+
 /** Every commitment, by why it stands where it does: late with nothing before it, held up by earlier work, at risk, not due yet, kept. */
-export function Listing({ w, kept, show, onOpen, fromToday, onClear }: ListingProps) {
+export function Listing({ w, t, kept, show, onOpen, fromToday, onClear }: ListingProps) {
   const { layout, scale } = useLook();
   const tablet = layout === 'tablet';
   const phone = layout === 'phone';
@@ -33,12 +41,12 @@ export function Listing({ w, kept, show, onOpen, fromToday, onClear }: ListingPr
   const groups = useMemo(
     () =>
       GROUPS.flatMap((key): TableGroup<Piece>[] => {
-        const own = rows.filter((c) => c.group === key).sort((a, b) => (key === 'kept' ? (b.doneOn ?? b.due).localeCompare(a.doneOn ?? a.due) : a.due.localeCompare(b.due)) || a.row - b.row);
+        const own = rows.filter((c) => c.group === key).sort(orderOf(key));
         if (own.length === 0) return [];
         const folds = show === 'all' && (key === 'open' || key === 'kept');
         // What was kept stands folded behind the rest, unless it is all there is.
         const isFolded = folded[key] ?? (key === 'kept' && own.length < rows.length);
-        const past = key === 'open' ? w.landAfter(own.filter((c) => c.lands && c.lands > (c.otherDue ?? c.due)).length, own.length) : null;
+        const past = key === 'open' ? w.landAfter(own.filter((c) => landsLate(w, c) !== null).length, own.length) : null;
         return [
           {
             id: key,
@@ -68,6 +76,8 @@ export function Listing({ w, kept, show, onOpen, fromToday, onClear }: ListingPr
   const columns = useMemo(() => {
     const state = (c: Piece) => {
       const { first, under } = listState(w, c);
+      // A tablet has no room for whom it is owed to beside its owner.
+      const more = [heldBy(t, c), tablet ? t.owedTo(c.owedToName) : null].filter((line) => line !== null);
       return (
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <View style={{ width: 14, height: LINE * scale, alignItems: 'center', justifyContent: 'center' }}>
@@ -77,13 +87,35 @@ export function Listing({ w, kept, show, onOpen, fromToday, onClear }: ListingPr
             <Words as="note" balance>
               <Say of={[first]} />
             </Words>
-            {under ? (
-              <Words as="note" tone="mute" balance>
-                {under}
+            {under.map((line, i) => (
+              <Words key={i} as="note" balance>
+                <Say of={line} />
               </Words>
-            ) : null}
+            ))}
+            {more.map((line) => (
+              <Words key={line} as="note" tone="mute" balance>
+                {line}
+              </Words>
+            ))}
           </View>
         </View>
+      );
+    };
+    const lands = (c: Piece) => {
+      const past = c.lands ? landsLate(w, c) : null;
+      return c.lands ? (
+        <>
+          <Words as="note" figures align="end">
+            {w.day(c.lands)}
+          </Words>
+          {past ? (
+            <Words as="note" weight="600" tone="lateInk" align="end" balance>
+              {past}
+            </Words>
+          ) : null}
+        </>
+      ) : (
+        ''
       );
     };
     const all: Record<string, Column<Piece>> = {
@@ -93,28 +125,36 @@ export function Listing({ w, kept, show, onOpen, fromToday, onClear }: ListingPr
         title: w.list.owner,
         width: tablet ? 100 : 196,
         sort: (c) => c.owners[0]?.name ?? null,
-        cell: (c) =>
-          c.owners.length === 0 ? (
-            <Words as="note" tone="mute">
-              {w.nobody}
-            </Words>
-          ) : (
+        cell: (c) => {
+          const called = c.owners.length === 0 ? w.nobody : tablet ? null : c.owners.length > 1 ? c.owners.map((p) => w.first(p.name)).join(comma(w)) : w.name(c.owners[0]!.name);
+          const owed = tablet ? null : t.owedTo(c.owedToName);
+          return (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <View style={{ flexDirection: 'row', gap: 4 }}>
-                {c.owners.slice(0, 2).map((p) => (
-                  <Face key={p.id} size="small" initials={p.initials} side={p.side} />
-                ))}
+              {c.owners.length > 0 ? (
+                <View style={{ flexDirection: 'row', gap: 4 }}>
+                  {c.owners.slice(0, 2).map((p) => (
+                    <Face key={p.id} size="small" initials={p.initials} side={p.side} />
+                  ))}
+                </View>
+              ) : null}
+              <View style={{ flexShrink: 1 }}>
+                {called ? (
+                  <Words as="note" tone={c.owners.length > 0 ? 'ink' : 'mute'}>
+                    {called}
+                  </Words>
+                ) : null}
+                {owed ? (
+                  <Words as="note" tone="mute">
+                    {owed}
+                  </Words>
+                ) : null}
               </View>
-              {tablet ? null : (
-                <Words as="note" style={{ flexShrink: 1 }}>
-                  {c.owners.length > 1 ? c.owners.map((p) => w.first(p.name)).join(comma(w)) : w.name(c.owners[0]!.name)}
-                </Words>
-              )}
             </View>
-          ),
+          );
+        },
       },
       due: { id: 'due', title: w.list.due, width: 116, end: true, sort: (c) => c.due, cell: (c) => (c.owesNoDay ? '' : w.due(c.due, c.otherDue)) },
-      lands: { id: 'lands', title: w.list.lands, width: 92, end: true, sort: (c) => c.lands, cell: (c) => (c.lands ? w.day(c.lands) : '') },
+      lands: { id: 'lands', title: w.list.lands, width: 116, end: true, sort: (c) => c.lands, cell: lands },
       state: { id: 'state', title: w.list.state, width: tablet ? 244 : 264, sort: (c) => ({ late: 0, risk: 1, open: 2, forecast: 2, none: 2, done: 3 })[c.state] * 10_000 - c.lateBy, cell: state },
       word: {
         id: 'word',
@@ -124,7 +164,7 @@ export function Listing({ w, kept, show, onOpen, fromToday, onClear }: ListingPr
         cell: (c) =>
           c.word ? (
             <Words as="note" tone={c.word.stale ? 'mute' : 'ink'}>
-              {w.word(c.word.confidence, c.word.on)}
+              {saidOf(w, c)}
             </Words>
           ) : (
             ''
@@ -133,7 +173,7 @@ export function Listing({ w, kept, show, onOpen, fromToday, onClear }: ListingPr
     };
     const order = tablet ? ['name', 'state', 'due', 'lands', 'owner', 'word'] : ['name', 'owner', 'due', 'lands', 'state', 'word'];
     return order.filter((id) => id !== 'word' || words).map((id) => all[id]!);
-  }, [w, tablet, words, scale]);
+  }, [w, t, tablet, words, scale]);
   if (rows.length === 0)
     return (
       <View style={{ paddingTop: 24 }}>
@@ -151,12 +191,25 @@ export function Listing({ w, kept, show, onOpen, fromToday, onClear }: ListingPr
       groups={groups}
       idOf={(c) => c.id}
       onOpen={(c) => onOpen(c.id)}
+      foot={
+        rows.some((c) => landsLate(w, c)) ? (
+          <Words as="small" tone="mute" style={{ marginTop: 10 }}>
+            {w.basisOfDays}
+          </Words>
+        ) : null
+      }
       entry={(c) => ({
         face: <Face size="small" side={c.owners[0]?.side ?? 'none'} {...(c.owners[0] ? { initials: c.owners[0].initials } : null)} />,
         note: (
           <>
-            <Say of={standing(w, c, { brief: true })} />
-            {c.word ? <Words tone="mute">{`\n${w.list.word}: ${w.word(c.word.confidence, c.word.on)}`}</Words> : null}
+            {listLines(w, c).map((line, i) => (
+              <Fragment key={i}>
+                {i ? '\n' : null}
+                <Say of={line} />
+              </Fragment>
+            ))}
+            {[heldBy(t, c), t.owedTo(c.owedToName)].map((line) => (line ? <Words key={line} tone="mute">{`\n${line}`}</Words> : null))}
+            {c.word ? <Words tone="mute">{`\n${w.list.word}: ${saidOf(w, c)}`}</Words> : null}
           </>
         ),
       })}

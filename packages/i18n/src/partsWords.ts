@@ -3,6 +3,7 @@
  * from a press, a message's three steps, the panel, the strip and what stands where a part can't show itself. A page
  * gives its own words to a part; these are the ones no page has to give.
  */
+import { bothDays } from './bothDays';
 import { formatDate, formatNumber, interpolate, pluralise, type Locale, type Plural } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
@@ -33,6 +34,8 @@ const words = {
     more: plural({ one: 'Show 1 more', other: 'Show {count} more' }),
     /** In a column of dates, where one should stand. */
     noDate: 'No date',
+    /** The marks on a line of days, where no words beside them say what they are. */
+    key: { contract: 'Contract date', planned: 'Planned', done: 'Done', left: 'Planned', lands: 'Lands', baseline: 'Baseline' },
     ways: 'More',
     find: 'Find a name',
     found: plural({ zero: 'No names', one: '1 name', other: '{count} names' }),
@@ -45,7 +48,6 @@ const words = {
     recorded: 'Recorded today, with this answer as its source.',
     lower: '{label}: lower',
     higher: '{label}: higher',
-    either: '{a} or {b}',
     waiting: 'One moment',
     /** On words that stand where Deputy's would, in the demo and in tests: a mark, and what it says when it is pressed. Never on what Deputy wrote. */
     demo: { mark: 'Demo', heard: 'Demo, written by hand', said: 'Written by hand for this demo, not by Deputy’s AI.' },
@@ -99,6 +101,7 @@ const words = {
     deck: { label: 'ما يحتاج إليك', which: 'أيها', of: '{n} من {count}: {words}' },
     more: plural({ one: 'عرض واحد آخر', two: 'عرض اثنين آخرين', other: 'عرض {count} أخرى' }),
     noDate: 'بلا موعد',
+    key: { contract: 'موعد العقد', planned: 'المخطط', done: 'المنجز', left: 'المخطط', lands: 'المتوقع', baseline: 'خط الأساس' },
     ways: 'المزيد',
     find: 'البحث عن اسم',
     found: plural({ zero: 'لا أسماء', one: 'اسم واحد', two: 'اسمان', few: '{count} أسماء', many: '{count} اسمًا', other: '{count} اسم' }),
@@ -110,7 +113,6 @@ const words = {
     recorded: 'سُجّلت الإجابة اليوم، وهي المصدر.',
     lower: '{label}: خفض',
     higher: '{label}: رفع',
-    either: '{a} أو {b}',
     waiting: 'لحظة واحدة',
     demo: { mark: 'تجريبي', heard: 'تجريبي، مكتوب يدويًا', said: 'كُتب هذا يدويًا لهذا العرض التجريبي، ولم يكتبه ذكاء النائب الاصطناعي.' },
     week: {
@@ -185,10 +187,7 @@ export function partsWords(locale: Locale) {
  */
 export function columnDate(locale: Locale, today: string, { on, or }: { on: string; or?: string }): string {
   const style = (iso: string) => (iso.slice(0, 4) === today.slice(0, 4) ? 'short' : 'medium');
-  const last = or ?? on;
-  if (!or || or === on) return formatDate(locale, on, style(on));
-  const first = on.slice(0, 7) === or.slice(0, 7) ? formatNumber(locale, Number(on.slice(8))) : formatDate(locale, on, on.slice(0, 4) === or.slice(0, 4) ? 'short' : style(on));
-  return interpolate(words[locale].either, { a: first, b: formatDate(locale, last, style(last)) });
+  return bothDays(locale, on, or, { day: (iso) => formatDate(locale, iso, style(iso)), first: (iso) => formatDate(locale, iso, 'short') });
 }
 
 /** The people on one row: "Tariq Habib, Yousef Karim", «Tariq Habib، Yousef Karim», each name whole and in its own direction. */

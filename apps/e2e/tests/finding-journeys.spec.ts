@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { DEMO, USERS, answerTo, heading, presetLook, searchField, setLanguage, signInAs, trpc, expectPage } from './helpers';
+import { DEMO, USERS, answerTo, heading, notShared, presetLook, searchField, setLanguage, signInAs, trpc, expectPage } from './helpers';
 import { chosenBar } from './plan-pages';
 
 /**
@@ -69,7 +69,7 @@ test('search finds risks, briefs, plan sections, people and parties; a person op
   await expect(page).toHaveURL(/\/plan\/plans\/charter\?focus=section-objectives|\/plan\/plans\/charter$/);
   // It isn't written yet in this journey: its page is headed by saying so, and keeps its name in the window's title.
   await expectPage(page, 'Charter');
-  await expect(page.getByRole('heading', { level: 1, name: /^It isn’t written yet\. / })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'It isn’t written yet', exact: true })).toBeVisible();
 
   // Typing the word for a kind lists that kind.
   await page.keyboard.press('Control+k');
@@ -188,7 +188,7 @@ test('in Arabic the shortcuts sheet mirrors the outline arrows, and the hover la
 
 test('Team opens each person’s sheet and each outside party’s page, which lists both sides and the documents shared with them', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/plan/team');
-  await expectPage(page, 'Team and roles');
+  await expectPage(page, 'People');
   // A person's name opens their facts, and their role and whether they can sign in stand in the row.
   const row = page.getByRole('list', { name: 'Qamar Health Cluster' }).getByRole('listitem').filter({ hasText: 'Khalid Mansour' });
   await expect(row).toContainText(/Procurement manager\s*Can’t sign in yet/);
@@ -219,7 +219,7 @@ test('Team opens each person’s sheet and each outside party’s page, which li
   await expect(page.getByRole('list', { name: 'What they can read' }).getByRole('link', { name: /^Services agreement/ })).toBeVisible();
   // Back returns to Team.
   await page.goBack();
-  await expectPage(page, 'Team and roles');
+  await expectPage(page, 'People');
 });
 
 test('while who was invited is on its way or didn’t load, nobody is said to have no way in, or invited again', async ({ page }) => {
@@ -260,14 +260,14 @@ test('while who was invited is on its way or didn’t load, nobody is said to ha
     // Team keeps to the same: the failure stands where the invitations would, and nothing false beside a name.
     invitations.fail();
     await page.goto('/plan/team');
-    await expectPage(page, 'Team and roles');
+    await expectPage(page, 'People');
     const row = page.getByRole('list', { name: 'Sarab Systems' }).getByRole('listitem').filter({ hasText: 'Dana Yassin' });
     await expect(failed).toHaveCount(1, { timeout: 20_000 });
     await expect(page.getByRole('heading', { name: 'Invited, not here yet' })).toBeVisible();
     await expect(row).toBeVisible();
     await expect(page.getByText('Can’t sign in yet', { exact: true })).toHaveCount(0);
     // How many have no account is known from the people themselves, whoever was invited.
-    await expect(page.getByText(/^\d+\scan’t\ssign\sin\syet$/)).toBeVisible();
+    await expect(page.getByText(/^\d+\speople\scan’t\ssign\sin\syet$/)).toBeVisible();
     await expect(page.getByRole('main').getByRole('button', { name: /^Invite (?!someone)/ })).toHaveCount(0);
     invitations.serve();
     await again();
@@ -284,7 +284,7 @@ test('who can answer for a lesson is on its way or didn’t load, and never an e
   await signInAs(page, USERS.layla.email, '/today');
   const people = await answerTo(page, 'projects.people');
   people.hold();
-  await page.goto('/plan/decisions?view=lessons');
+  await page.goto('/run/lessons');
   await page.getByRole('button', { name: 'Write a lesson' }).click();
   const panel = page.getByRole('dialog', { name: 'Write a lesson' });
   await panel.getByRole('button', { name: 'What it cost, and more' }).click();
@@ -304,7 +304,7 @@ test('who can answer for a lesson is on its way or didn’t load, and never an e
 
 test('a client representative sees a party’s people on Team but no party page, and is told so at its address', async ({ page }) => {
   await signInAs(page, USERS.salma.email, '/plan/team');
-  await expectPage(page, 'Team and roles');
+  await expectPage(page, 'People');
   await expect(page.locator('a[href^="/plan/team/"]')).toHaveCount(0);
   await page.getByRole('list', { name: 'Sarab Systems' }).getByRole('button', { name: 'Layla Haddad', exact: true }).click();
   const sheet = page.getByRole('dialog', { name: 'Layla Haddad' });
@@ -315,17 +315,27 @@ test('a client representative sees a party’s people on Team but no party page,
   await page.keyboard.press('Escape');
   const parties = await trpc<{ parties: { id: string; kind: string }[] }>(page.request, 'projects.people', { projectId: DEMO.project }, 'query');
   await page.goto(`/plan/team/${parties.parties.find((p) => p.kind === 'client')!.id}`);
-  await expect(heading(page, 'This isn’t here, or it isn’t shared with you.')).toBeVisible();
+  // The page keeps the head of the one it belongs to, and says it under that.
+  await expectPage(page, 'People');
+  await expect(notShared(page)).toBeVisible();
 });
 
-test('Commitments by party lists what each outside party owes us and what we owe them, and opens its page', async ({ page }) => {
+test('what an outside party owes us and what we owe them is one filter of All commitments, and stands on the party’s own page', async ({ page }) => {
+  // An address of the view by party there was leads to the table of all of it.
   await signInAs(page, USERS.layla.email, '/run/commitments?view=parties');
-  await expect(page.getByRole('button', { name: 'By party', pressed: true })).toBeVisible();
-  const client = page.getByRole('region', { name: 'Qamar Health Cluster' });
-  await expect(client.getByRole('columnheader', { name: 'They owe' })).toBeVisible();
-  await expect(client.getByRole('button', { name: /^Anonymised test data from the client/ })).toBeVisible();
-  await client.getByRole('link', { name: 'Open the party: Qamar Health Cluster' }).click();
+  await expect(heading(page, 'All commitments')).toBeVisible();
+  const row = (name: string) => page.getByRole('table', { name: 'Commitments, by cause' }).getByRole('row').filter({ has: page.getByRole('rowheader', { name, exact: true }) });
+  await page.getByRole('button', { name: 'Filter', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Filters' }).getByRole('group', { name: 'Party' }).getByRole('checkbox', { name: 'Qamar Health Cluster' }).click();
+  await page.keyboard.press('Escape');
+  await expect(row('Anonymised test data from the client')).toContainText('Salma Rahman');
+  await expect(row('Solution design accepted')).toContainText('Owed to Qamar Health Cluster');
+  // The party's own page has the two sides beside each other, and is reached from People.
+  await page.goto('/plan/team');
+  await page.getByRole('main').getByRole('link', { name: /Qamar Health Cluster/ }).click();
   await expectPage(page, 'Qamar Health Cluster');
+  await expect(page.getByRole('main')).toContainText('Anonymised test data from the client');
+  await expect(page.getByRole('main')).toContainText('Solution design accepted');
 });
 
 test('the List’s filters combine, live in the address, come back on the next visit and can be saved as a view', async ({ page }) => {
@@ -341,7 +351,7 @@ test('the List’s filters combine, live in the address, come back on the next v
   const panel = page.getByRole('dialog', { name: 'Which tasks' });
   const group = (name: string) => panel.getByRole('group', { name, exact: true });
   await expect(group('Only those that').getByRole('checkbox')).toHaveCount(3);
-  for (const words of ['decide the end date', 'wait for other work', 'are late or at risk']) await expect(group('Only those that').getByRole('checkbox', { name: words, exact: true })).toBeVisible();
+  for (const words of [/^hold go-\u2060?live$/, /^wait for other work$/, /^are late or at risk$/]) await expect(group('Only those that').getByRole('checkbox', { name: words })).toBeVisible();
 
   // Person (several may be chosen) and a word together.
   const his = group('Whose work').getByRole('checkbox', { name: USERS.yousef.name });

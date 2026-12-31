@@ -5,6 +5,7 @@
  * file opened again and read back. The registers are the HAND-WRITTEN fixture of the database tests
  * (packages/db/test/registers-fixture.ts), never Deputy's work.
  */
+import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { strFromU8, unzipSync } from 'fflate';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -163,7 +164,35 @@ describe('what only the managers read', () => {
     const mine = async () => (await api('layla').registerPages.deliverables.query({ projectId: P })).deliverables.find((d) => d.factId === ids[0])!;
     expect(await mine()).toMatchObject({ taskId: null, suggested: null });
     await owner.query(`update contract_item set fields = fields || '{"title": "Solution design document"}'::jsonb where id = $1`, [ids[0]]);
-    expect(await mine()).toMatchObject({ taskId: null, suggested: { taskId: planId('m2'), name: 'Solution design accepted', due: '2027-03-07' } });
+    expect(await mine()).toMatchObject({ taskId: null, suggested: { taskId: planId('m2'), name: 'Solution design accepted', due: '2027-03-07', or: null } });
+    // The contract gives the testing release two dates, and it is offered with both.
+    await owner.query(`update contract_item set fields = fields || '{"title": "Release for user acceptance testing"}'::jsonb where id = $1`, [ids[0]]);
+    expect(await mine()).toMatchObject({ suggested: { name: 'Release for user acceptance testing', due: '2027-06-15', or: '2027-06-22' } });
+    await forget(ids);
+  });
+
+  it('counts a deliverable as handed over with the task whose end its own date is, until a person links it to another', async () => {
+    const ids = await contractScope();
+    const mine = async () => (await api('layla').registerPages.deliverables.query({ projectId: P })).deliverables.find((d) => d.factId === ids[0])!;
+    const { key, label } = await mine();
+    const rule = (
+      await owner.query<{ id: string }>(
+        `insert into due_rule (id, org_id, project_id, mode, label, owed_by, source, fact_fact_id, fact_fact_key, fact_fact_hash, fact_fact_label,
+           anchor, anchor_task_id, offset_n, offset_unit, offset_direction, confirmed_by, confirmed_on)
+         values (app.uuidv7(), $1, $2, 'once', $5, 'supplier', 'fact', $3, $4, repeat('a', 64), $5, 'task_finish', $6, 0, 'calendar_days', 'after', $7, $8) returning id`,
+        [DEMO.org, P, ids[0], key, label, planId('m3'), DEMO.users.layla.id, TODAY],
+      )
+    ).rows[0]!.id;
+    expect(await mine()).toMatchObject({ taskId: planId('m3') });
+    // It has one, so none is made for it.
+    await expect(api('layla').registers.milestoneFor.mutate({ projectId: P, factId: ids[0] })).rejects.toThrow('changedElsewhere');
+    await api('layla').registers.link.mutate({ projectId: P, from: { type: 'deliverable', factId: ids[0] }, to: { type: 'plan_task', id: planId('m2') }, relation: 'related' });
+    expect(await mine()).toMatchObject({ taskId: planId('m2') });
+    // Due some days after a task, it has a day of its own, and that task's delivery says nothing of it.
+    await owner.query('delete from record_link where from_fact_key = $1', [key]);
+    await owner.query('update due_rule set offset_n = 5 where id = $1', [rule]);
+    expect(await mine()).toMatchObject({ taskId: null, deliveredOn: null });
+    await owner.query('delete from due_rule where id = $1', [rule]);
     await forget(ids);
   });
 
@@ -211,6 +240,29 @@ describe('exporting the registers', () => {
     // The set-aside duplicate and the draft never travel.
     expect(rows.some((r) => String(r[1]).includes('(again)'))).toBe(false);
   }, 120_000);
+
+  it('names a clause of an annex with its annex, which a reader can open, and a clause of the contract by its number', async () => {
+    const hosting = (await api('layla').registers.entries.query({ projectId: P, view: 'risks' })).entries.find((e) => e.title === TITLES.hosting)!;
+    const cited = [randomUUID(), randomUUID()];
+    try {
+      for (const [i, clause] of ['4.1', 'B.5'].entries())
+        await owner.query(
+          `insert into citation (id, org_id, project_id, subject_type, subject_id, passage_id, quote, start_offset, end_offset)
+           select $1, p.org_id, $2, 'register_entry', $3, p.id, left(p.text, 8), 0, 8 from passage p join source_document d on d.id = p.document_id where d.project_id = $2 and p.clause_ref = $4`,
+          [cited[i], P, hosting.id, clause],
+        );
+      expect((await api('layla').registerPages.clauses.query({ projectId: P })).clauses[hosting.id]).toEqual(expect.arrayContaining(['4.1', 'Annex B, B.5']));
+      for (const [language, contract, annex] of [['en', 'Clause 4.1', 'Annex B, B.5'], ['ar', 'البند 4.1', 'الملحق ب، B.5']] as const) {
+        const read = readXlsx(new Uint8Array(await (await download((await link('layla', 'risks', 'xlsx', language)).url)).arrayBuffer()));
+        if (!read.ok) throw new Error(read.reason);
+        const [header, ...rows] = read.sheets[0]!.rows.map((r) => r.map((c) => c.value));
+        const sources = rows.find((r) => r[1] === TITLES.hosting)![header!.indexOf(messages(language).registerPages.columns.sources)];
+        for (const where of [contract, annex]) expect(String(sources).replace(/[\u2068\u2069]/g, '')).toContain(where);
+      }
+    } finally {
+      await owner.query('delete from citation where id = any($1)', [cited]);
+    }
+  });
 
   it('opens on the sentence its page opens on', async () => {
     const ids = await contractScope();

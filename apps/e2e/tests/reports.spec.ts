@@ -83,7 +83,10 @@ test('C1: each figure on the sheet says where it comes from: a milestone its tas
   await expect(page.getByText(/\brings?\b/i)).toHaveCount(0);
   const sheet = page.getByRole('article', { name: /^Monthly report/ });
   await sheet.getByRole('button', { name: '7 March 2027, open where it comes from' }).first().click();
-  await page.getByRole('dialog', { name: 'Solution design accepted: due' }).getByRole('button', { name: 'Open where it comes from' }).click();
+  // The contract gives this day, so it opens there; its task stands beside it.
+  const due = page.getByRole('dialog', { name: 'Solution design accepted: due' });
+  await expect(due.getByRole('link', { name: 'Open the contract', exact: true })).toHaveAttribute('href', '/plan/contract?view=dates');
+  await due.getByRole('button', { name: 'Open the task', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Solution design accepted' })).toBeVisible();
   await page.keyboard.press('Escape');
   // Why the status is what it is stands on the sheet itself, and the date it names with where that is written stands once, under Milestones.
@@ -119,7 +122,7 @@ test('C3: an internal risk Hana adds to a client progress report is ours alone b
   await expect(sheet.getByText(ANNEX)).toBeVisible();
   await expect(page.getByText('It is in this report only if you say so.')).toHaveCount(0);
   await page.getByRole('button', { name: 'Add a part' }).click();
-  await page.getByRole('dialog', { name: 'Add a part' }).getByRole('button', { name: drawn(PENALTY) }).click();
+  await page.getByRole('dialog', { name: 'Add a part' }).getByRole('listitem').filter({ hasText: drawn(PENALTY) }).getByRole('button', { name: /^Add: / }).click();
   // On the sheet among the risks, and named again by the note that asks.
   await expect(sheet.getByRole('listitem').filter({ hasText: drawn(PENALTY) })).toBeVisible();
   await expect(page.getByText('It is in this report only if you say so.')).toBeVisible();
@@ -132,8 +135,10 @@ test('C3: an internal risk Hana adds to a client progress report is ours alone b
   await signInAs(pm, USERS.layla.email, `/report/reports/${id}`);
   await expect(pm.getByRole('button', { name: /^Settle \d+ parts?$/ })).toBeVisible();
   await expect(pm.getByRole('button', { name: 'Approve the report', exact: true })).toHaveCount(0);
-  const keep = pm.getByRole('button', { name: 'Keep the words', exact: true });
-  if ((await keep.count()) > 0) await keep.click();
+  // The opening lost the paragraph that named the design, whose day in the contract has passed, and the note beside it says so, by itself or with what else the opening waits for.
+  await expect(pm.getByText(/Solution design accepted.? was due on 7\sMarch\s2027 and isn’t done\./)).toBeVisible();
+  await expect(pm.getByRole('button', { name: 'Settle 2 parts', exact: true })).toBeVisible();
+  await pm.getByRole('button', { name: /^(Keep the words|Leave it as it is)$/ }).click();
   await expect(pm.getByRole('button', { name: 'Settle 1 part', exact: true })).toBeVisible();
   await pm.getByRole('button', { name: 'Give it anyway', exact: true }).click();
   await pm.getByRole('button', { name: 'Approve the report', exact: true }).click();

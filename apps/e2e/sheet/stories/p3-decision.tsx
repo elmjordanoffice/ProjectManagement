@@ -11,9 +11,9 @@ type Got = ReturnType<typeof decisionOf>;
 function page(state: State, { who = 'layla', change, over = {}, press = [] }: { who?: Reader; change?: (of: Got) => Got; over?: Answers; press?: readonly RegExp[] } = {}) {
   const of = decisionOf(state, who);
   const answers = { ...readBy(who), ...changes, 'decisions.get': change ? change(of) : of, ...over };
-  return served({ at: `/plan/decisions/${of.decision.id}`, params: { id: of.decision.id }, answers }, function Pressed() {
+  return served({ at: `/run/decisions/${of.decision.id}`, params: { id: of.decision.id }, answers }, function Pressed() {
     usePressed(press);
-    return <DecisionPage space="plan" />;
+    return <DecisionPage />;
   });
 }
 
@@ -52,8 +52,8 @@ export default {
   coManager: page('asked', { who: 'hana' }),
   /** The sponsor, who answers it. */
   answer: page('asked', { who: 'omar' }),
-  approving: page('asked', { who: 'omar', press: [/^Approve|^الموافقة/] }),
-  notSent: page('asked', { who: 'omar', over: { 'sponsor.answer': new Refused('INTERNAL_SERVER_ERROR') }, press: [/^Approve|^الموافقة/] }),
+  approving: page('asked', { who: 'omar', press: [/^Approve|^اعتماد/] }),
+  notSent: page('asked', { who: 'omar', over: { 'sponsor.answer': new Refused('INTERNAL_SERVER_ERROR') }, press: [/^Approve|^اعتماد/, /^Send to|^إرساله إلى/] }),
   /** The project manager decides it. */
   own: page('mine'),
   discussed: page('mine', { over: { 'comments.list': thread } }),

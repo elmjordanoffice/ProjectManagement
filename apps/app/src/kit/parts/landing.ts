@@ -21,10 +21,25 @@ const places = new Map<string, Node[]>();
 const holders = new WeakSet<object>();
 const REACHED = 'a[href], button, input, textarea, select, [tabindex="0"]';
 /** Where the keyboard is on its way to, what it was on, and the headings it falls back to, the nearest first. */
-let wanted: { key: string | undefined; from: HTMLElement | null; headings: HTMLElement[]; asked: boolean } | null = null;
+let wanted: {
+  key: string | undefined;
+  from: HTMLElement | null;
+  headings: HTMLElement[];
+  asked: boolean;
+  /** It was in a panel. */
+  over: boolean;
+  /** It was the "Try again" of a part that didn't load: what stands around that part, the nearest first, and what other parts say. */
+  again: { around: HTMLElement[]; others: ReadonlySet<Element> } | null;
+  /** The heading that has the keyboard while that part is read. */
+  meanwhile?: HTMLElement;
+} | null = null;
 let falling: ReturnType<typeof setTimeout> | undefined;
 /** How long something may take to come in the place of what went, such as an answer the server keeps. */
 const COMES = 600;
+
+/** What a part that is on its way shows in its place, and what one that didn't load says there. */
+const COMING = '[data-testid="loading"]';
+const LOST = '[role="alert"]';
 
 const element = (node: unknown) => (isWeb ? (node as HTMLElement | null) : null);
 
@@ -92,21 +107,54 @@ function arrive(): boolean {
   return true;
 }
 
+/** What is around the words that something didn't load, where the keyboard was on the way to read it again. */
+function againOf(from: HTMLElement | null): NonNullable<typeof wanted>['again'] {
+  const words = from?.closest<HTMLElement>(LOST);
+  if (!words) return null;
+  const around: HTMLElement[] = [];
+  for (let part = words.parentElement; part; part = part.parentElement) around.push(part);
+  return { around, others: new Set(Array.from(document.querySelectorAll(LOST)).filter((one) => one !== words)) };
+}
+
 function want(key: string | undefined, from: HTMLElement | null, asked: boolean): void {
-  wanted = { key, from, headings: headingsBefore(from), asked };
+  wanted = { key, from, headings: headingsBefore(from), asked, over: !!from?.closest('[data-layer]'), again: againOf(from) };
   clearTimeout(falling);
   falling = setTimeout(fall, COMES);
 }
 
-/** Nothing came with its key. While a page is read again it has no heading at all, so its first is waited for. */
+/**
+ * Where the keyboard falls to: the nearest heading before what went. One panel may have taken the place of another by then,
+ * and what went in the first never leaves the keyboard on the page under the second, where Escape isn't heard as the panel's.
+ */
+function heads(): HTMLElement | undefined {
+  const left = wanted?.headings.filter(stands) ?? [];
+  const panel = wanted?.over ? Array.from(document.querySelectorAll('[data-layer] [role="dialog"]')).findLast(stands) : undefined;
+  if (panel) return left.find((heading) => panel.contains(heading)) ?? Array.from(panel.querySelectorAll<HTMLElement>('h1, h2, h3, [role="heading"]')).find(stands);
+  return left[0] ?? firstHeading();
+}
+
+/**
+ * Nothing came with its key. While a page is read again it may have no heading at all, so its first is waited for. A part that
+ * is read again is waited for too, on the heading over it: where it is lost once more, the keyboard goes on to the words that
+ * say so, unless somebody has moved it since.
+ */
 function fall(): void {
-  const heading = isWeb && lost() ? (wanted?.headings.find(stands) ?? firstHeading()) : null;
-  if (isWeb && lost() && !heading) {
-    falling = setTimeout(fall, COMES);
+  const meanwhile = wanted?.meanwhile;
+  const stays = !!meanwhile && document.activeElement === meanwhile;
+  if (!isWeb || !(lost() || stays)) {
+    wanted = null;
     return;
   }
-  wanted = null;
-  if (heading) putOn(heading);
+  const again = wanted?.again;
+  const part = again?.around.find(stands);
+  const says = part && Array.from(part.querySelectorAll<HTMLElement>(LOST)).find((words) => !again!.others.has(words) && stands(words));
+  const to = says ?? (stays ? meanwhile : heads());
+  const comes = !says && (!to || !!part?.querySelector(COMING));
+  if (comes) {
+    if (wanted) wanted = { ...wanted, ...(to ? { meanwhile: to } : null) };
+    falling = setTimeout(fall, COMES);
+  } else wanted = null;
+  if (to && !(stays && to === meanwhile)) putOn(to);
 }
 
 /** Moves the keyboard to what has a key, as soon as the page has drawn it. */

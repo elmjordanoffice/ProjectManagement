@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AiError, type AiSetup } from '@almodeer/ai';
 import { createPool, DEMO } from '@almodeer/db';
 import { parseDocument } from '@almodeer/documents';
-import { PLAN_KINDS } from '@almodeer/domain';
+import { dayIn, PLAN_KINDS } from '@almodeer/domain';
 import { messages, textDirection } from '@almodeer/i18n';
 import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
 import { roleUrl } from '../../../packages/db/scripts/env';
@@ -71,6 +71,10 @@ describe('drafting the plan set', () => {
     const list = await api('layla').plans.list.query({ projectId: P });
     if (!list.visible) throw new Error('hidden');
     expect(list.plans.filter((p) => p.fromRegister).map((p) => [p.kind, p.status])).toEqual([['stakeholders', 'none'], ['responsibilities', 'draft'], ['risks', 'none'], ['communication', 'none']]);
+    // Its first page says how much it holds, and then what.
+    const drawn = (await api('layla').shelf.covers.query({ projectId: P })).covers[list.plans.find((p) => p.kind === 'responsibilities')!.current!.id]!;
+    expect(drawn.lines.slice(0, 2)).toEqual([{ as: 'title', text: 'Responsibility matrix' }, { as: 'heading', text: '1 deliverable' }]);
+    expect(drawn.lines[2]!.text).not.toMatch(/, [RACI]$/);
   });
 
   it('without Deputy, every plan still gets the sections that come from the facts, the team and the Project plan', async () => {
@@ -361,6 +365,8 @@ describe('the second opinion and approval', () => {
   it('without Deputy, the second opinion is Almodeer’s checks alone', async () => {
     deputyOff();
     const risks = (await plan('layla', 'risks')).version!;
+    // Written on purpose while its register has nothing confirmed: its first page says so.
+    expect((await api('layla').shelf.covers.query({ projectId: P })).covers[risks.id]!.lines.at(-1)).toEqual({ as: 'heading', text: 'Nothing in it yet' });
     await api('layla').plans.challenge.mutate({ versionId: risks.id });
     const after = await plan('layla', 'risks');
     expect(after.review).toMatchObject({ status: 'succeeded', errorCode: 'not_configured' });
@@ -533,6 +539,14 @@ describe('kickoff drafts', () => {
     expect(await api('yousef').kickoff.state.query({ projectId: P })).toEqual({ visible: false });
   });
 
+  it('writes one in the client’s language when that is asked for, in the place of the one that was there', async () => {
+    await api('layla').kickoff.draft.mutate({ projectId: P, kind: 'kickoff_outline', language: 'ar' });
+    await built.worker.drain();
+    const state = await api('layla').kickoff.state.query({ projectId: P });
+    if (!state.visible) throw new Error('hidden');
+    expect(state.drafts.map((d) => d.draft!.outline?.language ?? d.draft!.email!.language)).toEqual(['ar', 'en']);
+  });
+
   it('the manager edits a draft; the project manager marks the email sent, and then it no longer changes', async () => {
     let state = await api('layla').kickoff.state.query({ projectId: P });
     if (!state.visible) throw new Error('hidden');
@@ -607,7 +621,9 @@ describe('readiness', () => {
     await expect(api('layla').readiness.moveStage.mutate({ projectId: P, stage: 'planning', rowVersion: r.rowVersion - 1 })).rejects.toSatisfy((e) => code(e) === 'CONFLICT');
     await api('layla').readiness.moveStage.mutate({ projectId: P, stage: 'planning', rowVersion: r.rowVersion });
     const after = await api('layla').readiness.get.query({ projectId: P });
-    expect(after.visible && after).toMatchObject({ stage: 'planning', monitoring: true });
+    // Starting up is behind it, with the project's day it was moved on.
+    expect(r.stagesLeft).toEqual([]);
+    expect(after.visible && after).toMatchObject({ stage: 'planning', monitoring: true, stagesLeft: [{ stage: 'initiating', on: dayIn('Asia/Riyadh', new Date()) }] });
     expect(await ready('layla')).toEqual([]);
   });
 });

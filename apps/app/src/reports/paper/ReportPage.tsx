@@ -11,6 +11,7 @@ import { daysLate, deputyDoneWords, formatDate, interpolate, personName, plurali
 import { Act, Acts, BackTo, Brief, Loading, NotLoaded, NotSaved, NotShared, Panel, Paper, Tool, useInFrame, useLanding, useLook, useTell, Words } from '../../kit';
 import { PaperMore, PaperSteps, useSpots, type PaperStep } from '../../kit/sheet';
 import { Menu } from '../../kit/parts/Menu';
+import type { MenuWay } from '../../kit/parts/contract';
 import { useSaidPanel } from '../../conversation/SaidOf';
 import { useShut } from '../../state/goOn';
 import { DotsThreeIcon } from '../../ui/icons';
@@ -58,7 +59,7 @@ export function ReportPage({ id }: { id: string }) {
           <Loading blocks={[{ kind: 'title' }, { kind: 'words', count: 5 }]} />
         </Paper>
       );
-    return <Brief name={name} back={<BackTo {...back} />} top={errorCode(read.error) === 'notFound' ? <NotShared back={back} /> : <NotLoaded error={read.error} onRetry={() => void read.refetch()} />} />;
+    return <Brief name={name} back={<BackTo {...back} />} waiting top={errorCode(read.error) === 'notFound' ? <NotShared back={back} /> : <NotLoaded error={read.error} onRetry={() => void read.refetch()} />} />;
   }
   const laid = page.laid.find((l) => l.language === (chosen ?? locale)) ?? page.laid[0]!;
   if (today && page.status === 'sent' && (page.view === 'manager' || page.live))
@@ -76,10 +77,16 @@ interface Shown {
 
 const figuresOf = (laid: LaidReport): Map<string, LaidFigure> => new Map(laid.blocks.flatMap((b) => b.figures.map((f) => [f.key, f] as const)));
 
+/** With larger letters a phone's bar has room for the report's name and one more thing: its languages are then behind the dots. */
+const isTight = (layout: ReturnType<typeof useLook>['layout'], scale: number) => layout === 'phone' && scale > 1.4;
+const inLanguages = (locale: Locale, { language, languages, onLanguage }: { language: Locale } & Pick<Shown, 'languages' | 'onLanguage'>): MenuWay[] =>
+  languages.length > 1 ? (['en', 'ar'] as const).map((id) => ({ words: reportPaperWords(locale).languages[id], on: language === id, onPress: () => onLanguage(id) })) : [];
+
 /** Whoever it was given to: the copy as it was approved, and, for our own side, what the records say today. */
 function ToRead({ page, name, laid, languages, onLanguage }: { page: Extract<Served, { view: 'shared' }> } & Shown) {
-  const { locale } = useLook();
+  const { locale, layout, scale } = useLook();
   const words = reportPaperWords(locale);
+  const tight = isTight(layout, scale);
   const { org, project, projectRole } = useSession();
   const tasks = useTaskSheet();
   const [talk, setTalk] = useState(false);
@@ -102,8 +109,8 @@ function ToRead({ page, name, laid, languages, onLanguage }: { page: Extract<Ser
         label={laid.title}
         end={
           <>
-            <InLanguage label={words.language} language={laid.language} languages={languages} onLanguage={onLanguage} />
-            <PaperMore groups={[[...(speaks && opens ? [{ words: words.menu.talk, onPress: () => setTalk(true) }] : []), ...conversation.ways]]} />
+            {tight ? null : <InLanguage label={words.language} language={laid.language} languages={languages} onLanguage={onLanguage} />}
+            <PaperMore groups={[tight ? inLanguages(locale, { language: laid.language, languages, onLanguage }) : [], [...(speaks && opens ? [{ words: words.menu.talk, onPress: () => setTalk(true) }] : []), ...conversation.ways]]} />
           </>
         }
         aside={
@@ -122,7 +129,7 @@ function ToRead({ page, name, laid, languages, onLanguage }: { page: Extract<Ser
           </View>
         }
       >
-        <ReportSheet sheet={sheetOfLaid(laid, page.words[laid.language])} from={org.name} project={project?.name ?? ''} to={toOf(laid.language, page)} foot={reportPaperWords(laid.language).sheet.copy} opens={opens} />
+        <ReportSheet sheet={sheetOfLaid(laid, page.words[laid.language])} from={org.name} logo={page.logo} project={project?.name ?? ''} to={toOf(laid.language, page)} foot={reportPaperWords(laid.language).sheet.copy} opens={opens} />
       </Paper>
       {talk && project ? (
         <Panel open onClose={() => setTalk(false)} title={words.talk}>
@@ -199,8 +206,7 @@ function Managed({ page, name, laid, languages, onLanguage }: { page: ManagedRep
   const words = reportPaperWords(locale);
   const { org, project, projectRole } = useSession();
   const phone = layout === 'phone';
-  // With larger letters a phone's bar has room for the report's name and one more thing.
-  const tight = phone && scale > 1.4;
+  const tight = isTight(layout, scale);
   const readOnly = !!project?.archivedOn;
   const manager = useProjectManager();
   const steps = useReportSteps(page);
@@ -265,7 +271,7 @@ function Managed({ page, name, laid, languages, onLanguage }: { page: ManagedRep
   const more = (
     <PaperMore
       groups={[
-        tight && languages.length > 1 ? (['en', 'ar'] as const).map((id) => ({ words: words.languages[id], on: laid.language === id, onPress: () => onLanguage(id) })) : [],
+        tight ? inLanguages(locale, { language: laid.language, languages, onLanguage }) : [],
         [
           ...(edits ? [{ words: words.menu.add, onPress: () => setOpen({ is: 'add' }) }, { words: words.menu.fresh, onPress: () => steps.fresh.mutate(undefined, { onSuccess: () => tell(words.told.fresh) }) }] : []),
           ...(page.actions.deliver ? [{ words: words.menu.links, onPress: () => setOpen({ is: 'links' }) }] : []),
@@ -327,12 +333,14 @@ function Managed({ page, name, laid, languages, onLanguage }: { page: ManagedRep
         <ReportSheet
           sheet={sheet}
           from={org.name}
+          logo={page.logo}
           project={project?.name ?? ''}
           to={toOf(laid.language, page)}
           foot={page.approvedBy && page.approvedOn ? interpolate(reportPaperWords(laid.language).sheet.approved, { name: personName(laid.language, page.approvedBy), date: formatDate(laid.language, page.approvedOn, 'long') }) : reportPaperWords(laid.language).sheet.draft}
           opens={{ can: (key) => figures.has(key), open: (key) => setOpen({ is: 'figure', key }) }}
           noteOf={noteOf}
           headOf={edits ? heads : undefined}
+          heldOf={draft ? (key) => (settling.waits.includes(key) ? (settling.asides.get(key) ?? null) : null) : undefined}
           asideKeys={draft ? [...laid.blocks.filter((b) => b.leftOut).map((b) => b.key), ...page.removed.map((r) => r.key)] : []}
           spot={spots.spot}
         />

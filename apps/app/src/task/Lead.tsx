@@ -8,7 +8,7 @@ import { Target } from '../kit/Target';
 import { Words } from '../kit/Words';
 import { usePlanActions } from '../plan/actions';
 import { landingPatch } from '../plan/due';
-import { standingOf } from '../schedule/work';
+import { pastDates, standingOf } from '../schedule/work';
 import { Icon } from '../ui/Icon';
 import { CaretDownIcon } from '../ui/icons';
 import { Stone } from '../drawings/marks';
@@ -18,7 +18,7 @@ import { Question } from './Question';
 import { ThenRows } from './ThenRows';
 import { useAnswer } from './useAnswer';
 import { useTaskPage } from './useTask';
-import { ownersOf, pastDates, sayingOf, toRecord } from './view';
+import { ownersOf, sayingOf, toRecord } from './view';
 
 /** Who has it, and how late it is. A press shows them all, with how full their weeks are. */
 export function PersonRow() {
@@ -26,11 +26,20 @@ export function PersonRow() {
   const { w, owners, task, c, canEdit, go, lead, today } = useTaskPage();
   const names = w.names(owners.map((o) => o.name));
   const [first] = owners;
-  const late = task.late && c ? pastDates(today, c.otherDue ? [c.due, c.otherDue] : [c.due], w, task.milestone) : null;
+  const late = task.late && c ? pastDates(today, c.otherDue ? [c.due, c.otherDue] : [c.due], w.schedule, task.milestone) : null;
   // What was said of a day to come no longer matters once it is delivered.
-  const said = task.delivered ? [] : owners.map((o) => ({ o, words: sayingOf(o, today, w) })).filter((x) => x.words !== null);
+  const said =
+    task.delivered || lead === 'lands'
+      ? []
+      : owners.flatMap((o) => {
+          const words = sayingOf(o, today, w);
+          return words === null ? [] : [{ id: o.id, words: owners.length > 1 ? `${w.record(o.name)}: ${words}` : words }];
+        });
   const large = scale >= LARGE;
-  const heard = heardAs(owners.length ? w.fill(canEdit ? w.who.change : w.who.see, { names }) : w.who.nobody);
+  const press = owners.length ? w.fill(canEdit ? w.who.change : w.who.see, { names }) : w.who.nobody;
+  // What stands under the names in the same button is read after them, as sentences of its own.
+  const under = [...said.map(({ words }) => words), ...(large && late ? [late] : [])];
+  const heard = heardAs([press, ...under].join('. '), under.length ? `${press}.` : press);
   const end = late ? (
     <Words weight="600" tone="lateInk" align={large ? undefined : 'end'}>
       {late}
@@ -50,13 +59,11 @@ export function PersonRow() {
                 </Words>
                 {owners.length || canEdit ? <Icon icon={CaretDownIcon} weight="bold" size={12} color={colour.mute} /> : null}
               </View>
-              {lead === 'lands'
-                ? null
-                : said.map(({ o, words }) => (
-                    <Words key={o.id} as="note" tone="mute">
-                      {owners.length > 1 ? `${w.record(o.name)}: ${words}` : words}
-                    </Words>
-                  ))}
+              {said.map(({ id, words }) => (
+                <Words key={id} as="note" tone="mute">
+                  {words}
+                </Words>
+              ))}
               {large ? end : null}
             </View>
           </>
@@ -178,7 +185,7 @@ function Lands() {
   const { given, undo } = useAnswer(mine ?? toRecord(owners, canEdit)[0] ?? null);
   const l = w.lands;
   const on = c!.expectedOn!;
-  const late = pastDates(on, c!.otherDue ? [c!.due, c!.otherDue] : [c!.due], w, task.milestone);
+  const late = pastDates(on, c!.otherDue ? [c!.due, c!.otherDue] : [c!.due], w.schedule, task.milestone);
   const by = owners.find((o) => o.expectedOn === on) ?? owners[0]!;
   const manager = data?.people.find((p) => p.id === data.managerPersonId)?.name;
   const justSaid = given?.expectedOn === on;

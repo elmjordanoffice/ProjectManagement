@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PlanContent } from '@almodeer/domain';
 import type { Point } from './data';
-import { filledIn, pointCards, promised, roundBlank, theNumber, wordsFor } from './points';
+import { filledIn, pointCards, promised, roundBlank, theNumber, toRegister, wordsFor } from './points';
 
 const entry = { origin: 'deputy' as const, refs: [], why: null, check: null };
 const content = {
@@ -21,6 +21,18 @@ const point = (id: string, over: Partial<Point>): Point => ({ id, rowVersion: 1,
 const gap = (id: string, entryId: string) => point(id, { origin: 'check', section: 'deliverables', code: 'deliverable_without_acceptance', entryId, weakness: null });
 
 describe('the second opinion beside a plan', () => {
+  it('leads to the register once, and to a risk or a person from its own note', () => {
+    const row = (id: string) => ({ id, activity: id, cells: {}, ...entry });
+    const matrix = { language: 'en', sections: { matrix: { block: 'matrix', columns: [], rows: [row('r1'), row('r2')] } } } as unknown as PlanContent;
+    const lacks = (id: string, entryId: string, over: Partial<Point> = {}) => point(id, { origin: 'check', section: 'matrix', code: 'row_without_accountable', entryId, ...over });
+    const cards = pointCards('responsibilities', matrix, [lacks('c1', 'r1'), lacks('c2', 'r2'), point('p1', { section: 'matrix' })], true);
+    const by = toRegister('responsibilities', cards);
+    expect(cards.map((c) => [c.id, c.asks, c.id === by])).toEqual([['matrix.row_without_accountable', 'register', true], ['p1', 'register', false]]);
+    expect(toRegister('responsibilities', pointCards('responsibilities', matrix, [lacks('c1', 'r1', { response: 'dismissed' })], true))).toBeNull();
+    const register = { language: 'en', sections: { register: { block: 'table', rows: [{ id: 'k1', cells: {}, ...entry }] } } } as unknown as PlanContent;
+    expect(toRegister('risks', pointCards('risks', register, [point('p2', { section: 'register', entryId: 'k1' })], true))).toBeNull();
+  });
+
   it('puts checks of one kind in one section on one card, in the sheet’s own order', () => {
     const cards = pointCards('scope', content, [gap('c1', 'd1'), gap('c2', 'd2'), point('p1', { section: 'acceptance' }), point('p2', { section: 'included', words: 'Three' }), point('p3', { origin: 'check', section: 'included', entryId: 'i2', code: 'number_not_in_sources' })], false);
     expect(cards.map((c) => [c.id, c.asks, c.open])).toEqual([

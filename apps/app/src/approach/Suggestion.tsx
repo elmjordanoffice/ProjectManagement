@@ -30,6 +30,8 @@ export function Choosing({ data, onChosen }: { data: ApproachView; onChosen: (wo
   const { busy, error, save } = useSaving();
   const { latest = null } = data.suggestion ?? {};
   const suggested = latest?.state === 'suggested' ? latest.choice : null;
+  // What the reasons above speak for comes first.
+  const offered = suggested ? [suggested, ...APPROACH_CHOICES.filter((choice) => choice !== suggested)] : APPROACH_CHOICES;
   const choose = (choice: ApproachChoice) => () =>
     save(async () => {
       await client.approach.choose.mutate({ projectId: project!.id, choice, version: data.projectVersion, language: locale }).finally(refresh);
@@ -48,7 +50,7 @@ export function Choosing({ data, onChosen }: { data: ApproachView; onChosen: (wo
           </View>
         </View>
         <View role="list" aria-label={w.howTheWorkWillRun}>
-          {APPROACH_CHOICES.map((choice) => {
+          {offered.map((choice) => {
             const name = approachName(locale, choice);
             return (
               <View key={choice} role="listitem" style={{ borderTopWidth: 1, borderColor: c.hair }}>

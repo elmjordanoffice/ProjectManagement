@@ -29,7 +29,7 @@ export function reviewPageWords(locale: Locale, today: string) {
   const { comma, date } = dayWords(locale, today);
   const plural = (forms: Plural, n: number, more?: Record<string, string>) => pluralise(locale, forms, n, more);
   const stands = (turn: Turn, days: number) => (days === 0 ? turn.on : plural(days > 0 ? turn.after : turn.before, Math.abs(days)));
-  const { workLate, stands: dateStands } = chainWords(locale, today);
+  const { late: lateBy } = chainWords(locale, today);
   return {
     ...w,
     date,
@@ -50,7 +50,7 @@ export function reviewPageWords(locale: Locale, today: string) {
      */
     noSign: (late: { on: string; days: number } | null, milestone: boolean): { before: string; late?: string; after?: string } =>
       late
-        ? { before: `${w.signs.noSign.said}${comma}`, late: milestone ? dateStands(late.days).words : workLate(late.days), ...(late.on === today ? {} : { after: interpolate(w.signs.noSign.by, { date: date(late.on) }) }) }
+        ? { before: `${w.signs.noSign.said}${comma}`, late: lateBy(late.days, milestone), ...(late.on === today ? {} : { after: interpolate(w.signs.noSign.by, { date: date(late.on) }) }) }
         : { before: w.signs.noSign.came },
     allOf: (n: number) => interpolate(w.signs.all, { count: formatNumber(locale, n) }),
     heldDue: (on: string) => interpolate(w.held.due, { date: date(on) }),

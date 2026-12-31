@@ -98,6 +98,29 @@ export async function mustReadDecision(tx: Tx, id: string): Promise<DecisionRow>
   return row;
 }
 
+/**
+ * Who reads a decision besides the project's managers, by name: the rule the table itself is read by (`decision_select`,
+ * migration 0026), asked of everyone on the project instead of the one who reads. A manager is told it before they decide.
+ */
+export async function otherReaders(tx: Tx, row: Pick<DecisionRow, 'id' | 'project_id'>): Promise<string[]> {
+  return (
+    await tx.execute<{ name: string }>(
+      sql`select reader.name
+          from decision d
+          join project_member pm on pm.project_id = d.project_id and pm.access_ended_at is null and pm.role in ('team', 'sponsor')
+          join membership m on m.org_id = pm.org_id and m.user_id = pm.user_id and m.role <> 'guest'
+          join lateral (select pe.id, pe.name from person pe where pe.project_id = pm.project_id and pe.user_id = pm.user_id
+                        order by (pe.id = pm.person_id) desc nulls last, pe.id limit 1) reader on true
+          where d.id = ${row.id} and d.project_id = ${row.project_id} and d.kind <> 'request'
+            and (((pm.role = 'team' or d.kind <> 'slip')
+                  and exists (select 1 from person pe where pe.id = any (d.involved_person_ids || d.agreed_with_person_ids) and pe.user_id = pm.user_id))
+                 or (pm.role = 'sponsor' and d.asked_at is not null
+                     and exists (select 1 from person pe where pe.id = d.addressed_to_person_id and pe.user_id = pm.user_id)))
+          order by reader.name, reader.id`,
+    )
+  ).rows.map((r) => r.name);
+}
+
 export function optionsOf(row: Pick<DecisionRow, 'options'>): DecisionOption[] {
   const parsed = DecisionOptionsSchema.safeParse(row.options);
   return parsed.success ? parsed.data : [];

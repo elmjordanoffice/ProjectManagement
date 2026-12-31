@@ -36,6 +36,7 @@ function seen(of: BenefitGiven, more: Partial<BenefitSeen> = {}, today = TODAY):
     gap: null,
     excused: null,
     letterKept: keptKey('layla', 'none', `letter.benefit.${row.id}`),
+    liveBy: null,
     ...more,
   };
 }
@@ -66,7 +67,8 @@ const stories: Stories = {
   missed: show({ ...CALLS, targetDate: '2027-02-28' }),
   /** Its target's date came and nobody recorded that month: the last value says no more than its own month. */
   awaited: show(CALLS, {}, null, '2027-05-03'),
-  before: show({ ...CALLS, ...later }),
+  before: show({ ...CALLS, ...later }, { liveBy: '2027-08-31' }),
+  'before-unset': show({ ...unset, owner: 'omar', start: { kind: 'go_live' }, targetDate: null, words: { measure: 'Appointments missed without notice, a month.' } }, { liveBy: '2027-08-31' }),
   undated: show({ ...CALLS, ...later, start: { kind: 'go_live', undated: true } }),
   unset: show(unset, { gap }),
   excused: show(unset, { excused }),
@@ -88,5 +90,6 @@ const stories: Stories = {
   loading: page(<BenefitWaiting failed={null} onRetry={() => {}} />),
   failed: page(<BenefitWaiting failed={new Error('offline')} onRetry={() => {}} />),
   gone: page(<BenefitWaiting failed={null} gone onRetry={() => {}} />),
+  refused: page(<BenefitWaiting failed={null} gone lists={false} onRetry={() => {}} />),
 };
 export default stories;

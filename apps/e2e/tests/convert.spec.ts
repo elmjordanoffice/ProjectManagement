@@ -76,7 +76,7 @@ test('F18: Jabal Sahr from Step by step to Mixed and back, everything as it was,
   sheet = page.getByRole('dialog', { name: 'Way of working' });
   await sheet.getByRole('radio', { name: /^Step by step/ }).check();
   await expect(sheet.getByTestId('convert-preview').getByText(BOOKING, { exact: true })).toBeVisible();
-  await expect(sheet.getByText('Sprint 1 ends before it starts.')).toBeVisible();
+  await expect(sheet.getByText('Sprints 1 to 3 end before they start.')).toBeVisible();
   await sheet.getByRole('button', { name: 'Change to Step by step' }).click();
   await expect(page.getByText(/^From Mixed to Step by step, on 10\sMarch\s2027 by Layla Haddad/)).toBeVisible();
 
@@ -87,11 +87,14 @@ test('F18: Jabal Sahr from Step by step to Mixed and back, everything as it was,
   await page.goto('/run/tasks?view=list');
   const kept = page.getByTestId('kept-sprints');
   await expect(kept.getByText('From when the project worked in sprints')).toBeVisible();
-  await kept.getByText(/^Sprint 1/).first().click();
-  const record = page.getByRole('dialog');
-  // Read-only, said once; a sprint the conversion ended before it started says so, with the conversion's day.
-  await expect(record.getByText('Kept as it was, to read. Nothing here changes.')).toBeVisible();
-  await expect(record.getByText('Not started: the work changed to Step by step on 10 March 2027.')).toBeVisible();
+  // Read-only, said once; the sprints the conversion ended before they started say so, with the conversion's day, and
+  // hold nothing to open.
+  await expect(kept.getByText('Kept as they were, to read. Nothing here changes.')).toBeVisible();
+  const ended = kept.getByRole('listitem');
+  await expect(ended).toHaveCount(1);
+  await expect(ended.getByText(/^Sprints\s1\sto\s3\s·\s14\sMarch/).first()).toBeVisible();
+  await expect(ended.getByText('Not started: the work changed to Step by step on 10 March 2027.').first()).toBeVisible();
+  await expect(kept.getByRole('button')).toHaveCount(0);
   await expectAccessible(page);
   await page.context().close();
 });

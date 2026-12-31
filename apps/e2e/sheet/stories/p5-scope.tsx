@@ -2,13 +2,12 @@ import type { ReactNode } from 'react';
 import type { FindClause } from '@/contract/byHand/useClause';
 import { PassageList } from '@/contract/FromClause';
 import { ClauseSources } from '@/registers/clauses';
-import { NotLoaded, Loading } from '@/kit';
 import { ChangesTable } from '@/registers/scope/ChangesTable';
 import { ChangesView, type ChangesViewProps } from '@/registers/scope/ChangesView';
 import { composeEdge, composeScope, type ScopeReads } from '@/registers/scope/compose';
 import type { ChangesActs, ChangesSeen, ScopeActs } from '@/registers/scope/contract';
 import { ReaderChecks } from '@/registers/scope/ReaderChecks';
-import { ScopeFrame, type ScopeViews } from '@/registers/scope/ScopeFrame';
+import { ScopeWaiting, type ScopeViews } from '@/registers/scope/ScopeFrame';
 import { ScopeTable } from '@/registers/scope/ScopeTable';
 import { ScopeView, type ScopeViewProps } from '@/registers/scope/ScopeView';
 import { byHand, check, contract, dates, deliverables, deliveredWork, excusedGap, gaps, ITEMS, linked, openGap, reads, request, TEST, TITLE, TODAY } from '@/registers/scope/test/qamar';
@@ -132,8 +131,8 @@ const stories: Stories = {
   'link-none': scope(ALONE, { opens: { is: 'link', id: 'handbook' } }),
   'none-archived': scope({ ...NOTHING, readOnly: true }, { contract: 'none' }),
   archived: scope({ ...underway, readOnly: true }),
-  loading: page(<ScopeFrame views={views('deliverables')} top={<Loading blocks={[{ kind: 'large' }, { kind: 'button' }, { kind: 'rows', count: 5 }]} />} />),
-  failed: page(<ScopeFrame views={views('deliverables')} top={<NotLoaded error={new Error('x')} onRetry={() => {}} />} />),
+  loading: page(<ScopeWaiting views={views('deliverables')} failed={null} onRetry={() => {}} />),
+  failed: page(<ScopeWaiting views={views('deliverables')} failed={new Error('x')} onRetry={() => {}} />),
   table: page(<ScopeTable seen={composeScope(reads(underway))} acts={ACTS} find={Find} back="/plan/scope" />),
   one: scope(underway, { opens: { is: 'one', id: 'uat' } }),
   'one-new': scope({}, { opens: { is: 'one', id: 'design' } }),

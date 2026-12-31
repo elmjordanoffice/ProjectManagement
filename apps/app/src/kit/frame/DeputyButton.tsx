@@ -1,10 +1,10 @@
 import { useId } from 'react';
 import { View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { corner, glow, stoneLight, tileColours } from '@almodeer/tokens';
+import { corner, glow, stoneGround, stoneLight, tileColours } from '@almodeer/tokens';
 import { frameWords, spokenCount } from '@almodeer/i18n';
 import { DeputyStone } from '../../ui/DeputyStone';
-import { domProps } from '../../ui/web';
+import { domProps, isWeb } from '../../ui/web';
 import { edge } from '../edge';
 import { useLook } from '../look';
 import { Target } from '../Target';
@@ -78,7 +78,7 @@ export function DeputyButton({ form, waiting, opened, onOpen }: { form: 'row' | 
       style={
         row
           ? { minHeight: 44, paddingHorizontal: 14.5, flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: EDGE_RADIUS }
-          : { width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', ...(form === 'rail' ? { backgroundColor: stands, boxShadow: lift } : { backgroundImage: stoneLight[appearance] }) }
+          : { width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', ...(form === 'rail' ? { backgroundColor: stands, boxShadow: lift } : { backgroundImage: (isWeb ? stoneLight : stoneGround)[appearance] }) }
       }
     >
       {row ? <Edge /> : null}

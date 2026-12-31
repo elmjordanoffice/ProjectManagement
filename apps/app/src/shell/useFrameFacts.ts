@@ -3,10 +3,9 @@
  * space and page is navOrder's to say, and the number on Today is how many matters the server counts (matters/data.ts).
  */
 import { useEffect, useMemo } from 'react';
-import { usePathname } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { runsProject } from '@almodeer/domain';
 import { pluralise, type Messages } from '@almodeer/i18n';
+import { usePathname } from '../lib/here';
 import type { FrameFacts, PageLink, Space } from '../kit';
 import { useBenefitsDue } from '../benefits/data';
 import { KNOWLEDGE_HOME } from '../knowledge/place';
@@ -22,8 +21,7 @@ import { initialsOf } from '../ui';
 import { BookOpenTextIcon, BuildingsIcon, SquaresFourIcon } from '../ui/icons';
 import { sparing, STILL, useHeading } from './ahead';
 import { aroundOf, countedOf, goLiveOf, hereOf, spacesOf, type WentLive } from './frameFacts';
-import { PAGES, useAllProjectsShown, useInOrganisation, useNav } from './nav';
-import { groupsOf, REHEARSAL } from './navOrder';
+import { useAllProjectsShown, useInOrganisation, useNav } from './nav';
 import { useSpaces } from './usePlaces';
 
 /** A client's or a vendor's representative, who has no Deputy and reads no forecast. */
@@ -55,9 +53,9 @@ function useOrganisationSpaces(): Space[] {
     const w = m.projects.organisation;
     return [
       ...(offered.includes('projects')
-        ? [{ id: 'projects', words: w.pages.projects, href: ORG_PAGE_HREF.projects, icon: SquaresFourIcon, groups: running.length ? [running.map((p) => ({ id: p.id, words: p.name, href: `${ORG_PAGE_HREF.projects}/${p.id}`, record: true }))] : [] }]
+        ? [{ id: 'projects', words: w.pages.projects, href: ORG_PAGE_HREF.projects, icon: SquaresFourIcon, pages: running.map((p) => ({ id: p.id, words: p.name, href: `${ORG_PAGE_HREF.projects}/${p.id}`, record: true })) }]
         : []),
-      ...(pages.length ? [{ id: 'organisation', words: w.title, href: ORGANISATION_HOME, icon: BuildingsIcon, groups: [pages.map((id) => ({ id, words: w.pages[id], href: ORG_PAGE_HREF[id] }))] }] : []),
+      ...(pages.length ? [{ id: 'organisation', words: w.title, href: ORGANISATION_HOME, icon: BuildingsIcon, pages: pages.map((id) => ({ id, words: w.pages[id], href: ORG_PAGE_HREF[id] })) }] : []),
     ];
   }, [m, orgRole, projects]);
 }
@@ -65,18 +63,15 @@ function useOrganisationSpaces(): Space[] {
 /** The project's spaces and their pages; under Today, while it is every project's, those projects. */
 function useProjectSpaces(allShown: boolean): Space[] {
   const { m } = useTheme();
-  const { projectRole, held, setProject } = useSession();
+  const { held, setProject } = useSession();
   const { spaces } = useNav();
-  const manages = runsProject(projectRole);
   return useMemo(() => {
     const projects: PageLink[] = held.projects.map((p) => ({ id: p.id, words: p.name, onPress: () => setProject(p.id), record: true }));
-    return spaces.map(({ key, icon, label, href, pages }): Space => {
-      const own = groupsOf(key, pages.map((p) => p.key), manages).map((group) =>
-        group.map((page): PageLink => (page === 'rehearsal' ? { id: page, words: m.rehearsal.title, href: REHEARSAL } : { id: page, words: PAGES[page].label(m), href: PAGES[page].href })),
-      );
-      return { id: key, words: label(m), href, icon, groups: key !== 'today' ? own : allShown ? [projects] : [] };
+    return spaces.map(({ key, icon, label, href, lines }): Space => {
+      const own = lines.map((page): PageLink => ({ id: page.key, words: page.label(m), href: page.href }));
+      return { id: key, words: label(m), href, icon, pages: key !== 'today' ? own : allShown ? projects : [] };
     });
-  }, [m, spaces, manages, allShown, held.projects, setProject]);
+  }, [m, spaces, allShown, held.projects, setProject]);
 }
 
 /** How many things need the person on what the frame's head names; 0 until every project has answered, so that no smaller number is shown first. One that couldn't be read isn't counted, here or on the page, which says so. */
@@ -88,15 +83,16 @@ function useNeeds(): number {
   return reads.some((read) => read.isPending) ? 0 : reads.reduce((n, read) => n + (read.data?.matters.length ?? 0), due);
 }
 
-/** Go-live's dates for the project open. Whoever reads no forecast asks whether it is live. */
-function useGoLive(): ReturnType<typeof goLiveOf> {
+/** Go-live's dates for the project open, and whether they are on their way. Whoever reads no forecast asks whether it is live. */
+function useGoLive(): { goLive: ReturnType<typeof goLiveOf>; coming: boolean } {
   const { project } = useSession();
-  const details = useProject().data;
+  const { data: details, isLoading: opening } = useProject();
   const { finish, loading } = useFinish(project?.id);
   const asks = !!project && !loading && !finish;
   const { data, isLoading } = useQuery(useTRPC().status.finishes.queryOptions(undefined, { enabled: asks }));
   const live: WentLive = data?.find((p) => p.projectId === project?.id)?.live ?? null;
-  return useMemo(() => (details && !loading && !(asks && isLoading) ? goLiveOf(finish, live, details) : null), [details, loading, asks, isLoading, finish, live]);
+  const coming = opening || loading || (asks && isLoading);
+  return useMemo(() => ({ goLive: details && !coming ? goLiveOf(finish, live, details) : null, coming }), [details, coming, finish, live]);
 }
 
 /**
@@ -127,7 +123,7 @@ export function useFrameFacts(waiting: number): FrameFacts {
   const guest = useGuest();
   const invited = useInvited();
   const needs = useNeeds();
-  const goLive = useGoLive();
+  const { goLive, coming } = useGoLive();
   const running = projectsFailed ? null : projects.filter((p) => !p.archivedOn).length;
   const organisation = useOrganisationSpaces();
   const own = useProjectSpaces(allShown);
@@ -143,6 +139,7 @@ export function useFrameFacts(waiting: number): FrameFacts {
         held: held.projects.length,
         project: project ? { name: project.name, initials: initialsOf(project.name) } : null,
         goLive,
+        coming,
         org: { name: orgName(m, org), projects: running },
       }),
       spaces: spaces.map((space) => ({ ...space, last: lastIn(space.id) ?? undefined })),
@@ -154,5 +151,5 @@ export function useFrameFacts(waiting: number): FrameFacts {
       me: { name: me.user.name, initials: initialsOf(me.user.name), side: 'you' },
       invited,
     };
-  }, [m, me.user.name, org, orgRole, project, running, loading, held.projects.length, inOrganisation, allShown, guest, invited, needs, goLive, spaces, here, lastIn, waiting]);
+  }, [m, me.user.name, org, orgRole, project, running, loading, held.projects.length, inOrganisation, allShown, guest, invited, needs, goLive, coming, spaces, here, lastIn, waiting]);
 }

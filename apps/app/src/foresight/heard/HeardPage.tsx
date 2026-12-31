@@ -2,8 +2,9 @@ import { useMemo, useState, type ComponentRef, type ReactNode } from 'react';
 import { View, type Text } from 'react-native';
 import { Redirect, useLocalSearchParams, type Href } from 'expo-router';
 import type { AppRouterOutputs } from '@almodeer/server/router';
-import { headlines, heardWords, partsWords, type HeardHow, type HeardWords } from '@almodeer/i18n';
+import { headlines, heardWords, partsWords, waitWords, type HeardHow, type HeardWords } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
+import { CommitmentsViews } from '../../commitments/page/CommitmentsViews';
 import { Silence } from '../../drawings';
 import { Brought } from '../../drafts/Brought';
 import { useForm } from '../../drafts/useDraft';
@@ -28,14 +29,14 @@ const LINE = 500;
 const ICONS: Record<NotHeardLine['kind'], IconComponent> = { party: BuildingsIcon, commitment: ListChecksIcon, review: ClipboardTextIcon, reply: EnvelopeSimpleIcon, dependency: LinkSimpleIcon, duty: ScrollIcon, risk: WarningIcon };
 
 /**
- * Not heard yet (docs/foresight.md section 8), for the project's managers: what word was expected on by now, each with the
- * days without one drawn, the ways to ask for it, and two ways to settle it. Every line is a record or a company, never a
- * person, and what is late is the thing that was needed. Under it, what others owe next.
+ * Commitments → Not heard yet (docs/foresight.md section 8), for the project's managers alone: what word was expected on by now, each with the
+ * days without one drawn, the ways to ask for it, and two ways to settle it with one press. Every line is a record or a
+ * company, never a person, and silence is said in ink, because it isn't lateness. Under it, what others owe next.
  */
 export function HeardPage() {
-  const { m } = useLook();
+  const { locale, m } = useLook();
   const { managing, query } = useNotHeard();
-  const name = m.notHeard.title;
+  const name = waitWords(locale, '').title;
   useInFrame({ name, back: { words: m.nav.spaces.run, href: '/run' } });
   if (!managing) return <Redirect href={'/run' as Href} />;
   if (query.data) return <TheSilences list={query.data} name={name} />;
@@ -43,6 +44,7 @@ export function HeardPage() {
     <Brief
       name={name}
       waiting
+      views={<CommitmentsViews shown="heard" />}
       top={query.isError ? <NotLoaded error={query.error} onRetry={() => void query.refetch()} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'title' }, { kind: 'drawing', height: 110 }, { kind: 'button' }]} />}
     />
   );
@@ -63,7 +65,7 @@ interface Page {
 }
 
 function TheSilences({ list, name }: { list: List; name: string }) {
-  const { locale, layout } = useLook();
+  const { locale } = useLook();
   const { party } = useLocalSearchParams<{ party?: string }>();
   const { project, projectRole } = useSession();
   const sheet = useTaskSheet();
@@ -100,15 +102,9 @@ function TheSilences({ list, name }: { list: List; name: string }) {
   const said =
     says.is === 'silent' ? unheard.silent(words, { days: says.days }) : says.is === 'clear' ? unheard.clear(words) : says.more ? unheard.waitsMore(words, { n: says.n, more: says.more.n, by: says.more.by }) : unheard.waits(words, { n: says.n });
   return (
-    <Brief name={name} top={<LargeThing says={said} />}>
-      {all.length ? (
-        <Band near>
-          <View style={{ marginTop: layout === 'phone' ? 0 : 12 }}>
-            <Matters all={all} page={page} leads={leads} />
-          </View>
-        </Band>
-      ) : null}
-      <Band ground="quiet">
+    <Brief name={name} top={<LargeThing says={said} />} views={<CommitmentsViews shown="heard" />}>
+      <Matters all={all} page={page} leads={leads} />
+      <Band>
         {next.length ? (
           <View style={{ maxWidth: 860 }}>
             <Heading>{w.next.title}</Heading>
@@ -154,22 +150,18 @@ function underName(silent: Silent, { w, clientId }: Pick<Page, 'w' | 'clientId'>
   };
 }
 
-/** The silences two by two, those beside each other on one ground. */
+/** The silences two by two, each on a tile of its own. */
 function Matters({ all, page, leads }: { all: readonly Silent[]; page: Page; leads: string | undefined }) {
   const { wide } = usePage();
   const lines = all.map((silent) => Object.values(underName(silent, page)).filter(Boolean).length);
-  return (
-    <Cols>
-      {all.map((silent, at) => {
-        const beside = wide ? lines[at ^ 1] : undefined;
-        return (
-          <Col key={silent.line.key} of={6}>
-            <Matter silent={silent} at={at} page={page} leads={leads === silent.line.key} level={beside ?? null} />
-          </Col>
-        );
-      })}
-    </Cols>
-  );
+  return all.map((silent, at) => {
+    const beside = wide ? lines[at ^ 1] : undefined;
+    return (
+      <Band key={silent.line.key} size="half">
+        <Matter silent={silent} at={at} page={page} leads={leads === silent.line.key} level={beside ?? null} />
+      </Band>
+    );
+  });
 }
 
 function Matter({ silent, at, page, leads, level }: { silent: Silent; at: number; page: Page; leads: boolean; /** How many lines stand under the name beside it, where there is one. */ level: number | null }) {

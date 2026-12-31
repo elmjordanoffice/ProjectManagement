@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { DEMO, confirmFacts, confirmRegisters, drawn, ensureReading, expectAccessible, heading, mainNav, presetLook, signInAs, startRegisters, trpc, trpcRefusal, USERS } from './helpers';
+import { DEMO, confirmFacts, confirmRegisters, drawn, ensureReading, expectAccessible, heading, mainNav, notShared, presetLook, signInAs, startRegisters, trpc, trpcRefusal, USERS } from './helpers';
 import { onProject } from './new-projects';
 import { B1_TITLE, B2_TITLE, B3_TITLE, ensureBenefits, VALUES_FILE } from './benefits-fixture';
 import { moveDay } from './wadi-ghaim';
@@ -27,7 +27,7 @@ const stands = (page: Page, said: string | RegExp) => page.getByRole('main').get
  * Wednesday 10 March 2027:
  *
  * - M1: Benefits answers "One benefit is short of its target" over each benefit before and after against its
- *   target, on a phone, a tablet and a desktop, and as a list; B1's page opens on how far there is to go, says
+ *   target, on a phone, a tablet and a desktop, with its figures in words; B1's page opens on how far there is to go, says
  *   where each value came from and how it is measured, set on 20 October 2026 by Hana Aziz; Hana changes where
  *   the values come from, which then reads her name and the day. Yousef Karim reads no benefit; Omar Saleh
  *   and Yousef are offered no way to change how it is measured, and a direct call is refused.
@@ -69,7 +69,7 @@ test.beforeAll(async ({ browser }) => {
   await ctx.close();
 });
 
-test('M1: Benefits answers first at three widths and as a list; B1’s page says where each value came from and who set how it is measured; Hana changes where its values come from', async ({ browser }) => {
+test('M1: Benefits answers first at three widths, with each benefit’s figures in words; B1’s page says where each value came from and who set how it is measured; Hana changes where its values come from', async ({ browser }) => {
   const page = await open(browser, 'hana', '/plan/scope?view=benefits');
   await expect(page.getByRole('heading', { level: 1, name: 'One benefit is short of its target' })).toBeVisible();
   // A tile for each: its name, how it stands, and how much of the way to its target it has come.
@@ -81,11 +81,11 @@ test('M1: Benefits answers first at three widths and as a list; B1’s page says
   const drawing = page.getByRole('img', { name: new RegExp(`^${B1}: Short of its target`) });
   await expect(drawing).toHaveAccessibleName(words('2,350 calls in February, 4,200 before, Target 1,500 by 30 April', '$'));
   await expectAccessible(page);
-  await page.getByRole('button', { name: 'Show as a list' }).click();
-  const list = page.getByRole('dialog', { name: '3 benefits' });
-  await expect(list.getByRole('listitem')).toHaveCount(3);
-  await expect(list.getByRole('listitem').first()).toContainText(words('2,350 calls in February · 4,200 before · Target 1,500 by 30 April'));
-  await expectAccessible(page);
+  // Up to six benefits have a tile each, which says in words what the list of a longer page says of it, and opens the same page.
+  // More of them are drawn on one scale, and "Show as a list" stands under that alone.
+  const tileOf = (benefit: string) => page.getByTestId('tile').filter({ has: page.getByRole('heading', { level: 2, name: benefit }) });
+  await expect(page.getByTestId('tile').filter({ has: page.getByRole('link', { name: /^Open / }) })).toHaveCount(3);
+  for (const said of ['2,350', 'calls in February', '4,200 before', 'Target 1,500 by 30 April']) await expect(tileOf(B1)).toContainText(words(said));
   // Drawn for the width it has.
   for (const viewport of [{ width: 390, height: 844 }, { width: 820, height: 1180 }]) {
     const at = await open(browser, 'hana', '/plan/scope?view=benefits', { viewport });
@@ -122,7 +122,9 @@ test('M1: Benefits answers first at three widths and as a list; B1’s page says
   await expect(page.getByText(words('The rest set on 20 October 2026 · Hana Aziz'))).toBeVisible();
   // Yousef reads no benefit; Omar and Yousef are offered no way to change how it is measured, and a direct call is refused.
   const yousef = await open(browser, 'yousef', `/plan/scope/benefits/${ids.B1}`);
-  await expect(yousef.getByRole('heading', { level: 1, name: 'This isn’t here, or it isn’t shared with you.' })).toBeVisible();
+  await expect(yousef.getByRole('heading', { level: 1, name: 'Benefit', exact: true })).toBeVisible();
+  await expect(notShared(yousef)).toBeVisible();
+  await expect(yousef.getByText(B1)).toHaveCount(0);
   expect((await trpc<{ benefits: unknown[] }>(yousef.request, 'benefits.list', { projectId: QLR }, 'query')).benefits).toEqual([]);
   const omar = await open(browser, 'omar', `/plan/scope/benefits/${ids.B1}`);
   await expect(titled(omar, B1)).toBeVisible();
@@ -191,12 +193,15 @@ test('M3: B3 too early, one value of three; B2 met; a verdict without a reason r
   await startRegisters(layla.request);
   await confirmRegisters(layla.request, ['benefits']);
   await layla.goto('/plan/scope?view=benefits');
-  await expect(layla.getByRole('heading', { level: 1, name: drawn('Benefits are measured after go-live') })).toBeVisible();
+  await expect(layla.getByRole('heading', { level: 1, name: words('Benefits are measured after go-live, planned for 31 August') })).toBeVisible();
   const qpp = (await trpc<{ benefits: { id: string; state: string }[] }>(layla.request, 'benefits.list', { projectId: DEMO.project }, 'query')).benefits;
   expect(qpp.map((b) => b.state)).toEqual(['not_started', 'not_started']);
   await layla.goto(`/plan/scope/benefits/${qpp[0]!.id}`);
+  await expect(stands(layla, words('Measured after go-live, planned for 31 August'))).toBeVisible();
+  // What it needs is said once, with its one action. There is no value and nothing to judge yet, so neither has a tile.
   await expect(stands(layla, 'How it is measured isn’t set yet')).toBeVisible();
-  await expect(layla.getByText('No value is recorded yet.')).toBeVisible();
+  await expect(layla.getByRole('button', { name: 'Set how it is measured' })).toBeVisible();
+  for (const tile of ['Where each value came from', 'Verdict']) await expect(layla.getByRole('heading', { level: 2, name: tile })).toHaveCount(0);
   await expect(layla.getByRole('button', { name: /^Record / })).toHaveCount(0);
   await expectAccessible(layla);
 });
@@ -314,7 +319,7 @@ test('M6: the pages pass axe in Arabic and dark, on a phone and a desktop; the i
     await expect(page.getByRole('dialog', { name: 'تصحيح قيمة' })).toBeVisible();
     await expectAccessible(page);
     await page.goto('/plan/scope/benefits/import');
-    await expect(page.getByRole('heading', { level: 1, name: 'استيراد القيم من ملف' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'إضافة القيم من ملف' })).toBeVisible();
     await expectAccessible(page);
     // The month a row can be for, among Arabic words, is drawn as it is typed: 2027 to the left of 02, as in "2027-02".
     const example = await page.getByText(/للشهر/).first().evaluate((el, month) => {

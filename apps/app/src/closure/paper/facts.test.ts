@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { askedInAll, itemName, lateBy, packName, partOf, shortName } from './facts';
+import { askedInAll, itemName, packName, partOf, shortName } from './facts';
 
 const bare = (s: string) => s.replace(/[\u2060\u2066-\u2069\u200e\u200f]/g, '').replaceAll('\u00a0', ' ');
 const change = { type: 'outgoing', kind: 'change_request', title: 'Change request', label: '2' } as const;
@@ -17,13 +17,7 @@ describe('what a closure pack is told by', () => {
   });
 });
 
-describe('its days, its parts and its sums', () => {
-  it('counts days late from the day it was due, and none where a day is missing', () => {
-    expect(lateBy({ dueOn: '2026-09-30', doneOn: '2026-10-28' })).toBe(28);
-    expect(lateBy({ dueOn: '2026-10-28', doneOn: '2026-10-26' })).toBe(-2);
-    expect(lateBy({ dueOn: null, doneOn: '2026-10-28' })).toBeNull();
-  });
-
+describe('its parts and its sums', () => {
   it('leaves out a part whose every line was taken out, and says which were', () => {
     expect(partOf(null)).toEqual({ shown: [], out: [], there: false });
     expect(partOf([])).toEqual({ shown: [], out: [], there: true });

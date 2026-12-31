@@ -3,11 +3,14 @@
  * to fail bites, what it moves and what could change it, the four answers, and the letters a person sends. Deputy's
  * sentences are the record's and stand as they are; `rehearsalWords.ts` has code's own sentence for each sign.
  */
+import { bothDays } from './bothDays';
 import { formatDate, formatNumber, interpolate, isolate, pluralise, type Locale, type Plural } from './format';
+import { dueDayText } from './finishWords';
 import { ar as arabic } from './messages/ar';
 import { en as english } from './messages/en';
 import { firstName, isolateName, personName } from './names';
 import type { SignWordsInput } from './rehearsalWords';
+import { landedLateness, type SlipBit } from './slipWords';
 
 const plural = (p: Plural): Plural => p;
 
@@ -22,13 +25,15 @@ const words = {
     keptBy: 'Held by {name}. It stays as it was that day, with how each was answered.',
     checks: 'The checks run again each time it is rehearsed.',
     rehearsed: 'Rehearsed',
-    moves: 'What it moves, if the rest goes to plan',
+    moves: 'What it moves',
+    /** The same, where nothing over it has said yet what the days rest on. */
+    movesToPlan: 'What it moves, if the rest goes to plan',
     couldChange: 'What could change it',
     couldHave: 'What could have changed it',
-    measured: 'Work is measured against the Schedule, milestones against the contract.',
-    between: plural({ one: 'The work between: 1 day later', other: 'The work between: {count} days later' }),
-    betweenTo: 'The work between: {least} to {most} days later',
-    betweenSame: 'The work between: no later',
+    measured: 'Work with no agreed date is measured from its place in the Schedule.',
+    between: plural({ one: 'The work between: 1 day late', other: 'The work between: {count} days late' }),
+    betweenTo: 'The work between: {least} to {most} days late',
+    betweenSame: 'The work between: on time',
     why: 'Why this could happen',
     yours: 'Your answer',
     toPlan: 'if the rest goes to plan',
@@ -39,12 +44,12 @@ const words = {
     inWhatIf: 'What if… works out what it moves.',
     notTried: 'Not tried. The dates are the plan’s again.',
     answers: {
-      risk: { words: 'Make it a risk', does: 'Adds it to Risks and issues' },
+      risk: { words: 'Make it a risk', does: 'Adds it to Risks' },
       tried: { words: 'Open in What\u00a0if…', does: 'Nothing in the plan changes' },
       covered: { words: 'We have this covered', does: 'Then asks what covers\u00a0it' },
       not_likely: { words: 'Not likely here', does: 'Then asks why' },
     },
-    said: { risk: 'Now a draft risk, in Risks and issues', tried: 'Opened in What\u00a0if…', covered: 'Covered', not_likely: 'Not likely here' },
+    said: { risk: 'Now a draft risk, in Risks', tried: 'Opened in What\u00a0if…', covered: 'Covered', not_likely: 'Not likely here' },
     changing: 'Change the answer',
     keep: 'Keep the answer',
     openRisk: 'Open the draft risk',
@@ -52,15 +57,17 @@ const words = {
     ways: { more: 'How they are chosen', again: 'Rehearse again', earlier: 'Earlier rehearsals', latest: 'Open the latest rehearsal' },
     noLonger: 'No longer true since the last rehearsal',
     signs: 'Every sign in the records',
-    reads: { title: 'What it reads', contract: 'The contract', schedule: 'The Schedule', registers: 'Risks and issues', unread: 'Not read yet', unconfirmed: 'Nothing confirmed yet', ready: 'Ready', none: 'None yet', empty: 'Nothing recorded yet', entries: plural({ one: '1 entry', other: '{count} entries' }) },
+    reads: { title: 'What it reads', contract: 'The contract', schedule: 'The Schedule', registers: 'Risks', unread: 'Not read yet', unconfirmed: 'Nothing confirmed yet', ready: 'Ready', none: 'None yet', empty: 'Nothing recorded yet', entries: plural({ one: '1 entry', other: '{count} entries' }) },
     asks: 'A rehearsal asks how the project could still fail, and what we would change now.',
     addContract: 'Add the contract',
     to: { client: 'Message to the client', someone: 'Message to {name}', sponsor: 'Note to {name}', noSponsor: 'Note to the sponsor', nobody: 'The sponsor' },
-    open: { entry: 'Open {label}', schedule: 'Open the Schedule', lesson: 'Open the lesson', changes: 'Open Scope and quality' },
+    open: { entry: 'Open {label}', check: 'Open {label} to check it', set: 'Open {label} to set it', schedule: 'Open the Schedule', lesson: 'Open the lesson', changes: 'Open Scope and quality' },
     in: { today: 'Today', tomorrow: 'Tomorrow', days: plural({ one: 'In 1 day', other: 'In {count} days' }) },
     /** What a sign is called where it stands by itself. Where the record has a title of its own, that is its name. */
     name: {
       party_task_on_critical_path: '{party} owes {task}',
+      /** Its title says how things are if it holds, which reads as good news by itself. */
+      assumption: 'Not checked: {title}',
       no_room: '{task} has no room before its date',
       little_room: '{task} has little room before its date',
       after: '{task} lands after its date',
@@ -74,25 +81,33 @@ const words = {
     },
     /** When it bites. */
     when: {
-      critical: 'On the critical path.',
-      near: plural({ one: '1 working day from the critical path.', other: '{count} working days from the critical path.' }),
+      critical: 'Holds go-live.',
+      near: plural({ one: '1 working day from holding go-live.', other: '{count} working days from holding go-live.' }),
       wasDue: 'Now. {task} was due on {date}.',
+      wasLate: 'Now. {task} was due on {date} and lands on {finish}, {late}, if the rest goes to plan.',
       due: '{task} is due on {date} and lands on {finish} if the rest goes to plan.',
+      late: '{task} is due on {date} and lands on {finish}, {late}, if the rest goes to plan.',
       penalty: '{task} is due on {date}.',
-      its: { wasDue: 'Now. It was due on {date}.', due: 'Due on {date}. It lands on {finish} if the rest goes to plan.', penalty: 'Due on {date}.' },
+      its: {
+        wasDue: 'Now. It was due on {date}.',
+        wasLate: 'Now. It was due on {date} and lands on {finish}, {late}, if the rest goes to plan.',
+        due: 'Due on {date}. It lands on {finish} if the rest goes to plan.',
+        late: 'Due on {date}. It lands on {finish}, {late}, if the rest goes to plan.',
+        penalty: 'Due on {date}.',
+      },
       check: { past: 'Now. Assumption {number} was to be checked by {date}.', dated: 'Assumption {number} is to be checked by {date}.', none: 'No date. Assumption {number} is still open.' },
       need: { past: 'Now. Dependency {number} was needed by {date}.', ahead: '{in}. Dependency {number} is needed by {date}.' },
       asked: { past: 'Now. Needed by {date}: {title}', ahead: '{in}. Needed by {date}: {title}' },
       two: '{dates}. The contract holds both.',
-      either: '{one} or {two}',
       holidays: 'No date. The Schedule holds no holidays.',
       leftOut: ['No date. The contract leaves public holidays out of its working days', ' and the Schedule holds none.'],
-      penalised: '{when} A delay penalty applies',
+      penalised: 'A delay penalty applies.',
       silence: 'No date. It matters the first time a review ends without an answer.',
       anyTime: 'At any time.',
       lesson: 'Learned on {project}.',
       outside: '{after} of the {count} that finished.',
       pace: '{likely} at the pace so far. The contract says {date}.',
+      paceLate: '{likely} at the pace so far, {late}. The contract says {date}.',
     },
     letter: {
       greeting: 'Hello {name},',
@@ -128,29 +143,30 @@ const words = {
     keptBy: 'بإشراف {name}. محفوظ كما كان في ذلك اليوم، مع إجابة كل طريقة.',
     checks: 'تُجرى الفحوص من جديد عند كل تمرين.',
     rehearsed: 'أُجري التمرين',
-    moves: 'ما يتأخر، إذا سار باقي العمل وفق الخطة',
+    moves: 'ما يتأخر بسببه',
+    movesToPlan: 'ما يتأخر بسببه، إن سار الباقي حسب الخطة',
     couldChange: 'ما قد يغيّره',
     couldHave: 'ما كان قد يغيّره',
-    measured: 'يُقاس العمل بالجدول الزمني، والمعالم بالعقد.',
-    between: plural({ one: 'العمل بينها: أبعد بيوم واحد', two: 'العمل بينها: أبعد بيومين', few: 'العمل بينها: أبعد بـ{count} أيام', many: 'العمل بينها: أبعد بـ{count} يومًا', other: 'العمل بينها: أبعد بـ{count} يوم' }),
-    betweenTo: 'العمل بينها: أبعد بما بين {least} و{most} يومًا',
+    measured: 'العمل الذي لا موعد متفقًا عليه له يُقاس بمكانه في الجدول الزمني.',
+    between: plural({ one: 'العمل بينها: متأخر يومًا واحدًا', two: 'العمل بينها: متأخر يومين', few: 'العمل بينها: متأخر {count} أيام', many: 'العمل بينها: متأخر {count} يومًا', other: 'العمل بينها: متأخر {count} يوم' }),
+    betweenTo: 'العمل بينها: متأخر ما بين {least} و{most} يومًا',
     betweenSame: 'العمل بينها: في موعده',
     why: 'لماذا قد يحدث هذا',
     yours: 'إجابتك',
     toPlan: 'إن سار الباقي حسب الخطة',
     atPace: 'بالوتيرة الحالية',
     inContract: 'في العقد',
-    goLive: { plan: 'التشغيل: {date} إذا سار باقي العمل وفق الخطة', both: 'التشغيل: {date} إذا سار باقي العمل وفق الخطة، و{later} بالوتيرة الحالية' },
+    goLive: { plan: 'التشغيل: {date} إن سار الباقي حسب الخطة', both: 'التشغيل: {date} إن سار الباقي حسب الخطة، و{later} بالوتيرة الحالية' },
     everyDay: 'يحسب الجدول الزمني كل أيام العمل، ومنها أيام العطل الرسمية. وكل عطلة تقع في يوم عمل قد تؤخّر هذه المواعيد.',
     inWhatIf: 'تحسب «ماذا لو…» ما يتغيّر معه.',
     notTried: 'أُلغيت التجربة، وعادت مواعيد الخطة.',
     answers: {
-      risk: { words: 'تحويله إلى خطر', does: 'يُضاف إلى المخاطر والمشكلات' },
+      risk: { words: 'تحويله إلى خطر', does: 'يُضاف إلى «المخاطر»' },
       tried: { words: 'فتحه في «ماذا لو…»', does: 'لا يتغيّر شيء في الخطة' },
       covered: { words: 'لدينا ما يعالجه', does: 'يليه سؤال عمّا يعالجه' },
       not_likely: { words: 'غير مرجّح هنا', does: 'يليه سؤال عن السبب' },
     },
-    said: { risk: 'أصبح مسودة خطر في المخاطر والمشكلات', tried: 'فُتح في «ماذا لو…»', covered: 'لدينا ما يعالجه', not_likely: 'غير مرجّح هنا' },
+    said: { risk: 'أصبح مسودة خطر في «المخاطر»', tried: 'فُتح في «ماذا لو…»', covered: 'لدينا ما يعالجه', not_likely: 'غير مرجّح هنا' },
     changing: 'تغيير الإجابة',
     keep: 'إبقاء الإجابة',
     openRisk: 'فتح مسودة الخطر',
@@ -158,14 +174,15 @@ const words = {
     ways: { more: 'كيف تُختار الطرق', again: 'إعادة التمرين', earlier: 'التمارين السابقة', latest: 'فتح أحدث تمرين' },
     noLonger: 'لم يعد قائمًا منذ التمرين السابق',
     signs: 'كل المؤشرات في السجلات',
-    reads: { title: 'ما يقرؤه التمرين', contract: 'العقد', schedule: 'الجدول الزمني', registers: 'المخاطر والمشكلات', unread: 'لم يُقرأ بعد', unconfirmed: 'لم يُؤكَّد منه شيء بعد', ready: 'جاهز', none: 'لا شيء بعد', empty: 'لا شيء مسجّل بعد', entries: plural({ one: 'بند واحد', two: 'بندان', few: '{count} بنود', many: '{count} بندًا', other: '{count} بند' }) },
+    reads: { title: 'ما يقرؤه التمرين', contract: 'العقد', schedule: 'الجدول الزمني', registers: 'المخاطر', unread: 'لم يُقرأ بعد', unconfirmed: 'لم يُؤكَّد منه شيء بعد', ready: 'جاهز', none: 'لا شيء بعد', empty: 'لا شيء مسجّل بعد', entries: plural({ one: 'بند واحد', two: 'بندان', few: '{count} بنود', many: '{count} بندًا', other: '{count} بند' }) },
     asks: 'التمرين يسأل كيف قد يتعثّر المشروع، وما الذي يمكن تغييره الآن.',
     addContract: 'إضافة العقد',
     to: { client: 'رسالة إلى العميل', someone: 'رسالة إلى {name}', sponsor: 'مذكرة إلى {name}', noSponsor: 'مذكرة إلى الراعي', nobody: 'الراعي' },
-    open: { entry: 'فتح {label}', schedule: 'فتح الجدول الزمني', lesson: 'فتح الدرس', changes: 'فتح النطاق والجودة' },
+    open: { entry: 'فتح {label}', check: 'فتح {label} للتحقق منه', set: 'فتح {label} لتحديد ذلك', schedule: 'فتح الجدول الزمني', lesson: 'فتح الدرس', changes: 'فتح النطاق والجودة' },
     in: { today: 'اليوم', tomorrow: 'غدًا', days: plural({ one: 'بعد يوم واحد', two: 'بعد يومين', few: 'بعد {count} أيام', many: 'بعد {count} يومًا', other: 'بعد {count} يوم' }) },
     name: {
       party_task_on_critical_path: 'عمل مستحق على {party}: {task}',
+      assumption: 'لم يُتحقَّق منه بعد: {title}',
       no_room: 'لا هامش قبل موعد {task}',
       little_room: 'هامش ضيّق قبل موعد {task}',
       after: 'تأخر متوقّع عن موعد {task}',
@@ -178,25 +195,33 @@ const words = {
       finish_after_date: 'الانتهاء بعد موعد العقد بالوتيرة الحالية',
     },
     when: {
-      critical: 'على المسار الحرج.',
-      near: plural({ one: 'على بُعد يوم عمل واحد من المسار الحرج.', two: 'على بُعد يومَي عمل من المسار الحرج.', few: 'على بُعد {count} أيام عمل من المسار الحرج.', many: 'على بُعد {count} يوم عمل من المسار الحرج.', other: 'على بُعد {count} يوم عمل من المسار الحرج.' }),
+      critical: 'يحدد موعد التشغيل.',
+      near: plural({ one: 'على بُعد يوم عمل واحد من تحديد موعد التشغيل.', two: 'على بُعد يومَي عمل من تحديد موعد التشغيل.', few: 'على بُعد {count} أيام عمل من تحديد موعد التشغيل.', many: 'على بُعد {count} يوم عمل من تحديد موعد التشغيل.', other: 'على بُعد {count} يوم عمل من تحديد موعد التشغيل.' }),
       wasDue: 'الآن، فقد كان موعد «{task}» {date}.',
+      wasLate: 'الآن، فقد كان موعد «{task}» {date}، والمتوقّع {finish}، {late} إن سار الباقي حسب الخطة.',
       due: 'موعد «{task}» {date}، والمتوقّع {finish} إن سار الباقي حسب الخطة.',
+      late: 'موعد «{task}» {date}، والمتوقّع {finish}، {late} إن سار الباقي حسب الخطة.',
       penalty: 'موعد «{task}» {date}.',
-      its: { wasDue: 'الآن، فقد كان الموعد {date}.', due: 'الموعد {date}، والمتوقّع {finish} إن سار الباقي حسب الخطة.', penalty: 'الموعد {date}.' },
+      its: {
+        wasDue: 'الآن، فقد كان الموعد {date}.',
+        wasLate: 'الآن، فقد كان الموعد {date}، والمتوقّع {finish}، {late} إن سار الباقي حسب الخطة.',
+        due: 'الموعد {date}، والمتوقّع {finish} إن سار الباقي حسب الخطة.',
+        late: 'الموعد {date}، والمتوقّع {finish}، {late} إن سار الباقي حسب الخطة.',
+        penalty: 'الموعد {date}.',
+      },
       check: { past: 'الآن، فقد كان التحقق من الافتراض {number} مقررًا بحلول {date}.', dated: 'التحقق من الافتراض {number} مقرر بحلول {date}.', none: 'بلا موعد، والافتراض {number} ما زال مفتوحًا.' },
       need: { past: 'الآن، فقد كانت الاعتمادية {number} مطلوبة بحلول {date}.', ahead: '{in}، فالاعتمادية {number} مطلوبة بحلول {date}.' },
       asked: { past: 'الآن. كان مطلوبًا بحلول {date}: {title}', ahead: '{in}. مطلوب بحلول {date}: {title}' },
       two: '{dates}، والموعدان كلاهما في العقد.',
-      either: '{one} أو {two}',
       holidays: 'بلا موعد، فالجدول الزمني لا يتضمن أي عطلة.',
       leftOut: ['بلا موعد. لا يحسب العقد العطل الرسمية من أيام العمل', ' ولا يتضمن الجدول الزمني أي عطلة.'],
-      penalised: '{when} وعليه غرامة تأخير',
+      penalised: 'وعليه غرامة تأخير.',
       silence: 'بلا موعد. يظهر أثره حين تنتهي أول مراجعة بلا رد.',
       anyTime: 'في أي وقت.',
       lesson: 'درس من {project}.',
       outside: '{after} من أصل {count} انتهت.',
       pace: '{likely} بالوتيرة الحالية، والموعد في العقد {date}.',
+      paceLate: '{likely} بالوتيرة الحالية، {late}، والموعد في العقد {date}.',
     },
     letter: {
       greeting: 'مرحبًا {name}،',
@@ -237,18 +262,21 @@ export function rehearsalPageWords(locale: Locale, today: string) {
     const n = daysTo(today, on);
     return n <= 0 ? w.in.today : n === 1 ? w.in.tomorrow : pluralise(locale, w.in.days, n);
   };
-  /** "15 or 22 June": the month once where the two share it. */
-  const either = (one: string, two: string) => interpolate(w.when.either, { one: one.slice(0, 7) === two.slice(0, 7) ? count(Number(one.slice(8))) : day(one), two: day(two) });
+  /** The day the contract gives, or both while it gives two: "15 or 22 June". */
+  const dated = ({ date, altDate }: SignWordsInput['facts']) => (date ? bothDays(locale, date, altDate, { day }) : '');
+  /** How far past that a day is; null where it isn't. */
+  const lateOf = ({ date, altDate }: SignWordsInput['facts'], on: string | undefined) => (date && on && (on > date || (!!altDate && on > altDate)) ? landedLateness(locale, on, { on: date, or: altDate }) : null);
   /** When it bites, in a line. `named`: the name over it already says which work it is. */
-  const whenOf = ({ key, facts: f }: SignWordsInput, named = false): string => {
+  const whenSaid = ({ key, facts: f }: SignWordsInput, named: boolean): string => {
     const due = named ? w.when.its : w.when;
-    const at = { task: own(f.task), number: own(f.number), date: f.date ? day(f.date) : '' };
-    const past = !!f.date && f.date < today;
+    const at = { task: own(f.task), number: own(f.number), date: dated(f) };
+    const past = !!f.date && f.date < today && !(f.altDate && f.altDate >= today);
     switch (key) {
       case 'party_task_on_critical_path':
         return f.workingDays ? pluralise(locale, w.when.near, f.workingDays) : w.when.critical;
       case 'no_room_before_date':
-        return past ? interpolate(due.wasDue, at) : interpolate(due.due, { ...at, finish: f.finish ? day(f.finish) : '' });
+        if (!f.finish) return interpolate(past ? due.wasDue : due.penalty, at);
+        return interpolate(lateOf(f, f.finish) ? (past ? due.wasLate : due.late) : past ? due.wasDue : due.due, { ...at, finish: day(f.finish) });
       case 'penalty_on_tight_date':
         return interpolate(past ? due.wasDue : due.penalty, at);
       case 'assumption_under_critical_task':
@@ -256,7 +284,7 @@ export function rehearsalPageWords(locale: Locale, today: string) {
       case 'dependency_soon':
         return interpolate(w.when.need[past ? 'past' : 'ahead'], { ...at, in: f.date ? inDays(f.date) : '' });
       case 'two_dates':
-        return interpolate(w.when.two, { dates: f.date && f.altDate ? either(...((f.date < f.altDate ? [f.date, f.altDate] : [f.altDate, f.date]) as [string, string])) : '' });
+        return interpolate(w.when.two, { dates: at.date });
       case 'holidays_missing':
         return w.when.holidays;
       case 'acceptance_without_silence_rule':
@@ -266,10 +294,17 @@ export function rehearsalPageWords(locale: Locale, today: string) {
       case 'outside_view':
         return interpolate(w.when.outside, { after: count(f.after ?? 0), count: count(f.count ?? f.finished ?? 0) });
       case 'forecast_after_date':
-        return interpolate(w.when.pace, { likely: f.likely ? day(f.likely) : '', date: at.date });
+        return interpolate(lateOf(f, f.likely) ? w.when.paceLate : w.when.pace, { likely: f.likely ? day(f.likely) : '', date: at.date });
       default:
         return w.when.anyTime;
     }
+  };
+  /** The same in parts: how late it lands stands out in it. */
+  const whenOf = (sign: SignWordsInput, named = false): SlipBit[] => {
+    const { finish, likely } = sign.facts;
+    const [before, after] = whenSaid(sign, named).split('{late}') as [string, string?];
+    const late = after === undefined ? null : lateOf(sign.facts, sign.key === 'forecast_after_date' ? likely : finish);
+    return late ? [{ words: before }, { words: late, strong: true, late: true }, { words: after! }] : [{ words: before }];
   };
   return {
     ...w,
@@ -294,7 +329,8 @@ export function rehearsalPageWords(locale: Locale, today: string) {
     entries: (n: number) => (n ? pluralise(locale, w.reads.entries, n) : w.reads.empty),
     messageTo: (name: string | null) => (name ? interpolate(w.to.someone, { name: personName(locale, firstName(name)) }) : w.to.client),
     noteTo: (name: string | null) => (name ? interpolate(w.to.sponsor, { name: personName(locale, firstName(name)) }) : w.to.noSponsor),
-    openEntry: (label: string) => interpolate(w.open.entry, { label: own(label) }),
+    /** Opens an entry: by its label, or with what is to be done to it there, where two actions lead to the same one. */
+    openEntry: (label: string, to: 'entry' | 'check' | 'set' = 'entry') => interpolate(w.open[to], { label: own(label) }),
     /** What a sign is called where it stands by itself: the record's own title, or what it says of the work. */
     nameOf: ({ key, facts: f }: SignWordsInput): string => {
       const at = { task: own(f.task), party: own(f.party) };
@@ -306,6 +342,7 @@ export function rehearsalPageWords(locale: Locale, today: string) {
         case 'forecast_after_date':
           return f.task ? interpolate(w.name.forecast_after_date, at) : w.name.finish_after_date;
         case 'assumption_under_critical_task':
+          return interpolate(w.name.assumption, { title: isolate(bare(f.title ?? '')) });
         case 'dependency_soon':
         case 'lesson_offered':
           return bare(f.title ?? '');
@@ -315,14 +352,17 @@ export function rehearsalPageWords(locale: Locale, today: string) {
     },
     whenOf,
     /** The same on an open one: what it waits for in the record's own words, and the clause its date stands on between the two parts. */
-    wholeWhen: (sign: SignWordsInput, named = false): { before: string; source: string | null; after: string } => {
+    wholeWhen: (sign: SignWordsInput, named = false): { before: SlipBit[]; source: string | null; after: string } => {
       const { key, facts: f } = sign;
-      const said = (words: string, source?: string) => ({ before: words.replace(/\.$/, ''), source: source ?? null, after: '.' });
+      const said = (of: string | SlipBit[], source?: string) => {
+        const bits = typeof of === 'string' ? [{ words: of }] : of;
+        return { before: bits.map((bit, i) => (i === bits.length - 1 ? { ...bit, words: bit.words.replace(/\.$/, '') } : bit)), source: source ?? null, after: '.' };
+      };
       switch (key) {
         case 'holidays_missing':
-          return f.source ? { before: w.when.leftOut[0], source: f.source, after: w.when.leftOut[1] } : said(w.when.holidays);
+          return f.source ? { before: [{ words: w.when.leftOut[0] }], source: f.source, after: w.when.leftOut[1] } : said(w.when.holidays);
         case 'penalty_on_tight_date':
-          return said(interpolate(w.when.penalised, { when: whenOf(sign, named) }), f.penalty);
+          return said([...whenOf(sign, named), { words: ` ${w.when.penalised}` }], f.penalty);
         case 'dependency_soon':
           if (named) return said(whenOf(sign));
           return said(interpolate(f.date && f.date < today ? w.when.asked.past : w.when.asked.ahead, { in: f.date ? inDays(f.date) : '', date: f.date ? day(f.date) : '', title: isolate(bare(f.title ?? '')) }));
@@ -363,16 +403,16 @@ export function sponsorLetter(
   language: Locale,
   today: string,
   to: string | null,
-  about: { task: string; due: string; lands: string; goLive: { plan: string; pace: string | null } | null; back: { date: string; change: string } | null },
+  about: { task: string; due: string; /** The second, while the contract gives two. */ or?: string | null; lands: string; goLive: { plan: string; pace: string | null } | null; back: { date: string; change: string } | null },
 ): { subject: string; body: string } {
   const w = words[language].letter.sponsor;
   const long = (on: string) => formatDate(language, on, 'long');
   const task = isolateName(language, about.task);
-  const when = about.due < today ? 'past' : 'ahead';
+  const when = about.due < today && !(about.or && about.or >= today) ? 'past' : 'ahead';
   return {
     subject: interpolate(w.subject[when], { task }),
     body: letterOf(language, to, [
-      interpolate(w[when], { task, date: long(about.due), finish: long(about.lands) }),
+      interpolate(w[when], { task, date: dueDayText(language, about.due, about.or), finish: long(about.lands) }),
       ...(about.goLive ? [about.goLive.pace ? interpolate(w.paced, { date: long(about.goLive.plan), later: long(about.goLive.pace) }) : interpolate(w.goLive, { date: long(about.goLive.plan) })] : []),
       ...(about.back ? [interpolate(w.back, { date: long(about.back.date), change: isolate(bare(about.back.change)) })] : []),
       w.ask,

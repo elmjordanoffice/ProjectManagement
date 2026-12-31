@@ -8,6 +8,7 @@ import { Drawing } from '../drawings/Drawing';
 import { monthOf, placed, useWorkRoom } from '../drawings/chain/shared';
 import { Shapes } from '../drawings/Shapes';
 import { useLook } from '../kit/look';
+import { Empty } from '../kit/parts';
 import { usePlace } from '../kit/parts/landing';
 import { Target, type TargetNode } from '../kit/Target';
 import { Words } from '../kit/Words';
@@ -23,7 +24,7 @@ type Release = BacklogPage['releases'][number];
 /** The name over the drawing of what each sprint finished. */
 const HEAD = 34;
 
-export function ReleasesView({ page, w }: { page: BacklogPage; w: SprintPageWords }) {
+export function ReleasesView({ page, w, onAdd }: { page: BacklogPage; w: SprintPageWords; onAdd: (() => void) | undefined }) {
   const { layout, scale } = useLook();
   const { releases, velocity } = page;
   const b = w.backlog.releases;
@@ -33,15 +34,7 @@ export function ReleasesView({ page, w }: { page: BacklogPage; w: SprintPageWord
   const [lines, setLines] = useState(0);
   const height = beside ? Math.min(tall, Math.max(200, lines - HEAD)) : tall;
   const bars = velocity.sprints.map((s) => ({ number: s.number, name: w.sprint({ number: s.number, name: null }), planned: s.planned, done: s.done, href: `/run/sprint/${s.number}` }));
-  if (!releases.length)
-    return (
-      <View style={{ gap: 4, paddingTop: 12, maxWidth: 480 }}>
-        <Words as="title" heading={2}>
-          {b.none.title}
-        </Words>
-        <Words tone="mute">{b.none.words}</Words>
-      </View>
-    );
+  if (!releases.length) return <Empty title={b.none.title} words={b.none.words} start={onAdd ? { words: w.backlog.addRelease, onPress: onAdd } : undefined} />;
   return (
     <View style={[{ paddingTop: 8 }, beside ? { flexDirection: 'row', alignItems: 'flex-start', gap: 56 } : { gap: 40 }]}>
       <Measured onSize={({ height }) => setLines(height)} style={beside ? { flex: 1, minWidth: 0 } : null}>
@@ -70,7 +63,7 @@ function Dues({ releases, today, w }: { releases: readonly Release[]; today: str
   const { releases: b, release: r, one } = w.backlog;
   const byId = new Map(releases.map((release) => [release.id, release]));
   const month = monthOf(locale);
-  const tally = ({ forecast: { scope, unit, done } }: Release) => (scope ? w.doneOf(w.tally, unit, done, scope) : b.empty);
+  const tally = ({ forecast: { scope, unit, done } }: Release) => (scope ? w.workDone(unit, done, scope) : b.empty);
   /** The words at its marks, as they stand there and as a screen reader hears them. */
   const at = (release: Release) => {
     const { forecast, milestone, deliveredOn } = release;

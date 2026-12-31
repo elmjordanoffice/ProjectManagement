@@ -6,7 +6,7 @@
 import { strFromU8, unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { isolate, textDirection } from '@almodeer/i18n';
-import { directionOf, isolatedParts, renderDocx, renderHtml, type ExportDoc } from './render';
+import { directedRuns, isolatedParts, renderDocx, renderHtml, type ExportDoc } from './render';
 
 const QUOTE = '10% on signature';
 const LINE = `البند 8.2: «${isolate(QUOTE)}»`;
@@ -52,9 +52,24 @@ describe('a quote in the other language', () => {
     expect(body.slice(line - 1, line + 2)).toEqual([
       { text: 'البند 8.2: «', rtl: true },
       { text: QUOTE, rtl: false },
-      { text: '»', rtl: true },
+      // What follows the quote opens with the line's own mark, as a file holds no isolates.
+      { text: '\u200f»', rtl: true },
     ]);
     expect(body.map((r) => r.text).join('')).not.toMatch(/[\u2068\u2069]/);
+  });
+
+  it('leaves the figure that follows it to the line it stands in, in either language', () => {
+    expect(directedRuns(`${isolate('Solution design accepted')}: 4 أبريل 2027`, 'rtl')).toEqual([
+      { text: 'Solution design accepted', rtl: false },
+      { text: '\u200f: 4 أبريل 2027', rtl: true },
+    ]);
+    expect(directedRuns(`${isolate('قبول تصميم الحل')}: 4 April 2027`, 'ltr')).toEqual([
+      { text: 'قبول تصميم الحل', rtl: true },
+      { text: '\u200e: 4 April 2027', rtl: false },
+    ]);
+    // Two names keep the order of the line, and a part in the line's own direction needs no mark.
+    expect(directedRuns(`طلبها ${isolate('Omar')}، ${isolate('Hana')}`, 'rtl').map((r) => r.text)).toEqual(['طلبها ', 'Omar', '\u200f، ', 'Hana']);
+    expect(directedRuns(`طلبها ${isolate('عمر')}، ثم اعتمدها`, 'rtl').map((r) => r.text)).toEqual(['طلبها ', 'عمر', '، ثم اعتمدها']);
   });
 
   it('keeps its marks in the page printed to PDF, in a right-to-left paragraph', () => {
@@ -62,13 +77,38 @@ describe('a quote in the other language', () => {
   });
 });
 
-describe('a line of an Arabic document', () => {
-  it('runs right to left also where it opens with an English name, and a line that is English does not', () => {
-    expect(directionOf('Integration complete هو المَعلَم التالي، وموعده 30 أبريل 2027.', 'rtl')).toBe('rtl');
-    expect(directionOf('The Supplier shall deliver the portal.', 'rtl')).toBe('ltr');
-    expect(directionOf(`Clause 8.2: ${isolate('عند قبول وثيقة تصميم الحل')}`, 'rtl')).toBe('ltr');
-    // In an English document the words themselves decide, as before.
-    expect(directionOf('HL7 هو المعيار', 'ltr')).toBe('ltr');
-    expect(directionOf('يلتزم المورّد بمعيار HL7', 'ltr')).toBe('rtl');
+describe('a table whose rows stand in groups', () => {
+  const header = ['Name', 'Kind'];
+  const rows = [['User guide', 'File'], ['Acceptance certificate', 'Signed copy'], ['Payment request 1', 'Letter']];
+  const table = (over?: { at: number; words: string }[]): ExportDoc => ({ ...doc, language: 'en', title: 'Files', sections: [{ heading: 'What was handed over', blocks: [{ type: 'table', header, rows, ...(over ? { over } : {}) }] }] });
+  const grouped = table([{ at: 0, words: 'To use' }, { at: 2, words: 'Bills & payments' }]);
+  const heads = [
+    { words: 'To use', before: 'User guide' },
+    { words: 'Bills &amp; payments', before: 'Payment request 1' },
+  ];
+
+  it('says each group across the whole table, over the first of its rows, in the page that is printed', () => {
+    const html = renderHtml(grouped);
+    for (const { words, before } of heads) expect(html).toContain(`<tr class="over"><th scope="colgroup" colspan="2" dir="ltr">${words}</th></tr><tr><td dir="ltr">${before}</td>`);
+    expect(html.match(/class="over"/g)).toHaveLength(2);
+    expect(renderHtml(table())).not.toContain('class="over"');
+  });
+
+  it('says the same in Word', async () => {
+    const rowsOf = async (d: ExportDoc) => {
+      const xml = strFromU8(unzipSync(new Uint8Array(await renderDocx(d)))['word/document.xml']!);
+      return [...xml.matchAll(/<w:tr>(.*?)<\/w:tr>/g)].map(([, row]) => ({ words: [...row!.matchAll(/<w:t[^>]*>([^<]*)<\/w:t>/g)].map((t) => t[1]), across: /<w:gridSpan w:val="2"\/>/.test(row!) }));
+    };
+    const plain = await rowsOf(table());
+    expect(plain.map((r) => r.words)).toEqual([header, ...rows]);
+    expect(plain.some((r) => r.across)).toBe(false);
+    expect((await rowsOf(grouped)).filter((r) => r.words.length)).toEqual([
+      { words: header, across: false },
+      { words: ['To use'], across: true },
+      { words: rows[0], across: false },
+      { words: rows[1], across: false },
+      { words: ['Bills &amp; payments'], across: true },
+      { words: rows[2], across: false },
+    ]);
   });
 });

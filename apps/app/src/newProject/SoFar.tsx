@@ -6,6 +6,8 @@ import { corners, marks } from '@almodeer/tokens';
 import { WayPicture } from '../approach/WayPicture';
 import { Diamond, Face } from '../drawings';
 import { edge, Ground, useLook, Words } from '../kit';
+import { useTiled } from '../kit/tiles/look';
+import { ToolTile } from '../kit/tiles/Tile';
 import { faceOf } from '../today/faces';
 import type { MatterPerson } from '@almodeer/domain';
 import type { Form } from './draft';
@@ -14,44 +16,53 @@ import type { Start } from './start';
 /** The project as far as it is known: what the steps make. */
 export type SoFarFacts = Pick<Start, 'w' | 'way'> & { form: Form; manager: MatterPerson; me: string };
 
-/** The card beside the steps: its name, its days on their line, and what is settled. What isn't known yet is a grey bar. */
+/** What the page leaves beside the steps (`Alone`), and what the tile keeps round its words. */
+const ACROSS = 368;
+const PAD = 28;
+
+/** The tile beside the steps: its name, its days on their line, and what is settled. What isn't set yet says so. */
 export function SoFar({ w, way, form, manager, me, held = false }: SoFarFacts & { /** Files are held over the page. */ held?: boolean }) {
   const { c, locale } = useLook();
+  const { space } = useTiled();
   const name = form.name.trim();
   return (
-    <Ground of="quiet" role="region" aria-label={w.soFar} style={[{ borderRadius: corners.card, padding: 28, gap: 26 }, held ? edge(c.ink, 2) : null]}>
-      {held ? (
-        <Words as="name" heading={2}>
-          {w.contract.letGo}
-        </Words>
-      ) : name ? (
-        <Words as="name" heading={2} record balance>
-          {name}
-        </Words>
-      ) : (
-        <Unknown said={w.unknown} wide />
-      )}
-      <Days w={w} start={form.startsOn} finish={form.finishesOn} />
-      <View>
-        <Fact name={w.client} unknown={w.unknown}>
-          {form.client.trim() ? <Words weight="500" record="whole" align="end" style={{ flexShrink: 1 }}>{form.client.trim()}</Words> : null}
-        </Fact>
-        <Fact name={w.way} unknown={w.unknown}>
-          {way ? (
-            <>
-              <WayPicture of={way} />
-              <Words weight="500">{approachName(locale, way)}</Words>
-            </>
-          ) : null}
-        </Fact>
-        <Fact name={w.manager} unknown={w.unknown}>
-          <Face {...faceOf(manager, me)} size="small" />
-          <Words weight="500" record="whole" style={{ flexShrink: 1 }}>
-            {manager.name}
+    <View role="region" aria-label={w.soFar}>
+      <ToolTile width={ACROSS - PAD * 2} pad={PAD} style={[{ borderRadius: space.radius, paddingVertical: PAD, gap: 26 }, held ? edge(c.ink, 2) : null]}>
+        {held ? (
+          <Words as="name" heading={2}>
+            {w.contract.letGo}
           </Words>
-        </Fact>
-      </View>
-    </Ground>
+        ) : name ? (
+          <Words as="name" heading={2} record balance>
+            {name}
+          </Words>
+        ) : (
+          <Words as="name" heading={2}>
+            {w.soFar}
+          </Words>
+        )}
+        <Days w={w} start={form.startsOn} finish={form.finishesOn} />
+        <View>
+          <Fact name={w.client} unknown={w.unknown}>
+            {form.client.trim() ? <Words weight="500" record="whole" align="end" style={{ flexShrink: 1 }}>{form.client.trim()}</Words> : null}
+          </Fact>
+          <Fact name={w.way} unknown={w.unknown}>
+            {way ? (
+              <>
+                <WayPicture of={way} />
+                <Words weight="500">{approachName(locale, way)}</Words>
+              </>
+            ) : null}
+          </Fact>
+          <Fact name={w.manager} unknown={w.unknown}>
+            <Face {...faceOf(manager, me)} size="small" />
+            <Words weight="500" record="whole" style={{ flexShrink: 1 }}>
+              {manager.name}
+            </Words>
+          </Fact>
+        </View>
+      </ToolTile>
+    </View>
   );
 }
 
@@ -92,7 +103,9 @@ function Days({ w, start, finish }: Pick<Start, 'w'> & { start: string | null; f
           {formatDate(locale, on, 'dayMonth')}
         </Words>
       ) : (
-        <Unknown said={w.unknown} />
+        <Words tone="mute" align={align}>
+          {w.unknown}
+        </Words>
       )}
       <Words as="note" tone="mute" align={align}>
         {name}
@@ -130,13 +143,7 @@ function Fact({ name, unknown, children }: { name: string; unknown: string; chil
       <Words as="note" tone="mute">
         {name}
       </Words>
-      <View style={{ flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 32 }}>{children ?? <Unknown said={unknown} />}</View>
+      <View style={{ flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 32 }}>{children ?? <Words tone="mute">{unknown}</Words>}</View>
     </View>
   );
-}
-
-/** Something that isn't known yet: a bar where it will stand, and the words for whoever hears the page. */
-function Unknown({ said, wide = false }: { said: string; wide?: boolean }) {
-  const { c, scale } = useLook();
-  return <View role="img" accessible aria-label={said} style={{ width: wide ? '70%' : 92 * scale, height: 10 * scale, marginVertical: 6 * scale, borderRadius: corners.field, backgroundColor: c.fill }} />;
 }

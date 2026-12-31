@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
+import { formatNumber } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
 import { Face } from '../drawings/marks';
 import { edge } from '../kit/edge';
@@ -108,13 +109,13 @@ export function FilterButton({ page }: { page: TasksPage }) {
     <Target
       to={{ onPress: () => setOpen('filter') }}
       aria-expanded={shown}
-      aria-label={more ? `${w.filter}: ${new Intl.NumberFormat(locale).format(more)}` : undefined}
+      aria-label={more ? `${w.filter}: ${formatNumber(locale, more)}` : undefined}
       {...domProps({ 'aria-haspopup': 'dialog' })}
       style={({ hovered }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: touch ? 44 : 36, paddingHorizontal: 12, borderRadius: corners.field, backgroundColor: hovered || shown ? c.hover : undefined })}
     >
       <Icon icon={FunnelSimpleIcon} size={18} color={more ? c.ink : c.mute} />
       <Words as="note" weight={more ? '600' : '500'} piece figures>
-        {more ? `${w.filter} ${more}` : w.filter}
+        {more ? `${w.filter} ${formatNumber(locale, more)}` : w.filter}
       </Words>
       <Icon icon={CaretDownIcon} weight="bold" size={12} color={c.mute} />
     </Target>

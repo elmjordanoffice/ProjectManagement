@@ -1,17 +1,19 @@
 import type { Stage } from '@almodeer/domain';
-import { reportHomeWords, sponsorDayWords } from '@almodeer/i18n';
+import { managementStage, reportHomeWords, sponsorDayWords } from '@almodeer/i18n';
 import { Coming, Go, PageHead, Tile, TilePage, useLook } from '../kit';
 import { unanswered } from '../lib/waiting';
 import { useReadiness } from '../plans/data';
 import { useReportsList } from '../reports/data';
+import type { Reports } from '../reports/page/compose';
 import { reportPage } from '../reports/page/hrefs';
+import { sentToYou } from '../reports/page/words';
 import { useSession } from '../state/session';
 import { useSponsorHome, useStatus } from '../status/data';
 import { reasonsOf, standsSaid, stoodOf } from '../today/sponsor/sponsor';
 import { untilHere } from '../ui/untilHere';
 import { Against } from './Against';
 import { lanesOf } from './compose';
-import { Missing, SentReports, StagesTile } from './Tiles';
+import { Missing, PagesFirst, SentReports, StagesTile } from './Tiles';
 
 /** How many of the reasons stand under the page's line. All of them are behind "How we know". */
 const REASONS = 2;
@@ -33,6 +35,7 @@ export function Readers({ stage }: { stage: Stage }) {
   const budget = home.data?.budget ?? null;
   const [latest] = sent.data?.reports ?? [];
   const known = readiness.data?.visible;
+  const reports: Reports | null = latest ? { today, waiting: [], sent: sent.data!.reports, rules: [] } : null;
   return (
     <TilePage
       head={
@@ -42,6 +45,7 @@ export function Readers({ stage }: { stage: Stage }) {
         />
       }
     >
+      <PagesFirst facts={{ reports: reports && { words: sentToYou(locale, reports) }, stages: { words: managementStage(locale, stage) } }} />
       <Against status={view} lanes={lanesOf({ start, today, forecast: view.forecast, budget })} budget={budget} talk={projectRole !== 'observer'}>
         {latest ? (
           <Go arrow href={reportPage(latest.id)}>
@@ -54,14 +58,14 @@ export function Readers({ stage }: { stage: Stage }) {
           {untilHere(home)}
         </Tile>
       ) : null}
-      {latest ? <SentReports of={{ today, waiting: [], sent: sent.data!.reports, rules: [] }} size="full" /> : null}
+      {reports ? <SentReports of={reports} size="full" /> : null}
       {sent.data ? null : (
         <Tile size="full" name={m.reports.page.title}>
           {untilHere(sent, 3)}
         </Tile>
       )}
       {known ? <Missing stage={stage} size="lead" /> : null}
-      <StagesTile stage={stage} size={known ? 'beside' : 'full'} />
+      <StagesTile stage={stage} today={today} size={known ? 'beside' : 'full'} />
     </TilePage>
   );
 }

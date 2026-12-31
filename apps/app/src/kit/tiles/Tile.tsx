@@ -1,11 +1,11 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
-import { View, type ViewStyle } from 'react-native';
-import { corner, leadLight, tileColumns, tileLift, tileWidth, WIDE, type TileColumns, type TileSize } from '@almodeer/tokens';
+import { View, type StyleProp, type ViewStyle } from 'react-native';
+import { bandBetween, corner, leadLight, tileColumns, tileLift, tileWidth, WIDE, type TileColumns, type TileSize } from '@almodeer/tokens';
 import { Face } from '../../drawings/marks';
 import { Icon } from '../../ui/Icon';
 import { ArrowUpRightIcon } from '../../ui/icons';
 import { Tooltip } from '../../ui/Tooltip';
-import { PageArea, usePage, type Page } from '../Brief';
+import { PageArea, usePage, type Page } from '../Page';
 import { edge } from '../edge';
 import { Ground } from '../Ground';
 import type { Press, Way } from '../hand';
@@ -17,10 +17,10 @@ import { OnTile, useTiled } from './look';
 import { useRealWidth } from './useRealWidth';
 
 /** `stacked`: the width of the stack a tile stands in, which is its own. */
-const GridContext = createContext<{ width: number; columns: TileColumns; stacked?: number } | null>(null);
-const RoomContext = createContext<{ width: number; columns: TileColumns }>({ width: 320, columns: 2 });
+export const GridContext = createContext<{ width: number; columns: TileColumns; stacked?: number } | null>(null);
+const RoomContext = createContext<{ width: number; columns: TileColumns; pad: number }>({ width: 320, columns: 2, pad: 0 });
 
-/** The width a tile's content gets, before letters are larger, and how the page's tiles stand. */
+/** The width a tile's content gets, before letters are larger, what the tile leaves at its edges, and how the page's tiles stand. */
 export const useTileRoom = () => useContext(RoomContext);
 
 /**
@@ -78,8 +78,40 @@ export function TileStack({ size, children }: { size: TileSize; children: ReactN
   );
 }
 
+/**
+ * The one large tile that a tool stands on, `width` across inside. A page whose tool owns the window has nothing else on its
+ * ground but the line at its head. A phone's is a sheet from edge to edge, so the tool keeps the whole of its width.
+ */
+export function ToolTile({ width, pad, style, children }: { width: number; pad: number; style?: StyleProp<ViewStyle>; children: ReactNode }) {
+  return (
+    <OnTile tone="plain">
+      <Holds width={width} pad={pad} style={style}>
+        {children}
+      </Holds>
+    </OnTile>
+  );
+}
+
+function Holds({ width, pad, style, children }: { width: number; pad: number; style?: StyleProp<ViewStyle>; children: ReactNode }) {
+  const { appearance, scale } = useLook();
+  const { line } = useTiled();
+  const room = useMemo(() => ({ width, columns: tileColumns(width, scale), pad }), [width, scale, pad]);
+  return (
+    <RoomContext.Provider value={room}>
+      <Ground of="paper" style={[{ paddingHorizontal: pad }, corner, line ? edge(line) : { boxShadow: tileLift[appearance].tile }, style]}>
+        {children}
+      </Ground>
+    </RoomContext.Provider>
+  );
+}
+
 /** One tile of a page. Its name is its heading, and the round arrow at its corner opens the page that holds the rest. */
-export function Tile({ tone = 'plain', size = 'half', fits = false, ...rest }: TileProps) {
+export function Tile(props: TileProps) {
+  return <Raised {...props} />;
+}
+
+/** A tile, or a page's part as a tile (`band`): with the lead tile's room at its edges, and more between the parts of its column. */
+export function Raised({ tone = 'plain', size = 'half', fits = false, ...rest }: TileProps & { band?: boolean }) {
   const { scale } = useLook();
   const { space } = useTiled();
   const grid = useContext(GridContext);
@@ -98,16 +130,17 @@ export function Tile({ tone = 'plain', size = 'half', fits = false, ...rest }: T
   );
 }
 
-function Inside({ name, record, under, who, open, tone = 'plain', width, columns, children }: Omit<TileProps, 'size' | 'fits'> & { width: number; columns: TileColumns }) {
-  const { appearance, plain, rtl, scale } = useLook();
+function Inside({ name, record, under, who, open, tone = 'plain', band = false, width, columns, children }: Omit<TileProps, 'size' | 'fits'> & { band?: boolean; width: number; columns: TileColumns }) {
+  const { appearance, layout, plain, rtl, scale } = useLook();
   const { space, line } = useTiled();
   const lead = tone === 'lead';
-  const pad = lead ? space.leadPad : space.pad;
-  const room = useMemo(() => ({ width: Math.floor(width - pad * 2), columns }), [width, pad, columns]);
+  const pad = lead || band ? space.leadPad : space.pad;
+  const between = band ? bandBetween[layout] : pad;
+  const room = useMemo(() => ({ width: Math.floor(width - pad * 2), columns, pad }), [width, pad, columns]);
   // With larger text a narrow tile's name has no room for a long word beside the face and the arrow: they stand over it.
   const apart = (!!who || !!open) && room.width / scale < 200 && scale >= 1.25;
   // A part made for any page asks how wide its page is: in a tile that is the tile.
-  const page = useMemo<Page>(() => ({ width: room.width, wide: room.width / scale >= WIDE, pad }), [room, scale, pad]);
+  const page = useMemo<Page>(() => ({ width: room.width, wide: room.width / scale >= WIDE, pad: between }), [room, scale, between]);
   const lit: ViewStyle | null = lead && !plain ? { backgroundImage: leadLight(appearance, rtl) } : null;
   return (
     <RoomContext.Provider value={room}>
@@ -129,7 +162,7 @@ function Inside({ name, record, under, who, open, tone = 'plain', width, columns
                 </Words>
               ) : null}
             </View>
-            {open ? apart ? <View style={{ position: 'absolute', top: 0, end: 0 }}><CornerArrow way={open} /></View> : <CornerArrow way={open} /> : null}
+            {open ? apart ? <View style={{ position: 'absolute', top: 0, end: 0 }}><CornerArrow way={open} /></View> : <CornerArrow way={open} beside={!!who} /> : null}
           </View>
         ) : null}
         <PageArea page={page}>{children}</PageArea>
@@ -142,13 +175,13 @@ function Inside({ name, record, under, who, open, tone = 'plain', width, columns
 const HIT = 44;
 const ROUND = 36;
 
-/** The round arrow at a tile's corner. */
-function CornerArrow({ way }: { way: Way }) {
+/** The round arrow at a tile's corner: as far from its top as from its side, however many lines the name takes. `beside` a face it stands at the face's height. */
+function CornerArrow({ way, beside = false }: { way: Way; beside?: boolean }) {
   const { c } = useLook();
   const { soft, softHover, line } = useTiled();
   const { words, said, ...to } = way;
   return (
-    <Target to={to as Press} aria-label={said ?? words} ring="none" style={{ width: HIT, height: HIT, margin: (ROUND - HIT) / 2 - 4, alignItems: 'center', justifyContent: 'center' }}>
+    <Target to={to as Press} aria-label={said ?? words} ring="none" style={{ width: HIT, height: HIT, margin: (ROUND - HIT) / 2 - 4, alignSelf: beside ? 'center' : 'flex-start', alignItems: 'center', justifyContent: 'center' }}>
       {({ hovered, focused, named }) => (
         <>
           <View style={[{ width: ROUND, height: ROUND, borderRadius: ROUND / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: hovered ? softHover : soft }, line ? edge(line) : null, focused ? edge(c.focus, 3) : null]}>

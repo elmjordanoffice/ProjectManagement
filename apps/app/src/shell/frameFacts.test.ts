@@ -4,10 +4,10 @@ import { aroundOf, countedOf, goLiveOf, hereOf, spacesOf, stateStone } from './f
 import { PAGE_HREF, type Section } from './navOrder';
 
 const spaces = [
-  { id: 'today', groups: [] },
-  { id: 'plan', groups: [[{ id: 'contract' }, { id: 'documents' }], [{ id: 'schedule' }], [{ id: 'risks' }, { id: 'rehearsal' }]] },
-  { id: 'run', groups: [[{ id: 'tasks' }]] },
-  { id: 'report', groups: [[{ id: 'stages' }]] },
+  { id: 'today', pages: [] },
+  { id: 'plan', pages: [{ id: 'schedule' }, { id: 'contract' }, { id: 'team' }, { id: 'risks' }] },
+  { id: 'run', pages: [{ id: 'tasks' }, { id: 'commitments' }, { id: 'decisions' }] },
+  { id: 'report', pages: [{ id: 'reports' }, { id: 'stages' }] },
 ];
 const here = (pathname: string) => hereOf(pathname, spaces);
 
@@ -35,7 +35,7 @@ describe('where the frame says a person is', () => {
   });
 
   it('marks the page that holds what is open inside it', () => {
-    expect(here('/plan/documents/0f3')).toEqual({ space: 'plan', page: 'documents', inside: true });
+    expect(here('/plan/contract/0f3')).toEqual({ space: 'plan', page: 'contract', inside: true });
     expect(here('/today/brief/0f3')).toEqual({ space: 'today', inside: true });
   });
 
@@ -44,14 +44,23 @@ describe('where the frame says a person is', () => {
     expect(here('/sponsor')).toEqual({ space: 'today' });
   });
 
-  it('marks the rehearsal room, which has an address but is none of the sections', () => {
-    expect(here('/plan/rehearsal')).toEqual({ space: 'plan', page: 'rehearsal' });
-    expect(here('/plan/rehearsal/0f3')).toEqual({ space: 'plan', page: 'rehearsal', inside: true });
+  it('marks the page that another one is a view of, and is inside the one that opened a page of its own', () => {
+    expect(here('/plan/documents')).toEqual({ space: 'plan', page: 'contract' });
+    expect(here('/plan/documents/0f3')).toEqual({ space: 'plan', page: 'contract', inside: true });
+    expect(here('/plan/stakeholders')).toEqual({ space: 'plan', page: 'team' });
+    expect(here('/run/lessons')).toEqual({ space: 'run', page: 'decisions' });
+    expect(here('/run/not-heard')).toEqual({ space: 'run', page: 'commitments' });
+    expect(here('/plan/rehearsal')).toEqual({ space: 'plan', page: 'risks', inside: true });
+    expect(here('/plan/rehearsal/0f3')).toEqual({ space: 'plan', page: 'risks', inside: true });
+    expect(here('/plan/what-if')).toEqual({ space: 'plan', page: 'schedule', inside: true });
+    expect(here('/report/sponsor')).toEqual({ space: 'report', page: 'reports', inside: true });
+    // Whoever is offered no Contract has Documents itself.
+    expect(hereOf('/plan/documents', [{ id: 'plan', pages: [{ id: 'documents' }] }])).toEqual({ space: 'plan', page: 'documents' });
   });
 
   it('marks the space of a page that has no row under it, so nobody is nowhere', () => {
     expect(here('/plan/budget')).toEqual({ space: 'plan', inside: true });
-    expect(here('/run/commitments/0f3')).toEqual({ space: 'run', inside: true });
+    expect(here('/run/conversation/0f3')).toEqual({ space: 'run', inside: true });
   });
 
   it('marks Knowledge, and no space in Settings', () => {
@@ -64,8 +73,8 @@ describe('where the frame says a person is', () => {
 
   it('marks the organisation’s projects, one of them, and its other pages', () => {
     const area = [
-      { id: 'projects', groups: [[{ id: 'qamar' }]] },
-      { id: 'organisation', groups: [[{ id: 'members' }, { id: 'templates' }]] },
+      { id: 'projects', pages: [{ id: 'qamar' }] },
+      { id: 'organisation', pages: [{ id: 'members' }, { id: 'templates' }] },
     ];
     expect(hereOf('/organisation/projects', area)).toEqual({ space: 'projects' });
     expect(hereOf('/organisation/projects/qamar', area)).toEqual({ space: 'projects', page: 'qamar' });
@@ -82,10 +91,12 @@ describe('where the frame says a person is', () => {
 describe('what the frame stands round', () => {
   const org = { name: 'Sarab Systems', projects: 3 };
   const project = { name: 'Qamar patient portal', initials: 'QP' };
-  const at = { loading: false, inOrganisation: false, allShown: false, held: 2, project, goLive: null, org };
+  const at = { loading: false, inOrganisation: false, allShown: false, held: 2, project, goLive: null, coming: false, org };
 
   it('is the project open, with its dates', () => {
-    expect(aroundOf(at)).toEqual({ kind: 'project', ...project, goLive: null });
+    expect(aroundOf(at)).toEqual({ kind: 'project', ...project, goLive: null, coming: false });
+    // While its dates are on their way, the frame is told, and keeps their room.
+    expect(aroundOf({ ...at, coming: true })).toEqual({ kind: 'project', ...project, goLive: null, coming: true });
   });
 
   it('is every project of the person’s while Today is, and says which one the other spaces open', () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { dayNumber } from '../../time';
 import type { Shape } from '../shapes';
-import { broken, crossed, outside, overlapping, pieces, setWords, settle, type Said } from '../test/laws';
+import { broken, crossed, isContractDay, outside, overlapping, pieces, settle, setWords, type Said } from '../test/laws';
 import { layTaskTime, type TaskTimeData } from './index';
 
 const d = dayNumber;
@@ -92,6 +92,9 @@ describe('one task in time', () => {
     const dashed = (data: Partial<TaskTimeData>) => lay(data).laid.shapes.filter((s) => s.width === 2.5 && s.line !== 'today').map((s) => s.line);
     expect(dashed({ lands: d('2027-03-17') })).toEqual(['late']);
     expect(dashed({ from: d('2027-03-01'), due: d('2027-04-18'), to: d('2027-04-18'), lands: d('2027-04-10') })).toEqual(['ink']);
+    // It isn't late before its date: only the days past that are red.
+    expect(dashed({ from: d('2027-03-01'), due: d('2027-04-18'), to: d('2027-04-18'), lands: d('2027-05-10') })).toEqual(['ink', 'late']);
+    expect(dashed({ milestone: true, from: d('2027-04-30'), due: d('2027-04-30'), to: d('2027-04-30'), started: false, lands: d('2027-05-30') })).toEqual(['ink', 'late']);
     expect(keys({ lands: d('2027-03-17') })).toContain('lands');
   });
 
@@ -108,9 +111,10 @@ describe('one task in time', () => {
     expect(places.map((p) => p.key).sort()).toEqual(['delivered', 'due', 'today']);
   });
 
-  it('has the plain diamond of a promise where a milestone was due, and the full one once it is met', () => {
+  it('has the contract’s day where a milestone is due, and the full diamond once it is met', () => {
     const at = { milestone: true, from: d('2027-03-07'), due: d('2027-03-07'), to: d('2027-03-07'), started: false };
-    expect(lay(at).laid.shapes.some((s) => s.fill === 'ground' && s.line === 'ink')).toBe(true);
+    expect(lay(at).laid.shapes.filter(isContractDay)).toHaveLength(1);
+    expect(lay(at).laid.shapes.some((s) => s.fill === 'ink')).toBe(false);
     expect(lay({ ...at, done: d('2027-03-07') }).laid.shapes.some((s) => s.fill === 'ink')).toBe(true);
   });
 });

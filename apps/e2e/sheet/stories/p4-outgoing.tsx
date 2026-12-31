@@ -60,6 +60,8 @@ export default {
   /** What must be settled before it is approved. */
   twoSums: page(inBoth(draft, twoSums)),
   changed: page(inBoth(draft, source('changed', 'basis'))),
+  /** The milestone got another name in the plan since the draft was made. */
+  renamed: page(inBoth(draft, { renamed: 'Design approved by the client' })),
   gone: page(inBoth(draft, { ...source('gone', 'due'), ...twoSums })),
   approved: page(inBoth(approved)),
   approvedByCo: page({ ...as({ myRole: 'co_manager' }), ...inBoth(approved, { actions: actions(approved.en, { markSent: false, reopen: false, cancel: false }) }) }),
@@ -79,7 +81,7 @@ export default {
   /** Cancelled: a new one is drafted from the delivery or from the day that was given, by the project manager, unless another took its place. */
   cancelled: page({ ...inBoth(draft, { ...cancelled, instead: { request: null, delivery: { acceptanceId: 'a1', cancelled: 1, problem: null, choice: null }, event: null } }), 'payments.fromAcceptance': { ok: true, id: 'r2' } }),
   cancelledSums: page(inBoth(draft, { ...cancelled, instead: { request: null, delivery: { acceptanceId: 'a1', cancelled: 1, problem: 'choose_method', choice: twoSums.methodChoice! }, event: null } })),
-  cancelledDay: page({ ...inBoth(draft, { ...cancelled, instead: { request: null, delivery: null, event: { factId: 'f1', trigger: 'Signature', on: '2027-01-10', note: 'The agreement was signed.' } } }), 'payments.fromEvent': { ok: true, id: 'r2' } }),
+  cancelledDay: page({ ...inBoth(draft, { ...cancelled, instead: { request: null, delivery: null, event: { factId: 'f1', trigger: 'Signature', on: '2026-12-01', note: 'The agreement was signed.', signed: { made: { on: '2026-12-01', clause: null }, starts: { on: '2027-01-10', clause: '3.1' } } } } }), 'payments.fromEvent': { ok: true, id: 'r2' } }),
   cancelledReplaced: page(inBoth(draft, { ...cancelled, instead: { request: { id: 'r2', sequence: 2 }, delivery: null, event: null } })),
   archived: page({ ...as({ archivedOn: '2027-03-01', archivedBy: 'Layla Haddad' }), ...inBoth(sent) }),
   longName: page(inBoth(draft, { title: 'Payment request for the acceptance of the integration with the hospital information systems of every site of the cluster' })),

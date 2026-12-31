@@ -85,6 +85,8 @@ export const dayEn = {
     nothing: 'Nothing would move.',
   },
   notNow: { act: 'Not this week', done: 'Not this week' },
+  /** Of what is asked for afresh every day. */
+  notToday: { act: 'Not today', done: 'Not today' },
   look: {
     because: 'Decided {date}, because',
     decided: 'Decided {date}',
@@ -104,7 +106,6 @@ export const dayEn = {
     acceptItems: 'Look at them',
     says: '{name} says {date}',
     due: 'Due {date}',
-    dueOr: 'Due {date} or {other}',
     delivered: 'Delivered {date}',
     reviewEnded: 'Its review ended {date}',
     decideBy: 'Decide by {date}',
@@ -171,8 +172,8 @@ export const dayEn = {
     entry: { dependency: 'Needed by then', assumption: 'To be checked by then', risk: 'To look at again', issue: 'To look at again' },
     review: 'Its review ends',
     lookBack: 'Time to look back on it',
-    status: '{status}, unless the dates come back',
-    statusNote: 'The status the sponsor will see',
+    status: 'The sponsor will see “{status}” from this day',
+    statusNote: 'Unless the work is back on its dates by then',
     sprint: { review: 'Sprint {number} review', start: 'Sprint {number} starts' },
     release: 'Planned delivery',
   },
@@ -198,6 +199,9 @@ export const dayEn = {
     met: plural({ one: 'day early, a contract date is met', other: 'days early, a contract date is met' }),
     metOnDay: 'A contract date is met, on its day',
     behind: plural({ one: 'Waiting on it: {what}.', other: 'Waiting on them: {what}.' }),
+    /** The same with each name on a line of its own over it, where the names run the other way than the sentence would. */
+    behindUnder: plural({ one: 'Waiting on it', other: 'Waiting on them' }),
+    behindMore: 'and {more}. {waiting}',
     more: plural({ one: '1 more', other: '{count} more' }),
     seeBehind: 'See what waits',
     worked: 'Done by {names}.',
@@ -209,8 +213,8 @@ export const dayEn = {
     neededIn: plural({ one: 'Needed by {date}, in 1 day', other: 'Needed by {date}, in {count} days' }),
     neededAgo: plural({ one: 'Needed by {date}, 1 day ago', other: 'Needed by {date}, {count} days ago' }),
     /** The date that stands out comes last in both languages. */
-    moving: plural({ one: 'Moving it, and what follows, takes go-live from {from} to {to}.', other: 'Moving them, and what follows, takes go-live from {from} to {to}.' }),
-    movingStays: 'Go-live stays where it is.',
+    moving: plural({ one: 'Moving it, and what follows, takes go-live in the plan from {from} to {to}.', other: 'Moving them, and what follows, takes go-live in the plan from {from} to {to}.' }),
+    movingStays: 'Go-live stays where it is in the plan.',
     movingSaid: plural({ one: 'One task, where it stood before today and where moving it puts it', other: '{count} tasks, each where it stood before today and where moving it puts it' }),
     look: 'How did this decision turn out?',
     stands: 'How the project stands',
@@ -225,6 +229,7 @@ export const dayEn = {
     lateOf: plural({ one: 'late', other: 'late' }),
     riskOf: plural({ one: 'at risk', other: 'at risk' }),
     doneOf: plural({ one: 'done', other: 'done' }),
+    allDone: plural({ one: 'commitment, done', other: 'commitments, all done' }),
     of: plural({ one: 'of 1 commitment', other: 'of {count} commitments' }),
     key: '{count} {is}',
     notDue: plural({ one: '1 not due yet', other: '{count} not due yet' }),
@@ -253,7 +258,7 @@ export const dayEn = {
   },
   /** A source that opens beside the words it proves. */
   source: { read: 'Read it in the document', place: '{title}, page {page}', needed: 'Needed by {date}', dependency: 'Dependency {label}' },
-  meeting: { title: 'Prepare a meeting', with: 'Who is it with?', party: 'Which company?', day: 'The day', name: 'What to call it, if you like', prepare: 'Prepare it', prepared: 'Prepared before', example: 'Such as 24 March 2027', has: 'It already has a brief' },
+  meeting: { title: 'Prepare a meeting', with: 'Who is it with?', party: 'Which company?', day: 'The day', name: 'What to call it (optional)', prepare: 'Prepare it', prepared: 'Already prepared', example: 'Such as 24 March 2027', has: 'It already has a brief' },
   /** The letter that asks the client, or writes back what was said, in the contract's language. */
   letter: {
     ask: {

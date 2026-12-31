@@ -5,7 +5,7 @@
  */
 import { deadlinesOf } from './deadlines';
 import { calendarDaysBetween } from './workCalendar';
-import { heldBackBy, isAtRisk, isLateOrAtRisk, nextStepsTo, troubleOf, type Delivered, type DeliveredTo, type DueSource } from './trouble';
+import { heldBackBy, isLateOrAtRisk, nextStepsTo, troubleOf, type Delivered, type DeliveredTo, type DueSource } from './trouble';
 
 /** An owner's own estimate that a commitment lands on its due date, from most to least sure. */
 export const CONFIDENCE_LEVELS = ['sure', 'likely', 'at_risk', 'will_miss'] as const;
@@ -455,15 +455,20 @@ export function byRisk(a: Pick<Commitment, 'reasons' | 'downstream' | 'due' | 'r
   return rank(a) - rank(b) || b.downstream - a.downstream || a.due.localeCompare(b.due) || a.row - b.row;
 }
 
-/** Unfinished commitments that wait on this one, directly or further on. */
-function downstreamOf(index: ReadonlyMap<string, Commitment>, from: string): string[] {
+/**
+ * Unfinished commitments that wait on this one, directly or further on. A piece that names one the list doesn't hold is read
+ * here, in the lists, the paths and the order of late work as if it didn't: whoever reads a part of the plan is told neither
+ * which piece that is nor that there is one.
+ */
+export function downstreamOf(index: ReadonlyMap<string, Commitment>, from: string): string[] {
   const seen = new Set<string>();
   const queue = [...(index.get(from)?.waitedOnBy ?? [])];
   while (queue.length > 0) {
     const id = queue.shift()!;
-    if (seen.has(id) || id === from) continue;
+    const c = index.get(id);
+    if (!c || seen.has(id) || id === from) continue;
     seen.add(id);
-    queue.push(...(index.get(id)?.waitedOnBy ?? []));
+    queue.push(...c.waitedOnBy);
   }
   return [...seen];
 }
@@ -492,7 +497,7 @@ function pathFrom(index: ReadonlyMap<string, Commitment>, start: Commitment): st
   const steps = [start.taskId];
   let at = start;
   while (steps.length < MAX_STEPS) {
-    const options = at.waitedOnBy.map((id) => index.get(id)!).filter((c) => !steps.includes(c.taskId));
+    const options = at.waitedOnBy.flatMap((id) => (steps.includes(id) ? [] : (index.get(id) ?? [])));
     if (options.length === 0) break;
     options.sort((a, b) => Number(b.critical) - Number(a.critical) || a.slack - b.slack || a.finish.localeCompare(b.finish) || a.row - b.row);
     at = options[0]!;
@@ -505,10 +510,11 @@ function pathFrom(index: ReadonlyMap<string, Commitment>, start: Commitment): st
 export function blockedChains(list: readonly Commitment[]): Chain[] {
   const index = new Map(list.map((c) => [c.taskId, c]));
   return chainRoots(list)
-    .filter((root) => root.waitedOnBy.length > 0)
+    .filter((root) => root.waitedOnBy.some((id) => index.has(id)))
     .map((root) => {
       const steps = pathFrom(index, root);
-      return { steps, more: Math.max(0, root.downstream - (steps.length - 1)), downstream: root.downstream };
+      const downstream = downstreamOf(index, root.taskId).length;
+      return { steps, more: Math.max(0, downstream - (steps.length - 1)), downstream };
     })
     .sort((a, b) => b.downstream - a.downstream);
 }
@@ -563,6 +569,21 @@ export function mergeChains(chains: readonly Chain[], list: readonly Commitment[
     .sort((a, b) => b.downstream - a.downstream);
 }
 
+/**
+ * The order in which a manager's Today names late work, by task, so that no page names somebody else first: a path at a time,
+ * since several late pieces that hold up the same work are one question, whatever holds the most first; and on one path the latest.
+ */
+export function lateOrder(list: readonly Commitment[]): (a: string, b: string) => number {
+  const index = new Map(list.map((c) => [c.taskId, c]));
+  const paths = mergeChains(blockedChains(list), list);
+  const pathOf = new Map(paths.flatMap((path, at) => path.roots.map((root) => [root.taskId, { at, holds: path.downstream }] as const)));
+  const holds = (id: string) => pathOf.get(id)?.holds ?? index.get(id)?.downstream ?? 0;
+  const at = (id: string) => pathOf.get(id)?.at ?? paths.length;
+  const lateBy = (id: string) => index.get(id)?.lateBy ?? 0;
+  const nameOf = (id: string) => index.get(id)?.name ?? '';
+  return (a, b) => holds(b) - holds(a) || at(a) - at(b) || lateBy(b) - lateBy(a) || nameOf(a).localeCompare(nameOf(b));
+}
+
 // ---------------------------------------------------------------------------------------------
 // One person's view: What matters now, and the map of who waits on whom
 // ---------------------------------------------------------------------------------------------
@@ -603,7 +624,7 @@ export function whatMattersNow(list: readonly Commitment[], personId: string): W
   const waiting = new Map<string, string[]>();
   for (const c of toDo) if (c.waitingSource === 'linked') for (const p of c.waiting) if (p !== personId) waiting.set(p, [...(waiting.get(p) ?? []), c.taskId]);
   const upstream = new Set<string>();
-  for (const c of mine) for (const id of c.waitsOn) if (!index.get(id)?.owners.some((o) => o.personId === personId)) upstream.add(id);
+  for (const c of mine) for (const id of c.waitsOn) if (index.get(id)?.owners.every((o) => o.personId !== personId)) upstream.add(id);
   return {
     next: toDo[0]?.taskId ?? null,
     mine: mine.map((c) => c.taskId),
@@ -646,52 +667,3 @@ export function checkInReason(c: Commitment, personId: string, today: string): C
   return null;
 }
 
-export interface PersonLinks {
-  personId: string;
-  /** Open commitments they own. */
-  owes: string[];
-  /** People who wait on them. */
-  waitedOnBy: string[];
-  /** People they wait on. */
-  waitsOn: string[];
-  /** Their late commitments. */
-  late: number;
-  /** Their open commitments at risk, the late ones apart. */
-  atRisk: number;
-}
-
-/** Who waits on whom, person by person. Only people with an open commitment or someone waiting on them appear. */
-export function peopleLinks(list: readonly Commitment[]): PersonLinks[] {
-  const index = new Map(list.map((c) => [c.taskId, c]));
-  const people = new Map<string, { owes: Set<string>; waitedOnBy: Set<string>; waitsOn: Set<string>; late: number; atRisk: number }>();
-  const get = (id: string) => {
-    let p = people.get(id);
-    if (!p) people.set(id, (p = { owes: new Set(), waitedOnBy: new Set(), waitsOn: new Set(), late: 0, atRisk: 0 }));
-    return p;
-  };
-  for (const c of list) {
-    if (c.kept) continue;
-    for (const o of c.owners) {
-      const p = get(o.personId);
-      p.owes.add(c.taskId);
-      if (c.overdue) p.late += 1;
-      if (isAtRisk(c)) p.atRisk += 1;
-      // Who waits on what was delivered waits for its party, not for the person who delivered it.
-      if (c.waitingSource === 'linked' && !c.delivered) for (const w of c.waiting) if (w !== o.personId) p.waitedOnBy.add(w);
-      for (const id of c.waitsOn) for (const up of index.get(id)?.delivered ? [] : (index.get(id)?.owners ?? [])) if (up.personId !== o.personId) p.waitsOn.add(up.personId);
-    }
-    if (c.waitingSource !== 'linked' || c.delivered) continue;
-    for (const w of c.waiting) {
-      const p = get(w);
-      for (const o of c.owners) if (o.personId !== w) p.waitsOn.add(o.personId);
-    }
-  }
-  return [...people.entries()].map(([personId, p]) => ({
-    personId,
-    owes: [...p.owes],
-    waitedOnBy: [...p.waitedOnBy],
-    waitsOn: [...p.waitsOn],
-    late: p.late,
-    atRisk: p.atRisk,
-  }));
-}

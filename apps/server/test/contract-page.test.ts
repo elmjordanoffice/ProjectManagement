@@ -29,6 +29,9 @@ describe('the Contract page', () => {
     // The signature and the end of the warranty have no milestone in the plan, and none is guessed.
     expect(shares[0]?.taskId).toBeNull();
     expect(shares.at(-1)?.taskId).toBeNull();
+    // The signature's day is the one the contract says it was made on, never the day the work starts; no other share has one.
+    const signed = { made: { on: '2026-12-01', clause: null }, starts: { on: '2027-01-10', clause: '3.1' } };
+    expect(shares.map((s) => [s.happenedOn, s.signed])).toEqual([['2026-12-01', signed], [null, null], [null, null], [null, null], [null, null]]);
   });
 
   it('gives what a delay costs as the contract words it, and a sum only once the fee is confirmed', async () => {

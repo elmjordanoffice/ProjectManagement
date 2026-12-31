@@ -89,6 +89,7 @@ function commitmentLine(c: Commitment, me: string | null, today: string, nameOf:
   return {
     taskId: c.taskId,
     name: c.name,
+    milestone: c.milestone,
     due: c.due,
     otherDue: c.otherDue,
     overdue: c.overdue,
@@ -149,6 +150,7 @@ function guestOwes(party: Awaited<ReturnType<Caller['commitments']['party']>>): 
     .map((c, i) => ({
       taskId: c.taskId,
       name: c.name,
+      milestone: false,
       due: c.due,
       otherDue: c.otherDue,
       overdue: c.overdue,

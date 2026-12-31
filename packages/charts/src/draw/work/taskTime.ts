@@ -1,6 +1,6 @@
 import { marks } from '@almodeer/tokens';
-import { diamond, spanBar, ticks } from '../marks';
-import { across, dashes, dayScale, down, type Shape } from '../shapes';
+import { contractDay, diamond, spanBar, ticks } from '../marks';
+import { across, dashes, dayScale, type Shape } from '../shapes';
 import { canCount, sizeIn, todayMark, type WorkPlace, type WorkRoom } from './room';
 
 export interface TaskTimeData {
@@ -72,7 +72,7 @@ export function layTaskTime(room: WorkRoom, data: TaskTimeData): TaskTimeLaid {
     if (b > a) shapes.push(spanBar(a, b, y - MIDDLE, { height: marks.bar.thick }));
   };
   if (milestone) {
-    if (done === undefined && delivered === undefined && !late) shapes.push({ d: across(xt + 4, xd - 10, y - MIDDLE), line: 'planned', width: 1 });
+    if (done === undefined && delivered === undefined && lands === undefined && !late) shapes.push({ d: across(xt + 4, xd - 10, y - MIDDLE), line: 'planned', width: 1 });
   } else if (done !== undefined) {
     lived(x1, Math.max(x1 + 1.5, days.at(done)));
   } else if (started) {
@@ -82,16 +82,11 @@ export function layTaskTime(room: WorkRoom, data: TaskTimeData): TaskTimeLaid {
     plan(x1, late ? Math.min(xe, xd) : xe);
     if (late) plan(xt, xe);
   }
-  if (late) shapes.push(...lost(xd + (milestone ? 7 : 0), xt, today - due, y));
+  if (late) shapes.push(...lost(xd, xt, today - due, y));
 
-  // Once it is delivered the diamond stands on that day, and its date is a tick beside it.
-  const stone = (at: number): Shape[] => (delivered === undefined ? diamond(done === undefined ? 'promised' : 'met', at, y - MIDDLE, { r: 7 }) : [{ d: down(at, y - REACH.due, y + REACH.under), line: 'ink', width: 2, round: true }]);
-  if (milestone) over.push(...stone(xd));
-  else over.push({ d: down(xd, y - REACH.due, y + REACH.under), line: 'ink', width: 2, round: true });
-  if (or !== undefined) {
-    const x = days.at(or);
-    over.push(...(milestone ? stone(x) : [{ d: down(x, y - REACH.due, y + REACH.under), line: 'ink', width: 2, round: true } as const]));
-  }
+  // Its date stands across the line, and both while the contract gives two. A milestone's diamond is only where it was met, or delivered.
+  const dated = (at: number): Shape[] => (milestone && done !== undefined && delivered === undefined ? diamond('met', at, y - MIDDLE, { r: 7 }) : [contractDay(at, y + (REACH.under - REACH.due) / 2, (REACH.due + REACH.under) / 2)]);
+  over.push(...dated(xd), ...(or === undefined ? [] : dated(days.at(or))));
 
   const put = (key: string, at: number, top: number, a: 'start' | 'end' = 'start') => places.push({ key, s: at, y: top, w, a });
   // The word of today stands at the head, wholly inside.
@@ -108,7 +103,12 @@ export function layTaskTime(room: WorkRoom, data: TaskTimeData): TaskTimeLaid {
   if (lands !== undefined && done === undefined) {
     const tone = lands > last ? 'late' : 'ink';
     const x = Math.max(days.at(lands), Math.min(w - edge, xt + 13));
-    over.push(...dashes(xt + 4, x - 11, y - MIDDLE, [5, 4], { line: tone, width: 2.5 }), ...diamond('forecast', x, y - MIDDLE, { r: 7.5, tone }));
+    const run = (a: number, b: number, line: 'late' | 'ink') => over.push(...dashes(a, b, y - MIDDLE, [5, 4], { line, width: 2.5 }));
+    // Nothing is late before its date, so the way there is red only past it.
+    const turn = tone === 'late' && last > today ? days.at(last) : null;
+    if (turn !== null) run(xt + 4, turn - (milestone ? 10 : 4), 'ink');
+    run(turn === null ? xt + 4 : turn + (milestone ? 10 : 4), x - 11, tone);
+    over.push(...diamond('forecast', x, y - MIDDLE, { r: 7.5, tone }));
   }
 
   if (delivered !== undefined) {

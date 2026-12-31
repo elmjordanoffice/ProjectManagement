@@ -1,15 +1,13 @@
-import { interpolate } from '@almodeer/i18n';
+import { interpolate, type Messages } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import type { ListPanelProps } from '../kit';
-import { useLook } from '../kit/look';
 import type { Press } from '../kit/hand';
 
 type Preview = AppRouterOutputs['plan']['moveUnfinishedPreview'];
 
 /** Under the tasks that move, wherever they are listed: the contract dates missed by it, and the work that a date of its own holds. Days are said as the page says them. */
-export function useMoveGroups({ missed, kept }: Pick<Preview, 'missed' | 'kept'>, open: (taskId: string) => Press, day: (iso: string) => string): ListPanelProps['groups'] {
-  const { m } = useLook();
-  const { due, planned } = m.commitments;
+export function moveGroups(m: Messages, { missed, kept }: Pick<Preview, 'missed' | 'kept'>, open: (taskId: string) => Press, day: (iso: string) => string): ListPanelProps['groups'] {
+  const { due, planned } = m.tasks;
   const groups = [
     {
       id: 'missed',

@@ -1,20 +1,26 @@
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { movement } from '@almodeer/tokens';
+import { bandPad, movement, WIDE } from '@almodeer/tokens';
 import { Measured } from '../ui/Measured';
 import { web } from '../ui/web';
-import { PageArea, usePageWidth } from './Brief';
+import { PageArea, type Page } from './Page';
 import { Fade } from './Fade';
 import { slides } from './frame/useAside';
 import { FrameTop, useScroller } from './frame/FrameTop';
+import { BehindGlass, OverThePage } from './frame/Glass';
 import { OwnTop } from './frame/OwnTop';
 import { PageInFrameContext, TAB_BAR, useKeptClear } from './frame/room';
 import { Stuck, STUCK } from './frame/Stuck';
 import { TOP_BAR } from './frame/TopBar';
-import { Ground } from './Ground';
 import { useLook } from './look';
+import { PageGround } from './PageGround';
+import { useTiled } from './tiles/look';
+import { ToolTile } from './tiles/Tile';
+import { useHeadRoom } from './tiles/TilePage';
+import { useEdges } from './tiles/useEdges';
+import { useRealWidth } from './tiles/useRealWidth';
 import { Words } from './Words';
 
 export interface WorkbenchProps {
@@ -39,8 +45,10 @@ export interface WorkbenchProps {
   children: ReactNode;
 }
 
-/** Between the tool and the window's far edge. */
-const EDGE = 24;
+/** What the line at the head takes, its name in the middle of it at the height every page's title has. */
+const LINE = { phone: 48, other: 56 };
+/** Between the tool's tile and the window's foot. */
+const FOOT = 12;
 
 const FootContext = createContext(0);
 
@@ -56,12 +64,12 @@ export function BenchLine({ name, back, beside, views, end, whole = false }: Pic
   // With larger text the line's parts take lines of their own rather than push one another out of the window.
   const loose = scale >= 1.25;
   const title = (
-    <Words as={phone ? 'title' : 'name'} heading={1} landing style={loose ? { flexShrink: 1 } : whole ? { flexShrink: 0 } : undefined}>
+    <Words as="lead" heading={1} landing style={loose ? { flexShrink: 1 } : whole ? { flexShrink: 0 } : undefined}>
       {name}
     </Words>
   );
   return (
-    <View style={{ minHeight: phone ? 48 : 56, flexDirection: 'row', flexWrap: loose ? 'wrap' : 'nowrap', alignItems: 'center', gap: phone ? 10 : 16 }}>
+    <View style={{ minHeight: phone ? LINE.phone : LINE.other, flexDirection: 'row', flexWrap: loose ? 'wrap' : 'nowrap', alignItems: 'center', gap: phone ? 10 : 16 }}>
       {phone ? (
         // With larger text the name keeps the width its longest word needs, and the tools go under it.
         <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: loose ? 'auto' : 0, minWidth: 0, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -75,8 +83,10 @@ export function BenchLine({ name, back, beside, views, end, whole = false }: Pic
       ) : (
         <>
           {back}
-          {title}
-          {beside}
+          <View style={{ flexShrink: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 14 }}>
+            {title}
+            {beside}
+          </View>
         </>
       )}
       {/* Its words begin inside their own targets. */}
@@ -86,13 +96,27 @@ export function BenchLine({ name, back, beside, views, end, whole = false }: Pic
   );
 }
 
-/** A page whose tool owns the window: one compact line, one line of filters, and the rest is the tool's. */
-export function Workbench({ name, count, news, back, views, end, row, one, foot, flow = false, children }: WorkbenchProps) {
-  const { c, columns, dir, layout, scale, still } = useLook();
-  const { page, measure } = usePageWidth();
+/** A page whose tool owns the window: the head every page has as one line, one line of filters, and one large tile that is the tool's. */
+export function Workbench(props: WorkbenchProps) {
+  return (
+    <PageGround>
+      <Bench {...props} />
+    </PageGround>
+  );
+}
+
+function Bench({ name, count, news, back, views, end, row, one, foot, flow = false, children }: WorkbenchProps) {
+  const { layout, scale, still, window } = useLook();
+  const { space } = useTiled();
+  const { over, sides } = useHeadRoom();
   const scroller = useScroller();
   const phone = layout === 'phone';
   const alone = phone && !!one;
+  const { start, end: far } = useEdges();
+  const pad = space.pad;
+  // A phone's tile is a sheet as wide as its window.
+  const { width, ...measured } = useRealWidth(window.width - (phone ? 0 : start + far) - pad * 2);
+  const page = useMemo<Page>(() => ({ width, wide: width / scale >= WIDE, pad: bandPad[layout] }), [width, scale, layout]);
   const { page: told, dock } = useContext(PageInFrameContext);
   /** The frame's two bars gave way: the page has its own name at its head, and its action at its foot. */
   const own = phone && !!told?.alone;
@@ -101,18 +125,17 @@ export function Workbench({ name, count, news, back, views, end, row, one, foot,
   /** How much higher the bar is than one of one line: words of twice the size give it several. */
   const more = Math.max(0, act - TAB_BAR.height);
   const lowest = useSafeAreaInsets().bottom;
-  /** Where the page scrolls as a whole, its parts stand on it one by one. */
-  const each = flow ? slides : null;
   const kept = useKeptClear(alone ? STUCK : 0);
+  const beside = { paddingHorizontal: phone ? start + sides : sides };
   const line = (
-    <View {...each} style={{ paddingEnd: phone ? 0 : EDGE }}>
+    <View style={[beside, phone ? null : { paddingTop: Math.round(over - LINE.other * 0.2) }]}>
       <BenchLine
         name={name}
         back={back}
         beside={
           <>
             {count && !alone ? (
-              <Words as="note" tone="mute">
+              <Words tone="mute" style={{ flexShrink: 1 }}>
                 {count}
               </Words>
             ) : null}
@@ -126,14 +149,15 @@ export function Workbench({ name, count, news, back, views, end, row, one, foot,
     </View>
   );
   const under = (
-    <>
-      {views && phone && !alone ? <View style={{ marginTop: 2, marginBottom: 8 }}>{views}</View> : null}
-      {row ? <View {...each} style={{ minHeight: phone ? 44 : 48, flexDirection: 'row', flexWrap: phone && scale < 1.6 ? 'nowrap' : 'wrap', alignItems: 'center', alignContent: 'center', columnGap: 16, rowGap: 8, paddingEnd: phone ? 0 : EDGE }}>{row}</View> : null}
-    </>
+    <View style={[beside, { paddingBottom: phone ? 10 : 12 }]}>
+      {views && phone && !alone ? <View style={{ marginTop: 2 }}>{views}</View> : null}
+      {row ? <View style={{ minHeight: phone ? 44 : 48, flexDirection: 'row', flexWrap: phone && scale < 1.6 ? 'nowrap' : 'wrap', alignItems: 'center', alignContent: 'center', columnGap: 16, rowGap: 8 }}>{row}</View> : null}
+    </View>
   );
+  const top = { borderTopStartRadius: space.radius, borderTopEndRadius: space.radius };
   const bar = (
     <>
-      <Animated.View pointerEvents="none" style={{ position: 'absolute', bottom: 0, start: phone ? 0 : columns.start - 14, end: 0, opacity: foot ? 1 : 0, transitionProperty: 'opacity', transitionDuration: still ? movement.reducedFade : movement.standard }}>
+      <Animated.View pointerEvents="none" style={{ position: 'absolute', bottom: 0, start: 0, end: 0, opacity: foot ? 1 : 0, transitionProperty: 'opacity', transitionDuration: still ? movement.reducedFade : movement.standard }}>
         <Fade height={own ? Math.max(TAB_BAR.up, lowest) + act + 52 : (phone ? 208 : 132) + more} over={phone ? 56 : 44} />
       </Animated.View>
       {own ? (
@@ -147,54 +171,77 @@ export function Workbench({ name, count, news, back, views, end, row, one, foot,
           {dock}
         </View>
       ) : foot ? (
-        <Measured {...slides} role="region" aria-label={name} pointerEvents="box-none" onSize={({ height }) => setAct(height)} style={{ position: 'absolute', bottom: phone ? 94 : 20, start: phone ? 16 : columns.start, end: phone ? 16 : EDGE }}>
+        <Measured {...slides} role="region" aria-label={name} pointerEvents="box-none" onSize={({ height }) => setAct(height)} style={{ position: 'absolute', bottom: phone ? 94 : 20, start: phone ? 16 : pad, end: phone ? 16 : pad }}>
           {foot}
         </Measured>
       ) : null}
     </>
   );
 
-  if (phone || flow) {
+  if (phone)
     return (
       <PageArea page={page}>
-        <Ground of="paper" style={{ flex: 1, direction: dir }}>
-          <ScrollView
-            ref={scroller}
-            style={[{ flex: 1, backgroundColor: c.paper }, kept, own ? web({ scrollPaddingTop: head + 16 }) : null]}
-            contentContainerStyle={{ flexGrow: 1, paddingTop: own ? head : phone ? 8 : 12, paddingStart: columns.start, paddingEnd: phone ? columns.end : 0, paddingBottom: phone ? (foot ? 204 + more : 128) : foot ? 128 + more : 40 }}
-          >
-            {own ? null : (
-              <>
-                {phone ? <FrameTop inset={0} /> : null}
-                {line}
-              </>
-            )}
-            {alone ? <Stuck>{one}</Stuck> : null}
-            {under}
-            <View {...slides} onLayout={measure} style={phone ? null : { marginEnd: EDGE }}>
-              {children}
-            </View>
-          </ScrollView>
+        <OverThePage>
+          <BehindGlass>
+            <ScrollView ref={scroller} style={[{ flex: 1 }, kept, own ? web({ scrollPaddingTop: head + 16 }) : null]} contentContainerStyle={{ flexGrow: 1, paddingTop: own ? head : 8 }}>
+              {own ? null : (
+                <>
+                  <FrameTop inset={start + sides} />
+                  {line}
+                </>
+              )}
+              {under}
+              <ToolTile width={width} pad={pad} style={[top, { flexGrow: 1, paddingTop: alone ? 12 : 16, paddingBottom: foot ? 204 + more : 128 }]}>
+                {alone ? <Stuck>{one}</Stuck> : null}
+                <View {...measured} {...slides}>
+                  {children}
+                </View>
+              </ToolTile>
+            </ScrollView>
+          </BehindGlass>
           {own ? <OwnTop name={name} state={count} end={end} height={head} onHeight={setHead} /> : null}
-          {bar}
-        </Ground>
+          <ToolTile width={width} pad={0} style={{ position: 'absolute', bottom: 0, start: 0, end: 0, backgroundColor: 'transparent', boxShadow: undefined }}>
+            {bar}
+          </ToolTile>
+        </OverThePage>
       </PageArea>
     );
-  }
+  // Where the page scrolls as a whole, what waits for a decision floats over its tile, which then goes on to the window's foot.
+  if (flow)
+    return (
+      <PageArea page={page}>
+        <ScrollView ref={scroller} style={[{ flex: 1 }, kept]} contentContainerStyle={{ flexGrow: 1, paddingStart: start, paddingEnd: far, paddingBottom: foot ? 0 : 48 }}>
+          <View {...slides} style={{ flexGrow: 1 }}>
+            {line}
+            {under}
+            <ToolTile width={width} pad={pad} style={[top, foot ? { flexGrow: 1, paddingBottom: 128 + more } : { borderRadius: space.radius, paddingBottom: pad }, { paddingTop: pad }]}>
+              <View {...measured}>{children}</View>
+            </ToolTile>
+          </View>
+        </ScrollView>
+        {foot ? (
+          <View pointerEvents="box-none" style={{ position: 'absolute', bottom: 0, start, end: far }}>
+            <ToolTile width={width} pad={0} style={{ backgroundColor: 'transparent', boxShadow: undefined }}>
+              {bar}
+            </ToolTile>
+          </View>
+        ) : null}
+      </PageArea>
+    );
   return (
     <PageArea page={page}>
-      <Ground of="paper" style={{ flex: 1, direction: dir }}>
-        <View {...slides} style={{ flex: 1, minHeight: 0, paddingTop: 12, paddingStart: columns.start }}>
-          {line}
-          {under}
+      <View {...slides} style={{ flex: 1, minHeight: 0, paddingStart: start, paddingEnd: far, paddingBottom: FOOT }}>
+        {line}
+        {under}
+        <ToolTile width={width} pad={pad} style={{ flex: 1, minHeight: 0, overflow: 'hidden', borderRadius: space.radius, paddingTop: 10 }}>
           <FootContext.Provider value={foot ? 128 + more : 0}>
-            <View onLayout={measure} style={{ flex: 1, minHeight: 0, marginEnd: EDGE }}>
+            <View {...measured} style={{ flex: 1, minHeight: 0 }}>
               {children}
             </View>
           </FootContext.Provider>
-        </View>
-        {bar}
-      </Ground>
+          {bar}
+        </ToolTile>
+      </View>
     </PageArea>
   );
 }

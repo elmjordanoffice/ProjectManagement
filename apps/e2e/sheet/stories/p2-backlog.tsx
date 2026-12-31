@@ -30,7 +30,7 @@ const [wadi] = base['projects.list'].filter((p) => p.code === 'WGR');
 const page: Page = { ...base['backlog.page'], readAt: 0 };
 const { today, groups } = page;
 const one = base['releases.get'];
-const kept = { 'jira.latest': { importId: 'none', imported: 24 } };
+const kept = { 'jira.latest': { importId: 'none', imported: 24, kinds: { epics: 3, stories: 15, bugs: 4, tasks: 0, subtasks: 2, others: 0 }, toDo: 14 } };
 /** The plan has a row of each item in a sprint, which then opens as a task too. */
 const inPlan = { people, tasks: groups.current!.items as unknown } as Out['plan']['get'];
 const manager: Answers = { ...base, 'plan.get': inPlan, 'projects.list': [wadi], 'backlog.page': page, 'backlog.item': ({ taskId }: { taskId: string }) => base['backlog.item'][taskId], 'releases.deliverSheet': other['releases.deliverSheet'], 'jira.latest': null };

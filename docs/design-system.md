@@ -236,7 +236,18 @@ Whatever floats over a page is liquid glass. One part makes it, `apps/app/src/ki
 5. A rim that is bright where it faces the light. The light stands up and to the left, and follows a pointer.
 6. A thin line and a soft shadow. The sidebar and the rail have neither: they are lit from behind.
 
-**On iPhone, iPad and Mac** it is the system's own Liquid Glass, through `expo-glass-effect` (`GlassView`, regular, with `GlassContainer` round the tab bar and Deputy's button, and round the two pieces at the head). A system without it gets the system's blur through `expo-blur` under the same tint and edges. **On Android** it is a tint thick enough to read on (90% in light, 92% in dark) with the same edges and no blur: `expo-blur` there needs the page wrapped as its target, which a menu or a sheet in a window of its own can't reach. Both are to be seen on devices at the store release gate.
+**On iPhone, iPad and Mac** it is the system's own Liquid Glass, through `expo-glass-effect` (`GlassView`, regular, with `GlassContainer` round the tab bar and Deputy's button, and round the two pieces at the head). A small bar of it turns dark by itself over something dark, and light over light, whatever look it was told, so our own ground lies in it, under the words. A system without it gets the system's blur through `expo-blur` under the same ground and edges.
+
+**On Android** a phone's two bars are the same ground over a blur of the page, from Android 12 on: `expo-blur` there blurs only what it is told to, so the frame wraps the page as its target (`OverThePage`, `BehindGlass`), and a page with a bar of its own does the same (`Paper`, `Workbench`). A menu or a sheet stands in a window of its own, which can't reach the page, and is solid.
+
+**The ground in the apps** (`ground` in the recipe) is as thin as what stands on it allows, over black and over white, with a little to spare: 4.5:1 for words and 3:1 for marks and lines.
+
+| | Light | Dark | What decides it |
+|---|---|---|---|
+| A phone's tab bar and Deputy's button | 58% | 72% | Only ink stands on it. The marker of the open tab has a ground of its own, and in dark a fine line round it. The number on Today and Deputy's stone have theirs too: the brand's orange can't be told from every grey |
+| The two pieces at the head | 72% | 84% | A late date in red |
+| Sidebar and rail on a tablet | 78% | 90% | Quiet words on the marked place |
+| Menus, sheets, search | 86% | 90% | Blue and orange words, and the edge of a field |
 
 **Words on glass** take their colours from the pane and not from the page: grey, red, blue, amber and orange each go a step stronger in a panel, and another in the bars, which are thinner. The names in a phone's two bars are ink. Any part put in a pane gets them from `useLook()` without being told. A drawing in a pane has no ground of its own behind its labels. `pnpm contrast` in `apps/e2e` measures every word and mark on every kind of glass, in both appearances and both languages, over the page and over solid ink, white, orange and violet: 4.5:1 for words, 3:1 for marks that carry meaning. The brand's orange has 2.99:1 on plain white. It is let off beside a word that says the same, and Deputy's stone, which stands alone, keeps at least 2.5:1.
 
@@ -246,7 +257,7 @@ Whatever floats over a page is liquid glass. One part makes it, `apps/app/src/ki
 
 **What opens and goes** is stepped frame by frame by `pnpm smooth` in `apps/e2e` (section 7).
 
-**By keyboard** the first stop on a page goes past the frame to what the page says, Space does what Enter does on every button, choice and menu row, and what a press takes away leaves the keyboard on what took its place. `pnpm keys` in `apps/e2e` presses the real keys in the sheet's stories, in both languages, and hears what is told when a record opens or an answer comes. It also finds the first action of every page of tiles on a phone whose browser takes the most of its window (section 15.1, rule 7).
+**By keyboard** the first stop on a page goes past the frame to what the page says, Space does what Enter does on every button, choice and menu row, and what a press takes away leaves the keyboard on what took its place: where "Try again" reads a part again and it is lost once more, that is the words that say so, and the heading over them meanwhile. `pnpm keys` in `apps/e2e` presses the real keys in the sheet's stories, in both languages, and hears what is told when a record opens or an answer comes. It also finds the first action of every page of tiles on a phone whose browser takes the most of its window (section 15.1, rule 7).
 
 **Nothing lies in a pane but plain patches:** the place you are in, a field, and what is under a pointer.
 
@@ -342,47 +353,44 @@ The product has four spaces, with Deputy beside them (on a phone, a round button
 
 The sentences, their Arabic and how each count is computed are in `docs/spaces-and-registers.md` section 3.2.
 
-Each sub-page opens on its own sentence, visual and detail (section 14.1). Where a sub-page holds several registers or lists, they are its views, chosen with a segmented control (section 9). Views are not pages, so they never count as a tap.
+Each sub-page opens on its own sentence, visual and detail (section 14.1). Where a sub-page holds several registers or lists, they are its views, chosen among the underlined words under its title, in the one dress every page has (`apps/app/src/kit/parts/Views.tsx`). Views are not pages, so they never count as a tap. Which page took in which, and why the menu has fifteen lines, is in `docs/spaces-and-registers.md` section 3.3.
 
 **Plan's sub-pages**
 
 | Sub-page | Views |
 |---|---|
-| Schedule «الجدول الزمني» | The grid and timeline; Chains «السلاسل» |
-| Contract «العقد» | What we committed to «ما التزمنا به»; Dates «المواعيد»; Payments «الدفعات»; About the contract «عن العقد» |
+| Schedule «الجدول الزمني» | The grid and timeline; Chains «السلاسل». Its button *What if…* «ماذا لو…» opens What if…, for the managers |
+| Backlog «قائمة العمل» | Only while the project works in sprints or continuous flow (`docs/delivery-and-agile.md` section 3) |
+| Contract «العقد» | Contract «العقد»; Documents «المستندات», with step 3a's Outgoing and Sent |
 | Scope and quality «النطاق والجودة» | Deliverables «المُخرَجات», with delivery and acceptance and the quality checklist; Changes «التغييرات»; Benefits «المنافع» |
-| Risks and issues «المخاطر والمشكلات» | Risks «المخاطر»; RAID log «السجل الشامل», with the issue, assumption and dependency logs as its filters |
-| Team and roles «الفريق والأدوار» | Team «الفريق»; Responsibilities «المسؤوليات» |
-| Stakeholders «أصحاب المصلحة» | Register «السجل»; Communication plan «خطة التواصل» |
-| Budget «الميزانية» | Lines «البنود»; Costs «التكاليف» |
-| Decisions and lessons «القرارات والدروس» | Decision log «سجل القرارات»; Lessons «الدروس المستفادة» |
 | Charter and plans «الميثاق والخطط» | As today. The Phase 1b plan once called "Schedule" is the Schedule baseline «خط الأساس للجدول الزمني» (decision E22), so "Schedule" names only the sub-page above |
-| Documents «المستندات» | As today, with step 3a's Outgoing and Sent |
+| Budget «الميزانية» | Lines «البنود»; Costs «التكاليف» |
+| People «الأشخاص» | Team «الفريق»; Responsibilities «المسؤوليات»; Stakeholders «أصحاب المصلحة», with the communication plan |
+| Risks «المخاطر» | Risks «المخاطر»; RAID log «السجل الشامل», with the issue, assumption and dependency logs as its filters. Its link *How could it fail?* opens the Rehearsal room, for the managers |
 
 **Run's sub-pages**
 
 | Sub-page | Views |
 |---|---|
 | Tasks «المهام» | All tasks «كل المهام»; Board «اللوحة»; Workload «عبء العمل». "Mine" «مهامي» is a filter, and a team member's own tasks are their Today |
-| Commitments «الالتزامات» | Blocked chains «السلاسل المتعثّرة»; All «الكل»; Who waits on whom «من ينتظر من» |
-| Decisions «القرارات» | Open «المفتوحة»; To look back on «للمراجعة» |
+| Commitments «الالتزامات» | Who waits for whom «من ينتظر مَن»; All commitments «كل الالتزامات» behind one link; Not heard yet «لم يصلنا بعد», for the managers |
+| Decisions «القرارات» | Decisions «القرارات», with To look back on «للمراجعة» as a filter; Lessons «الدروس»; From other projects «من مشاريع أخرى», for the managers |
 | Meetings «الاجتماعات» | From step 3d, and not offered before then: Coming up «القادمة»; Being arranged «قيد الترتيب»; Past «السابقة»; from step 3e, Glossary «مسرد المصطلحات», for the managers (`docs/meetings-and-minutes.md` section 3). Offered to everyone who may propose a meeting, and to an observer only once they are invited to one (`docs/spaces-and-registers.md` section 3.6) |
 
 **Report's sub-pages**
 
 | Sub-page | From |
 |---|---|
+| Reports «تقارير المشروع» | Step 3c. For the managers its button *See it as the sponsor* «عرضه كما يراه الراعي» opens the sponsor's home as the sponsor sees it |
 | Stages «المراحل» | Step 3b: the lifecycle track with the current stage marked, and readiness; closure work from step 3c, and the closure pack in Phase 5 |
-| Reports «تقارير المشروع» | Step 3c |
 | Health «صحة المشروع» | Step 3c, for the managers: the health rings «حلقات صحة المشروع», the finish forecast and budget against work done |
-| What the sponsor sees «ما يراه الراعي» | Step 3c: the sponsor's home as the sponsor sees it, for the managers |
 
 **Step 3a's pages** end up inside Plan (`docs/prd.md` section 7). Contract dates are Contract → Dates, and About the contract is Contract → About the contract. Payment requests are Contract → Payments, each opening its document page. Delivery and acceptance is Scope and quality → Deliverables and the milestone's task sheet. Outgoing documents, with their approval fingerprints, are Documents → Outgoing and Sent. What Deputy did stays in the Deputy panel, because Deputy is reached from every space and its log covers all of them.
 
 These rules hold on every screen size:
 - **Where people land.** Everyone lands on Today: the project manager by decision E1, the other roles by E10. The exception is the sponsor. From step 3c they land on their own home (`/sponsor`, section 14.4), which takes the place of their Today (E10). Someone with no project yet lands on "No projects yet".
 - **Every role sees the same spaces, showing only what it may use** (E10). A page the role cannot use is not offered, so nobody follows a link to an empty "not for you" page. A space with no page the role may use is not shown: observers and people without a project role (organisation owners, admins and portfolio leads) have no Run. From step 3d an observer invited to a meeting has Run with one sub-page, Meetings, from their first invitation, because their meetings live there (`docs/spaces-and-registers.md` section 3.6; `docs/meetings-and-minutes.md` section 3). One ordered list per role (`apps/app/src/shell/navOrder.ts`, built in the UX pass and extended for the spaces) drives the sidebar, the rail, the tab bar, the sub-page rows, each space's home and the command palette, so they always agree. What each role sees is the table in `docs/spaces-and-registers.md` section 3.6.
-- **One record, two views** (E18). Three subjects show the same records in two spaces: commitments (what was committed in Plan → Contract, how each is going in Run → Commitments), the team (the list and responsibilities in Plan → Team and roles, workload and who needs you in Run → Tasks) and decisions (the log in Plan → Decisions and lessons, open decisions and those to look back on in Run → Decisions). The page header names the space it was opened from, and its back button returns there. The old 3b's Decisions item, a page of its own beside the spaces, is not added (`docs/prd.md` section 7).
+- **One record, two views** (E18). Two subjects show the same records in two spaces: commitments (what was committed in Plan → Contract, how each is going in Run → Commitments) and the team (the list and responsibilities in Plan → People, workload and who needs you in Run → Tasks). Decisions are one page, in Run. The page header names the space it was opened from, and its back button returns there. The old 3b's Decisions item, a page of its own beside the spaces, is not added (`docs/prd.md` section 7).
 - **Each space opens the same way** (section 14.1): one sentence that answers its question, one visual, at most three things, then "Show more" «عرض المزيد». "Show more" lists every sub-page with its own plain sentence, so the home reads as a summary of the whole space. The sub-pages are also one tap away without it: in the sidebar on desktop, and in the sub-page row on tablet and phone.
 - **The sub-page row** holds the current space's sub-pages, in order, as a row of pills under the page header on tablet, on each of the space's sub-pages; the space's home lists them itself. A phone has no row: its space's home lists the sub-pages as a list to tap into (`docs/redesign.md` section 4, and section 8.3). The current sub-page is a neutral `fill` pill with a bold ink label, and the others are quiet text pills, 44 high on touch. It is not orange: the rail already marks the space in orange and the page's main action is orange, so an orange pill between them would say it a third time (review of step 3h-a). When they do not fit, the row scrolls sideways and the last pill is cut by the edge, so it shows that there is more. It is a list of links (`nav`, with the current one marked for screen readers), not a segmented control, so it never looks like a page's views (section 9). On desktop the row appears only while the sidebar is collapsed to the rail, because the open sidebar lists the sub-pages.
 - **The lifecycle path lives on Report → Stages**, with readiness and, from step 3c, closure work. Until step 3c, Report holds only Stages, and its home is Stages with the Report sentence above it. Reports, Health and What the sponsor sees arrive with step 3c (`docs/prd.md` section 7). From then Report's home is the one `docs/reports-and-sponsor.md` section 4 designs, and its eyebrow names the current stage and links to Stages; the track is drawn on Stages, not on the home.
@@ -455,16 +463,17 @@ The phone follows the phone's own conventions (`docs/redesign.md` section 4, aft
 
 ### 8.4.1 A page that stands alone
 
-Starting a project, signing in and an invitation are pages with none of the bars round them (`kit/Alone.tsx`, `Alone` and `AloneHead`), at every size of window. Each does one thing:
+Starting a project, signing in and an invitation are pages with none of the bars round them (`kit/Alone.tsx`, `Alone` and `AloneHead`), at every size of window. They stand on the ground every page has (section 15.2), and what is done on them is on one raised tile; on a phone that tile is a sheet from edge to edge. Each does one thing:
 - **Its own line** stands where the bars would be: a cross or a way back at the start, the steps in the middle where there are steps, and at the end what is kept. It goes with the page as it scrolls.
-- **What the words make stands beside them** from 1,000 wide, 368 across; on a tablet and a phone the page says it itself, in one line or under its words.
-- **The one action is held at the foot**, over a fade so that no line is cut through. It follows the words where the letters are at 200% and while a phone's keys are up, so it never covers what is being written.
+- **What the words make stands beside them** from 1,000 wide, on a tile of its own, 368 across; on a tablet and a phone the page says it itself, in one line or under its words.
+- **The one action is held at the tile's foot**, over a fade so that no line is cut through. It follows the words where the letters are at 200% and while a phone's keys are up, so it never covers what is being written.
 - A step more begins at the top of the page, with the keyboard on its large words.
 
 ### 8.4.2 Signing in, and what stands in place of a page
 
-- **Sign-in** (`apps/app/src/signIn`) says one thing, "Every project needs a manager", and offers the two ways in under it, of equal weight, so neither is orange. The one last used on this device stands first and says so; a way counts as used only once the sign-in worked (`lib/wayIn.ts`). What went wrong opens under the ways in, so the headline never moves. Beside it from a width of 1,000, and under it on a narrower one, stands one small drawing of what the app does, marked as an example. The development people stand folded.
+- **Sign-in** (`apps/app/src/signIn`) says one thing, "Every project needs a manager", and offers the two ways in under it, of equal weight, so neither is orange. The one last used on this device stands first and says so; a way counts as used only once the sign-in worked (`lib/wayIn.ts`). What went wrong opens under the ways in, so the headline never moves. The words are on one tile, and beside it from a width of 900, or under it on a narrower one, a second tile holds one small drawing of what the app does, marked as an example. The development people stand folded.
 - **A link opened by somebody who isn't signed in** leads to its page once they are. After signing out, sign-in keeps no address, since the next person at the device may be another.
+- **While the app opens** (`shell/Launch.tsx`) the logo stands alone on the ground every page has. Where it can't be opened, one tile under the logo says why and tries again.
 - **An address that is no page** (`shell/Nowhere.tsx`) stays inside the app: "This page doesn't exist", a search for it, and up to three pages the person had open last in this project, from what the navigation offers them now (`shell/lastPages.ts`; kept on the device under the person and forgotten when they sign out). With none kept, one way back to Today.
 - **A page that isn't theirs, or is gone**, gets one sentence and one way back, which never says whether it exists.
 
@@ -498,7 +507,7 @@ Every component has these states designed and tested where they apply: default, 
 |---|---|---|
 | Button | primary (orange pill with an ink label), secondary (fill pill; in dark appearance a see-through grey, as sheets are the fill's own grey), quiet (text), destructive (red fill), inverse (light pill on the ink spotlight); regular, small and large sizes; optional trailing icon | The primary button is the one main action: one per screen, or one per area where a screen has several, such as one per action card. Secondary and quiet stay neutral, and destructive stays red. Hovered or pressed, the primary turns the deeper orange of `accent-hover` (the brighter one in dark appearance) and presses in to 97%. Loading keeps the width and shows a small spinner in ink in place of the label. Disabled buttons fade to 40% and say why on hover or long-press. In dark appearance a disabled primary or destructive button first takes the secondary's see-through grey, because orange or red faded over black reads as a live brown |
 | Icon button | quiet, filled | 44 touch / 32 pointer; always has an accessible name |
-| Text field and text area | default, filled, focus, error, disabled, read-only | Label above, help below, error replaces help with an icon and text |
+| Text field and text area | default, filled, focus, error, disabled, read-only | Label above, help below, error replaces help with an icon and text. A field that may be left empty says so in one word after its label, "Note (optional)" «ملاحظة (اختيارية)», which in Arabic takes the gender of what it names; never "if it helps" or "if you like". "Exceptions, if any" on an acceptance is kept, since whoever has one has to give it (`optionalWords.test.ts`) |
 | Select and menu | popover menu, phone action sheet | Glass popover on the control layer; keyboard type-ahead |
 | Switch | on, off, disabled; compact in the sidebar | Text label always; the knob slides toward the end side in either language; the whole row is the control, 44 tall on phone and 36 on pointer |
 | Avatar | photo, initials, stone; stack with "+n" | Initials on the neutral fill, or white on the party's colour where people are shown by party (section 3.5); never a colour per person |
@@ -574,7 +583,7 @@ Every component has these states designed and tested where they apply: default, 
 - **Buttons are verbal nouns**, as in Microsoft, Apple and Google Arabic software: "إضافة مهمة", "قراءة العقد", "إعادة الصياغة", "طلب رأي جديد", "تصفية", "المعالجة الآن". Help text, errors and coaching lines are sentences and may say what to do ("اختر ملفًا أولًا."). `packages/i18n/src/glossary.test.ts` flags a label that opens with a command.
 - **Lines about a person never guess their gender.** Put the name first, or use the passive or a noun: "اعتُمدت في 6 ديسمبر 2026 · Layla Haddad", "وصلتك دعوة من Layla Haddad", "بلا حساب بعد", "وقت Sami Odeh المخصص لهذه المهمة". An activity line reads "Tariq Habib: تقدير · مرجّح".
 - **One word per idea**, from the glossary in [prd.md](prd.md) §5. The same test turns down the words the glossary replaced.
-- **Who owes what is named, not described by the contract's role words** (UX-07): "Sarab Systems" for our side, "العميل (Qamar Health Cluster)" for the client. Where a general word is needed, our side is "مزوّد الخدمة", and "المورّد" is kept for a vendor. The contract's own word stays inside quoted clauses.
+- **Who owes what is named, not described by the contract's role words** (UX-07): "Sarab Systems" for our side, and the client by its name, or "العميل" on an Arabic page when that name is in Latin letters. Where a general word is needed, our side is "مزوّد الخدمة", and "المورّد" is kept for a vendor. The contract's own word stays inside quoted clauses.
 - **Counts read as counts.** "10 أيام · المتاح 5", never "10 من 5"; "الأقسام المكتوبة: 1 من 1"; a stage is "المرحلة" over "1 من 4", never "1/4", which reads as a quarter. Out of exactly two, Arabic says "of the two" ("واحد منهما في خطر"), so the wording for two is chosen from the total (`countOf`).
 - **Source labels follow the reader.** A plan keeps the labels it was drafted with; a chip reads them back and shows them in the interface's language ("البند 2.1"), the document's title kept apart (`apps/app/src/plans/refLabel.ts`).
 - **Dates in the plan grid** leave out the year when it is this year and write it in full otherwise ("10 يناير", "10 يناير 2028"); a milestone's length reads "مَعلَم" / "Milestone", never "0 يوم".
@@ -696,7 +705,7 @@ Each visual has three drawings, chosen by the width the visual itself is given, 
 | Tablet, 820 × 1180 | About 628: 820 less the 96 rail, 24 margins and 24 padding on each side | Tablet |
 | Desktop, 1440 × 900 | About 1016: content of 1080 less 32 padding on each side | Desktop |
 
-**Exports** pick a drawing by the same rule: an A4 portrait page (about 665 px of text width at 96 per inch, with the margins of `apps/server/src/plans/export.ts`) gets the tablet drawing; A4 landscape (about 994) and a 16:9 slide (1280 by 720) get the desktop drawing.
+**Exports** pick a drawing by the same rule: a page of A4 upright (640 px of text at 96 to the inch) gets the tablet drawing; a slide (1144 of its 1280) gets the desktop drawing; one language's half of A4 across or of a slide gets the phone drawing (`CHART_WIDTH` in `apps/server/src/exports/reportCharts.ts`).
 
 A smaller drawing shows fewer things at full size, never the same things smaller: labels never go below `caption`, and touch targets never below 44 by 44.
 
@@ -812,7 +821,7 @@ Each entry gives the question it answers (additions, section 7), how it is drawn
 - One row per benefit: its number and title with its state as a tag, a track from its starting value, on the start side, to its target, on the end side, whichever way is better, the run to the latest value inked and the latest value an ink dot labelled "{value} · {period}"; at or past its target, the dot at the track's end and "Reached its target"; once a person says so, "Met" or "Not met". The row's state in words beneath. With no starting value, no target or no value yet, no track: the state in words alone.
 - Neutral throughout. A benefit that missed its target date has the track's end red, with "Missed its target date" beside the target's label.
 - Phone: the track 8 thick, the value under the dot. Tablet and desktop: 12 thick, with "Before · {value}" and "Target · {value}" at the track's ends.
-- Its title answers for the benefit most worth a look: the one that missed its date, else the one with a value due longest, else how many reached their target. Each row opens the benefit; "Show as a list" lists the same rows in words. Marks are drawn in place, so reduced motion draws the same.
+- Its title answers for the benefit most worth a look: the one that missed its date, else the one with a value due longest, else how many reached their target. Each row opens the benefit. Up to six benefits have a tile each, with its figures in words; more are drawn on one scale, and "Show as a list" lists the same rows in words. Marks are drawn in place, so reduced motion draws the same.
 
 **A benefit's values over time** «قيم المنفعة عبر الزمن» (a benefit: is it landing? Phase 5b)
 - One time axis from the first day of the starting value's period to the later of the target date and today; the starting value an ink ring labelled "Before · {value}"; when measuring started, a 1 `ink-muted` line labelled "Measured from {date}"; each value an 8 ink dot, joined by a 2 ink line from three values only, the latest labelled "{value} · {period}"; the target a 1.5 `ink-muted` reference line labelled "Target {target} by {date}", ending at its date; today in the link colour. Upward stays upward; "Lower is better" is written under the answer when it is. Nothing is drawn between or beyond the values a person recorded.
@@ -844,7 +853,7 @@ Each entry gives the question it answers (additions, section 7), how it is drawn
 | Bars in parts: Scope and quality → Changes, the RAID log and its filters, Documents' facts | One stacked bar per subject, parts with 2 px gaps and direct labels, like the work bar; Changes adds requests still being assessed as dots on their assessment dates | Changes and facts are neutral. On Changes each status takes the role of what it did to the contract, with its word on its part: a signed change in `ink`; a request settled with the contract as it stands (in scope, a change declined or withdrawn) in `ink-muted`; one not settled yet (being assessed, waiting for the client, a change drafted or sent) in `fill`. So in scope and a signed change never share a fill. On the RAID log, the part that needs attention is red where the reason is a passed date and amber otherwise, as stuck is | As the work bar |
 | Budget lines: Budget | One bar per line on one money scale: spent in ink, the line's budget as a 1.5 `ink-muted` mark, as capacity is on workload bars, and the work done as a 2 px `ink-muted` tick across the bar; labelled "{spent} of {budget}" | Only the part over the line's budget is red, with "Over" (`line_over_budget`) | Phone: 8 thick. Tablet and desktop: 12 thick |
 | Date lines: the assumption filter's verify-by dates, the decision log, Run → Decisions, the change log's requests being assessed | The timeline with a dot on each date: verified or decided filled in ink, open as an ink ring, today marked. Each dot is named beside it, on its end side, with its number or a short name and its date ("A1 · 10 Jan", "CR1 · 24 Mar"), as far as the next dot; items with no date are listed beside the line | A date passed with the item still open is red, with "Late" beside it ("A1 · 10 Jan · Late") | As the timeline |
-| Lessons strip: Decisions and lessons → Lessons | The lifecycle track with each lesson as a dot at its date | Neutral | As the lifecycle track |
+| Lessons strip: Decisions → Lessons | The lifecycle track with each lesson as a dot at its date | Neutral | As the lifecycle track |
 | Plan tiles: Charter and plans | Seven small tiles, each with the plan's name, its state as a word and a Phosphor icon (CheckCircle approved, CircleDashed draft, ArrowsClockwise changed since approval) | Neutral | Phone: a list of seven rows. Tablet: two rows. Desktop: one row |
 | Benefit links: Scope and quality → Benefits | Benefits and deliverables in two columns, joined by the chains' connectors | Neutral | Phone: each benefit with its deliverables named beneath. Tablet and desktop: two columns |
 
@@ -894,7 +903,7 @@ The additions ask for each platform's native charting where it meets this standa
 
 ## 15. Pages of tiles
 
-The settled look of a **brief page**, one that says how things stand and what to do next: Today, a space's home, Health, a person's own page. It replaces the bands and the lit canvas there. A **workbench** (the Schedule, a table, the Board) and **paper** (a contract, a document) keep their calmer layout and take only the colours. The parts are in `apps/app/src/kit/tiles`, their colours, sizes and letters in `packages/tokens/src/tiles.ts`, their geometry in `packages/charts/src/draw/tile`. The page they add up to, with the sample project's own figures, is the story `look-today/page` in `apps/e2e/sheet`; each part by itself, with little, with much and with nothing in it, is in `look-parts/`.
+The settled look of a **brief page**, one that says how things stand and what to do next: Today, a space's home, Health, a person's own page. It replaces the bands and the lit canvas there. **Every other page wears the same dress:** the same ground, the same edges and the same head, so going from one page to another moves nothing. How much of it is tiles depends on what the page is for (section 15.7). A **workbench** (the Schedule, a table, the Board) and **paper** (a contract, a document) keep their calmer layout, because people work and read there. The parts are in `apps/app/src/kit/tiles`, their colours, sizes and letters in `packages/tokens/src/tiles.ts`, their geometry in `packages/charts/src/draw/tile`. The page they add up to, with the sample project's own figures, is the story `look-today/page` in `apps/e2e/sheet`; each part by itself, with little, with much and with nothing in it, is in `look-parts/`.
 
 ### 15.1 Easy to follow comes first
 
@@ -961,7 +970,7 @@ They stand in the order they are read, and a row that isn't full is filled by th
 
 | Part | What it is |
 |---|---|
-| `TilePage`, `PageHead`, `GroupHeading` | The page, the line at its head (on Today with the day in a round), and the heading that starts a group. The question field at the head opens Deputy; on a phone Deputy's own button is beside the tab bar, so the field isn't there |
+| `TilePage`, `PageHead`, `GroupHeading` | The page, the line at its head (on Today with the day and its month in a round, and the weekday in the line under the title on every size), and the heading that starts a group. The question field at the head opens Deputy; on a phone Deputy's own button is beside the tab bar, so the field isn't there |
 | `Tile` | A name, one quieter line, a face where it is somebody's, and the round arrow that opens its page |
 | `LeadLine`, `LateRows`, `LeadFoot` | The lead tile: a figure and the sentence it begins (under it where the figure is a sum, with its currency small at its start), one or two late things in plain rows, one line of faces or of words, the orange action and a quiet one. What the action did (`done`) has a line of its own over the buttons that are left, and so has whoever it doesn't reach (`apart`), so the buttons stay in their row |
 | `CardStack` | Several of the same thing. The front card is answered in place; an answer brings the next one forward, with the keyboard on it and *Undo* beside what was recorded. A press on a card behind brings it to the front, and so does a thumb that takes the front card aside. The answer that was pressed is lit while it is on its way (`chosen`). Three show, however many there are |
@@ -978,7 +987,25 @@ Every drawing is one sentence to a screen reader, and that sentence says what th
 
 **With more contrast asked for** every tile, card and quiet button has a line of 3:1 round it, fainter digits are not faint and the lights are gone. **With less transparency** the lights are gone and nothing else changes, since nothing on the page is glass.
 
-### 15.7 Refused
+### 15.7 Every other page
+
+One place works out where a page starts and ends across its window (`kit/tiles/useEdges.ts`), one draws its ground (`kit/PageGround.tsx`) and one says how much room its head has (`useHeadRoom`). No page writes these itself, and no part of a page runs from one side of the window to the other.
+
+| Page | On the ground | On tiles |
+|---|---|---|
+| `Brief` with `Band`: Contract, Documents, Knowledge, Scope, Reports, Team, Not heard yet, a review | Its large thing, in `lead`; under it one quiet line that begins with the page's name; the ways to look at the page; an action that has nothing else to stand with | `first`: whatever is drawn, listed or asked under the large thing, with its action. Then each `Band` is a tile |
+| `Workbench`: Schedule, Tasks, the tables, Settings, the organisation's pages, the conversation | Its line: the name in `lead`, how many, the views and the tools | One solid tile with the whole tool on it. It scrolls inside where the tool is a surface, and grows with it where the page scrolls (`flow`) |
+| `OpenList`: Risks and issues | The page's name (`head`), the filter and the list | The open entry |
+| `Paper`: a report, a plan, the contract's words, a pack | Its line at the head, the outline and the notes beside the sheet | None. The sheet stays a white page with square corners and the letters of a document |
+| `Alone`: a new project, an invitation; sign-in | Its own line | What is done, and beside it what the words make |
+
+- **A fact is said once.** What the large thing says isn't said again in the line under it, nor at the head of the first tile.
+- **While a page is on its way, or can't be had,** it already stands on its ground with its name in the head, and the tile holds the shape of what comes, or what went wrong and the way to try again (`waiting` on a `Brief`).
+- **What is held at the head while a page scrolls** hides what passes under it. On a paper it is the page's own ground, drawn once more in its place (`GroundBehind`), so it has no edge. A veil that lets letters through is only for a phone's bars, whose words stand on glass.
+- **On a phone** a tool, a list and what is done alone are a sheet from edge to edge under the head, so they keep the whole width. The first action stands no lower than it did before the page was dressed.
+- **In dark** all of this is the same three greys as section 15.3: ground, tile and card.
+
+### 15.8 Refused
 
 - **Achievements, "involvement", hours worked, or any score of a person.** A page says what work needs, never how good somebody is. A person's face stands beside their work and nothing is counted under it.
 - **Coloured tiles, light and glow in dark.** Section 15.3.

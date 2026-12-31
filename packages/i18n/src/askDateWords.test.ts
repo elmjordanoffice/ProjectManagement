@@ -28,6 +28,17 @@ describe('asking for a date', () => {
     expect([en.unreached(['Dana Yassin']), en.unreached(['Faris Omar'], true)].map(plain)).toEqual(['Dana can’t be reached in the app, so ask in person.', 'Faris works for another company, so ask in person or by email.']);
   });
 
+  it('names whoever is written to, and says that they were, beside those who were asked', () => {
+    expect([en.writeTo(['Dana Yassin']), ar.writeTo(['Dana Yassin'])].map(plain)).toEqual(['Write to Dana', 'رسالة إلى Dana']);
+    expect([en.wroteTo(['Dana Yassin', 'Tariq Habib']), ar.wroteTo(['Dana Yassin'])].map(plain)).toEqual(['Wrote to Dana and Tariq today', 'وُجّهت اليوم رسالة إلى Dana']);
+    expect([en.askedOn(null, true), en.askedOn('8 March', true), ar.askedOn(null, true), ar.askedOn('8 مارس', true)]).toEqual(['Written to today', 'Written to on 8 March', 'وُجّهت الرسالة اليوم', 'وُجّهت الرسالة في 8 مارس']);
+  });
+
+  it('says beside whoever the button leaves out that they are asked in person', () => {
+    expect(askDateWords('en').aside).toBe('Ask in person');
+    expect(askDateWords('ar').aside).toBe('السؤال مباشرة');
+  });
+
   it('is the same on Today, on Run and on Commitments', () => {
     for (const locale of ['en', 'ar'] as const) {
       const pages = [dayWords(locale, '2027-03-10'), runWords(locale, '2027-03-10'), commitmentPageWords(locale, '2027-03-10')];

@@ -9,11 +9,12 @@
  */
 import { attachedCriteria, occurrences, suggestedMilestone, unattachedCriteria, waitsForEvent, type DueRule, type ItemFields } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
+import { clauseIn } from '@almodeer/i18n';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { orgProcedure, router } from '../trpc';
 import { projectToday } from '../commitments/load';
-import { clauseOf, currentFacts, loadDue, todayOf } from '../living/load';
+import { clauseOf, currentFacts, loadDue, namedNow, todayOf } from '../living/load';
 import { registerRole } from '../registers/load';
 import { MOST_CHOSEN, REGISTER_EXPORTS, REGISTER_EXPORT_FORMATS, chosenParam, isEntryExport, registerExportPath, sharesOutside } from '../registers/exportNames';
 import { signLink } from '../transfer/links';
@@ -135,8 +136,8 @@ export const registerPagesRouter = router({
       const role = await registerRole(tx, input.projectId);
       if (role !== 'manager') return { clauses: {} as Record<string, string[]> };
       const rows = (
-        await tx.execute<{ subject_id: string; clause_ref: string | null }>(
-          sql`select c.subject_id, p.clause_ref from citation c join passage p on p.id = c.passage_id
+        await tx.execute<{ subject_id: string; clause_ref: string | null; title: string }>(
+          sql`select c.subject_id, p.clause_ref, d.title from citation c join passage p on p.id = c.passage_id join source_document d on d.id = p.document_id
               where c.subject_type in ('register_entry', 'stakeholder', 'communication_item')
                 and c.subject_id in (select id from register_entry where project_id = ${input.projectId}
                                      union all select id from stakeholder where project_id = ${input.projectId}
@@ -148,7 +149,8 @@ export const registerPagesRouter = router({
       for (const r of rows) {
         if (!r.clause_ref) continue;
         const list = (clauses[r.subject_id] ??= []);
-        if (!list.includes(r.clause_ref)) list.push(r.clause_ref);
+        const ref = clauseIn(r.clause_ref, r.title);
+        if (!list.includes(ref)) list.push(ref);
       }
       return { clauses };
     }),
@@ -213,25 +215,16 @@ export const registerPagesRouter = router({
       const today = await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       const all = await currentFacts(tx, input.projectId);
       const facts = all.filter((f) => f.kind === 'deliverable');
-      const tied = new Set(
-        (await tx.execute<{ id: string }>(sql`select criterion_fact_id as id from quality_check where project_id = ${input.projectId} and criterion_fact_id is not null and state = 'confirmed'`)).rows.map((q) => q.id),
+      const { rows: checks } = await tx.execute<{ id: string }>(
+        sql`select id, criterion_fact_id, criterion_fact_key, criterion_fact_hash, criterion_fact_label from quality_check
+            where project_id = ${input.projectId} and criterion_fact_id is not null and state = 'confirmed'`,
       );
+      const tied = new Set(namedNow(checks, 'criterion', all).values());
       const named = facts.map((f) => ({ id: f.id, fields: f.item.fields as ItemFields<'deliverable'> }));
       const criteria = all.filter((f) => f.kind === 'acceptance_criterion').map((f) => ({ id: f.id, fields: f.item.fields as ItemFields<'acceptance_criterion'>, clause: clauseOf(f) }));
       const unattached = unattachedCriteria(named, criteria, tied);
       const withCriteria = new Set(attachedCriteria(named, criteria).map((c) => c.deliverableFactId));
-      const rules = (
-        await tx.execute<{ fact_fact_key: string; anchor_task_id: string | null }>(
-          sql`select fact_fact_key, anchor_task_id from due_rule where project_id = ${input.projectId} and status = 'active' and fact_fact_key is not null`,
-        )
-      ).rows;
-      const linked = (
-        await tx.execute<{ fact_key: string; task_id: string }>(
-          sql`select coalesce(from_fact_key, to_fact_key) as fact_key, case when from_type = 'plan_task' then from_id else to_id end as task_id
-              from record_link where project_id = ${input.projectId}
-                and ((from_type = 'deliverable' and to_type = 'plan_task') or (from_type = 'plan_task' and to_type = 'deliverable'))`,
-        )
-      ).rows;
+      const tasksOf = new Map((await tx.execute<{ fact_key: string; task_id: string }>(sql`select fact_key, task_id from app.deliverable_tasks(${input.projectId})`)).rows.map((d) => [d.fact_key, d.task_id]));
       const acceptances = new Map(
         (
           await tx.execute<{ task_id: string; task_name: string; delivered_on: string; review_due: string | null; status: string; accepted_on: string | null; deemed_on: string | null; answered_by: string | null }>(
@@ -241,8 +234,8 @@ export const registerPagesRouter = router({
         ).rows.map((a) => [a.task_id, a]),
       );
       const tasks = (
-        await tx.execute<{ id: string; name: string; deadline: string | null; milestone: boolean }>(
-          sql`select t.id, t.name, t.deadline::text, t.duration = 0 and not exists (select 1 from plan_task c where c.parent_id = t.id) as milestone from plan_task t where t.project_id = ${input.projectId} order by t.position, t.id`,
+        await tx.execute<{ id: string; name: string; deadline: string | null; alt_deadline: string | null; milestone: boolean }>(
+          sql`select t.id, t.name, t.deadline::text, t.alt_deadline::text, t.duration = 0 and not exists (select 1 from plan_task c where c.parent_id = t.id) as milestone from plan_task t where t.project_id = ${input.projectId} order by t.position, t.id`,
         )
       ).rows;
       const taskNames = new Map(tasks.map((t) => [t.id, t.name]));
@@ -251,7 +244,7 @@ export const registerPagesRouter = router({
         managed: true,
         today,
         deliverables: facts.map((f) => {
-          const taskId = linked.find((l) => l.fact_key === f.key)?.task_id ?? rules.find((r) => r.fact_fact_key === f.key)?.anchor_task_id ?? null;
+          const taskId = tasksOf.get(f.key) ?? null;
           const a = taskId ? acceptances.get(taskId) : undefined;
           const near = taskId ? null : suggestedMilestone(f.link.label, milestones);
           return {
@@ -262,8 +255,8 @@ export const registerPagesRouter = router({
             hasCriteria: withCriteria.has(f.id),
             taskId,
             taskName: taskId ? (taskNames.get(taskId) ?? null) : null,
-            /** The milestone it would hang on, by its name, until a person links it to one. */
-            suggested: near ? { taskId: near.id, name: near.name, due: near.deadline } : null,
+            /** The milestone it would hang on, by its name, until a person links it to one, with both its dates where the contract gives two. */
+            suggested: near ? { taskId: near.id, name: near.name, due: near.deadline, or: near.alt_deadline } : null,
             deliveredOn: a?.delivered_on ?? null,
             reviewEnds: a?.review_due ?? null,
             acceptedOn: a ? (a.status === 'accepted' ? a.accepted_on : a.status === 'deemed' ? a.deemed_on : null) : null,

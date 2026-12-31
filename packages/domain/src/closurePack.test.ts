@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { packFlags, packItemType, packLive, packOffer, packState, type PackCandidate } from './closurePack';
+import { packFlags, packItemType, packLateBy, packLive, packOffer, packState, type PackCandidate } from './closurePack';
 import { assessReadiness, type ReadinessEvidence } from './readiness';
 import { NO_REGISTER_EVIDENCE } from './readiness';
 
@@ -45,6 +45,15 @@ describe('a pack’s state and flags', () => {
     expect(packState({ status: 'sent', outcome: 'signed', answerVia: 'paper' })).toBe('signed');
     expect(packState({ status: 'sent', outcome: 'declined', answerVia: 'app' })).toBe('returned');
     expect(['draft', 'approved', 'sent', 'accepted', 'signed', 'returned', 'cancelled'].filter((s) => packLive(s as never))).toEqual(['draft', 'approved', 'sent']);
+  });
+
+  it('counts days late from the day it was due to the day it was delivered, and none where a day is missing', () => {
+    expect(packLateBy({ dueOn: '2026-09-30', doneOn: '2026-10-28' })).toBe(28);
+    expect(packLateBy({ dueOn: '2026-10-28', doneOn: '2026-10-26' })).toBe(-2);
+    expect(packLateBy({ dueOn: null, doneOn: '2026-10-28' })).toBeNull();
+    expect(packLateBy({ dueOn: '2026-09-30', doneOn: null })).toBeNull();
+    // Two dates and no word on which holds: it is late against neither.
+    expect(packLateBy({ dueOn: '2027-06-15', dueOr: { on: '2027-06-22', clause: 'Annex B, M4' }, doneOn: '2027-06-18' })).toBeNull();
   });
 
   it('counts the flags still to settle: flagged items and entries not included on purpose, removed lines left out', () => {

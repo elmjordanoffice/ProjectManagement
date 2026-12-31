@@ -137,7 +137,7 @@ const ar: FrameWords = {
   }),
   projects: plural({ one: 'مشروع واحد', two: 'مشروعان', few: '{count} مشاريع', many: '{count} مشروعًا', other: '{count} مشروع' }),
   noProjects: 'لا مشاريع',
-  isOpen: 'المفتوح {name}',
+  isOpen: 'المشروع المفتوح: {name}',
   openProject: 'المشروع المفتوح:',
   menu: {
     projects: 'المشاريع',

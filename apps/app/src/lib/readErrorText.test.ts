@@ -41,14 +41,14 @@ describe('readErrorText', () => {
 
   it('claims no reason where it was given none, and names the connection while the device is offline', () => {
     const t = { m: messages('en') };
-    expect(readErrorText(t, undefined)).toEqual({ fault: 'unknown', title: 'This didn’t load', body: 'Try again in a moment.', again: true });
+    expect(readErrorText(t, undefined)).toEqual({ fault: 'unknown', title: 'This didn’t load', body: null, again: true });
     onlineManager.setOnline(false);
     expect(readErrorText(t, undefined).body).toMatch(/connection/);
   });
 });
 
 it('takes no blame for a refusal the server names, and gives no reason of its own', () => {
-  expect(readErrorText({ m: messages('en') }, refusal('BAD_REQUEST', 'conversionNotOffered'))).toMatchObject({ fault: 'unknown', body: 'Try again in a moment.' });
+  expect(readErrorText({ m: messages('en') }, refusal('BAD_REQUEST', 'conversionNotOffered'))).toMatchObject({ fault: 'unknown', body: null, again: true });
 });
 
 describe('saveErrorText', () => {

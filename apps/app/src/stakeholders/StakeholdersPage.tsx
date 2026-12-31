@@ -1,5 +1,5 @@
 /**
- * Plan → Stakeholders (docs/spaces-and-registers.md sections 6.3 and 6.8; docs/ui/pages/roles.md section 11): who is told
+ * Plan → People, its stakeholders (docs/spaces-and-registers.md sections 6.3 and 6.8; docs/ui/pages/roles.md section 11): who is told
  * what, how long each party has been silent and when they hear from us next; then how to deal with each person. The managers
  * keep it. The sponsor reads who has a stake and what goes out, and a team member the messages that name them.
  */
@@ -20,6 +20,7 @@ import { ScheduleRowSheet } from '../reports/ScheduleRowSheet';
 import { useShut } from '../state/goOn';
 import { useSession } from '../state/session';
 import { useDid } from '../state/history';
+import { PeopleViews } from '../team/PeopleViews';
 import { Icon } from '../ui/Icon';
 import { LockSimpleIcon } from '../ui/icons';
 import { MessageForm, OpenMessage } from './MessagePanels';
@@ -38,17 +39,17 @@ export function Stakeholders() {
   if (reach.data && !viewsOffered('stakeholders', projectRole, reach.data.views).length) return <Redirect href="/plan" />;
   if (read) return <Loaded read={read} />;
   return (
-    <Framed large={error ? <NotLoaded error={error} onRetry={retry} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 4 }]} />} />
+    <Framed waiting large={error ? <NotLoaded error={error} onRetry={retry} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 4 }]} />} />
   );
 }
 
-function Framed({ large, locked, children }: { large: ReactNode; locked?: ReactNode; children?: ReactNode }) {
+function Framed({ large, locked, waiting, children }: { large: ReactNode; locked?: ReactNode; waiting?: boolean; children?: ReactNode }) {
   const { m } = useLook();
   const back = { words: m.nav.spaces.plan, href: '/plan' };
-  const name = m.registerPages.pages.stakeholders;
+  const name = m.nav.team;
   useInFrame({ name, back });
   return (
-    <Brief name={name} end={locked} top={large}>
+    <Brief name={name} end={locked} waiting={waiting} top={large} views={<PeopleViews shown="stakeholders" />}>
       {children}
     </Brief>
   );

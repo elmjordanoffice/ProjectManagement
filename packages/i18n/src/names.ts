@@ -4,6 +4,7 @@
  */
 import { startsLatin } from './arabicJoin';
 import { FSI, intlTag, PDI, type Locale } from './format';
+import { listFormat } from './intl';
 
 const RTL_LETTER = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
 const LTR_LETTER = /[A-Za-z\u00C0-\u024F]/;
@@ -61,8 +62,8 @@ export function personName(locale: Locale, name: string): string {
 
 /**
  * Joins items the language's way: "A, B and C", or "A, B or C" for a choice. Arabic writes
- * "A، B وC": "و" attaches to a quoted name («A» و«B») and to a figure («4 مسائل و3 أسئلة»), and takes a space before a bare Latin name,
- * and a choice between items is joined with "أم".
+ * "A، B وC": "و" attaches to a quoted name («A» و«B») and to a figure («4 مسائل و3 أسئلة»), and takes a space before a bare Latin name
+ * that no line breaks at, and a choice between items is joined with "أم".
  */
 export function joinList(locale: Locale, items: readonly string[], kind: 'and' | 'or' = 'and'): string {
   if (items.length < 2) return items.join('');
@@ -70,10 +71,9 @@ export function joinList(locale: Locale, items: readonly string[], kind: 'and' |
     const head = items.slice(0, -1).join('، ');
     const last = items[items.length - 1]!;
     if (kind === 'or') return `${head} أم ${last}`;
-    return `${head} و${startsLatin(last) ? ' ' : ''}${last}`;
+    return `${head} و${startsLatin(last) ? NBSP : ''}${last}`;
   }
-  if (typeof Intl.ListFormat === 'function') return new Intl.ListFormat(intlTag(locale), { style: 'long', type: kind === 'or' ? 'disjunction' : 'conjunction' }).format(items);
-  return `${items.slice(0, -1).join(', ')} ${kind === 'or' ? 'or' : 'and'} ${items[items.length - 1]}`;
+  return listFormat(intlTag(locale), kind === 'or' ? 'disjunction' : 'conjunction').format(items);
 }
 
 /** People's names in a sentence: "Layla, Omar and Sara". */

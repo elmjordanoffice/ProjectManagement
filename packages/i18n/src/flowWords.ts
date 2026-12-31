@@ -4,7 +4,7 @@
  * A count that can be nought has a sentence of its own. Names written in English keep their own
  * direction in an Arabic line, and no line guesses anyone's gender.
  */
-import { amountPhrase, countPhrase, releaseNameOf, workPhrase, type ApproachWord, type ReleaseForWords } from './agileWords';
+import { amountPhrase, countPhrase, onTheWayText, releaseNameOf, workPhrase, type ApproachWord, type ReleaseForWords } from './agileWords';
 import { formatDate, formatDateSpan, formatNumber, FSI, interpolate, isolate, PDI, pluralise, type Locale, type Plural } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
@@ -80,7 +80,7 @@ export function itemAgeLine(locale: Locale, line: number | null, finished: numbe
   return line === null ? countOrNone(locale, w.noLine, finished) : interpolate(w.line, { days: flowPhrase(locale, 'workingDaysOf', line) });
 }
 
-/** The 85 of 100 line's own label, at the line: "85 of 100: 6 working days or less". */
+/** The 85 of 100 line's own label, at the line: "Most took 6 working days or less". */
 export function itemAgeLineLabel(locale: Locale, line: number): string {
   return interpolate(words(locale).age.lineLabel, { days: flowPhrase(locale, 'workingDaysOf', line) });
 }
@@ -146,7 +146,7 @@ export type ChangeForWords =
   | { change: 'phase_in_sprints'; sprints: number }
   | { change: 'milestone_out' }
   | { change: 'milestone_back' }
-  | { change: 'task'; duration: number; startsNoEarlier: string | null; unscheduled: boolean }
+  | { change: 'task'; duration: number; startsNoEarlier: string | null }
   | { change: 'phase'; duration: number | null }
   | { change: 'leaves_sprint' }
   | { change: 'to_sprint'; sprint: number };
@@ -167,7 +167,6 @@ export function changeText(locale: Locale, c: ChangeForWords): string {
     case 'milestone_back':
       return w.milestoneBack;
     case 'task':
-      if (c.unscheduled) return interpolate(w.taskUnscheduled, { days: days(c.duration) });
       return c.startsNoEarlier ? interpolate(w.task, { days: days(c.duration), date: longDate(locale, c.startsNoEarlier) }) : interpolate(w.taskPlain, { days: days(c.duration) });
     case 'phase':
       return c.duration === null ? w.phase : interpolate(w.phaseDays, { days: days(c.duration) });
@@ -194,10 +193,18 @@ export function stayInBacklogText(locale: Locale, n: number): string | null {
   return n === 0 ? null : pluralise(locale, words(locale).convert.stayInBacklog, n);
 }
 
-/** A sprint the conversion ends: the active one closes today, a planned one ends before it starts. */
-export function sprintEndedText(locale: Locale, s: { number: number; becomes: 'closed' | 'cancelled' }): string {
+/** The sprints a conversion ends: the active one closes today, and the planned ones end before they start, those that follow each other in one line. */
+export function sprintsEndedTexts(locale: Locale, sprints: readonly { number: number; becomes: 'closed' | 'cancelled' }[]): string[] {
   const w = words(locale).convert;
-  return interpolate(s.becomes === 'closed' ? w.closes : w.ends, { number: number(locale, s.number) });
+  const runs: { becomes: 'closed' | 'cancelled'; from: number; to: number }[] = [];
+  for (const { number: n, becomes } of sprints) {
+    const last = runs.at(-1);
+    if (last && becomes === 'cancelled' && last.becomes === 'cancelled' && last.to + 1 === n) last.to = n;
+    else runs.push({ becomes, from: n, to: n });
+  }
+  return runs.map(({ becomes, from, to }) =>
+    becomes === 'closed' ? interpolate(w.closes, { number: number(locale, from) }) : pluralise(locale, w.ends, to - from + 1, { from: number(locale, from), to: number(locale, to) }),
+  );
 }
 
 /** The preview's foot: how many rows change, and that nothing is deleted. */
@@ -262,14 +269,21 @@ export function recordSprintLine(locale: Locale, s: { number: number; startsOn: 
   return interpolate(words(locale).records.sprint, { number: number(locale, s.number), dates: formatDateSpan(locale, s.startsOn, s.endsOn) });
 }
 
-/** What a kept sprint did: done of what it planned, how it ended, and the product owner's answers. */
+/** "Sprints 1 to 3 · 14 March – 22 April 2027": several that never started, one after the other; one alone is named as itself. */
+export function recordSprintsLine(locale: Locale, sprints: readonly [{ number: number; startsOn: string; endsOn: string }, ...{ number: number; startsOn: string; endsOn: string }[]]): string {
+  const [first] = sprints;
+  const last = sprints.at(-1)!;
+  if (sprints.length === 1) return recordSprintLine(locale, first);
+  return interpolate(words(locale).records.sprints, { from: number(locale, first.number), to: number(locale, last.number), dates: formatDateSpan(locale, first.startsOn, last.endsOn) });
+}
+
+/** What a kept sprint did: how it ended, done of what was in it as it closed, and the product owner's answers. */
 export function recordSprintFacts(
   locale: Locale,
   s: {
     state: 'planned' | 'active' | 'closed' | 'cancelled';
-    unit: 'points' | 'items';
-    planned: number | null;
-    done: number | null;
+    /** What it came to; null of one that never closed. */
+    count: { unit: 'points' | 'items'; done: number; total: number; added: number } | null;
     cancelReason: string | null;
     /** Whether the sprint ever started; a sprint ended before it started says "Not started". */
     started?: boolean;
@@ -291,12 +305,11 @@ export function recordSprintFacts(
       out.push(interpolate(started ? w.cancelled : w.notStartedReason, { reason: own(locale, inReadersWords(locale, s.cancelReason ?? '')) }));
     }
   } else if (s.state === 'planned') out.push(w.notStarted);
-  if (s.done !== null) {
-    out.push(
-      s.planned !== null
-        ? interpolate(w.done, { done: number(locale, s.done), planned: amountPhrase(locale, s.unit, s.planned, 'of') })
-        : interpolate(w.doneOnly, { done: amountPhrase(locale, s.unit, s.done) }),
-    );
+  if (s.count) {
+    const { unit, done, total, added } = s.count;
+    out.push(interpolate(w.done, { done: number(locale, done), total: amountPhrase(locale, unit, total, 'of') }));
+    const came = onTheWayText(locale, unit, added);
+    if (came) out.push(came);
   }
   if (s.accepted + s.returned > 0) out.push(interpolate(w.answers, { accepted: number(locale, s.accepted), returned: number(locale, s.returned) }));
   return out;

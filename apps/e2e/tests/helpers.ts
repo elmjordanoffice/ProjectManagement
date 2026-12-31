@@ -77,6 +77,10 @@ export function heading(page: Page, name: string | RegExp) {
   return page.getByRole('heading', { level: 1, name: typeof name === 'string' ? asWritten(name) : name });
 }
 
+/** A page that isn't this person's, which says so under its own name and shows nothing of itself. */
+export const notShared = (page: Page, locale: 'en' | 'ar' = 'en') =>
+  page.getByRole('main').getByRole('heading', { level: 2, name: asWritten(locale === 'ar' ? 'هذا العنصر غير موجود، أو لم يُشارَك معك.' : 'This isn’t here, or it isn’t shared with you.') });
+
 /**
  * The page of that name is open and has said what it has to say. A page's heading is its name or, where the page is headed
  * by its large thing, its name stands first in the window's title.
@@ -100,6 +104,13 @@ export const drawn = holdHyphens;
 
 /** Whatever has just opened has been on the screen. Until then a press on it does nothing, since nobody can mean it. */
 export const onScreen = (page: Page): Promise<void> => page.evaluate(() => new Promise<void>((then) => requestAnimationFrame(() => requestAnimationFrame(() => then()))));
+
+/** Presses one way of a menu that has just opened. A journey is quicker than a person: its press would come before the menu has been on the screen, and do nothing. */
+export async function fromMenu(way: Locator): Promise<void> {
+  await expect(way).toBeVisible();
+  await onScreen(way.page());
+  await way.click();
+}
 
 /** A short message the page says. A panel that is on its way out keeps the words it had, and nobody can read them there. */
 export const said = (page: Page, words: string, exact = false): Locator => page.getByText(words, { exact }).and(page.locator(':not([data-leaving] *)'));
@@ -137,15 +148,16 @@ export const spareOnToday = (page: Page, name: string | RegExp) => page.getByRol
 
 /**
  * The manager's Today on the demo leads with the two late designs, each with who has it and how late it is, and what waits for them.
- * Between the two stands the day its owner expects, once an earlier journey has given one.
+ * Between the two stands the day its owner expects, once an earlier journey has given one, and beside Dana, who isn't in the
+ * app, that she is asked in person while the button asks Yousef alone.
  */
 export async function twoLateLead(page: Page): Promise<void> {
   await expect(leads(page, /^\d+ commitments wait on two late tasks$/)).toBeVisible();
-  for (const [task, owner] of [
-    ['Write the solution design document', 'Yousef Karim'],
-    ['UX design and clickable prototype', 'Dana Yassin'],
+  for (const [task, owner, note] of [
+    ['Write the solution design document', 'Yousef Karim', 'Expected\\s\\d+\\s\\w+'],
+    ['UX design and clickable prototype', 'Dana Yassin', 'Expected\\s\\d+\\s\\w+|Ask in person'],
   ]) {
-    await expect(darkTile(page).getByRole('button', { name: new RegExp(`^${task} ${owner}( Expected\\s\\d+\\s\\w+)? \\d+ days late$`) })).toBeVisible();
+    await expect(darkTile(page).getByRole('button', { name: new RegExp(`^${task} ${owner}( (${note}))? \\d+ days late$`) })).toBeVisible();
   }
 }
 
@@ -172,19 +184,25 @@ export async function openFromSidebar(page: Page, space: 'Plan' | 'Run' | 'Repor
   await pages.getByRole('link', { name, exact: true }).click();
 }
 
-/** The pages of Plan on Plan's own page: every row of what the plan rests on, in its three tiles or, where there are few, in one. */
+/** The pages of Plan on Plan's own page: every line of the menu, in two tiles or, where there are few, in one; on a phone a tile each. */
 export function plansPages(page: Page, locale: Locale = 'en'): Locator {
-  const { title, groups } = planHomeWords(locale, '2027-01-01').rests;
-  return page.getByRole('main').getByRole('list', { name: new RegExp(`^(${[title, ...Object.values(groups)].join('|')})$`) });
+  return page.getByRole('main').getByRole('list', { name: planHomeWords(locale, '2027-01-01').rests.title, exact: true });
 }
 
-/** Their names, in the order they stand in. */
-export async function plansPageNames(page: Page): Promise<string[]> {
-  const lists = plansPages(page);
-  await expect(lists.getByRole('link').first()).toBeVisible();
-  const said = await Promise.all((await lists.all()).map((list) => list.ariaSnapshot()));
-  return said.flatMap((list) => [...list.matchAll(/- link "([^"]+)"/g)].map(([, name]) => name!));
+/** A page's way in such a list, by the page's name. On a phone the way is a tile, which says one fact of the page under its name. */
+export const pageIn = (list: Locator, name: string): Locator => list.getByRole('link').filter({ has: list.page().getByText(name, { exact: true }) });
+
+/** The names in such a list, in the order they stand in: the first line of each way. */
+export async function namesOfPages(list: Locator): Promise<string[]> {
+  await expect(list.getByRole('link').first()).toBeVisible();
+  return (await list.getByRole('link').allInnerTexts()).map((said) => said.split('\n')[0]!.replaceAll('\u00a0', ' ').replaceAll('\u2060', '').trim());
 }
+
+/** Plan's pages by their names. */
+export const plansPageNames = (page: Page): Promise<string[]> => namesOfPages(plansPages(page));
+
+/** Another view of the page that is open, by its name: the underlined words under what the page says, with how many wait in it where some do. */
+export const viewOf = (page: Page, name: string, views = 'Views'): Locator => page.getByRole('main').getByRole('group', { name: views, exact: true }).getByRole('button', { name: new RegExp(`^${name}(\\s\\d+)?$`) });
 
 /** The button at the head of the frame, named after what the person is in: a project, all of theirs, or an organisation. Its menu holds their projects. */
 export function projectButton(page: Page, name: string): Locator {
@@ -645,11 +663,11 @@ const DESIGN_SHARE = 'Acceptance of the solution design document';
 export const DESIGN_ACCEPTED = 'Solution design accepted';
 
 /**
- * The one instalment event of the demo that has happened by 10 March 2027: the agreement was signed on
- * the Start Date (clause 3.1). Go-live is due by 31 August 2027 (clause 4.4) and the warranty ends twelve
+ * The one instalment event of the demo that has happened by 10 March 2027: the agreement was signed on the day its opening
+ * says it was made, weeks before the Start Date (clause 3.1). Go-live is due by 31 August 2027 (clause 4.4) and the warranty ends twelve
  * months after it, so a request for either would record a day that has not come.
  */
-const SIGNATURE = { label: 'Signature', on: '2027-01-10', note: 'The agreement was signed.' } as const;
+const SIGNATURE = { label: 'Signature', on: '2026-12-01', note: 'The agreement was signed.' } as const;
 
 type Instalment = DatesState['instalments'][number];
 const instalment = async (request: APIRequestContext, label: string): Promise<Instalment> => (await datesState(request)).instalments.find((i) => i.fact.label === label)!;
@@ -666,6 +684,18 @@ export async function prepareWaitingDesign(request: APIRequestContext): Promise<
   await confirmDates(request);
   const delivery = await recordDelivery(request, DESIGN_ACCEPTED, '2027-03-10', (await instalment(request, DESIGN_SHARE)).fact.id);
   if (delivery.actions.share) await trpc(request, 'acceptance.share', { id: delivery.id, version: delivery.version }, 'mutation');
+}
+
+/** The deliverable that the milestone hands over, by its name in clause 4.2. */
+export const DESIGN_DOCUMENT = 'Solution design document';
+
+/** Ties the two as the project manager does on Scope, once: the client then reads what was delivered by its own name. */
+export async function tieDesign(request: APIRequestContext): Promise<void> {
+  type Deliverables = { deliverables: { factId: string; label: string; taskName: string | null }[] };
+  const { deliverables } = await trpc<Deliverables>(request, 'registerPages.deliverables', { projectId: DEMO.project }, 'query');
+  const design = deliverables.find((d) => d.label === DESIGN_DOCUMENT)!;
+  if (design.taskName) return;
+  await trpc(request, 'registers.link', { projectId: DEMO.project, from: { type: 'deliverable', factId: design.factId }, to: { type: 'plan_task', id: (await planTasks(request)).get(DESIGN_ACCEPTED)!.id }, relation: 'related' }, 'mutation');
 }
 
 /**
@@ -826,7 +856,7 @@ export async function exportFromPanel(page: Page, open: Locator, format: 'Excel'
   return { name: done.suggestedFilename(), bytes: await readFile((await done.path())!) };
 }
 
-/** An entry in the list of Risks and issues, by its title; in one group of it, by when it bites. */
+/** An entry in the list of Risks, by its title; in one group of it, by when it bites. */
 export function listedEntry(page: Page, title: string, group?: string): Locator {
   const within = group ? page.getByRole('region', { name: group, exact: true }) : page.getByRole('region').getByRole('list');
   return within.getByRole('button').filter({ hasText: title }).first();

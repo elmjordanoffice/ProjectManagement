@@ -1,18 +1,19 @@
 /**
  * "From when the project worked in sprints" (docs/delivery-and-agile.md section 15), under the tasks once the work no
  * longer runs in sprints: each sprint the project keeps, with what it planned and did and how it ended. One opens as its
- * record: its goal, its items, its review's feedback and its retrospective's notes, which carry no name. Nothing here can
- * be changed: the database keeps them as they are.
+ * record: its goal, its items, its review's feedback and its retrospective's notes, which carry no name; one that never
+ * started has nothing to open. Nothing here can be changed: the database keeps them as they are.
  */
 import { useState } from 'react';
 import { View } from 'react-native';
-import { formatDate, isolateName, recordSprintFacts, recordSprintLine } from '@almodeer/i18n';
+import { formatDate, isolateName, recordSprintFacts, recordSprintLine, recordSprintsLine } from '@almodeer/i18n';
 import { useLook } from '../kit/look';
 import { Loading, NotLoaded, Panel, Row, Rows } from '../kit/parts';
 import { Words } from '../kit/Words';
 import { Lines } from '../sprints/Panels';
 import { Section } from '../sprints/pieces';
 import { useKeptSprints, type KeptSprints as Kept } from './data';
+import { keptRows } from './keptRows';
 
 type KeptSprint = Kept['sprints'][number];
 
@@ -32,7 +33,7 @@ function Listed({ name, of }: { name: string; of: readonly string[] }) {
 function RecordPanel({ sprint, onClose }: { sprint: KeptSprint; onClose: () => void }) {
   const { locale, m } = useLook();
   const w = m.flow.records;
-  const { goal, items, review, retrospective, started } = sprint;
+  const { goal, items, review, retrospective } = sprint;
   const on = (name: string, day: string) => `${name} · ${formatDate(locale, day, 'long')}`;
   const names = (done: boolean) => items.filter((i) => i.done === done).map((i) => i.name);
   return (
@@ -53,8 +54,7 @@ function RecordPanel({ sprint, onClose }: { sprint: KeptSprint; onClose: () => v
             <Words key={fact}>{fact}</Words>
           ))}
         </View>
-        {/* One that never started has only how it ended. */}
-        {started && items.length ? (
+        {items.length ? (
           <Section title={w.items}>
             <View style={{ gap: 14 }}>
               <Listed name={w.itemDone} of={names(true)} />
@@ -62,14 +62,14 @@ function RecordPanel({ sprint, onClose }: { sprint: KeptSprint; onClose: () => v
             </View>
           </Section>
         ) : null}
-        {!started ? null : review ? (
+        {review ? (
           <Section title={on(w.review, review.heldOn)}>
             <Listed name={w.feedback} of={review.feedback} />
           </Section>
         ) : (
           <Words tone="mute">{w.noReview}</Words>
         )}
-        {!started ? null : retrospective ? (
+        {retrospective ? (
           <Section title={on(w.retrospective, retrospective.heldOn)}>
             <View style={{ gap: 14 }}>
               {(['helped', 'held_back', 'try'] as const).map((list) => (
@@ -92,6 +92,7 @@ export function KeptSprints() {
   const kept = useKeptSprints();
   const [open, setOpen] = useState<KeptSprint | null>(null);
   if (kept.data && !kept.data.sprints.length) return null;
+  const facts = (sprint: KeptSprint) => recordSprintFacts(locale, sprint).join(' · ');
   return (
     <View style={{ gap: 6 }} testID="kept-sprints">
       <Words weight="600" heading={2} balance={false}>
@@ -102,9 +103,12 @@ export function KeptSprints() {
       </Words>
       {kept.data ? (
         <Rows label={w.heading}>
-          {kept.data.sprints.map((sprint) => (
-            <Row key={sprint.id} plain name={<>{recordSprintLine(locale, sprint)}</>} note={recordSprintFacts(locale, sprint).join(' · ') || undefined} caret open={{ onPress: () => setOpen(sprint) }} />
-          ))}
+          {keptRows(kept.data.sprints, facts).map(({ sprints, opens }) => {
+            const [sprint] = sprints;
+            // The goal of one that opens is read in its record.
+            const goal = !opens && sprint.goal ? isolateName(locale, sprint.goal) : null;
+            return <Row key={sprint.id} plain name={<>{recordSprintsLine(locale, sprints)}</>} note={[goal, facts(sprint)].filter(Boolean).join(' · ') || undefined} {...(opens ? { caret: true, open: { onPress: () => setOpen(sprint) } } : null)} />;
+          })}
         </Rows>
       ) : kept.error ? (
         <NotLoaded error={kept.error} onRetry={() => void kept.refetch()} />

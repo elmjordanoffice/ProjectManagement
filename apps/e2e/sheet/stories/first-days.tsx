@@ -52,7 +52,7 @@ const forecast = { ...manager['status.read'].forecast, case: 'no_schedule', key:
 const unplanned: Answers = {
   ...manager,
   'matters.list': { ...manager['matters.list'], matters: [], comingUp: [], later: [] },
-  'commitments.list': { ...manager['commitments.list'], commitments: [], chains: [], links: [], mine: [] },
+  'commitments.list': { ...manager['commitments.list'], commitments: [], chains: [], mine: [] },
   'plan.get': { ...manager['plan.get'], tasks: [], links: [], agile: null },
   'status.read': { ...manager['status.read'], forecast },
   'budget.forecast': { money: { currency: 'SAR', digits: 2 }, forecast: { case: 'no_lines', plannedMinor: 0n, spentMinor: 0n, atRateMinor: null } },

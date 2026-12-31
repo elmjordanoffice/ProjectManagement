@@ -29,7 +29,7 @@ async function ask(page: Page, words: string, ar = false) {
 const answer = (page: Page) => page.getByTestId('custom-answer');
 
 /** The page of one's own reports is open. */
-const ownReports = (page: Page, ar = false) => expect(heading(page, ar ? 'تقرير بطلب منك' : 'A report of your own')).toBeVisible();
+const ownReports = (page: Page, ar = false) => expect(heading(page, ar ? 'تقرير من اختيارك' : 'A report of your own')).toBeVisible();
 
 test.beforeAll(async ({ browser }) => {
   const ctx = await browser.newContext();
@@ -50,13 +50,15 @@ test('C7: Layla asks in words, reads the late vendor task as a table and bars, a
 
   await ask(page, 'show delays by vendor this quarter');
   await expect(answer(page)).toHaveText('Nothing to show for this period.');
-  await expect(page.getByText(/Tasks finished late or expected to and days late at the finish by party · Kind of party: Vendor · This quarter/)).toBeVisible();
+  await expect(page.getByText(/Tasks that finish late and days late at the finish by party\s· Kind of party: Vendor\s· This quarter/)).toBeVisible();
   await expectDemo(page);
 
   await ask(page, 'show delays by vendor this year');
-  await expect(answer(page)).toHaveText('Bayan Hosting: 1 task finished late or expected to, 17 days late at the finish.');
+  await expect(answer(page)).toHaveText('Bayan Hosting: 1 task finishes late, by 17 days.');
+  // It is due on 13 May and expected on 30 May, so nothing is late yet, and the report says what it counts.
+  await expect(page.getByText('What finishes late is what finished after its date, and what is expected to.')).toBeVisible();
   // The row holds both figures, and its name opens what stands behind them.
-  const row = page.getByRole('table', { name: 'Bayan Hosting: 1 task finished late or expected to, 17 days late at the finish.' }).getByRole('row').filter({ hasText: 'Bayan Hosting' });
+  const row = page.getByRole('table', { name: 'Bayan Hosting: 1 task finishes late, by 17 days.' }).getByRole('row').filter({ hasText: 'Bayan Hosting' });
   await expect(row.getByRole('cell')).toHaveText(['Bayan Hosting', '1', '17']);
   await row.getByRole('button', { name: 'Bayan Hosting' }).click();
   const behind = page.getByRole('dialog', { name: 'Behind this figure' });
@@ -86,7 +88,7 @@ test('C7: with Deputy’s answer set aside, the same report is built by choosing
   await signInAs(page, USERS.layla.email, CUSTOM);
   await page.getByRole('button', { name: 'Choose what it counts' }).click();
   const form = page.getByRole('dialog', { name: 'What the report counts' });
-  await form.getByRole('checkbox', { name: 'Tasks finished late or expected to', exact: true }).click();
+  await form.getByRole('checkbox', { name: 'Tasks that finish late', exact: true }).click();
   await form.getByRole('checkbox', { name: 'Party', exact: true }).click();
   await form.getByRole('button', { name: /^Period: / }).click();
   await page.getByRole('menuitemradio', { name: 'This year' }).click();
@@ -94,7 +96,7 @@ test('C7: with Deputy’s answer set aside, the same report is built by choosing
   // No grouping by person is ever offered.
   await expect(form.getByRole('checkbox', { name: /person|owner/i })).toHaveCount(0);
   await form.getByRole('button', { name: 'Show the report' }).click();
-  await expect(answer(page)).toHaveText('Bayan Hosting: 1 task finished late or expected to.');
+  await expect(answer(page)).toHaveText('Bayan Hosting: 1 task finishes late.');
 });
 
 test('C7: Yousef Karim opens the saved report and sees only the risks they own or are named in', async ({ page }) => {
@@ -138,7 +140,7 @@ async function lookAt(browser: Browser, locale: 'en' | 'ar', appearance: 'light'
   await ask(page, 'Open risks by party', ar);
   await expect(page.getByTestId('custom-refusal')).toBeVisible();
   await expectAccessible(page);
-  await page.getByRole('button', { name: ar ? 'اختيار ما يعدّه' : 'Choose what it counts' }).click();
+  await page.getByRole('button', { name: ar ? 'تغيير ما يعدّه' : 'Change what it counts' }).click();
   await expect(page.getByRole('dialog', { name: ar ? 'ما يعدّه التقرير' : 'What the report counts' })).toBeVisible();
   await expectAccessible(page);
   await page.keyboard.press('Escape');

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DismissedGap, Item, OpenGap, StakeholderRow } from '../registers/data';
-import { aheadOf, audiencesOf, headlineFor, lessEngaged, placedOf, reaching, soonest, toDate, undatedAs, unplacedOf } from './view';
+import { aheadOf, audiencesOf, headlineFor, leading, lessEngaged, placedOf, reaching, soonest, toDate, undatedAs, unplacedOf } from './view';
 
 const TODAY = '2027-03-10';
 const PARTIES = [
@@ -23,6 +23,12 @@ describe('who is told what', () => {
       ['Delivery team', ['stand-up'], false],
       [null, ['nobody'], false],
     ]);
+  });
+
+  it('puts first whom nothing is planned for, and no longer once somebody has said that nothing is needed', () => {
+    const keys = (gaps: Parameters<typeof audiencesOf>[2]) => leading(audiencesOf([report], PARTIES, gaps)).map((a) => a.key);
+    expect(keys(null)).toEqual(['bayan', 'qamar']);
+    expect(keys({ open: [], dismissed: [gap('bayan')] })).toEqual(['qamar', 'bayan']);
   });
 
   it('keeps the answer that a party needs no message', () => {

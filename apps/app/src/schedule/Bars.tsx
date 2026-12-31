@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { View, type ViewStyle } from 'react-native';
+import { useEffect, useRef, useState, type ComponentProps } from 'react';
+import { View, type LayoutChangeEvent, type ViewStyle } from 'react-native';
 import type { ScheduleWords } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
 import { Grown } from '../kit/frame/Grown';
@@ -10,6 +10,7 @@ import { Target } from '../kit/Target';
 import { Words } from '../kit/Words';
 import { usePlanActions } from '../plan/actions';
 import type { PlanSnapshot, PlanTask } from '../plan/data';
+import type { GoLiveWaits } from '../plan/goLiveWaits';
 import type { PlanSaid } from '../plan/said';
 import { canIndent, canMove, canOutdent, sequenceLinks, tasksIn, topMost } from '../plan/selection';
 import { LastElsewhere, Saving } from '../state/historyParts';
@@ -17,11 +18,12 @@ import { Icon, type IconComponent } from '../ui/Icon';
 import { ArrowDownIcon, ArrowUpIcon, CalendarDotsIcon, CheckCircleIcon, LinkSimpleIcon, TextIndentIcon, TextOutdentIcon, TrashIcon, UserPlusIcon, XIcon } from '../ui/icons';
 import { domProps } from '../ui/web';
 import { outlineKeys } from './keys';
+import { NewDaysEnd, NewDaysLines, NewDaysOnPhone, NewDaysStacked, type Answer } from './NewDaysBar';
 
 /** Where the project's own milestone lands if everything unfinished starts today, and what the plan would lose by it. */
 export interface Landing {
-  /** If the rest goes to plan. */
-  on: string;
+  /** If the rest goes to plan. Null while no work leads to it, which is said in its place (`GoLiveWaits`). */
+  on: string | null;
   late: boolean;
   /** The plan's own day for it, while that is another. */
   planned: string | null;
@@ -46,7 +48,9 @@ const LAND = 'schedule-move';
 /** How long a line about what was done stays; twice that while it holds the way back. */
 const STAYS = 6000;
 
-function Lands({ landing, w }: { landing: Landing; w: ScheduleWords }) {
+/** When it lands, or that no work leads to it yet. */
+function Lands({ landing, waits, w }: { landing: Landing | null; waits: GoLiveWaits | null; w: ScheduleWords }) {
+  if (!landing?.on) return waits ? <Words weight="600">{waits.title}</Words> : null;
   return (
     <Words weight="600">
       {w.foot.lands}
@@ -60,9 +64,35 @@ function Lands({ landing, w }: { landing: Landing; w: ScheduleWords }) {
   );
 }
 
+/** Trying a change; or, while no work leads to go-live and no change can move it, choosing what comes before it. */
+function Try({ small, waits, whatIf, w }: { small?: boolean; waits: GoLiveWaits | null; whatIf: string | null; w: ScheduleWords }) {
+  if (waits?.way) {
+    const { words, ...way } = waits.way;
+    return (
+      <Act small={small} {...way}>
+        {words}
+      </Act>
+    );
+  }
+  return whatIf ? (
+    <Act small={small} href={whatIf}>
+      {w.foot.whatIf}
+    </Act>
+  ) : null;
+}
+
+interface Answers {
+  landing: Landing | null;
+  /** What stands in the place of the day while no work leads to go-live. */
+  waits: GoLiveWaits | null;
+  w: ScheduleWords;
+  whatIf: string | null;
+}
+
 /** What the plan says until it is moved, and what would be missed. */
-function under(landing: Landing | null, move: Move | null, w: ScheduleWords, short: boolean): string {
+function under(landing: Landing | null, waits: GoLiveWaits | null, move: Move | null, w: ScheduleWords, short: boolean): string {
   const said = [
+    waits?.dates,
     !short && landing?.planned ? w.fill(w.foot.until, { date: w.long(landing.planned) }) : null,
     landing?.missed ? w.count(landing.more ? w.foot.wouldMissToo : w.foot.wouldMiss, landing.missed) : null,
     ...(move?.closeFirst ?? []).map((name) => w.named(w.foot.closeFirst, name)),
@@ -72,21 +102,43 @@ function under(landing: Landing | null, move: Move | null, w: ScheduleWords, sho
   return said.filter(Boolean).join(' ');
 }
 
-/** The dates from today, and the one action that makes them the plan's. */
-export function MoveBar({ landing, move, w, whatIf }: { landing: Landing | null; move: Move | null; w: ScheduleWords; whatIf: string | null }) {
-  const { layout } = useLook();
-  const note = under(landing, move, w, layout === 'tablet');
+/** In a window narrower than this for its text what a change does has no room beside who has new days. */
+const STACKS = 900;
+
+/** The dates from today, and the one action that makes them the plan's. What a bar in the hand does to the plan is said in the same bar, by either reading, and stands still there while the paper moves. */
+export function MoveBar({ landing, waits, move, w, whatIf, answer, place, ...on }: Answers & { move: Move | null; answer: Answer | null; place?: 'said' } & Omit<ComponentProps<typeof NewDaysEnd>, 'answer' | 'w' | 'named'>) {
+  const { layout, scale, window } = useLook();
+  const note = under(landing, waits, move, w, layout === 'tablet');
+  // In the hand the words change with each day. The bar keeps the most room that they took, and its first line its place.
+  const [tall, setTall] = useState(0);
+  if (!answer && tall) setTall(0);
+  const keeps = { flex: 1, minWidth: 0, minHeight: tall };
+  // Its height is told in whole points, and the lines may be a part of one higher.
+  const grows = answer && !answer.made ? ({ nativeEvent: { layout: now } }: LayoutChangeEvent) => setTall((was) => (now.height > was ? now.height + 1 : was)) : undefined;
+  if (answer && (layout === 'phone' || window.width < STACKS * scale)) {
+    const All = layout === 'phone' ? NewDaysOnPhone : NewDaysStacked;
+    return (
+      <FootBar {...(place ? { place } : {})}>
+        <View style={keeps} onLayout={grows}>
+          <All answer={answer} w={w} {...on} />
+        </View>
+      </FootBar>
+    );
+  }
   return (
     <FootBar
+      {...(place ? { place } : {})}
       acts={
-        move ? (
+        answer ? (
+          <NewDaysEnd answer={answer} w={w} named={layout === 'desktop'} {...on} />
+        ) : move ? (
           <>
             {move.see ? (
               <Act onPress={move.see} landing="schedule-moves">
                 {w.foot.see}
               </Act>
             ) : null}
-            {whatIf ? <Act href={whatIf}>{w.foot.whatIf}</Act> : null}
+            <Try waits={waits} whatIf={whatIf} w={w} />
             {move.count ? (
               <Go onPress={move.go} waiting={move.waiting} landing={LAND}>
                 {w.count(w.foot.move, move.count)}
@@ -96,9 +148,10 @@ export function MoveBar({ landing, move, w, whatIf }: { landing: Landing | null;
         ) : undefined
       }
     >
-      <View style={{ flex: 1, minWidth: 0 }}>
-        {landing ? <Lands landing={landing} w={w} /> : null}
-        {note ? (
+      {/* Whether a part's size is heard is settled as it comes, so what answers is a part of its own. */}
+      <View key={answer ? 'answer' : 'lands'} style={keeps} onLayout={grows}>
+        {answer ? <NewDaysLines said={answer.said} /> : <Lands landing={landing} waits={waits} w={w} />}
+        {note && !answer ? (
           <Words as="note" tone="mute">
             {note}
           </Words>
@@ -109,11 +162,11 @@ export function MoveBar({ landing, move, w, whatIf }: { landing: Landing | null;
 }
 
 /** On a phone the answer stands at the top of the list, and only its action is held at the foot. */
-export function PhoneAnswer({ landing, move, w, whatIf }: { landing: Landing | null; move: Move | null; w: ScheduleWords; whatIf: string | null }) {
-  const note = under(landing, move, w, false);
+export function PhoneAnswer({ landing, waits, move, w, whatIf }: Answers & { move: Move | null }) {
+  const note = under(landing, waits, move, w, false);
   return (
     <View style={{ marginTop: 12, marginBottom: 4 }}>
-      {landing ? <Lands landing={landing} w={w} /> : null}
+      <Lands landing={landing} waits={waits} w={w} />
       {note ? (
         <View style={{ marginTop: 3 }}>
           <Words as="note" tone="mute">
@@ -128,11 +181,7 @@ export function PhoneAnswer({ landing, move, w, whatIf }: { landing: Landing | n
               {w.foot.see}
             </Act>
           ) : null}
-          {whatIf ? (
-            <Act small href={whatIf}>
-              {w.foot.whatIf}
-            </Act>
-          ) : null}
+          <Try small waits={waits} whatIf={whatIf} w={w} />
         </View>
       ) : null}
     </View>
@@ -142,14 +191,14 @@ export function PhoneAnswer({ landing, move, w, whatIf }: { landing: Landing | n
 /** The held action: alone while the answer over the list is in sight, and beside its short form once that has gone. */
 export function HeldBar({ landing, move, w, gone }: { landing: Landing | null; move: Move; w: ScheduleWords; gone: boolean }) {
   const { c, float, scale } = useLook();
-  const said = gone && landing;
+  const said = gone && landing?.on ? { on: landing.on, late: landing.late } : null;
   const big = scale >= 1.4;
   return (
     <Grown how="message" solid place="foot" style={{ flexDirection: said && big ? 'column' : 'row', alignItems: said && big ? 'stretch' : 'center', gap: 14, padding: 8, borderRadius: corners.card, backgroundColor: c.raised, boxShadow: `0 0 0 1px ${c.hair}, ${float}` }}>
       {said ? (
         <View style={{ flex: big ? undefined : 1, paddingStart: 10 }}>
-          <Words weight="600" tone={landing.late ? 'lateInk' : 'ink'} piece>
-            {w.fill(w.foot.short, { date: w.day(landing.on) })}
+          <Words weight="600" tone={said.late ? 'lateInk' : 'ink'} piece>
+            {w.fill(w.foot.short, { date: w.day(said.on) })}
           </Words>
           <Words as="small" tone="mute">
             {w.foot.basis}
@@ -352,15 +401,17 @@ export function PickBar({ snapshot, chosen, w, outline, onAssign, onShift, onDel
   }
   return (
     <FootBar tight>
-      {count}
-      <Rule />
-      <View role="toolbar" aria-label={b.label} style={{ flex: 1, flexDirection: 'row', flexWrap: small ? 'wrap' : 'nowrap', alignItems: 'center' }}>
-        {change}
-        <View style={end}>
-          {place}
-          {place ? <Rule /> : null}
-          {remove}
-          {letGo}
+      <View role="toolbar" aria-label={b.label} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', columnGap: 6 }}>
+        {count}
+        <Rule />
+        <View style={{ flex: 1, flexDirection: 'row', flexWrap: small ? 'wrap' : 'nowrap', alignItems: 'center' }}>
+          {change}
+          <View style={end}>
+            {place}
+            {place ? <Rule /> : null}
+            {remove}
+            {letGo}
+          </View>
         </View>
       </View>
     </FootBar>

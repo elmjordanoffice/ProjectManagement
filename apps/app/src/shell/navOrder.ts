@@ -18,10 +18,10 @@ export type Section =
   | 'contract'
   | 'scope'
   | 'risks'
+  | 'rehearsal'
   | 'team'
   | 'stakeholders'
   | 'budget'
-  | 'decisions'
   | 'plans'
   | 'documents'
   | 'sprint'
@@ -29,7 +29,8 @@ export type Section =
   | 'tasks'
   | 'commitments'
   | 'conversation'
-  | 'runDecisions'
+  | 'decisions'
+  | 'lessons'
   | 'notHeard'
   | 'stages'
   | 'reports'
@@ -57,10 +58,10 @@ export const PAGE_HREF: Record<Section, string> = {
   contract: '/plan/contract',
   scope: '/plan/scope',
   risks: '/plan/risks',
+  rehearsal: '/plan/rehearsal',
   team: '/plan/team',
   stakeholders: '/plan/stakeholders',
   budget: '/plan/budget',
-  decisions: '/plan/decisions',
   plans: '/plan/plans',
   documents: '/plan/documents',
   sprint: '/run/sprint',
@@ -68,7 +69,8 @@ export const PAGE_HREF: Record<Section, string> = {
   tasks: '/run/tasks',
   commitments: '/run/commitments',
   conversation: '/run/conversation',
-  runDecisions: '/run/decisions',
+  decisions: '/run/decisions',
+  lessons: '/run/lessons',
   notHeard: '/run/not-heard',
   stages: '/report/stages',
   reports: '/report/reports',
@@ -77,36 +79,38 @@ export const PAGE_HREF: Record<Section, string> = {
   sponsorHome: '/sponsor',
 };
 
-/** A page with no address in `PAGE_HREF`, which only the managers are offered: the rehearsal room (docs/foresight.md section 3.1). */
-export type Rowless = 'rehearsal';
-
 /**
- * The pages of each space in their groups, which the sidebar sets a little apart where a space has many (docs/ui/house-style.md
- * section 11): Plan holds what was agreed, how it will be done, and what may change it. Every list of a space's pages, from its
- * home to search, is in this one order. Today is one page with no sub-pages. Work in sprints adds Backlog beside the Schedule,
- * since both answer "how will we deliver it?", and Sprint first in Run, or Flow in its place in continuous flow
- * (docs/delivery-and-agile.md section 3.2).
+ * The pages of each space, in the one order every list of them has, from the menu to its home and search
+ * (docs/spaces-and-registers.md section 3.3): in Plan the Schedule first, and each page that stands in another right after it.
+ * Today is one page with no sub-pages. Work in sprints adds Backlog beside the Schedule, since both answer "how will we deliver
+ * it?", and Sprint first in Run, or Flow in its place in continuous flow (docs/delivery-and-agile.md section 3.2).
  */
-const GROUPS: Record<Space, readonly (readonly (Section | Rowless)[])[]> = {
-  today: [['today', 'sponsorHome']],
-  plan: [
-    ['contract', 'scope', 'plans', 'documents'],
-    ['schedule', 'backlog', 'budget', 'stakeholders', 'team'],
-    ['risks', 'rehearsal', 'decisions', 'whatIf'],
-  ],
-  run: [['sprint', 'flow', 'tasks', 'commitments', 'conversation', 'runDecisions', 'notHeard']],
-  report: [['stages', 'reports', 'health', 'sponsorView']],
+const IN_SPACE: Record<Space, readonly Section[]> = {
+  today: ['today', 'sponsorHome'],
+  plan: ['schedule', 'whatIf', 'backlog', 'contract', 'documents', 'scope', 'plans', 'budget', 'team', 'stakeholders', 'risks', 'rehearsal'],
+  run: ['sprint', 'flow', 'tasks', 'commitments', 'notHeard', 'conversation', 'decisions', 'lessons'],
+  report: ['reports', 'sponsorView', 'stages', 'health'],
 };
 
-const isSection = (page: Section | Rowless): page is Section => page !== 'rehearsal';
+/**
+ * The pages that stand in another one, and so have no line of their own in the menu: a `view` of it, beside its other views, or
+ * a page of its own that a button or a link in its head `opens`. Whoever isn't offered the page that holds it has the line
+ * itself: Documents for everyone who reads no Contract, and the lessons for whoever reads them and no decision.
+ */
+const HELD: Partial<Record<Section, { in: Section; as: 'view' | 'opens' }>> = {
+  whatIf: { in: 'schedule', as: 'opens' },
+  documents: { in: 'contract', as: 'view' },
+  stakeholders: { in: 'team', as: 'view' },
+  rehearsal: { in: 'risks', as: 'opens' },
+  notHeard: { in: 'commitments', as: 'view' },
+  lessons: { in: 'decisions', as: 'view' },
+  sponsorView: { in: 'reports', as: 'opens' },
+};
 
-const sectionsOf = (space: Space): readonly Section[] => GROUPS[space].flat().filter(isSection);
-
-const IN_SPACE: Record<Space, readonly Section[]> = { today: sectionsOf('today'), plan: sectionsOf('plan'), run: sectionsOf('run'), report: sectionsOf('report') };
-
-/** The pages a person is offered in a space, in its groups; a group that holds none of them isn't there. */
-export function groupsOf(space: Space, offered: readonly Section[], manages: boolean): (Section | Rowless)[][] {
-  return GROUPS[space].map((group) => group.filter((page) => (isSection(page) ? offered.includes(page) : manages))).filter((group) => group.length > 0);
+/** The page a page stands in, of those there are for the person, and how; null for one with a line of its own. */
+export function heldIn(page: Section, among: readonly string[]): { in: Section; as: 'view' | 'opens' } | null {
+  const held = HELD[page];
+  return held && among.includes(held.in) ? held : null;
 }
 
 /** The people without a role on this project: organisation owners, administrators and portfolio leads. */
@@ -121,19 +125,19 @@ const ROLE_PAGES: Record<NavRole, readonly Section[]> = {
   // Contract holds the contract's dates and About the contract, which are the managers' to keep (step 3a).
   // Scope and quality's change log and the Budget are the managers' (docs/spaces-and-registers.md section 16).
   // Report → Health and What the sponsor sees are the managers' (decision E30; docs/reports-and-sponsor.md section 3).
-  // The time machine, What if…, is the managers' alone (decision E95; docs/foresight.md section 3.3).
+  // The time machine, What if…, and the Rehearsal room are the managers' alone (decision E95; docs/foresight.md sections 3.1 and 3.3).
   // Run → Conversation is the managers' and the team's (docs/conversation.md section 9), and a guest's never (below).
   // Run → Not heard yet is the managers' alone (decision E102; docs/foresight.md section 8.4).
   // Backlog, Sprint and Flow are offered only as the project's approach gives them to the person (below).
-  manager: ['today', 'schedule', 'backlog', 'whatIf', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'budget', 'decisions', 'plans', 'documents', 'sprint', 'flow', 'tasks', 'commitments', 'conversation', 'runDecisions', 'notHeard', 'stages', 'reports', 'health', 'sponsorView'],
-  co_manager: ['today', 'schedule', 'backlog', 'whatIf', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'budget', 'decisions', 'plans', 'documents', 'sprint', 'flow', 'tasks', 'commitments', 'conversation', 'runDecisions', 'notHeard', 'stages', 'reports', 'health', 'sponsorView'],
-  // The register pages are offered to a team member and the sponsor only while they hold an entry the person may read, and
-  // Decisions in Run while a decision involves them (below).
+  manager: ['today', 'schedule', 'backlog', 'whatIf', 'contract', 'scope', 'risks', 'rehearsal', 'team', 'stakeholders', 'budget', 'plans', 'documents', 'sprint', 'flow', 'tasks', 'commitments', 'conversation', 'decisions', 'lessons', 'notHeard', 'stages', 'reports', 'health', 'sponsorView'],
+  co_manager: ['today', 'schedule', 'backlog', 'whatIf', 'contract', 'scope', 'risks', 'rehearsal', 'team', 'stakeholders', 'budget', 'plans', 'documents', 'sprint', 'flow', 'tasks', 'commitments', 'conversation', 'decisions', 'lessons', 'notHeard', 'stages', 'reports', 'health', 'sponsorView'],
+  // The register pages and the lessons are offered to a team member and the sponsor only while they hold an entry the person may
+  // read, and Decisions while a decision involves them (below).
   // Everyone but the managers is offered Reports once a report has been sent or shared to them (below).
-  team: ['today', 'schedule', 'backlog', 'scope', 'risks', 'team', 'stakeholders', 'decisions', 'plans', 'documents', 'sprint', 'flow', 'tasks', 'commitments', 'conversation', 'runDecisions', 'stages', 'reports'],
+  team: ['today', 'schedule', 'backlog', 'scope', 'risks', 'team', 'stakeholders', 'plans', 'documents', 'sprint', 'flow', 'tasks', 'commitments', 'conversation', 'decisions', 'lessons', 'stages', 'reports'],
   // The sponsor is assigned no work and cannot edit, so Tasks is not offered, and reads the budget's totals on
   // their own home, which takes the place of their Today (docs/reports-and-sponsor.md section 3).
-  sponsor: ['sponsorHome', 'schedule', 'backlog', 'scope', 'risks', 'team', 'stakeholders', 'decisions', 'plans', 'documents', 'sprint', 'flow', 'commitments', 'runDecisions', 'stages', 'reports'],
+  sponsor: ['sponsorHome', 'schedule', 'backlog', 'scope', 'risks', 'team', 'stakeholders', 'plans', 'documents', 'sprint', 'flow', 'commitments', 'decisions', 'lessons', 'stages', 'reports'],
   // Clients and vendors see neither the Schedule nor the plan set; Stages shows them the track only, and Reports
   // holds the reports sent to their party, once one has been. The backlog's items shared with their party are theirs to read.
   client_rep: ['today', 'backlog', 'team', 'documents', 'commitments', 'stages', 'reports'],
@@ -152,7 +156,7 @@ const DOCUMENTS_EXPECTED: readonly NavRole[] = ['team', 'sponsor', 'client_rep',
 
 export interface NavFacts {
   /**
-   * Whether the person can read the text of at least one document; null while the documents load.
+   * Whether the person can open at least one thing Documents holds: a source, a plan, a paper or a file; null while they load.
    * Documents is offered only then, because a page of locked cards or no cards is a dead end.
    */
   readsDocuments: boolean | null;
@@ -192,8 +196,10 @@ function offered(section: Section, role: ProjectRole | null, facts: NavFacts): b
   if (section === 'backlog') return !!facts.agile?.backlog;
   if (section === 'sprint') return !!facts.agile?.sprint;
   if (section === 'flow') return !!facts.agile?.flow;
+  if ((section === 'decisions' || section === 'lessons') && role && DOCUMENT_ROLES.includes(role)) return true;
+  if (section === 'decisions') return facts.readsDecisions === true;
+  if (section === 'lessons') return !!facts.registers?.lessons;
   if (isRegisterPage(section)) return pageOffered(section, role, facts.registers ?? null);
-  if (section === 'runDecisions' && !(role && DOCUMENT_ROLES.includes(role))) return facts.readsDecisions === true;
   if (section === 'reports' && !(role && DOCUMENT_ROLES.includes(role))) return facts.readsReports === true;
   if (section !== 'documents' || (role && DOCUMENT_ROLES.includes(role))) return true;
   if (facts.readsDocuments === null) return DOCUMENTS_EXPECTED.includes(role ?? 'none');
@@ -233,6 +239,8 @@ export interface SpaceNav {
   home: boolean;
   /** The space's sub-pages the role is offered, in order. Today has none. */
   pages: Section[];
+  /** Those with a line of their own in the menu and a place on the space's home: the rest stand in one of them (`heldIn`). */
+  lines: Section[];
 }
 
 /** The spaces a role is offered, each with its sub-pages, in order. */
@@ -241,7 +249,8 @@ export function spacesFor(role: ProjectRole | null, facts: NavFacts): SpaceNav[]
     const pages = IN_SPACE[key].filter((s) => offered(s, role, facts));
     if (pages.length === 0) return [];
     const home = opensOnHome(key, role, pages);
-    return [{ key, href: home ? SPACE_HOME[key]! : PAGE_HREF[pages[0]!], home, pages: key === 'today' ? [] : pages }];
+    const under = key === 'today' ? [] : pages;
+    return [{ key, href: home ? SPACE_HOME[key]! : PAGE_HREF[pages[0]!], home, pages: under, lines: under.filter((page) => !heldIn(page, under)) }];
   });
 }
 
@@ -340,28 +349,12 @@ export function outsideProjects(pathname: string): boolean {
   return inOrganisation(pathname) || inKnowledge(pathname) || pathname === '/settings' || pathname === NEW_PROJECT;
 }
 
-/** The rehearsal room's address. */
-export const REHEARSAL = '/plan/rehearsal';
-
-/**
- * Pages of a space that are none of its sections: the rehearsal room, which is Plan's and the managers' alone
- * (docs/foresight.md section 3.1). While it is open its space is the current place, and its back link leads to the space's
- * home, or from an earlier rehearsal to the room.
- */
-const ROWLESS: readonly { href: string; space: Space; name: Rowless }[] = [{ href: REHEARSAL, space: 'plan', name: 'rehearsal' }];
-
-/** The page with no row of its own that a path is, or is inside. */
-export function rowlessPlace(pathname: string): (typeof ROWLESS)[number] | null {
-  return ROWLESS.find((p) => pathname === p.href || pathname.startsWith(`${p.href}/`)) ?? null;
-}
-
 /** What a phone screen's back button returns to: a space, by its name, a page, by its own, the Organisation area's list of pages or one of them, or Knowledge. */
 export type Parent =
   | { kind: 'space'; space: Space; href: string }
   | { kind: 'page'; section: Section; href: string }
   | { kind: 'organisation'; href: string; page?: 'projects' }
-  | { kind: 'knowledge'; href: string }
-  | { kind: 'rowless'; name: Rowless; href: string };
+  | { kind: 'knowledge'; href: string };
 
 /** Where an outgoing document sits among the Documents views: Outgoing for the managers, Sent for everyone else. */
 const OUTGOING_PREFIX = `${PAGE_HREF.documents}/outgoing/`;
@@ -377,7 +370,8 @@ const PACK_PREFIX = `${PAGE_HREF.stages}/closure/`;
 
 /**
  * The screen a phone screen was pushed from, as its back button names it, or null for a tab's own
- * screen. A space's page goes back to the space's home where the space has one; a page inside a page
+ * screen. A space's page goes back to the space's home where the space has one, and one that another
+ * page opens (What if…, the Rehearsal room) to that page; a page inside a page
  * (a document, a plan, a party) to that page, and an outgoing document to the view it is listed in,
  * Outgoing for the managers (`manages`) and Sent for everyone else, as a closure pack's page goes back to Reports' Sent
  * view for everyone but its managers; a meeting brief, the settings and
@@ -394,9 +388,6 @@ export function phoneParent(pathname: string, spaces: SpaceNav[], manages = fals
   // Knowledge is reached from the project’s menu on Today; a lesson or a Library item goes back to it (docs/knowledge-and-archive.md section 3.4).
   if (pathname === '/knowledge') return { kind: 'space', space: 'today', href: LANDING };
   if (pathname.startsWith('/knowledge/')) return { kind: 'knowledge', href: '/knowledge' };
-  // A page with no row of its own goes back to its space's home; a page inside it, to it.
-  const rowless = rowlessPlace(pathname);
-  if (rowless) return pathname === rowless.href ? { kind: 'space', space: rowless.space, href: SPACE_HOME[rowless.space] ?? LANDING } : { kind: 'rowless', name: rowless.name, href: rowless.href };
   const section = sectionFor(pathname);
   if (!section) return null;
   const space = spaceOf(section);
@@ -405,6 +396,8 @@ export function phoneParent(pathname: string, spaces: SpaceNav[], manages = fals
   if (pathname.startsWith(CHANGE_PREFIX)) return { kind: 'page', section, href: `${PAGE_HREF.scope}?view=changes` };
   if (pathname.startsWith(PACK_PREFIX) && !manages) return { kind: 'page', section: 'reports', href: `${PAGE_HREF.reports}?view=sent` };
   if (pathname !== PAGE_HREF[section]) return { kind: 'page', section, href: PAGE_HREF[section] };
-  const holder = spaces.find((s) => s.key === space);
-  return holder?.home ? { kind: 'space', space, href: holder.href } : null;
+  const own = spaces.find((s) => s.key === space);
+  const held = heldIn(section, own?.pages ?? []);
+  if (held?.as === 'opens') return { kind: 'page', section: held.in, href: PAGE_HREF[held.in] };
+  return own?.home ? { kind: 'space', space, href: own.href } : null;
 }

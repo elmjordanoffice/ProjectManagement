@@ -6,7 +6,7 @@ import { Drawing } from '../drawings/Drawing';
 import { placed, useWorkRoom } from '../drawings/chain/shared';
 import { Shapes } from '../drawings/Shapes';
 import { useLook } from '../kit/look';
-import { Loading, NotLoaded } from '../kit/parts';
+import { Empty, Loading, NotLoaded } from '../kit/parts';
 import { usePlace } from '../kit/parts/landing';
 import { Target, type TargetNode } from '../kit/Target';
 import { Words } from '../kit/Words';
@@ -28,18 +28,6 @@ const nameOf = (data: FlowChartsPage, w: Page['w']) => (id: string | null) => {
   return column ? w.column(column) : '';
 };
 
-/** Why there is no drawing yet, and what brings it. */
-function NotYet({ children, note }: { children: string; note: string }) {
-  return (
-    <View style={{ gap: 4, maxWidth: 640 }}>
-      <Words weight="600" heading={2}>
-        {children}
-      </Words>
-      <Words tone="mute">{note}</Words>
-    </View>
-  );
-}
-
 export function OverTime({ page, data }: { page: Page; data: FlowChartsPage }) {
   const { w } = page;
   const { locale } = useLook();
@@ -47,7 +35,7 @@ export function OverTime({ page, data }: { page: Page; data: FlowChartsPage }) {
   const tall = useTall();
   const { overTime: o } = data;
   const name = nameOf(data, w);
-  if (!o.drawn) return <NotYet note={flowOverTimeSoFar(locale, o.moveDays)}>{flowOverTimeTitle(locale, { drawn: false, growth: null })}</NotYet>;
+  if (!o.drawn) return <Empty title={flowOverTimeTitle(locale, { drawn: false, growth: null })} words={flowOverTimeSoFar(locale, o.moveDays)} />;
   const parts = (counts: readonly number[]) => o.columns.map((c, i) => ({ column: name(c.id), count: counts[i] ?? 0 }));
   const last = o.days.at(-1);
   const words = (key: string) => {
@@ -69,7 +57,7 @@ export function OverTime({ page, data }: { page: Page; data: FlowChartsPage }) {
       <Drawing
         said={(width) => (last ? flowOverTimeText(locale, Math.min(o.weeks, FLOW_WEEKS[drawingFor(width)]), parts(last.counts)) : w.board.perDay)}
         draw={(room) => {
-          const laid = layPiles(roomOf(room), { columns: o.columns, days: o.days, emphasis: o.growth?.columnId ?? null, since: o.since, today: data.today }, tall);
+          const laid = layPiles(roomOf(room), { columns: o.columns, days: o.days, since: o.since, today: data.today }, tall);
           return { height: laid.height, under: <Shapes of={laid.shapes} />, labels: placed(laid.places, words, (key) => !key.startsWith('pile:')) };
         }}
       />
@@ -91,7 +79,7 @@ export function Age({ page, data }: { page: Page; data: FlowChartsPage }) {
   const { c, locale, layout, scale } = useLook();
   const { age } = data;
   const name = nameOf(data, w);
-  if (!age.items.length) return <NotYet note={w.flow.age.noneBody}>{itemAgeTitle(locale, null)}</NotYet>;
+  if (!age.items.length) return <Empty title={itemAgeTitle(locale, null)} words={w.flow.age.noneBody} />;
   const { line } = age;
   const most = Math.max(1, line ?? 0, ...age.items.map((i) => i.days));
   const wide = layout === 'desktop' && scale < 1.5;
@@ -148,13 +136,15 @@ function AgeRow({ page, item, line, share, column, wide }: { page: Page; item: F
   const place = usePlace<TargetNode>(`item:${item.itemId}`);
   const past = item.olderThanMost && line !== null;
   const days = countPhrase(locale, 'workingDays', item.days);
+  /** Its days stand where its bar ends, but in a column of their own where the line of the others runs past the bars. */
+  const near = wide && line === null;
   const said = (
-    <Words as="note" tone={past ? 'riskInk' : 'mute'} weight={past ? '600' : '400'} style={wide ? { width: SAID, paddingStart: 20 } : null}>
+    <Words as="note" tone={past ? 'riskInk' : 'mute'} weight={past ? '600' : '400'} style={wide ? { width: SAID, paddingStart: near ? 12 : 20 } : null}>
       {past ? `${days} · ${older}` : days}
     </Words>
   );
   const bar = (
-    <View aria-hidden style={[{ height: BAR + 8, justifyContent: 'center' }, wide ? { flex: 1 } : null]}>
+    <View aria-hidden style={[{ height: BAR + 8, justifyContent: 'center' }, wide && !near ? { flex: 1 } : null]}>
       <View style={{ flexDirection: 'row' }}>
         <View style={{ width: share(past ? line : item.days), minWidth: BAR, height: BAR, borderRadius: BAR / 2, backgroundColor: c.ink }} />
         {past ? <View style={{ width: share(item.days - line), height: BAR, paddingStart: 4 }}><View style={{ flex: 1, borderRadius: BAR / 2, backgroundColor: c.risk }} /></View> : null}
@@ -178,7 +168,15 @@ function AgeRow({ page, item, line, share, column, wide }: { page: Page; item: F
               ) : null}
             </View>
           );
-          return wide ? (
+          return near ? (
+            <>
+              {named}
+              <View style={{ flex: 1, marginEnd: SAID }}>
+                {bar}
+                <View style={{ position: 'absolute', top: 0, bottom: 0, start: share(item.days), justifyContent: 'center' }}>{said}</View>
+              </View>
+            </>
+          ) : wide ? (
             <>
               {named}
               {bar}

@@ -6,11 +6,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Linking, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { deputyDoneWords, interpolate, isolate, kickoffHeld, kickoffPageWords, kickoffStands, partsWords, personName, planPageWords, plansPageWords, slipDay } from '@almodeer/i18n';
+import { deputyDoneWords, interpolate, isolate, kickoffHeld, kickoffPageWords, kickoffStands, partsWords, personName, planPageWords, plansPageWords, slipDay, type Locale } from '@almodeer/i18n';
 import { ClauseSources } from '../contract/clauses';
-import { Act, Acts, BackTo, Brief, ByHand, Demo, Either, Go, Loading, NotLoaded, NotSaved, NotShared, Panel, Paper, Part, Second, useEnded, useInFrame, useLanding, useLook, useTell, Words, type LineNote, type MenuWay } from '../kit';
+import { Act, Acts, BackTo, Brief, ByHand, Demo, Go, Loading, NotLoaded, NotSaved, NotShared, Panel, Paper, Part, Second, useEnded, useInFrame, useLanding, useLook, useTell, Views, Words, type LineNote, type MenuWay } from '../kit';
 import { Letterhead, OnFoot, PaperMore, SheetTitle, useSpots } from '../kit/sheet';
 import { copied as copies } from '../lib/copied';
+import { InLanguage } from '../links/InLanguage';
 import { ofThisPress } from '../lib/fromPanel';
 import { ForClient } from '../living/outgoing/ForClient';
 import { useProjectManager } from '../living/outgoing/useOutgoingPage';
@@ -70,7 +71,7 @@ export function KickoffPage({ email = false }: { /** The address opens the email
     if (!state.ai.available) return <NotHere words={w.off} known={open ? w.elsewhere.words : null} start={open ? { words: w.elsewhere.go, href: `${PAGE_HREF.documents}?add=1` } : undefined} />;
     return <NotHere words={w.needs.words} start={!open ? undefined : { words: w.needs.go, href: `${PAGE_HREF.plans}/charter` }} />;
   };
-  return <Brief name={w.name} back={<BackTo {...back} />} top={says()} />;
+  return <Brief name={w.name} back={<BackTo {...back} />} waiting={!state?.visible} top={says()} />;
 }
 
 interface PaperOf {
@@ -97,14 +98,15 @@ function Papers({ of, email }: { of: KickoffPages; email: boolean }) {
     router.setParams({ draft: next === 'client_email' ? 'email' : undefined });
   };
   const which = (
-    <Either
+    <Views
+      at="line"
       label={w.label}
-      ways={[
+      of={[
         { id: 'kickoff_outline', words: w.outline },
         { id: 'client_email', words: w.email },
       ]}
-      chosen={kind}
-      onChoose={choose}
+      shown={kind}
+      onShow={choose}
     />
   );
   const one = of.drafts.find((d) => d.kind === kind);
@@ -126,12 +128,12 @@ function Unwritten({ of, one: { kind, run }, changes: { have, why }, which, read
   const running = isRunning(run?.status);
   const failed = run?.status === 'failed';
   const others = of.drafts.filter((d) => d.kind !== kind && !d.draft && !isRunning(d.run?.status)).map((d) => d.kind);
-  const ask = (kinds: readonly KickoffKind[]) => have.mutate(kinds, { onSuccess: () => tell(kinds.length > 1 ? w.told.writingBoth : w.told.writing) });
+  const ask = (kinds: readonly KickoffKind[]) => have.mutate({ kinds }, { onSuccess: () => tell(kinds.length > 1 ? w.told.writingBoth : w.told.writing) });
   const both = others.length > 0 && !failed;
   const go = both ? w.none.both : failed ? w.failed.go : w.none.go;
   const askAll = () => ask(both ? ['kickoff_outline', 'client_email'] : [kind]);
   // Asked for on the page of the other one, for that one alone, it is said there.
-  const problem = have.error && have.variables.includes(kind) ? <NotSaved error={have.error} why={why(have.error)} /> : null;
+  const problem = have.error && have.variables.kinds.includes(kind) ? <NotSaved error={have.error} why={why(have.error)} /> : null;
   // After the kick-off it may still be wanted among the project's papers, but nothing asks for it.
   const late: MenuWay[] = held && of.ai.available && !readOnly && !running ? [{ words: go, onPress: askAll }, ...(both ? [{ words: w.none.only[at], onPress: () => ask([kind]) }] : [])] : [];
   const says = (): ReactNode => {
@@ -196,10 +198,10 @@ function Unwritten({ of, one: { kind, run }, changes: { have, why }, which, read
   );
 }
 
-type Opened = { is: 'slide'; id: string } | { is: 'email' } | { is: 'again' } | { is: 'sent' };
+type Opened = { is: 'slide'; id: string } | { is: 'email' } | { is: 'again'; language: Locale } | { is: 'sent' };
 
 function Written({ of, one, changes, which, readOnly, draft }: PaperOf & { draft: Draft }) {
-  const { locale, layout, m } = useLook();
+  const { locale, layout, m, scale } = useLook();
   const w = kickoffPageWords(locale);
   const { org, project } = useSession();
   const desk = useKickoffDesk({ ...one, draft });
@@ -262,10 +264,17 @@ function Written({ of, one, changes, which, readOnly, draft }: PaperOf & { draft
     const first = slidesOf(kept)[0]?.id ?? 'add';
     land(isEmail ? 'email:body' : layout === 'desktop' ? `slide:${first}` : `pencil:${first}`);
   };
-  const anew: MenuWay[] = desk.editable && of.ai.available && of.charterApproved ? [{ words: w.again.menu, onPress: () => setOpen({ is: 'again' }) }] : [];
+  const rewrites = desk.editable && of.ai.available && of.charterApproved;
+  const anew: MenuWay[] = rewrites ? [{ words: w.again.menu, onPress: () => setOpen({ is: 'again', language }) }] : [];
+  // It stands in one language at a time, so the other one is asked for first. With large text a phone's bar has no room for the switch.
+  const other: Locale = language === 'en' ? 'ar' : 'en';
+  const inOther = () => setOpen({ is: 'again', language: other });
+  const tight = phone && scale > 1.4;
+  if (tight && rewrites) anew.push({ words: w.other[other].title, onPress: inOther });
+  const speaks = rewrites && !tight ? <InLanguage label={w.language} language={language} languages={['en', 'ar']} onLanguage={(to) => to !== language && inOther()} /> : null;
   const ways: MenuWay[][] = held
     ? [
-        [{ words: isEmail ? w.email.copy : w.outline.copy, onPress: copy }, ...(marks ? [{ words: w.sent.menu, onPress: () => setOpen({ is: 'sent' }) }] : [])],
+        [{ words: isEmail ? w.email.copy : w.outline.copy, onPress: copy }],
         [...(desk.editable && !changing ? [{ words: isEmail ? w.edit.email : w.record.slides, onPress: change }] : []), ...anew],
       ]
     : [anew];
@@ -336,8 +345,9 @@ function Written({ of, one, changes, which, readOnly, draft }: PaperOf & { draft
             ) : undefined
           }
           end={
-            ways.some((g) => g.length) || (action && !phone) ? (
+            ways.some((g) => g.length) || speaks || (action && !phone) ? (
               <>
+                {speaks}
                 <PaperMore groups={ways} />
                 {phone ? null : action}
               </>
@@ -346,7 +356,7 @@ function Written({ of, one, changes, which, readOnly, draft }: PaperOf & { draft
           foot={phone && action ? action : undefined}
           aside={
             <View style={{ rowGap: 24 }}>
-              <About desk={desk} one={one} state={state} held={held} sent={draft.sentOn ? slipDay({ locale, today: of.today }, draft.sentOn) : null} text={{ copy, copied, words: text, mail, opened, sends }} readOnly={readOnly} onAgain={() => setOpen({ is: 'again' })} onSent={() => setOpen({ is: 'sent' })} />
+              <About desk={desk} one={one} state={state} held={held} sent={draft.sentOn ? slipDay({ locale, today: of.today }, draft.sentOn) : null} text={{ copy, copied, words: text, mail, opened, marks, sends }} readOnly={readOnly} onAgain={() => setOpen({ is: 'again', language })} onSent={() => setOpen({ is: 'sent' })} />
               {under ? null : more}
             </View>
           }
@@ -392,8 +402,8 @@ function Written({ of, one, changes, which, readOnly, draft }: PaperOf & { draft
         {open?.is === 'slide' ? <SlidePanel key={open.id} slide={open.id} desk={desk} why={changes.why} onClose={shut} /> : null}
         {open?.is === 'email' ? <EmailPanel desk={desk} why={changes.why} onClose={shut} /> : null}
       </ClauseSources>
-      {open?.is === 'again' ? <Again desk={desk} changes={changes} onClose={shut} /> : null}
-      {open?.is === 'sent' ? <Sent desk={desk} changes={changes} lacks={lacks} onClose={shut} /> : null}
+      {open?.is === 'again' ? <Again key={open.language ?? 'own'} desk={desk} language={open.language} changes={changes} onClose={shut} /> : null}
+      {open?.is === 'sent' ? <Sent desk={desk} changes={changes} lacks={lacks} to={held ? 'about' : 'copy'} onClose={shut} /> : null}
     </ClausesFrom>
   );
 }
@@ -434,14 +444,14 @@ interface AboutProps {
   held: string | null;
   /** The day the email was marked as sent. */
   sent: string | null;
-  text: { copy: () => void; /** Whether the words as they stand were copied, or couldn't be. */ copied: boolean | null; words: string; mail: () => void; opened: boolean; sends: boolean };
+  text: { copy: () => void; /** Whether the words as they stand were copied, or couldn't be. */ copied: boolean | null; words: string; mail: () => void; opened: boolean; /** Whoever reads this may say that it went. */ marks: boolean; sends: boolean };
   readOnly: boolean;
   onAgain: () => void;
   onSent: () => void;
 }
 
 /** Beside the sheet: how far it is, who takes it to the client, and the ways that aren't the page's one action. */
-function About({ desk, one, state, held, sent, text: { copy, copied, words, mail, opened, sends }, readOnly, onAgain, onSent }: AboutProps) {
+function About({ desk, one, state, held, sent, text: { copy, copied, words, mail, opened, marks, sends }, readOnly, onAgain, onSent }: AboutProps) {
   const { layout, locale, m } = useLook();
   const w = kickoffPageWords(locale);
   const manager = useProjectManager();
@@ -475,6 +485,13 @@ function About({ desk, one, state, held, sent, text: { copy, copied, words, mail
       <Head title={layout === 'phone' ? null : held} landing="about">
         {sent ? <ForClient /> : null}
         <Say>{says()}</Say>
+        {marks ? (
+          <Ways>
+            <Act small landing="other" onPress={onSent}>
+              {w.sent.menu}
+            </Act>
+          </Ways>
+        ) : null}
         {took}
       </Head>
     );
@@ -527,9 +544,11 @@ function About({ desk, one, state, held, sent, text: { copy, copied, words, mail
   );
 }
 
-function Again({ desk, changes: { have, why }, onClose }: { desk: KickoffDesk; changes: KickoffChanges; /** Whether it was still open. */ onClose: () => boolean }) {
+/** Having it written again, or in the other language. What stands there now goes either way. */
+function Again({ desk, language, changes: { have, why }, onClose }: { desk: KickoffDesk; language: Locale; changes: KickoffChanges; /** Whether it was still open. */ onClose: () => boolean }) {
   const { locale } = useLook();
   const w = kickoffPageWords(locale);
+  const says = language === desk.language ? { ...w.again, title: w.again.menu } : w.other[language];
   const tell = useTell();
   const land = useLanding();
   const write = async () => {
@@ -537,7 +556,7 @@ function Again({ desk, changes: { have, why }, onClose }: { desk: KickoffDesk; c
     // What is on its way would come back as a change to the new one.
     await desk.flush();
     own.sends(() =>
-      have.mutate([desk.kind], {
+      have.mutate({ kinds: [desk.kind], language }, {
         onSuccess: () => {
           tell(w.told.writing);
           if (onClose()) land('about');
@@ -549,25 +568,25 @@ function Again({ desk, changes: { have, why }, onClose }: { desk: KickoffDesk; c
     <Panel
       open
       onClose={onClose}
-      title={w.again.menu}
+      title={says.title}
       foot={
         <>
           <Acts>
             <Go waiting={have.isPending} onPress={() => void write()}>
-              {w.again.go}
+              {says.go}
             </Go>
             <Act onPress={onClose}>{w.goBack}</Act>
           </Acts>
-          {have.error && have.variables.includes(desk.kind) ? <NotSaved error={have.error} why={why(have.error)} /> : null}
+          {have.error && have.variables.kinds.includes(desk.kind) ? <NotSaved error={have.error} why={why(have.error)} /> : null}
         </>
       }
     >
-      <Words>{w.again.body}</Words>
+      <Words>{says.body}</Words>
     </Panel>
   );
 }
 
-function Sent({ desk, changes: { sent, why }, lacks, onClose }: { desk: KickoffDesk; changes: KickoffChanges; lacks: string | null; /** Whether it was still open. */ onClose: () => boolean }) {
+function Sent({ desk, changes: { sent, why }, lacks, to, onClose }: { desk: KickoffDesk; changes: KickoffChanges; lacks: string | null; /** Where the keyboard lands once it is marked: the way to mark it is gone then. */ to: string; /** Whether it was still open. */ onClose: () => boolean }) {
   const { locale } = useLook();
   const w = kickoffPageWords(locale);
   const tell = useTell();
@@ -583,7 +602,7 @@ function Sent({ desk, changes: { sent, why }, lacks, onClose }: { desk: KickoffD
       sent.mutate(desk.rowVersion(), {
         onSuccess: () => {
           tell(w.told.sent);
-          if (onClose()) land('copy');
+          if (onClose()) land(to);
         },
       }),
     );

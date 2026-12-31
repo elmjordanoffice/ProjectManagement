@@ -71,13 +71,16 @@ export function useDecisionActs({ id, version }: { id: string; version: number }
     mutationKey: [['decisions', kind]],
     mutationFn: run,
     meta: { saysWhy: true },
-    // Refused, it may have changed meanwhile: the page then says what it is now.
-    onSettled: () => reread(),
+    // Refused, it may have changed meanwhile: that is said at once, and the page says what it is now as soon as it has read it.
+    onSettled: (_kept: O | undefined, refused: unknown) => {
+      const read = reread();
+      return refused ? undefined : read;
+    },
   });
   const answered = () => Promise.all([refresh(), ...[trpc.sponsor, trpc.status, trpc.comments].map((part) => qc.invalidateQueries(part.pathFilter()))]);
   return {
     decide: useMutation(change('decide', (input: Decide) => client.decisions.decide.mutate({ ...of, ...input, language }))),
-    answer: useMutation(change('answer', (input: { optionId: string; reason: string }) => client.sponsor.answer.mutate({ ...of, ...input }), answered)),
+    answer: useMutation(change('answer', (input: { optionId: string; reason: string | null }) => client.sponsor.answer.mutate({ ...of, ...input }), answered)),
     remind: useMutation(change('remind', (on: boolean) => client.decisions.remind.mutate({ id, on }))),
     ask: useMutation(change('ask', (input: { personId: string; asks: SponsorAsk; decideBy: string | null; ask: boolean }) => client.decisions.addressSponsor.mutate({ ...of, ...input }))),
     withdraw: useMutation(change('withdraw', () => client.decisions.withdrawAsk.mutate(of))),

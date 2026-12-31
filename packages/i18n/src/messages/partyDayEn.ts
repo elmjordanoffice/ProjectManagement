@@ -61,22 +61,28 @@ export const partyDayEn = {
     place: '{title}, page {page}',
   },
   owed: {
-    both: 'You owe {mine}, {party} owes you {theirs}',
-    mine: 'You owe {mine}',
-    theirs: '{party} owes you {theirs}',
+    /** What each side still has to do, told as a list and not as a debt. */
+    both: '{mine} from you, {theirs} from {party}',
+    mine: '{mine} from you',
+    theirs: '{theirs} from {party}',
     done: 'All of it is done',
     open: 'Open Commitments',
     list: 'Show as a list',
     listTitle: 'Between you and {party}',
-    you: 'You owe',
-    them: '{party} owes you',
+    you: 'From you',
+    them: 'From {party}',
     is: 'done',
+    /** Their piece, once what it waited for has reached them. */
+    freed: 'Can start now',
     /** The group of the list that holds what either side has done. */
     finished: 'Done',
   },
   delivery: {
     round: plural({ one: 'Delivered on {date}', other: 'Delivered again on {date}, round {count}' }),
+    /** A delivery whose milestone no manager tied to a deliverable: the milestone's own name often says "accepted" already. */
+    milestone: 'What the milestone “{name}” hands over',
     by: 'Answer by {date}',
+    byDays: 'Answer by {date}, {days} from the delivery',
     /** After the days that are left of their review: "11 days left to answer". */
     left: plural({ one: 'day left to answer', other: 'days left to answer' }),
     today: 'Today is the last day to answer',
@@ -91,7 +97,7 @@ export const partyDayEn = {
     acceptDoes: 'dated today, in your name',
     defects: 'List what is wrong',
     defectsDoes: 'the project manager gets your list',
-    note: 'Anything to add, if you like',
+    note: 'Anything to add (optional)',
     wrong: 'What is wrong with it?',
     needWrong: 'Write what is wrong first',
     sendAccept: 'Accept the delivery',

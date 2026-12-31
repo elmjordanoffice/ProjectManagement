@@ -31,14 +31,15 @@ import {
   TextRun,
   WidthType,
 } from 'docx';
-import { chromium, type Browser } from 'playwright-core';
-import { ISOLATE_END, ISOLATE_START, messages, textDirection, type Locale } from '@almodeer/i18n';
+import { chromium, type Browser, type Page } from 'playwright-core';
+import { ARABIC_LETTER, ISOLATE_END, ISOLATE_START, lineDirection, messages, type Locale } from '@almodeer/i18n';
 import { contrastRatio } from '@almodeer/tokens';
 
 export type ExportBlock =
   | { type: 'paragraph'; text: string; sources: string | null }
   | { type: 'list'; items: { text: string; sources: string | null }[] }
-  | { type: 'table'; header: string[]; rows: string[][] }
+  /** `over`: words of their own over the rows from `at` on, across the whole table. */
+  | { type: 'table'; header: string[]; rows: string[][]; over?: { at: number; words: string }[] }
   | { type: 'note'; text: string }
   /** Label and value pairs, such as the amount and the clause it rests on. */
   | { type: 'fields'; rows: { label: string; value: string }[] }
@@ -87,21 +88,6 @@ export interface ExportDoc {
 }
 
 const ISOLATED = new RegExp(`${ISOLATE_START}([^${ISOLATE_START}${ISOLATE_END}]*)${ISOLATE_END}`, 'g');
-const ARABIC_LETTER = /[\u0620-\u064a]/;
-
-/**
- * The direction a line of an export runs in: a leading right-to-left or Arabic letter mark decides it,
- * as Arabic amounts carry one ("‏3,600,000.00 SAR") so they sit right in Arabic text; otherwise its
- * first strong character outside an isolated part, falling back to the document's direction. In an Arabic
- * document a sentence that opens with an English name, as Deputy may write one ("Integration complete هو
- * المَعلَم التالي"), is still a line of Arabic.
- */
-export function directionOf(text: string, base: 'ltr' | 'rtl'): 'ltr' | 'rtl' {
-  if (/^[\u200f\u061c]/.test(text)) return 'rtl';
-  if (text.startsWith('\u200e')) return 'ltr';
-  if (base === 'rtl' && ARABIC_LETTER.test(text.replace(ISOLATED, ''))) return 'rtl';
-  return textDirection(text, base);
-}
 
 /** Tables with more columns than this are printed in a smaller type, across the page. */
 export const WIDE_TABLE = 8;
@@ -117,6 +103,22 @@ export function isolatedParts(text: string): { text: string; isolated: boolean }
   }
   if (at < text.length || parts.length === 0) parts.push({ text: text.slice(at), isolated: false });
   return parts;
+}
+
+/**
+ * A line's runs for Word and PowerPoint, each with its direction. A file has no isolates: the figure after an English
+ * name in an Arabic line would be read with the name ("Solution design accepted: 4 أبريل"), so what follows a part of the
+ * other direction opens with the line's own mark.
+ */
+export function directedRuns(text: string, base: 'ltr' | 'rtl'): { text: string; rtl: boolean }[] {
+  const line = lineDirection(text, base);
+  let turned = false;
+  return isolatedParts(text).map((part) => {
+    const own = part.isolated ? lineDirection(part.text, line) : line;
+    const back = turned && own === line;
+    turned = own !== line;
+    return { text: back ? `${line === 'rtl' ? '\u200f' : '\u200e'}${part.text}` : part.text, rtl: own === 'rtl' };
+  });
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -148,13 +150,13 @@ function run(text: string, rtl: boolean, opts: { bold?: boolean; color?: string;
  * numbers and stops in order.
  */
 function para(text: string, base: 'ltr' | 'rtl', opts: { bold?: boolean; color?: string; size?: number; heading?: (typeof HeadingLevel)[keyof typeof HeadingLevel]; bullet?: boolean; before?: number; after?: number } = {}) {
-  const dir = directionOf(text, base);
+  const dir = lineDirection(text, base);
   return new Paragraph({
     bidirectional: dir === 'rtl',
     heading: opts.heading,
     bullet: opts.bullet ? { level: 0 } : undefined,
     spacing: { before: opts.before ?? 0, after: opts.after ?? 120 },
-    children: isolatedParts(text).map((part) => run(part.text, (part.isolated ? directionOf(part.text, dir) : dir) === 'rtl', opts)),
+    children: directedRuns(text, base).map((part) => run(part.text, part.rtl, opts)),
   });
 }
 
@@ -165,9 +167,10 @@ function sourcesPara(sources: string, base: 'ltr' | 'rtl', label: string) {
 function docxTable(block: Extract<ExportBlock, { type: 'table' }>, base: 'ltr' | 'rtl') {
   const border = { style: BorderStyle.SINGLE, size: 4, color: RULE };
   const borders = { top: border, bottom: border, left: border, right: border };
-  const cellOf = (text: string, header: boolean) =>
+  const cellOf = (text: string, header: boolean, columnSpan = 1) =>
     new TableCell({
       borders,
+      columnSpan,
       shading: header ? { type: ShadingType.CLEAR, fill: HEAD_FILL, color: 'auto' } : undefined,
       margins: { top: 60, bottom: 60, left: 100, right: 100 },
       children: [para(text, base, { bold: header, size: 19, after: 0 })],
@@ -177,7 +180,10 @@ function docxTable(block: Extract<ExportBlock, { type: 'table' }>, base: 'ltr' |
     visuallyRightToLeft: base === 'rtl',
     rows: [
       new TableRow({ tableHeader: true, children: block.header.map((h) => cellOf(h, true)) }),
-      ...block.rows.map((r) => new TableRow({ cantSplit: true, children: r.map((c) => cellOf(c, false)) })),
+      ...block.rows.flatMap((r, i) => [
+        ...(block.over ?? []).filter((o) => o.at === i).map((o) => new TableRow({ cantSplit: true, children: [cellOf(o.words, true, block.header.length)] })),
+        new TableRow({ cantSplit: true, children: r.map((c) => cellOf(c, false)) }),
+      ]),
     ],
   });
 }
@@ -461,7 +467,7 @@ export function fonts(): string {
 
 /** One block as HTML, each paragraph and cell in the direction of its own text. */
 function htmlBlock(b: ExportBlock, base: 'ltr' | 'rtl', sourceLabel: string): string {
-  const dir = (text: string) => directionOf(text, base);
+  const dir = (text: string) => lineDirection(text, base);
   const p = (text: string, cls = '') => `<p dir="${dir(text)}"${cls ? ` class="${cls}"` : ''}>${escapeHtml(text)}</p>`;
   const sources = (src: string | null) => (src ? `<p class="src" dir="${dir(src)}">${escapeHtml(sourceLabel)}: <span dir="${dir(src)}">${escapeHtml(src)}</span></p>` : '');
   switch (b.type) {
@@ -471,7 +477,7 @@ function htmlBlock(b: ExportBlock, base: 'ltr' | 'rtl', sourceLabel: string): st
       return `<ul>${b.items.map((i) => `<li dir="${dir(i.text)}">${escapeHtml(i.text)}${sources(i.sources)}</li>`).join('')}</ul>`;
     case 'table':
       return `<table${b.header.length > WIDE_TABLE ? ' class="wide"' : ''}><thead><tr>${b.header.map((h) => `<th dir="${dir(h)}">${escapeHtml(h)}</th>`).join('')}</tr></thead><tbody>${b.rows
-        .map((r) => `<tr>${r.map((c) => `<td dir="${dir(c)}">${escapeHtml(c)}</td>`).join('')}</tr>`)
+        .map((r, i) => `${(b.over ?? []).filter((o) => o.at === i).map((o) => `<tr class="over"><th scope="colgroup" colspan="${b.header.length}" dir="${dir(o.words)}">${escapeHtml(o.words)}</th></tr>`).join('')}<tr>${r.map((c) => `<td dir="${dir(c)}">${escapeHtml(c)}</td>`).join('')}</tr>`)
         .join('')}</tbody></table>`;
     case 'note':
       return p(b.text, 'note');
@@ -501,11 +507,11 @@ function htmlBlock(b: ExportBlock, base: 'ltr' | 'rtl', sourceLabel: string): st
 }
 
 function htmlHead(doc: ExportDoc, base: 'ltr' | 'rtl'): string {
-  const dir = (text: string) => directionOf(text, base);
+  const dir = (text: string) => lineDirection(text, base);
   return `<h1 dir="${dir(doc.title)}">${escapeHtml(doc.title)}</h1>${doc.lead ? `<p dir="${dir(doc.lead)}" class="lead">${escapeHtml(doc.lead)}</p>` : ''}${doc.meta.map((line) => `<p dir="${dir(line)}" class="meta">${escapeHtml(line)}</p>`).join('')}${doc.warning ? `<p dir="${dir(doc.warning)}" class="warning">${escapeHtml(doc.warning)}</p>` : ''}`;
 }
 
-const htmlHeading = (heading: string, base: 'ltr' | 'rtl') => (heading ? `<h2 dir="${directionOf(heading, base)}">${escapeHtml(heading)}</h2>` : '');
+const htmlHeading = (heading: string, base: 'ltr' | 'rtl') => (heading ? `<h2 dir="${lineDirection(heading, base)}">${escapeHtml(heading)}</h2>` : '');
 
 /** The logo at the head of the page, 48 pixels high at most, at the reading start. */
 function htmlLogo(branding: ExportBranding | null | undefined): string {
@@ -541,6 +547,7 @@ table{width:100%;border-collapse:collapse;margin:4pt 0 8pt;font-size:9.5pt}
 th,td{border:1px solid #${RULE};padding:4pt 6pt;vertical-align:top;text-align:start}
 th{background:#${HEAD_FILL};font-weight:600}
 tr{break-inside:avoid}
+tr.over{break-after:avoid}
 table.wide{font-size:8.5pt}
 table.wide th,table.wide td{padding:3pt 4pt;overflow-wrap:anywhere}
 table.fields th,table.fields td{border:0;padding:2pt 6pt 2pt 0;background:none}
@@ -575,8 +582,8 @@ function framed(content: string, branding: ExportBranding | null | undefined, ba
   const header = branding?.header ?? null;
   const footer = branding?.footer ?? null;
   if (!header && !footer) return content;
-  const line = (text: string) => text.split('\n').map((l) => `<span dir="${directionOf(l, base)}">${escapeHtml(l)}</span>`).join('<br>');
-  return `<table class="frame"><thead><tr><td class="running head" dir="${header ? directionOf(header, base) : base}">${header ? line(header) : ''}</td></tr></thead><tfoot><tr><td class="running foot" dir="${footer ? directionOf(footer, base) : base}">${footer ? line(footer) : ''}</td></tr></tfoot><tbody><tr><td class="framed">${content}</td></tr></tbody></table>`;
+  const line = (text: string) => text.split('\n').map((l) => `<span dir="${lineDirection(l, base)}">${escapeHtml(l)}</span>`).join('<br>');
+  return `<table class="frame"><thead><tr><td class="running head" dir="${header ? lineDirection(header, base) : base}">${header ? line(header) : ''}</td></tr></thead><tfoot><tr><td class="running foot" dir="${footer ? lineDirection(footer, base) : base}">${footer ? line(footer) : ''}</td></tr></tfoot><tbody><tr><td class="framed">${content}</td></tr></tbody></table>`;
 }
 
 /** The page Chromium prints. An isolated part keeps its marks there: Chromium draws it in its own direction. */
@@ -657,23 +664,32 @@ export class PdfRenderer {
     return this.launch();
   }
 
-  async render(html: string): Promise<Buffer> {
+  /** A page whose own styles say its sheet, its margins and what stands in them (paper/html.ts), with its headings, lists and tables told apart for whoever hears it. */
+  paper(html: string, scale = 1): Promise<Buffer> {
+    return this.print(html, { scale, preferCSSPageSize: true, printBackground: true, tagged: true, outline: true });
+  }
+
+  render(html: string): Promise<Buffer> {
+    return this.print(html, {
+      format: 'A4',
+      // The page's own @page rule decides between upright and across (renderHtml).
+      preferCSSPageSize: true,
+      printBackground: true,
+      displayHeaderFooter: true,
+      headerTemplate: '<span></span>',
+      footerTemplate: '<div style="width:100%;font-size:8px;color:#5b5b66;text-align:center"><span class="pageNumber"></span> / <span class="totalPages"></span></div>',
+      margin: { top: '18mm', bottom: '20mm', left: '17mm', right: '17mm' },
+    });
+  }
+
+  private async print(html: string, how: NonNullable<Parameters<Page['pdf']>[0]>): Promise<Buffer> {
     const browser = await this.connected();
     const context = await browser.newContext({ javaScriptEnabled: false, offline: true });
     try {
       const page = await context.newPage();
       await page.route('**/*', (route) => route.abort());
       await page.setContent(html, { waitUntil: 'load' });
-      return await page.pdf({
-        format: 'A4',
-        // The page's own @page rule decides between upright and across (renderHtml).
-        preferCSSPageSize: true,
-        printBackground: true,
-        displayHeaderFooter: true,
-        headerTemplate: '<span></span>',
-        footerTemplate: '<div style="width:100%;font-size:8px;color:#5b5b66;text-align:center"><span class="pageNumber"></span> / <span class="totalPages"></span></div>',
-        margin: { top: '18mm', bottom: '20mm', left: '17mm', right: '17mm' },
-      });
+      return await page.pdf(how);
     } finally {
       await context.close();
     }

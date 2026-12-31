@@ -9,7 +9,7 @@
  * All my projects. Talking to someone is no matter, and neither is a private review or what has no
  * answer yet: they are shown, and never counted.
  */
-import { blockedChains, canBeAsked, mergeChains, type Commitment, type Confidence, type MeetingWith } from './commitments';
+import { blockedChains, canBeAsked, lateOrder, mergeChains, type Commitment, type Confidence, type MeetingWith } from './commitments';
 import { calendarDaysBetween } from './workCalendar';
 import type { DecisionOption, RaidKind } from './registers';
 import type { Stage } from './path';
@@ -70,6 +70,8 @@ export interface MatterPerson {
 export interface MatterTask {
   taskId: string;
   name: string;
+  /** A milestone is a date of the contract, and in Arabic its lateness has a form of its own. */
+  milestone: boolean;
   due: string;
   /** The contract's second date for it while neither is settled: `due`, the earlier, is then never said alone. */
   otherDue: string | null;
@@ -229,6 +231,7 @@ export function managerMatters(s: ManagerSources): Matter[] {
     return {
       taskId: c.taskId,
       name: c.name,
+      milestone: c.milestone,
       due: c.due,
       otherDue: c.otherDue,
       daysLate: c.overdue ? calendarDaysBetween(c.due, s.today) : 0,
@@ -242,22 +245,26 @@ export function managerMatters(s: ManagerSources): Matter[] {
   };
   const out: Matter[] = [];
 
+  const inOrder = lateOrder(s.commitments);
+  const byPath = (a: MatterTask, b: MatterTask) => inOrder(a.taskId, b.taskId);
+
   // Late work that others wait on: one matter a path, while a late piece of it has no day and nobody has been asked for one.
   const inChain = new Set<string>();
   for (const chain of mergeChains(blockedChains(s.commitments), s.commitments)) {
     const late = chain.roots.map((r) => byId.get(r.taskId)!).filter((c) => c.overdue);
     if (late.length === 0) continue;
     for (const c of late) inChain.add(c.taskId);
-    const tasks = late.map(taskOf).sort((a, b) => a.daysLate - b.daysLate || a.name.localeCompare(b.name));
+    // On one path the latest first, since how late each is stands beside it.
+    const tasks = late.map(taskOf).sort(byPath);
     if (!tasks.some((t) => t.needsDay)) continue;
     out.push({
       // Named for the work that has been late longest, which is on no other path.
-      kind: 'chain', key: `chain:${tasks.at(-1)!.taskId}`, state: 'late', on: earliest(tasks.map((t) => t.due)), parts: tasks.map((t) => part(`chain:${t.taskId}`)),
+      kind: 'chain', key: `chain:${tasks.findLast((t) => t.daysLate === tasks[0]!.daysLate)!.taskId}`, state: 'late', on: earliest(tasks.map((t) => t.due)), parts: tasks.map((t) => part(`chain:${t.taskId}`)),
       tasks, holds: chain.downstream, next: chain.steps.map((id) => ({ taskId: id, name: byId.get(id)!.name })),
     });
   }
   const late = s.commitments.filter((c) => c.overdue && !inChain.has(c.taskId)).map(taskOf).filter((t) => t.needsDay);
-  if (late.length > 0) out.push({ kind: 'late', key: 'late', state: 'late', on: earliest(late.map((t) => t.due)), parts: late.map((t) => part(`late:${t.taskId}`)), tasks: late.sort((a, b) => a.due.localeCompare(b.due) || a.name.localeCompare(b.name)) });
+  if (late.length > 0) out.push({ kind: 'late', key: 'late', state: 'late', on: earliest(late.map((t) => t.due)), parts: late.map((t) => part(`late:${t.taskId}`)), tasks: late.sort(byPath) });
   for (const c of s.commitments) {
     if (c.kept || c.overdue || c.confidence !== 'will_miss') continue;
     out.push({ kind: 'will_miss', ...oneOf(`will_miss:${c.taskId}`, 'open'), on: c.due, tasks: [taskOf(c)], decisionId: s.slips.find((d) => d.taskId === c.taskId)?.id ?? null });

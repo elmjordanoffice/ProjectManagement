@@ -2,24 +2,33 @@
  * The Schedule's rows from the plan's snapshot: what each piece of work is to the drawing, how many a filter leaves,
  * and what a row says of itself. Apart from React, so that it can be tested. How a row stands is `rowState`'s to say.
  */
+import { replaceEqualDeep } from '@tanstack/react-query';
 import { calendarDaysBetween } from '@almodeer/domain';
-import type { GanttReading, GanttWork } from '@almodeer/charts';
+import type { GanttReading, GanttWork, KeyMark } from '@almodeer/charts';
 import type { SayPart, ScheduleWords } from '@almodeer/i18n';
+import type { Calendar } from '@almodeer/schedule';
 import type { PlanSnapshot, PlanTask } from '../plan/data';
+import { calendarOf } from '../plan/engine';
 import { dayNumber } from '../plan/scale';
 import { rowState, todayState } from '../plan/todayState';
 import { keptBy, type PlanFilter } from '../plan/visibleRows';
 
 /**
- * Its days if everything unfinished starts today: from today for work under way, from the day it can start for work that
- * waits, and to the day it is expected if the rest goes to plan. Null where that is where the plan has it, and once done.
+ * Its days if everything unfinished starts today: what is under way goes on from today, and what hasn't begun takes its
+ * whole length, up to the day it is expected if the rest goes to plan. Null where that is where the plan has it, and once done.
  */
-export function daysFromToday(task: Pick<PlanTask, 'status' | 'milestone' | 'start' | 'finish' | 'expected' | 'left' | 'canStartOn' | 'percentComplete' | 'summary'>, today: string): readonly [string, string] | null {
-  if (task.status === 'done' || task.summary || task.expected === null) return null;
-  if (task.milestone) return task.expected === task.finish ? null : [task.expected, task.expected];
-  const start = task.percentComplete > 0 ? (task.expected === task.finish ? task.start : today) : (task.canStartOn ?? task.left?.start ?? task.start);
-  return start === task.start && task.expected === task.finish ? null : [start < task.expected ? start : task.expected, task.expected];
+export function daysFromToday(task: Pick<PlanTask, 'status' | 'milestone' | 'start' | 'finish' | 'expected' | 'duration' | 'percentComplete' | 'summary'>, today: string, calendar: Pick<Calendar, 'addWorkdays'>): readonly [string, string] | null {
+  const { expected } = task;
+  if (task.status === 'done' || task.summary || expected === null) return null;
+  if (expected === task.finish) return null;
+  if (task.milestone) return [expected, expected];
+  const start = task.percentComplete > 0 ? today : calendar.addWorkdays(expected, 1 - task.duration);
+  return [start < today ? (today < expected ? today : expected) : start, expected];
 }
+
+/** The days it has by the plan, or if everything unfinished starts today. */
+export const shownDays = (task: Parameters<typeof daysFromToday>[0], reading: GanttReading, today: string, calendar: Pick<Calendar, 'addWorkdays'>): readonly [start: string, finish: string] =>
+  (reading === 'today' ? daysFromToday(task, today, calendar) : null) ?? [task.start, task.finish];
 
 /** The day a piece of work ended, as far as the project holds it. */
 export const endedOn = (task: Pick<PlanTask, 'status' | 'doneOn' | 'actualFinishOn'>): string | null => (task.status === 'done' ? (task.doneOn ?? task.actualFinishOn) : null);
@@ -49,7 +58,7 @@ export interface ScheduleRow {
   work: GanttWork;
   /** Its days if everything unfinished starts today, where they differ. */
   now: readonly [string, string] | null;
-  /** A phase's pieces and how many are done; null on a piece of work. */
+  /** A phase's or an epic's pieces and how many are done, those without a row of their own among them; null on a piece of work. */
   phase: PhaseCount | null;
   /** It holds rows that can be folded away. */
   holds: boolean;
@@ -65,7 +74,7 @@ export interface ScheduleRow {
 
 const n = dayNumber;
 
-function workOf(task: PlanTask, today: string, now: readonly [string, string] | null, under: readonly PlanTask[]): GanttWork {
+function workOf(task: PlanTask, now: readonly [string, string] | null, under: readonly PlanTask[], nowOf: (task: PlanTask) => readonly [string, string] | null): GanttWork {
   const kind = task.summary ? 'phase' : task.milestone ? 'milestone' : 'task';
   const done = task.status === 'done';
   const own = deliveredOn(task) ? null : ownDue(task);
@@ -74,7 +83,7 @@ function workOf(task: PlanTask, today: string, now: readonly [string, string] | 
   if (task.summary && under.length) {
     const span = (from: (x: PlanTask) => string, to: (x: PlanTask) => string): [number, number] => [n(of(under.map(from))[0]!), n(of(under.map(to)).at(-1)!)];
     const began = of(under.map((x) => x.actualStartOn))[0] ?? null;
-    const next = under.map((x) => [x, daysFromToday(x, today)] as const);
+    const next = under.map((x) => [x, nowOf(x)] as const);
     return {
       kind,
       from: n(task.start),
@@ -112,7 +121,9 @@ function workOf(task: PlanTask, today: string, now: readonly [string, string] | 
 }
 
 /** Every row of the plan as the drawing needs it, by its id. */
-export function rowsOf(snapshot: Pick<PlanSnapshot, 'tasks' | 'people' | 'parties' | 'today' | 'myPersonId'>): Map<string, Omit<ScheduleRow, 'folded'>> {
+export function rowsOf(snapshot: Pick<PlanSnapshot, 'tasks' | 'people' | 'parties' | 'today' | 'myPersonId' | 'calendar'>): Map<string, Omit<ScheduleRow, 'folded'>> {
+  const calendar = calendarOf(snapshot);
+  const nowOf = (task: PlanTask) => daysFromToday(task, snapshot.today, calendar);
   const people = new Map(snapshot.people.map((p) => [p.id, p]));
   const byId = new Map(snapshot.tasks.map((x) => [x.id, x]));
   const pieces = new Map<string, PlanTask[]>();
@@ -123,15 +134,15 @@ export function rowsOf(snapshot: Pick<PlanSnapshot, 'tasks' | 'people' | 'partie
   return new Map(
     snapshot.tasks.map((task) => {
       const under = pieces.get(task.id) ?? [];
-      const now = daysFromToday(task, snapshot.today);
+      const now = nowOf(task);
       const owners = task.assignees.flatMap((a) => people.get(a.personId) ?? []);
       return [
         task.id,
         {
           task,
           now,
-          work: workOf(task, snapshot.today, now, under),
-          phase: task.summary ? { done: under.filter((x) => x.status === 'done').length, all: under.length } : null,
+          work: workOf(task, now, under, nowOf),
+          phase: task.summary ? { done: under.filter((x) => x.status === 'done').length + (task.holds?.out.done ?? 0), all: under.length + (task.holds?.out.all ?? 0) } : null,
           holds: task.summary && under.length > 0,
           // Once it has started it no longer waits, whatever before it is unfinished.
           waits: task.waiting ? task.waitingOn.map((id) => byId.get(id)?.name).filter((name): name is string => !!name) : [],
@@ -143,6 +154,9 @@ export function rowsOf(snapshot: Pick<PlanSnapshot, 'tasks' | 'people' | 'partie
     }),
   );
 }
+
+/** The rows after a change. One that says what it said before is the same row still, so that only those that changed are drawn again. */
+export const keptRows = <Row extends object>(was: ReadonlyMap<string, Row>, now: ReadonlyMap<string, Row>): Map<string, Row> => new Map([...now].map(([id, row]) => [id, replaceEqualDeep(was.get(id), row) as Row]));
 
 /** Rows the plan can't keep as they are written, each with why (`Issue`). */
 export type Conflict = 'link' | 'cycle' | 'summaryLink' | 'summaryRule';
@@ -169,10 +183,10 @@ export function conflictsOf(snapshot: Pick<PlanSnapshot, 'issues' | 'links' | 't
   return out;
 }
 
-/** How many rows each filter leaves: the number beside its word. */
-export function countsOf(snapshot: Pick<PlanSnapshot, 'tasks' | 'myPersonId'>, conflicts: ReadonlySet<string>): Record<PlanFilter, number> {
+/** How many rows each filter leaves: the number beside its word. While no work leads to go-live, none holds it, whatever the path to the end of the work is. */
+export function countsOf(snapshot: Pick<PlanSnapshot, 'tasks' | 'myPersonId' | 'keyDate'>, conflicts: ReadonlySet<string>): Record<PlanFilter, number> {
   const all: PlanFilter[] = ['all', 'mine', 'late', 'behind', 'critical', 'dates', 'conflicts'];
-  const open = (filter: PlanFilter, x: PlanTask) => keptBy(filter, x, snapshot.myPersonId, conflicts);
+  const open = (filter: PlanFilter, x: PlanTask) => (filter !== 'critical' || !snapshot.keyDate?.unlinked) && keptBy(filter, x, snapshot.myPersonId, conflicts);
   return Object.fromEntries(all.map((filter) => [filter, snapshot.tasks.filter((x) => open(filter, x)).length])) as Record<PlanFilter, number>;
 }
 
@@ -193,12 +207,31 @@ const join = (...groups: (SayPart[] | null)[]): SayPart[] =>
     .filter((g): g is SayPart[] => !!g?.length)
     .flatMap((g, i) => (i ? [DOT, ...g] : g));
 
-/** Past the contract's date, or both it holds, if everything unfinished starts today. */
-export function pastFromToday(row: Pick<ScheduleRow, 'task' | 'now'>, w: ScheduleWords): string | null {
-  const [first, second] = row.task.deadlines;
-  if (!row.now || !first || row.now[1] <= first.date) return null;
-  const by = (date: string) => calendarDaysBetween(date, row.now![1]);
-  return w.past(by(first.date), second ? by(second.date) : undefined, row.task.milestone);
+/** What the drawing's marks are explained by: only those the rows have, and four at most. */
+export function keyOf(rows: readonly Pick<ScheduleRow, 'work'>[], reading: GanttReading, baseline: boolean): KeyMark[] {
+  const works = rows.map(({ work }) => work).filter(({ kind }) => kind !== 'phase');
+  const moved = works.filter((work) => work.now && !work.done && !work.delivered);
+  const marks: [KeyMark, boolean][] = [
+    ['contract', works.some((work) => work.dues.length > 0)],
+    ...(reading === 'today'
+      ? ([['left', moved.length > 0], ['lands', moved.some((work) => work.kind === 'milestone')]] as [KeyMark, boolean][])
+      : ([['planned', works.length > 0], ['done', works.some((work) => work.done || work.share > 0)]] as [KeyMark, boolean][])),
+    ['baseline', baseline && works.some((work) => work.baseline !== null)],
+  ];
+  return marks.filter(([, has]) => has).map(([mark]) => mark);
+}
+
+/** How a day stands to the date something is owed on, or to both the contract holds. Null where it isn't past it, and where nothing is owed. */
+export function pastDates(on: string, [first, second]: readonly string[], w: Pick<ScheduleWords, 'past'>, milestone: boolean): string | null {
+  if (first === undefined || on <= first) return null;
+  return w.past(calendarDaysBetween(first, on), second === undefined ? undefined : calendarDaysBetween(second, on), milestone);
+}
+
+/** How far past its date a piece ends: from today where that is the reading, else as the plan has it. Null where it doesn't, and once done. */
+export function endsLate({ task, now }: Pick<ScheduleRow, 'task' | 'now'>, reading: GanttReading, w: ScheduleWords): string | null {
+  const ends = reading === 'today' && now ? now[1] : task.status === 'done' || task.late || task.delivered ? null : task.finish;
+  const owed = owes(task);
+  return ends === null ? null : pastDates(ends, owed.length || !task.late || !task.due ? owed : [task.due], w, task.milestone);
 }
 
 /** How late it is, and what keeps it when that is work before it. */
@@ -234,17 +267,22 @@ export function sayingsOf(row: ScheduleRow, reading: GanttReading, today: string
   let brief: SayPart[] | null = null;
   /** What it waits for by number, where the name of it leaves no room for who has it. */
   let counted: SayPart[] | null = null;
-  const past = next ? pastFromToday(row, w) : null;
+  const past = endsLate(row, reading, w);
   const how = rowState(task, today);
   const asked = askedOf(task, today, w);
+  const ends: SayPart[] | null = past === null ? null : [ink(w.day(next ? next[1] : task.finish), '600'), quiet(w.comma), { words: past, tone: 'lateInk', weight: '600' }];
   if (task.status === 'done') state = null;
   else if (task.delivered) {
     state = [ink(w.delivered(task.delivered, row.party))];
-  } else if (next && past) state = [ink(w.day(next[1]), '600'), quiet(w.comma), { words: past, tone: 'lateInk', weight: '600' }];
-  else if (next && due.length) {
+  } else if (ends) {
+    const waits = !next && row.waits.length > 0 && task.start <= today;
+    state = waits ? [...ends, quiet(`${w.comma}${w.because(row.waits)}`)] : !next && asked ? [...ends, DOT, ink(asked)] : ends;
+    brief = ends;
+    if (waits) counted = [...ends, quiet(`${w.comma}${w.because(row.waits, false, true)}`)];
+  } else if (next && due.length) {
     state = [ink(w.day(next[1]), '600'), ink(andDue)];
     brief = [ink(w.day(next[1]))];
-  } else if (reading === 'plan' && task.late) {
+  } else if (task.late && !next) {
     state = lateParts(row, today, w);
     brief = [state[0]!];
     if (row.waits.length) counted = [state[0]!, quiet(`${w.comma}${w.because(row.waits, false, true)}`)];
@@ -256,8 +294,9 @@ export function sayingsOf(row: ScheduleRow, reading: GanttReading, today: string
     state = [ink(`${asked}${how === 'startsToday' || how === 'dueToday' ? '' : andDue}`)];
     if (how === 'shouldHaveStarted') brief = [ink(`${w.notStarted}${andDue}`)];
   } else if (due.length) {
-    state = [ink(`${w.day(task.finish)}${andDue}`)];
     brief = [ink(w.fill(w.dueStart, { date: w.dueDays(due) }))];
+    // A go-live that no work leads to is expected on no day, and stands in the plan on the contract's.
+    state = task.milestone && task.expected === null ? brief : [ink(`${w.day(task.finish)}${andDue}`)];
   }
   const share = task.status !== 'done' && task.percentComplete > 0 && reading === 'plan' && (task.late || how === 'behind') ? [quiet(w.share(task.percentComplete))] : null;
   // One that runs in sprints, before it holds anything, says that much wherever it stands.
@@ -337,20 +376,19 @@ export function standingOf(row: Pick<ScheduleRow, 'task' | 'waits'> & Partial<Pi
   const { task } = row;
   const how = rowState(task, today);
   const why = row.waits.length ? w.because(row.waits) : '';
-  const own = ownDue(task);
-  const after = own ? w.count(w.state.after, calendarDaysBetween(own, task.finish)) : '';
   if (task.delivered && how === 'delivered') return { stone: 'open', words: w.deliveredOn(task.delivered.on), tone: 'ink', why: w.answerOf(task.delivered, row.party) };
   if (how === 'done') return { stone: 'done', words: w.state.done, tone: 'mute', why: '' };
   if (task.late) {
     const [late] = lateParts({ task, waits: [] }, today, w);
     return { stone: 'late', words: late!.words, tone: 'lateInk', why };
   }
-  const risk = (words: string): Standing => ({ stone: 'risk', words, tone: 'ink', why: after || why });
+  const risk = (words: string): Standing => ({ stone: 'risk', words, tone: 'ink', why });
   const asked = askedOf(task, today, w);
   if (asked) return how === 'startsToday' || how === 'dueToday' ? { stone: 'open', words: asked, tone: 'ink', why } : risk(asked);
-  if (task.percentComplete > 0 || task.status === 'in_progress') return { stone: 'open', words: w.state.progress, tone: 'mute', why: after };
-  if (row.waits.length && task.start <= today) return { stone: 'open', words: w.because(row.waits, true), tone: 'ink', why: after };
-  if (task.waiting || row.waits.length) return { stone: 'open', words: w.state.waiting, tone: 'mute', why: '' };
+  if (task.percentComplete > 0 || task.status === 'in_progress') return { stone: 'open', words: w.state.progress, tone: 'mute', why: '' };
+  // What it waits for is always said, and in ink once it should have begun.
+  if (row.waits.length) return { stone: 'open', words: w.because(row.waits, true), tone: task.start <= today ? 'ink' : 'mute', why: '' };
+  if (task.waiting) return { stone: 'open', words: w.state.waiting, tone: 'mute', why: '' };
   return task.ready ? { stone: 'open', words: w.state.can, tone: 'ink', why: '' } : { stone: 'open', words: w.state.planned, tone: 'mute', why: '' };
 }
 

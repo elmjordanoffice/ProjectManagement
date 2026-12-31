@@ -46,7 +46,7 @@ describe('a matter as a row', () => {
 
   it('says the next thing and which record it is about', () => {
     expect(said(review)).toEqual(['Sprint 4 ends tomorrow', 'Its review is still to record']);
-    expect(said(replan)).toEqual(['8 tasks are still planned before today', 'Moving them puts Go-live on 26 September']);
+    expect(said(replan)).toEqual(['8 tasks are still planned before today', 'Moving them puts go-live on 26 September']);
     expect(said(matter('look_back', { decision: { question: 'One workshop, or comments?', decidedOn: '2027-02-24' } }))).toEqual(['How did a decision turn out?', 'One workshop, or comments?', 'Decided 24 February']);
     expect(said(review, 'ar')[0]).toBe('تنتهي الدورة 4 غدًا');
     // What may still be changed before the moment comes stands first under it.

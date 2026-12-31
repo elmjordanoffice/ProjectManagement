@@ -10,6 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { APIRequestContext } from '@playwright/test';
 import { E2E_DB } from '../server-env';
+import { forgetStatusAfter } from './database-clock';
 import { trpc, USERS } from './helpers';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -49,4 +50,10 @@ export async function moveDay(request: APIRequestContext, day: string): Promise<
     res = await request.post('/api/dev/today', { data: { day } });
   }
   if (!res.ok()) throw new Error(`Could not move the pinned day: ${res.status()}`);
+}
+
+/** The same for a picture, whose day may be before the one of the picture taken last: no project keeps a status from a day that is then still to come. */
+export async function dayIs(request: APIRequestContext, day: string): Promise<void> {
+  await moveDay(request, day);
+  await forgetStatusAfter(day);
 }

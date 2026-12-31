@@ -29,7 +29,7 @@ import settings from '../answers/p5-settings.json';
 import project from '../answers/schedule.json';
 import captured from '../answers/sprint.json';
 import task from '../answers/task.json';
-import { bare, Pressed } from '../pressed';
+import { bare, form, Pressed } from '../pressed';
 import { keeping, Refused, served, type Answers } from '../served';
 import type { Stories } from '../story';
 import { manager as manages, whole } from './frame';
@@ -50,7 +50,8 @@ const lina: Answers = {
 const plan = project as unknown as { 'plan.get': Out['plan']['get'] } & Answers;
 const manager: Answers = { ...plan, 'commitments.list': (task as unknown as Answers)['commitments.list'], 'commitments.drafts': [], 'notHeard.askedForDate': [] };
 const [en, ar] = [tasksWords('en', plan['plan.get'].today), tasksWords('ar', plan['plan.get'].today)];
-const ADD = [bare(en.named(en.list.addTo, 'Design')), bare(ar.named(ar.list.addTo, 'Design'))] as const;
+/** A task is added to a phase on the phase's own line. On a phone the page's button does it, and its sheet asks for the phase. */
+const ADD = form === 'phone' ? ([bare(en.schedule.add), bare(ar.schedule.add)] as const) : ([bare(en.named(en.list.addTo, 'Design')), bare(ar.named(ar.list.addTo, 'Design'))] as const);
 /** A server that takes a new task only with the day that was typed for it. What else is read again once it is taken is refused at once, so the form's button isn't left waiting. */
 const takesTheDay: Answers = {
   ...manager,
@@ -63,7 +64,7 @@ type Delivery = Extract<Matter, { kind: 'answer' }>['delivery'];
 function deliveredAgain(): Answers {
   const { salma } = parties as unknown as { salma: Answers & { 'matters.list': Out['matters']['list'] } };
   const waits = (over: Partial<Delivery>): Matter => {
-    const delivery = { id: 'd1', taskId: 't-d1', taskName: 'Solution design document', round: 1, deliveredOn: '2027-03-18', reviewDue: '2027-04-01', version: 1, ...over };
+    const delivery = { id: 'd1', taskId: 't-d1', taskName: 'Solution design accepted', round: 1, deliveredOn: '2027-03-18', reviewDue: '2027-04-01', version: 1, things: ['Solution design document'], reviewDays: 10, silenceAccepts: true, ...over };
     return { kind: 'answer', key: 'answer:d1', parts: [`answer:d1:${delivery.round}`], state: 'open', on: delivery.reviewDue, delivery };
   };
   let now = waits({});

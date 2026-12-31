@@ -5,7 +5,7 @@ import { exactly } from './plan-pages';
 import { DAY, like, localeOf, notLoaded, SDD, todayReady, toTop, within, wordsOf } from './shot-page';
 import { answerAsDone, failAnswer, rewriteAnswer } from './shot-states';
 import { dependencyRaisedOn } from './database-clock';
-import { moveDay } from './wadi-ghaim';
+import { dayIs } from './wadi-ghaim';
 
 /**
  * The screenshot matrix's shots of Phase 4b's Not heard yet and private review (docs/foresight.md
@@ -38,11 +38,16 @@ export interface ForesightShot {
 /** Puts the two designs back as seeded, while a shot has them done. */
 let designsBack: ((request: APIRequestContext) => Promise<void>) | null = null;
 
-/** The project as journey F7 has it, on 10 March 2027; each step is skipped once done. */
-async function radar(request: APIRequestContext): Promise<void> {
-  await moveDay(request, '2027-03-10');
+/** The day and the two designs as seeded. A shot that fails asks for it at once: the worker after it knows nothing of what it had done. */
+export async function asSeeded(request: APIRequestContext): Promise<void> {
+  await dayIs(request, DAY);
   await designsBack?.(request);
   designsBack = null;
+}
+
+/** The project as journey F7 has it, on 10 March 2027; each step is skipped once done. */
+async function radar(request: APIRequestContext): Promise<void> {
+  await asSeeded(request);
   await ensureReading(request);
   await confirmFacts(request);
   await confirmDates(request);
@@ -66,7 +71,7 @@ const ASKED = '2027-03-24';
 /** Layla's ask for word on Write the solution design document, once. */
 async function askedYousef(request: APIRequestContext): Promise<void> {
   await radar(request);
-  await moveDay(request, ASKED);
+  await dayIs(request, ASKED);
   const { lines } = await trpc<{ lines: Line[] }>(request, 'notHeard.list', { projectId: DEMO.project }, 'query');
   const sdd = lines.find((l) => l.kind === 'commitment' && l.name === SDD)!;
   if (!sdd.asked) await trpc(request, 'notHeard.askForWord', { projectId: DEMO.project, key: sdd.key }, 'mutation');
@@ -137,7 +142,7 @@ const QAMAR = 'Qamar Health Cluster';
 
 /** Not heard yet has said how long, and each silence is there with what can be done about it. */
 async function notHeard(page: Page, ar: boolean) {
-  await whole(page, wordsOf(ar).m.notHeard.title);
+  await whole(page, wordsOf(ar).m.nav.commitments);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(silences(page).first()).toBeVisible();
 }

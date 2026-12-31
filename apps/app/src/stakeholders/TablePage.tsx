@@ -1,7 +1,8 @@
 import { useMemo, useState, type ReactNode } from 'react';
+import { View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { formatNumber, type StakeholderPageWords } from '@almodeer/i18n';
-import { BackTo, Either, FullTable, Loading, Menu, NotLoaded, Nothing, NotShared, Showing, Tool, useInFrame, useLook, Words, Workbench } from '../kit';
+import { BackTo, FullTable, Loading, Menu, NotLoaded, Nothing, NotShared, Tool, useInFrame, useLook, Views, Words, Workbench } from '../kit';
 import type { Column } from '../kit/parts/contract';
 import { own } from '../knowledge/words';
 import type { Item, StakeholderRow } from '../registers/data';
@@ -32,22 +33,18 @@ function Framed({ at = 'people', offered = [], count, onExport, children }: { at
   const { m } = useLook();
   const router = useRouter();
   const w = useStakeholderWords('');
-  const name = m.registerPages.pages.stakeholders;
-  const back = { words: name, href: PAGE };
+  // The page is named after what it lists.
+  const stakeholders = m.registerPages.pages.stakeholders;
+  const name = at === 'people' ? stakeholders : m.registerPages.names.communication;
+  const back = { words: stakeholders, href: PAGE };
   useInFrame({ name, back });
-  const ways = offered.map((id) => ({ id, words: w.views[id] }));
   const choose = (id: Table) => router.setParams({ view: id === 'people' ? undefined : id });
   return (
     <Workbench
       name={name}
       {...(count ? { count } : null)}
       back={<BackTo {...back} />}
-      {...(ways.length > 1
-        ? {
-            views: <Either label={w.views.label} ways={ways} chosen={at} onChoose={choose} />,
-            one: <Showing groups={[{ label: w.views.label, kinds: ways, chosen: at, onChoose: (id) => choose(id as Table) }]} />,
-          }
-        : null)}
+      views={offered.length > 1 ? <Views at="line" label={w.views.label} of={offered.map((id) => ({ id, words: w.views[id] }))} shown={at} onShow={choose} /> : undefined}
       end={onExport ? <Menu label={w.views.more} groups={[[{ words: w.export, onPress: onExport }]]} button={(way) => <Tool icon={DotsThreeIcon} label={w.views.more} {...way} />} /> : null}
       flow={!count}
     >
@@ -71,21 +68,44 @@ function Shown({ read, at, offered }: { read: StakesRead; at: Table; offered: re
   const people = usePeopleColumns(read, w);
   const messages = useMessageColumns(read, w);
   const n = read[at].length;
+  // When it goes out next and who sends it: the two a person looks for on a phone. Whoever doesn't run the project is told no day.
+  const next = (i: Item) => {
+    const on = read.manages ? read.nextOf(i) : null;
+    return on && w.day(on);
+  };
   const open = ({ id }: { id: string }) => router.push(`${PAGE}?entry=${id}` as Href);
-  const note = (said: (string | null | undefined)[]) => (
-    <Words as="note" tone="mute">
-      {said.filter(Boolean).join(' · ')}
-    </Words>
-  );
+  const note = (said: (string | null | undefined)[], tone: 'ink' | 'mute' = 'mute') => {
+    const line = said.filter(Boolean).join(' · ');
+    return line ? (
+      <Words as="note" tone={tone}>
+        {line}
+      </Words>
+    ) : null;
+  };
   return (
     <>
       <Framed at={at} offered={offered} {...(n ? { count: formatNumber(locale, n), onExport: () => setExporting(true) } : null)}>
         {!n ? (
           <Nothing words={at === 'people' ? w.empty : w.noMessages} />
         ) : at === 'people' ? (
-          <FullTable label={w.views.people} columns={people} rows={read.people} idOf={(r) => r.id} onOpen={open} entry={(r) => ({ note: note([own(locale, r.partyName), r.quarter ? w.ways[r.quarter] : null]) })} />
+          <FullTable label={w.views.people} columns={people} rows={read.people} idOf={(r) => r.id} onOpen={open} beyond={w.beyondOf} entry={(r) => ({ note: note([own(locale, r.partyName), r.quarter ? w.ways[r.quarter] : null]) })} />
         ) : (
-          <FullTable label={w.views.messages} columns={messages} rows={read.messages} idOf={(i) => i.id} onOpen={open} entry={(i) => ({ note: note([own(locale, audienceName(i) ?? ''), oftenOf(locale, m, i.frequency)]) })} />
+          <FullTable
+            label={w.views.messages}
+            columns={messages}
+            rows={read.messages}
+            idOf={(i) => i.id}
+            onOpen={open}
+            beyond={w.beyondOf}
+            entry={(i) => ({
+              note: (
+                <View style={{ flexBasis: '100%' }}>
+                  {note([next(i), own(locale, i.owner?.name ?? '')], 'ink')}
+                  {note([own(locale, audienceName(i) ?? ''), oftenOf(locale, m, i.frequency)])}
+                </View>
+              ),
+            })}
+          />
         )}
       </Framed>
       <ExportOf open={exporting} register={at === 'people' ? 'stakeholders' : 'communication'} name={m.registerPages.names[at === 'people' ? 'stakeholders' : 'communication']} onClose={() => setExporting(false)} />

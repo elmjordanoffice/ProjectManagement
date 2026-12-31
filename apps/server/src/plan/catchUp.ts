@@ -42,8 +42,10 @@ export interface MovePreview {
   kept: { taskId: string; name: string; constraint: ConstraintType }[];
   /** The tasks the move edits, with what they hold now and after. */
   updates: MoveUpdate[];
-  /** What it does to the contract's finish. Null too once that is finished, or delivered and waiting for its party: no move changes it then. */
+  /** What it does to the contract's finish. Null too once that is finished, or delivered and waiting for its party, since no move changes it then, and while no work leads to it, since a move then says nothing of it. */
   keyDate: { name: string; deadline: string; before: string; after: string } | null;
+  /** No work leads to the contract's finish yet: that is said in the place of what the move does to it, and never that it stays where it is. */
+  unlinked?: true;
   planEnd: { before: string; after: string };
   /** Deadlines missed once the work is moved; `newly` when only the move shows the miss. */
   missed: { taskId: string; name: string; deadline: string; finish: string; newly: boolean }[];
@@ -101,9 +103,10 @@ export function planMoveUnfinished(data: PlanData, today: string): MovePreview {
     kept: move.kept.map((k) => ({ taskId: k.taskId, name: name(k.taskId), constraint: k.constraint })),
     updates: move.edits.map((e) => ({ taskId: e.taskId, version: original.get(e.taskId)!.version, before: fieldsOf(original.get(e.taskId)!), after: fieldsOf(changed.get(e.taskId)!) })),
     keyDate:
-      before.keyDate && after.keyDate && was.get(before.keyDate.taskId)?.status !== 'done' && !before.keyDate.delivered
+      before.keyDate && after.keyDate && was.get(before.keyDate.taskId)?.status !== 'done' && !before.keyDate.delivered && !before.keyDate.unlinked
         ? { name: before.keyDate.name, deadline: before.keyDate.deadline, before: before.keyDate.planned, after: after.keyDate.planned }
         : null,
+    ...(before.keyDate?.unlinked ? { unlinked: true } : {}),
     planEnd: { before: before.planEnd.finish, after: after.planEnd.finish },
     missed: after.tasks
       .filter((t) => t.deadlineMissed && t.deadlines.length > 0)

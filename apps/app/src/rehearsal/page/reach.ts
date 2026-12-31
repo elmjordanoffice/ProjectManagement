@@ -47,12 +47,14 @@ export function behind({ plan, of }: AsIs, tasks: readonly PlanSnapshot['tasks']
     // What was delivered waits for its party's answer, and what waits on it waits for that: it lands late no more.
     if (!at || !t || t.delivered) return [];
     const [first, second] = t.deadlines;
+    // Without a date in the contract, the one agreed in the first plan: the day Commitments counts from as well.
+    const agreed = !first && t.dueSource === 'baseline' ? t.due : null;
     return [
       {
         id,
         name: t.name,
         planned: t.duration ? [t.start, t.finish] : null,
-        due: first ? { on: first.date, ...(second ? { or: second.date } : {}) } : null,
+        due: first ? { on: first.date, ...(second ? { or: second.date } : {}) } : agreed ? { on: agreed } : null,
         lands: [at.start, at.finish],
         drives: drives.has(id),
         who: t.assignees.map((a) => a.personId),
@@ -88,9 +90,12 @@ export function storyOf(rows: readonly Behind[]): Behind[] {
 /** On a phone, the dates of the contract alone; the work itself where nothing behind it has one. */
 export const datesOf = (rows: readonly Behind[]): Behind[] => (rows.some((r) => r.dated) ? rows.filter((r) => r.dated) : [...rows]);
 
-/** How many days the work between the dates lands after its place in the Schedule, the least and the most. Null where there is none. */
+/** How many days late the work between the contract's dates lands, the least and the most. Null where there is none. */
 export function betweenOf(rows: readonly Behind[]): { least: number; most: number } | null {
-  const days = rows.filter((r) => !r.dated && r.planned).map((r) => daysFrom(r.planned![1], (r.tried ?? r.lands)[1]));
+  const days = rows.flatMap((r) => {
+    const from = r.dated ? undefined : (r.due?.on ?? r.planned?.[1]);
+    return from ? [daysFrom(from, (r.tried ?? r.lands)[1])] : [];
+  });
   return days.length ? { least: Math.min(...days), most: Math.max(...days) } : null;
 }
 const daysFrom = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
@@ -134,7 +139,8 @@ export function soonest(at: AsIs, from: string): Sooner | null {
     for (const t of beside) {
       const change: TryExactly = { kind: 'overlap', linkId: l.id, fromTaskId: t.id, percent: HALF };
       const got = workOutScenario(plan, [change], 'plan', of, { chances: false });
-      if (got.skipped.length || got.key.dates.earliest >= (best?.goLive.plan ?? got.key.asIs.earliest)) continue;
+      // Nothing brings a go-live forward that no work leads to.
+      if (got.key.unlinked || got.skipped.length || got.key.dates.earliest >= (best?.goLive.plan ?? got.key.asIs.earliest)) continue;
       best = { change, starts: l.successorId, goLive: { plan: got.key.dates.earliest, pace: got.key.dates.likely }, lands: new Map(got.tasks.map((x) => [x.taskId, [x.start, x.finish]])) };
     }
   return best;

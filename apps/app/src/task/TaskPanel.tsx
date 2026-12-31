@@ -19,6 +19,7 @@ import { useStands } from '../registers/Stands';
 import { useCorrection } from '../registers/useCorrection';
 import { ItemPanel } from '../shell/parts';
 import { recordedProgress } from '../plan/data';
+import { pastDates } from '../schedule/work';
 import { Icon } from '../ui/Icon';
 import { CalendarBlankIcon, CaretRightIcon, LockSimpleIcon, PackageIcon, TrashIcon, UserPlusIcon } from '../ui/icons';
 import { Clauses } from './clause';
@@ -42,8 +43,8 @@ import { UnsentAnswers } from './Unsent';
 import { Share } from './Share';
 import { useSpots } from './spots';
 import { SprintsFold } from './Sprints';
-import { TaskPageProvider, useTask, useTaskPage, type TaskPage } from './useTask';
-import { canUpdateProgress, pastDates, troubled } from './view';
+import { TaskPageProvider, useTask, useTaskPage, type TaskPage, type TaskPart } from './useTask';
+import { canUpdateProgress, troubled } from './view';
 import { Voices } from './Voices';
 import { WaitsFold, WaitsList, WaitsOn } from './Waits';
 import { Who } from './Who';
@@ -52,8 +53,8 @@ import { Who } from './Who';
 const STONE = 1.25;
 const FORMS = ['deliver', 'again', 'record', 'count', 'undeliver'] as const;
 
-export function TaskPanel({ taskId, onSee, onClose }: { taskId: string; onSee: (taskId: string) => void; onClose: () => void }) {
-  const { plan, w, page, looked: inPlan, said, change } = useTask(taskId, { see: onSee, close: onClose });
+export function TaskPanel({ taskId, part, onSee, onClose }: { taskId: string; /** Where it opens; by itself, at its top. */ part?: TaskPart; onSee: (taskId: string) => void; onClose: () => void }) {
+  const { plan, w, page, looked: inPlan, said, change } = useTask(taskId, { see: onSee, close: onClose, part });
   const { isItem, asTask, looked, reading } = useInBacklog(taskId, inPlan, plan, !page && !!plan.data?.agile);
   if (isItem) return <ItemPanel itemId={taskId} onClose={onClose} onTask={asTask} />;
   // In neither of the two: it may have been deleted.
@@ -89,7 +90,7 @@ function Opened({ page }: { page: TaskPage }) {
   const helping = useAskingHelp();
   const back = { words: w.back, onPress: () => go({ at: 'task' }) };
   const panel = { open: true, onClose: close, step: `${task.id} ${step.at}` };
-  const inside = { ...panel, back, sub: w.record(task.name), fills: true };
+  const inside = { ...panel, back, sub: w.record(task.name), about: task.name, fills: true };
 
   // What a step was about may have gone meanwhile: an owner taken off, a link removed.
   if (step.at === 'give' && owner) return <Panel {...inside} title={w.give.title} foot={give.foot}>{give.body}</Panel>;
@@ -102,7 +103,7 @@ function Opened({ page }: { page: TaskPage }) {
   if (form) return <Panel {...inside} title={form.title} foot={form.foot}>{form.body}</Panel>;
   if (link) return <Panel {...inside} title={link.title} foot={link.foot}>{link.body}</Panel>;
   if (step.at === 'name') return <Panel {...inside} title={w.name.title} foot={name.foot}>{name.body}</Panel>;
-  if (step.at === 'addLink')
+  if (step.at === 'addLink' && canEdit)
     return (
       <Panel {...inside} title={w.order.add}>
         <AddLink />
@@ -145,15 +146,15 @@ function Opened({ page }: { page: TaskPage }) {
 
 /** Where it belongs and what rests on it; on one's own, how it stands and who shares it. */
 function Sub() {
-  const { w, task, row, byId, data, owners, mine, lead, c, today } = useTaskPage();
+  const { w, task, row, byId, data, snapshot, owners, mine, lead, c, today } = useTaskPage();
   const s = w.sub;
   if (row.phase) {
     const { done, all } = row.phase;
-    return `${w.count(s.phase, all)}${all ? `${w.comma}${w.fill(s.phaseDone, { done: w.number(done), all: w.number(all) })}` : ''}`;
+    return `${w.count(s.phase, all)}${all ? `${w.comma}${w.fill(s.phaseDone, { done: w.number(done) })}` : ''}`;
   }
   if (mine && lead !== 'path') {
     const others = owners.filter((o) => !o.me).map((o) => o.name);
-    const late = task.late && c ? pastDates(today, c.otherDue ? [c.due, c.otherDue] : [c.due], w, task.milestone) : null;
+    const late = task.late && c ? pastDates(today, c.otherDue ? [c.due, c.otherDue] : [c.due], w.schedule, task.milestone) : null;
     const trouble = task.delivered ? null : troubled(owners);
     const names = { names: w.names(others) };
     if (!late && !trouble) return others.length ? w.fill(s.yoursWith, names) : s.yours;
@@ -168,7 +169,7 @@ function Sub() {
   }
   const phase = task.parentId ? (byId.get(task.parentId)?.name ?? null) : null;
   const party = data?.parties.find((p) => p.id === task.owedToPartyId)?.name ?? null;
-  return w.belongs({ milestone: task.milestone, phase, party, holds: task.critical && task.status !== 'done' });
+  return w.belongs({ milestone: task.milestone, phase, party, holds: task.critical && task.status !== 'done' && !snapshot.keyDate?.unlinked });
 }
 
 /** What the panel shows of a task: how it stands and what to do about it, then the rest, folded. */
@@ -176,8 +177,13 @@ function Parts() {
   const page = useTaskPage();
   const { task, lead, mine, snapshot, readOnly } = page;
   const path = lead === 'path';
-  // A milestone's way to its acceptance says how it stands; that it was just marked met here is said under it.
+  // A milestone's way to its acceptance says how it stands. Once it is accepted, marking it met is what is left, so that stands over the way, and what was just marked too.
   const done = lead === 'done' || task.recorded !== null || (path && page.notDone !== null);
+  const marks = done ? (
+    <Block gap={18}>
+      <DonePart />
+    </Block>
+  ) : null;
   // One's own name isn't said to oneself, unless the client's milestone has a way of its own to show.
   const person = !task.summary && (path || !mine);
   return (
@@ -191,15 +197,10 @@ function Parts() {
           <Stands />
         </View>
       )}
+      {path ? marks : null}
       <Path />
       {lead === 'question' && !done ? null : <UnsentAnswers />}
-      {done ? (
-        <Block gap={18}>
-          <DonePart />
-        </Block>
-      ) : (
-        <LeadPart />
-      )}
+      {done ? (path ? null : marks) : <LeadPart />}
       {task.milestone ? null : (
         <Block gap={26}>
           <Share can={canUpdateProgress(snapshot, task) && !readOnly} />

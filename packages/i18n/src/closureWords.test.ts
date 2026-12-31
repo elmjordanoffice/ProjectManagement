@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { setApart } from './arabicJoin';
+import { setApart, wholeName } from './arabicJoin';
 import { clauseLabel } from './clauseLabel';
-import { closurePhrase, codeLetter, handoverMetLine, itemChangedLine, packItemLine, packItemName, packItemShownKind, packItemShownName, packItemState, packLetterLines, packMilestoneLine, packSentence, packTitle } from './closureWords';
+import { closurePhrase, codeLetter, handoverMetLine, packGapText, packItemLine, packItemName, packItemShownKind, packItemShownName, packItemState, packLetterLines, packMilestoneLine, packSentence, packTitle } from './closureWords';
 import { isolate, textDirection } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
@@ -58,19 +58,24 @@ describe('the closure pack’s words', () => {
     expect(packMilestoneLine('ar', { ...line, doneOn: null })).toContain('أُنجز');
   });
 
+  it('gives both days of a milestone the contract dates twice, each with its clause', () => {
+    const line = { name: 'Testing release', dueOn: '2027-06-15', clause: 'Clause 4.3', dueOr: { on: '2027-06-22', clause: 'Annex B, M4' }, done: false, doneOn: null, acceptance: { how: 'none' as const, on: null, by: null, clause: null } };
+    expect(packMilestoneLine('en', line)).toBe('Testing release: due 15 June 2027 (Clause 4.3) or 22 June 2027 (Annex B, M4); the contract gives two dates; not done yet.');
+    expect(packMilestoneLine('ar', line)).toMatch(/15 يونيو 2027 \(البند 4\.3\) أو 22 يونيو 2027 \(الملحق ب، .?M4.?\)/);
+  });
+
   it('writes code’s own letter in either language', () => {
     expect(codeLetter('en', { party: Q, org: 'Sarab Systems', agreement: 'Qamar lab results app agreement', answerBy: '2027-03-24' })).toBe(
       'This pack sets out what was delivered to Qamar Health Cluster by Sarab Systems under Qamar lab results app agreement, the acceptance recorded for each milestone, and the files handed over. Please review it, sign the certificate at the end and return it by 24 March 2027.',
     );
+    // It is a letter to them: their name stands in it as itself, with no marks round it.
     expect(codeLetter('ar', { party: Q, org: 'Sarab Systems', agreement: null, answerBy: '2027-03-24' })).toBe(
-      `تبيّن هذه الحزمة ما سُلِّم إلى ${setApart(Q)} من ${setApart('Sarab Systems')}، والقبول المسجَّل لكل مَعلَم، والملفات المسلَّمة. يُرجى مراجعتها وتوقيع الشهادة في آخرها وإعادتها بحلول 24 مارس 2027.`,
+      `تبيّن هذه الحزمة ما سُلِّم إلى ${isolate(wholeName(Q))} من ${isolate(wholeName('Sarab Systems'))}، والقبول المسجَّل لكل مَعلَم، والملفات المسلَّمة. يُرجى مراجعتها وتوقيع الشهادة في آخرها وإعادتها بحلول 24 مارس 2027.`,
     );
+    expect(codeLetter('ar', { party: 'The Ministry of Health and its regional clinics', org: 'Sarab Systems', agreement: 'Qamar lab results app agreement', answerBy: '2027-03-24' })).not.toMatch(/[«»]/);
   });
 
-  it('says the changed item, handover met and the pack’s title', () => {
-    expect(itemChangedLine('en', 'The results screen at the first clinic on go-live day.')).toBe(
-      'An item changed since the pack was approved: The results screen at the first clinic on go-live day. Reopen the pack and read it again.',
-    );
+  it('says the handover met and the pack’s title', () => {
     expect(handoverMetLine('en', { on: '2027-03-15', party: Q, via: 'app' })).toBe('Closure pack accepted on 15 March 2027 · Qamar Health Cluster');
     expect(handoverMetLine('en', { on: '2027-03-15', party: Q, via: 'paper' })).toBe('Closure pack signed on 15 March 2027 · Qamar Health Cluster');
     expect(packTitle('ar', { number: 1, party: Q })).toBe(`حزمة الإغلاق 1 إلى ${setApart(Q)}`);
@@ -83,6 +88,8 @@ describe('the closure pack’s words', () => {
     expect(packItemShownKind('en', report)).toBe('Report');
     expect(packItemShownKind('en', { type: 'outgoing', kind: 'payment_request' })).toBe('Payment request');
     expect(packItemShownName('en', { type: 'outgoing', title: '30% on signing', kind: 'payment_request', label: '1' })).toBe('Payment request 1: 30% on signing');
+    // One request has one name on a paper, among its files and among its payments.
+    expect(packItemShownName('ar', { type: 'outgoing', title: 'Signing', kind: 'payment_request', label: '1' })).toBe(`طلب دفعة رقم 1: ${isolate('Signing')}`);
   });
 
   it('names a report’s state by the verb of its own button, and a request’s by its own', () => {
@@ -150,7 +157,38 @@ describe('the pack’s lines, numbered for the letter', () => {
     const read = packLetterLines('ar', pack);
     expect(read[1]!.text).toContain(`(${isolate('Clause 4.3')})`);
     expect(read[5]!.text).toContain('SAR');
-    expect(packLetterLines('en', pack, { shown: true })[5]!.text).toBe(packLetterLines('en', pack)[5]!.text.replace('840,000.00', '840,000'));
+  });
+
+  it('says of a payment on the paper only that it was recorded, and leaves what isn’t recorded to the managers', () => {
+    const line = (paidOn: string | null, locale: 'en' | 'ar' = 'en') => packLetterLines(locale, { ...pack, payments: [{ ...pack.payments[0]!, paidOn }] }, { shown: true })[5]!;
+    expect(line(null).text).toBe('Payment request 2 (Acceptance of the delivery under clause 4.3): SAR\u00a0840,000, sent on 10 November 2026.');
+    expect(line('2026-12-20').text).toBe('Payment request 2 (Acceptance of the delivery under clause 4.3): SAR\u00a0840,000, sent on 10 November 2026; paid on 20 December 2026.');
+    // It is named as its own paper is, and a page finds the name at the start of the line.
+    expect(line(null, 'ar').text.startsWith('طلب دفعة رقم 2 ')).toBe(true);
+    expect(line(null, 'ar').text.startsWith(line(null, 'ar').lead!)).toBe(true);
+    expect(line(null, 'ar').text).not.toContain('لم يُسجَّل');
+  });
+
+  it('says on the paper how far from its day a milestone came, who of theirs accepted it, and why it was late', () => {
+    const line = (over: object, locale: 'en' | 'ar' = 'en') => packMilestoneLine(locale, { ...pack.milestones[0]!, ...over }, true);
+    expect(line({ late: 28 })).toBe('Go-live: due 30 September 2026 (Clause 4.3); delivered on 28 October 2026, 28 days after its contract date; accepted on 3 November 2026 by Salma Rahman.');
+    expect(line({ late: 28, lateWhy: 'The hosting approval came on 14 October.' })).toMatch(/ by Salma Rahman\. The hosting approval came on 14 October\.$/);
+    expect(line({ late: null, clause: null })).toContain('due 30 September 2026; delivered on 28 October 2026; accepted');
+    // The app it was accepted in is ours to know, and so is which of us put an acceptance on record.
+    expect(line({ late: 28 })).not.toContain('Almodeer');
+    expect(line({ acceptance: { how: 'recorded', on: '2026-11-03', by: 'Hana Aziz', clause: null } })).toMatch(/; accepted on 3 November 2026\.$/);
+    expect(line({ acceptance: { how: 'deemed', on: '2026-11-11', by: null, clause: 'Clause 4.4' } })).toContain('11 November 2026');
+    // What isn't recorded with us is not the party's to read.
+    for (const how of ['delivered', 'none'] as const) expect(line({ acceptance: { how, on: null, by: null, clause: null } })).toMatch(/delivered on 28 October 2026\.$/);
+    expect(line({ done: true, doneOn: null, acceptance: { how: 'none', on: null, by: null, clause: null } })).toBe('Go-live: due 30 September 2026 (Clause 4.3); delivered.');
+    expect(line({ done: false, doneOn: null })).toBe('Go-live: due 30 September 2026 (Clause 4.3); not delivered yet.');
+    expect(line({ late: 28 }, 'ar')).toContain('سُلِّم في 28 أكتوبر 2026، بعد');
+  });
+
+  it('counts the days from its day in both languages, and says whose day it was', () => {
+    expect([28, 1, 0, -2].map((n) => packGapText('en', n, true))).toEqual(['28 days after its contract date', '1 day after its contract date', 'on its contract date', '2 days before its contract date']);
+    expect(packGapText('en', 3, false)).toBe('3 days after its date');
+    expect([1, 2, 3, 28, 100].map((n) => packGapText('ar', n, true))).toEqual(['بعد موعد العقد بيوم واحد', 'بعد موعد العقد بيومين', 'بعد موعد العقد بـ3 أيام', 'بعد موعد العقد بـ28 يومًا', 'بعد موعد العقد بـ100 يوم']);
   });
 });
 

@@ -26,12 +26,13 @@ export const mineDayEn = {
   manager: 'the project manager',
   /** Who asked, and when, over the work they asked about. */
   asked: { today: '{name} asked today', on: '{name} asked on {date}' },
-  /** What was last said about a piece of work: "60% done · you said likely on 2 March". */
+  /** What was last said about a piece of work: "60% done · on 2 March you said it would likely be on time". */
   said: {
     percent: '{percent} done',
-    level: 'you said {level} on {date}',
-    levelToday: 'you said {level} today',
-    day: 'you said {day} on {date}',
+    level: 'on {date} you said {level}',
+    levelToday: 'today you said {level}',
+    levels: { sure: 'it would be on time', likely: 'it would likely be on time', at_risk: 'it was at risk', will_miss: 'it would miss its date' },
+    day: 'on {date} you said {day}',
     dayToday: '{day}, said today',
     done: 'Done, you said so today',
   },
@@ -42,11 +43,10 @@ export const mineDayEn = {
     later: 'A later day',
     another: 'Another day',
     itsDone: 'It’s done',
-    noDay: 'No day to give.',
     far: 'How far is it?',
     done: 'Done',
-    change: 'Change',
-    help: 'Say what would help',
+    sayFar: 'How far it is',
+    help: 'I need help',
     helps: 'What would help?',
     send: 'Send to {name}',
     sendManager: 'Send to the project manager',

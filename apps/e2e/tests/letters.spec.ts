@@ -54,9 +54,13 @@ test('an Arabic page is drawn once its own letters and its figures’ are here',
   await page.goto('/sign-in');
   await expect.poll(asked).toEqual([...PLEX, ...INTER]);
   await expect(page.getByRole('progressbar', { name: 'جارٍ التحميل' })).toBeVisible();
+  // The logo says nothing to someone who can't see it, so a wait this long is told as well, and taken back once the page is here.
+  const told = page.getByRole('status').filter({ hasText: 'جارٍ التحميل' });
+  await expect(told).toBeAttached();
   await expect(page.getByRole('heading')).toHaveCount(0);
   letGo();
   await expect(page.getByRole('heading').first()).toBeVisible();
+  await expect(told).toHaveCount(0);
 });
 
 test('a letter that Inter doesn’t have is written by the next face, and never as a box', async ({ page }) => {

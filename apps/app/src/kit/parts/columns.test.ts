@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { columnWidths, movedOn } from './columns';
+import { columnWidths, movedOn, nextOn, partsOver, pastEdge } from './columns';
 
 describe('movedOn', () => {
   it('counts from where the line starts', () => {
@@ -50,5 +50,38 @@ describe('columnWidths', () => {
     expect(columnWidths(['rest', 140, 160], 350, 2).widths[0]).toBe(200);
     // Giving way may be all it takes.
     expect(columnWidths(['rest', 100], 590, 2)).toEqual({ widths: [390, 200], slides: false, under: null });
+  });
+});
+
+describe('partsOver', () => {
+  it('names once what columns beside each other are parts of, and leaves the first one, which stays, by itself', () => {
+    const [work, decided] = [{ over: 'Commitments' }, { over: 'Decisions' }];
+    expect(partsOver([{}, work, work, work, decided, decided, {}, {}])).toEqual([
+      { over: undefined, from: 0, to: 1 },
+      { over: 'Commitments', from: 1, to: 4 },
+      { over: 'Decisions', from: 4, to: 6 },
+      { over: undefined, from: 6, to: 8 },
+    ]);
+    expect(partsOver([work, work])).toEqual([
+      { over: 'Commitments', from: 0, to: 1 },
+      { over: 'Commitments', from: 1, to: 2 },
+    ]);
+  });
+});
+
+describe('what stands past the edge', () => {
+  const { widths } = columnWidths(['rest', 140, 160, 88, 100, 168], 672, 1);
+  const far = widths.reduce((a, b) => a + b) - 672;
+
+  it('counts the columns that can’t be read yet, and none at the end', () => {
+    expect(pastEdge(widths, 0, 672)).toBe(2);
+    expect(pastEdge(widths, 140, 672)).toBe(1);
+    expect(pastEdge(widths, far, 672)).toBe(0);
+    expect(pastEdge([760, 140, 100], 0, 1000)).toBe(0);
+  });
+
+  it('goes on to where the next one stands beside the first, and never past the end', () => {
+    expect(nextOn(widths, 2, 1000)).toBe(140 + 160 + 88);
+    expect(nextOn(widths, 2, far)).toBe(far);
   });
 });

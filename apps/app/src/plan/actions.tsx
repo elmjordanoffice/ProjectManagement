@@ -130,11 +130,10 @@ export interface PlanActions {
    * whether the server has it, and that it hasn't been undone meanwhile: only then may any words say so. Refused, it goes
    * back in view and the reason is said.
    */
-  setDates: (task: PlanTask, change: { start?: string; duration?: number }) => Saved & { saved: Promise<{ moved: number } | null> };
+  setDates: (task: PlanTask, change: { start?: string; duration?: number }) => Saved & { saved: Promise<boolean> };
   /** On screen in the press itself, as `setProgress` is. */
   rename: (task: PlanTask, name: string) => Saved;
   saveBaseline: () => Promise<boolean>;
-  setCalendar: (workingWeekdays: number[], holidays: string[]) => Promise<boolean>;
   /**
    * Moves unfinished work to after today, as the preview showed it (`expected`: the tasks it edits, at
    * the versions it saw), in one change that one undo puts back.
@@ -678,7 +677,7 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
 
       setDates: (task, { start, duration }) => {
         const { undo, done, stands } = instant(taskDates, { taskId: task.id, ...(start === undefined ? {} : { start }), ...(duration === undefined ? {} : { duration }) }, task.version);
-        return { undo, saved: done.then((end) => (end.standing === 'saved' && stands() ? { moved: end.out.moved } : null)) };
+        return { undo, saved: done.then((end) => end.standing === 'saved' && stands()) };
       },
 
       rename: (task, name) => ({ undo: instant(taskName, { taskId: task.id, name }, task.version).undo }),
@@ -686,14 +685,6 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
       saveBaseline: async () => {
         const ok = await attempt(() => client.plan.saveBaseline.mutate({ projectId }));
         if (ok) toast.success(t.m.plan.baselineSaved);
-        return ok !== null;
-      },
-
-      setCalendar: async (workingWeekdays, holidays) => {
-        const snap = latest();
-        if (!snap) return false;
-        const ok = await attempt(() => client.plan.setCalendar.mutate({ projectId, version: snap.calendar.version, workingWeekdays, holidays }));
-        if (ok) toast.success(t.m.plan.calendarSaved);
         return ok !== null;
       },
 

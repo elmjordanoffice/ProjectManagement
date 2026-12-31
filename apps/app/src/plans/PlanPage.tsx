@@ -28,7 +28,7 @@ import { NotHere } from './NotHere';
 import { partName, partsOf, partWith, type PlanPart } from './parts';
 import { canAct, PlanAction, SaveState, saysMore, useVersions, VersionChip } from './PlanLine';
 import { NoteName, PointNote } from './PointNote';
-import { theNumber, type PointCard } from './points';
+import { theNumber, toRegister, type PointCard } from './points';
 import { Meanwhile, SectionPanel, type OpenSection } from './SectionPanel';
 import { ClausesFrom } from './sheet/Cites';
 import { OnSheetContext, type OnSheet } from './sheet/onSheet';
@@ -65,7 +65,7 @@ function Unknown() {
   const { m } = useLook();
   const back = useBack(false);
   useInFrame({ name: m.plans.title, back });
-  return <Brief name={m.plans.title} top={<NotShared back={back} />} />;
+  return <Brief name={m.plans.title} waiting top={<NotShared back={back} />} />;
 }
 
 /** A draft made of a register that holds nothing: there is no paper to read, to check or to approve. */
@@ -89,7 +89,7 @@ function OnePlan({ kind, versionId, focus }: Omit<PlanPageProps, 'kind'> & { kin
     );
   }
   if (page) return <Unwritten page={page} name={name} named={named} />;
-  return <Brief name={name} back={<BackTo {...back} />} top={closed ? <NotShared back={back} /> : <NotLoaded error={read.error} onRetry={() => void read.refetch()} />} />;
+  return <Brief name={name} back={<BackTo {...back} />} waiting top={closed ? <NotShared back={back} /> : <NotLoaded error={read.error} onRetry={() => void read.refetch()} />} />;
 }
 
 /** Nothing of it is there for this person yet: what it waits for, and the one way on. */
@@ -110,24 +110,25 @@ function Unwritten({ page, name, named }: { page: Served; name: string; named: s
   const { is: first, asked } = useFirstFact(before, deputy);
   const waits = [plans, ...asked];
   const failed = waits.find((q) => q.isError && !q.data);
+  const coming = !plans.data || (before && !first);
   const says = (): ReactNode => {
-    if (canManage && isRegisterPlan(kind)) return <NotHere words={w.empty} start={{ words: planPageWords(locale).register.go, href: registerHref(PLAN_REGISTER[kind]) }} />;
+    if (canManage && isRegisterPlan(kind)) return <NotHere words={w.is} known={w.empty} start={{ words: planPageWords(locale).register.go, href: registerHref(PLAN_REGISTER[kind]) }} />;
     if (canManage) {
       if (failed) return <NotLoaded error={failed.error} onRetry={() => waits.forEach((q) => void (q.isError && q.refetch()))} />;
       // What comes before it is known, or that nothing does, before a word of it is said.
-      if (!plans.data || (before && !first)) return <Loading blocks={[{ kind: 'title' }, { kind: 'button' }]} />;
+      if (coming) return <Loading blocks={[{ kind: 'title' }, { kind: 'button' }]} />;
       const plan = { plan: locale === 'en' ? named.charAt(0).toUpperCase() + named.slice(1) : named };
       const open = !!of && !project?.archivedOn;
       const all = plansPageWords(locale);
-      if (first) return <NotHere words={`${interpolate(w.from, plan)} ${all.line.first[first]}`} way={open && goesOn(first) ? <FirstFactGo is={first} /> : null} />;
-      return <NotHere words={interpolate(w.write, plan)} start={open ? { words: deputy ? w.go : pluralise(locale, all.write.alone, 1), onPress: () => setWriting(true) } : undefined} />;
+      if (first) return <NotHere words={w.is} known={`${interpolate(w.from, plan)} ${all.line.first[first]}`} way={open && goesOn(first) ? <FirstFactGo is={first} /> : null} />;
+      return <NotHere words={w.is} known={interpolate(w.write, plan)} start={open ? { words: deputy ? w.go : pluralise(locale, all.write.alone, 1), onPress: () => setWriting(true) } : undefined} />;
     }
     if (isRegisterPlan(kind)) return <NotHere words={w.register} start={{ words: planPageWords(locale).register.go, href: registerHref(PLAN_REGISTER[kind]) }} />;
     return <NotHere words={manager ? interpolate(w.wait, { name: personName(locale, manager) }) : w.waitAnyone} />;
   };
   return (
     <>
-      <Brief name={name} back={<BackTo {...back} />} top={says()} />
+      <Brief name={name} back={<BackTo {...back} />} waiting={canManage && !isRegisterPlan(kind) && (!!failed || coming)} top={says()} />
       {writing && of ? <WritePlans plans={[{ of, name, named }]} deputy={deputy} onClose={() => turn(false)} /> : null}
     </>
   );
@@ -221,7 +222,8 @@ function Written({ desk, name, named, refresh, why, focus }: { desk: Desk; name:
     if (to) setTimeout(() => goTo(to, true), 0);
   }, [focus, parts, cards, goTo]);
 
-  const noteWords = (card: PointCard) => <PointNote card={card} desk={desk} points={points} why={why} onChange={change} onFill={(of) => setOpen({ is: 'fill', card: of })} />;
+  const leads = toRegister(kind, cards);
+  const noteWords = (card: PointCard) => <PointNote card={card} desk={desk} points={points} leads={card.id === leads} why={why} onChange={change} onFill={(of) => setOpen({ is: 'fill', card: of })} />;
   const notes = (section: string) => {
     const by = new Map<string | null, LineNote[]>();
     const add = (at: string | null, note: LineNote) => by.set(at, [...(by.get(at) ?? []), note]);
@@ -300,7 +302,7 @@ function Written({ desk, name, named, refresh, why, focus }: { desk: Desk; name:
             foot={phone && hasAction ? action : undefined}
             outline={outlined.length ? <Outline {...about} here={here ?? outlined[0]!.id} /> : undefined}
             above={(hasOutline) => (hasOutline || !outlined.length ? null : <Jump chip={<OutlineChip {...about} words={pluralise(locale, w.parts.count, outlined.length)} />} remains={phone && saysMore(desk) ? <SaveState desk={desk} onBoth={toBoth} /> : answers && (page.review || moved) ? <Words as="note" tone="mute">{waits ? pluralise(locale, w.parts.left, waits) : w.parts.none}</Words> : null} />)}
-            aside={aboutPlan({ desk, named, waits, changes, deputy, why, onShow: show, onAgain: () => setOpen({ is: 'again' }) })}
+            aside={aboutPlan({ desk, named, waits, noted: leads !== null, changes, deputy, why, onShow: show, onAgain: () => setOpen({ is: 'again' }) })}
             below={
               version.handWritten ? (
                 <Words as="note" tone="mute">

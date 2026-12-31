@@ -153,7 +153,7 @@ export function agilePlanShots(): AgilePlanShot[] {
         await until.fill('2027-06-30');
         await until.blur();
         await expect(sheet.getByTestId('add-sprints-preview')).toBeVisible();
-        await expect(sheet.getByRole('button', { name: ar ? /^إضافة دورات حتى / : /^Add sprints until / })).toBeEnabled();
+        await expect(sheet.getByRole('button', { name: ar ? /^إضافة 8 دورات$/ : /^Add 8 sprints$/ })).toBeEnabled();
       },
     },
     {
@@ -173,7 +173,7 @@ export function agilePlanShots(): AgilePlanShot[] {
       },
     },
     {
-      // What a client's report can hold from the work in sprints, each part that is ours alone said to be.
+      // What a client's report can hold from the work in sprints, all that is ours alone said to be.
       name: 'report-parts',
       signedIn: true,
       path: reportPath,
@@ -183,8 +183,10 @@ export function agilePlanShots(): AgilePlanShot[] {
         await expect(p.getByRole('article').getByRole('heading').first()).toBeVisible();
         await expect(p.getByRole('main').getByTestId('loading')).toHaveCount(0);
         await p.getByRole('button', { name: menu.add, exact: true }).click();
-        const offered = p.getByRole('dialog', { name: add.title }).getByRole('list', { name: add.sprints, exact: true });
-        await expect(offered.getByText(add.aside).first()).toBeVisible();
+        const panel = p.getByRole('dialog', { name: add.title });
+        const offered = panel.getByRole('list', { name: add.sprints, exact: true });
+        // Said on its row, or once of all that may be added where nothing else is offered.
+        await expect(offered.getByText(add.aside, { exact: true }).first().or(panel.getByText(add.asks.internal, { exact: true }))).toBeVisible();
         await toMiddle(p, offered);
       },
     },

@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { ISOLATE_END, ISOLATE_START, interpolate, type Locale } from './format';
 import { ar, en, messages } from './index';
-import { jiraAlreadyHereText, jiraChoicesLeft, jiraChoicesLeftText, jiraHistoryLines, jiraImportLabel, jiraIssuesFoundText, jiraLeftOutText, jiraList } from './jiraWords';
+import { jiraAlreadyHereText, jiraChoicesLeft, jiraChoicesLeftText, jiraHistoryLines, jiraImportedText, jiraImportLabel, jiraIssuesFoundText, jiraLeftOutText, jiraList } from './jiraWords';
 
 const plain = (text: string) => text.replaceAll(ISOLATE_START, '').replaceAll(ISOLATE_END, '');
 const both = (fn: (locale: Locale) => string) => [plain(fn('en')), plain(fn('ar'))];
@@ -47,10 +47,10 @@ describe('the words of section 16.3', () => {
       'موجود هنا بالفعل: 100 بند.',
     ]);
     expect(jiraAlreadyHereText('en', 1)).toBe('1 issue is already here.');
-    expect(both((l) => jiraImportLabel(l, 24))).toEqual(['Import 24 items', 'استيراد 24 بندًا']);
+    expect(both((l) => jiraImportLabel(l, 24))).toEqual(['Import 24 issues', 'استيراد 24 بندًا']);
     // After «استيراد» the count is in the genitive: «بندين» for two.
     expect([1, 2, 3, 12, 100].map((n) => jiraImportLabel('ar', n))).toEqual(['استيراد بند واحد', 'استيراد بندين', 'استيراد 3 بنود', 'استيراد 12 بندًا', 'استيراد 100 بند']);
-    expect(jiraImportLabel('en', 1)).toBe('Import 1 item');
+    expect(jiraImportLabel('en', 1)).toBe('Import 1 issue');
   });
 
   it('counts the issues by kind', () => {
@@ -62,10 +62,22 @@ describe('the words of section 16.3', () => {
     expect(both((l) => jiraIssuesFoundText(l, 1, { ...kinds, epics: 0, stories: 1, bugs: 0, subtasks: 0 }))).toEqual(['1 issue: 1 story.', 'بند واحد: قصة واحدة.']);
   });
 
+  it('says what came in by kind, and by how much the backlog grew', () => {
+    const kinds = { epics: 3, stories: 15, bugs: 4, tasks: 0, subtasks: 2, others: 0 };
+    expect(both((l) => jiraImportedText(l, { kinds, toDo: 14 }))).toEqual([
+      '3 epics, 15 stories, 4 bugs and 2 sub-tasks. The backlog has 14 more to do.',
+      '3 محاور، 15 قصة، 4 أعطال ومهمتان فرعيتان. زاد ما بقي للإنجاز في قائمة العمل 14 بندًا.',
+    ]);
+    expect(both((l) => jiraImportedText(l, { kinds: { ...kinds, epics: 0, bugs: 0, stories: 1, subtasks: 0 }, toDo: 0 }))).toEqual([
+      '1 story. The backlog has no more to do than before.',
+      'قصة واحدة. لم يزد ما بقي للإنجاز في قائمة العمل.',
+    ]);
+  });
+
   it('writes an imported item’s history: its key, its Jira sprints and the day Jira says it was done', () => {
     const lines = (l: Locale) => jiraHistoryLines(l, { key: 'WGA-4', sprints: ['WGA Sprint 7', 'WGA Sprint 8'], doneOn: '2026-10-07', importedOn: '2027-03-10' }).map(plain);
     expect(lines('en')).toEqual(['Imported as WGA-4 on 10 March 2027', 'In Jira: WGA Sprint 7 and WGA Sprint 8', 'Done on 7 October 2026, from Jira. It counts in no sprint here.']);
-    expect(lines('ar')[1]).toBe('في Jira: WGA Sprint 7 و WGA Sprint 8');
+    expect(lines('ar')[1]).toBe('في Jira: WGA Sprint 7 و\u00A0WGA Sprint 8');
     expect(lines('ar')[0]).toBe('استُورد من Jira في 10 مارس 2027 · المفتاح WGA-4');
     expect(jiraHistoryLines('en', { key: 'WGA-7', sprints: [], doneOn: null, importedOn: '2027-03-10' })).toHaveLength(1);
   });
@@ -74,9 +86,9 @@ describe('the words of section 16.3', () => {
     expect(jiraList('en', ['a'])).toBe('a');
     expect(jiraList('en', ['a', 'b'])).toBe('a and b');
     expect(jiraList('ar', ['أ', 'ب', 'ج'])).toBe('أ، ب وج');
-    // «و» takes a space before a number or a name in Latin letters, isolated or not.
+    // «و» takes a space before a name in Latin letters, isolated or not, and no line breaks at it.
     expect(jiraList('ar', ['3 محاور', '4 أعطال'])).toBe('3 محاور و4 أعطال');
-    expect(jiraList('ar', ['\u2068WGA Sprint 7\u2069', '\u2068WGA Sprint 8\u2069'])).toBe('\u2068WGA Sprint 7\u2069 و \u2068WGA Sprint 8\u2069');
+    expect(jiraList('ar', ['\u2068WGA Sprint 7\u2069', '\u2068WGA Sprint 8\u2069'])).toBe('\u2068WGA Sprint 7\u2069 و\u00A0\u2068WGA Sprint 8\u2069');
   });
 });
 

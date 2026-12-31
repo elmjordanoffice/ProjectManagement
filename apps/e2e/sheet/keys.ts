@@ -136,6 +136,18 @@ const uploadsBreak = (page: Page) =>
   });
 const noAnswer = (lang: Lang) => pick(lang, 'No answer came back.', 'لم يصل أي رد.');
 
+/** The first button or link that is called something else than the words that stand on it, so that nobody who says those words could press it. */
+const misnamed = (page: Page): Promise<string | null> =>
+  page.evaluate(() => {
+    const plain = (words: string) => words.replace(/[\u2060\u2066-\u2069]/g, '').replace(/[\s\p{P}]+/gu, ' ').trim().toLowerCase();
+    for (const el of document.querySelectorAll<HTMLElement>('button[aria-label], a[aria-label], [role="button"][aria-label], [role="link"][aria-label]')) {
+      if (el.closest('[inert]') || !el.getClientRects().length) continue;
+      const [seen, called] = [plain(el.innerText), plain(el.getAttribute('aria-label')!)];
+      if (seen && !called.startsWith(seen)) return `"${el.innerText}" is called "${el.getAttribute('aria-label')}"`;
+    }
+    return null;
+  });
+
 /** The orange action of the page, as far as it can be seen: under the bar at the head, and over the one at the foot. */
 async function firstAction(page: Page): Promise<string | null> {
   const found = await page.evaluate(() => {
@@ -904,7 +916,7 @@ const checks: Check[] = [
     story: 'p3-decisions/demo',
     width: 390,
     run: async (page, lang) => {
-      const add = page.getByRole('button', { name: pick(lang, 'A question to decide', 'سؤال للبتّ فيه'), exact: true });
+      const add = page.getByRole('button', { name: pick(lang, 'Add a question', 'إضافة سؤال'), exact: true });
       const named = page.getByRole('tooltip', { includeHidden: true });
       const lies = async (press: () => Promise<unknown>) => {
         await press();
@@ -929,7 +941,7 @@ const checks: Check[] = [
       await add.focus();
       if (await lies(() => page.keyboard.press('Enter'))) return 'the keyboard opens the panel under the name of what it pressed';
       const back = asWritten((await focused(page)).name);
-      if (back !== pick(lang, 'A question to decide', 'سؤال للبتّ فيه')) return `the keyboard is on "${back}" once the panel is shut`;
+      if (back !== pick(lang, 'Add a question', 'إضافة سؤال')) return `the keyboard is on "${back}" once the panel is shut`;
       return (await drawn()) ? null : 'its name isn’t drawn when the keyboard is back on it';
     },
   },
@@ -1244,7 +1256,7 @@ const checks: Check[] = [
     width: 1440,
     run: async (page, lang) => {
       const notes = page.getByRole('note');
-      const [opening, late] = [notes.filter({ hasText: pick(lang, 'Write it again', 'إعادة كتابتها') }), notes.filter({ hasText: pick(lang, 'The pack doesn’t say why it was late', 'لا تذكر الحزمة سبب التأخر') })];
+      const [opening, late] = [notes.filter({ hasText: pick(lang, 'Write it again', 'إعادة كتابتها') }), notes.filter({ hasText: pick(lang, 'The pack doesn’t say why', 'لا تذكر الحزمة سبب') })];
       await late.waitFor();
       const between = async () => {
         const [over, under] = [(await opening.boundingBox())!, (await late.boundingBox())!];
@@ -1510,7 +1522,7 @@ const checks: Check[] = [
     run: async (page, lang) => {
       const panel = page.getByRole('dialog');
       const open = () => page.getByRole('button', { name: pick(lang, 'Prepare another meeting', 'التحضير لاجتماع آخر') }).first().click();
-      const [day, called] = [panel.getByRole('textbox', { name: pick(lang, 'The day', 'اليوم') }), panel.getByRole('textbox', { name: pick(lang, 'What to call it, if you like', 'اسم للاجتماع، عند الحاجة') })];
+      const [day, called] = [panel.getByRole('textbox', { name: pick(lang, 'The day', 'اليوم') }), panel.getByRole('textbox', { name: pick(lang, 'What to call it (optional)', 'اسم للاجتماع (اختياري)') })];
       const team = panel.getByRole('button', { name: pick(lang, 'The team', 'الفريق'), exact: true });
       const said = panel.getByText(pick(lang, 'You wrote this earlier. It isn’t saved yet.', 'هذا ما كتبته من قبل، ولم يُحفظ بعد.'));
       await open();
@@ -1672,7 +1684,7 @@ const checks: Check[] = [
       const words = 'The list of interfaces from the hospital';
       await open();
       await days.nth(3).click();
-      await panel.getByRole('button', { name: pick(lang, 'Say what would help', 'ما الذي قد يساعد؟') }).click();
+      await panel.getByRole('button', { name: pick(lang, 'I need help', 'طلب مساعدة') }).click();
       await field.fill(words);
       await page.keyboard.press('Escape');
       await panel.waitFor({ state: 'hidden' });
@@ -1698,7 +1710,7 @@ const checks: Check[] = [
       await open();
       if (await chosen.count()) return 'a day is chosen before anybody chose one';
       await days.getByRole('radio').nth(1).click();
-      await panel.getByRole('button', { name: pick(lang, 'Say what would help', 'ما الذي قد يساعد؟') }).click();
+      await panel.getByRole('button', { name: pick(lang, 'I need help', 'طلب مساعدة') }).click();
       await field.fill(words);
       if ((await chosen.count()) !== 1) return 'the day that was chosen isn’t';
       await page.keyboard.press('Escape');
@@ -1861,17 +1873,53 @@ const checks: Check[] = [
     },
   },
   {
-    name: 'commitments: what waits behind a late piece is heard a row at a time, each name with how it stands and whose it is',
-    story: 'p3-commitments/holding',
+    name: 'commitments: what waits for a late piece opens under it, each heard with whose it is, and a button is heard with what it is about',
+    story: 'p3-waits/mine',
     width: 1440,
     run: async (page, lang) => {
-      const row = page.locator('main [role=group] [role=list]').getByRole('button', { name: /^Client review of the design/ });
-      if ((await row.count()) !== 1) return `${await row.count()} rows are called by it`;
-      const said = await page.locator('main').ariaSnapshot();
-      const once = pick(lang, 'Client review of the design. 10 days late, waits for Write the solution design document. Salma Rahman', 'Client review of the design. متأخر 10 أيام، بانتظار Write the solution design document. Salma Rahman');
-      const heard = asWritten(said).replace(/[\u2066-\u2069]/g, '');
-      if (!heard.includes(once)) return `it isn’t heard as "${once}"`;
-      return heard.split(pick(lang, '10 days late, waits', 'متأخر 10 أيام، بانتظار')).length === 2 ? null : 'how it stands is heard again apart from its name';
+      const main = page.locator('main');
+      const opener = main.getByRole('button', { name: pick(lang, /^19\stasks wait for this$/, /^19\sمهمة بانتظار هذا$/) });
+      await opener.focus();
+      await page.keyboard.press('Enter');
+      if ((await opener.getAttribute('aria-expanded')) !== 'true') return 'it doesn’t say that it is open';
+      const row = main.getByRole('listitem').getByRole('button', { name: /^Client review of the design,? Salma Rahman$/ });
+      if ((await row.count()) !== 1) return `${await row.count()} rows are called by the review and whose it is`;
+      const ask = main.getByRole('button', { name: pick(lang, /^Ask Yousef for a date: Write the solution design document$/, /^سؤال .?Yousef.? عن موعد الإنجاز: Write the solution design document$/) });
+      return (await ask.count()) === 1 ? null : `${await ask.count()} buttons are called by the question and what it is about`;
+    },
+  },
+  {
+    name: 'run: a letter to whoever the app can’t reach gives the keyboard back to its button, and once it went to what says so, and Undo to the button again',
+    story: 'p3-run/home',
+    width: 1440,
+    run: async (page, lang) => {
+      const main = page.locator('main');
+      const write = main.getByRole('button', { name: pick(lang, /^Write to Dana$/, /^رسالة إلى .?Dana.?$/) });
+      const letter = page.getByRole('dialog', { name: pick(lang, 'Message', 'رسالة'), exact: true });
+      const on = async () => asWritten((await focused(page)).name).replace(/[\u2066-\u2069]/g, '');
+      await write.focus();
+      await page.keyboard.press('Enter');
+      await letter.waitFor();
+      await page.keyboard.press('Escape');
+      await letter.waitFor({ state: 'detached' });
+      const back = pick(lang, 'Write to Dana', 'رسالة إلى Dana');
+      if ((await on()) !== back) return `closed, the keyboard is on "${await on()}"`;
+      await page.keyboard.press('Enter');
+      await letter.getByRole('button', { name: pick(lang, 'Open in your email', 'فتحها في بريدك'), exact: true }).press('Enter');
+      const sent = letter.getByRole('button', { name: pick(lang, 'Mark as sent', 'تأكيد الإرسال'), exact: true });
+      await sent.waitFor();
+      // A second press this soon was meant for what stood there before.
+      await page.waitForTimeout(700);
+      await sent.press('Enter');
+      const said = pick(lang, 'Wrote to Dana today', 'وُجّهت اليوم رسالة إلى Dana');
+      await main.getByText(said).waitFor({ timeout: 3000 }).catch(() => undefined);
+      await page.waitForTimeout(700);
+      if ((await on()) !== said) return `sent, the keyboard is on "${await on()}"`;
+      if (!(await main.getByRole('button', { name: pick(lang, /^Ask Yousef for a date$/, /^سؤال .?Yousef.? عن موعد الإنجاز$/) }).count())) return 'the question to Yousef is gone';
+      await main.getByRole('button', { name: pick(lang, 'Undo', 'تراجع'), exact: true }).press('Enter');
+      await write.waitFor({ timeout: 3000 }).catch(() => undefined);
+      await page.waitForTimeout(700);
+      return (await on()) === back ? null : `taken back, the keyboard is on "${await on()}"`;
     },
   },
   {
@@ -2314,7 +2362,7 @@ const checks: Check[] = [
       if (wrong) return wrong;
       const mute = rows.find((said) => said.split('. ').length < 3 || !/\d/.test(said.split('. ').slice(1).join()));
       if (!rows.length || mute !== undefined) return `of ${rows.length} rows one is heard as "${mute}"`;
-      const never = pick(lang, 'Done/Waiting/late', 'مكتملة/بانتظار غيرها/متأخر').split('/').find((state) => !rows.some((said) => said.includes(state)));
+      const never = pick(lang, 'Done/Waits for/late', 'مكتملة/بانتظار/متأخر').split('/').find((state) => !rows.some((said) => said.includes(state)));
       return never ? `no row is heard as "${never}"` : null;
     },
   },
@@ -2445,7 +2493,7 @@ const checks: Check[] = [
       await ways.nth(1).click();
       if ((await why.inputValue()) !== '') return `the second panel opened with "${await why.inputValue()}"`;
       await why.fill(words);
-      const unsaid = await answered(page, pick(lang, 'The answer is kept', 'حُفظ السبب'));
+      const unsaid = await answered(page, pick(lang, 'The answer is saved', 'حُفظ السبب'));
       if (unsaid) return unsaid;
       await page.waitForTimeout(700);
       if (!(await panel.count())) return 'the panel that was opened since is gone';
@@ -2551,6 +2599,32 @@ const checks: Check[] = [
       await main.getByRole('group', { name: pick(lang, 'Which paper', 'أي الورقتين') }).getByRole('button', { name: pick(lang, 'First email', 'أول رسالة'), exact: true }).click();
       await main.getByRole('button', { name: pick(lang, 'Only the email', 'الرسالة فقط'), exact: true }).waitFor();
       return (await main.getByRole('alert').count()) ? `the page of the email says: ${await main.getByRole('alert').first().innerText()}` : null;
+    },
+  },
+  {
+    name: 'one panel in the place of another: what went with the first never leaves the keyboard on the page under the second, where Escape isn’t the panel’s',
+    story: 'p3-team/corrected',
+    width: 1440,
+    run: async (page, lang) => {
+      const panel = page.getByRole('dialog');
+      await panel.getByRole('button', { name: pick(lang, /^Correct /, /^تصحيح بيانات /) }).click();
+      await panel.getByRole('textbox').first().fill('Zain Haddad');
+      // As a quick press on Undo in the message over it does, which goes with that press: the keyboard is nowhere while the button that saved still looks for a place.
+      await page.evaluate(() => {
+        const step = () => {
+          const at = document.activeElement;
+          if (at?.closest('[role="dialog"]') && at.matches('h2')) (at as HTMLElement).blur();
+          else requestAnimationFrame(step);
+        };
+        step();
+      });
+      await panel.getByRole('button', { name: pick(lang, 'Save', 'حفظ'), exact: true }).click();
+      await page.waitForFunction(() => document.activeElement !== document.body && !document.activeElement?.matches('button'), undefined, { timeout: 8000 });
+      const under = await page.evaluate(() => (document.activeElement?.closest('[role="dialog"]') ? null : document.activeElement?.textContent));
+      if (under !== null) return `the keyboard is on "${under}", under the panel`;
+      await page.keyboard.press('Escape');
+      await panel.waitFor({ state: 'detached', timeout: 3000 }).catch(() => undefined);
+      return (await panel.count()) ? 'Escape leaves the panel open' : null;
     },
   },
   {
@@ -2798,6 +2872,108 @@ const checks: Check[] = [
       },
     }),
   ),
+  {
+    name: 'archive: one signed copy still to come isn’t counted as kept, and stands over what is in place with the way to add it',
+    story: 'p4-archive/toCome',
+    width: 390,
+    run: async (page, lang) => {
+      const title = asWritten(await page.getByRole('heading', { level: 1 }).innerText()).replace(/\s+/g, ' ');
+      if (title !== pick(lang, 'Ready to archive, one signed copy still to come', 'المشروع جاهز للأرشفة، ولم تصل بعد نسخة موقَّعة واحدة')) return `the page says "${title}"`;
+      if (!(await page.getByText(pick(lang, '9 of 10 checks are in place', 'اكتمل 9 من 10 فحوص')).count())) return 'it isn’t 9 of 10';
+      const rows = page.getByRole('list', { name: pick(lang, 'Left open, with a reason', 'بقي مفتوحًا لسبب'), exact: true }).getByRole('listitem');
+      if ((await rows.count()) !== 1 || !(await rows.getByRole('button', { name: pick(lang, 'Add the signed copy', 'إضافة النسخة الموقَّعة') }).count())) return `${await rows.count()} stand over what is in place`;
+      const kept = await page.getByRole('list', { name: pick(lang, 'In place', 'مكتمل'), exact: true }).getByRole('listitem').count();
+      return kept === 9 ? null : `${kept} are in place`;
+    },
+  },
+  {
+    name: 'file: a scan opens on a phone where its writing begins, in an Arabic page too',
+    story: 'p4-file/scan',
+    width: 390,
+    run: async (page) => {
+      const picture = page.getByRole('main').getByRole('img').first();
+      await picture.waitFor();
+      // Its writing begins at 53 of 720 across, and it is made wider until that writing fills the phone.
+      await page.waitForFunction((el) => el!.getBoundingClientRect().width > 400, await picture.elementHandle(), { timeout: 4000 });
+      const { x, width } = (await picture.boundingBox())!;
+      const begins = x + (53 / 720) * width;
+      return begins > 8 && begins < 60 ? null : `its writing begins at ${Math.round(begins)}`;
+    },
+  },
+  {
+    name: 'lesson: made a risk in the words of whoever makes it, never in the lesson’s own, and the page keeps the keyboard at its answer',
+    story: 'p4-lesson/apart',
+    width: 1440,
+    run: async (page, lang) => {
+      const lesson = 'Hosting approval took seven weeks, not ten working days.';
+      const main = page.getByRole('main');
+      await main.getByRole('button', { name: pick(lang, 'Make it a risk', 'تحويله إلى خطر'), exact: true }).click();
+      const panel = page.getByRole('dialog');
+      const title = panel.getByRole('textbox').first();
+      const starts = await title.inputValue();
+      if (starts !== pick(lang, `It could happen here too: ${lesson}`, `قد يتكرر هنا: ${lesson}`)) return `it starts as "${starts}"`;
+      if (!(await panel.getByRole('textbox').nth(1).inputValue()).startsWith('Send the hosting form')) return 'the lesson’s advice isn’t what is done about it';
+      const add = panel.getByRole('button', { name: pick(lang, 'Add the risk', 'إضافة الخطر'), exact: true });
+      // The button says that it waits, and a press on it makes nothing.
+      await title.fill(lesson.toUpperCase().slice(0, -1));
+      await add.press('Enter');
+      const made = () => page.evaluate(() => document.documentElement.dataset.made ?? '');
+      if (await made()) return `it was made a risk called "${await made()}"`;
+      await title.fill('Hosting approval may take weeks longer than clause 4.1 gives');
+      await add.click();
+      await panel.waitFor({ state: 'detached', timeout: 3000 });
+      if ((await made()) !== 'Hosting approval may take weeks longer than clause 4.1 gives') return `it was made a risk called "${await made()}"`;
+      await page.waitForFunction(() => document.activeElement !== document.body, null, { timeout: 3000 });
+      const says = asWritten(await main.innerText());
+      return says.includes(pick(lang, 'A draft of the risk waits in Risks', 'مسودة الخطر في «المخاطر»')) ? null : 'the page doesn’t say what became of it';
+    },
+  },
+  {
+    name: 'lesson: pressed in the list of them on All my projects, it is made a risk in a panel that leads back there, and the list is there again at its answer',
+    story: 'p1-all/day',
+    width: 1440,
+    run: async (page, lang) => {
+      const all = pick(lang, 'From earlier projects', 'من مشاريع سابقة');
+      const risk = pick(lang, 'Make it a risk', 'تحويله إلى خطر');
+      const list = page.getByRole('dialog', { name: all, exact: true });
+      const panel = page.getByRole('dialog', { name: risk, exact: true });
+      await page.getByRole('main').getByRole('button', { name: lang === 'ar' ? /^درسان آخران/ : /^Two more/ }).click();
+      await list.getByRole('button', { name: risk, exact: true }).first().click();
+      await panel.getByRole('textbox').first().waitFor({ timeout: 3000 });
+      await panel.getByRole('button', { name: all, exact: true }).click();
+      await list.getByRole('button', { name: risk, exact: true }).first().click();
+      await panel.getByRole('textbox').first().fill('The test data may come later than the design needs it');
+      await panel.getByRole('button', { name: pick(lang, 'Add the risk', 'إضافة الخطر'), exact: true }).click();
+      const told = pick(lang, 'Now a risk', 'أصبح خطرًا مسجّلًا');
+      await list.getByText(told, { exact: true }).waitFor({ timeout: 3000 });
+      await page.waitForFunction((words) => document.activeElement?.textContent === words, told, { timeout: 3000 }).catch(() => null);
+      const on = await focused(page);
+      return on.name === told ? null : `the keyboard is at "${on.name.slice(0, 60)}"`;
+    },
+  },
+  ...['p4-lesson/riskHere', 'p4-knowledge/offered', 'p4-pack/gone', 'p4-pack/list'].map((story) => ({
+    name: `names: what a press is called starts with the words that stand on it, in ${story}`,
+    story,
+    width: 1440,
+    run: misnamed,
+  })),
+  {
+    name: 'lesson: its advice goes into the risk that is here already, after what that says, and one Undo takes both back',
+    story: 'p4-lesson/riskHere',
+    width: 1440,
+    run: async (page, lang) => {
+      const [before, advice] = ['Layla asks the client’s IT office for a date.', 'Send the hosting form'];
+      const panel = page.getByRole('dialog');
+      await panel.getByRole('button', { name: lang === 'ar' ? /^إضافة النصيحة إليه: / : /^Add the advice to it: / }).click();
+      await panel.waitFor({ state: 'detached', timeout: 3000 });
+      const response = () => page.evaluate(() => document.documentElement.dataset.response ?? '');
+      if (!(await response()).startsWith(`${before}\n${advice}`)) return `the risk says "${await response()}"`;
+      if (!asWritten(await page.getByRole('main').innerText()).includes(pick(lang, 'Kept for this project', 'محفوظ لهذا المشروع'))) return 'the lesson isn’t kept for this project';
+      await page.getByRole('button', { name: pick(lang, 'Undo', 'تراجع') }).first().click();
+      await page.waitForFunction((was) => document.documentElement.dataset.response === was, before, { timeout: 3000 }).catch(() => null);
+      return (await response()) === before ? null : `after Undo the risk says "${await response()}"`;
+    },
+  },
   {
     name: 'file: who may see it isn’t written over unseen when a colleague changed it while the panel was open, and what stands can be taken',
     story: 'p4-file/readersMeanwhile',

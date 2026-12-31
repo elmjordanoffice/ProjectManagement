@@ -1,9 +1,8 @@
-import { useId, useState } from 'react';
 import type { ReadinessItem } from '@almodeer/domain';
 import { interpolate, readinessTodo, stagesPageWords } from '@almodeer/i18n';
-import { Go, LeadFoot, LeadLine, NotSaved, Second, Tile, Unfolds, useLook, Words } from '../kit';
+import { Act, Acts, Go, LeadFoot, LeadLine, NotSaved, Second, Third, Tile, Unfolds, useLook, Words } from '../kit';
 import { useSaving } from '../lib/useSaving';
-import { Asked } from './CheckRow';
+import { Asked, useAsking } from './CheckRow';
 import { Moved, type Onward } from './Onward';
 import { useRows, type ChecksOf } from './useRows';
 
@@ -11,38 +10,53 @@ import { useRows, type ChecksOf } from './useRows';
 export function LeadCheck({ item, size, ...of }: ChecksOf & { item: ReadinessItem; size: 'lead' | 'full' }) {
   const { locale } = useLook();
   const w = stagesPageWords(locale);
-  const id = useId();
-  const { name, why, note, way, more, marks, onMark, landing, opens } = useRows(of)(item);
-  const [asking, setAsking] = useState(!!opens);
+  const { name, why, note, way, more, also, marks, onMark, landing, opens } = useRows(of)(item);
+  const { id, open, answers, close } = useAsking(name, marks, landing, opens);
   const making = useSaving();
-  const both = marks.length > 1;
-  const mark = marks.length ? { onPress: () => setAsking(!asking), opens: { id, open: asking }, landing, said: interpolate(both ? w.markSaid : w.outSaid, { check: name }) } : null;
-  const says = both ? w.mark : w.out;
+  // Where nothing else settles it, the first answer is the page's one action, until its question stands open and keeping it is.
+  const leads = way || open ? null : answers[0];
   return (
     <Tile tone="lead" size={size}>
       <LeadLine words={readinessTodo(locale, item)} />
-      <Words tone="mute" style={{ marginTop: 10 }}>
-        {why}
-      </Words>
+      {why ? (
+        <Words tone="mute" style={{ marginTop: 10 }}>
+          {why}
+        </Words>
+      ) : null}
       {note ? (
         <Words as="note" tone="mute" record="whole" style={{ marginTop: 6 }}>
           {note}
         </Words>
       ) : null}
       {more}
+      {also ? (
+        <Acts>
+          <Act small href={also.href}>
+            {also.words}
+          </Act>
+        </Acts>
+      ) : null}
       <LeadFoot>
         {way ? (
           <Go arrow said={interpolate(w.waySaid, { way: way.words, check: name })} waiting={making.busy} {...('href' in way ? { href: way.href } : { onPress: () => making.save(way.makes) })}>
             {way.words}
           </Go>
-        ) : mark && !asking ? (
-          <Go {...mark}>{says}</Go>
+        ) : leads ? (
+          <Go {...leads.press}>{leads.words}</Go>
         ) : null}
-        {mark && (way || asking) ? <Second {...mark}>{says}</Second> : null}
+        {answers.map((answer, i) => {
+          if (answer === leads) return null;
+          const Quiet = way && i ? Third : Second;
+          return (
+            <Quiet key={answer.as} {...answer.press}>
+              {answer.words}
+            </Quiet>
+          );
+        })}
       </LeadFoot>
       {making.error && way && 'why' in way ? <NotSaved error={making.error} why={way.why(making.error)} /> : null}
-      <Unfolds open={asking && marks.length > 0} id={id} style={{ marginTop: 16, maxWidth: 520 }}>
-        <Asked main={!way} name={name} about={landing} offered={marks} onMark={onMark} opens={opens === 'ask' ? undefined : opens} />
+      <Unfolds open={!!open} id={id} style={{ marginTop: 16, maxWidth: 520 }}>
+        {open ? <Asked key={open} main={!way} as={open} about={landing} onMark={onMark} onKept={close} /> : null}
       </Unfolds>
     </Tile>
   );

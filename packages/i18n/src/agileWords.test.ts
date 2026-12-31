@@ -8,6 +8,7 @@ import {
   burndownListRows,
   burndownTextEquivalent,
   burndownTitle,
+  onTheWayText,
   countedInItemsText,
   countPhrase,
   doneOfText,
@@ -92,6 +93,17 @@ describe('the burndown on 10 March 2027', () => {
   it('says what was added after the start, and the whole chart in words', () => {
     expect(both((l) => burndownAddedLabel(l, 2, '2027-03-03'))).toEqual(['+2 added 3 Mar', '+2 بعد البدء · 3 مارس']);
     expect(plain(burndownTextEquivalent('en', SPRINT4, '2027-03-10'))).toBe('Sprint 4: started with 19 points; 2 points added on 3 March 2027; 9 points left on 10 March 2027; 2 working days to go.');
+  });
+
+  it('says once, beside the count, what came in on the way, with its verb in Arabic, and nothing when nothing did', () => {
+    expect([1, 2, 4, 11].map((n) => both((l) => onTheWayText(l, 'points', n) ?? ''))).toEqual([
+      ['1 point was added on the way', 'أُضيفت نقطة واحدة في أثناء الدورة'],
+      ['2 points were added on the way', 'أُضيفت نقطتان في أثناء الدورة'],
+      ['4 points were added on the way', 'أُضيفت 4 نقاط في أثناء الدورة'],
+      ['11 points were added on the way', 'أُضيفت 11 نقطة في أثناء الدورة'],
+    ]);
+    expect([1, 2, 4, 11].map((n) => onTheWayText('ar', 'items', n))).toEqual(['أُضيف بند واحد في أثناء الدورة', 'أُضيف بندان في أثناء الدورة', 'أُضيفت 4 بنود في أثناء الدورة', 'أُضيف 11 بندًا في أثناء الدورة']);
+    expect(onTheWayText('en', 'points', 0)).toBeNull();
   });
 
   it('words its last day, nothing left, past its last day and closed, and counts items when it must', () => {
@@ -236,7 +248,7 @@ describe('"Since you last looked" and readiness', () => {
       'أُعيد: «Pay on pick-up or online». The card payment step is missing.',
     ]);
     expect(both((l) => agileSinceLineText(l, { kind: 'client_reordered', count: 2 }))).toEqual(['2 shared items were reordered.', 'أُعيد ترتيب بندين مشارَكين.']);
-    expect(both((l) => agileSinceLineText(l, { kind: 'rule_changed', on: '2027-03-10', version: 2 }))).toEqual(['How the status is set changed on 10 March 2027: version 2 of the rule.', 'تغيّرت طريقة تحديد الحالة في 10 مارس 2027: النسخة 2 من القاعدة.']);
+    expect(both((l) => agileSinceLineText(l, { kind: 'rule_changed', on: '2027-03-10', version: 2 }))).toEqual(['The rule that sets the status changed.', 'تغيّرت القاعدة التي تحدد الحالة.']);
     expect(plain(agileSinceLineText('en', { kind: 'newly_shared', what: 'release', name: 'Release 1' }))).toBe('Shared with you: Release 1 and the items in it.');
   });
 

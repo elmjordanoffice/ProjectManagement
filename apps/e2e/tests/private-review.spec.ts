@@ -1,6 +1,5 @@
-import { en } from '@almodeer/i18n';
 import { expect, test, type Page } from '@playwright/test';
-import { DEMO, USERS, drawn, expectAccessible, expectDemo, presetLook, setLanguage, signInAs, trpc, trpcStatus, openPrivate } from './helpers';
+import { DEMO, USERS, drawn, expectAccessible, expectDemo, notShared, presetLook, setLanguage, signInAs, trpc, trpcStatus, openPrivate } from './helpers';
 import { moveDay } from './wadi-ghaim';
 
 /**
@@ -44,7 +43,7 @@ test('F8: what is private to Layla opens the review that waits to be read, which
   await expect(page).toHaveURL(new RegExp(`/today/review/${await reviewOf(page, DESIGN)}$`));
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(DESIGN);
   await expect(page.getByRole('heading', { level: 2, name: /^It passed its date\s*3 days ago$/ })).toBeVisible();
-  await expect(main.getByText('Due 7 March, looking back to 21 January', { exact: true })).toBeVisible();
+  await expect(main.getByText('Your review. Due 7 March, looking back to 21 January', { exact: true })).toBeVisible();
   await expect(main.getByText('Only you can see this', { exact: true })).toBeVisible();
   // One drawing of the first signs: a check-in of At risk 22 days after its date, and for each of the other four that no sign came and how late it is.
   await expect(page.getByRole('heading', { level: 2, name: 'When the first sign came' })).toBeVisible();
@@ -157,7 +156,7 @@ test('F8: Hana has no way to a review, the page is not theirs, and a direct call
   await expect(main.getByRole('button', { name: 'Prepare another meeting', exact: true })).toBeVisible();
   await expect(main.getByRole('button', { name: 'Private to you', exact: true })).toHaveCount(0);
   await page.goto('/today/review');
-  await expect(page.getByRole('heading', { level: 1, name: en.common.notFound })).toBeVisible();
+  await expect(notShared(page)).toBeVisible();
   await expect(main).not.toContainText(DESIGN);
   expect(await trpc<unknown[]>(page.request, 'privateReview.list', { projectId: DEMO.project }, 'query')).toEqual([]);
   expect(await trpc<unknown>(page.request, 'privateReview.next', { projectId: DEMO.project }, 'query')).toBeNull();

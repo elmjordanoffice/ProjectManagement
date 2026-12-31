@@ -102,7 +102,7 @@ describe('the day something was done', () => {
   it('is the same in the status, One Today, the plan and the closure pack', async () => {
     const said = await goLiveDone();
     expect(said).toMatchObject({ status: { on: '2026-10-28', days: 28 }, today: { on: '2026-10-28', days: 28 }, keyDate: '2026-10-28', task: '2026-10-28' });
-    expect(said.pack).toContain('done on 28 October 2026; accepted in Almodeer on 3 November 2026');
+    expect(said.pack).toContain('delivered on 28 October 2026, 28 days after its contract date; accepted on 3 November 2026 by ');
   });
 
   it('is the same in a report, which never gives the planned day of what is done', async () => {
@@ -151,7 +151,7 @@ describe('the day something was done', () => {
       await set(null, other.id);
       const said = await goLiveDone();
       expect(said).toMatchObject({ status: { on: null, days: null }, today: { on: null, days: null }, keyDate: null, task: null });
-      expect(said.pack).toMatch(/^Go-live: due 30 September 2026 \(Clause 4\.3\); done; /);
+      expect(said.pack).toMatch(/^Go-live: due 30 September 2026 \(Clause 4\.3\); delivered\.$/);
       expect(said.planned).toMatch(/^2026-/);
     } finally {
       await set(goLive.done, goLive.id);
@@ -256,7 +256,7 @@ describe('a contract date', () => {
       const row = (await p.api('omar').sponsor.home.query({ projectId: p.ids.qpp })).milestones.find((m) => m.name === NAME)!;
       return [contractDateText('en', { due: health.date!, other: health.other ?? null }), contractDateText('en', { due: row.due!, other: row.other })];
     };
-    const open = 'due 15 June or 22 June 2027; the contract gives two dates';
+    const open = 'due 15 or 22 June 2027; the contract gives two dates';
     expect(await both()).toEqual([open, open]);
     const row = (await layla.plan.get.query({ projectId: p.ids.qpp })).tasks.find((t) => t.name === NAME)!;
     const settled = await layla.plan.updateTask.mutate({ taskId: row.id, version: row.version, altDeadline: null });

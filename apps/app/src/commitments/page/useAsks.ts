@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { CommitmentPageWords } from '@almodeer/i18n';
 import { useLook, useTell } from '../../kit';
+import { kept, keptKey } from '../../lib/kept';
 import { useTRPC, useTRPCClient } from '../../lib/trpc';
 import { useDid } from '../../state/history';
 import { useSession } from '../../state/session';
@@ -10,6 +11,14 @@ import type { Asks } from './asks';
 import type { Pieces } from './view';
 
 const together = (ids: readonly string[]) => [...ids].sort().join(' ');
+
+/** Which owners were asked for a day already, as whoever runs the project reads it. */
+export function useAskedForDate() {
+  const trpc = useTRPC();
+  const { project } = useSession();
+  const manages = useManages();
+  return useQuery(trpc.notHeard.askedForDate.queryOptions({ projectId: project?.id ?? '' }, { enabled: manages && !!project }));
+}
 
 /** Asking the owners of late work for a day, for the project manager and the co-manager. Null for anyone else, and on an archived project. */
 export function useAsks(w: CommitmentPageWords, pieces: Pieces): Asks | null {
@@ -20,15 +29,17 @@ export function useAsks(w: CommitmentPageWords, pieces: Pieces): Asks | null {
   const { m } = useLook();
   // The Undo beside what was asked in this visit is the history's own step; any other ask of today is taken back by itself.
   const steps = useRef(new Map<string, () => void>());
-  const { project } = useSession();
+  const { me, project } = useSession();
   const manages = useManages();
   const projectId = project?.id ?? '';
-  const askedFor = useQuery(trpc.notHeard.askedForDate.queryOptions({ projectId }, { enabled: manages && !!project }));
+  /** The server keeps that they were asked, and on which day; that it was by a letter is kept here, with that day. */
+  const letterOf = (id: string) => keptKey(me.user.id, projectId, `wrote.${id}`);
+  const askedFor = useAskedForDate();
   // What it failed with is said beside the button that was pressed, and what was asked is read again before the press ends.
-  const kept = { meta: { saysWhy: true }, onSuccess: () => askedFor.refetch() };
-  const ask = useMutation(trpc.notHeard.askForDate.mutationOptions(kept));
+  const says = { meta: { saysWhy: true }, onSuccess: () => askedFor.refetch() };
+  const ask = useMutation(trpc.notHeard.askForDate.mutationOptions(says));
   const takeBack = useMutation({
-    ...kept,
+    ...says,
     mutationFn: ({ answerIds }: { taskIds: string[]; answerIds: string[] }) => client.notHeard.takeBack.mutate({ projectId, answerIds }),
   });
   if (!manages || project?.archivedOn) return null;
@@ -36,22 +47,25 @@ export function useAsks(w: CommitmentPageWords, pieces: Pieces): Asks | null {
   const failed = [ask, takeBack].find((q) => q.isError);
   const standing = new Map((askedFor.data ?? []).map((a) => [a.taskId, a]));
   return {
-    asked: new Map([...standing].map(([id, a]) => [id, { on: a.askedOn, mayTakeBack: a.answerId !== null }])),
+    asked: new Map([...standing].map(([id, a]) => [id, { on: a.askedOn, mayTakeBack: a.answerId !== null, wrote: kept.get(letterOf(id)) === a.askedOn }])),
     waiting: ask.isPending ? ask.variables.taskIds : [],
     failed: failed ? { ids: failed.variables!.taskIds, error: failed.error } : null,
-    ask: (ids, inPerson) => {
+    ask: (ids, how) => {
       if (!project || busy) return;
       takeBack.reset();
-      const input = { projectId, taskIds: [...ids], inPerson };
+      const input = { projectId, taskIds: [...ids], inPerson: how !== 'here' };
+      for (const id of ids) kept.set(letterOf(id), how === 'letter' ? pieces.today : null);
       void ask.mutateAsync(input).then(
-        ({ asked, answerIds }) => {
+        ({ asked: reached, answerIds }) => {
+          // Named in the order of the button that was pressed, as the page beside it names them.
+          const asked = ids.filter((id) => reached.includes(id));
           if (asked.length === 0) return;
           // Asked again after an Undo, it is another ask: the next Undo takes that one back.
           let written = answerIds;
           const again = async () => {
             written = (await ask.mutateAsync(input)).answerIds;
           };
-          const words = w.asked([...new Set(asked.flatMap((id) => pieces.byId.get(id)?.owners.map((o) => o.name) ?? []))]);
+          const words = (how === 'letter' ? w.wroteTo : w.asked)([...new Set(asked.flatMap((id) => pieces.byId.get(id)?.owners.map((o) => o.name) ?? []))]);
           tell(words);
           steps.current.set(together(asked), did(words, () => takeBack.mutateAsync({ taskIds: asked, answerIds: written }), again));
         },

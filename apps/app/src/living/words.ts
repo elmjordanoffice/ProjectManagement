@@ -4,7 +4,7 @@
  * date comes from; and a rule as a sentence. Everything here only words what code computed.
  */
 import { weekdayOf, type CalendarRow, type DueRule, type Occurrence, type Offset, type SourceLabel } from '@almodeer/domain';
-import { contractSource, deliveredText, doneText, formatDate, formatMoneyMinor, intlTag, interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
+import { clauseLabel, contractSource, dayOffText, deliveredText, doneText, formatDate, formatMoneyMinor, intlTag, interpolate, listFormat, pluralise, type Locale, type Messages } from '@almodeer/i18n';
 
 /** A calendar date as words with its weekday: "Wednesday 24 March 2027". */
 export function fullDay(locale: Locale, iso: string): string {
@@ -38,27 +38,28 @@ export function workingDaysWords(locale: Locale, m: Messages, weekdays: readonly
 
 /** "6.2 and B.3", "15 June 2027 or 22 June 2027": a list joined as the language joins one. */
 export function listOf(locale: Locale, items: readonly string[], type: 'conjunction' | 'disjunction'): string {
-  if (typeof Intl.ListFormat === 'function') return new Intl.ListFormat(intlTag(locale), { style: 'long', type }).format([...items]);
-  return items.join(locale === 'ar' ? '، ' : ', ');
+  return listFormat(intlTag(locale), type).format(items);
 }
 
 /**
  * The date of an occurrence in words. A disputed date lists every candidate with its clause, and the
  * annex it is in when it is not the main agreement, joined by "or", because code never picks one:
  * "15 June 2027 (clause 4.3) or 22 June 2027 (Annex B, B.2), not settled". A date on a
- * non-working day says so and is never moved.
+ * non-working day says so and is never moved: "15 May 2027 (a Saturday, so by 13 May)" where our work is due on it.
  */
-export function occurrenceWords(locale: Locale, m: Messages, o: Pick<Occurrence, 'on' | 'candidates' | 'nonWorking'>): string | null {
+export function occurrenceWords(locale: Locale, m: Messages, o: Pick<Occurrence, 'on' | 'candidates' | 'nonWorking'> & Partial<Pick<Occurrence, 'off'>>): string | null {
   if (o.candidates && o.candidates.length > 1) {
     const each = o.candidates.map((c) => {
       const date = longDay(locale, c.date);
       const flagged = c.nonWorking ? `${date} ${nonWorkingWords(locale, m, c.date)}` : date;
-      if (c.document) return interpolate(c.clause ? m.dates.candidateIn : m.dates.candidateInDocument, { date: flagged, document: c.document, clause: c.clause ?? '' });
+      if (c.document) return interpolate(c.clause ? m.dates.candidateIn : m.dates.candidateInDocument, { date: flagged, document: clauseLabel(locale, c.document), clause: c.clause ?? '' });
       return c.clause ? interpolate(m.dates.candidate, { date: flagged, clause: c.clause }) : interpolate(m.dates.candidateNoClause, { date: flagged });
     });
     return interpolate(m.dates.disputed, { dates: listOf(locale, each, 'disjunction') });
   }
   if (!o.on) return null;
+  const { off } = o;
+  if (off) return dayOffText(locale, off, { day: (on) => longDay(locale, on), near: (on) => formatDate(locale, on, 'dayMonth') });
   const words = fullDay(locale, o.on);
   return o.nonWorking ? `${words} ${nonWorkingWords(locale, m, o.on)}` : words;
 }

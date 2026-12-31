@@ -18,12 +18,22 @@ export interface Letter {
   body: string;
 }
 
-export function useLetter(key: string, letter: Letter): { button: (as: Pick<MessageButtonProps, 'name' | 'as' | 'wide' | 'small'>) => ReactNode; panel: ReactNode } {
+/** For a page whose own press opens the letter, in the place of the button that is drafted, read and sent here. */
+export interface LetterOpened {
+  open: boolean;
+  onOpen: (open: boolean) => void;
+  /** What stands under the letter: another way to say the same, or another to write to. */
+  under?: ReactNode;
+}
+
+/** `onSent`: what else is true once somebody has said that it went. */
+export function useLetter(key: string, letter: Letter, onSent?: () => void, by?: LetterOpened): { button: (as: Pick<MessageButtonProps, 'name' | 'as' | 'wide' | 'small'>) => ReactNode; panel: ReactNode; /** It is being read, in the place of whatever panel its button is in. */ reading: boolean } {
   const place = useKeptKey(`letter.${key}`);
   const written = JSON.stringify([letter.subject, letter.body]);
   const [mine, setMine] = useState<{ from: string; subject: string; body: string } | null>(null);
   const [sent, setSent] = useState(() => kept.get(place));
-  const [open, setOpen] = useState(false);
+  const [read, setRead] = useState(false);
+  const [open, setOpen] = by ? [by.open, by.onOpen] : [read, setRead];
   const [mailed, setMailed] = useState(false);
   // What was changed in a letter goes once its records say something else.
   const draft = mine?.from === written ? mine : null;
@@ -32,17 +42,18 @@ export function useLetter(key: string, letter: Letter): { button: (as: Pick<Mess
     kept.set(place, as);
     setSent(as);
   };
-  const read = () => {
+  const onRead = () => {
     setMine({ from: written, subject, body });
     setOpen(true);
   };
   return {
+    reading: open,
     button: (as) => (
       <MessageButton
         {...as}
         step={sent === written ? 'sent' : draft ? 'drafted' : 'none'}
-        onDraft={read}
-        onRead={read}
+        onDraft={onRead}
+        onRead={onRead}
         onUndo={() => {
           keep(null);
           setMailed(false);
@@ -67,8 +78,11 @@ export function useLetter(key: string, letter: Letter): { button: (as: Pick<Mess
         onSent={() => {
           keep(written);
           setOpen(false);
+          onSent?.();
         }}
-      />
+      >
+        {by?.under}
+      </MessagePanel>
     ),
   };
 }

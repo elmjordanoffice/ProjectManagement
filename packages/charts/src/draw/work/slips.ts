@@ -1,11 +1,11 @@
 import { most } from '@almodeer/tokens';
-import { diamond, touching } from '../marks';
+import { contractDay, diamond, touching } from '../marks';
 import { across, dashes, dayScale, type Shape } from '../shapes';
 import { monthAxis, sizeIn, todayMark, type WorkPlace, type WorkRoom } from './room';
 
 /**
  * What the contract promised and where each date lands: a row a date, its words over its own line, and one calendar for
- * all of them, so the length of every slip can be compared. The contract's diamond is whole, or two while it gives two
+ * all of them, so the length of every slip can be compared. The contract's day stands across it, or two while it gives two
  * dates; the days between it and the landing are red and dashed; a date that was met stands solid on its day. One that was
  * delivered and waits stands on its day as an outline, with ink from the date promised: how late it was is over.
  */
@@ -67,12 +67,12 @@ export function laySlips(room: WorkRoom, { today, rows: all, monthName }: SlipsD
     const promised = [due, ...(second === null || touching(due, second, 2) ? [] : [second])];
     if (row.met !== null) {
       const met = days.at(row.met);
-      over.push(...promised.filter((x) => !touching(x, met, r)).flatMap((x) => diamond('promised', x, y, { r })), ...diamond('met', met, y, { r: MARK }));
+      over.push(...promised.filter((x) => !touching(x, met, r)).map((x) => contractDay(x, y)), ...diamond('met', met, y, { r: MARK }));
     } else if (row.delivered != null) {
       const on = days.at(row.delivered);
       const from = second !== null && row.delivered > row.or! ? second : due;
       if (on - from > 2 * r) over.push({ d: across(from + r, on - r, y), line: 'ink', width: 3 });
-      over.push(...promised.filter((x) => !touching(x, on, r)).flatMap((x) => diamond('promised', x, y, { r })), ...diamond('promised', on, y, { r: MARK }));
+      over.push(...promised.filter((x) => !touching(x, on, r)).map((x) => contractDay(x, y)), ...diamond('promised', on, y, { r: MARK }));
     } else {
       if (row.lands !== null) {
         const lands = days.at(row.lands);
@@ -80,7 +80,7 @@ export function laySlips(room: WorkRoom, { today, rows: all, monthName }: SlipsD
         if (late) over.push(...dashes(Math.max(row.due < today ? now + 4 : 0, (row.or !== null && row.lands > row.or ? second! : due) + 10), lands - 10, y, [6, 4], { line: 'late', width: 3 }));
         if (!promised.some((x) => touching(x, lands, 4))) over.push(...diamond('forecast', lands, y, { r: MARK, tone: late ? 'late' : 'ink' }));
       }
-      over.push(...promised.flatMap((x) => diamond('promised', x, y, { r })));
+      over.push(...promised.map((x) => contractDay(x, y)));
     }
     y += 26;
   }

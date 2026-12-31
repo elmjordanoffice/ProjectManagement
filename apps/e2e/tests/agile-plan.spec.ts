@@ -161,7 +161,7 @@ test('a top-level row of a Mixed project runs in sprints from its task sheet, wi
   const panel = await openTask(page, 'Pharmacy kiosk pilot');
   await panel.getByRole('button', { name: /^Runs in sprints\b/ }).click();
   const part = panel.getByTestId('runs-in-sprints');
-  await expect(part.getByText('On the Schedule it is one block of its planned sprints, and its stories and bugs are planned on the backlog.')).toBeVisible();
+  await expect(part.getByText('It lasts as long as its planned sprints, and its stories and bugs are planned on the backlog.')).toBeVisible();
   await part.getByRole('button', { name: 'Planned sprints: higher' }).click();
   await expect(part.getByText('2 sprints', { exact: true })).toBeVisible();
   await expectAccessible(page);
@@ -210,7 +210,7 @@ test('“Add sprints until {date}” lays planned sprints back to back on a proj
     const page = await open(browser, 'layla', '/run/sprint/next', { on: sprints, look });
     await page.getByRole('button', { name: ar ? 'إضافة دورات' : 'Add sprints' }).click();
     const sheet = page.getByRole('dialog', { name: ar ? 'إضافة دورات' : 'Add sprints' });
-    await expect(sheet.getByText(ar ? 'لم تُرتَّب أي دورة بعد، وتبدأ الأولى مع أول أسبوع يبدأ اليوم أو بعده.' : 'No sprint is laid out yet; the first starts with the first week that begins on or after today.')).toBeVisible();
+    await expect(sheet.getByText(ar ? /^تبدأ الدورة\s1 في الأحد، 14\sمارس\s2027\. / : /^Sprint\s1 starts on Sunday, 14\sMarch\s2027\. /)).toBeVisible();
     await sheet.getByRole('textbox', { name: ar ? 'حتى' : 'Until' }).fill('2027-04-30');
     await sheet.getByRole('textbox', { name: ar ? 'حتى' : 'Until' }).press('Tab');
     // Above the button, how many sprints it adds and where the first and last fall.
@@ -219,12 +219,12 @@ test('“Add sprints until {date}” lays planned sprints back to back on a proj
     );
     await expectAccessible(page);
     if (!ar) {
-      await sheet.getByRole('button', { name: 'Add sprints until 30 Apr 2027' }).click();
+      await sheet.getByRole('button', { name: 'Add 4 sprints' }).click();
       await expect(page.getByText('4 sprints added.')).toBeVisible();
       await expect(page.getByRole('heading', { name: 'Plan Sprint 1' })).toBeVisible();
-      // Asked for more, the sheet says where the last one ends.
+      // Asked for more, the sheet says which comes next and when.
       await more(page, 'Add sprints until a date');
-      await expect(page.getByRole('dialog', { name: 'Add sprints' }).getByText('The last sprint laid out ends on 6 May 2027; the next starts with the week after it.')).toBeVisible();
+      await expect(page.getByRole('dialog', { name: 'Add sprints' }).getByText(/^Sprint\s5 starts on Sunday, 9\sMay\s2027\. /)).toBeVisible();
     }
     await page.context().close();
   }
@@ -279,9 +279,9 @@ test('a client report leaves the releases’ likely dates out until added, flagg
     await expectAccessible(page);
     await add.click();
     const panel = page.getByRole('dialog', { name: ar ? 'إضافة جزء' : 'Add a part' });
-    // Offered among what comes of the sprints, and said to be ours alone.
+    // Offered among what comes of the sprints, and said to be ours alone: on its row, or once of all that may be added.
     const offered = panel.getByRole('list', { name: ar ? 'من العمل على دورات' : 'From the work in sprints' }).getByRole('listitem').filter({ hasText: likely });
-    await expect(offered).toContainText(ar ? 'لنا وحدنا' : 'Ours alone');
+    await expect(offered.getByText(ar ? 'لنا وحدنا' : 'Ours alone', { exact: true }).or(panel.getByText(ar ? /^هذه لنا وحدنا\./ : /^These are ours alone\./))).toBeVisible();
     await expectAccessible(page);
     if (!ar) {
       await offered.getByRole('button').click();

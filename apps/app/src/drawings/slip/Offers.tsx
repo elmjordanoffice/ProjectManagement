@@ -54,7 +54,7 @@ export function Offers({ onOpen, ...of }: OffersProps) {
                     <>
                       {option.moves ? <Bits as="note" strong="500" of={option.moves} /> : null}
                       <Words as="note" tone="mute">
-                        {words.fixed}
+                        {option.fixed}
                       </Words>
                     </>
                   ) : (
@@ -63,7 +63,7 @@ export function Offers({ onOpen, ...of }: OffersProps) {
                 </View>
                 {!ends ? null : option.stays ? (
                   <View style={{ width: both }}>
-                    <Stays moves={change?.moves} />
+                    <Stays moves={change?.moves} fixed={option.fixed} />
                   </View>
                 ) : (
                   bases.map((basis) => {

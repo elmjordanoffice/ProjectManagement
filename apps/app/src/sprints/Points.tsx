@@ -89,12 +89,8 @@ export function LeftDrawing({ b, w, today, endsOn, scale, told = false }: { b: B
   const data = burnDataOf(b);
   const gap = b.now === null || b.ideal === null ? 0 : Math.round(b.now - b.ideal);
   const behind = gap === 0 ? null : w.count((gap > 0 ? w.left.behind : w.left.ahead)[b.unit], Math.abs(gap));
-  if (b.case === 'no_items' || b.case === 'not_started')
-    return (
-      <Drawn name={title} rows={[]}>
-        <Note>{b.case === 'no_items' ? w.left.noItems : said}</Note>
-      </Drawn>
-    );
+  // A sprint with nothing in it, or one that hasn't started, has a page that says so.
+  if (b.case === 'no_items' || b.case === 'not_started') return null;
   const words = (key: string): ReactNode => {
     const [kind, at] = key.split(':') as [string, string | undefined];
     if (kind === 'mark')
@@ -123,7 +119,7 @@ export function LeftDrawing({ b, w, today, endsOn, scale, told = false }: { b: B
     if (kind === 'left')
       return (
         <Words as="note" weight="600" piece>
-          {w.fill(w.left.left, { n: w.n(b.now ?? 0) })}
+          {w.fill(w.left.left, { n: w.n(b.now ?? b.left.at(-1)?.left ?? 0) })}
         </Words>
       );
     if (kind === 'gap' && behind)
@@ -180,7 +176,7 @@ export interface PastBar {
 
 /** What each sprint finished, in the outline of what was planned. A bar opens its sprint. */
 export function PastDrawing({ bars, average, unit, w, scale, most = 460 }: { bars: readonly PastBar[]; average: number | null; unit: CountUnitWord; w: SprintPageWords; scale: PointsScale; most?: number }) {
-  const { locale, scale: text } = useLook();
+  const { locale } = useLook();
   const roomOf = useWorkRoom();
   if (!bars.length)
     return (
@@ -189,6 +185,7 @@ export function PastDrawing({ bars, average, unit, w, scale, most = 460 }: { bar
       </Drawn>
     );
   const closed = bars.filter((b) => b.href);
+  const outline = average !== null && closed.length < bars.length ? w.left.outlineRunning : w.left.outline;
   const known = { case: closed.length < 3 ? ('too_few' as const) : ('measured' as const), unit, closed: closed.length, lastThree: closed.slice(-3).map((b) => b.done), average };
   const words = (key: string): ReactNode => {
     if (key === 'average')
@@ -208,7 +205,7 @@ export function PastDrawing({ bars, average, unit, w, scale, most = 460 }: { bar
     if (kind === 'planned')
       return (
         <Words as="small" tone="mute" piece>
-          {Number(at) === bars.length - 1 ? w.fill(w.left.planned, { n: w.n(bar.planned!) }) : w.n(bar.planned!)}
+          {w.n(bar.planned!)}
         </Words>
       );
     return (
@@ -219,10 +216,10 @@ export function PastDrawing({ bars, average, unit, w, scale, most = 460 }: { bar
   };
   return (
     <View style={{ maxWidth: most }}>
-      <Drawn name={w.left.past} rows={velocityListRows(locale, { unit, sprints: bars })} under={text >= LARGE ? <Note>{w.left.outline}</Note> : null}>
+      <Drawn name={w.left.past} rows={velocityListRows(locale, { unit, sprints: bars })} under={<Note>{outline}</Note>}>
         <Chart
           lines={{ average: average === null ? null : w.fill(w.left.average, { n: w.n(average) }) }}
-          said={`${velocityTitle(locale, known)} ${w.left.outline}`}
+          said={`${velocityTitle(locale, known)} ${outline}`}
           lay={(room) => layPast(roomOf(room), bars, average, scale)}
           words={words}
           bare={(key) => key.startsWith('done:')}

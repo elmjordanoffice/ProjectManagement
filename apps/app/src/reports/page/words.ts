@@ -1,7 +1,7 @@
 /** What a report is called on every page that lists it, for whom it is, and the days it covers. */
 import { ar, en, formatDate, interpolate, isolateName, pluralise, reportKindName, reportsPageWords, slipDay, type Locale, type SlipReader } from '@almodeer/i18n';
 import type { DayCardsProps } from '../../kit';
-import type { ReportListRow } from '../data';
+import type { ReportListRow, ReportsList } from '../data';
 import { lateOnes, type Lead, type ReportDay, type Reports } from './compose';
 import { reportPage } from './hrefs';
 
@@ -64,9 +64,22 @@ export function reportsTitle(locale: Locale, of: Reports, lead: Lead, approves: 
   }
 }
 
-/** The same for whoever reports are sent to: "2 reports for you". Nothing is said of what is late, waits or comes. */
-export function sentToYou(locale: Locale, { sent }: Pick<Reports, 'sent'>): string {
+/** Another paper that went out: a payment request, a change request, a closure pack. */
+export type Paper = ReportsList['others'][number];
+
+/** The packs that whoever reads this still answers, the one asked for soonest first. */
+export const toAnswer = (others: readonly Paper[]): Paper[] => others.filter((o) => o.answerBy !== null).sort((a, b) => a.answerBy!.localeCompare(b.answerBy!));
+
+/** "Answer by 24 March"; once that day has gone by, that it was asked for by then. */
+export function answerDay(at: SlipReader & { today: string }, { answerBy }: Pick<Paper, 'answerBy'>): string | null {
+  const { answer } = reportsPageWords(at.locale);
+  return answerBy && interpolate(answerBy < at.today ? answer.was : answer.by, { date: slipDay(at, answerBy) });
+}
+
+/** The same for whoever reports are sent to: the pack that they answer, or "2 reports for you". Nothing is said of what is late, waits or comes. */
+export function sentToYou(locale: Locale, { sent }: Pick<Reports, 'sent'>, asked: readonly Paper[] = []): string {
   const { title } = reportsPageWords(locale);
+  if (asked.length) return pluralise(locale, title.answer, asked.length);
   return sent.length ? pluralise(locale, title.readers, sent.length) : title.noneForYou;
 }
 

@@ -1041,7 +1041,7 @@ test('a client representative is not shown the plan, and is pointed to Today', a
   await expectPage(page, 'Today');
   // Their Plan lists the Team and the documents shared with them, never the Schedule.
   await openSpace(page, 'Plan');
-  await expect(mainNav(page).getByRole('link', { name: 'Team and roles', exact: true })).toBeVisible();
+  await expect(mainNav(page).getByRole('link', { name: 'People', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Schedule' })).toHaveCount(0);
   await page.goto('/plan/schedule');
   await expect(page.getByRole('heading', { name: 'This isn’t here, or it isn’t shared with you.' })).toBeVisible();
@@ -1082,7 +1082,7 @@ test('the plan says when Go-live lands and what that rests on, keeps its contrac
 
 test('a task waiting on late work names every late piece that holds it up first, not its own owner, and opens them', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/run/commitments?view=list');
-  await expect(heading(page, 'Commitments')).toBeVisible();
+  await expect(heading(page, 'All commitments')).toBeVisible();
   // The row says what it waits for, not "Less is done than the plan expects by now"; what it waits for says the same of what
   // holds it up, so the two late pieces stand at the head of the list, late on their own.
   const table = page.getByRole('table', { name: 'Commitments, by cause' });
@@ -1198,7 +1198,7 @@ test('Today offers the project manager to move unfinished work, says where Go-li
   const main = page.getByRole('main');
   const offer = tile(page, /^\d+ tasks are still planned before today$/);
   // What the Schedule says of Go-live now, and what it would say.
-  await expect(offer).toContainText(/takes go-\u2060?live from 22\sAugust to 26\sSeptember\./);
+  await expect(offer).toContainText(/takes go-\u2060?live in the plan from 22\sAugust to 26\sSeptember\./);
   await offer.getByRole('button', { name: /^See all \d+$/ }).click();
   const list = page.getByRole('dialog', { name: /^\d+ tasks that would move$/ });
   await expect(list.getByRole('heading', { name: /^Planned before today/ })).toBeVisible();
@@ -1246,7 +1246,7 @@ test('the sponsor sees Go-live’s forecast but is not offered the move; a clien
   await expect(owed.getByRole('listitem').filter({ hasText: /^Go-\u2060?live/ })).toHaveText(/^Go-\u2060?live\s*31\sAug$/);
   await expect(owed).not.toContainText(/8\sDec/);
   // What is done stands apart from what is still owed, so the count in the page's words is the list's.
-  await expect(owed.getByRole('list', { name: 'Sarab Systems owes you' }).getByRole('listitem')).toHaveCount(7);
+  await expect(owed.getByRole('list', { name: 'From Sarab Systems' }).getByRole('listitem')).toHaveCount(7);
   await expect(owed.getByRole('list', { name: 'Done' })).toContainText(/Project kick-\u2060?off\s*17\sJan/);
 });
 

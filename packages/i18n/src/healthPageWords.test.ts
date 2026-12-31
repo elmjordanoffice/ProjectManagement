@@ -80,8 +80,12 @@ describe('what was checked', () => {
   it('counts what is late and what is at risk apart', () => {
     const items = [{ name: 'a', late: true as const }, { name: 'b' }, { name: 'c' }];
     expect(said(healthCheckSaid(at('en'), check('owed_to_client_at_risk', 'late', items)))).toBe('One thing owed to the client is late, and two more are at risk');
-    expect(said(healthCheckSaid(at('ar'), check('critical_at_risk', 'late', items)))).toBe('مهمة واحدة تحدد موعد الانتهاء فات موعدها، ومهمتان أخريان قيل إنهما معرّضتان للخطر');
-    expect(said(healthCheckSaid(at('en'), check('critical_at_risk', 'attention', names('a'))))).toBe('One task that decides the end is said to be at risk');
+    expect(said(healthCheckSaid(at('ar'), check('critical_at_risk', 'late', items)))).toBe('مهمة واحدة تحدد موعد التشغيل فات موعدها، ومهمتان أخريان قيل إنهما معرّضتان للخطر');
+    expect(said(healthCheckSaid(at('en'), check('critical_at_risk', 'attention', names('a'))))).toBe('One task that holds go-live is said to be at risk');
+    // While no work leads to go-live, what the last of the work rests on holds the end of it, and is said to hold nothing more.
+    const unlinked = { ...at('en'), finish: 'unlinked' as const };
+    expect(said(healthCheckSaid(unlinked, check('critical_at_risk', 'attention', names('a'))))).toBe('One task that holds the end of the work is said to be at risk');
+    expect(said(healthCheckSaid(unlinked, check('critical_at_risk', 'fine')))).toBe('No task that holds the end of the work is late or at risk');
   });
 
   it('is exact about what a risk lacks and which assumptions have no date', () => {
@@ -136,8 +140,24 @@ describe('what an open area is headed by', () => {
     expect(healthTitle(at('en'), 'governance', null)).toBe('Decisions and changes are in order');
     // A finished project's dates may have been late: nothing asks for anything any more, and that is all it says.
     expect(healthTitle(at('en'), 'schedule', null)).toBe('No date needs attention');
+    expect(healthTitle({ ...at('en'), finish: 'unlinked' }, 'schedule', null)).toBe('No work leads to go-live yet');
+    expect(healthTitle({ ...at('ar'), finish: 'unlinked' }, 'schedule', null)).toBe('لا عمل يوصل إلى التشغيل بعد');
     expect(healthDatesTitle(at('en'), 6)).toBe('Six contract dates land late');
     expect(healthDatesTitle(at('ar'), 6)).toBe('ستة مواعيد في العقد تتأخر');
+  });
+
+  it('is not that it is in order while a measure has nothing recorded, but what isn’t recorded', () => {
+    const requests = check('changes_unsent', 'no_data');
+    const more = [requests, check('dependencies_late', 'no_data'), check('duties_late', 'no_data')];
+    expect(plain(healthTitle(at('en'), 'governance', null, { silent: [requests] }))).toBe('No change is recorded yet');
+    expect(plain(healthTitle(at('ar'), 'governance', null, { silent: [requests] }))).toBe('لم يُسجَّل أي تغيير بعد');
+    expect(plain(healthTitle(at('en'), 'schedule', null, { silent: more }))).toBe('Three measures have nothing recorded yet');
+    expect(plain(healthTitle(at('ar'), 'schedule', null, { silent: more }))).toBe('ثلاثة مقاييس لم يُسجَّل لها شيء بعد');
+    expect(plain(healthTitle(at('ar'), 'schedule', null, { silent: more.slice(1) }))).toBe('مقياسان لم يُسجَّل لهما شيء بعد');
+    // Nothing more is expected of a project that is closing, and what is wrong is still said first.
+    expect(plain(healthTitle(at('en', { running: false }), 'governance', null, { silent: more }))).toBe('Three measures have nothing recorded');
+    expect(plain(healthTitle(at('en'), 'governance', check('decisions_late', 'late', names('a')), { silent: [requests] }))).toBe('One decision is past its date');
+    expect(healthTitle(at('en', { finish: 'unlinked' }), 'schedule', null, { silent: more })).toBe('No work leads to go-live yet');
   });
 
   it('asks for the one thing that helps', () => {
@@ -163,7 +183,13 @@ describe('what is wrong, record by record', () => {
   it('says who sees the worst, and when they said it', () => {
     const owners = [{ name: 'Sami Khalil', confidence: 'at_risk' as const, on: '2027-03-04' }, { name: 'Tariq Mansour', confidence: 'will_miss' as const, on: '2027-03-02' }];
     expect(plain(healthRow(at('en'), check('critical_at_risk', 'attention'), { name: 'Prototype', owners }).note!)).toBe('Tariq Mansour said on 2 March that it will miss its date');
-    expect(healthRow(at('en'), check('critical_at_risk', 'late'), { name: 'Prototype', date: '2027-03-08', late: true })).toMatchObject({ on: '2027-03-08', late: '2 days late', note: 'It decides the end' });
+    expect(healthRow(at('en'), check('critical_at_risk', 'late'), { name: 'Prototype', date: '2027-03-08', late: true })).toMatchObject({ on: '2027-03-08', late: '2 days late', note: null });
+  });
+
+  it('says of what is owed to the client that it is past its date once, and what else holds it up', () => {
+    const late = { name: 'Solution design accepted', date: '2027-03-07', late: true } as const;
+    expect(healthRow(at('en'), check('owed_to_client_at_risk', 'late'), { ...late, reasons: ['overdue'] })).toMatchObject({ late: '3 days late', note: null });
+    expect(healthRow(at('en'), check('owed_to_client_at_risk', 'late'), { ...late, reasons: ['overdue', 'behind'] })).toMatchObject({ late: '3 days late', note: en.riskReasons.behind });
   });
 
   it('names a board’s own columns and a sprint in the reader’s language', () => {
@@ -175,17 +201,24 @@ describe('what is wrong, record by record', () => {
 describe('the finish', () => {
   const sum = { remaining: 142, planned: 50, done: 36.5, needed: 195, on: '2027-12-08', due: '2027-08-31' };
   it('is worked out in the open', () => {
-    expect(finishSum('en', sum)).toEqual({ terms: '142 × 50 ÷ 36.5', comes: '194.5' });
+    expect(finishSum('en', sum)).toEqual({ terms: '142 × 50 ÷ 36.5', comes: '194.5 working days' });
+    expect(finishSum('ar', sum)!.comes).toBe('194.5 يوم عمل');
     expect(said(finishTold(at('en'), sum))).toBe('142 working days of work remain, and 36.5 of the 50 planned by today are done. That is 195 working days from today, to 8 December, 99 days late.');
     expect(red(finishTold(at('en'), sum))).toBe('99 days late');
-    expect(said(finishTold(at('ar'), sum))).toBe('بقي 142 يوم عمل، وأُنجز 36.5 من أصل 50 كانت مخططة حتى اليوم. أي 195 يوم عمل من اليوم، حتى 8 ديسمبر، متأخر 99 يومًا.');
+    expect(said(finishTold(at('ar'), sum))).toBe('بقي 142 يوم عمل. وكان المخطط حتى اليوم 50، وأُنجز منه 36.5. أي 195 يوم عمل من اليوم، حتى 8 ديسمبر، متأخر 99 يومًا.');
     expect(said(finishDay(at('en'), '2027-09-26', '2027-08-31'))).toBe('26 September, 26 days late');
     expect(said(finishDay(at('en'), '2027-08-20', '2027-08-31'))).toBe('20 August, in time');
   });
 
   it('has no sum when the work has kept to its plan', () => {
     expect(finishSum('en', { ...sum, done: 50 })).toBeNull();
-    expect(said(finishTold(at('en'), { ...sum, done: 50, needed: 142, on: '2027-08-20' }))).toContain('The work has kept to its plan so far, so the rest is counted as planned. That is 142 working days from today, to 20 August, in time.');
+    expect(said(finishTold(at('en'), { ...sum, done: 50, needed: 142, on: '2027-08-20' }))).toBe('142 working days of work remain. By today 50 were planned and 50 got done, so the rest is counted as planned. That is 142 working days from today, to 20 August, in time.');
+    // More may be done than was planned and the end late all the same, which is said.
+    const late = { ...sum, remaining: 134, done: 52, needed: 134, on: '2027-09-30' };
+    expect(said(finishTold(at('en'), late))).toBe(
+      "134 working days of work remain. By today 50 were planned and 52 got done, so the rest is counted as planned. That counts all the work together: the tasks that hold go-live still end after the contract’s date. That is 134 working days from today, to 30 September, 30 days late.",
+    );
+    expect(red(finishTold(at('en'), late))).toBe('30 days late');
   });
 
   it('says what the chances and past projects still need', () => {
@@ -201,15 +234,20 @@ describe('a release', () => {
   const stands = (of: Partial<ReleaseForWords>, due = '2027-04-29') => said(releaseStands(at('en'), { ...release, ...of }, due));
 
   it('stands against the day it is due, or says why it has no likely day', () => {
-    expect(stands({})).toBe('22 April, in time');
-    expect(stands({}, '2027-04-15')).toBe('22 April, 7 days late');
+    expect(stands({})).toBe('Likely 22 April, 7 days before it is due');
+    expect(stands({}, '2027-04-22')).toBe('Likely 22 April, the day it is due');
+    expect(stands({}, '2027-04-15')).toBe('Likely 22 April, 7 days late');
     expect(stands({ case: 'too_early', likely: null })).toBe('Too early for a likely date');
     expect(stands({ case: 'nothing_done', likely: null })).toBe('Nothing was finished lately, so it has no likely date');
     expect(stands({ case: 'delivered', likely: null, deliveredOn: '2027-04-20' })).toBe('Delivered on 20 April');
   });
 
-  it('says how much of it is done, and the day it was planned for where that is another', () => {
-    expect(releaseSoFar(at('en'), release, '2027-04-29').map(plain)).toEqual(['60 of 96 points done', 'Planned for 8 April']);
+  it('says how its likely day stands to the plan where that is another day than the one it is due, and how much of it is done', () => {
+    expect(releaseSoFar(at('en'), release, '2027-04-29').map(plain)).toEqual(['14 days after the plan, 8 April', '60 of 96 points done']);
+    expect(releaseSoFar(at('ar'), release, '2027-04-29').map(plain)[0]).toBe('بعد المخطط، 8 أبريل، بـ14 يومًا');
+    expect(releaseSoFar(at('en'), { ...release, likely: '2027-04-07' }, '2027-04-29').map(plain)[0]).toBe('1 day before the plan, 8 April');
+    expect(releaseSoFar(at('en'), { ...release, likely: null }, '2027-04-29').map(plain)[0]).toBe('Planned for 8 April');
+    expect(releaseSoFar(at('en'), { ...release, done: 0, scope: 0 }, '2027-04-08').map(plain)).toEqual(['Nothing is in it yet']);
     expect(releaseSoFar(at('en'), release, '2027-04-08').map(plain)).toEqual(['60 of 96 points done']);
   });
 
@@ -233,12 +271,14 @@ describe('a release', () => {
 
 describe('the page', () => {
   it('counts the areas that need attention, and claims no more than is recorded', () => {
-    const lines = (of: { of: number; troubled: number; judged: number }) => plain(healthHeadline({ locale: 'en', today: '2027-03-10' }, of).lines.join(' '));
-    expect(lines({ of: 7, troubled: 6, judged: 7 })).toBe('6 of 7 areas need attention');
-    expect(lines({ of: 7, troubled: 1, judged: 2 })).toBe('One of 7 areas needs attention');
-    expect(lines({ of: 7, troubled: 0, judged: 7 })).toBe('Every area is on track');
-    expect(lines({ of: 7, troubled: 0, judged: 5 })).toBe('5 of 7 areas are on track');
-    expect(lines({ of: 7, troubled: 0, judged: 1 })).toBe('Too little recorded to judge yet');
+    const lines = (of: Parameters<typeof healthHeadline>[1]) => plain(healthHeadline({ locale: 'en', today: '2027-03-10' }, of).lines.join(' '));
+    expect(lines({ of: 7, troubled: 6, judged: 7, whole: 0 })).toBe('6 of 7 areas need attention');
+    expect(lines({ of: 7, troubled: 1, judged: 2, whole: 1 })).toBe('One of 7 areas needs attention');
+    expect(lines({ of: 7, troubled: 0, judged: 7, whole: 7 })).toBe('Every area is on track');
+    // An area with something recorded for part of its measures isn't known to be on track.
+    expect(lines({ of: 7, troubled: 0, judged: 7, whole: 5 })).toBe('5 of 7 areas are on track');
+    expect(lines({ of: 7, troubled: 0, judged: 7, whole: 2 })).toBe('What is recorded is on track');
+    expect(lines({ of: 7, troubled: 0, judged: 1, whole: 1 })).toBe('Too little recorded to judge yet');
   });
 
   it('says how an area’s measures stand in one line, and what is fine only where nothing is wrong', () => {

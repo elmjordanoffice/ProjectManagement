@@ -27,6 +27,10 @@ export interface PageHeadProps {
   stands?: string;
   /** Quieter, under it: the greeting and the date, or what a forecast rests on. */
   line?: string;
+  /** The line is on its way: its room is kept, so nothing under it moves once it has come. */
+  awaits?: boolean;
+  /** What stands in the line's place where that holds more than words: what was done last, and the way back. */
+  below?: ReactNode;
   /** The way back, before the title. */
   back?: ReactNode;
   /** The question field. It opens Deputy; on a phone Deputy's own button stands beside the tab bar, so it isn't there. */
@@ -41,6 +45,8 @@ export interface ComingProps {
   back?: ReactNode;
   /** Under the title: the way to the page's other views, which is there whether this one comes or not. */
   views?: ReactNode;
+  /** The tiles it will have, where they aren't one large with one beside it and two under them. */
+  tiles?: readonly { size: TileSize; height: number }[];
   /** What went wrong. */
   failed: unknown;
   onRetry: () => void;
@@ -117,10 +123,10 @@ export interface LateRow {
 export interface LeadFootProps {
   /** A `Go` with its `arrow`, and a `Second`. */
   children: ReactNode;
-  /** One line of faces with the sentence that says who they are, or a sentence alone. */
-  behind?: { people?: readonly Person[]; more?: number; words: string };
-  /** What the action did, on a line of its own over what else there is to press, so that its words can grow and move nothing. */
-  done?: DoneProps | null;
+  /** One line of faces with the sentence that says who they are, or a sentence alone. Several: the names a line each, and last what is said of them. */
+  behind?: { people?: readonly Person[]; more?: number; words: string | readonly string[] };
+  /** What was done, each on a line of its own over what else there is to press, so that its words can grow and move nothing. */
+  done?: DoneProps | readonly DoneProps[] | null;
   /** Whoever the action doesn't reach, in a line of its own after what it did, and what can still be done about them. */
   apart?: { note: string; act?: ActProps & { waiting?: boolean } };
 }
@@ -194,6 +200,24 @@ export interface FrontPlaceProps {
   children: ReactNode;
 }
 
+/** One page of a space, with the one thing to know about it. */
+export interface PageTile {
+  key: string;
+  name: string;
+  href: string;
+  /** What the page itself says at its head, in a few words, or what it holds. */
+  fact: string | null;
+  /** Something of it waits for the reader. */
+  needs?: boolean;
+}
+
+/** `PageTiles`: the pages of a space, first on its home on a phone. */
+export interface PageTilesProps {
+  /** What they are together, heard and not seen. */
+  label: string;
+  pages: readonly PageTile[];
+}
+
 /** `Sides`: what a tile says, and its `TileActs` or `AnswerPills`, which stand beside it in a tile that has a row to itself. */
 export interface SidesProps {
   acts: ReactNode;
@@ -233,7 +257,7 @@ export interface SumBarProps {
 
 /** `TrackBars`: how much of each there is, on a track of the whole. Two stand beside each other where the tile is wide. */
 export interface TrackBarsProps {
-  rows: readonly { id: string; name: string; /** "288,000 of 480,000". */ amount: string; /** Of the whole, 1 being all of it; null where it has no end, and then there is no bar. */ share: number | null; is?: 'done' | 'late' | 'risk'; open?: Press }[];
+  rows: readonly { id: string; name: string; /** "288,000 of 480,000". */ amount: string; /** Of the whole, 1 being all of it; null where it has no end, and then there is no bar. */ share: number | null; is?: 'done' | 'late' | 'risk'; /** What the bar runs between, under its two ends. */ ends?: readonly [from: string, to: string]; open?: Press }[];
   none: string;
 }
 
@@ -250,7 +274,7 @@ export interface PinGridProps {
 /** `MoveBars`: tasks where they stood, and where they go. The first ones are the ones that hold the rest. */
 export interface MoveBarsProps {
   today: Day;
-  rows: readonly { id: string; was: Span; now: Span; holds?: boolean }[];
+  rows: readonly { id: string; was: Span; now: Span }[];
   said: string;
 }
 

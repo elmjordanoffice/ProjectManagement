@@ -10,9 +10,11 @@
  */
 import { ARABIC, secondCount } from './counts';
 import { formatDate, formatNumber, type Locale } from './format';
+import { pluralRules } from './intl';
 import { ar as arabic } from './messages/ar';
 import { en as english } from './messages/en';
 import { arabicMillions } from './moneyFormat';
+import { isolateName } from './names';
 import { slipSum } from './slipWords';
 
 /** Who reads it, and the project's own today (YYYY-MM-DD): a date says its year only when it isn't this one. */
@@ -56,7 +58,7 @@ const atStart = (n: number, one: string, many: string) => opening(inLine(n, one,
 
 /** An Arabic noun beside its count: one, two, 3 to 10, 11 to 99, and round hundreds where they differ («يوم» after 100). */
 type Noun = readonly [one: string, two: string, few: string, many: string, hundreds?: string];
-const RULES = new Intl.PluralRules('ar');
+const RULES = pluralRules('ar');
 function pick(n: number, [one, two, few, many, hundreds = many]: Noun): string {
   if (n === 1) return one;
   if (n === 2) return two;
@@ -81,6 +83,7 @@ const DAY_LONG: Noun = ['يومًا واحدًا', 'يومين', 'أيام', 'ي
 /** After «بانتظار». */
 const LATE_TASK_OF: Noun = ['مهمة متأخرة', 'مهمتين متأخرتين', 'مهام متأخرة', 'مهمة متأخرة'];
 const COMMITMENT: Noun = ['التزام واحد', 'التزامان', 'التزامات', 'التزامًا', 'التزام'];
+const WORK: Noun = ['عمل واحد', 'عملان', 'أعمال', 'عملًا', 'عمل'];
 const CHECK: Noun = ['فحص واحد', 'فحصان', 'فحوص', 'فحصًا', 'فحص'];
 const DELIVERABLE: Noun = ['مُخرَج واحد', 'مُخرَجان', 'مُخرَجات', 'مُخرَجًا', 'مُخرَج'];
 const MATTER: Noun = ['أمر واحد', 'أمران', 'أمور', 'أمرًا', 'أمر'];
@@ -151,6 +154,13 @@ const stoneAt = (line: number) => ({ status }: Trouble) => ({ stone: STATUS[stat
 const facts = form<{ n: number }>(
   ({ n }) => [atStart(n, 'fact to check', 'facts to check'), 'in the contract'],
   ({ n }) => [`${counted(n, ['معلومة واحدة', 'معلومتان', 'معلومات', 'معلومة'])} من العقد`, 'بانتظار المراجعة'],
+);
+/** Whether a file's name fits a line of the large thing. */
+export const inHeadline = (file: string): boolean => file.length <= 16;
+/** The same facts on the page that checks them, which goes through them by what they are. */
+const factsByKind = form<{ n: number }>(
+  ({ n }) => (n === 1 ? ['One fact', 'to check'] : [atStart(n, 'fact to check', 'facts to check'), 'kind by kind']),
+  ({ n }) => (n === 1 ? ['معلومة واحدة', 'بانتظار المراجعة'] : [`${counted(n, ['معلومة واحدة', 'معلومتان', 'معلومات', 'معلومة'])} للمراجعة`, 'نوعًا بعد نوع']),
 );
 /** No contract, no plan. */
 const noContract = fixed(['No contract', 'added yet'], ['لم يُضَف', 'العقد بعد']);
@@ -224,6 +234,23 @@ export const headlines = {
     done: fixed(['Every answer', 'is recorded'], ['كل الإجابات', 'مسجّلة']),
     /** No question to this party is open: what each side owes is the page. */
     none: fixed(['Nothing to ask', 'on this call'], ['لا أسئلة', 'لهذه المكالمة']),
+  },
+  /** The sheet of a brief for any other meeting: what lies on the table, which each side may read. */
+  meeting: {
+    /** Each side owes the other something with a date. */
+    both: form<{ we: number; they: number }>(
+      ({ we, they }) => [atStart(we, 'thing we owe', 'things we owe'), `${word(they)} owed to us`],
+      ({ we, they }) => [`${counted(we, COMMITMENT)} علينا`, `و${secondCount('ar', they)} لنا`],
+    ),
+    /** Only one side does. */
+    we: form<{ n: number }>(({ n }) => [atStart(n, 'thing we owe', 'things we owe'), 'nothing owed to us'], ({ n }) => [`${counted(n, COMMITMENT)} علينا`, 'ولا شيء لنا']),
+    they: form<{ n: number }>(({ n }) => [atStart(n, 'thing owed to us', 'things owed to us'), 'nothing we owe'], ({ n }) => [`${counted(n, COMMITMENT)} لنا`, 'ولا شيء علينا']),
+    /** The contract asks things of them, and none has a date. */
+    undated: fixed(['Nothing with a date', 'either way'], ['لا التزام بموعد', 'على أي من الطرفين']),
+    none: fixed(['Nothing owed', 'either way'], ['لا شيء مستحق', 'على أي من الطرفين']),
+    /** The team's own: its work of the next two weeks, and none of it. */
+    team: form<{ n: number; by: string }>(({ n, by }, on) => [atStart(n, 'thing to finish', 'things to finish'), `by ${on(by)}`], ({ n, by }, on) => [`${counted(n, WORK)} للإنجاز`, `حتى ${on(by)}`]),
+    teamFree: form<{ by: string }>(({ by }, on) => ['Nothing to finish', `by ${on(by)}`], ({ by }, on) => ['لا شيء للإنجاز', `حتى ${on(by)}`]),
   },
   plan: {
     /** The pace so far lands after the contract. `tried`: a change is being tried, and this is the plan as it is. */
@@ -317,7 +344,7 @@ export const headlines = {
     /** There is no contract and no Schedule to rehearse. */
     plan: fixed(['A rehearsal needs', 'a plan first'], ['التمرين يحتاج', 'إلى خطة أولًا']),
   },
-  /** Risks and issues, and one entry of them. */
+  /** Risks, and one entry of them. */
   risks: {
     /** The nearest date to act has passed. */
     over: form<{ n: number }>(
@@ -389,6 +416,7 @@ export const headlines = {
   },
   contract: {
     facts,
+    factsByKind,
     /** Questions the documents can't answer. */
     ask: form<{ n: number }>(
       ({ n }) => (n < 100 ? [`${atStart(n, 'question', 'questions')} only the`, 'client can answer'] : [`${atStart(n, 'question', 'questions')} only`, 'the client can answer']),
@@ -516,19 +544,19 @@ export const headlines = {
         ? { words: 'إذا استمرت التكاليف على معدلها الحالي', against: { words: `تتجاوز الميزانية بمبلغ ${amount(locale, by)}`, late: true } }
         : { words: 'If costs carry on as they have so far', against: { words: `${amount(locale, by)} over the budget`, late: true } },
     ),
-    /** It is inside the budget. */
+    /** It is inside the budget: the work done has cost less than it is worth, and the rest is counted at its budget. */
     inside: costed<{ sum: HeadlineSum; by: HeadlineSum }>(({ by }, locale) =>
       locale === 'ar'
-        ? { words: 'إذا استمرت التكاليف على معدلها الحالي', against: { words: `دون الميزانية بمبلغ ${amount(locale, by)}`, late: false } }
-        : { words: 'If costs carry on as they have so far', against: { words: `${amount(locale, by)} inside the budget`, late: false } },
+        ? { words: 'إذا التزم باقي العمل بالميزانية', against: { words: `دون الميزانية بمبلغ ${amount(locale, by)}`, late: false } }
+        : { words: 'If the rest is on budget', against: { words: `${amount(locale, by)} inside the budget`, late: false } },
     ),
     /** A budget and no costs. */
     unspent: costed((_, locale) =>
       locale === 'ar' ? { words: 'الميزانية', against: { words: 'لم يُصرف منها شيء بعد', late: false } } : { words: 'The budget', against: { words: 'Nothing is spent yet', late: false } },
     ),
-    /** The final cost, if costs carry on as they have so far, is the budget itself. */
+    /** It is the budget itself. */
     even: costed((_, locale) =>
-      locale === 'ar' ? { words: 'إذا استمرت التكاليف على معدلها الحالي', against: { words: 'بقدر الميزانية', late: false } } : { words: 'If costs carry on as they have so far', against: { words: 'on the budget', late: false } },
+      locale === 'ar' ? { words: 'إذا التزم باقي العمل بالميزانية', against: { words: 'بقدر الميزانية', late: false } } : { words: 'If the rest is on budget', against: { words: 'on the budget', late: false } },
     ),
     /** Costs, and too little work done to say where they lead: `sum` is what is spent. */
     early: costed((_, locale) =>
@@ -539,7 +567,7 @@ export const headlines = {
     /** No budget. */
     none: fixed(['No budget yet'], ['لا ميزانية بعد']),
   },
-  /** Decisions and lessons. */
+  /** Decisions. */
   decisions: {
     /** A decision is past its date. */
     past: form<{ n: number }>(
@@ -549,7 +577,7 @@ export const headlines = {
     /** Decisions due within two weeks. The date is the last of them. */
     due: form<{ n: number; by: string }>(
       ({ n, by }, on) => [`${opening(word(n))}${NB}${n === 1 ? 'decision' : 'decisions'} due`, `by ${on(by)}`],
-      ({ n, by }, on) => [counted(n, ['قرار مطلوب', 'قراران مطلوبان', 'قرارات مطلوبة', 'قرارًا مطلوبًا', 'قرار مطلوب']), `حتى ${on(by)}`],
+      ({ n, by }, on) => [counted(n, ['قرار مطلوب', 'قراران مطلوبان', 'قرارات مطلوبة', 'قرارًا مطلوبًا', 'قرار مطلوب']), `بحلول ${on(by)}`],
     ),
     /** None is past or due soon, and the day to look back on some has come. */
     back: form<{ n: number }>(
@@ -647,7 +675,7 @@ export const headlines = {
     /** The contract is still being checked. */
     wait: fixed(['The plans wait', 'for the contract'], ['تنتظر الخطط', 'قراءة العقد']),
   },
-  /** Team and roles: the people, and the roles. */
+  /** People: the team, and the roles. */
   team: {
     /** Roles the plans need and nobody holds. */
     empty: form<{ n: number }>(
@@ -661,10 +689,20 @@ export const headlines = {
       ({ people, parties }) => [atStart(people, 'person', 'people'), `in ${word(parties)} ${parties === 1 ? 'party' : 'parties'}`],
       ({ people, parties }) => [counted(people, PERSON), `في ${spelt(parties, PARTY_OF)}`],
     ),
+    /** For whoever brings people in: some of the project can't open it yet. */
+    shut: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'person', 'people'), 'can’t sign in yet'],
+      ({ n }) => [counted(n, PERSON), `لا ${pick(n, ['يمكنه', 'يمكنهما', 'يمكنهم', 'يمكنهم'])} الدخول بعد`],
+    ),
+    /** For the managers: some have more planned than their weeks hold. */
+    over: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'person has', 'people have'), 'too much planned'],
+      ({ n }) => [counted(n, PERSON), 'بعمل يفوق أيام الأسبوع'],
+    ),
     /** Nobody else is on the project. */
     alone: fixed(['Only you so far'], ['لا أحد غيرك بعد']),
   },
-  /** Team and roles: who answers for what. */
+  /** People: who answers for what. */
   duties: {
     /** A deliverable has nobody to answer for it. */
     lack: form<{ n: number }>(
@@ -739,7 +777,13 @@ export const headlines = {
   },
   documents: {
     /** The contract names a file the project doesn't hold. */
-    missing: fixed(['A file the contract', 'names is missing'], ['ملف يذكره العقد', 'غير موجود هنا']),
+    missing: form<{ n: number; /** Its name, where it is the only one. */ file: string | null }>(
+      ({ n, file }) => (n > 99 ? [atStart(n, 'file', 'files'), 'are missing here'] : n > 1 ? [`${atStart(n, 'file', 'files')} the contract`, 'names are missing'] : file && inHeadline(file) ? [file, 'is missing'] : ['A file the contract', 'names is missing']),
+      ({ n, file }) =>
+        n > 1
+          ? [`${counted(n, ['ملف', 'ملفان', 'ملفات', 'ملفًا', 'ملف'])} ${n === 2 ? 'يذكرهما' : 'يذكرها'} العقد`, `${n === 2 ? 'غير موجودين' : 'غير موجودة'} هنا`]
+          : [file && inHeadline(file) ? isolateName('ar', file) : 'ملف يذكره العقد', 'غير موجود هنا'],
+    ),
     /** A finished project where a signed paper's signed copy isn't here. */
     unsigned: fixed(['A signed copy', 'is missing'], ['نسخة موقّعة', 'غير موجودة هنا']),
     /** A finished project that holds every file it should. */
@@ -798,11 +842,13 @@ export const headlines = {
     ),
     /** Every area is On track. */
     all: fixed(['Every area', 'is on track'], ['المجالات كلها', 'في المسار الصحيح']),
-    /** Nothing needs attention where there is something to judge by, and some areas have too little recorded. */
+    /** Nothing needs attention, and most areas have something recorded for every measure. */
     most: form<{ n: number; of: number }>(
       ({ n, of }) => [`${n === 1 ? 'One' : n}${NB}of${NB}${of} areas`, n === 1 ? 'is on track' : 'are on track'],
       ({ n, of }) => [areasOf(n, of), 'في المسار الصحيح'],
     ),
+    /** Nothing that is recorded needs attention, and most areas have measures with nothing recorded. */
+    soFar: fixed(['What is recorded', 'is on track'], ['المسجّل حتى الآن', 'في المسار الصحيح']),
     /** Most areas have too little recorded. */
     early: fixed(['Too little recorded', 'to judge yet'], ['المسجّل حتى الآن', 'لا يكفي للحكم']),
   },
@@ -899,7 +945,7 @@ export const headlines = {
   unheard: {
     /** All of it is due from the client's side, and nothing is recorded from it for that many days. */
     silent: form<{ days: number }>(
-      ({ days }) => [days === 1 ? 'No word for a day' : `No word for ${inLine(days, 'day', 'days')}`, 'from the client'],
+      ({ days }) => ['Client silent', days === 1 ? 'for a day' : `for ${inLine(days, 'day', 'days')}`],
       ({ days }) => ['لا خبر من العميل', `منذ ${counted(days, DAY_OF)}`],
     ),
     /** Word was expected by now and none is recorded. */
@@ -959,7 +1005,7 @@ export const headlines = {
     /** No benefit recorded. */
     none: fixed(['No benefits yet'], ['لا منافع بعد']),
     /** Importing their values: before a file is chosen, and what the chosen one adds. */
-    bring: fixed(['Bring in values', 'from a file'], ['استيراد القيم', 'من ملف']),
+    bring: fixed(['Bring in values', 'from a file'], ['إضافة القيم', 'من ملف']),
     adds: form<{ n: number }>(
       ({ n }) => [atStart(n, 'value', 'values'), 'will be added'],
       ({ n }) => [`تُضاف ${counted(n, ['قيمة واحدة', 'قيمتان', 'قيم', 'قيمة'])}`, 'من هذا الملف'],
@@ -1044,6 +1090,11 @@ export const headlines = {
       ({ n }) => [atStart(n, 'lesson fits', 'lessons fit'), 'this project'],
       ({ n }) => [`${counted(n, ['درس', 'درسان', 'دروس', 'درسًا', 'درس'])} ${pick(n, ['يناسب', 'يناسبان', 'تناسب', 'تناسب'])}`, 'هذا المشروع'],
     ),
+    /** Lessons of other projects that no manager has answered yet. */
+    toAnswer: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'lesson waits', 'lessons wait'), 'for an answer'],
+      ({ n }) => [counted(n, LESSON), 'بانتظار الرد'],
+    ),
     /** Every lesson that fits has been used or answered. */
     used: form<{ n: number }>(
       ({ n }) => [atStart(n, 'lesson used', 'lessons used'), 'on this project'],
@@ -1073,24 +1124,6 @@ export const headlines = {
     ),
     /** None of the other projects' lessons fits this one. */
     noFit: fixed(['No lesson fits', 'this project yet'], ['لا درس يناسب', 'هذا المشروع بعد']),
-  },
-  /** One lesson, by what it did last time. */
-  lesson: {
-    cost: form<{ sum: HeadlineSum }>(
-      ({ sum }) => ['Last time this cost', amount('en', sum)],
-      ({ sum }) => ['كلّف في المرة السابقة', amount('ar', sum)],
-    ),
-    saved: form<{ sum: HeadlineSum }>(
-      ({ sum }) => ['Last time this saved', amount('en', sum)],
-      ({ sum }) => ['وفّر في المرة السابقة', amount('ar', sum)],
-    ),
-    /** It has no sum, and how long it took is recorded. */
-    took: form<{ weeks: number }>(
-      ({ weeks }) => ['Last time this took', `${word(weeks)}${NB}${weeks === 1 ? 'week' : 'weeks'}`],
-      ({ weeks }) => ['استغرق في المرة السابقة', spelt(weeks, ['أسبوعًا واحدًا', 'أسبوعين', 'أسابيع', 'أسبوعًا', 'أسبوع'])],
-    ),
-    /** Neither is recorded. */
-    learned: fixed(['What we learned', 'last time'], ['ما تعلّمناه', 'في المرة السابقة']),
   },
   /** All projects, for a portfolio lead. */
   portfolio: {

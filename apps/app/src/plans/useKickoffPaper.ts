@@ -2,6 +2,7 @@
 import { useMemo, useRef } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import type { SectionValue } from '@almodeer/domain';
+import type { Locale } from '@almodeer/i18n';
 import { useLook } from '../kit';
 import { errorCode, useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
@@ -108,8 +109,9 @@ export function useKickoffChanges() {
   const refresh = useRefreshPlans();
   const settled = { onSettled: () => refresh(), meta: { saysWhy: true } };
   const have = useMutation({
-    mutationFn: async (kinds: readonly KickoffKind[]) => {
-      for (const kind of kinds) await client.kickoff.draft.mutate({ projectId, kind });
+    /** `language`: another one than the charter's. */
+    mutationFn: async ({ kinds, language }: { kinds: readonly KickoffKind[]; language?: Locale }) => {
+      for (const kind of kinds) await client.kickoff.draft.mutate({ projectId, kind, language });
     },
     ...settled,
   });

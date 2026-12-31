@@ -14,6 +14,7 @@ describe('where a line opens', () => {
   });
 
   it('opens each other item where it lives', () => {
+    expect(sinceOpen({ mine: true }, 'team')).toEqual({ href: '/run/tasks?view=mine' });
     expect(sinceOpen({ status: true }, 'observer')).toEqual({ href: '/report' });
     expect(sinceOpen({ status: true }, 'sponsor')).toEqual({ href: '/sponsor' });
     expect(sinceOpen({ entry: 'e1' }, 'manager')).toEqual({ href: '/plan/risks?entry=e1' });

@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { expect, type APIRequestContext, type FileChooser, type Locator, type Page } from '@playwright/test';
-import { benefitPageWords, headlines, interpolate, pluralise } from '@almodeer/i18n';
+import { benefitPageWords, headlines, interpolate, pluralise, slipDay } from '@almodeer/i18n';
 import { DEMO, USERS, confirmFacts, confirmRegisters, ensureReading, startRegisters, tile, trpc, whole } from './helpers';
 import { ensureBenefits, restored, VALUES_FILE } from './benefits-fixture';
 import { ensureKnowledge } from './knowledge-fixture';
 import { like, loads, localeOf, notLoaded, toTop, within, wordsOf } from './shot-page';
 import { rewriteAnswer } from './shot-states';
-import { ensureWadiGhaim, moveDay } from './wadi-ghaim';
+import { dayIs, ensureWadiGhaim } from './wadi-ghaim';
 
 /**
  * The screenshot matrix's shots of Phase 5b, benefits after go-live (docs/closure-and-portfolio.md section
@@ -48,7 +48,7 @@ const APRIL = {
 /** QLR with its benefits on a day, as Hana reads the project list, with B1's values for March and April brought in or without them. */
 const on = (day: string, april = false) => async (request: APIRequestContext) => {
   const played = await ensureBenefits(request);
-  await moveDay(request, day);
+  await dayIs(request, day);
   await request.post('/api/auth/dev/sign-in', { data: { email: USERS.hana.email } });
   const held = (await importsOf(request, played.project)).find((x) => !x.undone && x.fileName === APRIL.name);
   if (held && !april) await trpc(request, 'benefits.undoImport', { id: held.id }, 'mutation');
@@ -111,13 +111,15 @@ const REVISED = {
 const noBenefits = async (request: APIRequestContext) => {
   await request.post('/api/auth/dev/sign-in', { data: { email: USERS.hana.email } });
   const project = await ensureWadiGhaim(request);
-  await moveDay(request, '2027-03-10');
+  await dayIs(request, '2027-03-10');
   return project;
 };
 
 const words = (ar: boolean) => benefitPageWords(localeOf(ar));
 const main = (p: Page) => p.getByRole('main');
 /** What a benefits page leads with, as its heading. */
+/** The day the Qamar patient portal's go-live is due. */
+const GO_LIVE_DUE = '2027-08-31';
 const saidOver = (p: Page, says: { lines: readonly string[] }) => main(p).getByRole('heading', { level: 1, name: like(says.lines.join(' ')) });
 
 /** The benefits of a project, whole: how each stands, with what its shot asks of the page. */
@@ -179,18 +181,6 @@ export function benefitShots(): BenefitShot[] {
   const on = (view: string) => `/plan/scope?view=benefits${view}`;
   return [
     { name: 'benefits-progress', signedIn: true, as: 'hana', path: on(''), project: qlr, ready: benefits() },
-    {
-      name: 'benefits-as-list',
-      signedIn: true,
-      as: 'hana',
-      path: on(''),
-      project: qlr,
-      ready: async (p, ar) => {
-        await benefits()(p, ar);
-        const list = await opened(p, words(ar).asList, pluralise(localeOf(ar), words(ar).all, 3));
-        await expect(list.getByRole('listitem')).toHaveCount(3);
-      },
-    },
     { name: 'benefits-sponsor', signedIn: true, as: 'omar', path: on(''), project: qlr, ready: benefits() },
     { name: 'benefits-loading', signedIn: true, as: 'hana', path: on(''), project: qlr, before: hold('benefits.list'), ready: (p) => loads(main(p)) },
     { name: 'benefits-error', signedIn: true, as: 'hana', path: on(''), project: qlr, before: fail('benefits.list'), ready: (p, ar) => notLoaded(main(p), ar) },
@@ -427,7 +417,7 @@ const measuredAgain = async (request: APIRequestContext) => {
 /** The Qamar patient portal with its benefits confirmed as step 3b's drafts give them, before its go-live. */
 const qppBenefits = async (request: APIRequestContext) => {
   await request.post('/api/auth/dev/sign-in', { data: { email: USERS.layla.email } });
-  await moveDay(request, '2027-03-10');
+  await dayIs(request, '2027-03-10');
   // The registers are drafted from the contract's reading, as journey R1 drafts them.
   await ensureReading(request);
   await confirmFacts(request);
@@ -490,7 +480,7 @@ export function benefitEndShots(): BenefitShot[] {
       as: 'layla',
       path: list,
       project: qppBenefits,
-      ready: benefits((p, ar) => saidOver(p, headlines.benefits.early({ locale: localeOf(ar), today: '' }))),
+      ready: benefits((p, ar) => saidOver(p, { lines: [interpolate(words(ar).liveBy, { date: slipDay({ locale: localeOf(ar), today: '2027-03-10' }, GO_LIVE_DUE) })] })),
     },
     {
       name: 'benefit-before-go-live',
@@ -500,7 +490,7 @@ export function benefitEndShots(): BenefitShot[] {
       project: qppBenefits,
       ready: async (p, ar) => {
         await benefitPage('B1')(p, ar);
-        await expect(main(p).getByText(words(ar).history.none)).toBeVisible();
+        await expect(main(p).getByRole('button', { name: words(ar).page.setMeasure, exact: true })).toBeVisible();
       },
     },
   ];

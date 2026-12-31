@@ -2,7 +2,7 @@ import { ar, en, formatDate, riskPageWords, type Messages } from '@almodeer/i18n
 import { expect, test, type APIRequestContext, type Browser, type Locator, type Page } from '@playwright/test';
 import { asked, more } from './decision-pages';
 import { show, shownBy } from './plan-pages';
-import { CONTRACT_ISSUES, DEMO, USERS, confirmDates, confirmFacts, drawn, ensureReading, expectAccessible, expectPage, exportFromPanel, heading, listedEntry, mainNav, presetLook, setIssue, setLanguage, sheetWords, signInAs, trpc, zipEntry, plansPageNames, plansPages } from './helpers';
+import { CONTRACT_ISSUES, DEMO, USERS, confirmDates, confirmFacts, drawn, ensureReading, expectAccessible, expectPage, exportFromPanel, heading, listedEntry, mainNav, presetLook, setIssue, setLanguage, sheetWords, signInAs, trpc, zipEntry, pageIn, plansPageNames, plansPages, viewOf } from './helpers';
 
 /**
  * The register pages of Plan (docs/spaces-and-registers.md sections 3.3, 6, 12, 14, 16 and 18.3): every
@@ -222,7 +222,7 @@ test('every register opens on its sentence and its visual, with its plain list, 
   await expect(page.getByRole('main').getByRole('link', { name: `Open ${T.bookings.replace(/\.$/, '')}` })).toBeVisible();
   // The lessons Almodeer drafted from what happened lead, as many as the managers have not answered yet, and those written down follow.
   const { entries: written, drafts } = await trpc<{ entries: Entry[]; drafts: Entry[] }>(page.request, 'registers.entries', { projectId: DEMO.project, view: 'lessons' }, 'query');
-  await page.goto('/plan/decisions?view=lessons');
+  await page.goto('/run/lessons');
   await expect(heading(page, drafts.length === 1 ? /^One\slesson\s+waits to be confirmed$/ : new RegExp(`^${drafts.length === 2 ? '(Two|2)' : drafts.length}\\slessons\\s+wait to be confirmed$`))).toBeVisible();
   const toConfirm = page.getByRole('list', { name: 'To confirm', exact: true });
   await expect(toConfirm.getByRole('button', { name: /^Confirm it: / })).toHaveCount(drafts.length);
@@ -247,7 +247,7 @@ test('every register opens on its sentence and its visual, with its plain list, 
 test('a full table is found again as it was left, once a decision was opened from it', async ({ page }) => {
   // So low that the last row is out of sight at the top of the table.
   await page.setViewportSize({ width: 1280, height: 320 });
-  await signInAs(page, USERS.layla.email, '/plan/decisions/table');
+  await signInAs(page, USERS.layla.email, '/run/decisions/table');
   const table = page.getByRole('table', { name: 'Full table' });
   const first = table.getByRole('columnheader').first();
   await first.getByRole('button').click();
@@ -255,7 +255,8 @@ test('a full table is found again as it was left, once a decision was opened fro
   const last = table.locator('[data-row]').last();
   const named = await last.innerText();
   await last.scrollIntoViewIfNeeded();
-  const down = () => table.evaluate((x) => x.scrollTop);
+  // The table stands in what scrolls, with the line under it.
+  const down = () => table.evaluate((x) => x.parentElement!.parentElement!.scrollTop);
   const left = await down();
   expect(left).toBeGreaterThan(0);
   // Pressed at once, while the browser still tells of the scroll.
@@ -475,7 +476,7 @@ test('R4: the risk’s owner records “Still likely” in one tap, and its revi
   await listedEntry(page, T.testing).click();
   const main = page.getByRole('main');
   const answers = main.getByRole('group', { name: 'Where it stands today' });
-  const moves = main.getByText('Still likely moves its review to 11 March, the next progress report.', { exact: true });
+  const moves = main.getByText('“Still likely” moves its review to 11 March, the next progress report.', { exact: true });
   await expect(moves).toBeVisible();
   await answers.getByRole('button', { name: 'Still likely', exact: true }).click();
   // What was said stands in the question's place.
@@ -598,13 +599,13 @@ test('an open issue is decided from its page: the decision opens on its page bes
   await page.goto('/plan/risks?view=raid&filter=issues');
   await listedEntry(page, T.booking).click();
   await decide.click();
-  await expect(page).toHaveURL(new RegExp(`/plan/decisions/${id}$`));
+  await expect(page).toHaveURL(new RegExp(`/run/decisions/${id}$`));
   await expect(asked(page, T.booking)).toBeVisible();
 
   // A question that is still open can be deleted; the issue stays open in its log, to be decided when the managers choose.
   await more(page, 'Delete the question');
   await page.getByRole('dialog', { name: 'Delete the question?' }).getByRole('button', { name: 'Delete the question', exact: true }).click();
-  await expectPage(page, 'Decisions and lessons');
+  await expectPage(page, 'Decisions');
   const log = await trpc<{ decisions: { id: string }[] }>(page.request, 'decisions.list', { projectId: DEMO.project }, 'query');
   expect(log.decisions.some((d) => d.id === id)).toBe(false);
 });
@@ -640,8 +641,7 @@ test('R10: the risk register exports to Excel, Word and PDF in English and Arabi
   await page.keyboard.press('Escape');
   // Nor do the responsibility matrix and the quality checklist, whose rows nothing marks safe to share outside.
   await page.goto('/plan/scope');
-  await page.getByRole('button', { name: 'More', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Export', exact: true }).click();
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
   const checklist = page.getByRole('dialog', { name: 'Export the deliverables' });
   await expect(checklist.getByRole('button', { name: 'Excel', exact: true })).toBeVisible();
   await expect(checklist.getByText('Only entries safe to share outside')).toHaveCount(0);
@@ -655,7 +655,10 @@ test('R10: the risk register exports to Excel, Word and PDF in English and Arabi
 });
 
 test('Undo after giving a deliverable another milestone puts the one it had back', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/plan/scope');
+  await signInAs(page, USERS.layla.email, '/today');
+  await ensureReading(page.request);
+  await confirmFacts(page.request);
+  await page.goto('/plan/scope');
   const deliverable = async () => {
     await page.getByRole('main').getByRole('list', { name: 'The deliverables' }).getByRole('button', { name: 'Production release', exact: true }).click();
     return page.getByRole('dialog', { name: 'Production release' });
@@ -699,14 +702,30 @@ test('S2 and R11: each role is offered only the register pages and views that ho
     return plansPageNames(page);
   };
   await switchTo(page, 'layla', '/today');
-  const all = ['Scope and quality', 'Risks and issues', 'Team and roles', 'Stakeholders', 'Decisions and lessons'];
+  /** Whoever has a stake is a view of People, which stands beside the team only where there is somebody or a message for them to read. */
+  const stakeholders = async () => {
+    await page.goto('/plan/team');
+    await expectPage(page, 'People');
+    await expect(viewOf(page, 'Stakeholders')).toBeVisible();
+  };
+  /** The lessons are a view of Decisions, for whoever reads one of them. */
+  const lessons = async () => {
+    await page.goto('/run/decisions');
+    await expectPage(page, 'Decisions');
+    await expect(viewOf(page, 'Lessons')).toBeVisible();
+  };
+  const all = ['Scope and quality', 'Risks', 'People'];
   expect(await planPages(all)).toEqual(expect.arrayContaining(all));
+  await stakeholders();
+  await lessons();
 
   // Yousef owns a risk and a dependency, is named in the lesson and the stand-up, and holds R on two deliverables.
   await switchTo(page, 'yousef', '/today');
-  const yousef = await planPages(['Risks and issues', 'Team and roles', 'Stakeholders', 'Decisions and lessons']);
-  expect(yousef).toEqual(expect.arrayContaining(['Risks and issues', 'Team and roles', 'Stakeholders', 'Decisions and lessons']));
+  const yousef = await planPages(['Risks', 'People']);
+  expect(yousef).toEqual(expect.arrayContaining(['Risks', 'People']));
   expect(yousef).not.toContain('Scope and quality');
+  await stakeholders();
+  await lessons();
   await page.goto('/plan/stakeholders');
   // He reads no stakeholder row (decision E37): the page holds the communication plan alone, and only his messages.
   await expect(heading(page, /^One message goes out\s*with your name$/)).toBeVisible();
@@ -719,7 +738,7 @@ test('S2 and R11: each role is offered only the register pages and views that ho
   await expect(page.getByRole('group', { name: 'What to show' }).getByRole('button', { name: 'Issues', exact: true })).toHaveCount(0);
   // He reads the whole matrix, and gives no letter.
   await page.goto('/plan/team?view=responsibilities');
-  await expectPage(page, 'Team and roles');
+  await expectPage(page, 'People');
   const design = page.getByRole('list', { name: 'Responsibilities' }).getByRole('listitem').filter({ hasText: 'Solution design document' });
   await design.getByRole('button', { name: /^Solution design document/ }).click();
   await expect(design).toContainText(/Does the work\s*Yousef\sKarim/);
@@ -729,6 +748,8 @@ test('S2 and R11: each role is offered only the register pages and views that ho
   await switchTo(page, 'omar', '/today');
   const omar = await planPages(all);
   expect(omar).toEqual(expect.arrayContaining(all));
+  await stakeholders();
+  await lessons();
   await page.goto('/plan/stakeholders');
   // No assessment and no rating of our side reaches the sponsor: Hana is listed without a place, and nobody's silence is counted.
   const people = page.getByRole('list', { name: 'Who has a stake in it' });
@@ -746,7 +767,15 @@ test('S2 and R11: each role is offered only the register pages and views that ho
   for (const who of ['salma', 'rami', 'faris'] as const) {
     await switchTo(page, who, '/today');
     const pages = await planPages();
-    for (const name of ['Scope and quality', 'Risks and issues', 'Stakeholders', 'Decisions and lessons']) expect(pages, who).not.toContain(name);
+    for (const name of ['Scope and quality', 'Risks']) expect(pages, who).not.toContain(name);
+    // The owner has no Run at all.
+    if (who !== 'faris') await page.goto('/run/commitments');
+    if (who !== 'faris') await expectPage(page, 'Commitments', who);
+    await expect(mainNav(page).getByRole('link', { name: /^(Decisions|Lessons)$/ }), who).toHaveCount(0);
+    // People is the team alone for them, so it has no other views.
+    await page.goto('/plan/team');
+    await expectPage(page, 'People', who);
+    await expect(page.getByRole('main').getByRole('group', { name: 'Views', exact: true }), who).toHaveCount(0);
     await page.goto('/plan/risks');
     const main = page.getByRole('main');
     await expect(main.getByText('This isn’t here, or it isn’t shared with you.'), who).toBeVisible();
@@ -764,8 +793,8 @@ test('on a phone, the list is a page and so is each entry, and the one control o
   await page.setViewportSize({ width: 390, height: 844 });
   await switchTo(page, 'layla', '/today');
   await mainNav(page).getByRole('link', { name: 'Plan', exact: true }).click();
-  await plansPages(page).getByRole('link', { name: 'Risks and issues', exact: true }).click();
-  await expect(heading(page, 'Risks and issues')).toBeVisible();
+  await pageIn(plansPages(page), 'Risks').click();
+  await expect(heading(page, 'Risks')).toBeVisible();
   // What it holds and the first entries fit the first screen, and no entry is open.
   await expect(inHand(page, '12 entries, 7 need attention')).toBeInViewport();
   await expect(listedEntry(page, T.interface, 'Past their date')).toBeInViewport();
@@ -777,7 +806,7 @@ test('on a phone, the list is a page and so is each entry, and the one control o
   // An entry takes the page, and the way back gives the list as it was.
   await listedEntry(page, T.booking).click();
   await expect(heading(page, T.booking)).toBeVisible();
-  await expect(heading(page, 'Risks and issues')).toHaveCount(0);
+  await expect(heading(page, 'Risks')).toHaveCount(0);
   await page.goBack();
   await expect(inHand(page, '1 entry, none needs attention')).toBeVisible();
   // The keyboard is back on the entry it came from.

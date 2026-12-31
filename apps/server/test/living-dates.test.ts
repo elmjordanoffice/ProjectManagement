@@ -64,8 +64,8 @@ describe('the contract’s own dates, as the plan carries them', () => {
   it('lists every contract date, whoever owes it, with its clause as the source', async () => {
     const groups = await view();
     // A task of 30 days that Bayan Hosting owes us, not a milestone we owe the client.
-    expect(planRow(groups, 'Production environment ready')).toMatchObject({ owedBy: 'other', sourceLabel: { kind: 'written', source: 'Annex B, B.5' }, occurrence: { on: '2027-05-13', candidates: null } });
-    expect(planRow(groups, 'Go-live')).toMatchObject({ owedBy: 'supplier', sourceLabel: { kind: 'written', source: 'Clause 4.4' }, occurrence: { on: '2027-08-31' } });
+    expect(planRow(groups, 'Production environment ready')).toMatchObject({ owedBy: 'other', sourceLabel: { kind: 'written', source: 'Annex B, B.5' }, occurrence: { on: '2027-05-13', candidates: null, off: { on: '2027-05-15', by: '2027-05-13', holiday: false } } });
+    expect(planRow(groups, 'Go-live')).toMatchObject({ owedBy: 'supplier', sourceLabel: { kind: 'written', source: 'Clause 4.4' }, occurrence: { on: '2027-08-31', off: null } });
     // The contract gives the kick-off no date, so its day is the plan's alone.
     expect(planRow(groups, 'Project kick-off')).toMatchObject({ group: 'earlier', sourceLabel: { kind: 'plan', taskName: 'Project kick-off' } });
     // The date gone by stands apart from those coming up. Its milestone was delivered on 10 March and waits for the client, so nothing about it is passed (E168).

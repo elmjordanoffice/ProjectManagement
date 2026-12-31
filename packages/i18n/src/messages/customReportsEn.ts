@@ -63,11 +63,11 @@ export const customReportsEn = {
   values: {
     tasks: plural({ one: '1 task', other: '{count} tasks' }),
     tasks_overdue: plural({ one: '1 late task', other: '{count} late tasks' }),
-    tasks_late: plural({ one: '1 task finished late or expected to', other: '{count} tasks finished late or expected to' }),
+    tasks_late: plural({ one: '1 task finishes late', other: '{count} tasks finish late' }),
     working_days_late: plural({ one: '1 day late at the finish', other: '{count} days late at the finish' }),
     milestones_due: plural({ one: '1 milestone with a contract deadline', other: '{count} milestones with a contract deadline' }),
     milestones_overdue: plural({ one: '1 late milestone', other: '{count} late milestones' }),
-    milestones_missed: plural({ one: '1 milestone finished late or expected to', other: '{count} milestones finished late or expected to' }),
+    milestones_missed: plural({ one: '1 milestone finishes late', other: '{count} milestones finish late' }),
     work_done_days: plural({ one: '1 day of work done', other: '{count} days of work done' }),
     commitments: plural({ one: '1 commitment', other: '{count} commitments' }),
     commitments_overdue: plural({ one: '1 late commitment', other: '{count} late commitments' }),
@@ -90,6 +90,13 @@ export const customReportsEn = {
     work_done_value: plural({ other: '{amount} of work done' }),
     items_done: plural({ one: '1 item done', other: '{count} items done' }),
     points_done: plural({ one: '1 point done', other: '{count} points done' }),
+  },
+  /** "1 task finishes late, by 17 days"; of several, all their days together. */
+  late: {
+    by: plural({ one: '{late}, by 1 day', other: '{late}, by {count} days' }),
+    byInAll: plural({ one: '{late}, by 1 day in all', other: '{late}, by {count} days in all' }),
+    /** Under a report that counts them: nothing need be late yet. */
+    holds: 'What finishes late is what finished after its date, and what is expected to.',
   },
   states: {
     not_started: 'Not started',

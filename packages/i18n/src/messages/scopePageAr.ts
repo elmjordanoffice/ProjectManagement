@@ -1,7 +1,6 @@
 import type { scopePageEn } from './scopePageEn';
 
 export const scopePageAr: typeof scopePageEn = {
-  show: 'عرض',
   clause: { place: '{title}، الصفحة {page}', open: 'قراءته في المستند' },
   offer: {
     one: 'في العقد معيار جاهز لـ{name}',
@@ -92,6 +91,15 @@ export const scopePageAr: typeof scopePageEn = {
     none: 'بلا معايير بعد',
   },
   link: {
+    suggested: {
+      zero: 'لا مَعلَم مقترح',
+      one: 'أحد هذه المعالم مقترح بحسب الاسم، ولم يُربط بعد',
+      two: 'اثنان من هذه المعالم مقترحان بحسب الاسم، ولم يُربطا بعد',
+      few: '{word} من هذه المعالم مقترحة بحسب الأسماء، ولم تُربط بعد',
+      many: '{word} من هذه المعالم مقترحة بحسب الأسماء، ولم تُربط بعد',
+      other: '{word} من هذه المعالم مقترحة بحسب الأسماء، ولم تُربط بعد',
+    },
+    suggestedAll: 'هذه المعالم مقترحة بحسب الأسماء، ولم تُربط بعد',
     all: { zero: 'لا مَعلَم مقترح', one: 'ربط هذا المَعلَم', two: 'ربط هذين المَعلَمين', few: 'ربط هذه المعالم ال{word}', many: 'ربط هذه المعالم وعددها {word}', other: 'ربط هذه المعالم وعددها {word}' },
     linked: { zero: 'لم يُربط أي مَعلَم', one: 'رُبط مَعلَم واحد', two: 'رُبط المَعلَمان', few: 'رُبطت المعالم ال{word}', many: 'رُبط {word} مَعلَمًا', other: 'رُبط {word} مَعلَم' },
     title: 'مَعلَمه',
@@ -203,7 +211,6 @@ export const scopePageAr: typeof scopePageEn = {
     none: 'لا فحوص مشتركة معك بعد.',
     exportTitle: 'تصدير الفحوص',
   },
-  more: 'المزيد',
   table: { full: 'الجدول الكامل', export: 'تصدير', exportTitle: 'تصدير المُخرَجات', back: 'النطاق والجودة', milestone: 'المَعلَم', fee: 'نسبته من الأتعاب', clause: 'البند' },
   ask: {
     title: 'ما الذي طلبه العميل؟',
@@ -241,8 +248,7 @@ export const scopePageAr: typeof scopePageEn = {
     setTitle: 'آخر يوم للرد',
     keep: 'حفظ',
     add: 'إضافة {name}',
-    compare: 'المقارنة بالبنود المتاحة',
-    open: 'تقييمه',
+    open: 'الرد على الطلب',
     finish: 'إكمال طلب التغيير',
     drafted: 'يُعامَل معاملة التغيير، ولم يُرسَل طلب التغيير بعد.',
   },
@@ -288,6 +294,7 @@ export const scopePageAr: typeof scopePageEn = {
     name: 'الطلب {label}',
     anyOne: 'طلب تغيير من العميل',
     where: 'مسار هذا الطلب',
+    menu: 'المزيد',
     asked: 'ما طلبه العميل',
     ours: 'ما نريد تغييره',
     from: 'من {name}، {day}',

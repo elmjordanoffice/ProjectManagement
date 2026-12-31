@@ -433,16 +433,20 @@ export const acceptanceRouter = router({
     }),
   ),
 
-  /** For the client's representative: the deliveries they were asked about that wait for their answer. */
+  /** For the client's representative: the deliveries they were asked about that wait for their answer, by the deliverable each hands over where a manager tied it to one. */
   waiting: orgProcedure.input(z.object({ projectId: z.uuid() })).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const rows = (
-        await tx.execute<{ id: string; task_id: string; task_name: string; round: number; delivered_on: string; review_due: string | null; version: number }>(
-          sql`select id, task_id, task_name, round, delivered_on::text, review_due::text, version
-              from app.my_party_acceptances(${input.projectId}) where status = 'delivered'`,
+        await tx.execute<{ id: string; task_id: string; task_name: string; round: number; delivered_on: string; review_due: string | null; version: number; things: string[]; review_days: number | null; silence_accepts: boolean }>(
+          sql`select m.id, m.task_id, m.task_name, m.round, m.delivered_on::text, m.review_due::text, m.version, k.things, k.review_days, k.silence_accepts
+              from app.my_party_acceptances(${input.projectId}) with ordinality m
+              join app.my_party_asked(${input.projectId}) k on k.task_id = m.task_id where m.status = 'delivered' order by m.ordinality`,
         )
       ).rows;
-      return rows.map((r) => ({ id: r.id, taskId: r.task_id, taskName: r.task_name, round: r.round, deliveredOn: r.delivered_on, reviewDue: r.review_due, version: r.version }));
+      return rows.map((r) => ({
+        id: r.id, taskId: r.task_id, taskName: r.task_name, round: r.round, deliveredOn: r.delivered_on, reviewDue: r.review_due, version: r.version,
+        things: r.things, reviewDays: r.review_days, silenceAccepts: r.silence_accepts,
+      }));
     }),
   ),
 

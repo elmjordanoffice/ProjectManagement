@@ -4,6 +4,7 @@
  * square. The drawings work out the days; this only says them, in both languages, so that one, two, three and eleven
  * are right in each. In Arabic a task is late in the feminine and a date of the contract in the masculine.
  */
+import { bothDays } from './bothDays';
 import { secondCount } from './counts';
 import { formatDate, formatPercent, interpolate, isolate, pluralise, type Locale, type Plural } from './format';
 import { isolateName } from './names';
@@ -32,7 +33,6 @@ interface Phrases {
   byDay: Plural;
   workingDay: Plural;
   workLate: string;
-  either: string;
   later: string;
   sooner: string;
   notMoved: string;
@@ -78,7 +78,6 @@ const en: Phrases = {
   byDay: { one: '{count} day', other: '{count} days' },
   workingDay: { one: '{count} working day', other: '{count} working days' },
   workLate: '{days} late',
-  either: '{first} or {second}',
   later: '{days} later',
   sooner: '{days} sooner',
   notMoved: 'not moved',
@@ -164,7 +163,6 @@ const ar: Phrases = {
   byDay: { one: 'بيوم واحد', two: 'بيومين', few: 'بـ{count} أيام', many: 'بـ{count} يومًا', other: 'بـ{count} يوم' },
   workingDay: { one: 'يوم عمل واحد', two: 'يوما عمل', few: '{count} أيام عمل', other: '{count} يوم عمل' },
   workLate: 'متأخرة {days}',
-  either: '{first} أو {second}',
   later: 'أبعد {by}',
   sooner: 'أبكر {by}',
   notMoved: 'لم يتغيّر',
@@ -287,9 +285,7 @@ export function chainWords(locale: Locale, today: string) {
     date,
     /** Both dates while a contract holds two and nobody has settled them: "15 or 22 June". */
     due(on: string, or?: string | null, short = false): string {
-      if (!or) return date(on, short);
-      const alike = on.slice(0, 7) === or.slice(0, 7) && near(on);
-      return interpolate(w.either, { first: alike ? String(Number(on.slice(8))) : date(on, short), second: date(or, short) });
+      return bothDays(locale, on, or, { day: (iso) => date(iso, short) });
     },
     /** "Due 7 March", at the start of a line. */
     dueLine: (on: string) => interpolate(w.dueStart, { date: on }),
@@ -301,6 +297,8 @@ export function chainWords(locale: Locale, today: string) {
     stands,
     /** A task past its date. */
     workLate: (n: number) => inDays(w.workLate, n),
+    /** How late a piece of work is: a task in the feminine. A milestone is a date of the contract, and in the masculine, as two dates that nobody has settled are. */
+    late: (days: number, milestone: boolean, or?: number) => (milestone || (or !== undefined && or !== days) ? stands(days, or).words : inDays(w.workLate, days)),
     /** Work that moves, against where it stands in the Schedule. */
     moved: (n: number) => (n === 0 ? w.notMoved : inDays(n > 0 ? w.later : w.sooner, Math.abs(n))),
     was: (on: string) => interpolate(w.was, { date: date(on, true) }),

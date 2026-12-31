@@ -1,5 +1,6 @@
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import type { BudgetSummary, ForecastView, Health, HealthRing } from '../status/data';
+import type { TaskPart } from '../task/useTask';
 
 export type { BudgetSummary, ForecastView, HealthRing };
 export type HealthCheck = HealthRing['checks'][number];
@@ -28,8 +29,8 @@ export interface HealthSeen {
 }
 
 export interface HealthActs {
-  /** Opens a task beside the page. */
-  task: (id: string) => void;
+  /** Opens a task beside the page, at its top or at a part of it. */
+  task: (id: string, part?: TaskPart) => void;
   /** Asks again for who holds what. */
   retry: () => void;
 }

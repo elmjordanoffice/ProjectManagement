@@ -3,17 +3,18 @@ import type { Commitment } from '@almodeer/domain';
 import type { Piece } from '../commitments/page/view';
 import type { PlanTask } from '../plan/data';
 import { shouldHaveStarted as isDue } from '../tasks/board';
-import { byMonth, contractDays, decisionDays, leadOf, nextDates, pastTheirDates, startedCounts, type RunDecision } from './view';
+import { askedOf, askingOf, byMonth, contractDays, decisionDays, leadOf, nextDates, pastTheirDates, startedCounts, type RunDecision } from './view';
 
 const TODAY = '2027-03-10';
 const piece = (id: string, over: Partial<Piece> = {}): Piece =>
   ({ id, name: id, row: Number(id), milestone: false, owners: [], due: '2027-04-01', otherDue: null, owesNoDay: false, lands: null, doneOn: null, start: '2027-03-01', finish: '2027-04-01', percent: 0, group: 'open', state: 'open', lateBy: 0, waitsFor: [], delivered: null, should: false, underway: false, reason: null, plannedAfter: 0, downstream: 0, before: [], after: [], owedTo: null, word: null, ...over }) as Piece;
 const late = (id: string, downstream: number, over: Partial<Piece> = {}) => piece(id, { state: 'late', group: 'own', due: '2027-02-14', lateBy: 24, downstream, ...over });
 const done = (id: string, doneOn: string | null) => piece(id, { state: 'done', group: 'kept', due: doneOn ?? '2027-01-20', doneOn });
-const at = (all: Piece[]) => ({ all, today: TODAY, byId: new Map(all.map((c) => [c.id, c])) });
+/** Today's order of late work is the domain's; here the pieces stand in it with the last number first. */
+const at = (all: Piece[]) => ({ all, today: TODAY, byId: new Map(all.map((c) => [c.id, c])), lateOrder: (a: { id: string }, b: { id: string }) => b.id.localeCompare(a.id) });
 
 describe('what Run opens with', () => {
-  it('puts first what holds the most, never what is the latest, and apart what is only late behind it', () => {
+  it('puts first what is late by itself, in the order that Today names it, and apart what is only late behind it', () => {
     const past = pastTheirDates(at([late('1', 2, { lateBy: 90 }), late('2', 19), late('3', 4, { group: 'behind', due: '2027-02-28' }), late('5', 0, { group: 'behind', due: '2027-02-21' }), piece('4')]));
     expect(past.first.map((c) => c.id)).toEqual(['2', '1']);
     expect(past.behind.map((c) => c.id)).toEqual(['5', '3']);
@@ -31,6 +32,40 @@ describe('what Run opens with', () => {
   it('gives the next three dates that are still to come', () => {
     const all = [late('1', 0), piece('2', { due: '2027-05-01' }), piece('3', { due: '2027-03-21' }), piece('4', { due: '2027-03-12', owesNoDay: true }), piece('5'), piece('6'), piece('7')];
     expect(nextDates(at(all)).map((c) => c.id)).toEqual(['3', '5', '6']);
+  });
+});
+
+describe('late work that is asked about', () => {
+  const has = (id: string, name: string, over: Partial<Piece['owners'][number]> = {}) => late(id, 0, { owners: [{ id: `p${id}`, name, ours: true, account: true, ...over } as Piece['owners'][number]] });
+  const dana = has('8', 'Dana Yassin', { account: false });
+  const yousef = has('7', 'Yousef Karim');
+  const faris = has('6', 'Faris Omar', { ours: false });
+  const layla = has('5', 'Layla Haddad');
+  const reader = { me: 'p5', today: TODAY };
+  const asked = (all: readonly (readonly [Piece, { on?: string; wrote?: boolean }])[]) => ({ asked: new Map(all.map(([c, how]) => [c.id, { on: TODAY, mayTakeBack: true, wrote: false, ...how }])) });
+  const names = (a: ReturnType<typeof askingOf>) => ({ here: askedOf(a.here), away: askedOf(a.away), asked: askedOf(a.asked), wrote: askedOf(a.wrote) });
+  const of = (first: readonly Piece[], done: Parameters<typeof asked>[0] = []) => askingOf(first, reader, asked(done), (c) => c.owners[0]!.id);
+
+  it('asks whoever the app reaches and leaves the others to be written to, each in the order of the page', () => {
+    const all = of([dana, yousef, faris, layla]);
+    expect(names(all)).toEqual({ here: ['Yousef Karim'], away: ['Dana Yassin', 'Faris Omar'], asked: [], wrote: [] });
+    expect(all.mine?.id).toBe('5');
+    expect(names(of([dana, faris]))).toMatchObject({ here: [], away: ['Dana Yassin', 'Faris Omar'] });
+  });
+
+  it('says who was asked apart from who was written to', () => {
+    expect(names(of([dana, yousef], [[yousef, {}], [dana, { wrote: true }]]))).toEqual({ here: [], away: [], asked: ['Yousef Karim'], wrote: ['Dana Yassin'] });
+    // Written to first: that is said at once, while the question to the other still waits to be pressed.
+    expect(names(of([dana, yousef], [[dana, { wrote: true }]]))).toEqual({ here: ['Yousef Karim'], away: [], asked: [], wrote: ['Dana Yassin'] });
+    expect(names(of([dana, yousef], [[dana, {}]]))).toEqual({ here: ['Yousef Karim'], away: [], asked: ['Dana Yassin'], wrote: [] });
+    // On another day neither is asked again, and nothing is said of today.
+    expect(names(of([dana, yousef], [[yousef, { on: '2027-03-08' }], [dana, { on: '2027-03-08', wrote: true }]]))).toEqual({ here: [], away: [], asked: [], wrote: [] });
+  });
+
+  it('leaves out whoever gave a day that is still to come, and offers nothing to somebody who doesn’t run the project', () => {
+    const word = { expected: '2027-03-17' } as Piece['word'];
+    expect(names(of([{ ...dana, word }, { ...yousef, word }]))).toMatchObject({ here: [], away: [] });
+    expect(names(askingOf([dana, yousef], reader, null, () => null))).toEqual({ here: [], away: [], asked: [], wrote: [] });
   });
 });
 

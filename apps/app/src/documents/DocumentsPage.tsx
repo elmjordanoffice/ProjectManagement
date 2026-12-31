@@ -6,8 +6,10 @@
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { View, type TextInput } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
+import { runsProject } from '@almodeer/domain';
 import { clauseLabel, contractPageWords, contractPaperWords, documentsPageWords, firstName, formatNumber, headlines, interpolate, isolate, isolateName, missingLine, paperWords, pluralise, questionLetter, questionWords } from '@almodeer/i18n';
 import { Clause, ClauseSources } from '../contract/clauses';
+import { ContractViews } from '../contract/ContractViews';
 import { useStartReading } from '../contract/useContract';
 import { Act, Acts, Band, Brief, Done, Filter, Go, LargeThing, Loading, Menu, NotLoaded, NotSaved, Showing, Tool, Words, useInFrame, useLanding, useLook, type Headline, type Press } from '../kit';
 import { DropPlace, FindBox, useSpots } from '../kit/sheet';
@@ -40,23 +42,28 @@ type Open = { is: 'add'; adding: Adding; first?: PickedFile | null } | { is: 'si
 const SMALL = 9;
 /** The contract's files that stand under the large thing. */
 const BESIDE = 3;
+/** What the page asks for that a press answers. */
+const ASKING: ReadonlySet<Shelved['asks']['is']> = new Set(['missing', 'unsigned', 'contract', 'unread', 'reading']);
 
 export default function DocumentsPage({ list = false }: { list?: boolean }) {
   const { m } = useLook();
-  const name = m.nav.documents;
+  const { projectRole } = useSession();
+  // Whoever reads the contract has its files as the second view of its page. For everyone else they are the page.
+  const name = runsProject(projectRole) ? m.nav.contract : m.nav.documents;
   useInFrame({ name, back: { words: m.nav.spaces.plan, href: '/plan' } });
   const { manages, data, lost, failed } = useShelf();
-  if (failed) return <Brief name={name} top={<NotLoaded error={failed.error} onRetry={failed.retry} />} />;
-  if (!data) return <Brief name={name} top={<Loading blocks={[{ kind: 'large' }, { kind: 'drawing', height: 330 }, { kind: 'button' }]} />} />;
+  const views = <ContractViews shown="documents" />;
+  if (failed) return <Brief name={name} views={views} waiting top={<NotLoaded error={failed.error} onRetry={failed.retry} />} />;
+  if (!data) return <Brief name={name} views={views} waiting top={<Loading blocks={[{ kind: 'large' }, { kind: 'drawing', height: 330 }, { kind: 'button' }]} />} />;
   return (
     <ClauseSources>
-      <Kept name={name} data={data} lost={lost} manages={manages && !data.archived} sees={manages} list={list} />
+      <Kept name={name} views={views} data={data} lost={lost} manages={manages && !data.archived} sees={manages} list={list} />
     </ClauseSources>
   );
 }
 
 /** `manages`: they can change something here. `sees`: they are told what is missing and what was read. `lost`: the points to settle didn't come. */
-function Kept({ name, data, lost, manages, sees, list }: { name: string; data: Shelved; lost: ReactNode; manages: boolean; sees: boolean; list: boolean }) {
+function Kept({ name, views, data, lost, manages, sees, list }: { name: string; views: ReactNode; data: Shelved; lost: ReactNode; manages: boolean; sees: boolean; list: boolean }) {
   const { locale, layout } = useLook();
   const w = documentsPageWords(locale);
   const phone = layout === 'phone';
@@ -90,7 +97,7 @@ function Kept({ name, data, lost, manages, sees, list }: { name: string; data: S
 
   if (asks.is === 'none') {
     return (
-      <Brief name={name} top={<FirstDay manages={manages} today={data.today} onAdd={add} />}>
+      <Brief name={name} views={views} top={<FirstDay manages={manages} today={data.today} onAdd={add} />}>
         {panel}
       </Brief>
     );
@@ -103,15 +110,9 @@ function Kept({ name, data, lost, manages, sees, list }: { name: string; data: S
   const pages: readonly Held[] = asks.is === 'unsigned' ? [asks.file] : asks.is === 'unread' ? asks.files.slice(0, BESIDE) : small ? contracts : asks.is === 'missing' ? contracts.slice(0, 2) : [];
   const beside: readonly Gap[] = asks.is === 'unsigned' ? [{ key: 'signed', words: w.page.signed, note: w.page.needed, said: `${w.page.signed}: ${w.page.missing}. ${w.go.signed}`, onPress: manages ? () => setOpen({ is: 'signed' }) : null }] : gaps.slice(0, Math.max(1, BESIDE - pages.length));
   const facts = data.read;
-  const readout = data.before
-    ? {
-        title: data.archived ? w.before.done : w.before.title,
-        rows: [
-          { count: data.before.met, words: interpolate(w.before.checks, { total: formatNumber(locale, data.before.total) }), open: { href: '/report/stages/archive' } },
-          ...(data.before.pack ? [{ count: data.before.pack.files, words: pluralise(locale, w.before.pack, data.before.pack.files), open: { href: `/report/stages/closure/${data.before.pack.id}` } }] : []),
-        ],
-      }
-    : facts
+  // While a project closes, what the page asks for is a check of its archive, so the way there leads the first tile and what was read from the files steps back.
+  const readout =
+    facts && !data.before
       ? {
           title: w.read.title,
           rows: [
@@ -137,14 +138,27 @@ function Kept({ name, data, lost, manages, sees, list }: { name: string; data: S
     />
   ) : null;
 
+  const under = pages.length + beside.length > 0 || !!readout?.rows.length || (manages && (!!added || ASKING.has(asks.is)));
   // Whoever is shown two files under the large thing and no more needs no shelf to look on.
   const rest = sees || !small || files.some((f) => !contracts.includes(f));
 
   return (
     <Brief
       name={name}
+      views={views}
       end={phone ? undefined : more}
-      top={<Said data={data} manages={manages} added={added} pages={pages} gaps={beside} readout={readout} onOpen={setOpen} />}
+      top={
+        <>
+          <Says data={data} added={added} />
+          {/* Where nothing else is asked or shown under it, the ways there are the page's own. */}
+          {data.before && !under ? (
+            <View style={{ marginTop: 14 }}>
+              <Before of={data.before} asked={false} />
+            </View>
+          ) : null}
+        </>
+      }
+      first={under ? <Does data={data} manages={manages} added={added} pages={pages} gaps={beside} readout={readout} onOpen={setOpen} /> : null}
     >
       {rest ? (
         <Band ground="quiet">
@@ -161,29 +175,20 @@ function Kept({ name, data, lost, manages, sees, list }: { name: string; data: S
   );
 }
 
-/** What the page says first, the files it is about, and what can be done about them. */
-function Said({ data, manages, added, pages, gaps, readout, onOpen }: {
-  data: Shelved;
-  manages: boolean;
-  added: Added | null;
-  pages: readonly Held[];
-  gaps: readonly Gap[];
-  readout: Parameters<typeof Readout>[0] | null;
-  onOpen: (open: Open) => void;
-}) {
-  const { locale, layout, m } = useLook();
-  const room = useRoomBeside(pages.length + gaps.length);
+/** What the page says first. */
+function Says({ data, added }: { data: Shelved; added: Added | null }) {
+  const { locale, m } = useLook();
+  const { projectRole } = useSession();
+  const theirs = projectRole === 'client_rep' || projectRole === 'vendor_rep';
   const w = documentsPageWords(locale);
-  const phone = layout === 'phone';
   const { asks } = data;
-  const reading = useStartReading();
   const at = { locale, today: data.today };
   const h = headlines.documents;
   const says: Headline = {
     none: () => h.none(at),
     open: () => (asks.is === 'open' && asks.n ? h.open(at, { n: asks.n }) : h.closed(at)),
     contract: () => headlines.contract.contract(at),
-    missing: () => h.missing(at),
+    missing: () => h.missing(at, asks.is === 'missing' ? { n: asks.files.length, file: clauseLabel(locale, asks.files[0]!.name) } : { n: 1, file: null }),
     unread: () => h.read(at, { n: asks.is === 'unread' ? asks.files.length : 0 }),
     unsigned: () => h.unsigned(at),
     full: () => h.full(at, { n: asks.is === 'full' ? asks.n : 0 }),
@@ -193,7 +198,7 @@ function Said({ data, manages, added, pages, gaps, readout, onOpen }: {
   const arrived = added ? interpolate(added.read ? w.line.arrived : w.line.arrivedKept, { file: isolate(added.name) }) : null;
   const line = {
     none: null,
-    open: asks.is !== 'open' ? null : asks.sent === 'all' ? pluralise(locale, w.line.openSent, asks.n) : asks.sent ? pluralise(locale, w.line.openMore, asks.sent) : w.line.open,
+    open: asks.is !== 'open' ? null : asks.sent === 'all' ? pluralise(locale, w.line.openSent, asks.n) : [theirs ? null : w.line.open, asks.sent ? pluralise(locale, w.line.openMore, asks.sent) : null].filter(Boolean).join(' '),
     contract: w.line.noContract,
     missing: asks.is === 'missing' ? missingLine(locale, asks.files.map((f) => f.name)) : null,
     unread: data.canRead ? w.line.unread : m.reading.notConfigured,
@@ -204,12 +209,43 @@ function Said({ data, manages, added, pages, gaps, readout, onOpen }: {
   }[asks.is];
   const one = asks.is === 'missing' && asks.files.length === 1 ? asks.files[0]! : null;
   const contract = one ? data.sources.find((s) => s.file.id === one.documentId) : undefined;
+  return (
+    <LargeThing
+      says={says}
+      line={
+        arrived ??
+        (line ? (
+          <>
+            {line}
+            {one ? <Clause at={{ documentId: one.documentId, passageId: one.passageId, documentTitle: contract?.file.name ?? '', clause: one.clause, quote: one.name }} /> : null}
+          </>
+        ) : undefined)
+      }
+    />
+  );
+}
 
+/** The files it is about, and what can be done about them. */
+function Does({ data, manages, added, pages, gaps, readout, onOpen }: {
+  data: Shelved;
+  manages: boolean;
+  added: Added | null;
+  pages: readonly Held[];
+  gaps: readonly Gap[];
+  readout: Parameters<typeof Readout>[0] | null;
+  onOpen: (open: Open) => void;
+}) {
+  const { locale, layout } = useLook();
+  const room = useRoomBeside(pages.length + gaps.length);
+  const w = documentsPageWords(locale);
+  const phone = layout === 'phone';
+  const { asks } = data;
+  const reading = useStartReading();
   const main =
     asks.is === 'missing' ? (
       <>
         <Go wide={phone} landing="add" onPress={() => onOpen({ is: 'add', adding: { is: 'named', file: asks.files[0]!.name } })}>
-          {interpolate(w.go.add, { file: clauseLabel(locale, asks.files[0]!.name) })}
+          {asks.files.length === 1 ? w.go.addIt : interpolate(w.go.add, { file: clauseLabel(locale, asks.files[0]!.name) })}
         </Go>
         <AskForIt file={asks.files[0]!} data={data} />
       </>
@@ -238,7 +274,7 @@ function Said({ data, manages, added, pages, gaps, readout, onOpen }: {
     ) : null;
   const actions =
     manages && (main || added) ? (
-      <View key="acts" style={{ marginTop: phone ? 18 : 24, gap: 12 }}>
+      <View key="acts" style={{ gap: 12 }}>
         {added ? <Done words={interpolate(w.go.added, { file: isolate(added.name) })} landing="add" /> : null}
         {main ? phone ? <View style={{ gap: 8 }}>{main}</View> : <Acts>{main}</Acts> : null}
         {reading.error ? <NotSaved error={reading.error} /> : null}
@@ -249,18 +285,31 @@ function Said({ data, manages, added, pages, gaps, readout, onOpen }: {
     <Pages key="pages" of={data} files={pages} gaps={gaps} end={beside && room ? <Readout {...beside} width={room} /> : null} />
   ) : null;
   return (
-    <>
-      <LargeThing says={says} />
-      {arrived || line ? (
-        <Words tone="mute" style={{ marginTop: 8, maxWidth: 640 }}>
-          {arrived ?? line}
-          {!arrived && one ? <Clause at={{ documentId: one.documentId, passageId: one.passageId, documentTitle: contract?.file.name ?? '', clause: one.clause, quote: one.name }} /> : null}
-        </Words>
-      ) : null}
+    <View style={{ gap: phone ? 22 : 26 }}>
+      {data.before ? <Before of={data.before} asked={asks.is === 'unsigned'} /> : null}
       {/* On a phone the pages take what is left of the window, so what can be done stands before them. */}
       {phone ? [actions, shown] : [shown, actions]}
       {beside && !(shown && room) ? <Readout {...beside} /> : null}
-    </>
+    </View>
+  );
+}
+
+/** The ways from the files of a project that is closing, or has closed: to the check of its archive, and to its closure pack. */
+function Before({ of: { met, total, pack }, asked }: { of: NonNullable<Shelved['before']>; /** The page asks for what one of the checks is waiting for. */ asked: boolean }) {
+  const { locale } = useLook();
+  const w = documentsPageWords(locale).before;
+  const at = { met: formatNumber(locale, met), total: formatNumber(locale, total) };
+  return (
+    <Acts>
+      <Act small href="/report/stages/archive">
+        {interpolate(asked && total - met === 1 ? w.last : w.checks, at)}
+      </Act>
+      {pack ? (
+        <Act small href={`/report/stages/closure/${pack.id}`}>
+          {pluralise(locale, w.pack, pack.files)}
+        </Act>
+      ) : null}
+    </Acts>
   );
 }
 
@@ -305,6 +354,8 @@ function Rest({ data, small, sees, gaps, list, open, files, beside, onAdd, onExp
   // How this person likes to see files is kept on this device. An address that asks for one way isn't.
   const [last, keep] = useKept('documents.as', ['pages', 'list'], 'pages');
   const [as, setAs] = useState(list ? 'list' : last);
+  // On a phone the address of the list opens it by date, and any order that is chosen is the shelves'.
+  const [flat, setFlat] = useState(list);
   const { at, sent, put } = useAddress();
   const { order, only, narrow } = at;
   const [narrowing, setNarrowing] = useState(false);
@@ -333,11 +384,12 @@ function Rest({ data, small, sees, gaps, list, open, files, beside, onAdd, onExp
     const wait = setTimeout(() => goTo('files', true), 60);
     return () => clearTimeout(wait);
   }, [sent, goTo]);
-  const listed = only !== null || (as === 'list' && !phone) || (list && phone);
-  const names: Record<string, string> = { ...w.kinds, ...w.stages };
+  const listed = only !== null || (phone ? flat : as === 'list');
+  const names: Record<string, string> = { ...w.kinds, ...(sees ? null : { outgoing: w.kinds.got }), ...w.stages };
   const isWhole = !isNarrowed(narrow);
-  const orders = { label: w.order.label, kinds: (['kind', 'stage', 'new'] as const).map((id) => ({ id, words: w.order[id] })), chosen: order };
+  const orders = { label: w.order.label, kinds: (['kind', 'stage', 'new'] as const).map((id) => ({ id, words: w.order[id] })), chosen: phone && flat ? 'new' : order } as const;
   const sort = (to: Order) => {
+    setFlat(false);
     put({ order: to, only: null });
     setWhole(false);
   };
@@ -427,10 +479,7 @@ function FirstDay({ manages, today, onAdd }: { manages: boolean; today: string; 
   const grown = Math.min(scale, 1.4);
   return (
     <>
-      <LargeThing says={headlines.documents.none({ locale, today })} />
-      <Words tone="mute" style={{ marginTop: 8, maxWidth: 600 }}>
-        {manages ? w.line.noContract : w.line.noneYet}
-      </Words>
+      <LargeThing says={headlines.documents.none({ locale, today })} line={manages ? w.line.noContract : w.line.noneYet} />
       {onAdd ? (
         <>
           <View style={{ marginTop: layout === 'phone' ? 22 : 32 }}>

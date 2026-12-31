@@ -7,7 +7,7 @@ import { Done, Go, LeadFoot, LeadLine, Loading, NotLoaded, NotSaved, Second, Thi
 import { heardAs } from '../../kit/Heard';
 import { Target } from '../../kit/Target';
 import { useTRPC } from '../../lib/trpc';
-import { useOutgoing } from '../../living/data';
+import { useDeliveries } from '../../living/data';
 import { useReadableContract } from '../../screens/hooks';
 import { PAGE_HREF } from '../../shell/navOrder';
 import { AsideTile } from '../AsideParts';
@@ -16,7 +16,7 @@ import type { DateMet } from '../chain';
 import { useDayPage, useSays } from '../day';
 import { spoken } from '../says';
 import { LateTile } from './Late';
-import type { Lead } from './leading';
+import { paymentOf, type Lead } from './leading';
 import { factsByKind } from './ready';
 
 /** The page's one dark tile: what matters most today, and the one thing to do about it. */
@@ -121,10 +121,11 @@ function Kinds() {
 /** A contract date met in the last days, whose work it was, and what it allows. */
 function MetTile({ met }: { met: DateMet }) {
   const { layout, locale } = useLook();
-  const { day, say, go, me, openTask, pm } = useDayPage();
-  // Its request waits for the project manager in the milestone's own panel, beside the acceptance.
-  const waits = day.list!.later.find((row) => row.milestone?.taskId === met.taskId);
-  const request = useOutgoing('outgoing', pm).data?.find((d) => d.kind === 'payment_request' && d.status === 'draft');
+  const { say, go, me, openTask, pm } = useDayPage();
+  const deliveries = useDeliveries().data;
+  // The project manager prepares it: its own request, or where that is begun, the milestone's own panel beside the acceptance.
+  const payment = pm ? paymentOf(met.taskId, deliveries) : null;
+  const begin = payment !== null && 'begin' in payment;
   const wide = layout === 'phone';
   const people = met.late.flatMap(({ who }) => (who.name ? [who] : [])).filter((who, i, all) => all.findIndex((one) => one.name === who.name) === i);
   const others = people.filter((who) => who.name !== me);
@@ -134,14 +135,14 @@ function MetTile({ met }: { met: DateMet }) {
       <Words weight="600" record="longer" style={{ marginTop: 14 }}>
         {met.name}
       </Words>
-      {waits?.kind === 'sum' ? <Words tone="mute" style={{ marginBottom: 6 }}>{outgoingPageWords(locale).note.two.title}</Words> : null}
+      {begin && payment.sum ? <Words tone="mute" style={{ marginBottom: 6 }}>{outgoingPageWords(locale).note.two.title}</Words> : null}
       <LeadFoot behind={others.length ? { people: others, words: say.workOf(others.map((who) => who.name)) } : undefined}>
-        {waits || request ? (
-          <Go arrow {...(waits ? openTask(met.taskId) : go({ href: `${PAGE_HREF.documents}/outgoing/${request!.id}` }))} wide={wide}>
+        {payment ? (
+          <Go arrow {...('draft' in payment ? go({ href: `${PAGE_HREF.documents}/outgoing/${payment.draft}` }) : openTask(met.taskId))} wide={wide}>
             {say.met.request}
           </Go>
         ) : null}
-        {waits ? null : (
+        {begin ? null : (
           <Second {...openTask(met.taskId)} wide={wide}>
             {say.met.acceptance}
           </Second>

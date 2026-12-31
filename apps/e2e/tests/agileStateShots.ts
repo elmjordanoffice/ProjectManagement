@@ -16,7 +16,8 @@ import { ensureWadiGhaim, moveDay } from './wadi-ghaim';
  * app's routes, each once for the run, fictional and written by us: Kiosk app, before its first sprint
  * (empty); Kiosk app, first sprint (a sprint started with no item, the next one planned, items with no
  * release); Kiosk app, two sprints closed (done per sprint with two sprints closed, a release too early
- * to forecast and one delivered); and Kiosk app, nothing done (three sprints closed with nothing done).
+ * to forecast and one delivered); Kiosk app, nothing done (three sprints closed with nothing done); and Kiosk
+ * app, now in continuous flow (the sprints it keeps from before, on Run → Tasks).
  * Laying out and closing their sprints moves the server's pinned day, which each shot sets again before
  * the app opens.
  *
@@ -195,6 +196,39 @@ const nothingDone = (request: APIRequestContext) =>
     return id;
   })());
 
+/**
+ * Kiosk app, now in continuous flow, on Sunday 28 March 2027: Sprint 1 finished 5 of its 8 points and has its review and its
+ * retrospective; the work changed on the day it closed, so Sprints 2 and 3 never started.
+ */
+let changed: Promise<string> | null = null;
+const nowFlow = (request: APIRequestContext) =>
+  (changed ??= (async () => {
+    const { id, made } = await kiosk(request, 'PKF', 'Kiosk app, now in continuous flow');
+    if (!made) return id;
+    await moveDay(request, '2027-03-10');
+    await trpc(request, 'sprints.addUntil', { projectId: id, until: '2027-04-30' }, 'mutation');
+    await story(request, id, 'Pay at the kiosk', 3);
+    await story(request, id, 'Find the nearest kiosk', 5);
+    await plan(request, id, 'Find the nearest kiosk', 1);
+    await plan(request, id, 'Pay at the kiosk', 1);
+    await start(request, id, 1);
+    await lastDayOf(request, id, 1);
+    await done(request, id, 'Find the nearest kiosk');
+    const { id: sprintId } = await sprint(request, id, 1);
+    await close(request, id, 1);
+    await trpc(request, 'sprintReview.save', { projectId: id, sprintId, heldOn: '2027-03-25', people: [], nextLine: null, version: null }, 'mutation');
+    const retro = await trpc<{ id: string }>(request, 'retrospective.save', { projectId: id, sprintId, heldOn: '2027-03-25', version: null }, 'mutation');
+    for (const [list, text] of [
+      ['helped', 'Trying each screen on a real kiosk.'],
+      ['held_back', 'Waiting two days for the card reader.'],
+    ] as const)
+      await trpc(request, 'retrospective.addNote', { projectId: id, retrospectiveId: retro.id, list, text }, 'mutation');
+    const preview = await trpc<{ projectVersion: number; mark: string }>(request, 'approach.conversion', { projectId: id, to: 'flow' }, 'query');
+    await trpc(request, 'approach.convert', { projectId: id, to: 'flow', version: preview.projectVersion, mark: preview.mark, language: 'en' }, 'mutation');
+    await moveDay(request, '2027-03-10');
+    return id;
+  })());
+
 /** A project on the day its shot reads it, which the server's pinned day gives. */
 const on = (day: string, project: (request: APIRequestContext) => Promise<string>) => async (request: APIRequestContext) => {
   const id = await project(request);
@@ -298,6 +332,15 @@ const hold = (procedure: string) => async (page: Page) => {
   await page.route(new RegExp(`/trpc/[^?]*\\b${procedure.replace('.', '\\.')}\\b`), () => undefined);
 };
 
+/** The sprints a project keeps from before, in its list of tasks, at the middle of the picture. */
+async function keptSprints(p: Page, ar: boolean): Promise<Locator> {
+  await whole(p, wordsOf(ar).m.nav.tasks);
+  const kept = p.getByTestId('kept-sprints');
+  await expect(kept.getByRole('listitem').first()).toBeVisible();
+  await kept.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  return kept;
+}
+
 const main = (page: Page) => page.getByRole('main');
 const words = (ar: boolean) => sprintPageWords(localeOf(ar), DAY);
 
@@ -355,16 +398,16 @@ export function agileStateShots(): AgileStateShot[] {
       as: 'layla',
       path: '/run/sprint?view=sprint',
       project: on('2027-03-10', firstSprint),
-      ready: (p, ar) => page(p, words(ar).sprint({ number: 1, name: null }), (all) => all.getByText(words(ar).left.noItems, { exact: true })),
+      ready: (p, ar) => page(p, words(ar).sprint({ number: 1, name: null }), (all) => all.getByText(words(ar).left.noItems.title, { exact: true })),
     },
-    // A planned sprint: it says that it has not started.
+    // A planned sprint with nothing in it so far: it says that it hasn't started.
     {
       name: 'burndown-not-started',
       signedIn: true,
       as: 'layla',
       path: '/run/sprint/2',
       project: on('2027-03-10', firstSprint),
-      ready: (p, ar) => page(p, words(ar).sprint({ number: 2, name: null }), (all) => all.getByRole('heading', { name: like(words(ar).one.planned) })),
+      ready: (p, ar) => page(p, words(ar).sprint({ number: 2, name: null }), (all) => all.getByText(like(words(ar).one.emptyYet.words))),
     },
     // Items in no release and no sprint that is running.
     {
@@ -413,6 +456,20 @@ export function agileStateShots(): AgileStateShot[] {
       path: '/plan/backlog/releases/1',
       project: on('2027-04-22', nothingDone),
       ready: (p, ar) => release1(p, ar, (title) => title.nothingDone),
+    },
+    // The sprints kept once the work no longer runs in them: one that ran, and two that never started.
+    { name: 'kept-sprints', signedIn: true, as: 'layla', path: '/run/tasks?view=list', project: on('2027-03-28', nowFlow), ready: async (p, ar) => void (await keptSprints(p, ar)) },
+    // The one that ran, opened: what it planned and did, its review and its retrospective, read-only.
+    {
+      name: 'kept-sprint-record',
+      signedIn: true,
+      as: 'layla',
+      path: '/run/tasks?view=list',
+      project: on('2027-03-28', nowFlow),
+      ready: async (p, ar) => {
+        await (await keptSprints(p, ar)).getByRole('button').first().click();
+        await expect(p.getByRole('dialog').getByTestId('kept-sprint-record')).toBeVisible();
+      },
     },
     // Loading, each shaped like what it stands in for and still under reduced motion: the sprint, the backlog, and a release.
     { name: 'sprint-loading', signedIn: true, as: 'yousef', path: '/run/sprint', project: wadi, before: hold('sprints.current'), ready: loading },

@@ -14,6 +14,7 @@ In the examples, `pm.example.com` stands for your address and `you@example.com` 
 | **A place for files**: a disk that lasts, or object storage that speaks the S3 interface, such as Amazon S3 | The uploaded files, encrypted before they are stored |
 | About 2 GB of memory for each copy of the server | An estimate |
 | *If you want Deputy*, the AI assistant that reads contracts and drafts plans: a key from Anthropic | Everything else works without it |
+| *If your people are to have the phone app*, once there is one for others: an app that was built with your address written into it | Only then does the way back from signing in belong to the app alone. See *The phone app* below |
 
 No email service is needed: an invitation is a link you copy and send yourself.
 
@@ -190,6 +191,19 @@ App Runner, which older guides name, [takes no new customers](https://docs.aws.a
 - **Files that nothing needs any more** go by themselves. Those that this copy's database doesn't know of stay, since they may be another copy's. `unused-files` says how many there are and how large: on one machine, `docker compose run --rm app unused-files`. `unused-files remove` takes them out, and that can't be undone.
 - **To another host.** Back up here, restore there, with the same `FILE_ENCRYPTION_KEY`. Then point the address at the new host.
 
+## The phone app, before anybody outside the team has it
+
+There is a test version for Android, made by the *Phone* workflow (`.github/workflows/phone.yml`), for trying only. Three things come first:
+
+- **A key of our own to sign it with.** The test version is signed with the public debug key that every such project has. Android then can't tell the next version of ours from one that somebody else made. The key goes into a safe place with a second copy: a new version signed with another one doesn't go over the old one.
+- **An address of our own for the way back from signing in.** After signing in, the browser hands the session to the app at `almodeer://`. That name belongs to nobody: another app on the same Android phone could claim it too and be offered the session instead. An iPhone's own sign-in window gives the answer only to the app that opened it, whoever else claims the name. With a domain of ours the way back becomes an `https` address that belongs to the app and that no other app can claim:
+  - on Android an App Link, proven by the file `/.well-known/assetlinks.json` on the domain, which names the app and the key it is signed with. So the key above comes first;
+  - on an iPhone a universal link, proven by `/.well-known/apple-app-site-association`, which names our team at Apple and the app. So the developer account comes first. It isn't needed for a safe sign-in there, but the same file lets the links in our messages open the app.
+  - Both are written into the app when it is built. A copy of Almodeer on another organisation's domain needs its own domain written in, or its people sign in by the way back that we have now.
+- **Notices, crash reports and the stores' forms**, none of which is there.
+
+A phone takes only `https`, so the copy it opens needs a certificate that phones trust.
+
 ## What was tried, and what was not
 
 On 24 December 2026:
@@ -198,5 +212,5 @@ On 24 December 2026:
 - **Tried once:** the uploaded files on two S3-compatible servers, Versity's gateway and SeaweedFS.
 - **Tried once by hand, on 25 December 2026:** way B from an empty database, with stand-ins for the sign-in provider, the bucket and the load balancer. A first person signed in, named the organisation, made a project from a contract, planned it, invited a second person, downloaded a report and archived a project. Both servers and the worker were restarted, and the copy was then backed up and restored as above. Every row and the contract's file came back the same.
 - **Not tried:** any real host, AWS and Render included, so nobody has followed these steps on one; a build on a machine as small as in A; Amazon S3, and a role as its key; any real sign-in provider; a certificate for a real address; how many people one server carries.
-- **Not there yet:** a phone app for a copy of your own.
+- **Not there yet:** a phone app that others may have (see above).
 - **Not read:** most pages of AWS, Google, Render, Docker and Caddy could not be opened. What is said of them comes from search results, documentation on GitHub and memory, so a button may have another name by now.

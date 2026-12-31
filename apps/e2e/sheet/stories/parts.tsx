@@ -344,7 +344,7 @@ function Judging() {
           label={say('What do we do about it?', 'ما الذي نفعله حياله؟')}
           choices={[
             { id: 'covered', words: say('We have this covered', 'لدينا ما يعالج ذلك') },
-            { id: 'risk', words: say('Make it a risk', 'تحويله إلى خطر'), note: say('In Risks and issues', 'في المخاطر والمشكلات') },
+            { id: 'risk', words: say('Make it a risk', 'تحويله إلى خطر'), note: say('In Risks', 'في المخاطر') },
             { id: 'no', words: say('Not likely here', 'مستبعد هنا') },
           ]}
           chosen={way}
@@ -503,7 +503,7 @@ function useRegister() {
   return register.map((group, i) => ({ id: `g${i}`, title: group.title[at], entries: group.entries.map((entry) => ({ ...entry, note: <Facts of={entry.note[at].split(' · ')} />, said: says[entry.state][at]! })) }));
 }
 
-/** The register as its page has it: the list on the grey, its open entry beside it. */
+/** The register as its page has it: the list on the page's ground, its open entry on a tile beside it. */
 function Register({ many = false }: { many?: boolean }) {
   const say = useSay();
   const { layout } = useLook();
@@ -518,12 +518,14 @@ function Register({ many = false }: { many?: boolean }) {
       groups={[...groups, ...later]}
       open={open}
       onOpen={setOpen}
+      head={
+        <>
+          <Words as={layout === 'desktop' || phone ? 'lead' : 'title'} heading={2}>{say('Risks', 'المخاطر')}</Words>
+          <Words tone="mute">{say('6 entries, 5 need attention', '6 بنود، 5 منها بحاجة إلى انتباه')}</Words>
+        </>
+      }
       above={
         <>
-          <Heading size={layout === 'desktop' || phone ? 'title' : 'name'}>{say('Risks and issues', 'المخاطر والمشكلات')}</Heading>
-          <Words as="note" tone="mute" style={{ marginBottom: 8 }}>
-            {say('6 entries, 5 need attention', '6 بنود، 5 منها بحاجة إلى انتباه')}
-          </Words>
           <Filter label={say('Show', 'عرض')} kinds={[{ id: 'all', words: say('All', 'الكل') }, { id: 'risks', words: say('Risks', 'المخاطر') }, { id: 'relied', words: say('Relied on', 'ما نعتمد عليه') }]} chosen={kind} onChoose={setKind} />
         </>
       }
@@ -682,7 +684,7 @@ function UnderPanel({ of: kind }: { of: 'plain' | 'list' | 'long' | 'message' | 
   const at = locale === 'ar' ? 1 : 0;
   const held = work.map((row) => ({ id: row.id, name: row.name, note: row.who, end: columnDate(locale, TODAY, { on: row.plan }), state: row.done ? ('late' as const) : ('open' as const), open: { href: `/tasks/${row.id}` } }));
   return (
-    <Brief name={say('Today', 'اليوم')} beside={say('Wednesday 10 March', 'الأربعاء 10 مارس')} home top={<LargeThing says={headlines.today.waits({ locale, today: TODAY }, { held: 19, late: 2 })} />}>
+    <Brief name={say('Today', 'اليوم')} beside={say('Wednesday 10 March', 'الأربعاء 10 مارس')} top={<LargeThing says={headlines.today.waits({ locale, today: TODAY }, { held: 19, late: 2 })} />}>
       <Band ground="quiet">
         <Heading>{say('19 commitments wait on two late tasks', '19 التزامًا بانتظار مهمتين متأخرتين')}</Heading>
         <Acts>
@@ -749,6 +751,31 @@ function Comes() {
           <Words>{say('Ask in the first month.', 'تُطلب في الشهر الأول.')}</Words>
         </Panel>
       ) : null}
+    </Brief>
+  );
+}
+
+/** What opens the panel stands at the end of the page, where the last of the panel's two choices comes: it holds a whole letter, so that there is room in it all around. */
+function UnderChoice() {
+  const say = useSay();
+  const { locale } = useLook();
+  const [open, setOpen] = useState(false);
+  const [words, setWords] = useState('short');
+  const letter = [
+    say('The design was due on 7 March and is still being written. It hasn’t reached you for review yet.', 'كان موعد التصميم 7 مارس، وما زال قيد الكتابة، ولم يصلكم للمراجعة بعد.'),
+    say('Two parts of it wait for the interface of the hospital information system. The other seven are written, and you can have them now.', 'جزآن منه بانتظار مواصفات الربط مع نظام معلومات المستشفى. والأجزاء السبعة الأخرى مكتوبة، ويمكن تسليمها الآن.'),
+    say('Your review takes 10 working days from the day you have it. It is the only thing we need from you this month.', 'تستغرق مراجعتكم 10 أيام عمل من يوم استلامه، وهي كل ما نحتاج إليه منكم هذا الشهر.'),
+  ].join('\n\n');
+  return (
+    <Brief name={say('Library', 'المكتبة')} top={<LargeThing says={headlines.today.waits({ locale, today: TODAY }, { held: 19, late: 2 })} />}>
+      <Band>
+        <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginTop: 90 }}>
+          <Second onPress={() => setOpen(true)}>{say('Choose the words', 'اختيار النص')}</Second>
+        </View>
+      </Band>
+      <Panel open={open} onClose={() => setOpen(false)} title={say('What it says', 'نص الرسالة')}>
+        <Choices label={say('Words', 'النص')} whole choices={[{ id: 'short', words: say('In one line', 'في سطر واحد') }, { id: 'whole', words: say('In full', 'كاملًا'), note: letter }]} chosen={words} onChoose={setWords} />
+      </Panel>
     </Brief>
   );
 }
@@ -824,6 +851,7 @@ export default {
   message: page(() => <UnderPanel of="message" />),
   mailed: page(() => <UnderPanel of="mailed" />),
   comes: page(() => <Comes />),
+  underchoice: page(() => <UnderChoice />),
   states: States,
   told: page(() => (
     <ToastProvider>

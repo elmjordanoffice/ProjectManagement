@@ -14,7 +14,7 @@
  * A limit never refuses a move (decision E51): the answer says how many the column now holds.
  */
 import { sql, type Tx } from '@almodeer/db';
-import { closeSheet, columnsProblems, columnsToMoveTo, comingOver, inSprint, limitState, planningGuide, closedSprints, statesBefore, type CloseChoice, type ColumnCategory } from '@almodeer/domain';
+import { closeSheet, columnsProblems, columnsToMoveTo, comingOver, inSprint, limitState, planningGuide, closedSprints, sprintCount, statesBefore, type CloseChoice, type ColumnCategory } from '@almodeer/domain';
 import { laySprints, sprintWorkingDays, weekStartOnOrAfter } from '@almodeer/schedule';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
@@ -51,9 +51,18 @@ const isoDate = z.iso.date();
 function sprintsUntil(data: AgileData, until: string): { startsOn: string; endsOn: string }[] {
   forbidUnless(data.facts.runsSprints);
   if (data.approach !== 'agile') throw new TRPCError({ code: 'BAD_REQUEST', message: 'invalid' });
+  return laySprints(nextWeek(data), 52, data.setup.sprintWeeks, data.calendar).filter((s) => s.startsOn <= until);
+}
+
+/** The week the next sprint to lay out starts with: the one after the last sprint laid out while that is still to end, else the first that begins on or after today. */
+function nextWeek(data: AgileData): string {
   const last = data.sprints.filter((s) => s.state !== 'cancelled').map((s) => s.endsOn).sort().at(-1) ?? null;
-  const from = last && last >= data.today ? data.calendar.nextWorkday(last) : data.today;
-  return laySprints(weekStartOnOrAfter(from, data.calendar), 52, data.setup.sprintWeeks, data.calendar).filter((s) => s.startsOn <= until);
+  return weekStartOnOrAfter(last && last >= data.today ? data.calendar.nextWorkday(last) : data.today, data.calendar);
+}
+
+/** The next sprint "Add sprints until {date}" would lay out: its number and its first day. */
+function nextToAdd(data: AgileData): { number: number; startsOn: string } {
+  return { number: Math.max(0, ...data.sprints.map((s) => s.number)) + 1, startsOn: laySprints(nextWeek(data), 52, data.setup.sprintWeeks, data.calendar)[0]!.startsOn };
 }
 
 /** What the reader may do on Run → Sprint (sections 3.4, 7 and 9). */
@@ -117,6 +126,8 @@ export const sprintsRouter = router({
         estimates: data.setup.estimates,
         can: sprintCan(data),
         sprint: sprint ? { ...sprintOut(sprint), recorded: records.get(sprint.id) ?? { review: false, retrospective: false } } : null,
+        /** What closing the sprint now would record, and what was planned for it. */
+        count: sprint ? sprintCount(data.rows, sprint, data.setup.estimates) : null,
         burndown,
         /** The burndown as packages/charts draws it, the same as in an exported report. */
         burndownChart: burndown ? burndownChartOf(data, burndown) : null,
@@ -133,7 +144,7 @@ export const sprintsRouter = router({
         planningOffered: !!next && (!sprint || data.today >= data.calendar.previousWorkday(sprint.endsOn)),
         past: [...closedSprints(data.sprints), ...data.sprints.filter((s) => s.state === 'cancelled')]
           .reverse()
-          .map((s) => ({ ...sprintOut(s), done: s.done, planned: s.planned, recorded: records.get(s.id) ?? { review: false, retrospective: false } })),
+          .map((s) => ({ ...sprintOut(s), count: sprintCount(data.rows, s, data.setup.estimates), recorded: records.get(s.id) ?? { review: false, retrospective: false } })),
         velocity,
         velocityChart: velocityChartOf(velocity),
       };
@@ -160,6 +171,8 @@ export const sprintsRouter = router({
         today: data.today,
         estimates: data.setup.estimates,
         sprint: { ...sprintOut(sprint), recorded: records.get(sprint.id) ?? { review: false, retrospective: false } },
+        /** What it came to, as every page says it. */
+        count: sprintCount(data.rows, sprint, data.setup.estimates),
         burndown,
         burndownChart: burndown ? burndownChartOf(data, burndown) : null,
         done: items.filter((i) => doneAtClose.has(i.id) || (i.sprint?.id === sprint.id && i.status === 'done')),
@@ -306,13 +319,12 @@ export const sprintsRouter = router({
       const owners = new Map<string, number>();
       for (const i of chosen) for (const o of i.owners) owners.set(o.name, (owners.get(o.name) ?? 0) + 1);
       const velocity = velocityOf(data);
-      const laidOut = data.sprints.filter((x) => x.state !== 'cancelled').map((x) => x.endsOn).sort();
       return {
         today: data.today,
         estimates: data.setup.estimates,
         can: sprintCan(data),
         /** "Add sprints until {date}" (section 7.1), for those who run the sprints of a project in Sprints. */
-        addSprints: data.approach === 'agile' && data.facts.runsSprints ? { weeks: data.setup.sprintWeeks, lastEndsOn: laidOut.at(-1) ?? null, weekStart: data.calendar.workingWeekdays.includes(0) ? 0 : 1 } : null,
+        addSprints: data.approach === 'agile' && data.facts.runsSprints ? { weeks: data.setup.sprintWeeks, next: nextToAdd(data) } : null,
         sprint: sprint ? sprintOut(sprint) : null,
         active: active ? sprintOut(active) : null,
         /** What the sprint that runs may still bring over when it closes, so a plan is never read as all the sprint will hold. */
@@ -402,6 +414,8 @@ export const sprintsRouter = router({
         sprint: sprintOut(sprint),
         next: next ? sprintOut(next) : null,
         sheet,
+        /** What closing it records. */
+        count: sprintCount(data.rows, sprint, data.setup.estimates)!,
         unfinished: sheet.unfinished.map((u) => ({ item: byId.get(u.itemId)!, choice: u.choice })),
         waiting: sheet.waitingForAnswer.map((id) => byId.get(id)!),
         burndown: burndownOf(data, sprint),
@@ -455,13 +469,15 @@ export const sprintsRouter = router({
 
   /**
    * What "Add sprints until {date}" would add, before it is pressed (section 7.1): each sprint's number
-   * and days, so the sheet can say how many it adds and where the first and last fall. Nothing is written.
+   * and days, so the sheet can say how many it adds and where the first and last fall, and which comes
+   * next while no day is chosen. Nothing is written.
    */
-  addPreview: orgProcedure.input(projectInput.extend({ until: isoDate })).query(({ ctx, input }) =>
+  addPreview: orgProcedure.input(projectInput.extend({ until: isoDate.nullable() })).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const data = await loadAgile(tx, input.projectId, ctx.config.ALMODEER_TODAY);
-      const first = Math.max(0, ...data.sprints.map((s) => s.number)) + 1;
-      return { sprints: sprintsUntil(data, input.until).map((s, i) => ({ number: first + i, startsOn: s.startsOn, endsOn: s.endsOn })) };
+      const laid = sprintsUntil(data, input.until ?? '');
+      const next = nextToAdd(data);
+      return { next, sprints: laid.map((s, i) => ({ number: next.number + i, startsOn: s.startsOn, endsOn: s.endsOn })) };
     }),
   ),
 

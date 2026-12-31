@@ -62,23 +62,26 @@ export function CountStones({ parts, said, tells = false, none }: CountStonesPro
           {said}
         </Words>
       ) : (
-        <Key parts={parts.flatMap(({ is, words }) => (words ? [{ is, words }] : []))} />
+        <View style={{ marginTop: 11 }}>
+          <CountKey parts={parts.flatMap(({ is, words }) => (words ? [{ is, words }] : []))} />
+        </View>
       )}
     </AtFoot>
   );
 }
 
-/** What each colour is, in a word and its number. */
-function Key({ parts }: { parts: readonly { is: PartState; words: string }[] }) {
-  const { scale } = useLook();
+/** What each colour is, in a word, or in a word and its number. Under one tile's stones, or once for the stones of several. */
+export function CountKey({ parts }: { parts: readonly { is: PartState; words: string }[] }) {
+  const { c, scale } = useLook();
   const states = useStates();
   const dot = 8 * Math.min(scale, 1.5);
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 4, marginTop: 11 }}>
+    // At the end of a heading it keeps to the heading's width, and with larger text it takes more lines.
+    <View style={{ flexShrink: 1, maxWidth: '100%', flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 4 }}>
       {parts.map(({ is, words }) => (
-        <View key={is} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <View aria-hidden style={[{ width: dot, height: dot, borderRadius: dot / 2, backgroundColor: states[is].colour }, states[is].line ? edge(states[is].line, 1) : null]} />
-          <Words as="small" weight="400" tone="mute">
+        <View key={is} style={{ maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <View aria-hidden style={[{ width: dot, height: dot, borderRadius: dot / 2, backgroundColor: states[is].colour }, is === 'due' ? edge(c.planned, 1) : states[is].line ? edge(states[is].line, 1) : null]} />
+          <Words as="small" weight="400" tone="mute" style={{ flexShrink: 1 }}>
             {words}
           </Words>
         </View>
@@ -113,11 +116,16 @@ function PartsOf({ parts, height, radius, gap }: { parts: readonly { id: string;
   );
 }
 
+const SUM_GAP = 3;
+
 /** One sum in its parts, wide enough to be read at a glance: what is spent, what is left, hatched, and what goes over. */
 export function SumBar({ parts, said, start, end }: SumBarProps) {
   const states = useStates();
   const { fade, track } = useTiled();
+  const { width, ...measured } = useRealWidth(useTileRoom().width);
   const some = parts.some(({ share }) => share > 0);
+  // The words at the end say where the sum was to end, so they stand before what goes over it, as long as they have half the bar.
+  const over = parts.at(-1)?.is === 'late' ? partWidths(parts.map(({ share }) => share), width, SUM_GAP).at(-1)! : 0;
   return (
     <AtFoot>
       <View role="img" aria-label={said} accessible>
@@ -125,11 +133,11 @@ export function SumBar({ parts, said, start, end }: SumBarProps) {
           parts={some ? parts.map(({ id, share, is }) => ({ id, share, colour: is === 'unused' ? fade : states[is].colour, hatched: is === 'unused' })) : [{ id: 'none', share: 1, colour: track }]}
           height={44}
           radius={12}
-          gap={3}
+          gap={SUM_GAP}
         />
       </View>
       {start || end ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 14, rowGap: 2, marginTop: 9 }}>
+        <View {...measured} style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 14, rowGap: 2, marginTop: 9, paddingEnd: over && over < width / 2 ? over + SUM_GAP : 0 }}>
           {start ? <BarEnd>{start}</BarEnd> : null}
           {end ? <BarEnd>{end}</BarEnd> : null}
         </View>
@@ -182,7 +190,7 @@ export function TrackBars({ rows, none }: TrackBarsProps) {
   );
 }
 
-function Bar({ name, amount, share, is = 'done', place, hovered = false }: Omit<TrackBarsProps['rows'][number], 'id' | 'open'> & { place: boolean; hovered?: boolean }) {
+function Bar({ name, amount, share, is = 'done', ends, place, hovered = false }: Omit<TrackBarsProps['rows'][number], 'id' | 'open'> & { place: boolean; hovered?: boolean }) {
   const states = useStates();
   const { track } = useTiled();
   return (
@@ -191,11 +199,23 @@ function Bar({ name, amount, share, is = 'done', place, hovered = false }: Omit<
         <Words as="note" weight="600" record style={[{ flexShrink: 1 }, hovered ? web({ textDecorationLine: 'underline', textUnderlineOffset: '4px' }) : null]}>
           {name}
         </Words>
-        <Words as="note" weight={is === 'late' ? '600' : '400'} tone={is === 'late' ? 'lateInk' : 'mute'} figures style={{ marginStart: 'auto' }}>
-          {amount}
-        </Words>
+        {amount ? (
+          <Words as="note" weight={is === 'late' ? '600' : '400'} tone={is === 'late' ? 'lateInk' : 'mute'} figures style={{ marginStart: 'auto' }}>
+            {amount}
+          </Words>
+        ) : null}
       </View>
       {share !== null ? <Track share={share} colour={states[is].colour} ground={track} /> : place ? <View style={{ height: TRACK }} /> : null}
+      {ends && share !== null ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 12 }}>
+          {ends.map((words, i) => (
+            // One that doesn't fit beside the other has a line of its own, and with larger text as many as it needs.
+            <Words key={i} as="small" tone="mute" style={{ flexShrink: 1, maxWidth: '100%' }}>
+              {words}
+            </Words>
+          ))}
+        </View>
+      ) : null}
     </View>
   );
 }

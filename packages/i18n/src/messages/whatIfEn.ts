@@ -33,7 +33,7 @@ export const whatIfEn = {
   kinds: {
     duration: 'A task takes longer or shorter',
     start: 'A task starts later or earlier',
-    dependency: 'A dependency arrives on a date',
+    dependency: 'A dependency arrives on another day',
     assumption: 'An assumption proves wrong',
     duty: 'A client duty arrives late',
     overlap: 'Run two tasks side by side',
@@ -60,17 +60,17 @@ export const whatIfEn = {
 
   results: {
     /** The plan as it is beside a scenario's chances (docs/foresight.md section 6.3). */
-    chancesAsIs: 'As it is: {m} of {k} by the contract date',
-    chancesAsIsNone: 'As it is: none of {k} by the contract date',
-    chancesAsIsAll: 'As it is: all {k} by the contract date',
+    chancesAsIs: plural({ one: 'As it is, 1 of {k} makes it.', other: 'As it is, {count} of {k} make it.' }),
+    chancesAsIsNone: 'As it is, none of {k} makes it.',
+    chancesAsIsAll: 'As it is, all {k} make it.',
     chancesAsIsLine: 'As it is: {line}',
     payments: 'Payments that move',
     noPayment: 'No payment moves.',
     /** What could not be compared, and why: "No payment moves" is said only when every instalment was. */
     noPaymentCompared: 'No payment that could be compared moves.',
     notCompared: plural({
-      one: '1 instalment could not be compared, because the plan has no milestone for it or the contract gives no share of the fee: {names}.',
-      other: '{count} instalments could not be compared, because the plan has no milestone for them or the contract gives no share of the fee: {names}.',
+      one: '1 instalment could not be compared, because the plan has no milestone for it, no work leads to its milestone, or the contract gives no share of the fee: {names}.',
+      other: '{count} instalments could not be compared, because the plan has no milestone for them, no work leads to their milestones, or the contract gives no share of the fee: {names}.',
     }),
     paymentsUnread: {
       fee: 'The contract’s fee is not confirmed yet, so payments can’t be worked out.',
@@ -89,6 +89,17 @@ export const whatIfEn = {
     costLine: '{line}: {amount} more',
     forecast: 'Forecast to completion: {before}; with these costs, {after}',
     penalty: 'Delay penalty',
+    /** What the change does to it first, and only then what it comes to on each forecast and how it is counted. */
+    penaltyAdds: 'If the delay is ours, this change adds {amount}.',
+    penaltyTakes: 'If the delay is ours, this change takes {amount} off.',
+    penaltySame: 'This change adds nothing to it.',
+    penaltyNow: { plan: '{now} if the rest goes to plan', pace: '{now} at the pace so far' },
+    penaltyWas: '{now}, instead of {was}.',
+    penaltyAsBefore: '{now}, as it is.',
+    penaltyNone: 'No penalty',
+    penaltyWasNone: '{now}, where there was none.',
+    penaltyWeeks: 'Full weeks only.',
+    penaltyHow: 'How it is counted',
     /** The terms once, then each date read both ways, with the plan as it is beside it (section 6.4). */
     penaltyTerms: 'If the delay is ours: {rate} for each full week ({clause}), at most {cap} ({capClause}), counted from {milestone}, due {deadline}. Whether a delay is ours is for the contract and the parties to settle.',
     penaltyTermsNoCap: 'If the delay is ours: {rate} for each full week ({clause}), counted from {milestone}, due {deadline}. Whether a delay is ours is for the contract and the parties to settle.',
@@ -100,8 +111,9 @@ export const whatIfEn = {
     penaltyPace: 'At the pace so far: {date}',
     penaltyAsIs: 'As it is: {date}',
     penaltyNoPace: 'At the pace so far: too early to say',
-    penaltyDays: '{days} after {deadline}',
     penaltyOnTime: 'By {deadline}',
+    /** Under a date that the contract gives twice. */
+    penaltyEarlier: 'It counts from the earlier date until one of the two is settled.',
     noDelay: 'No delay',
     calendarDays: plural({ one: '1 day', other: '{count} days' }),
   },
@@ -112,7 +124,7 @@ export const whatIfEn = {
     choose: 'Count from this date',
     change: 'Change the date it counts from',
     kept: 'Kept: the penalty counts from {milestone}, {date}.',
-    countsFrom: 'Counts from {milestone}, due {date}',
+    due: 'Due {date}',
   },
 
   apply: {
@@ -165,6 +177,5 @@ export const whatIfEn = {
     weekdays: plural({ one: '1-day week', other: '{count}-day week' }),
     defer: 'After go-live',
     cost: 'Extra cost',
-    more: '{name} and more',
   },
 };

@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import type { ScrollView } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
-import { useGlobalSearchParams, usePathname } from 'expo-router';
+import { useGlobalSearchParams, usePathname } from '../lib/here';
 import { ARRIVES, Frame, NoConnection, opening, useLook, type KeptFold, type Opened } from '../kit';
 import { local } from '../lib/local';
 import { useOnline } from '../lib/query';
@@ -21,7 +21,7 @@ import { ReadOnlyContext, isWeb } from '../ui';
 import { Account } from './Account';
 import { Deputy } from './Deputy';
 import { PAGE_HREF, useInOrganisation } from './nav';
-import { PageHost } from './PageHost';
+import { PageRoom } from './Pages';
 import { AboutPanel, AddDecision, AddRisk, ShortcutsPanel, usePartsAhead } from './parts';
 import { Projects } from './Projects';
 import { Search } from './Search';
@@ -134,7 +134,7 @@ export function Shell({ children }: { children: ReactNode }) {
                 <AboutPanel open={sheet === 'about' || sheet === 'how'} back={sheet === 'how' ? { words: m.deputy.title, onPress: toDeputy } : undefined} onClose={shut} />
                 {sheet === 'shortcuts' ? <ShortcutsPanel open onClose={shut} /> : null}
                 {sheet === 'risk' ? <AddRisk onClose={shut} /> : null}
-                {sheet === 'decision' ? <AddDecision space="plan" onClose={shut} /> : null}
+                {sheet === 'decision' ? <AddDecision onClose={shut} /> : null}
                 <PersonSheetHost />
                 <SendsWaiting />
               </TaskSheetProvider>
@@ -161,7 +161,7 @@ function Framed({ scroller, frame, onAdd, onHow, children }: { scroller: { curre
   const byPath = useByPath();
   // From a phone's bar every space is one press away; beside a desktop's page, the pages of its own space are.
   const own = facts.spaces.find((space) => space.id === facts.here.space);
-  const pagesOf = (space: (typeof facts.spaces)[number]) => space.groups.flat().flatMap(({ href }) => href ?? []);
+  const pagesOf = (space: (typeof facts.spaces)[number]) => space.pages.flatMap(({ href }) => href ?? []);
   const likely = layout === 'phone' || !own ? facts.spaces.map((space) => space.href) : pagesOf(own);
   // From Today the late days go along to the Schedule (`between.tsx`), so it is there before the first way to it is pressed.
   const crossed = own?.id === 'today' && facts.spaces.some((space) => pagesOf(space).includes(PAGE_HREF.schedule)) ? [PAGE_HREF.schedule] : [];
@@ -217,9 +217,9 @@ function Framed({ scroller, frame, onAdd, onHow, children }: { scroller: { curre
       search={<Search first={question} sought={sought} onAdd={onAdd} onClose={close} />}
     >
       <SearchEverywhere.Provider value={everywhere}>
-        <PageHost scroller={scroller} beside={beside && !fills}>
+        <PageRoom scroller={scroller} beside={beside && !fills}>
           {children}
-        </PageHost>
+        </PageRoom>
       </SearchEverywhere.Provider>
     </Frame>
   );

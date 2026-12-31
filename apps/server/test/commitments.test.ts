@@ -407,8 +407,6 @@ describe('meeting briefs', () => {
     expect((await api('layla').briefs.list.query({ projectId: P })).find((b) => b.id === briefId)?.topic).toBe('chosen');
     const brief = await api('hana').briefs.get.query({ briefId });
     expect(brief).toMatchObject({ with: 'client', who: ['Qamar Health Cluster'], meetsOn: '2027-03-12', today: TODAY });
-    // Who owes an obligation is named, not described by the contract's role words (UX-07).
-    expect(brief.sides).toEqual({ supplier: 'Sarab Systems', client: 'Qamar Health Cluster' });
     const names = (section: keyof typeof brief.sections) => brief.sections[section].map((i) => (i.source === 'commitment' ? i.name : i.ref));
     // They wait for the design work; Layla owes them the design acceptance; they owe the review and the test data.
     expect(names('waiting')).toEqual(expect.arrayContaining(['Write the solution design document', 'UX design and clickable prototype']));
@@ -417,6 +415,13 @@ describe('meeting briefs', () => {
     const review = brief.sections.theyOwe[0]!;
     expect(brief.topic).toEqual({ by: 'deputy', state: 'chosen', ref: review.ref, why: TOPIC_WHY, opening: TOPIC_OPENING, outOfDate: false, handWritten: false });
     expect(brief.canChoose).toBe(true);
+    // What lies on the table is what the brief for a call says of the same two sides: no colleague, no lateness, nothing said by an owner.
+    const { weOwe, theyOwe } = await api('layla').briefs.forCall.query({ projectId: P });
+    const own = (owed: typeof weOwe) => owed.map((o) => ({ ...o, owners: [] }));
+    expect(brief.sheet).toEqual({ weOwe: own(weOwe), theyOwe: own(theyOwe), asks: { ours: [], theirs: [] }, until: null });
+    expect(brief.sheet.weOwe.map((o) => o.name)).toContain('Solution design accepted');
+    expect(brief.sheet.theyOwe.map((o) => o.name)).not.toContain('Client review of the design');
+    for (const words of ['Yousef', 'Dana', 'Salma', 'overdue', 'confidence', 'percent']) expect(JSON.stringify(brief.sheet)).not.toContain(words);
   });
 
   it('says when the brief changed after Deputy chose, and Deputy chooses again', async () => {
@@ -461,8 +466,10 @@ describe('meeting briefs', () => {
     expect(deputy).toBe(false);
     const brief = await api('layla').briefs.get.query({ briefId: id });
     expect(brief.who).toEqual([]);
-    // A brief with the team still names the client, from the project's parties.
-    expect(brief.sides).toEqual({ supplier: 'Sarab Systems', client: 'Qamar Health Cluster' });
+    // The team's own meeting names whose each piece is; two weeks of its work are on the table.
+    expect(brief.sheet.until).toBe('2027-03-24');
+    expect(brief.sheet.theyOwe.find((o) => o.name === 'Write the solution design document')?.owners).toEqual(['Yousef Karim']);
+    expect(brief.sheet.theyOwe.every((o) => o.on !== null && o.on <= '2027-03-24')).toBe(true);
     expect(brief.topic).toMatchObject({ by: 'rule', deputyFailed: false });
     expect(brief.canChoose).toBe(false);
     await expect(api('layla').briefs.chooseTopic.mutate({ briefId: id, version: brief.version, language: 'en' })).rejects.toSatisfy((e) => message(e) === 'deputyOff');
@@ -491,6 +498,9 @@ describe('meeting briefs', () => {
     try {
       const brief = await api('layla').briefs.get.query({ briefId: id });
       expect(brief.sections.waiting.map((i) => i.source === 'commitment' && i.taskId)).toContain(booking);
+      // On the table it stands with what is owed to the client, which the sponsor answers for, and names nobody.
+      expect(brief.sheet.weOwe.map((o) => o.name)).toEqual(expect.arrayContaining(['Build appointment booking', 'Go-live']));
+      expect([...brief.sheet.weOwe, ...brief.sheet.theyOwe].flatMap((o) => o.owners)).toEqual([]);
       // Names only: the app joins them and words "the sponsor" in the reader's language.
       expect(brief.who).toEqual(['Omar Saleh']);
       await owner.query(`update project_member set role = 'team' where project_id = $1 and person_id = $2`, [P, DEMO.people.omar]);
@@ -616,6 +626,43 @@ describe('an answer taken back', () => {
   });
 });
 
+describe('a day given to whoever waits for the work', () => {
+  const DAY = '2027-03-17';
+  const told = async (who: Who) => (await api(who).commitments.list.query({ projectId: P })).told;
+
+  it('is read by those the panel named who wait for it and work on our side, and taken back with the answer', async () => {
+    const accepted = task('Solution design accepted');
+    const layla = person('Layla');
+    // Tariq has no account, Salma is the client's, Omar is the sponsor, and Hana waits for something else.
+    const tell = ['Yousef', 'Tariq', 'Salma', 'Omar', 'Hana'].map(person);
+    const { checkinId } = await api('layla').commitments.expectLanding.mutate({ projectId: P, taskId: accepted, personId: layla, expectedOn: DAY, note: 'Only for the managers.', tell });
+    expect(await told('yousef')).toEqual([{ taskId: accepted, expectedOn: DAY }]);
+    for (const who of ['hana', 'omar', 'layla'] as const) expect([who, await told(who)]).toEqual([who, []]);
+    expect(JSON.stringify(await api('salma').commitments.party.query({ projectId: P }))).not.toContain(DAY);
+    await api('layla').commitments.takeBack.mutate({ projectId: P, checkinId });
+    expect(await told('yousef')).toEqual([]);
+  });
+
+  it('is told to nobody where the panel named nobody, and names nobody else than who waits', async () => {
+    const accepted = task('Solution design accepted');
+    const give = async (tell?: string[]) => {
+      const { checkinId } = await api('layla').commitments.expectLanding.mutate({ projectId: P, taskId: accepted, personId: person('Layla'), expectedOn: DAY, ...(tell ? { tell } : {}) });
+      const read = await told('yousef');
+      await api('layla').commitments.takeBack.mutate({ projectId: P, checkinId });
+      return read;
+    };
+    expect(await give()).toEqual([]);
+    expect(await give([person('Hana')])).toEqual([]);
+  });
+
+  it('says who can be told here: whoever has an account on our side, and never the sponsor', async () => {
+    const people = async (who: Who) => (await api(who).commitments.list.query({ projectId: P })).people.filter((p) => p.told).map((p) => p.name).sort();
+    for (const who of ['layla', 'yousef', 'omar'] as const) expect(await people(who)).toEqual(['Hana Aziz', 'Layla Haddad', 'Yousef Karim']);
+    // Whoever runs the project reads every day that is given, and the panel names them too.
+    for (const who of ['layla', 'yousef'] as const) expect((await api(who).commitments.list.query({ projectId: P })).managers).toEqual([person('Layla'), person('Hana')]);
+  });
+});
+
 describe('an answer given without a connection, which comes once the device has one again', () => {
   const HOUR = 3_600_000;
   const on = (name: string) => ({ projectId: P, taskId: task(name) });
@@ -638,10 +685,15 @@ describe('an answer given without a connection, which comes once the device has 
     expect(new Set([...both, third].map((said) => said.checkinId)).size).toBe(1);
     expect(await recorded('Hypercare support', 'Yousef')).toHaveLength(before + 1);
     // The day it lands is another answer to the same question, and is sent the same way.
-    const lands = { ...piece, personId: yousef, expectedOn: '2027-09-01', waited: { by: DEMO.users.yousef.id, ms: 0, percent: 0, seen: [third.checkinId] } };
+    const lands = { ...piece, personId: yousef, expectedOn: '2027-12-01', waited: { by: DEMO.users.yousef.id, ms: 0, percent: 0, seen: [third.checkinId] } };
     const first = await api('yousef').commitments.expectLanding.mutate(lands);
     expect(await api('yousef').commitments.expectLanding.mutate({ ...lands, waited: { ...lands.waited, ms: 2000 } })).toEqual(first);
-    expect((await recorded('Hypercare support', 'Yousef')).slice(before + 1)).toMatchObject([{ confidence: 'will_miss', lands: '2027-09-01' }]);
+    expect((await recorded('Hypercare support', 'Yousef')).slice(before + 1)).toMatchObject([{ confidence: 'will_miss', lands: '2027-12-01' }]);
+    // One by which the work isn't late says that it keeps its date, and is known again just the same.
+    const kept = { ...lands, expectedOn: '2027-09-01', waited: { ...lands.waited, seen: [third.checkinId, first.checkinId] } };
+    const second = await api('yousef').commitments.expectLanding.mutate(kept);
+    expect(await api('yousef').commitments.expectLanding.mutate({ ...kept, waited: { ...kept.waited, ms: 2000 } })).toEqual(second);
+    expect((await recorded('Hypercare support', 'Yousef')).slice(before + 2)).toMatchObject([{ confidence: 'likely', lands: '2027-09-01' }]);
   });
 
   it('never goes over something newer: another answer, work that is done, or a share somebody has changed', async () => {

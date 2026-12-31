@@ -29,16 +29,20 @@ export function inTurn<T extends { key: string }>(of: readonly T[], answered: (k
 }
 
 /** What the page knows of how the project stands. The sponsor's own read holds all of it; whoever only follows the project reads the status. */
-export type Stood = Pick<SponsorHome, 'status' | 'milestones'> & { /** Whether the plan is in, where the milestones can't tell. */ planned?: boolean };
+export interface Stood extends Pick<SponsorHome, 'status' | 'milestones'> {
+  /** The day it went live, for someone who isn't given the milestones. */
+  liveOn?: string | null;
+}
 
 /** The same from the status alone, for someone who isn't given the milestones. */
-export const stoodOf = (status: SponsorHome['status']): Stood => ({ status, milestones: [], planned: status.forecast?.case !== 'no_schedule' });
+export const stoodOf = (status: SponsorHome['status'], liveOn: string | null = null): Stood => ({ status, milestones: [], liveOn });
 
-/** How the status is said large: a project whose plan isn't in yet has only begun. */
-export function statusSaid({ status, milestones, planned = milestones.length > 0 }: Stood, start: string | null): { kind: 'began'; on: string } | { kind: 'live'; on: string } | { kind: 'track'; on: string } | { kind: 'trouble'; status: 'risk' | 'off'; on: string } {
-  if (status.shown === 'finished') return { kind: 'live', on: status.forecast?.done?.on ?? milestones.find((m) => m.key)?.doneOn ?? status.since };
+/** How the status is said large. Without one yet, a project whose plan isn't in has only begun; where no work leads to go-live, there is none to say. */
+export function statusSaid({ status, milestones, liveOn }: Stood, start: string | null): { kind: 'began' | 'live' | 'track'; on: string } | { kind: 'none' } | { kind: 'trouble'; status: 'risk' | 'off'; on: string } {
+  if (!status.shown) return start && status.noStatus === 'no_schedule' ? { kind: 'began', on: start } : { kind: 'none' };
+  if (status.shown === 'finished') return { kind: 'live', on: status.forecast?.done?.on ?? milestones.find((m) => m.key)?.doneOn ?? liveOn ?? status.since };
   if (status.shown !== 'on_track') return { kind: 'trouble', status: status.shown === 'at_risk' ? 'risk' : 'off', on: status.since };
-  return start && !planned ? { kind: 'began', on: start } : { kind: 'track', on: status.since };
+  return { kind: 'track', on: status.since };
 }
 
 /** The same in the words of a page's large line. */
@@ -53,11 +57,14 @@ export function standsSaid(at: HeadlineAt, home: Stood, start: string | null): H
       return headlines.project.track(at, said);
     case 'trouble':
       return headlines.project.status(at, said);
+    case 'none':
+      return headlines.project.none(at);
   }
 }
 
-/** Why it stands so, a line for each cause. A date of the contract that was missed is said shortly, with where the contract sets it. */
+/** Why it stands so, a line for each cause, or why there is no status yet. A date of the contract that was missed is said shortly, with where the contract sets it. */
 export function reasonsOf(locale: Locale, status: SponsorHome['status'], say: Pick<SponsorDayWords, 'missed'>): { key: string; text: string; source?: string | null }[] {
+  if (status.noStatus) return whyLines(locale, status);
   return status.reasons.flatMap((reason) =>
     reason.key === 'contract_date_missed' && reason.items.every((item) => item.due && !item.other)
       ? reason.items.map(({ name, due, source }) => ({ key: `${reason.key}:${name}`, text: say.missed(name, due!), source }))

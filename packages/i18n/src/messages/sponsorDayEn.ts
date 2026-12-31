@@ -29,19 +29,21 @@ export const sponsorDayEn = {
   reminded: 'Reminded {date}',
   sent: '{answer}. Sent to {name}',
   reason: 'Your reason, in one line',
+  /** Beside an approval, which needs no reason. */
+  reasonToo: 'Add a note (optional)',
   guidance: 'Your guidance, in one line',
   notYet: { reason: 'Write your reason first', guidance: 'Write your guidance first' },
   send: 'Send to {name}',
   /** What a button is about, for whoever hears two decisions one after the other. */
   about: '{act}: {question}',
   ask: 'Ask a question first',
-  status: { title: 'Status', how: 'How we know', report: 'Latest report' },
+  status: { title: 'Status', ended: 'How it ended', how: 'How we know', report: 'Latest report' },
   /** The panel of the working. The last line is true of every reader: the rule may count a person's own word, and nobody is shown it here. */
-  know: { why: 'Why it’s {status}', from: 'From the project’s dates, costs and records. What someone said about their own work isn’t shown here.' },
+  know: { why: 'Why it’s {status}', whyNone: 'Why there is no status yet', nothing: 'Nothing counts against it today', theirs: 'The project’s own people read the reasons', from: 'From the project’s dates, costs and records. What someone said about their own work isn’t shown here.' },
   dates: { title: 'The contract’s other dates', all: 'Every date', plan: 'If the rest goes to plan', pace: 'At the pace so far' },
   worse: { title: 'What could make it worse', nothing: 'Nothing is planned for it yet', noOwner: 'Nobody looks after it yet', review: 'Looked at again {date}', all: 'All {count} risks' },
   since: { title: 'Since you last looked', all: 'All that changed' },
   others: { title: plural({ one: 'Your other project', other: 'Your other {count} projects' }), waiting: plural({ one: '1 thing needs you', other: '{count} things need you' }) },
   /** The managers' view of it, from Report. */
-  preview: { inert: 'The buttons on this page are the sponsor’s and do nothing here.', none: 'The project has no sponsor yet', invite: 'Invite the sponsor' },
+  preview: { inert: 'The faded buttons are the sponsor’s and do nothing here.', none: 'The project has no sponsor yet', invite: 'Invite the sponsor' },
 };
