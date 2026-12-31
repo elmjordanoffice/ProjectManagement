@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ISOLATE_END, ISOLATE_START, type Locale } from './format';
 import { ar, en } from './index';
-import { earlierNotListedText, movedText, overdueSinceText, sinceDetail, sinceLineText, type SinceLineForWords } from './sinceWords';
+import { earlierNotListedText, movedText, overdueSinceText, sinceDetail, sinceLineText, type SinceLineForWords, type SinceMovedWord } from './sinceWords';
 
 /** Text with its isolating marks taken out, to compare with the words as written. */
 const plain = (text: string) => text.replaceAll(ISOLATE_START, '').replaceAll(ISOLATE_END, '');
@@ -30,7 +30,7 @@ const LINES: SinceLineForWords[] = [
   { kind: 'shared', title: 'Weekly status, 10 March 2027' },
   { kind: 'budget', part: 'costs', count: 3, amount: { minor: '40650000', ...SAR } },
   { kind: 'delivery', task: 'Solution design accepted', deliveredOn: '2027-03-01', reviewDue: '2027-03-15' },
-  { kind: 'task_moved', task: 'Prepare the training materials', says: 'starts', to: '2027-07-26', cause: 'User acceptance testing' },
+  { kind: 'task_moved', moved: [{ task: 'Prepare the training materials', says: 'starts', to: '2027-07-26' }], cause: 'User acceptance testing' },
 ];
 
 describe('each line of "Since you last looked", in both languages', () => {
@@ -63,17 +63,42 @@ describe('each line of "Since you last looked", in both languages', () => {
   });
 
   it('says the new day of work that moved because other work did, and never who moved it', () => {
-    const moved: SinceLineForWords = { kind: 'task_moved', task: 'Prepare the training materials', says: 'starts', to: '2027-07-26', cause: 'User acceptance testing' };
-    expect(both((l) => sinceLineText(l, moved))).toEqual([
+    const [materials, cause] = [{ task: 'Prepare the training materials', says: 'starts', to: '2027-07-26' } as const, 'User acceptance testing'];
+    const said = (moved: readonly SinceMovedWord[], by: string | null = cause) => both((l) => sinceLineText(l, { kind: 'task_moved', moved, cause: by }));
+    expect(said([materials])).toEqual([
       'Prepare the training materials now starts on 26 July 2027, because User acceptance testing moved.',
       'أصبح موعد بدء «Prepare the training materials» 26 يوليو 2027، لأن موعد «User acceptance testing» تغيّر.',
     ]);
-    expect(both((l) => sinceLineText(l, { ...moved, says: 'ends' }))).toEqual([
+    expect(said([{ ...materials, says: 'ends' }])).toEqual([
       'Prepare the training materials now ends on 26 July 2027, because User acceptance testing moved.',
       'أصبح موعد انتهاء «Prepare the training materials» 26 يوليو 2027، لأن موعد «User acceptance testing» تغيّر.',
     ]);
     // Several tasks were given new days at once: which of them moved it isn't said.
-    expect(both((l) => sinceLineText(l, { ...moved, task: 'Go-live', says: 'is', cause: null }))).toEqual(['Go-live is now on 26 July 2027.', 'أصبح موعد «Go-live» 26 يوليو 2027.']);
+    expect(said([{ ...materials, task: 'Go-live', says: 'is' }], null)).toEqual(['Go-live is now on 26 July 2027.', 'أصبح موعد «Go-live» 26 يوليو 2027.']);
+  });
+
+  it('says all of a person’s work that moved in one sentence, naming three and counting the rest', () => {
+    const moved: SinceMovedWord[] = [
+      { task: 'Write the handbook', says: 'ends', to: '2027-08-22' },
+      { task: 'Migrate data', says: 'starts', to: '2027-09-12' },
+      { task: 'Go-live', says: 'is', to: '2027-10-07' },
+      { task: 'Hypercare', says: 'starts', to: '2027-10-10' },
+      { task: 'Close the project', says: 'starts', to: '2027-11-04' },
+    ];
+    const said = (count: number, cause: string | null) => both((l) => sinceLineText(l, { kind: 'task_moved', moved: moved.slice(0, count), cause }).replaceAll('\u00a0', ' '));
+    expect(said(2, 'User acceptance testing')).toEqual([
+      '2 of your tasks have new days, because User acceptance testing moved: Write the handbook until 22 August and Migrate data from 12 September.',
+      'مواعيد جديدة لمهمتين من مهامك، لأن موعد «User acceptance testing» تغيّر: «Write the handbook» حتى 22 أغسطس و«Migrate data» من 12 سبتمبر.',
+    ]);
+    // A fourth is named rather than counted alone.
+    expect(said(4, null)).toEqual([
+      '4 of your tasks have new days: Write the handbook until 22 August, Migrate data from 12 September, Go-live on 7 October and Hypercare from 10 October.',
+      'مواعيد جديدة لـ4 مهام من مهامك: «Write the handbook» حتى 22 أغسطس، «Migrate data» من 12 سبتمبر، «Go-live» في 7 أكتوبر و«Hypercare» من 10 أكتوبر.',
+    ]);
+    expect(said(5, null)).toEqual([
+      '5 of your tasks have new days: Write the handbook until 22 August, Migrate data from 12 September, Go-live on 7 October and 2 more.',
+      'مواعيد جديدة لـ5 مهام من مهامك: «Write the handbook» حتى 22 أغسطس، «Migrate data» من 12 سبتمبر، «Go-live» في 7 أكتوبر ومهمتان أخريان.',
+    ]);
   });
 
   it('words an item newly late as the status reason does, with the day it became late beneath', () => {

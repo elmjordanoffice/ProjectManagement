@@ -9,6 +9,7 @@ import { detailLine, formatDate, interpolate, isolate, pluralise, type Locale } 
 import { ar } from './messages/ar';
 import { en } from './messages/en';
 import { finishedText } from './finishWords';
+import { joinList } from './names';
 import { moneyText, projectStatusWord, type ProjectStatusWord } from './reportingWords';
 import { agileSinceLineText, type AgileSinceLineForWords } from './agileWords';
 
@@ -21,6 +22,13 @@ export type SinceTaskFieldWord = 'dates' | 'duration' | 'constraint' | 'deadline
 export type SinceAsksWord = 'decide' | 'approve' | 'escalate';
 export type SinceChoiceWord = 'approve' | 'decline' | 'take_on' | 'back_to_project';
 
+/** A piece of work with its new day: when it starts, when it ends where it is under way, or the milestone's day. */
+export interface SinceMovedWord {
+  task: string;
+  says: 'starts' | 'ends' | 'is';
+  to: string;
+}
+
 /** The parts of a line its words read, by kind (packages/domain `SINCE_KINDS`), those of work in sprints included. */
 export type SinceLineForWords =
   | AgileSinceLineForWords
@@ -29,8 +37,8 @@ export type SinceLineForWords =
   | { kind: 'comment'; on: 'risk' | 'decision' | 'other'; name: string; reply: boolean }
   | { kind: 'checkin'; task: string }
   | { kind: 'task_changed'; task: string; fields: readonly SinceTaskFieldWord[] }
-  /** Its new day: when it starts, when it ends where it is under way, or the milestone's day; and the one task that moved it. */
-  | { kind: 'task_moved'; task: string; says: 'starts' | 'ends' | 'is'; to: string; cause: string | null }
+  /** All of the reader's work that has new days, the soonest first, and the one task that moved it. */
+  | { kind: 'task_moved'; moved: readonly SinceMovedWord[]; cause: string | null }
   | { kind: 'milestone_done'; task: string }
   | { kind: 'overdue'; task: string; due: string }
   | { kind: 'baseline'; again: boolean }
@@ -54,6 +62,20 @@ function fieldList(locale: Locale, fields: readonly SinceTaskFieldWord[]): strin
   const named = fields.map((f) => l.fields[f]);
   if (named.length <= 1) return named.join('');
   return `${named.slice(0, -1).join(l.fieldsJoin)}${l.fieldsLast}${named.at(-1)}`;
+}
+
+/** As many of them are named; the rest are counted. */
+const MOVED_NAMED = 3;
+
+/** One sentence for all of it: "Prepare the training materials now starts on 26 July 2027, because User acceptance testing moved." */
+function newDaysText(locale: Locale, moved: readonly SinceMovedWord[], cause: string | null): string {
+  const l = words(locale).lines.taskMoved;
+  const because = cause ? interpolate(l.because, { cause: own(locale, cause) }) : '';
+  const [first] = moved;
+  if (moved.length === 1 && first) return `${interpolate(l[first.says], { task: own(locale, first.task), date: longDate(locale, first.to) })}${because}.`;
+  const named = moved.length > MOVED_NAMED + 1 ? moved.slice(0, MOVED_NAMED) : moved;
+  const list = named.map(({ task, says, to }) => interpolate(l.each[says], { task: own(locale, task), date: formatDate(locale, to, 'dayMonth') }));
+  return `${pluralise(locale, l.several, moved.length)}${because}: ${joinList(locale, [...list, ...(named.length < moved.length ? [pluralise(locale, l.more, moved.length - named.length)] : [])])}.`;
 }
 
 /** The status line: the status the snapshot holds and, where the finish at the pace so far moved, where it moved from and to; for a project that finished, the day it did. */
@@ -91,7 +113,7 @@ export function sinceLineText(locale: Locale, line: SinceLineForWords): string {
     case 'task_changed':
       return interpolate(l.taskChanged, { task: line.task, fields: fieldList(locale, line.fields) });
     case 'task_moved':
-      return interpolate(`${l.taskMoved[line.says]}${line.cause ? l.taskMoved.because : l.taskMoved.alone}`, { task: line.task, date: longDate(locale, line.to), cause: line.cause ?? '' });
+      return newDaysText(locale, line.moved, line.cause);
     case 'milestone_done':
       return interpolate(l.milestoneDone, { task: line.task });
     case 'overdue':

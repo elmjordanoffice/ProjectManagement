@@ -526,8 +526,13 @@ describe('work that moved because other work was given new days (E183)', () => {
   const task = async (key: string) => (await api('layla').plan.get.query({ projectId: P })).tasks.find((t) => t.id === planId(key))!;
   /** Layla gives the testing with users another length. */
   const lasts = async (duration: number) => api('layla').plan.updateTask.mutate({ taskId: UAT, version: (await task('uat')).version, duration });
-  const moved = async (who: Who) =>
-    (await look(who)).lines.flatMap((l) => (l.kind === 'task_moved' ? [{ task: l.task, says: l.says, to: l.to, cause: l.cause, who: l.who, opens: l.opens }] : [])).sort((a, b) => a.task.localeCompare(b.task));
+  /** All that somebody is told of it: one line at most, with each piece of their work in it. */
+  const told = async (who: Who) => {
+    const lines = (await look(who)).lines.flatMap((l) => (l.kind === 'task_moved' ? [l] : []));
+    expect(lines.length).toBeLessThan(2);
+    return lines[0] ?? null;
+  };
+  const moved = async (who: Who) => (await told(who))?.moved ?? [];
   let length = 0;
 
   beforeAll(async () => {
@@ -536,16 +541,16 @@ describe('work that moved because other work was given new days (E183)', () => {
     await lasts(length + 5);
   });
 
-  it('tells whoever of ours does it the day it now starts and what moved it, never who, and tells nobody else', async () => {
-    const [handbook, cutover, hypercare] = [await task('handbook'), await task('cutover'), await task('hypercare')];
-    const cause = 'User acceptance testing';
-    const theirs = await moved('yousef');
-    expect(theirs.length).toBeGreaterThan(0);
-    for (const line of theirs) expect(line).toEqual({ task: line.task, says: 'starts', to: [handbook, cutover, hypercare].find((t) => t.name === line.task)!.start, cause, who: null, opens: { task: expect.any(String) } });
-    expect(theirs.map((l) => l.task)).toContain('Hypercare support');
-    expect((await moved('hana')).map((l) => l.task)).toEqual(['Keep the phone booking line running']);
+  it('tells whoever of ours does it their new days and what moved them, in one line, never who, and tells nobody else', async () => {
+    const theirs = (await told('yousef'))!;
+    const tasks = await Promise.all((['handbook', 'cutover', 'hypercare'] as const).map(task));
+    // Whoever does several things reads one line for all of them, the soonest first, and opens their own tasks from it.
+    expect(theirs.moved.length).toBeGreaterThan(1);
+    expect(theirs.moved).toEqual(tasks.filter((t) => theirs.moved.some((m) => m.task === t.name)).map((t) => ({ task: t.name, says: 'starts', to: t.start })).sort((x, y) => x.to.localeCompare(y.to)));
+    expect(theirs).toMatchObject({ cause: 'User acceptance testing', who: null, opens: { mine: true } });
+    expect(await told('hana')).toMatchObject({ moved: [{ task: 'Keep the phone booking line running', says: 'starts' }], cause: 'User acceptance testing', who: null, opens: { task: expect.any(String) } });
     // Layla moved it. The sponsor, the client, the vendor, an observer and the leaders are told by us, not by the list.
-    for (const who of WHO.filter((w) => w !== 'yousef' && w !== 'hana')) expect([who, await moved(who)]).toEqual([who, []]);
+    for (const who of WHO.filter((w) => w !== 'yousef' && w !== 'hana')) expect([who, await told(who)]).toEqual([who, null]);
   });
 
   it('is given by the database to them alone', async () => {
@@ -589,7 +594,7 @@ describe('work that moved because other work was given new days (E183)', () => {
     expect(hana.length).toBeGreaterThan(0);
     const [uat, system] = [await task('uat'), await task('system')];
     const { restore } = await api('layla').plan.setStarts.mutate({ projectId: P, tasks: [uat, system].map((t) => ({ taskId: t.id, version: t.version, start: '2027-09-05' })) });
-    expect((await moved('hana')).every((l) => l.cause === null)).toBe(true);
+    expect(await told('hana')).toMatchObject({ cause: null });
     expect((await moved('yousef')).length).toBeGreaterThan(0);
     await api('layla').plan.restoreMovedWork.mutate({ projectId: P, tasks: restore });
     // Yousef cleared the list before these two; Hana still has the longer testing to hear of.
