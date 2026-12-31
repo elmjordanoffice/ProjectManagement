@@ -355,9 +355,10 @@ test('C9: on Jabal Sahr clinics booking, Layla’s Today says the day the sponso
   // It opens what the sponsor sees today.
   await expect(layla).toHaveURL(/\/report\/sponsor$/);
   await expect(layla.getByRole('main').getByRole('heading', { name: /^On track since / })).toBeVisible();
-  // Omar, the same day, sees On track, and nothing of what may come.
+  // Omar, the same day, is told that nothing needs him, over how the project stands: On track, and nothing of what may come.
   const omar = await open(browser, 'omar', `/sponsor?project=${JABAL_SAHR.project}`, { phone: true });
-  await expect(heading(omar, /^On track since /)).toBeVisible();
+  await expect(heading(omar, 'Nothing needs you today')).toBeVisible();
+  await expect(omar.getByRole('main').getByRole('heading', { name: /^On track since / })).toBeVisible();
   // The page lists their other projects too, and only there does it say At risk: of the Qamar patient portal, which is.
   await expect(tile(omar, 'Your other two projects')).toContainText(/Qamar patient portal\s*At risk/);
   await expect(omar.getByRole('main').getByText('At risk')).toHaveCount(1);
