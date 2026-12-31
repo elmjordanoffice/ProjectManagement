@@ -19,13 +19,14 @@ import {
   sprintRuleParagraph,
   stretchRows,
   type FlowReleaseForWords,
+  type Locale,
 } from '@almodeer/i18n';
 import { Panel, Row, Rows, useLook, Words } from '../kit';
 import type { ForecastView, SponsorHome, StatusView } from './data';
 import { Chances } from './Chances';
 import { More } from './More';
 import { Talk } from './Talk';
-import { buildingLines, whyLines } from './words';
+import { buildingLines, whyLines, workingSaid } from './words';
 
 /** A title and what it says, the way the panel tells each thing. */
 function Told({ title, part = true, children }: { title: string; /** A part of the panel, rather than one of a part. */ part?: boolean; children: ReactNode }) {
@@ -47,8 +48,7 @@ function Why({ view }: { view: StatusView }) {
   const say = sponsorDayWords(locale, view.updated.on);
   const why = whyLines(locale, view);
   const building = buildingLines(locale, view);
-  const rule = ruleWording(locale, { key: view.rule.key, timeZone: view.timeZone, rule: { version: view.rule.version, since: view.rule.since } });
-  const agile = view.rule.agile === 'flow' ? flowRuleParagraph(locale) : view.rule.agile === 'sprints' ? sprintRuleParagraph(locale) : null;
+  const rule = ruleOf(locale, view);
   return (
     <View style={{ gap: 6 }}>
       <Told title={view.shown ? say.why(projectStatusWord(locale, view.shown)) : say.know.whyNone}>
@@ -67,31 +67,46 @@ function Why({ view }: { view: StatusView }) {
         </Told>
       ) : null}
       <More words={rule.title}>
-        <Para>{rule.intro}</Para>
-        {[rule.offTrack, rule.atRisk].map((group) => (
-          <Told key={group.heading} title={group.heading} part={false}>
-            <View role="list" style={{ gap: 6 }}>
-              {group.lines.map((line) => (
-                <View key={line} role="listitem">
-                  <Para>{line}</Para>
-                </View>
-              ))}
-            </View>
-          </Told>
-        ))}
-        <Para>{rule.onTrack}</Para>
-        <Para>{rule.noneYet}</Para>
-        {agile ? (
-          <Told title={agile.heading} part={false}>
-            <Para>{agile.body}</Para>
-          </Told>
-        ) : null}
-        <Para>{rule.closing}</Para>
-        <Words as="note" tone="mute">
-          {rule.version}
-        </Words>
+        <Rule view={view} />
       </More>
     </View>
+  );
+}
+
+/** Whoever is given no reason isn't told which milestone the rule looks at either. */
+const ruleOf = (locale: Locale, { reader, rule: { key, version, since }, timeZone }: StatusView) => ruleWording(locale, { key: reader === 'leader' ? 'untold' : key, timeZone, rule: { version, since } });
+
+/** The rule itself, the same for every reader. */
+function Rule({ view }: { view: StatusView }) {
+  const { locale } = useLook();
+  const rule = ruleOf(locale, view);
+  const agile = view.rule.agile === 'flow' ? flowRuleParagraph(locale) : view.rule.agile === 'sprints' ? sprintRuleParagraph(locale) : null;
+  return (
+    <>
+      <Para>{rule.intro}</Para>
+      {[rule.offTrack, rule.atRisk].map((group) => (
+        <Told key={group.heading} title={group.heading} part={false}>
+          <View role="list" style={{ gap: 6 }}>
+            {group.lines.map((line) => (
+              <View key={line} role="listitem">
+                <Para>{line}</Para>
+              </View>
+            ))}
+          </View>
+        </Told>
+      ))}
+      <Para>{rule.onTrack}</Para>
+      <Para>{rule.noneYet}</Para>
+      {agile ? (
+        <Told title={agile.heading} part={false}>
+          <Para>{agile.body}</Para>
+        </Told>
+      ) : null}
+      <Para>{rule.closing}</Para>
+      <Words as="note" tone="mute">
+        {rule.version}
+      </Words>
+    </>
   );
 }
 
@@ -192,12 +207,20 @@ function Money({ budget }: { budget: NonNullable<SponsorHome['budget']> }) {
   );
 }
 
-/** `How we know`: the working behind the status, its dates and its money, and what was said about it. */
+/** `How we know`: the working behind the status, its dates and its money, and what was said about it. For the organisation's leaders the rule alone. */
 export function HowWeKnow({ open, onClose, view, budget, first, talk = true }: { open: boolean; onClose: () => void; view: StatusView; budget: SponsorHome['budget']; /** What stands over the rest: the sums behind a page's own drawing. */ first?: ReactNode; /** What was said about it is between the managers, the team and the sponsor. */ talk?: boolean }) {
   const { locale, m } = useLook();
   const say = sponsorDayWords(locale, view.updated.on);
+  if (view.reader === 'leader')
+    return (
+      <Panel open={open} onClose={onClose} title={workingSaid(locale, view)}>
+        <View style={{ gap: 14 }}>
+          <Rule view={view} />
+        </View>
+      </Panel>
+    );
   return (
-    <Panel open={open} onClose={onClose} title={say.status.how}>
+    <Panel open={open} onClose={onClose} title={workingSaid(locale, view)}>
       <View style={{ gap: 22 }}>
         {first}
         <Why view={view} />

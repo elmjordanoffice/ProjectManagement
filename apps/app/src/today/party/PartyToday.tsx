@@ -20,7 +20,7 @@ import { Around, PapersTile, PeopleTile, useAround } from './Around';
 import { DeliveryTile, hasMore, MoreTile, useDeliveries } from './Deliveries';
 import { FirstTile, LateRow, NextTile, OursTile, PastTile, SaidTile, useAsker } from './Lead';
 import { OwedTile } from './Owed';
-import { askedOf, dayOf, onlyOwes, ownPiece, partyLead, sidesOf, whoToAsk, type AnswerMatter, type PartyLead } from './party';
+import { askedOf, dayOf, managerOf, onlyOwes, ownPiece, partyLead, sidesOf, type AnswerMatter, type PartyLead } from './party';
 import { ClauseCards, RightsTile } from './Rights';
 import { ANY_DAY, PartyContext, useParty, usePartySides, usePartyWords, type PartySides } from './usePartyDay';
 
@@ -37,7 +37,7 @@ export function PartyToday({ projectId }: { projectId: string }) {
   const between = reads.between.data;
   const { org } = useSession();
   if (!day.list || !between) return <NoDay name={m.nav.spaces.today} read={!day.list ? day.read : reads.between} />;
-  const sides: PartySides = { between, sides: sidesOf(between), reads, manager: whoToAsk(reads.people.data?.parties ?? []).find((p) => p.projectRole === 'manager') ?? null, us: org.name };
+  const sides: PartySides = { between, sides: sidesOf(between), reads, manager: managerOf(reads.people.data?.parties ?? []), us: org.name };
   return (
     <DayProvider key={projectId} day={day} asked={null}>
       <Morning />

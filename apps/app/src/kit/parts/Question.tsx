@@ -38,7 +38,7 @@ export function Question({ id, title, size = 'name', level = size === 'title' ? 
         <View style={{ marginTop: 14 }}>{answers}</View>
       </Settled.Provider>
       {note && !answered ? (
-        <Words as="note" tone="mute" style={{ marginTop: 12 }}>
+        <Words as="note" tone="mute" balance style={{ marginTop: 12 }}>
           {note}
         </Words>
       ) : null}

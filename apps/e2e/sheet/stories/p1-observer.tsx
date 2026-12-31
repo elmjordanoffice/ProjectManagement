@@ -16,6 +16,7 @@ const { dalia, karim, maha } = captured as unknown as { dalia: Said; karim: Said
 
 const day = (said: Said, over: Answers = {}) => served({ at: '/today', answers: { ...said, ...over } }, Today);
 const status = (over: Partial<Status>): Answers => ({ 'status.read': { ...dalia['status.read'], ...over } });
+const asLeader = (over: Partial<Status>): Answers => ({ 'status.read': { ...maha['status.read'], ...over } });
 const project = (said: Said, over: Partial<Project>): Answers => ({ 'projects.get': { ...said['projects.get'], ...over } });
 const unread = new Refused('INTERNAL_SERVER_ERROR', 500);
 
@@ -37,6 +38,10 @@ export default {
   check: day(dalia, toCheck(2)),
   outside: day(karim),
   leader: day(maha),
+  leaderTrack: day(maha, asLeader({ status: 'on_track', shown: 'on_track', since: '2026-12-31' })),
+  leaderPast: day(maha, { ...asLeader({ status: 'off_track', shown: 'off_track', since: '2027-03-06' }), ...project(maha, { finishesOn: '2027-03-05' }) }),
+  leaderLive: day(maha, { ...asLeader({ status: 'on_track', shown: 'finished', since: '2026-12-31' }), ...project(maha, { keyDate: { done: true, doneOn: '2027-03-05' } }) }),
+  leaderAlone: day(maha, { 'projects.people': { parties: [] } }),
   track: day(dalia, status({ status: 'on_track', shown: 'on_track', since: '2026-12-31', reasons: [], forecast: HOLDS })),
   began: day(dalia, status({ status: 'on_track', shown: 'on_track', since: '2027-01-10', reasons: [], forecast: { ...forecast!, case: 'no_schedule', earliest: null, likely: null, latest: null, against: null } })),
   live: day(karim, project(karim, { keyDate: { done: true, doneOn: '2027-03-05' } })),
