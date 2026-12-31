@@ -200,8 +200,8 @@ export interface ChoicesProps<Id extends string = string> {
   choices: readonly { id: Id; words: string; /** Its source, its size, whose it is. */ note?: ReactNode; date?: boolean; /** Over its words, where it is known by how it looks too. */ picture?: ReactNode }[];
   chosen: Id | null;
   onChoose: (id: Id) => void;
-  /** Side by side, they share the width they stand in. */
-  across?: boolean;
+  /** Side by side, they share the width they stand in. A number is the least that each needs, for cards that say a line. */
+  across?: boolean | number;
   /** One under the other, each as wide as the place they stand in: for choices that take a sentence or more. */
   whole?: boolean;
 }
@@ -355,7 +355,10 @@ export interface FieldProps {
 }
 
 /** `DayField`: a day typed as a person writes it and read by code. What was read is said in words under it. */
-export type DayFieldProps = Pick<FieldProps, 'label' | 'beside' | 'value' | 'onChange' | 'help' | 'error'>;
+export type DayFieldProps = Pick<FieldProps, 'label' | 'beside' | 'value' | 'onChange' | 'help' | 'error'> & {
+  /** False beside a day whose field gives the example already. */
+  example?: boolean;
+};
 
 /** `PickField`: one of many, where `Answers` and `Choices` have no room for all of them. */
 export interface PickFieldProps<Id extends string = string> {

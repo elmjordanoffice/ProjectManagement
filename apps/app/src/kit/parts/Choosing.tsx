@@ -124,7 +124,7 @@ export function Choices<Id extends string>({ label, choices, chosen, onChoose, a
             tabIndex={i === at ? 0 : -1}
             gives
             style={({ hovered }) => [
-              { justifyContent: picture ? 'flex-start' : 'center', minHeight: 52, borderRadius: corners.choice, paddingVertical: date ? 14 : 10, paddingStart: PAD, paddingEnd: PAD + TICK, minWidth: date ? room(across ? 120 : 148) : undefined, maxWidth: '100%', ...(across ? { flexGrow: 1, flexBasis: room(120) } : whole ? { flexBasis: '100%' } : null) },
+              { justifyContent: picture ? 'flex-start' : 'center', minHeight: 52, borderRadius: corners.choice, paddingVertical: date ? 14 : 10, paddingStart: PAD, paddingEnd: PAD + TICK, minWidth: date ? room(across ? 120 : 148) : undefined, maxWidth: '100%', ...(across ? { flexGrow: 1, flexBasis: room(across === true ? 120 : across) } : whole ? { flexBasis: '100%' } : null) },
               on ? edge(c.ink, 2) : settled ? edge(c.hair, 1) : { boxShadow: hovered ? `${edge(c.control).boxShadow as string}, ${lift}` : lift },
               settled && !on ? null : { backgroundColor: c.raised },
             ]}
