@@ -35,7 +35,7 @@ function useDecide(e: Entry) {
     onMutate: atPress,
     onSuccess: async ({ id }, _given, goOn) => {
       await refresh();
-      goOn(() => router.push(`/plan/decisions/${id}` as Href), madeWords(locale).decision);
+      goOn(() => router.push(`/run/decisions/${id}` as Href), madeWords(locale).decision);
     },
   });
 }

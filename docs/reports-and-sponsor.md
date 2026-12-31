@@ -432,7 +432,7 @@ Stages, moved into Report by step 3b, is redrawn and gains closure work. Report 
   1. acceptance evidence for every deliverable (step 3a, checked automatically);
   2. final payments claimed (step 3a, checked automatically);
   3. handover done (the project manager's mark);
-  4. lessons written while they are fresh (the project manager's mark), with a link to Plan → Decisions and lessons → Lessons;
+  4. lessons written while they are fresh (the project manager's mark), with a link to Run → Decisions → Lessons;
   5. what is still open and must be handed on: open risks, issues and commitments, as counts that open their lists;
   6. **Prepare the closure report**, the milestone and closure report for the whole project (section 12.2).
 

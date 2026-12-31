@@ -1,5 +1,5 @@
 /**
- * What Risks and issues reads and what a person does there. The server decides which entries a reader has and refuses what
+ * What Risks reads and what a person does there. The server decides which entries a reader has and refuses what
  * isn't theirs to change; the questions, the proposals and the gaps are asked for the managers only.
  */
 import { useMemo, useRef } from 'react';

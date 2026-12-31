@@ -16,8 +16,8 @@ describe('where each readiness item is settled', () => {
   it('opens the register, and not the plan, once the plan is approved and its entries are what is missing', () => {
     expect(wayOf(en, item({ plan: 'scope', reason: 'scope_draft_without_acceptance' }))?.href).toBe('/plan/plans/scope');
     expect(wayOf(en, item({ plan: 'scope', reason: 'deliverables_without_acceptance' }))).toEqual({ href: '/plan/scope', words: 'Open Scope and quality' });
-    expect(wayOf(en, item({ plan: 'risks', reason: 'risks_without_owner' }))).toEqual({ href: '/plan/risks', words: 'Open Risks and issues' });
-    expect(wayOf(ar, item({ plan: 'responsibilities', reason: 'rows_without_accountable' }))).toEqual({ href: '/plan/team?view=responsibilities', words: 'فتح الفريق والأدوار' });
+    expect(wayOf(en, item({ plan: 'risks', reason: 'risks_without_owner' }))).toEqual({ href: '/plan/risks', words: 'Open Risks' });
+    expect(wayOf(ar, item({ plan: 'responsibilities', reason: 'rows_without_accountable' }))).toEqual({ href: '/plan/team?view=responsibilities', words: 'فتح الأشخاص' });
   });
 
   it('has no link for an item that is ready, or that only the project manager’s mark clears', () => {

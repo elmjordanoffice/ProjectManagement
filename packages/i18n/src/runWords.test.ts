@@ -75,8 +75,8 @@ describe('what Run says', () => {
     expect(plain(ar.decisionNote('asked', omar))).toBe('القرار لدى Omar');
   });
 
-  it('names the first nothing was heard of, and how many more', () => {
-    const qamar = { name: 'Qamar Medical Group', last: '2027-02-17' };
-    expect([en.notHeard([qamar]), en.notHeard([qamar, qamar, qamar]), en.notHeard([{ name: 'Send the test data', last: null }]), en.notHeard([])].map(plain)).toEqual(['Qamar Medical Group since 17 Feb', 'Qamar Medical Group since 17 Feb, and 2 more', 'Send the test data, no word yet', 'Nothing is waiting for word']);
+  it('counts what waits for word, and says when the last came', () => {
+    expect([en.heardCount(1), en.heardCount(3), en.lastWord('2027-02-17'), en.lastWord(null)].map(plain)).toEqual(['1 waits for word', '3 wait for word', 'Last word on 17 Feb', 'No word yet']);
+    expect([ar.heardCount(2), ar.heardCount(3)].map(plain)).toEqual(['اثنان بانتظار خبر', '3 بانتظار خبر']);
   });
 });

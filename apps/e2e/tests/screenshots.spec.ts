@@ -449,7 +449,7 @@ function registerShots(): Shot[] {
   const scope = (m: Messages) => m.registerPages.pages.scope;
   const risks = (m: Messages) => m.registerPages.pages.risks;
   const stakeholders = (m: Messages) => m.registerPages.pages.stakeholders;
-  const decisions = (m: Messages) => m.registerPages.pages.decisions;
+  const decisions = (m: Messages) => m.money.nav.decisions;
   const riskWords = (ar: boolean) => riskPageWords(localeOf(ar), DAY);
   const entry = (name: string, path: Shot['path'], shows: (page: Page, ar: boolean) => Locator): Shot => ({
     name,
@@ -481,7 +481,8 @@ function registerShots(): Shot[] {
     },
     page('scope', '/plan/scope', scope, (p, ar) => main(p).getByRole('list', { name: scopePageWords(localeOf(ar)).board.label }).getByRole('listitem')),
     page('scope-changes', '/plan/scope?view=changes', scope, (p) => main(p).getByText(drawn(CHANGE))),
-    page('scope-benefits', '/plan/scope?view=benefits', scope, (p) => main(p).getByRole('heading', { level: 1, name: /^(Benefits are measured after go-\u2060?live|تُقاس المنافع بعد التشغيل)$/ })),
+    // Before go-live it gives the day that is planned for.
+    page('scope-benefits', '/plan/scope?view=benefits', scope, (p) => main(p).getByRole('heading', { level: 1, name: /^(Benefits are measured after go-\u2060?live, planned for|تُقاس المنافع بعد التشغيل المقرر في) / })),
     page('risks', '/plan/risks?show=risks', risks, (p) => listedEntry(p, ANNEX)),
     entry('risk-sheet', inRegisters(async (r) => `/plan/risks?entry=${await firstEntry(r, 'risks')}`), (p, ar) => main(p).getByRole('group', { name: riskWords(ar).stands }).getByRole('button')),
     page('risks-map', '/plan/risks/table?as=map', risks, (p) => main(p).getByRole('group', { name: /on the map|على الخريطة/ }).getByRole('button')),
@@ -520,23 +521,22 @@ function registerShots(): Shot[] {
     page('responsibilities', '/plan/team?view=responsibilities', (m) => m.nav.team, (p, ar) => main(p).getByRole('list', { name: teamPageWords(localeOf(ar), DAY).views.duties }).getByRole('listitem')),
     page('responsibilities-table', '/plan/team/table', (m) => m.registerPages.views.responsibilities, (p, ar) => tableOf(p, teamPageWords(localeOf(ar), DAY).views.duties)),
     page('stakeholders', '/plan/stakeholders', stakeholders, (p, ar) => main(p).getByRole('list', { name: stakeholderPageWords(localeOf(ar), DAY).deal }).getByRole('listitem')),
-    page('communication', '/plan/stakeholders/table?view=messages', stakeholders, (p, ar) => tableOf(p, stakeholderPageWords(localeOf(ar), DAY).views.messages)),
+    page('communication', '/plan/stakeholders/table?view=messages', (m) => m.registerPages.names.communication, (p, ar) => tableOf(p, stakeholderPageWords(localeOf(ar), DAY).views.messages)),
     page('budget', '/plan/budget', (m) => m.money.budget.title, (p) => darkTile(p).getByRole('heading', { level: 2 })),
     page('budget-forecast', '/plan/budget?view=forecast', (m) => m.budgetPage.tiles.final, (p) => p.getByTestId('budget-forecast')),
     page('budget-costs', '/plan/budget?view=costs', (m) => m.budgetPage.costs.title, (p) => main(p).getByRole('listitem')),
     page('budget-table', '/plan/budget?view=table', (m) => (m === wordsOf(true).m ? 'سبعة بنود' : 'Seven lines'), (p, ar) => tableOf(p, ar ? 'سبعة بنود' : 'Seven lines')),
-    page('decision-log', '/plan/decisions', decisions, (p) => main(p).getByText('How do we run the client’s design review?')),
-    page('lessons', '/plan/decisions?view=lessons', decisions, (p, ar) => main(p).getByRole('button', { name: lessonPageWords(localeOf(ar), DAY).add, exact: true })),
-    page('run-decisions', '/run/decisions', (m) => m.money.nav.decisions, (p) => main(p).getByRole('listitem')),
+    page('decision-log', '/run/decisions', decisions, (p) => main(p).getByText('How do we run the client’s design review?')),
+    page('lessons', '/run/lessons', decisions, (p, ar) => main(p).getByRole('button', { name: lessonPageWords(localeOf(ar), DAY).add, exact: true })),
     entry(
       'decision',
       inRegisters(async (r) => {
         const log = await trpc<{ decisions: { id: string; question: string }[] }>(r, 'decisions.list', { projectId: DEMO.project }, 'query');
-        return `/plan/decisions/${log.decisions.find((d) => d.question === 'How do we run the client’s design review?')!.id}`;
+        return `/run/decisions/${log.decisions.find((d) => d.question === 'How do we run the client’s design review?')!.id}`;
       }),
       (p) => asked(p, 'How do we run the client’s design review?'),
     ),
-    entry('decision-issue', inRegisters(async (r) => `/plan/decisions/${await decidedIssue(r)}`), (p, ar) => main(p).getByRole('button', { name: decisionWords(ar).settle.act, exact: true })),
+    entry('decision-issue', inRegisters(async (r) => `/run/decisions/${await decidedIssue(r)}`), (p, ar) => main(p).getByRole('button', { name: decisionWords(ar).settle.act, exact: true })),
     entry('decision-slip', inRegisters(async (r) => `/run/decisions/${await openSlip(r)}`), (p, ar) => p.getByRole('heading', { name: decisionWords(ar).slip.title, exact: true })),
     entry(
       'change-request',

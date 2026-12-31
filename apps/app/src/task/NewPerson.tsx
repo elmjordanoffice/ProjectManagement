@@ -1,6 +1,6 @@
 /**
  * Somebody who isn't on the project yet, put onto it from the work they are to do: they have it as soon as they are added,
- * whether they have accepted or not. The invitation of whoever will sign in is shown next, as on Team and roles.
+ * whether they have accepted or not. The invitation of whoever will sign in is shown next, as on People.
  */
 import { Loading, NotLoaded, Panel, type PanelProps } from '../kit/parts';
 import { land } from '../kit/parts/landing';

@@ -6,7 +6,7 @@ import { entryLabel, RAID_KINDS, type RaidKind } from '@almodeer/domain';
 import { interpolate, isolate, riskPageWords, type RiskPageWords } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
 import { Face, Stone } from '../../drawings';
-import { Act, Acts, BackTo, Done, Drop, Either, Facts, Field, Filter, FootBar, FullTable, Go, Loading, Menu, NotLoaded, NotSaved, NotShared, Panel, Pill, Pills, Showing, Target, Tool, useFound, useInFrame, useLook, useTell, Words, Workbench } from '../../kit';
+import { Act, Acts, BackTo, Done, Drop, Facts, Field, Filter, FootBar, FullTable, Go, Loading, Menu, NotLoaded, NotSaved, NotShared, Panel, Pill, Pills, Showing, Target, Tool, useFound, useInFrame, useLook, useTell, Views, Words, Workbench } from '../../kit';
 import type { TableGroup } from '../../kit/parts/contract';
 import { kept as device } from '../../lib/kept';
 import { useKeptKey } from '../../lib/useKept';
@@ -152,16 +152,16 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
   const byKind =
     inLine ? (
       <View style={{ flexDirection: 'row', alignItems: 'center', columnGap: 20, flexShrink: 1 }}>
-        <Filter label={w.log.kinds} kinds={kinds} chosen={show} onChoose={choose} />
+        <Filter small label={w.log.kinds} kinds={kinds} chosen={show} onChoose={choose} />
         {waiting ? (
           <>
             <View aria-hidden style={{ width: 1, height: 20, backgroundColor: c.control }} />
-            <Filter label={w.log.confirm} kinds={[toConfirm]} chosen={show} onChoose={choose} />
+            <Filter small label={w.log.confirm} kinds={[toConfirm]} chosen={show} onChoose={choose} />
           </>
         ) : null}
       </View>
     ) : (
-      <Filter label={w.log.kinds} kinds={waiting ? [...kinds, toConfirm] : kinds} chosen={show} onChoose={choose} />
+      <Filter small label={w.log.kinds} kinds={waiting ? [...kinds, toConfirm] : kinds} chosen={show} onChoose={choose} />
     );
   const ways = [{ id: 'table' as const, words: w.log.ways.table }, { id: 'map' as const, words: w.log.ways.map }];
   const lookAs = (id: 'table' | 'map') => router.setParams({ as: id === 'map' ? 'map' : undefined });
@@ -197,7 +197,7 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
         count={count}
         one={one}
         back={<BackTo {...back} />}
-        views={<Either label={w.log.ways.label} ways={ways} chosen={map ? 'map' : 'table'} onChoose={lookAs} />}
+        views={<Views at="line" label={w.log.ways.label} of={ways} shown={map ? 'map' : 'table'} onShow={lookAs} />}
         end={
           <>
             <Menu

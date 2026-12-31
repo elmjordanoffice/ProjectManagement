@@ -1,5 +1,5 @@
 /**
- * What Team and roles works out from what the server returned (docs/spaces-and-registers.md sections 3.3 and 6.1;
+ * What People works out from what the server returned (docs/spaces-and-registers.md sections 3.3 and 6.1;
  * docs/ui/pages/roles.md section 9): who stands where, what is said of a person's weeks, and who answers for what. Nothing
  * here ranks anyone: people stand by the part they have in the project, and the work by the contract's own order.
  */
@@ -157,6 +157,15 @@ export function tooMuch(parties: readonly Party[], load: Pick<Workload, 'people'
       return over ? [{ person, over }] : [];
     });
 }
+
+/** How many of those with too much planned stand at the head; the rest say it on their own rows. */
+const MOST = 3;
+
+/** What the page's head waits for: who can't sign in yet, said to whoever can bring them in, and who has too much planned, to the managers. */
+export const headWaits = ({ invites, parties, weeks }: { invites: boolean; parties: readonly Party[]; weeks: Pick<Workload, 'people' | 'weeks'> | null }) => ({
+  shut: invites ? parties.flatMap(stillOn).filter((person) => !person.hasAccount) : [],
+  over: tooMuch(parties, weeks).slice(0, MOST),
+});
 
 /** The people's letters on one piece of work as somebody left them, against how they stood: only what differs is sent, and a part that is taken away goes first, so that two people never answer for it on the way. */
 export function changesOf(before: Record<RaciLetter, readonly { id: string }[]>, after: Record<RaciLetter, readonly string[]>): { personId: string; letter: RaciLetter | null; was: RaciLetter | null }[] {

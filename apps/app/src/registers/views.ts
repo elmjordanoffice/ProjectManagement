@@ -1,5 +1,5 @@
 /**
- * The register sub-pages of Plan and their views (docs/spaces-and-registers.md section 3.3): which
+ * The register sub-pages of Plan, and Run's Decisions, and their views (docs/spaces-and-registers.md section 3.3): which
  * views each page holds, which a person is offered, and how the address names a view and a filter.
  * A view is offered only while the person may read at least one of its entries; the managers see
  * every view, empty or not; a sub-page with no view left is not offered. Kept free of components so
@@ -7,13 +7,13 @@
  */
 import type { ProjectRole } from '@almodeer/domain';
 
-/** The register sub-pages of Plan this part of step 3b builds, by their address under /plan. */
+/** The pages of registers: those of Plan by their address under /plan, and Run's Decisions with the project's lessons. */
 export const REGISTER_PAGES = ['scope', 'risks', 'stakeholders', 'decisions'] as const;
 export type RegisterPage = (typeof REGISTER_PAGES)[number];
 
 /**
  * Views a page can hold, as the server's reach names them, plus Scope and quality's change log and
- * Decisions and lessons' decision log, which come from the decisions and change requests.
+ * Decisions' own log, which come from the decisions and change requests.
  */
 export type RegisterView = 'deliverables' | 'changes' | 'benefits' | 'risks' | 'raid' | 'register' | 'communication' | 'log' | 'lessons' | 'from-others' | 'responsibilities';
 
@@ -79,8 +79,12 @@ export function viewFrom(page: RegisterPage, asked: string | undefined, offered:
   return offered[0] ?? null;
 }
 
+/** The project's lessons have an address of their own, since some read them and no decision. */
+const DECISIONS_HREF: Partial<Record<RegisterView, string>> = { log: '/run/decisions', lessons: '/run/lessons', 'from-others': '/run/lessons?view=from-others' };
+
 /** A page's address for a view and filter: the default view needs no `?view=`. */
 export function viewHref(page: RegisterPage, view: RegisterView, offered: readonly RegisterView[], filter: RaidFilter | null = null): string {
+  if (page === 'decisions') return DECISIONS_HREF[view]!;
   const params = new URLSearchParams();
   if (view !== offered[0]) params.set('view', view);
   if (filter) params.set('filter', filter);

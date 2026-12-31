@@ -4,6 +4,8 @@ const plural = (p: Plural): Plural => p;
 
 /** The Contract page's own words (docs/ui/pages/roles.md section 17). A clause's words are the contract's and never stand here. */
 export const contractPageEn = {
+  /** The page's first view, beside its documents. */
+  terms: 'Terms and dates',
   checked: plural({ one: '1 fact read and checked', other: '{count} facts read and checked' }),
   read: 'Read the contract',
   add: 'Add the contract',

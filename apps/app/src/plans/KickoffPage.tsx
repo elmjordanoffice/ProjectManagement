@@ -8,7 +8,7 @@ import { Linking, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { deputyDoneWords, interpolate, isolate, kickoffHeld, kickoffPageWords, kickoffStands, partsWords, personName, planPageWords, plansPageWords, slipDay, type Locale } from '@almodeer/i18n';
 import { ClauseSources } from '../contract/clauses';
-import { Act, Acts, BackTo, Brief, ByHand, Either, Go, Loading, NotLoaded, NotSaved, NotShared, Panel, Paper, Part, Second, useEnded, useInFrame, useLanding, useLook, useTell, Words, type LineNote, type MenuWay } from '../kit';
+import { Act, Acts, BackTo, Brief, ByHand, Go, Loading, NotLoaded, NotSaved, NotShared, Panel, Paper, Part, Second, useEnded, useInFrame, useLanding, useLook, useTell, Views, Words, type LineNote, type MenuWay } from '../kit';
 import { Letterhead, OnFoot, PaperMore, SheetTitle, useSpots } from '../kit/sheet';
 import { copied as copies } from '../lib/copied';
 import { InLanguage } from '../links/InLanguage';
@@ -98,14 +98,15 @@ function Papers({ of, email }: { of: KickoffPages; email: boolean }) {
     router.setParams({ draft: next === 'client_email' ? 'email' : undefined });
   };
   const which = (
-    <Either
+    <Views
+      at="line"
       label={w.label}
-      ways={[
+      of={[
         { id: 'kickoff_outline', words: w.outline },
         { id: 'client_email', words: w.email },
       ]}
-      chosen={kind}
-      onChoose={choose}
+      shown={kind}
+      onShow={choose}
     />
   );
   const one = of.drafts.find((d) => d.kind === kind);

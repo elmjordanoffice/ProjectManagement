@@ -1,5 +1,5 @@
 /**
- * How Risks and issues reads its records: which entries each view shows, the stone and the date of each, what it is tied to
+ * How Risks reads its records: which entries each view shows, the stone and the date of each, what it is tied to
  * and what comes next. The rules of an entry itself (what it lacks, when it needs attention) are packages/domain's.
  */
 import type { StoneState } from '@almodeer/charts';
@@ -126,7 +126,7 @@ export function groupsOf(show: Show, log: Log): { id: GroupId; entries: Dated[] 
   return GROUPS.map((id) => ({ id, entries: all.filter((x) => groupOf(x) === id) })).filter((g) => g.entries.length > 0);
 }
 
-export const openCounts = (show: Show, log: Log): { all: number; attention: number; drafts: number } => {
+export const openCounts = (show: Show, log: Pick<Log, 'entries' | 'drafts'>): { all: number; attention: number; drafts: number } => {
   const open = log.entries.filter((e) => e.open && isOf(show, e));
   return { all: open.length, attention: open.filter(entryNeedsAttention).length, drafts: log.drafts.filter((e) => isOf(show, e)).length };
 };

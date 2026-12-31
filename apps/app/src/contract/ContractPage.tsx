@@ -22,6 +22,7 @@ import { initialsOf } from '../ui';
 import { lostOf } from '../ui/untilHere';
 import { useAddByHand, type AddingByHand } from './byHand/useAddByHand';
 import { Clause, ClauseSources, clauseSource } from './clauses';
+import { ContractViews } from './ContractViews';
 import { DatePanel, DatesList, rowKey, rowsOf, SharePanel } from './Dates';
 import { EventPanel } from './EventPanel';
 import { FromClausePanel } from './FromClause';
@@ -32,7 +33,7 @@ import { milestoneOf, termsOf } from './terms';
 import { PromisePanel, UndatedList, UndatedSection, useUndated } from './Undated';
 import { KeepDates, nextWords, useWritten, WrittenDates } from './WrittenDates';
 import { provenBy, type Written, type WrittenDay } from './written';
-import { isReading, stepWords, type ContractStage } from './reading';
+import { contractAsks, isReading, stepWords, undatedCount, undatedRules, type ContractStage } from './reading';
 import { useContract, useRefreshContract, useSettledPoints, useStartReading, type ContractData, type FactClauses } from './useContract';
 
 type Open =
@@ -58,10 +59,11 @@ export default function ContractPage() {
   const written = useWritten(!!data?.contractId);
   const adding = useAddByHand(data?.deliverables ?? []);
   if (!manages) return <Brief name={name} waiting top={<NotShared back={{ words: m.nav.spaces.plan, href: '/plan' }} />} />;
-  if (failed) return <Brief name={name} waiting top={<NotLoaded error={failed.error} onRetry={failed.retry} />} />;
+  const views = <ContractViews shown="terms" />;
+  if (failed) return <Brief name={name} views={views} waiting top={<NotLoaded error={failed.error} onRetry={failed.retry} />} />;
   // They lead the page until facts do, so it waits for them. Where they don't come it does without.
   const dated = !!data && (data.stage === 'unread' || data.stage === 'reading' || data.stage === 'failed');
-  if (!data || (dated && written.isLoading)) return <Brief name={name} waiting top={<Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 4 }, { kind: 'button' }]} />} />;
+  if (!data || (dated && written.isLoading)) return <Brief name={name} views={views} waiting top={<Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 4 }, { kind: 'button' }]} />} />;
   const days = written.data?.days ?? [];
   return (
     <ClauseSources>
@@ -108,7 +110,7 @@ function NotReadYet({ name, stage, data, clauses, written, lost, adding, onThrou
   const open = answered.points.filter((p) => !p.settled || p.settled.open).length;
   const points = (stage === 'facts' || stage === 'partly') && answered.points.length > 0;
   // The points stand under the headline, so it counts them. The facts are counted where they are checked, and by the way there.
-  const leads = stage === 'facts' && open > 0;
+  const leads = contractAsks(stage, { points: open, proposed: waits })?.is === 'settle';
   const says: Headline | null =
     stage === 'none' ? headlines.contract.contract(at)
     : stage === 'partly' ? headlines.contract.partly(at, { n: waits + (counts?.confirmed ?? 0) + (counts?.corrected ?? 0) })
@@ -176,6 +178,7 @@ function NotReadYet({ name, stage, data, clauses, written, lost, adding, onThrou
   return (
     <Brief
       name={name}
+      views={<ContractViews shown="terms" />}
       top={
         <>
           <LargeThing says={says ?? { lines: [lines] }} line={says && dated ? nextWords(locale, today, days) : undefined} live />
@@ -360,8 +363,8 @@ function ReadContract({ name, data, clauses, checked, days, adding, onThrough }:
   };
   // The rhythm of the reports is still a question, so the promises that wait for it say so.
   const rhythm = asked.some((q) => q.by === 'rhythm');
-  const check = dates.groups.needs_a_date.filter((r) => r.rule);
-  const undatedCount = view.undated.length + check.length;
+  const check = undatedRules(dates);
+  const undatedNow = undatedCount(view, dates);
   const twice = rows.filter(({ occurrence: o }) => (o?.candidates?.length ?? 0) > 1 && !o!.mark && !o!.delivered).length;
   // Only a reading that looked for what the contract contradicts or leaves out can say that nothing is open in it.
   const unlooked = !contractId ? w.noFile : !state.stands ? w.byHand : state.stopped ? w.partly[state.stopped === 'questions' ? 'questions' : 'issues'] : null;
@@ -433,6 +436,7 @@ function ReadContract({ name, data, clauses, checked, days, adding, onThrough }:
   return (
     <Brief
       name={name}
+      views={<ContractViews shown="terms" />}
       // What was kept by hand was not read, and the largest words count it already.
       beside={state.stands && contractId ? checked : undefined}
       top={<LargeThing says={says} line={now} live />}
@@ -492,7 +496,7 @@ function ReadContract({ name, data, clauses, checked, days, adding, onThrough }:
             )
           }
         >
-          {undatedCount ? pluralise(locale, w.undated.title, undatedCount) : twice ? pluralise(locale, w.undated.twice, twice) : w.undated.none}
+          {undatedNow ? pluralise(locale, w.undated.title, undatedNow) : twice ? pluralise(locale, w.undated.twice, twice) : w.undated.none}
         </Heading>
         <View style={{ marginTop: phone ? 14 : 22 }}>
           <UndatedSection

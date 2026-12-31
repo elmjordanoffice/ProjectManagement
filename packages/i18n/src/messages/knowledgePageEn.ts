@@ -27,7 +27,7 @@ export const knowledgePageEn = {
     addTo: 'Add the advice to it', addToSaid: 'Add the advice to it: {title}', added: 'The advice stands in that risk now', orNew: 'Or a new risk' },
   useful: 'Keep for this project',
   notHere: 'Not for this project',
-  did: { risk: '{name} owns the risk', dependency: '{name} owns the dependency', made: 'A draft of the risk waits in Risks and issues', useful: 'Kept for this project', notHere: 'Not for this project' },
+  did: { risk: '{name} owns the risk', dependency: '{name} owns the dependency', made: 'A draft of the risk waits in Risks', useful: 'Kept for this project', notHere: 'Not for this project' },
   told: { useful: 'Kept for this project', notHere: 'It won’t be offered to this project again' },
   openRisk: 'Open the risk',
   read: 'Read the lesson',

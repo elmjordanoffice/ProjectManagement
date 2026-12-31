@@ -167,7 +167,7 @@ const SCREENS: Screen[] = [
     signedIn: true,
     looks: [EN],
     ready: async (p, ar) => {
-      await whole(p, ar ? 'الفريق والأدوار' : 'Team and roles');
+      await whole(p, ar ? 'الأشخاص' : 'People');
       await expect(p.getByText('Dana Yassin').first()).toBeVisible();
     },
   },

@@ -50,7 +50,7 @@ export function TwoWaits({ items }: TwoWaitsProps) {
 }
 
 /** A tick a day from today to a date, days off lowest. */
-export function Countdown({ today, until, calendar, notes }: CountdownProps) {
+export function Countdown({ today, until, calendar, notes, named }: CountdownProps) {
   const say = useChainWords(today);
   const roomOf = useWorkRoom();
   const from = dayNumber(today);
@@ -59,7 +59,7 @@ export function Countdown({ today, until, calendar, notes }: CountdownProps) {
     <Drawing
       said={say.countdownSaid(to - from, until, notes)}
       draw={(room) => {
-        const laid = layCountdown(roomOf(room), { today: from, until: to, isOff: (day) => !calendar.isWorkday(isoOfDay(day)), notes: notes.map((n) => dayNumber(n.on)) });
+        const laid = layCountdown(roomOf(room), { today: from, until: to, isOff: (day) => !calendar.isWorkday(isoOfDay(day)), notes: notes.map((n) => dayNumber(n.on)), named });
         const short = formOf('countdown', room.width, room.scale) === 0;
         const words = (key: string): ReactNode => {
           const [kind, at = ''] = key.split(':');
@@ -79,7 +79,7 @@ export function Countdown({ today, until, calendar, notes }: CountdownProps) {
             );
           return (
             note && (
-              <Words as="note" tone="mute" align="center">
+              <Words as="note" tone="mute" align="center" piece={named}>
                 {note.words}
               </Words>
             )

@@ -20,6 +20,7 @@ import {
   ListPanel,
   NotSaved,
   PageHead,
+  PageTiles,
   Row,
   Rows,
   Second,
@@ -44,6 +45,8 @@ export interface RunPage {
   href: string;
   /** The one line on it that matters. */
   line: string | null;
+  /** What its own page says first, in a few words, for a phone's tiles. `needs`: it waits for the reader. */
+  fact: { words: string; needs: boolean } | null;
   holds?: { is: 'tasks'; counts: RunCounts } | { is: 'decisions'; days: readonly DecisionDay[]; /** One of them waits for the reader. */ asks: boolean } | { is: 'heard'; lines: readonly { key: string; name: string; last: Day | null }[] };
 }
 
@@ -60,6 +63,8 @@ export interface RunViewProps {
   onOpen: (id: string) => void;
   /** The days the contract gives, by their month. */
   contract: ReadonlyMap<string, readonly { on: Day; or: Day | null }[]>;
+  /** Every page with a line in the menu, and those of them with a tile of their own under the lead. */
+  lines: readonly RunPage[];
   pages: readonly RunPage[];
   /** When the page was read. */
   updated: string;
@@ -71,14 +76,16 @@ export interface RunViewProps {
 const COMMITMENTS = '/run/commitments';
 /** The most rows a tile holds before the rest go behind it. */
 const MOST = 3;
+/** The pages that two rows of tiles hold on a phone. */
+const TWO_ROWS = 4;
 
 /**
  * Run's home as a page of tiles: the late work and the one action that would move it, what else waits for the reader, and
  * under it how the work stands. A page of the space is behind the round arrow of the tile that says what is live on it.
  */
 export function RunView(props: RunViewProps) {
-  const { w, pieces, lead, pages, updated, moved, children } = props;
-  const { locale, layout } = useLook();
+  const { w, pieces, lead, lines, pages, updated, moved, children } = props;
+  const { locale, layout, m } = useLook();
   const phone = layout === 'phone';
   const at = { locale, today: pieces.today };
   const says: HeadlineSaid =
@@ -87,16 +94,22 @@ export function RunView(props: RunViewProps) {
       : lead.kind === 'first'
         ? headlines.run.first(at, { on: lead.piece.due })
         : headlines.run[lead.kind](at);
-  const waits = (page: RunPage) => (page.holds?.is === 'decisions' && page.holds.asks) || (page.holds?.is === 'heard' && page.holds.lines.length > 0);
+  const waits = (page: RunPage) => page.holds?.is === 'heard' || (page.holds?.is === 'decisions' && page.holds.asks);
   const needs = pages.filter(waits);
-  const rest = pages.filter((page) => !waits(page));
+  // On a phone the space's pages stand first, so one that has nothing more to show isn't there twice.
+  const rest = pages.filter((page) => !waits(page) && !(phone && !holdsMore(page)));
   const next = nextDates(pieces);
   const first = lead.kind === 'late' || lead.kind === 'unheard' || lead.kind === 'none' || needs.length > 0;
+  const spacePages = phone ? <PageTiles label={m.nav.spaces.run} pages={lines.map(({ key, name, href, fact }) => ({ key, name, href, fact: fact?.words ?? null, needs: fact?.needs }))} /> : null;
+  // Two rows of pages leave the action whole over a phone's tab bar. With a third, which work in sprints or a flow adds, they stand under it.
+  const under = lines.length > TWO_ROWS ? spacePages : null;
   const tileOf = (page: RunPage) => <PageTile key={page.key} {...props} page={page} />;
   return (
     <>
       <TilePage head={<PageHead title={says.lines.join(' ')} {...(phone ? {} : { line: updated })} />}>
-        {lead.kind === 'late' ? <Late {...props} /> : lead.kind === 'unheard' ? <Unheard {...props} /> : lead.kind === 'none' ? <NoneYet {...props} /> : null}
+        {under ? null : spacePages}
+        {lead.kind === 'late' ? <Late {...props} under={under} /> : lead.kind === 'unheard' ? <Unheard {...props} /> : lead.kind === 'none' ? <NoneYet {...props} /> : null}
+        {lead.kind === 'late' ? null : under}
         {needs.map(tileOf)}
         {first && (pieces.all.length > 0 || rest.length > 0) ? <GroupHeading>{w.itStands}</GroupHeading> : null}
         {lead.kind === 'kept' ? <Kept {...props} of={lead.pieces} /> : null}
@@ -122,23 +135,28 @@ export function RunView(props: RunViewProps) {
   );
 }
 
+/** There is more of it to show than its line. */
+const holdsMore = ({ holds }: RunPage) => !!holds && (holds.is !== 'decisions' || holds.days.length > 0);
+
 type Seen = Pick<RunViewProps, 'w' | 'cw' | 'pieces'>;
 const whose = ({ w, cw, pieces }: Seen, c: Piece) => (c.owners.length === 0 ? null : c.owners.length === 1 && c.owners[0]!.id === pieces.me ? w.you : cw.names(c.owners.map((p) => p.name)));
 
 /** What one page of the space says on its tile. */
 function PageTile({ page, w }: RunViewProps & { page: RunPage }) {
-  const { locale } = useLook();
+  const { locale, layout } = useLook();
+  // On a phone the page's tile over it has said the count.
+  const phone = layout === 'phone';
   const { holds, name, line } = page;
   const open = { href: page.href, words: w.openPageOf(name) };
   if (holds?.is === 'decisions' && holds.days.length > 0)
     return (
-      <Tile size="lead" name={name} under={line ?? undefined} open={open}>
+      <Tile size="lead" name={name} under={phone ? undefined : (line ?? undefined)} open={open}>
         <DayCards none="" cards={holds.days.map((d) => ({ id: d.id, on: d.on, tone: d.late ? 'late' : d.is === 'lookBack' ? 'time' : 'risk', name: d.name, note: w.decisionNote(d.is, d.of), open: { href: `/run/decisions/${d.id}` } }))} />
       </Tile>
     );
-  if (holds?.is === 'heard' && holds.lines.length > 0)
+  if (holds?.is === 'heard')
     return (
-      <Tile size="beside" name={name} under={w.heardCount(holds.lines.length)} open={open}>
+      <Tile size="beside" name={name} under={phone ? undefined : w.heardCount(holds.lines.length)} open={open}>
         <Rows label={name}>
           {holds.lines.slice(0, MOST).map((l) => (
             <Row key={l.key} plain name={l.name} note={w.lastWord(l.last)} />
@@ -150,7 +168,7 @@ function PageTile({ page, w }: RunViewProps & { page: RunPage }) {
     const { count, words, parts, none } = w.startedParts(holds.counts);
     return (
       <Tile size="beside" name={name} open={open}>
-        {count > 0 ? <FigureLine value={formatNumber(locale, count)} words={words} /> : null}
+        {count > 0 && !phone ? <FigureLine value={formatNumber(locale, count)} words={words} /> : null}
         <TrackBars rows={parts} none={none} />
       </Tile>
     );
@@ -163,7 +181,7 @@ function PageTile({ page, w }: RunViewProps & { page: RunPage }) {
 }
 
 /** What is past its date, whose it is and what would move it. What is late only behind it stands on a tile beside. */
-function Late(props: RunViewProps) {
+function Late(props: RunViewProps & { /** What stands right after the tile with the action. */ under: ReactNode }) {
   const { w, cw, pieces, asks, lead, onOpen } = props;
   const { layout } = useLook();
   const [listed, setListed] = useState(false);
@@ -197,6 +215,7 @@ function Late(props: RunViewProps) {
           {more ? seeAll(first.length > 0 ? first.length : all) : null}
         </Asking>
       </Tile>
+      {props.under}
       {beside ? (
         <Tile size="beside" name={heading} under={ahead.length > 0 ? w.stillAhead(ahead.length, true) : undefined}>
           <Rows label={heading!}>

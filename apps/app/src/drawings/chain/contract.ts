@@ -264,6 +264,8 @@ export interface CountdownProps {
   calendar: Pick<WorkCalendar, 'isWorkday'>;
   /** Days that matter, with their words. */
   notes: readonly { on: Day; words: string }[];
+  /** The words are names, one to a line. None is broken: where one of them doesn't fit whole under its day, the ruler has no names, and what stands under it says whose each day is. */
+  named?: boolean;
 }
 
 /** `HowFar`: a red tick a day from a date in the contract to where it lands. */

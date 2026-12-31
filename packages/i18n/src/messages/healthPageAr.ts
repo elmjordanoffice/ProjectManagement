@@ -42,7 +42,7 @@ export const healthPageAr: typeof healthPageEn = {
     budget: { says: 'لم تُضف بنود إلى الميزانية{yet}', ask: 'إضافة بنود الميزانية' },
     communication: { says: 'لم يُخطَّط لأي رسالة إلى خارج الفريق{yet}', ask: 'فتح أصحاب المصلحة' },
     responsibilities: { says: 'لم تُوزَّع المسؤوليات{yet}', ask: 'فتح المسؤوليات' },
-    risk_register: { says: 'لم يُؤكَّد أي خطر{yet}', ask: 'فتح المخاطر والمشكلات' },
+    risk_register: { says: 'لم يُؤكَّد أي خطر{yet}', ask: 'فتح المخاطر' },
   },
   checks: {
     decisions_late: {

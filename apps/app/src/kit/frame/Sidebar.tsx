@@ -33,11 +33,8 @@ export const SIDE = 236;
 export const BAR_RADIUS = 30;
 const ROW = 44;
 const SUB_ROW = 32;
-/** Less than at its start, so the longest of the pages' names, "What the sponsor sees", stands on one line. */
+/** Less than at its start, so the longest of the pages' names stands on one line. */
 const SUB_END = 6;
-
-/** A space with more pages than this has room between their groups. A shorter list needs none. */
-const MANY = 8;
 
 /** The pages fade out before the foot, so no row is cut through. */
 const FADE = 24;
@@ -193,25 +190,20 @@ function Whose({ name }: { name: string }) {
   );
 }
 
-/** A space, and under it, while it is open, its pages in their groups. */
+/** A space, and under it, while it is open, its pages. */
 function Pages({ space, facts: { here, needs } }: { space: Space; facts: FrameFacts }) {
   const { m } = useLook();
   const open = here.space === space.id;
-  const pages = open ? space.groups : [];
-  const many = space.groups.flat().length > MANY;
+  const pages = open ? space.pages : [];
   const under = pages.length > 0;
   return (
     <View style={{ marginBottom: under ? 8 : 0 }}>
       <Row to={{ href: space.href }} words={space.words} icon={space.icon} open={open} on={open && !here.page} inside={here.inside} count={space.id === 'today' ? needs : 0} />
       {under ? (
         <View role="list" aria-label={interpolate(m.nav.pagesIn, { space: space.words })}>
-          {pages.map((group, i) => (
-            <View key={group[0]?.id} style={{ marginTop: many && i > 0 ? 7 : 0 }}>
-              {group.map((page) => (
-                <View key={page.id} role="listitem">
-                  <SubRow page={page} on={here.page === page.id} inside={here.inside} />
-                </View>
-              ))}
+          {pages.map((page) => (
+            <View key={page.id} role="listitem">
+              <SubRow page={page} on={here.page === page.id} inside={here.inside} />
             </View>
           ))}
         </View>

@@ -1,6 +1,5 @@
-import { en } from '@almodeer/i18n';
 import { expect, test, type Page } from '@playwright/test';
-import { DEMO, USERS, drawn, expectAccessible, presetLook, setLanguage, signInAs, trpc, trpcStatus, openPrivate } from './helpers';
+import { DEMO, USERS, drawn, expectAccessible, notShared, presetLook, setLanguage, signInAs, trpc, trpcStatus, openPrivate } from './helpers';
 import { moveDay } from './wadi-ghaim';
 
 /**
@@ -153,7 +152,7 @@ test('F8: Hana has no way to a review, the page is not theirs, and a direct call
   await expect(main.getByRole('button', { name: 'Prepare another meeting', exact: true })).toBeVisible();
   await expect(main.getByRole('button', { name: 'Private to you', exact: true })).toHaveCount(0);
   await page.goto('/today/review');
-  await expect(page.getByRole('heading', { level: 1, name: en.common.notFound })).toBeVisible();
+  await expect(notShared(page)).toBeVisible();
   await expect(main).not.toContainText(DESIGN);
   expect(await trpc<unknown[]>(page.request, 'privateReview.list', { projectId: DEMO.project }, 'query')).toEqual([]);
   expect(await trpc<unknown>(page.request, 'privateReview.next', { projectId: DEMO.project }, 'query')).toBeNull();

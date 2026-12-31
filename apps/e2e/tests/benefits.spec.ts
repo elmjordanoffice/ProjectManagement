@@ -27,7 +27,7 @@ const stands = (page: Page, said: string | RegExp) => page.getByRole('main').get
  * Wednesday 10 March 2027:
  *
  * - M1: Benefits answers "One benefit is short of its target" over each benefit before and after against its
- *   target, on a phone, a tablet and a desktop, and as a list; B1's page opens on how far there is to go, says
+ *   target, on a phone, a tablet and a desktop, with its figures in words; B1's page opens on how far there is to go, says
  *   where each value came from and how it is measured, set on 20 October 2026 by Hana Aziz; Hana changes where
  *   the values come from, which then reads her name and the day. Yousef Karim reads no benefit; Omar Saleh
  *   and Yousef are offered no way to change how it is measured, and a direct call is refused.
@@ -69,7 +69,7 @@ test.beforeAll(async ({ browser }) => {
   await ctx.close();
 });
 
-test('M1: Benefits answers first at three widths and as a list; B1’s page says where each value came from and who set how it is measured; Hana changes where its values come from', async ({ browser }) => {
+test('M1: Benefits answers first at three widths, with each benefit’s figures in words; B1’s page says where each value came from and who set how it is measured; Hana changes where its values come from', async ({ browser }) => {
   const page = await open(browser, 'hana', '/plan/scope?view=benefits');
   await expect(page.getByRole('heading', { level: 1, name: 'One benefit is short of its target' })).toBeVisible();
   // A tile for each: its name, how it stands, and how much of the way to its target it has come.
@@ -81,11 +81,11 @@ test('M1: Benefits answers first at three widths and as a list; B1’s page says
   const drawing = page.getByRole('img', { name: new RegExp(`^${B1}: Short of its target`) });
   await expect(drawing).toHaveAccessibleName(words('2,350 calls in February, 4,200 before, Target 1,500 by 30 April', '$'));
   await expectAccessible(page);
-  await page.getByRole('button', { name: 'Show as a list' }).click();
-  const list = page.getByRole('dialog', { name: '3 benefits' });
-  await expect(list.getByRole('listitem')).toHaveCount(3);
-  await expect(list.getByRole('listitem').first()).toContainText(words('2,350 calls in February · 4,200 before · Target 1,500 by 30 April'));
-  await expectAccessible(page);
+  // Up to six benefits have a tile each, which says in words what the list of a longer page says of it, and opens the same page.
+  // More of them are drawn on one scale, and "Show as a list" stands under that alone.
+  const tileOf = (benefit: string) => page.getByTestId('tile').filter({ has: page.getByRole('heading', { level: 2, name: benefit }) });
+  await expect(page.getByTestId('tile').filter({ has: page.getByRole('link', { name: /^Open / }) })).toHaveCount(3);
+  for (const said of ['2,350', 'calls in February', '4,200 before', 'Target 1,500 by 30 April']) await expect(tileOf(B1)).toContainText(words(said));
   // Drawn for the width it has.
   for (const viewport of [{ width: 390, height: 844 }, { width: 820, height: 1180 }]) {
     const at = await open(browser, 'hana', '/plan/scope?view=benefits', { viewport });

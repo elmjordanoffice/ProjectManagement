@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
-import { DEMO, USERS, confirmDates, confirmFacts, confirmRegisters, ensureReading, expectAccessible, finishDesigns, mainNav, presetLook, setLanguage, signInAs, startRegisters, trpc, trpcStatus } from './helpers';
+import { DEMO, USERS, confirmDates, confirmFacts, confirmRegisters, ensureReading, expectAccessible, expectPage, finishDesigns, mainNav, presetLook, setLanguage, signInAs, startRegisters, trpc, trpcStatus, viewOf } from './helpers';
 import { moveDay } from './wadi-ghaim';
 import { resetDatabase } from '../global-setup';
 
@@ -33,7 +33,7 @@ async function prepare(request: APIRequestContext): Promise<void> {
 
 async function openNotHeard(page: Page): Promise<void> {
   await page.goto('/run/not-heard');
-  await expect(page.getByRole('main').getByText('Not heard yet', { exact: true })).toBeVisible();
+  await expect(viewOf(page, 'Not heard yet')).toHaveAttribute('aria-pressed', 'true');
 }
 
 /** One silence, by its record's or its company's name. */
@@ -155,7 +155,7 @@ test('F7: once both designs are done, project health counts Qamar among the part
     await expect(stakeholders).toContainText(/Last\s+word\s+on\s+17\s+February/);
     await stakeholders.getByRole('link', { name: /Qamar Health Cluster/ }).first().click();
     await expect(page).toHaveURL(/\/run\/not-heard\?party=/);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^No word for 21\sdays\s*from the client$/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Client silent\s*for 21\sdays$/);
     const party = page.getByRole('main').getByRole('group').first();
     await expect(party.getByRole('heading', { level: 2, name: QAMAR })).toBeVisible();
     await expect(party).toContainText('The client');
@@ -186,7 +186,12 @@ test('F7: once both designs are done, project health counts Qamar among the part
 test('F7: no one but the managers is offered Not heard yet, and a direct call is refused', async ({ page }) => {
   for (const who of [USERS.yousef, USERS.omar, USERS.salma, USERS.rami]) {
     await signInAs(page, who.email, '/run');
-    await expect(mainNav(page).getByRole('link', { name: 'Not heard yet' })).toHaveCount(0);
+    await expect(mainNav(page).getByRole('link', { name: 'Commitments', exact: true })).toBeVisible();
+    // It is a view of Commitments for the managers, and nobody else's Commitments has views.
+    await page.goto('/run/commitments');
+    await expectPage(page, 'Commitments');
+    await expect(page.getByRole('main').getByRole('group', { name: 'Views', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('main').getByText('Not heard yet')).toHaveCount(0);
     expect(await trpcStatus(page.request, 'notHeard.list', { projectId: DEMO.project }, 'query')).toBe(403);
   }
   await signInAs(page, USERS.yousef.email, '/run/not-heard');
