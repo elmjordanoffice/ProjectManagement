@@ -70,7 +70,7 @@ export const sinceAr: typeof sinceEn = {
     finishedNoDate: 'انتهى المشروع.',
     note: 'ملاحظة جديدة بجانب الحالة: {body}',
     risk: { added: 'أُضيف خطر: «{risk}».', closed: 'أُغلق خطر: «{risk}».', changed: 'عُدِّل خطر: «{risk}».' },
-    question: { decide: 'مطلوب منك قرار: {question}', approve: 'مطلوبة موافقتك: {question}', escalate: 'مُصعَّد إليك: {question}' },
+    question: { decide: 'مطلوب منك قرار: {question}', approve: 'مطلوبة موافقتك: {question}', escalate: 'مطلوب منك تولّي الأمر: {question}' },
     answer: {
       approve: 'تمت الموافقة: {question}',
       decline: 'تم الرفض: {question}',

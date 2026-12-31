@@ -40,7 +40,7 @@ export const ritualsEn = {
     recordAlone: 'Record the answer',
     outcome: 'Their answer',
     evidence: 'How it was given',
-    note: 'A note, if any',
+    note: 'Note (optional)',
     addFeedback: 'Add a line of feedback',
     from: 'From',
     noOne: 'No one named',

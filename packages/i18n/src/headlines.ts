@@ -842,11 +842,13 @@ export const headlines = {
     ),
     /** Every area is On track. */
     all: fixed(['Every area', 'is on track'], ['المجالات كلها', 'في المسار الصحيح']),
-    /** Nothing needs attention where there is something to judge by, and some areas have too little recorded. */
+    /** Nothing needs attention, and most areas have something recorded for every measure. */
     most: form<{ n: number; of: number }>(
       ({ n, of }) => [`${n === 1 ? 'One' : n}${NB}of${NB}${of} areas`, n === 1 ? 'is on track' : 'are on track'],
       ({ n, of }) => [areasOf(n, of), 'في المسار الصحيح'],
     ),
+    /** Nothing that is recorded needs attention, and most areas have measures with nothing recorded. */
+    soFar: fixed(['What is recorded', 'is on track'], ['المسجّل حتى الآن', 'في المسار الصحيح']),
     /** Most areas have too little recorded. */
     early: fixed(['Too little recorded', 'to judge yet'], ['المسجّل حتى الآن', 'لا يكفي للحكم']),
   },

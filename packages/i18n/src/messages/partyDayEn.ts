@@ -94,7 +94,7 @@ export const partyDayEn = {
     acceptDoes: 'dated today, in your name',
     defects: 'List what is wrong',
     defectsDoes: 'the project manager gets your list',
-    note: 'Anything to add, if you like',
+    note: 'Anything to add (optional)',
     wrong: 'What is wrong with it?',
     needWrong: 'Write what is wrong first',
     sendAccept: 'Accept the delivery',

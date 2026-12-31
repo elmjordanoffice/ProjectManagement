@@ -60,6 +60,29 @@ const SPARE: Matters['later'] = [{ key: 'approach', kind: 'approach', count: 1 }
 /** Accepted milestones whose payment request waits for the project manager: they choose the sum, or something is missing in the contract. */
 const toAskFor = (kind: 'sum' | 'payment', name: string): Matters['later'][number] => ({ key: `payment-${named(name).taskId}`, kind, count: 1, milestone: { taskId: named(name).taskId, name } });
 
+type Released = AppRouterOutputs['acceptance']['forProject'];
+/** The deliveries the client accepted, each with the payment request that it released, and those that still need one begun. */
+const released = (requests: readonly (readonly [name: string, id: string, status: string])[], toPrepare: Released['toPrepare'] = []): Released => ({
+  today: '2027-02-28',
+  deliveries: requests.map(([name, id, status], i) => ({
+    id: `delivery-${i}`,
+    task: { id: named(name).taskId, name, done: true },
+    partyName: 'Qamar Health Group',
+    round: 1,
+    status: 'accepted' as const,
+    deliveredOn: '2027-02-14',
+    reviewDue: '2027-02-28',
+    reviewState: 'answered' as const,
+    shared: false,
+    acceptedOn: '2027-02-28',
+    deemedOn: null,
+    request: { id, sequence: i + 1, status },
+  })),
+  unansweredInTime: 0,
+  acceptedStillOpen: [],
+  toPrepare: [...toPrepare],
+});
+
 const KINDS = { scope: 4, deliverable: 5, acceptance_criterion: 2, milestone: 7, payment_term: 6, penalty: 1, obligation: 8 };
 /** Before any work: a budget and a contract date, and no forecast of either. */
 const UNBEGUN: Answers = { 'status.read': landing('2027-01-11', { case: 'too_early', earliest: null, likely: null }), 'budget.forecast': { ...BUDGET, forecast: { ...BUDGET.forecast, case: 'no_costs', spentMinor: 0n, atRateMinor: null } } };
@@ -152,7 +175,15 @@ export default {
   spare: page(on('2027-04-18', { ...quiet, later: SPARE })),
   sums: page(on('2027-04-18', { ...quiet, later: [toAskFor('payment', 'Integration complete'), toAskFor('sum', 'Solution design accepted'), ...SPARE] })),
   /** The milestone that was just met has two sums in its clause, and the dark tile says so itself; another one's request stands in the list. */
-  metSum: page({ ...good, 'matters.list': { ...(good['matters.list'] as Matters), later: [toAskFor('sum', 'Solution design accepted'), toAskFor('payment', 'Project kick-off'), ...SPARE] } }),
+  metSum: page({
+    ...good,
+    'matters.list': { ...(good['matters.list'] as Matters), later: [toAskFor('sum', 'Solution design accepted'), toAskFor('payment', 'Project kick-off'), ...SPARE] },
+    'acceptance.forProject': released([], [{ taskId: named('Solution design accepted').taskId, name: 'Solution design accepted', sum: true }]),
+  }),
+  /** Its own request is a draft, and so is another milestone's: the dark tile leads to its own. */
+  metDraft: page({ ...good, 'acceptance.forProject': released([['Project kick-off', 'request-kickoff', 'draft'], ['Solution design accepted', 'request-design', 'draft']]) }),
+  /** Its own request went out, and only another milestone's is a draft: nothing is left to prepare for it. */
+  metSent: page({ ...good, 'acceptance.forProject': released([['Project kick-off', 'request-kickoff', 'draft'], ['Solution design accepted', 'request-design', 'sent']]) }),
   idle: page({ ...on('2027-01-11', { later: SPARE.slice(0, 1) }), ...UNBEGUN, 'commitments.list': { ...work, commitments: [] } }),
   /** Nothing of Starting up is missing, so the project manager can start Planning. */
   stage: page(offering([{ key: 'stage', kind: 'stage', count: 1, stage: 'planning' }, ...SPARE.slice(1, 2)])),

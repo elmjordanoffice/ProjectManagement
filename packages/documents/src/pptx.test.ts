@@ -1,35 +1,37 @@
 /**
  * PowerPoint files written by our own code and read back from their slides' XML: titles, text and
- * bullets in their own direction and language, tables that run right to left, pictures that keep the
- * exact SVG they were given beside their PNG, and content too tall for a slide continued on a copy.
+ * bullets in their own direction and language, tables that run right to left, and pictures that keep the
+ * exact SVG they were given beside their PNG. What goes on to a further slide is the paper's to say
+ * (apps/server/src/exports/paper/slides.test.ts).
  */
 import { strFromU8, unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { imageInfo } from './images';
 import { readPptx } from './officeRead';
-import { columnWidth, paginate, writePptx, type PptxBlock, type PptxParagraph } from './pptx';
+import { plainTable, writePptx, type PptxBox, type PptxParagraph, type PptxShape } from './pptx';
 import { solidPng } from '../test/png';
 
 const p = (text: string, rtl = false, extra: Partial<PptxParagraph> = {}): PptxParagraph => ({ runs: [{ text, rtl }], rtl, ...extra });
-const continued = (t: PptxParagraph): PptxParagraph => ({ ...t, runs: [{ text: `${t.runs.map((r) => r.text).join('')} (continued)`, rtl: t.rtl }] });
+const AT: PptxBox = { x: 68, y: 112, width: 1144, height: 48 };
+const words = (...paragraphs: PptxParagraph[]): PptxShape => ({ kind: 'text', box: { ...AT, y: 200, height: 200 }, paragraphs });
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="120" viewBox="0 0 640 120"><title>Likely to finish on 8 December 2027</title><rect width="640" height="120" fill="#FFFFFF"/></svg>';
 
 describe('a deck', () => {
   const png = solidPng(4, 2);
   const bytes = writePptx({
     title: 'Client progress report',
-    continued,
     slides: [
-      { title: p('Client progress report'), columns: [[{ type: 'text', paragraphs: [p('Qamar patient portal'), p('First point', false, { bullet: true })] }]] },
-      { title: p('Finish forecast'), columns: [[{ type: 'image', svg: SVG, png, width: 640, height: 120, alt: 'Likely to finish on 8 December 2027 at the pace so far, after the contract date.' }]] },
+      { title: { paragraph: p('Client progress report'), box: AT }, shapes: [words(p('Qamar patient portal'), p('First point', false, { bullet: true }))] },
       {
-        title: p('الملخص', true),
-        columns: [
-          [{ type: 'text', paragraphs: [p('Summary')] }],
-          [
-            { type: 'text', paragraphs: [{ runs: [{ text: 'البند ', rtl: true }, { text: '4.4 Go-live', rtl: false }], rtl: true }] },
-            { type: 'table', header: [p('الخطر', true), p('المسؤول', true)], rows: [[p('تأخر الاستضافة', true), p('Layla Haddad')]], rtl: true },
-          ],
+        title: { paragraph: p('Finish forecast'), box: AT },
+        shapes: [{ kind: 'image', box: { ...AT, y: 200, height: 300 }, image: { svg: SVG, png, width: 640, height: 120, alt: 'Likely to finish on 8 December 2027 at the pace so far, after the contract date.' } }],
+      },
+      {
+        title: { paragraph: p('الملخص', true), box: AT },
+        shapes: [
+          words(p('Summary')),
+          words({ runs: [{ text: 'البند ', rtl: true }, { text: '4.4 Go-live', rtl: false }], rtl: true }),
+          { kind: 'table', x: 68, y: 300, table: plainTable('أعلى المخاطر', { header: [p('الخطر', true), p('المسؤول', true)], rows: [[p('تأخر الاستضافة', true), p('Layla Haddad')]], rtl: true }, 540) },
         ],
       },
     ],
@@ -88,30 +90,41 @@ describe('a deck', () => {
   });
 });
 
-describe('content too tall for one slide', () => {
-  const rows = Array.from({ length: 40 }, (_, i) => [p(`Risk ${i + 1}`), p('Layla Haddad')]);
-  const table: PptxBlock = { type: 'table', header: [p('Risk'), p('Owner')], rows, rtl: false };
+describe('what is drawn for the eye and what is there for the ear', () => {
+  const edge = { color: '111113', weight: 1 };
+  const logo = { svg: null, png: solidPng(6, 2), width: 600, height: 200, alt: 'Sarab Systems' };
+  const box = { x: 68, y: 40, width: 300, height: 40 };
+  const cell = (text: string, rtl = false) => ({ paragraphs: [p(text, rtl)], pad: { x: 0, top: 12, bottom: 12 }, top: edge });
+  const slide = (name: string, shapes: PptxShape[]) => ({ title: { paragraph: p(name), box: AT }, shapes });
+  const table: PptxShape = { kind: 'table', x: 68, y: 200, table: { name: 'The dates', description: 'Contract; Work', widths: [216, 400], head: true, rows: [['Contract', 'Work'], ['7 March', 'Solution design accepted']].map((r) => ({ height: 48, cells: r.map((c) => cell(c)) })), rtl: false } };
+  const line: PptxShape = { kind: 'drawing', name: 'Line of dates', marks: [{ shape: 'line', box: { x: 290, y: 200, width: 0, height: 96 }, edge }, { shape: 'diamond', box: { x: 283, y: 260, width: 14, height: 14 }, fill: 'FFFFFF', edge }] };
+  const number: PptxShape = { kind: 'text', box: { x: 1000, y: 654, width: 200, height: 26 }, paragraphs: [{ runs: [{ text: '2', rtl: false, number: true }, { text: ' of 2', rtl: false }], rtl: false, align: 'end', line: 15 }] };
+  const bytes = writePptx({ title: 'Risks', slides: [slide('One', [{ kind: 'image', box, image: logo }]), slide('Two', [{ kind: 'image', box, image: logo, end: true }, table, line, number])] });
+  const files = unzipSync(bytes);
+  const two = strFromU8(files['ppt/slides/slide2.xml']!);
 
-  it('splits a table between rows, repeating its header', () => {
-    const pages = paginate([table], columnWidth(1));
-    expect(pages.length).toBeGreaterThan(1);
-    const tables = pages.map((pg) => pg[0] as Extract<PptxBlock, { type: 'table' }>);
-    expect(tables.flatMap((t) => t.rows)).toEqual(rows);
-    for (const t of tables) expect(t.header).toEqual(table.header);
+  it('names a table and says what its columns hold, with its head told apart from its rows', () => {
+    const [read] = readPptx(bytes)[1]!.tables;
+    expect(read).toMatchObject({ name: 'The dates', description: 'Contract; Work', rtl: false });
+    expect(read!.head!.map((c) => c.text)).toEqual(['Contract', 'Work']);
+    expect(read!.rows.map((r) => r.map((c) => c.text))).toEqual([['Contract', 'Work'], ['7 March', 'Solution design accepted']]);
   });
 
-  it('continues on a copy of the slide with the continuation title', () => {
-    const slides = readPptx(writePptx({ title: 'Risks', continued, slides: [{ title: p('Top risks'), columns: [[table]] }] }));
-    expect(slides.length).toBeGreaterThan(1);
-    expect(slides[0]!.title).toBe('Top risks');
-    expect(slides.slice(1).every((s) => s.title === 'Top risks (continued)')).toBe(true);
-    expect(slides.flatMap((s) => s.tables.flatMap((t) => t.rows.slice(1))).map((r) => r[0]!.text)).toEqual(rows.map((r) => r[0]!.runs[0]!.text));
+  it('marks lines and marks as decoration, each of them and their group, and gives them no words', () => {
+    expect(two.match(/<adec:decorative [^>]*val="1"\/>/g)).toHaveLength(3);
+    expect(two).toContain('<a:prstGeom prst="diamond">');
+    expect(readPptx(bytes)[1]!.paragraphs.map((x) => x.text)).toEqual(['Two', '2 of 2', 'Contract', 'Work', '7 March', 'Solution design accepted']);
   });
 
-  it('puts the logo on every slide when one is given', () => {
-    const logo = { svg: null, png: solidPng(6, 2), width: 600, height: 200, alt: 'Sarab Systems' };
-    const slides = readPptx(writePptx({ title: 'Risks', continued, logo, slides: [{ title: p('Top risks'), columns: [[table]] }] }));
-    for (const s of slides) expect(s.pictures.map((x) => [x.alt, x.svg])).toEqual([['Sarab Systems', null]]);
+  it('keeps a slide’s number as PowerPoint’s own, so that it stays right when slides are moved', () => {
+    expect(two).toMatch(/<a:fld id="\{[0-9A-F-]+\}" type="slidenum">.*?<a:t>2<\/a:t><\/a:fld><a:r>.*?<a:t> of 2<\/a:t>/);
+  });
+
+  it('shows the logo on every slide it is given to, at its box’s start or its end, and keeps it in the file once', () => {
+    for (const s of readPptx(bytes)) expect(s.pictures.map((x) => [x.alt, x.svg])).toEqual([['Sarab Systems', null]]);
+    expect(Object.keys(files).filter((f) => f.startsWith('ppt/media/'))).toHaveLength(1);
+    const at = (n: number) => Number(/<p:pic>.*?<a:off x="(\d+)"/.exec(strFromU8(files[`ppt/slides/slide${n}.xml`]!))![1]) / 9525;
+    expect([at(1), at(2)]).toEqual([68, 68 + 300 - 120]);
   });
 });
 

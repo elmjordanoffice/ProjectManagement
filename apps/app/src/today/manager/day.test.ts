@@ -7,7 +7,7 @@ import { asideOf, isAside, type AsideMatter } from '../aside';
 import { askedAs, fileOf, forLetter, givenAnswers, neededOf, questionTitle, sourcesOf } from './asking';
 import { dateJustMet, pathOfWork, type PathFrom } from '../chain';
 import { kindsShown } from './layout';
-import { openingOf, pushing } from './leading';
+import { openingOf, paymentOf, pushing } from './leading';
 import { movesOf, type MovePreview } from './moves';
 import { canStart, factsByKind, nextInContract, underWay } from './ready';
 import { cardOf, comingBeside, comingRow, laterThing, withPutAway, type ComingUp, type LaterRow } from './rows';
@@ -63,6 +63,28 @@ describe('the path of late work', () => {
     // Five days old, it is no longer the day's news; nor is one met after its date.
     expect(dateJustMet(from(done({ accepted: '2027-03-05' })), links)).toBeNull();
     expect(dateJustMet(from(done({ accepted: '2027-03-09' })), links)).toBeNull();
+  });
+});
+
+describe('the payment a met milestone releases', () => {
+  const delivery = (taskId: string, request: { id: string; status: string } | null) => ({ task: { id: taskId }, request });
+  const of = (deliveries: ReturnType<typeof delivery>[], toPrepare: { taskId: string; name: string; sum: boolean }[] = []) => ({ deliveries, toPrepare }) as unknown as Parameters<typeof paymentOf>[1];
+  const other = delivery('kickoff', { id: 'request-kickoff', status: 'draft' });
+
+  it('is asked for in its own request, whichever other one is a draft too', () => {
+    expect(paymentOf('design', of([other, delivery('design', { id: 'request-design', status: 'draft' })]))).toEqual({ draft: 'request-design' });
+  });
+
+  it('is begun in its own panel where nothing could be drafted, and says whether two sums wait', () => {
+    expect(paymentOf('design', of([other, delivery('design', null)], [{ taskId: 'design', name: 'Design', sum: true }]))).toEqual({ begin: true, sum: true });
+    expect(paymentOf('design', of([other, delivery('design', null)], [{ taskId: 'design', name: 'Design', sum: false }]))).toEqual({ begin: true, sum: false });
+  });
+
+  it('is never another milestone’s: asked for already, never to be asked for, or not read yet, it offers nothing', () => {
+    expect(paymentOf('design', of([other, delivery('design', { id: 'request-design', status: 'sent' })]))).toBeNull();
+    expect(paymentOf('design', of([other, delivery('design', null)], [{ taskId: 'kickoff', name: 'Kick-off', sum: false }]))).toBeNull();
+    expect(paymentOf('design', of([other]))).toBeNull();
+    expect(paymentOf('design', undefined)).toBeNull();
   });
 });
 

@@ -245,7 +245,7 @@ export const dayAr = {
     privateNote: 'لا يستطيع أحد غيرك فتحها.',
   },
   source: { read: 'قراءته في المستند', place: '{title}، الصفحة {page}', needed: 'مطلوب بحلول {date}', dependency: 'الاعتمادية {label}' },
-  meeting: { title: 'التحضير لاجتماع', with: 'مع من الاجتماع؟', party: 'أي شركة؟', day: 'اليوم', name: 'اسم للاجتماع، عند الحاجة', prepare: 'تحضير الإحاطة', prepared: 'إحاطات جاهزة', example: 'مثل 24 مارس 2027', has: 'له إحاطة بالفعل' },
+  meeting: { title: 'التحضير لاجتماع', with: 'مع من الاجتماع؟', party: 'أي شركة؟', day: 'اليوم', name: 'اسم للاجتماع (اختياري)', prepare: 'تحضير الإحاطة', prepared: 'إحاطات جاهزة', example: 'مثل 24 مارس 2027', has: 'له إحاطة بالفعل' },
   letter: {
     ask: {
       subject: plural({ one: 'سؤال واحد عن {project}', two: 'سؤالان عن {project}', few: '{count} أسئلة عن {project}', many: '{count} سؤالًا عن {project}', other: '{count} سؤال عن {project}' }),
