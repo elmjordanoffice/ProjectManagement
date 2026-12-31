@@ -5,7 +5,7 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
-import { LIVE_LINK_DAYS, type ReportLanguage } from '@almodeer/domain';
+import { exportLanguages, LIVE_LINK_DAYS, type ReportLanguage } from '@almodeer/domain';
 import { interpolate, isolateName, joinList, outgoingPageWords, personName, pluralise, reportPaperWords, slipDay } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { Act, Acts, Filter, Go, NotSaved, Second, useLanding, useLook, useTell, Words } from '../../kit';
@@ -129,16 +129,16 @@ function Take({ page, go, steps, made, isManager, readOnly, width, onLink, onTak
   const refused = useReportRefusal();
   const [shown, setShown] = useState(false);
   const files = useTakeFile(page.id, onTaken);
-  const [asked, setAsked] = useState<ReportLanguage | null>(null);
-  const spoken = files.languages;
-  const language = asked ?? (spoken.includes('both') ? 'both' : spoken[0]);
+  // All of it, in whatever it is written in, until one of its languages is asked for.
+  const [language, setLanguage] = useState<ReportLanguage>(page.setUp.language);
+  const spoken = exportLanguages(page.setUp.language);
   const links = isManager && !readOnly;
   const row = width / scale < BESIDE + 48;
   const copy = () => void onLink().then((ok) => setShown(!ok));
   const Lead = go ? Go : Second;
   return (
     <View style={{ marginTop: 10, gap: 12 }}>
-      {spoken.length > 1 && language ? <Filter small label={w.ways.language} kinds={spoken.map((id) => ({ id, words: id === 'both' ? words.setUp.both : words.languages[id] }))} chosen={language} onChoose={setAsked} /> : null}
+      {spoken.length > 1 ? <Filter small label={w.ways.language} kinds={spoken.map((id) => ({ id, words: id === 'both' ? words.setUp.both : words.languages[id] }))} chosen={language} onChoose={setLanguage} /> : null}
       <View role="list" style={row ? null : { flexDirection: 'row', columnGap: 12 }}>
         {links ? (
           <Way row={row} name={w.ways.link.name} note={w.ways.link.note}>
@@ -151,7 +151,7 @@ function Take({ page, go, steps, made, isManager, readOnly, width, onLink, onTak
           const File = !links && format === 'pdf' ? Lead : Second;
           return (
             <Way key={format} row={row} name={w.ways[format].name} note={w.ways[format].note}>
-              <File small wide={!row} landing={format} said={w.ways[format].said} waiting={files.waiting === format} onPress={() => language && files.take(format, language)}>
+              <File small wide={!row} landing={format} said={w.ways[format].said} waiting={files.waiting === format} onPress={() => files.take(format, language)}>
                 {w.ways[format].go}
               </File>
             </Way>

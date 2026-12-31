@@ -556,9 +556,19 @@ test('one press on Reports makes the client’s report, which is set up on its o
   // Approved, and asked for again on the same day: it is that report, which says so, with the way to reopen it.
   await approveOnPage(page, id);
   expect(await trpc(page.request, 'reports.now', { projectId: DEMO.project, kind: 'client_progress', language: 'en' }, 'mutation')).toEqual({ id, approved: true });
+  // Its files are taken with the first press, though what layouts there are isn't known yet.
+  const layouts = (url: URL) => url.pathname.includes('reportDelivery.exportOptions');
+  await page.route(layouts, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+    await route.continue();
+  });
   await page.goto(`/report/reports/${id}?asked=again`);
   await expect(page.getByText('It was approved today. Something changed since?', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Reopen it', exact: true })).toBeVisible();
+  const file = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download as PDF', exact: true }).click();
+  expect((await file).suggestedFilename()).toMatch(/\.pdf$/);
+  await page.unroute(layouts);
 
   // And then Integration is met.
   const since = page.getByRole('heading', { name: /changed since$/ });
