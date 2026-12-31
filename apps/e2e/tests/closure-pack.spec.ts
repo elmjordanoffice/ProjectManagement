@@ -27,6 +27,8 @@ test.describe.configure({ mode: 'serial', timeout: 120_000 });
 
 const SIZES = { phone: { width: 390, height: 844 }, tablet: { width: 820, height: 1180 }, desktop: { width: 1440, height: 900 } } as const;
 const PHOTO = 'Go-live day';
+/** What our own records say or lack: the managers' alone, never on a paper that goes to a client. */
+const OURS = /days late|No payment|Signed copy not held/;
 let QLR = '';
 let PACK = '';
 
@@ -79,10 +81,10 @@ test('C1: the closure card for the managers, Pack 1 prepared with what Qamar had
   const sheet = page.getByRole('article', { name: 'Handover and acceptance' });
   await expect(sheet.getByRole('checkbox', { name: 'User guide' })).toBeChecked();
   await expect(sheet.getByRole('checkbox')).toHaveCount(8);
-  // How late Go-live was is said plainly. What our own records lack stands beside the paper and never on it.
+  // How late Go-live was is said plainly. What our own records lack stands in the notes beside the paper, which the managers alone get, and never on it.
   await expect(sheet.getByText('28 days after its contract date', { exact: true })).toBeVisible();
-  await expect(sheet.getByText(/days late|No payment|Signed copy not held/)).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'No payment is recorded for 2 requests' })).toBeVisible();
+  await expect(sheet.getByText(OURS).and(page.locator(':not([role="note"] *)'))).toHaveCount(0);
+  await expect(page.getByRole('note').getByRole('heading', { name: 'No payment is recorded for 2 requests' })).toBeVisible();
   await expect(sheet.getByText('Clause 4.3', { exact: true })).toBeVisible();
   await expect(sheet.getByText('No work, change request or duty is still open.')).toBeVisible();
   await expect(sheet.getByText('Please answer by 24 March 2027.')).toBeVisible();
@@ -224,6 +226,7 @@ test('C3: the PDF side by side and the Word file, the pack with its files, and t
   await expect(reader.getByText('Approved by Hana Aziz, 10 March 2027')).toBeVisible();
   await expect(reader.getByText(drawn('The hosting approval came on 14 October.'))).toBeVisible();
   await expect(reader.getByText('Every opening of this link is counted. Sarab Systems sees how many there were and on which day the last was.')).toBeVisible();
+  await expect(reader.getByText(OURS)).toHaveCount(0);
   await expect(reader.getByRole('navigation')).toHaveCount(0);
   await expect(reader.getByRole('checkbox')).toHaveCount(0);
   const item = reader.waitForEvent('download');

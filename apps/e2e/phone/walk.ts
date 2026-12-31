@@ -291,6 +291,29 @@ try {
     await find(frameWords(lang).menu.settings);
   }, { at: over.page, letters: true });
 
+  // What the glass costs while the page runs under it. With more contrast asked for the bars are solid and nothing is blurred, but the
+  // system draws every letter with an edge then, so the difference is the least that the blur costs. Of two rounds the
+  // second counts, when everything has been drawn once. The third line shows whether the phone itself got slower or faster meanwhile.
+  const { run } = phone;
+  if (run) {
+    await step('the page runs under the bars', async () => {
+      if (!lost) await phone.openApp('/today');
+      await find(FIRST, { within: 60_000 });
+      for (const [glass, firm] of [['blurred', false], ['solid', true], ['blurred again', false]] as const) {
+        phone.firm(firm);
+        await wait(2_000);
+        run();
+        const { took, late } = run();
+        const each = [...took].sort(([one], [other]) => one - other).flatMap(([ms, many]) => Array<number>(many).fill(ms));
+        if (!each.length) throw new Error('The phone counted no pictures.');
+        const at = (part: number) => each[Math.min(each.length - 1, Math.floor(each.length * part))];
+        const over = each.filter((ms) => ms > 16).length;
+        console.log(`Bars ${glass}: ${each.length} pictures, ${over} of them (${Math.round((over / each.length) * 100)}%) later than 16 ms; half within ${at(0.5)} ms, nine of ten within ${at(0.9)} ms, the slowest ${each.at(-1)} ms. The phone itself calls ${late} late.`);
+      }
+    }, { at: '/today' });
+    phone.firm(false);
+  }
+
   await step('the bars with more contrast asked for', async () => {
     phone.firm(true);
     await phone.openApp(over.page);

@@ -47,7 +47,7 @@ export const ritualsAr: typeof ritualsEn = {
     recordAlone: 'تسجيل الإجابة',
     outcome: 'الإجابة',
     evidence: 'طريقة الإبلاغ',
-    note: 'ملاحظة، إن وُجدت',
+    note: 'ملاحظة (اختيارية)',
     addFeedback: 'إضافة سطر إلى الملاحظات',
     from: 'من',
     noOne: 'دون تسمية أحد',

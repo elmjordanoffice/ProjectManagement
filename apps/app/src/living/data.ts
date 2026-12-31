@@ -19,6 +19,7 @@ export type ContractSetup = AppRouterOutputs['contract']['setup'];
 export type ContractProposal = AppRouterOutputs['contract']['propose'];
 export type ForTask = AppRouterOutputs['acceptance']['forTask'];
 export type Delivery = NonNullable<ForTask['delivery']>;
+export type ProjectDeliveries = AppRouterOutputs['acceptance']['forProject'];
 export type OutgoingPage = AppRouterOutputs['outgoing']['get'];
 export type ManagerPage = Extract<OutgoingPage, { view: 'manager' }>;
 export type DeputyAction = AppRouterOutputs['deputy']['actions']['actions'][number];
@@ -35,12 +36,6 @@ export function useDatesView() {
   const { project } = useSession();
   const manages = useManages();
   return useQuery(trpc.dates.view.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && manages }));
-}
-
-export function useOutgoing(view: 'outgoing' | 'sent', enabled = true) {
-  const trpc = useTRPC();
-  const { project } = useSession();
-  return useQuery(trpc.outgoing.list.queryOptions({ projectId: project?.id ?? '', view }, { enabled: !!project && enabled }));
 }
 
 export function useDeliveries() {

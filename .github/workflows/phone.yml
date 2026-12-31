@@ -18,8 +18,9 @@ env:
   GIT_HTTP_LOW_SPEED_TIME: '60'
 
 # Any other push starts a run here as well, in which every job is left out: it stands in a group of its own, or it would end the walk.
+# Both groups have a word: an empty one counts as no there, and both would be the same.
 concurrency:
-  group: phone-${{ github.ref }}${{ contains(github.event.head_commit.message, '[phone]') && '' || '-left-out' }}
+  group: phone-${{ github.ref }}${{ contains(github.event.head_commit.message, '[phone]') && '-walk' || '-left-out' }}
   cancel-in-progress: true
 
 jobs:

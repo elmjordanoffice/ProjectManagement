@@ -740,7 +740,7 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
   await expect(darkTile(page)).toContainText('Answer by 24 March, 10 working days from the delivery');
   const delivery = page.getByRole('main');
   await delivery.getByRole('group', { name: 'Your answer' }).getByRole('button', { name: /^Accept it/ }).click();
-  await delivery.getByRole('textbox', { name: 'Anything to add, if you like' }).fill('Thank you.');
+  await delivery.getByRole('textbox', { name: 'Anything to add (optional)' }).fill('Thank you.');
   await delivery.getByRole('button', { name: 'Accept the delivery' }).click();
   await expect(delivery.getByText('Accepted today')).toBeVisible();
   await expect(delivery.getByRole('group', { name: 'Your answer' })).toHaveCount(0);

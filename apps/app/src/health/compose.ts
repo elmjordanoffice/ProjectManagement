@@ -71,6 +71,8 @@ export interface Area {
   lead: HealthCheck | null;
   /** None of its checks has anything to judge by. */
   little: boolean;
+  /** Where nothing in it needs attention: those of its checks that have nothing to judge by, so that it isn't said to be in order. */
+  silent: readonly HealthCheck[];
   feed: HealthRing['feed'];
 }
 
@@ -79,7 +81,10 @@ export const tallyOf = (checks: readonly HealthCheck[]) => STATES.map((state) =>
 export function areasOf(at: HealthAt, rings: readonly HealthRing[]): Area[] {
   return areasWorstFirst(rings).map((ring) => {
     const [checks, lead, little] = [checksWorstFirst(ring.checks), leadCheck(ring), ring.tooLittleData];
-    return { domain: ring.domain, name: ringTitle(at.locale, ring.domain), checks, said: healthMeasured(at.locale, checks.map(({ state }) => state)), lead, little, feed: ring.feed };
+    // Once go-live was delivered or the project has finished, there are no dates ahead to record anything for.
+    const over = ring.domain === 'schedule' && (at.finish === 'delivered' || at.finish === 'finished');
+    const silent = lead || over ? [] : checks.filter(({ state }) => state === 'no_data');
+    return { domain: ring.domain, name: ringTitle(at.locale, ring.domain), checks, said: healthMeasured(at.locale, checks.map(({ state }) => state)), lead, little, silent, feed: ring.feed };
   });
 }
 
@@ -96,8 +101,13 @@ export function standsFirst(at: HealthAt, areas: readonly Area[], seen: Pick<Hea
   return { lead, next, others: areas.filter((area) => area !== lead && area !== next) };
 }
 
-/** How many areas need attention, and how many have anything to judge by. */
-export const countAreas = (rings: readonly HealthRing[]) => ({ of: rings.length, troubled: rings.filter((ring) => ring.attention > 0).length, judged: rings.filter((ring) => !ring.tooLittleData).length });
+/** How many areas need attention, how many have anything to judge by, and how many have something for every one of their checks. */
+export const countAreas = (areas: readonly Area[]) => ({
+  of: areas.length,
+  troubled: areas.filter(({ lead }) => lead).length,
+  judged: areas.filter(({ little }) => !little).length,
+  whole: areas.filter(({ lead, little, silent }) => !lead && !little && !silent.length).length,
+});
 
 /** What an area's checks say, in their order. */
 export function checkedOf(at: HealthAt, area: Area, { forecast }: Pick<HealthSeen, 'forecast'>): { key: HealthCheckKey; state: StoneState; words: SlipBit[] }[] {

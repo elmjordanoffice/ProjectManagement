@@ -62,7 +62,6 @@ export const closurePaperEn = {
     reopen: 'Reopen it',
     cancel: 'Cancel the pack',
     out: 'Take out: {what}',
-    back: 'Put back: {what}',
   },
   told: {
     approved: 'Approved. It can’t change now.',

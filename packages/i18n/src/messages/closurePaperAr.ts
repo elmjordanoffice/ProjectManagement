@@ -62,7 +62,6 @@ export const closurePaperAr: typeof closurePaperEn = {
     reopen: 'إعادة فتحها',
     cancel: 'إلغاء الحزمة',
     out: 'استبعاد: {what}',
-    back: 'إعادة: {what}',
   },
   told: {
     approved: 'اعتُمدت، ولا تتغيّر بعد الآن.',
