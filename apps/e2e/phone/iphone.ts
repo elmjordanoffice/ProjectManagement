@@ -140,6 +140,7 @@ export const iphone: Phone = {
   tap: (x, y) => ask<void>({ does: 'tap', x, y }),
   draw: (from, to) => ask<void>({ does: 'draw', x: 100, y: from, to }),
   type: (words) => ask<void>({ does: 'type', words }),
+  firm: (on) => void simctl('ui', 'booted', 'increase_contrast', on ? 'enabled' : 'disabled'),
   inFront: async () => ((await ask<boolean>({ does: 'front' })) ? APP : 'something else'),
   download: (from, name) => {
     // Where the Files app keeps what is “On My iPhone”.

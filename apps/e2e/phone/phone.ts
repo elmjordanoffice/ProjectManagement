@@ -39,6 +39,8 @@ export interface Phone {
   type(words: string): void | Promise<void>;
   /** The system's own way back, where the phone has one that needs nothing on the page. */
   back?(): void;
+  /** The system's own switch for more contrast, which makes the glass solid. */
+  firm(on: boolean): void;
   /** Whether the app is in front, or else what is. */
   inFront(): string | Promise<string>;
   /** Puts a file among the phone's own. */
