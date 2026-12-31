@@ -64,22 +64,26 @@ export type ListName = keyof Waits;
 /** A list shows this many rows, and what waits for a row is named by this many. */
 export const SHOWN_FIRST = 5;
 
-/** What a list shows, and what stands folded under it. `calm`: nobody needs anything yet, and what comes next stands alone. */
+/**
+ * What a list shows, and what stands folded under it. `calm`: everything in it lands on its day and none of it soon, so the
+ * list says that, and names what comes next.
+ */
 export function foldOf(rows: readonly Wait[]): { shown: readonly Wait[]; rest: readonly Wait[]; calm: boolean } {
+  const calm = rows.every((r) => r.stands === 'later');
+  if (calm) return { shown: rows.slice(0, 1), rest: rows.slice(1), calm };
   const near = rows.filter((r) => r.stands !== 'later' && r.stands !== 'moved');
-  const calm = near.length === 0;
+  const first = (near.length > 0 ? near : rows.filter((r) => r.stands === 'moved')).slice(0, SHOWN_FIRST);
+  const rest = rows.filter((r) => !first.includes(r));
   // One row more is as short as the line that would say so.
-  const all = !calm && rows.length <= Math.min(near.length, SHOWN_FIRST) + 1;
-  const first = calm ? rows.slice(0, 1) : all ? rows : near.slice(0, SHOWN_FIRST);
-  return { shown: first, rest: rows.slice(first.length), calm };
+  return rest.length === 1 ? { shown: rows, rest: [], calm } : { shown: first, rest, calm };
 }
 
 /**
- * The one late row that the page leads with: the first the reader can do something about, of whom they wait for before who
- * waits for them. Where there is nothing to press for them, it is the first of all.
+ * The one late row that the page leads with: the first the reader can do something about, in the order the lists stand in.
+ * Where there is nothing to press for them, it is the first of all.
  */
-export function leadOf(waits: Waits, moves: (row: Wait, list: ListName) => boolean): { list: ListName; id: string } | null {
-  const late = (['waitsFor', 'waitedOn'] as const).flatMap((list) => foldOf(waits[list]).shown.flatMap((row) => (row.stands === 'late' ? [{ list, row }] : [])));
+export function leadOf(waits: Waits, order: readonly ListName[], moves: (row: Wait, list: ListName) => boolean): { list: ListName; id: string } | null {
+  const late = order.flatMap((list) => foldOf(waits[list]).shown.flatMap((row) => (row.stands === 'late' ? [{ list, row }] : [])));
   const lead = late.find(({ list, row }) => moves(row, list)) ?? late[0];
   return lead ? { list: lead.list, id: lead.row.id } : null;
 }

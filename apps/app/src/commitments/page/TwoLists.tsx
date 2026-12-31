@@ -20,6 +20,7 @@ interface OfRows {
 
 export interface TwoListsProps extends OfRows {
   waits: Waits;
+  reads: Reads;
   /** Whose lists they are; null where the reader has a list of their own and reads it. */
   whose: PagePerson | null;
   /** Everyone whose lists can be read, the reader first. */
@@ -31,15 +32,21 @@ export interface TwoListsProps extends OfRows {
   children?: ReactNode;
 }
 
-const LISTS = ['waitsFor', 'waitedOn'] as const;
+/**
+ * Which list comes first follows the reader's part in the project and never the day, so nobody's lists change places: whoever
+ * runs the project or pays for it asks for whom they wait, and everyone else can do something only about who waits for them.
+ */
+const ORDER: Record<'asks' | 'answers', readonly ListName[]> = { asks: ['waitsFor', 'waitedOn'], answers: ['waitedOn', 'waitsFor'] };
+export type Reads = keyof typeof ORDER;
+
 const isPress = (move: Move | null) => !!move && 'words' in move;
 
 /** Whom do I wait for, and who waits for me: two lists, and in each row a name, what it is about, by when, and one button. */
-export function TwoLists({ w, waits, whose, cast, me, onWhose, move, onOpen, all, children }: TwoListsProps) {
+export function TwoLists({ w, waits, reads, whose, cast, me, onWhose, move, onOpen, all, children }: TwoListsProps) {
   return (
     <>
       <TilePage head={<PageHead title={w.title} end={cast.length > 1 ? <Whose w={w} whose={whose} cast={cast} me={me} onWhose={onWhose} /> : undefined} />}>
-        <Both key={whose?.id ?? 'me'} w={w} waits={waits} name={whose?.name ?? null} move={move} onOpen={onOpen} />
+        <Both key={whose?.id ?? 'me'} w={w} waits={waits} reads={reads} name={whose?.name ?? null} move={move} onOpen={onOpen} />
         <FootLinks ways={[{ words: w.all, ...all }]} />
       </TilePage>
       {children}
@@ -48,19 +55,20 @@ export function TwoLists({ w, waits, whose, cast, me, onWhose, move, onOpen, all
 }
 
 /** The two lists of one person. The row the page leads with stays the same for as long as they are looked at: what was done about it is said there. */
-function Both({ w, waits, name, move, onOpen }: OfRows & { waits: Waits; name: string | null }) {
-  const leads = () => leadOf(waits, (row, list) => isPress(move(row, list)));
+function Both({ w, waits, reads, name, move, onOpen }: OfRows & { waits: Waits; reads: Reads; name: string | null }) {
+  const lists = ORDER[reads];
+  const leads = () => leadOf(waits, lists, (row, list) => isPress(move(row, list)));
   const [first] = useState(leads);
   const lead = first && waits[first.list].some((row) => row.id === first.id && row.stands === 'late') ? first : leads();
   const heads = w.heads(name);
-  const most = Math.max(0, ...LISTS.flatMap((list) => waits[list].map((row) => row.behind.length)));
+  const most = Math.max(0, ...lists.flatMap((list) => waits[list].map((row) => row.behind.length)));
   // Where nothing is late, the first press there is has the page's one orange button.
-  const lit = lead ? null : (LISTS.flatMap((list) => foldOf(waits[list]).shown.flatMap((row) => (isPress(move(row, list)) ? [`${list}:${row.id}`] : [])))[0] ?? null);
-  return LISTS.map((list) => <List key={list} w={w} list={list} head={heads[list]} none={w.noOne(list, name)} rows={waits[list]} lead={lead?.list === list ? lead.id : null} lit={lit} most={most} move={move} onOpen={onOpen} />);
+  const lit = lead ? null : (lists.flatMap((list) => foldOf(waits[list]).shown.flatMap((row) => (isPress(move(row, list)) ? [`${list}:${row.id}`] : [])))[0] ?? null);
+  return lists.map((list) => <List key={list} w={w} list={list} head={heads[list]} none={(waits[list].length > 0 ? w.onTime : w.noOne)(list, name)} rows={waits[list]} lead={lead?.list === list ? lead.id : null} lit={lit} most={most} move={move} onOpen={onOpen} />);
 }
 
 /** The same page before its lists have come, under their own names, and when they couldn't come. */
-export function TwoListsComing({ w, failed, onRetry }: { w: WaitWords; failed: unknown; onRetry: () => void }) {
+export function TwoListsComing({ w, reads, failed, onRetry }: { w: WaitWords; reads: Reads; failed: unknown; onRetry: () => void }) {
   const heads = w.heads(null);
   return (
     <TilePage head={<PageHead title={w.title} />}>
@@ -69,7 +77,7 @@ export function TwoListsComing({ w, failed, onRetry }: { w: WaitWords; failed: u
           <NotLoaded error={failed} onRetry={onRetry} />
         </Tile>
       ) : (
-        LISTS.map((list) => (
+        ORDER[reads].map((list) => (
           <Tile key={list} name={heads[list]} size="half" fits>
             <Loading blocks={[{ kind: 'rows', count: 3 }]} />
           </Tile>
@@ -98,7 +106,7 @@ function Whose({ w, whose, cast, me, onWhose }: Pick<TwoListsProps, 'w' | 'whose
 interface ListProps extends OfRows {
   list: ListName;
   head: string;
-  /** What it says where nobody needs anything yet. */
+  /** What it says where all of it is on time, or nothing is in it. */
   none: string;
   rows: readonly Wait[];
   /** The row the page leads with, where it is one of these. */

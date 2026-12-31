@@ -21,6 +21,7 @@ const WORDS = {
     /** A company's own reader is told no name of ours, so the thing answers and not the person. */
     side: { owes: 'What is the project team waiting for?', owed: 'What are we waiting for?', give: 'Give the team a date' },
     noOne: { waitsFor: { me: 'You aren’t waiting for anyone', other: '{name} isn’t waiting for anyone' }, waitedOn: { me: 'Nobody is waiting for you', other: 'Nobody is waiting for {name}' } },
+    onTime: { waitsFor: { me: 'Everything you wait for is on time', other: 'Everything {name} waits for is on time' }, waitedOn: { me: 'Everything others wait for is on time', other: 'Everything others need from {name} is on time' } },
     noneBetween: { owes: 'The project team isn’t waiting for you', owed: 'You aren’t waiting for the project team' },
     next: 'Next',
     yours: { first: 'Your part comes first:', afterOurs: 'Your part comes first, once the project team has delivered:' },
@@ -51,6 +52,7 @@ const WORDS = {
     waitedOn: { me: 'من ينتظرني؟', other: 'من يتوقف عمله على {name}؟' },
     side: { owes: 'ماذا ينتظر منا فريق المشروع؟', owed: 'ماذا ننتظر؟', give: 'إبلاغ الفريق بموعد الإنجاز' },
     noOne: { waitsFor: { me: 'عملك لا يتوقف على أحد', other: 'عمل {name} لا يتوقف على أحد' }, waitedOn: { me: 'لا أحد ينتظرك', other: 'لا أحد يتوقف عمله على {name}' } },
+    onTime: { waitsFor: { me: 'كل ما يتوقف عليه عملك في موعده', other: 'كل ما يتوقف عليه عمل {name} في موعده' }, waitedOn: { me: 'كل المنتظر منك في موعده', other: 'كل المنتظر من {name} في موعده' } },
     noneBetween: { owes: 'فريق المشروع لا ينتظر منكم شيئًا', owed: 'لا تنتظرون شيئًا من فريق المشروع' },
     next: 'التالي',
     yours: { first: 'يسبقه الجزء المطلوب منكم:', afterOurs: 'يسبقه الجزء المطلوب منكم، بعد تسليم فريق المشروع:' },
@@ -86,6 +88,7 @@ export function waitWords(locale: Locale, today: string) {
   const first = (full: string) => personName(locale, firstName(full));
   const due = (on: string, or: string | null) => (or === null ? day(on) : interpolate(w.either, { a: on.slice(0, 7) === or.slice(0, 7) ? formatNumber(locale, Number(on.slice(8))) : day(on), b: day(or) }));
   const asks = askDateWords(locale);
+  const good = (of: Record<'waitsFor' | 'waitedOn', { me: string; other: string }>) => (list: 'waitsFor' | 'waitedOn', name: string | null) => (name === null ? of[list].me : interpolate(of[list].other, { name: first(name) }));
   return {
     ...w,
     ...asks,
@@ -117,8 +120,9 @@ export function waitWords(locale: Locale, today: string) {
       const kind = count === 1 ? parties[0]!.kind : null;
       return kind === 'client' || kind === 'vendor' ? w.tell[kind] : w.tell.more;
     },
-    /** The good news of an empty list. */
-    noOne: (list: 'waitsFor' | 'waitedOn', name: string | null) => (name === null ? w.noOne[list].me : interpolate(w.noOne[list].other, { name: first(name) })),
+    /** The good news of an empty list, and of one in which everything lands on its day. */
+    noOne: good(w.noOne),
+    onTime: good(w.onTime),
     /** Over a client's own part that comes before what they are owed. `afterOurs`: it still waits for the project team itself. */
     yoursFirst: (afterOurs: boolean) => (afterOurs ? w.yours.afterOurs : w.yours.first),
     /** What is folded under the rows: how many, and that they are on time, or how many of them are late. */

@@ -52,7 +52,7 @@ function Lists({ who: whom, manages = true, dated = false, asked = [], plan: oth
     if (on) return { did: { words: w.askedOn(on.on), undo: () => asks.takeBack([piece.id]) } };
     return piece.word?.expected ? null : { words: w.askFor(piece.owners.map((p) => p.name), true), onPress: () => asks.ask([piece.id], false) };
   };
-  return <TwoLists w={w} waits={waits} whose={who === me ? null : (pieces.people.get(who) ?? null)} cast={pieces.cast.flatMap((id) => pieces.people.get(id) ?? [])} me={me} onWhose={setWho} move={move} onOpen={() => undefined} all={{ href: '/run/commitments?view=list' }} />;
+  return <TwoLists w={w} waits={waits} reads={manages || data.myRole === 'sponsor' ? 'asks' : 'answers'} whose={who === me ? null : (pieces.people.get(who) ?? null)} cast={pieces.cast.flatMap((id) => pieces.people.get(id) ?? [])} me={me} onWhose={setWho} move={move} onOpen={() => undefined} all={{ href: '/run/commitments?view=list' }} />;
 }
 
 const later = (day: string, days: number) => new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
@@ -105,7 +105,7 @@ const without = (own: readonly string[], plan = planOf()): Plan => {
 function Before({ failed }: { failed: boolean }) {
   const { locale } = useLook();
   const say = useSay();
-  return <TwoListsComing w={waitWords(locale, TODAY)} failed={failed ? new Error(say('no answer', 'لا رد')) : null} onRetry={() => undefined} />;
+  return <TwoListsComing reads="asks" w={waitWords(locale, TODAY)} failed={failed ? new Error(say('no answer', 'لا رد')) : null} onRetry={() => undefined} />;
 }
 
 function Party({ rows = SALMA }: { rows?: typeof SALMA }) {
@@ -127,7 +127,7 @@ const stories: Stories = {
   one: at({ reader: 'yousef', manages: false, plan: single() }, 'team'),
   sponsor: at({ reader: 'omar', who: 'layla', manages: false, dated: true }, 'sponsor'),
   noneForMe: at({ plan: without(['10', '31', '34']) }),
-  /** Nobody waits yet: what comes next, and for whom. */
+  /** All of it on time: what comes next, and for whom. */
   nobody: at({ calm: true }),
   finished: at({ finished: true }),
   many: at({ plan: largePlan() }),

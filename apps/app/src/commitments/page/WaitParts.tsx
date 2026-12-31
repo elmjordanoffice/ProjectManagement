@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from 'react';
-import { View } from 'react-native';
+import { View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Rect } from 'react-native-svg';
 import { waitStones } from '@almodeer/charts';
 import { formatNumber, type WaitWords } from '@almodeer/i18n';
@@ -95,39 +95,63 @@ export function Behind({ w, of, open, id, onOpen }: { w: WaitWords; of: readonly
   );
 }
 
-/** Up to three faces, one over the next, and how many more there are. */
-const FACES = 3;
+/** How far one face lies over the next, where they stand on a line, and how many of them do before the rest is a number. */
 const OVER = 6;
+const FACES = 3;
 
 interface FacesProps extends Pick<Wait, 'people' | 'parties'> {
-  /** On a line, where there is room for one; else down the side of a row's own lines. */
+  /** On a line, on the dark tile; a row has room for one, or for two that say there are several. */
   across?: boolean;
 }
 
+/** Whoever a row names. Their names stand beside them in words. */
 export function Faces({ people, parties, across = false }: FacesProps) {
-  const { c, locale } = useLook();
   const ground = useGround();
   const all = [...people.map((p) => ({ key: p.id, ...p })), ...parties.map((p) => ({ key: p.name, name: p.name, initials: initialsOf(p.name), side: SIDE[p.kind] ?? ('none' as const), photo: undefined }))];
   if (all.length < 2) return <Face initials={all[0]?.initials} side={all[0]?.side} photo={all[0]?.photo} size={across ? 'medium' : 'tile'} />;
-  const size = marks.face.small;
+  const size = marks.face[across ? 'small' : 'pair'];
   const apart = { borderRadius: size / 2, boxShadow: `0px 0px 0px 2px ${ground}` } as const;
-  const next = across ? { marginStart: -OVER } : { marginTop: -OVER };
-  const more = all.length - FACES;
+  const face = ({ initials, side, photo }: (typeof all)[number]) => <Face initials={initials} side={side} photo={photo} size={across ? 'small' : 'pair'} />;
+  if (across)
+    return (
+      <View aria-hidden style={{ flexDirection: 'row' }}>
+        {all.slice(0, FACES).map((one, i) => (
+          <View key={one.key} style={[apart, i ? { marginStart: -OVER } : null]}>
+            {face(one)}
+          </View>
+        ))}
+        {all.length > FACES ? <More count={all.length - FACES} size={size} style={[apart, { marginStart: -OVER }]} /> : null}
+      </View>
+    );
+  const place = marks.face.tile;
   return (
-    <View aria-hidden style={{ width: across ? undefined : marks.face.tile, flexDirection: across ? 'row' : 'column', alignItems: 'center' }}>
-      {all.slice(0, FACES).map(({ key, initials, side, photo }, i) => (
-        <View key={key} style={[apart, i ? next : null]}>
-          <Face initials={initials} side={side} photo={photo} size="small" />
-        </View>
-      ))}
-      {more > 0 ? (
-        <View style={[apart, next, { width: size, height: size, alignItems: 'center', justifyContent: 'center', backgroundColor: c.faceUs }]}>
-          <Words as="small" weight="600" figures piece grows={1} style={{ color: c.onFaceUs, writingDirection: 'ltr' }}>
-            {`+${formatNumber(locale, more)}`}
-          </Words>
-        </View>
-      ) : null}
+    <View aria-hidden style={{ width: place, alignItems: 'center', gap: 2 }}>
+      <View style={{ width: place, height: place }}>
+        {face(all[0]!)}
+        <View style={[apart, { position: 'absolute', end: 0, bottom: 0 }]}>{face(all[1]!)}</View>
+      </View>
+      {all.length > 2 ? <Count of={all.length - 2} /> : null}
     </View>
   );
 }
+
+function More({ count, size, style }: { count: number; size: number; style: StyleProp<ViewStyle> }) {
+  const { c } = useLook();
+  return (
+    <View style={[style, { width: size, height: size, alignItems: 'center', justifyContent: 'center', backgroundColor: c.faceUs }]}>
+      <Count of={count} colour={c.onFaceUs} />
+    </View>
+  );
+}
+
+/** "+2", the same way round in both languages. */
+function Count({ of, colour }: { of: number; colour?: string }) {
+  const { locale } = useLook();
+  return (
+    <Words as="small" weight="600" tone="mute" figures piece grows={1} style={{ writingDirection: 'ltr', ...(colour ? { color: colour } : null) }}>
+      {`+${formatNumber(locale, of)}`}
+    </Words>
+  );
+}
+
 const SIDE: Partial<Record<string, 'client' | 'vendor'>> = { client: 'client', vendor: 'vendor' };
