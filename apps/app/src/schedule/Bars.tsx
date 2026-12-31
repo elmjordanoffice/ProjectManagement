@@ -18,7 +18,7 @@ import { Icon, type IconComponent } from '../ui/Icon';
 import { ArrowDownIcon, ArrowUpIcon, CalendarDotsIcon, CheckCircleIcon, LinkSimpleIcon, TextIndentIcon, TextOutdentIcon, TrashIcon, UserPlusIcon, XIcon } from '../ui/icons';
 import { domProps } from '../ui/web';
 import { outlineKeys } from './keys';
-import { NewDaysEnd, NewDaysLines, NewDaysOnPhone, type Answer } from './NewDaysBar';
+import { NewDaysEnd, NewDaysLines, NewDaysOnPhone, NewDaysStacked, type Answer } from './NewDaysBar';
 
 /** Where the project's own milestone lands if everything unfinished starts today, and what the plan would lose by it. */
 export interface Landing {
@@ -102,29 +102,35 @@ function under(landing: Landing | null, waits: GoLiveWaits | null, move: Move | 
   return said.filter(Boolean).join(' ');
 }
 
+/** In a window narrower than this for its text what a change does has no room beside who has new days. */
+const STACKS = 900;
+
 /** The dates from today, and the one action that makes them the plan's. What a bar in the hand does to the plan is said in the same bar, by either reading, and stands still there while the paper moves. */
-export function MoveBar({ landing, waits, move, w, whatIf, answer, place, ...on }: Answers & { move: Move | null; answer: Answer | null; place?: 'said' } & Omit<ComponentProps<typeof NewDaysEnd>, 'answer' | 'w'>) {
-  const { layout } = useLook();
+export function MoveBar({ landing, waits, move, w, whatIf, answer, place, ...on }: Answers & { move: Move | null; answer: Answer | null; place?: 'said' } & Omit<ComponentProps<typeof NewDaysEnd>, 'answer' | 'w' | 'named'>) {
+  const { layout, scale, window } = useLook();
   const note = under(landing, waits, move, w, layout === 'tablet');
   // In the hand the words change with each day. The bar keeps the most room that they took, and its first line its place.
   const [tall, setTall] = useState(0);
   if (!answer && tall) setTall(0);
   const keeps = { flex: 1, minWidth: 0, minHeight: tall };
-  const grows = answer && !answer.made ? ({ nativeEvent: { layout: now } }: LayoutChangeEvent) => setTall((was) => Math.max(was, Math.ceil(now.height))) : undefined;
-  if (answer && layout === 'phone')
+  // Its height is told in whole points, and the lines may be a part of one higher.
+  const grows = answer && !answer.made ? ({ nativeEvent: { layout: now } }: LayoutChangeEvent) => setTall((was) => (now.height > was ? now.height + 1 : was)) : undefined;
+  if (answer && (layout === 'phone' || window.width < STACKS * scale)) {
+    const All = layout === 'phone' ? NewDaysOnPhone : NewDaysStacked;
     return (
       <FootBar {...(place ? { place } : {})}>
         <View style={keeps} onLayout={grows}>
-          <NewDaysOnPhone answer={answer} w={w} {...on} />
+          <All answer={answer} w={w} {...on} />
         </View>
       </FootBar>
     );
+  }
   return (
     <FootBar
       {...(place ? { place } : {})}
       acts={
         answer ? (
-          <NewDaysEnd answer={answer} w={w} {...on} />
+          <NewDaysEnd answer={answer} w={w} named={layout === 'desktop'} {...on} />
         ) : move ? (
           <>
             {move.see ? (

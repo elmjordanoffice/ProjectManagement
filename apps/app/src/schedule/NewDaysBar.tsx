@@ -156,15 +156,29 @@ function Back({ w, onUndo, onGone, room = false }: Pick<EndProps, 'w' | 'onUndo'
 }
 
 /** At the bar's end: who has new days, and once the change is made that it is saved, in the place of their names, so that the words beside it keep their room. */
-export function NewDaysEnd({ answer, onPeople, ...on }: EndProps) {
-  const { layout } = useLook();
+export function NewDaysEnd({ answer, onPeople, named, ...on }: EndProps & { /** There is room for some of their names. */ named: boolean }) {
   const { made, said } = answer;
   const kept = made ? <Kept saved={made.saved} /> : null;
   return (
     <>
-      {said.people ? <NewDaysPeople answer={answer} under={made ? kept : layout === 'desktop' ? <Names>{said.firstNames}</Names> : null} onPress={made?.saved ? onPeople : undefined} /> : kept}
+      {said.people ? <NewDaysPeople answer={answer} under={made ? kept : named ? <Names>{said.firstNames}</Names> : null} onPress={made?.saved ? onPeople : undefined} /> : kept}
       <Back {...on} room={!made} />
     </>
+  );
+}
+
+/** Where both have no room beside each other: what it does over the whole bar, with room for two lines of dates, and who has new days under it. */
+export function NewDaysStacked(props: EndProps) {
+  const { scale } = useLook();
+  return (
+    <View style={{ gap: 4 }}>
+      <View style={{ minHeight: 70 * scale, justifyContent: 'center' }}>
+        <NewDaysLines said={props.answer.said} />
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 20, minHeight: 44 }}>
+        <NewDaysEnd {...props} named />
+      </View>
+    </View>
   );
 }
 

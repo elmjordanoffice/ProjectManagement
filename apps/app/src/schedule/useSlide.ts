@@ -66,7 +66,7 @@ function unpressed(): void {
 
 export function useSlide(area: RefObject<ComponentRef<typeof View> | null>, of: SlidesOf): void {
   const now = useRef(of);
-  const landed = useRef<{ id: string; top: number } | null>(null);
+  const landed = useRef<{ id: string; top: number; down: boolean } | null>(null);
   const held = useRef<{ line: HTMLElement; scroller: HTMLElement | null; down: number } | null>(null);
   useEffect(() => {
     now.current = of;
@@ -87,9 +87,12 @@ export function useSlide(area: RefObject<ComponentRef<typeof View> | null>, of: 
     const line = rowOf(node, landed.current.id);
     const by = line && line.getBoundingClientRect().top - landed.current.top;
     if (!by || Math.abs(by) < 1) return;
-    line.dataset.lifted = '';
     const scroller = scrollerOf(line);
     if (scroller) scroller.scrollTop += by;
+    // It comes down once, and what is drawn after that only keeps it there.
+    if (landed.current.down) return;
+    landed.current.down = true;
+    line.dataset.lifted = '';
     requestAnimationFrame(() => requestAnimationFrame(() => delete line.dataset.lifted));
   });
   useEffect(() => {
@@ -203,7 +206,7 @@ export function useSlide(area: RefObject<ComponentRef<typeof View> | null>, of: 
           return;
         }
         vibrate('letGo');
-        const row = { id, top };
+        const row = { id, top, down: false };
         landed.current = row;
         setTimeout(() => {
           if (landed.current === row) landed.current = null;
