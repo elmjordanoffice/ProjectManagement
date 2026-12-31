@@ -28,6 +28,8 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 export const WORDS = 0.1;
 export const SAID = [0.55, 0.9] as const;
 export const ASIDE = [0.12, 0.6] as const;
+/** The place of the button itself is free between these: what goes there goes then. */
+export const FREE = [0.36, 0.8] as const;
 
 /** Across, as it leaves the button and as it lands. */
 const DROP = { leaves: 26, lands: 21 } as const;

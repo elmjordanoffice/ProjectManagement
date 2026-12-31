@@ -1,5 +1,6 @@
 /** The checks of a page that has one thing in hand: what is answered leaves, all else stays to be read, and the next one takes its place. */
 import type { Locator, Page } from '@playwright/test';
+import { boxes } from './boxes.ts';
 import { hold, nothingLeft, pick, settle, step, type Check, type Lang } from './held.ts';
 
 /** What is in hand, by its first words, and what else of the page is there, each with how strong it is itself. */
@@ -59,6 +60,16 @@ const atRest = (page: Page) =>
 /** Within this many frames all of it is over: 350 thousandths of a second. */
 const LAST = 21;
 
+/** What a press sets going, seen in every frame from the first until the page is at rest: whole boxes, each with its own words. */
+async function inWholeBoxes(page: Page): Promise<string | null> {
+  for (let frame = 0; frame <= LAST; frame += 1) {
+    const wrong = await boxes(page);
+    if (wrong) return `frame ${frame}: ${wrong}`;
+    await step(page);
+  }
+  return null;
+}
+
 async function goesOn(page: Page, was: Now): Promise<string | null> {
   const stays = new Set(was.others.map(({ id }) => id));
   const first = await now(page);
@@ -69,6 +80,8 @@ async function goesOn(page: Page, was: Now): Promise<string | null> {
     if (says !== first.says) return `frame ${frame}: something else is in hand`;
     const faint = others.find(({ id, strong }) => stays.has(id) && strong < 1);
     if (faint) return `frame ${frame}: “${faint.id}”, which stays, is ${faint.strong.toFixed(2)} strong`;
+    const wrong = await boxes(page);
+    if (wrong) return `frame ${frame}: ${wrong}`;
     if (frame % 3 === 0) seen.push(await reads(page, at));
     await step(page);
   }
@@ -196,9 +209,12 @@ const unread: Check['run'] = async (page, lang) => {
 const brought: Check['run'] = async (page, lang) => {
   await ready(page);
   const was = await now(page);
+  await hold(page);
   await main(page).locator('[data-as="line"]').last().click();
   await begun(page, was);
-  await page.waitForTimeout(500);
+  const wrong = await inWholeBoxes(page);
+  if (wrong) return wrong;
+  await settle(page);
   const hand = main(page).getByTestId('tile-lead');
   if ((await now(page)).says !== pick(lang, 'How did this decision turn out?', 'كيف كانت نتيجة هذا القرار؟')) return `“${(await now(page)).says}” is in hand`;
   if ((await hand.locator('[data-answer]').count()) !== 4) return 'it hasn’t its four answers';
@@ -256,6 +272,21 @@ const sponsor = inTurn(
   'Fewer calls to the hospital’s desk',
 );
 
+/** On All my projects what was asked keeps its place: its tile grows by what is said, and what stood beside the button goes where that was. */
+const across: Check['run'] = async (page, lang) => {
+  await ready(page);
+  await hold(page);
+  await go(page).click();
+  await undo(page, lang).waitFor();
+  const asked = await inWholeBoxes(page);
+  if (asked) return asked;
+  await settle(page);
+  await undo(page, lang).click();
+  await go(page).waitFor();
+  const wrong = await inWholeBoxes(page);
+  return wrong && `taken back, ${wrong}`;
+};
+
 const wide = { story: 'p1-morning/whole', width: 1440 };
 const phone = { story: 'p1-morning/whole', width: 390, height: 844 };
 
@@ -274,6 +305,8 @@ export const hands: Check[] = [
   { story: 'p1-party/morning', width: 820, name: 'morning: the client answers the deliveries in turn, on a tablet', run: client },
   { story: 'p1-sponsor/own', width: 1440, name: 'morning: the sponsor decides in turn, and records the value last', run: sponsor },
   { story: 'p1-sponsor/own', width: 820, name: 'morning: the sponsor decides in turn, on a tablet', run: sponsor },
+  { story: 'p1-all/many', width: 1440, name: 'morning: what is asked on All my projects is said in a tile that stays whole', run: across },
+  { story: 'p1-all/day', width: 820, name: 'morning: what is asked on All my projects is said in a tile that stays whole, on a tablet', run: across },
   { story: 'p1-morning/slow', width: 1440, name: 'morning: nothing can be pressed on a delivery before it is known what can be done with it', run: unread },
   { story: 'p1-morning/fails', width: 1440, name: 'morning: what the server refuses stays in hand, with the reason', run: refused(asks) },
   { story: 'p1-today/refused', width: 390, height: 844, name: 'morning: a question whose answer the server refuses stays in hand, with the reason, on a phone', run: refused(answers) },

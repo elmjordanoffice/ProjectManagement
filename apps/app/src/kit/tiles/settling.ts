@@ -8,7 +8,7 @@ import { movement } from '@almodeer/tokens';
 import { folds, framesOf, lasts, LEAVING, springAt, type Going } from '../frame/smooth';
 import { asItLooked } from '../parts/looked';
 import { painted, Unfolding } from '../parts/unfolding';
-import { ASIDE, dropAt, gently, part, pieces, SAID, SENDS, tickAt, WORDS, type Box } from './parting';
+import { ASIDE, dropAt, FREE, gently, part, pieces, SAID, SENDS, tickAt, WORDS, type Box } from './parting';
 
 interface Stands {
   node: HTMLElement;
@@ -49,7 +49,11 @@ const moved = (was: Stood, now: Stood) =>
     const from = was.parts.get(node);
     return from && (Math.abs(from.x - box.x) > 0.5 || Math.abs(from.y - box.y) > 0.5) ? [{ node, x: from.x - box.x, y: from.y - box.y }] : [];
   });
-const shifted = (x: number, y: number, way: number): Keyframe => ({ transform: `translate(${(x * (1 - way)).toFixed(2)}px, ${(y * (1 - way)).toFixed(2)}px)` });
+const shifted = (x: number, y: number, across: number, down = across): Keyframe => ({ transform: `translate(${(x * (1 - across)).toFixed(2)}px, ${(y * (1 - down)).toFixed(2)}px)` });
+/** What stood beside a button and now stands where that was, or goes back from there, would go through the button if both were seen. */
+const PAST = 60;
+/** So it goes along when the button has left and the tile has made the room below; or at once, and the button comes after it. In milliseconds. */
+const ALONG = { gone: [150, 330], back: [0, 120] } as const;
 const goneFrom = (was: Stood, now: Stood) => [...was.parts].filter(([node]) => !now.parts.has(node));
 
 /** What has left the page, as it looked, where it stood. */
@@ -103,9 +107,6 @@ export class Settling {
       for (const node of [...comes, ...came.map((tick) => tick.node)]) this.plays(node, [{ opacity: 0 }, { opacity: 1 }], movement.reducedFade);
       return;
     }
-    const moves = (ways: number[]) => {
-      for (const { node, x, y } of moved(was, now)) this.plays(node, ways.map((way) => shifted(x, y, way)), lasts(ways.length));
-    };
     const over = this.over(tileOf(foot));
     const goes = goneFrom(was, now);
     // Another button may stand where the one that was pressed stood, for whoever is still to be reached.
@@ -113,14 +114,25 @@ export class Settling {
     if (was.button && others && came.length) {
       const ways = this.parts(over, { button: was.button.box, ticks: came.map((tick) => tick.box) }, 1, { way: 0, speed: 0 }, colour, rtl);
       this.plays(laid(over, was.button), ways.map((p) => ({ opacity: 1 - part(p, 0, WORDS) })), lasts(ways.length));
-      moves(ways.map((p) => gently(part(p, ...ASIDE))));
+      // What goes down does so with the foot of the tile, which makes room for it. Where the button was is free once that has parted.
+      const lowers = framesOf({ way: 0, speed: 0 }, 1, folds.opens);
+      for (const { node, x, y } of moved(was, now)) {
+        const moves = (p: number, i: number) => shifted(x, y, gently(part(p, ...(Math.abs(x) > PAST ? FREE : ASIDE))), y < 0 ? (lowers[i] ?? 1) : undefined);
+        this.plays(node, ways.map(moves), lasts(ways.length));
+      }
       came.forEach(({ node }, i) => this.plays(node, ways.map((p) => ({ opacity: tickAt(p, i) })), lasts(ways.length)));
       for (const node of comes) this.plays(node, ways.map((p) => ({ opacity: part(p, ...SAID) })), lasts(ways.length));
       this.fades(over, goes.filter(([node]) => !node.contains(was.button!.node)));
       return;
     }
-    moves(framesOf({ way: 0, speed: 0 }, 1, folds.opens));
     const back = now.button && others && went.length ? now.button : null;
+    const ways = framesOf({ way: 0, speed: 0 }, 1, folds.opens);
+    const along = others && was.button ? ALONG.gone : others && now.button ? ALONG.back : null;
+    const past = moved(was, now).filter(({ node, x, y }) => {
+      const passes = !!along && Math.abs(x) > PAST;
+      this.plays(node, ways.map((way, i) => shifted(x, y, passes ? gently(part(lasts(i + 1), ...along)) : way, way)), lasts(ways.length));
+      return passes;
+    });
     if (back) {
       const button = { ...back.box, y: back.box.y + lower };
       const ways = this.parts(over, { button, ticks: sent?.ticks ?? went.map((tick) => tick.box) }, 0, going ?? { way: 1, speed: 0 }, colour, rtl);
@@ -130,7 +142,9 @@ export class Settling {
       went.forEach((tick, i) => this.plays(laid(over, tick), ways.map((p) => ({ opacity: tickAt(p, i) })), lasts(ways.length)));
     }
     this.fades(over, goes);
-    for (const node of comes) if (node !== back?.node) this.plays(node, ...COMES);
+    // What comes to a place that something is still going past waits until it has.
+    const after = past.length ? 130 : COMES[2];
+    for (const node of comes) if (node !== back?.node) this.plays(node, COMES[0], COMES[1], after);
     if (!over.childElementCount) over.remove();
   }
 

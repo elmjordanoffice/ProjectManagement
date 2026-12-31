@@ -916,8 +916,10 @@ These bind every page, in both appearances, before anything about its looks:
 5. **Words:** 15 points for text, 17 for a tile's name, never under 13 (12 only for tab names, key hints and initials). No light weight under 40 points.
 6. **One dark tile and one orange action a page.** On Today it holds the one thing in hand, in a place whose height never changes, so that the orange button lies under the thumb each time. What is answered leaves it, and the next thing grows into it (`docs/one-today.md` section 5.3).
    - No tile is ever drawn empty, and what stays never fades: only what was answered goes. What stays travels to its new place with its words, and what is new comes in where it will stand.
+   - Whatever moves is one box in every frame. It has one ground, up to all four of its edges at every size, and turns from light to dark, or back, once and as a whole in the first third of its way. Its words lie inside it: those that both looks have go with it, and those that have no room yet come when it has its size. No word is cut at an edge, stands on two grounds or is read through another.
+   - It goes the shortest way. One that would have to cross another comes up in its own place instead, and what goes from over it uncovers it, so no place beside the dark tile is empty meanwhile.
    - All of it is over within 350 ms and can be interrupted. The next thing can be read at once and takes a press as soon as that can't be the second half of the last one. With less motion the page is at once what it is.
-   - `apps/app/src/today/hand/passing.ts` draws it, and `sheet/hands.ts` in `apps/e2e` holds it.
+   - `apps/app/src/today/hand/passing.ts` draws it, and `sheet/hands.ts` in `apps/e2e` holds it. `sheet/boxes.ts` looks at every frame for a box that isn't whole.
 7. **On the phone** the page's first action is whole and above the tab bar in Safari's own window (390 by 664, and 375 by 553), in both languages. `pnpm keys` in `apps/e2e` measures it on every page named in `TILE_PAGES` (`sheet/keys.ts`), and a finger's five points on the action must meet nothing else.
 
 ### 15.2 Light
