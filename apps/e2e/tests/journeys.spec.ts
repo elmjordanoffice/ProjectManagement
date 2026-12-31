@@ -472,7 +472,11 @@ const MANAGERS_WITHIN: Partial<Record<SpaceName, readonly Within[]>> = {
   ],
   Report: [{ name: 'What the sponsor sees', in: 'Reports', path: '/report/sponsor', way: opens('See it as the sponsor') }],
 };
-const named = ({ name, in: held, asOne }: Within) => (asOne ? held : name);
+/** It is open: by its own name in the window's title, since two addresses are never called the same, and by the name of the page it is a view of at its head. */
+async function expectWithin(page: Page, { name, in: held, asOne }: Within, why: string) {
+  await expectPage(page, name, why);
+  if (asOne) await expect(page.getByRole('main').getByText(held, { exact: true }).first(), why).toBeVisible();
+}
 /** From the page that holds it, open: on a phone the Schedule's What if… is in its menu. */
 async function openWithin(page: Page, { name, way }: Within) {
   if (name !== 'What if…' || !onPhone(page)) return way(page).click();
@@ -609,7 +613,7 @@ test('everyone lands on Today, the organisation’s owner with no project role o
         // A page that stands in this one is opened from its head, and this one stays the current place, though not the page itself.
         for (const other of within(who, space).filter((at) => at.in === name)) {
           await openWithin(page, other);
-          await expectPage(page, named(other), `${who}: ${other.name} from ${name}`);
+          await expectWithin(page, other, `${who}: ${other.name} from ${name}`);
           await expect(page).toHaveURL(new RegExp(`${other.path}$`));
           await expect(mainNav(page).getByRole('link', { name, exact: true }), `${who}: ${other.name}`).toHaveAttribute('aria-current', 'true');
           for (const words of DEAD_ENDS) await expect(page.getByText(words), `${who}: ${other.name}`).toHaveCount(0);
@@ -1005,7 +1009,7 @@ test('on a phone, the tab bar holds each role’s spaces with Deputy beside it, 
         for (const other of within(who, space).filter((at) => at.in === name)) {
           await openWithin(page, other);
           await expect(page).toHaveURL(new RegExp(`${other.path}$`));
-          await expectPage(page, named(other), `${who}: ${other.name} from ${name}`);
+          await expectWithin(page, other, `${who}: ${other.name} from ${name}`);
           // What if… has a bar of its own in the tab bar's place.
           if (other.name === 'What if…') await expect(bar).toHaveCount(0);
           else await expect(todayLink(bar)).toBeVisible();
