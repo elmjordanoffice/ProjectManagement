@@ -23,7 +23,7 @@ const LAST = WORK.at(-1)![0];
 
 /** What a page says of go-live's day where it has one (`lands`), and of the work it rests on (`holds`): neither while nothing leads there, and both after. */
 const GIVEN = {
-  en: { contract: '30 September', ends: '30 November', lands: /go-live (lands|stays|will be)|stays where it is|on the day the contract asks|on the contract’s date/i, holds: /holds? go-live/i },
+  en: { contract: '30 September', ends: '30 November', lands: /go-live (lands|stays)|(?<!when )go-live will be|stays where it is|on the day the contract asks|on the contract’s date/i, holds: /holds? go-live/i },
   ar: { contract: '30 سبتمبر', ends: '30 نوفمبر', lands: /موعد التشغيل \d|فموعد التشغيل|يبقى التشغيل|في الموعد الذي يطلبه العقد|في موعد العقد/, holds: /(تحدد|تحددان) موعد التشغيل/ },
 } as const;
 
@@ -91,7 +91,8 @@ for (const [locale, presses] of [
     const { contract, ends, lands, holds } = GIVEN[locale];
     const status = messages(locale).reporting.status.words;
     const aStatus = new RegExp([status.on_track, status.at_risk, status.off_track].join('|'), 'i');
-    const wait = page.getByRole('main').getByRole('button', { name: drawn(waitForText(locale, LAST)), exact: true });
+    // On an Arabic page the name of the task stands in a mark of its own, or in the page's own isolation.
+    const wait = page.getByRole('main').getByRole('button', { name: new RegExp(`^${drawn(waitForText(locale, LAST)).replace(/[\u2068\u2069]/g, '').replace(LAST, `\u2068?${LAST}\u2069?`)}$`) });
     const choose = page.getByRole('main').getByRole('button', { name: drawn(says.act), exact: true });
     const pages = PAGES(locale);
 
@@ -111,8 +112,11 @@ for (const [locale, presses] of [
       if (name === 'plan' || name === 'schedule') for (const day of [contract, ends]) expect(said, name).toContain(day);
     }
 
-    const last = { path: `/plan/schedule?task=${project.last}`, first: (page: Page) => expect(page.getByRole('dialog', { name: LAST })).toBeVisible() };
-    await read(page, last);
+    const lastOpen = async () => {
+      await open(page, `/plan/schedule?task=${project.last}`);
+      await expect(page.getByRole('dialog', { name: LAST })).toBeVisible();
+    };
+    await lastOpen();
     expect(await words(page)).not.toMatch(holds);
 
     // What comes before it is chosen in the milestone's own panel.
@@ -135,7 +139,7 @@ for (const [locale, presses] of [
       await expect.poll(() => words(page), name).toMatch(lands);
       expect(await words(page), name).toContain(ends);
     }
-    await read(page, last);
+    await lastOpen();
     await expect.poll(() => words(page)).toMatch(holds);
     await read(page, pages.report);
     await expect.poll(() => words(page)).toMatch(aStatus);
