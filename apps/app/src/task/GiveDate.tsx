@@ -52,7 +52,7 @@ function Give({ owner, on, onDay, share, onShare, why, spot }: { owner: Owner; o
   const { w, c, task, today, calendar } = useTaskPage();
   const g = w.give;
   const due = c?.due ?? task.due ?? task.finish;
-  const dates = w.due(c?.otherDue ? [due, c.otherDue] : [due]);
+  const dates = w.due({ on: due, or: c?.otherDue, off: task.off });
   const late = pastDates(today, c?.otherDue ? [due, c.otherDue] : [due], w.schedule, task.milestone);
   const last = isoOf(dayNumber(today) + YEAR);
   const notes = useMemo(() => [due, c?.otherDue].filter((d): d is string => !!d && d > today).map((d) => ({ on: d, words: w.fill(w.schedule.dueStart, { date: '' }).trim() })), [due, c?.otherDue, today, w]);

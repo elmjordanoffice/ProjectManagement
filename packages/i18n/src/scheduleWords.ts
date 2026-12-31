@@ -4,11 +4,13 @@
  * them. In Arabic a task is feminine throughout, a date of the contract and a milestone masculine.
  */
 import { chainWords } from './chainWords';
+import { dayOffText, workingBy, type OffDay } from './dayOff';
 import { deliveredDayText, deliveredText, unlinkedItsWords, type DeliveredForWords } from './finishWords';
 import { formatDate, formatPercent, intlTag, interpolate, isolate, pluralise, type Locale, type Plural } from './format';
 import { scheduleAr } from './messages/scheduleAr';
 import { scheduleEn } from './messages/scheduleEn';
 import { firstName, isolateName, joinList, names as nameList } from './names';
+import type { SlipDue } from './slipWords';
 
 const words = (locale: Locale): typeof scheduleEn => (locale === 'ar' ? scheduleAr : scheduleEn);
 
@@ -27,14 +29,19 @@ export function scheduleWords(locale: Locale, today: string) {
   const long = (on: string) => chain.date(on);
   /** The year is said only where it isn't this one. */
   const near = (on: string) => (on.slice(0, 4) === today.slice(0, 4) ? 'short' : 'long');
-  const due = (dates: readonly string[]) => chain.due(dates[0]!, dates[1], true);
   return {
     ...w,
     comma: chain.comma,
     count,
     day,
     long,
-    dueDays: due,
+    /**
+     * The day something is due, or both while the contract holds two. Where the contract sets it on a day off, the contract's own
+     * day, and `whole` with the working day that its work is due by: "15 May (a Saturday, so by 13 May)".
+     */
+    dueDays: ({ on, or, off }: SlipDue, whole = false) => (!off || or ? chain.due(on, or, true) : whole ? dayOffText(locale, off, { day }) : day(off.on)),
+    /** That working day, on a line under the contract's own: "so by 13 May". */
+    workingBy: (off: OffDay) => workingBy(locale, off, day),
     /** Of a milestone of the contract, in the place of a day in the plan. */
     unlinked: unlinkedItsWords(locale).title,
     /** A month on an axis, or over the days of a list. */

@@ -3,6 +3,7 @@ import { Text, View, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { dayScale, ganttMarks, ganttRange, type DayScale, type GanttReading, type Shape } from '@almodeer/charts';
 import type { SayPart, ScheduleWords } from '@almodeer/i18n';
+import type { Due } from '../kit/hand';
 import { MarksKey } from '../drawings/Key';
 import { Diamond, Face } from '../drawings/marks';
 import { useLook } from '../kit/look';
@@ -23,7 +24,7 @@ import type { Lane } from './SprintLane';
 import { heightIn, linesIn, nameIn, Parts, runs, useFaces, type Faces } from './type';
 import { RingMark } from './TimelineRow';
 import { useWashes } from './wash';
-import { askedOf, byDate, daysOf, endedOn, endsLate, heardRow, keyOf, lateParts, owes, type DateSection, type ScheduleRow } from './work';
+import { askedOf, byDate, daysOf, endedOn, endsLate, heardRow, keyOf, dueOf as owedOn, lateParts, type DateSection, type ScheduleRow } from './work';
 
 interface PhoneProps {
   rows: readonly ScheduleRow[];
@@ -51,8 +52,8 @@ const bad = (words: string): SayPart => ({ words, tone: 'lateInk', weight: '600'
 const lineOf = (detail: string | null | undefined): SayPart[][] => (detail ? [[quiet(detail)]] : []);
 
 const dueOf = (row: ScheduleRow, w: ScheduleWords): string | null => {
-  const dates = owes(row.task);
-  return dates.length ? w.dueDays(dates) : null;
+  const due = owedOn(row.task);
+  return due && w.dueDays(due);
 };
 
 const dueToday = (task: ScheduleRow['task'], today: string) => rowState(task, today) === 'dueToday';
@@ -338,7 +339,7 @@ const LaneRow = memo(function LaneRow({ row, wash, detail, picked, said, scale, 
 });
 
 /** Every phase with its work on one scale, which stays in sight while the lanes pass under it. */
-export function ByPhase(p: PhoneProps & { every: readonly ScheduleRow[]; contract: { on: string; or?: string | null } | null; lane: Lane | null; onFold: (id: string) => void }) {
+export function ByPhase(p: PhoneProps & { every: readonly ScheduleRow[]; contract: Due | null; lane: Lane | null; onFold: (id: string) => void }) {
   const { rows, every, contract, reading, today, w, lane } = p;
   const { c, scale: k } = useLook();
   const faces = useFaces();
@@ -354,7 +355,7 @@ export function ByPhase(p: PhoneProps & { every: readonly ScheduleRow[]; contrac
     const [top, height] = [24 * k, 44 * k];
     const t0 = scale.at(dayNumber(today));
     const c0 = due === null ? null : scale.at(due + 1);
-    const said = contract ? w.dueDays(contract.or ? [contract.on, contract.or] : [contract.on]) : '';
+    const said = contract ? w.dueDays(contract) : '';
     const apart = c0 === null || Math.abs(c0 - t0) > (faces.wide(said, 'small', '600') + faces.wide(w.axis.today, 'small', '600')) / 2 + 8;
     // A month in three has room for its name; with very large letters, two in a year.
     const months: { x: number; on: string }[] = [];

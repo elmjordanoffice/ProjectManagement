@@ -23,6 +23,8 @@ export interface SideRow {
   /** The contract's own name for it, not the app's. */
   record: boolean;
   due: string;
+  /** The contract's own day alone, where that is a day off, and what follows from it: a line each in a column. */
+  off?: { on: string; by: string } | null;
   cells: SideCell[];
 }
 
@@ -39,7 +41,7 @@ interface At {
   locale: Locale;
   base: WhatIfBase;
   today: string;
-  plan: Pick<WhatIfPlan, 'money'>;
+  plan: Pick<WhatIfPlan, 'money' | 'off'>;
 }
 
 const on = (dates: WhatIfMilestone['dates'], base: WhatIfBase) => (base === 'pace' ? (dates.likely ?? dates.earliest) : dates.earliest);
@@ -54,11 +56,13 @@ export function setApart(at: At, [asIs, ...others]: readonly SideOption[]): { ro
   };
   const dates = asIs.milestones.map((of): SideRow => {
     const was = on(of.dates, base);
+    const off = plan.off?.[of.taskId];
     return {
       key: of.taskId,
       name: of.name,
       record: true,
-      due: slipDue({ locale, today }, { on: of.deadline, or: of.other?.date }, true),
+      due: slipDue({ locale, today }, { on: of.deadline, or: of.other?.date, off }, true),
+      off: off && { on: w.day(off.on), by: w.schedule.workingBy(off) },
       cells: [{ ...cell(of, was, was), same: false }, ...others.map((o): SideCell => (o.unlinked?.some((x) => x.taskId === of.taskId) ? { words: unlinkedItsWords(locale).title, same: false } : cell(of, on(o.milestones.find((x) => x.taskId === of.taskId)?.dates ?? of.dates, base), was)))],
     };
   });

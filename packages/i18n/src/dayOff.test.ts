@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contractDateText } from './finishWords';
+import { contractDateText, unlinkedDates } from './finishWords';
 import { slipDue, slipSoBy } from './slipWords';
 
 const saturday = { on: '2027-05-15', by: '2027-05-13', holiday: false };
@@ -19,6 +19,12 @@ describe('a contract date on a day off', () => {
     expect(plain(contractDateText('en', d, { sources: true }))).toBe('due 15 May 2027 (a Saturday, so by 13 May; Annex B, B.5)');
     expect(plain(contractDateText('ar', d, { sources: true }))).toBe('الاستحقاق 15 مايو 2027 (يوم السبت، أي بحلول 13 مايو؛ الملحق ب، B.5)');
     expect(plain(contractDateText('en', { ...d, off: { on: '2028-01-01', by: '2027-12-30', holiday: false } }))).toBe('due 1 January 2028 (a Saturday, so by 30 December 2027)');
+  });
+
+  it('is said so where no work leads to it yet', () => {
+    const contract = { date: saturday.by, off: saturday };
+    expect(plain(unlinkedDates('en', { contract: { ...contract, source: 'Annex B, B.5' } }))).toBe('The contract asks for 15 May 2027 (a Saturday, so by 13 May; Annex B, B.5).');
+    expect(plain(unlinkedDates('ar', { contract }))).toContain('15 مايو 2027 (يوم السبت، أي بحلول 13 مايو)');
   });
 
   it('gives way to two dates that nobody has settled', () => {
