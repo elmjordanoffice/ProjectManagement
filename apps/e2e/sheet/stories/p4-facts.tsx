@@ -1,5 +1,5 @@
 import FactsPage from '@/contract/facts/FactsPage';
-import { as, counts, noDeputy, noneRead, said, state, type Said } from '../answers/contract';
+import { as, counts, inFigures, leavesOpen, noDeputy, noneRead, said, state, type Said } from '../answers/contract';
 import { onceAsked, Refused, served, type Answers } from '../served';
 
 type Facts = Said['reading.items'];
@@ -52,6 +52,8 @@ const byHand = facts.map((f, i): Facts[number] => {
 
 export default {
   toCheck: page(read(all)),
+  /** Two of the days are in figures that can be read two ways. */
+  open: page({ ...read(inFigures(all)), 'reading.written': leavesOpen(said['reading.written']) }),
   /** What is pressed is kept. */
   kept: page(keeps(all)),
   /** The same, where some of it was checked before. */

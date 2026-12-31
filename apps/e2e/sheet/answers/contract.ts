@@ -28,7 +28,7 @@ const reading = {
   'dates.preview': rules['dates.preview'],
   'dates.fromClause': ({ quote }: { quote: string }) => ({ quote, reading: { proposal: { mode: 'on_event', event: 'change_request', offset: { n: 10, unit: 'working_days', direction: 'after' } }, unread: [], conflict: null } }),
 };
-export const said = { ...captured, ...reading, 'reading.written': written, 'reading.state': { ...captured['reading.state'], stands: true, stopped: null } } as unknown as Said & Answers;
+export const said = { ...captured, ...reading, 'reading.written': { ...written, open: [] }, 'reading.state': { ...captured['reading.state'], stands: true, stopped: null } } as unknown as Said & Answers;
 
 export const project = said['projects.list'][0]!;
 export const as = (over: Partial<typeof project>) => ({ 'projects.list': [{ ...project, ...over }] });
@@ -41,6 +41,33 @@ export const days = said['reading.written'];
 export const view = said['contractPage.view'];
 export const dates = said['dates.view'];
 export const setup = said['contract.setup'];
+
+type Dates = Said['reading.written'];
+/** The same contract, had it written two of its days in figures and given a month and no day for a third. */
+const OPEN = [
+  { on: '2027-03-07', was: '7 March 2027', written: '07/03/2027', because: 'two_ways', either: ['2027-03-07', '2027-07-03'] },
+  { on: '2027-05-15', was: '15 May 2027', written: 'end of May 2027', because: 'no_day', either: null },
+  { on: '2027-08-03', was: '3 August 2027', written: '03/08/2027', because: 'two_ways', either: ['2027-08-03', '2027-03-08'] },
+] as const;
+const rewritten = (words: string) => OPEN.reduce((all, o) => all.replace(o.was, o.written), words);
+export const leavesOpen = (all: Dates): Dates => ({
+  ...all,
+  days: all.days.filter((d) => !OPEN.some((o) => o.on === d.on)),
+  open: OPEN.map(({ on, written: as, because, either }) => ({
+    written: as,
+    because,
+    either: either && [...either],
+    on: null,
+    places: all.days.find((d) => d.on === on)!.places.map((p) => ({ ...p, sentence: rewritten(p.sentence), day: [p.day[0], p.day[0] + as.length] as [number, number] })),
+  })),
+});
+/** Its facts as the server gives them until somebody has said which day it is: the figures and no day. */
+export const inFigures = (all: Said['reading.items']): Said['reading.items'] =>
+  all.map((f) => {
+    const figures = OPEN.find((o) => o.either && f.citations.some((c) => c.quote.includes(o.was)));
+    const words = { ...f, citations: f.citations.map((c) => ({ ...c, quote: rewritten(c.quote), passageText: rewritten(c.passageText) })) };
+    return (figures && 'date' in f.fields && f.reviewStatus === 'proposed' ? { ...words, needsConfirmation: 'date_two_ways', fields: { ...f.fields, date: null, dateRule: figures.written } } : words) as Said['reading.items'][number];
+  });
 
 /** What the server says once the four that payment requests rest on are confirmed. */
 export const confirmed = { ...(set as unknown as Pick<Said, 'contract.setup' | 'contractPage.view'>), 'dates.view': { ...dates, setupConfirmed: true } };

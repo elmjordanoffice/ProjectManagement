@@ -34,9 +34,10 @@ import { EditRulePanel, FactRulePanel } from './RulePanel';
 import { BeforePayment, SetupPanel } from './Setup';
 import { milestoneOf, termsOf } from './terms';
 import { PromisePanel, UndatedList, UndatedSection, useUndated } from './Undated';
-import { KeepDates, nextWords, useWritten, WrittenDates } from './WrittenDates';
+import { useSaysDate } from './OpenDates';
+import { KeepDates, LeftOpen, nextWords, useWritten, WrittenDates } from './WrittenDates';
 import { WrittenLine } from './WrittenLine';
-import { provenBy, type Written, type WrittenDay } from './written';
+import { namedIn, provenBy, type Written } from './written';
 import { contractAsks, isReading, stepWords, undatedCount, undatedRules, type ContractStage } from './reading';
 import { useContract, useRefreshContract, useSettledPoints, useStartReading, type ContractData, type FactClauses } from './useContract';
 
@@ -74,7 +75,7 @@ export default function ContractPage() {
       {data.stage !== 'read' ? (
         <NotReadYet name={name} stage={data.stage} data={data} clauses={clauses} written={written.data ?? null} lost={lostOf(written)} adding={adding} onThrough={() => setThrough(true)} />
       ) : (
-        <ReadContract name={name} data={data} clauses={clauses} checked={pluralise(locale, w.checked, (data.state.counts?.confirmed ?? 0) + (data.state.counts?.corrected ?? 0))} days={days} adding={adding} onThrough={() => setThrough(true)} />
+        <ReadContract name={name} data={data} clauses={clauses} checked={pluralise(locale, w.checked, (data.state.counts?.confirmed ?? 0) + (data.state.counts?.corrected ?? 0))} written={written.data ?? null} adding={adding} onThrough={() => setThrough(true)} />
       )}
       {adding.panel}
       {/* It stands over either page: the first date that is kept already turns one into the other. */}
@@ -107,9 +108,11 @@ function NotReadYet({ name, stage, data, clauses, written, lost, adding, onThrou
   const at = { locale, today };
   const waits = counts?.proposed ?? 0;
   const days = written?.days ?? [];
+  const named = written ? namedIn(written) : 0;
+  const saysDate = useSaysDate();
   const alone = !state.ai.available;
   // Its own dates lead until there are facts to check. A contract that writes none is told in words alone.
-  const dated = days.length > 0 && (stage === 'unread' || stage === 'failed' || (stage === 'reading' && !waits));
+  const dated = named > 0 && (stage === 'unread' || stage === 'failed' || (stage === 'reading' && !waits));
   const answered = useAnswering(useAsked(data));
   const open = answered.points.filter((p) => !p.settled || p.settled.open).length;
   const points = (stage === 'facts' || stage === 'partly') && answered.points.length > 0;
@@ -120,7 +123,7 @@ function NotReadYet({ name, stage, data, clauses, written, lost, adding, onThrou
     : stage === 'partly' ? headlines.contract.partly(at, { n: waits + (counts?.confirmed ?? 0) + (counts?.corrected ?? 0) })
     : leads ? headlines.contract.settle(at, { n: open })
     : waits ? headlines.contract.facts(at, { n: waits })
-    : dated ? headlines.contract.names(at, { n: days.length })
+    : dated ? headlines.contract.names(at, { n: named })
     : null;
   const why = run?.errorCode ? m.reading.errors[(run.errorCode in m.reading.errors ? run.errorCode : 'other') as keyof typeof m.reading.errors] : null;
   // Deputy is at work only once it has begun: until then the file's words are being taken out of it.
@@ -185,7 +188,7 @@ function NotReadYet({ name, stage, data, clauses, written, lost, adding, onThrou
       views={<ContractViews shown="terms" />}
       top={
         <>
-          <LargeThing says={says ?? { lines: [lines] }} line={says && dated ? nextWords(locale, today, days) : undefined} live />
+          <LargeThing says={says ?? { lines: [lines] }} line={says && dated && written ? nextWords(locale, today, written) : undefined} live />
           {alongside ? null : <View style={{ marginTop: layout === 'phone' ? 14 : 18 }}>{does}</View>}
         </>
       }
@@ -209,14 +212,14 @@ function NotReadYet({ name, stage, data, clauses, written, lost, adding, onThrou
             ))}
           </View>
         </Band>
-      ) : written && (days.length || written.hijri.length) ? (
+      ) : written && (named || written.hijri.length) ? (
         <Band ground="quiet">
           {days.length ? (
             <View style={{ marginBottom: layout === 'phone' ? 24 : 32 }}>
               <WrittenLine days={days} today={today} />
             </View>
           ) : null}
-          <WrittenDates written={written} today={today} />
+          <WrittenDates written={written} today={today} says={readOnly ? null : saysDate} />
         </Band>
       ) : lost ? (
         <Band ground="quiet">{lost}</Band>
@@ -327,12 +330,14 @@ const goesOn = ({ words, ...way }: Press & { words: string; waiting?: boolean },
     <Act {...way}>{words}</Act>
   );
 
-function ReadContract({ name, data, clauses, checked, days, adding, onThrough }: { name: string; data: ContractData; clauses: FactClauses; checked: string; /** The dates that the contract itself writes. */ days: readonly WrittenDay[]; adding: AddingByHand; onThrough: () => void }) {
+function ReadContract({ name, data, clauses, checked, written, adding, onThrough }: { name: string; data: ContractData; clauses: FactClauses; checked: string; /** The dates that the contract itself writes. Null where there is no contract, or they didn't come. */ written: Written | null; adding: AddingByHand; onThrough: () => void }) {
   const { locale, layout } = useLook();
   const w = contractPageWords(locale);
   const phone = layout === 'phone';
   const { project } = useSession();
   const readOnly = !!project?.archivedOn;
+  const days = written?.days ?? [];
+  const saysDate = useSaysDate();
   const [open, setOpen] = useState<Open | null>(null);
   const turn = useTurn(open, setOpen);
   const shut = () => turn(null);
@@ -466,6 +471,7 @@ function ReadContract({ name, data, clauses, checked, days, adding, onThrough }:
         )
       }
     >
+      {written ? <LeftOpen written={written} today={today} says={readOnly ? null : saysDate} band /> : null}
       <Band ground="quiet">
         <Heading end={<Act onPress={() => setOpen({ is: 'dates' })}>{partsWords(locale).asList}</Act>}>{terms.shares.length ? w.dates.title : w.dates.alone}</Heading>
         <View style={{ marginTop: phone ? 18 : 28 }}>{terms.dates.length + terms.shares.length ? <Terms today={today} dates={terms.dates} shares={terms.shares} onDate={onDate} /> : <Words tone="mute">{w.dates.empty}</Words>}</View>

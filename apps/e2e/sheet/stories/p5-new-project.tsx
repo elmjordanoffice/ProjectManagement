@@ -21,9 +21,9 @@ const AT = '/projects/new';
 const NEW = '01a2b000-0000-7000-8000-000000000001';
 
 /** What the server found in two contracts of its own samples, each with its annex. */
-const { demo, arabic } = recordedKept as unknown as { demo: KeptContract; arabic: KeptContract };
+const { demo, arabic, open, openArabic, openSaid, openArabicSaid } = recordedKept as unknown as Record<'demo' | 'arabic' | 'open' | 'openArabic' | 'openSaid' | 'openArabicSaid', KeptContract>;
 const NOTHING_SAID = { name: null, client: null, startsOn: null, finishesOn: null };
-const alone = (kept: KeptContract, over: Partial<KeptContract> = {}): KeptContract => ({ ...kept, files: kept.files.slice(0, 1), days: [], hijri: [], clauses: {}, details: NOTHING_SAID, ways: [], ...over });
+const alone = (kept: KeptContract, over: Partial<KeptContract> = {}): KeptContract => ({ ...kept, files: kept.files.slice(0, 1), days: [], hijri: [], open: [], clauses: {}, details: NOTHING_SAID, ways: [], ...over });
 /** Sixty days of monthly reports and payments, over three years. */
 const SIXTY = Array.from({ length: 60 }, (_, i) => {
   const on = new Date(Date.UTC(2027, 0, 17 + i * 18)).toISOString().slice(0, 10);
@@ -68,7 +68,7 @@ interface OnItsWay {
   came?: Arrived;
 }
 
-function page(begun: Begun | null = null, answers: Answers = {}, who: Who = layla, { setup = {}, kept = null, rising = [], theirs }: { setup?: Partial<Setup>; kept?: KeptContract | null; rising?: OnItsWay[]; theirs?: Pick<Started, 'form' | 'way' | 'manager'> } = {}) {
+function page(begun: Begun | null = null, answers: Answers = {}, who: Who = layla, { setup = {}, kept = null, says = null, rising = [], theirs }: { setup?: Partial<Setup>; kept?: KeptContract | null; says?: KeptContract | null; rising?: OnItsWay[]; theirs?: Pick<Started, 'form' | 'way' | 'manager'> } = {}) {
   const Page = () => {
     useState(() => {
       const { user, organisations } = who['me.get'] as { user: { id: string }; organisations: { id: string }[] };
@@ -94,6 +94,7 @@ function page(begun: Begun | null = null, answers: Answers = {}, who: Who = layl
     'newProject.create': ({ managerId }: { managerId: string | null }) => ({ projectId: NEW, joined: managerId === null, invited: [], notInvited: [], already: false }),
     'newProject.kept': kept,
     'newProject.forget': null,
+    'newProject.sayDate': says,
   };
   return served({ at: AT, answers: { ...who, 'newProject.setup': { ...who['newProject.setup'], deputy: false, ...setup }, ...made, ...answers } }, Page);
 }
@@ -112,6 +113,11 @@ const stories: Stories = {
   dates: first({ kept: demo }),
   'dates-deputy': first({ kept: demo, setup: { deputy: true } }),
   'dates-arabic': first({ kept: arabic }),
+  /** Two that can be read two ways and one that can't be read. Saying one of them answers with all of them said. */
+  'dates-open': first({ kept: open, says: openSaid }),
+  'dates-open-arabic': first({ kept: openArabic, says: openArabicSaid }),
+  'dates-said': first({ kept: openSaid }),
+  'dates-said-arabic': first({ kept: openArabicSaid }),
   /** An annex on its way beside them, and one that can't be read. */
   'dates-annex': first({ kept: alone(demo, { days: demo.days.slice(0, 4), clauses: demo.clauses }), rising: [{ name: 'Annex B delivery schedule.pdf', kind: 'annex', sent: 100 }, { name: 'Annex C signatures.pdf', kind: 'annex', came: { refused: 'scanned' } }] }),
   'no-date': first({ kept: alone(demo) }),

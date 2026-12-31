@@ -1,5 +1,5 @@
 import ContractPage from '@/contract/ContractPage';
-import { as, closed, confirmed, counts, dates, days, noDeputy, noneRead, said, setup, state, view, type Said } from '../answers/contract';
+import { as, closed, confirmed, counts, dates, days, leavesOpen, noDeputy, noneRead, said, setup, state, view, type Said } from '../answers/contract';
 import { Refused, served, type Answers } from '../served';
 
 const page = (over: { [K in keyof Said]?: Said[K] | Refused | undefined } & Answers = {}) => served({ at: '/plan/contract', answers: { ...said, ...over } }, ContractPage);
@@ -48,7 +48,7 @@ const kept = {
   'projects.documents': [],
   'reading.findings': [],
   'reading.questions': [],
-  'reading.written': { days: [], hijri: [] },
+  'reading.written': { days: [], hijri: [], open: [] },
   'reading.state': { ...noneRead, ai: noDeputy, counts: { ...counts, proposed: 0, confirmed: 3, corrected: 0, rejected: 0, findingsOpen: 0, questionsOpen: 0 } },
   'contract.propose': { ...said['contract.propose'], fees: [], vat: [], paymentPeriods: [] },
 };
@@ -84,6 +84,16 @@ export default {
   notAsked: page({ 'contract.propose': new Refused('INTERNAL_SERVER_ERROR', 500) }),
   /** The dates that it writes didn't come: the page says so, and stands. */
   notWritten: page({ 'reading.state': noneRead, 'reading.written': new Refused('INTERNAL_SERVER_ERROR', 500) }),
+  /** Two of its days can be read two ways, and one is a month without a day. */
+  open: page({ 'reading.state': { ...noneRead, ai: noDeputy }, 'reading.written': leavesOpen(said['reading.written']) }),
+  /** The same once some of it was kept. */
+  keptOpen: page({
+    'reading.findings': [],
+    'reading.questions': [],
+    'matters.questions': closed['matters.questions'],
+    'reading.state': { ...noneRead, ai: noDeputy, counts: { ...counts, proposed: 0, confirmed: 2, corrected: 0, rejected: 0, findingsOpen: 0, questionsOpen: 0 } },
+    'reading.written': leavesOpen(said['reading.written']),
+  }),
   /** Nobody to read with: its dates are gone through by hand. */
   noReader: page({ 'reading.state': { ...noneRead, ai: noDeputy } }),
   /** Some of them were kept, and nobody has looked for what the contract leaves out. */
@@ -102,7 +112,7 @@ export default {
     'contract.setup': { ...confirmed['contract.setup'], setup: { ...four, fee: { ...four.fee!, quote: null }, vat: { ...four.vat, quote: null }, payment: { ...four.payment!, clause: null, unit: 'working_days', quote: null }, confirmed: { by: 'Layla Haddad', on: '2027-03-04' } } } as Said['contract.setup'],
   }),
   /** The file has just come: its words are being taken out of it, then its dates stand while Deputy looks for the rest. */
-  arriving: page({ 'reading.state': { ...noneRead, documents: { parsed: 0, pending: 1 } }, 'reading.written': { days: [], hijri: [] } }),
+  arriving: page({ 'reading.state': { ...noneRead, documents: { parsed: 0, pending: 1 } }, 'reading.written': { days: [], hijri: [], open: [] } }),
   reading: page({ 'reading.state': { ...noneRead, run: { ...state.run!, status: 'running', step: 'extract' } } }),
   /** Its facts are found and can be checked, while the rest of the reading goes on. */
   found: page({ 'reading.state': { ...noneRead, run: { ...state.run!, status: 'running', step: 'issues' }, counts: { ...counts, proposed: 33, confirmed: 0, findingsOpen: 0, questionsOpen: 0 } } }),
@@ -114,7 +124,7 @@ export default {
   /** A second reading takes nothing away while it runs. */
   again: page({ 'reading.state': { ...state, run: { ...state.run!, status: 'running', step: 'extract' } } }),
   /** Dates in the Hijri calendar are said and never converted. */
-  hijri: page({ 'reading.state': noneRead, 'reading.written': { days: days.days.slice(0, 5), hijri: days.days.slice(5, 7).flatMap((d) => d.places.slice(0, 1)) } }),
+  hijri: page({ 'reading.state': noneRead, 'reading.written': { days: days.days.slice(0, 5), hijri: days.days.slice(5, 7).flatMap((d) => d.places.slice(0, 1)), open: [] } }),
   facts: page({ 'reading.state': { ...state, counts: { ...counts, proposed: 33, confirmed: 0 } } }),
   /** The co-manager settles points, and only reads what the project manager confirms. */
   coManager: page({ ...as({ myRole: 'co_manager' }), 'contract.setup': { ...setup, canConfirm: false }, 'dates.view': { ...dates, isProjectManager: false } }),

@@ -327,6 +327,9 @@ export const sourceDocument = pgTable('source_document', {
   pageKeys: text('page_keys').array().notNull().default(sql`'{}'`),
   fromAttachmentId: uuid('from_attachment_id'),
   signedCopyOf: uuid('signed_copy_of'),
+  /** How it writes a day in figures, as somebody said where it doesn't show that itself (0211): "05/06/2027" is 5 June or 6 May. */
+  dayOrder: text('day_order').$type<'day_first' | 'month_first'>(),
+  daysSaid: jsonb('days_said').$type<Record<string, string>>().notNull().default({}),
   ...versioned,
 });
 

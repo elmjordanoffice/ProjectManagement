@@ -25,8 +25,9 @@ import { z } from 'zod';
 import { requireManager } from '../access';
 import { clauseOf, currentFacts } from '../living/load';
 import { fault, log } from '../logger';
-import { forgetKept, hasKept, keptContract, openKeptContract } from '../newProject/files';
+import { forgetKept, hasKept, keptContract, openKeptContract, sayDate } from '../newProject/files';
 import { POSITION_GAP, todayIn } from '../plan/snapshot';
+import { dateAnswer, requireAsked } from '../reading/openDates';
 import { queueReading } from '../reading/shared';
 import { invite } from '../team/invite';
 import { orgProcedure, router } from '../trpc';
@@ -154,6 +155,15 @@ export const newProjectRouter = router({
   forget: orgProcedure.input(z.object({ file: z.uuid().nullable() })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
       await forgetKept(tx, input.file);
+      return keptContract(tx);
+    }),
+  ),
+
+  /** Says what a date is that it leaves open: "05/06/2027" is 5 June or 6 May. Returns what the contract says then. */
+  sayDate: orgProcedure.input(dateAnswer).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      requireAsked((await keptContract(tx))?.open ?? [], input);
+      await sayDate(tx, input);
       return keptContract(tx);
     }),
   ),

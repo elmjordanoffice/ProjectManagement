@@ -88,3 +88,49 @@ describe('a day written in figures', () => {
     expect(dateAppears('2028-03-31', ['Work ends on 03/31/2028.'])).toBe(true);
   });
 });
+
+/** A form that nobody thought of costs a line, and not a missed date. */
+describe('what looks like a date', () => {
+  const open = (text: string) => writtenDates(text).flatMap((d) => (d.open ? [[text.slice(...d.at), d.open]] : []));
+  const seen = (text: string) => writtenDates(text).map((d) => d.on ?? d.either ?? d.open ?? 'hijri');
+
+  it('is read where its parts are joined by dashes', () => {
+    expect(seen('Starts 3-Mar-2027, 03-MAR-2027 and 3-Mar-27; ends 30-November-2027.')).toEqual(['2027-03-03', '2027-03-03', '2027-03-03', '2027-11-30']);
+    expect(dateAppears('2027-03-03', ['Commencement date: 3-Mar-2027'])).toBe(true);
+    expect(seen('3-Mar-275 and 13-3-Marble')).toEqual([]);
+  });
+  it('is given as it is written where it is not read', () => {
+    for (const date of [
+      '3/Mar/2027', '3.Mar.2027', '3-Mar.-2027', "3 March '27", '3/Mar/27', 'the 3rd day of March 2027', '3rd day of March, in the year 2027', '2027 March 3', '2027, 3 March', 'March/3/2027',
+      '2027/03/05', '2027-3-5', '5 / 6 / 2027', '5/6/27', '05-06-27', '05.06.27', '3 من شهر مارس عام 2027', '3 مارس (آذار) 2027', '٢٠٢٧/٣/٥',
+    ])
+      expect([date, open(`Work starts on ${date}, as agreed.`)]).toEqual([date, [[date.replace(/^the /, ''), 'unread']]]);
+  });
+  it('says so where it is clear and there is no such day', () => {
+    for (const date of ['31/04/2027', '13/14/2027', '2027-02-30', '31 April 2027', 'February 30, 2027', '31-Apr-2027', '٣١/٠٤/٢٠٢٧']) expect([date, open(`Work starts on ${date}, as agreed.`)]).toEqual([date, [[date, 'no_such_day']]]);
+  });
+  it('is a month with no day where something is due in it', () => {
+    for (const [text, date] of [
+      ['The portal goes live by the end of June 2027.', 'end of June 2027'], ['It is handed over no later than end June 2027.', 'end June 2027'], ['Payment before the end of June, 2027.', 'end of June, 2027'],
+      ['The report is due by June 2027.', 'June 2027'], ['Training takes place during the month of June 2027.', 'June 2027'], ['Ready not later than Sept. 2027.', 'Sept. 2027'],
+      ['يُسلَّم التطبيق بنهاية يونيو 2027.', 'بنهاية يونيو 2027'], ['ينتهي العمل قبل نهاية شهر يونيو من عام 2027.', 'نهاية شهر يونيو من عام 2027'], ['يُقدَّم التقرير في موعد أقصاه يونيو ٢٠٢٧.', 'يونيو ٢٠٢٧'], ['تُعقد الدورة خلال شهر يونيو 2027.', 'يونيو 2027'],
+    ] as const)
+      expect([text, open(text)]).toEqual([text, [[date, 'no_day']]]);
+    // A day of that month is that day, and a Hijri month is in its own calendar.
+    expect(seen('Payment by 4 June 2027 and before June 5, 2027.')).toEqual(['2027-06-04', '2027-06-05']);
+    expect(seen('يُسلَّم قبل نهاية رمضان 1448.')).toEqual(['hijri']);
+  });
+  it('is no more than a line for each, and never one that is read already', () => {
+    expect(seen('M1: 17 January 2027. M2: 05/06/2027. M3: 3/Mar/2027. M4: 2027-06-05.')).toEqual(['2027-01-17', ['2027-06-05', '2027-05-06'], 'unread', '2027-06-05']);
+  });
+  it('is a Hijri date where its year or its month is', () => {
+    for (const date of ['1448/9/15', '15 رمضان سنة 1448', '30/02/1448', '1448/9/15هـ']) expect([date, seen(`يبدأ العمل في ${date}`)]).toEqual([date, ['hijri']]);
+  });
+  it('is no number, clause, telephone or amount', () => {
+    for (const text of [
+      'Under clause 12.4.21 and clause 3.3.27, read with 4.1.2.20', 'Version 1.2.27 of the portal', 'Call 011-234-5678, 050 123 4567 or 966-11-234-5678', 'The fee is SAR 1,800,000.00 or SAR 41.400.000', 'Tender No. 4417/12/2027 and CT-2027-03-118',
+      'ISO 9001:2015, 2027 and 2028', 'within 30 days of March 2027', 'March 2027 and the 15 clinics', 'The report for March 2027', 'Prices as published in June 2026', 'In May 12 people came', 'at most 24/7/365', '45/60/2027', 'from 10:30 to 12:45', '192.168.10.20', 'Rooms 3-4-5', 'The 2027 plan, section 4', 'A ratio of 1/2/3',
+    ])
+      expect([text, writtenDates(text).map((d) => text.slice(...d.at))]).toEqual([text, []]);
+  });
+});

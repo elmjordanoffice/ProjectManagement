@@ -9,24 +9,25 @@ import { randomUUID } from 'node:crypto';
 import { Hono, type Context as HonoContext } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { sql, withContext, type Db, type Tx } from '@almodeer/db';
-import { detectFormat, MAX_BYTES, parseDocument } from '@almodeer/documents';
+import { detectFormat, MAX_BYTES, parseDocument, type DayOrder } from '@almodeer/documents';
 import type { Env } from '../env';
 import { sha256, type FileStore } from '../files';
 import { log } from '../logger';
 import { titleFromFileName } from '../uploads';
+import { answered, saidOfFiles, type DateAnswer } from '../reading/openDates';
 import { contractSays, type ContractSays, type ReadFile } from './contract';
 
 /** The person's files for their next project here, with what they say. Null where there are none. */
 export async function keptContract(tx: Tx): Promise<ContractSays | null> {
   const files = (
-    await tx.execute<{ id: string; name: string; title: string; kind: ReadFile['kind']; language: ReadFile['language']; pages: number; passages: ReadFile['passages'] }>(
-      sql`select id, file_name as name, title, kind, language, page_count as pages, passages from new_project_file
+    await tx.execute<{ id: string; name: string; title: string; kind: ReadFile['kind']; language: ReadFile['language']; pages: number; text: string; passages: ReadFile['passages']; day_order: DayOrder | null; days_said: Record<string, string> }>(
+      sql`select id, file_name as name, title, kind, language, page_count as pages, text, passages, day_order, days_said from new_project_file
           where org_id = app.org_id() and person = app.user_id() order by kind, created_at, id`,
     )
   ).rows;
   if (files.length === 0) return null;
   const ours = (await tx.execute<{ name: string }>(sql`select name from organisation where id = app.org_id()`)).rows[0]!.name;
-  return contractSays(files, ours);
+  return contractSays(files, ours, saidOfFiles(files));
 }
 
 /** Whether there are any. */
@@ -42,6 +43,11 @@ export async function openKeptContract(tx: Tx): Promise<ContractSays | null> {
 /** Deletes one annex, or with null all of it. The contract goes with everything that came out of it, never alone. */
 export async function forgetKept(tx: Tx, file: string | null): Promise<void> {
   await tx.execute(file ? sql`delete from new_project_file where id = ${file} and kind = 'annex'` : sql`delete from new_project_file where org_id = app.org_id() and person = app.user_id()`);
+}
+
+/** Says what a date is that the contract leaves open: for all of it, and for what is added to it later. */
+export async function sayDate(tx: Tx, answer: DateAnswer): Promise<void> {
+  await tx.execute(sql`update new_project_file set ${answered(answer)} where org_id = app.org_id() and person = app.user_id()`);
 }
 
 interface Deps {

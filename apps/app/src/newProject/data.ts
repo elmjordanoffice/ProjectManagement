@@ -3,8 +3,10 @@
  * contract, and starting it (`project.ts`).
  */
 import { Platform } from 'react-native';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AppRouterOutputs } from '@almodeer/server/router';
+import { answerOf, inItsList, saysOf, useAnswered, type SaysDate } from '../contract/OpenDates';
 import { sendForm } from '../lib/send';
 import { errorCode, openOrg, useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
@@ -61,6 +63,26 @@ export function useKeeps(): (kept: KeptContract | null) => void {
     qc.setQueryData(trpc.newProject.kept.queryKey(), kept);
     qc.setQueryData(trpc.newProject.access.queryKey(), (was) => was && { ...was, contractWaits: !!kept });
   };
+}
+
+/** Says what a date of the kept contract is that its words leave open. The server answers with all that it says then. */
+export function useSaysKeptDate(): SaysDate {
+  const trpc = useTRPC();
+  const keeps = useKeeps();
+  const qc = useQueryClient();
+  const answered = useAnswered();
+  const [asked, setAsked] = useState<SaysDate['busy']>(null);
+  const say = useMutation(trpc.newProject.sayDate.mutationOptions({ onSuccess: keeps }));
+  return saysOf(
+    (date, on, at = inItsList(on)) => {
+      const was = qc.getQueryData(trpc.newProject.kept.queryKey());
+      setAsked({ written: date.written, on });
+      say.mutate(answerOf(date, on), { onSuccess: (now) => now && answered(was, now, at) });
+    },
+    asked,
+    say.isPending,
+    say.error,
+  );
 }
 
 /** Starts the project, and has it among the person's own before anybody opens it. */

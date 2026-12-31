@@ -23,10 +23,11 @@ import { ClauseSources } from '../clauses';
 import { deliverableNames } from '../deliverableNames';
 import { isReading, stepWords } from '../reading';
 import { useContract, useStartReading, type ContractData } from '../useContract';
-import type { Written } from '../written';
-import { nextWords, useWritten } from '../WrittenDates';
+import { useSaysDate } from '../OpenDates';
+import { namedIn, waitingOf, type OpenDate, type Written } from '../written';
+import { LeftOpen, nextWords, useWritten } from '../WrittenDates';
 import { WrittenLine } from '../WrittenLine';
-import { datesFirst, lastChecked, leftOut, type Kind, type OfKind, type Part } from './byKind';
+import { datesFirst, figuresOf, lastChecked, leftOut, type Kind, type OfKind, type Part } from './byKind';
 import { ChangeFact, LeaveOut } from './FactPanels';
 import { KeptFact, OpenFact } from './FactRow';
 import { KindFold } from './KindFold';
@@ -138,6 +139,11 @@ function Checking({ name, back, data, written, facts, adding }: { name: string; 
   const busy = isReading(data.state);
   const readOnly = !!project?.archivedOn;
 
+  // A day in figures is said beside the fact that takes it, and one that no fact takes stands by itself.
+  const figures = new Map(facts.flatMap((f) => (written && f.reviewStatus === 'proposed' ? [[f.id, figuresOf(written.open, f)] as const] : [])));
+  const taken = new Set([...figures.values()].map((d) => d?.written));
+  const byItself = (d: OpenDate) => !taken.has(d.written);
+  const saysDay = useSaysDate();
   const find = useFindClause();
   const say = async (these: readonly Fact[], verdict: Verdict, words: string | null) => {
     const kept: string[] = these.map((f) => f.id);
@@ -170,6 +176,8 @@ function Checking({ name, back, data, written, facts, adding }: { name: string; 
     today,
     facts: review,
     readOnly,
+    figures: figures.get(fact.id) ?? null,
+    says: { ...saysDay, say: (date: OpenDate, on: string) => saysDay.say(date, on, `fact:${fact.id}`) },
     now: fact.reviewStatus === 'proposed' ? null : (now[fact.id]?.words ?? null),
     onBack: () => {
       const { was } = now[fact.id] ?? {};
@@ -194,11 +202,13 @@ function Checking({ name, back, data, written, facts, adding }: { name: string; 
 
   const phone = layout === 'phone';
   const days = written?.days ?? [];
+  const named = written ? namedIn(written) : 0;
+  const open = !!written && waitingOf(written).some(byItself);
   // It says what is in the contract, and not how much there is to do about it.
   const says: Headline = !waits
     ? headlines.contract.checked(at)
-    : days.length
-      ? headlines.contract.names(at, { n: days.length })
+    : named
+      ? headlines.contract.names(at, { n: named })
       : written?.hijri.length
         ? headlines.newProject.hijri(at)
         : written && !dates
@@ -207,7 +217,7 @@ function Checking({ name, back, data, written, facts, adding }: { name: string; 
   const line = busy
     ? `${data.state.run ? stepWords(locale, data.state) : w.reading} ${data.state.stands ? w.again.keeps : contractPageWords(locale).waitFacts}`
     : waits
-      ? days.length ? nextWords(locale, today, days) : undefined
+      ? written && named ? nextWords(locale, today, written) : undefined
       : [last ? interpolate(w.checked, { date: slipDay(at, last) }) : null, points ? pluralise(locale, w.open, points) : null].filter(Boolean).join(' ');
   const together = dates?.together ?? [];
   const next = readOnly ? null : dates && together.length ? (
@@ -250,13 +260,14 @@ function Checking({ name, back, data, written, facts, adding }: { name: string; 
             )}
             {adding.said}
           </View>
-          {dates ? (
+          {dates || open ? (
             <View role="region" aria-label={w.dates.title} style={{ marginTop: phone ? 28 : 36 }}>
               <Words as="title" heading={2}>
                 {w.dates.title}
               </Words>
+              {written ? <LeftOpen written={written} today={today} says={readOnly ? null : saysDay} except={(d) => !byItself(d)} /> : null}
               {/* Once everything is checked, there is nothing to keep out of the way of. */}
-              <Group {...group(dates)} folds={waits > 0} />
+              {dates ? <Group {...group(dates)} folds={waits > 0} /> : null}
             </View>
           ) : null}
         </>

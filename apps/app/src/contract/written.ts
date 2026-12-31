@@ -3,12 +3,33 @@
  * which have passed, and the name a date can be kept under. Their words are the contract's own.
  */
 import type { AppRouterOutputs } from '@almodeer/server/router';
+import { contractPageWords, interpolate, pluralise, type Locale } from '@almodeer/i18n';
 import type { CalendarRowView } from '../living/data';
 import type { ClauseAt } from './clauses';
 
 export type Written = AppRouterOutputs['reading']['written'];
 export type WrittenDay = Written['days'][number];
 export type WrittenPlace = WrittenDay['places'][number];
+/** A date that the contract leaves open, as it writes it: "05/06/2027", or what looks like a date and isn't read. */
+export type OpenDate = Written['open'][number];
+
+/** Those that nobody has said yet. */
+export const waitingOf = ({ open }: Pick<Written, 'open'>): OpenDate[] => open.filter((d) => !d.on);
+
+/** How many still wait, and that one answer settles all that can be read two ways, before anybody gives it. */
+export function openWords(locale: Locale, waiting: readonly Pick<OpenDate, 'either'>[]): string[] {
+  const w = contractPageWords(locale).written.open;
+  const twoWays = waiting.filter((d) => d.either).length;
+  const noDay = waiting.length - twoWays;
+  const some = pluralise(locale, w.twoWays, twoWays);
+  return [
+    ...(twoWays ? [twoWays === 1 ? some : interpolate(twoWays === 2 ? w.settlesBoth : w.settlesAll, { some })] : []),
+    ...(noDay ? [pluralise(locale, w.noDay, noDay)] : []),
+  ].map((line) => `${line}.`);
+}
+
+/** How many dates it names: the days that are certain, and those that wait to be said. */
+export const namedIn = (written: Pick<Written, 'days' | 'open'>): number => written.days.length + waitingOf(written).length;
 
 /** Those still to come, the nearest first, and those that have passed, the latest first. */
 export function byDay(days: readonly WrittenDay[], today: string): { coming: WrittenDay[]; passed: WrittenDay[] } {
@@ -34,7 +55,7 @@ export function provenBy(days: readonly WrittenDay[], { occurrence: o, sourceLab
 /** What stands between a thing and its day, and says nothing of the thing: "is due on", "no later than", «في موعد أقصاه». */
 const BETWEEN = [
   /[\s:،,;–—-]+$/u,
-  /(?<![\p{L}\p{M}])(?:is|are|due|on|by|no|not|later|than|before|until|at|in|the|shall|will|must|take|takes|place|be|as|of|dated)$/iu,
+  /(?<![\p{L}\p{M}])(?:is|are|due|on|or|by|no|not|later|than|before|until|at|in|the|shall|will|must|take|takes|place|be|as|of|dated)$/iu,
   /(?<![\p{L}\p{M}])(?:في|بحلول|قبل|حتى|بتاريخ|يوم|موعد|موعده|موعدها|أقصاه|أقصاها|هو|هي|من|إلى)$/u,
 ];
 /** Who has to do it, before what they have to do: "The Supplier shall deliver the app", «يلتزم المورّد بتسليم التطبيق». */

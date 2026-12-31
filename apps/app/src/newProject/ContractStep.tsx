@@ -2,11 +2,14 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { approachName, firstContractWords, headlines, interpolate, pluralise } from '@almodeer/i18n';
 import { WayPicture } from '../approach/WayPicture';
-import { InItsWords, nextWords, WrittenDates, type SourceOf } from '../contract/WrittenDates';
+import { InItsWords, type SourceOf } from '../contract/InItsWords';
+import { nextWords, WrittenDates } from '../contract/WrittenDates';
 import { WrittenLine } from '../contract/WrittenLine';
 import { Act, Acts, Go, Heading, LargeThing, Panel, Row, Rows, useLook, usePage, Words, type Headline } from '../kit';
 import { isWeb } from '../ui/web';
+import { namedIn } from '../contract/written';
 import { ContractFiles, KeptHere } from './ContractFiles';
+import { useSaysKeptDate } from './data';
 import { clauseAt, sourceOfClause, type KeptContract } from './kept';
 import type { Rising } from './rising';
 import { useStart } from './start';
@@ -163,7 +166,8 @@ function Found({ kept, held }: { kept: KeptContract; held: boolean }) {
   const { today } = setup;
   const at = { locale, today };
   const sourceOf: SourceOf = (l, place) => sourceOfClause(l, clauseAt(kept, place));
-  const n = kept.days.length;
+  const says = useSaysKeptDate();
+  const n = namedIn(kept);
   const lone = kept.hijri.length;
   const phone = layout === 'phone';
   const beside = !phone && width >= BESIDE && n + lone > 0;
@@ -177,7 +181,7 @@ function Found({ kept, held }: { kept: KeptContract; held: boolean }) {
     </View>
   );
   const dates = n ? (
-    <WrittenDates written={{ days: kept.days, hijri: kept.hijri }} today={today} sourceOf={sourceOf} />
+    <WrittenDates written={kept} today={today} sourceOf={sourceOf} says={says} />
   ) : lone ? (
     <View>
       <Heading>{f.hijri.title}</Heading>
@@ -193,7 +197,7 @@ function Found({ kept, held }: { kept: KeptContract; held: boolean }) {
       <Top says={n ? headlines.contract.names(at, { n }) : lone ? headlines.newProject.hijri(at) : headlines.newProject.noDate(at)} days={kept.days} sourceOf={sourceOf}>
         {n ? (
           <>
-            <Words>{nextWords(locale, today, kept.days, sourceOf)}</Words>
+            <Words>{nextWords(locale, today, kept, sourceOf)}</Words>
             <Words tone="mute">{setup.deputy ? f.later : f.alone}</Words>
           </>
         ) : lone ? (

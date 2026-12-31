@@ -74,7 +74,8 @@ export function useStart(): Start {
 /** What was sent, once the project exists and there is no draft of it any more. */
 const goneOf = (key: DraftName) => (draftOf(key) ? null : sentOf(key));
 
-const filesOf = (kept: KeptContract) => kept.files.map(({ id }) => id).join(' ');
+/** What of the contract the details were filled from: its files, and what was said of the dates that it leaves open. */
+const saidIn = (kept: KeptContract) => [...kept.files.map(({ id }) => id), ...kept.open.flatMap(({ on }) => on ?? [])].join(' ');
 
 export function StartProvider({ setup, kept: held, children }: { setup: NewProjectSetup; kept: KeptContract | null; children: ReactNode }) {
   const { locale, m } = useLook();
@@ -103,8 +104,8 @@ export function StartProvider({ setup, kept: held, children }: { setup: NewProje
   const set = (patch: Partial<NewProjectForm>) => {
     if (!goneOf(key)) keepDraft(key, { ...now(), form: update(now().form, patch, codes) });
   };
-  // What the contract says of the project is put in once for its files: what the person clears or writes after that is theirs.
-  const files = kept ? filesOf(kept) : null;
+  // What the contract says of the project is put in once: what the person clears or writes after that is theirs.
+  const files = kept ? saidIn(kept) : null;
   useEffect(() => {
     if (!kept || files === now().filledBy || goneOf(key)) return;
     keepDraft(key, { ...now(), form: fillFromContract(now().form, kept.details, codes), filledBy: files });

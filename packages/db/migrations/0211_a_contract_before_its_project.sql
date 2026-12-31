@@ -24,6 +24,12 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
   select app.may_start_projects(app.org_id(), app.user_id())
 $$;
 
+-- "05/06/2027" is 5 June or 6 May. Where nothing in a contract shows which it writes, somebody who knows it says so once, and it is
+-- kept with each of its files: before its project exists and after. So is the day of what looks like a date and isn't read
+-- ("31/04/2027"), by how the contract writes it.
+alter table source_document add column day_order text check (day_order in ('day_first', 'month_first')), add column days_said jsonb not null default '{}' check (jsonb_typeof(days_said) = 'object');
+grant update (day_order, days_said) on source_document to almodeer_app;
+
 create table new_project_file (
   -- The document's own id once its project exists, so a second press finds the project that the first one made.
   id uuid primary key,
@@ -41,6 +47,8 @@ create table new_project_file (
   text text not null,
   page_starts integer[] not null,
   passages jsonb not null check (jsonb_typeof(passages) = 'array'),
+  day_order text check (day_order in ('day_first', 'month_first')),
+  days_said jsonb not null default '{}' check (jsonb_typeof(days_said) = 'object'),
   created_at timestamptz not null default now(),
   opened_at timestamptz not null default now(),
   foreign key (org_id, person) references membership(org_id, user_id) on delete cascade,
@@ -53,7 +61,7 @@ alter table new_project_file enable row level security;
 create policy new_project_file_own on new_project_file for all
   using (org_id = app.org_id() and person = app.user_id())
   with check (org_id = app.org_id() and person = app.user_id() and app.can_create_project() and starts_with(file_key, app.org_id()::text || '/'));
-grant select, insert, delete on new_project_file to almodeer_app;
+grant select, insert, delete, update (day_order, days_said) on new_project_file to almodeer_app;
 
 insert into file_key_column (table_name, column_name, json_key, is_array) values ('new_project_file', 'file_key', null, false);
 
@@ -140,8 +148,8 @@ begin
   if not exists (select 1 from public.project p where p.id = p_project and p.org_id = app.org_id() and p.created_by = app.user_id() and p.created_at = now()) then
     raise exception 'files go into a project with its making' using errcode = '42501';
   end if;
-  insert into public.source_document (id, org_id, project_id, kind, title, language, file_key, sha256, page_count, status, uploaded_by, file_name, file_size, parsed_at, created_at)
-  select f.id, f.org_id, p_project, f.kind, f.title, f.language, f.file_key, f.sha256, f.page_count, 'parsed', f.person, f.file_name, f.file_size, now(),
+  insert into public.source_document (id, org_id, project_id, kind, title, language, file_key, sha256, page_count, status, uploaded_by, file_name, file_size, day_order, days_said, parsed_at, created_at)
+  select f.id, f.org_id, p_project, f.kind, f.title, f.language, f.file_key, f.sha256, f.page_count, 'parsed', f.person, f.file_name, f.file_size, f.day_order, f.days_said, now(),
          now() - interval '1 millisecond' * row_number() over (order by f.kind desc, f.created_at desc, f.id desc)
   from public.new_project_file f where f.org_id = app.org_id() and f.person = app.user_id();
   get diagnostics v_moved = row_count;

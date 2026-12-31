@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { byKind, datesFirst, lastChecked, leftOut } from './byKind';
+import type { OpenDate } from '../written';
+import { byKind, datesFirst, figuresOf, lastChecked, leftOut } from './byKind';
 import type { Fact } from './useFacts';
 
 const fact = (id: string, kind: Fact['kind'], reviewStatus: Fact['reviewStatus'], over: Partial<Fact> = {}) => ({ id, kind, fields: {}, reviewStatus, needsConfirmation: null, reviewedOn: null, ...over }) as Fact;
@@ -31,6 +32,22 @@ describe('facts by what they are', () => {
     expect(dates!.all.map((f) => f.id)).toEqual(['start', 'release', 'live']);
     expect(rest.map((g) => [g.kind, g.all.map((f) => f.id)])).toEqual([['milestone', ['someday']], ['deliverable', ['design']], ['scope', ['scope']]]);
     expect(datesFirst([fact('scope', 'scope', 'proposed')]).dates).toBeNull();
+  });
+  it('that wait to have their day said stand before the other dates, and are not confirmed with them', () => {
+    const { dates } = datesFirst([
+      fact('start', 'milestone', 'proposed', { fields: { title: 'start', date: '2027-01-10', dateRule: null } } as Partial<Fact>),
+      fact('handover', 'milestone', 'proposed', { fields: { title: 'handover', date: null, dateRule: '05/06/2027' }, needsConfirmation: 'date_two_ways' } as Partial<Fact>),
+    ]);
+    expect(dates!.all.map((f) => f.id)).toEqual(['handover', 'start']);
+    expect(dates!.together.map((f) => f.id)).toEqual(['start']);
+  });
+  it('take their day from the figures in their own words, before it is said and after', () => {
+    const open = (written: string, passageId: string) => ({ written, because: 'two_ways', either: ['2027-06-05', '2027-05-06'], on: null, places: [{ passageId, sentence: `Due on ${written}.`, day: [7, 7 + written.length] }] }) as unknown as OpenDate;
+    const [first, second, elsewhere] = [open('05/06/2027', 'p1'), open('04/03/2028', 'p1'), open('07/08/2027', 'p2')];
+    const reads = (quote: string, dateRule: string | null) => ({ fields: { title: 'x', date: null, dateRule }, citations: [{ passageId: 'p1', quote }] }) as unknown as Fact;
+    expect(figuresOf([first, second, elsewhere], reads('from 05/06/2027 until 04/03/2028', '04/03/2028'))?.written).toBe('04/03/2028');
+    expect(figuresOf([first, second, elsewhere], reads('from 05/06/2027', null))?.written).toBe('05/06/2027');
+    expect(figuresOf([elsewhere], reads('by 07/08/2027', null))).toBeNull();
   });
   it('that were left out stand by themselves', () => expect(leftOut(facts).map((f) => f.id)).toEqual(['d']));
   it('know the day the last was checked', () => {

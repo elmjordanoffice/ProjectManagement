@@ -104,7 +104,7 @@ const stories: Stories = {
   contract: served({ at: '/plan/contract', answers: { ...said, ...closed, 'reading.state': { ...noneRead, ai: noDeputy }, 'contractPage.view': { ...view, shares: [] } } }, ContractPage),
   /** Where a project that was started a moment ago opens: with its contract, and without one. */
   begun: served({ at: '/plan/contract', answers: begun }, ContractPage),
-  begunBare: served({ at: '/plan/contract', answers: { ...begun, 'projects.documents': [], 'reading.written': { days: [], hijri: [] }, 'reading.findings': [], 'reading.questions': [], 'matters.questions': { ...closed['matters.questions'], questions: [] } } }, ContractPage),
+  begunBare: served({ at: '/plan/contract', answers: { ...begun, 'projects.documents': [], 'reading.written': { days: [], hijri: [], open: [] }, 'reading.findings': [], 'reading.questions': [], 'matters.questions': { ...closed['matters.questions'], questions: [] } } }, ContractPage),
   /** Stages, Reports and the Rehearsal room on a copy that has no Deputy: each says what a person does there. */
   stages: whole({
     facts: manages(() => ({ here: { space: 'report', page: 'stages' } })),

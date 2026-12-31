@@ -30,6 +30,7 @@ import { dayOrNone, projectClock } from '../plan/clock';
 import { answerQuestion, requireLatestReading, setFinding } from '../reading/answer';
 import { addFact, changeClauses, giveBack, LONGEST_FIELD, takeBack, takeIn, typedItem, type Stood } from '../reading/byHand';
 import { citationsFor, latestRun, queueReading, shownRun } from '../reading/shared';
+import { answerDate, dateAnswer, factsInFigures, requireAsked } from '../reading/openDates';
 import { keepDate, KEEP_AS, writtenIn } from '../reading/written';
 
 const projectInput = z.object({ projectId: z.uuid() });
@@ -114,6 +115,16 @@ export const readingRouter = router({
     }),
   ),
 
+  /** Says what a date is that the contract leaves open: "05/06/2027" is 5 June or 6 May, and one answer settles all that are written so. */
+  sayDate: orgProcedure.input(projectInput.extend({ answer: dateAnswer, was: z.string().nullable() })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      await requireManager(tx, input.projectId);
+      requireAsked((await writtenIn(tx, input.projectId)).open, input.answer);
+      await answerDate(tx, input.projectId, input.answer, input.was);
+      return writtenIn(tx, input.projectId);
+    }),
+  ),
+
   /** Keeps a date the contract writes as a fact of the project, checked by whoever keeps it, or says that it is none of the project's. */
   keepDate: orgProcedure
     .input(z.object({ projectId: z.uuid(), passageId: z.uuid(), on: z.iso.date(), as: z.enum(KEEP_AS), name: z.string().trim().max(300), owedBy: z.enum(SIDES).optional() }))
@@ -187,9 +198,16 @@ export const readingRouter = router({
       ).rows;
       const citations = await citationsFor(tx, 'contract_item', rows.map((r) => r.id));
       const clock = await projectClock(tx, input.projectId, ctx.config.ALMODEER_TODAY);
+      const inFigures = await factsInFigures(
+        tx,
+        input.projectId,
+        rows
+          .filter((r) => r.review_status === 'proposed')
+          .map((r) => ({ id: r.id, item: { kind: r.kind, fields: r.fields } as AnyItem, reason: r.needs_confirmation, quotes: (citations.get(r.id) ?? []).map((c) => ({ document_id: c.documentId, text: c.quote })) })),
+      );
       return rows.map((r) => ({
-        id: r.id, kind: r.kind, fields: r.fields, extractedFields: r.extracted_fields, origin: r.origin, reviewStatus: r.review_status,
-        needsConfirmation: r.needs_confirmation, rejectionReason: r.rejection_reason, note: r.review_note,
+        id: r.id, kind: r.kind, fields: inFigures.get(r.id)?.fields ?? r.fields, extractedFields: r.extracted_fields, origin: r.origin, reviewStatus: r.review_status,
+        needsConfirmation: inFigures.has(r.id) ? inFigures.get(r.id)!.look : r.needs_confirmation, rejectionReason: r.rejection_reason, note: r.review_note,
         reviewedOn: dayOrNone(clock, r.reviewed_at), version: r.version, citations: citations.get(r.id) ?? [],
         /** Who added it by hand, and the day; null for what was read. The name is null where the reader may not know it. */
         added: r.origin === 'manual' ? { by: r.adder, on: projectDayOf(clock, r.created_at) } : null,
@@ -230,6 +248,12 @@ export const readingRouter = router({
         return opened;
       }
       const note = input.note ?? null;
+      if (input.action === 'confirm' && item.review_status === 'proposed' && !typed) {
+        // A day that nobody has chosen between two isn't confirmed with the rest of the fact. The page shows it with no such button.
+        const quotes = (await citationsFor(tx, 'contract_item', [input.itemId])).get(input.itemId) ?? [];
+        const stands = await factsInFigures(tx, item.project_id, [{ id: input.itemId, item: { kind: item.kind, fields: item.fields } as AnyItem, reason: null, quotes: quotes.map((c) => ({ document_id: c.documentId, text: c.quote })) }]);
+        if (stands.get(input.itemId)?.look === 'date_two_ways') throw new TRPCError({ code: 'CONFLICT', message: 'changedElsewhere' });
+      }
       if (input.action === 'reject') {
         // What was typed keeps its changes while it is away, so that putting it back finds the same fact.
         const fields = typed ? sql`` : sql`fields = ${read}::jsonb, extracted_fields = null, `;

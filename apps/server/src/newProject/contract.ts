@@ -4,8 +4,9 @@
  * them plainly; and the clauses that speak of how the work is to run, which are shown where that is chosen and suggest nothing.
  */
 import { approachPassages, detailsInWords, type DetailInWords, type DetailsInWords } from '@almodeer/domain';
-import { writtenDates, type Passage } from '@almodeer/documents';
-import { datesIn, type WrittenDay, type WrittenPlace } from '../reading/written';
+import type { Passage } from '@almodeer/documents';
+import { datesSaid, NOTHING_SAID, ordersAmong, type DatesSaid } from '../reading/openDates';
+import { datesIn, type DatesWritten } from '../reading/written';
 
 export type FileKind = 'contract' | 'annex';
 /** Words of the contract, with the clause and the document they stand in. `text` is the whole clause, so that the quote can be read in it. */
@@ -19,13 +20,12 @@ export interface ReadFile {
   kind: FileKind;
   language: 'en' | 'ar';
   pages: number;
+  text: string;
   passages: readonly Passage[];
 }
 
-export interface ContractSays {
+export interface ContractSays extends DatesWritten {
   files: { id: string; name: string; kind: FileKind; pages: number; clauses: number }[];
-  days: WrittenDay[];
-  hijri: WrittenPlace[];
   /** The whole clause of every date, by its passage. */
   clauses: Record<string, string>;
   details: DetailsInWords;
@@ -46,28 +46,35 @@ function waysIn(files: readonly ReadFile[]): ContractWords[] {
     .map(({ passage, quote, document }) => ({ clause: passage.clause, quote, text: passage.text, document }));
 }
 
-/** `files` in the order they were added, the contract first. `ours` is the organisation that starts the project, which is never its own client. */
-export function contractSays(files: readonly ReadFile[], ours: string): ContractSays {
+/**
+ * `files` in the order they were added, the contract first. `ours` is the organisation that starts the project, which is never its own
+ * client. `answers` is what somebody said of the dates that the contract leaves open.
+ */
+export function contractSays(files: readonly ReadFile[], ours: string, answers: DatesSaid = NOTHING_SAID): ContractSays {
   const passages = files.flatMap((file) => file.passages.map((p) => ({ id: passageId(file, p), document_id: file.id, title: file.title, language: file.language, clause_ref: p.clauseRef, text: p.text })));
-  const { days, hijri } = datesIn(passages);
-  const dated = new Set([...days.flatMap((d) => d.places), ...hijri].map((place) => place.passageId));
+  const dates = datesIn(passages, answers);
+  const orders = ordersAmong(passages, answers.order);
+  const dated = new Set([...[...dates.days, ...dates.open].flatMap((d) => d.places), ...dates.hijri].map((place) => place.passageId));
   const details = detailsInWords(
     files.map((file) => ({
       title: file.title,
       kind: file.kind,
+      text: file.text,
       passages: file.passages.map((p) => ({
         clause: p.clauseRef,
         heading: p.heading,
         text: p.text,
-        days: writtenDates(p.text).flatMap((d) => (d.on ? [{ on: d.on, sentence: [d.start, d.end] as const, at: d.at }] : [])),
+        days: datesSaid(p.text, orders.get(file.id) ?? null, answers.days).flatMap(({ on, either, start, end, at }) => {
+          const [first, or] = either ?? [on];
+          return first ? [{ on: first, ...(or && { or }), sentence: [start, end] as const, at }] : [];
+        }),
       })),
     })),
     ours,
   );
   return {
     files: files.map(({ id, name, kind, pages, passages: all }) => ({ id, name, kind, pages, clauses: all.length })),
-    days,
-    hijri,
+    ...dates,
     clauses: Object.fromEntries(passages.flatMap((p) => (dated.has(p.id) ? [[p.id, p.text]] : []))),
     details,
     ways: waysIn(files),

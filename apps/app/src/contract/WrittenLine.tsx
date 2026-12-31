@@ -1,7 +1,7 @@
 import { firstContractWords, interpolate, isolate, joinList, pluralise, slipDay } from '@almodeer/i18n';
 import { DatesLine } from '../drawings';
 import { SourceSpot, useLook } from '../kit';
-import { inDocument, type SourceOf } from './WrittenDates';
+import { inDocument, type SourceOf } from './InItsWords';
 import { nameIn, type WrittenDay } from './written';
 
 /** The days that a contract writes, on the line of time: each named by the contract's own words where they are few enough, or else by its clause, which is a press away. */

@@ -210,9 +210,11 @@ describe('a contract that has no project yet goes, with its stored file,', () =>
 
 describe('starting the project', () => {
   it('moves the files in with their text and passages, under the ids they had, the contract first', async () => {
+    // Each is chosen by itself, so they have an order.
+    const chosen = (file: string, kind?: 'annex') => app.commitAs(U.yousef.id, ORG, (q) => keep(q, file, kind));
+    const contract = await chosen('a');
+    const annexes = [await chosen('b', 'annex'), await chosen('c', 'annex')];
     await app.as(U.yousef.id, ORG, async (q) => {
-      const contract = await keep(q, 'a');
-      const annexes = [await keep(q, 'b', 'annex'), await keep(q, 'c', 'annex')];
       expect(await hold(q, [...annexes, contract])).toBeNull();
       const project = await make(q, 'ZEB');
       expect(await move(q, project)).toBe(3);

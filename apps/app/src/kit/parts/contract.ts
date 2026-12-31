@@ -128,6 +128,8 @@ export interface Quoted {
 export interface QuoteProps {
   of: Quoted;
   source?: Source;
+  /** A quiet way that stands on the source's line, after it: "Read it as 2 May 2027 instead". */
+  way?: { words: string; said?: string; onPress: () => void; /** The press is still being answered. */ waiting?: boolean } | null;
 }
 
 /** `SourceCard`: the document's own words. Escape, or leaving it, gives the keyboard back. */

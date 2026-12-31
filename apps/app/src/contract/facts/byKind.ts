@@ -1,4 +1,5 @@
 /** The facts read from the project's files: the days they name first, since the plan rests on them, and the rest by what they are. */
+import type { OpenDate } from '../written';
 import type { Fact } from './useFacts';
 
 export type Kind = Fact['kind'];
@@ -34,14 +35,26 @@ export function dayOf({ fields }: Fact): string | null {
   return 'dueDate' in fields ? fields.dueDate : null;
 }
 
-/** What names a day, the earliest first, whichever kind it is, and what doesn't, by its kind. */
+/** Its day can be read two ways, and nobody has said which it is. */
+export const waitsForItsDay = (fact: Fact) => fact.reviewStatus === 'proposed' && fact.needsConfirmation === 'date_two_ways';
+
+/** The day in figures, among those the contract leaves open or did, that a fact takes its own from: it stands in the words the fact was read from. */
+export function figuresOf(open: readonly OpenDate[], { citations, fields }: Pick<Fact, 'citations' | 'fields'>): OpenDate | null {
+  const words = (d: OpenDate) => d.places.filter((p) => citations.some((c) => c.passageId === p.passageId && c.quote.includes(p.sentence.slice(...p.day)))).map((p) => p.sentence.slice(...p.day));
+  const those = open.filter((d) => d.either && words(d).length);
+  // While nobody has said which day it is, the fact holds the figures themselves.
+  const held = 'dateRule' in fields ? fields.dateRule : 'dueRule' in fields ? fields.dueRule : null;
+  return those.find((d) => held && words(d).includes(held)) ?? those[0] ?? null;
+}
+
+/** What names a day, those that wait to have theirs said and then the earliest first, whichever kind it is, and what doesn't, by its kind. */
 export function datesFirst(facts: readonly Fact[]): { dates: OfKind<'dates'> | null; rest: OfKind[] } {
   const dated = facts.flatMap((fact) => {
-    const on = dayOf(fact);
-    return on ? [{ fact, on }] : [];
+    const on = waitsForItsDay(fact) ? '' : dayOf(fact);
+    return on === null ? [] : [{ fact, on }];
   });
   const inOrder = dated.sort((a, b) => a.on.localeCompare(b.on)).map(({ fact }) => fact);
-  return { dates: partOf('dates', inOrder)[0] ?? null, rest: byKind(facts.filter((f) => !dayOf(f))) };
+  return { dates: partOf('dates', inOrder)[0] ?? null, rest: byKind(facts.filter((f) => !dated.some((d) => d.fact === f))) };
 }
 
 export const leftOut = (facts: readonly Fact[]): Fact[] => facts.filter((f) => f.reviewStatus === 'rejected');
