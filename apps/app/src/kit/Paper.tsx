@@ -1,19 +1,24 @@
 import { createContext, Fragment, useCallback, useContext, useEffect, useId, useMemo, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
-import { Platform, ScrollView, View, type ViewStyle } from 'react-native';
+import { Platform, ScrollView, View, type ViewProps, type ViewStyle } from 'react-native';
 import { interpolate, type Locale } from '@almodeer/i18n';
-import { BAR_GROWS, corners, type StyleName } from '@almodeer/tokens';
+import { BAR_GROWS, bandPad, corners, tilePlace, TILES_MOST, WIDE, type StyleName } from '@almodeer/tokens';
 import { Icon } from '../ui/Icon';
 import { CaretLeftIcon } from '../ui/icons';
 import { domProps, web } from '../ui/web';
-import { PageArea, usePageWidth } from './Page';
+import { PageArea, type Page } from './Page';
 import { slides } from './frame/useAside';
 import { useScroller } from './frame/FrameTop';
 import { PIECE, TOP_BAR, TopBar, useHeadGrowth } from './frame/TopBar';
 import { PageInFrameContext, useKeptClear } from './frame/room';
 import { Fade } from './Fade';
-import { Ground } from './Ground';
+import { Ground, useGround } from './Ground';
+import { Veil } from './frame/Glass';
 import type { Way } from './hand';
-import { Speaks, useLook } from './look';
+import { Speaks, useLook, type Look } from './look';
+import { PageGround } from './PageGround';
+import { AsPage } from './tiles/look';
+import { useHeadRoom } from './tiles/TilePage';
+import { useRealWidth } from './tiles/useRealWidth';
 import { APART, settleNotes, type NotePlace } from './notes';
 import { BackTo } from './parts/BackTo';
 import { Target } from './Target';
@@ -31,7 +36,9 @@ const WITH_NOTES = 1000;
 /** Under this width of the sheet its outline gives up its room, and the page shows it as a list that opens. */
 const LEAST = 600;
 /** The line at the head of the page, and what is left of it once the page has scrolled. */
-const HEAD = { height: 76, under: 20 } as const;
+const HEAD = { height: 73, under: 13 } as const;
+/** A name longer than this has the next size, so that its line has room for what stands beside it. */
+const LONG = { desktop: 32, other: 16 };
 /** A card's room above and below its words. */
 const CARD = { above: 15, below: 14 };
 
@@ -112,22 +119,41 @@ export function useSheet(): SheetPlace {
 }
 
 /**
- * A page where a document is the thing. The sheet its reader gets lies on a quiet ground, starting where a brief's
- * large thing starts; what is said about it stands beside it. A phone shows the sheet alone, from edge to edge.
+ * A page where a document is the thing. The sheet its reader gets lies on the ground every page has, under the head every
+ * page has, and starts at the same edge; what is said about it stands beside it. A phone shows the sheet alone, from edge to edge.
  */
-export function Paper({ name, state, steps, version, back, end, outline, language, label, above, below, aside: says, after = false, stored = false, across = false, follows = false, foot, footAlone = false, alone = false, scrollRef, onScroll, children }: PaperProps) {
-  const { c, columns, dir, layout, lift, locale, scale } = useLook();
+export function Paper(props: PaperProps) {
+  const look = useLook();
+  return (
+    <PageGround>
+      <OnGround {...props} page={look} />
+    </PageGround>
+  );
+}
+
+function OnGround({ name, state, steps, version, back, end, outline, language, label, above, below, aside: says, after = false, stored = false, across = false, follows = false, foot, footAlone = false, alone = false, scrollRef, onScroll, page: own, children }: PaperProps & { /** The look of a page of its own, which the sheet and what stands beside it keep. */ page: Look }) {
+  const { dir, layout, locale, scale, window, frame: bars } = useLook();
+  const { c, columns, lift } = own;
   // With larger letters the page's one line takes two, and nothing in it is cut.
   const large = scale > 1.4;
-  const { page, measure } = usePageWidth();
+  const phone = layout === 'phone';
+  const { sides } = useHeadRoom();
+  // Its edge is the tiles' own, but for a page that somebody has without the app round it.
+  const edges = alone || phone ? columns : tilePlace[bars];
+  const inset = alone || phone ? 0 : Math.min(8, Math.max(0, (window.width - edges.start - edges.end - TILES_MOST) / 2));
+  const [start, far] = [alone ? columns.end : edges.start + inset, edges.end + inset];
+  const { width, ...measured } = useRealWidth(window.width - start - far);
+  const page = useMemo<Page>(() => ({ width, wide: width / scale >= WIDE, pad: bandPad[layout] }), [width, scale, layout]);
   const scroller = useScroller(scrollRef);
+  const ground = useGround();
   const frame = useContext(PageInFrameContext);
   const dock = footAlone ? null : frame.dock;
   const kept = useKeptClear();
   const [bar, setBar] = useState(TOP_BAR);
   const [notes, setNotes] = useState<Record<string, NotePlace>>({});
   const [covered, setCovered] = useState<Covered | null>(null);
-  const phone = layout === 'phone';
+  /** The sheet passes under the line at the head now, which gets its veil then. */
+  const [passes, setPasses] = useState(false);
   const inside = INSIDE[layout];
   const beside = !phone && !across && (!alone || !!says) && page.width >= WITH_NOTES;
   const aside = typeof says === 'function' ? says(beside) : says;
@@ -167,11 +193,12 @@ export function Paper({ name, state, steps, version, back, end, outline, languag
   ) : phone ? (
     <TopBar back={back ? <PhoneBack {...back} /> : null} head={<PaperHead name={name} state={state} />} end={end} height={bar} onHeight={setBar} within />
   ) : (
-    <Ground of="quiet" style={web({ position: 'sticky', top: -HEAD.under, zIndex: 12 })}>
-      <View {...slides} style={{ paddingStart: columns.start, paddingEnd: columns.end, direction: dir }}>
-        <View style={{ width: '100%', maxWidth: sheet + taken, alignSelf: 'center', minHeight: HEAD.height, paddingTop: 32, flexDirection: 'row', alignItems: 'center', columnGap: layout === 'desktop' ? 20 : 12, ...(large ? { flexWrap: 'wrap', rowGap: 4, paddingBottom: 8 } : null) }}>
+    <View style={web({ position: 'sticky', top: -HEAD.under, zIndex: 12 })}>
+      {passes ? <Veil ground={ground} height={HEAD.height} /> : null}
+      <View {...slides} style={{ paddingStart: start + sides, paddingEnd: far + sides, direction: dir }}>
+        <View style={{ width: '100%', minHeight: HEAD.height, paddingTop: 17, flexDirection: 'row', alignItems: 'center', columnGap: layout === 'desktop' ? 20 : 12, ...(large ? { flexWrap: 'wrap', rowGap: 4, paddingBottom: 8 } : null) }}>
           {back ? <BackTo {...back} /> : null}
-          <Words as="name" heading={1} landing record="longer" style={{ flexShrink: 1 }}>
+          <Words as={name.length > LONG[layout === 'desktop' ? 'desktop' : 'other'] ? 'title' : 'lead'} heading={1} landing record="longer" style={{ flexShrink: 1 }}>
             {name}
           </Words>
           {version}
@@ -185,49 +212,51 @@ export function Paper({ name, state, steps, version, back, end, outline, languag
           {end ? <View style={{ marginStart: 'auto', maxWidth: '100%', flexDirection: 'row', alignItems: 'center', columnGap: 20, ...(large ? { flexWrap: 'wrap', rowGap: 8 } : null) }}>{end}</View> : null}
         </View>
       </View>
-    </Ground>
+    </View>
   );
   return (
     <PageArea page={page}>
       {/* In the app the frame's main region holds the page; a page that somebody has alone is all there is. */}
-      <Ground of="quiet" role={alone ? 'main' : undefined} style={{ flex: 1, direction: dir }}>
-        {phone && !alone ? line : null}
-        <ScrollView ref={scroller} onScroll={onScroll} scrollEventThrottle={60} stickyHeaderIndices={phone || alone || Platform.OS === 'web' ? undefined : [0]} style={[{ flex: 1 }, kept, phone && !alone ? web({ scrollPaddingTop: bar + 16 }) : null]} contentContainerStyle={{ paddingTop: phone && !alone ? bar : 0, paddingBottom: phone ? (foot || dock ? 120 : 40) : 96 }}>
+      <View role={alone ? 'main' : undefined} style={{ flex: 1, direction: dir }}>
+        {phone && !alone ? <AsPage look={own}>{line}</AsPage> : null}
+        <ScrollView ref={scroller} onScroll={(e) => { setPasses(e.nativeEvent.contentOffset.y > HEAD.under); onScroll?.(); }} scrollEventThrottle={60} stickyHeaderIndices={phone || alone || Platform.OS === 'web' ? undefined : [0]} style={[{ flex: 1 }, kept, phone && !alone ? web({ scrollPaddingTop: bar + 16 }) : null]} contentContainerStyle={{ paddingTop: phone && !alone ? bar : 0, paddingBottom: phone ? (foot || dock ? 120 : 40) : 96 }}>
           {phone && !alone ? null : line}
-          <View {...slides} style={phone ? null : { marginTop: 20, paddingStart: alone ? columns.end : columns.start, paddingEnd: columns.end }}>
-            <View onLayout={phone ? undefined : measure}>
-              <View style={{ alignSelf: 'center', flexDirection: 'row', columnGap: gap }}>
-                {outlined ? (
-                  <View style={[{ width: OUTLINE, alignSelf: 'flex-start' }, web({ position: 'sticky', top: HEAD.height, maxHeight: `calc(100vh - ${HEAD.height + 24}px)`, overflowY: 'auto', scrollbarWidth: 'none' })]}>{outline}</View>
-                ) : null}
-                {/* Its notes stand over the column's own room, so whatever is under them takes no press. */}
-                <View style={{ width: sheet, zIndex: 1 }}>
-                  {over ? <View style={phone ? { paddingTop: 4, paddingBottom: 16, paddingHorizontal: inside } : { marginBottom: 20 }}>{over}</View> : null}
-                  {aside && !beside && !after ? <View style={phone ? { paddingTop: 12, paddingBottom: 28, paddingHorizontal: inside } : { marginBottom: 28 }}>{aside}</View> : null}
-                  <Ground
-                    of={stored || across ? 'quiet' : 'raised'}
-                    onLayout={(e) => setFrom(e.nativeEvent.layout.y)}
-                    role="article"
-                    aria-label={label ?? name}
-                    {...domProps({ lang: speaks, dir: speaks === 'ar' ? 'rtl' : 'ltr' })}
-                    style={[
-                      { direction: speaks === 'ar' ? 'rtl' : 'ltr' },
-                      { paddingHorizontal: margin },
-                      stored || across ? null : { paddingTop: phone ? 28 : 56, paddingBottom: phone ? 32 : 64 },
-                      across ? null : phone ? { borderTopWidth: over || (aside && !after) || alone ? 1 : 0, borderBottomWidth: 1, borderColor: c.hair } : stored ? null : { borderRadius: 4, boxShadow: lift },
-                    ]}
-                  >
-                    <SheetContext.Provider value={place}>
-                      <Speaks language={speaks}>{children}</Speaks>
-                    </SheetContext.Provider>
-                  </Ground>
-                  {below ? <View style={{ paddingTop: 20, paddingHorizontal: phone ? inside : 0 }}>{below}</View> : null}
-                  {aside && !beside && after ? <View style={{ paddingTop: phone ? 28 : 32, paddingHorizontal: phone ? inside : 0 }}>{aside}</View> : null}
+          <AsPage look={own}>
+            <View {...slides} style={phone ? null : { marginTop: 12, paddingStart: start, paddingEnd: far }}>
+              <View {...(phone ? null : measured)}>
+                <View style={{ alignSelf: alone || phone ? 'center' : 'flex-start', flexDirection: 'row', columnGap: gap }}>
+                  {outlined ? (
+                    <View style={[{ width: OUTLINE, alignSelf: 'flex-start' }, web({ position: 'sticky', top: HEAD.height, maxHeight: `calc(100vh - ${HEAD.height + 24}px)`, overflowY: 'auto', scrollbarWidth: 'none' })]}>{outline}</View>
+                  ) : null}
+                  {/* Its notes stand over the column's own room, so whatever is under them takes no press. */}
+                  <View style={{ width: sheet, zIndex: 1 }}>
+                    {over ? <View style={phone ? { paddingTop: 4, paddingBottom: 16, paddingHorizontal: inside } : { marginBottom: 20 }}>{over}</View> : null}
+                    {aside && !beside && !after ? <View style={phone ? { paddingTop: 12, paddingBottom: 28, paddingHorizontal: inside } : { marginBottom: 28 }}>{aside}</View> : null}
+                    <Sheet
+                      none={stored || across}
+                      onLayout={(e) => setFrom(e.nativeEvent.layout.y)}
+                      role="article"
+                      aria-label={label ?? name}
+                      {...domProps({ lang: speaks, dir: speaks === 'ar' ? 'rtl' : 'ltr' })}
+                      style={[
+                        { direction: speaks === 'ar' ? 'rtl' : 'ltr' },
+                        { paddingHorizontal: margin },
+                        stored || across ? null : { paddingTop: phone ? 28 : 56, paddingBottom: phone ? 32 : 64 },
+                        across ? null : phone ? { borderTopWidth: over || (aside && !after) || alone ? 1 : 0, borderBottomWidth: 1, borderColor: c.hair } : stored ? null : { borderRadius: 4, boxShadow: lift },
+                      ]}
+                    >
+                      <SheetContext.Provider value={place}>
+                        <Speaks language={speaks}>{children}</Speaks>
+                      </SheetContext.Provider>
+                    </Sheet>
+                    {below ? <View style={{ paddingTop: 20, paddingHorizontal: phone ? inside : 0 }}>{below}</View> : null}
+                    {aside && !beside && after ? <View style={{ paddingTop: phone ? 28 : 32, paddingHorizontal: phone ? inside : 0 }}>{aside}</View> : null}
+                  </View>
+                  {beside ? <View style={{ width: NOTES, paddingTop: aside ? 4 : 0 }}>{!aside ? null : follows ? <View style={web({ position: 'sticky', top: alone ? 24 : HEAD.height + 4 })}>{aside}</View> : <Head from={4 - from} put={put} drop={drop}>{aside}</Head>}</View> : null}
                 </View>
-                {beside ? <View style={{ width: NOTES, paddingTop: aside ? 4 : 0 }}>{!aside ? null : follows ? <View style={web({ position: 'sticky', top: alone ? 24 : HEAD.height + 4 })}>{aside}</View> : <Head from={4 - from} put={put} drop={drop}>{aside}</Head>}</View> : null}
               </View>
             </View>
-          </View>
+          </AsPage>
         </ScrollView>
         {/* The sheet passes out of sight before the foot, and none of its words show beside it. */}
         {phone && (foot || dock) ? (
@@ -241,9 +270,14 @@ export function Paper({ name, state, steps, version, back, end, outline, languag
             {dock}
           </View>
         ) : null}
-      </Ground>
+      </View>
     </PageArea>
   );
+}
+
+/** The sheet's own white. The pages of a stored file, and sheets beside each other, bring theirs. */
+function Sheet({ none, ...rest }: ViewProps & { none: boolean }) {
+  return none ? <View {...rest} /> : <Ground of="raised" {...rest} />;
 }
 
 /** What stands at the head of the column keeps its room there, as a note does. */
@@ -436,9 +470,9 @@ export function Beside({ note, part, as }: { note: PartNote; part: number; /** W
               <View onLayout={(e) => setHeight(Math.ceil(e.nativeEvent.layout.height))}>{note.words}</View>
             </Ground>
           ) : (
-            <Ground key="note" of="quiet" onLayout={(e) => setHeight(Math.ceil(e.nativeEvent.layout.height))} style={open ? [{ opacity: 0 }, web({ visibility: 'hidden' })] : null}>
+            <View key="note" onLayout={(e) => setHeight(Math.ceil(e.nativeEvent.layout.height))} style={open ? [{ opacity: 0 }, web({ visibility: 'hidden' })] : null}>
               {note.words}
-            </Ground>
+            </View>
           )}
           {note.over ? (
             <Ground

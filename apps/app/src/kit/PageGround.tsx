@@ -29,7 +29,7 @@ function Lit({ children }: { children: ReactNode }) {
   return (
     <View style={{ flex: 1, backgroundColor: under, direction: dir }}>
       {light ? <View aria-hidden pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, start: 0, end: 0, backgroundImage: light }} /> : null}
-      <PageItself>{children}</PageItself>
+      <PageItself colour={under}>{children}</PageItself>
     </View>
   );
 }

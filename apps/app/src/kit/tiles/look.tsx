@@ -60,6 +60,15 @@ export function TileLetters({ children }: { children: ReactNode }) {
   );
 }
 
+/** What stands on a page's ground and isn't a tile: a sheet of paper keeps the letters and the colours a page of its own has. `look`: the page's. */
+export function AsPage({ look, children }: { look: Look; children: ReactNode }) {
+  return (
+    <LookAs look={look}>
+      <TileContext.Provider value={null}>{children}</TileContext.Provider>
+    </LookAs>
+  );
+}
+
 /** What floats over a page of tiles, a menu, a panel or a sheet, stands on glass and not on the tile it was opened from. */
 export function OffTile({ children }: { children: ReactNode }) {
   const look = useLook();

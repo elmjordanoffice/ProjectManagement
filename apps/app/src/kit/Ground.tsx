@@ -1,24 +1,24 @@
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { View, type ViewProps } from 'react-native';
 import type { Role } from '@almodeer/tokens';
 import { useLook } from './look';
-import { useInTile } from './tiles/look';
 
 export type GroundRole = Extract<Role, 'paper' | 'quiet' | 'raised'>;
 
-const GroundContext = createContext<GroundRole | 'glass' | 'under'>('paper');
+/** A role, glass, or the colour the page itself has under its tiles. */
+const GroundContext = createContext<GroundRole | 'glass' | { page: string }>('paper');
 
 /** The colour of what the words here stand on: the patch under a drawing's label, and the inside of an outlined diamond. In glass it is no colour, so that the glass isn't covered. */
 export function useGround(): string {
   const { c } = useLook();
   const ground = useContext(GroundContext);
-  const under = useInTile()?.under;
-  return ground === 'glass' ? 'transparent' : ground === 'under' ? (under ?? c.paper) : c[ground];
+  return ground === 'glass' ? 'transparent' : typeof ground === 'object' ? ground.page : c[ground];
 }
 
 /** Tells what stands on the page itself, between its tiles, that it does. */
-export function PageItself({ children }: { children: ReactNode }) {
-  return <GroundContext.Provider value="under">{children}</GroundContext.Provider>;
+export function PageItself({ colour, children }: { colour: string; children: ReactNode }) {
+  const ground = useMemo(() => ({ page: colour }), [colour]);
+  return <GroundContext.Provider value={ground}>{children}</GroundContext.Provider>;
 }
 
 /** Tells the drawings in a pane that they stand on glass. */
