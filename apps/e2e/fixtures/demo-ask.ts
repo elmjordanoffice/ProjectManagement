@@ -78,7 +78,7 @@ export const ASK_FIXTURES: Record<string, AskFixture> = {
       ],
     },
   },
-  // Q10, Hana: a forecast is not in the records; code names the page that holds it.
+  // Q10, Layla: a forecast is not in the records; code names the page that holds it, or, as Hana, the day a finished project was done.
   'When will the app most likely finish?': { terms: ['finish', 'forecast', 'موعد الانتهاء'], answer: { refused: 'outside_records', place: 'forecast' } },
   // Q11, Hana: an answer that is not one at all, as a broken reply would be, so the screen review shows Deputy failing.
   'Which clause covers the warranty?': { terms: ['warranty', 'الضمان'], answer: 'unusable' },

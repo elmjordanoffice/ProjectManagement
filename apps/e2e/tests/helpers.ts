@@ -54,6 +54,8 @@ export async function expectDemo(where: Page | Locator): Promise<void> {
   await where.getByRole('button', { name: 'Demo, written by hand', exact: true }).first().click();
   const said = page.getByRole('dialog', { name: 'Demo', exact: true });
   await expect(said).toContainText('Written by hand for this demo, not by Deputy’s AI.');
+  // It is seen: nothing stands over it, whatever the mark stands in.
+  await said.click({ trial: true });
   await page.keyboard.press('Escape');
   await expect(said).toHaveCount(0);
 }

@@ -196,6 +196,10 @@ describe('the sponsor’s one page', () => {
     expect(plain(cost(ar).value.text)).toBe('من 3.63 إلى 3.91 مليون ريال');
     expect(plain(cost(en).note!.text)).toBe('The budget is SAR 3.6 million. By 28 February SAR 406,500 was spent for work worth SAR 374,400.');
     expect(plain(cost(ar).note!.text)).toMatch(/^الميزانية 3\.6 مليون ريال\. /);
+    // The larger reports also say what each riyal of work has cost.
+    const [monthly, itsArabic] = (['en', 'ar'] as const).map((locale) => paper({ ...sponsorSample(), reportKind: 'monthly' }, locale));
+    expect(plain(cost(monthly!).note!.text)).toBe('The budget is SAR 3.6 million. By 28 February SAR 406,500 was spent for work worth SAR 374,400. SAR 1 of work has cost SAR 1.09.');
+    expect(plain(cost(itsArabic!).note!.text)).toBe('الميزانية 3.6 مليون ريال. أُنفق حتى 28 فبراير 406,500 ريال مقابل عمل قيمته 374,400 ريال. كلّف كل ريال من العمل 1.09 ريال.');
     // Rounded, each amount still opens as the figure that it stands for.
     const marks = (words: PaperWords) => words.marks!.map((m) => [m.id, plain(words.text.slice(m.start, m.end))]);
     for (const p of [en, ar]) expect(marks(cost(p).value)).toEqual([['budget.as_budgeted', '3.63'], ['budget.forecast', '3.91']]);
