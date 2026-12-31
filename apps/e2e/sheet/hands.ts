@@ -1,18 +1,23 @@
 /** The checks of a page that has one thing in hand: what is answered leaves, all else stays to be read, and the next one takes its place. */
 import type { Locator, Page } from '@playwright/test';
+import { crossing, type Box, type Goes } from '../../app/src/today/hand/ways.ts';
+import { boxes } from './boxes.ts';
 import { hold, nothingLeft, pick, settle, step, type Check, type Lang } from './held.ts';
 
-/** What is in hand, by its first words, and what else of the page is there, each with how strong it is itself. */
+/** What is in hand, by its first words, and what else of the page is there, each with where it stands and how strong it is itself. */
 const now = (page: Page) =>
   page.evaluate(() => {
     const kept = [...document.querySelectorAll<HTMLElement>('#main [data-kept]')].filter((node) => !node.closest('[data-flight]'));
     const seen = (node: HTMLElement) => (getComputedStyle(node).display === 'contents' ? (node.firstElementChild as HTMLElement | null) : node);
+    // A button that comes to lie under the pointer takes its colour by the real clock, and nothing moves by that.
+    const coloured = (one: Animation) => one instanceof CSSTransition && /color$/.test(one.transitionProperty);
+    const placed = (node: HTMLElement) => (({ left: l, top: t, right: r, bottom: b }) => ({ l, t, r, b }))(node.getBoundingClientRect());
     const { left: x, top: y, width, height } = document.querySelector('#main [data-testid="tile-lead"]')?.getBoundingClientRect() ?? new DOMRect();
     return {
       says: document.querySelector('#main [data-testid="tile-lead"] [role="heading"]')?.textContent ?? null,
-      others: kept.flatMap((node) => (node.dataset.as === 'hand' || !seen(node) ? [] : [{ id: `${node.dataset.as} ${node.dataset.kept}`, strong: Number(getComputedStyle(seen(node)!).opacity) }])),
+      others: kept.flatMap((node) => (node.dataset.as === 'hand' || !seen(node) ? [] : [{ id: `${node.dataset.as} ${node.dataset.kept}`, strong: Number(getComputedStyle(seen(node)!).opacity), box: placed(seen(node)!) }])),
       at: { x, y, width, height },
-      moves: document.getAnimations().some((one) => !!(one.effect as KeyframeEffect | null)?.target?.closest('#main [data-kept], #main [data-flight]')),
+      moves: document.getAnimations().some((one) => !coloured(one) && !!(one.effect as KeyframeEffect | null)?.target?.closest('#main [data-kept], #main [data-flight]')),
     };
   });
 type Now = Awaited<ReturnType<typeof now>>;
@@ -59,22 +64,45 @@ const atRest = (page: Page) =>
 /** Within this many frames all of it is over: 350 thousandths of a second. */
 const LAST = 21;
 
+/** What a press sets going, seen in every frame from the first until the page is at rest: whole boxes, each with its own words. */
+async function inWholeBoxes(page: Page): Promise<string | null> {
+  for (let frame = 0; frame <= LAST; frame += 1) {
+    const wrong = await boxes(page);
+    if (wrong) return `frame ${frame}: ${wrong}`;
+    await step(page);
+  }
+  return null;
+}
+
+/** The tiles that would have to go through another, or over what is in hand, to get where they stand now. They come up there instead. */
+function crossed(was: Now, last: Now): Set<string> {
+  const tiles = (one: Now) => one.others.filter(({ id }) => id.startsWith('tile '));
+  const before = new Map(tiles(was).map(({ id, box }) => [id, box]));
+  const place = ({ at: { x, y, width, height } }: Now): Box => ({ l: x, t: y, r: x + width, b: y + height });
+  return crossing(new Map(tiles(last).map(({ id, box }): [string, Goes] => [id, [before.get(id) ?? box, box]])), [place(was), place(last)]);
+}
+
 async function goesOn(page: Page, was: Now): Promise<string | null> {
   const stays = new Set(was.others.map(({ id }) => id));
+  const faint = new Map<string, string>();
   const first = await now(page);
   const seen: number[] = [];
   if (!first.moves) return 'nothing moves';
   for (let frame = 0; frame <= LAST; frame += 1) {
     const { says, others, at } = await now(page);
     if (says !== first.says) return `frame ${frame}: something else is in hand`;
-    const faint = others.find(({ id, strong }) => stays.has(id) && strong < 1);
-    if (faint) return `frame ${frame}: “${faint.id}”, which stays, is ${faint.strong.toFixed(2)} strong`;
+    for (const { id, strong } of others) if (stays.has(id) && strong < 1 && !faint.has(id)) faint.set(id, `frame ${frame}: “${id}”, which stays, is ${strong.toFixed(2)} strong`);
+    const wrong = await boxes(page);
+    if (wrong) return `frame ${frame}: ${wrong}`;
     if (frame % 3 === 0) seen.push(await reads(page, at));
     await step(page);
   }
   await step(page);
   const last = await now(page);
   if (last.moves || !(await atRest(page))) return 'it isn’t over after 0.35 seconds';
+  const may = crossed(was, last);
+  const fades = [...faint].find(([id]) => !may.has(id));
+  if (fades) return fades[1];
   const least = Math.min(...seen);
   // Against what was there or what has come, whichever is less to read: the bars of a drawing are as light as words, and many more points.
   return least < Math.min(seen[0]!, await reads(page, last.at)) * 0.2 ? `frame ${seen.indexOf(least) * 3}: there is all but nothing to read in the place of what is in hand` : null;
@@ -196,9 +224,12 @@ const unread: Check['run'] = async (page, lang) => {
 const brought: Check['run'] = async (page, lang) => {
   await ready(page);
   const was = await now(page);
+  await hold(page);
   await main(page).locator('[data-as="line"]').last().click();
   await begun(page, was);
-  await page.waitForTimeout(500);
+  const wrong = await inWholeBoxes(page);
+  if (wrong) return wrong;
+  await settle(page);
   const hand = main(page).getByTestId('tile-lead');
   if ((await now(page)).says !== pick(lang, 'How did this decision turn out?', 'كيف كانت نتيجة هذا القرار؟')) return `“${(await now(page)).says}” is in hand`;
   if ((await hand.locator('[data-answer]').count()) !== 4) return 'it hasn’t its four answers';
@@ -256,6 +287,21 @@ const sponsor = inTurn(
   'Fewer calls to the hospital’s desk',
 );
 
+/** On All my projects what was asked keeps its place: its tile grows by what is said, and what stood beside the button goes where that was. */
+const across: Check['run'] = async (page, lang) => {
+  await ready(page);
+  await hold(page);
+  await go(page).click();
+  await undo(page, lang).waitFor();
+  const asked = await inWholeBoxes(page);
+  if (asked) return asked;
+  await settle(page);
+  await undo(page, lang).click();
+  await go(page).waitFor();
+  const wrong = await inWholeBoxes(page);
+  return wrong && `taken back, ${wrong}`;
+};
+
 const wide = { story: 'p1-morning/whole', width: 1440 };
 const phone = { story: 'p1-morning/whole', width: 390, height: 844 };
 
@@ -274,6 +320,8 @@ export const hands: Check[] = [
   { story: 'p1-party/morning', width: 820, name: 'morning: the client answers the deliveries in turn, on a tablet', run: client },
   { story: 'p1-sponsor/own', width: 1440, name: 'morning: the sponsor decides in turn, and records the value last', run: sponsor },
   { story: 'p1-sponsor/own', width: 820, name: 'morning: the sponsor decides in turn, on a tablet', run: sponsor },
+  { story: 'p1-all/many', width: 1440, name: 'morning: what is asked on All my projects is said in a tile that stays whole', run: across },
+  { story: 'p1-all/day', width: 820, name: 'morning: what is asked on All my projects is said in a tile that stays whole, on a tablet', run: across },
   { story: 'p1-morning/slow', width: 1440, name: 'morning: nothing can be pressed on a delivery before it is known what can be done with it', run: unread },
   { story: 'p1-morning/fails', width: 1440, name: 'morning: what the server refuses stays in hand, with the reason', run: refused(asks) },
   { story: 'p1-today/refused', width: 390, height: 844, name: 'morning: a question whose answer the server refuses stays in hand, with the reason, on a phone', run: refused(answers) },

@@ -1,4 +1,4 @@
-/** Where the tiles of the morning stand and how they get there (`passing.ts`): boxes on the page, and the time each edge of one takes. */
+/** Where the tiles of the morning stand and how they get there (`passing.ts`): boxes on the page, and how far along they are at a time. */
 
 /** From where a tile stood to where it stands, in milliseconds. */
 export const GOES = 316;
@@ -22,27 +22,13 @@ export const boxOf = (node: Element | Range): Box => {
 export const shifted = (box: Box, dx: number, dy: number): Box => ({ l: box.l + dx, r: box.r + dx, t: box.t + dy, b: box.b + dy });
 /** The corner that words begin at. */
 export const startOf = (box: Box, rtl: boolean): number => (rtl ? box.r : box.l);
+/** What the two have in common; where they have nothing, it is less than nothing wide or high. */
+export const common = (a: Box, b: Box): Box => ({ l: Math.max(a.l, b.l), t: Math.max(a.t, b.t), r: Math.min(a.r, b.r), b: Math.min(a.b, b.b) });
 
-export type Side = 'l' | 't' | 'r' | 'b';
 export type Span = readonly [from: number, to: number];
-/** When each edge of a tile goes. Its words go with the corner that they begin at. */
-export type Pace = Record<Side, Span> & { words?: Span };
 export const ALL: Span = [0, GOES];
-export const EVEN: Pace = { l: ALL, t: ALL, r: ALL, b: ALL };
-/** From one row to another it goes round what stands between them, and not behind it: along its own row first, or last. */
-export const roundBy = (dx: number, dy: number): Pace => {
-  if (Math.abs(dx) < 100 || Math.abs(dy) < 100) return EVEN;
-  const [soon, late]: [Span, Span] = [[0, 230], [80, GOES]];
-  return dy > 0 ? { l: soon, r: soon, t: late, b: late } : { l: late, r: late, t: soon, b: soon };
-};
-/** The edge of a tile that is outside the place of the thing in hand: soon in it when the tile comes, late out of it when it goes, so that what is outside holds words. */
-export const edgeFirst = (tile: Box, place: Box, comes: boolean): Pace => {
-  const span: Span = comes ? [0, 170] : [120, GOES];
-  if (tile.t > place.b - 40) return { ...EVEN, b: span };
-  return tile.l > place.l ? { ...EVEN, r: span } : { ...EVEN, l: span };
-};
 
-/** How far along an edge is at a time. */
+/** How far along a thing is at a time. All four edges of a tile and all that is in it go together, so it is one box on its whole way. */
 export function wayAt(ms: number, [from, to]: Span = ALL): number {
   const x = Math.min(1, Math.max(0, (ms - from) / (to - from)));
   const at = (u: number, a: number, b: number) => 3 * a * u * (1 - u) ** 2 + 3 * b * u * u * (1 - u) + u ** 3;
@@ -54,23 +40,41 @@ export function wayAt(ms: number, [from, to]: Span = ALL): number {
   }
   return at(low, EASE[1], EASE[3]);
 }
-export type Way = (side: Side) => number;
 /** The frames of a way, one after the other. */
-export const framed = (pace: Pace, at: (way: Way, ms: number) => Keyframe): Keyframe[] => Array.from({ length: STEPS + 1 }, (_, i) => at((side) => wayAt((GOES * i) / STEPS, pace[side]), (GOES * i) / STEPS));
+export const framed = (at: (way: number, ms: number) => Keyframe): Keyframe[] => Array.from({ length: STEPS + 1 }, (_, i) => at(wayAt((GOES * i) / STEPS), (GOES * i) / STEPS));
+
 /**
  * What a part does beside going with its tile: buttons that stood at the end of the words and now stand under them go down
  * first and then along, or they would go through the words. `by`: how far the tile itself goes.
  */
 export interface Turn {
   by: { x: number; y: number };
-  pace: Pace;
+  x: Span;
+  y: Span;
 }
-export const mid = (from: number, to: number, side: Side, way: Way, ms: number, turn: Turn | null): number => {
-  if (!turn) return from + (to - from) * way(side);
-  const by = side === 'l' || side === 'r' ? turn.by.x : turn.by.y;
-  return to + by * (1 - way(side)) + (from - to - by) * (1 - wayAt(ms, turn.pace[side]));
-};
-export const between = (from: Box, to: Box, way: Way, ms = 0, turn: Turn | null = null): Box => {
-  const side = (one: Side) => mid(from[one], to[one], one, way, ms, turn);
-  return { l: side('l'), t: side('t'), r: side('r'), b: side('b') };
-};
+export const mid = (from: number, to: number, on: 'x' | 'y', way: number, ms: number, turn: Turn | null): number =>
+  turn ? to + turn.by[on] * (1 - way) + (from - to - turn.by[on]) * (1 - wayAt(ms, turn[on])) : from + (to - from) * way;
+export const between = (from: Box, to: Box, way: number, ms = 0, turn: Turn | null = null): Box => ({
+  l: mid(from.l, to.l, 'x', way, ms, turn),
+  t: mid(from.t, to.t, 'y', way, ms, turn),
+  r: mid(from.r, to.r, 'x', way, ms, turn),
+  b: mid(from.b, to.b, 'y', way, ms, turn),
+});
+
+/** One that goes from where it stood to where it stands. */
+export type Goes = readonly [from: Box, to: Box];
+const far = ([from, to]: Goes) => Math.hypot((from.l + from.r - to.l - to.r) / 2, from.t - to.t);
+/** Whether the one would lie on the other at some time of its way, though it doesn't as they set out. */
+function meets(one: Goes, other: Goes): boolean {
+  const on = (way: number) => {
+    const { l, t, r, b } = common(between(...one, way), between(...other, way));
+    return r - l > 12 && b - t > 12;
+  };
+  return !on(0) && Array.from({ length: 19 }, (_, i) => (i + 1) / 20).some(on);
+}
+/** Those whose straight way would lead over the place of the thing in hand, or over another that goes less far: they can't go it as a whole box. */
+export function crossing<K>(all: ReadonlyMap<K, Goes>, place: Goes | null): Set<K> {
+  return new Set(
+    [...all].filter(([, one]) => far(one) > 1 && ((place && meets(one, place)) || [...all.values()].some((other) => other !== one && far(other) < far(one) && meets(one, other)))).map(([key]) => key),
+  );
+}
