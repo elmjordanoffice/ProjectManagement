@@ -2,19 +2,22 @@
  * Beside the sheet once it is approved: giving it to whoever it is for, then what is known of it since. Almodeer sends nothing
  * itself: a person copies a link or downloads the file, and says that they sent it, on which day and to whom.
  */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
-import { LIVE_LINK_DAYS } from '@almodeer/domain';
-import { interpolate, isolateName, joinList, outgoingPageWords, personName, reportPaperWords, slipDay } from '@almodeer/i18n';
+import { LIVE_LINK_DAYS, type ReportLanguage } from '@almodeer/domain';
+import { interpolate, isolateName, joinList, outgoingPageWords, personName, pluralise, reportPaperWords, slipDay } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
-import { Act, Acts, Go, NotSaved, Second, useLanding, useLook, useTell } from '../../kit';
+import { Act, Acts, Filter, Go, NotSaved, Second, useLanding, useLook, useTell, Words } from '../../kit';
+import { BesideCard, BesideCards } from '../../kit/sheet';
+import { kept, keptKey } from '../../lib/kept';
 import { useTRPC } from '../../lib/trpc';
-import { Block, Note, opened, People, ShownLink } from '../../links/giving';
+import { Note, opened, People, ShownLink } from '../../links/giving';
 import { HowPanel, type HowSent } from '../../links/HowPanel';
 import { Links } from '../../links/LinksPanel';
 import type { Made } from '../../links/made';
 import { usePeople } from '../../screens/hooks';
+import { useSession } from '../../state/session';
 import { lostOf, untilHere } from '../../ui/untilHere';
 import { useReportLinks } from '../delivery/data';
 import { allowedShare, shareTicks } from '../delivery/words';
@@ -22,6 +25,8 @@ import { useReportsList, type ManagedReport } from '../data';
 import { REPORTS_PAGE } from '../page/hrefs';
 import { useReportRefusal } from '../page/refusals';
 import { ShownAlready } from './Meanwhile';
+import { sinceSays } from './parts';
+import { useTakeFile } from './takeFile';
 import type { ReportSteps } from './useReportSteps';
 
 type Sending = AppRouterOutputs['reportDelivery']['sendOptions'];
@@ -35,7 +40,10 @@ interface GivenProps {
   made: Made | null;
   /** A link to it that opens was made here, or the file was downloaded, so the next thing is to say it went. */
   taken: boolean;
+  /** How wide what stands beside the sheet is. */
+  width: number;
   onLink: (days?: number) => Promise<boolean>;
+  onTaken: () => void;
   onDownload: () => void;
   onLinks: () => void;
   /** Where the same report stands with today's figures. */
@@ -55,13 +63,13 @@ export function Given(props: GivenProps) {
   const tell = useTell();
   if (page.status === 'cancelled')
     return (
-      <Block first title={w.cancelled.title}>
+      <BesideCard title={w.cancelled.title}>
         <Note>{w.cancelled.body}</Note>
-      </Block>
+      </BesideCard>
     );
   if (!page.approvalMatches)
     return (
-      <Block first title={w.give.stale.title}>
+      <BesideCard title={w.give.stale.title}>
         <Note>{page.actions.reopen ? w.give.stale.body : w.give.stale.other}</Note>
         {page.actions.reopen && !readOnly ? (
           <View style={{ marginTop: 12 }}>
@@ -71,48 +79,158 @@ export function Given(props: GivenProps) {
             {steps.reopen.error ? <NotSaved error={steps.reopen.error} why={refused(steps.reopen.error)} /> : null}
           </View>
         ) : null}
-      </Block>
+      </BesideCard>
     );
   return (
-    <>
+    <BesideCards>
       {/* "Reopen" is in the page's menu. */}
       {steps.reopen.error ? <NotSaved error={steps.reopen.error} why={refused(steps.reopen.error)} /> : null}
-      {page.status === 'approved' ? <ToGive {...props} /> : <Has {...props} />}
-    </>
+      {page.status === 'approved' ? (
+        <>
+          <ToGive {...props} />
+          <Since page={page} steps={steps} />
+          <Reached {...props} />
+        </>
+      ) : (
+        <Has {...props} />
+      )}
+    </BesideCards>
   );
 }
 
-/** Its link and its file, to take along. The first of them is orange until one was taken. */
-function Take({ go, steps, made, isManager, readOnly, onLink, onDownload }: GivenProps & { go: boolean }) {
-  const { locale } = useLook();
-  const w = reportPaperWords(locale).give;
+/** Under this width of a card its three ways are rows, each with its button at its end. */
+const BESIDE = 330;
+
+/** One way out: what it is called, what it is for, and its button. */
+function Way({ row, name, note, children }: { row: boolean; name: string; note: string; children: ReactNode }) {
+  const { c } = useLook();
+  return (
+    <View role="listitem" style={[{ borderTopWidth: 1, borderColor: c.hair, paddingTop: 10 }, row ? { flexDirection: 'row', alignItems: 'center', columnGap: 14, paddingBottom: 10 } : { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 }]}>
+      <View style={row ? { flex: 1, minWidth: 0 } : { flexGrow: 1, marginBottom: 12 }}>
+        <Words weight="600" tight>
+          {name}
+        </Words>
+        <Words as="note" tone="mute">
+          {note}
+        </Words>
+      </View>
+      {children}
+    </View>
+  );
+}
+
+/** Its three ways out beside each other, to take along: its link, and its two files. The first of them is orange until one was taken. */
+function Take({ page, go, steps, made, isManager, readOnly, width, onLink, onTaken, onDownload }: GivenProps & { go: boolean }) {
+  const { locale, scale } = useLook();
+  const words = reportPaperWords(locale);
+  const w = words.give;
   const refused = useReportRefusal();
   const [shown, setShown] = useState(false);
+  const files = useTakeFile(page.id, onTaken);
+  const [asked, setAsked] = useState<ReportLanguage | null>(null);
+  const spoken = files.languages;
+  const language = asked ?? (spoken.includes('both') ? 'both' : spoken[0]);
   const links = isManager && !readOnly;
-  const Lead = go ? Go : Act;
+  const row = width / scale < BESIDE + 48;
   const copy = () => void onLink().then((ok) => setShown(!ok));
+  const Lead = go ? Go : Second;
   return (
-    <View style={{ marginTop: 12, gap: 8 }}>
-      <Acts>
+    <View style={{ marginTop: 10, gap: 12 }}>
+      {spoken.length > 1 && language ? <Filter small label={w.ways.language} kinds={spoken.map((id) => ({ id, words: id === 'both' ? words.setUp.both : words.languages[id] }))} chosen={language} onChoose={setAsked} /> : null}
+      <View role="list" style={row ? null : { flexDirection: 'row', columnGap: 12 }}>
         {links ? (
-          <Lead landing="link" waiting={steps.link.isPending} onPress={copy}>
-            {made ? w.linkAgain : w.link}
-          </Lead>
+          <Way row={row} name={w.ways.link.name} note={w.ways.link.note}>
+            <Lead small wide={!row} landing="link" said={made ? w.linkAgain : w.link} waiting={steps.link.isPending} onPress={copy}>
+              {w.ways.link.go}
+            </Lead>
+          </Way>
         ) : null}
-        {links ? (
-          <Act landing="download" onPress={onDownload}>
-            {w.download}
-          </Act>
-        ) : (
-          <Lead landing="download" onPress={onDownload}>
-            {w.download}
-          </Lead>
-        )}
-      </Acts>
+        {(['pdf', 'docx'] as const).map((format) => {
+          const File = !links && format === 'pdf' ? Lead : Second;
+          return (
+            <Way key={format} row={row} name={w.ways[format].name} note={w.ways[format].note}>
+              <File small wide={!row} landing={format} said={w.ways[format].said} waiting={files.waiting === format} onPress={() => language && files.take(format, language)}>
+                {w.ways[format].go}
+              </File>
+            </Way>
+          );
+        })}
+      </View>
       {made ? <Note>{interpolate(w.works, { date: made.until })}</Note> : null}
       {made && shown ? <ShownLink url={made.url} words={w.copyFailed} /> : null}
       {steps.link.error ? <NotSaved asked="link" error={steps.link.error} why={refused(steps.link.error)} /> : null}
+      {files.error ? <NotSaved asked="file" error={files.error} why={refused(files.error)} /> : null}
+      <Acts>
+        <Act small landing="download" onPress={onDownload}>
+          {w.ways.other}
+        </Act>
+      </Acts>
     </View>
+  );
+}
+
+function ToGive(props: GivenProps) {
+  const { page, readOnly, taken, made } = props;
+  const { locale } = useLook();
+  const w = reportPaperWords(locale).give;
+  const before = useReportLinks(page.id, !made).data?.links.filter((l) => l.state === 'live') ?? [];
+  return (
+    <BesideCard leads title={toWhom(w.title, page, locale)}>
+      <Take go={!taken && !readOnly} {...props} />
+      {made ? null : <ShownAlready links={before} today={page.today} />}
+      <View style={{ marginTop: 10 }}>
+        <Note>{[w.fixed, w.sends].join(' ')}</Note>
+      </View>
+    </BesideCard>
+  );
+}
+
+/** What the approved paper says that is no longer so, while it hasn't been given. What was kept as it is isn't said again on this device. */
+function Since({ page, steps: { takeOver } }: Pick<GivenProps, 'page' | 'steps'>) {
+  const { locale } = useLook();
+  const w = reportPaperWords(locale).since;
+  const refused = useReportRefusal();
+  const tell = useTell();
+  const trpc = useTRPC();
+  const { me } = useSession();
+  const { data } = useQuery(trpc.reports.since.queryOptions({ projectId: page.projectId, id: page.id, locale }, { refetchOnMount: 'always' }));
+  const key = keptKey(me.user.id, page.projectId, `paperKept.${page.id}`);
+  const [keeps, setKeeps] = useState(() => kept.get(key));
+  if (!data?.facts.length || data.mark === keeps) return null;
+  const { facts, mark } = data;
+  const many = facts.length;
+  const [only] = facts;
+  const keep = () => {
+    kept.set(key, mark);
+    setKeeps(mark);
+  };
+  return (
+    <BesideCard title={pluralise(locale, w.title, many)} place="since">
+      <View role="list" style={{ marginTop: 6, rowGap: 8 }}>
+        {facts.map((f) => (
+          <View key={f.id} role="listitem">
+            <Words as="note" record="whole">
+              <Words as="note" weight="600">{`${isolateName(locale, f.name)}: `}</Words>
+              {interpolate(w[sinceSays(f)], { was: f.was ?? '', now: f.now ?? '' })}
+            </Words>
+          </View>
+        ))}
+      </View>
+      {page.actions.reopen ? (
+        <View style={{ marginTop: 12, gap: 8 }}>
+          <Acts>
+            <Second small waiting={takeOver.isPending} onPress={() => takeOver.mutate(undefined, { onSuccess: () => tell(w.told) })}>
+              {pluralise(locale, w.take, many)}
+            </Second>
+            <Act small onPress={keep}>
+              {many === 1 && only!.how === 'changed' && only!.was ? interpolate(w.keepOne, { was: only!.was }) : w.keep}
+            </Act>
+          </Acts>
+          <Note>{pluralise(locale, w.then, many)}</Note>
+          {takeOver.error ? <NotSaved error={takeOver.error} why={refused(takeOver.error)} /> : null}
+        </View>
+      ) : null}
+    </BesideCard>
   );
 }
 
@@ -129,7 +247,8 @@ function useFirst(page: ManagedReport, sending: Sending | undefined): { ticked: 
   return { ticked: first ? [first.key] : [], near: (page.audience === 'client' ? theirs : theirs.filter((r) => names.includes(r.name))).map((r) => r.key) };
 }
 
-function ToGive(props: GivenProps) {
+/** Whether it reached them: who has it, and since which day. Almodeer can't know, so a person says it. */
+function Reached(props: GivenProps) {
   const { page, steps, manager, isManager, readOnly, taken } = props;
   const { locale, m } = useLook();
   const words = reportPaperWords(locale);
@@ -144,7 +263,6 @@ function ToGive(props: GivenProps) {
   const first = useFirst(page, sending);
   const [kept, setKept] = useState<HowSent | null>(null);
   const [open, setOpen] = useState(false);
-  const before = useReportLinks(page.id, !props.made).data?.links.filter((l) => l.state === 'live') ?? [];
   const { today } = page;
   const how = kept ?? { on: today, share: [], to: first.ticked };
   const to = sending?.recipients.filter((r) => how.to.includes(r.key)) ?? [];
@@ -156,16 +274,13 @@ function ToGive(props: GivenProps) {
   };
   const Mark = taken ? Go : Second;
   return (
-    <Block first title={toWhom(w.title, page, locale)}>
-      <Note>{w.fixed}</Note>
-      <Take go={!taken && !readOnly} {...props} />
-      {props.made ? null : <ShownAlready links={before} today={today} />}
+    <BesideCard title={w.reached}>
       {!marks ? (
-        <View style={{ marginTop: 18 }}>
+        <View style={{ marginTop: 6 }}>
           <Note>{manager ? interpolate(w.waits, { name: personName(locale, manager) }) : w.waitsAnyone}</Note>
         </View>
       ) : sending ? (
-        <View style={{ marginTop: 22, gap: 12 }}>
+        <View style={{ marginTop: 12, gap: 12 }}>
           {to.length ? <People of={to} client={page.audience === 'client'} /> : null}
           <Acts>
             <Mark waiting={steps.markSent.isPending} landing="mark" onPress={to.length ? mark : () => setOpen(true)}>
@@ -183,7 +298,7 @@ function ToGive(props: GivenProps) {
           ) : null}
         </View>
       ) : (
-        <View style={{ marginTop: 22 }}>{untilHere(options)}</View>
+        <View style={{ marginTop: 12 }}>{untilHere(options)}</View>
       )}
       {open && sending ? (
         <HowPanel
@@ -202,7 +317,7 @@ function ToGive(props: GivenProps) {
           }}
         />
       ) : null}
-    </Block>
+    </BesideCard>
   );
 }
 
@@ -219,8 +334,8 @@ function Has(props: GivenProps) {
   const next = useReportsList('drafts').data?.rules.find((r) => r.kind === page.kind && r.next && r.next > sentOn)?.next ?? null;
   const readers = ([page.commentReaders.sponsor ? 'sponsor' : null, page.commentReaders.team ? 'team' : null] as const).flatMap((r) => (r ? [r] : []));
   return (
-    <View>
-      <Block first title={toWhom(w.title, page, locale)} place="has">
+    <>
+      <BesideCard title={toWhom(w.title, page, locale)} place="has">
         <Note>{sentOn === today ? w.today : interpolate(w.on, { date: date(sentOn) })}</Note>
         {page.recipients.length ? (
           <View style={{ marginTop: 16 }}>
@@ -243,17 +358,17 @@ function Has(props: GivenProps) {
           {page.actions.live ? <Act href={props.today}>{words.menu.today}</Act> : null}
           {live && isManager ? <Act onPress={onLinks}>{words.menu.links}</Act> : null}
         </Acts>
-      </Block>
+      </BesideCard>
       {next ? (
-        <Block size="body" title={interpolate(w.next, { date: date(next) })}>
+        <BesideCard title={interpolate(w.next, { date: date(next) })}>
           <Acts>
             <Act small href={REPORTS_PAGE}>
               {w.schedule}
             </Act>
           </Acts>
-        </Block>
+        </BesideCard>
       ) : null}
-    </View>
+    </>
   );
 }
 

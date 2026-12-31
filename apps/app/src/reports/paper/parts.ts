@@ -10,3 +10,18 @@ export const partName = (m: Messages, key: string): string => {
   const agile = m.agile.reports.blocks as Record<string, string>;
   return agile[key] ?? (m.reports.blocks as Record<string, string>)[key] ?? key;
 };
+
+/** How something that an approved paper says is no longer so, or that it leaves out. Either side may have nothing to say in a few words. */
+export interface ChangedSince {
+  how: 'changed' | 'new' | 'gone';
+  was: string | null;
+  now: string | null;
+}
+
+/** Which sentence says it (`reportPaperWords().since`): none is said with a gap in it. */
+export function sinceSays({ how, was, now }: ChangedSince): 'changed' | 'now' | 'was' | 'other' | 'new' | 'newAlone' | 'gone' {
+  if (how === 'gone') return 'gone';
+  if (how === 'new') return now ? 'new' : 'newAlone';
+  if (was) return now ? 'changed' : 'was';
+  return now ? 'now' : 'other';
+}

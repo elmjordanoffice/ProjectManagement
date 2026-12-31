@@ -51,6 +51,10 @@ export function useReportSteps(page: ManagedReport) {
     reopen: useMutation({ mutationFn: () => client.reports.reopen.mutate(at), ...said }),
     cancel: useMutation({ mutationFn: () => client.reports.cancel.mutate(at), ...said }),
     fresh: useMutation({ mutationFn: () => client.reports.composeAgain.mutate(at), ...said }),
+    /** How a draft is set up: its languages, its days, and the client it is for. */
+    setUp: useMutation({ mutationFn: (to: Omit<Parameters<Client['reports']['setUp']['mutate']>[0], 'id' | 'version'>) => client.reports.setUp.mutate({ ...at, ...to }), ...said }),
+    /** Open again with today's facts, once something in it has changed since it was approved. */
+    takeOver: useMutation({ mutationFn: () => client.reports.takeOver.mutate(at), ...said }),
     write: useMutation({ mutationFn: () => client.reports.draftWords.mutate({ id: page.id }), ...said }),
     /** `version`: the one it was written over. */
     words: useMutation({ mutationFn: (words: Words & { version: number }) => client.reports.editWords.mutate({ id: page.id, ...words }), ...said }),

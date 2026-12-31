@@ -879,7 +879,7 @@ function reportFileShots(): Shot[] {
     },
     report('report-approved'),
     report('report-export', async (p, w) => {
-      await press(p, w.give.download);
+      await press(p, w.give.ways.other);
       return w.download.title;
     }),
     report('report-live-link', async (p, w, { more }) => {

@@ -6,7 +6,8 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { interpolate, isolateName, pluralise, reportPaperWords, slipDay, type Locale } from '@almodeer/i18n';
 import { Act, Acts, Choices, Go, NotSaved, Panel, useLook, useTell } from '../../kit';
-import { Block, Note } from '../../links/giving';
+import { BesideCard } from '../../kit/sheet';
+import { Note } from '../../links/giving';
 import { useSession } from '../../state/session';
 import type { ManagedReport } from '../data';
 import { useReportRefusal } from '../page/refusals';
@@ -28,7 +29,7 @@ export function Meanwhile({ page, open, steps: { stopAll }, stops }: { page: Man
   const date = (day: string) => slipDay({ locale, today: page.today }, day);
   const { links } = open;
   return (
-    <Block first title={interpolate(w.title, { name: whom(page, locale) })}>
+    <BesideCard title={interpolate(w.title, { name: whom(page, locale) })}>
       <Note>{pluralise(locale, w.now, links.length, { date: date(open.approvedOn), ...made(links, date) })}</Note>
       {stops ? (
         <Acts>
@@ -38,7 +39,7 @@ export function Meanwhile({ page, open, steps: { stopAll }, stops }: { page: Man
         </Acts>
       ) : null}
       {stopAll.error ? <NotSaved error={stopAll.error} why={refused(stopAll.error)} /> : null}
-    </Block>
+    </BesideCard>
   );
 }
 
