@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import type { Matter } from '@almodeer/domain';
 import { ownDay } from '@almodeer/i18n';
-import { useLook, useTilesInFrame } from '../../kit';
+import { useLook, useInFrame } from '../../kit';
 import { usePrepareReviews } from '../../foresight/data';
 import { usePrepareOnOpen } from '../../living/data';
 import { useFinish } from '../../plan/finish';
@@ -96,7 +96,7 @@ function useCalm(): CalmOf | null {
 function TheDay() {
   const { layout, locale, m } = useLook();
   const { day, me, say, today, visit } = useDayPage();
-  useTilesInFrame({ name: m.nav.spaces.today });
+  useInFrame({ name: m.nav.spaces.today });
   const { matters, waits } = useWaits();
   const done = useDone();
   const opening = useOpening(matters);

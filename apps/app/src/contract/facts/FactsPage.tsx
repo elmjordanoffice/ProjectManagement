@@ -274,7 +274,7 @@ function Checking({ name, back, data, written, facts, adding }: { name: string; 
       }
     >
       {rest.length ? (
-        <Band ground="quiet">
+        <Band>
           <Words as="title" heading={2}>
             {dates ? w.rest.title : w.rest.all}
           </Words>
@@ -295,7 +295,7 @@ function Checking({ name, back, data, written, facts, adding }: { name: string; 
         </Band>
       ) : null}
       {left.length ? (
-        <Band ground="quiet">
+        <Band>
           <Heading>{w.left.title}</Heading>
           <List>
             {left.map((f) => (
@@ -305,7 +305,7 @@ function Checking({ name, back, data, written, facts, adding }: { name: string; 
         </Band>
       ) : null}
       {busy || readOnly || !data.state.run ? null : (
-        <Band ground="quiet">
+        <Band>
           <Again data={data} run={data.state.run} />
         </Band>
       )}

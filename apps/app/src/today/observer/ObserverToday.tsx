@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { calendarDaysBetween, deliveredOf, finishOf } from '@almodeer/domain';
 import { deliveryWords, headlines, slipWords } from '@almodeer/i18n';
 import type { TileSize } from '@almodeer/tokens';
-import { FigureLine, PageHead, PinGrid, Second, Tile, TilePage, useLook, useTilesInFrame, Words, type PageHeadProps } from '../../kit';
+import { FigureLine, PageHead, PinGrid, Second, Tile, TilePage, useLook, useInFrame, Words, type PageHeadProps } from '../../kit';
 import { useTRPC } from '../../lib/trpc';
 import { useAsk } from '../../shell/useAsk';
 import { useSession } from '../../state/session';
@@ -72,7 +72,7 @@ function TheDay({ reads }: { reads: Followed }) {
   const { go, me, over, say, shut, today } = useDayPage();
   const words = usePartyWords();
   const sponsor = useSponsorWords();
-  useTilesInFrame({ name: m.nav.spaces.today });
+  useInFrame({ name: m.nav.spaces.today });
   const { data: status, isError, error, refetch } = reads.status;
   const goLive = goLiveOf(status?.forecast ? finishOf(status.forecast) : null);
   const contract = useContract(reads, !status || status.shown === 'finished');

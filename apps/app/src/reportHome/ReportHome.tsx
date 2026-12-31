@@ -7,7 +7,7 @@
  * A role whose Report has no home of its own goes to the page it does have, and one without Report goes to Today.
  */
 import { Redirect, type Href } from 'expo-router';
-import { Coming, useLook, useTilesInFrame } from '../kit';
+import { Coming, useLook, useInFrame } from '../kit';
 import { useProject } from '../screens/hooks';
 import { LANDING, useNav } from '../shell/nav';
 import { useSession } from '../state/session';
@@ -30,7 +30,7 @@ function Home() {
   const manages = useManages();
   const project = useProject();
   const name = m.nav.spaces.report;
-  useTilesInFrame({ name });
+  useInFrame({ name });
   if (!project.data) return <Coming title={name} failed={project.error} onRetry={() => void project.refetch()} />;
   const { phase: stage } = project.data;
   if (!readsStatus(projectRole, orgRole)) return <ToThem stage={stage} />;

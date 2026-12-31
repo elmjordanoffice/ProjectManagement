@@ -9,7 +9,7 @@
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createPool, DEMO } from '@almodeer/db';
-import { chancesLine, forecastSentence, outsideLine } from '@almodeer/i18n';
+import { chancesSaid, forecastSentence, outsideLine } from '@almodeer/i18n';
 import { OTHER, prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
 import { addObserver, OBSERVER } from '../../../packages/db/test/registers-fixture';
 import { roleUrl } from '../../../packages/db/scripts/env';
@@ -80,11 +80,11 @@ describe('on the seed, 10 March 2027', () => {
     const h = await health();
     expect(forecastSentence('en', h.forecast, 'manager')).toBe('Likely to finish on 8 December 2027 at the pace so far; 26 September 2027 if the rest goes to plan. The contract date is 31 August 2027 (Clause 4.4).');
     expect(h.forecast.chances).toMatchObject({ case: 'too_early', k: 5 });
-    const line = 'Too early for chances: they need eight four-week stretches of work, and this project has 5.';
-    expect(chancesLine('en', h.forecast.chances!)).toBe(line);
+    const line = { said: 'Too early for chances: they need eight four-week stretches of work, and this project has 5.', each: null };
+    expect(chancesSaid('en', h.forecast.chances!)).toEqual(line);
     for (const who of ['omar', 'yousef', 'observer'] as const) {
       const v = await statusOf(who);
-      expect(chancesLine('en', v.forecast!.chances!)).toBe(line);
+      expect(chancesSaid('en', v.forecast!.chances!)).toEqual(line);
       expect(v.forecast!.chances).toEqual(h.forecast.chances);
     }
   });
@@ -146,9 +146,10 @@ describe('QPP played forward to Sunday 28 March 2027 (item 3)', () => {
     // The design document was done on Thursday, so the client's review and the environments are free only since this morning: the 20
     // days the baseline planned for them by today aren't owed (E180).
     expect(chances.critical).toEqual({ doneDays: 27, plannedDays: 25, value: 1 });
-    expect(chancesLine('en', chances)).toBe(
-      'None of 8 makes 31 August 2027. Slowest: 8 February 2029. Each is the rest of the plan at the pace of one of the 8 four-week stretches so far.',
-    );
+    expect(chancesSaid('en', chances)).toEqual({
+      said: 'None of 8 makes 31 August 2027. Slowest: 8 February 2029.',
+      each: 'Each is the rest of the plan at the pace of one of the 8 four-week stretches so far.',
+    });
   });
 
   it('gives every reader the same figures', async () => {

@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { archivedOnLine, formatDate, headlines, interpolate, keepingLine, portfolioPageWords, tombstoneLine } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
-import { Coming, PageHead, Tile, TilePage, TrackBars, useLook, useTilesInFrame, Words } from '../kit';
+import { Coming, PageHead, Tile, TilePage, TrackBars, useLook, useInFrame, Words } from '../kit';
 import { useTRPC } from '../lib/trpc';
 import { useShut } from '../state/goOn';
 import { useSession } from '../state/session';
@@ -23,7 +23,7 @@ export function Archived() {
   const [open, setOpen] = useState<string | null>(null);
   const shut = useShut(open, setOpen);
   const w = portfolioPageWords(locale);
-  useTilesInFrame({ name: w.title });
+  useInFrame({ name: w.title });
   const views = <Which view="archived" acts={{ onView: (view) => router.setParams({ view: view === 'archived' ? view : undefined }), onFilter: () => {}, onAll: () => {} }} />;
   if (!data) return <Coming title={w.title} views={views} failed={error} onRetry={() => void refetch()} />;
   const { projects, tombstones, today, years } = data;

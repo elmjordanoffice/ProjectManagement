@@ -51,12 +51,13 @@ export function Sides({ today, from, label, mine, theirs, pieces, onList }: Side
 const TONE = { mute: 'mute', risk: 'riskInk', late: 'lateInk' } as const;
 
 /** One piece's words: on a line beside its stem, or its name with its date under or over it. */
-function Piece({ of: { name, stands, mine }, date, side, form }: { of: SidesPiece; date: string; side: string; form: SidesForm }) {
+function Piece({ of: { name, stands, mine, due }, date, side, form }: { of: SidesPiece; date: string; side: string; form: SidesForm }) {
   const at = form === 'facing' && mine ? 'end' : 'start';
   const as = form === 'standing' ? 'small' : 'note';
   const strong = form === 'lying' || (stands !== null && stands.tone !== 'mute');
+  // A day off is said with its working day, which is more than a narrow line holds. Only beside a stem is there one line for all of it.
   const when = (
-    <Words as={as} weight={strong ? '600' : undefined} tone={strong ? 'ink' : 'mute'} piece>
+    <Words as={as} weight={strong ? '600' : undefined} tone={strong ? 'ink' : 'mute'} piece={form === 'lying' || !due.off}>
       {date}
     </Words>
   );

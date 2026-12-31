@@ -22,7 +22,7 @@ import {
 } from '@almodeer/i18n';
 import type { TileSize } from '@almodeer/tokens';
 import { Finishes } from '../drawings';
-import { CountStones, Figure, FootLinks, Go, GroupHeading, LeadFoot, LeadLine, PageHead, Second, Tile, TileActs, TilePage, useLook, useTilesInFrame, Words, type Person, type Way } from '../kit';
+import { CountStones, Figure, FootLinks, Go, GroupHeading, LeadFoot, LeadLine, PageHead, Second, Tile, TileActs, TilePage, useLook, useInFrame, Words, type Person, type Way } from '../kit';
 import { BackTo } from '../kit/parts/BackTo';
 import { initialsOf } from '../ui/initials';
 import { EndsList } from '../today/Ends';
@@ -46,7 +46,7 @@ export function ProjectView({ data, onOpen, onEnter, onAgain }: ProjectViewProps
   const { row, today, manager, budget } = data;
   const w = portfolioPageWords(locale);
   const back = { words: w.title, href: PROJECTS };
-  useTilesInFrame({ name: row.name, back });
+  useInFrame({ name: row.name, back });
   const { counts } = row;
   const attention = needsAttention(row, today);
   const closing = !!counts && (row.stage === 'closing' || counts.packsSent > 0);

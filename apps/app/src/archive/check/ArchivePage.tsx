@@ -244,7 +244,7 @@ function Checked({ of, today, back }: { of: ArchiveCheck; today: string; back: R
 
   return (
     <Brief name={w.name} back={back} top={top} first={next}>
-      <Band ground="quiet">
+      <Band>
         <Cols>
           <Col of={7}>
             <Pile>{lead}</Pile>

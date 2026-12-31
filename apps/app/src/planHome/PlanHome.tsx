@@ -11,7 +11,7 @@ import { movedText, planHomeWords, type PlanHomeWords } from '@almodeer/i18n';
 import { usePartyCommitments } from '../commitments/data';
 import { methodOf } from '../health/compose';
 import { Method } from '../health/Finish';
-import { Loading, NotLoaded, PageHead, Tile, TilePage, useLook, useTilesInFrame, type Way } from '../kit';
+import { Loading, NotLoaded, PageHead, Tile, TilePage, useLook, useInFrame, type Way } from '../kit';
 import { SLOW, useWaited } from '../kit/longWait';
 import { useDatesView } from '../living/data';
 import { guestPlanSentence, ownedPlanSentence, teamPlanSentence } from '../overview/answers';
@@ -58,7 +58,7 @@ function Home(of: OfPlan) {
   usePlanLive();
   // Opening Plan keeps the registers current, for the managers (docs/spaces-and-registers.md section 8).
   usePrepareRegisters();
-  useTilesInFrame({ name: m.nav.spaces.plan });
+  useInFrame({ name: m.nav.spaces.plan });
   return sees ? <Planned key={project?.id} {...of} /> : <Told key={project?.id} {...of} />;
 }
 

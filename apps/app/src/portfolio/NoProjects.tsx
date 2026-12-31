@@ -1,5 +1,5 @@
 import { headlines, portfolioPageWords } from '@almodeer/i18n';
-import { Act, BeginTile, PageHead, Tile, TileActs, TilePage, useLook, useTilesInFrame, Words } from '../kit';
+import { Act, BeginTile, PageHead, Tile, TileActs, TilePage, useLook, useInFrame, Words } from '../kit';
 import { FirstContract } from '../newProject/FirstContract';
 import { ORG_PAGE_HREF } from '../organisation/pages';
 import type { PortfolioActs } from './PortfolioView';
@@ -9,7 +9,7 @@ import { Which } from './Which';
 export function NoProjects({ acts }: { acts: PortfolioActs }) {
   const { locale } = useLook();
   const w = portfolioPageWords(locale);
-  useTilesInFrame({ name: w.title });
+  useInFrame({ name: w.title });
   return (
     <TilePage
       head={

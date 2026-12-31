@@ -1,5 +1,5 @@
 import { formatDate, headlines } from '@almodeer/i18n';
-import { FootLinks, Loading, PageHead, Tile, TilePage, useLook, useTilesInFrame, Words } from '../kit';
+import { FootLinks, Loading, PageHead, Tile, TilePage, useLook, useInFrame, Words } from '../kit';
 import { useCreateAccess } from '../newProject/data';
 import { FirstContract } from '../newProject/FirstContract';
 import { spoken } from './says';
@@ -14,7 +14,7 @@ export function NoProjects() {
   const access = useCreateAccess();
   const today = access.data?.today;
   const toCheck = useToCheckWay();
-  useTilesInFrame({ name: m.nav.spaces.today });
+  useInFrame({ name: m.nav.spaces.today });
   return (
     <TilePage head={<PageHead title={spoken(headlines.portfolio.none({ locale, today: today ?? '' }))} line={today ? formatDate(locale, today, 'full') : undefined} awaits={access.isPending} />}>
       {access.isPending ? (

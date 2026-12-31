@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { headlines, ownDay } from '@almodeer/i18n';
-import { useLook, useTilesInFrame } from '../../kit';
+import { useLook, useInFrame } from '../../kit';
 import { useTRPC } from '../../lib/trpc';
 import { useSession } from '../../state/session';
 import { isAside } from '../aside';
@@ -149,7 +149,7 @@ function TheDay() {
   const { between, reads, sides, us } = usePartySides();
   const party = usePartyWords();
   const phone = layout === 'phone';
-  useTilesInFrame({ name: m.nav.spaces.today });
+  useInFrame({ name: m.nav.spaces.today });
   const { waits, only } = useWaits();
   const done = usePartyDone();
   const lead = waits.length ? null : partyLead(sides, today);

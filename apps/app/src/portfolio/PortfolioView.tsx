@@ -7,7 +7,7 @@
 import { useState, type ReactNode } from 'react';
 import { interpolate, joinList, portfolioPageWords } from '@almodeer/i18n';
 import { Finishes } from '../drawings';
-import { Act, FootLinks, Go, GroupHeading, PageHead, Tile, TileActs, TilePage, useLook, useTilesInFrame } from '../kit';
+import { Act, FootLinks, Go, GroupHeading, PageHead, Tile, TileActs, TilePage, useLook, useInFrame } from '../kit';
 import { NEW_PROJECT } from '../shell/navOrder';
 import { EndsList } from '../today/Ends';
 import { endOf, endsTitle, lateWork, needsAttention, openThings, portfolioHeadline } from './compose';
@@ -46,7 +46,7 @@ export function PortfolioView({ list, filters, reading = false, acts, opens = {}
   const { today, rows, total } = list;
   const w = portfolioPageWords(locale);
   const at = { locale, today };
-  useTilesInFrame({ name: w.title });
+  useInFrame({ name: w.title });
   const phone = layout === 'phone';
   const groups = filterGroups(locale, list.options, filters);
   const views = <Which {...{ filters, acts }} view="current" groups={groups} shown={reading ? null : rows.length} total={total} open={opens.filter} />;

@@ -65,7 +65,7 @@ function Listed({ of, back }: { of: Packs; back: ReactNode }) {
   return (
     <Brief name={w.name} back={back} top={<LargeThing says={{ lines: [saidOf(locale, of)] }} />}>
       {of.packs.length || owed.length ? (
-        <Band ground="quiet">
+        <Band>
           {of.packs.length ? (
             <Rows label={w.name}>
               {of.packs.map((p) => (

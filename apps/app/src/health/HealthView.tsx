@@ -4,7 +4,7 @@
  * arrow opens what stands behind it. It explains a project and decides nothing: no area sets the status. Managers only.
  */
 import { healthHeadline, healthPageWords, reportHomeWords } from '@almodeer/i18n';
-import { CountKey, GroupHeading, PageHead, TilePage, useLook, useTilesInFrame } from '../kit';
+import { CountKey, GroupHeading, PageHead, TilePage, useLook, useInFrame } from '../kit';
 import { AsSponsor, AsSponsorBelow } from '../status/AsSponsor';
 import { AreaTile, IS, LeadArea } from './AreaTile';
 import { areasOf, countAreas, healthAt, standsFirst, tallyOf } from './compose';
@@ -14,7 +14,7 @@ export function HealthView({ seen, acts }: { seen: HealthSeen; acts: HealthActs 
   const { locale, m, layout } = useLook();
   const w = healthPageWords(locale);
   const name = m.sponsor.report.pages.health;
-  useTilesInFrame({ name, back: { words: m.nav.spaces.report, href: '/report' } });
+  useInFrame({ name, back: { words: m.nav.spaces.report, href: '/report' } });
   const at = healthAt(locale, seen);
   const areas = areasOf(at, seen.rings);
   const { lead, next, others } = standsFirst(at, areas, seen);

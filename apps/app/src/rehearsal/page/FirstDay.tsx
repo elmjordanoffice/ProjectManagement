@@ -51,7 +51,7 @@ export function FirstDay({ page, w, starting, error, onStart, onChosen }: { page
         </>
       }
     >
-      <Band ground="quiet">
+      <Band>
         <Words as="title" heading={2}>
           {w.reads.title}
         </Words>

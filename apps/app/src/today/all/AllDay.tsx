@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { allDayWords, dayWords, headlines } from '@almodeer/i18n';
-import { GroupHeading, PageHead, Tile, TilePage, useLook, useTilesInFrame } from '../../kit';
+import { GroupHeading, PageHead, Tile, TilePage, useLook, useInFrame } from '../../kit';
 import { useAsk } from '../../shell/useAsk';
 import { useDid } from '../../state/history';
 import { useSession } from '../../state/session';
@@ -36,7 +36,7 @@ function TheDay({ of, today }: { of: ReturnType<typeof useAllDay>; today: string
   const [over, setOver] = useState<OverList | null>(null);
   const shut = useCallback(() => setOver(null), []);
   const list = useWholeList();
-  useTilesInFrame({ name: m.todayAll.allProjects });
+  useInFrame({ name: m.todayAll.allProjects });
   const ask = useAsk();
   const projects = new Map(of.projects.map((p) => [p.id, { id: p.id, name: p.name, role: p.myRole }]));
   const mine = new Map(of.projects.map((p) => [p.id, visitOf(visit, p.id)]));

@@ -10,8 +10,7 @@ import { PageGround } from '../PageGround';
 import { edge } from '../edge';
 import { DEPUTY_KEYS } from '../frame/DeputyButton';
 import { slides } from '../frame/useAside';
-import { FrameTop, useInFrame, useScroller } from '../frame/FrameTop';
-import type { InFrame } from '../frame/contract';
+import { FrameTop, useScroller } from '../frame/FrameTop';
 import { Keys } from '../frame/Keys';
 import { useKeptClear } from '../frame/room';
 import { stoneMark } from '../frame/stoneMark';
@@ -24,11 +23,6 @@ import { Digits } from './Figure';
 import { useTiled } from './look';
 import { TileGrid } from './Tile';
 import { useRealWidth } from './useRealWidth';
-
-/** For a page of tiles, in the place of `useInFrame`: a phone's bar then stands on the same ground as the page does. */
-export function useTilesInFrame(page: InFrame): void {
-  useInFrame(page);
-}
 
 /** A page of tiles. It fills the window under the bars, holds its light in the corners while it scrolls, and is never wider than its tiles can be read across. */
 export function TilePage(props: TilePageProps) {

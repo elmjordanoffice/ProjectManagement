@@ -22,7 +22,7 @@ export const moneyEn = {
     in_scope: { label: 'Treat it as in scope', consequence: 'The work is done under the contract, with no change to the fee or the dates.' },
     change: { label: 'Treat it as a change', consequence: 'Almodeer drafts a change request for you to complete and approve.' },
     ask_client: { label: 'Ask the client first', consequence: 'The request waits for the client’s answer. Nothing is agreed yet.' },
-    move_date: { label: 'Move the date', consequence: 'You type the new date. Its progress is followed against that date from then on.' },
+    move_date: { label: 'Move the date', consequence: 'You type the new date, and it is kept with this decision. The Schedule stays as it is until you move the work there.' },
     change_plan: { label: 'Change the plan', consequence: 'The plan is changed to keep the date, by your own edit.' },
     accept_slip: { label: 'Accept the slip', consequence: 'The date stays and the commitment lands late.' },
     keep_both: { label: 'Keep both: a written report every two weeks (clause {twoWeekly}) and progress to the steering committee each month ({monthly}).', consequence: 'Two report schedules to keep.' },

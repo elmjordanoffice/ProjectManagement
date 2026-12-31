@@ -28,6 +28,8 @@ const SWAPS: Span = [40, 130];
 const STILL = 120;
 /** What was answered is read until the next thing reaches it, and never half under it. */
 const ANSWERED = [40, 190] as const;
+/** Words have gone this long before what covers them is there. */
+const BEFORE = 16;
 /** A tile that goes over others stands off them as long as it does; over the dark place too, where a shade alone isn't seen. */
 const LIFTED = '0 12px 36px rgba(10, 12, 24, 0.24), 0 0 34px rgba(0, 0, 0, 0.3)';
 /** One light tile that goes from over another has an edge as long as they lie on each other. */
@@ -169,8 +171,10 @@ export class Passing extends Stage {
         drawn.add(old);
       } else this.comesUp(one, over);
     }
-    for (const old of was.items.values()) if (old !== held && old !== comes && !drawn.has(old) && old.kind !== 'plain') this.goesOut(old);
-    if (held && !hand) this.goesOut(held);
+    // What goes by on its way, and what leaves where it stood has gone before that.
+    const goes = now.flatMap((one): Goes[] => (one === hand ? (comes ? [[comes.box, one.box]] : []) : one.kind === 'tile' && (stays(one) || (before(one)?.kind === 'hand' && !comes)) ? [[before(one)!.box, one.box]] : []));
+    for (const old of was.items.values()) if (old !== held && old !== comes && !drawn.has(old) && old.kind !== 'plain') this.goesOut(old, goes);
+    if (held && !hand) this.goesOut(held, goes);
     const said = this.root.ownerDocument.querySelector<HTMLElement>('[data-said]');
     for (const one of said?.children ?? []) this.plays(one, [{ opacity: 0.2, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }], [0, 150], 'cubic-bezier(.2,.7,.2,1)');
   }
@@ -213,7 +217,7 @@ export class Passing extends Stage {
         const on = common(between(...next, way), leaf.box);
         return wide(on) > -4 && high(on) > 0;
       });
-      const until = Math.min(this.within(() => leaf.box, held.box, to).until, Math.min(ANSWERED[1], Math.max(ANSWERED[0], covered)));
+      const until = Math.min(this.within(() => leaf.box, held.box, to).until, Math.min(ANSWERED[1], Math.max(ANSWERED[0], covered - BEFORE)));
       this.plays(this.behind(held.copy, leaf.path), [{ opacity: 1 }, { opacity: 0 }], [0, Math.max(until, 24)], 'cubic-bezier(.4,0,.8,.6)');
     }
   }
@@ -264,11 +268,15 @@ export class Passing extends Stage {
     if (wide(under) < wide(one.box) - 1 || high(under) < high(one.box) - 1) this.turns(one, under, null, new Map(), [0, 0]);
   }
 
-  /** One that isn't there any more goes where it stood, whole, and so does the old place of one that comes up in another. */
-  private goesOut(old: Was): void {
+  /** One that isn't there any more goes where it stood, whole, and so does the old place of one that comes up in another. No word of it is half under what goes by. */
+  private goesOut(old: Was, by: readonly Goes[]): void {
     this.lay(old.copy, old.box, this.root.parentElement!);
     this.flight(this.root, null, old.copy);
     this.plays(old.copy, [{ opacity: 1 }, { opacity: 0 }], LEAVES);
+    for (const leaf of old.leaves) {
+      const until = this.first((way) => by.some((goes) => meets(between(...goes, way), leaf.box)));
+      if (until < LEAVES[1]) this.plays(this.behind(old.copy, leaf.path), [{ opacity: 1 }, { opacity: 0 }], [0, Math.max(until - BEFORE, 24)]);
+    }
   }
 
   private standsOff({ ground }: Item, lifted = LIFTED): void {
@@ -360,6 +368,8 @@ export class Passing extends Stage {
     const turned = leaves.find((leaf) => leaf.kind === 'text')?.ink ?? null;
     /** Where the new look's words are read from the first moment. */
     const news = [...pairs].flatMap(([leaf, at]) => (since.get(leaf) === 0 && leaf.kind === 'text' ? [this.placed(leaf, at)] : []));
+    /** The buttons of the old look that have no room any more. */
+    const none: Leaf[] = [];
     for (const { leaf, node } of old.leaves.map((leaf) => ({ leaf, node: this.behind(copy, leaf.path) }))) {
       const at = pairs.get(leaf);
       // A number that a line has nothing of goes like the rest.
@@ -375,7 +385,8 @@ export class Passing extends Stage {
         continue;
       }
       // Beside words that are longer now, or that break into more lines, it has no room.
-      if (leaf.kind !== 'box' && (said.some((other) => near(leaf.box, this.placed(other, pairs.get(other)!))) || news.some((other) => meets(leaf.box, other)))) {
+      if (none.some((box) => isIn(leaf, box)) || ((leaf.kind !== 'box' || leaf.act) && (said.some((other) => near(leaf.box, this.placed(other, pairs.get(other)!))) || news.some((other) => meets(leaf.box, other))))) {
+        if (leaf.kind === 'box') none.push(leaf);
         node.style.visibility = 'hidden';
         continue;
       }

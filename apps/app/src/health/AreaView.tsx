@@ -5,7 +5,7 @@
 import { useState, type ReactNode } from 'react';
 import { healthDatesTitle, healthPageWords, interpolate, landsWords, partsWords, slipBasis, slipText, type HealthAt } from '@almodeer/i18n';
 import { Slips } from '../drawings';
-import { Act, DatedRow, Facts, GroupHeading, ListPanel, NotLoaded, PageHead, Row, Rows, Second, Tile, TileActs, TilePage, TileStack, useLook, useRest, useTilesInFrame, Words, type Press } from '../kit';
+import { Act, DatedRow, Facts, GroupHeading, ListPanel, NotLoaded, PageHead, Row, Rows, Second, Tile, TileActs, TilePage, TileStack, useLook, useRest, useInFrame, Words, type Press } from '../kit';
 import { BackTo } from '../kit/parts/BackTo';
 import { Checked } from './Checked';
 import { askOf, checkedOf, datesOf, healthAt, heldOver, isDated, linesOf, type Area, type HealthLine } from './compose';
@@ -33,7 +33,7 @@ export function AreaView({ seen, acts, area, opens }: AreaViewProps) {
   const { locale, m } = useLook();
   const w = healthPageWords(locale);
   const home = { words: m.sponsor.report.pages.health, href: HOME };
-  useTilesInFrame({ name: interpolate(w.page, { area: area.name }), back: home });
+  useInFrame({ name: interpolate(w.page, { area: area.name }), back: home });
   const at = healthAt(locale, seen);
   const press = useOpens(acts);
   const title = titleOf(at, seen, area);

@@ -1,6 +1,6 @@
 import { costMonths } from '@almodeer/domain';
 import { budgetCostsTo, budgetDay, budgetPageWords, budgetUnit, interpolate, pluralise } from '@almodeer/i18n';
-import { Done, PageHead, Second, Third, Tile, TileActs, TilePage, TrackBars, useLook, useTilesInFrame, Words } from '../../kit';
+import { Done, PageHead, Second, Third, Tile, TileActs, TilePage, TrackBars, useLook, useInFrame, Words } from '../../kit';
 import { BackTo } from '../../kit/parts/BackTo';
 import type { BudgetActs, BudgetSeen } from './contract';
 import { Months } from './Months';
@@ -21,7 +21,7 @@ export function CostsView({ seen, acts, back }: { seen: BudgetSeen; acts: Budget
   const { costs: w, lines: l, tiles } = budgetPageWords(locale);
   const { exact, table } = useSums(page);
   const home = { words: m.money.budget.title, href: back };
-  useTilesInFrame({ name: tiles.costs, back: home });
+  useInFrame({ name: tiles.costs, back: home });
   const [last] = page.imports;
   const spent = page.lines.filter((line) => BigInt(line.spentMinor) !== 0n).sort((a, b) => (BigInt(a.spentMinor) < BigInt(b.spentMinor) ? 1 : -1));
   // One more than fits takes the room of the sum that would stand for it.

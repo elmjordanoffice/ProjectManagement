@@ -70,7 +70,7 @@ function Shown({ name, data }: { name: string; data: Plans }) {
       }
     >
       {under ? (
-        <Band ground="quiet">
+        <Band>
           <View style={{ gap: layout === 'phone' ? 36 : 44 }}>
             {rows && data.plans.length ? written(data) ? <PaperRows data={data} /> : <ToWrite data={data} /> : null}
             {kickoff ? <ForKickoff of={kickoff} today={data.today} rows={rows} /> : null}

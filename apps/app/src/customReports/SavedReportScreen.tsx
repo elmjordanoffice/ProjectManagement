@@ -7,7 +7,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import { interpolate, isolateName } from '@almodeer/i18n';
 import { Brought } from '../drafts/Brought';
-import { Act, Acts, BackTo, Field, Go, Loading, NotLoaded, NotSaved, NotShared, PageHead, Panel, Second, Tile, TilePage, useLook, useTell, useTilesInFrame, Words } from '../kit';
+import { Act, Acts, BackTo, Field, Go, Loading, NotLoaded, NotSaved, NotShared, PageHead, Panel, Second, Tile, TilePage, useLook, useTell, useInFrame, Words } from '../kit';
 import { errorCode, useTRPCClient } from '../lib/trpc';
 import { PaperMore } from '../kit/sheet';
 import { useWrittenOver } from '../registers/Stands';
@@ -28,7 +28,7 @@ export default function SavedReportScreen() {
   const atPress = useGoOn();
   const back = { words: c.back, href: CUSTOM_PAGE };
   const of = opened.data;
-  useTilesInFrame({ name: of?.report.name ?? c.back, back });
+  useInFrame({ name: of?.report.name ?? c.back, back });
   if (!of) {
     const missing = opened.error && ['notFound', 'NOT_FOUND', 'forbidden'].includes(errorCode(opened.error) ?? '');
     return (

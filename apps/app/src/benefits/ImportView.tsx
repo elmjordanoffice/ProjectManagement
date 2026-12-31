@@ -95,7 +95,7 @@ export function ImportView({ seen, acts, first = null }: ImportViewProps) {
             </>
           }
         >
-          <Band ground="quiet">
+          <Band>
             <Two>
               <Holds examples={seen.examples} />
               <View>
@@ -350,7 +350,7 @@ function Reading({ name, read, at, refused, choosing, onChoose, onApply }: Readi
       }
     >
       {parts.length ? (
-        <Band ground="quiet">
+        <Band>
           <Two>
             {parts[0]}
             {parts[1]}

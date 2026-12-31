@@ -8,7 +8,7 @@ import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import type { ReportQueryDraft } from '@almodeer/domain';
 import { interpolate, isolateName, keptDroppedText, personName, type RefusalForWords } from '@almodeer/i18n';
-import { Act, Acts, BackTo, Field, Go, Loading, NotLoaded, NotSaved, PageHead, Panel, Row, Rows, Second, Tile, TileActs, TilePage, useLook, useTell, useTilesInFrame, Words } from '../kit';
+import { Act, Acts, BackTo, Field, Go, Loading, NotLoaded, NotSaved, PageHead, Panel, Row, Rows, Second, Tile, TileActs, TilePage, useLook, useTell, useInFrame, Words } from '../kit';
 import { useTRPCClient } from '../lib/trpc';
 import { REPORTS_PAGE } from '../reports/page/hrefs';
 import { useShut } from '../state/goOn';
@@ -26,7 +26,7 @@ export function CustomPage() {
   const reads = useReadsCustomReports();
   const catalogue = useCatalogue();
   const back = { words: m.reports.page.title, href: REPORTS_PAGE };
-  useTilesInFrame({ name: c.title, back });
+  useInFrame({ name: c.title, back });
   const manages = catalogue.data?.canManage ?? false;
   return (
     <TilePage head={<PageHead title={c.title} line={!reads ? c.notYours : catalogue.data ? (manages ? c.intro : c.introReader) : undefined} back={<BackTo {...back} />} />}>

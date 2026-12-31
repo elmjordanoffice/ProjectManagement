@@ -9,7 +9,7 @@ import { View } from 'react-native';
 import type { BenefitStateKey, BenefitVerdictKey } from '@almodeer/domain';
 import { benefitAmount, benefitHead, benefitName, benefitPageWords, benefitStateWord, benefitWhen, interpolate, isolate, isolateName, notStartedLine, personName, pluralise, slipDay, type SlipReader } from '@almodeer/i18n';
 import { Values } from '../drawings/benefit';
-import { Act, Acts, FootLinks, Go, GroupHeading, LeadFoot, LeadLine, PageHead, Panel, Second, Tile, TileActs, TilePage, useLanding, useLook, useTilesInFrame, Words } from '../kit';
+import { Act, Acts, FootLinks, Go, GroupHeading, LeadFoot, LeadLine, PageHead, Panel, Second, Tile, TileActs, TilePage, useLanding, useLook, useInFrame, Words } from '../kit';
 import { BackTo } from '../kit/parts/BackTo';
 import { useSaving } from '../lib/useSaving';
 import { ClauseSources } from '../registers/clauses';
@@ -47,7 +47,7 @@ export function BenefitView({ seen, acts, opens = null }: BenefitViewProps) {
   const at: SlipReader = { locale, today };
   const name = interpolate(w.page.name, { label: benefit.label ?? '' }).trim();
   const back = { words: m.registerPages.views.benefits, href: BENEFITS_HREF };
-  useTilesInFrame({ name, back });
+  useInFrame({ name, back });
   const [open, setOpen] = useState<BenefitOpen | null>(opens);
   const { tell, said } = useSaid('benefit-said', acts.did);
   const land = useLanding();

@@ -1,7 +1,7 @@
 /** The checks of a page that has one thing in hand: what is answered leaves, all else stays to be read, and the next one takes its place. */
 import type { Locator, Page } from '@playwright/test';
 import { crossing, type Box, type Goes } from '../../app/src/today/hand/ways.ts';
-import { boxes, places } from './boxes.ts';
+import { boxes, comesAway, places } from './boxes.ts';
 import { hold, nothingLeft, pick, settle, step, type Check, type Lang } from './held.ts';
 
 /** What is in hand, by its first words, and what else of the page is there, each with where it stands and how strong it is itself. */
@@ -72,6 +72,27 @@ async function inWholeBoxes(page: Page): Promise<string | null> {
     await step(page);
   }
   return null;
+}
+
+/** The last frame of a fold, which goes the end of its way more slowly than anybody sees. */
+const FOLDED = 30;
+
+/**
+ * What a press opens in a tile or shuts again: in every frame each line, field and button of it is whole or not there, and all
+ * that stands beside the tile and under it goes with the tile's foot.
+ */
+async function foldsWhole(page: Page, press: () => Promise<void>): Promise<string | null> {
+  const frames = [await places(page)];
+  await press();
+  await page.waitForTimeout(100);
+  for (let frame = 0; frame <= FOLDED; frame += 1) {
+    const wrong = await boxes(page);
+    if (wrong) return `frame ${frame}: ${wrong}`;
+    frames.push(await places(page));
+    await step(page);
+  }
+  await settle(page);
+  return comesAway([...frames, await places(page)]);
 }
 
 /** The tiles that would have to go through another, or over what is in hand, to get where they stand now. They come up there instead. */
@@ -274,10 +295,11 @@ const inTurn = (turns: readonly Turn[], last: string): Check['run'] => async (pa
   for (const { of, chooses, why, sends } of turns) {
     const wrong = await isInHand(of);
     if (wrong) return wrong;
-    await chooses(hand, lang).click();
-    await sends(hand, lang).waitFor();
-    await page.waitForTimeout(100);
-    await settle(page);
+    const cut = await foldsWhole(page, async () => {
+      await chooses(hand, lang).click();
+      await sends(hand, lang).waitFor();
+    });
+    if (cut) return `as the answer to “${of}” is chosen, ${cut}`;
     if (why) await hand.getByRole('textbox').fill(why);
     const was = await now(page);
     // At a person's pace: a press on the same spot within 400 thousandths of a second of what left is held back.
@@ -301,6 +323,32 @@ const sponsor = inTurn(
   ],
   'Fewer calls to the hospital’s desk',
 );
+
+/** What the tile in hand opens further in its place. */
+const further =
+  (words: { en: RegExp; ar: RegExp }): Check['run'] =>
+  async (page, lang) => {
+    await ready(page);
+    await hold(page);
+    return foldsWhole(page, () => named(main(page), words[lang]).click());
+  };
+
+/** A fold of any page, both ways, by its button. */
+const bothWays =
+  (button: Record<Lang, string>): Check['run'] =>
+  async (page, lang) => {
+    await ready(page);
+    await hold(page);
+    const press = main(page).locator(`[aria-expanded]:has-text("${button[lang]}")`).first();
+    await press.scrollIntoViewIfNeeded();
+    for (const way of ['open', 'shut']) {
+      const wrong = await foldsWhole(page, () => press.click());
+      if (wrong) return `on its way ${way}, ${wrong}`;
+      // A press on the same spot is one of its own only after a moment.
+      await page.waitForTimeout(400);
+    }
+    return null;
+  };
 
 /** On All my projects what was asked keeps its place: its tile grows by what is said, and what stood beside the button goes where that was. */
 const across: Check['run'] = async (page, lang) => {
@@ -337,6 +385,9 @@ export const hands: Check[] = [
   { story: 'p1-sponsor/own', width: 820, name: 'morning: the sponsor decides in turn, on a tablet', run: sponsor },
   { story: 'p1-all/many', width: 1440, name: 'morning: what is asked on All my projects is said in a tile that stays whole', run: across },
   { story: 'p1-all/day', width: 820, name: 'morning: what is asked on All my projects is said in a tile that stays whole, on a tablet', run: across },
+  { story: 'p1-mine/late', width: 1440, name: 'morning: what is asked for further down in the tile in hand comes whole', run: further({ en: /^I need help/, ar: /^طلب مساعدة/ }) },
+  { story: 'p4-facts/some', width: 1440, name: 'a fold of rows is whole on its way, as is every row', run: bothWays({ en: 'confirmed', ar: 'مؤكدة' }) },
+  { story: 'p4-plan/charter', width: 1440, name: 'a fold of words is whole on its way, as is every line', run: bothWays({ en: 'Why', ar: 'السبب' }) },
   { story: 'p1-morning/client', width: 1440, name: 'morning: nothing moves when the client’s report is offered a moment after the rest', run: comesLate },
   { story: 'p1-morning/client', width: 820, name: 'morning: nothing moves when the client’s report is offered a moment after the rest, on a tablet', run: comesLate },
   { story: 'p1-morning/slow', width: 1440, name: 'morning: nothing can be pressed on a delivery before it is known what can be done with it', run: unread },

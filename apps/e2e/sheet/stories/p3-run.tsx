@@ -1,6 +1,6 @@
 import { commitmentPageWords, headlines, runWords, todayTalkWords } from '@almodeer/i18n';
 import { piecesOf, type Piece, type Pieces } from '@/commitments/page/view';
-import { Loading, NotLoaded, PageHead, Tile, TilePage, useLook, useTilesInFrame } from '@/kit';
+import { Loading, NotLoaded, PageHead, Tile, TilePage, useLook, useInFrame } from '@/kit';
 import { RunView, type RunPage } from '@/run/RunView';
 import { contractDays, leadOf, startedCounts, type DecisionDay } from '@/run/view';
 import { useSay, type Stories } from '../story';
@@ -59,7 +59,7 @@ function Run({ manages = true, dated = false, asked = [], wrote = [], unheard = 
   // The sponsor has no tasks and no team channel, and the managers alone hear of who has said nothing: a view of Commitments, with a tile of its own.
   const offered = pages.filter(({ key }) => !dated || key === 'commitments' || key === 'decisions');
   const silences: RunPage[] = manages ? [{ key: 'notHeard', name: m.notHeard.title, line: m.notHeard.question, fact: null, href: '/run/not-heard', holds: { is: 'heard', lines } }] : [];
-  useTilesInFrame({ name: m.nav.spaces.run });
+  useInFrame({ name: m.nav.spaces.run });
   return (
     <RunView
       w={w}
@@ -84,7 +84,7 @@ function Run({ manages = true, dated = false, asked = [], wrote = [], unheard = 
 function Bare({ kind }: { kind: 'loading' | 'failed' }) {
   const { m } = useLook();
   const say = useSay();
-  useTilesInFrame({ name: m.nav.spaces.run });
+  useInFrame({ name: m.nav.spaces.run });
   return (
     <TilePage head={<PageHead title={m.nav.spaces.run} />}>
       <Tile size="full">{kind === 'loading' ? <Loading blocks={[{ kind: 'title' }, { kind: 'drawing', height: 340 }, { kind: 'button' }]} /> : <NotLoaded error={new Error(say('no answer', 'لا رد'))} onRetry={() => undefined} />}</Tile>

@@ -7,7 +7,7 @@ import { useEffect } from 'react';
 import { Redirect, type Href } from 'expo-router';
 import { sponsorDayWords } from '@almodeer/i18n';
 import { useSession } from '../state/session';
-import { BackTo, Go, LeadFoot, LeadLine, PageHead, Tile, TilePage, useLook, useTilesInFrame } from '../kit';
+import { BackTo, Go, LeadFoot, LeadLine, PageHead, Tile, TilePage, useLook, useInFrame } from '../kit';
 import { ALL_TODAY, landingFor, PAGE_HREF } from '../shell/navOrder';
 import { useManages, useSponsorChoice, useSponsorHome } from './data';
 import { AllDay } from '../today/all/AllDay';
@@ -43,7 +43,7 @@ function NoSponsor({ name }: { name: string }) {
   const { layout, locale, m } = useLook();
   const back = { words: m.reports.page.title, href: PAGE_HREF.reports };
   const w = sponsorDayWords(locale, '').preview;
-  useTilesInFrame({ name, back });
+  useInFrame({ name, back });
   return (
     <TilePage head={<PageHead title={name} back={<BackTo {...back} />} />}>
       <Tile tone="lead" size="full">

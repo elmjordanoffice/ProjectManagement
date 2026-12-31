@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { Act, PageHead, Tile, TilePage, useTilesInFrame, Words } from '@/kit';
+import { Act, PageHead, Tile, TilePage, useInFrame, Words } from '@/kit';
 import { useSay, type Stories } from '../story';
 import { manager, whole } from './frame';
 
@@ -22,7 +22,7 @@ function Long({ beside: from = false }: { beside?: boolean }) {
   const say = useSay();
   const [beside, setBeside] = useState(from);
   const title = say('Long names', 'أسماء طويلة');
-  useTilesInFrame({ name: title });
+  useInFrame({ name: title });
   return (
     <TilePage head={<PageHead title={title} end={<Act onPress={() => setBeside(!beside)}>{say('Room beside', 'مساحة جانبية')}</Act>} />}>
       <Tile size="lead" name={say('In two lines', 'في سطرين')}>

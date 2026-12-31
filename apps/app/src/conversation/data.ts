@@ -45,36 +45,42 @@ export function useChannel(projectId: string, around: string | null) {
     if (held) forgetRemoved([...held.onTop, ...everyMessage(held)]);
   }, [held]);
 
-  const asking = useRef<{ again: boolean } | null>(null);
-  /** Reads what is new. Asked while it is being read, it is read once more after. */
-  const news = useCallback(async () => {
+  const asking = useRef<{ again: boolean; done: Promise<void> } | null>(null);
+  /** Reads what is new, and is through once that stands here. Asked while it is being read, it is read once more after. */
+  const news = useCallback((): Promise<void> => {
     if (asking.current) {
       asking.current.again = true;
-      return;
+      return asking.current.done;
     }
-    const mine = { again: true };
+    const mine = { again: true, done: Promise.resolve() };
     asking.current = mine;
-    try {
-      while (mine.again) {
-        mine.again = false;
-        const held = qc.getQueryData(options.queryKey);
-        if (!held?.channel.id) {
-          await qc.invalidateQueries({ queryKey: options.queryKey });
-          continue;
+    const read = async () => {
+      try {
+        while (mine.again) {
+          mine.again = false;
+          // The page itself may be on its way, read before what is new. It would take the place of what had joined, so it comes first.
+          if (qc.getQueryState(options.queryKey)?.fetchStatus === 'fetching') await qc.fetchQuery({ ...options, staleTime: 0 }).catch(() => {});
+          const held = qc.getQueryData(options.queryKey);
+          if (!held?.channel.id) {
+            await qc.invalidateQueries({ queryKey: options.queryKey });
+            continue;
+          }
+          const got = await client.conversation.newer.query({ channelId: held.channel.id, after: held.lastNumber, asOf: held.asOf, photos: undrawn(held) });
+          // Also of one further back than the page that is held.
+          forgetRemoved(got.messages);
+          // What is sent here stands in Documents as well, as long as it stands here.
+          if (got.gap || got.messages.length || got.thumbnails.length) for (const of of [trpc.archive.items, trpc.archive.thumbnails]) void qc.invalidateQueries(of.pathFilter());
+          if (got.gap) await qc.invalidateQueries({ queryKey: options.queryKey });
+          else change((was) => joinNews(was, got) ?? was);
         }
-        const got = await client.conversation.newer.query({ channelId: held.channel.id, after: held.lastNumber, asOf: held.asOf, photos: undrawn(held) });
-        // Also of one further back than the page that is held.
-        forgetRemoved(got.messages);
-        // What is sent here stands in Documents as well, as long as it stands here.
-        if (got.gap || got.messages.length || got.thumbnails.length) for (const of of [trpc.archive.items, trpc.archive.thumbnails]) void qc.invalidateQueries(of.pathFilter());
-        if (got.gap) await qc.invalidateQueries({ queryKey: options.queryKey });
-        else change((was) => joinNews(was, got) ?? was);
+      } catch {
+        // The stream says so again, or the next time it opens reads it.
+      } finally {
+        asking.current = null;
       }
-    } catch {
-      // The stream says so again, or the next time it opens reads it.
-    } finally {
-      asking.current = null;
-    }
+    };
+    mine.done = read();
+    return mine.done;
   }, [client, trpc, qc, key, change]);
 
   const heldProposals = useCallback(() => void qc.invalidateQueries(trpc.conversationRecords.pathFilter()), [qc, trpc]);

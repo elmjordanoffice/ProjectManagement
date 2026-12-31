@@ -4,7 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { calendarDaysBetween, type BriefSection } from '@almodeer/domain';
 import { callDayWords, dayWords, deliveryWords, formatPercent, headlines, interpolate, isolate, madeWords, names, pluralise, slipLateness, type HeadlineSaid } from '@almodeer/i18n';
-import { Act, Acts, BackTo, Coming, DatedRow, Facts, GroupHeading, Heading, Lines, NotSaved, PageHead, Row, Rows, Second, Tile, TilePage, TileStack, useLook, useTilesInFrame, Views, Words } from '../../kit';
+import { Act, Acts, BackTo, Coming, DatedRow, Facts, GroupHeading, Heading, Lines, NotSaved, PageHead, Row, Rows, Second, Tile, TilePage, TileStack, useLook, useInFrame, Views, Words } from '../../kit';
 import { briefTitle, itemName } from '../../commitments/briefWords';
 import { isManagerRole, type Brief as Meeting, type BriefItem } from '../../commitments/data';
 import { estimateStatus, reasonText } from '../../commitments/estimateWords';
@@ -52,7 +52,7 @@ export function MeetingBrief({ id }: { id: string }) {
 /** The frame both halves and the page before them stand in. */
 function useBriefFrame(name: string) {
   const back = useToToday();
-  useTilesInFrame({ name, back: { words: back.words, href: back.href! }, shared: true });
+  useInFrame({ name, back: { words: back.words, href: back.href! }, shared: true });
   return <BackTo {...back} />;
 }
 

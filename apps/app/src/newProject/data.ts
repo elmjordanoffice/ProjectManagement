@@ -8,6 +8,7 @@ import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { answerOf, inItsList, saysOf, useAnswered, type SaysDate } from '../contract/OpenDates';
 import { ways } from '../kit/ways';
+import { dropFetch } from '../lib/freshen';
 import { sendForm } from '../lib/send';
 import { errorCode, openOrg, useTRPC } from '../lib/trpc';
 import { NEW_PROJECT } from '../shell/navOrder';
@@ -81,6 +82,8 @@ export function useKeeps(): (kept: KeptContract | null) => void {
   const org = useSession().org.id;
   return (kept) => {
     if (openOrg() !== org) return;
+    // The page opens as its first file goes up, so its own question may still be on its way: "nothing yet" would come after this.
+    dropFetch(qc, trpc.newProject.kept.queryKey());
     qc.setQueryData(trpc.newProject.kept.queryKey(), kept);
     // What else it says, its day among it, is as old as it was.
     const access = trpc.newProject.access.queryKey();

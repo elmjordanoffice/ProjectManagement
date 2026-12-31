@@ -88,7 +88,7 @@ function useHeads(): { headed: boolean; heads: Head['heads'] } {
 }
 
 /** Part of a page, on a tile the page's width across; two of `half` that follow each other stand side by side. */
-export function Band({ size = 'full', children }: { ground?: string; close?: boolean; near?: boolean; size?: TileSize; children: ReactNode }) {
+export function Band({ size = 'full', children }: { size?: TileSize; children: ReactNode }) {
   return (
     <Raised size={size} band>
       {children}

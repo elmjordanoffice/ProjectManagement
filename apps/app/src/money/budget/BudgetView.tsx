@@ -6,7 +6,7 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { budgetCostsTo, budgetLinesTitle, budgetPageWords, budgetUnit, headlines, interpolate } from '@almodeer/i18n';
-import { Done, FootLinks, GroupHeading, PageHead, Second, Tile, TileActs, TilePage, TrackBars, useLook, useTilesInFrame } from '../../kit';
+import { Done, FootLinks, GroupHeading, PageHead, Second, Tile, TileActs, TilePage, TrackBars, useLook, useInFrame } from '../../kit';
 import type { BudgetActs, BudgetLine, BudgetOpen, BudgetPages, BudgetSeen } from './contract';
 import { CostsTile, useBehind } from './CostsTile';
 import { Lead } from './Lead';
@@ -29,7 +29,7 @@ export function BudgetView({ seen, acts, opens = null, pages }: BudgetViewProps)
   const { open, did, panels } = usePanels(seen, acts, opens);
   const w = budgetPageWords(locale);
   const name = m.money.budget.title;
-  useTilesInFrame({ name, back: { words: m.nav.spaces.plan, href: '/plan' } });
+  useInFrame({ name, back: { words: m.nav.spaces.plan, href: '/plan' } });
   const behind = useBehind(seen);
   const lead = leads(seen);
   const begun = page.lines.length > 0;

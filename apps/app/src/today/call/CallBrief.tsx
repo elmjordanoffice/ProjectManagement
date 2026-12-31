@@ -119,7 +119,7 @@ function TheCall({ call }: { call: Call }) {
           </>
         }
       >
-        <Band close>
+        <Band>
           <Talk call={call} owed={owed} before={before} asked={asked} />
           <Private call={call} tools={phone ? tools : null} first={!asked && !owed.we.length && !owed.they.length} />
         </Band>
