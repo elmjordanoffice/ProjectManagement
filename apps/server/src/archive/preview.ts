@@ -153,14 +153,15 @@ export class PreviewDrawer {
   }
 
   private async launch(profile: string, js: boolean): Promise<BrowserContext> {
-    const chrome = this.options.executablePath ?? chromium.executablePath();
+    // Playwright starts the browser it holds, which in the image is Chromium's headless shell alone. Only a launcher has to be told a path.
+    const given = this.options.executablePath;
     const root = process.getuid?.() === 0;
     const asNobody = root && SETPRIV !== null;
     if (asNobody) await chown(profile, NOBODY, NOBODY);
     const base = {
-      executablePath: asNobody ? await rootWrapper() : chrome,
+      executablePath: asNobody ? await rootWrapper() : given,
       // Nothing of the server's environment: its secrets stay out of the browser.
-      env: { HOME: profile, TMPDIR: profile, ALMODEER_PREVIEW_CHROME: chrome, PATH: '/usr/bin:/bin' },
+      env: { HOME: profile, TMPDIR: profile, ALMODEER_PREVIEW_CHROME: given ?? chromium.executablePath(), PATH: '/usr/bin:/bin' },
       offline: true,
       javaScriptEnabled: js,
       acceptDownloads: false,

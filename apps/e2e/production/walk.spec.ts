@@ -13,7 +13,7 @@ import { ObjectStandIn } from '../../server/test/objectStandIn';
 import { OidcStandIn, type Person } from '../../server/test/oidcStandIn';
 import { giveVolume, inside, makeVolume, postgres, removeAll, runOnce, Running, type Settings } from './containers';
 import { certificate, Front } from './front';
-import { CONTRACT, FIRST, GUEST, HELPER, OWNER, SECOND, sha256, STRANGER, Visitor, type Report } from './people';
+import { CONTRACT, GUIDE, FIRST, GUEST, HELPER, OWNER, SECOND, sha256, STRANGER, Visitor, type Report } from './people';
 
 const ORGANISATION = 'Home Projects';
 const PROJECT = 'Clinic portal';
@@ -186,6 +186,8 @@ for (const { name, managed } of [
       Object.assign(made, { first, project, document, report: await first.approvedReport(project) });
       expect(sha256(await first.original(document))).toBe(sha256(contract));
       await checkExports(first, made.report);
+      // A document's pages are drawn by a browser of their own, which the image has to hold.
+      expect((await first.firstPageOf(project, GUIDE)).subarray(1, 4).toString()).toBe('PNG');
       if (managed) {
         // What the object store holds is encrypted, and each server had its part of the requests.
         expect(store.objects.size).toBeGreaterThan(0);

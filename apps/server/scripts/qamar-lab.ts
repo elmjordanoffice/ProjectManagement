@@ -141,17 +141,21 @@ async function upload(app: App, cookie: string, origin: string, url: string, byt
 }
 
 /**
- * Runs this process's queued jobs until `done` holds, for at most two minutes: a job another worker took
- * is waited for, since its outcome lands in the same database.
+ * Runs this process's queued jobs until `done` holds, for at most `seconds`: a job another worker took is
+ * waited for, since its outcome lands in the same database. Says whether it came to that.
  */
-async function settle(o: QamarLabOptions, done: () => Promise<boolean>): Promise<void> {
-  const until = Date.now() + 120_000;
-  for (;;) {
+async function comes(o: QamarLabOptions, done: () => Promise<boolean>, seconds: number): Promise<boolean> {
+  for (const until = Date.now() + seconds * 1000; ; ) {
     await o.drain();
-    if (await done()) return;
-    if (Date.now() > until) throw new Error('A job of the Qamar lab results app fixture did not finish within two minutes.');
+    if (await done()) return true;
+    if (Date.now() > until) return false;
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
+}
+
+/** Waits for what the story can't go on without. */
+async function settle(o: QamarLabOptions, done: () => Promise<boolean>): Promise<void> {
+  if (!(await comes(o, done, 120))) throw new Error('A job of the Qamar lab results app fixture did not finish within two minutes.');
 }
 
 /** Plays Qamar lab results app's history from 1 March to 30 November 2026 through the server's routes. */
@@ -446,11 +450,11 @@ export async function playQamarLab(o: QamarLabOptions): Promise<QamarLabIds> {
   // 30 November: the stage moves to Closing.
   on(QLR_CLOSING);
   await stage('closing');
-  // The files' text read for search, and their pages drawn for the preview, whoever's worker runs them.
-  await settle(o, async () => {
-    const files = await Promise.all(Object.values({ hostingLetter, cr1Signed, certificate, userGuide, photo }).map((id) => hana.archive.file.query({ id })));
-    return files.every((f) => f.status !== 'uploaded' && (f.contentType === 'application/pdf' ? (f.links?.pages.length ?? 0) > 0 : true));
-  });
+  // The files' text read for search, and their pages drawn for the preview, whoever's worker runs them. Where no
+  // browser can start there is no preview, and the story is told without it.
+  const files = () => Promise.all(Object.values({ hostingLetter, cr1Signed, certificate, userGuide, photo }).map((id) => hana.archive.file.query({ id })));
+  await settle(o, async () => (await files()).every((f) => f.status !== 'uploaded'));
+  await comes(o, async () => (await files()).every((f) => f.contentType !== 'application/pdf' || !!f.links?.pages.length), 30);
 
   // What the routes kept as a time reads, on the demo's day, as the day of the story it was done.
   await placeInStory(o.database, project, marks, QLR_TODAY);
