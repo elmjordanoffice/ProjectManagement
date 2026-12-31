@@ -24,7 +24,8 @@ export function useAsk({ matter, acts, visit, say, today, me }: { matter: LateMa
   const send = (of: readonly MatterTask[], inPerson: boolean) =>
     visit.act(matter.key, async () => {
       const sent = await acts.ask(of.map((t) => t.taskId), inPerson);
-      return sent.asked.length ? { words: say.asked(askedOf(tasks.filter((t) => asked.includes(t) || sent.asked.includes(t.taskId)))), undo: sent.undo } : null;
+      if (!sent.asked.length) return null;
+      return { words: say.asked(askedOf(tasks.filter((t) => asked.includes(t) || sent.asked.includes(t.taskId)))), undo: sent.undo, asked: sent.asked, part: tasks.some((t) => t.needsDay && !sent.asked.includes(t.taskId)) };
     });
 
   // Work that became late since the others were asked can still be asked about.

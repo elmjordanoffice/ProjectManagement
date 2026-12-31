@@ -410,10 +410,11 @@ test('TA3: a client’s piece that waits for our late work asks nothing of the c
     await trpc(layla.request, 'tasks.updateProgress', { taskId: task.id, version, status: 'done', percent: 100 }, 'mutation');
   }
   const salma = await open(browser, 'salma', '/today');
-  await expect(leads(salma, '1 of your tasks is past its date')).toBeVisible();
+  await expect(leads(salma, '10 days late')).toBeVisible();
   await expect(salma.getByRole('main')).toContainText(REVIEW);
   await expect(salma.getByRole('main')).toContainText('10 days late');
-  await expect(salma.getByRole('radiogroup', { name: 'The day it will be done' })).toBeVisible();
+  await darkTile(salma).getByRole('button', { name: 'Say when it will be done', exact: true }).click();
+  await expect(salma.getByRole('dialog').getByRole('radiogroup', { name: 'The day it will be done' })).toBeVisible();
   await salma.goto('/run/commitments');
   // Late now, it leads their page.
   await expect(darkTile(salma)).toContainText(REVIEW);

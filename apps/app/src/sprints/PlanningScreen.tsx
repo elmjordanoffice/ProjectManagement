@@ -10,6 +10,7 @@ import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import type { Locale, SprintPageWords } from '@almodeer/i18n';
 import { useInFrame } from '../kit/frame/FrameTop';
 import { useUnderBar } from '../kit/frame/room';
+import { Ground } from '../kit/Ground';
 import { useLook } from '../kit/look';
 import { BackTo, Empty, FootBar, Go, Loading, Menu, NotLoaded, NotSaved, NotShared, Panel, Second, Tool, Unfolds } from '../kit/parts';
 import type { MenuWay } from '../kit/parts/contract';
@@ -331,10 +332,10 @@ function Desk({ data }: { data: Planned }) {
       {failed && !below ? <View style={{ paddingBottom: 12, maxWidth: 640 }}>{failed}</View> : null}
       {lies ? (
         <View ref={setArea}>
-          <View {...mark({ column: 'in' })} style={[{ backgroundColor: c.paper, paddingBottom: 12 }, scale < 1.6 ? web({ position: 'sticky', top: phone ? under : 0, zIndex: 6 }) : null]}>
+          <Ground of="paper" {...mark({ column: 'in' })} style={[{ paddingBottom: 12 }, scale < 1.6 ? web({ position: 'sticky', top: phone ? under : 0, zIndex: 6 }) : null]}>
             <LyingBox {...box} chosen={w.fill(p.chosen, { n: w.n(guide.chosen) })} counted={!!below} onPress={() => setOpen('inside')} />
             {notes}
-          </View>
+          </Ground>
           {goal}
           {list}
           {starts ? (
