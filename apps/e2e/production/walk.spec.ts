@@ -44,7 +44,9 @@ async function checkExports(by: Visitor, report: Report): Promise<void> {
     const foot = format === 'docx' ? readDocxLayout(file).footers.flat() : [];
     const text = [...told.paragraphs, ...foot].map((p) => p.text).join('\n');
     expect(text, format).toContain('Weekly status');
-    expect(text, format).toContain('The status and the finish');
+    // The project has no Schedule, so nothing speaks for a status or against one. The heading comes back in whole words.
+    expect(text, format).toContain('No status yet.');
+    expect(text, format).toContain('The finish');
     expect(text, format).toContain('Approved by First Person on ');
   }
 }
