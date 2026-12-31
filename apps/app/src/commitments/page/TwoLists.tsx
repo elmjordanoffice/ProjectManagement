@@ -1,25 +1,24 @@
 import { useId, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { formatNumber, type WaitWords } from '@almodeer/i18n';
-import { marks } from '@almodeer/tokens';
-import { Face } from '../../drawings';
-import { Act, Done, Drop, FootLinks, Go, Loading, Menu, NotLoaded, PageHead, Second, Target, Tile, TilePage, Unfolds, useLook, Words, type Did, type Press } from '../../kit';
+import type { WaitWords } from '@almodeer/i18n';
+import { Done, Drop, FootLinks, Go, Loading, Menu, NotLoaded, PageHead, Second, Target, Tile, TilePage, TileStack, Unfolds, useLook, Words, type Did, type Press } from '../../kit';
 import { LEVEL } from '../../kit/parts/Buttons';
-import { None } from '../../kit/tiles/Tile';
-import { Icon } from '../../ui/Icon';
-import { CaretDownIcon, CaretUpIcon } from '../../ui/icons';
-import { initialsOf } from '../../ui/initials';
-import { domProps } from '../../ui/web';
 import { Say } from './Say';
-import type { Bit, PagePerson, Piece } from './view';
-import { foldOf, type Wait, type Waits } from './lists';
+import type { Bit, PagePerson } from './view';
+import { foldOf, leadOf, type ListName, type Wait, type Waits } from './lists';
+import { Behind, Faces, Opener, Stones } from './WaitParts';
 
 /** What moves a row: a press, or what a press did already. */
 export type Move = { words: string; onPress: () => void; waiting?: boolean } | { did: Did };
-export type ListName = keyof Waits;
 
-export interface TwoListsProps {
+interface OfRows {
   w: WaitWords;
+  /** The one thing that moves a row, or null where there is nothing the reader can do about it. */
+  move: (wait: Wait, list: ListName) => Move | null;
+  onOpen: (id: string) => void;
+}
+
+export interface TwoListsProps extends OfRows {
   waits: Waits;
   /** Whose lists they are; null where the reader has a list of their own and reads it. */
   whose: PagePerson | null;
@@ -27,35 +26,37 @@ export interface TwoListsProps {
   cast: readonly PagePerson[];
   me: string | null;
   onWhose: (id: string) => void;
-  /** The one thing that moves a row, or null where there is nothing the reader can do about it. */
-  move: (wait: Wait, list: ListName) => Move | null;
-  onOpen: (id: string) => void;
   /** The whole of it, in one table. */
   all: Press;
   children?: ReactNode;
 }
 
+const LISTS = ['waitsFor', 'waitedOn'] as const;
+const isPress = (move: Move | null) => !!move && 'words' in move;
+
 /** Whom do I wait for, and who waits for me: two lists, and in each row a name, what it is about, by when, and one button. */
 export function TwoLists({ w, waits, whose, cast, me, onWhose, move, onOpen, all, children }: TwoListsProps) {
-  const heads = w.heads(whose?.name ?? null);
-  const moves = new Map((['waitsFor', 'waitedOn'] as const).flatMap((list) => foldOf(waits[list]).shown.map((row) => [`${list}:${row.id}`, move(row, list)] as const)));
-  // The page's one orange button is the most urgent press still open on it.
-  const first = [...moves].find(([, to]) => to && 'words' in to)?.[0];
-  const list = (name: ListName) => (
-    <Tile name={heads[name]} size="half" fits>
-      <List w={w} list={name} rows={waits[name]} first={first} move={move} onOpen={onOpen} />
-    </Tile>
-  );
   return (
     <>
       <TilePage head={<PageHead title={w.title} end={cast.length > 1 ? <Whose w={w} whose={whose} cast={cast} me={me} onWhose={onWhose} /> : undefined} />}>
-        {list('waitsFor')}
-        {list('waitedOn')}
+        <Both key={whose?.id ?? 'me'} w={w} waits={waits} name={whose?.name ?? null} move={move} onOpen={onOpen} />
         <FootLinks ways={[{ words: w.all, ...all }]} />
       </TilePage>
       {children}
     </>
   );
+}
+
+/** The two lists of one person. The row the page leads with stays the same for as long as they are looked at: what was done about it is said there. */
+function Both({ w, waits, name, move, onOpen }: OfRows & { waits: Waits; name: string | null }) {
+  const leads = () => leadOf(waits, (row, list) => isPress(move(row, list)));
+  const [first] = useState(leads);
+  const lead = first && waits[first.list].some((row) => row.id === first.id && row.stands === 'late') ? first : leads();
+  const heads = w.heads(name);
+  const most = Math.max(0, ...LISTS.flatMap((list) => waits[list].map((row) => row.behind.length)));
+  // Where nothing is late, the first press there is has the page's one orange button.
+  const lit = lead ? null : (LISTS.flatMap((list) => foldOf(waits[list]).shown.flatMap((row) => (isPress(move(row, list)) ? [`${list}:${row.id}`] : [])))[0] ?? null);
+  return LISTS.map((list) => <List key={list} w={w} list={list} head={heads[list]} none={w.noOne(list, name)} rows={waits[list]} lead={lead?.list === list ? lead.id : null} lit={lit} most={most} move={move} onOpen={onOpen} />);
 }
 
 /** The same page before its lists have come, under their own names, and when they couldn't come. */
@@ -68,8 +69,8 @@ export function TwoListsComing({ w, failed, onRetry }: { w: WaitWords; failed: u
           <NotLoaded error={failed} onRetry={onRetry} />
         </Tile>
       ) : (
-        (['waitsFor', 'waitedOn'] as const).map((name) => (
-          <Tile key={name} name={heads[name]} size="half" fits>
+        LISTS.map((list) => (
+          <Tile key={list} name={heads[list]} size="half" fits>
             <Loading blocks={[{ kind: 'rows', count: 3 }]} />
           </Tile>
         ))
@@ -94,162 +95,199 @@ function Whose({ w, whose, cast, me, onWhose }: Pick<TwoListsProps, 'w' | 'whose
   );
 }
 
-interface ListProps extends Pick<TwoListsProps, 'w' | 'move' | 'onOpen'> {
+interface ListProps extends OfRows {
   list: ListName;
+  head: string;
+  /** What it says where nobody needs anything yet. */
+  none: string;
   rows: readonly Wait[];
-  first: string | undefined;
+  /** The row the page leads with, where it is one of these. */
+  lead: string | null;
+  /** The row with the page's one orange button, where the page leads with none. */
+  lit: string | null;
+  most: number;
 }
 
-function List({ w, list, rows, first, move, onOpen }: ListProps) {
+/** One list. The row the page leads with stands on the dark tile, and the others on the one under it. */
+function List({ w, list, head, none, rows, lead, lit, most, move, onOpen }: ListProps) {
   const id = useId();
   const [all, setAll] = useState(false);
-  if (rows.length === 0) return <None>{w.nobody}</None>;
-  const { shown, rest } = foldOf(rows);
-  const lines = (some: readonly Wait[], after: boolean) => some.map((row, i) => <Row key={row.id} w={w} row={row} list={list} lit={first === `${list}:${row.id}`} rule={after || i > 0} move={move(row, list)} onOpen={onOpen} />);
+  const { shown, rest, calm } = foldOf(rows);
+  const led = shown.find((row) => row.id === lead);
+  const under = shown.filter((row) => row !== led);
+  const line = (row: Wait, rule: boolean) => <Row key={row.id} w={w} row={calm ? { ...row, behind: [] } : row} landing={`${list}:${row.id}`} lit={lit === `${list}:${row.id}`} rule={rule} top={!!led && !rule} most={most} move={move(row, list)} onOpen={onOpen} />;
+  const lines =
+    under.length + rest.length > 0 ? (
+      <>
+        <View role="list" aria-label={head}>
+          {under.map((row, i) => line(row, i > 0))}
+        </View>
+        {rest.length > 0 ? (
+          <>
+            <Unfolds open={all} id={id} role="list" aria-label={head}>
+              {rest.map((row, i) => line(row, under.length > 0 || i > 0))}
+            </Unfolds>
+            <Ruled bare={under.length === 0 && !all}>
+              <Opener words={all ? w.less : w.rest({ count: rest.length, late: rest.filter((r) => r.stands === 'late').length, onTime: rest.every((r) => r.stands === 'later' || r.stands === 'soon') })} id={id} open={all} onPress={() => setAll(!all)} />
+            </Ruled>
+          </>
+        ) : null}
+      </>
+    ) : null;
+  if (calm)
+    return (
+      <Tile name={head} tone="agreed" size="half" fits>
+        <Words as="lead" weight="500" balance style={{ marginTop: 6 }}>
+          {none}
+        </Words>
+        {lines ? (
+          <View style={{ marginTop: 22 }}>
+            <Words as="small" tone="mute">
+              {w.next}
+            </Words>
+            {lines}
+          </View>
+        ) : null}
+      </Tile>
+    );
+  if (!led)
+    return (
+      <Tile name={head} size="half" fits>
+        {lines}
+      </Tile>
+    );
+  return (
+    <TileStack size="half">
+      <Tile name={head} tone="lead">
+        <Led w={w} row={led} landing={`${list}:${led.id}`} most={most} move={move(led, list)} onOpen={onOpen} />
+      </Tile>
+      {lines ? <Tile>{lines}</Tile> : null}
+    </TileStack>
+  );
+}
+
+function Ruled({ bare, children }: { bare: boolean; children: ReactNode }) {
+  const { c } = useLook();
+  return <View style={bare ? null : { borderTopWidth: 1, borderColor: c.hair, paddingTop: 8 }}>{children}</View>;
+}
+
+interface RowProps {
+  w: WaitWords;
+  row: Wait;
+  landing: string;
+  most: number;
+  move: Move | null;
+  onOpen: (id: string) => void;
+}
+
+/** What a row says: a name, what it is about, and by when. A press on it opens the piece. */
+function Told({ w, row: { people, parties, piece, stands }, led = false, onOpen }: Pick<RowProps, 'w' | 'row' | 'onOpen'> & { led?: boolean }) {
+  const names = people.length + parties.length === 0 ? w.unowned : w.named(people.map((p) => p.name), parties.map((p) => p.name));
   return (
     <>
-      <View role="list">{lines(shown, false)}</View>
-      {rest.length > 0 ? (
-        <>
-          <Unfolds open={all} id={id} role="list">
-            {lines(rest, true)}
-          </Unfolds>
-          <Ruled>
-            <Act small opens={{ id, open: all }} onPress={() => setAll(!all)}>
-              {all ? w.less : w.rest({ count: rest.length, late: rest.filter((r) => r.stands === 'late').length, onTime: rest.every((r) => r.stands === 'later' || r.stands === 'soon') })}
-            </Act>
-          </Ruled>
-        </>
-      ) : null}
+      <Words as={led ? 'lead' : 'body'} weight={led ? '500' : '600'} tight={!led} balance={led}>
+        {names}
+      </Words>
+      <Target to={{ onPress: () => onOpen(piece.id) }} style={[LEVEL, { alignSelf: 'stretch', marginTop: led ? 4 : 0 }]}>
+        {({ hovered }) => (
+          <>
+            <Words record tight balance style={hovered ? { textDecorationLine: 'underline' } : undefined}>
+              {piece.name}
+            </Words>
+            <View style={{ position: 'absolute', top: 0, bottom: 0, start: 0, end: 0, zIndex: 1 }} />
+          </>
+        )}
+      </Target>
+      <Words as="note" style={{ marginTop: 2 }}>
+        <Say of={standsOf(w, { piece, stands })} />
+      </Words>
     </>
   );
 }
 
-function Ruled({ children }: { children: ReactNode }) {
-  const { c } = useLook();
-  return <View style={{ borderTopWidth: 1, borderColor: c.hair, paddingTop: 8 }}>{children}</View>;
-}
+/** Room for a button of the usual length, so that the stones of the dark tile and of the rows under it begin at one place and are compared at a glance. */
+const BESIDE = { led: 259, row: 205 } as const;
 
-/** A name, what it is about, and by when. The whole row opens the piece; its button moves it. */
-function Row({ w, row, list, lit, rule, move, onOpen }: { w: WaitWords; row: Wait; list: ListName; lit: boolean; rule: boolean; move: Move | null; onOpen: (id: string) => void }) {
-  const { c } = useLook();
+/** What moves it, and what waits for it, in stones and in words. */
+function useFoot({ w, row: { behind }, landing, most, move, onOpen, led = false, lit = false }: RowProps & { led?: boolean; lit?: boolean }) {
+  const { layout } = useLook();
+  // The dark tile's button is as wide as a phone, as it is on Today.
+  const wide = led && layout === 'phone';
   const id = useId();
   const [held, setHeld] = useState(false);
-  const { piece, people, parties, behind } = row;
-  const nobody = people.length + parties.length === 0;
-  const landing = `${list}:${row.id}`;
-  return (
-    <View role="listitem" style={{ borderTopWidth: rule ? 1 : 0, borderColor: c.hair, paddingVertical: 16, flexDirection: 'row', alignItems: 'flex-start', gap: 14 }}>
-      <Round people={people} parties={parties} />
-      <View style={[LEVEL, { flex: 1, minWidth: 0 }]}>
-        <Words weight="600" tight>
-          {nobody ? w.unowned : w.named(people.map((p) => p.name), parties)}
-        </Words>
-        <Target to={{ onPress: () => onOpen(piece.id) }} style={[LEVEL, { alignSelf: 'stretch' }]}>
-          {({ hovered }) => (
-            <>
-              <Words record tight balance style={hovered ? { textDecorationLine: 'underline' } : undefined}>
-                {piece.name}
-              </Words>
-              <View style={{ position: 'absolute', top: 0, bottom: 0, start: 0, end: 0, zIndex: 1 }} />
-            </>
-          )}
-        </Target>
-        <Words as="note" style={{ marginTop: 2 }}>
-          <Say of={standsOf(w, row)} />
-        </Words>
-        {move || behind.length > 0 ? (
-          <View style={{ zIndex: 2, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 20, rowGap: 4, marginTop: move ? 12 : 0, marginBottom: move ? 0 : -10 }}>
-            {move ? <Moves move={move} lit={lit} landing={landing} /> : null}
-            {behind.length > 0 ? <Held words={w.held(behind.length)} opens={{ id, open: held }} onPress={() => setHeld(!held)} /> : null}
+  const foot =
+    move || behind.length > 0 ? (
+      <View style={{ zIndex: 2, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 20, rowGap: led ? 10 : 4 }}>
+        {move ? (
+          <View style={{ minWidth: behind.length > 0 ? BESIDE[led ? 'led' : 'row'] : undefined, maxWidth: '100%', ...(wide ? { width: '100%' } : { alignItems: 'flex-start' }) }}>
+            <Moves move={move} led={led} lit={lit} wide={wide} landing={landing} />
           </View>
         ) : null}
-        <Unfolds open={held} id={id} role="list" style={{ zIndex: 2, paddingTop: 4 }}>
-          {behind.map((other) => (
-            <Behind key={other.id} w={w} piece={other} onOpen={onOpen} />
-          ))}
-        </Unfolds>
+        {behind.length > 0 ? <Opener words={w.held(behind.length)} over={<Stones count={behind.length} most={most} />} id={id} open={held} onPress={() => setHeld(!held)} /> : null}
+      </View>
+    ) : null;
+  const opened = behind.length > 0 ? <Behind w={w} of={behind} open={held} id={id} onOpen={onOpen} /> : null;
+  return { foot, opened };
+}
+
+/** The row the page leads with, on the dark tile: whom to talk to first. */
+function Led(props: RowProps) {
+  const { layout } = useLook();
+  const { w, row, onOpen } = props;
+  const { foot, opened } = useFoot({ ...props, led: true });
+  const many = row.people.length + row.parties.length > 1;
+  return (
+    <View style={{ marginTop: 10 }}>
+      <View style={many ? { gap: 14 } : { flexDirection: 'row', alignItems: 'flex-start', gap: layout === 'phone' ? 14 : 18 }}>
+        <Faces people={row.people} parties={row.parties} across />
+        <View style={[LEVEL, many ? null : { flex: 1, minWidth: 0 }]}>
+          <Told w={w} row={row} led onOpen={onOpen} />
+        </View>
+      </View>
+      {foot ? <View style={{ zIndex: 2, marginTop: layout === 'phone' ? 18 : 24 }}>{foot}</View> : null}
+      <View style={{ zIndex: 2, marginTop: 8 }}>{opened}</View>
+    </View>
+  );
+}
+
+function Row(props: RowProps & { lit: boolean; rule: boolean; /** Nothing stands over it in its tile. */ top: boolean }) {
+  const { c } = useLook();
+  const { w, row, move, rule, top, onOpen } = props;
+  const { foot, opened } = useFoot(props);
+  return (
+    <View role="listitem" style={{ borderTopWidth: rule ? 1 : 0, borderColor: c.hair, paddingTop: top ? 2 : 16, paddingBottom: 16, flexDirection: 'row', alignItems: 'flex-start', gap: 14 }}>
+      <Faces people={row.people} parties={row.parties} />
+      <View style={[LEVEL, { flex: 1, minWidth: 0 }]}>
+        <Told w={w} row={row} onOpen={onOpen} />
+        {foot ? <View style={{ zIndex: 2, marginTop: move ? 12 : 4, marginBottom: move ? 0 : -8 }}>{foot}</View> : null}
+        <View style={{ zIndex: 2 }}>{opened}</View>
       </View>
     </View>
   );
 }
 
-/** How many tasks move once this one does, and the press that names them. */
-function Held({ words, opens, onPress }: { words: string; opens: { id: string; open: boolean }; onPress: () => void }) {
-  const { c } = useLook();
-  return (
-    <Target to={{ onPress }} aria-expanded={opens.open} {...domProps({ 'aria-controls': opens.open ? opens.id : undefined })} style={{ flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 44, maxWidth: '100%' }}>
-      {({ hovered }) => (
-        <>
-          <Words as="note" tone={hovered ? 'ink' : 'mute'} style={{ flexShrink: 1 }}>
-            {words}
-          </Words>
-          <Icon icon={opens.open ? CaretUpIcon : CaretDownIcon} weight="bold" size={12} color={hovered ? c.ink : c.mute} />
-        </>
-      )}
-    </Target>
-  );
-}
-
-function Behind({ w, piece, onOpen }: { w: WaitWords; piece: Piece; onOpen: (id: string) => void }) {
-  return (
-    <View role="listitem">
-      <Target to={{ onPress: () => onOpen(piece.id) }} style={{ minHeight: 44, paddingVertical: 4, justifyContent: 'center' }}>
-        {({ hovered }) => (
-          <>
-            <Words as="note" record style={hovered ? { textDecorationLine: 'underline' } : undefined}>
-              {piece.name}
-            </Words>
-            {piece.owners.length > 0 ? (
-              <Words as="small" tone="mute">
-                {w.named(piece.owners.map((p) => p.name))}
-              </Words>
-            ) : null}
-          </>
-        )}
-      </Target>
-    </View>
-  );
-}
-
-function Moves({ move, lit, landing }: { move: Move; lit: boolean; landing: string }) {
+function Moves({ move, led, lit, wide, landing }: { move: Move; led: boolean; lit: boolean; wide: boolean; landing: string }) {
   if ('did' in move) return <Done {...move.did} landing={landing} />;
   const { words, onPress, waiting } = move;
-  return lit ? (
-    <Go onPress={onPress} waiting={waiting} landing={landing}>
+  const way = { onPress, waiting, landing, wide };
+  return led || lit ? (
+    <Go {...way} arrow={led}>
       {words}
     </Go>
   ) : (
-    <Second onPress={onPress} waiting={waiting} landing={landing}>
-      {words}
-    </Second>
+    <Second {...way}>{words}</Second>
   );
 }
 
 /** How it stands: how late; its date with the day it is expected; or its date. */
-function standsOf(w: WaitWords, { piece, stands }: Wait): Bit[] {
+function standsOf(w: WaitWords, { piece, stands }: Pick<Wait, 'piece' | 'stands'>): Bit[] {
   if (piece.delivered) return [{ words: w.delivered(piece.delivered) }];
   const comma: Bit = { words: w.comma, tone: 'mute' };
   const said = piece.word?.expected;
   if (stands === 'late') return [{ words: w.late(piece.lateBy), tone: 'late', strong: true }, ...(said ? [comma, { words: w.lands(said) }] : [])];
   if (piece.owesNoDay) return [];
   const due: Bit = { words: w.due(piece.due, piece.otherDue), tone: 'mute' };
-  if (stands !== 'miss') return [due];
+  if (stands !== 'miss' && stands !== 'moved') return [due];
   const lands = said ?? piece.lands;
   return [due, comma, lands && lands > (piece.otherDue ?? piece.due) ? { words: w.lands(lands), strong: true } : { words: w.risk, tone: 'risk', strong: true }];
-}
-
-/** Before the names: the one there is, or how many of them. */
-function Round({ people, parties }: Pick<Wait, 'people' | 'parties'>) {
-  const { c, locale } = useLook();
-  const all = [...people, ...parties.map((name) => ({ name, initials: initialsOf(name), side: 'client' as const, photo: undefined }))];
-  if (all.length < 2) return <Face initials={all[0]?.initials} side={all[0]?.side} photo={all[0]?.photo} size="tile" />;
-  const across = marks.face.tile;
-  return (
-    <View aria-hidden style={{ width: across, minHeight: across, borderRadius: across / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: c.faceUs }}>
-      <Words as="note" weight="600" figures piece grows={1.25} style={{ color: c.onFaceUs }}>
-        {formatNumber(locale, all.length)}
-      </Words>
-    </View>
-  );
 }

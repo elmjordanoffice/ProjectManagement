@@ -7,6 +7,11 @@ import type { Day } from '../../kit/hand';
 import type { CommitmentsData } from '../data';
 import type { PagePerson, Piece, Pieces } from './view';
 
+export interface WaitParty {
+  name: string;
+  kind: string;
+}
+
 /** One row: whoever its list's question asks about, and the piece it is about. */
 export interface Wait {
   id: string;
@@ -15,7 +20,7 @@ export interface Wait {
   /** Whoever has the piece, or whoever waits for it. */
   people: readonly PagePerson[];
   /** A party that waits for it, or that a delivery waits for. */
-  parties: readonly string[];
+  parties: readonly WaitParty[];
   /** Everything that waits for it; in the reader's own list, only where the row stands for more than itself. */
   behind: readonly Piece[];
 }
@@ -34,9 +39,9 @@ export function waitsOf(data: CommitmentsData, pieces: Pieces, links: readonly W
   const ends = new Map(pieces.all.flatMap((c) => (c.lands ? [[c.id, c.lands] as [string, Day]] : [])));
   const { waitsFor, waitedOn } = twoListsOf(data.commitments, links, ends, who, data.today);
   const waiting = new Map(data.commitments.map((c) => [c.taskId, c.waiting]));
-  const partyName = new Map(data.parties.map((p) => [p.id, p.name]));
+  const partyOf = new Map(data.parties.map((p) => [p.id, p]));
   const people = (ids: readonly string[]) => [...new Set(ids)].flatMap((id) => pieces.people.get(id) ?? []);
-  const party = (id: string | null) => (id && partyName.get(id) ? [partyName.get(id)!] : []);
+  const parties = (ids: readonly (string | null)[]): WaitParty[] => [...new Set(ids)].flatMap((id) => (id && partyOf.get(id)) || []);
   const row = ({ taskId, stands, told, behind }: WaitRow, mine: boolean): Wait => {
     const piece = pieces.byId.get(taskId)!;
     const of = (ids: readonly string[]) => ids.map((id) => pieces.byId.get(id)!);
@@ -47,19 +52,34 @@ export function waitsOf(data: CommitmentsData, pieces: Pieces, links: readonly W
       piece,
       stands,
       people: mine ? people(all.flatMap((c) => waiting.get(c.id) ?? []).filter((id) => id !== who)) : piece.delivered ? [] : piece.owners,
-      parties: mine ? [...new Set(all.flatMap((c) => party(c.owedTo)))] : piece.delivered ? party(piece.owedTo) : [],
+      parties: mine ? parties(all.map((c) => c.owedTo)) : piece.delivered ? parties([piece.owedTo]) : [],
       behind: mine && told.length === 0 ? [] : of(behind),
     };
   };
   return { waitsFor: waitsFor.map((r) => row(r, false)), waitedOn: waitedOn.map((r) => row(r, true)) };
 }
 
-/** What stands under a list's first rows, and what it is: rows in trouble are never called on time. */
+export type ListName = keyof Waits;
+
+/** A list shows this many rows, and what waits for a row is named by this many. */
 export const SHOWN_FIRST = 5;
 
-export function foldOf(rows: readonly Wait[]): { shown: readonly Wait[]; rest: readonly Wait[] } {
+/** What a list shows, and what stands folded under it. `calm`: nobody needs anything yet, and what comes next stands alone. */
+export function foldOf(rows: readonly Wait[]): { shown: readonly Wait[]; rest: readonly Wait[]; calm: boolean } {
   const near = rows.filter((r) => r.stands !== 'later' && r.stands !== 'moved');
-  // A list that has only time left shows what comes next, so it is never a line alone.
-  const first = near.length > 0 ? near.slice(0, SHOWN_FIRST) : rows.slice(0, 1);
-  return { shown: first, rest: rows.slice(first.length) };
+  const calm = near.length === 0;
+  // One row more is as short as the line that would say so.
+  const all = !calm && rows.length <= Math.min(near.length, SHOWN_FIRST) + 1;
+  const first = calm ? rows.slice(0, 1) : all ? rows : near.slice(0, SHOWN_FIRST);
+  return { shown: first, rest: rows.slice(first.length), calm };
+}
+
+/**
+ * The one late row that the page leads with: the first the reader can do something about, of whom they wait for before who
+ * waits for them. Where there is nothing to press for them, it is the first of all.
+ */
+export function leadOf(waits: Waits, moves: (row: Wait, list: ListName) => boolean): { list: ListName; id: string } | null {
+  const late = (['waitsFor', 'waitedOn'] as const).flatMap((list) => foldOf(waits[list]).shown.flatMap((row) => (row.stands === 'late' ? [{ list, row }] : [])));
+  const lead = late.find(({ list, row }) => moves(row, list)) ?? late[0];
+  return lead ? { list: lead.list, id: lead.row.id } : null;
 }

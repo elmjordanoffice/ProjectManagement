@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { calendarDaysBetween } from '@almodeer/domain';
 import { commitmentPageWords, waitWords } from '@almodeer/i18n';
 import { PartyLists } from '@/commitments/page/PartyLists';
-import { TwoLists, TwoListsComing, type ListName, type Move } from '@/commitments/page/TwoLists';
+import { TwoLists, TwoListsComing, type Move } from '@/commitments/page/TwoLists';
 import { piecesOf } from '@/commitments/page/view';
-import { waitsOf, type Wait } from '@/commitments/page/lists';
+import { waitsOf, type ListName, type Wait } from '@/commitments/page/lists';
 import type { CommitmentsData } from '@/commitments/data';
 import { useLook } from '@/kit';
 import type { PlanTask } from '@/plan/data';
@@ -46,7 +46,7 @@ function Lists({ who: whom, manages = true, dated = false, asked = [], plan: oth
     if (piece.delivered) return null;
     if (piece.owners.length === 0) return manages ? { words: w.giveOwner, onPress: () => undefined } : null;
     if (stands !== 'late' && stands !== 'miss') return null;
-    if (piece.owners.some((p) => p.id === me)) return piece.word?.expected ? { words: w.change, onPress: () => undefined } : { words: list === 'waitedOn' ? w.give(people.map((p) => p.name), parties.length) : w.change, onPress: () => undefined };
+    if (piece.owners.some((p) => p.id === me)) return piece.word?.expected ? { words: w.change, onPress: () => undefined } : { words: list === 'waitedOn' ? w.give(people, parties) : w.change, onPress: () => undefined };
     if (!asks) return null;
     const on = asks.asked.get(piece.id);
     if (on) return { did: { words: w.askedOn(on.on), undo: () => asks.takeBack([piece.id]) } };
@@ -127,8 +127,9 @@ const stories: Stories = {
   one: at({ reader: 'yousef', manages: false, plan: single() }, 'team'),
   sponsor: at({ reader: 'omar', who: 'layla', manages: false, dated: true }, 'sponsor'),
   noneForMe: at({ plan: without(['10', '31', '34']) }),
-  nobody: at({ finished: true }),
-  calm: at({ calm: true }),
+  /** Nobody waits yet: what comes next, and for whom. */
+  nobody: at({ calm: true }),
+  finished: at({ finished: true }),
   many: at({ plan: largePlan() }),
   long: at({ long: LONG }),
   client: party(),

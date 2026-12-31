@@ -47,7 +47,7 @@ describe('whom somebody waits for', () => {
   it('leaves out what waits for the reader’s own late work: that is in the other list', () => {
     const { waitsFor, waitedOn } = lists('yousef', [PLAN[0]!, task('g', { assignees: ['tariq'] }), task('h', { assignees: ['yousef'], finish: '2027-03-08' })], [['a', 'g'], ['g', 'h']]);
     expect(waitsFor).toEqual([]);
-    expect(waitedOn).toEqual([{ taskId: 'a', stands: 'late', told: ['h'], behind: ['g', 'h'] }]);
+    expect(waitedOn).toEqual([{ taskId: 'a', stands: 'late', told: ['h'], behind: ['h', 'g'] }]);
   });
 
   it('orders what isn’t late by its day: expected to miss it, the next two weeks, and what has time', () => {

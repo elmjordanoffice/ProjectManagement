@@ -22,7 +22,7 @@ export interface WaitRow {
   stands: WaitStands;
   /** The other pieces of the same list that are told with this one, in the plan's order. */
   told: string[];
-  /** Everything unfinished that waits for it, directly or further on, in the plan's order. */
+  /** Everything unfinished that waits for it, directly or further on, the soonest first. */
   behind: string[];
 }
 
@@ -71,7 +71,7 @@ export function twoListsOf(list: readonly Commitment[], links: Links, ends: Read
 
   const after = new Map<string, readonly string[]>();
   const behind = (id: string) => {
-    const all = after.get(id) ?? downstreamOf(index, id).sort(byRow);
+    const all = after.get(id) ?? downstreamOf(index, id).sort(byDay);
     after.set(id, all);
     return all;
   };
