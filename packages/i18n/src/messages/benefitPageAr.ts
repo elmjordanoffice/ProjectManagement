@@ -5,7 +5,7 @@ const plural = (p: Plural): Plural => p;
 
 /** The words of Benefits, of one benefit and of importing their values, in Arabic. */
 export const benefitPageAr: typeof benefitPageEn = {
-  liveBy: 'تُقاس المنافع بعد التشغيل المقرر في {date}',
+  liveBy: { contract: 'تُقاس المنافع بعد التشغيل، وموعده في العقد {date}', plan: 'تُقاس المنافع بعد التشغيل المخطط له في {date}' },
   asList: 'عرضها كقائمة',
   all: plural({ one: 'منفعة واحدة', two: 'منفعتان', few: '{count} منافع', many: '{count} منفعةً', other: '{count} منفعة' }),
   more: plural({ one: 'منفعة أخرى', two: 'منفعتان أخريان', few: '{count} منافع أخرى', many: '{count} منفعةً أخرى', other: '{count} منفعة أخرى' }),
@@ -123,7 +123,7 @@ export const benefitPageAr: typeof benefitPageEn = {
 
   page: {
     name: 'المنفعة {label}',
-    liveBy: 'تُقاس بعد التشغيل المقرر في {date}',
+    liveBy: { contract: 'تُقاس بعد التشغيل، وموعده في العقد {date}', plan: 'تُقاس بعد التشغيل المخطط له في {date}' },
     markedToday: 'سُجّلت اليوم · {name}',
     record: 'تسجيل قيمة {period}',
     recordOne: 'تسجيل قيمة',

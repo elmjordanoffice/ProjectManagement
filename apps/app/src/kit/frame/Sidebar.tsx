@@ -40,9 +40,13 @@ const SUB_END = 6;
 const FADE = 24;
 const FADED = `linear-gradient(#000 calc(100% - ${FADE}px), transparent)`;
 
+/** The sidebar in a window 1200 high, with the same 12 over and under it. In a higher one Deputy would stand far from everything else. */
+const TALLEST = 1200 - 2 * 12;
+
 /**
  * The floating sidebar of a desktop: the project with its dates, search, the four spaces with the open one's pages, Knowledge,
- * Deputy and the person. Deputy and the person stand at its foot in a window of any height; what is over them scrolls.
+ * Deputy and the person. Deputy and the person stand at its foot in a window of any height; what is over them scrolls. It is as
+ * high as its window, up to one of 1200.
  */
 export function Sidebar({ facts, opened, onOpen, onFold }: SidebarProps) {
   const { c, m } = useLook();
@@ -67,7 +71,7 @@ export function Sidebar({ facts, opened, onOpen, onFold }: SidebarProps) {
     room.scrollTop += Math.min(row.top - top, Math.max(0, row.bottom - (bottom - FADE)));
   }, [here.space, here.page]);
   return (
-    <Glass ref={bar} role="navigation" aria-label={m.nav.mainNavigation} kind="side" radius={BAR_RADIUS} style={{ position: 'absolute', zIndex: 20, top: 12, bottom: 12, start: 12, width: SIDE, maxHeight: 900 }}>
+    <Glass ref={bar} role="navigation" aria-label={m.nav.mainNavigation} kind="side" radius={BAR_RADIUS} style={{ position: 'absolute', zIndex: 20, top: 12, bottom: 12, start: 12, width: SIDE, maxHeight: TALLEST }}>
       <ScrollView
         ref={rows}
         showsVerticalScrollIndicator={false}

@@ -4,7 +4,7 @@
  */
 import { trackShare, type StoneState } from '@almodeer/charts';
 import { benefitTimeline, dueSince, stillToGo, VALUES_NEEDED, type BenefitStateKey, type BenefitTimeline, type MeasureField } from '@almodeer/domain';
-import type { BenefitStanding } from '@almodeer/i18n';
+import type { BenefitStanding, LiveBy } from '@almodeer/i18n';
 import type { BenefitHistory, BenefitItem, ImportRow } from './data';
 import { nextUp } from './recording';
 
@@ -21,8 +21,17 @@ export const stoneOf = (b: Pick<BenefitItem, 'state' | 'measure'>): StoneState =
 /** The day its target was met, which a verdict keeps. */
 export const metOn = ({ reading }: Pick<BenefitItem, 'reading'>): string | null => (reading.key === 'met' ? reading.on : null);
 
+/**
+ * The day go-live is to come, while it is: the contract's, as the frame round the page says it, or, where the contract gives none,
+ * the day it lands if the rest of the plan goes as planned.
+ */
+export function liveByOf(contract: string | null, plan: string | null, today: string): LiveBy | null {
+  const by: LiveBy | null = contract ? { on: contract, from: 'contract' } : plan ? { on: plan, from: 'plan' } : null;
+  return by && by.on >= today ? by : null;
+}
+
 /** Where one benefit stands, for its page's large thing. */
-export function standingOf(b: Pick<BenefitItem, 'state' | 'reading' | 'measure' | 'measureReady' | 'latest' | 'targetDate' | 'verdict' | 'start'>, /** The day go-live is due, while that is to come. */ liveBy: string | null = null): BenefitStanding {
+export function standingOf(b: Pick<BenefitItem, 'state' | 'reading' | 'measure' | 'measureReady' | 'latest' | 'targetDate' | 'verdict' | 'start'>, /** The day go-live is due or planned, while that is to come. */ liveBy: LiveBy | null = null): BenefitStanding {
   const still = b.latest ? stillToGo(b.latest.value, b.measure) : null;
   switch (b.state) {
     case 'realised':

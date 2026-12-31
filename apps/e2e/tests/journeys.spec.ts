@@ -606,12 +606,12 @@ test('everyone lands on Today, the organisation’s owner with no project role o
         await expectPage(page, name, `${who}: ${name}`);
         await expect(mainNav(page).getByRole('link', { name, exact: true }), `${who}: ${name}`).toHaveAttribute('aria-current', 'page');
         for (const words of DEAD_ENDS) await expect(page.getByText(words), `${who}: ${name}`).toHaveCount(0);
-        // A page that stands in this one is opened from its head, and this one stays the current place.
+        // A page that stands in this one is opened from its head, and this one stays the current place, though not the page itself.
         for (const other of within(who, space).filter((at) => at.in === name)) {
           await openWithin(page, other);
           await expectPage(page, named(other), `${who}: ${other.name} from ${name}`);
           await expect(page).toHaveURL(new RegExp(`${other.path}$`));
-          await expect(mainNav(page).getByRole('link', { name, exact: true }), `${who}: ${other.name}`).toHaveAttribute('aria-current', 'page');
+          await expect(mainNav(page).getByRole('link', { name, exact: true }), `${who}: ${other.name}`).toHaveAttribute('aria-current', 'true');
           for (const words of DEAD_ENDS) await expect(page.getByText(words), `${who}: ${other.name}`).toHaveCount(0);
         }
       }
@@ -1131,6 +1131,31 @@ test.describe('on a wide screen', () => {
       }
       return null;
     });
+
+  test('the sidebar runs to the foot of the window with the gap it has at the top, and a page of tiles is wider than on a laptop and starts where the Schedule does', async ({ page }) => {
+    await signInAs(page, USERS.layla.email, '/plan/schedule');
+    const row = page.getByRole('main').locator('[data-row]').first();
+    await expect(row).toBeVisible();
+    const working = (await tileOf(row))!;
+    await page.goto('/plan');
+    const plan = page.getByRole('heading', { level: 1 }).first();
+    await expect(plan).toBeVisible();
+    await expect.poll(async () => (await column(plan))?.width).toBe(1280);
+    expect(Math.abs((await column(plan))!.left - working.left)).toBeLessThan(1);
+    const bar = mainNav(page);
+    const foot = async () => {
+      const { y, height } = (await bar.boundingBox())!;
+      return [y, y + height];
+    };
+    expect(await foot()).toEqual([12, 1080 - 12]);
+    // In a window higher than 1200 it is as high as in that one.
+    await page.setViewportSize({ width: 1920, height: 1400 });
+    await expect.poll(foot).toEqual([12, 1200 - 12]);
+    // On a laptop the page has the width it always had.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect.poll(async () => (await column(plan))?.width).toBe(1120);
+    expect(await foot()).toEqual([12, 900 - 12]);
+  });
 
   test('every page starts at the same edge, a paper stands narrower in the middle, and a working page has the compact header with its count (UX-61, UX-62)', async ({ page }) => {
     await signInAs(page, USERS.layla.email, null);
