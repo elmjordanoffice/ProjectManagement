@@ -17,6 +17,8 @@ export function OwnWords({ review, w, keeping: { keep, going, refused } }: { rev
   const words = draft.written ?? kept;
   const same = words.trim() === kept.trim();
   const long = words.length > OWN_WORDS_MAX;
+  /** They stand on the page before the server has them, and are saved once it does. */
+  const waiting = going === 'words';
   const save = async () => {
     const back = await keep('words', { ownWords: words.trim() || null }, words.trim() ? w.own.saved : w.own.emptied, { onBack: () => draft.write(words) });
     if (!back) return;
@@ -28,10 +30,10 @@ export function OwnWords({ review, w, keeping: { keep, going, refused } }: { rev
       <Brought of={draft} />
       <Field label={w.own.label} kind="lines" help={w.own.help} error={long ? w.tooLong(words.length, OWN_WORDS_MAX) : null} value={words} onChange={draft.write} />
       {refused?.part === 'words' ? <NotSaved error={refused.error} /> : null}
-      {same && kept ? (
+      {same && kept && !waiting ? (
         <Done words={w.own.saved} undo={undo ?? undefined} landing="own-words" />
       ) : (
-        <Go onPress={() => void save()} notYet={same ? w.own.first : undefined} waiting={going === 'words'} wide={layout === 'phone' && !same} landing="own-words">
+        <Go onPress={() => void save()} notYet={same && !waiting ? w.own.first : undefined} waiting={waiting} wide={layout === 'phone' && (!same || waiting)} landing="own-words">
           {w.own.save}
         </Go>
       )}
