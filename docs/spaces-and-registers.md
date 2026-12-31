@@ -710,6 +710,7 @@ Plan → Scope and quality → Deliverables.
 Plan → Scope and quality → Benefits.
 
 - **Purpose.** What the client should gain from the deliverables, how it will be measured, and who owns it. Measuring after go-live stays in Phase 5.
+- **Before go-live** (27 December 2026) the page says what can be done before then: how each is measured, whose it is and what it rests on. "Import values" and "Show as a list" come once there is something to import into or to list, and "Mark as not met" and "Stop measuring" once measuring has started; until then a benefit no longer wanted is set aside with its reason.
 - **Plain view.** "{n} benefits recorded, resting on {m} deliverables; measuring starts after go-live." «سُجّلت {n منفعة} تستند إلى {m مُخرَج}، ويبدأ قياسها بعد التشغيل.»
 - **Full table.** Number; Benefit; Measure; Starting value; Target and target date; Owner; Deliverables it rests on (`depends_on` links); Status (planned; realised and not realised arrive with measuring in Phase 5); Sources.
 - **Drafted from:** the scope facts and the charter's objectives. A measure is words. A starting value or target is filled only when a source gives one. **Kept current from:** decisions, signed change requests and acceptances that touch a deliverable a benefit rests on, each a proposed change (section 8).

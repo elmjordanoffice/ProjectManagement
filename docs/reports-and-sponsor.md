@@ -182,7 +182,7 @@ Every source exists by the end of step 3b, or step 3a where named.
 | Scope | Client requests past their assessment date | – | Any | No request recorded | Change log (3b) |
 | Schedule | Dates the contract sets that have passed, with their work not done (or, for a milestone owed to a party, neither done nor accepted, nor delivered and waiting to be: E168) | – | Any | No task carries a contract deadline | Schedule deadlines and their sources; acceptances (3a) |
 | Schedule | Dates the contract sets that the Schedule expects to miss | Any | – | As above | The Schedule with unfinished work moved after today (section 6.1) |
-| Schedule | Work on the critical path that is late, or whose owner says it is at risk or will miss; the two are counted apart, and late work is never counted at risk (`packages/domain/src/trouble.ts`) | At risk | Late | No check-in on critical-path work, and none of it late | Due dates; check-ins; the critical path of the moved Schedule |
+| Schedule | Work on the critical path, said as work that holds go-live «تحدد موعد التشغيل», or the end of the work while no work leads to go-live, that is late, or whose owner says it is at risk or will miss; the two are counted apart, and late work is never counted at risk (`packages/domain/src/trouble.ts`) | At risk | Late | No check-in on critical-path work, and none of it late | Due dates; check-ins; the critical path of the moved Schedule |
 | Schedule | The likely finish against the contract date | – | After it | The forecast has too little data (section 6.3) | Section 6 |
 | Schedule | Dependencies past their needed-by date | – | Any | No dependency confirmed | Dependency log (3b) |
 | Schedule | Our contract duties past their date and not marked done | – | Any | No contract rule confirmed | Contract dates (3a); those under "Earlier" are left out |
@@ -435,7 +435,7 @@ Stages, moved into Report by step 3b, is redrawn and gains closure work. Report 
   6. **Prepare the closure report**, the milestone and closure report for the whole project (section 12.2).
 
   The closure pack (handover and acceptance) is Phase 5.
-- **Who sees what:** as step 3b. Client and vendor representatives see the track alone.
+- **Who sees what:** as step 3b. Client and vendor representatives see the four stages alone, without Keeping on course, which is our own work on the project.
 - A project always has a stage, so the track always draws. With no readiness visible to the reader, the track shows alone.
 
 **The track meets every rule for a visual** (`docs/prd.md` section 11, rows 7.17 to 7.26; `docs/design-system.md` sections 14.4 and 14.5):
