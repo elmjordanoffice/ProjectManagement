@@ -55,7 +55,7 @@ export const scheduleAr: typeof scheduleEn = {
   chooseSeveral: 'اختيار عدة مهام',
   stopChoosing: 'إنهاء الاختيار',
   workingDays: 'أيام العمل',
-  week: { run: 'من {first} إلى {last}', list: '{days}' },
+  week: { run: 'من {first} إلى {last}' },
   holidays: { zero: '{week}، بلا عطل محددة', one: '{week}، وعطلة واحدة محددة', two: '{week}، وعطلتان محددتان', few: '{week}، و{count} عطل محددة', many: '{week}، و{count} عطلة محددة', other: '{week}، و{count} عطلة محددة' },
   noHolidays: '{week}، بلا عطل محددة',
   saveBaseline: 'حفظ خط أساس',
@@ -88,7 +88,6 @@ export const scheduleAr: typeof scheduleEn = {
   },
   phaseDone: 'مكتملة',
   phaseOf: 'اكتمل {done} من {all}',
-  fold: 'إخفاء مهام «{name}»',
   comments: { zero: 'لا تعليقات', one: 'تعليق واحد', two: 'تعليقان', few: '{count} تعليقات', many: '{count} تعليقًا', other: '{count} تعليق' },
   choose: 'اختيار «{name}»',
   span: 'من {from} إلى {to}',
@@ -134,7 +133,6 @@ export const scheduleAr: typeof scheduleEn = {
   foot: {
     lands: 'موعد التشغيل ',
     basis: 'إذا سار باقي العمل وفق الخطة',
-    sameDay: 'موعد التشغيل في {date} كما خُطط',
     until: '{date} في الجدول الزمني إلى أن يُنقل العمل.',
     nothingToMove: 'لا عمل متأخر عن اليوم، فلا شيء يُنقل.',
     wouldMiss: { zero: 'لا يفوت موعد في العقد.', one: 'يفوت موعد واحد في العقد.', two: 'يفوت موعدان في العقد.', few: 'تفوت {count} مواعيد في العقد.', many: 'يفوت {count} موعدًا في العقد.', other: 'يفوت {count} موعد في العقد.' },
@@ -147,7 +145,6 @@ export const scheduleAr: typeof scheduleEn = {
     moved: { zero: 'لم تُنقل مهمة', one: 'نُقلت مهمة واحدة لتبدأ من اليوم', two: 'نُقلت مهمتان لتبدآ من اليوم', few: 'نُقلت {count} مهام لتبدأ من اليوم', many: 'نُقلت {count} مهمة لتبدأ من اليوم', other: 'نُقلت {count} مهمة لتبدأ من اليوم' },
     stays: 'يبقى خط الأساس ومواعيد العقد كما هي.',
     short: 'التشغيل {date}',
-    failed: 'تعذّرت معرفة ما سيُنقل الآن',
   },
   chosen: { zero: 'لم تُختر مهمة', one: 'اختيرت مهمة', two: 'اختيرت مهمتان', few: 'اختيرت {count} مهام', many: 'اختيرت {count} مهمة', other: 'اختيرت {count} مهمة' },
   bulk: {
@@ -209,7 +206,6 @@ export const scheduleAr: typeof scheduleEn = {
     summaryLink: 'رابط على مرحلة لا يُؤخذ به',
     summaryRule: 'قاعدة تاريخ على مرحلة لا يُؤخذ بها',
     fix: 'إصلاح',
-    fixed: 'أُزيلت قاعدة التاريخ، وروابطها تحدد أيامها',
   },
   empty: {
     title: 'لا مهام بعد',
@@ -219,8 +215,6 @@ export const scheduleAr: typeof scheduleEn = {
     days: { zero: 'لا أيام للعمل', one: 'يوم واحد للعمل', two: 'يومان للعمل', few: '{count} أيام للعمل', many: '{count} يومًا للعمل', other: '{count} يوم للعمل' },
   },
   offer: { say: { zero: '', one: 'موعد واحد في العقد بلا مَعلَم هنا.', two: 'موعدان في العقد بلا مَعلَمين هنا.', few: '{count} مواعيد في العقد بلا معالم هنا.', many: '{count} موعدًا في العقد بلا معالم هنا.', other: '{count} موعد في العقد بلا معالم هنا.' }, go: { zero: 'إضافة', one: 'إضافته', two: 'إضافتهما', few: 'إضافتها', many: 'إضافتها', other: 'إضافتها' } },
-  hidden: { title: 'الجدول الزمني غير متاح لدورك', body: 'تُطلب المواعيد من إدارة المشروع، وما يخصك من عمل في صفحة اليوم.' },
-  failed: 'تعذّر تحميل الجدول الزمني',
   keys: {
     title: 'اختصارات لوحة المفاتيح',
     rows: 'التنقل بين المهام',

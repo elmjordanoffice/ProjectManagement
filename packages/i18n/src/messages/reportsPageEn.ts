@@ -32,7 +32,6 @@ export const reportsPageEn = {
     first: 'Prepare the first report',
     another: 'Prepare the next report',
     firstNote: 'It is written from the plan as it stands today, and you read it before anyone else does.',
-    approved: 'Approved on {date}. Nobody has it yet.',
     approvedToday: 'Approved today. Nobody has it yet.',
     byLink: 'Someone has opened its link. It isn’t marked as given yet.',
     waitsFor: 'It waits for {name} to approve it.',
@@ -41,7 +40,6 @@ export const reportsPageEn = {
   go: {
     approve: 'Read and approve',
     read: 'Read it',
-    open: 'Open it',
     give: { client: 'Give it to the client', sponsor: 'Give it to the sponsor', team: 'Give it to the team' },
     prepare: 'Prepare a report',
     prepareNow: 'Prepare it now',
@@ -107,7 +105,6 @@ export const reportsPageEn = {
     name: 'Other papers sent',
     count: plural({ one: 'other paper sent', other: 'other papers sent' }),
     none: 'No other paper has gone out yet.',
-    all: 'See all of them',
   },
   own: {
     name: 'A report of your own',

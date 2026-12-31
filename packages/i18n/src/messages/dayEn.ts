@@ -72,7 +72,6 @@ export const dayEn = {
     field: 'What {party} says',
     addFile: 'Add the file',
     recorded: 'Recorded today',
-    back: 'All the questions',
     allRecorded: plural({ one: 'The answer is recorded', other: '{count} answers recorded' }),
     choose: 'The answer',
   },
@@ -82,7 +81,6 @@ export const dayEn = {
     all: plural({ one: 'See it', other: 'See all {count}' }),
     back: 'See what brings back {date}',
     backShort: 'What brings back {date}',
-    nothing: 'Nothing would move.',
   },
   notNow: { act: 'Not this week', done: 'Not this week' },
   /** Of what is asked for afresh every day. */
@@ -166,7 +164,6 @@ export const dayEn = {
     scheduled: 'In the contract. The Schedule has it on {date}.',
     both: 'The contract holds both dates.',
     noCheckIn: 'no check-in yet',
-    waits: 'waits for earlier work',
     withSponsor: 'With the sponsor, to decide',
     decide: 'To decide',
     entry: { dependency: 'Needed by then', assumption: 'To be checked by then', risk: 'To look at again', issue: 'To look at again' },

@@ -68,7 +68,6 @@ export const backlogPageAr: typeof backlogPageEn = {
     empty: 'لا شيء فيه بعد.',
     name: 'اسم المحور',
     added: 'أُضيف: {name}',
-    items: 'ما فيه',
   },
 
   releases: {
@@ -88,7 +87,6 @@ export const backlogPageAr: typeof backlogPageEn = {
   one: {
     back: 'الإصدارات',
     change: 'تغيير الإصدار',
-    deliver: 'تسجيل تسليم {release}',
     nothingDone: 'لم يُنجز شيء منه بعد',
     title: { points: 'النقاط المنجزة', items: 'بنود العمل المنجزة' },
     done: 'أُنجز {n}',
@@ -129,7 +127,6 @@ export const backlogPageAr: typeof backlogPageEn = {
     line: 'ما يراه {party}',
     none: { title: 'لم يُشارَك شيء مع {party} بعد', words: 'تظهر البنود هنا حين تعرضها عليك إدارة المشروع.' },
     order: 'ترتيبها هنا هو الترتيب المطلوب لإنجازها.',
-    done: 'أُنجز {done} من {scope}',
     ask: 'طلب شيء جديد',
     what: 'ما الذي تودّه؟',
     sayWhat: 'يلزم أولًا كتابة المطلوب',
@@ -139,6 +136,5 @@ export const backlogPageAr: typeof backlogPageEn = {
     requests: 'ما طلبته',
     states: { looking: 'قيد النظر', added: 'أصبح في قائمة العمل', change: 'عُومل بوصفه تغييرًا' },
     asked: 'طُلب في {date}',
-    who: 'من يعمل عليه',
   },
 };

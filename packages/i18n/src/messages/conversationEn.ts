@@ -12,23 +12,11 @@ export const conversationEn = {
   title: 'Conversation',
   /** Under the page's name in Run. */
   pageLine: 'What people say about the work, on its way to the records.',
-  channels: 'Channels',
-  teamChannel: 'Team channel',
-  /** The dot beside a channel, for a screen reader. */
-  fresh: 'Something new',
-  /** The line at the channel's top: who reads it, and whether Deputy does. */
-  readBy: 'Read by {people}.',
-  readByWithDeputy: 'Read by {people}. Deputy reads it too and suggests commitments and decisions.',
   states: {
-    empty: 'Nothing said yet.',
-    emptyHelp: 'What people say here can become a commitment, a decision, a risk or a lesson, linked to the words it came from.',
-    loading: 'Loading the conversation',
     failed: 'The conversation couldn’t load.',
   },
   /** The place where the reader left off, and the way to it. */
   newLine: 'New',
-  goToNew: 'Go to what is new',
-  goToNewest: 'Go to the newest',
   showOlder: 'Show older messages',
   showNewer: 'Show newer messages',
   message: {
@@ -40,9 +28,7 @@ export const conversationEn = {
     formerPerson: 'Someone who has left',
     outsideLink: 'Opens another site in a new tab',
     closedRecord: 'A record you can’t open.',
-    more: 'More actions',
   },
-  replies: plural({ one: '1 reply', other: '{count} replies' }),
   showEarlierReplies: 'Show earlier replies',
   actions: {
     reply: 'Reply',
@@ -53,16 +39,11 @@ export const conversationEn = {
     unpin: 'Unpin',
   },
   box: {
-    label: 'Your message',
     placeholder: 'Write to the team',
     replyPlaceholder: 'Write a reply',
     replyingTo: 'Replying to {name}',
     send: 'Send',
     attach: 'Attach a file or a photo',
-    keysHelp: 'Enter sends. Shift and Enter makes a new line.',
-    sending: 'Sending…',
-    notSent: 'Not sent.',
-    offline: 'Not sent. It will wait here.',
     left: plural({ one: '1 character left', other: '{count} characters left' }),
     over: plural({ one: '1 character too many', other: '{count} characters too many' }),
   },
@@ -92,22 +73,13 @@ export const conversationEn = {
   },
   announcement: {
     name: 'Announcement',
-    action: 'Announce to the team',
-    lastDay: 'Last day',
     help: 'It stays on top for each person until they press “Got it” or its last day passes. Nobody is told who has pressed it.',
-    onTopUntil: 'On top until {date}',
-    ended: 'Ended',
     gotIt: 'Got it',
     end: 'End it',
-    endHelp: 'It leaves the top for everyone and stays among the messages.',
   },
   mentions: {
-    /** On Today, and first in the page's badge. */
-    today: plural({ one: '1 message mentions you.', other: '{count} messages mention you.' }),
     people: 'People who read this channel',
-    peopleHelp: '@ names a person who reads this channel. # names a record of the project.',
     records: 'Records of the project',
-    noRecord: 'Nothing you can open has that name.',
     /** On a record's own page, and on a file in Documents. */
     inConversation: 'In the conversation',
   },
@@ -124,10 +96,8 @@ export const conversationEn = {
     tooLarge: '{name} is larger than 20 MB, the most a file here can be.',
     empty: '{name} has nothing in it.',
     failed: '{name} couldn’t be sent.',
-    linkEnded: 'This link has ended. Open the file again from the conversation.',
   },
   details: {
-    title: 'Channel details',
     readers: 'Who reads it',
     readersHelp: 'The project manager, the co-manager and the team members of our organisation. Nobody else, whatever their role.',
     deputy: 'Deputy reads this channel',
@@ -143,8 +113,6 @@ export const conversationEn = {
     teamsHelp: 'For calls, video and the team’s own channel. Almodeer reads nothing there and sends nothing there.',
   },
   search: {
-    /** The group in the search sheet. */
-    group: 'Conversation',
     label: 'Search this conversation',
     none: 'No message and no file here has those words.',
     more: 'The newest are shown. Another word narrows them.',

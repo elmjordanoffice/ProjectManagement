@@ -63,6 +63,8 @@ function named(at: readonly number[], next: number, room: WrittenRoom, wide: (i:
   let steps: number[] = [];
   for (const i of order) {
     if (held.length === NAMED) break;
+    // In a narrow window with large letters a day in the middle may have room for its words on neither side.
+    if (wide(i).start < 0) continue;
     const wanted = [...held, i].sort((a, b) => a - b);
     const found = nameSteps(wanted.map((one) => ({ x: at[one]!, ...wide(one) })));
     if (Math.max(...found) >= room.steps) continue;

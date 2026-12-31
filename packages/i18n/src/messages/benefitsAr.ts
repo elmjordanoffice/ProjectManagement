@@ -124,7 +124,6 @@ export const benefitsAr = {
     sinceMilestone: 'منذ «{milestone}»',
     sinceDate: 'منذ {date}',
     startGoLive: 'التشغيل',
-    startDate: '{date}',
   },
   benefitSentence: {
     full: '{measure}: {parts}؛ {target}.',
@@ -164,14 +163,6 @@ export const benefitsAr = {
   },
   due: {
     line: '{benefit}: قيمة {period} مستحقة.',
-    caption: 'تسجيل قيمة · مستحقة منذ {date}',
-    archived: plural({
-      one: 'أُرشف هذا المشروع في {date}. قيمة واحدة مستحقة.',
-      two: 'أُرشف هذا المشروع في {date}. قيمتان مستحقتان.',
-      few: 'أُرشف هذا المشروع في {date}. {count} قيم مستحقة.',
-      many: 'أُرشف هذا المشروع في {date}. {count} قيمةً مستحقة.',
-      other: 'أُرشف هذا المشروع في {date}. {count} قيمة مستحقة.',
-    }),
   },
   import: {
     /** Why a row is left out. */
@@ -201,8 +192,5 @@ export const benefitsAr = {
     not_realised: 'منفعة لم تتحقق: {benefit}',
     stopped: 'منفعة أُوقف قياسها: {benefit}',
     measuring: 'منفعة استُؤنف قياسها: {benefit}',
-  },
-  report: {
-    line: '{name}: {state}',
   },
 };

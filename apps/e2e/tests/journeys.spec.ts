@@ -328,7 +328,7 @@ test('invites a client representative whose view is limited to what the client i
   // The contract is shared with the client, so they can read it.
   await g.goto('/plan/documents?view=reading');
   await g.getByRole('link', { name: /Services agreement/ }).first().click();
-  await expect(heading(g, 'Services agreement: Qamar patient portal')).toBeVisible();
+  await expect(heading(g, /^Services\s+agreement$/)).toBeVisible();
   await expect(g.getByText('Page 4', { exact: true })).toBeAttached();
   await expect(g.getByText('The release for user acceptance testing is due on 15 June 2027.')).toBeVisible();
   await ctx.close();

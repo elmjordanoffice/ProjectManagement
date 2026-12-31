@@ -47,7 +47,6 @@ export const allDayAr = {
   waits: {
     title: 'آخرون ينتظرون عملك',
     people: plural({ one: 'ينتظره شخص واحد', two: 'ينتظره شخصان', few: 'ينتظره {count} أشخاص', many: 'ينتظره {count} شخصًا', other: 'ينتظره {count} شخص' }),
-    needs: 'عرض ما يلزم',
   },
   silence: {
     page: 'فتح الصفحة',

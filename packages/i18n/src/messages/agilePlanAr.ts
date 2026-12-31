@@ -10,11 +10,8 @@ const plural = (p: Plural): Plural => p;
  */
 export const agilePlanAr: typeof agilePlanEn = {
   phase: {
-    title: 'تُنفَّذ في دورات',
     help: 'مدتها هي مدة دوراتها المخطَّطة، وتُخطَّط قصصها وأعطالها في قائمة العمل.',
     planned: 'الدورات المخطَّطة',
-    fewer: 'دورة واحدة أقل',
-    more: 'دورة واحدة أكثر',
     turnOn: 'تنفيذها في دورات',
     turnOff: 'تنفيذها خطوة بخطوة',
     on: plural({
@@ -59,7 +56,6 @@ export const agilePlanAr: typeof agilePlanEn = {
   },
 
   export: {
-    action: 'تصدير إلى Excel',
     sheet: 'قائمة العمل',
     title: 'قائمة عمل {code}',
     columns: {
@@ -80,16 +76,8 @@ export const agilePlanAr: typeof agilePlanEn = {
   },
 
   parts: {
-    title: 'أجزاء تقرير {party}',
-    help: 'يبقى كل جزء خارج التقرير ما لم يُضَف. وما يُضاف يُعلَّم، ولا يصل إلى العميل إلا بعد تضمينه عن قصد عند الاعتماد.',
     burndown: 'العمل المتبقي في الدورة',
-    burndownWhy: 'يبيّن سير دورة الفريق يومًا بيوم.',
     forecast: 'المواعيد المتوقَّعة للإصدارات',
-    forecastWhy: 'إلى جانب تاريخ في العقد، يُقرأ التوقّع وعدًا أو اعترافًا.',
-    added: 'مُضاف ومعلَّم',
-    left: 'خارج التقرير',
-    addedToast: 'أُضيف «{part}» إلى التقرير، ويبقى معلَّمًا حتى يُضمَّن عن قصد.',
-    removedToast: 'تُرك «{part}» خارج التقرير.',
   },
 
   plan: {
@@ -102,16 +90,6 @@ export const agilePlanAr: typeof agilePlanEn = {
     lane: 'الدورات',
     closeFirst: 'أغلق {sprint} أولًا، لتنتقل بنودها غير المنجزة معها.',
     states: { planned: 'مخطَّطة', active: 'جارية', closed: 'مغلقة', cancelled: 'ملغاة' },
-    sprint: '{name}، من {from} إلى {to}، {state}',
-    opens: 'تُفتح في صفحة الدورة',
-    notInSprint: plural({
-      one: 'بند واحد في قائمة العمل لم يُخطَّط في دورة بعد.',
-      two: 'بندان في قائمة العمل لم يُخطَّطا في دورة بعد.',
-      few: '{count} بنود في قائمة العمل لم تُخطَّط في دورة بعد.',
-      many: '{count} بندًا في قائمة العمل لم يُخطَّط في دورة بعد.',
-      other: '{count} بند في قائمة العمل لم يُخطَّط في دورة بعد.',
-    }),
-    openBacklog: 'فتح قائمة العمل',
     epicLeft: plural({
       zero: 'كل بنودها في دورات',
       one: 'بند واحد لم يُخطَّط في دورة بعد',
@@ -120,8 +98,6 @@ export const agilePlanAr: typeof agilePlanEn = {
       many: '{count} بندًا لم يُخطَّط في دورة بعد',
       other: '{count} بند لم يُخطَّط في دورة بعد',
     }),
-    detail: '{kind} · {sprint}',
-    row: '{label}، {detail}',
     block: plural({
       one: 'كتلة من دورة واحدة',
       two: 'كتلة من دورتين',
@@ -129,7 +105,6 @@ export const agilePlanAr: typeof agilePlanEn = {
       many: 'كتلة من {count} دورة',
       other: 'كتلة من {count} دورة',
     }),
-    fixed: 'مؤرَّخ بدورته، فلا تحرّكه الروابط.',
     exportKind: 'النوع',
     exportSprint: 'الدورة',
     exportEstimate: 'التقدير',

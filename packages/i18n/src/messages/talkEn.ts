@@ -92,7 +92,6 @@ export const talkEn = {
   stands: { done: 'Done', due: 'by {name}', decided: 'Decided', open: 'Still open', sent: 'Sent on {name}' },
   saidRight: 'You said that’s right',
   dismissed: 'Dismissed',
-  undone: 'Taken back',
   readBy: {
     /** Beside the writing box, where there is room for the names. */
     names: '{people} read this.',

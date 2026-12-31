@@ -14,7 +14,6 @@ export const reportingAr: typeof reportingEn = {
     words: { on_track: 'في المسار الصحيح', at_risk: 'معرّض للخطر', off_track: 'خارج المسار', finished: 'انتهى' },
     updated: 'آخر تغيير في {date}، {time}',
     behind: 'آخر تغيير في المواعيد والأسباب التي تستند إليها: {date}، {time}',
-    why: 'لماذا',
     notCountingYet: 'لم تُحتسب بعد',
     countsFrom: 'يُحتسب من {date} إذا استمر.',
     countsAfter: plural({
@@ -25,9 +24,6 @@ export const reportingAr: typeof reportingEn = {
       many: 'يُحتسب من {date} إذا استمر، ومضى منه {count} يوم عمل من أصل {of}.',
       other: 'يُحتسب من {date} إذا استمر، ومضى منه {count} يوم عمل من أصل {of}.',
     }),
-    howSet: 'كيف تُحدَّد هذه الحالة',
-    atAGlance: 'ما يراه الراعي: «{status}» منذ {date}.',
-    atAGlanceFinished: 'ما يراه الراعي: {finished}',
   },
   due: { withSource: '{date} ({source})', plain: '{date}', clause: '{date} (البند {clause})', comma: '{date}، {source}' },
   reasons: {
@@ -126,10 +122,6 @@ export const reportingAr: typeof reportingEn = {
     cities: { 'Asia/Riyadh': 'الرياض', 'Asia/Dubai': 'دبي', 'Asia/Kuwait': 'الكويت', 'Asia/Qatar': 'قطر', 'Asia/Bahrain': 'البحرين', 'Asia/Muscat': 'مسقط', 'Africa/Cairo': 'القاهرة', 'Asia/Amman': 'عمّان' },
   },
   warning: {
-    worse: 'اعتبارًا من {date}، ستظهر لـ{sponsor} الحالة «{status}» ما لم {conditions}.',
-    worseNoSponsor: 'اعتبارًا من {date}، ستصبح حالة المشروع «{status}» ما لم {conditions}.',
-    better: 'اعتبارًا من {date}، ستظهر لـ{sponsor} الحالة «{status}».',
-    betterNoSponsor: 'اعتبارًا من {date}، ستصبح حالة المشروع «{status}».',
     join: ' و',
     joinLast: ' و',
     conditions: {
@@ -143,7 +135,6 @@ export const reportingAr: typeof reportingEn = {
       cost_forecast_over: 'تَعُدِ التكلفة المتوقَّعة إلى حدود الميزانية',
       owed_work_at_risk: 'يُحدَّثْ تقدير {names}، أو يُنجَزِ العمل',
     },
-    addNote: 'إضافة ملاحظة لـ{sponsor}',
   },
   forecast: {
     title: {
@@ -266,11 +257,6 @@ export const reportingAr: typeof reportingEn = {
     milestone_closure: 'تقرير المَعلَم والإغلاق',
   },
   audiences: { client: 'العميل', sponsor: 'الراعي', team: 'الفريق' },
-  flags: {
-    internal: 'داخلي: لم يُعلَّم آمنًا للمشاركة خارجيًا.',
-    not_whole_team: 'ليس للفريق كله: لا يقرأ أعضاء الفريق في السجل إلا البنود التي يتولّونها أو يُذكَرون فيها.',
-    includeOnPurpose: 'إدراجها عن قصد',
-  },
   shareRefusals: {
     team: {
       budget: 'يتضمن أرقام الميزانية، ولا يطّلع عليها الفريق.',

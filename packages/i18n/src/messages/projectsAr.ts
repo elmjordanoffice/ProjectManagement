@@ -9,7 +9,6 @@ const plural = (p: Plural): Plural => p;
  * space; the approaches are «خطوة بخطوة» و«دورات قصيرة» و«مختلط».
  */
 export const projectsAr: typeof projectsEn = {
-  howTheWorkRuns: 'طريقة العمل',
   howTheWorkWillRun: 'طريقة العمل',
   approaches: {
     step_by_step: 'خطوة بخطوة',
@@ -26,8 +25,6 @@ export const projectsAr: typeof projectsEn = {
     later: 'يُعامل المشروع بطريقة «خطوة بخطوة» إلى أن تُختار طريقة العمل.',
   },
   doneLines: { meets_criteria: 'يستوفي معايير قبوله.' },
-  fromTemplate: 'من القالب',
-  fromTemplateNamed: 'من القالب {name}',
   suggestion: {
     title: 'اختر طريقة العمل.',
     suggests: 'يقترح النائب: {approach}.',
@@ -44,7 +41,6 @@ export const projectsAr: typeof projectsEn = {
     nothing: 'لا اقتراح. اختر الطريقة التي تناسب العقد.',
     chooseNamed: 'اختيار «{approach}»',
     chosen: 'طريقة العمل: {approach}.',
-    later: 'يمكن الاختيار لاحقًا من إعدادات المشروع.',
   },
 
   newProject: {
@@ -94,7 +90,6 @@ export const projectsAr: typeof projectsEn = {
       saveBody: 'يحفظ القالب هيكل المشروع ومدد مهامه وروابطها وطريقة عمله، ولا يحفظ أشخاصه ولا تواريخه ولا مواعيده النهائية ولا تقدّمه ولا ملاحظاته ولا قيوده.',
       name: 'الاسم',
       line: 'متى يُستخدم',
-      saved: 'حُفظ {name} قالبًا.',
       madeFrom: 'من {project}، الحفظ: {name}، {date}',
       madeBy: 'الحفظ: {name}، {date}',
       retireTitle: 'إيقاف {name}؟',
@@ -107,7 +102,6 @@ export const projectsAr: typeof projectsEn = {
   },
 
   milestones: {
-    add: 'إضافة معالم العقد',
     title: 'إضافة معالم العقد',
     body: 'مَعلَم لكل مَعلَم مؤكَّد في العقد، بتاريخه وبنده، مستحق لجهة {party}.',
     bodyNoClient: 'مَعلَم لكل مَعلَم مؤكَّد في العقد، بتاريخه وبنده.',

@@ -21,7 +21,7 @@ export const fileAr: typeof fileEn = {
   who: {
     title: 'من يمكنه رؤيته',
     everyone: 'وجميع من في {party}',
-    roles: { team: 'عضو في الفريق', sponsor: 'الراعي', observer: 'مراقب' },
+    roles: { sponsor: 'الراعي' },
     many: { team: 'أعضاء الفريق', sponsor: 'الرعاة', observer: 'المراقبون' },
     people: plural({ one: 'شخص واحد', two: 'شخصان', few: '{count} أشخاص', many: '{count} شخصًا', other: '{count} شخص' }),
     nobody: 'لا أحد بهذا الدور بعد',

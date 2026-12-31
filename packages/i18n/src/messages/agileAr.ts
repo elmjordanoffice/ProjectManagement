@@ -30,17 +30,10 @@ export const agileAr: typeof agileEn = {
   },
   kinds: { epic: 'محور', story: 'قصة', bug: 'عطل', task: 'مهمة' },
   pages: { backlog: 'قائمة العمل', sprint: 'الدورة', flow: 'التدفّق' },
-  backlogViews: { backlog: 'قائمة العمل', epics: 'المحاور', releases: 'الإصدارات' },
-  sprintViews: { sprint: 'الدورة', board: 'اللوحة', standup: 'الوقفة اليومية' },
+  backlogViews: { epics: 'المحاور', releases: 'الإصدارات' },
 
   backlog: {
     question: 'ما التالي، وكم تبقّى؟',
-    shared: 'مُشارَك مع {party}',
-    addStory: 'إضافة قصة',
-    addEpic: 'إضافة محور',
-    addRelease: 'إضافة إصدار',
-    tieToMilestone: 'ربطه بمَعلَم',
-    noRelease: 'لا إصدار بعد. يجمع الإصدار البنود التي يسلّمها مَعلَم في العقد.',
     doneOf: 'أُنجز {done} من {scope}',
     afterDue: 'يُرجَّح بعد موعده',
     countedInItems: plural({
@@ -50,65 +43,24 @@ export const agileAr: typeof agileEn = {
       many: 'بالعدد: {count} بندًا بلا تقدير.',
       other: 'بالعدد: {count} بند بلا تقدير.',
     }),
-    estimatedPoints: 'قدّره الفريق بـ{points}',
   },
 
   settings: {
-    title: 'طريقة العمل',
-    sprintLength: 'مدة الدورة',
-    estimates: 'التقديرات',
     estimatesPoints: 'نقاط',
     estimatesItems: 'عدّ البنود',
-    productOwner: 'مالك المنتج',
     productOwnerLine: 'ترتيب قائمة العمل وقبول العمل المنجز.',
-    teamLead: 'قيادة الفريق',
     teamLeadLine: 'إدارة الدورات واللوحة ولقاءات الفريق.',
     teamLeadLineFlow: 'إدارة اللوحة ولقاءات الفريق.',
-    client: 'مشاركة العميل',
     clientTakesPart: 'يشارك العميل',
     ourSideOnly: 'من جانبنا فقط',
-    definitionOfDone: 'تعريف الإنجاز',
-    fromTemplate: 'من القالب',
   },
 
   sprint: {
     name: 'الدورة {number}',
     question: 'هل تكتمل الدورة؟',
-    goal: 'الهدف: {goal}',
-    goalPrompt: 'الغاية من هذه الدورة.',
-    none: 'لا دورة بعد. خطّط للدورة الأولى من قائمة العمل.',
-    plan: 'تخطيط الدورة {number}',
-    start: 'بدء الدورة',
-    cancel: 'إلغاء الدورة',
-    close: 'إغلاق الدورة {number}',
-    closeNext: 'الدورة التالية',
-    closeBacklog: 'العودة إلى قائمة العمل',
-    carriedOver: 'مُرحَّل من الدورة {number}',
-    addedAfterStart: 'أُضيف بعد البدء',
-    chosen: 'المختار: {points}',
-    moreThanBest: 'أكثر مما أنجزته أي دورة من آخر ثلاث.',
-    runsInSprints: 'تُنفَّذ في دورات',
-    addPhaseInSprints: 'إضافة مرحلة تُنفَّذ في دورات',
-    plannedSprints: 'الدورات المخطَّطة: {count}',
-    comingOver: plural({
-      one: 'قد ينتقل بند واحد لم يكتمل من الدورة {number} عند إغلاقها.',
-      two: 'قد ينتقل بندان لم يكتملا من الدورة {number} عند إغلاقها.',
-      few: 'قد تنتقل {count} بنود لم تكتمل من الدورة {number} عند إغلاقها.',
-      many: 'قد ينتقل {count} بندًا لم يكتمل من الدورة {number} عند إغلاقها.',
-      other: 'قد ينتقل {count} بند لم يكتمل من الدورة {number} عند إغلاقها.',
-    }),
-    comingOverPoints: plural({
-      one: 'قد ينتقل بند واحد لم يكتمل من الدورة {number}، بتقدير {points}، عند إغلاقها.',
-      two: 'قد ينتقل بندان لم يكتملا من الدورة {number}، بمجموع {points}، عند إغلاقها.',
-      few: 'قد تنتقل {count} بنود لم تكتمل من الدورة {number}، بمجموع {points}، عند إغلاقها.',
-      many: 'قد ينتقل {count} بندًا لم يكتمل من الدورة {number}، بمجموع {points}، عند إغلاقها.',
-      other: 'قد ينتقل {count} بند لم يكتمل من الدورة {number}، بمجموع {points}، عند إغلاقها.',
-    }),
-    closeFirst: 'أغلق الدورة {number} أولًا، لتنتقل بنودها غير المنجزة معها.',
   },
 
   burndown: {
-    name: 'العمل المتبقي في الدورة',
     title: {
       running: 'المتبقي {left}، وأمام الدورة {days}.',
       lastDay: 'المتبقي {left} في آخر أيام الدورة.',
@@ -116,7 +68,6 @@ export const agileAr: typeof agileEn = {
       pastEnd: 'انتهت الدورة {number} في {date}، والمتبقي {left}.',
       closed: 'أُغلقت الدورة {number} وقد أُنجز {done} من {scope}.',
     },
-    straightLine: 'ولو سار العمل بخط مستقيم منذ بدايتها لبقي {ideal} حتى الآن.',
     onTheWay: {
       points: plural({
         one: 'أُضيفت {added} في أثناء الدورة',
@@ -159,7 +110,6 @@ export const agileAr: typeof agileEn = {
 
   release: {
     name: 'الإصدار {number}',
-    question: 'هل يكتمل الإصدار، ومتى؟',
     title: {
       before: 'يُتوقَّع إنجاز «{release}» بحلول {likely} بالوتيرة الحالية، قبل موعده {due}.',
       on: 'يُتوقَّع إنجاز «{release}» بحلول {likely} بالوتيرة الحالية، وهو موعده.',
@@ -181,8 +131,6 @@ export const agileAr: typeof agileEn = {
       allDelivered: 'سُلِّمت الإصدارات كلها.',
     },
     under: 'أُنجز {done} من {scope}. وكان موعده المخطَّط {planned}.',
-    likelyOn: 'المتوقَّع {date}',
-    plannedOn: 'المخطَّط {date}',
     markDelivered: 'تسجيل تسليم الإصدار {number}',
     left: {
       notDone: plural({ one: 'بند عمل واحد لم يكتمل', two: 'بندا عمل لم يكتملا', few: '{count} بنود عمل لم تكتمل', many: '{count} بند عمل لم يكتمل', other: '{count} بند عمل لم يكتمل' }),
@@ -230,23 +178,11 @@ export const agileAr: typeof agileEn = {
 
   board: {
     columns: { to_do: 'المطلوب', in_progress: 'قيد التنفيذ', in_review: 'قيد المراجعة', done: 'المنجز' },
-    limit: { over: 'فوق الحد: {count} من {limit}', at: 'عند الحد: {count} من {limit}', under: '{count} من {limit}' },
-    ask: 'يضم «{column}» {limit}، وهو حدّه الأقصى. هل تنقله رغم ذلك؟',
-    moveIt: 'نقل',
-    notNow: 'ليس الآن',
-    moveTo: 'نقل إلى «{column}»',
-    settings: 'إعدادات اللوحة',
-    stuck: 'متعثّر',
-    returned: 'مُعاد',
-    accepted: 'مقبول',
     returnedBy: 'أُعيد · {name}: {reason}',
-    doneAccepted: 'منجز · قُبل · {name}',
     recordedAcceptance: 'قُبل · {name}، بتسجيل {recorder}',
-    waitsFor: 'بانتظار «{item}»',
   },
 
   standup: {
-    name: 'الوقفة اليومية',
     card: 'وقفتك اليومية لهذا اليوم',
     itemsDone: 'أُنجزت بنودك في هذه الدورة.',
     summary: {
@@ -279,7 +215,6 @@ export const agileAr: typeof agileEn = {
   },
 
   review: {
-    name: 'مراجعة الدورة',
     heldOn: 'عُقدت في',
     tookPart: 'المشاركون',
     whatWasDone: 'ما أُنجز',
@@ -291,22 +226,17 @@ export const agileAr: typeof agileEn = {
     toBacklog: 'إضافة إلى قائمة العمل',
     requestFrom: 'طلب من {party}',
     evidence: { said_in_review: 'في مراجعة الدورة', email: 'بالبريد الإلكتروني', letter: 'بخطاب' },
-    recordAcceptance: 'تسجيل قبول {name}',
     answered: 'الدورة {number}: أُنجز {done} من {scope}، وقُبل {accepted}، وأُعيد {returned}.',
     noneReturned: 'الدورة {number}: أُنجز {done} من {scope}، وقُبل {accepted}.',
     noneAnswered: 'الدورة {number}: أُنجز {done} من {scope}، ولم يُجب مالك المنتج بعد.',
   },
 
   retro: {
-    name: 'وقفة التحسين',
     lists: { helped: 'ما ساعدنا', held_back: 'ما أعاقنا', try: 'ما سنجرّبه' },
     yours: 'ملاحظتك',
-    makeTask: 'تحويلها إلى مهمة في الدورة {number}',
     makeLesson: 'تحويلها إلى درس',
     lastTries: 'تجارب المرة الماضية',
     tryStates: { done: 'منجز', not_done: 'لم يُنجز بعد', not_made: 'لم تُحوَّل إلى مهمة بعد' },
-    // Each count stays on the line of the words it answers (a non-breaking space after each colon).
-    sentence: 'ما ساعدنا:\u00a0{helped}، وما أعاقنا:\u00a0{heldBack}، وما سنجرّبه:\u00a0{try}.',
   },
 
   acceptance: {
@@ -320,7 +250,6 @@ export const agileAr: typeof agileEn = {
   },
 
   moments: {
-    names: { planning: 'تخطيط الدورة', standup: 'الوقفة اليومية', review: 'مراجعة الدورة', retrospective: 'وقفة التحسين', close: 'إغلاق الدورة', release: 'الإصدار' },
     cards: {
       chooseApproach: 'اختر طريقة العمل.',
       standup: 'وقفتك اليومية لهذا اليوم.',
@@ -352,17 +281,10 @@ export const agileAr: typeof agileEn = {
       releasesFlow: 'يُقاس ما يُنجز أسبوعيًا بعد أربعة أسابيع فيها بنود منجزة.',
       pace: 'تُقاس وتيرة العمل خطوة بخطوة حين يحين موعد ما يكفي منه.',
     },
-    releaseMilestone: '{milestone} · {release}، أُنجز {done} من {scope} · المتوقَّع {likely} بالوتيرة الحالية · موعده {due}',
   },
 
   reports: {
     blocks: { sprints: 'الدورات', releases: 'الإصدارات', velocity: 'المنجز في كل دورة' },
-    flagged: {
-      burndown: 'العمل المتبقي في الدورة شأن الفريق، ولا يُدرج إلا عن قصد.',
-      likely_date: 'الموعد المتوقَّع بجانب موعد في العقد يُقرأ وعدًا، ولا يُدرج إلا عن قصد.',
-      forecast: 'توقّع الرسم البياني يُقرأ وعدًا، ولا يُدرج إلا عن قصد.',
-      velocity: 'المنجز في كل دورة شأن الفريق، ولا يُدرج إلا عن قصد.',
-    },
   },
 
   since: {

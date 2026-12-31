@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { headingLine, opensWith, partsOf, type Passage } from './beside';
+import { calledHere, headingLine, opensWith, partsOf, type Passage } from './beside';
 
 const passage = (id: string, clauseRef: string | null, heading: string | null, text: string) => ({ id, clauseRef, heading, text }) as Passage;
 const told = (passages: Passage[]) => partsOf(passages).map((p) => [p.heading, p.passages.map((x) => x.id), headingLine(p)?.id ?? null]);
@@ -26,5 +26,11 @@ describe('the parts of a document', () => {
 
   it('leave a title that nothing comes under where it stands', () => {
     expect(told([passage('a', null, null, 'Supply agreement'), passage('b', '1', 'Fees', 'The fee is fixed.')])).toEqual([[null, ['a'], null], ['Fees', ['b'], null]]);
+  });
+
+  it('are called without the project while the file isn’t read yet, as it calls itself once it is', () => {
+    expect(calledHere('Services agreement: Qamar patient portal', 'Qamar patient portal')).toBe('Services agreement');
+    expect(calledHere('Annex B: delivery schedule', 'Qamar patient portal')).toBe('Annex B: delivery schedule');
+    expect(calledHere('Services agreement', undefined)).toBe('Services agreement');
   });
 });

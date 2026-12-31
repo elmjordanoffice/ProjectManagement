@@ -27,7 +27,6 @@ export const outgoingPageAr: typeof outgoingPageEn = {
     title: 'تسليمه إلى العميل',
     fixed: 'لا يتغيّر بعد الآن إلا بإعادة فتحه.',
     download: 'تنزيل',
-    downloaded: 'نُزّل الملف',
     copy: 'نسخ النص',
     copied: 'نُسخ النص',
     downloadTitle: 'تنزيل الطلب',
@@ -54,7 +53,7 @@ export const outgoingPageAr: typeof outgoingPageEn = {
     keep: 'حفظ',
     early: 'اعتُمد في {date}، فلا يمكن أن يكون قد أُرسل قبله.',
   },
-  day: { today: 'اليوم', yesterday: 'أمس', other: 'تاريخ آخر', choose: 'يلزم اختيار اليوم أولًا', save: 'حفظ اليوم' },
+  day: { today: 'اليوم', yesterday: 'أمس', other: 'تاريخ آخر', choose: 'يلزم اختيار التاريخ أولًا', save: 'حفظ التاريخ' },
   has: {
     title: 'الطلب لدى العميل',
     sent: 'أُرسل في {date}. لا تتغيّر هذه النسخة.',

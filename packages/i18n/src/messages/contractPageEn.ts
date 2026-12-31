@@ -137,7 +137,6 @@ export const contractPageEn = {
     always: 'Holds always',
     past: 'Passed before its rule was confirmed',
     off: 'Kept off the calendar',
-    marks: 'Marked not needed',
   },
 
   before: {
@@ -245,17 +244,14 @@ export const contractPageEn = {
     plan: 'In the Schedule',
     request: 'Payment request',
     note: 'Note',
-    markedDone: 'Done {date}',
     openTask: 'Open it in the Schedule',
     openRequest: 'Open the payment request',
     prepare: 'Prepare the payment request',
     onceAccepted: 'Drafted once the delivery is accepted',
     needsSetup: 'Confirm the four facts first. A payment request rests on them.',
-    undo: 'Undo',
     stopHint: 'Its dates leave the calendar and its reminder stops. What was marked stays in its history.',
     keepOff: 'Keep it off the calendar',
     keepOffHint: 'Nobody is reminded of it. It stays in the list with your reason.',
     reason: 'Why it stays off',
-    stopRule: 'Stop its reminders',
   },
 };

@@ -74,7 +74,6 @@ export const tasksPageAr: typeof tasksPageEn = {
     added: 'أُضيفت «{name}»',
     notAdded: 'لم تُضف.',
     adding: 'مهمة جديدة في {name}',
-    write: 'اسم المهمة',
     next: 'مفتاح Enter يضيفها، ثم تُكتب التالية',
     phaseSaid: 'اكتمل {done} من {all}',
     phaseLate: same('المتأخر {count}'),
@@ -150,9 +149,7 @@ export const tasksPageAr: typeof tasksPageEn = {
     shut: 'إغلاق',
     close: 'إغلاق هذا الأسبوع',
     yours: 'تظهر لك أسابيعك وحدها، وأسابيع الجميع لدى إدارة المشروع.',
-    failed: 'تعذّر تحميل الأسابيع',
     none: 'لا أحد لديه عمل في هذا المشروع بعد',
   },
   empty: { title: 'لا مهام بعد', body: 'يمكن إضافة المهمة الأولى، أو استيراد خطة جاهزة من الجدول الزمني.', read: 'تظهر المهام هنا بعد أن تضيفها إدارة المشروع.', schedule: 'فتح الجدول الزمني' },
-  hidden: { title: 'المهام غير متاحة لدورك' },
 };

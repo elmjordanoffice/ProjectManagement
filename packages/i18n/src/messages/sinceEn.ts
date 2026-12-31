@@ -21,9 +21,6 @@ export const sinceEn = {
   }),
   /** Opens the lines after the newest ten; named apart from Today's own "Show more". */
   showEarlier: 'Show earlier changes',
-  loadFailed: 'What changed couldn’t be loaded.',
-  /** Beneath a line: who, where the record names them, and when. */
-  detail: '{who} · {when}',
   /** The day an item became late, beneath its line. */
   overdueSince: 'Late since {date}',
   lines: {

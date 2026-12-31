@@ -241,7 +241,4 @@ export const reportsAr: typeof reportsEn = {
     register_count: 'السجلات',
     custom: 'التقرير المخصّص المحفوظ «{name}»',
   },
-  schedule: {
-    action: 'جدولة هذا الصف',
-  },
 };

@@ -141,7 +141,6 @@ export const contractPageAr: typeof contractPageEn = {
     always: 'سارٍ دائمًا',
     past: 'مضى قبل تأكيد قاعدته',
     off: 'خارج التقويم',
-    marks: 'سُجّل أنه غير لازم',
   },
 
   before: {
@@ -254,17 +253,14 @@ export const contractPageAr: typeof contractPageEn = {
     plan: 'في الجدول الزمني',
     request: 'طلب الدفعة',
     note: 'ملاحظة',
-    markedDone: 'أُنجز في {date}',
     openTask: 'فتحه في الجدول الزمني',
     openRequest: 'فتح طلب الدفعة',
     prepare: 'إعداد طلب الدفعة',
     onceAccepted: 'يُعدّ عند قبول التسليم',
     needsSetup: 'يلزم تأكيد المعلومات الأربع أولًا، فعليها يُبنى طلب الدفعة.',
-    undo: 'تراجع',
     stopHint: 'تخرج مواعيده من التقويم ويتوقف تذكيره، ويبقى ما سُجّل في سجلّه.',
     keepOff: 'إبقاؤه خارج التقويم',
     keepOffHint: 'لا يُذكَّر به أحد، ويبقى في القائمة مع السبب.',
     reason: 'سبب إبقائه خارج التقويم',
-    stopRule: 'إيقاف تذكيراته',
   },
 };

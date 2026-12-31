@@ -140,6 +140,9 @@ export function partsOf(passages: readonly Passage[]): PartOf[] {
 /** A heading that says something of its own ("Phase 1: Discovery") is a passage too: the first of its part, and said once. */
 export const headingLine = (part: PartOf): Passage | null => (part.passages[0]!.text === part.heading ? part.passages[0]! : null);
 
+/** What a file is called in its own project while it isn't read yet: its name without the project's, which often ends it. */
+export const calledHere = (title: string, project: string | undefined): string => (project && title.endsWith(`: ${project}`) ? title.slice(0, -project.length - 2) : title);
+
 /** The first of a file's words are its own title where they say no clause: the opening of an agreement. */
 export const opensWith = (parts: readonly PartOf[]): PartOf | null => {
   const first = parts[0];

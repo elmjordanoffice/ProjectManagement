@@ -35,11 +35,9 @@ export const flowEn = {
       one: 'This chart starts after five working days on which an item moved. 1 so far.',
       other: 'This chart starts after five working days on which an item moved. {count} so far.',
     }),
-    help: 'Each bar is a working day: how many items each column held at its end, done at the base. A part that widens is work piling up in that column.',
     part: '{column} {count}',
     listRow: '{day}: {parts}',
     partsJoin: ', ',
-    today: 'Today',
     textEquivalent: 'In the last {weeks}, the items in each column at each working day’s end. On the last day: {parts}.',
   },
 
@@ -56,7 +54,6 @@ export const flowEn = {
       one: 'Once ten items have finished, a line here shows how long most of them took. 1 so far.',
       other: 'Once ten items have finished, a line here shows how long most of them took. {count} so far.',
     }),
-    help: 'Each bar is an item in progress: the working days since it first entered progress. Bars are items, never people.',
     listRow: '{name}: {days}, {column}',
   },
 
@@ -89,7 +86,6 @@ export const flowEn = {
 
   retrospective: {
     name: 'Retrospective {number}',
-    heading: 'Retrospectives',
     time: 'Time for a retrospective',
     due: 'Four weeks have passed since {date}.',
     start: 'Start a retrospective',
@@ -100,7 +96,6 @@ export const flowEn = {
 
   convert: {
     phases: {
-      label: 'The phases to run in sprints',
       help: 'Each one becomes a block of sprints covering its dates; its rows become backlog items.',
       none: 'Choose at least one phase.',
     },
@@ -147,14 +142,12 @@ export const flowEn = {
       changedElsewhere: 'The plan changed while you looked. Open the preview again.',
     },
     history: {
-      heading: 'Conversions',
       line: 'From {from} to {to}, on {date} by {name}',
       rows: plural({ one: '1 row changed', other: '{count} rows changed' }),
       added: plural({ one: '1 sprint laid out', other: '{count} sprints laid out' }),
       ended: plural({ one: '1 sprint ended', other: '{count} sprints ended' }),
       /** How the work runs, when a conversion made it so: the conversion's day, not the moment it was recorded. */
       converted: 'Converted on {date} by {name}',
-      none: 'The project has not been converted.',
     },
   },
 
@@ -162,7 +155,6 @@ export const flowEn = {
     heading: 'From when the project worked in sprints',
     intro: 'Kept as they were, to read. Nothing here changes.',
     introOne: 'Kept as it was, to read. Nothing here changes.',
-    readOnly: 'Read-only',
     sprint: 'Sprint {number} · {dates}',
     /** Several that never started, one after the other. */
     sprints: 'Sprints {from} to {to} · {dates}',
@@ -173,7 +165,6 @@ export const flowEn = {
     notStartedConverted: 'Not started: the work changed to {approach} on {date}.',
     notStartedReason: 'Not started: {reason}',
     endedConverted: 'Ended: the work changed to {approach} on {date}.',
-    goal: 'Goal',
     items: 'Items',
     itemDone: 'Done',
     itemNotDone: 'Not done',
@@ -184,6 +175,5 @@ export const flowEn = {
     answers: '{accepted} accepted, {returned} returned',
     feedback: 'Feedback',
     notes: { helped: 'What helped', held_back: 'What held us back', try: 'What we will try' },
-    open: 'Open Sprint {number}’s records',
   },
 };

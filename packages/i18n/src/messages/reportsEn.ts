@@ -252,8 +252,4 @@ export const reportsEn = {
     register_count: 'The registers',
     custom: 'The saved custom report “{name}”',
   },
-  /** Schedule this row (section 12.9). */
-  schedule: {
-    action: 'Schedule this row',
-  },
 };

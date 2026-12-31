@@ -15,14 +15,9 @@ export const reportingEn = {
     words: { on_track: 'On track', at_risk: 'At risk', off_track: 'Off track', finished: 'Finished' },
     updated: 'Last changed {date}, {time}',
     behind: 'The dates and reasons behind it last changed {date}, {time}',
-    why: 'Why',
     notCountingYet: 'Not counting yet',
     countsFrom: 'Counts from {date} if it still holds.',
     countsAfter: plural({ one: 'Counts from {date} if it still holds: 1 of {of} working days so far.', other: 'Counts from {date} if it still holds: {count} of {of} working days so far.' }),
-    howSet: 'How this status is set',
-    /** The line in the project at a glance on the managers' Today (section 10). */
-    atAGlance: 'What the sponsor sees: {status}, since {date}.',
-    atAGlanceFinished: 'What the sponsor sees: {finished}',
   },
   /** A date as a reason names it: with where the contract sets it, or alone. */
   due: { withSource: '{date} ({source})', plain: '{date}', clause: '{date} (Clause {clause})', comma: '{date}, {source}' },
@@ -118,10 +113,6 @@ export const reportingEn = {
   },
   /** Today's warning, for the project manager and the co-manager (section 10). */
   warning: {
-    worse: 'From {date}, {sponsor} will see {status} unless {conditions}.',
-    worseNoSponsor: 'From {date}, the project will be {status} unless {conditions}.',
-    better: 'From {date}, {sponsor} will see {status}.',
-    betterNoSponsor: 'From {date}, the project will be {status}.',
     /** Conditions are joined with "and". */
     join: ', ',
     joinLast: ' and ',
@@ -137,7 +128,6 @@ export const reportingEn = {
       cost_forecast_over: 'the cost forecast comes back within the budget',
       owed_work_at_risk: '{names} update their answer, or the work is done',
     },
-    addNote: 'Add a note for {sponsor}',
   },
   /** The finish forecast (section 6). `{likely}` and `{earliest}` are dates with what they rest on, from finishWords: "8 December 2027 at the pace so far". */
   forecast: {
@@ -246,12 +236,6 @@ export const reportingEn = {
     milestone_closure: 'Milestone and closure report',
   },
   audiences: { client: 'Client', sponsor: 'Sponsor', team: 'Team' },
-  /** Why a block or entry added by hand is flagged for its audience (section 12.5). */
-  flags: {
-    internal: 'Internal: not marked safe to share outside.',
-    not_whole_team: 'Not for the whole team: in the register, a team member reads only the entries they own or are named in.',
-    includeOnPurpose: 'Include these on purpose',
-  },
   /** Why a role cannot be ticked to read a sent report in the app (section 12.5). */
   shareRefusals: {
     team: {
