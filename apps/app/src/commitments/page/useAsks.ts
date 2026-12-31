@@ -52,7 +52,9 @@ export function useAsks(w: CommitmentPageWords, pieces: Pieces): Asks | null {
       takeBack.reset();
       const input = { projectId, taskIds: [...ids], inPerson };
       void ask.mutateAsync(input).then(
-        ({ asked, answerIds }) => {
+        ({ asked: reached, answerIds }) => {
+          // Named in the order of the button that was pressed, as the page beside it names them.
+          const asked = ids.filter((id) => reached.includes(id));
           if (asked.length === 0) return;
           // Asked again after an Undo, it is another ask: the next Undo takes that one back.
           let written = answerIds;
