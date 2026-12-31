@@ -2,10 +2,9 @@
  * Flow over time (docs/delivery-and-agile.md section 14.2; docs/design-system.md section 14.5; decision E60):
  *
  * - One stacked bar per working day, its parts the board's columns from done at the
- *   base upward, with 2 px gaps between parts. Each column keeps one tone on every bar: the column the
- *   title names in `ink` (done when the title names none), every other in `ink-muted`; both reach 3:1
- *   against the card in either appearance. It is the cumulative flow diagram drawn as bars, because the
- *   visual language draws no filled areas. Each column's name and count sit at the end of its part on
+ *   base upward, with 2 px gaps between parts. A part says what its column is, as everywhere else in the
+ *   app: what is done is full, what is in progress an outline, what is still to do light. It is the
+ *   cumulative flow diagram drawn as bars, because the visual language draws no filled areas. Each column's name and count sit at the end of its part on
  *   the last bar. The axis starts on the first day of continuous flow, names the first working day of
  *   each week, and marks today with the blue today line.
  *
@@ -13,7 +12,7 @@
  * stays upward. Every value comes from packages/domain; nothing here counts.
  */
 import { mirrorSpan, mirrorX, round } from './geometry';
-import { drawingFor, MARK, type Dir, type Drawing, type Role } from './sizes';
+import { drawingFor, MARK, type Dir, type Drawing } from './sizes';
 
 /** The heights each chart aims for, by drawing (section 14). */
 export const FLOW_HEIGHTS = {
@@ -30,13 +29,14 @@ const BAR_WIDTH = { phone: 8, max: 16 } as const;
 // Flow over time
 // ---------------------------------------------------------------------------------------------
 
+/** What a column of the board is. */
+export type FlowCategory = 'not_started' | 'in_progress' | 'done';
+
 export interface FlowOverTimeInput {
   /** The board's columns in their order, each with its category. */
-  columns: readonly { id: string; category: 'not_started' | 'in_progress' | 'done' }[];
+  columns: readonly { id: string; category: FlowCategory }[];
   /** Each working day drawn, first to last: what each column held at its end, in the columns' order. */
   days: readonly { day: string; counts: readonly number[] }[];
-  /** The column the title names, drawn in ink; null or absent when the title names none. */
-  emphasis?: string | null;
   /** The first day of continuous flow: the axis names it, as it names the first day of each week. */
   since?: string | null;
 }
@@ -48,24 +48,14 @@ export interface FlowOverTimeLayout {
   plot: { x: number; y: number; width: number; height: number };
   max: number;
   barWidth: number;
-  /** Each day's bar: its parts from the base upward, each with its column, count, place and colour role. */
-  bars: { day: string; x: number; parts: { columnId: string; count: number; y: number; height: number; role: Role }[] }[];
+  /** Each day's bar: its parts from the base upward, each with its column, what that is, its count and place. */
+  bars: { day: string; x: number; parts: { columnId: string; category: FlowCategory; count: number; y: number; height: number }[] }[];
   /** Each column's name and count beside its part of the last bar, spread so no two overlap. */
   labels: { columnId: string; count: number; x: number; y: number; anchor: 'start' | 'end' }[];
   /** The days named under the axis: the first day of each week, the first day of flow, and today. */
   ticks: { day: string; x: number; today: boolean }[];
   /** The today line, at the middle of today's bar; null when today is not a day drawn. */
   today: { x: number; y1: number; y2: number } | null;
-}
-
-/**
- * The colour of each column's part, the same on every bar: `ink` for the column the title names (done
- * when it names none), `ink-muted` for every other. Both reach 3:1 against the card in light and dark
- * appearance, where `fill` does not, and the 2 px gaps in the card's colour keep neighbours apart.
- */
-export function flowRoles(columns: FlowOverTimeInput['columns'], emphasis: string | null = null): Map<string, Role> {
-  const named = emphasis !== null && columns.some((c) => c.id === emphasis);
-  return new Map(columns.map((c) => [c.id, (named ? c.id === emphasis : c.category === 'done') ? 'ink' : 'inkMuted'] as const));
 }
 
 const PAD = { top: 8, bottom: 20, side: 4 } as const;
@@ -86,7 +76,6 @@ export function layoutFlowOverTime(
   const barWidth = round(o.drawing === 'phone' ? Math.min(BAR_WIDTH.phone, slot) : Math.min(BAR_WIDTH.max, Math.max(BAR_WIDTH.phone, slot * 0.6)));
   const max = Math.max(1, ...o.days.map((d) => d.counts.reduce((a, b) => a + b, 0)));
   const unit = (plot.height - MARK.gap * Math.max(0, o.columns.length - 1)) / max;
-  const roles = flowRoles(o.columns, o.emphasis ?? null);
   // From the base: done first, then the columns before it, last to first.
   const order = o.columns.map((c, i) => ({ c, i })).reverse();
   const bars = o.days.map((d, n) => {
@@ -98,7 +87,7 @@ export function layoutFlowOverTime(
       if (count === 0) continue;
       const h = round(count * unit);
       if (parts.length > 0) base -= MARK.gap;
-      parts.push({ columnId: c.id, count, y: round(base - h), height: h, role: roles.get(c.id)! });
+      parts.push({ columnId: c.id, category: c.category, count, y: round(base - h), height: h });
       base -= h;
     }
     return { day: d.day, x, parts };

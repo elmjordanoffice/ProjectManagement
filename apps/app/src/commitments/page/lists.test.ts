@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { blockedChains, buildCommitments, mergeChains, waitingOnOf, type CommitmentTaskInput } from '@almodeer/domain';
+import { buildCommitments, managerMatters, waitingOnOf, type CommitmentTaskInput } from '@almodeer/domain';
 import type { PlanTask } from '../../plan/data';
-import { pathOfWork } from '../../today/chain';
 import type { CommitmentsData } from '../data';
 import { foldOf, leadOf, waitsOf, type Wait, type WaitLink } from './lists';
 import { piecesOf } from './view';
@@ -43,20 +42,21 @@ const names = (row: Wait) => [...row.people.map((p) => p.name.split(' ')[0]), ..
 
 describe('the two lists', () => {
   it('lead with the same person as Today, whichever late piece holds the most', () => {
-    for (const links of [LINKS, [...LINKS.filter((l) => l.successorId !== 'f'), { predecessorId: 'b', successorId: 'f' }]]) {
-      const data = dataOf(PLAN, links);
-      const [chain] = mergeChains(blockedChains(data.commitments), data.commitments);
-      const byId = new Map(data.commitments.map((c) => [c.taskId, c]));
-      const tasks = chain!.roots.map(({ taskId }) => ({ taskId, name: '', owners: [], due: byId.get(taskId)!.due, percent: 0, daysLate: byId.get(taskId)!.lateBy, downstream: 0 }));
-      const today = pathOfWork({ tasks, next: [] } as unknown as Parameters<typeof pathOfWork>[0], { list: data, length: () => null, me: 'layla', open: () => ({ onPress: () => undefined }) });
-      const { waitsFor } = waits('layla', PLAN, links);
-      expect(waitsFor.filter((r) => r.stands === 'late').map((r) => r.id)).toEqual(today.late.map((t) => t.id));
+    const none = { pm: true, factsToCheck: 0, reading: null, people: new Map(), asked: new Map(), slips: [], questions: [], questionsFor: null, deliveries: [], sponsorAsks: [], requests: [], decisions: [], entries: [], replan: null, sprint: null, due: [], accepted: [], lookBacks: [] };
+    // The licence is latest of all and holds the least: a path of its own, after the other two.
+    const plan = [...PLAN, task('s', 'Licence', 'rami', '2027-01-10', late), task('t', 'Training', 'tariq', '2027-04-20')];
+    for (const by of ['a', 'b']) {
+      const links = [...LINKS.filter((l) => l.successorId !== 'f'), { predecessorId: by, successorId: 'f' }, { predecessorId: 's', successorId: 't' }];
+      const today = managerMatters({ ...none, today: TODAY, commitments: dataOf(plan, links).commitments });
+      const { waitsFor } = waits('layla', plan, links);
+      expect(waitsFor.filter((r) => r.stands === 'late').map((r) => r.id)).toEqual(['b', 'a', 's']);
+      expect(today.flatMap((m) => (m.kind === 'chain' ? m.tasks.map((t) => t.taskId) : []))).toEqual(['b', 'a', 's']);
     }
   });
 
   it('name whoever has the late work, and in the reader’s own list whoever waits for it, a party with them', () => {
     const { waitsFor, waitedOn } = waits('layla');
-    expect(waitsFor.slice(0, 2).map((r) => [r.piece.name, names(r)])).toEqual([['Document', ['Yousef']], ['Prototype', ['Dana']]]);
+    expect(waitsFor.slice(0, 2).map((r) => [r.piece.name, names(r)])).toEqual([['Prototype', ['Dana']], ['Document', ['Yousef']]]);
     expect(waitedOn.map((r) => [r.piece.name, names(r)])).toEqual([['Design accepted', ['Tariq', 'Qamar Health Cluster']]]);
   });
 

@@ -95,8 +95,8 @@ test('the project manager runs the week from Today: the late work others wait on
   await expect(main.getByRole('button', { name: new RegExp(`^${SDD} Yousef Karim \\d+ days late$`) })).toBeVisible();
 
   // A commitment opens in the task panel with who owns it, what waits on it and what was said of it. Nothing
-  // holds it up, so the panel names nothing that does (UX-56).
-  await main.getByRole('button', { name: new RegExp(`^${UX} Dana Yassin \\d+ days late$`) }).click();
+  // holds it up, so the panel names nothing that does (UX-56). Dana isn't in the app, so the row says to ask her in person.
+  await main.getByRole('button', { name: new RegExp(`^${UX} Dana Yassin Ask in person \\d+ days late$`) }).click();
   const panel = panelOf(page, UX);
   await expect(panel.getByRole('button', { name: 'Dana Yassin. Press to change who does it' })).toBeVisible();
   await expect(panel.getByRole('list', { name: /^\d+ commitments wait on it$/ }).getByRole('button', { name: REVIEW, exact: true })).toBeVisible();
@@ -108,7 +108,7 @@ test('the project manager runs the week from Today: the late work others wait on
   // Everything late or at risk, worst first, is one press away.
   await main.getByRole('link', { name: 'Open the tasks', exact: true }).click();
   await expect(page).toHaveURL(/\/run\/commitments\?view=list&filter=risk/);
-  await expect(heading(page, 'Commitments')).toBeVisible();
+  await expect(heading(page, 'All commitments')).toBeVisible();
   // The list says that one filter is on, and its panel which.
   await page.getByRole('button', { name: 'Filter, 1 on', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Filters' }).getByRole('checkbox', { name: 'Late or at risk', checked: true })).toBeVisible();
@@ -123,8 +123,8 @@ test('the project manager runs the week from Today: the late work others wait on
   await expectPage(page, 'Meeting with Qamar Health Cluster');
   // What stands open may lie on the table: what each side owes, by which day, and nobody's name, lateness or share done.
   await expect(heading(page, /^\d+ things we owe (one|two|three) owed to us$/)).toBeVisible();
-  await expect(main.getByRole('region', { name: 'What we owe Qamar Health Cluster' }).getByRole('button', { name: /^7 Mar Solution design accepted/ })).toBeVisible();
-  await expect(main.getByRole('region', { name: 'What Qamar Health Cluster owes us' }).getByRole('button', { name: /^23 May Anonymised test data from the client/ })).toBeVisible();
+  await expect(main.getByRole('region', { name: 'What we owe Qamar Health Cluster' }).getByRole('button', { name: /^Solution design accepted, 7\sMar$/ })).toBeVisible();
+  await expect(main.getByRole('region', { name: 'What Qamar Health Cluster owes us' }).getByRole('button', { name: /^Anonymised test data from the client, 23\sMay$/ })).toBeVisible();
   for (const ours of [/days late/, /% done/, 'Yousef Karim', 'Dana Yassin', 'Why it is hard']) await expect(main.getByText(ours)).toHaveCount(0);
   // The rest is theirs alone, closed until they open it: the topic, why it is hard and words to open it with, then whose each piece is and how late.
   await main.getByRole('button', { name: 'Private to you', exact: true }).click();
@@ -182,19 +182,19 @@ test('two owners asked in one press are both unasked by one step back, though on
     // Each stands asked on Commitments, and one of them is taken back there by itself.
     await main.getByRole('link', { name: 'Open Commitments', exact: true }).first().click();
     await expect(page).toHaveURL(/\/run\/commitments/);
-    await page.getByRole('group', { name: 'How to see it' }).getByRole('button', { name: 'Holding others up' }).click();
-    const card = (name: string) => page.getByRole('group', { name, exact: true });
+    // The first of them stands on the dark tile and the other in the list under it.
+    const card = (name: string) => main.getByTestId('tile-lead').or(main.getByRole('listitem')).filter({ has: page.getByRole('button', { name, exact: true }) });
     const asked = main.getByText('Asked today', { exact: true });
     await expect(card(SDD).getByText('Asked today', { exact: true })).toBeVisible();
     await card(UX).getByRole('button', { name: 'Undo', exact: true }).click();
-    await expect(card(UX).getByRole('button', { name: 'Ask Hana for a date', exact: true })).toBeVisible();
+    await expect(card(UX).getByRole('button', { name: `Ask Hana for a date: ${UX}`, exact: true })).toBeVisible();
     await expect(asked).toHaveCount(1);
 
     // The press on Run was the last step. It is taken back from here once the page has said where it was made, and takes back what is left of it.
     await page.keyboard.press('Control+z');
     await page.getByRole('button', { name: 'Undo it', exact: true }).click();
     await expect(page.getByText('Undone: Asked Yousef and Hana today', { exact: true }).first()).toBeVisible();
-    await expect(card(SDD).getByRole('button', { name: 'Ask Yousef for a date', exact: true })).toBeVisible();
+    await expect(card(SDD).getByRole('button', { name: `Ask Yousef for a date: ${SDD}`, exact: true })).toBeVisible();
     await expect(asked).toHaveCount(0);
     expect(await asks()).toEqual([]);
   } finally {
@@ -506,7 +506,8 @@ test('Commitments opens on whom the reader waits for and who waits for them, and
   // Whoever runs the project reads first whom they wait for, and who it is before anything else.
   await expect(leads(page, 'Who am I waiting for?')).toBeVisible();
   await expect(tile(page, 'Who is waiting for me?')).toBeVisible();
-  await expect(darkTile(page)).toContainText(/Yousef\sKarim/);
+  // Of the late work that holds up the same path, the latest comes first, as on Today.
+  await expect(darkTile(page)).toContainText(/Dana\sYassin/);
   await expect(darkTile(page)).toContainText(/\d+\sdays\slate/);
   // It starts with the reader; another person is two presses away, and has an address, so Back works.
   await page.getByRole('button', { name: 'Whose lists: Layla', exact: true }).click();
@@ -517,7 +518,8 @@ test('Commitments opens on whom the reader waits for and who waits for them, and
   await expect(tile(page, 'Who is Tariq waiting for?')).toBeVisible();
   await expect(tile(page, 'Who is waiting for Tariq?')).toBeVisible();
   // Tariq waits on the design document, which is Yousef's: so it is Yousef who is asked, not Tariq.
-  await expect(darkTile(page).getByRole('button', { name: SDD, exact: true })).toBeVisible();
+  await expect(tile(page, 'Who is Tariq waiting for?').getByRole('button', { name: UX, exact: true })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('button', { name: SDD, exact: true })).toBeVisible();
   const ask = page.getByRole('button', { name: `Ask Yousef for a date: ${SDD}`, exact: true });
   await expect(ask).toBeVisible();
   // One press asks. Taken back on the same day, he was never asked, and the button is there again under the keyboard.
@@ -797,9 +799,9 @@ test('a meeting brief prints and copies as its sheet alone, without Deputy’s c
     await expect(page.getByRole('main').getByText('Copied', { exact: true })).toBeVisible();
     const text = await page.evaluate(() => navigator.clipboard.readText());
     expect(text.startsWith('Meeting with Qamar Health Cluster\nMonday 15 March\nAs it stands on 10 March\n\nWhat we owe Qamar Health Cluster\n7 March  Solution design accepted. In the contract (Annex B, M2)\n')).toBe(true);
-    expect(text).toContain('15 June or 22 June  Release for user acceptance testing. The contract holds both dates');
+    expect(text).toContain('15 or 22 June  Release for user acceptance testing. The contract holds both dates');
     expect(text).toContain('What Qamar Health Cluster owes us\n');
-    expect(text).toContain('23 May  Anonymised test data from the client. In the Schedule');
+    expect(text).toContain('23 May  Anonymised test data from the client. As first agreed');
     for (const ours of PRIVATE) expect(text).not.toContain(ours);
 
     await page.getByRole('button', { name: 'Print', exact: true }).click();

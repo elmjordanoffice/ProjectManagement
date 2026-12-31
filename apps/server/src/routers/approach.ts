@@ -311,9 +311,10 @@ export const approachRouter = router({
           groups: w.plan.groups.map((g) => ({
             phaseId: g.phaseId,
             name: g.name,
-            changes: g.changes.map((c) =>
-              c.change === 'item' ? { ...c, sprint: number(c.sprint) } : c.change === 'to_sprint' ? { ...c, sprint: number(c.sprint)! } : c,
-            ),
+            changes: g.changes.map((c) => {
+              const done = w.done.includes(c.id);
+              return c.change === 'item' ? { ...c, done, sprint: number(c.sprint) } : c.change === 'to_sprint' ? { ...c, done, sprint: number(c.sprint)! } : { ...c, done };
+            }),
           })),
           sprintsAdded: w.plan.sprintsAdded.map((s) => ({ number: w.numbers[s.key]!, startsOn: s.startsOn, endsOn: s.endsOn, phaseId: s.phaseId })).sort((a, b) => a.number - b.number),
           sprintsEnded: w.sprintsEnded,

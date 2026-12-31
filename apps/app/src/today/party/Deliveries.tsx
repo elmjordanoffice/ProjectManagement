@@ -80,11 +80,11 @@ export function DeliveryTile({ of: { one, waits }, alone }: { of: Waiting; /** N
   );
 }
 
-/** What came: the deliverable in the contract's own words, or a sentence about its milestone in the page's. */
+/** What came: the deliverable in the contract's own words, or a line of the page's own: several of them, or a sentence about its milestone. */
 function Named({ of, as }: { of: AnswerMatter['delivery']; as?: 'name' }) {
   const say = usePartyWords();
   return (
-    <Words {...(as ? { as } : { weight: '600' as const })} heading={3} balance {...(of.things.length ? { record: 'whole' as const } : null)}>
+    <Words {...(as ? { as } : { weight: '600' as const })} heading={3} balance {...(of.things.length === 1 ? { record: 'whole' as const } : null)}>
       {say.asked(of)}
     </Words>
   );
@@ -131,7 +131,7 @@ export function MoreTile({ of, more, children }: { of: Waiting; /** How many oth
           ) : null}
           <Rows>
             {others.map(({ key, delivery }) => (
-              <Row key={key} whole={!delivery.things.length} name={say.asked(delivery)} note={delivery.reviewDue === null ? say.delivered(delivery.deliveredOn, delivery.round) : <By on={delivery.reviewDue} />} open={{ onPress: () => pick(key) }} caret />
+              <Row key={key} whole={delivery.things.length !== 1} name={say.asked(delivery)} note={delivery.reviewDue === null ? say.delivered(delivery.deliveredOn, delivery.round) : <By on={delivery.reviewDue} />} open={{ onPress: () => pick(key) }} caret />
             ))}
             {children}
           </Rows>

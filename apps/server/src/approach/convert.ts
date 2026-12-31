@@ -94,6 +94,8 @@ export interface Worked {
   /** The number each sprint laid out will take, by its key: after the project's last, in date order. */
   numbers: Record<string, number>;
   sprintsEnded: { number: number; becomes: 'closed' | 'cancelled' }[];
+  /** The rows that are finished already: a conversion changes nothing of that. */
+  done: string[];
   /** The top-level rows that may run in sprints, converting to Mixed. */
   candidates: { id: string; name: string; start: string | null; finish: string | null }[];
   /** A stable mark of what the preview showed, which the conversion is made against. */
@@ -146,6 +148,7 @@ export async function workOut(tx: Tx, asked: ConversionAsked, userId: string, pi
     today,
     numbers,
     sprintsEnded: plan.sprintsEnded.map((s) => ({ number: byId.get(s.id)!.number, becomes: s.becomes })),
+    done: rows.filter((r) => r.status === 'done').map((r) => r.id),
     candidates,
     mark,
   };

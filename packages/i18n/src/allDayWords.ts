@@ -45,8 +45,8 @@ export function allDayWords(locale: Locale, today: string) {
     dueOf: (on: string, or: string | null) => interpolate(w.due, { date: bothDays(locale, on, or, { day: date }) }),
     moreOf: (n: number) => plural(w.more, n),
     askedByOf: (name: string, on: string) => interpolate(on >= today ? w.askedBy.today : w.askedBy.on, { name: personName(locale, name), date: date(on) }),
-    /** Where moving the unfinished work puts the date the contract turns on. */
-    movesOf: ({ name, before, after }: { name: string; before: string; after: string }) => interpolate(after === before ? w.moves.stays : w.moves.to, { name: isolateName(locale, name), date: date(after) }),
+    /** Where moving the unfinished work puts go-live. */
+    movesOf: ({ before, after }: { before: string; after: string }) => interpolate(after === before ? w.moves.stays : w.moves.to, { date: date(after) }),
     ends: (number: number, on: string) => moment(w.sprint.ends, number, on),
     starts: (number: number, on: string) => moment(w.sprint.starts, number, on),
     overOf: (number: number) => interpolate(w.sprint.over, { number: String(number) }),

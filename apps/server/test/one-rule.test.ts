@@ -47,6 +47,52 @@ async function clientReport(): Promise<string[]> {
   return page.laid[0]!.blocks.flatMap((b) => b.lines.map((l) => l.text));
 }
 
+// First, while the design is still owed: once the client has accepted it, no date of the contract has passed. The status that
+// a later day records here is read by none of the milestones after it.
+describe('the status of the patient portal', () => {
+  const portal = <T extends { projectId: string }>(list: readonly T[]): T => list.find((x) => x.projectId === p.ids.qpp)!;
+  /** What every page that says it says, each read by someone who opens that page: the word, and the day it holds since. */
+  const everywhere = async () => {
+    const projectId = p.ids.qpp;
+    const said: [string, string | null, string | null][] = [];
+    for (const who of ['layla', 'hana', 'yousef', 'faris', 'noura', 'omar'] as const) {
+      const one = portal(await p.api(who).status.finishes.query());
+      said.push([`${who}, all projects and the project menu`, one.status, one.since]);
+    }
+    for (const who of ['layla', 'hana', 'yousef', 'faris', 'noura'] as const) {
+      const { shown, since } = await p.api(who).status.read.query({ projectId });
+      said.push([`${who}, the project's own page`, shown, since]);
+    }
+    for (const who of ['omar', 'layla'] as const) {
+      const { shown, since } = (await p.api(who).sponsor.home.query({ projectId })).status;
+      said.push([`${who}, the sponsor's home`, shown, since]);
+    }
+    for (const who of ['faris', 'maha', 'noura'] as const) {
+      const row = (await p.api(who).portfolio.list.query()).rows.find((r) => r.id === projectId)!;
+      const own = (await p.api(who).portfolio.project.query({ projectId })).row;
+      said.push([`${who}, the organisation's projects`, row.status, row.since], [`${who}, the project among them`, own.status, own.since]);
+    }
+    return said;
+  };
+  const all = async (status: string, since: string) => {
+    const said = await everywhere();
+    expect(said).toEqual(said.map(([page]) => [page, status, since]));
+  };
+
+  it('is one word since one day on every page, on the day the figures were first recorded and once they have held long enough to count', async () => {
+    try {
+      await all('at_risk', '2027-03-08');
+      // Its likely finish has passed the contract's since 10 March, which counts from the tenth working day in a row: the newest forecast decides, on every page at once.
+      p.day('2027-04-04');
+      const { shown, since } = await p.api('layla').status.read.query({ projectId: p.ids.qpp });
+      expect(shown).toBe('off_track');
+      await all('off_track', since);
+    } finally {
+      p.day('2027-03-10');
+    }
+  });
+});
+
 describe('a milestone the contract gives two dates', () => {
   it('is late on every page once the earlier has passed, though the earlier was entered second', async () => {
     const layla = p.api('layla');
@@ -120,50 +166,5 @@ describe('work finished late', () => {
     const { groups } = await p.api('hana').dates.view.query({ projectId: p.ids.qlr });
     const goLive = groups.earlier.find((r) => r.label === 'Go-live')!;
     expect(goLive.occurrence).toMatchObject({ on: '2026-09-30', mark: { status: 'done', on: '2026-10-28' } });
-  });
-});
-
-describe('the status of the patient portal', () => {
-  const portal = <T extends { projectId: string }>(list: readonly T[]): T => list.find((x) => x.projectId === p.ids.qpp)!;
-  /** What every page that says it says, each read by someone who opens that page: the word, and the day it holds since. */
-  const everywhere = async () => {
-    const projectId = p.ids.qpp;
-    const said: [string, string | null, string | null][] = [];
-    for (const who of ['layla', 'hana', 'yousef', 'faris', 'noura', 'omar'] as const) {
-      const one = portal(await p.api(who).status.finishes.query());
-      said.push([`${who}, all projects and the project menu`, one.status, one.since]);
-    }
-    for (const who of ['layla', 'hana', 'yousef', 'faris', 'noura'] as const) {
-      const { shown, since } = await p.api(who).status.read.query({ projectId });
-      said.push([`${who}, the project's own page`, shown, since]);
-    }
-    for (const who of ['omar', 'layla'] as const) {
-      const { shown, since } = (await p.api(who).sponsor.home.query({ projectId })).status;
-      said.push([`${who}, the sponsor's home`, shown, since]);
-    }
-    for (const who of ['faris', 'maha', 'noura'] as const) {
-      const row = (await p.api(who).portfolio.list.query()).rows.find((r) => r.id === projectId)!;
-      const own = (await p.api(who).portfolio.project.query({ projectId })).row;
-      said.push([`${who}, the organisation's projects`, row.status, row.since], [`${who}, the project among them`, own.status, own.since]);
-    }
-    return said;
-  };
-  const all = async (status: string, since: string) => {
-    const said = await everywhere();
-    expect(said).toEqual(said.map(([page]) => [page, status, since]));
-  };
-
-  // This block comes last: a status recorded on a later day is never taken back.
-  it('is one word since one day on every page, on the day the figures were first recorded and once they have held long enough to count', async () => {
-    try {
-      await all('at_risk', '2027-03-08');
-      // Its likely finish has passed the contract's since 10 March, which counts from the tenth working day in a row: the newest forecast decides, on every page at once.
-      p.day('2027-04-04');
-      const { shown, since } = await p.api('layla').status.read.query({ projectId: p.ids.qpp });
-      expect(shown).toBe('off_track');
-      await all('off_track', since);
-    } finally {
-      p.day('2027-03-10');
-    }
   });
 });

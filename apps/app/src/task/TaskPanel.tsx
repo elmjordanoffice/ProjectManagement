@@ -43,7 +43,7 @@ import { UnsentAnswers } from './Unsent';
 import { Share } from './Share';
 import { useSpots } from './spots';
 import { SprintsFold } from './Sprints';
-import { TaskPageProvider, useTask, useTaskPage, type TaskPage } from './useTask';
+import { TaskPageProvider, useTask, useTaskPage, type TaskPage, type TaskPart } from './useTask';
 import { canUpdateProgress, troubled } from './view';
 import { Voices } from './Voices';
 import { WaitsFold, WaitsList, WaitsOn } from './Waits';
@@ -53,8 +53,8 @@ import { Who } from './Who';
 const STONE = 1.25;
 const FORMS = ['deliver', 'again', 'record', 'count', 'undeliver'] as const;
 
-export function TaskPanel({ taskId, onSee, onClose }: { taskId: string; onSee: (taskId: string) => void; onClose: () => void }) {
-  const { plan, w, page, looked: inPlan, said, change } = useTask(taskId, { see: onSee, close: onClose });
+export function TaskPanel({ taskId, part, onSee, onClose }: { taskId: string; /** Where it opens; by itself, at its top. */ part?: TaskPart; onSee: (taskId: string) => void; onClose: () => void }) {
+  const { plan, w, page, looked: inPlan, said, change } = useTask(taskId, { see: onSee, close: onClose, part });
   const { isItem, asTask, looked, reading } = useInBacklog(taskId, inPlan, plan, !page && !!plan.data?.agile);
   if (isItem) return <ItemPanel itemId={taskId} onClose={onClose} onTask={asTask} />;
   // In neither of the two: it may have been deleted.
@@ -103,7 +103,7 @@ function Opened({ page }: { page: TaskPage }) {
   if (form) return <Panel {...inside} title={form.title} foot={form.foot}>{form.body}</Panel>;
   if (link) return <Panel {...inside} title={link.title} foot={link.foot}>{link.body}</Panel>;
   if (step.at === 'name') return <Panel {...inside} title={w.name.title} foot={name.foot}>{name.body}</Panel>;
-  if (step.at === 'addLink')
+  if (step.at === 'addLink' && canEdit)
     return (
       <Panel {...inside} title={w.order.add}>
         <AddLink />
@@ -146,11 +146,11 @@ function Opened({ page }: { page: TaskPage }) {
 
 /** Where it belongs and what rests on it; on one's own, how it stands and who shares it. */
 function Sub() {
-  const { w, task, row, byId, data, owners, mine, lead, c, today } = useTaskPage();
+  const { w, task, row, byId, data, snapshot, owners, mine, lead, c, today } = useTaskPage();
   const s = w.sub;
   if (row.phase) {
     const { done, all } = row.phase;
-    return `${w.count(s.phase, all)}${all ? `${w.comma}${w.fill(s.phaseDone, { done: w.number(done), all: w.number(all) })}` : ''}`;
+    return `${w.count(s.phase, all)}${all ? `${w.comma}${w.fill(s.phaseDone, { done: w.number(done) })}` : ''}`;
   }
   if (mine && lead !== 'path') {
     const others = owners.filter((o) => !o.me).map((o) => o.name);
@@ -169,7 +169,7 @@ function Sub() {
   }
   const phase = task.parentId ? (byId.get(task.parentId)?.name ?? null) : null;
   const party = data?.parties.find((p) => p.id === task.owedToPartyId)?.name ?? null;
-  return w.belongs({ milestone: task.milestone, phase, party, holds: task.critical && task.status !== 'done' });
+  return w.belongs({ milestone: task.milestone, phase, party, holds: task.critical && task.status !== 'done' && !snapshot.keyDate?.unlinked });
 }
 
 /** What the panel shows of a task: how it stands and what to do about it, then the rest, folded. */

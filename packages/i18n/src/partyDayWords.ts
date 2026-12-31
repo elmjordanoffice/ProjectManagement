@@ -69,8 +69,8 @@ export function partyDayWords(locale: Locale, today: string) {
     delivered: (on: string, round: number) => pluralise(locale, w.delivery.round, round, { date: date(on) }),
     /** By when to answer, with the working days the contract gives for it where it counts them. */
     answerBy: (on: string, days: number | null = null) => (days === null ? interpolate(w.delivery.by, { date: date(on) }) : interpolate(w.delivery.byDays, { date: date(on), days: pluralise(locale, flow.phrases.workingDaysOf, days) })),
-    /** What was delivered: the deliverables of the contract by their names, or what a milestone hands over, never that it is accepted. */
-    asked: (d: Delivered) => (d.things.length ? nameOf(d) : interpolate(w.delivery.milestone, { name: isolateName(locale, d.taskName) })),
+    /** What was delivered: the deliverables of the contract by their names, or what a milestone hands over, never that it is accepted. One name by itself has none of the marks that hold it in a sentence. */
+    asked: (d: Delivered) => (d.things.length === 1 ? d.things[0]! : d.things.length ? nameOf(d) : interpolate(w.delivery.milestone, { name: isolateName(locale, d.taskName) })),
     /** The same inside a sentence that says already that it was delivered. */
     thing: nameOf,
     /** How far the end of their review is: before the day, on it and after it, or none that the contract sets. */

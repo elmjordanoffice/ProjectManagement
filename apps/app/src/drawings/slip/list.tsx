@@ -1,5 +1,5 @@
 import { View } from 'react-native';
-import { deliveryWords, landedLateness, slipBasis, slipDated, slipDay, slipDue, slipRoom, slipText, slipWords, interpolate } from '@almodeer/i18n';
+import { deliveryWords, landedLateness, slipBasis, slipDated, slipDay, slipDue, slipNoDay, slipRoom, slipText, slipWords, interpolate } from '@almodeer/i18n';
 import { dayNumber } from '@almodeer/charts';
 import type { ListPanelProps } from '../../kit/parts/contract';
 import { Lines } from '../../kit/parts/Rows';
@@ -64,14 +64,14 @@ export function useSlipList(props: SlipListProps): Pick<ListPanelProps, 'title' 
   const inPlan = (plan: string | null, pace: string | null) => (plan && pace ? slipText(slipDated(at, plan, ['plan'], { brief: true })) : null);
   const row = (one: Milestone): Item => {
     const { id, name } = one;
-    const { plan, pace } = landingOf(lands, one);
+    const { plan, pace, unlinked } = landingOf(lands, one);
     const on = pace ?? plan;
     if (one.metOn) return { id, name, note: due(one), end: end(one, one.metOn, null), state: 'done' };
     if (one.delivered) {
       const said = deliveryWords(locale, at.today, one.delivered);
       return { id, name, note: <Lines of={[due(one), said.waits]} />, end: <DeliveredEnd on={said.on} after={said.after} /> };
     }
-    if (!on) return { id, name, note: null, end: <Words as="note" weight="600" align="end" piece>{slipDue(at, one.due, true)}</Words> };
+    if (!on) return { id, name, note: unlinked ? slipNoDay(locale, { unlinked }) : null, end: <Words as="note" weight="600" align="end" piece>{slipDue(at, one.due, true)}</Words> };
     return { id, name, note: <Lines of={[due(one), inPlan(plan, pace)]} />, end: end(one, on, pace ? 'pace' : 'plan') };
   };
   /** The room before go-live, counted between two landings that rest on one thing: the pace so far, or the plan where it has no date at that pace. */

@@ -100,6 +100,16 @@ describe('the rings on a project with sprints', () => {
     expect(Object.values(nothing).flat().every((c) => c.state === 'no_data')).toBe(true);
   });
 
+  it('reads the releases in continuous flow from their own forecast, where no sprint ever closes', () => {
+    const flow = { ...demoRingRecords(), closedSprints: 0, activeSprint: false, withoutCriteria: [] };
+    expect(agileRingChecks(flow).schedule[0]).toMatchObject({ state: 'fine', count: 0 });
+    const [first, second] = flow.releases;
+    const late = { ...second!, forecast: { ...second!.forecast, likely: '2027-07-29' } };
+    expect(agileRingChecks({ ...flow, releases: [first!, late] }).schedule[0]).toMatchObject({ state: 'late', count: 1 });
+    const early = flow.releases.map((r) => ({ ...r, forecast: { ...r.forecast, case: 'too_early' as const, likely: null } }));
+    expect(agileRingChecks({ ...flow, releases: early }).schedule[0]!.state).toBe('no_data');
+  });
+
   it('leave a Step by step project’s rings as step 3c drew them', () => {
     const plain = healthRingsWithSprints(emptyRecords(), null);
     expect(plain.flatMap((r) => r.checks.map((c) => c.key))).not.toContain('items_without_criteria');

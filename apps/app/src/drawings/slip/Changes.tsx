@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { View, type ViewStyle } from 'react-native';
-import { interpolate, slipBasis, slipByDay, slipChanged, slipDated, slipMoves, slipSentences, slipTold, slipWords, type SlipBit, type SlipReader } from '@almodeer/i18n';
+import { interpolate, slipBasis, slipByDay, slipChanged, slipDated, slipFixed, slipMoves, slipSentences, slipTold, slipWords, type SlipBit, type SlipReader } from '@almodeer/i18n';
 import { corners, formOf } from '@almodeer/tokens';
 import { edge } from '../../kit/edge';
 import { heardAs } from '../../kit/Heard';
@@ -24,6 +24,8 @@ interface Option {
   stays: boolean;
   /** What it moves where go-live stays, for a line of its own: with what that rests on, unless nothing rests on anything else. */
   moves: SlipBit[] | null;
+  /** What is said of go-live where it stays. */
+  fixed: string;
   /** What a screen reader hears of it. */
   said: string;
   cell: (basis: Basis) => ReturnType<typeof slipChanged> | null;
@@ -50,13 +52,15 @@ export function useOptions({ today, milestones, lands, changes }: Pick<ChangesPr
       const rests = (brief: boolean) => (bases.includes('pace') ? `${w.comma}${slipBasis(locale, ['plan'], brief)}` : '');
       const moves = change?.moves ? [`${interpolate(w.changes.movesSaid, change.moves)}${rests(false)}`] : [];
       const name = change?.words ?? w.changes.asItIs;
+      const fixed = slipFixed(locale, gives);
       return {
         id: change?.id ?? null,
         change,
         name,
         stays,
         moves: change?.moves ? [...slipMoves(locale, change.moves), { words: rests(true) }] : null,
-        said: slipSentences([name, ...(stays ? [...moves, w.fixed] : told)]),
+        fixed,
+        said: slipSentences([name, ...(stays ? [...moves, fixed] : told)]),
         cell,
         days: slipByDay(due.or ? '' : due.on, gives)
           .filter(({ of }) => of.some((basis) => basis !== 'due'))
@@ -166,8 +170,7 @@ export function Day({ says }: { says: ReturnType<typeof slipChanged> }) {
 }
 
 /** Where go-live stays, what does move leads in its neighbours' weight, and go-live is said last. */
-export function Stays({ moves }: { moves: Change['moves'] }) {
-  const { locale } = useLook();
+export function Stays({ moves, fixed }: { moves: Change['moves']; fixed: string }) {
   return (
     <>
       {moves ? (
@@ -179,7 +182,7 @@ export function Stays({ moves }: { moves: Change['moves'] }) {
         </>
       ) : null}
       <Words as="small" weight="400" tone="mute">
-        {slipWords(locale).fixed}
+        {fixed}
       </Words>
     </>
   );
@@ -224,7 +227,7 @@ function Columns({ options, bases, at, radio }: FormProps) {
           <Seen of={option}>
             {cell('name', i, <Name option={option} as="note" />)}
             {option.stays
-              ? cell(bases[0] ?? 'plan', i, <Stays moves={option.change?.moves} />)
+              ? cell(bases[0] ?? 'plan', i, <Stays moves={option.change?.moves} fixed={option.fixed} />)
               : bases.map((basis) => {
                   const says = option.cell(basis);
                   return cell(basis, i, says ? <Day says={says} /> : null);
@@ -268,7 +271,7 @@ function Rows({ options, bases, at, radio, ends, under }: FormProps) {
                     <>
                       {option.moves ? <Bits as="note" strong="500" of={option.moves} /> : null}
                       <Words as="note" tone="mute">
-                        {words.fixed}
+                        {option.fixed}
                       </Words>
                     </>
                   ) : (
@@ -277,7 +280,7 @@ function Rows({ options, bases, at, radio, ends, under }: FormProps) {
                 </View>
                 {!ends ? null : option.stays ? (
                   <View style={{ width: both }}>
-                    <Stays moves={option.change?.moves} />
+                    <Stays moves={option.change?.moves} fixed={option.fixed} />
                   </View>
                 ) : (
                   bases.map((basis) => {

@@ -1,4 +1,5 @@
 import type { Plural } from '../format';
+import { finishEn } from './finishEn';
 
 const plural = (p: Plural): Plural => p;
 
@@ -32,6 +33,9 @@ export const portfolioPageEn = {
     past: plural({ one: 'day past its contract date', other: 'days past its contract date' }),
     noPlan: 'No plan yet',
     noPlanWhy: 'It has no plan yet, so no date can be given for its finish.',
+    /** It has a plan, and a go-live that nothing in it comes before. */
+    unlinked: finishEn.unlinked.title,
+    unlinkedWhy: 'No work leads to its go-live yet, so no date can be given for its finish.',
     see: 'See this project',
     seeSaid: 'See this project: {project}',
     noManager: 'Waits for a project manager',

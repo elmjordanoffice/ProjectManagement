@@ -17,7 +17,7 @@ export function useHealthPage(): { seen: HealthSeen | null; acts: HealthActs; fa
   const [health, project, sheet] = [useHealth(), useProject(), useTaskSheet()];
   const over = !!health.data?.rings.some(({ checks }) => checks.some(({ key, state }) => key === 'over_capacity' && state === 'attention'));
   const load = useQuery(trpc.tasks.workload.queryOptions({ projectId: at?.id ?? '', weeks: WEEKS }, { enabled: !!at && over }));
-  const acts: HealthActs = { task: (id) => sheet.open(id), retry: () => void load.refetch() };
+  const acts: HealthActs = { task: (id, part) => sheet.open(id, undefined, part), retry: () => void load.refetch() };
   const [h, phase] = [health.data, project.data?.phase];
   if (!h || !phase || (over && load.isPending))
     return {

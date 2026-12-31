@@ -34,18 +34,19 @@ const LINKS: Link[] = [['a', 'c'], ['b', 'c'], ['c', 'd'], ['d', 'e']];
 describe('whom somebody waits for', () => {
   it('names whoever holds it up, and not whoever is held up with it', () => {
     const { waitsFor } = lists('layla', PLAN, LINKS);
-    // As much waits on both, so the one that is later stands first.
+    // The one that is later stands first.
     expect(said(waitsFor)).toEqual(['b late', 'a late']);
     // The review and the build she waits for are told with what holds them up.
     expect(waitsFor[0]).toMatchObject({ told: ['c', 'e'], behind: ['c', 'd', 'e'], waiting: ['salma'] });
   });
 
-  it('puts what the most waits on first among the late, whatever its days', () => {
-    expect(said(lists('layla', [...PLAN, task('f', { assignees: ['sami'], finish: '2027-04-20' })], [...LINKS, ['a', 'f']]).waitsFor)).toEqual(['a late', 'b late']);
-    expect(said(lists('layla', [...PLAN, task('f', { assignees: ['sami'], finish: '2027-04-20' })], [...LINKS, ['b', 'f']]).waitsFor)).toEqual(['b late', 'a late']);
+  it('puts the latest first of the late pieces that hold up the same work, whichever of them holds the most', () => {
+    const more = task('f', { assignees: ['sami'], finish: '2027-04-20' });
+    expect(said(lists('layla', [...PLAN, more], [...LINKS, ['a', 'f']]).waitsFor)).toEqual(['b late', 'a late']);
+    expect(said(lists('layla', [...PLAN, more], [...LINKS, ['b', 'f']]).waitsFor)).toEqual(['b late', 'a late']);
   });
 
-  it('keeps the late pieces that hold up the same work together, as Today asks about them', () => {
+  it('keeps the late pieces that hold up the same work together, those that hold the most first, as Today asks about them', () => {
     // The document and the prototype hold up four between them and three each; the licence (s), alone, holds two.
     const more = [task('s', { assignees: ['rami'], finish: '2027-01-10', ...late }), task('t', { assignees: ['sami'], finish: '2027-04-20' }), task('u', { assignees: ['sami'], finish: '2027-04-21' })];
     const all = [...PLAN, ...more];
@@ -54,7 +55,7 @@ describe('whom somebody waits for', () => {
     const v = task('v', { assignees: ['hana'], finish: '2027-04-22' });
     const w = task('w', { assignees: ['lina'], finish: '2027-04-23' });
     const between: Link[] = [...LINKS, ['a', 'w'], ['s', 't'], ['s', 'u'], ['s', 'v']];
-    expect(said(lists('layla', [...all, v, w], between).waitsFor)).toEqual(['a late', 'b late', 's late']);
+    expect(said(lists('layla', [...all, v, w], between).waitsFor)).toEqual(['b late', 'a late', 's late']);
   });
 
   it('leaves out what waits for the reader’s own late work: that is in the other list', () => {

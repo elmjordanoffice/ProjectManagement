@@ -14,7 +14,7 @@ export const taskPanelEn = {
     milestoneIn: 'A milestone in {phase}',
     promised: 'A milestone promised to {party}',
     phase: p('A phase of {count} task', 'A phase of {count} tasks'),
-    phaseDone: '{done} of {all} done',
+    phaseDone: '{done} done',
     yours: 'Yours',
     yoursWith: 'Yours, with {names}',
     andYours: ', yours',
@@ -138,7 +138,7 @@ export const taskPanelEn = {
     first: 'Choose a day first.',
   },
   time: { started: 'Started {date}', plannedFrom: 'Planned from {date}', plannedTo: 'Planned {date}', plannedOn: 'Planned {date}', after: p('{count} day after', '{count} days after') },
-  share: { figure: '{percent} done', label: 'How much of it is done', less: 'Less done', more: 'More done', type: '{percent} done. Press to type it', field: 'Done, in percent' },
+  share: { figure: '{percent} done', by: { points: ', counted in points', days: ', counted in days of work' }, label: 'How much of it is done', less: 'Less done', more: 'More done', type: '{percent} done. Press to type it', field: 'Done, in percent' },
   waits: {
     on: p('{count} commitment waits on it', '{count} commitments wait on it'),
     onOther: p('{count} commitment waits on it and on one other late task', '{count} commitments wait on it and on one other late task'),

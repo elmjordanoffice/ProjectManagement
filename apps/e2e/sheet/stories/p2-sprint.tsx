@@ -27,6 +27,7 @@ const base = captured as unknown as Shared & {
   'sprints.one': Out['sprints']['one'];
   'standup.summary': Out['standup']['summary'];
   'standup.team': Out['standup']['team'];
+  'commitments.list': Out['commitments']['list'];
   'backlog.page': Out['backlog']['page'];
   'backlog.item': Record<string, Out['backlog']['item']>;
   'retrospective.get': Out['retrospective']['get'];
@@ -71,9 +72,32 @@ const with_ = (how: (item: Item) => Partial<Item>, columns: (c: Board['columns']
 });
 const at = (day: string, over: Partial<Current> = {}, more: Answers = {}): Answers => ({ 'sprints.current': { ...current, today: day, ...over }, 'sprints.board': { ...board, today: day }, ...more });
 
-const answered: Out['standup']['summary'] = {
-  ...base['standup.summary'],
-  summary: { ...base['standup.summary'].summary, case: 'some_in', answered: 3, toCome: 1, stuck: 1 } as Out['standup']['summary']['summary'],
+type Summary = Out['standup']['summary'];
+/** Lina says her returned bug is stuck; Sami and Tariq told the reader, who wrote it down. */
+const answered = ((): Answers => {
+  const { people } = base['standup.team'];
+  const bug = people.find((p) => p.name === 'Lina Farouk')!.items[0]!;
+  const said = (name: string, i: number, over: Partial<Summary['answers'][number]>): Summary['answers'][number] => {
+    const { id, items } = people.find((p) => p.name === name)!;
+    return { id: `answer-${i}`, version: 1, personId: id, name, at: `${today}T06:${10 + i}:00.000Z`, todayLine: null, asTold: 'Layla Haddad', stuck: [], items, ...over };
+  };
+  return {
+    'standup.team': { ...base['standup.team'], people: people.map((p) => ({ ...p, items: p.items.map((i) => (i.id === bug.id ? { ...i, done: false, confidence: 'at_risk' as const } : i)) })) },
+    'standup.summary': {
+      ...base['standup.summary'],
+      summary: { ...base['standup.summary'].summary, case: 'some_in', answered: 3, toCome: 1, stuck: 1 } as Summary['summary'],
+      answers: [
+        said('Lina Farouk', 1, { asTold: null, todayLine: 'Testing the fix on an older phone.', items: [{ ...bug, done: false, confidence: 'at_risk' }], stuck: [{ taskId: bug.id, line: 'Waiting for an older test phone from the client.', item: bug.name, entry: null }] }),
+        said('Tariq Habib', 2, { todayLine: 'Finishing the branch choice on the map.' }),
+        said('Sami Odeh', 3, { todayLine: 'Showing the branches’ hours on the map.' }),
+      ],
+    } satisfies Summary,
+  };
+})();
+/** How sure Lina is, as the reader was told it this morning, and that it is stuck, as she says herself. */
+const answeredTwice: Answers = {
+  ...answered,
+  'commitments.list': { ...base['commitments.list'], commitments: base['commitments.list'].commitments.map((x) => (x.name === 'The refill list shows expired prescriptions' ? { ...x, owners: x.owners.map((o) => ({ ...o, personId: base['standup.team'].people.find((p) => p.name === 'Lina Farouk')!.id, confidence: 'at_risk' as const, checkedOn: today, recordedBy: 'Yousef Karim' })) } : x)) },
 };
 
 const page = (over: Answers = {}, { who = manager, view, item, press }: { who?: Answers; view?: string; item?: string; press?: readonly Name[] } = {}): Story => {
@@ -138,7 +162,7 @@ const MORE = its((w) => w.more);
 const DONE = inColumn([en, ar].map((w) => bare(w.column({ name: null, preset: 'done' }))) as [string, string]);
 const LAST = '2027-03-11';
 const LONG = 'Let a patient who has moved to another city keep every prescription and choose a new branch without calling';
-const lastDay = at(LAST, { closeOffered: true, burndown: { ...burndown, daysToGo: 1, now: 4 } }, { 'sprints.closeSheet': { ...base['sprints.closeSheet'], today: LAST, sheet: { ...base['sprints.closeSheet'].sheet, canClose: true } } });
+const lastDay = at(LAST, { closeOffered: true, burndown: { ...burndown, daysToGo: 1 } }, { 'sprints.closeSheet': { ...base['sprints.closeSheet'], today: LAST, sheet: { ...base['sprints.closeSheet'].sheet, canClose: true } } });
 const noted: Answers = {
   ...lastDay,
   'sprints.closeSheet': {
@@ -148,7 +172,7 @@ const noted: Answers = {
     heldBack: [{ id: 'held', text: 'The branch list changed twice during the sprint.' }] as unknown as Out['sprints']['closeSheet']['heldBack'],
   },
 };
-const waiting = board.columns.flatMap((c) => (c.category === 'done' ? c.items : [])).slice(0, 4).map(({ id, name }) => ({ id, name }));
+const waiting = board.columns.flatMap((c) => (c.category === 'done' ? c.items : [])).slice(0, 4).map(({ id, name, criteria }) => ({ id, name, criteria }));
 const stuckToday: Mine = {
   ...mine,
   items: mine.items.map((i, at) => (at ? { ...i, confidence: null, name: LONG } : i)),
@@ -175,7 +199,10 @@ const stories: Stories = {
   board: page(),
   left: page({}, { view: 'sprint' }),
   standup: page({}, { view: 'standup' }),
-  answered: page({ 'standup.summary': answered }, { view: 'standup' }),
+  answered: page(answered, { view: 'standup' }),
+  answeredTwice: page(answeredTwice, { view: 'standup' }),
+  record: page(answered, { view: 'standup', press: [its((w) => w.first(w.standup.record, 'Sami Odeh'))] }),
+  recordOwn: page(answered, { view: 'standup', press: [its((w) => w.first(w.standup.record, 'Lina Farouk'))] }),
   own: page({}, { view: 'standup', who: lina }),
   ownBoard: page({}, { who: lina }),
   sponsor: page({}, { who: omar }),

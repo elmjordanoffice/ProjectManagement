@@ -11,7 +11,7 @@ import type { Locale, SprintPageWords } from '@almodeer/i18n';
 import { useInFrame } from '../kit/frame/FrameTop';
 import { useUnderBar } from '../kit/frame/room';
 import { useLook } from '../kit/look';
-import { BackTo, FootBar, Go, Loading, Menu, NotLoaded, NotSaved, NotShared, Panel, Second, Tool, Unfolds } from '../kit/parts';
+import { BackTo, Empty, FootBar, Go, Loading, Menu, NotLoaded, NotSaved, NotShared, Panel, Second, Tool, Unfolds } from '../kit/parts';
 import type { MenuWay } from '../kit/parts/contract';
 import { OnFoot } from '../kit/sheet/OnFoot';
 import { Words } from '../kit/Words';
@@ -21,11 +21,12 @@ import { useTRPCClient } from '../lib/trpc';
 import { useManagesProject } from '../money/data';
 import { usePlanLive } from '../plan/data';
 import { useHeard, useSaid } from '../plan/said';
-import { AddSprintsSheet, nextSprintLine } from '../plan/SprintLane';
+import { AddSprintsSheet, nextLine } from '../plan/SprintLane';
 import { SaidBar } from '../schedule/Bars';
 import { mark } from '../schedule/mark';
 import { RowStyle } from '../schedule/RowStyle';
 import { useAgileNav } from '../shell/nav';
+import { PAGE_HREF } from '../shell/navOrder';
 import { ItemPanel } from '../shell/parts';
 import { useShut, useTurn } from '../state/goOn';
 import { useInstant } from '../state/history';
@@ -74,23 +75,20 @@ export default function PlanningScreen() {
 
 /** No sprint comes after the one that runs: laying out more, for whoever may. */
 function NoneLaid({ data, w }: { data: PlanningPage; w: SprintPageWords }) {
-  const { m } = useLook();
+  const { locale, m } = useLook();
   const [adding, setAdding] = useState(false);
   const turn = useTurn(adding, setAdding);
-  const router = useRouter();
   const p = w.planning;
   const add = data.addSprints;
   return (
-    <View style={{ gap: 16, paddingTop: 12, maxWidth: 620 }}>
-      <View style={{ gap: 4 }}>
-        <Words as="title" heading={2}>
-          {data.active ? p.none.title : p.none.first}
-        </Words>
-        {add ? <Words tone="mute">{nextSprintLine(m.agilePlan.addSprints, add.lastEndsOn, data.today, w.day)}</Words> : null}
-      </View>
-      <View style={{ flexDirection: 'row' }}>{add ? <Go onPress={() => setAdding(true)}>{p.none.add}</Go> : <Second onPress={() => router.push('/plan/backlog' as Href)}>{w.toBacklog}</Second>}</View>
-      {adding && add ? <AddSprintsSheet weeks={add.weeks} lastEndsOn={add.lastEndsOn} today={data.today} weekStart={add.weekStart} onClose={() => turn(false)} /> : null}
-    </View>
+    <>
+      <Empty
+        title={data.active ? p.none.title : p.none.first}
+        words={add ? nextLine(locale, m, add.next, add.weeks) : p.none.words}
+        start={add ? { words: p.none.add, onPress: () => setAdding(true) } : { words: w.toBacklog, href: PAGE_HREF.backlog }}
+      />
+      {adding && add ? <AddSprintsSheet weeks={add.weeks} onClose={() => turn(false)} /> : null}
+    </>
   );
 }
 
@@ -375,7 +373,7 @@ function Desk({ data }: { data: Planned }) {
       {itemOpen ? <ItemPanel key={itemOpen} itemId={itemOpen} onClose={() => openItem(null)} /> : null}
       {giving ? <GivePanel key={giving.map((item) => item.id).join()} items={giving} projectId={projectId} w={w} onClose={shutGiving} /> : null}
       {open === 'add' && lists.data ? <AddItemPanel w={w} projectId={projectId} backlog={lists.data} onClose={shut} /> : null}
-      {open === 'sprints' && data.addSprints ? <AddSprintsSheet weeks={data.addSprints.weeks} lastEndsOn={data.addSprints.lastEndsOn} today={data.today} weekStart={data.addSprints.weekStart} onClose={shut} /> : null}
+      {open === 'sprints' && data.addSprints ? <AddSprintsSheet weeks={data.addSprints.weeks} onClose={shut} /> : null}
       {open === 'inside' ? (
         <Panel open onClose={shut} title={w.of(p.inside, sprint)} sub={sum}>
           <View style={{ gap: 22 }}>
