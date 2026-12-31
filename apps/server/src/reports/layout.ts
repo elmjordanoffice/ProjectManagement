@@ -187,7 +187,7 @@ export function reportTitle(locale: Locale, kind: ReportContent['reportKind'], d
  * none. A report is never in the managers' words, so a payment's title and amount are never stored;
  * a part the words never read is filled here only so the shared words can be called with one shape.
  */
-function reasonForWords(r: StoredReasonWords, audience: ReportContent['audience'], money: { currency: string; digits: number }): { reason: ReasonForWords; reader: StatusReader } {
+export function reasonForWords(r: StoredReasonWords, audience: ReportContent['audience'], money: { currency: string; digits: number }): { reason: ReasonForWords; reader: StatusReader } {
   const reader: StatusReader = audience === 'sponsor' ? 'sponsor' : 'other';
   switch (r.key) {
     case 'payment_overdue':
@@ -210,7 +210,7 @@ function reasonForWords(r: StoredReasonWords, audience: ReportContent['audience'
 }
 
 /** The figures as the content shows them, in words. */
-class Shown {
+export class Shown {
   private readonly contracts: ReadonlySet<string>;
 
   constructor(
@@ -596,7 +596,7 @@ function blockFigures(locale: Locale, block: ContentBlock, shown: Shown): LaidFi
   return out;
 }
 
-function forecastOf(block: Extract<ContentBlock, { key: 'status' }>, shown: Shown): ForecastForWords {
+export function forecastOf(block: Extract<ContentBlock, { key: 'status' }>, shown: Shown): ForecastForWords {
   const f = block.forecast;
   const contract = shown.date(block.figures.contractDate);
   const likely = shown.date(block.figures.likely);

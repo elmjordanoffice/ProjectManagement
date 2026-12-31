@@ -36,6 +36,13 @@ export function noBreak(text: string): string {
   return text.replace(/ /g, '\u00a0');
 }
 
+/** What people wrote, with each day and its month kept on one line: the 7 of "7 March" never ends one and the month starts the next. */
+export function datesWhole(locale: Locale, text: string): string {
+  const name = new Intl.DateTimeFormat(intlTag(locale), { month: 'long', timeZone: 'UTC' });
+  const months = Array.from({ length: 12 }, (_, m) => name.format(Date.UTC(2027, m, 1)));
+  return text.replace(new RegExp(`(\\d) (?=(?:${months.join('|')})(?![\\p{L}\\p{M}]))`, 'gu'), '$1\u00a0');
+}
+
 /** "Monday 15 March 2027", «الاثنين 15 مارس 2027»: the day the warning names. */
 export function weekdayDate(locale: Locale, date: string): string {
   const weekday = new Intl.DateTimeFormat(intlTag(locale), { weekday: 'long', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`));

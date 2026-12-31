@@ -1,0 +1,160 @@
+import { describe, expect, it } from 'vitest';
+import { outsidePaper, ReportPapers, samePage, type PaperPart, type PaperRow, type ReportPaper } from '@almodeer/domain';
+import type { Locale } from '@almodeer/i18n';
+import type { ContentBlock, ListBlock, ReportContent } from './content';
+import { titleIn } from './frozen';
+import { layoutReport, reportTitle } from './layout';
+import { fitsOn, ONE_PAGE, ONE_PAGE_ACROSS } from './measure';
+import { papersOf } from './onPaper';
+import { clientSample, sponsorSample } from './paperSample';
+
+const plain = (s: string | null | undefined) => (s ?? '').replace(/[\u2066-\u2069\u200e\u200f\u2060]/g, '').replaceAll('\u00a0', ' ');
+const composed = (content: ReportContent) => papersOf(content, (['en', 'ar'] as const).map((locale) => layoutReport(content, { locale, title: titleIn(content, reportTitle('en', content.reportKind, content.date, null), locale) })));
+const paper = (content: ReportContent, locale: Locale = 'en'): ReportPaper => composed(content)[locale]!;
+const part = (p: ReportPaper, block: string): PaperPart => p.parts.find((x) => x.blocks.includes(block))!;
+const said = (r: PaperRow) => [r.day.text, r.name, r.state?.text, r.end?.text, r.note?.text].map(plain).filter(Boolean).join(' | ');
+const rows = (p: ReportPaper, block: string): string[] => {
+  const x = part(p, block);
+  return x.kind === 'dates' || x.kind === 'rows' ? x.rows.map(said) : [];
+};
+const list = (blocks: ContentBlock[], key: ContentBlock['key']) => blocks.find((b) => b.key === key) as ListBlock;
+
+describe('a client’s report on its paper', () => {
+  const [en, ar] = [paper(clientSample()), paper(clientSample(), 'ar')];
+
+  it('opens with what the manager wrote, and goes on from it', () => {
+    expect(plain(en.title)).toBe('Progress report to Qamar Health Cluster');
+    expect(plain(en.head)).toBe('The solution design was due on 7 March and is still being written. It hasn’t reached you for review yet.');
+    expect(en.sub).toBe('Integration, the next milestone, is due on 30\u00a0April.');
+    expect(ar.head).toContain('7\u00a0مارس');
+  });
+
+  it('asks before it tells, and has nothing asked of them while ours comes first', () => {
+    expect(en.parts.map((x) => x.heading)).toEqual(['What we need from you', 'Where the work stands', 'A risk to the work']);
+    expect(rows(en, 'you_owe')).toEqual(['No day yet | Client review of the design | Nothing to do yet: our part comes first. First agreed for 28 February.']);
+    expect(plain((part(en, 'you_owe') as { more: string }).more)).toBe('1 more after 11 May.');
+  });
+
+  it('has the contract’s day in the first column whatever became of it, and what happened beside the name', () => {
+    expect(part(en, 'milestones')).toMatchObject({ cols: { day: 'Contract', end: 'Clause', quiet: false }, now: { before: 2, words: 'This report' } });
+    expect(rows(en, 'milestones')).toEqual([
+      '17 January | Project kick-off | Done 21 January | Annex B, M1',
+      '7 March | Solution design accepted | Not done yet | Annex B, M2',
+      '5 April | The next progress report | Clause 7.1',
+      '30 April | Integration complete | Annex B, M3',
+      '15 or 22 June | Release for user acceptance testing | Clause 4.3 or Annex B, M4',
+      '3 August | User acceptance testing complete | Annex B, M5',
+      '31 August | Go-live | Clause 4.4',
+    ]);
+    // Each milestone once, though we owe two of them as well.
+    expect(part(en, 'milestones').blocks).toEqual(['milestones', 'we_owe', 'coming_up']);
+  });
+
+  it('never says by how much we are late, nor when we expect to be done', () => {
+    const all = plain(JSON.stringify([en, ar]));
+    expect(all).not.toMatch(/\blate\b|expected|passed"|متأخر|المتوق/i);
+  });
+
+  it('says in one line what has nothing to say', () => {
+    expect(en.quiet.map((q) => plain(q.words.text))).toEqual(['Nothing this period: change requests, deliveries and acceptances, payments.']);
+    expect(ar.quiet.map((q) => plain(q.words.text))).toEqual(['لا جديد في هذه الفترة: طلبات التغيير، التسليمات والقبول، الدفعات.']);
+  });
+
+  it('has no note of ours, and nothing that leads to a record once it leaves', () => {
+    expect(en.notes).toEqual([]);
+    expect(JSON.stringify(outsidePaper(en))).not.toMatch(/marks|"id"|"from"/);
+  });
+
+  it('reads whole with nothing asked and nothing late', () => {
+    const calm = clientSample((_s, blocks) => blocks.map((b) => (b.key === 'you_owe' ? { ...b, rows: [], upTo: undefined } : b.key === 'milestones' ? { ...b, rows: b.rows.filter((r) => r.id !== 'm2') } : b.key === 'we_owe' ? { ...b, rows: b.rows.slice(1) } : b)) as ContentBlock[]);
+    const p = paper({ ...calm, words: {} });
+    expect(p.parts.map((x) => x.heading)).toEqual(['Where the work stands', 'A risk to the work']);
+    expect(plain(p.quiet[0]!.words.text)).toContain('what we need from you');
+    // With no words of a manager's it opens with what its own dates say.
+    expect(plain(p.head)).toMatch(/Integration complete/);
+    expect(plain(paper({ ...calm, words: {} }, 'ar').head)).toMatch(/Integration complete/);
+  });
+
+  it('says under the name that a day is ours alone, and has none in the contract’s column', () => {
+    const p = paper(clientSample((s, blocks) => blocks.map((b) => (b.key === 'we_owe' ? { ...b, rows: [...b.rows, s.row('we_owe', 't9', 'Training for the clinicians', { due: '2027-04-12' }, { tags: ['agreed'] })] } : b))));
+    expect(rows(p, 'milestones')[3]).toBe('Training for the clinicians | First agreed for 12 April.');
+    expect(part(p, 'milestones')).toMatchObject({ rows: { 3: { day: { text: '' }, dayIs: 'none' } } });
+  });
+
+  it('says that there is no day only of what has none at all', () => {
+    const p = paper(clientSample((s, blocks) => blocks.map((b) => (b.key === 'milestones' ? { ...b, rows: [...b.rows, s.row('milestones', 'm9', 'Second phase', {})] } : b)) as ContentBlock[]));
+    expect(rows(p, 'milestones').at(-1)).toBe('No day yet | Second phase');
+  });
+});
+
+describe('the sponsor’s one page', () => {
+  const all = composed(sponsorSample());
+  const [en, ar] = [all.en!, all.ar!];
+
+  it('says the status and why, then what it asks, the finish and the cost, the dates and the risks', () => {
+    expect(plain(en.title)).toBe('One page for Omar Saleh, sponsor');
+    expect(plain(en.head)).toBe('At risk since 8 March: Solution design accepted is past its date in the contract.');
+    expect(en.parts.map((x) => x.heading)).toEqual(['What we need from you', 'The finish and the cost', 'The dates', 'What could make it worse']);
+    expect(rows(en, 'needs_from_sponsor')).toEqual([
+      'By 15 March | Add a second developer to the integration with the hospital information system for eight weeks? | Your approval',
+      'By 24 March | Ask Qamar for the interface specification of the hospital information system | Escalated to you',
+    ]);
+  });
+
+  it('keeps the contract’s day in the first column as the client’s paper does, and marks only a passed one, with its word', () => {
+    expect(part(en, 'milestones')).toMatchObject({ cols: { day: 'Contract', end: 'Expected if the rest goes to plan' } });
+    expect(rows(en, 'milestones').slice(0, 3)).toEqual(['17 January | Project kick-off | Done 21 January', '7 March | Solution design accepted | Late | 4 April', '30 April | Integration complete | 30 May']);
+    expect((part(en, 'milestones') as { rows: PaperRow[] }).rows.filter((r) => r.dayIs === 'passed').map((r) => plain(r.state!.text))).toEqual(['Late']);
+  });
+
+  it('rounds the cost only as far as the passed budget still shows', () => {
+    const cost = (p: ReportPaper) => (part(p, 'budget') as Extract<PaperPart, { kind: 'facts' }>).facts[1]!;
+    expect(plain(cost(en).value.text)).toBe('SAR 3.63 to 3.91 million');
+    expect(plain(cost(ar).value.text)).toBe('من 3.63 إلى 3.91 مليون ريال');
+    expect(plain(cost(en).note!.text)).toBe('The budget is SAR 3,600,000. By 28 February SAR 406,500 was spent for work worth SAR 374,400.');
+    // One riyal over the budget is told apart from it as well.
+    const justOver = sponsorSample((s, blocks) => (s.fig('budget.as_budgeted', 'minor', '360000100', { measure: 'budget_summary' }), blocks));
+    expect(plain(cost(paper(justOver)).value.text)).toMatch(/^SAR 3,600,001 to /);
+  });
+
+  it('is one page in each language with everything on it, and says what the sheet of both leaves out', () => {
+    expect([en, ar].every((p) => fitsOn([p], ONE_PAGE))).toBe(true);
+    expect(rows(en, 'risks')).toHaveLength(3);
+    const { both } = all;
+    expect(fitsOn([both!.en, both!.ar], ONE_PAGE_ACROSS)).toBe(true);
+    expect(samePage(both!.en, both!.ar)).toBe(true);
+    const left = 3 - rows(both!.en, 'risks').length;
+    expect(plain((part(both!.en, 'risks') as { more: string }).more)).toBe(left === 1 ? '1 more risk, rated no higher, isn’t on this page.' : `${left} more risks, rated no higher, aren’t on this page.`);
+    expect(ReportPapers.parse(all)).toEqual(all);
+  });
+
+  it('is still one page with long names, many dates and many risks, and counts what it leaves out as Arabic counts', () => {
+    const long = (name: string) => `${name} for the outpatient clinics, the pharmacies and the emergency departments of every hospital in the cluster`;
+    const heavy = (risks: number) =>
+      composed(
+        sponsorSample((s, blocks) => {
+          list(blocks, 'milestones').rows.push(...['2027-10-03', '2027-11-07', '2027-12-05'].map((due, i) => s.row('milestones', `x${i}`, long(`Handover ${i + 1}`), { due })));
+          for (const key of ['milestones', 'needs_from_sponsor'] as const) for (const r of list(blocks, key).rows.slice(0, 4)) r.name = long(r.name);
+          const from = list(blocks, 'risks').rows[1]!;
+          list(blocks, 'risks').rows = Array.from({ length: risks }, (_, i) => ({ ...from, id: `r${i}`, name: long(`Risk ${i + 1}`) }));
+          return blocks;
+        }),
+      );
+    const more = (p: ReportPaper, block: string) => plain((part(p, block) as { more: string | null }).more);
+    for (const [risks, words] of [
+      [2, 'خطر واحد آخر ليس أعلى تقييمًا، ولم يرد في هذه الصفحة.'],
+      [3, 'خطران آخران ليسا أعلى تقييمًا، ولم يردا في هذه الصفحة.'],
+      [6, /^5 مخاطر أخرى /],
+      [13, /^12 خطرًا آخر /],
+    ] as const) {
+      const p = heavy(risks);
+      expect(rows(p.ar!, 'risks')).toHaveLength(1);
+      expect(more(p.ar!, 'risks')).toMatch(words);
+      expect(samePage(p.en!, p.ar!)).toBe(true);
+      const dates = part(p.ar!, 'milestones') as Extract<PaperPart, { kind: 'dates' }>;
+      expect(dates.fold!.words).toMatch(/بينهما|بينها/);
+      // What has passed, the next one and the last are never folded away.
+      expect(rows(p.en!, 'milestones').map((r) => r.split(' | ')[0])).toEqual(expect.arrayContaining(['17 January', '7 March', '30 April', '5 December']));
+    }
+  });
+});
