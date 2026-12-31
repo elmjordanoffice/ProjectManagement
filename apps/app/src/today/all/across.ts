@@ -2,6 +2,7 @@ import { acrossMatters, calendarDaysBetween, type Matter, type NotHeardLine, typ
 import { joinList, partyDayWords, sponsorDayWords, sprintCardText, sprintCardWarning, unlinkedOfThem, type AllDayWords } from '@almodeer/i18n';
 import { PAGE_HREF } from '../../shell/navOrder';
 import { asideOf, isAside, type AsideOpens } from '../aside';
+import { dueDay } from '../due';
 import { matterSays, spoken, type SaidAt } from '../says';
 import type { Visit } from '../visit';
 
@@ -78,8 +79,8 @@ export function rowSaid(matter: Matter, row: RowAt, open?: number): RowSaid {
   }
   switch (matter.kind) {
     case 'own': {
-      const { name, due, otherDue, lateBy, milestone } = matter.commitment;
-      const day = matter.state === 'late' ? [{ words: say.late(lateBy, milestone), late: true }] : due ? [{ words: all.dueOf(due, otherDue) }] : [];
+      const { name, due, otherDue, off, lateBy, milestone } = matter.commitment;
+      const day = matter.state === 'late' ? [{ words: say.late(lateBy, milestone), late: true }] : due ? [{ words: all.dueOf(dueDay({ due, otherDue, off })) }] : [];
       return { name, record: true, notes: [...day, ...asked(matter.askedBy, matter.askedOn)] };
     }
     case 'asked':
@@ -95,7 +96,7 @@ export function rowSaid(matter: Matter, row: RowAt, open?: number): RowSaid {
       );
     case 'unlinked': {
       const [one, ...others] = matter.milestones;
-      return said([others.length ? { words: joinList(locale, matter.milestones.map(({ name }) => name)), record: true } : { words: all.dueOf(one!.due, one!.otherDue) }]);
+      return said([others.length ? { words: joinList(locale, matter.milestones.map(({ name }) => name)), record: true } : { words: all.dueOf(dueDay(one!)) }]);
     }
     case 'replan':
       return said(matter.replan.keyDate ? [{ words: all.movesOf(matter.replan.keyDate) }] : []);

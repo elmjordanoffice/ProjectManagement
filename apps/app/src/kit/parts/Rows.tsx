@@ -1,6 +1,6 @@
 import { Children, isValidElement, useContext, useId, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { columnDate, formatNumber, partsWords, rowPeople } from '@almodeer/i18n';
+import { columnDate, formatNumber, opening, ownDay, partsWords, rowPeople, slipSoBy } from '@almodeer/i18n';
 import { marks } from '@almodeer/tokens';
 import { Stone } from '../../drawings/marks';
 import { Icon } from '../../ui/Icon';
@@ -171,15 +171,19 @@ function End({ under = false, children }: { under?: boolean; children: ReactNode
 const COLUMN = { en: { phone: 68, other: 84 }, ar: { phone: 84, other: 92 } };
 const COLUMN_OF_TWO = { en: 108, ar: 124 };
 
-/** The date first, then the thing, then whose it is and what is said of it. */
+/** The date first, then the thing, then whose it is and what is said of it. On a day off the contract's own day comes first, and the working day to be done by under the name. */
 export function DatedRow({ when, today, two = false, who = [], name, whole = false, note, acts, end, face, open, caret = false, here = false, landing }: DatedRowProps) {
   const { c, locale, layout, scale } = useLook();
   const stacked = useStacked();
   const over = stacked || (whole && layout === 'phone');
-  const day = when ? columnDate(locale, today, { on: when.on, ...(when.or ? { or: when.or } : {}) }) : partsWords(locale).noDate;
+  const day = when ? columnDate(locale, today, { on: ownDay(when), ...(when.or ? { or: when.or } : {}) }) : partsWords(locale).noDate;
   const wide = two || !!when?.or || (when?.on ?? today).slice(0, 4) !== today.slice(0, 4);
   const column = (wide ? COLUMN_OF_TWO[locale] : COLUMN[locale][layout === 'phone' ? 'phone' : 'other']) * scale;
-  const facts = [who.length ? rowPeople(locale, who.map((person) => person.name)) : null, note].filter((fact) => fact !== null && fact !== undefined && fact !== '');
+  const facts = [
+    when?.off && !when.or ? opening(slipSoBy({ locale, today }, when.off)) : null,
+    who.length ? rowPeople(locale, who.map((person) => person.name)) : null,
+    note,
+  ].filter((fact) => fact !== null && fact !== undefined && fact !== '');
   return (
     <View style={[{ flexDirection: 'row', alignItems: 'baseline', gap: 16 }, frame(layout === 'phone')]}>
       <View style={[LEVEL, { flex: 1, minWidth: 0 }, over ? null : { flexDirection: 'row', alignItems: 'baseline', gap: 16 }]}>

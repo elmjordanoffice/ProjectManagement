@@ -5,6 +5,7 @@
  */
 import { chainWords } from './chainWords';
 import { secondCount } from './counts';
+import { dueDays, type DueDay } from './dayOff';
 import { dayWords, figured, type Figured, type TwoLines } from './dayWords';
 import { formatPercent, interpolate, isolate, pluralise, type Locale, type Plural } from './format';
 import type { HeadlineSaid } from './headlines';
@@ -31,7 +32,8 @@ export function mineDayWords(locale: Locale, today: string) {
   const m = locale === 'ar' ? ar : en;
   const w = m.mineDay;
   const { date } = dayWords(locale, today);
-  const { due, dueLine, late } = chainWords(locale, today);
+  const { dueLine, late } = chainWords(locale, today);
+  const due = (of: DueDay) => dueDays(locale, of, date);
   /** Pieces of work inside a sentence, set apart from its own words. */
   const pieces = (of: readonly string[]) => piecesText(locale, of);
   const plural = (forms: Plural, n: number, more?: Record<string, string>) => pluralise(locale, forms, n, more);
@@ -45,16 +47,16 @@ export function mineDayWords(locale: Locale, today: string) {
     levels: m.confidence,
     /** How late a piece is, a task or a milestone each in its own words. */
     late,
-    /** "Due 18 March", both dates while the contract holds two. */
-    dueOn: (on: string, or: string | null) => dueLine(due(on, or)),
+    /** "Due 18 March", both dates while the contract holds two, its own day where that is a day off. */
+    dueOn: (of: DueDay) => dueLine(due(of)),
     allDone: (n: number) => plural(w.lead.allDone, n, { count: secondCount(locale, n, 'feminine') }),
     pastDate: (n: number): Figured => figured(locale, n, plural(w.lead.past, n)),
     /** How many days are left for a piece they were asked about, or that may miss its day. */
     left: (days: number, asked: boolean): Figured => (days > 0 ? figured(locale, days, plural(asked ? w.lead.leftAsked : w.lead.leftUnsure, days)) : { words: asked ? w.lead.askedToday : w.lead.unsureToday }),
     about: (act: string, name: string) => interpolate(w.row.about, { act, name: isolateName(locale, name) }),
     lines: ({ one, two }: TwoLines, on?: string): HeadlineSaid => ({ lines: [one, on ? interpolate(two, { date: date(on) }) : two] }),
-    /** Both dates while the contract holds two. */
-    holds: (on: string, or: string | null) => interpolate(w.ask.holds, { date: due(on, or) }),
+    /** Both dates while the contract holds two. On a day off the question is about the working day before it, which is the day to be done by. */
+    holds: (on: string, or: string | null) => interpolate(w.ask.holds, { date: due({ on, or }) }),
     askedBy: (name: string, on: string) => interpolate(on === today ? w.asked.today : w.asked.on, { name: calls(name) ?? w.manager, date: date(on) }),
     /** How far it is, and what was last said of it: two parts, so a line can break between them. */
     lastSaid: ({ percent: done, level: sure, on, day }: LastSaid): string[] => {

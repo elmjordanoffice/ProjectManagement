@@ -7,6 +7,7 @@
 import { askDateWords } from './askDateWords';
 import { chainWords } from './chainWords';
 import { secondCount } from './counts';
+import { soBy, type OffDay } from './dayOff';
 import { formatDate, formatNumber, interpolate, intlTag, pluralise, type Locale } from './format';
 import type { HeadlineSaid } from './headlines';
 import { ar } from './messages/ar';
@@ -145,6 +146,8 @@ function tiled(locale: Locale, t: typeof en.day.tiles, date: (on: string) => str
     daysOff: (days: number) => ({ value: formatNumber(locale, Math.abs(days)), words: plural(days > 0 ? t.daysLate : t.daysEarly, Math.abs(days)) }),
     daysLeft: (days: number) => ({ value: formatNumber(locale, days), words: days === 0 ? t.isToday : plural(t.daysLeft, days) }),
     orOn: (on: string) => interpolate(t.or, { date: date(on) }),
+    /** Under the contract's own day, where that is a day off: "a Saturday, so by 13 May". */
+    soBy: (off: OffDay) => soBy(locale, off, date),
     /** A sum in whole units, and its currency small before it. */
     amount: (minor: bigint, digits: number) => formatNumber(locale, Math.round(Number(minor) / 10 ** digits)),
     currency: (code: string, figure?: string) => currencyName(locale, code, figure),

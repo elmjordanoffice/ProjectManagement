@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useLocalSearchParams } from 'expo-router';
 import type { Matter } from '@almodeer/domain';
+import { ownDay } from '@almodeer/i18n';
 import { useLook, useTilesInFrame } from '../../kit';
 import { usePrepareReviews } from '../../foresight/data';
 import { usePrepareOnOpen } from '../../living/data';
@@ -13,6 +14,7 @@ import { TodaySources } from '../TodaySources';
 import { dateJustMet } from '../chain';
 import { useDay } from '../dayData';
 import { DayProvider, useDayPage, type Over } from '../day';
+import { dueDay } from '../due';
 import { Calm, CalmComes, type CalmOf } from '../hand/Calm';
 import { horizonOf } from '../hand/horizon';
 import { useDone } from '../hand/done';
@@ -77,9 +79,9 @@ function useCalm(): CalmOf | null {
   if (!work) return null;
   const goLive = goLiveOf(finish);
   const next = nextInContract(work, today);
-  const dates = work.filter((c) => c.milestone && (c.dueSource === 'deadline' || c.kept)).map((c) => ({ id: c.taskId, on: c.due, or: c.otherDue, name: c.name, done: c.kept }));
+  const dates = work.filter((c) => c.milestone && (c.dueSource === 'deadline' || c.kept)).map((c) => ({ id: c.taskId, on: ownDay(dueDay(c)), or: c.otherDue, name: c.name, done: c.kept }));
   const line = horizonOf(dates, goLive, today);
-  return line && { line, dates, goLive, next: next && { on: next.due, or: next.otherDue, name: next.name }, ours: true };
+  return line && { line, dates, goLive, next: next && { due: dueDay(next), name: next.name }, ours: true };
 }
 
 function TheDay() {
@@ -147,7 +149,7 @@ function TheDay() {
         height={HIGH[locale]}
         first={announced.length ? <AnnouncedTile of={announced} /> : null}
         beside={stands.find((one) => one.key === 'goLive') ?? null}
-        next={dated && !drawn ? <ContractNext name={dated.name} on={dated.due} or={dated.otherDue} /> : null}
+        next={dated && !drawn ? <ContractNext name={dated.name} due={dueDay(dated)} /> : null}
         also={!quiet && beside ? [{ key: 'opening', tile: () => <OpeningTile of={beside} dark={false} /> }] : []}
         stands={{ name: awaits ? null : say.tiles.stands, of: group }}
       >

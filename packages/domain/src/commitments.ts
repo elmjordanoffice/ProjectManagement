@@ -3,6 +3,7 @@
  * seen as a promise: who owes it, who waits on it, by when, and how sure its owners are. These are
  * the words the product, the database and Deputy share.
  */
+import type { DayOff } from './dayOff';
 import { deadlinesOf } from './deadlines';
 import { calendarDaysBetween } from './workCalendar';
 import { heldBackBy, isLateOrAtRisk, nextStepsTo, troubleOf, type Delivered, type DeliveredTo, type DueSource } from './trouble';
@@ -193,6 +194,8 @@ export interface Commitment {
   dueSource: DueSource;
   /** The later of the contract's two dates for it, while it gives two and neither is settled: `due`, the earlier, is then never said alone. */
   otherDue: string | null;
+  /** The contract's own day for it, where that is a day off and `due` the last working day before it. There only for whoever may read the clause. */
+  off?: DayOff;
   /** An item of continuous flow in progress with no deadline: the day it first entered progress; it is never late. */
   inProgressSince: string | null;
   /** The plan's current start and finish. */

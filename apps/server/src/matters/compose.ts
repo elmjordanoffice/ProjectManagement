@@ -155,7 +155,7 @@ async function forManagers(ctx: DigestContext, projectId: string, today: string,
     decisions: open.filter((d) => d.kind === 'general' && !d.askedOfSponsor).map(toMake),
     entries: raid.flatMap((e) => (e.pastItsDate && e.dueOn && (e.kind === 'risk' || e.kind === 'issue' || e.kind === 'dependency') ? [{ entryId: e.id, kind: e.kind, label: e.label, title: e.title, dueOn: e.dueOn }] : [])),
     unlinked: plan.tasks
-      .flatMap(({ unlinked, id, name, deadlines: [due, other] }) => (unlinked && due ? [{ taskId: id, name, due: due.date, otherDue: other?.date ?? null, source: due.source, goLive: id === plan.keyDate?.taskId }] : []))
+      .flatMap(({ unlinked, id, name, deadlines: [due, other], off }) => (unlinked && due ? [{ taskId: id, name, due: due.date, otherDue: other?.date ?? null, ...(off ? { off } : {}), source: due.source, goLive: id === plan.keyDate?.taskId }] : []))
       .sort((a, b) => a.due.localeCompare(b.due)),
     replan: move.updates.length > 0 ? { week, plannedBeforeToday: move.plannedBeforeToday, keyDate: move.keyDate, closeFirst: move.closeFirst } : null,
     sprint: moments.cards.length > 0 ? { cards: moments.cards, sprint: moments.sprint?.number ?? null } : null,
@@ -178,7 +178,7 @@ async function forManagers(ctx: DigestContext, projectId: string, today: string,
     ...list.commitments
       .filter((c) => !c.kept && !c.delivered && !c.inProgressSince)
       .map((c): ComingUp => ({
-        kind: 'commitment', on: c.due, other: c.otherDue, taskId: c.taskId, name: c.name, milestone: c.milestone, confidence: c.confidence, waits: c.waitsToStart,
+        kind: 'commitment', on: c.due, other: c.otherDue, ...(c.off ? { off: c.off } : {}), taskId: c.taskId, name: c.name, milestone: c.milestone, confidence: c.confidence, waits: c.waitsToStart,
         owners: c.owners.flatMap((o) => { const p = sources.people.get(o.personId); return p ? [{ name: p.name, side: p.side }] : []; }),
       })),
     ...open.filter((d) => d.decideBy && (pm || d.askedOfSponsor)).map((d): ComingUp => ({ kind: 'decision', on: d.decideBy!, decisionId: d.id, question: d.question, withSponsor: d.askedOfSponsor })),
@@ -188,7 +188,7 @@ async function forManagers(ctx: DigestContext, projectId: string, today: string,
       const o = r.occurrence;
       const task = o?.subject?.kind === 'task' ? o.subject.id : (r.planTask?.id ?? null);
       if (!o?.on || o.mark || o.delivered || r.source === 'review' || (task !== null && planned.has(task))) return [];
-      return [{ kind: 'contract', on: o.on, label: r.label, clause: r.sourceLabel.kind === 'clause' ? r.sourceLabel.clause : r.sourceLabel.kind === 'written' ? r.sourceLabel.source : null, ruleId: r.rule?.id ?? null, factId: r.fact?.id ?? null }];
+      return [{ kind: 'contract', on: o.on, ...(o.off ? { off: o.off } : {}), label: r.label, clause: r.sourceLabel.kind === 'clause' ? r.sourceLabel.clause : r.sourceLabel.kind === 'written' ? r.sourceLabel.source : null, ruleId: r.rule?.id ?? null, factId: r.fact?.id ?? null }];
     }),
     ...deliveries.deliveries.flatMap((d): ComingUp[] => ((d.reviewState === 'open' || d.reviewState === 'ends_today') && d.reviewDue ? [{ kind: 'review', on: d.reviewDue, deliveryId: d.id, taskId: d.task.id, taskName: d.task.name }] : [])),
     ...briefs.filter((b) => !b.past).map((b): ComingUp => ({ kind: 'meeting', on: b.meetsOn, briefId: b.id, with: b.with, partyName: b.partyName, title: b.title })),

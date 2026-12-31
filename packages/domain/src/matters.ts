@@ -10,6 +10,7 @@
  * answer yet: they are shown, and never counted.
  */
 import { blockedChains, canBeAsked, lateOrder, mergeChains, type Commitment, type Confidence, type MeetingWith } from './commitments';
+import type { DayOff } from './dayOff';
 import { calendarDaysBetween } from './workCalendar';
 import type { DecisionOption, RaidKind } from './registers';
 import type { Stage } from './path';
@@ -75,6 +76,8 @@ export interface MatterTask {
   due: string;
   /** The contract's second date for it while neither is settled: `due`, the earlier, is then never said alone. */
   otherDue: string | null;
+  /** The contract's own day for it, where that is a day off and `due` the last working day before it. There only for whoever may read the clause. */
+  off?: DayOff;
   daysLate: number;
   percent: number;
   owners: MatterPerson[];
@@ -166,8 +169,8 @@ export interface UnansweredDelivery { id: string; taskId: string; taskName: stri
 export interface DecisionToMake { decisionId: string; question: string; decideBy: string | null }
 export interface RequestToCheck { changeId: string; title: string; assessBy: string | null }
 export interface EntryPastItsDay { entryId: string; kind: 'dependency' | 'risk' | 'issue'; label: string | null; title: string; dueOn: string }
-/** What the contract says of a milestone that nothing leads to: its date, and the second while two are open. */
-export interface MilestoneWithoutWork { taskId: string; name: string; due: string; otherDue: string | null; source: string | null; goLive: boolean }
+/** What the contract says of a milestone that nothing leads to: its date, and the second while two are open, or its own day where that is a day off. */
+export interface MilestoneWithoutWork { taskId: string; name: string; due: string; otherDue: string | null; off?: DayOff; source: string | null; goLive: boolean }
 export interface AcceptedMilestone {
   taskId: string;
   name: string;
@@ -240,6 +243,7 @@ export function managerMatters(s: ManagerSources): Matter[] {
       milestone: c.milestone,
       due: c.due,
       otherDue: c.otherDue,
+      ...(c.off ? { off: c.off } : {}),
       daysLate: c.overdue ? calendarDaysBetween(c.due, s.today) : 0,
       percent: c.percentComplete,
       owners: owners.map(({ name, side }) => ({ name, side })),
@@ -402,12 +406,12 @@ export const COMING_UP_DAYS = 14;
 
 /** What falls on a day, for the managers: everything the project holds with a date in the next two weeks. */
 export type ComingUp =
-  /** `other`: the contract's second date for it. `confidence` is null while no owner has checked in on it; `waits` while the work before it isn't done. */
-  | { kind: 'commitment'; on: string; other: string | null; taskId: string; name: string; milestone: boolean; owners: MatterPerson[]; confidence: Confidence | null; waits: boolean }
+  /** `other`: the contract's second date for it; `off`: its own day, where that is a day off. `confidence` is null while no owner has checked in on it; `waits` while the work before it isn't done. */
+  | { kind: 'commitment'; on: string; other: string | null; off?: DayOff; taskId: string; name: string; milestone: boolean; owners: MatterPerson[]; confidence: Confidence | null; waits: boolean }
   | { kind: 'decision'; on: string; decisionId: string; question: string; withSponsor: boolean }
   /** The day a dependency is needed by, an assumption verified by, or a risk or an issue looked at again. */
   | { kind: 'entry'; on: string; entryId: string; entryKind: RaidKind; label: string | null; title: string }
-  | { kind: 'contract'; on: string; label: string; clause: string | null; ruleId: string | null; factId: string | null }
+  | { kind: 'contract'; on: string; off?: DayOff; label: string; clause: string | null; ruleId: string | null; factId: string | null }
   | { kind: 'review'; on: string; deliveryId: string; taskId: string; taskName: string }
   | { kind: 'meeting'; on: string; briefId: string; with: MeetingWith; partyName: string | null; title: string | null }
   | { kind: 'look_back'; on: string; decisionId: string; question: string }

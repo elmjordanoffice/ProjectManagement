@@ -89,9 +89,20 @@ describe('the day when nothing needs the reader', () => {
     expect(en.calmUntil(TODAY)).toEqual({ words: 'The next date in the contract is today' });
     expect(ar.calmUntil('2027-03-11')).toEqual({ words: 'يوم واحد حتى الموعد التالي في العقد' });
     // A date first agreed is no date of the contract, and isn't said to be one.
-    expect([en.calmUntil('2027-03-15', true), en.calmUntil(TODAY, true)]).toEqual([{ figure: '5', words: 'days to the next date' }, { words: 'The next date is today' }]);
-    expect(plain(en.nextOn('2027-06-15', '2027-06-22').words)).toBe('days left, 15 or 22 June');
-    expect(plain(en.nextOn(TODAY).words)).toBe('It is today, 10 March');
+    expect([en.calmUntil('2027-03-15', 'next'), en.calmUntil(TODAY, 'next')]).toEqual([{ figure: '5', words: 'days to the next date' }, { words: 'The next date is today' }]);
+    expect(plain(en.nextOn({ on: '2027-06-15', or: '2027-06-22' }).words)).toBe('days left, 15 or 22 June');
+    expect(plain(en.nextOn({ on: TODAY }).words)).toBe('It is today, 10 March');
+  });
+
+  it('says a day of the reader’s own as theirs where they can’t read that it is the contract’s', () => {
+    expect([en.calmUntil('2027-05-13', 'yours'), en.calmUntil(TODAY, 'yours')]).toEqual([{ figure: '64', words: 'days to your next date' }, { words: 'Your next date is today' }]);
+    expect([ar.calmUntil('2027-05-13', 'yours'), ar.calmUntil('2027-03-12', 'yours'), ar.calmUntil(TODAY, 'yours')]).toEqual([{ figure: '64', words: 'يومًا حتى موعدك التالي' }, { words: 'يومان حتى موعدك التالي' }, { words: 'موعدك التالي اليوم' }]);
+  });
+
+  it('counts to the contract’s own day where that is a day off, and says the working day before it', () => {
+    const due = { on: '2027-05-13', off: { on: '2027-05-15', by: '2027-05-13', holiday: false } };
+    expect({ ...en.nextOn(due), words: plain(en.nextOn(due).words) }).toEqual({ figure: '66', words: 'days left, 15 May (a Saturday, so by 13 May)' });
+    expect(plain(ar.nextOn(due).words)).toContain('15 مايو (يوم السبت، أي بحلول 13 مايو)');
   });
 });
 

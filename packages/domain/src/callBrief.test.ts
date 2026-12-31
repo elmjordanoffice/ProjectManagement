@@ -69,6 +69,16 @@ describe('what each side owes, on the brief for a call', () => {
     expect(told(new Map([['Design accepted', { on: '2027-03-09', answerBy: '2027-03-23' }]]))).toMatchObject({ on: '2027-03-07', asked: { on: '2027-03-09', answerBy: '2027-03-23' } });
   });
 
+  it('has the contract’s own day of a piece due on a day off, but for a vendor, who isn’t told that the contract sets it', () => {
+    const off = { on: '2027-05-15', by: '2027-05-13', holiday: false };
+    const commitments = [work('Production environment ready', '2027-05-13', { dueSource: 'deadline', off })];
+    const contractDates = new Map([['Production environment ready', [{ date: '2027-05-13', source: 'Annex B, B.5' }]]]);
+    const row = (over: Partial<OwedInput>) => owed({ commitments, contractDates, ...over }).weOwe[0]!;
+    expect([row({}), row({ asked: new Map() })]).toEqual([expect.objectContaining({ on: '2027-05-13', off }), expect.objectContaining({ on: '2027-05-13', off })]);
+    const vendor = row({ asked: new Map(), contractDates: null });
+    expect([vendor.on, 'off' in vendor]).toEqual(['2027-05-13', false]);
+  });
+
   it('gives an item of continuous flow with no date of its own no day, and puts what has none last', () => {
     const { weOwe } = owed({ commitments: [work('Answer the questions', '2027-03-10', { dueSource: 'plan', inProgressSince: '2027-03-02' }), work('Handover', '2027-09-26')] });
     expect([...weOwe].reverse().sort(byOwedDay).map((r) => [r.name, r.on])).toEqual([['Handover', '2027-09-26'], ['Answer the questions', null]]);

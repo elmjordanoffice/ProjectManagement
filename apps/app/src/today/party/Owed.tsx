@@ -3,12 +3,13 @@ import { calendarDaysBetween } from '@almodeer/domain';
 import { Sides, type SidesPiece } from '../../drawings';
 import { ListPanel, Row, Rows, Second, Tile, TileActs, useLook, Words } from '../../kit';
 import { PAGE_HREF } from '../../shell/navOrder';
-import { deliveredToYouText, deliveryWords, slipDue } from '@almodeer/i18n';
+import { deliveredToYouText, deliveryWords, opening, ownDay, slipDue, slipSoBy } from '@almodeer/i18n';
 import { useDayPage } from '../day';
+import { dueDay } from '../due';
 import { openOf } from './party';
 import { usePartySides, usePartyWords } from './usePartyDay';
 
-const byDue = (a: SidesPiece, b: SidesPiece) => a.due.on.localeCompare(b.due.on);
+const byDue = (a: SidesPiece, b: SidesPiece) => ownDay(a.due).localeCompare(ownDay(b.due));
 
 /**
  * What each side owes the other, on one line of time. Of ours it says the day that was promised and whether it is done:
@@ -25,7 +26,7 @@ export function OwedTile() {
     id: p.taskId,
     mine: true,
     name: p.name,
-    due: { on: p.due, or: p.otherDue ?? undefined },
+    due: dueDay(p),
     done: p.kept,
     stands: p.kept ? { words: say.owed.is, tone: 'mute' } : p.overdue ? { words: say.late(calendarDaysBetween(p.due, today)), tone: 'late' } : p.needs ? { words: say.waits(p.needs), tone: 'risk' } : p.freed === 'delivered' ? { words: say.owed.freed, tone: 'mute' } : null,
   })).sort(byDue);
@@ -33,16 +34,18 @@ export function OwedTile() {
   const handed = (p: (typeof youAreOwed)[number]) => (p.delivered?.on ? deliveryWords(locale, today, { on: p.delivered.on, daysAfter: null }).on : null);
   const theirs = youAreOwed.map((p): SidesPiece => {
     const said = p.kept ? say.owed.is : handed(p);
-    return { id: p.taskId, mine: false, name: p.name, due: { on: p.due, or: p.otherDue ?? undefined }, done: p.kept, stands: said ? { words: said, tone: 'mute' } : null };
+    return { id: p.taskId, mine: false, name: p.name, due: dueDay(p), done: p.kept, stands: said ? { words: said, tone: 'mute' } : null };
   }).sort(byDue);
   /** The whole of it for the list: by when to answer, too. */
   const whole = new Map(youAreOwed.flatMap((p) => (p.delivered && !p.kept ? [[p.taskId, deliveredToYouText(locale, p.delivered, today, 'medium')] as const] : [])));
   const left = (ofMine: boolean) => undated.filter((p) => p.mine === ofMine && !p.kept).length;
   const heading = say.owes(openOf(youOwe).length + left(true), openOf(youAreOwed).length + left(false), us);
   const from = reads.project.data?.startsOn ?? [...mine, ...theirs].sort(byDue)[0]?.due.on ?? today;
+  const at = { locale, today };
+  // The contract's own day stands in the column; the working day before one that is off is said under the name.
   const day = (due: SidesPiece['due']) => (
     <Words as="note" piece>
-      {slipDue({ locale, today }, due, true)}
+      {slipDue(at, { on: ownDay(due), or: due.or }, true)}
     </Words>
   );
   const list = (pieces: readonly SidesPiece[], ofMine: boolean) => [
@@ -51,7 +54,7 @@ export function OwedTile() {
       .map(({ id, name, due, stands }) => ({
         id,
         name,
-        note: whole.get(id) ?? stands?.words,
+        note: [due.off ? opening(slipSoBy(at, due.off)) : null, whole.get(id) ?? stands?.words].filter(Boolean).join('. ') || undefined,
         end: day(due),
         state: stands?.tone === 'late' ? ('late' as const) : stands?.tone === 'risk' ? ('risk' as const) : ('open' as const),
       })),

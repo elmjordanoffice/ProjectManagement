@@ -7,6 +7,7 @@ import { Steps, Stone, Tick } from '../../drawings';
 import { Done, Facts, LeadFoot, LeadLine, Second, Sides, Third, Tile, TileActs, useLook, Words } from '../../kit';
 import { PAGE_HREF } from '../../shell/navOrder';
 import { useDayPage } from '../day';
+import { dueDay } from '../due';
 import { faceOf } from '../faces';
 import { DRAWN } from '../AsideParts';
 import { AskAct, AskPanel, useMineWords, type Asker } from '../mine/Ask';
@@ -15,7 +16,7 @@ import { leaving } from '../leave';
 import { lastWord, ownMatter } from '../mine/mine';
 import { spoken } from '../says';
 import { AskThem } from './Letters';
-import { afterOf, dayOf, ownPiece, SAID, type Owe } from './party';
+import { afterOf, dayOf, namedIn, ownPiece, SAID, type Owe } from './party';
 import { usePartySides, usePartyWords } from './usePartyDay';
 
 /** Somebody on the client's or the vendor's side, asked about their own work. What waits for it on our side isn't said. */
@@ -63,7 +64,7 @@ export function PieceTile({ name, piece, mine: answers }: { name: string; /** Nu
           )}
           {piece ? (
             <Words as="note" weight="600" tone={piece.overdue ? 'lateInk' : 'ink'}>
-              {say.mine(piece.due, piece.agreed)}
+              {say.mine(dueDay(piece), piece.agreed)}
             </Words>
           ) : null}
         </View>
@@ -95,7 +96,7 @@ export function PieceNext({ of, name, piece, mine: answers, size }: { of: string
   const { hand, today } = useDayPage();
   const say = usePartyWords();
   const mine = useMineWords();
-  return <NextTile of={of} size={size} name={say.owed.you} what={name} on={piece && dayOf(piece, today)} by={piece && say.mine(piece.due, piece.agreed)} does={!piece || !answers ? hand.bring : piece.overdue ? mine.row.sayWhen : mine.row.asIs} />;
+  return <NextTile of={of} size={size} name={say.owed.you} what={name} on={piece && dayOf(piece, today)} by={piece && say.mine(dueDay(piece), piece.agreed)} does={!piece || !answers ? hand.bring : piece.overdue ? mine.row.sayWhen : mine.row.asIs} />;
 }
 
 /** Someone of the reader's own side: ink for the reader. */
@@ -104,7 +105,7 @@ const you = (name: string, me: string) => ({ ...faceOf({ name, side: 'client' },
 /** What the reader's next piece needs first, the piece itself, and what comes after their part. When to expect the first is the tile's own button. */
 function Way({ next, waits }: { next: Owe; /** The amber word that says it can't start yet; where the tile says so already, it isn't said again. */ waits: boolean }) {
   const { me } = useDayPage();
-  const { between, sides } = usePartySides();
+  const { between, readsContract, sides } = usePartySides();
   const say = usePartyWords();
   const then = afterOf(sides, next);
   const us = faceOf({ name: between.managerName ?? say.manager, side: 'internal' }, me);
@@ -131,11 +132,11 @@ function Way({ next, waits }: { next: Owe; /** The amber word that says it can't
                   </Words>
                 </View>
               ) : null}
-              {note(say.mine(next.due, next.agreed))}
+              {note(say.mine(dueDay(next), next.agreed))}
             </>
           ),
         },
-        ...(then ? [{ id: then.taskId, who: us, name: then.name, note: note(say.follows(then.due, then.agreed)) }] : []),
+        ...(then ? [{ id: then.taskId, who: us, name: then.name, note: note(say.follows(dueDay(then), namedIn(then, readsContract))) }] : []),
       ]}
       after={null}
     />

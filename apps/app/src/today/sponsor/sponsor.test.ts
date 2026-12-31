@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SponsorHome } from '../../status/data';
-import { calmDates, everyDate, nextDates, nextOf, otherDates, reasonsOf, standsSaid, statusSaid, stoodOf, valueDue } from './sponsor';
+import { calmDates, dueOf, everyDate, nextDates, nextOf, otherDates, reasonsOf, standsSaid, statusSaid, stoodOf, valueDue } from './sponsor';
 
 type Milestone = SponsorHome['milestones'][number];
 const milestone = (over: Partial<Milestone> & Pick<Milestone, 'id'>): Milestone => ({ name: over.id, key: false, done: false, doneOn: null, due: null, source: null, other: null, restToPlan: null, atPace: null, late: false, after: false, ...over });
@@ -43,6 +43,12 @@ describe('the project’s line on a day with nothing to decide', () => {
       { id: 'kick-off', on: '2027-01-21', or: null, name: 'kick-off', done: true },
       { id: 'design', on: '2027-03-07', or: null, name: 'design', done: false },
     ]);
+  });
+  it('has a date the contract sets on a day off on that day, and knows the working day before it', () => {
+    const off = { on: '2027-05-15', by: '2027-05-13', holiday: false };
+    const hosting = milestone({ id: 'hosting', due: '2027-05-13', off });
+    expect(calmDates([hosting])).toEqual([{ id: 'hosting', on: '2027-05-15', or: null, name: 'hosting', done: false }]);
+    expect([dueOf(hosting), otherDates([hosting], '', '')[0]!.due]).toEqual([{ on: '2027-05-13', off }, { on: '2027-05-13', off }]);
   });
 });
 

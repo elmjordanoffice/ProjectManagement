@@ -5,6 +5,7 @@ import type { TileSize } from '@almodeer/tokens';
 import { DatedRow, Go, LeadFoot, LeadLine, NotSaved, Rows, Second, Third, Tile, TileActs, useLook, Words, type SecondProps } from '../../kit';
 import { useWaits } from '../../plan/waits';
 import { useDayPage, useSays } from '../day';
+import { dueDay } from '../due';
 import { HandEnds, HandSays } from '../hand/Parts';
 import { leaving } from '../leave';
 import { spoken } from '../says';
@@ -48,7 +49,7 @@ function Which({ matter }: { matter: UnlinkedMatter }) {
     </Words>
   );
   if (!others.length) {
-    const dates = said.find(({ taskId }) => taskId === one!.taskId)?.dates ?? unlinkedDates(locale, { contract: { date: one!.due, source: one!.source, other: one!.otherDue } }, today);
+    const dates = said.find(({ taskId }) => taskId === one!.taskId)?.dates ?? unlinkedDates(locale, { contract: { date: one!.due, source: one!.source, other: one!.otherDue, off: one!.off } }, today);
     return (
       <View style={{ marginTop: 12, gap: 6 }}>
         <Words>{dates}</Words>
@@ -60,8 +61,8 @@ function Which({ matter }: { matter: UnlinkedMatter }) {
   return (
     <View style={{ marginTop: 12, gap: 10 }}>
       <Rows>
-        {shown.map(({ taskId, name, due, otherDue }) => (
-          <DatedRow key={taskId} when={{ on: due, ...(otherDue ? { or: otherDue } : {}) }} today={today} two={shown.some((m) => m.otherDue !== null)} name={name} />
+        {shown.map((one) => (
+          <DatedRow key={one.taskId} when={dueDay(one)} today={today} two={shown.some((m) => m.otherDue !== null)} name={one.name} />
         ))}
       </Rows>
       {until}

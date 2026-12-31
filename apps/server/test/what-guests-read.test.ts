@@ -6,13 +6,14 @@
  * waits for them past their dates.
  */
 import pg from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createPool, DEMO } from '@almodeer/db';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { createDb, createPool, DEMO, withContext, type Tx } from '@almodeer/db';
 import { twoListsOf } from '@almodeer/domain';
 import { readXlsx } from '@almodeer/documents';
-import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
+import { OTHER, prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
 import { roleUrl } from '../../../packages/db/scripts/env';
 import { createApp } from '../src/app';
+import { partyCommitments, partyHead, withDaysOff } from '../src/commitments/party';
 import { loadEnv } from '../src/env';
 import { appRouter } from '../src/router';
 import { baseEnv, client as clientFor, code, signIn } from './helpers';
@@ -195,6 +196,89 @@ describe('a client and a vendor', () => {
     }
     const { lines } = await api('salma').since.list.query({ projectId: P, space: 'today' });
     expect(lines.filter((l) => l.kind === 'task_changed').map((l) => l.task)).toEqual(['Anonymised test data from the client']);
+  });
+
+  describe('a date the contract sets on a day off', () => {
+    // Annex B, B.5 gives 15 May, a Saturday: the Schedule holds the working day before it. The client's own piece is given the same clause here.
+    const SATURDAY = { on: '2027-05-15', by: '2027-05-13', holiday: false };
+    const THEIRS = { salma: 'Anonymised test data from the client', rami: 'Production environment ready' } as const;
+    const idOf = (who: keyof typeof THEIRS) => pieces.find((p) => p.name === THEIRS[who])!.id;
+    const pieceOf = async (who: keyof typeof THEIRS) => (await api(who).commitments.between.query({ projectId: P })).youOwe.find((p) => p.taskId === idOf(who))!;
+    let before: { id: string; deadline: string | null; deadline_source: string | null }[];
+    let shared: { id: string; shared_with_parties: string[] }[];
+
+    beforeAll(async () => {
+      before = (await owner.query('select id, deadline::text, deadline_source from plan_task where id = any($1)', [[idOf('salma'), idOf('rami')]])).rows;
+      shared = (await owner.query("select id, shared_with_parties from source_document where project_id = $1 and kind = 'annex'", [P])).rows;
+      await owner.query("update plan_task set deadline = '2027-05-13', deadline_source = 'Annex B, B.5' where id = $1", [idOf('salma')]);
+    });
+    afterEach(async () => {
+      for (const d of shared) await owner.query('update source_document set shared_with_parties = $2 where id = $1', [d.id, d.shared_with_parties]);
+    });
+    afterAll(async () => {
+      for (const t of before) await owner.query('update plan_task set deadline = $2, deadline_source = $3 where id = $1', [t.id, t.deadline, t.deadline_source]);
+    });
+
+    it.each(['salma', 'rami'] as const)('is the contract’s own day to %s, who can read the clause, on every page that says it', async (who) => {
+      expect(await pieceOf(who)).toMatchObject({ due: '2027-05-13', otherDue: null, off: SATURDAY });
+      const { commitments } = await api(who).commitments.party.query({ projectId: P });
+      expect(commitments.find((c) => c.taskId === idOf(who))).toMatchObject({ due: '2027-05-13', off: SATURDAY });
+      expect(commitments.filter((c) => 'off' in c).map((c) => c.name)).toEqual([THEIRS[who]]);
+      // The day is all that is told of it: neither where it was entered from nor anything of the clause.
+      expect(Object.keys((await pieceOf(who)).off!).sort()).toEqual(['by', 'holiday', 'on']);
+    });
+
+    it.each(['salma', 'rami'] as const)('is the working day alone to %s once the annex isn’t shared with their side, and says nothing of a clause', async (who) => {
+      await owner.query('update source_document set shared_with_parties = array_remove(shared_with_parties, $2) where project_id = $1', [P, parties[who]]);
+      const without = await pieceOf(who);
+      expect(without.due).toBe('2027-05-13');
+      // It is the same, field for field, as when the date names no clause at all.
+      const source = (await owner.query<{ deadline_source: string | null }>('select deadline_source from plan_task where id = $1', [idOf(who)])).rows[0]!.deadline_source;
+      try {
+        await owner.query('update plan_task set deadline_source = null where id = $1', [idOf(who)]);
+        const plain = await pieceOf(who);
+        expect(Object.keys(without)).toEqual(Object.keys(plain));
+        expect({ ...without, version: 0 }).toEqual({ ...plain, version: 0 });
+      } finally {
+        await owner.query('update plan_task set deadline_source = $2 where id = $1', [idOf(who), source]);
+      }
+      const told = JSON.stringify([without, (await api(who).commitments.party.query({ projectId: P })).commitments]);
+      expect(told).not.toMatch(/2027-05-15|"off"|holiday|B\.5|Annex|source/i);
+    });
+
+    it('is the working day alone where the clause named isn’t in the contract, or can’t be read', async () => {
+      await owner.query("update plan_task set deadline_source = 'Annex B, B.99' where id = $1", [idOf('rami')]);
+      try {
+        const piece = await pieceOf('rami');
+        expect([piece.due, 'off' in piece]).toEqual(['2027-05-13', false]);
+      } finally {
+        await owner.query("update plan_task set deadline_source = 'Annex B, B.5' where id = $1", [idOf('rami')]);
+      }
+      // The reading of the days off fails: the pieces come as they are, and nothing is refused.
+      const reader = readerOf(DEMO.users.rami.id, DEMO.org);
+      const read = await rowsOf(reader);
+      const failing = { ...reader, db: { transaction: () => Promise.reject(new Error('no connection')) } as unknown as typeof reader.db };
+      expect(await withDaysOff(failing, P, read)).toEqual(read.rows);
+      expect((await withDaysOff(reader, P, read)).filter((r) => 'off' in r)).toHaveLength(1);
+    });
+
+    it('is told to nobody of another organisation or project', async () => {
+      const read = await rowsOf(readerOf(DEMO.users.rami.id, DEMO.org));
+      const other = readerOf(OTHER.pm.id, OTHER.org);
+      expect(await withDaysOff(other, P, read)).toEqual(read.rows);
+      expect(await withDaysOff(other, OTHER.project, read)).toEqual(read.rows);
+      // The clause named by a task of one project is looked for in no other.
+      expect(await withDaysOff(readerOf(DEMO.users.rami.id, DEMO.org), OTHER.project, read)).toEqual(read.rows);
+      const cookie = await signIn(built.app, OTHER.pm.email);
+      for (const org of [OTHER.org, DEMO.org]) expect(await clientFor(built.app, cookie, org).commitments.between.query({ projectId: P }).then(() => null, code)).not.toBeNull();
+      expect(await api('rami').commitments.between.query({ projectId: OTHER.project }).then(() => null, code)).not.toBeNull();
+    });
+
+    const readerOf = (userId: string, orgId: string) => {
+      const db = createDb(pools.app);
+      return { db, orgId, run: <T,>(fn: (tx: Tx) => Promise<T>) => withContext(db, { userId, orgId }, fn) };
+    };
+    const rowsOf = (reader: ReturnType<typeof readerOf>) => reader.run(async (tx) => ({ rows: (await partyCommitments(tx, P, TODAY)).rows, calendar: (await partyHead(tx, P)).calendar }));
   });
 });
 

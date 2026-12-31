@@ -2,8 +2,8 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import Svg, { Circle, ClipPath, Defs, G, Line, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { estimateTextWidth } from '@almodeer/charts/geometry';
-import { bothDays, deliveryWords, finishedText, formatDate, slipNoDay, slipWords } from '@almodeer/i18n';
-import { LeadLine, Loading, Tile, useLook, Words } from '../../kit';
+import { bothDays, deliveryWords, dueDays, finishedText, formatDate, ownDay, slipNoDay, slipWords } from '@almodeer/i18n';
+import { LeadLine, Loading, Tile, useLook, Words, type Due } from '../../kit';
 import { useTiled } from '../../kit/tiles/look';
 import { useTileRoom } from '../../kit/tiles/Tile';
 import { web } from '../../ui/web';
@@ -16,8 +16,10 @@ export interface CalmOf {
   line: Horizon;
   dates: readonly CalmDate[];
   /** The next one, with whose it is where two sides have dates. */
-  next: { on: string; or: string | null; name: string; note?: string; /** First agreed and not in the contract, in the words that say so. */ agreed?: string } | null;
+  next: { due: Due; name: string; note?: string; /** First agreed and not in the contract, in the words that say so. */ agreed?: string; /** Whose date it is said to be: the contract's, unless the reader can't read there that it is. */ whose?: 'yours' | 'next' } | null;
   goLive: GoLive | null;
+  /** Whether go-live's day is said to be the contract's: not to a reader who can't read it there. */
+  named?: boolean;
   /** Whether a date that passed without being met is said to have passed: never to the client, who answers for none of it. */
   ours: boolean;
 }
@@ -34,14 +36,14 @@ export function Calm({ of }: { of: CalmOf }) {
   const { hand } = useDayPage();
   const phone = layout === 'phone';
   const { next, goLive } = of;
-  const lands = <Lands of={goLive} leads={!next} />;
+  const lands = <Lands of={goLive} leads={!next} named={of.named !== false} />;
   return (
     <Tile size="full">
       <Sky of={of}>
         <View style={{ flexDirection: phone ? 'column' : 'row', justifyContent: 'space-between', gap: phone ? 0 : 40 }}>
           {next ? (
             <View style={{ flexShrink: 1, gap: 10 }}>
-              <LeadLine {...hand.calmUntil(next.on, !!next.agreed)} />
+              <LeadLine {...hand.calmUntil(ownDay(next.due), next.whose)} />
               <View>
                 <Words weight="600" record="longer">
                   {next.name}
@@ -58,12 +60,12 @@ export function Calm({ of }: { of: CalmOf }) {
   );
 }
 
-function NextDay({ of: { on, or, note, agreed } }: { of: NonNullable<CalmOf['next']> }) {
+function NextDay({ of: { due, note, agreed } }: { of: NonNullable<CalmOf['next']> }) {
   const { locale } = useLook();
   const { say } = useDayPage();
   return (
     <Words as="note" tone="mute">
-      {[agreed ?? bothDays(locale, on, or, { day: say.date }), note].filter(Boolean).join(' · ')}
+      {[agreed ?? dueDays(locale, due, say.date), note].filter(Boolean).join(' · ')}
     </Words>
   );
 }
@@ -80,7 +82,7 @@ export function CalmComes() {
 }
 
 /** When it goes live, and what that rests on. `leads`: there is no next date, so this is what the tile says. */
-function Lands({ of, leads }: { of: GoLive | null; leads: boolean }) {
+function Lands({ of, leads, named }: { of: GoLive | null; leads: boolean; named: boolean }) {
   const { layout, locale } = useLook();
   const { hand, say, today } = useDayPage();
   if (!of) return null;
@@ -93,7 +95,7 @@ function Lands({ of, leads }: { of: GoLive | null; leads: boolean }) {
       : of.is === 'delivered'
         ? { on: deliveryWords(locale, today, of.delivered).on, note: deliveryWords(locale, today, of.delivered).waits }
         : of.is === 'asked'
-          ? { on: say.date(of.contract), note: of.unlinked ? slipNoDay(locale, of) : hand.calm.basis }
+          ? { on: say.date(of.contract), note: of.unlinked ? slipNoDay(locale, of) : named ? hand.calm.basis : null }
           : { on: say.date(of.on), note: slipWords(locale).basis[of.basis] };
   return (
     <View style={{ alignItems: start ? 'flex-start' : 'flex-end', paddingTop: start ? 0 : 6, flexShrink: 1, maxWidth: 360 }}>
@@ -153,9 +155,9 @@ function Sky({ of: { line, dates, next, ours }, children }: { of: CalmOf; childr
   const light = LIGHT[appearance];
   const late = ends > contract;
   const short = (on: string) => formatDate(locale, on, 'short');
-  const both = (on: string, or: string | null) => bothDays(locale, on, or, { day: short });
+  const both = (on: string, or: string | null | undefined) => bothDays(locale, on, or, { day: short });
   const asked = [
-    ...(next ? [{ id: 'next', on: next.on, words: both(next.on, next.or) }] : []),
+    ...(next ? [{ id: 'next', on: ownDay(next.due), words: both(ownDay(next.due), next.due.or) }] : []),
     ...(late ? [{ id: 'ends', on: ends, words: short(ends) }] : []),
     { id: 'contract', on: contract, words: late ? hand.calmContract(short(contract)) : short(contract) },
     ...dates.map((d) => ({ id: d.id, on: d.on, words: both(d.on, d.or) })),
@@ -200,7 +202,7 @@ function Sky({ of: { line, dates, next, ours }, children }: { of: CalmOf; childr
             {late ? <Line x1={at(contract > today ? contract : today)} x2={at(ends)} y1={y} y2={y} stroke={c.late} strokeWidth={2.5} strokeDasharray="6 5" /> : null}
             <Line x1={start} x2={here} y1={y} y2={y} stroke={c.ink} strokeWidth={3} />
             {line.marks.map((d) => (
-              <Path key={d.id} d={diamond(at(d.on), y, d.on === next?.on || d.on === contract ? 6.5 : 4.5)} fill={d.done ? c.ink : c.paper} stroke={ours && !d.done && d.on < today ? c.late : c.ink} strokeWidth={1.75} />
+              <Path key={d.id} d={diamond(at(d.on), y, (next && d.on === ownDay(next.due)) || d.on === contract ? 6.5 : 4.5)} fill={d.done ? c.ink : c.paper} stroke={ours && !d.done && d.on < today ? c.late : c.ink} strokeWidth={1.75} />
             ))}
             {late ? <Circle cx={at(ends)} cy={y} r={6} fill={c.late} /> : null}
           </Svg>

@@ -10,6 +10,7 @@
  * manager opens it. Every date in it stands with what it rests on.
  */
 import type { Commitment } from './commitments';
+import type { DayOff } from './dayOff';
 import type { OpenQuestion, QuestionFor, QuestionQuote } from './matters';
 import type { Delivered } from './trouble';
 import type { TwoDates } from './whatIf';
@@ -49,6 +50,8 @@ export interface CallOwed {
   on: string | null;
   /** The contract's other date, while an issue leaves both open. */
   other: { on: string; source: string | null } | null;
+  /** The contract's own day, where that is a day off and `on` the last working day before it. */
+  off?: DayOff;
   /**
    * Where the date comes from: the contract, with its clause; the baseline, which is what was first agreed; the Schedule as
    * it stands; or the register that says when it is needed. `undated` with no day.
@@ -91,7 +94,7 @@ export const callQuestion = (q: OpenQuestion): CallQuestion => ({
 });
 
 /** What a thing owed is read from. */
-export type OwedCommitment = Pick<Commitment, 'taskId' | 'name' | 'due' | 'dueSource' | 'otherDue' | 'overdue' | 'heldUp' | 'kept' | 'owners' | 'owedToPartyId' | 'delivered' | 'inProgressSince'>;
+export type OwedCommitment = Pick<Commitment, 'taskId' | 'name' | 'due' | 'dueSource' | 'otherDue' | 'off' | 'overdue' | 'heldUp' | 'kept' | 'owners' | 'owedToPartyId' | 'delivered' | 'inProgressSince'>;
 /** Each task's dates in the contract, the earlier first (`contractDatesOf`). */
 export type ContractDates = ReadonlyMap<string, readonly { date: string; source: string | null }[]>;
 
@@ -131,6 +134,7 @@ export function owedTask(c: OwedCommitment, contractDates: ContractDates | null)
     ...thing,
     on: contract ? first.date : c.due,
     other: contract && second ? { on: second.date, source: second.source } : null,
+    ...(contract && !second && c.off ? { off: c.off } : {}),
     from: contract ? { kind: 'contract', source: first.source } : { kind: 'schedule' },
     ...delivered,
   };
@@ -151,6 +155,7 @@ export function onTheirPage(c: OwedCommitment, contractDates: ContractDates | nu
     ...thing,
     on: c.due,
     other: c.otherDue === null ? null : { on: c.otherDue, source: sourceOf(c.otherDue) },
+    ...(contractDates && c.off ? { off: c.off } : {}),
     from: c.dueSource === 'baseline' ? { kind: 'agreed' } : contractDates ? { kind: 'contract', source: sourceOf(c.due) } : { kind: 'schedule' },
     ...answer,
   };

@@ -20,10 +20,18 @@ describe('what a guest may be told', () => {
     for (const words of [...theirs(partyDayAr), ...at('ar')]) expect(words).not.toMatch(/متأخر|تأخ[رّ]|توقعات|بالوتيرة|موعد جديد/);
   });
 
+  it('says the contract’s own day where that is a day off, and names the contract only to whoever can read it there', () => {
+    const due = { on: '2027-05-13', off: { on: '2027-05-15', by: '2027-05-13', holiday: false } };
+    expect([plain(en.mine(due, false)), plain(en.follows(due, true))]).toEqual(['Due 15 May (a Saturday, so by 13 May)', 'Due 15 May (a Saturday, so by 13 May) in the contract, after your part']);
+    // To whoever can't read the clause it is the working day alone, and nothing says where it comes from.
+    expect([plain(en.mine({ on: '2027-05-13' }, false)), plain(en.follows({ on: '2027-05-13' }, false))]).toEqual(['Due 13 May', '13 May, after your part']);
+    expect(plain(ar.follows({ on: '2027-05-13' }, false))).not.toContain('العقد');
+  });
+
   it('says a day that was only agreed at first, and never calls it due', () => {
-    expect([plain(en.mine('2027-02-28', true)), plain(en.mine('2027-05-13', false))]).toEqual(['28 February, as first agreed', 'Due 13 May']);
-    expect([plain(en.follows('2027-03-07', false)), plain(en.follows('2027-03-07', true))]).toEqual(['Due 7 March in the contract, after your part', '7 March, after your part']);
-    expect(plain(ar.mine('2027-02-28', true))).toBe('28 فبراير، وفق الاتفاق الأول');
+    expect([plain(en.mine({ on: '2027-02-28' }, true)), plain(en.mine({ on: '2027-05-13' }, false))]).toEqual(['28 February, as first agreed', 'Due 13 May']);
+    expect([plain(en.follows({ on: '2027-03-07' }, true)), plain(en.follows({ on: '2027-03-07' }, false))]).toEqual(['Due 7 March in the contract, after your part', '7 March, after your part']);
+    expect(plain(ar.mine({ on: '2027-02-28' }, true))).toBe('28 فبراير، وفق الاتفاق الأول');
   });
 });
 
