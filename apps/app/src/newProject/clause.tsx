@@ -1,9 +1,10 @@
-/** The contract's words while a project is only being started: they came with what they prove, and the file isn't kept anywhere yet, so there is no page of it to open. */
+/** The contract's words while a project is only being started: they came with what they prove, and there is no page of the file to open before the project has it. */
 import type { ReactNode } from 'react';
-import { clausePlace, isolate, textDirection } from '@almodeer/i18n';
+import { textDirection } from '@almodeer/i18n';
 import { quotedIn } from '../contract/quoted';
 import { SourceCard, SourceLink, Sources, useLook } from '../kit';
 import type { ContractClause } from './form';
+import { sourceOfClause } from './kept';
 
 export function ContractClauses({ children }: { children: ReactNode }) {
   return (
@@ -18,8 +19,9 @@ export function ContractClauses({ children }: { children: ReactNode }) {
   );
 }
 
-/** Where words of the contract stand: their clause, or the file where they stand in none. */
-export function ClauseLink({ of }: { of: ContractClause }) {
+/** Where words of the contract stand: their clause, or the file where they stand in none, which a narrow place says `short`. */
+export function ClauseLink({ of, short }: { of: ContractClause; short?: string }) {
   const { locale } = useLook();
-  return <SourceLink source={{ id: JSON.stringify(of), label: clausePlace(locale, of.clause, of.document) ?? isolate(of.document) }} />;
+  const source = sourceOfClause(locale, of);
+  return <SourceLink source={of.clause || !short ? source : { ...source, label: short }} />;
 }

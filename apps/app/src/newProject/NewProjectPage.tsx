@@ -15,17 +15,17 @@ import { useSession } from '../state/session';
 import { useSpots } from '../task/spots';
 import { CaretLeftIcon, XIcon } from '../ui/icons';
 import { ContractClauses } from './clause';
-import { ContractStep } from './ContractStep';
+import { ContractStep, OnToDetails } from './ContractStep';
 import { useNewProjectSetup, type NewProjectSetup } from './data';
 import { DetailsStep, detailsLack } from './DetailsStep';
-import { draftKey } from './draft';
 import { peopleProblems } from './form';
-import { keepGoing, type Started } from './going';
+import type { Started } from './going';
+import { useKeptContract, type KeptContract } from './kept';
 import { PeopleStep, useManager } from './PeopleStep';
-import { Ready } from './Ready';
 import { SoFar, SoFarLine } from './SoFar';
 import { StartProvider, useStart } from './start';
 import { Steps, STEPS, useStepName } from './Steps';
+import { Theirs } from './Theirs';
 import { useBegin } from './useBegin';
 import { useDropped } from './useDropped';
 
@@ -35,15 +35,17 @@ export function NewProjectPage() {
   useInFrame({ name: w.title, back: null, alone: 'always' });
   const { orgRole } = useSession();
   const setup = useNewProjectSetup();
-  if (setup.data) return <Offered setup={setup.data} />;
+  const kept = useKeptContract();
+  if (setup.data && kept.data !== undefined) return <Offered setup={setup.data} kept={kept.data} />;
+  const error = setup.error ?? kept.error;
   return (
     <Alone head={<Head title={w.title} close={w.shut} />}>
-      {!setup.error ? (
+      {!error ? (
         <Loading blocks={[{ kind: 'large' }, { kind: 'button' }, { kind: 'rows', count: 2 }]} />
-      ) : faultOf(setup.error) === 'notAllowed' ? (
+      ) : faultOf(error) === 'notAllowed' ? (
         <Nothing words={orgRole === 'guest' ? w.refused.guest : w.refused.notAllowed} />
       ) : (
-        <NotLoaded error={setup.error} onRetry={() => void setup.refetch()} />
+        <NotLoaded error={error} onRetry={() => void Promise.all([setup.refetch(), kept.refetch()])} />
       )}
     </Alone>
   );
@@ -64,9 +66,9 @@ function Head({ title, close }: { title?: string; close: string }) {
   return layout === 'phone' ? <AloneHead middle={name} end={x} /> : <AloneHead start={x} middle={name} />;
 }
 
-function Offered({ setup }: { setup: NewProjectSetup }) {
+function Offered({ setup, kept }: { setup: NewProjectSetup; kept: KeptContract | null }) {
   return (
-    <StartProvider setup={setup}>
+    <StartProvider setup={setup} kept={kept}>
       <ContractClauses>
         <Stands />
       </ContractClauses>
@@ -76,25 +78,20 @@ function Offered({ setup }: { setup: NewProjectSetup }) {
 
 function Stands() {
   const { going } = useStart();
-  return going?.state === 'started' ? <Begun started={going.started} /> : <Filling />;
+  return going?.state === 'theirs' ? <Begun started={going.started} /> : <Filling />;
 }
 
-/** It has started. Whoever left meanwhile and comes back finds here what didn't follow it. */
+/** It has started, for somebody else to manage. */
 function Begun({ started }: { started: Started }) {
   const { w, setup } = useStart();
-  const { me, org, setProject } = useSession();
-  const { made } = started;
-  // This page and all it leads to are about the new one, so it is the project open from here on, and not before.
-  useEffect(() => {
-    if (made.joined) setProject(made.id, { stay: true });
-  }, [made.id]);
+  const { me } = useSession();
   const facts = { w, form: started.form, way: started.way, manager: started.manager, me: me.user.name };
   return (
     <Alone head={<Head close={w.shut} />} step="ready" beside={<SoFar {...facts} />}>
       <Narrow>
         <SoFarLine {...facts} />
       </Narrow>
-      <Ready w={w} today={setup.today} started={started} onChanged={(now) => keepGoing(draftKey(org.id, me.user.id), { state: 'started', started: { ...started, made: now } })} />
+      <Theirs w={w} today={setup.today} started={started} />
     </Alone>
   );
 }
@@ -133,15 +130,8 @@ function Filling() {
   const wrong = Object.keys(form.managerId === null ? peopleProblems(form, session.me.user) : {}).length;
 
   const foot = {
-    contract: start.unread ? (
-      <Go wide={phone} onPress={() => start.choose(start.unread!)}>
-        {w.file.other}
-      </Go>
-    ) : form.files.length ? (
-      <Go wide={phone} onPress={() => go('details')}>
-        {w.contract.next}
-      </Go>
-    ) : null,
+    // Where there is no foot to hold it, it stands beside the first of the dates, before anybody has to scroll.
+    contract: phone && start.hasContract ? <OnToDetails /> : null,
     details: (
       <Go wide={phone} notYet={lack?.why ?? null} missing={() => lack && goTo(lack.at)} onPress={() => go('people')}>
         {w.details.next}
@@ -163,7 +153,8 @@ function Filling() {
     <Alone
       step={draft.step}
       foot={foot}
-      beside={<SoFar {...facts} held={held} />}
+      // What the project has so far stands beside the steps that fill it in. The contract's dates have the whole width.
+      beside={draft.step === 'contract' ? undefined : <SoFar {...facts} />}
       head={
         phone ? (
           <AloneHead
@@ -185,9 +176,11 @@ function Filling() {
         )
       }
     >
-      <Narrow>
-        <SoFarLine {...facts} />
-      </Narrow>
+      {draft.step === 'contract' ? null : (
+        <Narrow>
+          <SoFarLine {...facts} />
+        </Narrow>
+      )}
       {draft.step === 'contract' ? <ContractStep held={held} /> : draft.step === 'details' ? <DetailsStep spot={spot} /> : <PeopleStep />}
     </Alone>
   );

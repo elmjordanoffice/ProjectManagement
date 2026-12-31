@@ -27,6 +27,7 @@ import type { schema } from '@almodeer/db';
 import type { FileStore } from './files';
 import { recordAction, supersedeEarlier } from './living/actions';
 import { sayOnce } from './reading/byHand';
+import { followOrder } from './reading/openDates';
 import { carrying, queueReading } from './reading/shared';
 
 export type ClaimedJob = {
@@ -290,6 +291,8 @@ async function storeItems(tx: Tx, job: ClaimedJob, run: RunRow, items: VerifiedI
                          values (${id}, ${job.org_id}, ${run.project_id}, ${job.subject_id}, ${item.kind}, ${i}, ${JSON.stringify(item.fields)}::jsonb, ${origin}, ${item.needsConfirmation})`);
     await insertCitations(tx, job, run.project_id, 'contract_item', id, item.citations);
   }
+  // Before they are told from what was written by hand, which goes by the day.
+  await followOrder(tx, run.project_id, job.subject_id);
   await sayOnce(tx, run.project_id, job.subject_id);
 }
 

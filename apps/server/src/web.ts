@@ -2,9 +2,13 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
+import { opensPaper, outline } from './outline';
 
 /** The build writes the sum of its content into the name of each part of the app and each picture and font, so what has this name never changes. */
 const NAMED_BY_CONTENT = /[-.][0-9a-f]{32}\.\w+$/;
+
+/** Where the app is drawn (apps/app/public/index.html). It takes away whatever stands in it first. */
+const EMPTY = '<div id="root"></div>';
 
 /**
  * The web app as `pnpm build:web` leaves it in `root`. A browser keeps what is named by its content, and asks for everything
@@ -21,6 +25,9 @@ export function webApp(root: string): Hono {
   // A tab that was open before a new version asks for a part that is gone. That is no page of the app, and may be there again.
   for (const parts of ['/_expo/*', '/assets/*']) app.get(parts, (c) => c.text('Not found', 404, { 'cache-control': 'no-store' }));
   // A single-page app: unknown paths load the app, which routes on the client.
-  app.get('*', async (c) => c.html(await readFile(path.join(root, 'index.html'), 'utf8'), 200, { 'cache-control': 'no-cache' }));
+  app.get('*', async (c) => {
+    const page = await readFile(path.join(root, 'index.html'), 'utf8');
+    return c.html(opensPaper(c.req.path) ? page.replace(EMPTY, () => EMPTY.replace('><', `>${outline(c.req.header('accept-language'))}<`)) : page, 200, { 'cache-control': 'no-cache' });
+  });
   return app;
 }

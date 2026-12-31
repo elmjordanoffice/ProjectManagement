@@ -10,12 +10,12 @@ import { contractPageWords, contractPaperWords, interpolate, isolate, pluralise 
 import { useSaidPanel } from '../../conversation/SaidOf';
 import { FilePage } from '../../documents/file/FilePage';
 import { OnlyItsName } from '../../documents/file/OnlyItsName';
-import { Act, Acts, BackTo, Brief, Done, Go, Loading, NotLoaded, NotShared, Panel, Paper, Part, Quote, Tool, useInFrame, useLanding, useLook, useTell, Words, type Way } from '../../kit';
-import { Clause, FindField, OnFoot, Outline, OutlineChip, PageStart, PaperMore, placesOf, SheetHeading, SheetTitle, useSpots, type ClauseNote, type Hit } from '../../kit/sheet';
+import { Act, Acts, Done, Go, Loading, NotLoaded, Panel, Paper, Part, Quote, Tool, useInFrame, useLanding, useLook, useTell, Words, type Way } from '../../kit';
+import { Clause, type ClauseNote, FindField, type Hit, OnFoot, Outline, OutlineChip, PageStart, PaperComing, PaperMore, placesOf, SheetHeading, SheetTitle, useSpots } from '../../kit/sheet';
 import { usePlace } from '../../kit/parts/landing';
 import { openFileLink } from '../../lib/files';
 import { asksForFile } from '../../lib/query';
-import { errorCode, useTRPC } from '../../lib/trpc';
+import { useTRPC } from '../../lib/trpc';
 import { useManages } from '../../living/data';
 import { useDocuments } from '../../screens/hooks';
 import { PAGE_HREF } from '../../shell/nav';
@@ -30,7 +30,7 @@ import { ClauseSources } from '../clauses';
 import { useAnswering } from '../Points';
 import { quotedIn } from '../quoted';
 import { useStartReading } from '../useContract';
-import { isOpen, opensWith, partsOf, placeOf, type BesideClause, type Fact, type PaperDocument, type Passage } from './beside';
+import { headingLine, isOpen, opensWith, partsOf, placeOf, type BesideClause, type Fact, type PaperDocument, type PartOf, type Passage } from './beside';
 import { BesideLine, ClauseCard, pointsHere, type CardOf } from './ClauseCard';
 import { KeepInstead } from './KeepInstead';
 import { useBeside, usePaperDocument } from './usePaper';
@@ -60,15 +60,8 @@ function useBack(kind: PaperDocument['kind'] | null): Way & { href: string } {
 
 function NotHere({ name, document }: { name: string; document: ReturnType<typeof usePaperDocument> }) {
   const back = useBack(null);
-  useInFrame({ name, back, wide: document.isPending, alone: document.isPending, quiet: document.isPending });
-  if (document.isPending) {
-    return (
-      <Paper name={name} back={back}>
-        <Loading blocks={[{ kind: 'title' }, { kind: 'words', count: 5 }]} />
-      </Paper>
-    );
-  }
-  return <Brief name={name} back={<BackTo {...back} />} waiting top={errorCode(document.error) === 'notFound' ? <NotShared back={back} /> : <NotLoaded error={document.error} onRetry={() => void document.refetch()} />} />;
+  useInFrame({ name, back, wide: true, alone: true, quiet: true });
+  return <PaperComing name={name} back={back} read={document} />;
 }
 
 function Unshared({ document }: { document: PaperDocument }) {
@@ -117,6 +110,9 @@ function NoWords({ document }: { document: PaperDocument }) {
   );
 }
 
+/** Where a part begins: at its heading, or at the line that is it. */
+const startOf = (part: PartOf) => (headingLine(part) ? part.id : `part:${part.id}`);
+
 /** Every place where words stand in a document, in reading order: its headings and its clauses. */
 function useFinding(document: PaperDocument, goTo: (key: string) => void) {
   const parts = useMemo(() => partsOf(document.passages), [document.passages]);
@@ -125,9 +121,12 @@ function useFinding(document: PaperDocument, goTo: (key: string) => void) {
   const found = useMemo(() => {
     const all: { key: string; hit: Hit }[] = [];
     if (!words.trim()) return all;
+    const opening = opensWith(parts);
     for (const part of parts) {
-      if (part.heading) for (const hit of placesOf(part.heading, words)) all.push({ key: `part:${part.id}`, hit });
-      for (const p of part.passages) for (const hit of placesOf(p.text, words)) all.push({ key: p.id, hit });
+      const line = headingLine(part);
+      const said = part === opening || !line;
+      if (part.heading && said) for (const hit of placesOf(part.heading, words)) all.push({ key: `part:${part.id}`, hit });
+      for (const p of part.passages) if (p !== line || !said) for (const hit of placesOf(p.text, words)) all.push({ key: p.id, hit });
     }
     return all;
   }, [parts, words]);
@@ -314,8 +313,8 @@ function Read({ document, passage, quote }: { document: PaperDocument; passage: 
     const check = new Set(all.flatMap((b) => b.facts.filter((f) => isOpen(f.fact)).map((f) => f.fact.id))).size;
     return hidden ? [] : [...(check ? [pluralise(locale, w.state.toCheck, check)] : []), ...(settle ? [pluralise(locale, w.state.toSettle, settle)] : [])];
   };
-  const list = outlined.map((p) => ({ id: p.id, words: p.heading!, waits: waitsIn(p.passages) }));
-  const chip = list.length > 1 ? <OutlineChip label={about.label} words={pluralise(locale, about.count, list.length)} parts={list} onGo={(id) => goTo(`part:${id}`)} /> : null;
+  const list = outlined.map((p) => ({ id: startOf(p), words: p.heading!, waits: waitsIn(p.passages) }));
+  const chip = list.length > 1 ? <OutlineChip label={about.label} words={pluralise(locale, about.count, list.length)} parts={list} onGo={goTo} /> : null;
 
   const findIn = document.kind === 'contract' ? w.find.contract : w.find.other;
   const field = (
@@ -344,12 +343,13 @@ function Read({ document, passage, quote }: { document: PaperDocument; passage: 
   ) : null;
 
   const newPage = (p: Passage, before: Passage | undefined, within = false) => (before && p.page !== null && before.page !== null && p.page !== before.page ? <PageStart within={within}>{interpolate(own.page, { page: String(p.page) })}</PageStart> : null);
-  const clause = (p: Passage) => (
+  const clause = (p: Passage, heading = false) => (
     <Clause
       key={p.id}
       ref={spot(p.id)}
       no={p.clauseRef}
       text={p.text}
+      heading={heading}
       marks={hidden ? undefined : beside.get(p.id)?.marks}
       hits={finding.words ? (finding.hits.get(p.id) ?? NO_HITS) : passage === p.id ? quoted : NO_HITS}
       note={noteOf(p)}
@@ -401,7 +401,7 @@ function Read({ document, passage, quote }: { document: PaperDocument; passage: 
         state={layout === 'tablet' ? undefined : state}
         back={back}
         language={document.language}
-        onScroll={() => setHere(reached(list.map((p) => `part:${p.id}`))?.slice('part:'.length) ?? null)}
+        onScroll={() => setHere(reached(list.map((p) => p.id)))}
         end={
           phone ? (
             <>
@@ -416,7 +416,7 @@ function Read({ document, passage, quote }: { document: PaperDocument; passage: 
             </>
           )
         }
-        outline={list.length > 1 ? <Outline label={about.label} parts={list} here={here ?? list[0]!.id} onGo={(id) => goTo(`part:${id}`)} /> : undefined}
+        outline={list.length > 1 ? <Outline label={about.label} parts={list} here={here ?? list[0]!.id} onGo={goTo} /> : undefined}
         above={above}
         footAlone={phone && looking}
         foot={phone ? looking ? <OnFoot field>{field}</OnFoot> : (action ?? (settled ? <OnFoot>{settled}</OnFoot> : <StartReading data={data} readOnly={readOnly} kind={document.kind} />)) : undefined}
@@ -427,15 +427,17 @@ function Read({ document, passage, quote }: { document: PaperDocument; passage: 
         {parts.map((part, i) => {
           const [first, ...rest] = part.passages;
           const before = parts[i - 1]?.passages.at(-1);
+          const line = headingLine(part);
           return (
             <Fragment key={part.id}>
               {newPage(first!, before)}
-              {part.heading && part !== opening ? (
+              {part.heading && part !== opening && !line ? (
                 <SheetHeading ref={spot(`part:${part.id}`)} hits={finding.hits.get(`part:${part.id}`)}>
                   {part.heading}
                 </SheetHeading>
               ) : null}
-              {clause(first!)}
+              {/* The sheet's title says the line it opens with, which stands again only where something is said beside it. */}
+              {part === opening && line && !beside.has(line.id) && passage !== line.id ? null : clause(first!, !!line && part !== opening)}
               {rest.map((p, n) => (
                 <Fragment key={p.id}>
                   {newPage(p, part.passages[n], true)}

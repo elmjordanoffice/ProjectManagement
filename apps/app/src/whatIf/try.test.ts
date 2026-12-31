@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { dayNumber, isoOfDay } from '@almodeer/charts';
 import { changeDates, WhatIfChange, workOutScenario, type WhatIfChangeKind, type WhatIfPlan } from '@almodeer/domain';
 import { ar, en, whatIfPageWords, type Locale } from '@almodeer/i18n';
-import { calendarOf, dated, GROUPS, lineOf, missingFor, nameOf, newChange, pairs, partsOf, roundStep, western } from './changes';
+import { ahead, calendarOf, dated, GROUPS, lineOf, missingFor, nameOf, newChange, pairs, partsOf, roundStep, western } from './changes';
 import { reaches, stepped, tryOf, type Hold } from './hold';
 import { handleOf, meansOf, standsAt } from './say';
 import { setApart, type SideOption } from './side';
@@ -41,6 +41,18 @@ describe('a new change', () => {
     expect(open.size).toBeGreaterThan(0);
     for (const t of plan.schedule.tasks) if (t.status === 'done') expect(open.has(t.id)).toBe(false);
     for (const { task, from } of pairs(plan)) expect([task.status, from.status]).not.toContain('done');
+  });
+
+  it('asks about nothing that finished work rests on or waits for', () => {
+    const done = new Set(plan.schedule.tasks.filter((t) => t.status === 'done').map((t) => t.id));
+    // The first of the log is about work that is done.
+    expect(done.has(plan.assumptions[0]!.taskId!)).toBe(true);
+    const about = (entryId: string) => [...plan.assumptions, ...plan.dependencies].find((x) => x.id === entryId)!.taskId!;
+    for (const kind of ['assumption', 'dependency'] as const) expect(done.has(about((newChange(kind, plan) as { entryId: string }).entryId)), kind).toBe(false);
+    for (const entry of ahead(plan, [...plan.assumptions, ...plan.dependencies])) expect(done.has(entry.taskId!), entry.title).toBe(false);
+    // With every one of its tasks done, the log has nothing to ask about.
+    const ended: WhatIfPlan = { ...plan, schedule: { ...plan.schedule, tasks: plan.schedule.tasks.map((t) => ({ ...t, status: 'done' as const })) } };
+    expect([newChange('assumption', ended), newChange('dependency', ended)]).toEqual([null, null]);
   });
 
   it('says what the plan has nothing of', () => {
@@ -116,6 +128,24 @@ describe('the handle', () => {
         expect(hold.set(hold.value), kind).toEqual(change);
       }
     }
+  });
+
+  it('has its whole stretch inside the drawing, also for work that ended or should have begun long ago', () => {
+    const parents = new Set(plan.schedule.tasks.map((t) => t.parentId));
+    const work = plan.schedule.tasks.filter((t) => t.duration > 0 && !parents.has(t.id));
+    const changes: WhatIfChange[] = [
+      ...KINDS.map((kind) => newChange(kind, plan)!),
+      ...work.flatMap((t): WhatIfChange[] => [{ kind: 'duration', taskId: t.id, days: 1 }, { kind: 'duration', taskId: t.id, days: t.duration + 5 }]),
+      ...plan.assumptions.filter((a) => a.taskId).map((a): WhatIfChange => ({ kind: 'assumption', entryId: a.id, days: 5 })),
+    ];
+    for (const change of changes)
+      for (const phone of [false, true]) {
+        const at = tryOf(change, plan, of(change), { phone });
+        for (const hold of at?.holds ?? []) {
+          expect(hold.from, JSON.stringify(change)).toBeGreaterThanOrEqual(at!.from);
+          expect(hold.to, JSON.stringify(change)).toBeLessThanOrEqual(at!.to);
+        }
+      }
   });
 
   it('stands at the end of the work it makes longer, and at the start of the work it puts later', () => {

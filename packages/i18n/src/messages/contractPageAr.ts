@@ -41,6 +41,26 @@ export const contractPageAr: typeof contractPageEn = {
       many: '{count} موعدًا بالتقويم الهجري ولم تُحوَّل.',
       other: '{count} موعد بالتقويم الهجري ولم تُحوَّل.',
     }),
+    open: {
+      title: 'مواعيد لم يحسمها العقد',
+      twoWays: plural({ one: 'موعد واحد منها يحتمل قراءتين', two: 'موعدان منها يحتملان قراءتين', few: '{count} منها تحتمل قراءتين', many: '{count} منها تحتمل قراءتين', other: '{count} منها تحتمل قراءتين' }),
+      settlesBoth: '{some}، وإجابة واحدة تحسمهما',
+      settlesAll: '{some}، وإجابة واحدة تحسمها كلها',
+      noDay: plural({ one: 'موعد واحد منها بلا يوم واضح', two: 'موعدان منها بلا يوم واضح', few: '{count} منها بلا يوم واضح', many: '{count} منها بلا يوم واضح', other: '{count} منها بلا يوم واضح' }),
+      next: 'أقرب المؤكد منها {date}، {clause}.',
+      nextBare: 'أقرب المؤكد منها {date}.',
+      none: 'يظهر الموعد على الخط بعد تحديد يومه.',
+      because: { two_ways: 'يحتمل قراءتين', no_such_day: 'لا يوجد يوم بهذا التاريخ', no_day: 'بلا يوم محدد', unread: 'تعذّرت قراءته' },
+      which: 'أي يوم هو {written}؟',
+      day: 'يومه',
+      take: 'استخدام هذا اليوم',
+      instead: 'قراءته على أنه {date}',
+      change: 'تغييره',
+      leave: 'إبقاؤه كما هو',
+      settled: plural({ one: 'حُدّد يوم موعد واحد.', two: 'حُدّد يوما موعدين.', few: 'حُدّدت أيام {count} مواعيد.', many: 'حُدّدت أيام {count} موعدًا.', other: 'حُدّدت أيام {count} موعد.' }),
+      turned: plural({ one: 'تغيّرت قراءة موعد واحد.', two: 'تغيّرت قراءة موعدين.', few: 'تغيّرت قراءة {count} مواعيد.', many: 'تغيّرت قراءة {count} موعدًا.', other: 'تغيّرت قراءة {count} موعد.' }),
+      changed: 'حدّد شخص آخر هذا اليوم، وهو يظهر الآن كما حدّده.',
+    },
     steps: {
       extract: 'يستخرج النائب الآن ما على كل طرف وموعده.',
       issues: plural({
@@ -126,7 +146,7 @@ export const contractPageAr: typeof contractPageEn = {
 
   before: {
     title: 'قبل أول طلب دفعة',
-    titleOnce: 'ما تُبنى عليه طلبات الدفع',
+    titleOnce: 'ما تُبنى عليه طلبات الدفعات',
     client: 'العميل',
     fee: 'الأتعاب',
     vat: 'ضريبة القيمة المضافة',

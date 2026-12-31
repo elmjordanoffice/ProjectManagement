@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CalendarRowView } from '../living/data';
-import { byDay, nameIn, provenBy, type WrittenDay, type WrittenPlace } from './written';
+import { byDay, nameIn, namedIn, openWords, provenBy, type OpenDate, type WrittenDay, type WrittenPlace } from './written';
 
 const at = (sentence: string, day: string) => ({ sentence, day: [sentence.indexOf(day), sentence.indexOf(day) + day.length] as [number, number] });
 const day = (on: string): WrittenDay => ({ on, places: [], said: null });
@@ -10,6 +10,19 @@ describe('the dates a contract writes', () => {
     const { coming, passed } = byDay(['2026-12-01', '2027-01-10', '2027-03-10', '2027-04-30'].map(day), '2027-03-10');
     expect(coming.map((d) => d.on)).toEqual(['2027-03-10', '2027-04-30']);
     expect(passed.map((d) => d.on)).toEqual(['2027-01-10', '2026-12-01']);
+  });
+
+  it('are counted with those it leaves open, which are said before the next, and that one answer settles all in figures', () => {
+    const figures = (written: string, on: string | null = null) => ({ written, because: 'two_ways', either: ['2027-06-05', '2027-05-06'], on, places: [] }) as OpenDate;
+    const month = { written: 'end of June 2027', because: 'no_day', either: null, on: null, places: [] } as OpenDate;
+    const [two, three] = [[figures('05/06/2027'), figures('04/03/2028')], [figures('a'), figures('b'), figures('c')]];
+    expect(namedIn({ days: [day('2027-12-01')], open: [...two, month, figures('07/08/2027', '2027-12-01')] })).toBe(4);
+    expect(openWords('en', [figures('05/06/2027')])).toEqual(['1 can be read two ways.']);
+    expect(openWords('en', [...two, month])).toEqual(['2 can be read two ways, and one answer settles both.', '1 has no clear day.']);
+    expect(openWords('en', three)).toEqual(['3 can be read two ways, and one answer settles them all.']);
+    expect(openWords('ar', [...two, month, month])).toEqual(['موعدان منها يحتملان قراءتين، وإجابة واحدة تحسمهما.', 'موعدان منها بلا يوم واضح.']);
+    expect(openWords('ar', three)).toEqual(['3 منها تحتمل قراءتين، وإجابة واحدة تحسمها كلها.']);
+    expect(openWords('en', [])).toEqual([]);
   });
 
   it('are named by what the sentence says is due, without the words that only lead to the day', () => {

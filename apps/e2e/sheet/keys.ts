@@ -112,6 +112,9 @@ const TILE_PAGES = [
   ...['p1-observer/value'],
   ...['p2-plan/worked', 'p2-plan/noPace', 'p2-plan/day1', 'p2-plan/noContract', 'p2-plan/noGoLive'],
 ];
+/** Pages that stand by themselves some seconds after they were opened. What a key did in them can't be told from that. */
+const NEVER_WHOLE = ['p2-plan/slow', 'p2-plan/clientSlow'];
+const STAND_LATER = [...NEVER_WHOLE, 'p2-plan/coming'];
 /** What Safari leaves of the window on a phone of today, and on the smallest one still in use. */
 const SAFARI = [
   { width: 390, height: 664 },
@@ -781,21 +784,29 @@ const checks: Check[] = [
     name: 'what if: what a change comes to is told once it is moved with the keys, and nothing before',
     story: 'p2-whatif/overlap',
     width: 1440,
-    run: async (page, lang) => {
+    run: async (page) => {
       await listen(page);
       await page.waitForTimeout(700);
       if (await heard(page)) return `before anything is moved this is heard: ${await heard(page)}`;
       const answer = page.getByRole('main').getByRole('heading', { level: 2 }).first();
-      const before = asWritten(await answer.innerText());
+      // What stands there, what was heard last and whether it is still being worked out, all in one moment: between two readings the page goes on.
+      const now = async () => {
+        const [shown, last, busy] = await answer.evaluate((el: HTMLElement) => [el.innerText, (window as unknown as { heard: string[] }).heard.at(-1) ?? '', el.closest('main, [role=main]')!.querySelectorAll('[aria-busy=true]').length] as const);
+        return { shown: asWritten(shown).trim(), last: asWritten(last), busy };
+      };
       const hand = page.getByRole('slider').first();
       for (const key of ['End', 'Home']) {
+        const before = (await now()).shown;
         await hand.press(key);
-        const shown = async () => asWritten(await answer.innerText()).trim();
-        const told = async () => (await shown()) !== before.trim() && asWritten(await heard(page)).includes(await shown());
-        for (let tries = 0; tries < 100 && !(await told()); tries += 1) await page.waitForTimeout(100);
-        if ((await shown()) !== before.trim() && !(await told())) return `the page says "${await shown()}", and this is heard: ${asWritten(await heard(page))} (${await page.getByRole('main').locator('[aria-busy=true]').count()} busy)`;
+        let at = await now();
+        for (let tries = 0; tries < 100 && (at.busy > 0 || at.shown === before || !at.last.includes(at.shown)); tries += 1) {
+          await page.waitForTimeout(100);
+          at = await now();
+        }
+        if (at.shown === before) return `${key} on the handle leaves the page at "${before}"`;
+        if (!at.last.includes(at.shown)) return `after ${key} the page says "${at.shown}", and this is heard: ${at.last} (${at.busy} busy)`;
       }
-      return (await heard(page)) ? null : pick(lang, 'no end of the handle moves the end date', 'لا يتحرك الموعد');
+      return null;
     },
   },
   {
@@ -2089,6 +2100,19 @@ const checks: Check[] = [
       return answered(page, pick(lang, 'It’s saved now.', 'حُفظ الآن.'));
     },
   },
+  ...NEVER_WHOLE.map(
+    (story): Check => ({
+      name: `Plan’s home: a part that never comes doesn’t keep the page back for ever, in ${story}`,
+      story,
+      width: 1440,
+      run: async (page, lang) => {
+        const rests = page.getByRole('list', { name: pick(lang, 'What the plan rests on', 'ما تقوم عليه الخطة') }).first();
+        const there = await rests.waitFor({ timeout: 15_000 }).then(() => true, () => false);
+        if (!there) return 'after 15 seconds the page still shows its loading blocks';
+        return (await rests.getByRole('link').count()) ? null : 'the page stands, and none of its pages can be opened';
+      },
+    }),
+  ),
   {
     name: 'an upload with no answer: a template whose panel was closed is told by the file’s name, and nobody hears that it wasn’t added',
     story: 'p5-organisation/reports',
@@ -3453,7 +3477,7 @@ async function main() {
       }
     }
     if (!asked.length || asked[0] === 'pressed') {
-      const names = (await storyNames(browser, sheet)).filter((name) => asked.slice(1).every((word) => name.includes(word)));
+      const names = (await storyNames(browser, sheet)).filter((name) => !STAND_LATER.includes(name) && asked.slice(1).every((word) => name.includes(word)));
       const does = new Set<string>();
       const holds = new Set<string>();
       const slow: string[] = [];

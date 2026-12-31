@@ -346,12 +346,10 @@ export const ar: Messages = {
     topicTitle: 'الموضوع الصعب',
     topicWorking: 'يختار النائب الموضوع الصعب…',
     topicByDeputy: 'اختاره النائب. هذا توجيه لك وحدك، ولا يُرسل إلى أحد.',
-    why: 'سبب صعوبته',
-    opening: 'بداية مقترحة للحديث عنه',
     outOfDate: 'تغيّرت الإحاطة منذ أن اختار النائب.',
     chooseAgain: 'إعادة الاختيار',
     askDeputy: 'طلب الاختيار من النائب',
-    byRule: 'النائب غير مُعدّ، فاختارت قاعدة بسيطة هذا الموضوع. لا توجد طريقة مقترحة لفتحه.',
+    byRule: 'النائب غير مُعدّ، فاختارت قاعدة بسيطة هذا الموضوع.',
     byRuleFailed: 'لم يتمكن النائب من الاختيار هذه المرة، فاختارت قاعدة بسيطة هذا الموضوع.',
     rules: {
       owed_late: 'إنه أقدم ما فات موعده مما ينتظرونه.',
@@ -1084,7 +1082,7 @@ export const ar: Messages = {
     stopRule: 'إيقاف القاعدة',
     stopped: 'أُوقفت القاعدة.',
     keptOff: 'أُبقي خارج التقويم.',
-    requestLine: 'طلب الدفعة رقم {number}: {status}',
+    requestLine: 'طلب دفعة رقم {number}: {status}',
     fromDelivery: 'تستحق بقبول تسليم',
     words: {
       amounts: {
@@ -1306,7 +1304,7 @@ export const ar: Messages = {
     deemedSaved: 'عُدّ التسليم مقبولًا.',
     deemedBefore: 'أدخل يومًا بعد انتهاء المراجعة في {date}.',
     silenceChanged: 'تغيّر البند الذي يجعل السكوت قبولًا في أحدث قراءة. تحقّق منه أولًا.',
-    request: 'طلب الدفعة رقم {number}: {status}',
+    request: 'طلب دفعة رقم {number}: {status}',
     frozen: 'اعتُمد طلب الدفعة الخاص به، فلم يعد هذا التسليم قابلًا للتغيير.',
     remove: 'حذف هذا التسليم',
     removeTitle: 'حذف تسليم {task}؟',

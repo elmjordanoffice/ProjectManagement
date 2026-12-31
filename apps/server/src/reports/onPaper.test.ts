@@ -101,6 +101,12 @@ describe('a client’s report on its paper', () => {
     const p = paper(clientSample((s, blocks) => blocks.map((b) => (b.key === 'milestones' ? { ...b, rows: [...b.rows, s.row('milestones', 'm9', 'Second phase', {})] } : b)) as ContentBlock[]));
     expect(rows(p, 'milestones').at(-1)).toBe('No day yet | Second phase');
   });
+
+  it('never tells them that a risk has no review day, which our own papers do', () => {
+    const unreviewed = (blocks: ContentBlock[]) => blocks.map((b) => (b.key === 'risks' ? { ...b, rows: b.rows.map((r) => ({ ...r, figures: { ...r.figures, review: null } })) } : b)) as ContentBlock[];
+    for (const locale of ['en', 'ar'] as const) expect(part(paper(clientSample((_s, blocks) => unreviewed(blocks)), locale), 'risks')).toMatchObject({ rows: [{ day: { text: '' }, dayIs: 'none' }] });
+    expect(rows(paper(sponsorSample((_s, blocks) => unreviewed(blocks))), 'risks')[0]).toMatch(/^No review day \| /);
+  });
 });
 
 describe('the sponsor’s one page', () => {

@@ -11,7 +11,7 @@ let root: string;
 
 beforeAll(async () => {
   root = await mkdtemp(path.join(os.tmpdir(), 'web-'));
-  const files = { 'index.html': '<!doctype html><title>Almodeer</title>', 'favicon.ico': 'icon', 'metadata.json': '{}', [PART]: 'part()', [`${PART}.br`]: 'br', [`${PART}.gz`]: 'gz', [FONT]: 'font', 'assets/plain.png': 'png' };
+  const files = { 'index.html': '<!doctype html><title>Almodeer</title><div id="root"></div>', 'favicon.ico': 'icon', 'metadata.json': '{}', [PART]: 'part()', [`${PART}.br`]: 'br', [`${PART}.gz`]: 'gz', [FONT]: 'font', 'assets/plain.png': 'png' };
   for (const [name, words] of Object.entries(files)) {
     await mkdir(path.dirname(path.join(root, name)), { recursive: true });
     await writeFile(path.join(root, name), words);
@@ -23,6 +23,24 @@ const get = async (name: string, encoding?: string) => {
   const answer = await webApp(root).request(`/${name.split('/').map(encodeURIComponent).join('/')}`, encoding ? { headers: { 'accept-encoding': encoding } } : {});
   return { status: answer.status, says: await answer.text(), kept: answer.headers.get('cache-control'), type: answer.headers.get('content-type'), as: answer.headers.get('content-encoding'), vary: answer.headers.get('vary') };
 };
+
+describe('a link to a paper', () => {
+  const link = async (address: string, spoken?: string) => (await webApp(root).request(address, spoken ? { headers: { 'accept-language': spoken } } : {})).text();
+
+  it('is answered with the outline of a sheet in the app’s place, and without a word in it', async () => {
+    for (const address of ['/p/abc', '/r/abc']) {
+      const page = await link(address);
+      expect(page, address).toMatch(/<div id="root"><style>.+<\/style><div class="outline" dir="ltr" aria-hidden="true">.+<\/div><\/div>$/s);
+      expect(page).not.toMatch(/NaN|undefined/);
+      expect(page.replace(/<style>.*<\/style>/s, '').replace(/<[^>]+>/g, '')).toBe('Almodeer');
+    }
+    for (const address of ['/', '/p', '/r/', '/run/tasks', '/plan/documents/r']) expect(await link(address), address).not.toContain('outline');
+  });
+
+  it('is laid from the right for whoever reads Arabic first', async () => {
+    for (const [spoken, dir] of [['ar-SA,ar;q=0.9,en;q=0.8', 'rtl'], ['ar', 'rtl'], ['en-GB,ar;q=0.9', 'ltr'], ['arn', 'ltr']] as const) expect(await link('/r/abc', spoken), spoken).toContain(`dir="${dir}"`);
+  });
+});
 
 describe('the web app’s files', () => {
   it('are kept by a browser only where their name holds the sum of their content', async () => {

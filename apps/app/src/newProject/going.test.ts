@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { held } from '../lib/renew';
 import { emptyDraft } from './draft';
-import { goingOf, isWatched, keepGoing, watch, type Going, type Started } from './going';
+import { goingOf, isWatched, keepGoing, sentOf, watch, type Going } from './going';
 
 /** A project that was asked for goes on when its page is left, and what came of it is kept until that has been seen. */
 const KEY = 'org person';
-const onItsWay: Going = { state: 'going', draft: emptyDraft('Sarab Systems') };
+const sent = { draft: emptyDraft('Sarab Systems'), kept: null };
+const onItsWay: Going = { state: 'going', ...sent };
 const refused: Going = { state: 'refused', error: new Error('offline') };
 
 describe('a project that was asked for', () => {
@@ -29,19 +29,16 @@ describe('a project that was asked for', () => {
     expect(goingOf(KEY)).toBeUndefined();
   });
 
-  it('keeps the app from loading itself again while something was left out of it', () => {
-    const file = { key: '1', kind: 'annex' as const, name: 'scope.pdf', file: { name: 'scope.pdf', size: 1, uri: '', mimeType: null } };
-    const started = (notUploaded: (typeof file)[]): Started => ({
-      made: { id: 'p', name: 'Refill app', joined: true, invited: [], notInvited: [], uploaded: 0, notUploaded },
-      form: emptyDraft('Sarab Systems').form,
-      way: null,
-      sprints: false,
-      manager: { name: 'Layla Haddad', side: 'internal' },
-    });
-    keepGoing(KEY, { state: 'started', started: started([file]) });
-    expect(held()).toBe(true);
-    keepGoing(KEY, { state: 'started', started: started([]) });
-    expect(held()).toBe(false);
+  it('has what was sent to show until its own page is open, and nothing of it once that is left', () => {
+    const leave = watch(KEY);
+    keepGoing(KEY, onItsWay);
+    expect(sentOf(KEY)).toMatchObject(sent);
+    keepGoing(KEY, { state: 'opens', ...sent });
+    expect(sentOf(KEY)).toMatchObject(sent);
+    leave();
+    expect(sentOf(KEY)).toBeNull();
+    keepGoing(KEY, refused);
+    expect(sentOf(KEY)).toBeNull();
   });
 
   it('is seen as long as one of its pages is open', () => {

@@ -1,6 +1,6 @@
 import { useContext, useEffect, useLayoutEffect, useRef, type ComponentRef, type CSSProperties, type ReactNode } from 'react';
 import { View, type ViewProps } from 'react-native';
-import { glassBend, glassEdges, glassFilter, glassRim, glassSheen, liquidGlass } from '@almodeer/tokens';
+import { glassBend, glassEdges, glassFilter, glassGround, glassRim, liquidGlass } from '@almodeer/tokens';
 import { useLook } from '../look';
 import type { PaneProps, VeilProps } from './GlassPane';
 import { LayersContext } from './growth';
@@ -16,7 +16,7 @@ const RIM = 1.25;
  * layers of their own beside the content, so what scrolls or changes in a pane leaves its glass where it is.
  */
 export function Pane({ kind, radius, stands, round, style, inner, children, ...rest }: PaneProps) {
-  const { appearance, c, float, plain, still } = useLook();
+  const { appearance, c, float, plain, still, glass } = useLook();
   const moved = useContext(LayersContext);
   const ground = useRef<HTMLDivElement>(null);
   const words = useRef<ComponentRef<typeof View>>(null);
@@ -41,7 +41,7 @@ export function Pane({ kind, radius, stands, round, style, inner, children, ...r
         data-glass={plain ? 'plain' : kind}
         style={{
           ...layer,
-          background: plain ? c.glassPlain : `${glassSheen(appearance)}, ${liquidGlass[appearance].panes[kind].tint}`,
+          background: plain ? c.glassPlain : glassGround(kind, appearance, glass),
           boxShadow: !edged ? undefined : plain ? `0 0 0 1px ${c.hair}, ${float}` : glassEdges(kind, appearance, stands === 'beside'),
           WebkitBackdropFilter: behind,
           backdropFilter: behind,

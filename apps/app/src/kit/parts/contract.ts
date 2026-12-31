@@ -65,6 +65,8 @@ export type SecondProps = Press & {
   small?: boolean;
   /** One of several answers, and whether it is the one that was chosen. */
   on?: boolean;
+  /** Whether what it opens is open: a block of the page, by its id, or a `menu`. */
+  opens?: { id: string; open: boolean } | { menu: true; open: boolean };
   waiting?: boolean;
   /** What a screen reader hears when the words alone don't say what it does. */
   said?: string;
@@ -128,6 +130,8 @@ export interface Quoted {
 export interface QuoteProps {
   of: Quoted;
   source?: Source;
+  /** A quiet way that stands on the source's line, after it: "Read it as 2 May 2027 instead". */
+  way?: { words: string; said?: string; onPress: () => void; /** The press is still being answered. */ waiting?: boolean } | null;
 }
 
 /** `SourceCard`: the document's own words. Escape, or leaving it, gives the keyboard back. */
@@ -370,9 +374,9 @@ export interface FieldProps {
 }
 
 /** `DayField`: a day typed as a person writes it and read by code. What was read is said in words under it. */
-export type DayFieldProps = Pick<FieldProps, 'label' | 'beside' | 'value' | 'onChange' | 'help' | 'error'> & {
-  /** False beside a day whose field gives the example already. */
-  example?: boolean;
+export type DayFieldProps = Pick<FieldProps, 'label' | 'beside' | 'value' | 'onChange' | 'help' | 'error' | 'landing'> & {
+  /** False beside a day whose field gives the example already, and `short` in a narrow one: one of the two, on one line. */
+  example?: boolean | 'short';
 };
 
 /** `PickField`: one of many, where `Answers` and `Choices` have no room for all of them. */

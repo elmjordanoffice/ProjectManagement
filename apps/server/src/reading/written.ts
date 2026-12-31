@@ -5,9 +5,10 @@
  * keep it (keepDate), and then it is a fact like any other.
  */
 import { sql, type Tx } from '@almodeer/db';
-import { writtenDates } from '@almodeer/documents';
+import type { DayOrder, OpenBecause } from '@almodeer/documents';
 import type { ItemFields, Side } from '@almodeer/domain';
 import { TRPCError } from '@trpc/server';
+import { answersOf, asWritten, datesSaid, NOTHING_SAID, ordersAmong, type DatesSaid } from './openDates';
 
 /** Where a date is written: its sentence, and the date's own place in that sentence. */
 export interface WrittenPlace {
@@ -33,6 +34,24 @@ export interface WrittenDay {
   said: 'kept' | 'left' | null;
 }
 
+/** A date that the contract itself leaves open, as it writes it, with every place that writes it so. */
+export interface OpenDate {
+  written: string;
+  because: OpenBecause;
+  /** The two days that one in figures can be, the day first and the month first. Null for the others. */
+  either: [string, string] | null;
+  /** What somebody said of it. It stands among the days then, and here too, where it can be said again. */
+  on: string | null;
+  places: WrittenPlace[];
+}
+
+export interface DatesWritten {
+  days: WrittenDay[];
+  hijri: WrittenPlace[];
+  /** In the order they are written. */
+  open: OpenDate[];
+}
+
 interface PassageRow extends Record<string, unknown> {
   id: string;
   document_id: string;
@@ -54,24 +73,32 @@ const passagesOf = async (tx: Tx, projectId: string): Promise<PassageRow[]> =>
   ).rows;
 
 /** The days someone already kept or left out, by the passage they stand in. */
-async function saidOf(tx: Tx, projectId: string): Promise<Map<string, 'kept' | 'left'>> {
+async function saidOf(tx: Tx, projectId: string, orders: ReadonlyMap<string, DayOrder | null>, days: DatesSaid['days']): Promise<Map<string, 'kept' | 'left'>> {
   const rows = (
-    await tx.execute<{ day: string | null; rule: string | null; passage_id: string; left: boolean }>(
-      sql`select coalesce(ci.fields->>'date', ci.fields->>'dueDate') as day, ci.fields->>'dueRule' as rule, c.passage_id, ci.review_status = 'rejected' as left
-          from contract_item ci join citation c on c.subject_type = 'contract_item' and c.subject_id = ci.id
+    await tx.execute<{ day: string | null; rule: string | null; passage_id: string; document_id: string; left: boolean }>(
+      sql`select coalesce(ci.fields->>'date', ci.fields->>'dueDate') as day, ci.fields->>'dueRule' as rule, c.passage_id, p.document_id, ci.review_status = 'rejected' as left
+          from contract_item ci join citation c on c.subject_type = 'contract_item' and c.subject_id = ci.id join passage p on p.id = c.passage_id
           where ci.project_id = ${projectId} and ci.origin = 'manual'`,
     )
   ).rows;
   // A promise keeps its day in the contract's own words.
-  return new Map(rows.map((r) => [`${r.day ?? (r.rule ? (writtenDates(r.rule)[0]?.on ?? '') : '')} ${r.passage_id}`, r.left ? 'left' : 'kept']));
+  return new Map(rows.map((r) => [`${r.day ?? (r.rule ? (datesSaid(r.rule, orders.get(r.document_id) ?? null, days)[0]?.on ?? '') : '')} ${r.passage_id}`, r.left ? 'left' : 'kept']));
 }
 
-export async function writtenIn(tx: Tx, projectId: string): Promise<{ days: WrittenDay[]; hijri: WrittenPlace[] }> {
-  const said = await saidOf(tx, projectId);
+/** A passage as its dates are looked for in it. */
+export type DatedPassage = Pick<PassageRow, 'id' | 'document_id' | 'title' | 'language' | 'clause_ref' | 'text'>;
+
+/**
+ * Every date these passages write, by its day; those in the Hijri calendar; and those that the contract leaves open, with `answers`,
+ * what somebody said of them. `said` is what was said of a day, by the day and its passage.
+ */
+export function datesIn(passages: readonly DatedPassage[], answers: DatesSaid = NOTHING_SAID, said: ReadonlyMap<string, 'kept' | 'left'> = new Map()): DatesWritten {
   const days = new Map<string, WrittenDay>();
   const hijri: WrittenPlace[] = [];
-  for (const p of await passagesOf(tx, projectId)) {
-    for (const date of writtenDates(p.text)) {
+  const open = new Map<string, OpenDate>();
+  const shown = ordersAmong(passages, null);
+  for (const p of passages) {
+    for (const date of datesSaid(p.text, shown.get(p.document_id) ?? null, answers.days)) {
       const place: WrittenPlace = {
         passageId: p.id,
         documentId: p.document_id,
@@ -83,18 +110,30 @@ export async function writtenIn(tx: Tx, projectId: string): Promise<{ days: Writ
         start: date.start,
         day: [date.at[0] - date.start, date.at[1] - date.start],
       };
-      if (!date.on) {
-        hijri.push(place);
-        continue;
-      }
-      const day = days.get(date.on) ?? { on: date.on, places: [], said: null };
+      const on = date.on ?? (date.either && answers.order ? date.either[answers.order === 'day_first' ? 0 : 1] : null);
+      if (date.open) {
+        const written = asWritten(p.text.slice(...date.at));
+        // "05/06/2027" and "05.06.2027" are one question.
+        const key = date.either?.join(' ') ?? written;
+        const one = open.get(key) ?? { written, because: date.open, either: date.either, on, places: [] };
+        one.places.push(place);
+        open.set(key, one);
+      } else if (!on) hijri.push(place);
+      if (!on) continue;
+      const day = days.get(on) ?? { on, places: [], said: null };
       day.places.push(place);
-      day.said ??= said.get(`${date.on} ${p.id}`) ?? null;
-      days.set(date.on, day);
+      day.said ??= said.get(`${on} ${p.id}`) ?? null;
+      days.set(on, day);
     }
   }
-  return { days: [...days.values()].sort((a, b) => (a.on < b.on ? -1 : 1)), hijri };
+  return { days: [...days.values()].sort((a, b) => (a.on < b.on ? -1 : 1)), hijri, open: [...open.values()] };
 }
+
+export const writtenIn = async (tx: Tx, projectId: string): Promise<DatesWritten> => {
+  const passages = await passagesOf(tx, projectId);
+  const answers = await answersOf(tx, projectId);
+  return datesIn(passages, answers, await saidOf(tx, projectId, ordersAmong(passages, answers.order), answers.days));
+};
 
 /** What a date can be kept as: a milestone, a delivery, something one side owes by then, or none of the project's. */
 export const KEEP_AS = ['milestone', 'delivery', 'owed', 'none'] as const;

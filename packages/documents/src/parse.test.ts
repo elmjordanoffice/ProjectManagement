@@ -70,8 +70,9 @@ describe('PDF', () => {
   it('reads an Arabic contract in reading order, with marks, ligatures, numbers and percentages intact', async () => {
     const doc = parsed(await parseDocument(fixture('contract-ar.pdf')));
     expect(doc.language).toBe('ar');
-    expect(doc.passages.map((p) => p.clauseRef)).toEqual([null, '١-١', '١-٢', '٢-١', '٢-٢']);
-    expect(doc.passages[0]).toMatchObject({
+    expect(doc.passages.map((p) => p.clauseRef)).toEqual([null, null, '١-١', '١-٢', '٢-١', '٢-٢']);
+    expect(doc.passages[0]).toMatchObject({ heading: null, text: 'Confidential' });
+    expect(doc.passages[1]).toMatchObject({
       heading: 'عقد تقديم خدمات صيانة',
       text: 'أُبرم هذا العقد في ١ ديسمبر ٢٠٢٦ بين بلدية الواحة ("الجهة") وشركة الريان للصيانة ("المقاول").',
     });
@@ -138,10 +139,12 @@ describe('Word', () => {
     ]);
     const doc = parsed(await parseDocument(bytes));
     expect(doc.passages.map((p) => [p.clauseRef, p.heading])).toEqual([
+      [null, null],
       ['1.1', 'Definitions'],
       ['1.2', 'Definitions'],
       ['2.1', 'Delivery'],
     ]);
+    expect(doc.passages[0]!.text).toBe('Supply Agreement');
     expect(byRef(doc, '2.1')?.text).toBe('The Supplier shall deliver the Equipment:\n\n(a) to the Site;\n\n(b) within sixty (60) days of the order.');
     expect(doc.text.startsWith('Supply Agreement\n\n1. Definitions\n\n1.1 "Equipment"')).toBe(true);
   });
@@ -443,6 +446,7 @@ describe('Arabic in PDFs', () => {
   it('reads marks, kerned letters and clause references from a PDF Chromium printed', async () => {
     const doc = parsed(await parseDocument(fixture('marks-ar.pdf')));
     expect(doc.passages.map((p) => [p.clauseRef, p.heading, p.text])).toEqual([
+      [null, null, 'عقد توريد أجهزة حاسب'],
       ['1-1', 'نطاق التوريد', 'يوفّر المورّد في الموقع طاقماً فنياً مقيماً طوال مدة العقد، ويعيّن ممثلاً عنه يتولى التنسيق مع الجهة.'],
       ['1-2', 'نطاق التوريد', 'يقدّم المورّد كتابةً تقريراً شهرياً يبيّن الأعطال وأسبابها خلال ثمانٍ وأربعين ساعة من نهاية كل شهر.'],
       ['2-1', 'التسليم والدفع', 'يسلّم المورّد الأجهزة ابتداءً من 18 أكتوبر 2027، بعد تأكيد الطلب كتابياً.'],

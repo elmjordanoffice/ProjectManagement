@@ -84,7 +84,7 @@ const KIND_NAMES: Record<ReportKind, string> = {
  */
 export async function prepareOnPage(page: Page, kind: ReportKind, choice: { audience?: 'Client' | 'Sponsor' | 'Team'; languages?: 'English' | 'Arabic' | 'Both' } = {}): Promise<{ id: string; title: string }> {
   await page.goto('/report/reports');
-  await page.getByRole('button', { name: /^Prepare (a report|it now|another)$/ }).first().click();
+  await page.getByRole('button', { name: /^(Prepare a report|Another report)$/ }).first().click();
   const panel = page.getByRole('dialog', { name: 'A new report' });
   await panel.getByRole('radio', { name: new RegExp(`^${drawn(KIND_NAMES[kind])}`) }).click();
   if (choice.audience) await panel.getByRole('radiogroup', { name: 'For whom' }).getByRole('radio', { name: choice.audience, exact: true }).click();
@@ -119,7 +119,7 @@ export async function settledHere(page: Page): Promise<Locator> {
 /** The same on the report that is open already. */
 export async function approveHere(page: Page): Promise<void> {
   await (await settledHere(page)).click();
-  await expect(page.getByRole('button', { name: 'Download', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Download as PDF', exact: true })).toBeVisible();
 }
 
 /** Opens what the ⋯ at the head of a report offers. */

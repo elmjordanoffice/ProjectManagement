@@ -75,6 +75,40 @@ describe('the brief for a call', () => {
   });
 });
 
+describe('a meeting’s brief', () => {
+  /** The brief for a meeting, read once and deleted. */
+  async function meeting(who: { with: 'client' | 'sponsor' | 'team'; partyId?: string }) {
+    const { id: briefId } = await p.api('layla').briefs.create.mutate({ projectId: P, ...who, meetsOn: '2027-03-14', language: 'en' });
+    try {
+      return await p.api('layla').briefs.get.query({ briefId });
+    } finally {
+      await p.api('layla').briefs.delete.mutate({ briefId });
+    }
+  }
+  const client = async () => meeting({ with: 'client', partyId: (await p.api('layla').commitments.list.query({ projectId: P })).parties.find((party) => party.kind === 'client')!.id });
+
+  it('brings back the call’s own questions from the client, the sponsor’s decision from the sponsor, and nothing from the team', async () => {
+    const { questions } = await brief();
+    expect((await client()).bringBack).toEqual({ questions, decisions: [] });
+    const fromSponsor = (await meeting({ with: 'sponsor' })).bringBack;
+    expect([fromSponsor.questions, fromSponsor.decisions.map((d) => [d.question, d.decideBy])]).toEqual([
+      [],
+      [
+        ['Add a second developer to the integration with the hospital information system for eight weeks.', '2027-03-15'],
+        ['Ask Qamar for the interface specification of the hospital information system.', '2027-03-24'],
+      ],
+    ]);
+    expect((await meeting({ with: 'team' })).bringBack).toEqual({ questions: [], decisions: [] });
+  });
+
+  it('says of late work of ours the day it can be done at the earliest, for the manager alone', async () => {
+    const { topic, sections, earliest, sheet } = await client();
+    const hard = [...sections.waiting, ...sections.owe].find((item) => topic && 'ref' in topic && item.ref === topic.ref);
+    expect([topic, hard?.source === 'commitment' && [hard.name, hard.finish], earliest]).toEqual([{ by: 'rule', ref: hard?.ref, rule: 'owed_late', deputyFailed: false }, ['UX design and clickable prototype', '2027-02-10'], '2027-03-21']);
+    expect(JSON.stringify(sheet)).not.toContain(earliest);
+  });
+});
+
 describe('an answer recorded on the call', () => {
   it('settles the date the contract gives twice, in the Schedule too, and is the last word heard from the client', async () => {
     const q = (await brief()).questions.find((x) => x.dated)!;

@@ -134,7 +134,7 @@ export const closureAr: typeof closureEn = {
       contract: 'موعد العقد',
       own: 'موعده',
     },
-    groups: { use: 'للاستخدام', signed: 'ما اتُّفق عليه ووُقِّع', billed: 'طلبات الدفع', sent: 'التقارير والمراسلات' },
+    groups: { use: 'للاستخدام', signed: 'ما اتُّفق عليه ووُقِّع', billed: 'طلبات الدفعات', sent: 'التقارير والمراسلات' },
     itemLine: '{name} ({kind})، {lifecycle} في {date}',
     itemVersion: 'النسخة {k} من {n}',
     payment: '{instalment}: {amount}، أُرسلت في {date}',

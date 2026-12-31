@@ -6,8 +6,8 @@ import { WayPicture } from '../approach/WayPicture';
 import { Act, Choices, DayField, Field, Heading, Lands, LargeThing, useLook, usePage, useRest, Words } from '../kit';
 import type { Spots } from '../task/spots';
 import { ClauseLink } from './clause';
-import { BeingRead } from './ContractStep';
 import { aboutProblems, typed, type DetailKey, type NewProjectForm } from './form';
+import { ClientOffers, DayOffers, fieldOf, NameOffers } from './offers';
 import { useStart, type Start } from './start';
 
 /** Narrower than this, the fields stand one under the other. */
@@ -33,7 +33,7 @@ export function detailsLack({ w, form, codes }: Start, locale: Locale): { why: s
 export function DetailsStep({ spot }: Pick<Spots, 'spot'>) {
   const { locale, scale } = useLook();
   const { width } = usePage();
-  const { w, setup, draft, form, codes, set } = useStart();
+  const { w, setup, form, hasContract, codes, set } = useStart();
   const [codeLeft, setCodeLeft] = useState(false);
   const d = w.details;
   const problems = aboutProblems(form, codes);
@@ -44,19 +44,21 @@ export function DetailsStep({ spot }: Pick<Spots, 'spot'>) {
       {children}
     </View>
   );
-  const from = (key: DetailKey) => (form.fromContract[key] ? <ClauseLink of={form.fromContract[key]} /> : null);
+  const from = (key: DetailKey) => (form.fromContract[key] ? <ClauseLink of={form.fromContract[key]} short={d.within} /> : null);
   const change = (key: DetailKey) => (text: string) => set(typed(form, key, text));
   const codeError = problems.code === 'codeTaken' ? interpolate(d.codeTaken, { code: form.code }) : problems.code === 'codeShort' && codeLeft ? d.code2to5 : null;
   return (
     <>
-      <LargeThing says={(form.files.length ? headlines.newProject.about : headlines.newProject.blank)({ locale, today: setup.today })} landing="step" />
-      {draft.reading === 'busy' ? (
-        <View style={{ marginTop: 20, gap: 4 }}>
-          <BeingRead />
-        </View>
-      ) : null}
+      <LargeThing says={(hasContract ? headlines.newProject.about : headlines.newProject.blank)({ locale, today: setup.today })} landing="step" />
       <View style={{ marginTop: 28, flexDirection: 'row', flexWrap: 'wrap', columnGap: GAP - 0.1, rowGap: 24 }}>
-        {cell('name', true, <Field label={d.name} beside={from('name')} value={form.name} onChange={change('name')} placeholder={d.nameHint} />)}
+        {cell(
+          'name',
+          true,
+          <>
+            <Field label={d.name} beside={from('name')} value={form.name} onChange={change('name')} placeholder={d.nameHint} landing={fieldOf('name')} />
+            <NameOffers />
+          </>,
+        )}
         {cell(
           'code',
           false,
@@ -73,12 +75,29 @@ export function DetailsStep({ spot }: Pick<Spots, 'spot'>) {
             error={codeError}
           />,
         )}
-        {cell('client', false, <Field label={w.client} beside={from('client')} value={form.client} onChange={change('client')} />)}
-        {cell('startsOn', false, <DayField label={w.start} beside={from('startsOn')} value={dayShown(locale, form, 'startsOn')} onChange={change('startsOn')} />)}
+        {cell(
+          'client',
+          false,
+          <>
+            <Field label={w.client} beside={from('client')} value={form.client} onChange={change('client')} landing={fieldOf('client')} />
+            <ClientOffers />
+          </>,
+        )}
+        {cell(
+          'startsOn',
+          false,
+          <>
+            <DayField label={w.start} beside={from('startsOn')} landing={fieldOf('startsOn')} example="short" value={dayShown(locale, form, 'startsOn')} onChange={change('startsOn')} />
+            <DayOffers of="startsOn" />
+          </>,
+        )}
         {cell(
           'finishesOn',
           false,
-          <DayField label={w.finish} beside={from('finishesOn')} value={dayShown(locale, form, 'finishesOn')} onChange={change('finishesOn')} example={false} help={form.fromContract.finishesOn ? undefined : d.finishHelp} error={problems.finishesOn === 'finishBeforeStart' ? d.order : null} />,
+          <>
+            <DayField label={w.finish} beside={from('finishesOn')} landing={fieldOf('finishesOn')} value={dayShown(locale, form, 'finishesOn')} onChange={change('finishesOn')} example={false} help={form.fromContract.finishesOn ? undefined : d.finishHelp} error={problems.finishesOn === 'finishBeforeStart' ? d.order : null} />
+            <DayOffers of="finishesOn" />
+          </>,
         )}
       </View>
       <Way />
@@ -92,20 +111,21 @@ const CARD = 240;
 /** How the work will run: four ways, each drawn as it runs. It can wait, and where Deputy will suggest one from the contract it does, unless it is chosen now. */
 function Way() {
   const { locale } = useLook();
-  const { w, setup, draft, form, template, way, set } = useStart();
+  const { w, setup, kept, form, template, way, set } = useStart();
   const [now, setNow] = useState(false);
   const rest = useRest();
   const d = w.details;
-  const suggested = setup.deputy && form.files.length > 0;
+  const suggested = setup.deputy && !!kept;
+  const ways = kept?.ways ?? [];
   return (
     <View style={{ marginTop: 40, gap: 14 }}>
       <Heading size="name">{d.way}</Heading>
-      {draft.ways.length && !template ? (
+      {ways.length && !template ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 10, rowGap: 4, marginTop: -6 }}>
           <Words as="note" tone="mute">
             {d.clauses}
           </Words>
-          {draft.ways.map((at) => (
+          {ways.map((at) => (
             <ClauseLink key={`${at.clause} ${at.quote}`} of={at} />
           ))}
         </View>

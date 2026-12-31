@@ -769,7 +769,7 @@ test('S2 and R11: each role is offered only the register pages and views that ho
   // No assessment and no rating of our side reaches the sponsor: Hana is listed without a place, and nobody's silence is counted.
   const people = page.getByRole('list', { name: 'Who has a stake in it' });
   await expect(people.getByRole('listitem').filter({ hasText: 'Salma Rahman' })).toContainText('Manage closely');
-  await expect(people.getByRole('listitem').filter({ hasText: 'Hana Aziz' })).toHaveText(/^HA\s*Hana\sAziz\s*PMO analyst$/);
+  await expect(people.getByRole('listitem').filter({ hasText: 'Hana Aziz' })).toHaveText(/^HA\s*Hana\sAziz\s*·\s*PMO analyst$/);
   for (const words of ['Managers only', 'Since their last word']) await expect(page.getByText(words), words).toHaveCount(0);
   await page.goto('/plan/risks?show=risks');
   await expect(inHand(page, '6 entries, 4 need attention')).toBeVisible();

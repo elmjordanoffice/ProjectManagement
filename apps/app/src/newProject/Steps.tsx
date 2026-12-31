@@ -13,14 +13,14 @@ const MARK = 24;
 
 /** What a step is called: a project with no contract says so where the contract would be. */
 export function useStepName(): (step: Step) => string {
-  const { w, draft, form } = useStart();
-  return (step) => (step === 'contract' && draft.step !== 'contract' && !form.files.length ? w.step.none : w.step[step]);
+  const { w, draft, hasContract } = useStart();
+  return (step) => (step === 'contract' && draft.step !== 'contract' && !hasContract ? w.step.none : w.step[step]);
 }
 
 /** The three steps and where the person is. One that is done is the way back to it. */
 export function Steps() {
   const { c, layout, locale } = useLook();
-  const { w, draft, form, go } = useStart();
+  const { w, draft, hasContract, go } = useStart();
   const nameOf = useStepName();
   const at = STEPS.indexOf(draft.step);
   return (
@@ -29,7 +29,7 @@ export function Steps() {
         const done = i < at;
         const here = i === at;
         // Without a contract the first step has nothing to tick.
-        const ticked = done && (step !== 'contract' || form.files.length > 0);
+        const ticked = done && (step !== 'contract' || hasContract);
         const heard = heardAs(done ? interpolate(w.back, { step: nameOf(step) }) : null);
         const inside = (hovered: boolean) => (
           <>

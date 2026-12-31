@@ -56,7 +56,7 @@ function wordsOf(layouts: readonly LaidReport[], pick: (laid: LaidReport, i: num
 }
 
 /** The name of the milestone a milestone report is about, as the project holds it. */
-function milestoneName(content: ReportContent): string | null {
+export function milestoneName(content: ReportContent): string | null {
   if (!content.milestoneTaskId) return null;
   for (const block of content.blocks) if (isListBlock(block)) for (const row of block.rows) if (row.id === content.milestoneTaskId) return row.name;
   return null;

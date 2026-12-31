@@ -34,6 +34,32 @@ export const contractPageEn = {
     /** They are never converted, and never passed over in silence. */
     hijri: plural({ one: '1 date is in the Hijri calendar and isn’t converted: {clauses}.', other: '{count} dates are in the Hijri calendar and aren’t converted: {clauses}.' }),
     hijriBare: plural({ one: '1 date is in the Hijri calendar and isn’t converted.', other: '{count} dates are in the Hijri calendar and aren’t converted.' }),
+    /** What the contract leaves open: "05/06/2027", and what looks like a date and isn't read. Nobody's reading is shown as the contract's. */
+    open: {
+      title: 'Dates it leaves open',
+      twoWays: plural({ one: '1 can be read two ways', other: '{count} can be read two ways' }),
+      settlesBoth: '{some}, and one answer settles both',
+      settlesAll: '{some}, and one answer settles them all',
+      /** No such day, a month without a day, or a form that isn't read. */
+      noDay: plural({ one: '1 has no clear day', other: '{count} have no clear day' }),
+      next: 'The next one that is certain is {date}, {clause}.',
+      nextBare: 'The next one that is certain is {date}.',
+      /** None is certain. */
+      none: 'Say which day it is, and it goes onto the line.',
+      /** Beside each, why it is open. */
+      because: { two_ways: 'Can be read two ways', no_such_day: 'There is no such day', no_day: 'Names no day', unread: 'Couldn’t be read' },
+      /** The two answers in place, as heard. */
+      which: 'Which day is {written}?',
+      day: 'Its day',
+      take: 'Use this day',
+      instead: 'Read it as {date} instead',
+      change: 'Change it',
+      leave: 'Leave it as it is',
+      /** Heard where one answer moves more than the date it was given at. */
+      settled: plural({ one: '1 date has its day now.', other: '{count} dates have their day now.' }),
+      turned: plural({ one: '1 date is read the other way now.', other: '{count} dates are read the other way now.' }),
+      changed: 'Someone else has said which day it is. It now shows as they said.',
+    },
     /** What Deputy is doing, a line for each step that is really under way. */
     steps: {
       extract: 'Deputy is finding who owes what, and by when.',

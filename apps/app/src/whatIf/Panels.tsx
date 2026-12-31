@@ -9,7 +9,7 @@ import { Field, Go, ListPanel, NotSaved, Panel, Row, Rows, Second } from '../kit
 import { useStacked } from '../kit/parts/Rows';
 import { Words } from '../kit/Words';
 import { useTaskSheet } from '../plan/TaskSheet';
-import { calendarOf, dated, GROUPS, leaves, missingFor, newChange, pairs, upstream, western, type Part } from './changes';
+import { ahead, calendarOf, dated, GROUPS, leaves, missingFor, newChange, pairs, upstream, western, type Part } from './changes';
 import { landsOn, stillLate } from './Rest';
 import type { Option, WhatIf } from './useWhatIf';
 
@@ -94,10 +94,10 @@ export function PartPanel(props: PartPanelProps) {
     );
   }
   if (part === 'entry' && (change.kind === 'dependency' || change.kind === 'assumption')) {
-    const entries = change.kind === 'dependency' ? plan.dependencies : plan.assumptions;
+    const entries = change.kind === 'dependency' ? ahead(plan, plan.dependencies) : ahead(plan, plan.assumptions);
     return list(
       change.kind === 'dependency' ? w.choose.entry : w.choose.assumption,
-      entries.filter((x) => x.taskId).map((x) => ({ id: x.id, name: x.title, note: names.get(x.taskId!), here: x.id === change.entryId, next: { ...change, entryId: x.id } })),
+      entries.map((x) => ({ id: x.id, name: x.title, note: names.get(x.taskId!), here: x.id === change.entryId, next: { ...change, entryId: x.id } })),
     );
   }
   if (part === 'duty' && change.kind === 'duty') return list(w.choose.duty, plan.clientDuties.map((x) => ({ id: x.id, name: x.label, here: x.id === change.itemId, next: { ...change, itemId: x.id } })));

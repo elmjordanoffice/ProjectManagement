@@ -5,7 +5,9 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { CACHE_VERSION, PERSIST_MAX_AGE, persister, queryClient, refreshKept, shouldPersist } from '../src/lib/query';
+import { usePathname } from '../src/lib/here';
 import { TRPCProvider, createClient } from '../src/lib/trpc';
+import { LettersHere, opensPaper } from '../src/links/useOpenOnce';
 import { LookProvider } from '../src/kit/look';
 import { OnPhone } from '../src/phone/OnPhone';
 import { Launch } from '../src/shell/Launch';
@@ -17,13 +19,17 @@ import { ToastProvider } from '../src/ui/Toast';
 function Root() {
   const t = useTheme();
   const ready = useLetters(t.locale);
+  // Whoever opens a link sees the sheet it leads to at once, and not the app's own picture.
+  const paper = opensPaper(usePathname());
   return (
     <ToastProvider>
       <StatusBar style={t.appearance === 'dark' ? 'light' : 'dark'} />
-      {ready ? (
+      {ready || paper ? (
         <Whole>
           <OnPhone>
-            <Slot />
+            <LettersHere.Provider value={ready}>
+              <Slot />
+            </LettersHere.Provider>
           </OnPhone>
         </Whole>
       ) : (

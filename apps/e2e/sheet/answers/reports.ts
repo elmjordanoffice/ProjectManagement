@@ -21,7 +21,7 @@ const all = captured as unknown as {
   rules: AppRouterOutputs['reports']['rules'];
   rulesNone: AppRouterOutputs['reports']['rules'];
   lists: Record<'waiting' | 'approved' | 'sent' | 'scheduled' | 'salma' | 'omar', Lists>;
-  pages: Record<'draft' | 'approved' | 'sent' | 'monthly' | 'weekly' | 'steering' | 'sponsor' | 'closure' | 'flagged' | 'edited' | 'hana', Both<Managed>> & Record<'salma' | 'omar', Both<Shared>>;
+  pages: Record<'draft' | 'approved' | 'sent' | 'monthly' | 'weekly' | 'steering' | 'sponsor' | 'closure' | 'risk' | 'flagged' | 'edited' | 'hana', Both<Managed>> & Record<'salma' | 'omar', Both<Shared>>;
   live: Both<AppRouterOutputs['reports']['live']>;
   open: AppRouterOutputs['liveLink']['open'];
   links: Record<'none' | 'live', AppRouterOutputs['reportDelivery']['links']>;
@@ -43,10 +43,15 @@ export const project: Answers = {
   'communication.items': all.items,
   'matters.questions': questions,
   'customReports.saved': { canManage: true, deputy: true, reports: [] },
+  /** Nothing has changed since it was approved. */
+  'reports.since': null,
   'reportDelivery.sendOptions': all.send,
   'reportDelivery.exportOptions': all.export,
   'reportDelivery.links': links.none,
 };
+/** A second client on the project. */
+export const CLIENTS = [...all.offer.parties, { id: 'p2', name: 'Wahat Hospital' }].sort((a, b) => a.name.localeCompare(b.name));
+export const twoClients: Answers = { 'reports.offer': { ...all.offer, parties: CLIENTS } };
 /** Someone else on the project. */
 export const as = (over: Partial<AppRouterOutputs['projects']['list'][number]>): Answers => ({ 'projects.list': (around['projects.list'] as AppRouterOutputs['projects']['list']).map((p) => ({ ...p, ...over })) });
 /** The lists of the page, as each view asks them. */

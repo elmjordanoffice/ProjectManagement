@@ -8,11 +8,12 @@ import { View } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { Side } from '@almodeer/domain';
 import { contractPageWords, formatNumber, interpolate, joinList, pluralise, slipDay, type Locale } from '@almodeer/i18n';
-import { Act, Acts, Choices, Field, Go, Heading, Lands, NotSaved, Panel, Quote, SourceLink, useLook, usePage, useRest, useTell, Words, type Source } from '../kit';
+import { Act, Acts, Band, Choices, Field, Go, Heading, Lands, NotSaved, Panel, SourceLink, useLook, useRest, useTell, Words, type Source } from '../kit';
 import { errorCode, useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
-import { clauseSource } from './clauses';
-import { byDay, nameIn, wordsOf, type Written, type WrittenDay, type WrittenPlace } from './written';
+import { DATE_WIDTH, inDocument, InItsWords, useBeside, type SourceOf } from './InItsWords';
+import { OpenDates, SaidDate, type SaysDate } from './OpenDates';
+import { byDay, nameIn, openWords, waitingOf, type OpenDate, type Written, type WrittenDay } from './written';
 import { useRefreshContract } from './useContract';
 
 /** They are read from the files' words alone, so they are there as soon as those are. */
@@ -20,16 +21,6 @@ export function useWritten(on: boolean) {
   const trpc = useTRPC();
   const { project } = useSession();
   return useQuery(trpc.reading.written.queryOptions({ projectId: project?.id ?? '' }, { enabled: on && !!project }));
-}
-
-const sourceOf = (locale: Locale, p: WrittenPlace): Source | null => clauseSource(locale, wordsOf(p));
-
-/** A sentence with its date set apart and held on one line, and the clause it stands in. */
-function InItsWords({ place }: { place: WrittenPlace }) {
-  const { locale } = useLook();
-  const source = sourceOf(locale, place);
-  const { sentence, day, language, cut } = place;
-  return <Quote of={{ before: `${cut[0] ? '…\u00a0' : ''}${sentence.slice(0, day[0])}`, key: sentence.slice(...day).replace(/\s/g, '\u00a0'), after: `${sentence.slice(day[1])}${cut[1] ? '\u00a0…' : ''}`, language }} {...(source ? { source } : {})} />;
 }
 
 /** A line with each of its sources pressed where it is named. */
@@ -43,18 +34,21 @@ function pressed(line: string, sources: readonly Source[]): ReactNode[] {
   return [...parts, rest];
 }
 
-/** Under "The contract names 10 dates": which of them is next, and that nobody has added a word. */
-export function nextWords(locale: Locale, today: string, days: readonly WrittenDay[]): string {
+/** Under "The contract names 10 dates": what of them is still open, which is next, and that nobody has added a word. */
+export function nextWords(locale: Locale, today: string, written: Pick<Written, 'days' | 'open'>, sourceOf: SourceOf = inDocument): string {
   const w = contractPageWords(locale).written;
-  const next = byDay(days, today).coming[0];
-  if (!next) return `${w.allPassed} ${w.copied}`;
-  const clause = sourceOf(locale, next.places[0]!)?.label;
-  const date = slipDay({ locale, today }, next.on);
-  return `${clause ? interpolate(w.next, { date, clause }) : interpolate(w.nextBare, { date })} ${w.copied}`;
+  const open = openWords(locale, waitingOf(written));
+  const next = byDay(written.days, today).coming[0];
+  // One that is open may come before the next that is certain.
+  const [withClause, bare] = open.length ? [w.open.next, w.open.nextBare] : [w.next, w.nextBare];
+  const clause = next ? sourceOf(locale, next.places[0]!)?.label : null;
+  const date = next ? slipDay({ locale, today }, next.on) : '';
+  const then = next ? (clause ? interpolate(withClause, { date, clause }) : interpolate(bare, { date })) : written.days.length ? (open.length ? null : w.allPassed) : w.open.none;
+  return [...open, then, w.copied].filter(Boolean).join(' ');
 }
 
 /** The dates that weren't converted are said, never passed over. */
-function Hijri({ places }: { places: Written['hijri'] }) {
+function Hijri({ places, sourceOf }: { places: Written['hijri']; sourceOf: SourceOf }) {
   const { locale } = useLook();
   const w = contractPageWords(locale).written;
   if (!places.length) return null;
@@ -66,24 +60,27 @@ function Hijri({ places }: { places: Written['hijri'] }) {
   );
 }
 
-/** The dates in the order they come, and under them those that have passed. */
-export function WrittenDates({ written, today }: { written: Written; today: string }) {
+/** The dates that the contract leaves open, then the others in the order they come, and under them those that have passed. `says` is how one is said, where the reader may. */
+export function WrittenDates({ written, today, sourceOf = inDocument, says = null }: { written: Written; today: string; sourceOf?: SourceOf; says?: SaysDate | null }) {
   const { locale, layout } = useLook();
   const w = contractPageWords(locale).written;
   const [all, setAll] = useState(false);
   const rest = useRest();
   const { coming, passed } = byDay(written.days, today);
-  const most = layout === 'phone' ? 4 : 8;
+  // Two or three more are shown with the rest: a button for them would be as tall as they are.
+  const some = layout === 'phone' ? 4 : 8;
+  const most = written.days.length <= some + (layout === 'phone' ? 1 : 3) ? written.days.length : some;
   const first = all ? coming : coming.slice(0, most);
   const last = all ? passed : passed.slice(0, Math.max(0, most - first.length));
   return (
     <View>
       <Heading>{w.title}</Heading>
-      <Days days={first} today={today} />
+      <OpenDates open={waitingOf(written)} today={today} sourceOf={sourceOf} says={says} goesOn={written.days.length > 0} />
+      <Days days={first} {...{ open: written.open, today, sourceOf, says }} />
       {last.length ? (
         <View style={{ marginTop: 28 }}>
           <Heading size="name">{w.passed}</Heading>
-          <Days days={last} today={today} />
+          <Days days={last} {...{ open: written.open, today, sourceOf, says }} />
         </View>
       ) : null}
       {first.length + last.length < written.days.length ? (
@@ -93,29 +90,61 @@ export function WrittenDates({ written, today }: { written: Written; today: stri
           </Act>
         </View>
       ) : null}
-      <Hijri places={written.hijri} />
+      <Hijri places={written.hijri} sourceOf={sourceOf} />
     </View>
   );
 }
 
-function Days({ days, today }: { days: readonly WrittenDay[]; today: string }) {
-  const { c, locale, scale } = useLook();
-  const { width } = usePage();
+/**
+ * The dates that the contract leaves open, where its others don't stand: those that wait, and those said on this visit, which can still
+ * be said differently. `except`: those that stand somewhere else on the page. `band`: they have a band and a name of their own.
+ */
+export function LeftOpen({ written, today, says, except = () => false, band = false }: { written: Written; today: string; says: SaysDate | null; except?: (date: OpenDate) => boolean; band?: boolean }) {
+  const { locale } = useLook();
+  const [seen, setSeen] = useState<readonly string[]>([]);
+  const those = written.open.filter((d) => !except(d));
+  const waiting = waitingOf({ open: those });
+  const unseen = waiting.filter((d) => !seen.includes(d.written));
+  if (unseen.length) setSeen([...seen, ...unseen.map((d) => d.written)]);
+  const said = those.filter((d) => d.on && seen.includes(d.written));
+  if (!waiting.length && !said.length) return null;
+  const rows = (
+    <>
+      <OpenDates open={waiting} today={today} sourceOf={inDocument} says={says} goesOn={said.length > 0} />
+      {said.length ? <Days days={written.days.filter((day) => said.some((d) => d.on === day.on))} {...{ open: said, today, sourceOf: inDocument, says }} /> : null}
+    </>
+  );
+  if (!band) return rows;
+  return (
+    <Band ground="quiet">
+      <Heading>{contractPageWords(locale).written.open.title}</Heading>
+      {rows}
+    </Band>
+  );
+}
+
+function Days({ days, open, today, sourceOf, says }: { days: readonly WrittenDay[]; open: Written['open']; today: string; sourceOf: SourceOf; says: SaysDate | null }) {
+  const { c, locale } = useLook();
   const w = contractPageWords(locale).written;
-  const beside = width >= 640 && scale < 1.5;
+  const beside = useBeside();
   return (
     <View role="list" style={{ marginTop: 6 }}>
       {days.map((d, i) => {
         const [place, ...others] = d.places;
         // Each clause once: the same day may stand in it twice.
+        const answered = says ? open.find((o) => o.on === d.on) : undefined;
         const also = [...new Map(others.flatMap((p) => sourceOf(locale, p) ?? []).map((s) => [s.label, s])).values()];
         return (
           <Lands key={d.on} at={`written:${d.on}`} role="listitem" style={[{ paddingVertical: 14, borderTopWidth: i ? 1 : 0, borderColor: c.hair }, beside ? { flexDirection: 'row', columnGap: 28 } : { gap: 4 }]}>
-            <Words weight="600" figures piece style={beside ? { width: 150 } : null}>
+            <Words weight="600" figures piece style={beside ? { width: DATE_WIDTH } : null}>
               {slipDay({ locale, today }, d.on)}
             </Words>
             <View style={beside ? { flex: 1, minWidth: 0, gap: 2 } : { gap: 2 }}>
-              <InItsWords place={place!} />
+              {says && answered ? (
+                <SaidDate key={`${answered.written} ${answered.on}`} place={place!} of={answered} {...{ today, sourceOf, says }} />
+              ) : (
+                <InItsWords place={place!} sourceOf={sourceOf} />
+              )}
               {also.length ? (
                 <Words as="note" tone="mute">
                   {pressed(interpolate(w.also, { clause: joinList(locale, also.map((s) => s.label)) }), also)}

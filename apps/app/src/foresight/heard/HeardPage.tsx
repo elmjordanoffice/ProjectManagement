@@ -9,6 +9,8 @@ import { Silence } from '../../drawings';
 import { Brought } from '../../drafts/Brought';
 import { useForm } from '../../drafts/useDraft';
 import { Act, Acts, Answers, Band, Brief, DatedRow, DayField, Done, Field, Go, Heading, LargeThing, Loading, NotLoaded, NotSaved, Reason, Row, Rows, Second, useInFrame, useLanding, useLook, usePage, usePlace, Words, type Press } from '../../kit';
+import { useRealWidth } from '../../kit/tiles/useRealWidth';
+import { useGrowth } from '../../kit/useGrowth';
 import { enteredDay } from '../../lib/dates';
 import { errorCode } from '../../lib/trpc';
 import { useTaskSheet } from '../../plan/TaskSheet';
@@ -230,14 +232,17 @@ function Matter({ silent, at, page, leads, level }: { silent: Silent; at: number
 function Head({ line, under: { kind, thing, note }, level }: { line: NotHeardLine; under: ReturnType<typeof underName>; level: number }) {
   const { c, layout, letters, scale } = useLook();
   const across = (layout === 'phone' ? 40 : 56) * Math.min(scale, 1.4);
+  const { width, wide, pad } = usePage();
+  const { width: room, ...measured } = useRealWidth(Math.floor((wide ? width / 2 : width) - pad * 2 - across - 14));
+  const grows = useGrowth(room, [{ words: line.name, as: 'name' }]);
   return (
     // As tall as the one beside it, so that the days of both stand on one line.
     <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 14, minHeight: letters('name').lineHeight + level * letters('note').lineHeight }}>
       <View style={{ width: across, height: across, borderRadius: corners.full, backgroundColor: c.quiet, alignItems: 'center', justifyContent: 'center' }}>
         <Icon icon={ICONS[line.kind]} size={across * 0.42} color={c.ink} />
       </View>
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Words as="name" heading={2} landing record="longer">
+      <View {...measured} style={{ flex: 1, minWidth: 0 }}>
+        <Words as="name" heading={2} landing record="longer" grows={grows}>
           {line.name}
         </Words>
         {kind ? (

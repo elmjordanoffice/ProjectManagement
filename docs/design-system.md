@@ -181,7 +181,7 @@ Rules:
 | 700 to 1099 | Tablet: the sidebar as a labelled rail (96 wide, with search, the four spaces and Deputy, each captioned) that expands over the content, one or two columns, the Deputy panel as a sheet, opened from Deputy in the rail. Held upright (taller than wide) the Project plan opens as the outline, with an Outline and Timeline switch in its header that is remembered for each way of holding it (UX-53) |
 | 1100 and above | Desktop: floating sidebar (264, or a 96 icon rail with captions), every list and working page in one column up to 1320 wide, Deputy panel (360) that can be closed |
 
-**Page widths** (UX-61). Every list and working page sits in one column, up to 1320 wide. A page made for reading is narrower: a plan of the plan set with its second opinion (1240), a contract (1080) and a meeting brief (960). A narrower page starts at the column's start edge, not in the middle, so titles start at one place as a person moves between pages, and the path line above the title starts there too. The Project plan runs the full width with the same side margin.
+**Page widths** (UX-61). Every list and working page sits in one column, up to 1320 wide. A page made for reading is narrower: a plan of the plan set with its second opinion (1240) and a contract (1080). A narrower page starts at the column's start edge, not in the middle, so titles start at one place as a person moves between pages, and the path line above the title starts there too. The Project plan runs the full width with the same side margin.
 
 **Touch.** Control sizes follow the pointer, not the width (UX-35, UX-53): on a phone, and on any screen whose main pointer is coarse (a tablet, or a touch laptop), buttons, icon buttons, segmented controls, filter buttons, chips, tick boxes and the plan's fold buttons are at least 44 by 44, and the toolbar shows the names of its key buttons (Add task, Undo, Today, Show, More) with the rarer ones in More. With a mouse on the same width they keep their pointer sizes.
 
@@ -916,8 +916,10 @@ These bind every page, in both appearances, before anything about its looks:
 5. **Words:** 15 points for text, 17 for a tile's name, never under 13 (12 only for tab names, key hints and initials). No light weight under 40 points.
 6. **One dark tile and one orange action a page.** On Today it holds the one thing in hand, in a place whose height never changes, so that the orange button lies under the thumb each time. What is answered leaves it, and the next thing grows into it (`docs/one-today.md` section 5.3).
    - No tile is ever drawn empty, and what stays never fades: only what was answered goes. What stays travels to its new place with its words, and what is new comes in where it will stand.
+   - Whatever moves is one box in every frame. It has one ground, up to all four of its edges at every size, and turns from light to dark, or back, once and as a whole in the first third of its way. Its words lie inside it: those that both looks have go with it, and those that have no room yet come when it has its size. No word is cut at an edge, stands on two grounds or is read through another.
+   - It goes the shortest way. One that would have to cross another comes up in its own place instead, and what goes from over it uncovers it, so no place beside the dark tile is empty meanwhile.
    - All of it is over within 350 ms and can be interrupted. The next thing can be read at once and takes a press as soon as that can't be the second half of the last one. With less motion the page is at once what it is.
-   - `apps/app/src/today/hand/passing.ts` draws it, and `sheet/hands.ts` in `apps/e2e` holds it.
+   - `apps/app/src/today/hand/passing.ts` draws it, and `sheet/hands.ts` in `apps/e2e` holds it. `sheet/boxes.ts` looks at every frame for a box that isn't whole.
 7. **On the phone** the page's first action is whole and above the tab bar in Safari's own window (390 by 664, and 375 by 553), in both languages. `pnpm keys` in `apps/e2e` measures it on every page named in `TILE_PAGES` (`sheet/keys.ts`), and a finger's five points on the action must meet nothing else.
 
 ### 15.2 Light
@@ -944,7 +946,7 @@ The second line of a tile is #5D5D66 on every tone, 5.0:1 or more.
 
 ### 15.4 The grid
 
-A page is as wide as its window allows, to 1120. A window wider than 1680 gives it more, point for point, to 1280: at 1360 what a row says at its two ends no longer read as one. It stands in the middle of its room there, and from 1840 on it starts where the pages start that fill their window, so that going from Plan to the Schedule moves nothing. A paper, a text and a tool that fills its window keep their own widths. Its tiles stand by the width they really get, not by the window's: twelve columns from 900, six from 560, a phone's two below. The reader's text size counts as width taken away, so at 200% a desktop's page stands as a tablet's does.
+A page is as wide as its window allows, to 1120. A window wider than 1680 gives it more, point for point, to 1280: at 1360 what a row says at its two ends no longer read as one. It stands in the middle of its room there, and from 1840 on it starts where the pages start that fill their window, so that going from Plan to the Schedule moves nothing. A paper, a text and a tool that fills its window keep their own widths. A paper starts at the edge its page's name starts at, and stands in the middle of its row, with its outline and its notes, once 200 or more would be left empty beside them. Its tiles stand by the width they really get, not by the window's: twelve columns from 900, six from 560, a phone's two below. The reader's text size counts as width taken away, so at 200% a desktop's page stands as a tablet's does.
 
 | Size | Of twelve | Of six | On a phone |
 |---|---|---|---|

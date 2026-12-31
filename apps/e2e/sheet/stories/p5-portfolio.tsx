@@ -50,6 +50,9 @@ const shelf: Archived = {
 };
 const archive = (answer: unknown) => page({ 'retention.archived': answer, 'archive.restoreSheet': archived.restore }, { view: 'archived' });
 
+/** Before the first project: the sidebar has none to list either. */
+const none = (access: object) => page({ 'portfolio.list': list([]), 'projects.list': [], 'newProject.access': access });
+
 const stories: Stories = {
   risk: page({}),
   lead: page({}, {}, noura),
@@ -60,8 +63,8 @@ const stories: Stories = {
   unplanned: of(list([WADI, past])),
   track: of(list([WADI, { ...WADI, id: 'two', name: 'Jazan stock counts', client: 'Jazan Pharmacies' }])),
   done: of(list([LAB])),
-  empty: of(list([])),
-  'empty-told': page({ 'portfolio.list': list([]), 'newProject.access': { canCreate: false } }),
+  empty: none({ canCreate: true, namesManager: true, contractWaits: false, today: '2027-03-10' }),
+  'empty-told': none({ canCreate: false }),
   open: page({}, { view: 'open' }),
   'open-many': of(many, { view: 'open' }),
   archived: archive(shelf),

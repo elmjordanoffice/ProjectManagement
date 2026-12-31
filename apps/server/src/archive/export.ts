@@ -154,7 +154,9 @@ export async function buildArchiveExport(
     return exportLanguages(written).includes(lang) ? lang : written;
   };
   const outgoingName = (r: ArchiveItemRow) => {
-    const label = interpolate((m.outgoingLabels as Record<string, string>)[r.sub_kind ?? ''] ?? '{n}', { n: r.label ?? '' });
+    // A payment request by the name its own paper has.
+    const named: Record<string, string> = { ...m.outgoingLabels, payment_request: messages(lang).outgoingDoc.paymentRequest };
+    const label = interpolate(named[r.sub_kind ?? ''] ?? '{n}', { n: r.label ?? '', number: r.label ?? '' });
     return r.title ? `${label}: ${r.title}` : label;
   };
   for (const r of rows) {

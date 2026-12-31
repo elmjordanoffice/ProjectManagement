@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useContext, useEffect, type ReactNode } from 'react';
 import { View, type DimensionValue } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { partsWords } from '@almodeer/i18n';
@@ -10,6 +10,7 @@ import { edge } from '../edge';
 import type { Way } from '../hand';
 import { useLongWait } from '../longWait';
 import { useLook } from '../look';
+import { SheetContext } from '../Paper';
 import { Target } from '../Target';
 import { useInTile } from '../tiles/look';
 import { Words } from '../Words';
@@ -20,8 +21,12 @@ import { Warning } from './Warning';
 
 const breath = { from: { opacity: 0.6 }, to: { opacity: 1 } };
 
-/** On a tile, so the page over it has its heading already. */
-const useUnderHeading = () => (useInTile()?.within ?? 'ground') !== 'ground';
+/** On a tile, or on a sheet under its page's own name, so there is a heading over it already. */
+function useUnderHeading(): boolean {
+  const tile = useInTile();
+  const sheet = useContext(SheetContext);
+  return (tile?.within ?? 'ground') !== 'ground' || sheet?.title === 2;
+}
 
 /** Blocks the size of what is coming, so nothing moves when it is there. What a page says in large stands over its tiles, so on one no room is kept for it. */
 export function Loading({ blocks: all }: LoadingProps) {

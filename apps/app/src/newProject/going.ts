@@ -1,28 +1,32 @@
 /**
- * A project that has been asked for (docs/delivery-and-agile.md section 4.2). Its invitations and its files follow it one by one,
- * which can take a while, and it goes on when its page is left: it is kept here, so whoever comes back finds it as it stands, and
- * a page that is open shows what came of it. Kept while the app is open, as the files of its draft are.
+ * A project that has been asked for (docs/delivery-and-agile.md section 4.2). It goes on when its page is left: it is kept here, so
+ * whoever comes back finds it as it stands, and a page that is open shows what came of it. Kept while the app is open.
  */
 import { useEffect, useSyncExternalStore } from 'react';
-import { holds } from '../lib/renew';
-import type { Draft, Form } from './draft';
+import type { Draft } from './draft';
+import type { KeptContract } from './kept';
 import type { Made } from './project';
 import type { SoFarFacts } from './SoFar';
 
-/** What was started, as it was sent. */
-export interface Started {
+/** What was started for somebody else to manage, as it was sent. */
+export interface Started extends Pick<SoFarFacts, 'form' | 'way' | 'manager'> {
   made: Made;
-  form: Form;
-  way: SoFarFacts['way'];
-  sprints: boolean;
-  manager: SoFarFacts['manager'];
+  /** Its contract went with it. */
+  contract: boolean;
+}
+
+/** What was sent: once the project exists there is no draft of it any more, and its contract is no longer the person's own. */
+export interface Sent {
+  draft: Draft;
+  kept: KeptContract | null;
 }
 
 export type Going =
-  /** On its way, with the draft as it was sent: once the project exists there is no draft of it any more. */
-  | { state: 'going'; draft: Draft }
+  | ({ state: 'going' } & Sent)
+  /** The project is there, and its own page opens. */
+  | ({ state: 'opens' } & Sent)
   | { state: 'refused'; error: unknown }
-  | { state: 'started'; started: Started };
+  | { state: 'theirs'; started: Started };
 
 const all = new Map<string, Going>();
 const pages = new Map<string, number>();
@@ -34,6 +38,12 @@ const listen = (changed: () => void) => {
 };
 
 export const goingOf = (key: string): Going | undefined => all.get(key);
+
+/** What was sent for the draft of this key, while its page still shows it. */
+export const sentOf = (key: string): Sent | null => {
+  const going = goingOf(key);
+  return going && 'draft' in going ? going : null;
+};
 
 /** Keeps how it stands, by the key of its draft; with null forgets it. */
 export function keepGoing(key: string, going: Going | null): void {
@@ -59,12 +69,3 @@ export function useGoing(key: string): Going | undefined {
   useEffect(() => watch(key), [key]);
   return useSyncExternalStore(listen, () => goingOf(key), () => undefined);
 }
-
-/** What did not follow the project: files by their names, and people whose invitation wasn't made. */
-export const leftOf = ({ notUploaded, notInvited }: Made): { files: string[]; people: string[] } => ({
-  files: notUploaded.map(({ name }) => name),
-  people: notInvited.map(({ name }) => name),
-});
-
-// What was left out is known here alone until it is tried again.
-holds(() => [...all.values()].some((going) => going.state === 'started' && Object.values(leftOf(going.started.made)).some((names) => names.length > 0)));

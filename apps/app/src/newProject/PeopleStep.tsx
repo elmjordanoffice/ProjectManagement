@@ -8,9 +8,10 @@ import { LEVEL } from '../kit/parts/Buttons';
 import { Warning } from '../kit/parts/Warning';
 import { useSession } from '../state/session';
 import { faceOf } from '../today/faces';
+import { nextKey } from './choose';
 import { peopleProblems, PERSON_ROLES, sideOfRole, type PersonRole, type PersonRow } from './form';
 import { PersonPanel, problemWords } from './PersonPanel';
-import { nextKey, useStart } from './start';
+import { useStart } from './start';
 import { APART, Out, Word } from './Word';
 
 type Side = ReturnType<typeof sideOfRole>;
@@ -77,8 +78,8 @@ export function PeopleStep() {
 
 function HandsOver() {
   const { locale } = useLook();
-  const { w } = useStart();
-  return <Words>{interpolate(w.people.handsOver, { name: personName(locale, useManager().name) })}</Words>;
+  const { w, hasContract } = useStart();
+  return <Words>{interpolate(hasContract ? w.people.handsContract : w.people.handsOver, { name: personName(locale, useManager().name) })}</Words>;
 }
 
 /** Whether the client plans the sprints with us. */

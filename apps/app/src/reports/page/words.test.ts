@@ -4,7 +4,7 @@ import { leadOf, type Reports } from './compose';
 import { answerDay, dayCard, reportsTitle, sentToYou, toAnswer, type Paper } from './words';
 
 const row = (id: string, over: Partial<ReportListRow> = {}): ReportListRow => ({ id, title: id, kind: 'client_progress', audience: 'client', party: 'Qamar', period: { from: '2027-01-10', to: '2027-03-10' }, status: 'draft', ruleId: null, occursOn: null, sentOn: null, sentBy: null, recipients: [], late: false, sharedByLink: false, approvalMatches: false, ...over });
-const rule = (over: Partial<ReportRule>): ReportRule => ({ id: 'r', version: 1, label: 'r', kind: 'client_progress', party: 'Qamar', next: null, nextReportId: null, late: [], skipped: false, ...over });
+const rule = (over: Partial<ReportRule>): ReportRule => ({ id: 'r', version: 1, label: 'r', kind: 'client_progress', party: 'Qamar', partyId: 'p1', next: null, nextReportId: null, late: [], skipped: false, ...over });
 const plain = (words: string) => words.replaceAll('\u00a0', ' ').replace(/[\u2060\u2066-\u2069]/g, '');
 
 describe('what is said of the project’s reports', () => {

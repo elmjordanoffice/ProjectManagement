@@ -2,6 +2,7 @@
 import { plansPageWords } from '@almodeer/i18n';
 import { stageOf } from '../contract/reading';
 import { useStartReading } from '../contract/useContract';
+import { waitingOf } from '../contract/written';
 import { useWritten } from '../contract/WrittenDates';
 import { Go, NotSaved, useLook } from '../kit';
 import { useDocuments, useReadingState } from '../screens/hooks';
@@ -24,7 +25,7 @@ export function useFirstFact(needed: boolean, deputy: boolean) {
           deputy,
           toCheck: counts?.proposed ?? 0,
           leftOut: counts?.rejected ?? 0,
-          dates: written.data && !reading.data.documents.pending ? written.data.days.filter((d) => !d.said).length : null,
+          dates: written.data && !reading.data.documents.pending ? written.data.days.filter((d) => !d.said).length + waitingOf(written.data).length : null,
         })
       : null;
   return { is, asked: needed ? [documents, reading] : [] };

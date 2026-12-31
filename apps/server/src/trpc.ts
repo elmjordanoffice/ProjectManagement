@@ -61,6 +61,7 @@ const NAMED_REFUSALS = new Set<string>([
   // New projects, how the work runs and the organisation's members (migrations 0041 to 0043).
   'codeTaken',
   'managerNotMember',
+  'filesChanged',
   'templateApproach',
   'conversionNeeded',
   'badLines',

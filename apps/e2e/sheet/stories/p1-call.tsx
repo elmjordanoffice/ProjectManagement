@@ -50,7 +50,7 @@ function onCall(start: CallBrief, over: Answers = {}): Answers {
   };
 }
 
-const page = (answers: Answers, id = 'call') => served({ at: `/today/brief/${id}`, params: { id }, answers }, BriefPage);
+const page = (answers: Answers, id = 'call', half?: 'table') => served({ at: `/today/brief/${id}`, params: { id, ...(half ? { half } : {}) }, answers }, BriefPage);
 const [approval, dates] = call.questions;
 
 const LONG = 'Integrate the appointment, prescription and test-result services with the hospital information system of every one of the seven branches and their laboratories';
@@ -67,7 +67,8 @@ const waiting: CallTopics['delivered'] = [
   { taskId: call.weOwe[0]!.id, name: call.weOwe[0]!.name, on: asked.on, asked },
 ];
 
-const meeting = said['briefs.get'];
+/** The meeting's brief as the server gives it: with the questions the call asks as the answers to bring back. */
+const meeting: Meeting = { ...said['briefs.get'], bringBack: { questions: call.questions, decisions: [] }, earliest: null };
 const issues: Meeting['sections']['decisions'] = [
   { ref: 'D1', source: 'finding', findingId: 'f1', kind: 'contradiction', severity: 'high', title: 'Two dates for the testing release' },
   { ref: 'D2', source: 'finding', findingId: 'f2', kind: 'gap', severity: 'medium', title: 'Annex A is mentioned but is not here' },
@@ -77,7 +78,21 @@ const asks: Meeting['sheet']['asks'] = {
   ours: [{ id: 'o2', description: 'The Supplier reports on progress in writing.', dueRule: 'every month', clause: '6.2' }],
   theirs: [{ id: 'o1', description: 'The Client reviews each deliverable and answers in writing.', dueRule: 'within ten working days of delivery', clause: '7.1' }],
 };
-const full: Meeting = { ...meeting, sheet: { ...meeting.sheet, asks }, sections: { ...meeting.sections, decisions: issues }, more: { ...meeting.more, waiting: 2 } };
+const full: Meeting = { ...meeting, sheet: { ...meeting.sheet, asks }, more: { ...meeting.more, waiting: 2 } };
+/** The earliest day the plan has for the prototype, which is late. */
+const prototypeOn = alone.reviews.flatMap((r) => r.after).find((late) => late.name.startsWith('UX design'))?.finish ?? null;
+const byRule = (ref: string, rule: 'owed_late' | 'owed_at_risk' | 'they_block' | 'open_issue'): Meeting['topic'] => ({ by: 'rule', ref, rule, deputyFailed: false });
+/** What the contract dates and is late, so the day may be said to them. */
+const dated: Meeting = {
+  ...full,
+  sections: { ...full.sections, owe: full.sections.owe.map((i) => (i.source === 'commitment' && i.name === 'Solution design accepted' ? { ...i, delivered: null, overdue: true, reasons: ['overdue' as const] } : i)) },
+  topic: byRule('O1', 'owed_late'),
+  canChoose: false,
+  deputyAvailable: false,
+  earliest: '2027-04-04',
+};
+const NOTHING = { waiting: [], owe: [], theyOwe: [], decisions: [] };
+const nobody: Meeting['sheet'] = { weOwe: [], theyOwe: [], asks: { ours: [], theirs: [] }, until: null };
 
 const day = page(onCall(call));
 /** Two were answered earlier today, on another device. */
@@ -116,26 +131,51 @@ const long = page(
 const loading = page({ ...today, 'briefs.forCall': undefined });
 const failed = page({ ...today, 'briefs.forCall': new Refused('INTERNAL_SERVER_ERROR') });
 
-const met = (brief: Meeting | Refused | undefined) => page({ ...today, 'briefs.get': brief, 'briefs.delete': { ok: true } }, meeting.id);
+const met = (brief: Meeting | Refused | undefined, half?: 'table') => page({ ...today, 'briefs.get': brief, 'briefs.delete': { ok: true } }, meeting.id, half);
 const other = met(full);
-const owed = met({ ...full, sheet: { ...full.sheet, weOwe: askedFor(full.sheet.weOwe) } });
-const rule = met({ ...full, title: 'Steering committee', topic: { by: 'rule', ref: 'W2', rule: 'owed_late', deputyFailed: false }, canChoose: true });
+const table = met(full, 'table');
+const owed = met({ ...full, sheet: { ...full.sheet, weOwe: askedFor(full.sheet.weOwe) } }, 'table');
+const rule = met({ ...full, title: 'Steering committee', topic: byRule('W2', 'owed_late'), earliest: prototypeOn });
+const late = met(dated);
+const theirs = met({ ...full, topic: byRule('T2', 'they_block'), earliest: null });
+const longTopic = met({ ...dated, sections: { ...dated.sections, owe: dated.sections.owe.map((i) => (i.source === 'commitment' && i.ref === 'O1' ? { ...i, name: LONG } : i)) } });
+/** What Deputy chose was finished since. */
+const settled = met({ ...full, topic: { by: 'deputy', state: 'chosen', ref: null, why: 'It is late.', opening: 'Shall we start here?', outOfDate: true, handWritten: false } });
 const choosing = met({ ...full, topic: { by: 'deputy', state: 'working' }, canChoose: false });
 /** With the team, whose own work comes first, each piece with its owner. */
-const team = met({
+const ofTeam: Meeting = {
   ...full,
   with: 'team',
   partyId: null,
   who: [],
+  topic: byRule('W2', 'owed_late'),
+  earliest: prototypeOn,
+  bringBack: { questions: [], decisions: [] },
+  sections: { ...full.sections, decisions: issues },
   sheet: {
     weOwe: meeting.sheet.theyOwe.slice(-1).map((o) => ({ ...o, owners: ['Salma Rahman'] })),
     theyOwe: meeting.sections.waiting.flatMap((i) => (i.source === 'commitment' && i.overdue ? [{ kind: 'task' as const, id: i.taskId, name: i.name, label: null, on: i.due, other: null, from: { kind: 'schedule' as const }, owners: i.owners }] : [])).sort((a, b) => a.on.localeCompare(b.on)),
     asks: { ours: [], theirs: [] },
     until: '2027-03-24',
   },
+};
+const team = met(ofTeam);
+const teamTable = met(ofTeam, 'table');
+/** With the sponsor, whose decisions are what to come back with. */
+const sponsor = met({
+  ...full,
+  with: 'sponsor',
+  partyId: null,
+  who: ['Omar Saleh'],
+  topic: byRule('D1', 'open_issue'),
+  earliest: null,
+  sections: { ...full.sections, theyOwe: [], decisions: issues },
+  bringBack: { questions: [], decisions: [{ id: 'd1', question: 'Who pays for the second data centre?', decideBy: '2027-03-18' }, { id: 'd2', question: 'Do we train forty staff at once or in two groups?', decideBy: null }] },
 });
-const quiet = met({ ...full, topic: null, sheet: { weOwe: [], theyOwe: [], asks: { ours: [], theirs: [] }, until: null }, sections: { waiting: [], owe: [], theyOwe: [], decisions: [] }, more: { waiting: 0, owe: 0, theyOwe: 0, decisions: 0 } });
+const empty: Meeting = { ...full, topic: null, bringBack: { questions: [], decisions: [] }, sheet: nobody, sections: NOTHING, more: { waiting: 0, owe: 0, theyOwe: 0, decisions: 0 } };
+const quiet = met(empty);
+const quietTable = met(empty, 'table');
 const gone = met(new Refused('NOT_FOUND', 404));
 const coming = met(undefined);
 
-export default { day, some, none, nothing, handed, long, loading, failed, other, owed, rule, choosing, team, quiet, gone, coming };
+export default { day, some, none, nothing, handed, long, loading, failed, other, table, owed, rule, late, theirs, longTopic, settled, choosing, team, teamTable, sponsor, quiet, quietTable, gone, coming };

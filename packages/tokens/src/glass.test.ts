@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Appearance } from './color';
 import { contrastRatio, over, parseColor } from './contrast';
-import { glassBend, glassEdges, glassFilter, glassRim, glassSheen, liquidGlass, litAction, stoneGround, type GlassKind } from './glass';
+import { glassBend, glassEdges, glassFilter, glassGround, glassRim, glassSheen, glassStep, liquidGlass, litAction, stoneGround, type GlassKind } from './glass';
 import { roles, rolesFor, type Role } from './roles';
 import { placeColours, placeEdge } from './tiles';
 
@@ -70,6 +70,25 @@ describe.each<Appearance>(['light', 'dark'])('liquid glass, %s', (appearance) =>
     it('lets the place you are in be read: its name is in ink', () => {
       for (const ground of grounds) expect(contrastRatio(c.ink, over(c.here, ground))).toBeGreaterThanOrEqual(4.5);
     });
+  });
+
+  it('parts a menu from the panel it opens from: in dark by a step of light, on which every word is still read', () => {
+    const plain = glassGround('panel', appearance);
+    expect(plain).toBe(`${glassSheen(appearance)}, ${recipe.panes.panel.tint}`);
+    expect(glassGround('side', appearance, 'panel')).toBe(glassGround('side', appearance));
+    const step = glassStep[appearance];
+    if (!step) return expect(glassGround('panel', appearance, 'panel')).toBe(plain);
+    expect(glassGround('panel', appearance, 'panel')).toContain(step);
+    const c = rolesFor(appearance, false, 'panel');
+    for (const under of beneath(appearance)) {
+      const panel = over(recipe.panes.panel.tint, evened(under, recipe));
+      const menu = over(step, over(recipe.panes.panel.tint, evened(panel, recipe)));
+      expect(contrastRatio(menu, panel)).toBeGreaterThanOrEqual(1.18);
+      for (const ground of [menu, over(glassSheen(appearance).match(/rgba\([^)]*\)/)![0], menu)]) {
+        for (const role of WORDS) expect(contrastRatio(c[role], ground), `${role} on ${ground}`).toBeGreaterThanOrEqual(4.5);
+        for (const role of LINES) expect(contrastRatio(c[role], ground), `${role} on ${ground}`).toBeGreaterThanOrEqual(3);
+      }
+    }
   });
 
   describe('in the phone apps, where nothing evens out what is behind, over black and over white', () => {

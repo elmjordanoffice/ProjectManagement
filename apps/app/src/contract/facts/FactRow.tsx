@@ -2,14 +2,17 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { byHandWords, contractPaperWords, factSaid, factsPageWords, formatDate, handSaid, interpolate, isolate, type FactSaid } from '@almodeer/i18n';
-import { Act, Done, Menu, NotSaved, Quote, Second, Tool, useLook, usePage, Words } from '../../kit';
+import { Act, Done, Menu, NotSaved, QuietWay, Quote, Second, Tool, useLook, usePage, Words } from '../../kit';
 import { fieldRows } from '../../screens/reading/fields';
 import { Icon } from '../../ui';
 import { DotsThreeIcon, WarningIcon } from '../../ui/icons';
 import { wordsOf } from '../paper/beside';
 import { Clause, citedAt, clauseHref } from '../clauses';
+import { TwoDays, useOtherDay, type SaysDate } from '../OpenDates';
 import { quotedIn } from '../quoted';
+import type { OpenDate } from '../written';
 import { asItem } from './FactPanels';
+import { waitsForItsDay } from './byKind';
 import type { Fact, Facts } from './useFacts';
 import { wasRead } from './wasRead';
 
@@ -18,6 +21,9 @@ export interface FactRowOf {
   today: string;
   facts: Facts;
   readOnly: boolean;
+  /** The figures that its day is written in, where they can be read two ways, and how that is said. */
+  figures: OpenDate | null;
+  says: SaysDate | null;
   /** What was said of it on this visit, which can be taken back where it stands. */
   now: string | null;
   /** Takes back what was said of it on this visit. */
@@ -77,7 +83,7 @@ function useWays({ fact, readOnly, onChange, onLeave, onReopen }: FactRowOf, nam
 
 /** A fact that waits: what was read, the file's own words beside it, and the two ways on. */
 export function OpenFact(of: FactRowOf) {
-  const { fact, today, facts, readOnly, onConfirm } = of;
+  const { fact, today, facts, readOnly, figures, says, onConfirm } = of;
   const { c, layout, locale, scale } = useLook();
   const { width } = usePage();
   const w = factsPageWords(locale);
@@ -89,7 +95,10 @@ export function OpenFact(of: FactRowOf) {
   const cited = fact.citations[0];
   const beside = width >= 760 && scale < 1.5;
   const quote = cited ? <Quote of={quotedIn(cited.passageText, cited.quote, cited.language, layout === 'phone' ? 70 : 110)} /> : null;
-  const confirm = readOnly ? null : fact.needsConfirmation ? (
+  const waits = waitsForItsDay(fact);
+  const other = useOtherDay(figures, today, readOnly ? null : says);
+  // Nothing is confirmed whose day nobody has said. Its two days stand under its words.
+  const confirm = readOnly || waits ? null : fact.needsConfirmation ? (
     <Second small waiting={facts.busy.includes(fact.id)} landing={`fact:${fact.id}`} onPress={onConfirm}>
       {paper.fact.confirm}
     </Second>
@@ -134,7 +143,13 @@ export function OpenFact(of: FactRowOf) {
           {cited ? (
             <Words>
               <Clause first at={citedAt(cited)} />
+              {other ? <> {<QuietWay {...other} />}</> : null}
             </Words>
+          ) : null}
+          {waits && figures && says && !readOnly ? (
+            <View style={{ marginTop: 12 }}>
+              <TwoDays of={figures} today={today} says={says} />
+            </View>
           ) : null}
         </View>
         {beside ? (

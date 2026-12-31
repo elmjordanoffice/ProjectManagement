@@ -2,20 +2,23 @@ import { openingOf } from '@almodeer/domain';
 import { LivePage } from '@/reports/paper/LivePage';
 import { ReportPage } from '@/reports/paper/ReportPage';
 import { LOGO } from '../answers/logo';
-import { as, links, live, lists, open, pages, project, rules, type Both, type Managed, type ReportPage as Served } from '../answers/reports';
+import { as, CLIENTS, links, live, lists, open, pages, project, rules, type Both, type Managed, type ReportPage as Served } from '../answers/reports';
+import type { AppRouterOutputs } from '@almodeer/server/router';
 import { Refused, served, type Answers } from '../served';
 
-const { draft, flagged, edited, hana, approved, sent, monthly, weekly, steering, sponsor, closure, salma, omar } = pages;
+const { draft, risk, flagged, edited, hana, approved, sent, monthly, weekly, steering, sponsor, closure, salma, omar } = pages;
 const page = (answers: Answers, params: Record<string, string> = {}) => served({ at: '/report/reports/r1', params: { id: 'r1', ...params }, answers: { ...project, 'reports.rules': rules, 'reports.list': ({ view }: { view: 'drafts' | 'sent' }) => lists.scheduled[view], ...answers } }, () => <ReportPage id="r1" />);
 /** The sheet opens with the words of the report. Without them it keeps what the rule says. */
 const opened = (was: Served, { words }: { words?: Managed['words'] }): Pick<Served, 'papers'> => ({
   papers: words ? was.papers.map((paper) => ({ ...paper, ...(words[paper.language]?.summary ? openingOf(words[paper.language]!.summary!.text) : null), points: words[paper.language]?.points.map((p) => p.text) ?? [] })) : was.papers,
 });
+/** What an opening leaves out: a day of ours that has passed. */
+const PASSED = [{ id: 'm2', name: 'Solution design accepted', due: '2027-03-07' }];
 /** The notes are in the reader's language, so each has its own answer. An opening given here says the day that has passed, unless it is `silent` on it. */
-const got = <P extends Served>(of: Both<P>, over: Partial<P> = {}, silent = !('words' in over)): Answers => ({
+const got = <P extends Served>(of: Both<P>, over: Partial<P> = {}, silent = false): Answers => ({
   'reports.get': ({ locale }: { locale: 'en' | 'ar' }) => {
     const was: Served = of[locale];
-    return { ...was, ended: {}, ...(was.view === 'manager' && !silent ? { notes: { ...was.notes, unsaid: {} } } : null), ...opened(was, over as Partial<Managed>), ...over };
+    return { ...was, ended: {}, ...(was.view === 'manager' ? { notes: { ...was.notes, unsaid: silent ? { en: PASSED, ar: PASSED } : {} } } : null), ...opened(was, over as Partial<Managed>), ...over };
   },
 });
 const words = (of: Both<Managed>, over: Partial<NonNullable<Managed['words']['en']>> | null) => ({ words: Object.fromEntries((['en', 'ar'] as const).map((l) => [l, over && of.en.words[l] ? { ...of.en.words[l], ...over } : null])) as Managed['words'] });
@@ -64,6 +67,11 @@ const again = (of: Both<Managed>, over: Partial<Managed> = {}): Answers => {
   const says = { en: 'Corrected on 10 March 2027. This version replaces the one of 3 March.', ar: 'نسخة مصحّحة في 10 مارس 2027، تحلّ محل نسخة 3 مارس.' };
   return { ...all, 'reports.get': (input: { locale: 'en' | 'ar' }) => { const was = read(input); return { ...was, papers: was.papers.map((p) => ({ ...p, corrected: says[p.language] })) }; } };
 };
+/** The project's dates have moved since it was approved, and nobody has it yet. */
+type Changed = NonNullable<AppRouterOutputs['reports']['since']>['facts'][number];
+const changed = (facts: { en: Changed[]; ar: Changed[] }): Answers => ({ 'reports.since': ({ locale }: { locale: 'en' | 'ar' }) => ({ mark: 'm1', facts: facts[locale] }) });
+const integration = { en: { id: 'dates:m3', how: 'changed', name: 'Integration complete', was: '30 April', now: '6 May' }, ar: { id: 'dates:m3', how: 'changed', name: 'Integration complete', was: '30 أبريل', now: '6 مايو' } } as const;
+const payment = { en: { id: 'payments:p1', how: 'new', name: 'Solution design accepted', was: null, now: 'SAR 540,000' }, ar: { id: 'payments:p1', how: 'new', name: 'Solution design accepted', was: null, now: '540,000 ريال' } } as const;
 const link = (answers: Answers) => served({ at: '/r/token', params: { token: 'token' }, outside: true, answers }, () => <LivePage token="token" />);
 const both = { 'reportDelivery.links': links.live };
 
@@ -76,6 +84,8 @@ export default {
   silent: page(got(draft, silent, true)),
   /** Pressing goes all the way: settle, approve, take it, mark it as sent. */
   course: page(course()),
+  /** A risk that is marked safe to share outside goes with it by default, which is said before it is approved. */
+  risk: page(got(risk, written(risk))),
   /** Something of ours is in it, and the opening was written before the records changed. */
   settle: page(got(flagged, written(flagged, { stale: true }))),
   edited: page(got(edited, written(edited))),
@@ -92,6 +102,12 @@ export default {
   reopened: page({ ...again(draft, { meanwhile: MEANWHILE }), 'reports.approve': { version: 4, title: draft.en.title } }),
   reopenedTwo: page(again(draft, { meanwhile: { ...MEANWHILE, links: [LINK, { id: 'l2', madeOn: '2027-03-05' }] } })),
   approvedAgain: page({ ...again(approved), ...both }),
+  /** The press for today's report found it approved already. */
+  again: page(got(approved, { ...written(approved), approvedOn: '2027-03-10' }), { asked: 'again' }),
+  since: page({ ...got(approved, written(approved)), ...changed({ en: [integration.en], ar: [integration.ar] }) }),
+  sinceMany: page({ ...got(approved, written(approved)), ...changed({ en: [integration.en, payment.en, { id: 'dates:m5', how: 'gone', name: 'User acceptance testing complete', was: '3 August', now: null }], ar: [integration.ar, payment.ar, { id: 'dates:m5', how: 'gone', name: 'User acceptance testing complete', was: '3 أغسطس', now: null }] }) }),
+  /** The project has two clients, so whom it is for can be changed too. */
+  companies: page(got(draft, { ...written(draft), setUp: { ...draft.en.setUp, companies: CLIENTS } })),
   approvedCo: page({ ...as({ myRole: 'co_manager' }), ...got(approved, { ...written(approved), actions: { ...approved.en.actions, deliver: false, reopen: false, cancel: false } }) }),
   stale: page(got(approved, { ...written(approved), approvalMatches: false })),
   sent: page({ ...got(sent, written(sent)), ...both }),

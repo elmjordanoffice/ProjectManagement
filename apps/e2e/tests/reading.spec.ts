@@ -38,7 +38,9 @@ test('before anybody has read the contract, its page answers with the dates it w
   await goLive.getByRole('button', { name: 'Clause 4.4', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Clause 4.4' }).getByRole('link', { name: 'Read it in the document' })).toBeVisible();
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Show all 10' }).click();
+  // All ten stand there at once: two more rows are no reason for a button.
+  await expect(page.getByRole('main').getByRole('listitem').filter({ hasText: /“.*\s202[67]/ })).toHaveCount(10);
+  await expect(page.getByRole('button', { name: /^Show all/ })).toHaveCount(0);
   await expect(page.getByRole('listitem').filter({ hasText: /This Services Agreement is made on 1\sDecember\s2026/ })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Have Deputy read it' })).toBeVisible();
 });
@@ -67,15 +69,22 @@ test('the project manager asks Deputy to read the documents and reviews what it 
   await expect((await fileRow(page, 'Annex B: delivery schedule')).getByRole('cell', { name: '6 to check', exact: true })).toBeVisible();
   await read.getByRole('link', { name: '33 facts to check', exact: true }).click();
 
-  // Every fact stands beside the words it was read from.
+  // The contract's own dates come first, on their line, with what each was read to be beside the words it was read from.
   await expectPage(page, 'Facts');
-  await expect(heading(page, '33 facts to check kind by kind')).toBeVisible();
-  const scope = page.getByRole('region', { name: 'Scope' }).getByRole('listitem');
+  await expect(heading(page, 'The contract names 10 dates')).toBeVisible();
+  await expect(page.getByRole('main').getByRole('button', { name: 'Confirm these 7 dates' })).toBeVisible();
+  // The rest waits folded, by kind, each with how much of it waits.
+  const kinds = page.getByRole('main').getByRole('region').getByRole('heading').getByRole('button');
+  await expect(kinds).toHaveText([/^Deliverables.*4 to check$/s, /^Payments.*6 to check$/s, /^Penalties.*1 to check$/s, /^Promises.*8 to check$/s, /^Scope.*4 to check$/s, /^Acceptance.*2 to check$/s]);
+  const inScope = page.getByRole('region', { name: 'Scope' });
+  const scope = inScope.getByRole('listitem');
+  await expect(scope).toHaveCount(0);
+  await inScope.getByRole('button', { name: /^Scope/ }).click();
   const design = scope.filter({ hasText: 'Design, build, test and deploy the patient portal' });
   await expect(design).toContainText('The Supplier shall design, build, test and deploy the Portal');
   await expect(design.getByRole('button', { name: 'Clause 2.1', exact: true })).toBeVisible();
   await design.getByRole('button', { name: /^Confirm: Design, build, test and deploy/ }).click();
-  await expect(heading(page, '32 facts to check kind by kind')).toBeVisible();
+  await expect(inScope.getByRole('button', { name: /^Scope.*3 to check/ })).toBeVisible();
   await expect(design).toContainText('Confirmed');
   await expect(design.getByRole('button', { name: /^Undo/ })).toBeVisible();
 
@@ -87,15 +96,16 @@ test('the project manager asks Deputy to read the documents and reviews what it 
   await leave.getByRole('radio', { name: 'It repeats another fact' }).click();
   await leave.getByRole('button', { name: 'Leave it out' }).click();
   await expect(leave).toBeHidden();
-  await expect(heading(page, '31 facts to check kind by kind')).toBeVisible();
+  await expect(inScope.getByRole('button', { name: /^Scope.*2 to check/ })).toBeVisible();
 
-  // The milestone whose date isn't in its quote says to look at both, and confirming its whole kind at once leaves it out.
-  const milestones = page.getByRole('region', { name: 'Milestones' });
-  const release = milestones.getByRole('listitem').filter({ has: page.getByRole('button', { name: /^More for this fact: .*M4 Release for user acceptance testing/ }) });
+  // The milestone whose date isn't in its quote says to look at both, and confirming the dates at once leaves it out.
+  const dated = page.getByRole('region', { name: 'Dates' });
+  const release = dated.getByRole('listitem').filter({ has: page.getByRole('button', { name: /^More for this fact: .*M4 Release for user acceptance testing/ }) });
   await expect(release).toContainText('M4 Release for user acceptance testing');
   await expect(release).toContainText('Its date isn’t in these words. Look at both before you confirm it.');
-  await expect(milestones.getByRole('listitem')).toHaveCount(7);
-  await expect(milestones.getByRole('button', { name: 'Confirm these 6' })).toBeVisible();
+  await expect(dated.getByRole('listitem')).toHaveCount(8);
+  await expect(dated.getByRole('listitem').first()).toContainText('Start Date');
+  await expect(dated.getByRole('listitem').last()).toContainText(drawn('Go-live'));
 
   // Correct it: the date as read is kept beside the correction.
   await release.getByRole('button', { name: /^More for this fact/ }).click();
@@ -107,11 +117,11 @@ test('the project manager asks Deputy to read the documents and reviews what it 
   await change.getByLabel('Date', { exact: true }).fill('2027-06-15');
   await change.getByRole('button', { name: 'Save' }).click();
   await expect(change).toBeHidden();
-  await expect(heading(page, '30 facts to check kind by kind')).toBeVisible();
-  const changed = milestones.getByRole('listitem').filter({ hasText: 'Changed and confirmed' });
+  const changed = dated.getByRole('listitem').filter({ hasText: 'Changed and confirmed' });
   await expect(changed).toContainText('M4 Release for user acceptance testing');
   await expect(changed).toContainText('15 June');
   await expect(changed).toContainText('Deputy read: 22 June 2027');
+  await expect(page.getByRole('main').getByRole('button', { name: 'Confirm these 7 dates' })).toBeVisible();
 
   // Issues: the two dates are settled on Contract, by one of those its clauses give.
   await openFromSidebar(page, 'Plan', 'Contract');
@@ -168,7 +178,7 @@ test('the project manager asks Deputy to read the documents and reviews what it 
 
 test('a cited passage opens the document at that passage', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/plan/documents/review');
-  const start = page.getByRole('region', { name: 'Milestones' }).getByRole('listitem').filter({ hasText: 'Start Date' });
+  const start = page.getByRole('region', { name: 'Dates' }).getByRole('listitem').filter({ hasText: 'Start Date' });
   // The clause opens on its own words, with the way to the document from there.
   await start.getByRole('button', { name: 'Clause 3.1', exact: true }).click();
   await page.getByRole('link', { name: 'Read it in the document' }).first().click();
@@ -208,10 +218,10 @@ test('when the facts or the points do not load, the page says so and tries again
   await expect(alert).toHaveCount(0);
   await page.goto('/plan/documents/review');
   await expect(alert).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByText(/Every fact|facts to check/)).toHaveCount(0);
+  await expect(page.getByText(/Every fact|facts to check|The contract names/)).toHaveCount(0);
   failing = [];
   await alert.getByRole('button', { name: 'Try again' }).click();
-  await expect(heading(page, /^\d+ facts to check kind by kind$/)).toBeVisible();
+  await expect(heading(page, 'The contract names 10 dates')).toBeVisible();
   await expect(alert).toHaveCount(0);
 });
 

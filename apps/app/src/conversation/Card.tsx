@@ -42,9 +42,8 @@ export function Card({ card }: { card: WaitingCard }) {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         {card.origin === 'deputy' ? <DeputyStone size={16} /> : null}
         <Words as="small" tone="mute" style={{ flexShrink: 1 }}>
-          {asked ? w.promised : w.kindOf(kind, card.proposedBy)}
+          {asked ? w.promised : w.kindOf(kind, card.proposedBy)} {card.origin === 'deputy' && waiting?.deputy.handWritten ? <Demo /> : null}
         </Words>
-        {card.origin === 'deputy' && waiting?.deputy.handWritten ? <Demo /> : null}
       </View>
       {/* Without a name of its own yet, the words it came from say what it is, once. */}
       {card.needsTitle && beside ? null : (

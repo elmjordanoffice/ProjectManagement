@@ -5,34 +5,30 @@ import { approachName, formatDate, interpolate, pluralise } from '@almodeer/i18n
 import { corners, marks } from '@almodeer/tokens';
 import { WayPicture } from '../approach/WayPicture';
 import { Diamond, Face } from '../drawings';
-import { edge, Ground, useLook, Words } from '../kit';
+import { Ground, useLook, Words } from '../kit';
 import { useTiled } from '../kit/tiles/look';
 import { ToolTile } from '../kit/tiles/Tile';
 import { faceOf } from '../today/faces';
 import type { MatterPerson } from '@almodeer/domain';
-import type { Form } from './draft';
+import type { NewProjectForm } from './form';
 import type { Start } from './start';
 
 /** The project as far as it is known: what the steps make. */
-export type SoFarFacts = Pick<Start, 'w' | 'way'> & { form: Form; manager: MatterPerson; me: string };
+export type SoFarFacts = Pick<Start, 'w' | 'way'> & { form: NewProjectForm; manager: MatterPerson; me: string };
 
 /** What the page leaves beside the steps (`Alone`), and what the tile keeps round its words. */
 const ACROSS = 368;
 const PAD = 28;
 
 /** The tile beside the steps: its name, its days on their line, and what is settled. What isn't set yet says so. */
-export function SoFar({ w, way, form, manager, me, held = false }: SoFarFacts & { /** Files are held over the page. */ held?: boolean }) {
-  const { c, locale } = useLook();
+export function SoFar({ w, way, form, manager, me }: SoFarFacts) {
+  const { locale } = useLook();
   const { space } = useTiled();
   const name = form.name.trim();
   return (
     <View role="region" aria-label={w.soFar}>
-      <ToolTile width={ACROSS - PAD * 2} pad={PAD} style={[{ borderRadius: space.radius, paddingVertical: PAD, gap: 26 }, held ? edge(c.ink, 2) : null]}>
-        {held ? (
-          <Words as="name" heading={2}>
-            {w.contract.letGo}
-          </Words>
-        ) : name ? (
+      <ToolTile width={ACROSS - PAD * 2} pad={PAD} style={{ borderRadius: space.radius, paddingVertical: PAD, gap: 26 }}>
+        {name ? (
           <Words as="name" heading={2} record balance>
             {name}
           </Words>

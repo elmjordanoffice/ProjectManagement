@@ -50,6 +50,10 @@ test('C1: Layla prepares each of the six reports, each opening with the fixture�
   await expect(sheet.getByRole('heading', { name: 'Where the work stands' })).toBeVisible();
   await expect(sheet.getByRole('table', { name: 'Where the work stands' }).getByRole('row', { name: /Integration complete/ })).toContainText(/^30\sApril.*Annex\sB,\sM3$/);
   const moved = page.getByText(/Integration complete is due 30\sApril\s2027 and now comes \d+\s\w+\s2027 if the rest goes to plan/);
+  // The nearest of them is said at once, the others one press away.
+  await expect(page.getByText(/They aren’t told a new day\. Client review of the design is due 28\sFebruary\s2027 and now comes \d+\s\w+\s2027 if the rest goes to plan\. The paper gives the contract’s dates alone\./)).toBeVisible();
+  await expect(moved).toBeHidden();
+  await page.getByRole('button', { name: /^Show \d+ more$/ }).click();
   await expect(moved).toBeVisible();
   const read = await sheet.evaluate((paper) => {
     const copy = paper.cloneNode(true) as HTMLElement;
@@ -141,7 +145,13 @@ test('C3: an internal risk Hana adds to a client progress report is ours alone b
   await signInAs(pm, USERS.layla.email, `/report/reports/${id}`);
   await expect(pm.getByRole('button', { name: /^Settle \d+ parts?$/ })).toBeVisible();
   await expect(pm.getByRole('button', { name: 'Approve the report', exact: true })).toHaveCount(0);
-  // The opening lost the paragraph that named the design, whose day in the contract has passed, and the note beside it says so, by itself or with what else the opening waits for.
+  // The opening lost the paragraph that named the design, whose day in the contract has passed. The paper says it first of all from the records, so nothing asks about it.
+  await expect(pm.getByRole('article', { name: TO_QAMAR }).getByText(/^Solution design accepted.? was due on 7\sMarch and isn’t done yet\.$/)).toBeVisible();
+  await expect(pm.getByRole('button', { name: 'Settle 1 part', exact: true })).toBeVisible();
+  // Words of a person that pass over it do take that place, and then the note beside them says so, by itself or with what else the opening waits for.
+  const { version } = await trpc<{ version: number }>(pm.request, 'reports.get', { projectId: DEMO.project, id, locale: 'en' }, 'query');
+  await trpc(pm.request, 'reports.editWords', { id, version, language: 'en', summary: 'Integration complete is the next milestone, due on 30 April 2027.', points: [] }, 'mutation');
+  await pm.reload();
   await expect(pm.getByText(/Solution design accepted.? was due on 7\sMarch\s2027 and isn’t done\./)).toBeVisible();
   await expect(pm.getByRole('button', { name: 'Settle 2 parts', exact: true })).toBeVisible();
   await pm.getByRole('button', { name: /^(Keep the words|Leave it as it is)$/ }).click();

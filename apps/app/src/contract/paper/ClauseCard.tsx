@@ -42,12 +42,15 @@ import { useSession } from '../../state/session';
 import { Stone } from '../../drawings/marks';
 import { Icon } from '../../ui';
 import { DotsThreeIcon, WarningIcon, XIcon } from '../../ui/icons';
+import { figuresOf, waitsForItsDay } from '../facts/byKind';
 import { asItem } from '../facts/FactPanels';
 import type { Facts } from '../facts/useFacts';
 import { wasRead } from '../facts/wasRead';
 import { AskOne } from '../AskOne';
+import { TwoDays, useSaysDate } from '../OpenDates';
 import { AnswerWays, WriteAnswer, type Answered } from '../Points';
 import { milestoneOf } from '../terms';
+import { useWritten } from '../WrittenDates';
 import { useRefreshContract, type ContractData, type SettledPoint } from '../useContract';
 import { isOpen, pointHere, type BesideClause, type Fact, type FactHere, type Passage, type PaperDocument } from './beside';
 
@@ -398,6 +401,7 @@ function FactsPart({ of, alone }: { of: CardOf; alone: boolean }) {
   const tell = useTell();
   const all = beside.facts;
   const toCheck = all.filter((f) => isOpen(f.fact)).map((f) => f.fact);
+  const together = toCheck.filter((f) => !waitsForItsDay(f));
   const [picked, setPicked] = useState<string | null>(null);
   // Beside a point that waits, a fact gives way: one row, which opens.
   const one = alone && all.length === 1 ? all[0]! : null;
@@ -459,16 +463,24 @@ function FactsPart({ of, alone }: { of: CardOf; alone: boolean }) {
           })}
         </View>
       )}
-      {!one && toCheck.length > 1 && !readOnly ? (
+      {!one && together.length > 1 && !readOnly ? (
         <Acts>
-          <Second small={of.as === 'card'} waiting={facts.busy.length > 1} landing={`facts:${passage.id}`} onPress={() => void keep(toCheck)}>
-            {pluralise(locale, w.confirmAll, toCheck.length)}
+          <Second small={of.as === 'card'} waiting={facts.busy.length > 1} landing={`facts:${passage.id}`} onPress={() => void keep(together)}>
+            {pluralise(locale, w.confirmAll, together.length)}
           </Second>
         </Acts>
       ) : null}
       {facts.failed && all.some((f) => f.fact.id === facts.failed!.id) ? <NotSaved error={facts.failed.error} why={facts.elsewhere ? contractPaperWords(locale).elsewhere : undefined} /> : null}
     </View>
   );
+}
+
+/** The two days that a fact's figures can be. It can be confirmed once somebody has said which. */
+function ItsDay({ fact, today }: { fact: Fact; today: string }) {
+  const says = useSaysDate();
+  const written = useWritten(true).data;
+  const of = written ? figuresOf(written.open, fact) : null;
+  return of ? <TwoDays of={of} today={today} says={{ ...says, say: (date, on) => says.say(date, on, `fact:${fact.id}`) }} /> : null;
 }
 
 /** What was read, what it is used for, who stands behind it, and what can be said of it. */
@@ -513,6 +525,7 @@ function OneFact({ of, here, onKeep }: { of: CardOf; here: FactHere; onKeep: () 
           </Words>
         </View>
       ) : null}
+      {waitsForItsDay(fact) && !readOnly ? <ItsDay fact={fact} today={of.data.dates.today} /> : null}
       {used ? (
         <Rows>
           <Row plain caret name={<Words as="note">{interpolate(w.used, { page })}</Words>} open={{ href: PAGE_HREF[used] }} />
@@ -545,7 +558,7 @@ function OneFact({ of, here, onKeep }: { of: CardOf; here: FactHere; onKeep: () 
       ) : null}
       {readOnly ? null : (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 18, marginTop: 2 }}>
-          {isOpen(fact) ? (
+          {isOpen(fact) && !waitsForItsDay(fact) ? (
             <Second small={of.as === 'card'} waiting={facts.busy.includes(fact.id)} landing={`fact:${fact.id}`} onPress={onKeep}>
               {w.confirm}
             </Second>
