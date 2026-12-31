@@ -8,7 +8,7 @@
  * come. Line 0 has the size and the sum of the whole: a picture that isn't whole is said to be so, and not written.
  */
 import { createHash } from 'node:crypto';
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 
@@ -62,6 +62,7 @@ function read(log: string, folder: string): number {
   return broken;
 }
 
-if (what === 'print' && from) await print(from, Number(values.width));
+if (what === 'print' && from && !existsSync(from)) console.log(`No picture was taken: there is no ${from}.`);
+else if (what === 'print' && from) await print(from, Number(values.width));
 else if (what === 'read' && from && to) process.exitCode = read(readFileSync(from, 'utf8'), to) ? 1 : 0;
 else throw new Error('Say print <folder> or read <log> <folder>.');
