@@ -37,6 +37,7 @@ async function onScreen(): Promise<Spot[]> {
 
 /** The screen's height in its own points. */
 let tall = 0;
+let opened = 0;
 
 export const android: Phone = {
   host: '10.0.2.2',
@@ -48,9 +49,11 @@ export const android: Phone = {
   },
   openApp: (address) => {
     shell(`am force-stop ${APP}`);
+    opened = Number(shell('echo $(($(date +%s%N)/1000000))'));
     const at = address ? `-a android.intent.action.VIEW -d '${PAGES}${address}' ` : '';
     return `The system had the app’s first picture after ${/TotalTime: (\d+)/.exec(shell(`am start -W ${at}-n ${APP}/.MainActivity`))?.[1] ?? '?'} ms.`;
   },
+  opened: () => opened,
   there: () => {
     try {
       return adb('get-state').toString().trim() === 'device';

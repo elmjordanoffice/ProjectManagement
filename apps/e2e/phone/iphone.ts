@@ -58,7 +58,8 @@ async function ask<T>(wish: Wish, within = 120_000): Promise<T> {
   writeFileSync(`${asked}.part`, JSON.stringify(wish));
   renameSync(`${asked}.part`, asked);
   // The first wish waits until the hand itself is built.
-  const until = Date.now() + (number === 1 ? 900_000 : within);
+  const from = Date.now();
+  const until = from + (number === 1 ? 900_000 : within);
   while (!existsSync(answered)) {
     if (hand!.exitCode !== null || Date.now() > until) {
       // The next wish gets another one.
@@ -67,6 +68,7 @@ async function ask<T>(wish: Wish, within = 120_000): Promise<T> {
     }
     await wait(30);
   }
+  if (number === 1) console.log(`The hand itself was built and ready after ${Math.round((Date.now() - from) / 1000)} s, which is no part of the app's time.`);
   const { gives, wrong } = JSON.parse(readFileSync(answered, 'utf8')) as { gives: T; wrong: string[] };
   if (wrong.length) throw new Error(wrong.join('\n'));
   return gives;
@@ -74,6 +76,7 @@ async function ask<T>(wish: Wish, within = 120_000): Promise<T> {
 
 let tall = 0;
 let since = new Date();
+let opened = 0;
 
 async function onScreen(): Promise<Spot[]> {
   for (let i = 0; i < 6; i++) {
@@ -109,14 +112,17 @@ export const iphone: Phone = {
     simctl('install', 'booted', file);
     since = new Date();
   },
+  ready: () => ask<boolean>({ does: 'front' }),
   openApp: async (address) => {
     quietly('terminate', 'booted', APP);
-    const from = Date.now();
+    // The simulator goes by the Mac's own clock.
+    opened = Date.now();
     // The simulator's own tool would only ask the person whether the app may be opened.
     if (address) await ask<void>({ does: 'open', words: PAGES + address });
     else simctl('launch', 'booted', APP);
-    return `The system had started the app after ${Date.now() - from} ms.`;
+    return `The system had started the app after ${Date.now() - opened} ms.`;
   },
+  opened: () => opened,
   there: () => {
     try {
       return running() !== undefined;
@@ -146,7 +152,13 @@ export const iphone: Phone = {
   files: (lang) => (lang === 'ar' ? ['استعراض', 'على الـ iPhone'] : ['Browse', 'On My iPhone']),
   done: (lang) => (lang === 'ar' ? 'تم' : 'Done'),
   said: () => {
-    const lines = simctl('spawn', 'booted', 'log', 'show', '--style', 'compact', '--start', local(since), '--predicate', 'process == "Almodeer" AND (messageType == error OR messageType == fault OR subsystem == "com.facebook.react.log")').trim().split('\n');
+    const all = simctl('spawn', 'booted', 'log', 'show', '--info', '--style', 'compact', '--start', local(since), '--predicate', 'process == "Almodeer" AND (messageType == error OR messageType == fault OR subsystem == "com.facebook.react.log")').trim().split('\n');
+    // The system says some things a hundred times over.
+    const what = (line: string) => line.replace(/^[\d-]+ [\d:.]+ (\w+ +)\S+/, '$1');
+    const lines = [...new Set(all.map(what))].map((said) => {
+      const times = all.filter((line) => what(line) === said);
+      return times.length > 1 ? `${times[0]}  (${times.length} times)` : times[0]!;
+    });
     const reports = path.join(homedir(), 'Library/Logs/DiagnosticReports');
     const ends = existsSync(reports) ? readdirSync(reports).filter((name) => name.startsWith('Almodeer')) : [];
     return [...lines.slice(-60), ...ends.map((name) => `\n${name}\n${readFileSync(path.join(reports, name), 'utf8').slice(0, 6_000)}`)].join('\n');

@@ -16,6 +16,7 @@ import { useLook } from '../kit/look';
 import { stacked } from '../kit/stacked.native';
 import { ShownPage } from '../lib/here.native';
 import { pathOf } from '../lib/pathOf';
+import { useSaysOpened } from '../phone/opened.native';
 import { PageHost } from './PageHost';
 
 type Room = Pick<ComponentProps<typeof PageHost>, 'scroller' | 'beside'>;
@@ -41,6 +42,7 @@ type Shown = NonNullable<ContextType<typeof ShownPage>>;
 
 /** One page in its place, with a frame of its own to speak to. */
 function Placed({ page, children }: { /** Null for what stands where a page would, and isn't one. */ page: Shown | null; children: ReactNode }) {
+  useSaysOpened();
   const open = page?.open ?? true;
   const room = useContext(RoomContext);
   const to = useContext(ToFrameContext);

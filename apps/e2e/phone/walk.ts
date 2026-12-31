@@ -16,7 +16,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { headlines, interpolate, messages, partsWords, serverPageWords, taskPanelWords } from '@almodeer/i18n';
+import { frameWords, headlines, interpolate, messages, partsWords, planHomeWords, serverPageWords, taskPanelWords } from '@almodeer/i18n';
 import { resetDatabase } from '../global-setup';
 import { PORT, SERVER_ENV } from '../server-env';
 import { DEMO } from '../tests/helpers';
@@ -28,7 +28,7 @@ const { positionals, values } = parseArgs({ allowPositionals: true, options: { l
 const [file] = positionals;
 if (!file) throw new Error('Name the app’s file.');
 const phone = file.endsWith('.apk') ? android : iphone;
-const { find, press, gone, write } = hands(phone);
+const { find, press, gone, write, bring } = hands(phone);
 const lang = values.lang === 'ar' ? 'ar' : 'en';
 const dark = values.look === 'dark';
 const HERE = `${phone.host}:${PORT}`;
@@ -36,8 +36,14 @@ const HERE = `${phone.host}:${PORT}`;
 const WHO = 'layla@sarab.example';
 /** Her co-manager, who works on the same project somewhere else meanwhile. */
 const OTHER = 'hana@sarab.example';
-/** A late task of theirs, whose name says the same in both languages. */
+/** What they work on. Names say the same in both languages. */
+const PROJECT = 'Qamar patient portal';
+/** A late task of theirs. */
 const TASK = 'Write the solution design document';
+/** The one that is late the longest, with which her day begins. */
+const FIRST = 'UX design and clickable prototype';
+/** The contract among their documents, which stands there as its own first page. */
+const PAPER = 'Services agreement';
 const DRAFT = 'We could split it in two';
 /** Sent under a name that no file of the system has to survive but ours: Arabic letters, spaces and its own marks. */
 const FILE = 'محضر اجتماع «التسليم» 14 مارس.png';
@@ -99,6 +105,23 @@ async function step(name: string, does: () => Promise<unknown>, { at, letters = 
   for (const { says, holds, kind } of await phone.onScreen().catch(() => [])) console.log(`      ${kind.padEnd(12)} ${says}${holds && holds !== says ? `: ${holds}` : ''}`);
 }
 
+/** Says how long the app itself took to its first page, by the phone's own clock. A phone that isn't real gives a hint of it, no more. */
+async function tellOpened(): Promise<void> {
+  const said = () => [...phone.said().matchAll(/The first page stood at (\d+)/g)].map(([, at]) => Number(at) - phone.opened()).find((took) => took >= 0);
+  let took = said();
+  for (let i = 0; took === undefined && i < 4; i++) {
+    await wait(1_000);
+    took = said();
+  }
+  console.log(took === undefined ? "The app didn't say when its first page stood." : `From the wish to open the app to its first page: ${took} ms.`);
+}
+
+/** Waits for the day itself, and not the shapes that hold its place, and says how long it took. */
+async function theDay(since: number): Promise<void> {
+  await find(FIRST, { within: 60_000 });
+  console.log(`The day stood ${((Date.now() - since) / 1000).toFixed(1)} s later.`);
+}
+
 /** Asks our server as somebody else, from another computer. */
 async function other(email: string) {
   const at = `http://localhost:${PORT}`;
@@ -144,6 +167,7 @@ async function toTask(): Promise<void> {
 const stop = await serve();
 try {
   phone.install(file, { dark });
+  await phone.ready?.().catch((error: unknown) => console.log(String(error)));
 
   await step('sign in', async () => {
     console.log(await phone.openApp());
@@ -151,6 +175,7 @@ try {
     await find(lang === 'ar' ? 'English' : 'العربية', { within: 60_000 });
     await find(headline);
   }, { letters: true });
+  await tellOpened();
 
   await step('the other language and back', async () => {
     await press(lang === 'ar' ? 'English' : 'العربية');
@@ -169,9 +194,7 @@ try {
     if (!lost) await press(w.stayAt(HERE).replace(/[\u2066-\u2069]/g, ''));
     const people = ((await (await fetch(`http://localhost:${PORT}/api/config`)).json()) as { devUsers: { email: string; name: string }[] }).devUsers;
     await press(people.find(({ email }) => email === WHO)!.name);
-    await find(m.nav.overview, { within: 60_000 });
-    // The words of the page itself, and not the shapes that hold their place.
-    await wait(4_000);
+    await theDay(Date.now());
   }, { at: '/sign-in', letters: true });
 
   await step('a task', async () => {
@@ -204,9 +227,11 @@ try {
   }, { at: SCHEDULE, letters: true });
 
   await step('the app is stopped and opened again', async () => {
+    const from = Date.now();
     console.log(await phone.openApp());
-    await find(m.nav.overview, { within: 60_000 });
+    await theDay(from);
   });
+  await tellOpened();
 
   await step('the draft is still there', async () => {
     await toTask();
@@ -238,14 +263,36 @@ try {
     console.log(`In front now: ${await phone.inFront()}`);
   }, { at: atTask });
 
-  await step('signed out', async () => {
+  await step('the file is closed, then the task', async () => {
     if (!lost) {
-      // Whatever shows the file goes first, then the task.
       if (phone.done) await press(phone.done(lang), { whole: true });
       else if ((await phone.inFront()) !== APP) phone.back!();
-      if (phone.back) phone.back();
-      else await press(partsWords(lang).close, { whole: true });
     }
+    await find(task.said.write);
+    if (phone.back) phone.back();
+    else await press(partsWords(lang).close, { whole: true });
+    await gone(task.said.write);
+  }, { at: atTask });
+
+  // Glass has to hold its words over anything: here over the darkest thing there is by day, and over the lightest by night.
+  const tries = planHomeWords(lang, SERVER_ENV.ALMODEER_TODAY!).act.try;
+  const over = dark ? { what: 'light', page: '/plan/documents', first: PAPER, foot: FILE, head: PAPER, to: 0.2 } : { what: 'dark', page: '/plan', first: tries, foot: tries, head: tries, to: 0.07 };
+  await step(`the bar at the foot over something ${over.what}`, async () => {
+    if (!lost) await phone.openApp(over.page);
+    await find(over.first, { within: 60_000 });
+    await bring(over.foot, 0.93);
+  }, { at: over.page, letters: true });
+
+  await step(`the bar at the head over something ${over.what}`, () => bring(over.head, over.to), { at: over.page, letters: true });
+
+  await step(`a menu over something ${over.what}`, async () => {
+    const { x, y } = await find(PROJECT);
+    await phone.tap(x, y);
+    await find(frameWords(lang).menu.settings);
+  }, { at: over.page, letters: true });
+
+  await step('signed out', async () => {
+    if (!lost) await phone.openApp('/today');
     // The button at the head of the page, and not a task of hers.
     await press(lang === 'ar' ? 'LH، Layla Haddad' : 'LH, Layla Haddad');
     await press(m.account.signOut);
@@ -256,6 +303,7 @@ try {
     await phone.openApp();
     await find(w.another, { within: 60_000, further: true });
   });
+  await tellOpened();
 } catch (error) {
   // Only the phone itself, or what this walk needs from outside, ends it.
   fails.push('the walk itself');

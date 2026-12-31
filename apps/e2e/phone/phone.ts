@@ -20,8 +20,12 @@ export interface Phone {
   host: string;
   /** Puts the app on it, as new, and forgets what it said before. */
   install(file: string, look: { dark: boolean }): void;
+  /** Gets ready what the walk itself needs on the phone, so that none of it counts as the app's time. */
+  ready?(): Promise<unknown>;
   /** Opens the app from nothing, at the address of a page where there is one, and says how long the system took. */
   openApp(address?: string): string | Promise<string>;
+  /** The clock of the phone when it was asked to open the app, in milliseconds. */
+  opened(): number;
   /** Whether the phone itself still answers. One that isn't real can end by itself, which says nothing of the app. */
   there(): boolean;
   /** What can be read on the screen now, in the order of the page. */
@@ -69,7 +73,7 @@ export function hands(phone: Phone) {
    * end meanwhile, and then back to its head, for which a long page needs its time. `whole`: they stand there alone, and not in a
    * longer line.
    */
-  async function find(words: string, { further = false, within = further ? 90_000 : 30_000, whole = false } = {}): Promise<Spot> {
+  async function find(words: string, { further = false, within = further ? 90_000 : 30_000, whole = false }: { further?: boolean; within?: number; whole?: boolean } = {}): Promise<Spot> {
     const until = Date.now() + within;
     let down = false;
     let before: Spot[] = [];
@@ -122,5 +126,16 @@ export function hands(phone: Phone) {
     await phone.type(words);
   }
 
-  return { find, press, gone, write };
+  /** Moves the page until words on it stand at a part of the screen's height, as near as a finger gets. */
+  async function bring(words: string, to: number): Promise<void> {
+    await find(words, { further: true });
+    for (let i = 0; i < 5; i++) {
+      await wait(500);
+      const off = (await find(words, { further: true })).y / phone.height() - to;
+      if (Math.abs(off) < 0.03) return;
+      await move(off > 0, Math.min(0.5, Math.abs(off)));
+    }
+  }
+
+  return { find, press, gone, write, bring };
 }

@@ -9,10 +9,12 @@ import { LargeThing } from '../kit/parts/LargeThing';
 import { Words } from '../kit/Words';
 import { Top } from '../signIn/Top';
 import { serverOf, shown } from './address';
+import { useSaysOpened } from './opened.native';
 import { goTo, stayHere } from './server.native';
 
 /** The first opening of the phone app: which server it talks to. `now`: the one it has, where somebody wants another. */
 export function ServerPage({ now }: { now: string }) {
+  useSaysOpened();
   const { columns, layout, locale } = useLook();
   const w = serverPageWords(locale);
   const [typed, setTyped] = useState('');

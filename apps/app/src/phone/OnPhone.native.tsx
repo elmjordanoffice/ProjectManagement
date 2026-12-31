@@ -6,6 +6,7 @@ import { Act } from '../kit/parts/Buttons';
 import { Words } from '../kit/Words';
 import { shown } from './address';
 import './awake.native';
+import { useSaysOpened } from './opened.native';
 import { chooseAnother, useServer } from './server.native';
 import { ServerPage } from './ServerPage.native';
 
@@ -17,6 +18,7 @@ export function OnPhone({ children }: { children: ReactNode }): ReactNode {
 
 /** Which server that is, and the way to another: at sign-in, and where it doesn't answer, as it may have moved. */
 export function WhichServer({ at = 'signIn' }: { at?: 'signIn' | 'trouble' }): ReactNode {
+  useSaysOpened();
   const { locale } = useLook();
   const { server } = useServer();
   const w = serverPageWords(locale);
