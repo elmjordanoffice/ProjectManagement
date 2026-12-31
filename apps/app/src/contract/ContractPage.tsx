@@ -312,7 +312,7 @@ const goesOn = ({ words, ...way }: Press & { words: string; waiting?: boolean },
   );
 
 function ReadContract({ name, data, clauses, checked, days, adding, onThrough }: { name: string; data: ContractData; clauses: FactClauses; checked: string; /** The dates that the contract itself writes. */ days: readonly WrittenDay[]; adding: AddingByHand; onThrough: () => void }) {
-  const { locale, layout, scale } = useLook();
+  const { locale, layout } = useLook();
   const w = contractPageWords(locale);
   const phone = layout === 'phone';
   const { project } = useSession();
@@ -429,18 +429,9 @@ function ReadContract({ name, data, clauses, checked, days, adding, onThrough }:
   return (
     <Brief
       name={name}
-      end={
-        // On a phone with large letters its line has room for the page's name alone. The same count is at the page's foot. What
-        // was kept by hand was not read, and the largest words count it already.
-        (phone && scale > 1.3) || !state.stands || !contractId ? undefined : (
-          <Words as="note" tone="mute">
-            {checked}
-          </Words>
-        )
-      }
-      top={
-        <LargeThing says={says} line={now} live />
-      }
+      // What was kept by hand was not read, and the largest words count it already.
+      beside={state.stands && contractId ? checked : undefined}
+      top={<LargeThing says={says} line={now} live />}
       first={
         !above && readOnly && !read ? null : phone && asked.length ? (
           <>
