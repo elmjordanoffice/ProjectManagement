@@ -243,7 +243,7 @@ export const benefitPageAr: typeof benefitPageEn = {
       onLive: 'عند اكتمال التشغيل',
       on: 'عند اكتمال {milestone}',
       onDay: 'في يوم محدد',
-      day: 'اليوم',
+      day: 'التاريخ',
       every: 'التكرار',
       from: 'مصدر الأرقام',
       fromHelp: 'مثل التقرير الشهري من العميل.',

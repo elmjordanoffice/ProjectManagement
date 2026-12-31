@@ -71,7 +71,7 @@ export const conversationAr: typeof conversationEn = {
     words: 'ما قيل',
     who: 'الكلام لمن؟',
     where: 'أين قيل؟',
-    on: 'اليوم',
+    on: 'التاريخ',
     add: 'إضافة إلى القناة',
     places: { teams: 'Teams', email: 'البريد الإلكتروني', whatsapp: 'WhatsApp', phone: 'الهاتف', in_person: 'حضوريًا', other: 'مكان آخر' },
     line: {
