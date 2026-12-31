@@ -63,6 +63,8 @@ export interface Phone {
   done?(lang: 'en' | 'ar'): string;
   /** What the app itself had to say, its errors above all, and why the system ended it if it did. */
   said(): string;
+  /** What the app's main thread was doing each time the system waited for it in vain. */
+  stood?(): string[];
   /** How often the system ended the app since it was installed, because it broke off or didn't answer, where that can be told at once. */
   ended?(): number;
   /** Lets go of the phone. */

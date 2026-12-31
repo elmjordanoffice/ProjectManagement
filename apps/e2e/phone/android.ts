@@ -41,6 +41,24 @@ export function frames(text: string): Frames {
   return { took: new Map(took.filter(([, many]) => many)), late: Number(/^Janky frames: (\d+)/m.exec(text)?.[1] ?? 0) };
 }
 
+/** So many pictures in a row that the main thread left out are worth a line: half a second. */
+const HELD = 30;
+
+/** Of each time the system waited in vain for the app: what its main thread was doing just then, as the system wrote it down. */
+export function mainThread(traces: string): string[] {
+  const own = traces.split(/^----- pid /m).find((one) => new RegExp(`^Cmd ?line: ${APP}$`, 'm').test(one));
+  return /^"main" [\s\S]*?(?=\n\n)/m.exec(own ?? '')?.[0].split('\n').slice(0, 60) ?? [];
+}
+
+function stood(): string[] {
+  try {
+    const names = shell('su 0 ls /data/anr').split(/\s+/).filter((name) => name.startsWith('anr_'));
+    return names.flatMap((name) => ['', `The main thread when the app didn’t answer, ${name.slice(4)}:`, ...mainThread(shell(`su 0 cat /data/anr/${name}`))]);
+  } catch (error) {
+    return [`What the main thread was doing can’t be read: ${String(error).split('\n')[0]}`];
+  }
+}
+
 /** The screen's height in its own points. */
 let tall = 0;
 let opened = 0;
@@ -87,25 +105,37 @@ export const android: Phone = {
   keyboard: () => shell('dumpsys input_method').includes('mInputShown=true'),
   firm: (on) => void shell(`settings put secure high_text_contrast_enabled ${on ? 1 : 0}`),
   run: () => {
+    // Well under the phone's own clock: from there a finger pulls down what the phone has to tell, and no page moves.
     const [low, high] = [0.75, 0.3].map((part) => Math.round(android.height() * part)) as [number, number];
+    const front = () => {
+      const now = android.inFront();
+      if (now !== APP) throw new Error(`${String(now)} is in front, so no page of ours was moved`);
+    };
+    front();
     shell(`dumpsys gfxinfo ${APP} reset`);
     for (const [from, to] of [[low, high], [high, low]] as const) shell(`for i in 1 2 3 4 5; do input swipe 300 ${from} 300 ${to} 250; done`);
-    return frames(shell(`dumpsys gfxinfo ${APP}`));
+    const counted = frames(shell(`dumpsys gfxinfo ${APP}`));
+    front();
+    return counted;
   },
   inFront: () => /topResumedActivity=.*? ([\w.]+)\//.exec(shell('dumpsys activity activities'))?.[1] ?? '(none)',
   download: (from, name) => void adb('push', from, `/sdcard/Download/${name}`),
   files: (lang) => (lang === 'ar' ? ['عرض الجذور', 'عمليات التنزيل'] : ['Show roots', 'Downloads']),
   said: () => {
-    const lines = adb('logcat', '-d', '-v', 'time', 'ReactNativeJS:V', 'ReactNative:W', 'AndroidRuntime:E', 'libc:F', 'DEBUG:F', 'ActivityManager:E', '*:S').toString().trim().split('\n');
+    const lines = adb('logcat', '-d', '-v', 'time', 'ReactNativeJS:V', 'ReactNative:W', 'AndroidRuntime:E', 'libc:F', 'DEBUG:F', 'ActivityManager:E', 'Choreographer:I', '*:S').toString().trim().split('\n');
+    // The app has another number each time it is opened, and its own lines name them all.
+    const ours = new Set(lines.flatMap((line) => /ReactNativeJS\(\s*(\d+)\)/.exec(line)?.[1] ?? []));
     // Where the app didn't answer, the system says in the lines after it what it waited for, and what kept the phone busy.
     let more = 0;
-    return lines
-      .filter((line) => {
-        if (!line.includes('ActivityManager')) return true;
-        more = line.includes('ANR in ') ? (line.includes(`ANR in ${APP}`) ? 40 : 0) : more - 1;
-        return more > 0;
-      })
-      .join('\n');
+    const kept = lines.flatMap((line) => {
+      const skipped = /Choreographer\(\s*(\d+)\): Skipped (\d+) frames/.exec(line);
+      if (skipped) return ours.has(skipped[1]!) && Number(skipped[2]) >= HELD ? [`${line.slice(0, 18)} The app’s main thread was held for ${Math.round((Number(skipped[2]) * 1000) / 60)} ms.`] : [];
+      if (!line.includes('ActivityManager')) return line.includes('Choreographer(') ? [] : [line];
+      more = line.includes('ANR in ') ? (line.includes(`ANR in ${APP}`) ? 40 : 0) : more - 1;
+      return more > 0 ? [line] : [];
+    });
+    return kept.join('\n');
   },
+  stood,
   ended: () => adb('logcat', '-d', '-v', 'brief', 'AndroidRuntime:E', 'ActivityManager:E', '*:S').toString().split(new RegExp(`ANR in ${APP}|Process: ${APP}`)).length - 1,
 };
