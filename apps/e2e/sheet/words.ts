@@ -72,10 +72,10 @@ function lines(page: Page): Promise<Line[]> {
   return page.evaluate(() => {
     const seen = (el: Element | null): boolean => !el || (!el.matches('[inert], [data-gauge], [style*="clip-path"]') && getComputedStyle(el).opacity !== '0' && seen(el.parentElement));
     const found: Line[] = [];
-    // A bar that keeps its place while the page passes under it, whatever sticks, a panel and a menu.
+    // A bar that keeps its place while the page passes under it, whatever sticks, a panel, a menu and the short messages at the foot.
     const covers = (el: Element | null): Element | null => named(el) ?? ownBar(el);
     const named = (el: Element | null): Element | null =>
-      !el || el.matches('[role=menu]') || getComputedStyle(el).position === 'sticky' || (el.matches('[role=dialog], [role=complementary], nav, header, [role=navigation], [role=banner]') && stays(el)) ? el : named(el.parentElement);
+      !el || el.matches('[role=menu]') || (el.matches('[aria-live]') && laid(el)) || getComputedStyle(el).position === 'sticky' || (el.matches('[role=dialog], [role=complementary], nav, header, [role=navigation], [role=banner]') && stays(el)) ? el : named(el.parentElement);
     // A page's own bars have no such name: they are laid over the page, and stand in none of the parts of it that scroll.
     const ownBar = (el: Element | null, bar: Element | null = null): Element | null =>
       !el || scrolls(el) ? null : el.matches('main, [role=main]') ? bar : ownBar(el.parentElement, laid(el) ? el : bar);
