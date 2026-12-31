@@ -83,10 +83,10 @@ export function PinGrid({ today, pins, late = null, said }: PinGridProps) {
   );
 }
 
-/** Tasks where they stood and where they go, on one line of days. The sentence with it says what moves; this shows how far. It takes all the height its tile has left. */
+/** Tasks where they stood, pale, and where they go, on one line of days. The sentence with it says what moves; this shows how far. It takes all the height its tile has left. */
 export function MoveBars({ today, rows, said }: MoveBarsProps) {
   const { c } = useLook();
-  const { track, fade } = useTiled();
+  const { track } = useTiled();
   const [room, setRoom] = useState(0);
   return (
     // What is drawn lies over the room it was measured for, so it can never make that room larger.
@@ -101,8 +101,8 @@ export function MoveBars({ today, rows, said }: MoveBarsProps) {
               labels: [],
               under: (
                 <>
-                  {laid.rows.map(({ id, y, was, now }, i) => (
-                    <Bars key={id} y={y} thick={laid.bar} was={was} now={now} from={track} to={rows[i]?.holds ? c.ink : fade} />
+                  {laid.rows.map(({ id, y, was, now }) => (
+                    <Bars key={id} y={y} thick={laid.bar} was={was} now={now} from={track} to={c.ink} />
                   ))}
                   <Line x1={laid.today} x2={laid.today} y1={0} y2={laid.height} stroke={c.today} strokeWidth={2} />
                 </>

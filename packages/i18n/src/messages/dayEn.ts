@@ -213,8 +213,8 @@ export const dayEn = {
     neededIn: plural({ one: 'Needed by {date}, in 1 day', other: 'Needed by {date}, in {count} days' }),
     neededAgo: plural({ one: 'Needed by {date}, 1 day ago', other: 'Needed by {date}, {count} days ago' }),
     /** The date that stands out comes last in both languages. */
-    moving: plural({ one: 'Moving it, and what follows, takes go-live from {from} to {to}.', other: 'Moving them, and what follows, takes go-live from {from} to {to}.' }),
-    movingStays: 'Go-live stays where it is.',
+    moving: plural({ one: 'Moving it, and what follows, takes go-live in the plan from {from} to {to}.', other: 'Moving them, and what follows, takes go-live in the plan from {from} to {to}.' }),
+    movingStays: 'Go-live stays where it is in the plan.',
     movingSaid: plural({ one: 'One task, where it stood before today and where moving it puts it', other: '{count} tasks, each where it stood before today and where moving it puts it' }),
     look: 'How did this decision turn out?',
     stands: 'How the project stands',
