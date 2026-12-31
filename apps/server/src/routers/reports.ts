@@ -4,9 +4,9 @@
  * - `reach`, `list` (Sent), `get` (a sent report shared with them): everyone on the project, each
  *   seeing only what they may read; `list`'s Drafts and Scheduled views, and `get` of any report: the
  *   project manager and the co-manager;
- * - `offer`, `create`, `composeAgain`, `editFigure`, `editWords`, `setBlocks`, `setEntries`,
- *   `setCustom` and `draftWords`: the project manager and the co-manager, on a draft;
- * - `approve`, `reopen`, `cancel`: the project manager alone;
+ * - `offer`, `create`, `now`, `composeAgain`, `setUp`, `editFigure`, `editWords`, `setBlocks`, `setEntries`,
+ *   `setCustom` and `draftWords`: the project manager and the co-manager, on a draft; `since`, on an approved one;
+ * - `approve`, `reopen`, `takeOver`, `cancel`: the project manager alone;
  * - `live`: our organisation's members who may read the report (the managers, and the team or the
  *   sponsor once it is shared with them); observers and guests read the frozen copy;
  * - `rules`, `schedule`, `confirmAgain`, `stopSchedule`: the project manager and the co-manager.
@@ -45,13 +45,15 @@ import { blocksOffered, composeReport, flaggedItems, flagOf } from '../reports/c
 import { worksInSprints } from '../sprintRecords/load';
 import { composedDay, CONTENT_BLOCKS, parseContent, type ContentBlockKey, type FigureValue, type ReportContent, type Word, type Words } from '../reports/content';
 import { draftEnded, draftingNow, holdsSummary, queueDraftWords } from '../reports/jobs';
+import { MADE_NOW, clientsOf, companiesOffered, reportNow, wordsAfresh } from '../reports/now';
+import { readSince } from '../reports/since';
 import { clausesOfRisks, draftNotes, unsaidInOpening, type PassedWork } from '../reports/draftNotes';
 import { frozenPaper } from '../exports/paper/versions';
 import { titleIn } from '../reports/frozen';
 import { papersOf } from '../reports/onPaper';
 import { layoutReport, outsideCopy, withoutLeftOut } from '../reports/layout';
 import { loadSources } from '../reports/sources';
-import { composeAgain, composedFigures, createReport, customIdsOf, editFigure, mustReadReport, openLinks, readyForApproval, recompose, requestOf, writeWords, type ReportRow } from '../reports/store';
+import { composeAgain, composedFigures, createReport, customIdsOf, daysUpTo, editFigure, mustReadReport, openLinks, readyForApproval, recompose, requestOf, writeWords, type ReportRow } from '../reports/store';
 import { queueRuleDates } from '../reports/sweep';
 import { wordsView } from '../reports/wordsView';
 import { refreshStatus } from '../status/pipeline';
@@ -276,6 +278,7 @@ export const reportsRouter = router({
           label: rule?.label ?? item?.what ?? '',
           kind,
           party: rr.audience_party_id ? (parties.get(rr.audience_party_id) ?? null) : null,
+          partyId: rr.audience_party_id,
           next,
           nextReportId: next ? (own.find((r) => r.occursOn === next)?.id ?? null) : null,
           late: lateDates,
@@ -325,7 +328,7 @@ export const reportsRouter = router({
   offer: orgProcedure.input(projectInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
       await requireManager(tx, input.projectId);
-      const parties = (await tx.execute<{ id: string; name: string }>(sql`select id, name from party where project_id = ${input.projectId} and kind = 'client' order by name`)).rows;
+      const parties = await clientsOf(tx, input.projectId);
       const milestones = (
         await tx.execute<{ id: string; name: string; owed: boolean }>(
           sql`select t.id, t.name, t.owed_to_party_id is not null as owed from plan_task t
@@ -368,7 +371,7 @@ export const reportsRouter = router({
         if (!REPORT_KIND_INFO[input.kind].audiences.includes(audience)) throw bad('notForAudience');
         let partyId: string | null = null;
         if (audience === 'client') {
-          const clients = (await tx.execute<{ id: string }>(sql`select id from party where project_id = ${input.projectId} and kind = 'client' order by name`)).rows.map((p) => p.id);
+          const clients = (await clientsOf(tx, input.projectId)).map((p) => p.id);
           partyId = input.partyId && clients.includes(input.partyId) ? input.partyId : owedTo && clients.includes(owedTo) ? owedTo : (clients[0] ?? null);
           if (!partyId) throw bad('noClientParty');
         }
@@ -387,6 +390,16 @@ export const reportsRouter = router({
         return { id: created.id, drafting };
       });
     }),
+
+  /** One press that makes the report from today's facts, or brings the one that waits up to today, and says which it is. */
+  now: orgProcedure.input(projectInput.extend({ kind: z.enum(MADE_NOW), partyId: z.uuid().optional(), language: localeInput })).mutation(async ({ ctx, input }) => {
+    await statusNow(ctx, input.projectId);
+    return ctx.run(async (tx) => {
+      await requireManager(tx, input.projectId);
+      if (await archived(tx, input.projectId)) throw bad('projectArchived');
+      return { id: await reportNow(tx, ctx.userId, ctx.config.ALMODEER_TODAY, ctx.ai(), input) };
+    });
+  }),
 
   /**
    * One report. The managers get it as composed, with its figures and their sources, what is
@@ -497,6 +510,8 @@ export const reportsRouter = router({
         approvedBy: report.approved_by_name,
         approvedOn,
         approvalMatches: matches,
+        /** What a draft can be set up with besides its languages: other days, and the client companies it can be for where that is still open. */
+        setUp: { days: changes && report.kind !== 'sponsor_summary', companies: changes ? await companiesOffered(tx, report) : [], partyId: report.to_party_id, language: c.language },
         /** What the links of a report that is open again show until it is approved: the day of that version, and the links, by the day each was made. */
         meanwhile: before && open.length ? { approvedOn: onCalendar(before.on), links: open.map((l) => ({ id: l.id, madeOn: onCalendar(l.made_on) })) } : null,
         sentOn: report.sent_on,
@@ -547,6 +562,59 @@ export const reportsRouter = router({
     return ctx.run(async (tx) => {
       const report = await draftOf(tx, input.id);
       return { version: await composeAgain(tx, ctx.userId, ctx.config.ALMODEER_TODAY, report, input.version) };
+    });
+  }),
+
+  /**
+   * What a draft is set up with, changed on the paper and composed again with it: its languages, the days it covers and, until
+   * it is approved for the first time, which client company it is for.
+   */
+  setUp: orgProcedure
+    .input(rowInput.extend({ language: z.enum(['en', 'ar', 'both']).optional(), period: z.object({ from: isoDate, to: isoDate }).optional(), partyId: z.uuid().optional() }))
+    .mutation(async ({ ctx, input }) => {
+      const projectId = await projectOfReport(ctx, input.id);
+      if (projectId) await statusNow(ctx, projectId);
+      return ctx.run(async (tx) => {
+        const report = await draftOf(tx, input.id);
+        const { language, period, partyId } = input;
+        if (period) {
+          // The sponsor's one page is of a day.
+          if (report.kind === 'sponsor_summary') throw bad('notOffered');
+          if (period.from > period.to || period.to > (await todayOf(tx, report.project_id, ctx.config.ALMODEER_TODAY))) throw bad('badPeriod');
+        }
+        if (partyId && partyId !== report.to_party_id && !(await companiesOffered(tx, report)).some((c) => c.id === partyId)) throw bad('notOffered');
+        const version = await composeAgain(tx, ctx.userId, ctx.config.ALMODEER_TODAY, report, input.version, { ...(language ? { language } : {}), ...(period ? { period } : {}), ...(partyId ? { partyId } : {}) });
+        await wordsAfresh(tx, ctx.ai(), report.id);
+        return { version };
+      });
+    }),
+
+  /**
+   * What an approved report says that is no longer so, before it is given to anybody (section 12.5). Null where there is nothing
+   * to compare: it is a draft, it was given, or it was approved before its paper was kept with it.
+   */
+  since: orgProcedure.input(projectInput.extend({ id: z.uuid(), locale: localeInput })).query(async ({ ctx, input }) => {
+    await statusNow(ctx, input.projectId);
+    return ctx.run(async (tx) => {
+      const report = await mustReadReport(tx, input.id);
+      if (report.project_id !== input.projectId) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+      return report.status === 'approved' && approvalMatches(report) ? readSince(tx, ctx.userId, ctx.config.ALMODEER_TODAY, report, input.locale) : null;
+    });
+  }),
+
+  /** Takes over what has changed since a report was approved: it is open again in the same step, brought up to today, and is approved anew. */
+  takeOver: orgProcedure.input(rowInput).mutation(async ({ ctx, input }) => {
+    const projectId = await projectOfReport(ctx, input.id);
+    if (projectId) await statusNow(ctx, projectId);
+    return ctx.run(async (tx) => {
+      const report = await mustReadReport(tx, input.id);
+      await requireProjectManager(tx, report.project_id);
+      const { v } = (await tx.execute<{ v: number }>(sql`select app.reopen_outgoing(${report.id}, ${input.version}) as v`)).rows[0]!;
+      const open = await mustReadReport(tx, report.id);
+      const today = await todayOf(tx, report.project_id, ctx.config.ALMODEER_TODAY);
+      const version = await composeAgain(tx, ctx.userId, ctx.config.ALMODEER_TODAY, open, v, daysUpTo(open, today));
+      await wordsAfresh(tx, ctx.ai(), report.id);
+      return { version };
     });
   }),
 

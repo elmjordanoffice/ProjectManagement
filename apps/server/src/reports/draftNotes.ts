@@ -13,9 +13,24 @@ import type { PlanSnapshot } from '../plan/snapshot';
 import { isListBlock, type ContentBlockKey, type ReportContent } from './content';
 import { own, type LaidReport } from './layout';
 
+/** What a note is about, for the page to say several of one kind once and to put beside it what can be done. */
+export type NoteKind =
+  /** The part is not in the report. */
+  | 'left_out'
+  /** A milestone the client reads by its day in the contract comes later than that. */
+  | 'later'
+  /** The contract gives two dates for it. */
+  | 'dates'
+  /** No work leads to it yet. */
+  | 'unlinked'
+  /** A risk rated as unlikely, whose day the plan is to miss. */
+  | 'risk'
+  /** That the notes before it are in no copy of the report. */
+  | 'outside';
+
 export interface DraftNotes {
   block: ContentBlockKey;
-  notes: string[];
+  notes: { is: NoteKind; text: string }[];
 }
 
 /** The lists that name a client's milestones and work by their due dates, the milestones' own first. */
@@ -48,14 +63,15 @@ export function draftNotes(content: ReportContent, laid: LaidReport, plan: Pick<
   // A client reads the contract's date alone while no work leads to a milestone of it, and their manager why.
   const unlinked = (of: { id: string; name: string }) => {
     said.add(of.id);
-    return interpolate(w.unlinked, { name: own(locale, of.name) });
+    return { is: 'unlinked' as const, text: interpolate(w.unlinked, { name: own(locale, of.name) }) };
   };
   const goLive = plan.tasks.find((t) => t.unlinked && t.id === plan.keyDate?.taskId);
+  const outside = { is: 'outside' as const, text: w.notInReport };
   const out: DraftNotes[] = [];
   const blocks = [...laid.blocks].sort((a, b) => order(a.key) - order(b.key));
   for (const block of blocks) {
-    const notes: string[] = [];
-    if (block.leftOut) notes.push(block.key === 'budget' ? w.noBudget : block.key === 'risks' ? w.noSafeRisk : block.key === 'issues' ? w.noSafeIssue : w.noSafeBenefit);
+    const notes: DraftNotes['notes'] = [];
+    if (block.leftOut) notes.push({ is: 'left_out', text: block.key === 'budget' ? w.noBudget : block.key === 'risks' ? w.noSafeRisk : block.key === 'issues' ? w.noSafeIssue : w.noSafeBenefit });
     const held = content.blocks.find((b) => b.key === block.key);
     if (content.audience === 'client' && held && isListBlock(held) && DATED.includes(held.key)) {
       for (const r of held.rows) {
@@ -63,20 +79,20 @@ export function draftNotes(content: ReportContent, laid: LaidReport, plan: Pick<
         if (!t || t.status === 'done' || t.due === null || said.has(t.id)) continue;
         const name = own(locale, t.name);
         const expected = t.expected !== null && t.expected > t.due ? expectedText(locale, { restToPlan: t.expected, atPace: null }) : null;
-        if (expected) notes.push(interpolate(w.expectedLater, { name, due: long(t.due), expected }));
+        if (expected) notes.push({ is: 'later', text: interpolate(w.expectedLater, { name, due: long(t.due), expected }) });
         const [first, other] = t.deadlines;
-        if (first && other) notes.push(interpolate(w.twoDates, { name, first: long(first.date), second: long(other.date) }));
+        if (first && other) notes.push({ is: 'dates', text: interpolate(w.twoDates, { name, first: long(first.date), second: long(other.date) }) });
         if (t.unlinked) notes.push(unlinked(t));
         if (expected || other) said.add(t.id);
       }
-      if (notes.length > 0) notes.push(w.notInReport);
+      if (notes.length > 0) notes.push(outside);
     }
-    if (content.audience === 'client' && held?.key === 'status' && goLive && !said.has(goLive.id)) notes.push(unlinked(goLive), w.notInReport);
+    if (content.audience === 'client' && held?.key === 'status' && goLive && !said.has(goLive.id)) notes.push(unlinked(goLive), outside);
     // A risk rated as unlikely, whose own clause sets a day that the plan is now expected to miss.
     if (held?.key === 'risks' && isListBlock(held)) {
       for (const r of held.rows.filter((r) => r.tags.includes('likelihood_low'))) {
         const t = plan.tasks.find((t) => t.status !== 'done' && t.due !== null && t.expected !== null && t.expected > t.due && t.deadlines.some((d) => d.source && clauses.get(r.id)?.includes(d.source)));
-        if (t) notes.push(interpolate(w.lowRisk, { risk: inMarks(r.name.replace(/[.؟?!]$/, '')), name: own(locale, t.name), due: long(t.due!), expected: expectedText(locale, { restToPlan: t.expected, atPace: null }) ?? '' }));
+        if (t) notes.push({ is: 'risk', text: interpolate(w.lowRisk, { risk: inMarks(r.name.replace(/[.؟?!]$/, '')), name: own(locale, t.name), due: long(t.due!), expected: expectedText(locale, { restToPlan: t.expected, atPace: null }) ?? '' }) });
       }
     }
     if (notes.length > 0) out.push({ block: block.key, notes });

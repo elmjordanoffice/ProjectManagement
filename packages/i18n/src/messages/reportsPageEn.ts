@@ -45,8 +45,10 @@ export const reportsPageEn = {
     give: { client: 'Give it to the client', sponsor: 'Give it to the sponsor', team: 'Give it to the team' },
     prepare: 'Prepare a report',
     prepareNow: 'Prepare it now',
-    prepareAnother: 'Prepare another',
+    another: 'Another report',
   },
+  /** One press makes the client's report from today's facts. */
+  now: { to: 'Report to {client}', toClient: 'Report to a client', which: 'Which client the report is for' },
   /** "For Qamar Health Cluster", "from 10 January to 10 March". */
   to: { party: 'For {party}', client: 'For the client', sponsor: 'For the sponsor', team: 'For the team' },
   period: '{from} to {to}',

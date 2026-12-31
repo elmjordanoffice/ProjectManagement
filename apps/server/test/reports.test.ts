@@ -99,7 +99,9 @@ describe('the six reports, for each audience they allow (section 12.2)', { timeo
     for (const text of [JSON.stringify(page.laid), stored]) expect(text.replaceAll('"late":false', '')).not.toMatch(/25 April|30 May|2027-04-25|2027-05-30|expected|planned|\blate\b/i);
     expect(page.party).toBe('Qamar Health Cluster');
     // The manager reads beside the draft that it is now expected after its due date, in the interface's language, and that the client does not.
-    expect(page.notes.blocks.find((n) => n.block === 'milestones')!.notes).toEqual([
+    const beside = page.notes.blocks.find((n) => n.block === 'milestones')!.notes;
+    expect(beside.map((n) => n.is)).toEqual(['later', 'later', 'later', 'dates', 'later', 'later', 'outside']);
+    expect(beside.map((n) => n.text)).toEqual([
       'Solution design accepted is due 7 March 2027 and now comes 4 April 2027 if the rest goes to plan.',
       'Integration complete is due 30 April 2027 and now comes 30 May 2027 if the rest goes to plan.',
       'Release for user acceptance testing is due 15 June 2027 and now comes 11 July 2027 if the rest goes to plan.',
@@ -108,7 +110,7 @@ describe('the six reports, for each audience they allow (section 12.2)', { timeo
       'Go-live is due 31 August 2027 and now comes 26 September 2027 if the rest goes to plan.',
       'This note is not in the report.',
     ]);
-    expect((await get(id, 'ar')).notes.blocks.find((n) => n.block === 'milestones')!.notes.at(-1)).toBe('هذه الملاحظة ليست في التقرير.');
+    expect((await get(id, 'ar')).notes.blocks.find((n) => n.block === 'milestones')!.notes.at(-1)!.text).toBe('هذه الملاحظة ليست في التقرير.');
   });
 
   it('says of our own work past its day that it isn’t done yet, in both lists and languages, and asks the manager about an opening that is silent on it', async () => {
@@ -169,7 +171,7 @@ describe('the six reports, for each audience they allow (section 12.2)', { timeo
     const page = await get(id);
     const [line] = page.laid[0]!.blocks.find((b) => b.key === 'milestone')!.lines;
     expect(line!.text).toContain('Due 15 June 2027 (Clause 4.3) or 22 June 2027 (Annex B, M4); the contract gives two dates.');
-    expect(page.notes.blocks.find((n) => n.block === 'milestone')!.notes).toContain('The contract gives two dates for Release for user acceptance testing, 15 June 2027 and 22 June 2027, and the report gives both.');
+    expect(page.notes.blocks.find((n) => n.block === 'milestone')!.notes.map((n) => n.text)).toContain('The contract gives two dates for Release for user acceptance testing, 15 June 2027 and 22 June 2027, and the report gives both.');
   });
 
   it('gives our own side and the sponsor when each open milestone is expected, with what the date rests on', async () => {
@@ -835,7 +837,7 @@ describe('what a client report says we owe (section 12.3)', { timeout: 60_000 },
       const { id } = await l.api('layla').reports.create.mutate({ projectId: P, kind: 'monthly', language: 'en', milestoneTaskId: null });
       const page = await l.api('layla').reports.get.query({ projectId: P, id, locale });
       if (page.view !== 'manager') throw new Error('Expected the managers’ page');
-      return (page.notes.blocks.find((n) => n.block === 'risks')?.notes ?? []).map((x) => x.replace(/[\u2066-\u2069]/g, ''));
+      return (page.notes.blocks.find((n) => n.block === 'risks')?.notes ?? []).map((x) => x.text.replace(/[\u2066-\u2069]/g, ''));
     };
     // The risk quotes no clause: nothing says which day it is about.
     expect(await noted('en')).toEqual([]);
@@ -1068,5 +1070,94 @@ describe('a client’s report on a later day (section 12.3)', { timeout: 60_000 
     } finally {
       l.setToday('2027-03-10');
     }
+  });
+});
+
+/** After the later day above: a report made on one day and opened on the next. */
+describe('one press makes the report from today’s facts (section 12.3), and what has changed since it was approved (section 12.5)', { timeout: 120_000 }, () => {
+  const now = (language: 'en' | 'ar' = 'en') => l.api('layla').reports.now.mutate({ projectId: P, kind: 'client_progress', language });
+  /** Puts every client's report that waits out of the way, so that the press starts from nothing. */
+  async function clear() {
+    for (const r of (await l.owner.query<{ id: string; version: number }>(`select o.id, o.version from outgoing o join report r on r.outgoing_id = o.id where o.project_id = $1 and r.kind = 'client_progress' and o.status in ('draft', 'approved')`, [P])).rows)
+      await l.api('layla').reports.cancel.mutate({ id: r.id, version: r.version });
+  }
+  const approve = async (id: string) => l.api('layla').reports.approve.mutate({ id, version: (await get(id)).version, includeOnPurpose: true });
+
+  it('asks nothing first: it is for the client, opens the one that waits, and keeps the languages of the last one', async () => {
+    await clear();
+    const { id } = await now('ar');
+    const made = await get(id);
+    expect(made).toMatchObject({ kind: 'client_progress', audience: 'client', party: 'Qamar Health Cluster', status: 'draft', period: { to: '2027-03-10' } });
+    // The same press again opens it, by either manager, with what was changed in it.
+    await l.api('hana').reports.setUp.mutate({ id, version: made.version, language: 'both' });
+    expect(await l.api('hana').reports.now.mutate({ projectId: P, kind: 'client_progress', language: 'en' })).toEqual({ id });
+    expect((await get(id)).papers.map((p) => p.language)).toEqual(['en', 'ar']);
+    // Approved today, it is today's report.
+    await approve(id);
+    expect(await now()).toEqual({ id });
+    // Given, it is done with, and the next press makes the next one, for the days after it.
+    await l.api('layla').reportDelivery.markSent.mutate({ id, version: (await get(id)).version, sentOn: '2027-03-10', share: [], recipients: [(await l.api('layla').reportDelivery.sendOptions.query({ id })).recipients[0]!.pick] });
+    l.setToday('2027-03-11');
+    try {
+      const next = await now();
+      expect(next.id).not.toBe(id);
+      expect(await get(next.id)).toMatchObject({ status: 'draft', title: 'Client progress report, 11 March 2027', period: { from: '2027-03-11', to: '2027-03-11' } });
+      expect((await get(next.id)).papers).toHaveLength(2);
+      // Left until the next day, it is brought up to that day and says so.
+      l.setToday('2027-03-12');
+      expect(await now()).toEqual(next);
+      expect(await get(next.id)).toMatchObject({ title: 'Client progress report, 12 March 2027', period: { from: '2027-03-11', to: '2027-03-12' }, composedOn: '2027-03-12' });
+    } finally {
+      l.setToday('2027-03-10');
+    }
+    await expect(l.api('yousef').reports.now.mutate({ projectId: P, kind: 'client_progress', language: 'en' })).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
+  });
+
+  it('is set up on the paper: the days it covers, never ahead of today, and never for a company that is no client of the project', async () => {
+    await clear();
+    const { id } = await now();
+    const setUp = async (to: { period?: { from: string; to: string }; partyId?: string; language?: 'en' | 'ar' | 'both' }) => l.api('layla').reports.setUp.mutate({ id, version: (await get(id)).version, ...to });
+    await setUp({ period: { from: '2027-02-01', to: '2027-02-28' }, language: 'ar' });
+    expect(await get(id)).toMatchObject({ period: { from: '2027-02-01', to: '2027-02-28' }, title: expect.stringMatching(/10 مارس 2027/) });
+    // A period that somebody ended elsewhere stays theirs.
+    await now();
+    expect((await get(id)).period).toEqual({ from: '2027-02-01', to: '2027-02-28' });
+    await expect(setUp({ period: { from: '2027-03-01', to: '2027-03-11' } })).rejects.toSatisfy((e) => message(e) === 'badPeriod');
+    await expect(setUp({ period: { from: '2027-03-09', to: '2027-03-01' } })).rejects.toSatisfy((e) => message(e) === 'badPeriod');
+    await expect(setUp({ partyId: DEMO.org })).rejects.toSatisfy((e) => message(e) === 'notOffered');
+    // Nobody else's change is written over.
+    await expect(l.api('hana').reports.setUp.mutate({ id, version: 1, language: 'en' })).rejects.toSatisfy((e) => code(e) === 'CONFLICT');
+    expect((await get(id)).papers.map((p) => p.language)).toEqual(['ar']);
+  });
+
+  it('names what has changed since it was approved, takes it over in one press, and asks for the approval anew', async () => {
+    await clear();
+    const { id } = await now('en');
+    await l.api('layla').reports.setUp.mutate({ id, version: (await get(id)).version, language: 'en' });
+    const since = (locale: 'en' | 'ar' = 'en') => l.api('hana').reports.since.query({ projectId: P, id, locale });
+    expect(await since()).toBeNull();
+    await approve(id);
+    expect((await since())!.facts).toEqual([]);
+    const task = planId('m3');
+    const mark = async (status: 'done' | 'not_started') => {
+      const { version } = (await l.owner.query<{ version: number }>('select version from plan_task where id = $1', [task])).rows[0]!;
+      await l.api('layla').tasks.updateProgress.mutate({ taskId: task, version, status });
+    };
+    await mark('done');
+    const changed = (await since())!;
+    expect(changed.facts.filter((f) => f.id === `dates:${task}`)).toEqual([{ id: `dates:${task}`, how: 'changed', name: 'Integration complete', was: null, now: expect.stringMatching(/^Done/) }]);
+    // The same change has the same mark in either language, so what is kept is kept for both.
+    expect((await since('ar'))!.mark).toBe(changed.mark);
+    // It changes nothing in what was approved.
+    const row = async () => (await get(id)).papers[0]!.parts.flatMap((p) => (p.kind === 'dates' ? p.rows : [])).find((r) => r.id === task)!;
+    expect((await row()).state).toBeNull();
+    await expect(l.api('hana').reports.takeOver.mutate({ id, version: (await get(id)).version })).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
+    await l.api('layla').reports.takeOver.mutate({ id, version: (await get(id)).version });
+    expect((await get(id)).status).toBe('draft');
+    expect((await row()).state?.text).toMatch(/^Done/);
+    expect(await since()).toBeNull();
+    await approve(id);
+    expect((await since())!.facts).toEqual([]);
+    await mark('not_started');
   });
 });
