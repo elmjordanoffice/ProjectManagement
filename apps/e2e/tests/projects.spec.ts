@@ -470,7 +470,7 @@ test('F5: Layla adds the contract’s confirmed milestones to the Schedule, take
   // With work on the Schedule and none of it leading to the last of them, the same panel says what was added and what is missing.
   await trpc(page.request, 'plan.addTask', { projectId: wadi, name: 'Train the pharmacists', duration: 100 }, 'mutation');
   await page.reload();
-  const missing = page.getByRole('dialog', { name: drawn('No work leads to go-live yet'), exact: true });
+  const missing = page.getByRole('dialog', { name: 'No work leads to go-live yet', exact: true });
   const keyDate = async () => (await trpc<{ keyDate: { name: string; expected: string | null; unlinked?: object } | null }>(page.request, 'plan.get', { projectId: wadi }, 'query')).keyDate;
   for (const answer of ['Undo', drawn('Make go-live wait for: Train the pharmacists')]) {
     await offer.click();
