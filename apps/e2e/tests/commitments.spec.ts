@@ -104,8 +104,12 @@ test('the project manager runs the week from Today: the late work others wait on
   await expect(panel.getByRole('list', { name: 'What was said' }).getByText(/^At risk, /).first()).toBeVisible();
   await closePanel(page, panel);
 
-  // Everything late or at risk, worst first, is one press away.
-  await main.getByRole('link', { name: 'Open the tasks', exact: true }).click();
+  // The dark tile has the two buttons that ask, and no more: a late task opens from its row, and all that waits from the line that says who does.
+  await expect(main.getByRole('button', { name: 'Open the tasks', exact: true })).toHaveCount(0);
+  await expect(main.getByRole('button', { name: 'See what waits', exact: true })).toHaveCount(0);
+  // The list behind that line leads to everything late or at risk, worst first.
+  await main.getByRole('button', { name: /See what waits$/ }).click();
+  await page.getByRole('dialog', { name: 'What waits on two late tasks' }).getByRole('link', { name: 'Open Commitments', exact: true }).click();
   await expect(page).toHaveURL(/\/run\/commitments\?view=list&filter=risk/);
   await expect(heading(page, 'All commitments')).toBeVisible();
   // The list says that one filter is on, and its panel which.

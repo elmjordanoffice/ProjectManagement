@@ -6,6 +6,7 @@ const plural = (p: Plural): Plural => p;
 /** The thing in hand on Today, and what was done, in Arabic. A count of one or two stands in its noun, so no figure stands beside those. */
 export const handAr: typeof handEn = {
   more: 'و{count} غيرها',
+  moreTasks: plural({ one: 'ومهمة أخرى', two: 'ومهمتان أخريان', few: 'و{count} مهام أخرى', many: 'و{count} مهمة أخرى', other: 'و{count} مهمة أخرى' }),
   by: 'بحلول {date}',
   today: 'اليوم',
   bring: 'عرضه أولًا',
@@ -42,6 +43,7 @@ export const handAr: typeof handEn = {
     dueToday: 'قرار مطلوب\nمنك اليوم',
     toMake: 'قرار مطلوب منك',
     decide: 'اتخاذ القرار',
+    page: 'فتح صفحته',
     asked: 'من سُئلوا قبله: {names}',
     first: 'الاختيار مطلوب أولًا',
     whyFirst: 'السبب مطلوب أولًا',
@@ -50,6 +52,19 @@ export const handAr: typeof handEn = {
     why: 'السبب في سطر واحد',
     readers: plural({ one: 'القرار وسببه يطّلع عليهما {names} وإدارة المشروع.', other: 'القرار وسببه يطّلع عليهما {names} وإدارة المشروع.' }),
     managersOnly: 'لا يطّلع على القرار وسببه إلا إدارة المشروع.',
+  },
+  newDay: { choose: 'تحديد اليوم', first: 'اختيار اليوم مطلوب أولًا', to: 'تحديد {date}', another: 'تحديد يوم آخر' },
+  entry: {
+    goesOn: { issue: 'ما زالت مفتوحة', dependency: 'لم تصل بعد' },
+    given: 'وصلت إليهم',
+    ended: { happened: 'وقع بالفعل: {name}', closed: 'أُغلق: {name}', resolved: 'حُلّت: {name}', met: 'جرى تسليمها: {name}', given: 'وصلت إليهم: {name}' },
+    next: { risk: 'ما زال مرجّحًا، والمراجعة التالية في {date}: {name}', issue: 'ما زالت مفتوحة، والمراجعة التالية في {date}: {name}', dependency: 'مطلوبة بحلول {date}: {name}' },
+  },
+  request: { from: 'من {name}، في {date}', came: 'ورد في {date}', by: 'الرد مطلوب بحلول {date}: {name}' },
+  delivery: {
+    silent: 'لم يصل رد من {party} بعد',
+    said: { accepted: 'قُبل: {name}', defects: 'طُلبت تعديلات: {name}', counted: 'عُدّ مقبولًا: {name}' },
+    drafted: '{said}. وصيغ طلب دفعته.',
   },
   next: {
     name: 'التالي في العقد',

@@ -7,7 +7,7 @@ import { asideOf, isAside, type AsideMatter } from '../aside';
 import { askedAs, fileOf, forLetter, givenAnswers, neededOf, questionTitle, sourcesOf } from './asking';
 import { dateJustMet, pathOfWork, type PathFrom } from '../chain';
 import { kindsShown } from './layout';
-import { acceptanceOf, openingOf, paymentOf, pushing } from './leading';
+import { acceptanceOf, openingOf, opensWithFacts, paymentOf, pushing } from './leading';
 import { movesOf, type MovePreview } from './moves';
 import { canStart, factsByKind, nextInContract, underWay } from './ready';
 import { cardOf, comingBeside, comingRow, laterThing, withPutAway, type ComingUp, type LaterRow } from './rows';
@@ -106,6 +106,14 @@ describe('what Today opens with', () => {
     expect(first([matter('decision', { on: '2027-03-25' })])).toBeNull();
     expect(first([matter('facts')])).toBe('facts');
     expect(first([])).toBeNull();
+  });
+
+  it('is the facts to check only where nothing pushes before them: what has no date then comes after that, and otherwise when there is time', () => {
+    expect(opensWithFacts([matter('facts')], TODAY)).toBe(true);
+    expect(opensWithFacts([matter('questions', { on: '2027-03-15' }), matter('facts')], TODAY)).toBe(true);
+    expect(opensWithFacts([matter('facts'), matter('chain')], TODAY)).toBe(false);
+    expect(opensWithFacts([matter('facts'), matter('decision', { on: '2027-03-11' })], TODAY)).toBe(false);
+    expect(opensWithFacts([], TODAY)).toBe(false);
   });
 
   it('is a contract date just met, unless something can’t wait', () => {

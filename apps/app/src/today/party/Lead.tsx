@@ -38,15 +38,19 @@ export function PieceTile({ name, piece, mine: answers }: { name: string; /** Nu
   const { value, words: late } = words.daysOff(days);
   const matter = piece && ownMatter(visit.shown, piece.taskId);
   const leave = matter ? leaving(matter, { acts, say: words }) : null;
-  const seeing = (
-    <Second {...go({ href: PAGE_HREF.commitments })} wide={phone}>
+  const asks = piece !== null && answers;
+  const way = go({ href: PAGE_HREF.commitments });
+  // On a wide window the way to look is the round arrow, wherever something stands in the foot to be done.
+  const cornered = asks && !phone;
+  const seeing = cornered ? null : (
+    <Second {...way} wide={phone}>
       {say.owed.open}
     </Second>
   );
   return (
     <Tile tone="lead" size="lead">
       <HandSays high={SAID}>
-        <LeadLine {...(piece?.overdue ? { figure: value, words: late } : mine.left(Math.max(0, -days), true))} />
+        <LeadLine {...(piece?.overdue ? { figure: value, words: late } : mine.left(Math.max(0, -days), true))} open={cornered ? { ...way, words: say.owed.open } : undefined} />
         <View style={{ marginTop: phone ? 12 : 18, gap: 4 }}>
           <Words as="name" record="whole" heading={3} balance>
             {name}
@@ -70,7 +74,7 @@ export function PieceTile({ name, piece, mine: answers }: { name: string; /** Nu
         ) : null}
       </HandSays>
       <LeadFoot>
-        {piece && answers ? (
+        {asks ? (
           <AskAct of={[ownPiece(piece)]} by={by}>
             {seeing}
           </AskAct>

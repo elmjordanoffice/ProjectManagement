@@ -60,12 +60,16 @@ test('signs in from the sign-in screen: a manager lands on Today', async ({ page
   await expect(write).toBeVisible();
   await expect(main.getByText('Asked Dana today', { exact: true })).toHaveCount(0);
   // Everything that waits can be read as a list, from the tile itself.
-  await main.getByRole('button', { name: 'See what waits', exact: true }).click();
+  const waits = main.getByRole('button', { name: /^Waiting on them: .+ more\. See what waits$/ });
+  await waits.click();
   const list = page.getByRole('dialog');
   await expect(list.getByText('Client review of the design', { exact: true }).first()).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(list).toHaveCount(0);
-  await main.getByRole('link', { name: 'Open the tasks', exact: true }).click();
+  // Closed by the keyboard, it gives the keyboard back to the line. The list leads on to whatever is late or at risk.
+  await expect(waits).toBeFocused();
+  await page.keyboard.press('Enter');
+  await list.getByRole('link', { name: 'Open Commitments', exact: true }).click();
   await expect(page).toHaveURL(/\/run\/commitments\?view=list&filter=risk/);
 
   // The late tasks of the Schedule, which the filter in the address shows alone.

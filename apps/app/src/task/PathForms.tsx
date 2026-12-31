@@ -18,7 +18,7 @@ import { Clause } from './clause';
 import { useLivingWhy } from './Path';
 import { Block } from './parts';
 import { useSpots, type Spots } from './spots';
-import { useTaskPage } from './useTask';
+import { useTaskPage, type PartyAnswer } from './useTask';
 
 type Form = 'deliver' | 'again' | 'record' | 'count' | 'undeliver';
 const NONE = 'none';
@@ -33,6 +33,11 @@ interface Typed {
 const NOTHING: Typed = { on: '', rule: null, pay: null, kind: null, evidence: null, note: '' };
 /** What came of drafting its payment request, where a payment rests on it. */
 type Payment = { ok: true; id: string | null } | { ok: false; problem: PaymentProblem } | null | undefined;
+interface Kept {
+  payment?: Payment;
+  /** What the party answered, where that is what was written down. */
+  answered?: PartyAnswer;
+}
 
 const Label = ({ children }: { children: ReactNode }) => (
   <Words as="note" weight="600" style={{ marginBottom: 8 }}>
@@ -49,7 +54,7 @@ const Part = ({ at, spot, children }: { at: string; spot: Spots['spot']; childre
 /** A form of the path, as the panel shows it: what it is called, its fields, its button. Null while no form is open. */
 export function usePathForm(at: Form | null): { title: string; body: ReactNode; foot: ReactNode } | null {
   const { m, locale } = useLook();
-  const { w, task, acceptance, today, go, say, hush } = useTaskPage();
+  const { w, task, acceptance, today, go, say, hush, close, onAnswered } = useTaskPage();
   const tell = useTell();
   const client = useTRPCClient();
   const trpc = useTRPC();
@@ -91,24 +96,41 @@ export function usePathForm(at: Form | null): { title: string; body: ReactNode; 
                 ? { why: f.evidenceFirst, spot: 'evidence' }
                 : null;
   const save = useMutation({
-    mutationFn: async (): Promise<Payment> => {
-      if (at === 'undeliver') return void (await (back === 'remove' ? client.acceptance.remove.mutate({ id: d!.id, version: d!.version }) : client.acceptance.takeBack.mutate({ id: d!.id, version: d!.version, what: back })));
-      if (!day.ok) return;
-      if (at === 'deliver') return void (await client.acceptance.deliver.mutate({ taskId: data!.task.id, deliveredOn: day.day, reviewRuleId: rule === NONE ? null : rule, payFactId: pay === NONE ? null : pay }));
-      if (at === 'again') return void (await client.acceptance.deliverAgain.mutate({ id: d!.id, version: d!.version, deliveredOn: day.day }));
-      if (at === 'count') return (await client.acceptance.countAsAccepted.mutate({ id: d!.id, version: d!.version, deemedOn: day.day })).payment as Payment;
+    mutationFn: async (): Promise<Kept> => {
+      if (at === 'deliver' && day.ok) await client.acceptance.deliver.mutate({ taskId: data!.task.id, deliveredOn: day.day, reviewRuleId: rule === NONE ? null : rule, payFactId: pay === NONE ? null : pay });
+      if (at === 'deliver' || !at) return {};
+      const of = { id: d!.id, version: d!.version };
+      if (at === 'undeliver') await (back === 'remove' ? client.acceptance.remove.mutate(of) : client.acceptance.takeBack.mutate({ ...of, what: back }));
+      if (at === 'undeliver' || !day.ok) return {};
+      if (at === 'again') {
+        await client.acceptance.deliverAgain.mutate({ ...of, deliveredOn: day.day });
+        return {};
+      }
+      if (at === 'count') {
+        const { version, payment } = await client.acceptance.countAsAccepted.mutate({ ...of, deemedOn: day.day });
+        return { payment: payment as Payment, answered: { id: of.id, version, answer: { kind: 'counted', on: day.day } } };
+      }
       const words = note.trim() || null;
       const answer = kind === 'accepted' ? { kind, on: day.day, evidence: evidence!, note: words } : { kind: 'defects' as const, on: day.day, note: words };
-      return (await client.acceptance.record.mutate({ id: d!.id, version: d!.version, answer })).payment as Payment;
+      const { version, payment } = await client.acceptance.record.mutate({ ...of, answer });
+      return { payment: payment as Payment, answered: { id: of.id, version, answer } };
     },
     meta: { saysWhy: true },
-    onSuccess: async (payment) => {
+    onSuccess: async ({ payment, answered }) => {
+      const reread = Promise.all([refresh(), qc.invalidateQueries(trpc.plan.pathFilter()), rereadCommitments(qc, trpc)]);
+      const drafted = !!payment?.ok && payment.id !== null;
+      if (answered && onAnswered) {
+        form.letGo();
+        onAnswered(answered, drafted);
+        close();
+        return;
+      }
       // The panel says how it stands from the plan, and its way from the delivery: both are read again first, so that the two never say different things.
-      await Promise.all([refresh(), qc.invalidateQueries(trpc.plan.pathFilter()), rereadCommitments(qc, trpc)]);
+      await reread;
       // What was said of it as it was recorded goes with it.
       if (at === 'undeliver') hush();
       // An answer on a delivery that no payment rests on drafts no request, and says nothing of one. Why none could be drafted stands on the way itself.
-      if (payment?.ok && payment.id !== null) say('delivered', { tone: 'success', words: w.path.composed });
+      if (drafted) say('delivered', { tone: 'success', words: w.path.composed });
       else if (at === 'deliver' || at === 'again') say('delivered', { tone: 'success', words: m.acceptance.recorded });
       else tell(at === 'undeliver' ? w.path.back[back].told : m.acceptance.answerSaved);
       go({ at: 'task' });
