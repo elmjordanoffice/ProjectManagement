@@ -24,7 +24,8 @@ interface Answer {
   projectId: string;
   taskId: string;
   personId: string;
-  confidence: Confidence;
+  /** Null with a day: how sure its owner is follows from that. */
+  confidence: Confidence | null;
   expectedOn: string | null;
   percent?: number | null;
   note?: string | null;
@@ -59,7 +60,7 @@ export async function given(tx: Tx, userId: string, answer: Answer, today: strin
       sql`select * from (
             select c.id, t.version, coalesce(c.given_at, c.created_at) as said_at, ${at} as at,
                    (abs(extract(epoch from coalesce(c.given_at, c.created_at) - ${at})) < ${SAME_WITHIN_S} and c.created_by = ${userId}::uuid
-                    and c.confidence = ${answer.confidence}::confidence and c.expected_on is not distinct from ${answer.expectedOn}::date
+                    and (${answer.confidence}::confidence is null or c.confidence = ${answer.confidence}::confidence) and c.expected_on is not distinct from ${answer.expectedOn}::date
                     and c.percent_complete is not distinct from ${answer.percent ?? null}::smallint and c.note is not distinct from ${answer.note || null}::text) as same
             from commitment_checkin c join plan_task t on t.id = c.task_id
             where c.project_id = ${projectId} and c.task_id = ${taskId} and c.person_id = ${personId} and c.created_at > coalesce(${seen}, '-infinity')) c

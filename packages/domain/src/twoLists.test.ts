@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildCommitments, type CommitmentLinkInput, type CommitmentTaskInput } from './commitments';
-import { twoListsOf, type WaitRow } from './twoLists';
+import { dayIsAsked, twoListsOf, type WaitRow } from './twoLists';
 import { waitingOnOf } from './trouble';
 
 const TODAY = '2027-03-10';
@@ -34,9 +34,10 @@ const LINKS: Link[] = [['a', 'c'], ['b', 'c'], ['c', 'd'], ['d', 'e']];
 describe('whom somebody waits for', () => {
   it('names whoever holds it up, and not whoever is held up with it', () => {
     const { waitsFor } = lists('layla', PLAN, LINKS);
-    expect(said(waitsFor)).toEqual(['a late', 'b late']);
+    // As much waits on both, so the one that is later stands first.
+    expect(said(waitsFor)).toEqual(['b late', 'a late']);
     // The review and the build she waits for are told with what holds them up.
-    expect(waitsFor[0]).toMatchObject({ told: ['c', 'e'], behind: ['c', 'd', 'e'] });
+    expect(waitsFor[0]).toMatchObject({ told: ['c', 'e'], behind: ['c', 'd', 'e'], waiting: ['salma'] });
   });
 
   it('puts what the most waits on first among the late, whatever its days', () => {
@@ -44,10 +45,22 @@ describe('whom somebody waits for', () => {
     expect(said(lists('layla', [...PLAN, task('f', { assignees: ['sami'], finish: '2027-04-20' })], [...LINKS, ['b', 'f']]).waitsFor)).toEqual(['b late', 'a late']);
   });
 
+  it('keeps the late pieces that hold up the same work together, as Today asks about them', () => {
+    // The document and the prototype hold up four between them and three each; the licence (s), alone, holds two.
+    const more = [task('s', { assignees: ['rami'], finish: '2027-01-10', ...late }), task('t', { assignees: ['sami'], finish: '2027-04-20' }), task('u', { assignees: ['sami'], finish: '2027-04-21' })];
+    const all = [...PLAN, ...more];
+    expect(said(lists('layla', all, [...LINKS, ['s', 't'], ['s', 'u']]).waitsFor)).toEqual(['b late', 'a late', 's late']);
+    // It holds as many as each of them, and the two together still more.
+    const v = task('v', { assignees: ['hana'], finish: '2027-04-22' });
+    const w = task('w', { assignees: ['lina'], finish: '2027-04-23' });
+    const between: Link[] = [...LINKS, ['a', 'w'], ['s', 't'], ['s', 'u'], ['s', 'v']];
+    expect(said(lists('layla', [...all, v, w], between).waitsFor)).toEqual(['a late', 'b late', 's late']);
+  });
+
   it('leaves out what waits for the reader’s own late work: that is in the other list', () => {
     const { waitsFor, waitedOn } = lists('yousef', [PLAN[0]!, task('g', { assignees: ['tariq'] }), task('h', { assignees: ['yousef'], finish: '2027-03-08' })], [['a', 'g'], ['g', 'h']]);
     expect(waitsFor).toEqual([]);
-    expect(waitedOn).toEqual([{ taskId: 'a', stands: 'late', told: ['h'], behind: ['h', 'g'] }]);
+    expect(waitedOn).toEqual([{ taskId: 'a', stands: 'late', told: ['h'], behind: ['h', 'g'], waiting: ['tariq', 'layla'] }]);
   });
 
   it('orders what isn’t late by its day: expected to miss it, the next two weeks, and what has time', () => {
@@ -58,7 +71,7 @@ describe('whom somebody waits for', () => {
   it('asks nobody about what late work moves without holding it up', () => {
     // The handbook (e) can be written now; it only can't end before the milestone does.
     const { waitsFor } = lists('layla', PLAN, [['a', 'c'], ['b', 'c'], ['c', 'd'], ['d', 'e', 'FF']], { d: '2027-04-04', e: '2027-05-16' });
-    expect(said(waitsFor)).toEqual(['a late', 'b late', 'e moved']);
+    expect(said(waitsFor)).toEqual(['b late', 'a late', 'e moved']);
     expect(waitsFor[0]!.behind).not.toContain('e');
   });
 
@@ -69,9 +82,37 @@ describe('whom somebody waits for', () => {
     expect(lists('layla', tasks, LINKS).waitedOn).toEqual([]);
   });
 
+  it('names nobody for whoever has nothing before their work', () => {
+    expect(lists('lina', [...PLAN, task('f', { assignees: ['lina'], finish: '2027-05-20' })], LINKS).waitsFor).toEqual([]);
+  });
+
   it('says nobody where all is done', () => {
     const done = PLAN.map((t) => ({ ...t, status: 'done' as const, percentComplete: 100, progress: 'done' as const }));
     expect(lists('layla', done, LINKS)).toEqual({ waitsFor: [], waitedOn: [] });
+  });
+});
+
+describe('whether its owner can be asked for a day', () => {
+  const asked = (ends: Record<string, string> = {}, tasks = PLAN) => {
+    const links = LINKS.map(([predecessorId, successorId]) => ({ predecessorId, successorId, type: 'FS' as const }));
+    const status = new Map(tasks.map((t) => [t.id, t.status]));
+    const all = buildCommitments({ today: TODAY, links, checkins: [], managerPersonId: 'layla', tasks: tasks.map((t) => ({ ...t, waitingOn: waitingOnOf(links.filter((l) => l.successorId === t.id), (id) => status.get(id)) })) });
+    return all.filter((c) => dayIsAsked(c, new Map(Object.entries(ends)), TODAY)).map((c) => c.taskId);
+  };
+
+  it('is so of late work that can move, and not of what it holds up', () => {
+    expect(asked()).toEqual(['a', 'b']);
+  });
+
+  it('is so of work that is expected to miss its day, and not once it keeps it, is done or waits for an answer', () => {
+    const x = task('x', { assignees: ['rami'], milestone: true, deadline: '2027-04-11', finish: '2027-04-11', owedToPartyId: 'client' });
+    const misses = { x: '2027-05-16' };
+    expect(asked(misses, [x])).toEqual(['x']);
+    expect(asked({ x: '2027-04-11' }, [x])).toEqual([]);
+    expect(asked(misses, [{ ...x, status: 'done', percentComplete: 100, progress: 'done' }])).toEqual([]);
+    expect(asked(misses, [{ ...x, deliveredOn: '2027-03-09', deliveredTo: 'client' }])).toEqual([]);
+    // What waits for late work is asked about there.
+    expect(asked({ e: '2027-05-16' })).toEqual(['a', 'b']);
   });
 });
 
@@ -83,6 +124,6 @@ describe('who waits for somebody', () => {
 
   it('tells their work that waits for another piece of theirs with that one', () => {
     const { waitedOn } = lists('yousef', [...PLAN, task('f', { assignees: ['yousef'], finish: '2027-05-01' }), task('g', { assignees: ['lina'], finish: '2027-05-20' })], [...LINKS, ['e', 'f'], ['f', 'g']], { d: '2027-04-04', e: '2027-05-16', f: '2027-06-05' });
-    expect(waitedOn).toEqual([{ taskId: 'a', stands: 'late', told: ['f'], behind: ['c', 'd', 'e', 'f', 'g'] }]);
+    expect(waitedOn).toEqual([{ taskId: 'a', stands: 'late', told: ['f'], behind: ['c', 'd', 'e', 'f', 'g'], waiting: ['salma', 'lina'] }]);
   });
 });

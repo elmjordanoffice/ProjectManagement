@@ -281,7 +281,7 @@ A view is offered only when the person may read at least one of its entries, as 
 | Sub-page | Arabic | Views | Route |
 |---|---|---|---|
 | Tasks | المهام | All tasks «كل المهام»; Board «اللوحة»; Workload «عبء العمل». "Mine" «مهامي» is a filter on All tasks and Board, and a team member's own tasks are their Today. As built by the redesign, Mine is the first view, My tasks «مهامي», the person's own tasks as cards (`docs/redesign.md` section 3), so its address is `?view=mine` | `/run/tasks`; `?view=list`, `board`, `workload` or `mine`, as now |
-| Commitments | الالتزامات | Blocked chains «السلاسل المتعثّرة»; All «الكل»; Who waits on whom «من ينتظر من» | `/run/commitments`, with the views and filters of now |
+| Commitments | الالتزامات | Whom you wait for and who waits for you; All commitments «كل الالتزامات» (E182) | `/run/commitments`, and `?view=list` for the table |
 | Decisions | القرارات | Open «المفتوحة»; To look back on «للمراجعة» | `/run/decisions`; `?view=lookback`. A decision's page is `/run/decisions/[id]` |
 | Meetings | الاجتماعات | From step 3d, and not offered before then: Coming up «القادمة»; Being arranged «قيد الترتيب»; Past «السابقة»; from step 3e, Glossary «مسرد المصطلحات», for the managers (`docs/meetings-and-minutes.md` section 3). Offered to everyone who may propose a meeting, empty or not, because "Propose a meeting" is there; to an observer, who cannot propose, only once they are invited to one (section 3.6) | `/run/meetings` |
 
@@ -320,7 +320,7 @@ Report's sub-pages follow the rule for views above: a sub-page is offered only w
 | Project plan | Plan → Schedule | `/plan/schedule` |
 | Tasks: All tasks, Board, Workload | Run → Tasks | `/run/tasks` |
 | Tasks: My tasks ("What matters now") | The team member's Today. For the managers, their own tasks are the "Mine" filter on Run → Tasks | `/today`; `/run/tasks?filter=mine` |
-| Commitments: chains, list, who waits on whom | Run → Commitments | `/run/commitments` |
+| Commitments: the two lists, and all of them in a table | Run → Commitments | `/run/commitments` |
 | Commitments → Contract dates, with About the contract (3a) | Plan → Contract → Dates, and About the contract as a view of its own | `/plan/contract?view=dates`, `?view=about` |
 | Documents, the contract reading, and step 3a's Outgoing and Sent | Plan → Documents | `/plan/documents` and below |
 | Charter and plans | Plan → Charter and plans | `/plan/plans` and below |
@@ -901,7 +901,7 @@ Every Plan and Run page in the table below, Today and Report → Stages follow t
 - Documents for anyone but the managers: the list of what is shared with them.
 - Budget → Costs: a ledger. Its picture is the budget lines above it.
 - Tasks → Board: the board is itself the picture of the work.
-- Run → Commitments → Who waits on whom: the list form of the chains, which are one tap away.
+- Run → Commitments: two short lists of people, each row with how many tasks wait for it drawn as dots.
 - An entry's sheet, a decision's page, a client request's page and the document reader: each holds one record.
 
 **On the demo,** computed with the seed and the Schedule's own engine at 10 March 2027:
