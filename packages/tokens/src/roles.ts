@@ -3,7 +3,7 @@ import type { GlassKind } from './glass';
 
 /**
  * Colour roles of the house style, section 5. A role is a job, not a hue: a drawing asks for `late`,
- * never for red. They stand beside the older roles of `color.ts` until the pages that use those are gone.
+ * never for red. The older set of `color.ts` is what messages, reports and exports are still dressed in.
  */
 export interface Roles {
   /** The page. */
@@ -37,7 +37,7 @@ export interface Roles {
   today: string;
   /** The focus ring. */
   focus: string;
-  /** The one action, and the mark of where you are. */
+  /** The one action, the count of what waits beside Today, and Deputy's stone. Never the place you are in. */
   accent: string;
   /** The action under a pointer. */
   accentHover: string;

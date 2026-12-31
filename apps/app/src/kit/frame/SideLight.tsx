@@ -4,12 +4,10 @@ import Svg, { Defs, Ellipse, G, LinearGradient, Mask, RadialGradient, Rect, Stop
 import { isWeb } from '../../ui/web';
 import { useLook } from '../look';
 import { RAIL } from './Rail';
-import { SIDE } from './Sidebar';
+import { SIDE, TALLEST } from './Sidebar';
 
 /** From the window's edge to a bar. */
 const EDGE = 12;
-/** The tallest an open sidebar gets, and what its light is drawn over. The rail is as tall as its window. */
-const TALLEST = 924;
 /** The sidebar's own light, by which a narrower bar's is measured. It starts before the window's edge, so that no middle of it is seen. */
 const WIDE = { bar: EDGE + SIDE, before: 90, whole: 440 };
 /** How far short of the page's words the light has gone out. */
@@ -37,7 +35,7 @@ export function SideLight() {
   const across = bar / WIDE.bar;
   const before = WIDE.before * across;
   const width = before + columns.start - CLEAR;
-  const tall = frame === 'desktop' ? Math.min(window.height, TALLEST) : window.height;
+  const tall = frame === 'desktop' ? Math.min(window.height, EDGE + TALLEST + EDGE) : window.height;
   // In a window taller than the sidebar the lowest light goes out under it, and isn't cut off at its foot.
   const height = Math.min(window.height, Math.ceil(Math.max(tall, ...LIGHTS.map(({ y, ry }) => y * tall + ry * OUT))));
   return (

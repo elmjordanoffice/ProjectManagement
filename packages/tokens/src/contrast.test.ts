@@ -34,7 +34,7 @@ describe.each(appearances)('%s appearance', (a) => {
     for (const ground of [c.card, c.canvas, c.fill]) expect(contrastRatio(c.redInk, ground)).toBeGreaterThanOrEqual(AA);
   });
 
-  it('plan bars, the part to do and the part done, stand out from the card at 3:1 or more (docs/design-system.md section 14.2)', () => {
+  it('plan bars of the exports, the part to do and the part done, stand out from the card at 3:1 or more', () => {
     // What remains in ink-muted, what is done and the critical outline in ink, a behind bar's amber end edged in its darker line.
     for (const fill of [c.inkMuted, c.ink, c.amberEdge]) {
       expect(contrastRatio(fill, c.card)).toBeGreaterThanOrEqual(3);

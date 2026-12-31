@@ -1,4 +1,4 @@
-/** Five sizes per script (docs/design-system.md section 4.2). */
+/** The older five sizes per script, of messages, reports and exports. The pages have those of `styles.ts` (docs/design-system.md section 4.2). */
 export type TextStyleName = 'title2' | 'headline' | 'body' | 'footnote' | 'caption';
 
 export interface TextStyle {
