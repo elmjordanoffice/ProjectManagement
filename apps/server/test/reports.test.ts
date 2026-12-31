@@ -124,8 +124,8 @@ describe('the six reports, for each audience they allow (section 12.2)', { timeo
     // With no opening words there is nothing that is silent.
     expect(page.notes.unsaid).toEqual({ en: [], ar: [] });
     const design = { id: planId('m2'), name: 'Solution design accepted', due: '2027-03-07' };
-    const say = async (language: 'en' | 'ar', summary: string) => {
-      await l.api('layla').reports.editWords.mutate({ id, version: page.version, language, summary, points: [] });
+    const say = async (language: 'en' | 'ar', summary: string, points: string[] = []) => {
+      await l.api('layla').reports.editWords.mutate({ id, version: page.version, language, summary, points });
       page = await get(id);
     };
     await say('en', 'Kick-off is done, and integration is next, on 30 April 2027. The review took until 17 March.');
@@ -135,6 +135,10 @@ describe('the six reports, for each audience they allow (section 12.2)', { timeo
     await say('en', 'Solution design accepted is with you for review.');
     await say('ar', 'كان موعد التصميم 7 مارس، ولم يكتمل بعد.');
     expect(page.notes.unsaid).toEqual({ en: [], ar: [] });
+    // Words with no first sentence of their own stand under the records', which says it first of all.
+    await say('en', '', ['Integration complete is next, on 30 April 2027.']);
+    expect(page.papers[0]!.head).toMatch(/^Solution design accepted was due on 7\sMarch/);
+    expect(page.notes.unsaid.en).toEqual([]);
     // A report for our own side says Late, and asks nothing.
     const { id: weekly } = await create({ kind: 'weekly_status', audience: 'team' });
     expect((await get(weekly)).notes.unsaid).toEqual({ en: [] });

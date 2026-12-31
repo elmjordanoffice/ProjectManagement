@@ -100,7 +100,9 @@ export const reportPaperEn = {
   /** The card under it: what must be settled, and what its reader isn't told. */
   before: {
     know: plural({ one: 'One thing to know before it’s approved', other: '{count} things to know before it’s approved' }),
-    settle: plural({ one: 'One thing before it’s approved', other: '{count} things before it’s approved' }),
+    /** What waits for an answer, as the button at the head counts it, and under it what is only good to know. */
+    settle: plural({ one: 'One thing to settle before it’s approved', other: '{count} things to settle before it’s approved' }),
+    also: plural({ one: 'One thing to know', other: '{count} things to know' }),
     later: { client: 'They aren’t told a new day.', body: 'The paper gives the contract’s dates alone.', more: plural({ one: 'Show 1 more', other: 'Show {count} more' }) },
     goes: {
       risks: plural({ one: 'One risk goes with it.', other: '{count} risks go with it.' }),

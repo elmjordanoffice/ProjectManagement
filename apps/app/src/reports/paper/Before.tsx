@@ -237,7 +237,7 @@ function Each({ spot, first, last, children }: { spot: ReturnType<Spots['spot']>
 /** Everything that is settled or known before the report is approved. Nothing where there is nothing. */
 export function BeforeCard({ spot, ...props }: DraftNotesProps & { /** The way to what must be settled leads here. */ spot: Spots['spot'] }) {
   const { page, laid, paper, settling, steps, onAdd, onOut } = props;
-  const { locale, m } = useLook();
+  const { c, locale, m } = useLook();
   const words = reportPaperWords(locale);
   const w = words.before;
   const refused = useReportRefusal();
@@ -289,15 +289,25 @@ export function BeforeCard({ spot, ...props }: DraftNotesProps & { /** The way t
     ...keys.filter((key) => settling.isSettled(key)).map((key) => ({ id: `${key} settled`, node: <Known lead={`${partName(m, key)}.`}>{words.note.included}</Known> })),
     ...leftOut(locale, m, page.removed).map((line) => ({ id: line, node: <Known>{line}</Known> })),
   ];
-  const all = [...asks, ...known];
   const failed = stays(steps.set, ...keys.filter((key) => !settling.waits.includes(key)).map((key) => ({ of: 'block' as const, key: key as (typeof SHARED)[number] })));
-  if (!all.length) return null;
+  if (!asks.length && !known.length) return null;
+  // What waits for an answer is counted by itself, as the button at the head counts it.
   return (
-    <BesideCard title={pluralise(locale, asks.length ? w.settle : w.know, all.length)}>
+    <BesideCard title={asks.length ? pluralise(locale, w.settle, asks.length) : pluralise(locale, w.know, known.length)}>
       {failed ? <NotSaved error={failed} why={refused(failed)} /> : null}
       <View style={{ marginTop: 4 }}>
-        {all.map(({ id, node }, i) => (
-          <Each key={id} spot={i < asks.length ? spot(id) : undefined} first={i === 0} last={i === all.length - 1}>
+        {asks.map(({ id, node }, i) => (
+          <Each key={id} spot={spot(id)} first={i === 0} last={i === asks.length - 1 && !known.length}>
+            {node}
+          </Each>
+        ))}
+        {asks.length && known.length ? (
+          <Words weight="600" heading={3} style={{ paddingTop: 14, borderTopWidth: 1, borderColor: c.hair }}>
+            {pluralise(locale, w.also, known.length)}
+          </Words>
+        ) : null}
+        {known.map(({ id, node }, i) => (
+          <Each key={id} spot={undefined} first={i === 0} last={i === known.length - 1}>
             {node}
           </Each>
         ))}

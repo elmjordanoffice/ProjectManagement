@@ -458,8 +458,9 @@ export const reportsRouter = router({
       const changes = draft && !isArchived;
       const whole = languages.map((locale) => layoutReport(c, { locale, title: titleIn(c, report.title, locale) }));
       const laid = draft ? whole : whole.map(withoutLeftOut);
+      const papers = draft ? papersIn(papersOf(c, whole), languages) : languages.map((locale) => frozenPaper(report.stored, report, locale));
       // What the managers read beside a draft and its readers never do, from the Schedule as it stands now.
-      const notes = { language: input.locale, blocks: draft ? draftNotes(c, laid[0]!, (await loadDue(tx, report.project_id, ctx.userId, ctx.config.ALMODEER_TODAY)).snapshot, input.locale, await clausesOfRisks(tx, c)) : [], unsaid: Object.fromEntries(languages.map((l) => [l, draft ? unsaidInOpening(c, l) : []])) as Partial<Record<'en' | 'ar', PassedWork[]>> };
+      const notes = { language: input.locale, blocks: draft ? draftNotes(c, laid[0]!, (await loadDue(tx, report.project_id, ctx.userId, ctx.config.ALMODEER_TODAY)).snapshot, input.locale, await clausesOfRisks(tx, c)) : [], unsaid: Object.fromEntries(languages.map((l) => [l, draft ? unsaidInOpening(c, l, papers.find((p) => p.language === l)?.head ?? null) : []])) as Partial<Record<'en' | 'ar', PassedWork[]>> };
       const pm = await isProjectManager(tx, report.project_id);
       const flagged = flaggedItems(c.audience, c.blocks);
       const present = new Set(c.blocks.map((b) => b.key));
@@ -520,7 +521,7 @@ export const reportsRouter = router({
         recipients: report.recipients ?? [],
         laid,
         // A draft's is what approving it would freeze; from then on it is the one that was approved.
-        papers: (draft ? papersIn(papersOf(c, whole), languages) : languages.map((locale) => frozenPaper(report.stored, report, locale))).map((p) => saying(p, corrected)),
+        papers: papers.map((p) => saying(p, corrected)),
         // A draft is approved with the logo that the organisation has now, and keeps it from then on.
         logo: await logoFor(ctx, draft ? await organisationLogo(tx) : c.logo),
         notes,

@@ -108,14 +108,16 @@ export interface PassedWork {
 }
 
 /**
- * The work of ours that a client's report gives with a day that has passed, not done and not delivered, and that its opening
- * words in a language say nothing of: they give neither its name nor that day. A client who reads the opening alone would
- * believe that all is on time. None while the report has no opening words.
+ * The work of ours that a client's report gives with a day that has passed, not done and not delivered, and that its opening in a
+ * language says nothing of: it gives neither its name nor that day. A client who reads the opening alone would believe that all is on
+ * time. None while nobody has written opening words. `head`: what the paper says first, which is the records' own sentence where the
+ * words hold points alone.
  */
-export function unsaidInOpening(content: ReportContent, locale: Locale): PassedWork[] {
+export function unsaidInOpening(content: ReportContent, locale: Locale, head: string | null): PassedWork[] {
   const words = content.words[locale];
-  const opening = foldText([words?.summary, ...(words?.points ?? [])].map((w) => w?.text ?? '').join('\n'));
-  if (!opening.trim()) return [];
+  const written = [words?.summary, ...(words?.points ?? [])].map((w) => w?.text ?? '').join('\n');
+  if (!written.trim()) return [];
+  const opening = foldText(`${head ?? ''}\n${written}`);
   const passed = new Map<string, PassedWork>();
   for (const block of content.blocks) {
     if (!isListBlock(block)) continue;

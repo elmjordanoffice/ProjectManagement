@@ -12,11 +12,13 @@ const page = (answers: Answers, params: Record<string, string> = {}) => served({
 const opened = (was: Served, { words }: { words?: Managed['words'] }): Pick<Served, 'papers'> => ({
   papers: words ? was.papers.map((paper) => ({ ...paper, ...(words[paper.language]?.summary ? openingOf(words[paper.language]!.summary!.text) : null), points: words[paper.language]?.points.map((p) => p.text) ?? [] })) : was.papers,
 });
+/** What an opening leaves out: a day of ours that has passed. */
+const PASSED = [{ id: 'm2', name: 'Solution design accepted', due: '2027-03-07' }];
 /** The notes are in the reader's language, so each has its own answer. An opening given here says the day that has passed, unless it is `silent` on it. */
-const got = <P extends Served>(of: Both<P>, over: Partial<P> = {}, silent = !('words' in over)): Answers => ({
+const got = <P extends Served>(of: Both<P>, over: Partial<P> = {}, silent = false): Answers => ({
   'reports.get': ({ locale }: { locale: 'en' | 'ar' }) => {
     const was: Served = of[locale];
-    return { ...was, ended: {}, ...(was.view === 'manager' && !silent ? { notes: { ...was.notes, unsaid: {} } } : null), ...opened(was, over as Partial<Managed>), ...over };
+    return { ...was, ended: {}, ...(was.view === 'manager' ? { notes: { ...was.notes, unsaid: silent ? { en: PASSED, ar: PASSED } : {} } } : null), ...opened(was, over as Partial<Managed>), ...over };
   },
 });
 const words = (of: Both<Managed>, over: Partial<NonNullable<Managed['words']['en']>> | null) => ({ words: Object.fromEntries((['en', 'ar'] as const).map((l) => [l, over && of.en.words[l] ? { ...of.en.words[l], ...over } : null])) as Managed['words'] });
