@@ -52,8 +52,8 @@ export default {
   coManager: page('asked', { who: 'hana' }),
   /** The sponsor, who answers it. */
   answer: page('asked', { who: 'omar' }),
-  approving: page('asked', { who: 'omar', press: [/^Approve|^الموافقة/] }),
-  notSent: page('asked', { who: 'omar', over: { 'sponsor.answer': new Refused('INTERNAL_SERVER_ERROR') }, press: [/^Approve|^الموافقة/] }),
+  approving: page('asked', { who: 'omar', press: [/^Approve|^اعتماد/] }),
+  notSent: page('asked', { who: 'omar', over: { 'sponsor.answer': new Refused('INTERNAL_SERVER_ERROR') }, press: [/^Approve|^اعتماد/, /^Send to|^إرساله إلى/] }),
   /** The project manager decides it. */
   own: page('mine'),
   discussed: page('mine', { over: { 'comments.list': thread } }),

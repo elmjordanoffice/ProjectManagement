@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { DEMO, USERS, answerTo, heading, presetLook, searchField, setLanguage, signInAs, trpc, expectPage } from './helpers';
+import { DEMO, USERS, answerTo, heading, notShared, presetLook, searchField, setLanguage, signInAs, trpc, expectPage } from './helpers';
 import { chosenBar } from './plan-pages';
 
 /**
@@ -309,17 +309,27 @@ test('a client representative sees a party’s people on Team but no party page,
   await page.keyboard.press('Escape');
   const parties = await trpc<{ parties: { id: string; kind: string }[] }>(page.request, 'projects.people', { projectId: DEMO.project }, 'query');
   await page.goto(`/plan/team/${parties.parties.find((p) => p.kind === 'client')!.id}`);
-  await expect(heading(page, 'This isn’t here, or it isn’t shared with you.')).toBeVisible();
+  // The page keeps the head of the one it belongs to, and says it under that.
+  await expectPage(page, 'Team and roles');
+  await expect(notShared(page)).toBeVisible();
 });
 
-test('Commitments by party lists what each outside party owes us and what we owe them, and opens its page', async ({ page }) => {
+test('what an outside party owes us and what we owe them is one filter of All commitments, and stands on the party’s own page', async ({ page }) => {
+  // An address of the view by party there was leads to the table of all of it.
   await signInAs(page, USERS.layla.email, '/run/commitments?view=parties');
-  await expect(page.getByRole('button', { name: 'By party', pressed: true })).toBeVisible();
-  const client = page.getByRole('region', { name: 'Qamar Health Cluster' });
-  await expect(client.getByRole('columnheader', { name: 'They owe' })).toBeVisible();
-  await expect(client.getByRole('button', { name: /^Anonymised test data from the client/ })).toBeVisible();
-  await client.getByRole('link', { name: 'Open the party: Qamar Health Cluster' }).click();
+  await expect(heading(page, 'All commitments')).toBeVisible();
+  const row = (name: string) => page.getByRole('table', { name: 'Commitments, by cause' }).getByRole('row').filter({ has: page.getByRole('rowheader', { name, exact: true }) });
+  await page.getByRole('button', { name: 'Filter', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Filters' }).getByRole('group', { name: 'Party' }).getByRole('checkbox', { name: 'Qamar Health Cluster' }).click();
+  await page.keyboard.press('Escape');
+  await expect(row('Anonymised test data from the client')).toContainText('Salma Rahman');
+  await expect(row('Solution design accepted')).toContainText('Owed to Qamar Health Cluster');
+  // The party's own page has the two sides beside each other, and is reached from Team and roles.
+  await page.goto('/plan/team');
+  await page.getByRole('main').getByRole('link', { name: /Qamar Health Cluster/ }).click();
   await expectPage(page, 'Qamar Health Cluster');
+  await expect(page.getByRole('main')).toContainText('Anonymised test data from the client');
+  await expect(page.getByRole('main')).toContainText('Solution design accepted');
 });
 
 test('the List’s filters combine, live in the address, come back on the next visit and can be saved as a view', async ({ page }) => {

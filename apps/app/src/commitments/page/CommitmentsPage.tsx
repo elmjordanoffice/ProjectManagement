@@ -1,9 +1,9 @@
 import { useMutation } from '@tanstack/react-query';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { calendarDaysBetween } from '@almodeer/domain';
-import { commitmentPageWords, interpolate, teamPageWords } from '@almodeer/i18n';
-import { Awaited, Loading, Nothing, NotLoaded, useInFrame, useLook, useTell, Workbench } from '../../kit';
+import { commitmentPageWords, interpolate, teamPageWords, waitWords } from '@almodeer/i18n';
+import { Awaited, Loading, Nothing, NotLoaded, PageHead, Tile, TilePage, useInFrame, useLook, useTell, Workbench } from '../../kit';
 import { openFileLink } from '../../lib/files';
 import { useLooked } from '../../lib/looked';
 import { asksForFile } from '../../lib/query';
@@ -14,30 +14,39 @@ import { useTaskSheet } from '../../plan/TaskSheet';
 import { useSession } from '../../state/session';
 import { initialsOf } from '../../ui/initials';
 import { useManages, useTrend } from '../../status/data';
-import { activeCount, filterChoices, filterFacts, filterNames, keeps, NO_FILTERS, type Filters } from '../../tasks/filters';
+import { activeCount, filterChoices, filterFacts, filterNames, filtersFrom, keeps, NO_FILTERS, type Filters } from '../../tasks/filters';
 import { useFilters } from '../../tasks/useFilters';
 import { lowersConfidence, useCommitments, usePartyCommitments, useRefreshCommitments, type CommitmentsData, type OwnCommitment, type PartyData } from '../data';
-import { CommitmentsView, VIEWS, type CommitmentsTab } from './CommitmentsView';
+import { AllCommitments, useAllHead } from './AllCommitments';
 import { FilterPanel } from './FilterPanel';
-import { PartyView } from './PartyView';
+import { waitsOf } from './lists';
+import { PartyLists } from './PartyLists';
 import { Say } from './Say';
 import { SayHow } from './SayHow';
 import { SayWhen } from './SayWhen';
 import { TrendPanel, type TrendPanelProps } from './TrendPanel';
-import { useAsks } from './useAsks';
-import { calendarOf, lastDay, useSayWhen } from './useSayWhen';
-import { piecesOf, SHOWN, type Shown } from './view';
+import { TwoLists, TwoListsComing } from './TwoLists';
+import { useAskedForDate } from './useAsks';
+import { useMoves } from './useMoves';
+import { calendarOf, lastDay } from './useSayWhen';
+import { piecesOf, SHOWN, type Pieces, type Shown } from './view';
 
 const HERE = '/run/commitments';
-/** Commitments: the team's page, a client's or vendor's own, or why there is none. */
+const ALL = `${HERE}?view=list`;
+
+/** Commitments: the team's two lists and the table of all of it, a client's or vendor's own, or why there is none. */
 export function CommitmentsPage() {
-  const { locale } = useLook();
-  const w = commitmentPageWords(locale, '');
   const { projectRole } = useSession();
   const sees = useSeesPlan();
-  useInFrame({ name: w.title });
   if (sees) return <Team />;
   if (projectRole === 'client_rep' || projectRole === 'vendor_rep') return <Party />;
+  return <Hidden />;
+}
+
+function Hidden() {
+  const { locale } = useLook();
+  const w = commitmentPageWords(locale, '');
+  useInFrame({ name: w.title });
   return (
     <Workbench name={w.title} flow>
       <Nothing words={`${w.hidden.title}. ${w.hidden.body}`} start={{ words: w.hidden.start, href: '/today' }} />
@@ -77,112 +86,185 @@ function useExport() {
   };
 }
 
+const isOf = <T extends string>(all: readonly T[], id: unknown): id is T => all.includes(id as T);
+
+/** What the address asks for: somebody's lists, or the table. The older addresses of the page's four views lead to whichever has their answer now. */
+function useAsked() {
+  const params = useLocalSearchParams<{ view?: string; who?: string; show?: string; status?: string }>();
+  // Only the table shows some of it. A person's lists name the person, and the table says whose a piece is by its filter.
+  const table = isOf(['list', 'parties'], params.view) || (!isOf(['people', 'chains'], params.view) && !!(params.show || filtersFrom(params)));
+  // Which kinds the table shows, from its own address or from what an older link named.
+  const show: Shown = isOf(SHOWN, params.show) ? params.show : params.status === 'done' ? 'kept' : 'all';
+  return { table, show, who: table ? null : (params.who ?? null) };
+}
+
+/** Whoever runs the project, or pays for it, asks for whom they wait; everyone else can do something only about who waits for them. */
+function useReads() {
+  const manages = useManages();
+  const { projectRole } = useSession();
+  return manages || projectRole === 'sponsor' ? 'asks' : 'answers';
+}
+
 function Team() {
   const { locale } = useLook();
   const list = useCommitments();
   const plan = usePlan();
   usePlanLive();
-  const w = commitmentPageWords(locale, list.data?.today ?? '');
+  const reads = useReads();
+  const { table } = useAsked();
+  // Whom the lists lead with follows from who was asked already. The table says nothing of it.
+  const asked = useAskedForDate();
   const failed = [list, plan].find((q) => q.isError && !q.data);
-  if (failed)
-    return (
-      <Workbench name={w.title}>
-        <NotLoaded error={failed.error} onRetry={() => void failed.refetch()} />
-      </Workbench>
-    );
-  if (!list.data || !plan.data)
-    return (
-      <Workbench name={w.title} flow>
-        <Loading blocks={[{ kind: 'rows', count: 1 }, { kind: 'drawing', height: 420 }]} />
-      </Workbench>
-    );
-  return <Loaded data={list.data} plan={plan.data} />;
+  if (list.data && plan.data && (table || !asked.isLoading)) return <Loaded data={list.data} plan={plan.data} />;
+  if (table) return <AllComing failed={failed?.error ?? null} onRetry={() => void failed?.refetch()} />;
+  return (
+    <Named>
+      <TwoListsComing w={waitWords(locale, '')} reads={reads} failed={failed?.error ?? null} onRetry={() => void failed?.refetch()} />
+    </Named>
+  );
 }
 
-const isOf = <T extends string>(all: readonly T[], id: unknown): id is T => all.includes(id as T);
-
-/** Which kinds the list shows, from its own address or from what an older link named: a part of the work bar, or a status. */
-function shownFrom(params: { show?: string; status?: string }): Shown {
-  if (isOf(SHOWN, params.show)) return params.show;
-  return params.status === 'done' ? 'kept' : 'all';
+function Named({ children }: { children: ReactNode }) {
+  const { locale } = useLook();
+  useInFrame({ name: waitWords(locale, '').title });
+  return children;
 }
 
-function Loaded({ data, plan }: { data: CommitmentsData; plan: PlanSnapshot }) {
+function AllComing({ failed, onRetry }: { failed: unknown; onRetry: () => void }) {
+  const { locale } = useLook();
+  const head = useAllHead(waitWords(locale, ''), HERE);
+  return (
+    <Workbench {...head} flow>
+      {failed ? <NotLoaded error={failed} onRetry={onRetry} /> : <Loading blocks={[{ kind: 'rows', count: 8 }]} />}
+    </Workbench>
+  );
+}
+
+interface LoadedProps {
+  data: CommitmentsData;
+  plan: PlanSnapshot;
+}
+
+function Loaded({ data, plan }: LoadedProps) {
+  const { locale } = useLook();
+  const manages = useManages();
+  const { projectRole } = useSession();
+  const dated = projectRole === 'sponsor';
+  const pieces = useMemo(() => piecesOf(data, plan.tasks, { manages, dated }), [data, plan.tasks, manages, dated]);
+  const { table, who } = useAsked();
+  const reading = useCommitments();
+  // Whoever is asked for is shown or nobody is: somebody else's lists would be read as theirs.
+  const looked = useLooked(who, !!who && pieces.people.has(who), reading);
+  if (data.commitments.length === 0 && pieces.unowned.length === 0) return <Empty />;
+  if (table || looked === 'gone') return <All data={data} plan={plan} pieces={pieces} gone={looked === 'gone' ? teamPageWords(locale, data.today).person.gone : null} />;
+  return (
+    <Named>
+      {looked === 'here' ? (
+        <Lists data={data} plan={plan} pieces={pieces} asked={who} />
+      ) : (
+        <TilePage head={<PageHead title={waitWords(locale, data.today).title} />}>
+          <Tile size="full">
+            <Awaited looked={looked} reading={reading} blocks={[{ kind: 'rows', count: 3 }]} />
+          </Tile>
+        </TilePage>
+      )}
+    </Named>
+  );
+}
+
+function Empty() {
+  const { locale } = useLook();
+  const w = commitmentPageWords(locale, '');
+  useInFrame({ name: w.title });
+  return (
+    <Workbench name={w.title} flow>
+      <Nothing words={`${w.empty.title}. ${w.empty.body}`} start={{ words: w.empty.start, href: '/plan/schedule' }} />
+    </Workbench>
+  );
+}
+
+/** One person's two lists: the reader's own, or whoever's they chose. */
+function Lists({ data, plan, pieces, asked }: LoadedProps & { pieces: Pieces; asked: string | null }) {
+  const { locale } = useLook();
+  const router = useRouter();
+  const reads = useReads();
+  const { projectRole } = useSession();
+  const w = commitmentPageWords(locale, data.today);
+  const t = waitWords(locale, data.today);
+  const task = useTaskSheet();
+  const person = usePersonSheet();
+  const { move, panels } = useMoves({ w, t, data, pieces, plan });
+  const { me, cast } = pieces;
+  // A sponsor owes nothing and waits for the whole of it, so theirs are the project manager's lists.
+  const own = me && (projectRole !== 'sponsor' || cast.includes(me)) ? me : (data.managerPersonId ?? cast[0] ?? me);
+  const who = asked ?? own ?? '';
+  const waits = useMemo(() => waitsOf(data, pieces, plan.links, who), [data, pieces, plan.links, who]);
+  return (
+    <TwoLists
+      w={t}
+      waits={waits}
+      reads={reads}
+      whose={who === me ? null : (pieces.people.get(who) ?? null)}
+      cast={cast.flatMap((id) => pieces.people.get(id) ?? [])}
+      me={me}
+      // Each person's lists are a place of their own, so Back returns to the ones before.
+      onWhose={(id) => router.push((id === own ? HERE : `${HERE}?who=${id}`) as Href)}
+      move={move}
+      onOpen={task.open}
+      onAbout={person.open}
+      all={{ href: ALL }}
+    >
+      {panels}
+    </TwoLists>
+  );
+}
+
+/** Every commitment in one table, with its filters, its spreadsheet and the weeks' count of what is at risk. */
+function All({ data, plan, pieces, gone }: LoadedProps & { pieces: Pieces; gone: string | null }) {
   const { locale, m } = useLook();
   const router = useRouter();
-  const params = useLocalSearchParams<{ view?: string; who?: string; show?: string; work?: string; status?: string }>();
   const { projectRole } = useSession();
   const manages = useManages();
   const dated = projectRole === 'sponsor';
   const w = commitmentPageWords(locale, data.today);
-  const pieces = useMemo(() => piecesOf(data, plan.tasks, { manages, dated }), [data, plan.tasks, manages, dated]);
-  const asked: CommitmentsTab = isOf(VIEWS, params.view) ? params.view : params.show || params.work ? 'list' : 'people';
-  // Whoever is asked for is shown or nobody is: somebody else's promises would be read as theirs.
-  const named = asked === 'people' ? (params.who ?? null) : null;
-  const reading = useCommitments();
-  const looked = useLooked(named, !!named && pieces.people.has(named), reading);
-  const view = looked === 'gone' ? 'list' : asked;
-  const who = looked !== 'here' ? null : (named ?? pieces.cast[0] ?? null);
+  const t = waitWords(locale, data.today);
+  const { show } = useAsked();
   const task = useTaskSheet();
-  const person = usePersonSheet();
   const saving = useExport();
-
   const state = useFilters('commitments', NO_FILTERS);
-  // What the list's own words choose isn't counted as a filter over again.
+  // What the table's own words choose isn't counted as a filter over again.
   const filters: Filters = { ...state.filters, status: null };
-  const on = activeCount(filters);
   const choices = filterChoices(plan);
-  const facts = useMemo(() => filterFacts(plan, new Set(), { today: data.today, dated }), [plan, data.today, dated]);
+  const all = useMemo(() => [...pieces.all, ...pieces.unowned], [pieces]);
+  const facts = useMemo(() => {
+    const of = filterFacts(plan, new Set(), { today: data.today, dated });
+    const nobodys = new Set(pieces.unowned.map((c) => c.id));
+    return [...data.commitments.map((c) => [c.taskId, of.commitment(c)] as const), ...plan.tasks.flatMap((x) => (nobodys.has(x.id) ? [[x.id, of.task(x)] as const] : []))];
+  }, [plan, data, dated, pieces]);
   const weekStart = plan.calendar.workingWeekdays.includes(0) ? 0 : 1;
-  const left = new Set(data.commitments.filter((c) => keeps(facts.commitment(c), filters, data.today, weekStart)).map((c) => c.taskId));
+  const left = new Set(facts.filter(([, fact]) => keeps(fact, filters, data.today, weekStart)).map(([id]) => id));
   const [filtering, setFiltering] = useState(false);
   const [trend, setTrend] = useState(false);
-
-  const asks = useAsks(w, pieces);
-  const say = useSayWhen(w, pieces, plan);
-
-  const set = (next: Partial<Record<'view' | 'who' | 'show', string>>) => {
-    const query = new URLSearchParams({ view: next.view ?? view, ...(next.who ? { who: next.who } : null) });
-    // Each view and each person is a place of its own, so Back returns to the one before.
-    router.push(`${HERE}?${query}` as never);
-  };
-  if (data.commitments.length === 0 && pieces.parties.length === 0)
-    return (
-      <Workbench name={w.title} flow>
-        <Nothing words={`${w.empty.title}. ${w.empty.body}`} start={{ words: w.empty.start, href: '/plan/schedule' }} />
-      </Workbench>
-    );
   return (
-    <CommitmentsView
+    <AllCommitments
       w={w}
-      pieces={pieces}
-      view={view}
-      onView={(next) => set({ view: next })}
-      who={who}
-      awaited={looked === 'coming' || looked === 'unread' ? <Awaited looked={looked} reading={reading} blocks={[{ kind: 'drawing', height: 420 }]} /> : null}
-      gone={looked === 'gone' ? teamPageWords(locale, data.today).person.gone : null}
-      onWho={(id) => set({ view: 'people', who: id })}
-      show={shownFrom(params)}
-      onShow={(show) => router.setParams({ view: 'list', show, status: undefined })}
-      filtered={{ rows: pieces.all.filter((c) => left.has(c.id)), on, names: filterNames(filters, choices, { m, locale }), open: filtering, onOpen: () => setFiltering(true), onClear: () => state.set(NO_FILTERS) }}
-      asks={asks}
-      sayFor={say.sayFor}
-      onSay={say.onSay}
-      onPerson={person.open}
+      t={t}
+      home={HERE}
+      all={all}
+      gone={gone}
+      show={show}
+      onShow={(show) => router.setParams({ view: 'list', show, status: undefined, who: undefined })}
+      filtered={{ rows: all.filter((c) => left.has(c.id)), on: activeCount(filters), names: filterNames(filters, choices, { m, locale }), open: filtering, onOpen: () => setFiltering(true), onClear: () => state.set(NO_FILTERS) }}
       onOpen={task.open}
-      partyHref={(id) => `/plan/team/${id}`}
       fromToday="/plan/schedule"
-      contract={plan.contractFinish}
-      links={plan.links.map((l) => ({ from: l.predecessorId, to: l.successorId, ends: l.type }))}
       onExport={saving.onExport}
       exporting={saving.slow}
       exportFailed={saving.failed}
       onTrend={manages ? () => setTrend(true) : null}
     >
       <FilterPanel w={w} open={filtering} onClose={() => setFiltering(false)} choices={choices} filters={filters} onChange={state.set} saved={state.saved} onSave={state.save} onRemove={state.remove} />
-      {say.panel}
       {trend ? <Trend w={w} onClose={() => setTrend(false)} /> : null}
-    </CommitmentsView>
+    </AllCommitments>
   );
 }
 
@@ -196,6 +278,7 @@ function Party() {
   const { locale } = useLook();
   const party = usePartyCommitments(true);
   const w = commitmentPageWords(locale, party.data?.today ?? '');
+  useInFrame({ name: w.title });
   if (party.isError && !party.data)
     return (
       <Workbench name={w.title}>
@@ -216,7 +299,7 @@ function PartyLoaded({ data }: { data: PartyData }) {
   const trpc = useTRPC();
   const tell = useTell();
   const refresh = useRefreshCommitments();
-  const { project, projectRole } = useSession();
+  const { project } = useSession();
   const w = commitmentPageWords(locale, data.today);
   const saving = useExport();
   const [asked, setAsked] = useState<OwnCommitment | null>(null);
@@ -249,7 +332,7 @@ function PartyLoaded({ data }: { data: PartyData }) {
   };
   const target = project && asked && mine ? { projectId: project.id, taskId: asked.taskId, personId: mine.personId, draftId: null } : null;
   return (
-    <PartyView w={w} data={data} side={projectRole === 'vendor_rep' ? 'vendor' : 'client'} said={said} onSay={setAsked} onExport={saving.onExport} exporting={saving.exporting} exportFailed={saving.failed}>
+    <PartyLists w={w} t={waitWords(locale, data.today)} data={data} said={said} onSay={setAsked} onExport={saving.onExport} exportFailed={saving.failed}>
       <SayHow
         about={asked && mine && !asked.overdue ? { id: asked.taskId, name: asked.name, due: asked.due, otherDue: asked.otherDue, percent: asked.percentComplete, confidence: mine.confidence, note: mine.note } : null}
         managerName={data.managerName}
@@ -269,6 +352,6 @@ function PartyLoaded({ data }: { data: PartyData }) {
         onSay={({ on: expectedOn, ...rest }, sent) => target && void when.mutateAsync({ ...target, expectedOn, ...rest }).then(sent, () => undefined)}
         onClose={close}
       />
-    </PartyView>
+    </PartyLists>
   );
 }

@@ -89,7 +89,7 @@ Routes follow `docs/spaces-and-registers.md` section 3.3 and `docs/design-system
 | **Live link page** | `/r/[token]` | Anyone holding a live link | The approved, frozen report and nothing else (section 12.8) |
 | **Plan → Budget** | `/plan/budget` | Project manager, co-manager | Step 3b's page gains the forecast to completion (section 7) |
 | **Plan → Stakeholders → Communication plan** | `/plan/stakeholders?view=communication` | Project manager, co-manager | "Schedule this row" gains the report kind, audience, languages and template (section 12.9) |
-| **Run → Commitments** | `/run/commitments` | Project manager, co-manager | The project's confidence trend, which step 3b left to this step (section 5.5) |
+| **Run → Commitments** | `/run/commitments` | Project manager, co-manager | The project's confidence trend, which step 3b left to this step (section 5.5), in the menu of All commitments |
 | **Organisation settings** «إعدادات المؤسسة» | A sheet in the account menu, with no project needed | Organisation owners and admins | Report templates «قوالب التقارير» and the organisation's logo «شعار المؤسسة» (section 12.6) |
 
 **Navigation.**

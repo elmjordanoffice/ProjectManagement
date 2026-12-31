@@ -48,7 +48,7 @@ export function EntryPanel({ asked, onClose, onAdded, ...rest }: { asked: EntryA
 }
 
 function Asking({ asked, page, w, changes, onClose, onAdded }: { asked: EntryAsked; page: LogPage; w: RiskPageWords; changes: EntryChanges; onClose: () => void; onAdded: Parameters<typeof EntryPanel>[0]['onAdded'] }) {
-  const { m, locale } = useLook();
+  const { m, layout, locale } = useLook();
   const p = w.panel;
   const tell = useTell();
   const client = useTRPCClient();
@@ -282,7 +282,7 @@ function Asking({ asked, page, w, changes, onClose, onAdded }: { asked: EntryAsk
         </View>
         {kind === 'risk' ? (
           <View>
-            <Label help={p.badHelp}>{p.bad}</Label>
+            <Label help={layout === 'phone' ? null : p.badHelp}>{p.bad}</Label>
             <RatingPick value={rating} onChange={(to) => set({ rating: to })} />
             {stands.under('rating')}
           </View>
@@ -362,7 +362,7 @@ function Asking({ asked, page, w, changes, onClose, onAdded }: { asked: EntryAsk
   );
 }
 
-function Label({ children, help }: { children: string; help?: string }) {
+function Label({ children, help }: { children: string; help?: string | null }) {
   return (
     <View aria-hidden={!help} style={{ marginBottom: 8 }}>
       <Words as="note" weight="600">

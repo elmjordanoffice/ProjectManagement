@@ -29,6 +29,8 @@ export interface PageNeeds {
 const manages = ({ role }: Reader) => managesRegisters(role);
 /** The plan is read by whoever is in the project's work. */
 const plan = (t: Trpc, { projectId, role }: Reader) => (role && PLAN_ROLES.includes(role) ? [t.plan.get.queryOptions({ projectId })] : []);
+/** Which late work was asked about already. */
+const asked = (t: Trpc, reader: Reader) => (manages(reader) ? [t.notHeard.askedForDate.queryOptions({ projectId: reader.projectId })] : []);
 /** The team's commitments, or the two sides' for a client's or a vendor's representative. */
 const commitments = (t: Trpc, { projectId, role }: Reader) => {
   if (role && PLAN_ROLES.includes(role)) return [t.commitments.list.queryOptions({ projectId })];
@@ -162,7 +164,7 @@ export const PAGES: Readonly<Record<string, PageNeeds>> = {
 
   '/run': { code: () => import('../../app/(app)/run/index'), asks: (t, reader) => (reader.role && PLAN_ROLES.includes(reader.role) ? [...commitments(t, reader), ...plan(t, reader)] : []) },
   '/run/tasks': { code: () => import('../../app/(app)/run/tasks'), asks: plan },
-  '/run/commitments': { code: () => import('../../app/(app)/run/commitments'), asks: commitments },
+  '/run/commitments': { code: () => import('../../app/(app)/run/commitments'), asks: (t, reader) => [...commitments(t, reader), ...plan(t, reader), ...asked(t, reader)] },
   '/run/conversation': { code: () => import('../../app/(app)/run/conversation'), asks: conversation },
   '/run/decisions': { code: () => import('../../app/(app)/run/decisions/index'), asks: decisions },
   '/run/decisions/[id]': { code: () => import('../../app/(app)/run/decisions/[id]') },
