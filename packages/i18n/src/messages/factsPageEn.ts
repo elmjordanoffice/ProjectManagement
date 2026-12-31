@@ -16,7 +16,7 @@ export const factsPageEn = {
   /** The dates that were read, whichever kind of fact each is. */
   dates: {
     title: 'Dates',
-    why: 'Deputy found what each date is for. Compare it with the contract’s own words, and confirm what is right. Dates and money in the project rest only on what you have confirmed.',
+    why: 'Deputy found what each date is for. Compare it with the contract’s words and confirm what is right. The project uses only what you have confirmed.',
     done: 'Every date is confirmed. The rest can wait: nothing on this page has to be finished before you go on.',
     confirm: plural({ one: 'Confirm this date', other: 'Confirm these {count} dates' }),
   },
