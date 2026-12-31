@@ -10,16 +10,19 @@ import { useToView } from '../../lib/toView';
 type CommitmentsView = 'waits' | 'heard';
 const HREF: Record<CommitmentsView, string> = { waits: '/run/commitments', heard: '/run/not-heard' };
 
-/** The two views of Commitments, for the managers. Nobody else is told that word is waited for, so theirs is a page with one view. */
-export function CommitmentsViews({ shown, at }: { shown: CommitmentsView; at?: ViewsProps['at'] }) {
+/**
+ * The two views of Commitments, for the managers. Nobody else is told that word is waited for, so theirs is a page with one view.
+ * `silent`: how many no word has come on, from the page that lists them. It counts what was answered on it before the list is read again.
+ */
+export function CommitmentsViews({ shown, at, silent }: { shown: CommitmentsView; at?: ViewsProps['at']; silent?: number }) {
   const { locale, m } = useLook();
   const show = useToView();
   const { managing, query } = useNotHeard();
   if (!managing) return null;
-  const silent = query.data && silencesOf(query.data.lines).length;
+  const count = silent ?? (query.data && silencesOf(query.data.lines).length);
   const of = [
     { id: 'waits' as const, words: waitWords(locale, '').view },
-    { id: 'heard' as const, words: m.notHeard.title, ...(silent ? { count: silent } : null) },
+    { id: 'heard' as const, words: m.notHeard.title, ...(count ? { count } : null) },
   ];
   return <Views at={at} of={of} shown={shown} onShow={(id) => show(HREF[id])} />;
 }

@@ -76,13 +76,11 @@ function TheSilences({ list, name }: { list: List; name: string }) {
   const [letter, read] = useState<{ id: string; party: string } | null>(null);
   const open = silencesOf(list.lines, party);
   const all = withSettled(open, answers.settled);
-  const says = saysOf(
-    open.filter(({ line }) => !answers.settled.some((s) => s.line.key === line.key)),
-    list,
-  );
+  const isOpen = ({ line }: Silent) => !answers.settled.some((s) => s.line.key === line.key);
+  const left = open.filter(isOpen);
+  const says = saysOf(left, list);
   const words = { locale, today };
   // The one orange action is the first ask that can still be made, and then the message that waits to be sent.
-  const isOpen = ({ line }: Silent) => !answers.settled.some((s) => s.line.key === line.key);
   const leads = (all.find((s) => isOpen(s) && canAsk(s.line)) ?? all.find((s) => isOpen(s) && projectRole === 'manager' && s.line.asked && 'prepared' in s.line.asked))?.line.key;
   const page: Page = {
     w,
@@ -102,7 +100,7 @@ function TheSilences({ list, name }: { list: List; name: string }) {
   const said =
     says.is === 'silent' ? unheard.silent(words, { days: says.days }) : says.is === 'clear' ? unheard.clear(words) : says.more ? unheard.waitsMore(words, { n: says.n, more: says.more }) : unheard.waits(words, { n: says.n });
   return (
-    <Brief name={name} top={<LargeThing says={said} />} views={<CommitmentsViews shown="heard" />}>
+    <Brief name={name} top={<LargeThing says={said} />} views={<CommitmentsViews shown="heard" silent={left.length} />}>
       <Matters all={all} page={page} leads={leads} />
       <Band>
         {next.length ? (
