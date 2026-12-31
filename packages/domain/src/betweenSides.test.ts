@@ -89,6 +89,18 @@ describe('their own work', () => {
     expect(owe([{ ...late, due: null }], [], 'review')).toMatchObject({ overdue: false });
   });
 
+  it('passes over a link to work that isn’t among the rows, whatever it would hold', () => {
+    const late = row('review', 'owes', { due: '2027-02-28' });
+    const rest = [row('design', 'waits_on'), row('data', 'owes', { due: '2027-03-01' }), row('accepted', 'owed')];
+    const links = [link('design', 'review'), link('data', 'review'), link('review', 'accepted'), link('data', 'design')];
+    expect(owe([late], links, 'review')).toEqual(owe([late], [], 'review'));
+    for (let left = 0; left < 2 ** rest.length; left++) {
+      const held = [late, ...rest.filter((_, i) => left & (1 << i))];
+      const ids = new Set(held.map((r) => r.taskId));
+      expect(betweenSides(held, links, TODAY)).toEqual(betweenSides(held, links.filter((l) => ids.has(l.predecessorId) && ids.has(l.successorId)), TODAY));
+    }
+  });
+
   it('names what it waits for on their own side: what is late and can move, however far back, before what only comes first', () => {
     const rows = [row('data', 'owes', { due: '2027-03-01' }), row('names', 'owes'), row('design', 'owed', { due: '2027-03-02' }), row('review', 'owes')];
     // The names are straight before the review; the data comes before our design, which comes before it too.
