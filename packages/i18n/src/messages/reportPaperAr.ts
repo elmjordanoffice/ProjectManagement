@@ -97,7 +97,7 @@ export const reportPaperAr: typeof reportPaperEn = {
     from: 'من {date}',
     fresh: 'تحديثها إلى اليوم',
     change: 'تغيير',
-    changes: { company: 'تغيير العميل', period: 'تغيير المدة', parts: 'تغيير الأجزاء', opening: 'تعديل الافتتاحية' },
+    changes: { company: 'تغيير العميل', period: 'تغيير المدة', parts: 'تغيير الأجزاء' },
     days: { title: 'الأيام التي يغطيها', from: 'من', to: 'إلى', order: 'اليوم الأول بعد اليوم الأخير.', future: 'يغطي التقرير أيامًا حتى اليوم فقط.', keep: 'حفظ' },
     whom: { title: 'إلى من يُسلَّم', body: 'يُكتب مما يجوز لهذا العميل أن يقرأه.', keep: 'حفظ' },
     told: { language: 'أصبح التقرير ب{language}', both: 'أصبح التقرير باللغتين', period: 'يغطي الآن {period}', company: 'أصبح إلى {name}' },

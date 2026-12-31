@@ -91,7 +91,7 @@ export const reportPaperEn = {
     from: 'From {date}',
     fresh: 'Bring up to today',
     change: 'Change',
-    changes: { company: 'Change the client it is for', period: 'Change the period', parts: 'Change its parts', opening: 'Change the opening' },
+    changes: { company: 'Change the client it is for', period: 'Change the period', parts: 'Change its parts' },
     days: { title: 'The days it covers', from: 'From', to: 'To', order: 'The first day comes after the last one.', future: 'It covers days up to today.', keep: 'Save' },
     whom: { title: 'Who it is for', body: 'It is written from what this client may read.', keep: 'Save' },
     told: { language: 'The report is in {language} now', both: 'The report is in both languages now', period: 'It covers {period} now', company: 'It is for {name} now' },
