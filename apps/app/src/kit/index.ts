@@ -2,6 +2,7 @@
 export { Alone, AloneHead, type AloneProps } from './Alone';
 export { Band, Brief } from './Brief';
 export { edge } from './edge';
+export { FACE_CUT, FaceRow, type FaceRowProps } from './FaceRow';
 export { Pictured } from './pictured';
 export { useFollow } from './follow';
 export { closing } from './MenuRow';
