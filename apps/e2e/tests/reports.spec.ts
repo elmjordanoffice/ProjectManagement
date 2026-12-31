@@ -83,7 +83,10 @@ test('C1: each figure on the sheet says where it comes from: a milestone its tas
   await expect(page.getByText(/\brings?\b/i)).toHaveCount(0);
   const sheet = page.getByRole('article', { name: /^Monthly report/ });
   await sheet.getByRole('button', { name: '7 March 2027, open where it comes from' }).first().click();
-  await page.getByRole('dialog', { name: 'Solution design accepted: due' }).getByRole('button', { name: 'Open where it comes from' }).click();
+  // The contract gives this day, so it opens there; its task stands beside it.
+  const due = page.getByRole('dialog', { name: 'Solution design accepted: due' });
+  await expect(due.getByRole('link', { name: 'Open the contract', exact: true })).toHaveAttribute('href', '/plan/contract?view=dates');
+  await due.getByRole('button', { name: 'Open the task', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Solution design accepted' })).toBeVisible();
   await page.keyboard.press('Escape');
   // Why the status is what it is stands on the sheet itself, and the date it names with where that is written stands once, under Milestones.

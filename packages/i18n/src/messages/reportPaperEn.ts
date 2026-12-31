@@ -100,6 +100,7 @@ export const reportPaperEn = {
     fixed: 'This one always follows the records.',
     contracts: 'The contract gives this date. Put it right there, then bring the report’s figures up to today.',
     openContract: 'Open the contract',
+    openTask: 'Open the task',
     source: 'Open where it comes from',
     other: 'Say something else',
     keep: 'Save',
