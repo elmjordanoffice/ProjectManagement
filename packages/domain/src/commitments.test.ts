@@ -697,7 +697,7 @@ describe('the meeting brief', () => {
       expect(until).toBe('2027-03-24');
       expect(ids(weOwe)).toEqual(['c']);
       expect(theyOwe.length).toBeGreaterThan(0);
-      for (const o of theyOwe) expect(o.on <= '2027-03-24').toBe(true);
+      for (const o of theyOwe) expect(o.on !== null && o.on <= '2027-03-24').toBe(true);
     });
   });
 

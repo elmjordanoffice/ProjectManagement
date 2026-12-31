@@ -6,7 +6,7 @@ import type { CommitmentOwner } from './commitments';
 const QAMAR = 'qamar';
 const owner = (personId: string): CommitmentOwner => ({ personId, confidence: 'at_risk', checkedOn: '2027-03-01', raisedOn: null, expectedOn: null, stale: false, note: 'Waiting for the interfaces', recordedBy: null });
 const work = (taskId: string, due: string, over: Partial<OwedInput['commitments'][number]> = {}): OwedInput['commitments'][number] => ({
-  taskId, name: taskId, due, dueSource: 'baseline', otherDue: null, overdue: false, heldUp: false, kept: false, owners: [owner('yousef')], owedToPartyId: QAMAR, ...over,
+  taskId, name: taskId, due, dueSource: 'baseline', otherDue: null, overdue: false, heldUp: false, kept: false, inProgressSince: null, owners: [owner('yousef')], owedToPartyId: QAMAR, ...over,
 });
 const owed = (over: Partial<OwedInput> = {}) =>
   callOwed({ owedTo: new Set([QAMAR]), parties: new Set([QAMAR]), people: new Set(['salma']), commitments: [], contractDates: new Map(), dependencies: [], ...over });
