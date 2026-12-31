@@ -9,14 +9,13 @@ import { useLocalSearchParams } from 'expo-router';
 import { dayNumber, isoOfDay } from '@almodeer/charts';
 import type { ReportPaper } from '@almodeer/domain';
 import { daysLate, deputyDoneWords, formatDate, interpolate, personName, pluralise, reportPaperWords, slipDay, slipLateness, type Locale } from '@almodeer/i18n';
-import { Act, Acts, BackTo, Brief, Loading, NotLoaded, NotSaved, NotShared, Panel, Paper, Tool, useInFrame, useLanding, useLook, useTell, Words } from '../../kit';
-import { BesideCards, PaperMore, PaperSteps, useSpots, type PaperStep } from '../../kit/sheet';
+import { Act, Acts, Loading, NotLoaded, NotSaved, Panel, Paper, Tool, useInFrame, useLanding, useLook, useTell, Words } from '../../kit';
+import { BesideCards, PaperComing, PaperMore, type PaperStep, PaperSteps, useSpots } from '../../kit/sheet';
 import { Menu } from '../../kit/parts/Menu';
 import type { MenuWay } from '../../kit/parts/contract';
 import { useSaidPanel } from '../../conversation/SaidOf';
 import { useShut } from '../../state/goOn';
 import { DotsThreeIcon } from '../../ui/icons';
-import { errorCode } from '../../lib/trpc';
 import { useProjectManager } from '../../living/outgoing/useOutgoingPage';
 import { useTaskSheet } from '../../plan/TaskSheet';
 import { useSession } from '../../state/session';
@@ -53,16 +52,8 @@ export function ReportPage({ id }: { id: string }) {
   const [chosen, setChosen] = useState<Locale | null>(null);
   const today = useLocalSearchParams<{ view?: string }>().view === TODAY;
   const name = page ? reportNamed(locale, { title: page.title, kind: page.kind, occursOn: page.view === 'manager' ? page.occursOn : null, period: { to: page.view === 'manager' ? page.period.to : page.sentOn } }).name : m.reports.page.title;
-  useInFrame({ name, back, wide: !read.error, quiet: !read.error, alone: !read.error });
-  if (!page) {
-    if (read.isPending)
-      return (
-        <Paper name={name} back={back}>
-          <Loading blocks={[{ kind: 'title' }, { kind: 'words', count: 5 }]} />
-        </Paper>
-      );
-    return <Brief name={name} back={<BackTo {...back} />} waiting top={errorCode(read.error) === 'notFound' ? <NotShared back={back} /> : <NotLoaded error={read.error} onRetry={() => void read.refetch()} />} />;
-  }
+  useInFrame({ name, back, wide: true, quiet: true, alone: true });
+  if (!page) return <PaperComing name={name} back={back} read={read} />;
   const laid = page.laid.find((l) => l.language === (chosen ?? locale)) ?? page.laid[0]!;
   if (today && page.status === 'sent' && (page.view === 'manager' || page.live))
     return <Todays id={page.id} name={name} sentOn={page.sentOn ? slipDay({ locale, today: page.today }, page.sentOn) : null} language={laid.language} languages={page.laid.map((l) => l.language)} onLanguage={setChosen} />;

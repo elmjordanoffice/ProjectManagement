@@ -136,7 +136,7 @@ export default {
   link: link({ 'closurePack.openLink': { ...pack.link, logo: LOGO } as typeof pack.link, 'closurePack.linkFile': { url: '#' } }),
   /** The day it asked for an answer by has passed. */
   linkLate: link({ 'closurePack.openLink': { ...pack.link, today: '2027-04-02' } as typeof pack.link }),
-  linkComing: link({ 'closurePack.openLink': undefined }),
+  linkComing: link({ 'closurePack.openLink': () => new Promise(() => undefined) }),
   /** What they press to take the pack doesn't come. */
   linkFails: link({ 'closurePack.openLink': pack.link, 'closurePack.linkFile': new Refused('INTERNAL_SERVER_ERROR', 500) }, [['Download the pack', 'تنزيل الحزمة']]),
   linkGone: link({ 'closurePack.openLink': { available: false, organisation: 'Sarab Systems' } }),

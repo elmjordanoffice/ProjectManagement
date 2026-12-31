@@ -15,6 +15,7 @@ export { LaidPart, Letterhead, SheetFoot, SheetLead, type LaidBlock } from './La
 export { PaperSteps, type PaperStep } from './PaperSteps';
 export { Margin, useMargin } from './Margin';
 export { OnInk, Typed, type TypedAsk, type TypedProps } from './Typed';
+export { PaperComing, type PaperComingProps } from './PaperComing';
 export { PaperMore } from './PaperMore';
 export { BesideCard, BesideCards, type BesideCardProps } from './BesideCard';
 export { NoteCard } from './NoteCard';

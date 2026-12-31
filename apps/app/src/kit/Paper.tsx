@@ -118,7 +118,7 @@ export interface SheetPlace {
   cover: (by: Covered | string) => void;
 }
 
-const SheetContext = createContext<SheetPlace | null>(null);
+export const SheetContext = createContext<SheetPlace | null>(null);
 
 /** What stands in a sheet needs to know of it. */
 export function useSheet(): SheetPlace {
