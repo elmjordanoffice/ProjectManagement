@@ -7,7 +7,7 @@ import { USERS, drawn, presetLook, signInAs, trpc } from './helpers';
  * A go-live that no work leads to yet (docs/reports-and-sponsor.md section 6.1): the contract gives it 30 September, the plan's work
  * ends two months later, and nothing is linked to it. One project, read and mended once in each language, on a fresh database.
  * - Plan, Today, the Schedule, What if, Project health, Report and the project's line in the sidebar give go-live no day but the
- *   contract's, and Report gives the project no status. The first four say why and offer what to do about it, the Schedule once.
+ *   contract's, and Report gives the project no status. Each says why, the Schedule once, and the first four offer what to do about it.
  *   No work is said to hold go-live, on the Schedule or in the panel of the last of it.
  * - One press, on Plan or on Today, makes go-live wait for the last of the work. Every page then says when it lands, and there is
  *   a status.
@@ -95,14 +95,14 @@ for (const [locale, presses] of [
     const choose = page.getByRole('main').getByRole('button', { name: drawn(says.act), exact: true });
     const pages = PAGES(locale);
 
-    // While no work leads to it, no page gives go-live a day, and four of them say why.
+    // While no work leads to it, no page gives go-live a day, and each says why.
     for (const [name, at] of Object.entries(pages) as [keyof typeof pages, Read][]) {
       await read(page, at);
-      if (name !== 'health' && name !== 'report') {
+      if (name !== 'report') {
         const why = page.getByRole('main').getByText(new RegExp(`^${drawn(says.title)}\\.?$`));
         await expect(why.first(), name).toBeVisible();
         if (name === 'schedule') await expect(why).toHaveCount(1);
-        await expect(name === 'schedule' ? choose : wait, name).toBeVisible();
+        if (name !== 'health') await expect(name === 'schedule' ? choose : wait, name).toBeVisible();
       }
       const said = await words(page);
       expect(said, name).not.toMatch(lands);

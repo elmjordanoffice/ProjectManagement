@@ -6,6 +6,7 @@
 import { defaultColumnName, releaseNameOf, sprintName, workPhrase, type ReleaseForWords } from './agileWords';
 import { budgetAmounts } from './budgetPageWords';
 import { secondCount } from './counts';
+import { unlinkedWords } from './finishWords';
 import { asHeading, formatDate, formatNumber, interpolate, intlTag, pluralise, type Locale, type Plural } from './format';
 import type { OutsideView } from './foresightWords';
 import { headlines, type HeadlineAt, type HeadlineSaid } from './headlines';
@@ -220,10 +221,10 @@ function finishSaid(at: HealthAt, state: Standing, item: Item | undefined, finis
   return around(interpolate(item.name ? w.bad : w.badFinish, named), 'late', finishLate(at, item));
 }
 
-/** What an open area is headed by: what is wrong in it, what the money or the week comes to, or that it is in order. */
+/** What an open area is headed by: what is wrong in it, what the money or the week comes to, or that it is in order. Its dates aren't while no work leads to go-live. */
 export function healthTitle(at: HealthAt, domain: RingDomainWord, lead: HealthCheckSaid | null, { missed = 0 }: { missed?: number } = {}): string {
   const w = healthPageWords(at.locale);
-  if (!lead) return w.inOrder[domain];
+  if (!lead) return domain === 'schedule' && at.finish === 'unlinked' ? unlinkedWords(at.locale).title : w.inOrder[domain];
   return lead.key === 'over_capacity' ? counted(at, lead.key, w.checks.over_capacity.title, lead.count) : slipText(healthCheckSaid(at, lead, { missed }));
 }
 
