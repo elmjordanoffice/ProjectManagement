@@ -12,6 +12,7 @@ import { usePartyCommitments } from '../commitments/data';
 import { methodOf } from '../health/compose';
 import { Method } from '../health/Finish';
 import { Loading, NotLoaded, PageHead, Tile, TilePage, useLook, useTilesInFrame, type Way } from '../kit';
+import { SLOW, useWaited } from '../kit/longWait';
 import { useDatesView } from '../living/data';
 import { guestPlanSentence, ownedPlanSentence, teamPlanSentence } from '../overview/answers';
 import { usePlan, usePlanLive, useSeesPlan, type PlanSnapshot } from '../plan/data';
@@ -58,7 +59,7 @@ function Home(of: OfPlan) {
   // Opening Plan keeps the registers current, for the managers (docs/spaces-and-registers.md section 8).
   usePrepareRegisters();
   useTilesInFrame({ name: m.nav.spaces.plan });
-  return sees ? <Planned key={project?.id} {...of} /> : <Told {...of} />;
+  return sees ? <Planned key={project?.id} {...of} /> : <Told key={project?.id} {...of} />;
 }
 
 /** The page before it is there, and the way to ask again where it couldn't come. */
@@ -71,7 +72,20 @@ function Waiting({ failed, retry }: { failed?: unknown; retry?: () => void }) {
   );
 }
 
-/** For whoever reads the Schedule. Nothing on it can be pressed until all of it is there, so nothing moves away from a press. */
+/**
+ * Whether the page stands. It waits until all of it is there, so that nothing moves away from a press, but not for ever: once
+ * `main` is there, a part that is slow or never comes holds the rest back no longer than this, and has its place when it comes.
+ * Once it stands it stays: a part that couldn't come is asked for again by the page itself, and that may not take the page away.
+ */
+function useStands(main: boolean, all: boolean): boolean {
+  const slow = useWaited(SLOW);
+  const [stands, setStands] = useState(false);
+  const ready = main && (all || slow);
+  if (ready && !stands) setStands(true);
+  return ready || stands;
+}
+
+/** For whoever reads the Schedule. */
 function Planned({ pages, lines }: OfPlan) {
   const { locale } = useLook();
   const { project } = useSession();
@@ -88,12 +102,9 @@ function Planned({ pages, lines }: OfPlan) {
   const [drafting, proposals, moved] = [useDraftingState(), useProposals(), useMoved('plan')];
   const w = useMemo(() => planHomeWords(locale, plan.data?.today ?? '2027-01-01'), [locale, plan.data?.today]);
   const tries = useMemo(() => (kept.data && !unlinked ? triesFrom(locale, w, kept.data, asks ? (first.data?.plan ?? null) : null) : null), [locale, w, kept.data, unlinked, asks, first.data]);
-  // Once it stands it stays: a part that couldn't come is asked for again by the page itself, and that may not take the page away.
-  const [stands, setStands] = useState(false);
-  const ready = !!plan.data && !(status.isLoading || coming || kept.isLoading || drafting.isLoading || proposals.isLoading || (asks && first.isLoading));
-  if (ready && !stands) setStands(true);
+  const stands = useStands(!!plan.data, !(status.isLoading || coming || kept.isLoading || drafting.isLoading || proposals.isLoading || (asks && first.isLoading)));
   if (plan.isError && !plan.data) return <Waiting failed={plan.error} retry={() => void plan.refetch()} />;
-  if (!plan.data || !(ready || stands)) return <Waiting />;
+  if (!plan.data || !stands) return <Waiting />;
   return <Loaded w={w} plan={plan.data} status={status.data} reads={reads} pages={pages} lines={lines} tries={tries} failed={kept.isError && !kept.data ? { error: kept.error, retry: () => void kept.refetch() } : null} over={over} moved={moved} />;
 }
 
@@ -190,8 +201,10 @@ function Told({ pages, lines }: OfPlan) {
   const { reads, coming } = useRests(pages);
   const needed = guest ? [party] : [project, people];
   const failed = needed.find((query) => query.isError && !query.data);
+  const there = !failed && !needed.some((query) => query.isLoading);
+  const stands = useStands(there, !coming);
   if (failed) return <Waiting failed={failed.error} retry={() => needed.forEach((query) => void query.refetch())} />;
-  if (coming || needed.some((query) => query.isLoading)) return <Waiting />;
+  if (!there || !stands) return <Waiting />;
   const parties = people.data?.parties.map(stillOn).filter((on) => on.length > 0) ?? [];
   const said = guest
     ? party.data && guestPlanSentence(m, locale, party.data)

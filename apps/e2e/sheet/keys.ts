@@ -112,6 +112,9 @@ const TILE_PAGES = [
   ...['p1-observer/value'],
   ...['p2-plan/worked', 'p2-plan/noPace', 'p2-plan/day1', 'p2-plan/noContract', 'p2-plan/noGoLive'],
 ];
+/** Pages that stand by themselves some seconds after they were opened. What a key did in them can't be told from that. */
+const NEVER_WHOLE = ['p2-plan/slow', 'p2-plan/clientSlow'];
+const STAND_LATER = [...NEVER_WHOLE, 'p2-plan/coming'];
 /** What Safari leaves of the window on a phone of today, and on the smallest one still in use. */
 const SAFARI = [
   { width: 390, height: 664 },
@@ -2089,6 +2092,19 @@ const checks: Check[] = [
       return answered(page, pick(lang, 'It’s saved now.', 'حُفظ الآن.'));
     },
   },
+  ...NEVER_WHOLE.map(
+    (story): Check => ({
+      name: `Plan’s home: a part that never comes doesn’t keep the page back for ever, in ${story}`,
+      story,
+      width: 1440,
+      run: async (page, lang) => {
+        const rests = page.getByRole('list', { name: pick(lang, 'What the plan rests on', 'ما تقوم عليه الخطة') }).first();
+        const there = await rests.waitFor({ timeout: 15_000 }).then(() => true, () => false);
+        if (!there) return 'after 15 seconds the page still shows its loading blocks';
+        return (await rests.getByRole('link').count()) ? null : 'the page stands, and none of its pages can be opened';
+      },
+    }),
+  ),
   {
     name: 'an upload with no answer: a template whose panel was closed is told by the file’s name, and nobody hears that it wasn’t added',
     story: 'p5-organisation/reports',
@@ -3453,7 +3469,7 @@ async function main() {
       }
     }
     if (!asked.length || asked[0] === 'pressed') {
-      const names = (await storyNames(browser, sheet)).filter((name) => asked.slice(1).every((word) => name.includes(word)));
+      const names = (await storyNames(browser, sheet)).filter((name) => !STAND_LATER.includes(name) && asked.slice(1).every((word) => name.includes(word)));
       const does = new Set<string>();
       const holds = new Set<string>();
       const slow: string[] = [];
