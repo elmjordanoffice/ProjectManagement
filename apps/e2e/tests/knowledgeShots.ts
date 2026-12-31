@@ -44,7 +44,7 @@ async function library(page: Page, ar: boolean): Promise<void> {
   await toTop(main(page).getByRole('heading', { level: 2, name: words(ar).library.title }));
 }
 /** The view of Decisions that holds what a project learned, or what was offered to it. */
-const lessons = (page: Page, ar: boolean) => whole(page, wordsOf(ar).m.money.nav.decisions);
+const lessons = (page: Page, ar: boolean) => whole(page, wordsOf(ar).m.money.nav.lessons);
 
 const qlr = (request: APIRequestContext) => ensureKnowledge(request);
 

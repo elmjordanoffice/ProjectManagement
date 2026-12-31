@@ -172,6 +172,7 @@ test('F7: once both designs are done, project health counts Qamar among the part
     await stakeholders.getByRole('link', { name: /Qamar Health Cluster/ }).first().click();
     await expect(page).toHaveURL(/\/run\/not-heard\?party=/);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Client silent\s*for 21\sdays$/);
+    // The first of the silences: the page's views, over them, are a group of their own.
     const silences = page.getByRole('main').getByRole('group').filter({ has: page.getByRole('heading', { level: 2 }) });
     const party = silences.first();
     await expect(party.getByRole('heading', { level: 2, name: QAMAR })).toBeVisible();

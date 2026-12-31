@@ -57,8 +57,8 @@ test('F6: Layla rehearses QPP: the signs Almodeer finds, four ways the closest f
   await page.getByRole('main').getByRole('link', { name: 'How could it fail?', exact: true }).click();
   // Nothing is rehearsed yet: the page says so, what a rehearsal asks and what it reads, and holds the one next step.
   await expect(large(page, 'Not rehearsed yet')).toBeVisible();
-  // Risks, which it stands in, is the current place among Plan's pages in the sidebar.
-  await expect(mainNav(page).getByRole('link', { name: 'Risks', exact: true })).toHaveAttribute('aria-current', 'page');
+  // Risks, which it stands in, is the current place among Plan's pages in the sidebar, and not the page that is open.
+  await expect(mainNav(page).getByRole('link', { name: 'Risks', exact: true })).toHaveAttribute('aria-current', 'true');
   await expect(page.getByText('A rehearsal asks how the project could still fail, and what we would change now.')).toBeVisible();
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Rehearse the project', exact: true }).click();
