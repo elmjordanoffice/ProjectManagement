@@ -131,7 +131,7 @@ describe('a contract date', () => {
       task('load', 5, { parentId: 'phase', name: 'Load the clinic list', deadline: '2027-03-14', deadlineSource: 'Clause 3.2', altDeadline: '2027-03-10', altDeadlineSource: 'Annex A' }),
     ]);
     const moved = moveUnfinishedWork(moveInputOf(evidence.schedule, '2027-03-08'));
-    expect(contractDates(evidence, { key: null, case: 'no_baseline' }, moved)).toEqual([
+    expect(contractDates(evidence, { key: null }, moved)).toEqual([
       expect.objectContaining({ taskId: 'load', due: '2027-03-10', source: 'Annex A', other: { date: '2027-03-14', source: 'Clause 3.2' } }),
     ]);
   });

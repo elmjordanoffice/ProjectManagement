@@ -25,6 +25,7 @@ import {
   trendTooFewLine,
   updatedLine,
   weekdayDate,
+  type FirstStatusForWords,
 } from './reportingWords';
 
 const SAR = { currency: 'SAR', digits: 2 };
@@ -317,9 +318,9 @@ describe('why a project has no status yet while something builds up against it (
   });
 
   it('gives each day its paragraph, and says again what the status becomes only where it gets worse', () => {
-    const ahead = [
-      { on: '2027-01-07', status: 'at_risk' as const, reasons: [owed(2)] },
-      { on: '2027-01-14', status: 'off_track' as const, reasons: [late] },
+    const ahead: FirstStatusForWords[] = [
+      { on: '2027-01-07', status: 'at_risk', reasons: [owed(2)] },
+      { on: '2027-01-14', status: 'off_track', reasons: [late] },
     ];
     const said = (of: typeof ahead, reader: 'manager' | 'sponsor') => firstStatusLines('en', of, lands(61), reader, { money: SAR, owedNames: [{ task: 'Clinic list', owners: ['Sami'] }] });
     expect(said(ahead, 'sponsor')).toEqual([
