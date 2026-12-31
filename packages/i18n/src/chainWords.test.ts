@@ -144,3 +144,21 @@ describe('the other drawings', () => {
     expect(ar.lists.chain(2)).toBe('ما ينتظر المهمتين المتأخرتين');
   });
 });
+
+describe('the date that a wait moves work to', () => {
+  const off = { on: '2027-05-15', by: '2027-05-13', holiday: false };
+  const rows = [{ words: 'On time, 15 March', on: '2027-05-11', stands: '2 days early' }];
+
+  it('is the contract’s own day where that is a day off, and is heard with the working day before it', () => {
+    expect(plain(en.waitDue('Production environment ready', off.by, off))).toBe('Production environment ready, due 15 May');
+    expect(plain(en.waitSaid('Production environment ready', off.by, rows, off))).toBe(
+      'Production environment ready, due 15 May (a Saturday, so by 13 May). On time, 15 March: 11 May, 2 days early',
+    );
+    expect(plain(ar.waitSaid('Production environment ready', off.by, [], off))).toBe('Production environment ready، الموعد 15 مايو (يوم السبت، أي بحلول 13 مايو)');
+  });
+
+  it('is the day the Schedule holds everywhere else', () => {
+    expect(plain(en.waitDue('Solution design accepted', '2027-03-08'))).toBe('Solution design accepted, due 8 March');
+    expect(plain(en.waitSaid('Solution design accepted', '2027-03-08', []))).toBe('Solution design accepted, due 8 March');
+  });
+});
