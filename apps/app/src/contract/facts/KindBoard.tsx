@@ -15,17 +15,18 @@ const STATE = 130;
 /** More than so many things are said and not drawn. */
 const MOST = 20;
 
-export function KindBoard({ kinds, onOpen }: { kinds: readonly OfKind[]; onOpen: (kind: Kind) => void }) {
+export function KindBoard({ kinds, within, onOpen }: { kinds: readonly OfKind[]; /** The width it stands in beside the headline, all of which it takes. Alone it is as wide as its rows are easy to read. */ within: number | null; onOpen: (kind: Kind) => void }) {
   const { c, layout, locale, scale } = useLook();
   const w = factsPageWords(locale);
   const begun = kinds.some((k) => k.kept.length);
   const stacked = layout === 'phone' || scale >= 1.5;
   // Every stone of the board is as large as its longest row allows.
-  const room = Math.min(WIDE, usePage().width) - (stacked ? 0 : (NAME + STATE) * scale);
+  const { width } = usePage();
+  const room = (within ?? Math.min(WIDE, width)) - (stacked ? 0 : (NAME + STATE) * scale);
   const most = Math.max(...kinds.filter((k) => k.kept.length).map((k) => k.all.length).filter((n) => n <= MOST), 1);
   const size = Math.min(layout === 'desktop' ? 1.3 : 1.1, room / (most * (marks.stone.flat[0] + marks.stone.gap)));
   return (
-    <View role="list" style={{ maxWidth: (begun ? WIDE : NARROW * Math.min(scale, 1.5)) + 20, marginHorizontal: -10 }}>
+    <View role="list" style={{ maxWidth: within ? undefined : (begun ? WIDE : NARROW * Math.min(scale, 1.5)) + 20, marginHorizontal: -10 }}>
       {kinds.map(({ kind, open, kept }, i) => {
         const at = { open: open.length, kept: kept.length };
         // Its words say what waits. What is confirmed beside that stands in the stones alone, so they say it.

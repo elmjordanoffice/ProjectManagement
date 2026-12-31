@@ -635,11 +635,11 @@ const DESIGN_SHARE = 'Acceptance of the solution design document';
 export const DESIGN_ACCEPTED = 'Solution design accepted';
 
 /**
- * The one instalment event of the demo that has happened by 10 March 2027: the agreement was signed on
- * the Start Date (clause 3.1). Go-live is due by 31 August 2027 (clause 4.4) and the warranty ends twelve
+ * The one instalment event of the demo that has happened by 10 March 2027: the agreement was signed on the day its opening
+ * says it was made, weeks before the Start Date (clause 3.1). Go-live is due by 31 August 2027 (clause 4.4) and the warranty ends twelve
  * months after it, so a request for either would record a day that has not come.
  */
-const SIGNATURE = { label: 'Signature', on: '2027-01-10', note: 'The agreement was signed.' } as const;
+const SIGNATURE = { label: 'Signature', on: '2026-12-01', note: 'The agreement was signed.' } as const;
 
 type Instalment = DatesState['instalments'][number];
 const instalment = async (request: APIRequestContext, label: string): Promise<Instalment> => (await datesState(request)).instalments.find((i) => i.fact.label === label)!;

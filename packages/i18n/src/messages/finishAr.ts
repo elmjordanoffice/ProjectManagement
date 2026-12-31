@@ -61,7 +61,6 @@ export const finishAr: typeof finishEn = {
     until: 'ما لم يسبقه شيء من العمل، لا يمكن للخطة أن تحدد متى يبدأ التشغيل.',
   },
   due: 'الاستحقاق {date}',
-  dueTwo: 'الاستحقاق {first} أو {second}؛ وفي العقد موعدان',
-  twoDays: '{first} أو {second}',
+  dueTwo: 'الاستحقاق {dates}؛ وفي العقد موعدان',
   withSource: '{date} ({source})',
 };

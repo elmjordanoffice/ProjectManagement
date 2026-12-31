@@ -28,6 +28,8 @@ export function ReportsView({ of, others, owed, onNew }: { of: Reports; others: 
   const lead = leadOf(of);
   const rest = othersWaiting(of, lead);
   const days = daysOf(of, DAYS);
+  // While it is asked how often a report is owed there are only the answers to show: they stand across the page, under the lead.
+  const beside = !owed.nothing && !owed.rhythms.length;
   // Where a report waits, preparing another is the quieter way: in the page's own line, or on a phone under the first action.
   const phone = layout === 'phone';
   const another = readOnly || lead.is === 'first' || lead.is === 'next' || (lead.is === 'late' && !lead.report) ? null : (
@@ -45,16 +47,18 @@ export function ReportsView({ of, others, owed, onNew }: { of: Reports; others: 
         />
       }
     >
-      <LeadReport size={owed.nothing ? 'full' : 'lead'} lead={lead} today={of.today} approves={projectRole === 'manager'} readOnly={readOnly} onNew={onNew} another={phone ? another : null} />
-      {owed.nothing ? <NothingOwed /> : <Owed of={owed} today={of.today} rules={of.rules} readOnly={readOnly} />}
+      <LeadReport size={beside ? 'lead' : 'full'} lead={lead} today={of.today} approves={projectRole === 'manager'} readOnly={readOnly} onNew={onNew} another={phone ? another : null} />
+      {owed.nothing ? <NothingOwed /> : <Owed size={beside ? 'beside' : 'full'} of={owed} today={of.today} rules={of.rules} readOnly={readOnly} />}
       {rest.length ? <Waiting of={rest} today={of.today} /> : null}
       {days.length || of.sent.length || others.length ? (
         <>
           <GroupHeading>{w.groups.out}</GroupHeading>
-          <Tile size="lead" name={w.days.name}>
-            <DayCards none={w.days.none} cards={days.map((day) => dayCard(locale, day))} />
-          </Tile>
-          <Given of={of} others={others.length} />
+          {days.length ? (
+            <Tile size="lead" name={w.days.name}>
+              <DayCards none={w.days.none} cards={days.map((day) => dayCard(locale, day))} />
+            </Tile>
+          ) : null}
+          <Given of={of} others={others.length} size={days.length ? 'beside' : 'full'} />
         </>
       ) : null}
       <GroupHeading>{w.groups.time}</GroupHeading>
@@ -212,13 +216,13 @@ export function WaitingRow({ of, today }: { of: ReportListRow; today: string }) 
 }
 
 /** How many have gone, and to whom the last one went; and the other papers: payment requests, change requests, closure packs. */
-function Given({ of: { sent, today }, others }: { of: Reports; others: number }) {
+function Given({ of: { sent, today }, others, size }: { of: Reports; others: number; size: 'beside' | 'full' }) {
   const { locale } = useLook();
   const { sent: w, others: papers } = reportsPageWords(locale);
   const gone = sent.filter((r) => r.status === 'sent');
   const last = gone[0];
   return (
-    <Tile size="beside" name={w.name} tone={gone.length ? 'agreed' : 'plain'} open={sent.length ? { href: `${REPORTS_PAGE}?view=sent`, words: w.all } : undefined}>
+    <Tile size={size} name={w.name} tone={gone.length ? 'agreed' : 'plain'} open={sent.length ? { href: `${REPORTS_PAGE}?view=sent`, words: w.all } : undefined}>
       {last ? (
         <>
           <FigureLine value={formatNumber(locale, gone.length)} words={pluralise(locale, w.count, gone.length)} note={interpolate(w.last, { date: slipDay({ locale, today }, last.sentOn!) })} />
@@ -228,7 +232,7 @@ function Given({ of: { sent, today }, others }: { of: Reports; others: number })
         </>
       ) : (
         <Words tone="mute" style={{ marginTop: 6 }}>
-          {w.none}
+          {sent.length ? pluralise(locale, w.opened, sent.length) : w.none}
         </Words>
       )}
       {others ? (

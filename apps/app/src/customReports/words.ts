@@ -136,9 +136,20 @@ const shownMeasures = (run: RunResult) => run.result.measures.map((m, i) => ({ .
 
 /** A row's (or the totals') values, each with its measure, for the measures the reader may read. */
 function valuesOf(w: Words, run: RunResult, values: readonly (number | null)[]): string {
+  const { late } = w.m.customReports;
+  const shown = shownMeasures(run).map(({ measure, i }) => ({ measure, value: values[i] ?? 0 }));
+  const days = shown.find((x) => x.measure === 'working_days_late')?.value ?? 0;
+  const tasks = shown.find((x) => x.measure === 'tasks_late');
+  // How late the tasks finish is said of them, not beside them: "1 task finishes late, by 17 days".
+  const together = days > 0 && !!tasks && tasks.value > 0;
   return join(
     w,
-    shownMeasures(run).map((m) => valueText(w, m.measure, values[m.i] ?? 0, run)),
+    shown.flatMap(({ measure, value }) => {
+      const said = valueText(w, measure, value, run);
+      if (!together) return [said];
+      if (measure === 'working_days_late') return [];
+      return measure === 'tasks_late' ? [pluralise(w.locale, value > 1 ? late.byInAll : late.by, days, { late: said })] : [said];
+    }),
   );
 }
 

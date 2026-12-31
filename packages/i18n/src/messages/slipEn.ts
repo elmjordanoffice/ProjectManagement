@@ -31,8 +31,6 @@ export const slipEn = {
   unlinked: 'No work leads to it yet',
   /** What stands before the day it went live. */
   live: 'Live since',
-  /** A date the contract gives twice, which nobody has settled. */
-  either: '{first} or {second}',
   due: 'due {date}',
   dueRow: 'Due {date}',
   onDate: 'on its date',

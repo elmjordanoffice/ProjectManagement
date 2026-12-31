@@ -15,7 +15,7 @@ export const allDayEn = {
   /** `{count}` is a word up to nine. */
   projects: plural({ one: 'Your project', other: 'Your {count} projects' }),
   asked: plural({ one: 'Asked today. The date shows here once there’s an answer.', other: 'Asked today. Their dates show here once they answer.' }),
-  due: { on: 'Due {date}', or: 'Due {date} or {other}' },
+  due: 'Due {date}',
   more: plural({ one: 'and 1 more', other: 'and {count} more' }),
   moreThings: plural({ one: '1 more', other: '{count} more' }),
   /** Which question is asked before the others. */

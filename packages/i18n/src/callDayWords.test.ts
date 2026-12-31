@@ -23,7 +23,7 @@ describe('the words of the brief for a call', () => {
   });
 
   it('gives a day in this year without its year, and both of two', () => {
-    expect(bare(en.dayOf('2027-06-15', '2027-06-22'))).toBe('15 June or 22 June');
+    expect(bare(en.dayOf('2027-06-15', '2027-06-22'))).toBe('15 or 22 June');
     expect(bare(en.allOf(7, '2027-09-26'))).toBe('All 7, to 26 September');
     expect(bare(ar.allOf(7, '2027-09-26'))).toBe('كلها، وعددها 7، حتى 26 سبتمبر');
   });

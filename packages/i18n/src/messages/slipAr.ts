@@ -28,7 +28,6 @@ export const slipAr: typeof slipEn = {
   tooEarly: 'من المبكر توقّع الموعد',
   unlinked: 'لا عمل يوصل إليه بعد',
   live: 'التشغيل منذ',
-  either: '{first} أو {second}',
   due: 'الموعد {date}',
   dueRow: 'الموعد {date}',
   onDate: 'في موعده',

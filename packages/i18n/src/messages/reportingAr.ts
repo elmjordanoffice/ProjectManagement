@@ -20,7 +20,7 @@ export const reportingAr: typeof reportingEn = {
     atAGlance: 'ما يراه الراعي: «{status}» منذ {date}.',
     atAGlanceFinished: 'ما يراه الراعي: {finished}',
   },
-  due: { withSource: '{date} ({source})', plain: '{date}', clause: '{date} (البند {clause})', comma: '{date}، {source}', either: '{first} أو {second}' },
+  due: { withSource: '{date} ({source})', plain: '{date}', clause: '{date} (البند {clause})', comma: '{date}، {source}' },
   reasons: {
     key_date_missed: 'كان موعد {key} في {due}، ولم يُنجَز بعد.',
     spent_over_budget: 'تجاوزت التكاليف المسجّلة، وقدرها {spent}، الميزانيةَ كلها، وقدرها {budget}.',
@@ -267,11 +267,11 @@ export const reportingAr: typeof reportingEn = {
     measures: {
       tasks: 'المهام',
       tasks_overdue: 'المهام التي فات موعدها',
-      tasks_late: 'المهام المنجزة بعد موعدها أو المتوقَّع إنجازها بعده',
+      tasks_late: 'المهام التي تنتهي بعد موعدها',
       working_days_late: 'أيام التأخّر عند الإنجاز',
       milestones_due: 'المعالم ذات الموعد التعاقدي',
       milestones_overdue: 'المعالم التي فات موعدها',
-      milestones_missed: 'المعالم المنجزة بعد موعدها أو المتوقَّع إنجازها بعده',
+      milestones_missed: 'المعالم التي تنتهي بعد موعدها',
       work_done_days: 'أيام العمل المنجزة',
       commitments: 'الالتزامات',
       commitments_overdue: 'الالتزامات التي فات موعدها',

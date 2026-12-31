@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import type { MilestoneDates } from '@almodeer/domain';
-import { formatDate, isolate, type TaskPanelWords } from '@almodeer/i18n';
+import { clauseLabel, formatDate, isolate, type TaskPanelWords } from '@almodeer/i18n';
 import { Brought } from '../drafts/Brought';
 import { DayRuler } from '../drawings/chain';
 import { Act, Acts, Answers, Choices, DayField, Field, PickField, Second } from '../kit/parts';
@@ -248,6 +248,7 @@ function PlacedEdit({ onDone, at }: { onDone: () => void; at: string }) {
 
 /** The day the contract gives it, where the contract says so, and a second one while it gives two. What is begun here is kept, and what a colleague changed since stands under it. */
 function ContractEdit({ onDone, at }: { onDone: () => void; at: string }) {
+  const { locale } = useLook();
   const { w, task } = useTaskPage();
   const d = w.dates;
   const alt = task.altDeadline;
@@ -273,7 +274,7 @@ function ContractEdit({ onDone, at }: { onDone: () => void; at: string }) {
         {both.map((x) => (
           <Words key={x.date} as="note">
             <Words weight="600">{w.long(x.date)}</Words>
-            {x.source ? <Words tone="mute">{`${w.comma}${isolate(x.source)}`}</Words> : null}
+            {x.source ? <Words tone="mute">{`${w.comma}${clauseLabel(locale, x.source)}`}</Words> : null}
           </Words>
         ))}
         <Words as="note" tone="mute">

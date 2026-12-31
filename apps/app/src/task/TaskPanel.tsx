@@ -146,7 +146,7 @@ function Opened({ page }: { page: TaskPage }) {
 
 /** Where it belongs and what rests on it; on one's own, how it stands and who shares it. */
 function Sub() {
-  const { w, task, row, byId, data, owners, mine, lead, c, today } = useTaskPage();
+  const { w, task, row, byId, data, snapshot, owners, mine, lead, c, today } = useTaskPage();
   const s = w.sub;
   if (row.phase) {
     const { done, all } = row.phase;
@@ -169,7 +169,7 @@ function Sub() {
   }
   const phase = task.parentId ? (byId.get(task.parentId)?.name ?? null) : null;
   const party = data?.parties.find((p) => p.id === task.owedToPartyId)?.name ?? null;
-  return w.belongs({ milestone: task.milestone, phase, party, holds: task.critical && task.status !== 'done' && !data?.keyDate?.unlinked });
+  return w.belongs({ milestone: task.milestone, phase, party, holds: task.critical && task.status !== 'done' && !snapshot.keyDate?.unlinked });
 }
 
 /** What the panel shows of a task: how it stands and what to do about it, then the rest, folded. */

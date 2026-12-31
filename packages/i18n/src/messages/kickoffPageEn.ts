@@ -49,6 +49,12 @@ export const kickoffPageEn = {
   unfit: { slide: 'A slide needs a title.', email: 'It needs a subject and a message.' },
   edit: { slides: 'The slides', slide: 'Change slide {number}', email: 'Change the email', add: 'Add a slide', up: 'Move up', place: 'Slide {number} of {count}', out: 'Take it out', took: 'Slide {number} was taken out', gone: 'This slide is no longer there.' },
   again: { menu: 'Have it written again', body: 'Deputy writes it anew from the approved charter. What you changed in this one isn’t kept.', go: 'Write it again' },
+  /** The language of the paper, and having it written in the other one. */
+  language: 'The language it is written in',
+  other: {
+    en: { title: 'Have it written in English', body: 'Deputy writes it anew in English, from the approved charter. This one isn’t kept.', go: 'Write it in English' },
+    ar: { title: 'Have it written in Arabic', body: 'Deputy writes it anew in Arabic, from the approved charter. This one isn’t kept.', go: 'Write it in Arabic' },
+  },
   sent: { menu: 'Mark as sent', title: 'Mark the email as sent', body: 'Do this once it has gone from your own email.', after: 'It can’t be changed after that. The open points in it count as raised with the client.' },
   goBack: 'Go back',
   told: { copied: 'Copied', sent: 'Marked as sent', writing: 'Deputy is writing it', writingBoth: 'Deputy is writing both' },

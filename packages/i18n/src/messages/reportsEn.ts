@@ -27,9 +27,11 @@ export const reportsEn = {
       noSafeRisk: 'No risk is marked safe to share outside, so this section is not in the report.',
       noSafeIssue: 'No issue is marked safe to share outside, so this section is not in the report.',
       noSafeBenefit: 'No benefit is marked safe to share outside, so this section is not in the report.',
+      noBudget: 'No budget is entered, so the budget is not in the report.',
       expectedLater: '{name} is due {due} and is now expected {expected}.',
       unlinked: 'No work leads to {name} in the plan yet, so nothing says when to expect it. The report gives the contract’s date alone.',
       twoDates: 'The contract gives two dates for {name}, {first} and {second}, and the report gives both.',
+      lowRisk: '{risk} is rated as unlikely. {name} is due {due} and is now expected {expected}. Does the rating still hold?',
       notInReport: 'This note is not in the report.',
     },
   },
@@ -117,6 +119,9 @@ export const reportsEn = {
     change: 'Change request {number}: {name}',
     changeStates: { assessing: 'Being assessed.', drafted: 'Drafted.', sent: 'Sent on {date}.', signed: 'Signed.', declined: 'Declined.', paid: 'Paid.' },
     owe: '{name}: {due}.',
+    /** What a client does once ours has come. */
+    afterOurs: '{name}: nothing to do yet, our part comes first.',
+    afterOursAgreed: '{name}: nothing to do yet, our part comes first. First agreed for {date}.',
     /** Under what each side owes: where the list stops, and how many open commitments it leaves out. */
     upTo: 'This is what is due by {date}.',
     upToNone: 'Nothing is due by {date}.',
@@ -132,6 +137,8 @@ export const reportsEn = {
     paymentPaid: 'Paid on {paid}.',
     paymentDraft: 'Not sent yet.',
     comingUp: '{name}: {on}.',
+    /** In a client's own report: when they get the next. */
+    nextReport: 'Next progress report',
     asks: { decide: 'Decide', approve: 'Approve', escalate: 'Escalated to you' },
     need: '{asks}: {name} Needed by {date}.',
     needWas: '{asks}: {name} Was needed by {date}.',
@@ -149,6 +156,8 @@ export const reportsEn = {
     milestoneDoneOn: 'Done on {date}.',
     milestoneDoneAlone: 'Done.',
     milestoneNotDone: 'Not done yet.',
+    /** The same beside its mark on the drawing. */
+    markNotDone: 'Not done yet',
     handoverDone: 'Handover is marked done.',
     handoverOpen: 'Handover is not marked done yet.',
     stillOpen: 'Open risks: {risks}. Open issues: {issues}. Open commitments: {commitments}.',
@@ -212,8 +221,6 @@ export const reportsEn = {
   /** The words drawn on a report's charts. */
   charts: {
     contract: '{date}, {source}',
-    /** Both dates of a milestone the contract dates twice, under its mark. */
-    twoDates: '{first} or {second}',
     spent: '{amount} spent',
     earned: '{amount} of work done',
     budget: 'Budget {amount}',
