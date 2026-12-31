@@ -122,7 +122,9 @@ test('M1: Benefits answers first at three widths and as a list; B1’s page says
   await expect(page.getByText(words('The rest set on 20 October 2026 · Hana Aziz'))).toBeVisible();
   // Yousef reads no benefit; Omar and Yousef are offered no way to change how it is measured, and a direct call is refused.
   const yousef = await open(browser, 'yousef', `/plan/scope/benefits/${ids.B1}`);
-  await expect(yousef.getByRole('heading', { level: 1, name: 'This isn’t here, or it isn’t shared with you.' })).toBeVisible();
+  await expect(yousef.getByRole('heading', { level: 1, name: 'Benefit', exact: true })).toBeVisible();
+  await expect(yousef.getByRole('heading', { level: 2, name: 'This isn’t here, or it isn’t shared with you.' })).toBeVisible();
+  await expect(yousef.getByText(B1)).toHaveCount(0);
   expect((await trpc<{ benefits: unknown[] }>(yousef.request, 'benefits.list', { projectId: QLR }, 'query')).benefits).toEqual([]);
   const omar = await open(browser, 'omar', `/plan/scope/benefits/${ids.B1}`);
   await expect(titled(omar, B1)).toBeVisible();
