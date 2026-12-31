@@ -165,7 +165,7 @@ function OnGround({ name, state, steps, version, back, end, outline, language, l
   /** The sheet passes under the line at the head now, which gets its veil then. */
   const [passes, setPasses] = useState(false);
   const inside = INSIDE[layout];
-  const beside = !phone && !across && (!alone || !!says) && page.width >= WITH_NOTES;
+  const beside = layout === 'desktop' && !across && (!alone || !!says) && page.width >= WITH_NOTES;
   /** Where the sheet starts in its column, under whatever stands over it. */
   const [from, setFrom] = useState(0);
   const outlined = !!outline && layout === 'desktop' && !large && page.width - (OUTLINE + 32) - (beside ? NOTES + 32 : 0) >= LEAST;
