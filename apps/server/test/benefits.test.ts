@@ -198,7 +198,7 @@ describe('in reports (gate item 22)', () => {
     const report = await p.api('hana').reports.create.mutate({ projectId: P(), kind: 'milestone_closure', language: 'en', milestoneTaskId: null });
     expect((await lines(report.id)).map((l) => l.text)).toEqual([
       'Fewer calls to clinics asking for results. Down from 4,200 to 2,350 since go-live; the target is 1,500 by 30 April 2027.',
-      'Patients see their results sooner. Met. Reached its target on 31 December 2026: 2.0 days against 2.0.',
+      'Patients see their results sooner. Reached its target on 31 December 2026: 2.0 days against 2.0.',
       'Clinic staff print fewer results. Too early to say which way it is moving: 1 value since measuring started on 1 February 2027; 3 are needed.',
     ]);
     // Each figure is named by what it is, its number as the benefit keeps it.
@@ -219,6 +219,12 @@ describe('in reports (gate item 22)', () => {
     const said: Record<string, string> = { latest: '2350', period: '2027-02-28', target: '1500', target_date: '2027-04-30', unit: 'calls a month' };
     const kept = { name: 'Fewer calls.', figures: Object.fromEntries(Object.keys(said).map((k) => [k, k])), tags: ['state_missed', 'reading_missed', 'decimals_0', 'every_month', 'start_go_live'] };
     expect(benefitLine('en', kept, (key) => said[key!] ?? null)).toBe('Fewer calls. Short of its target at its date, 30 April 2027: 2,350 calls a month against 1,500.');
+  });
+
+  it('one marked as met whose values fall short says both: what somebody decided, and what was measured', () => {
+    const said: Record<string, string> = { latest: '2350', period: '2027-02-28', starting: '4200', target: '1500', unit: 'calls a month' };
+    const kept = { name: 'Fewer calls.', figures: Object.fromEntries(Object.keys(said).map((k) => [k, k])), tags: ['state_realised', 'reading_short', 'decimals_0', 'every_month', 'start_go_live'] };
+    expect(benefitLine('en', kept, (key) => said[key!] ?? null)).toBe('Fewer calls. Met. Down from 4,200 to 2,350 since go-live; the target is 1,500.');
   });
 
   it('a report addressed to Qamar holds only B2, marked safe to share outside, and adding B1 flags it', async () => {

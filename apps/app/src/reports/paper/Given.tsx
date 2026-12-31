@@ -21,6 +21,7 @@ import { allowedShare, shareTicks } from '../delivery/words';
 import { useReportsList, type ManagedReport } from '../data';
 import { REPORTS_PAGE } from '../page/hrefs';
 import { useReportRefusal } from '../page/refusals';
+import { ShownAlready } from './Meanwhile';
 import type { ReportSteps } from './useReportSteps';
 
 type Sending = AppRouterOutputs['reportDelivery']['sendOptions'];
@@ -143,6 +144,7 @@ function ToGive(props: GivenProps) {
   const first = useFirst(page, sending);
   const [kept, setKept] = useState<HowSent | null>(null);
   const [open, setOpen] = useState(false);
+  const before = useReportLinks(page.id, !props.made).data?.links.filter((l) => l.state === 'live') ?? [];
   const { today } = page;
   const how = kept ?? { on: today, share: [], to: first.ticked };
   const to = sending?.recipients.filter((r) => how.to.includes(r.key)) ?? [];
@@ -157,6 +159,7 @@ function ToGive(props: GivenProps) {
     <Block first title={toWhom(w.title, page, locale)}>
       <Note>{w.fixed}</Note>
       <Take go={!taken && !readOnly} {...props} />
+      {props.made ? null : <ShownAlready links={before} today={today} />}
       {!marks ? (
         <View style={{ marginTop: 18 }}>
           <Note>{manager ? interpolate(w.waits, { name: personName(locale, manager) }) : w.waitsAnyone}</Note>

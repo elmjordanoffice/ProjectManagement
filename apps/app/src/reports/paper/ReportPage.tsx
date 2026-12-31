@@ -34,8 +34,9 @@ import { InLanguage } from '../../links/InLanguage';
 import { stillOpens, type Made } from '../../links/made';
 import { Given, LinksPanel } from './Given';
 import { AddPanel, CancelPanel, DownloadPanel, FigurePanel, FiguresPanel, WordsPanel } from './panels';
+import { ApprovePanel, Meanwhile } from './Meanwhile';
 import { ReportSheet, type Opens } from './ReportSheet';
-import { useReportSteps, type BlockKey, type ReportSteps } from './useReportSteps';
+import { useReportSteps, type BlockKey, type LinksThen, type ReportSteps } from './useReportSteps';
 
 /** The same report with today's figures has an address of its own, so going back leads to the copy. */
 const TODAY = 'live';
@@ -200,7 +201,7 @@ function stateOf(locale: Locale, page: ManagedReport): string {
   return late > 0 ? `${statuses[page.status]}${locale === 'ar' ? '، ' : ', '}${slipLateness(locale, late)}` : statuses[page.status];
 }
 
-type Open = { is: 'words' | 'add' | 'download' | 'links' | 'talk' | 'cancel' } | { is: 'figure'; key: string } | { is: 'figures'; of: readonly string[]; name: string };
+type Open = { is: 'words' | 'add' | 'download' | 'links' | 'talk' | 'cancel' | 'approve' } | { is: 'figure'; key: string } | { is: 'figures'; of: readonly string[]; name: string };
 
 function Managed({ page, name, laid, paper, languages, onLanguage }: { page: ManagedReport } & Shown) {
   const { locale, layout, scale } = useLook();
@@ -223,8 +224,8 @@ function Managed({ page, name, laid, paper, languages, onLanguage }: { page: Man
   const [taken, setTaken] = useState<number | null>(null);
   const settling = useToSettle(page, laid, paper);
   const draft = page.status === 'draft';
-  // A link opens the report as it was approved when it was made, so opening the report again leaves none to copy.
-  if (made && (draft || !stillOpens(made, links))) setMade(null);
+  // A link shows whatever is approved last, so one that was made here is still the one to give once a reopened report is approved again.
+  if (made && !stillOpens(made, links)) setMade(null);
   const edits = draft && page.actions.edit && !readOnly;
   const noteOf = useDraftNotes({ page, laid, paper, steps, settling, onWords: () => setOpen({ is: 'words' }), onAdd: () => setOpen({ is: 'add' }), onOut: (change, part) => inOrOut(change, part, false) });
   const figures = figuresOf(laid);
@@ -254,7 +255,21 @@ function Managed({ page, name, laid, paper, languages, onLanguage }: { page: Man
     spots.goTo(key);
     land(`note:${key}`);
   };
-  const go = <Approve page={page} steps={steps} waits={settling.waits} manager={manager} readOnly={readOnly} onSettle={settle} />;
+  const approve = (then?: LinksThen) =>
+    steps.approve.mutate(
+      { includeOnPurpose: page.flagged.blocks.length + page.flagged.entries.length > 0, links: then },
+      {
+        onSuccess: () => {
+          shut();
+          tell(words.told.approved);
+          land('link');
+        },
+      },
+    );
+  // Where whoever has a link would see this version at once, that is said and chosen before it is approved.
+  const { meanwhile } = page;
+  const asks = !!meanwhile && open?.is === 'approve';
+  const go = <Approve page={page} approve={asks ? null : steps.approve} waits={settling.waits} manager={manager} readOnly={readOnly} onSettle={settle} onApprove={meanwhile ? () => setOpen({ is: 'approve' }) : () => approve()} />;
   const listed = open?.is === 'figures' ? open : null;
   const figure = open?.is === 'figure' ? figures.get(open.key) : undefined;
   const figuresIn = (of: readonly string[]) => [...figuresOf({ ...laid, blocks: laid.blocks.filter((b) => of.includes(b.key)) }).values()];
@@ -308,7 +323,7 @@ function Managed({ page, name, laid, paper, languages, onLanguage }: { page: Man
         }
         aside={
           draft ? (
-            <Beside page={page} approves={!readOnly && page.actions.approve} failed={failed} />
+            <Beside page={page} steps={steps} approves={!readOnly && page.actions.approve} failed={failed} />
           ) : (
             <Given
               page={page}
@@ -350,6 +365,7 @@ function Managed({ page, name, laid, paper, languages, onLanguage }: { page: Man
           spot={spots.spot}
         />
       </Paper>
+      {asks && meanwhile ? <ApprovePanel page={page} open={meanwhile} steps={steps} onApprove={approve} onClose={shut} /> : null}
       {open?.is === 'words' ? <WordsPanel page={page} steps={steps} language={laid.language} words={page.words[laid.language]} onClose={shut} /> : null}
       {open?.is === 'add' ? <AddPanel page={page} steps={steps} onClose={shut} /> : null}
       {open?.is === 'cancel' ? <CancelPanel steps={steps} onClose={shut} /> : null}
@@ -367,8 +383,8 @@ function Managed({ page, name, laid, paper, languages, onLanguage }: { page: Man
   );
 }
 
-/** At the head of a draft's column: what approving does, whose the notes are, the day its figures are from where that isn't today, and when it is due. */
-function Beside({ page, approves, failed }: { page: ManagedReport; approves: boolean; failed: unknown }) {
+/** At the head of a draft's column: what its reader sees meanwhile, what approving does, whose the notes are, the day its figures are from where that isn't today, and when it is due. */
+function Beside({ page, steps, approves, failed }: { page: ManagedReport; steps: ReportSteps; approves: boolean; failed: unknown }) {
   const { locale } = useLook();
   const w = reportPaperWords(locale).note;
   const refused = useReportRefusal();
@@ -376,7 +392,8 @@ function Beside({ page, approves, failed }: { page: ManagedReport; approves: boo
   const lines = [w.yours, page.composedOn < page.today ? interpolate(w.from, { date: date(page.composedOn) }) : null, page.occursOn ? interpolate(page.occursOn < page.today ? w.due.was : w.due.on, { date: date(page.occursOn) }) : null].filter(Boolean);
   return (
     <View style={{ gap: 8 }}>
-      {approves ? <SendsNothing writing={page.drafting ? deputyDoneWords(locale).report.approve : null} /> : null}
+      {page.meanwhile ? <Meanwhile page={page} open={page.meanwhile} steps={steps} stops={approves} /> : null}
+      {approves ? <SendsNothing writing={page.drafting ? deputyDoneWords(locale).report.approve : null} shows={!!page.meanwhile} /> : null}
       <Words as="note" tone="mute">
         {lines.join(' ')}
       </Words>
@@ -385,29 +402,21 @@ function Beside({ page, approves, failed }: { page: ManagedReport; approves: boo
   );
 }
 
-function Approve({ page, steps: { approve }, waits, manager, readOnly, onSettle }: { page: ManagedReport; steps: ReportSteps; waits: readonly string[]; manager: string | null; readOnly: boolean; onSettle: (key: string) => void }) {
+/** `approve`: what became of the last press; nothing while a panel says it. */
+function Approve({ page, approve, waits, manager, readOnly, onSettle, onApprove }: { page: ManagedReport; approve: ReportSteps['approve'] | null; waits: readonly string[]; manager: string | null; readOnly: boolean; onSettle: (key: string) => void; onApprove: () => void }) {
   const { locale } = useLook();
   const words = reportPaperWords(locale);
   const w = words.go;
   const refused = useReportRefusal();
-  const tell = useTell();
-  const land = useLanding();
   if (readOnly) return null;
   return (
     <ApproveGo
       waits={page.actions.approve ? null : manager ? interpolate(w.waits, { name: personName(locale, manager) }) : w.waitsAnyone}
       settle={waits.length ? { words: pluralise(locale, w.settle, waits.length), to: { onPress: () => onSettle(waits[0]!) } } : null}
       words={w}
-      approve={approve}
+      approve={approve ?? { isPending: false, error: null }}
       why={refused}
-      onApprove={() =>
-        approve.mutate(page.flagged.blocks.length + page.flagged.entries.length > 0, {
-          onSuccess: () => {
-            tell(words.told.approved);
-            land('link');
-          },
-        })
-      }
+      onApprove={onApprove}
     />
   );
 }

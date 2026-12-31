@@ -80,6 +80,8 @@ export default {
   course: page(course()),
   /** Files the client never had, words written before the pack changed, and one of our own lessons under what is open. */
   settle: page(got(draft, { ...withNew, ...stale, sheet: { ...withNew.sheet!, open }, flagged: [...withNew.flagged!, { id: 'l4', kind: 'entry', title: '' }] as Managed['flagged'] })),
+  /** The words changed before the pack did: whose they are is said before they can be written again. */
+  staleTheirs: page(got(draft, { documents: stale.documents!.map((d) => ({ ...d, letter: { ...d.letter, sentences: d.letter.sentences.map((s, i) => (i ? s : { ...s, origin: 'edited' as const, by: 'Hana Aziz' })) } })) } as Partial<Managed>)),
   /** Work, a request, a duty and an entry are open still; one payment came in, and one line was taken out. */
   open: page(got(draft, { sheet: { ...draft.sheet, open: [...open!.slice(0, 3), line('l5', 'commitment', 'Hand over the spare reader', '2027-05-01', false, 'Hana Aziz')] as unknown as Managed['sheet']['open'], payments: [{ ...payment!, paidOn: '2026-04-12' }, second!] } })),
   /** Every line of the payments was taken out. */

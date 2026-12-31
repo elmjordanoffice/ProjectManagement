@@ -174,6 +174,8 @@ const WRITES = new Set([
   'share_acceptance', 'update_project_details', 'update_task_progress', 'uuidv7',
   // Step 3c: recording the status, clearing "Since you last looked", live links and the logo.
   'record_status', 'open_seen_line', 'mark_all_seen', 'put_off_matters', 'remind_sponsor', 'ask_keeper', 'make_report_link', 'revoke_report_link', 'set_organisation_logo',
+  // The paper that was given: a manager keeps the first file made of an approval, and whoever holds a link the one made for them; a file's key comes back (reports.test.ts).
+  'keep_report_file', 'keep_linked_file',
   // The code review of 24 December 2026: a manager takes back a delivery made again; it returns the row's version and refuses anyone else.
   'take_back_delivery',
   // Contract facts written down by hand: a manager puts another clause behind one, or none; a count comes back, and anyone else is refused (reading.test.ts).
@@ -368,7 +370,8 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     report_comment_readers: each('select * from app.report_comment_readers($1, $2)', reports, [project]),
     report_share_refusals: each('select * from app.report_share_refusals($1)', reports),
     report_by_link: one('select * from app.report_by_link($1)', [REPORTS.token]),
-    report_file_by_link: one('select * from app.report_file_by_link($1)', [REPORTS.token]),
+    report_corrected: one('select * from app.report_corrected($1)', [REPORTS.monthly]),
+    report_file_by_link: one("select * from app.report_file_by_link($1, 'en')", [REPORTS.token]),
     report_rules_to_sweep: one('select * from app.report_rules_to_sweep()'),
     manages_any_project: one('select app.manages_any_project() as r'),
     valid_recipients: one(`select app.valid_recipients('[{"name": "Omar Saleh", "party": "Sarab Systems"}]') as r`),

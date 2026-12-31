@@ -9,7 +9,7 @@
  * own, so that a draft shows it apart.
  */
 import { composedDay, isListBlock, type ContentBlock, type ContentRow, type FigureSource, type ListBlock, type ReportContent } from './content';
-import { benefitLine } from '../benefits/report';
+import { benefitSaid } from '../benefits/report';
 import { deliveredOf, onOnePage, openingOf, roundingApart, roundTo, shownStatus, type PaperCols, type PaperPart, type PaperPiece, type PaperRow, type PaperWords, type ProjectStatus, samePage, type ReportPaper, type ReportPapers } from '@almodeer/domain';
 import {
   bothDays,
@@ -657,9 +657,9 @@ class Paper {
             heading,
             lead: this.slide([block]),
             pieces: block.rows.map((r): PaperPiece => {
-              const lead = block.key === 'lessons' ? asSentence(this.name(r)) : this.name(r);
-              const text = block.key === 'lessons' ? (r.nextTime ? asSentence(own(this.locale, r.nextTime)) : '') : benefitLine(this.locale, r, (key) => this.shown.raw(key));
-              return { kind: 'line', lead: text.startsWith(lead) || block.key === 'lessons' ? lead : '', words: marked(text.startsWith(lead) ? text.slice(lead.length) : text, figuresOf(laid, r.id)), from: block.key, id: r.id };
+              const said = block.key === 'benefits' ? benefitSaid(this.locale, r, (key) => this.shown.raw(key)) : r.nextTime ? asSentence(own(this.locale, r.nextTime)) : '';
+              // The two are set side by side as they are, on the sheet and in every file, so the space between them is the words'.
+              return { kind: 'line', lead: asSentence(this.name(r)), words: marked(said && ` ${said}`, figuresOf(laid, r.id)), from: block.key, id: r.id };
             }),
           },
         ];
