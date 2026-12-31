@@ -36,7 +36,6 @@ export function mineDayWords(locale: Locale, today: string) {
   const pieces = (of: readonly string[]) => piecesText(locale, of);
   const plural = (forms: Plural, n: number, more?: Record<string, string>) => pluralise(locale, forms, n, more);
   const percent = (of: number) => interpolate(w.said.percent, { percent: isolate(formatPercent(locale, of / 100)) });
-  const level = (of: Level) => (locale === 'en' ? m.confidence[of].toLowerCase() : m.confidence[of]);
   /** A name in its own letters; anyone else is their part in the project. */
   const calls = (name: string | null) => (name !== null && (locale === 'en' || ARABIC_LETTER.test(name)) ? personName(locale, firstName(name)) : null);
   const to = (name: string | null, named: string, manager: string) => (calls(name) === null ? manager : interpolate(named, { name: calls(name)! }));
@@ -60,8 +59,10 @@ export function mineDayWords(locale: Locale, today: string) {
     /** How far it is, and what was last said of it: two parts, so a line can break between them. */
     lastSaid: ({ percent: done, level: sure, on, day }: LastSaid): string[] => {
       if (done === 100) return [w.said.done];
-      const last = on === null ? null : day !== null ? interpolate(on === today ? w.said.dayToday : w.said.day, { day: date(day), date: date(on) }) : sure !== null ? interpolate(on === today ? w.said.levelToday : w.said.level, { level: level(sure), date: date(on) }) : null;
-      return [...(done > 0 || last === null ? [percent(done)] : []), ...(last ? [last] : [])];
+      const last = on === null ? null : day !== null ? interpolate(on === today ? w.said.dayToday : w.said.day, { day: date(day), date: date(on) }) : sure !== null ? interpolate(on === today ? w.said.levelToday : w.said.level, { level: w.said.levels[sure], date: date(on) }) : null;
+      // Where nothing stands before it, it begins the line.
+      if (last !== null && done === 0) return [last[0]!.toUpperCase() + last.slice(1)];
+      return [percent(done), ...(last ? [last] : [])];
     },
     percent,
     /** An answer to "How far is it?": the figure alone. */
