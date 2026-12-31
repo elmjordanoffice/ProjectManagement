@@ -19,5 +19,6 @@ export function WaitsAct({ waits: { wait, way } }: { waits: Waits }) {
       </Act>
     );
   };
-  return <View style={{ alignItems: 'flex-start' }}>{act()}</View>;
+  // As wide as its line at most, so that a long name takes a second one.
+  return <View style={{ alignItems: 'flex-start', maxWidth: '100%' }}>{act()}</View>;
 }

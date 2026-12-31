@@ -195,6 +195,8 @@ export interface TaskTimeProps {
   /** The day it is held to, and the later of two that the contract gives while neither is settled. */
   due: Day;
   or?: Day;
+  /** The contract's own day, where that is a day off. */
+  off?: Due['off'];
   /** Where the plan ends it. */
   to: Day;
   /** The day it was done. */

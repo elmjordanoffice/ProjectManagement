@@ -40,8 +40,13 @@ describe('the archive check', () => {
     // The reason answers the gap, and the copy still isn't kept.
     expect(check.summary).toEqual({ met: 9, total: 10, gaps: 0 });
     await p.owner.query("delete from gap_check_answer where project_id = $1 and subject_key = 'archive'", [P()]);
-    const res = await p.addFile('hana', 'archive/qlr-cr2-signed-scan.pdf', 'CR-2 signed.pdf', { signedCopyOf: p.qlr.outgoing.cr2, description: 'CR-2, Add a results history screen, signed by both parties.' });
+    const signed = (more: Record<string, string> = {}) => p.addFile('hana', 'archive/qlr-cr2-signed-scan.pdf', 'CR-2 signed.pdf', { signedCopyOf: p.qlr.outgoing.cr2, description: 'CR-2, Add a results history screen, signed by both parties.', ...more });
+    const res = await signed();
     expect(res.status).toBe(201);
+    // Pressed again after its answer was lost: the same copy, once. For other readers it is refused, so that nobody takes them for its readers.
+    const again = await signed();
+    expect([again.status, ((await again.json()) as { id: string }).id]).toEqual([200, ((await res.json()) as { id: string }).id]);
+    expect((await signed({ roles: '["team"]' })).status).toBe(409);
     check = await p.api('hana').archive.check.query({ projectId: P() });
     expect(check.summary).toEqual({ met: 10, total: 10, gaps: 0 });
     expect((await p.api('hana').archive.items.query({ projectId: P() })).waiting).toBe(0);

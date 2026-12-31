@@ -17,12 +17,16 @@ const person = (name: string) => ({ personId: name, email: `${name}@example.com`
 const input = { name: 'Refill app', people: [{ name: 'dana' }, { name: 'omar' }] } as unknown as Parameters<ReturnType<typeof projectIn>['start']>[0];
 
 let sent: { what: string; org: string | null }[];
+/** For each file, whether it was said that an earlier press for it had no good answer. */
+let again: boolean[];
 /** `refuses`: what the server doesn't take. */
 function server(refuses: (what: string) => boolean = () => false) {
   sent = [];
+  again = [];
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
     const what = new URL(url, 'http://app').pathname.split('/').pop()!;
     sent.push({ what, org: new Headers(init.headers).get('x-almodeer-org') });
+    if (what === 'documents') again.push((init.body as FormData).get('again') === '1');
     // Another organisation is opened as soon as the project is asked for.
     setRequestOrg(ELSEWHERE);
     const no = refuses(what);
@@ -44,6 +48,7 @@ describe('a new project whose person opens another organisation meanwhile', () =
     const made = await projectIn(HERE).start(input, [file('contract.pdf'), file('scope.pdf')], () => undefined);
     expect(sent).toEqual(['newProject.create', 'invitations.create', 'invitations.create', 'documents', 'documents'].map((what) => ({ what, org: HERE })));
     expect(made).toMatchObject({ invited: ['dana', 'omar'], notInvited: [], uploaded: 2, notUploaded: [] });
+    expect(again).toEqual([false, false]);
   });
 
   it('has what was left out tried again there too', async () => {
@@ -56,6 +61,8 @@ describe('a new project whose person opens another organisation meanwhile', () =
     const whole = await upload(invited, invited.notUploaded[0]!);
     expect(sent).toEqual([{ what: 'invitations.create', org: HERE }, { what: 'documents', org: HERE }]);
     expect(whole).toMatchObject({ invited: ['dana'], uploaded: 1, notUploaded: [] });
+    // The file may be there after all, where only the answer was lost.
+    expect(again).toEqual([true]);
   });
 
   it('is one change on its way until the last of it has gone', async () => {

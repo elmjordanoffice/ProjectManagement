@@ -25,6 +25,7 @@
 import { z } from 'zod';
 import { createCalendar, moveUnfinishedWork, wouldCreateCycle, type Calendar, type MoveInput, type MoveResult, type MoveTaskInput } from '@almodeer/schedule';
 import { likelySchedule, type AgileEvidence } from './agile/likelySchedule';
+import type { DayOff } from './dayOff';
 import { countedDeadline, deadlinesOf } from './deadlines';
 import type { Finish } from './finish';
 import { keyTaskOf, leadingPlanOf, moveInputOf, openWorkEnds, unlinkedAmong, unlinkedOf, type FinishForecast, type ScheduleEvidence, type ScheduleTaskEvidence } from './forecast';
@@ -107,6 +108,8 @@ export interface WhatIfPlan {
   chances: FinishChances | null;
   /** Each leaf task's people and the party it is owed to, for the commitments. */
   people: Readonly<Record<string, { owners: string[]; owedTo: string | null }>>;
+  /** The contract's own day behind each due date that stands for a day off, by its task: both are said. */
+  off?: Readonly<Record<string, DayOff>>;
   /** Confirmed dependencies we wait for, with the task each is needed for. */
   dependencies: readonly { id: string; title: string; taskId: string | null; neededBy: string | null }[];
   /** Confirmed assumptions, with the task each rests on. */

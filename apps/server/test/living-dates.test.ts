@@ -61,6 +61,14 @@ async function everyWeek(groups: Groups) {
 describe('the contract’s own dates, as the plan carries them', () => {
   const planRow = (groups: Groups, name: string) => Object.values(groups).flat().find((r) => r.source === 'plan' && r.label === name)!;
 
+  it('gives the plan and What if the contract\u2019s own day behind a date that is the working day before it', async () => {
+    const off = { on: '2027-05-15', by: '2027-05-13', holiday: false };
+    const { tasks } = await l.api('layla').plan.get.query({ projectId: P });
+    expect(tasks.filter((t) => t.off).map((t) => [t.name, t.deadline, t.off])).toEqual([['Production environment ready', '2027-05-13', off]]);
+    const { plan } = await l.api('layla').whatIf.get.query({ projectId: P, id: null });
+    expect(plan.off).toEqual({ [tasks.find((t) => t.off)!.id]: off });
+  });
+
   it('lists every contract date, whoever owes it, with its clause as the source', async () => {
     const groups = await view();
     // A task of 30 days that Bayan Hosting owes us, not a milestone we owe the client.

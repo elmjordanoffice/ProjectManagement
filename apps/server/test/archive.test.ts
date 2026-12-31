@@ -113,9 +113,16 @@ describe('text, scans and images', () => {
 
 describe('versions, lifecycle, tags and preview', () => {
   it('adds version 2 of the user guide, marks it Approved, and reads version 1 as Replaced', async () => {
-    const res = await p.addFile('hana', 'archive/qlr-user-guide-v2.pdf', 'User guide v2.pdf', { supersedes: p.qlr.files.userGuide, lifecycle: 'draft' });
-    expect(res.status).toBe(201);
-    const v2 = ((await res.json()) as { id: string }).id;
+    // Pressed twice while the first press is still on its way, and once more after its answer was lost: one version, and each press gets it.
+    const add = (more: Record<string, string> = {}) => p.addFile('hana', 'archive/qlr-user-guide-v2.pdf', 'User guide v2.pdf', { supersedes: p.qlr.files.userGuide, lifecycle: 'draft', ...more });
+    const presses = [...(await Promise.all([add(), add()])), await add()];
+    expect(presses.map((r) => r.status).sort()).toEqual([200, 200, 201]);
+    const added = await Promise.all(presses.map(async (r) => ((await r.json()) as { id: string }).id));
+    expect(new Set(added).size).toBe(1);
+    const v2 = added[0]!;
+    // With other words it is no press again: nobody is told that those were kept.
+    const reworded = await add({ description: 'Checked by the client.' });
+    expect([reworded.status, await reworded.json()]).toEqual([409, { error: 'duplicate', documentId: v2 }]);
     let f = await p.api('hana').archive.file.query({ id: v2 });
     await p.api('hana').archive.setLifecycle.mutate({ id: v2, version: f.version, lifecycle: 'approved' });
     f = await p.api('hana').archive.file.query({ id: v2 });

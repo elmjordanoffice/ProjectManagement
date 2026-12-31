@@ -68,6 +68,15 @@ describe('what a row says', () => {
     expect(says(ar, 3)).toEqual(['تفوت 3 مواعيد في العقد.', 'تفوت 3 مواعيد أخرى في العقد.']);
   });
 
+  it('gives the contract\u2019s own day where that is a day off, and with the working day before it where there is room', () => {
+    const off = { on: '2027-05-15', by: '2027-05-13', holiday: false };
+    const says = (w: typeof en) => [w.dueDays({ on: off.by, off }), w.dueDays({ on: off.by, off }, true), w.workingBy(off), w.dueDays({ on: off.by }, true)].map((words) => bare(words).replaceAll('\u00A0', ' '));
+    expect(says(en)).toEqual(['15 May', '15 May (a Saturday, so by 13 May)', 'so by 13 May', '13 May']);
+    expect(says(ar)).toEqual(['15 مايو', '15 مايو (يوم السبت، أي بحلول 13 مايو)', 'أي بحلول 13 مايو', '13 مايو']);
+    // Two days that nobody has settled are said as they are.
+    expect(bare(en.dueDays({ on: '2027-05-13', or: '2027-05-20', off }, true)).replaceAll('\u00A0', ' ')).toBe('13 or 20 May');
+  });
+
   it('gives both lengths while the contract holds two dates', () => {
     expect(bare(en.past(24, 17))).toMatch(/17.*24/);
     expect(bare(en.past(24, 24))).toBe(bare(en.past(24)));

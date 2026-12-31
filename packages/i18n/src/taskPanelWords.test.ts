@@ -97,6 +97,13 @@ describe('the folded rows', () => {
     expect(en.count(en.path.once, 3)).toBe('Once the 3 tasks below are done');
   });
 
+  it('gives a day off in the contract with the working day before it', () => {
+    const off = { on: '2027-05-15', by: '2027-05-13', holiday: false };
+    const says = (locale: 'en' | 'ar') => [{ on: off.by, off }, { on: off.by }, { on: '2027-06-15', or: '2027-06-22' }].map((due) => taskPanelWords(locale, '2027-03-10').due(due).replace(/[\u2066-\u2069]/g, '').replace(/\u00a0/g, ' '));
+    expect(says('en')).toEqual(['15 May (a Saturday, so by 13 May)', '13 May', '15 or 22 Jun']);
+    expect(says('ar')).toEqual(['15 مايو (يوم السبت، أي بحلول 13 مايو)', '13 مايو', '15 أو 22 يونيو']);
+  });
+
   it('gives two days their month once where they share it, and one day alone', () => {
     const spans = (locale: 'en' | 'ar') => [['2027-01-18', '2027-01-31'], ['2027-01-24', '2027-02-04'], ['2027-03-10', '2027-03-10']].map(([from, to]) => taskPanelWords(locale, '2027-03-10').span(from!, to!).replace(/\u00a0/g, ' '));
     expect(spans('en')).toEqual(['18 to 31 January', '24 January to 4 February', '10 March']);

@@ -1,5 +1,6 @@
 /** What a piece of work says of itself in a line, wherever Tasks lists it, and the days it is due. Apart from React, so that it can be tested. */
 import type { SayPart, TasksWords } from '@almodeer/i18n';
+import { dueFrom } from '../plan/due';
 import { rowState } from '../plan/todayState';
 import { endedOn, endsLate, lateParts, pastDates } from '../schedule/work';
 import { canStart, type Row } from './board';
@@ -10,10 +11,10 @@ const bad = (words: string): SayPart => ({ words, tone: 'lateInk', weight: '600'
 
 const datesOf = (task: Row['task']): string[] => (task.deadlines.length ? task.deadlines.map((d) => d.date) : task.due ? [task.due] : []);
 
-/** The day it must be done by, or both while the contract holds two. Null where the project holds none. */
-export const dueOf = ({ task }: Pick<Row, 'task'>, w: TasksWords): string | null => {
-  const dates = datesOf(task);
-  return dates.length ? w.schedule.dueDays(dates) : null;
+/** The day it must be done by, or both while the contract holds two; `whole` where a sentence has room for a day off with its working day. Null where the project holds none. */
+export const dueOf = ({ task }: Pick<Row, 'task'>, w: TasksWords, whole = false): string | null => {
+  const due = dueFrom(datesOf(task), task.off);
+  return due && w.schedule.dueDays(due, whole);
 };
 
 /** How far past that it lands if the rest goes to plan. Null where it doesn't. */
@@ -40,7 +41,7 @@ export function lineOf(row: Row, today: string, w: TasksWords, { behind = null, 
   if (task.delivered) return [ink(s.delivered(task.delivered, row.party))];
   const done = share && task.percentComplete > 0 ? [quiet(`${w.comma}${s.share(task.percentComplete)}`)] : [];
   if (task.late) return [...lateParts({ task, waits }, today, w.schedule), ...done];
-  const due = dueOf(row, w);
+  const due = dueOf(row, w, true);
   const planned = plannedLate(row, w);
   const after = planned ? [quiet(w.comma), ...planned] : [];
   const andDue = due ? [quiet(`${w.comma}${w.fill(w.list.due, { date: due })}`), ...after] : [];

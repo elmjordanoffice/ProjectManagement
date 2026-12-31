@@ -322,7 +322,8 @@ test('H8: a version whose upload was cut off is added with a second press, and o
   await (await chooser).setFiles(`${FIXTURES}qlr-hosting-approval.pdf`);
   const add = sheet.getByRole('button', { name: 'Add this version' });
   await add.click();
-  await expect(sheet.getByRole('alert')).toHaveText('The file wasn’t added. Try again.');
+  // The line broke on the way, so nobody knows whether it arrived. A second press is safe either way: a version that is there is not added twice.
+  await expect(sheet.getByRole('alert')).toHaveText('No answer came back. Check your connection, then look whether this was saved.');
   await expect(add).toBeEnabled();
   cutOff = false;
   await add.click();

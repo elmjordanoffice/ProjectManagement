@@ -430,7 +430,12 @@ function WhereTheyLand({ page, lanes, stacked }: { page: WhatIf; lanes: readonly
                 </Words>
               </View>
               <View role="cell" style={{ flex: 1 }}>
-                <Words as="note">{line.due}</Words>
+                <Words as="note">{line.off?.on ?? line.due}</Words>
+                {line.off ? (
+                  <Words as="note" tone="mute">
+                    {line.off.by}
+                  </Words>
+                ) : null}
               </View>
               {line.cells.map((cell, j) => (
                 <View key={keyOf(lanes[j]!)} role="cell" style={{ flex: 1.35 }}>

@@ -17,7 +17,7 @@ import { DEMO } from '@almodeer/db';
 import { readDocxLayout, readXlsx } from '@almodeer/documents';
 import { formatMoneyMinor, interpolate, messages } from '@almodeer/i18n';
 import { budgetSentence, changeSentence, decisionSentence } from '../src/money/exports';
-import { decisionCounts, sponsorAsked } from '@almodeer/domain';
+import { dayIn, decisionCounts, sponsorAsked } from '@almodeer/domain';
 import { ORG_HEADER } from '../src/app';
 import { DESIGN_REVIEW } from '../../../packages/db/seed/registers';
 import { planId } from '../../../packages/db/seed/plan';
@@ -286,6 +286,41 @@ describe('decisions', () => {
     await l.api('hana').decisions.askDeputy.mutate({ id: created.id, language: 'en' });
     expect(await runs()).toBe(2);
     await l.built.worker.drain();
+  });
+
+  it('gives Deputy the contract’s next dates from the project’s own day, not the machine’s or the UTC day', async () => {
+    // A time zone whose day is not the UTC day right now: fourteen hours ahead from 10:00 UTC, eleven behind before.
+    const zone = new Date().getUTCHours() >= 10 ? 'Pacific/Kiritimati' : 'Pacific/Pago_Pago';
+    const [local, utc] = [dayIn(zone, new Date()), dayIn('UTC', new Date())];
+    expect(local).not.toBe(utc);
+    const pinned = l.env.ALMODEER_TODAY;
+    const was = (await l.owner.query('select time_zone from project where id = $1', [P])).rows[0].time_zone as string;
+    await l.owner.query('update project set time_zone = $2 where id = $1', [P, zone]);
+    l.setToday(undefined);
+    let given = '';
+    l.answering.set('decision_options', ({ documents }) => {
+      given = documents;
+      return { options: [], questions: [] };
+    });
+    try {
+      // A date on the earlier of the two days: past where the project's day is the later one, and still to come where it is the earlier one.
+      const label = 'Name the hosting company';
+      const on = local < utc ? local : utc;
+      const rule = await l.api('layla').dates.save.mutate({
+        projectId: P,
+        rule: { mode: 'once', label, owedBy: 'supplier', source: 'manager', factId: null, anchor: { kind: 'date', on }, offset: { n: 0, unit: 'calendar_days', direction: 'after' }, every: null, firstOn: null, untilOn: null, event: null, onSilence: 'nothing', silenceFactId: null, remindDays: 2 },
+      });
+      const created = await l.api('layla').decisions.create.mutate({ projectId: P, question: 'Which hosting company do we take?', context: null, decideBy: null, taskId: null, involved: [], options: [] });
+      await l.api('layla').decisions.askDeputy.mutate({ id: created.id, language: 'en' });
+      await l.built.worker.drain();
+      expect(given).toContain('Which hosting company do we take?');
+      expect(given.includes(`${label}: next date ${on}`)).toBe(local < utc);
+      await l.api('layla').dates.stop.mutate({ id: rule.id, version: rule.version });
+    } finally {
+      l.answering.delete('decision_options');
+      await l.owner.query('update project set time_zone = $2 where id = $1', [P, was]);
+      l.setToday(pinned);
+    }
   });
 
   it('a reader who is not a manager reads only the sources they may: facts and tasks, and entries and decisions they read; never the reading’s issues, its answers or the contract’s dates, on the page, in the log or in the export', async () => {

@@ -12,6 +12,7 @@ import { Words } from '../kit/Words';
 import { parseDay } from '../lib/dates';
 import { usePlanActions, type PlanActions } from '../plan/actions';
 import { previewSchedule, type PlanTask, type Preview } from '../plan/data';
+import { contractDue } from '../plan/due';
 import { datesOf, useFinish } from '../plan/finish';
 import { durationToFinish, parseDuration } from '../plan/format';
 import { dayNumber, isoOf } from '../plan/scale';
@@ -396,7 +397,7 @@ function Facts({ task, started, dates }: { task: PlanTask; started: string | nul
   const dated = own && !task.inSprints;
   const party = data?.parties.find((p) => p.id === task.owedToPartyId);
   const placed = task.mode === 'manual' ? d.byHand : [m.plan.constraints[task.constraint.type], task.constraint.date ? w.long(task.constraint.date) : null].filter(Boolean).join(' ');
-  const deadlines = task.deadlines.map((x) => x.date);
+  const contract = contractDue(task);
   const rows = useMemo(
     () =>
       [
@@ -407,10 +408,10 @@ function Facts({ task, started, dates }: { task: PlanTask; started: string | nul
         task.milestone || !dated ? null : { id: 'finish' as const, name: d.finish, value: w.long(task.finish), can: dated },
         task.milestone ? null : { id: 'length' as const, name: d.length, value: w.count(d.days, task.duration), can: dated },
         task.summary || task.sprintDated ? null : { id: 'placed' as const, name: d.placed, value: placed, can: own },
-        { id: 'contract' as const, name: d.contract, value: deadlines.length ? w.due(deadlines) : d.none, can: canEdit },
+        { id: 'contract' as const, name: d.contract, value: contract ? w.due(contract) : d.none, can: canEdit },
         task.summary ? null : { id: 'promised' as const, name: d.promised, value: party ? isolate(party.name) : d.team, can: canEdit && data !== null },
       ].filter((x) => x !== null),
-    [task, w, d, dated, own, canEdit, placed, deadlines, party, data],
+    [task, w, d, dated, own, canEdit, placed, contract, party, data],
   );
   // The days it is expected on, each with its basis, where they say more than the plan's own day does.
   const expected = [
