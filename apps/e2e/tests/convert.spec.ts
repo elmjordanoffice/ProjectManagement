@@ -92,7 +92,7 @@ test('F18: Jabal Sahr from Step by step to Mixed and back, everything as it was,
   await expect(kept.getByText('Kept as they were, to read. Nothing here changes.')).toBeVisible();
   const ended = kept.getByRole('listitem');
   await expect(ended).toHaveCount(1);
-  await expect(ended.getByText(/^Sprints 1 to 3 · 14 March/).first()).toBeVisible();
+  await expect(ended.getByText(/^Sprints\s1\sto\s3\s·\s14\sMarch/).first()).toBeVisible();
   await expect(ended.getByText('Not started: the work changed to Step by step on 10 March 2027.').first()).toBeVisible();
   await expect(kept.getByRole('button')).toHaveCount(0);
   await expectAccessible(page);
