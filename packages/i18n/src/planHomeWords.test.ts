@@ -65,10 +65,22 @@ describe('the one thing to know about a page', () => {
   });
 
   it('says how the plans stand', () => {
-    expect(facts({ is: 'plans', all: 7, approved: 0, waits: false })).toEqual(['7 plans, none approved yet', '7 خطط لم تُعتمد بعد']);
-    expect(facts({ is: 'plans', all: 7, approved: 0, waits: true })).toEqual(['7 plans to draft from what you confirm', '7 خطط تُصاغ مما تؤكده']);
-    expect(facts({ is: 'plans', all: 7, approved: 3, waits: false })).toEqual(['3 of 7 plans approved', 'اعتُمدت 3 من أصل 7']);
-    expect(facts({ is: 'plans', all: 7, approved: 7, waits: false })).toEqual(['All 7 plans approved', 'الخطط الـ7 كلها معتمدة']);
+    expect(facts({ is: 'unwritten', n: 7 })).toEqual(['7 plans not written yet', '7 خطط لم تُكتب بعد']);
+    expect(facts({ is: 'unapproved', n: 2 })).toEqual(['2 plans not approved yet', 'خطتان لم تُعتمدا بعد']);
+    expect(facts({ is: 'readable', n: 1 })).toEqual(['1 plan you can read', 'خطة واحدة متاحة للقراءة']);
+    expect(facts({ is: 'plansWait' })).toEqual(['The plans wait for the contract', 'تنتظر الخطط قراءة العقد']);
+    expect(facts({ is: 'plansApproved' })).toEqual(['Every plan is approved', 'الخطط كلها معتمدة']);
+  });
+
+  it('says for whom no message is planned in the order of the page’s own head', () => {
+    expect(facts({ is: 'unreached', n: 1 })).toEqual(['No message planned for 1 party', 'لا رسالة مخططة لطرف واحد']);
+    expect(facts({ is: 'unreached', n: 3 })).toEqual(['No message planned for 3 parties', 'لا رسالة مخططة لـ3 أطراف']);
+  });
+
+  it('says what the gaps are of where no heading does', () => {
+    expect(both((w) => w.gaps(15))).toEqual(['15 gaps', '15 فجوة']);
+    expect(both((w) => w.gaps(15, true))).toEqual(['15 gaps in the plan', '15 فجوة في الخطة']);
+    expect(both((w) => w.gaps(0, true))).toEqual(['No gaps in the plan', 'لا فجوات في الخطة']);
   });
 
   it('names the files the contract waits for while they are few', () => {

@@ -16,8 +16,10 @@ export interface BriefProps {
   back?: ReactNode;
   /** At the end of its row: a page's small tools. */
   end?: ReactNode;
-  /** What the page says: its `LargeThing`, with one way on where that is all there is, and the ways to look at the page. It stands on the ground itself. */
+  /** What the page says: its `LargeThing`, with one way on where that is all there is. It stands on the ground itself. */
   top?: ReactNode;
+  /** The ways to look at the page (`Views`), under what it says. They are there while this one is on its way too. */
+  views?: ReactNode;
   /** What is drawn, listed or asked under it: the first tile. */
   first?: ReactNode;
   /** Nothing of the page is here: it is on its way, or it wasn't to be had. Until its large thing is there to be the page's heading its name is, and `top`, which stands in its place, has the first tile. */
@@ -31,10 +33,18 @@ export interface BriefProps {
  * A page that says one thing. It stands on the ground every page has, its large thing stands where the title of a page of
  * tiles does, and each of its parts is a tile, so moving between pages never makes the words jump.
  */
-export function Brief({ top, first, waiting = false, children, scrollRef, ...head }: BriefProps) {
+export function Brief({ top, views, first, waiting = false, children, scrollRef, ...head }: BriefProps) {
   const under = waiting ? top : first;
   return (
-    <TilePage scrollRef={scrollRef} head={<BriefHead {...head}>{waiting ? null : top}</BriefHead>}>
+    <TilePage
+      scrollRef={scrollRef}
+      head={
+        <BriefHead {...head}>
+          {waiting ? null : top}
+          {views}
+        </BriefHead>
+      }
+    >
       {under ? <Band>{under}</Band> : null}
       {children}
     </TilePage>

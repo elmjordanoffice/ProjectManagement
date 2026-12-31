@@ -21,6 +21,8 @@ export const reportHomeEn = {
   undatedNote: 'Once the contract’s date for go-live is confirmed, it is drawn here with the time that is left.',
   write: 'Write a report',
   latest: 'Read the latest report',
+  /** On the tile of the reports, whose number the page's line says: the day of the first. */
+  since: 'Since {date}',
   asks: {
     title: plural({ one: '1 decision waits for {name}', other: '{count} decisions wait for {name}' }),
     /** Where the sponsor isn't known by name. */

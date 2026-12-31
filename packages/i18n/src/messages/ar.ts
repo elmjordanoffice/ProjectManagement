@@ -69,8 +69,9 @@ export const ar: Messages = {
     documents: 'المستندات',
     plans: 'الميثاق والخطط',
     commitments: 'الالتزامات',
-    team: 'الفريق والأدوار',
+    team: 'الأشخاص',
     stages: 'المراحل',
+    known: { team: 'الفريق والأدوار', risks: 'المخاطر والمشكلات', rehearsal: 'كيف قد يتعثّر المشروع؟', sponsorView: 'عرضه كما يراه الراعي' },
     spaces: {
       today: 'اليوم',
       plan: 'الخطة',
@@ -451,7 +452,7 @@ export const ar: Messages = {
     notNow: 'ليس الآن',
   },
   team: {
-    title: 'الفريق والأدوار',
+    title: 'الأشخاص',
     intro: 'كل المشاركين في المشروع، حسب الطرف.',
     add: 'إضافة شخص',
     invite: 'دعوة شخص',
@@ -1474,7 +1475,7 @@ export const ar: Messages = {
     loadFailed: 'تعذّر تحميل السجل.',
   },
   registerPages: {
-    pages: { scope: 'النطاق والجودة', risks: 'المخاطر والمشكلات', stakeholders: 'أصحاب المصلحة', decisions: 'القرارات والدروس' },
+    pages: { scope: 'النطاق والجودة', risks: 'المخاطر', stakeholders: 'أصحاب المصلحة', decisions: 'القرارات والدروس' },
     pageLines: {
       scope: 'مسار كل مُخرَج نحو القبول، والمنافع التي يحققها.',
       risks: 'المخاطر والافتراضات والمشكلات والاعتماديات، وما يحتاج إلى انتباه أولًا.',

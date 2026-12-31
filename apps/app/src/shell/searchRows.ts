@@ -43,8 +43,8 @@ import {
   WarningCircleIcon,
   WarningIcon,
 } from '../ui/icons';
-import { PAGE_HREF, useNav } from './nav';
-import { ARCHIVE, NEW_PROJECT } from './navOrder';
+import { PAGE_HREF, PAGES, useNav } from './nav';
+import { ARCHIVE, heldIn, NEW_PROJECT } from './navOrder';
 import { hitRow, type Row, type SearchHit } from './paletteGroups';
 import { listState } from './searchState';
 import { useShell } from './ShellContext';
@@ -95,7 +95,7 @@ export function useActions(add: (what: 'risk' | 'decision') => void): Row[] {
   }, [add, creates, locale, m, manages, openShortcuts, orgRole, pages, plan, project, projectRole, sees, touch]);
 }
 
-/** The person's spaces, then each page with its space beside it, only those they are offered; and the settings, found by what they hold too. */
+/** The person's spaces, then each page with its space or the page it stands in beside it, only those they are offered; and the settings, found by what they hold too. */
 export function usePlaces(words: string): Row[] {
   const { locale, m, touch } = useLook();
   const { chooseAllProjects, held, org, orgRole, project } = useSession();
@@ -107,7 +107,15 @@ export function usePlaces(words: string): Row[] {
     };
     for (const space of spaces) place(`space-${space.key}`, space.label(m), undefined, space.icon, go(space.href));
     if (held.offered) place('all-projects', m.todayAll.allProjects, m.nav.spaces.today, StackIcon, doing(chooseAllProjects), m.nav.spaces.today);
-    for (const space of spaces) for (const page of space.pages) place(`nav-${page.key}`, page.label(m), space.label(m), page.icon, go(page.href), space.label(m));
+    // A page that stands in another is found by its own name, with that page's beside it, and opens there.
+    for (const space of spaces) {
+      const keys = space.pages.map(({ key }) => key);
+      for (const page of space.pages) {
+        const held = heldIn(page.key, keys);
+        const within = held ? PAGES[held.in].label(m) : space.label(m);
+        place(`nav-${page.key}`, page.label(m), within, page.icon, go(page.href), space.label(m), within, ...(page.known?.(m) ?? []));
+      }
+    }
     const own = m.projectSettings;
     if (project && offersProjectSettings(project.myRole)) place('project-settings', own.title, project.name, GearSixIcon, go('/settings/project'), own.details, own.workingDays, own.deputy);
     // Archiving has no row in the menu: its page stands under Stages, which only a project about to close leads to.

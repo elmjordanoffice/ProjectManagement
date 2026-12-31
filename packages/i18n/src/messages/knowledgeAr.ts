@@ -105,7 +105,7 @@ export const knowledgeAr: typeof knowledgeEn = {
     answers: { useful: 'حفظه لهذا المشروع', not_relevant: 'لا يناسب هذا المشروع', made_risk: 'تحويله إلى خطر' },
     answered: { useful: 'محفوظ لهذا المشروع', not_relevant: 'لا يناسب هذا المشروع', made_risk: 'حُوّل إلى خطر مسودة' },
     unanswered: 'لم يُجَب عنه بعد',
-    madeRisk: 'أُنشئ خطر مسودة من الدرس. ويُؤكَّد في المخاطر والمشكلات.',
+    madeRisk: 'أُنشئ خطر مسودة من الدرس. ويُؤكَّد في «المخاطر».',
     openLesson: 'فتح الدرس',
     openRisk: 'فتح الخطر',
     answerError: 'تعذّر حفظ الإجابة.',

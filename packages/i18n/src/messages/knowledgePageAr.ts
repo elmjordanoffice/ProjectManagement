@@ -25,7 +25,7 @@ export const knowledgePageAr: typeof knowledgePageEn = {
     addTo: 'إضافة النصيحة إليه', addToSaid: 'إضافة النصيحة إلى {title}', added: 'أُضيفت النصيحة إلى هذا الخطر', orNew: 'أو خطر جديد' },
   useful: 'حفظه لهذا المشروع',
   notHere: 'لا يناسب هذا المشروع',
-  did: { risk: 'المسؤول عن الخطر: {name}', dependency: 'المسؤول عن الاعتمادية: {name}', made: 'مسودة الخطر في المخاطر والمشكلات', useful: 'محفوظ لهذا المشروع', notHere: 'لا يناسب هذا المشروع' },
+  did: { risk: 'المسؤول عن الخطر: {name}', dependency: 'المسؤول عن الاعتمادية: {name}', made: 'مسودة الخطر في «المخاطر»', useful: 'محفوظ لهذا المشروع', notHere: 'لا يناسب هذا المشروع' },
   told: { useful: 'حُفظ الدرس لهذا المشروع', notHere: 'لن يُعرض على هذا المشروع مرة أخرى' },
   openRisk: 'فتح الخطر',
   read: 'قراءة الدرس',

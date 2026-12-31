@@ -17,8 +17,6 @@ function nameOf(m: Messages, parent: Parent): string {
       return parent.page ? m.projects.organisation.pages[parent.page] : m.projects.organisation.title;
     case 'knowledge':
       return m.knowledge.title;
-    case 'rowless':
-      return m.rehearsal.title;
   }
 }
 
@@ -29,7 +27,7 @@ export function useByPath(): ByPath {
   const { spaces } = useNav();
   const parent = phoneParent(
     pathname,
-    spaces.map((s) => ({ key: s.key, href: s.href, home: s.home, pages: s.pages.map((p) => p.key) })),
+    spaces.map((s) => ({ key: s.key, href: s.href, home: s.home, pages: s.pages.map((p) => p.key), lines: s.lines.map((p) => p.key) })),
     runsProject(projectRole),
   );
   return { alone: pathname === NEW_PROJECT ? 'always' : undefined, back: parent ? { href: parent.href, words: nameOf(m, parent) } : null, quiet: appearance === 'light' };

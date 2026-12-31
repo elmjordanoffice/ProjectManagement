@@ -104,7 +104,7 @@ export const knowledgeEn = {
     answers: { useful: 'Keep for this project', not_relevant: 'Not for this project', made_risk: 'Make it a risk' },
     answered: { useful: 'Kept for this project', not_relevant: 'Not for this project', made_risk: 'Made a draft risk' },
     unanswered: 'Not answered yet',
-    madeRisk: 'A draft risk was made from the lesson. Confirm it in Risks and issues.',
+    madeRisk: 'A draft risk was made from the lesson. Confirm it in Risks.',
     openLesson: 'Open the lesson',
     openRisk: 'Open the risk',
     answerError: 'The answer could not be saved.',

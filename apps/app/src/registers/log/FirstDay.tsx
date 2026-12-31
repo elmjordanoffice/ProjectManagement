@@ -10,7 +10,7 @@ import type { LogPage } from './useLog';
 /** In the order a person meets them: what may happen, what has, what we take as true, what we wait for. */
 const KINDS: readonly RaidKind[] = ['risk', 'issue', 'assumption', 'dependency'];
 
-/** Risks and issues before anything is in it: how it starts, and what it will hold. */
+/** Risks before anything is in it: how it starts, and what it will hold. */
 export function FirstDay({ page, w, onAdd }: { page: LogPage; w: RiskPageWords; onAdd: () => void }) {
   const { locale, layout } = useLook();
   const { project } = useSession();

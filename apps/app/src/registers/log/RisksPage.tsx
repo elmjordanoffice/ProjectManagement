@@ -27,7 +27,7 @@ const PLAN = '/plan';
 /** What a view adds when nobody says otherwise. */
 const ADDS: Record<Show, RaidKind> = { all: 'risk', risks: 'risk', issues: 'issue', relied: 'assumption' };
 
-/** Risks and issues: the log as a list, and the entry that bites first open beside it. */
+/** Risks: the log as a list, and the entry that bites first open beside it. */
 export function RisksPage() {
   const { locale, m } = useLook();
   const views = usePageViews('risks');
