@@ -11,6 +11,7 @@ import { dayOrNone, projectClock } from '../plan/clock';
 import { todayIn } from '../plan/snapshot';
 import { agreedFinishOf, agreeFinish } from '../projects/agreedFinish';
 import { whereIs } from '../projects/whereIs';
+import { inForce } from '../reading/shared';
 import { keyDeliveredJson } from '../status/doneDays';
 
 const projectInput = z.object({ projectId: z.uuid() });
@@ -218,18 +219,15 @@ export const projectsRouter = router({
         status: Exclude<DocumentStatus, 'stored'>; refusal_reason: RefusalReason | null; refusal_pages: number[]; file_name: string | null; file_size: number | null;
         has_file: boolean; access: 'content' | 'metadata'; passages: number; shared_with: string[] | null;
         facts: number; facts_confirmed: number; read_at: Date | null;
-      }>(sql`with latest as (
-               select id from extraction_run where project_id = ${input.projectId} and status = 'succeeded' order by finished_at desc nulls last limit 1
-             ),
-             -- The facts of the latest reading (and those added by hand) each document is cited for, as the review lists them.
+      }>(sql`with
+             -- The facts in force that each document is cited for, as the review lists them.
              -- Row security leaves out what the reader may not see, so the counts are of their own facts.
              cited as (
                select distinct p.document_id, ci.id, ci.review_status
                from contract_item ci
                join citation c on c.subject_type = 'contract_item' and c.subject_id = ci.id
                join passage p on p.id = c.passage_id
-               where ci.project_id = ${input.projectId} and ci.review_status <> 'rejected'
-                 and (ci.run_id = (select id from latest) or ci.origin = 'manual')
+               where ci.project_id = ${input.projectId} and ci.review_status <> 'rejected' and ${inForce(input.projectId, sql`ci`)}
              )
              select d.id, d.kind, d.title, d.language, d.page_count, d.status, d.refusal_reason, d.refusal_pages, d.file_name, d.file_size,
                     d.file_key is not null as has_file,

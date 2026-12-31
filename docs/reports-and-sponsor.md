@@ -213,6 +213,8 @@ Every source exists by the end of step 3b, or step 3a where named.
 
 ### 5.3 Too little data
 
+An area is said to be in order only when something is recorded for each of its checks and none of them needs attention. Where some have no data, nothing can be known of them, so it says how many of its checks are fine, and that nothing is recorded for the others: in that check's own words where it is one ("No change is recorded yet"), and by their number where they are more. The page counts it the same way: "Every area is on track" is for seven whole areas, and "What is recorded is on track" where nothing needs attention and most of them are recorded in part (`healthTitle`, `healthHeadline`, `countAreas`).
+
 A ring whose checks all have no data is drawn as an outline, with "Too little data" «البيانات غير كافية» and what would feed it: "Confirm the risk register to see this." «أكّد سجل المخاطر لترى هذا.» It draws no segment. Only the managers see the rings, so the line can ask for an action.
 
 ### 5.4 The demo
