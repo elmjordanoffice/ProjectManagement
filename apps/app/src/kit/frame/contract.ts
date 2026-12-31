@@ -58,7 +58,7 @@ export interface FrameFacts {
 
 /** What a page tells the frame it stands in (`useInFrame`). */
 export interface InFrame {
-  /** Its name, for the window's title. */
+  /** Its name, for the window's title. A view at an address of its own gives the view's, which its head may not: two addresses are never called the same. */
   name: string;
   /** The space above it, for a phone's bar. */
   back?: { words: string; href: string } | null;
