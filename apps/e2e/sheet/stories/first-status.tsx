@@ -1,0 +1,88 @@
+/**
+ * A project before it has had a status, while something builds up against it, and the contract's milestones that no work leads to
+ * (docs/reports-and-sponsor.md sections 6.3 and 9.3).
+ */
+import { milestoneDates } from '@almodeer/domain';
+import type { AppRouterOutputs } from '@almodeer/server/router';
+import { withDates } from '@/lib/instant/kinds/taskDates';
+import { calendarOf, fromToday } from '@/plan/engine';
+import { ScheduleScreen } from '@/schedule/ScheduleScreen';
+import Sponsor from '../../../app/app/(app)/sponsor';
+import captured from '../answers/p1-sponsor.json';
+import others from '../answers/p2-plan.json';
+import project from '../answers/schedule.json';
+import { served, type Answers } from '../served';
+import type { Stories } from '../story';
+
+type Out = AppRouterOutputs;
+type Home = Out['sponsor']['home'];
+type Plan = Out['plan']['get'];
+
+const APART = ['Integration complete', 'Release for user acceptance testing', 'User acceptance testing complete'];
+
+/* ---- the sponsor's page ---- */
+
+const said = captured as unknown as Answers & { 'sponsor.home': Home; 'matters.list': object };
+const home = said['sponsor.home'];
+/** Sums travel as whole numbers of the currency's smallest part, which a file of answers can only hold as text. */
+const whole = <T extends object>(of: T): T => Object.fromEntries(Object.entries(of).map(([k, v]) => [k, k.endsWith('Minor') && typeof v === 'string' ? BigInt(v) : v])) as T;
+const { contract, likely } = home.status.forecast!;
+const TODAY = home.today;
+
+/** Go-live lands after its contract date since today: ten working days on, that counts. */
+const status: Home['status'] = {
+  ...home.status,
+  status: 'on_track',
+  shown: null,
+  noStatus: 'building',
+  since: TODAY,
+  reasons: [],
+  first: [{ on: '2027-03-24', status: 'at_risk', reasons: [{ key: 'likely_after_contract', since: TODAY, counting: false, countsFrom: '2027-03-24', held: null, count: 1, firstOn: TODAY, likely, contract: contract!.date, back: null }] }],
+};
+/** The design is on time, so that what keeps the status back is go-live alone. */
+const milestones = (apart: readonly string[]): Home['milestones'] =>
+  home.milestones.map((m) => ({
+    ...m,
+    ...(m.name === 'Solution design accepted' ? { due: '2027-04-18', late: false, after: false } : {}),
+    ...(apart.includes(m.name) ? milestoneDates({ done: false, doneOn: null, deliveredOn: null, deliveredTo: null, due: m.due, source: m.source, other: m.other, moved: m.due!, unlinked: true, release: null, finish: null }, TODAY) : {}),
+  }));
+const sponsor = (apart: readonly string[], of: Partial<Home> = {}) =>
+  served({ at: '/sponsor', params: { project: home.status.projectId }, answers: { ...said, 'matters.list': { ...said['matters.list'], matters: [] }, 'sponsor.home': { ...home, budget: { ...home.budget!, forecast: whole(home.budget!.forecast) }, status, milestones: milestones(apart), ...of } satisfies Home } }, Sponsor);
+
+/* ---- the Schedule ---- */
+
+/** What the server says of the same plan where nothing leads to these milestones: the days are the engine's own. */
+function apart(plan: Plan, names: readonly string[]): Plan {
+  const ids = new Set(plan.tasks.filter(({ name }) => names.includes(name)).map(({ id }) => id));
+  const bare: Plan = {
+    ...plan,
+    links: plan.links.filter(({ successorId }) => !ids.has(successorId)),
+    tasks: plan.tasks.map((task) => (ids.has(task.id) ? { ...task, predecessors: '', waiting: false, waitingOn: [] } : task)),
+  };
+  const planned = new Map(withDates(bare, { taskId: '' }).tasks.map((task) => [task.id, task]));
+  const next = new Map(fromToday(bare, calendarOf(bare), null).tasks.map((task) => [task.id, task.finish]));
+  const tasks = bare.tasks.map((task) => ({
+    ...task,
+    start: planned.get(task.id)!.start,
+    finish: planned.get(task.id)!.finish,
+    ...(ids.has(task.id) ? { unlinked: true, expected: null, atPace: null } : { unlinked: false, expected: task.status === 'done' ? null : next.get(task.id)! }),
+  }));
+  const goLive = tasks.find(({ id }) => id === plan.keyDate!.taskId)!;
+  return {
+    ...bare,
+    tasks,
+    keyDate: { ...plan.keyDate!, planned: goLive.finish, expected: goLive.expected },
+    counts: { ...plan.counts, datesUnlinked: ids.size, datesExpectedMissed: tasks.filter((task) => task.expected && task.contractDate && task.expected > task.deadlines[0]!.date).length },
+  };
+}
+const answers = { ...(others as unknown as { manager: Answers }).manager, ...(project as unknown as Answers & { 'plan.get': Plan }) };
+const schedule = (names: readonly string[]) => served({ at: '/plan/schedule', answers: { ...answers, 'plan.get': apart(answers['plan.get'], names) } }, ScheduleScreen);
+
+const stories: Stories = {
+  sponsor: sponsor([]),
+  'sponsor-apart': sponsor(APART),
+  schedule: schedule(APART),
+  'schedule-one': schedule([APART[0]!]),
+};
+
+export default stories;
