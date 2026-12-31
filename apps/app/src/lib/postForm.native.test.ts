@@ -70,8 +70,7 @@ describe('a file that is sent from the phone', () => {
     });
     const read = await new Response(`${parts.join('')}--line--\r\n`, { headers: { 'content-type': 'multipart/form-data; boundary=line' } }).formData();
     const [file, kind] = [...(read as unknown as Iterable<[string, File | string]>)].map(([, value]) => value);
-    // Its quotes are written as a browser writes them, which the server's reader leaves as they are.
-    expect((file as File).name).toBe(NAME.replaceAll('"', '%22'));
+    expect((file as File).name).toBe(NAME);
     expect(kind).toBe('annex');
     asks.answer(201, '{"id":"d1"}');
     expect(await answer).toEqual({ ok: true, body: { id: 'd1' } });
