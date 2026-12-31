@@ -316,9 +316,10 @@ export function closureShots(): ClosureShot[] {
       project: at('none'),
       before: failing('closurePack.card'),
       ready: async (p, ar) => {
-        await whole(p, wordsOf(ar).m.nav.stages);
-        await notLoaded(main(p), ar);
-        await toTop(main(p).getByRole('alert').filter({ hasText: wordsOf(ar).m.common.errorTitle }));
+        // The check says that its pack couldn't be read, with the way to read it again; the rest of the page stands.
+        const { m } = wordsOf(ar);
+        await handover(() => main(p).getByText(asLine(m.closure.card.failed), { exact: true }))(p, ar);
+        await expect(main(p).getByRole('button', { name: new RegExp(`^${m.common.retry}`) }).first()).toBeVisible();
       },
     },
     // The empty project fixture owes no party a milestone, so the check says there is no one to hand over to, and Handover stays the manager's mark.
@@ -626,7 +627,11 @@ export function closureShots(): ClosureShot[] {
       signedIn: true,
       as: 'salma',
       path: async (request) => `/report/stages/closure/${(await archivedQlr(request)).pack}`,
-      ready: (p, ar) => expect(main(p).getByText(wordsOf(ar).m.common.notFound)).toBeVisible(),
+      // It says that the project may be archived and that a link still opens, and gives nothing of the pack.
+      ready: async (p, ar) => {
+        await expect(main(p).getByRole('heading', { level: 2, name: like(words(ar).notHere) })).toBeVisible();
+        await expect(p.getByRole('article')).toHaveCount(0);
+      },
     },
     { name: 'pack-link-archived', signedIn: false, path: async (request) => (await archivedQlr(request)).link, ready: link },
   ];
