@@ -4,7 +4,7 @@
  * and a file or a sentence for one takes `contractDateText`.
  */
 import { bothDays } from './bothDays';
-import { interpolate, intlTag, type Locale } from './format';
+import { formatDate, interpolate, intlTag, type Locale } from './format';
 
 /** As the domain gives it: the contract's day, the last working day before it, and whether it is a holiday and not a weekend. */
 export interface OffDay {
@@ -33,6 +33,9 @@ export function dayOffText(locale: Locale, off: OffDay, { day, near = day, sourc
   const parts = { on: day(off.on), so: soBy(locale, off, off.on.slice(0, 4) === off.by.slice(0, 4) ? near : day) };
   return source ? interpolate(w.cited, { ...parts, source }) : interpolate(w.whole, parts);
 }
+
+/** The same with its year, which is said once: "15 May 2027 (a Saturday, so by 13 May)". */
+export const dayOffInFull = (locale: Locale, off: OffDay, source?: string | null): string => dayOffText(locale, off, { day: (on) => formatDate(locale, on, 'long'), near: (on) => formatDate(locale, on, 'dayMonth'), source });
 
 /** The day something is due, as the records hold it: with the contract's second day while neither is settled, or its own day where that is a day off. */
 export interface DueDay {

@@ -97,7 +97,7 @@ export function DeliverablePanel({ seen: { today, readOnly }, one, onClose, onAd
                 <Opens to={{ onPress: () => onWork(work.id) }} name={work.name} />
                 <Lines
                   of={[
-                    <Facts key="day" of={[work.linked ? null : words.board.suggested, work.on ? slipDue({ locale, today }, { on: work.on, or: work.or }) : null, work.late ? <Late key="late" days={work.late} /> : null]} />,
+                    <Facts key="day" of={[work.linked ? null : words.board.suggested, work.on ? slipDue({ locale, today }, { on: work.on, or: work.or, off: work.off }) : null, work.late ? <Late key="late" days={work.late} /> : null]} />,
                     work.delivered ? deliveredText(locale, work.delivered) : null,
                     fee ? interpolate(w.fee, { percent: feeShare(locale, fee) }) : null,
                   ]}

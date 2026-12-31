@@ -3,6 +3,7 @@
  * changes tried would do, and the one thing to know about each page the plan rests on. The dates come from the forecast and the
  * Schedule; this only says them, each with its basis.
  */
+import type { OffDay } from './dayOff';
 import { formatNumber, interpolate, pluralise, type Locale, type Plural } from './format';
 import { finishAr } from './messages/finishAr';
 import { finishEn } from './messages/finishEn';
@@ -256,7 +257,8 @@ const words = {
 /** Where go-live stands, as the page's title says it. A date is never without what it rests on. */
 export type PlanHead =
   | { is: 'pace' | 'plan'; on: string; /** A change is being tried, and this is the plan as it is. */ tried?: boolean }
-  | { is: 'asked' | 'done' | 'end'; on: string }
+  | { is: 'done' | 'end'; on: string }
+  | { is: 'asked'; on: string; /** The contract's own day, where that is a day off. */ off?: OffDay }
   /** No work leads to go-live yet: the contract's date stands under it, and the day the open work ends, if there is any. */
   | { is: 'unlinked'; workEnds: string | null }
   | { is: 'doneNoDay' | 'delivered' | 'none' | 'plain' };
@@ -329,7 +331,7 @@ export function planHomeWords(locale: Locale, today: string) {
     ...w,
     at,
     day,
-    title: (head: PlanHead): string => ('on' in head ? interpolate(w.head[head.is === 'pace' && head.tried ? 'tried' : head.is], { date: day(head.on) }) : w.head[head.is]),
+    title: (head: PlanHead): string => ('on' in head ? interpolate(w.head[head.is === 'pace' && head.tried ? 'tried' : head.is], { date: head.is === 'asked' ? slipDue(at, head) : day(head.on) }) : w.head[head.is]),
     /** Under the title: the contract's date, then what go-live is if the rest goes to plan, where the title says the pace. `days`: how late that is as well, where nothing else on the page says it. */
     under: ({ due, plan, title, days = false }: { due: SlipDue | null; plan: string | null; title: PlanHead; days?: boolean }): string => {
       const said = 'on' in title ? title.on : null;

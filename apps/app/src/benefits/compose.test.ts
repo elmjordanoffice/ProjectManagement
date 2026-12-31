@@ -58,6 +58,12 @@ describe('how a benefit stands', () => {
     expect(liveByOf(null, null, TODAY)).toBeNull();
   });
 
+  it('keeps the contract’s own day where that is a day off, and never gives it to the plan’s', () => {
+    const off = { on: '2027-05-15', by: '2027-05-13', holiday: false };
+    expect(liveByOf('2027-05-13', '2027-09-26', TODAY, off)).toEqual({ on: '2027-05-13', from: 'contract', off });
+    expect(liveByOf(null, '2027-09-26', TODAY, off)).toEqual({ on: '2027-09-26', from: 'plan' });
+  });
+
   it('waits for go-live, for another milestone, for a day, or for somebody to set it', () => {
     const waits = (over: Partial<typeof CALLS>) => standingOf(calls_({ startedOn: null, values: [], ...over }));
     expect(waits({})).toEqual({ is: 'live', by: null });

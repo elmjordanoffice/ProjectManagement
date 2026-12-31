@@ -72,6 +72,9 @@ export function slipDay({ locale, today }: SlipReader, on: string, brief = false
 /** What follows a contract's day that is off, on a line of its own: "a Saturday, so by 13 May". */
 export const slipSoBy = (at: SlipReader, off: OffDay, brief = false): string => soBy(at.locale, off, (on) => slipDay(at, on, brief));
 
+/** Whether a contract's date is said with two days, because it gives two or because its day is a day off. No landing is joined to one of them then. */
+export const slipTwice = (due: SlipDue): boolean => !!(due.or || due.off);
+
 /** The contract's date: "30 April", both while it gives two, "15 or 22 June", or "15 May (a Saturday, so by 13 May)" on a day off. */
 export function slipDue(at: SlipReader, due: SlipDue, brief = false): string {
   if (due.off && !due.or) return dayOffText(at.locale, due.off, { day: (on) => slipDay(at, on, brief) });
@@ -143,7 +146,7 @@ export function goLiveDays(at: SlipReader, due: SlipDue, lands: SlipLands | null
   if (metOn) return [contract, slipLive(at, metOn, true)];
   if (!lands) return [contract];
   if (!lands.pace) return [contract, [{ words: slipNoDay(at.locale, lands) }]];
-  if (!due.or && lands.pace === due.on) return slipByDay(due.on, { plan: null, pace: lands.pace }).map((day) => slipDated(at, day.on, day.of, { brief: true }));
+  if (!slipTwice(due) && lands.pace === due.on) return slipByDay(due.on, { plan: null, pace: lands.pace }).map((day) => slipDated(at, day.on, day.of, { brief: true }));
   return [contract, slipDated(at, lands.pace, ['pace'], { brief: true, late: lands.pace > due.on })];
 }
 
@@ -162,8 +165,8 @@ export function goLiveSaid(at: SlipReader, due: SlipDue, lands: SlipLands, metOn
   const w = slipWords(at.locale);
   const contract = `${slipDue(at, due)} ${w.basis.due}`;
   if (metOn) return `${interpolate(w.said.goLive, { dates: contract })} ${slipText(slipLive(at, metOn))}.`;
-  // A date the contract gives twice is said with both, so no landing is joined to one of them.
-  const entries = due.or ? [contract, ...slipByDay('', lands).filter((e) => e.on).map((e) => slipText(slipDated(at, e.on, e.of)))] : slipByDay(due.on, lands).map((e) => slipText(slipDated(at, e.on, e.of)));
+  // A date the contract gives twice, or on a day off, is said with both its days, so no landing is joined to one of them.
+  const entries = slipTwice(due) ? [contract, ...slipByDay('', lands).filter((e) => e.on).map((e) => slipText(slipDated(at, e.on, e.of)))] : slipByDay(due.on, lands).map((e) => slipText(slipDated(at, e.on, e.of)));
   const said = interpolate(w.said.goLive, { dates: entries.join(w.then) });
   return lands.pace ? said : `${said} ${slipNoDay(at.locale, lands)}.`;
 }

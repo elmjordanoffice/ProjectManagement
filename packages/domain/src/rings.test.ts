@@ -138,6 +138,25 @@ describe('the health rings', () => {
     expect(ahead!.items.map((item) => [item.date, item.off])).toEqual([['2027-05-13', off], ['2027-05-13', undefined]]);
   });
 
+  it('keeps that day beside late work, go-live, our duties, our reports and what is owed to the client too, and counts each as it did', () => {
+    const off = { on: '2027-05-15', by: '2027-05-13', holiday: false };
+    const work = { taskId: 'env', name: 'Production environment ready', late: true, due: '2027-05-13', otherDue: null };
+    const records = (more: { off?: typeof off }): RingRecords => ({
+      ...empty('2027-05-20'),
+      criticalPath: ['env'],
+      commitments: [{ ...work, ...more, done: false, owners: [] }],
+      owedToClient: [{ ...work, ...more, reasons: ['overdue'] }],
+      duties: [{ id: 'd', label: 'Hand over the runbook', on: '2027-05-13', clause: 'Annex B, B.5', ...more }],
+      reports: { rules: 1, late: [{ id: 'r', name: 'Monthly report', due: '2027-05-13', ...more }] },
+      forecast: { ...empty().forecast, case: 'range', key: { taskId: 'live', name: 'Go-live' }, contract: { date: '2027-05-13', source: 'Annex B, B.5', ...more }, likely: '2027-06-01', against: { side: 'after', days: 19, workingDays: 12 } },
+    });
+    const of = (r: RingRecords) => healthRings(r).flatMap(({ checks }) => checks.filter(({ items }) => items.length).map(({ key, state, count, items }) => ({ key, state, count, date: items[0]!.date, off: items[0]!.off })));
+    expect(of(records({ off })).map(({ key, date, off: day }) => [key, date, day])).toEqual((['critical_at_risk', 'finish_after_contract', 'duties_late', 'reports_late', 'owed_to_client_at_risk'] as const).map((key) => [key, '2027-05-13', off]));
+    const bare = (r: RingRecords) => of(r).map(({ off: _, ...rest }) => rest);
+    expect(bare(records({ off }))).toEqual(bare(records({})));
+    expect(of(records({})).every((one) => one.off === undefined)).toBe(true);
+  });
+
   it('schedule: while no work leads to go-live, nothing is said to be in order for want of a day', () => {
     const base = empty();
     const date = (taskId: string, due: string, expected: string | null, key = false) => ({ taskId, name: taskId, due, source: null, other: null, owedToParty: true, key, done: false, accepted: false, met: false, expected });

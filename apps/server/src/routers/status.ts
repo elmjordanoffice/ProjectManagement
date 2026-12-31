@@ -5,7 +5,7 @@
  * here, or anywhere, takes a status, a reason or a finish: the only status ever recorded is the
  * rule's. The evidence it rests on stays on the server.
  */
-import { ALL_DATES, budgetForecast, confidenceTrend, currencyDigits, finishOf, foreseeStatus, healthRingsWithSprints, occurrences, projectDayOf, STATUS_HOLDS, weekStartOf, type DeliveredTo, type ProjectStatus } from '@almodeer/domain';
+import { ALL_DATES, budgetForecast, calendarFor, confidenceTrend, currencyDigits, finishOf, foreseeStatus, healthRingsWithSprints, occurrences, projectDayOf, STATUS_HOLDS, weekStartOf, type DeliveredTo, type ProjectStatus } from '@almodeer/domain';
 import { sql, withContext, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
@@ -13,6 +13,7 @@ import { requireManager, requireProjectManager } from '../access';
 import { inBatches } from '../batches';
 import { orgProcedure, router } from '../trpc';
 import { loadCommitments } from '../commitments/load';
+import { daysOff } from '../living/daysOff';
 import { loadDue } from '../living/load';
 import { projectClock } from '../plan/clock';
 import { keyDeliveredJson } from '../status/doneDays';
@@ -203,15 +204,18 @@ export const statusRouter = router({
     const run = await refreshStatus(ctx.db, ctx.orgId, ctx.userId, input.projectId, ctx.config.ALMODEER_TODAY);
     if (!run) throw notAllowed();
     return ctx.run(async (tx) => {
-      const records = await ringRecords(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY, run);
+      const { schedule } = run.read.evidence;
+      // The contract's own day behind each due date that is the working day before a day off, so that the page says the day the contract gives.
+      const off = await daysOff(tx, input.projectId, schedule.tasks, calendarFor(schedule));
+      const records = await ringRecords(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY, run, off);
       // On a project whose work runs in sprints, five checks join the rings, and each release tied to a milestone has a card (docs/delivery-and-agile.md sections 3.1 and 17.4).
       const agile = await readAgile(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       return {
         today: run.day,
-        rings: healthRingsWithSprints(records, agile ? agileRingRecords(agile) : null),
+        rings: healthRingsWithSprints(records, agile ? agileRingRecords(agile, off) : null),
         sprints: agile !== null,
-        releases: agile ? releaseCards(agile).filter((r) => r.milestone !== null) : [],
-        forecast: forecastView(run, 'manager'),
+        releases: agile ? releaseCards(agile, off).filter((r) => r.milestone !== null) : [],
+        forecast: forecastView(run, 'manager', off.get(run.result.forecast.key?.taskId ?? '')),
         // The outside view (docs/foresight.md section 5.6): the organisation's finished projects, counts and a range only.
         outside: (await tx.execute<{ v: OutsideView | null }>(sql`select app.outside_view(${input.projectId}) as v`)).rows[0]?.v ?? null,
         budget: await readBudgetSummary(tx, input.projectId),

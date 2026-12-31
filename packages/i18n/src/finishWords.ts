@@ -7,7 +7,7 @@
  * packages/domain/src/finish.ts and `contractDates` of packages/domain/src/status.ts; this only says them.
  */
 import { bothDays, eitherOf } from './bothDays';
-import { dayOffText, type OffDay } from './dayOff';
+import { dayOffInFull, dayOffText, type OffDay } from './dayOff';
 import { formatDate, interpolate, pluralise, type Locale } from './format';
 import { finishAr } from './messages/finishAr';
 import { finishEn } from './messages/finishEn';
@@ -116,17 +116,17 @@ const contractDay = (locale: Locale, { date, source }: { date: string; source?: 
   source ? interpolate(words(locale).withSource, { date: dateOf(locale, date, length), source: contractSource(locale, source) }) : dateOf(locale, date, length);
 
 /** ", 26 days after its contract date", with the contract date itself when `contract` is given; nothing with no contract date. */
-function distance(locale: Locale, days: number | null, contract?: string): string {
+function distance(locale: Locale, days: number | null, contract?: string, off?: OffDay | null): string {
   if (days === null) return '';
   const d = words(locale).distance;
   if (days === 0) return d.on;
-  return pluralise(locale, days > 0 ? d.after : d.before, Math.abs(days), { contract: contract ? interpolate(d.contract, { date: formatDate(locale, contract, 'long') }) : '' });
+  return pluralise(locale, days > 0 ? d.after : d.before, Math.abs(days), { contract: contract ? interpolate(d.contract, { date: off ? dayOffInFull(locale, off) : formatDate(locale, contract, 'long') }) : '' });
 }
 
-/** "Finished on 28 October 2026, 28 days after its contract date", with that date itself when `contract` is given; "Done" with no day recorded. */
-export function finishedText(locale: Locale, on: string | null, days: number | null, contract?: string): string {
+/** "Finished on 28 October 2026, 28 days after its contract date", with that date itself when `contract` is given, and the contract's own day (`off`) where that is a day off; "Done" with no day recorded. */
+export function finishedText(locale: Locale, on: string | null, days: number | null, contract?: string, off?: OffDay | null): string {
   if (on === null) return words(locale).doneNoDate;
-  return interpolate(words(locale).finished, { date: formatDate(locale, on, 'long'), distance: distance(locale, days, contract) });
+  return interpolate(words(locale).finished, { date: formatDate(locale, on, 'long'), distance: distance(locale, days, contract, off) });
 }
 
 /**
@@ -134,8 +134,8 @@ export function finishedText(locale: Locale, on: string | null, days: number | n
  * "Finished on 28 October 2026, 28 days after its contract date, 30 September 2026. Accepted on 3 November
  * 2026." One line, a list or a drawing says `finishedText` alone.
  */
-export function finishedInFull(locale: Locale, f: NonNullable<FinishForWords['finished']>, contract?: string): string {
-  const said = `${finishedText(locale, f.on, f.days, contract)}.`;
+export function finishedInFull(locale: Locale, f: NonNullable<FinishForWords['finished']>, contract?: string, off?: OffDay | null): string {
+  const said = `${finishedText(locale, f.on, f.days, contract, off)}.`;
   return f.accepted ? `${said} ${interpolate(words(locale).accepted, { date: formatDate(locale, f.accepted, 'long') })}` : said;
 }
 

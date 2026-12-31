@@ -92,7 +92,7 @@ export function PlanView(props: PlanViewProps) {
   const [chosen, setChosen] = useState<string | null>(null);
   const tried = tries?.changes.find(({ id }) => id === chosen) ?? null;
   const head = stands.head.is === 'pace' && tried ? { ...stands.head, tried: true } : stands.head;
-  const due = contract.line?.milestones.at(-1)?.due ?? (finish?.key && finish.contract ? { on: finish.contract.date } : null);
+  const due = contract.line?.milestones.at(-1)?.due ?? (finish?.key && finish.contract ? { on: finish.contract.date, off: finish.contract.off } : null);
   const table = !failed && tries && contract.line && tries.changes.length ? { line: contract.line, tries } : null;
   return (
     <>

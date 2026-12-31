@@ -8,7 +8,7 @@
  */
 import { eitherOf } from './bothDays';
 import { clauseLabel } from './clauseLabel';
-import { dayOffText, type OffDay } from './dayOff';
+import { dayOffInFull, type OffDay } from './dayOff';
 import { formatDate, formatNumber, interpolate, intlTag, isolate, pluralise, type Locale } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
@@ -58,6 +58,10 @@ function dueText(locale: Locale, date: string, source: string | null, form: 'wit
   const d = words(locale).due;
   return source ? interpolate(d[form], { date: longDate(locale, date), source: contractSource(locale, source) }) : interpolate(d.plain, { date: longDate(locale, date) });
 }
+
+/** The same where the contract's own day may be a day off: "15 May 2027 (a Saturday, so by 13 May; Annex B, B.5)". */
+const dayText = (locale: Locale, date: string, source: string | null, off?: OffDay | null): string =>
+  off ? dayOffInFull(locale, off, source && contractSource(locale, source)) : dueText(locale, date, source);
 
 const nextDay = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 
@@ -121,7 +125,7 @@ export type ReasonForWords =
   | { key: 'duty_missed'; items: readonly { label: string; due: string; clause: string | null }[] }
   | { key: 'payment_overdue'; items: readonly { label: string; due: string; amountMinor: bigint }[] }
   | { key: 'spent_over_budget'; spentMinor: bigint; plannedMinor: bigint; currency: string; digits: number }
-  | { key: 'likely_after_contract'; firstOn: string; likely: string | null; contract: string; back: Back; /** No work leads to go-live any more, so there is no likely finish now (packages/domain `StatusReason`). */ unlinked?: boolean }
+  | { key: 'likely_after_contract'; firstOn: string; likely: string | null; contract: string; /** The contract's own day, where that is a day off. */ off?: OffDay | null; back: Back; /** No work leads to go-live any more, so there is no likely finish now (packages/domain `StatusReason`). */ unlinked?: boolean }
   | { key: 'cost_forecast_over'; firstOn: string; forecastMinor: bigint | null; plannedMinor: bigint; currency: string; digits: number; back: Back }
   | { key: 'owed_work_at_risk'; firstOn: string; count: number; back: Back };
 
@@ -140,18 +144,14 @@ export interface ReasonContext {
   today?: string;
 }
 
-const backLine = (locale: Locale, template: string, from: string, back: { since: string; clearsOn: string }, contract?: string) =>
-  interpolate(template, { date: longDate(locale, from), back: longDate(locale, back.since), clears: longDate(locale, back.clearsOn), contract: contract ? longDate(locale, contract) : '' });
-
-/** The day a missed date was due, with where the contract sets it: "7 March 2027 (Annex B, M2)", "15 May 2027 (a Saturday, so by 13 May; Annex B, B.5)". */
-const dayMissed = (locale: Locale, { due, source, off }: MissedDateForWords): string =>
-  off ? dayOffText(locale, off, { day: (on) => longDate(locale, on), near: (on) => formatDate(locale, on, 'dayMonth'), source: source && contractSource(locale, source) }) : dueText(locale, due, source);
+const backLine = (locale: Locale, template: string, from: string, back: { since: string; clearsOn: string }, contract = '') =>
+  interpolate(template, { date: longDate(locale, from), back: longDate(locale, back.since), clears: longDate(locale, back.clearsOn), contract });
 
 /** A missed date's sentence: its one day, or both days and that the contract gives two, with the earlier counting, while neither is settled. `past`, where its date stands elsewhere. */
 function missedLine(locale: Locale, i: MissedDateForWords, sentence: string, past: string): string {
   const w = words(locale);
   if (i.dated) return interpolate(past, { task: own(locale, i.name) });
-  const due = i.other ? eitherOf(locale, dueText(locale, i.due, i.source), dueText(locale, i.other.date, i.other.source)) : dayMissed(locale, i);
+  const due = i.other ? eitherOf(locale, dueText(locale, i.due, i.source), dueText(locale, i.other.date, i.other.source)) : dayText(locale, i.due, i.source, i.off);
   const line = interpolate(sentence, { key: own(locale, i.name), task: own(locale, i.name), due });
   return i.other ? `${line} ${w.reasons.two_dates}` : line;
 }
@@ -178,18 +178,20 @@ export function reasonLines(locale: Locale, reason: ReasonForWords, reader: Stat
     case 'spent_over_budget':
       if (reader === 'other') return [plain.spent_over_budget];
       return [interpolate(r.spent_over_budget, { spent: moneyText(locale, reason.spentMinor, reason), budget: moneyText(locale, reason.plannedMinor, reason) })];
-    case 'likely_after_contract':
+    case 'likely_after_contract': {
+      const contract = dayText(locale, reason.contract, null, reason.off);
       if (reason.unlinked) {
-        const was = backLine(locale, r.likelyWas, reason.firstOn, reason.back ?? { since: reason.firstOn, clearsOn: reason.firstOn }, reason.contract);
+        const was = backLine(locale, r.likelyWas, reason.firstOn, reason.back ?? { since: reason.firstOn, clearsOn: reason.firstOn }, contract);
         // A client's report says only that it was: how our plan stands is never told there.
         return [reason.back ? `${was} ${interpolate(r.likelyUnlinked, { clears: longDate(locale, reason.back.clearsOn) })}` : was];
       }
-      if (reason.back) return [backLine(locale, r.likelyBack, reason.firstOn, reason.back, reason.contract)];
+      if (reason.back) return [backLine(locale, r.likelyBack, reason.firstOn, reason.back, contract)];
       return [
         reason.likely
-          ? interpolate(r.likely_after_contract, { likely: longDate(locale, reason.likely), contract: longDate(locale, reason.contract), date: longDate(locale, reason.firstOn) })
-          : interpolate(r.likely_too_slow, { contract: longDate(locale, reason.contract), date: longDate(locale, reason.firstOn) }),
+          ? interpolate(r.likely_after_contract, { likely: longDate(locale, reason.likely), contract, date: longDate(locale, reason.firstOn) })
+          : interpolate(r.likely_too_slow, { contract, date: longDate(locale, reason.firstOn) }),
       ];
+    }
     case 'cost_forecast_over':
       if (reason.back) return [backLine(locale, r.costBack, reason.firstOn, reason.back)];
       if (reader === 'other' || reason.forecastMinor === null) return [interpolate(plain.cost_forecast_over, { date: longDate(locale, reason.firstOn) })];
@@ -346,7 +348,8 @@ export function conditionsSaid(locale: Locale, reasons: readonly ReasonForWords[
 export interface ForecastForWords {
   case: 'range' | 'no_baseline' | 'too_early' | 'too_slow' | 'no_schedule' | 'unlinked' | 'finished';
   key: { name: string } | null;
-  contract: { date: string; source: string | null } | null;
+  /** `off`: the contract's own day, where that is a day off and `date` the working day before it. */
+  contract: { date: string; source: string | null; off?: OffDay | null } | null;
   earliest: string | null;
   likely: string | null;
   pace: { doneDays: number; plannedDays: number; value: number } | null;
@@ -400,7 +403,7 @@ function tooLittle(locale: Locale, f: ForecastForWords, reader: ForecastReader):
     case 'too_slow':
       return w.tooSlow;
     case 'unlinked':
-      if (reader === 'client') return f.contract ? interpolate(w.contractAlone, { contract: dueText(locale, f.contract.date, f.contract.source) }) : w.noContract;
+      if (reader === 'client') return f.contract ? interpolate(w.contractAlone, { contract: dayText(locale, f.contract.date, f.contract.source, f.contract.off) }) : w.noContract;
       return `${unlinkedWords(locale).title}. ${unlinkedDates(locale, f)}`;
     case 'no_schedule':
       return reader === 'manager' ? w.noScheduleManagers : w.noScheduleOthers;
@@ -418,7 +421,7 @@ function tooLittle(locale: Locale, f: ForecastForWords, reader: ForecastReader):
 export function finishedSentence(locale: Locale, f: Pick<ForecastForWords, 'case' | 'contract' | 'done' | 'key'>): string | null {
   if (f.case !== 'finished') return null;
   if (!f.done?.on) return interpolate(words(locale).forecast.finished.noDay, { key: f.key ? own(locale, f.key.name) : words(locale).forecast.theFinish });
-  return finishedInFull(locale, { ...f.done, days: f.contract ? f.done.days : null }, f.contract?.date);
+  return finishedInFull(locale, { ...f.done, days: f.contract ? f.done.days : null }, f.contract?.date, f.contract?.off);
 }
 
 /**
@@ -452,7 +455,7 @@ export function forecastSentence(locale: Locale, f: ForecastForWords, reader: Fo
   const likely = atPaceText(locale, f.likely!);
   const earliest = () => expectedText(locale, { restToPlan: f.earliest, atPace: null })!;
   if (!f.contract || !f.against) return `${interpolate(w.sentence.rangeNoContract, { likely, earliest: earliest() })} ${w.noContract}`;
-  const contract = dueText(locale, f.contract.date, f.contract.source);
+  const contract = dayText(locale, f.contract.date, f.contract.source, f.contract.off);
   if (!f.oneDate) return interpolate(w.sentence.range, { likely, earliest: earliest(), contract });
   if (f.against.side === 'on') return f.contract.source ? interpolate(w.sentence.on, { likely, source: contractSource(locale, f.contract.source) }) : interpolate(w.sentence.onPlain, { likely });
   return interpolate(w.sentence[f.against.side], { likely, contract, days: days(locale, Math.abs(f.against.days ?? 0), 'days') });

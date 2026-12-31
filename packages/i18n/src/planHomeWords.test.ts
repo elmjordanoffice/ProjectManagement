@@ -17,6 +17,12 @@ describe('where go-live stands', () => {
     expect(both((w) => w.title({ is: 'pace', on: '2028-01-08', tried: true }))).toEqual(['In the plan as it is, go-live lands on 8 January 2028 at the pace so far', 'في الخطة كما هي، موعد التشغيل بالوتيرة الحالية 8 يناير 2028']);
   });
 
+  it('says the day the contract gives where that is a day off, with the working day before it', () => {
+    const off = { on: '2027-05-15', by: '2027-05-13', holiday: false };
+    expect(both((w) => w.title({ is: 'asked', on: off.by, off }))).toEqual(['The contract asks for go-live on 15 May (a Saturday, so by 13 May)', 'موعد التشغيل في العقد 15 مايو (يوم السبت، أي بحلول 13 مايو)']);
+    expect(plain(en.under({ due: { on: off.by, off }, plan: '2027-06-01', title: { is: 'plan', on: '2027-06-01' } }))).toBe('The contract asks for 15 May (a Saturday, so by 13 May).');
+  });
+
   it('says the contract under it, and the plan where the title says the pace', () => {
     const due = { on: '2027-08-31' };
     expect(both((w) => w.under({ due, plan: '2027-09-26', title: { is: 'pace', on: '2027-12-08' } }))).toEqual([

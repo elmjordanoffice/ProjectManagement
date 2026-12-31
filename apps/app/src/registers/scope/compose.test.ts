@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { composeEdge, composeScope, requestStones, standingRequest } from './compose';
+import { composeEdge, composeScope, requestStones, standingRequest, type ScopeReads } from './compose';
 import { byHand, check, contract, dates, deliverables, deliveredWork, excusedGap, gaps, item, ITEMS, linked, openGap, reads, request, TEST, TITLE, TODAY } from './test/qamar';
 
 const one = (seen: ReturnType<typeof composeScope>, id: string) => seen.deliverables.find((x) => x.id === id)!;
@@ -22,6 +22,14 @@ describe('composeScope', () => {
       ['4.1', 'Train forty client staff as trainers', false, '2027-07-18', null, 0, 0],
       ['4.1', 'Hand over and close the project', false, '2027-09-26', null, 0, 0],
     ]);
+  });
+
+  it('gives a milestone’s day as the contract does where it is a day off, and counts how late it is from the working day', () => {
+    const off = { on: '2027-03-06', by: '2027-03-04', holiday: false };
+    const plan = [{ id: 'm-design', name: 'Solution design accepted', milestone: true, summary: false, deadlines: [{ date: off.by, clause: '4.2' }], off, due: off.by, late: true, delivered: null }];
+    const { work } = one(composeScope(reads({ tasks: plan as unknown as ScopeReads['tasks'] })), 'design');
+    expect(work).toMatchObject({ on: off.by, or: null, off, late: 6 });
+    expect(one(start, 'design').work).not.toHaveProperty('off');
   });
 
   it('stops offering a test to the one whose check carries it, and offers it no more once all of them do', () => {
