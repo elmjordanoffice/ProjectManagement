@@ -30,7 +30,7 @@ import { ClauseSources } from '../clauses';
 import { useAnswering } from '../Points';
 import { quotedIn } from '../quoted';
 import { useStartReading } from '../useContract';
-import { headingLine, isOpen, opensWith, partsOf, placeOf, type BesideClause, type Fact, type PaperDocument, type PartOf, type Passage } from './beside';
+import { calledHere, headingLine, isOpen, opensWith, partsOf, placeOf, type BesideClause, type Fact, type PaperDocument, type PartOf, type Passage } from './beside';
 import { BesideLine, ClauseCard, pointsHere, type CardOf } from './ClauseCard';
 import { KeepInstead } from './KeepInstead';
 import { useBeside, usePaperDocument } from './usePaper';
@@ -58,8 +58,10 @@ function useBack(kind: PaperDocument['kind'] | null): Way & { href: string } {
   return manages && (kind === 'contract' || kind === 'annex') ? { words: m.nav.contract, href: PAGE_HREF.contract } : { words: m.nav.documents, href: PAGE_HREF.documents };
 }
 
-function NotHere({ name, document }: { name: string; document: ReturnType<typeof usePaperDocument> }) {
+function NotHere({ name: whole, document }: { name: string; document: ReturnType<typeof usePaperDocument> }) {
   const back = useBack(null);
+  // What it is called doesn't change under the reader's eyes when it comes.
+  const name = calledHere(whole, useSession().project?.name);
   useInFrame({ name, back, wide: true, alone: true, quiet: true });
   return <PaperComing name={name} back={back} read={document} />;
 }
