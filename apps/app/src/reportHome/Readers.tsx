@@ -13,7 +13,7 @@ import { reasonsOf, standsSaid, stoodOf } from '../today/sponsor/sponsor';
 import { untilHere } from '../ui/untilHere';
 import { Against } from './Against';
 import { lanesOf } from './compose';
-import { Missing, PagesFirst, SentReports, StagesTile } from './Tiles';
+import { Missing, PagesOnPhone, SentReports, StagesTile } from './Tiles';
 
 /** How many of the reasons stand under the page's line. All of them are behind "How we know". */
 const REASONS = 2;
@@ -45,7 +45,6 @@ export function Readers({ stage }: { stage: Stage }) {
         />
       }
     >
-      <PagesFirst facts={{ reports: reports && { words: sentToYou(locale, reports) }, stages: { words: managementStage(locale, stage) } }} />
       <Against status={view} lanes={lanesOf({ start, today, forecast: view.forecast, budget })} budget={budget} talk={projectRole !== 'observer'}>
         {latest ? (
           <Go arrow href={reportPage(latest.id)}>
@@ -53,6 +52,7 @@ export function Readers({ stage }: { stage: Stage }) {
           </Go>
         ) : null}
       </Against>
+      <PagesOnPhone facts={{ reports: reports && { words: sentToYou(locale, reports) }, stages: { words: managementStage(locale, stage) } }} />
       {projectRole === 'sponsor' && !home.data ? (
         <Tile size="full" name={w.foot.budget}>
           {untilHere(home)}

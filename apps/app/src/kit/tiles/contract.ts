@@ -211,7 +211,7 @@ export interface PageTile {
   needs?: boolean;
 }
 
-/** `PageTiles`: the pages of a space, first on its home on a phone. */
+/** `PageTiles`: the pages of a space on its home on a phone, right after the tile with its one action. */
 export interface PageTilesProps {
   /** What they are together, heard and not seen. */
   label: string;

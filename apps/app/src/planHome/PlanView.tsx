@@ -100,8 +100,8 @@ export function PlanView(props: PlanViewProps) {
         // On a phone what waits in the whole of the plan stands in the head, and says what it is of.
         head={<PageHead title={w.title(head)} line={w.under({ due, plan: finish?.restToPlan?.on ?? null, title: head, days: !table }) || undefined} below={phone && waits.length ? <Waits ways={waits} /> : undefined} />}
       >
-        {phone ? <OnPhone w={w} pages={pages} lines={lines} reads={reads} /> : null}
         <Lead {...props} tried={tried} />
+        {phone ? <OnPhone w={w} pages={pages} lines={lines} reads={reads} /> : null}
         {failed ? (
           <Tile size="full" name={w.changes.title}>
             <NotLoaded error={failed.error} onRetry={failed.retry} />
@@ -176,7 +176,12 @@ function Lead({ w, contract: { line, others }, stands: { head, days, met, why },
   return (
     <Tile tone="lead" size="full">
       {phone ? (
-        says ? <LeadLine {...says} /> : null
+        <View style={{ alignItems: 'flex-start', gap: 12 }}>
+          {says ? <LeadLine {...says} /> : null}
+          {go}
+          {press}
+          {ways}
+        </View>
       ) : (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 32, rowGap: 14 }}>
           {says ? (
@@ -199,14 +204,6 @@ function Lead({ w, contract: { line, others }, stands: { head, days, met, why },
               <RoomLine {...line} tried={tried} />
             </View>
           ) : null}
-        </View>
-      ) : null}
-      {/* On a phone the drawing comes before what to do, so that no button stands half under the bar when the page opens. */}
-      {phone && (go || press || ways) ? (
-        <View style={{ alignItems: 'flex-start', gap: 12, marginTop: 18 }}>
-          {go}
-          {press}
-          {ways}
         </View>
       ) : null}
       {more.length ? (
@@ -371,7 +368,7 @@ interface RestsProps {
   reads: PlanReads;
 }
 
-/** The pages of Plan first on a phone, each with the one thing to know about it and the way to the view that says it. */
+/** The pages of Plan on a phone, right after what leads its home, each with the one thing to know about it and the way to the view that says it. */
 function OnPhone({ w, pages, lines, reads }: RestsProps) {
   const { m } = useLook();
   return (
@@ -442,7 +439,6 @@ export function Reader({ said, ...of }: RestsProps & { said: string | null }) {
   const phone = useLook().layout === 'phone';
   return (
     <TilePage head={<PageHead title={of.w.title({ is: 'plain' })} />}>
-      {phone ? <OnPhone {...of} /> : null}
       {said ? (
         <Tile tone="lead" size="full">
           <View testID="space-sentence">
@@ -450,7 +446,7 @@ export function Reader({ said, ...of }: RestsProps & { said: string | null }) {
           </View>
         </Tile>
       ) : null}
-      {phone ? null : <Rests {...of} />}
+      {phone ? <OnPhone {...of} /> : <Rests {...of} />}
     </TilePage>
   );
 }

@@ -19,7 +19,7 @@ import { forWords, whyLines } from '../status/words';
 import { untilHere } from '../ui/untilHere';
 import { Against, Sums } from './Against';
 import { lanesOf, sponsorSees } from './compose';
-import { Areas, Asks, ManagedReports, PagesFirst, StagesTile, type PageFacts } from './Tiles';
+import { Areas, Asks, ManagedReports, PagesOnPhone, StagesTile, type PageFacts } from './Tiles';
 
 /** What the sponsor sees and what is owed to them, for the project manager and the co-manager. */
 export function Managers({ stage }: { stage: Stage }) {
@@ -67,7 +67,6 @@ export function Managers({ stage }: { stage: Stage }) {
   return (
     <>
       <TilePage head={<PageHead title={sees.says.lines.join(' ')} line={sees.under === 'none' ? noStatusSaid(locale, view.sponsorName, { drawn: lanes.length > 0, why: view.noStatus === 'no_schedule' ? null : whyLines(locale, view).map(({ text }) => text).join(' ') }) : lineOf(at, sees.under, view, warning.data ?? null)} />}>
-        <PagesFirst facts={facts} />
         <Against status={view} lanes={lanes} budget={budget} sums={areas && <Sums at={areas} seen={seen} />}>
           {archived ? null : (
             <Go arrow landing="new-report" onPress={() => setWriting(true)}>
@@ -76,6 +75,7 @@ export function Managers({ stage }: { stage: Stage }) {
           )}
           <Second href={PAGE_HREF.sponsorView}>{m.nav.known.sponsorView}</Second>
         </Against>
+        <PagesOnPhone facts={facts} />
         {asks.length ? <Asks asks={asks} sponsor={view.sponsorName} today={today} size={first} /> : null}
         {unasked ? (
           <Tile size={first} name={w.asks.name}>

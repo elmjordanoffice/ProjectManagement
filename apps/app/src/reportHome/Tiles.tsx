@@ -30,8 +30,8 @@ const FEW = 3;
 /** What each page of Report says at its own head, in a few words. `needs`: something of it waits for the reader. */
 export type PageFacts = Partial<Record<string, { words: string; needs?: boolean } | null>>;
 
-/** Report's pages on a phone, first on its home. What they say isn't said again on the tiles under them. */
-export function PagesFirst({ facts }: { facts: PageFacts }) {
+/** Report's pages on a phone, right after the tile with its one action. What they say isn't said again on the tiles under them. */
+export function PagesOnPhone({ facts }: { facts: PageFacts }) {
   const { layout, m } = useLook();
   const { spaces } = useNav();
   if (layout !== 'phone') return null;
