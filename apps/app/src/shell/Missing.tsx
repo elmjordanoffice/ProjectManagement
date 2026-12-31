@@ -10,15 +10,13 @@ import { Act, Acts } from '../kit/parts/Buttons';
 import { Loading, NotLoaded } from '../kit/parts/States';
 import { useLook } from '../kit/look';
 import { Words } from '../kit/Words';
-import { useWaited, Waited } from '../kit/longWait';
+import { SLOW, useWaited, Waited } from '../kit/longWait';
 import { changesAnswered, changesGoing, useChangesGoing } from '../lib/heard';
 import { lostBy, statusAt, type PartLost } from '../lib/part';
 import { loadAgain, renew, wouldLose } from '../lib/renew';
 import { isWeb } from '../ui/web';
 import { Centered } from './Launch';
 
-/** From here on a wait is said in words. */
-const SLOW = 8000;
 /** A new version waits this long for the answers to changes that are on their way. */
 const ANSWERS = 5000;
 /** And this long for a file that is still going up, which it says meanwhile. */

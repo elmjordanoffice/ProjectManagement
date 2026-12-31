@@ -182,5 +182,8 @@ const stories: Stories = {
   failed: page({ 'plan.get': refused }),
   noChanges: page({ 'whatIf.dates': refused, 'dates.view': refused }),
   noWaits: page({ 'gaps.list': refused, 'registers.proposals': refused }),
+  /** What one of its pages says of itself never comes. */
+  slow: page({ 'contractPage.view': undefined }),
+  clientSlow: at({ ...files, ...those.client, 'ask.offered': said['ask.offered'], 'plans.list': undefined }),
 };
 export default stories;

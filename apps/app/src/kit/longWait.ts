@@ -3,6 +3,9 @@ import { createContext, useContext, useEffect, useState } from 'react';
 /** Nothing is drawn for a wait shorter than this: it would only blink. */
 const LONG = 300;
 
+/** From here on a wait is a slow one: it is said in words, or a page stands without what is still on its way. */
+export const SLOW = 8000;
+
 /** Whoever drew this has waited already, so that what is in it is seen at once. */
 export const Waited = createContext(false);
 
