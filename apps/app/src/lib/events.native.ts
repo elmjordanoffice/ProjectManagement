@@ -16,7 +16,15 @@ const SILENT_MS = 60_000;
  */
 export function openEvents(path: string): Events {
   const hears = new Map<string, ((event: { data: string }) => void)[]>();
-  const say = (name: string, data = '') => hears.get(name)?.forEach((hear) => hear({ data }));
+  const say = (name: string, data = '') =>
+    hears.get(name)?.forEach((hear) => {
+      try {
+        hear({ data });
+      } catch (error) {
+        // As in a browser: a page's own fault is said, and the line goes on.
+        console.error(error);
+      }
+    });
   let readyState = 0;
   let going: AbortController | null = null;
 
@@ -34,20 +42,18 @@ export function openEvents(path: string): Events {
       clearTimeout(silence);
       silence = setTimeout(() => mine.abort(), SILENT_MS);
     };
-    try {
+    // The line broke, or it was let go: either way there is nothing more to hear on it. Anything else that fails is a fault of ours, and is seen.
+    const over = () => null;
+    const take = eventLines(say);
+    alive();
+    const answer = await request(path, { headers: { accept: 'text/event-stream' }, signal: mine.signal }).catch(over);
+    const reader = answer?.ok ? answer.body?.getReader() : undefined;
+    if (reader) readyState = 1;
+    while (reader) {
+      const part = await reader.read().catch(over);
+      if (!part || part.done || going !== mine) break;
       alive();
-      const answer = await request(path, { headers: { accept: 'text/event-stream' }, signal: mine.signal });
-      const reader = answer.ok ? answer.body?.getReader() : undefined;
-      if (reader) readyState = 1;
-      const take = eventLines(say);
-      while (reader) {
-        const { done, value } = await reader.read();
-        if (done || going !== mine) break;
-        alive();
-        take(value);
-      }
-    } catch {
-      // The line broke, or it was let go: either way there is nothing more to hear on it.
+      take(part.value);
     }
     clearTimeout(silence);
     // Closed, or left while the app isn't in front.
