@@ -294,3 +294,64 @@ describe('What if while no work leads to go-live', () => {
     expect(compareFacts([{ id: 'deferred', result }, { id: 'as it is', result: stays }]).first).toEqual({ id: 'as it is', date: '2027-11-30' });
   });
 });
+
+describe('What if while no work leads to another milestone of the contract', () => {
+  const ID = (n: number) => `01a230c0-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
+  const ACCEPTED = task('accepted', 0, { name: 'Design accepted', deadline: '2027-05-31', deadlineSource: 'Clause 5', owedToParty: true });
+  /** Go-live waits for the training. The design's own milestone is owned, paid on, and what the delay penalty is counted from. */
+  const schedule = (links: [string, string][]): ScheduleEvidence => plan(LONG, { more: [ACCEPTED], links: [['training', 'service'], ...links] });
+  const read = (evidence: ScheduleEvidence, changes: WhatIfChange[]) => {
+    const of: WhatIfPlan = {
+      today: TODAY,
+      schedule: evidence,
+      pace: null,
+      chances: null,
+      agile: null,
+      finish: finishOf(finishForecast(evidence, TODAY)),
+      people: { accepted: { owners: ['Tariq Habib'], owedTo: 'Qamar Health Cluster' } },
+      dependencies: [],
+      assumptions: [],
+      clientDuties: [],
+      payments: [{ id: ID(1), label: 'Design', clause: '8.2', amountMinor: '144000000', taskId: 'accepted' }],
+      unread: { payments: null, instalments: [], penalties: null },
+      payPeriod: null,
+      money: null,
+      lines: [],
+      penalties: [{ id: ID(2), ratePercent: 0.5, baseMinor: '480000000', capMinor: null, rateClause: '9.1', capClause: null, milestoneIds: ['accepted'], anchorTaskId: 'accepted' }],
+      duties: [{ id: ID(3), label: 'Notice', clause: '5.2', taskId: 'accepted', from: 'finish', days: 5, unit: 'calendar_days', direction: 'after' }],
+    };
+    const result = workOutScenario(of, changes, 'plan');
+    return { result, dates: changeDates(of, changes, result) };
+  };
+  const longer: WhatIfChange[] = [{ kind: 'duration', taskId: 'design', days: 80 }];
+
+  it('tells it from those the plan can say: it is neither missed nor kept, and go-live still reads', () => {
+    const { result, dates } = read(schedule([]), longer);
+    expect(result.key).toMatchObject({ taskId: 'service', asIs: { earliest: '2027-11-30' } });
+    expect(result.key).not.toHaveProperty('unlinked');
+    expect(result.milestones.map(({ taskId, unlinked }) => [taskId, unlinked])).toEqual([['accepted', true], ['service', undefined]]);
+    expect([dates.milestones, dates.unlinked].map((rows) => rows.map(({ taskId }) => taskId))).toEqual([['service'], ['accepted']]);
+    expect([dates.missed.plan, result.commitments.dates]).toEqual([1, []]);
+  });
+
+  it('compares no payment, penalty or duty that hangs on it, and says why', () => {
+    const { money, moves } = read(schedule([]), longer).result;
+    expect([money.payments, money.penalties, moves.duties]).toEqual([[], [], []]);
+    expect(money.unread).toEqual({ payments: null, instalments: ['Design'], penalties: 'unlinked' });
+  });
+
+  it('is the same where only the change leaves it with no work before it', () => {
+    const linked = schedule([['design', 'accepted']]);
+    const { result, dates } = read(linked, [{ kind: 'defer', taskId: 'design' }]);
+    expect(dates.unlinked.map(({ taskId }) => taskId)).toEqual(['accepted']);
+    expect([result.moves.duties, result.money.unread?.penalties]).toEqual([[], 'unlinked']);
+  });
+
+  it('reads it once work leads to it', () => {
+    const { result, dates } = read(schedule([['design', 'accepted']]), longer);
+    expect(dates.unlinked).toEqual([]);
+    expect(dates.missed.plan).toBe(2);
+    expect(result.money.unread).toEqual({ payments: null, instalments: [], penalties: null });
+    expect([result.money.payments.length, result.money.penalties.length, result.moves.duties.length]).toEqual([1, 1, 1]);
+  });
+});

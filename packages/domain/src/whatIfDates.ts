@@ -17,6 +17,8 @@ export interface ChangeDates {
   key: WhatIfResult['key'];
   /** Every date the contract sets that is still to come, in the order they are due: neither done, nor delivered and waiting for its party. */
   milestones: WhatIfMilestone[];
+  /** Those of them that no work leads to (`WhatIfMilestone.unlinked`), kept apart: no change says when one is met, so none is missed or kept. */
+  unlinked: WhatIfMilestone[];
   /** How many of them land after their date. */
   missed: TwoCounts;
   /** How many commitments land after the day they are due. */
@@ -30,7 +32,8 @@ export interface ChangeDates {
 
 export function changeDates(plan: WhatIfPlan, changes: readonly WhatIfChange[], result: WhatIfResult): ChangeDates {
   const paced = result.key.dates.likely !== null;
-  const milestones = result.milestones.filter((m) => !m.done && !m.deliveredOn);
+  const open = result.milestones.filter((m) => !m.done && !m.deliveredOn);
+  const [milestones, unlinked] = [open.filter((m) => !m.unlinked), open.filter((m) => m.unlinked)];
   const commitments = result.commitments.dates ?? [];
   const count = <T>(rows: readonly T[], due: (r: T) => string, dates: (r: T) => TwoDates): TwoCounts => ({
     plan: rows.filter((r) => dates(r).earliest > due(r)).length,
@@ -46,6 +49,7 @@ export function changeDates(plan: WhatIfPlan, changes: readonly WhatIfChange[], 
   return {
     key: result.key,
     milestones,
+    unlinked,
     missed: count(milestones, (m) => m.deadline, (m) => m.dates),
     late: count(commitments, (c) => c.due, (c) => c.dates),
     backOnDates: { plan: back((d) => d.earliest), pace: back((d) => d.likely) },
