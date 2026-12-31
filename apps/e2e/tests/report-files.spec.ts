@@ -483,7 +483,7 @@ test.describe('C5: the live link', () => {
     await expect(ask.getByRole('radio', { name: /^Stops opening/ })).not.toBeChecked();
     await ask.getByRole('button', { name: 'Approve the report', exact: true }).click();
     await expect(ask).toBeHidden();
-    await expect(page.getByText('It can’t change now, unless it is reopened.')).toBeVisible();
+    await expect(page.getByText('All of them say the same, and that can’t change unless the report is reopened.')).toBeVisible();
     await sees(second, after, [before]);
     await sees(second, corrected);
     // It is the same link still, and the first is as shut as it was.
