@@ -172,15 +172,15 @@ export function NewDaysOnPhone({ answer, onPeople, ...on }: EndProps) {
   );
 }
 
-/** The same in a panel, under the day that is given there. */
+/** The same in a panel, under the day that is given there: a start, a length, or the day it lands. */
 export function NewDaysHere({ snapshot, calendar, change, reading }: { snapshot: PlanSnapshot; calendar: Calendar; change: Preview; reading: GanttReading }) {
   const { locale } = useLook();
-  const { taskId, start, duration } = change;
+  const { taskId, start, duration, lands } = change;
   const answer = useMemo(() => {
-    const now = withDates(snapshot, { taskId, ...(start ? { start } : {}), ...(duration ? { duration } : {}) });
+    const now = withDates(snapshot, { taskId, ...(start ? { start } : {}), ...(duration ? { duration } : {}), ...(lands ? { lands } : {}) });
     const of = newDays({ was: snapshot, now, taskId, reading, calendar });
     return { of, said: newDaysWords(locale, snapshot.today).said(of) };
-  }, [snapshot, calendar, reading, locale, taskId, start, duration]);
+  }, [snapshot, calendar, reading, locale, taskId, start, duration, lands]);
   return (
     <View style={{ gap: 8 }}>
       <NewDaysLines said={answer.said} />
