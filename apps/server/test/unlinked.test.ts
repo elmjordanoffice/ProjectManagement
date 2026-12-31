@@ -65,6 +65,8 @@ async function begin(key: Project, longs: readonly number[], linked: boolean) {
     const user = DEMO.users[who];
     const person = (await owner.query<{ id: string }>('insert into person (id, org_id, project_id, party_id, name, user_id) values (app.uuidv7(), $1, $2, $3, $4, $5) returning id', [DEMO.org, id, party(side), user.name, user.id])).rows[0]!.id;
     await owner.query('insert into project_member (id, org_id, project_id, user_id, role, party_id, person_id) values (app.uuidv7(), $1, $2, $3, $4, $5, $6)', [DEMO.org, id, user.id, role, party(side), person]);
+    // Its owner answers for it, so it is a commitment too.
+    if (who === 'yousef') await owner.query('insert into task_assignment (id, org_id, project_id, task_id, person_id) values (app.uuidv7(), $1, $2, $3, $4)', [DEMO.org, id, stone, person]);
   }
   P[key] = { id, stone, last };
 }
@@ -139,13 +141,13 @@ describe('while no work leads to go-live', () => {
   it('no reading gives go-live a day but the contract’s own, though each project’s client asks for one', async () => {
     // Where the contract's date is said to be the contract's, and the day a row of the Schedule was given, which stands in its cells alone.
     const contract = /(^|\.)(contract|contract\.date|deadline|deadlines\.\*\.date|due|contractFinish|finishesOn|occurrence\.on)$/;
-    const cells = /^(tasks\.\*\.(start|finish|left\.start|left\.finish|lateStart|lateFinish)|keyDate\.planned|projectFinish)$/;
+    const cells = /^(commitments\.\*\.(start|finish)|tasks\.\*\.(start|finish|left\.start|left\.finish|lateStart|lateFinish)|keyDate\.planned|projectFinish)$/;
     const compared = /^(result\.)?tasks\.\*\.(start|finish|asIsStart|asIsFinish)$/;
     for (const key of ['beforeAlone', 'pastAlone', 'bare'] as const) {
       for (const [name, read] of Object.entries(readings(P[key].id))) {
         // A plan of milestones alone has nothing to change, and What if… says only that.
         if (key === 'bare' && name.startsWith('What if')) continue;
-        const other = places(await read(), (leaf) => leaf === DUE).filter((at) => !contract.test(at) && !(name === 'the Schedule' && (cells.test(at) || (key === 'bare' && at === 'planEnd.finish'))) && !(name.startsWith('What if') && compared.test(at)));
+        const other = places(await read(), (leaf) => leaf === DUE).filter((at) => !contract.test(at) && !((name === 'the Schedule' || name === 'the commitments') && (cells.test(at) || (key === 'bare' && at === 'planEnd.finish'))) && !(name.startsWith('What if') && compared.test(at)));
         expect(other, `${key}: ${name}`).toEqual([]);
       }
       const { keyDate, tasks } = await api('layla').plan.get.query({ projectId: P[key].id });
@@ -167,7 +169,7 @@ describe('while no work leads to go-live', () => {
   });
 
   it('a move of the unfinished work says nothing of go-live', async () => {
-    expect((await api('layla').plan.moveUnfinishedPreview.query({ projectId: P.pastAlone.id })).keyDate).toBeNull();
+    expect(await api('layla').plan.moveUnfinishedPreview.query({ projectId: P.pastAlone.id })).toMatchObject({ keyDate: null, unlinked: true });
   });
 
   it('a client is given their date, and never told that our plan isn’t linked', async () => {
@@ -187,7 +189,9 @@ describe('once work leads to go-live', () => {
     expect(await read('pastLinked')).toMatchObject({ shown: 'on_track', forecast: { earliest: '2027-11-30', against: { days: 61, side: 'after' } } });
     // The team and the sponsor are told why it isn't counted yet only by the managers, who read what builds up.
     expect((await api('layla').status.read.query({ projectId: P.pastLinked.id })).building.map(({ key }) => key)).toEqual(['likely_after_contract']);
-    expect((await api('layla').plan.moveUnfinishedPreview.query({ projectId: P.pastLinked.id })).keyDate).toMatchObject({ deadline: DUE });
+    const move = await api('layla').plan.moveUnfinishedPreview.query({ projectId: P.pastLinked.id });
+    expect(move.keyDate).toMatchObject({ deadline: DUE });
+    expect(move).not.toHaveProperty('unlinked');
   });
 });
 

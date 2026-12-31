@@ -253,7 +253,8 @@ export function scheduleChecks(r: RingRecords): RingCheck[] {
   const expected = ahead.filter((d) => d.expected !== null && d.expected > d.due).map(dateItem).sort(byDate);
   // A date the plan says nothing of (go-live while no work leads to it) isn't one that is kept.
   const untold = !expected.length && ahead.some((d) => d.expected === null);
-  const critical = new Set(r.criticalPath);
+  // While no work leads to go-live its milestone can be all there is on the path, and says nothing of the work.
+  const critical = new Set(r.forecast.case === 'unlinked' ? r.criticalPath.filter((id) => id !== r.forecast.key?.taskId) : r.criticalPath);
   const onPath = r.commitments.filter((c) => critical.has(c.taskId) && !c.done);
   const lowest = (owners: (typeof onPath)[number]['owners']) => owners.reduce<Confidence | null>((low, o) => lowerConfidence(low, o.confidence), null);
   const says = (c: (typeof onPath)[number]) => {
