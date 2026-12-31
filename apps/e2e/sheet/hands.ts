@@ -1,5 +1,5 @@
 /** The checks of a page that has one thing in hand: what is answered leaves, all else stays to be read, and the next one takes its place. */
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { hold, nothingLeft, pick, settle, step, type Check, type Lang } from './held.ts';
 
 /** What is in hand, by its first words, and what else of the page is there, each with how strong it is itself. */
@@ -76,7 +76,8 @@ async function goesOn(page: Page, was: Now): Promise<string | null> {
   const last = await now(page);
   if (last.moves || !(await atRest(page))) return 'it isn’t over after 0.35 seconds';
   const least = Math.min(...seen);
-  return least < (await reads(page, last.at)) * 0.2 ? `frame ${seen.indexOf(least) * 3}: there is all but nothing to read in the place of what is in hand` : null;
+  // Against what was there or what has come, whichever is less to read: the bars of a drawing are as light as words, and many more points.
+  return least < Math.min(seen[0]!, await reads(page, last.at)) * 0.2 ? `frame ${seen.indexOf(least) * 3}: there is all but nothing to read in the place of what is in hand` : null;
 }
 
 const answered: Check['run'] = async (page) => {
@@ -169,6 +170,54 @@ const brought: Check['run'] = async (page, lang) => {
   return (await now(page)).says === was.says ? null : 'what was in hand before it isn’t in hand again';
 };
 
+/** What one thing of a morning is answered with: what is chosen first, and then the press that sends it. */
+interface Turn {
+  /** Words of its record, which stand in the dark tile while it is in hand. */
+  of: string;
+  chooses: (tile: Locator, lang: Lang) => Locator;
+  /** The reason it asks for. */
+  why?: string;
+  sends: (tile: Locator, lang: Lang) => Locator;
+}
+const named = (tile: Locator, words: RegExp) => tile.getByRole('button', { name: words }).or(tile.getByRole('radio', { name: words })).first();
+
+/** A morning from its first thing to its last, each answered by its own buttons: what comes is the one whose turn it is, as soon as the one before has left. */
+const inTurn = (turns: readonly Turn[], last: string): Check['run'] => async (page, lang) => {
+  const hand = main(page).getByTestId('tile-lead');
+  const isInHand = async (of: string) => ((await hand.innerText()).replace(/[\s\u2060]+/g, ' ').includes(of) ? null : `“${of}” isn’t in hand, but “${(await now(page)).says}”`);
+  await ready(page);
+  await hold(page);
+  for (const { of, chooses, why, sends } of turns) {
+    const wrong = await isInHand(of);
+    if (wrong) return wrong;
+    await chooses(hand, lang).click();
+    await sends(hand, lang).waitFor();
+    await page.waitForTimeout(100);
+    await settle(page);
+    if (why) await hand.getByRole('textbox').fill(why);
+    const was = await now(page);
+    // At a person's pace: a press on the same spot within 400 thousandths of a second of what left is held back.
+    await page.waitForTimeout(400);
+    await sends(hand, lang).click();
+    await begun(page, was);
+    const slow = await goesOn(page, was);
+    if (slow) return `after “${of}”: ${slow}`;
+    await settle(page);
+  }
+  return isInHand(last);
+};
+
+const accepts = (of: string): Turn => ({ of, chooses: (tile, lang) => named(tile, lang === 'ar' ? /^قبوله/ : /^Accept it/), sends: (tile, lang) => named(tile, lang === 'ar' ? /^قبول التسليم/ : /^Accept the delivery/) });
+const client = inTurn([accepts('Solution design'), accepts('Clickable prototype')], 'Client review of the design');
+const toLayla = (tile: Locator, lang: Lang) => named(tile, lang === 'ar' ? /^إرساله إلى/ : /^Send to Layla/);
+const sponsor = inTurn(
+  [
+    { of: 'Which release do we give the hospital', chooses: (tile) => named(tile, /^Give the whole portal on 22 June/), why: 'Messaging has to be tested once.', sends: toLayla },
+    { of: 'Add a second developer', chooses: (tile, lang) => named(tile, lang === 'ar' ? /^اعتماد/ : /^Approve/), sends: toLayla },
+  ],
+  'Fewer calls to the hospital’s desk',
+);
+
 const wide = { story: 'p1-morning/whole', width: 1440 };
 const phone = { story: 'p1-morning/whole', width: 390, height: 844 };
 
@@ -182,6 +231,10 @@ export const hands: Check[] = [
   { ...wide, name: 'morning: how a decision turned out waits as a line, and is answered in hand', run: brought },
   { ...phone, name: 'morning: how a decision turned out waits as a line, and is answered in hand, on a phone', run: brought },
   { ...wide, still: true, name: 'morning: with less motion the page is at once what it is', run: still },
+  { story: 'p1-party/morning', width: 1440, name: 'morning: the client answers the deliveries in turn, and then says when their own work will be done', run: client },
+  { story: 'p1-party/morning', width: 820, name: 'morning: the client answers the deliveries in turn, on a tablet', run: client },
+  { story: 'p1-sponsor/own', width: 1440, name: 'morning: the sponsor decides in turn, and records the value last', run: sponsor },
+  { story: 'p1-sponsor/own', width: 820, name: 'morning: the sponsor decides in turn, on a tablet', run: sponsor },
   { story: 'p1-morning/fails', width: 1440, name: 'morning: what the server refuses stays in hand, with the reason', run: refused(asks) },
   { story: 'p1-today/refused', width: 390, height: 844, name: 'morning: a question whose answer the server refuses stays in hand, with the reason, on a phone', run: refused(answers) },
 ];

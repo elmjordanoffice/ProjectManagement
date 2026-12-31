@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Matter } from '@almodeer/domain';
-import { handOf, inHand, inOrder, type Hand } from './order';
+import { handOf, inHand, inOrder, inTurn, type Hand } from './order';
 
 const TODAY = '2027-03-10';
 const one = (kind: Matter['kind'], key: string, on: string | null = null, state: Matter['state'] = 'open') => ({ kind, key, on, state, parts: [key] }) as unknown as Matter;
@@ -15,6 +15,16 @@ describe('the order in which things come into hand', () => {
   it('has each of them once', () => {
     const list = [one('decision', 'past', '2027-03-08', 'late'), one('request', 'soon', '2027-03-11')];
     expect(keys(inOrder(list, TODAY))).toBe('past soon');
+  });
+
+  it('has for the client the deliveries to answer first, then their own work, then the rest, each as the server has them', () => {
+    const list = [one('value', 'value'), one('own', 'late work', '2027-03-04', 'late'), one('answer', 'ended', '2027-03-08', 'late'), one('sprint', 'accept'), one('asked', 'asked for', '2027-03-20'), one('answer', 'open', '2027-03-24')];
+    expect(keys(inTurn(list))).toBe('ended open late work asked for value accept');
+  });
+
+  it('has for the sponsor the decisions first, whatever a value is late by', () => {
+    const list = [one('value', 'value', '2027-02-01', 'late'), one('decide', 'past', '2027-03-06', 'late'), one('decide', 'soon', '2027-03-15')];
+    expect(keys(inTurn(list))).toBe('past soon value');
   });
 });
 
