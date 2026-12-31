@@ -3,7 +3,8 @@
  * `?task=` and its id on any page of a project, and `&part=order` at what comes before it.
  */
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { useGlobalSearchParams, usePathname, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
+import { useGlobalSearchParams, usePathname } from '../lib/here';
 import { PersonSheetHost, PersonSheetProvider } from '../people/PersonSheet';
 import { TaskPanel } from '../shell/parts';
 import { UndoProvider } from '../state/history';

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Image, View } from 'react-native';
 import { brand, corners } from '@almodeer/tokens';
-import { API_URL } from '../../lib/config';
+import { apiUrl } from '../../lib/config';
 import { useLook } from '../look';
 import { useSheet } from '../Paper';
 import { useGrowth } from '../useGrowth';
@@ -36,7 +36,7 @@ export function Letterhead({ from, project, logo }: { from: string; project: str
         {logo ? (
           // A logo is drawn for white. On a white sheet the box round it isn't seen, so the logo starts where the words do; on a dark one the box does.
           <View style={{ padding: 4, margin: -4, marginStart: appearance === 'dark' ? 0 : -4, borderRadius: corners.field, backgroundColor: brand.white }}>
-            <Image source={{ uri: logo.uri.startsWith('/') ? `${API_URL}${logo.uri}` : logo.uri }} accessibilityLabel={written ? from : ''} style={{ width: Math.round(logo.width * size), height: Math.round(logo.height * size) }} />
+            <Image source={{ uri: logo.uri.startsWith('/') ? `${apiUrl()}${logo.uri}` : logo.uri }} accessibilityLabel={written ? from : ''} style={{ width: Math.round(logo.width * size), height: Math.round(logo.height * size) }} />
           </View>
         ) : null}
         {written ? null : (

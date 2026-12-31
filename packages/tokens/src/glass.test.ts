@@ -61,10 +61,12 @@ describe.each<Appearance>(['light', 'dark'])('liquid glass, %s', (appearance) =>
       }
     });
 
-    it('lets them be read on a tint alone, where there is nothing to blur with', () => {
-      for (const under of beneath(appearance)) {
+    it('lets them be read on a phone whatever the system’s own glass turns to beneath the tint, and the lines be seen', () => {
+      for (const under of [...beneath(appearance), '#000000']) {
         const ground = over(recipe.panes[kind].solid, under);
         for (const role of WORDS) expect(contrastRatio(c[role], ground), `${role} on ${ground}`).toBeGreaterThanOrEqual(4.5);
+        for (const role of LINES) expect(contrastRatio(c[role], ground), `${role} on ${ground}`).toBeGreaterThanOrEqual(3);
+        expect(contrastRatio(c.ink, over(c.here, ground))).toBeGreaterThanOrEqual(4.5);
       }
     });
 

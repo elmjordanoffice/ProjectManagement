@@ -3,8 +3,8 @@
  * first answers are fetched; the code of the pages that are likely next comes once this one is still.
  */
 import { useEffect, useSyncExternalStore } from 'react';
-import { useGlobalSearchParams, usePathname } from 'expo-router';
 import { useQueryClient, type FetchQueryOptions } from '@tanstack/react-query';
+import { useGlobalSearchParams, usePathname } from '../lib/here';
 import { useLook } from '../kit/look';
 import { ways } from '../kit/ways';
 import { getPart, type PartLost } from '../lib/part';

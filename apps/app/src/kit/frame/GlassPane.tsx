@@ -8,6 +8,7 @@ import { glassEdges, glassSheen, liquidGlass } from '@almodeer/tokens';
 import { useLook } from '../look';
 import type { GlassProps } from './Glass';
 import { StrengthContext } from './growth';
+import { PageInFrameContext } from './room';
 
 export interface PaneProps extends GlassProps {
   /** Its corners, as a style. */
@@ -24,6 +25,8 @@ export interface VeilProps {
 const iOS = Platform.OS === 'ios';
 /** The system draws the glass itself. An early iOS 26 says it can and has nothing to do it with, so both are asked. */
 const liquid = iOS && isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
+/** How much of the system's own glass is seen round a pane, where it catches the light. */
+const RIM = 1;
 
 /** The ground of a pane in the apps. */
 export function Pane({ kind, radius: _radius, stands, round, style, inner, children, ...rest }: PaneProps) {
@@ -44,14 +47,16 @@ export function Pane({ kind, radius: _radius, stands, round, style, inner, child
       </View>
     );
   }
+  const { tint, solid } = liquidGlass[appearance].panes[kind];
   if (liquid) {
     return (
       <GlassView {...rest} glassEffectStyle="regular" colorScheme={appearance} style={[round, style]}>
+        {/* A bar's glass turns dark by itself over something dark, and light over light, whatever it was told. Our words and marks stay, so their ground does too. The rim is the system's. */}
+        <View style={{ position: 'absolute', inset: stands === 'whole' ? 0 : RIM, ...round, backgroundColor: solid }} />
         {content}
       </GlassView>
     );
   }
-  const { tint, solid } = liquidGlass[appearance].panes[kind];
   const fill = { position: 'absolute', inset: 0, ...round, overflow: 'hidden' } as const;
   return (
     <View {...rest} style={[round, { boxShadow: edge }, iOS ? null : { backgroundColor: solid, backgroundImage: glassSheen(appearance) }, style]}>
@@ -83,21 +88,25 @@ export function GlassRow({ apart, style, ...rest }: ViewProps & { /** Between th
 export function Veil({ ground, height }: VeilProps) {
   const { appearance, plain } = useLook();
   const { veil } = liquidGlass[appearance];
+  const { inset } = useContext(PageInFrameContext);
   const id = useId();
   if (plain) return <View aria-hidden pointerEvents="none" style={{ position: 'absolute', top: 0, start: 0, end: 0, height, backgroundColor: ground }} />;
   const whole = height + 16;
+  // Nothing that passes is seen beside the phone's own time and signal: over them it is whole.
+  const clock = inset / whole;
   return (
     <View aria-hidden pointerEvents="none" style={{ position: 'absolute', top: 0, start: 0, end: 0, height: whole }}>
       <Svg width="100%" height={whole}>
         <Defs>
           <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
             {[
-              [0.1, 1],
-              [0.55, 0.5],
-              [0.8, 0.125],
+              [0, 1],
+              [0.1, veil],
+              [0.55, veil / 2],
+              [0.8, veil / 8],
               [1, 0],
             ].map(([at, part]) => (
-              <Stop key={at} offset={at} stopColor={ground} stopOpacity={veil * part!} />
+              <Stop key={at} offset={clock + at! * (1 - clock)} stopColor={ground} stopOpacity={at || clock ? part : veil} />
             ))}
           </LinearGradient>
         </Defs>

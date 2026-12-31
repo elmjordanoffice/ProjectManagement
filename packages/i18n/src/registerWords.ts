@@ -4,6 +4,7 @@
  * the same thing on screen and on paper. Counts never include drafts: callers pass confirmed entries.
  */
 import { formatDate, intlTag, interpolate, isolate, pluralise, type Locale, type Plural } from './format';
+import { listFormat } from './intl';
 import type { Messages } from './messages/en';
 import { joinList } from './names';
 
@@ -15,8 +16,7 @@ import { joinList } from './names';
 export function nameList(locale: Locale, names: readonly string[]): string {
   if (names.length === 0) return '';
   const shown = locale === 'ar' ? names.map(isolate) : [...names];
-  if (typeof Intl.ListFormat === 'function') return new Intl.ListFormat(intlTag(locale), { style: 'long', type: 'conjunction' }).format(shown);
-  return shown.join(locale === 'ar' ? '، ' : ', ');
+  return listFormat(intlTag(locale), 'conjunction').format(shown);
 }
 
 export interface RegisterWords {

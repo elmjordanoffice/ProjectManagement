@@ -1,7 +1,7 @@
 /** What an address alone says of a page to the frame: the page above it on a phone, by its name, and the ground an old page stands on. */
-import { usePathname } from 'expo-router';
 import { runsProject } from '@almodeer/domain';
 import type { Messages } from '@almodeer/i18n';
+import { usePathname } from '../lib/here';
 import { useLook, type ByPath } from '../kit';
 import { useSession } from '../state/session';
 import { PAGES, SPACE_LOOK, useNav } from './nav';

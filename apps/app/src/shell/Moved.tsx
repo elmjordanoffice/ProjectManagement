@@ -1,4 +1,5 @@
-import { Redirect, useLocalSearchParams, usePathname, type Href } from 'expo-router';
+import { Redirect, useLocalSearchParams, type Href } from 'expo-router';
+import { usePathname } from '../lib/here';
 import { Loading } from '../kit';
 import { useSession } from '../state/session';
 import { movedTo, type Query } from './moved';

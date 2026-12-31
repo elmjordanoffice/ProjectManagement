@@ -1046,15 +1046,6 @@ So the recommended answers became decisions made by engineering under that deleg
 | Exact wording of the six PMBOK principles | A copy of the guide | Before any principle is quoted (none is quoted today) |
 | Manual screen reader passes (VoiceOver on macOS and iOS, NVDA on Windows) to add to the automated axe checks | A Mac and a Windows machine; I can script VoiceOver on a Mac attached to this session | Phase 0 report |
 
-## Agreed, and built once the new look is live
-
-Two things a person needs on pages that have no way to do them yet. Each takes a function in the database and a migration, so neither is part of the new look (agreed on 31 December 2026).
-
-| What | Where it is missing | Who may do it | What it takes |
-|---|---|---|---|
-| **Name a project manager** for a project that has none | The portfolio says that such a project waits for a project manager, and nobody can name one: only a project's own managers add its people | The organisation's owner and administrators, and only while the project has no project manager. They choose a member of the organisation, never a guest of the client or a supplier. Nothing changes for a project that has one | A function that checks who asks and that the place is empty, and records who named whom and when; the person named is told on Today |
-| **Say when the first report is due** to a client who has none yet | A guest's Report page says that no report has been shared, and not when to expect one | The people of the party that the report is for, and nobody else outside. They read a day, never the rule, its clause or another party's reports | A function that gives a signed-in guest the next day from the rules that a manager has confirmed for reports to that guest's own party; today only managers read those rules |
-
 ## What needs the owner or the customer
 
 The additions need eleven things from outside engineering. Until they arrive, everything is built and tested with stand-ins we write ourselves, clearly labelled. What each one unlocks is in the last column. The speech evaluation lists its own in more detail, with what each is needed for (`speech-evaluation.md` section 2).

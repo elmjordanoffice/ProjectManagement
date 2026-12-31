@@ -66,8 +66,7 @@ export function Board({ seen, ...does }: { seen: ScopeSeen } & BoardDoes) {
           const how = <How one={one} today={seen.today} readOnly={seen.readOnly} onWrite={() => does.onWrite(one)} />;
           const work = <Work one={one} by={by} mixed={linked && suggested} label={!two} today={seen.today} readOnly={seen.readOnly} onWork={does.onWork} onLink={() => does.onLink(one)} />;
           return (
-            // The tile has the room over the first row, where no heading stands, and under the last.
-            <View key={one.id} role="listitem" style={[two ? across : { gap: 4 }, { paddingTop: two ? 15 : i ? 16 : 0, paddingBottom: i === deliverables.length - 1 ? 0 : two ? 15 : 16, borderTopWidth: i ? 1 : 0, borderColor: c.hair }]}>
+            <View key={one.id} role="listitem" style={[two ? across : { gap: 4 }, { paddingVertical: two ? 15 : 16, borderTopWidth: i ? 1 : 0, borderColor: c.hair }]}>
               {two ? cells(name, how, work, <Fee of={one.fee} />) : [<View key="name">{name}</View>, <View key="how">{how}</View>, <View key="work">{work}</View>]}
             </View>
           );
