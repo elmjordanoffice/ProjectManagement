@@ -265,21 +265,24 @@ export function BeforeCard({ spot, ...props }: DraftNotesProps & { /** The way t
   const share = notes.some((n) => n.is === 'left_out' && n.key !== 'budget') && page.entryChoices.length > 0;
   const known: { id: string; node: ReactNode }[] = [
     ...(later.length ? [{ id: 'later', node: <Later lines={later} /> }] : []),
-    ...goes.map(({ key, names }) => ({
-      id: `goes ${key}`,
-      node: (
-        <View>
-          <Known lead={pluralise(locale, w.goes[key], names.length)}>{pluralise(locale, w.goes.safe, names.length, { names: joinList(locale, names) })}</Known>
-          {page.actions.edit ? (
-            <Acts>
-              <Act small said={w.goes.outSaid[key]} waiting={steps.set.isPending} onPress={() => onOut({ of: 'block', key }, partName(m, key))}>
-                {pluralise(locale, w.goes.out, names.length)}
-              </Act>
-            </Acts>
-          ) : null}
-        </View>
-      ),
-    })),
+    ...goes.map(({ key, names }) => {
+      const out = pluralise(locale, w.goes.out, names.length);
+      return {
+        id: `goes ${key}`,
+        node: (
+          <View>
+            <Known lead={pluralise(locale, w.goes[key], names.length)}>{pluralise(locale, w.goes.safe, names.length, { names: joinList(locale, names) })}</Known>
+            {page.actions.edit ? (
+              <Acts>
+                <Act small said={interpolate(w.goes.outSaid, { words: out, part: partName(m, key) })} waiting={steps.set.isPending} onPress={() => onOut({ of: 'block', key }, partName(m, key))}>
+                  {out}
+                </Act>
+              </Acts>
+            ) : null}
+          </View>
+        ),
+      };
+    }),
     ...notes.filter((n) => n.is !== 'later').map((n, i) => ({
       id: `${n.key} ${n.is} ${i}`,
       node: (

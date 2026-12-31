@@ -109,7 +109,7 @@ export const reportPaperEn = {
       issues: plural({ one: 'One issue goes with it.', other: '{count} issues go with it.' }),
       safe: plural({ one: '{names} is marked safe to share outside.', other: '{names} are marked safe to share outside.' }),
       out: plural({ one: 'Leave it out', other: 'Leave them out' }),
-      outSaid: { risks: 'Leave out: risks', issues: 'Leave out: issues' },
+      outSaid: '{words}: {part}',
     },
   },
   /** Beside a draft. */

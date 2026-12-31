@@ -137,10 +137,11 @@ test('the project manager runs the week from Today: the late work others wait on
   await expect(main.getByRole('region', { name: 'Where their work stands' }).getByRole('button', { name: new RegExp(REVIEW) })).toBeVisible();
   // The other half may lie on the table: what each side owes, by which day, and nobody's name, lateness or share done. Loaded again, it is still that half.
   await viewOf(page, 'For the table').click();
-  await expect(heading(page, /^\d+ things we owe, (one|two|three) owed to us$/)).toBeVisible();
+  const owed = main.getByRole('heading', { level: 2, name: /^\d+ things we owe, (one|two|three) owed to us$/ });
+  await expect(owed).toBeVisible();
   await expect(page).toHaveURL(/\?half=table$/);
   await page.reload();
-  await expect(heading(page, /^\d+ things we owe, (one|two|three) owed to us$/)).toBeVisible();
+  await expect(owed).toBeVisible();
   await expect(main.getByRole('region', { name: 'What we owe Qamar Health Cluster' }).getByRole('button', { name: /^Solution design accepted, 7\sMar$/ })).toBeVisible();
   await expect(main.getByRole('region', { name: 'What Qamar Health Cluster owes us' }).getByRole('button', { name: /^Anonymised test data from the client, 23\sMay$/ })).toBeVisible();
   for (const ours of [/days late/, /% done/, 'Yousef Karim', 'Dana Yassin', 'The one difficult topic']) await expect(main.getByText(ours)).toHaveCount(0);
