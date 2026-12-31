@@ -80,6 +80,14 @@ export const itWaitsForText = (locale: Locale, name: string): string => interpol
 export const unlinkedLine = (locale: Locale, names: readonly string[]): string =>
   names.length === 1 ? interpolate(words(locale).unlinked.named, { name: isolateName(locale, names[0]!) }) : pluralise(locale, words(locale).unlinked.several, names.length);
 
+/** What is said of them together: go-live alone in the words of its own, one other by its name, and several by how many there are. */
+export function unlinkedOfThem(locale: Locale, them: readonly { name: string; goLive: boolean }[]): { title: string; act: string; until: string } {
+  const [one, ...others] = them;
+  if (one?.goLive && !others.length) return unlinkedWords(locale);
+  const all = unlinkedAllWords(locale);
+  return { title: unlinkedLine(locale, them.map(({ name }) => name)), act: others.length ? all.act : unlinkedItsWords(locale).act, until: all.until };
+}
+
 /** The way on from that line to all of them, and what the plan can't say until some work comes before each. */
 export const unlinkedAllWords = (locale: Locale): { act: string; until: string } => ({ act: words(locale).unlinked.actSeveral, until: words(locale).unlinked.untilSeveral });
 

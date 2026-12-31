@@ -272,6 +272,14 @@ describe('another milestone of the contract that no work leads to, on a project 
     expect(milestones.find(({ id }) => id === stone)).toMatchObject({ due: ASKED, unlinked: true, restToPlan: null, atPace: null, after: false });
   });
 
+  it('is one matter of the manager’s Today, and of nobody else’s', async () => {
+    const matters = async (who: Who) => (await api(who).matters.list.query(of())).matters;
+    expect((await matters('layla')).filter(({ kind }) => kind === 'unlinked')).toEqual([
+      { kind: 'unlinked', key: 'unlinked', state: 'open', on: null, parts: [`unlinked:${stone}`], milestones: [{ taskId: stone, name: NAME, due: ASKED, otherDue: null, source: 'Annex B, M2', goLive: false }] },
+    ]);
+    for (const who of ['omar', 'yousef', 'salma'] as const) expect((await matters(who)).map(({ kind }) => kind), who).not.toContain('unlinked');
+  });
+
   it('a client is given the contract’s date alone, on their page and in their report, and the manager reads why beside the draft', async () => {
     const salma = api('salma');
     const answers = { party: await salma.commitments.party.query(of()), project: await salma.projects.get.query(of()), home: await salma.status.reportHome.query(of()) };

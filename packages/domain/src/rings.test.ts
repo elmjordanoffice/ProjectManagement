@@ -155,9 +155,17 @@ describe('the health rings', () => {
           'schedule',
         ),
       );
-    expect(of('2027-04-01')).toMatchObject({ dates_missed: 'fine', dates_expected_missed: 'no_data', critical_at_risk: 'no_data', finish_after_contract: 'no_data' });
+    expect(of('2027-04-01')).toMatchObject({ dates_missed: 'fine', dates_expected_missed: 'no_data', dates_unlinked: 'attention', critical_at_risk: 'no_data', finish_after_contract: 'no_data' });
     // One that is expected late is still said.
     expect(of('2027-04-20')).toMatchObject({ dates_expected_missed: 'attention' });
+  });
+
+  it('schedule: names each milestone of the contract ahead that no work leads to, but none that is met, delivered or past its date', () => {
+    const date = (taskId: string, due: string, more: object = {}) => ({ taskId, name: taskId, due, source: 'Annex B', other: null, owedToParty: true, key: false, done: false, accepted: false, met: false, expected: null, ...more });
+    const of = (...contractDates: ReturnType<typeof date>[]) => ring(healthRings({ ...empty(), contractDates }), 'schedule').checks.find((c) => c.key === 'dates_unlinked')!;
+    const some = of(date('later', '2099-05-02'), date('sooner', '2099-04-01'), date('met', '2099-04-02', { met: true }), date('handed', '2099-04-03', { delivered: { on: '2027-03-09', daysAfter: 0 } }), date('past', '2020-01-01'), date('led', '2099-04-04', { expected: '2099-04-01' }));
+    expect([some.state, some.items.map((item) => [item.id, item.date, item.expected])]).toEqual(['attention', [['sooner', '2099-04-01', null], ['later', '2099-05-02', null]]]);
+    expect([of(date('led', '2099-04-04', { expected: '2099-04-01' })).state, of().state]).toEqual(['fine', 'no_data']);
   });
 
   it('stakeholders and resources count people only as numbers', () => {
@@ -264,7 +272,7 @@ describe('the seeded patient portal on 10 March 2027 (section 5.4)', () => {
     const rings = healthRings(seedRecords(await seedProject()));
     const s = ring(rings, 'schedule');
     expect([s.attention, s.noData]).toEqual([4, 2]);
-    expect(states(s)).toEqual({ dates_missed: 'late', dates_expected_missed: 'attention', critical_at_risk: 'late', finish_after_contract: 'late', dependencies_late: 'no_data', duties_late: 'no_data' });
+    expect(states(s)).toEqual({ dates_missed: 'late', dates_expected_missed: 'attention', dates_unlinked: 'fine', critical_at_risk: 'late', finish_after_contract: 'late', dependencies_late: 'no_data', duties_late: 'no_data' });
     const items = (key: string) => s.checks.find((c) => c.key === key)!.items;
     expect(items('dates_missed')).toEqual([{ kind: 'task', id: planId('m2'), name: 'Solution design accepted', date: '2027-03-07', source: 'Annex B, M2', other: null, expected: '2027-04-04' }]);
     expect(items('dates_expected_missed').map((i) => [i.name, i.expected, i.date, i.source])).toEqual([

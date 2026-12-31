@@ -11,7 +11,7 @@ const WORST: readonly CheckState[] = ['late', 'attention', 'fine', 'no_data'];
 const SAYS_MOST: Readonly<Record<RingDomain, readonly RingCheckKey[]>> = {
   governance: ['decisions_late', 'changes_unsent', 'sprints_unrecorded'],
   scope: ['requests_late', 'no_criteria', 'checks_not_passed', 'items_unanswered', 'items_without_criteria'],
-  schedule: ['finish_after_contract', 'dates_missed', 'dates_expected_missed', 'releases_after_due', 'critical_at_risk', 'dependencies_late', 'duties_late'],
+  schedule: ['finish_after_contract', 'dates_missed', 'dates_expected_missed', 'dates_unlinked', 'releases_after_due', 'critical_at_risk', 'dependencies_late', 'duties_late'],
   finance: ['forecast_over', 'payments_overdue', 'lines_over', 'acceptances_unbilled'],
   stakeholders: ['reports_late', 'parties_quiet', 'owed_to_client_at_risk', 'parties_unreached', 'engagement_gaps'],
   resources: ['over_capacity', 'unassigned', 'accountability', 'columns_over_limit'],

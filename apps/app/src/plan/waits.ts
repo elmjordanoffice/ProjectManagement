@@ -15,7 +15,7 @@ export interface Waits {
   /** "The contract asks for 30 September 2027. The work ends on 30 November 2027 if the rest goes to plan.", the second of go-live alone. */
   dates: string;
   /** "Make go-live wait for: Train the staff", linked in one press; null where no work is the one that fits, or the plan isn't the reader's to change. */
-  wait: { words: string; onPress: () => Promise<void>; waiting: boolean } | null;
+  wait: { words: string; onPress: () => Promise<void>; waiting: boolean; /** The same press for a page that says itself what it did, with the way back. Null where it was refused. */ quietly: () => Promise<{ words: string; step: () => void } | null> } | null;
   /** "Choose what go-live waits for", at the milestone's Order; or the way to add the first work. Null where the plan isn't the reader's to change. */
   way: { words: string; onPress: () => void } | { words: string; href: string } | null;
 }
@@ -53,7 +53,15 @@ function useWaitsOf(projectId: string | undefined): (plan: Plan, task: PlanTask)
       name,
       title: w.title,
       dates: unlinkedDates(locale, { contract: contract ? { ...contract, other: deadlines[1]?.date } : null, unlinked: goLive?.unlinked }),
-      wait: fits && { words: (goLive ? waitForText : itWaitsForText)(locale, fits.name), onPress: () => link(fits.id, id), waiting: waiting === id },
+      wait: fits && {
+        words: (goLive ? waitForText : itWaitsForText)(locale, fits.name),
+        onPress: () => link(fits.id, id),
+        waiting: waiting === id,
+        quietly: async () => {
+          const done = await actions.addLink({ predecessorId: fits.id, successorId: id }, true);
+          return done && { words: done.words, step: done.saved.undo };
+        },
+      },
       way: !canEdit ? null : work ? { words: w.act, onPress: () => sheet.open(id, projectId, 'order') } : { words: w.add, href: '/plan/schedule?add=task' },
     };
   };

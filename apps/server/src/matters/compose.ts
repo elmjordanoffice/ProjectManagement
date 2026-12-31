@@ -100,10 +100,11 @@ async function forManagers(ctx: DigestContext, projectId: string, today: string,
   // Asked for together, so what they ask of the database goes in a few trips rather than one for each (`withReading`).
   const raidLog = call.registers.entries({ projectId, view: 'raid' }).then((r) => r.entries);
   const [
-    list, raid, questions, reading, decisions, changes, deliveries, dates, move, moments, { lines: due }, prompts, plans, outgoing, drafting, asked, week,
+    list, plan, raid, questions, reading, decisions, changes, deliveries, dates, move, moments, { lines: due }, prompts, plans, outgoing, drafting, asked, week,
     lessons, approach, gaps, rehearsal, readiness, warning, briefs,
   ] = await Promise.all([
     call.commitments.list(input),
+    call.plan.get(input),
     raidLog,
     raidLog.then((entries) => openQuestions(ctx, call, projectId, entries)),
     call.reading.state(input),
@@ -153,6 +154,9 @@ async function forManagers(ctx: DigestContext, projectId: string, today: string,
     requests: changes.log.filter((c) => c.status === 'assessing').map((c) => ({ changeId: c.id, title: c.request, assessBy: c.assessBy })),
     decisions: open.filter((d) => d.kind === 'general' && !d.askedOfSponsor).map(toMake),
     entries: raid.flatMap((e) => (e.pastItsDate && e.dueOn && (e.kind === 'risk' || e.kind === 'issue' || e.kind === 'dependency') ? [{ entryId: e.id, kind: e.kind, label: e.label, title: e.title, dueOn: e.dueOn }] : [])),
+    unlinked: plan.tasks
+      .flatMap(({ unlinked, id, name, deadlines: [due, other] }) => (unlinked && due ? [{ taskId: id, name, due: due.date, otherDue: other?.date ?? null, source: due.source, goLive: id === plan.keyDate?.taskId }] : []))
+      .sort((a, b) => a.due.localeCompare(b.due)),
     replan: move.updates.length > 0 ? { week, plannedBeforeToday: move.plannedBeforeToday, keyDate: move.keyDate, closeFirst: move.closeFirst } : null,
     sprint: moments.cards.length > 0 ? { cards: moments.cards, sprint: moments.sprint?.number ?? null } : null,
     due,

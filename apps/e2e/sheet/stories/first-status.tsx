@@ -1,8 +1,8 @@
 /**
  * A project before it has had a status, while something builds up against it, and the contract's milestones that no work leads to
- * (docs/reports-and-sponsor.md sections 6.3 and 9.3); and Report's page where the status last changed two weeks ago (section 9.5).
+ * (docs/reports-and-sponsor.md sections 6.3 and 9.3), on the project's Today, the sponsor's page, the portfolio and the Schedule; and Report's page where the status last changed two weeks ago (section 9.5).
  */
-import { milestoneDates } from '@almodeer/domain';
+import { milestoneDates, type Matter } from '@almodeer/domain';
 import { partsWords } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import ContractPage from '@/contract/ContractPage';
@@ -12,11 +12,14 @@ import { calendarOf, fromToday } from '@/plan/engine';
 import { ReportHome } from '@/reportHome/ReportHome';
 import { ScheduleScreen } from '@/schedule/ScheduleScreen';
 import { checksOf } from '@/stages/test/portal';
+import Portfolio from '../../../app/app/(app)/organisation/projects';
 import Sponsor from '../../../app/app/(app)/sponsor';
+import Today from '../../../app/app/(app)/today/index';
 import { said as contracted } from '../answers/contract';
 import captured from '../answers/p1-sponsor.json';
 import manager from '../answers/p1-today.json';
 import others from '../answers/p2-plan.json';
+import portfolio from '../answers/p5-portfolio.json';
 import { listed, lists, project as reported, rules } from '../answers/reports';
 import project from '../answers/schedule.json';
 import { bare, Pressed, type Name } from '../pressed';
@@ -99,7 +102,7 @@ const AS_LIST = [bare(partsWords('en').asList), bare(partsWords('ar').asList)] a
 
 /* ---- Report ---- */
 
-const day = manager as unknown as Answers & { 'status.read': Out['status']['read'] };
+const day = manager as unknown as Answers & { 'status.read': NonNullable<Out['status']['read']>; 'plan.get': Plan; 'matters.list': Out['matters']['list'] };
 /** The status last changed two weeks ago, and what the sponsor was asked was due two days ago: the page counts both from today. */
 const report = served(
   {
@@ -119,7 +122,43 @@ const report = served(
   ReportHome,
 );
 
+/* ---- Today ---- */
+
+/** What waits for the manager of a new project: the milestones that no work leads to, before what the day already had of these kinds. */
+function today(names: readonly string[], kinds: readonly Matter['kind'][] = []) {
+  const plan = apart(day['plan.get'], names);
+  const milestones = plan.tasks.filter((task) => task.unlinked).map(({ id, name, deadlines: [due, other] }) => ({ taskId: id, name, due: due!.date, otherDue: other?.date ?? null, source: due!.source, goLive: id === plan.keyDate!.taskId }));
+  const unlinked: Matter = { kind: 'unlinked', key: 'unlinked', state: 'open', on: null, parts: milestones.map(({ taskId }) => `unlinked:${taskId}`), milestones };
+  const { matters } = day['matters.list'];
+  return served(
+    {
+      at: '/today',
+      answers: {
+        ...day,
+        'plan.get': plan,
+        'matters.list': { ...day['matters.list'], matters: [...matters.filter(({ kind }) => kind === 'questions' && kinds.includes(kind)), unlinked, ...matters.filter(({ kind }) => kind !== 'questions' && kinds.includes(kind))] },
+        'status.read': { ...day['status.read'], status: 'on_track', shown: null, noStatus: 'building', since: TODAY, reasons: [], first: status.first },
+        'ask.offered': { offered: false },
+      },
+    },
+    Today,
+  );
+}
+
+/* ---- the portfolio ---- */
+
+const { faris } = portfolio as unknown as { faris: Answers & { 'portfolio.list': Out['portfolio']['list'] } };
+const [risk, ...rows] = faris['portfolio.list'].rows;
+/** Beside two that have a status: a project begun last week, whose go-live lands 61 days after its contract date. */
+const card = served({ at: '/organisation/projects', answers: { ...faris, 'portfolio.list': { ...faris['portfolio.list'], rows: [{ ...risk!, status: null, since: null, startsOn: '2027-03-01', contract: '2027-09-30', likely: '2027-11-30' }, ...rows] } } }, Portfolio);
+
 const stories: Stories = {
+  today: today(APART, ['replan']),
+  /** One that a task fits by its name. */
+  'today-one': today([APART[1]!]),
+  /** Behind what is in hand. */
+  'today-behind': today(APART, ['questions', 'replan']),
+  portfolio: card,
   sponsor: sponsor([]),
   'sponsor-apart': sponsor(APART),
   schedule: schedule(APART),

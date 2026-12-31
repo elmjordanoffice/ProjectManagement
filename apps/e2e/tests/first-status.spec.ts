@@ -9,7 +9,7 @@ import { USERS, drawn, presetLook, signInAs, trpc } from './helpers';
  * - It has no status yet. The project manager and the sponsor read why, by when that counts, and what the status becomes; nowhere does it say
  *   that the project is on track.
  * - The two other milestones look on time nowhere: the Schedule, the contract's dates and the sponsor's page say that no work leads to
- *   them. One press links the work that fits one of them, and the other is left to a person.
+ *   them, and Today has the two as one thing to do. One press links the work that fits one of them, and the other is left to a person.
  * - Once the plan ends in time the project is on track at once, and once it doesn't again, there is no status again.
  */
 
@@ -90,6 +90,18 @@ for (const locale of ['en', 'ar'] as const satisfies readonly Locale[]) {
     const its = unlinkedItsWords(locale);
     expect(await words(sponsor)).toContain(its.title);
 
+    // Today has both as one thing, which opens them, and says of neither the project nor a date that it is on track.
+    const all = unlinkedAllWords(locale);
+    await read(page, '/today');
+    await expect.poll(() => words(page)).toContain(unlinkedLine(locale, [FITS, NONE]));
+    expect(await words(page)).not.toMatch(track);
+    await page.getByRole('main').getByRole('button', { name: drawn(all.act), exact: true }).click();
+    const both = page.getByRole('dialog');
+    await expect(both).toContainText(FITS);
+    await expect(both).toContainText(NONE);
+    await page.keyboard.press('Escape');
+    await expect(both).toHaveCount(0);
+
     // The Schedule says it once for both, and the contract's dates beside each of them.
     const line = page.getByRole('main').getByTestId('milestones-without-work');
     await read(page, '/plan/schedule');
@@ -99,7 +111,7 @@ for (const locale of ['en', 'ar'] as const satisfies readonly Locale[]) {
     await read(page, '/plan/schedule');
 
     // One press links the work that fits one of them; for the other a person chooses.
-    await line.getByRole('button', { name: drawn(unlinkedAllWords(locale).act), exact: true }).click();
+    await line.getByRole('button', { name: drawn(all.act), exact: true }).click();
     const list = page.getByRole('dialog');
     await expect(list.getByRole('button', { name: drawn(its.act), exact: true })).toHaveCount(2);
     const wait = list.getByRole('button', { name: new RegExp(`^${itWaitsForText(locale, WORK[0][0]).replace(/[\u2068\u2069]/g, '').replace(WORK[0][0], `\u2068?${WORK[0][0]}\u2069?`)}$`) });
@@ -111,6 +123,9 @@ for (const locale of ['en', 'ar'] as const satisfies readonly Locale[]) {
     await read(page, '/plan/schedule');
     await expect(line).toContainText(NONE);
     await expect(line).not.toContainText(FITS);
+    await read(page, '/today');
+    await expect.poll(() => words(page)).toContain(unlinkedLine(locale, [NONE]).replace(/[\u2066-\u2069]/g, ''));
+    await read(page, '/plan/schedule');
     await page.getByRole('button', { name: scheduleWords(locale, '2027-03-10').reading.today, exact: true }).click();
     await expect(line).toContainText(NONE);
 

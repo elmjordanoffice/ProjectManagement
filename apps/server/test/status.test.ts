@@ -313,6 +313,7 @@ describe('the rings and the confidence trend stay with the managers', () => {
     expect(states('schedule')).toEqual({
       dates_missed: 'late',
       dates_expected_missed: 'attention',
+      dates_unlinked: 'fine',
       critical_at_risk: 'late',
       finish_after_contract: 'late',
       dependencies_late: 'no_data',

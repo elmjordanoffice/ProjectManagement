@@ -1,11 +1,9 @@
 import { View } from 'react-native';
-import { interpolate, unlinkedWords } from '@almodeer/i18n';
+import { interpolate } from '@almodeer/i18n';
 import type { TileSize } from '@almodeer/tokens';
 import type { Matter } from '@almodeer/domain';
 import { useMovingWorkList } from '../../drawings';
 import { Done, Go, LeadFoot, LeadLine, ListPanel, Loading, MoveBars, NotLoaded, NotSaved, Second, Third, Tile, TileActs, useLook, Words } from '../../kit';
-import { WaitsAct } from '../../plan/WaitsAct';
-import { useGoLiveWaits } from '../../plan/waits';
 import { moveGroups } from '../../plan/moveGroups';
 import { PAGE_HREF } from '../../shell/navOrder';
 import { sprintLabel } from '../../sprints/words';
@@ -27,18 +25,14 @@ function NoMoves() {
   return failed ? <NotLoaded error={failed.error} onRetry={() => void failed.refetch()} /> : <Loading blocks={[{ kind: 'drawing', height: 120 }, { kind: 'button' }]} />;
 }
 
-/** What moving it does to go-live, or what has to come first. */
+/** What moving it does to go-live, and what has to come first. While no work leads to go-live, moving does nothing to it: that is a matter of its own. */
 function Takes({ matter, moves }: { matter: ReplanMatter; moves: NonNullable<DayPage['moves']> }) {
-  const { locale } = useLook();
-  const { day, say, projectId, away } = useDayPage();
-  const waits = useGoLiveWaits(day.plan.data, away ? projectId : undefined);
+  const { say } = useDayPage();
   const { drawn } = moves.drawn;
-  // What a move showed is kept once it is done, and go-live may have been linked since.
-  const linked = !!moves.of.unlinked && !!day.plan.data && !waits;
-  const [before, after] = drawn.goLive ? say.movingTakes(matter.replan.plannedBeforeToday, drawn.goLive.from) : [moves.of.unlinked ? `${unlinkedWords(locale).title}.` : say.tiles.movingStays, ''];
+  const [before, after] = drawn.goLive ? say.movingTakes(matter.replan.plannedBeforeToday, drawn.goLive.from) : [say.tiles.movingStays, ''];
   return (
     <>
-      {linked ? null : (
+      {moves.of.unlinked ? null : (
         <Words tone="mute">
           {before}
           {drawn.goLive ? (
@@ -49,7 +43,6 @@ function Takes({ matter, moves }: { matter: ReplanMatter; moves: NonNullable<Day
           {after}
         </Words>
       )}
-      {moves.of.unlinked && waits ? <WaitsAct waits={waits} /> : null}
       <First closing={moves.of.closeFirst} />
     </>
   );

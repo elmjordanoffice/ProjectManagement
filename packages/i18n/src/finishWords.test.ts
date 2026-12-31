@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FSI, PDI } from './format';
-import { acceptedOn, contractDateText, deliveredText, deliveredToYouText, doneText, dueDayText, expectedText, finishBasis, finishedInFull, finishLine, itWaitsForText, noDateText, unlinkedAllWords, unlinkedItsWords, unlinkedLine, type FinishForWords } from './finishWords';
+import { acceptedOn, contractDateText, deliveredText, deliveredToYouText, doneText, dueDayText, expectedText, finishBasis, finishedInFull, finishLine, itWaitsForText, noDateText, unlinkedAllWords, unlinkedItsWords, unlinkedLine, unlinkedOfThem, type FinishForWords } from './finishWords';
 
 const plain = (s: string | null) => s?.replaceAll(FSI, '').replaceAll(PDI, '').replaceAll('\u00A0', ' ') ?? null;
 
@@ -153,5 +153,11 @@ describe('the milestones of the contract that no work leads to', () => {
     expect(plain(itWaitsForText('en', 'Test the forms'))).toBe('Make it wait for: Test the forms');
     expect(plain(itWaitsForText('ar', 'اختبار النماذج'))).toBe('جعله ينتظر: اختبار النماذج');
     expect(unlinkedAllWords('en').act).toBe('Choose what they wait for');
+    // As one thing on Today: go-live alone has words of its own, and is counted with the others where there are some.
+    const [goLive, design] = [{ name: 'Service in use', goLive: true }, { name: 'Design accepted', goLive: false }];
+    const saidOf = (...them: { name: string; goLive: boolean }[]) => [unlinkedOfThem('en', them)].flatMap(({ title, act }) => [plain(title), act]);
+    expect(saidOf(goLive)).toEqual(['No work leads to go-live yet', 'Choose what go-live waits for']);
+    expect(saidOf(design)).toEqual(['No work leads to Design accepted yet', 'Choose what it waits for']);
+    expect(saidOf(design, goLive)).toEqual(['2 contract milestones have no work before them yet', 'Choose what they wait for']);
   });
 });
