@@ -33,8 +33,8 @@ export interface SlidesOf {
   still: boolean;
   bubble: Bubble;
   bubbleHeight: number;
-  /** What lies over the page at the window's head, and at its foot with the bar that answers. */
-  head: number;
+  /** What lies over the page at the window's head as it stands now, and at its foot with the bar that answers. */
+  head: () => number;
   foot: number;
   /** Everything that hangs on a task along the links, itself among it. */
   hangs: (id: string) => ReadonlySet<string>;
@@ -47,6 +47,12 @@ export interface SlidesOf {
 
 const lineOf = (node: Element | null): HTMLElement | null => node?.closest<HTMLElement>('[role="listitem"]') ?? null;
 const rowOf = (area: HTMLElement, id: string) => lineOf(area.querySelector(`[data-row="${CSS.escape(id)}"]`));
+/** How far down a row stands in what scrolls it, wherever that has scrolled to and however far the row is off the paper. */
+function downOf(line: HTMLElement, scroller: HTMLElement | null): number {
+  let down = 0;
+  for (let node: Element | null = line; node instanceof HTMLElement && node !== scroller; node = node.offsetParent) down += node.offsetTop;
+  return down;
+}
 
 /** The press that a hold ends in is no press on the row. */
 function unpressed(): void {
@@ -61,8 +67,18 @@ function unpressed(): void {
 export function useSlide(area: RefObject<ComponentRef<typeof View> | null>, of: SlidesOf): void {
   const now = useRef(of);
   const landed = useRef<{ id: string; top: number } | null>(null);
+  const held = useRef<{ line: HTMLElement; scroller: HTMLElement | null; down: number } | null>(null);
   useEffect(() => {
     now.current = of;
+  });
+  // The rows over it say their new days too, and may take a line more for them: the row in the hand keeps its place.
+  useLayoutEffect(() => {
+    if (!held.current) return;
+    const { line, scroller, down } = held.current;
+    const by = downOf(line, scroller) - down;
+    if (!by) return;
+    held.current.down += by;
+    if (scroller) scroller.scrollTop += by;
   });
   // The list has its new order, and isn't painted yet: the row is brought back to where it was let go of.
   useLayoutEffect(() => {
@@ -102,7 +118,7 @@ export function useSlide(area: RefObject<ComponentRef<typeof View> | null>, of: 
         if (!lifted) return;
         const { bubble, bubbleHeight, head } = now.current;
         const { top, bottom } = lifted.getBoundingClientRect();
-        const under = top - bubbleHeight - 24 < head;
+        const under = top - bubbleHeight - 24 < head();
         bubble.aims({ x: Math.max(SIDE, Math.min(x, window.innerWidth - SIDE)), y: under ? bottom - HOLDS : top + HOLDS, under });
       };
       const goesTo = (goal: number) => {
@@ -155,9 +171,10 @@ export function useSlide(area: RefObject<ComponentRef<typeof View> | null>, of: 
         lifted.dataset.lifted = '';
         // Where the bar that answers would lie on it, the page brings it up first, and what the page can't is made up by the row itself.
         const { top, bottom } = lifted.getBoundingClientRect();
-        const by = Math.max(0, bottom - (window.innerHeight - foot)) || Math.min(0, top - head);
-        const scroller = by ? scrollerOf(lifted) : null;
-        if (scroller) {
+        const by = Math.max(0, bottom - (window.innerHeight - foot)) || Math.min(0, top - head());
+        const scroller = scrollerOf(lifted);
+        held.current = { line: lifted, scroller, down: downOf(lifted, scroller) };
+        if (scroller && by) {
           const can = by > 0 ? Math.min(by, scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop) : Math.max(by, -scroller.scrollTop);
           glides = glide(scroller, can, still);
           if (by > can) lifted.style.setProperty('--rises', `${can - by}px`);
@@ -212,6 +229,7 @@ export function useSlide(area: RefObject<ComponentRef<typeof View> | null>, of: 
         lifted?.style.removeProperty('--rises');
         delete lifted?.dataset.lifted;
         lifted = null;
+        held.current = null;
         window.removeEventListener('scroll', aims, true);
         window.removeEventListener('pointermove', move);
         window.removeEventListener('pointerup', end);

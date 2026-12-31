@@ -25,7 +25,7 @@ export function Slide({ page, area }: { page: SchedulePage; area: RefObject<Comp
   const { snapshot, reading, every, pulling } = page;
   const calendar = useCalendar(snapshot)!;
   const faces = useFaces();
-  const { covered } = useContext(PageInFrameContext);
+  const { covered, inset, away } = useContext(PageInFrameContext);
   const tabs = useTabBarTop();
   const [bubble] = useState(() => new Bubble());
   const on = useMemo(() => ({ snapshot, calendar, reading }), [snapshot, calendar, reading]);
@@ -35,7 +35,7 @@ export function Slide({ page, area }: { page: SchedulePage; area: RefObject<Comp
     still,
     bubble,
     bubbleHeight: 56 * scale,
-    head: covered + STUCK,
+    head: () => covered - Math.min(away?.get() ?? 0, Math.max(0, covered - inset)) + STUCK,
     foot: tabs + (scale < LARGE ? ANSWER : BRIEF) * scale,
     hangs: (id) => new Set(stepsFrom(id, snapshot.links).keys()),
     takes: (id) => {

@@ -21,7 +21,8 @@ export function glide(scroller: HTMLElement, by: number, still: boolean): () => 
     scroller.scrollTop += by;
     return () => undefined;
   }
-  const [from, start] = [scroller.scrollTop, performance.now()];
+  const start = performance.now();
+  let gone = 0;
   let frame = 0;
   const stop = () => {
     cancelAnimationFrame(frame);
@@ -29,7 +30,10 @@ export function glide(scroller: HTMLElement, by: number, still: boolean): () => 
   };
   const step = (now: number) => {
     const t = Math.min(1, Math.max(0, now - start) / movement.standard);
-    scroller.scrollTop = from + by * (1 - (1 - t) ** 3);
+    // Step by step from where it is: what else moves the page meanwhile is kept.
+    const from = scroller.scrollTop;
+    scroller.scrollTop = from + by * (1 - (1 - t) ** 3) - gone;
+    gone += scroller.scrollTop - from;
     if (t < 1) frame = requestAnimationFrame(step);
     else stop();
   };
