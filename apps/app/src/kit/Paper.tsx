@@ -39,6 +39,8 @@ const ACROSS = 1120;
 const WITH_NOTES = 1000;
 /** Under this width of the sheet its outline gives up its room, and the page shows it as a list that opens. */
 const LEAST = 600;
+/** With this much of its row to spare a paper stands in the middle of it. With less it starts at the edge its page's name starts at. */
+const SPARE = 200;
 /** The line at the head of the page, and what is left of it once the page has scrolled. */
 const HEAD = { height: 73, under: 13 } as const;
 /** A name longer than this has the next size, so that its line has room for what stands beside it. */
@@ -129,7 +131,8 @@ export function useSheet(): SheetPlace {
 
 /**
  * A page where a document is the thing. The sheet its reader gets lies on the ground every page has, under the head every
- * page has, and starts at the same edge; what is said about it stands beside it. A phone shows the sheet alone, from edge to edge.
+ * page has, and starts at the same edge, or stands in the middle of a wide window; what is said about it stands beside it. A phone
+ * shows the sheet alone, from edge to edge.
  */
 export function Paper(props: PaperProps) {
   const look = useLook();
@@ -191,6 +194,7 @@ function OnGround({ name, state, steps, version, back, end, outline, language, l
     [],
   );
   const column = cards ? Math.max(NOTES, Math.min(CARDS, page.width - sheet - (taken - NOTES))) : NOTES;
+  const spare = page.width - sheet - taken - (beside ? column - NOTES : 0);
   const aside = typeof says === 'function' ? says(beside, beside ? column : phone ? sheet - inside * 2 : sheet) : says;
   const under = typeof below === 'function' ? below(beside) : below;
   const place = useMemo<SheetPlace>(
@@ -238,7 +242,7 @@ function OnGround({ name, state, steps, version, back, end, outline, language, l
               <AsPage look={own}>
                 <View {...slides} style={phone ? null : { marginTop: 12, paddingStart: start, paddingEnd: far }}>
                   <View {...(phone ? null : measured)}>
-                    <View style={{ alignSelf: alone || phone ? 'center' : 'flex-start', flexDirection: 'row', columnGap: gap }}>
+                    <View style={{ alignSelf: alone || phone || spare >= SPARE ? 'center' : 'flex-start', flexDirection: 'row', columnGap: gap }}>
                       {outlined ? (
                         <View style={[{ width: OUTLINE, alignSelf: 'flex-start' }, web({ position: 'sticky', top: HEAD.height, maxHeight: `calc(100vh - ${HEAD.height + 24}px)`, overflowY: 'auto', scrollbarWidth: 'none' })]}>{outline}</View>
                       ) : null}

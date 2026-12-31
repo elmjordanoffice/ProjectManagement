@@ -627,16 +627,27 @@ test('everyone lands on Today, the organisation’s owner with no project role o
     // Search goes to the same spaces and pages and no others, each found by its space's name with its space under it, then the
     // settings pages: Settings for everyone, Project settings only for those who run the project.
     await page.keyboard.press('Control+k');
+    const guest = who === 'salma' || who === 'rami';
     for (const space of ['Today', 'Plan', 'Run', 'Report'] as const) {
       await searchField(page).fill(space);
       await expect(page.locator(`#palette-space-${space.toLowerCase()}`), `${who}: ${space}`).toHaveCount(names.includes(space) ? 1 : 0);
       if (!names.includes(space)) continue;
+      const found = async () => (await page.locator('[id^="palette-nav-"]').allInnerTexts()).map((text) => text.split('\n').map((x) => x.trim()).filter(Boolean));
+      // A client and a vendor have so few pages that a space's name would only bring them all: each is found by its own.
+      if (guest) {
+        expect(await found(), `${who}: ${space} in search`).toEqual([]);
+        for (const name of spaces[space]!) {
+          await searchField(page).fill(name);
+          await expect.poll(found, `${who}: ${name} in search`).toContainEqual([name, space]);
+        }
+        continue;
+      }
       const rest = page.getByRole('group', { name: 'Go to' }).getByRole('option', { name: /^Show \d+ more$/ });
       if (await rest.isVisible()) await rest.click();
-      const found = (await page.locator('[id^="palette-nav-"]').allInnerTexts()).map((text) => text.split('\n').map((x) => x.trim()).filter(Boolean));
-      expect(found.filter(([, under]) => under === space).map(([name]) => name), `${who}: ${space} in search`).toEqual(spaces[space]);
+      const all = await found();
+      expect(all.filter(([, under]) => under === space).map(([name]) => name), `${who}: ${space} in search`).toEqual(spaces[space]);
       // Those that stand in one of them, with its name beside theirs.
-      expect(found.filter(([, under]) => under !== space), `${who}: in the pages of ${space}, in search`).toEqual(within(who, space).map((at) => [at.name, at.in]));
+      expect(all.filter(([, under]) => under !== space), `${who}: in the pages of ${space}, in search`).toEqual(within(who, space).map((at) => [at.name, at.in]));
     }
     await searchField(page).fill('settings');
     await expect(page.locator('#palette-settings')).toHaveCount(1);
@@ -1212,9 +1223,18 @@ test.describe('on a wide screen', () => {
 
     // A paper: narrower, and in the middle of the room beside the sidebar, which folds for it.
     await page.goto(`/plan/documents/${DEMO.contract}`);
-    const contract = heading(page, /^Services agreement/);
-    await expect.poll(async () => (await column(contract))?.width).toBe(1240);
-    const paper = (await column(contract))!;
+    const sheet = page.getByRole('article', { name: /^Services agreement/ });
+    await expect(sheet).toBeVisible();
+    // The paper with the list of its clauses beside it: the nearest box around both.
+    const block = () =>
+      sheet.evaluate((el) => {
+        let n = el.parentElement!;
+        while (!n.querySelector('nav[aria-label="Clauses"], [role=navigation][aria-label="Clauses"]')) n = n.parentElement!;
+        const { left, width } = n.getBoundingClientRect();
+        return { left, width };
+      });
+    expect((await block()).width).toBeLessThan(working.right - working.left - 200);
+    const paper = await block();
     const rail = (await page.getByRole('navigation', { name: 'Main navigation' }).boundingBox())!;
     const start = rail.x + rail.width;
     expect(start).toBeLessThan(120);
