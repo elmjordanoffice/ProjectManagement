@@ -9,6 +9,7 @@ export * from './planCompose';
 export * from './readiness';
 export * from './commitments';
 export * from './commitmentViews';
+export * from './twoLists';
 export * from './deadlines';
 export * from './trouble';
 export * from './taskProgress';

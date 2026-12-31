@@ -71,7 +71,7 @@ const PEOPLE = [
 ] as const;
 const PARTIES = { internal: 'Sarab Systems', client: 'Qamar Health Cluster', vendor: 'Bayan Hosting' } as const;
 
-type Who = (typeof PEOPLE)[number][0];
+export type Who = (typeof PEOPLE)[number][0];
 
 export const CHECKINS: readonly CheckinInput[] = (
   [
@@ -136,12 +136,15 @@ export function planOf({ finished = false, calm = false, delivered = false, long
   return read.map((t) => ({ ...t, waitingOn: waitingOnOf(LINKS.filter((l) => l.to === t.id).map((l) => ({ predecessorId: l.from, type: l.ends })), (id) => status.get(id) as PlanTask['status'] | undefined) })) as unknown as PlanTask[];
 }
 
-export function commitmentsOf({ reader = 'layla', checkins = CHECKINS, ...as }: PlanAs = {}): CommitmentsData {
+export const commitmentsOf = ({ reader = 'layla', checkins = CHECKINS, ...as }: PlanAs = {}): CommitmentsData => commitmentsFrom(planOf(as), LINKS, reader, checkins);
+
+/** The commitments of any plan of these people. */
+export function commitmentsFrom(plan: readonly PlanTask[], links: readonly (typeof LINKS)[number][], reader: Who, checkins: readonly CheckinInput[]): CommitmentsData {
   const commitments = buildCommitments({
     today: TODAY,
-    tasks: planOf(as).map((t) => ({ ...t, altDeadline: t.altDeadline?.date ?? null, baselineFinish: t.baseline?.finish ?? null, deliveredOn: t.delivered?.on ?? null, deliveredTo: t.delivered?.to, assignees: t.assignees.map((a) => a.personId) })),
-    links: LINKS.map((l) => ({ predecessorId: l.from, successorId: l.to, type: l.ends })),
-    checkins,
+    tasks: plan.map((t) => ({ ...t, altDeadline: t.altDeadline?.date ?? null, baselineFinish: t.baseline?.finish ?? null, deliveredOn: t.delivered?.on ?? null, deliveredTo: t.delivered?.to, assignees: t.assignees.map((a) => a.personId) })),
+    links: links.map((l) => ({ predecessorId: l.from, successorId: l.to, type: l.ends })),
+    checkins: [...checkins],
     managerPersonId: 'layla',
     keyTaskId: '31',
   });

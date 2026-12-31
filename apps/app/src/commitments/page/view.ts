@@ -226,10 +226,10 @@ function unowned(t: PlanTask, today: Day, delivered: DeliveredHere | null): Piec
   };
 }
 
-/** A few words of a line: what they weigh and whether they are late. */
+/** A few words of a line: what they weigh and whether they are late or at risk. */
 export interface Bit {
   words: string;
-  tone?: 'ink' | 'mute' | 'late';
+  tone?: 'ink' | 'mute' | 'late' | 'risk';
   strong?: boolean;
 }
 

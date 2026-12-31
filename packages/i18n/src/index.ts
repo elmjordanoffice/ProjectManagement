@@ -76,6 +76,7 @@ export * from './stagesPageWords';
 export * from './conversationWords';
 export * from './conversationRecordWords';
 export * from './commitmentPageWords';
+export * from './waitWords';
 export * from './runWords';
 export * from './decisionPageWords';
 export * from './correctionWords';

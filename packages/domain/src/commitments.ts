@@ -456,7 +456,7 @@ export function byRisk(a: Pick<Commitment, 'reasons' | 'downstream' | 'due' | 'r
 }
 
 /** Unfinished commitments that wait on this one, directly or further on. */
-function downstreamOf(index: ReadonlyMap<string, Commitment>, from: string): string[] {
+export function downstreamOf(index: ReadonlyMap<string, Commitment>, from: string): string[] {
   const seen = new Set<string>();
   const queue = [...(index.get(from)?.waitedOnBy ?? [])];
   while (queue.length > 0) {
