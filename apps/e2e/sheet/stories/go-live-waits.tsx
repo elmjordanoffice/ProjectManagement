@@ -7,6 +7,7 @@ import { ScheduleScreen } from '@/schedule/ScheduleScreen';
 import WhatIfScreen from '@/whatIf/WhatIfScreen';
 import Today from '../../../app/app/(app)/today/index';
 import captured from '../answers/p1-today.json';
+import others from '../answers/p2-plan.json';
 import project from '../answers/schedule.json';
 import scenarios from '../answers/whatif.json';
 import { bare, form, Pressed } from '../pressed';
@@ -40,7 +41,8 @@ function apart(said: Said): Answers {
   };
 }
 
-const answers = apart(project as unknown as Said);
+const answers = apart({ ...(others as unknown as { manager: Answers }).manager, ...(project as unknown as Said) });
+const budget = { money: { currency: 'SAR', digits: 2 }, forecast: { case: 'forecast', plannedMinor: 360_000_000n, spentMinor: 40_650_000n, atRateMinor: 390_865_385n } };
 const today = apart(captured as unknown as Said);
 const { matters } = captured['matters.list'];
 
@@ -60,9 +62,9 @@ const FROM_TODAY = [bare(en.reading.today), bare(ar.reading.today)] as const;
 const looked = form === 'phone' ? [/^(What is shown|ما يظهر): /, FROM_TODAY, ['Done', 'تم'] as const] : [FROM_TODAY];
 
 const stories: Stories = {
-  plan: served({ at: '/plan', answers }, PlanHome),
+  plan: served({ at: '/plan', answers: { ...tried, 'budget.forecast': budget } }, PlanHome),
   /** Work fell behind, and moving it says nothing of go-live. */
-  today: served({ at: '/today', answers: { ...today, 'matters.list': { ...captured['matters.list'], matters: matters.filter(({ kind }) => kind === 'replan') }, 'budget.forecast': undefined } }, Today),
+  today: served({ at: '/today', answers: { ...today, 'matters.list': { ...captured['matters.list'], matters: matters.filter(({ kind }) => kind === 'replan') }, 'budget.forecast': budget, 'ask.offered': { offered: false } } }, Today),
   schedule: served({ at: '/plan/schedule', answers }, () => (
     <Pressed each={looked}>
       <ScheduleScreen />
