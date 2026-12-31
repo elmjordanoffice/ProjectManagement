@@ -21,4 +21,10 @@ describe('what is heard of the button at the head of the frame', () => {
     expect(plain(headSaid(portal, 'en', messages('en'), true))).toBe('Qamar patient portal, 31 Aug in the contract, 8 Dec at the pace so far');
     expect(headSaid(portal, 'en', messages('en'), false)).toBe('Qamar patient portal');
   });
+
+  it('gives go-live’s day without a word of a contract to whoever can’t read the clause that sets it', () => {
+    const portal = { kind: 'project', name: 'Qamar patient portal', initials: 'QP', goLive: { today: '2027-03-10', start: '2027-01-21', due: { on: '2027-08-31' }, lands: null, untold: true, unread: true } } as const;
+    expect(plain(headSaid(portal, 'en', messages('en'), true))).toBe('Qamar patient portal, Go-live 31 Aug');
+    expect(plain(headSaid(portal, 'ar', messages('ar'), true))).toBe('Qamar patient portal، التشغيل 31 أغسطس');
+  });
 });

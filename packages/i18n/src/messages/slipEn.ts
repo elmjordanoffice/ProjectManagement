@@ -56,6 +56,8 @@ export const slipEn = {
   /** Said in its place while no work leads to go-live: no change of the work could move it. */
   fixedUnlinked: finishEn.unlinked.title,
   goLive: 'Go-live',
+  /** To whoever can't read the clause that gives the day: nothing says that a contract does. */
+  goLiveOn: 'Go-live {date}',
   /** Between two dates of one sentence, between a date and how it stands, and after the name of the thing a date is of. */
   then: ', ',
   comma: ', ',

@@ -136,10 +136,12 @@ export function slipLive(at: SlipReader, on: string, brief = false): SlipBit[] {
 
 /**
  * Go-live's days wherever they are said in short, under its small line, in a phone's bar and in the list of projects:
- * the contract's first, then the pace so far. Without `lands` the reader reads no forecast, so nothing says there is one.
+ * the contract's first, then the pace so far. Without `lands` the reader reads no forecast, so nothing says there is one;
+ * and to one who can't read the clause that gives the day (`unread`) it is go-live's, and not the contract's.
  */
-export function goLiveDays(at: SlipReader, due: SlipDue, lands: SlipLands | null, metOn?: string | null): SlipBit[][] {
-  const contract: SlipBit[] = [{ words: slipDue(at, due, true) }, { words: ` ${slipBasis(at.locale, ['due'], true)}` }];
+export function goLiveDays(at: SlipReader, due: SlipDue, lands: SlipLands | null, metOn?: string | null, unread = false): SlipBit[][] {
+  const day = slipDue(at, due, true);
+  const contract: SlipBit[] = unread ? [{ words: interpolate(slipWords(at.locale).goLiveOn, { date: day }) }] : [{ words: day }, { words: ` ${slipBasis(at.locale, ['due'], true)}` }];
   if (metOn) return [contract, slipLive(at, metOn, true)];
   if (!lands) return [contract];
   if (!lands.pace) return [contract, [{ words: slipNoDay(at.locale, lands) }]];

@@ -78,7 +78,7 @@ it('reads a change that is a question with its own mark, and everything else wit
 });
 
 describe('go-live in short', () => {
-  const days = (at: SlipReader, ...of: [Parameters<typeof goLiveDays>[1], Parameters<typeof goLiveDays>[2], string?]) => goLiveDays(at, ...of).map((day) => seen(slipText(day)));
+  const days = (at: SlipReader, ...of: [Parameters<typeof goLiveDays>[1], Parameters<typeof goLiveDays>[2], (string | null)?, boolean?]) => goLiveDays(at, ...of).map((day) => seen(slipText(day)));
 
   it('is the contract’s day, then the pace so far, red once it is past the contract', () => {
     expect(days(en, live, asItIs)).toEqual(['31 Aug in the contract', '8 Dec at the pace so far']);
@@ -100,6 +100,11 @@ describe('go-live in short', () => {
   it('is the day it went live from then on', () => {
     expect(days(en, live, asItIs, '2027-09-02')).toEqual(['31 Aug in the contract', 'Live since 2 Sep']);
     expect(days(ar, live, null, '2027-09-02')).toEqual(['31 أغسطس في العقد', 'التشغيل منذ 2 سبتمبر']);
+  });
+
+  it('is go-live’s day, without a word of a contract, to whoever can’t read the clause that gives it', () => {
+    expect([days(en, live, null, null, true), days(ar, live, null, null, true)]).toEqual([['Go-live 31 Aug'], ['التشغيل 31 أغسطس']]);
+    expect(days(en, live, null, '2027-09-02', true)).toEqual(['Go-live 31 Aug', 'Live since 2 Sep']);
   });
 });
 

@@ -157,7 +157,7 @@ function CalendarHead({ at, words, scale }: { at: number; words: string; scale: 
 function ProjectRow({ project, open, calendar, width, to }: { project: ProjectChoice; open: boolean; calendar: ProjectsCalendar | null; width: number; to: Press }) {
   const { c, locale, rtl, scale } = useLook();
   const { name, state, goLive } = project;
-  const days = goLive ? goLiveDays({ locale, today: goLive.today }, goLive.due, goLive.lands, goLive.metOn) : [];
+  const days = goLive ? goLiveDays({ locale, today: goLive.today }, goLive.due, goLive.lands, goLive.metOn, goLive.unread) : [];
   // In the order their marks stand on the line.
   const inOrder = goLive?.lands?.pace && goLive.lands.pace < goLive.due.on ? [...days].reverse() : days;
   const line = goLive && calendar ? projectLine(width, goLive, calendar) : null;

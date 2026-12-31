@@ -67,6 +67,8 @@ export interface GoLiveProps {
   metOn?: Day | null;
   /** The reader isn't told whether it is live, so nothing is drawn past the contract's date. */
   untold?: boolean;
+  /** The reader can't read the clause that gives the date, so it is said as go-live's day and not as the contract's. */
+  unread?: boolean;
 }
 
 /** One promise. Its lane is a share of the promise, so the post stands in one place for all of them. */

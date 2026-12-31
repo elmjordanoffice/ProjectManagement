@@ -3,7 +3,7 @@ import type { GoLiveProps } from '../../drawings/slip/contract';
 import type { Around } from './contract';
 
 /** A project's dates in words, each with what it rests on. */
-export const goLiveTexts = (locale: Locale, { today, due, lands, metOn }: GoLiveProps): string[] => goLiveDays({ locale, today }, due, lands, metOn).map(slipText);
+export const goLiveTexts = (locale: Locale, { today, due, lands, metOn, unread }: GoLiveProps): string[] => goLiveDays({ locale, today }, due, lands, metOn, unread).map(slipText);
 
 /** The name at the head of the frame, and whether a person typed it. */
 export function headOf(around: Around, m: Messages): { words: string; record: boolean } {

@@ -27,7 +27,7 @@ const LINE = 16;
 /** Go-live's small line, at the head of the sidebar, with its two dates in words under it. */
 export function GoLiveLine(props: GoLiveProps) {
   const { locale, rtl, still } = useLook();
-  const { start, today, due, lands, metOn, untold } = props;
+  const { start, today, due, lands, metOn, untold, unread } = props;
   const [width, setWidth] = useState(0);
   const day = (on: string | null | undefined) => (on ? dayNumber(on) : null);
   const line = goLiveLine({ start: day(start), today: dayNumber(today), due: dayNumber(due.on), or: day(due.or), pace: day(lands?.pace), live: day(metOn), untold }, width);
@@ -49,7 +49,7 @@ export function GoLiveLine(props: GoLiveProps) {
         ) : null}
       </View>
       <View style={{ marginTop: 8 }}>
-        {goLiveDays({ locale, today }, due, lands, metOn).map((bits, i) => (
+        {goLiveDays({ locale, today }, due, lands, metOn, unread).map((bits, i) => (
           <GoLiveDay key={i} of={bits} />
         ))}
       </View>
@@ -68,15 +68,15 @@ export function GoLiveRoom() {
 }
 
 /** The same in one line, under the project's name in a phone's bar: the forecast where there is one, and the contract's date until then. `brief` where the way back takes the room its name needs. */
-export function GoLiveWords({ today, due, metOn, lands, brief = false }: GoLiveProps & { brief?: boolean }) {
+export function GoLiveWords({ today, due, metOn, lands, unread, brief = false }: GoLiveProps & { brief?: boolean }) {
   const { locale } = useLook();
-  const [contract, now] = goLiveDays({ locale, today }, due, lands, metOn);
+  const [contract, now] = goLiveDays({ locale, today }, due, lands, metOn, unread);
   const bits = metOn || lands?.pace ? (now ?? contract!) : contract!;
   const late = bits.some((bit) => bit.late);
   const words = slipText(bits);
   return (
     <Words as="small" weight="400" tone="mute">
-      {metOn || brief ? null : `${slipWords(locale).goLive} `}
+      {metOn || brief || unread ? null : `${slipWords(locale).goLive} `}
       {late ? (
         <Words weight="500" tone="lateInk">
           {words}
